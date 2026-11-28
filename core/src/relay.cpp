@@ -1,3 +1,4 @@
+#include "enet_util.hpp"
 #include "relay_link.hpp"
 #include "resolve.hpp"
 #include "sha256.hpp"
@@ -274,8 +275,15 @@ std::optional<HostId> ParseHostId(std::string_view hex) {
 std::vector<HostPresence> QueryHosts(const std::string &address, std::uint16_t port,
                                      const std::vector<HostId> &ids, std::uint32_t timeoutMs) {
   std::vector<HostPresence> out(ids.size(), HostPresence::Unknown);
+  // Its own use of the sockets (WSAStartup on Windows): with no session the
+  // main menu's Join list has none, and every lookup failed at once there.
+  if (ids.empty() || !AcquireEnet())
+    return out;
+  struct Held {
+    ~Held() { ReleaseEnet(); }
+  } held;
   ENetAddress relay{};
-  if (ids.empty() || !ResolveIpv4(address, relay))
+  if (!ResolveIpv4(address, relay))
     return out;
   relay.port = port;
   ENetSocket socket = OpenSocket(nullptr);
