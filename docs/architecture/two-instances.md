@@ -551,8 +551,10 @@ TANDEM_INSTANCE=a TANDEM_PARTNER=c tools/sweep.sh pair-devices-door pair-devices
   the partner run the same build with co-op off (`tools/game.sh ensure
 off` on it: started once ours plays), leave any session, take its test
   reset and `coop join 127.0.0.1:PORT` (the game machine's loopback, our
-  port); it arrives beside our V, and `partner_join` waits for that
-  arrival's line (a far join is a loading screen: 12.5 s, 2026-11-28).
+  port); it arrives beside our V (a partner found on its death screen or
+  in the main menu is stopped and started again first; its solo test reset
+  starts its fallbacks afresh, as ours does), and `partner_join` waits for
+  that arrival's line (a far join is a loading screen: 12.5 s, 2026-11-28).
   `PARTNER_KEYS` (set before `partner_join`) adds `tandem.ini` keys to the
   partner's `ensure off`. Its own port is
   `TANDEM_PARTNER_PORT` (default ours + 100: two instances default to
