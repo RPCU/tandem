@@ -32,6 +32,7 @@ SHELL = {
     "cat", "head", "tail", "sed", "awk", "ssh", "scp", "export", "read", "shift", "set", "unset", "trap", "break",
     "continue", "exit", "source", ".", "!", "{", "}", "cp", "mv", "touch", "date", "seq", "tr", "cut", "wc", "sort",
     "tools/game.sh", "tools/instance.sh", "build/linux/peer/tandem-peer", "python3", "timeout", "nohup", "until",
+    "magick",
 }
 
 

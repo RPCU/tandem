@@ -1421,6 +1421,36 @@ public class TandemSystem extends ScriptableSystem {
   // (test) the ride and traffic light commands (vehicles.md, "Ride tests";
   // traffic.md, "Traffic lights"), kept out of RunCommand: a branch more
   // there broke the script VM (the game died on its next command).
+  // (test) the proof-* scenarios' commands: "street blow [M]" (the
+  // nearest car we run within M m, 40 by default, set to no health: the
+  // game's own burn and blast), "text probe KEY" (a text as this game shows
+  // it, in its on-screen language, and the English beside it).
+  private func ProofCommand(command: String) -> Bool {
+    if StrBeginsWith(command, "street blow") {
+      let within = StrLen(command) > 12 ? StringToFloat(StrAfterFirst(command, "blow "), 40.0) : 40.0;
+      if IsDefined(this.m_traffic) {
+        this.m_traffic.BlowNearest(within);
+      } else {
+        TandemNative.Log("street blow: no traffic");
+      }
+      return true;
+    }
+    if StrBeginsWith(command, "text probe ") {
+      let key = StrAfterFirst(command, "probe ");
+      let language = n"";
+      let setting = GameInstance.GetSettingsSystem(this.GetGameInstance()).GetVar(n"/language", n"OnScreen") as ConfigVarListName;
+      if IsDefined(setting) {
+        language = setting.GetValue();
+      }
+      let shown = TandemText.Get(key);
+      let english = TandemText.English(key);
+      TandemNative.Log(s"text probe: \(key) = \"\(shown)\"; english \"\(english)\"; language \(NameToString(language)); \(Equals(shown, english) ? "the English" : "translated")");
+      TandemText.Notice(this.GetGameInstance(), key);
+      return true;
+    }
+    return false;
+  }
+
   private func RideCommand(command: String) -> Bool {
     if Equals(command, "vehicle seats") {
       // (test) each seat of every car copy of the others: its slot read or
@@ -1517,6 +1547,9 @@ public class TandemSystem extends ScriptableSystem {
 
   public func RunCommand(command: String) -> Void {
     if this.RideCommand(command) {
+      return;
+    }
+    if this.ProofCommand(command) {
       return;
     }
     if StrBeginsWith(command, "garage") {

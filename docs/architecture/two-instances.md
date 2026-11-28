@@ -586,6 +586,15 @@ PARTNER --only CATEGORY [--entity HEX]`, within 60 m), failing on any
   whom they face, screenshot pairs), `pair-scene-look` (a vanilla scene
   played on our game by `story scene play`, screenshot pairs; `SCENE`,
   `ENTRY`, `CHOOSE`, `FACE`), `story-scene-play` (§13.180's tests 1-3).
+  Proofs (2026-11-28, not yet run in game): `proof-seated` (a car's
+  riders the same on both, `street list`'s `seats N`), `proof-wreck` (a car
+  of ours blown up, `street blow`, a wreck in its place on both and for a
+  partner that joins again), `proof-loss-cover` (the partner over
+  `tandem-peer shape`), `proof-cutscene-stream` (the test moment watched,
+  the two pictures compared), `proof-pose-distance` (the poses heard at 40,
+  150, 300 m), `proof-french` (the partner's game in French,
+  `INSTANCE_LANGUAGE`, `text probe KEY`). Debris and clutter: `pair-clutter`
+  (branch `clutter-measure`).
   Automatic doors and mines have no scenario: no fixture is known for
   either.
 

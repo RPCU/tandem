@@ -98,6 +98,8 @@
 #   INSTANCE_ENV          more VAR=VALUE for the game, space separated
 #   INSTANCE_SETTINGS     1 | 0: create applies settings (INSTANCE_TEXTURES Low,
 #                         INSTANCE_VOLUME 0)
+#   INSTANCE_LANGUAGE     settings: the on-screen language (en-us, fr-fr...;
+#                         unset: left as it is)
 #   INSTANCE_PAD          the USB product id of the one pad the game reads
 #                         (Microsoft's vendor 045e; default: the first of
 #                         02d1 02dd 02ea 0b12 028f no other instance has).
@@ -136,7 +138,7 @@ if [ "$host" != local ]; then
   for variable in GAME_DIR TANDEM_INSTANCES USER_COMPATDATA STEAM_ROOT PROTON_DIR INSTANCE_MIRROR \
     INSTANCE_PREFIX INSTANCE_LAUNCHER INSTANCE_RUNTIME INSTANCE_FHS INSTANCE_DISPLAY INSTANCE_SIZE INSTANCE_FPS \
     INSTANCE_SANDBOX INSTANCE_HIDE_STEAM INSTANCE_SCOPE INSTANCE_MEMORY_MAX INSTANCE_CPU_WEIGHT INSTANCE_CPUS INSTANCE_MIN_FREE_MB \
-    INSTANCE_PORT INSTANCE_GAME_ARGS INSTANCE_ENV INSTANCE_PAD INSTANCE_SETTINGS INSTANCE_TEXTURES INSTANCE_VOLUME INSTANCE_ALLOW_FOREIGN; do
+    INSTANCE_PORT INSTANCE_GAME_ARGS INSTANCE_ENV INSTANCE_PAD INSTANCE_SETTINGS INSTANCE_TEXTURES INSTANCE_VOLUME INSTANCE_LANGUAGE INSTANCE_ALLOW_FOREIGN; do
     [ -z "${!variable+set}" ] || forward+=("$variable=${!variable}")
   done
   options=()
@@ -565,10 +567,11 @@ pad_of() {
 # UserSettings.json: low textures, no sound, and the resolution of its
 # gamescope screen (else the game keeps the player's shape inside it:
 # 1152x720, a window 64 pixels in, and xdo's coordinates shifted).
-# INSTANCE_TEXTURES, INSTANCE_VOLUME, INSTANCE_SIZE.
+# INSTANCE_TEXTURES, INSTANCE_VOLUME, INSTANCE_SIZE; INSTANCE_LANGUAGE, the
+# on-screen language (proof-french), left as it is when unset.
 settings() {
   local file="$inst/compatdata/pfx/drive_c/users/steamuser/AppData/Local/CD Projekt Red/Cyberpunk 2077/UserSettings.json"
-  local textures=${INSTANCE_TEXTURES:-Low} volume=${INSTANCE_VOLUME:-0} size=${INSTANCE_SIZE:-1280x720} jq
+  local textures=${INSTANCE_TEXTURES:-Low} volume=${INSTANCE_VOLUME:-0} size=${INSTANCE_SIZE:-1280x720} language=${INSTANCE_LANGUAGE:-} jq
   if [ ! -f "$file" ]; then
     note "no UserSettings.json yet: the game's defaults (run settings again after a first start)"
     return 0
@@ -576,22 +579,24 @@ settings() {
   inside "$file"
   jq=$(tool jq) || die "no jq"
   if [ "$dry" = 1 ]; then
-    echo "+ $jq: TextureQuality=$textures MasterVolume=$volume Resolution=$size in $file"
+    echo "+ $jq: TextureQuality=$textures MasterVolume=$volume Resolution=$size${language:+ OnScreen=$language} in $file"
     return 0
   fi
   # shellcheck disable=SC2016 # jq variables, not the shell's
-  "$jq" --arg textures "$textures" --argjson volume "$volume" --arg size "$size" '
+  "$jq" --arg textures "$textures" --argjson volume "$volume" --arg size "$size" --arg language "$language" '
     .data |= map(.options |= map(
       if .name == "TextureQuality" and (.values | index($textures)) != null
       then .value = $textures | .index = (.values | index($textures))
       elif .name == "MasterVolume" then .value = $volume
       elif .name == "Resolution" then .value = $size
+      elif .name == "OnScreen" and $language != "" and ((.values // [$language]) | index($language)) != null
+      then .value = $language | (if .values then .index = (.values | index($language)) else . end)
       else . end))' "$file" >"$file.new" || {
     rm -f -- "$file.new"
     die "settings: $jq failed; $file left as it was"
   }
   mv -- "$file.new" "$file"
-  note "settings: textures $textures, volume $volume, resolution $size"
+  note "settings: textures $textures, volume $volume, resolution $size${language:+, on-screen language $language}"
 }
 
 # --- start -------------------------------------------------------------------

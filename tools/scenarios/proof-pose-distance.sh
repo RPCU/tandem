@@ -1,0 +1,34 @@
+# Two games: the partner's pose stream reaches ours at the rate its distance gives (netcode.hpp PoseIntervalUs: every frame to 80 m, 15 Hz to 200 m, 5 Hz to 400 m), its puppet drawn from it near and far
+# shellcheck shell=bash disable=SC2317,SC2154
+# needs two games
+# The rate: the poses our game heard from the partner, from two of the net
+# thread's 10 s lines (log = debug) at each distance.
+ensure host
+partner_join
+player=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
+rate() {
+  mark
+  pause 23
+  since | grep -E "  player $player: .* [0-9]+ poses" | tail -2 |
+    awk '{ match($0, /\[[0-9-]+ ([0-9:.]+)\]/, t); split(t[1], h, ":"); s = h[1] * 3600 + h[2] * 60 + h[3]
+           match($0, /([0-9]+) poses/, p); n[NR] = p[1]; at[NR] = s }
+         END { if (NR < 2 || at[2] <= at[1]) print 0; else printf "%.1f", (n[2] - n[1]) / (at[2] - at[1]) }'
+}
+pat "$(spot test-field | awk '{ print $1 + 40, $2, $3, $4 }')"
+pause 3
+rate_40=$(rate)
+shotpair proof-pose-40
+pat "$(spot test-field | awk '{ print $1 + 150, $2, $3, $4 }')"
+pause 3
+rate_150=$(rate)
+pat "$(spot test-field | awk '{ print $1 + 300, $2, $3, $4 }')"
+pause 3
+rate_300=$(rate)
+note "the partner's poses heard: 40 m $rate_40/s, 150 m $rate_150/s, 300 m $rate_300/s"
+expect_value "$rate_40" '>=' 15
+expect_value "$rate_150" '>=' 10
+expect_value "$rate_150" '<=' 20
+expect_value "$rate_300" '>=' 3
+expect_value "$rate_300" '<=' 8
+reject 'watchdog: game thread silent'
+reject_partner 'watchdog: game thread silent'

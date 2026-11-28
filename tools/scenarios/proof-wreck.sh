@@ -1,0 +1,43 @@
+# Two games: a car of ours blown up is a wreck on both games where it burned, and still one, in its place, for a partner that joins after
+# shellcheck shell=bash disable=SC2317,SC2154
+# needs two games
+# The test field's parked cars are ours (the host's world).
+ensure host
+partner_join
+pause 5
+mark
+pmark
+cmd street blow 40
+expect 'street blow: car [0-9]+ ' 5
+car=$(since | grep -oE 'street blow: car [0-9]+' | tail -1 | awk '{ print $4 }')
+read -r x y z < <(since | grep -oE 'street blow: car [0-9]+ \S+ at \S+ \S+ \S+' | tail -1 | awk '{ print $6, $7, $8 }')
+# It burns, then blows (the game's own: about 10 s).
+pause 15
+row() { grep -oE "street list: $car (ours|proxy) .* wreck [01]" | tail -1; }
+place() { sed -E 's/.* at (\S+) (\S+) (\S+) yaw.*/\1 \2 \3/'; }
+cmd street list
+pcmd street list
+pause 3
+mine=$(since | row)
+theirs=$(psince | row)
+[[ $mine == *"wreck 1" ]] || fail "car $car is no wreck on our game: $mine"
+[[ $theirs == *"wreck 1" ]] || fail "car $car is no wreck on the partner's: ${theirs:-not listed}"
+gap=$(awk -v a="$(place <<<"$mine")" -v b="$(place <<<"$theirs")" 'BEGIN { split(a, p, " "); split(b, q, " "); printf "%.2f", sqrt((p[1]-q[1])^2 + (p[2]-q[2])^2 + (p[3]-q[3])^2) }')
+expect_value "$gap" '<' 1.0
+shotpair proof-wreck
+# A late joiner: the partner leaves and comes back.
+pcmd coop leave
+pause 5
+partner_join
+pause 10
+pmark
+pcmd street list
+pause 3
+again=$(psince | row)
+[[ $again == *"wreck 1" ]] || fail "car $car is no wreck for the partner that came back: ${again:-not listed}"
+late=$(awk -v a="$(place <<<"$mine")" -v b="$(place <<<"$again")" 'BEGIN { split(a, p, " "); split(b, q, " "); printf "%.2f", sqrt((p[1]-q[1])^2 + (p[2]-q[2])^2 + (p[3]-q[3])^2) }')
+expect_value "$late" '<' 1.0
+note "wreck: car $car blown at $x $y $z; the partner's copy $gap m off, $late m off after it came back"
+shotpair proof-wreck-late
+reject 'watchdog: game thread silent'
+reject_partner 'watchdog: game thread silent'
