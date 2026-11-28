@@ -224,7 +224,9 @@ without the game); the script applies them (`Scenes.reds`):
   animation, whether or not the script has unbound it yet.
 - A proxy whose body is rebuilt (streamed out and back, a fast travel) is
   bound again on the next tick: the cast names NPCs, not entities.
-- The host's V is not in the cast: its puppet already shows its pose.
+- The host's V is not in the cast: its puppet already shows its pose, or
+  is hidden in a pose with no animation for its rig (a first-person
+  cinematic, a first-person-only workspot: [`fpp-poses.md`](fpp-poses.md)).
 - While a prop is in a proxy's hands `NpcAnims` leaves its right hand alone
   (`TandemStory.SceneHolds`): the host's animation state says "no weapon".
 
@@ -301,6 +303,10 @@ turns it off by itself, logged).
   host put it with a 60 ms time constant; a bone the host put back at rest
   blends back to the rig's own animation and is let go). No frame for 2 s:
   nothing is written.
+- **Not the host's V**: its first-person body has no head and no face
+  rig, so its game animates no face to copy; V's face is to be made on the
+  guest from the line's own lipsync clip ([`fpp-poses.md`](fpp-poses.md),
+  "V's face").
 - **What it costs in fidelity**: within the 22 kbit/s of before a face got 5
   to 10 small frames a second (the jaw and the widest lip moves followed, fine
   shapes lagged); the default is 80 since 2026-11-23. `scene_kbps` raises it.

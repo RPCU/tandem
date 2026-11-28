@@ -238,7 +238,10 @@ story restrict` (report), `story restrict on|off REC` (a test
     quest teleport); (d) only the host's view shows it (the quest's camera
     animation, a moment the moment list marks watch); (e) the host's V among
     quest interiors the guest's game cannot load (the prefabs' layout check
-    failed), moment or not. The reason gone, it plays again at once, the
+    failed), moment or not; (f) the host's V in a pose only its first-person
+    body has, no third-person animation of it for its puppet (a wheelchair,
+    a ripperdoc's chair, a first-person cinematic: told from the game's own
+    data, [`fpp-poses.md`](fpp-poses.md)). The reason gone, it plays again at once, the
     moment going on. Every switch happens behind a short black
     (`Curtain.reds`), at most one notice says why, and the guest ends beside
     the host with no prompt ([`scripted-moments.md`](scripted-moments.md),
@@ -296,7 +299,11 @@ story restrict` (report), `story restrict on|off REC` (a test
       longer watched: the guest stays where it is and regroups as after
       any travel). Scenario `spectate-freeroam`. Or
       (e), moment or not, while the host's quests have prefabs on that its
-      game cannot load and the host is within 150 m (170 m to stop). Each
+      game cannot load and the host is within 150 m (170 m to stop). Or (f),
+      in the moment it shares, while the host's puppet holds a pose with no
+      animation for its rig (`SpectateInput::hostPose`, `Poses.reds`
+      `HostFirstPerson`, held `poses::kPoseHoldUs`; the puppet is hidden
+      all the while). Each
       start logs its letter and why
       (`spectate: watching … our V parked: (a) a cutscene…`), a change of
       reason `spectate: still watching, now …`, the end `our own V again
@@ -312,7 +319,7 @@ story restrict` (report), `story restrict on|off REC` (a test
       that returns before the black is down keeps the host's view. The
       curtain never stays black more than 2.5 s (`curtain: black too long,
 lifted`). One notice per moment: none for (a) and (b), `Spectate-Taken`
-      for (c), `Spectate-Watching` for (d), `Spectate-Missing` for (e) (in
+      for (c), `Spectate-Watching` for (d) and (f), `Spectate-Missing` for (e) (in
       place of `Prefabs-Missing`); the "Stop watching" hint as before.
     - _What watching does_: the host's view on a camera of the guest's own
       (the watch camera's: `simple_free_camera.ent`, drawn from the same
