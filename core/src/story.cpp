@@ -413,6 +413,8 @@ Spectator::Change Spectator::Update(const SpectateInput &in) {
     else if (in.hostKnown && distance > (taken ? kSpectateReachBack : kSpectateReach))
       why = Why::Taken;
   }
+  if (why == Why::None && able && m_shared && in.hostPose)
+    why = Why::Pose; // no body of it to show: its own eyes
   if (why == Why::None)
     m_declined = false; // the next reason is offered again
   if (m_declined)

@@ -45,6 +45,9 @@ constexpr Info kCatalogue[] = {
      "it"},
     {"activity marks", Degraded, State,
      "a grouped guest's map shows its own NCPD activities, not the host's world's"},
+    {"pose data", Degraded, State,
+     "workspots and scenes are not read for the rig of their animations: a puppet in a workspot "
+     "or a first-person cinematic is hidden"},
     // ---- states the plugin and the scripts find ----
     {"drawn prompts", Degraded, State,
      "prompts on players and vendors are drawn by tandem, not the game's interactions"},
@@ -85,6 +88,12 @@ constexpr Info kCatalogue[] = {
     {"workspot not entered", Degraded, Fallback, "an NPC could not enter its workspot: it stands"},
     {"workspot unread", Degraded, Fallback,
      "an NPC's workspot could not be read: its copies stand where it sits"},
+    {"pose data unread", Degraded, Fallback,
+     "a player's workspot or scene, or its puppet's rig, could not be read: its puppet is "
+     "hidden there"},
+    {"pose not playable", Degraded, Fallback,
+     "a scene has a third-person animation of V that nothing plays on a puppet outside the "
+     "scene: watched through the host's eyes, or hidden"},
     {"scene camera missing", Degraded, Fallback,
      "a scene's camera body has no camera: our own eyes stay"},
     {"carried by placement", Degraded, Fallback,

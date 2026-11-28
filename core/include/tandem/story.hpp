@@ -254,6 +254,9 @@ struct SpectateInput {
   bool hostFree{};
   bool inVehicle{};  // our V rides (along with the host, or a car of its own)
   bool cannotLoad{}; // the host's quests have prefabs on that our game does not load
+  // The host's V is in a pose only its first-person body has (no animation of
+  // it for its puppet: tandem/poses.hpp), held as poses::PoseRule holds it.
+  bool hostPose{};
   bool hostKnown{};
   proto::Vec3 host; // the host's V
   proto::Vec3 guest;
@@ -268,7 +271,10 @@ struct SpectateInput {
 // carried in its copy, it stays (c) until its ride ends; a ride of the
 // moment that leaves without us takes it at kSpectateLeftBehind). Apart from
 // any moment: (e) the host's V among quest interiors our game does not load,
-// within kSpectateReach. The reason gone, it plays again at once. "Stop
+// within kSpectateReach. (f) the host's V in a pose only its first-person
+// body has (a wheelchair, a ripperdoc's chair, a first-person cinematic: no
+// third-person animation of it exists for its puppet, tandem/poses.hpp),
+// in the moment we share. The reason gone, it plays again at once. "Stop
 // watching" declines until the reason ends.
 class Spectator {
 public:
@@ -279,7 +285,8 @@ public:
     Elsewhere = 2,
     Taken = 3,
     View = 4,
-    Missing = 5
+    Missing = 5,
+    Pose = 6
   };
   Change Update(const SpectateInput &in);
   // The player pressed "Stop watching".
