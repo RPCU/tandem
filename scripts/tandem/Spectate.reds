@@ -257,7 +257,10 @@ public class TandemSpectate {
     // The host among quest interiors our game cannot load (StoryWorld.reds).
     let world = story.World();
     let cannotLoad = this.m_testMissing || (IsDefined(world) && world.CannotLoad());
-    let change = TandemStory.SpectateUpdate((flags & 16) != 0, (flags & 64) != 0, (flags & 8) != 0, story.Grouped(), TandemElsewhere.Inside(this.m_game), TandemElsewhere.IsElsewhere(this.m_game, host), story.TierOf(host), hostRiding, hostFree, inVehicle, cannotLoad, at.W >= 0.5, at.X, at.Y, at.Z, here.X, here.Y, here.Z);
+    // The host's V in a pose only its first-person body has (Poses.reds).
+    let poses = IsDefined(system) ? system.Poses() : null;
+    let hostPose = IsDefined(poses) && poses.HostFirstPerson();
+    let change = TandemStory.SpectateUpdate((flags & 16) != 0, (flags & 64) != 0, (flags & 8) != 0, story.Grouped(), TandemElsewhere.Inside(this.m_game), TandemElsewhere.IsElsewhere(this.m_game, host), story.TierOf(host), hostRiding, hostFree, inVehicle, cannotLoad, hostPose, at.W >= 0.5, at.X, at.Y, at.Z, here.X, here.Y, here.Z);
     let why = TandemStory.SpectateWhy();
     if change == 2 {
       this.m_why = why;
@@ -299,6 +302,9 @@ public class TandemSpectate {
     }
     if why == 5 {
       return "(e) the host's V among quest interiors our game cannot load";
+    }
+    if why == 6 {
+      return "(f) the host's V in a pose only its first-person body has";
     }
     return "none";
   }

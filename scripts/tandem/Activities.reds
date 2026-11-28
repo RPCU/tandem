@@ -85,6 +85,9 @@ public class TandemActivities {
   private let m_anchor: Vector4;
   private let m_facing: Quaternion;
   private let m_test: Int32;
+  // (test) `busy workspot HASH`: the workspot resource our test kind says
+  // (fpp-poses.md: the others' puppets read it; our V plays nothing).
+  private let m_testSpot: Uint64;
   // Since when our V is in a workspot: told once it has settled into it
   // (its entry carries the body into the seat first).
   private let m_spotSince: Float;
@@ -169,6 +172,7 @@ public class TandemActivities {
   public func ClearTest() -> Void {
     if this.m_test != 0 {
       this.m_test = 0;
+      this.m_testSpot = 0ul;
       TandemNative.Log("activities: (test) our V busy none");
     }
     if IsDefined(this.m_contests) {
@@ -319,6 +323,9 @@ public class TandemActivities {
         entry = spot.entry;
         anim = IsNameValid(spot.idle) ? spot.idle : spot.anim;
       }
+    }
+    if this.m_test != 0 && this.m_testSpot != 0ul {
+      workspot = this.m_testSpot;
     }
     if kind != 0 && kind != 9 && this.StandsStill() {
       flags += 4;
@@ -903,6 +910,12 @@ public class TandemActivities {
       return true;
     }
     let want = busy.state.kind == 1 || busy.state.kind == 2 || busy.state.kind == 4 || busy.state.kind == 5 ? busy.state.workspot : 0ul;
+    // Only a workspot with an anim set for the puppet's own rig: a pose only
+    // the first-person body has is hidden instead (Poses.reds).
+    let poses = IsDefined(this.m_system) ? this.m_system.Poses() : null;
+    if want != 0ul && IsDefined(poses) && !poses.Plays(busy.player, want) {
+      want = 0ul;
+    }
     busy.spot.Step(this.m_game, body, 0u, want, busy.state.entry, this.m_now, s"activities: puppet \(busy.player)");
     if busy.ending && !busy.spot.Playing() && busy.spot.state == 0 {
       if busy.held {
@@ -959,7 +972,12 @@ public class TandemActivities {
   // skip ask HOURS | skip accept | skip decline | busy KIND|off | busy report
   // | apartment report | contest duel|race|range|off|report|races|join|leave
   public func Command(command: String) -> Void {
-    if StrBeginsWith(command, "contest") {
+    if StrBeginsWith(command, "poses") {
+      let poses = IsDefined(this.m_system) ? this.m_system.Poses() : null;
+      if IsDefined(poses) {
+        poses.Command(command);
+      }
+    } else if StrBeginsWith(command, "contest") {
       if IsDefined(this.m_contests) {
         this.m_contests.Command(command);
       }
@@ -984,8 +1002,15 @@ public class TandemActivities {
       }
     } else if StrBeginsWith(command, "busy") {
       let what = StrAfterFirst(command, " ");
+      // busy workspot HASH: in that workspot resource (its path hash, as the
+      // log writes it), for the others' puppets to read.
+      this.m_testSpot = 0ul;
+      if StrBeginsWith(what, "workspot ") {
+        this.m_testSpot = StringToUint64(StrAfterFirst(what, " "));
+        what = "workspot";
+      }
       this.m_test = Equals(what, "off") ? 0 : TandemActivities.KindNamed(what);
-      TandemNative.Log(s"activities: (test) our V busy \(TandemActivities.KindName(this.m_test))");
+      TandemNative.Log(s"activities: (test) our V busy \(TandemActivities.KindName(this.m_test))\(this.m_testSpot != 0ul ? s" in workspot \(this.m_testSpot)" : "")");
     }
   }
 

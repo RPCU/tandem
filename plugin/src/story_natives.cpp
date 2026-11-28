@@ -1142,8 +1142,9 @@ struct TandemStory : Red::IScriptable {
   static std::int32_t SpectateUpdate(bool hostMoment, bool hostWatch, bool hostPrivate,
                                      bool grouped, bool ourAway, bool hostElsewhere,
                                      std::int32_t hostTier, bool hostRiding, bool hostFree,
-                                     bool inVehicle, bool cannotLoad, bool hostKnown, float hostX,
-                                     float hostY, float hostZ, float x, float y, float z) {
+                                     bool inVehicle, bool cannotLoad, bool hostPose, bool hostKnown,
+                                     float hostX, float hostY, float hostZ, float x, float y,
+                                     float z) {
     auto &spectator = Story::Get().Spectator();
     const auto change = spectator.Update({.on = SpectateOn(),
                                           .hostMoment = hostMoment,
@@ -1157,6 +1158,7 @@ struct TandemStory : Red::IScriptable {
                                           .hostFree = hostFree,
                                           .inVehicle = inVehicle,
                                           .cannotLoad = cannotLoad,
+                                          .hostPose = hostPose,
                                           .hostKnown = hostKnown,
                                           .host = {hostX, hostY, hostZ},
                                           .guest = {x, y, z}});
@@ -1169,7 +1171,8 @@ struct TandemStory : Red::IScriptable {
   // Guest: why we watch (story::Spectator::Why: 0 we do not, 1 a cutscene,
   // 2 another world, 3 the host's V beyond our reach, 4 only the host's view
   // shows it (the quest's camera, a moment the list marks watch, a test),
-  // 5 quest interiors our game does not load).
+  // 5 quest interiors our game does not load, 6 the host's V in a pose only
+  // its first-person body has).
   static std::int32_t SpectateWhy() {
     return static_cast<std::int32_t>(Story::Get().Spectator().Reason());
   }

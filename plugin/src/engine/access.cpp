@@ -13,6 +13,7 @@
 #include "look.hpp"
 #include "mappins.hpp"
 #include "physics.hpp"
+#include "poses.hpp"
 #include "posestream.hpp"
 #include "prefabs.hpp"
 #include "quests.hpp"
@@ -245,6 +246,7 @@ void CheckAccess() {
   CheckCrowdSpawners();
   CheckRagdoll();
   CheckActivityMarks();
+  CheckPoseData();
   g_checked = true;
   const auto summary = AccessSummary();
   if (FeaturesOff().empty())
