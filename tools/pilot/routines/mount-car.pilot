@@ -1,0 +1,11 @@
+# Our car called and taken at the wheel (pair-marker-distance: a partner
+# then rides with us as a passenger, or we drive).
+limit 80
+needs veh == 0
+sim car 3 6
+if car < 0
+  act summon
+end
+until car > 0 and car < 20 timeout 45
+act mount
+until veh == 1 and seat == driver timeout 12

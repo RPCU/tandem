@@ -1,0 +1,9 @@
+# Already at the wheel: the game's AutoDrive for 20 s, then a stop
+# (pair-marker-distance: the distance shown to a V driving fast).
+limit 60
+needs veh == 1
+act autodrive on
+wait 20
+optional act autodrive off
+trigger lt 1 3
+until speed < 0.5 timeout 10
