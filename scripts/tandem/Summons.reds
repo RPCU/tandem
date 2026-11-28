@@ -128,6 +128,16 @@ public class TandemSummons {
     this.m_spawned = 0;
     this.m_adopted = 0;
     this.m_honked = 0;
+    // The old copies an earlier scenario left: out of the world and off the
+    // list, and the removed count from zero (garage-summon-other read 3
+    // removed for its 1: two earlier runs' copies went with it).
+    for old in this.m_old {
+      if EntityID.IsDefined(old.body) {
+        TandemEntities.Delete(old.body);
+      }
+    }
+    ArrayClear(this.m_old);
+    this.m_removed = 0;
   }
 
   public func Start(game: GameInstance) -> Void {
