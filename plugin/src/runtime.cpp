@@ -329,13 +329,18 @@ void Runtime::QueryPresence(std::vector<net::HostId> ids) {
   if (m_presenceThread.joinable())
     m_presenceThread.join();
   m_presenceThread = std::jthread([this, ids = std::move(ids)] {
-    const auto states = net::QueryHosts(config.relay, config.relayPort, ids, 4000);
+    std::string why;
+    const auto states = net::QueryHosts(config.relay, config.relayPort, ids, 4000, &why);
+    std::size_t known = 0;
     {
       std::lock_guard _(m_presenceLock);
-      for (std::size_t i = 0; i < ids.size(); ++i)
+      for (std::size_t i = 0; i < ids.size(); ++i) {
         m_presence[ids[i]] = states[i];
+        known += states[i] != net::HostPresence::Unknown;
+      }
     }
-    log::Info("presence: {} recent host(s) asked of the relay", ids.size());
+    log::Info("presence: {} recent host(s) asked of the relay, {} answered{}", ids.size(), known,
+              why.empty() ? "" : ": " + why);
     m_presenceBusy = false;
   });
 }

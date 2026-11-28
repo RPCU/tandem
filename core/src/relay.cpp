@@ -273,22 +273,35 @@ std::optional<HostId> ParseHostId(std::string_view hex) {
 }
 
 std::vector<HostPresence> QueryHosts(const std::string &address, std::uint16_t port,
-                                     const std::vector<HostId> &ids, std::uint32_t timeoutMs) {
+                                     const std::vector<HostId> &ids, std::uint32_t timeoutMs,
+                                     std::string *why) {
+  const auto say = [why](std::string text) {
+    if (why)
+      *why = std::move(text);
+  };
   std::vector<HostPresence> out(ids.size(), HostPresence::Unknown);
   // Its own use of the sockets (WSAStartup on Windows): with no session the
   // main menu's Join list has none, and every lookup failed at once there.
-  if (ids.empty() || !AcquireEnet())
+  if (ids.empty())
     return out;
+  if (!AcquireEnet()) {
+    say("the sockets did not start");
+    return out;
+  }
   struct Held {
     ~Held() { ReleaseEnet(); }
   } held;
   ENetAddress relay{};
-  if (!ResolveIpv4(address, relay))
+  if (!ResolveIpv4(address, relay)) {
+    say("the relay's address did not resolve");
     return out;
+  }
   relay.port = port;
   ENetSocket socket = OpenSocket(nullptr);
-  if (socket == ENET_SOCKET_NULL)
+  if (socket == ENET_SOCKET_NULL) {
+    say("no socket");
     return out;
+  }
   const auto start = enet_time_get();
   // One at a time: an answer does not name the ID it is about.
   for (std::size_t i = 0; i < ids.size() && Since(enet_time_get(), start) < timeoutMs; ++i) {
@@ -323,6 +336,7 @@ std::vector<HostPresence> QueryHosts(const std::string &address, std::uint16_t p
           break; // asked again there
         } else if (buffer[4] == kError) {
           // Over the lookups' limit (or refused): the rest stay unknown.
+          say("the relay refused (error " + std::to_string(buffer[kHeader]) + ")");
           enet_socket_destroy(socket);
           return out;
         }
@@ -330,6 +344,8 @@ std::vector<HostPresence> QueryHosts(const std::string &address, std::uint16_t p
     }
   }
   enet_socket_destroy(socket);
+  if (std::find(out.begin(), out.end(), HostPresence::Unknown) != out.end())
+    say("no answer");
   return out;
 }
 
