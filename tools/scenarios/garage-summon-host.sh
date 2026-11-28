@@ -3,29 +3,27 @@
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode idle --body female
 expect 'joined \(player [0-9]+' 30
-# A car of ours already out (the test reset leaves it where it was) makes
-# the engine answer false and honk it where it stands (AlreadySummoned):
-# vanilla's answer, not this test's arrival. It is sent away first; a
-# summon on its cooldown is asked again until the engine takes it.
-cmd garage dismiss
-expect 'garage: (our Vehicle\.[A-Za-z0-9_]+ sent away|no car of ours out to send away)' 10
-since | grep -q 'garage: no car of ours out' ||
-  expect 'garage: our Vehicle\.[A-Za-z0-9_]+ still out 2 s after it was sent away: false' 5
-# Sent away, it stays while it is near and in view (2026-11-28: "our car
-# out before true" six times after it): our V goes where it is not.
-at kabuki-market
+# The same car summoned while it is out is the engine's false: it honks
+# where it stands (AlreadySummoned), and the engine keeps our car out,
+# even sent away (garage dismiss, then far off: "our car out before true"
+# again, 2026-11-28). Another car of our garage, called as the vehicle
+# wheel calls one, is a real arrival; asked again while on its cooldown.
 for _ in 1 2 3 4 5 6; do
   mark
-  cmd garage summon
-  expect 'garage: summon asked \((true|false)\)' 10
-  since | grep -q 'garage: summon asked (true)' && break
+  cmd garage summon other
+  expect 'garage: (summon of our other car Vehicle\.[A-Za-z0-9_]+ asked \((true|false)\)|no other car of ours to summon)' 10
+  ! since | grep -q 'garage: no other car of ours' ||
+    fail "$(since | grep -o 'garage: no other car.*' | tail -1)"
+  since | grep -qE 'garage: summon of our other car .* asked \(true\)' && break
   pause 10
 done
-expect 'garage: summon asked \(true\), on cooldown false, our car out before false' 1
-expect 'summons: our Vehicle\.[A-Za-z0-9_]+ is out, (driving in|parked)' 40
+expect 'garage: summon of our other car Vehicle\.[A-Za-z0-9_]+ asked \(true\), on cooldown false' 1
+other=$(since | grep -oE 'summon of our other car Vehicle\.[A-Za-z0-9_]+' | tail -1 | awk '{ print $6 }')
+note "summoned: $other"
+expect "summons: our ${other//./\\.} is out, (driving in|parked)" 40
 expect_peer "player [0-9]+'s summoned car 0x[0-9a-f]+: (driving in|parked)" 10
 shot summon-host-arriving
-expect 'summons: our Vehicle\.[A-Za-z0-9_]+ is out, parked, arrived' 60
+expect "summons: our ${other//./\\.} is out, parked, arrived" 60
 expect_peer "player [0-9]+'s summoned car 0x[0-9a-f]+: parked" 10
 pause 2
 # Where our game has it, and where the mock player heard it stands.
