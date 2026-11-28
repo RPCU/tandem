@@ -2543,6 +2543,14 @@ public class TandemSystem extends ScriptableSystem {
       // A copy: its owner's car (driven or parked: a partner's car we ride
       // or drive is theirs everywhere).
       owner = this.CopyOwner(car.GetEntityID());
+    } else {
+      // Our own car driven remotely (RemoteView.reds): ours, no seat of ours
+      // in it; its state streams (SampleLocal), our puppet stays on foot.
+      let remote = TandemRemoteView.OurOwnCar(game);
+      if IsDefined(remote) {
+        record = remote.GetRecordID();
+        slot = n"tandemRemote";
+      }
     }
     if this.m_sentSeat && record == this.m_sentVehicle && Equals(slot, this.m_sentSlot) && owner == this.m_sentOwner {
       return;
@@ -2997,7 +3005,7 @@ public class TandemSystem extends ScriptableSystem {
       return;
     }
     let name = this.NameOf(owner);
-    let aboard = TDBID.IsValid(TandemNative.RemoteSeatVehicle(owner)) && TandemNative.RemoteSeatOwner(owner) == owner;
+    let aboard = TandemRemoteView.Seated(owner) && TandemNative.RemoteSeatOwner(owner) == owner;
     let present = IsDefined(this.PuppetOf(owner));
     let lend = TandemProgress.CarLendOf(owner);
     if !TandemProgress.MayDrive(lend, aboard, present) {
@@ -3263,7 +3271,11 @@ public class TandemSystem extends ScriptableSystem {
     // own car while we ride in it with nobody at its wheel (a partner drove
     // it: where it stopped is where it is, for everyone).
     let car: wref<VehicleObject>;
-    if VehicleComponent.GetVehicle(game, player, car) && IsDefined(car) {
+    let remote = TandemRemoteView.OurOwnCar(game);
+    if IsDefined(remote) && !VehicleComponent.GetVehicle(game, player, car) {
+      // Our own car driven remotely: its transform, as when we drive it.
+      TandemNative.SendVehicle(remote.GetWorldPosition(), remote.GetWorldOrientation(), remote.GetLinearVelocity());
+    } else if VehicleComponent.GetVehicle(game, player, car) && IsDefined(car) {
       let id = car.GetEntityID();
       let own = this.CopyOwner(id) == 0u;
       let driving = VehicleComponent.IsDriver(game, player);
@@ -4094,6 +4106,7 @@ public class TandemSystem extends ScriptableSystem {
         TandemNative.Log(s"player \(puppet.player): drives the vehicle it took from the street");
       }
     }
+    let remotely = Equals(TandemNative.RemoteSeatSlot(puppet.player), n"tandemRemote");
     if owner == puppet.player && !EntityID.IsDefined(puppet.car) {
       let at = TandemNative.RemoteVehiclePosition(puppet.player);
       if at.W == 0.0 && IsDefined(body) {
@@ -4101,15 +4114,24 @@ public class TandemSystem extends ScriptableSystem {
       }
       at.W = 1.0;
       // Its own car we have a copy of already (its summoned car, the one it
-      // left parked): that body, never a second one on top of it.
+      // left parked): that body, never a second one on top of it (driven
+      // remotely, moved by its state from now on).
       let parked = this.TakeParkedCopy(puppet.player, record, at);
       if EntityID.IsDefined(parked) {
         puppet.car = parked;
-        TandemNative.Log(s"player \(puppet.player): drives \(TDBID.ToStringDEBUG(record)), its parked copy");
+        if remotely {
+          TandemNative.Log(s"player \(puppet.player): drives \(TDBID.ToStringDEBUG(record)) remotely, its parked copy follows it");
+        } else {
+          TandemNative.Log(s"player \(puppet.player): drives \(TDBID.ToStringDEBUG(record)), its parked copy");
+        }
       } else {
         puppet.car = TandemVehicles.SpawnCopy(record, at, TandemNative.RemoteVehicleOrientation(puppet.player));
-        TandemNative.Log(s"player \(puppet.player): drives \(TDBID.ToStringDEBUG(record)), copy spawning");
+        TandemNative.Log(s"player \(puppet.player): drives \(TDBID.ToStringDEBUG(record))\(remotely ? " remotely" : ""), copy spawning");
       }
+    }
+    if remotely {
+      // Its body stays where it stands: no seat (remote-views.md).
+      return;
     }
     puppet.seatedSlot = TandemNative.RemoteSeatSlot(puppet.player);
     puppet.wantsSeat = true;
