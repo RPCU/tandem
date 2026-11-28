@@ -7,19 +7,17 @@ expect 'joined \(player [0-9]+' 30
 # where it stands (AlreadySummoned), and the engine keeps our car out,
 # even sent away (garage dismiss, then far off: "our car out before true"
 # again, 2026-11-28). Another car of our garage, called as the vehicle
-# wheel calls one, is a real arrival; asked again while on its cooldown.
-for _ in 1 2 3 4 5 6; do
-  mark
-  cmd garage summon other
-  expect 'garage: (summon of our other car Vehicle\.[A-Za-z0-9_]+ asked \((true|false)\)|no other car of ours to summon)' 10
-  ! since | grep -q 'garage: no other car of ours' ||
-    fail "$(since | grep -o 'garage: no other car.*' | tail -1)"
-  since | grep -qE 'garage: summon of our other car .* asked \(true\)' && break
-  pause 10
-done
-expect 'garage: summon of our other car Vehicle\.[A-Za-z0-9_]+ asked \(true\), on cooldown false' 1
+# wheel calls one, is a real arrival.
+# Its answer is noted, not kept to: the engine answers false and summons
+# all the same (2026-11-28, as Garage.reds says): the car's own lines are
+# the verdict.
+mark
+cmd garage summon other
+expect 'garage: (summon of our other car Vehicle\.[A-Za-z0-9_]+ asked \((true|false)\)|no other car of ours to summon)' 10
+! since | grep -q 'garage: no other car of ours' ||
+  fail "$(since | grep -o 'garage: no other car.*' | tail -1)"
 other=$(since | grep -oE 'summon of our other car Vehicle\.[A-Za-z0-9_]+' | tail -1 | awk '{ print $6 }')
-note "summoned: $other"
+note "summoned: $other ($(since | grep -oE 'asked \((true|false)\), on cooldown (true|false)' | tail -1))"
 expect "summons: our ${other//./\\.} is out, (driving in|parked)" 40
 expect_peer "player [0-9]+'s summoned car 0x[0-9a-f]+: (driving in|parked)" 10
 shot summon-host-arriving
