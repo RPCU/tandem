@@ -954,9 +954,13 @@ boss_fight() {
   fi
   cmd god on
   mark
+  # The partner's mark before the spawn: its proxy comes, and is said, as
+  # soon as the boss is shared (a mark after it missed that line in every
+  # boss scenario, 2026-11-29). A late partner's mark is partner_join's.
+  [ -n "${BOSS_LATE:-}" ] || pmark
   cmd boss spawn "$record"
   expect 'bosses: spawning [^ ]+ 15 m ahead at [-0-9.]+ [-0-9.]+ [-0-9.]+ \(true\)' 10
-  read -r bx by bz < <(since | grep -oE 'spawning [^ ]+ 15 m ahead at [-0-9.]+ [-0-9.]+ [-0-9.]+' | tail -1 | awk '{ print $6, $7, $8 }')
+  read -r bx by bz < <(since | grep -oE 'spawning [^ ]+ 15 m ahead at [-0-9.]+ [-0-9.]+ [-0-9.]+' | tail -1 | awk '{ print $7, $8, $9 }')
   note "the boss: $(since | grep -oE 'spawning [^ ]+' | tail -1 | cut -d' ' -f2) at $bx $by $bz"
   expect 'npc hostile: now hostile' 20
   expect 'bosses: our boss [0-9]+ [^ ]+ \([a-z]+, type [0-9]+, [0-9]+ weak spots\) shared' 15
@@ -972,7 +976,6 @@ boss_fight() {
   fi
   [ -n "$me" ] || fail "the partner's player number was not in its log"
   note "the partner is player $me"
-  pmark
   # The partner 3 m from it, our V 30 m back.
   pat "$(awk -v x="$bx" 'BEGIN { print x + 3.0 }') $by $bz"
   at "$bx $(awk -v y="$by" 'BEGIN { print y - 30.0 }') $bz"
