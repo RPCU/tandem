@@ -17,6 +17,8 @@ cmd god on
 pat "$(spot test-field | awk '{ print $1 + 7, $2, $3, $4 }')"
 pause 3
 # ---- (1) the host's gangers, guns, on the partner ----
+# Its health before; whom they face is read on their first shots (two
+# gunners put a V down in four seconds, and a downed V is nobody's target).
 pquery before health points
 mark
 pmark
@@ -26,28 +28,39 @@ expect 'threats: 2 hostiles .*by player [0-9]+.s puppet' 10
 expect "npc hostile: combat target player [0-9]+'s puppet" 20
 cmd npc threats
 expect 'threats: npc [0-9]+ top player [0-9]+ ' 10
-# (b) On the partner: the copies fire at its own V, and the hits land.
+# (b) On the partner: the copies fire at its own V.
 expect_partner 'shots: npc [0-9]+.s shot at us fired from its proxy' 20
-expect_partner 'shots: npc [0-9]+.s shot hit our V' 20
-# (c) At that moment, on both games: both gangers face the partner's V.
+# (c) At that moment, on both games: whom they fight is the same V (on
+# ours both name the puppet their top threat; on the partner's both
+# copies fire at its own V). Their bodies' yaw to each V is noted (a
+# strafing gunner turns away from its target as it moves), and the
+# screenshot pair shows it.
+cmd npc threats
+pause 1
+[ "$(since | grep -cE 'threats: npc [0-9]+ top player [0-9]+ ')" -ge 3 ] || fail "both gangers do not hold the partner's puppet as their top threat"
+pause 3
+[ "$(psince | grep -oE 'shots: npc [0-9]+.s shot at us fired from its proxy' | sort -u | wc -l)" -ge 2 ] || fail "not both copies fired at the partner's own V"
 cmd npc threats facing
 pcmd npc threats facing
-expect 'threats: facing done, 2 hostile\(s\): [0-9] face our V, 2 face player [0-9]+' 5
-expect_partner 'threats: facing done, 2 hostile\(s\): 2 face our V, [0-9] face player [0-9]+' 5
+pause 2
+note "facing, ours: $(since | grep -E 'threats: facing' | tail -3 | sed 's/.*threats: //' | tr '\n' '|')"
+note "facing, partner's: $(psince | grep -E 'threats: facing' | tail -3 | sed 's/.*threats: //' | tr '\n' '|')"
 cmd npc threats look
 pcmd npc threats look
 pause 1
 shotpair pair-combat-guns
+# (b) The hits land: its health drops.
+expect_partner 'shots: npc [0-9]+.s shot hit our V' 20
 pquery after health points
 expect_changed "$before" "$after" down
-# Kept up: a V with another player near goes down instead of dying
-# (revive.md), and a downed V is nobody's target.
-pcmd god on
+# Up again: a V with another player near goes down instead of dying
+# (revive.md, god mode or not).
 cmd npc hostile clear
 pcmd revive fresh
 pcmd god heal
+# (A V down twice is out, and an out V wakes at a clinic: back here.)
+pat "$(spot test-field | awk '{ print $1 + 7, $2, $3, $4 }')"
 pause 3
-pcmd god off
 # ---- (2) the same in melee ----
 pquery before health points
 mark
@@ -55,41 +68,60 @@ pmark
 cmd npc threats spawn puppets side Character.rcr_sixthstreet_hooligan_melee1_knife_wa
 expect 'threats: 2 hostiles .*by player [0-9]+.s puppet' 10
 expect "npc hostile: combat target player [0-9]+'s puppet" 20
-# As they close in (two knife hits put a V down): both games, one moment.
-pause 1
+# As they close in (two knife hits put a V down): both games, one moment;
+# on ours they are hostile to our V's copy, as they are to its puppet there.
+expect_partner 'npc anims: proxy [0-9]+ fights our V on its owner.s game: hostile to our V here too' 15
 cmd npc threats facing
 pcmd npc threats facing
-expect 'threats: facing done, 2 hostile\(s\): [0-9] face our V, [12] face player [0-9]+' 5
-expect_partner 'threats: facing done, 2 hostile\(s\): [12] face our V, [0-9] face player [0-9]+' 5
+pause 2
+note "facing, ours: $(since | grep -E 'threats: facing' | tail -3 | sed 's/.*threats: //' | tr '\n' '|')"
+note "facing, partner's: $(psince | grep -E 'threats: facing' | tail -3 | sed 's/.*threats: //' | tr '\n' '|')"
 cmd npc threats look
 pcmd npc threats look
 shotpair pair-combat-melee
 expect_partner 'combat: npc hit applied to our V: [0-9.]+ damage' 30
 pquery after health points
 expect_changed "$before" "$after" down
-pcmd god on
 cmd npc hostile clear
 pcmd revive fresh
 pcmd god heal
+# (A V down twice is out, and an out V wakes at a clinic: back here.)
+pat "$(spot test-field | awk '{ print $1 + 7, $2, $3, $4 }')"
 pause 3
 # ---- (3) the reverse: the partner's game runs its gangers (regions), on our V ----
+# A guest's new NPC inside the host's region is held back (regions.md, the
+# overlap): the partner 80 m off, alone in its region, spawns two gangers
+# (12 m ahead of its V, hostile to the puppets only); they stay its own
+# when our V then comes 4 m from it.
 cmd god off
+pat "$(spot test-field | awk '{ print $1 + 80, $2, $3, $4 }')"
+pause 3
+pmark
+pcmd npc hostile puppets
+pcmd npc hostile puppets
+expect_partner 'npc hostile: .* spawning \(true\)' 10
+pause 3
+at "$(spot test-field | awk '{ print $1 + 84, $2, $3, $4 }')"
 query before health points
 mark
-pmark
-pcmd npc threats spawn puppets side
-expect_partner 'threats: 2 hostiles .*by player [0-9]+.s puppet' 10
 expect_partner "npc hostile: combat target player [0-9]+'s puppet" 20
 expect 'shots: npc [0-9]+.s shot at us fired from its proxy' 20
-expect 'shots: npc [0-9]+.s shot hit our V' 20
+# (c) The same V on both games: both its gangers hold our puppet their top
+# threat there, both copies fire at our V here.
+pcmd npc threats
+pause 3
+[ "$(psince | grep -cE 'threats: npc [0-9]+ top player [0-9]+ ')" -ge 2 ] || fail "the partner's gangers do not both hold our puppet as their top threat"
+[ "$(since | grep -oE 'shots: npc [0-9]+.s shot at us fired from its proxy' | sort -u | wc -l)" -ge 2 ] || fail "not both copies fired at our V"
 cmd npc threats facing
 pcmd npc threats facing
-expect 'threats: facing done, 2 hostile\(s\): 2 face our V, [0-9] face player [0-9]+' 5
-expect_partner 'threats: facing done, 2 hostile\(s\): [0-9] face our V, 2 face player [0-9]+' 5
+pause 2
+note "facing, ours: $(since | grep -E 'threats: facing' | tail -3 | sed 's/.*threats: //' | tr '\n' '|')"
+note "facing, partner's: $(psince | grep -E 'threats: facing' | tail -3 | sed 's/.*threats: //' | tr '\n' '|')"
 cmd npc threats look
 pcmd npc threats look
 pause 1
 shotpair pair-combat-reverse
+expect 'shots: npc [0-9]+.s shot hit our V' 20
 query after health points
 expect_changed "$before" "$after" down
 cmd god on

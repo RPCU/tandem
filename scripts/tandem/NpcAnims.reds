@@ -1182,6 +1182,14 @@ public class TandemNpcAnims {
     if anim.target != proxy.lookAt {
       this.LookAt(body, proxy, anim.target);
     }
+    // The host's NPC fights our V (its combat target is our V's puppet
+    // there): its proxy is hostile to our V here too, as an NPC that
+    // targets V in combat is (its marks, the crosshair). A shot does this
+    // in Shots.reds; a melee fighter's swing never did (pair-combat-target:
+    // knife hooligans neutral to the V they stabbed, 2026-11-28).
+    if anim.highLevel == 2 && (anim.target != before.target || anim.highLevel != before.highLevel) {
+      this.HostileIfTargetsUs(body, anim.target);
+    }
     proxy.shown = anim;
     this.m_applied += 1;
     if !proxy.applied {
@@ -1242,6 +1250,20 @@ public class TandemNpcAnims {
     look.SetAdditionalPartsArray(parts);
     body.QueueEvent(look);
     proxy.look = look;
+  }
+
+  private func HostileIfTargetsUs(body: ref<ScriptedPuppet>, target: Uint32) -> Void {
+    let player = GetPlayer(body.GetGame());
+    let entity = this.TargetEntity(target);
+    if !IsDefined(player) || !IsDefined(entity) || entity != player {
+      return;
+    }
+    let agent = body.GetAttitudeAgent();
+    let ours = player.GetAttitudeAgent();
+    if IsDefined(agent) && IsDefined(ours) && NotEquals(agent.GetAttitudeTowards(ours), EAIAttitude.AIA_Hostile) {
+      agent.SetAttitudeTowards(ours, EAIAttitude.AIA_Hostile);
+      TandemNative.LogDebug(s"npc anims: proxy \(EntityID.ToDebugStringDecimal(body.GetEntityID())) fights our V on its owner's game: hostile to our V here too");
+    }
   }
 
   private func TargetEntity(target: Uint32) -> ref<GameObject> {

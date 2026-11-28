@@ -117,6 +117,9 @@ public class TandemShots {
     let npc = system.SharedNpcOf(owner.GetEntityID());
     // An NPC the guests have no proxy of: the host decides, as before.
     if guest == 0u || npc == 0u {
+      if guest != 0u || system.PlayerOfPuppet(owner.GetEntityID()) == 0u && TandemThreats.IsPuppet(target) {
+        this.Once(n"notAnnounced", s"shots: a shot of ours at a puppet not announced (its player \(guest), the shooter's session id \(npc)): our game decides it (said once)");
+      }
       return;
     }
     let time = TandemTime.Of(this.m_game);
