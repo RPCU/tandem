@@ -599,6 +599,9 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
     return std::nullopt;
   if (const auto *push = std::get_if<PropPush>(&message); push && push->entity == 0)
     return std::nullopt;
+  if (const auto *card = std::get_if<HostCard>(&message);
+      card && std::ranges::all_of(card->id, [](std::uint8_t b) { return b == 0; }))
+    return std::nullopt;
   if (const auto *lights = std::get_if<TrafficLights>(&message); lights && !Fits(*lights))
     return std::nullopt;
   // A live vendor names its NPC; a dead one only its entity.
@@ -976,7 +979,8 @@ const char *NameOfKind(std::size_t kind) {
                                    "OpenWorldDone",
                                    "PropStates",
                                    "PropRest",
-                                   "PropPush"};
+                                   "PropPush",
+                                   "HostCard"};
   static_assert(std::size(names) == std::variant_size_v<Message>);
   return kind < std::size(names) ? names[kind] : "?";
 }
