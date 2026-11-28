@@ -2786,6 +2786,36 @@ public class TandemSystem extends ScriptableSystem {
     return false;
   }
 
+  // What keeps an old copy (empty: nothing): its owner's car here, someone
+  // seated in it, a leaving puppet's removal, our V in it (Summons.reds:
+  // RemoveOldCopy, the sweep's log and test query summons oldwhy).
+  public func OldCopyHeld(id: EntityID) -> String {
+    let game = this.GetGameInstance();
+    if !EntityID.IsDefined(id) {
+      return "no entity";
+    }
+    if this.CarOwner(id) != 0u {
+      return s"player \(this.CarOwner(id))'s car here";
+    }
+    if this.SeatedInBy(id) {
+      return "a puppet seated in it";
+    }
+    for gone in this.m_leaving {
+      if gone.car == id {
+        return "a leaving player's car";
+      }
+    }
+    let player = GetPlayer(game);
+    let car = TandemTraffic.Body(game, id);
+    if IsDefined(car) && VehicleComponent.IsVehicleOccupied(game, car) {
+      return "occupied (the vehicle's own count)";
+    }
+    if IsDefined(player) && IsDefined(car) && VehicleComponent.IsMountedToProvidedVehicle(game, player.GetEntityID(), car) {
+      return "our V in it";
+    }
+    return "";
+  }
+
   // A partner's old summoned car (Summons.reds Sweep): deleted when it is no
   // one's car here (no puppet drives it, no leaving puppet's removal holds
   // it), nobody sits in it, and our V is not in it; out of the parked list.
@@ -2793,21 +2823,7 @@ public class TandemSystem extends ScriptableSystem {
   // copy freed 0.3 s after an unmount froze the game: engine/vehicles.md
   // §13.101). False: kept.
   public func RemoveOldCopy(id: EntityID) -> Bool {
-    let game = this.GetGameInstance();
-    if !EntityID.IsDefined(id) || this.CarOwner(id) != 0u || this.SeatedInBy(id) {
-      return false;
-    }
-    for gone in this.m_leaving {
-      if gone.car == id {
-        return false;
-      }
-    }
-    let player = GetPlayer(game);
-    let car = TandemTraffic.Body(game, id);
-    if IsDefined(car) && VehicleComponent.IsVehicleOccupied(game, car) {
-      return false;
-    }
-    if IsDefined(player) && IsDefined(car) && VehicleComponent.IsMountedToProvidedVehicle(game, player.GetEntityID(), car) {
+    if NotEquals(this.OldCopyHeld(id), "") {
       return false;
     }
     let i = ArrayFindFirst(this.m_parked, id);

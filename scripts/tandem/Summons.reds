@@ -59,6 +59,8 @@ public class TandemSummonedOld {
   public let body: EntityID;
   // Since when nobody has sat in it (our clock).
   public let freeSince: Float;
+  // The sweep's last word on why it stays (said when it changes).
+  public let why: String;
 }
 
 public class TandemSummons {
@@ -371,16 +373,40 @@ public class TandemSummons {
         }
         let far = Vector4.Distance(body.GetWorldPosition(), here);
         let seen = camera.IsInCameraFrustum(body, 2.0, 3.0);
-        if !taken && this.m_now - old.freeSince >= TandemSummons.FreeSeconds()
-          && far > TandemSummons.GoneDistance() && !seen && system.RemoveOldCopy(old.body) {
+        let why = TandemSummons.Why(taken, this.m_now - old.freeSince, far, seen, system.OldCopyHeld(old.body));
+        if Equals(why, "") && system.RemoveOldCopy(old.body) {
           this.m_removed += 1;
           TandemNative.Log(s"summons: player \(old.player)'s old \(TDBID.ToStringDEBUG(old.record)) removed out of sight, \(far) m from our V");
         } else {
+          if NotEquals(why, old.why) {
+            old.why = why;
+            TandemNative.LogDebug(s"summons: player \(old.player)'s old \(TDBID.ToStringDEBUG(old.record)) stays: \(why)");
+          }
           ArrayPush(kept, old);
         }
       }
     }
     this.m_old = kept;
+  }
+
+  // What keeps an old copy, in words (empty: nothing, it goes).
+  private static func Why(taken: Bool, free: Float, far: Float, seen: Bool, held: String) -> String {
+    let why = "";
+    if taken {
+      why += "someone in it; ";
+    } else if free < TandemSummons.FreeSeconds() {
+      why += s"free for \(FloatToStringPrec(free, 1)) s only; ";
+    }
+    if far <= TandemSummons.GoneDistance() {
+      why += s"\(FloatToStringPrec(far, 1)) m from our V, not beyond \(FloatToStringPrec(TandemSummons.GoneDistance(), 0)); ";
+    }
+    if seen {
+      why += "in our camera's view; ";
+    }
+    if NotEquals(held, "") {
+      why += s"\(held); ";
+    }
+    return why;
   }
 
   private func FirstOld() -> ref<TandemSummonedOld> {
@@ -662,6 +688,10 @@ public class TandemSummons {
     }
     if Equals(what, "removed") {
       return IntToString(this.m_removed);
+    }
+    if Equals(what, "oldwhy") {
+      let first = this.FirstOld();
+      return IsDefined(first) ? (Equals(first.why, "") ? "nothing" : first.why) : "none";
     }
     if Equals(what, "oldcopies") || Equals(what, "oldseen") {
       if ArraySize(this.m_old) == 0 && this.m_removed == 0 {

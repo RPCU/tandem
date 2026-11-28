@@ -29,6 +29,13 @@ shot summon-other-seen
 # Out of sight: it goes, the new car's copy stays, alone of its record.
 cmd garage cars face away
 expect 'garage cars: our V faces away from the old copy' 10
+# Out of view now (as the sweep reads it), and what still keeps it if
+# anything: said, so a copy that stays says why.
+pause 1
+query unseen summons oldseen
+query why summons oldwhy
+note "after facing away: in view $unseen; it stays for: $why"
+expect_value "$unseen" = no
 expect "summons: player [0-9]+'s old Vehicle\.[A-Za-z0-9_]+ removed out of sight" 10
 pause 2
 query old summons old
