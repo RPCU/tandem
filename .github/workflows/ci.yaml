@@ -310,6 +310,10 @@ jobs:
       - name: No array intrinsic or struct field on a call's result
         run: python3 tools/scripts-temporaries.py
 
+      # part of task scripts:check
+      - name: No script function too big for the VM
+        run: python3 tools/scripts-size.py
+
       # task refs:check (scc, task scripts:check, cannot run here)
       - name: Script calls and TweakDB records of ours exist
         run: python3 tools/scripts-refs.py
