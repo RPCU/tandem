@@ -173,6 +173,7 @@ found through this table, each number once.
 | 13.172 | Voice triggers: the audio system's own lines for an NPC (combat and idle chatter), `entTriggerVOEvent` built and queued | `npcs.md` |
 | 13.173 | An explosive's exploded look without its blast (its resolve's `ToggleVisibility`); its kin; an automatic door | `devices.md` |
 | 13.181 | Bosses' own scripts: phases as status effects moved by health listeners and tags, weak spots, the boss bar's triggers, what reads the local player, boss takedowns | `npcs.md` |
+| 13.182 | Remote views: what takes the player's camera off V's body | `devices.md` |
 | 13.153 | A choice of our own on a puppet's interaction component | `story.md` |
 
 ## Top traps (one line each)
