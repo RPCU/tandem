@@ -11,6 +11,9 @@
 //   health low            the lowest our V's health went since the last
 //                         "health", read every tick: a hit's dip that
 //                         regeneration fills again within a second
+//   stamina               our V's stamina, percent (2 decimals)
+//   dilation              yes: time dilation is on in our game (a
+//                         Sandevistan, a deflect's bullet time), else no
 //   item RECORD           how many of RECORD our inventory holds (0: none)
 //   money                 our eddies
 //   fact NAME             a quest fact's value (0: never set)
@@ -132,6 +135,12 @@ public class TandemTestQuery {
         value = FloatToStringPrec(percent, 2);
         system.StartHealthWatch(percent);
       }
+    } else if Equals(what, "stamina") {
+      if IsDefined(player) {
+        value = FloatToStringPrec(GameInstance.GetStatPoolsSystem(game).GetStatPoolValue(Cast<StatsObjectID>(player.GetEntityID()), gamedataStatPoolType.Stamina, true), 2);
+      }
+    } else if Equals(what, "dilation") {
+      value = GameInstance.GetTimeSystem(game).IsTimeDilationActive() ? "yes" : "no";
     } else if Equals(what, "item") && count > 3 {
       if IsDefined(player) {
         value = IntToString(TandemTestQuery.ItemCount(game, player, TDBID.Create(arg)));

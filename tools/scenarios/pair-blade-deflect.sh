@@ -1,0 +1,103 @@
+# Two games, a blade against bullets: the guest's V, a katana and the blade bullet perks in hand, blocks the host's gangers' shots on its own game (stamina, not health), deflects them back into their copies (the strike reaches the host's real NPC, which recoils there), its slow motion its own; blocks and parries a knife; then the host does the same against the guest's own gangers
+# shellcheck shell=bash disable=SC2317,SC2154
+# needs two games
+# combat-coverage.md rows 90 and 91, coop-perks.md. The shots are the
+# target's game's (Shots.reds), so the game's own
+# ProcessBulletBlockAndDeflect runs there, perks and stamina its own. To
+# look at: pair-blade-guns (the partner blocking, its gangers on our screen).
+# Not asserted unattended: a parry needs the tap timed to the swing the
+# guest sees (combat::MeleeHoldUs); block-tap taps every 0.7 s, so a parry
+# is noted, a block or parry asserted. Deflected bullets go along the
+# crosshair (no bullet time): the pilot's view is on the nearest hostile.
+allow_fallback "hit shown by twitch"
+katana=Items.Preset_Katana_Default
+arm() {
+  local run=$1
+  $run test give "$katana"
+  $run test perk Reflexes_Right_Milestone_2 2
+  $run test perk Reflexes_Right_Perk_2_1
+  $run test perk Reflexes_Right_Perk_2_3
+  $run test stamina full
+}
+ensure host
+partner_join
+pat "$(spot test-field | awk '{ print $1 + 7, $2, $3, $4 }')"
+pause 2
+pmark
+arm pcmd
+expect_partner "test give: $katana given" 10
+expect_partner 'test perk: Reflexes_Right_Milestone_2 at level [2-9]' 10
+expect_partner 'test perk: Reflexes_Right_Perk_2_1 at level [1-9]' 10
+pause 3
+pcmd test blade report
+expect_partner 'test blade: weapon Items.Preset_Katana_Default \(blade true\), milestone 2 level [2-9], deflect [1-9]' 10
+# ---- (a), (b), (c): gunfire on the partner's blocking blade ----
+mark
+pmark
+cmd npc threats spawn puppets side
+expect "npc hostile: combat target player [0-9]+'s puppet" 20
+expect_partner 'shots: npc [0-9]+.s shot at us fired from its proxy' 20
+pquery health_before health points
+pquery stamina_before stamina
+mkdir -p "$out"
+pgame pilot run tools/pilot/routines/block-hold.pilot >"$out/pilot-partner-block.log" 2>&1 &
+blocking=$!
+pause 4
+shotpair pair-blade-guns
+# (c) Our time runs on while the partner blocks (and slows its own, if it
+# does: a deflect's bullet time is its game's alone, time.md).
+query dilation dilation
+expect_value "$dilation" = no
+pquery partnerdilation dilation
+wait "$blocking" || note "partner pilot: $(tail -2 "$out/pilot-partner-block.log" | tr '\n' ' ')"
+pquery health_after health points
+pquery stamina_after stamina
+# (a) Blocked on its game: shots stopped by the blade, stamina spent, no
+# health lost while it held.
+expect_partner "shots: npc [0-9]+'s shot at us (blocked|deflected|parried) by our V" 5
+expect_changed "$stamina_before" "$stamina_after" down
+expect_changed "$health_before" "$health_after" same
+# (b) Deflected, back into the shooter's copy: the strike reaches our real
+# NPC, which recoils here (the Defended path).
+expect_partner "shots: npc [0-9]+'s shot at us (deflected|parried) by our V" 5
+expect "outcomes: player [0-9]+ (blocked|parried) [0-9]+'s attack: it gets the recoil" 5
+expect "outcomes: npc [0-9]+ took player [0-9]+'s strike \(Attacks\.Reflexes_Right_Milestone_2_(Parry)?Deflect\): [1-9]" 5
+cmd npc hostile clear
+pcmd revive fresh
+pcmd test stamina full
+pcmd god heal
+pat "$(spot test-field | awk '{ print $1 + 7, $2, $3, $4 }')"
+pause 3
+# ---- (d) a knife: blocked or parried by the tap timed on the guest's screen ----
+mark
+pmark
+cmd npc threats spawn puppets side Character.rcr_sixthstreet_hooligan_melee1_knife_wa
+expect "npc hostile: combat target player [0-9]+'s puppet" 20
+pgame pilot run tools/pilot/routines/block-tap.pilot >"$out/pilot-partner-tap.log" 2>&1 || true
+expect "outcomes: player [0-9]+ (blocked|parried) [0-9]+'s attack: it gets the recoil" 10
+note "knife: $(since | grep -cE 'outcomes: player [0-9]+ parried') parried, $(since | grep -cE 'outcomes: player [0-9]+ blocked') blocked"
+cmd npc hostile clear
+pcmd revive fresh
+pause 3
+# ---- (e) the reverse: our blade against the partner's own gangers ----
+arm cmd
+expect "test perk: Reflexes_Right_Milestone_2 at level [2-9]" 10
+pat "$(spot test-field | awk '{ print $1 + 80, $2, $3, $4 }')"
+pause 3
+pmark
+pcmd npc hostile puppets
+pcmd npc hostile puppets
+expect_partner 'npc hostile: .* spawning \(true\)' 10
+pause 3
+at "$(spot test-field | awk '{ print $1 + 84, $2, $3, $4 }')"
+mark
+pmark
+expect 'shots: npc [0-9]+.s shot at us fired from its proxy' 45
+$game pilot run tools/pilot/routines/block-hold.pilot >"$out/pilot-ours-block.log" 2>&1 || note "our pilot: $(tail -2 "$out/pilot-ours-block.log" | tr '\n' ' ')"
+expect "shots: npc [0-9]+'s shot at us (blocked|deflected|parried) by our V" 5
+expect_partner "outcomes: player [0-9]+ (blocked|parried) [0-9]+'s attack: it gets the recoil" 10
+pcmd npc hostile clear
+cmd revive fresh
+pcmd revive fresh
+reject 'watchdog: game thread silent'
+reject_partner 'watchdog: game thread silent'

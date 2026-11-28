@@ -165,7 +165,12 @@
   (its combat target our V's puppet there, in combat) is hostile to our V
   here too (`NpcAnims.reds` `HostileIfTargetsUs`; a shot already did it in
   `Shots.reds`): a knife fighter stayed neutral to the V it stabbed
-  (`pair-combat-target`, 2026-11-28). Open: aggro of NPCs not yet hostile to
+  (`pair-combat-target`, 2026-11-28). A proxy's shot our V blocks,
+  deflects or parries with a blade is the game's own
+  `ProcessBulletBlockAndDeflect` on our V (its perks, its stamina); its
+  owner hears it as `Defended`, and a deflected bullet that hits the copy
+  is our strike (`pair-blade-deflect`; test commands `test give`, `test
+perk`, `test stamina full`, `test blade report`, `BladeTest.reds`). Open: aggro of NPCs not yet hostile to
   them, loot, the proxy's own weapon (armour needs an attacking weapon
   object: the proxy's if it holds one, else the guest's own stands in; with
   neither, no armour), a stand-in melee record cannot be blocked (only an

@@ -588,7 +588,9 @@ PARTNER --only CATEGORY [--entity HEX]`, within 60 m), failing on any
   the proxies, health, whom they face, screenshot pairs), `pair-scene-look`
   (a vanilla scene played on our game by `story scene play`, screenshot
   pairs; `SCENE`, `ENTRY`, `CHOOSE`, `FACE`), `story-scene-play`
-  (§13.180's tests 1-3). A barrel, a mine, a sentry or an automatic door:
+  (§13.180's tests 1-3), `pair-blade-deflect` (a katana and the blade
+  bullet perks against gunfire and a knife, each way: block, deflect, recoil
+  on the owner). A barrel, a mine, a sentry or an automatic door:
   `DEVICES_AT` / `TURRET_AT`, else found in game (`find_spot`, testing.md
   "Fixtures").
   Proofs (2026-11-28, not yet run in game): `proof-seated` (a car's

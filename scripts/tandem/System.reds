@@ -1640,7 +1640,7 @@ public class TandemSystem extends ScriptableSystem {
   }
 
   public func RunCommand(command: String) -> Void {
-    if this.RideCommand(command) || this.BossCommand(command) {
+    if this.RideCommand(command) || this.BossCommand(command) || TandemBladeTest.Command(this.GetGameInstance(), command) {
       return;
     }
     if this.ProofCommand(command) {
