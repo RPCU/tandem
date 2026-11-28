@@ -613,6 +613,17 @@ pcmd() {
   text=${text//27450/$game_port}
   pgame cmd "$text" >/dev/null || fail "partner command not taken: $text"
 }
+# A screenshot of each game at the same moment (both taken at once), kept
+# as NAME.png and NAME-partner.png in the evidence.
+shotpair() {
+  local mine theirs
+  mkdir -p "$out"
+  $game shot "$1" >/dev/null &
+  mine=$!
+  theirs=$(pgame shot "$1-partner") || fail "no screenshot of the partner"
+  wait "$mine" || fail "no screenshot of ours"
+  cp "$cache/shots/$1.png" "$theirs" "$out/"
+}
 partner_join() {
   [ -n "$partner" ] || fail "no partner game: TANDEM_PARTNER=NAME (another instance, two-instances.md)"
   local output status=0 line
@@ -641,6 +652,10 @@ partner_join() {
   pcmd coop join "127.0.0.1:$game_port"
   expect_partner 'in the session as player [0-9]+' 30
   expect 'joined \(player [0-9]+' 15
+  # Its arrival beside our V: behind a loading screen when it joined from
+  # afar (12.5 s, after which its puppet was still 912 m off on our game
+  # when pair-combat-target spawned its gangers by it, 2026-11-28).
+  expect_partner '(travel: arrived next to|arrival: beside .* already|arrival: given up)' 90
   pause 3
 }
 # The partner follows the device ID of KIND (its `device near KIND` names

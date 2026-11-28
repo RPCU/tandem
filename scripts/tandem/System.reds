@@ -1937,11 +1937,21 @@ public class TandemSystem extends ScriptableSystem {
       ArrayClear(this.m_testNpcs);
       ArrayClear(this.m_testHostile);
       this.m_hostileReports = 0;
-    } else if Equals(command, "god on") || Equals(command, "god off") {
-      // (test) our V cannot die (a test fight must not end the session).
+    } else if Equals(command, "god heal") {
+      // (test) our V's health back to full (a fight's next part starts whole).
+      let healed = GetPlayer(this.GetGameInstance());
+      GameInstance.GetStatPoolsSystem(this.GetGameInstance()).RequestSettingStatPoolMaxValue(Cast<StatsObjectID>(healed.GetEntityID()), gamedataStatPoolType.Health, null);
+      TandemNative.Log("god heal: health full");
+    } else if Equals(command, "god on") || Equals(command, "god off") || Equals(command, "god immortal") {
+      // (test) our V cannot die (a test fight must not end the session);
+      // "god immortal": it takes its hits, its health drops, but not to death.
       let player = GetPlayer(this.GetGameInstance());
       let gods = GameInstance.GetGodModeSystem(this.GetGameInstance());
-      if Equals(command, "god on") {
+      if Equals(command, "god immortal") {
+        gods.RemoveGodMode(player.GetEntityID(), gameGodModeType.Invulnerable, n"Default");
+        let c = gods.AddGodMode(player.GetEntityID(), gameGodModeType.Immortal, n"Default");
+        TandemNative.Log(s"god immortal: immortal \(c)");
+      } else if Equals(command, "god on") {
         let a = gods.AddGodMode(player.GetEntityID(), gameGodModeType.Invulnerable, n"Default");
         let b = gods.AddGodMode(player.GetEntityID(), gameGodModeType.Immortal, n"Default");
         TandemNative.Log(s"god on: invulnerable \(a), immortal \(b), has \(gods.HasGodMode(player.GetEntityID(), gameGodModeType.Invulnerable))");
