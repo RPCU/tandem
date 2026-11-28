@@ -68,6 +68,12 @@ public class TandemSummons {
   private let m_adopted: Int32;
   private let m_honked: Int32;
 
+  // A summoned car en route that has not moved for this long is parked
+  // where it stands (it may drive on: said moving again then).
+  public static func StuckSeconds() -> Float {
+    return 3.0;
+  }
+
   // A copy is spawned for a partner's car this near our V (as traffic,
   // traffic.md "Budget": shared within 120 m, dropped beyond 150 m).
   public static func Range() -> Float {
@@ -204,9 +210,13 @@ public class TandemSummons {
       this.m_stillSince = this.m_now;
       return;
     }
-    if speed > TandemSummons.RestSpeed() || enRoute {
+    // Still by its speed alone: the summon can stay en route on a car stuck
+    // on its way (41 m off, not moving, garage-summon-host 2026-11-28).
+    if speed > TandemSummons.RestSpeed() {
       this.m_stillSince = this.m_now;
     }
+    let still = this.m_now - this.m_stillSince;
+    let driving = (enRoute && still < TandemSummons.StuckSeconds()) || speed > TandemSummons.MoveSpeed();
     if ended {
       // Arrived: where it stopped, honked and flashed on every copy.
       if this.m_saidMoving {
@@ -216,7 +226,7 @@ public class TandemSummons {
       return;
     }
     if !this.m_saidMoving {
-      if enRoute || speed > TandemSummons.MoveSpeed() {
+      if driving {
         this.Say(car, true);
       } else if this.m_now - this.m_lastCheck >= 0.5 {
         // At rest somewhere else than said (we drove it and got out, it was
@@ -229,8 +239,13 @@ public class TandemSummons {
       return;
     }
     // Moving on its own: its transform for the copies, as a driven car's.
-    if this.m_now - this.m_stillSince >= 1.0 {
+    // Stopped: parked where it stands (1 s still; en route, StuckSeconds:
+    // a summon pauses on its way, or is stuck there).
+    if still >= (enRoute ? TandemSummons.StuckSeconds() : 1.0) {
       TandemNative.SendVehicle(at, car.GetWorldOrientation(), new Vector4(0.0, 0.0, 0.0, 0.0));
+      if enRoute {
+        TandemNative.Log(s"summons: our \(TDBID.ToStringDEBUG(car.GetRecordID())) stopped on its way (\(FloatToStringPrec(still, 1)) s still, the summon still en route): parked where it stands");
+      }
       this.Say(car, false);
       return;
     }
