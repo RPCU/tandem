@@ -8,7 +8,7 @@ here=$(ip -4 -o route get "$game_ip" | awk '{ for (i = 1; i < NF; i++) if ($i ==
 # must be ground of our world (300 m along X at our height, our V was
 # flatlined once back alone, 2026-11-28).
 peer host --mode region --region-far 4 --region-walk-at -1 --region-npcs 0 --body male
-cmd exit menu
+cmd exit menu anyway
 expect 'exit: to the main menu' 15
 pause 10
 # The first join: by address, with the latest save.
@@ -25,7 +25,7 @@ expect 'coop: left the session' 10
 # Back in our own world: the save it can make now, offered in words.
 expect 'coop notice: Back in your own world\. Your V keeps all it earned in tandem-peer.s game.*\[Saves-Offer\]' 60
 # The next time: the host in Join a game, our V from last time first.
-cmd exit menu
+cmd exit menu anyway
 expect 'exit: to the main menu' 15
 expect 'campaign: reading the metadata of [0-9]+ save' 30
 pause 5

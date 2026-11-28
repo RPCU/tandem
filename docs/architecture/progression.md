@@ -528,7 +528,7 @@ Decided by the user 2026-11-19 (the recommendations, and `stay`):
   the checkpoint, and the levels; `cmd exit check` what the pause menu's
   Exit would see (owed, the blocker, the game's locks by reason);
   `cmd exit menu|desktop [dry]` that Exit from the tick (no popup: a
-  blocker is only logged); `cmd checkpoint [dry]` a checkpoint now (`dry`:
+  blocker is only logged; `exit menu anyway` answers its "exit anyway"); `cmd checkpoint [dry]` a checkpoint now (`dry`:
   the save counted as written and the exit only logged, so scenarios never
   write the player's saves); `cmd vendor`
   the vendors' proxies and their answer, `vendor near` / `goto` our own

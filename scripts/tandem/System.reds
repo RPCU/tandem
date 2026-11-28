@@ -887,14 +887,16 @@ public class TandemSystem extends ScriptableSystem {
     return StrLen(why) > 0 ? TandemText.English(why) : "";
   }
 
-  // tools/game.sh cmd exit check | exit menu|desktop [dry] | checkpoint [dry]
-  // (Saves.reds): what the pause menu's Exit would do, or a checkpoint now.
+  // tools/game.sh cmd exit check | exit menu|desktop [anyway] [dry] |
+  // checkpoint [dry] (Saves.reds): what the pause menu's Exit would do, or a
+  // checkpoint now; "anyway" answers its "exit anyway or stay" with exit.
   private func SavesCommand(command: String) -> Void {
     if !IsDefined(this.m_saves) {
       TandemNative.Log("saves: no world");
       return;
     }
     let dry = StrEndsWith(command, " dry");
+    let anyway = StrContains(command, " anyway");
     if StrBeginsWith(command, "checkpoint") {
       let why = this.CheckpointBlocker();
       if StrLen(why) > 0 {
@@ -911,8 +913,12 @@ public class TandemSystem extends ScriptableSystem {
     }
     let exit = StrBeginsWith(command, "exit desktop") ? 2 : 1;
     if this.ExitOwes() && StrLen(blocker) > 0 {
-      // The pause menu would ask the player (Coop.reds); a command does not.
+      // The pause menu would ask the player (Coop.reds); a command does not,
+      // unless it says the answer.
       TandemNative.Log("exit: the pause menu would ask: exit anyway or stay");
+      if anyway {
+        this.m_saves.ExitWithoutSave(exit, dry);
+      }
       return;
     }
     this.m_saves.BeginExit(exit, dry);

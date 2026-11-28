@@ -317,6 +317,15 @@ public class TandemSaves {
     this.m_dry = false;
   }
 
+  // The pause menu's "exit anyway" (no save can be made now, Coop.reds): the
+  // exit at once, without the save.
+  public func ExitWithoutSave(exit: Int32, dry: Bool) -> Void {
+    TandemNative.Log("exit: the player exits without the save");
+    this.m_dry = dry;
+    this.Exit(exit);
+    this.m_dry = false;
+  }
+
   // The exit the player asked for, now (1 the main menu, 2 the desktop):
   // the game's own, through the system requests handler (the pause menu
   // that asked is closed).
