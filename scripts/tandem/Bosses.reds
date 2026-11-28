@@ -102,15 +102,17 @@ public class TandemBosses {
     if !IsDefined(npc) {
       return "";
     }
-    if npc.IsBoss() {
-      return "boss";
-    }
+    // Its type first: a Chimera or a Cerberus is a boss by rarity too, and
+    // was catalogued as one ("kind:chimera: none", 2026-11-29).
     let type = npc.GetNPCType();
     if Equals(type, gamedataNPCType.Chimera) {
       return "chimera";
     }
     if Equals(type, gamedataNPCType.Cerberus) {
       return "cerberus";
+    }
+    if npc.IsBoss() {
+      return "boss";
     }
     if Equals(npc.GetNPCRarity(), gamedataNPCRarity.MaxTac) {
       return "maxtac";
@@ -946,7 +948,7 @@ public class TandemBosses {
       if IsDefined(character) {
         let type = IsDefined(character.CharacterType()) ? character.CharacterType().Type() : gamedataNPCType.Invalid;
         let rarity = IsDefined(character.Rarity()) ? character.Rarity().Type() : gamedataNPCRarity.Invalid;
-        let what = Equals(rarity, gamedataNPCRarity.Boss) ? "boss" : (Equals(type, gamedataNPCType.Chimera) ? "chimera" : (Equals(type, gamedataNPCType.Cerberus) ? "cerberus" : ""));
+        let what = Equals(type, gamedataNPCType.Chimera) ? "chimera" : (Equals(type, gamedataNPCType.Cerberus) ? "cerberus" : (Equals(rarity, gamedataNPCRarity.Boss) ? "boss" : ""));
         let holds = StrLen(named) > 0 && StrContains(StrLower(TDBID.ToStringDEBUG(character.GetID())), named);
         if holds && Equals(what, "") && !TDBID.IsValid(any) {
           any = character.GetID();

@@ -968,7 +968,8 @@ boss_fight() {
   if [ -n "${BOSS_LATE:-}" ]; then
     # Down to 45 % before anyone joins: its phase moves on here alone.
     cmd boss health 45
-    expect 'bosses: our boss [0-9]+ set to 45.0% health' 5
+    # (FloatToStringPrec drops a whole number's ".0": "45% health".)
+    expect 'bosses: our boss [0-9]+ set to 45(\.0)?% health' 5
     pause 3
     partner_join
     me=$(psince | grep -oE 'in the session as player [0-9]+' | tail -1 | awk '{ print $NF }')
