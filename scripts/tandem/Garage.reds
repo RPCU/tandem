@@ -128,7 +128,7 @@ public class TandemGarage {
     return true;
   }
 
-  // tools/game.sh cmd garage | garage summon | garage dismiss
+  // tools/game.sh cmd garage | garage summon [other] | garage dismiss
   public func Command(command: String) -> Void {
     let system = GameInstance.GetVehicleSystem(this.m_game);
     let player = GetPlayer(this.m_game);
@@ -144,6 +144,34 @@ public class TandemGarage {
       let out = IsDefined(TandemSummons.OurCar(this.m_game));
       let asked = IsDefined(slots) ? system.SpawnActivePlayerVehicle(type) : system.SpawnActivePlayerVehicle();
       TandemNative.Log(s"garage: summon asked (\(asked)), on cooldown \(cooldown), our car out before \(out)");
+    } else if Equals(command, "garage summon other") {
+      // (test) another car of our garage summoned as the vehicle wheel does
+      // (SetActiveVehicle, then the active vehicle's summon): a real
+      // arrival while ours is out (garage-summon-host; the same car again
+      // is the engine's false, AlreadySummoned).
+      let slots = IsDefined(player) ? player.GetQuickSlotsManager() : null;
+      let ours = TandemSummons.OurCar(this.m_game);
+      let current = IsDefined(ours) ? ours.GetRecordID() : TDBID.None();
+      let vehicles: array<PlayerVehicle>; // assigned on every path
+      system.GetPlayerUnlockedVehicles(vehicles);
+      let picked = -1;
+      let i = 0;
+      while i < ArraySize(vehicles) && picked < 0 {
+        let v = vehicles[i];
+        if v.isUnlocked && Equals(v.vehicleType, gamedataVehicleType.Car) && v.recordID != current {
+          picked = i;
+        }
+        i += 1;
+      }
+      if picked < 0 || !IsDefined(slots) {
+        TandemNative.Log(s"garage: no other car of ours to summon (\(ArraySize(vehicles)) in our garage)");
+      } else {
+        let other = vehicles[picked];
+        slots.SetActiveVehicle(other);
+        let cooldown = system.IsActivePlayerVehicleOnCooldown(other.vehicleType);
+        let asked = system.SpawnActivePlayerVehicle(other.vehicleType);
+        TandemNative.Log(s"garage: summon of our other car \(TDBID.ToStringDEBUG(other.recordID)) asked (\(asked)), on cooldown \(cooldown), our \(TDBID.ToStringDEBUG(current)) out before \(IsDefined(ours))");
+      }
     } else if Equals(command, "garage dismiss") {
       // (test) our summoned car sent away, as the garage does when another
       // is called: a summon after it is a real one (garage-summon-host).
