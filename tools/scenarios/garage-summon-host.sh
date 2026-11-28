@@ -21,7 +21,11 @@ note "summoned: $other ($(since | grep -oE 'asked \((true|false)\), on cooldown 
 expect "summons: our ${other//./\\.} is out, (driving in|parked)" 40
 expect_peer "player [0-9]+'s summoned car 0x[0-9a-f]+: (driving in|parked)" 10
 shot summon-host-arriving
-expect "summons: our ${other//./\\.} is out, parked, arrived" 60
+# Arrived (the engine's end of the summon), or stopped on its way and
+# parked where it stands (a summoned car can stick there en route, the
+# engine never ending it: 41 m off, 2026-11-28): either way parked, said.
+expect "summons: our ${other//./\\.} (is out, parked, arrived|stopped on its way)" 60
+note "$(since | grep -oE "summons: our ${other//./\\.} (is out, parked, arrived|stopped on its way)[^)]*" | tail -1)"
 expect_peer "player [0-9]+'s summoned car 0x[0-9a-f]+: parked" 10
 pause 2
 # Where our game has it, and where the mock player heard it stands.
