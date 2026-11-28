@@ -1402,10 +1402,12 @@ public class TandemDevices extends ScriptableSystem {
     if Equals(kind, "door") {
       return IsDefined(ps as DoorControllerPS);
     }
-    // A door that opens itself for who comes near (EDoorType.AUTOMATIC).
+    // A door that opens itself for who comes near (EDoorType.AUTOMATIC),
+    // neither locked nor sealed: a locked one opens for nobody
+    // (pair-devices-autodoor took one, 2026-11-28).
     if Equals(kind, "autodoor") {
       let door = ps as DoorControllerPS;
-      return IsDefined(door) && Equals(door.GetDoorType(), EDoorType.AUTOMATIC);
+      return IsDefined(door) && Equals(door.GetDoorType(), EDoorType.AUTOMATIC) && !door.IsLocked() && !door.IsSealed();
     }
     // A placed trap that goes off when a V walks into it, still whole.
     if Equals(kind, "mine") {

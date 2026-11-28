@@ -562,7 +562,8 @@ npc=N[@S] --programs LIST [--breach-failed]`: two guests and a late
 [KIND]` (`goto KIND M`: M m from it, on our side), `device open|close|lock|unlock|on|off|explode|distract|friendly|
 hostile [KIND]`, `device floor N|other`, `device station N` — the nearest
   device of a kind (door autodoor lift camera turret sentry barrel mine ap
-  radio any; a barrel or a mine still whole) around V; `test query device
+  radio any; a barrel or a mine still whole, an automatic door neither
+  locked nor sealed) around V; `test query device
 KIND|ENTITY look` (an explosive's entity: whole or wreck).
 - Breach Protocol in game: `tools/game.sh cmd breach` (counts),
   `breach ap [PROGRAMS]`, `breach fail ap`, `breach npc [PROGRAMS]` (the
