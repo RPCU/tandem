@@ -39,11 +39,10 @@ public class TandemOpenWorld {
   private let m_toldWaiting: Bool;
   // Pins the engine would not set, said once each.
   private let m_refused: array<Uint32>;
-  // Guest, after a leave: what was put back, looked at again until
-  // m_liftUntil (the engine's own rules may move a pin after the journal's
-  // put-back).
+  // Guest, after a put-back (apart, the leave): what was put back, looked
+  // at again until m_liftUntil (the engine's own rules may move a pin
+  // again: the journal's put-back, our own quests given their signals).
   private let m_lifted: array<TandemActivityStep>;
-  private let m_liftPins: array<ref<IMappin>>;
   private let m_liftUntil: Float;
   private let m_liftCheck: Float;
 
@@ -87,11 +86,22 @@ public class TandemOpenWorld {
     // (a third player holding its region leads a world we have no word of:
     // ours stay ours).
     let mirrored = waiting && leader == this.m_story.HostPlayer();
+    // Pins we just put back stay our own while ours lead (the host's
+    // again once it leads: the steps below).
+    if mirrored {
+      ArrayClear(this.m_lifted);
+    } else if ArraySize(this.m_lifted) > 0 {
+      this.Rewatch(now);
+      phases = this.Phases();
+    }
     this.Credit(mirrored);
     let steps = TandemStory.ActivitiesSteps(mirrored, this.m_markers, phases);
     if ArraySize(steps) > 0 {
       let set = this.Apply(steps);
       TandemNative.Log(s"openworld: \(set) of \(ArraySize(steps)) pin(s) set \(mirrored ? "to the host's" : "back to our own (apart)")");
+      if !mirrored {
+        this.Watch(steps, now);
+      }
     }
   }
 
@@ -201,23 +211,16 @@ public class TandemOpenWorld {
   // we set, back to its own phase; our activities run again.
   public func Leave(isGuest: Bool, now: Float) -> Void {
     ArrayClear(this.m_lifted);
-    ArrayClear(this.m_liftPins);
     if isGuest {
-      if ArraySize(this.m_pins) == 0 {
-        this.Scan(0.0);
-      }
+      // A fresh scan: the journal's put-back, just before, may have made
+      // the map's pins anew (the ones scanned in the session then show
+      // nothing: set back, read back, and the map's own still done,
+      // openworld-guest 2026-11-28).
+      this.Scan(now);
       let steps = TandemStory.ActivitiesLift();
       if ArraySize(steps) > 0 {
         TandemNative.Log(s"openworld: \(this.Apply(steps)) of \(ArraySize(steps)) pin(s) back to our own (leave)");
-        for step in steps {
-          let i = ArrayFindFirst(this.m_markers, step.marker);
-          if i >= 0 {
-            ArrayPush(this.m_lifted, step);
-            ArrayPush(this.m_liftPins, this.m_pins[i]);
-          }
-        }
-        this.m_liftUntil = now + 6.0;
-        this.m_liftCheck = now;
+        this.Watch(steps, now);
       }
       TandemStory.ActivitiesGrouped(true);
     }
@@ -238,20 +241,41 @@ public class TandemOpenWorld {
       return;
     }
     this.m_liftCheck = now;
-    let i = 0;
-    while i < ArraySize(this.m_lifted) && i < ArraySize(this.m_liftPins) {
-      let mappin = this.m_liftPins[i];
-      let step = this.m_lifted[i];
+    this.Rewatch(now);
+    // Out of a session nothing keeps the scan (the next session scans anew).
+    ArrayClear(this.m_pins);
+    ArrayClear(this.m_markers);
+  }
+
+  // Pins just put back to our own (apart, the leave): watched for 9 s.
+  private func Watch(steps: array<TandemActivityStep>, now: Float) -> Void {
+    ArrayClear(this.m_lifted);
+    for step in steps {
+      ArrayPush(this.m_lifted, step);
+    }
+    this.m_liftUntil = now + 9.0;
+    this.m_liftCheck = now;
+  }
+
+  // A watched pin the engine moved again (the map's own pin, scanned
+  // afresh: the journal's put-back may make it anew) is set back to our
+  // own phase once more, said with what it had moved to.
+  private func Rewatch(now: Float) -> Void {
+    if ArraySize(this.m_lifted) == 0 {
+      return;
+    }
+    this.Scan(now);
+    for step in this.m_lifted {
+      let i = ArrayFindFirst(this.m_markers, step.marker);
+      let mappin: ref<IMappin> = i >= 0 ? this.m_pins[i] : null;
       if IsDefined(mappin) && EnumInt(mappin.GetPhase()) != step.phase {
         let was = EnumInt(mappin.GetPhase());
         let took = TandemStory.SetPoiPhase(mappin, step.phase) && EnumInt(mappin.GetPhase()) == step.phase;
-        TandemNative.Log(s"openworld: pin \(step.marker) moved to phase \(was) after the leave, set back to our own \(step.phase) (\(took))");
+        TandemNative.Log(s"openworld: pin \(step.marker) moved to phase \(was) after its put-back, set back to our own \(step.phase) (\(took))");
       }
-      i += 1;
     }
     if now >= this.m_liftUntil {
       ArrayClear(this.m_lifted);
-      ArrayClear(this.m_liftPins);
     }
   }
 

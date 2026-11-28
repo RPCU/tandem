@@ -642,7 +642,7 @@ openworld.hpp`, `engine/mappins.cpp`, the freeze's activity class in
       put back: when the host's state matches theirs again, when the guest
       goes apart, at the leave (`GuestLeave`, after its journal goes back,
       whose entries the engine's pins follow, and before saving unlocks;
-      for 6 s after it, a pin moved again is set back once more and said).
+      for 9 s after it, as after going apart, a pin moved again, scanned afresh, is set back once more and said).
       A pin its own game puts back (streamed in again) is set again.
     - _Credit_: an activity the host's set gains while the guest is
       grouped and within 150 m of the host's V (the reward rule) is a
