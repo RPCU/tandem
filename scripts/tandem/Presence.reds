@@ -97,6 +97,10 @@ public class TandemPresenceSync {
   private let m_game: GameInstance;
   private let m_heard: array<ref<TandemHeardPuppet>>;
   private let m_last: Float;
+  // (measurement) others' shots drawn on our NPCs: ShotShapeTheirs.
+  private let m_shapeShots: Int32;
+  private let m_shapeSum: Float;
+  private let m_shapeMax: Float;
   private let m_menu: Bool;
   private let m_photo: Bool;
   private let m_health: Float;
@@ -371,11 +375,28 @@ public class TandemPresenceSync {
       at = Transform.GetPosition(from) + camera.GetActiveCameraForward() * 120.0;
       arg += 4;
     } else {
-      if IsDefined(targeting.GetLookAtObject(player, true, true) as ScriptedPuppet) {
+      let hit = targeting.GetLookAtObject(player, true, true) as ScriptedPuppet;
+      if IsDefined(hit) {
         arg += 2;
+        TandemPresenceSync.ShotShapeOurs(game, hit, at);
       }
     }
     TandemPresence.SendCue(1, arg, at);
+  }
+
+  // (measurement, multiplayer-leftovers.md row 1: the shot's shape) where
+  // our shot ended on an NPC our game shows, in that NPC's own frame, by
+  // its session id: the other games' bullet of it is drawn at the same
+  // world point, which their copy of the NPC may not stand on
+  // (pair-shot-shape pairs these lines with theirs).
+  public static func ShotShapeOurs(game: GameInstance, hit: ref<ScriptedPuppet>, at: Vector4) -> Void {
+    let system = GameInstance.GetScriptableSystemsContainer(game).Get(n"TandemSystem") as TandemSystem;
+    let npc = IsDefined(system) ? system.SharedNpcOf(hit.GetEntityID()) : 0u;
+    if npc == 0u {
+      return;
+    }
+    let local = Quaternion.TransformInverse(hit.GetWorldOrientation(), at - hit.GetWorldPosition());
+    TandemNative.LogDebug(s"shot shape: ours at npc \(npc): local \(FloatToStringPrec(local.X, 3)) \(FloatToStringPrec(local.Y, 3)) \(FloatToStringPrec(local.Z, 3))");
   }
 
   // A bullet of ours that ricocheted hit something (a hit with bounces:
@@ -894,6 +915,10 @@ public class TandemPresenceSync {
         let hand = heard.Hand(left);
         let weapon = TandemPresenceSync.WeaponOf(body, left);
         if cue.kind == 1 {
+          // It ended on a character on the shooter's game (kTrace* 2).
+          if (cue.arg & 2) != 0 {
+            this.ShotShapeTheirs(system, cue.player, at);
+          }
           if IsDefined(weapon) && weapon.IsAttached() {
             let drawn = this.m_tracerMode != 2 && this.Bullet(body, weapon, at, now);
             let trail = this.m_tracerMode != 1 && TandemTracers.Trail(weapon, TandemTracers.Muzzle(weapon), at, false);
@@ -960,6 +985,42 @@ public class TandemPresenceSync {
           }
         }
       }
+    }
+  }
+
+  // (measurement, the shot's shape) a player's shot that ended on an NPC
+  // on its game, drawn here at the same world point: that point in the
+  // frame of our copy of the NPC nearest it (within 3 m), by session id
+  // (pair-shot-shape pairs it with the shooter's own line). Every tenth:
+  // how far the point was from our copy's position, at info.
+  private func ShotShapeTheirs(system: ref<TandemSystem>, player: Uint32, at: Vector4) -> Void {
+    let ours = GetPlayer(this.m_game);
+    if !IsDefined(ours) {
+      return;
+    }
+    let around = ours.GetNPCsAroundObject(150.0);
+    let best: wref<NPCPuppet>;
+    let bestDistance = 3.0;
+    for npc in around {
+      if IsDefined(npc) && !TandemThreats.IsPuppet(npc) {
+        let d = Vector4.Distance(npc.GetWorldPosition(), at);
+        if d < bestDistance {
+          bestDistance = d;
+          best = npc;
+        }
+      }
+    }
+    let npc = IsDefined(best) ? system.SharedNpcOf(best.GetEntityID()) : 0u;
+    if npc == 0u {
+      return;
+    }
+    let local = Quaternion.TransformInverse(best.GetWorldOrientation(), at - best.GetWorldPosition());
+    TandemNative.LogDebug(s"shot shape: player \(player)'s shot at npc \(npc): local \(FloatToStringPrec(local.X, 3)) \(FloatToStringPrec(local.Y, 3)) \(FloatToStringPrec(local.Z, 3))");
+    this.m_shapeShots += 1;
+    this.m_shapeSum += bestDistance;
+    this.m_shapeMax = MaxF(this.m_shapeMax, bestDistance);
+    if this.m_shapeShots % 10 == 0 {
+      TandemNative.Log(s"shot shape: \(this.m_shapeShots) shots of others drawn on our NPCs, their end \(FloatToStringPrec(this.m_shapeSum / Cast<Float>(this.m_shapeShots), 2)) m from our copy's root on average, \(FloatToStringPrec(this.m_shapeMax, 2)) m at most");
     }
   }
 
