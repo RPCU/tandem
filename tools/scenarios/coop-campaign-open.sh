@@ -9,7 +9,11 @@ cmd coop campaign next
 expect 'campaign: the next world loads as a co-op campaign' 10
 cmd exit menu
 expect 'exit: to the main menu' 15
-pause 5
+# The menu asks for its saves again a few seconds after it opens; a Continue
+# taken while it does loads nothing (the game's own menu, 2026-11-28): wait
+# for the list it settles on.
+mark
+expect 'campaign: learnt from the saves' 30
 cmd coop continue
 expect "coop: main menu: the game's own Continue" 10
 expect 'campaign: a world loaded at [0-9.]+ s of playthrough time, playthrough .*: a co-op campaign' 120
@@ -37,7 +41,8 @@ cmd coop campaign next
 expect 'campaign: the next world loads as a co-op campaign' 10
 cmd exit menu
 expect 'exit: to the main menu' 15
-pause 5
+mark
+expect 'campaign: learnt from the saves' 30
 mark
 cmd coop continue
 expect 'campaign: a co-op campaign loaded: closed, played alone' 120
