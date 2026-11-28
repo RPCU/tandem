@@ -78,4 +78,7 @@ public abstract class TandemPointKind {
   // what it touched; name: its component; the place of the touch; value:
   // the impulse in hundredths).
   public static func PropTouch() -> Int32 { return 4; }
+  // Our V's takeover of a car was refused (entity: the car; value: the
+  // player who drives it, remotely or at its wheel; RemoteView.reds).
+  public static func RemoteRefused() -> Int32 { return 5; }
 }
