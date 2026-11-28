@@ -149,8 +149,16 @@ public class TandemGarage {
       // is called: a summon after it is a real one (garage-summon-host).
       let car = TandemSummons.OurCar(this.m_game);
       if IsDefined(car) {
-        system.DespawnPlayerVehicle(Cast<GarageVehicleID>(car.GetRecordID()));
-        TandemNative.Log(s"garage: our \(TDBID.ToStringDEBUG(car.GetRecordID())) sent away");
+        // The garage's id as the game resolves it from the record's name
+        // (a bare cast left the name empty: the car stayed, 2026-11-28).
+        let name = TDBID.ToStringDEBUG(car.GetRecordID());
+        let id = GarageVehicleID.Resolve(name);
+        system.DespawnPlayerVehicle(id);
+        TandemNative.Log(s"garage: our \(name) sent away (id \(NameToString(id.name)), \(TDBID.ToStringDEBUG(id.recordID))); out after: \(IsDefined(TandemSummons.OurCar(this.m_game)))");
+        let check = new TandemDismissCheck();
+        check.game = this.m_game;
+        check.record = name;
+        GameInstance.GetDelaySystem(this.m_game).DelayCallback(check, 2.0, false);
       } else {
         TandemNative.Log("garage: no car of ours out to send away");
       }
@@ -178,4 +186,15 @@ protected cb func OnVehicleShopPurchaseEventEvent(evt: ref<VehicleShopPurchaseEv
     story.OnVehicleBought();
   }
   return wrappedMethod(evt);
+}
+
+// (test) garage dismiss: whether our car is still out 2 s after it was sent
+// away (the despawn may wait a frame or more).
+public class TandemDismissCheck extends DelayCallback {
+  public let game: GameInstance;
+  public let record: String;
+
+  public func Call() -> Void {
+    TandemNative.Log(s"garage: our \(this.record) still out 2 s after it was sent away: \(IsDefined(TandemSummons.OurCar(this.game)))");
+  }
 }
