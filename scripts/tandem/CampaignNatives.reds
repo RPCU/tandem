@@ -15,6 +15,20 @@ public native struct TandemSave {
   native let modded: Bool;
 }
 
+// A co-op page of the main menu (TandemCoopMenu's navigation); valid: false
+// when none was kept.
+public native struct TandemMenuPage {
+  native let valid: Bool;
+  native let page: Int32;
+  native let cursor: Int32;
+  native let port: Int32;
+  native let target: String;
+  native let hostKey: String;
+  native let hostName: String;
+  native let lastCode: String;
+  native let joinHostId: String;
+}
+
 public native class TandemCampaignNative extends IScriptable {
   // The main menu's list starts over (its saves are being read).
   public static native func SavesReset()
@@ -23,6 +37,11 @@ public native class TandemCampaignNative extends IScriptable {
   // The main menu loads this save of its list (-1: a new game, or one it
   // does not know).
   public static native func Loading(index: Int32)
+  // A main menu closes on this co-op page: kept a moment for the menu the
+  // game may open again at once (TakePage: it, taken; none after a load or
+  // once older than a moment).
+  public static native func KeepPage(page: TandemMenuPage)
+  public static native func TakePage() -> TandemMenuPage
   // A world is loaded: its playthrough time now, whether its save says it is
   // a co-op campaign. True: it is one.
   public static native func WorldLoaded(seconds: Float, marked: Bool) -> Bool

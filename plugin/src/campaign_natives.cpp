@@ -19,6 +19,7 @@
 #include <RedLib.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <filesystem>
 #include <format>
@@ -50,6 +51,14 @@ struct State {
   std::vector<std::string> joined;
   // (tests) the next world loads as a co-op campaign, as one whose save says so.
   bool testNext{};
+  // The co-op page of a main menu the game closed, kept for the one it opens
+  // next (KeepPage, TakePage).
+  struct Page {
+    std::int32_t page{}, cursor{}, port{};
+    std::string target, hostKey, hostName, lastCode, joinHostId;
+  };
+  std::optional<Page> kept;
+  std::chrono::steady_clock::time_point keptAt;
 };
 
 State &The() {
@@ -104,7 +113,26 @@ struct TandemSave {
   bool modded{};
 };
 
+// A co-op page of the main menu (TandemCoopMenu's navigation), as KeepPage
+// and TakePage carry it. valid: false when none was kept.
+struct TandemMenuPage {
+  bool valid{};
+  std::int32_t page{};
+  std::int32_t cursor{};
+  std::int32_t port{};
+  Red::CString target;
+  Red::CString hostKey;
+  Red::CString hostName;
+  Red::CString lastCode;
+  Red::CString joinHostId;
+};
+
 namespace {
+// The game closes its main menu and opens it again at once (likely its engagement
+// screen event: MenuScenario_PreGameSubMenu.OnHandleEngagementScreen); a
+// page kept longer ago was for another visit.
+constexpr auto kPageKeptFor = std::chrono::seconds(3);
+
 TandemSave ToScript(const std::optional<campaigns::Save> &save) {
   TandemSave out;
   if (!save)
@@ -194,6 +222,45 @@ struct TandemCampaignNative : Red::IScriptable {
     auto &state = The();
     std::lock_guard _(state.lock);
     state.loading = index;
+    state.kept.reset();
+  }
+
+  // A main menu closes on this co-op page (not the root): kept a moment for
+  // the menu the game may open again at once.
+  static void KeepPage(TandemMenuPage page) {
+    auto &state = The();
+    std::lock_guard _(state.lock);
+    state.kept = State::Page{.page = page.page,
+                             .cursor = page.cursor,
+                             .port = page.port,
+                             .target = page.target.c_str(),
+                             .hostKey = page.hostKey.c_str(),
+                             .hostName = page.hostName.c_str(),
+                             .lastCode = page.lastCode.c_str(),
+                             .joinHostId = page.joinHostId.c_str()};
+    state.keptAt = std::chrono::steady_clock::now();
+  }
+
+  // The page a main menu closed on just now (valid), taken: the new one
+  // opens on it. None after a load, or once it is older than a moment.
+  static TandemMenuPage TakePage() {
+    auto &state = The();
+    std::lock_guard _(state.lock);
+    TandemMenuPage out;
+    if (state.kept && std::chrono::steady_clock::now() - state.keptAt <= kPageKeptFor) {
+      const auto &kept = *state.kept;
+      out.valid = true;
+      out.page = kept.page;
+      out.cursor = kept.cursor;
+      out.port = kept.port;
+      out.target = Red::CString(kept.target.c_str());
+      out.hostKey = Red::CString(kept.hostKey.c_str());
+      out.hostName = Red::CString(kept.hostName.c_str());
+      out.lastCode = Red::CString(kept.lastCode.c_str());
+      out.joinHostId = Red::CString(kept.joinHostId.c_str());
+    }
+    state.kept.reset();
+    return out;
   }
 
   // A world is loaded (its playthrough time now; whether its save says it
@@ -325,10 +392,24 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemSave, "TandemSave", {
   RTTI_PROPERTY(modded);
 });
 
+RTTI_DEFINE_CLASS(tandem::plugin::TandemMenuPage, "TandemMenuPage", {
+  RTTI_PROPERTY(valid);
+  RTTI_PROPERTY(page);
+  RTTI_PROPERTY(cursor);
+  RTTI_PROPERTY(port);
+  RTTI_PROPERTY(target);
+  RTTI_PROPERTY(hostKey);
+  RTTI_PROPERTY(hostName);
+  RTTI_PROPERTY(lastCode);
+  RTTI_PROPERTY(joinHostId);
+});
+
 RTTI_DEFINE_CLASS(tandem::plugin::TandemCampaignNative, "TandemCampaignNative", {
   RTTI_METHOD(SavesReset);
   RTTI_METHOD(SaveSeen);
   RTTI_METHOD(Loading);
+  RTTI_METHOD(KeepPage);
+  RTTI_METHOD(TakePage);
   RTTI_METHOD(WorldLoaded);
   RTTI_METHOD(WorldSaved);
   RTTI_METHOD(Mark);
