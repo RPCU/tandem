@@ -223,10 +223,15 @@ the book in `core/include/tandem/campaigns.hpp` (tested,
   alone, after a world's first minute) the next time the main menu reads
   the list. A new game is so learnt from its first save. A page built
   before the metadata came is built again when it does (`Offered`, the
-  menu's tick). **Not verified**:
-  that a save's metadata time is the world's `GetPlaythroughTime`, that
-  the screenshot request brings the metadata for every save, and that
-  `OnSavingComplete` comes for autosaves. `coop campaign` (both menus)
+  menu's tick). The game closes its main menu and opens a new one a few
+  seconds after it first shows (seen 2026-11-28; likely its engagement screen event,
+  `OnHandleEngagementScreen`; its second saves list): the co-op page open
+  then is kept for the new menu (`KeepPage`, `TakePage`, 3 s, none after a
+  load); a Continue taken in that moment loads nothing (the game's).
+  Verified in game (2026-11-28): a save's metadata time is the world's
+  `GetPlaythroughTime`. **Not verified**: that the screenshot request
+  brings the metadata for every save (one save on the test instance), and
+  that `OnSavingComplete` comes for autosaves. `coop campaign` (both menus)
   logs the book. The book: `campaigns.txt` next to tandem.ini (16
   campaigns, 16 hosts, 32 pending at most).
 - **Joining, in words** (`TandemSystem.WatchJoin`): a join the co-op menu

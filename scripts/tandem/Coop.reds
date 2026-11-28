@@ -589,6 +589,32 @@ public class TandemCoopMenu {
     return menu;
   }
 
+  // Its navigation, for the main menu the game opens again (KeepPage).
+  public func Kept() -> TandemMenuPage {
+    let kept: TandemMenuPage;
+    kept.valid = true;
+    kept.page = EnumInt(this.page);
+    kept.cursor = this.cursor;
+    kept.port = this.port;
+    kept.target = this.target;
+    kept.hostKey = this.hostKey;
+    kept.hostName = this.hostName;
+    kept.lastCode = this.lastCode;
+    kept.joinHostId = this.joinHostId;
+    return kept;
+  }
+
+  public func Restore(kept: TandemMenuPage) -> Void {
+    this.page = IntEnum<TandemCoopPage>(kept.page);
+    this.cursor = kept.cursor;
+    this.port = kept.port;
+    this.target = kept.target;
+    this.hostKey = kept.hostKey;
+    this.hostName = kept.hostName;
+    this.lastCode = kept.lastCode;
+    this.joinHostId = kept.joinHostId;
+  }
+
   public static func PageName(page: TandemCoopPage) -> String {
     if Equals(page, TandemCoopPage.Coop) {
       return "coop";
@@ -1148,10 +1174,20 @@ public class TandemCoopMenu {
 @addField(SingleplayerMenuGameController)
 public let m_tandem: ref<TandemCoopMenu>;
 
+// job thread safe: TakePage only takes the plugin's own lock (no engine call,
+// no queue of the tick's), and the rest is this controller's own menu.
 @wrapMethod(SingleplayerMenuGameController)
 protected cb func OnInitialize() -> Bool {
   // Before the vanilla setup, which builds the list (PopulateMenuItemList).
   this.m_tandem = TandemCoopMenu.Create(false);
+  // The game closes its main menu and opens it again a few seconds after it
+  // first shows (seen 2026-11-28, likely an engagement screen event): the co-op page the
+  // player was on stays.
+  let kept = TandemCampaignNative.TakePage();
+  if kept.valid {
+    this.m_tandem.Restore(kept);
+    TandemNative.Log(s"coop: main menu opened again by the game: page \(TandemCoopMenu.PageName(this.m_tandem.page)) kept");
+  }
   let result = wrappedMethod();
   this.m_tandem.CreatePanel(this.GetRootCompoundWidget(), this);
   this.m_tandem.Refresh();
@@ -1162,6 +1198,9 @@ protected cb func OnInitialize() -> Bool {
 protected cb func OnUninitialize() -> Bool {
   if IsDefined(this.m_tandem) {
     this.m_tandem.Stop();
+    if NotEquals(this.m_tandem.page, TandemCoopPage.Root) {
+      TandemCampaignNative.KeepPage(this.m_tandem.Kept());
+    }
   }
   return wrappedMethod();
 }
