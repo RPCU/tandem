@@ -143,7 +143,10 @@ Decided by the user 2026-11-19 (the recommended defaults):
     research §13.166: beyond a distance of V, outside the camera's view,
     nobody in it), here by our V and our camera: beyond 60 m
     (`TandemSummons.GoneDistance`; the garage's own distance is not read
-    yet), not in `CameraSystem.IsInCameraFrustum`, nobody seated in it for
+    yet), not in view (`TandemSummons.InView`: the engine's frustum test
+    with its vehicle arguments, 2.0 and 0.75, and within the active
+    camera's cone; the frustum test alone read a copy behind our V in
+    view), nobody seated in it for
     5 s (`FreeSeconds`: a copy freed 0.3 s after an unmount froze the game,
     research §13.101), the car of no one here (no puppet drives it, no
     leaving puppet holds it: `TandemSystem.RemoveOldCopy`), deleted by

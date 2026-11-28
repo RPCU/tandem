@@ -372,11 +372,11 @@ public class TandemSummons {
           old.freeSince = this.m_now;
         }
         let far = Vector4.Distance(body.GetWorldPosition(), here);
-        // The engine's own arguments for a vehicle (final.reds (2.50):64502,
-        // a bike: 2.0, 0.75): with 3.0 a copy behind our V still read in
-        // view, its view turned to a wall (garage-summon-other, 2026-11-28).
-        let seen = camera.IsInCameraFrustum(body, 2.0, 0.75);
+        let seen = TandemSummons.InView(this.m_game, body);
         let why = TandemSummons.Why(taken, this.m_now - old.freeSince, far, seen, system.OldCopyHeld(old.body));
+        if seen {
+          why += TandemSummons.ViewWords(this.m_game, body);
+        }
         if Equals(why, "") && system.RemoveOldCopy(old.body) {
           this.m_removed += 1;
           TandemNative.Log(s"summons: player \(old.player)'s old \(TDBID.ToStringDEBUG(old.record)) removed out of sight, \(far) m from our V");
@@ -390,6 +390,48 @@ public class TandemSummons {
       }
     }
     this.m_old = kept;
+  }
+
+  // In our camera's view: the engine's frustum test (its own arguments for
+  // a vehicle, final.reds (2.50):64502: 2.0, 0.75) and the copy within the
+  // view's cone (the active camera's forward, its field of view taken as
+  // vertical at 16:9, as PartyHud projects). The frustum test alone read
+  // a copy behind our V in view, the view turned to a wall
+  // (garage-summon-other, 2026-11-28).
+  public static func InView(game: GameInstance, body: ref<GameObject>) -> Bool {
+    if !IsDefined(body) {
+      return false;
+    }
+    let cameras = GameInstance.GetCameraSystem(game);
+    return cameras.IsInCameraFrustum(body, 2.0, 0.75) && TandemSummons.OffView(game, body) <= TandemSummons.HalfView(game);
+  }
+
+  // Degrees between the active camera's forward and the way to the body.
+  private static func OffView(game: GameInstance, body: ref<GameObject>) -> Float {
+    let cameras = GameInstance.GetCameraSystem(game);
+    let player = GetPlayer(game);
+    let eyes = IsDefined(player) ? player.GetWorldPosition() : body.GetWorldPosition();
+    eyes.Z += 1.7;
+    let frame = Transform.Create(eyes);
+    if cameras.GetActiveCameraWorldTransform(frame) {
+      eyes = Transform.GetPosition(frame);
+    }
+    let way = Vector4.Normalize(body.GetWorldPosition() - eyes);
+    let forward = Vector4.Normalize(cameras.GetActiveCameraForward());
+    let dot = ClampF(Vector4.Dot(way, forward), -1.0, 1.0);
+    return Rad2Deg(AcosF(dot));
+  }
+
+  // Half the view's width in degrees, from its field of view.
+  private static func HalfView(game: GameInstance) -> Float {
+    let half = Deg2Rad(GameInstance.GetCameraSystem(game).GetActiveCameraFOV()) * 0.5;
+    return Rad2Deg(AtanF(TanF(half) * 16.0 / 9.0, 1.0));
+  }
+
+  // The view test's numbers, for the log and oldwhy.
+  private static func ViewWords(game: GameInstance, body: ref<GameObject>) -> String {
+    let cameras = GameInstance.GetCameraSystem(game);
+    return s"(frustum \(cameras.IsInCameraFrustum(body, 2.0, 0.75)), \(FloatToStringPrec(TandemSummons.OffView(game, body), 0))° off the view's middle, half width \(FloatToStringPrec(TandemSummons.HalfView(game), 0))°); ";
   }
 
   // What keeps an old copy, in words (empty: nothing, it goes).
@@ -735,7 +777,7 @@ public class TandemSummons {
         if !IsDefined(seen) {
           return "none";
         }
-        return GameInstance.GetCameraSystem(game).IsInCameraFrustum(seen, 2.0, 0.75) ? "yes" : "no";
+        return TandemSummons.InView(game, seen) ? "yes" : "no";
       }
       let record = this.m_lastOld;
       if IsDefined(first) {
