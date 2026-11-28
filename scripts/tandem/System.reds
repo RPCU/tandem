@@ -1994,7 +1994,11 @@ public class TandemSystem extends ScriptableSystem {
       // (test) "npc spawn [N]": N gangers (3) standing 6 m ahead, 2 m apart,
       // brain on, left as they are: NPCs to share when the street is empty
       // (rain, night), for recordings and takedown tests.
-      let count = StrLen(command) > 10 ? StringToInt(StrAfterFirst(command, "spawn "), 3) : 3;
+      // "npc spawn N RECORD": that character instead (6th Street's are
+      // neutral to V at the test field: pair-aggro's first-attack case).
+      let spawnArgs = StrLen(command) > 10 ? StrAfterFirst(command, "spawn ") : "";
+      let count = StrLen(spawnArgs) > 0 ? StringToInt(StrContains(spawnArgs, " ") ? StrBeforeFirst(spawnArgs, " ") : spawnArgs, 3) : 3;
+      let spawnRecord = StrContains(spawnArgs, " ") ? TDBID.Create(StrAfterFirst(spawnArgs, " ")) : t"Character.kab_tyger_claws_biker1_ranged1_saratoga_ma";
       let spawner = GetPlayer(this.GetGameInstance());
       let ahead = spawner.GetWorldForward();
       let side = spawner.GetWorldRight();
@@ -2002,7 +2006,7 @@ public class TandemSystem extends ScriptableSystem {
       while n < count {
         let offset = (Cast<Float>(n) - Cast<Float>(count - 1) * 0.5) * 2.0;
         let spec = new DynamicEntitySpec();
-        spec.recordID = t"Character.kab_tyger_claws_biker1_ranged1_saratoga_ma";
+        spec.recordID = spawnRecord;
         spec.position = spawner.GetWorldPosition();
         spec.position.X += ahead.X * 6.0 + side.X * offset;
         spec.position.Y += ahead.Y * 6.0 + side.Y * offset;
