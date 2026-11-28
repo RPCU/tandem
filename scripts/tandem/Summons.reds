@@ -446,8 +446,37 @@ public class TandemSummons {
     if !toward {
       direction = new Vector4(-direction.X, -direction.Y, 0.0, 0.0);
     }
+    // Half a metre along the new heading: a teleport onto the very spot
+    // turned nothing (still "in our camera's view" facing away, 2026-11-28).
+    let to = new Vector4(at.X + direction.X * 0.5, at.Y + direction.Y * 0.5, at.Z, 1.0);
     TandemTravel.ExpectMove(game);
-    GameInstance.GetTeleportationFacility(game).Teleport(player, at, Vector4.ToRotation(direction));
+    GameInstance.GetTeleportationFacility(game).Teleport(player, to, Vector4.ToRotation(direction));
+    // And the view itself, the targeting system's way (as the pilot's look).
+    let request: AimRequest;
+    request.duration = 1.0;
+    request.adjustPitch = true;
+    request.adjustYaw = true;
+    request.endOnAimingStopped = false;
+    request.endOnCameraInputApplied = false;
+    request.precision = 0.01;
+    request.easeIn = false;
+    request.easeOut = false;
+    request.checkRange = false;
+    request.processAsInput = true;
+    request.bodyPartsTracking = false;
+    request.endOnTargetReached = false;
+    request.endOnTimeExceeded = true;
+    request.maxDuration = 1.2;
+    request.cameraInputMagToBreak = 0.0;
+    request.cameraMouseInputMagToBreak = 0.0;
+    request.bptMaxDot = 0.0;
+    request.bptMaxSwitches = 0.0;
+    request.bptMinInputMag = 0.0;
+    request.bptMinResetInputMag = 0.0;
+    request.lookAtTarget = new Vector4(to.X + direction.X * 20.0, to.Y + direction.Y * 20.0, to.Z + 1.6, 1.0);
+    let targeting = GameInstance.GetTargetingSystem(game);
+    targeting.BreakAimSnap(player);
+    targeting.LookAt(player, request);
     TandemNative.Log(s"garage cars: our V faces \(toward ? "toward" : "away from") the old copy");
   }
 
