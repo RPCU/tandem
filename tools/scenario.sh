@@ -816,7 +816,8 @@ partner_join() {
     pgame stop >/dev/null 2>&1 || true
   fi
   # Started once ours plays (two starts at once trip the engine's watchdog).
-  output=$(pgame ensure off 2>&1) || status=$?
+  # shellcheck disable=SC2086 # (PARTNER_KEYS: tandem.ini keys, split)
+  output=$(pgame ensure off ${PARTNER_KEYS:-} 2>&1) || status=$?
   while IFS= read -r line; do echo "  partner: $line"; done <<<"$output"
   [ "$status" = 0 ] || fail "the partner game ($partner) is not running this build"
   pmark
@@ -929,7 +930,6 @@ compare() {
   [ "$status" = 0 ] || fail "the two games differ in $category${entity:+ ($entity)}: $(grep -m1 -E "^  $category: " <<<"$output" || tail -1 <<<"$output")"
   echo "  ok: both games show the same $category${entity:+ of $entity}"
 }
-pshot() { mkdir -p "$out" && pgame shot "$1" >/dev/null && cp "$cache/shots/$1.png" "$out/$1-partner.png"; }
 # A boss fight on two games (bosses.md, "Scenarios"). Our game hosts and
 # runs the boss (a boss is pinned to its game); the partner fights it from
 # 3 m, our V 30 m back so the boss's own pick is free to fall on the
@@ -989,14 +989,14 @@ boss_fight() {
   pquery pbar boss bar
   expect_value "$pbar" = shown
   shot "$name-bar"
-  pshot "$name-bar"
+  pshot "$name-bar-partner"
   if [ -n "${BOSS_AI_EVENT:-}" ]; then
     pmark
     cmd boss ai "$BOSS_AI_EVENT"
     expect "bosses: our boss [0-9]+'s AI event $BOSS_AI_EVENT to its proxies" 10
     expect_partner "bosses: proxy [0-9]+ hears its owner's AI event $BOSS_AI_EVENT" 10
     shot "$name-ai"
-    pshot "$name-ai"
+    pshot "$name-ai-partner"
   fi
   if [ -n "${BOSS_CAMO:-}" ]; then
     pmark
@@ -1040,7 +1040,7 @@ boss_fight() {
   pquery peffects boss effects
   note "its phase: $phase on both; effects it wears on the partner's: $peffects"
   shot "$name-fight"
-  pshot "$name-fight"
+  pshot "$name-fight-partner"
   if [ -n "${BOSS_SCRIPTED_KILL:-}" ]; then
     local ppos
     pmark
@@ -1067,7 +1067,7 @@ boss_fight() {
   pquery pbar boss bar
   expect_value "$pbar" = hidden
   shot "$name-dead"
-  pshot "$name-dead"
+  pshot "$name-dead-partner"
   cmd god off
   pcmd god off
   reject_partner 'boss state'

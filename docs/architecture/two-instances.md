@@ -551,12 +551,16 @@ TANDEM_INSTANCE=a TANDEM_PARTNER=c tools/sweep.sh pair-devices-door pair-devices
   the partner run the same build with co-op off (`tools/game.sh ensure
 off` on it: started once ours plays), leave any session, take its test
   reset and `coop join 127.0.0.1:PORT` (the game machine's loopback, our
-  port); it arrives beside our V. Its own port is
+  port); it arrives beside our V, and `partner_join` waits for that
+  arrival's line (a far join is a loading screen: 12.5 s, 2026-11-28).
+  `PARTNER_KEYS` (set before `partner_join`) adds `tandem.ini` keys to the
+  partner's `ensure off`. Its own port is
   `TANDEM_PARTNER_PORT` (default ours + 100: two instances default to
   27550 both). After the scenario it leaves (`coop leave`), so the next
   one's mock player is alone with our game.
 - **Helpers** (`tools/scenario.sh`): `pcmd TEXT` (a command in the
-  partner), `pat SPOT` (its V there, settled, as `at`), `pmark`,
+  partner), `shotpair NAME` (a screenshot of each game taken at once,
+  `NAME.png` and `NAME-partner.png` in the evidence), `pat SPOT` (its V there, settled, as `at`), `pmark`,
   `expect_partner`/`reject_partner` (its log since its mark), `pquery VAR
 WHAT` (its test query), `pnear KIND ID` (it follows that device: its
   `device near KIND` asked every 3 s, 45 s at most, as its devices stream
@@ -579,9 +583,14 @@ PARTNER --only CATEGORY [--entity HEX]`, within 60 m), failing on any
   its wreck at the join), `pair-devices-mine`, `pair-devices-autodoor`,
   `pair-devices-media`, `pair-glass`, `pair-turret`, `pair-police` (the
   partner wanted: our units and car after its puppet, none on our V, its
-  own stars, standing down). A barrel, a mine, a sentry or an automatic
-  door: `DEVICES_AT` / `TURRET_AT`, else found in game (`find_spot`,
-  testing.md "Fixtures").
+  own stars, standing down), `pair-combat-target` (real gangers on the
+  other game's V, guns and melee, each way: top threats, shots fired from
+  the proxies, health, whom they face, screenshot pairs), `pair-scene-look`
+  (a vanilla scene played on our game by `story scene play`, screenshot
+  pairs; `SCENE`, `ENTRY`, `CHOOSE`, `FACE`), `story-scene-play`
+  (§13.180's tests 1-3). A barrel, a mine, a sentry or an automatic door:
+  `DEVICES_AT` / `TURRET_AT`, else found in game (`find_spot`, testing.md
+  "Fixtures").
 
 ## Costs
 

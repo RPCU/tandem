@@ -161,7 +161,11 @@
   (scenarios `npcs-hurt-guest`, `combat-melee-guest`: one hit, in health
   points, at most the 10 sent; `combat-defend`). A hostile NPC a guest hits turns on that
   guest's puppet (`TargetTrackingExtension.InjectThreat`,
-  `scripts/tandem/Reactions.reds`). Open: aggro of NPCs not yet hostile to
+  `scripts/tandem/Reactions.reds`). A proxy whose owner's NPC fights our V
+  (its combat target our V's puppet there, in combat) is hostile to our V
+  here too (`NpcAnims.reds` `HostileIfTargetsUs`; a shot already did it in
+  `Shots.reds`): a knife fighter stayed neutral to the V it stabbed
+  (`pair-combat-target`, 2026-11-28). Open: aggro of NPCs not yet hostile to
   them, loot, the proxy's own weapon (armour needs an attacking weapon
   object: the proxy's if it holds one, else the guest's own stands in; with
   neither, no armour), a stand-in melee record cannot be blocked (only an
