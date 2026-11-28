@@ -30,8 +30,8 @@ shot summon-other-seen
 cmd garage cars face away
 expect 'garage cars: our V faces away from the old copy' 10
 # Out of view now (as the sweep reads it), and what still keeps it if
-# anything: said, so a copy that stays says why.
-pause 1
+# anything: said, so a copy that stays says why (the view's turn takes 1 s).
+pause 2
 query unseen summons oldseen
 query why summons oldwhy
 note "after facing away: in view $unseen; it stays for: $why"
