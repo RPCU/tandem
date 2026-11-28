@@ -372,7 +372,10 @@ public class TandemSummons {
           old.freeSince = this.m_now;
         }
         let far = Vector4.Distance(body.GetWorldPosition(), here);
-        let seen = camera.IsInCameraFrustum(body, 2.0, 3.0);
+        // The engine's own arguments for a vehicle (final.reds (2.50):64502,
+        // a bike: 2.0, 0.75): with 3.0 a copy behind our V still read in
+        // view, its view turned to a wall (garage-summon-other, 2026-11-28).
+        let seen = camera.IsInCameraFrustum(body, 2.0, 0.75);
         let why = TandemSummons.Why(taken, this.m_now - old.freeSince, far, seen, system.OldCopyHeld(old.body));
         if Equals(why, "") && system.RemoveOldCopy(old.body) {
           this.m_removed += 1;
@@ -732,7 +735,7 @@ public class TandemSummons {
         if !IsDefined(seen) {
           return "none";
         }
-        return GameInstance.GetCameraSystem(game).IsInCameraFrustum(seen, 2.0, 3.0) ? "yes" : "no";
+        return GameInstance.GetCameraSystem(game).IsInCameraFrustum(seen, 2.0, 0.75) ? "yes" : "no";
       }
       let record = this.m_lastOld;
       if IsDefined(first) {
