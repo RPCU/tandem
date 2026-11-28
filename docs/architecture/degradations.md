@@ -207,8 +207,7 @@ names of `engine-access.md`.
 | `prop put back` | degraded | fallback | `Props.reds` `Answer` (no word in 2 s from the game that runs our area) | our instance of a prop we touched put back where it stood |
 | `prop not recorded` | degraded | fallback | `net_thread.cpp` (`props::Record` full, 1024) | a prop moved after that stands unmoved for a player who comes later |
 | `boss state` | degraded | fallback | `Bosses.reds` (a proxy whose weak spots are not its owner's count, or an owner's effect record our game lacks; the owner: a boss in a paired animation with a puppet) | the boss proxy shows its own phase effects or plates for what differs; a paired grab plays on the owner's game only (`bosses.md`, Known limits) |
-| `remote car unseen` | degraded | fallback | `RemoteView.reds` `Sample` (our V drives a player's car remotely: our garage's, one it took) | the others see that car where it was left ([`remote-views.md`](remote-views.md)) |
-| `held device unshared` | degraded | fallback | `RemoteView.reds` `Sample` (a camera or turret with a dynamic id, or another device: a sniper nest) | its copies do not turn with our V's hands |
+| `held device unshared` | degraded | fallback | `RemoteView.reds` `Sample` (a device the takeover holds that is no sensor device: no aim to share) | its copies do not turn with our V's hands ([`remote-views.md`](remote-views.md)) |
 
 Looked at and left out, each for its reason: a rule that drops a message (a
 hit with friendly fire off, a stale or repeated message, an authority
