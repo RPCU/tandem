@@ -1056,6 +1056,10 @@ public class TandemTraffic {
         if car.own {
           car.own = false;
           car.goneSince = 0.0;
+          // Our world's body went with our crowd, as crowd cars do: the
+          // proxy is a first body, not a respawn (it was waited for 3 s and
+          // said "street body respawned", garage-summon-other 2026-11-28).
+          car.body = EntityID.FromHash(0ul);
           TandemNative.Log(s"street: check: vehicle \(car.id)'s body of our own world is gone: a proxy of ours instead");
         }
         let body = TandemTraffic.Body(this.m_game, car.body);
