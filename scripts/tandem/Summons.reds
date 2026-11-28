@@ -83,6 +83,14 @@ public class TandemSummons {
     return 0.3;
   }
 
+  // (test reset) the counters the scenarios read start at 0: an earlier
+  // scenario's arrivals counted in the next (garage-summon read 5).
+  public func ClearTest() -> Void {
+    this.m_spawned = 0;
+    this.m_adopted = 0;
+    this.m_honked = 0;
+  }
+
   public func Start(game: GameInstance) -> Void {
     this.m_game = game;
     this.m_saidAt = new Vector4(0.0, 0.0, 0.0, 0.0);
