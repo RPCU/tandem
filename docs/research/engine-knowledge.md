@@ -164,6 +164,7 @@ found through this table, each number once.
 | 13.178 | The weapon's shot replay: attack record, target, offset on the target; the shoot under `AI_ShootAt` | `multiplayer-leftovers.md` |
 | 13.179 | Dead ends, and the cut design against tandem's (vehicles, props, destruction, inventory, weather, game systems; domain by domain) | `multiplayer-leftovers.md` |
 | 13.180 | Playing one scene on every game: CreateSceneInstance from code, the one actor dispatcher, findNetworkPlayer in single player, the cut multiplayer's client path, what a copy emits | `story.md` |
+| 13.183 | V's poses with no third-person animation: two rigs, what scenes and workspots author for each body (no scene's player set on a base rig, most scene workspots first person), V's lipsync sets, no face in first person | `story.md` |
 | 13.153 | A choice of our own on a puppet's interaction component | `story.md` |
 
 ## Top traps (one line each)
