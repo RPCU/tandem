@@ -471,6 +471,41 @@ await() {
   done
   return 1
 }
+# find_prop: our V stands facing a physics prop (`props look` says
+# kinematic false: a bin, a crate, a chair; a vending machine is kinematic
+# by design and moves in no game). Tried in turn: PROPS_AT, the spot found
+# last ($cache/spots.txt: prop X Y Z YAW), then every fixture; at each,
+# eight headings. The mark is left at the look that found it (its
+# `props: looks at` line is the last since).
+find_prop() {
+  local file=$cache/spots.txt saved place px py pz yaw
+  local -a places=()
+  if [ -n "${PROPS_AT:-}" ]; then
+    places+=("$(spot "$PROPS_AT")") || fail "no fixture '$PROPS_AT' in $fixture_file"
+  fi
+  saved=$(awk '$1 == "prop" { print $2, $3, $4, $5 }' "$file" 2>/dev/null | tail -1)
+  [ -z "$saved" ] || places+=("$saved")
+  while read -r place; do places+=("$(spot "$place")"); done < <(fixtures)
+  for place in "${places[@]}"; do
+    read -r px py pz _ <<<"$place"
+    for yaw in 0 45 90 135 180 225 270 315; do
+      at "$px $py $pz $yaw" try || continue 2
+      mark
+      cmd props look
+      expect 'props: (looks at [0-9a-f]+|V looks at no placed entity)' 5
+      if since | grep -qE 'props: looks at .* kinematic false'; then
+        mkdir -p "$cache"
+        {
+          grep -v '^prop ' "$file" 2>/dev/null || true
+          echo "prop $px $py $pz $yaw"
+        } >"$file.new" && mv "$file.new" "$file"
+        note "a physics prop faced at $px $py $pz $yaw: $(since | grep -oE 'props: looks at [0-9a-f]+ \([A-Za-z]+\)' | tail -1)"
+        return 0
+      fi
+    done
+  done
+  fail "no physics prop faced (props look: kinematic false) at any heading of PROPS_AT, the last spot found or any fixture: set PROPS_AT to a spot facing a bin, a crate or a chair"
+}
 # find_spot KIND MIN MAX: our V stands MIN to MAX m from a device of KIND
 # (`device near`'s kinds: barrel, mine, sentry, autodoor, camera…), for
 # the scenarios whose *_AT names no spot (testing.md, "Fixtures": none known
