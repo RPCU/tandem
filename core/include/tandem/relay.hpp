@@ -55,9 +55,11 @@ std::optional<HostId> ParseHostId(std::string_view hex);
 enum class HostPresence : std::uint8_t { Offline = 0, Online = 1, Joinable = 2, Unknown = 0xFF };
 // Asks the relay at `address:port` about each host ID (QueryHost, following
 // two redirects at most), waiting `timeoutMs` at most; Unknown for one it
-// did not answer. Blocking: not for the net thread's loop.
+// did not answer, and `why` (when given) says what stopped the lookup.
+// Blocking: not for the net thread's loop.
 std::vector<HostPresence> QueryHosts(const std::string &address, std::uint16_t port,
-                                     const std::vector<HostId> &ids, std::uint32_t timeoutMs);
+                                     const std::vector<HostId> &ids, std::uint32_t timeoutMs,
+                                     std::string *why = nullptr);
 
 // A join code as a player typed it (any case, dashes and spaces, O for 0, I
 // or L for 1) -> its 6 characters; nullopt when it is not a code. The relay
