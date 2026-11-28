@@ -13,7 +13,7 @@ expect_peer 'host ID [0-9a-f]{32} \(open to a join by it\)' 15
 expect_peer 'join code [0-9A-Z-]+ \(relay' 30
 code=$(sed -n 's/.*join code \([0-9A-Z-]*\) (relay.*/\1/p' "$peer_log" | tail -1)
 # The first join: by its code. The welcome tells the game the host's ID.
-cmd exit menu
+cmd exit menu anyway
 expect 'exit: to the main menu' 15
 pause 5
 cmd coop join "$code"
@@ -26,7 +26,7 @@ expect 'campaign: our V noted for id:[0-9a-f]{32}' 10
 cmd coop leave
 expect 'coop: left the session' 10
 # The next time: the Join list asks the relay, and the host is joinable.
-cmd exit menu
+cmd exit menu anyway
 expect 'exit: to the main menu' 15
 pause 5
 cmd coop menu join
@@ -52,7 +52,7 @@ pkill -x tandem-peer || true
 peer host --relay "$RELAY" --host-key "$key" --host-invite --mode idle --body male
 expect_peer 'host ID [0-9a-f]{32} \(invite only\)' 15
 pause 3
-cmd exit menu
+cmd exit menu anyway
 expect 'exit: to the main menu' 15
 pause 5
 mark
