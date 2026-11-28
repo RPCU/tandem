@@ -11,7 +11,7 @@ cmd coop campaign mark
 expect 'campaign: this world is a co-op campaign' 10
 cmd coop leave
 expect 'coop: left the session' 10
-cmd exit menu
+cmd exit menu anyway
 expect 'exit: to the main menu' 15
 # The main menu reads its saves: the one this world was loaded from is the
 # campaign's.

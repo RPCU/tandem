@@ -7,7 +7,7 @@ gport=${TANDEM_GAME_PORT:-$([ "${TANDEM_INSTANCE:-a}" = main ] && echo 27450 || 
 # made after hosting it from the co-op menu holds).
 cmd coop campaign next
 expect 'campaign: the next world loads as a co-op campaign' 10
-cmd exit menu
+cmd exit menu anyway
 expect 'exit: to the main menu' 15
 # The menu asks for its saves again a few seconds after its world is up; a
 # Continue taken while it does loads nothing (the game's own menu,
@@ -41,7 +41,7 @@ cmd coop set campaign closed
 expect 'setting: campaign = closed \(saved to tandem.ini\)' 10
 cmd coop campaign next
 expect 'campaign: the next world loads as a co-op campaign' 10
-cmd exit menu
+cmd exit menu anyway
 expect 'exit: to the main menu' 15
 mark
 expect 'main menu world: not a game' 30

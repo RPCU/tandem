@@ -4,7 +4,7 @@ ensure off campaign=closed
 ini="$dir/red4ext/plugins/tandem/tandem.ini"
 old=$(remote "sed -n 's/^relay *= *//p' '$ini'" | head -1)
 cmd coop set relay
-cmd exit menu
+cmd exit menu anyway
 expect 'exit: to the main menu' 15
 pause 5
 # Nobody hosts at this documentation address.
@@ -20,7 +20,7 @@ cmd coop status
 expect 'coop: Not in a session' 10
 shot coop-join-errors
 # A join code with no relay in tandem.ini: refused in the menu, no load.
-cmd exit menu
+cmd exit menu anyway
 expect 'exit: to the main menu' 15
 pause 5
 mark
