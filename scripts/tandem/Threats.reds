@@ -62,13 +62,35 @@ public abstract class TandemThreats {
   // "npc threats npc" / "npc threats player": puppets weighed as vanilla
   // weighs an NPC, or as players (the default). "npc threats spawn": two
   // hostile gangers 4 m beyond the first puppet, as "npc hostile" spawns
-  // them (hostile to our V and to every puppet).
+  // them (hostile to our V and to every puppet); "npc threats spawn
+  // [puppets] [side] [RECORD]": hostile to the puppets only, 4 m to the
+  // puppet's side instead of beyond it, and that character instead (a
+  // melee one). "npc threats facing": each
+  // NPC within 40 m, ours or a proxy, and how far its facing is from our V
+  // and from each puppet (pair-combat-target: the same NPC faces the same V
+  // on both games).
   public static func Command(game: GameInstance, system: ref<TandemSystem>, command: String) -> Void {
     if Equals(command, "npc threats npc") || Equals(command, "npc threats player") {
       system.SetThreatsAsNpcs(Equals(command, "npc threats npc"));
       TandemNative.Log(s"threats: puppets weighed as \(system.ThreatsAsNpcs() ? "NPCs (vanilla)" : "players")");
-    } else if Equals(command, "npc threats spawn") {
-      TandemThreats.SpawnByPuppet(game, system);
+    } else if StrBeginsWith(command, "npc threats spawn") {
+      let rest = StrLen(command) > 18 ? StrAfterFirst(command, "spawn ") : "";
+      let toV = !StrBeginsWith(rest, "puppets");
+      if !toV {
+        rest = StrLen(rest) > 8 ? StrAfterFirst(rest, "puppets ") : "";
+      }
+      let aside = StrBeginsWith(rest, "side");
+      if aside {
+        rest = StrLen(rest) > 5 ? StrAfterFirst(rest, "side ") : "";
+      }
+      let record = StrLen(rest) > 0 ? rest : "Character.kab_tyger_claws_biker1_ranged1_saratoga_ma";
+      TandemThreats.SpawnByPuppet(game, system, TDBID.Create(record), toV, aside);
+    } else if Equals(command, "npc threats facing") {
+      TandemThreats.Facing(game, system);
+    } else if Equals(command, "npc threats look") {
+      TandemThreats.LookAtNearest(game);
+    } else if StrBeginsWith(command, "npc threats records ") {
+      TandemThreats.RecordsOfType(StrAfterFirst(command, "records "));
     } else {
       TandemThreats.Report(game, system);
     }
@@ -165,6 +187,116 @@ public abstract class TandemThreats {
     return false;
   }
 
+  // "npc threats facing": per hostile NPC within 40 m (alive, not a
+  // puppet; a proxy too: hostile to our V or to a puppet), the angle
+  // between its facing and the way to our V and to each puppet, in
+  // degrees; then how many face each V (within 45°).
+  private static func Facing(game: GameInstance, system: ref<TandemSystem>) -> Void {
+    let player = GetPlayer(game);
+    if !IsDefined(player) {
+      return;
+    }
+    let players = system.PuppetPlayers();
+    let first = 0u;
+    if ArraySize(players) > 0 {
+      first = players[0];
+    }
+    let puppet = system.PuppetOf(first);
+    let around = player.GetNPCsAroundObject(40.0);
+    let shown = 0;
+    let oursFaced = 0;
+    let theirsFaced = 0;
+    for npc in around {
+      if shown < 8 && IsDefined(npc) && !npc.IsDead() && !TandemThreats.IsPuppet(npc) && TandemThreats.HostileToEither(npc, player, puppet) {
+        let proxy = GameInstance.GetDynamicEntitySystem().IsTagged(npc.GetEntityID(), n"Tandem.Proxy");
+        let ours = TandemThreats.AngleTo(npc, player);
+        let theirs = TandemThreats.AngleTo(npc, puppet);
+        if ours <= 45.0 {
+          oursFaced += 1;
+        }
+        if theirs <= 45.0 {
+          theirsFaced += 1;
+        }
+        TandemNative.Log(s"threats: facing npc \(EntityID.ToDebugStringDecimal(npc.GetEntityID()))\(proxy ? " (proxy)" : "") our V \(FloatToStringPrec(ours, 0)); player \(first) \(FloatToStringPrec(theirs, 0))");
+        shown += 1;
+      }
+    }
+    TandemNative.Log(s"threats: facing done, \(shown) hostile(s): \(oursFaced) face our V, \(theirsFaced) face player \(first)");
+  }
+
+  private static func HostileToEither(npc: ref<NPCPuppet>, player: ref<GameObject>, puppet: ref<GameObject>) -> Bool {
+    if Equals(GameObject.GetAttitudeBetween(npc, player), EAIAttitude.AIA_Hostile) {
+      return true;
+    }
+    return IsDefined(puppet) && Equals(GameObject.GetAttitudeBetween(npc, puppet), EAIAttitude.AIA_Hostile);
+  }
+
+  // Degrees between an NPC's facing and the way to that entity, flat (1000:
+  // none).
+  private static func AngleTo(npc: ref<NPCPuppet>, who: ref<GameObject>) -> Float {
+    if !IsDefined(who) {
+      return 1000.0;
+    }
+    let from = npc.GetWorldPosition();
+    let to = who.GetWorldPosition();
+    let way = Vector4.Normalize2D(new Vector4(to.X - from.X, to.Y - from.Y, 0.0, 0.0));
+    let forward = Vector4.Normalize2D(npc.GetWorldForward());
+    if Vector4.IsZero(way) || Vector4.IsZero(forward) {
+      return 1000.0;
+    }
+    let dot = ClampF(way.X * forward.X + way.Y * forward.Y, -1.0, 1.0);
+    return AcosF(dot) * 57.29578;
+  }
+
+  // "npc threats look": our V turned where it stands to the nearest NPC
+  // hostile to it within 40 m (alive, not a puppet; a proxy too), for a
+  // screenshot of it.
+  private static func LookAtNearest(game: GameInstance) -> Void {
+    let player = GetPlayer(game);
+    if !IsDefined(player) {
+      return;
+    }
+    let at = player.GetWorldPosition();
+    let around = player.GetNPCsAroundObject(40.0);
+    let best: wref<NPCPuppet>;
+    let bestDistance = 1000.0;
+    for npc in around {
+      if IsDefined(npc) && !npc.IsDead() && !TandemThreats.IsPuppet(npc) && Equals(GameObject.GetAttitudeBetween(npc, player), EAIAttitude.AIA_Hostile) {
+        let d = Vector4.Distance(npc.GetWorldPosition(), at);
+        if d < bestDistance {
+          bestDistance = d;
+          best = npc;
+        }
+      }
+    }
+    if !IsDefined(best) {
+      TandemNative.Log("threats: look: no NPC within 40 m");
+      return;
+    }
+    let toward = best.GetWorldPosition() - at;
+    toward.Z = 0.0;
+    GameInstance.GetTeleportationFacility(game).Teleport(player, at, Vector4.ToRotation(toward));
+    TandemNative.Log(s"threats: look: our V faces npc \(EntityID.ToDebugStringDecimal(best.GetEntityID())), \(FloatToStringPrec(bestDistance, 1)) m off");
+  }
+
+  // "npc threats records TYPE": the character records whose NPC type is
+  // TYPE (gamedataNPCType's name: Chimera, Cerberus), the first 24.
+  private static func RecordsOfType(type: String) -> Void {
+    let records = TweakDBInterface.GetRecords(n"Character");
+    let found = 0;
+    for record in records {
+      let character = record as Character_Record;
+      if found < 24 && IsDefined(character) && IsDefined(character.CharacterType()) {
+        let kind = EnumValueToString("gamedataNPCType", Cast<Int64>(EnumInt(character.CharacterType().Type())));
+        if Equals(kind, type) {
+          TandemNative.Log(s"threats: record \(TDBID.ToStringDEBUG(character.GetID())) is a \(type)");
+          found += 1;
+        }
+      }
+    }
+    TandemNative.Log(s"threats: \(found) record(s) of type \(type) among \(ArraySize(records))");
+  }
+
   private static func Name(system: ref<TandemSystem>, player: ref<GameObject>, who: ref<GameObject>) -> String {
     if !IsDefined(who) {
       return "none";
@@ -176,7 +308,7 @@ public abstract class TandemThreats {
     return p != 0u ? s"player \(p)" : s"npc \(EntityID.ToDebugStringDecimal(who.GetEntityID()))";
   }
 
-  private static func SpawnByPuppet(game: GameInstance, system: ref<TandemSystem>) -> Void {
+  private static func SpawnByPuppet(game: GameInstance, system: ref<TandemSystem>, record: TweakDBID, hostileToV: Bool, aside: Bool) -> Void {
     let player = GetPlayer(game);
     let players = system.PuppetPlayers();
     let puppet: ref<GameObject>;
@@ -194,15 +326,23 @@ public abstract class TandemThreats {
       away = player.GetWorldForward();
     }
     let side = new Vector4(-away.Y, away.X, 0.0, 0.0);
-    let facing = Quaternion.BuildFromDirectionVector(new Vector4(-away.X, -away.Y, 0.0, 0.0), new Vector4(0.0, 0.0, 1.0, 0.0));
+    // Aside: 4 m off the line from our V to the puppet, to its side, so
+    // that from them the two Vs are far apart (whom they face is told).
+    let out = away;
+    let along = side;
+    if aside {
+      out = side;
+      along = away;
+    }
+    let facing = Quaternion.BuildFromDirectionVector(new Vector4(-out.X, -out.Y, 0.0, 0.0), new Vector4(0.0, 0.0, 1.0, 0.0));
     let k = -1.0;
     while k <= 1.0 {
-      let spot = new Vector4(at.X + away.X * 4.0 + side.X * 2.0 * k, at.Y + away.Y * 4.0 + side.Y * 2.0 * k, at.Z, 1.0);
-      system.SpawnTestHostile(t"Character.kab_tyger_claws_biker1_ranged1_saratoga_ma", spot, facing, true);
+      let spot = new Vector4(at.X + out.X * 4.0 + along.X * 2.0 * k, at.Y + out.Y * 4.0 + along.Y * 2.0 * k, at.Z, 1.0);
+      system.SpawnTestHostile(record, spot, facing, hostileToV);
       k += 2.0;
     }
-    let mid = new Vector4(at.X + away.X * 4.0, at.Y + away.Y * 4.0, at.Z, 1.0);
-    TandemNative.Log(s"threats: 2 hostiles by player \(players[0])'s puppet, \(FloatToStringPrec(Vector4.Distance(mid, at), 1)) m from it, \(FloatToStringPrec(Vector4.Distance(mid, from), 1)) m from our V");
+    let mid = new Vector4(at.X + out.X * 4.0, at.Y + out.Y * 4.0, at.Z, 1.0);
+    TandemNative.Log(s"threats: 2 hostiles (\(TDBID.ToStringDEBUG(record))\(hostileToV ? "" : ", to the puppets only")) by player \(players[0])'s puppet, \(FloatToStringPrec(Vector4.Distance(mid, at), 1)) m from it, \(FloatToStringPrec(Vector4.Distance(mid, from), 1)) m from our V");
   }
 }
 

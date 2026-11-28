@@ -11,7 +11,7 @@ cmd npc threats npc
 expect 'threats: puppets weighed as NPCs \(vanilla\)' 10
 # Two gangers 4 m beyond the puppet (about 7 m from our V), hostile to both Vs.
 cmd npc threats spawn
-expect 'threats: 2 hostiles by player [0-9]+.s puppet' 10
+expect 'threats: 2 hostiles .*by player [0-9]+.s puppet' 10
 expect 'npc hostile: now hostile' 20
 pause 8
 cmd npc threats
