@@ -35,7 +35,9 @@ pause 2
 query unseen summons oldseen
 query why summons oldwhy
 note "after facing away: in view $unseen; it stays for: $why"
-expect_value "$unseen" = no
+# "none": the sweep removed it within those 2 s, before the query (seen
+# so, 2026-11-28); either way it is not in view.
+expect_value "$unseen" '~' '^(no|none)$'
 expect "summons: player [0-9]+'s old Vehicle\.[A-Za-z0-9_]+ removed out of sight" 10
 pause 2
 query old summons old
