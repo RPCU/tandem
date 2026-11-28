@@ -3,7 +3,11 @@
 ensure off campaign=closed
 game_ip=$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')
 here=$(ip -4 -o route get "$game_ip" | awk '{ for (i = 1; i < NF; i++) if ($i == "src") print $(i + 1) }')
-peer host --mode region --region-far 300 --region-walk-at -1 --region-npcs 0 --body male
+# The mock host stands a few metres from our V's own spot: the arrival puts
+# our V beside it, and a leave keeps our V there (leave = stay), so the spot
+# must be ground of our world (300 m along X at our height, our V was
+# flatlined once back alone, 2026-11-28).
+peer host --mode region --region-far 4 --region-walk-at -1 --region-npcs 0 --body male
 cmd exit menu
 expect 'exit: to the main menu' 15
 pause 10
