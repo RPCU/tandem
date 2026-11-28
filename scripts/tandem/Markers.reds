@@ -50,6 +50,8 @@ public class TandemMarkers extends ScriptableSystem {
   private let m_markers: array<ref<TandemMarker>>;
   private let m_lastTick: Float;
   private let m_reported: Bool;
+  // (test, markers distance) until when the world labels log what they hold.
+  private let m_probeUntil: Float;
 
   // The icon (a part of the game's mappin atlas, as MappinUIUtils names them).
   public static func Icon() -> CName {
@@ -117,6 +119,139 @@ public class TandemMarkers extends ScriptableSystem {
 
   public static func Get(game: GameInstance) -> ref<TandemMarkers> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"TandemMarkers") as TandemMarkers;
+  }
+
+  // The one distance every display shows to a player (players.md, "Player
+  // markers"): the world label, the off-screen arrow and the party entry.
+  // From our V, not the camera (a car's or a watch camera stands metres to
+  // kilometres from it), in 3D, to where the session has that V now (the
+  // drawn moment, TandemNative.RemotePosition), not to its puppet or our
+  // copy of its car: a body held, hidden, parked where it was left or a
+  // frame behind shows a stale distance. A V in another world is where its
+  // body was left, as its entry says. -1: we know of no place for it.
+  public static func DistanceTo(game: GameInstance, player: Uint32) -> Float {
+    let ours = GetPlayer(game);
+    if !IsDefined(ours) || player == 0u {
+      return -1.0;
+    }
+    let at = TandemMarkers.PlaceOf(game, player);
+    if at.W == 0.0 {
+      return -1.0;
+    }
+    return Vector4.Distance(ours.GetWorldPosition(), at);
+  }
+
+  // Where DistanceTo measures to (W 0: nowhere known).
+  public static func PlaceOf(game: GameInstance, player: Uint32) -> Vector4 {
+    let away = TandemElsewhere.Get(game);
+    let known = IsDefined(away) ? away.Find(player) : null;
+    let system = GameInstance.GetScriptableSystemsContainer(game).Get(n"TandemSystem") as TandemSystem;
+    let body = IsDefined(system) ? system.PuppetOf(player) : null;
+    if IsDefined(known) && known.place != 0 && IsDefined(body) {
+      let left = body.GetWorldPosition();
+      left.W = 1.0;
+      return left;
+    }
+    let at = TandemNative.RemotePosition(player);
+    if at.W == 0.0 && IsDefined(body) {
+      at = body.GetWorldPosition();
+      at.W = Vector4.IsZero(at) ? 0.0 : 1.0;
+    }
+    return at;
+  }
+
+  // A distance as the world label writes it: metres, kilometres with one
+  // decimal from 1 km, rounded as the party entry rounds it.
+  public static func LabelText(far: Float) -> String {
+    let metres = TandemPresence.RoundedMetres(far);
+    return metres < 1000 ? TandemText.F("Marker-Metres", s"\(metres)") : TandemText.F("Marker-Kilometres", s"\(metres / 1000).\((metres % 1000) / 100)");
+  }
+
+  // A player's label distance: DistanceTo, else (no place known yet) the
+  // mappin's own.
+  public static func LabelDistance(player: Uint32, mappinFar: Float) -> Float {
+    let far = TandemMarkers.DistanceTo(GetGameInstance(), player);
+    return far >= 0.0 ? far : mappinFar;
+  }
+
+  public static func Probing(game: GameInstance) -> Bool {
+    let markers = TandemMarkers.Get(game);
+    return IsDefined(markers) && markers.m_probeUntil > EngineTime.ToFloat(GameInstance.GetSimTime(game));
+  }
+
+  // (test: tools/game.sh cmd markers distance; scenario pair-marker-distance)
+  // for the first remote player: what the party entry holds and what the
+  // world label holds (the label logs itself for 1.5 s), against the true
+  // distance (DistanceTo) and the puppet's; each off when it differs by more
+  // than max(5 m, 5 %).
+  public func DistanceReport() -> Void {
+    let game = this.GetGameInstance();
+    let system = GameInstance.GetScriptableSystemsContainer(game).Get(n"TandemSystem") as TandemSystem;
+    let players = IsDefined(system) ? system.PuppetPlayers() : [];
+    if ArraySize(players) == 0 {
+      TandemNative.Log("markers distance: no remote player");
+      return;
+    }
+    let player = players[0];
+    this.m_probeUntil = EngineTime.ToFloat(GameInstance.GetSimTime(game)) + 1.5;
+    let truth = TandemMarkers.DistanceTo(game, player);
+    let ours = GetPlayer(game);
+    let body = system.PuppetOf(player);
+    let puppet = IsDefined(body) && IsDefined(ours) ? Vector4.Distance(ours.GetWorldPosition(), body.GetWorldPosition()) : -1.0;
+    let presence = TandemPresenceSync.Of(game);
+    let hud = IsDefined(presence) ? presence.Hud() : null;
+    let shown = false;
+    let text = IsDefined(hud) ? hud.DistanceText(player, shown) : "";
+    let parsed = TandemMarkers.ParseMetres(text);
+    let mappins = GameInstance.GetMappinSystem(game);
+    let mappinFar = -1.0;
+    for marker in this.m_markers {
+      if marker.player == player && marker.mappin.value != 0ul {
+        let mappin = mappins.GetMappin(marker.mappin);
+        if IsDefined(mappin) {
+          mappinFar = mappin.GetDistanceToPlayer();
+        }
+      }
+    }
+    TandemNative.Log(s"markers distance: player \(player): true \(FloatToStringPrec(truth, 1)) m, puppet \(FloatToStringPrec(puppet, 1)) m, mappin \(FloatToStringPrec(mappinFar, 1)) m; party \"\(text)\" = \(FloatToStringPrec(parsed, 0)) m \(shown ? "shown" : "hidden") \(TandemMarkers.Verdict(parsed, truth)); puppet \(TandemMarkers.Verdict(puppet, truth)); mappin \(TandemMarkers.Verdict(mappinFar, truth))");
+  }
+
+  // "off" when a distance differs from the truth by more than max(5 m, 5 %).
+  public static func Verdict(seen: Float, truth: Float) -> String {
+    if seen < 0.0 || truth < 0.0 {
+      return "unknown";
+    }
+    return AbsF(seen - truth) > MaxF(5.0, truth * 0.05) ? "off" : "ok";
+  }
+
+  // The number in a distance text ("124 m", "1.2 km", "124M", "1.2KM", a
+  // name before it), in metres; -1 when there is none.
+  public static func ParseMetres(text: String) -> Float {
+    let digits = "";
+    let i = 0;
+    let n = StrLen(text);
+    let started = false;
+    let unit = "";
+    while i < n {
+      let c = StrMid(text, i, 1);
+      let isDigit = StrLen(c) == 1 && StrFindFirst("0123456789.", c) >= 0;
+      if isDigit {
+        digits += c;
+        started = true;
+      } else if started {
+        unit = StrLower(StrMid(text, i, 3));
+        i = n;
+      }
+      i += 1;
+    }
+    if !started {
+      return -1.0;
+    }
+    let value = StringToFloat(digits, -1.0);
+    if StrContains(unit, "k") {
+      value *= 1000.0;
+    }
+    return value;
   }
 
   // The car carrying a player who rides along with no seat (Transit Along):
@@ -436,6 +571,10 @@ public final static func MappinToTexturePart(mappinVariant: gamedataMappinVarian
 @addField(QuestMappinController)
 private let m_tandemDistance: Bool;
 
+// (test, markers distance) when this label last logged what it holds.
+@addField(QuestMappinController)
+private let m_tandemProbedAt: Float;
+
 // The world label: the player's name where the game writes a marker's name,
 // else before the distance.
 @wrapMethod(QuestMappinController)
@@ -459,17 +598,35 @@ protected cb func OnUpdate() -> Bool {
     } else if player != 0u {
       inkWidgetRef.SetVisible(this.displayName, false);
     }
-  } else if inkWidgetRef.IsValid(this.distanceText) && (withName || this.m_tandemDistance) {
+  } else if inkWidgetRef.IsValid(this.distanceText) && (withName || this.m_tandemDistance || player != 0u) {
     // As the game writes it: metres, kilometres with one decimal from 1 km
-    // (a quest's "5.5KM" on a controller the pool hands back).
-    let far = this.GetDistanceToPlayer();
-    let distance = far >= 1000.0 ? TandemText.F("Marker-Kilometres", FloatToStringPrec(far / 1000.0, 1)) : TandemText.F("Marker-Metres", s"\(RoundF(far))");
+    // (a quest's "5.5KM" on a controller the pool hands back). A player's:
+    // the one distance (TandemMarkers.DistanceTo), not the mappin's to the
+    // body or car copy it hangs on.
+    let distance = TandemMarkers.LabelText(TandemMarkers.LabelDistance(player, this.GetDistanceToPlayer()));
     this.m_tandemDistance = true;
     if withName {
       inkTextRef.SetText(this.distanceText, TandemText.F("Marker-Distance", name, distance));
       inkWidgetRef.SetVisible(this.distanceText, true);
     } else {
       inkTextRef.SetText(this.distanceText, distance);
+    }
+  }
+  // A player's label with a name line of its own: its distance line is ours
+  // too, the same distance.
+  if player != 0u && inkWidgetRef.IsValid(this.displayName) && inkWidgetRef.IsValid(this.distanceText) {
+    inkTextRef.SetText(this.distanceText, TandemMarkers.LabelText(TandemMarkers.LabelDistance(player, this.GetDistanceToPlayer())));
+    this.m_tandemDistance = true;
+  }
+  // (test, markers distance) what the label holds, once a second while asked.
+  if player != 0u && inkWidgetRef.IsValid(this.distanceText) && TandemMarkers.Probing(GetGameInstance()) {
+    let now = EngineTime.ToFloat(GameInstance.GetSimTime(GetGameInstance()));
+    if now - this.m_tandemProbedAt >= 1.0 || now < this.m_tandemProbedAt {
+      this.m_tandemProbedAt = now;
+      let held = inkTextRef.GetText(this.distanceText);
+      let parsed = TandemMarkers.ParseMetres(held);
+      let truth = TandemMarkers.DistanceTo(GetGameInstance(), player);
+      TandemNative.Log(s"markers distance: player \(player)'s world label \"\(held)\" = \(FloatToStringPrec(parsed, 0)) m \(inkWidgetRef.IsVisible(this.distanceText) ? "shown" : "hidden"), true \(FloatToStringPrec(truth, 1)) m, the mappin's own \(FloatToStringPrec(this.GetDistanceToPlayer(), 1)) m: \(TandemMarkers.Verdict(parsed, truth))");
     }
   }
   return result;

@@ -308,6 +308,19 @@ public class TandemPartyHud {
 
   // Whether a player's nameplate shows now (Markers.reds: one name over a
   // player, the plate's where it shows, else the marker's).
+  // (test, markers distance) the party entry's distance text as it holds
+  // it now, and whether it is on screen ("" with no entry).
+  public func DistanceText(player: Uint32, out shown: Bool) -> String {
+    shown = false;
+    for entry in this.m_entries {
+      if entry.player == player && IsDefined(entry.distance) {
+        shown = this.m_visible && IsDefined(entry.where) && entry.where.IsVisible() && entry.root.IsVisible();
+        return entry.distance.GetText();
+      }
+    }
+    return "";
+  }
+
   public func PlateOn(player: Uint32) -> Bool {
     if !this.m_visible {
       return false;
@@ -1288,7 +1301,11 @@ public class TandemPartyHud {
       }
       let off = !seen || hiddenBody;
       entry.where.SetVisible(linked && off && !this.m_compact);
-      let metres = TandemPresence.RoundedMetres(bearing.distance);
+      // The distance written: the one every display shows (Markers.reds,
+      // DistanceTo: from our V to where the session has them), not the
+      // camera's to the body; the arrow keeps the camera's bearing.
+      let shownFar = TandemMarkers.DistanceTo(this.m_game, player);
+      let metres = TandemPresence.RoundedMetres(shownFar >= 0.0 ? shownFar : bearing.distance);
       if linked && off {
         entry.arrow.SetRotation(Rad2Deg(bearing.angle));
         entry.distance.SetText(metres < 1000 ? TandemText.F("Party-Metres", s"\(metres)") : TandemText.F("Party-Kilometres", s"\(metres / 1000).\((metres % 1000) / 100)"));

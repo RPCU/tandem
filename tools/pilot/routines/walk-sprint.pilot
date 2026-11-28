@@ -1,0 +1,7 @@
+# A walk, then a sprint, along a straight line (pair-marker-distance: the
+# distance shown to a V on the move).
+limit 90
+needs veh == 0
+calibrate move
+walk ~0 ~20 pace walk timeout 30
+walk ~0 ~60 pace sprint timeout 30

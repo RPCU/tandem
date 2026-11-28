@@ -2427,6 +2427,8 @@ public class TandemSystem extends ScriptableSystem {
       }
     } else if Equals(command, "markers") {
       TandemMarkers.Get(this.GetGameInstance()).Report();
+    } else if Equals(command, "markers distance") {
+      TandemMarkers.Get(this.GetGameInstance()).DistanceReport();
     } else if Equals(command, "despawn") {
       this.RemoveAllPuppets();
     } else if StrBeginsWith(command, "presence") {

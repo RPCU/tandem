@@ -139,6 +139,24 @@ query held [puppet | player N]`; the mock player's `--hold-left`,
   on a marker made again, scenario `markers-distance`, 2026-11-23)
   and on the map tooltip, and that the marker follows a seated player's car
   copy.
+  **One distance on every display** (`TandemMarkers.DistanceTo`,
+  2026-11-28): the world label, the off-screen arrow's and the party
+  entry's text all show the 3D distance from our V to where the session
+  has that V now (`TandemNative.RemotePosition`, the drawn moment), a V in
+  another world where its body was left; written with one rounding
+  (`TandemPresence.RoundedMetres`). Before, the arrow and the party entry
+  measured from the active camera (a car's third-person camera, a watch or
+  remote camera: metres to kilometres from our V) to the puppet's body (held,
+  hidden or left where it was), and the label was the mappin's own distance
+  to the body or car copy it hangs on: three sources, at times far apart
+  (the user's "distance wrong sometimes"). The arrow keeps the camera's
+  bearing. `tools/game.sh cmd markers distance` logs what the party entry
+  and each world label hold (read back from their texts), the true, the
+  puppet's and the mappin's distances, and `ok`/`off` (by more than
+  max(5 m, 5 %)); scenario `pair-marker-distance` samples both games
+  standing, walking and sprinting, after a teleport by either, 40 m up,
+  600 m apart, in another world, driving and as a passenger. **Not yet run
+  in game.**
 - **Identity colour** (`TandemMarkers.ColorOf`): one colour per player id,
   the same in every game. In order from id 1 to 8 (`kMaxPlayerId`: ids go
   round 2..8 as guests come and go): cyan, yellow, green, pink, orange,
