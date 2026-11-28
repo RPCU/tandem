@@ -116,6 +116,10 @@ constexpr Info kCatalogue[] = {
      "the session's record of moved props is full: a player who comes later sees it unmoved"},
     {"boss state", Degraded, Fallback,
      "a boss proxy could not wear its owner's phase or weak spots: it shows its own"},
+    {"remote car unseen", Degraded, Fallback,
+     "a player's car driven remotely is seen by the others where it was left"},
+    {"held device unshared", Degraded, Fallback,
+     "a device in a V's hands has no id the other games know: their copies do not turn with it"},
 };
 
 std::size_t OrderOf(std::string_view id) {
