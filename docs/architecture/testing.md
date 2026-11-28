@@ -258,6 +258,8 @@ read):
 | Query | Value |
 | --- | --- |
 | `health [points]` | our V's health, percent (`StatPoolsSystem`, 2 decimals); `points`: in health points; the percent starts the watch `health low` reads |
+| `stamina` | our V's stamina, percent (2 decimals) |
+| `dilation` | `yes` while time dilation is on in our game (a Sandevistan, a deflect's bullet time), else `no` |
 | `health low` | the lowest our V's health went since the last `health`, read every tick: a hit's dip that regeneration fills within a second (a 10-physical hit is ~1 point through armour) |
 | `item RECORD` | its count in our inventory, every stack (`TransactionSystem`) |
 | `money` | our eddies |

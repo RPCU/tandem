@@ -1516,7 +1516,7 @@ public class TandemSystem extends ScriptableSystem {
   }
 
   public func RunCommand(command: String) -> Void {
-    if this.RideCommand(command) {
+    if this.RideCommand(command) || TandemBladeTest.Command(this.GetGameInstance(), command) {
       return;
     }
     if StrBeginsWith(command, "garage") {
