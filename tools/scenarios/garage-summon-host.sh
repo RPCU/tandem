@@ -9,6 +9,9 @@ expect 'joined \(player [0-9]+' 30
 # summon on its cooldown is asked again until the engine takes it.
 cmd garage dismiss
 expect 'garage: (our Vehicle\.[A-Za-z0-9_]+ sent away|no car of ours out to send away)' 10
+# Sent away, it stays while it is near and in view (2026-11-28: "our car
+# out before true" six times after it): our V goes where it is not.
+at kabuki-market
 for _ in 1 2 3 4 5 6; do
   mark
   cmd garage summon
