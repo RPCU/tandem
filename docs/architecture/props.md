@@ -152,8 +152,9 @@ player's word.
   body is put at the record's rest within 0.25 m.
 - All three need our V facing a physics prop: `props look` must say
   `kinematic false`. `find_prop` (`tools/scenario.sh`) tries `PROPS_AT`,
-  the spot found last (`.cache/spots.txt`), then every fixture, eight
-  headings at each. A body kinematic by design (the vending machine V
+  the spot found last (`.cache/spots.txt`), then every fixture not
+  searched in vain before (`noprop` lines there), eight headings at each,
+  for `PROPS_SEARCH` s at most (480); a run cut short goes on next time. A body kinematic by design (the vending machine V
   faces at `kabuki-market`, 2026-11-28) moves by no physics in any game:
   `props push` refuses it, and a held instance is given back the
   kinematic state it had, not forced off.
