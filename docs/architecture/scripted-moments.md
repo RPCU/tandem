@@ -14,7 +14,7 @@ never in a private scene, a fight or its own driving. One rule for both
 games, no quest list; the moment list (**L**, below) only corrects it. Other
 signals: **P** a quest prefab the guest's game cannot load, **G** a story
 gate between the two Vs, **T** a quest teleport outside a moment, **F** the
-host's V in a pose with no third-person animation (`fpp-poses.md`).
+host's V in a workspot with no third-person animation (`fpp-poses.md`).
 
 Spectating is the last resort (the user's rule, 2026-11-21), and the whole
 of it needs no action from the player. Verdicts: **own** (the guest plays it
@@ -22,7 +22,8 @@ from its own V: scene replay, restrictions, ride along), **watch (a)** a
 cutscene, **(b)** another world, **(c)** the host's V taken beyond the
 guest's reach, **(d)** only the host's view shows it (the quest's camera, a
 moment the list marks watch), **(e)** quest interiors the guest's game cannot
-load, **(f)** the host's V in a pose only its first-person body has; **free** (not a moment: both play), **never** (private), **verify** (a
+load, **(f)** the host's V in a workspot only its first-person body has,
+**(g)** the player's own choice in a conversation; **free** (not a moment: both play), **never** (private), **verify** (a
 signal not read yet).
 
 ## The fallback
@@ -44,7 +45,8 @@ its own V, beside the host, when it ends (`core/story.hpp` `Spectator`,
 | The host among quest prefabs the guest's game cannot load (#64's layout check failed), within 150 m, moment or not | P | (e) | 2026-11-21 |
 | A quest teleport outside a moment, the guest beside the host (40 m) just before | T | none: it goes along (below) | 2026-11-21 |
 | A story gate between the Vs (the Watson lockdown, Dogtown's gate) | G | the carry and the regroup stop at it | 2026-11-21 |
-| The host's V in a pose with no third-person animation: a workspot whose anim sets are not for the puppet's rig, a tier 4 scene (first-person cinematic), read from the resources at run time ([`fpp-poses.md`](fpp-poses.md)) | F | (f), the puppet hidden | 2026-11-28 |
+| The host's V in a workspot with no third-person animation (its anim sets not for the puppet's rig), read from the resource at run time ([`fpp-poses.md`](fpp-poses.md)) | F | (f), the puppet hidden | 2026-11-28 |
+| The player presses "Watch through their eyes" in a tier 2 to 4 conversation it shares (the host's puppet idles there) | — | (g), until pressed again | 2026-11-28 |
 
 Not triggers, on purpose: a scene of tier 2 to 4 (played: the guest's own
 eyes, weapons lowered at 3+, invulnerable at 4+) unless the host's V is in a

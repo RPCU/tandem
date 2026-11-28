@@ -46,10 +46,11 @@ PoseVerdict PoseRule::Update(const PoseInput &in, std::uint64_t nowUs) {
       break;
     }
   } else if (in.tier == 4) {
-    // Tier4_FPPCinematic: the scene animates its first-person body.
-    now.firstPerson = true;
+    // Tier4_FPPCinematic: the scene animates its first-person body, a
+    // conversation's: the puppet idles on its own graph (the user,
+    // 2026-11-28: "free, V shown idle").
+    now.show = Show::Idle;
     now.unplayable = in.rigKnown && in.scene == Authored::ForBody;
-    now.unread = !in.rigKnown || in.scene == Authored::Unread;
   }
   if (!known) {
     now = m_last;

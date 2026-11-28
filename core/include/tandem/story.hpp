@@ -257,6 +257,9 @@ struct SpectateInput {
   // The host's V is in a pose only its first-person body has (no animation of
   // it for its puppet: tandem/poses.hpp), held as poses::PoseRule holds it.
   bool hostPose{};
+  // The player chose to watch the host's conversation through its eyes
+  // (the hint, Spectate.reds): until it presses again or the moment ends.
+  bool chosen{};
   bool hostKnown{};
   proto::Vec3 host; // the host's V
   proto::Vec3 guest;
@@ -274,8 +277,9 @@ struct SpectateInput {
 // within kSpectateReach. (f) the host's V in a pose only its first-person
 // body has (a wheelchair, a ripperdoc's chair, a first-person cinematic: no
 // third-person animation of it exists for its puppet, tandem/poses.hpp),
-// in the moment we share. The reason gone, it plays again at once. "Stop
-// watching" declines until the reason ends.
+// in the moment we share; (g) the player chose to, in the moment we share.
+// The reason gone, it plays again at once. "Stop watching" declines until
+// the reason ends.
 class Spectator {
 public:
   enum class Change : std::uint8_t { None = 0, Start = 1, Stop = 2 };
@@ -286,7 +290,8 @@ public:
     Taken = 3,
     View = 4,
     Missing = 5,
-    Pose = 6
+    Pose = 6,
+    Chosen = 7
   };
   Change Update(const SpectateInput &in);
   // The player pressed "Stop watching".

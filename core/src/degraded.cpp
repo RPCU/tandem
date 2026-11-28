@@ -91,6 +91,9 @@ constexpr Info kCatalogue[] = {
     {"pose data unread", Degraded, Fallback,
      "a player's workspot or scene, or its puppet's rig, could not be read: its puppet is "
      "hidden there"},
+    {"v lipsync", Degraded, Fallback,
+     "a V's line on its puppet: no lever plays V's own lipsync clip there, its mouth moves only "
+     "if the line's event moves it"},
     {"pose not playable", Degraded, Fallback,
      "a scene has a third-person animation of V that nothing plays on a puppet outside the "
      "scene: watched through the host's eyes, or hidden"},

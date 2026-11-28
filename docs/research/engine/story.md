@@ -1496,6 +1496,13 @@ scenes, 2115 workspots, 3905 quest phases in the two game data archives;
   (`…\lipsync\en\<scene>\v.anims`) are not in the archives: the language's
   lipmap resolves them. The modding wiki's "V has no lipsync" describes its
   generator. [2.5-verified] (archives)
+- **`Localization_LoadLipsyncs` is no attach**: address hash 1488657506 is
+  `0x140356ae4`, `(manager, bool)`: it builds the language's lipmap path
+  (`0x140356b6c`, hash 712385616, from a global's +0x198), stores it at
+  `manager+0x180` and loads that resource into `manager+0x188` through
+  `0x1403d234c` (hash 1157708450, a load request); its one caller is
+  `0x1402c92f4`. It puts no clip on an entity: the scene system's
+  per-actor lipsync attachment is still to find. [2.5-verified] (decompiled)
 
 **For co-op** [unverified: a rule from the facts above]
 

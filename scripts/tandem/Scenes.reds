@@ -872,6 +872,13 @@ public class TandemScenes {
     // A V's line in the recording of that V's body, not of ours.
     let gendered = data.isPlayer && TandemStory.VoiceGender(voice, this.BodyOf(event.player));
     speaker.QueueEvent(voice);
+    if data.isPlayer {
+      // A V's mouth: its clip (m_/f_<string id> on the player head's rig) is
+      // in our archives, but nothing known plays it on a puppet outside a
+      // scene; whether this event does is the in-game check
+      // (docs/architecture/fpp-poses.md, "V's face").
+      TandemDegraded.Fallback("v lipsync", s"player \(event.player)'s line \(event.line): its puppet's mouth follows only if the line's own event moves it");
+    }
     let spoken = new TandemSceneVoice();
     spoken.line = event.line;
     spoken.speaker = speaker.GetEntityID();
@@ -965,6 +972,12 @@ public class TandemScenes {
     } else if !offer && this.m_watchOpen {
       this.CloseWatch();
     }
+  }
+
+  // The place-to-watch offer is up (Spectate.reds offers the host's eyes
+  // only when it is not: both on Choice1).
+  public func WatchOpen() -> Bool {
+    return this.m_watchOpen;
   }
 
   private func CloseWatch() -> Void {
