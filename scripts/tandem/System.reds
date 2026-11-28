@@ -1917,6 +1917,14 @@ public class TandemSystem extends ScriptableSystem {
         n += 1;
       }
       TandemNative.Log(s"npc spawn: \(count) gangers ahead");
+    } else if Equals(command, "npc hostile immortal") {
+      // (test) every test NPC kept from dying (its health stops at 1): a
+      // target that fights on under fire (pair-shot-shape).
+      let gods = GameInstance.GetGodModeSystem(this.GetGameInstance());
+      for id in this.m_testNpcs {
+        gods.AddGodMode(id, gameGodModeType.Immortal, n"TandemTest");
+      }
+      TandemNative.Log(s"npc hostile immortal: \(ArraySize(this.m_testNpcs)) test NPC(s)");
     } else if StrBeginsWith(command, "npc hostile") && !Equals(command, "npc hostile clear") {
       // (test) a hostile ganger 12 m ahead, brain on: does it see, target
       // and shoot a remote player's puppet? (milestone 5) "npc hostile

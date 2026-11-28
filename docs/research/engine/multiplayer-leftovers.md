@@ -456,6 +456,21 @@ already reach: no other native-only sync exists.
    message; the receiver puts the point back on its copy of the target
    and fires `AI_ShootAt` there, its hits still dropped. Test: the
    experiment of row 1, the impact point's distance to the owner's.
+   **The measurement first** (2026-11-28, not yet run in game): the
+   shooter's game logs where its shot ended on an NPC it shows, in that
+   NPC's own frame, by session id (`Presence.reds` `ShotShapeOurs`,
+   debug: `shot shape: ours at npc N: local X Y Z`); every game that draws
+   the bullet logs the same world point in its own copy's frame
+   (`ShotShapeTheirs`, debug: `shot shape: player P's shot at npc N: local
+X Y Z`; every tenth, at info, how far the points fell from its copies'
+   roots). Scenario `pair-shot-shape` (two games: the partner's real gun,
+   by its pilot, at our strafing ganger kept from dying, `npc hostile
+immortal`) pairs the two by NPC and time and notes `N pairs …: gap mean
+M m, max X m`; no threshold until it has run. Then the fix: the cue
+   (`proto::Cue`, Trace) gains the hit NPC's session id and the local
+   point (an appended message or a version bump of `Cue`, 16 bytes more a
+   shot), and the drawing game turns the point back with its copy's
+   transform before `AI_ShootAt`, behind `tandem.ini` `shot_shape`.
 2. **Threat weights (row 2).** Wrap `AIActionTarget.RegularThreatCalculation`
    (and `MadnessThreatCalculation`, `BossThreatCalculation`) on the
    host: after the wrapped call, if `threat` is a guest's puppet

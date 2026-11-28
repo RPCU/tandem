@@ -1,0 +1,71 @@
+# Two games, the shot's shape measured (multiplayer-leftovers.md row 1): the partner's real gun at our strafing ganger; where each bullet ended on the partner's copy of it and where the same world point falls on our ganger, both in the NPC's own frame; the gap between the two, noted
+# shellcheck shell=bash disable=SC2317,SC2154
+# needs two games
+# A measurement, no threshold yet: it fails only when no shot pairs. The
+# shots: pair-shot-shape.png (ours) and -partner.png, its tracers on the
+# ganger. The lines (debug): the shooter's `shot shape: ours at npc N:
+# local X Y Z`, ours `shot shape: player P's shot at npc N: local X Y Z`.
+# Its gangers fire at the partner, whose hits show as twitches at times.
+allow_fallback "hit shown by twitch"
+ensure host
+partner_join
+cmd god on
+# The partner 7 m to our side; the ganger 12 m ahead of us, hostile to the
+# puppets only: it fights the partner's V and moves while it does.
+pat "$(spot test-field | awk '{ print $1 + 7, $2, $3, $4 }')"
+pause 2
+mark
+pmark
+cmd npc hostile puppets
+expect 'npc hostile: .* spawning \(true\)' 10
+pause 2
+cmd npc hostile immortal
+expect 'npc hostile immortal: [1-9]' 5
+expect "npc hostile: combat target player [0-9]+'s puppet" 30
+# The partner's pad and view: its real weapon, at the ganger's copy.
+mkdir -p "$out"
+pgame pilot run tools/pilot/routines/shoot-hostile.pilot >"$out/pilot-partner.log" 2>&1 || note "the partner's pilot: $(grep -E 'FAIL|WARN' "$out/pilot-partner.log" | tail -2 | tr '\n' ' ')"
+shot pair-shot-shape
+pshot=$(pgame shot pair-shot-shape-partner) || fail "no screenshot of the partner"
+cp "$pshot" "$out/"
+pause 2
+since | grep -F 'shot shape: player ' >"$out/shape-ours.txt" || true
+psince | grep -F 'shot shape: ours at npc ' >"$out/shape-partner.txt" || true
+summary=$(
+  python3 - "$out/shape-partner.txt" "$out/shape-ours.txt" <<'PY'
+import re, sys, math, datetime
+def read(path, pat):
+    out = []
+    for line in open(path, errors="replace"):
+        m = re.search(r"^\[(\d+-\d+-\d+ [\d:.]+)\].*" + pat + r"npc (\d+): local (\S+) (\S+) (\S+)", line)
+        if m:
+            t = datetime.datetime.strptime(m.group(1), "%Y-%m-%d %H:%M:%S.%f").timestamp()
+            out.append((t, int(m.group(2)), tuple(float(v) for v in m.group(3, 4, 5))))
+    return out
+shooter = read(sys.argv[1], r"shot shape: ours at ")
+drawn = read(sys.argv[2], r"shot shape: player \d+'s shot at ")
+used, gaps = set(), []
+for t, npc, p in drawn:
+    best = None
+    for i, (ts, n, q) in enumerate(shooter):
+        if i in used or n != npc or not (-0.2 <= t - ts <= 1.5):
+            continue
+        if best is None or ts > shooter[best][0]:
+            best = i
+    if best is not None:
+        used.add(best)
+        gaps.append(math.dist(p, shooter[best][2]))
+if gaps:
+    print(f"{len(gaps)} pairs of {len(drawn)} drawn and {len(shooter)} fired: gap mean {sum(gaps)/len(gaps):.3f} m, max {max(gaps):.3f} m, under 0.1 m {sum(g < 0.1 for g in gaps)}")
+else:
+    print(f"0 pairs of {len(drawn)} drawn and {len(shooter)} fired")
+PY
+)
+note "shot shape: $summary"
+echo "$summary" >"$out/shape-summary.txt"
+case $summary in 0\ pairs*) fail "no shot of the partner paired with its drawing here ($summary)" ;; esac
+cmd npc hostile clear
+pcmd revive fresh
+cmd god off
+reject 'watchdog: game thread silent'
+reject_partner 'watchdog: game thread silent'

@@ -1,0 +1,16 @@
+# Our real gun at the nearest NPC hostile to us, fifteen times, the view on
+# it each time (pair-shot-shape: a partner's shots at the host's strafing
+# ganger, as our game draws them and as the host's draws them).
+limit 120
+needs veh == 0
+until hostile > 0 timeout 20
+act target hostile 40
+check tid != 0
+act equip weapon
+until weapon == 1 timeout 6
+repeat 15
+  optional act look target 1
+  optional face target tolerance 4 timeout 4
+  trigger rt 1 0.25
+  wait 0.6
+end
