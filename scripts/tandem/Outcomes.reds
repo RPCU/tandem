@@ -515,6 +515,7 @@ public class TandemOutcomes {
       return;
     }
     let loss = this.ApplyPools(body, this.m_strikes[i], hitEvent.attackData.GetInstigator());
+    TandemNative.LogDebug(s"outcomes: npc \(this.m_strikes[i].npc) took player \(this.m_strikes[i].player)'s strike (\(TDBID.ToStringDEBUG(this.m_strikes[i].attack))): \(FloatToStringPrec(loss, 1)) health");
     hitEvent.attackData.AddFlag(hitFlag.SuccessfulAttack, n"tandem_strike");
     if loss > 0.0 {
       let received = new gameDamageReceivedEvent();
@@ -989,6 +990,13 @@ public class TandemOutcomes {
     if how != 0 {
       TandemFight.SendDefended(npc, how);
       TandemNative.Log(s"outcomes: npc \(npc)'s attack \(how == 2 ? "parried" : "blocked") by our V, its owner told");
+      // A bullet's: the blade perks' block, deflect or parry (the game's
+      // own ProcessBulletBlockAndDeflect ran here on our V).
+      if AttackData.IsRangedOnly(data.GetAttackType()) {
+        let what = data.HasFlag(hitFlag.WasBulletParried) ? "parried" : data.HasFlag(hitFlag.WasBulletDeflected) ? "deflected" : "blocked";
+        let stamina = GameInstance.GetStatPoolsSystem(game).GetStatPoolValue(Cast<StatsObjectID>(player.GetEntityID()), gamedataStatPoolType.Stamina, true);
+        TandemNative.LogDebug(s"shots: npc \(npc)'s shot at us \(what) by our V (stamina \(FloatToStringPrec(stamina, 1))%)");
+      }
     }
   }
 

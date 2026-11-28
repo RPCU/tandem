@@ -1,0 +1,12 @@
+# Our V taps block every 0.7 s for 12 s, its view on the nearest hostile
+# (pair-blade-deflect: a tap just before a swing lands is a parry; one
+# held through it a block).
+limit 40
+needs veh == 0
+optional act target hostile 40
+optional act look target 1
+optional face target tolerance 6 timeout 4
+repeat 17
+  trigger lt 1 0.25
+  wait 0.45
+end

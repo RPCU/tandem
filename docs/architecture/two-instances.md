@@ -585,7 +585,9 @@ PARTNER --only CATEGORY [--entity HEX]`, within 60 m), failing on any
   melee, each way: top threats, shots fired from the proxies, health,
   whom they face, screenshot pairs), `pair-scene-look` (a vanilla scene
   played on our game by `story scene play`, screenshot pairs; `SCENE`,
-  `ENTRY`, `CHOOSE`, `FACE`), `story-scene-play` (§13.180's tests 1-3).
+  `ENTRY`, `CHOOSE`, `FACE`), `story-scene-play` (§13.180's tests 1-3),
+  `pair-blade-deflect` (a katana and the blade bullet perks against
+  gunfire and a knife, each way: block, deflect, recoil on the owner).
   Proofs (2026-11-28, not yet run in game): `proof-seated` (a car's
   riders the same on both, `street list`'s `seats N`), `proof-wreck` (a car
   of ours blown up, `street blow`, a wreck in its place on both and for a

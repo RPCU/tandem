@@ -1,0 +1,9 @@
+# Our V holds block with the blade in its hands for 12 s, its view on the
+# nearest hostile (pair-blade-deflect: a V blocks and deflects an NPC's
+# shots; a deflect flies back along the crosshair).
+limit 40
+needs veh == 0
+optional act target hostile 40
+optional act look target 1
+optional face target tolerance 6 timeout 4
+trigger lt 1 12
