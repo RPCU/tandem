@@ -17,6 +17,7 @@ add_library(tandem_core STATIC
   src/story.cpp
   src/prefabs.cpp
   src/moments.cpp
+  src/poses.cpp
   src/carryover.cpp
   src/scene.cpp
   src/rigpose.cpp
