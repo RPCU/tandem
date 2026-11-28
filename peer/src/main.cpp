@@ -664,7 +664,9 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "       tandem-peer join --code CODE --relay HOST[:PORT] [options]\n"
          "       tandem-peer play-info FILE   what a gameplay recording holds, where it starts\n"
          "       tandem-peer sim --role host|join ...  a simulated second game (sim --help)\n"
-         "       tandem-peer sim-fuzz ...     simulated games against each other, seed by seed\n\n"
+         "       tandem-peer sim-fuzz ...     simulated games against each other, seed by seed\n"
+         "       tandem-peer shape LISTEN HOST:PORT [link flags]  a bad link between two "
+         "games\n\n"
          "       tandem-peer traffic FILE...  the bandwidth a recording takes, legacy and "
          "compact\n\n"
          "  --port N           UDP port (default 27450)\n"
@@ -4345,6 +4347,82 @@ int Traffic(const std::vector<std::string> &paths) {
   return 0;
 }
 
+// tandem-peer shape LISTEN HOST:PORT [--latency MS] [--jitter MS] [--loss
+// PERCENT] [--burst N] [--reorder PERCENT] [--outage-every S --outage-for S]:
+// only the bad link, between two real games (proof-loss-cover): a game joins
+// LISTEN, every datagram goes to HOST:PORT and back through the link model
+// (net::Shaper), and every 10 s its counters are printed. No endpoint.
+static int Shape(const std::vector<std::string> &args) {
+  if (args.size() < 2)
+    Usage("shape LISTEN HOST:PORT [--latency MS] [--jitter MS] [--loss PERCENT] [--burst N] "
+          "[--reorder PERCENT] [--outage-every S --outage-for S]");
+  const auto listen = Number<std::uint16_t>(args[0]);
+  const auto colon = args[1].rfind(':');
+  if (colon == std::string::npos)
+    Usage(std::format("shape: HOST:PORT, not {}", args[1]));
+  const std::string host = args[1].substr(0, colon);
+  const auto port = Number<std::uint16_t>(std::string_view(args[1]).substr(colon + 1));
+  tandem::net::LinkShape link;
+  float outageEvery = 0, outageFor = 0;
+  for (std::size_t i = 2; i + 1 < args.size(); i += 2) {
+    const std::string_view flag = args[i], value = args[i + 1];
+    if (flag == "--latency")
+      link.latencyMs = Number<std::uint32_t>(value);
+    else if (flag == "--jitter")
+      link.jitterMs = Number<std::uint32_t>(value);
+    else if (flag == "--loss")
+      link.loss = Percent(flag, value);
+    else if (flag == "--reorder")
+      link.reorder = Percent(flag, value);
+    else if (flag == "--burst")
+      link.burst = Number<float>(value);
+    else if (flag == "--outage-every")
+      outageEvery = Number<float>(value);
+    else if (flag == "--outage-for")
+      outageFor = Number<float>(value);
+    else
+      Usage(std::format("shape: no flag {}", flag));
+  }
+  std::string error;
+  auto shaper = tandem::net::Shaper::Start(listen, host, port, link, error);
+  if (!shaper) {
+    std::cerr << "tandem-peer: shape: " << error << '\n';
+    return 1;
+  }
+  std::signal(SIGINT, [](int) { g_stop = 1; });
+  std::signal(SIGTERM, [](int) { g_stop = 1; });
+  std::cout << std::format("shape: {} -> {}:{}, {} ms +{} ms, {:.0f}% lost (bursts {}), {:.0f}% "
+                           "reordered\n",
+                           shaper->Port(), host, port, link.latencyMs, link.jitterMs,
+                           link.loss * 100.0f, link.burst, link.reorder * 100.0f)
+            << std::flush;
+  const auto start = std::chrono::steady_clock::now();
+  auto lastSaid = start;
+  bool out = false;
+  while (!g_stop) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    const auto now = std::chrono::steady_clock::now();
+    const float seconds = std::chrono::duration<float>(now - start).count();
+    if (outageEvery > 0 && outageFor > 0) {
+      const bool want = std::fmod(seconds, outageEvery) >= outageEvery - outageFor;
+      if (want != out) {
+        out = want;
+        shaper->SetOutage(out);
+        std::cout << std::format("shape: outage {} at {:.1f} s\n", out ? "on" : "off", seconds)
+                  << std::flush;
+      }
+    }
+    if (now - lastSaid >= std::chrono::seconds(10)) {
+      lastSaid = now;
+      const auto c = shaper->Stats();
+      std::cout << std::format("shape: {} passed, {} lost, {} reordered; {} bytes up, {} down\n",
+                               c.passed, c.lost, c.reordered, c.bytesUp, c.bytesDown)
+                << std::flush;
+    }
+  }
+  return 0;
+}
+
 int main(int argc, char **argv) {
   if (argc >= 3 && std::string_view(argv[1]) == "play-info")
     return PlayInfo(argv[2]);
@@ -4355,6 +4433,8 @@ int main(int argc, char **argv) {
     return Traffic(std::vector<std::string>(argv + 2, argv + argc));
   if (argc >= 3 && std::string_view(argv[1]) == "mods")
     return Mods(argv[2]);
+  if (argc >= 2 && std::string_view(argv[1]) == "shape")
+    return Shape(std::vector<std::string>(argv + 2, argv + argc));
   auto options = Parse(argc, argv);
   if (options.check) {
     std::cout << "options ok\n";

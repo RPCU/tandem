@@ -727,6 +727,55 @@ public class TandemTraffic {
   // found taken (traffic-host, 2026-11-21). Players' Vs and
   // puppets stay, and an NPC another game runs (our proxy of it) is its
   // owner's to move.
+  // (test, street blow) the nearest car we run within `within` m of our
+  // V, its health set to none: the game burns it and blows it up its own
+  // way (proof-wreck).
+  public func BlowNearest(within: Float) -> Void {
+    let player = GetPlayer(this.m_game);
+    if !IsDefined(player) {
+      return;
+    }
+    let here = player.GetWorldPosition();
+    let best: ref<VehicleObject>;
+    let bestId = 0u;
+    let bestDistance = within;
+    for car in this.m_cars {
+      let body = TandemTraffic.Body(this.m_game, car.body);
+      if car.mine && IsDefined(body) && !body.IsDestroyed() {
+        let d = Vector4.Distance(body.GetWorldPosition(), here);
+        if d < bestDistance {
+          bestDistance = d;
+          best = body;
+          bestId = car.id;
+        }
+      }
+    }
+    if !IsDefined(best) {
+      TandemNative.Log(s"street blow: no car of ours within \(within) m");
+      return;
+    }
+    GameInstance.GetStatPoolsSystem(this.m_game).RequestSettingStatPoolValue(Cast<StatsObjectID>(best.GetEntityID()), gamedataStatPoolType.Health, 0.0, null);
+    let at = best.GetWorldPosition();
+    TandemNative.Log(s"street blow: car \(bestId) \(TDBID.ToStringDEBUG(best.GetRecordID())) at \(at.X) \(at.Y) \(at.Z), \(bestDistance) m off: no health left");
+  }
+
+  // (test, street list) how many seats of this body hold an NPC or a V.
+  private func Seated(body: ref<VehicleObject>) -> Int32 {
+    let seats: array<wref<VehicleSeat_Record>>;
+    VehicleComponent.GetSeats(this.m_game, body, seats);
+    let mounting = GameInstance.GetMountingFacility(this.m_game);
+    let taken = 0;
+    for seat in seats {
+      let slotId: MountingSlotId;
+      slotId.id = seat.SeatName();
+      let info = mounting.GetMountingInfoSingleWithIds(EntityID.FromHash(0ul), body.GetEntityID(), slotId);
+      if EntityID.IsDefined(info.childId) {
+        taken += 1;
+      }
+    }
+    return taken;
+  }
+
   private func Evict(body: ref<VehicleObject>, system: ref<TandemSystem>) -> Void {
     let seats: array<wref<VehicleSeat_Record>>;
     VehicleComponent.GetSeats(this.m_game, body, seats);
@@ -1543,7 +1592,10 @@ public class TandemTraffic {
           }
         }
         let velocity = body.GetLinearVelocity();
-        TandemNative.Log(s"street list: \(car.id) \(car.mine ? "ours" : "proxy") \(TDBID.ToStringDEBUG(car.record)) \(NameToString(body.GetCurrentAppearanceName())) at \(at.X) \(at.Y) \(at.Z) yaw \(body.GetWorldYaw()) flags \(car.flags) off \(off) v \(velocity.X) \(velocity.Y) lamps \((!this.m_lampsOff && TandemTraffic.HeadlightsOn(body)) ? 1 : 0) wreck \(body.IsDestroyed() ? 1 : 0)");
+        // Who sits in it, as this game shows it (proof-seated: the same
+        // count on both games), read seat by seat as Evict reads them.
+        let seated = this.Seated(body);
+        TandemNative.Log(s"street list: \(car.id) \(car.mine ? "ours" : "proxy") \(TDBID.ToStringDEBUG(car.record)) \(NameToString(body.GetCurrentAppearanceName())) at \(at.X) \(at.Y) \(at.Z) yaw \(body.GetWorldYaw()) flags \(car.flags) off \(off) v \(velocity.X) \(velocity.Y) lamps \((!this.m_lampsOff && TandemTraffic.HeadlightsOn(body)) ? 1 : 0) wreck \(body.IsDestroyed() ? 1 : 0) seats \(seated)");
       } else {
         TandemNative.Log(s"street list: \(car.id) \(car.mine ? "ours" : "proxy") \(TDBID.ToStringDEBUG(car.record)) no body");
       }

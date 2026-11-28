@@ -591,6 +591,15 @@ PARTNER --only CATEGORY [--entity HEX]`, within 60 m), failing on any
   (§13.180's tests 1-3). A barrel, a mine, a sentry or an automatic door:
   `DEVICES_AT` / `TURRET_AT`, else found in game (`find_spot`, testing.md
   "Fixtures").
+  Proofs (2026-11-28, not yet run in game): `proof-seated` (a car's
+  riders the same on both, `street list`'s `seats N`), `proof-wreck` (a car
+  of ours blown up, `street blow`, a wreck in its place on both and for a
+  partner that joins again), `proof-loss-cover` (the partner over
+  `tandem-peer shape`), `proof-cutscene-stream` (the test moment watched,
+  the two pictures compared), `proof-pose-distance` (the poses heard at 40,
+  150, 300 m), `proof-french` (the partner's game in French,
+  `INSTANCE_LANGUAGE`, `text probe KEY`). Debris and clutter: `pair-clutter`
+  (branch `clutter-measure`).
 
 ## Costs
 

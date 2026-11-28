@@ -616,7 +616,10 @@ decline`, `busy KIND|off`, `busy report`, `apartment report`. Scenarios
   model on each direction (`net::Shaper`, `core/src/shaping.cpp`) sits
   between the mock player's endpoint and the others (host: on the port the
   game joins; guest: a local port its endpoint joins), so ENet itself
-  (acknowledgements, resends, pings) crosses the bad link. Jitter keeps
+  (acknowledgements, resends, pings) crosses the bad link. Between two real
+  games: `tandem-peer shape LISTEN HOST:PORT` with the same flags (and
+  `--outage-every S --outage-for S`), the shaper alone, its counters every
+  10 s (`proof-loss-cover`; `PARTNER_JOIN_ADDRESS` has the partner join it). Jitter keeps
   the order; reordering holds a datagram back 30 ms plus the jitter.
   Tests (`tests/shaping_test.cpp`): at 80 ms each way, 60 ms of jitter,
   10% lost, 5% reordered, a walking body is drawn 174 ms behind, never

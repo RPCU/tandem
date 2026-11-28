@@ -1,0 +1,12 @@
+# Our V walks a square of 8 m, then sprints it (proof-loss-cover, proof-pose-distance:
+# a body in motion on the other game).
+limit 90
+needs veh == 0
+walk ~0 ~8
+walk ~8 ~8
+walk ~8 ~0
+walk ~0 ~0
+walk ~0 ~8 pace sprint
+walk ~8 ~8 pace sprint
+walk ~8 ~0 pace sprint
+walk ~0 ~0 pace sprint

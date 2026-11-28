@@ -828,7 +828,9 @@ partner_join() {
   [ "$status" = 0 ] || fail "the partner game is not in its test state"
   pmark
   partnered=1
-  pcmd coop join "127.0.0.1:$game_port"
+  # PARTNER_JOIN_ADDRESS: another way in (proof-loss-cover: a bad link of
+  # tandem-peer shape in between).
+  pcmd coop join "${PARTNER_JOIN_ADDRESS:-127.0.0.1:$game_port}"
   expect_partner 'in the session as player [0-9]+' 30
   expect 'joined \(player [0-9]+' 15
   # Its arrival beside our V: behind a loading screen when it joined from
