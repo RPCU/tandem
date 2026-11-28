@@ -166,6 +166,7 @@ names of `engine-access.md`.
 | `ragdoll state` | degraded | state | `engine/ragdoll.cpp` (code, each component's vtable slot) | bodies are neither read nor laid as their owner's lie: each copy lies as its own fall left it (`../research/engine/presence.md` §13.162) |
 | `activity marks` | degraded | state | `engine/mappins.cpp` (layout, hash; a fault of the setter) | a grouped guest's map shows its own NCPD activities, not the host's world's (`story.md`, "Open-world activities") |
 | `pose data` | degraded | state | `engine/poses.cpp` (RTTI: a class or property not in this game) | every workspot and scene reads as unread: a puppet in a workspot or a first-person cinematic is hidden (`fpp-poses.md`) |
+| `scene test` | degraded | state | `engine/scenetest.cpp` (hash, layout; asked for by `scene_test = on` only) | the test commands `story scene play …` start no scene; nothing of a session uses them |
 | `body slots` | degraded | state | `engine/slots.cpp` (layout) | a puppet's body gets no grapple slot: a grappled NPC is held in front of it, teleported each tick (`grapple held`) |
 | `drawn prompts` | degraded | state | `Prompts.reds` (`prompts.tweak` not loaded; the test command `prompts off`); chosen: `native_prompts = off` | prompts on players and vendors drawn by tandem |
 | `attitude relations` | degraded | state | `Attitudes.reds` `Declared` (did NOT take; "in part" is the save's run-time changes, carried by the runtime copy) | attitudes copied agent by agent (`npcs.md`) |

@@ -48,6 +48,8 @@ constexpr Info kCatalogue[] = {
     {"pose data", Degraded, State,
      "workspots and scenes are not read for the rig of their animations: a puppet in a workspot "
      "or a first-person cinematic is hidden"},
+    {"scene test", Degraded, State,
+     "the scene test commands cannot start a scene (tests only; nothing of a session uses them)"},
     // ---- states the plugin and the scripts find ----
     {"drawn prompts", Degraded, State,
      "prompts on players and vendors are drawn by tandem, not the game's interactions"},

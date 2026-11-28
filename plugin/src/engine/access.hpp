@@ -46,6 +46,7 @@ inline constexpr std::string_view kCrowdSpawners = "crowd spawners";
 inline constexpr std::string_view kRagdoll = "ragdoll state";
 inline constexpr std::string_view kActivityMarks = "activity marks";
 inline constexpr std::string_view kPoseData = "pose data";
+inline constexpr std::string_view kSceneTest = "scene test";
 } // namespace feature
 
 // The address of an address-library hash in this game, 0 when its library

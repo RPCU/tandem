@@ -18,6 +18,7 @@
 #include "prefabs.hpp"
 #include "quests.hpp"
 #include "ragdoll.hpp"
+#include "scenetest.hpp"
 #include "slots.hpp"
 #include "vehiclemove.hpp"
 #include "workspots.hpp"
@@ -65,7 +66,9 @@ constexpr std::string_view kOrder[] = {
     feature::kVehicleMove,
     feature::kBodySlots,
     feature::kCrowdSpawners,
+    feature::kRagdoll,
     feature::kActivityMarks,
+    feature::kSceneTest,
 };
 
 // Under g_lock: the entries in the summary's order.
@@ -247,6 +250,7 @@ void CheckAccess() {
   CheckRagdoll();
   CheckActivityMarks();
   CheckPoseData();
+  CheckSceneTest();
   g_checked = true;
   const auto summary = AccessSummary();
   if (FeaturesOff().empty())
