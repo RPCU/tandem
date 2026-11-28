@@ -201,6 +201,8 @@ public class TandemSystem extends ScriptableSystem {
   private let m_travel: ref<TandemTravel>;
   // Time skips, workspots, menus, photo mode (Activities.reds).
   private let m_activities: ref<TandemActivities>;
+  // V's first-person-only poses on the others' puppets (Poses.reds).
+  private let m_poses: ref<TandemFppPoses>;
   // Pings, the link, shared tags, waypoints (Comms.reds).
   private let m_comms: ref<TandemComms>;
   private let m_proxyTests: array<ref<TandemProxyTest>>;
@@ -452,6 +454,8 @@ public class TandemSystem extends ScriptableSystem {
     this.m_travel.Start(this.GetGameInstance());
     this.m_activities = new TandemActivities();
     this.m_activities.Start(this.GetGameInstance(), this);
+    this.m_poses = new TandemFppPoses();
+    this.m_poses.Start(this.GetGameInstance(), this);
     this.m_comms = new TandemComms();
     this.m_comms.Start(this.GetGameInstance(), this);
     this.m_npcs = new TandemNpcs();
@@ -616,6 +620,10 @@ public class TandemSystem extends ScriptableSystem {
     if IsDefined(this.m_activities) {
       this.m_activities.Stop();
       this.m_activities = null;
+    }
+    if IsDefined(this.m_poses) {
+      this.m_poses.Stop();
+      this.m_poses = null;
     }
     if IsDefined(this.m_comms) {
       this.m_comms.Stop();
@@ -1035,6 +1043,10 @@ public class TandemSystem extends ScriptableSystem {
     return this.m_presence;
   }
 
+  public func Poses() -> ref<TandemFppPoses> {
+    return this.m_poses;
+  }
+
   public func Activities() -> ref<TandemActivities> {
     return this.m_activities;
   }
@@ -1309,6 +1321,11 @@ public class TandemSystem extends ScriptableSystem {
     }
     if IsDefined(this.m_travel) && this.m_playing {
       this.m_travel.Tick(this.Now(), this.m_you);
+    }
+    // Before the activities: they play a workspot only once it is known to
+    // be authored for the puppet's body.
+    if IsDefined(this.m_poses) && this.m_playing {
+      this.m_poses.Tick(this.Now(), this.m_you);
     }
     if IsDefined(this.m_activities) && this.m_playing {
       this.m_activities.Tick(this.Now(), this.m_you);
@@ -2336,9 +2353,10 @@ public class TandemSystem extends ScriptableSystem {
       if IsDefined(this.m_revive) {
         this.m_revive.Command(command);
       }
-    } else if (StrBeginsWith(command, "skip ") || StrBeginsWith(command, "busy") || StrBeginsWith(command, "apartment") || StrBeginsWith(command, "contest")) && IsDefined(this.m_activities) {
+    } else if (StrBeginsWith(command, "skip ") || StrBeginsWith(command, "busy") || StrBeginsWith(command, "apartment") || StrBeginsWith(command, "contest") || StrBeginsWith(command, "poses")) && IsDefined(this.m_activities) {
       // Activities.reds: skip ask HOURS | skip accept | skip decline | busy KIND|off | busy report
-      // | apartment report | contest duel|race|range|off|report|races|join|leave.
+      // | apartment report | contest duel|race|range|off|report|races|join|leave; poses report
+      // (Poses.reds).
       this.m_activities.Command(command);
     } else if StrBeginsWith(command, "elsewhere") && IsDefined(this.m_elsewhere) {
       // Elsewhere.reds: elsewhere test PLACE|off, elsewhere state.

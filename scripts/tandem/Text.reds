@@ -403,6 +403,9 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-body-incomplete", "a player's body is missing a part");
     this.Text("Tandem-Degraded-Id-workspot-not-entered", "an NPC could not take its work spot");
     this.Text("Tandem-Degraded-Id-workspot-unread", "what an NPC sits or leans on, read for the others");
+    this.Text("Tandem-Degraded-Id-pose-data", "which of a player's poses have a third-person animation");
+    this.Text("Tandem-Degraded-Id-pose-data-unread", "a player's pose read from the game's data");
+    this.Text("Tandem-Degraded-Id-pose-not-playable", "a third-person animation of a player's scene pose");
     this.Text("Tandem-Degraded-Id-scene-camera-missing", "a scene's camera was missing: your own view stays");
     this.Text("Tandem-Degraded-Id-carried-by-placement", "your V is carried in a vehicle by repeated placement");
     this.Text("Tandem-Degraded-Id-revive-ended-by-hand", "a revive's death effects were ended by hand");
@@ -939,6 +942,9 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-body-incomplete", "il manque un élément au corps d'un joueur");
     this.Text("Tandem-Degraded-Id-workspot-not-entered", "un PNJ n'a pas pu prendre son poste d'activité");
     this.Text("Tandem-Degraded-Id-workspot-unread", "ce sur quoi un PNJ est assis ou appuyé, lu pour les autres");
+    this.Text("Tandem-Degraded-Id-pose-data", "quelles poses d'un joueur ont une animation à la troisième personne");
+    this.Text("Tandem-Degraded-Id-pose-data-unread", "la pose d'un joueur lue dans les données du jeu");
+    this.Text("Tandem-Degraded-Id-pose-not-playable", "l'animation à la troisième personne d'une pose de scène d'un joueur");
     this.Text("Tandem-Degraded-Id-scene-camera-missing", "la caméra d'une scène manquait : votre propre vue reste");
     this.Text("Tandem-Degraded-Id-carried-by-placement", "votre V est transporté dans un véhicule par placements répétés");
     this.Text("Tandem-Degraded-Id-revive-ended-by-hand", "les effets de mort d'une réanimation ont été retirés manuellement");

@@ -48,6 +48,7 @@ add_library(tandem SHARED
   src/degradations.cpp
   src/degraded_natives.cpp
   src/body_natives.cpp
+  src/pose_natives.cpp
   src/threads.cpp
   src/stall.cpp
   src/observer.cpp
@@ -64,6 +65,7 @@ add_library(tandem SHARED
   src/engine/posestream.cpp
   src/engine/quests.cpp
   src/engine/prefabs.cpp
+  src/engine/poses.cpp
   src/engine/scenes.cpp
   src/engine/slots.cpp
   src/engine/physics.cpp

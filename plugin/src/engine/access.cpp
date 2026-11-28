@@ -12,6 +12,7 @@
 #include "hooks.hpp"
 #include "look.hpp"
 #include "physics.hpp"
+#include "poses.hpp"
 #include "posestream.hpp"
 #include "prefabs.hpp"
 #include "quests.hpp"
@@ -242,6 +243,7 @@ void CheckAccess() {
   CheckBodySlots();
   CheckCrowdSpawners();
   CheckRagdoll();
+  CheckPoseData();
   g_checked = true;
   const auto summary = AccessSummary();
   if (FeaturesOff().empty())
