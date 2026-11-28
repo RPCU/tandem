@@ -1288,6 +1288,29 @@ CString error)`, refused as the invalid id `{0, 0, 0xFF, 0}`; a request
 5. **Live read**: `scnSceneSystem` +0xA68 (the replicator) and the run
    mode, in single player.
 
+**Run in game** (2026-11-28, instances a hosting and c joined, 2.50;
+scenario `story-scene-play`, the scene
+`q101_07c_johnny_triggers.scene`, entry `johnny_triggers`):
+
+- Test 1: **the create plays a quest scene outside its quest**: under owner
+  `0x74616e6400000001` it ran (our V in a scene, tier 3, the wheelchair,
+  Johnny, his lines, then its hub and V's lines once its choice was taken).
+  A second create with the same resource and owner was refused: "Scene
+  already exist! Scene state: running". **Request 6 does not end a running
+  scene**: our V was still in it 14 s later (the cleanup's 6 follows a
+  scene that finished; what stops one is not found). [2.5-verified]
+- Test 2: **its quest nodes run**: on the host the scene wrote the journal
+  (q101 "Playing for Time" objectives) and asked a time skip (both
+  mirrored to the guest); **on a frozen guest the freeze refuses them**:
+  the same scene there added 4 refused nodes, 3 held signals and a frozen
+  phase to the freeze's counts. [2.5-verified]
+- Test 3: **the dispatcher hook sees every actor**: plans 1 (the player:
+  entity `0x1`, our V, for both player actors), 3 (Johnny and the two
+  third-person Vs: spawned), 5 (Misty: an EntityID found), 6 (the
+  wheelchair: "not yet" until it streams). Handing an actor another entity
+  was not tried. [2.5-verified]
+- Tests 4 and 5: not run.
+
 **For co-op: every game runs the scene, or the host's scene streamed**
 [unverified: a comparison from the facts above]
 

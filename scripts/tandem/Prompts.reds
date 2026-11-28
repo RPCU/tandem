@@ -792,12 +792,58 @@ public class TandemPrompts {
   // prompts face [N]   our V turned to player N's puppet (the first one)
   //                    where it stands when the puppet is within 2 m, else
   //                    put 1.2 m in front of it, facing it
+  // prompts face speaker (test) our V 1.3 m from the first puppet, on the
+  //                    side of the NPC nearest it (within 6 m: whom a V in
+  //                    a scene talks to and looks at), 30° off that line,
+  //                    facing the puppet: its face in view
   // prompts layer NAME (test) our choices on another layer of the bodies'
   //                    components (GenericTalk: the default), every body
   //                    adopted again; never Grapple or a takedown layer
   // prompts press      (test) a choice event queued on the body that
   //                    carries a choice, as the game sends one: the way
   //                    from the event to the feature, without the key
+  private func FaceSpeaker(player: ref<PlayerPuppet>) -> Void {
+    let players = this.m_system.PuppetPlayers();
+    let first = 0u;
+    if ArraySize(players) > 0 {
+      first = players[0];
+    }
+    let puppet = this.m_system.PuppetOf(first);
+    if !IsDefined(puppet) || !IsDefined(player) {
+      TandemNative.Log("prompts face speaker: no puppet");
+      return;
+    }
+    let at = puppet.GetWorldPosition();
+    let around = puppet.GetNPCsAroundObject(6.0);
+    let best: wref<NPCPuppet>;
+    let bestDistance = 1000.0;
+    for npc in around {
+      if IsDefined(npc) && !npc.IsDead() && !TandemThreats.IsPuppet(npc) {
+        let d = Vector4.Distance(npc.GetWorldPosition(), at);
+        if d < bestDistance {
+          bestDistance = d;
+          best = npc;
+        }
+      }
+    }
+    let way = puppet.GetWorldForward();
+    if IsDefined(best) {
+      way = best.GetWorldPosition() - at;
+    }
+    way.Z = 0.0;
+    way = Vector4.Normalize(way);
+    // 30° off the line to the NPC, so neither stands in the other's way.
+    let c = 0.866;
+    let sn = 0.5;
+    let off = new Vector4(way.X * c - way.Y * sn, way.X * sn + way.Y * c, 0.0, 0.0);
+    let to = at + off * 1.3;
+    to.W = 1.0;
+    let toward = at - to;
+    toward.Z = 0.0;
+    GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, to, Vector4.ToRotation(toward));
+    TandemNative.Log(s"prompts face speaker: our V 1.3 m from player \(first)'s puppet, on the side of \(IsDefined(best) ? s"npc \(EntityID.ToDebugStringDecimal(best.GetEntityID())) (\(FloatToStringPrec(bestDistance, 1)) m)" : "nobody: its front"), facing it");
+  }
+
   public func Command(command: String) -> Void {
     let words = StrSplit(command, " ");
     let verb = ArraySize(words) > 1 ? words[1] : "status";
@@ -832,6 +878,8 @@ public class TandemPrompts {
       this.m_layer = name;
       this.m_lastSweep = -1000.0;
       TandemNative.Log(s"prompts layer: our choices go on layer \(NameToString(name)), every body adopted again");
+    } else if Equals(verb, "face") && ArraySize(words) > 2 && Equals(words[2], "speaker") {
+      this.FaceSpeaker(player);
     } else if Equals(verb, "face") {
       let who = ArraySize(words) > 2 ? Cast<Uint32>(StringToInt(words[2], 0)) : 0u;
       if who == 0u {

@@ -638,7 +638,8 @@ partner_join() {
     pgame stop >/dev/null 2>&1 || true
   fi
   # Started once ours plays (two starts at once trip the engine's watchdog).
-  output=$(pgame ensure off 2>&1) || status=$?
+  # shellcheck disable=SC2086 # (PARTNER_KEYS: tandem.ini keys, split)
+  output=$(pgame ensure off ${PARTNER_KEYS:-} 2>&1) || status=$?
   while IFS= read -r line; do echo "  partner: $line"; done <<<"$output"
   [ "$status" = 0 ] || fail "the partner game ($partner) is not running this build"
   pmark
