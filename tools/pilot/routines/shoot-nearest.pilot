@@ -1,0 +1,14 @@
+# Our real gun at the nearest NPC, whatever its attitude, three times, the
+# view on it each time (pair-aggro: a guest that attacks first).
+limit 60
+needs veh == 0
+act target nearest 25
+check tid != 0
+act equip weapon
+until weapon == 1 timeout 6
+repeat 3
+  optional act look target 1
+  optional face target tolerance 4 timeout 4
+  trigger rt 1 0.25
+  wait 0.8
+end
