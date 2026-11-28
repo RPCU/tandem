@@ -212,9 +212,12 @@ version 5, the host runs 6`, nothing on the guest's screen (a session
   their game has no Phantom Liberty …"). A host whose own game lacks it
   (only possible with `compat = off`) refuses everyone, with the words the
   other way round. Final, like a version refusal.
-- **`kProtocolVersion` is 27** since the host tells its guests its host ID
-  (`HostCard`, appended, 2026-11-28: one-click rejoin, relay.md "Host
-  IDs"); 26: a call's outcomes cross
+- **`kProtocolVersion` is 27** since one release appended `OwnCar`,
+  `OpenWorldDone`, `PropStates`, `PropRest`, `PropPush`, `HostCard` (the
+  host's ID: one-click rejoin, relay.md "Host IDs"), `BossState` and
+  `ScriptedKill`, and changed `NpcVoice` (voice triggers), `NpcAnim` (a
+  boss's AI events), `Activity` (remote views), `TurretHands` and `Seat`
+  (2026-11-28; the list in `protocol.hpp`); 26: a call's outcomes cross
   (`LinkDecline` reasons 2-4: declined, busy, missed; 2026-11-28; 25: `Rules.levelGap`, 2026-11-28, for a guest's co-op menu; 24: a body's
   rest goes to the other games, `CorpsePose`, appended; 23: an NPC's voice
   lines, `NpcVoice`, appended, 2026-11-26; 22: `PlayerMotion` and

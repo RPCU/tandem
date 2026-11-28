@@ -52,13 +52,20 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // 25: Rules.levelGap (the host's level_gap, said to every game: a guest's
 // menu shows the host's rules, coop-menu.md).
 // 26: LinkDecline's reasons 2-4, a call's outcomes (declined, busy, missed).
-// 27: OwnCar appended (a player's summoned car, garage.md 1a).
-// 28: OpenWorldDone appended (the host's open-world activities done,
-// story.md "Open-world activities"; a game of 27 cannot read it).
-// 29: PropStates, PropRest, PropPush appended (physics props, props.md).
-// 30: NpcVoice carries a voice trigger (kVoiceTrigger, its variation and
-// their number: the engine's entTriggerVOEvent).
-inline constexpr std::uint16_t kProtocolVersion = 30;
+// 27 (one release, 2026-11-28): appended, in this order, OwnCar (a
+// player's summoned car, garage.md 1a), OpenWorldDone (the host's open-world
+// activities done, story.md "Open-world activities"), PropStates, PropRest,
+// PropPush (physics props, props.md), HostCard (the host's ID on the relay,
+// relay.md "Host IDs"), BossState (a boss's phase effects and weak spots,
+// bosses.md), ScriptedKill (an NPC's scripted kill of a V, bosses.md);
+// changed: NpcVoice carries a voice trigger (kVoiceTrigger, its variation
+// and their number: the engine's entTriggerVOEvent), NpcAnim.aiEvent and
+// aiSeq (a boss's AI events to its components), Activity's remote view
+// (ActivityKind::Remote, its RemoteSort in `entry`, its view in `anchor`,
+// and `traffic`), TurretHands' kHandsByPlace (a held device no id names, by
+// its place), Seat's remote drive (the slot `tandemRemote`). A game of 26
+// cannot read them.
+inline constexpr std::uint16_t kProtocolVersion = 27;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are
@@ -3451,7 +3458,7 @@ bool Fits(const TrafficLights &lights);
 // screen, a stall: a cry a second late is worth nothing). An owner sends
 // one line an NPC within kNpcVoiceGapUs and kNpcVoicesPerSecond in all (a
 // voice says one line at a time; a crowd's panic asks for dozens).
-// kVoiceTrigger (protocol 30): the line is a voice trigger the audio
+// kVoiceTrigger (protocol 27): the line is a voice trigger the audio
 // system picked for the NPC (combat and idle chatter, the engine's
 // entTriggerVOEvent, research §13.172): `context` is the trigger's base
 // name, `variation` and `variations` its variation and their number,
@@ -3556,7 +3563,7 @@ struct OpenWorldDone {
   friend bool operator==(const OpenWorldDone &, const OpenWorldDone &) = default;
 };
 
-// ---- Physics props (appended, protocol 29; docs/architecture/props.md) ----
+// ---- Physics props (appended, protocol 27; docs/architecture/props.md) ----
 // A placed prop with a physics body (a bin, a crate, a chair, a cone that is
 // an entity) that something moved: a V, a car, a shot, a blast. The game
 // that runs the area round it (Endpoint::AreaOwner) simulates it and says
@@ -3655,7 +3662,7 @@ struct BossState {
   std::vector<std::uint8_t> spots;    // WeakspotHealth percent, 0..100 (kSpotUnknown: unread)
   friend bool operator==(const BossState &, const BossState &) = default;
 };
-// An NPC's scripted kill of a V (appended, protocol 28; bosses.md, Event
+// An NPC's scripted kill of a V (appended, protocol 27; bosses.md, Event
 // channel, an IsCombat message): its behaviour moved that V's body away to
 // end it (Cerberus's CerberusRangedKillTask teleports its combat target to
 // `position`). A puppet moved on the NPC's game is put back by its own V's

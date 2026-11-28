@@ -66,7 +66,7 @@ centred on its remote view at X Y Z`.
   drives (as a racer's: `Traffic.reds` `Share`), never held back or
   removed for standing in another game's area.
 - **A car of our own driven remotely** (our garage's, one our V took;
-  protocol 28): our car to the others, with no seat of ours in it. Our
+  protocol 27): our car to the others, with no seat of ours in it. Our
   `Seat` names it with the slot `tandemRemote` (`System.reds` `SendSeat`)
   and its `VehicleState` streams as when we drive it (`SampleLocal`); every
   other game takes the copy of it we left parked there (`UnparkCopyOf`,
@@ -88,7 +88,7 @@ centred on its remote view at X Y Z`.
   hands at a time (first come, the host's), the second let go with "NAME is
   looking through this camera" (`Turrets-BusyCamera`) or the turret's
   words. A placed device goes by its static id. A spawned one (a dynamic
-  id, no id every game knows: protocol 28's `kHandsByPlace`) goes by its
+  id, no id every game knows: protocol 27's `kHandsByPlace`) goes by its
   place: `devices::PlaceKey`, 21 bits a coordinate in quarter metres, and
   each game takes its own spawned sensor device within 1.5 m of it
   (`TandemDevices.SpawnedSensorNear`); a game that has none there has
@@ -107,8 +107,6 @@ centred on its remote view at X Y Z`.
 
 - `held device unshared`: a device the takeover holds that is no sensor
   device (a quest's own device): it has no aim to share.
-- Retired with protocol 28: `remote car unseen` (a car of our own driven
-  remotely, seen where it was left): it is streamed now (above).
 
 ## Tests
 

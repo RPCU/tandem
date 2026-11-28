@@ -636,7 +636,7 @@ openworld.hpp`, `engine/mappins.cpp`, the freeze's activity class in
     - _The host's word_: every 3 s the host reads its NCPD pins (all of
       them every 30 s, `MappinSystem.GetAllMappins`) and sends the ones in
       `CompletedPhase` by their journal path hash (static, the same in
-      every game) as `OpenWorldDone` (appended, protocol 28; the whole set
+      every game) as `OpenWorldDone` (appended, protocol 27; the whole set
       on every change, sorted; a story message, so kept for late joiners,
       in the story digest, an explicit none in a resync; the first word,
       empty too, is news: a guest shows nothing of the host's world before

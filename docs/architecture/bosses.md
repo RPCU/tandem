@@ -121,7 +121,7 @@ of the boss's own machinery from that word.
 
 ## Inside the plugin
 
-- **The behaviour's AI events** (protocol 28: `NpcAnim.aiEvent`,
+- **The behaviour's AI events** (protocol 27: `NpcAnim.aiEvent`,
   `aiSeq`): the events a boss's behaviour sends its own components (Oda's
   `BladesOn`/`BladesOff`/`StealthMode`, Kurt's `KnifeOn`/`KnifeOff` and
   `ScannerOn`/`ScannerOff`, Cerberus's `CerberusScan`, eye flares, a
@@ -131,7 +131,7 @@ of the boss's own machinery from that word.
   count with each (`TandemNpcAnims.AiEvent`), and queued as the same
   `AIEvent` on the proxy, whose own components play it: once per count, the
   last one for a latecomer.
-- **A scripted kill of a V** (`ScriptedKill`, protocol 28): Cerberus's
+- **A scripted kill of a V** (`ScriptedKill`, protocol 27): Cerberus's
   `CerberusRangedKillTask` on a guest's puppet is not run on the puppet
   (its V's stream would put it back) but queued
   (`TandemFight.QueueBossKill`) and sent to that V's game, which sends its

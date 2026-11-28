@@ -402,7 +402,7 @@ same|differs, on its first tick: same`, debug) and every 2 s within
 ## Voices
 
 `scripts/tandem/NpcVoices.reds`, `proto::NpcVoice` (protocol 23; voice
-triggers protocol 30; not yet run in game). An NPC's barks start in the game's scripts through
+triggers protocol 27; not yet run in game). An NPC's barks start in the game's scripts through
 `GameObject.PlayVoiceOver` (70 callers in 2.50: `OnHit`'s
 `vo_any_damage_hit`, the hit reaction component's pain by zone, death
 (`stlh_death`, `start_dead`), combat start, the squad's warnings, fear,
@@ -433,7 +433,7 @@ NPC's own voice. A proxy has no brain to start them.
   (`TandemPresence.IsNpcProxy`, lock-free): the owner's line says it; one
   the engine itself starts on a proxy (its brain is off: rare) cannot be
   held back from the event (a handler cannot cancel it) and is heard.
-- **Voice triggers** (protocol 30): the lines the audio system picks for
+- **Voice triggers** (protocol 27): the lines the audio system picks for
   an NPC itself, its combat and idle chatter (the combat VO manager's
   triggers, each with its variations: research §13.172), reach the NPC as
   another event, `entTriggerVOEvent`: a base name, the variation picked

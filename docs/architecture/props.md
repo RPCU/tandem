@@ -69,7 +69,7 @@ instance to it from then.
 
 ## What travels
 
-Appended, protocol 29 (`protocol.hpp`, `props.hpp`, `endpoint_props.cpp`).
+Appended, protocol 27 (`protocol.hpp`, `props.hpp`, `endpoint_props.cpp`).
 
 | Message      | Channel                      | From → to                                                        | What                                                                                           |
 | ------------ | ---------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |

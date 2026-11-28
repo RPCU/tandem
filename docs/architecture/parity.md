@@ -64,7 +64,7 @@ view, time bubbles (`time.md`), a V's own body (`players.md`).
 3. **Corpse poses** (row 3): done (`CorpsePose`, protocol 24: the
    owner's settled ragdoll's bodies set on every copy's ragdoll, research
    §13.162; `tools/scenarios/pair-corpse-pose.sh`). Left: a game that links later.
-4. **Physics props** (row 4): built (`props.md`, protocol 29, not run in
+4. **Physics props** (row 4): built (`props.md`, protocol 27, not run in
    game): placed prop entities something moved, by their area owner. Left:
    the run (`props-host`, `props-guest`, `props-latecomer`). World-node
    props are a known limit (§13.171).
