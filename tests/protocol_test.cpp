@@ -1550,7 +1550,7 @@ TEST_CASE("the host's card: its host ID, reliable, never empty") {
   card.id[0] = 0xAB;
   card.id[15] = 7;
   RoundTrips(card);
-  CHECK(Message(HostCard{}).index() == Message(CorpsePose{}).index() + 1); // appended
+  CHECK(Message(HostCard{}).index() == Message(PropPush{}).index() + 1); // appended
   CHECK(std::string_view(NameOf(card)) == "HostCard");
   CHECK(ChannelOf(card) == Channel::Event);
   CHECK(IsReliable(card));
