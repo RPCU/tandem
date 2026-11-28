@@ -415,6 +415,9 @@ struct Options {
   std::string activity;
   int activityAtSeconds{3};
   int activityForSeconds{15};
+  // --activity workspot: the workspot resource it says (its path, hashed as
+  // the game hashes it; empty: 0, unknown).
+  std::string activityWorkspot;
   // --activity contest: what it is (proto::ContestSort; a duel names the
   // first NPC we know as its opponent).
   tandem::proto::ContestSort contest{tandem::proto::ContestSort::Other};
@@ -940,6 +943,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     race or range\n"
          "  --activity-at N    --activity: N s after another player is there (default 3)\n"
          "  --activity-for S   --activity: for S s (default 15; 0: for good)\n"
+         "  --activity-workspot PATH  --activity workspot: in that workspot resource\n"
+         "                     (a .workspot path; fpp-poses.md)\n"
          "  --latency MS       a bad network: MS added each way\n"
          "  --jitter MS        up to MS more at random, each way (the order kept)\n"
          "  --loss PERCENT     PERCENT of the datagrams lost, each way\n"
@@ -2079,6 +2084,8 @@ Options Parse(int argc, char **argv) {
       options.activityAtSeconds = Number<int>(value);
     else if (flag == "--activity-for")
       options.activityForSeconds = Number<int>(value);
+    else if (flag == "--activity-workspot")
+      options.activityWorkspot = std::string(value);
     else if (flag == "--contest") {
       if (value == "duel")
         options.contest = tandem::proto::ContestSort::Duel;
@@ -2631,10 +2638,12 @@ private:
 //                                city to come back; moved: the scene took it
 //                                away from its body, which stays where the
 //                                mock player was (settled: sitting, lying)
-//   activity KIND [anchored] [lying] [frozen]  the host's V busy
-//                                (docs/architecture/activities.md): workspot,
-//                                sleep, screen, minigame, shop, menu, photo,
-//                                contest, or none; anchored where it stands
+//   activity KIND [anchored] [lying] [frozen] [PATH.workspot]  the host's V
+//                                busy (docs/architecture/activities.md):
+//                                workspot, sleep, screen, minigame, shop,
+//                                menu, photo, contest, or none; anchored where
+//                                it stands; PATH: the workspot resource it is
+//                                in (fpp-poses.md)
 //   skip HOURS [wait|sleep|quest] the host asks the others to skip HOURS
 //                                (quest: its story moved the clock: said)
 // Lines starting with # are comments.
@@ -2983,6 +2992,8 @@ std::optional<tandem::proto::Message> StoryMessage(const StoryStep &step, std::u
           busy.flags |= proto::kActivityLying;
         else if (a[i] == "frozen")
           busy.flags |= proto::kActivityFrozen;
+        else if (a[i].ends_with(".workspot"))
+          busy.workspot = CName(a[i]); // as the game hashes its path
       }
       return busy;
     }
@@ -7198,6 +7209,8 @@ int main(int argc, char **argv) {
       }
       if (kind == tandem::proto::ActivityKind::Sleep)
         busy.flags |= tandem::proto::kActivityLying;
+      if (!options.activityWorkspot.empty())
+        busy.workspot = CName(options.activityWorkspot);
       if (kind == tandem::proto::ActivityKind::Photo || kind == tandem::proto::ActivityKind::Menu)
         busy.flags |= tandem::proto::kActivityFrozen;
       endpoint->SetLocalActivity(busy);
