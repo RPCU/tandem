@@ -67,6 +67,17 @@ bool Fits(const CorpsePose &corpse) {
          corpse.bodies.size() <= kMaxRagdollBodies;
 }
 
+bool Fits(const BossState &boss) {
+  if (boss.npc == 0 || !std::isfinite(boss.health) || boss.health < 0.f || boss.health > 1.f ||
+      boss.effects.size() > kMaxBossEffects || boss.spots.size() > kMaxBossSpots)
+    return false;
+  for (std::size_t i = 0; i < boss.effects.size(); ++i)
+    if (boss.effects[i] == 0 || (i > 0 && boss.effects[i - 1] >= boss.effects[i]))
+      return false;
+  return std::ranges::all_of(boss.spots,
+                             [](std::uint8_t spot) { return spot <= 100 || spot == kSpotUnknown; });
+}
+
 bool Fits(const NpcVoice &voice) {
   return voice.context != 0 && voice.delayMs <= kNpcVoiceMaxDelayMs &&
          (voice.flags & ~kVoiceFlags) == 0 &&
@@ -602,6 +613,8 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
   if (const auto *card = std::get_if<HostCard>(&message);
       card && std::ranges::all_of(card->id, [](std::uint8_t b) { return b == 0; }))
     return std::nullopt;
+  if (const auto *boss = std::get_if<BossState>(&message); boss && !Fits(*boss))
+    return std::nullopt;
   if (const auto *lights = std::get_if<TrafficLights>(&message); lights && !Fits(*lights))
     return std::nullopt;
   // A live vendor names its NPC; a dead one only its entity.
@@ -784,7 +797,7 @@ bool IsCombat(const Message &message) {
          std::holds_alternative<WeakSpotHit>(message) ||
          std::holds_alternative<HackTraced>(message) ||
          std::holds_alternative<TrafficLights>(message) ||
-         std::holds_alternative<CorpsePose>(message);
+         std::holds_alternative<CorpsePose>(message) || std::holds_alternative<BossState>(message);
 }
 
 bool IsTrade(const Message &message) {
@@ -980,7 +993,8 @@ const char *NameOfKind(std::size_t kind) {
                                    "PropStates",
                                    "PropRest",
                                    "PropPush",
-                                   "HostCard"};
+                                   "HostCard",
+                                   "BossState"};
   static_assert(std::size(names) == std::variant_size_v<Message>);
   return kind < std::size(names) ? names[kind] : "?";
 }
