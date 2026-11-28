@@ -43,6 +43,11 @@ public class TandemOpenWorld {
   // Pins the engine would not set, or track again, said once each.
   private let m_refused: array<Uint32>;
   private let m_untracked: array<Uint32>;
+  // Pins put back whose player's track is to be given back: at the next
+  // check, on the pin as a fresh scan has it (TrackLater). Given back in
+  // the same call as the phase, the track did not read back
+  // (openworld-track, 2026-11-28).
+  private let m_trackLater: array<Uint32>;
   // Guest, after a put-back (apart, the leave): what was put back, looked
   // at again until m_liftUntil (the engine's own rules may move a pin
   // again: the journal's put-back, our own quests given their signals).
@@ -98,6 +103,8 @@ public class TandemOpenWorld {
       this.Rewatch(now);
       phases = this.Phases();
     }
+    // After the phase is ours again: the tracks put-backs give back.
+    this.TrackLater();
     this.Credit(mirrored);
     let steps = TandemStory.ActivitiesSteps(mirrored, this.m_markers, phases, this.Tracked());
     if ArraySize(steps) > 0 {
@@ -170,8 +177,10 @@ public class TandemOpenWorld {
           TandemDegraded.Fallback("activity not marked", s"pin \(marker) would not take phase \(phase)");
         }
       }
-      if step.track {
-        this.TrackAgain(marker, mappin);
+      if step.track && !ArrayContains(this.m_trackLater, marker) {
+        ArrayPush(this.m_trackLater, marker);
+        // Scanned afresh before the next check gives the track back.
+        this.m_lastScan = -100.0;
       }
     }
     this.m_shown = set;
@@ -198,6 +207,17 @@ public class TandemOpenWorld {
     } else {
       this.Untracked(marker, "the engine's tracker did not take it");
     }
+  }
+
+  // The tracks to give back (Apply), each on its pin as the last scan has
+  // it.
+  private func TrackLater() -> Void {
+    for marker in this.m_trackLater {
+      let i = ArrayFindFirst(this.m_markers, marker);
+      let mappin: ref<IMappin> = i >= 0 ? this.m_pins[i] : null;
+      this.TrackAgain(marker, mappin);
+    }
+    ArrayClear(this.m_trackLater);
   }
 
   // A track we could not give back: the fallback, said once a pin.
@@ -255,7 +275,7 @@ public class TandemOpenWorld {
     this.m_lastCheck = -100.0;
   }
 
-  // The session is over (a guest: before its journal goes back): every pin
+  // The session is over (a guest: after its journal went back): every pin
   // we set, back to its own phase; our activities run again.
   public func Leave(isGuest: Bool, now: Float) -> Void {
     ArrayClear(this.m_lifted);
@@ -286,11 +306,16 @@ public class TandemOpenWorld {
   // that the engine moved again (its journal entry's put-back) is set to
   // its own phase once more, said; then nothing is kept.
   public func AfterLeave(now: Float) -> Void {
-    if ArraySize(this.m_lifted) == 0 || now - this.m_liftCheck < 1.0 {
+    if (ArraySize(this.m_lifted) == 0 && ArraySize(this.m_trackLater) == 0) || now - this.m_liftCheck < 1.0 {
       return;
     }
     this.m_liftCheck = now;
     this.Rewatch(now);
+    // The tracks the leave's put-back gives back, on a fresh scan.
+    if ArraySize(this.m_trackLater) > 0 {
+      this.Scan(now);
+      this.TrackLater();
+    }
     // Out of a session nothing keeps the scan (the next session scans anew).
     ArrayClear(this.m_pins);
     ArrayClear(this.m_markers);
