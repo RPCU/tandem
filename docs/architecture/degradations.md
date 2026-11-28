@@ -164,6 +164,7 @@ names of `engine-access.md`.
 | `vehicle move` | degraded | state | `engine/vehiclemove.cpp` (layout, hash); `System.reds` `MovePath` (5 bodies and none followed); when asked for (`vehicle_move = kinematic`, the default, or `velocity`) | the engine's move asked for, unavailable: vehicles are teleported every frame |
 | `crowd spawners` | degraded | state | `engine/crowd.cpp` (code, vtable) | where another game runs the street, our own traffic and parked cars still spawn there and are removed out of sight (`../research/engine/traffic-police.md` §13.158) |
 | `ragdoll state` | degraded | state | `engine/ragdoll.cpp` (code, each component's vtable slot) | bodies are neither read nor laid as their owner's lie: each copy lies as its own fall left it (`../research/engine/presence.md` §13.162) |
+| `pose data` | degraded | state | `engine/poses.cpp` (RTTI: a class or property not in this game) | every workspot and scene reads as unread: a puppet in a workspot or a first-person cinematic is hidden (`fpp-poses.md`) |
 | `body slots` | degraded | state | `engine/slots.cpp` (layout) | a puppet's body gets no grapple slot: a grappled NPC is held in front of it, teleported each tick (`grapple held`) |
 | `drawn prompts` | degraded | state | `Prompts.reds` (`prompts.tweak` not loaded; the test command `prompts off`); chosen: `native_prompts = off` | prompts on players and vendors drawn by tandem |
 | `attitude relations` | degraded | state | `Attitudes.reds` `Declared` (did NOT take; "in part" is the save's run-time changes, carried by the runtime copy) | attitudes copied agent by agent (`npcs.md`) |
@@ -186,6 +187,8 @@ names of `engine-access.md`.
 | `body incomplete` | degraded | fallback | `Body.reds` (no donor, no visible object, no Character extension) | the puppet glides, or NPCs do not see it |
 | `workspot not entered` | degraded | fallback | `NpcAnims.reds` `Step`, `Enter` (no component, the resource refused) | the proxy stands |
 | `workspot unread` | degraded | fallback | `NpcAnims.reds` `NoteUnread` (owner: in a workspot whose instance has no resource, §13.134; or seated 3 s in a vehicle not shared, its seat unsent) | its copies stand where it sits |
+| `pose data unread` | degraded | fallback | `Poses.reds` `Step` (a workspot or scene that did not load or read, a puppet whose rig was not read) | that puppet hidden while it is there (`fpp-poses.md`) |
+| `pose not playable` | degraded | fallback | `Poses.reds` `Step` (the host's tier 4 scene has a body set for the puppet's rig) | watched through the host's eyes, or hidden: nothing plays a scene's animation on a puppet outside the scene (`fpp-poses.md`) |
 | `scene camera missing` | degraded | fallback | `Scenes.reds`, `Spectate.reds` | our own eyes stay |
 | `carried by placement` | degraded | fallback | `Spectate.reds` | our V placed in the car a few times a second |
 | `revive ended by hand` | degraded | fallback | `Revive.reds` `CheckUp` | the death effects ended by hand |

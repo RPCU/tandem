@@ -13,7 +13,8 @@ moves (**R**), in a ride its scene drives (**M**), in a scripted body mode
 never in a private scene, a fight or its own driving. One rule for both
 games, no quest list; the moment list (**L**, below) only corrects it. Other
 signals: **P** a quest prefab the guest's game cannot load, **G** a story
-gate between the two Vs, **T** a quest teleport outside a moment.
+gate between the two Vs, **T** a quest teleport outside a moment, **F** the
+host's V in a pose with no third-person animation (`fpp-poses.md`).
 
 Spectating is the last resort (the user's rule, 2026-11-21), and the whole
 of it needs no action from the player. Verdicts: **own** (the guest plays it
@@ -21,7 +22,7 @@ from its own V: scene replay, restrictions, ride along), **watch (a)** a
 cutscene, **(b)** another world, **(c)** the host's V taken beyond the
 guest's reach, **(d)** only the host's view shows it (the quest's camera, a
 moment the list marks watch), **(e)** quest interiors the guest's game cannot
-load; **free** (not a moment: both play), **never** (private), **verify** (a
+load, **(f)** the host's V in a pose only its first-person body has; **free** (not a moment: both play), **never** (private), **verify** (a
 signal not read yet).
 
 ## The fallback
@@ -43,9 +44,11 @@ its own V, beside the host, when it ends (`core/story.hpp` `Spectator`,
 | The host among quest prefabs the guest's game cannot load (#64's layout check failed), within 150 m, moment or not | P | (e) | 2026-11-21 |
 | A quest teleport outside a moment, the guest beside the host (40 m) just before | T | none: it goes along (below) | 2026-11-21 |
 | A story gate between the Vs (the Watson lockdown, Dogtown's gate) | G | the carry and the regroup stop at it | 2026-11-21 |
+| The host's V in a pose with no third-person animation: a workspot whose anim sets are not for the puppet's rig, a tier 4 scene (first-person cinematic), read from the resources at run time ([`fpp-poses.md`](fpp-poses.md)) | F | (f), the puppet hidden | 2026-11-28 |
 
 Not triggers, on purpose: a scene of tier 2 to 4 (played: the guest's own
-eyes, weapons lowered at 3+, invulnerable at 4+), restrictions and body
+eyes, weapons lowered at 3+, invulnerable at 4+) unless the host's V is in a
+pose with no third-person animation (F, above), restrictions and body
 modes (worn), a ride with a seat (ridden along), a private scene (never).
 
 ## Seamless
@@ -131,7 +134,7 @@ cmd story moments` logs `moments: … now: scene 0x…, phases 0x… 0x…, ques
 | The Rescue: T-Bug's hack, the den's stealth and fights | tier 1, fight | free | — |
 | The Rescue: Sandra carried out | S (carry scenes), X | own | X is played: the guest walks beside, held by the restrictions |
 | The Rescue: Trauma Team's AV | C | watch (a) | — |
-| The Ripperdoc (q001, `q001_ripperdoc_done`): Viktor's clinic, the chair | S (4), X (NoMovement), K? | own; watch (d) | the chair's optics scene may hold the camera (K): watched, else played beside the chair |
+| The Ripperdoc (q001, `q001_ripperdoc_done`): Viktor's clinic, the chair | S (4), X (NoMovement), K?, F | watch (f) | Viktor's chair (`q001_04_ripperdoc__sit_ripper_chair_lean180__*`) is first person only (§13.183): watched through the host's eyes, the puppet hidden |
 | The Ride: Dex's car through the city | M, S (3-4) | own; watch (c) | Dex, V and Jackie may fill the car: then (c) at 30 m, carried in its trunk slot, beside it at the end |
 | The Pickup (q003): Royce's talks; the fight after | S; fight | own; free | — |
 | The Pickup: the All Foods plant | P (prefab) | free; watch (e) | the plant is a quest prefab (#64): loaded for the guest; a failed layout check: (e) |
@@ -153,14 +156,14 @@ cmd story moments` logs `moments: … now: scene 0x…, phases 0x… 0x…, ques
 | Braindances: Evelyn's (The Information), Judy's, River's | E (braindance) | watch (b) | the BD editor's own camera is the host's active camera: sent as is |
 | Netrunning: Alt with the Voodoo Boys (Transmission), I Walk the Line | E (cyberspace), S | watch (b); own | the talks before and after are played |
 | Voodoo Boys: the Grand Imperial Mall, the Animals' boss (`q110_animals_boss`) | fight, S | free; own | — |
-| Hellman's interrogation, Takemura's van, scenes in chairs | S (3-4) | own | the guest stands by, weapons lowered |
+| Hellman's interrogation, Takemura's van, scenes in chairs | S (3-4), F | own; watch (f) | the guest stands by, weapons lowered; while the host's V sits in a first-person-only seat (most scene seats, §13.183): (f) |
 | Play It Safe (q112): the parade, the float | S, R (walk) | own | the float is a quest ride: ridden along if it has a seat, else (c) at 30 m |
 | Play It Safe: Oda's fight (`q112_oda_*`) | fight; C at its end | free; watch (a) | — |
 | Car chases with an NPC driving (Takemura, Panam in Ghost Town) | M (Scene ride) | own | ride along, passenger combat; no seat and left behind: watch (c) at 30 m (it was 150 m) |
 | Car chases with V driving | own driving | free | the guest rides as a passenger of the copy, as now |
 | Passenger combat in an NPC's quest car | M if the PSM says Scene | own | the guest rides along and shoots from its seat |
 | Panam's Basilisk (Riders on the Storm, Queen of the Highway) | S? (gunner seat) | own | the ride along; full (Panam and V): carried, then (c) at 30 m |
-| The Hanako dinner at Embers (Nocturne Op55N1) | S (3-4), V seated (workspot) | own | the guest stands by the table, weapons lowered; verify no actor's path crosses it |
+| The Hanako dinner at Embers (Nocturne Op55N1) | S (3-4), V seated (workspot), F? | own; watch (f) | the guest stands by the table, weapons lowered; the seat's anim sets decide (f) at run time; verify no actor's path crosses it |
 | Endings: Nocturne Op55N1, Mikoshi | E (cyberspace), C | watch (b), (a) | — |
 | Endings: Totalimmortal (Johnny's raid), Panam's AV, the Sun, the Star, the Devil | E, M, C | watch (b), (a); own in the AV | — |
 | Endings: the tower's bosses (`q113_boss_smasher`, `q116_boss_smasher`) | fight; C | free; watch (a) | — |
@@ -257,7 +260,9 @@ Big ones, for the user:
    whether the copy of an AV or a quest vehicle has the trunk body slot
    (else the 4 Hz cabin placement), and whether our capsule 3 m behind the
    host's puppet gets in an actor's way on foot.
-2. **First person has no body**: built (not run). Only the host's
+2. **First person has no body**: built (not run). In a pose with no
+   third-person animation (F) the host's puppet is hidden whole
+   ([`fpp-poses.md`](fpp-poses.md)). Otherwise only the host's
    puppet's head goes (meshes by name, head, eyes and face items): its
    arms, hands and weapon show. Open: which mesh names the puppet's head
    has (`story spectate parts`), and that the TPP arms, posed for third
