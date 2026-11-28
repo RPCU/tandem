@@ -3,6 +3,7 @@
 # ganger, as our game draws them and as the host's draws them).
 limit 120
 needs veh == 0
+sim npc hostile 0 12
 until hostile > 0 timeout 20
 act target hostile 40
 check tid != 0

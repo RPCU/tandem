@@ -2,6 +2,7 @@
 # (pair-marker-distance: the distance shown to a V driving fast).
 limit 60
 needs veh == 1
+sim car 0 0 seated
 act autodrive on
 wait 20
 optional act autodrive off

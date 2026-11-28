@@ -2,6 +2,7 @@
 # view on it each time (pair-aggro: a guest that attacks first).
 limit 60
 needs veh == 0
+sim npc neutral 0 10
 act target nearest 25
 check tid != 0
 act equip weapon

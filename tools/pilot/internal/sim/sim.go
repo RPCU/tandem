@@ -571,7 +571,7 @@ func (s *Sim) Command(text string) error {
 //
 //	sim npc hostile|neutral|vendor DX DY   somebody DX right, DY ahead of V
 //	sim door DX DY | sim lift DX DY        a device there
-//	sim car DX DY                          V's car, parked there
+//	sim car DX DY [seated]                 V's car, parked there (V at its wheel)
 //	sim call | sim choices N | sim session (another V is in the session)
 //	sim wall X0 Y0 X1 Y1                   a low wall, relative to V
 func (s *Sim) Setup(text string) error {
@@ -601,6 +601,9 @@ func (s *Sim) Setup(text string) error {
 		s.lift = &at
 	case "car":
 		s.carThere, s.carPos, s.carYaw, s.carSpeed = true, s.ahead(num(1), num(2)), s.Yaw, 0
+		if len(words) > 3 && words[3] == "seated" {
+			s.inCar, s.Pos = true, s.carPos
+		}
 	case "call":
 		s.call = 1
 	case "choices":
