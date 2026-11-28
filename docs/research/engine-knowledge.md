@@ -145,6 +145,7 @@ found through this table, each number once.
 | 13.142 | An NPC detached in the middle of an action: its dismemberment component read after its own detach | `re.md` |
 | 13.150 | CrystalCoat / TwinTone: a vehicle's custom paint | `vehicles.md` |
 | 13.151 | Dual wielding (akimbo): two weapons, two state machines, what tells them apart | `combat.md` |
+| 13.153 | A choice of our own on a puppet's interaction component | `story.md` |
 | 13.154 | Two crashes of a guest riding with the host (an NPC mounted while V is mounted; HideIrreversibly on an armed NPC); the senses' meter on an NPC body | `npcs.md` |
 | 13.155 | A vehicle's physics state, the engine's kinematic drive (DriveToPoint's bit 0x100), the move on a kinematic body, what reads a vehicle's speed | `vehicles.md` |
 | 13.156 | Traffic lights: the native crossing tells each light its colour; a crossing's walk markings (`TrafficZebra`) | `traffic-police.md` |
@@ -152,11 +153,19 @@ found through this table, each number once.
 | 13.158 | The crowd's spawners: its managers, the parking-space spawner, the quest's crowd switch | `traffic-police.md` |
 | 13.159 | Where an NPC's voice line starts: one event on the entity, whoever asks | `npcs.md` |
 | 13.160 | The quest's own fade, and the game's choice widget | `story.md` |
-| 13.164 | A scene's camera is a baked animation (no camera stream into a scene); the cut multiplayer ran scenes on every peer, players cast by network id | `story.md` |
 | 13.161 | Where a ragdoll keeps its bones: its graph nodes, its component, the cut multiplayer's replicated state; what did not pose a copy | `presence.md` |
 | 13.162 | A ragdoll's replicated state: the component's read and apply of its bodies (vtable slots 52, 53), used for corpses | `presence.md` |
 | 13.163 | A call of the game's for a contact that is no journal entry: the phone system takes any name, the call UI a `gameJournalContact` made at run time | `ui.md` |
+| 13.164 | A scene's camera is a baked animation (no camera stream into a scene); the cut multiplayer ran scenes on every peer, players cast by network id | `story.md` |
+| 13.165 | The summoned car: its states and events, one body per garage vehicle | `vehicles.md` |
+| 13.166 | The garage's sweep: a summoned car it no longer needs goes far and out of view | `vehicles.md` |
+| 13.167 | An NCPD activity's pin by its journal path, its phase read and set from outside | `story.md` |
+| 13.168 | A map pin tracked again from outside (the system's own tracker); Dogtown's open-world pins are not points of interest | `story.md` |
+| 13.169 | Physics props: what a script reaches of a prop's body, and which props have no entity | `devices.md` |
 | 13.170 | The prevention system's stars follow its agent registry, not its viewers; what a viewer does | `traffic-police.md` |
+| 13.171 | How many of the city's physics props are world nodes: about 9 in 10 near V; their name, what is known of their bodies | `devices.md` |
+| 13.172 | Voice triggers: the audio system's own lines for an NPC (combat and idle chatter), `entTriggerVOEvent` built and queued | `npcs.md` |
+| 13.173 | An explosive's exploded look without its blast (its resolve's `ToggleVisibility`); its kin; an automatic door | `devices.md` |
 | 13.174 | Every replicated state: components' fill/apply in vtable slots 52/53, entities' in 47/48, all null in single player; the table of owners, addresses and hashes | `multiplayer-leftovers.md` |
 | 13.175 | The entity states: puppets, devices, grenades, attachments (a puppet's actions, events, health and armor; a device's versioned script apply; an attach's record) | `multiplayer-leftovers.md` |
 | 13.176 | NPC animation and AI states: the cut pair is the path tandem already takes | `multiplayer-leftovers.md` |
@@ -164,18 +173,9 @@ found through this table, each number once.
 | 13.178 | The weapon's shot replay: attack record, target, offset on the target; the shoot under `AI_ShootAt` | `multiplayer-leftovers.md` |
 | 13.179 | Dead ends, and the cut design against tandem's (vehicles, props, destruction, inventory, weather, game systems; domain by domain) | `multiplayer-leftovers.md` |
 | 13.180 | Playing one scene on every game: CreateSceneInstance from code, the one actor dispatcher, findNetworkPlayer in single player, the cut multiplayer's client path, what a copy emits | `story.md` |
-| 13.165 | The summoned car: its states and events, one body per garage vehicle | `vehicles.md` |
-| 13.166 | The garage's sweep: a summoned car it no longer needs goes far and out of view | `vehicles.md` |
-| 13.167 | An NCPD activity's pin by its journal path, its phase read and set from outside | `story.md` |
-| 13.168 | A map pin tracked again from outside (the system's own tracker); Dogtown's open-world pins are not points of interest | `story.md` |
-| 13.169 | Physics props: what a script reaches of a prop's body, and which props have no entity | `devices.md` |
-| 13.171 | How many of the city's physics props are world nodes: about 9 in 10 near V; their name, what is known of their bodies | `devices.md` |
-| 13.172 | Voice triggers: the audio system's own lines for an NPC (combat and idle chatter), `entTriggerVOEvent` built and queued | `npcs.md` |
-| 13.173 | An explosive's exploded look without its blast (its resolve's `ToggleVisibility`); its kin; an automatic door | `devices.md` |
 | 13.181 | Bosses' own scripts: phases as status effects moved by health listeners and tags, weak spots, the boss bar's triggers, what reads the local player, boss takedowns | `npcs.md` |
 | 13.182 | Remote views: what takes the player's camera off V's body | `devices.md` |
 | 13.183 | V's poses with no third-person animation: two rigs, what scenes and workspots author for each body (no scene's player set on a base rig, most scene workspots first person), V's lipsync sets, no face in first person | `story.md` |
-| 13.153 | A choice of our own on a puppet's interaction component | `story.md` |
 
 ## Top traps (one line each)
 
