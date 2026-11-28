@@ -10,3 +10,4 @@
 30 moment off
 30 camera off
 30 scene off
+30 tier 1
