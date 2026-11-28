@@ -2204,7 +2204,32 @@ public class TandemSystem extends ScriptableSystem {
         this.m_testReset = new TandemTestReset();
       }
       this.m_testReset.Start(this.GetGameInstance(), this, this.Now());
-    } else if Equals(command, "vehicle clear") {
+    } else if (StrBeginsWith(command, "skip ") || StrBeginsWith(command, "busy") || StrBeginsWith(command, "apartment") || StrBeginsWith(command, "contest") || StrBeginsWith(command, "poses")) && IsDefined(this.m_activities) {
+      // Activities.reds: skip ask HOURS | skip accept | skip decline | busy KIND|off | busy report
+      // | apartment report | contest duel|race|range|off|report|races|join|leave; poses report
+      // (Poses.reds).
+      this.m_activities.Command(command);
+    } else if StrBeginsWith(command, "elsewhere") && IsDefined(this.m_elsewhere) {
+      // Elsewhere.reds: elsewhere test PLACE|off, elsewhere state.
+      this.m_elsewhere.Command(command);
+    } else if StrBeginsWith(command, "device") {
+      // Devices.reds: device, device near [KIND], device open|close|... [KIND].
+      TandemDevices.Get(this.GetGameInstance()).Command(command);
+    } else if StrBeginsWith(command, "story") || StrBeginsWith(command, "quest") {
+      // Story.reds: story …, quest freeze on|off, quest report.
+      TandemStorySystem.Get(this.GetGameInstance()).Command(command);
+    } else if !this.RunCommandMore(command) {
+      TandemNative.Log(s"unknown command: \(command)");
+    }
+  }
+
+  // The rest of the test commands, out of RunCommand: past about 98
+  // branches the script VM died at the next command that ran through it
+  // (2026-11-22 at +8; 2026-11-29 at 103, every game: an access violation
+  // in the VM right after "test choice"). tools/scripts-size.py keeps every
+  // function under the limit (task scripts:check). True: it was one.
+  private func RunCommandMore(command: String) -> Bool {
+    if Equals(command, "vehicle clear") {
       // (experiment) delete the parked car copies: this froze the game
       // (engine-knowledge §13.6); run tools/game.sh bt if it does again.
       for car in this.m_parked {
@@ -2496,23 +2521,10 @@ public class TandemSystem extends ScriptableSystem {
       if IsDefined(this.m_revive) {
         this.m_revive.Command(command);
       }
-    } else if (StrBeginsWith(command, "skip ") || StrBeginsWith(command, "busy") || StrBeginsWith(command, "apartment") || StrBeginsWith(command, "contest") || StrBeginsWith(command, "poses")) && IsDefined(this.m_activities) {
-      // Activities.reds: skip ask HOURS | skip accept | skip decline | busy KIND|off | busy report
-      // | apartment report | contest duel|race|range|off|report|races|join|leave; poses report
-      // (Poses.reds).
-      this.m_activities.Command(command);
-    } else if StrBeginsWith(command, "elsewhere") && IsDefined(this.m_elsewhere) {
-      // Elsewhere.reds: elsewhere test PLACE|off, elsewhere state.
-      this.m_elsewhere.Command(command);
-    } else if StrBeginsWith(command, "device") {
-      // Devices.reds: device, device near [KIND], device open|close|... [KIND].
-      TandemDevices.Get(this.GetGameInstance()).Command(command);
-    } else if StrBeginsWith(command, "story") || StrBeginsWith(command, "quest") {
-      // Story.reds: story …, quest freeze on|off, quest report.
-      TandemStorySystem.Get(this.GetGameInstance()).Command(command);
     } else {
-      TandemNative.Log(s"unknown command: \(command)");
+      return false;
     }
+    return true;
   }
 
   // (test) "ride npc": once the NPC exists, into a free passenger seat of
