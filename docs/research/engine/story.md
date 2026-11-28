@@ -1311,8 +1311,6 @@ written yet):
   randomizer or quest node; a camera of their own), where the guest would
   get the scene natively: worth a narrow version once tests 1 to 3 pass.
 
-  camera stays, registered as what it is. [unverified]
-
 ### 13.167 An NCPD activity's pin, by its journal path, and its phase set from outside (2026-11-28, read in final.reds (2.50), Codeware's source and the 2.50 exe decompiled; not run)
 
 For `docs/architecture/story.md`, "Open-world activities". F is
@@ -1406,3 +1404,107 @@ For `docs/architecture/story.md`, "Open-world activities". F is
   for the scripts] [unverified: that the airdrops are world encounters,
   their mappin class and their quest; that Dogtown has no NCPD scanner
   pins]
+
+### 13.183 V's poses with no third-person animation: what the scenes and workspots author for each body (2026-11-28, read in the 2.50 archives with `tools/archive`; not run)
+
+For `docs/architecture/fpp-poses.md`: the host's V in q101's wheelchair
+showed on the guest as its puppet on the floor (2026-11-28, two instances).
+Read offline from the 2.50 archives on the game machine (read only), every
+file found by its class, not by a path list (`tools/archive/scan.py`: 7639
+scenes, 2115 workspots, 3905 quest phases in the two game data archives;
+55 files over 8 MB not read); the table:
+[`data/v-poses-2.50.tsv`](../data/v-poses-2.50.tsv).
+
+**Two bodies, two rigs**
+
+- `player_{wa,ma}_fpp.ent` animate
+  `base\characters\entities\player\player_{woman,man}_skeleton.rig`, with
+  the deformation rig and a shadow rig (`shadow_rig_wa\shadow_rig_wa.rig`),
+  and no head or face rig. `player_{wa,ma}_tpp.ent` (and the `_cutscene`
+  pair) animate the humanoid base rigs (`woman_base.rig`, `man_base.rig`
+  under `base\characters\base_entities\`; FNV-1a 64 10037276762472186253
+  and 14264052059588999261, the man's as `Probe.reds` measured), the NPCs'.
+  [2.5-verified] (archives)
+- **An anim set names its rig** (`animAnimSet.rig`, rRef, +0x130), **a
+  workspot the rig of each of its sets** (`workWorkspotTree.finalAnimsets[]
+.rig`; `workWorkspotAnimsetEntry` 0x78, `rig` +0x8; the tree is
+  `workWorkspotResource.workspotTree` +0x120): a body plays the entry whose
+  rig is its own. [2.5-verified] (archives, RTTI)
+- **A scene's player actor** (`scnPlayerActorDef` 0x100) names its body
+  sets: `bodyCinematicAnimSets` (+0x68, ids) into
+  `scnSceneResource.resouresReferences.cinematicAnimSets` (+0x150, +0x70;
+  `scnCinematicAnimSetSRRef` 0x10, `asyncAnimSet` raRef +0x0). Its
+  animations are `scnPlaySkAnimEvent`s on performer `actorId << 8 | 1`,
+  each with its tier (`playerData.tierData`: a `gameSceneTier{N}Data`); its
+  workspots are `questUseWorkspotNodeDefinition`s inside the scene with
+  `paramsV1.isPlayer` (`scnUseSceneWorkspotParamsV1.workspotInstanceId`
+  into `workspotInstances`, then `workspots`; `playerParams.tier`: `Tier3`
+  or `Tier4`). `GameplayTier` 4 is `Tier4_FPPCinematic`. [2.5-verified]
+  (archives, RTTI)
+
+**What they author** (per body, woman / man)
+
+- **Scenes**: 3540 have a player actor; 1751 play animations on it, and in
+  **every one of them all the player's body sets are for the first-person
+  skeletons: no scene has a body set of its player on a base rig**. Their
+  events' tiers: 4 in 1650 scenes, 3 in 47 (q105's dollhouse among them),
+  none set in 483 (the section's). 13 play recorded (`.scenerid`) clips on
+  the player. A third-person V in a scene's shots is another actor the
+  scene spawns, on a base rig (`V_tpp_female`, `V_tpp_male` in q101_07c):
+  264 scenes have one. [2.5-verified] (archives)
+- **Workspots a scene puts the player in** (distinct): 440 / 489 first
+  person only, 32 / 30 with a set for the base rig holding every animation
+  the tree plays, 10 / 8 with one holding some (partial), 84 / 39 with no
+  set for that body. The scenes' seats, beds, floors and chairs are first
+  person: q101's wheelchair (`player__sit_wheelchair__sit_around__01`),
+  bed, shower, crawl and kneel; Viktor's chair
+  (`q001_04_ripperdoc__sit_ripper_chair_lean180__*`,
+  `player__sit_ripper_chair_lean_back__01`); the scenes' car seats
+  (`player__sit_car__*`, 33, workspots, not the vehicle's seat); bathtubs
+  (`player__sit_bathtub__wait__01`, `q114__player__sit_bathtub__*`),
+  medical beds (`player__lie_medical_bed__01`), Mikoshi's
+  (`q116__player__*`, q204's embedded trees), Phantom Liberty's q306
+  (`ep1__q306__synced__player__*`), the cuffed prologue
+  (`q000__synced__player__lie_ground__cuffed__01`), grabs
+  (`synced__corpo_grabs_player__player__01`), sq023's braindance and cross.
+  Authored for the base rig too: q101's floor
+  (`q101_07c__player_lying_on_ground`, the generic NPC lie-on-ground
+  sets), `q110__player__sit_tub__01`, two rail smokes, the mirror's
+  `mq062_07_bathroom_mirror_tpp`. [2.5-verified] (archives)
+- **Every workspot with a set for V** (device and community ones too): 727
+  / 685 for the base rig, 125 / 104 partial, 476 / 538 first person only.
+  [2.5-verified] (archives)
+- By the brief's cases (by name, research only; distinct workspots, the
+  woman's, base rig / first person only): sitting 97 / 93; lying 19 / 40;
+  beds 10 / 26; car seats 47 / 33; bars 23 / 12; tables 25 / 12; ripperdoc
+  chairs 3 / 11; braindance chairs 6 / 4; bathtubs 4 / 3; Mikoshi 3 / 4;
+  PL's q306 5 / 3; showers 0 / 4; the wheelchair 0 / 1. [2.5-verified]
+  (archives)
+
+**V's face**
+
+- The first-person template has no head: the host's game animates no face
+  for its own V. [2.5-verified] (archives)
+- **V has lipsync**: `lang_en_voice` holds 729 anim sets on
+  `base\characters\head\pma\h0_001_ma_c__player\h0_001_ma_c__player_skeleton.rig`
+  and 227 on
+  `base\characters\head\pwa\h0_000_pwa_c__basehead\h0_000_pwa_c__basehead_skeleton.rig`
+  (from the archive's dependency lists), clips named `m_`/`f_<string id>`,
+  both voices, as NPCs' are (`research/scene-replay.md` §4); the female
+  head has an `animFacialSetup` on that skeleton (`basegame_4_appearance`).
+  The paths the scenes name for the player's set
+  (`…\lipsync\en\<scene>\v.anims`) are not in the archives: the language's
+  lipmap resolves them. The modding wiki's "V has no lipsync" describes its
+  generator. [2.5-verified] (archives)
+
+**For co-op** [unverified: a rule from the facts above]
+
+- Whether a pose has a third-person animation is the resource's own
+  statement: a workspot's sets' rigs against the puppet's, a scene's player
+  body sets' rigs against it, read at run time, no list (`fpp-poses.md`).
+- A scene's animations of the player are first person in the whole game:
+  at tier 4, V's body in a scene has nothing for a puppet. The tier-3 ones
+  (47 scenes) cannot be told from V's free body without reading which
+  animation plays: open.
+- V's face cannot be streamed (no source); its clips are in every game's
+  archives, in each language.

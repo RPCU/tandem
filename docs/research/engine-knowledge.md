@@ -174,6 +174,7 @@ found through this table, each number once.
 | 13.173 | An explosive's exploded look without its blast (its resolve's `ToggleVisibility`); its kin; an automatic door | `devices.md` |
 | 13.181 | Bosses' own scripts: phases as status effects moved by health listeners and tags, weak spots, the boss bar's triggers, what reads the local player, boss takedowns | `npcs.md` |
 | 13.182 | Remote views: what takes the player's camera off V's body | `devices.md` |
+| 13.183 | V's poses with no third-person animation: two rigs, what scenes and workspots author for each body (no scene's player set on a base rig, most scene workspots first person), V's lipsync sets, no face in first person | `story.md` |
 | 13.153 | A choice of our own on a puppet's interaction component | `story.md` |
 
 ## Top traps (one line each)
