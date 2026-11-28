@@ -188,7 +188,8 @@ names of `engine-access.md`.
 | `workspot not entered` | degraded | fallback | `NpcAnims.reds` `Step`, `Enter` (no component, the resource refused) | the proxy stands |
 | `workspot unread` | degraded | fallback | `NpcAnims.reds` `NoteUnread` (owner: in a workspot whose instance has no resource, §13.134; or seated 3 s in a vehicle not shared, its seat unsent) | its copies stand where it sits |
 | `pose data unread` | degraded | fallback | `Poses.reds` `Step` (a workspot or scene that did not load or read, a puppet whose rig was not read) | that puppet hidden while it is there (`fpp-poses.md`) |
-| `pose not playable` | degraded | fallback | `Poses.reds` `Step` (the host's tier 4 scene has a body set for the puppet's rig) | watched through the host's eyes, or hidden: nothing plays a scene's animation on a puppet outside the scene (`fpp-poses.md`) |
+| `v lipsync` | degraded | fallback | `Scenes.reds` `OnVoice` (each V line voiced on a puppet) | its mouth moves only if the line's own event moves it: no lever plays V's lipsync clip on a puppet (`fpp-poses.md`, "V's face") |
+| `pose not playable` | degraded | fallback | `Poses.reds` `Step` (the host's tier 4 scene has a body set for the puppet's rig) | the puppet idles: nothing plays a scene's animation on a puppet outside the scene (`fpp-poses.md`) |
 | `scene camera missing` | degraded | fallback | `Scenes.reds`, `Spectate.reds` | our own eyes stay |
 | `carried by placement` | degraded | fallback | `Spectate.reds` | our V placed in the car a few times a second |
 | `revive ended by hand` | degraded | fallback | `Revive.reds` `CheckUp` | the death effects ended by hand |

@@ -18,7 +18,8 @@ there are updates or DLC"); the audit of the 2.50 data (research
 tests' input, never the plugin's.
 
 **State (2026-11-28)**: built (core, plugin, scripts, mock player,
-scenarios); C++ through CI; **nothing run in game**.
+scenarios); C++ through CI; **nothing run in game**. Conversations: the
+user's rule of 2026-11-28 (free, V shown idle).
 
 ## What the data says
 
@@ -53,28 +54,36 @@ have one for the base rig, 125 / 104 partly, 476 / 538 none.
 
 ## The rule, per class
 
+The user, 2026-11-28, for conversations: "free, V shown idle".
+
 <!-- prettier-ignore -->
 | The other player's V | What its puppet shows | A guest in the host's moment |
 | --- | --- | --- |
-| in a workspot with a set for the puppet's rig (a bench, the q101 floor) | plays it on its own graph (`Activities.reds`, `TandemSpot`) | plays on from its own V |
-| in a workspot whose sets are for other rigs only (the wheelchair, a ripperdoc's chair, q101's bed, shower, crawl) | hidden (`TandemVisibility` reason `pose`, the game's fade) | watches through the host's eyes: spectating (f), the curtain |
-| in a tier 4 scene, no such workspot (a first-person cinematic: pushed, carried, grabbed, getting up) | hidden | watches (f) |
-| ... and the scene's player actor has a set for the puppet's rig | hidden, `pose not playable` (nothing plays a scene's animation outside its scene) | watches (f) |
+| in a workspot with a set for the puppet's rig (a bench, the q101 floor) | plays it on its own graph (`Activities.reds`, `TandemSpot`): seated, lying | plays on from its own V |
+| in a workspot whose sets are for other rigs only (the wheelchair, a ripperdoc's chair, q101's bed, shower, crawl, grabs) | hidden (`TandemVisibility` reason `pose`, the game's fade) | watches through the host's eyes: spectating (f), the curtain, held 3 s |
+| in a tier 2 to 4 conversation, no such workspot (tier 4: the scene animates its first-person body) | its own idle, standing (`TandemStory.PausePose`: its graph, not the pose stream); its lines voiced on it | plays on from its own V; a hint (the game's own, the player's binding for `Choice1`) offers the host's eyes for the moment (g), pressed again: back |
+| ... and the scene's player actor has a set for the puppet's rig (none in 2.50) | idle, `pose not playable` (nothing plays a scene's animation outside its scene) | as above |
 | a tier 5 cutscene | as before | watches (a), as before |
 | a vehicle seat | the seat path (`NpcSeat`; the templates carry their vehicle sets) | rides along, as before |
 | data that does not load or read, or a puppet whose rig is not read | hidden, `pose data unread` | watches (f) |
 
-- **Watch or hide**: the host's V locked in a first-person pose is the
-  scene's subject, authored for its camera: a guest that shares the moment
-  sees it as the host does (BG3's listener sees the dialogue's camera).
-  Outside a moment it shares (the host on its own bed at home, a guest far
-  away, `spectate = off`, "Stop watching"), the puppet is only hidden: the
-  guest plays on. A guest's own V in such a pose is hidden on the host's
-  screen the same way (nobody watches a guest).
-- **Held** `poses::kPoseHoldUs` (3 s) after the pose ends: a scene's
-  sections, a workspot's exit into the next, a few seconds of an authored
-  pose between two that are not, do not each switch the picture (q101_07c
-  goes wheelchair, floor, crawl, bed in a minute).
+- **Watch or hide** (first-person-only workspots): the host's V locked in
+  such a pose is the scene's subject, authored for its camera: a guest that
+  shares the moment sees it as the host does (BG3's listener sees the
+  dialogue's camera). Outside a moment it shares (the host on its own bed at
+  home, a guest far away, `spectate = off`, "Stop watching"), the puppet is
+  only hidden: the guest plays on. A guest's own V in such a pose is hidden
+  on the host's screen the same way (nobody watches a guest).
+- **Conversations stay free**: a tier 2 to 4 scene never takes the guest's
+  V; the host's body is shown in a natural third-person idle, never posed
+  by the first-person animation, never hidden. Watching is the player's
+  choice (g): offered while it shares the moment and the place-to-watch
+  offer of `scene-replay.md` §6 is not up (both on `Choice1`); kept until it
+  presses "Stop watching" or the moment ends.
+- **Held** `poses::kPoseHoldUs` (3 s) after a first-person-only pose ends: a
+  scene's sections, a workspot's exit into the next, a few seconds of an
+  authored pose between two that are not, do not each switch the picture
+  (q101_07c goes wheelchair, floor, crawl, bed in a minute).
 - While watched (f) the puppet stays hidden: from the host's eyes the
   first-person body's arms are the first-person animation's, which the
   puppet's third-person arms would not match.
@@ -99,8 +108,10 @@ second, before `Activities.reds`):
    loaded and `TandemPoses.AnimSetRig` reads its rig; `RigsPose` matches.
    Once per scene, then the tokens go.
 4. `poses::PoseRule` (`core/include/tandem/poses.hpp`) decides what the
-   puppet shows; the host's (`HostFirstPerson`) is the spectator's
-   `hostPose` (`story::Spectator`, reason (f), `Why::Pose`).
+   puppet shows (its body, the workspot, hidden, its own idle); the host's
+   first-person-only pose (`HostFirstPerson`) is the spectator's `hostPose`
+   (`story::Spectator`, reason (f), `Why::Pose`); the player's choice its
+   `chosen` (reason (g), `Why::Chosen`, `Spectate.reds` `Offer`).
 
 No new message: the workspot's hash is in `Activity`, the tier in
 `StoryState`, the scene in `SceneState`. The data is the guest's own copy of
@@ -122,15 +133,22 @@ or property missing turns it off (every pose read as unread: hidden).
   named `m_`/`f_<string id>` per voice, as NPCs' are; the female head has
   its `animFacialSetup`. (The modding wiki's "V has no lipsync" is about
   its generator, not the game's data.)
-- **Recommendation: generate it on the guest from the line**, as the game
-  does for NPCs: the guest already plays the host V's line on its puppet
-  (`DialogLineEvent`, `isPlayer`, `scene-replay.md` §5); the clip of that
-  line for the host V's voice, in the guest's own language, is in the
-  guest's archives. First in-game check: does that event move the puppet's
-  mouth by itself (the engine's lipmap, by voicetag)? If not, the lever is
-  the scene system's lipsync attachment (`entSceneAnimSetEvent`,
-  `Localization_LoadLipsyncs`, address hash 1488657506), to find with
-  `tools/re`. Not built: no lever is known yet.
+- **Generated on the guest from the line**, as the game does for NPCs: the
+  guest plays the host V's line on its puppet (`DialogLineEvent`,
+  `isPlayer`, the host V's voice: `scene-replay.md` §5); the clip of that
+  line for that voice, in the guest's own language, is in the guest's
+  archives. Whether the event moves the puppet's mouth by itself (the
+  engine's lipmap, by voicetag) is the first in-game check
+  (`fpp-pose-conversation`'s screenshot during the line).
+- **The named lever is not an attach**: `Localization_LoadLipsyncs`
+  (address hash 1488657506, `0x140356ae4` on 2.50) loads the language's
+  lipmap resource into the localization's manager (`+0x180`, `+0x188`),
+  called once from `0x1402c92f4`; it puts no clip on an entity (§13.183).
+  The scene system's own per-actor attachment is still to find with
+  `tools/re`, in game: calling an engine function whose arguments were not
+  seen run would risk the player's game.
+- Until then each V line voiced on a puppet registers `v lipsync` (a
+  fallback: its mouth moves only if the line's own event moves it).
 
 ## The other branch (seated pose, V face stream)
 
@@ -140,7 +158,7 @@ needed, for the workspots authored for the puppet's rig. What this replaces:
 trying every workspot on the puppet (a first-person-only one is never tried,
 so never a T-pose or a body on the floor), and the "workspot not entered"
 fallback for those. Its "V face stream" has no source (above): replaced by
-the recommendation to generate the face on the guest.
+the face generated on the guest from the line.
 
 ## The audit tool (`tools/archive/`)
 
@@ -162,35 +180,40 @@ indexes and decompressed files cached in `~/.cache/tandem/archive`.
 
 ## Built, and tested
 
-- Core: `tandem/poses.hpp` (`ForRig`, `PoseRule`), `Spectator` reason (f);
-  `tests/poses_test.cpp` (the rule against every workspot row of the
-  audit, the puppet's verdicts and the hold, a first-person cinematic,
-  unreadable data, the spectator's (f)).
+- Core: `tandem/poses.hpp` (`ForRig`, `PoseRule`), `Spectator` reasons (f)
+  and (g); `tests/poses_test.cpp` (the rule against every workspot row of
+  the audit, the puppet's verdicts and the hold, a conversation's idle,
+  unreadable data, the spectator's (f) and (g)).
 - Plugin: `engine/poses.cpp` (RTTI reads, `CheckPoseData`),
   `pose_natives.cpp` (`TandemPoses`).
 - Scripts: `Poses.reds`, `Activities.reds` (`Plays`; test `busy workspot
-HASH`), `Spectate.reds` (`hostPose`).
+HASH`), `Spectate.reds` (`hostPose`, the offer, test `story
+spectate choose`), `Scenes.reds` (`WatchOpen`, `v lipsync`).
 - Mock player: `--activity-workspot PATH`, the story's `activity workspot
 PATH.workspot`.
 - Degradations: `pose data` (state), `pose data unread`, `pose not
-playable` (fallbacks).
+playable`, `v lipsync` (fallbacks).
 - Scenarios: `fpp-pose-wheelchair` (hidden), `fpp-pose-floor` (played),
-  `fpp-pose-cinematic` (a vanilla scene at tier 4: watched (f)), and on two
-  games `pair-fpp-pose` (`TANDEM_PARTNER`, screenshot pairs).
+  `fpp-pose-conversation` (a vanilla scene at tier 4: idle, free, the
+  offer, (g) chosen and left, a V line; it was `fpp-pose-cinematic`, a
+  forced watch, before the conversation rule), and on two games `pair-fpp-pose`
+  (`TANDEM_PARTNER`, screenshot pairs).
 
 ## In-game checks
 
 1. `fpp-pose-wheelchair`: `poses: player N's puppet animates rig R` (R the
    base rig's hash: 10037276762472186253 for the woman's), the workspot
    first person only, the puppet faded out, back after.
-2. `fpp-pose-cinematic`: the scene and its four body sets load on the guest
-   (`poses: scene …: 4 body set(s) …, 4 read: first person only`), (f)
-   watched.
+2. `fpp-pose-conversation`: the scene and its four body sets load on the
+   guest (`poses: scene …: 4 body set(s) …, 4 read: first person only`),
+   the puppet idles standing, the hint shows the player's binding, (g)
+   watched and left.
 3. `pair-fpp-pose` on two instances: the screenshot pairs.
-4. A real q101_07c on two games: the guest watches the wheelchair, the
-   floor and the bed through the host's eyes, never a body on the floor.
-5. The face: a line of the host's V, `scene_rigs = on`: does the puppet's
-   mouth move.
+4. A real q101_07c on two games: the guest watches the wheelchair and the
+   bed through the host's eyes, sees the host lie on the floor, never a
+   body posed wrong; in its talks the host stands idle and the guest walks.
+5. The face: a line of the host's V (`fpp-pose-conversation`): does the
+   puppet's mouth move. If it does, `v lipsync` goes: remove its fallback.
 
 ## Open
 

@@ -77,6 +77,13 @@ public class TandemSpectate {
   private let m_followed: Bool;
   private let m_listening: Bool;
   private let m_leaveAsked: Bool;
+  // Guest: in a conversation of the host's we share (tier 2 to 4), the hint
+  // "Watch through their eyes" is up; the player pressed it (OnAction,
+  // acted on the next check); it chose to watch this moment (reason g),
+  // until it presses again or the moment ends.
+  private let m_offered: Bool;
+  private let m_chooseAsked: Bool;
+  private let m_chosen: Bool;
   // Guest: our own eyes come back once the curtain is black (FinishNow);
   // whether the moment ended (not left); the notice said for this moment;
   // cmd story spectate missing on (as if we could not load the host's
@@ -256,7 +263,24 @@ public class TandemSpectate {
     // The host's V in a pose only its first-person body has (Poses.reds).
     let poses = IsDefined(system) ? system.Poses() : null;
     let hostPose = IsDefined(poses) && poses.HostFirstPerson();
-    let change = TandemStory.SpectateUpdate((flags & 16) != 0, (flags & 64) != 0, (flags & 8) != 0, story.Grouped(), TandemElsewhere.Inside(this.m_game), TandemElsewhere.IsElsewhere(this.m_game, host), story.TierOf(host), hostRiding, hostFree, inVehicle, cannotLoad, hostPose, at.W >= 0.5, at.X, at.Y, at.Z, here.X, here.Y, here.Z);
+    // The player's own choice (g): offered in a conversation we share, kept
+    // until it presses again or the moment ends.
+    let moment = (flags & 16) != 0 && (flags & 8) == 0;
+    if !moment {
+      this.m_chosen = false;
+    }
+    if this.m_chooseAsked {
+      this.m_chooseAsked = false;
+      if this.m_offered && moment {
+        this.m_chosen = true;
+        TandemNative.Log("spectate: the player chooses to watch through the host's eyes");
+      }
+    }
+    let tier = story.TierOf(host);
+    let scenes = story.Scenes();
+    let placeOffered = IsDefined(scenes) && scenes.WatchOpen();
+    this.Offer(player, moment && !this.m_watching && !this.m_finishing && !this.m_chosen && TandemStory.SpectateShared() && TandemStory.SpectateOn() && tier >= 2 && tier <= 4 && !placeOffered);
+    let change = TandemStory.SpectateUpdate((flags & 16) != 0, (flags & 64) != 0, (flags & 8) != 0, story.Grouped(), TandemElsewhere.Inside(this.m_game), TandemElsewhere.IsElsewhere(this.m_game, host), tier, hostRiding, hostFree, inVehicle, cannotLoad, hostPose, this.m_chosen, at.W >= 0.5, at.X, at.Y, at.Z, here.X, here.Y, here.Z);
     let why = TandemStory.SpectateWhy();
     if change == 2 {
       this.m_why = why;
@@ -282,6 +306,30 @@ public class TandemSpectate {
     }
   }
 
+  // The hint that offers the host's eyes: the game's own input hint, the
+  // player's binding for Choice1 (the place-to-watch offer of Scenes.reds
+  // and "Stop watching" use the same key, never at the same time).
+  private func Offer(player: ref<PlayerPuppet>, on: Bool) -> Void {
+    if on && !this.m_offered {
+      this.m_offered = true;
+      TandemText.Hint(this.m_game, n"TandemSpectate", n"Choice1", true, TandemText.Get("Spectate-Offer"), inkInputHintHoldIndicationType.Press);
+      if !this.m_listening {
+        this.m_listening = true;
+        player.RegisterInputListener(this, n"Choice1");
+      }
+      TandemNative.Log("spectate: watch offer shown (the host's eyes)");
+    } else if !on && this.m_offered {
+      this.m_offered = false;
+      if !this.m_watching {
+        TandemText.Hint(this.m_game, n"TandemSpectate", n"Choice1", false, "", inkInputHintHoldIndicationType.Press);
+        if this.m_listening {
+          this.m_listening = false;
+          player.UnregisterInputListener(this, n"Choice1");
+        }
+      }
+    }
+  }
+
   // Why we watch, as the log says it (story::Spectator::Why).
   public static func Why(why: Int32) -> String {
     if why == 1 {
@@ -301,6 +349,9 @@ public class TandemSpectate {
     }
     if why == 6 {
       return "(f) the host's V in a pose only its first-person body has";
+    }
+    if why == 7 {
+      return "(g) the player chose the host's eyes for this conversation";
     }
     return "none";
   }
@@ -333,7 +384,7 @@ public class TandemSpectate {
     // One short notice per moment, and only where the picture would
     // confuse: a cutscene explains itself, another world has its own
     // (Elsewhere.reds).
-    if !this.m_told && this.m_why >= 3 {
+    if !this.m_told && this.m_why >= 3 && this.m_why != 7 {
       this.m_told = true;
       this.m_story.Notice(this.m_why == 3 ? "Spectate-Taken" : this.m_why == 5 ? "Spectate-Missing" : "Spectate-Watching", name);
     }
@@ -600,6 +651,8 @@ public class TandemSpectate {
     if this.m_watching && this.m_leaveAsked {
       this.m_leaveAsked = false;
       if TandemStory.SpectateLeave() {
+        // Its own choice undone: offered again (g).
+        this.m_chosen = false;
         TandemNative.Log("spectate: the player stops watching");
         this.Finish(false);
       }
@@ -818,6 +871,9 @@ public class TandemSpectate {
     if this.m_watching && Equals(ListenerAction.GetName(action), n"Choice1")
       && Equals(ListenerAction.GetType(action), gameinputActionType.BUTTON_RELEASED) {
       this.m_leaveAsked = true;
+    } else if this.m_offered && Equals(ListenerAction.GetName(action), n"Choice1")
+      && Equals(ListenerAction.GetType(action), gameinputActionType.BUTTON_RELEASED) {
+      this.m_chooseAsked = true;
     }
   }
 
@@ -893,6 +949,18 @@ public class TandemSpectate {
 
   public func Command(command: String) -> Void {
     let host = TandemNative.IsHost();
+    // (test, guest) story spectate choose: as if the player pressed the
+    // offer's key (or, watching, "Stop watching").
+    if Equals(command, "story spectate choose") {
+      if this.m_watching {
+        this.m_leaveAsked = true;
+        this.StartFrames();
+      } else {
+        this.m_chooseAsked = true;
+      }
+      TandemNative.Log(s"spectate: test: the key pressed (\(this.m_watching ? "watching" : this.m_offered ? "offered" : "no offer"))");
+      return;
+    }
     if Equals(command, "story spectate on") || Equals(command, "story spectate off") {
       let on = Equals(command, "story spectate on");
       if host {

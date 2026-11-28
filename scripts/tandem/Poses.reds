@@ -10,14 +10,16 @@
 //   here (Codeware's depot) and its final anim sets' rigs are matched
 //   against the puppet's own (TandemPoses.WorkspotPose): authored for it,
 //   the puppet plays it (Activities.reds asks Plays); not, it is hidden;
-// - the host's V in tier 4 (Tier4_FPPCinematic, the scene's own tier): the
-//   scene animates its first-person body. Its player actor's body sets are
-//   read from the scene the replay names (TandemPoses.HostScene) and their
-//   rigs from each set: one for the puppet's rig is a third-person
-//   animation nothing plays outside the scene (`pose not playable`); hidden
-//   either way.
-// A guest that shares the host's moment watches such a pose through the
-// host's eyes (spectating, reason f: Spectate.reds asks HostFirstPerson).
+// - the host's V in tier 4 (Tier4_FPPCinematic, the scene's own tier): a
+//   conversation; the scene animates its first-person body. The puppet
+//   idles on its own graph (its pose stream paused: TandemStory.PausePose),
+//   seated where a workspot is authored for it. Its player actor's body
+//   sets are read from the scene the replay names (TandemPoses.HostScene)
+//   and their rigs from each set: one for the puppet's rig is a third-person
+//   animation nothing plays outside the scene (`pose not playable`).
+// A guest that shares the host's moment watches a first-person-only
+// workspot through the host's eyes (spectating, reason f: Spectate.reds asks
+// HostFirstPerson); a conversation only when the player chooses (g).
 
 public class TandemPoseBody {
   public let player: Uint32;
@@ -34,9 +36,11 @@ public class TandemPoseBody {
   public let sceneToken: ref<ResourceToken>;
   public let setTokens: array<ref<ResourceToken>>;
   public let sceneAuthored: Int32;
-  // TandemPoses.PoseUpdate's last answer, and whether we hid it.
+  // TandemPoses.PoseUpdate's last answer, whether we hid it, whether we
+  // paused its pose stream (its own idle).
   public let bits: Int32;
   public let hidden: Bool;
+  public let idle: Bool;
   public let toldUnread: Uint64;
   public let toldUnplayable: Uint64;
 }
@@ -169,6 +173,11 @@ public class TandemFppPoses {
       TandemNative.Log(s"poses: player \(body.player): \(TandemFppPoses.Describe(bits))\(workspot != 0ul ? s" (workspot \(workspot))" : "")\(tier == 4 ? s" (a first-person cinematic, scene \(body.scene))" : "")");
     }
     body.bits = bits;
+    let idle = (bits & 3) == 3;
+    if idle && !body.idle || !idle && body.idle {
+      body.idle = idle;
+      TandemStory.PausePose(body.player, idle);
+    }
     let hide = (bits & 3) == 2;
     if hide && !body.hidden || !hide && body.hidden {
       body.hidden = hide;
@@ -254,6 +263,10 @@ public class TandemFppPoses {
   }
 
   private func Release(body: ref<TandemPoseBody>) -> Void {
+    if body.idle {
+      TandemStory.PausePose(body.player, false);
+      body.idle = false;
+    }
     if body.hidden {
       TandemVisibility.Show(this.m_game, body.player, n"pose", 0.0);
       body.hidden = false;
@@ -274,7 +287,7 @@ public class TandemFppPoses {
 
   public static func Describe(bits: Int32) -> String {
     let show = bits & 3;
-    let said = show == 1 ? "plays its workspot" : show == 2 ? "hidden" : "its own body";
+    let said = show == 1 ? "plays its workspot" : show == 2 ? "hidden" : show == 3 ? "idles on its own graph" : "its own body";
     if (bits & 4) != 0 {
       said += ", a first-person pose";
     }

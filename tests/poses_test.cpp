@@ -169,34 +169,89 @@ TEST_CASE("a puppet shows a workspot authored for it, hides one that is not, hol
   CHECK_FALSE(rule.Update(in, now += 250'000).watch);
 }
 
-TEST_CASE("a first-person cinematic hides the body; unreadable data never shows one") {
+TEST_CASE("a conversation's first-person cinematic shows the body idle; unreadable data none") {
   poses::PoseRule rule;
   std::uint64_t now = 1'000'000;
-  // Tier 4 (Tier4_FPPCinematic), no workspot: the scene's first-person body.
+  // Tier 4 (Tier4_FPPCinematic), no workspot: a conversation. Its own idle,
+  // never hidden, never a forced watch (the user, 2026-11-28).
   poses::PoseInput in{.tier = 4, .scene = Authored::FirstPersonOnly, .shared = true};
   auto v = rule.Update(in, now);
-  CHECK(v.show == Show::Hidden);
-  CHECK(v.watch);
+  CHECK(v.show == Show::Idle);
+  CHECK_FALSE(v.firstPerson);
+  CHECK_FALSE(v.watch);
   CHECK_FALSE(v.unplayable);
   // Its player actor has a set for the puppet's rig: nothing plays it outside
-  // the scene, said as such.
+  // the scene, said as such; idle all the same.
   in.scene = Authored::ForBody;
   v = rule.Update(in, now += 250'000);
-  CHECK(v.firstPerson);
+  CHECK(v.show == Show::Idle);
   CHECK(v.unplayable);
+  // Seated in a workspot authored for the puppet during the conversation:
+  // the workspot, not the idle.
+  in.workspot = true;
+  in.spot = Authored::ForBody;
+  v = rule.Update(in, now += 250'000);
+  CHECK(v.show == Show::Workspot);
+  // The wheelchair in it: hidden and watched (f), held 3 s after.
+  in.spot = Authored::FirstPersonOnly;
+  v = rule.Update(in, now += 250'000);
+  CHECK(v.show == Show::Hidden);
+  CHECK(v.watch);
+  in.workspot = false;
+  v = rule.Update(in, now += 250'000);
+  CHECK(v.show == Show::Hidden);
+  v = rule.Update(in, now += poses::kPoseHoldUs);
+  CHECK(v.show == Show::Idle);
   // Tier 3 and below: its own body (the pose stream, its own graph).
   in.tier = 3;
-  v = rule.Update(in, now += poses::kPoseHoldUs + 1);
+  v = rule.Update(in, now += 250'000);
   CHECK(v.show == Show::Body);
   // A workspot whose data cannot be read, or a puppet whose rig cannot:
   // hidden, said as unread.
   in = {.workspot = true, .spot = Authored::Unread};
-  v = rule.Update(in, now += 250'000);
+  v = rule.Update(in, now += poses::kPoseHoldUs);
   CHECK(v.show == Show::Hidden);
   CHECK(v.unread);
   in = {.workspot = true, .spot = Authored::ForBody, .rigKnown = false};
   v = rule.Update(in, now += 250'000);
   CHECK(v.unread);
+}
+
+TEST_CASE("spectating (g): the player chooses the host's eyes in a conversation, and back") {
+  using Change = story::Spectator::Change;
+  using Why = story::Spectator::Why;
+  story::SpectateInput in{.on = true,
+                          .hostMoment = true,
+                          .grouped = true,
+                          .hostTier = 4,
+                          .hostKnown = true,
+                          .host = {0.f, 0.f, 0.f},
+                          .guest = {3.f, 0.f, 0.f}};
+  story::Spectator spectator;
+  // A tier 4 conversation: played from our own V.
+  CHECK(spectator.Update(in) == Change::None);
+  CHECK_FALSE(spectator.Watching());
+  in.chosen = true;
+  CHECK(spectator.Update(in) == Change::Start);
+  CHECK(spectator.Reason() == Why::Chosen);
+  // A first-person-only pose in it names its own reason; over, the choice.
+  in.hostPose = true;
+  CHECK(spectator.Update(in) == Change::None);
+  CHECK(spectator.Reason() == Why::Pose);
+  in.hostPose = false;
+  CHECK(spectator.Update(in) == Change::None);
+  CHECK(spectator.Reason() == Why::Chosen);
+  // Pressed again: our own V (the script clears its choice).
+  CHECK(spectator.Leave() == Change::Stop);
+  in.chosen = false;
+  CHECK(spectator.Update(in) == Change::None);
+  CHECK_FALSE(spectator.Watching());
+  // Chosen again later in the same moment: watched again.
+  in.chosen = true;
+  CHECK(spectator.Update(in) == Change::Start);
+  // The moment over: never.
+  in.hostMoment = false;
+  CHECK(spectator.Update(in) == Change::Stop);
 }
 
 TEST_CASE("spectating (f): a guest that shares the moment watches the host's first-person pose") {

@@ -10,14 +10,17 @@
 //   (workWorkspotTree.finalAnimsets[].rig): the puppet plays the workspot
 //   only when one of them is the puppet's own rig;
 // - a scene that holds V in tier 4 (Tier4_FPPCinematic: the scene's own tier
-//   data) animates its first-person body; its player actor's body sets
-//   (playerActors[].bodyCinematicAnimSets) say whether any is for the
-//   puppet's rig, but nothing plays a scene's animation on a puppet outside
-//   that scene: such a pose is registered as one we cannot play.
+//   data) animates its first-person body: a conversation. The puppet idles
+//   on its own graph, standing (seated where a workspot is authored for
+//   it); its player actor's body sets (playerActors[].bodyCinematicAnimSets)
+//   say whether any is for the puppet's rig, but nothing plays a scene's
+//   animation on a puppet outside that scene: such a pose is registered as
+//   one we cannot play, and the puppet idles all the same.
 //
 // What is never shown: a body posed by an animation made for another rig.
-// The host's V in such a pose is watched through its eyes by a guest that
-// shares its moment (spectating, reason f), and hidden otherwise.
+// The host's V in a first-person-only workspot is watched through its eyes
+// by a guest that shares its moment (spectating, reason f), and hidden
+// otherwise.
 
 #include <cstdint>
 #include <span>
@@ -52,6 +55,7 @@ enum class Show : std::uint8_t {
   Body = 0,     // its own animation, or the pose stream
   Workspot = 1, // it plays the workspot on its own graph (authored for it)
   Hidden = 2,   // not shown: no animation of this pose exists for it
+  Idle = 3,     // its own idle on its own graph, not the pose stream
 };
 
 struct PoseVerdict {

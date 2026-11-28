@@ -398,6 +398,8 @@ Spectator::Change Spectator::Update(const SpectateInput &in) {
   }
   if (why == Why::None && able && m_shared && in.hostPose)
     why = Why::Pose; // no body of it to show: its own eyes
+  if (why == Why::None && able && m_shared && in.chosen)
+    why = Why::Chosen; // the player's own choice
   if (why == Why::None)
     m_declined = false; // the next reason is offered again
   if (m_declined)
