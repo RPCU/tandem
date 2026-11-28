@@ -114,6 +114,8 @@ constexpr Info kCatalogue[] = {
      "a prop our game touched in another game's area got no word from it: put back"},
     {"prop not recorded", Degraded, Fallback,
      "the session's record of moved props is full: a player who comes later sees it unmoved"},
+    {"boss state", Degraded, Fallback,
+     "a boss proxy could not wear its owner's phase or weak spots: it shows its own"},
 };
 
 std::size_t OrderOf(std::string_view id) {
