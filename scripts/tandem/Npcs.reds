@@ -475,7 +475,7 @@ public class TandemNpcs {
         } else {
           this.RunPlayerHit(damage, event, hit.pierce);
         }
-        TandemNative.Log(s"npcs: hit by npc \(hit.npc)\(IsDefined(proxy) ? "" : " (no proxy)"): \(hit.physical) physical, \(hit.thermal) thermal, \(hit.electric) electric, \(hit.chemical) chemical, type \(hit.attackType), attack \(TDBID.ToStringDEBUG(hit.attack))");
+        TandemNative.Log(s"npcs: hit by npc \(hit.npc)\(IsDefined(proxy) ? "" : " (no proxy)"): \(hit.physical) physical, \(hit.thermal) thermal, \(hit.electric) electric, \(hit.chemical) chemical, type \(hit.attackType), attack \(TandemNames.Of(hit.attack))");
       }
     }
     let i = 0;
@@ -518,11 +518,11 @@ public class TandemNpcs {
       return;
     }
     ArrayPush(this.m_standIns, attack);
-    TandemNative.Log(s"combat: attack \(TDBID.ToStringDEBUG(attack)) unknown here, stood in by \(TDBID.ToStringDEBUG(standIn)) (its damage: at most the sender's)");
+    TandemNative.Log(s"combat: attack \(TandemNames.Of(attack)) unknown here, stood in by \(TandemNames.Of(standIn)) (its damage: at most the sender's)");
     // A hit that names no attack (the mock player's) has nothing to stand
     // in for; a record this game lacks (a mod's) is the fallback.
     if TDBID.IsValid(attack) {
-      TandemDegraded.Fallback("record substituted", s"attack \(TDBID.ToStringDEBUG(attack)) unknown here: stood in by \(TDBID.ToStringDEBUG(standIn))");
+      TandemDegraded.Fallback("record substituted", s"attack \(TandemNames.Of(attack)) unknown here: stood in by \(TandemNames.Of(standIn))");
     }
   }
 
@@ -833,7 +833,7 @@ public class TandemNpcs {
     if IsDefined(vendors) {
       vendors.Keep(npc);
     }
-    TandemNative.LogDebug(s"npcs: holding back our own \(EntityID.ToDebugString(id)) \(TDBID.ToStringDEBUG(npc.GetRecordID()))");
+    TandemNative.LogDebug(s"npcs: holding back our own \(EntityID.ToDebugString(id)) \(TandemNames.Of(npc.GetRecordID()))");
     let seen = TandemSight.Seen(this.m_game, npc, 1.8, 0.5);
     if seen {
       this.m_popOut += 1;
@@ -1221,7 +1221,7 @@ public class TandemNpcs {
       // Said when it changes: which NPC puts a guest in combat (a riding
       // guest went in and out of combat twice with the host out of it,
       // and nothing named the NPC: 2026-11-21).
-      TandemNative.Log(s"stealth: our npc \(known.npc) \(TDBID.ToStringDEBUG(npc.GetRecordID())) has detected players \(mask) (bit: player - 1; was \(known.detects)), \(this.SenseLine(npc, watched))");
+      TandemNative.Log(s"stealth: our npc \(known.npc) \(TandemNames.Of(npc.GetRecordID())) has detected players \(mask) (bit: player - 1; was \(known.detects)), \(this.SenseLine(npc, watched))");
       known.detects = mask;
     }
     this.Notice(known.npc, npc, watched, mask);
@@ -1497,7 +1497,7 @@ public class TandemNpcs {
           }
         }
         if notices {
-          TandemNative.Log(s"npc parity: npc \(known.npc) \(TDBID.ToStringDEBUG(npc.GetRecordID())): \(this.SenseLine(npc, watched))");
+          TandemNative.Log(s"npc parity: npc \(known.npc) \(TandemNames.Of(npc.GetRecordID())): \(this.SenseLine(npc, watched))");
           said += 1;
         }
       }
@@ -1517,9 +1517,9 @@ public class TandemNpcs {
       let body = GameInstance.FindEntityByID(this.m_game, known.id) as ScriptedPuppet;
       if IsDefined(body) {
         let at = body.GetWorldPosition();
-        TandemNative.Log(s"npc list: \(known.npc) ours \(TDBID.ToStringDEBUG(known.record)) at \(at.X) \(at.Y) \(at.Z) \(known.dead ? "dead" : known.down ? "down" : "alive") \(this.m_anims.ActivityOf(body))");
+        TandemNative.Log(s"npc list: \(known.npc) ours \(TandemNames.Of(known.record)) at \(at.X) \(at.Y) \(at.Z) \(known.dead ? "dead" : known.down ? "down" : "alive") \(this.m_anims.ActivityOf(body))");
       } else {
-        TandemNative.Log(s"npc list: \(known.npc) ours \(TDBID.ToStringDEBUG(known.record)) no body");
+        TandemNative.Log(s"npc list: \(known.npc) ours \(TandemNames.Of(known.record)) no body");
       }
       ours += 1;
     }
@@ -1529,9 +1529,9 @@ public class TandemNpcs {
       if IsDefined(body) {
         let at = body.GetWorldPosition();
         let state = proxy.dead ? "dead" : proxy.down ? "down" : proxy.seatWaits ? "held" : proxy.ready ? "alive" : "loading";
-        TandemNative.Log(s"npc list: \(proxy.npc) proxy \(TDBID.ToStringDEBUG(proxy.record)) at \(at.X) \(at.Y) \(at.Z) \(state)\(proxy.native ? " native" : "") \(this.m_anims.ProxyActivity(proxy.npc, body))");
+        TandemNative.Log(s"npc list: \(proxy.npc) proxy \(TandemNames.Of(proxy.record)) at \(at.X) \(at.Y) \(at.Z) \(state)\(proxy.native ? " native" : "") \(this.m_anims.ProxyActivity(proxy.npc, body))");
       } else {
-        TandemNative.Log(s"npc list: \(proxy.npc) proxy \(TDBID.ToStringDEBUG(proxy.record)) no body (\(proxy.seenAt > 0.0 ? "lost" : "spawning"))");
+        TandemNative.Log(s"npc list: \(proxy.npc) proxy \(TandemNames.Of(proxy.record)) no body (\(proxy.seenAt > 0.0 ? "lost" : "spawning"))");
       }
       proxies += 1;
     }
@@ -1540,7 +1540,7 @@ public class TandemNpcs {
     for npc in shared {
       if !IsDefined(this.FindProxy(npc.npc)) && !IsDefined(this.FindNpc(npc.npc)) {
         let since = this.MissingSince(npc.npc, this.m_now);
-        TandemNative.Log(s"npc list: \(npc.npc) shared \(TDBID.ToStringDEBUG(npc.record)) at \(npc.x) \(npc.y) \(npc.z) no proxy (\(this.m_now - since) s)");
+        TandemNative.Log(s"npc list: \(npc.npc) shared \(TandemNames.Of(npc.record)) at \(npc.x) \(npc.y) \(npc.z) no proxy (\(this.m_now - since) s)");
         unshown += 1;
       }
     }
@@ -1569,7 +1569,7 @@ public class TandemNpcs {
         } else if this.RidesUnshared(npc) {
           why = "rides an unshared vehicle";
         }
-        TandemNative.Log(s"npc list: own \(TDBID.ToStringDEBUG(npc.GetRecordID())) at \(at.X) \(at.Y) \(at.Z) unshared (\(why)) \(hidden ? "hidden" : "shown")");
+        TandemNative.Log(s"npc list: own \(TandemNames.Of(npc.GetRecordID())) at \(at.X) \(at.Y) \(at.Z) unshared (\(why)) \(hidden ? "hidden" : "shown")");
         own += 1;
         if !hidden {
           inSight += 1;
@@ -1705,7 +1705,7 @@ public class TandemNpcs {
       return true;
     }
     StatusEffectHelper.ApplyStatusEffect(body, event.record, instigator.GetEntityID());
-    TandemNative.LogDebug(s"npcs: \(event.npc) gets \(TDBID.ToStringDEBUG(event.record)) from player \(event.player)");
+    TandemNative.LogDebug(s"npcs: \(event.npc) gets \(TandemNames.Of(event.record)) from player \(event.player)");
     return true;
   }
 

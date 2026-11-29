@@ -131,10 +131,10 @@ public class TandemParity {
     let puppet = object as ScriptedPuppet;
     let vehicle = object as VehicleObject;
     if IsDefined(puppet) {
-      record = TDBID.ToStringDEBUG(puppet.GetRecordID());
+      record = TandemNames.Of(puppet.GetRecordID());
       state = object.IsDead() ? "dead" : "alive";
     } else if IsDefined(vehicle) {
-      record = TDBID.ToStringDEBUG(vehicle.GetRecordID());
+      record = TandemNames.Of(vehicle.GetRecordID());
       state = vehicle.IsDestroyed() ? "dead" : "alive";
       let on = vehicle.IsRadioReceiverActive();
       radio = on ? IntToString(Cast<Int32>(vehicle.GetCurrentRadioIndex())) : "off";

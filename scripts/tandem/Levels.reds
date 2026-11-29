@@ -179,7 +179,7 @@ public class TandemLevels {
       if health > 0.0 {
         pools.RequestSettingStatPoolValue(id, gamedataStatPoolType.Health, health, null, true);
       }
-      TandemNative.Log(s"levels: npc \(known.npc) \(TDBID.ToStringDEBUG(npc.GetRecordID())) level \(own) -> \(own + known.levelShift) (session \(this.m_session), ours \(this.m_own), curve \(atHost) -> \(atSession))");
+      TandemNative.Log(s"levels: npc \(known.npc) \(TandemNames.Of(npc.GetRecordID())) level \(own) -> \(own + known.levelShift) (session \(this.m_session), ours \(this.m_own), curve \(atHost) -> \(atSession))");
     }
     let now = own + known.levelShift;
     if AbsF(now - known.levelSent) >= 0.01 {

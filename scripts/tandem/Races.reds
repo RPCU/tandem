@@ -330,7 +330,7 @@ public class TandemRaces {
     let us = new TandemRacer();
     us.who = this.m_you;
     ArrayPush(this.m_racers, us);
-    TandemNative.Log(s"races: our race \(this.m_race) begins (\(phase == 1 ? "on its grid: partners may join" : "already running")), \(count) checkpoint(s), car \(TDBID.ToStringDEBUG(this.m_car)), quest \(this.m_quest), rewards \(this.m_rewardsOf)");
+    TandemNative.Log(s"races: our race \(this.m_race) begins (\(phase == 1 ? "on its grid: partners may join" : "already running")), \(count) checkpoint(s), car \(TandemNames.Of(this.m_car)), quest \(this.m_quest), rewards \(this.m_rewardsOf)");
     this.SayInfo();
     this.ReadRoute(true);
   }
@@ -673,7 +673,7 @@ public class TandemRaces {
       return;
     }
     ArrayPush(this.m_rewards, reward);
-    TandemNative.Log(s"races: our race paid \(TDBID.ToStringDEBUG(reward))");
+    TandemNative.Log(s"races: our race paid \(TandemNames.Of(reward))");
     let which = this.RewardsFrom(reward);
     if TandemRaceRules.RewardsChanged(which, this.m_rewardsOf) {
       this.m_rewardsOf = which;
@@ -695,7 +695,7 @@ public class TandemRaces {
           let key = s"\(racer.who):\(TDBID.ToNumber(reward))";
           if !ArrayContains(this.m_paid, key) {
             ArrayPush(this.m_paid, key);
-            TandemNative.Log(s"races: reward \(TDBID.ToStringDEBUG(reward)) to player \(racer.who) (place \(racer.place))");
+            TandemNative.Log(s"races: reward \(TandemNames.Of(reward)) to player \(racer.who) (place \(racer.place))");
             this.Say(6, racer.who, racer.place, 0, 0.0, -1.0, reward, this.LedgerKey());
           }
         }
@@ -1030,7 +1030,7 @@ public class TandemRaces {
     }
     let story = TandemStorySystem.Get(this.m_game);
     if !IsDefined(story) {
-      TandemNative.Log(s"races: reward \(TDBID.ToStringDEBUG(head.record)) of player \(head.starter)'s race not paid: no story system");
+      TandemNative.Log(s"races: reward \(TandemNames.Of(head.record)) of player \(head.starter)'s race not paid: no story system");
       return;
     }
     // The race quest's key in the ledger, as its starter's game says it.
@@ -1119,7 +1119,7 @@ public class TandemRaces {
       if IsDefined(TweakDBInterface.GetRewardBaseRecord(record)) {
         story.PayRace(record, key);
       } else {
-        TandemNative.Log(s"races: reward \(TDBID.ToStringDEBUG(record)) is not in our TweakDB");
+        TandemNative.Log(s"races: reward \(TandemNames.Of(record)) is not in our TweakDB");
       }
     }
   }
@@ -1181,7 +1181,7 @@ public class TandemRaces {
     if this.m_placing == 0 {
       let record = this.RaceCar();
       if !TDBID.IsValid(record) {
-        TandemNative.Log(s"races: the race's car \(TDBID.ToStringDEBUG(this.m_theirCar)) is no vehicle we can spawn");
+        TandemNative.Log(s"races: the race's car \(TandemNames.Of(this.m_theirCar)) is no vehicle we can spawn");
         this.Notice("Race-NoCar", this.m_starter);
         this.Leave();
         return;
@@ -1212,7 +1212,7 @@ public class TandemRaces {
       ArrayPush(spec.tags, n"Tandem.RaceCar");
       this.m_ourCar = TandemEntities.Create(spec);
       this.m_placing = 1;
-      TandemNative.Log(s"races: our race car \(TDBID.ToStringDEBUG(record)) spawning in slot \(this.m_slot)");
+      TandemNative.Log(s"races: our race car \(TandemNames.Of(record)) spawning in slot \(this.m_slot)");
       return;
     }
     let car = GameInstance.FindEntityByID(this.m_game, this.m_ourCar) as VehicleObject;

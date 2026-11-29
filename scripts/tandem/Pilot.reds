@@ -624,7 +624,7 @@ public class TandemPilot {
     if !ItemID.IsValid(item) {
       return "fail:no_operating_system_cyberware";
     }
-    return ItemActionsHelper.UseItem(player, item) ? s"ok:\(TDBID.ToStringDEBUG(ItemID.GetTDBID(item)))" : "fail:not_usable_now";
+    return ItemActionsHelper.UseItem(player, item) ? s"ok:\(TandemNames.Of(ItemID.GetTDBID(item)))" : "fail:not_usable_now";
   }
 
   // (a shortcut: the heal with no animation; the pad's d-pad up is the real one)
@@ -938,7 +938,7 @@ public class TandemPilot {
     request.owner = vendor;
     ArrayPush(request.items, line);
     MarketSystem.GetInstance(this.m_game).QueueRequest(request);
-    return s"ok:\(TDBID.ToStringDEBUG(ItemID.GetTDBID(line.itemID)))";
+    return s"ok:\(TandemNames.Of(ItemID.GetTDBID(line.itemID)))";
   }
 
   // pilot probe: what could replace the gamepad one day, in tandem's log.

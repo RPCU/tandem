@@ -345,7 +345,7 @@ public class TandemRemoteView {
       take.SetProperties(false, true);
       take.SetExecutor(player);
       GameInstance.GetPersistencySystem(game).QueuePSEvent(ps.GetID(), ps.GetClassName(), take);
-      TandemNative.Log(s"remote: our V takes control of our own car \(TandemNative.EntityHex(car.GetEntityID())) (\(TDBID.ToStringDEBUG(car.GetRecordID())))");
+      TandemNative.Log(s"remote: our V takes control of our own car \(TandemNative.EntityHex(car.GetEntityID())) (\(TandemNames.Of(car.GetRecordID())))");
     } else if Equals(verb, "push") {
       let car = TandemRemoteView.OurCar(game, player);
       if !IsDefined(car) {

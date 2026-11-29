@@ -11,7 +11,7 @@ if [ "$played" = 1 ]; then expect 'copy spawning' 120; else expect 'copy spawnin
 expect 'seated in seat_front_left' 30
 # The puppet is mounted in the copy, at the wheel, as the game holds it.
 query seat mounted puppet
-expect_value "$seat" '~' '^Vehicle\.[^ ]+ seat_front_left [0-9]+$'
+expect_value "$seat" '~' "^$VEHICLE seat_front_left [0-9]+\$"
 if [ "$played" = 1 ]; then expect 'on foot' 600; else expect 'on foot' 40; fi
 expect 'car left parked' 10
 expect 'movement controller back' 10

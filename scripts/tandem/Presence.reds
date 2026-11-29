@@ -897,7 +897,7 @@ public class TandemPresenceSync {
         }
       }
       heard.sounds += 1;
-      TandemNative.Log(s"audio: player \(heard.player) ability \(bits) \(on ? "on" : "off") (\(ArraySize(sfx)) sounds of \(TDBID.ToStringDEBUG(effect)))");
+      TandemNative.Log(s"audio: player \(heard.player) ability \(bits) \(on ? "on" : "off") (\(ArraySize(sfx)) sounds of \(TandemNames.Of(effect)))");
     }
   }
 
@@ -930,7 +930,7 @@ public class TandemPresenceSync {
             if (drawn || trail) && left {
               heard.leftTraces += 1;
               if heard.leftTraces == 1 || heard.leftTraces % 20 == 0 {
-                TandemNative.Log(s"bullet: player \(cue.player)'s left hand's shot \(heard.leftTraces) drawn from its puppet's left weapon (\(TDBID.ToStringDEBUG(ItemID.GetTDBID(weapon.GetItemID()))))");
+                TandemNative.Log(s"bullet: player \(cue.player)'s left hand's shot \(heard.leftTraces) drawn from its puppet's left weapon (\(TandemNames.Of(ItemID.GetTDBID(weapon.GetItemID()))))");
               }
             }
             if drawn || trail {

@@ -249,7 +249,7 @@ public class TandemScaling {
     entry.players = wanted;
     entry.health = health;
     this.m_changes += 1;
-    TandemNative.Log(s"scaling: npc \(entry.npc) \(TDBID.ToStringDEBUG(body.GetRecordID()))\(body.IsBoss() ? " (boss)" : "") rarity \(EnumInt(body.GetNPCRarity())): \(was) -> \(wanted) players, health x\(multiplier) (max \(before) -> \(pools.GetStatPoolMaxPointValue(id, gamedataStatPoolType.Health)), \(healthShare) % kept), poise x\(poise), armor x\(armor), thresholds x\(threshold)");
+    TandemNative.Log(s"scaling: npc \(entry.npc) \(TandemNames.Of(body.GetRecordID()))\(body.IsBoss() ? " (boss)" : "") rarity \(EnumInt(body.GetNPCRarity())): \(was) -> \(wanted) players, health x\(multiplier) (max \(before) -> \(pools.GetStatPoolMaxPointValue(id, gamedataStatPoolType.Health)), \(healthShare) % kept), poise x\(poise), armor x\(armor), thresholds x\(threshold)");
     if wanted > 1 && !this.m_told {
       this.m_told = true;
       TandemCoop.Notice(this.m_game, "Scaling-On");
@@ -357,7 +357,7 @@ public class TandemScaling {
       if IsDefined(body) {
         let id = Cast<StatsObjectID>(entry.id);
         let reactions = body.GetHitReactionComponent();
-        TandemNative.Log(s"scaling: npc \(entry.npc) \(TDBID.ToStringDEBUG(body.GetRecordID())) for \(entry.players) players (said \(entry.sent), word \(this.WordOf(entry.npc))), hostile \(entry.hostile), health \(pools.GetStatPoolValue(id, gamedataStatPoolType.Health, false)) of \(pools.GetStatPoolMaxPointValue(id, gamedataStatPoolType.Health)), poise \(pools.GetStatPoolValue(id, gamedataStatPoolType.Poise, false)) of \(pools.GetStatPoolMaxPointValue(id, gamedataStatPoolType.Poise)) (stat \(stats.GetStatValue(id, gamedataStatType.Poise))), armor \(stats.GetStatValue(id, gamedataStatType.Armor)), stagger \(stats.GetStatValue(id, gamedataStatType.StaggerDamageThreshold)) % of \(IsDefined(reactions) ? reactions.TandemTotalHealth() : 0.0), \(ArraySize(entry.mods)) modifiers");
+        TandemNative.Log(s"scaling: npc \(entry.npc) \(TandemNames.Of(body.GetRecordID())) for \(entry.players) players (said \(entry.sent), word \(this.WordOf(entry.npc))), hostile \(entry.hostile), health \(pools.GetStatPoolValue(id, gamedataStatPoolType.Health, false)) of \(pools.GetStatPoolMaxPointValue(id, gamedataStatPoolType.Health)), poise \(pools.GetStatPoolValue(id, gamedataStatPoolType.Poise, false)) of \(pools.GetStatPoolMaxPointValue(id, gamedataStatPoolType.Poise)) (stat \(stats.GetStatValue(id, gamedataStatType.Poise))), armor \(stats.GetStatValue(id, gamedataStatType.Armor)), stagger \(stats.GetStatValue(id, gamedataStatType.StaggerDamageThreshold)) % of \(IsDefined(reactions) ? reactions.TandemTotalHealth() : 0.0), \(ArraySize(entry.mods)) modifiers");
       }
     }
   }

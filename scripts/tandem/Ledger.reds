@@ -195,7 +195,7 @@ public class TandemLedger {
     }
     this.m_last = now;
     for death in TandemRegions.TakeDeaths() {
-      TandemNative.Log(s"ledger: placed npc \(EntityID.ToDebugString(death.entity)) \(TDBID.ToStringDEBUG(death.record)) \(death.knockedOut ? "knocked out" : "died") in player \(death.by)'s game at (\(death.x), \(death.y), \(death.z))\(death.by == you ? " (ours)" : "")");
+      TandemNative.Log(s"ledger: placed npc \(EntityID.ToDebugString(death.entity)) \(TandemNames.Of(death.record)) \(death.knockedOut ? "knocked out" : "died") in player \(death.by)'s game at (\(death.x), \(death.y), \(death.z))\(death.by == you ? " (ours)" : "")");
     }
     let player = GetPlayer(this.m_game);
     if !IsDefined(player) || !this.m_withBodies || TandemElsewhere.AwayFromBody(this.m_game) {
@@ -355,7 +355,7 @@ public class TandemLedger {
       bestAt = shopAt;
     }
     if !IsDefined(best) {
-      let nearest = IsDefined(other) ? s"record \(TDBID.ToStringDEBUG(other.GetRecordID())) entity \(TandemNative.EntityHex(other.GetEntityID())) at \(otherAt) m, static \(EntityID.IsStatic(other.GetEntityID())), \(TandemPlaced.Why(other)), a quest's \(TandemLedger.QuestNpc(other))" : "none";
+      let nearest = IsDefined(other) ? s"record \(TandemNames.Of(other.GetRecordID())) entity \(TandemNative.EntityHex(other.GetEntityID())) at \(otherAt) m, static \(EntityID.IsStatic(other.GetEntityID())), \(TandemPlaced.Why(other)), a quest's \(TandemLedger.QuestNpc(other))" : "none";
       TandemNative.Log(s"ledger: no placed npc of our own world within 200 m (\(seen) npcs, \(placed) placed; \(posted) not the crowd's, \(vendors) vendors; nearest not the crowd's: \(nearest))");
       return;
     }
@@ -367,7 +367,7 @@ public class TandemLedger {
       to.W = 1.0;
       GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, to, Vector4.ToRotation(at - to));
     }
-    TandemNative.Log(s"ledger: near placed npc record \(TDBID.ToStringDEBUG(best.GetRecordID())) entity \(TandemNative.EntityHex(TandemPlaced.IdOf(best))) at \(at.X) \(at.Y) \(at.Z) (\(bestAt) m; \(seen) npcs, \(placed) placed; \(TandemPlaced.Why(best)))");
+    TandemNative.Log(s"ledger: near placed npc record \(TandemNames.Of(best.GetRecordID())) entity \(TandemNative.EntityHex(TandemPlaced.IdOf(best))) at \(at.X) \(at.Y) \(at.Z) (\(bestAt) m; \(seen) npcs, \(placed) placed; \(TandemPlaced.Why(best)))");
   }
 
   // (test, tools/game.sh cmd ledger)

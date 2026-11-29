@@ -427,7 +427,7 @@ public class TandemActivities {
       let gained = "";
       for buff in TandemActivities.HousingBuffs(player) {
         if !ArrayContains(this.m_interBuffs, buff) {
-          gained += s" \(TDBID.ToStringDEBUG(buff))";
+          gained += s" \(TandemNames.Of(buff))";
         }
       }
       let shown = TandemOutfit.Shown(player);
@@ -1041,11 +1041,11 @@ public class TandemActivities {
     let scene = TandemActivity.OurScene();
     let buffs = "";
     for buff in TandemActivities.HousingBuffs(player) {
-      buffs += s" \(TDBID.ToStringDEBUG(buff))";
+      buffs += s" \(TandemNames.Of(buff))";
     }
     let clothes = "";
     for record in TandemOutfit.Shown(player) {
-      clothes += s" \(TDBID.ToStringDEBUG(record))";
+      clothes += s" \(TandemNames.Of(record))";
     }
     let nudity = GameInstance.GetCharacterCustomizationSystem(this.m_game).IsNudityAllowed();
     TandemNative.Log(s"apartment: scene \(scene) (apartment \(TandemActivity.ApartmentScene(scene)), class \(TandemStory.SceneClass())), tier \(PlayerPuppet.GetSceneTier(player)), ours \(TandemActivities.KindName(this.m_kind)) (workspot \(this.m_workspot), device \(this.m_device)), in an interaction \(this.m_inter), joined \(this.m_joined)");

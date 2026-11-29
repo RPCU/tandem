@@ -616,6 +616,13 @@ at_device() {
 }
 shot() { mkdir -p "$out" && $game shot "$1" >/dev/null && cp "$cache/shots/$1.png" "$out/"; }
 
+# A vehicle record in a log line whatever it is (the save's own car): its
+# name when our sources name it or CET gives it, else its id
+# (TandemNames.Of: mod-compat.md, "Record names"). A record pattern that is
+# a wildcard uses it: tools/record-names.py refuses `Vehicle\.[...]`.
+# shellcheck disable=SC2034 # the scenarios' (sourced)
+VEHICLE='(Vehicle\.[A-Za-z0-9_]+|<TDBID:[0-9A-F]{8}:[0-9A-F]{2}>)'
+
 expect() {
   local pattern=${1//27450/$game_port} timeout=${2:-30} start=$SECONDS
   while ((SECONDS - start < timeout)); do

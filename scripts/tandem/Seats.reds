@@ -39,7 +39,7 @@ public abstract class TandemSeats {
       return;
     }
     TandemNative.SendSeat(record, slot, owner, TandemMods.VehicleHint(record));
-    TandemNative.Log(s"our seat: \(TDBID.ToStringDEBUG(record)) \(NameToString(slot)) (car of player \(owner))");
+    TandemNative.Log(s"our seat: \(TandemNames.Of(record)) \(NameToString(slot)) (car of player \(owner))");
     system.m_sentVehicle = record;
     system.m_sentSlot = slot;
     system.m_sentOwner = owner;
@@ -109,13 +109,13 @@ public abstract class TandemSeats {
       if EntityID.IsDefined(parked) {
         puppet.car = parked;
         if remotely {
-          TandemNative.Log(s"player \(puppet.player): drives \(TDBID.ToStringDEBUG(record)) remotely, its parked copy follows it");
+          TandemNative.Log(s"player \(puppet.player): drives \(TandemNames.Of(record)) remotely, its parked copy follows it");
         } else {
-          TandemNative.Log(s"player \(puppet.player): drives \(TDBID.ToStringDEBUG(record)), its parked copy");
+          TandemNative.Log(s"player \(puppet.player): drives \(TandemNames.Of(record)), its parked copy");
         }
       } else {
         puppet.car = TandemVehicles.SpawnCopy(record, at, TandemNative.RemoteVehicleOrientation(puppet.player));
-        TandemNative.Log(s"player \(puppet.player): drives \(TDBID.ToStringDEBUG(record))\(remotely ? " remotely" : ""), copy spawning");
+        TandemNative.Log(s"player \(puppet.player): drives \(TandemNames.Of(record))\(remotely ? " remotely" : ""), copy spawning");
       }
     }
     if remotely {

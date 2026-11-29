@@ -125,18 +125,18 @@ public class TandemSlotWatch extends AttachmentSlotsScriptCallback {
   public let label: String;
 
   public func OnItemEquipped(slot: TweakDBID, item: ItemID) -> Void {
-    TandemNative.Log(s"slots \(this.label): equipped \(TDBID.ToStringDEBUG(ItemID.GetTDBID(item))) in \(TDBID.ToStringDEBUG(slot))");
+    TandemNative.Log(s"slots \(this.label): equipped \(TandemNames.Of(ItemID.GetTDBID(item))) in \(TandemNames.Of(slot))");
   }
 
   public func OnItemEquippedVisual(slot: TweakDBID, item: ItemID) -> Void {
-    TandemNative.Log(s"slots \(this.label): visual of \(TDBID.ToStringDEBUG(ItemID.GetTDBID(item))) in \(TDBID.ToStringDEBUG(slot))");
+    TandemNative.Log(s"slots \(this.label): visual of \(TandemNames.Of(ItemID.GetTDBID(item))) in \(TandemNames.Of(slot))");
   }
 
   public func OnItemUnequipped(slot: TweakDBID, item: ItemID) -> Void {
-    TandemNative.Log(s"slots \(this.label): unequipped \(TDBID.ToStringDEBUG(ItemID.GetTDBID(item))) from \(TDBID.ToStringDEBUG(slot))");
+    TandemNative.Log(s"slots \(this.label): unequipped \(TandemNames.Of(ItemID.GetTDBID(item))) from \(TandemNames.Of(slot))");
   }
 
   public func OnItemUnequippedComplete(slot: TweakDBID, item: ItemID) -> Void {
-    TandemNative.Log(s"slots \(this.label): unequip complete \(TDBID.ToStringDEBUG(ItemID.GetTDBID(item))) from \(TDBID.ToStringDEBUG(slot))");
+    TandemNative.Log(s"slots \(this.label): unequip complete \(TandemNames.Of(ItemID.GetTDBID(item))) from \(TandemNames.Of(slot))");
   }
 }

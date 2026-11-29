@@ -516,9 +516,9 @@ public class TandemMarkers extends ScriptableSystem {
     let id = TandemMarkers.Definition();
     let record = TweakDBInterface.GetMappinDefinitionRecord(id);
     if IsDefined(record) {
-      TandemNative.Log(s"markers: definition \(TDBID.ToStringDEBUG(id)): in world \(record.ShowInWorld()), minimap \(record.ShowOnMinimap()), map \(record.ShowOnMap()), range \(record.VisibilityRange())");
+      TandemNative.Log(s"markers: definition \(TandemNames.Of(id)): in world \(record.ShowInWorld()), minimap \(record.ShowOnMinimap()), map \(record.ShowOnMap()), range \(record.VisibilityRange())");
     } else {
-      TandemNative.Log(s"markers: no definition record \(TDBID.ToStringDEBUG(id))");
+      TandemNative.Log(s"markers: no definition record \(TandemNames.Of(id))");
     }
   }
 

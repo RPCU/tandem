@@ -14,10 +14,10 @@ expect 'joined \(player [0-9]+' 30
 # the verdict.
 mark
 cmd garage summon other
-expect 'garage: (summon of our other car Vehicle\.[A-Za-z0-9_]+ asked \((true|false)\)|no other car of ours to summon)' 10
+expect "garage: (summon of our other car $VEHICLE asked \((true|false)\)|no other car of ours to summon)" 10
 ! since | grep -q 'garage: no other car of ours' ||
   fail "$(since | grep -o 'garage: no other car.*' | tail -1)"
-other=$(since | grep -oE 'summon of our other car Vehicle\.[A-Za-z0-9_]+' | tail -1 | awk '{ print $6 }')
+other=$(since | grep -oE "summon of our other car $VEHICLE" | tail -1 | awk '{ print $6 }')
 note "summoned: $other ($(since | grep -oE 'asked \((true|false)\), on cooldown (true|false)' | tail -1))"
 expect "summons: our ${other//./\\.} is out, (driving in|parked)" 40
 expect_peer "player [0-9]+'s summoned car 0x[0-9a-f]+: (driving in|parked)" 10
@@ -40,7 +40,7 @@ gap=$(awk -v a="$ours" -v b="$heard" 'BEGIN { split(a, p, " "); split(b, q, " ")
 note "our car $gap m from where the mock player heard it stands"
 expect_value "$gap" '<' 1.0
 cmd garage cars
-expect 'garage cars: ours Vehicle\.[A-Za-z0-9_]+ .* said parked' 10
+expect "garage cars: ours $VEHICLE .* said parked" 10
 shot summon-host-parked
 reject 'summons: our car not said'
 reject 'watchdog: game thread silent'

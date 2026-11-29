@@ -1,6 +1,9 @@
 #include "tandem/records.hpp"
 
+#include <algorithm>
 #include <array>
+#include <format>
+#include <iterator>
 #include <vector>
 
 namespace tandem::records {
@@ -192,6 +195,29 @@ std::uint32_t KindsOf(std::uint64_t id, std::span<const std::uint64_t> tags) {
       if (entry.hash == tag)
         kinds |= entry.kinds;
   return kinds;
+}
+
+namespace {
+struct Named {
+  std::uint64_t id;
+  std::string_view name;
+};
+
+constexpr Named kNames[] = {
+#include "record_names.inc"
+};
+} // namespace
+
+std::string_view NameOf(std::uint64_t id) {
+  const auto key = Key(id);
+  const auto *end = std::end(kNames);
+  const auto *at = std::lower_bound(std::begin(kNames), end, key,
+                                    [](const Named &a, std::uint64_t b) { return a.id < b; });
+  return at != end && at->id == key ? at->name : std::string_view{};
+}
+
+std::string HashOf(std::uint64_t id) {
+  return std::format("<TDBID:{:08X}:{:02X}>", id & 0xFFFF'FFFFu, (id >> 32) & 0xFFu);
 }
 
 std::int32_t PhaseOf(std::uint64_t id) {

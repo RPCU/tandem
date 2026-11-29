@@ -195,7 +195,7 @@ public class TandemBosses {
         // death was never said (boss-chimera's partner, 2026-11-29).
         let entity = this.Entity(body);
         this.DiedAsGone(body, entity);
-        TandemNative.Log(s"bosses: \(body.own ? "our boss" : "proxy") \(body.npc) \(TDBID.ToStringDEBUG(body.record)) gone\(body.dead ? " (died)" : "")");
+        TandemNative.Log(s"bosses: \(body.own ? "our boss" : "proxy") \(body.npc) \(TandemNames.Of(body.record)) gone\(body.dead ? " (died)" : "")");
         this.EndBar(body, entity, body.dead ? "died" : "gone");
         if !body.own {
           TandemFight.ForgetBoss(body.npc);
@@ -208,7 +208,7 @@ public class TandemBosses {
   private func DiedAsGone(body: ref<TandemBossBody>, entity: ref<NPCPuppet>) -> Void {
     if !body.dead && IsDefined(entity) && entity.IsDead() {
       body.dead = true;
-      TandemNative.Log(s"bosses: \(body.own ? "our boss" : "proxy") \(body.npc) \(TDBID.ToStringDEBUG(body.record)) died here");
+      TandemNative.Log(s"bosses: \(body.own ? "our boss" : "proxy") \(body.npc) \(TandemNames.Of(body.record)) died here");
     }
   }
 
@@ -219,7 +219,7 @@ public class TandemBosses {
         let entity = this.Entity(body);
         if IsDefined(entity) && entity.IsDead() {
           body.dead = true;
-          TandemNative.Log(s"bosses: \(own ? "our boss" : "proxy") \(npc) \(TDBID.ToStringDEBUG(body.record)) died here");
+          TandemNative.Log(s"bosses: \(own ? "our boss" : "proxy") \(npc) \(TandemNames.Of(body.record)) died here");
           this.EndBar(body, entity, "died");
         }
       }
@@ -244,7 +244,7 @@ public class TandemBosses {
     fresh.wornOnce = false;
     ArrayPush(kept, fresh);
     let spots = TandemWeakSpots.Of(entity);
-    TandemNative.Log(s"bosses: \(own ? "our boss" : "proxy") \(npc) \(TDBID.ToStringDEBUG(fresh.record)) (\(kind), type \(EnumInt(entity.GetNPCType())), \(ArraySize(spots)) weak spots) \(own ? "shared" : "here"), health \(FloatToStringPrec(TandemBosses.Health(this.m_game, entity), 1))%");
+    TandemNative.Log(s"bosses: \(own ? "our boss" : "proxy") \(npc) \(TandemNames.Of(fresh.record)) (\(kind), type \(EnumInt(entity.GetNPCType())), \(ArraySize(spots)) weak spots) \(own ? "shared" : "here"), health \(FloatToStringPrec(TandemBosses.Health(this.m_game, entity), 1))%");
     // A word that came before its body; none yet, its own component's
     // attach-time effects stay until the first.
     let early = ArrayFindFirst(this.m_early, npc);
@@ -335,7 +335,7 @@ public class TandemBosses {
       let hacker = system.PlayerOfPuppet(effect.GetInstigatorEntityID());
       let puppet = hacker != 0u ? system.PuppetOf(hacker) : null;
       if IsDefined(puppet) && !NPCPuppet.IsInCombatWithTarget(npc, puppet) && AIActionHelper.TryStartCombatWithTarget(npc, puppet) {
-        TandemNative.Log(s"bosses: our boss \(body.npc) quickhacked by player \(hacker) (\(TDBID.ToStringDEBUG(record.GetID()))): in combat with their V too");
+        TandemNative.Log(s"bosses: our boss \(body.npc) quickhacked by player \(hacker) (\(TandemNames.Of(record.GetID()))): in combat with their V too");
       }
     }
     // A weak spot broken: SasquatchComponent drops her hammer and starts
@@ -575,7 +575,7 @@ public class TandemBosses {
     notice.bossEntity = npc;
     notice.combatEnded = word == 2;
     player.QueueEvent(notice);
-    TandemNative.Log(s"bosses: boss bar for \(body.own ? "our boss" : "proxy") \(body.npc) \(TDBID.ToStringDEBUG(body.record)) \(word == 1 ? "asked on our HUD" : "let go (" + why + ")")");
+    TandemNative.Log(s"bosses: boss bar for \(body.own ? "our boss" : "proxy") \(body.npc) \(TandemNames.Of(body.record)) \(word == 1 ? "asked on our HUD" : "let go (" + why + ")")");
   }
 
   // Owner: whom it is after now, half a second of it.
@@ -671,7 +671,7 @@ public class TandemBosses {
       let puppet = system.PuppetOf(p);
       if IsDefined(puppet) && Vector4.Distance(puppet.GetWorldPosition(), npc.GetWorldPosition()) < TandemBossRules.PairedWithin() && spots.IsActorInWorkspot(puppet) {
         body.fellBack = true;
-        TandemDegraded.Fallback("boss state", s"npc \(body.npc) (\(TDBID.ToStringDEBUG(body.record))) plays a paired animation with player \(p)'s puppet: only on our game");
+        TandemDegraded.Fallback("boss state", s"npc \(body.npc) (\(TandemNames.Of(body.record))) plays a paired animation with player \(p)'s puppet: only on our game");
         return;
       }
     }
@@ -712,7 +712,7 @@ public class TandemBosses {
   public static func Names(ids: array<TweakDBID>) -> String {
     let out = "";
     for id in ids {
-      out += (StrLen(out) > 0 ? " " : "") + TDBID.ToStringDEBUG(id);
+      out += (StrLen(out) > 0 ? " " : "") + TandemNames.Of(id);
     }
     return StrLen(out) > 0 ? out : "none";
   }
@@ -873,7 +873,7 @@ public class TandemBosses {
       at.X += forward.X * 15.0;
       at.Y += forward.Y * 15.0;
       let id = system.SpawnTestHostile(record, at, player.GetWorldOrientation(), true);
-      TandemNative.Log(s"bosses: spawning \(TDBID.ToStringDEBUG(record)) 15 m ahead at \(at.X) \(at.Y) \(at.Z) (\(EntityID.IsDefined(id)))");
+      TandemNative.Log(s"bosses: spawning \(TandemNames.Of(record)) 15 m ahead at \(at.X) \(at.Y) \(at.Z) (\(EntityID.IsDefined(id)))");
     } else if Equals(verb, "cloak") {
       let player = GetPlayer(this.m_game);
       StatusEffectHelper.ApplyStatusEffect(player, t"BaseStatusEffect.OpticalCamoCoolPerkShort", player.GetEntityID());
@@ -950,7 +950,9 @@ public class TandemBosses {
         let type = IsDefined(character.CharacterType()) ? character.CharacterType().Type() : gamedataNPCType.Invalid;
         let rarity = IsDefined(character.Rarity()) ? character.Rarity().Type() : gamedataNPCRarity.Invalid;
         let what = Equals(type, gamedataNPCType.Chimera) ? "chimera" : (Equals(type, gamedataNPCType.Cerberus) ? "cerberus" : (Equals(rarity, gamedataNPCRarity.Boss) ? "boss" : ""));
-        let holds = StrLen(named) > 0 && StrContains(StrLower(TDBID.ToStringDEBUG(character.GetID())), named);
+        // names: a test command's search by name (boss spawn name:PART): a
+        // record named nowhere in our sources needs CET's names for it.
+        let holds = StrLen(named) > 0 && StrContains(StrLower(TandemNames.Of(character.GetID())), named);
         if holds && Equals(what, "") && !TDBID.IsValid(any) {
           any = character.GetID();
         }
@@ -963,7 +965,7 @@ public class TandemBosses {
               thresholds += (StrLen(thresholds) > 0 ? "," : "") + FloatToStringPrec(character.GetBossHealthBarThresholdsItem(i), 0);
               i += 1;
             }
-            TandemNative.Log(s"bosses: catalogue \(TDBID.ToStringDEBUG(character.GetID())) \(what) type \(EnumInt(type)) rarity \(EnumInt(rarity)) bar thresholds [\(thresholds)] name \"\(LocKeyToString(character.FullDisplayName()))\"");
+            TandemNative.Log(s"bosses: catalogue \(TandemNames.Of(character.GetID())) \(what) type \(EnumInt(type)) rarity \(EnumInt(rarity)) bar thresholds [\(thresholds)] name \"\(LocKeyToString(character.FullDisplayName()))\"");
           } else if !TDBID.IsValid(first) && (Equals(what, wanted) || holds) {
             first = character.GetID();
           }
@@ -977,7 +979,7 @@ public class TandemBosses {
       first = any;
     }
     if !Equals(kind, "") {
-      TandemNative.Log(s"bosses: catalogue \(kind): \(TDBID.IsValid(first) ? TDBID.ToStringDEBUG(first) : "none")");
+      TandemNative.Log(s"bosses: catalogue \(kind): \(TDBID.IsValid(first) ? TandemNames.Of(first) : "none")");
     }
     return first;
   }
@@ -993,7 +995,7 @@ public class TandemBosses {
         targets += s" player \(body.targetPlayers[i]) \(FloatToStringPrec(body.targetSeconds[i], 1)) s";
         i += 1;
       }
-      TandemNative.Log(s"bosses: \(body.own ? "our boss" : "proxy") \(body.npc) \(TDBID.ToStringDEBUG(body.record)) \(body.kind) \(body.dead ? "dead" : "alive") health \(health)% phase \(IsDefined(npc) ? TandemBosses.Phase(npc) : 0) bar \(body.barSaid ? "asked" : "not asked") hits on our V \(body.hitsOnUs) targets:\(StrLen(targets) > 0 ? targets : " none")");
+      TandemNative.Log(s"bosses: \(body.own ? "our boss" : "proxy") \(body.npc) \(TandemNames.Of(body.record)) \(body.kind) \(body.dead ? "dead" : "alive") health \(health)% phase \(IsDefined(npc) ? TandemBosses.Phase(npc) : 0) bar \(body.barSaid ? "asked" : "not asked") hits on our V \(body.hitsOnUs) targets:\(StrLen(targets) > 0 ? targets : " none")");
     }
   }
 }

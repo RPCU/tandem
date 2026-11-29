@@ -113,7 +113,7 @@ public abstract class TandemPartyCommands {
             extra += s" \(NameToString(name))";
           }
         }
-        TandemNative.Log(s"components: NPC \(TDBID.ToStringDEBUG(npc.GetRecordID())) (\(NameToString(npc.GetClassName()))) \(ArraySize(npcClasses)) classes, puppet (\(NameToString(body.GetClassName()))) \(ArraySize(puppetClasses))");
+        TandemNative.Log(s"components: NPC \(TandemNames.Of(npc.GetRecordID())) (\(NameToString(npc.GetClassName()))) \(ArraySize(npcClasses)) classes, puppet (\(NameToString(body.GetClassName()))) \(ArraySize(puppetClasses))");
         TandemNative.Log(s"components: the puppet lacks\(missing)");
         TandemNative.Log(s"components: only the puppet has\(extra)");
         // What hits and senses use, by name and state, on both.

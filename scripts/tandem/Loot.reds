@@ -296,7 +296,7 @@ public class TandemLoot extends ScriptableSystem {
     item.position = at;
     ArrayPush(this.m_items, item);
     TandemNative.SendWorldItem(item.token, at, records, seeds, quantities);
-    TandemNative.Log(s"loot: we dropped \(ArraySize(item.stacks)) stack(s) (\(TDBID.ToStringDEBUG(records[0])) x\(quantities[0])...): shared, token \(item.token)");
+    TandemNative.Log(s"loot: we dropped \(ArraySize(item.stacks)) stack(s) (\(TandemNames.Of(records[0])) x\(quantities[0])...): shared, token \(item.token)");
     return true;
   }
 
@@ -374,7 +374,7 @@ public class TandemLoot extends ScriptableSystem {
       return;
     }
     let stack = item.stacks[event.stack];
-    let what = s"\(TDBID.ToStringDEBUG(stack.record)) x\(stack.quantity)";
+    let what = s"\(TandemNames.Of(stack.record)) x\(stack.quantity)";
     if event.player == this.m_you {
       stack.ours = true;
       stack.taken = true;
@@ -492,7 +492,7 @@ public class TandemLoot extends ScriptableSystem {
             // Gone from the bag, or the bag gone with our V standing by it.
             if left == 0 || (left < 0 && near) {
               stack.ours = true;
-              TandemNative.Log(s"loot: we picked up world item \(item.id) stack \(i) (\(TDBID.ToStringDEBUG(stack.record)) x\(stack.quantity); bag \(left < 0 ? "gone" : "empty"), ours \(stack.had) -> \(mine))");
+              TandemNative.Log(s"loot: we picked up world item \(item.id) stack \(i) (\(TandemNames.Of(stack.record)) x\(stack.quantity); bag \(left < 0 ? "gone" : "empty"), ours \(stack.had) -> \(mine))");
             }
             stack.had = mine;
           }
@@ -657,7 +657,7 @@ public class TandemLoot extends ScriptableSystem {
       }
     }
     ScriptedPuppet.EvaluateLootQualityByTask(body);
-    TandemNative.Log(s"loot: proxy corpse \(TDBID.ToStringDEBUG(body.GetRecordID())): \(ArraySize(items)) item(s)\(rolled ? "" : " (rolled here: its death rolled none)"), \(important) important");
+    TandemNative.Log(s"loot: proxy corpse \(TandemNames.Of(body.GetRecordID())): \(ArraySize(items)) item(s)\(rolled ? "" : " (rolled here: its death rolled none)"), \(important) important");
   }
 
   // A dead proxy is going (the host's body went): what it still holds is
@@ -672,7 +672,7 @@ public class TandemLoot extends ScriptableSystem {
     let later = new TandemDeleteLater();
     later.id = id;
     GameInstance.GetDelaySystem(game).DelayCallback(later, 1.0, false);
-    TandemNative.Log(s"loot: proxy corpse \(TDBID.ToStringDEBUG(body.GetRecordID())) gone, its loot left as a bag");
+    TandemNative.Log(s"loot: proxy corpse \(TandemNames.Of(body.GetRecordID())) gone, its loot left as a bag");
     return true;
   }
 
@@ -737,7 +737,7 @@ public class TandemLoot extends ScriptableSystem {
       owned.record = record;
       if this.CountIn(player, owned) > quantity {
         GameInstance.GetTransactionSystem(this.GetGameInstance()).RemoveItem(player, id, quantity);
-        TandemNative.Log(s"loot: \(TDBID.ToStringDEBUG(record)) is ours already (co-op): the second copy taken out");
+        TandemNative.Log(s"loot: \(TandemNames.Of(record)) is ours already (co-op): the second copy taken out");
       } else if prop && IsDefined(story) {
         // Co-op's copy is gone meanwhile: this one is the session's.
         story.NoteSessionItem(record, quantity);
@@ -749,7 +749,7 @@ public class TandemLoot extends ScriptableSystem {
     }
     let stack = TandemLoot.StackOf(id, quantity);
     TandemNative.SendSharedItem(0, 0u, stack.record, stack.seed, stack.quantity);
-    TandemNative.Log(s"loot: we got \(TDBID.ToStringDEBUG(record)) x\(quantity): every player gets it");
+    TandemNative.Log(s"loot: we got \(TandemNames.Of(record)) x\(quantity): every player gets it");
   }
 
   // Another V got an important item: ours too, unless we have one.
@@ -765,7 +765,7 @@ public class TandemLoot extends ScriptableSystem {
       return;
     }
     if this.CountIn(player, owned) > 0 {
-      TandemNative.Log(s"loot: \(name) looted \(TDBID.ToStringDEBUG(event.record)): we have it already");
+      TandemNative.Log(s"loot: \(name) looted \(TandemNames.Of(event.record)): we have it already");
       return;
     }
     let stack = new TandemWorldStack();
@@ -775,7 +775,7 @@ public class TandemLoot extends ScriptableSystem {
     ArrayPush(this.m_given, event.record);
     ArrayPush(this.m_giving, event.record);
     let ok = GameInstance.GetTransactionSystem(this.GetGameInstance()).GiveItem(player, TandemLoot.ItemOf(stack), Max(event.quantity, 1));
-    TandemNative.Log(s"loot: \(name) looted \(TDBID.ToStringDEBUG(event.record)) x\(event.quantity): given to our V (\(ok))");
+    TandemNative.Log(s"loot: \(name) looted \(TandemNames.Of(event.record)) x\(event.quantity): given to our V (\(ok))");
   }
 
   // Guest: an important item on the host's corpse of NPC `id`: on our proxy
@@ -787,7 +787,7 @@ public class TandemLoot extends ScriptableSystem {
       body = GameInstance.GetDynamicEntitySystem().GetEntity(system.ProxyOfNpc(event.id)) as ScriptedPuppet;
     }
     if !IsDefined(body) || !TDBID.IsValid(event.record) {
-      TandemNative.Log(s"loot: \(TDBID.ToStringDEBUG(event.record)) on npc \(event.id)'s corpse: no proxy of it here, or not in our game");
+      TandemNative.Log(s"loot: \(TandemNames.Of(event.record)) on npc \(event.id)'s corpse: no proxy of it here, or not in our game");
       return;
     }
     let owned = new TandemWorldStack();
@@ -800,7 +800,7 @@ public class TandemLoot extends ScriptableSystem {
       GameInstance.GetTransactionSystem(this.GetGameInstance()).GiveItem(body, TandemLoot.ItemOf(stack), Max(event.quantity, 1));
       ScriptedPuppet.EvaluateLootQualityByTask(body);
     }
-    TandemNative.Log(s"loot: \(TDBID.ToStringDEBUG(event.record)) put on our proxy corpse of npc \(event.id)");
+    TandemNative.Log(s"loot: \(TandemNames.Of(event.record)) put on our proxy corpse of npc \(event.id)");
   }
 
   // Host: one of our NPCs died; a moment later, once its loot is rolled,
@@ -824,7 +824,7 @@ public class TandemLoot extends ScriptableSystem {
       if TandemLoot.Important(data) {
         let stack = TandemLoot.StackOf(data.GetID(), data.GetQuantity());
         TandemNative.SendSharedItem(1, npc, stack.record, stack.seed, stack.quantity);
-        TandemNative.Log(s"loot: npc \(npc)'s corpse holds \(TDBID.ToStringDEBUG(stack.record)): on the guests' proxies too");
+        TandemNative.Log(s"loot: npc \(npc)'s corpse holds \(TandemNames.Of(stack.record)): on the guests' proxies too");
       }
     }
   }
@@ -914,10 +914,10 @@ public class TandemLoot extends ScriptableSystem {
       if IsDefined(best) {
         let items: array<wref<gameItemData>>;
         GameInstance.GetTransactionSystem(game).GetItemList(best, items);
-        TandemNative.Log(s"loot corpse: \(TDBID.ToStringDEBUG(best.GetRecordID())) \(bestDistance) m away, loot rolled \(best.WasLootGenerated()), looted \(best.IsLooted()), \(ArraySize(items)) item(s)");
+        TandemNative.Log(s"loot corpse: \(TandemNames.Of(best.GetRecordID())) \(bestDistance) m away, loot rolled \(best.WasLootGenerated()), looted \(best.IsLooted()), \(ArraySize(items)) item(s)");
         for data in items {
           if IsDefined(data) {
-            TandemNative.Log(s"loot corpse:   \(TDBID.ToStringDEBUG(ItemID.GetTDBID(data.GetID()))) x\(data.GetQuantity())\(data.HasTag(n"Quest") ? " (quest)" : "")");
+            TandemNative.Log(s"loot corpse:   \(TandemNames.Of(ItemID.GetTDBID(data.GetID()))) x\(data.GetQuantity())\(data.HasTag(n"Quest") ? " (quest)" : "")");
           }
         }
       } else {

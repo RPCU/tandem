@@ -12,15 +12,15 @@ pcmd garage summon
 # Its answer is noted, not kept to: the engine answers false although the
 # car comes (as garage-summon-host); the car's own line below is the proof.
 expect_partner 'garage: summon asked \((true|false)\)' 10
-expect_partner 'garage: our Vehicle\.[A-Za-z0-9_]+ is here' 60
+expect_partner "garage: our $VEHICLE is here" 60
 pmark
 mark
 pcmd remote own
 expect_partner 'remote: our V takes control of our own car [0-9a-f]+ ' 10
 expect_partner 'remote: our V drives remotely [0-9a-f]+, [0-9.]+ m from its body, shared vehicle 0' 10
-expect_partner 'our seat: Vehicle\.[A-Za-z0-9_]+ tandemRemote \(car of player 0\)' 10
+expect_partner "our seat: $VEHICLE tandemRemote \(car of player 0\)" 10
 # Ours: its car followed (the copy it left, or a new one), its puppet on foot.
-expect 'player [0-9]+: drives Vehicle\.[A-Za-z0-9_]+ remotely' 10
+expect "player [0-9]+: drives $VEHICLE remotely" 10
 reject "player [0-9]+: seated in "
 query seated mounted puppet
 expect_value "$seated" = none

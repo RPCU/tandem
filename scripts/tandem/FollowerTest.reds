@@ -57,7 +57,7 @@ public abstract class TandemFollowerTest {
   private static func Name(game: GameInstance, npc: ref<ScriptedPuppet>) -> String {
     let system = TandemCombat.System(game);
     let shared = IsDefined(system) ? system.SharedNpcOf(npc.GetEntityID()) : 0u;
-    return s"npc \(shared) (\(TDBID.ToStringDEBUG(npc.GetRecordID())))";
+    return s"npc \(shared) (\(TandemNames.Of(npc.GetRecordID())))";
   }
 
   private static func Make(game: GameInstance, player: ref<PlayerPuppet>) -> Void {

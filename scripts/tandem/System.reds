@@ -2840,7 +2840,7 @@ public class TandemSystem extends ScriptableSystem {
         for slot in TandemOutfit.Slots() {
           let item = transactions.GetItemInSlot(entity as GameObject, slot);
           if IsDefined(item) {
-            slots += s" \(TDBID.ToStringDEBUG(slot))=\(TDBID.ToStringDEBUG(ItemID.GetTDBID(item.GetItemID())))";
+            slots += s" \(TandemNames.Of(slot))=\(TandemNames.Of(ItemID.GetTDBID(item.GetItemID())))";
           }
         }
         let ps = (entity as GameObject).GetPS() as GamePuppetPS;
@@ -3086,7 +3086,7 @@ public class TandemSystem extends ScriptableSystem {
     // had no weapon to be drawn from: presence-ricochet, 2026-11-21).
     puppet.armRefused = ok ? 0 : puppet.armRefused + 1;
     puppet.armCheckAt = this.Now() + (ok ? 3.0 : 0.5);
-    TandemNative.Log(s"player \(puppet.player): holds \(TDBID.ToStringDEBUG(right)) / \(TDBID.ToStringDEBUG(left)) (\(ok))");
+    TandemNative.Log(s"player \(puppet.player): holds \(TandemNames.Of(right)) / \(TandemNames.Of(left)) (\(ok))");
     // Two weapons the game pairs: the body and the weapons animate as a
     // dual wielding V's (Weapons.reds), from the Held alone, so a late
     // joiner's puppet and one built again get it with their items.
@@ -3108,7 +3108,7 @@ public class TandemSystem extends ScriptableSystem {
     let right = TandemWeapons.Held(entity, t"AttachmentSlots.WeaponRight");
     let left = TandemWeapons.Held(entity, t"AttachmentSlots.WeaponLeft");
     if right != puppet.askedRight || left != puppet.askedLeft {
-      TandemNative.Log(s"player \(puppet.player): hands hold \(TDBID.ToStringDEBUG(right)) / \(TDBID.ToStringDEBUG(left)) after the ask: asked again");
+      TandemNative.Log(s"player \(puppet.player): hands hold \(TandemNames.Of(right)) / \(TandemNames.Of(left)) after the ask: asked again");
       let refused = puppet.armRefused;
       this.Rearm(puppet, true);
       // Once for an ask that was taken: a hand that cannot hold it waits
@@ -3127,7 +3127,7 @@ public class TandemSystem extends ScriptableSystem {
       // Both are in its hands: the weapons' wrappers once more, for the one
       // that landed last (the game's own refresh came with each).
       TandemWeapons.DualWield(entity, true);
-      TandemNative.Log(s"player \(puppet.player): dual wielding, a weapon in each hand (\(TDBID.ToStringDEBUG(right)) / \(TDBID.ToStringDEBUG(left)))");
+      TandemNative.Log(s"player \(puppet.player): dual wielding, a weapon in each hand (\(TandemNames.Of(right)) / \(TandemNames.Of(left)))");
     }
   }
 

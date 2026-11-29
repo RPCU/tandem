@@ -121,7 +121,7 @@ public class TandemRestrictions {
         // values without a ref, and indexing one in script overwrites the
         // VM's native frame (the game crashed in the first car ride,
         // engine/story.md).
-        sources += s" \(TDBID.ToStringDEBUG(record.GetID()))";
+        sources += s" \(TandemNames.Of(record.GetID()))";
       }
     }
     // Hands kept empty by our scene or our quest (the upper body state
@@ -264,13 +264,13 @@ public class TandemRestrictions {
   private func PutOn(player: ref<PlayerPuppet>, effect: TweakDBID) -> Bool {
     if StatusEffectSystem.ObjectHasStatusEffect(player, effect) {
       TandemStory.RestrictTheirs(effect);
-      TandemNative.Log(s"story: \(TDBID.ToStringDEBUG(effect)) is already our own: left to our game");
+      TandemNative.Log(s"story: \(TandemNames.Of(effect)) is already our own: left to our game");
       return false;
     }
     // One stack, no instigator (StatusEffectHelper.ApplyStatusEffect,
     // final.reds:168952): what the game's own restrictions do.
     StatusEffectHelper.ApplyStatusEffect(player, effect);
-    TandemNative.Log(s"story: \(TDBID.ToStringDEBUG(effect)) on, with the host's moment");
+    TandemNative.Log(s"story: \(TandemNames.Of(effect)) on, with the host's moment");
     return true;
   }
 
@@ -285,7 +285,7 @@ public class TandemRestrictions {
       }
       ArrayPush(this.m_removed, effect);
       ArrayPush(this.m_removedAt, now);
-      TandemNative.Log(s"story: \(TDBID.ToStringDEBUG(effect)) off");
+      TandemNative.Log(s"story: \(TandemNames.Of(effect)) off");
     }
     // Our own removals are forgotten after a second.
     let i = ArraySize(this.m_removedAt) - 1;
@@ -317,7 +317,7 @@ public class TandemRestrictions {
     let effect = IsDefined(player) ? StatusEffectHelper.GetStatusEffectByID(player, record.GetID()) : null;
     if IsDefined(effect) && effect.GetStackCount() <= 1u {
       TandemStory.RestrictTheirs(record.GetID());
-      TandemNative.Log(s"story: \(TDBID.ToStringDEBUG(record.GetID())) put on again by our game: left to it");
+      TandemNative.Log(s"story: \(TandemNames.Of(record.GetID())) put on again by our game: left to it");
     }
   }
 
@@ -330,14 +330,14 @@ public class TandemRestrictions {
       return;
     }
     TandemStory.RestrictGone(record.GetID());
-    TandemNative.Log(s"story: \(TDBID.ToStringDEBUG(record.GetID())) went (not by us)");
+    TandemNative.Log(s"story: \(TandemNames.Of(record.GetID())) went (not by us)");
   }
 
   // tools/game.sh cmd story restrict: what is on, ours and the host's.
   public func Report() -> Void {
     let host = "";
     for effect in TandemStory.RestrictHostSet() {
-      host += s" \(TDBID.ToStringDEBUG(effect))\(TandemStory.RestrictOurs(effect) ? "*" : "")";
+      host += s" \(TandemNames.Of(effect))\(TandemStory.RestrictOurs(effect) ? "*" : "")";
     }
     TandemNative.Log(s"story: restrictions: host moment \(this.HostMoment()), in the host's moment \(TandemStory.RestrictInMoment()), the host's set (* ours):\(host)");
   }

@@ -1328,7 +1328,7 @@ public class TandemComms {
     hack.data = data;
     hack.mappin = GameInstance.GetMappinSystem(this.m_game).RegisterMappinWithObject(mappin, target, target.GetQuickHackIndicatorSlotName());
     ArrayPush(this.m_hacks, hack);
-    TandemNative.Log(s"comms: showing \(this.NameOf(e.player))'s \(what) of \(TDBID.ToStringDEBUG(upload ? e.record : e.effect)) on \(TandemComms.HackTarget(e)) (\(e.seconds) s), registered \(hack.mappin.value != 0ul)");
+    TandemNative.Log(s"comms: showing \(this.NameOf(e.player))'s \(what) of \(TandemNames.Of(upload ? e.record : e.effect)) on \(TandemComms.HackTarget(e)) (\(e.seconds) s), registered \(hack.mappin.value != 0ul)");
   }
 
   // Off: a player's upload on a target, or an effect (none: all of theirs).

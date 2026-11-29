@@ -164,7 +164,7 @@ public class TandemBreach extends ScriptableSystem {
   private static func Names(ids: array<TweakDBID>) -> String {
     let out = "";
     for id in ids {
-      out = Equals(out, "") ? TDBID.ToStringDEBUG(id) : s"\(out),\(TDBID.ToStringDEBUG(id))";
+      out = Equals(out, "") ? TandemNames.Of(id) : s"\(out),\(TandemNames.Of(id))";
     }
     return Equals(out, "") ? "none" : out;
   }

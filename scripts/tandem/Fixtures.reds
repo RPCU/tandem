@@ -138,7 +138,7 @@ public class TandemFixtures {
     TandemNative.Log(s"fixture: npcs within \(radius) m: \(near), vendors of our own world \(vendors), in a workspot \(seated)");
     if IsDefined(vendor) {
       let at = vendor.GetWorldPosition();
-      TandemNative.Log(s"fixture: nearest vendor \(TDBID.ToStringDEBUG(vendor.GetRecordID())) entity \(TandemNative.EntityHex(vendor.GetEntityID())) at \(vendorAt) m (\(at.X) \(at.Y) \(at.Z))");
+      TandemNative.Log(s"fixture: nearest vendor \(TandemNames.Of(vendor.GetRecordID())) entity \(TandemNative.EntityHex(vendor.GetEntityID())) at \(vendorAt) m (\(at.X) \(at.Y) \(at.Z))");
     } else {
       TandemNative.Log("fixture: no vendor within 200 m");
     }
@@ -147,7 +147,7 @@ public class TandemFixtures {
     }
     if IsDefined(sitter) {
       let at = sitter.GetWorldPosition();
-      TandemNative.Log(s"fixture: nearest in a workspot \(TDBID.ToStringDEBUG(sitter.GetRecordID())) at \(sitterAt) m (\(at.X) \(at.Y) \(at.Z))");
+      TandemNative.Log(s"fixture: nearest in a workspot \(TandemNames.Of(sitter.GetRecordID())) at \(sitterAt) m (\(at.X) \(at.Y) \(at.Z))");
     } else {
       TandemNative.Log("fixture: nobody in a workspot within 200 m");
     }
