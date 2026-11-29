@@ -7,7 +7,7 @@ peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')"
 # scenarios: the joiner hearing them is the check.)
 expect_peer "the session's rules: friendly fire off" 30
 query before health
-pause 10
+pause 10 # settle: nothing may take health off our V in this window
 # Nothing took health off our V (it may only have grown back).
 query after health
 expect_value "$after" '>=' "$before"

@@ -6,7 +6,8 @@ expect 'in the session as player' 30
 expect 'puppet [0-9]+: controller handed to the engine' 30
 expect_peer 'npc [0-9]+ at rest: its pose sent' 30
 expect 'corpse: proxy [0-9]+ laid as its owner.s body' 30
-pause 4 # laid again 1 s after, then asleep
+# Laid again 1 s after, then asleep, then measured.
+expect 'corpse: proxy [0-9]+ lies as its owner.s: its bodies within [0-9.]+ m' 9
 cmd test query corpses
 expect 'corpse: sent 0 \(our NPCs. bodies\), laid [1-9][0-9]* \(copies' 5
 # A laid copy is read back from its own ragdoll. Not within 0.3 m here: the

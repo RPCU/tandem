@@ -10,9 +10,7 @@ expect 'activities: player [0-9]+ is busy in a workspot' 5
 cmd busy report
 expect 'held true' 5
 expect 'activities: player [0-9]+ is busy nothing \(was in a workspot\)' 20
-pause 3
-cmd busy report
-expect 'activities: ours nothing.*0 busy puppet' 5
+await_report 8 'activities: ours nothing.*0 busy puppet' busy report
 # Ours: photo mode as a test kind, seen by the mock player.
 cmd busy photo
 expect 'activities: our V is busy in photo mode' 5

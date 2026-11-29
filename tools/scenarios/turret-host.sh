@@ -16,14 +16,13 @@ cmd device near sentry
 expect 'devices: nearest sentry [0-9a-f]+ SecurityTurretControllerPS at ' 10
 turret=$(since | grep -oE 'devices: nearest sentry [0-9a-f]+' | tail -1 | awk '{ print $4 }')
 note "turret $turret"
-cmd device goto sentry
+moved device goto sentry
 expect "devices: at sentry $turret SecurityTurretControllerPS: " 10
-pause 2
 # A run before may have left it friendly (this game keeps it; a turned
 # turret takes nobody, regr2-a 2026-11-29: "off, friendly"): hostile again.
 cmd device hostile sentry
 expect "devices: hostile $turret SecurityTurretControllerPS at " 10
-pause 2
+pause 2 # settle: its Friendly Mode undone (no line shows it, and a hack may stay)
 # On: a save may hold it off.
 cmd device on sentry
 expect "devices: on $turret SecurityTurretControllerPS at " 10

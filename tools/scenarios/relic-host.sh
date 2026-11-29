@@ -5,7 +5,7 @@ ensure host
 # NPCs to hack whatever the street holds (rain and night empty it).
 cmd npc spawn 3
 expect 'npc spawn: 3 gangers' 10
-pause 3
+pause 3 # settle: the gangers in the world before the join (no line shows it)
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode idle --hack-npcs 6 --hack-effect BaseStatusEffect.MemoryWipeOnDodge
 expect_peer 'upload on npc [0-9]+ done: effect BaseStatusEffect.MemoryWipeOnDodge' 30
 expect "reactions: player [0-9]+'s second chance on [0-9]+ refused: it still sees them|npcs: [0-9]+ gets BaseStatusEffect.MemoryWipeOnDodge from player [0-9]+" 10

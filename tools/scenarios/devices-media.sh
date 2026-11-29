@@ -16,7 +16,7 @@ note "the radio or TV: $radio"
 # A known start: station 0 (the mock player answers each change 3 s later,
 # and takes what it hears for 5 s after as its answer's reply).
 cmd device station 0
-pause 10
+pause 10 # settle: the mock's answer window (3 s, then 5 s) over before the change
 mark
 cmd device station 1
 expect "devices: station $radio [A-Za-z]+ at " 5

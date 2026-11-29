@@ -11,7 +11,7 @@ cmd phone
 expect 'phone: tandem-peer \(Linked\): Hang up' 10
 cmd phone open
 expect 'phone: the contacts list shows 1 player\(s\) first' 10
-pause 1
+pause 1 # settle: the list's view holds its rows before the pick (no line shows it)
 cmd phone pick tandem-peer
 expect "phone: tandem-peer's actions: .* \| Trade \| " 10
 cmd phone pick Trade
@@ -23,7 +23,7 @@ expect 'trade: tandem-peer accepted' 10
 expect 'trade: table open with tandem-peer \(player [0-9]+\), apart: walking does not end it' 10
 expect 'trade: tandem-peer.s side: 1 stacks, 0 eddies, asks 0' 10
 # 40 m apart for longer than a frame: the table stays.
-pause 6
+pause 6 # settle: 40 m apart for longer than a frame, the table must stay
 shot phone-trade-table
 reject 'trade: we closed the trade \(reason 4\)'
 cmd trade agree

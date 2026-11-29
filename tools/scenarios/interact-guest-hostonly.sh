@@ -20,7 +20,7 @@ expect 'coop notice: .* must do this \[Interact-HostOnly\]' 10
 # Known now: refused here at once, the host not asked again.
 cmd story interact use device
 expect 'interact: .* is the host.s to do' 10
-pause 2
+pause 2 # settle: the host must not be asked again (asked stays 1)
 cmd story interact
 expect 'interact: 1 asked, 0 waiting; answers performed 0, host only 1' 10
 shot interact-guest-hostonly

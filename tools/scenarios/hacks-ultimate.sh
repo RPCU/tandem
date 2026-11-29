@@ -16,7 +16,7 @@ for hack in QuickHack.SystemCollapseLvl3Hack:BaseStatusEffect.SystemCollapse \
   # NPCs to hack whatever the street holds.
   cmd npc spawn 2
   expect 'npc spawn: 2 gangers' 10
-  pause 3
+  pause 3 # settle: the gangers in the world before the join (no line shows it)
   peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode idle --hack-npcs 8 --hack-action "$action" --hack-effect "$effect"
   expect_peer "upload $action on npc [0-9]+" 30
   expect "hacks: player [0-9]+ uploads $action on npc [0-9]+" 15
@@ -26,7 +26,7 @@ for hack in QuickHack.SystemCollapseLvl3Hack:BaseStatusEffect.SystemCollapse \
   expect_peer 'npc [0-9]+ (died|knocked out)' 30
   shot "hacks-ultimate-${effect#BaseStatusEffect.}"
   pkill -x tandem-peer
-  pause 3
+  pause 3 # settle: the guest gone before the next join, and no hang after the last
 done
 reject 'combat: attack .* unknown here'
 reject 'watchdog: game thread silent'

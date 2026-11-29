@@ -13,7 +13,7 @@ expect 'joined \(player [0-9]+' 20
 expect 'police: player [0-9]+ wanted level 0 -> 3' 30
 expect 'police: unit .* out for player [0-9]+' 40
 # They hunt the puppet a while; none is on our V.
-pause 20
+pause 20 # settle: units hunt the puppet a while, none may turn on our V
 cmd police report
 expect 'police report: our wanted level 0 .* [1-9] unit\(s\) out for the others \(0 on our V\)' 10
 shot police-spare-host

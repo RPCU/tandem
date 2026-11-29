@@ -5,14 +5,12 @@ ensure host
 # A busy street: NPCs within 35 m of our V and beyond. NPCS_AT: a fixture or
 # "X Y Z [YAW]" (testing.md, "Fixtures").
 at "${NPCS_AT:-kabuki-market}"
-pause 5
+pause 5 # settle: the street's NPCs streamed in before the join (no line shows it)
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode idle --body female
 expect_peer 'in the session' 20
-pause 12
-cmd npc count
-expect 'npcs shared: [1-9]'
+await_report 42 'npcs shared: [1-9]' npc count
 # The nearest are heard 20 to 39 times a second (10 before protocol 21).
-expect_peer 'npc states: [0-9]+ NPCs, (2[0-9]|3[0-9]) a second for the most heard' 15
+expect_peer 'npc states: [0-9]+ NPCs, (2[0-9]|3[0-9]) a second for the most heard' 27
 cmd perf
 expect 'traffic: up' 10
 reject 'watchdog: game thread silent'

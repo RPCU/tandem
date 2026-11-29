@@ -24,7 +24,6 @@ shot glass-latecomer-here
 cmd glass
 expect 'glass: replayed here: .* [1-9][0-9]* waiting' 5
 cmd teleport "$far $y $z"
-pause 4
-expect 'glass: player [0-9]+ broke something at \(.*\), which waited for us: an impulse there' 15
+expect 'glass: player [0-9]+ broke something at \(.*\), which waited for us: an impulse there' 19
 shot glass-latecomer-far
 reject 'watchdog: game thread silent'

@@ -25,7 +25,7 @@ cmd police report
 expect 'police report: our wanted level 0 .* \(0 on our V\), [1-9] car\(s\)' 10
 shot police-host-car
 # Our own V is still clean.
-pause 15
+pause 15 # settle: no star of ours while the car chases the guest
 reject 'police: our wanted level [1-5] '
 query wanted wanted
 expect_value "$wanted" = 0

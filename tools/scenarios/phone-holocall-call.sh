@@ -8,9 +8,7 @@ expect 'joined \(player [0-9]+' 20
 cmd phone call tandem-peer
 expect 'comms: calling tandem-peer \(link was 0\)' 10
 expect 'holocall: calling tandem-peer: the phone.s own call' 5
-pause 1
-cmd comms holocall
-expect 'holocall: mode 2 .*the phone: tandem_partner_[0-9]+ phase 1 ours' 5
+await_report 6 'holocall: mode 2 .*the phone: tandem_partner_[0-9]+ phase 1 ours' comms holocall
 shot holocall-calling
 # The mock picks up 4 s later (at once, the call view was never up:
 # answered 17 ms after the call, 2026-11-21).

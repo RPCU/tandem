@@ -18,7 +18,7 @@ for where in "${spots[@]}"; do
   mark
   cmd vendor near
   expect 'vendor: (near|no vendor of our own world) ' 10
-  pause 1
+  pause 1 # settle: the near's listing lines in the log, read just below
   note "$where: $(since | grep -aoE 'vendor: [0-9]+ npcs within .*' | tail -1)"
   while read -r listed; do note "$listed"; done < <(since | grep -aoE 'vendor:   record .*' | tail -17)
   if since | grep -qa 'vendor: near '; then
@@ -48,7 +48,7 @@ expect 'in the session as player' 30
 expect_peer "vendor npc [0-9]+: $record at" 20
 # Our own vendor gives way to the host's (a twin, or a spawn inside its
 # region); its proxy stands in its place.
-pause 6
+pause 6 # settle: our own vendor gives way to the host's (either way's line noted below, not required)
 # (Which way, for the notes: "the same placed NPC" is the twin by identity,
 # "is a placed NPC another game runs: held back" the spawn that came after.)
 note "$(since | grep -E 'regions: our (npc|own) .*(twin of|held back)' | tail -1)"
@@ -61,7 +61,7 @@ cmd vendor open
 expect "vendor: shop open: .*our own vendor $entity" 10
 expect 'activities: our V is busy in a shop' 10
 expect_peer 'player [0-9]+ is busy: a shop' 10
-pause 2
+pause 2 # settle: the screenshot shows the shop's screen
 shot vendor-guest-shop
 note "$(since | grep -E 'vendor: the shop.s screen is up' | tail -1)"
 cmd vendor close

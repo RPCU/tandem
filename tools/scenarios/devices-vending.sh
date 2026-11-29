@@ -17,10 +17,8 @@ note "the vending machine: $device"
 # mended and switched on first).
 cmd device mend vending
 cmd device on vending
-pause 2
-query before device "$device" state
+await_value before '~' '^on, ' 12 device "$device" state
 note "its state before: $before"
-expect_value "$before" '~' '^on, '
 # Off: the game's own state, then the guest told.
 mark
 cmd device off vending
@@ -42,7 +40,6 @@ shot devices-vending-broken
 mark
 cmd device mend vending
 expect "devices: $device [A-Za-z]+ is now off, " 10
-pause 2
 cmd device on vending
 expect "devices: $device [A-Za-z]+ is now on, " 10
 expect_peer "device $device \\(0x[0-9a-f]+\\): on, [a-z+]+, value -?[0-9]+ by player 1, played" 10

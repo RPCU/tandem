@@ -17,23 +17,21 @@ expect 'puppet [0-9]+: controller handed to the engine' 40
 # The follower: a 6th Street ganger 6 m ahead, made our V's.
 cmd npc spawn 1 Character.rcr_sixthstreet_hooligan_melee1_knife_wa
 expect 'npc spawn: 1 gangers ahead' 10
-pause 4
+pause 4 # settle: the ganger in the world before it is made a follower (no line shows it)
 cmd test follower
 expect 'test follower: npc [0-9]+ \(Character\.rcr_sixthstreet_hooligan_melee1_knife_wa\) follows our V \(its follower role set\)' 10
-pause 2
 mark
-cmd test follower report
-expect "test follower: npc [0-9]+ \\(Character\\.rcr_sixthstreet_hooligan_melee1_knife_wa\\) companion true, to our V friendly, to player [0-9]+'s puppet (friendly|neutral), combat target none" 10
+await_report 12 "test follower: npc [0-9]+ \\(Character\\.rcr_sixthstreet_hooligan_melee1_knife_wa\\) companion true, to our V friendly, to player [0-9]+'s puppet (friendly|neutral), combat target none" test follower report
 # The foe 12 m ahead, hostile to the puppets only.
 cmd npc hostile puppets
 expect 'npc hostile: .* spawning \(true\)' 10
-pause 3
+expect 'npc hostile: now hostile' 13
 cmd test follower foe
 expect 'test follower: 1 follower\(s\) hostile to 1 other test NPC\(s\)' 10
 # The guest hits the foe: our companion takes it on.
 expect_peer 'hit npc [0-9]+ \(poise\)' 30
 expect 'reactions: companion [0-9]+ takes on [0-9]+, who fights player [0-9]+.s V' 15
-pause 4
+pause 4 # settle: the companion must not turn on the guest's puppet in this window
 mark
 cmd test follower report
 expect "test follower: npc [0-9]+ \\(Character\\.rcr_sixthstreet_hooligan_melee1_knife_wa\\) companion true, to our V friendly, to player [0-9]+'s puppet (friendly|neutral), combat target npc [0-9]+ \\(Character\\.kab_tyger_claws_biker1_ranged1_saratoga_ma\\)" 10

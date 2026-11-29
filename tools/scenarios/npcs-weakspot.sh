@@ -15,16 +15,16 @@ peer host --mode region --region-far 20 --region-walk-at -1 --region-npcs 1 \
 expect 'in the session as player' 30
 expect 'regions: linked with player 1' 30
 expect 'puppet [0-9]+: controller handed to the engine' 30
-pause 3
+pause 3 # settle: the proxy's weak spots open (no line shows it)
 cmd npc weakspot draw
 expect 'npc weakspot: our V (draws its weapon|holds [^ ]+)' 5
-pause 4
+pause 4 # settle: the drawn gun attached (no line shows it; held would show a melee one too)
 cmd npc weakspot shot
 expect 'npc weakspot: a shot of [^ ]+ at each of [1-9][0-9]* open weak spots of [0-9]+ ' 10
 expect 'combat: our hit took [0-9.]+% of weak spot [0-9]+ \([^)]+\) of proxy [0-9]+, for its owner' 5
 expect_peer "player [0-9]+'s fire took [1-9][0-9]*% of weak spot [0-9]+ \(0x[0-9a-f]+\) of npc [0-9]+" 10
 cmd npc weakspot shot
 cmd npc weakspot shot
-pause 2
+pause 2 # settle: the screenshot shows the last shots
 shot npcs-weakspot
 reject 'watchdog: game thread silent'

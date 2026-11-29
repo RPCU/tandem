@@ -27,7 +27,7 @@ for kind in knife axe; do
   reject 'its copy never seen'
   reject 'outcomes: [0-9]+ struck by player'
   pkill -x tandem-peer
-  pause 3
+  pause 3 # settle: the guest gone before the next join; after the last, nothing may hurt our V
 done
 # Nothing hit our V: its health is where it was, its lowest too.
 query after health

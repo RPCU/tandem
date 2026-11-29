@@ -39,7 +39,7 @@ expect "props: pushed $prop at [0-9.]+ m/s: another game runs our area" 5
 expect "props: our V pushed $prop part 0, [0-9.]+ m/s: asked its owner" 5
 expect_peer "player [0-9]+ pushed prop $prop at \\(" 10
 expect_peer "prop $prop: at rest at \\(.*\\), told" 10
-pause 2
+pause 2 # settle: our body put at the host's second rest (its line here is the first's too)
 check_rest 2
 shot props-guest-push
 reject 'watchdog: game thread silent'

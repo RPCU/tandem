@@ -6,7 +6,7 @@ cmd god on
 # A hostile ganger 12 m ahead of our V: ours to run, shared, an enemy.
 cmd npc hostile
 expect 'npc hostile: .* spawning \(true\)' 10
-pause 3
+expect 'npc hostile: now hostile' 13
 address=$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')
 peer join "$address:27450" --mode front --near-npc --body female --name peer-a
 expect 'peer-a joined \(player [0-9]+' 20

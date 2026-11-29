@@ -14,16 +14,14 @@ expect 'threats: puppets weighed as NPCs \(vanilla\)' 10
 cmd npc threats spawn
 expect 'threats: 2 hostiles .*by player [0-9]+.s puppet' 10
 expect 'npc hostile: now hostile' 20
-pause 8
+pause 8 # settle: its threats grown before "before" (a value still growing would rise by itself)
 cmd npc threats
 expect 'threats: npc [0-9]+ top [^;]+; our V [-0-9.]+; player [0-9]+ [0-9.]+' 10
 query before threat puppet
 # As players: the puppet gets the player's base and terms.
 cmd npc threats player
 expect 'threats: puppets weighed as players' 10
-pause 5
-cmd npc threats
-expect 'threats: npc [0-9]+ top player [0-9]+ ' 10
+await_report 15 'threats: npc [0-9]+ top player [0-9]+ ' npc threats
 query after threat puppet
 expect_changed "$before" "$after" up
 expect "npc hostile: combat target player [0-9]+'s puppet" 15

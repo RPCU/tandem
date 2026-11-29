@@ -18,13 +18,12 @@ cmd device near sentry
 expect 'devices: nearest sentry [0-9a-f]+ SecurityTurretControllerPS at ' 10
 turret=$(since | grep -oE 'devices: nearest sentry [0-9a-f]+' | tail -1 | awk '{ print $4 }')
 note "turret $turret"
-cmd device goto sentry
+moved device goto sentry
 expect "devices: at sentry $turret SecurityTurretControllerPS: " 10
-pause 2
 # On: a save may hold it off; the host says yes.
 cmd device on sentry
 expect "devices: on $turret SecurityTurretControllerPS at " 10
-pause 3
+await_value state '~' '^on, ' 13 device "$turret" state
 # The levers alone: the host's aim and one drawn shot on our copy.
 cmd turret shot
 expect "turrets: $turret draws a shot there \(drawn [1-9]" 5

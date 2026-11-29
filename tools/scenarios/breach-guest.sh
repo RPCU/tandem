@@ -21,7 +21,7 @@ expect_peer "breached network $ap npc 0 with 3 daemon\(s\) \(--breach\)" 15
 expect_peer "our breach of network $ap npc 0: granted, by player [0-9]+" 10
 expect "breach: player [0-9]+'s won breach of $ap: [1-9][0-9]* run here \(MinigameAction.NetworkCameraShutdown,MinigameAction.NetworkLowerICEMedium\)" 10
 expect_peer "device $ap \(0x[0-9a-f]+\): on, exposed\+breached, value -1 by player [0-9]+, played" 10
-pause 3
+pause 3 # settle: the screenshot shows the breach played
 shot breach-guest-after
 # Our own V cannot breach it again: the host refuses, and says who was first.
 cmd breach ap NetworkLowerICEMajor

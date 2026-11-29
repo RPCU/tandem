@@ -20,7 +20,7 @@ reject 'throws: no projectile template'
 reject 'its copy never seen'
 reject 'outcomes: [0-9]+ struck by player'
 pkill -x tandem-peer
-pause 3
+pause 3 # settle: nothing may hurt our V once the guest is gone (health the same)
 query after health
 expect_changed "$before" "$after" same
 query lowest health low

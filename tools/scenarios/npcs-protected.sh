@@ -13,7 +13,7 @@ cmd npc punch
 expect 'combat: instant kill on proxy [0-9]+, for the host' 10
 expect 'npcs: proxy [0-9]+ takes our lethal hit but cannot die on its owner.s game: no kill here' 5
 expect_peer 'region: player [0-9]+ hit our npc [0-9]+: .* it cannot die \(said\)' 10
-pause 3
+pause 3 # settle: the proxy must not die here
 reject 'npcs: proxy [0-9]+ died by our hit'
 reject 'npcs: proxy [0-9]+ lives on the host'
 cmd npc count
