@@ -1,5 +1,6 @@
 # As the host with level_gap = 5, a level 1 guest: the session's level is the weaker V's plus 5, not the mean; with the gap off it is the mean, at once
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-29 (sweep)
 # progression.md, "The level gap" (a host's rule, Rules.levelGap): the
 # session's level as the host's game works it out and as the guest hears it.
 ensure host level_gap=5

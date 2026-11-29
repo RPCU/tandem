@@ -1,5 +1,6 @@
 # A partner uses an inhaler (MaxDoc): the item is in its puppet's left hand while it uses it, its heal's own look plays on the puppet, and both go when it is done
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-29 (sweep)
 # combat-coverage.md, "Healing and consumables": the item in the V's left
 # hand for the animation (ConsumableUseEvents) is in its Held, so the puppet
 # holds it; its status effect is shown, never applied (StatusVisuals).

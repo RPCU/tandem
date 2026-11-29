@@ -1,5 +1,6 @@
 # As the host, a guest's thrown knife, then axe, flies on our game from its puppet's hand, sticks where the real one stuck, goes when its owner picks the real one up, and hurts nobody here
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-29 (sweep)
 # combat-coverage.md ("Thrown knives and axes"; "Throws": a copy from the
 # puppet's knife, `Throw` Knife; it refuses every pickup and goes at its
 # owner's). The mock player holds the blade (Items.Base_Knife,

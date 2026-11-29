@@ -1,5 +1,6 @@
 # As a host: the prop V looks at, pushed by our V, moves and comes to rest in the mock guest's view where it lies here
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-29 (sweep)
 # Where: PROPS_AT (a fixture or "X Y Z [YAW]": V looking at a placed prop
 # with a physics body, a bin, a crate, a chair; unset: found in game,
 # find_prop).

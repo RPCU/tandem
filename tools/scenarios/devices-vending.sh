@@ -1,5 +1,6 @@
 # As the host, the nearest vending machine near V switched off, broken, mended and on again: the guest hears each change, and the game's own state of the device is what was said
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-29 (sweep)
 # devices.md ("Vending machines, ATMs, billboards: on, off, broken": the host's word, like any
 # device); the guest's copy is pair-devices-vending's.
 # Where: a vending machine 2 to 30 m from V (find_spot vending).

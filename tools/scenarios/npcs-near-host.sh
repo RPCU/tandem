@@ -1,5 +1,6 @@
 # As host: the NPCs near a V go 30 times a second with their velocity, the others 10 (netcode.md, NPC motion)
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-29 (sweep)
 ensure host
 # A busy street: NPCs within 35 m of our V and beyond. NPCS_AT: a fixture or
 # "X Y Z [YAW]" (testing.md, "Fixtures").

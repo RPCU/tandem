@@ -1,5 +1,6 @@
 # As the host, a guest of another tandem release (protocol 26, then protocol 6's Hello that no later host decodes) is refused in words on both sides, and nobody joins
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-29 (sweep)
 # release.md (a join compared at the Hello: the protocol first); the mock
 # player plays a game of another release (--protocol, --hello-layout old).
 # To look at: the notice on our screen naming the other release.

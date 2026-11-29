@@ -1,5 +1,6 @@
 # As the host, every kind of a guest's grenade (flash, smoke, EMP, incendiary, biohazard, recon, cutting, sticky) flies on our game from its puppet, ends where the real one did and hurts nobody here
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-29 (sweep)
 # combat-coverage.md rows: flash and smoke, recon, cutting and piercing,
 # sticky and homing, grenades (status effects: the guest's own game's, its
 # proxies' share an NpcEffect; nothing of a copy lands here).

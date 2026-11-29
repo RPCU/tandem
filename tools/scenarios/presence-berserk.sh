@@ -1,5 +1,6 @@
 # A partner in Berserk: its puppet plays the operating system's own look while it lasts, never its gameplay, and loses it when it ends
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-29 (sweep)
 # combat-coverage.md, "Berserk, ground slam, superhero landing": the
 # ability's status effect seen on the puppet (StatusVisuals); its area
 # attacks are the guest's own game's.

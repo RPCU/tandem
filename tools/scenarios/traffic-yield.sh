@@ -1,5 +1,6 @@
 # As host: a guest's V standing on foot in a lane of our traffic: our cars stop for it as they do for our own V, and drive on once it is clear (a guest's car ran a host's V over and carried it 750 m, 2026-11-22)
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-29 (sweep)
 # Needs a street with traffic: our V at YIELD_AT (a fixture or "X Y Z
 # [YAW]", default drake-ave), the mock 6 m to the west of it (world X). The
 # lane is found in game: where a car of ours heading north drives now (the

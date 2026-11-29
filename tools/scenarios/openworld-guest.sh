@@ -1,5 +1,6 @@
 # As a guest: the host's NCPD activities on our map while grouped (done there, open there), one it finishes with us credited once, our own back apart and at the leave
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-29 (sweep)
 # Our nearest NCPD pin not done is the one the mock host says done; our
 # nearest done one (if our save has one) is open in the host's world.
 # Grouped, each shows the host's state (the engine's own phase, read back);

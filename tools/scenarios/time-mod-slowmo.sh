@@ -1,5 +1,6 @@
 # As the host, a slow motion of no reason we know (another mod's) is shared as a time bubble: our world slowed, the guest told of a bubble, both back when it ends
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-29 (sweep)
 # time.md, "A mod's slow motion is a bubble too" (Unexplained); `time other`
 # sets a dilation under a reason none of ours follows, as such a mod does.
 ensure host

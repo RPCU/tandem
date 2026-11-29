@@ -1,6 +1,7 @@
 # Two games: an automatic door opens for the partner's V coming up to it, on both games, and shuts on both once the partner is gone from it
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
+# regression: passed in game 2026-11-29 (sweep)
 # Where: DEVICES_AT (a fixture or "X Y Z": a spot 12 to 40 m from an
 # automatic door, far enough that it does not open for our own V; unset:
 # found in game, find_spot autodoor 12 40).
