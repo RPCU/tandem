@@ -119,7 +119,7 @@ bool MayAnnounce(bool owns, bool racer, bool held, bool away, bool known);
 // The share full: the nearest one left out (not a racer) waits for a place,
 // and takes the farthest one's when it is kSwapMargin nearer a V.
 inline constexpr float kSwapMargin = 20.f;
-bool Waits(bool racer, bool waiting, float near, float waitingNear);
+bool Waits(bool racer, bool waiting, float nearest, float waitingNear);
 bool Swaps(float waitingNear, float farNear);
 
 // Yield: a crowd car we run (not driverless, the police, a wreck, in a

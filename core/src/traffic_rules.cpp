@@ -16,8 +16,8 @@ bool MayAnnounce(bool owns, bool racer, bool held, bool away, bool known) {
   return (owns || racer) && !held && !away && !known;
 }
 
-bool Waits(bool racer, bool waiting, float near, float waitingNear) {
-  return !racer && (!waiting || near < waitingNear);
+bool Waits(bool racer, bool waiting, float nearest, float waitingNear) {
+  return !racer && (!waiting || nearest < waitingNear);
 }
 
 bool Swaps(float waitingNear, float farNear) { return waitingNear + kSwapMargin <= farNear; }
