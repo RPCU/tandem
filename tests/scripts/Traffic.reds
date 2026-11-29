@@ -531,6 +531,8 @@ public class TandemVmTestTraffic {
     VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
     TandemVmSetInt("notOurArea", 1);
     TandemVmSetStr("setting:overlap_despawn", "remove");
+    // The suppression (own_crowd = suppress, as the test roles set it).
+    TandemVmSetStr("setting:own_crowd", "suppress");
     let system = VmTandemSystem.Register();
     let traffic = new TandemTraffic();
     traffic.VmTestStart(10.0, 7u);
@@ -543,6 +545,24 @@ public class TandemVmTestTraffic {
     traffic.VmTestStart(10.6, 7u);
     traffic.VmTestShare(system);
     TandemVmEqualInt(TandemVmGetInt("disposed"), 2, "the second, 0.6 s on");
+  }
+
+  // own_crowd = keep (the default while the crowd's crash is fixed): held
+  // back, none removed.
+  public static func TestShareKeepsOwnCrowd() -> Void {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    TandemVmSetInt("notOurArea", 1);
+    TandemVmSetStr("setting:overlap_despawn", "remove");
+    let system = VmTandemSystem.Register();
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(10.0, 7u);
+    traffic.VmTestLive(VmTraffic.World(8701ul, new Vector4(0.0, -30.0, 0.0, 1.0)));
+    traffic.VmTestShare(system);
+    traffic.VmTestStart(10.6, 7u);
+    traffic.VmTestShare(system);
+    TandemVmEqualInt(TandemVmGetInt("disposed"), 0, "none removed");
+    TandemVmEqualStr(TandemVmGetStr("log"), "street: 1 crowd vehicle(s) of our own held back (inside a higher-ranked player's region)", "held back all the same");
   }
 
   // The share full (96 of ours): a new one 20 m from our V takes the place
