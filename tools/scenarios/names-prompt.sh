@@ -5,6 +5,10 @@ ini="$dir/red4ext/plugins/tandem/tandem.ini"
 # Out of the session, the name still the harness's V, the prompt armed again.
 cmd coop leave
 expect 'coop: left the session' 10
+# The test role names our V Victor: the default name first, as a new
+# player has it, so that the reset arms the prompt.
+cmd coop set name V
+expect 'setting: name = V\b' 10
 cmd coop name reset
 expect 'coop: name "V", the co-op menu asks for one: yes' 10
 # The pause menu's Co-op page: Host this game asks for a name first.
