@@ -226,6 +226,7 @@ names of `engine-access.md`.
 | `held device unshared` | degraded | fallback | `RemoteView.reds` `Sample` (a device the takeover holds that is no sensor device: no aim to share) | its copies do not turn with our V's hands ([`remote-views.md`](remote-views.md)) |
 | `listen hub` | degraded | fallback | `Listen.reds` `OnScene` (a listened-in scene held by its owner's choice hub, once a play) | the listener reads the lines and the owner's picks, not its options ([`scene-replay.md`](scene-replay.md) §14) |
 | `listen face` | degraded | fallback | `Listen.reds` `Bind` (each actor bound to an owner's listen-in scene, once a play) | the NPC's body follows the owner's scene, its face its own: no face rig is streamed for a listen-in scene (§14) |
+| `own crowd kept` | degraded | state | `Npcs.reds` `UpdateQuiet` (tandem.ini `own_crowd = keep`, the default while the crowd's crash is fixed: `vehicles.md` §13.192; the test roles set `suppress`) | inside a higher-ranked player's region our own crowd and traffic are neither turned off, thinned, hidden nor removed: a passer-by or a car may be seen twice |
 
 Looked at and left out, each for its reason: a rule that drops a message (a
 hit with friendly fire off, a stale or repeated message, an authority

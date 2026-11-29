@@ -407,6 +407,11 @@ bool ApplySetting(Config &config, const std::string &key, const std::string &val
       config.overlap = std::string(value);
     else
       return Bad("overlap is density, area or off");
+  } else if (key == "own_crowd") {
+    if (value == "keep" || value == "suppress")
+      config.ownCrowd = std::string(value);
+    else
+      return Bad("own_crowd is keep or suppress");
   } else if (key == "overlap_despawn") {
     // on, true: what "ask" was before (2026-11-22).
     if (value == "remove" || value == "ask" || value == "off")
@@ -497,6 +502,8 @@ std::string SettingOf(const Config &config, std::string_view key) {
     return config.overlap;
   if (key == "overlap_despawn")
     return config.overlapDespawn;
+  if (key == "own_crowd")
+    return config.ownCrowd;
   if (key == "native_prompts")
     return OnOff(config.nativePrompts);
   if (key == "vehicle_move")

@@ -174,6 +174,9 @@ public class TandemTraffic {
   private let m_despawnAsked: array<EntityID>;
   private let m_despawn: Bool;
   private let m_despawnRead: Bool;
+  // tandem.ini own_crowd (Npcs.reds KeepsOwnCrowd), read once.
+  private let m_keepRead: Bool;
+  private let m_keep: Bool;
   private let m_despawnMode: String;
   // How many of our own vehicles were taken out of our world (Remove).
   private let m_removed: Int32;
@@ -1472,6 +1475,10 @@ public class TandemTraffic {
         let removed = false;
         if held {
           heldBack += 1;
+        }
+        // own_crowd = keep (the default for now, Npcs.reds): not announced,
+        // and left as the engine runs it.
+        if held && !this.KeepsOwnCrowd() {
           removed = this.Remove(vehicle, body);
           if !removed {
             this.AskDespawn(vehicle, body);
@@ -1818,6 +1825,14 @@ public class TandemTraffic {
     this.m_removed += 1;
     TandemNative.LogDebug(s"street: our \(TandemNames.Of(vehicle.GetRecordID())) \(EntityID.ToDebugString(body)) removed (another game runs the street here)");
     return vehicle.IsDestroyed() ? TandemWheels.DisposeBySystem(vehicle) : TandemWheels.Dispose(vehicle);
+  }
+
+  private func KeepsOwnCrowd() -> Bool {
+    if !this.m_keepRead {
+      this.m_keepRead = true;
+      this.m_keep = !Equals(TandemNative.Setting("own_crowd"), "suppress");
+    }
+    return this.m_keep;
   }
 
   private func ReadDespawn() -> Void {

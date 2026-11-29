@@ -923,14 +923,16 @@ role() {
   # host_world = off: a guest keeps its own world and leaves in place; the
   # hostworld-* scenarios turn it on (ensure ROLE host_world=on).
   # The test Vs' names: a hosting game's V is Victor, a joining game's Alan.
-  host) text="role = host"$'\n'"port = $port"$'\nname = Victor\nlog = debug\nsaves = off\nhost_world = off\n' ;;
+  # own_crowd = suppress: the scenarios test our crowd held back where another
+  # game runs the street (the players' default is keep for now, config.hpp).
+  host) text="role = host"$'\n'"port = $port"$'\nname = Victor\nlog = debug\nsaves = off\nhost_world = off\nown_crowd = suppress\n' ;;
   # (off: the partner of two-game scenarios, which joins: Alan, as a
   # joining game; Victor, it was renamed "Victor (2)" in every session.)
-  off) text="role = off"$'\n'"port = $port"$'\nname = Alan\nlog = debug\nsaves = off\nhost_world = off\n' ;;
+  off) text="role = off"$'\n'"port = $port"$'\nname = Alan\nlog = debug\nsaves = off\nhost_world = off\nown_crowd = suppress\n' ;;
   join)
     local address=${2:-}
     [ -n "$address" ] || address=$(here)
-    text="role = join"$'\n'"address = $address"$'\n'"port = $port"$'\nname = Alan\nlog = debug\nsaves = off\nhost_world = off\n'
+    text="role = join"$'\n'"address = $address"$'\n'"port = $port"$'\nname = Alan\nlog = debug\nsaves = off\nhost_world = off\nown_crowd = suppress\n'
     ;;
   player)
     # Testing is over: no pilot, no pad left behind.
