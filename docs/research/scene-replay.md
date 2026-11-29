@@ -196,7 +196,8 @@ animSets } +0x58 }` (`.lipmap`), by scene path and the actor's voicetag;
   wiki same page `:53`, `:112-122`). [2.5-rtti, wiki]
 - **No named way to play a line's lipsync on an entity outside a scene.**
   `entSceneAnimSetEvent` (0x58, no reflected field) is probably how sets
-  are attached; `Localization_LoadLipsyncs` is an address hash only
+  are attached (the scene's own path, decompiled: `engine/story.md`
+  §13.184); `Localization_LoadLipsyncs` is an address hash only
   (1488657506, `CW/src/Red/Shared/AddressLib.hpp`). Scripts reach faces
   only through reaction presets (`AnimFeature_FacialReaction`,
   `reds:193270`). [2.5-rtti / unknown]
