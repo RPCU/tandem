@@ -394,3 +394,52 @@ TEST_CASE("a Hello of another version is recognised even when its layout is not 
   CHECK(refusal->find("your tandem speaks protocol 6") == 0);
   CHECK(notice->find("A player could not join: their tandem speaks protocol 6") == 0);
 }
+
+TEST_CASE("a game of another protocol (the mock player's --protocol) is refused in words") {
+  // A guest of protocol 26: its Hello decodes, its version is not ours.
+  {
+    const auto port = test::NextPort();
+    std::string error;
+    auto host = Endpoint::Host({"Vee"}, port, error);
+    REQUIRE_MESSAGE(host, error);
+    auto guest = Endpoint::Join({.name = "Jackie", .protocol = 26}, "127.0.0.1", port, error);
+    REQUIRE_MESSAGE(guest, error);
+    const auto refusal = JoinRefusal(*host, *guest);
+    REQUIRE(refusal.guest);
+    REQUIRE(refusal.host);
+    CHECK(*refusal.guest == "refused: " + compat::RefusalForGuest(26));
+    CHECK(refusal.host->find("Jackie could not join: their tandem") == 0);
+    CHECK(refusal.host->find("speaks protocol 26") != std::string::npos);
+    CHECK(host->Players().size() == 1);
+  }
+  // The same in protocol 6's layout, which the host cannot decode: the
+  // version alone is read, the refusal is the same.
+  {
+    const auto port = test::NextPort();
+    std::string error;
+    auto host = Endpoint::Host({"Vee"}, port, error);
+    REQUIRE_MESSAGE(host, error);
+    auto guest = Endpoint::Join({.name = "Jackie", .protocol = 6, .oldHelloLayout = true},
+                                "127.0.0.1", port, error);
+    REQUIRE_MESSAGE(guest, error);
+    const auto refusal = JoinRefusal(*host, *guest);
+    REQUIRE(refusal.guest);
+    REQUIRE(refusal.host);
+    CHECK(*refusal.guest == "refused: " + compat::RefusalForGuest(6));
+    CHECK(refusal.host->find("A player could not join: their tandem speaks protocol 6") == 0);
+  }
+  // A host of protocol 26 refuses this build's guest, naming its own.
+  {
+    const auto port = test::NextPort();
+    std::string error;
+    auto host = Endpoint::Host({.name = "Vee", .protocol = 26}, port, error);
+    REQUIRE_MESSAGE(host, error);
+    auto guest = Endpoint::Join({"Jackie"}, "127.0.0.1", port, error);
+    REQUIRE_MESSAGE(guest, error);
+    const auto refusal = JoinRefusal(*host, *guest);
+    REQUIRE(refusal.guest);
+    REQUIRE(refusal.host);
+    CHECK(*refusal.guest == "refused: " + compat::RefusalForGuest(proto::kProtocolVersion, 26));
+    CHECK(refusal.guest->find(") protocol 26:") != std::string::npos);
+  }
+}

@@ -631,6 +631,13 @@ struct Identity {
   // and the tests: yes). A host without it takes nobody; a guest without
   // it is refused (compat::kExpansion*).
   bool expansion{true};
+  // The protocol this game speaks: always this build's, but for the mock
+  // player's `--protocol N` (a game of another release: its Hello says N,
+  // and as a host it takes only guests of N). With oldHelloLayout its
+  // Hello is laid out as protocol 6's (the last field missing), which no
+  // later host decodes: it reads the version alone (PeekHelloVersion).
+  std::uint16_t protocol{proto::kProtocolVersion};
+  bool oldHelloLayout{};
 };
 
 // Where a guest finds its host: directly, through a relay, or directly

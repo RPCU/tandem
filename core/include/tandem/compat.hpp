@@ -120,10 +120,14 @@ enum class Expansion : std::int32_t {
 std::string ExpansionProblem(Expansion state);
 
 // A guest whose protocol version is not the host's: what the guest reads
-// (after "refused: ") and what the host is told.
-std::string RefusalForGuest(std::uint16_t theirProtocol);
+// (after "refused: ") and what the host is told. `ours`: the host's
+// protocol (another than this build's only for the mock player's
+// `--protocol`, Identity::protocol).
+std::string RefusalForGuest(std::uint16_t theirProtocol,
+                            std::uint16_t ours = proto::kProtocolVersion);
 std::string RefusalForHost(std::string_view who, std::uint16_t theirProtocol,
-                           std::string_view theirBuild);
+                           std::string_view theirBuild,
+                           std::uint16_t ours = proto::kProtocolVersion);
 // A join refused for Phantom Liberty: what the guest reads when its game
 // lacks it, or the host's does, and what the host is told.
 inline constexpr std::string_view kExpansionGuestLacks =

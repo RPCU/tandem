@@ -267,6 +267,11 @@ private:
   std::map<proto::NpcId, std::pair<std::uint32_t, std::uint32_t>> m_hitsAndDrops;
   std::map<proto::NpcId, float> m_health;
   std::uint64_t m_othersFoughtUs{};
+  // Throws: each thrower's objects that ended, how and when (an end after
+  // an explosion or a pickup is a second end; kept a minute).
+  void CheckThrow(proto::PlayerId from, const proto::Message &message);
+  std::map<std::pair<proto::PlayerId, std::uint32_t>, std::pair<proto::ThrowEndKind, std::uint64_t>>
+      m_throwEnds;
 };
 
 // "PlayerState", "NpcStrike"... for a Message index.

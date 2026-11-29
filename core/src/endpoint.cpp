@@ -517,10 +517,12 @@ void Endpoint::OnHostEvent(const net::Event &event, std::vector<SessionEvent> &o
   case Kind::Malformed:
     // A Hello of another protocol version whose layout we cannot read: its
     // version is all we know. Refused in words, like one we can read.
-    if (event.helloVersion && *event.helloVersion != proto::kProtocolVersion &&
+    if (event.helloVersion && *event.helloVersion != m_identity.protocol &&
         !m_playerOfPeer.contains(event.peer)) {
-      Send(event.peer, proto::Refused{compat::RefusalForGuest(*event.helloVersion)});
-      out.push_back(events::JoinRefused{{}, compat::RefusalForHost({}, *event.helloVersion, {})});
+      Send(event.peer,
+           proto::Refused{compat::RefusalForGuest(*event.helloVersion, m_identity.protocol)});
+      out.push_back(events::JoinRefused{
+          {}, compat::RefusalForHost({}, *event.helloVersion, {}, m_identity.protocol)});
     }
     m_session->Disconnect(event.peer);
     break;
@@ -1083,13 +1085,14 @@ void Endpoint::OnHello(net::PeerId peer, const proto::Hello &hello,
     m_session->Disconnect(peer);
     return;
   }
-  if (hello.version != proto::kProtocolVersion) {
+  if (hello.version != m_identity.protocol) {
     // Both players read why, in words: the guest with the refusal, ours
     // from the event (the guest's name and build came with its Hello).
-    Send(peer, proto::Refused{compat::RefusalForGuest(hello.version)});
+    Send(peer, proto::Refused{compat::RefusalForGuest(hello.version, m_identity.protocol)});
     m_session->Disconnect(peer);
     out.push_back(events::JoinRefused{
-        hello.name, compat::RefusalForHost(hello.name, hello.version, hello.gameVersion)});
+        hello.name,
+        compat::RefusalForHost(hello.name, hello.version, hello.gameVersion, m_identity.protocol)});
     return;
   }
   // Phantom Liberty on every game: the records and the Relic tree a V
@@ -1428,11 +1431,22 @@ void Endpoint::OnGuestEvent(const net::Event &event, std::vector<SessionEvent> &
   switch (event.kind) {
   case Kind::Connected:
     m_hostPeer = event.peer;
-    Send(m_hostPeer, proto::Hello{.name = m_identity.name,
-                                  .gameVersion = m_identity.install.build,
-                                  .body = m_identity.body,
-                                  .flags = static_cast<std::uint8_t>(
-                                      m_identity.expansion ? proto::kHelloExpansion : 0)});
+    {
+      const proto::Hello hello{
+          .version = m_identity.protocol,
+          .name = m_identity.name,
+          .gameVersion = m_identity.install.build,
+          .body = m_identity.body,
+          .flags = static_cast<std::uint8_t>(m_identity.expansion ? proto::kHelloExpansion : 0)};
+      if (m_identity.oldHelloLayout) {
+        // Protocol 6's layout: the last field (flags) missing.
+        auto bytes = proto::Encode(hello);
+        bytes.pop_back();
+        m_session->SendBytes(m_hostPeer, bytes);
+      } else {
+        Send(m_hostPeer, hello);
+      }
+    }
     break;
   case Kind::Malformed:
     break; // the host may be newer; Refused will say so
