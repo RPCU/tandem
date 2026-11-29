@@ -1201,6 +1201,12 @@ public class TandemSystem extends ScriptableSystem {
       // frame while it records.
       this.ProcessLeaving();
       this.HandleCommand();
+      // (test) The settle watch solo too (TestReset.reds): a teleport after
+      // a coop leave, or the partner's, waited for its line in vain
+      // (devices-barrel-record, 2026-11-29).
+      if IsDefined(this.m_testReset) {
+        this.m_testReset.Settle(this.Now());
+      }
       // A breach held for a host that is no longer there is the game's own.
       TandemBreach.Tick(this.GetGameInstance(), this.Now(), 0u);
       if IsDefined(this.m_saves) {

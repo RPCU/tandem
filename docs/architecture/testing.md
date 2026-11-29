@@ -123,7 +123,7 @@ Z [YAW]"`; `tools/scenario.sh`) teleports our V and waits for the game's
 **settle event** within 4 m of the spot (45 s at most, 90 s when a loading
 screen came): `teleport: settled at X Y Z after N s`
 (`scripts/tandem/TestReset.reds`), logged once our V has stood still for
-1 s over 20 ticks with no gap between ticks (a gap over 0.5 s is a
+1 s over 4 ticks or more (a frame each in a session; solo the tick runs every 0.25 s) with no gap between ticks (a gap over 0.5 s is a
 loading screen or a hitch: the world was not running). The teleport
 command and `test query settle` arm it, and so does any jump of more than
 5 m in a tick or a gap, once the test reset ran. There is no engine signal

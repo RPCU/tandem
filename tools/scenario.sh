@@ -527,7 +527,7 @@ past_loading() {
   mark
 }
 # The game's "teleport: settled at X Y Z after N s" lines (TestReset.reds):
-# our V stood still 1 s over 20 ticks with no gap after a move. How many
+# our V stood still 1 s over 4 ticks or more with no gap after a move. How many
 # there are since the mark (caught up first), and await_settled ours|partner
 # FROM X Y Z SECS: the first after the FROM-th within 4 m of X Y Z (any,
 # with X empty), printed; status 1 when none came within SECS.
