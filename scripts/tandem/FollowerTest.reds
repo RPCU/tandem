@@ -78,6 +78,11 @@ public abstract class TandemFollowerTest {
     }
     let role = new AIFollowerRole();
     role.SetFollowTarget(player);
+    // The role finds whom it follows by its reference (OnRoleSet:
+    // FindFollowTarget), not by SetFollowTarget: without it the NPC got no
+    // FriendlyTarget, no attitude, no squad, and was no companion
+    // (companions-guest, 2026-11-29).
+    role.TandemFollow(CreateEntityReference("#player", []));
     AIHumanComponent.SetCurrentRole(best, role);
     // Not asked here: the role takes a moment, and an NPC caches its
     // answer 10 s (NPCPuppet.IsPlayerCompanion): asked now, "false" stayed
@@ -144,4 +149,11 @@ public abstract class TandemFollowerTest {
         return "hostile";
     }
   }
+}
+
+// (test) The follower role's reference to whom it follows, as a quest's
+// node sets it (AIFollowerRole.followerRef: #player).
+@addMethod(AIFollowerRole)
+public func TandemFollow(target: EntityReference) -> Void {
+  this.followerRef = target;
 }
