@@ -172,7 +172,15 @@ export TANDEM_PEER_OF=$instance
 scoped=''
 [ "$instance" = main ] && [ -z "${TANDEM_PARALLEL:-}" ] || scoped=1
 
-remote() { ssh "$host" "$@"; }
+# One connection to the game machine for every call, this process's and
+# the next ones' (a scenario makes a hundred or so, each its own handshake
+# before): OpenSSH's multiplexing, the master kept 5 min after its last use
+# (testing.md, "Sweeps"). TANDEM_SSH_MUX=0: a connection each.
+ssh_mux=()
+if [ "${TANDEM_SSH_MUX:-1}" != 0 ] && mkdir -p "$HOME/.cache/tandem"; then
+  ssh_mux=(-o ControlMaster=auto -o "ControlPath=$HOME/.cache/tandem/ssh-%C" -o ControlPersist=300)
+fi
+remote() { ssh "${ssh_mux[@]}" "$host" "$@"; }
 
 # For the game machine's shell: game_pids PGREP-ARGS, this game's processes
 # among those pgrep finds (by the mark in their environment).

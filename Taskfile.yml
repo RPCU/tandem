@@ -137,6 +137,8 @@ tasks:
     cmds:
       - python3 tools/scenarios-check.py
       - python3 tools/scenarios-patterns.py
+      # (the regression sweep's skip: each scenario's inputs, computed)
+      - python3 tools/scenario-inputs.py smoke front >/dev/null
 
   degraded:check:
     desc: "No silent fallback: every degradation id used is in the catalogue, with its texts (English + French) and its doc row"

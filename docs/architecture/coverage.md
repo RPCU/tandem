@@ -49,23 +49,64 @@ scenarios, 229 passed in game, 224 in the regression set.
   2026-11-29, after its pass), `soak-guest` (a 10 min soak) and
   `fixtures-survey` (a survey of the fixtures, no feature's guard).
 - **Running it**: `task sweep -- regression` (`tools/sweep.sh regression`):
-  the mock and solo ones on `TANDEM_INSTANCE` (instance `a` by default),
-  then the pairs on it and `TANDEM_PARTNER` (`c` by default): two games at
-  most, the partner started only for the pairs. Grouped by `ensure` line,
-  one game start per group (19 groups). `--list` shows the order.
-- **Skipped when nothing changed**: every sweep's pass is noted in
-  `~/.cache/tandem/passes.txt` (`TANDEM_PASSES`; every worktree's) with a
-  fingerprint of the files it ran on: the scenario's own
-  (`tools/scenarios/NAME.*`) and the tracked sources of the build and the
-  harness (`plugin`, `core`, `peer`, `scripts`, `tweaks`, `vendor`,
-  `tools/pilot`, `tools/scenario.sh`, `game.sh`, `instance.sh`, the
-  fixtures), committed or not. The regression group skips a scenario whose
-  last pass has today's fingerprint; `--no-skip` runs it anyway. A DLL
-  deployed as is (`TANDEM_PREBUILT=1`) is taken to be this tree's.
-- **Its length**: about 4.3 h from cold. The 2026-11-22 sweep timed 193 of
-  its mock ones at 171 min; 18 more are untimed (about 20 min), the 13
-  pairs too (about 3 min each), and each of the 19 game starts takes about
-  90 s. After a change to some scenarios' files only, only those run.
+  two games, `TANDEM_INSTANCE` (`a`) and `TANDEM_PARTNER` (`c`): the mock
+  and solo ones split between them and run side by side (whole `ensure`
+  groups each, one game start per group; ports 27550 and 27650), then the
+  13 pairs on both (ours hosts). `--instances 1`: all on ours, the pairs
+  last, as before. `--list` shows which game runs what.
+- **Re-run only when what it proves in game could have changed**
+  (`tools/scenario-inputs.py`): every pass is noted in
+  `~/.cache/tandem/passes.txt` (`TANDEM_PASSES`; every worktree's) with
+  the fingerprint of the scenario's inputs, committed or not: its own files
+  (`tools/scenarios/NAME.*`);
+  the parts of `tools/scenario.sh` it runs (the harness's own run and the
+  helpers it calls, function by function), `game.sh`, `instance.sh`, the
+  fixtures; the shared game-facing build (the plugin's frame, net thread,
+  most called natives and engine access with the engine files they
+  include, `System.reds`, the test reset and queries, tweaks, the SDK, the
+  build files); the files that write the lines its checks read and those
+  that take its commands, the natives those scripts call, the engine files
+  those natives include; and what it declares (`# touches: GLOB…`;
+  `# touches: all`: the canaries `smoke`, `solo`, `front`, re-run after any
+  game-facing change). `tools/scenario-inputs.py --why NAME` lists them
+  with why, `--since REV` which scenarios a change re-runs. Not inputs:
+  `core/` (its logic is proven by its doctests, the referee and the
+  simulated games: a pass on another core counts when CI passed on this
+  commit, `gh run list`, and `core/` has no change not committed) and the
+  mock player (`peer/`: the instrument, not the game). The regression group
+  skips a scenario whose last pass has today's fingerprint; `--no-skip`
+  runs it anyway, and so does a run with no full one (an `@full` line in
+  the passes file) in `SWEEP_FULL_DAYS` (7) days. A DLL deployed as is
+  (`TANDEM_PREBUILT=1`) is taken to be this tree's.
+- **Where the time went** (the sweeps of 2026-11-22 and 11-28/29, 215 of
+  the 224 timed, 232 min): game starts, 86 s each (the median gap between
+  a scenario's runs with and without one), 19 groups and 5 more for the
+  scenarios that stop the game in mid-group (`coop-arrive`,
+  `coop-arrive-load`, `exit-host`, `revive-lost`, `vanish-down` in `host`;
+  `coop-join-errors`, `coop-remembered-v` in `off`): about 35 min; the
+  harness around each scenario, about 16 s (the shortest pass; the test
+  reset alone took 8.7 s median from its command to the scenario's first,
+  15 s at p90, 183 evidence logs), 60 min in all; fixed `pause`/`sleep` in
+  the scenarios, 16 min; the 30 slowest scenarios, 83 min (`pair-police`
+  396 s, `pair-phone-call` 311 s, `pair-turret` 298 s, `desync-npcs` 243 s);
+  the 13 pairs, 36 min. Every check polled the game machine through a new
+  ssh connection each second (now one shared connection, polls every
+  0.5 s: testing.md, "Sweeps"). Two games side by side ran each scenario
+  1.09 times as long (median of 28, 2026-11-29).
+- **Its length**: from cold, about 2.6 h, was 4.3 h on one game (the
+  2026-11-22 sweep timed 193 of its mock ones at 171 min; 18 more untimed,
+  about 20 min, the 13 pairs about 3 min each, each of the 19 game starts
+  about 90 s): the 211 mock and
+  solo ones (about 205 min one after the other) on two games, about
+  120 min, then the pairs, about 36 min; the shared ssh connection's
+  saving is not counted (not yet measured). After one change, measured on
+  the 367 commits of 2026-11-22 to 11-29 against today's inputs: the
+  median commit re-runs 26 min of scenarios (about 17 min on two games),
+  18% re-run none (core, the mock player, docs), 36% every one (a change
+  to `System.reds`, 45 commits, or to the plugin's shared files); a day's
+  commits re-ran every one each day. System.reds is the largest shared
+  input: its command handlers and vehicle code moved out would make most
+  of those commits re-run only their own scenarios.
 
 ## New scenarios, not yet run in game
 

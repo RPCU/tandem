@@ -264,7 +264,7 @@ commands, recordings): `docs/architecture/testing.md` and `recordings.md`.
   `tools/game.sh` and `tools/scenario.sh` act on one game,
   `TANDEM_INSTANCE=NAME` or the Steam game, its processes by pid;
   `tools/sweep.sh --instances N` runs N at once (`two-instances.md`,
-  "Sweeps on two games"; not yet run in game: until it has been, run them
+  "Sweeps on two games"; run on instances a and b 2026-11-29; run them
   beside instances only through it). `tools/instance.sh` runs beside a
   Steam game only when `tools/game.sh` started (and recorded) it; any other
   is the player's: `tools/instance.sh who` says whose each game is.

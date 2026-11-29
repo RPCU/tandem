@@ -136,7 +136,12 @@ peer_log=$cache/peer.log
 suffix=''
 [ "$instance" = main ] || suffix=-on-$instance
 
-remote() { ssh "$host" "$@"; }
+# One connection for every call, as tools/game.sh's (TANDEM_SSH_MUX=0: off).
+ssh_mux=()
+if [ "${TANDEM_SSH_MUX:-1}" != 0 ] && mkdir -p "$HOME/.cache/tandem"; then
+  ssh_mux=(-o ControlMaster=auto -o "ControlPath=$HOME/.cache/tandem/ssh-%C" -o ControlPersist=300)
+fi
+remote() { ssh "${ssh_mux[@]}" "$host" "$@"; }
 
 # This game's mock players (pgrep ARGS), as tools/game.sh's own_peers.
 own_peers() {
@@ -379,7 +384,7 @@ note() { echo "  $*"; }
 # it is passes through: a scenario's *_AT variable may hold either);
 # `fixtures` the names. `at NAME|"X Y Z [YAW]"` teleports our V there and
 # waits until it stands there: a far teleport goes through a loading screen
-# (up to 30 s), so its position is asked every 2 s until it is within 4 m of
+# (up to 30 s), so its position is asked every 1.5 s until it is within 4 m of
 # the spot, then 3 s more for the world around it to stream in. A loading
 # screen silences the game thread (the watchdog's "silent" line, which the
 # scenarios reject): when one came, the log is marked after it.
@@ -445,10 +450,10 @@ at() {
   back=$(watchdog_lines back)
   cmd teleport "$where"
   while ((SECONDS - start < 45)); do
-    sleep 2
+    sleep 1
     if stalled; then fail "game thread silent after the teleport to $1"; fi
     cmd test query position
-    sleep 1
+    sleep 0.5
     line=$(since | grep -F 'test query: position = ' | tail -1 || true)
     line=${line%$'\r'}
     if [ -n "$line" ] && awk -v w="${line#*position = }" -v x="$x" -v y="$y" -v z="$z" 'BEGIN {
@@ -478,7 +483,7 @@ await() {
       echo "${line%$'\r'}"
       return 0
     fi
-    sleep 1
+    sleep 0.5
   done
   return 1
 }
@@ -615,7 +620,7 @@ expect() {
     if stalled; then
       fail "game thread silent while waiting for: $pattern"
     fi
-    sleep 1
+    sleep 0.5
   done
   fail "no '$pattern' in the game log within $timeout s"
 }
@@ -626,7 +631,7 @@ expect_peer() {
       echo "  ok ($(basename "$log" .log)): $pattern"
       return 0
     fi
-    sleep 1
+    sleep 0.5
   done
   fail "no '$pattern' in $log within $timeout s"
 }
@@ -676,7 +681,7 @@ query() {
       return 0
     fi
     if since | grep -qF "test query: unknown: $_asked"; then fail "no such query: $_asked"; fi
-    sleep 1
+    sleep 0.5
   done
   fail "no answer to 'test query $_asked' within 10 s"
 }
@@ -864,7 +869,7 @@ expect_partner() {
       echo "  ok (partner): $pattern"
       return 0
     fi
-    sleep 1
+    sleep 0.5
   done
   fail "no '$pattern' in the partner's log within $timeout s"
 }
@@ -890,7 +895,7 @@ pquery() {
       echo "  partner query $_asked: ${!_var}"
       return 0
     fi
-    sleep 1
+    sleep 0.5
   done
   fail "no answer to the partner's 'test query $_asked' within 10 s"
 }
@@ -901,9 +906,9 @@ pat() {
   read -r x y z _ <<<"$where"
   pcmd teleport "$where"
   while ((SECONDS - start < 60)); do
-    sleep 2
-    pcmd test query position
     sleep 1
+    pcmd test query position
+    sleep 0.5
     line=$(psince | grep -F 'test query: position = ' | tail -1 || true)
     line=${line%$'\r'}
     if [ -n "$line" ] && awk -v w="${line#*position = }" -v x="$x" -v y="$y" -v z="$z" 'BEGIN {
