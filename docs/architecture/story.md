@@ -2,6 +2,19 @@
 
 ## Inside the plugin
 
+- **Where the story system's rules live** (2026-11-29): in core,
+  `tandem/story.hpp` ("The story system's own rules", doctests
+  `tests/story_rules_test.cpp`): when the story plays (2 s after the load),
+  a join's early hold (`HoldsEarly`, `JoinGoesOn`), the host's tier as a
+  guest lives it (`GuestTier`), the holds near its scene and the offer to
+  join (`HoldsFor`: 30 m, tiers 3 and 4; `JoinOffer`: 100 m), our story
+  flags (`OurFlags`) and what a change of the host's is said as
+  (`HostFlagNews`), a private scene (`PrivateScene`), the journal's
+  put-back (`SameState`, `PutBackTo`, `ThroughActive`, `AnotherPass`: 4
+  passes), what is left over (`LeftOver`), the reward windows (`Recent`,
+  `OwnRewardKnown`: 10 s; `TakesPart`: 150 m) and the checks' clocks.
+  `Story.reds` reads the game and asks `TandemStory`
+  (`StoryNatives.reds`, `story_natives.cpp`); its log lines are unchanged.
 - **Story** (`scripts/tandem/Story.reds`, `Phone.reds`, `Dialogue.reds`,
   `plugin/src/engine/quests.cpp`, `core/src/story.cpp`; milestone 6 step 1
   of `research/coop-quests-design.md`). The host's game runs the story;
