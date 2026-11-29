@@ -53,7 +53,9 @@
   own), as a V in a vehicle. `time: bubble of player P: N NPC(s), centred
 on its remote view|V at X Y Z`.
 - **A mod's slow motion is a bubble too** (`Time.reds` `Unexplained`,
-  core `TimeBubbles::UnexplainedSlow`, 2026-11-19, not yet run in game):
+  core `TimeBubbles::UnexplainedSlow`, 2026-11-19, not yet run in game;
+  scenario `time-mod-slowmo`, through `time other SCALE SECONDS`: a
+  dilation under a reason none of ours follows):
   any global slow motion on our V's game that none of the reasons above
   explains (the whole factor clearly below the smallest of theirs) is sent
   as a slow-motion ability (`kTimeSlowMo`) with that factor, so the others

@@ -99,7 +99,8 @@ cannot survive is no co-op game; the veteran can turn it off. Two new Vs
 (a new co-op game) are at the same level: nothing changes. One cap for all
 the NPCs a host shares; a guest's own NPCs follow the same session level.
 To see in game: whether 8 is the right number (scenario `levels-host`
-with `--level 1`).
+with `--level 1`); the cap itself and its switch off at once: scenario
+`levels-gap` (not yet run in game).
 
 Enemy scaling for the players near an NPC (`npcs.md`) is another
 modifier on the same NPCs, a Multiplier on health, poise and armour: it

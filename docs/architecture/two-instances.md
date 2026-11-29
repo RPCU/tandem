@@ -590,7 +590,8 @@ PARTNER --only CATEGORY [--entity HEX]`, within 60 m), failing on any
   pairs; `SCENE`, `ENTRY`, `CHOOSE`, `FACE`), `story-scene-play`
   (§13.180's tests 1-3), `pair-blade-deflect` (a katana and the blade
   bullet perks against gunfire and a knife, each way: block, deflect, recoil
-  on the owner). A barrel, a mine, a sentry or an automatic door:
+  on the owner), `pair-world` (parity.md rows 17-19: the world line of
+  both games' dumps at the join and after a time skip). A barrel, a mine, a sentry or an automatic door:
   `DEVICES_AT` / `TURRET_AT`, else found in game (`find_spot`, testing.md
   "Fixtures").
   Proofs (2026-11-28, not yet run in game): `proof-seated` (a car's

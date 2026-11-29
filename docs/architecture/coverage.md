@@ -1,0 +1,375 @@
+# Coverage: each feature and the scenarios that guard it
+
+One row per feature of the mod: each subsystem's features (its
+`docs/architecture/<topic>.md`), each row of
+[combat-coverage.md](combat-coverage.md) (its cells together) and each row
+of [parity.md](parity.md) (the world, then the mod). What runs without a
+game is not listed: core, the relay and the simulated games are `task
+test`, `task relay:test` and `task sim:fuzz` ([testing.md](testing.md)).
+
+- **Scenarios**: the `tools/scenarios/*.sh` that check it in game, or
+  `uncovered`.
+- **Kind**: `mock` (against the mock player, `tandem-peer`), `pair` (two
+  real games, `# needs two games`: [two-instances.md](two-instances.md),
+  "Scenarios on two games"), `solo` (no other player).
+- **Last in game**: the last result known, as of 2026-11-29: the sweep of
+  2026-11-22 (`.cache/sweeps/` of the `sweep` worktree), then the in-game
+  notes of the pull requests merged since (`#N`). `run, no verdict`: run,
+  no pass recorded. A row whose scenarios differ lists each.
+- **Regression**: its scenarios in the regression set (below).
+
+`task coverage:check` (`tools/coverage-check.py`, pure text, under a
+second; in `task check` and CI's docs job) fails when a row names a
+scenario that does not exist, a scenario covers no row, a row's Kind is not
+its scenarios' kinds, or its Regression is not exactly its scenarios
+marked `# regression`.
+
+**Counts** (2026-11-29): 299 features, 279 covered, 20 uncovered (each
+blocked, the row says by what); 190 whose every scenario passed in game,
+219 with at least one, 215 with one in the regression set. 317 scenarios,
+229 passed in game, 225 in the regression set.
+
+## The regression set
+
+- **What joins it**: a scenario that passed in game whose checks did not
+  change since; it says so under its header,
+  `# regression: passed in game DATE (SOURCE)`. Add that line and its
+  row's Regression once a scenario passes in game. Left out: every
+  scenario that failed or never ran, `regions-overlap` and `names-prompt`
+  (checks added after their pass), `soak-guest` (a 10 min soak) and
+  `fixtures-survey` (a survey of the fixtures, no feature's guard).
+- **Running it**: `task sweep -- regression` (`tools/sweep.sh regression`):
+  the mock and solo ones on `TANDEM_INSTANCE` (instance `a` by default),
+  then the pairs on it and `TANDEM_PARTNER` (`c` by default): two games at
+  most, the partner started only for the pairs. Grouped by `ensure` line,
+  one game start per group (19 groups). `--list` shows the order.
+- **Skipped when nothing changed**: every sweep's pass is noted in
+  `~/.cache/tandem/passes.txt` (`TANDEM_PASSES`; every worktree's) with a
+  fingerprint of the files it ran on: the scenario's own
+  (`tools/scenarios/NAME.*`) and the tracked sources of the build and the
+  harness (`plugin`, `core`, `peer`, `scripts`, `tweaks`, `vendor`,
+  `tools/pilot`, `tools/scenario.sh`, `game.sh`, `instance.sh`, the
+  fixtures), committed or not. The regression group skips a scenario whose
+  last pass has today's fingerprint; `--no-skip` runs it anyway. A DLL
+  deployed as is (`TANDEM_PREBUILT=1`) is taken to be this tree's.
+- **Its length**: about 4.3 h from cold. The 2026-11-22 sweep timed 193 of
+  its mock ones at 171 min; 19 more are untimed (about 20 min), the 13
+  pairs too (about 3 min each), and each of the 19 game starts takes about
+  90 s. After a change to some scenarios' files only, only those run.
+
+## New scenarios, not yet run in game
+
+Written 2026-11-29 for the gaps: `pair-world` (time, weather, rain, wet
+ground and the city's lights read off both games, at the join and after a
+time skip), `combat-throw-kinds` (eight grenade kinds from the puppet,
+our V's health unchanged), `presence-consumable` (an inhaler in the
+puppet's left hand, read from its slots), `presence-berserk` (Berserk's
+look on the puppet), `time-mod-slowmo` (a dilation of no reason we follow,
+`time other SCALE SECONDS`, shared as a bubble: our time system dilated,
+the guest told), `levels-gap` (the session's level capped at the weaker
+V's plus 5, the plain mean with the gap off).
+
+## The map
+
+<!-- prettier-ignore -->
+| Subsystem | Feature | Doc | Scenarios | Kind | Last in game | Regression |
+| --- | --- | --- | --- | --- | --- | --- |
+| Session and the co-op menu | Solo is vanilla: no session, no socket, no co-op line | [session](session.md) | `solo` | solo | pass 11-22 | `solo` |
+| Session and the co-op menu | The game loads, plays, answers commands and stays up | [testing](testing.md) | `smoke` | solo | pass 11-22 | `smoke` |
+| Session and the co-op menu | A player joins and leaves: handshake, slot, marker | [session](session.md) | `front`, `markers` | mock | pass 11-22 | `front`, `markers` |
+| Session and the co-op menu | Three players: each hears the others through the host | [session](session.md) | `three-players` | mock | pass 11-22 | `three-players` |
+| Session and the co-op menu | Names unique in a session, "V (2)" | [session](session.md) | `names-duplicate` | mock | pass 11-22 | `names-duplicate` |
+| Session and the co-op menu | The pseudo asked at the first co-op use | [presence](presence.md) | `names-prompt` | solo | pass 11-22 | – |
+| Session and the co-op menu | The co-op menu's runtime switches: leave, join, host, no restart | [coop-menu](coop-menu.md) | `coop` | mock | pass 11-22 | `coop` |
+| Session and the co-op menu | Join by address, refusals in words | [coop-menu](coop-menu.md) | `join-address` | mock | pass 11-22 | `join-address` |
+| Session and the co-op menu | A join that cannot work says why and leaves the player at home | [coop-menu](coop-menu.md) | `coop-join-errors` | solo | pass 11-28 #165 | `coop-join-errors` |
+| Session and the co-op menu | Hosting through a relay: the join code on screen | [coop-menu](coop-menu.md) | `coop-code` | mock | fail 11-22 | – |
+| Session and the co-op menu | One-click rejoin by host ID, the online badge | [coop-menu](coop-menu.md) | `coop-host-id` | mock | fail 11-28 #167 | – |
+| Session and the co-op menu | Continue co-op campaign | [coop-menu](coop-menu.md) | `coop-continue-campaign` | mock | pass 11-28 #165 | `coop-continue-campaign` |
+| Session and the co-op menu | A campaign continued alone opens to friends as it loads | [coop-menu](coop-menu.md) | `coop-campaign-open` | mock | pass 11-28 #165 | `coop-campaign-open` |
+| Session and the co-op menu | A guest's V remembered per host | [coop-menu](coop-menu.md) | `coop-remembered-v` | mock | pass 11-28 #165 | `coop-remembered-v` |
+| Session and the co-op menu | Start a new co-op game (host) | [coop-menu](coop-menu.md) | `coop-new-host` | mock | not run | – |
+| Session and the co-op menu | Join, then create a new V (guest), its prologue | [coop-menu](coop-menu.md) | `coop-new-guest` | mock | not run | – |
+| Session and the co-op menu | The arrival: beside the host at its first welcome, behind the loading screen | [travel](travel.md) | `coop-arrive`, `coop-arrive-load` | mock | pass 11-22 | `coop-arrive`, `coop-arrive-load` |
+| Session and the co-op menu | Settings keys: changed at once, saved to tandem.ini | [coop-menu](coop-menu.md) | `settings` | solo | pass 11-22 | `settings` |
+| Session and the co-op menu | The settings page on screen; the host's rules reach the guests at once | [coop-menu](coop-menu.md) | `settings-page` | mock | pass 11-28 #157 | `settings-page` |
+| Session and the co-op menu | Release: startup check, the install compared at a join, PL required, a bug report | [release](release.md) | `release` | mock | pass 11-22 | `release` |
+| Session and the co-op menu | A Hello of another protocol refused in words | [release](release.md) | uncovered | – | blocked: no game of another protocol to join (unit tests: `PeekHelloVersion`) | – |
+| Session and the co-op menu | News as the game's side notification, questions as the warning line | [strings](strings.md) | `notices-news` | mock | pass 11-27 #137 | `notices-news` |
+| Session and the co-op menu | French texts on a French game | [strings](strings.md) | `proof-french` | pair | not run | – |
+| Players and their puppets | The puppet spawned, dressed, moving, posed | [players](players.md) | `front` | mock | pass 11-22 | `front` |
+| Players and their puppets | Runs, jumps, climbs: placements reached | [players](players.md) | `movement-course` | mock | pass 11-22 | `movement-course` |
+| Players and their puppets | Smooth through a bad link (loss, jitter, reordering) | [smoothing](smoothing.md) | `front-badlink`, `proof-loss-cover` | mock, pair | front-badlink: pass 11-22; proof-loss-cover: not run | `front-badlink` |
+| Players and their puppets | The pose stream's rate by distance | [netcode](netcode.md) | `proof-pose-distance` | pair | not run | – |
+| Players and their puppets | Weapons in the puppet's hands; dual wielding, each hand its own | [players](players.md) | `presence-akimbo` | mock | pass 11-22 | `presence-akimbo` |
+| Players and their puppets | A look sent again after the mirror, the ripperdoc, the wardrobe | [players](players.md) | `look-mirror` | mock | not run | – |
+| Players and their puppets | Player markers: world, minimap, map | [players](players.md) | `markers` | mock | pass 11-22 | `markers` |
+| Players and their puppets | One distance to another V on every display | [players](players.md) | `markers-distance`, `pair-marker-distance` | mock, pair | not run | – |
+| Players and their puppets | Identity colour on the marker, the party entry, pings | [players](players.md) | `three-players`, `hud-linked` | mock | pass 11-22 | `three-players`, `hud-linked` |
+| Players and their puppets | The puppet's own 3D audio: steps, shots, holsters, pain | [presence](presence.md) | `presence-audio` | mock | pass 11-22 | `presence-audio` |
+| Players and their puppets | Moves heard: foot plants, landings, ladders, swings | [presence](presence.md) | `presence-moves` | mock | pass 11-22 | `presence-moves` |
+| Players and their puppets | Swimming on the puppet | [presence](presence.md) | `presence-swim` | mock | pass 11-22 | `presence-swim` |
+| Players and their puppets | A hit a V took shown on its puppet (HitTaken) | [presence](presence.md) | `presence-hit-taken` | mock | pass 11-22 | `presence-hit-taken` |
+| Players and their puppets | An NPC's hit reactions on its proxies, both ways | [presence](presence.md) | `presence-reactions`, `presence-reactions-host` | mock | pass 11-22 | `presence-reactions`, `presence-reactions-host` |
+| Players and their puppets | Tracers and ricochets from the puppet's muzzle | [presence](presence.md) | `presence-ricochet` | mock | pass 11-22 | `presence-ricochet` |
+| Players and their puppets | A tech weapon's charge on the puppet | [presence](presence.md) | `presence-charge` | mock | pass 11-22 | `presence-charge` |
+| Players and their puppets | Status effects' visuals on the puppet (burn, camo, heal) | [presence](presence.md) | `presence-status` | mock | pass 11-22 | `presence-status` |
+| Players and their puppets | The party HUD: name, health, menu, down, distance, arrow | [presence](presence.md) | `presence-hud`, `hud-linked` | mock | pass 11-22 | `presence-hud`, `hud-linked` |
+| Players and their puppets | The party list's place and what it yields to | [presence](presence.md) | `hud-layout` | mock | pass 11-22 | `hud-layout` |
+| Players and their puppets | The nameplate by the engine's projection | [presence](presence.md) | `nameplate-projection` | mock | pass 11-22 | `nameplate-projection` |
+| Players and their puppets | A partner arriving from afar fades in | [travel](travel.md) | `arrival-fade` | mock | pass 11-27 #136 | `arrival-fade` |
+| Players and their puppets | A busy partner: held in its workspot, photo mode said | [activities](activities.md) | `busy-puppet` | mock | pass 11-22 | `busy-puppet` |
+| Players and their puppets | First-person-only poses: watched or hidden (wheelchair, floor) | [fpp-poses](fpp-poses.md) | `fpp-pose-wheelchair`, `fpp-pose-floor`, `pair-fpp-pose` | mock, pair | fpp-pose-wheelchair: pass 11-28 #171; fpp-pose-floor: pass 11-28 #171; pair-fpp-pose: not run | `fpp-pose-wheelchair`, `fpp-pose-floor` |
+| Players and their puppets | A conversation at tier 4 leaves the puppet free | [fpp-poses](fpp-poses.md) | `fpp-pose-conversation` | mock | pass 11-28 #171 | `fpp-pose-conversation` |
+| Players and their puppets | A shot's end on an NPC, measured on both games | [presence](presence.md) | `pair-shot-shape` | pair | not run | – |
+| Players and their puppets | The puppet's mouth on V's lines | [fpp-poses](fpp-poses.md) | uncovered | – | not built (fpp-poses.md, "V's face", 2026-11-28) | – |
+| Vehicles, garage, transit, traffic | A partner drives: car copy, seat, parked when it gets out | [vehicles](vehicles.md) | `drive` | mock | pass 11-22 | `drive` |
+| Vehicles, garage, transit, traffic | Driving through a bad link | [vehicles](vehicles.md) | `drive-badlink` | mock | pass 11-22 | `drive-badlink` |
+| Vehicles, garage, transit, traffic | Riding in a partner's car, the host's street around | [vehicles](vehicles.md) | `ride-traffic` | mock | pass 11-22 | `ride-traffic` |
+| Vehicles, garage, transit, traffic | The riders seated the same on both games | [vehicles](vehicles.md) | `proof-seated` | pair | not run | – |
+| Vehicles, garage, transit, traffic | Kinematic copies (vehicle_move = kinematic) | [vehicles](vehicles.md) | `ride-kinematic` | mock | not run | – |
+| Vehicles, garage, transit, traffic | Radio: the driver's station, the pocket radio quiet | [vehicles](vehicles.md) | `radio` | mock | pass 11-22 | `radio` |
+| Vehicles, garage, transit, traffic | Custom paint (CrystalCoat) on every copy | [vehicles](vehicles.md) | `paint` | mock | pass 11-22 | `paint` |
+| Vehicles, garage, transit, traffic | A car our game lacks: a vanilla stand-in | [mod-compat](mod-compat.md) | `mods-unknown-vehicle` | mock | pass 11-22 | `mods-unknown-vehicle` |
+| Vehicles, garage, transit, traffic | Getting in and out every way (bail out, thrown out, entering as a passenger) | [vehicles](vehicles.md) | `wheels-bike` | mock | pass 11-22 (the rest not covered (vehicles.md Open problems)) | `wheels-bike` |
+| Vehicles, garage, transit, traffic | Our garage is ours in the host's world; vehicle rewards credited | [garage](garage.md) | `garage-guest` | mock | pass 11-22 | `garage-guest` |
+| Vehicles, garage, transit, traffic | Driving a partner's car by its owner's word (lend) | [garage](garage.md) | `garage-lend` | mock | pass 11-22 | `garage-lend` |
+| Vehicles, garage, transit, traffic | A partner's summoned car seen from its arrival | [garage](garage.md) | `garage-summon`, `garage-summon-host`, `garage-summon-other` | mock | garage-summon: pass 11-28 #144; garage-summon-host: fail 11-28 #144; garage-summon-other: fail 11-28 #154 | `garage-summon` |
+| Vehicles, garage, transit, traffic | A ride its game runs (a cab, a quest car an NPC drives) | [transit](transit.md) | `ride` | mock | pass 11-27 #135 | `ride` |
+| Vehicles, garage, transit, traffic | The NCART metro | [transit](transit.md) | `metro` | mock | pass 11-22 | `metro` |
+| Vehicles, garage, transit, traffic | The host's quest car: a seat for the guest | [transit](transit.md) | `scene-ride` | mock | pass 11-22 | `scene-ride` |
+| Vehicles, garage, transit, traffic | A full quest car: the guest follows | [transit](transit.md) | `scene-ride-full`, `scene-ride-follow` | mock | pass 11-27 #135 | `scene-ride-full`, `scene-ride-follow` |
+| Vehicles, garage, transit, traffic | The host's traffic and parked cars as proxies on a guest | [traffic](traffic.md) | `traffic-guest` | mock | pass 11-22 | `traffic-guest` |
+| Vehicles, garage, transit, traffic | The host shares its traffic; a guest's rams applied; a car it takes | [traffic](traffic.md) | `traffic-host` | mock | pass 11-27 #141 | `traffic-host` |
+| Vehicles, garage, transit, traffic | Our traffic stops for a partner on foot | [traffic](traffic.md) | `traffic-yield` | mock | fail 11-22 | – |
+| Vehicles, garage, transit, traffic | A guest that owns its area runs its world vehicles | [traffic](traffic.md) | `wheels-guest-area` | mock | pass 11-22 | `wheels-guest-area` |
+| Vehicles, garage, transit, traffic | A wreck where it burned, on both games and for a rejoin | [traffic](traffic.md) | `proof-wreck` | pair | not run | – |
+| Vehicles, garage, transit, traffic | Traffic lights in step | [traffic](traffic.md) | uncovered | – | blocked: `compare` takes no street category (street-compare.py runs only without `--only`) | – |
+| Vehicles, garage, transit, traffic | A car's damage the same on every copy (dents, tyres, fire, one explosion) | [vehicle-combat](vehicle-combat.md) | `wheels-guest` | mock | pass 11-22 | `wheels-guest` |
+| Vehicles, garage, transit, traffic | A guest's shots on the host's car applied by its owner | [vehicle-combat](vehicle-combat.md) | `wheels-host` | mock | not run | – |
+| Vehicles, garage, transit, traffic | A bike knocked off: it goes on riderless | [vehicle-combat](vehicle-combat.md) | `wheels-bike` | mock | pass 11-22 | `wheels-bike` |
+| Vehicles, garage, transit, traffic | A guest on the host's mounted gun | [vehicle-combat](vehicle-combat.md) | `gunner-turret` | mock | not run | – |
+| Vehicles, garage, transit, traffic | A passenger fights from a partner's car | [vehicle-combat](vehicle-combat.md) | `passenger-combat` | mock | pass 11-22 | `passenger-combat` |
+| Vehicles, garage, transit, traffic | A quickhack on a car another player drives goes to the driver | [combat](combat.md) | `hacks-car` | mock | pass 11-22 | `hacks-car` |
+| Vehicles, garage, transit, traffic | A quickhack on a shared traffic car, marked "Hacked by" | [devices](devices.md) | `traffic-hack` | mock | pass 11-22 | `traffic-hack` |
+| Vehicles, garage, transit, traffic | A car copy into the other V hurts nobody | [vehicle-combat](vehicle-combat.md) | uncovered | – | blocked: the mock player cannot drive into our V (`--mode drive` circles it) | – |
+| NPCs and regions | The host shares its NPCs: spawns and states | [npcs](npcs.md) | `npcs-host` | mock | pass 11-22 | `npcs-host` |
+| NPCs and regions | A guest's proxies follow, its own crowd hidden, gone with the host | [npcs](npcs.md) | `npcs-guest`, `session-guest` | mock | pass 11-22 | `npcs-guest`, `session-guest` |
+| NPCs and regions | Proxies over a bad link | [npcs](npcs.md) | `npcs-guest-badlink` | mock | pass 11-22 | `npcs-guest-badlink` |
+| NPCs and regions | Convergence over a lossy link | [consistency](consistency.md) | `desync-npcs` | mock | pass 11-22 | `desync-npcs` |
+| NPCs and regions | The host comes back with new ids: the guest resyncs | [consistency](consistency.md) | `desync-rejoin` | mock | pass 11-22 | `desync-rejoin` |
+| NPCs and regions | NPCs near a V at 30 Hz, the rest at 10 | [netcode](netcode.md) | `npcs-near-host` | mock | not run | – |
+| NPCs and regions | NPC animation states, weapons and workspots on proxies | [npcs](npcs.md) | `npcs-anims`, `npcs-anims-host`, `npcs-anims-events` | mock | pass 11-22 | `npcs-anims`, `npcs-anims-host`, `npcs-anims-events` |
+| NPCs and regions | A kill seen first; NPCs the owner cannot kill | [npcs](npcs.md) | `npcs-protected` | mock | pass 11-22 | `npcs-protected` |
+| NPCs and regions | How NPCs see a remote V (attitude groups) | [npcs](npcs.md) | `puppet-attitude`, `puppet-attitude-fresh` | mock | pass 11-22 | `puppet-attitude`, `puppet-attitude-fresh` |
+| NPCs and regions | Whom NPCs attack: a guest weighed as a player | [npcs](npcs.md) | `npcs-target-guest`, `pair-combat-target` | mock, pair | npcs-target-guest: pass 11-22; pair-combat-target: run, no verdict 11-28 #174 | `npcs-target-guest` |
+| NPCs and regions | A neutral NPC the guest shoots turns on the guest | [npcs](npcs.md) | `pair-aggro` | pair | run, no verdict 11-28 #174 | – |
+| NPCs and regions | Enemies scaled for each extra player near them | [npcs](npcs.md) | `enemy-scaling` | mock | pass 11-22 | `enemy-scaling` |
+| NPCs and regions | Enemy level the players' mean | [npcs](npcs.md) | `levels-host`, `levels-guest` | mock | levels-host: pass 11-22; levels-guest: not run | `levels-host` |
+| NPCs and regions | NPC voices said by every proxy's own voice | [npcs](npcs.md) | `presence-npc-voices`, `presence-npc-voices-host` | mock | presence-npc-voices: fail 11-28 #152; presence-npc-voices-host: pass 11-28 #152 | `presence-npc-voices-host` |
+| NPCs and regions | A vendor the host runs: our own vendor of that NPC opens | [progression](progression.md) | `vendor-guest` | mock | pass 11-22 | `vendor-guest` |
+| NPCs and regions | A placed NPC killed far away is gone here too (death ledger) | [regions](regions.md) | `ledger-guest` | mock | not run | – |
+| NPCs and regions | Corpses lie where and as the owner's lie | [regions](regions.md) | `pair-corpse-pose`, `corpse-rest` | mock, pair | pair-corpse-pose: pass 11-28 #148; corpse-rest: fail 11-27 #134 | `pair-corpse-pose` |
+| NPCs and regions | Apart: our own city alive, nothing hidden | [regions](regions.md) | `regions-apart` | mock | pass 11-22 | `regions-apart` |
+| NPCs and regions | Two regions meet: proxies of each other's NPCs, hits to the owner | [regions](regions.md) | `regions-meet` | mock | pass 11-22 | `regions-meet` |
+| NPCs and regions | Crowd density in an overlap | [regions](regions.md) | `regions-overlap` | mock | pass 11-22 | – |
+| NPCs and regions | An owner that vanishes: its NPCs inherited | [regions](regions.md) | `regions-vanish` | mock | pass 11-22 | `regions-vanish` |
+| NPCs and regions | Companions see a guest as an ally, rally against its attackers | [combat-coverage](combat-coverage.md) | uncovered | – | blocked: no test command makes a follower (`AIFollowerRole`) | – |
+| Bosses | One boss on every game: phase, bar, attacks on the partner, weak spots, death | [bosses](bosses.md) | `boss-animals`, `boss-cerberus`, `boss-chimera`, `boss-cyberpsycho`, `boss-darius`, `boss-kurt`, `boss-oda`, `boss-pl-droid`, `boss-pl-miniboss`, `boss-placide`, `boss-royce`, `boss-sasquatch`, `boss-smasher`, `boss-smasher-tower`, `boss-woodman` | pair | fail 11-29 #176 | – |
+| Bosses | A partner joins a boss fight under way | [bosses](bosses.md) | `boss-late-join` | pair | fail 11-29 #176 | – |
+| Bosses | Every boss record of the game's data found | [bosses](bosses.md) | `boss-catalogue` | solo | not run | – |
+| Combat (combat-coverage.md: a row each, its cells) | Power weapons, ricochets | [combat-coverage](combat-coverage.md) | `npcs-hit`, `presence-ricochet`, `pair-combat-target` | mock, pair | npcs-hit: pass 11-27 #141; presence-ricochet: pass 11-22; pair-combat-target: run, no verdict 11-28 #174 | `npcs-hit`, `presence-ricochet` |
+| Combat (combat-coverage.md: a row each, its cells) | Tech weapons: charge, piercing | [combat-coverage](combat-coverage.md) | `presence-charge` | mock | pass 11-22 | `presence-charge` |
+| Combat (combat-coverage.md: a row each, its cells) | Smart weapons: lock-on, guided rounds | [combat-coverage](combat-coverage.md) | `combat-throw-guest` | mock | pass 11-22 | `combat-throw-guest` |
+| Combat (combat-coverage.md: a row each, its cells) | Dual wielding: off-hand hits | [combat-coverage](combat-coverage.md) | `outcomes-offhand`, `presence-akimbo` | mock | pass 11-22 | `outcomes-offhand`, `presence-akimbo` |
+| Combat (combat-coverage.md: a row each, its cells) | Melee: blades, blunt, fists; wounds, knock-outs, poise | [combat-coverage](combat-coverage.md) | `npcs-punch`, `outcomes-blade`, `outcomes-knockout`, `outcomes-poise` | mock | pass 11-22 | `npcs-punch`, `outcomes-blade`, `outcomes-knockout`, `outcomes-poise` |
+| Combat (combat-coverage.md: a row each, its cells) | Arm cyberware: mantis blades, gorilla arms, monowire | [combat-coverage](combat-coverage.md) | `relic-guest` | mock | pass 11-22 (gorilla arms' slow motion and monowire's upload not covered) | `relic-guest` |
+| Combat (combat-coverage.md: a row each, its cells) | Thrown knives and axes | [combat-coverage](combat-coverage.md) | uncovered | – | blocked: the mock player throws grenades only (`ThrowKind::Grenade`) | – |
+| Combat (combat-coverage.md: a row each, its cells) | Grenades: a copy from the puppet, its path, its explosion | [combat-coverage](combat-coverage.md) | `combat-throw-host`, `combat-throw-guest`, `combat-throw-bounce`, `combat-throw-kinds` | mock | combat-throw-host: pass 11-22; combat-throw-guest: pass 11-22; combat-throw-bounce: pass 11-22; combat-throw-kinds: not run | `combat-throw-host`, `combat-throw-guest`, `combat-throw-bounce` |
+| Combat (combat-coverage.md: a row each, its cells) | Flash and smoke grenades | [combat-coverage](combat-coverage.md) | `combat-throw-kinds` | mock | not run (the blind effect on proxies (`NpcEffect`) needs a real thrower) | – |
+| Combat (combat-coverage.md: a row each, its cells) | Recon grenade | [combat-coverage](combat-coverage.md) | `combat-throw-kinds` | mock | not run | – |
+| Combat (combat-coverage.md: a row each, its cells) | Cutting and piercing grenades | [combat-coverage](combat-coverage.md) | `combat-throw-kinds` | mock | not run | – |
+| Combat (combat-coverage.md: a row each, its cells) | Sticky and homing grenades | [combat-coverage](combat-coverage.md) | `combat-throw-kinds` | mock | not run (homing not covered (the mock player throws no target)) | – |
+| Combat (combat-coverage.md: a row each, its cells) | Arm projectile launcher | [combat-coverage](combat-coverage.md) | uncovered | – | blocked: the mock player throws grenades only | – |
+| Combat (combat-coverage.md: a row each, its cells) | Sandevistan, Kerenzikov: time bubbles | [combat-coverage](combat-coverage.md) | `time` | mock | pass 11-22 | `time` |
+| Combat (combat-coverage.md: a row each, its cells) | Berserk, ground slam, superhero landing | [combat-coverage](combat-coverage.md) | `presence-berserk` | mock | not run (the slam's noise (`Noise`) not covered) | – |
+| Combat (combat-coverage.md: a row each, its cells) | Optical camo | [combat-coverage](combat-coverage.md) | `stealth-host`, `presence-status` | mock | pass 11-22 | `stealth-host`, `presence-status` |
+| Combat (combat-coverage.md: a row each, its cells) | Chain lightning, cyberware explosion | [combat-coverage](combat-coverage.md) | uncovered | – | blocked: no way to start one on demand | – |
+| Combat (combat-coverage.md: a row each, its cells) | Combat quickhacks: upload and effect to the owner | [combat-coverage](combat-coverage.md) | `hacks-upload`, `hacks-guest` | mock | pass 11-22 | `hacks-upload`, `hacks-guest` |
+| Combat (combat-coverage.md: a row each, its cells) | Covert quickhacks: Ping, Whistle, Memory Wipe | [combat-coverage](combat-coverage.md) | `comms-network`, `relic-host` | mock | comms-network: fail 11-22; relic-host: pass 11-22 (Whistle and Memory Wipe on a host NPC not covered) | `relic-host` |
+| Combat (combat-coverage.md: a row each, its cells) | Control quickhacks: Cripple Movement, Weapon Glitch | [combat-coverage](combat-coverage.md) | uncovered | – | blocked: the records are not in the scripts (`--hack-action` needs one checked in game) | – |
+| Combat (combat-coverage.md: a row each, its cells) | Ultimate quickhacks: Suicide, Cyberpsychosis, System Collapse | [combat-coverage](combat-coverage.md) | uncovered | – | blocked: as control quickhacks | – |
+| Combat (combat-coverage.md: a row each, its cells) | Breach Protocol | [combat-coverage](combat-coverage.md) | `breach-guest`, `breach-host` | mock | pass 11-22 | `breach-guest`, `breach-host` |
+| Combat (combat-coverage.md: a row each, its cells) | Operating systems: RAM, queue, Overclock | [combat-coverage](combat-coverage.md) | uncovered | – | the caster's own game, vanilla (W) | – |
+| Combat (combat-coverage.md: a row each, its cells) | Vehicle combat | [combat-coverage](combat-coverage.md) | `wheels-guest`, `wheels-host`, `gunner-turret`, `passenger-combat` | mock | wheels-guest: pass 11-22; wheels-host: not run; gunner-turret: not run; passenger-combat: pass 11-22 | `wheels-guest`, `passenger-combat` |
+| Combat (combat-coverage.md: a row each, its cells) | Environment: barrels, devices, turrets | [combat-coverage](combat-coverage.md) | `devices-barrel`, `pair-devices-barrel`, `turret-host`, `turret-guest` | mock, pair | pass 11-28 #153 | `devices-barrel`, `pair-devices-barrel`, `turret-host`, `turret-guest` |
+| Combat (combat-coverage.md: a row each, its cells) | Weak spots | [combat-coverage](combat-coverage.md) | `npcs-weakspot`, `boss-smasher` | mock, pair | npcs-weakspot: not run; boss-smasher: fail 11-29 #176 | – |
+| Combat (combat-coverage.md: a row each, its cells) | Falls, drowning, fire on the V, shown on its puppet | [combat-coverage](combat-coverage.md) | `presence-status`, `revive-water` | mock | pass 11-22 | `presence-status`, `revive-water` |
+| Combat (combat-coverage.md: a row each, its cells) | Finishers and takedowns | [combat-coverage](combat-coverage.md) | `takedowns-host`, `takedowns-guest` | mock | pass 11-22 | `takedowns-host`, `takedowns-guest` |
+| Combat (combat-coverage.md: a row each, its cells) | Friendly fire: off by default, the host's rule | [combat-coverage](combat-coverage.md) | `combat-friendly-fire`, `combat-friendly-fire-off`, `outcomes-guest` | mock | pass 11-22 | `combat-friendly-fire`, `combat-friendly-fire-off`, `outcomes-guest` |
+| Combat (combat-coverage.md: a row each, its cells) | A V never loses a limb or limps | [combat](combat.md) | `outcomes-limbs` | mock | pass 11-22 | `outcomes-limbs` |
+| Combat (combat-coverage.md: a row each, its cells) | The host's difficulty for a guest | [combat](combat.md) | `outcomes-guest` | mock | pass 11-22 | `outcomes-guest` |
+| Combat (combat-coverage.md: a row each, its cells) | Relic: a mark with no instigator; Sensory Protocol's wipe asked of the host | [combat](combat.md) | `relic-guest`, `relic-host` | mock | pass 11-22 | `relic-guest`, `relic-host` |
+| Combat (combat-coverage.md: a row each, its cells) | NPC gunfire at a guest: fired from the proxy, landed by the guest's rules | [combat-coverage](combat-coverage.md) | `npcs-shoot-guest`, `npcs-hurt-guest`, `npcs-shoot-puppet` | mock | npcs-shoot-guest: fail 11-22; npcs-hurt-guest: pass 11-22; npcs-shoot-puppet: pass 11-22 | `npcs-hurt-guest`, `npcs-shoot-puppet` |
+| Combat (combat-coverage.md: a row each, its cells) | NPC smart guns at a guest | [combat-coverage](combat-coverage.md) | `npcs-shoot-guest-smart` | mock | fail 11-22 | – |
+| Combat (combat-coverage.md: a row each, its cells) | NPC melee at a guest, timed to its proxy's swing | [combat-coverage](combat-coverage.md) | `combat-melee-guest`, `pair-combat-target` | mock, pair | combat-melee-guest: pass 11-22; pair-combat-target: run, no verdict 11-28 #174 | `combat-melee-guest` |
+| Combat (combat-coverage.md: a row each, its cells) | Blocking and parrying an NPC: it recoils on its owner | [combat-coverage](combat-coverage.md) | `combat-defend` | mock | pass 11-22 | `combat-defend` |
+| Combat (combat-coverage.md: a row each, its cells) | A blade against bullets: block, deflect | [combat-coverage](combat-coverage.md) | `pair-blade-deflect` | pair | not run | – |
+| Combat (combat-coverage.md: a row each, its cells) | NPC grenades at a guest | [combat-coverage](combat-coverage.md) | `combat-throw-guest` | mock | pass 11-22 | `combat-throw-guest` |
+| Combat (combat-coverage.md: a row each, its cells) | NPC thrown knives and launchers | [combat-coverage](combat-coverage.md) | uncovered | – | not shown on guests (D) | – |
+| Combat (combat-coverage.md: a row each, its cells) | NPC netrunner hacks: traced, interrupted, the squad told | [combat-coverage](combat-coverage.md) | `hacks-guest`, `hacks-interrupt`, `hacks-trace-squad` | mock | pass 11-22 | `hacks-guest`, `hacks-interrupt`, `hacks-trace-squad` |
+| Combat (combat-coverage.md: a row each, its cells) | NPC area attacks and explosions at a guest | [combat-coverage](combat-coverage.md) | uncovered | – | blocked: no mock host NPC explosion on demand | – |
+| Combat (combat-coverage.md: a row each, its cells) | A consumable in the puppet's hand | [combat-coverage](combat-coverage.md) | `presence-consumable` | mock | not run | – |
+| Combat (combat-coverage.md: a row each, its cells) | A fist fight with one of the host's NPCs | [activities](activities.md) | `contest-duel` | mock | pass 11-22 | `contest-duel` |
+| Stealth and takedowns | Each player detected on their own: stealth meter, combat | [stealth](stealth.md) | `stealth-guest`, `stealth-host` | mock | stealth-guest: pass 11-27 #141; stealth-host: pass 11-22 | `stealth-guest`, `stealth-host` |
+| Stealth and takedowns | Movement noise from the puppet | [stealth](stealth.md) | `stealth-footsteps` | mock | pass 11-22 | `stealth-footsteps` |
+| Stealth and takedowns | Takedowns, carries, throws validated by the host | [stealth](stealth.md) | `takedowns-host`, `takedowns-guest` | mock | pass 11-22 | `takedowns-host`, `takedowns-guest` |
+| Stealth and takedowns | The grapple as the game's own mount | [stealth](stealth.md) | `takedowns-mount` | mock | pass 11-22 | `takedowns-mount` |
+| Devices, glass, props | Doors: the host's word, a guest's copy first | [devices](devices.md) | `devices-door`, `devices-guest`, `pair-devices-door` | mock, pair | devices-door: fail 11-22; devices-guest: pass 11-22; pair-devices-door: pass 11-28 #148 | `devices-guest`, `pair-devices-door` |
+| Devices, glass, props | Automatic doors open for the partner's V | [devices](devices.md) | `pair-devices-autodoor` | pair | fail 11-28 #153 | – |
+| Devices, glass, props | Elevators: each V carried by its own cabin | [devices](devices.md) | `devices-lift`, `pair-devices-lift` | mock, pair | devices-lift: pass 11-22; pair-devices-lift: pass 11-28 #148 | `devices-lift`, `pair-devices-lift` |
+| Devices, glass, props | Cameras turned friendly, switched off | [devices](devices.md) | `devices-camera`, `devices-camera-friendly`, `pair-devices-camera` | mock, pair | devices-camera: pass 11-22; devices-camera-friendly: pass 11-22; pair-devices-camera: pass 11-28 #148 | `devices-camera`, `devices-camera-friendly`, `pair-devices-camera` |
+| Devices, glass, props | Turrets: the host's aim and shots on every copy | [devices](devices.md) | `turret-host`, `turret-guest`, `pair-turret` | mock, pair | pass 11-28 #153 | `turret-host`, `turret-guest`, `pair-turret` |
+| Devices, glass, props | A turret turned friendly spares both Vs | [devices](devices.md) | `turret-friendly` | mock | pass 11-22 | `turret-friendly` |
+| Devices, glass, props | A turret in a player's hands, one at a time | [devices](devices.md) | `turret-hands`, `turret-hands-busy` | mock | pass 11-22 | `turret-hands`, `turret-hands-busy` |
+| Devices, glass, props | Explosive barrels: once, for everyone | [devices](devices.md) | `devices-barrel`, `pair-devices-barrel` | mock, pair | pass 11-28 #153 | `devices-barrel`, `pair-devices-barrel` |
+| Devices, glass, props | A barrel blown up before the join is a wreck | [devices](devices.md) | `devices-barrel-record`, `pair-devices-barrel-late` | mock, pair | pass 11-28 #153 | `devices-barrel-record`, `pair-devices-barrel-late` |
+| Devices, glass, props | Mines and traps | [devices](devices.md) | `pair-devices-mine` | pair | fail 11-28 #153 | – |
+| Devices, glass, props | Radios and TVs: the host's station | [devices](devices.md) | `devices-media`, `pair-devices-media` | mock, pair | pass 11-28 #148 | `devices-media`, `pair-devices-media` |
+| Devices, glass, props | Glass and breakable scenery | [devices](devices.md) | `glass-guest`, `glass-latecomer`, `pair-glass` | mock, pair | glass-guest: pass 11-22; glass-latecomer: pass 11-22; pair-glass: pass 11-28 #148 | `glass-guest`, `glass-latecomer`, `pair-glass` |
+| Devices, glass, props | Vending machines, ATMs, billboards: on, off, broken | [devices](devices.md) | uncovered | – | blocked: no device kind for them in `device near` | – |
+| Devices, glass, props | A guest's world put back as it was when it leaves | [devices](devices.md) | `devices-guest` | mock | pass 11-22 | `devices-guest` |
+| Devices, glass, props | Physics props: the area owner's motion and rest | [props](props.md) | `props-host`, `props-guest`, `props-latecomer` | mock | fail 11-28 #149 | – |
+| Remote views | A camera taken: the bubble on the view, the partner's copy turns | [remote-views](remote-views.md) | `pair-remote-camera` | pair | not run | – |
+| Remote views | A turret taken: the copy follows, one player's hands | [remote-views](remote-views.md) | `pair-remote-turret` | pair | not run | – |
+| Remote views | A sniper nest taken | [remote-views](remote-views.md) | `pair-remote-nest` | pair | not run | – |
+| Remote views | A shared car driven remotely: handed to the hacker's game | [remote-views](remote-views.md) | `pair-remote-car` | pair | not run | – |
+| Remote views | A player's own car driven remotely seen moving | [remote-views](remote-views.md) | `pair-remote-own-car` | pair | not run | – |
+| Story | The guest's story frozen; the host's journal, calls, lines, hub, rewards mirrored | [story](story.md) | `story-guest`, `story-host`, `story-probe-pair` | mock, pair | story-guest: pass 11-22; story-host: pass 11-22; story-probe-pair: pass 11-28 #158 | `story-guest`, `story-host`, `story-probe-pair` |
+| Story | The quest trace (phases, journal nodes) | [quest-carryover](quest-carryover.md) | `quest-trace` | solo | pass 11-22 | `quest-trace` |
+| Story | Story gates told in words | [story](story.md) | `gates-guest` | mock | pass 11-22 | `gates-guest` |
+| Story | Quest prefabs loaded while grouped | [story](story.md) | `prefabs-guest`, `prefabs-host` | mock | pass 11-22 | `prefabs-guest`, `prefabs-host` |
+| Story | Quest interactions asked of the host; apart, our own | [story](story.md) | `interact-guest-pickup`, `interact-guest-hostonly`, `interact-apart-own-gig` | mock | interact-guest-pickup: pass 11-28 #153; interact-guest-hostonly: pass 11-22; interact-apart-own-gig: pass 11-22 | `interact-guest-pickup`, `interact-guest-hostonly`, `interact-apart-own-gig` |
+| Story | Story restrictions onto the guest's V and off | [story](story.md) | `story-restrict-guest`, `story-restrict-host` | mock | pass 11-22 | `story-restrict-guest`, `story-restrict-host` |
+| Story | Private scenes: neither held nor pulled in; romance calls refused | [story](story.md) | `story-private`, `story-private-host`, `story-private-calls` | mock | pass 11-22 | `story-private`, `story-private-host`, `story-private-calls` |
+| Story | Johnny, the relic's glitch | [story](story.md) | `story-johnny` | mock | pass 11-22 | `story-johnny` |
+| Story | "Join NAME": the guest brought to the host's cinematic | [story](story.md) | `story-join` | mock | pass 11-22 | `story-join` |
+| Story | Quest items as session items, taken back out | [story](story.md) | `story-session-items` | mock | pass 11-22 | `story-session-items` |
+| Story | Gigs apart are the guest's own | [quest-carryover](quest-carryover.md) | `story-gigs-apart` | mock | pass 11-22 | `story-gigs-apart` |
+| Story | Open-world activities: the leader's world decides | [story](story.md) | `openworld-guest`, `openworld-host`, `openworld-track` | mock | openworld-guest: fail 11-28 #146; openworld-host: pass 11-28 #146; openworld-track: fail 11-28 #151 | `openworld-host` |
+| Story | Dialogue choices: each player's cursor marked | [story](story.md) | `dialogue-marks-guest`, `dialogue-marks-host` | mock | pass 11-22 | `dialogue-marks-guest`, `dialogue-marks-host` |
+| Story | The host vanishes mid-story | [consistency](consistency.md) | `vanish-story` | mock | pass 11-22 | `vanish-story` |
+| Story | Spectating: walk and talk from our V, cutscenes watched | [story](story.md) | `spectate-guest`, `spectate-host` | mock | pass 11-22 | `spectate-guest`, `spectate-host` |
+| Story | Stop watching; a moment without us; interiors we cannot load | [scripted-moments](scripted-moments.md) | `spectate-leave`, `spectate-ride`, `spectate-missing` | mock | pass 11-22 | `spectate-leave`, `spectate-ride`, `spectate-missing` |
+| Story | Free roam under a restriction alone | [scripted-moments](scripted-moments.md) | `spectate-freeroam` | mock | pass 11-22 | `spectate-freeroam` |
+| Story | Scene replay: actors posed, lines voiced | [scene-replay](scene-replay.md) | `scene-replay`, `scene-replay-host` | mock | pass 11-22 | `scene-replay`, `scene-replay-host` |
+| Story | The cutscene's camera; face rigs | [scene-replay](scene-replay.md) | `scene-camera`, `scene-face` | mock | pass 11-22 | `scene-camera`, `scene-face` |
+| Story | A real scene on two games, screenshot pairs | [scene-replay](scene-replay.md) | `pair-scene-look`, `proof-cutscene-stream` | pair | pair-scene-look: run, no verdict 11-28 #174; proof-cutscene-stream: not run | – |
+| Story | A scene started by the scene system's own entry (§13.180) | [story](story.md) | `story-scene-play` | pair | run, no verdict 11-28 #174 | – |
+| Progression, saves, loot, trade | Saving locked in a session; the guest's world back when the host goes | [progression](progression.md) | `saves-leave` | mock | pass 11-22 | `saves-leave` |
+| Progression, saves, loot, trade | The pause menu's Exit saves a guest first | [progression](progression.md) | `exit-guest`, `exit-owed` | mock | pass 11-22 | `exit-guest`, `exit-owed` |
+| Progression, saves, loot, trade | The host's Exit: its guest told | [progression](progression.md) | `exit-host` | mock | pass 11-22 | `exit-host` |
+| Progression, saves, loot, trade | A guest's checkpoint mid-session | [progression](progression.md) | `saves-checkpoint` | mock | pass 11-22 | `saves-checkpoint` |
+| Progression, saves, loot, trade | The level gap (host's rule) | [progression](progression.md) | `levels-gap` | mock | not run | – |
+| Progression, saves, loot, trade | Per-player loot from a proxy's corpse | [loot](loot.md) | `loot-corpse` | mock | pass 11-22 | `loot-corpse` |
+| Progression, saves, loot, trade | Dropped items shared | [loot](loot.md) | `loot-drop` | mock | pass 11-22 | `loot-drop` |
+| Progression, saves, loot, trade | Quest items every player's | [loot](loot.md) | `loot-quest` | mock | pass 11-22 | `loot-quest` |
+| Progression, saves, loot, trade | Trade: the stash screen as the table | [trade](trade.md) | `trade-peer` | mock | pass 11-22 | `trade-peer` |
+| Progression, saves, loot, trade | Trade, Revive and the vendor as the game's own prompts | [prompts](prompts.md) | `prompts-game`, `prompts-revive` | mock | pass 11-22 | `prompts-game`, `prompts-revive` |
+| Progression, saves, loot, trade | Drawn prompts (native_prompts = off) | [prompts](prompts.md) | `prompts-drawn` | mock | pass 11-22 | `prompts-drawn` |
+| Comms and the phone | Pings: spot, danger, withdrawal | [comms](comms.md) | `comms-pings` | mock | pass 11-22 | `comms-pings` |
+| Comms and the phone | The link: consent, tags both ways | [comms](comms.md) | `comms-link`, `hud-linked` | mock | comms-link: fail 11-22; hud-linked: pass 11-22 | `hud-linked` |
+| Comms and the phone | Waypoints shared | [comms](comms.md) | `comms-waypoint` | mock | pass 11-22 | `comms-waypoint` |
+| Comms and the phone | The tracked objective as a waypoint | [comms](comms.md) | `comms-objective` | mock | pass 11-22 | `comms-objective` |
+| Comms and the phone | The team target ("Mark target") | [comms](comms.md) | `comms-target` | mock | fail 11-22 | – |
+| Comms and the phone | A partner's quickhacks in their colour; its enemy ping | [comms](comms.md) | `comms-hacks`, `comms-enemy` | mock | pass 11-22 | `comms-hacks`, `comms-enemy` |
+| Comms and the phone | The Ping's network on a device | [comms](comms.md) | `comms-network` | mock | fail 11-22 | – |
+| Comms and the phone | The phone's contact list with partners first | [comms](comms.md) | `phone-link` | mock | fail 11-22 | – |
+| Comms and the phone | A partner's call as the game's own call | [comms](comms.md) | `phone-ring`, `phone-holocall-ring`, `phone-holocall-call`, `pair-phone-call` | mock, pair | phone-ring: fail 11-22; phone-holocall-ring: pass 11-28 #159; phone-holocall-call: pass 11-28 #159; pair-phone-call: pass 11-28 #159 | `phone-holocall-ring`, `phone-holocall-call`, `pair-phone-call` |
+| Comms and the phone | A call's outcomes: busy, declined, no answer, unavailable | [comms](comms.md) | `phone-call-outcomes` | mock | pass 11-28 #159 | `phone-call-outcomes` |
+| Comms and the phone | Regroup and trade from the phone | [comms](comms.md) | `phone-regroup`, `phone-trade` | mock | fail 11-22 | – |
+| Time and pause | The pause menu pauses everyone | [time](time.md) | `pause`, `pause-own` | mock | pause: pass 11-22; pause-own: pass 11-23 observer.md | `pause`, `pause-own` |
+| Time and pause | Time bubbles: a Sandevistan slows the NPCs around its V only | [time](time.md) | `time` | mock | pass 11-22 | `time` |
+| Time and pause | The scanner's slow motion is a bubble | [time](time.md) | `time-scan` | mock | pass 11-22 | `time-scan` |
+| Time and pause | The host's menus slow nothing while others play | [time](time.md) | `time-menus` | mock | pass 11-22 | `time-menus` |
+| Time and pause | A mod's slow motion shared as a bubble | [time](time.md) | `time-mod-slowmo` | mock | not run | – |
+| Travel | Fast travel together: offers both ways | [travel](travel.md) | `travel` | mock | fail 11-27 #139 | – |
+| Travel | Regroup with a partner far away, behind the loading screen | [travel](travel.md) | `regroup`, `regroup-hidden` | mock | regroup: fail 11-27 #139; regroup-hidden: pass 11-27 #139 | `regroup-hidden` |
+| Travel | The host taken far by a quest: the guest offered to join | [travel](travel.md) | `regroup-jump` | mock | pass 11-27 #139 | `regroup-jump` |
+| Down, revive, respawn | Down, revived by a partner, up | [revive](revive.md) | `revive-peer`, `revive-game`, `prompts-revive` | mock | revive-peer: pass 11-28 #133; revive-game: pass 11-28 #133; prompts-revive: pass 11-22 | `revive-peer`, `revive-game`, `prompts-revive` |
+| Down, revive, respawn | Out after a second down | [revive](revive.md) | `revive-out` | mock | pass 11-28 #133 | `revive-out` |
+| Down, revive, respawn | Nobody up: the session lost | [revive](revive.md) | `revive-lost` | mock | pass 11-22 | `revive-lost` |
+| Down, revive, respawn | Down in a car, or in a wreck | [revive](revive.md) | `revive-car`, `revive-wreck` | mock | revive-car: pass 11-28 #133; revive-wreck: pass 11-22 | `revive-car`, `revive-wreck` |
+| Down, revive, respawn | Down in deep water | [revive](revive.md) | `revive-water` | mock | pass 11-22 | `revive-water` |
+| Down, revive, respawn | Where a respawn puts you: on foot, a free seat, a point, Viktor's | [revive](revive.md) | `respawn-foot`, `respawn-car`, `respawn-point`, `respawn-viktor` | mock | respawn-foot: pass 11-22; respawn-car: pass 11-22; respawn-point: fail 11-22; respawn-viktor: pass 11-22 | `respawn-foot`, `respawn-car`, `respawn-viktor` |
+| Down, revive, respawn | No far respawn out of a locked quest area | [revive](revive.md) | `respawn-locked` | mock | pass 11-22 | `respawn-locked` |
+| Down, revive, respawn | The reviver vanishes mid-revive | [revive](revive.md) | `vanish-down` | mock | pass 11-22 | `vanish-down` |
+| Police | Heat per player: a guest's own stars | [police](police.md) | `police-guest` | mock | pass 11-22 | `police-guest` |
+| Police | The area owner chases a wanted guest, never the host's V | [police](police.md) | `police-host`, `police-spare-host`, `pair-police` | mock, pair | police-host: pass 11-22; police-spare-host: pass 11-22; pair-police: pass 11-28 #148 | `police-host`, `police-spare-host`, `pair-police` |
+| Police | Cars and the MaxTac AV | [police](police.md) | `police-host-cars` | mock | pass 11-22 | `police-host-cars` |
+| Police | The partner's stars, the game's way | [police](police.md) | `police-partner-stars`, `pair-police-area` | mock, pair | police-partner-stars: pass 11-27 #141; pair-police-area: pass 11-28 #148 | `police-partner-stars`, `pair-police-area` |
+| World, other worlds, activities | Time of day, weather, rain, the city's lights: the host's on both games | [world](world.md) | `pair-world` | pair | not run (by hand against a mock host, 2026-11-18 (world.md)) | – |
+| World, other worlds, activities | A V in another world: its body kept, the others hidden | [elsewhere](elsewhere.md) | `elsewhere-dive`, `story-worlds` | mock | pass 11-22 | `elsewhere-dive`, `story-worlds` |
+| World, other worlds, activities | V's bed: everyone asked, the clock moved | [activities](activities.md) | `apartment-bed` | mock | not run | – |
+| World, other worlds, activities | V's shower, traced end to end | [activities](activities.md) | `apartment-shower` | mock | not run | – |
+| World, other worlds, activities | V's apartment: mirror, wardrobe, stash, computer, a seat | [activities](activities.md) | `apartment-tour` | mock | not run | – |
+| World, other worlds, activities | The time skip: asked, agreed, declined | [activities](activities.md) | `skip-wheel`, `skip-asked` | mock | pass 11-22 | `skip-wheel`, `skip-asked` |
+| World, other worlds, activities | A race watched | [activities](activities.md) | `race-watch` | mock | pass 11-22 | `race-watch` |
+| Other mods | A weapon, clothes or car a partner's game lacks: stand-ins, said once | [mod-compat](mod-compat.md) | `mods-unknown-held`, `mods-unknown-look`, `mods-unknown-vehicle` | mock | pass 11-22 | `mods-unknown-held`, `mods-unknown-look`, `mods-unknown-vehicle` |
+| Other mods | Weather kept against other mods | [mod-compat](mod-compat.md) | uncovered | – | blocked: needs another mod's weather change | – |
+| Session health | A player who vanishes (no goodbye): in a car, mid-revive, mid-story | [consistency](consistency.md) | `vanish-drive`, `vanish-down`, `vanish-story` | mock | pass 11-22 | `vanish-drive`, `vanish-down`, `vanish-story` |
+| Session health | Soak against the simulated second game | [sim](sim.md) | `soak-guest`, `soak-host` | mock | soak-guest: pass 11-22; soak-host: fail 11-22 | – |
+| Session health | The observer's trail and captures | [observer](observer.md) | `observer` | mock | not run | – |
+| Session health | The recorder: segments written, no co-op side effect | [recordings](recordings.md) | `recorder` | solo | pass 11-22 | `recorder` |
+| The harness | Every fixture visited | [testing](testing.md) | `fixtures-survey` | solo | pass 11-22 | – |
+| The harness | The pilot plays our real V: street, fight, takedown | [autopilot](autopilot.md) | `pilot-street`, `pilot-fight`, `pilot-takedown` | mock | not run | – |
+| Parity: the world (parity.md, a row each) | 1 NPC voices | [parity](parity.md) | `presence-npc-voices`, `presence-npc-voices-host` | mock | presence-npc-voices: fail 11-28 #152; presence-npc-voices-host: pass 11-28 #152 | `presence-npc-voices-host` |
+| Parity: the world (parity.md, a row each) | 2 Traffic, parked cars, lights | [parity](parity.md) | `traffic-guest`, `traffic-host`, `proof-seated` | mock, pair | traffic-guest: pass 11-22; traffic-host: pass 11-27 #141; proof-seated: not run | `traffic-guest`, `traffic-host` |
+| Parity: the world (parity.md, a row each) | 3 Corpses where they lie | [parity](parity.md) | `pair-corpse-pose` | pair | pass 11-28 #148 | `pair-corpse-pose` |
+| Parity: the world (parity.md, a row each) | 4 Physics props | [parity](parity.md) | `props-host`, `props-guest`, `props-latecomer` | mock | fail 11-28 #149 | – |
+| Parity: the world (parity.md, a row each) | 5 A player's summoned car | [parity](parity.md) | `garage-summon`, `garage-summon-host`, `garage-summon-other` | mock | garage-summon: pass 11-28 #144; garage-summon-host: fail 11-28 #144; garage-summon-other: fail 11-28 #154 | `garage-summon` |
+| Parity: the world (parity.md, a row each) | 6 Decals | [parity](parity.md) | uncovered | – | not readable (parity.md) | – |
+| Parity: the world (parity.md, a row each) | 7 Police units, cars, AVs | [parity](parity.md) | `pair-police`, `police-host-cars` | mock, pair | pair-police: pass 11-28 #148; police-host-cars: pass 11-22 | `pair-police`, `police-host-cars` |
+| Parity: the world (parity.md, a row each) | 8 The wanted level shown | [parity](parity.md) | `police-partner-stars`, `pair-police-area` | mock, pair | police-partner-stars: pass 11-27 #141; pair-police-area: pass 11-28 #148 | `police-partner-stars`, `pair-police-area` |
+| Parity: the world (parity.md, a row each) | 9 Ambient trains, NCART | [parity](parity.md) | `metro` | mock | pass 11-22 | `metro` |
+| Parity: the world (parity.md, a row each) | 10 Gangs, quest NPCs, crowds | [parity](parity.md) | `regions-meet`, `pair-combat-target` | mock, pair | regions-meet: pass 11-22; pair-combat-target: run, no verdict 11-28 #174 | `regions-meet` |
+| Parity: the world (parity.md, a row each) | 11 Doors, gates, automatic doors | [parity](parity.md) | `pair-devices-door`, `pair-devices-autodoor` | pair | pair-devices-door: pass 11-28 #148; pair-devices-autodoor: fail 11-28 #153 | `pair-devices-door` |
+| Parity: the world (parity.md, a row each) | 12 Elevators | [parity](parity.md) | `pair-devices-lift` | pair | pass 11-28 #148 | `pair-devices-lift` |
+| Parity: the world (parity.md, a row each) | 13 Cameras, turrets | [parity](parity.md) | `pair-devices-camera`, `pair-turret` | pair | pair-devices-camera: pass 11-28 #148; pair-turret: pass 11-28 #153 | `pair-devices-camera`, `pair-turret` |
+| Parity: the world (parity.md, a row each) | 14 Barrels, mines | [parity](parity.md) | `pair-devices-barrel`, `pair-devices-mine` | pair | pair-devices-barrel: pass 11-28 #153; pair-devices-mine: fail 11-28 #153 | `pair-devices-barrel` |
+| Parity: the world (parity.md, a row each) | 15 Explosions and fires | [parity](parity.md) | `pair-devices-barrel`, `proof-wreck` | pair | pair-devices-barrel: pass 11-28 #153; proof-wreck: not run | `pair-devices-barrel` |
+| Parity: the world (parity.md, a row each) | 16 Glass, signs | [parity](parity.md) | `pair-glass` | pair | pass 11-28 #148 | `pair-glass` |
+| Parity: the world (parity.md, a row each) | 17 Lightning, rain's build-up, puddles | [parity](parity.md) | `pair-world` | pair | not run (lightning strikes are each game's (not readable)) | – |
+| Parity: the world (parity.md, a row each) | 18 Time of day | [parity](parity.md) | `pair-world` | pair | not run | – |
+| Parity: the world (parity.md, a row each) | 19 Weather | [parity](parity.md) | `pair-world` | pair | not run | – |
+| Parity: the world (parity.md, a row each) | 20 NCPD activities | [parity](parity.md) | `openworld-guest`, `openworld-host` | mock | openworld-guest: fail 11-28 #146; openworld-host: pass 11-28 #146 | `openworld-host` |
+| Parity: the world (parity.md, a row each) | 21 Radio in a car | [parity](parity.md) | `radio` | mock | pass 11-22 | `radio` |
+| Parity: the world (parity.md, a row each) | 22 Billboards, holograms | [parity](parity.md) | uncovered | – | blocked: as vending machines | – |
+| Parity: the world (parity.md, a row each) | 23 Screens, TVs, radios in rooms | [parity](parity.md) | `pair-devices-media` | pair | pass 11-28 #148 | `pair-devices-media` |
+| Parity: the world (parity.md, a row each) | 24 Wildlife: the cat | [parity](parity.md) | uncovered | – | blocked: no fixture with the apartment's cat | – |
+| Parity: the world (parity.md, a row each) | 25 Vending machines, ATMs | [parity](parity.md) | uncovered | – | blocked: as above | – |
+| Parity: the world (parity.md, a row each) | 26 Quest objects, scene props, interiors | [parity](parity.md) | `prefabs-guest`, `interact-guest-pickup` | mock | prefabs-guest: pass 11-22; interact-guest-pickup: pass 11-28 #153 | `prefabs-guest`, `interact-guest-pickup` |
+| Parity: the world (parity.md, a row each) | 27 Loot glow, containers | [parity](parity.md) | `loot-corpse` | mock | pass 11-22 | `loot-corpse` |
+| Parity: the world (parity.md, a row each) | 28 Vendors' stock | [parity](parity.md) | `vendor-guest` | mock | pass 11-22 | `vendor-guest` |
+| Parity: the world (parity.md, a row each) | 29 Apartments | [parity](parity.md) | `apartment-tour` | mock | not run | – |
+| Parity: the world (parity.md, a row each) | 30 Fans, signs, idle loops | [parity](parity.md) | uncovered | – | each game's own (not readable) | – |
+| Parity: the mod (parity.md, a row each) | 1 Scenes, spectating | [parity](parity.md) | `spectate-guest`, `scene-replay`, `pair-scene-look` | mock, pair | spectate-guest: pass 11-22; scene-replay: pass 11-22; pair-scene-look: run, no verdict 11-28 #174 | `spectate-guest`, `scene-replay` |
+| Parity: the mod (parity.md, a row each) | 2 Riding along, no free seat | [parity](parity.md) | `scene-ride-full`, `scene-ride-follow` | mock | pass 11-27 #135 | `scene-ride-full`, `scene-ride-follow` |
+| Parity: the mod (parity.md, a row each) | 3 Dialogue choices | [parity](parity.md) | `dialogue-marks-guest`, `dialogue-marks-host` | mock | pass 11-22 | `dialogue-marks-guest`, `dialogue-marks-host` |
+| Parity: the mod (parity.md, a row each) | 4 Down and revive | [parity](parity.md) | `revive-game`, `prompts-revive` | mock | revive-game: pass 11-28 #133; prompts-revive: pass 11-22 | `revive-game`, `prompts-revive` |
+| Parity: the mod (parity.md, a row each) | 5 Joining, arrival | [parity](parity.md) | `coop-arrive`, `arrival-fade` | mock | coop-arrive: pass 11-22; arrival-fade: pass 11-27 #136 | `coop-arrive`, `arrival-fade` |
+| Parity: the mod (parity.md, a row each) | 6 Party HUD, nameplates | [parity](parity.md) | `presence-hud`, `nameplate-projection` | mock | pass 11-22 | `presence-hud`, `nameplate-projection` |
+| Parity: the mod (parity.md, a row each) | 7 Hits on puppets and proxies | [parity](parity.md) | `npcs-hit`, `presence-reactions`, `presence-reactions-host`, `presence-hit-taken` | mock | npcs-hit: pass 11-27 #141; presence-reactions: pass 11-22; presence-reactions-host: pass 11-22; presence-hit-taken: pass 11-22 | `npcs-hit`, `presence-reactions`, `presence-reactions-host`, `presence-hit-taken` |
+| Parity: the mod (parity.md, a row each) | 8 Trade | [parity](parity.md) | `trade-peer`, `prompts-game` | mock | pass 11-22 | `trade-peer`, `prompts-game` |
+| Parity: the mod (parity.md, a row each) | 9 Phone, holocalls | [parity](parity.md) | `phone-holocall-ring`, `phone-holocall-call` | mock | pass 11-28 #159 | `phone-holocall-ring`, `phone-holocall-call` |
+| Parity: the mod (parity.md, a row each) | 10 Regroup, fast travel together | [parity](parity.md) | `travel`, `regroup` | mock | fail 11-27 #139 | – |
+| Parity: the mod (parity.md, a row each) | 11 Vendors | [parity](parity.md) | `vendor-guest` | mock | pass 11-22 | `vendor-guest` |
+| Parity: the mod (parity.md, a row each) | 12 Notices, degraded | [parity](parity.md) | `notices-news` | mock | pass 11-27 #137 | `notices-news` |
+| Parity: the mod (parity.md, a row each) | 13 Police | [parity](parity.md) | `police-host-cars` | mock | pass 11-22 | `police-host-cars` |
+| Parity: the mod (parity.md, a row each) | 14 Stealth, takedowns | [parity](parity.md) | `stealth-guest`, `takedowns-host` | mock | stealth-guest: pass 11-27 #141; takedowns-host: pass 11-22 | `stealth-guest`, `takedowns-host` |
+| Parity: the mod (parity.md, a row each) | 15 Quickhacks, devices | [parity](parity.md) | `hacks-upload`, `devices-camera` | mock | pass 11-22 | `hacks-upload`, `devices-camera` |
+| Parity: the mod (parity.md, a row each) | 16 Story sync, gates | [parity](parity.md) | `story-guest`, `gates-guest` | mock | pass 11-22 | `story-guest`, `gates-guest` |
+| Parity: the mod (parity.md, a row each) | 17 Saves on leave | [parity](parity.md) | `saves-leave`, `exit-guest` | mock | pass 11-22 | `saves-leave`, `exit-guest` |
+| Parity: the mod (parity.md, a row each) | 18 Loot | [parity](parity.md) | `loot-corpse`, `loot-quest` | mock | pass 11-22 | `loot-corpse`, `loot-quest` |
+| Parity: the mod (parity.md, a row each) | 19 Apartments | [parity](parity.md) | `apartment-bed` | mock | not run | – |
+| Parity: the mod (parity.md, a row each) | 20 Co-op menus | [parity](parity.md) | `coop` | mock | pass 11-22 | `coop` |
