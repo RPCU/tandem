@@ -21,6 +21,17 @@ public class TandemQueuedHit {
   public let intensity: Int32;
   public let part: Int32;
   public let by: String;
+  // The component's own pacing would let this hit pass (its hit timer
+  // closed when it was queued): no reaction, as for any NPC hit so soon.
+  public let paced: Bool;
+}
+
+// Whether the hit reaction component would react to a hit now: its own
+// pacing (a reaction's minimum duration, 0.09 s between hits), which lets
+// a hit within it pass with no reaction (final.reds 185129).
+@addMethod(HitReactionComponent)
+public final func TandemHitTimerOpen() -> Bool {
+  return this.GetHitTimerAvailability();
 }
 
 public class TandemHitsTaken {
@@ -326,6 +337,7 @@ public class TandemHitsTaken {
     queued.player = hit.player;
     queued.due = this.m_now + 0.15;
     queued.stamp = IsDefined(component) ? component.GetLastHitTimeStamp() : -1.0;
+    queued.paced = IsDefined(component) && !component.TandemHitTimerOpen();
     queued.direction = direction;
     queued.intensity = intensity;
     queued.part = part;
@@ -363,6 +375,12 @@ public class TandemHitsTaken {
       this.m_byTwitch += 1;
       TandemNative.LogDebug(s"hit taken: player \(queued.player)'s puppet twitches (direction \(data.hitDirection), part \(data.hitBodyPart)): the game's pipeline chose reaction \(data.hitType), an AI task a puppet does not run; by \(queued.by)");
       TandemDegraded.Fallback("hit shown by twitch", s"player \(queued.player)'s puppet: the game's pipeline chose reaction \(data.hitType), an AI task a puppet does not run");
+      return;
+    }
+    if queued.paced {
+      // The game's own pacing: no reaction, as an NPC hit within it shows
+      // none (the flinch over the streamed pose is drawn already).
+      TandemNative.LogDebug(s"hit taken: player \(queued.player)'s puppet: no reaction, within the game's own pacing of hits; by \(queued.by)");
       return;
     }
     TandemReactionsSync.Twitch(body, queued.direction, queued.intensity, queued.part);
