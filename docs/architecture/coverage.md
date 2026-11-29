@@ -24,9 +24,9 @@ scenario that does not exist, a scenario covers no row, a row's Kind is not
 its scenarios' kinds, or its Regression is not exactly its scenarios
 marked `# regression`.
 
-**Counts** (2026-11-29): 299 features, 279 covered, 20 uncovered (each
+**Counts** (2026-11-29): 300 features, 280 covered, 20 uncovered (each
 blocked, the row says by what); 190 whose every scenario passed in game,
-219 with at least one, 214 with one in the regression set. 317 scenarios,
+219 with at least one, 214 with one in the regression set. 318 scenarios,
 229 passed in game, 224 in the regression set.
 
 ## The regression set
@@ -241,6 +241,7 @@ V's plus 5, the plain mean with the gap off).
 | Devices, glass, props | Vending machines, ATMs, billboards: on, off, broken | [devices](devices.md) | uncovered | – | blocked: no device kind for them in `device near` | – |
 | Devices, glass, props | A guest's world put back as it was when it leaves | [devices](devices.md) | `devices-guest` | mock | pass 11-22 | `devices-guest` |
 | Devices, glass, props | Physics props: the area owner's motion and rest | [props](props.md) | `props-host`, `props-guest`, `props-latecomer` | mock | fail 11-28 #149 | – |
+| Devices, glass, props | Street clutter (world nodes, not shared): what lies differently after a car, a V, a blast | [props](props.md) | `pair-clutter` | pair | not run (a measurement, by hand) | – |
 | Remote views | A camera taken: the bubble on the view, the partner's copy turns | [remote-views](remote-views.md) | `pair-remote-camera` | pair | not run | – |
 | Remote views | A turret taken: the copy follows, one player's hands | [remote-views](remote-views.md) | `pair-remote-turret` | pair | not run | – |
 | Remote views | A sniper nest taken | [remote-views](remote-views.md) | `pair-remote-nest` | pair | not run | – |
@@ -327,7 +328,7 @@ V's plus 5, the plain mean with the gap off).
 | Parity: the world (parity.md, a row each) | 1 NPC voices | [parity](parity.md) | `presence-npc-voices`, `presence-npc-voices-host` | mock | presence-npc-voices: fail 11-28 #152; presence-npc-voices-host: pass 11-28 #152 | `presence-npc-voices-host` |
 | Parity: the world (parity.md, a row each) | 2 Traffic, parked cars, lights | [parity](parity.md) | `traffic-guest`, `traffic-host`, `proof-seated` | mock, pair | traffic-guest: pass 11-22; traffic-host: pass 11-27 #141; proof-seated: not run | `traffic-guest`, `traffic-host` |
 | Parity: the world (parity.md, a row each) | 3 Corpses where they lie | [parity](parity.md) | `pair-corpse-pose` | pair | pass 11-28 #148 | `pair-corpse-pose` |
-| Parity: the world (parity.md, a row each) | 4 Physics props | [parity](parity.md) | `props-host`, `props-guest`, `props-latecomer` | mock | fail 11-28 #149 | – |
+| Parity: the world (parity.md, a row each) | 4 Physics props | [parity](parity.md) | `props-host`, `props-guest`, `props-latecomer`, `pair-clutter` | mock, pair | props-host: fail 11-28 #149; props-guest: fail 11-28 #149; props-latecomer: fail 11-28 #149; pair-clutter: not run | – |
 | Parity: the world (parity.md, a row each) | 5 A player's summoned car | [parity](parity.md) | `garage-summon`, `garage-summon-host`, `garage-summon-other` | mock | garage-summon: pass 11-28 #144; garage-summon-host: fail 11-28 #144; garage-summon-other: fail 11-28 #154 | `garage-summon` |
 | Parity: the world (parity.md, a row each) | 6 Decals | [parity](parity.md) | uncovered | – | not readable (parity.md) | – |
 | Parity: the world (parity.md, a row each) | 7 Police units, cars, AVs | [parity](parity.md) | `pair-police`, `police-host-cars` | mock, pair | pair-police: pass 11-28 #148; police-host-cars: pass 11-22 | `pair-police`, `police-host-cars` |
