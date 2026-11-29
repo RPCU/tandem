@@ -139,6 +139,17 @@ public native class TandemTrafficRules extends IScriptable {
   public static native func MayAnnounce(owns: Bool, racer: Bool, held: Bool, away: Bool, known: Bool) -> Bool
   public static native func Waits(racer: Bool, waiting: Bool, nearest: Float, waitingNear: Float) -> Bool
   public static native func Swaps(waitingNear: Float, farNear: Float) -> Bool
+  // A round's share. OursStep: 0 dropped, 1 shared, 2 shared and near a V.
+  // PlaceStep: 0 out of reach, 1 announced, 2 waiting for a place.
+  public static native func Afoot(mounted: Bool, hidden: Bool) -> Bool
+  public static native func LeavesOneSided(body: Bool, away: Bool, owns: Bool, seated: Bool, taken: Bool, flags: Int32) -> Bool
+  public static native func OursStep(body: Bool, away: Bool, taken: Bool, nearest: Float, reach: Float) -> Int32
+  public static native func HoldAsked(away: Bool, known: Bool, remote: Bool) -> Bool
+  public static native func RacerOurs(held: Bool, away: Bool, racing: Bool, remote: Bool) -> Bool
+  public static native func PlaceStep(distance: Float, racer: Bool, count: Int32, waiting: Bool, waitingNear: Float) -> Int32
+  public static native func Swappable(mine: Bool, seen: Bool) -> Bool
+  public static native func Farther(racer: Bool, nearest: Float, farNear: Float) -> Bool
+  public static native func KeptShared(mine: Bool, seen: Bool) -> Bool
   // A crowd car stopping for a V on foot. YieldStep: 0 keep, 1 blocked, 2
   // its lane clear (timed), 3 drive on.
   public static native func YieldLooks(afoot: Int32, flags: Int32, crowd: Bool) -> Bool
@@ -151,9 +162,18 @@ public native class TandemTrafficRules extends IScriptable {
   public static native func Rebuilt(rebuiltAt: Float, now: Float) -> Bool
   public static native func MissingDue(since: Float, now: Float) -> Bool
   public static native func ProxyChecked(mine: Bool, claimed: Bool, own: Bool, body: Bool) -> Bool
+  // GoneStep: 0 its body there, 1 being spawned, 2 gone from now, 3 gone a
+  // while.
+  public static native func GoneStep(body: Bool, spawning: Bool, goneSince: Float) -> Int32
+  public static native func StillMissing(listed: Bool, found: Bool) -> Bool
   public static native func RespawnWait(tries: Int32) -> Float
   public static native func RespawnDue(asked: Bool, goneSince: Float, wait: Float, now: Float) -> Bool
   public static native func RespawnSaid(first: Bool, rebuilt: Bool, tries: Int32) -> Int32
+  // One of ours removed (overlap_despawn = remove): asked, timed, never
+  // with a player seated.
+  public static native func RemoveAsked(removeMode: Bool, playerMounted: Bool) -> Bool
+  public static native func RemoveTimed(density: Float, removedAt: Float, now: Float) -> Bool
+  public static native func SeatsPlayer(isPlayer: Bool, puppetOf: Uint32) -> Bool
   public static native func Orphaned(mine: Bool, listed: Bool, claimed: Bool, runBy: Uint32, you: Uint32) -> Bool
   // A proxy as its owner says. WreckStep: 0 keep, 1 put a wreck there, 2
   // blow it up, 3 show its health. Lamps: 2 lit, 1 dark.
