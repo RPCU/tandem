@@ -629,7 +629,9 @@ openworld.hpp`, `engine/mappins.cpp`, the freeze's activity class in
     calls `IsNcpdScanner`) belong to **the world whose game leads where the
     players stand** (`regions.md` §9): the host's while a guest is grouped
     with it (`TandemRegions.Leader()` is not the guest; the story's own
-    `quest apart` test switch counts too), a guest's own apart or leading.
+    `quest apart` test switch counts too), a guest's own apart or leading
+    (`openworld::LeadOf`, `TandemStory.ActivitiesLead`; the credit below:
+    `openworld::Credited`, `OwnState`; tested in `tests/openworld_test.cpp`).
     One owner, as the quests: the host's game runs the activity, its scene
     and its NPCs (shared as proxies, `regions.md`), and decides when it is
     done; a grouped guest's game neither starts nor finishes one.

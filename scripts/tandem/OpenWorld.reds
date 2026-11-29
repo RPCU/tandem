@@ -82,9 +82,11 @@ public class TandemOpenWorld {
       return;
     }
     // Whose world leads where we stand: the host's while grouped with it
-    // (regions.md §9: the group's leader), ours apart or leading.
+    // (regions.md §9: the group's leader), ours apart or leading
+    // (openworld::LeadOf).
     let leader = TandemRegions.Leader();
-    let waiting = grouped && leader != this.m_story.You();
+    let lead = TandemStory.ActivitiesLead(grouped, leader, this.m_story.You(), this.m_story.HostPlayer());
+    let waiting = lead > 0;
     TandemStory.ActivitiesGrouped(waiting);
     if NotEquals(waiting, this.m_waiting) || !this.m_toldWaiting {
       this.m_waiting = waiting;
@@ -94,7 +96,7 @@ public class TandemOpenWorld {
     // The pins show the host's world only while it is the one that leads
     // (a third player holding its region leads a world we have no word of:
     // ours stay ours).
-    let mirrored = waiting && leader == this.m_story.HostPlayer();
+    let mirrored = lead == 2;
     // Pins we just put back stay our own while ours lead (the host's
     // again once it leads: the steps below).
     if mirrored {
@@ -239,33 +241,24 @@ public class TandemOpenWorld {
       return;
     }
     let distance = this.m_story.DistanceToHost();
-    let near = mirrored && distance >= 0.0 && distance <= 150.0;
+    let near = TandemStory.ActivityCredited(mirrored, distance);
     for marker in added {
       if !near {
         TandemNative.Log(s"openworld: the host's world finished activity \(marker), we were not with it (\(distance) m)");
       } else {
         // Our own state of it: 3 done in our world, else 1 not started.
-        let own = this.OwnDone(marker) ? 3 : 1;
-        this.m_story.NoteActivity(marker, own);
+        this.m_story.NoteActivity(marker, TandemStory.ActivityOwnState(marker, this.PhaseOf(marker)));
       }
     }
     // The pins may have come or gone with it.
     this.m_lastScan = -100.0;
   }
 
-  // Our own world has it done: the phase we kept of a pin we set, else the
-  // pin's own (CompletedPhase 0).
-  private func OwnDone(marker: Uint32) -> Bool {
-    let kept = TandemStory.ActivityOwnPhase(marker);
-    if kept >= 0 {
-      return kept == 0;
-    }
+  // A scanned pin's phase now (-1: not on our map).
+  private func PhaseOf(marker: Uint32) -> Int32 {
     let i = ArrayFindFirst(this.m_markers, marker);
-    if i < 0 {
-      return false;
-    }
-    let mappin = this.m_pins[i];
-    return IsDefined(mappin) && EnumInt(mappin.GetPhase()) == 0;
+    let mappin: ref<IMappin> = i >= 0 ? this.m_pins[i] : null;
+    return IsDefined(mappin) ? EnumInt(mappin.GetPhase()) : -1;
   }
 
   // The host's set changed (Story.reds, event 47): looked at next check.

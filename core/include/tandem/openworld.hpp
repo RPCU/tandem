@@ -47,6 +47,23 @@ std::vector<std::uint32_t> DoneOf(std::span<const Seen> ours);
 // it); else our own.
 std::uint8_t Wanted(bool doneThere, std::uint8_t own);
 
+// Whose world leads where a guest stands (regions.md §9, the group's
+// leader): ours apart or leading (Run: our activities run); grouped under
+// another, our activities wait; under the host, our pins show its state too
+// (a third player holding the region leads a world we have no word of).
+enum class Lead : std::uint8_t { Run = 0, Wait = 1, Mirror = 2 };
+Lead LeadOf(bool grouped, std::uint32_t leader, std::uint32_t you, std::uint32_t host);
+
+// An activity the host's world finished is ours too when its pins showed on
+// ours (Mirror) and our V was within story::kNearMetres of the host's (the
+// reward rule; a distance below 0: not known).
+bool Credited(bool mirrored, float distance);
+
+// Our own state of it, for the ledger: 3 done in our world, else 1 not
+// started. `kept`: the phase we kept of a pin we set (-1: not one of ours);
+// else `phase`, the pin's own now (-1: not on our map).
+std::int32_t OwnState(std::int32_t kept, std::int32_t phase);
+
 // A guest's rule. Grouped with the host, each of our activity pins shows the
 // host's state; the ones we changed remember their own phase, and are the
 // only ones we ever put back: when the host's state matches ours again, when

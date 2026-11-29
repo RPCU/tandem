@@ -191,6 +191,13 @@ public native class TandemStory extends IScriptable {
   public static native func ActivitiesLift() -> array<TandemActivityStep>;
   public static native func ActivitiesAdded() -> array<Uint32>;
   public static native func ActivityOwnPhase(marker: Uint32) -> Int32;
+  // The rules (core/openworld.hpp): whose world leads where we stand (0
+  // ours, 1 another's: ours wait, 2 the host's: our pins show it); whether
+  // the host's finished activity is credited to us; our own state of it for
+  // the ledger (3 done here, else 1; `phase`: its pin's now, -1 none).
+  public static native func ActivitiesLead(grouped: Bool, leader: Uint32, you: Uint32, host: Uint32) -> Int32;
+  public static native func ActivityCredited(mirrored: Bool, distance: Float) -> Bool;
+  public static native func ActivityOwnState(marker: Uint32, phase: Int32) -> Int32;
   public static native func SetPoiPhase(mappin: ref<IMappin>, phase: Int32) -> Bool;
   public static native func TrackPin(system: ref<MappinSystem>, id: Uint64) -> Bool;
   public static native func ActivitiesReport() -> String;

@@ -1,9 +1,26 @@
 #include "tandem/openworld.hpp"
 
+#include "tandem/story.hpp"
+
 #include <algorithm>
 #include <iterator>
 
 namespace tandem::openworld {
+Lead LeadOf(bool grouped, std::uint32_t leader, std::uint32_t you, std::uint32_t host) {
+  if (!grouped || leader == you)
+    return Lead::Run;
+  return leader == host ? Lead::Mirror : Lead::Wait;
+}
+
+bool Credited(bool mirrored, float distance) {
+  return mirrored && distance >= 0.f && distance <= story::kNearMetres;
+}
+
+std::int32_t OwnState(std::int32_t kept, std::int32_t phase) {
+  const bool done = kept >= 0 ? kept == kCompleted : phase == kCompleted;
+  return done ? 3 : 1;
+}
+
 std::vector<std::uint32_t> DoneOf(std::span<const Seen> ours) {
   std::vector<std::uint32_t> done;
   for (const auto &seen : ours)
