@@ -72,3 +72,19 @@ TEST_CASE("comms rules: what a link's change says, and when a call ends") {
   CHECK(comms::CallEnds(LinkState::None, LinkState::Offered, true));
   CHECK_FALSE(comms::CallEnds(LinkState::Linked, LinkState::None, false));
 }
+
+TEST_CASE("comms rules: the call view's time, by its mode") {
+  CHECK_FALSE(comms::CallLapsed(2, 30.f, 10.f, false));
+  CHECK(comms::CallLapsed(2, 30.5f, 10.f, false));
+  CHECK_FALSE(comms::CallLapsed(3, 18.f, 10.f, false));
+  CHECK(comms::CallLapsed(3, 18.5f, 10.f, false));
+  CHECK_FALSE(comms::CallLapsed(3, 39.f, 10.f, true));
+  CHECK(comms::CallLapsed(3, 40.5f, 10.f, true));
+  CHECK_FALSE(comms::CallLapsed(4, 12.f, 10.f, false));
+  CHECK(comms::CallLapsed(4, 12.5f, 10.f, false));
+  // A clock gone back (a load): over, whatever the mode.
+  CHECK(comms::CallLapsed(2, 5.f, 10.f, false));
+  CHECK(comms::CallLapsed(3, 5.f, 10.f, true));
+  // Ringing (theirs) has no time of its own.
+  CHECK_FALSE(comms::CallLapsed(1, 100.f, 10.f, false));
+}

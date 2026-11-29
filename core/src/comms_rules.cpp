@@ -54,4 +54,22 @@ LinkNews NewsOf(bool inSession, LinkState now, LinkState before, LinkSetting set
 bool CallEnds(LinkState now, LinkState before, bool justCalled) {
   return now == LinkState::None && !(before == LinkState::Asking && justCalled);
 }
+
+bool CallLapsed(std::int32_t mode, float now, float since, bool choices) {
+  float limit = 0.f;
+  switch (mode) {
+  case 2:
+    limit = kCallUnanswered;
+    break;
+  case 3:
+    limit = choices ? kCallShownChoices : kCallShown;
+    break;
+  case 4:
+    limit = kCallRefusedShown;
+    break;
+  default:
+    return false; // ringing (theirs): no time of its own
+  }
+  return now - since > limit || now < since;
+}
 } // namespace tandem::comms

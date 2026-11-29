@@ -253,6 +253,9 @@ struct TandemCommsRules : Red::IScriptable {
   static bool CallEnds(std::int32_t now, std::int32_t before, bool justCalled) {
     return comms::CallEnds(LinkStateOf(now), LinkStateOf(before), justCalled);
   }
+  static bool CallLapsed(std::int32_t mode, float now, float since, bool choices) {
+    return comms::CallLapsed(mode, now, since, choices);
+  }
 
   RTTI_IMPL_TYPEINFO(TandemCommsRules);
   RTTI_IMPL_ALLOCATOR();
@@ -283,6 +286,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemCommsRules, "TandemCommsRules", {
   RTTI_METHOD(CallNotice);
   RTTI_METHOD(NewsOf);
   RTTI_METHOD(CallEnds);
+  RTTI_METHOD(CallLapsed);
 });
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemCommsNative, "TandemCommsNative", {
