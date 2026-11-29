@@ -166,25 +166,34 @@ public abstract class TandemVRecordTest {
       crafting.QueueRequest(again);
       times += 1;
     }
-    // A scope, installed in the first of the gun's slots that takes it.
+    // A scope, installed in the first of the gun's slots that takes it; when
+    // none takes it (2026-11-29: "fitted no slot" on the Lexington, five runs
+    // of five), the first part our V holds that one of its slots takes.
     let scope = ItemID.FromTDBID(t"Items.w_att_scope_short_01");
     transactions.GiveItem(player, scope, 1);
     let slots: array<TweakDBID>;
     transactions.GetAvailableSlotsOnItem(player, gun, slots);
-    let installed = false;
+    let part = ItemID.None();
+    let partSlot = TDBID.None();
+    let slotNames = "";
     for slot in slots {
-      if !installed {
-        let fits: array<ItemID>;
-        transactions.GetItemsInstallableInSlot(player, gun, slot, fits);
-        for fit in fits {
-          if !installed && ItemID.GetTDBID(fit) == t"Items.w_att_scope_short_01" {
-            let install = new InstallItemPart();
-            install.Set(player, gun, fit, slot);
-            GameInstance.GetScriptableSystemsContainer(game).Get(n"ItemModificationSystem").QueueRequest(install);
-            installed = true;
-          }
+      slotNames += s" \(TandemNames.Of(slot))";
+      let fits: array<ItemID>;
+      transactions.GetItemsInstallableInSlot(player, gun, slot, fits);
+      for fit in fits {
+        let isScope = ItemID.GetTDBID(fit) == t"Items.w_att_scope_short_01";
+        let partIsScope = ItemID.IsValid(part) && ItemID.GetTDBID(part) == t"Items.w_att_scope_short_01";
+        if !partIsScope && (isScope || !ItemID.IsValid(part)) {
+          part = fit;
+          partSlot = slot;
         }
       }
+    }
+    let installed = ItemID.IsValid(part);
+    if installed {
+      let install = new InstallItemPart();
+      install.Set(player, gun, part, partSlot);
+      GameInstance.GetScriptableSystemsContainer(game).Get(n"ItemModificationSystem").QueueRequest(install);
     }
     let equip = new EquipRequest();
     equip.owner = player;
@@ -208,7 +217,13 @@ public abstract class TandemVRecordTest {
       learn.recipe = spec;
       crafting.QueueRequest(learn);
     }
-    TandemNative.Log(s"test vitem: the scope \(installed ? "installed" : "fitted no slot")");
+    if !installed {
+      TandemNative.Log(s"test vitem: the scope fitted no slot, nor any part of ours (the gun's slots:\(slotNames))");
+    } else if ItemID.GetTDBID(part) == t"Items.w_att_scope_short_01" {
+      TandemNative.Log("test vitem: the scope installed");
+    } else {
+      TandemNative.Log(s"test vitem: a part installed (\(TandemNames.Of(ItemID.GetTDBID(part))) in \(TandemNames.Of(partSlot)); the scope fitted no slot)");
+    }
     return s"\(TandemVRecordTest.Number(ItemID.GetTDBID(old))) \(ItemID.GetRngSeed(old)) \(TandemVRecordTest.Number(record)) \(seed) \(TDBID.IsValid(spec) ? TandemVRecordTest.Number(spec) : "none")";
   }
 

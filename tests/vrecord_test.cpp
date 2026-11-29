@@ -78,6 +78,10 @@ TEST_CASE("v record: its file, written and read back; a cut one is none") {
   Record record{.session = 0x1234abcd, .baseline = Base(), .now = Base(), .ledger = {"q 1 a b"}};
   record.now.money = -3; // read as written, sign and all
   record.now.items[{0xFFFFFFFFFFFFFFFFull, 0xFFFFFFFFu}] = 2;
+  // The game's slots are "AREA INDEX", two words (a record of them was
+  // refused after a crash, 2026-11-29: hostworld-crash).
+  record.baseline.loadout["11 0"] = {0x2a2d6e4f8bull, 0x44d8cc83u};
+  record.now.loadout["15 2"] = {0x1dce69a3aaull, 0};
   const auto text = Write(record);
   const auto back = Read(text);
   REQUIRE(back.has_value());
@@ -87,6 +91,11 @@ TEST_CASE("v record: its file, written and read back; a cut one is none") {
   CHECK_FALSE(Read("").has_value());
   CHECK_FALSE(Read("tandem-vrecord 9\nend\n").has_value());
   CHECK_FALSE(Read("tandem-vrecord 1\nbase money x\nend\n").has_value());
+  // A slot line short of its record or seed, or with no slot: refused.
+  CHECK(Read("tandem-vrecord 2\nbase slot 11 0 2a 44\nend\n").has_value());
+  CHECK_FALSE(Read("tandem-vrecord 2\nbase slot 2a 44\nend\n").has_value());
+  CHECK_FALSE(Read("tandem-vrecord 2\nbase slot 11 0 2a 1ffffffff\nend\n").has_value());
+  CHECK_FALSE(Read("tandem-vrecord 2\nbase slot 11 0 2a x\nend\n").has_value());
   record.applied = true;
   CHECK(Read(Write(record))->applied);
 }
