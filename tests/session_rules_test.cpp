@@ -1,0 +1,65 @@
+// The session as our game lives it (core/include/tandem/session_rules.hpp;
+// System.reds asks them through TandemSessionRules).
+
+#include "tandem/session_rules.hpp"
+
+#include <doctest/doctest.h>
+
+using namespace tandem;
+using namespace tandem::sessionrules;
+
+TEST_CASE("session rules: the refusals no retry changes") {
+  CHECK(JoinRefused("refused: another version of tandem"));
+  CHECK(JoinRefused("protocol version 26, ours 27"));
+  CHECK(JoinRefused("the session is full (4 players)"));
+  CHECK(JoinRefused("no session has this join code (wrong, or expired)"));
+  CHECK(JoinRefused("the host is not running Phantom Liberty"));
+  CHECK_FALSE(JoinRefused("no answer from the host"));
+  CHECK_FALSE(JoinRefused("no session has this join code"));
+  CHECK_FALSE(JoinRefused(""));
+}
+
+TEST_CASE("session rules: the join's watch") {
+  // The host: its failure said once.
+  CHECK(WatchJoin(kHost, kFailed, false, false, "port in use", "", 0.f) == kHostFailed);
+  CHECK(WatchJoin(kHost, kFailed, false, true, "port in use", "", 0.f) == 0);
+  CHECK(WatchJoin(kHost, kInSession, false, false, "", "", 100.f) == 0);
+  // Not a join the menu chose, or welcomed: nothing, however long.
+  CHECK(WatchJoin(kGuest, kRetrying, false, false, "no answer", "", 100.f) == 0);
+  CHECK(WatchJoin(kGuest, kInSession, true, false, "", "", 100.f) == 0);
+  CHECK(WatchJoin(0, kRetrying, true, false, "no answer", "", 100.f) == 0);
+  // The plugin gave up.
+  CHECK(WatchJoin(kGuest, kFailed, true, false, "no Phantom Liberty", "", 1.f) == kGiveUp);
+  // A retry said once per reason; a refusal gives up at once.
+  CHECK(WatchJoin(kGuest, kRetrying, true, false, "no answer", "", 1.f) ==
+        (kNoteDetail | kSayRetrying));
+  CHECK(WatchJoin(kGuest, kRetrying, true, false, "no answer", "no answer", 1.f) == 0);
+  CHECK(WatchJoin(kGuest, kRetrying, true, false, "", "", 1.f) == 0);
+  CHECK(WatchJoin(kGuest, kRetrying, true, false, "the session is full", "", 1.f) ==
+        (kNoteDetail | kGiveUp));
+  // A minute of the world's time: given up, a retry said on the same tick.
+  CHECK(WatchJoin(kGuest, 1, true, false, "", "", 60.f) == 0);
+  CHECK(WatchJoin(kGuest, 1, true, false, "", "", 60.5f) == kNoAnswer);
+  CHECK(WatchJoin(kGuest, kRetrying, true, false, "no answer", "", 61.f) ==
+        (kNoteDetail | kSayRetrying | kNoAnswer));
+}
+
+TEST_CASE("session rules: the join code on screen, the relay's problem once") {
+  CHECK(CodeNotice(0, true, "ABC123", "", "", "") == 0);
+  CHECK(CodeNotice(1, false, "ABC123", "", "", "") == 0);
+  CHECK(CodeNotice(1, true, "ABC123", "", "ready", "") == 1);
+  CHECK(CodeNotice(1, true, "ABC123", "ABC123", "ready", "") == 0);
+  CHECK(CodeNotice(1, true, "XYZ789", "ABC123", "ready", "") == 1);
+  CHECK(CodeNotice(1, true, "", "", "", "") == 0);
+  CHECK(CodeNotice(1, true, "", "", "connecting", "") == 0);
+  CHECK(CodeNotice(1, true, "", "", "ready", "") == 0);
+  CHECK(CodeNotice(1, true, "", "", "unreachable", "") == 2);
+  CHECK(CodeNotice(1, true, "", "", "unreachable", "unreachable") == 0);
+}
+
+TEST_CASE("session rules: a player who joins is news after our first 3 s") {
+  CHECK_FALSE(JoinNews(0, 100.f, 0.f));
+  CHECK_FALSE(JoinNews(2, 12.f, 10.f));
+  CHECK_FALSE(JoinNews(2, 13.f, 10.f));
+  CHECK(JoinNews(2, 13.5f, 10.f));
+}
