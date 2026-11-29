@@ -108,6 +108,9 @@ public class TandemHostWorld {
 
   // ---- host ----
 
+  // script logic: engine glue (reads our facts, entries and world state a
+  // chunk a tick, and says them on core's word: hostworld::Reader and
+  // NodesMessage decide what changed).
   private func HostTick(now: Float) -> Void {
     let quests = GameInstance.GetQuestsSystem(this.m_game);
     let facts = TandemWorldOverlay.FactCount();
@@ -239,6 +242,9 @@ public class TandemHostWorld {
   }
 
   // `index`: a node (below `nodes`), else a variant.
+  // script logic: engine glue (what to set is core's, WantNode and
+  // WantVariant; the rest guards the engine call: our pace, a ref that names
+  // nothing here, the world using it near us).
   private func ApplyNode(world: ref<WorldStateSystem>, index: Int32, nodes: Int32) -> Void {
     if ArrayContains(this.m_nodeRefused, index) || this.m_now < this.m_nextNode {
       return;
@@ -526,6 +532,8 @@ public class TandemHostWorld {
   // tools/game.sh cmd story world nodes: the world nodes' and variants' state.
   // With the host's word: how many still differ from it now (read afresh),
   // and how many of those are near us (waiting) or not in our world.
+  // script logic: a test command's report (counts what core's WantNode and
+  // WantVariant still ask, and why each waits).
   public func ReportNodes() -> Void {
     let differ = 0;
     let near = 0;
