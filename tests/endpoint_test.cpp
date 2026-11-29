@@ -373,6 +373,16 @@ TEST_CASE("quickhacks: uploads to the host, states to all, NPC hacks and car hac
   CHECK(statusB == 1);
   CHECK(hackA == 0);
   CHECK(hackB == 1);
+  // An effect of a player no longer in the session ends as nobody's (a
+  // game that joined since never heard of that player).
+  host->SendNpcStatus({.npc = 7, .player = 9, .effect = 0x67});
+  std::vector<proto::PlayerId> named;
+  PumpFor({host.get(), a.get(), b.get()}, 300ms, [&](std::size_t, const auto &events) {
+    for (const auto &event : events)
+      if (const auto *s = std::get_if<events::HostNpcStatus>(&event); s && s->status.effect == 0x67)
+        named.push_back(s->status.player);
+  });
+  CHECK(named == std::vector<proto::PlayerId>(2, proto::kNoPlayer));
 
   // a hacks the car b drives: it goes through the host to b, in a's name;
   // and one the host drives stays on the host.

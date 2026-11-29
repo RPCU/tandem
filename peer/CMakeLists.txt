@@ -12,6 +12,7 @@ add_library(tandem_sim STATIC
   sim/src/story.cpp
   sim/src/social.cpp
   sim/src/streets.cpp
+  sim/src/talk.cpp
   sim/src/game.cpp
   sim/src/looks.cpp)
 target_include_directories(tandem_sim PUBLIC sim/include)

@@ -3033,7 +3033,13 @@ void Endpoint::SendNpcStatus(const proto::NpcStatus &status) {
   Record(status);
   if (!IsJoined() || m_ended || !SpeaksFor(status.npc))
     return;
-  SayNpc(status);
+  // An effect of a player who left is nobody's now (as a leaver's bags): a
+  // game that came since never heard of that player (sim-fuzz, a chaos
+  // guest back under another id, ids.unknown-player).
+  auto said = status;
+  if (said.player != proto::kNoPlayer && !m_players.contains(said.player))
+    said.player = proto::kNoPlayer;
+  SayNpc(said);
 }
 
 void Endpoint::SendPlayerHack(const proto::PlayerHack &hack) {

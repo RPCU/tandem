@@ -693,7 +693,8 @@ void Social::Saw(const Outbox &written, std::uint64_t nowUs, const Scene &scene,
       nowUs >= m_nextKnifeUs) {
     m_nextKnifeUs = nowUs + Seconds(8.f, 20.f);
     for (const auto &[id, npc] : scene.npcs) {
-      if (!npc.live || Distance(npc.position, self.position) > 25.f)
+      if (!npc.live || Distance(npc.position, self.position) > 25.f ||
+          std::abs(npc.position.z - self.position.z) > 10.f)
         continue;
       Flight flight{.id = ++m_throws,
                     .kind = p::ThrowKind::Knife,

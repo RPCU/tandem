@@ -157,6 +157,48 @@ TEST_CASE("sim: a guest's world runs NPCs of its own range") {
   }
 }
 
+// Listen in (scene-replay.md §14): a minor conversation with an NPC beside
+// our V is said as the plugin's stage says it (its scene, its lines by the
+// NPC or our V, its actors' bodies), and ended; a romance says nothing.
+TEST_CASE("sim: a V's conversations, said or private") {
+  sim::Coverage coverage;
+  sim::Talk talk({.pace = 4.f}, sim::Random(3), &coverage);
+  sim::Scene scene;
+  scene.self = 2;
+  scene.npcs[7] = {.id = 7, .position = {2.f, 0.f, 0.f}};
+  sim::SeenPlayer self{.id = 2, .heard = true};
+  int scenes = 0, lines = 0, poses = 0, ends = 0, privates = 0;
+  for (std::uint64_t t = 0; t < 600 * kSecond; t += 50'000) {
+    sim::Outbox out;
+    const bool before = talk.Private();
+    talk.Tick(kSecond + t, t, scene, self, true, out);
+    privates += talk.Private() && !before ? 1 : 0;
+    for (const auto &outgoing : out) {
+      if (const auto *said = std::get_if<proto::ListenScene>(&outgoing.message)) {
+        CHECK_FALSE(talk.Private());
+        if (said->scene == 0)
+          ++ends;
+        else {
+          ++scenes;
+          REQUIRE(said->actors.size() == 1);
+          CHECK(said->actors.front().npc == 7);
+        }
+      } else if (const auto *line = std::get_if<proto::ListenLine>(&outgoing.message)) {
+        ++lines;
+        CHECK((line->speaker == 7) != (line->speakerPlayer == 2));
+      } else if (std::holds_alternative<proto::ActorPose>(outgoing.message)) {
+        ++poses;
+      }
+    }
+  }
+  CHECK(scenes > 0);
+  CHECK(lines > 0);
+  CHECK(poses > 0);
+  CHECK(ends > 0);
+  CHECK(privates > 0);
+  CHECK(coverage.Hits("listen.private") > 0);
+}
+
 TEST_CASE("sim: the story waits for a guest's answer") {
   sim::Coverage coverage;
   std::string error;

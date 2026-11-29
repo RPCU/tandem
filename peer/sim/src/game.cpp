@@ -41,7 +41,8 @@ Game::Game(GameOptions options, Coverage &coverage)
           m_persona,
           {.host = m_options.host, .pace = m_options.pace, .car = TweakDBID(SimV::Config{}.car)},
           m_random.Fork(), &coverage),
-      m_streets(m_random.Fork(), &coverage) {
+      m_streets(m_random.Fork(), &coverage),
+      m_talk({.pace = m_options.pace}, m_random.Fork(), &coverage) {
   if (m_options.name.empty())
     m_options.name = std::format("{}-{}", m_persona.name, m_options.seed);
   std::string motionLog;
@@ -221,6 +222,7 @@ void Game::Drop(bool goodbye, const std::string &reason, std::uint64_t nowUs) {
   m_v.Rejoined(nowUs);
   m_social.Rejoined();
   m_streets.Rejoined();
+  m_talk.Rejoined();
 }
 
 void Game::Stop(const std::string &reason) {
@@ -594,6 +596,7 @@ void Game::Step(std::chrono::milliseconds wait) {
     m_v.On(event, nowUs, m_scene, out);
     m_social.On(event, nowUs, m_scene, m_v, out);
     m_streets.On(event, nowUs, *m_endpoint, out);
+    m_talk.On(event);
     ended = ended || std::holds_alternative<events::Ended>(event);
   }
   if (ended) {
@@ -659,6 +662,15 @@ void Game::Step(std::chrono::milliseconds wait) {
     if (m_world && m_v.Rebuilt())
       m_world->Rebuild(nowUs, out);
     m_social.Tick(nowUs, m_scene, m_v, out);
+    // A minor conversation now and then (scene-replay.md §14): on foot, up,
+    // in the city, no story scene of ours on.
+    {
+      const auto &self = m_v.Self();
+      const bool free = self.life == p::Life::Up && self.place == p::Place::City &&
+                        self.seat.vehicle == 0 && self.transit == p::TransitKind::None &&
+                        !self.paused && !(m_story && m_story->Play() != 0);
+      m_talk.Tick(nowUs, m_endpoint->HostNowUs(), m_scene, self, free, out);
+    }
     Outbox seen;
     m_social.Saw(out, nowUs, m_scene, m_v, seen);
     out.insert(out.end(), std::make_move_iterator(seen.begin()),
@@ -742,8 +754,13 @@ namespace {
 // for a while first (a word in flight, a resync's round).
 class PairCheck {
 public:
-  explicit PairCheck(float pace)
-      : m_graceUs(static_cast<std::uint64_t>(8'000'000 / std::max(pace, 1.f)) + 4'000'000) {}
+  PairCheck(float pace, Coverage &coverage)
+      : m_graceUs(static_cast<std::uint64_t>(8'000'000 / std::max(pace, 1.f)) + 4'000'000),
+        m_coverage(coverage) {
+    for (const char *feature :
+         {"listen.came-mid", "listen.walked-off", "listen.from-start", "listen.private-near"})
+      m_coverage.Declare(feature);
+  }
 
   void Tick(const Game &host, const Game &guest, std::uint64_t nowUs) {
     if (nowUs < m_nextUs)
@@ -989,6 +1006,75 @@ public:
       m_detail["the NPC domain the guest shows"] = apart;
       Expect("the NPC domain the guest shows", apart.empty(), nowUs);
     }
+    // Listen in (scene-replay.md §14): what each listener holds of the
+    // other's conversation is what its owner says, while the host counts it
+    // in the audience, and nothing otherwise; nothing ever of a romance.
+    // Linked and within 30 m of its staging it is in the audience; past
+    // 60 m beyond its radius it is not.
+    for (const auto &[owner, listener] : {std::pair{&host, &guest}, std::pair{&guest, &host}}) {
+      const auto *o = owner->Wire();
+      const auto *l = listener->Wire();
+      const auto ownerId = o->You(), listenerId = l->You();
+      const auto &talk = owner->Talker();
+      const auto said = talk.Said();
+      const auto heard = l->ListenHeard().find(ownerId);
+      const bool holds = heard != l->ListenHeard().end();
+      const bool audience = h->ListenAudience().Of(ownerId).contains(listenerId);
+      const auto what =
+          std::format("what the {} holds of the {}'s conversation",
+                      listener == &host ? "host" : "guest", owner == &host ? "host" : "guest");
+      std::string apart;
+      if (talk.Private() && holds)
+        apart = "a romance heard";
+      else if (!said && holds)
+        apart = std::format("play {} heard, none on", heard->second.play);
+      else if (said && audience && !holds)
+        apart = std::format("play {} not heard, in its audience", said->play);
+      else if (said && !audience && holds)
+        apart = std::format("play {} heard, not in its audience", said->play);
+      else if (said && holds) {
+        // Its cast as the listener shows it (the host names only those).
+        std::vector<p::NpcId> cast, got;
+        for (const auto &actor : said->actors)
+          if (l->OwnsNpc(actor.npc) || l->ProxiedNpcs().contains(actor.npc))
+            cast.push_back(actor.npc);
+        for (const auto &actor : heard->second.actors)
+          got.push_back(actor.npc);
+        std::ranges::sort(cast);
+        std::ranges::sort(got);
+        if (heard->second.play != said->play || heard->second.scene != said->scene ||
+            heard->second.flags != said->flags)
+          apart = std::format("play {} heard as play {}", said->play, heard->second.play);
+        else if (cast != got)
+          apart =
+              std::format("play {}'s cast {} of {} actor(s)", said->play, got.size(), cast.size());
+      }
+      const auto &ownerV = owner->V().Self();
+      const auto &listenerV = listener->V().Self();
+      if (said && apart.empty()) {
+        const float metres = Distance(listenerV.position, said->anchor);
+        const bool linked = h->Links().Linked(ownerId, listenerId);
+        if (linked && metres < 30.f && !audience)
+          apart = std::format("play {} not reaching a linked V {:.0f} m away", said->play, metres);
+        if (metres > listen::kLeaveMetres + said->radius + 10.f && audience)
+          apart = std::format("play {} reaching a V {:.0f} m away", said->play, metres);
+      }
+      if (talk.Private() && Distance(listenerV.position, ownerV.position) < listen::kSubtitleMetres)
+        m_coverage.Hit("listen.private-near");
+      m_detail[what] = apart;
+      Expect(what, apart.empty(), nowUs);
+      // Coverage: heard from its start, joined mid-scene, walked off.
+      auto &seen = m_listens[ownerId];
+      if (!said || seen.play != said->play)
+        seen = {.play = said ? said->play : 0, .startUs = nowUs};
+      if (said && holds && !seen.held) {
+        seen.held = true;
+        m_coverage.Hit(nowUs - seen.startUs > 3'000'000 ? "listen.came-mid" : "listen.from-start");
+      } else if (said && !holds && seen.held && !audience) {
+        seen.held = false;
+        m_coverage.Hit("listen.walked-off");
+      }
+    }
     npcs("the NPCs' levels", [](const Endpoint &e) -> auto & { return e.NpcLevels(); });
     npcs("the NPCs' scales", [](const Endpoint &e) -> auto & { return e.NpcScales(); });
     npcs("the placed NPCs", [](const Endpoint &e) -> auto & { return e.PlacedNpcs(); });
@@ -1013,6 +1099,13 @@ private:
   }
 
   std::uint64_t m_graceUs, m_nextUs{}, m_joinedUs{};
+  Coverage &m_coverage;
+  struct Listening {
+    std::uint32_t play{};
+    std::uint64_t startUs{};
+    bool held{};
+  };
+  std::map<p::PlayerId, Listening> m_listens; // by the scene's owner
   std::map<std::string, std::uint64_t> m_since;
   std::set<std::string> m_told;
   std::vector<std::string> m_findings;
@@ -1060,7 +1153,7 @@ PairResult RunPair(const PairOptions &options, Coverage &coverage) {
   }
   const auto end =
       std::chrono::steady_clock::now() + std::chrono::duration<double>(options.seconds);
-  PairCheck check(options.pace);
+  PairCheck check(options.pace, coverage);
   while (std::chrono::steady_clock::now() < end && !g_stop) {
     host.Step(1ms);
     guest.Step(1ms);

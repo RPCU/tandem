@@ -805,7 +805,10 @@ void HostWorld::Think(SimNpc &npc, float dt, std::uint64_t nowUs, const Scene &s
     npc.yaw = YawTo(npc.position, to);
     const float step = std::min(speed * npc.factor * dt, distance);
     npc.position = npc.position + (to - npc.position) * (step / distance);
-    npc.position.z = to.z;
+    // On the target's floor when it stands near ours (a V far below, sent
+    // by a scripted kill, is not a step down: sim-fuzz, a knife's 458 m/s).
+    if (std::abs(to.z - npc.position.z) < 3.f)
+      npc.position.z = to.z;
   };
 
   if (npc.mode == NpcMode::Held) {

@@ -15,6 +15,7 @@ library; tests in `tests/referee_test.cpp` and `tests/sim_test.cpp`).
 | story | `story.hpp` | a scripted quest, played by a director that waits for the guests |
 | V | `player.hpp`, `motion.hpp` | the simulated player and how it moves |
 | social | `social.hpp` | what a game says of its V besides its body and goals (levels, lending, paint, presence, cues, hits taken, visuals, throws, blocks, heat, comms, time skips, trades, story gates, quest objects; the host's rules) |
+| talk | `talk.hpp` | a V's minor conversations, listened in on by the players near, and its private romances |
 | streets | `streets.hpp` | the world vehicles a game runs while it owns its area: traffic, parked and police cars, lights, chases, hand-overs |
 | personas | `persona.hpp` | companion, loner, chaos, speedrunner, partner |
 | game | `game.hpp` | one simulated game (endpoint, referee, models), `RunPair`, the command line |
@@ -149,6 +150,32 @@ past the link) and lingers: NPCs that chase it are handed to it, those it
 leaves go to the other V or away. Coverage: `regions.*` (apart, linked,
 give, take and inherit on each side, a guest's NPCs, boss and hold, the
 host's V's requests and weak spots to a guest's NPC).
+
+## Conversations
+
+`sim::Talk` (`scene-replay.md` §14): every 20 to 50 s (by pace) a V that
+is up, on foot and free (no story scene of its game's on) talks with an
+NPC within 10 m that fights nobody, its own world's or another game's
+proxy, 15 to 45 s. Three in four are minor: said as the plugin's
+`listen::Stage` says them (`ListenScene` on each change and every 2 s,
+its cast those within 12 m, held by a hub now and then, its V's pick a
+silent one, said as its V's line `kListenPicked` once the wait is over, or
+spoken), a `ListenLine`
+by the NPC or its V in turn, its subtitle hidden at its end or cut
+before it, its actors' bodies ten times a second (`ActorPose`, which the
+endpoint sends as `ListenPose` while another V is near); over when its
+time runs out, its V leaves it or its NPC goes. One in four is a romance:
+played, never said. Each game hears the other's while the host counts it
+in the audience (`Listened`): the V comes near mid-scene, stays, walks
+off. `PairCheck` holds each listener's record (`ListenHeard`) to its
+owner's word: the same play, scene and flags while the host counts it in
+the audience, its cast the NPCs that listener shows, nothing otherwise
+and nothing ever of a romance, and the audience to the distances (linked
+and within 30 m of its staging: in it; 60 m past its radius: out).
+Coverage: `listen.*` (minor, private, lines, cuts, holds, picks silent
+and spoken, bodies, heard,
+from the start, came mid-scene, walked off, a romance with the other V
+near).
 
 ## The story
 
@@ -473,6 +500,18 @@ worlds at every moment, no NPC run by nobody or by a game the record
 does not name (`PairCheck`, "the NPCs' owners"), the NPC domain record by
 record (NPCs, health, holds, owners, scales, bosses, cars, statuses,
 chases), and no spawn of an NPC of its range that another game runs.
+
+With conversations (40 seeds of 60 s, ten of 180 s): the host passed a
+listener the body and the lines of an actor shown to it after its scene
+was said, whose cast did not name it (`listen.not-cast`): the host now
+keeps the cast each listener was told. The referee's own: a body rides
+the State channel, its cast the Event one, so one that overtook the word
+casting it, or came just after one dropped it, is not a finding (within
+a second). The sim's NPCs took the floor of a V they chased however far
+below (one sent away by a scripted kill), and a V threw a knife 230 m
+down at one (`value.range` on `ThrowPath`). Core, too: the end of a status
+effect of a player who had left named it to a game that joined since
+(`ids.unknown-player`); it is nobody's now, as a leaver's bags.
 
 ## Open
 

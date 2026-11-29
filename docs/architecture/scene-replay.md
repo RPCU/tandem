@@ -742,7 +742,9 @@ meredith, joytoy`, alone with V in a side, minor or other quest's scene,
   leaves ends it for its audience. Each game's cast names only the NPCs it
   was told of (`Endpoint::ShowsNpc`: its own, or shared with it), a line's
   speaker it does not show is blanked (its subtitle only), a body of one
-  is not sent. The owner's word only: a line of another play, for another
+  is not sent; nor of one shown to it since its cast was said (the cast
+  that game was told, `m_listenCast`, until the owner's next word: its
+  body named nobody there, sim-fuzz 2026-11-29). The owner's word only: a line of another play, for another
   V, or by an NPC not of its cast, is dropped; so is a body of an NPC not
   of it.
 - **A listener** (`listen::Board`: one `scene::Replay` per owner, so the
