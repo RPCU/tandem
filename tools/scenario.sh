@@ -1330,6 +1330,10 @@ boss_fight() {
   await_pvalue pbar = shown 10 boss bar
   shot "$name-bar"
   pshot "$name-bar-partner"
+  # A blow that landed before the marks below counts (Oda's six fell in the
+  # 20 s before her AI event's mark, none after: boss-oda 2026-11-29).
+  local hit_re="combat: npc hit applied to our V|shots: npc [0-9]+'s shot hit our V" early=''
+  if psince | grep -qE "$hit_re"; then early=1; fi
   if [ -n "${BOSS_AI_EVENT:-}" ]; then
     pmark
     cmd boss ai "$BOSS_AI_EVENT"
@@ -1350,7 +1354,11 @@ boss_fight() {
   # shot's hit on a guest to the guest's game; the Animals' boss fires its
   # HMG).
   expect "bosses: our boss [0-9]+ targets player $me" 30
-  expect_partner "combat: npc hit applied to our V|shots: npc [0-9]+'s shot hit our V" 40
+  if [ -n "$early" ]; then
+    echo "  ok (partner): $hit_re (before the marks)"
+  else
+    expect_partner "$hit_re" 40
+  fi
   await_value targets '~' "(^|,)$me:" 15 boss targets
   note "whom the boss attacked (player:seconds): $targets"
   # The partner's hits on its proxy are the host boss's.
