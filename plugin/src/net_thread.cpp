@@ -5,6 +5,7 @@
 #include "combat.hpp"
 #include "comms.hpp"
 #include "degradations.hpp"
+#include "device_hacks.hpp"
 #include "log.hpp"
 #include "mods.hpp"
 #include "perf.hpp"
@@ -1009,6 +1010,13 @@ struct NetThread::Impl {
                           e.use.player, e.use.entity, e.use.cls, static_cast<int>(e.use.status),
                           e.use.flags, e.use.value);
                 runtime.PushDevice(e.use);
+              } else if constexpr (std::is_same_v<E, events::DeviceHacked>) {
+                log::Info("devices: player {}'s hack (kind {}) of {:x} ({:#x}): {:.1f} s left of "
+                          "{:.1f}, ours to play",
+                          e.hack.player, static_cast<int>(e.hack.kind), e.hack.entity, e.hack.cls,
+                          e.left, e.hack.seconds);
+                device_hacks::Push(
+                    {.hack = e.hack, .hostNowUs = endpoint->HostNowUs(), .heardUs = net::NowUs()});
               } else if constexpr (std::is_same_v<E, events::BreachBy>) {
                 log::Info("breach: player {}'s of network {:x} ({:#x}), npc {}: {} daemon(s), "
                           "{} trap(s), flags {:#x}: ours to apply",
@@ -1528,6 +1536,8 @@ struct NetThread::Impl {
             endpoint->ReportDevice(*state);
         } else if (const auto *use = std::get_if<proto::DeviceUse>(&message)) {
           endpoint->UseDevice(*use);
+        } else if (const auto *hack = std::get_if<proto::DeviceHack>(&message)) {
+          endpoint->SendDeviceHack(*hack);
         }
       }
       for (const auto &message : runtime.TakeObjectOutbox()) {

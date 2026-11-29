@@ -41,9 +41,9 @@ its scenarios' kinds, or its Regression is not exactly its scenarios
 marked `# regression`, or its Desk is none of `ok`, `fixed (#N)`, `risk: …`, `–`,
 or its Game-only is empty, or `–` on a covered row or not on an uncovered one.
 
-**Counts** (2026-11-29): 303 features, 294 covered, 9 uncovered (each
+**Counts** (2026-11-29): 308 features, 299 covered, 9 uncovered (each
 blocked or not built, the row says why); 190 whose every scenario passed
-in game, 219 with at least one, 214 with one in the regression set. 335
+in game, 219 with at least one, 214 with one in the regression set. 341
 scenarios, 229 passed in game, 224 in the regression set.
 
 ## The regression set
@@ -326,6 +326,11 @@ vanilla's scripts name them).
 | Devices, glass, props | Radios and TVs: the host's station | [devices](devices.md) | `devices-media`, `pair-devices-media` | mock, pair | pass 11-28 #148 | `devices-media`, `pair-devices-media` | ok | the device's station played |
 | Devices, glass, props | Glass and breakable scenery | [devices](devices.md) | `glass-guest`, `glass-latecomer`, `pair-glass` | mock, pair | glass-guest: pass 11-22; glass-latecomer: pass 11-22; pair-glass: pass 11-28 #148 | `glass-guest`, `glass-latecomer`, `pair-glass` | ok | the glass broken on each game |
 | Devices, glass, props | Vending machines, ATMs, billboards: on, off, broken | [devices](devices.md) | `devices-vending`, `devices-billboard` | mock | not run (ATMs: no device class of their own in 2.50's scripts) | – | risk: a machine or screen broken, then on again | the devices' states and looks |
+| Devices, glass, props | A distraction (TVs, radios, speakers, vending and arcade machines, lights, billboards…) glitches on both and pulls the NPCs of whichever game runs them; ends together, never doubled | [devices](devices.md) | `pair-device-distract`, `pair-device-distract-guest` | pair | not run | – | risk: not run in game: the replayed action's look and stimulus on a copy, the NPCs of both crowds walking over on both screens | the glitch's look and sound on each copy, its stimulus reaching that game's NPCs, the copies of the NPCs walking over, the mark on the minimap |
+| Devices, glass, props | A screen's subliminal message (GlitchScreen) on both | [devices](devices.md) | `pair-device-glitch` | pair | not run | – | risk: not run in game: a TV within 30 m of a fixture | the screen's distortion on each copy, the program on who looks |
+| Devices, glass, props | A generator's overload (a short circuit: its EMP, its wreck) on both | [devices](devices.md) | `pair-device-shortcircuit` | pair | not run | – | risk: not run in game: a generator within 30 m of a fixture; the EMP's effect on the partner's proxies | the overload's sparks, smoke and wreck on each copy |
+| Devices, glass, props | A trap set off (steam, an industrial arm) on both | [devices](devices.md) | `pair-device-steam` | pair | not run | – | risk: not run in game: which devices are steam pipes and water heaters (an ActivatedDevice is assumed) | the trap's animation, steam and hits on each copy |
+| Devices, glass, props | A device glitching when a V streams it in shows it, marked | [devices](devices.md) | `pair-device-distract-streamed` | pair | not run | – | risk: not run in game: the look restored on a streamed-in copy (QuestStartGlitch) | the glitch's look on a copy that streamed in |
 | Devices, glass, props | A guest's world put back as it was when it leaves | [devices](devices.md) | `devices-guest` | mock | pass 11-22 | `devices-guest` | fixed (#242): a device streamed in again read the host's state as the guest's own: nothing was put back | the devices back in their own state |
 | Devices, glass, props | Physics props: the area owner's motion and rest | [props](props.md) | `props-host`, `props-guest`, `props-latecomer` | mock | fail 11-28 #149 | – | fixed (#242): touches were counted after the filters, none from our own push (props-host could not pass); fixed (#190): a record's re-check took the first 32 rests in reach; risk: whether `PhysicalCollisionEvent` reaches placed props at all | the props' physics and rest |
 | Devices, glass, props | Street clutter (world nodes, not shared): what lies differently after a car, a V, a blast | [props](props.md) | `pair-clutter` | pair | not run (a measurement, by hand) | – | ok | the world nodes' state on each game |
