@@ -293,7 +293,15 @@ public class TandemPhoneContacts {
     let tier = IsDefined(psm) ? psm.GetInt(GetAllBlackboardDefs().PlayerStateMachine.HighLevel) : -1;
     let noPhone = StatusEffectSystem.ObjectHasStatusEffectWithTag(player, n"NoPhone");
     let interrupted = StatusEffectSystem.ObjectHasStatusEffectWithTag(player, n"PhoneInterrupted");
-    return s"combat \(combat), tier \(tier), NoPhone \(noPhone), PhoneInterrupted \(interrupted)";
+    // Which effects say so (phone-link, -ring, -trade at the test field:
+    // NoPhone and PhoneInterrupted on, by whom unsaid, 2026-11-29).
+    let effects: array<ref<StatusEffect>>;
+    GameInstance.GetStatusEffectSystem(game).GetAppliedEffectsWithTag(player.GetEntityID(), n"NoPhone", effects);
+    let names = "";
+    for effect in effects {
+      names += s" \(TDBID.ToStringDEBUG(effect.GetRecord().GetID()))";
+    }
+    return s"combat \(combat), tier \(tier), NoPhone \(noPhone) (\(names) ), PhoneInterrupted \(interrupted)";
   }
 
   private static func Verb(action: Int32) -> String {
