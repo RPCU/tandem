@@ -165,7 +165,7 @@ public class TandemRaces {
   // Our race's NPC racers are shared further while partners race in it
   // (Traffic.reds).
   public func SharesRacers() -> Bool {
-    return (this.m_phase == 1 || this.m_phase == 2) && ArraySize(this.m_joiners) > 0;
+    return TandemRaceRules.RaceOpen(this.m_phase) && ArraySize(this.m_joiners) > 0;
   }
 
   public static func Racer(game: GameInstance, vehicle: ref<VehicleObject>) -> Bool {
@@ -388,18 +388,18 @@ public class TandemRaces {
     if racing {
       this.m_seenRunning = this.m_now;
       // A race whose HUD's grid we never heard (begun before the session).
-      if !this.m_wasRacing && this.m_phase != 1 && this.m_phase != 2 {
+      if TandemRaceRules.BegunUnheard(racing, this.m_wasRacing, this.m_phase) {
         this.Begin(2, 0);
       }
     }
     this.m_wasRacing = racing;
-    if this.m_phase != 1 && this.m_phase != 2 {
+    if !TandemRaceRules.RaceOpen(this.m_phase) {
       return;
     }
     // The race is gone without its HUD's end: over (or left, unfinished).
     // (Only once the racing system said so during this race's run.)
-    if !racing && this.m_phase == 2 && this.m_seenRunning > 0.0 && this.m_seenRunning >= this.m_goAt && this.m_now - this.m_seenRunning > 3.0 && this.m_endedAt == 0.0 {
-      if this.OurRacer().finished || (this.m_count > 0 && ArraySize(this.m_points) >= this.m_count) {
+    if TandemRaceRules.RaceGone(racing, this.m_phase, this.m_seenRunning, this.m_goAt, this.m_endedAt, this.m_now) {
+      if this.OurRacer().finished || TandemRaceRules.Finishes(this.m_count, ArraySize(this.m_points)) {
         this.OursFinished();
       } else {
         this.EndOurs(true);
@@ -408,7 +408,7 @@ public class TandemRaces {
     }
     // Our checkpoints: the HUD's own fact; where our V is, is that checkpoint.
     let fact = GameInstance.GetQuestsSystem(this.m_game).GetFact(n"sq024_current_race_checkpoint_fact_add");
-    if fact > this.m_fact && this.m_phase == 2 {
+    if TandemRaceRules.CheckpointPassed(fact, this.m_fact, this.m_phase) {
       // One checkpoint per rise: where our V is now.
       let player = GetPlayer(this.m_game);
       let us = this.OurRacer();
@@ -419,7 +419,7 @@ public class TandemRaces {
       us.at = this.m_now;
       TandemNative.Log(s"races: we passed checkpoint \(us.checkpoint)/\(this.m_count) (fact \(fact))");
       this.CheckRoute();
-      if this.m_count > 0 && us.checkpoint >= this.m_count {
+      if TandemRaceRules.Finishes(this.m_count, us.checkpoint) {
         this.OursFinished();
       }
       this.SayInfo();
@@ -427,7 +427,7 @@ public class TandemRaces {
     this.m_fact = fact;
     // The route, looked for again while on the grid (the quest may place
     // its pins a moment after the HUD's grid) and until our first checkpoint.
-    if ArraySize(this.m_route) == 0 && ArraySize(this.m_points) == 0 && this.m_now - this.m_routeAt >= 2.0 {
+    if TandemRaceRules.RouteLook(ArraySize(this.m_route), ArraySize(this.m_points), this.m_routeAt, this.m_now) {
       this.ReadRoute(false);
     }
     // Our NPC racers: the racing system's cars, followed through its
@@ -437,19 +437,19 @@ public class TandemRaces {
     }
     // Partners that went quiet while racing are out.
     for racer in this.m_racers {
-      if this.m_phase == 2 && racer.who != this.m_you && (racer.who & TandemRaces.NpcBit()) == 0u && !racer.out && !racer.finished && this.m_now - racer.heardAt > 15.0 {
+      if TandemRaceRules.GoneQuiet(this.m_phase, racer.who, this.m_you, racer.out, racer.finished, racer.heardAt, this.m_now) {
         racer.out = true;
         ArrayRemove(this.m_joiners, racer.who);
         TandemNative.Log(s"races: player \(racer.who) went quiet: out of our race");
         this.Notice("Race-RacerLeft", racer.who);
       }
     }
-    if this.m_now - this.m_lastInfo >= 2.0 {
+    if TandemRaceRules.InfoDue(this.m_lastInfo, this.m_now) {
       this.SayInfo();
     }
     this.SayStandings(false);
     // Over: everyone in it finished, or a minute after we did.
-    if this.m_endedAt > 0.0 && (this.AllDone() || this.m_now - this.m_endedAt > 60.0) {
+    if TandemRaceRules.RaceOver(this.m_endedAt, this.AllDone(), this.m_now) {
       this.m_phase = 3;
       this.SayStandings(true);
       this.SayInfo();
@@ -556,52 +556,35 @@ public class TandemRaces {
       if IsDefined(racer) && !racer.out {
         racer.heardAt = this.m_now;
         racer.metres = head.metres;
-        if head.checkpoint != racer.checkpoint || NotEquals(head.arg == 1, racer.finished) {
+        if TandemRaceRules.ProgressChanged(racer.checkpoint, racer.finished, head.checkpoint, head.arg == 1) {
           racer.checkpoint = head.checkpoint;
           racer.finished = head.arg == 1;
           // When its game says it was, not when we heard it.
-          racer.at = head.ago >= 0.0 ? this.m_now - head.ago : this.m_now;
+          racer.at = TandemRaceRules.AtAgo(this.m_now, head.ago, this.m_now);
         }
       }
     }
   }
 
   // Everyone's place: finished first by time, then by checkpoints and who
-  // reached its last one first; those out last.
-  private static func Ahead(a: ref<TandemRacer>, b: ref<TandemRacer>) -> Bool {
-    if NotEquals(a.out, b.out) {
-      return b.out;
-    }
-    if NotEquals(a.finished, b.finished) {
-      return a.finished;
-    }
-    if a.finished {
-      return a.at < b.at;
-    }
-    if a.checkpoint != b.checkpoint {
-      return a.checkpoint > b.checkpoint;
-    }
-    if a.at != b.at {
-      return a.at < b.at;
-    }
-    return a.who < b.who;
-  }
-
+  // reached its last one first; those out last (races::Ahead, Order).
   private func Ordered() -> array<ref<TandemRacer>> {
-    let out: array<ref<TandemRacer>>;
+    let who: array<Uint32>;
+    let checkpoints: array<Int32>;
+    let ats: array<Float>;
+    let finished: array<Bool>;
+    let gone: array<Bool>;
     for racer in this.m_racers {
-      let i = 0;
-      let placed = false;
-      while i < ArraySize(out) && !placed {
-        if TandemRaces.Ahead(racer, out[i]) {
-          ArrayInsert(out, i, racer);
-          placed = true;
-        }
-        i += 1;
-      }
-      if !placed {
-        ArrayPush(out, racer);
-      }
+      ArrayPush(who, racer.who);
+      ArrayPush(checkpoints, racer.checkpoint);
+      ArrayPush(ats, racer.at);
+      ArrayPush(finished, racer.finished);
+      ArrayPush(gone, racer.out);
+    }
+    let order = TandemRaceRules.OrderRacers(who, checkpoints, ats, finished, gone);
+    let out: array<ref<TandemRacer>>;
+    for index in order {
+      ArrayPush(out, this.m_racers[index]);
     }
     let place = 1;
     for racer in out {
@@ -612,7 +595,7 @@ public class TandemRaces {
   }
 
   private func SayStandings(force: Bool) -> Void {
-    if ArraySize(this.m_joiners) == 0 && !force {
+    if !TandemRaceRules.StandingsWanted(force, ArraySize(this.m_joiners)) {
       return;
     }
     let order = this.Ordered();
@@ -620,10 +603,7 @@ public class TandemRaces {
     for racer in order {
       board += s"\(racer.who):\(racer.checkpoint):\(racer.finished):\(racer.out);";
     }
-    if !force && Equals(board, this.m_board) && this.m_now - this.m_lastBoard < 3.0 {
-      return;
-    }
-    if !force && this.m_now - this.m_lastBoard < 0.5 {
+    if !TandemRaceRules.BoardSay(force, Equals(board, this.m_board), this.m_lastBoard, this.m_now) {
       return;
     }
     this.m_board = board;
@@ -636,12 +616,12 @@ public class TandemRaces {
     let flags: array<Int32>;
     let agos: array<Float>;
     for racer in order {
-      if ArraySize(who) < 16 {
+      if ArraySize(who) < TandemRaceRules.MaxStandings() {
         ArrayPush(who, racer.who);
         ArrayPush(passed, racer.checkpoint);
         ArrayPush(places, racer.place);
-        ArrayPush(flags, (racer.finished ? 1 : 0) + (racer.out ? 2 : 0));
-        ArrayPush(agos, racer.at > 0.0 ? MaxF(this.m_now - racer.at, 0.0) : -1.0);
+        ArrayPush(flags, TandemRaceRules.RacerFlags(racer.finished, racer.out));
+        ArrayPush(agos, TandemRaceRules.RacerAgo(racer.at, this.m_now));
       }
     }
     TandemActivity.StageRaceStandings(who, passed, places, flags, agos);
@@ -660,15 +640,16 @@ public class TandemRaces {
 
   // A message of ours with no lists.
   private func Say(kind: Int32, to: Uint32, arg: Int32, checkpoint: Int32, metres: Float, ago: Float, record: TweakDBID, opt questHash: Uint32) -> Void {
-    let starter = kind == 2 || kind == 4 ? this.m_starter : this.m_you;
-    let race = kind == 2 || kind == 4 ? this.m_theirRace : this.m_race;
-    let count = kind == 2 || kind == 4 ? this.m_theirCount : this.m_count;
+    let theirs = TandemRaceRules.TheirsKind(kind);
+    let starter = theirs ? this.m_starter : this.m_you;
+    let race = theirs ? this.m_theirRace : this.m_race;
+    let count = theirs ? this.m_theirCount : this.m_count;
     TandemActivity.SendRace(kind, starter, to, race, arg, checkpoint, count, metres, 0.0, ago, record, questHash, new Vector4(0.0, 0.0, 0.0, 1.0));
   }
 
   // Our race ended: abandoned (we left it, the session ended) or over.
   private func EndOurs(abandoned: Bool) -> Void {
-    if this.m_phase != 1 && this.m_phase != 2 {
+    if !TandemRaceRules.RaceOpen(this.m_phase) {
       return;
     }
     this.m_phase = abandoned ? 4 : 3;
@@ -681,14 +662,13 @@ public class TandemRaces {
 
   // A reward our V got: our race's while it runs and 30 s after.
   private func OnReward(reward: TweakDBID) -> Void {
-    let fresh = this.m_phase == 2 || (this.m_phase == 3 && this.m_now - this.m_endedAt < 90.0);
-    if !fresh || ArrayContains(this.m_rewards, reward) {
+    if !TandemRaceRules.RewardFresh(this.m_phase, this.m_endedAt, this.m_now) || ArrayContains(this.m_rewards, reward) {
       return;
     }
     ArrayPush(this.m_rewards, reward);
     TandemNative.Log(s"races: our race paid \(TDBID.ToStringDEBUG(reward))");
     let which = this.RewardsFrom(reward);
-    if which > 0 && which != this.m_rewardsOf {
+    if TandemRaceRules.RewardsChanged(which, this.m_rewardsOf) {
       this.m_rewardsOf = which;
       this.SayRoute();
     }
@@ -700,14 +680,9 @@ public class TandemRaces {
   // Each reward to each partner that finished ahead of every NPC racer, once.
   private func PayJoiners() -> Void {
     let order = this.Ordered();
-    let firstNpc = 1000;
+    let firstNpc = TandemRaces.FirstNpcOf(order);
     for racer in order {
-      if (racer.who & TandemRaces.NpcBit()) != 0u && racer.place < firstNpc {
-        firstNpc = racer.place;
-      }
-    }
-    for racer in order {
-      if racer.who != this.m_you && (racer.who & TandemRaces.NpcBit()) == 0u && racer.finished && racer.place < firstNpc {
+      if TandemRaceRules.PaysJoiner(racer.who, this.m_you, racer.finished, racer.place, firstNpc) {
         for reward in this.m_rewards {
           let key = s"\(racer.who):\(TDBID.ToStringDEBUG(reward))";
           if !ArrayContains(this.m_paid, key) {
@@ -841,43 +816,16 @@ public class TandemRaces {
   }
 
   // Pins as the route of our HUD's count, or none.
+  // (races::FitRoute: as many, one more by the start line dropped, laps.)
   private func Fit(pins: array<Vector4>) -> array<Vector4> {
+    let distances: array<Float>;
+    for pin in pins {
+      ArrayPush(distances, Vector4.Distance(pin, this.m_start));
+    }
+    let route = TandemRaceRules.FitRoute(distances, this.m_count);
     let out: array<Vector4>;
-    let points = pins;
-    let count = this.m_count;
-    if ArraySize(points) == 0 || count <= 0 || count > 64 {
-      return out;
-    }
-    if ArraySize(points) == count + 1 {
-      let nearest = -1;
-      let best = 50.0;
-      let i = 0;
-      while i < ArraySize(points) {
-        let distance = Vector4.Distance(points[i], this.m_start);
-        if distance < best {
-          best = distance;
-          nearest = i;
-        }
-        i += 1;
-      }
-      if nearest >= 0 {
-        ArrayErase(points, nearest);
-      }
-    }
-    let n = ArraySize(points);
-    if n == 0 || Vector4.Distance(points[0], this.m_start) > 3000.0 {
-      return out;
-    }
-    if n == count {
-      return points;
-    }
-    // Laps: the same checkpoints again.
-    if n >= 2 && n < count && count % n == 0 {
-      let k = 0;
-      while k < count {
-        ArrayPush(out, points[k % n]);
-        k += 1;
-      }
+    for index in route {
+      ArrayPush(out, pins[index]);
     }
     return out;
   }
@@ -970,7 +918,7 @@ public class TandemRaces {
     // is over or goes quiet (TickTheirs), joined or not. Another starter's
     // meanwhile is not followed (two starters flapped the offer and its
     // notices).
-    if this.m_starter != 0u && this.m_starter != head.starter {
+    if TandemRaceRules.OtherStarter(this.m_starter, head.starter) {
       return;
     }
     let fresh = this.m_starter != head.starter || this.m_theirRace != head.race;
@@ -1004,15 +952,16 @@ public class TandemRaces {
         this.Notice("Race-Ready", head.starter);
       }
     }
-    if head.arg == 2 && before != 2 {
-      this.m_theirGoAt = head.ago >= 0.0 ? this.m_now - head.ago : this.m_now;
-      if this.m_joined == 3 {
+    if TandemRaceRules.GoHeard(head.arg, before) {
+      this.m_theirGoAt = TandemRaceRules.AtAgo(this.m_now, head.ago, this.m_now);
+      let go = TandemRaceRules.GoFor(this.m_joined);
+      if go == 1 {
         this.Release(true);
         if IsDefined(this.m_me) {
           this.m_me.at = this.m_theirGoAt;
         }
         this.Notice("Race-Go", head.starter);
-      } else if this.m_joined == 1 || this.m_joined == 2 {
+      } else if go == 2 {
         // Not on the grid in time: we watch.
         this.m_joined = 4;
         this.Notice("Race-TooLate", head.starter);
@@ -1053,7 +1002,7 @@ public class TandemRaces {
       racer.place = entry.place;
       racer.finished = (entry.flags & 1) != 0;
       racer.out = (entry.flags & 2) != 0;
-      racer.at = entry.ago >= 0.0 ? this.m_now - entry.ago : 0.0;
+      racer.at = TandemRaceRules.AtAgo(this.m_now, entry.ago, 0.0);
       ArrayPush(board, racer);
       if racer.who == this.m_you && racer.finished && !this.m_finishedSaid {
         this.m_finishedSaid = true;
@@ -1126,18 +1075,16 @@ public class TandemRaces {
   // none), from our own TweakDB, through the ledger (PayRace: not twice, not
   // when that quest was done alone; our quest state untouched).
   private func PayOwn() -> Void {
-    if this.m_paidOwn || !IsDefined(this.m_me) || (this.m_joined != 3 && this.m_joined != 4) {
+    if !IsDefined(this.m_me) || !TandemRaceRules.OwnPayDue(this.m_paidOwn, this.m_joined) {
       return;
     }
     let mine: ref<TandemRacer>;
-    let npcFirst = 1000;
     for racer in this.m_standings {
       if racer.who == this.m_you {
         mine = racer;
-      } else if (racer.who & TandemRaces.NpcBit()) != 0u && racer.place < npcFirst {
-        npcFirst = racer.place;
       }
     }
+    let npcFirst = TandemRaces.FirstNpcOf(this.m_standings);
     let finished = this.m_me.finished || (IsDefined(mine) && mine.finished);
     if !finished {
       return;
@@ -1147,7 +1094,7 @@ public class TandemRaces {
       TandemNative.Log(s"races: no rewards of our own known for player \(this.m_starter)'s race");
       return;
     }
-    let won = IsDefined(mine) && mine.finished && (npcFirst < 1000 ? mine.place < npcFirst : mine.place == 1);
+    let won = IsDefined(mine) && TandemRaceRules.OwnWon(mine.finished, mine.place, npcFirst);
     let story = TandemStorySystem.Get(this.m_game);
     if !IsDefined(story) {
       TandemNative.Log("races: our own race rewards not paid: no story system");
@@ -1167,6 +1114,17 @@ public class TandemRaces {
         TandemNative.Log(s"races: reward \(TDBID.ToStringDEBUG(record)) is not in our TweakDB");
       }
     }
+  }
+
+  // The best place of an NPC racer among these (1000: none).
+  private static func FirstNpcOf(racers: array<ref<TandemRacer>>) -> Int32 {
+    let who: array<Uint32>;
+    let places: array<Int32>;
+    for racer in racers {
+      ArrayPush(who, racer.who);
+      ArrayPush(places, racer.place);
+    }
+    return TandemRaceRules.FirstNpc(who, places);
   }
 
   private static func PlaceKey(at: Vector4) -> Uint32 {
@@ -1594,64 +1552,26 @@ public class TandemRaces {
   }
 
   // The checkpoints its track went through, in order, at the time it did.
+  // (races::Credit: within 25 m of each, in order, from its last crossing,
+  // looked at again from there when points were named since.)
   private func Credit(racer: ref<TandemRacer>, points: array<Vector4>, count: Int32) -> Void {
     if racer.finished {
       return;
     }
-    // New points named since: look again from its last crossing.
-    if racer.known != ArraySize(points) {
-      racer.known = ArraySize(points);
-      racer.scanned = racer.from;
-    }
-    let size = ArraySize(racer.trail);
-    let going = true;
-    while going && racer.checkpoint < ArraySize(points) {
-      let point = points[racer.checkpoint];
-      let i = Max(racer.scanned, 1);
-      let hit = -1.0;
-      while hit < 0.0 && i < size {
-        hit = TandemRaces.Through(racer.trail[i - 1], racer.trail[i], point, TandemRaces.Radius());
-        if hit < 0.0 {
-          i += 1;
-        }
-      }
-      if hit >= 0.0 {
-        racer.checkpoint += 1;
-        racer.at = racer.times[i - 1] + (racer.times[i] - racer.times[i - 1]) * hit;
-        racer.from = i;
-        racer.scanned = i;
-      } else {
-        racer.scanned = Max(size - 1, 1);
-        going = false;
-      }
-    }
-    if count > 0 && racer.checkpoint >= count {
-      racer.finished = true;
-    }
-  }
-
-  // Where along the segment a to b it passes within `radius` of `point`
-  // (0..1), or -1.
-  public static func Through(a: Vector4, b: Vector4, point: Vector4, radius: Float) -> Float {
-    let dx = b.X - a.X;
-    let dy = b.Y - a.Y;
-    let dz = b.Z - a.Z;
-    let length = dx * dx + dy * dy + dz * dz;
-    let t = 0.0;
-    if length > 0.0001 {
-      t = ClampF(((point.X - a.X) * dx + (point.Y - a.Y) * dy + (point.Z - a.Z) * dz) / length, 0.0, 1.0);
-    }
-    let x = a.X + dx * t - point.X;
-    let y = a.Y + dy * t - point.Y;
-    let z = a.Z + dz * t - point.Z;
-    return SqrtF(x * x + y * y + z * z) <= radius ? t : -1.0;
+    let track = TandemRaceRules.CreditTrack(racer.checkpoint, racer.at, racer.from, racer.scanned, racer.known, racer.finished, racer.trail, racer.times, points, count);
+    racer.checkpoint = track.checkpoint;
+    racer.at = track.at;
+    racer.from = track.from;
+    racer.scanned = track.scanned;
+    racer.known = track.known;
+    racer.finished = track.finished;
   }
 
   // ---- the standings on the HUD ----
 
   private func Show() -> Void {
     // While a race goes on, and 20 s after its last word.
-    let shown = ArraySize(this.m_standings) > 1 && this.m_now - this.m_standingsAt < 20.0 && this.m_now >= this.m_standingsAt;
+    let shown = TandemRaceRules.StandingsShown(ArraySize(this.m_standings), this.m_standingsAt, this.m_now);
     if !shown {
       if IsDefined(this.m_hud) {
         this.m_hud.SetVisible(false);
@@ -1662,16 +1582,17 @@ public class TandemRaces {
       return;
     }
     this.m_hud.SetVisible(true);
-    let ours = this.m_phase >= 1 && this.m_phase <= 3 && this.m_standingsAt == this.m_lastBoard;
+    let ours = TandemRaceRules.OursShown(this.m_phase, this.m_standingsAt, this.m_lastBoard);
     let goAt = ours ? this.m_goAt : this.m_theirGoAt;
     let n = 0;
     for racer in this.m_standings {
       if n < ArraySize(this.m_lines) - 1 {
         let name = (racer.who & TandemRaces.NpcBit()) != 0u ? TandemText.F("Race-Npc", IntToString(Cast<Int32>(racer.who & 65535u))) : this.NameOf(racer.who);
         let state = "";
-        if racer.out {
+        let says = TandemRaceRules.RacerState(racer.out, racer.finished, goAt);
+        if says == 0 {
           state = TandemText.Get("Race-Out");
-        } else if racer.finished && goAt > 0.0 {
+        } else if says == 1 {
           state = TandemRaces.Clock(racer.at - goAt);
         } else {
           state = s"\(racer.checkpoint)/\(ours ? this.m_count : this.m_theirCount)";
