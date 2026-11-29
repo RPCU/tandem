@@ -400,7 +400,7 @@ std::optional<proto::Message> AdaptSession(proto::Message message, const Session
                       std::is_same_v<M, proto::StoryRestrictions> ||
                       std::is_same_v<M, proto::WorldPrefabs> ||
                       std::is_same_v<M, proto::OpenWorldDone> ||
-                      std::is_same_v<M, proto::StoryGates>)
+                      std::is_same_v<M, proto::HostWorld> || std::is_same_v<M, proto::StoryGates>)
           return host(m.player);
         else if constexpr (std::is_same_v<M, proto::VehicleRadio>) {
           later(m.trackStartUs);

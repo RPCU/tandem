@@ -135,6 +135,7 @@
 #include "tandem/comms.hpp"
 #include "tandem/degraded.hpp"
 #include "tandem/endpoint.hpp"
+#include "tandem/hostworld.hpp"
 #include "tandem/interpolation.hpp"
 #include "tandem/mods.hpp"
 #include "tandem/movement.hpp"
@@ -352,6 +353,7 @@ struct Options {
   double restrictFor{0.0};    // ...lifted after this long (0: never)
   std::string prefabs;        // host: its quests' world prefabs (REF[,REF], hex), as a step
   std::string activities;     // host: its open-world activities done (HASH[,HASH], hex)
+  std::string hostWorld;      // host: its world's facts and story entries (FACT=V[,...][;I,...])
   double activitiesAt{2.0};   // ...this long after a guest is in
   std::string activitiesThen; // ...and this set later (--activities-then-at)
   double activitiesThenAt{0.0};
@@ -934,6 +936,10 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     the host's set as heard\n"
          "  --activities-then HASH[,HASH] --activities-then-at S  host: its set later (one\n"
          "                     done with the guest: the guest credits it)\n"
+         "  --host-world FACT=V[,FACT=V][;I[,I]]  host: its world (story.md, the host's\n"
+         "                     world): these catalogue facts at these values and these\n"
+         "                     story entries (catalogue indices) active, 2 s after a guest\n"
+         "                     is in; join: logs the host's world as heard\n"
          "  --no-fast-travel   host: its quest blocks fast travel (StoryState's flag), 2 s\n"
          "                     after a guest is in: a guest's V never respawns far away\n"
          "  --gates N          our story gates (1 Watson lockdown lifted, 2 Dogtown open,\n"
@@ -2301,6 +2307,8 @@ Options Parse(int argc, char **argv) {
       options.restrictFor = Number<double>(value);
     } else if (flag == "--prefabs") {
       options.prefabs = value;
+    } else if (flag == "--host-world") {
+      options.hostWorld = value;
     } else if (flag == "--activities") {
       options.activities = value;
     } else if (flag == "--activities-at") {
@@ -2771,6 +2779,8 @@ private:
 //   activities HASH[,HASH]|off   the open-world activities the host's world
 //                                has done (map pins' journal path hashes,
 //                                hex); off: none
+//   world FACT=V[,FACT=V][;I,I]|off  the host's world: catalogue facts and
+//                                story entries active (hostworld.hpp); off: none
 //   restrict REC[,REC]|off       the gameplay restrictions the host's story
 //                                has on its V now (GameplayRestriction.NoCombat:
 //                                weapons away); off: lifted
@@ -3136,6 +3146,32 @@ std::optional<tandem::proto::Message> StoryMessage(const StoryStep &step, std::u
         }
       return set;
     }
+    if (step.verb == "world" && !a.empty()) {
+      proto::HostWorld world{.catalogue = tandem::hostworld::CatalogueHash()};
+      if (a[0] != "off") {
+        const auto split = a[0].find(';');
+        const std::string facts = a[0].substr(0, split);
+        const std::string entries = split == std::string::npos ? "" : a[0].substr(split + 1);
+        for (std::size_t start = 0; start <= facts.size();) {
+          const auto comma = std::min(facts.find(',', start), facts.size());
+          const auto item = facts.substr(start, comma - start);
+          const auto eq = item.find('=');
+          if (eq != std::string::npos)
+            if (const auto index = tandem::hostworld::FactIndex(item.substr(0, eq)))
+              if (const auto value = std::stoi(item.substr(eq + 1)); value != 0)
+                world.facts.push_back({.index = *index, .value = value});
+          start = comma + 1;
+        }
+        for (std::size_t start = 0; start <= entries.size();) {
+          const auto comma = std::min(entries.find(',', start), entries.size());
+          if (comma > start)
+            world.entries.push_back({.index = static_cast<std::uint16_t>(
+                                         std::stoul(entries.substr(start, comma - start)))});
+          start = comma + 1;
+        }
+      }
+      return world;
+    }
     if (step.verb == "activities" && !a.empty()) {
       proto::OpenWorldDone set;
       if (a[0] != "off")
@@ -3243,6 +3279,10 @@ std::string Describe(const tandem::proto::Message &message) {
   }
   if (const auto *gates = std::get_if<proto::StoryGates>(&message))
     return std::format("story gates: player {} flags {}", gates->player, gates->flags);
+  if (const auto *world = std::get_if<proto::HostWorld>(&message))
+    return std::format("host world: {} facts, {} entries of player {} (catalogue {})",
+                       world->facts.size(), world->entries.size(), world->player,
+                       world->catalogue == tandem::hostworld::CatalogueHash() ? "ours" : "another");
   if (const auto *set = std::get_if<proto::OpenWorldDone>(&message)) {
     std::string markers;
     for (const auto marker : set->markers)
@@ -5281,6 +5321,10 @@ int main(int argc, char **argv) {
         {.at = 2.0, .verb = "prefabs", .args = {options.prefabs}, .rest = options.prefabs});
     std::ranges::stable_sort(story, {}, &StoryStep::at);
   }
+  // --host-world: the host's world, as its story's progress set it.
+  if (!options.hostWorld.empty())
+    story.push_back(
+        {.at = 2.0, .verb = "world", .args = {options.hostWorld}, .rest = options.hostWorld});
   // --activities, --activities-then: more steps of the host's story.
   if (!options.activities.empty()) {
     story.push_back({.at = options.activitiesAt,

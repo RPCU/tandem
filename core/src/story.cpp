@@ -82,6 +82,14 @@ bool Record::Note(const proto::Message &message) {
     m_openWorldSaid = true;
     return changed;
   }
+  if (const auto *world = std::get_if<proto::HostWorld>(&message)) {
+    // The whole state each time, as the activities: a repeat changes
+    // nothing, the first word (an empty one too) is news.
+    const bool changed = !m_hostWorldSaid || *world != m_hostWorld;
+    m_hostWorld = *world;
+    m_hostWorldSaid = true;
+    return changed;
+  }
   if (const auto *gates = std::get_if<proto::StoryGates>(&message)) {
     const auto it = m_gates.find(gates->player);
     const bool changed = it == m_gates.end() || it->second != *gates;
@@ -194,6 +202,16 @@ std::uint32_t Record::Digest(const std::function<bool(proto::NpcId)> &shown) con
            std::uint64_t{m_openWorldSaid} << 42);
   for (const auto marker : m_openWorld.markers)
     hash.Add(std::uint64_t{marker});
+  // The host's world: a change lost would keep a guest's gates and story
+  // people as they were for good.
+  hash.Add(std::uint64_t{m_hostWorld.facts.size()} |
+           std::uint64_t{m_hostWorld.entries.size()} << 16 | std::uint64_t{1} << 43 |
+           std::uint64_t{m_hostWorldSaid} << 44)
+      .Add(std::uint64_t{m_hostWorld.catalogue});
+  for (const auto &fact : m_hostWorld.facts)
+    hash.Add(std::uint64_t{fact.index} << 32 | static_cast<std::uint32_t>(fact.value));
+  for (const auto &entry : m_hostWorld.entries)
+    hash.Add(std::uint64_t{entry.index} << 8 | entry.phase);
   return hash.Value();
 }
 
@@ -249,6 +267,8 @@ std::vector<proto::Message> Record::ForJoiner(std::uint64_t hostNowUs) const {
     out.push_back(m_prefabs);
   if (m_openWorldSaid)
     out.push_back(m_openWorld);
+  if (m_hostWorldSaid)
+    out.push_back(m_hostWorld);
   for (const auto &[player, gates] : m_gates)
     out.push_back(gates);
   if (m_scene) {

@@ -63,6 +63,10 @@ public:
   bool OpenWorldOn() const { return !m_openWorld.markers.empty(); }
   bool OpenWorldSaid() const { return m_openWorldSaid; }
   const proto::OpenWorldDone &OpenWorld() const { return m_openWorld; }
+  // The host's world (HostWorld) as last said; said at all (a joiner is
+  // told the host's, its empty one too).
+  bool HostWorldSaid() const { return m_hostWorldSaid; }
+  const proto::HostWorld &HostWorld() const { return m_hostWorld; }
   // A player's story gates as last said (none: never said).
   std::optional<proto::StoryGates> GatesOf(proto::PlayerId player) const;
 
@@ -83,6 +87,8 @@ private:
   proto::WorldPrefabs m_prefabs;                        // the host's quests' now (empty: none)
   proto::OpenWorldDone m_openWorld;                     // the host's activities done (empty: none)
   bool m_openWorldSaid{};                               // ...said at all this session
+  proto::HostWorld m_hostWorld;                         // the host's world (story.md)
+  bool m_hostWorldSaid{};                               // ...said at all this session
   std::map<proto::PlayerId, proto::StoryGates> m_gates; // every player's, as said
 };
 // How many begun lines the record keeps (ForJoiner leaves out the ones that
