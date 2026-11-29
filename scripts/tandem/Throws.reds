@@ -672,7 +672,8 @@ public class TandemThrows {
     this.Adopt(copy, grenade);
     grenade.QueueEvent(launch);
     transactions.RemoveItemFromSlot(thrower, slot, false);
-    this.Once(n"grenade", s"throws: player \(copy.player)'s grenade \(copy.id) (\(TDBID.ToStringDEBUG(copy.item))) launched from \((copy.flags & TandemThrows.ByNpcFlag()) != 0 ? "its proxy" : "their puppet") at \(Vector4.Length(copy.velocity)) m/s");
+    // Once per kind of grenade: combat-throw-kinds throws eight in a row.
+    this.Once(StringToName(s"grenade \(TDBID.ToStringDEBUG(copy.item))"), s"throws: player \(copy.player)'s grenade \(copy.id) (\(TDBID.ToStringDEBUG(copy.item))) launched from \((copy.flags & TandemThrows.ByNpcFlag()) != 0 ? "its proxy" : "their puppet") at \(Vector4.Length(copy.velocity)) m/s");
     return true;
   }
 
@@ -730,7 +731,8 @@ public class TandemThrows {
     for copy in this.m_copies {
       if copy.launched && !IsDefined(copy.object) && copy.kind != TandemThrows.GrenadeKind() && copy.player == player && player != 0u {
         this.Adopt(copy, object);
-        this.Once(n"bound", s"throws: player \(copy.player)'s throw \(copy.id) (kind \(copy.kind)) flies here");
+        // Once per item: a knife, then an axe (combat-throw-knife).
+        this.Once(StringToName(s"bound \(TDBID.ToStringDEBUG(copy.item))"), s"throws: player \(copy.player)'s throw \(copy.id) (kind \(copy.kind)) flies here");
         if copy.ended {
           this.Finish(copy);
         }
@@ -989,13 +991,23 @@ protected cb func OnCollision(eventData: ref<gameprojectileHitEvent>) -> Bool {
   return result;
 }
 
-// The owner picks it up (or its time is up): the copies go.
+// The owner picks it up (or its time is up): the copies go. A copy goes at
+// its owner's word alone (TandemEnd 2): vanilla released it when the
+// puppet's weapon's ThrowRecovery pool filled, 4 s after it stuck, and the
+// owner's pickup found nothing to take away (combat-throw-knife,
+// 2026-11-29).
+@addField(MeleeProjectile)
+public let m_tandemRelease: Bool;
+
 @wrapMethod(MeleeProjectile)
 public final func TryToReleaseProjectile() {
   TandemNative.HookRan(n"Throws.MeleeProjectile.TryToReleaseProjectile");
   let throws = TandemThrows.Of(this.GetGame());
   if IsDefined(throws) && !this.m_wasPicked && throws.IsOurObject(this) {
     throws.OnOurEnd(this, 2);
+  }
+  if IsDefined(throws) && !this.m_tandemRelease && throws.IsCopy(this) {
+    return;
   }
   wrappedMethod();
 }
@@ -1013,6 +1025,7 @@ protected cb func OnInteractionActivationEvent(evt: ref<InteractionActivationEve
 @addMethod(MeleeProjectile)
 public func TandemEnd(how: Int32, at: Vector4) -> Void {
   if how == 2 {
+    this.m_tandemRelease = true;
     this.TryToReleaseProjectile();
     return;
   }

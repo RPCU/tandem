@@ -79,7 +79,10 @@ public abstract class TandemFollowerTest {
     let role = new AIFollowerRole();
     role.SetFollowTarget(player);
     AIHumanComponent.SetCurrentRole(best, role);
-    TandemNative.Log(s"test follower: \(TandemFollowerTest.Name(game, best)) follows our V: companion \(best.IsPlayerCompanion())");
+    // Not asked here: the role takes a moment, and an NPC caches its
+    // answer 10 s (NPCPuppet.IsPlayerCompanion): asked now, "false" stayed
+    // for the report (companions-guest, 2026-11-29). The report asks.
+    TandemNative.Log(s"test follower: \(TandemFollowerTest.Name(game, best)) follows our V (its follower role set)");
   }
 
   private static func Foe(game: GameInstance) -> Void {
