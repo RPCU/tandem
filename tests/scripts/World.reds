@@ -39,6 +39,9 @@ public abstract class VmScene {
     TandemVmSet("GetStatPoolsSystem", new VmStatPools());
     TandemVmSet("GetScriptableSystemsContainer", new VmSystems());
     TandemVmSet("GetPlayerSystem", new PlayerSystem());
+    let level = new VmStatRecord();
+    level.vmMax = 60.0;
+    TandemVmSet("record:BaseStats.PowerLevel", level);
   }
 
   public static func Effects() -> ref<VmStatusEffects> {
@@ -54,9 +57,29 @@ public abstract class VmScene {
     let npc = new VmNpc();
     npc.vmRecord = record;
     npc.vmAttitude = new VmAttitude();
+    VmScene.Character(record);
     TandemVmPlace(npc, EntityID.FromHash(hash), position, 0.0);
     VmScene.Pools().Set(EntityID.FromHash(hash), gamedataStatPoolType.Health, 100.0);
+    let placed = TandemVmGet("npcs") as VmNpcList;
+    if !IsDefined(placed) {
+      placed = new VmNpcList();
+      TandemVmSet("npcs", placed);
+    }
+    ArrayPush(placed.npcs, npc);
+    npc.VmKeepBoard(npc.GetPuppetStateBlackboard());
     return npc;
+  }
+
+  // A character record (TweakDBInterface.GetCharacterRecord finds it): one
+  // per record id, out of the crowd until set.
+  public static func Character(id: TweakDBID) -> ref<VmCharacterRecord> {
+    let key = "record:" + TDBID.ToStringDEBUG(id);
+    let record = TandemVmGet(key) as VmCharacterRecord;
+    if !IsDefined(record) {
+      record = new VmCharacterRecord();
+      TandemVmSet(key, record);
+    }
+    return record;
   }
 
   // Our V: GetPlayer's answer.
@@ -95,6 +118,30 @@ public abstract class VmScene {
 }
 
 public class VmSystems extends ScriptableSystemsContainer {}
+
+// The NPCs VmScene.Npc placed, in order.
+public class VmNpcList {
+  public let npcs: array<ref<VmNpc>>;
+}
+
+// The NPCs placed within range of this object, still in the scene (vanilla
+// asks the targeting system, which finds nothing in a scene).
+@replaceMethod(GameObject)
+public final func GetNPCsAroundObject(opt range: Float) -> array<ref<NPCPuppet>> {
+  let found: array<ref<NPCPuppet>>;
+  let placed = TandemVmGet("npcs") as VmNpcList;
+  if !IsDefined(placed) {
+    return found;
+  }
+  let here = this.GetWorldPosition();
+  for npc in placed.npcs {
+    let there = npc.GetWorldPosition();
+    if IsDefined(GameInstance.FindEntityByID(GetGameInstance(), npc.GetEntityID())) && (range <= 0.0 || Vector4.Distance(here, there) <= range) {
+      ArrayPush(found, npc);
+    }
+  }
+  return found;
+}
 
 // StatusEffectSystem: the effects on each entity.
 public class VmStatusEffects extends StatusEffectSystem {
@@ -255,6 +302,49 @@ public class VmAttitude extends AttitudeAgent {
   }
 }
 
+public class VmCharacterRecord extends Character_Record {
+  public let vmCrowd: Bool;
+
+  public func IsCrowd() -> Bool {
+    return this.vmCrowd;
+  }
+
+  // No vendor, no type.
+  public func VendorID() -> wref<Vendor_Record> {
+    return null;
+  }
+
+  public func CharacterType() -> wref<NPCType_Record> {
+    return null;
+  }
+
+  // No content assignment: its level as the game made it (Levels.reds).
+  public func ContentAssignment() -> wref<ContentAssignment_Record> {
+    return null;
+  }
+}
+
+// A stat's record: its maximum (BaseStats.PowerLevel's, 60, by default).
+public class VmStatRecord extends Stat_Record {
+  public let vmMax: Float;
+
+  public func Max() -> Float {
+    return this.vmMax;
+  }
+}
+
+// The puppet state board vanilla's getters read from the field.
+@addMethod(ScriptedPuppet)
+public func VmKeepBoard(board: ref<IBlackboard>) -> Void {
+  this.m_puppetStateBlackboard = board;
+}
+
+// Who killed it, as vanilla's GetKiller reads it.
+@addMethod(ScriptedPuppet)
+public func VmSetKiller(killer: ref<Entity>) -> Void {
+  this.m_killer = killer;
+}
+
 // An NPC: what our scripts read of one.
 public class VmNpc extends NPCPuppet {
   public let vmRecord: TweakDBID;
@@ -300,6 +390,10 @@ public class VmNpc extends NPCPuppet {
 
   public func IsPrevention() -> Bool {
     return false;
+  }
+
+  public func GetResolvedGenderName() -> CName {
+    return n"Male";
   }
 
   // Its puppet state: a board of the scene's (HighLevel 0 until set).
@@ -371,6 +465,22 @@ public class VmCar extends VehicleObject {
 
 // The game's static natives the fakes above answer.
 public abstract class VmStubsWorld {
+  // The game's clock: TandemVmSetInt("clock", seconds since day 0).
+  public static func TimeSystem_GetGameTime() -> GameTime {
+    return GameTime.MakeGameTime(0, 0, 0, TandemVmGetInt("clock"));
+  }
+
+  // An entity's stub (its persistent state finds none in a scene).
+  public static func gameEntityStubComponentPS_GetPSComponentName() -> CName {
+    return n"stub";
+  }
+
+  // Codeware's: one of the entities TandemVmTag tagged so.
+  public static func DynamicEntitySystem_IsTagged(id: EntityID, tag: CName) -> Bool {
+    let tagged = GameInstance.GetDynamicEntitySystem().GetTaggedIDs(tag);
+    return ArrayContains(tagged, id);
+  }
+
   public static func StatusEffectSystem_ObjectHasStatusEffect(target: wref<GameObject>, statusEffectID: TweakDBID) -> Bool {
     return IsDefined(target) && VmScene.Effects().HasStatusEffect(target.GetEntityID(), statusEffectID);
   }

@@ -1,0 +1,552 @@
+
+// Share: the NPCs our game runs, said to the others each round (npcs.md).
+public abstract class VmStubsNpcShare {
+  // core/src/npcs.cpp as is (kMaxShared 160, regions::kShare 100 m,
+  // kCorpseRange 120 m, kHealthStep 0.01, kPoiseStep 0.05).
+  public static func TandemNpcRules_LedgerOn(hides: Bool, you: Uint32, on: Bool, deathsNear: Int32) -> Bool {
+    return hides && you != 0u && on && deathsNear > 0;
+  }
+
+  public static func TandemNpcRules_Candidate(count: Int32, riding: Bool, dead: Bool, puppet: Bool, proxy: Bool, body: Bool, hidden: Bool, distance: Float) -> Bool {
+    return count < 160 && !riding && !dead && !puppet && !proxy && !body && !hidden && distance <= 100.0;
+  }
+
+  public static func TandemNpcRules_AdmitNew(unplaced: Bool, assumeTogether: Bool, covered: Bool, ridesUnshared: Bool, engaged: Bool, vendorBuried: Bool, hides: Bool, twin: Bool) -> Int32 {
+    if unplaced && !assumeTogether {
+      return 0;
+    }
+    if covered && ridesUnshared {
+      return 1;
+    }
+    if covered && !engaged {
+      return 2;
+    }
+    if vendorBuried {
+      return 3;
+    }
+    if hides && twin {
+      return 4;
+    }
+    return 5;
+  }
+
+  public static func TandemNpcRules_Listed(ours: Bool, count: Int32, riding: Bool, dead: Bool) -> Int32 {
+    if !ours || riding || dead {
+      return 0;
+    }
+    return 1 + (count < 160 ? 2 : 0);
+  }
+
+  public static func TandemNpcRules_WakeDue(wokeAt: Float, now: Float) -> Bool {
+    return wokeAt > 0.0 && now - wokeAt >= 1.5;
+  }
+
+  public static func TandemNpcRules_HealthSay(health: Float, sent: Float, protect: Int32, sentProtect: Int32) -> Bool {
+    return AbsF(health - sent) >= 0.01 || protect != sentProtect;
+  }
+
+  public static func TandemNpcRules_PoiseSay(poise: Float, sent: Float) -> Bool {
+    return AbsF(poise - sent) >= 0.05 || (poise <= 0.0 && sent > 0.0);
+  }
+
+  public static func TandemNpcRules_Kept(seen: Bool, pendingUntil: Float, now: Float) -> Bool {
+    return seen || pendingUntil > now;
+  }
+
+  public static func TandemNpcRules_CorpseNear(dead: Bool, distance: Float) -> Bool {
+    return dead && distance < 120.0;
+  }
+
+  public static func TandemNpcRules_NearRange() -> Float {
+    return 35.0;
+  }
+
+  // TandemVmSetInt("covered", P): player P's region covers every place.
+  public static func TandemRegions_CoveredBy(x: Float, y: Float, z: Float, radius: Float) -> Uint32 {
+    return Cast<Uint32>(TandemVmGetInt("covered"));
+  }
+
+  public static func TandemRegions_DeathsNear(x: Float, y: Float, z: Float, radius: Float) -> Int32 {
+    return 0;
+  }
+
+  public static func TandemNative_SendNpcSpawn(npc: Uint32, record: TweakDBID, appearance: CName, position: Vector4, orientation: Quaternion, hint: TandemRecordHint) -> Void {
+    TandemVmSetStr("spawn", TandemVmGetStr("spawn") + s"\(npc) \(TDBID.ToStringDEBUG(record)) at \(position.X) \(position.Y) \(position.Z);");
+  }
+
+  public static func TandemNative_SendNpcStates(ids: array<Uint32>, positions: array<Vector4>, orientations: array<Quaternion>, detected: array<Int32>) -> Void {
+    let said = "";
+    let i = 0;
+    while i < ArraySize(ids) {
+      said += s"\(ids[i]) at \(positions[i].X) detected \(detected[i]);";
+      i += 1;
+    }
+    TandemVmSetStr("states", said);
+  }
+
+  public static func TandemNative_SendNpcHealth(npc: Uint32, health: Float, protect: Int32) -> Void {
+    TandemVmSetStr("health", TandemVmGetStr("health") + s"\(npc) \(health) \(protect);");
+  }
+
+  public static func TandemNative_SendNpcGone(npc: Uint32, kind: Int32, by: Uint32) -> Void {
+    TandemVmSetStr("gone", TandemVmGetStr("gone") + s"\(npc) \(kind) by \(by);");
+  }
+
+  public static func TandemNative_SendNpcAnim(npc: Uint32, highLevel: Int32, upperBody: Int32, stance: Int32, flags: Int32, weapon: TweakDBID, target: Uint32, workspot: Uint64, workspotEntry: Int32, workspotAnim: CName, aiEvent: CName, aiSeq: Int32) -> Void {
+    TandemVmSetStr("anim", TandemVmGetStr("anim") + s"\(npc);");
+  }
+
+  // progress::NpcShift: none alone or untold (no session level), none for a
+  // constant level; otherwise the test sets "levelShift" (x100).
+  public static func TandemProgress_NpcLevelShift(level: Float, applied: Float, hostLevel: Float, sessionLevel: Float, curveAtHost: Float, curveAtSession: Float, fixed: Bool, maxLevel: Float) -> Float {
+    if sessionLevel <= 0.0 || hostLevel <= 0.0 || fixed {
+      return 0.0;
+    }
+    return Cast<Float>(TandemVmGetInt("levelShift")) / 100.0;
+  }
+
+  // TandemVmSetInt("scaling", 1): the host's enemy scaling on.
+  public static func TandemProgress_EnemyScaling() -> Bool {
+    return TandemVmGetInt("scaling") != 0;
+  }
+
+  public static func TandemProgress_EnemyScalingHealth() -> Float {
+    return 0.5;
+  }
+
+  // progress::ScaleHealth and the others for one player: 1 (unscaled).
+  public static func TandemProgress_ScaleHealth(players: Int32) -> Float {
+    return 1.0 + 0.5 * Cast<Float>(players - 1);
+  }
+
+  public static func TandemProgress_ScalePoise(players: Int32) -> Float {
+    return 1.0;
+  }
+
+  public static func TandemProgress_ScaleArmor(players: Int32) -> Float {
+    return 1.0;
+  }
+
+  public static func TandemFight_SendPoise(npc: Uint32, poise: Float) -> Void {
+    TandemVmSetStr("poise", TandemVmGetStr("poise") + s"\(npc) \(poise);");
+  }
+
+  public static func TandemProgress_SendNpcLevel(npc: Uint32, level: Float) -> Void {
+    TandemVmSetStr("level", TandemVmGetStr("level") + s"\(npc) \(level);");
+  }
+
+  public static func TandemNative_SendNpcAwareness(npcs: array<Uint32>, players: array<Uint32>, levels: array<Float>) -> Void {
+    TandemVmSetInt("awareness", TandemVmGetInt("awareness") + 1);
+  }
+}
+
+@addMethod(TandemNpcs)
+public func VmTestShare(now: Float) -> Void {
+  this.m_you = 1u;
+  this.m_now = now;
+  this.Share();
+}
+
+public class TandemVmTestNpcShare {
+  // A new NPC in our region: announced (Candidate, AdmitNew: Announce), in
+  // this round's states, its health said; the next round says nothing again.
+  public static func TestAnnounced() -> Void {
+    VmScene.Reset();
+    TandemVmSetInt("host", 1);
+    TandemVmSetInt("you", 1);
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    VmScene.Npc(9101ul, t"Character.Test", new Vector4(5.0, 0.0, 0.0, 1.0));
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    npcs.VmTestShare(1.0);
+    TandemVmEqualStr(TandemVmGetStr("spawn"), "1 Character.Test at 5 0 0;", "announced");
+    TandemVmEqualStr(TandemVmGetStr("states"), "1 at 5 detected 0;", "in this round's states");
+    TandemVmEqualStr(TandemVmGetStr("health"), "1 1 0;", "its health said");
+    TandemVmEqualStr(npcs.VmTestCounts(), "known 1 proxies 0", "ours");
+    npcs.VmTestShare(1.1);
+    TandemVmEqualStr(TandemVmGetStr("spawn"), "1 Character.Test at 5 0 0;", "announced once");
+    TandemVmEqualStr(TandemVmGetStr("health"), "1 1 0;", "its health said once");
+    TandemVmEqualStr(TandemVmGetStr("gone"), "", "still here");
+  }
+
+  // A corpse of ours near us: reported dead once (kind 1, its killer), kept
+  // known until it goes; then gone (kind 0) and forgotten.
+  public static func TestDiedThenGone() -> Void {
+    VmScene.Reset();
+    TandemVmSetInt("host", 1);
+    TandemVmSetInt("you", 1);
+    let player = VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let npc = VmScene.Npc(9102ul, t"Character.Test", new Vector4(5.0, 0.0, 0.0, 1.0));
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    npcs.VmTestShare(1.0);
+    VmScene.Pools().Set(npc.GetEntityID(), gamedataStatPoolType.Health, 0.0);
+    npc.VmSetKiller(player);
+    npcs.VmTestShare(1.1);
+    TandemVmEqualStr(TandemVmGetStr("gone"), "1 1 by 1;", "died, by our V");
+    TandemVmEqualStr(TandemVmGetStr("log"), "npcs: 1 died (killer: player 1)", "said");
+    TandemVmEqualStr(TandemVmGetStr("states"), "", "not in the states");
+    npcs.VmTestShare(1.2);
+    TandemVmEqualStr(TandemVmGetStr("gone"), "1 1 by 1;", "reported dead once");
+    TandemVmEqualStr(npcs.VmTestCounts(), "known 1 proxies 0", "the corpse stays known");
+    TandemVmRemove(npc);
+    npcs.VmTestShare(1.3);
+    TandemVmEqualStr(TandemVmGetStr("gone"), "1 1 by 1;1 0 by 0;", "then gone");
+    TandemVmEqualStr(npcs.VmTestCounts(), "known 0 proxies 0", "forgotten");
+  }
+
+  // A guest's hit after our V's last one is the kill the game named our V
+  // for (KillerOf).
+  public static func TestDiedByGuest() -> Void {
+    VmScene.Reset();
+    TandemVmSetInt("host", 1);
+    TandemVmSetInt("you", 1);
+    TandemVmSet("system:PlayerDevelopmentSystem", new PlayerDevelopmentSystem());
+    let player = VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let npc = VmScene.Npc(9103ul, t"Character.Test", new Vector4(5.0, 0.0, 0.0, 1.0));
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    npcs.VmTestShare(1.0);
+    let known = npcs.VmTestFind(npc.GetEntityID());
+    known.lastHitBy = 2u;
+    known.lastHitAt = 1.05;
+    VmScene.Pools().Set(npc.GetEntityID(), gamedataStatPoolType.Health, 0.0);
+    npc.VmSetKiller(player);
+    npcs.VmTestShare(1.1);
+    TandemVmEqualStr(TandemVmGetStr("gone"), "1 1 by 2;", "the guest's kill");
+  }
+
+  // Knocked out: said once (kind 3), still shared.
+  public static func TestKnockedOut() -> Void {
+    VmScene.Reset();
+    TandemVmSetInt("host", 1);
+    TandemVmSetInt("you", 1);
+    TandemVmSet("system:PlayerDevelopmentSystem", new PlayerDevelopmentSystem());
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let npc = VmScene.Npc(9104ul, t"Character.Test", new Vector4(5.0, 0.0, 0.0, 1.0));
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    npcs.VmTestShare(1.0);
+    let out = VmScene.Record(t"BaseStatusEffect.Unconscious", gamedataStatusEffectType.Unconscious, []);
+    VmScene.Effects().Add(npc.GetEntityID(), out, EntityID.FromHash(0ul));
+    npcs.VmTestShare(1.1);
+    TandemVmEqualStr(TandemVmGetStr("gone"), "1 3 by 0;", "knocked out, by nobody known");
+    TandemVmEqualStr(TandemVmGetStr("log"), "npcs: 1 knocked out (by player 0)", "said");
+    npcs.VmTestShare(1.2);
+    TandemVmEqualStr(TandemVmGetStr("gone"), "1 3 by 0;", "said once");
+    TandemVmEqualStr(TandemVmGetStr("states"), "1 at 5 detected 0;", "still shared");
+  }
+
+  // Covered by a higher-ranked player's region and doing nothing a player
+  // would miss: held back, never announced; out of the share: not looked at.
+  public static func TestCoveredAndFar() -> Void {
+    VmScene.Reset();
+    TandemVmSetInt("host", 1);
+    TandemVmSetInt("you", 1);
+    TandemVmSetInt("covered", 2);
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let near = VmScene.Npc(9105ul, t"Character.Test", new Vector4(5.0, 0.0, 0.0, 1.0));
+    near.vmHighLevel = gamedataNPCHighLevelState.Relaxed;
+    VmScene.Npc(9106ul, t"Character.Test", new Vector4(110.0, 0.0, 0.0, 1.0));
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    npcs.VmTestShare(1.0);
+    TandemVmEqualStr(TandemVmGetStr("spawn"), "", "none announced");
+    TandemVmEqualStr(npcs.VmTestCounts(), "known 0 proxies 0", "none ours");
+    TandemVmSetInt("covered", 0);
+    npcs.VmTestShare(1.1);
+    TandemVmEqualStr(TandemVmGetStr("spawn"), "1 Character.Test at 5 0 0;", "uncovered: the near one, not the one 110 m away");
+  }
+
+  // Health said again on a change of a hundredth, poise on its own steps.
+  public static func TestPoolsSaid() -> Void {
+    VmScene.Reset();
+    TandemVmSetInt("host", 1);
+    TandemVmSetInt("you", 1);
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let npc = VmScene.Npc(9107ul, t"Character.Test", new Vector4(5.0, 0.0, 0.0, 1.0));
+    VmScene.Pools().Set(npc.GetEntityID(), gamedataStatPoolType.Poise, 100.0);
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    npcs.VmTestShare(1.0);
+    VmScene.Pools().Set(npc.GetEntityID(), gamedataStatPoolType.Health, 99.5);
+    VmScene.Pools().Set(npc.GetEntityID(), gamedataStatPoolType.Poise, 97.0);
+    npcs.VmTestShare(1.1);
+    TandemVmEqualStr(TandemVmGetStr("health"), "1 1 0;", "half a hundredth: not said");
+    TandemVmEqualStr(TandemVmGetStr("poise"), "1 1;", "3 %: not said");
+    VmScene.Pools().Set(npc.GetEntityID(), gamedataStatPoolType.Health, 80.0);
+    VmScene.Pools().Set(npc.GetEntityID(), gamedataStatPoolType.Poise, 0.0);
+    npcs.VmTestShare(1.2);
+    TandemVmEqualStr(TandemVmGetStr("health"), "1 1 0;1 0.8 0;", "its health said again");
+    TandemVmEqualStr(TandemVmGetStr("poise"), "1 1;1 0;", "its guard broken: said");
+  }
+}
+
+@addMethod(TandemNpcs)
+public func VmTestFind(id: EntityID) -> ref<TandemNpcKnown> {
+  return this.Find(id);
+}
+
+@addMethod(TandemNpcs)
+public func VmTestProxy(npc: Uint32, id: EntityID) -> ref<TandemNpcProxy> {
+  let proxy = new TandemNpcProxy();
+  proxy.npc = npc;
+  proxy.id = id;
+  proxy.health = -1.0;
+  proxy.poise = -1.0;
+  ArrayPush(this.m_proxies, proxy);
+  return proxy;
+}
+
+@addMethod(TandemNpcs)
+public func VmTestCheck(now: Float) -> Void {
+  this.m_you = 2u;
+  this.Check(now);
+}
+
+// The session's record of what the players linked with us share
+// (TandemSync), as a test sets it.
+public class VmShared {
+  public let npcs: array<TandemSyncNpc>;
+
+  public static func Get() -> ref<VmShared> {
+    let shared = TandemVmGet("shared") as VmShared;
+    if !IsDefined(shared) {
+      shared = new VmShared();
+      TandemVmSet("shared", shared);
+    }
+    return shared;
+  }
+
+  public static func Add(npc: Uint32, x: Float) -> Void {
+    let one: TandemSyncNpc;
+    one.npc = npc;
+    one.record = t"Character.Test";
+    one.appearance = n"default";
+    one.x = x;
+    one.y = 0.0;
+    one.z = 0.0;
+    one.yaw = 0.0;
+    ArrayPush(VmShared.Get().npcs, one);
+  }
+}
+
+public abstract class VmStubsNpcCheck {
+  public static func TandemSync_SharedNpcs() -> array<TandemSyncNpc> {
+    return VmShared.Get().npcs;
+  }
+
+  public static func TandemSync_IsNpcShared(npc: Uint32) -> Bool {
+    for one in VmShared.Get().npcs {
+      if one.npc == npc {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  public static func TandemSync_Rebuilds() -> Int32 {
+    return TandemVmGetInt("rebuilds");
+  }
+
+  public static func TandemNpcRules_Jumped(checkedAt: Float, now: Float, rebuilt: Bool, placed: Bool, moved: Float, clockAt: Float, clock: Float) -> Bool {
+    if checkedAt > 0.0 && now - checkedAt > 3.0 {
+      return true;
+    }
+    if checkedAt > 0.0 && rebuilt {
+      return true;
+    }
+    if placed && moved > 150.0 {
+      return true;
+    }
+    return clockAt > 0.0 && clock - clockAt > 600.0;
+  }
+
+  public static func TandemNpcRules_Streamed(jumpedAt: Float, now: Float) -> Bool {
+    return jumpedAt > 0.0 && now - jumpedAt < 60.0;
+  }
+
+  public static func TandemNpcRules_Orphan(dead: Bool, down: Bool, shared: Bool, since: Float, now: Float) -> TandemNpcSince {
+    let answer: TandemNpcSince;
+    answer.since = 0.0;
+    answer.due = false;
+    if dead || down || shared {
+      return answer;
+    }
+    if since <= 0.0 {
+      answer.since = now;
+      return answer;
+    }
+    answer.since = since;
+    answer.due = now - since >= 2.0;
+    return answer;
+  }
+
+  public static func TandemNpcRules_BodyGone(kept: Bool, seenAt: Float, body: Bool, since: Float, now: Float) -> TandemNpcSince {
+    let answer: TandemNpcSince;
+    answer.since = 0.0;
+    answer.due = false;
+    if !kept || !(seenAt > 0.0) || body {
+      return answer;
+    }
+    if since <= 0.0 {
+      answer.since = now;
+      return answer;
+    }
+    answer.since = since;
+    answer.due = now - since >= 3.0;
+    return answer;
+  }
+
+  public static func TandemNpcRules_SpawnMissing(lost: Bool, first: Float, now: Float) -> Bool {
+    return lost || now - first >= 2.0;
+  }
+
+  public static func TandemNpcRules_Movable(ready: Bool, dead: Bool, down: Bool, seatWaits: Bool, seated: Bool) -> Bool {
+    return ready && !dead && !down && !seatWaits && !seated;
+  }
+
+  public static func TandemNative_UnregisterPuppet(player: Uint32) -> Void {
+    TandemVmSetStr("unregistered", TandemVmGetStr("unregistered") + s"\(player);");
+  }
+
+  public static func DynamicEntitySystem_CreateEntity(spec: ref<DynamicEntitySpec>) -> EntityID {
+    TandemVmSetStr("created", TandemVmGetStr("created") + s"\(TDBID.ToStringDEBUG(spec.recordID)) at \(spec.position.X);");
+    return EntityID.FromHash(77000ul + Cast<Uint64>(TandemVmGetInt("creates")));
+  }
+}
+
+public class TandemVmTestNpcCheck {
+  // A live proxy whose NPC the session no longer shares goes after 2 s; a
+  // corpse stays where it fell.
+  public static func TestOrphan() -> Void {
+    VmScene.Reset();
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    npcs.VmTestProxy(7u, EntityID.FromHash(0ul));
+    let corpse = npcs.VmTestProxy(8u, EntityID.FromHash(0ul));
+    corpse.dead = true;
+    TandemVmSetInt("puppet:7", 30);
+    npcs.VmTestCheck(1.0);
+    TandemVmEqualStr(npcs.VmTestCounts(), "known 0 proxies 2", "not yet");
+    npcs.VmTestCheck(3.0);
+    TandemVmEqualStr(TandemVmGetStr("log"), "consistency: proxy 7 has no NPC on the host, removed", "said");
+    TandemVmEqualStr(TandemVmGetStr("unregistered"), "30;", "its puppet's id let go");
+    TandemVmEqualStr(npcs.VmTestCounts(), "known 0 proxies 1", "the corpse stays");
+  }
+
+  // What the session shares and we lack is spawned after 2 s, a fallback;
+  // not before.
+  public static func TestMissing() -> Void {
+    VmScene.Reset();
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    VmShared.Add(9u, 12.0);
+    npcs.VmTestCheck(1.0);
+    TandemVmEqualStr(TandemVmGetStr("created"), "", "not yet");
+    npcs.VmTestCheck(2.0);
+    TandemVmEqualStr(TandemVmGetStr("created"), "", "1 s: not yet");
+    npcs.VmTestCheck(3.0);
+    TandemVmEqualStr(TandemVmGetStr("created"), "Character.Test at 12;", "spawned where the record says");
+    TandemVmEqualStr(TandemVmGetStr("log"), "consistency: proxy 9 was missing, spawned from the session's record", "said");
+    TandemVmEqualStr(TandemVmGetStr("fallback"), "proxy respawned: proxy 9 was missing: spawned from the session's record", "a fallback");
+    TandemVmEqualStr(npcs.VmTestCounts(), "known 0 proxies 1", "a proxy now");
+    npcs.VmTestCheck(4.0);
+    TandemVmEqualStr(TandemVmGetStr("created"), "Character.Test at 12;", "once");
+  }
+}
+
+// Follow: the events of the NPCs another game runs, on our proxies.
+public abstract class VmStubsNpcFollow {
+  // npcs::SpawnFor (kSpawnRange 250 m): 0 exists, 1 ours, 2 far, 3 show.
+  public static func TandemNpcRules_SpawnFor(proxy: Bool, ours: Bool, placed: Bool, distance: Float) -> Int32 {
+    if proxy {
+      return 0;
+    }
+    if ours {
+      return 1;
+    }
+    if placed && distance > 250.0 {
+      return 2;
+    }
+    return 3;
+  }
+
+  public static func TandemRegions_OwnerOf(npc: Uint32) -> Uint32 {
+    return 0u;
+  }
+
+  // regions::Announcer: the top 8 bits, plus one.
+  public static func TandemNpcRules_OwnerOr(owner: Uint32, npc: Uint32) -> Uint32 {
+    return owner != 0u ? owner : npc / 16777216u + 1u;
+  }
+
+  public static func TandemNpcRules_WatchTwin(outranks: Bool, pending: Int32) -> Bool {
+    return outranks && pending < 64;
+  }
+
+  public static func TandemNpcRules_Doubts(predictedAt: Float, amount: Float) -> Bool {
+    return predictedAt > 0.0 && amount > 0.0;
+  }
+}
+
+@addMethod(TandemNpcs)
+public func VmTestEvent(kind: Int32, npc: Uint32, x: Float, amount: Float, flags: Int32, now: Float) -> Void {
+  this.m_you = 2u;
+  let event: TandemNpcEvent;
+  event.kind = kind;
+  event.npc = npc;
+  event.record = t"Character.Test";
+  event.appearance = n"default";
+  event.x = x;
+  event.y = 0.0;
+  event.z = 0.0;
+  event.i = 0.0;
+  event.j = 0.0;
+  event.k = 0.0;
+  event.r = 1.0;
+  event.reason = 0;
+  event.player = 1u;
+  event.amount = amount;
+  event.flags = flags;
+  this.FollowEvent(event, now);
+}
+
+@addMethod(TandemNpcs)
+public func VmTestProxyHealth(npc: Uint32) -> String {
+  let proxy = this.FindProxy(npc);
+  return IsDefined(proxy) ? s"health \(proxy.health) protect \(proxy.protect) doubt \(proxy.doubtAt)" : "none";
+}
+
+public class TandemVmTestNpcFollow {
+  // A spawn: its proxy where it was said; never two proxies of one NPC.
+  public static func TestSpawnOnce() -> Void {
+    VmScene.Reset();
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    npcs.VmTestEvent(1, 9u, 12.0, 0.0, 0, 1.0);
+    TandemVmEqualStr(TandemVmGetStr("created"), "Character.Test at 12;", "spawned where it was said");
+    TandemVmEqualStr(npcs.VmTestCounts(), "known 0 proxies 1", "a proxy");
+    npcs.VmTestEvent(1, 9u, 12.0, 0.0, 0, 1.1);
+    TandemVmEqualStr(TandemVmGetStr("log"), "consistency: spawn of npc 9 ignored, its proxy exists", "said");
+    TandemVmEqualStr(npcs.VmTestCounts(), "known 0 proxies 1", "one proxy");
+  }
+
+  // Its owner's health on the proxy, and whether our game may kill it
+  // (flag 1); a kill we predicted is in doubt once its owner says it lives.
+  public static func TestHealth() -> Void {
+    VmScene.Reset();
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    let proxy = npcs.VmTestProxy(9u, EntityID.FromHash(0ul));
+    npcs.VmTestEvent(4, 9u, 0.0, 0.4, 1, 2.0);
+    TandemVmEqualStr(npcs.VmTestProxyHealth(9u), "health 0.4 protect true doubt 0", "its owner's health");
+    proxy.predictedAt = 1.5;
+    npcs.VmTestEvent(4, 9u, 0.0, 0.3, 0, 2.5);
+    TandemVmEqualStr(npcs.VmTestProxyHealth(9u), "health 0.3 protect false doubt 2.5", "our predicted kill in doubt");
+  }
+}
