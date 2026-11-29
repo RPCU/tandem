@@ -427,7 +427,9 @@ Reading a played session (`tools/game.sh threads` at its end):
   your V gets in (`tools/game.sh cmd vehicle ride`). `--paint
 RRGGBB[,RRGGBB][@HUE]` gives the car a custom paint (`CarPaint`: its
   colour, a second one, its lights' hue), `--paint-off-at S` takes it off
-  S seconds after the seat (scenario `paint`).
+  S seconds after the seat (scenario `paint`). `--drive-through` drives
+  back and forth through your V instead (25 m each way, 12 m/s): the copy
+  runs into it on every pass.
 - **drive --seat SLOT** — the same car, but the mock player rides in SLOT
   while "an AI" drives it (a `Ride`); `--scene` makes it a story scene's
   (as host: guests near it get a free seat); `--driver-npc RECORD` (host)
@@ -492,6 +494,11 @@ RRGGBB[,RRGGBB][@HUE]` gives the car a custom paint (`CarPaint`: its
   ID on the relay and tells it to guests (`HostCard`), logging `host ID
 HEX (open to a join by it)`; `--host-invite`: bound, not open to a join
   by it (relay.md, "Host IDs"; scenario `coop-host-id`).
+- `--protocol N` (any mode): a game of another release: its Hello says
+  protocol N (`Identity::protocol`), and as a host it takes only guests of
+  N; `--hello-layout old` lays its Hello out as protocol 6's, which no later
+  host decodes (it reads the version alone, `PeekHelloVersion`). Refused in
+  words both ways.
 - **story** (milestone 6): `host --story FILE` plays a scripted host story
   (journal snapshot and changes, tracked entry, call phases, lines, hubs, a
   pick, scene tiers, a reward, the host's V in another world with `world
@@ -548,7 +555,15 @@ on` its camera's views go out, scene or not, for a guest to spectate
   `poise`, `head`, `blade`, `offhand`: the left hand's weapon's, with
   `--hold-left`; `mantis`, `gorilla`, `monowire`: that arm's cyberware
   held and struck with, strong melee, the gorilla's one-punch mark on the
-  body it killed); as the host of a replay it applies strikes by
+  body it killed; `mantis-slash`, `mantis-leap`, `gorilla-punch`,
+  `monowire-charged`: their attack type, damage and poise, no record),
+  `--hit-record REC` only NPCs of that record, `--strike-attack REC` the
+  attack record every strike names; `--arms mantis|gorilla|monowire|launcher`
+  holds that arm (`Held`: `Items.MantisBlades`, `Items.StrongArms`,
+  `Items.NanoWires` in the right hand, `Items.ProjectileLauncher` in the
+  left); `--strike-you N` strikes every other V with `--strike`'s kind
+  (`AreaHit`, melee: friendly fire); as the host of a replay it applies
+  strikes by
   the game's rules (`StrikeLoss`) and answers with health, poise,
   knock-outs, wounds and deaths; `host --hit-you N` has one of its NPCs (a
   replayed one if any) hit every guest's V for 10 physical every N s; a
@@ -557,10 +572,16 @@ on` its camera's views go out, scene or not, for a guest to spectate
   physical, `AreaHit`) at every other V every N s, which only friendly
   fire lets through: `host --friendly-fire on|off` sets the session's rule
   (`Rules`). `host --hit-you-melee on` makes `--hit-you`'s hits melee
-  (the guest holds them for its proxy's swing). `--throw N [--throw-item
+  (the guest holds them for its proxy's swing); `--hit-you-kind
+explosion|pressure` makes them an area attack (30 physical,
+  `Attacks.FragGrenade`, `Attacks.PressureWave`). `--throw N [--throw-item
 REC]` (either) throws a grenade 10 m ahead every N s and explodes it 2 s
   later (`Throw`, `ThrowEnd`: the others launch a copy; `--throw-bounce`:
-  a second in it is 3 m off its arc and says so, `ThrowPath`); `--smart N` fires
+  a second in it is 3 m off its arc and says so, `ThrowPath`);
+  `--throw-kind knife|axe` throws one straight (`Items.Base_Knife`,
+  `Items.Base_Axe`, held), stuck 10 m ahead 0.5 s later and picked up 5 s
+  after, `launcher` a round from the arm launcher (held left), exploding
+  10 m ahead; `--smart N` fires
   a smart round at an NPC it knows; `join --defend N` parries, then
   blocks, one of the host's NPCs' attacks every N s (`Defended`).
   Enemy scaling (`npcs.md`): `join --near-npc` stands 4 m from one of the

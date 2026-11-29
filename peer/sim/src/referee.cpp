@@ -697,6 +697,7 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
     CheckRate(from, stamped, bytes.size());
     CheckSequence(from, stamped);
     CheckOneShot(from, stamped, bytes);
+    CheckThrow(from, stamped);
     FromGuest(from, stamped);
     Note(stamped, false);
     return;
@@ -771,6 +772,7 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
   CheckRate(from, message, bytes.size());
   CheckSequence(from, message);
   CheckOneShot(from, message, bytes);
+  CheckThrow(from, message);
   FromHost(message, ours);
   Note(message, false);
 }
@@ -1166,6 +1168,31 @@ void Referee::CheckOneShot(p::PlayerId from, const p::Message &message,
     Hint("oneshot.duplicate", std::format("{} from player {} twice, byte for byte, within 30 ms",
                                           p::NameOf(message), from));
   last = {bytes, m_nowUs};
+}
+
+// A thrown object ends once: exploded, or gone (released, picked up); a
+// knife may stick first, once, and go when its owner picks it up
+// (combat-coverage.md, "Throws"). The thrower is the message's player (the
+// host stamps a guest's), else the sender.
+void Referee::CheckThrow(p::PlayerId from, const p::Message &message) {
+  const auto *end = std::get_if<p::ThrowEnd>(&message);
+  if (!end)
+    return;
+  std::erase_if(m_throwEnds, [&](const auto &entry) {
+    return m_nowUs - entry.second.second > 60 * 1'000'000ull;
+  });
+  const auto thrower = end->player != p::kNoPlayer ? end->player : from;
+  const auto [it, fresh] = m_throwEnds.try_emplace({thrower, end->id}, end->how, m_nowUs);
+  if (fresh)
+    return;
+  const auto before = it->second.first;
+  if (before == p::ThrowEndKind::Stuck && end->how != p::ThrowEndKind::Stuck) {
+    it->second = {end->how, m_nowUs};
+    return;
+  }
+  Add("oneshot.throw-end-twice",
+      std::format("player {}'s throw {} ended again ({} after {})", thrower, end->id,
+                  static_cast<int>(end->how), static_cast<int>(before)));
 }
 
 void Referee::FromGuest(p::PlayerId from, const p::Message &message) {

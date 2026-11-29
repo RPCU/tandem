@@ -232,18 +232,18 @@ namespace {
 constexpr std::string_view kSameRelease = "both players need the same tandem release";
 }
 
-std::string RefusalForGuest(std::uint16_t theirProtocol) {
+std::string RefusalForGuest(std::uint16_t theirProtocol, std::uint16_t ours) {
   return std::format("your tandem speaks protocol {}, the host's ({}) protocol {}: {}",
-                     theirProtocol, Build(), proto::kProtocolVersion, kSameRelease);
+                     theirProtocol, Build(), ours, kSameRelease);
 }
 
 std::string RefusalForHost(std::string_view who, std::uint16_t theirProtocol,
-                           std::string_view theirBuild) {
+                           std::string_view theirBuild, std::uint16_t ours) {
   return std::format("{} could not join: their tandem{} speaks protocol {}, yours ({}) protocol "
                      "{}: {}",
                      who.empty() ? std::string_view("A player") : who,
                      theirBuild.empty() ? std::string() : std::format(" ({})", theirBuild),
-                     theirProtocol, Build(), proto::kProtocolVersion, kSameRelease);
+                     theirProtocol, Build(), ours, kSameRelease);
 }
 
 std::string ExpansionProblem(Expansion state) {

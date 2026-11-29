@@ -711,6 +711,37 @@ TEST_CASE("referee: one-shots that come twice") {
   CHECK(Broke(host, "oneshot.drop-twice"));
 }
 
+TEST_CASE("referee: a thrown object ends once (a knife may stick first)") {
+  auto referee = Guest();
+  // A knife of player 3: stuck in a wall, then picked up by its owner.
+  referee.Received(1, proto::ThrowEnd{.player = 3, .id = 1, .how = proto::ThrowEndKind::Stuck},
+                   kSecond);
+  referee.Received(1, proto::ThrowEnd{.player = 3, .id = 1, .how = proto::ThrowEndKind::Gone},
+                   2 * kSecond);
+  // A grenade of player 3 and one of player 1 with the same number.
+  referee.Received(1, proto::ThrowEnd{.player = 3, .id = 2, .how = proto::ThrowEndKind::Exploded},
+                   kSecond);
+  referee.Received(1, proto::ThrowEnd{.player = 1, .id = 2, .how = proto::ThrowEndKind::Exploded},
+                   kSecond);
+  CHECK(Rules(referee).empty());
+  // The knife again, the grenade again: each a second end.
+  referee.Received(1, proto::ThrowEnd{.player = 3, .id = 1, .how = proto::ThrowEndKind::Gone},
+                   3 * kSecond);
+  CHECK(Broke(referee, "oneshot.throw-end-twice"));
+  referee.Received(1, proto::ThrowEnd{.player = 3, .id = 2, .how = proto::ThrowEndKind::Exploded},
+                   3 * kSecond);
+  CHECK(Broke(referee, "oneshot.throw-end-twice"));
+  // A guest's own: stamped with its id by the host's referee.
+  auto host = Host();
+  host.Received(2, proto::ThrowEnd{.id = 7, .how = proto::ThrowEndKind::Stuck}, kSecond);
+  host.Received(2, proto::ThrowEnd{.id = 7, .how = proto::ThrowEndKind::Stuck}, kSecond);
+  CHECK(Broke(host, "oneshot.throw-end-twice"));
+  // Numbers come back after a minute (a long session's counter): no finding.
+  host.Received(3, proto::ThrowEnd{.id = 7, .how = proto::ThrowEndKind::Exploded}, kSecond);
+  host.Received(3, proto::ThrowEnd{.id = 7, .how = proto::ThrowEndKind::Exploded}, 70 * kSecond);
+  CHECK(Rules(host).empty());
+}
+
 TEST_CASE("referee: answers nobody asked for") {
   auto referee = Guest();
   referee.Received(1, proto::NpcSpawn{.npc = 5}, kSecond);
