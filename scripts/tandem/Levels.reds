@@ -198,6 +198,40 @@ public class TandemLevels {
     known.levelShift = 0.0;
   }
 
+  // A body changes hands (a hand-over, an owner lost): the level modifier
+  // on it goes with it, from what we know of it to its proxy or back, so
+  // its level is never shifted twice (Levels.Host and Proxy subtract the
+  // shift they carry).
+  public func ToProxy(known: ref<TandemNpcKnown>, proxy: ref<TandemNpcProxy>) -> Void {
+    if IsDefined(known.levelMod) {
+      this.m_on -= 1;
+    }
+    proxy.levelMod = known.levelMod;
+    proxy.levelShift = known.levelShift;
+    known.levelMod = null;
+    known.levelShift = 0.0;
+  }
+
+  public func FromProxy(proxy: ref<TandemNpcProxy>, known: ref<TandemNpcKnown>) -> Void {
+    if IsDefined(proxy.levelMod) {
+      this.m_on += 1;
+    }
+    known.levelMod = proxy.levelMod;
+    known.levelShift = proxy.levelShift;
+    proxy.levelMod = null;
+    proxy.levelShift = 0.0;
+  }
+
+  // A proxy's modifier off its body (the session over: a body of our own
+  // game's back to its own level).
+  public func ReleaseProxy(proxy: ref<TandemNpcProxy>, id: EntityID) -> Void {
+    if IsDefined(proxy.levelMod) {
+      GameInstance.GetStatsSystem(this.m_game).RemoveModifier(Cast<StatsObjectID>(id), proxy.levelMod);
+    }
+    proxy.levelMod = null;
+    proxy.levelShift = 0.0;
+  }
+
   // ---- our proxies ----
 
   // Its owner's level for one of its NPCs (TandemFightEvent kind 11).

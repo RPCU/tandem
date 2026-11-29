@@ -594,6 +594,14 @@ public class TandemShots {
 // difficulty's multiplier were the puppet's NPC record's. Here they are a
 // player's: the host's own V's stats and package stand for the guest's
 // (the same player record). Out: the group and cover coefficients used.
+// Its last hit is kept apart from the component's own: the NPC's vanilla
+// shot right after (AIWeapon.Fire, HandleBeingShot, final.reds:158360)
+// sets that one by an NPC target's shorter interval, which kept our
+// player-rule check from ever passing (every shot at the guest aimed to
+// miss while several shooters or cover lengthened ours).
+@addField(TargetShootComponent)
+public let m_tandemLastHit: Float;
+
 @addMethod(TargetShootComponent)
 public final func TandemShouldHitAsPlayer(weaponOwner: ref<GameObject>, weapon: ref<WeaponObject>, coefficient: Float, player: ref<GameObject>, out group: Float, out cover: Float) -> Bool {
   let target = this.GetGameObject();
@@ -656,10 +664,10 @@ public final func TandemShouldHitAsPlayer(weaponOwner: ref<GameObject>, weapon: 
     * (1.0 / accuracy) * distance * visibility * group * cover
     * source.GetLineOfSightTBHModifier(target);
   let now = EngineTime.ToFloat(GameInstance.GetSimTime(game));
-  if now - this.GetLastHitTime() < between {
+  if now - this.m_tandemLastHit < between {
     return false;
   }
-  this.SetLastHitTime(now);
+  this.m_tandemLastHit = now;
   this.InsertRecentHitter(weaponOwner);
   return true;
 }
