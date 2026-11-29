@@ -4142,10 +4142,10 @@ index 28913f4..1c1702e 100644
  }
 diff --git a/vm/src/things.rs b/vm/src/things.rs
 new file mode 100644
-index 0000000..d55682d
+index 0000000..df84aea
 --- /dev/null
 +++ b/vm/src/things.rs
-@@ -0,0 +1,384 @@
+@@ -0,0 +1,436 @@
 +// The next of the game's natives our scripts call, over the scene:
 +// - TransactionSystem: each object's inventory, gameItemData objects by
 +//   ItemID with their quantity (GiveItem adds, RemoveItem takes); an item
@@ -4343,6 +4343,58 @@ index 0000000..d55682d
 +    for name in ["GameObjectEffectHelper.StopEffectEvent", "GameObjectEffectHelper.BreakEffectLoopEvent"] {
 +        meta.register_raw_native(name, raw(|mc, st, _| { args(st, mc, 2); None }));
 +    }
++
++    // Codeware's CallbackSystem: a registration gets a handler (its event's
++    // name kept: "registered"), nothing is ever dispatched to it.
++    for name in ["CallbackSystem.RegisterCallback", "CallbackSystem.RegisterStaticCallback"] {
++        meta.register_meta_native(name, meta_fn(|meta, mc, st| {
++            let a = args(st, mc, 4);
++            let class = meta.get_class("CallbackSystemHandler")?;
++            let handler = new_object(meta, mc, class);
++            set_native(mc, &handler, "event", a[0].unpinned().clone());
++            let count = match st.world().get("registered") { Value::I32(i) => i, _ => 0 };
++            st.world_mut(mc).set("registered", Value::I32(count + 1));
++            Some(Value::Obj(handler))
++        }));
++    }
++    for (name, n) in [("CallbackSystem.UnregisterCallback", 3), ("CallbackSystem.UnregisterStaticCallback", 3), ("CallbackSystem.RegisterEvent", 2), ("CallbackSystem.DispatchEvent", 1), ("CallbackSystem.DispatchEventAs", 2)] {
++        meta.register_raw_native(name, raw(move |mc, st, _| { args(st, mc, n); None }));
++    }
++    for name in ["CallbackSystemHandler.AddTarget", "CallbackSystemHandler.RemoveTarget", "CallbackSystemHandler.SetRunMode", "CallbackSystemHandler.SetLifetime"] {
++        meta.register_raw_native(name, raw(|mc, st, _| { st.pop(mc); Some(Value::Obj(st.this())) }));
++    }
++    // Its targets (EntityTarget.ID, DynamicEntityTarget.Tag...): an object
++    // of the target's class, its arguments not kept.
++    let pool = meta.pool();
++    let mut targets = vec![];
++    for (_, def) in pool.roots() {
++        let AnyDefinition::Class(class) = &def.value else { continue };
++        let Ok(class_name) = pool.names.get(def.name) else { continue };
++        if !class_name.ends_with("Target") {
++            continue;
++        }
++        for f in &class.functions {
++            let Ok(fun) = pool.function(*f) else { continue };
++            if !fun.flags.is_native() || !fun.flags.is_static() {
++                continue;
++            }
++            let ret = fun.return_type.and_then(|t| match meta.get_type(t) {
++                Some(crate::metadata::TypeId::Ref(c)) => Some(*c),
++                _ => None,
++            });
++            if let (Some(ret), Ok(name)) = (ret, pool.def_name(*f)) {
++                targets.push((format!("{class_name}.{name}"), fun.parameters.len(), ret));
++            }
++        }
++    }
++    for (name, n, class) in targets {
++        meta.register_meta_native(&name, meta_fn(move |meta, mc, st| {
++            args(st, mc, n);
++            Some(Value::Obj(new_object(meta, mc, class)))
++        }));
++    }
++    meta.register_raw_native("CallbackSystemHandler.IsRegistered", raw(|_, _, _| Some(Value::Bool(true))));
++    meta.register_raw_native("CallbackSystemHandler.Unregister", raw(|_, _, _| None));
 +
 +    register_more(meta);
 +    register_ink(meta);
