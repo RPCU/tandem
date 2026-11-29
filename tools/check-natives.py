@@ -49,6 +49,7 @@ CPP = [
     ROOT / "plugin/src/device_natives.cpp",
     ROOT / "plugin/src/record_natives.cpp",
     ROOT / "plugin/src/hostworld_natives.cpp",
+    ROOT / "plugin/src/summons_natives.cpp",
 ]
 REDS = [
     ROOT / "scripts/tandem/Natives.reds",
@@ -81,6 +82,7 @@ REDS = [
     ROOT / "scripts/tandem/CoopNatives.reds",
     ROOT / "scripts/tandem/RecordNatives.reds",
     ROOT / "scripts/tandem/HostWorldNatives.reds",
+    ROOT / "scripts/tandem/SummonsNatives.reds",
 ]
 
 SCALARS = {

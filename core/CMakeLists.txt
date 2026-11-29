@@ -17,6 +17,7 @@ add_library(tandem_core STATIC
   src/story.cpp
   src/openworld.cpp
   src/hostworld.cpp
+  src/summons.cpp
   src/vrecord.cpp
   src/prefabs.cpp
   src/moments.cpp

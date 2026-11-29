@@ -77,6 +77,8 @@ public class TandemSummons {
   private let m_lastSent: Float;
   private let m_stillSince: Float;
   private let m_lastState: Uint32;
+  // Its summon ended while it still rolled: said arrived once it stands.
+  private let m_arrival: Bool;
   // Theirs.
   private let m_cars: array<ref<TandemSummoned>>;
   private let m_spawned: Int32;
@@ -101,25 +103,10 @@ public class TandemSummons {
     return 5.0;
   }
 
-  // A summoned car en route that has not moved for this long is parked
-  // where it stands (it may drive on: said moving again then).
-  public static func StuckSeconds() -> Float {
-    return 3.0;
-  }
-
   // A copy is spawned for a partner's car this near our V (as traffic,
   // traffic.md "Budget": shared within 120 m, dropped beyond 150 m).
   public static func Range() -> Float {
     return 150.0;
-  }
-
-  // Our car moves (m/s) / is at rest.
-  public static func MoveSpeed() -> Float {
-    return 0.5;
-  }
-
-  public static func RestSpeed() -> Float {
-    return 0.3;
   }
 
   // (test reset) the counters the scenarios read start at 0: an earlier
@@ -168,6 +155,7 @@ public class TandemSummons {
       this.m_you = you;
       this.m_said = false;
       this.m_saidMoving = false;
+      this.m_arrival = false;
       this.m_saidRecord = TDBID.None();
       this.m_saidCar = EntityID.FromHash(0ul);
       ArrayClear(this.m_cars);
@@ -251,8 +239,9 @@ public class TandemSummons {
       // drove since (SampleLocal), and a partner boarding that one was
       // seated in the summoned one.
       system.NoteOwnCar(id);
-      this.Say(car, !busy && (enRoute || speed > TandemSummons.MoveSpeed()));
+      this.Say(car, !busy && (enRoute || speed > TandemSummonRules.MoveSpeed()));
       this.m_stillSince = this.m_now;
+      this.m_arrival = false;
       return;
     }
     if busy {
@@ -261,50 +250,55 @@ public class TandemSummons {
         this.Say(car, false);
       }
       this.m_stillSince = this.m_now;
+      this.m_arrival = false;
       return;
     }
-    // Still by its speed alone: the summon can stay en route on a car stuck
-    // on its way (41 m off, not moving, garage-summon-host 2026-11-28).
-    if speed > TandemSummons.RestSpeed() {
+    if speed > TandemSummonRules.RestSpeed() {
       this.m_stillSince = this.m_now;
     }
     let still = this.m_now - this.m_stillSince;
-    let driving = (enRoute && still < TandemSummons.StuckSeconds()) || speed > TandemSummons.MoveSpeed();
-    if ended {
-      // Arrived: where it stopped, honked and flashed on every copy.
-      if this.m_saidMoving {
-        TandemNative.SendVehicle(at, car.GetWorldOrientation(), new Vector4(0.0, 0.0, 0.0, 0.0));
-      }
-      this.SayAs(car, false, true);
-      return;
+    let due = this.m_now - this.m_lastCheck >= 0.5;
+    if due && !this.m_saidMoving {
+      this.m_lastCheck = this.m_now;
     }
-    if !this.m_saidMoving {
-      if driving {
-        this.Say(car, true);
-      } else if this.m_now - this.m_lastCheck >= 0.5 {
-        // At rest somewhere else than said (we drove it and got out, it was
-        // pushed): where it stands now, for late joiners too.
-        this.m_lastCheck = this.m_now;
-        if this.m_now - this.m_stillSince >= 0.5 && Vector4.Distance(at, this.m_saidAt) > 1.0 {
-          this.Say(car, false);
+    // The rule: driving in, parked, stuck, arrived (an arrival while it
+    // still rolls waits until it stands: tandem/summons.hpp).
+    let arrival = ended || this.m_arrival;
+    let step = TandemSummonRules.OursStep(this.m_saidMoving, enRoute, arrival, speed, still, due, Vector4.Distance(at, this.m_saidAt));
+    this.m_arrival = TandemSummonRules.ArrivalPending(arrival, step);
+    this.Act(car, step, still, velocity);
+  }
+
+  // What the rule said of our car this tick (TandemSummonRules.OursStep).
+  public func Act(car: ref<VehicleObject>, step: Int32, still: Float, velocity: Vector4) -> Void {
+    let at = car.GetWorldPosition();
+    let rest = new Vector4(0.0, 0.0, 0.0, 0.0);
+    switch step {
+      case 1:
+        // Moving on its own: its transform for the copies, as a driven car's.
+        if this.m_now - this.m_lastSent >= 0.0333 {
+          this.m_lastSent = this.m_now;
+          TandemNative.SendVehicle(at, car.GetWorldOrientation(), velocity);
         }
-      }
-      return;
-    }
-    // Moving on its own: its transform for the copies, as a driven car's.
-    // Stopped: parked where it stands (1 s still; en route, StuckSeconds:
-    // a summon pauses on its way, or is stuck there).
-    if still >= (enRoute ? TandemSummons.StuckSeconds() : 1.0) {
-      TandemNative.SendVehicle(at, car.GetWorldOrientation(), new Vector4(0.0, 0.0, 0.0, 0.0));
-      if enRoute {
-        TandemNative.Log(s"summons: our \(TandemNames.Of(car.GetRecordID())) stopped on its way (\(FloatToStringPrec(still, 1)) s still, the summon still en route): parked where it stands");
-      }
-      this.Say(car, false);
-      return;
-    }
-    if this.m_now - this.m_lastSent >= 0.0333 {
-      this.m_lastSent = this.m_now;
-      TandemNative.SendVehicle(at, car.GetWorldOrientation(), velocity);
+        break;
+      case 2:
+        this.Say(car, true);
+        break;
+      case 3:
+      case 4:
+      case 5:
+        // Where it stopped (parked; stuck on its way; arrived: honked and
+        // flashed on every copy), its last transform first if it drove in.
+        if this.m_saidMoving {
+          TandemNative.SendVehicle(at, car.GetWorldOrientation(), rest);
+        }
+        if step == 4 {
+          TandemNative.Log(s"summons: our \(TandemNames.Of(car.GetRecordID())) stopped on its way (\(FloatToStringPrec(still, 1)) s still, the summon still en route): parked where it stands");
+        }
+        this.SayAs(car, false, step == 5);
+        break;
+      default:
+        break;
     }
   }
 

@@ -113,8 +113,13 @@ Decided by the user 2026-11-19 (the recommended defaults):
     (`kOwnCarMoving`: the game's `SummonState` EnRoute, or moving), when
     the game's summon ends (Arrived or AlreadySummoned: `kOwnCarArrived`,
     every copy honks and flashes once the game's way, `HonkAndFlash`, a
-    bike put on its stand; research §13.165), and when it has stood still
-    1 s elsewhere than said (where it stands).
+    bike put on its stand; research §13.165; an end while the car still
+    rolls above 0.5 m/s is said once it stands, where it stands: the copies
+    stood 6.5 m short of it, garage-summon-host 2026-11-29), and when it
+    has stood still 1 s elsewhere than said (where it stands). The rule is
+    core's (`summons::OursStep`, `core/include/tandem/summons.hpp`,
+    `tests/summons_test.cpp`; `TandemSummonRules`, `SummonsNatives.reds`);
+    the glue's VM test: `tests/scripts/Summons.reds`.
     While it moves its transform goes as our `VehicleState` (30 Hz, the
     compact form and relevance rate of a driven car: one stream per player
     as before, so `tests/budget_test.cpp` is unchanged). Not while our V
