@@ -11,11 +11,11 @@ at "${INTERACT_AT:-v-door}"
 # Beside the nearest door (V's own at v-door): the device the uses below take.
 cmd device goto door
 expect 'devices: at door [0-9a-f]+ [A-Za-z]+: ' 10
-cmd story interact look device
+cmd story interact look device door
 expect 'interact look: [A-Za-z]+ .*, placed true' 10
 mark
 # Our V uses it: asked, and the host's game did it on its copy.
-cmd story interact use device
+cmd story interact use device door
 expect 'interact use: [A-Za-z]+ on [A-Za-z]+' 10
 expect 'interact: asked the host about [A-Za-z]+ \(' 10
 expect_peer "interact: player [0-9]+'s use of [0-9a-f]+: performed" 10
@@ -24,7 +24,7 @@ expect 'interact: the host: .* performed' 10
 reject 'devices: [0-9a-f]+ [A-Za-z]+ changed here \(.*\): asked of the host \(a quest interaction that was ours\)'
 shot interact-guest-pickup
 # Performed is asked each time (a switch flips twice).
-cmd story interact use device
+cmd story interact use device door
 expect_peer "interact: player [0-9]+'s use of [0-9a-f]+: performed" 10
 cmd story interact
 expect 'interact: [2-9] asked, 0 waiting; answers performed [2-9]' 10

@@ -12,13 +12,13 @@ at "${INTERACT_AT:-v-door}"
 cmd device goto door
 expect 'devices: at door [0-9a-f]+ [A-Za-z]+: ' 10
 mark
-cmd story interact use device
+cmd story interact use device door
 expect 'interact: asked the host about ' 10
 expect_peer "interact: player [0-9]+'s use of [0-9a-f]+: host only" 10
 expect 'interact: the host: .* host only' 10
 expect 'coop notice: .* must do this \[Interact-HostOnly\]' 10
 # Known now: refused here at once, the host not asked again.
-cmd story interact use device
+cmd story interact use device door
 expect 'interact: .* is the host.s to do' 10
 pause 2 # settle: the host must not be asked again (asked stays 1)
 cmd story interact
