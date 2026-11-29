@@ -1112,6 +1112,12 @@ partner_join() {
   if [ "$dead" = 1 ]; then
     echo "  harness: the partner is on its death screen or in the main menu: stopped, started again"
     pgame stop >/dev/null 2>&1 || true
+  elif ! pgame healthy >/dev/null 2>&1; then
+    # Crashed or hung since its last scenario (under Proton the crash
+    # handler waits forever): pair-glass's partner crashed, and each pair
+    # after it failed on "coop leave", never taken (2026-11-29).
+    echo "  harness: the partner does not tick (crashed, hung or not started): stopped, started again"
+    pgame stop >/dev/null 2>&1 || true
   fi
   # A sweep brings it up before its pairs (tools/sweep.sh: partner_prep) and
   # notes each start in TANDEM_PARTNER_STATE: "ok", or a "fail REASON" line
