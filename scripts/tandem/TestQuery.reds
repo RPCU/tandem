@@ -129,6 +129,14 @@ public class TandemTestQuery {
       TandemCorpsesTest.Command(game, command);
       return;
     }
+    // "test query settle": the settle watch armed from now ("teleport:
+    // settled at …" follows, TestReset.reds): after a command that moves
+    // our V itself (tools/scenario.sh moved).
+    if Equals(command, "test query settle") {
+      system.ArmSettle();
+      TandemNative.Log("test query: settle = armed");
+      return;
+    }
     // "test query subtitles": Listen.reds.
     if StrBeginsWith(command, "test query subtitles") {
       TandemListen.Subtitles(game);
