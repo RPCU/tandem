@@ -1574,6 +1574,24 @@ TEST_CASE("referee: listening in names its owner's scene, cast and V, never ours
   stray.npc = 8;
   guest.Received(1, stray, kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"listen.not-cast"});
+  // A pick of the owner's hub names its V; one naming nobody is not its.
+  guest.Received(1,
+                 proto::ListenLine{.player = 3,
+                                   .play = 1,
+                                   .line = 0x8000'0001'0000'0301ULL,
+                                   .speakerPlayer = 3,
+                                   .flags = proto::kListenPicked,
+                                   .text = "[Leave]"},
+                 kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Received(1,
+                 proto::ListenLine{.player = 3,
+                                   .play = 1,
+                                   .line = 0x8000'0001'0000'0302ULL,
+                                   .flags = proto::kListenPicked,
+                                   .text = "[Leave]"},
+                 kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"listen.not-owner"});
   auto unknown = scene;
   unknown.actors = {{.npc = 99}};
   guest.Received(1, unknown, kSecond);

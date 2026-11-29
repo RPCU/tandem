@@ -1745,6 +1745,21 @@ TEST_CASE("listening in: a scene, a line with its subtitle and a body, appended 
   auto badPose = pose;
   badPose.npc = 0;
   CHECK_FALSE(Decode(Encode(badPose)).has_value());
+  // Protocol 30: the owner's pick, said as its V's line; by an NPC: refused.
+  auto pick = line;
+  pick.speaker = 0;
+  pick.speakerPlayer = 2;
+  pick.flags = kListenPicked;
+  pick.text = "[Leave]";
+  RoundTrips(pick);
+  CHECK(kProtocolVersion >= 30);
+  bad = pick;
+  bad.speakerPlayer = kNoPlayer;
+  bad.speaker = 7;
+  CHECK_FALSE(Decode(Encode(bad)).has_value());
+  bad = pick;
+  bad.flags = 16;
+  CHECK_FALSE(Decode(Encode(bad)).has_value());
 }
 
 TEST_CASE("an NPC's voice line is a small reliable one-shot with a known context") {

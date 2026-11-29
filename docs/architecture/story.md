@@ -93,7 +93,8 @@
     guest moves its own cursor and can suggest; the host's pick closes
     every hub. The story's voices: scene replay. A minor conversation's
     lines, any game's, go as its own (`ListenLine`, voiced and subtitled
-    within 40 and 20 m of the speaker; its hub stays its owner's:
+    within 40 and 20 m of the speaker; its hub stays its owner's, its
+    picks read as the owner's V's lines:
     [`scene-replay.md`](scene-replay.md) §14), not as the host's subtitles.
   - _Choices together_ (2026-11-21, **not yet run in game**): each
     player's cursor is marked on the others' hubs, on the option it is on:

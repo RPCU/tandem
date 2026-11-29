@@ -1,4 +1,4 @@
-# Two games, listening in (scene-replay.md §14): the partner (a guest) talks to a vendor 4 m from our V (the host); our game hears the vendor's and the partner's V's lines from their bodies, shows each subtitle once on its own board, and draws the vendor in the partner's scene's pose; screenshot pairs
+# Two games, listening in (scene-replay.md §14): the partner (a guest) talks to a vendor 4 m from our V (the host); our game hears the vendor's and the partner's V's lines from their bodies, shows each subtitle once on its own board, and draws the vendor in the partner's scene's pose; the partner's pick of its hub is read on ours as its V's line; screenshot pairs
 # shellcheck shell=bash disable=SC2317,SC2154,SC2034
 # needs two games
 # SCENE (a minor .scene, vendorsOpenWorld or chatsOpenWorld) and ENTRY pick
@@ -59,6 +59,29 @@ pcmd story listen
 expect_partner 'listen: our play [0-9]+ \(on, [0-9]+ actor\(s\)\)' 5
 pause 3
 shotpair pair-listen-vendor-2
+# The partner picks an option of its hub (its choice key, the game's own
+# pick): we read it as its V's line, once. A silent option ([Leave], a
+# skill check) is its text under its name; a spoken one its V's own line.
+pmark
+expect 'listen: .+ chooses: their options are theirs' 30
+pgame key 33 >/dev/null || true
+expect_partner 'listen: our pick [0-9]+ of hub -?[0-9]+ noted' 10
+expect_partner 'listen: our pick (".*" said for the players near \(a silent option\)|was spoken: it goes as our V.s line)' 10
+if psince | grep -qE 'listen: our pick ".*" said for the players near'; then
+  picked=$(psince | grep -oE 'listen: our pick ".*" said' | tail -1 | sed -E 's/listen: our pick "(.*)" said/\1/')
+  expect 'listen: .+ picked ".+" \(.* m\), subtitle shown' 10
+  cmd test query subtitles
+  expect 'test query: subtitles = .*stand-in 1 .+: ' 5
+  since | grep -F 'test query: subtitles = ' | tail -1 | grep -qF "$picked" || fail "our board does not show the partner's pick \"$picked\""
+  # Once: the pick is not voiced, nor shown a second time.
+  [ "$(since | grep -cE 'listen: .+ picked ')" = 1 ] || fail "the partner's pick was shown more than once"
+else
+  expect 'listen: .+.s line [0-9]+ \(npc 0, their V, .* m\): voiced, subtitle shown' 10
+  reject 'listen: .+ picked '
+fi
+pause 1
+shotpair pair-listen-vendor-pick
+
 # Nothing of it touches our story: no journal, hold or restriction of it.
 reject 'story: weapons lowered'
 reject 'story: private scene'

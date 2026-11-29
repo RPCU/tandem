@@ -120,6 +120,14 @@ public class TandemVmTestListen {
     TandemVmEqualInt(ArraySize(TandemVmQueued(puppet)), 2, "not voiced at 60 m");
     TandemVmEqualInt(ArraySize(story.vmDialogue.vmShown), 1, "no subtitle at 60 m");
 
+    // Its silent pick, 10 m off: read under its name, never voiced.
+    TandemVmPlace(puppet, EntityID.FromHash(7002ul), new Vector4(0.0, 10.0, 0.0, 1.0), 0.0);
+    listen.OnEvent(TandemVmTestListen.Event(75, 8 | 16, 100ul, 0.0, "[Leave]"));
+    TandemVmEqualInt(ArraySize(TandemVmQueued(puppet)), 2, "a pick is not voiced");
+    TandemVmEqualInt(ArraySize(story.vmDialogue.vmShown), 2, "a pick is read");
+    TandemVmEqualStr(story.vmDialogue.vmShown[1], "100 Alan: [Leave] (type 1)", "under its picker's name");
+    TandemVmAssert(StrContains(TandemVmGetStr("log"), "listen: Alan picked \"[Leave]\""), "said");
+
     // Its hub holds it: read, not chosen here; said once.
     listen.OnEvent(TandemVmTestListen.Event(71, 2, 81ul, 0.0, ""));
     listen.OnEvent(TandemVmTestListen.Event(71, 2, 81ul, 0.0, ""));

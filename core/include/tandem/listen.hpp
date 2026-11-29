@@ -22,6 +22,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace tandem::listen {
@@ -48,6 +49,15 @@ inline constexpr std::uint64_t kResayUs = 2'000'000;
 inline constexpr std::uint32_t kPoseBytesPerSecond = 4000;
 // An actor further than this from the owner's V is not of the conversation.
 inline constexpr float kActorMetres = 12.f;
+// A pick of the owner's hub waits this long for its V's line: a spoken
+// option is said as that line, a silent one (no line came) as its text.
+inline constexpr std::uint64_t kPickWaitUs = 1'500'000;
+// The id of a pick's line: never a string id (their high bit is clear).
+constexpr std::uint64_t PickLine(std::uint32_t play, std::int32_t hub, std::int32_t index) {
+  return 0x8000'0000'0000'0000ULL | std::uint64_t{play & 0x7fff'ffffu} << 32 |
+         (static_cast<std::uint64_t>(static_cast<std::uint32_t>(hub)) & 0xff'ffffu) << 8 |
+         (static_cast<std::uint64_t>(static_cast<std::uint32_t>(index)) & 0xffu);
+}
 
 enum class Share : std::uint8_t {
   Open,    // not a scene of ours to tell, or the story's (the host's stage)
@@ -91,6 +101,16 @@ public:
                                         std::string text, std::uint64_t hostNowUs);
   // Its subtitle went: a cut if that is before its end.
   std::optional<proto::ListenLine> Hide(std::uint64_t line, std::uint64_t hostNowUs);
+  // Our V picked option `index` of hub `hub` (its text as our hub showed
+  // it): said by Due once kPickWaitUs passed with no line of our V's (a
+  // silent option); a line of our V's in that time is the pick, spoken.
+  // `speakerName`: our V's name for the listeners. False: no scene.
+  bool Pick(std::int32_t hub, std::int32_t index, std::string text, std::string speakerName,
+            proto::PlayerId speakerPlayer, std::uint64_t hostNowUs);
+  // A silent pick whose wait is over, as our V's line (kListenPicked).
+  std::optional<proto::ListenLine> Due(std::uint64_t hostNowUs);
+  // A pick was spoken since the last call (our V's line came in its wait).
+  bool TakePickSpoken() { return std::exchange(m_pickSpoken, false); }
   bool On() const { return m_state.scene != 0; }
   std::uint32_t Play() const { return m_play; }
   const proto::ListenScene &State() const { return m_state; }
@@ -101,6 +121,8 @@ private:
   std::uint32_t m_play{};
   std::uint64_t m_saidUs{};
   std::map<std::uint64_t, proto::ListenLine> m_lines; // spoken now
+  std::optional<proto::ListenLine> m_pick;            // waiting for its V's line
+  bool m_pickSpoken{};
 };
 
 // ---- the host: who hears whose scene ----
@@ -152,6 +174,9 @@ private:
 struct Cue {
   proto::PlayerId owner{};
   scene::Cue cue; // Begin, Change, End, Actor, ActorGone, Voice, VoiceStop
+  // A Voice cue that is the owner's silent pick (kListenPicked): its
+  // subtitle only, no voice.
+  bool picked{};
   // A Voice cue's subtitle, as the owner's game shows it.
   std::uint8_t type{};
   std::string speakerName;
@@ -178,6 +203,7 @@ private:
     scene::Replay replay;
     std::uint64_t startUs{};
     std::uint32_t play{};
+    std::vector<std::uint64_t> picks; // the picks of this play shown
   };
   static void Wrap(proto::PlayerId owner, std::vector<scene::Cue> cues, std::vector<Cue> &out);
   std::map<proto::PlayerId, Owned> m_owners;

@@ -1433,6 +1433,9 @@ void Referee::CheckListen(p::PlayerId owner, const p::Message &message, const ch
     if (line->speakerPlayer != p::kNoPlayer && line->speakerPlayer != owner)
       Add("listen.not-owner",
           std::format("player {}'s scene spoke for player {}'s V", owner, line->speakerPlayer));
+    else if ((line->flags & p::kListenPicked) && line->speakerPlayer != owner)
+      Add("listen.not-owner",
+          std::format("player {}'s pick {:#x} named no V of its", owner, line->line));
     if (line->speaker != 0 && !casts(line->speaker))
       Add("listen.not-cast", std::format("player {}'s line {:#x} by npc {}, not of its scene",
                                          owner, line->line, line->speaker));
