@@ -354,7 +354,7 @@ public class TandemTravel {
     }
     let travel = this.FastTravel();
     if IsDefined(travel) && !travel.IsFastTravelEnabled() {
-      TandemNative.Log("arrival: our own fast travel locks are on (our story's, held in the session): not for the arrival");
+      TandemNative.Log(s"arrival: our own fast travel locks are on (\(travel.TandemLocks()): our story's, held in the session): not for the arrival");
     }
     this.m_joinAt = at;
     this.m_joinYaw = yaw;
@@ -784,7 +784,7 @@ public class TandemTravel {
     // The game's own locks (combat, a vehicle, a quest) hold for us too.
     if !travel.IsFastTravelEnabled() {
       this.Notice("Travel-Blocked", 4.0);
-      TandemNative.Log(s"travel: cannot join \(name): fast travel is locked here");
+      TandemNative.Log(s"travel: cannot join \(name): fast travel is locked here (\(travel.TandemLocks()))");
       return false;
     }
     this.m_joinAt = at;
@@ -1113,4 +1113,20 @@ private final func RefreshInputHints() -> Void {
   evt.targetHintContainer = n"WorldMapInputHints";
   evt.AddInputHint(data, ours);
   this.QueueEvent(evt);
+}
+
+// Every lock on our fast travel by its reason (InCombat, InVehicle,
+// PreventionSystem, a quest's), for the log: what held a join back (regroup
+// and phone-regroup: "fast travel is locked here" after our own fast travel
+// and a declined offer, 2026-11-22 and 11-27, its reason unread).
+@addMethod(FastTravelSystem)
+public final const func TandemLocks() -> String {
+  let said = "";
+  for lock in this.m_fastTravelLocks {
+    if StrLen(said) > 0 {
+      said += ", ";
+    }
+    said += NameToString(lock.lockReason);
+  }
+  return said;
 }

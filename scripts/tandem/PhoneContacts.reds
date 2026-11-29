@@ -289,7 +289,13 @@ public class TandemPhoneContacts {
       // As the phone key's hold (NewHudPhoneGameController.OnAction).
       this.m_wantContacts = true;
       GameInstance.QueueScriptableSystemRequest(this.m_game, n"PhoneSystem", new UsePhoneRequest());
-      TandemNative.Log("phone: opening the contacts list");
+      // What OnUsePhone checks first (final.reds:230273): an open phone and
+      // a disabled one (combat, a scene's tier, the HUD) take the request
+      // with no word (phone-trade and phone-regroup, 2026-11-22: no list).
+      let phone = GameInstance.GetScriptableSystemsContainer(this.m_game).Get(n"PhoneSystem") as PhoneSystem;
+      let enabled = IsDefined(phone) && phone.IsPhoneEnabled();
+      let active = GameInstance.GetBlackboardSystem(this.m_game).Get(GetAllBlackboardDefs().UI_ComDevice).GetBool(GetAllBlackboardDefs().UI_ComDevice.ContactsActive);
+      TandemNative.Log(s"phone: opening the contacts list (phone enabled \(enabled), contacts active \(active))");
     } else if Equals(verb, "close") {
       GameInstance.GetBlackboardSystem(this.m_game).Get(GetAllBlackboardDefs().UI_ComDevice).SetBool(GetAllBlackboardDefs().UI_ComDevice.ContactsActive, false, true);
       TandemNative.Log("phone: closing the contacts list");
