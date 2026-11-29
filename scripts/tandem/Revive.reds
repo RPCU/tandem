@@ -525,7 +525,42 @@ public class TandemRevive {
     for revive in TandemNative.TakeRevives() {
       this.RevivedBy(player, revive.player, revive.step);
     }
-    // Our reviver vanished (no word from it: it left, crashed, was cut off).
+    this.ReviversGone(others);
+    this.DownTimers(player);
+    // On the way to a far respawn: nothing else until we are up there (a
+    // partner leaving meanwhile takes nothing from it).
+    if this.m_farStage != 0 {
+      this.FollowFar(player);
+      return;
+    }
+    // Twice a second: in a car, kept in the seat, out of a wreck; in deep
+    // water, out and up at Viktor's.
+    if TandemReviveRules.WaterDue(this.m_placeAt, this.m_now, this.m_lastWater) {
+      this.m_lastWater = this.m_now;
+      this.InCar(player);
+      this.InWater(player);
+    }
+    if this.TakeWaiting(player, others) {
+      return;
+    }
+    if this.Alone(player, others) {
+      return;
+    }
+    // Being put out of a seat for a respawn: it stands up once placed.
+    if this.m_placeAt > 0.0 {
+      return;
+    }
+    if this.m_lost {
+      this.AfterLoss(player);
+      return;
+    }
+    if this.m_life == 2 {
+      this.MaybeRespawn(player, others);
+    }
+  }
+
+  // Our reviver vanished (no word from it: it left, crashed, was cut off).
+  private func ReviversGone(others: array<Uint32>) -> Void {
     let r = ArraySize(this.m_revivers) - 1;
     while r >= 0 {
       if !ArrayContains(others, this.m_revivers[r]) {
@@ -534,6 +569,11 @@ public class TandemRevive {
       }
       r -= 1;
     }
+  }
+
+  // The bar of a revive under way, the threats dropped again, the downed
+  // view said once.
+  private func DownTimers(player: ref<PlayerPuppet>) -> Void {
     if this.m_reviver != 0u && this.m_bar == 2 {
       this.SetBar(TandemReviveRules.Progress(this.m_now, this.m_reviverAt));
     }
@@ -549,20 +589,11 @@ public class TandemRevive {
       this.m_viewSaid = true;
       this.SayView(player);
     }
-    // On the way to a far respawn: nothing else until we are up there (a
-    // partner leaving meanwhile takes nothing from it).
-    if this.m_farStage != 0 {
-      this.FollowFar(player);
-      return;
-    }
-    // Twice a second: in a car, kept in the seat, out of a wreck; in deep
-    // water, out and up at Viktor's.
-    if TandemReviveRules.WaterDue(this.m_placeAt, this.m_now, this.m_lastWater) {
-      this.m_lastWater = this.m_now;
-      this.InCar(player);
-      this.InWater(player);
-    }
-    // A revive done while our car moved: taken once it stops.
+  }
+
+  // A revive done while our car moved: taken once it stops (true: we are
+  // up, nothing more this tick).
+  private func TakeWaiting(player: ref<PlayerPuppet>, others: array<Uint32>) -> Bool {
     if this.m_waiting != 0u {
       let waiting = TandemReviveRules.WaitingOf(ArrayContains(others, this.m_waiting), this.m_now, this.m_waitingSince, this.m_speed);
       if waiting == 1 {
@@ -574,11 +605,15 @@ public class TandemRevive {
         TandemNative.Log("revive: our car has stopped: the waiting revive goes on");
         this.RevivedBy(player, reviver, 2);
         if this.m_life != 1 {
-          return;
+          return true;
         }
       }
     }
-    // Nobody else in the session (they left, or the host is gone).
+    return false;
+  }
+
+  // Nobody else in the session (they left, or the host is gone): true.
+  private func Alone(player: ref<PlayerPuppet>, others: array<Uint32>) -> Bool {
     if ArraySize(others) == 0 {
       this.m_aloneSince = TandemReviveRules.Started(this.m_aloneSince, this.m_now);
       // Nobody left to revive us: no V is up, ours dies (3 s: a roster in
@@ -587,24 +622,18 @@ public class TandemRevive {
         TandemNative.Log(s"revive: alone and down for \(RoundF(TandemReviveRules.AloneFor(this.m_lost))) s: our V dies");
         this.RealDeath(player);
       }
-      return;
+      return true;
     }
     this.m_aloneSince = -1.0;
-    // Being put out of a seat for a respawn: it stands up once placed.
-    if this.m_placeAt > 0.0 {
-      return;
-    }
-    if this.m_lost {
-      // Guest: the host reloaded and we are back in its session: up beside
-      // the host's V once it is up and seen.
-      let hostAt = TandemNative.RemotePosition(1u);
-      if TandemReviveRules.BackAfterLoss(this.m_backInSession, TandemNative.RemoteLife(1u), hostAt.W) {
-        this.Respawn(player, 1u, "the host reloaded");
-      }
-      return;
-    }
-    if this.m_life == 2 {
-      this.MaybeRespawn(player, others);
+    return false;
+  }
+
+  // Guest: the host reloaded and we are back in its session: up beside the
+  // host's V once it is up and seen.
+  private func AfterLoss(player: ref<PlayerPuppet>) -> Void {
+    let hostAt = TandemNative.RemotePosition(1u);
+    if TandemReviveRules.BackAfterLoss(this.m_backInSession, TandemNative.RemoteLife(1u), hostAt.W) {
+      this.Respawn(player, 1u, "the host reloaded");
     }
   }
 
@@ -631,48 +660,62 @@ public class TandemRevive {
       return;
     }
     if step == 0 {
-      let known = ArrayFindFirst(this.m_revivers, reviver);
-      if known >= 0 {
-        this.m_reviverStarts[known] = this.m_now;
-      } else {
-        ArrayPush(this.m_revivers, reviver);
-        ArrayPush(this.m_reviverStarts, this.m_now);
-      }
-      if TandemReviveRules.ShowsStart(this.m_reviver, reviver) {
-        this.ShowReviver(reviver, this.m_now);
-      }
-      TandemNative.Log(s"revive: \(name) is reviving us");
+      this.ReviveStarted(reviver, name);
     } else if step == 1 {
-      if ArrayContains(this.m_revivers, reviver) {
-        TandemNative.Log(s"revive: \(name) stopped reviving us");
-      }
-      this.StopReviver(reviver);
-      if this.m_waiting == reviver {
-        this.m_waiting = 0u;
-      }
+      this.ReviveStopped(reviver, name);
     } else if step == 2 {
-      let at = TandemNative.RemotePosition(reviver);
-      let distance = TandemReviveRules.SeenDistance(at.W, Vector4.Distance(new Vector4(at.X, at.Y, at.Z, 1.0), player.GetWorldPosition()));
-      let done = TandemReviveRules.DoneOf(distance, this.m_speed, VehicleComponent.IsMountedToVehicle(this.m_game, player));
-      if done == 0 {
-        TandemNative.Log(s"revive: \(name)'s revive refused: \(distance) m away");
-        return;
-      }
-      // Seated in a car still moving: the revive waits until it stops.
-      if done == 1 {
-        if this.m_waiting != reviver {
-          TandemNative.Log(s"revive: \(name)'s revive waits: our car still moves (\(this.m_speed) m/s)");
-        }
-        this.m_waiting = reviver;
-        this.m_waitingSince = this.m_now;
-        return;
-      }
-      this.m_revivedAt = this.m_now;
-      this.HideBar(true);
-      TandemNative.Log(s"revive: revived by \(name) (\(distance) m away)");
-      this.Notice(SimpleMessageType.Neutral, "Revive-RevivedBy", name);
-      this.Release(player);
+      this.ReviveDone(player, reviver, name);
     }
+  }
+
+  private func ReviveStarted(reviver: Uint32, name: String) -> Void {
+    let known = ArrayFindFirst(this.m_revivers, reviver);
+    if known >= 0 {
+      this.m_reviverStarts[known] = this.m_now;
+    } else {
+      ArrayPush(this.m_revivers, reviver);
+      ArrayPush(this.m_reviverStarts, this.m_now);
+    }
+    if TandemReviveRules.ShowsStart(this.m_reviver, reviver) {
+      this.ShowReviver(reviver, this.m_now);
+    }
+    TandemNative.Log(s"revive: \(name) is reviving us");
+  }
+
+  private func ReviveStopped(reviver: Uint32, name: String) -> Void {
+    if ArrayContains(this.m_revivers, reviver) {
+      TandemNative.Log(s"revive: \(name) stopped reviving us");
+    }
+    this.StopReviver(reviver);
+    if this.m_waiting == reviver {
+      this.m_waiting = 0u;
+    }
+  }
+
+  // Done on their game: we check that they are still beside us
+  // (revive::DoneOf); seated in a car still moving, it waits until it stops.
+  private func ReviveDone(player: ref<PlayerPuppet>, reviver: Uint32, name: String) -> Void {
+    let at = TandemNative.RemotePosition(reviver);
+    let distance = TandemReviveRules.SeenDistance(at.W, Vector4.Distance(new Vector4(at.X, at.Y, at.Z, 1.0), player.GetWorldPosition()));
+    let done = TandemReviveRules.DoneOf(distance, this.m_speed, VehicleComponent.IsMountedToVehicle(this.m_game, player));
+    if done == 0 {
+      TandemNative.Log(s"revive: \(name)'s revive refused: \(distance) m away");
+      return;
+    }
+    // Seated in a car still moving: the revive waits until it stops.
+    if done == 1 {
+      if this.m_waiting != reviver {
+        TandemNative.Log(s"revive: \(name)'s revive waits: our car still moves (\(this.m_speed) m/s)");
+      }
+      this.m_waiting = reviver;
+      this.m_waitingSince = this.m_now;
+      return;
+    }
+    this.m_revivedAt = this.m_now;
+    this.HideBar(true);
+    TandemNative.Log(s"revive: revived by \(name) (\(distance) m away)");
+    this.Notice(SimpleMessageType.Neutral, "Revive-RevivedBy", name);
+    this.Release(player);
   }
 
   // Our bar shows `reviver`'s revive, begun at `at`.
@@ -745,36 +788,58 @@ public class TandemRevive {
     let carId = IsDefined(this.m_system) ? this.m_system.SeatedIn(partner) : none;
     let car = EntityID.IsDefined(carId) ? GameInstance.FindEntityByID(this.m_game, carId) as VehicleObject : null;
     if IsDefined(car) {
-      let ours: wref<VehicleObject>;
-      if VehicleComponent.GetVehicle(this.m_game, player, ours) && IsDefined(ours) && ours.GetEntityID() == carId {
-        TandemNative.Log(s"revive: respawn beside \(name) (\(why)): in its car, where we sit");
-        this.Back(player, partner, "Revive-BackBeside");
-        this.Release(player);
-        return true;
-      }
-      let slot = TandemVehicles.FreeSlot(this.m_game, car, n"seat_front_right", player.GetEntityID());
-      if TandemReviveRules.SeatFits(IsNameValid(slot), VehicleComponent.IsDriverSlot(slot)) {
-        TandemNative.Log(s"revive: respawn beside \(name) (\(why)): into a free seat of its car (\(NameToString(slot)))");
-        this.m_seatCar = carId;
-        this.m_seatSlot = slot;
-        this.m_seatOwner = partner;
-        this.m_seatAt = 0.0;
-        this.Back(player, partner, "Revive-BackInCar");
-        // Up where we lie (out of a seat of ours first, beside that car),
-        // seated once up.
-        if IsDefined(ours) {
-          this.PutOutTo(player, TandemVehicles.ExitSpot(this.m_game, ours, player), player.GetWorldYaw(), true);
-        } else {
-          this.Release(player);
-        }
+      if this.RespawnInCar(player, partner, name, why, car, carId) {
         return true;
       }
     }
-    let i = ArrayFindFirst(this.m_footPlayers, partner);
-    let to = new Vector4(0.0, 0.0, 0.0, 0.0);
     let yaw = 0.0;
     let how = "";
     let sunken = IsDefined(car) && this.WaterOver(car.GetWorldPosition(), 1.0) > 0.0;
+    let to = this.SpotBeside(player, partner, car, sunken, yaw, how);
+    if to.W == 0.0 {
+      return this.NoSpot(player, partner, name, why, car, sunken);
+    }
+    TandemNative.Log(s"revive: respawn beside \(name) (\(why)): \(how)");
+    this.Back(player, partner, "Revive-BackBeside");
+    this.PutOutTo(player, to, Rad2Deg(yaw), true);
+    return true;
+  }
+
+  // In the partner's car: where we sit already, or a free seat of it (true:
+  // up so).
+  private func RespawnInCar(player: ref<PlayerPuppet>, partner: Uint32, name: String, why: String, car: ref<VehicleObject>, carId: EntityID) -> Bool {
+    let ours: wref<VehicleObject>;
+    if VehicleComponent.GetVehicle(this.m_game, player, ours) && IsDefined(ours) && ours.GetEntityID() == carId {
+      TandemNative.Log(s"revive: respawn beside \(name) (\(why)): in its car, where we sit");
+      this.Back(player, partner, "Revive-BackBeside");
+      this.Release(player);
+      return true;
+    }
+    let slot = TandemVehicles.FreeSlot(this.m_game, car, n"seat_front_right", player.GetEntityID());
+    if TandemReviveRules.SeatFits(IsNameValid(slot), VehicleComponent.IsDriverSlot(slot)) {
+      TandemNative.Log(s"revive: respawn beside \(name) (\(why)): into a free seat of its car (\(NameToString(slot)))");
+      this.m_seatCar = carId;
+      this.m_seatSlot = slot;
+      this.m_seatOwner = partner;
+      this.m_seatAt = 0.0;
+      this.Back(player, partner, "Revive-BackInCar");
+      // Up where we lie (out of a seat of ours first, beside that car),
+      // seated once up.
+      if IsDefined(ours) {
+        this.PutOutTo(player, TandemVehicles.ExitSpot(this.m_game, ours, player), player.GetWorldYaw(), true);
+      } else {
+        this.Release(player);
+      }
+      return true;
+    }
+    return false;
+  }
+
+  // Where to get up beside the partner (revive::SpotOf): at its last spot on
+  // foot, or beside its stopped car on dry navmesh; W 0: nowhere.
+  private func SpotBeside(player: ref<PlayerPuppet>, partner: Uint32, car: ref<VehicleObject>, sunken: Bool, out yaw: Float, out how: String) -> Vector4 {
+    let i = ArrayFindFirst(this.m_footPlayers, partner);
+    let to = new Vector4(0.0, 0.0, 0.0, 0.0);
     let spot = TandemReviveRules.SpotOf(i >= 0, this.m_testNoSpot, IsDefined(car), this.SpeedOf(partner), sunken);
     if spot == 1 {
       yaw = this.m_footYaws[i];
@@ -792,32 +857,31 @@ public class TandemRevive {
         how = "beside its car (no free seat, a stopped car)";
       }
     }
-    if to.W == 0.0 {
-      let first = this.m_noSpotSince < 0.0;
-      this.m_noSpotSince = TandemReviveRules.Started(this.m_noSpotSince, this.m_now);
-      // A car on the move may stop: 10 s for it. Leaving refused: 10 s
-      // for a spot beside the partner (it may step onto ground of ours).
-      let moving = TandemReviveRules.Moving(IsDefined(car), sunken, this.m_testNoSpot, this.SpeedOf(partner));
-      let refused = this.LeaveRefused();
-      let noSpot = TandemReviveRules.NoSpotOf(moving, StrLen(refused) > 0, this.m_now, this.m_noSpotSince);
-      if noSpot == 0 {
-        if first {
-          TandemNative.Log(s"revive: no spot to get up at beside \(name) yet (\(moving ? "in a moving car with no free seat" : s"fast travel blocked (\(refused))")): 10 s for one");
-        }
-        return false;
+    return to;
+  }
+
+  // No spot beside the partner: a car on the move may stop (10 s for it);
+  // leaving refused, 10 s for a spot beside the partner (it may step onto
+  // ground of ours); then up near where we lie or at Viktor's.
+  private func NoSpot(player: ref<PlayerPuppet>, partner: Uint32, name: String, why: String, car: ref<VehicleObject>, sunken: Bool) -> Bool {
+    let first = this.m_noSpotSince < 0.0;
+    this.m_noSpotSince = TandemReviveRules.Started(this.m_noSpotSince, this.m_now);
+    let moving = TandemReviveRules.Moving(IsDefined(car), sunken, this.m_testNoSpot, this.SpeedOf(partner));
+    let refused = this.LeaveRefused();
+    let noSpot = TandemReviveRules.NoSpotOf(moving, StrLen(refused) > 0, this.m_now, this.m_noSpotSince);
+    if noSpot == 0 {
+      if first {
+        TandemNative.Log(s"revive: no spot to get up at beside \(name) yet (\(moving ? "in a moving car with no free seat" : s"fast travel blocked (\(refused))")): 10 s for one");
       }
-      let wheres = ["a test", "its car under water", "its car still moving after 10 s", "no ground beside its car", "never seen on foot where our world has ground"];
-      let where = wheres[TandemReviveRules.NoSpotWhy(this.m_testNoSpot, sunken, moving, IsDefined(car))];
-      TandemNative.Log(s"revive: no spot to get up at beside \(name) (\(where))");
-      if noSpot == 1 {
-        return this.RespawnNear(player, refused, why);
-      }
-      return this.RespawnFar(player, why);
+      return false;
     }
-    TandemNative.Log(s"revive: respawn beside \(name) (\(why)): \(how)");
-    this.Back(player, partner, "Revive-BackBeside");
-    this.PutOutTo(player, to, Rad2Deg(yaw), true);
-    return true;
+    let wheres = ["a test", "its car under water", "its car still moving after 10 s", "no ground beside its car", "never seen on foot where our world has ground"];
+    let where = wheres[TandemReviveRules.NoSpotWhy(this.m_testNoSpot, sunken, moving, IsDefined(car))];
+    TandemNative.Log(s"revive: no spot to get up at beside \(name) (\(where))");
+    if noSpot == 1 {
+      return this.RespawnNear(player, refused, why);
+    }
+    return this.RespawnFar(player, why);
   }
 
   // The respawn's notice (and the lost session forgotten).
@@ -1548,37 +1612,12 @@ public class TandemRevive {
     TandemNative.TakeRevives();
     // Not from another world (Elsewhere.reds): our V is not here.
     let able = TandemReviveRules.Able(this.m_life, this.m_you, VehicleComponent.IsMountedToVehicle(this.m_game, player), TandemElsewhere.Inside(this.m_game));
-    let here = player.GetWorldPosition();
     let dt = TandemReviveRules.Dt(this.m_now, this.m_lastRevival);
     this.m_lastRevival = this.m_now;
     let nearest = 0u;
-    let best = -1.0;
     let prompts = IsDefined(this.m_system) ? this.m_system.Prompts() : null;
-    let text = TandemText.Get("Revive-Prompt");
     if able {
-      for p in others {
-        let body = this.PuppetOf(p);
-        // A downed V whose body the scene took out of sight is not here
-        // to revive; one left sitting or lying is. One seated in a car is
-        // revived from beside it, through the door we face, once the car
-        // has stopped.
-        if TandemReviveRules.Revivable(TandemNative.RemoteLife(p), IsDefined(body), TandemElsewhere.BodyHidden(this.m_game, p)) {
-          let seated = this.Seated(p);
-          if TandemReviveRules.GamePrompt(seated, this.m_holding, IsDefined(prompts)) && prompts.OfferOn(TandemPromptKind.Revive(), p, body, true, this.NameOf(p), text) {
-            // Lying in the open: the game's own prompt on the body
-            // (Prompts.reds: its range, its look-at). One in a seat keeps
-            // the rules below, and the prompt we draw.
-          } else {
-            let d = Vector4.Distance(body.GetWorldPosition(), here);
-            // Within 2 m on foot; seated, within 2.5 m, facing it, its car stopped.
-            let facing = seated && this.Facing(body, here);
-            if TandemReviveRules.Closer(d, best, seated, facing, this.SpeedOf(p)) {
-              best = d;
-              nearest = p;
-            }
-          }
-        }
-      }
+      nearest = this.NearestDowned(player, others, prompts);
     }
     // The key on the game's own prompt.
     let pressed = IsDefined(prompts) ? prompts.TakePress(TandemPromptKind.Revive()) : 0u;
@@ -1598,6 +1637,39 @@ public class TandemRevive {
       this.HidePrompt();
     }
     this.KeepFromCar(player, this.m_target != 0u && this.Seated(this.m_target));
+  }
+
+  // The downed partner we would revive with our drawn prompt (0: none): a
+  // body lying in the open gets the game's own prompt instead.
+  private func NearestDowned(player: ref<PlayerPuppet>, others: array<Uint32>, prompts: ref<TandemPrompts>) -> Uint32 {
+    let here = player.GetWorldPosition();
+    let nearest = 0u;
+    let best = -1.0;
+    let text = TandemText.Get("Revive-Prompt");
+    for p in others {
+      let body = this.PuppetOf(p);
+      // A downed V whose body the scene took out of sight is not here
+      // to revive; one left sitting or lying is. One seated in a car is
+      // revived from beside it, through the door we face, once the car
+      // has stopped.
+      if TandemReviveRules.Revivable(TandemNative.RemoteLife(p), IsDefined(body), TandemElsewhere.BodyHidden(this.m_game, p)) {
+        let seated = this.Seated(p);
+        if TandemReviveRules.GamePrompt(seated, this.m_holding, IsDefined(prompts)) && prompts.OfferOn(TandemPromptKind.Revive(), p, body, true, this.NameOf(p), text) {
+          // Lying in the open: the game's own prompt on the body
+          // (Prompts.reds: its range, its look-at). One in a seat keeps
+          // the rules below, and the prompt we draw.
+        } else {
+          let d = Vector4.Distance(body.GetWorldPosition(), here);
+          // Within 2 m on foot; seated, within 2.5 m, facing it, its car stopped.
+          let facing = seated && this.Facing(body, here);
+          if TandemReviveRules.Closer(d, best, seated, facing, this.SpeedOf(p)) {
+            best = d;
+            nearest = p;
+          }
+        }
+      }
+    }
+    return nearest;
   }
 
   // Our hold, each tick: given up when they are up, gone or we cannot;
