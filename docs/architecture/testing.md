@@ -17,6 +17,7 @@
 | natives | each `*Natives.reds` matches its `*natives.cpp` (plain, story, combat, sync, elsewhere, region, street, presence, activity) | `task natives:check` |
 | scripts | `scripts/tandem` compiles with the game's redscript, bundle and mods; no method defined twice, no bare value local, no array intrinsic or struct field on a call's result (`tools/scripts-temporaries.py`, also in CI) | `task scripts:check` |
 | co-op menu | the settings page's arrays aligned, one short page (no groups, at most 10 rows, the host's rules among them), each row's label and description in English and French, keys the plugin takes, no duplicate or vanilla-looking entry (`tools/menu-check.py`) | `task menu:check` |
+| logic | no new script function full of decisions: a rule of 6 decisions or more, or one mixed with game calls of 10, fails unless it says why (`tools/scripts-logic.py`; `.known`: the older ones, only shrinking; `-- --report`: the measurement) | `task logic:check` |
 | threads | every script hook that may run on a job thread (per-entity, component and persistent-state wraps, `cb func`s, lifecycle methods, `Entity/*` callbacks) and all it calls: reads, the wrapped method, natives; no write to a system's state (`tools/scripts-threads.py`; `.known`: 82 hooks older than the check, unproven, each with the thread probe's call) | `task threads:check` |
 | references | every `TandemX.Name(…)` call names a declared function, every record of ours the scripts name is in `tweaks/tandem` (`tools/scripts-refs.py`: what scc and the game would say, in CI); every scenario's `--flags` exist in the mock player, its `cmd` words in the scripts, its helpers in `tools/scenario.sh`, its queries in `TestQuery.reds` (`tools/scenarios-check.py`); every log pattern a scenario waits for, can match a line the game or the mock player writes (`tools/scenarios-patterns.py`, below) | `task refs:check`, `task scenarios:check` |
 | degradations | every id the scripts, the plugin and the scenarios name is in the catalogue as what it is said as (a state, a fallback), with its text in English and French and its row in `degradations.md`; none that nothing registers (`tools/degraded.py lint`, in CI) | `task degraded:check` |
@@ -196,7 +197,7 @@ output, `NAME.log`. Build first (`tools/build.sh`, or `tools/remote.sh` and
   does what its notes say; `--by-hand` keeps them) and, without `PILOT=1`,
   the pilot's.
 - **The regression set** (`tools/sweep.sh regression`, `task sweep --
-  regression`): every scenario marked `# regression` (passed in game,
+regression`): every scenario marked `# regression` (passed in game,
   [coverage.md](coverage.md)), the mock ones on `TANDEM_INSTANCE`, then the
   two games' ones with `TANDEM_PARTNER` (default `c`); a scenario whose
   last pass ran on the same files is skipped (`--no-skip`). Every sweep
@@ -745,6 +746,33 @@ NAME:TYPE[:SEATS]` (driven, as `--vehicle`), `--look-piece NAME:TYPE`
   log) and `coop mods names` (ask for the others' mod names).
   `tandem-peer mods PATH` prints what tandem makes of a game folder's mods
   (names and contents) or of a list of file names (`tests/data/mods-sample.tsv`).
+
+## Testing without the game
+
+A feature's rules tested on Linux, so that a change is known to work before
+a game runs it. Scenarios stay the proof that the game does what the rule
+says; they need not be the only test of the rule.
+
+**Where the untested logic is** (`tools/scripts-logic.py --report`,
+2026-11-29): the branch points (if, case, ?:, &&, ||, while; guards on
+IsDefined and log arguments not counted) of the non-test code are 10.6 k
+in `scripts/tandem`, 3.8 k in `plugin/src` (built for Windows only) and
+6.3 k in `core/src` (doctests). Half of the mod's decisions run only in
+the game. Of the scripts' 10.6 k: 11% in pure rules (no game call: a core
+function as is), 80% in functions that also call the game (the rule
+tangled with its reads and writes), 9% in thin adapters. The heaviest:
+`System.reds` 678, `Npcs.reds` 452, `Races.reds` 395, `Revive.reds` 376,
+`Story.reds` 367, `Traffic.reds` 361, `Coop.reds` 356.
+
+**The approach, by confidence gained per effort:**
+
+1. **A functional core** (AGENTS.md, "Decision logic in core"): the rule
+   in `core/` as a function of plain values with its doctest; the script
+   reads the game into values, calls it through a native and acts.
+   Poses (`poses::PoseRule`), scaling, time bubbles, regions, campaigns,
+   open-world pins and props were built so. `task logic:check` holds the
+   line: no new function over the bars; `tools/scripts-logic.known`, the
+   older ones (309 at the start), shrinks as they move.
 
 ## Busy machines
 

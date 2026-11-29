@@ -117,6 +117,11 @@ tasks:
     cmds:
       - python3 tools/scripts-threads.py {{.CLI_ARGS}}
 
+  logic:check:
+    desc: "Decision logic goes in core: no new script function over the bars (-- --report: where the scripts' decisions live)"
+    cmds:
+      - python3 tools/scripts-logic.py {{.CLI_ARGS}}
+
   refs:check:
     desc: "Every TandemX.Name(...) call and every record of ours the scripts name exists (also run by scripts:check)"
     cmds:
@@ -284,6 +289,7 @@ tasks:
       - task: strings:check
       - task: menu:check
       - task: threads:check
+      - task: logic:check
       - task: scenarios:check
       - task: degraded:check
       - task: coverage:check
