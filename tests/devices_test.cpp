@@ -932,6 +932,10 @@ TEST_CASE("device hacks: our V's start of one is told, not its end, nor anyone e
   CHECK_FALSE(devices::TellsHack(kDistraction, true, false)); // a replay's, a quest's
   CHECK(devices::TellsHack(kOverload, false, true));          // at once
   CHECK(devices::TellsHack(kActivate, false, true));
+  CHECK(
+      devices::TellsHack(static_cast<std::int32_t>(proto::DeviceHackKind::AoeDamage), false, true));
+  CHECK_FALSE(devices::TellsHack(static_cast<std::int32_t>(proto::DeviceHackKind::HighPitchNoise),
+                                 false, true));
   CHECK_FALSE(devices::TellsHack(-1, true, true));
   CHECK_FALSE(
       devices::TellsHack(static_cast<std::int32_t>(proto::kDeviceHackLast) + 1, true, true));

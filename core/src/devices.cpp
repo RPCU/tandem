@@ -407,7 +407,7 @@ bool TellsHack(std::int32_t kind, bool started, bool byOurV) {
     return false;
   const auto hack = static_cast<proto::DeviceHackKind>(kind);
   return started || hack == proto::DeviceHackKind::Overload ||
-         hack == proto::DeviceHackKind::Activate;
+         hack == proto::DeviceHackKind::Activate || hack == proto::DeviceHackKind::AoeDamage;
 }
 
 bool Marked(std::int8_t status, std::uint16_t flags, bool enemy, bool playing) {
