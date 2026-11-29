@@ -170,4 +170,50 @@ const char *NameOf(LeaveAction action) {
                                    "load", "save failed", "gave up", "dirty"};
   return names[static_cast<std::size_t>(action)];
 }
+
+bool SavingLocked(bool pilot, bool leftDown, bool down, bool inGame, std::uint32_t you, bool host,
+                  bool cleaning, bool followsHost) {
+  if (pilot || leftDown || down)
+    return true;
+  if (inGame && you != 0 && !host)
+    return true;
+  return cleaning || followsHost;
+}
+
+std::uint32_t LeftOver(std::uint32_t story, bool followsHost, std::int32_t puppets,
+                       std::int32_t leaving, std::int32_t npcs, std::int32_t levels,
+                       std::int32_t scaling, bool borrowed, bool quiet, bool leftDown, bool down) {
+  std::uint32_t left = story;
+  if (followsHost)
+    left += kLeftDifficulty;
+  if (puppets > 0 || leaving > 0 || npcs > 0)
+    left += kLeftBodies;
+  if (levels > 0 || scaling > 0)
+    left += kLeftLevels;
+  if (borrowed || quiet)
+    left += kLeftWorld;
+  if (leftDown || down)
+    left += kLeftDown;
+  return left;
+}
+
+Blocker SaveBlocker(bool dirty, bool leftDown, bool down, bool pilot,
+                    std::span<const std::string_view> locks) {
+  if (dirty)
+    return Blocker::Dirty;
+  if (leftDown || down)
+    return Blocker::Down;
+  if (pilot)
+    return Blocker::Other;
+  Blocker why = Blocker::None;
+  for (const auto reason : locks) {
+    if (reason == "Combat")
+      return Blocker::Combat;
+    if (reason == "Scene" || reason == "Quest" || reason == "Tier")
+      why = Blocker::Scene;
+    else if (reason != "Script" && reason != "Nothing" && why == Blocker::None)
+      why = Blocker::Other;
+  }
+  return why;
+}
 } // namespace tandem::progress

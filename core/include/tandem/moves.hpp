@@ -1,0 +1,88 @@
+#pragma once
+
+// How a vehicle another game runs is moved here (docs/architecture/
+// vehicles.md, "How a copy is moved"; engine/vehicles.md §13.141, §13.155):
+// which path this run takes, when a body is teleported rather than moved by
+// the engine, when a body that does not follow the move is woken up or given
+// up on, when one at rest is left alone. The scripts (scripts/tandem/
+// System.reds MoveBody) read the bodies into these values and act on the
+// answers, through `TandemMoveRules` (plugin/src/wheels_natives.cpp,
+// WheelsNatives.reds). Times are the script's world seconds (Float),
+// distances metres; floats are `float`, as the script's.
+
+#include <cstdint>
+#include <string_view>
+
+namespace tandem::moves {
+// The path of this run (tandem.ini vehicle_move): "kinematic" (a body held
+// in the engine's kinematic state, put where its owner says by the engine's
+// own move), "velocity" (that move on a simulated body), else teleports.
+// The engine's move needs the layout check (canMove), the kinematic hold its
+// own (canHold).
+inline constexpr std::int32_t kPathMoved = 1, kPathHold = 2, kPathOff = 4;
+std::int32_t Path(std::string_view mode, bool canMove, bool canHold);
+// A moved path asked for and unavailable is a degradation.
+inline constexpr bool PathRefused(std::int32_t path) {
+  return (path & (kPathMoved | kPathOff)) == 0;
+}
+
+// Beyond this a body is teleported (and at a first placement).
+inline constexpr float kSnap = 8.0f;
+
+// A body asked to move kAsked or more and not a fifth of the way there
+// stalls; at kWake stalls in a row it is woken up, at kGiveUp it is
+// teleported from then on. Five such bodies with none that followed: every
+// vehicle is teleported.
+inline constexpr float kAsked = 0.05f;
+inline constexpr float kFollowShare = 0.2f;
+inline constexpr std::int32_t kWake = 3;
+inline constexpr std::int32_t kGiveUp = 15;
+inline constexpr std::int32_t kStallsSaid = 5;
+struct Stall {
+  std::int32_t stalls{};
+  bool wake{};     // woken up now
+  bool giveUp{};   // teleported from now on (stalls back to 0)
+  bool followed{}; // it followed this move
+};
+// `asked`: how far the last move sent it; `went`: how far it went.
+Stall StallStep(float asked, float went, std::int32_t stalls, bool woken);
+bool StallSaid(std::int32_t stalledBodies);
+bool PathFails(std::int32_t stalledBodies, std::int32_t followed);
+
+// The largest error is kept over windows of kErrorWindow.
+inline constexpr float kErrorWindow = 10.0f;
+bool ErrorWindow(float errorAt, float now);
+
+// The same transform as the last sent: within kSameAt on each axis and the
+// rotations' dot product above kSameTurn (not the first placement).
+inline constexpr float kSameAt = 0.002f;
+inline constexpr float kSameTurn = 0.999999f;
+bool Same(bool first, float dx, float dy, float dz, float dot);
+// A body at rest where its owner says (the same twice, within kRestGap) is
+// left alone (a parked car rests 0.1 to 0.2 m off on its own suspension).
+inline constexpr float kRestGap = 1.0f;
+bool StaysAtRest(bool same, bool rested, float gap);
+// No world time passed (a pause): nothing is moved, but a first placement.
+inline constexpr bool Paused(bool first, float step) { return !first && step <= 0.0f; }
+
+// Held kinematic from its first placement (the kinematic path).
+bool MayHold(bool hold, bool held, bool teleportOnly);
+// Moved by the engine: the path on, held when it holds, a body that follows,
+// not its first placement, within kSnap.
+bool MovesKinematic(bool kinematic, bool hold, bool held, bool teleportOnly, bool first, float gap);
+// The engine's move over this frame's step, kStepMin to kStepMax.
+inline constexpr float kStepMin = 0.005f;
+inline constexpr float kStepMax = 0.2f;
+float MoveStep(float step);
+// Why it is teleported: 0 its first placement, 1 the path off, 2 it does not
+// follow, 3 not held yet, 4 too far.
+std::int32_t SnapReason(bool first, bool kinematic, bool teleportOnly, bool hold, bool held);
+
+// A held body nothing moved for kHeldFor of world time gets its physics
+// back.
+inline constexpr float kHeldFor = 0.5f;
+bool StillHeld(bool held, float at, float now);
+// The car our own V is mounted to is teleported every other frame while a
+// body of ours waits to spawn (§13.141), unless that hold is off.
+bool RideTeleports(bool holdOff, std::int32_t waiting, std::int32_t frames);
+} // namespace tandem::moves

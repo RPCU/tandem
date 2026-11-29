@@ -30,6 +30,7 @@ add_library(tandem_core STATIC
   src/recorder.cpp
   src/pose.cpp
   src/vehicle.cpp
+  src/moves.cpp
   src/hosts.cpp
   src/campaigns.cpp
   src/bosses.cpp

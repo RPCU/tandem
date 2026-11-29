@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <span>
 #include <string>
+#include <string_view>
 
 namespace tandem::progress {
 // ---- levels ----
@@ -158,4 +159,35 @@ private:
 const char *NameOf(LeaveMode mode);
 const char *NameOf(LeaveStep step);
 const char *NameOf(LeaveAction action);
+
+// ---- Our saves now (System.reds IsSavingLocked, LeftOver, SaveBlocker;
+// asked through TandemSaveRules, progress_natives.cpp) ----
+
+// No save: the test pilot played here, our V down or out (or it left the
+// session down), a guest in a session, our own world not back yet
+// (`cleaning`), the host's difficulty still on.
+bool SavingLocked(bool pilot, bool leftDown, bool down, bool inGame, std::uint32_t you, bool host,
+                  bool cleaning, bool followsHost);
+// What a session left in our game (kLeft*, added to the story's own bits):
+// the host's difficulty, bodies (puppets, puppets leaving, shared NPCs),
+// level and scaling modifiers on NPCs, the host's world or our crowd off, our
+// V down.
+std::uint32_t LeftOver(std::uint32_t story, bool followsHost, std::int32_t puppets,
+                       std::int32_t leaving, std::int32_t npcs, std::int32_t levels,
+                       std::int32_t scaling, bool borrowed, bool quiet, bool leftDown, bool down);
+// Why our V cannot be saved once out of the session (Text.reds'
+// "Exit-Why-*"; None: it can). Our world did not come back (`dirty`), our V
+// down, the pilot; then the game's save locks by their gameSaveLockReason's
+// names: Combat first, a scene's (Scene, Quest, Tier), any other but ours
+// (Script, Nothing).
+enum class Blocker : std::uint8_t {
+  None = 0,
+  Dirty = 1,
+  Down = 2,
+  Other = 3,
+  Combat = 4,
+  Scene = 5
+};
+Blocker SaveBlocker(bool dirty, bool leftDown, bool down, bool pilot,
+                    std::span<const std::string_view> locks);
 } // namespace tandem::progress

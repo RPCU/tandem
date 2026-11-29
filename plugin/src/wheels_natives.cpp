@@ -11,6 +11,7 @@
 #include "engine/vehiclemove.hpp"
 #include "runtime.hpp"
 
+#include "tandem/moves.hpp"
 #include "tandem/vehicle_combat.hpp"
 
 #include <RED4ext/Scripting/Natives/Generated/Quaternion.hpp>
@@ -363,6 +364,55 @@ struct TandemWheels : Red::IScriptable {
   RTTI_IMPL_TYPEINFO(TandemWheels);
   RTTI_IMPL_ALLOCATOR();
 };
+// How a vehicle another game runs is moved here (tandem/moves.hpp,
+// tests/moves_test.cpp; System.reds MoveBody): `TandemMoveRules`. Pure: they
+// only convert and call core, any thread may call them.
+struct TandemMoveRules : Red::IScriptable {
+  // The path of this run: 1 the engine's move, 2 held kinematic, 4 off.
+  static std::int32_t MovePathOf(Red::CString mode, bool canMove, bool canHold) {
+    return moves::Path(mode.c_str(), canMove, canHold);
+  }
+  static bool PathRefused(std::int32_t path) { return moves::PathRefused(path); }
+  static float SnapDistanceOf() { return moves::kSnap; }
+  // A body that does not follow: 1 woken now, 2 given up (teleported from
+  // now on), 4 it followed; and its stalls after, times 8.
+  static std::int32_t StallStep(float asked, float went, std::int32_t stalls, bool woken) {
+    const auto s = moves::StallStep(asked, went, stalls, woken);
+    return (s.wake ? 1 : 0) | (s.giveUp ? 2 : 0) | (s.followed ? 4 : 0) | (s.stalls * 8);
+  }
+  static bool StallSaid(std::int32_t stalledBodies) { return moves::StallSaid(stalledBodies); }
+  static bool PathFails(std::int32_t stalledBodies, std::int32_t followed) {
+    return moves::PathFails(stalledBodies, followed);
+  }
+  static bool ErrorWindow(float errorAt, float now) { return moves::ErrorWindow(errorAt, now); }
+  static bool SameTransform(bool first, float dx, float dy, float dz, float dot) {
+    return moves::Same(first, dx, dy, dz, dot);
+  }
+  static bool StaysAtRest(bool same, bool rested, float gap) {
+    return moves::StaysAtRest(same, rested, gap);
+  }
+  static bool MayHold(bool hold, bool held, bool teleportOnly) {
+    return moves::MayHold(hold, held, teleportOnly);
+  }
+  static bool MovesKinematic(bool kinematic, bool hold, bool held, bool teleportOnly, bool first,
+                             float gap) {
+    return moves::MovesKinematic(kinematic, hold, held, teleportOnly, first, gap);
+  }
+  static float MoveStep(float step) { return moves::MoveStep(step); }
+  // 0 its first placement, 1 the path off, 2 it does not follow, 3 not held
+  // yet, 4 too far.
+  static std::int32_t SnapReason(bool first, bool kinematic, bool teleportOnly, bool hold,
+                                 bool held) {
+    return moves::SnapReason(first, kinematic, teleportOnly, hold, held);
+  }
+  static bool StillHeld(bool held, float at, float now) { return moves::StillHeld(held, at, now); }
+  static bool RideTeleports(bool holdOff, std::int32_t waiting, std::int32_t frames) {
+    return moves::RideTeleports(holdOff, waiting, frames);
+  }
+
+  RTTI_IMPL_TYPEINFO(TandemMoveRules);
+  RTTI_IMPL_ALLOCATOR();
+};
 } // namespace tandem::plugin
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemWheelsEvent, "TandemWheelsEvent", {
@@ -491,3 +541,21 @@ void RunDisposals() {
   }
 }
 } // namespace tandem::plugin::engine
+
+RTTI_DEFINE_CLASS(tandem::plugin::TandemMoveRules, "TandemMoveRules", {
+  RTTI_METHOD(MovePathOf);
+  RTTI_METHOD(PathRefused);
+  RTTI_METHOD(SnapDistanceOf);
+  RTTI_METHOD(StallStep);
+  RTTI_METHOD(StallSaid);
+  RTTI_METHOD(PathFails);
+  RTTI_METHOD(ErrorWindow);
+  RTTI_METHOD(SameTransform);
+  RTTI_METHOD(StaysAtRest);
+  RTTI_METHOD(MayHold);
+  RTTI_METHOD(MovesKinematic);
+  RTTI_METHOD(MoveStep);
+  RTTI_METHOD(SnapReason);
+  RTTI_METHOD(StillHeld);
+  RTTI_METHOD(RideTeleports);
+});

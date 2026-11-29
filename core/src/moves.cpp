@@ -1,0 +1,73 @@
+#include "tandem/moves.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+namespace tandem::moves {
+std::int32_t Path(std::string_view mode, bool canMove, bool canHold) {
+  const bool off = mode != "kinematic" && mode != "velocity";
+  const bool hold = mode == "kinematic";
+  const bool can = !off && canMove && (!hold || canHold);
+  return (can ? kPathMoved : 0) | (can && hold ? kPathHold : 0) | (off ? kPathOff : 0);
+}
+
+Stall StallStep(float asked, float went, std::int32_t stalls, bool woken) {
+  Stall out{.stalls = stalls};
+  if (!(asked > kAsked))
+    return out;
+  if (went < kFollowShare * asked) {
+    out.stalls += 1;
+    out.wake = out.stalls == kWake && !woken;
+    if (out.stalls >= kGiveUp) {
+      out.giveUp = true;
+      out.stalls = 0;
+    }
+  } else {
+    out.stalls = 0;
+    out.followed = true;
+  }
+  return out;
+}
+
+bool StallSaid(std::int32_t stalledBodies) { return stalledBodies <= kStallsSaid; }
+
+bool PathFails(std::int32_t stalledBodies, std::int32_t followed) {
+  return stalledBodies >= kStallsSaid && followed == 0;
+}
+
+bool ErrorWindow(float errorAt, float now) { return now - errorAt >= kErrorWindow; }
+
+bool Same(bool first, float dx, float dy, float dz, float dot) {
+  return !first && std::abs(dx) < kSameAt && std::abs(dy) < kSameAt && std::abs(dz) < kSameAt &&
+         std::abs(dot) > kSameTurn;
+}
+
+bool StaysAtRest(bool same, bool rested, float gap) { return same && rested && gap < kRestGap; }
+
+bool MayHold(bool hold, bool held, bool teleportOnly) { return hold && !held && !teleportOnly; }
+
+bool MovesKinematic(bool kinematic, bool hold, bool held, bool teleportOnly, bool first,
+                    float gap) {
+  return kinematic && (!hold || held) && !teleportOnly && !first && gap <= kSnap;
+}
+
+float MoveStep(float step) { return std::clamp(step, kStepMin, kStepMax); }
+
+std::int32_t SnapReason(bool first, bool kinematic, bool teleportOnly, bool hold, bool held) {
+  if (first)
+    return 0;
+  if (!kinematic)
+    return 1;
+  if (teleportOnly)
+    return 2;
+  if (hold && !held)
+    return 3;
+  return 4;
+}
+
+bool StillHeld(bool held, float at, float now) { return held && now - at <= kHeldFor && now >= at; }
+
+bool RideTeleports(bool holdOff, std::int32_t waiting, std::int32_t frames) {
+  return holdOff || waiting == 0 || frames % 2 != 0;
+}
+} // namespace tandem::moves

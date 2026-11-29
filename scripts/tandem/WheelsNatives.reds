@@ -120,3 +120,31 @@ public native class TandemWheels extends IScriptable {
   public static native func RollSeconds() -> Float
   public static native func RamFlags(speed: Float, crowd: Bool) -> Int32
 }
+
+// How a vehicle another game runs is moved here (tandem/moves.hpp, its
+// doctests in tests/moves_test.cpp; plugin/src/wheels_natives.cpp). Pure:
+// any thread.
+public native class TandemMoveRules extends IScriptable {
+  // The path of this run (tandem.ini vehicle_move, the layout checks): 1 the
+  // engine's move, 2 held kinematic, 4 off (teleports); refused: a moved
+  // path asked for and unavailable.
+  public static native func MovePathOf(mode: String, canMove: Bool, canHold: Bool) -> Int32
+  public static native func PathRefused(path: Int32) -> Bool
+  public static native func SnapDistanceOf() -> Float
+  // A body that does not follow the move: 1 woken now, 2 given up, 4 it
+  // followed; its stalls after: the answer / 8.
+  public static native func StallStep(asked: Float, went: Float, stalls: Int32, woken: Bool) -> Int32
+  public static native func StallSaid(stalledBodies: Int32) -> Bool
+  public static native func PathFails(stalledBodies: Int32, followed: Int32) -> Bool
+  public static native func ErrorWindow(errorAt: Float, now: Float) -> Bool
+  public static native func SameTransform(first: Bool, dx: Float, dy: Float, dz: Float, dot: Float) -> Bool
+  public static native func StaysAtRest(same: Bool, rested: Bool, gap: Float) -> Bool
+  public static native func MayHold(hold: Bool, held: Bool, teleportOnly: Bool) -> Bool
+  public static native func MovesKinematic(kinematic: Bool, hold: Bool, held: Bool, teleportOnly: Bool, first: Bool, gap: Float) -> Bool
+  public static native func MoveStep(step: Float) -> Float
+  // Why it is teleported: 0 first, 1 the path off, 2 it does not follow, 3
+  // not held yet, 4 too far.
+  public static native func SnapReason(first: Bool, kinematic: Bool, teleportOnly: Bool, hold: Bool, held: Bool) -> Int32
+  public static native func StillHeld(held: Bool, at: Float, now: Float) -> Bool
+  public static native func RideTeleports(holdOff: Bool, waiting: Int32, frames: Int32) -> Bool
+}
