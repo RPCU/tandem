@@ -23,6 +23,9 @@ Reported per category, each line a difference a player could see:
   devices   every device the session follows: on one side only, another
             status, state bits or value (door open, lift floor, station)
   glass     the session's record of what broke, as each game has it
+  street    each traffic light both games know (their own or their area
+            owner's, by entity id): another colour (traffic.md, "Traffic
+            lights"); one a game does not know is not a difference
 then the vehicle and NPC comparisons of tools/street-compare.py and
 tools/npc-compare.py on the same dump (each run when present).
 Within --near m of either V (the V positions of both dumps). --only counts
@@ -51,6 +54,7 @@ HEAT = re.compile(STAMP + r".*parity heat: ours (-?\d+)")
 ENTITY = re.compile(STAMP + r".*parity entity: (\S+) (static|dynamic) (\S+) (\S+) (\S+) at (\S+) (\S+) (\S+) (\S+) radio (\S+) (\S+)")
 DEVICE = re.compile(STAMP + r".*parity device: (\S+) (\S+) at (\S+) (\S+) (\S+) status (-?\d+) flags (-?\d+) value (-?\d+)")
 GLASS = re.compile(STAMP + r".*parity glass: (.*)")
+LIGHT = re.compile(STAMP + r".*parity light: (\d+) (\S+) (\S+) at (\S+) (\S+) (\S+)")
 END = re.compile(STAMP + r".*parity: end")
 BITS = {1: "open", 2: "locked", 4: "sealed", 8: "broken", 16: "exploded", 32: "hacked", 64: "friendly",
         128: "exposed", 256: "breached", 1024: "glitching"}
@@ -72,7 +76,8 @@ def dumps(lines):
         if m := BEGIN.search(line):
             cur = {"t": when(m.group(1)), "radius": float(m.group(2)), "you": int(m.group(3)),
                    "v": tuple(float(x) for x in m.group(4, 5, 6)), "puppets": {}, "world": None,
-                   "heat": None, "placed": {}, "spawned": [], "devices": {}, "glass": "", "lines": []}
+                   "heat": None, "placed": {}, "spawned": [], "devices": {}, "lights": {}, "glass": "",
+                   "lines": []}
         if cur is None:
             continue
         cur["lines"].append(line)
@@ -96,6 +101,9 @@ def dumps(lines):
             cur["devices"][(m.group(2), m.group(3))] = {
                 "pos": tuple(float(x) for x in m.group(4, 5, 6)), "status": int(m.group(7)),
                 "flags": int(m.group(8)), "value": int(m.group(9))}
+        elif m := LIGHT.search(line):
+            cur["lights"][m.group(2)] = {"color": m.group(3), "kind": m.group(4),
+                                         "pos": tuple(float(x) for x in m.group(5, 6, 7))}
         elif m := GLASS.search(line):
             cur["glass"] = m.group(2)
         elif END.search(line):
@@ -238,6 +246,19 @@ def compare(a, b, near, apart, entity=None):
         if x["value"] != y["value"]:
             r.diff("devices", f"{name}: value {x['value']} / {y['value']}")
     print(f"  devices: {both} on both")
+    # street: traffic lights by entity id
+    both = alone = 0
+    for key in sorted(set(a["lights"]) | set(b["lights"])):
+        x, y = a["lights"].get(key), b["lights"].get(key)
+        if dist((x or y)["pos"]) > near:
+            continue
+        if not x or not y:
+            alone += 1
+            continue
+        both += 1
+        if x["color"] != y["color"]:
+            r.diff("street", f"traffic light {key} ({x['kind']}): {x['color']} / {y['color']}")
+    print(f"  street: {both} lights on both, {alone} known on one side only")
     if a["glass"] != b["glass"]:
         r.diff("glass", f"{a['glass']} / {b['glass']}")
     return r.counts

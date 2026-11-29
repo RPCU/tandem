@@ -302,7 +302,9 @@ version 5, the host runs 6`, nothing on the guest's screen (a session
   them from the raw packet, `net::Event::helloVersion` carries the version
   of a malformed packet that is a `Hello`, and the host refuses it like
   any other version mismatch (it knows no name: "A player could not
-  join…"). Keep those two fields first.
+  join…"). Keep those two fields first. In game: the mock player plays a
+  game of another release (`--protocol N`, `--hello-layout old`;
+  scenarios `release-protocol-host`, `release-protocol-guest`).
 - **The files' fingerprint** (`compat::HashTree`) is FNV-1a over the
   sorted, lower-cased relative names and the contents without carriage
   returns, so a checkout with other line endings is the same install.

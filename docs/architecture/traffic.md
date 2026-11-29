@@ -295,7 +295,12 @@ owner's lights are the truth** (`scripts/tandem/Lights.reds`,
   wrapped and shown the same way (`TandemShowZebra`); before, the markings
   ran on each game's phase while the 8 crossing lights matched (2026-11-23).
 - `tools/game.sh cmd lights` lists the counts and each light within 60 m
-  with its colour (`crossing`, `zebra`), on each game, to compare.
+  with its colour (`crossing`, `zebra`), on each game, to compare. The
+  parity dump (`parity`) lists each light the game knows, its own or its
+  area owner's (`parity light: ID COLOUR lamp|zebra at X Y Z`), which
+  `tools/world-compare.py` compares as the `street` category (a scenario's
+  `compare street`, which needs a light both games know; scenario
+  `pair-traffic-lights`).
 
 ## Collisions: who simulates the impact
 

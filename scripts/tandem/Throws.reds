@@ -44,10 +44,13 @@ public class TandemThrowCopy {
   // The copy, once it exists (knives and rounds: when their projectile
   // reports in, TandemThrows.Bind).
   public let object: wref<ItemObject>;
-  // Its end, when it came before the copy existed.
+  public let bound: Bool;
+  // Its end, when it came before the copy existed. A knife stuck (1) is
+  // kept until its owner picks it up (2): its copy goes then.
   public let ended: Bool;
   public let endHow: Int32;
   public let endAt: Vector4;
+  public let endedAt: Float;
 }
 
 // One of our real objects in flight, for its path (ThrowPath).
@@ -480,6 +483,7 @@ public class TandemThrows {
         copy.ended = true;
         copy.endHow = event.level;
         copy.endAt = new Vector4(event.x, event.y, event.z, 1.0);
+        copy.endedAt = this.Now();
         if IsDefined(copy.object) {
           this.Finish(copy);
         }
@@ -555,7 +559,19 @@ public class TandemThrows {
           }
           keep = false;
         } else if now - copy.launchedAt > 2.0 {
-          this.Once(n"unbound", s"throws: player \(copy.player)'s throw \(copy.id) launched, its copy never seen");
+          // (One seen, stuck, then taken away by the world is no news.)
+          if !copy.bound {
+            this.Once(n"unbound", s"throws: player \(copy.player)'s throw \(copy.id) launched, its copy never seen");
+          }
+          keep = false;
+        }
+      } else if copy.ended && copy.endHow == 1 {
+        // Stuck: it lies where the real one lies until its owner picks
+        // that up (its Gone end); no word in 2 min (its owner gone): it
+        // goes quietly.
+        if now - copy.endedAt > 120.0 {
+          copy.endHow = 2;
+          this.Finish(copy);
           keep = false;
         }
       } else if copy.ended {
@@ -726,6 +742,7 @@ public class TandemThrows {
 
   private func Adopt(copy: ref<TandemThrowCopy>, object: ref<ItemObject>) -> Void {
     copy.object = object;
+    copy.bound = true;
     while ArraySize(this.m_copyIds) >= 64 {
       ArrayErase(this.m_copyIds, 0);
     }

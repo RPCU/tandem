@@ -211,6 +211,31 @@ public class TandemLights {
     this.m_owner = 0u;
   }
 
+  // (test, Parity.reds) each traffic light we know (ours, or our area
+  // owner's) within `radius` of one of `centers`, with the colour it shows
+  // now: one "parity light:" line each. How many.
+  public func ParityList(centers: array<ref<GameObject>>, radius: Float) -> Int32 {
+    let all: array<EntityID>;
+    for id in this.m_ours {
+      ArrayPush(all, id);
+    }
+    for id in this.m_theirs {
+      if !ArrayContains(all, id) {
+        ArrayPush(all, id);
+      }
+    }
+    let count = 0;
+    for id in all {
+      let light = GameInstance.FindEntityByID(this.m_game, id) as TrafficLight;
+      if IsDefined(light) && TandemParity.Within(light, centers, radius) {
+        let at = light.GetWorldPosition();
+        TandemNative.Log(s"parity light: \(EntityID.ToDebugStringDecimal(id)) \(TandemLights.Name(light.TandemColor())) \(IsDefined(light as TrafficZebra) ? "zebra" : "lamp") at \(at.X) \(at.Y) \(at.Z)");
+        count += 1;
+      }
+    }
+    return count;
+  }
+
   // (test: `lights`) counts, and the lights nearest our V with their colour.
   public func Report() -> Void {
     let player = GetPlayer(this.m_game);

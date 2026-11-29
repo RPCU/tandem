@@ -83,8 +83,10 @@
 #   pquery VAR WHAT [ARGS] the partner's own state (test query)
 #   compare CATEGORY [ENTITY]  both games' parity dumps at one moment
 #                          (tools/world-compare.py --instances): no
-#                          difference in CATEGORY (devices, glass, world…),
-#                          for devices only that entity's (hex) when named
+#                          difference in CATEGORY (devices, glass, world,
+#                          street: traffic lights…), for devices only that
+#                          entity's (hex) when named; street needs a light
+#                          both games know
 #   pshot NAME             the partner's screenshot kept with the results
 #                          (NAME-partner.png), as shot is ours
 #   boss_fight RECORD NAME a boss fight on both games (bosses.md): RECORD
@@ -928,6 +930,9 @@ compare() {
   mkdir -p "$out" && printf '%s\n' "$output" >>"$out/compare.txt"
   if [ "$category" = devices ] && [ -n "$entity" ] && ! grep -qE '^  devices: [1-9][0-9]* on both' <<<"$output"; then
     fail "device $entity is not followed by both games (a parity dump each)"
+  fi
+  if [ "$category" = street ] && ! grep -qE '^  street: [1-9][0-9]* lights on both' <<<"$output"; then
+    fail "no traffic light known to both games within 60 m (a parity dump each)"
   fi
   [ "$status" = 0 ] || fail "the two games differ in $category${entity:+ ($entity)}: $(grep -m1 -E "^  $category: " <<<"$output" || tail -1 <<<"$output")"
   echo "  ok: both games show the same $category${entity:+ of $entity}"

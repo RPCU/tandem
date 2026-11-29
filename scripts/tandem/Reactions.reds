@@ -133,6 +133,7 @@ public abstract class TandemReactions {
     for companion in player.GetNPCsAroundObject(60.0) {
       if IsDefined(companion) && companion != foe && !companion.IsDead() && companion.IsPlayerCompanion() && Equals(GameObject.GetAttitudeBetween(companion, enemy), EAIAttitude.AIA_Hostile) && NotEquals(GameObject.GetAttitudeBetween(companion, guest), EAIAttitude.AIA_Hostile) {
         TargetTrackingExtension.InjectThreat(companion, enemy);
+        TandemNative.LogDebug(s"reactions: companion \(EntityID.ToDebugStringDecimal(companion.GetEntityID())) takes on \(EntityID.ToDebugStringDecimal(enemy.GetEntityID())), who fights player \(TandemReactions.GuestOf(game, guest))'s V");
       }
     }
   }

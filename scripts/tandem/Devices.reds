@@ -39,10 +39,11 @@
 // tools/game.sh cmd device | device near [KIND] | device goto [KIND [M]] |
 // device tell [KIND] (the session hears what it is, as if our V just made
 // it so: tandem-peer --device-answer then knows it) |
-// device open|close|lock|unlock|on|off|explode|distract|friendly|hostile
-// [KIND] | device floor N|other | device station N
+// device open|close|lock|unlock|on|off|break|mend|explode|distract|friendly|
+// hostile [KIND] | device floor N|other | device station N
 // KIND: door autodoor (opens itself) lift camera turret sentry (not the
-// police's) barrel (whole) mine (a placed trap, whole) ap radio any. near and
+// police's) barrel (whole) mine (a placed trap, whole) ap radio vending
+// billboard any. near and
 // goto look 200 m around our V (goto puts it beside the device, or M m from
 // it on our side), the rest 40 m.
 
@@ -1362,6 +1363,10 @@ public class TandemDevices extends ScriptableSystem {
     if Equals(what, "mark") {
       return IntToString(Cast<Int32>(device.markBy));
     }
+    // Its persistent state as the game has it now: "off, broken, value 0".
+    if Equals(what, "state") {
+      return IsDefined(ps) ? TandemDevices.Describe(TandemDevices.StatusOf(ps), TandemDevices.FlagsOf(ps), TandemDevices.ValueOf(ps)) : "none";
+    }
     if Equals(what, "look") {
       let explosive = body as ExplosiveDevice;
       return IsDefined(explosive) ? explosive.TandemLook() : "none";
@@ -1452,6 +1457,15 @@ public class TandemDevices extends ScriptableSystem {
     }
     if Equals(kind, "radio") {
       return IsDefined(ps as MediaDeviceControllerPS);
+    }
+    // A vending machine (drinks, food, ice, weapons) and a billboard (an
+    // ad screen): devices like any other, on, off, broken (devices.md).
+    // ATMs have no controller class of their own in 2.50's scripts.
+    if Equals(kind, "vending") {
+      return IsDefined(ps as VendingMachineControllerPS);
+    }
+    if Equals(kind, "billboard") {
+      return IsDefined(ps as BillboardDeviceControllerPS);
     }
     return false;
   }
@@ -1552,7 +1566,7 @@ public class TandemDevices extends ScriptableSystem {
       j += 1;
     }
     TandemNative.Log(s"fixture: devices within \(radius) m: \(total) (\(listed))");
-    let kinds: array<String> = ["door", "autodoor", "lift", "camera", "turret", "sentry", "nest", "barrel", "mine", "ap", "radio"];
+    let kinds: array<String> = ["door", "autodoor", "lift", "camera", "turret", "sentry", "nest", "barrel", "mine", "ap", "radio", "vending", "billboard"];
     for kind in kinds {
       let distance = 200.0;
       let device = this.Nearest(kind, distance);
@@ -1677,6 +1691,10 @@ public class TandemDevices extends ScriptableSystem {
       status = 0;
     } else if Equals(verb, "explode") {
       want = TandemDevices.With(flags, TandemDevices.BitExploded());
+    } else if Equals(verb, "break") {
+      want = TandemDevices.With(flags, TandemDevices.BitBroken());
+    } else if Equals(verb, "mend") {
+      want = TandemDevices.Without(flags, TandemDevices.BitBroken());
     } else if Equals(verb, "distract") {
       want = TandemDevices.With(flags, TandemDevices.BitGlitching());
     } else if Equals(verb, "friendly") {
