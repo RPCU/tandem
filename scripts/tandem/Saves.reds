@@ -103,7 +103,7 @@ public class TandemSaves {
     }
     let step = TandemProgress.LeaveStep();
     let guest = this.m_system.You() != 0u && !TandemNative.IsHost();
-    return guest || step == 2 || step == 3 || step == 4 || step == 6 || TandemProgress.LeaveOwed();
+    return TandemSaveRules.ExitOwes(guest, step, TandemProgress.LeaveOwed());
   }
 
   // The pause menu's Exit (taken on the tick) or `cmd exit`: the leave
@@ -177,13 +177,13 @@ public class TandemSaves {
     }
     this.CheckpointTick(now);
     let guest = this.m_system.You() != 0u && !TandemNative.IsHost();
-    if this.m_offering && (guest || now > this.m_offerUntil) {
+    if TandemSaveRules.OfferEnds(this.m_offering, guest, now, this.m_offerUntil) {
       this.EndOffer();
     }
     let step = TandemProgress.LeaveStep();
     if guest {
       this.m_saidLeft = false;
-      if step != 1 {
+      if TandemSaveRules.SessionAgain(guest, step) {
         // A session (again): its end has not been chosen yet, its first
         // checkpoint is a whole period away, and what was under way of an
         // exit or a checkpoint is dropped.
@@ -197,7 +197,7 @@ public class TandemSaves {
           this.m_dry = false;
         }
       }
-    } else if (step == 0 || step == 5 || step == 6) && this.m_exit == 0 {
+    } else if TandemSaveRules.SavesIdle(guest, step, this.m_exit) {
       // Nothing under way.
       return;
     }
@@ -205,11 +205,11 @@ public class TandemSaves {
     let blocked = false;
     if !guest {
       left = this.m_system.LeftOver();
-      if left != this.m_left || !this.m_saidLeft {
+      if TandemSaveRules.SayLeft(left, this.m_left, this.m_saidLeft) {
         this.m_saidLeft = true;
         TandemNative.Log(s"save: left of the session: \(left == 0 ? "nothing" : TandemProgress.LeftNames(left))");
       }
-      if step == 3 {
+      if TandemSaveRules.AsksGameLocks(guest, step) {
         // The game's own locks (combat, a scene, a menu): ours is off by now.
         let locks: array<gameSaveLock>;
         blocked = GameInstance.IsSavingLocked(this.m_game, locks);
@@ -222,7 +222,7 @@ public class TandemSaves {
     switch action {
       case 1:
         TandemNative.Log(s"save: back from co-op: our own world is back, saving unlocked (leave = \(TandemSaves.ModeName())\(wanted ? ", a save wanted" : ""))");
-        if !wanted && TandemProgress.LeaveMode() == 0 {
+        if TandemSaveRules.OffersSave(wanted, TandemProgress.LeaveMode()) {
           this.Offer(now);
         }
         break;
@@ -242,24 +242,18 @@ public class TandemSaves {
       case 5:
         this.m_asked = false;
         TandemNative.Log(s"save: back from co-op: the save \(this.m_saved < 0 ? "failed" : "was not confirmed"): nothing is loaded");
-        if !wanted {
-          TandemCoop.Notice(this.m_game, "Saves-Failed");
-        }
+        this.ActionNotice(action, wanted, left);
         this.AfterSave(false);
         break;
       case 6:
         TandemNative.Log(s"save: back from co-op: the game allowed no save for \(wanted ? "15 seconds" : "two minutes"): left to the player");
-        if !wanted {
-          TandemCoop.Notice(this.m_game, "Saves-WhenYouCan");
-        }
+        this.ActionNotice(action, wanted, left);
         this.AfterSave(false);
         break;
       case 7:
         TandemNative.Log(s"save: stays locked: \(TandemProgress.LeftNames(left)) left of the session: load your last save");
         // The story says its own (Story.reds GuestLeave).
-        if left != 1 {
-          TandemCoop.Notice(this.m_game, "Saves-NotRestored");
-        }
+        this.ActionNotice(action, wanted, left);
         this.AfterSave(false);
         break;
       default:
@@ -267,17 +261,25 @@ public class TandemSaves {
     }
   }
 
+  // The notice a leave action says (progress::NoticeOf): 1 Saves-Failed,
+  // 2 Saves-WhenYouCan, 3 Saves-NotRestored.
+  private func ActionNotice(action: Int32, wanted: Bool, left: Int32) -> Void {
+    let notice = TandemSaveRules.NoticeOf(action, wanted, left);
+    if notice == 1 {
+      TandemCoop.Notice(this.m_game, "Saves-Failed");
+    } else if notice == 2 {
+      TandemCoop.Notice(this.m_game, "Saves-WhenYouCan");
+    } else if notice == 3 {
+      TandemCoop.Notice(this.m_game, "Saves-NotRestored");
+    }
+  }
+
   // Every `checkpoint` minutes in a session, at a safe moment
   // (TandemSystem.CheckpointBlocker).
   private func CheckpointTick(now: Float) -> Void {
-    let minutes = TandemProgress.CheckpointMinutes();
-    if minutes <= 0 || this.m_exit != 0 || this.m_checkpoint || TandemProgress.LeaveStep() != 1 {
-      return;
-    }
-    if this.m_system.You() == 0u || TandemNative.IsHost() {
-      return;
-    }
-    if now - this.m_checkpointAt < Cast<Float>(minutes) * 60.0 {
+    let guest = this.m_system.You() != 0u && !TandemNative.IsHost();
+    let underway = this.m_exit != 0 || this.m_checkpoint;
+    if !TandemSaveRules.CheckpointDue(TandemProgress.CheckpointMinutes(), underway, TandemProgress.LeaveStep(), guest, now, this.m_checkpointAt) {
       return;
     }
     if StrLen(this.m_system.CheckpointBlocker()) > 0 {

@@ -397,6 +397,41 @@ struct TandemSaveRules : Red::IScriptable {
     return static_cast<std::int32_t>(progress::SaveBlocker(dirty, leftDown, down, pilot, names));
   }
 
+  // A guest's saves, tick by tick (Saves.reds): `step` progress::LeaveStep,
+  // `mode` LeaveMode, `action` LeaveAction as TandemProgress answers them.
+  static bool ExitOwes(bool guest, std::int32_t step, bool owed) {
+    return progress::ExitOwes(guest, static_cast<progress::LeaveStep>(step), owed);
+  }
+  static bool OfferEnds(bool offering, bool guest, float now, float until) {
+    return progress::OfferEnds(offering, guest, now, until);
+  }
+  static bool SessionAgain(bool guest, std::int32_t step) {
+    return progress::SessionAgain(guest, static_cast<progress::LeaveStep>(step));
+  }
+  static bool SavesIdle(bool guest, std::int32_t step, std::int32_t exit) {
+    return progress::SavesIdle(guest, static_cast<progress::LeaveStep>(step), exit);
+  }
+  static bool SayLeft(std::int32_t left, std::int32_t before, bool said) {
+    return progress::SayLeft(static_cast<std::uint32_t>(left), static_cast<std::uint32_t>(before),
+                             said);
+  }
+  static bool AsksGameLocks(bool guest, std::int32_t step) {
+    return progress::AsksGameLocks(guest, static_cast<progress::LeaveStep>(step));
+  }
+  static bool OffersSave(bool wanted, std::int32_t mode) {
+    return progress::OffersSave(wanted, static_cast<progress::LeaveMode>(mode));
+  }
+  // 0 none, 1 Saves-Failed, 2 Saves-WhenYouCan, 3 Saves-NotRestored.
+  static std::int32_t NoticeOf(std::int32_t action, bool wanted, std::int32_t left) {
+    return static_cast<std::int32_t>(progress::NoticeOf(static_cast<progress::LeaveAction>(action),
+                                                        wanted, static_cast<std::uint32_t>(left)));
+  }
+  static bool CheckpointDue(std::int32_t minutes, bool underway, std::int32_t step, bool guest,
+                            float now, float at) {
+    return progress::CheckpointDue(minutes, underway, static_cast<progress::LeaveStep>(step), guest,
+                                   now, at);
+  }
+
   RTTI_IMPL_TYPEINFO(TandemSaveRules);
   RTTI_IMPL_ALLOCATOR();
 };
@@ -461,4 +496,13 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemSaveRules, "TandemSaveRules", {
   RTTI_METHOD(SavingLocked);
   RTTI_METHOD(LeftOverBits);
   RTTI_METHOD(SaveBlockerOf);
+  RTTI_METHOD(ExitOwes);
+  RTTI_METHOD(OfferEnds);
+  RTTI_METHOD(SessionAgain);
+  RTTI_METHOD(SavesIdle);
+  RTTI_METHOD(SayLeft);
+  RTTI_METHOD(AsksGameLocks);
+  RTTI_METHOD(OffersSave);
+  RTTI_METHOD(NoticeOf);
+  RTTI_METHOD(CheckpointDue);
 });

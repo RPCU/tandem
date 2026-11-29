@@ -298,7 +298,10 @@ not bought (each game's lock is its own door's persistent state otherwise,
 ### Leaving: from the session back to a guest's own saves
 
 `scripts/tandem/Saves.reds`, driven by `progress::Leave`
-(`core/include/tandem/progress.hpp`, tested in `tests/progress_test.cpp`):
+(`core/include/tandem/progress.hpp`, tested in `tests/progress_test.cpp`);
+the script's own tick asks core too (`TandemSaveRules`: `ExitOwes`,
+`SavesIdle`, `NoticeOf`, `CheckpointDue`…, `tests/saving_test.cpp`; its
+glue in `tests/scripts/SavesTick.reds`):
 
 1. **Session**: a guest in a session. Saving is locked (three locks, one
    would do: `TandemSystem.IsSavingLocked`, the story's, the
