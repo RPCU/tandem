@@ -9,8 +9,12 @@ ensure host
 at "${DEVICES_AT:-h11-basement}"
 # A run before may have left the camera friendly (this game keeps it): back
 # to hostile before the other player joins (it would answer that change,
-# and its hack below would change nothing).
+# and its hack below would change nothing), and off (h11's save holds it
+# off), so that V's switching it on below is a change. The host's session
+# records both: the other player hears them at its join, set, not played.
 cmd device hostile camera
+pause 2
+cmd device off camera
 pause 2
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body male --device-answer friendly,hacked --device-after 3
 expect 'joined \(player [0-9]+' 20
@@ -20,11 +24,13 @@ cmd device near camera
 expect 'devices: nearest camera [0-9a-f]+ SurveillanceCameraControllerPS at ' 10
 shot devices-camera-before
 mark
-# V points it out (the session learns of it), the other player hacks it.
-cmd device tell camera
-expect 'devices: told the session of camera' 5
-expect_peer 'device [0-9a-f]+ \(0x[0-9a-f]+\): [a-z]+, [a-z+]+, value -?[0-9]+ by player 1, played' 10
-if since | grep -q 'told the session of camera .*hacked+friendly'; then
+# V switches it on (a change the session hears, played: a tell would add
+# nothing, the session has it since the commands above), the other player
+# hacks it.
+cmd device on camera
+expect 'devices: on [0-9a-f]+ SurveillanceCameraControllerPS at ' 10
+expect_peer 'device [0-9a-f]+ \(0x[0-9a-f]+\): on, [a-z+]+, value -?[0-9]+ by player 1, played' 10
+if since | grep -q 'devices: on .* SurveillanceCameraControllerPS at .*hacked+friendly'; then
   # (Then the other player's request is the session's state already: the
   # mock's endpoint does not send it.)
   note "the camera is hacked and friendly already (hostile did not undo it): its hack is not checked"
@@ -34,11 +40,7 @@ else
   expect "devices: [0-9a-f]+ SurveillanceCameraControllerPS after player [0-9]+'s request: [a-z]+, [a-z+]*hacked\+friendly" 10
 fi
 shot devices-camera-friendly
-# V switches it off: the other player's copy goes off too. (On first: a
-# save may hold it off already, as h11's is, and off would change nothing.)
-cmd device on camera
-expect 'devices: on [0-9a-f]+ SurveillanceCameraControllerPS at ' 10
-pause 2
+# V switches it off: the other player's copy goes off too.
 cmd device off camera
 expect 'devices: [0-9a-f]+ SurveillanceCameraControllerPS is now off, ' 10
 expect_peer 'device [0-9a-f]+ \(0x[0-9a-f]+\): off, [a-z+]+, value -?[0-9]+ by player 1, played' 10
