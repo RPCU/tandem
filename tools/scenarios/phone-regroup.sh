@@ -1,5 +1,6 @@
 # Apart, from the phone: "Ask tandem-peer to join you" offers it a regroup (it declines, we are told), then "Join tandem-peer" brings V next to it
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-29 (sweep)
 ensure host
 cmd teleport home
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body male --travel-at 60 --regroup-answer no

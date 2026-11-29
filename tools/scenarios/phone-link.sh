@@ -1,5 +1,6 @@
 # The phone's contact list with a partner in it (link = ask): listed first, its actions open on the call key, Call asks it to link and it answers; the row then says Linked and Hang up breaks the link
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-29 (sweep)
 ensure host link=ask
 cmd teleport home
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body male --link ask
