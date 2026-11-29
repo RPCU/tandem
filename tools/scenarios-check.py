@@ -76,6 +76,26 @@ def check_queries(where: str, line: str, queries: set, assigned: set, globals_: 
             print(f"{where}: query {words[1]} would overwrite tools/scenario.sh's own ${words[1]}", file=sys.stderr)
             problems += 1
         what = words[2]
+    elif words[0] in ("await_value", "await_pvalue", "await_changed"):
+        # await_value VAR OP WANT SECS WHAT…, await_changed VAR BEFORE HOW
+        # SECS WHAT… (tools/scenario.sh): a query, its check, a ceiling.
+        if len(words) < 6 or not re.fullmatch(r"[A-Za-z_]\w*", words[1]) or not re.fullmatch(r"\d+", words[4]):
+            print(f"{where}: {words[0]} VAR {'OP WANT' if words[0] != 'await_changed' else 'BEFORE HOW'} SECS WHAT [ARGS]: {' '.join(words[1:])}", file=sys.stderr)
+            return 1
+        if words[1] in globals_:
+            print(f"{where}: {words[0]} {words[1]} would overwrite tools/scenario.sh's own ${words[1]}", file=sys.stderr)
+            problems += 1
+        if words[0] != "await_changed" and words[2] not in OPERATORS:
+            print(f"{where}: {words[0]} has no operator '{words[2]}' ({' '.join(sorted(OPERATORS))})", file=sys.stderr)
+            problems += 1
+        if words[0] == "await_changed" and not CHANGES.fullmatch(words[3]):
+            print(f"{where}: await_changed has no change '{words[3]}' (down, up, same, changed, N, +N, -N)", file=sys.stderr)
+            problems += 1
+        for name in re.findall(r"\$\{?(\w+)", " ".join(words[2:4])):
+            if name not in assigned and not name.isdigit():
+                print(f"{where}: ${name} is set nowhere in the scenario (query {name} ...?)", file=sys.stderr)
+                problems += 1
+        what = words[5]
     elif words[0] in ("cmd", "pcmd") and words[1:3] == ["test", "query"] and len(words) > 3:
         what = words[3]
     if what is not None and what not in queries:
@@ -124,7 +144,7 @@ def main() -> int:
         text = path.read_text()
         own = set(re.findall(r"^\s*(\w+)\(\)\s*\{", text, re.M))
         assigned = harness_vars | set(re.findall(r"(?:^|[\s;])(\w+)=", text))
-        assigned |= set(re.findall(r"^\s*p?query\s+(\w+)\s", text, re.M))
+        assigned |= set(re.findall(r"^\s*(?:p?query|await_p?value|await_changed)\s+(\w+)\s", text, re.M))
         for names in re.findall(r"\bread\s+(?:-\w+\s+)*([\w ]+)", text):
             assigned |= set(names.split())
         assigned |= set(re.findall(r"\bfor\s+(\w+)\s+in\b", text))
