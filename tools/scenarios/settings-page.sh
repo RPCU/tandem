@@ -8,7 +8,7 @@ expect 'joined \(player [0-9]+' 20
 cmd coop set friendly_fire off
 expect 'setting: friendly_fire = off' 10
 $game key 1 >/dev/null
-pause 2
+expect 'pause: our pause menu opened, pausing everyone' 12
 mark
 cmd coop menu settings
 # The rows built, two by two, in order: the name, the host's rules, our own
@@ -22,7 +22,7 @@ expect 'coop: pause menu page settings: .*\[Notices: [a-z]*\] \[Markers: [a-z]*\
 expect 'coop: pause menu page settings: .*\[Markers: [a-z]*\] \[Names: [a-z]*\]' 5
 expect 'coop: pause menu page settings: .*\[Names: [a-z]*\] \[Party list: [a-z]*\] \[Back\][[:space:]]*$' 5
 reject 'coop: pause menu page settings: .*\[(Recorder|Relay|Sharing|Pings|Join code|Direct link|Story|Private scenes|Sandevistan|Race car)'
-pause 1
+pause 1 # settle: the page drawn before its one read (the rejects read that read's lines)
 # And the screen draws exactly those rows (coop menu shown reads the list's
 # widgets back), and its status lines.
 cmd coop menu shown
@@ -37,7 +37,7 @@ cmd coop pick friendly fire
 expect 'coop: setting friendly_fire changed' 10
 expect 'coop: pause menu page settings: \[Name: [^]]*\] \[Friendly fire: on\]' 10
 expect_peer "the session's rules: friendly fire on, .*level gap [0-9]+" 15
-pause 1
+pause 1 # settle: the page drawn before its one read (the reject reads that read's lines)
 cmd coop menu shown
 expect 'coop: pause menu shows page settings as built: 10 rows' 10
 reject 'coop: pause menu (row [0-9]+ draws|draws [0-9]+ rows)'
@@ -56,7 +56,7 @@ expect 'coop: pause menu page coop' 10
 cmd coop menu root
 expect 'coop: pause menu page root' 10
 $game key 1 >/dev/null
-pause 2
+pause 2 # settle: the menu closed, the game must run on without going silent
 reject 'watchdog: game thread silent'
 
 # ---- as a guest of a mock host ----
@@ -74,15 +74,13 @@ expect "outcomes: the host's rules: friendly fire on, enemy scaling on" 20
 # refuse it). The first one, then our V's health back (regeneration), then
 # the next one's dip below it.
 expect "outcomes: player [0-9]+'s area effect on our V: 20(\.0+)? physical" 30
-pause 12
+pause 12 # settle: paces the read between the mock's grenades (every 20 s): our V's health back from the first, before the next
 query before health
 mark
 expect "outcomes: player [0-9]+'s area effect on our V: 20(\.0+)? physical" 30
-pause 1
-query low health low
-expect_value "$low" '<' "$before"
+await_value low '<' "$before" 11 health low
 $game key 1 >/dev/null
-pause 2
+expect 'pause: our pause menu opened, pausing everyone' 12
 mark
 cmd coop menu settings
 expect 'coop: pause menu page settings: \[Name: [^]]*\] \[Notices: [a-z]*\]' 10
@@ -90,7 +88,7 @@ expect 'coop: pause menu page settings: .*\[Notices: [a-z]*\] \[Markers: [a-z]*\
 expect 'coop: pause menu page settings: .*\[Markers: [a-z]*\] \[Names: [a-z]*\]' 5
 expect 'coop: pause menu page settings: .*\[Names: [a-z]*\] \[Party list: [a-z]*\] \[Back\][[:space:]]*$' 5
 reject 'coop: pause menu page settings: .*\[(Friendly fire|Enemy scaling|Level gap|Co-op campaign)'
-pause 1
+pause 1 # settle: the page drawn before its one read (the reject reads that read's lines)
 cmd coop menu shown
 expect 'coop: pause menu shows page settings as built: 6 rows' 10
 reject 'coop: pause menu (row [0-9]+ draws|draws [0-9]+ rows)'
@@ -118,5 +116,5 @@ expect 'coop: pause menu page coop' 10
 cmd coop menu root
 expect 'coop: pause menu page root' 10
 $game key 1 >/dev/null
-pause 2
+pause 2 # settle: the menu closed, the game must run on without going silent
 reject 'watchdog: game thread silent'

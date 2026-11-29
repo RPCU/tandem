@@ -5,9 +5,8 @@ ensure host
 # NPCs to share whatever the street holds (rain and night empty it).
 cmd npc spawn 3
 expect 'npc spawn: 3 gangers' 10
-pause 3
 # Alone: our own level is the session's, nothing is moved.
-expect 'levels: our V is level [0-9]+' 20
+expect 'levels: our V is level [0-9]+' 23
 # A level 1 guest: the mean is under our level (unless our V is level 1 too).
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body male --level 1
 expect 'joined \(player [0-9]+' 20
@@ -23,7 +22,5 @@ shot levels-host
 # The guest leaves: the session's level is ours again, no modifier is left.
 pkill -x tandem-peer
 expect "levels: the session's level is [0-9]+ \(1 players" 30
-pause 2
-cmd progress
-expect 'levels: ours [0-9]+, session [0-9]+ \(1 players\), 0 NPCs moved' 10
+await_report 12 'levels: ours [0-9]+, session [0-9]+ \(1 players\), 0 NPCs moved' progress
 reject 'watchdog: game thread silent'

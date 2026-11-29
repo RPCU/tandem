@@ -5,7 +5,7 @@ ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body female
 expect 'joined \(player [0-9]+' 20
 # The mock's spot seen on foot (twice a second) before we fall.
-pause 3
+pause 3 # settle: the mock's spot on foot taken (twice a second): only revive report says it, and its line would answer the check after the respawn
 cmd revive fresh
 expect 'revive fresh: no recent revive' 5
 cmd revive out

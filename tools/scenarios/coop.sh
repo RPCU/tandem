@@ -19,16 +19,14 @@ cmd coop join "$here:$gport"
 expect 'session: starting as join of' 10
 expect 'in the session as player [0-9]+' 20
 expect 'coop notice: Joined' 10
-pause 5
-cmd coop status
-expect 'coop: In .*session' 10
+await_report 15 'coop: In .*session' coop status
 cmd coop leave
 expect 'coop: left the session' 10
 # Hosting again from the menu: the mock player joins it.
 cmd coop host
 expect "session: starting as host on UDP $gport" 10
 # (Joins in the first 3 s of a session are not announced.)
-pause 4
+pause 4 # settle: past the session's first 3 s, whose joins are not announced
 peer join "$game_ip:$gport" --mode front --body male
 expect 'joined \(player [0-9]+' 30
 expect 'coop notice: .*joined the session' 10

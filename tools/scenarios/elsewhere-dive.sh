@@ -10,7 +10,7 @@ expect_state() {
       echo "  ok: state ($count): $pattern"
       return 0
     fi
-    sleep 1
+    sleep 1 # (a poll: the reports counted again each second)
   done
   fail "no state report $count matching '$pattern' within $timeout s"
 }
@@ -25,14 +25,15 @@ cmd god on
 cmd teleport home
 for _ in $(seq 1 30); do
   cmd elsewhere state
-  sleep 2
+  sleep 2 # (a poll: asked every 2 s until the jump is let go)
   if since | grep -qE 'elsewhere: state #[0-9]+: our V in the city.*body held false'; then break; fi
 done
 expect_state 'our V in the city.*body held false' 1 5
-pause 5
+pause 5 # settle: time-based: past kLateWorldUs (4 s after the jump, core/elsewhere.hpp) before the session's world begins
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body male
 expect 'joined \(player [0-9]+' 20
-pause 4
+# Its marker on the puppet (switched off below).
+expect 'marker: player [0-9]+ \(.*\) on the puppet, slot .*, registered true' 14
 # Jacked in where we stand: the body stays there, and we stop seeing the others.
 cmd elsewhere test cyberspace
 expect 'elsewhere: our V is in cyberspace \(a test\)' 5
@@ -44,7 +45,7 @@ expect "elsewhere: player [0-9]+'s puppet hidden: we are in cyberspace" 5
 expect 'marker: player [0-9]+ off for now' 5
 # Moving about in cyberspace (300 m up): the body stays at home.
 cmd teleport -915 1879.5 336.3
-pause 4
+pause 4 # settle: the move up applied before the report (in cyberspace the body is held already: no line says it)
 cmd elsewhere state
 expect_state 'our V in cyberspace \(a test\), settled false, told place 1 flags 1, body held true' 1 20
 # Out, and back home: back with our body, the others seen again.
@@ -58,7 +59,7 @@ expect 'elsewhere: we are back: the others shown again' 20
 expect "elsewhere: player [0-9]+'s puppet shown" 20
 expect 'marker: player [0-9]+ back' 20
 # Johnny in the city: the others still see us where we are.
-pause 5
+pause 5 # settle: time-based: past kLateWorldUs (4 s) after the jump home, before Johnny's world begins
 cmd elsewhere test johnny
 expect_peer 'player 1 is in Johnny \(in place\)' 5
 # A flashback: the scene takes him away; the body stays at home, hidden.
@@ -66,7 +67,7 @@ cmd teleport -915 1879.5 336.3
 expect_peer 'player 1 is in Johnny, body left at \(-91[0-9]' 20
 cmd elsewhere test off
 cmd teleport home
-pause 4
+pause 4 # settle: time-based: the jump home's hold (kTeleportUs, 3 s, core/elsewhere.hpp) let go before the report; asked earlier, it reads the same as before the jump
 cmd elsewhere state
 # The second report in the city since the start (the first is the wait above).
 expect_state '.*told place 0 flags 0, body held false, inside false' 2 30

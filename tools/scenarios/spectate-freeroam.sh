@@ -9,7 +9,7 @@ peer host --mode drive --drive-radius 35 --body male --story tools/scenarios/spe
 expect 'in the session as player' 30
 expect 'copy spawning' 30
 # 3 s: its moment, tier 1: shared, played from our own V.
-pause 20
+pause 20 # settle: the host's tier 1 moment plays (3 s to 40 s), in which our V must never be made to watch
 cmd story spectate report
 expect 'watching false' 5
 reject 'spectate: watching '

@@ -5,7 +5,7 @@ ensure join
 peer host --mode front --body female --no-fast-travel
 expect 'in the session as player' 30
 expect "story: the host's quest blocks fast travel \(no far respawn\)" 15
-pause 3
+expect 'revive: another player is here: our V goes down instead of dying' 13
 cmd revive fresh
 expect 'revive fresh: no recent revive' 5
 cmd revive report

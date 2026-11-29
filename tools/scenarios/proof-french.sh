@@ -11,13 +11,13 @@ ensure host
 pgame stop >/dev/null 2>&1 || true
 INSTANCE_LANGUAGE=fr-fr tools/instance.sh settings "$partner" | sed 's/^/  partner: /' || fail "the partner's language could not be set"
 partner_join
-pause 3
+pause 3 # settle: the screenshots show the join's notices
 shotpair proof-french-joined
 pmark
 fails=0
 for key in "${keys[@]}"; do
   pcmd text probe "$key"
-  pause 1
+  pause 1 # settle: a loop: its probe answered before the line is read (no failure here: the language goes back below)
   line=$(psince | grep -F "text probe: $key = " | tail -1)
   want=$(french "$key")
   got=$(sed -E 's/.*text probe: [^=]+ = "(.*)"; english.*/\1/' <<<"$line")
@@ -36,7 +36,8 @@ expect 'text probe: Session-YouLeft = "You left the co-op session"' 5
 # The partner back in English (stopped, set, started again: the harness
 # reads it at the end), whatever the verdict.
 pcmd coop leave
-pause 2
+# Its goodbye heard here before it stops.
+expect 'player [0-9]+ left' 12
 pgame stop >/dev/null 2>&1 || true
 INSTANCE_LANGUAGE=en-us tools/instance.sh settings "$partner" >/dev/null || note "the partner's language was not put back to English"
 pgame ensure off >/dev/null 2>&1 || note "the partner did not start again"

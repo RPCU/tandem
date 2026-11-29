@@ -22,7 +22,6 @@ peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')"
 expect 'joined \(player [0-9]+' 20
 expect '\(player [0-9]+\) runs tandem [0-9]+\.[0-9]+\.[0-9]+' 10
 reject 'notice: .*(runs tandem|differ from yours|other mods than you)'
-pause 3
 # The bug report, from the running game.
 cmd coop report
 expect 'report: written to red4ext/plugins/tandem/reports/tandem-report-[0-9-]+\.zip \(versions\.txt, tandem\.log' 10

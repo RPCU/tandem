@@ -14,7 +14,6 @@ expect_peer 'could not join: their tandem .*speaks protocol [0-9]+, yours \([^)]
 shot release-protocol-guest
 reject 'in the session as player'
 pkill -x tandem-peer
-pause 2
 # Back to a host of this release: co-op asked to join again, it does.
 address=$(remote "sed -n 's/^address *= *//p' '$dir/red4ext/plugins/tandem/tandem.ini'" | head -1)
 [ -n "$address" ] || fail "tandem.ini names no host address"

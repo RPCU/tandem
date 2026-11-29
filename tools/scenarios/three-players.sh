@@ -12,9 +12,7 @@ expect_peer '\+ player [0-9]+ \(peer-b\)' 20
 expect_peer2 '\+ player [0-9]+ \(peer-a\)' 20
 expect 'marker: player [0-9]+ \(peer-a\) on the puppet, slot .*, registered true' 30
 expect 'marker: player [0-9]+ \(peer-b\) on the puppet, slot .*, registered true' 30
-pause 3
-cmd markers
-expect 'markers: player [0-9]+ \(peer-a\) on the puppet at ' 10
+await_report 13 'markers: player [0-9]+ \(peer-a\) on the puppet at ' markers
 expect 'markers: player [0-9]+ \(peer-b\) on the puppet at ' 10
 # Two markers, two colours (by id): look at the screenshot.
 shot three-players

@@ -12,7 +12,7 @@ expect_peer 'region: linked with nobody' 10
 # NPCs of our own to run whatever the street holds.
 cmd npc spawn 3
 expect 'npc spawn: 3 gangers' 10
-pause 12
+pause 12 # settle: 12 s alone in our region, in which our crowd must not go off nor a proxy go missing
 cmd npc count
 expect 'npcs shared: [0-9]+, .*ours [1-9][0-9]*, proxies 0'
 # Never quiet: the crowd of a guest alone in its region stays on.

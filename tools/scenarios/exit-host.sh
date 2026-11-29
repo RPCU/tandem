@@ -3,7 +3,7 @@
 # regression: passed in game 2026-11-22 (sweep)
 ensure host
 game_ip=$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')
-pause 4
+await_report 14 'coop: Hosting on port 27450' coop status
 peer join "$game_ip:27450" --mode idle --body male
 expect 'joined \(player [0-9]+' 30
 cmd exit check

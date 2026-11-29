@@ -33,7 +33,7 @@ expect "session: starting as host on UDP $gport" 30
 expect 'campaign: this world is a co-op campaign \(playthrough [^n]' 10
 expect 'playing' 120
 # Hosting alone changes nothing; then the mock player drops in.
-pause 10
+pause 10 # settle: 10 s hosting alone, in which the host must not fail
 reject 'coop notice: .*\[Session-HostFailed\]'
 peer join "$game_ip:$gport" --mode front --body male
 expect 'joined \(player [0-9]+' 30

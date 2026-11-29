@@ -12,7 +12,7 @@ cmd vehicle ride
 expect "vehicle ride: in player [0-9]+'s car, seat seat_[a-z_]+" 10
 # The host gets out; the car stays parked with our V in it.
 expect 'player [0-9]+: on foot' 30
-pause 2
+expect 'player [0-9]+: car left parked' 12
 cmd revive down
 expect 'revive: our V is down in its seat \(seat_[a-z_]+[,)]' 10
 cmd revive wreck

@@ -6,20 +6,20 @@ ensure host
 # format, and never off the true distance by more than max(5 m, 5 %).
 probe() {
   cmd markers distance
-  pause 2
+  pause 2 # settle: time-based: the world label's probe runs 1.5 s after the report (Markers.reds m_probeUntil)
 }
 address="$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450
 # Near: 3 m in front, in the nameplate's range: the distance alone.
 peer join "$address" --mode front --body female
 expect 'joined \(player [0-9]+' 20
 expect 'marker: player [0-9]+ \(.*\) on the puppet, slot .*, registered true' 30
-pause 3
+pause 3 # settle: the screenshot shows the new marker and nameplate
 shot markers-near
 probe
 # Nameplates off: no name anywhere, the distance alone.
 cmd coop set nameplates off
 expect 'setting: nameplates = off' 10
-pause 2
+pause 2 # settle: the screenshot shows the nameplates as set
 shot markers-near-plates-off
 probe
 cmd coop set nameplates near
@@ -32,18 +32,18 @@ expect 'marker: player [0-9]+ removed' 45
 peer join "$address" --mode mirror --offset 0,40,0 --body female
 expect 'joined \(player [0-9]+' 20
 expect 'marker: player [0-9]+ \(.*\) on the puppet, slot .*, registered true' 30
-pause 3
+pause 3 # settle: the screenshot shows the new marker and nameplate
 shot markers-far
 probe
 # Always: the nameplate at any distance, so the marker's distance alone.
 cmd coop set nameplates always
 expect 'setting: nameplates = always' 10
-pause 2
+pause 2 # settle: the screenshot shows the nameplates as set
 shot markers-far-plates-always
 probe
 cmd coop set nameplates near
 expect 'setting: nameplates = near' 10
-pause 2
+pause 2 # settle: the screenshot shows the nameplates as set
 shot markers-far-again
 probe
 cmd markers
@@ -54,7 +54,7 @@ expect 'marker: player [0-9]+ removed' 45
 peer join "$address" --mode mirror --offset 0,1500,0 --body female
 expect 'joined \(player [0-9]+' 20
 expect 'marker: player [0-9]+ \(.*\) on the puppet, slot .*, registered true' 30
-pause 3
+pause 3 # settle: the screenshot shows the new marker and nameplate
 shot markers-km
 probe
 note "labels read: $(since | grep -cE "markers distance: player [0-9]+'s world label" || true)"

@@ -4,7 +4,8 @@
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body female
 expect 'joined \(player [0-9]+' 20
-pause 3
+# The mock in the session, to be paused with us.
+expect_peer 'in the session: player [0-9]+' 13
 # Held 8 s: past the watchdog's 5 s.
 $game key 1 >/dev/null
 expect 'pause: our pause menu opened, pausing everyone' 10

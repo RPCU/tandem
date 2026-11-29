@@ -6,8 +6,7 @@
 ensure host level_gap=5
 cmd npc spawn 3
 expect 'npc spawn: 3 gangers' 10
-pause 3
-expect 'levels: our V is level [0-9]+' 20
+expect 'levels: our V is level [0-9]+' 23
 ours=$(since | sed -nE 's/.*levels: our V is level ([0-9]+).*/\1/p' | tail -1)
 # The mean of 1 and ours must be above 1 + 5 for the cap to show: level 14.
 [ "${ours:-0}" -ge 14 ] || fail "our V is level ${ours:-?}: a gap of 5 shows from level 14 (the save's V)"

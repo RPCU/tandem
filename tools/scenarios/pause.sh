@@ -12,6 +12,6 @@ expect_peer 'pause menu closed' 10
 expect 'player [0-9]+ resumed \(pause menu\)' 5
 expect 'pause: world resumed' 5
 # The world runs again: the puppet keeps getting states (nothing else paused it).
-pause 5
+pause 5 # settle: 5 s of the world running again, in which the game thread must not go silent
 expect 'pause: tandem-peer resumed'
 reject 'watchdog: game thread silent'

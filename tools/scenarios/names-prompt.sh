@@ -13,7 +13,7 @@ cmd coop name reset
 expect 'coop: name "V", the co-op menu asks for one: yes' 10
 # The pause menu's Co-op page: Host this game asks for a name first.
 $game key 1 >/dev/null
-pause 2
+pause 2 # settle: the pause menu opens before the command goes to it (out of a session nothing logs its opening)
 cmd coop menu coop
 expect 'coop: pause menu page coop' 10
 cmd coop pick host this game

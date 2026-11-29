@@ -7,7 +7,12 @@ here=$(ip -4 -o route get "$game_ip" | awk '{ for (i = 1; i < NF; i++) if ($i ==
 peer host --mode region --region-far 300 --region-walk-at -1 --region-npcs 0 --body male
 cmd exit menu
 expect 'exit: to the main menu' 15
-pause 10
+# The main menu up, its saves read again after its world came (a pick
+# taken while it reads them loads nothing: coop-campaign-open).
+mark
+expect 'main menu world: not a game' 30
+mark
+expect 'campaign: reading the metadata of [0-9]+ save' 30
 cmd coop join "$here:27450"
 expect 'coop: main menu page save:.*Create a new V' 15
 cmd coop pick create a new v
@@ -24,5 +29,5 @@ expect 'coop notice: Joined tandem-peer.s session \[Session-JoinedOf\]' 90
 expect 'campaign: our V noted for [0-9.]+:[0-9]+' 10
 shot coop-new-guest
 note 'look: the new V stands beside the mock player, free to move (no prologue restriction left on it), its own prologue quest not advancing'
-pause 20
+pause 20 # settle: 20 s beside the host, in which the arrival must not give up
 reject 'arrival: given up'

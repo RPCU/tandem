@@ -16,20 +16,19 @@ mkdir -p "$out"
 nohup build/linux/peer/tandem-peer shape "$shape_port" "$anya_ip:$game_port" $shape_flags >"$out/shape.log" 2>&1 &
 shaper=$!
 trap 'kill $shaper 2>/dev/null || true' EXIT
-sleep 1
-grep -q '^shape: ' "$out/shape.log" || fail "the shaper did not start: $(tail -1 "$out/shape.log")"
+expect_peer '^shape: ' 11 "$out/shape.log" 0
 PARTNER_JOIN_ADDRESS="$here_ip:$shape_port"
 partner_join
 player=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
 pat "$(spot test-field | awk '{ print $1 + 6, $2, $3, $4 }')"
-pause 3
+pause 3 # settle: pat's jump seen here over the bad link before the mark (the walk's teleports are counted from it)
 mark
 pmark
 # The partner walks and sprints a square, twice, for about 80 s (two outages).
 mkdir -p "$out"
 pgame pilot run tools/pilot/routines/walk-square.pilot >"$out/pilot-partner.log" 2>&1 || note "partner pilot: $(tail -1 "$out/pilot-partner.log")"
 pgame pilot run tools/pilot/routines/walk-square.pilot >>"$out/pilot-partner.log" 2>&1 || true
-pause 12
+pause 12 # settle: time-based: the walk's last 5 s and 10 s lines logged before they are counted
 # What the link did (the shaper's counters), and what our game made of it.
 note "link: $(grep -E '^shape: [0-9]+ passed' "$out/shape.log" | tail -1 | sed 's/^shape: //'); $(grep -c 'outage on' "$out/shape.log") outage(s)"
 loss=$(since | grep -oE '[0-9]+ player\(s\), rtt [0-9]+ ms, loss [0-9.]+%' | tail -1)
@@ -51,7 +50,7 @@ host_name=$(remote "cd '$pdir'; f=\$(ls -t red4ext/logs/tandem-*.log | head -1);
 [ -n "$host_name" ] || fail "the partner never said whose session it joined"
 mark
 pcmd comms unlink "$host_name"
-pause 2
+pause 2 # settle: the unlink heard over the bad link before the new request (no line here when no link was there to break)
 pcmd comms link "$host_name"
 expect 'comms: (showing the link request of|link with) ' 15
 reject 'session ended|session: lost|timed out'

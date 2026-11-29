@@ -6,9 +6,7 @@ ensure join
 peer host --mode front --body male --story tools/scenarios/spectate-guest.story
 expect 'in the session as player' 30
 # 3 s to 10 s: the tier 2 walk and talk, played: in the moment, not watching.
-pause 4
-cmd story spectate report
-expect 'in the host.s moment true, watching false' 5
+await_report 9 'in the host.s moment true, watching false' story spectate report
 reject 'spectate: watching'
 # 10 s: the cutscene (a).
 expect 'spectate: watching .*moment through their camera, our V parked: \(a\) a cutscene' 15
