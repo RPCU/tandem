@@ -882,7 +882,7 @@ redscript-vm (`nix/redscript-vm.nix`: jekky's interpreter, MIT, at
 bf53798, with `nix/redscript-vm.patch`) loads it (279,877 definitions,
 0.7 s), compiles `tests/scripts` over it and runs each `TandemVmTest*`
 class's static `Test*` functions, a fresh VM each (40 ms): `PASS`/`FAIL`
-lines, `ok: N passed, M failed`, exit 1 on a failure. 122 tests:
+lines, `ok: N passed, M failed`, exit 1 on a failure. 136 tests:
 `Tests.reds` (the VM's semantics, defaults, value types, the scene, its
 systems, things, input and attitudes), `Bosses.reds` (Owner, Take/Wear,
 Spots' fallback, Sample's bar and hits, the bar ended on a boss's death
