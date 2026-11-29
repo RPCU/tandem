@@ -21,11 +21,10 @@ test`, `task relay:test` and `task sim:fuzz` ([testing.md](testing.md)).
   read against the game's decompiled ones, the natives and engine access,
   the scenarios' checks against what the code logs and queries): `ok`, `fixed
 (#PR): what`, or `risk: what only the game can tell`; `–` for a row
-  passed in game or blocked. The simulated games (`task sim:fuzz`, 40
-  seeds clean) send none of the protocol 27 messages (OwnCar,
-  OpenWorldDone, PropStates, PropRest, PropPush, HostCard, BossState,
-  ScriptedKill, NpcVoice, TurretHands): those are proven by unit and
-  referee tests only.
+  passed in game or blocked. The simulated games (`task sim:fuzz`) send the
+  protocol 27 messages too since 8ad0739f (OwnCar, OpenWorldDone,
+  PropStates, PropRest, PropPush, HostCard, BossState, ScriptedKill,
+  NpcVoice, TurretHands), refereed, beside their unit and referee tests.
 - **Game-only**: what of the row only the game can prove, the part its
   scenarios' in-game checks are for: the engine's behaviour, a native
   call's real effect, a look, a timing (`–` for an uncovered row). The
