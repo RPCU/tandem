@@ -73,7 +73,7 @@
 # out unless TANDEM_PARTNER names the other game, an instance of
 # tools/instance.sh, two-instances.md "Scenarios on two games"): our game
 # hosts, the partner joins it over the game machine's loopback, on its own
-# port (TANDEM_PARTNER_PORT, default ours + 100).
+# port (TANDEM_PARTNER_PORT, default its own: tools/instance.sh port).
 #   partner_join           the partner runs this build with co-op off, leaves
 #                          any session, is reset (test reset) and joins ours
 #   pcmd TEXT              a tandem command in the partner game
@@ -287,9 +287,10 @@ peer2() {
   echo "  second mock player: ${args[*]} ($cache/peer2.log)"
 }
 # The scenarios name the Steam game's port (27450); on an instance the game
-# hosts on its own (game.sh: TANDEM_GAME_PORT, default 27550), which the
-# mock player's arguments already follow: the game's lines and commands too.
-game_port=${TANDEM_GAME_PORT:-$([ "${TANDEM_INSTANCE:-a}" = main ] || [ "${TANDEM_INSTANCE:-a}" = 0 ] && echo 27450 || echo 27550)}
+# hosts on its own (game.sh's port: TANDEM_GAME_PORT, default the
+# instance's, tools/instance.sh port), which the mock player's arguments
+# already follow: the game's lines and commands too.
+game_port=$port
 cmd() {
   local text="$*"
   text=${text//27450/$game_port}
@@ -775,7 +776,9 @@ if [ -n "$partner" ]; then
     echo "TANDEM_PARTNER names this game ($instance): another instance plays the partner" >&2
     exit 2
   }
-  pport=${TANDEM_PARTNER_PORT:-$((game_port + 100))}
+  # Its own port (tools/instance.sh port), or ours + 100 if that is ours.
+  pport=${TANDEM_PARTNER_PORT:-$(tools/instance.sh port "$partner")}
+  [ "$pport" != "$game_port" ] || [ -n "${TANDEM_PARTNER_PORT:-}" ] || pport=$((game_port + 100))
   # Not our GAME_DIR (exported above): the partner's own folder (its ini,
   # deploy and log were ours when it leaked, a partner_join restarted our game).
   pdir=$(GAME_DIR='' TANDEM_INSTANCE=$partner TANDEM_GAME_PORT=$pport $game where | sed -n 's/^dir=//p') || exit 2

@@ -126,7 +126,8 @@
 # the deploy), its processes (found by the mark tools/instance.sh puts in
 # their environment, the Steam game's by having none: never every
 # Cyberpunk2077.exe by name), started and stopped by tools/instance.sh, its
-# port (TANDEM_GAME_PORT, default 27550; the Steam game's 27450), keys and
+# port (TANDEM_GAME_PORT, default its own: tools/instance.sh port NAME, a
+# 27550, b 27650, c 27750; the Steam game's 27450), keys and
 # screenshots on its own gamescope display, the mock player's log and
 # screenshots under .cache/instances/NAME/. launches and threads are the
 # Steam game's only. docs/architecture/two-instances.md, "Sweeps on two games".
@@ -161,7 +162,7 @@ fi
 mark='' port=${TANDEM_GAME_PORT:-27450} cache=.cache
 if [ "$instance" != main ]; then
   mark=$(dirname "$dir")
-  port=${TANDEM_GAME_PORT:-27550}
+  port=${TANDEM_GAME_PORT:-$(tools/instance.sh port "$instance")}
   cache=.cache/instances/$instance
 fi
 shots=$cache/shots
@@ -215,6 +216,23 @@ wait_log() {
   local pattern=$1 timeout=$2
   remote "cd '$dir'; for i in \$(seq 1 $timeout); do f=\$(ls -t red4ext/logs/tandem-*.log 2>/dev/null | head -1); \
     if [ -n \"\$f\" ] && [ \"\$f\" != '$3' ] && grep -m1 -E '$pattern' \"\$f\"; then exit 0; fi; sleep 1; done; exit 1"
+}
+
+# wait_start PATTERN LIMIT CAP OLD: as wait_log, LIMIT seconds, then on
+# while the game makes progress, CAP seconds at most: its process used at
+# least 0.1 s of CPU in each of the last 60 s (a frozen or crashed game
+# under Proton sits at none). Says on stderr why it gave up.
+wait_start() {
+  local pattern=$1 limit=$2 cap=$3
+  remote "$pids_fn cd '$dir'; last=0 still=0; for i in \$(seq 1 $cap); do \
+    f=\$(ls -t red4ext/logs/tandem-*.log 2>/dev/null | head -1); \
+    if [ -n \"\$f\" ] && [ \"\$f\" != '$4' ] && grep -m1 -E '$pattern' \"\$f\"; then exit 0; fi; \
+    p=\$(game_pids -f '^[A-Z]:.*Cyberpunk2077[.]exe' | head -1); t=0; \
+    [ -z \"\$p\" ] || t=\$(awk '{ print \$14 + \$15 }' /proc/\$p/stat 2>/dev/null || echo 0); \
+    if [ \"\$t\" -gt \$((last + 10)) ]; then still=0; else still=\$((still + 1)); fi; last=\$t; \
+    if [ \$i -gt $limit ] && [ \$still -ge 60 ]; then echo \"the game made no progress for 60 s, \$i s after its launch\" >&2; exit 1; fi; \
+    [ \$i != $((limit + 1)) ] || echo \"past $limit s: the game still works, waiting on (up to $cap s)\" >&2; \
+    sleep 1; done; exit 1"
 }
 
 # ---- whose game it is ----
@@ -309,9 +327,12 @@ start() {
   # does not load the save within 25 s of the menu, Continue by keys.
   # (Solo logs neither: only "playing (solo)".)
   # (An instance: 3.5 min to the menu beside another game, two-instances.md.)
+  # A cold start (the first after the machine's reboot: 9 min to the menu on
+  # instance a, 2026-11-29) goes on past that while the game works: up to
+  # 15 min, as long as its process keeps the CPU busy (wait_start).
   local menu=240
   [ "$instance" = main ] || menu=360
-  if ! wait_log 'main menu world|in game|\] playing' "$menu" "$since" >/dev/null; then
+  if ! wait_start 'main menu world|in game|\] playing' "$menu" 900 "$since" >/dev/null; then
     echo "the game did not start (redscript error?):" >&2
     remote "grep -A4 '\\[ERROR' '$dir/r6/logs/redscript_rCURRENT.log' | head -20" >&2 || true
     exit 1

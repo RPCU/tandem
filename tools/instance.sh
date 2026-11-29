@@ -32,6 +32,9 @@
 #   who                  each running game and whose it is: "ours (steam,
 #                        started by game.sh)", "ours (instance a)" or "the
 #                        player's" (changes nothing)
+#   port NAME            the port it hosts on unless TANDEM_GAME_PORT says:
+#                        a 27550, b 27650, c 27750, any other 27550 + 100 x
+#                        its letter's place (answered here, no ssh)
 #   dir NAME            its game folder, for the other tools:
 #                        GAME_DIR="$(tools/instance.sh dir b)" task deploy:files
 #   cmd NAME TEXT...     a tandem command for it (its own tandem.cmd)
@@ -129,6 +132,17 @@ verb=${1:-}
   exit 2
 }
 shift
+
+# Each instance's own port: two instances never collide unless told to
+# (a and c both on 27550: c's mock players joined a, 2026-11-29). From the
+# name alone, so here, before any ssh.
+if [ "$verb" = port ]; then
+  case ${1:-} in
+  [a-z]) echo $((27550 + 100 * ($(printf '%d' "'$1") - 97))) ;;
+  *) echo 27550 ;;
+  esac
+  exit 0
+fi
 
 # Elsewhere than on the game machine: send this script there, with the
 # settings of this environment.
