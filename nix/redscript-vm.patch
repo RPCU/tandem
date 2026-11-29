@@ -4145,7 +4145,7 @@ new file mode 100644
 index 0000000..a204e37
 --- /dev/null
 +++ b/vm/src/things.rs
-@@ -0,0 +1,550 @@
+@@ -0,0 +1,554 @@
 +// The next of the game's natives our scripts call, over the scene:
 +// - TransactionSystem: each object's inventory, gameItemData objects by
 +//   ItemID with their quantity (GiveItem adds, RemoveItem takes); an item
@@ -4327,6 +4327,10 @@ index 0000000..a204e37
 +    meta.register_raw_native("JournalManager.GetEntryHash", raw(|mc, st, _| {
 +        let entry = obj_of(&st.pop(mc).unwrap());
 +        Some(Value::I32(native_of(&entry, "hash").map_or(0, |h| as_i32(&h))))
++    }));
++    // The tracked objective: "journal:tracked" (none until named).
++    meta.register_raw_native("JournalManager.GetTrackedEntry", raw(|_, st, _| {
++        Some(st.world().get("journal:tracked"))
 +    }));
 +
 +    // Effect events started on an object, by name.
@@ -5472,7 +5476,7 @@ new file mode 100644
 index 0000000..d3e87f3
 --- /dev/null
 +++ b/vm/src/world.rs
-@@ -0,0 +1,607 @@
+@@ -0,0 +1,620 @@
 +// A small fake world for tests: entities by EntityID (what FindEntityByID
 +// finds), objects by name (the player, systems, TweakDB records), and the
 +// game's natives that read them. The scene is built from script (the tests'
@@ -5941,6 +5945,19 @@ index 0000000..d3e87f3
 +            _ => false,
 +        });
 +        Some(Value::Bool(has))
++    }));
++
++    // The quests' facts, by name ("fact:<name>", 0 until set).
++    meta.register_raw_native("QuestsSystem.GetFact", raw(|mc, st, pool| {
++        let name = st.pop(mc).unwrap().text(pool).unwrap_or_default();
++        let v = st.world().get(&format!("fact:{name}"));
++        Some(Value::I32(if matches!(v, Value::Obj(_)) { 0 } else { crate::values::as_i32(&v) }))
++    }));
++    meta.register_raw_native("QuestsSystem.SetFact", raw(|mc, st, pool| {
++        let a = args(st, mc, 2);
++        let name = a[0].text(pool).unwrap_or_default();
++        st.world_mut(mc).set(&format!("fact:{name}"), Value::I32(crate::values::as_i32(&a[1])));
++        None
 +    }));
 +
 +    // Neutral answers of systems a test fakes when it needs another.

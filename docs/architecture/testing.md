@@ -806,7 +806,8 @@ tangled with its reads and writes), 9% in thin adapters. The heaviest:
    `OpenWorld.reds` 57 to 51), NPCs (#209, `TandemNpcRules`; `Npcs.reds`
    452 to 343), traffic (#212, `TandemTrafficRules`; `Traffic.reds` 361 to
    301, then 280: its share and checks), races (#215, `TandemRaceRules`;
-   `Races.reds` 395 to 305), down,
+   `Races.reds` 395 to 305, then 292: its tick, a starter's word, the
+   race car), down,
    revive and respawn (`revive.hpp`; `Revive.reds` 376 to 260), the story
    system (`story.hpp`; `Story.reds` 367 to 300), the co-op menu (#217,
    `coop_menu.hpp`; `Coop.reds` 353 to 325, then 355: its entries' words
@@ -866,7 +867,9 @@ knocked out, held back under a cover; Check: an orphan removed, a missing
 one spawned; Follow: one proxy per spawn, its owner's health),
 `Revive.reds` (what our V's death becomes: down, out, the session lost,
 not ours; the notice and the vitals said), `Races.reds` (the standings'
-order and pace, the rewards paid to joiners ahead of every NPC racer),
+order and pace, the rewards paid to joiners ahead of every NPC racer; our
+race's checkpoints to its end, gone without its end, begun unheard; a
+starter's word followed, one at a time),
 `Traffic.reds` (a proxy car's health, siren and lights, its wreck put
 there or blown up, its owner's look; a round's share: ours kept or
 dropped, near a partner, new ones announced or held back, the farthest
@@ -942,7 +945,9 @@ the pure ones answer as core does.
   inventory (`TransactionSystem`: gameItemData by ItemID with a quantity;
   an item in a slot: `"slot:<id>"`), an attitude agent's group, a
   vehicle's velocity (`"velocity"`), an entity's appearance, a journal
-  entry by hash (`"journal:<hash>"`, `VmJournalEntry`), effect events
+  entry by hash (`"journal:<hash>"`, `VmJournalEntry`), the tracked one
+  (`"journal:tracked"`, none until named), the quests' facts (`GetFact`,
+  `SetFact`; 0 until set), effect events
   started (`"effects"`); an ink widget's `Set<X>` keeps the value and
   `Get<X>`/`Is<X>` reads it back (`IsVisible` true until set). Input
   actions (`TandemVmAction(name, type, value)`: `ListenerAction`'s
