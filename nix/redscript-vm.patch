@@ -4142,10 +4142,10 @@ index 28913f4..1c1702e 100644
  }
 diff --git a/vm/src/things.rs b/vm/src/things.rs
 new file mode 100644
-index 0000000..df84aea
+index 0000000..a71effd
 --- /dev/null
 +++ b/vm/src/things.rs
-@@ -0,0 +1,436 @@
+@@ -0,0 +1,550 @@
 +// The next of the game's natives our scripts call, over the scene:
 +// - TransactionSystem: each object's inventory, gameItemData objects by
 +//   ItemID with their quantity (GiveItem adds, RemoveItem takes); an item
@@ -4396,8 +4396,122 @@ index 0000000..df84aea
 +    meta.register_raw_native("CallbackSystemHandler.IsRegistered", raw(|_, _, _| Some(Value::Bool(true))));
 +    meta.register_raw_native("CallbackSystemHandler.Unregister", raw(|_, _, _| None));
 +
++    // Targeting's search filters and queries (TSF_*, TSQ_*): their type's
++    // default (a filter or query that finds nothing in the scene).
++    let filters: Vec<(String, usize, Option<crate::metadata::TypeId>)> = meta
++        .global_natives()
++        .into_iter()
++        .filter(|n| n.starts_with("TSF_") || n.starts_with("TSQ_"))
++        .filter_map(|n| {
++            let f = *meta.resolve_functions(&n).first()?;
++            let fun = meta.pool().function(f).ok()?;
++            Some((n, fun.parameters.len(), fun.return_type.and_then(|t| meta.get_type(t).cloned())))
++        })
++        .collect();
++    for (name, n, ret) in filters {
++        meta.register_meta_native(&name, meta_fn(move |meta, mc, st| {
++            args(st, mc, n);
++            ret.as_ref().map(|t| t.default_value(mc, meta))
++        }));
++    }
++
++    // God modes by entity and type, each source counted once
++    // ("god:<hash>:<type>" holds the sources; an override: "god:<hash>:override").
++    let id = Layout::of(meta, "EntityID");
++    let key = move |pool: &ConstantPool, ent: &Value<'_>, typ: &Value<'_>| -> String {
++        let hash = id.get(ent, "hash").map_or(0, |v| crate::values::as_u64(&v));
++        let t = match &*typ.unpinned() { Value::EnumVal(v) => v.to_string(), other => other.text(pool).unwrap_or_default() };
++        format!("god:{hash}:{t}")
++    };
++    let sources = |st: &VMRoot<'_>, pool: &ConstantPool, k: &str| -> Vec<String> {
++        match st.world().get(k) {
++            Value::Array(arr) => arr.borrow().iter().filter_map(|v| v.text(pool)).collect(),
++            _ => vec![],
++        }
++    };
++    let k = key.clone();
++    meta.register_raw_native("GodModeSystem.AddGodMode", raw(move |mc, st, pool| {
++        let a = args(st, mc, 3);
++        let key = k(pool, &a[0], &a[1]);
++        let mut list = sources(st, pool, &key);
++        let src = a[2].text(pool).unwrap_or_default();
++        if !list.contains(&src) {
++            list.push(src);
++        }
++        store(mc, st, &key, list);
++        Some(Value::Bool(true))
++    }));
++    let k = key.clone();
++    meta.register_raw_native("GodModeSystem.RemoveGodMode", raw(move |mc, st, pool| {
++        let a = args(st, mc, 3);
++        let key = k(pool, &a[0], &a[1]);
++        let src = a[2].text(pool).unwrap_or_default();
++        let mut list = sources(st, pool, &key);
++        let had = list.contains(&src);
++        list.retain(|s| *s != src);
++        store(mc, st, &key, list);
++        Some(Value::Bool(had))
++    }));
++    let k = key.clone();
++    meta.register_raw_native("GodModeSystem.HasGodMode", raw(move |mc, st, pool| {
++        let a = args(st, mc, 2);
++        Some(Value::Bool(!sources(st, pool, &k(pool, &a[0], &a[1])).is_empty()))
++    }));
++    let k = key.clone();
++    meta.register_raw_native("GodModeSystem.GetGodModeCount", raw(move |mc, st, pool| {
++        let a = args(st, mc, 2);
++        Some(Value::U32(sources(st, pool, &k(pool, &a[0], &a[1])).len() as u32))
++    }));
++    let k = key.clone();
++    meta.register_raw_native("GodModeSystem.EnableOverride", raw(move |mc, st, pool| {
++        let a = args(st, mc, 3);
++        let override_key = k(pool, &a[0], &Name("override".into()).into_vm(mc));
++        st.world_mut(mc).set(&override_key, a[1].unpinned().clone());
++        Some(Value::Bool(true))
++    }));
++    let k = key;
++    meta.register_raw_native("GodModeSystem.DisableOverride", raw(move |mc, st, pool| {
++        let a = args(st, mc, 2);
++        let override_key = k(pool, &a[0], &Name("override".into()).into_vm(mc));
++        st.world_mut(mc).set(&override_key, Value::Obj(Obj::Null));
++        Some(Value::Bool(true))
++    }));
++    meta.register_raw_native("GodModeSystem.ClearGodMode", raw(|mc, st, _| { args(st, mc, 2); None }));
++
++    // Systems whose questions find nothing in a scene (no targets, no
++    // navigation, no UI): every native of theirs not answered above takes
++    // its arguments and answers its type's default.
++    for class in ["TargetingSystem", "AINavigationSystem", "UISystem", "SenseManager", "VisionModeSystem", "IMountingFacility"] {
++        neutral_class(meta, class);
++    }
++
 +    register_more(meta);
 +    register_ink(meta);
++}
++
++fn store<'gc>(mc: &Mutation<'gc>, st: &VMRoot<'gc>, k: &str, list: Vec<String>) {
++    let vals: Vec<Value<'gc>> = list.into_iter().map(|s| Name(s).into_vm(mc)).collect();
++    st.world_mut(mc).set(k, Value::Array(Gc::new(mc, RefLock::new(vals))));
++}
++
++fn neutral_class(meta: &mut Metadata<'_>, class_name: &str) {
++    let Some(idx) = meta.get_class(class_name) else { return };
++    let Ok(class) = meta.pool().class(idx) else { return };
++    let mut wanted = vec![];
++    for f in &class.functions {
++        let Ok(fun) = meta.pool().function(*f) else { continue };
++        if !fun.flags.is_native() || meta.has_native(*f) {
++            continue;
++        }
++        let Ok(name) = meta.pool().def_name(*f) else { continue };
++        wanted.push((format!("{class_name}.{name}"), fun.parameters.len(), fun.return_type.and_then(|t| meta.get_type(t).cloned())));
++    }
++    for (name, n, ret) in wanted {
++        meta.register_meta_native(&name, meta_fn(move |meta, mc, st| {
++            args(st, mc, n);
++            ret.as_ref().map(|t| t.default_value(mc, meta))
++        }));
++    }
 +}
 +
 +/// An enum member's value by name (0 when unknown).
