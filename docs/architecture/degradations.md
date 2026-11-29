@@ -212,6 +212,7 @@ names of `engine-access.md`.
 | `no room` | degraded | fallback | `runtime.cpp`, `engine/posestream.cpp` | no slot for another puppet, pose or rig |
 | `puppet not driven` | degraded | fallback | `engine/hooks.cpp` | a puppet without a move component |
 | `activity not marked` | degraded | fallback | `OpenWorld.reds` `Apply` (the pin's phase read back is not the one set) | one NCPD activity's pin shows our own state |
+| `stranded` | degraded | fallback | `StoryWorld.reds` `StrandTick` (a leave without the trip home, our V past a gate its story keeps shut or in a dropped host's prefab, no join spot and no fast-travel point of ours on its open side) | it stays where it stands |
 | `host entry` | degraded | fallback | `HostWorld.reds` `ApplyEntry` (no such community in our world; its people in our world, once a session: it waits until they stream out) | a story community entry stands as the guest's own story has it, for now or for good |
 | `v record held` | degraded | fallback | `VRecord.reds` (the loaded V is not the record's baseline) | the co-op gains wait on disk for the save the guest joined from (`progression.md`, "The trip home") |
 | `v record failed` | degraded | fallback | `VRecord.reds` `Give` (an item change not made, no V), the save after the gains not written | some co-op gains missing, or given but not saved (the player is told to save) |

@@ -336,6 +336,14 @@ public native class TandemStory extends IScriptable {
   // ended before the welcome while that join goes on.
   public static native func HoldsEarly(you: Uint32, role: Int32, arriving: Bool) -> Bool;
   public static native func JoinGoesOn(role: Int32, state: Int32) -> Bool;
+  // A leave without the trip home (gates::Stranded): 0 where our story has
+  // our V, 1 past one of its gates, 2 in a host's prefab our world dropped.
+  public static native func Stranded(ours: Int32, lifted: Bool, grounded: Bool) -> Int32;
+  // Where it goes (gates::Back): the fast-travel points first, then -1 the
+  // join spot, -2 nowhere, else a point's index.
+  public static native func StrandPointsClear() -> Void;
+  public static native func StrandPoint(x: Float, y: Float, z: Float, inWatson: Bool, inDogtown: Bool) -> Void;
+  public static native func StrandBack(ours: Int32, joined: Bool, jx: Float, jy: Float, jz: Float, jWatson: Bool, jDogtown: Bool, x: Float, y: Float, z: Float) -> Int32;
   // The host's scene tier as a guest lives it.
   public static native func GuestTier(hostFlags: Int32, hostTier: Int32, hostAway: Bool, ourAway: Bool) -> Int32;
   // Near the host's V (30 m): its scene holds ours, its effects are worn.

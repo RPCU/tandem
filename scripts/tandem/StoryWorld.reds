@@ -41,11 +41,83 @@ public class TandemStoryWorld {
   private let m_heard: array<Uint32>;
   // The observer (tandem.ini observer = on): the district record last told.
   private let m_district: String;
+  // Where our V joined from (Joined), and the stranded check a leave
+  // without the trip home asks for (its time, 0: none; prefabs lifted).
+  private let m_joinedAt: Vector4;
+  private let m_joinedWhere: Int32;
+  private let m_joined: Bool;
+  private let m_strandAt: Float;
+  private let m_strandLifted: Bool;
 
   public func Start(game: GameInstance, story: ref<TandemStorySystem>) -> Void {
     this.m_game = game;
     this.m_story = story;
     this.m_ourGates = -1;
+    this.m_joinedAt = new Vector4(0.0, 0.0, 0.0, 0.0);
+    this.m_joinedWhere = 0;
+    this.m_joined = false;
+    this.m_strandAt = 0.0;
+  }
+
+  // ---- stranded at the leave (story.md, "Stranded at the leave") ----
+
+  // A guest's join: where our V stands, a place our own story has it.
+  public func Joined() -> Void {
+    let player = GetPlayer(this.m_game);
+    if !IsDefined(player) {
+      return;
+    }
+    this.m_joinedAt = player.GetWorldPosition();
+    this.m_joinedWhere = this.Where();
+    this.m_joined = true;
+  }
+
+  // Once a tick after a leave without the trip home: a second after the
+  // host's prefabs went off (their ground with them), our V where our own
+  // story and world have nothing is taken back, behind the fast travel's
+  // loading screen (TandemTravel.GoBack): where it joined from, else the
+  // nearest fast-travel point on its open side (core gates::Stranded, Back).
+  // script logic: engine glue: the reads (gates, ground, the points'
+  // districts) passed to core, its answer made through Travel.reds.
+  public func StrandTick(now: Float) -> Void {
+    if this.m_strandAt <= 0.0 || now < this.m_strandAt {
+      return;
+    }
+    this.m_strandAt = 0.0;
+    let player = GetPlayer(this.m_game);
+    if !IsDefined(player) {
+      return;
+    }
+    let ours = this.OurGates();
+    let at = player.GetWorldPosition();
+    let hit: TraceResult;
+    let below = new Vector4(at.X, at.Y, at.Z - 3.0, 1.0);
+    let from = new Vector4(at.X, at.Y, at.Z + 0.5, 1.0);
+    let grounded = GameInstance.GetSpatialQueriesSystem(this.m_game).SyncRaycastByCollisionGroup(from, below, n"Static", hit, true, false) && TraceResult.IsValid(hit);
+    let strand = TandemStory.Stranded(ours, this.m_strandLifted, grounded);
+    if strand == 0 {
+      return;
+    }
+    let travel = TandemTravel.Of(this.m_game);
+    if IsDefined(travel) {
+      travel.PointsForStrand();
+    }
+    let back = TandemStory.StrandBack(ours, this.m_joined, this.m_joinedAt.X, this.m_joinedAt.Y, this.m_joinedAt.Z, (this.m_joinedWhere & 4) != 0, (this.m_joinedWhere & 8) != 0, at.X, at.Y, at.Z);
+    let why = strand == 1 ? "past a gate our story keeps shut" : "in a prefab of the host's our world dropped";
+    if back == -2 || !IsDefined(travel) {
+      TandemNative.Log(s"stranded: our V is \(why), and no place of our own story to go back to");
+      TandemDegraded.Fallback("stranded", why);
+      return;
+    }
+    let host = this.m_story.NameOf(this.m_story.HostPlayer());
+    if back == -1 {
+      travel.GoBack(this.m_joinedAt, -1);
+      TandemNative.Log(s"stranded: our V was \(why): back where it joined from");
+    } else {
+      travel.GoBack(at, back);
+      TandemNative.Log(s"stranded: our V was \(why), no join spot kept: to the nearest fast-travel point of our own");
+    }
+    this.m_story.Notice("Strand-Back", host);
   }
 
   // Once a second while in a session and the world plays.
@@ -296,6 +368,13 @@ public class TandemStoryWorld {
       let off = TandemStory.PrefabsLift();
       if off > 0 {
         TandemNative.Log(s"prefabs: \(off) of the host's quest prefab(s) off again (leave)");
+      }
+      // The trip home loads our own save: our V is where it had it. Else
+      // (host_world off, or no join's save) it may stand where our own
+      // story has nothing: checked a second on, the prefabs gone.
+      if !TandemWorldOverlay.TripHome() {
+        this.m_strandAt = EngineTime.ToFloat(GameInstance.GetEngineTime(this.m_game)) + 1.0;
+        this.m_strandLifted = off > 0;
       }
     }
     this.m_ours = 0;

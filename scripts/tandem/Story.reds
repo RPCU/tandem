@@ -366,6 +366,10 @@ public class TandemStorySystem extends ScriptableSystem {
         this.m_openWorld.Tick(this.Now(), this.m_isHost, this.Grouped());
       }
     }
+    // After a leave without the trip home, in or out of a session.
+    if IsDefined(this.m_world) {
+      this.m_world.StrandTick(this.Now());
+    }
     this.Schedule();
   }
 
@@ -912,6 +916,9 @@ public class TandemStorySystem extends ScriptableSystem {
   private func GuestJoin() -> Void {
     let game = this.GetGameInstance();
     TandemNative.Log("story: joining the host's story");
+    if IsDefined(this.m_world) {
+      this.m_world.Joined();
+    }
     // Held since the load (HoldEarly): the session's now.
     this.m_heldEarly = false;
     // Saving, locked twice (manager reason + IsSavingLocked) and no queued

@@ -129,6 +129,11 @@ public class TandemTestQuery {
       TandemCorpsesTest.Command(game, command);
       return;
     }
+    // "test query strand dogtown|where": StrandTest.reds.
+    if StrBeginsWith(command, "test query strand") {
+      TandemStrandTest.Command(game, command);
+      return;
+    }
     // "test query vitem change|state|spec": VRecordTest.reds.
     if StrBeginsWith(command, "test query vitem") {
       TandemVRecordTest.Command(game, command);

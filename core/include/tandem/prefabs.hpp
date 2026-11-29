@@ -91,4 +91,25 @@ public:
 private:
   std::uint8_t m_told{}; // a bit per gate
 };
+
+// A guest leaving without the trip home (host_world off, or no join's
+// save: story.md, "Stranded at the leave"; with the trip home its own save
+// puts it where that save had it). Its V may stand where its own story or
+// world has nothing: on the closed side of a gate its story keeps shut
+// (`ours`: its StoryGates flags now), or in a prefab of the host's that
+// our world dropped at the leave (`lifted`: the mirror turned prefabs off;
+// `grounded`: ground found under our V once they went).
+enum class Strand : std::uint8_t { None, Gate, Prefab };
+Strand Stranded(std::uint8_t ours, bool lifted, bool grounded);
+// A spot no gate our story keeps closed bars (its Watson / Dogtown sides).
+bool OpenSide(std::uint8_t ours, bool inWatson, bool inDogtown);
+struct Spot {
+  float x{}, y{}, z{};
+  bool inWatson{}, inDogtown{};
+  friend bool operator==(const Spot &, const Spot &) = default;
+};
+// Where a stranded V goes: where it joined from (kept at the join), else
+// the nearest fast-travel point on its open side; none: it stays.
+std::optional<Spot> Back(std::uint8_t ours, const std::optional<Spot> &joined,
+                         const std::vector<Spot> &points, Spot at);
 } // namespace tandem::gates
