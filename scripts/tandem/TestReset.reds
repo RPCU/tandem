@@ -12,7 +12,8 @@
 // the teleport command and "test query settle", and by any jump of more
 // than 5 m in a tick or a gap of over 0.5 s between ticks (a loading screen), it logs
 // "teleport: settled at X Y Z after N s" once our V has stood still for 1 s
-// over 20 ticks with no gap: the world runs again and nothing moves it (no
+// over 4 ticks or more (each frame in a session, every 0.25 s solo: System.reds
+// TickOnce) with no gap: the world runs again and nothing moves it (no
 // engine signal for the streaming's end: a body that stopped falling, as
 // the reset's own settling).
 
@@ -67,7 +68,7 @@ public class TandemTestReset {
     }
   }
 
-  private func Settle(now: Float) -> Void {
+  public func Settle(now: Float) -> Void {
     let player = GetPlayer(this.m_game);
     if !IsDefined(player) {
       return;
@@ -92,7 +93,7 @@ public class TandemTestReset {
     }
     this.m_watchLast = at;
     this.m_watchTicks += 1;
-    if now - this.m_watchStill >= 1.0 && this.m_watchTicks >= 20 {
+    if now - this.m_watchStill >= 1.0 && this.m_watchTicks >= 4 {
       this.m_watch = false;
       TandemNative.Log(s"teleport: settled at \(FloatToStringPrec(at.X, 2)) \(FloatToStringPrec(at.Y, 2)) \(FloatToStringPrec(at.Z, 2)) after \(FloatToStringPrec(now - this.m_watchFrom, 1)) s");
     }
