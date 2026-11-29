@@ -1,0 +1,137 @@
+// Each puppet's tick: its look and what it holds, its seat and its car's
+// copy, its pose, movement controller and arrival (core's puppets::*Step
+// rules, TandemPuppetRules), for TandemSystem's tick. Out of System.reds,
+// so that a change here re-runs only the scenarios that check it
+// (tools/scenario-inputs.py).
+public abstract class TandemPuppetDriving {
+  // Each puppet, each tick: what it is due (core's puppets::*Step rules,
+  // TandemPuppetRules), in this order: its look and what it holds, its seat
+  // and its car's copy, its pose, controller and arrival, its group.
+  public static func DrivePuppets(system: ref<TandemSystem>) -> Void {
+    let entities = GameInstance.GetDynamicEntitySystem();
+    for puppet in system.m_puppets {
+      TandemPuppetDriving.DriveLook(system, puppet, entities);
+      TandemPuppetDriving.DriveSeat(system, puppet);
+      TandemPuppetDriving.DriveBody(system, puppet, entities);
+      if !puppet.grouped {
+        system.Group(puppet);
+      }
+    }
+  }
+
+  // Its look (dressed, again on a change, a stand-in looked for) and what
+  // it holds (DrivePuppets).
+  public static func DriveLook(system: ref<TandemSystem>, puppet: ref<TandemPuppet>, entities: ref<DynamicEntitySystem>) -> Void {
+    let look = TandemPuppetRules.LookStep(puppet.dressed, TandemNative.RemoteAppearanceChanges(puppet.player) != puppet.appearanceChanges, puppet.bodyOn, puppet.lookRetryAt, system.Now());
+    if look == 1 {
+      system.Dress(puppet);
+    } else if look == 2 {
+      system.Redress(puppet);
+    } else if look == 3 {
+      // Hidden for want of a body: a stand-in may be known by now (a
+      // player of that body joined).
+      puppet.lookRetryAt = system.Now() + 2.0;
+      let entity = entities.GetEntity(puppet.id);
+      if IsDefined(entity) && TandemPuppetRules.StandsIn(puppet.record) {
+        system.StandIn(puppet, entity, "still no look");
+      }
+    }
+    let arm = TandemPuppetRules.ArmStep(puppet.dressed, TandemNative.RemoteHeldChanges(puppet.player) != puppet.heldChanges, puppet.armCheckAt, system.Now());
+    if arm == 1 {
+      system.Rearm(puppet, false);
+    } else if arm == 2 {
+      system.CheckArmed(puppet);
+    }
+  }
+
+  // Its seat (changed, tried, checked) and its car's copy (DrivePuppets).
+  public static func DriveSeat(system: ref<TandemSystem>, puppet: ref<TandemPuppet>) -> Void {
+    if TandemPuppetRules.Reseats(puppet.dressed, TandemNative.RemoteSeatChanges(puppet.player) != puppet.seatChanges) {
+      system.Reseat(puppet);
+    }
+    let seat = TandemPuppetRules.SeatStep(puppet.wantsSeat, puppet.seatRetryAt, EntityID.IsDefined(puppet.seatedIn), puppet.seatCheckAt, system.Now());
+    if seat == 1 {
+      system.TrySeat(puppet);
+    } else if seat == 2 {
+      system.CheckSeat(puppet);
+    }
+    if TandemPuppetRules.FollowsCar(EntityID.IsDefined(puppet.car), puppet.car == system.m_wheel) && !system.DrivenByOther(puppet.car, puppet.player) {
+      let car = TandemTraffic.Body(system.GetGameInstance(), puppet.car);
+      if IsDefined(car) {
+        TandemVehicles.Follow(system.GetGameInstance(), car, puppet.player);
+      }
+    }
+  }
+
+  // Its pose, its movement controller (back on foot, attached when wanted,
+  // a snap) and its arrival's fade (DrivePuppets).
+  public static func DriveBody(system: ref<TandemSystem>, puppet: ref<TandemPuppet>, entities: ref<DynamicEntitySystem>) -> Void {
+    // (mirror experiment: nothing of ours drives the body but the mirror)
+    let mirror = TandemNative.IsMirror();
+    if TandemPuppetRules.Posed(puppet.dressed, mirror) {
+      system.Pose(puppet);
+    }
+    if TandemPuppetRules.ReattachDue(puppet.controlled, puppet.reattachAt, system.Now()) && !GameInstance.GetMountingFacility(system.GetGameInstance()).IsMountedToAnything(puppet.id) {
+      let body = entities.GetEntity(puppet.id);
+      if IsDefined(body) {
+        puppet.controlled = TandemNative.AttachController(puppet.player, body);
+        puppet.reattachAt = 0.0;
+        TandemNative.Log(s"player \(puppet.player): on foot again, movement controller back (\(puppet.controlled))");
+      }
+    }
+    if TandemPuppetRules.ControllerDue(mirror, puppet.controlled, TandemNative.WantsController(puppet.player)) {
+      let entity = entities.GetEntity(puppet.id);
+      if IsDefined(entity) {
+        puppet.controlled = TandemNative.AttachController(puppet.player, entity);
+      }
+    }
+    // (TakeSnap takes the snap: asked only of a controlled body.)
+    if puppet.controlled && TandemNative.TakeSnap(puppet.player) {
+      TandemPuppetDriving.SnapPuppet(system, puppet);
+    }
+    if TandemPuppetRules.ArrivalDue(puppet.arrivalAt, system.Now()) {
+      puppet.arrivalAt = 0.0;
+      TandemVisibility.Show(system.GetGameInstance(), puppet.player, n"arrival", TandemPuppetDriving.ArrivalFade());
+      TandemNative.Log(s"player \(puppet.player): arrived, faded in");
+    }
+  }
+
+  // The movement controller could not bring the body where its player is
+  // (a ledge an NPC body does not climb, a move the engine refused): put it
+  // there. The controller faces it the right way; keep its heading.
+  public static func SnapPuppet(system: ref<TandemSystem>, puppet: ref<TandemPuppet>) -> Void {
+    let game = system.GetGameInstance();
+    let body = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as GameObject;
+    let position = TandemNative.RemotePosition(puppet.player);
+    if !IsDefined(body) || position.W == 0.0 || GameInstance.GetMountingFacility(game).IsMountedToAnything(puppet.id) {
+      return;
+    }
+    let angles = Quaternion.ToEulerAngles(body.GetWorldOrientation());
+    // From afar (a fast travel, a join's arrival, a respawn): out of sight
+    // for the jump, then in with the animation system's fade, the way the
+    // game's own phantoms appear (Scenes.reds Ghost; a V's body has no
+    // phantom component, so no effect of its own), never a pop.
+    let from = body.GetWorldPosition();
+    let jump = Vector4.Distance(from, position);
+    if jump > TandemPuppetDriving.ArrivalJump() && !TandemStory.SpectateWatching() {
+      TandemVisibility.Hide(game, puppet.player, n"arrival", 0.0);
+      puppet.arrivalAt = system.Now() + 0.4;
+      TandemNative.Log(s"player \(puppet.player): arriving from \(Cast<Int32>(jump)) m away: hidden for the jump");
+    }
+    GameInstance.GetTeleportationFacility(game).Teleport(body, position, angles);
+    puppet.snaps += 1;
+    if puppet.snaps <= 10 {
+      TandemNative.Log(s"player \(puppet.player): body teleported to its player (placement \(TandemNative.RemotePlacement(puppet.player)), \(puppet.snaps) so far)");
+    }
+  }
+
+  // A puppet's jump longer than this is an arrival (SnapPuppet), faded in
+  // over ArrivalFade seconds.
+  public static func ArrivalJump() -> Float {
+    return 25.0;
+  }
+
+  public static func ArrivalFade() -> Float {
+    return 0.8;
+  }
+}
