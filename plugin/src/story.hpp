@@ -169,6 +169,10 @@ public:
   // The V as loaded (its snapshot, to match the record's baseline).
   vrecord::Snapshot &VLoaded() { return m_vloaded; }
   vrecord::Gains &VGains() { return m_vgains; }
+  // The V as it stands on the trip home (read each round of the items'
+  // restore) and what is left to set of the record's items.
+  vrecord::Snapshot &VActual() { return m_vactual; }
+  vrecord::Fix &VFix() { return m_vfix; }
   // The host's world applied this session: the leave is the trip home.
   bool &HostWorldUsed() { return m_hostWorldUsed; }
   // Story gates (docs/architecture/story.md, "Story gates"), game thread:
@@ -228,6 +232,8 @@ private:
   bool m_vrecordPending{};
   vrecord::Snapshot m_vloaded;
   vrecord::Gains m_vgains;
+  vrecord::Snapshot m_vactual;
+  vrecord::Fix m_vfix;
   bool m_hostWorldUsed{};
   std::int32_t m_gatesSent{-1};
   std::map<proto::PlayerId, std::uint8_t> m_gates;

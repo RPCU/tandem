@@ -22,6 +22,13 @@ public class TandemVRecord {
   private let m_saved: Int32;
   private let m_asked: Bool;
   private let m_listening: Bool;
+  // The items' restore after the giving: its round (0 none), the next one's
+  // time.
+  private let m_fixRound: Int32;
+  private let m_fixAt: Float;
+  // The V now's unique items, their own state read a few a tick.
+  private let m_dataItems: array<wref<gameItemData>>;
+  private let m_dataNext: Int32;
 
   public func Start(game: GameInstance, story: ref<TandemStorySystem>) -> Void {
     this.m_game = game;
@@ -31,6 +38,9 @@ public class TandemVRecord {
     this.m_given = false;
     this.m_givenAt = 0.0;
     this.m_asked = false;
+    this.m_fixRound = 0;
+    ArrayClear(this.m_dataItems);
+    this.m_dataNext = 0;
     // A world was loaded: the host's world went with the old one; a record
     // not applied waits for its V (once this world plays).
     TandemWorldOverlay.HomeLoaded(this.Now());
@@ -122,21 +132,371 @@ public class TandemVRecord {
       default:
         break;
     }
-    // In the host's world: the record, every 5 s.
-    if guest && TandemWorldOverlay.Overlay() && now - this.m_lastWrite >= 5.0 {
-      this.m_lastWrite = now;
-      this.Snapshot(1);
-      TandemWorldOverlay.RecordWrite();
+    // Home: the record's items set back, a round a second.
+    if this.m_fixRound > 0 && now >= this.m_fixAt {
+      this.FixRound(now);
+    }
+    // In the host's world: the record, every 5 s; its unique items' own
+    // state, 24 a tick.
+    if guest && TandemWorldOverlay.Overlay() {
+      if now - this.m_lastWrite >= 5.0 {
+        this.m_lastWrite = now;
+        this.Snapshot(1);
+        TandemWorldOverlay.RecordWrite();
+      }
+      let read = 0;
+      let count = ArraySize(this.m_dataItems);
+      while this.m_dataNext < count && read < 24 {
+        let item = this.m_dataItems[this.m_dataNext];
+        if IsDefined(item) {
+          TandemVRecord.ReadData(1, item);
+        }
+        this.m_dataNext += 1;
+        read += 1;
+      }
     }
   }
 
-  // Our V's tier 1 into snapshot `which` (0 baseline, 1 now, 2 as loaded).
+  // The stats the game keeps on a unique item as saved modifiers (what its
+  // own scripts write: RPGManager's tiers, the crafting system's upgrades
+  // and levels, the loot's rolls), in the order they are set back: each
+  // input before what the item's curves derive from it (the loot level and
+  // roll before the quality, the upgrades before the tier and level).
+  public static func ItemStats() -> array<gamedataStatType> {
+    return [gamedataStatType.NPCWeaponDropRandomizer, gamedataStatType.LootLevel, gamedataStatType.RandomCurveInput, gamedataStatType.ScalingBlocked, gamedataStatType.IsItemCrafted, gamedataStatType.ItemPurchasedAtVendor, gamedataStatType.IconicCWFromTreasureChestLooted, gamedataStatType.MaxQualityWhenLooted, gamedataStatType.RollForPlusOnMaxQuality, gamedataStatType.RollForPlusBelowMaxQuality, gamedataStatType.ForceQualityHelper, gamedataStatType.WasItemUpgraded, gamedataStatType.Quality, gamedataStatType.IsItemPlus, gamedataStatType.Level, gamedataStatType.PowerLevel, gamedataStatType.ItemLevel];
+  }
+
+  // The equipment areas a player fills (weapons, clothes, cyberware,
+  // consumables, gadgets); the game's own (fists, the default handgun, the
+  // tattoo, the underwear, quest and wheel slots) are left to it.
+  // script logic: a table of the game's own enum (each case one area), no
+  // rule; core sees only the slots it lets through.
+  public static func KeptArea(area: gamedataEquipmentArea) -> Bool {
+    switch area {
+      case gamedataEquipmentArea.ArmsCW:
+      case gamedataEquipmentArea.CardiovascularSystemCW:
+      case gamedataEquipmentArea.Consumable:
+      case gamedataEquipmentArea.EyesCW:
+      case gamedataEquipmentArea.Face:
+      case gamedataEquipmentArea.FaceCW:
+      case gamedataEquipmentArea.Feet:
+      case gamedataEquipmentArea.FrontalCortexCW:
+      case gamedataEquipmentArea.Gadget:
+      case gamedataEquipmentArea.HandsCW:
+      case gamedataEquipmentArea.Head:
+      case gamedataEquipmentArea.ImmuneSystemCW:
+      case gamedataEquipmentArea.InnerChest:
+      case gamedataEquipmentArea.IntegumentarySystemCW:
+      case gamedataEquipmentArea.Legs:
+      case gamedataEquipmentArea.LegsCW:
+      case gamedataEquipmentArea.MusculoskeletalSystemCW:
+      case gamedataEquipmentArea.NervousSystemCW:
+      case gamedataEquipmentArea.OuterChest:
+      case gamedataEquipmentArea.Outfit:
+      case gamedataEquipmentArea.QuickSlot:
+      case gamedataEquipmentArea.SystemReplacementCW:
+      case gamedataEquipmentArea.Weapon:
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  // A unique item's own state into snapshot `which`: its stats, its parts.
+  public static func ReadData(which: Int32, item: wref<gameItemData>) -> Void {
+    let id = item.GetID();
+    let record = ItemID.GetTDBID(id);
+    let seed = ItemID.GetRngSeed(id);
+    TandemWorldOverlay.SnapItemData(which, record, seed);
+    let stats = TandemVRecord.ItemStats();
+    for stat in stats {
+      TandemWorldOverlay.SnapItemStat(which, record, seed, EnumInt(stat), item.GetStatValueByType(stat));
+    }
+    let slots: array<TweakDBID>;
+    item.GetUsedSlotsOnItem(slots);
+    for slot in slots {
+      if item.HasPartInSlot(slot) {
+        let part: InnerItemData; // assigned on every path
+        item.GetItemPart(part, slot);
+        let partId = InnerItemData.GetItemID(part);
+        if ItemID.IsValid(partId) {
+          TandemWorldOverlay.SnapItemPart(which, record, seed, slot, ItemID.GetTDBID(partId), ItemID.GetRngSeed(partId));
+        }
+      }
+    }
+  }
+
+  // The item our V holds by its record and seed (null: none).
+  private static func Find(items: array<wref<gameItemData>>, record: TweakDBID, seed: Uint32) -> wref<gameItemData> {
+    for item in items {
+      if IsDefined(item) {
+        let id = item.GetID();
+        if ItemID.GetTDBID(id) == record && ItemID.GetRngSeed(id) == seed {
+          return item;
+        }
+      }
+    }
+    return null;
+  }
+
+  // A request to one of the game's scriptable systems.
+  private func Queue(system: ref<ScriptableSystem>, request: ref<ScriptableSystemRequest>) -> Void {
+    if IsDefined(system) {
+      system.QueueRequest(request);
+    }
+  }
+
+  // One round of the items' restore (vrecord::Restore decides): our V read
+  // as it stands, then what is left set the game's own way. Once nothing
+  // is left (or after 5 rounds) the giving is done and the save may come.
+  // script logic: engine glue: each step of the fix core worked out, made
+  // through the game's own systems; the loops only find our items by id.
+  private func FixRound(now: Float) -> Void {
+    let player = GetPlayer(this.m_game);
+    if !IsDefined(player) {
+      this.FixDone(now, -1);
+      return;
+    }
+    this.Snapshot(3);
+    let left = TandemWorldOverlay.FixTake();
+    if left == 0 || this.m_fixRound > 5 {
+      this.FixDone(now, left);
+      return;
+    }
+    this.FixDevelopment(player);
+    let transactions = GameInstance.GetTransactionSystem(this.m_game);
+    let money = TandemWorldOverlay.FixMoney();
+    if money > 0 {
+      transactions.GiveItem(player, MarketSystem.Money(), money);
+    } else if money < 0 {
+      transactions.RemoveItem(player, MarketSystem.Money(), -money);
+    }
+    let items: array<wref<gameItemData>>;
+    transactions.GetItemList(player, items);
+    // Quantities: given by their id (record and seed), taken from ours.
+    let i = 0;
+    let count = TandemWorldOverlay.FixItemCount();
+    while i < count {
+      let record = TandemWorldOverlay.FixItemRecord(i);
+      let seed = TandemWorldOverlay.FixItemSeed(i);
+      let quantity = TandemWorldOverlay.FixItemQuantity(i);
+      if quantity > 0 {
+        // A stack's id is its record's (its seed the one FromTDBID gives);
+        // a unique item's carries its own seed.
+        let id = ItemID.FromTDBID(record);
+        if ItemID.GetRngSeed(id) != seed {
+          id = ItemID.CreateFromSeedWithOffset(record, seed, 0);
+        }
+        transactions.GiveItem(player, id, quantity);
+      } else {
+        let item = TandemVRecord.Find(items, record, seed);
+        if IsDefined(item) {
+          transactions.RemoveItem(player, item.GetID(), -quantity);
+        }
+      }
+      i += 1;
+    }
+    ArrayClear(items);
+    transactions.GetItemList(player, items);
+    // Parts: installed from our backpack, or the slot emptied (the item
+    // modification system's own requests).
+    let mods = GameInstance.GetScriptableSystemsContainer(this.m_game).Get(n"ItemModificationSystem");
+    i = 0;
+    count = TandemWorldOverlay.FixPartCount();
+    while i < count {
+      let base = TandemVRecord.Find(items, TandemWorldOverlay.FixPartItem(i), TandemWorldOverlay.FixPartItemSeed(i));
+      let partRecord = TandemWorldOverlay.FixPartRecord(i);
+      if IsDefined(base) {
+        if TDBID.IsValid(partRecord) {
+          let part = TandemVRecord.Find(items, partRecord, TandemWorldOverlay.FixPartSeed(i));
+          if IsDefined(part) {
+            let install = new InstallItemPart();
+            install.Set(player, base.GetID(), part.GetID(), TandemWorldOverlay.FixPartSlot(i));
+            this.Queue(mods, install);
+          }
+        } else {
+          let remove = new RemoveItemPart();
+          remove.Set(player, base.GetID(), TandemWorldOverlay.FixPartSlot(i));
+          this.Queue(mods, remove);
+        }
+      }
+      i += 1;
+    }
+    // Stats: a saved modifier makes each read as it did (the way the game's
+    // own scripts set an item's tier, upgrades and level).
+    let statsSystem = GameInstance.GetStatsSystem(this.m_game);
+    i = 0;
+    count = TandemWorldOverlay.FixStatCount();
+    while i < count {
+      let item = TandemVRecord.Find(items, TandemWorldOverlay.FixStatItem(i), TandemWorldOverlay.FixStatItemSeed(i));
+      if IsDefined(item) {
+        let statNumber = TandemWorldOverlay.FixStatType(i);
+        let stat = IntEnum<gamedataStatType>(statNumber);
+        let delta = TandemWorldOverlay.FixStatValue(i) - item.GetStatValueByType(stat);
+        if AbsF(delta) > 0.0001 {
+          statsSystem.AddSavedModifier(item.GetStatsObjectID(), RPGManager.CreateStatModifier(stat, gameStatModifierType.Additive, delta));
+        }
+      }
+      i += 1;
+    }
+    // The loadout: the equipment system's requests, slot by slot.
+    let equipment = EquipmentSystem.GetInstance(player);
+    i = 0;
+    count = TandemWorldOverlay.FixSlotCount();
+    while i < count {
+      let words = StrSplit(TandemWorldOverlay.FixSlotName(i), " ");
+      let record = TandemWorldOverlay.FixSlotRecord(i);
+      if ArraySize(words) == 2 {
+        let index = StringToInt(words[1]);
+        if TDBID.IsValid(record) {
+          let item = TandemVRecord.Find(items, record, TandemWorldOverlay.FixSlotSeed(i));
+          if IsDefined(item) {
+            let equip = new EquipRequest();
+            equip.owner = player;
+            equip.itemID = item.GetID();
+            equip.slotIndex = index;
+            equip.addToInventory = false;
+            this.Queue(equipment, equip);
+          }
+        } else {
+          let unequip = new UnequipRequest();
+          unequip.owner = player;
+          let area = StringToInt(words[0]);
+          unequip.areaType = IntEnum<gamedataEquipmentArea>(area);
+          unequip.slotIndex = index;
+          this.Queue(equipment, unequip);
+        }
+      }
+      i += 1;
+    }
+    // Crafting specs: the crafting system's own request.
+    let crafting = CraftingSystem.GetInstance(this.m_game);
+    i = 0;
+    count = TandemWorldOverlay.FixRecipeCount();
+    while i < count {
+      let learn = new AddRecipeRequest();
+      learn.owner = player;
+      learn.amount = 1;
+      learn.recipe = TandemWorldOverlay.FixRecipe(i);
+      this.Queue(crafting, learn);
+      i += 1;
+    }
+    TandemNative.Log(s"home: our V's gains, round \(this.m_fixRound): \(TandemWorldOverlay.FixCount(0)) XP kinds, \(TandemWorldOverlay.FixCount(1)) perks, \(TandemWorldOverlay.FixCount(2)) attributes, \(TandemWorldOverlay.FixCount(3)) point kinds, money \(TandemWorldOverlay.FixMoney()), \(TandemWorldOverlay.FixItemCount()) quantities, \(TandemWorldOverlay.FixPartCount()) parts, \(TandemWorldOverlay.FixStatCount()) stats, \(TandemWorldOverlay.FixSlotCount()) slots, \(TandemWorldOverlay.FixRecipeCount()) specs");
+    this.m_fixRound += 1;
+    this.m_fixAt = now + 1.0;
+  }
+
+  // What the development lacks, read back after the giving: XP (the
+  // development system's AddExperience), unspent points (as the game's
+  // rewards add them), then perks and attributes bought (its requests, after
+  // the XP's level-ups in its queue).
+  // script logic: engine glue: one game request per step core worked out;
+  // the loops only repeat a purchase per level or point.
+  private func FixDevelopment(player: ref<PlayerPuppet>) -> Void {
+    let dev = GameInstance.GetScriptableSystemsContainer(this.m_game).Get(n"PlayerDevelopmentSystem") as PlayerDevelopmentSystem;
+    if !IsDefined(dev) {
+      return;
+    }
+    let data = PlayerDevelopmentSystem.GetData(player);
+    if !IsDefined(data) {
+      return;
+    }
+    let i = 0;
+    let count = TandemWorldOverlay.FixCount(0);
+    while i < count {
+      let prof = StringToInt(TandemWorldOverlay.FixName(0, i));
+      let request = new AddExperience();
+      request.Set(player, TandemWorldOverlay.FixAmount(0, i), IntEnum<gamedataProficiencyType>(prof), false);
+      dev.QueueRequest(request);
+      i += 1;
+    }
+    i = 0;
+    count = TandemWorldOverlay.FixCount(3);
+    while i < count {
+      let name = TandemWorldOverlay.FixName(3, i);
+      let type = gamedataDevelopmentPointType.Primary;
+      if Equals(name, "Attribute") {
+        type = gamedataDevelopmentPointType.Attribute;
+      } else if Equals(name, "Espionage") {
+        type = gamedataDevelopmentPointType.Espionage;
+      }
+      data.AddDevelopmentPoints(TandemWorldOverlay.FixAmount(3, i), type);
+      i += 1;
+    }
+    i = 0;
+    count = TandemWorldOverlay.FixCount(2);
+    while i < count {
+      let number = StringToInt(TandemWorldOverlay.FixName(2, i));
+      let stat = IntEnum<gamedataStatType>(number);
+      let have = Cast<Int32>(data.GetAttributeValue(stat));
+      let points = TandemWorldOverlay.FixAmount(2, i);
+      while have < points {
+        let request = new BuyAttribute();
+        request.Set(player, stat);
+        dev.QueueRequest(request);
+        have += 1;
+      }
+      i += 1;
+    }
+    i = 0;
+    count = TandemWorldOverlay.FixCount(1);
+    while i < count {
+      let number = StringToInt(TandemWorldOverlay.FixName(1, i));
+      let perk = IntEnum<gamedataNewPerkType>(number);
+      let have = data.IsNewPerkBought(perk);
+      let level = TandemWorldOverlay.FixAmount(1, i);
+      while have < level {
+        let request = new BuyNewPerk();
+        request.Set(player, perk);
+        dev.QueueRequest(request);
+        have += 1;
+      }
+      i += 1;
+    }
+  }
+
+  // The items' restore is over: `left` steps not made (-1: no V).
+  private func FixDone(now: Float, left: Int32) -> Void {
+    if left == 0 {
+      TandemNative.Log(s"home: our V's gains and items are as the session left them (after \(this.m_fixRound - 1) round(s))");
+    } else if left < 0 {
+      TandemDegraded.Fallback("v record failed", "no V to give the items to");
+    } else {
+      TandemNative.Log(s"home: \(left) step(s) of the session's gains could not be made");
+      TandemDegraded.Fallback("v record failed", s"\(left) step(s) of the session's gains could not be made");
+    }
+    this.m_fixRound = 0;
+    this.m_given = true;
+    this.m_givenAt = now;
+  }
+
+  // Our V's tier 1 into snapshot `which` (0 baseline, 1 now, 2 as loaded,
+  // 3 on the trip home). Its unique items' own state: read whole for 0 and
+  // 3, a few a tick for 1 (Tick), not for 2 (the match never reads it);
+  // its specs and loadout: for all but 2.
+  // script logic: engine glue: reads of the game's systems passed to core
+  // as they are (vrecord::Snapshot); the tests are which reads a snapshot
+  // takes and whether a value exists to pass.
   private func Snapshot(which: Int32) -> Void {
     let player = GetPlayer(this.m_game);
     if !IsDefined(player) {
       return;
     }
     TandemWorldOverlay.SnapClear(which);
+    this.SnapshotDevelopment(which, player);
+    this.SnapshotItems(which, player);
+    if which == 1 {
+      // The ledger as it stands, given back with the rest.
+      TandemWorldOverlay.RecordLedgerClear();
+      let words = TandemStory.CarryWords();
+      for word in words {
+        TandemWorldOverlay.RecordLedger(s"\(Cast<Int64>(word / 4294967296ul)) \(Cast<Int64>(word % 4294967296ul))");
+      }
+    }
+  }
+
+  // Its XP, perks and attributes.
+  private func SnapshotDevelopment(which: Int32, player: ref<PlayerPuppet>) -> Void {
     let dev = PlayerDevelopmentSystem.GetInstance(player);
     let profs = [gamedataProficiencyType.Level, gamedataProficiencyType.StreetCred, gamedataProficiencyType.CoolSkill, gamedataProficiencyType.IntelligenceSkill, gamedataProficiencyType.ReflexesSkill, gamedataProficiencyType.StrengthSkill, gamedataProficiencyType.TechnicalAbilitySkill, gamedataProficiencyType.Espionage];
     for prof in profs {
@@ -157,35 +517,79 @@ public class TandemVRecord {
       for attribute in attributes {
         TandemWorldOverlay.SnapAttribute(which, IntToString(EnumInt(attribute.attributeName)), attribute.value);
       }
+      // By name: core counts a perk level's "Primary" point, an attribute's
+      // "Attribute" one.
+      TandemWorldOverlay.SnapPoints(which, "Primary", data.GetDevPoints(gamedataDevelopmentPointType.Primary));
+      TandemWorldOverlay.SnapPoints(which, "Attribute", data.GetDevPoints(gamedataDevelopmentPointType.Attribute));
+      TandemWorldOverlay.SnapPoints(which, "Espionage", data.GetDevPoints(gamedataDevelopmentPointType.Espionage));
     }
+  }
+
+  // Its money and items, their own state, its crafting specs and loadout.
+  // script logic: engine glue: reads passed to core as they are; the tests
+  // are which reads a snapshot takes and whether a value exists to pass.
+  private func SnapshotItems(which: Int32, player: ref<PlayerPuppet>) -> Void {
     let transactions = GameInstance.GetTransactionSystem(this.m_game);
     TandemWorldOverlay.SnapMoney(which, transactions.GetItemQuantity(player, MarketSystem.Money()));
     let items: array<wref<gameItemData>>;
     transactions.GetItemList(player, items);
     let money = MarketSystem.Money();
     let moneyRecord = ItemID.GetTDBID(money);
+    if which == 1 {
+      ArrayClear(this.m_dataItems);
+      this.m_dataNext = 0;
+    }
     for item in items {
       if IsDefined(item) {
         let id = item.GetID();
         let record = ItemID.GetTDBID(id);
         if record != moneyRecord {
           TandemWorldOverlay.SnapItem(which, record, ItemID.GetRngSeed(id), item.GetQuantity());
+          if Equals(ItemID.GetStructure(id), gamedataItemStructure.Unique) {
+            if which == 0 || which == 3 {
+              TandemVRecord.ReadData(which, item);
+            } else if which == 1 {
+              ArrayPush(this.m_dataItems, item);
+            }
+          }
         }
       }
     }
-    if which == 1 {
-      // The ledger as it stands, given back with the rest.
-      TandemWorldOverlay.RecordLedgerClear();
-      let words = TandemStory.CarryWords();
-      for word in words {
-        TandemWorldOverlay.RecordLedger(s"\(Cast<Int64>(word / 4294967296ul)) \(Cast<Int64>(word % 4294967296ul))");
+    if which != 2 {
+      let crafting = CraftingSystem.GetInstance(this.m_game);
+      let book = IsDefined(crafting) ? crafting.GetPlayerCraftBook() : null;
+      if IsDefined(book) {
+        let recipes = book.TandemKnownRecipes();
+        for recipe in recipes {
+          TandemWorldOverlay.SnapRecipe(which, recipe);
+        }
+      }
+      let system = EquipmentSystem.GetInstance(player);
+      let equipment = IsDefined(system) ? system.GetPlayerData(player) : null;
+      if IsDefined(equipment) {
+        let areas = equipment.TandemEquipAreas();
+        for area in areas {
+          if TandemVRecord.KeptArea(area.areaType) {
+            let slots = area.equipSlots;
+            let index = 0;
+            let size = ArraySize(slots);
+            while index < size {
+              let id = slots[index].itemID;
+              if ItemID.IsValid(id) {
+                TandemWorldOverlay.SnapSlot(which, s"\(EnumInt(area.areaType)) \(index)", ItemID.GetTDBID(id), ItemID.GetRngSeed(id));
+              }
+              index += 1;
+            }
+          }
+        }
       }
     }
   }
 
   // The record's gains, the game's own way: XP (its level-ups give their
-  // points), attributes and perks bought, money and items by their ids, the
-  // ledger. Requests are queued; the save waits a second (Tick).
+  // points), attributes and perks bought, money, the ledger; then the
+  // items, exactly (FixRound). Requests are queued; the save waits a second
+  // after the items' last round (Tick).
   // script logic: the game's own giving calls, one per gain vrecord::Diff
   // worked out in core; the loops only repeat a request per point or level.
   private func Give(now: Float) -> Void {
@@ -243,40 +647,8 @@ public class TandemVRecord {
     } else if money < 0 {
       transactions.RemoveItem(player, MarketSystem.Money(), -money);
     }
-    let items: array<wref<gameItemData>>;
-    transactions.GetItemList(player, items);
-    i = 0;
-    count = TandemWorldOverlay.GainItemCount();
-    let missing = 0;
-    while i < count {
-      let record = TandemWorldOverlay.GainItemRecord(i);
-      let seed = TandemWorldOverlay.GainItemSeed(i);
-      let quantity = TandemWorldOverlay.GainItemQuantity(i);
-      if quantity > 0 {
-        let id = seed == 0u ? ItemID.FromTDBID(record) : ItemID.CreateFromSeedWithOffset(record, seed, 0);
-        if !transactions.GiveItem(player, id, quantity) {
-          missing += 1;
-        }
-      } else if quantity < 0 {
-        let taken = false;
-        for item in items {
-          if IsDefined(item) {
-            let id = item.GetID();
-            if ItemID.GetTDBID(id) == record && ItemID.GetRngSeed(id) == seed {
-              taken = transactions.RemoveItem(player, id, -quantity);
-              break;
-            }
-          }
-        }
-        if !taken {
-          missing += 1;
-        }
-      }
-      i += 1;
-    }
-    if missing > 0 {
-      TandemDegraded.Fallback("v record failed", s"\(missing) item change(s) of the session could not be made");
-    }
+    // The items (their quantities, own state, parts, the loadout and the
+    // specs): round by round once the requests above are made (FixRound).
     // The ledger: what we did in co-op, as the session left it.
     let words: array<Uint64>;
     i = 0;
@@ -295,9 +667,11 @@ public class TandemVRecord {
       story.LedgerFromRecord(words);
     }
     TandemWorldOverlay.RecordApplied();
-    TandemNative.Log(s"home: our V's gains given: \(TandemWorldOverlay.GainXpCount()) XP kinds, \(TandemWorldOverlay.GainPerkCount()) perks, \(TandemWorldOverlay.GainAttributeCount()) attributes, money \(money), \(TandemWorldOverlay.GainItemCount()) item changes (\(missing) not made), \(count) ledger words");
-    this.m_given = true;
-    this.m_givenAt = now;
+    TandemNative.Log(s"home: our V's gains given: \(TandemWorldOverlay.GainXpCount()) XP kinds, \(TandemWorldOverlay.GainPerkCount()) perks, \(TandemWorldOverlay.GainAttributeCount()) attributes, money \(money), \(count) ledger words; the items next");
+    // The development requests are handled first (a perk can open a
+    // cyberware slot the loadout fills).
+    this.m_fixRound = 1;
+    this.m_fixAt = now + 0.5;
   }
 
   private func Save() -> Void {
@@ -321,4 +695,21 @@ public class TandemVRecord {
     }
     return false;
   }
+}
+
+// The crafting specs our V knows, hidden ones too (a spec is learnt once:
+// what the craft book keeps, persistent, read for the record).
+@addMethod(CraftBook)
+public final func TandemKnownRecipes() -> array<TweakDBID> {
+  let recipes: array<TweakDBID>;
+  for recipe in this.m_knownRecipes {
+    ArrayPush(recipes, recipe.targetItem);
+  }
+  return recipes;
+}
+
+// Every equipment area our V's loadout holds, its slots as they are.
+@addMethod(EquipmentSystemPlayerData)
+public final func TandemEquipAreas() -> array<SEquipArea> {
+  return this.m_equipment.equipAreas;
 }

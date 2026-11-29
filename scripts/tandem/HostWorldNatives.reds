@@ -47,11 +47,20 @@ public native class TandemWorldOverlay extends IScriptable {
   public static native func HomeStep() -> Int32
   // The leave is the trip home: the host's world applied this session.
   public static native func TripHome() -> Bool
-  // The V's record: `which` 0 its baseline, 1 the V now, 2 the V as loaded.
+  // The V's record: `which` 0 its baseline, 1 the V now, 2 the V as loaded,
+  // 3 the V on the trip home. SnapClear(1) keeps the items' own state (read
+  // a few items a tick, each from its SnapItemData).
   public static native func SnapClear(which: Int32) -> Void
   public static native func SnapXp(which: Int32, name: String, xp: Int32) -> Void
   public static native func SnapMoney(which: Int32, money: Int32) -> Void
   public static native func SnapItem(which: Int32, record: TweakDBID, seed: Uint32, quantity: Int32) -> Void
+  public static native func SnapItemData(which: Int32, record: TweakDBID, seed: Uint32) -> Void
+  public static native func SnapItemStat(which: Int32, record: TweakDBID, seed: Uint32, stat: Int32, value: Float) -> Void
+  public static native func SnapItemPart(which: Int32, record: TweakDBID, seed: Uint32, slot: TweakDBID, part: TweakDBID, partSeed: Uint32) -> Void
+  public static native func SnapPoints(which: Int32, type: String, unspent: Int32) -> Void
+  public static native func SnapRecipe(which: Int32, recipe: TweakDBID) -> Void
+  // `slot`: "AREA INDEX".
+  public static native func SnapSlot(which: Int32, slot: String, record: TweakDBID, seed: Uint32) -> Void
   public static native func SnapPerk(which: Int32, name: String, level: Int32) -> Void
   public static native func SnapAttribute(which: Int32, name: String, points: Int32) -> Void
   public static native func RecordBegin(session: Uint64) -> Void
@@ -71,10 +80,38 @@ public native class TandemWorldOverlay extends IScriptable {
   public static native func GainXpCount() -> Int32
   public static native func GainXpName(index: Int32) -> String
   public static native func GainXpAmount(index: Int32) -> Int32
-  public static native func GainItemCount() -> Int32
-  public static native func GainItemRecord(index: Int32) -> TweakDBID
-  public static native func GainItemSeed(index: Int32) -> Uint32
-  public static native func GainItemQuantity(index: Int32) -> Int32
+  // The items' restore, round by round: what is left to set of the record's
+  // items on the V as it stands (snapshot 3, read just before); answers how
+  // many steps. Then each list: quantities (+ give, - take), parts (none:
+  // emptied), stats (the value to read), specs, slots (none: emptied).
+  public static native func FixTake() -> Int32
+  // The development's lists (`list`: 0 XP to add, 1 perks' level to reach,
+  // 2 attributes' points to reach, 3 unspent points to add), the money.
+  public static native func FixCount(list: Int32) -> Int32
+  public static native func FixName(list: Int32, index: Int32) -> String
+  public static native func FixAmount(list: Int32, index: Int32) -> Int32
+  public static native func FixMoney() -> Int32
+  public static native func FixItemCount() -> Int32
+  public static native func FixItemRecord(index: Int32) -> TweakDBID
+  public static native func FixItemSeed(index: Int32) -> Uint32
+  public static native func FixItemQuantity(index: Int32) -> Int32
+  public static native func FixPartCount() -> Int32
+  public static native func FixPartItem(index: Int32) -> TweakDBID
+  public static native func FixPartItemSeed(index: Int32) -> Uint32
+  public static native func FixPartSlot(index: Int32) -> TweakDBID
+  public static native func FixPartRecord(index: Int32) -> TweakDBID
+  public static native func FixPartSeed(index: Int32) -> Uint32
+  public static native func FixStatCount() -> Int32
+  public static native func FixStatItem(index: Int32) -> TweakDBID
+  public static native func FixStatItemSeed(index: Int32) -> Uint32
+  public static native func FixStatType(index: Int32) -> Int32
+  public static native func FixStatValue(index: Int32) -> Float
+  public static native func FixRecipeCount() -> Int32
+  public static native func FixRecipe(index: Int32) -> TweakDBID
+  public static native func FixSlotCount() -> Int32
+  public static native func FixSlotName(index: Int32) -> String
+  public static native func FixSlotRecord(index: Int32) -> TweakDBID
+  public static native func FixSlotSeed(index: Int32) -> Uint32
   public static native func GainPerkCount() -> Int32
   public static native func GainPerkName(index: Int32) -> String
   public static native func GainPerkLevel(index: Int32) -> Int32

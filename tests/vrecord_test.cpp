@@ -91,6 +91,148 @@ TEST_CASE("v record: its file, written and read back; a cut one is none") {
   CHECK(Read(Write(record))->applied);
 }
 
+TEST_CASE("v record: an item's own state, written and read back exactly") {
+  Record record{.session = 1, .baseline = Base(), .now = Base()};
+  // Quality, an upgrade, a loot roll that needs every digit, a negative one.
+  record.now.data[{0xAAull, 7}] = {
+      .stats = {{1207, 0.123456789f}, {1, 3.0f}, {2, 1.5f}, {7, -10.0f}},
+      .parts = {{0x5C09E5Eull, {0x5C0BEull, 0x1234}}}};
+  record.now.data[{0xCCull, 1}] = {}; // a unique item with nothing of its own
+  const auto back = Read(Write(record));
+  REQUIRE(back.has_value());
+  CHECK(*back == record);
+  CHECK(back->now.data.at({0xAAull, 7}).stats[0].second == 0.123456789f); // the same float
+  // The order the stats are set back in is kept (inputs first).
+  CHECK(back->now.data.at({0xAAull, 7}).stats[1].first == 1);
+  // A record of the version before (no items' own state) is still read.
+  CHECK(Read("tandem-vrecord 1\nsession 1\napplied 0\nbase money 5\nend\n").has_value());
+  CHECK_FALSE(Read("tandem-vrecord 2\nnow stat aa 7 1 x\nend\n").has_value());
+  CHECK_FALSE(Read("tandem-vrecord 2\nnow part aa 7 1 2\nend\n").has_value());
+}
+
+TEST_CASE("v record: the items come back exactly, round by round") {
+  const ItemKey gun{0xAAull, 7}, scope{0x5C0BEull, 3}, rifle{0xDDull, 42}, mod{0x30Dull, 9};
+  const std::uint64_t scopeSlot = 0x51, modSlot = 0x52;
+  // At home: the gun as before the session (Rare, no scope, in slot 41 0),
+  // a scope loose in the backpack.
+  Snapshot home = Base();
+  home.items[scope] = 1;
+  home.data[gun] = {.stats = {{10, 1.0f}, {20, 2.0f}, {30, 0.0f}}};
+  home.loadout = {{"41 0", gun}, {"12 0", {0xEEull, 0}}};
+  // In the session: the gun upgraded (its tier and upgrades, in that order),
+  // the scope installed on it; a rifle looted, upgraded, a mod gained and
+  // installed on it; the rifle in slot 41 1, the face slot emptied; a spec.
+  Snapshot target = home;
+  target.items.erase(scope);
+  target.items[rifle] = 1;
+  target.data[gun] = {.stats = {{10, 1.0f}, {20, 3.0f}, {30, 1.0f}}, .parts = {{scopeSlot, scope}}};
+  target.data[rifle] = {.stats = {{10, 0.5f}, {20, 4.0f}}, .parts = {{modSlot, mod}}};
+  target.loadout = {{"41 0", gun}, {"41 1", rifle}};
+  target.recipes.insert(0x77);
+
+  // Round 1: what the V holds is set; the rifle and its mod are given.
+  auto fix = Restore(target, home);
+  CHECK(fix.items ==
+        std::map<ItemKey, std::int32_t>{{rifle, 1}}); // the scope: installed, not taken
+  CHECK(fix.parts == std::vector<Fix::Part>{{.item = gun, .slot = scopeSlot, .part = scope}});
+  CHECK(fix.stats == std::vector<Fix::Stat>{{.item = gun, .stat = 20, .value = 3.0f},
+                                            {.item = gun, .stat = 30, .value = 1.0f}});
+  CHECK(fix.recipes == std::vector<std::uint64_t>{0x77});
+  CHECK(fix.loadout ==
+        std::vector<Fix::Slot>{{.slot = "12 0", .item = {}}, {.slot = "41 1", .item = rifle}});
+  CHECK(fix.Size() == 7);
+
+  // Round 2, read back: the gun is done, the rifle came as the game made it
+  // (its default roll, no mod), its slot waits no more; its mod is given to
+  // be installed.
+  Snapshot after = target;
+  after.items[rifle] = 1;
+  after.data[rifle] = {.stats = {{10, 0.2f}, {20, 2.0f}}};
+  after.loadout = {{"41 0", gun}, {"41 1", rifle}};
+  fix = Restore(target, after);
+  CHECK(fix.items == std::map<ItemKey, std::int32_t>{{mod, 1}});
+  CHECK(fix.parts == std::vector<Fix::Part>{{.item = rifle, .slot = modSlot, .part = mod}});
+  CHECK(fix.stats == std::vector<Fix::Stat>{{.item = rifle, .stat = 10, .value = 0.5f},
+                                            {.item = rifle, .stat = 20, .value = 4.0f}});
+  CHECK(fix.recipes.empty());
+  CHECK(fix.loadout.empty());
+  // Round 3: all as the session left it.
+  CHECK(Restore(target, target).Empty());
+  // A value read back a hair off (the stats system's own sums) is the same.
+  after = target;
+  after.data[rifle].stats[0].second = 0.5f + 1e-5f;
+  CHECK(Restore(target, after).Empty());
+}
+
+TEST_CASE("v record: the development comes back exactly, never taken back") {
+  Snapshot home = Base();
+  home.points = {{"Primary", 1}, {"Attribute", 0}};
+  Snapshot target = home;
+  target.xp["Level"] += 9000; // two levels: their points spent on a perk
+  target.xp["StreetCred"] += 300;
+  target.xp["CoolSkill"] = 40; // first raised in the session
+  target.money += 1234;
+  target.perks["Body_Left_Milestone_1"] = 2;
+  target.perks["Cool_Right_Perk_1"] = 1;
+  target.attributes["Strength"] = 6;
+  target.points["Primary"] = 2; // one more unspent than at home
+  // Round 1, the V as loaded: everything given.
+  auto fix = Restore(target, home);
+  CHECK(fix.xp == std::map<std::string, std::int32_t>{
+                      {"CoolSkill", 40}, {"Level", 9000}, {"StreetCred", 300}});
+  CHECK(fix.money == 1234);
+  CHECK(fix.perks == std::map<std::string, std::int32_t>{{"Body_Left_Milestone_1", 2},
+                                                         {"Cool_Right_Perk_1", 1}});
+  CHECK(fix.attributes == std::map<std::string, std::int32_t>{{"Strength", 6}});
+  // The unspent point more, and what the purchases still to make cost (two
+  // perk levels, an attribute point): none of it paid by a level-up yet.
+  CHECK(fix.points == std::map<std::string, std::int32_t>{{"Attribute", 1}, {"Primary", 3}});
+  CHECK(fix.Size() == 9);
+  // Read back: one perk took, the points it lacked for the other are what
+  // is left to add; the rest is as the session left it.
+  Snapshot after = target;
+  after.perks.erase("Cool_Right_Perk_1");
+  after.points["Primary"] = 0;
+  fix = Restore(target, after);
+  CHECK(fix.xp.empty());
+  CHECK(fix.money == 0);
+  CHECK(fix.perks == std::map<std::string, std::int32_t>{{"Cool_Right_Perk_1", 1}});
+  CHECK(fix.points == std::map<std::string, std::int32_t>{{"Primary", 3}});
+  // Paid by the level-ups at home already: nothing added.
+  after.points["Primary"] = 3;
+  CHECK(Restore(target, after).points.empty());
+  // Never taken back: more XP, perks, points at home, or eddies spent.
+  after = target;
+  after.xp["Level"] += 5;
+  after.perks["Other"] = 1;
+  after.points["Primary"] = 9;
+  CHECK(Restore(target, after).Empty());
+  after.money += 50; // more eddies than the session left: taken
+  CHECK(Restore(target, after).money == -50);
+  // The file keeps the points.
+  Record record{.session = 2, .baseline = home, .now = target, .ledger = {}};
+  CHECK(Read(Write(record)) == record);
+}
+
+TEST_CASE("v record: a part taken off, an item sold, a slot not yet fillable") {
+  const ItemKey gun{0xAAull, 7}, scope{0x5C0BEull, 3};
+  Snapshot home = Base();
+  home.data[gun] = {.parts = {{0x51, scope}}};
+  Snapshot target = home;
+  target.data[gun].parts.clear(); // the scope taken off and sold
+  target.items.erase({0xBBull, 0});
+  target.loadout["41 2"] = {0x999ull, 1}; // an item the V does not hold (yet)
+  const auto fix = Restore(target, home);
+  CHECK(fix.parts == std::vector<Fix::Part>{{.item = gun, .slot = 0x51, .part = {}}});
+  CHECK(fix.items == std::map<ItemKey, std::int32_t>{{{0xBBull, 0}, -30}});
+  // Asked for, and left to its give: Restore never drops what is not done.
+  CHECK(fix.loadout == std::vector<Fix::Slot>{{.slot = "41 2", .item = {0x999ull, 1}}});
+  // The target's item gone from the V (taken in the session) has no state to set.
+  Snapshot sold = home;
+  sold.items.erase(gun);
+  CHECK(Restore(sold, home).parts.empty());
+}
+
 TEST_CASE("leave, home: no save of the host's world, our own save loaded at once") {
   Leave leave(LeaveMode::Home);
   LeaveInput in{.now = 0, .session = true};
