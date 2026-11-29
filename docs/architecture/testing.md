@@ -812,7 +812,9 @@ tangled with its reads and writes), 9% in thin adapters. The heaviest:
    went back to a switch), System's moves and saves (#219, `moves.hpp`,
    `progress::SavingLocked`; `System.reds` 684 to 634), a guest's saves tick
    by tick (`progress::ExitOwes`, `SavesIdle`, `NoticeOf`, `CheckpointDue`;
-   `Saves.reds` 78 to 65). Props
+   `Saves.reds` 78 to 65), Npcs.reds' Share, Check, Follow and FollowSeat
+   split into reads and acts under the bars, their rules already core's
+   (`Npcs.reds` 343 to 342). Props
    had none left worth a native: their one rule, who simulates, was
    already core's (`TandemArea.Owns`).
 2. **Golden traces** (next): short excerpts of real sessions' wires
@@ -842,7 +844,7 @@ redscript-vm (`nix/redscript-vm.nix`: jekky's interpreter, MIT, at
 bf53798, with `nix/redscript-vm.patch`) loads it (279,877 definitions,
 0.7 s), compiles `tests/scripts` over it and runs each `TandemVmTest*`
 class's static `Test*` functions, a fresh VM each (40 ms): `PASS`/`FAIL`
-lines, `ok: N passed, M failed`, exit 1 on a failure. 80 tests:
+lines, `ok: N passed, M failed`, exit 1 on a failure. 90 tests:
 `Tests.reds` (the VM's semantics, defaults, value types, the scene, its
 systems, things, input and attitudes), `Bosses.reds` (Owner, Take/Wear,
 Spots' fallback, Sample's bar and hits, the bar ended on a boss's death
@@ -856,6 +858,10 @@ actions by the session, Back's page and cursor, the status line's words),
 `Poses.reds` (a workspot played or hidden, idle and
 unread, the host's first-person pose), `Npcs.reds` (a hand-over: blind,
 refused or pinned, given with its place, pools, hostility and effects),
+`NpcShare.reds` (Npcs.reds' Share: an NPC announced, its health and
+poise said again on their steps, dead once then gone, a guest's kill,
+knocked out, held back under a cover; Check: an orphan removed, a missing
+one spawned; Follow: one proxy per spawn, its owner's health),
 `Revive.reds` (what our V's death becomes: down, out, the session lost,
 not ours; the notice and the vitals said), `Races.reds` (the standings'
 order and pace, the rewards paid to joiners ahead of every NPC racer),
@@ -897,7 +903,9 @@ the pure ones answer as core does.
 - **The scene** (`tests/scripts/World.reds`, the VM's `world.rs`):
   `VmScene.Reset()` registers fake systems (`VmStatusEffects`,
   `VmStatPools`, a `ScriptableSystemsContainer`, a `PlayerSystem`);
-  `VmScene.Npc`/`Player` place entities (`TandemVmPlace`: what
+  `VmScene.Npc`/`Player` place entities (an NPC with its character
+  record, `VmScene.Character`; `GetNPCsAroundObject` finds the placed NPCs
+  in range; `VmSetKiller` its killer) (`TandemVmPlace`: what
   `FindEntityByID`, `GetEntityID`, `GetWorldPosition`/`Orientation`/
   `Forward`… answer), `VmScene.Record` a status effect record.
   `TandemVmSet(key, obj)` names an object for the game's natives:

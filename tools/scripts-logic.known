@@ -102,10 +102,6 @@ NpcAnims.reds TandemNpcAnims.Sample
 NpcAnims.reds TandemNpcAnims.SpotDue
 NpcAnims.reds TandemSpot.Step
 NpcVoices.reds TandemNpcVoices.Tick
-Npcs.reds TandemNpcs.Check
-Npcs.reds TandemNpcs.Follow
-Npcs.reds TandemNpcs.FollowSeat
-Npcs.reds TandemNpcs.Share
 Objects.reds TandemObjectSync.Break
 Objects.reds TandemObjectSync.Ours
 Objects.reds TandemObjectSync.Update
