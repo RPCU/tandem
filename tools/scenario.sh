@@ -1101,7 +1101,7 @@ boss_fight() {
   pshot "$name-dead-partner"
   cmd god off
   pcmd god off
-  reject_partner 'boss state'
+  reject_partner 'degraded: fallback boss state'
   reject 'watchdog: game thread silent'
   reject_partner 'watchdog: game thread silent'
 }
