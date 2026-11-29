@@ -205,7 +205,7 @@ public class TandemText {
       "Interact-HostOnly", "Interact-Taken", "Interact-TooFar",
       "Interact-Missing", "Interact-Busy", "Trade-NotNow", "Phone-Unreachable", "Turrets-Busy",
       "Saves-Offer", "Saves-OfferAlone", "Session-HostFailed", "Session-JoinGaveUp",
-      "Turrets-BusyCamera", "Remote-CarBusy", "Remote-CarTheirs"
+      "Turrets-BusyCamera", "Remote-CarBusy", "Remote-CarTheirs", "HostWorld-Held", "HostWorld-SaveNow"
     ];
     if ArrayContains(asks, key) {
       return 2;
@@ -439,6 +439,10 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-quest-signals-dropped", "part of your paused story was lost: load your last save after leaving");
     this.Text("Tandem-Degraded-Id-no-room", "no room left for another body or animation");
     this.Text("Tandem-Degraded-Id-puppet-not-driven", "a player's body could not be moved");
+    this.Text("Tandem-Degraded-Id-host-world", "the host's world on yours (you see your own story's areas and people)");
+    this.Text("Tandem-Degraded-Id-host-entry", "one of the host's story people or crowds is not set in your world");
+    this.Text("Tandem-Degraded-Id-v-record-held", "your V's co-op gains wait for the save you joined from");
+    this.Text("Tandem-Degraded-Id-v-record-failed", "some of your V's co-op gains were not given back, or not saved");
     this.Text("Tandem-Degraded-Id-activity-not-marked", "an NCPD activity on your map shows your own state, not the host's");
     this.Text("Tandem-Degraded-Id-activity-untracked", "an NCPD activity you tracked was not tracked again: track it from the map");
     this.Text("Tandem-Degraded-Id-prop-not-held", "an object another player moved could not be moved here");
@@ -863,6 +867,11 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Menu-RecentJoinable", "{1} (online: join)");
     this.Text("Tandem-Menu-RecentOnline", "{1} (online, not open to you)");
     this.Text("Tandem-Menu-RecentOffline", "{1} (offline)");
+    this.Text("Tandem-HostWorld-JoinSaving", "Co-op: saving your own world before you join...");
+    this.Text("Tandem-HostWorld-In", "You are in the host's world: its open areas and its story's people. Your own save is untouched");
+    this.Text("Tandem-HostWorld-Home", "Back in your own world. Your V keeps what it earned in co-op: saved");
+    this.Text("Tandem-HostWorld-Held", "Your V's co-op gains wait for the save you joined from: load it to get them");
+    this.Text("Tandem-HostWorld-SaveNow", "Your V's co-op gains are given but not saved yet: save now to keep them");
     this.Text("Tandem-Saves-Offer", "Back in your own world. Your V keeps all it earned in {1}'s game: save to keep it for good");
     this.Text("Tandem-Saves-OfferAlone", "Back in your own world. Your V keeps all it earned in co-op: save to keep it for good");
     this.Text("Tandem-Saves-OfferHint", "Save your V");
@@ -1034,6 +1043,10 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-quest-signals-dropped", "une partie de votre histoire en pause a été perdue : chargez votre dernière sauvegarde en quittant");
     this.Text("Tandem-Degraded-Id-no-room", "plus de place pour un autre corps ou une autre animation");
     this.Text("Tandem-Degraded-Id-puppet-not-driven", "le corps d'un joueur n'a pas pu être déplacé");
+    this.Text("Tandem-Degraded-Id-host-world", "le monde de l'hôte sur le vôtre (vous voyez les zones et les personnages de votre propre histoire)");
+    this.Text("Tandem-Degraded-Id-host-entry", "un personnage ou une foule de l'histoire de l'hôte n'est pas placé dans votre monde");
+    this.Text("Tandem-Degraded-Id-v-record-held", "les gains de coop de votre V attendent la sauvegarde d'où vous avez rejoint");
+    this.Text("Tandem-Degraded-Id-v-record-failed", "une partie des gains de coop de votre V n'a pas été rendue, ou pas sauvegardée");
     this.Text("Tandem-Degraded-Id-activity-not-marked", "une activité du NCPD sur votre carte montre votre propre état, pas celui de l'hôte");
     this.Text("Tandem-Degraded-Id-activity-untracked", "une activité du NCPD que vous suiviez n'est plus suivie : suivez-la depuis la carte");
     this.Text("Tandem-Degraded-Id-prop-not-held", "un objet qu'un autre joueur a déplacé n'a pas pu l'être ici");
@@ -1444,6 +1457,11 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Menu-RecentJoinable", "{1} (en ligne : rejoindre)");
     this.Text("Tandem-Menu-RecentOnline", "{1} (en ligne, pas ouvert pour vous)");
     this.Text("Tandem-Menu-RecentOffline", "{1} (hors ligne)");
+    this.Text("Tandem-HostWorld-JoinSaving", "Coop : sauvegarde de votre propre monde avant de rejoindre...");
+    this.Text("Tandem-HostWorld-In", "Vous êtes dans le monde de l'hôte : ses zones ouvertes et les personnages de son histoire. Votre sauvegarde reste intacte");
+    this.Text("Tandem-HostWorld-Home", "De retour dans votre monde. Votre V garde ce qu'il a gagné en coop : sauvegardé");
+    this.Text("Tandem-HostWorld-Held", "Les gains de coop de votre V attendent la sauvegarde d'où vous avez rejoint : chargez-la pour les obtenir");
+    this.Text("Tandem-HostWorld-SaveNow", "Les gains de coop de votre V sont donnés mais pas encore sauvegardés : sauvegardez pour les garder");
     this.Text("Tandem-Saves-Offer", "De retour dans votre monde. Votre V garde tout ce qu'il a gagné dans la partie de {1} : sauvegardez pour le garder pour de bon");
     this.Text("Tandem-Saves-OfferAlone", "De retour dans votre monde. Votre V garde tout ce qu'il a gagné en coop : sauvegardez pour le garder pour de bon");
     this.Text("Tandem-Saves-OfferHint", "Sauvegarder votre V");

@@ -23,6 +23,7 @@ add_library(tandem SHARED
   src/recording.cpp
   src/story.cpp
   src/story_natives.cpp
+  src/hostworld_natives.cpp
   src/elsewhere_natives.cpp
   src/presence.cpp
   src/presence_natives.cpp

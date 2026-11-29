@@ -116,6 +116,10 @@ TEST_CASE("leave, home: no save of the host's world, our own save loaded at once
   exit.Tick({.now = 0, .session = true});
   CHECK(exit.Tick({.now = 1, .session = false, .save = true}) == LeaveAction::Saved);
   CHECK(exit.Locked());
+  // A checkpoint's join again: a session, and its own leave later.
+  CHECK(exit.Tick({.now = 2, .session = true}) == LeaveAction::None);
+  CHECK(exit.Step() == LeaveStep::Session);
+  CHECK(exit.Tick({.now = 3, .session = false}) == LeaveAction::Load);
 }
 
 TEST_CASE("home: the join's save comes before the host's world") {

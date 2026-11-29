@@ -747,6 +747,9 @@ public class TandemSystem extends ScriptableSystem {
   // of the session it was in).
   // Once in, our V goes beside the host, no prompt (Travel.reds Arrive).
   public func CoopJoin(address: String) -> Bool {
+    if this.SaveBeforeJoin(1, address) {
+      return true;
+    }
     if TandemCoop.IsCode(address) {
       this.EndSession(true);
       if !TandemNative.JoinByCode(address) {
@@ -770,6 +773,9 @@ public class TandemSystem extends ScriptableSystem {
   // A recent host joined by its host ID through the relay, now, no code
   // (Coop.reds: its Join list says it is joinable). False: no relay.
   public func CoopJoinHost(id: String) -> Bool {
+    if this.SaveBeforeJoin(2, id) {
+      return true;
+    }
     this.EndSession(true);
     if !TandemNative.JoinByHost(id) {
       return false;
@@ -777,6 +783,36 @@ public class TandemSystem extends ScriptableSystem {
     TandemNative.ChooseArrival();
     this.BeginSession();
     return this.m_inGame;
+  }
+
+  // A join from in game with the host's world on: our own world is saved
+  // first (progression.md, "The trip home"), the join follows the game's
+  // word (JoinAfterSave). True: held for that save.
+  private let m_joinSaved: Bool;
+  private func SaveBeforeJoin(kind: Int32, target: String) -> Bool {
+    if this.m_joinSaved {
+      this.m_joinSaved = false;
+      return false;
+    }
+    let story = GameInstance.GetScriptableSystemsContainer(this.GetGameInstance()).Get(n"TandemStorySystem") as TandemStorySystem;
+    if !IsDefined(story) {
+      return false;
+    }
+    let world = story.HostWorld();
+    return IsDefined(world) && world.SaveThenJoin(kind, target);
+  }
+
+  // The save before a join is written (or not): the join now. Without it
+  // the host's world does not apply this session (VRecord.reds).
+  public func JoinAfterSave(kind: Int32, target: String, saved: Bool) -> Void {
+    TandemNative.Log(s"host world: our own world \(saved ? "is saved" : "could not be saved"): joining now");
+    this.m_joinSaved = true;
+    if kind == 2 {
+      this.CoopJoinHost(target);
+    } else {
+      this.CoopJoin(target);
+    }
+    this.m_joinSaved = false;
   }
 
   // Join by address's answer (Coop.reds): joined now, directly, and saved

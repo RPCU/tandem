@@ -852,15 +852,14 @@ the engine's way and the game does the rest:
 4. **Quest prefabs** stay grouped only ("Quest prefabs"): an interior
    streams in with the host's quest spawns, which only the host runs.
 5. **World nodes and variants**: not mirrored (no read of
-   `questWorldStateSystem`); the state `host world nodes` says so. Most
-   of what a player meets (the roadblocks, the metro's blockades,
-   Dogtown) is the open world's, reached through the facts.
+   `questWorldStateSystem`), a known limit rather than a fallback taken at
+   run time. Most of what a player meets (the roadblocks, the metro's
+   blockades, Dogtown) is the open world's, reached through the facts.
 
 **Gates** (`StoryGates`, above): with the overlay on, a guest's
 lockdown and Dogtown's gate are the host's, so the gate notices and the
-"ride in NAME's car" path are the fallback: they speak only while the
-overlay is off (`host_world = off`, Codeware missing, the catalogue
-differs).
+"ride in NAME's car" path are the fallback: neither game says them while
+`host_world` is on; with it off they are said as before.
 
 ### Going home (`progression.md`, "The trip home")
 
@@ -871,28 +870,31 @@ complete. Instead the guest's world is never saved in the session, and
 every way out loads its own save:
 
 - **at the join**: one save of the guest's own world before anything of
-  the host's is applied (skipped when the world was loaded for this
-  join); the baseline of its V is read then (`vrecord::Snapshot`);
+  the host's is applied: a join from in game saves first and joins on the
+  game's word (`TandemHostWorld.SaveThenJoin`); a world loaded for this
+  join (the co-op menu's) is its own save already; a test game (`saves =
+off`) never saves, its disk is its own world. The baseline of its V is
+  read once the host's world may apply (`vrecord::Snapshot`);
 - **in the session**: no save (the three locks); the V's record
   (`vrecord`: XP per proficiency, money, items gained and lost, perks and
-  attributes bought, recipes learnt, the ledger's new entries) is written
-  to `vrecord.txt` beside `tandem.ini` every 30 s and at once on a reward;
+  attributes bought, the ledger) is written to `vrecord.txt` beside
+  `tandem.ini` every 5 s, and by the leave itself;
 - **any way out**: the record written, then `LoadLastCheckpoint` (the
   join's save); once the world plays, the record's gains are given to the
   V the game's own way (`AddExperience`, items given or taken by their
-  ids, `BuyNewPerk`, `BuyAttribute`, `AddRecipe`), read back, then one
+  record and seed, `BuyNewPerk`, `BuyAttribute`, the ledger), then one
   quick save. Exiting the game writes the record and exits: it is applied
-  at the next load of that V. A crash leaves the last record (at most 30 s
+  at the next load of that V. A crash leaves the last record (at most 5 s
   old): applied the same way;
 - the record is applied only to the V it was taken from (its baseline
   must match the loaded V); else it waits, said (`v record held`).
 
 **Why a crash cannot touch the save**: in a session the guest never saves
-(three locks, `progress::Leave`; checked by `tests/progress_test.cpp`);
-the disk holds the join's save, its own world. The overlay lives in the
-running game only. The scenario `hostworld-crash` kills the guest's game
-mid-session and compares the save it loads with the facts and entries
-written down before the join.
+(three locks, `progress::Leave`; its Home mode never saves and stays
+locked until a world loads, `tests/vrecord_test.cpp`); the disk holds the
+join's save, its own world. The overlay lives in the running game only.
+The scenario `hostworld-crash` kills the guest's game mid-session and
+reads, after the restart, the facts it wrote down before the join.
 
 ### What is not overlaid, and why
 
@@ -907,34 +909,40 @@ written down before the join.
 - **Fired open-world phases** do their own things in the guest's game: a
   fixer's call, a street story's start. They are the guest's world
   reacting to the host's state; the load at the leave drops them.
-- **Items changed in place** (an upgraded or modded item the V had
-  before the session) come home as they were (`v record changed`); the
-  loadout is equipped again from the record, else `v record loadout`.
+- **What the record does not carry yet** (known limits): an item is
+  given back by its record and seed, so the game rolls it again (its
+  quality may differ, its mods are not on it); an item the V had before
+  and upgraded or modded in the session comes home as it was; the loadout
+  is not equipped again (what was worn before is, from the save; a new item
+  comes home in the backpack); crafting specs learnt in the session are not
+  carried (the craft book's list is not readable from scripts).
 
 ### Safety
 
 - `tandem.ini` `host_world = on|off` (on): off, the guest keeps its own
-  world and the old leave steps (`leave`, `progression.md`).
-- Degradation ids (`degradations.md`): `host world` (state: no overlay:
-  switched off, Codeware's world state system missing, the catalogue
-  differs), `host world nodes` (state: nodes and variants not mirrored),
-  `host entry` (fallback: an entry that did not take), `v record held`,
-  `v record changed`, `v record loadout`, `v record failed` (fallbacks of
-  the trip home).
+  world and the old leave steps (`leave`, `progression.md`). The test
+  roles (`tools/game.sh role`) set it off, so every other scenario keeps
+  its guest in its own world; the `hostworld-*` scenarios turn it on.
+- Degradation ids (`degradations.md`): `host world` (state: no save of
+  our own world before the join, or it failed), `host entry` (fallback: an
+  entry that did not take), `v record held`, `v record failed` (fallbacks
+  of the trip home). A catalogue of another build is logged and applies
+  nothing.
 - Tests: `tests/hostworld_test.cpp` (the catalogue's classification, the
-  host's sets, the guest's apply plan, both messages over loopback, a late
-  joiner, a resync), `tests/vrecord_test.cpp` (the record, its file, the
-  gains, the baseline match), `tests/progress_test.cpp` (the trip home's
-  steps); VM glue `tests/scripts/HostWorldTick.reds`; referee
+  host's reader, the guest's overlay, the record, the message over
+  loopback, a late joiner), `tests/vrecord_test.cpp` (the record, its
+  file, the gains, the baseline match, the leave's Home mode, both ends of
+  the trip home); VM glue `tests/scripts/HostWorld.reds`; referee
   (`HostWorld` is the host's word, its indices in the catalogue).
-- Scenarios (pair, `tools/scenarios/hostworld-*.sh`): `hostworld-gates`
-  (an early guest joins a later host: its `watson_prolog_lock` and
-  Dogtown facts read the host's, a roadblock variant's area passable, a
-  story NPC the host's story moved stands where the host's does, a
-  screenshot of each screen), `hostworld-leave` (after the leave every
-  catalogue fact and entry is as the snapshot taken before the join, the V
-  kept its session XP and money), `hostworld-crash` (killed mid-session:
-  the save loads as it was before the join, and the record is applied).
+- Scenarios (`tools/scenarios/hostworld-*.sh`; not yet run in game):
+  `hostworld-gates` (two games: the guest's gates' facts read the host's,
+  a screenshot of each screen, the guest home by its own save on
+  leaving), `hostworld-leave` (the mock host's world the other way round
+  from ours: set, then after the host goes our own save loads and each
+  fact reads as before the join), `hostworld-crash` (killed mid-session:
+  the save loads as before the join, the record waiting on disk given).
+  Not checked by a scenario yet: a story NPC's place (no catalogue entry
+  is known to differ between two test saves).
 
 ## Open problems
 

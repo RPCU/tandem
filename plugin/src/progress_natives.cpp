@@ -11,6 +11,7 @@
 #include "combat.hpp"
 #include "log.hpp"
 #include "runtime.hpp"
+#include "story.hpp"
 
 #include "tandem/progress.hpp"
 #include "tandem/scaling.hpp"
@@ -29,6 +30,8 @@
 #include <vector>
 
 namespace tandem::plugin {
+bool WriteVRecordFile(); // hostworld_natives.cpp
+
 namespace {
 // A guest's way out of a session (tandem/progress.hpp). One per process:
 // the script that drives it lives and dies with each loaded world and
@@ -302,7 +305,10 @@ struct TandemProgress : Red::IScriptable {
   static std::int32_t LeaveTick(float now, bool session, bool chosen, std::int32_t left,
                                 bool blocked, std::int32_t saved, bool save) {
     auto &leave = TheLeave();
-    leave.SetMode(Runtime::Get().config.leave);
+    // The host's world applied this session: home by our own save, never a
+    // save of this world (progression.md, "The trip home").
+    const bool home = Story::Get().HostWorldUsed();
+    leave.SetMode(home ? progress::LeaveMode::Home : Runtime::Get().config.leave);
     const auto before = leave.Step();
     const auto action = leave.Tick({.now = now,
                                     .session = session,
@@ -311,6 +317,15 @@ struct TandemProgress : Red::IScriptable {
                                     .left = static_cast<std::uint32_t>(left),
                                     .blocked = blocked,
                                     .saved = static_cast<std::int8_t>(std::clamp(saved, -1, 1))});
+    // Home: the V's record on disk before our save loads or the game exits.
+    if (home && (action == progress::LeaveAction::Load || action == progress::LeaveAction::Saved)) {
+      if (WriteVRecordFile())
+        log::Info("home: our V's record written; {}", action == progress::LeaveAction::Load
+                                                          ? "loading our own save"
+                                                          : "given at the next load of this V");
+      else
+        log::Warn("home: our V's record could not be written beside tandem.ini");
+    }
     if (leave.Step() != before)
       log::Info("save: leave {} -> {} ({}{}{})", progress::NameOf(before),
                 progress::NameOf(leave.Step()), progress::NameOf(leave.Mode()),

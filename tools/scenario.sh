@@ -1211,6 +1211,35 @@ pquery() {
   done
   fail "no answer to the partner's 'test query $_asked' within 10 s"
 }
+# world_fact VAR NAME [partner]: one fact of the host's world's catalogue as
+# that game has it now (story.md, "The host's world": `story world fact`).
+world_fact() {
+  local _var=$1 _name=$2 _who=${3:-ours} _from _line _start=$SECONDS
+  if [ "$_who" = partner ]; then
+    psynced
+    _from=$(psince | grep -c "world: fact $_name = " || true)
+    pcmd story world fact "$_name"
+  else
+    synced
+    _from=$(since | grep -c "world: fact $_name = " || true)
+    cmd story world fact "$_name"
+  fi
+  while ((SECONDS - _start < 10)); do
+    if [ "$_who" = partner ]; then
+      _line=$(psince | grep "world: fact $_name = " | sed -n "$((_from + 1))p" || true)
+    else
+      _line=$(since | grep "world: fact $_name = " | sed -n "$((_from + 1))p" || true)
+    fi
+    if [ -n "$_line" ]; then
+      _line=${_line%$'\r'}
+      printf -v "$_var" '%s' "${_line##* = }"
+      echo "  $_who fact $_name: ${!_var}"
+      return 0
+    fi
+    if [ "$_who" = partner ]; then nap "$pdir/$pmark_file"; else nap "$dir/$mark_file"; fi
+  done
+  fail "no answer to 'story world fact $_name' ($_who) within 10 s"
+}
 # npcs_near VAR ours|partner "X Y Z" R: the shared NPCs (ours and proxies,
 # alive, as `npc list` has them) within R m of a place on that game, as
 # "COUNT MEAN" (their number and mean distance in m; "0 0": none). A

@@ -4,14 +4,17 @@
 // (scripts/tandem/Story.reds through plugin/src/story_natives.cpp). Kept
 // apart from Runtime: the story has its own messages and its own script.
 
+#include "tandem/hostworld.hpp"
 #include "tandem/interact.hpp"
 #include "tandem/listen.hpp"
 #include "tandem/moments.hpp"
 #include "tandem/openworld.hpp"
 #include "tandem/prefabs.hpp"
+#include "tandem/progress.hpp"
 #include "tandem/protocol.hpp"
 #include "tandem/scene.hpp"
 #include "tandem/story.hpp"
+#include "tandem/vrecord.hpp"
 
 #include <array>
 #include <atomic>
@@ -153,6 +156,21 @@ public:
   bool &OpenWorldSaid() { return m_openWorldSaid; }
   openworld::Mirror &OpenWorld() { return m_openWorld; }
   std::vector<std::uint32_t> &OpenWorldAdded() { return m_openWorldAdded; }
+  // The host's world (docs/architecture/story.md, "The host's world"), game
+  // thread. Host: what our game read of it. Guest: the host's, and what we
+  // noted of our own. Both ends of the trip home and the V's record
+  // (progression.md, "The trip home"), kept across loads (one process).
+  hostworld::Reader &HostReader() { return m_hostReader; }
+  hostworld::Overlay &HostOverlay() { return m_hostOverlay; }
+  progress::Home &Home() { return m_home; }
+  vrecord::Record &VRecord() { return m_vrecord; }
+  // A record not applied is on disk (read at a load, or written in a session).
+  bool &VRecordPending() { return m_vrecordPending; }
+  // The V as loaded (its snapshot, to match the record's baseline).
+  vrecord::Snapshot &VLoaded() { return m_vloaded; }
+  vrecord::Gains &VGains() { return m_vgains; }
+  // The host's world applied this session: the leave is the trip home.
+  bool &HostWorldUsed() { return m_hostWorldUsed; }
   // Story gates (docs/architecture/story.md, "Story gates"), game thread:
   // ours as last sent (-1: never), every other player's as heard, and the
   // guest's watch on the host's barriers.
@@ -203,6 +221,14 @@ private:
   bool m_openWorldSaid{};
   openworld::Mirror m_openWorld;
   std::vector<std::uint32_t> m_openWorldAdded;
+  hostworld::Reader m_hostReader;
+  hostworld::Overlay m_hostOverlay;
+  progress::Home m_home;
+  vrecord::Record m_vrecord;
+  bool m_vrecordPending{};
+  vrecord::Snapshot m_vloaded;
+  vrecord::Gains m_vgains;
+  bool m_hostWorldUsed{};
   std::int32_t m_gatesSent{-1};
   std::map<proto::PlayerId, std::uint8_t> m_gates;
   gates::Watcher m_gateWatcher;

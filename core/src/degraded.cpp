@@ -45,6 +45,9 @@ constexpr Info kCatalogue[] = {
      "it"},
     {"activity marks", Degraded, State,
      "a grouped guest's map shows its own NCPD activities, not the host's world's"},
+    {"host world", Degraded, State,
+     "a guest's world is its own story's, not the host's: its gates, areas and story people "
+     "(the Watson and Dogtown gates are then crossed in the host's car)"},
     {"pose data", Degraded, State,
      "workspots and scenes are not read for the rig of their animations: a puppet in a workspot "
      "or a first-person cinematic is hidden"},
@@ -127,6 +130,13 @@ constexpr Info kCatalogue[] = {
      "a partner's summoned car has no copy here: it appears when they get in"},
     {"activity not marked", Degraded, Fallback,
      "one NCPD activity's map pin would not take the host's state: it shows our own"},
+    {"host entry", Degraded, Fallback,
+     "one of the host's story community entries is not set in a guest's world: its people stand "
+     "as the guest's own story has them"},
+    {"v record held", Degraded, Fallback,
+     "a guest's co-op gains wait on disk: the V loaded is not the one they were taken from"},
+    {"v record failed", Degraded, Fallback,
+     "some of a guest's co-op gains were not given back after the trip home, or not saved"},
     {"activity untracked", Degraded, Fallback,
      "an NCPD activity the player tracked, shown done during the session, is not tracked again"},
     {"prop not held", Degraded, Fallback,

@@ -211,7 +211,9 @@ public class TandemStoryWorld {
       return;
     }
     this.Note(host);
-    if !grouped {
+    // The host's world on ours (HostWorld.reds): its gates are ours, open
+    // where the host's are; the ride along is the fallback without it.
+    if !grouped || TandemWorldOverlay.Overlay() {
       return;
     }
     // In play: we stand at the closed side of a gate the host is past.
@@ -249,6 +251,11 @@ public class TandemStoryWorld {
     }
     let isHost = this.m_story.IsHostInSession();
     if !isHost && player != this.m_story.HostPlayer() {
+      return;
+    }
+    // The host's world on the guest (host_world, on both by default): the
+    // guest's gates become the host's as it joins; nothing to say.
+    if TandemWorldOverlay.Enabled() {
       return;
     }
     let theirs = TandemStory.GatesOf(player);
