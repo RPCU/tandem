@@ -19,7 +19,7 @@ cmd device on billboard
 pause 2
 query before device "$device" state
 note "its state before: $before"
-expect_value "$before" ~ '^on, '
+expect_value "$before" '~' '^on, '
 # Off: the game's own state, then the guest told.
 mark
 cmd device off billboard
@@ -27,7 +27,7 @@ expect "devices: off $device [A-Za-z]+ at " 5
 expect "devices: $device [A-Za-z]+ is now off, " 10
 expect_peer "device $device \\(0x[0-9a-f]+\\): off, [a-z+]+, value -?[0-9]+ by player 1, played" 10
 query off device "$device" state
-expect_value "$off" ~ '^off, '
+expect_value "$off" '~' '^off, '
 shot devices-billboard-off
 # Broken.
 mark
@@ -35,7 +35,7 @@ cmd device break billboard
 expect "devices: $device [A-Za-z]+ is now off, [a-z+]*broken" 10
 expect_peer "device $device \\(0x[0-9a-f]+\\): off, [a-z+]*broken[a-z+]*, value -?[0-9]+ by player 1, played" 10
 query broken device "$device" state
-expect_value "$broken" ~ 'broken'
+expect_value "$broken" '~' 'broken'
 shot devices-billboard-broken
 # Back as it was: mended, on.
 mark

@@ -22,7 +22,7 @@ cmd device mend vending
 cmd device on vending
 pause 3
 query before device "$device" state
-expect_value "$before" ~ '^on, '
+expect_value "$before" '~' '^on, '
 pquery pbefore device "$device" state
 expect_value "$pbefore" = "$before"
 compare devices "$device"
@@ -35,7 +35,7 @@ cmd device break vending
 expect "devices: $device [A-Za-z]+ is now off, [a-z+]*broken" 10
 pause 3
 query ours device "$device" state
-expect_value "$ours" ~ '^off, .*broken'
+expect_value "$ours" '~' '^off, .*broken'
 pquery theirs device "$device" state
 expect_value "$theirs" = "$ours"
 shotpair pair-devices-vending-broken
