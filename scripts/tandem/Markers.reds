@@ -224,23 +224,29 @@ public class TandemMarkers extends ScriptableSystem {
     return AbsF(seen - truth) > MaxF(5.0, truth * 0.05) ? "off" : "ok";
   }
 
-  // The number in a distance text ("124 m", "1.2 km", "124M", "1.2KM", a
-  // name before it), in metres; -1 when there is none.
+  // The last number in a distance text ("124 m", "1.2 km", "124M",
+  // "1.2KM", a name before it), in metres; -1 when there is none. The last:
+  // a name may hold digits ("Victor (2)  7M" read as 2 m, pair-marker-
+  // distance 2026-11-29).
   public static func ParseMetres(text: String) -> Float {
     let digits = "";
     let i = 0;
     let n = StrLen(text);
     let started = false;
+    let inNumber = false;
     let unit = "";
     while i < n {
       let c = StrMid(text, i, 1);
       let isDigit = StrLen(c) == 1 && StrFindFirst("0123456789.", c) >= 0;
-      if isDigit {
-        digits += c;
+      if isDigit && !inNumber {
+        digits = c;
+        inNumber = true;
         started = true;
-      } else if started {
+      } else if isDigit {
+        digits += c;
+      } else if inNumber {
         unit = StrLower(StrMid(text, i, 3));
-        i = n;
+        inNumber = false;
       }
       i += 1;
     }
