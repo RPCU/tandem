@@ -166,6 +166,31 @@ public class TandemVmTestLanguage {
     TandemVmAssert(!widget.IsVisible() && Equals(widget.GetText(), "hello"), "what was set reads back");
   }
 
+  // Input actions, attitudes between groups, time dilation.
+  public static func TestSceneInputAndAttitudes() -> Void {
+    VmScene.Reset();
+    let game = GetGameInstance();
+    let action = TandemVmAction(n"Choice1", gameinputActionType.BUTTON_PRESSED, 1.0);
+    TandemVmAssert(ListenerAction.IsAction(action, n"Choice1") && !ListenerAction.IsAction(action, n"Choice2"), "IsAction");
+    TandemVmAssert(ListenerAction.IsButtonJustPressed(action) && !ListenerAction.IsButtonJustReleased(action), "pressed");
+    TandemVmAssert(ListenerAction.GetValue(action) == 1.0, "its value");
+    let attitudes = GameInstance.GetAttitudeSystem(game);
+    TandemVmAssert(Equals(attitudes.GetAttitudeRelation(n"player", n"gang"), EAIAttitude.AIA_Neutral), "neutral until set");
+    attitudes.SetAttitudeRelation(n"player", n"gang", EAIAttitude.AIA_Hostile);
+    TandemVmAssert(Equals(attitudes.GetAttitudeRelation(n"gang", n"player"), EAIAttitude.AIA_Hostile), "both ways");
+    let a = new AttitudeAgent();
+    let b = new AttitudeAgent();
+    a.SetAttitudeGroup(n"player");
+    b.SetAttitudeGroup(n"gang");
+    TandemVmAssert(Equals(a.GetAttitudeTowards(b), EAIAttitude.AIA_Hostile), "an agent towards another: their groups'");
+    let time = GameInstance.GetTimeSystem(game);
+    TandemVmAssert(!time.IsTimeDilationActive(), "no dilation");
+    time.SetTimeDilation(n"tandem", 0.5);
+    TandemVmAssert(time.GetActiveTimeDilation() == 0.5, "set");
+    time.UnsetTimeDilation(n"tandem");
+    TandemVmAssert(time.GetActiveTimeDilation() == 1.0, "unset");
+  }
+
   // The fake world (World.reds): what FindEntityByID and an entity's natives say.
   public static func TestScene() -> Void {
     VmScene.Reset();
