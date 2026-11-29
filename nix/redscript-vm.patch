@@ -2566,7 +2566,7 @@ index a0ff5dd..c91d54d 100644
  macro_rules! args {
      ( $( $exprs:expr ),* ) => {
 diff --git a/vm/src/lib.rs b/vm/src/lib.rs
-index de290ec..9b83ec6 100644
+index de290ec..1088d52 100644
 --- a/vm/src/lib.rs
 +++ b/vm/src/lib.rs
 @@ -1,6 +1,5 @@
@@ -2576,13 +2576,14 @@ index de290ec..9b83ec6 100644
  
  use error::{RuntimeError, RuntimeResult};
  use gc_arena::lock::{GcRefLock, RefLock};
-@@ -22,10 +21,20 @@ pub mod interop;
+@@ -22,10 +21,21 @@ pub mod interop;
  pub mod metadata;
  pub mod native;
  pub mod value;
 +pub mod values;
 +pub mod world;
 +pub mod blackboard;
++pub mod things;
  
  pub struct VM<'pool> {
      arena: Arena<Rootable![VMRoot<'_>]>,
@@ -2597,7 +2598,7 @@ index de290ec..9b83ec6 100644
  }
  
  impl<'pool> VM<'pool> {
-@@ -35,8 +44,18 @@ impl<'pool> VM<'pool> {
+@@ -35,8 +45,18 @@ impl<'pool> VM<'pool> {
              frames: GcRefLock::new(mc, RefLock::default()),
              stack: GcRefLock::new(mc, RefLock::default()),
              contexts: GcRefLock::new(mc, RefLock::default()),
@@ -2617,7 +2618,7 @@ index de290ec..9b83ec6 100644
      }
  
      pub fn metadata(&self) -> &Metadata<'pool> {
-@@ -104,12 +123,29 @@ impl<'pool> VM<'pool> {
+@@ -104,12 +124,29 @@ impl<'pool> VM<'pool> {
          self.exec_with(frame, false)
      }
  
@@ -2647,7 +2648,7 @@ index de290ec..9b83ec6 100644
          match instr {
              Instr::Nop => {}
              Instr::Null => {
-@@ -173,69 +209,86 @@ impl<'pool> VM<'pool> {
+@@ -173,69 +210,86 @@ impl<'pool> VM<'pool> {
              Instr::FalseConst => {
                  self.push(|_| Value::Bool(false));
              }
@@ -2758,7 +2759,7 @@ index de290ec..9b83ec6 100644
  
                      let equal = self.pop(|val, _| *val.unpinned().as_bool().unwrap());
                      if equal {
-@@ -259,7 +312,11 @@ impl<'pool> VM<'pool> {
+@@ -259,7 +313,11 @@ impl<'pool> VM<'pool> {
                      frame.seek(offset.absolute(location.unwrap()));
                  }
              }
@@ -2771,7 +2772,7 @@ index de290ec..9b83ec6 100644
              Instr::Conditional(when_false, exit) => {
                  self.exec(frame)?;
                  let cond: bool = self.pop(|val, _| *val.unpinned().as_bool().unwrap());
-@@ -274,28 +331,67 @@ impl<'pool> VM<'pool> {
+@@ -274,28 +332,67 @@ impl<'pool> VM<'pool> {
                      self.exec(frame)?;
                  }
                  let class = self.metadata.pool().class(class_idx).unwrap();
@@ -2850,7 +2851,7 @@ index de290ec..9b83ec6 100644
              }
              Instr::ParamEnd => {}
              Instr::Return => {
-@@ -307,29 +403,53 @@ impl<'pool> VM<'pool> {
+@@ -307,29 +404,53 @@ impl<'pool> VM<'pool> {
              }
              Instr::Context(_) => {
                  self.exec(frame)?;
@@ -2912,7 +2913,7 @@ index de290ec..9b83ec6 100644
              Instr::New(class) => {
                  let meta = &mut self.metadata;
                  self.arena.mutate(|mc, root| {
-@@ -338,20 +458,22 @@ impl<'pool> VM<'pool> {
+@@ -338,20 +459,22 @@ impl<'pool> VM<'pool> {
                  });
                  self.check_gc();
              }
@@ -2941,7 +2942,7 @@ index de290ec..9b83ec6 100644
              }
              Instr::ArrayFindFirst(_) => {
                  array::find_first(self, frame)?;
-@@ -392,8 +514,8 @@ impl<'pool> VM<'pool> {
+@@ -392,8 +515,8 @@ impl<'pool> VM<'pool> {
              Instr::ArrayRemoveFast(_) => {
                  array::remove(self, frame)?;
              }
@@ -2952,7 +2953,7 @@ index de290ec..9b83ec6 100644
              }
              Instr::ArrayErase(_) => {
                  array::erase(self, frame)?;
-@@ -405,41 +527,75 @@ impl<'pool> VM<'pool> {
+@@ -405,41 +528,75 @@ impl<'pool> VM<'pool> {
                  array::last(self, frame)?;
              }
              Instr::ArrayElement(_) => {
@@ -3047,7 +3048,7 @@ index de290ec..9b83ec6 100644
              }
              Instr::DynamicCast(expected, _) => {
                  self.exec(frame)?;
-@@ -449,23 +605,36 @@ impl<'pool> VM<'pool> {
+@@ -449,23 +606,36 @@ impl<'pool> VM<'pool> {
                      let mut stack = root.stack.borrow_mut(mc);
                      let val = stack.pop().unwrap();
                      let val = val.unpinned();
@@ -3098,7 +3099,7 @@ index de290ec..9b83ec6 100644
                  self.exec(frame)?;
                  let pool = self.metadata.pool();
                  self.unop(|val, mc| Value::Str(Gc::new(mc, val.to_string(pool).into_boxed_str())));
-@@ -479,9 +648,8 @@ impl<'pool> VM<'pool> {
+@@ -479,9 +649,8 @@ impl<'pool> VM<'pool> {
                  self.unop(|val, _| if val.has_type(&typ) { val } else { Value::Obj(Obj::Null) });
              }
              Instr::VariantIsDefined => {
@@ -3109,7 +3110,7 @@ index de290ec..9b83ec6 100644
              }
              Instr::VariantIsRef => {
                  self.exec(frame)?;
-@@ -491,14 +659,23 @@ impl<'pool> VM<'pool> {
+@@ -491,14 +660,23 @@ impl<'pool> VM<'pool> {
                  self.exec(frame)?;
                  self.unop(|val, _| Value::Bool(matches!(val, Value::Array(_))));
              }
@@ -3137,7 +3138,7 @@ index de290ec..9b83ec6 100644
              }
              Instr::Deref(_) => {
                  self.exec(frame)?;
-@@ -541,35 +718,109 @@ impl<'pool> VM<'pool> {
+@@ -541,35 +719,109 @@ impl<'pool> VM<'pool> {
              for arg in args {
                  root.push(arg, mc);
              }
@@ -3256,7 +3257,7 @@ index de290ec..9b83ec6 100644
  
          let meta = &self.metadata;
          self.arena.mutate(|mc, root| {
-@@ -592,14 +843,48 @@ impl<'pool> VM<'pool> {
+@@ -592,14 +844,48 @@ impl<'pool> VM<'pool> {
          let offsets = self.metadata.get_code_offsets(idx).unwrap();
  
          let mut frame = Frame::new(function, offsets, sp);
@@ -3307,7 +3308,7 @@ index de290ec..9b83ec6 100644
              return Err(RuntimeError::UndefinedNative(name));
          };
          let pool = self.metadata.pool();
-@@ -633,35 +918,46 @@ impl<'pool> VM<'pool> {
+@@ -633,35 +919,46 @@ impl<'pool> VM<'pool> {
          }
      }
  
@@ -3364,7 +3365,7 @@ index de290ec..9b83ec6 100644
                      Ok(())
                  })?;
              }
-@@ -670,34 +966,44 @@ impl<'pool> VM<'pool> {
+@@ -670,34 +967,44 @@ impl<'pool> VM<'pool> {
                  self.exec(frame)?;
  
                  self.arena.mutate(|mc, root| {
@@ -3424,7 +3425,7 @@ index de290ec..9b83ec6 100644
              }
              Instr::Context(_) => {
                  self.exec(frame)?;
-@@ -707,16 +1013,19 @@ impl<'pool> VM<'pool> {
+@@ -707,16 +1014,19 @@ impl<'pool> VM<'pool> {
                          self.exec(frame)?;
  
                          self.arena.mutate(|mc, root| {
@@ -3448,7 +3449,7 @@ index de290ec..9b83ec6 100644
                              Ok(())
                          })?;
                      }
-@@ -798,20 +1107,40 @@ enum Action {
+@@ -798,20 +1108,40 @@ enum Action {
  pub struct VMRoot<'gc> {
      frames: GcRefLock<'gc, Vec<IndexMap<Value<'gc>>>>,
      stack: GcRefLock<'gc, Vec<Value<'gc>>>,
@@ -3765,7 +3766,7 @@ index d5a6709..f18b2b8 100644
      }
  
 diff --git a/vm/src/native.rs b/vm/src/native.rs
-index 28913f4..4c482e0 100644
+index 28913f4..1c1702e 100644
 --- a/vm/src/native.rs
 +++ b/vm/src/native.rs
 @@ -1,9 +1,16 @@
@@ -3863,7 +3864,7 @@ index 28913f4..4c482e0 100644
  macro_rules! impl_cast {
      ($meta:expr, $from:ident, $to:ident) => {
          $meta.register_native(
-@@ -287,4 +355,254 @@ pub fn register_natives(vm: &mut VM<'_>, on_log: impl Fn(String) + 'static) {
+@@ -287,4 +355,255 @@ pub fn register_natives(vm: &mut VM<'_>, on_log: impl Fn(String) + 'static) {
      impl_cast!(meta, Double, Uint32);
      impl_cast!(meta, Double, Uint64);
      impl_cast!(meta, Double, Float);
@@ -3881,6 +3882,7 @@ index 28913f4..4c482e0 100644
 +    crate::values::register(meta);
 +    crate::world::register(meta);
 +    crate::blackboard::register(meta);
++    crate::things::register(meta);
 +}
 +
 +fn raw(f: impl for<'gc> Fn(&Mutation<'gc>, &VMRoot<'gc>, &ConstantPool) -> Option<Value<'gc>> + 'static) -> Rc<VMFunction> {
@@ -4118,6 +4120,256 @@ index 28913f4..4c482e0 100644
 +    meta.register_native("TDBID.IsValid", |id: String| Ret(!id.is_empty()));
 +    meta.register_raw_native("TDBID.None", raw(|mc, _, _| Some(TweakId(String::new()).into_vm(mc))));
  }
+diff --git a/vm/src/things.rs b/vm/src/things.rs
+new file mode 100644
+index 0000000..c33bd41
+--- /dev/null
++++ b/vm/src/things.rs
+@@ -0,0 +1,244 @@
++// The next of the game's natives our scripts call, over the scene:
++// - TransactionSystem: each object's inventory, gameItemData objects by
++//   ItemID with their quantity (GiveItem adds, RemoveItem takes); an item
++//   in a slot from what the scene set ("slot:<TweakDBID>");
++// - AttitudeAgent's group, a vehicle's velocity, an entity's appearance, a
++//   journal entry by hash ("journal:<hash>" named in the world), the effect
++//   events started on an object ("effects": their names);
++// - ink widgets: each Set<X>(value) of an ink class keeps the value, each
++//   Get<X>()/Is<X>() reads it back (the type's default until set; IsVisible
++//   true).
++use std::rc::Rc;
++
++use gc_arena::lock::RefLock;
++use gc_arena::{Gc, Mutation};
++use redscript::bundle::ConstantPool;
++use redscript::definition::AnyDefinition;
++
++use crate::blackboard::new_object;
++use crate::interop::{IntoVM, Name, VMFunction};
++use crate::metadata::{MetaFunction, Metadata};
++use crate::value::{Obj, Value};
++use crate::values::{args, as_i32, Layout};
++use crate::VMRoot;
++
++fn raw(f: impl for<'gc> Fn(&Mutation<'gc>, &VMRoot<'gc>, &ConstantPool) -> Option<Value<'gc>> + 'static) -> Rc<VMFunction> {
++    Rc::new(f)
++}
++
++fn meta_fn(
++    f: impl for<'gc, 'p> Fn(&mut Metadata<'p>, &Mutation<'gc>, &VMRoot<'gc>) -> Option<Value<'gc>> + 'static,
++) -> Rc<MetaFunction> {
++    Rc::new(f)
++}
++
++fn obj_of<'gc>(val: &Value<'gc>) -> Obj<'gc> {
++    val.unpinned().as_obj().cloned().unwrap_or(Obj::Null)
++}
++
++fn this_native<'gc>(st: &VMRoot<'gc>, key: &str) -> Option<Value<'gc>> {
++    st.this().as_instance().and_then(|i| i.borrow().native(key))
++}
++
++fn set_native<'gc>(mc: &Mutation<'gc>, obj: &Obj<'gc>, key: &str, val: Value<'gc>) {
++    if let Some(inst) = obj.as_instance() {
++        inst.borrow_mut(mc).set_native(key, val);
++    }
++}
++
++fn native_of<'gc>(obj: &Obj<'gc>, key: &str) -> Option<Value<'gc>> {
++    obj.as_instance().and_then(|i| i.borrow().native(key))
++}
++
++/// The item data objects in an object's inventory.
++fn inventory<'gc>(obj: &Obj<'gc>) -> Vec<Obj<'gc>> {
++    match native_of(obj, "inventory") {
++        Some(Value::Array(arr)) => arr.borrow().iter().map(obj_of).collect(),
++        _ => vec![],
++    }
++}
++
++fn find_item<'gc>(pool: &ConstantPool, obj: &Obj<'gc>, id: &Value<'gc>) -> Option<Obj<'gc>> {
++    inventory(obj)
++        .into_iter()
++        .find(|data| native_of(data, "id").is_some_and(|d| d.equals(id, pool)))
++}
++
++fn quantity(data: &Obj<'_>) -> i32 {
++    native_of(data, "quantity").map_or(0, |q| as_i32(&q))
++}
++
++#[rustfmt::skip]
++pub fn register(meta: &mut Metadata<'_>) {
++    // TransactionSystem over each object's inventory.
++    meta.register_meta_native("TransactionSystem.GiveItem", meta_fn(|meta, mc, st| {
++        let n = 4;
++        let a = args(st, mc, n);
++        let obj = obj_of(&a[0]);
++        let amount = as_i32(&a[2]).max(0);
++        let pool = meta.pool();
++        if let Some(data) = find_item(pool, &obj, &a[1]) {
++            let q = quantity(&data);
++            set_native(mc, &data, "quantity", Value::I32(q + amount));
++            return Some(Value::Bool(true));
++        }
++        let class = meta.get_class("gameItemData")?;
++        let data = new_object(meta, mc, class);
++        set_native(mc, &data, "id", a[1].deep_copy(mc));
++        set_native(mc, &data, "quantity", Value::I32(amount));
++        let mut items: Vec<Value<'_>> = inventory(&obj).into_iter().map(Value::Obj).collect();
++        items.push(Value::Obj(data));
++        set_native(mc, &obj, "inventory", Value::Array(Gc::new(mc, RefLock::new(items))));
++        Some(Value::Bool(true))
++    }));
++    meta.register_raw_native("TransactionSystem.RemoveItem", raw(|mc, st, pool| {
++        let a = args(st, mc, 3);
++        let obj = obj_of(&a[0]);
++        let Some(data) = find_item(pool, &obj, &a[1]) else { return Some(Value::Bool(false)) };
++        let left = quantity(&data) - as_i32(&a[2]).max(0);
++        if left > 0 {
++            set_native(mc, &data, "quantity", Value::I32(left));
++        } else {
++            let items: Vec<Value<'_>> = inventory(&obj)
++                .into_iter()
++                .filter(|d| !matches!((d, &data), (Obj::Instance(x), Obj::Instance(y)) if Gc::ptr_eq(*x, *y)))
++                .map(Value::Obj)
++                .collect();
++            set_native(mc, &obj, "inventory", Value::Array(Gc::new(mc, RefLock::new(items))));
++        }
++        Some(Value::Bool(true))
++    }));
++    meta.register_raw_native("TransactionSystem.HasItem", raw(|mc, st, pool| {
++        let a = args(st, mc, 2);
++        Some(Value::Bool(find_item(pool, &obj_of(&a[0]), &a[1]).is_some_and(|d| quantity(&d) > 0)))
++    }));
++    meta.register_raw_native("TransactionSystem.GetItemQuantity", raw(|mc, st, pool| {
++        let a = args(st, mc, 2);
++        Some(Value::I32(find_item(pool, &obj_of(&a[0]), &a[1]).map_or(0, |d| quantity(&d))))
++    }));
++    meta.register_raw_native("TransactionSystem.GetItemData", raw(|mc, st, pool| {
++        let a = args(st, mc, 2);
++        Some(Value::Obj(find_item(pool, &obj_of(&a[0]), &a[1]).unwrap_or(Obj::Null)))
++    }));
++    meta.register_raw_native("TransactionSystem.GetItemList", raw(|mc, st, _| {
++        let a = args(st, mc, 2);
++        let items: Vec<Value<'_>> = inventory(&obj_of(&a[0])).into_iter().map(Value::Obj).collect();
++        if let Value::Pinned(cell) = &a[1] {
++            *cell.borrow_mut(mc) = Value::Array(Gc::new(mc, RefLock::new(items)));
++        }
++        Some(Value::Bool(true))
++    }));
++    meta.register_raw_native("TransactionSystem.GetItemInSlot", raw(|mc, st, pool| {
++        let a = args(st, mc, 2);
++        let key = format!("slot:{}", a[1].text(pool).unwrap_or_default());
++        Some(native_of(&obj_of(&a[0]), &key).unwrap_or(Value::Obj(Obj::Null)))
++    }));
++    let item = Layout::of(meta, "ItemID");
++    meta.register_raw_native("gameItemData.GetID", raw(move |mc, st, _| {
++        Some(this_native(st, "id").unwrap_or_else(|| {
++            item.make(mc, vec![crate::interop::TweakId(String::new()).into_vm(mc), Value::U32(0), Value::U16(0), Value::U8(0)])
++        }))
++    }));
++    meta.register_raw_native("gameItemData.GetQuantity", raw(|_, st, _| Some(Value::I32(this_native(st, "quantity").map_or(0, |q| as_i32(&q))))));
++    meta.register_raw_native("gameItemData.GetName", raw(|mc, st, _| Some(this_native(st, "name").unwrap_or_else(|| Name("None".into()).into_vm(mc)))));
++    meta.register_raw_native("gameItemData.HasTag", raw(|mc, st, pool| {
++        let tag = st.pop(mc).unwrap().text(pool).unwrap_or_default();
++        let has = match this_native(st, "tags") {
++            Some(Value::Array(arr)) => arr.borrow().iter().any(|t| t.text(pool).as_deref() == Some(tag.as_str())),
++            _ => false,
++        };
++        Some(Value::Bool(has))
++    }));
++
++    // An attitude agent's group, a vehicle's velocity, an entity's appearance.
++    meta.register_raw_native("AttitudeAgent.GetAttitudeGroup", raw(|mc, st, _| Some(this_native(st, "group").unwrap_or_else(|| Name("None".into()).into_vm(mc)))));
++    for name in ["AttitudeAgent.SetAttitudeGroup", "AttitudeAgent.SetAttitudeGroupUnsavable"] {
++        meta.register_raw_native(name, raw(|mc, st, _| {
++            let group = st.pop(mc).unwrap().unpinned().clone();
++            set_native(mc, &st.this(), "group", group);
++            None
++        }));
++    }
++    let v4 = Layout::of(meta, "Vector4");
++    meta.register_raw_native("VehicleObject.GetLinearVelocity", raw(move |mc, st, _| {
++        Some(this_native(st, "velocity").unwrap_or_else(|| v4.make(mc, vec![Value::F32(0.0), Value::F32(0.0), Value::F32(0.0), Value::F32(0.0)])))
++    }));
++    meta.register_raw_native("Entity.GetCurrentAppearanceName", raw(|mc, st, _| Some(this_native(st, "appearance").unwrap_or_else(|| Name("None".into()).into_vm(mc)))));
++    meta.register_raw_native("Entity.ScheduleAppearanceChange", raw(|mc, st, _| {
++        let name = st.pop(mc).unwrap().unpinned().clone();
++        set_native(mc, &st.this(), "appearance", name);
++        None
++    }));
++    meta.register_raw_native("Entity.PrefetchAppearanceChange", raw(|mc, st, _| { st.pop(mc); None }));
++
++    // The journal: entries named in the world by their hash; an entry's hash.
++    meta.register_raw_native("JournalManager.GetEntry", raw(|mc, st, _| {
++        let hash = crate::values::as_u64(&st.pop(mc).unwrap());
++        Some(st.world().get(&format!("journal:{hash}")))
++    }));
++    meta.register_raw_native("JournalManager.GetEntryHash", raw(|mc, st, _| {
++        let entry = obj_of(&st.pop(mc).unwrap());
++        Some(Value::I32(native_of(&entry, "hash").map_or(0, |h| as_i32(&h))))
++    }));
++
++    // Effect events started on an object, by name.
++    meta.register_raw_native("GameObjectEffectHelper.StartEffectEvent", raw(|mc, st, _| {
++        let a = args(st, mc, 5);
++        let obj = obj_of(&a[0]);
++        let name = a[1].unpinned().clone();
++        match native_of(&obj, "effects") {
++            Some(Value::Array(arr)) => arr.borrow_mut(mc).push(name),
++            _ => set_native(mc, &obj, "effects", Value::Array(Gc::new(mc, RefLock::new(vec![name])))),
++        }
++        None
++    }));
++    for name in ["GameObjectEffectHelper.StopEffectEvent", "GameObjectEffectHelper.BreakEffectLoopEvent"] {
++        meta.register_raw_native(name, raw(|mc, st, _| { args(st, mc, 2); None }));
++    }
++
++    register_ink(meta);
++}
++
++// Every ink class's native Set<X>/Get<X>/Is<X> not given a body above.
++fn register_ink(meta: &mut Metadata<'_>) {
++    let pool = meta.pool();
++    let mut wanted = vec![];
++    for (_, def) in pool.roots() {
++        let AnyDefinition::Class(class) = &def.value else { continue };
++        let Ok(class_name) = pool.names.get(def.name) else { continue };
++        if !class_name.starts_with("ink") {
++            continue;
++        }
++        for f in &class.functions {
++            let Ok(fun) = pool.function(*f) else { continue };
++            let Ok(name) = pool.def_name(*f) else { continue };
++            if !fun.flags.is_native() || fun.flags.is_static() || meta.has_native(*f) {
++                continue;
++            }
++            let short = name.split(';').next().unwrap_or_default().to_owned();
++            let params = fun.parameters.len();
++            let ret = fun.return_type.and_then(|t| meta.get_type(t).cloned());
++            wanted.push((format!("{class_name}.{name}"), short, params, ret));
++        }
++    }
++    for (full, short, params, ret) in wanted {
++        if let Some(key) = short.strip_prefix("Set").filter(|_| params >= 1) {
++            let key = format!("ink:{key}");
++            meta.register_raw_native(&full, raw(move |mc, st, _| {
++                let a = args(st, mc, params);
++                set_native(mc, &st.this(), &key, a[0].deep_copy(mc));
++                None
++            }));
++        } else if let Some(key) = short.strip_prefix("Get").or_else(|| short.strip_prefix("Is")).filter(|_| params == 0) {
++            let key = format!("ink:{key}");
++            let visible = short == "IsVisible";
++            let Some(ret) = ret else { continue };
++            meta.register_meta_native(&full, meta_fn(move |meta, mc, st| {
++                Some(this_native(st, &key).unwrap_or_else(|| if visible { Value::Bool(true) } else { ret.default_value(mc, meta) }))
++            }));
++        } else if ret.is_none() {
++            // Another action (Reparent, RemoveAllChildren...): its arguments taken.
++            meta.register_raw_native(&full, raw(move |mc, st, _| { args(st, mc, params); None }));
++        }
++    }
++}
 diff --git a/vm/src/value.rs b/vm/src/value.rs
 index 8285bcc..fe7fcc9 100644
 --- a/vm/src/value.rs
