@@ -11,6 +11,11 @@
 # own tracers and sounds; V's health falls by our own game's hits.
 ensure join
 at_device TURRET_AT sentry 0 200
+# A run before may have left it friendly (this game keeps it; a turned
+# turret takes nobody, not even when provoked: regr2-a 2026-11-29, "off,
+# friendly"): hostile again, before the session.
+cmd device hostile sentry
+expect 'devices: hostile [0-9a-f]+ SecurityTurretControllerPS at ' 10
 peer host --mode idle --body female --turret-shots 10 --device-answer on
 expect 'in the session as player' 30
 mark
@@ -28,8 +33,7 @@ await_value state '~' '^on, ' 13 device "$turret" state
 cmd turret shot
 expect "turrets: $turret draws a shot there \(drawn [1-9]" 5
 shot turret-guest-drawn
-# Our copy locks our V (made to: the spot's turret may be friendly to V, or
-# V out of its sight): said to the host, which fires at us through it.
+# Our copy locks our V (made to: V may be out of its sight): said to the host, which fires at us through it.
 cmd turret provoke
 expect "turrets: $turret takes our V as a target: true \(followed true" 5
 expect "turrets: our copy of $turret has our V: said to the host" 10
