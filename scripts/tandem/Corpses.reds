@@ -22,6 +22,9 @@ public class TandemCorpseWatch {
   // Sent (how many times), and when its drift was last measured.
   public let sends: Int32;
   public let checkedAt: Float;
+  // Its body had no physics body yet (a death animation): made to ragdoll
+  // then, and read again each second, 10 s at most.
+  public let forcedAt: Float;
 }
 
 public class TandemCorpseShown {
@@ -117,6 +120,16 @@ public class TandemCorpses {
       if !IsDefined(body) || now - watch.since > 20.0 {
         // Gone, or long at rest: no more watched.
         TandemPresence.ForgetCorpse(watch.npc);
+      } else if watch.sends == 0 && watch.forcedAt > 0.0 {
+        // Made to ragdoll: read again each second.
+        if now - watch.checkedAt < 1.0 {
+          ArrayPush(kept, watch);
+        } else {
+          watch.checkedAt = now;
+          if this.Send(watch, body, now) {
+            ArrayPush(kept, watch);
+          }
+        }
       } else if watch.sends == 0 {
         let at = body.GetWorldPosition();
         if Vector4.Distance(at, watch.last) > 0.02 {
@@ -149,6 +162,19 @@ public class TandemCorpses {
   private func Send(watch: ref<TandemCorpseWatch>, body: ref<ScriptedPuppet>, now: Float) -> Bool {
     let at = body.GetWorldPosition();
     let why = TandemPresence.SendCorpse(watch.npc, body, at, Deg2Rad(body.GetWorldYaw()));
+    if NotEquals(why, "") && watch.sends == 0 && watch.forcedAt == 0.0 {
+      // A death animation's body, no ragdoll yet (a gorilla arm's kill,
+      // arms-host 2026-11-29): it falls into its ragdoll, as a copy does,
+      // and is read again each second.
+      watch.forcedAt = now;
+      watch.checkedAt = now;
+      body.QueueEvent(CreateForceRagdollEvent(n"tandem_corpse"));
+      TandemNative.LogDebug(s"corpse: npc \(watch.npc) has no ragdoll yet (\(why)): ragdolled");
+      return true;
+    }
+    if NotEquals(why, "") && watch.sends == 0 && now - watch.forcedAt < 10.0 {
+      return true;
+    }
     if NotEquals(why, "") {
       TandemDegraded.Fallback("corpse pose", s"npc \(watch.npc): its body could not be read (\(why)); the other games' copies lie as their own falls left them");
       return false;
