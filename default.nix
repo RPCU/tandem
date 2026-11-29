@@ -5,6 +5,7 @@
 #   nix-build -A relayImageArm64   (arm64, cross-built: the Go binary is static)
 #   nix-build -A redscript
 #   nix-build -A redscriptCli      (its decompiler: tools/scripts-decompile.sh)
+#   nix-build -A redscriptVm       (the scripts run outside the game: task scripts:test)
 let
   sources = import ./npins;
 in
@@ -21,6 +22,7 @@ rec {
     relay = relayArm64;
   };
   redscript = pkgs.callPackage ./nix/redscript.nix { };
+  redscriptVm = pkgs.callPackage ./nix/redscript-vm.nix { };
   # Its decompiler, to read the game's own scripts at the game's version
   # (tools/scripts-decompile.sh).
   redscriptCli = redscript.overrideAttrs (_: {

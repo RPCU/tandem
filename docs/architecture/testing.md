@@ -17,6 +17,7 @@
 | natives | each `*Natives.reds` matches its `*natives.cpp` (plain, story, combat, sync, elsewhere, region, street, presence, activity) | `task natives:check` |
 | scripts | `scripts/tandem` compiles with the game's redscript, bundle and mods; no method defined twice, no bare value local, no array intrinsic or struct field on a call's result (`tools/scripts-temporaries.py`, also in CI) | `task scripts:check` |
 | co-op menu | the settings page's arrays aligned, one short page (no groups, at most 10 rows, the host's rules among them), each row's label and description in English and French, keys the plugin takes, no duplicate or vanilla-looking entry (`tools/menu-check.py`) | `task menu:check` |
+| scripts outside the game | `tests/scripts/*.reds` run in redscript-vm over the game's bundle with ours: script classes, stubbed natives, faked game classes (below) | `task scripts:test` |
 | logic | no new script function full of decisions: a rule of 6 decisions or more, or one mixed with game calls of 10, fails unless it says why (`tools/scripts-logic.py`; `.known`: the older ones, only shrinking; `-- --report`: the measurement) | `task logic:check` |
 | threads | every script hook that may run on a job thread (per-entity, component and persistent-state wraps, `cb func`s, lifecycle methods, `Entity/*` callbacks) and all it calls: reads, the wrapped method, natives; no write to a system's state (`tools/scripts-threads.py`; `.known`: 82 hooks older than the check, unproven, each with the thread probe's call) | `task threads:check` |
 | references | every `TandemX.Name(…)` call names a declared function, every record of ours the scripts name is in `tweaks/tandem` (`tools/scripts-refs.py`: what scc and the game would say, in CI); every scenario's `--flags` exist in the mock player, its `cmd` words in the scripts, its helpers in `tools/scenario.sh`, its queries in `TestQuery.reds` (`tools/scenarios-check.py`); every log pattern a scenario waits for, can match a line the game or the mock player writes (`tools/scenarios-patterns.py`, below) | `task refs:check`, `task scenarios:check` |
@@ -774,7 +775,66 @@ tangled with its reads and writes), 9% in thin adapters. The heaviest:
    Poses (`poses::PoseRule`), scaling, time bubbles, regions, campaigns,
    open-world pins and props were built so. `task logic:check` holds the
    line: no new function over the bars; `tools/scripts-logic.known`, the
-   older ones (309 at the start), shrinks as they move.
+   older ones (309 at the start), shrinks as they move. Bosses'
+   phase and target rules moved first (`tandem/bosses.hpp`).
+2. **Golden traces** (next): short excerpts of real sessions' wires
+   (`.tsession`, `.tplay`, the recorder's) kept in `tests/data` and
+   replayed through an `Endpoint` and the referee in the doctests, so a
+   change that alters what a real session hears is caught; and each core
+   rule's calls in a real session logged by its native at `debug` (inputs,
+   answer) and replayed against core. Both need recordings from the game
+   machine.
+3. **Running the scripts outside the game** (`task scripts:test`, below):
+   works. It tests the glue a rule leaves in the script: what it reads
+   and passes to the rule, what it does with the answer.
+4. **Stronger static contracts**: scc already checks every call's types
+   against the game's own bundle (`scripts:check`), `threads:check` the
+   threads, `refs:check` our names and records. Of the 134 record literals
+   the scripts name, 113 are named by the game's own scripts too and ours
+   are in `tweaks/tandem`; 8 are known only to the game's TweakDB, which a
+   check can read once `r6/cache/tweakdb.bin` is cached from the game
+   machine (a record id is its name's CRC-32 and length).
+
+### Running the scripts outside the game
+
+`tools/scripts-test.sh` (`task scripts:test`): `scripts:check` compiles
+the bundle the game would (`TANDEM_BUNDLE_OUT` keeps it, in
+`~/.cache/tandem/redscript-test`: the game's data, never committed), then
+redscript-vm (`nix/redscript-vm.nix`: jekky's interpreter, MIT, at
+bf53798, with `nix/redscript-vm.patch`) loads it (279,877 definitions,
+0.7 s), compiles `tests/scripts` over it and runs each `TandemVmTest*`
+class's static `Test*` functions, a fresh VM each (40 ms): `PASS`/`FAIL`
+lines, `ok: N passed, M failed`, exit 1 on a failure.
+
+- **Asserts**: `TandemVmAssert(cond, what)`, `TandemVmEqualStr`,
+  `TandemVmEqualInt` (`tests/scripts/Tests.reds` declares them).
+- **Stubs**: a native with no body in the VM is answered by a static
+  `VmStubs.<Class>_<Method>` of the tests, same parameters (our natives:
+  `TandemNative_IsStarted`, a rule's `TandemBossRules_Mirrors` saying what
+  the script asked); per-test state through `TandemVmSetInt`/`GetInt`/
+  `SetStr`/`GetStr`. A null call or an index out of range fails the test.
+- **Fakes**: a script subclass of a game class (`StatusEffect_Record`,
+  `ScriptedPuppet`) whose methods of the same names answer for the native
+  ones. Tests may `@addMethod` to our classes (white-box helpers).
+- **The patch**: the redscript crates at v0.5.32 (the game's bundle
+  format), interpreter fixes (arrays and structs as values, `&&`/`||`,
+  `as`, defaults of optional parameters, `ArrayFindFirst`'s index), the
+  operators, `Str*`, math, enum and `TDBID` natives, the stubs and the
+  runner. `NOCOMPILE=1` reuses the last bundle; `VM_TRACE=1` traces
+  opcodes.
+- **Reach** (the spike, 2026-11-29: the call graph of the 2,935 functions
+  of our classes): 40% call no native the VM lacks, 54% with our own 695
+  natives stubbed, 76% with fakes of the core world (Entity, GameObject,
+  GameInstance's getters, about 18 classes); then a long tail of 572 game
+  natives, each called by 19 functions at most. The most called:
+  `Entity.GetEntityID` 341, `GetWorldPosition` 259,
+  `ScriptableSystem.GetGameInstance` 186, `FindEntityByID` 136,
+  `Vector4.Distance` 131, `EntityID.IsDefined` 120.
+- **Not the game**: locals are zeroed (the game's are not:
+  `scripts-uninitialized.py`), a call's temporaries read right (the
+  game's do not: `scripts-temporaries.py`), wrefs never expire, float
+  formatting is approximate, a null call fails where the game logs and
+  goes on. Not in CI: it needs the game's bundle.
 
 ## Busy machines
 

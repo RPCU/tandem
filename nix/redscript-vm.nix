@@ -1,0 +1,44 @@
+# redscript-vm (jekky's redscript interpreter, MIT), patched to run tandem's
+# compiled scripts on Linux: `task scripts:test` (docs/architecture/testing.md,
+# "Running the scripts outside the game"). The patch (redscript-vm.patch):
+# the redscript crates at the game's scc version (v0.5.32), interpreter fixes
+# (value semantics of arrays and structs, short-circuits, casts, defaults...),
+# the operators and string, math and TweakDB natives, script stubs of
+# natives (VmStubs.<Class>_<Method>), and a test runner (redscript-sh BUNDLE
+# TESTS_DIR [CLASS-PREFIX...]) that compiles TESTS_DIR over the bundle and
+# runs each TandemVmTest* class's static Test* functions.
+{
+  lib,
+  rustPlatform,
+  fetchFromGitHub,
+}:
+
+rustPlatform.buildRustPackage {
+  pname = "redscript-vm";
+  version = "0.0.4-tandem";
+
+  src = fetchFromGitHub {
+    owner = "jac3km4";
+    repo = "redscript-vm";
+    rev = "bf53798341a74da15359c667486fd74746b04afa";
+    hash = "sha256-jPIj04uGM8SvCViHiC2iPsLnC40hzD7bJWrDNxCn0G0=";
+  };
+
+  # Applied to the source and to the vendored crates' lock file alike.
+  cargoPatches = [ ./redscript-vm.patch ];
+  cargoHash = "sha256-afSRjrs4dk79N3QlOTdWHlar+TR8RcWIVpEmWizovJo=";
+
+  cargoBuildFlags = [
+    "-p"
+    "redscript-sh"
+  ];
+  doCheck = false;
+  env.RUSTFLAGS = "--cap-lints warn";
+
+  meta = {
+    description = "redscript-vm, patched to run tandem's scripts outside the game";
+    homepage = "https://github.com/jac3km4/redscript-vm";
+    license = lib.licenses.mit;
+    mainProgram = "redscript-sh";
+  };
+}

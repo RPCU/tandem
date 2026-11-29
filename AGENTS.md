@@ -47,6 +47,7 @@ addresses, 192.0.2.x / 198.51.100.x / 203.0.113.x, and fake names).
 | `task strings:check`    | player-facing texts only from `Text.reds`, English + French  |
 | `task menu:check`       | co-op menu: settings rows aligned, texts EN + FR, no dupes   |
 | `task threads:check`    | script hooks that may run on job threads only read and queue |
+| `task scripts:test`     | our scripts run in redscript-vm on tests/scripts, no game    |
 | `task logic:check`      | no new script function full of decisions: rules go in core   |
 | `task refs:check`       | script calls of ours and our TweakDB records exist           |
 | `task scenarios:check`  | scenarios name real peer flags, commands, helpers, log lines |
@@ -75,7 +76,8 @@ cheap ones: `task relay:test` for `relay/`, `task pilot:test` for
 `task natives:check`, `task strings:check`, `task menu:check`,
 `task threads:check`, `task logic:check`, `task refs:check`, `task scenarios:check`,
 `task degraded:check`, `task coverage:check` and `task docs:check`;
-`task scripts:check` for `scripts/` needs the game machine.
+`task scripts:check` for `scripts/` needs the game machine, or its cached base
+(`GAME_HOST=offline.invalid`), as does `task scripts:test`.
 
 `tools/build.sh TASK…` builds where there is room (Git, below), when a
 build must happen outside CI (an in-game test on the game machine).

@@ -117,6 +117,11 @@ tasks:
     cmds:
       - python3 tools/scripts-threads.py {{.CLI_ARGS}}
 
+  scripts:test:
+    desc: "Run tests/scripts in redscript-vm over the bundle scripts:check compiles: our scripts outside the game (-- PREFIX to pick tests)"
+    cmds:
+      - tools/scripts-test.sh {{.CLI_ARGS}}
+
   logic:check:
     desc: "Decision logic goes in core: no new script function over the bars (-- --report: where the scripts' decisions live)"
     cmds:
