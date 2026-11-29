@@ -305,4 +305,64 @@ private:
   std::uint64_t m_askedUs{};
   std::uint32_t m_mismatches{}, m_requests{};
 };
+
+// ---- A device's quickhack, on every copy (devices.md) ----
+//
+// Host: the hacks that hold each device. A hack of a device that another
+// player's hack holds (its length not run out) is a double: not passed on,
+// so the device glitches once everywhere (vanilla greys a glitching
+// device's quickhacks out; two players within a ping both got theirs
+// through). The same player's again, or anyone's once it ran out, passes.
+// A hack at once (no length) holds for kHackAtOnceHoldUs. At most
+// kMaxDeviceHacks held: the one that ends first makes room.
+inline constexpr std::size_t kMaxDeviceHacks = 256;
+inline constexpr std::uint64_t kHackAtOnceHoldUs = 1'000'000;
+class Hacks {
+public:
+  enum class Verdict : std::uint8_t { Pass, Double };
+  Verdict Judge(const proto::DeviceHack &hack, std::uint64_t nowUs);
+  // Who holds a device now (kNoPlayer: nobody).
+  proto::PlayerId Holder(const Key &key, std::uint64_t nowUs) const;
+  std::uint64_t Doubled() const { return m_doubled; }
+  std::size_t Size() const { return m_holds.size(); }
+
+private:
+  struct Hold {
+    proto::PlayerId player{};
+    std::uint64_t untilUs{};
+  };
+  std::map<Key, Hold> m_holds;
+  std::uint64_t m_doubled{};
+};
+
+// Another game's hack, heard at `hostNowUs`: what is left of it (seconds)
+// for our copy to play, or nullopt when it is over and is not played (what
+// it did is in the device's state). A hack that lasts is played with what
+// is left on the host clock, at least kHackLeastS (its end then comes with
+// the host's copy's); one at once within kHackLateS of its start.
+inline constexpr float kHackLeastS = 0.25f, kHackLateS = 3.f;
+std::optional<float> HackLeft(float seconds, std::uint64_t startUs, std::uint64_t hostNowUs);
+
+// Whether our copy plays a hack heard of another game: only a copy in our
+// world (else its state follows the session's word as it comes), and not
+// one that plays a hack still (ours or another's: it glitches once).
+enum class Replay : std::uint8_t { Play, NotHere, Playing };
+Replay ReplayOf(bool loaded, float playingLeftS);
+
+// The glitch bit our look takes our copy to have (kDeviceGlitching). A hack
+// our copy played (ours or a replay) ends on its own timer, about when the
+// host's copy of it does: for kGlitchGraceS after that (`endedAgoS` in
+// [0, kGlitchGraceS)) the copy counts as glitching while the session's word
+// has it so, or says nothing yet. So the end of our V's hack is never told
+// as a change of ours (the host's ends itself), and our copy is not made to
+// glitch again for the moment the host's word takes to come. Later, the
+// word is followed: a host whose NPCs still investigate keeps it glitching.
+inline constexpr float kGlitchGraceS = 2.f;
+std::uint16_t SeenFlags(std::uint16_t flags, bool known, std::uint16_t wanted, float endedAgoS);
+
+// Whether another player's hack is marked on a device in our world ("Hacked
+// by NAME", devices.md "A partner's hack, marked"): a distraction (it
+// glitches) on any device, the hacker's lure; turned (friendly) or switched
+// off by a quickhack (`hacked`) on an enemy's device only.
+bool Marked(std::int8_t status, std::uint16_t flags, bool enemy);
 } // namespace tandem::devices

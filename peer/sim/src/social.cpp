@@ -16,6 +16,7 @@ constexpr std::uint64_t kSecond = 1'000'000;
 // security turret, placed entities (the same ids in every game).
 constexpr std::uint64_t kDoor = 0xD00A'0000'0000'0001ull;
 constexpr std::uint64_t kAccessPoint = 0xACCE'0000'0000'0001ull;
+constexpr std::uint64_t kFieldTv = 0x7E1E'0000'0000'0001ull;
 constexpr std::uint64_t kWindows[] = {0x61A5'0000'0000'0001ull, 0x61A5'0000'0000'0002ull};
 constexpr std::uint64_t kSecurityTurret = 0x7E77'0000'0000'0001ull;
 constexpr proto::Vec3 kTurretAt{-905.f, 1899.5f, 37.f};
@@ -365,6 +366,16 @@ void Social::Devices(std::uint64_t nowUs, const Scene &scene, const SimV &v, Out
                              .programs = {TweakDBID("MinigameAction.NetworkCameraFriendly")},
                              .flags = m_random.Chance(0.2) ? p::kBreachFailed : std::uint8_t{0}}});
     Hit("device.breach");
+  }
+  // A distraction on the field's TV as a hack begins, now and then: every
+  // other game plays it (the host drops a second one while one holds).
+  if (v.Doing() == Goal::Hack && m_lastGoal != Goal::Hack && m_random.Chance(0.4)) {
+    out.push_back({p::DeviceHack{.entity = kFieldTv,
+                                 .cls = CName("TVControllerPS"),
+                                 .kind = p::DeviceHackKind::Distraction,
+                                 .action = TweakDBID("DeviceAction.MalfunctionClassHack"),
+                                 .seconds = m_random.Between(4.f, 12.f)}});
+    Hit("device.hack");
   }
   // The host's security turret: it aims at a guest's V near it and fires;
   // a guest's copy says when it has locked its own V.

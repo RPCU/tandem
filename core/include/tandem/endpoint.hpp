@@ -405,6 +405,14 @@ struct DeviceFired {
 struct TurretHeld {
   proto::TurretHands hands;
 };
+// Another player's quickhack on a placed device (stamped by the host): our
+// copy plays it, the game's own action from the hacker's puppet, with
+// `left` seconds of it to go (0: at once; devices.md, "A device's
+// quickhack, on every copy"). Never our own back.
+struct DeviceHacked {
+  proto::DeviceHack hack;
+  float left{};
+};
 // Our claim on a turret was refused: `busy.holder` holds it (first come).
 // Our game lets go of it and says who has it.
 struct TurretRefused {
@@ -682,7 +690,7 @@ using SessionEventVariant = std::variant<
     events::TrafficGive, events::TrafficTake, events::TrafficOwnerChanged, events::Fractured,
     events::DeviceFired, events::TurretHeld, events::LinkDeclined, events::TurretRefused,
     events::TrafficHacked, events::RemoteHitTaken, events::HostNpcVoice, events::PropsMoved,
-    events::PropRested, events::PropPushed>;
+    events::PropRested, events::PropPushed, events::DeviceHacked>;
 // Its copies, moves and conversions compiled in session_event.cpp only, as
 // proto::Message's (tandem/closed_variant.hpp).
 using SessionEvent = ClosedVariant<SessionEventVariant>;
@@ -1133,6 +1141,13 @@ public:
   // V, or lost it (Seen, Lost), to the host. Anything else is not ours to
   // say and goes nowhere.
   void SendDeviceFire(proto::DeviceFire fire);
+  // Our V's quickhack on a placed device, as our copy plays it (devices.md,
+  // "A device's quickhack, on every copy"): stamped with us and the host
+  // clock; a guest's to the host, the host's (and a guest's it passes) to
+  // every other player, unless another player's hack holds the device.
+  void SendDeviceHack(proto::DeviceHack hack);
+  // Host: the hacks that hold the devices, and the doubles dropped.
+  const devices::Hacks &DeviceHacks() const { return m_deviceHacks; }
   // Host: the turrets each guest's copy has locked that guest's V with.
   const std::map<proto::PlayerId, std::set<std::uint64_t>> &DevicesSeeing() const {
     return m_deviceSeen;
@@ -2010,6 +2025,8 @@ private:
   // Host: who holds each turret; whether a player's word on one is passed
   // on (a refused claim is told to its game; `peer` none: ours).
   devices::TurretHolds m_turretHolds;
+  // Host: the device hacks that hold (devices.md, "A device's quickhack").
+  devices::Hacks m_deviceHacks;
   bool HoldTurret(const proto::TurretHands &hands, std::optional<net::PeerId> peer);
   std::uint64_t m_fracturesDropped{};
   devices::FractureRecord m_fractureRecord;
@@ -2035,6 +2052,8 @@ private:
   static constexpr std::size_t kMaxDevicesSeeing = 16;
   std::map<proto::PlayerId, std::set<std::uint64_t>> m_deviceSeen;
   void OnDeviceSeen(proto::PlayerId player, proto::DeviceFire fire, std::vector<SessionEvent> &out);
+  void OnDeviceHack(net::PeerId peer, proto::PlayerId player, proto::DeviceHack hack,
+                    std::vector<SessionEvent> &out);
   void ForgetDevicesSeeing(proto::PlayerId player, std::vector<SessionEvent> &out);
   consistency::FaultyLink m_faults;
   bool m_ended{};

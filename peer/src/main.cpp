@@ -520,6 +520,13 @@ struct Options {
     bool done{};
   };
   std::vector<DeviceOrder> devices;
+  // Our V's quickhacks on devices by id (--device-hack), each played once.
+  struct DeviceHackOrder {
+    tandem::proto::DeviceHack hack;
+    int atSeconds{5};
+    bool done{};
+  };
+  std::vector<DeviceHackOrder> deviceHacks;
   std::string deviceAnswer;
   int deviceAfterSeconds{3};
   // Glass and breakable scenery: what "breaks in our game", and when
@@ -1007,6 +1014,11 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     broken exploded hacked friendly hostile exposed breached\n"
          "                     glitching value=N floor=N station=N; SECONDS into the session\n"
          "                     (5). A guest asks the host; a host says its own device is that\n"
+         "  --device-hack SPEC our V's quickhack on a device, SPEC = "
+         "ENTITY:CLASS:KIND[:S][@SECONDS]:\n"
+         "                     KIND distract glitch overload activate blast noise, S how long\n"
+         "                     it lasts (10; 0 at once), SECONDS into the session (5): the\n"
+         "                     others play it on their copy (DeviceHack, devices.md)\n"
          "  --device-answer W  every device another player changes is made WORDS (as above)\n"
          "                     --device-after seconds later (not the host's reply to it)\n"
          "  --device-after N   see --device-answer (3)\n"
@@ -1247,6 +1259,53 @@ Options::DeviceOrder DeviceOrderOf(std::string_view spec) {
   tandem::devices::What probe;
   if (order.words.empty() || !DeviceWords(order.words, probe))
     Usage(std::format("--device: unknown state in {}", words));
+  return order;
+}
+
+// --device-hack ENTITY:CLASS:KIND[:S][@SECONDS]: the device named as
+// --device names it.
+Options::DeviceHackOrder DeviceHackOf(std::string_view spec) {
+  Options::DeviceHackOrder order;
+  if (const auto at = spec.find('@'); at != std::string_view::npos) {
+    order.atSeconds = Number<int>(spec.substr(at + 1));
+    spec = spec.substr(0, at);
+  }
+  const auto first = spec.find(':');
+  const auto second = first == std::string_view::npos ? first : spec.find(':', first + 1);
+  if (second == std::string_view::npos)
+    Usage("--device-hack is ENTITY:CLASS:KIND[:S][@SECONDS]");
+  auto rest = spec.substr(second + 1);
+  float seconds = 10.f;
+  if (const auto colon = rest.find(':'); colon != std::string_view::npos) {
+    seconds = Number<float>(rest.substr(colon + 1));
+    rest = rest.substr(0, colon);
+  }
+  // The device's name, as --device parses it (with a word it knows).
+  const auto device = DeviceOrderOf(std::string(spec.substr(0, second)) + ":on");
+  using Kind = tandem::proto::DeviceHackKind;
+  struct Known {
+    std::string_view word;
+    Kind kind;
+    std::string_view action, program;
+  };
+  constexpr Known kKnown[] = {
+      {"distract", Kind::Distraction, "DeviceAction.MalfunctionClassHack", ""},
+      {"glitch", Kind::GlitchScreen, "DeviceAction.GlitchScreenBlind", "QuickHack.BlindHack"},
+      {"overload", Kind::Overload, "DeviceAction.OverloadClassHack", ""},
+      {"activate", Kind::Activate, "", ""},
+      {"blast", Kind::AoeDamage, "", ""},
+      {"noise", Kind::HighPitchNoise, "", ""}};
+  const auto known = std::ranges::find(kKnown, rest, &Known::word);
+  if (known == std::end(kKnown))
+    Usage(std::format("--device-hack: unknown kind {}", rest));
+  order.hack = {.entity = device.entity,
+                .cls = device.cls,
+                .kind = known->kind,
+                .action = known->action.empty() ? 0 : TweakDBID(known->action),
+                .program = known->program.empty() ? 0 : TweakDBID(known->program),
+                .seconds = seconds};
+  if (!tandem::proto::Fits(order.hack))
+    Usage(std::format("--device-hack: {} s is not a length", seconds));
   return order;
 }
 
@@ -1647,6 +1706,8 @@ Options Parse(int argc, char **argv) {
       options.sandevistanScale = Number<float>(value);
     else if (flag == "--device")
       options.devices.push_back(DeviceOrderOf(value));
+    else if (flag == "--device-hack")
+      options.deviceHacks.push_back(DeviceHackOf(value));
     else if (flag == "--device-answer") {
       tandem::devices::What probe;
       if (!DeviceWords(value, probe))
@@ -6348,6 +6409,10 @@ int main(int argc, char **argv) {
                   kVerdicts[static_cast<int>(r.verdict)], r.by);
               if (const auto decision = breachHolds.Answer(r))
                 breachSettled(*decision);
+            } else if constexpr (std::is_same_v<E, tandem::events::DeviceHacked>) {
+              Log("device hack: player {}'s kind {} on device {:x} {:#x}, {:.1f} s left of {:.1f}",
+                  e.hack.player, static_cast<int>(e.hack.kind), e.hack.entity, e.hack.cls, e.left,
+                  e.hack.seconds);
             } else if constexpr (std::is_same_v<E, tandem::events::DeviceFired>) {
               using Kind = tandem::proto::DeviceFireKind;
               const auto &f = e.fire;
@@ -7603,6 +7668,14 @@ int main(int argc, char **argv) {
         what = tandem::devices::WhatOf(*record);
       DeviceWords(order.words, what);
       operateDevice(key, what, "--device");
+    }
+    for (auto &order : options.deviceHacks) {
+      if (order.done || !devicesFrom || now < *devicesFrom + std::chrono::seconds(order.atSeconds))
+        continue;
+      order.done = true;
+      endpoint->SendDeviceHack(order.hack);
+      Log("our hack of device {:x} {:#x}: kind {}, {:.1f} s (--device-hack)", order.hack.entity,
+          order.hack.cls, static_cast<int>(order.hack.kind), order.hack.seconds);
     }
     // A device's fire. Host: the bursts owed, five shots a second, then
     // the turret follows nobody. Guest: --turret-seen, then lost 6 s later.

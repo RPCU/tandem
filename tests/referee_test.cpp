@@ -225,6 +225,47 @@ TEST_CASE("referee: a quickhack on a shared vehicle is a player's, passed on, ne
   CHECK(Rules(host).empty());
 }
 
+TEST_CASE("referee: a device's quickhack is a player's, passed on once, never back") {
+  auto guest = Guest();
+  const proto::DeviceHack tv{.player = 3,
+                             .entity = 0x77,
+                             .cls = 0x88,
+                             .kind = proto::DeviceHackKind::Distraction,
+                             .seconds = 10.f,
+                             .startUs = kSecond};
+  guest.Received(1, tv, kSecond);
+  CHECK(Rules(guest).empty());
+  // Our own back; the host's own while player 3's holds it; a kind past the last.
+  auto ours = tv;
+  ours.player = 2;
+  ours.startUs = 12 * kSecond;
+  guest.Received(1, ours, 12 * kSecond);
+  auto second = tv;
+  second.player = 1;
+  second.startUs = 3 * kSecond;
+  guest.Received(1, second, 3 * kSecond);
+  auto unknown = tv;
+  unknown.kind = static_cast<proto::DeviceHackKind>(9);
+  guest.Received(1, unknown, 13 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"authority.own-state-back",
+                                                 "authority.device-held", "value.range"});
+  // Once it ran out, anyone's again.
+  auto later = tv;
+  later.player = 1;
+  later.startUs = 40 * kSecond;
+  guest.Received(1, later, 40 * kSecond);
+  CHECK(Rules(guest).size() == 3);
+  // Host: a guest says it in its own name.
+  auto host = Host();
+  auto asked = tv;
+  asked.player = 2;
+  host.Received(2, asked, kSecond);
+  CHECK(Rules(host).empty());
+  asked.player = 3;
+  host.Received(2, asked, 2 * kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"authority.not-yours"});
+}
+
 TEST_CASE("referee: a car's paint is its owner's word, passed on, never back") {
   auto guest = Guest();
   guest.Received(1,

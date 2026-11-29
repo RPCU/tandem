@@ -87,6 +87,7 @@ file: the same in every game) and the class name of its state; its
 | `TurretHands` | the controller's game → host → the linked | a turret in a player's hands: where it points, whether it fires (5 a second while held), let go. State channel, at most 32 bytes ("A turret in a player's hands") |
 | `TurretBusy` | host → the refused player | its claim on a turret another player holds is refused: who holds it. One-shot, at most once a second per claim ("A turret in a player's hands") |
 | `Fracture` | any game → host → everyone (a piece new to the record) or the linked (another piece of a known one) | something broke: where, and the placed entity's destruction component when it is one. About 34 bytes; the host holds each guest to 48 then 24 a second. The record's entries again to a late joiner and in a world resync |
+| `DeviceHack` (protocol 28) | the hacker's game → host → every other player | a V's quickhack on a placed device that plays for a while: the device, the game's action it is (`DeviceHackKind`), its record and program, how long, when it began (host clock). One-shot, at most 56 bytes ("A device's quickhack, on every copy") |
 
 Sending the _state the device should be in_, not the action that was
 pressed, makes every message idempotent, makes a late joiner and a live
@@ -304,7 +305,55 @@ alarm` (testing.md). Scenarios `devices-camera-friendly` (the mock guest
   followed, no new alarm) and `turret-friendly` (and its copy's `Seen`:
   the host's turret takes no puppet).
 
-## A partner's hack, marked
+## A device's quickhack, on every copy
+
+"Hacked devices (a distraction and the rest) show on both players, and pull
+the NPCs of whichever game runs them." Built 2026-11-29, **not run in
+game**. Engine facts: [`../research/engine/devices.md`](../research/engine/devices.md)
+§13.180. Code: core `devices::Hacks`, `HackLeft`, `ReplayOf`, `SeenFlags`,
+`Marked`; `Endpoint::SendDeviceHack`, `OnDeviceHack`; `Devices.reds`.
+
+- **What it is in vanilla** (2.50): a device quickhack is an action on the
+  device's state (`QuickHackDistraction`, `GlitchScreen`, `OverloadDevice`,
+  `ActivateDevice`, `QuickHackAoeDamage`, `QuickHackHighPitchNoise`): its
+  state starts it (glitching, overloaded) and ends it itself after its
+  length (a delayed copy of the action, completed); the entity plays its
+  look (`StartGlitching`: a screen's distortion, a light's flicker, a
+  machine's animation and sound, steam, a fuse box's EMP and smoke) and,
+  once performed, its area effect: a `Distract` stimulus from the device,
+  its instigator the action's executor (the hacker), which the NPCs in its
+  range react to (they come and look; a subliminal message's program goes
+  on who looks). The RAM cost, the XP and the trace are the hacker's
+  quickhack pipeline's, before the action.
+- **Before**: only its state travelled (the glitching bit): a copy played
+  `QuestStartGlitch` (the look, no stimulus); the host played a guest's
+  distraction with its own length and no hacker. With regions the NPCs
+  near the device may be the guest's game's: nothing pulled them.
+- **Now**: the hacker's game runs its quickhack as in solo (cost, XP,
+  heat, its own NPCs). Its `DeviceHack` goes to every other game, which
+  plays the **same action on its own copy**, the hacker's puppet as its
+  executor, for what is left of it on the host clock (`HackLeft`: at
+  least 0.25 s; one at once within 3 s): the look and sound, the ending
+  at the same moment as the hacker's (the copy's own timer), and the
+  stimulus for the NPCs that game runs. A proxy takes no stimulus of its
+  own game (`npcs.md`), so each NPC hears it once, on its owner's game, and
+  every copy shows it walking over; NPCs of both games in range: both.
+  The crime and kills of what it sets off are the puppet's player's (as
+  for an explosive). Damage a copy's effect deals hurts that game's own V
+  and the NPCs it runs; no game forwards a device's hit on a proxy.
+- **Once**: the host drops a second hack of a device another player's
+  holds (`devices::Hacks`, counted: `DeviceHacks().Doubled()`); a copy
+  that plays a hack still plays no other (`ReplayOf`).
+- **Its end**: a copy's glitch that ends with the hack it played is not a
+  change of its V's (`SeenFlags`: for 2 s, while the session's word still
+  glitches, the copy counts as glitching), so no game asks the host to
+  end its glitch, and no copy glitches again in the moment the host's
+  word takes. A host whose NPCs still investigate keeps it glitching
+  (vanilla's `IsInvestigated`): the others follow its word after that.
+- **State**: what the device is afterwards (on, off, disabled, hacked,
+  glitching) is still `DeviceState`'s, which a late joiner and a device
+  that streams in get.
+
 
 "Visual feedback on the minimap and live for a device hacked by an ally."
 Built 2026-11-21, **not yet run in game**. Code: `Devices.reds`
