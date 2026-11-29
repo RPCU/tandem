@@ -72,7 +72,9 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // them).
 // 30: ListenLine.flags kListenPicked (the owner's pick of its hub, said as
 // its V's line when the option is silent; a game of 29 refuses it).
-inline constexpr std::uint16_t kProtocolVersion = 30;
+// 31: HostWorld appended (the host's world on a guest, story.md "The host's
+// world"; a game of 30 cannot read it).
+inline constexpr std::uint16_t kProtocolVersion = 31;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are
@@ -3796,6 +3798,35 @@ struct ListenPose {
   friend bool operator==(const ListenPose &, const ListenPose &) = default;
 };
 
+// ---- The host's world (appended, protocol 31; story.md "The host's world") ----
+// The part of the host's world its story's progress sets that a guest's
+// game can be given, by the catalogue both games compile in
+// (tandem/hostworld.hpp, generated from the game data): the world-visible
+// facts' values and the story-only community entries active in the host's
+// world. Host to guests, the whole state on every change (facts and entries
+// sorted by index, each once; a fact not named is 0), a story message: kept
+// for late joiners, in the story digest, an explicit "none" in a story
+// resync. A guest of another catalogue (`catalogue`, its hash) applies none.
+inline constexpr std::size_t kMaxHostWorldFacts = 1024;
+inline constexpr std::size_t kMaxHostWorldEntries = 8192;
+struct HostWorldFact {
+  std::uint16_t index{}; // in hostworld::Facts()
+  std::int32_t value{};  // never 0 (a fact not named is 0)
+  friend bool operator==(const HostWorldFact &, const HostWorldFact &) = default;
+};
+struct HostWorldEntry {
+  std::uint16_t index{}; // in hostworld::Entries()
+  std::uint8_t phase{};  // 0: none said; else 1 + its index in the entry's phases
+  friend bool operator==(const HostWorldEntry &, const HostWorldEntry &) = default;
+};
+struct HostWorld {
+  PlayerId player{};         // whose world (the host): set by the host's endpoint
+  std::uint32_t catalogue{}; // hostworld::CatalogueHash() of the sender
+  std::vector<HostWorldFact> facts;
+  std::vector<HostWorldEntry> entries; // the active ones
+  friend bool operator==(const HostWorld &, const HostWorld &) = default;
+};
+
 // An NPC, a finite health in 0..1, at most kMaxBossEffects effects in
 // ascending order, none twice and none 0, at most kMaxBossSpots spots, each
 // a percent or kSpotUnknown.
@@ -3825,7 +3856,7 @@ using MessageVariant = std::variant<
     ScenePlace, LinkDecline, WorldPrefabs, StoryGates, WeakSpotHit, HackTraced, TurretBusy,
     TrafficHack, CarPaint, HitTaken, Degraded, TrafficLights, NpcVoice, CorpsePose, OwnCar,
     OpenWorldDone, PropStates, PropRest, PropPush, HostCard, BossState, ScriptedKill, DeviceHack,
-    ListenScene, ListenLine, ListenPose>;
+    ListenScene, ListenLine, ListenPose, HostWorld>;
 
 // A message: MessageVariant, its copies, moves and conversions compiled in
 // message.cpp only (tandem/closed_variant.hpp). std::visit, std::get_if,
@@ -3835,7 +3866,7 @@ bool operator==(const Message &a, const Message &b);
 
 // A story message (Journal … QuestReward, StoryEffect, SceneState … SceneLine,
 // VehicleUnlock, StoryRestrictions, QuestInteract, SceneProp, ScenePlace,
-// WorldPrefabs, StoryGates, OpenWorldDone):
+// WorldPrefabs, StoryGates, OpenWorldDone, HostWorld):
 // endpoint.hpp relays these through one path.
 bool IsStory(const Message &message);
 // A hit outcome message (NpcStrike … AreaHit, Throw … Defended, ThrowPath),

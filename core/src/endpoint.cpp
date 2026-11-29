@@ -1505,6 +1505,10 @@ void Endpoint::SendDomainsTo(net::PeerId peer, std::uint8_t domains, bool resync
     // shows its own pins again; ForJoiner said it when the host had).
     if (resync && !m_story.OpenWorldSaid())
       Send(peer, proto::OpenWorldDone{.player = m_you});
+    // Nor the host's world (a guest that missed it keeps its own; said
+    // whole when the host's game had said it, by ForJoiner).
+    if (resync && !m_story.HostWorldSaid())
+      Send(peer, proto::HostWorld{.player = m_you});
   } else if (domains & proto::kDomainNpcs) {
     // Its view changed, not the story: the cast as its view holds it now.
     SendCastTo(peer);
@@ -3800,6 +3804,26 @@ void Endpoint::SendStory(proto::Message message, proto::PlayerId to) {
     set.erase(std::unique(set.begin(), set.end()), set.end());
     if (set.size() > proto::kMaxOpenWorldDone)
       set.resize(proto::kMaxOpenWorldDone);
+    if (!m_story.Note(message))
+      return;
+    Broadcast(message);
+    return;
+  }
+  if (auto *world = std::get_if<proto::HostWorld>(&message)) {
+    world->player = m_you;
+    // One state, said one way: by index, each once, no fact at 0.
+    auto &facts = world->facts;
+    std::erase_if(facts, [](const auto &fact) { return fact.value == 0; });
+    std::ranges::stable_sort(facts, {}, &proto::HostWorldFact::index);
+    facts.erase(std::ranges::unique(facts, {}, &proto::HostWorldFact::index).begin(), facts.end());
+    if (facts.size() > proto::kMaxHostWorldFacts)
+      facts.resize(proto::kMaxHostWorldFacts);
+    auto &entries = world->entries;
+    std::ranges::stable_sort(entries, {}, &proto::HostWorldEntry::index);
+    entries.erase(std::ranges::unique(entries, {}, &proto::HostWorldEntry::index).begin(),
+                  entries.end());
+    if (entries.size() > proto::kMaxHostWorldEntries)
+      entries.resize(proto::kMaxHostWorldEntries);
     if (!m_story.Note(message))
       return;
     Broadcast(message);

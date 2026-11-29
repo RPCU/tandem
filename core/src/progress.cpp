@@ -60,7 +60,7 @@ std::string LeftNames(std::uint32_t left) {
 
 bool Leave::Locked() const {
   return m_step == LeaveStep::Session || m_step == LeaveStep::Cleaning ||
-         m_step == LeaveStep::Dirty;
+         m_step == LeaveStep::Dirty || (m_mode == LeaveMode::Home && m_step == LeaveStep::Loading);
 }
 
 LeaveAction Leave::Tick(const LeaveInput &input) {
@@ -89,6 +89,13 @@ LeaveAction Leave::Tick(const LeaveInput &input) {
   case LeaveStep::Loading:
     return LeaveAction::None;
   case LeaveStep::Session:
+    if (m_mode == LeaveMode::Home) {
+      // Nothing of this world may be saved: home by our own save at once,
+      // or (an exit, a checkpoint) by the record alone, at the next load.
+      m_step = LeaveStep::Loading;
+      m_owed = false;
+      return input.save ? LeaveAction::Saved : LeaveAction::Load;
+    }
     m_step = LeaveStep::Cleaning;
     m_since = input.now;
     m_chosen = input.chosen;
@@ -155,8 +162,111 @@ LeaveAction Leave::Tick(const LeaveInput &input) {
 }
 
 const char *NameOf(LeaveMode mode) {
-  constexpr const char *names[] = {"stay", "save", "reload"};
+  constexpr const char *names[] = {"stay", "save", "reload", "home"};
   return names[static_cast<std::size_t>(mode)];
+}
+
+void Home::Loaded(double now) {
+  m_step = HomeStep::Settling;
+  m_since = now;
+  m_overlay = false;
+  m_asked = false;
+}
+
+HomeAction Home::Tick(const HomeInput &input) {
+  if (input.session) {
+    switch (m_step) {
+    case HomeStep::Session:
+      return HomeAction::None;
+    case HomeStep::JoinSaving:
+      if (input.saved > 0) {
+        m_step = HomeStep::Session;
+        m_overlay = true;
+        return HomeAction::Overlay;
+      }
+      if (input.saved < 0 || input.now - m_since >= kHomeSavedBy) {
+        m_step = HomeStep::Session;
+        m_overlay = false;
+        return HomeAction::NoOverlay;
+      }
+      return HomeAction::None;
+    default:
+      // A session began: our own world goes to disk first, unless it was
+      // loaded for this join (that save is this world). A record still
+      // waiting stays on disk: it is that V's, for its save.
+      if (input.loadedForJoin) {
+        m_step = HomeStep::Session;
+        m_overlay = true;
+        return HomeAction::Overlay;
+      }
+      m_step = HomeStep::JoinSaving;
+      m_since = input.now;
+      return HomeAction::JoinSave;
+    }
+  }
+  switch (m_step) {
+  case HomeStep::JoinSaving:
+  case HomeStep::Session:
+    // Out (Leave's Home mode loads our save; Loaded follows).
+    m_step = HomeStep::Idle;
+    m_overlay = false;
+    return HomeAction::None;
+  case HomeStep::Idle:
+  case HomeStep::Held:
+    return HomeAction::None;
+  case HomeStep::Settling:
+    if (!input.playing) {
+      m_since = input.now;
+      return HomeAction::None;
+    }
+    if (input.now - m_since < kHomeSettle)
+      return HomeAction::None;
+    if (!input.pending) {
+      m_step = HomeStep::Idle;
+      return HomeAction::None;
+    }
+    if (!input.matches) {
+      m_step = HomeStep::Held;
+      return HomeAction::Held;
+    }
+    m_step = HomeStep::Giving;
+    return HomeAction::Give;
+  case HomeStep::Giving:
+    if (!input.given)
+      return HomeAction::None;
+    m_step = HomeStep::Saving;
+    m_since = input.now;
+    m_asked = false;
+    return HomeAction::None;
+  case HomeStep::Saving:
+    if (!m_asked) {
+      if (input.blocked) {
+        if (input.now - m_since < kHomeSaveBy)
+          return HomeAction::None;
+        m_step = HomeStep::Idle;
+        return HomeAction::SaveFailed;
+      }
+      m_asked = true;
+      m_since = input.now;
+      return HomeAction::Save;
+    }
+    if (input.saved > 0) {
+      m_step = HomeStep::Idle;
+      return HomeAction::Applied;
+    }
+    if (input.saved < 0 || input.now - m_since >= kHomeSavedBy) {
+      m_step = HomeStep::Idle;
+      return HomeAction::SaveFailed;
+    }
+    return HomeAction::None;
+  }
+  return HomeAction::None;
+}
+
+const char *NameOf(HomeStep step) {
+  constexpr const char *names[] = {"idle",   "join-saving", "session", "settling",
+                                   "giving", "saving",      "held"};
+  return names[static_cast<std::size_t>(step)];
 }
 
 const char *NameOf(LeaveStep step) {

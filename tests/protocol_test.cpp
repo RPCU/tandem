@@ -808,6 +808,26 @@ TEST_CASE("story restrictions survive encoding, are a story message, and say one
   CHECK(Decode(Encode(many)).has_value());
 }
 
+TEST_CASE("the host's world survives encoding, is a story message, and is said one way") {
+  RoundTrips(HostWorld{.player = 1,
+                       .catalogue = 0xdeadbeef,
+                       .facts = {{.index = 2, .value = 1}, {.index = 9, .value = -4}},
+                       .entries = {{.index = 0}, {.index = 4000, .phase = 3}}});
+  RoundTrips(HostWorld{.player = 1});
+  CHECK(IsStory(HostWorld{}));
+  CHECK(ChannelOf(HostWorld{}) == Channel::Bulk);
+  CHECK(std::string(NameOf(HostWorld{})) == "HostWorld");
+  // Unsorted, repeated or a fact at 0: refused.
+  CHECK_FALSE(
+      Decode(Encode(HostWorld{.facts = {{.index = 3, .value = 1}, {.index = 2, .value = 1}}}))
+          .has_value());
+  CHECK_FALSE(
+      Decode(Encode(HostWorld{.facts = {{.index = 2, .value = 1}, {.index = 2, .value = 1}}}))
+          .has_value());
+  CHECK_FALSE(Decode(Encode(HostWorld{.facts = {{.index = 2, .value = 0}}})).has_value());
+  CHECK_FALSE(Decode(Encode(HostWorld{.entries = {{.index = 5}, {.index = 5}}})).has_value());
+}
+
 TEST_CASE("open-world activities done survive encoding and are a story message") {
   RoundTrips(OpenWorldDone{.player = 1, .markers = {0x10, 0x8f3a5c2eU}});
   RoundTrips(OpenWorldDone{.player = 1});

@@ -5,6 +5,7 @@
 
 #include "tandem/comms.hpp"
 #include "tandem/consistency.hpp"
+#include "tandem/hostworld.hpp"
 #include "tandem/regions.hpp"
 #include "tandem/trade.hpp"
 
@@ -69,6 +70,7 @@ TANDEM_SAID_BY(Host, VehicleUnlock)
 TANDEM_SAID_BY(Host, StoryRestrictions)
 TANDEM_SAID_BY(Host, WorldPrefabs)
 TANDEM_SAID_BY(Host, OpenWorldDone)
+TANDEM_SAID_BY(Host, HostWorld)
 TANDEM_SAID_BY(Host, BreachResult)
 // Who holds a turret is the host's to say (devices::TurretHolds).
 TANDEM_SAID_BY(Host, TurretBusy)
@@ -984,6 +986,20 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
           inRange = m.prefabs.size() <= p::kMaxWorldPrefabs;
         } else if constexpr (std::is_same_v<M, p::OpenWorldDone>) {
           inRange = m.markers.size() <= p::kMaxOpenWorldDone;
+        } else if constexpr (std::is_same_v<M, p::HostWorld>) {
+          // Indices in the catalogue both games compile in (hostworld.hpp),
+          // each fact said non-zero, an entry's phase among its own.
+          const auto facts = hostworld::Facts();
+          const auto entries = hostworld::Entries();
+          inRange = m.facts.size() <= p::kMaxHostWorldFacts &&
+                    m.entries.size() <= p::kMaxHostWorldEntries;
+          if (m.catalogue == hostworld::CatalogueHash()) {
+            for (const auto &fact : m.facts)
+              inRange = inRange && fact.index < facts.size() && fact.value != 0;
+            for (const auto &entry : m.entries)
+              inRange = inRange && entry.index < entries.size() &&
+                        entry.phase <= hostworld::PhasesOf(entries[entry.index]).size();
+          }
         } else if constexpr (std::is_same_v<M, p::SceneState>) {
           finite = std::isfinite(m.rate) && Finite(m.anchor) && std::isfinite(m.yaw) &&
                    std::isfinite(m.radius);
@@ -1920,6 +1936,13 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
             Add("authority.host-only",
                 std::format("world prefabs said to be player {}'s: only the host's world has them",
                             m.player));
+        } else if constexpr (std::is_same_v<M, p::HostWorld>) {
+          // The host's world: what its own story's progress set.
+          if (m.player != m_hostPlayer)
+            Add("authority.host-only",
+                std::format(
+                    "the host's world said to be player {}'s: only the host's story sets it",
+                    m.player));
         } else if constexpr (std::is_same_v<M, p::OpenWorldDone>) {
           // The host's world: the activities its own game finished. Done
           // should stay done (a hint: its map's pins are what it reads, and

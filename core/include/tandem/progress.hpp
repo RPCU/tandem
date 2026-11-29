@@ -70,7 +70,12 @@ float ProxyShift(float level, float applied, float hostNpcLevel);
 //   Save    the same, then one save of the game's own (a quick save);
 //   Reload  the same, then load that save: the world is rebuilt from it.
 //           Only when the player chose to leave; a lost host is a Save.
-enum class LeaveMode : std::uint8_t { Stay, Save, Reload };
+//   Home    the host's world (host_world = on, progression.md "The trip
+//           home"): our world was the host's, never to be saved: no save
+//           at all, our own save loaded at once (or, before an exit, none:
+//           the V's record is applied at the next load). Saving stays
+//           locked until a world is loaded (Reset).
+enum class LeaveMode : std::uint8_t { Stay, Save, Reload, Home };
 
 // Co-op state still in a guest's game after a session (bits). While any is
 // set no save is made: a save must never hold co-op state.
@@ -159,6 +164,61 @@ private:
 const char *NameOf(LeaveMode mode);
 const char *NameOf(LeaveStep step);
 const char *NameOf(LeaveAction action);
+
+// ---- The trip home's two ends (progression.md, "The trip home") ----
+// The join's save before the host's world applies, and the V's record given
+// back once our own save has loaded. The leave itself is Leave's Home mode.
+enum class HomeStep : std::uint8_t {
+  Idle,       // no session, no record waiting
+  JoinSaving, // the join's save of our own world was asked for
+  Session,    // in the host's world (Overlay() says whether it applies)
+  Settling,   // a world was loaded: waiting for it to play
+  Giving,     // the record's gains are being given
+  Saving,     // given: the save was asked for
+  Held,       // the loaded V is not the record's: it waits
+};
+enum class HomeAction : std::uint8_t {
+  None,
+  JoinSave,  // save our own world now (the game's quick save)
+  Overlay,   // the host's world may apply (the join's save is on disk)
+  NoOverlay, // the join's save failed: our own world for this session
+  Give,      // give the record's gains now (Given() when done)
+  Save,      // they are given: save now
+  Applied,   // saved: the record is done (mark it applied)
+  Held,      // the loaded V is not the record's (said once a load)
+  SaveFailed // given, not saved: the player is told to save
+};
+struct HomeInput {
+  double now{};
+  bool session{};       // a guest in a session now
+  bool loadedForJoin{}; // this world was loaded for the join (HoldEarly)
+  bool pending{};       // a record not applied is on disk
+  bool matches{};       // the loaded V is that record's baseline
+  bool playing{};       // the world plays (no loading screen, a V)
+  bool blocked{};       // the game's own save locks are on
+  std::int8_t saved{};  // since a save was asked: 0 no word, 1 written, -1 failed
+  bool given{};         // the gains are given (and read back)
+};
+inline constexpr double kHomeSettle = 2.0;   // a load plays this long before the record
+inline constexpr double kHomeSavedBy = 30.0; // no word of a save then: failed
+inline constexpr double kHomeSaveBy = 120.0; // the game's locks still on then: failed
+
+class Home {
+public:
+  HomeAction Tick(const HomeInput &input);
+  HomeStep Step() const { return m_step; }
+  // The host's world applies now.
+  bool Overlay() const { return m_step == HomeStep::Session && m_overlay; }
+  // A world was loaded (ours, from the trip home or the menu).
+  void Loaded(double now);
+
+private:
+  HomeStep m_step{HomeStep::Idle};
+  double m_since{};
+  bool m_overlay{};
+  bool m_asked{}; // the save of Saving was asked for
+};
+const char *NameOf(HomeStep step);
 
 // ---- Our saves now (System.reds IsSavingLocked, LeftOver, SaveBlocker;
 // asked through TandemSaveRules, progress_natives.cpp) ----

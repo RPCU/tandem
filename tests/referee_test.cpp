@@ -2,6 +2,7 @@
 // breaks none (docs/architecture/sim.md).
 
 #include "ports.hpp"
+#include "tandem/hostworld.hpp"
 #include "tandem/regions.hpp"
 #include "tandem/sim/coverage.hpp"
 #include "tandem/sim/names.hpp"
@@ -682,6 +683,39 @@ TEST_CASE("referee: world prefabs are the host's world, story gates each player'
   CHECK(Broke(guest, "authority.host-only"));
   guest.Received(1, proto::StoryGates{.player = 2, .flags = 0}, kSecond);
   CHECK(Broke(guest, "authority.own-state-back"));
+}
+
+TEST_CASE("referee: the host's world is the host's, its indices in the catalogue") {
+  auto host = Host();
+  host.Received(2, proto::HostWorld{.player = 2, .catalogue = hostworld::CatalogueHash()}, kSecond);
+  CHECK(Broke(host, "authority.host-only"));
+
+  auto guest = Guest();
+  guest.Received(1,
+                 proto::HostWorld{.player = 1,
+                                  .catalogue = hostworld::CatalogueHash(),
+                                  .facts = {{.index = 0, .value = 1}},
+                                  .entries = {{.index = 1}}},
+                 kSecond);
+  // Another build's catalogue: its indices are its own.
+  guest.Received(1,
+                 proto::HostWorld{.player = 1,
+                                  .catalogue = hostworld::CatalogueHash() + 1,
+                                  .facts = {{.index = 60000, .value = 1}}},
+                 kSecond);
+  CHECK(Rules(guest).empty());
+  // Said to be another player's world.
+  guest.Received(1, proto::HostWorld{.player = 3, .catalogue = hostworld::CatalogueHash()},
+                 kSecond);
+  CHECK(Broke(guest, "authority.host-only"));
+  // An index beyond our catalogue.
+  auto range = Guest();
+  range.Received(1,
+                 proto::HostWorld{.player = 1,
+                                  .catalogue = hostworld::CatalogueHash(),
+                                  .facts = {{.index = 60000, .value = 1}}},
+                 kSecond);
+  CHECK_FALSE(Rules(range).empty());
 }
 
 TEST_CASE("referee: open-world activities done are the host's world's") {
