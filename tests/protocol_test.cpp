@@ -1645,6 +1645,46 @@ TEST_CASE("an NPC's scripted kill of a V is a small reliable one-shot for that V
   CHECK_FALSE(Decode(Encode(lost)).has_value());
 }
 
+TEST_CASE("a device's quickhack is a small reliable one-shot of a known kind and length") {
+  const DeviceHack hack{.player = 2,
+                        .entity = 0x1234'5678'9abc'def0ULL,
+                        .cls = 0x0fed'cba9'8765'4321ULL,
+                        .kind = DeviceHackKind::GlitchScreen,
+                        .action = 0x0b'1234'5678ULL,
+                        .program = 0x0c'8765'4321ULL,
+                        .seconds = 12.5f,
+                        .startUs = 987'654'321};
+  RoundTrips(hack);
+  CHECK(ChannelOf(hack) == Channel::Event);
+  CHECK(IsReliable(hack));
+  CHECK_FALSE(IsCombat(hack));
+  CHECK(tandem::consistency::IsOneShot(hack));
+  CHECK(std::string_view(NameOf(hack)) == "DeviceHack");
+  CHECK(Message(hack).index() == Message(ScriptedKill{}).index() + 1); // appended
+  CHECK(Encode(hack).size() <= 56);
+  CHECK(kProtocolVersion >= 28);
+  // No device, no class, a kind past the last, a length below nothing, too
+  // long, or not a number: refused.
+  auto bad = hack;
+  bad.entity = 0;
+  CHECK_FALSE(Decode(Encode(bad)).has_value());
+  bad = hack;
+  bad.cls = 0;
+  CHECK_FALSE(Decode(Encode(bad)).has_value());
+  bad = hack;
+  bad.kind = static_cast<DeviceHackKind>(static_cast<int>(kDeviceHackLast) + 1);
+  CHECK_FALSE(Decode(Encode(bad)).has_value());
+  for (const float seconds :
+       {-1.f, kDeviceHackMaxS + 1.f, std::numeric_limits<float>::quiet_NaN()}) {
+    bad = hack;
+    bad.seconds = seconds;
+    CHECK_FALSE(Decode(Encode(bad)).has_value());
+  }
+  bad = hack;
+  bad.seconds = 0.f; // at once
+  CHECK(Decode(Encode(bad)).has_value());
+}
+
 TEST_CASE("an NPC's voice line is a small reliable one-shot with a known context") {
   const NpcVoice line{
       .npc = 12, .context = 0x1234'5678'9abc'def0ULL, .delayMs = 500, .flags = kVoiceInVehicle};

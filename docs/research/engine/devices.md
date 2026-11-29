@@ -558,3 +558,56 @@ ModeCommand`, 295164); photo mode, braindances and Johnny (Activity,
   camera as on foot (`time report` during a takeover), the remote range in
   metres (`player.vehicleQuickHacks.maxRange`), what V's pose stream reads
   while its third-person body is shown. [to-see]
+
+### 13.188 A device's quickhack: its action, its look, its stimulus, its end (2026-11-29, read in final.reds (2.50), not run)
+
+- Each device state lists its quickhacks (`GetQuickHackActions`, per
+  class): `QuickHackDistraction` (TVs, radios, speakers, jukeboxes,
+  intercoms, vending and arcade machines, billboards, LCD screens,
+  computers, terminals, alarms, security gates, fuse boxes, lights
+  `GameplayLightControllerPS`, forklifts, robotic arms, holo tables,
+  retractable ads, `ActivatedDevice` traps…), `GlitchScreen` (screens:
+  `DeviceAction.GlitchScreenSuicide`/`Blind`/`Grenade` with a
+  `QuickHack.*` program, 252423), `OverloadDevice` (fuse boxes and
+  generators `FuseBoxControllerPS`, explosives, blinding lights, smoke
+  machines, netrunner chairs, server nodes), `ActivateDevice`
+  (`ActivatedDeviceControllerPS`, 251242), `QuickHackAoeDamage` and
+  `QuickHackHighPitchNoise` (radios, 480498); the rest change what the
+  device is (`QuickHackToggleON`, `ForceIgnoreTargets`,
+  `SetDeviceAttitude`, `ToggleTakeOverControl`, `QuickHackToggleOpen`,
+  `ToggleBlockade`, `QuickHackToggleActivate`…). While a device glitches
+  or distracts, every quickhack of it is greyed out (`LocKey#7004`,
+  252446). [2.5-untested]
+- The state starts it and ends it: `ScriptableDeviceComponentPS.OnQuickHackDistraction`
+  (31381) sets `m_isGlitching`, `SetCanTriggerStim(true)` and
+  `ExecutePSActionWithDelay(evt, this, duration)`; the delayed copy, with
+  duration 0 (`IsCompleted`, 27581), clears it, unless NPCs investigate it
+  (`IsInvestigated`: it stays until their task ends, `FinishDistraction`,
+  31371, from the entity's `TaskDeactivated`, 77717). `OnGlitchScreen`
+  (33269) the same (only on a powered device); `FuseBoxControllerPS.OnOverloadDevice`
+  sets `m_isOverloaded` (persistent) and ends in `ToggleActivation`;
+  `ActivatedDeviceControllerPS.OnActivateDevice` (251441) toggles its
+  status (disabled when `m_disableOnActivation`), glitching when its
+  setup says so. `m_isGlitching` is not persistent. [2.5-untested]
+- The entity plays its look: `Device.OnQuickHackDistraction` (77517)
+  `StartGlitching(DEFAULT)` and `ShowQuickHackDuration` (the duration
+  bar, a stat pool on the device); `OnGlitchScreen` `SUBLIMINAL_MESSAGE`
+  and the program for who investigates; `FuseBox.StartOverloading`
+  (503043) an `emp` game effect of its area effect's range, smoke,
+  `ToggleVisibility(false)` (its destroyed parts, `ForceDisableDevice`);
+  `Device.StopOverload` kills an NPC in the device's workspot after a
+  delay (`KillNPCWorkspotUser`, `npc.Kill(null, true)`). Nothing restores
+  a glitch's look when the entity streams in. [2.5-untested]
+- The stimulus: `Device.OnPerformedAction` (75087), for an action that
+  `CanTriggerStim`, `TriggerAreaEffectDistractionByAction` (76532) then
+  `TriggerArreaEffectDistraction` (76604): the device's broadcaster
+  `SetSingleActiveStimuli(Distract, lifetime, range)` from its
+  `FxResourceMapperComponent` area effect, `attackInstigator` the action's
+  executor. It reaches the NPCs of that game only. [2.5-untested]
+- What the hacker pays (RAM, the XP, the trace) is its quickhack's
+  upload (`ProcessRPGAction`, before the action): an action executed on a
+  state with `ExecutePSAction` pays nothing and gives nothing.
+  [2.5-untested]
+- Used: `Devices.reds` (`PlayHack`, the capture in the `Notify` wrap), the
+  core rules (`devices::HackLeft`, `SeenFlags`); `devices.md`, "A
+  device's quickhack, on every copy".

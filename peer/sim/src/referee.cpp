@@ -156,6 +156,7 @@ TANDEM_SAID_BY(Either, TrafficGone)
 TANDEM_SAID_BY(Either, TrafficStatus)
 TANDEM_SAID_BY(Either, TrafficHit)
 TANDEM_SAID_BY(Either, TrafficHack)
+TANDEM_SAID_BY(Either, DeviceHack)
 TANDEM_SAID_BY(Either, TrafficClaim)
 TANDEM_SAID_BY(Either, TrafficSet)
 TANDEM_SAID_BY(Either, Heat)
@@ -379,7 +380,7 @@ p::PlayerId *SenderOf(p::Message &message) {
                            std::is_same_v<M, p::DeviceFire> || std::is_same_v<M, p::ThrowPath> ||
                            std::is_same_v<M, p::TurretHands> || std::is_same_v<M, p::Race> ||
                            std::is_same_v<M, p::StoryGates> || std::is_same_v<M, p::WeakSpotHit> ||
-                           std::is_same_v<M, p::HackTraced>)
+                           std::is_same_v<M, p::HackTraced> || std::is_same_v<M, p::DeviceHack>)
           return &m.player;
         else
           return nullptr;
@@ -993,6 +994,10 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
           // A named vehicle, a hack this version knows, a length.
           finite = std::isfinite(m.seconds);
           inRange = m.id != 0 && m.hack <= p::CarHack::Accelerate && (!finite || m.seconds >= 0.f);
+        } else if constexpr (std::is_same_v<M, p::DeviceHack>) {
+          // A device, a kind this version knows, a length (devices.md).
+          finite = std::isfinite(m.seconds);
+          inRange = !finite || p::Fits(m);
         } else if constexpr (std::is_same_v<M, p::CarPaint>) {
           // Flags this version knows, a template or colours, a hue in degrees.
           finite = std::isfinite(m.lightsHue);
@@ -1912,6 +1917,20 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
         } else if constexpr (std::is_same_v<M, p::TrafficHack>) {
           // Another player's quickhack on a shared vehicle; never ours back.
           notOurs(m.player);
+        } else if constexpr (std::is_same_v<M, p::DeviceHack>) {
+          // Another player's quickhack on a device; never ours back, never a
+          // second one while another player's holds it (devices::Hacks).
+          notOurs(m.player);
+          const auto key = std::pair{m.entity, m.cls};
+          const auto held = m_deviceHacks.find(key);
+          if (held != m_deviceHacks.end() && held->second.first != m.player &&
+              m.startUs + 500'000 < held->second.second)
+            Add("authority.device-held",
+                std::format("player {}'s hack of device {:#x} passed on while player {}'s held it",
+                            m.player, m.entity, held->second.first));
+          const auto length = m.seconds > 0.f ? static_cast<std::uint64_t>(m.seconds * 1e6f)
+                                              : std::uint64_t{1'000'000};
+          m_deviceHacks[key] = {m.player, m.startUs + length};
         } else if constexpr (std::is_same_v<M, p::CarPaint>) {
           // Another player's car's paint; never ours back.
           notOurs(m.player);

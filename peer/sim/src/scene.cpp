@@ -373,6 +373,8 @@ bool Deliver(Endpoint &endpoint, const Outgoing &outgoing) {
             endpoint.ReportDevice(m);
         } else if constexpr (std::is_same_v<M, p::DeviceUse>)
           endpoint.UseDevice(m);
+        else if constexpr (std::is_same_v<M, p::DeviceHack>)
+          endpoint.SendDeviceHack(m);
         else if constexpr (std::is_same_v<M, p::Breach>)
           endpoint.SendBreach(m);
         else if constexpr (std::is_same_v<M, p::Fracture>)

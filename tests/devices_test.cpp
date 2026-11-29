@@ -833,3 +833,157 @@ TEST_CASE("a device's fire: a guest that vanishes is let go by the turrets that 
   CHECK(heard.fired[0][2].entity + heard.fired[0][3].entity == 15);
   CHECK_FALSE(s.host->DevicesSeeing().contains(a));
 }
+
+// ---- A device's quickhack, on every copy (devices.md) ----
+
+namespace {
+constexpr std::uint64_t kTv = 0x5150'7476'0000'0001ULL, kTvClass = 0x7465'6c65ull;
+
+proto::DeviceHack TvHack(float seconds, proto::PlayerId player = proto::kNoPlayer,
+                         std::uint64_t startUs = 0) {
+  return {.player = player,
+          .entity = kTv,
+          .cls = kTvClass,
+          .kind = proto::DeviceHackKind::Distraction,
+          .action = 0x2a'0000'1234ULL,
+          .seconds = seconds,
+          .startUs = startUs};
+}
+} // namespace
+
+TEST_CASE("device hacks: one hold per device; another player's second is a double") {
+  devices::Hacks hacks;
+  constexpr std::uint64_t kS = 1'000'000;
+  CHECK(hacks.Judge(TvHack(10.f, 2, 100 * kS), 100 * kS) == devices::Hacks::Verdict::Pass);
+  CHECK(hacks.Holder({kTv, kTvClass}, 105 * kS) == 2);
+  // Another player within its length: a double, counted; the same player: passes.
+  CHECK(hacks.Judge(TvHack(10.f, 3, 104 * kS), 104 * kS) == devices::Hacks::Verdict::Double);
+  CHECK(hacks.Doubled() == 1);
+  CHECK(hacks.Judge(TvHack(10.f, 2, 106 * kS), 106 * kS) == devices::Hacks::Verdict::Pass);
+  // Run out: anyone's.
+  CHECK(hacks.Holder({kTv, kTvClass}, 117 * kS) == proto::kNoPlayer);
+  CHECK(hacks.Judge(TvHack(10.f, 3, 117 * kS), 117 * kS) == devices::Hacks::Verdict::Pass);
+  // A hack at once holds a second; a start later than now counts from now.
+  auto trap = TvHack(0.f, 2, 200 * kS);
+  trap.entity = 9;
+  CHECK(hacks.Judge(trap, 200 * kS) == devices::Hacks::Verdict::Pass);
+  trap.player = 3;
+  CHECK(hacks.Judge(trap, 200 * kS + kS / 2) == devices::Hacks::Verdict::Double);
+  CHECK(hacks.Judge(trap, 201 * kS) == devices::Hacks::Verdict::Pass);
+  auto future = TvHack(5.f, 2, 900 * kS);
+  future.entity = 10;
+  CHECK(hacks.Judge(future, 300 * kS) == devices::Hacks::Verdict::Pass);
+  CHECK(hacks.Holder({10, kTvClass}, 306 * kS) == proto::kNoPlayer);
+}
+
+TEST_CASE("device hacks: bounded, the one that ends first makes room") {
+  devices::Hacks hacks;
+  for (std::uint64_t i = 0; i < devices::kMaxDeviceHacks; ++i) {
+    auto hack = TvHack(10.f + static_cast<float>(i), 2, 0);
+    hack.entity = i + 1;
+    REQUIRE(hacks.Judge(hack, 0) == devices::Hacks::Verdict::Pass);
+  }
+  auto more = TvHack(30.f, 3, 0);
+  more.entity = 100'000;
+  CHECK(hacks.Judge(more, 0) == devices::Hacks::Verdict::Pass);
+  CHECK(hacks.Size() == devices::kMaxDeviceHacks);
+  CHECK(hacks.Holder({1, kTvClass}, 0) == proto::kNoPlayer); // the first to end went
+  CHECK(hacks.Holder({2, kTvClass}, 0) == 2);
+}
+
+TEST_CASE("device hacks: what is left to play, and whether our copy plays it") {
+  constexpr std::uint64_t kS = 1'000'000;
+  // Played with what is left on the host clock.
+  CHECK(devices::HackLeft(10.f, 100 * kS, 100 * kS).value_or(-1.f) == doctest::Approx(10.f));
+  CHECK(devices::HackLeft(10.f, 100 * kS, 103 * kS).value_or(-1.f) == doctest::Approx(7.f));
+  CHECK(devices::HackLeft(10.f, 100 * kS, 99 * kS).value_or(-1.f) ==
+        doctest::Approx(10.f)); // a clock behind
+  CHECK_FALSE(devices::HackLeft(10.f, 100 * kS, 110 * kS - kS / 8).has_value());
+  CHECK_FALSE(devices::HackLeft(10.f, 100 * kS, 200 * kS).has_value());
+  // At once: within 3 s of its start, else what it did is in the state.
+  CHECK(devices::HackLeft(0.f, 100 * kS, 102 * kS).value_or(-1.f) == doctest::Approx(0.f));
+  CHECK_FALSE(devices::HackLeft(0.f, 100 * kS, 104 * kS).has_value());
+  // Our copy: in our world and not playing a hack still.
+  CHECK(devices::ReplayOf(true, 0.f) == devices::Replay::Play);
+  CHECK(devices::ReplayOf(true, 3.f) == devices::Replay::Playing);
+  CHECK(devices::ReplayOf(false, 0.f) == devices::Replay::NotHere);
+}
+
+TEST_CASE("device hacks: a hack that just ended on our copy still glitches while the word does") {
+  constexpr auto G = proto::kDeviceGlitching;
+  constexpr std::uint16_t kOpen = proto::kDeviceOpen;
+  // Ended a moment ago, the word glitching (or no word yet): glitching.
+  CHECK(devices::SeenFlags(kOpen, true, kOpen | G, 0.5f) == (kOpen | G));
+  CHECK(devices::SeenFlags(0, false, 0, 1.9f) == G);
+  // The word says it is over, or the grace is over, or no hack ended: as it is.
+  CHECK(devices::SeenFlags(kOpen, true, kOpen, 0.5f) == kOpen);
+  CHECK(devices::SeenFlags(0, true, G, devices::kGlitchGraceS) == 0);
+  CHECK(devices::SeenFlags(0, true, G, -1.f) == 0);
+  // Glitching already: as it is.
+  CHECK(devices::SeenFlags(G, true, 0, 0.5f) == G);
+}
+
+TEST_CASE("device hacks: a distraction is marked on any device, a turn or a shutdown on an "
+          "enemy's") {
+  constexpr auto G = proto::kDeviceGlitching;
+  CHECK(devices::Marked(proto::kDeviceOn, G, false));
+  CHECK(devices::Marked(proto::kDeviceOn, G, true));
+  CHECK(devices::Marked(proto::kDeviceOn, proto::kDeviceFriendly, true));
+  CHECK_FALSE(devices::Marked(proto::kDeviceOn, proto::kDeviceFriendly, false));
+  CHECK(devices::Marked(proto::kDeviceOff, proto::kDeviceHacked, true));
+  CHECK_FALSE(devices::Marked(proto::kDeviceOff, proto::kDeviceHacked, false));
+  CHECK_FALSE(devices::Marked(proto::kDeviceOn, proto::kDeviceHacked, true));
+  CHECK_FALSE(devices::Marked(proto::kDeviceDisabled, proto::kDeviceHacked, true));
+  CHECK_FALSE(devices::Marked(proto::kDeviceOff, 0, true));
+}
+
+TEST_CASE("a device's quickhack plays on every other game, once, in its hacker's name") {
+  auto s = Start(true);
+  std::vector<events::DeviceHacked> heard[3];
+  const auto run = [&](const std::function<bool()> &done, std::chrono::milliseconds limit = 3s) {
+    return Pump(
+        s.All(),
+        [&](std::size_t i, const auto &events) {
+          for (const auto &event : events)
+            if (const auto *hacked = std::get_if<events::DeviceHacked>(&event))
+              heard[i].push_back(*hacked);
+          return done();
+        },
+        limit);
+  };
+  // A guest's: the host's game and the other guest's play it, with what is left.
+  s.a->SendDeviceHack(TvHack(10.f));
+  REQUIRE(run([&] { return heard[0].size() == 1 && heard[2].size() == 1; }));
+  CHECK(heard[0][0].hack.player == s.a->You());
+  CHECK(heard[0][0].hack.entity == kTv);
+  CHECK(heard[0][0].hack.kind == proto::DeviceHackKind::Distraction);
+  CHECK(heard[0][0].left > 9.f);
+  CHECK(heard[0][0].left <= 10.f);
+  CHECK(heard[2][0].hack == heard[0][0].hack);
+  CHECK(heard[1].empty()); // never our own back
+  // The host's own, while a's holds the device: a double, nobody plays it.
+  s.host->SendDeviceHack(TvHack(10.f));
+  // b's too.
+  s.b->SendDeviceHack(TvHack(10.f));
+  run([] { return false; }, 300ms);
+  CHECK(heard[0].size() == 1);
+  CHECK(heard[1].empty());
+  CHECK(heard[2].size() == 1);
+  CHECK(s.host->DeviceHacks().Doubled() == 2);
+  // Another device: the host's own reaches both guests.
+  auto light = TvHack(0.f);
+  light.entity = kTv + 1;
+  light.kind = proto::DeviceHackKind::Activate;
+  s.host->SendDeviceHack(light);
+  REQUIRE(run([&] { return heard[1].size() == 1 && heard[2].size() == 2; }));
+  CHECK(heard[1][0].hack.player == s.host->You());
+  CHECK(heard[1][0].left == 0.f);
+  CHECK(heard[0].size() == 1);
+  // An unnamed device goes nowhere.
+  auto unnamed = TvHack(5.f);
+  unnamed.entity = 0;
+  s.b->SendDeviceHack(unnamed);
+  run([] { return false; }, 300ms);
+  CHECK(heard[0].size() == 1);
+  CHECK(heard[1].size() == 1);
+}

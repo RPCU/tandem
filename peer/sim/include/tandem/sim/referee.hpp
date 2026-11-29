@@ -231,6 +231,9 @@ private:
   // Guest: the ledger's deaths as the host said them (entity: its order).
   std::map<std::uint64_t, std::uint32_t> m_deaths;
   std::set<std::pair<proto::NpcId, std::uint64_t>> m_shotsAt;
+  // The device hacks heard (devices.md): who holds each device, until when.
+  std::map<std::pair<std::uint64_t, std::uint64_t>, std::pair<proto::PlayerId, std::uint64_t>>
+      m_deviceHacks;
   std::map<TypeAndPlayer, std::pair<std::vector<std::byte>, std::uint64_t>> m_lastOneShot;
   // World items: who took each stack.
   std::map<proto::WorldItemId, std::vector<proto::PlayerId>> m_items;

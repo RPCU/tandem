@@ -177,6 +177,7 @@ found through this table, each number once.
 | 13.182 | Remote views: what takes the player's camera off V's body | `devices.md` |
 | 13.183 | V's poses with no third-person animation: two rigs, what scenes and workspots author for each body (no scene's player set on a base rig, most scene workspots first person), V's lipsync sets, no face in first person | `story.md` |
 | 13.184 | Where a scene attaches lipsync to an actor: the lipmap lookup by scene and voicetag, the per-performer anim-set requests (eight kinds), the face component a lipsync request needs | `story.md` |
+| 13.188 | A device's quickhack: its action by class, its state's start and end (`IsInvestigated`), the entity's look, its `Distract` stimulus and instigator, what the hacker pays | `devices.md` |
 
 ## Top traps (one line each)
 
