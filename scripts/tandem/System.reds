@@ -4193,7 +4193,7 @@ public class TandemSystem extends ScriptableSystem {
         TandemNative.Log(s"player \(puppet.player): drives the vehicle it took from the street");
       }
     }
-    let remotely = Equals(TandemNative.RemoteSeatSlot(puppet.player), n"tandemRemote");
+    let remotely = TandemRemoteRules.IsRemoteSlot(TandemNative.RemoteSeatSlot(puppet.player));
     if owner == puppet.player && !EntityID.IsDefined(puppet.car) {
       let at = TandemNative.RemoteVehiclePosition(puppet.player);
       if at.W == 0.0 && IsDefined(body) {

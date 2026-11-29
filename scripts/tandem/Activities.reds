@@ -339,11 +339,12 @@ public class TandemActivities {
     // A remote view: said again when the view moved 8 m (a car driven) or
     // the shared vehicle it drives changed (handed to us, announced).
     if kind == 9 {
-      if this.m_kind == 9 && entry == this.m_entry && device == this.m_device && remote.traffic == this.m_remoteTraffic && Vector4.Distance(remote.view, this.m_remoteView) < 8.0 {
+      let say = TandemRemoteRules.SayView(this.m_kind, this.m_entry, entry, this.m_device, device, this.m_remoteTraffic, remote.traffic, Vector4.Distance(remote.view, this.m_remoteView));
+      if say == 0 {
         return;
       }
       TandemActivity.SetOursRemote(entry, device, remote.view, remote.traffic);
-      if this.m_kind != 9 || device != this.m_device {
+      if say == 2 {
         TandemNative.Log(s"activities: our V is busy \(TandemActivities.KindName(kind)) (sort \(entry), device \(device), shared vehicle \(remote.traffic))");
       }
       this.m_kind = kind;

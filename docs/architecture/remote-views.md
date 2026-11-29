@@ -103,6 +103,21 @@ centred on its remote view at X Y Z`.
   its camera is not streamed; a quest that holds the takeover
   (`IsInputLockedFromQuest`) is, as before.
 
+## Where the rules live
+
+Every decision above is a function of core `tandem/remote_views.hpp`
+(doctests: `tests/remote_views_test.cpp`), asked through
+`TandemRemoteRules` (`plugin/src/remote_view_natives.cpp`,
+`RemoteViewNatives.reds`; pure, any thread): the script reads the game and
+acts. `SortOf` (what our V controls; another player's sort), `ViewOf`,
+`Centre` / `CentreOf` (a bubble's centre), `IsOwnRestriction`, `Seated` and
+`kRemoteSlot`, `RemoteDriverOf`, `TakenBy`, `RefusedTheirs` (CarTheirs or
+CarBusy), `OurOwnCar`, `Changed` (Sample's log lines), `SayUnshared`,
+`SayView` (said again each 8 m, `kResendMetres`), `SelfFactor` (our V not
+slowed in a view). The others' views are read from the plugin's copy of
+their activities. Script only: the game's reads, the log and HUD words
+(`SortName`, `PartyKey`), the test commands.
+
 ## Registered when lesser ([`degradations.md`](degradations.md))
 
 - `held device unshared`: a device the takeover holds that is no sensor
@@ -110,7 +125,8 @@ centred on its remote view at X Y Z`.
 
 ## Tests
 
-- Core: `tests/activity_test.cpp` (what a remote view may say),
+- Core: `tests/remote_views_test.cpp` (every rule above),
+  `tests/activity_test.cpp` (what a remote view may say),
   `tests/regions_test.cpp` (links through a view),
   `tests/traffic_regions_test.cpp` (a car driven remotely is its driver's
   game's and stays so), `tests/presence_test.cpp` (the status),

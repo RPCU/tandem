@@ -651,15 +651,9 @@ public class TandemTime {
   // ours: how the two combine is to read in game ("time report" logs what
   // our V's speed reads).
   private func SlowSelf(player: ref<GameObject>, factor: Float, scansOnly: Bool, by: Uint32) -> Void {
-    if player.IsDead() || VehicleComponent.IsMountedToVehicle(this.m_game, player) {
-      factor = 1.0;
-    }
-    if factor < 0.999 {
-      let remote = TandemRemoteView.Ours(this.m_game);
-      if remote.on {
-        factor = 1.0;
-      }
-    }
+    // Not slowed dead, in a vehicle or in a remote view (RemoteView.reds).
+    let remote = TandemRemoteView.Ours(this.m_game);
+    factor = TandemRemoteRules.SelfFactor(factor, player.IsDead() || VehicleComponent.IsMountedToVehicle(this.m_game, player), remote.on);
     if !this.m_selfSet && factor >= 0.999 || this.m_selfSet && AbsF(factor - this.m_selfFactor) < 0.01 {
       return;
     }
