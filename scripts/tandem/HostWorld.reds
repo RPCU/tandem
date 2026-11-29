@@ -135,6 +135,8 @@ public class TandemHostWorld {
 
   // ---- guest ----
 
+  // script logic: engine glue (reads and sets facts and community entries in
+  // chunks); what to set is core's (hostworld::Overlay, through WantFact/WantEntry).
   private func GuestTick() -> Void {
     if !TandemWorldOverlay.Overlay() || !TandemWorldOverlay.Usable() {
       return;

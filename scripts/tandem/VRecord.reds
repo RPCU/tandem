@@ -58,6 +58,8 @@ public class TandemVRecord {
     this.m_joinSaved = success ? 1 : -1;
   }
 
+  // script logic: engine glue (save locks, the record's writes) and the
+  // dispatch of progress::Home's actions, which decide (tests/vrecord_test.cpp).
   public func Tick(now: Float, isHost: Bool, inSession: Bool, playing: Bool) -> Void {
     let guest = inSession && !isHost;
     let story = this.m_story;
@@ -181,6 +183,8 @@ public class TandemVRecord {
   // The record's gains, the game's own way: XP (its level-ups give their
   // points), attributes and perks bought, money and items by their ids, the
   // ledger. Requests are queued; the save waits a second (Tick).
+  // script logic: the game's own giving calls, one per gain vrecord::Diff
+  // worked out in core; the loops only repeat a request per point or level.
   private func Give(now: Float) -> Void {
     let player = GetPlayer(this.m_game);
     if !IsDefined(player) {
