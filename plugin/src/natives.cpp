@@ -10,6 +10,7 @@
 #include "combat.hpp"
 #include "engine/access.hpp"
 #include "engine/animation.hpp"
+#include "engine/boundary.hpp"
 #include "engine/hooks.hpp"
 #include "engine/look.hpp"
 #include "engine/physics.hpp"
@@ -719,6 +720,13 @@ struct TandemNative : Red::IScriptable {
     // (The test pilot's heartbeat comes every second: not logged.)
     if (line != "pilot beat")
       log::Info("command: {}", line);
+    // Golden traces (engine/boundary.hpp): the plugin's own, never the
+    // scripts' (the trace is of what they do).
+    if (line == "golden cut" || line == "golden status") {
+      log::Info("{}", line == "golden cut" ? engine::CutBoundary()
+                                           : "golden: " + engine::BoundaryStatus());
+      return {};
+    }
     return Red::CString(line.c_str());
   }
 

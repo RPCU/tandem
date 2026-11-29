@@ -8,6 +8,12 @@
 # "Running the scripts outside the game").
 #
 # Usage: tools/scripts-test.sh [CLASS-PREFIX...]   (exit 1 on a failed test)
+#        tools/scripts-test.sh --golden REV TRACE.tbound...
+#          golden replay (docs/architecture/testing.md, "Replay-proven"): the
+#          engine-boundary traces' entries re-run over our scripts at REV and
+#          over the work tree's, each call across the boundary answered from
+#          the trace; exit 0 when both make the same calls with the same
+#          arguments (REV -: the work tree's alone, its calls printed)
 # Env:   as tools/scripts-check.sh (GAME_HOST unreachable: the cached base);
 #        TANDEM_SCRIPT_TESTS (default tests/scripts), NOCOMPILE=1 (the last
 #        bundle again), VM_TRACE=1 (each opcode), VM_PANIC_TRACE=1.
@@ -26,6 +32,44 @@ if [ ! -x "$vm/bin/redscript-sh" ]; then
   mkdir -p "$cache/redscript"
   echo "scripts:test: building redscript-vm (once)" >&2
   nix-build "$root" -A redscriptVm -o "$vm" --cores 4 --max-jobs 1 >&2
+fi
+
+if [ "${1:-}" = --golden ]; then
+  rev=${2:?--golden REV TRACE...}
+  shift 2
+  [ $# -gt 0 ] || {
+    echo "scripts:test: --golden needs a trace" >&2
+    exit 2
+  }
+  work=$(mktemp -d "$cache/redscript-test/golden.XXXXXX")
+  trap 'rm -rf "$work"' EXIT
+  mkdir -p "$work/none"
+  # Each bundle compiled once (by REV, by the scripts' contents), with the
+  # game's base it was compiled over.
+  base_key=$(stat -c %Y "${TANDEM_REDSCRIPT_BASE:-$cache/redscript-base}" 2>/dev/null || echo 0)
+  now_bundle=$cache/redscript-test/golden-now-$(cat "$root"/scripts/tandem/*.reds | sha256sum | cut -c1-12)-$base_key.redscripts
+  [ -f "$now_bundle" ] || TANDEM_BUNDLE_OUT=$now_bundle "$root/tools/scripts-check.sh" >&2
+  "$vm/bin/redscript-sh" "$now_bundle" "$work/none" --golden "$@" >"$work/now.log" 2>"$work/now.err"
+  if [ "$rev" = - ]; then
+    cat "$work/now.log"
+    exit 0
+  fi
+  then_bundle=$cache/redscript-test/golden-$(git -C "$root" rev-parse "$rev")-$base_key.redscripts
+  if [ ! -f "$then_bundle" ]; then
+    mkdir -p "$work/then"
+    git -C "$root" archive "$rev" scripts/tandem | tar -x -C "$work/then"
+    TANDEM_BUNDLE_OUT=$then_bundle "$root/tools/scripts-check.sh" "$work/then/scripts/tandem" >&2
+  fi
+  "$vm/bin/redscript-sh" "$then_bundle" "$work/none" --golden "$@" >"$work/then.log" 2>"$work/then.err"
+  entries=$(grep -c '^E ' "$work/now.log" || true)
+  # The traces' paths, the same in both, are left out of the comparison.
+  if diff -u <(grep -v '^golden: /' "$work/then.log") <(grep -v '^golden: /' "$work/now.log") >"$work/diff"; then
+    echo "golden: the same calls at $rev and now over $entries entries ($(tail -1 "$work/now.log" | sed 's/^golden: //'))"
+    exit 0
+  fi
+  head -n "${GOLDEN_DIFF_LINES:-40}" "$work/diff"
+  echo "golden: our scripts call the engine differently at $rev and now ($(grep -c '^[-+] ' "$work/diff" || true) lines differ over $entries entries)"
+  exit 1
 fi
 
 if [ "${NOCOMPILE:-0}" != 1 ] || [ ! -f "$bundle" ]; then

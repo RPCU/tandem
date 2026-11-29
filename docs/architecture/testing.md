@@ -218,8 +218,9 @@ regression`): every scenario marked `# regression` (passed in game,
   [coverage.md](coverage.md)), the mock ones split between
   `TANDEM_INSTANCE` (`a`) and `TANDEM_PARTNER` (`c`) side by side, then the
   two games' ones on both (`--instances 1`: one game); a scenario whose
-  inputs did not change since its last pass is skipped (`--no-skip`; a
-  full run at least every 7 days). Every sweep notes its passes, with the
+  inputs did not change since its last pass is skipped, and one its golden
+  pass proves (Replay-proven, below) (`--no-skip`; a full run at least
+  every 7 days). Every sweep notes its passes, with the
   fingerprint of their inputs (`tools/scenario-inputs.py`), in
   `~/.cache/tandem/passes.txt` (`TANDEM_PASSES`): coverage.md, "The
   regression set", with where the time goes. Estimated: about 2.6 h from
@@ -1145,6 +1146,71 @@ the pure ones answer as core does.
   goes on. EulerAngles compose Yaw * Pitch * Roll and an EntityID below
   2^32 is dynamic: neither measured in game. Not in CI: it needs the
   game's bundle.
+
+### Replay-proven
+
+A scenario that passed in game with its golden traces recorded need not run
+in game again for a change its recording can stand in for
+(`tools/golden.py`; recordings.md, "Golden traces").
+
+- **Recording a pass**: `TANDEM_GOLDEN=1 tools/scenario.sh NAME…` (or
+  `tools/sweep.sh`): `ensure` adds `golden = on` to the game's `tandem.ini`
+  (a restart into it, and out), each mock player gets `--trace`
+  (`peer-N.ttrace`), each scenario's start cuts the game's engine-boundary
+  segment (`cmd golden cut`; `golden status` says it), and a pass fetches the
+  game's new files and its session's trace (`tools/game.sh fetch-golden`)
+  and keeps them as the scenario's golden pass (`tools/golden.py keep`):
+  `~/.cache/tandem/golden/NAME/` (`TANDEM_GOLDEN_DIR`), with `pass.txt`
+  (the commit, whether the tree had changes, the scenario's fingerprint,
+  core's). Not yet run in game (2026-11-29).
+- **The engine boundary** (`plugin/src/engine/boundary.cpp`, `golden = on`
+  only; engine-access.md): the script VM's two call opcodes and its entry
+  from native code, hooked at load, passive until the layout check on
+  `TandemGoldenProbe` (`scripts/tandem/Golden.reds`) passes at the first
+  frame. An entry is a call into one of our classes from outside them (the
+  tick, a callback, a vanilla script's call); inside it each call our
+  functions make to the game's (not its value types', not a computing
+  global) and to our natives is written with its answer, the entry's
+  arguments from native code, in `recordings/golden/TIME-boundary.tbound`
+  (text: `E`, `C`, `X` lines). Every entry is kept on its thread as it runs;
+  written when its path (the functions it called) is new for its function,
+  else once every 100 ms per function; a segment stops at 256 MB and ends
+  with its summary (seen, written, skipped, the formatting's time).
+- **Re-run offline** (`tools/scripts-test.sh --golden REV TRACE…`): the
+  VM (`nix/redscript-vm.patch`, `golden.rs`) runs each entry over our
+  scripts at REV and over the work tree's, one VM a trace (our systems keep
+  their state); each boundary call is answered from the trace in order per
+  function (a function's own: `TweakDBRecord.GetID`, its declaring class)
+  and logged with its arguments; the two logs the same: exit 0. A call not
+  in the trace gets its type's default, `(unanswered)` in the log.
+- **The sweep's skip** (`tools/golden.py proven NAME…`, asked by the
+  regression run for those not skipped already; `replay-proven.txt` in the
+  sweep's folder; `SWEEP_REPLAY=0`: not asked; `--no-skip` and the weekly
+  full run skip nothing): its fingerprint is the golden pass's (only core
+  changed) and its wire traces replay clean (`tandem-peer trace-replay`,
+  this build's); or the pass was on a commit, every input changed since is
+  a script (`scripts/tandem/*.reds`, not a `*Natives.reds`), the wire traces
+  replay clean and the engine-boundary traces give the same calls at the
+  pass's commit and now. Anything else changed is engine-facing (the
+  plugin, tweaks, the harness, the scenario's own files, a native's
+  declaration): the game runs it.
+- **What it saves** (`tools/golden.py estimate DATE --weights RESULTS`,
+  the 538 commits of 2026-11-22 to 11-29 on today's inputs, the 224
+  regression scenarios timed by the sweeps): 37,079 re-runs, 9,366 (25%)
+  for changes to our classes' scripts alone (10,015, 27%, counting the
+  methods we add to vanilla classes, which the VM does not re-run); 60 min
+  of scenarios a commit, 15.3 min of it replay-provable; of the 364
+  commits that re-ran any, 125 (34%) re-ran only such ones (no game at all
+  when their replays come out the same). An upper bound: each replay must
+  also come out the same.
+- **What a trace cannot stand in for**: the engine's own behaviour (what a
+  call does, not what it answered: a teleport, an animation, a spawn that
+  lands), the plugin's C++ (only core replays), a script path the
+  recording never took or wrote (a new call is a diff; one in a skipped
+  entry of an already seen path is not seen), the arguments the game gave
+  our boundary calls (recomputed by the VM, compared between versions, not
+  with the game), wrefs expiring, timing and frame cost, a protocol bump
+  (a message that no longer decodes counts as undecodable: record again).
 
 ## Busy machines
 

@@ -350,9 +350,23 @@ recordings_here() {
     case $arg in --replay | --play-session) want=1 ;; esac
   done
 }
+# Golden traces (TANDEM_GOLDEN=1: docs/architecture/recordings.md, "Golden
+# traces"): each mock player's endpoint and the game's, kept on a pass in
+# ~/.cache/tandem/golden/NAME/ (tools/golden.py keep) for tools/sweep.sh's
+# replay-proven skip.
+golden_n=0
+golden_trace() { # (in this shell: its count goes on)
+  golden_n=$((golden_n + 1))
+  golden_file=$golden_tmp/peer-$golden_n.ttrace
+}
 peer() {
   recordings_here "$@"
-  $game peer "$@" | sed 's/^/  /'
+  if [ "${TANDEM_GOLDEN:-0}" != 0 ]; then
+    golden_trace
+    TANDEM_GOLDEN_TRACE=$golden_file $game peer "$@" | sed 's/^/  /'
+  else
+    $game peer "$@" | sed 's/^/  /'
+  fi
   peer_mark=0 referee_from=0
 }
 peer2() {
@@ -363,6 +377,10 @@ peer2() {
   if [ "$port" != 27450 ]; then
     for i in "${!args[@]}"; do args[i]=${args[i]/%:27450/:$port}; done
     [ "${args[0]:-}" != host ] || [[ " ${args[*]} " == *' --port '* ]] || args+=(--port "$port")
+  fi
+  if [ "${TANDEM_GOLDEN:-0}" != 0 ]; then
+    golden_trace
+    args+=(--trace "$golden_file")
   fi
   nohup build/linux/peer/tandem-peer "${args[@]}" >"$cache/peer2.log" 2>&1 &
   echo "  second mock player: ${args[*]} ($cache/peer2.log)"
@@ -1544,6 +1562,11 @@ run() {
   out=.cache/scenarios/$name-$(date +%H%M%S)$suffix
   echo "== $name: $(sed -n 's/^# //p;q' "$file")"
   local start=$SECONDS
+  golden_tmp=$cache/golden/$name
+  if [ "${TANDEM_GOLDEN:-0}" != 0 ]; then
+    rm -rf "$golden_tmp" && mkdir -p "$golden_tmp"
+    $game golden-list >"$golden_tmp/.before" 2>/dev/null || true
+  fi
   # The first failed step ends the scenario (fail exits this subshell; set -e
   # stops it on any other failing command). Not run as an if condition or
   # on the left of ||: bash ignores set -e there, in the whole subshell.
@@ -1564,6 +1587,8 @@ run() {
     if $game healthy >/dev/null 2>&1; then
       mark
       reset
+      # Golden traces: this scenario's engine-boundary segment from here.
+      [ "${TANDEM_GOLDEN:-0}" = 0 ] || $game cmd golden cut >/dev/null 2>&1 || true
     fi
     referee_from=$(wc -l <"$peer_log" 2>/dev/null || echo 0)
     scenario_file=$file
@@ -1587,6 +1612,10 @@ run() {
     pgame cmd coop leave >/dev/null 2>&1 || true
   fi
   if [ "$status" = 0 ]; then
+    if [ "${TANDEM_GOLDEN:-0}" != 0 ]; then
+      $game fetch-golden "$golden_tmp" "$golden_tmp/.before" | sed 's/^/  /' || true
+      python3 tools/golden.py keep "$name" "$golden_tmp" | sed 's/^/  /' || true
+    fi
     echo "  PASS ($((SECONDS - start)) s)"
     return 0
   fi

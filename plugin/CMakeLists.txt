@@ -70,6 +70,7 @@ add_library(tandem SHARED
   src/engine/crowd.cpp
   src/engine/look.cpp
   src/engine/trace.cpp
+  src/engine/boundary.cpp
   src/engine/pose.cpp
   src/engine/posescan.cpp
   src/engine/posestream.cpp

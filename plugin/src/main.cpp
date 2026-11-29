@@ -5,6 +5,7 @@
 #include "config.hpp"
 #include "degradations.hpp"
 #include "engine/access.hpp"
+#include "engine/boundary.hpp"
 #include "engine/crowd.hpp"
 #include "engine/guards.hpp"
 #include "engine/hooks.hpp"
@@ -29,6 +30,7 @@
 #include "tandem/instance.hpp"
 #include "tandem/mods.hpp"
 #include "tandem/protocol.hpp"
+#include "tandem/recorder.hpp"
 
 #include <RED4ext/RED4ext.hpp>
 #include <RedLib.hpp>
@@ -36,6 +38,7 @@
 #include <windows.h>
 
 #include <array>
+#include <chrono>
 #include <cstring>
 #include <filesystem>
 #include <format>
@@ -115,6 +118,13 @@ bool OnRunningUpdate(RED4ext::CGameApplication *) {
   // (engine/access.hpp). A blocked plugin touches nothing and checks nothing.
   if (!tandem::plugin::engine::AccessChecked() && !tandem::plugin::Runtime::Get().Blocked())
     tandem::plugin::engine::CheckAccess();
+  // Golden traces (tandem.ini golden = on): the engine boundary's layout
+  // check once our scripts are registered, then it records.
+  static bool s_boundaryArmed = false;
+  if (!s_boundaryArmed && tandem::plugin::Runtime::Get().config.golden) {
+    s_boundaryArmed = true;
+    tandem::plugin::engine::ArmBoundary();
+  }
   // A core feature went off (the check above, or a first use later): a
   // session chosen and not started is dropped, the menu says why.
   static std::uint64_t s_degradedSeen = 0;
@@ -306,6 +316,17 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     // The scripted moments marked by hand (docs/architecture/scripted-moments.md,
     // "The moment list"): shipped beside the DLL, plus tandem.ini's.
     LoadMoments(PluginDirectory(handle) / "moments.txt");
+    // Golden traces (tandem.ini golden = on, docs/architecture/recordings.md):
+    // the script VM's calls, hooked passive, armed at the first frame.
+    if (runtime.config.golden)
+      engine::InstallBoundary(
+          sdk, handle,
+          PluginDirectory(handle) / "recordings" / "golden" /
+              std::format("{}-boundary.tbound",
+                          tandem::record::SegmentName(
+                              std::chrono::duration_cast<std::chrono::seconds>(
+                                  std::chrono::system_clock::now().time_since_epoch())
+                                  .count())));
     if (runtime.config.trace || runtime.config.mirror)
       engine::InstallTrace(sdk, handle, runtime.config.trace);
     else
@@ -344,6 +365,7 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     engine::RemoveCrashGuards(g_sdk, handle);
     engine::RemovePoseStream(g_sdk, handle);
     engine::RemoveTrace(g_sdk, handle);
+    engine::RemoveBoundary(g_sdk, handle);
     engine::RemoveQuestFreeze(g_sdk, handle);
     engine::RemoveSceneTest(g_sdk, handle);
     engine::RemovePoseHook();
