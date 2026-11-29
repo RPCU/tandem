@@ -450,6 +450,12 @@ tools/instance.sh sync NAME`: its game files from the copy, its archives
   violation at 0xFFFFFFFFFFFFFFFF, 40 s after the menu, 2026-11-29);
   a's AutoSave-5 loads. c plays a copy of a's save since, its own moved to
   `c/run/saves-aside/`.
+- **a clean, c with CET** (2026-11-29): c's game folder alone also holds
+  Cyber Engine Tweaks, copied from the Steam install (`bin/x64/version.dll`,
+  `bin/x64/plugins/cyber_engine_tweaks.asi`, `cyber_engine_tweaks/` without
+  its Lua `mods/`): most players run it, and it is what names TweakDB
+  records (`mod-compat.md`, "Record names"), so the pairs run one clean game
+  beside one with CET. A `sync` of c from the copy removes it: copied again.
 - **Other mods are still checked**: `task deploy` compiles our scripts
   against the Steam install's other mods (`MODS_GAME_DIR`, default the
   Steam install), not the instance's, and `task mods:check` reads the
