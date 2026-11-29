@@ -20,6 +20,7 @@ expect 'hud: entry for player [0-9]+ \(Victor \(2\)\)' 30
 expect 'hud: entry for player [0-9]+ \(victor \(3\)\)' 30
 # Two plates, two names, two colours: look at the screenshot.
 shot names-duplicate
-pkill -f -- 'tandem-peer .*--name victor$' || true
+# The second one ("--trace" follows its name when golden traces are on).
+pkill -f -- 'tandem-peer .*--name victor( |$)' || true
 expect 'player [0-9]+ left' 45
 reject 'watchdog: game thread silent'
