@@ -811,7 +811,19 @@ TEST_CASE("a summoned car reaches everyone once, late joiners too, and goes with
     return b->OwnCars().size() == 1 && !a->OwnCars().contains(hostId);
   }));
   CHECK(std::ranges::count(cars(2), OwnCar{.player = hostId}) == 1);
+  // a's game crashes and is back under its old id before the timeout: a
+  // fresh game, its parked car went with the old one (sim-fuzz, 2026-11-29).
   const auto aId = a->You();
+  a.reset();
+  PumpFor({host.get(), b.get()}, kFast.takeover + 100ms, std::ref(heard));
+  a = Endpoint::Join({"a"}, "127.0.0.1", port, error, kFast);
+  REQUIRE_MESSAGE(a, error);
+  REQUIRE(Pump({host.get(), a.get(), b.get()}, [&](std::size_t i, const auto &events) {
+    heard(i, events);
+    return a->IsJoined() && !host->OwnCars().contains(aId) && !b->OwnCars().contains(aId);
+  }));
+  CHECK(a->You() == aId);
+  CHECK(b->OwnCars().empty());
   a.reset();
   REQUIRE(Pump({host.get(), b.get()}, [&](std::size_t i, const auto &events) {
     heard(i, events);

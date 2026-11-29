@@ -731,7 +731,26 @@ public:
     players("the players' links", [](const Endpoint &e) -> auto & { return e.CommsLinks(); });
     players("the players' waypoints", [](const Endpoint &e) -> auto & { return e.Waypoints(); });
     players("the players' activities", [](const Endpoint &e) -> auto & { return e.Activities(); });
-    players("the players' lives", [](const Endpoint &e) -> auto & { return e.Lives(); });
+    // Each V's life, none said being up (a late joiner hears only those
+    // that are not).
+    {
+      const auto lifeOf = [](const Endpoint &e, p::PlayerId player) {
+        const auto it = e.Lives().find(player);
+        return it == e.Lives().end() ? p::Life::Up : it->second.life;
+      };
+      Expect("the players' lives",
+             lifeOf(*h, hostId) == lifeOf(*g, hostId) && lifeOf(*h, guestId) == lifeOf(*g, guestId),
+             nowUs);
+    }
+    // (What each holds of each V's life, for the finding.)
+    {
+      std::string lives;
+      for (const auto *e : {h, g})
+        for (const auto &[player, vitals] : e->Lives())
+          lives += std::format(" {}:{}={}", e == h ? "host" : "guest", player,
+                               static_cast<int>(vitals.life));
+      m_detail["the players' lives"] = lives;
+    }
     // Each NPC the guest is shown: its records as its owner keeps them.
     const auto npcs = [&](const std::string &what, const auto &of) {
       bool same = true;
@@ -763,14 +782,17 @@ private:
     if (nowUs - it->second < m_graceUs || m_told.contains(what))
       return;
     m_told.insert(what);
-    m_findings.push_back(std::format("sim-check: the two games differ on {} for {:.1f} s", what,
-                                     static_cast<double>(nowUs - it->second) / 1e6));
+    const auto detail = m_detail.find(what);
+    m_findings.push_back(std::format("sim-check: the two games differ on {} for {:.1f} s{}", what,
+                                     static_cast<double>(nowUs - it->second) / 1e6,
+                                     detail == m_detail.end() ? "" : " (" + detail->second + ")"));
   }
 
   std::uint64_t m_graceUs, m_nextUs{}, m_joinedUs{};
   std::map<std::string, std::uint64_t> m_since;
   std::set<std::string> m_told;
   std::vector<std::string> m_findings;
+  std::map<std::string, std::string> m_detail;
 };
 } // namespace
 
@@ -838,7 +860,8 @@ PairResult RunPair(const PairOptions &options, Coverage &coverage) {
   }
   result.violations = host.Violations() + guest.Violations();
   result.hints = host.Hints() + guest.Hints();
-  result.checkFailures = host.CheckFailures() + guest.CheckFailures();
+  // (The pair's own findings, counted above, are failed checks too.)
+  result.checkFailures += host.CheckFailures() + guest.CheckFailures();
   result.guestSessions = guest.Sessions();
   for (const auto *game : {&host, &guest}) {
     for (const auto &[rule, count] : game->Rules())
