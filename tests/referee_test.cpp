@@ -246,6 +246,7 @@ TEST_CASE("referee: a device's quickhack is a player's, passed on once, never ba
   guest.Received(1, second, 3 * kSecond);
   auto unknown = tv;
   unknown.kind = static_cast<proto::DeviceHackKind>(9);
+  unknown.startUs = 13 * kSecond;
   guest.Received(1, unknown, 13 * kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"authority.own-state-back",
                                                  "authority.device-held", "value.range"});
@@ -254,7 +255,7 @@ TEST_CASE("referee: a device's quickhack is a player's, passed on once, never ba
   later.player = 1;
   later.startUs = 40 * kSecond;
   guest.Received(1, later, 40 * kSecond);
-  CHECK(Rules(guest).size() == 3);
+  CHECK(Rules(guest).empty());
   // Host: a guest says it in its own name.
   auto host = Host();
   auto asked = tv;
