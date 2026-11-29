@@ -7,6 +7,7 @@
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>
 
+#include "degradations.hpp"
 #include "engine/crowd.hpp"
 #include "engine/guards.hpp"
 #include "engine/vehiclemove.hpp"
@@ -24,6 +25,7 @@
 #include <algorithm>
 #include <cmath>
 #include <mutex>
+#include <utility>
 #include <vector>
 
 namespace tandem::plugin {
@@ -36,6 +38,13 @@ std::vector<Red::Handle<Red::ent::Entity>> g_disposals;
 // Of those, the ones only the population system may remove (a wreck: never
 // disposed behind its back). Under g_disposeLock.
 std::vector<Red::Handle<Red::ent::Entity>> g_systemOnly;
+// The bodies the scripts hide for good (HideForGood), with the frames each
+// has waited for the scene. Under g_disposeLock.
+struct Hide {
+  Red::Handle<Red::ent::Entity> entity;
+  std::uint32_t frames{};
+};
+std::vector<Hide> g_hides;
 bool Finite(const Red::Vector4 &v) {
   return std::isfinite(v.X) && std::isfinite(v.Y) && std::isfinite(v.Z);
 }
@@ -127,6 +136,22 @@ struct TandemWheels : Red::IScriptable {
       g_disposals.push_back(entity);
       g_systemOnly.push_back(entity);
     }
+    return true;
+  }
+  // gamePuppet.HideIrreversibly done the engine's way for a body of ours we
+  // hold back (Npcs.reds Suppress, a body handed over, a disposed corpse):
+  // a crowd manager's agent is taken out by its manager (MarkIfCrowdAgent),
+  // any other is hidden on the game thread's frame outside the scene's
+  // detach phase (the dispose gate). Hidden from a script tick on a job
+  // thread, the scene's detach ran at once on that thread beside the
+  // scene's own, and the crowd's walk later wrote through a freed passer-by
+  // (+0x61DDD7, vehicles.md §13.194). Queued for RunDisposals.
+  static bool HideForGood(Red::Handle<Red::ent::Entity> entity) {
+    if (!entity)
+      return false;
+    std::scoped_lock lock(g_disposeLock);
+    if (g_hides.size() < 512)
+      g_hides.push_back({entity, 0});
     return true;
   }
 
@@ -504,6 +529,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWheels, "TandemWheels", {
   RTTI_METHOD(Held);
   RTTI_METHOD(Dispose);
   RTTI_METHOD(DisposeBySystem);
+  RTTI_METHOD(HideForGood);
   RTTI_METHOD(CarOf);
   RTTI_METHOD(StreetOf);
   RTTI_METHOD(IsStreet);
@@ -545,7 +571,53 @@ namespace tandem::plugin::engine {
 // spawned it, else entEntity.Dispose
 // outside the scene's detach phase (the dispose gate); one the gate refuses
 // waits for a later frame.
+namespace {
+// Frames a body to hide waits for the scene (attached, no request pending,
+// outside the detach phase) before it is given up: 10 s at 60 frames a second.
+constexpr std::uint32_t kHideWait = 600;
+
+// Game thread, every frame: up to eight of the bodies the scripts hide for
+// good (HideForGood).
+void RunHides() {
+  std::vector<Hide> now;
+  {
+    std::scoped_lock lock(g_disposeLock);
+    if (g_hides.empty())
+      return;
+    const auto n = std::min<std::size_t>(g_hides.size(), 8);
+    now.assign(g_hides.begin(), g_hides.begin() + static_cast<std::ptrdiff_t>(n));
+    g_hides.erase(g_hides.begin(), g_hides.begin() + static_cast<std::ptrdiff_t>(n));
+  }
+  std::vector<Hide> later;
+  for (auto &hide : now) {
+    if (!hide.entity)
+      continue;
+    // A crowd manager's passer-by goes its manager's way (despawned by its
+    // next update, as the crowd thins), never detached behind it.
+    if (MarkIfCrowdAgent(hide.entity.instance) == 1)
+      continue;
+    // The scene's request, as entEntity.Dispose's (§13.157): never during
+    // its detach phase, never twice.
+    if (!DisposeAllowed(hide.entity.instance)) {
+      if (++hide.frames < kHideWait) {
+        later.push_back(std::move(hide));
+      } else {
+        Degradations::Get().Fallback("body not hidden",
+                                     "a body to hide stayed out of the scene for 10 s: not hidden");
+      }
+      continue;
+    }
+    Red::CallVirtual(hide.entity.instance, "HideIrreversibly");
+  }
+  if (!later.empty()) {
+    std::scoped_lock lock(g_disposeLock);
+    g_hides.insert(g_hides.end(), later.begin(), later.end());
+  }
+}
+} // namespace
+
 void RunDisposals() {
+  RunHides();
   std::vector<Red::Handle<Red::ent::Entity>> now;
   {
     std::scoped_lock lock(g_disposeLock);

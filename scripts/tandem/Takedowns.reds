@@ -960,7 +960,7 @@ public class TandemTakedowns extends ScriptableSystem {
     if IsDefined(visible) {
       visible.SetVisibleObjectTypeInvalid();
     }
-    body.HideIrreversibly();
+    TandemWheels.HideForGood(body);
   }
 
   // ---- guest ----

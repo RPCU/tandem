@@ -81,6 +81,10 @@ public native class TandemWheels extends IScriptable {
   public static native func Dispose(entity: ref<Entity>) -> Bool
   // The same, only when the population system spawned it; else left (a wreck).
   public static native func DisposeBySystem(entity: ref<Entity>) -> Bool
+  // gamePuppet.HideIrreversibly the engine's way, on the game thread's frame:
+  // a crowd manager's passer-by is taken out by its manager, any other body
+  // hidden outside the scene's detach phase (never from a script tick).
+  public static native func HideForGood(entity: ref<Entity>) -> Bool
 
   // Our own vehicles: the destruction grid and parts as the game reports
   // them, then how it stands (sent when it changed).

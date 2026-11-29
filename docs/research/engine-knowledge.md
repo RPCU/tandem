@@ -181,6 +181,7 @@ found through this table, each number once.
 | 13.191 | What sets the world a quest leaves (its nodes, not its facts), the 372 world-visible facts a frozen guest's open world reads (the Watson lockdown is `watson_prolog_lock`), the story's own community entries, nodes and variants | `story.md` |
 | 13.192 | A crowd manager switched off keeps its agents: the crowd's walk writes through a freed entity; the managers' spawn, cleanup, drop mark and released-stubs listener | `vehicles.md` |
 | 13.193 | Where `questWorldStateSystem` keeps the world nodes shown (+0x70) and the prefab variants (+0xe8), their setters' slots and hashes, the replicated state | `story.md` |
+| 13.194 | A passer-by hidden from a script tick (`HideIrreversibly`, the scene's detach request): the crowd's walk writes through it freed; the stub system's entity links, a manager's update stopping when the player stays | `vehicles.md` |
 
 ## Top traps (one line each)
 
