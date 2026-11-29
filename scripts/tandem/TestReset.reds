@@ -152,6 +152,16 @@ public class TandemTestReset {
     StatusEffectHelper.RemoveAllStatusEffectsByType(player, gamedataStatusEffectType.Pain);
     StatusEffectHelper.RemoveAllStatusEffectsByType(player, gamedataStatusEffectType.Exhausted);
     StatusEffectHelper.RemoveAllStatusEffectsByType(player, gamedataStatusEffectType.Deafened);
+    // The phone kept away by the save's background scene (phone-link, -ring
+    // and -trade found NoPhone and PhoneInterrupted on: GameplayRestriction
+    // .NoPhone, .PhoneInterrupted and BaseStatusEffect.PhoneInterrupted,
+    // 2026-11-29): lifted as the quest lifts its restrictions, removed.
+    if StatusEffectSystem.ObjectHasStatusEffectWithTag(player, n"NoPhone") || StatusEffectSystem.ObjectHasStatusEffectWithTag(player, n"PhoneInterrupted") {
+      StatusEffectHelper.RemoveStatusEffect(player, t"GameplayRestriction.NoPhone");
+      StatusEffectHelper.RemoveStatusEffect(player, t"GameplayRestriction.PhoneInterrupted");
+      StatusEffectHelper.RemoveStatusEffect(player, t"BaseStatusEffect.PhoneInterrupted");
+      TandemNative.Log("test reset: the phone's restrictions lifted (NoPhone, PhoneInterrupted)");
+    }
     // Police: the game's own de-escalation (as the mask cyberware asks it).
     let police = GameInstance.GetScriptableSystemsContainer(this.m_game).Get(n"PreventionSystem") as PreventionSystem;
     if IsDefined(police) && police.IsChasingPlayer() {
