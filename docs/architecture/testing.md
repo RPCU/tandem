@@ -119,17 +119,27 @@ not a game` since, `exit-host`'s end): the game is stopped and the
 
 **Fixtures** (`tools/scenarios/fixtures.txt`: `NAME X Y Z YAW`): the named
 spots scenarios need that the test field lacks. `at NAME` (or `at "X Y
-Z [YAW]"`; `tools/scenario.sh`) teleports our V and waits until it stands
-within 4 m of the spot (its position asked every 1.5 s, 45 s at most: a far
-teleport has a loading screen), then 3 s. Our V's position is set before
+Z [YAW]"`; `tools/scenario.sh`) teleports our V and waits for the game's
+**settle event** within 4 m of the spot (45 s at most, 90 s when a loading
+screen came): `teleport: settled at X Y Z after N s`
+(`scripts/tandem/TestReset.reds`), logged once our V has stood still for
+1 s over 20 ticks with no gap between ticks (a gap over 0.25 s is a
+loading screen or a hitch: the world was not running). The teleport
+command and `test query settle` arm it, and so does any jump of more than
+5 m in a tick or a gap, once the test reset ran. There is no engine signal
+for the streaming's end: a body that stopped falling with the world
+running is the one used (was: the position asked every 1.5 s, then a fixed
+3 s, and 5 s more after a loading screen). Our V's position is set before
 a loading screen ends: when one came (the watchdog's `paused` line, its
-`silent` one if the engine's frames stopped too), `at`
-also waits for its `back` line (90 s at most) and 5 s of streaming, then
-marks the log past it (three spots surveyed empty, each shot the loading
-screen, 2026-11-21; the watchdog's state outlives a session, so a guest
-whose join times out during the loading screen still says `back`).
-`moved COMMAND…` is `cmd` for a game command that teleports our V itself
-(`ledger goto`, `vendor goto`): the same wait and mark (`ledger goto` went
+`silent` one if the engine's frames stopped too), `at` marks the log past
+its `back` line, said as the ticks come back, before the settling (three
+spots surveyed empty, each shot the loading screen, 2026-11-21; the
+watchdog's state outlives a session, so a guest whose join times out
+during the loading screen still says `back`). `pat` waits for the
+partner's own settle line (60 s). `moved COMMAND…` is `cmd` for a game
+command that teleports our V itself (`ledger goto`, `vendor goto`), then
+`test query settle` (a goto that does not move our V makes no jump) and
+the same wait and mark (`ledger goto` went
 99.5 m up from Viktor's clinic, the game thread silent 19.9 s: the
 `silent` line `ledger-guest`'s last reject tripped on, 2026-11-21; **not
 yet run in game**); what the command logged may be before the mark, so the
@@ -220,10 +230,58 @@ regression`): every scenario marked `# regression` (passed in game,
 - **One connection to the game machine** (`tools/game.sh`, `scenario.sh`,
   `sweep.sh`): OpenSSH's multiplexing (`~/.cache/tandem/ssh-%C`, kept
   5 min after its last use) instead of a handshake for each of the hundred
-  or so calls a scenario makes; `TANDEM_SSH_MUX=0` turns it off. The
-  checks poll every 0.5 s (`expect`, `query`, the partner's), `at` asks
-  the position every 1.5 s. Not yet run against the game machine
-  (2026-11-29, anya off).
+  or so calls a scenario makes; `TANDEM_SSH_MUX=0` turns it off.
+- **The game's log, streamed** (`tools/scenario.sh` `mirror`): one
+  `tail -F` over that connection per game log (ours, the partner's), from
+  the mark on, into `$cache/mirror/`; `since`, `psince` and every check
+  read that copy every 0.1 s (`nap`), complete lines only. Was: an ssh
+  round trip carrying the whole log since the mark, every 0.5 s per check.
+  The copy catches up with the game machine's line count (`synced`,
+  `psynced`, 3 s at most) before a check that a line did not come
+  (`reject`, `at_most`, the end's checks), before a count a later read
+  compares with (`query`'s earlier answers) and before the evidence; a
+  stream gone or behind falls back to the remote read. The game takes a
+  command every frame (`System.reds` `HandleCommand`; was twice a second)
+  and `tools/game.sh cmd` sees it taken within 0.05 s (was 0.25 s).
+  **Not yet run in game** (2026-11-29).
+- **Waits on events, not times** (2026-11-29; savings estimated from the
+  sweeps of 2026-11-29, `.cache/sweeps/`, and the scenarios' own steps,
+  **not yet measured**): each removed wait, old and new.
+
+  <!-- prettier-ignore -->
+  | Where | Was | Now | Estimated saving |
+  | --- | --- | --- | --- |
+  | `tandem.cmd` taken (every command and query) | twice a second, then a 0.25 s poll: ~0.35 s mean | every frame, a 0.05 s poll | ~0.3 s × ~10 a scenario (3.4 `cmd`, 0.7 `query`, ~6 of the harness): ~3 s |
+  | each check's poll (`expect`, `query`, `await`, the partner's) | 0.5 s, an ssh read of the log since the mark each | 0.1 s on the streamed copy | ~0.3 s × 8.8 `expect` a scenario: ~2.5 s; two queries in a row took 1.4 s median (42 pairs) |
+  | `at` | position every 1.5 s, then 3 s | the settle event (≥ 1 s still) | ~3 s × 49 calls |
+  | `pat` | position every 1.5 s, then 5 s | the partner's settle event | ~5 s × 53 calls |
+  | `play`, `host_world` | 5 s after the teleport | the settle event | ~4 s × 44 calls |
+  | `moved` | 7 s, then 5 s after a loading screen | `test query settle`, the event | ~5 s × 2 |
+  | after a loading screen (`past_loading`) | `back` polled every 2 s, then 5 s | `back` on the stream; the settle covers the streaming | ~6 s each |
+  | the test reset's teleport from elsewhere | 7 s more | none: its `ready` follows 1.5 s still with no tick gap | 7 s each |
+  | the test reset itself (`TestReset.reds`) | 3 s at least | 0.5 s when our V stood at the field already | ~1.5 s × every scenario (reset to first step: 5.6 s median, 16 evidence logs) |
+  | `game.sh test-reset`, `test choice` answers | polled every 1 s, 0.5 s | 0.2 s, 0.1 s | ~0.5 s a scenario |
+  | `partner_join` after `coop leave` | 3 s | the partner's `test query players` until `none` | ~2.5 s a pair |
+  | `alone` (a foreign player) | asked every 2 s | at once again, 10 s at most | up to 2 s, rare |
+  | the partner's start (sweeps with pairs) | at the first pair's `partner_join`, after ours plays | `sweep.sh` `partner_prep`: in the background as the sweep starts (one game) or once the partner's own slice ends (regression) | its start, 3 to 5 min (290 s in `boss-cerberus`, batch5), once per sweep |
+  | a partner that does not start | each pair tried again: ~250 to 377 s each | two failed starts in a row (`TANDEM_PARTNER_STATE`): every later pair fails at once with the reason | ~4 min a pair (batch5: 8 pairs after it) |
+
+  Kept, each guarding an outcome: `teardown`'s 1 s and 2 s of quiet (the
+  last session's end lines must not reach the next scenario), the
+  partner's 3 s after its arrival (our game's puppet of it catching up:
+  `pair-combat-target`, 2026-11-28), `at_most`, `reject` and other
+  negative checks. A failed step already ends a scenario at once (`fail`
+  exits it); a failing `expect` waits its own timeout, 10 s median (50 of
+  79 failures, 830 s of timeouts in all): those timeouts are the
+  scenarios' to shorten. In all, about 10 s a scenario (7.5 s of commands,
+  polls and the reset; 1.7 s of `at`, `pat`, `play` and `host_world` on
+  average): ~40 min over the 249 scenarios of a full sweep on one game
+  (of ~4.3 h), about half of it on two, and the partner's start once per
+  sweep with pairs. The scenarios' own fixed `pause`
+  steps (~420 in 204 files, ~33 min in all: 132 × 3 s, 100 × 2 s, 41 × 5 s,
+  38 × 4 s, 23 × 10 s, 12 × 20 s…) are next: each waits for the line or
+  query that shows its outcome, or stays with a comment saying why.
+
 - **Order** (`--list` prints it): the two games' ones after the others,
   then grouped by `ensure` line, role and
   tandem.ini keys, one game start per group (10 groups for 155 scenarios,

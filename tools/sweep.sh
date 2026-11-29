@@ -536,10 +536,70 @@ sweep_slice() {
   done
 }
 
+# The partner game of the pairs ("# needs two games"), brought up as they
+# want it (co-op off, this build: tools/scenario.sh partner_join's ensure)
+# while the others run, instead of at the first pair's partner_join (a
+# start of 3 to 5 min after ours, every pair batch, 2026-11-29). Each start
+# is noted in TANDEM_PARTNER_STATE ($out/partner.state: "ok", or a "fail
+# REASON" line per start that failed since): two in a row, every later
+# pair fails at once with the reason. Starts one at a time beside ours
+# (TANDEM_PARALLEL: tools/game.sh's start lock).
+export TANDEM_PARTNER_STATE=$out/partner.state
+: >"$TANDEM_PARTNER_STATE"
+needs_partner=''
+if [ -n "${TANDEM_PARTNER:-}" ]; then
+  for entry in "${ordered[@]}" "${pairs[@]}"; do
+    [[ $entry == *$'\t'*'two games, '* ]] && needs_partner=1 && break
+  done
+fi
+# partner_prep OURPORT: in this shell (its caller puts it in the background).
+# The partner's port as tools/scenario.sh takes it: its own, or ours + 100.
+partner_prep() {
+  local pport
+  pport=${TANDEM_PARTNER_PORT:-$(tools/instance.sh port "$TANDEM_PARTNER")}
+  [ "$pport" != "$1" ] || [ -n "${TANDEM_PARTNER_PORT:-}" ] || pport=$(($1 + 100))
+  (
+    unset GAME_DIR PILOT_INSTANCE
+    export TANDEM_PARALLEL=1 TANDEM_INSTANCE=$TANDEM_PARTNER TANDEM_GAME_PORT=$pport TANDEM_PEER_OF=$TANDEM_PARTNER
+    echo "== partner $TANDEM_PARTNER: brought up for the pairs (co-op off, port $pport)"
+    # shellcheck disable=SC2086 # (PARTNER_KEYS: tandem.ini keys, split)
+    if timeout 1200 "$game" ensure off ${PARTNER_KEYS:-} </dev/null >>"$out/partner-prep.log" 2>&1; then
+      echo ok >"$TANDEM_PARTNER_STATE"
+      echo "== partner $TANDEM_PARTNER: up"
+    else
+      echo "fail $(tail -1 "$out/partner-prep.log")" >>"$TANDEM_PARTNER_STATE"
+      echo "== partner $TANDEM_PARTNER: did not start ($out/partner-prep.log)"
+    fi
+  )
+}
+# Before the pairs: the prep's end, and once more when it failed.
+partner_ready() {
+  [ -z "${prep_pid:-}" ] || wait "$prep_pid" || true
+  prep_pid=''
+  grep -qx ok "$TANDEM_PARTNER_STATE" || partner_prep "$1"
+}
+prep_pid=''
+
 began=$SECONDS
 if [ "$instances" = 1 ]; then
   echo "== sweep: ${#ordered[@]} scenarios, at most $limit s each: $results"
-  sweep_slice "$results" '' "${ordered[@]}"
+  if [ -n "$needs_partner" ]; then
+    # Ours takes the start lock too (one start at a time).
+    export TANDEM_PARALLEL=1
+    ours_port=$("$game" where | sed -n 's/^port=//p')
+    partner_prep "$ours_port" &
+    prep_pid=$!
+    # (The pairs come last in the order: the prep is waited for before them.)
+    mapfile -t solo < <(printf '%s\n' "${ordered[@]}" | awk -F'\t' '$2 !~ /two games, /')
+    mapfile -t paired < <(printf '%s\n' "${ordered[@]}" | awk -F'\t' '$2 ~ /two games, /')
+    [ ${#solo[@]} = 0 ] || sweep_slice "$out/results-solo.txt" '' "${solo[@]}"
+    partner_ready "$ours_port"
+    sweep_slice "$out/results-paired.txt" '' "${paired[@]}"
+    cat "$out/results-solo.txt" "$out/results-paired.txt" 2>/dev/null >"$results"
+    rm -f "$out/results-solo.txt" "$out/results-paired.txt"
+  else
+    sweep_slice "$results" '' "${ordered[@]}"
+  fi
 else
   # Beside each other (docs/architecture/two-instances.md, "Sweeps on two
   # games"): the Steam game as instance 0, port 27450; instance k on port
@@ -575,11 +635,29 @@ else
       fi
       export TANDEM_GAME_PORT=$((port_base + 100 * k))
       sweep_slice "$out/results-${games[k]}.txt" "${games[k]} " "${mine[@]}"
+      # The partner's slice done: it comes up for the pairs while ours
+      # finishes its own.
+      if [ -n "$needs_partner" ] && [ ${#pairs[@]} -gt 0 ] && [ "${games[k]}" = "$TANDEM_PARTNER" ]; then
+        partner_prep "$port_base"
+      fi
     ) &
     slice_pids+=($!)
   done
+  # A partner with no slice of its own: brought up at once.
+  if [ -n "$needs_partner" ] && [ ${#pairs[@]} -gt 0 ]; then
+    partner_slice=''
+    for k in "${!games[@]}"; do
+      [ "${games[k]}" = "$TANDEM_PARTNER" ] || continue
+      printf '%s\n' "${sliced[@]}" | cut -f3 | grep -qx "$k" && partner_slice=1
+    done
+    if [ -z "$partner_slice" ]; then
+      partner_prep "$port_base" &
+      prep_pid=$!
+    fi
+  fi
   for p in "${slice_pids[@]}"; do wait "$p" || true; done
   trap - INT TERM
+  [ -z "$needs_partner" ] || [ ${#pairs[@]} = 0 ] || partner_ready "$port_base"
   # Then the pairs: ours hosts, the partner joins (tools/scenario.sh's "Two
   # real games"), each game on the port it had.
   if [ ${#pairs[@]} -gt 0 ]; then
