@@ -1053,9 +1053,9 @@ public class TandemTravel {
   }
 
   // A player by id or name; none given: the last one who made us an offer or
-  // answered ours, else the first with a puppet here. Ids go round 2..8 as
-  // players come and go, so tests name players rather than guess their id.
-  // 0: nobody.
+  // answered ours while still here, else the first with a puppet here. Ids
+  // go round 2..8 as players come and go, so tests name players rather than
+  // guess their id. 0: nobody.
   private func PlayerNamed(text: String) -> Uint32 {
     let system = GameInstance.GetScriptableSystemsContainer(this.m_game).Get(n"TandemSystem") as TandemSystem;
     let players: array<Uint32>;
@@ -1063,7 +1063,9 @@ public class TandemTravel {
       players = system.PuppetPlayers();
     }
     if StrLen(text) == 0 {
-      if this.m_partner != 0u {
+      // One that left is nobody now (regroup-hidden asked for the player
+      // of the scenario before it: "player 3 is nowhere yet", 2026-11-29).
+      if this.m_partner != 0u && ArrayContains(players, this.m_partner) {
         return this.m_partner;
       }
       return ArraySize(players) > 0 ? players[0] : 0u;
