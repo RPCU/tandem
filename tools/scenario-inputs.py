@@ -43,6 +43,11 @@ Usage:
   tools/scenario-inputs.py --since REV [NAME...]
                                             those whose inputs changed
                                             since REV (the work tree)
+  tools/scenario-inputs.py --replay DATE[..REV] [NAME...]
+                                            each commit since DATE, the
+                                            scenarios it re-runs on this
+                                            tree's inputs, and the share
+                                            that re-run them all
 """
 
 import fnmatch
@@ -192,6 +197,10 @@ class Inputs:
                 self.registers.setdefault(cls, set()).add(str(cpp.relative_to(ROOT)))
         self.reds = {str(p.relative_to(ROOT)): p.read_text(errors="replace")
                      for p in sorted((ROOT / "scripts/tandem").glob("*.reds"))}
+        # The commands a script dispatches by their start (`StrBeginsWith(
+        # command, "revive")` takes "revive fresh").
+        self.prefixes = {path: set(re.findall(r'StrBeginsWith\(command, "([a-z][^"]*)"\)', body))
+                         for path, body in self.reds.items()}
         # The shared files, with the natives the shared scripts call and the
         # engine files the shared plugin files include.
         base = matches(HARNESS + BASE, self.files)
@@ -339,7 +348,8 @@ class Inputs:
         # The script files that take its commands.
         for command in sorted(commands("\n".join([text] + [self.helpers[h] for h in sorted(used)]))):
             for path, body in self.reds.items():
-                if re.search('"' + re.escape(command) + '[" ]', body):
+                if re.search('"' + re.escape(command) + '[" ]', body) or any(
+                        command.startswith(p) for p in self.prefixes[path]):
                     why.setdefault(path, "takes '%s'" % command)
                     scripts.add(path)
         # A script's natives; a plugin file's engine files.
@@ -378,6 +388,82 @@ def files_at(rev):
     return ids
 
 
+def normal(line):
+    """A script line as compared across layouts: `this` and `system` (a
+    method moved out of its class takes it as `system`) alike, spaces
+    folded."""
+    return re.sub(r"\s+", " ", re.sub(r"\b(this|system)\b", "@", line.strip()))
+
+
+def line_index(reds):
+    """{line: the one script that holds it} of the lines long enough to tell
+    apart and found in one file only."""
+    seen = {}
+    for path, body in reds.items():
+        for line in body.split("\n"):
+            n = normal(line)
+            if len(n) >= 16:
+                seen.setdefault(n, set()).add(path)
+    return {n: next(iter(paths)) for n, paths in seen.items() if len(paths) == 1}
+
+
+def places(rev, path, index):
+    """The scripts that hold now the code REV's change to PATH touched: for
+    each hunk, the files of its changed lines (as INDEX finds them), else of
+    its context lines, else PATH itself."""
+    diff = git("diff", "--no-ext-diff", "--no-color", "-U3", rev + "^", rev, "--", path)
+    out = set()
+    for hunk in re.split(r"^@@[^\n]*\n", diff, flags=re.M)[1:]:
+        changed, context = set(), set()
+        for line in hunk.split("\n"):
+            if line[:1] in ("+", "-"):
+                changed.add(index.get(normal(line[1:])))
+            elif line[:1] == " " and normal(line[1:]) in index:
+                context.add(index[normal(line[1:])])
+        out |= (changed - {None}) or context or {path}
+    return out
+
+
+_names = {}
+
+
+def files_at_names(rev):
+    if rev not in _names:
+        _names[rev] = set(git("ls-tree", "-r", "--name-only", rev).splitlines())
+    return _names[rev]
+
+
+def replay(since, names):
+    """Each commit since SINCE on HEAD (SINCE..REV: on REV) replayed on this tree's inputs: how
+    many scenarios its change re-runs, and how many commits re-run them all.
+    A change to a script counts for the files that hold its code now
+    (places), so the commits before a file was split are measured on the
+    split."""
+    inputs = Inputs()
+    of = {name: set(inputs.of(name)) for name in names}
+    index = line_index(inputs.reds)
+    since, _, upto = since.partition("..")
+    commits = git("log", "--no-merges", "--first-parent", "--format=%H %s", "--since=" + since, upto or "HEAD").splitlines()
+    every = 0
+    for line in commits:
+        rev, subject = line.split(" ", 1)
+        touched = set()
+        for path in git("diff", "--no-ext-diff", "--name-only", rev + "^", rev).splitlines():
+            if path == SCENARIO_SH:
+                old = shell_ids(git("show", "%s^:%s" % (rev, path))) if path in files_at_names(rev + "^") else {}
+                new = shell_ids(git("show", "%s:%s" % (rev, path))) if path in files_at_names(rev) else {}
+                touched |= {k for k in set(old) | set(new) if old.get(k) != new.get(k)}
+            elif path.startswith("scripts/tandem/") and path.endswith(".reds"):
+                touched |= places(rev, path, index)
+            else:
+                touched.add(path)
+        rerun = [n for n in names if of[n] & touched]
+        every += len(rerun) == len(names)
+        print("%s\t%d\t%s" % (rev[:8], len(rerun), subject[:70]))
+    print("replay: %d commits since %s, %d re-run all %d scenarios (%.0f%%)"
+          % (len(commits), since, every, len(names), 100.0 * every / max(1, len(commits))))
+
+
 def names_of(args):
     if args:
         for name in args:
@@ -405,6 +491,9 @@ def main(argv):
         inputs = Inputs()
         for name in names_of(argv[1:]):
             print("%s\t%s" % (name, " ".join(sorted(inputs.of(name)))))
+        return 0
+    if argv[:1] == ["--replay"]:
+        replay(argv[1], names_of(argv[2:]))
         return 0
     if argv[:1] == ["--since"]:
         inputs, old = Inputs(), files_at(argv[1])
