@@ -37,13 +37,12 @@ public abstract class VmStubsRemote {
     return on && sort == 4 && !said && !sensor;
   }
 
-  public static func TandemNative_EntityHex(entity: EntityID) -> String {
-    return EntityID.ToDebugString(entity);
+  public static func TandemRemoteRules_RefusedTheirs(player: Uint32, copyOwner: Uint32, carOwner: Uint32) -> Bool {
+    return copyOwner == player && carOwner == 0u;
   }
 
-  public static func TandemStreaming_TakePoints(kind: Int32) -> array<TandemStreamedPoint> {
-    let none: array<TandemStreamedPoint>;
-    return none;
+  public static func TandemRemoteRules_OurOwnCar(copyOwner: Uint32, shared: Uint32, playerVehicle: Bool, taken: Bool) -> Bool {
+    return copyOwner == 0u && shared == 0u && (playerVehicle || taken);
   }
 }
 
@@ -78,6 +77,84 @@ public abstract class VmRemote {
   public static func Hold(control: ref<VmTakeOver>, held: ref<GameObject>, hash: Uint64, at: Vector4) -> Void {
     TandemVmPlace(held, EntityID.FromHash(hash), at, 0.0);
     control.vmHeld = held;
+  }
+}
+
+public class TandemVmTestRemoteCar {
+  // A car driven remotely is read from our V's player state machine
+  // (EntityIDVehicleRemoteControlled) and counts only while the car says it
+  // is driven remotely; the takeover's object comes first.
+  public static func TestOursReadsTheRemoteCar() -> Void {
+    VmScene.Reset();
+    let game = GetGameInstance();
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let car = VmScene.Car(5000ul, t"Vehicle.v_standard2_archer_hella_player", new Vector4(0.0, 40.0, 0.0, 1.0));
+    car.vmRemote = true;
+    VmScene.StateMachine().SetEntityID(GetAllBlackboardDefs().PlayerStateMachine.EntityIDVehicleRemoteControlled, car.GetEntityID());
+
+    let ours = TandemRemoteView.Ours(game);
+    TandemVmEqualStr(TandemVmGetStr("sort"), "false false false true", "no takeover, a car");
+    TandemVmAssert(ours.on && ours.sort == 3, "a car driven remotely");
+    TandemVmAssert(ours.object == car && ours.view.Y == 40.0, "the car, where it is");
+    TandemVmAssert(ours.traffic == 0u, "no shared vehicle (no traffic system)");
+
+    car.vmRemote = false;
+    TandemVmAssert(TandemRemoteView.Ours(game).sort == -1, "the id stays but the car is not driven remotely: none");
+
+    car.vmRemote = true;
+    let control = VmRemote.TakeOver();
+    VmRemote.Hold(control, new VmCamera(), 4096ul, new Vector4(10.0, 0.0, 0.0, 1.0));
+    TandemVmAssert(TandemRemoteView.Ours(game).sort == 1, "the takeover's camera first");
+    TandemVmEqualStr(TandemVmGetStr("sort"), "true true false false", "the car not read then");
+  }
+
+  // Our own car driven remotely: no copy owner, not a shared vehicle, a
+  // player's car (or one our V took).
+  public static func TestOurOwnCar() -> Void {
+    VmScene.Reset();
+    let game = GetGameInstance();
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let car = VmScene.Car(5001ul, t"Vehicle.v_sport1_quadra_turbo_player", new Vector4(0.0, 10.0, 0.0, 1.0));
+    car.vmRemote = true;
+    car.vmPlayers = true;
+    VmScene.StateMachine().SetEntityID(GetAllBlackboardDefs().PlayerStateMachine.EntityIDVehicleRemoteControlled, car.GetEntityID());
+    TandemVmAssert(!IsDefined(TandemRemoteView.OurOwnCar(game)), "no system: none");
+    let system = VmTandemSystem.Register();
+    TandemVmAssert(TandemRemoteView.OurOwnCar(game) == car, "our garage's car");
+    system.vmCopyOwner = 3u;
+    TandemVmAssert(!IsDefined(TandemRemoteView.OurOwnCar(game)), "another player's copy: not ours");
+    system.vmCopyOwner = 0u;
+    car.vmPlayers = false;
+    TandemVmAssert(!IsDefined(TandemRemoteView.OurOwnCar(game)), "a world car: not ours");
+  }
+
+  // A refused takeover (Hacks.reds queues it): logged, counted, and told
+  // in words: the car of the player who refused, else a car someone drives.
+  public static func TestRefusedTakeoverNotice() -> Void {
+    VmScene.Reset();
+    let game = GetGameInstance();
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    VmSession.Join(2u, "Judy");
+    let system = VmTandemSystem.Register();
+    system.vmCopyOwner = 2u;
+    let view = new TandemRemoteView();
+    view.Start(game);
+    let refused: TandemStreamedPoint;
+    refused.entity = EntityID.FromHash(5002ul);
+    refused.value = 2;
+    VmSession.Queue(TandemPointKind.RemoteRefused(), refused);
+
+    view.Sample();
+    TandemVmEqualStr(TandemVmGetStr("log"), "remote: our V's takeover of 138A refused: player 2 drives it, or it is their car", "logged");
+    TandemVmEqualInt(TandemVmGetInt("notices"), 1, "one notice");
+    TandemVmAssert(StrBeginsWith(TandemVmGetStr("notice"), "Remote-CarTheirs: ") && StrContains(TandemVmGetStr("notice"), "Judy"), "their car, by name: " + TandemVmGetStr("notice"));
+
+    system.vmCopyOwner = 0u;
+    VmSession.Queue(TandemPointKind.RemoteRefused(), refused);
+    view.Sample();
+    TandemVmAssert(StrBeginsWith(TandemVmGetStr("notice"), "Remote-CarBusy: ") && StrContains(TandemVmGetStr("notice"), "Judy"), "a car they drive: " + TandemVmGetStr("notice"));
+    view.Sample();
+    TandemVmEqualInt(TandemVmGetInt("notices"), 2, "each refusal told once");
   }
 }
 
