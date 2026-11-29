@@ -34,6 +34,9 @@ public native class TandemDeviceNative extends IScriptable {
   // moment after the hack it played ended (endedAgo seconds ago, < 0: none),
   // while the session's word (known, wanted) glitches or says nothing.
   public static native func SeenFlags(flags: Int32, known: Bool, wanted: Int32, endedAgo: Float) -> Int32
+  // Whether our copy's flags are the session's word (wanted); with every
+  // device exposed by default, the exposed bit is not compared.
+  public static native func Matches(flags: Int32, wanted: Int32, exposedByDefault: Bool) -> Bool
   // Whether our game tells the session of an action its state just started
   // (kind: HackKindOf, -1 none; byOurV: its executor is our V).
   public static native func TellsHack(kind: Int32, started: Bool, byOurV: Bool) -> Bool

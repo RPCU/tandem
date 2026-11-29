@@ -361,6 +361,14 @@ Replay ReplayOf(bool loaded, float playingLeftS);
 inline constexpr float kGlitchHoldS = 30.f;
 std::uint16_t SeenFlags(std::uint16_t flags, bool known, std::uint16_t wanted, float endedAgoS);
 
+// Whether our copy's state bits are the session's word. Where our world
+// exposes every device's quickhacks by default (the ping preset's
+// QuickHacksExposedByDefault), our look cannot read a device's own exposure
+// and never sets kDeviceExposed: the bit is not compared, so a breached
+// access point the host has "exposed+breached" matches ours (breach-host,
+// 2026-11-29).
+bool Matches(std::uint16_t flags, std::uint16_t wanted, bool exposedByDefault);
+
 // Whether our game tells the session of an action its device's state just
 // started (its Notify): a kind we play on the others' copies (`kind`, a
 // DeviceHackKind; < 0: another action), done by our own V (a replay's
