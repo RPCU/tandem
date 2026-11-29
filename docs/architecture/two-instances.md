@@ -412,6 +412,46 @@ it as `pad = 0x02d1`, `INSTANCE_PAD` picks it, and `start` passes
 `SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT`): `autopilot.md`, "Two real
 games".
 
+## A clean copy on the NVMe
+
+Since 2026-11-29 the test instances mirror a **temporary clean copy** of the
+game on the NVMe instead of the Steam install on `/data` (a 1 TB hard
+drive): `/home/khoa/.cache/tandem/game-nvme/steamapps/common/Cyberpunk
+2077`, 77 GB.
+
+- **What it holds**: the game and Phantom Liberty, copied read only from the
+  Steam install (`rsync -a`, niced and `ionice -c3`) without any mod
+  location: `archive/pc/mod`, `mods/`, `red4ext/`, `bin/x64/plugins/`
+  (CET), the loaders `bin/x64/version.dll`, `winmm.dll`, `dxgi.dll`
+  (OptiScaler, with its root files), `r6/scripts/*`, `r6/tweaks/*`,
+  `r6/audioware`, `r6/storages`, `r6/config/cybercmd`, `redsUserHints`,
+  `engine/tools`, redscript's `scripts.ini`, `r6/cache/*modded*`. Then
+  tandem's requirements only, from their GitHub releases at the versions
+  of `docs/INSTALL.md`, each zip's sha256 checked against the release's
+  digest: RED4ext 1.31.0, redscript 0.5.32, Codeware 1.21.2, TweakXL
+  1.12.0. No Load Begone: `tools/instance.sh load` presses Space at the
+  title screen before its click on Continue, and at the loading screen. A
+  snapshot: the Steam install's own updates do not reach it.
+- **Switching an instance to it** (stopped; its prefix and save stay):
+  `GAME_DIR=<the copy> TANDEM_INSTANCES=/data/Steam/tandem-instances
+USER_COMPATDATA=/data/Steam/steamapps/compatdata/1091500
+tools/instance.sh sync NAME`: its game files from the copy, its archives
+  symbolic links into it (other filesystem: no reflinks). A mod folder
+  with logs in it survives the sync's `--delete` (`red4ext/plugins/ArchiveXL`,
+  `RedHotTools`, `bin/x64/plugins`): removed by hand. Back to the Steam
+  install: the same `sync` without `GAME_DIR`.
+- **Other mods are still checked**: `task deploy` compiles our scripts
+  against the Steam install's other mods (`MODS_GAME_DIR`, default the
+  Steam install), not the instance's, and `task mods:check` reads the
+  Steam install.
+- **Measured** (instance a): a cold start to the main menu 8.5 min from
+  the hard drive (the first after the reboot, red4ext loaded 4.5 min after
+  the launch), 2 min from the copy (red4ext at 40 s); a test reset at the
+  test field 4.3–4.8 s on both, one after a teleport 3.4 km away 13.7 s
+  (the drive's pages cached) and 15.5–16.7 s (the copy's first reads).
+- **Removing it**: switch the instances back (above), then
+  `rm -rf /home/khoa/.cache/tandem/game-nvme`.
+
 ## Sweeps on two games
 
 **Run on instances `a` and `b`, 2026-11-29** (written 2026-11-21): a
