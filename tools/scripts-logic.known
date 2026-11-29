@@ -251,16 +251,9 @@ Trade.reds TandemTradeTable.WhyNot
 Traffic.reds TandemTraffic.Bumped
 Traffic.reds TandemTraffic.Check
 Traffic.reds TandemTraffic.Drive
-Traffic.reds TandemTraffic.FlagsOf
-Traffic.reds TandemTraffic.OnGive
 Traffic.reds TandemTraffic.OnGone
-Traffic.reds TandemTraffic.OnTake
-Traffic.reds TandemTraffic.OurHit
 Traffic.reds TandemTraffic.Remove
-Traffic.reds TandemTraffic.Retire
 Traffic.reds TandemTraffic.Share
-Traffic.reds TandemTraffic.Show
-Traffic.reds TandemTraffic.Yield
 Transit.reds TandemTransit.Invites
 Transit.reds TandemTransit.SampleOurs
 Travel.reds TandemTravel.FollowTrip
