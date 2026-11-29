@@ -1,6 +1,7 @@
 #include "tandem/sim/world.hpp"
 
 #include "tandem/combat.hpp"
+#include "tandem/regions.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -178,8 +179,15 @@ std::size_t HostWorld::Alive() const {
       std::ranges::count_if(m_npcs, [](const auto &entry) { return entry.second.Alive(); }));
 }
 
+bool HostWorld::BossUp() const {
+  return std::ranges::any_of(
+      m_npcs, [](const auto &entry) { return entry.second.spec.boss && entry.second.Alive(); });
+}
+
 void HostWorld::Fill(Scene &scene) const {
-  scene.npcs.clear();
+  // Ours as they stand; what we no longer run is gone from our game (one we
+  // gave away is a proxy now: the runner keeps it, ours false).
+  std::erase_if(scene.npcs, [](const auto &entry) { return entry.second.ours; });
   for (const auto &[id, npc] : m_npcs)
     scene.npcs[id] = SeenNpc{.id = id,
                              .record = TweakDBID(npc.spec.record),
@@ -191,14 +199,17 @@ void HostWorld::Fill(Scene &scene) const {
                              .dead = npc.mode == NpcMode::Dead,
                              .holder = npc.holder,
                              .detected = npc.detected,
-                             .boss = npc.spec.boss};
+                             .boss = npc.spec.boss,
+                             .ours = true};
 }
 
 void HostWorld::Spawn(std::uint64_t nowUs, const p::Vec3 &anchor, Outbox &out, bool fighter,
                       bool boss) {
   SimNpc npc;
-  npc.id = m_nextNpc++;
-  npc.spec = m_config.cast[(npc.id - 1) % m_config.cast.size()];
+  // The host's ids are its counter (below 2^24); a guest's carry its range.
+  const auto counter = m_nextNpc++;
+  npc.id = m_config.host ? counter : regions::MakeNpcId(m_self, counter);
+  npc.spec = m_config.cast[(counter - 1) % m_config.cast.size()];
   if (fighter && npc.spec.kind == NpcKind::Civilian)
     npc.spec = m_config.cast.front();
   if (boss)
@@ -230,7 +241,10 @@ void HostWorld::Spawn(std::uint64_t nowUs, const p::Vec3 &anchor, Outbox &out, b
   // Placed in the world (a guard at its post: its entity's static id, the
   // same in every game), or a vendor at its stall.
   if (!npc.spec.boss && m_random.Chance(npc.spec.kind == NpcKind::Civilian ? 0.6 : 0.3)) {
-    npc.entity = 0x0E57'0000'0000'0000ull + ++m_nextEntity;
+    // (A guest's world is another part of the map: its own placed people,
+    // never the host's twins.)
+    npc.entity =
+        (m_config.host ? 0x0E57'0000'0000'0000ull : 0x0E58'0000'0000'0000ull) + ++m_nextEntity;
     out.push_back({p::NpcPlaced{.npc = npc.id, .entity = npc.entity}});
     Hit("npc.placed");
     if (npc.spec.kind == NpcKind::Civilian && m_random.Chance(0.6)) {
@@ -367,9 +381,11 @@ void HostWorld::Clock(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
   const bool paused =
       std::ranges::any_of(scene.players, [](const auto &entry) { return entry.second.paused; });
   bool changed = paused != m_paused;
-  if (changed && paused)
+  if (changed && paused && m_config.host)
     Hit("world.paused");
   m_paused = paused;
+  if (!m_config.host)
+    return; // the session's clock and weather are the host's
   if (nowUs >= m_nextWeatherUs) {
     if (m_nextWeatherUs != 0) {
       m_weather = CName(kWeather[m_random.Index(std::size(kWeather))]);
@@ -389,14 +405,19 @@ void HostWorld::Clock(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
 }
 
 void HostWorld::Tick(std::uint64_t nowUs, const Scene &scene, const SeenPlayer &self, Outbox &out) {
-  m_self = self.id;
+  // (Our player id from the session: our V's lags a frame after a rejoin.)
+  m_self = scene.self != p::kNoPlayer ? scene.self : self.id;
+  if (m_self == p::kNoPlayer)
+    return;
   if (!m_started) {
     m_started = true;
     m_startUs = m_lastUs = nowUs;
-    out.push_back({p::Difficulty{m_config.difficulty}});
-    Hit("world.difficulty");
-    // Our world's open-world activities: the first word, empty too.
-    out.push_back({p::OpenWorldDone{}});
+    if (m_config.host) {
+      out.push_back({p::Difficulty{m_config.difficulty}});
+      Hit("world.difficulty");
+      // Our world's open-world activities: the first word, empty too.
+      out.push_back({p::OpenWorldDone{}});
+    }
   }
   const float dt = std::min(static_cast<float>(nowUs - m_lastUs) / 1e6f, 0.5f);
   m_lastUs = nowUs;
@@ -411,7 +432,9 @@ void HostWorld::Tick(std::uint64_t nowUs, const Scene &scene, const SeenPlayer &
   const auto *partner = scene.Partner();
   const p::Vec3 anchor =
       m_config.aroundSelf || !partner || !partner->Present() ? self.position : partner->position;
-  const bool anyone = self.heard || (partner && partner->heard);
+  // New NPCs only where our game runs the area round our V (regions.md §6:
+  // never inside a higher-ranked linked player's region).
+  const bool anyone = (self.heard || (partner && partner->heard)) && scene.ownsArea;
 
   // The first group at once; then, a while after the last fighter fell, a
   // new one.
@@ -424,7 +447,7 @@ void HostWorld::Tick(std::uint64_t nowUs, const Scene &scene, const SeenPlayer &
     if (m_waveAtUs == 0) {
       // The last fighter fell: the gang's hideout here is done (an NCPD
       // scanner activity: the whole set to the guests).
-      if (m_everSpawned && m_fought) {
+      if (m_everSpawned && m_fought && m_config.host) {
         m_done.insert(static_cast<std::uint32_t>(
             CName(std::format("ncpd_hustle_{}", m_done.size() + 1)) | 1u));
         out.push_back({p::OpenWorldDone{.markers = {m_done.begin(), m_done.end()}}});
@@ -1219,6 +1242,9 @@ void HostWorld::Crime(const SimNpc &npc, p::PlayerId by, p::CrimeKind kind, floa
     Hit("npc.crime-host");
     return;
   }
+  // (Only the host's endpoint reports a crime to another player's game.)
+  if (!m_config.host)
+    return;
   out.push_back({crime});
   Hit("npc.crime-guest");
 }
@@ -1348,10 +1374,12 @@ void HostWorld::Adopt(const p::NpcHandoverState &state, const p::NpcSpawn &spawn
                       std::uint64_t nowUs) {
   SimNpc npc;
   npc.id = state.npc;
+  // Its kind by its record (what it carried for a quest stays with its own
+  // game's word: a quest NPC is never handed over).
   npc.spec = m_config.cast.front();
-  for (const auto &spec : m_config.cast)
-    if (TweakDBID(spec.record) == spawn.record)
-      npc.spec = spec;
+  for (auto it = m_config.cast.rbegin(); it != m_config.cast.rend(); ++it)
+    if (TweakDBID(it->record) == spawn.record && it->questItem.empty())
+      npc.spec = *it;
   // A blind hand-over (its owner left, or its world was rebuilt) has no
   // state: where the record last had it.
   const bool blind = (state.flags & p::kHandoverBlind) != 0;
@@ -1372,6 +1400,18 @@ void HostWorld::Release(p::NpcId id) {
   m_npcs.erase(id);
   std::erase_if(m_uploads, [&](const Upload &upload) { return upload.state.npc == id; });
   std::erase_if(m_endings, [&](const Ending &ending) { return ending.npc == id; });
+}
+
+void HostWorld::Forget() {
+  m_npcs.clear();
+  m_uploads.clear();
+  m_endings.clear();
+  m_bubbles.Clear();
+  m_crimeUs.clear();
+  m_waveAtUs = 0;
+  m_fought = false;
+  m_awarenessShown = false;
+  m_paused = false;
 }
 
 void HostWorld::Rebuild(std::uint64_t nowUs, Outbox &out) {

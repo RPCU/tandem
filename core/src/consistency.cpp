@@ -114,8 +114,15 @@ std::uint32_t TrafficDigest(const std::map<proto::TrafficId, proto::TrafficSpawn
     // Handed over: whoever runs it now.
     if (owner != announcer)
       hash.Add(std::uint64_t{0xE2}).Add(std::uint64_t{owner});
-    // Without a status it stands as it was announced.
-    if (const auto it = status.find(id); it != status.end())
+    // Without a status it stands as it was announced; a status that says
+    // just that (whole, the spawn's flags) is the same as none: a receiver
+    // keeps the hand-over's word as its status, the host only what differs
+    // from the spawn (sim-fuzz: a loop of resyncs that never healed it).
+    const auto it = status.find(id);
+    const bool announced =
+        it == status.end() ||
+        (it->second.health == 1.f && it->second.flags == (spawn.flags & proto::kTrafficStatusMask));
+    if (!announced)
       hash.Add(it->second.health).Add(std::uint64_t{it->second.flags});
     else
       hash.Add(std::uint64_t{0xE1}).Add(std::uint64_t{spawn.flags});

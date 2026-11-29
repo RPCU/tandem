@@ -135,9 +135,11 @@ SimV::SimV(const Persona &persona, Config config, Random random, Coverage *cover
                                 "v.claim-lost",
                                 "v.chased"})
       m_coverage->Declare(feature);
-    if (!m_config.host)
-      for (const char *feature : {"v.weak-spot", "v.traced"})
-        m_coverage->Declare(feature);
+    if (m_persona.Weight(Goal::Roam) > 0.f)
+      m_coverage->Declare("v.roam-far");
+    // (A host's V too: a boss or a netrunner a guest's world runs.)
+    for (const char *feature : {"v.weak-spot", "v.traced"})
+      m_coverage->Declare(feature);
     if (m_persona.worstMoments)
       for (const char *feature :
            {"v.chaos-strike-at-rebuild", "v.chaos-grab-dead", "v.chaos-grab-held",
@@ -359,6 +361,8 @@ bool SimV::Possible(Goal goal, const Scene &scene) const {
     return !seated && m_ownCar && Distance(m_ownCar->position, m_body.position) < 120.f;
   case Goal::Regroup:
     return partner != nullptr;
+  case Goal::Roam:
+    return !seated && partner && partner->Present();
   case Goal::DropItem:
   case Goal::Grenade:
     return near;
@@ -514,6 +518,20 @@ void SimV::Begin(Goal goal, std::uint64_t nowUs, const Scene &scene, Outbox &out
            p::kEpochFastTravel, nowUs, out);
     m_task.where = m_body.position;
     m_task.step = 0;
+    break;
+  }
+  case Goal::Roam: {
+    // Far from the partner, past where its NPCs are kept (regions::kKeep)
+    // and often past the link (kLinkOut): our world runs our streets there.
+    // Its own clock: the way out takes what it takes, whatever the pace.
+    m_task.untilUs = nowUs + static_cast<std::uint64_t>(m_random.Between(45.f, 75.f) * 1e6f);
+    const float angle = m_random.Between(0.f, 2.f * kPi);
+    m_task.where = partner->position +
+                   p::Vec3{std::cos(angle), std::sin(angle), 0.f} * m_random.Between(120.f, 230.f);
+    m_task.where.z = m_body.position.z;
+    m_task.step = 0;
+    m_goalAt = m_task.where;
+    m_gait = Gait::Sprint;
     break;
   }
   case Goal::Regroup:
@@ -811,6 +829,17 @@ void SimV::Work(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
     m_goalAt = partner->position + Forward(partner->yaw + kPi / 2.f) * keep;
     break;
   }
+  case Goal::Roam:
+    // Out there, a while (what our world spawns there fights us), then done:
+    // a follow brings us back.
+    m_goalAt = task.where;
+    if (task.step == 0 && Distance(m_body.position, task.where) < 3.f) {
+      task.step = 1;
+      task.untilUs = nowUs + static_cast<std::uint64_t>(m_random.Between(6.f, 14.f) * 1e6f);
+      m_gait = Gait::Walk;
+      Hit("v.roam-far");
+    }
+    break;
   case Goal::Wander:
     if (task.step < 0 || Distance(m_body.position, m_goalAt) < 1.5f) {
       task.step = 0;
@@ -881,9 +910,10 @@ void SimV::Work(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
       strike.damage *= 2.f;
       strike.part = 0;
       Hit("v.headshot");
-      // A guest's proxy's weak spot breaks on its own screen; the share it
-      // lost goes to the boss's owner (npcs.md, "What a proxy cannot do").
-      if (npc->boss && !m_config.host) {
+      // A proxy's weak spot breaks on its own screen; the share it lost
+      // goes to the boss's owner (npcs.md, "What a proxy cannot do"). Our
+      // own world's boss drains its own (the strike's kStrikeWeakSpot).
+      if (npc->boss && !npc->ours) {
         out.push_back({p::WeakSpotHit{.npc = npc->id,
                                       .record = TweakDBID("Weakspots.Oda_Mask_Weakspot"),
                                       .index = static_cast<std::uint8_t>(m_random.Index(2)),

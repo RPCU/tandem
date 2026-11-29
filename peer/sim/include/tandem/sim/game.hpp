@@ -122,6 +122,7 @@ private:
   std::uint64_t m_rejoinAtUs{}, m_leaveAtUs{}, m_nextCheckUs{}, m_nextFaceUs{};
   Goal m_shownGoal{Goal::Count};
   bool m_stopped{};
+  bool m_holding{}; // a guest's: our region held (RegionHold), while a boss of ours is up
   std::optional<proto::HostCard> m_card;
   // The last of each state the endpoint reported (Applied).
   struct AppliedState {

@@ -1,9 +1,12 @@
 #pragma once
 
-// The simulated host's world (docs/architecture/sim.md): its NPCs with a
-// small behaviour machine, the time of day and the weather, and its answers
-// to what guests ask, by the rules the real host applies (combat.hpp
-// StrikeLoss, timebubble.hpp, the refusals of scripts/tandem/Takedowns.reds).
+// A simulated game's world (docs/architecture/sim.md): the NPCs around its
+// V with a small behaviour machine and its answers to what the other
+// players ask of them, by the rules the real owner applies (combat.hpp
+// StrikeLoss, timebubble.hpp, the refusals of scripts/tandem/Takedowns.reds);
+// the host's also the time of day and the weather. Under per-player regions
+// (regions.md) every game runs one: a guest's NPCs have ids of its own range,
+// spawn where its game runs the area, and are handed over by the endpoint.
 // It writes protocol messages; the endpoint keeps the session's record and
 // the digests from them, so both always agree with what was sent.
 
@@ -103,7 +106,7 @@ public:
   struct Config {
     std::size_t npcs{5}; // alive at a time
     float ring{16.f};    // spawned this far from the anchor, give or take
-    float leash{85.f};   // an NPC farther than this from our V goes (regions::kLose)
+    float leash{130.f};  // an NPC farther than this from our V goes (regions::kLose)
     std::uint64_t corpseUs{40'000'000};
     std::uint64_t waveUs{12'000'000};    // a new group this long after the last fell
     std::uint64_t grappleUs{12'000'000}; // a grappled NPC breaks free after this
@@ -112,6 +115,9 @@ public:
     float clockScale{8.f};      // game seconds a second
     std::int32_t startTime{12 * 3600};
     std::uint64_t weatherUs{90'000'000};
+    // The host's world: the session's clock, weather, difficulty and open
+    // world are its word. A guest's: only its NPCs (ids of its own range).
+    bool host{true};
     // The NPCs live around our own V (per-player regions: a host shares
     // what is around itself, with the guests linked to it); off, around the
     // partner's, and kept while anyone is near (before regions).
@@ -155,11 +161,19 @@ public:
   // Our world was rebuilt around our V (a fast travel): every NPC goes, and
   // new ones come where we are now.
   void Rebuild(std::uint64_t nowUs, Outbox &out);
+  // Our session ended (a guest leaves, or its game was killed): what our
+  // world ran was the session's, and goes without a word. The ids go on
+  // counting: a game that joins again under its old id never reuses one.
+  void Forget();
   // Regions (regions.md): the endpoint asks us to hand an NPC of ours over
   // to `to` (true: `state` filled, it is no longer ours; false: we keep it,
   // held or a body); one we take over from another game, from its record;
   // one that is no longer ours (another runs it, or it left the record).
   bool Give(proto::NpcId npc, proto::PlayerId to, proto::NpcHandoverState &state);
+  bool Runs(proto::NpcId npc) const { return m_npcs.contains(npc); }
+  // A boss of ours is up (a guest holds its region while it fights one: a
+  // gig of its own world, regions.md §9).
+  bool BossUp() const;
   void Adopt(const proto::NpcHandoverState &state, const proto::NpcSpawn &spawn,
              std::uint64_t nowUs);
   void Release(proto::NpcId npc);
@@ -170,7 +184,8 @@ public:
   std::function<void(const proto::Crime &)> crimeOwnV;
 
   const std::map<proto::NpcId, SimNpc> &Npcs() const { return m_npcs; }
-  // The NPCs as our own V sees them.
+  // Ours, as our own V sees them, beside the proxies of other games' the
+  // scene keeps from the events (SeenNpc::ours).
   void Fill(Scene &scene) const;
   std::int32_t GameTime() const { return m_gameTime; }
   std::uint64_t Weather() const { return m_weather; }
@@ -216,7 +231,7 @@ private:
   Random m_random;
   Coverage *m_coverage{};
   std::map<proto::NpcId, SimNpc> m_npcs;
-  proto::NpcId m_nextNpc{1};
+  std::uint32_t m_nextNpc{1}; // our range's counter (regions::MakeNpcId)
   proto::PlayerId m_self{1};
   sync::TimeBubbles m_bubbles;
   std::uint64_t m_lastUs{}, m_nextStatesUs{}, m_nextAwarenessUs{}, m_nextWorldUs{};

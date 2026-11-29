@@ -708,13 +708,23 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
     if (p::ChannelOf(message) != p::Channel::State)
       for (const auto npc : OwnedBy(message)) {
         // A spawn: of its own range, or one it took over (its set again).
+        // Never one of its range that another game runs now (respawned
+        // after a hand-over), unless its word crossed the host's move.
         const bool spawn = std::holds_alternative<p::NpcSpawn>(message);
         const auto owner = OwnerOf(npc);
-        if (owner != from && !(spawn && regions::Announcer(npc) == from)) {
+        const auto was = m_npcWas.find(npc);
+        const bool crossed = was != m_npcWas.end() && was->second.first == from &&
+                             m_nowUs - was->second.second < 3'000'000;
+        const auto known = m_npcs.find(npc);
+        const bool runByAnother = owner != from && known != m_npcs.end() && known->second.live;
+        if (crossed)
+          continue;
+        if (owner != from && (!spawn || regions::Announcer(npc) != from || runByAnother)) {
           Add("authority.not-owner",
               std::format("player {} sent {} about npc {}, which {}", from, name, npc,
-                          spawn ? "is not in its range of ids"
-                                : std::format("player {} runs", owner)));
+                          spawn && regions::Announcer(npc) != from
+                              ? "is not in its range of ids"
+                              : std::format("player {} runs", owner)));
           break;
         }
       }
@@ -735,14 +745,22 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
                                                "player {} runs",
                                                from, name, *car, owner));
     }
-    // A hand-over's state only from the vehicle's owner.
-    // (Dropped by the endpoint: it moves nothing, here either.)
-    if (const auto *given = std::get_if<p::TrafficHandoverState>(&message);
-        given && CarOwnerOf(given->id) != from) {
-      Add("authority.not-owner",
-          std::format("player {} gave vehicle {:#x} away, which player {} runs", from, given->id,
-                      CarOwnerOf(given->id)));
-      return;
+    // A hand-over's state only from the vehicle's owner, or again from the
+    // giver to the same receiver (the host asked again before its first
+    // came: a slow link's resend). (Dropped by the endpoint: it moves
+    // nothing, here either.)
+    if (const auto *given = std::get_if<p::TrafficHandoverState>(&message)) {
+      const auto again = m_carGivenBy.find(given->id);
+      const bool repeat = again != m_carGivenBy.end() && again->second.from == from &&
+                          again->second.to == given->to && m_nowUs - again->second.atUs < 5'000'000;
+      if (CarOwnerOf(given->id) != from && !repeat) {
+        Add("authority.not-owner",
+            std::format("player {} gave vehicle {:#x} away, which player {} runs", from, given->id,
+                        CarOwnerOf(given->id)));
+        return;
+      }
+      if (!repeat)
+        m_carGivenBy[given->id] = {from, given->to, m_nowUs};
     }
     // A guest speaks for props where its game runs the area, or for one it
     // speaks for already (its rest after the area changed hands). Views of
@@ -833,8 +851,10 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
         std::get<p::TrafficGone>(message).reason == p::kTrafficAway))
     Add("authority.not-owner",
         std::format("the host sent {} about vehicle {:#x}, which our game runs", name, *car));
+  // (Asked again for one we gave to the same player: our state was slow.)
   if (const auto *handover = std::get_if<p::TrafficHandover>(&message);
-      handover && CarOwnerOf(handover->id) != m_self)
+      handover && CarOwnerOf(handover->id) != m_self &&
+      !(m_carsGaveAway.contains(handover->id) && m_carsGaveAway.at(handover->id) == handover->to))
     Add("authority.not-owner", std::format("the host asks us to hand over vehicle {:#x}, which "
                                            "player {} runs",
                                            handover->id, CarOwnerOf(handover->id)));
@@ -847,7 +867,8 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
     Add("authority.misdelivered",
         std::format("a crime of player {} came to us (player {})", crime->player, m_self));
   if (const auto *handover = std::get_if<p::NpcHandover>(&message);
-      handover && OwnerOf(handover->npc) != m_self)
+      handover && OwnerOf(handover->npc) != m_self &&
+      !(m_gaveAway.contains(handover->npc) && m_gaveAway.at(handover->npc) == handover->to))
     Add("authority.not-owner", std::format("the host asks us to hand over npc {}, which player {} "
                                            "runs",
                                            handover->npc, OwnerOf(handover->npc)));
@@ -2310,13 +2331,25 @@ void Referee::Note(const p::Message &message, bool sent) {
           // Whoever runs it announces it (the host, or a guest since regions).
           m_npcs[m.npc] = Npc{.record = m.record, .appearance = m.appearance, .live = true};
         } else if constexpr (std::is_same_v<M, p::NpcOwner>) {
-          if (!(m.flags & p::kNpcPinned) || m.owner != OwnerOf(m.npc))
+          if (!sent)
+            m_gaveAway.erase(m.npc);
+          if (!(m.flags & p::kNpcPinned) || m.owner != OwnerOf(m.npc)) {
+            // A move its old owner never gave may cross that owner's word.
+            if (OwnerOf(m.npc) != m.owner)
+              m_npcWas[m.npc] = {OwnerOf(m.npc), m_nowUs};
             m_owners[m.npc] = m.owner;
+          }
         } else if constexpr (std::is_same_v<M, p::NpcHandoverState>) {
           // The giver's state makes the receiver its owner (the receiver
-          // learns it from this, not from an NpcOwner).
-          if (m.to != p::kNoPlayer)
+          // learns it from this, not from an NpcOwner). Inherited (its
+          // owner's world was rebuilt, nobody asked it): as a vehicle's.
+          if (sent && !m_host && m.to != m_self)
+            m_gaveAway[m.npc] = m.to;
+          if (m.to != p::kNoPlayer) {
+            if ((m.flags & p::kHandoverInherited) && OwnerOf(m.npc) != m.to)
+              m_npcWas[m.npc] = {OwnerOf(m.npc), m_nowUs};
             m_owners[m.npc] = m.to;
+          }
           if (!sent && m.to == m_self)
             m_given.insert(m.npc);
         } else if constexpr (std::is_same_v<M, p::TrafficOwnership>) {
@@ -2325,8 +2358,12 @@ void Referee::Note(const p::Message &message, bool sent) {
           if (CarOwnerOf(m.id) != m.owner)
             m_carWas[m.id] = {CarOwnerOf(m.id), m_nowUs};
           m_carOwners[m.id] = m.owner;
+          if (!sent)
+            m_carsGaveAway.erase(m.id);
         } else if constexpr (std::is_same_v<M, p::TrafficHandoverState>) {
           // As for an NPC: the giver's state makes the receiver its owner.
+          if (sent && !m_host && m.to != m_self)
+            m_carsGaveAway[m.id] = m.to;
           if (m.to != p::kNoPlayer) {
             // Inherited (its owner's world was rebuilt, nobody asked it): its
             // old owner may still speak for it until it hears.
@@ -2360,6 +2397,7 @@ void Referee::Note(const p::Message &message, bool sent) {
           npc.goneReason = m.reason;
           npc.goneUs = m_nowUs;
           m_holds.erase(m.npc);
+          m_gaveAway.erase(m.npc);
         } else if constexpr (std::is_same_v<M, p::NpcSet>) {
           // A guest's record only: the host's set is what it shares with us
           // (ours stay); ours (regions) is the NPCs our game runs. A host's

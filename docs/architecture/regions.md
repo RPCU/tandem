@@ -505,7 +505,10 @@ replaced. Twins of placed NPCs are merged at once (§3).
   endpoint hears `NpcOwner` for each and its game stops running them. The
   ones nobody is near stay its own: its game reports them gone when its scan
   no longer finds them, as it always did, and finds new NPCs at the
-  destination.
+  destination. Its game's word that one of those went may cross the
+  host's `NpcOwner` (its endpoint forgets the NPC): the host shows it to
+  that player again, as the heir's, when it still sees the heir
+  (`m_inheritedFrom`, 5 s), records and level included (`NpcRecords`).
 
 ## 8. Consistency
 
