@@ -15,6 +15,7 @@ cmd coop status
 expect 'coop: Not in a session'
 # What any co-op system logs when it acts.
 reject 'session: starting|hosting on UDP|joining |in the session as|own crowd off|own quests frozen|pause: world paused|story: hosting|revive: |npcs: |recorder: segment|puppet for player'
-if remote "ss -Hlun 'sport = :27450' | grep -q ."; then fail "something listens on UDP 27450"; fi
-note "nothing listens on UDP 27450"
+# The game's own port (the instance's: tools/scenario.sh game_port).
+if remote "ss -Hlun 'sport = :$game_port' | grep -q ."; then fail "something listens on UDP $game_port"; fi
+note "nothing listens on UDP $game_port"
 reject '\[error|watchdog: game thread silent'
