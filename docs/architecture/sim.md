@@ -511,12 +511,18 @@ a second). The sim's NPCs took the floor of a V they chased however far
 below (one sent away by a scripted kill), and a V threw a knife 230 m
 down at one (`value.range` on `ThrowPath`). Core, too: the end of a status
 effect of a player who had left named it to a game that joined since
-(`ids.unknown-player`); it is nobody's now, as a leaver's bags.
+(`ids.unknown-player`); it is nobody's now, as a leaver's bags. An heir
+of an NPC mid-grapple (the host's world rebuilt while the guest held it)
+ran it free while the record had it held: the sim's heir now keeps the
+record's hold. Then 40 seeds of 60 s, ten of 180 s and twelve under
+AddressSanitizer: no violation, no failed check.
 
 ## Open
 
 - A real host recorded (`.tsession`) as the world model's training data:
   the sim's NPCs keep the game's enums and rules, not its pacing.
+- A V coming near a conversation mid-scene (`listen.came-mid`) is never
+  reached: the partner is near at its start or never comes.
 - A guest's world reports no crime to another game (`SendCrime` is the
   host's), its civilians' witnesses of the host's V go unreported; its
   placed NPCs are never the host's twins (`twins::Match`, `NpcPlaced`

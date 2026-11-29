@@ -1399,6 +1399,17 @@ void HostWorld::Adopt(const p::NpcHandoverState &state, const p::NpcSpawn &spawn
   Hit("npc.taken");
 }
 
+void HostWorld::Held(p::NpcId id, const p::NpcHold &hold, std::uint64_t nowUs) {
+  auto *npc = Find(id);
+  if (!npc || hold.player == p::kNoPlayer)
+    return;
+  npc->holder = hold.player;
+  npc->hold = hold.how;
+  npc->heldSinceUs = nowUs;
+  if (npc->Alive())
+    npc->mode = NpcMode::Held;
+}
+
 void HostWorld::Release(p::NpcId id) {
   m_npcs.erase(id);
   std::erase_if(m_uploads, [&](const Upload &upload) { return upload.state.npc == id; });
