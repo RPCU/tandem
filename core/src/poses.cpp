@@ -30,7 +30,9 @@ PoseVerdict PoseRule::Update(const PoseInput &in, std::uint64_t nowUs) {
   PoseVerdict now{};
   bool known = true;
   if (in.workspot) {
-    const auto spot = in.rigKnown ? in.spot : Authored::Unread;
+    // A rig not known yet with nothing read: not read yet (the script
+    // reads no workspot while it looks for the rig), not unreadable.
+    const auto spot = in.rigKnown || in.spot == Authored::Unknown ? in.spot : Authored::Unread;
     switch (spot) {
     case Authored::ForBody:
       now.show = Show::Workspot;

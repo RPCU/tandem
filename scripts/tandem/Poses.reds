@@ -147,7 +147,11 @@ public class TandemFppPoses {
         workspot = state.workspot;
       }
     }
-    if workspot != body.workspot {
+    // While its rig is still being looked for, a workspot is not read: it
+    // would be read against no rig (unreadable: hidden, a fallback said)
+    // the moment before the rig is found. The rule hears "not read yet".
+    let rigPending = body.rig == 0ul && body.rigTries < 20;
+    if workspot != body.workspot && !rigPending {
       body.workspot = workspot;
       body.spot = 0;
       body.spotToken = null;
@@ -172,7 +176,7 @@ public class TandemFppPoses {
       this.ReadScene(body);
     }
     let shared = isHost && TandemStory.SpectateShared();
-    let bits = TandemPoses.PoseUpdate(body.player, workspot != 0ul, body.spot, tier, body.sceneAuthored, shared, TandemStory.SpectateOn(), body.rig != 0ul);
+    let bits = TandemPoses.PoseUpdate(body.player, workspot != 0ul, rigPending ? 0 : body.spot, tier, body.sceneAuthored, shared, TandemStory.SpectateOn(), body.rig != 0ul);
     if bits != body.bits {
       TandemNative.Log(s"poses: player \(body.player): \(TandemFppPoses.Describe(bits))\(workspot != 0ul ? s" (workspot \(workspot))" : "")\(tier == 4 ? s" (a first-person cinematic, scene \(body.scene))" : "")");
     }

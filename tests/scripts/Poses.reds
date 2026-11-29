@@ -114,6 +114,16 @@ public class VmToken extends ResourceToken {
   }
 }
 
+// The puppet of `player` with its rig read (the VM's puppets have no
+// animated root component to read it from).
+@addMethod(TandemFppPoses)
+public func VmTestRig(player: Uint32, rig: Uint64) -> Void {
+  let body = new TandemPoseBody();
+  body.player = player;
+  body.rig = rig;
+  ArrayPush(this.m_bodies, body);
+}
+
 public class TandemVmTestPoses {
   // A puppet in a workspot: the workspot is read once (WorkspotPose), the
   // rule asked with it; it plays, then hidden (shown again after), as the
@@ -122,12 +132,13 @@ public class TandemVmTestPoses {
     let system: ref<VmTandemSystem>;
     let story: ref<VmStory>;
     let poses = VmPoses.Scene(system, story);
+    poses.VmTestRig(2u, 4242ul);
     VmPoses.InWorkspot(2u, 777ul);
     TandemVmSetInt("spot", 1);
     TandemVmSetInt("bits:2", 1);
     poses.Tick(1.0, 1u);
     TandemVmEqualInt(TandemVmGetInt("loads"), 1, "the workspot's resource loaded");
-    TandemVmEqualStr(TandemVmGetStr("pose"), "2 true 1 0 0 false false false", "asked: in a workspot, authored for the rig (1), no tier, no scene, rig not known");
+    TandemVmEqualStr(TandemVmGetStr("pose"), "2 true 1 0 0 false false true", "asked: in a workspot, authored for the rig (1), no tier, no scene, the rig known");
     TandemVmEqualStr(TandemVmGetStr("log"), "poses: player 2: plays its workspot (workspot 777)", "said");
     TandemVmAssert(poses.Plays(2u, 777ul), "Activities.reds may play it");
     TandemVmAssert(!poses.Plays(2u, 778ul), "not another workspot");
@@ -167,6 +178,30 @@ public class TandemVmTestPoses {
     TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "once for that workspot");
   }
 
+  // A workspot before the puppet's rig is found: not read (it would be read
+  // against no rig, unreadable), the rule told "not read yet" (0), nothing
+  // hidden or said; once the rig is given up (20 tries) it is read and
+  // passed as the rig not known.
+  public static func TestRigPending() -> Void {
+    let system: ref<VmTandemSystem>;
+    let story: ref<VmStory>;
+    let poses = VmPoses.Scene(system, story);
+    VmPoses.InWorkspot(2u, 780ul);
+    TandemVmSetInt("spot", 3);
+    poses.Tick(1.0, 1u);
+    TandemVmEqualInt(TandemVmGetInt("loads"), 0, "not read while the rig is looked for");
+    TandemVmEqualStr(TandemVmGetStr("pose"), "2 true 0 0 0 false false false", "asked: in a workspot, not read yet");
+    let now = 1.0;
+    let i = 0;
+    while i < 20 {
+      now += 0.3;
+      poses.Tick(now, 1u);
+      i += 1;
+    }
+    TandemVmEqualInt(TandemVmGetInt("loads"), 1, "given up: read");
+    TandemVmEqualStr(TandemVmGetStr("pose"), "2 true 3 0 0 false false false", "read against no rig: unreadable (3), the rig not known");
+  }
+
   // The host's puppet in a first-person pose (4): a guest that shares the
   // moment watches it (HostFirstPerson); a workspot that would not load is
   // passed as such (3).
@@ -174,13 +209,14 @@ public class TandemVmTestPoses {
     let system: ref<VmTandemSystem>;
     let story: ref<VmStory>;
     let poses = VmPoses.Scene(system, story);
+    poses.VmTestRig(2u, 4242ul);
     story.vmHost = 2u;
     TandemVmSetInt("shared", 1);
     TandemVmSetInt("failLoads", 1);
     VmPoses.InWorkspot(2u, 779ul);
     TandemVmSetInt("bits:2", 2 | 4 | 8);
     poses.Tick(1.0, 1u);
-    TandemVmEqualStr(TandemVmGetStr("pose"), "2 true 3 0 0 true false false", "the host's: shared; its workspot did not load (3)");
+    TandemVmEqualStr(TandemVmGetStr("pose"), "2 true 3 0 0 true false true", "the host's: shared; its workspot did not load (3)");
     TandemVmAssert(poses.HostFirstPerson(), "the host's V in a first-person pose");
     TandemVmEqualStr(TandemVmGetStr("log"), "poses: player 2: hidden, a first-person pose, watched through its eyes (workspot 779)", "said");
     VmPoses.InWorkspot(3u, 0ul);

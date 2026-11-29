@@ -217,6 +217,27 @@ TEST_CASE("a conversation's first-person cinematic shows the body idle; unreadab
   CHECK(v.unread);
 }
 
+TEST_CASE("first-person poses: a workspot before the puppet's rig is known is not read yet") {
+  poses::PoseRule rule;
+  std::uint64_t now = 1'000'000;
+  // The rig still looked for: nothing read, nothing hidden, nothing said.
+  poses::PoseInput in{.workspot = true, .spot = Authored::Unknown, .rigKnown = false};
+  auto v = rule.Update(in, now);
+  CHECK(v.show == Show::Body);
+  CHECK_FALSE(v.unread);
+  CHECK_FALSE(v.firstPerson);
+  // Found: the workspot read for it, played.
+  in = {.workspot = true, .spot = Authored::ForBody};
+  v = rule.Update(in, now += 250'000);
+  CHECK(v.show == Show::Workspot);
+  // Never found (given up): read against no rig, unreadable.
+  poses::PoseRule lost;
+  in = {.workspot = true, .spot = Authored::Unread, .rigKnown = false};
+  v = lost.Update(in, now += 250'000);
+  CHECK(v.show == Show::Hidden);
+  CHECK(v.unread);
+}
+
 TEST_CASE("spectating (g): the player chooses the host's eyes in a conversation, and back") {
   using Change = story::Spectator::Change;
   using Why = story::Spectator::Why;
