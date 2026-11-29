@@ -1,15 +1,20 @@
 # Releases: packaging, compatibility checks, bug reports
 
 Everything between "works on the developer's machine" and "two friends
-install it and play". What players read is [`dist/INSTALL.md`](../../dist/INSTALL.md)
-(shipped in the zip); the relay operator's guide is [`relay.md`](../relay.md);
-the first real session's checklist is [`playtest.md`](../playtest.md). This
-page is for whoever changes the code behind them.
+install it and play". What players read is [`INSTALL.md`](../INSTALL.md),
+in French [`INSTALL.fr.md`](../INSTALL.fr.md) (both shipped in the zip); the
+relay operator's guide is [`relay.md`](../relay.md); the first real
+session's checklist is [`playtest.md`](../playtest.md); each release's
+notes are `docs/release-notes/<release>.md`. This page is for whoever
+changes the code behind them, and whoever cuts a release.
 
-**State (2026-11-19):** all of it is built and tested offline (unit tests,
-the packer, the scripts' compile check). **None of it has run in the game
-yet**: the list at the [end](#not-yet-verified-in-game) says what the first
-in-game session must look at.
+**State (2026-11-29):** the first release, 0.2.0, is prepared and **not
+published**: its notes are drafted ([`0.2.0.md`](../release-notes/0.2.0.md)),
+the package and its check run on CI's binaries; it is published once the
+user's in-game pass finds no major open issue (the user's go), by the
+[checklist](#cutting-a-release). The compatibility checks below are built
+and tested offline; the list at the [end](#not-yet-verified-in-game) says
+what the in-game pass must look at.
 
 ## One version, one build name
 
@@ -23,6 +28,12 @@ in-game session must look at.
   copied without its history (`tools/remote.sh`) is told the commit
   through `TANDEM_COMMIT`; outside both, the build is the release alone
   and compares equal to any build of that release (`compat::SameBuild`).
+- A release is **tagged with its number alone**, `0.2.0` (no `v`):
+  `image.yaml` pushes the relay's image as `tandem-relay:<tag>` for tags
+  shaped `*.*.*`. Its notes are `docs/release-notes/<release>.md`. The
+  number is semantic versioning read loosely while it starts with 0: the
+  minor moves for a release with new features or another protocol, the
+  patch for fixes between two games of the same protocol.
 - `kProtocolVersion` (`core/include/tandem/protocol.hpp`) is the only hard
   gate between two games. It changes when an existing message changes;
   the build name changes with every commit and only ever warns.
@@ -35,13 +46,13 @@ in-game session must look at.
 | ---------------------------- | ------------------------------------------------------------------- |
 | `tandem-<build>.zip`         | the game's folder layout; players extract it into the game's folder |
 | `tandem-<build>-symbols.zip` | `tandem.pdb`, `tandem-report.pdb`: kept by us, for crash backtraces |
-| `INSTALL.md`                 | the one in the zip, to put next to a download                       |
+| `INSTALL.md`, `INSTALL.fr.md` | the guides in the zip, to put next to a download                    |
 | `SHA256SUMS`                 | of both zips                                                        |
 
 ```
 red4ext/plugins/tandem/   tandem.dll, tandem-report.exe, tandem.default.ini,
-                          INSTALL.md, NOTICE.txt, THIRD-PARTY-LICENSES.txt,
-                          LICENSE.txt
+                          moments.txt, INSTALL.md, INSTALL.fr.md, NOTICE.txt,
+                          THIRD-PARTY-LICENSES.txt, LICENSE.txt
 r6/scripts/tandem/        *.reds
 r6/tweaks/tandem/         *.tweak
 ```
@@ -50,21 +61,28 @@ Rules the packer enforces (it stops with a message):
 
 - **What goes in is a list, not a copy of folders.** A name that looks like
   symbols, a recording, a log, a command file, `recent.txt`,
-  `last-session.txt`, `recordings/`, `reports/` or `tandem.ini` itself is
-  refused whatever the lists become.
+  `last-session.txt`, `campaigns.txt`, `host.key`, `recordings/`,
+  `reports/`, `observer/` or `tandem.ini` itself is refused whatever the
+  lists become.
 - **The DLL is this commit's**: the build's name must be found in
   `tandem.dll`. A tree with uncommitted changes is refused
   (`--allow-dirty` for trying the packer, never for a release).
-- **INSTALL.md says what the plugin enforces**: every version in
+- **The guides say what the plugin enforces**: every version in
   `compat::kRequirements`, the game's and redscript's must appear in
-  `dist/INSTALL.md`. The exact build (tandem, protocol, the vendored
-  commits) is appended as "This build".
+  `docs/INSTALL.md` and `docs/INSTALL.fr.md`. The exact build (tandem,
+  protocol, the vendored commits) is appended to each, as "This build" and
+  "Cette version".
 - The zips are the same for the same commit and binaries (sorted, dated by
   the commit).
 
 `task package` builds the plugin here first; `task package:files` packages
 the DLL already in `build/` (after `tools/build.sh --force build:plugin`).
-Both run `natives:check` and `scripts:check`. The build is named at CMake's
+Both run `natives:check` and `scripts:check` (with the game machine off,
+`GAME_HOST=offline.invalid` compiles against the cached copy of its
+scripts). CI's `plugin (Windows, clang-cl)` job uploads every binary the
+packer takes (`tandem.dll`, `tandem-report.exe`, their `.pdb`) as the
+artifact `tandem-<full commit>`: put them in `build/windows/plugin/` and
+`task package:files` packages that commit, no local build. The build is named at CMake's
 configure from the commit, which `build:plugin`'s sources do not see: after
 a commit that touched no source the task is skipped and the DLL keeps the
 old name, so the packer refuses it. Hence `--force` (`task package` forces
@@ -80,18 +98,58 @@ nothing without `probe = on` or a command file.
 the first start (`main.cpp`) and an update never touches it. `task deploy`
 still installs `dist/tandem.ini` as `tandem.ini` with `--ignore-existing`.
 
+**`task release:check`** (`tools/release-check.sh [ZIP]`, only reads)
+checks a zip before it is published, one line per check and a verdict:
+its name is `tandem-<release>+<commit>.zip` with the release of that
+commit's `CMakeLists.txt` (and its tag, once there is one); it holds
+exactly the layout above, nothing a developer leaves behind; its scripts,
+tweaks, `tandem.default.ini`, `moments.txt`, `LICENSE`, `NOTICE` and both
+guides are the commit's byte for byte; the default `tandem.ini` sets only
+`name = V`, `role = off`, `port = 27450` and `relay = relay.rpcu.io:27460`;
+`tandem.dll` and `tandem-report.exe` carry the build's name; both guides end
+with the build and its protocol and name the versions `compat.hpp`
+checks; the symbols zip holds `tandem.pdb` and `tandem-report.pdb`, the
+first of this very DLL (the GUID of its CodeView record); `SHA256SUMS`
+matches.
+
 ### Cutting a release
 
-1. Bump `project(tandem VERSION …)` if the release number changes; commit.
-2. `tools/build.sh --force build:plugin test`, then `task relay:test k8s:check`.
-3. `task package:files` (or `task package` to build here).
-4. Install the zip into a clean game folder and go through
-   [`playtest.md`](../playtest.md) with a second player.
-5. Keep the symbols zip with the release: `tools/game.sh bt` and a crash
-   report need the `.pdb` of the exact build.
+Nothing is published before the user's go (2026-11-29: once the in-game
+pass finds no major open issue). Then, in order, `R` the release
+(`0.2.0`), `C` the commit released:
 
-Nothing here publishes: releases are built locally with `task package` and
-not hosted anywhere yet (the user's decision, 2026-11-19).
+1. **The notes and the number.** On a branch: `project(tandem VERSION R)`
+   in `CMakeLists.txt` if it changes; `docs/release-notes/R.md` brought up
+   to date (features in the players' words, known limits, requirements;
+   its "Draft" line removed); README's Status paragraph says a release
+   exists. Pull request, merged into `main`: `C` is that merge.
+2. **CI green on `C`**: `gh run list -R RPCU/tandem --branch main -L 5`,
+   every workflow of `C` (CI, Image, Nix build, linting) passed; here,
+   `task relay:test k8s:check` and `task check`'s cheap checks.
+3. **The package**, from CI's binaries, in a clean checkout of `C`:
+   `git switch --detach C`, `gh run download RUN -R RPCU/tandem -n
+   tandem-<full C> -D build/windows/plugin` (RUN: CI's run of `C`), `task
+   package:files`, `task release:check`: it must print `release-check: ok`.
+4. **The in-game pass** on that build: `tools/sweep.sh regression` on
+   instances (`testing.md`), then [`playtest.md`](../playtest.md) with a
+   second player, the zip of step 3 installed into a clean game folder. A
+   major issue stops here: fix, back to 1.
+5. **The tag**: `git tag -a R C -m "tandem R"`, `git push rpcu R`. Image
+   (`image.yaml`) pushes `zot.rpcu.io/public/tandem-relay:R`; wait for it
+   (`gh run watch`). `task release:check` again: it now checks the tag too.
+6. **The relay**: in RPCU's configuration (hephaestus), sunraku's tandem
+   relay pinned to `R`: its tag, `imageDigest` and `imageHash` bumped
+   together (`nix-prefetch-docker --image-name
+zot.rpcu.io/public/tandem-relay --image-tag R`); pull request, merged
+   with `--rebase --admin`; once deployed, a session through
+   `relay.rpcu.io` from the release (`coop-code`, `RELAY=relay.rpcu.io:27460`).
+   The relay's wire must be the release's (`wire.go` and `core/src/relay.cpp`
+   move together).
+7. **The GitHub release**: `gh release create R -R RPCU/tandem --verify-tag
+   --title "tandem R" --notes-file docs/release-notes/R.md
+   build/package/tandem-R+*.zip build/package/SHA256SUMS` (the zip, the
+   symbols zip and the checksums). Keep the symbols with it: `tools/game.sh
+   bt` and a player's crash need the `.pdb` of the exact build.
 
 ## Compatibility
 
@@ -302,7 +360,8 @@ both the contents and what is kept out).
 
 `dist/tandem.ini` documents every key the parser knows
 (`plugin/src/config.cpp`), players' keys first and developers' keys under
-their own heading; INSTALL.md has the same table. The defaults are the end
+their own heading; `docs/INSTALL.md` ("Every setting") has the same table, which
+the French guide points to. The defaults are the end
 user's: `role = off`, so tandem is passive until a session is started from
 the Co-op menu. Keys not in the parser are not documented (`autoload` is
 written by the test harness for itself; the recorder's keys arrive with
