@@ -122,4 +122,23 @@ std::string Describe(const proto::Degraded &said);
 // An id as the wire takes it (proto::Fits): lower case, other characters as
 // dashes, cut at proto::kMaxDegradedId.
 std::string WireId(std::string_view id);
+
+// ---- What a batch of news says on screen (Degraded.reds Tick; asked
+// through TandemDegradedRules, core/src/degraded_rules.cpp) ----
+
+// The notice of one batch, by its first entry: another player's (back or
+// off), ours back, a fallback taken, a tandem.ini switch chosen, else a
+// feature off.
+enum class Notice : std::uint8_t {
+  Other = 0,
+  OtherBack = 1,
+  Back = 2,
+  Fallback = 3,
+  Chosen = 4,
+  Off = 5
+};
+Notice NoticeOf(bool other, bool over, bool fallback, bool chosen);
+// An entry of ours that ends the session: a core feature gone off while we
+// play (not chosen, not a fallback, not back).
+bool EndsSession(bool core, bool chosen, bool over, bool fallback, bool other);
 } // namespace tandem::degraded

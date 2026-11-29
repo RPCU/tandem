@@ -46,3 +46,12 @@ public native class TandemDegraded extends IScriptable {
   // (test reset) the fallbacks counted so far are forgotten.
   public static native func ResetFallbacks() -> Void
 }
+
+// What a batch of degradation news says on screen (core/degraded.hpp, its
+// doctests in tests/degraded_rules_test.cpp; plugin/src/degraded_natives.cpp). Pure.
+public native class TandemDegradedRules extends IScriptable {
+  // 0 another player's, 1 theirs back, 2 ours back, 3 a fallback, 4 a switch chosen, 5 off.
+  public static native func NoticeOf(other: Bool, over: Bool, fallback: Bool, chosen: Bool) -> Int32
+  // A core feature of ours gone off while we play: the session ends.
+  public static native func EndsSession(core: Bool, chosen: Bool, over: Bool, fallback: Bool, other: Bool) -> Bool
+}

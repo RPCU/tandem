@@ -49,6 +49,7 @@ add_library(tandem_core STATIC
   src/elsewhere.cpp
   src/compat.cpp
   src/degraded.cpp
+  src/degraded_rules.cpp
   src/mods.cpp
   src/report.cpp
   src/instance.cpp
