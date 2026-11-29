@@ -11,6 +11,7 @@ ensure host trade=on
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode mirror --offset 1.2,0,0 --body female
 expect 'joined \(player [0-9]+' 20
 expect 'puppet [0-9]+: controller handed to the engine' 30
+await_puppet
 # Which way the body's prompts go, said once when the first one is offered.
 cmd prompts
 expect 'prompts: the game.s own interactions, 1 bodies' 10

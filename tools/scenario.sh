@@ -764,6 +764,24 @@ expect_peer() {
   fail "no '$pattern' in $log within $timeout s"
 }
 expect_peer2() { expect_peer "$1" "${2:-30}" "$cache/peer2.log" 0; }
+# await_puppet [SECS]: the mock player's puppet in its last body. Its look
+# comes after the first one is built; a look without a body (the mock's)
+# and no body of that kind seen yet (a game just started) builds it again
+# on the donor's (System.StandIn), and what was sent to the first is lost.
+await_puppet() {
+  local timeout=${1:-30}
+  expect 'player [0-9]+: (their look \(|no look received)' "$timeout"
+  since | grep -qE 'no V body to stand in: the donor' || return 0
+  local start=$SECONDS
+  while ((SECONDS - start < timeout)); do
+    if (($(since | grep -cE 'puppet [0-9]+: controller handed to the engine') >= 2)); then
+      echo "  ok: the puppet built again on the donor's body"
+      return 0
+    fi
+    nap "$dir/$mark_file"
+  done
+  fail "the puppet built again on the donor's body has no controller within $timeout s"
+}
 boot_line=0
 reject() {
   local pattern=${1//27450/$game_port} lines
