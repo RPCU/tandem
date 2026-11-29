@@ -3409,7 +3409,7 @@ public class TandemSystem extends ScriptableSystem {
           join.body = event.body;
           ArrayPush(this.m_joins, join);
           // Those already there when we came in are not news.
-          if this.m_you != 0u && this.Now() - this.m_sessionAt > 3.0 {
+          if TandemSessionRules.JoinNews(this.m_you, this.Now(), this.m_sessionAt) {
             TandemCoop.Notice(this.GetGameInstance(), "Session-PlayerJoined", event.name);
           }
           break;
@@ -3590,15 +3590,13 @@ public class TandemSystem extends ScriptableSystem {
   // Given up, the player is out of the session in its own world.
   private func WatchJoin() -> Void {
     let status = TandemNative.SessionStatus();
-    if status.role == 1 {
-      if status.state == 5 && !this.m_hostFailSaid {
-        this.m_hostFailSaid = true;
-        TandemNative.Log(s"session: could not host: \(status.detail)");
-        TandemText.NoticeReason(this.GetGameInstance(), "Session-HostFailed", status.detail);
-      }
-      return;
+    let watch = TandemSessionRules.WatchJoin(status.role, status.state, TandemNative.Arriving(), this.m_hostFailSaid, status.detail, this.m_joinSaid, this.WorldNow() - this.m_attachedAt);
+    if (watch & 1) != 0 {
+      this.m_hostFailSaid = true;
+      TandemNative.Log(s"session: could not host: \(status.detail)");
+      TandemText.NoticeReason(this.GetGameInstance(), "Session-HostFailed", status.detail);
     }
-    if status.role != 2 || status.state == 3 || !TandemNative.Arriving() {
+    if (watch & 30) == 0 {
       return;
     }
     let target = StrLen(status.joinCode) > 0 ? TandemText.F("Status-CodeTarget", status.joinCode) : s"\(status.address):\(status.port)";
@@ -3608,21 +3606,20 @@ public class TandemSystem extends ScriptableSystem {
       target = TandemCoop.NameOfHostId(status.hostId);
       english = target;
     }
-    // The plugin stopped trying (another version, no Phantom Liberty, a code
-    // that led to no session three times).
-    if status.state == 5 {
+    // (sessionrules::WatchJoin: 2 the plugin stopped trying, or a refusal
+    // no retry changes; 4 a retry said once per reason, 8 that reason
+    // noted; 16 a minute with no answer.)
+    if (watch & 8) != 0 {
+      this.m_joinSaid = status.detail;
+    }
+    if (watch & 2) != 0 {
       this.GiveUpJoin(target, english, TandemText.Reason(status.detail), status.detail);
       return;
     }
-    if status.state == 4 && StrLen(status.detail) > 0 && NotEquals(status.detail, this.m_joinSaid) {
-      this.m_joinSaid = status.detail;
-      if TandemSystem.JoinRefused(status.detail) {
-        this.GiveUpJoin(target, english, TandemText.Reason(status.detail), status.detail);
-        return;
-      }
+    if (watch & 4) != 0 {
       TandemText.Say(this.GetGameInstance(), SimpleMessageType.Neutral, 5.0, "Session-JoinRetrying", TandemText.F("Session-JoinRetrying", target, TandemText.Reason(status.detail)), TandemText.FE(true, "Session-JoinRetrying", english, status.detail));
     }
-    if this.WorldNow() - this.m_attachedAt > 60.0 {
+    if (watch & 16) != 0 {
       this.GiveUpJoin(target, english, TandemText.Get("Reason-NoAnswer"), TandemText.English("Reason-NoAnswer"));
     }
   }
@@ -3631,7 +3628,7 @@ public class TandemSystem extends ScriptableSystem {
   // tandem, the session full, a game without Phantom Liberty), or the relay
   // knows no session by that code.
   public static func JoinRefused(detail: String) -> Bool {
-    return StrBeginsWith(detail, "refused") || StrBeginsWith(detail, "protocol version") || StrBeginsWith(detail, "the session is full") || Equals(detail, "no session has this join code (wrong, or expired)") || StrBeginsWith(detail, "the host is not");
+    return TandemSessionRules.JoinRefused(detail);
   }
 
   private func GiveUpJoin(target: String, english: String, reason: String, reasonEnglish: String) -> Void {
@@ -3645,19 +3642,16 @@ public class TandemSystem extends ScriptableSystem {
   // when it changes (New join code); it stays in the pause menu (its panel,
   // Invite). Without a code, the relay's problem once, in words.
   private func ShowCode() -> Void {
-    if this.m_you == 0u || !TandemNative.IsHost() {
+    if this.m_you == 0u {
       return;
     }
     let code = TandemNative.RelayCode();
-    if StrLen(code) > 0 {
-      if NotEquals(code, this.m_codeShown) {
-        this.m_codeShown = code;
-        TandemText.NoticeAs(this.GetGameInstance(), SimpleMessageType.Neutral, 12.0, "Session-Code", code);
-      }
-      return;
-    }
     let relay = TandemNative.RelayStatus();
-    if StrLen(relay) > 0 && NotEquals(relay, "connecting") && NotEquals(relay, "ready") && NotEquals(relay, this.m_relayShown) {
+    let notice = TandemSessionRules.CodeNotice(this.m_you, TandemNative.IsHost(), code, this.m_codeShown, relay, this.m_relayShown);
+    if notice == 1 {
+      this.m_codeShown = code;
+      TandemText.NoticeAs(this.GetGameInstance(), SimpleMessageType.Neutral, 12.0, "Session-Code", code);
+    } else if notice == 2 {
       this.m_relayShown = relay;
       TandemText.NoticeReason(this.GetGameInstance(), "Session-NoCode", relay);
     }
