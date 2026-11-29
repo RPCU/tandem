@@ -1080,7 +1080,10 @@ off: …` line (`cmd engine` asked of a running game first) and fails when
   It refuses while the game runs on anya (our own scenario runs set
   `TANDEM_REMOTE_WHILE_PLAYING=1` if they must build);
   `tools/build.sh TASK…` picks: anya when nobody plays there, else here
-  through the laptop's lock.
+  through the laptop's lock. Another build host (CPU and RAM only, no game):
+  `GAME_HOST=HOST TANDEM_BUILD=remote tools/build.sh TASK…`; a host without
+  rsync of its own (NixOS) adds `TANDEM_REMOTE_RSYNC='nix run nixpkgs#rsync --'`,
+  `TANDEM_REMOTE_SLOTS=N` caps its parallel builds.
 - Through the relay by hand: `task relay:run`, then
   `task peer -- host --relay 127.0.0.1` (it logs `join code K7Q-2M9`) and
   `task peer -- join --code K7Q-2M9 --relay 127.0.0.1`. `task test` does the

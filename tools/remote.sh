@@ -22,6 +22,9 @@ root=$(git rev-parse --show-toplevel)
 name=$(basename "$root")
 remote=".cache/tandem/src/$name" # relative to the remote home
 xwin=${TANDEM_XWIN:-$HOME/.cache/tandem/xwin}
+# A build host without rsync of its own (a NixOS host) names one to run there,
+# TANDEM_REMOTE_RSYNC='nix run nixpkgs#rsync --'.
+rs() { rsync ${TANDEM_REMOTE_RSYNC:+--rsync-path="$TANDEM_REMOTE_RSYNC"} "$@"; }
 [ $# -gt 0 ] || set -- build:plugin
 
 # Never while someone plays there: a build takes the game's frames. Our own
@@ -35,7 +38,7 @@ fi
 if ! ssh "$host" test -d .cache/tandem/xwin/crt; then
   echo "remote: copying the Windows sysroot to $host (once)" >&2
   ssh "$host" mkdir -p .cache/tandem
-  rsync -a --delete "$xwin/" "$host:.cache/tandem/xwin/"
+  rs -a --delete "$xwin/" "$host:.cache/tandem/xwin/"
 fi
 
 cd "$root"
@@ -43,7 +46,7 @@ ssh "$host" mkdir -p "$remote"
 {
   git ls-files -z --cached --recurse-submodules
   git ls-files -z --others --exclude-standard
-} | rsync -a --from0 --files-from=- --ignore-missing-args . "$host:$remote/"
+} | rs -a --from0 --files-from=- --ignore-missing-args . "$host:$remote/"
 
 # Fixed when the caller sets it, else the cores shared among busy slots.
 if [ -n "${CMAKE_BUILD_PARALLEL_LEVEL:-}" ]; then jobs="CMAKE_BUILD_PARALLEL_LEVEL=$CMAKE_BUILD_PARALLEL_LEVEL"; else jobs=TANDEM_JOBS=auto; fi
@@ -90,10 +93,10 @@ for task in "$@"; do
   case $task in
   build | build:plugin)
     mkdir -p build/windows/plugin
-    rsync -a "$host:$remote/build/windows/plugin/tandem.dll" "$host:$remote/build/windows/plugin/tandem.pdb" \
+    rs -a "$host:$remote/build/windows/plugin/tandem.dll" "$host:$remote/build/windows/plugin/tandem.pdb" \
       build/windows/plugin/
     # The bug report tool, for `task package` (absent in older trees).
-    rsync -a --ignore-missing-args "$host:$remote/build/windows/plugin/tandem-report.exe" \
+    rs -a --ignore-missing-args "$host:$remote/build/windows/plugin/tandem-report.exe" \
       "$host:$remote/build/windows/plugin/tandem-report.pdb" build/windows/plugin/
     echo "remote: build/windows/plugin/tandem.dll from $host" >&2
     ;;
@@ -102,7 +105,7 @@ for task in "$@"; do
   build | build:linux | test)
     # Same devenv lock on both machines, so the same store paths: it runs here.
     mkdir -p build/linux/peer
-    rsync -a "$host:$remote/build/linux/peer/tandem-peer" build/linux/peer/
+    rs -a "$host:$remote/build/linux/peer/tandem-peer" build/linux/peer/
     echo "remote: build/linux/peer/tandem-peer from $host" >&2
     ;;
   esac
