@@ -88,7 +88,12 @@ scenario. Ready, `test-reset` asks `test choice` and, while a dialogue's
 choices are up (the save may load on a call waiting for one, its quest
 holding the save), presses ChoiceApply (F) and waits for the call to end,
 60 s at most: the first option, in memory only (the tests write no save). A scenario that needs
-another spot goes there after it with `at` (Fixtures, below).
+another spot goes there after it with `at` (Fixtures, below). Then
+**no foreign player** (`alone`): `test query players` must say `none`
+within 10 s (a stopped mock player's leave); else the session is left and
+started again (`repair`, a `harness:` line), and a player still there fails
+the scenario (a stale `partner-1` in instance a's session failed mock
+scenarios, 2026-11-29).
 
 Before that reset, `tools/scenario.sh`'s `run`:
 
@@ -312,6 +317,7 @@ read):
 | `car marks` | the shared vehicles another player's quickhack is marked on now (their traffic ids; `Hacks.reds`), or `none` |
 | `device KIND WHAT` | the nearest device of KIND within 40 m: `attitude` (to our V: `friendly`, `neutral`, `hostile`), `puppet` (to the first puppet), `target` (what it follows: `none`, `V`, `puppet`, `other`), `alarm` (its security system: `SAFE`, `ALERTED`, `COMBAT`), `mark` (the player whose hack is marked on it; 0: none) |
 | `nameplate [path\|apart] [player N]` | the first remote player's nameplate (player N's) on the HUD's last tick (`PartyHud.reds`): `engine X Y of W x H, within B, in screen B, uv U V, distance D (ours M m), slot 'S', told N times; ours X Y, in view B; apart A units (P px, Q % of the height), plate on\|off` (the engine's screen projection in the HUD's units beside our own projection of the same tick), or `script X Y of W x H px, in view B, plate on\|off`; `path`: `engine` or `script`; `apart`: Q alone |
+| `players` | the session's other players, `ID NAME` each (`, ` between); `none` alone or out of a session |
 | `upload` | the upload on our V (an NPC's hack or trace), percent of its `QuickHackUpload` pool (`none`: no upload) |
 
 `cmd parity [M]` (`Parity.reds`, through the same dispatch) dumps

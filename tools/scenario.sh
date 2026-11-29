@@ -1192,6 +1192,44 @@ repair() {
     echo "  harness: no session started within 10 s"
 }
 
+# No foreign player in our session when a scenario starts: its own mock
+# players and partner are the only others it meets. One left over (a partner
+# game that stayed, a mock player of another game on our port: a stale
+# "partner-1" in instance a's session failed mock scenarios, 2026-11-29) is
+# waited for 10 s (a stopped mock player's leave), then our session is left
+# and started again (repair: hosted or joined anew, a harness: line), else
+# the scenario fails.
+others_now() {
+  local from line i
+  from=$(since | grep -cF 'test query: players = ' || true)
+  $game cmd test query players >/dev/null || return 1
+  for i in $(seq 1 10); do
+    line=$(since | grep -F 'test query: players = ' | sed -n "$((from + 1))p" || true)
+    if [ -n "$line" ]; then
+      line=${line%$'\r'}
+      echo "${line#*'test query: players = '}"
+      return 0
+    fi
+    sleep 1
+  done
+  return 1
+}
+alone() {
+  local others i
+  for i in 1 2 3 4 5 6; do
+    others=$(others_now) || fail "no answer to 'test query players' within 10 s"
+    [ "$others" != none ] || return 0
+    [ "$i" = 6 ] || sleep 2
+  done
+  echo "  harness: a foreign player in our session ($others): left, started again"
+  $game cmd coop leave >/dev/null 2>&1 || true
+  sleep 3
+  repair "$1"
+  sleep 3
+  others=$(others_now) || fail "no answer to 'test query players' within 10 s"
+  [ "$others" = none ] || fail "a foreign player in our session before the scenario: $others"
+}
+
 run() {
   local name=$1 file=tools/scenarios/$1.sh
   [ -f "$file" ] || {
@@ -1220,6 +1258,7 @@ run() {
     if $game healthy >/dev/null 2>&1; then
       mark
       reset
+      alone "$file"
     fi
     referee_from=$(wc -l <"$peer_log" 2>/dev/null || echo 0)
     degraded_expected=() degraded_allowed=('look not received' 'stand-in look')
