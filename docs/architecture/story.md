@@ -632,7 +632,9 @@ test watch|play|off`.
       ride in NAME's car", the host "… is still in the Watson lockdown …
       pick them up in your car" (`Gates-WatsonBehind`,
       `Gates-WatsonBehindHost`, `Gates-DogtownBehind`,
-      `Gates-DogtownBehindHost`).
+      `Gates-DogtownBehindHost`). Since the host's world (below) these
+      notices and the ride are the fallback: they speak only while the
+      overlay is off.
     - _In play_ (`gates::Watcher`): a guest grouped with the host, on the
       closed side (in Watson under its lockdown; outside Dogtown with its
       gate shut) while the host is past it and within 250 m (it just
@@ -768,6 +770,168 @@ read before and after), its story frozen and its save locked.
   replay's own scenarios, against a recorded session), a vehicle scene, a
   gated area's notice (`gates-guest`, mock), a quest item and a journal
   entry of a real quest (`story-session-items`, mock), a mission's branch.
+
+## The host's world
+
+**The rule** (the user, 2026-11-29, for 0.2.0): a guest that joins is in
+the host's world, as in other co-op games (Borderlands, Baldur's Gate 3,
+Dying Light, Far Cry, Diablo): grouped or apart, its game shows the
+host's areas, gates and story NPCs, not its own story's. On every way out
+(leave, disconnect, the host quitting or vanishing, a crash) it goes home:
+its own save is loaded behind the game's loading screen, and its V
+keeps what it earned (tier 1, `quest-carryover.md`). The host's story
+progress never enters the guest's save. Designed 2026-11-29, built in steps (`hostworld.hpp`,
+`HostWorld.reds`); not run in game.
+
+### What decides the world a guest sees (engine facts §13.191)
+
+- **Quest nodes, not facts.** A phase sets the world by its nodes:
+  community entries and spawners (`questCommunityTemplate_NodeType`),
+  world nodes shown or hidden, prefab variants, devices, phase prefabs.
+  Facts are the graphs' memory and conditions. A guest's story phases are
+  frozen (`ExecuteNode` refused, "Inside the plugin"), so they never act
+  on any fact: setting the host's story facts changes nothing the story
+  owns, and none can fire a frozen phase. The signals the freeze holds
+  are never given back on the way home: the load drops them.
+- **The open world reads the story's progress.** The phases a frozen
+  guest keeps running (the city's communities, vendors, metro, radio, the
+  roadblocks, Dogtown's gate and districts, the street stories) read facts
+  the story writes and build the city from them. 372 such facts are the
+  **world-visible facts**, classified from the game data
+  (`tools/archive/worldstate.py`, its catalogue
+  `core/src/host_world_catalog.inc`): written by a story phase, read by a
+  running one, written by none (test phases aside), and none of a V's
+  (lifepath, body, Johnny, police heat, phone, codex, romance), an
+  install's or a save's. The Watson lockdown is one (`watson_prolog_lock`,
+  the roadblock variants and the metro), Dogtown's gate is three
+  (`ep1_side_content`, `q304_block_dogtown_gate`, `q304_done`).
+- **The story's own people**: 4,296 community entries that only story
+  phases switch (Jackie at Misty's, a quest's crowd). On a guest they stay
+  as its own story last set them, in its save.
+- **The story's own world nodes and variants** (633 and 2,219): state in
+  `questWorldStateSystem`, which nothing reads yet.
+
+### The overlay
+
+Host to guests, as `HostWorld` (appended, protocol 31; a story message:
+kept for late joiners, in the story digest, an explicit "none" in a
+resync; host only, referee `authority.host-only`):
+
+- the **world facts**: every catalogue fact's value, by catalogue index
+  (`hostworld::Facts`, read with `QuestsSystem.GetFact` once a second, 40
+  a tick; sent whole on any change, at most once a second);
+- the **story's community entries** active in the host's world, by
+  catalogue index (`hostworld::Entries`; Codeware's
+  `WorldStateSystem.GetCommunity(ref).GetEntries()`, `IsActive`, 64
+  entries a tick, the whole catalogue every 70 s); with the phase when
+  the entry names exactly one and it is one of the catalogue's.
+- `catalogue`: the catalogue's hash; a guest whose catalogue differs
+  (another build) applies none of it (degradation `host world`).
+
+A guest (grouped or apart: the host's world is everywhere) applies them
+the engine's way and the game does the rest:
+
+1. **Facts**: `SetFact` for each that differs. Its own running phases
+   wake and rebuild the host's world: the roadblocks go, Dogtown's gate
+   opens, the vendors and characters the host's story set out appear.
+   Reapplied when its own game writes one back (read once a second).
+2. **Entries**: `ActivateCommunity` (and `SetCommunityPhase`) where the
+   host's is active, `DeactivateCommunity` where its own is and the
+   host's is not: the guest's own story NPCs that the host's world no
+   longer has (dead, moved on) despawn, and the host's appear where its
+   story put them. One that does not take is the fallback `host entry`.
+3. **NPCs** (`regions.md`): those entries' people are the guest's own
+   spawns, owned by its game where it runs the area (apart), and twins
+   near the host (§3: the host's give way to no one, the guest's copy
+   gives way to the host's); the death ledger keeps the session's dead out
+   of every game's world (§14). A placed NPC the host's story killed is
+   gone from the guest's world by its entry, not only hidden.
+4. **Quest prefabs** stay grouped only ("Quest prefabs"): an interior
+   streams in with the host's quest spawns, which only the host runs.
+5. **World nodes and variants**: not mirrored (no read of
+   `questWorldStateSystem`); the state `host world nodes` says so. Most
+   of what a player meets (the roadblocks, the metro's blockades,
+   Dogtown) is the open world's, reached through the facts.
+
+**Gates** (`StoryGates`, above): with the overlay on, a guest's
+lockdown and Dogtown's gate are the host's, so the gate notices and the
+"ride in NAME's car" path are the fallback: they speak only while the
+overlay is off (`host_world = off`, Codeware missing, the catalogue
+differs).
+
+### Going home (`progression.md`, "The trip home")
+
+The overlay is never put back in place: once the guest's open world has
+woken on the host's facts it has moved on (a phase past its pause
+condition never returns to it), so no in-memory undo can be proven
+complete. Instead the guest's world is never saved in the session, and
+every way out loads its own save:
+
+- **at the join**: one save of the guest's own world before anything of
+  the host's is applied (skipped when the world was loaded for this
+  join); the baseline of its V is read then (`vrecord::Snapshot`);
+- **in the session**: no save (the three locks); the V's record
+  (`vrecord`: XP per proficiency, money, items gained and lost, perks and
+  attributes bought, recipes learnt, the ledger's new entries) is written
+  to `vrecord.txt` beside `tandem.ini` every 30 s and at once on a reward;
+- **any way out**: the record written, then `LoadLastCheckpoint` (the
+  join's save); once the world plays, the record's gains are given to the
+  V the game's own way (`AddExperience`, items given or taken by their
+  ids, `BuyNewPerk`, `BuyAttribute`, `AddRecipe`), read back, then one
+  quick save. Exiting the game writes the record and exits: it is applied
+  at the next load of that V. A crash leaves the last record (at most 30 s
+  old): applied the same way;
+- the record is applied only to the V it was taken from (its baseline
+  must match the loaded V); else it waits, said (`v record held`).
+
+**Why a crash cannot touch the save**: in a session the guest never saves
+(three locks, `progress::Leave`; checked by `tests/progress_test.cpp`);
+the disk holds the join's save, its own world. The overlay lives in the
+running game only. The scenario `hostworld-crash` kills the guest's game
+mid-session and compares the save it loads with the facts and entries
+written down before the join.
+
+### What is not overlaid, and why
+
+- **Facts a running phase writes too** (205 of the story's): two writers
+  would fight, and the guest's own open world is the one that runs there.
+- **A V's own facts** (lifepath, body, Johnny, police, phone and fixers'
+  calls, codex, romance): its V's, not the world's.
+- **The story's own world nodes and variants**: nothing reads the host's
+  state yet (§13.191: the maps of `questWorldStateSystem` to find).
+- **Devices** keep their own rule (`devices.md`: the host's word near the
+  host; its world's state apart is the guest's own).
+- **Fired open-world phases** do their own things in the guest's game: a
+  fixer's call, a street story's start. They are the guest's world
+  reacting to the host's state; the load at the leave drops them.
+- **Items changed in place** (an upgraded or modded item the V had
+  before the session) come home as they were (`v record changed`); the
+  loadout is equipped again from the record, else `v record loadout`.
+
+### Safety
+
+- `tandem.ini` `host_world = on|off` (on): off, the guest keeps its own
+  world and the old leave steps (`leave`, `progression.md`).
+- Degradation ids (`degradations.md`): `host world` (state: no overlay:
+  switched off, Codeware's world state system missing, the catalogue
+  differs), `host world nodes` (state: nodes and variants not mirrored),
+  `host entry` (fallback: an entry that did not take), `v record held`,
+  `v record changed`, `v record loadout`, `v record failed` (fallbacks of
+  the trip home).
+- Tests: `tests/hostworld_test.cpp` (the catalogue's classification, the
+  host's sets, the guest's apply plan, both messages over loopback, a late
+  joiner, a resync), `tests/vrecord_test.cpp` (the record, its file, the
+  gains, the baseline match), `tests/progress_test.cpp` (the trip home's
+  steps); VM glue `tests/scripts/HostWorldTick.reds`; referee
+  (`HostWorld` is the host's word, its indices in the catalogue).
+- Scenarios (pair, `tools/scenarios/hostworld-*.sh`): `hostworld-gates`
+  (an early guest joins a later host: its `watson_prolog_lock` and
+  Dogtown facts read the host's, a roadblock variant's area passable, a
+  story NPC the host's story moved stands where the host's does, a
+  screenshot of each screen), `hostworld-leave` (after the leave every
+  catalogue fact and entry is as the snapshot taken before the join, the V
+  kept its session XP and money), `hostworld-crash` (killed mid-session:
+  the save loads as it was before the join, and the record is applied).
 
 ## Open problems
 

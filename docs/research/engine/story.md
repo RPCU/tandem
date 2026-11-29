@@ -959,7 +959,7 @@ Disable)`**. Both under the +0x30 lock. [2.5-untested]
   lifted", `mq025_psycho_brawl/psycho_brawl/barricade`). Vanilla reads
   `q005_done` as "past the prologue" (`RPGManager`'s minor activity XP,
   `final.reds:37349`) and `q101_done` (`HubMenuUtility.CreateMenuData`,
-  `:332681`). tandem takes **`q101_done >= 1` as the lockdown lifted**.
+  `:332681`). tandem takes **`q101_done >= 1` as the lockdown lifted** (the barricades themselves read `watson_prolog_lock`, §13.191).
   [inferred: when exactly the barricades go, to see in game]
 - **What the barrier is.** Players report road barricades and blocked
   bridges (physical, placed world nodes) that a glitch can get past, not a
@@ -1669,3 +1669,78 @@ For V's face on a puppet (§13.183). Read statically with `tools/re`
   and pushed with the face component as target (`0x1402cbfd0`, or
   `entSceneAnimSetEvent`, whose layout is decompiled only), and the clip
   played by a line's animation command, which only a scene issues.
+
+### 13.191 What sets the world a quest leaves behind, and what a guest's game rebuilds from the host's facts (2026-11-29, read in the 2.50 archives with `tools/archive/worldstate.py`; not run)
+
+Every `.questphase` and `.quest` of the base game and Phantom Liberty
+(3,905 phases, 738 quests, the cached gamedata archives) read by their
+exports. Used by `docs/architecture/story.md`, "The host's world".
+[2.5-untested]
+
+- **The world a quest leaves is set by its nodes, not read from its
+  facts.** Counted exports: `questCommunityTemplate_NodeType` 34,017 (a
+  community entry or a spawner: `action` Activate, Deactivate,
+  Reactivate, ResetKillCount; `spawnerReference` NodeRef,
+  `communityEntryName`, `communityEntryPhaseName`), spawn managers
+  35,276, `questTogglePrefabVariant_NodeType` 9,464 (`params:
+[{prefabNodeRef, variantStates: [{name, show}]}]`),
+  `questShowWorldNode_NodeType` 1,795 (`objectRef`, `show`,
+  `componentName`), device managers 9,964, phase prefabs (§13.111).
+  Facts are the graphs' memory and conditions
+  (`questVarComparison_ConditionType` 32,349 reads, `questSetVar_NodeType`
+  30,093 writes). A game whose story phases never run (a frozen guest,
+  `QuestPhaseInstance::ExecuteNode` refused) never acts on a story fact:
+  setting the host's story facts there changes nothing the story owns.
+- **What a frozen guest does read them with: its open world.** The phases
+  the freeze keeps running (its six open-world roots, the minor
+  activities, V's homes, every phase they import, and every phase under
+  `base\open_world\` and `ep1\openworld\`: 2,618 of them by that rule) read
+  the story's progress and build the city from it. 372 facts are written
+  by a story phase, read by a running one, written by no running phase
+  (a test or cheat phase's writes not counted) and are none of a V's
+  (lifepath, body, Johnny, police, phone, codex, romance), an install's or
+  a save's own. They are the world-visible facts
+  (`core/src/host_world_catalog.inc`). Among them:
+  - **the Watson lockdown is `watson_prolog_lock`**, written by
+    `q001_ride_to_mb`, `q101` and `mq048`, read by the three
+    `prolog_roadblocks` phases (`kab_`, `lch_`, `nid_prolog_roadblocks`:
+    the `prolog_blockades` prefab variants), `open_world_content` (the
+    metro stations' `prologue_blockade` variants), the Watson metro
+    communities and the metro's fast-travel points. tandem's gate rule
+    read `q101_done` (§13.112); the barricades read this fact;
+  - **Dogtown's gate** is `combat_zone_gate.questphase` (running), which
+    reads `ep1_side_content`, `q304_block_dogtown_gate`, `q302_started`,
+    `q304_done`, `q304_04_trunk_entered`, `mq301_paco_trunk`; Dogtown's
+    communities (`ep1_community` and its 20 children) read
+    `ep1_side_content`;
+  - `q101_done` and `q005_done` are read by the radio, the TV channels,
+    Watson's street stories and fixers (Regina, `reggie.questphase`) and
+    the internet's pages; the `*_default_on` facts by the vendors' and
+    characters' default communities.
+- **Community entries the story alone switches**: 4,296 (community
+  NodeRef, entry) pairs appear only in story phases' nodes (333 in both,
+  8,225 only in running phases). They are where the story puts its
+  people (Jackie, Misty, the quest communities); on a guest they stay as
+  its own story last set them, in its save. Codeware reads and switches
+  them (`WorldStateSystem.GetCommunity(ref).GetEntries()`:
+  `IsActive`, `GetName`, `GetPhases`; `ActivateCommunity`,
+  `DeactivateCommunity`, `SetCommunityPhase`, coop-quests-world §6.2).
+  What `GetPhases` returns (the entry's phases, or the one it plays) is
+  not read. [2.5-verified] (Codeware)
+- **World nodes and prefab variants the story alone toggles**: 633 of
+  911 nodes and 2,219 of 5,202 (prefab, variant) pairs. Their state lives
+  in `questWorldStateSystem` (0x1f8, no script function, no read in
+  Codeware; the cut multiplayer's `questWorldStateSystemReplicatedState`
+  has `nodeVisibilityMapArray [{globalNodeRef, visible}]`,
+  `nodeCollisionMapArray`, `prefabVariants [{globalNodeRef,
+[{variantNameKey, show}]}]`, whose fill was not found, §13.179).
+  Codeware's `ToggleNode` and `ToggleVariant` set them by executing the
+  same quest nodes; reading the host's needs the system's maps found
+  (RE). [2.5-rtti]
+- **What firing the open world costs.** A running phase that a host's
+  fact wakes goes on: it sets its own facts, switches its communities and
+  variants, can start a fixer's call or a street story. None of it can
+  be wound back in place with certainty (a phase past its pause
+  condition does not return to it), so a game that took the host's world
+  facts must never save that world: the guest's leave loads its own save
+  (`docs/architecture/progression.md`, "The trip home"). [inferred]

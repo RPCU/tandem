@@ -30,7 +30,7 @@ minute; last: only side by side).
 | 7 | Police: units, cars, AVs, MaxTac | same (not run in game) | area owner's NPCs and world vehicles (`police.md`, The rule) | — once run | spawned, `npc-compare.py` |
 | 8 | The wanted level shown | different (by design: heat per player) | each V's own prevention system (`police.md`); the partner's stars on its marker (police colours) and in its party entry (the game's star art), not run in game (`police.md`, "The partner's stars") | — once seen | heat (each its own) |
 | 9 | Ambient trains, NCART | different (by design for a ride) | a rider's own train; elsewhere its puppet sits in a train of that world or is hidden (`transit.md`, The NCART metro) | the partner's train is another train; ambient trains pass at other moments | spawned |
-| 10 | Gangs, quest NPCs, crowds | same when linked (150 m), else each its own | per NPC, by its owner (`regions.md` §1–6); the placed dead stay dead everywhere (§14); quest NPCs: host | same people within the link; far apart each its own, as solo | `npc-compare.py`, placed, spawned |
+| 10 | Gangs, quest NPCs, crowds | same when linked (150 m), else each its own | per NPC, by its owner (`regions.md` §1–6); the placed dead stay dead everywhere (§14); quest NPCs: host | same people within the link; far apart each its own game's people, in the host's world: the story's community entries are the host's on every guest (`story.md`, "The host's world"; built, not run) | `npc-compare.py`, placed, spawned; `cmd world entries` |
 | 11 | Doors, gates, shutters; automatic doors | same (not run in game) | host's word, a guest's own copy first (`devices.md`); an automatic door opens per local V, as a request each time | — once run; a door that opens for the partner's puppet only by the host's word | devices |
 | 12 | Elevators | same (not run in game) | host's floor; each V carried by its own game's cabin (`devices.md`) | — | devices (value: the floor) |
 | 13 | Cameras, turrets | same (not run in game) | host's state; each copy senses its own V; a turret's aim and shots are the host's turret's, drawn on every copy (`devices.md`, "A device's fire") | — | devices |
@@ -47,6 +47,7 @@ minute; last: only side by side).
 | 24 | Wildlife: the cat, birds | partly | an animal that is an NPC is shared as one (the apartment's cat: `activities.md`); flocks are not entities | birds fly up on one screen only | spawned (NPCs) |
 | 25 | Vending machines, ATMs | partly | on, off, broken: host's; a sale is the buyer's (`devices.md`); the can a machine drops is on the buyer's game only | the partner's soda never lands | devices |
 | 26 | Quest objects, scene props, interiors | same while grouped | host's quest prefabs loaded in a grouped guest's world (`story.md`, Quest prefabs); a guest's use of the host's objects asked of the host (Quest interactions) | — | placed, devices |
+| 26b | Areas and gates the story opens: the Watson lockdown, Dogtown's gate, the city the story's progress builds (vendors, characters, roadblocks, the metro) | same in the session (built, not run in game) | the host's world-visible facts (372, classified from the game data) set on every guest, whose own open world rebuilds the host's (`story.md`, "The host's world"); the story's own world nodes and variants not yet (`host world nodes`); the guest's save never holds it: every way out loads its own save (`progression.md`, "The trip home") | — once run; a node or variant only the story toggles stays the guest's | `cmd world facts` on each game |
 | 27 | Loot glow, containers, dropped weapons | different (by design) | each player rolls and loots their own (`loot.md`); a V's dropped items are shared | an emptied container still glows for the partner, as decided | not compared |
 | 28 | Vendors' stock | different (by design) | each player's own shop (`progression.md`, Vendors) | — | not compared |
 | 29 | Apartments: decorations, the gun wall | different (by design) | each player's own, from its own save (`activities.md`, V's homes) | a guest in the host's flat sees its own posters | not compared |
@@ -88,6 +89,11 @@ view, time bubbles (`time.md`), a V's own body (`players.md`).
    pins show it and its own activities wait; nothing reaches its save.
    Left: running `openworld-guest` and `openworld-host`, and PL's Dogtown
    activities.
+9. **The host's world** (rows 10, 26b): built (`HostWorld`, protocol 31,
+   not run in game): the world-visible facts and the story's community
+   entries, everywhere in the session; home by the guest's own save.
+   Left: the run (`hostworld-gates`, `hostworld-leave`, `hostworld-crash`)
+   and the story's own nodes and variants (`questWorldStateSystem`'s maps).
 
 ## The mod: every feature, the game's own way
 
