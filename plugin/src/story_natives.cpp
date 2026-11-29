@@ -837,6 +837,25 @@ struct TandemStory : Red::IScriptable {
     return it == ours.end() ? -1 : it->second;
   }
 
+  // Guest: whose world leads where we stand (openworld::LeadOf): 0 ours, 1
+  // another's (our activities wait), 2 the host's (our pins show its state).
+  static std::int32_t ActivitiesLead(bool grouped, std::uint32_t leader, std::uint32_t you,
+                                     std::uint32_t host) {
+    return static_cast<std::int32_t>(openworld::LeadOf(grouped, leader, you, host));
+  }
+
+  // Guest: an activity the host's world finished is credited to us
+  // (openworld::Credited: mirrored, within the reward rule's reach).
+  static bool ActivityCredited(bool mirrored, float distance) {
+    return openworld::Credited(mirrored, distance);
+  }
+
+  // Guest: our own state of an activity for the ledger (openworld::OwnState:
+  // 3 done in our world, else 1); `phase`: its pin's now (-1: not on our map).
+  static std::int32_t ActivityOwnState(std::uint32_t marker, std::int32_t phase) {
+    return openworld::OwnState(ActivityOwnPhase(marker), phase);
+  }
+
   // A pin's phase, the engine's way (engine/mappins.hpp): false when the
   // feature is off or the pin is not a point of interest.
   static bool SetPoiPhase(Red::Handle<Red::game::mappins::IMappin> mappin, std::int32_t phase) {
@@ -1707,6 +1726,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(ActivitiesLift);
   RTTI_METHOD(ActivitiesAdded);
   RTTI_METHOD(ActivityOwnPhase);
+  RTTI_METHOD(ActivitiesLead);
+  RTTI_METHOD(ActivityCredited);
+  RTTI_METHOD(ActivityOwnState);
   RTTI_METHOD(SetPoiPhase);
   RTTI_METHOD(TrackPin);
   RTTI_METHOD(ActivitiesReport);

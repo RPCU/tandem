@@ -75,6 +75,29 @@ TEST_CASE("open world: the host's done set is its completed pins, one way") {
   CHECK(Wanted(false, kUndiscovered) == kUndiscovered);
 }
 
+TEST_CASE("open world: whose world leads where a guest stands, and what is credited") {
+  constexpr std::uint32_t you = 2, host = 1, third = 3;
+  // Apart, or leading the group: ours run.
+  CHECK(LeadOf(false, host, you, host) == Lead::Run);
+  CHECK(LeadOf(true, you, you, host) == Lead::Run);
+  // Grouped under the host: ours wait, our pins show its world.
+  CHECK(LeadOf(true, host, you, host) == Lead::Mirror);
+  // Under a third player: ours wait, our pins stay ours (no word of its world).
+  CHECK(LeadOf(true, third, you, host) == Lead::Wait);
+  // Credited only mirrored and within the reward rule's reach.
+  CHECK(Credited(true, 0.f));
+  CHECK(Credited(true, story::kNearMetres));
+  CHECK_FALSE(Credited(true, story::kNearMetres + 0.5f));
+  CHECK_FALSE(Credited(true, -1.f));
+  CHECK_FALSE(Credited(false, 10.f));
+  // Our own state: the phase we kept of a pin we set first, else the pin's.
+  CHECK(OwnState(kCompleted, kDiscovered) == 3);
+  CHECK(OwnState(kDefault, kCompleted) == 1);
+  CHECK(OwnState(-1, kCompleted) == 3);
+  CHECK(OwnState(-1, kDefault) == 1);
+  CHECK(OwnState(-1, -1) == 1);
+}
+
 TEST_CASE("open world: a grouped guest shows the host's pins and puts back only its own changes") {
   Map map;
   map.phase = {{kKabuki, kDiscovered},

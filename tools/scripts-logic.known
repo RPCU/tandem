@@ -116,7 +116,6 @@ Npcs.reds TandemNpcs.UpdateQuiet
 Objects.reds TandemObjectSync.Break
 Objects.reds TandemObjectSync.Ours
 Objects.reds TandemObjectSync.Update
-OpenWorld.reds TandemOpenWorld.Tick
 Outcomes.reds TandemOutcomes.ApplyPools
 Outcomes.reds TandemOutcomes.Dismember
 Outcomes.reds TandemOutcomes.IsProxyComputed
