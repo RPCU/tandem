@@ -429,9 +429,14 @@ drive): `/home/khoa/.cache/tandem/game-nvme/steamapps/common/Cyberpunk
   tandem's requirements only, from their GitHub releases at the versions
   of `docs/INSTALL.md`, each zip's sha256 checked against the release's
   digest: RED4ext 1.31.0, redscript 0.5.32, Codeware 1.21.2, TweakXL
-  1.12.0. No Load Begone: `tools/instance.sh load` presses Space at the
-  title screen before its click on Continue, and at the loading screen. A
-  snapshot: the Steam install's own updates do not reach it.
+  1.12.0. One extra mod, for start speed only: Load Begone (Nexus 8144,
+  copied from the Steam install: `red4ext/plugins/LoadBegone/`,
+  `r6/scripts/LoadBegone/`, `archive/pc/mod/LoadBegone.archive`; its
+  settings are Mod Settings', not installed: its defaults), which skips the
+  intro, the title screen and the load screen's prompt. `tools/instance.sh
+load` still presses Space at the title screen before its click on
+  Continue, harmless when the mod skipped it. A snapshot: the Steam
+  install's own updates do not reach it.
 - **Switching an instance to it** (stopped; its prefix and save stay):
   `GAME_DIR=<the copy> TANDEM_INSTANCES=/data/Steam/tandem-instances
 USER_COMPATDATA=/data/Steam/steamapps/compatdata/1091500
