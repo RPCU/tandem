@@ -365,8 +365,9 @@ std::uint16_t SeenFlags(std::uint16_t flags, bool known, std::uint16_t wanted, f
 // started (its Notify): a kind we play on the others' copies (`kind`, a
 // DeviceHackKind; < 0: another action), done by our own V (a replay's
 // executor is a puppet, a quest's nobody), as it starts. A timed action's
-// completion (its length 0) is its end; an overload or an activation may
-// come at once (the script drops a repeat that is the end of ours).
+// completion (its length 0) is its end; an overload, an activation or a
+// radio's blast may come at once (the script drops a repeat that is the
+// end of ours; a blast has none).
 bool TellsHack(std::int32_t kind, bool started, bool byOurV);
 
 // Whether another player's hack is marked on a device in our world ("Hacked
