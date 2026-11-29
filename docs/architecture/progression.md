@@ -295,6 +295,51 @@ not bought (each game's lock is its own door's persistent state otherwise,
 - **Phantom Liberty is required** on every game (decided 2026-11-19;
   checked at join, the release work).
 
+### The trip home (the host's world)
+
+With `host_world = on` (the default since 2026-11-29; `story.md`, "The
+host's world") a guest plays in the host's world, which its game may
+never save, so **every way out loads the guest's own save** and its V's
+gains are given back to it (decided by the user 2026-11-29: the co-op
+games' model; tier 1 only, `quest-carryover.md`). Driven by
+`progress::Home` (`core/include/tandem/progress.hpp`), the V's record by
+`vrecord` (`core/include/tandem/vrecord.hpp`); `scripts/tandem/Saves.reds`
+and `VRecord.reds`:
+
+1. **The join's save**: before the overlay applies, one quick save of
+   the guest's own world (the game's own, `QuickSave()`), unless its world
+   was loaded for this join (the co-op menu's join, `HoldEarly`: the save
+   it loaded is that world). Then the baseline: its V's tier 1
+   (`vrecord::Snapshot`). The overlay waits for the save's word
+   (`OnSavingComplete(success)`); no word in 30 s, or a failure: no
+   overlay for the session (`host world`, a notice).
+2. **The session**: saving locked as before. The V's record (baseline and
+   now) is written to `vrecord.txt` beside `tandem.ini` every 30 s, at once
+   on a quest reward, and on the way out.
+3. **Out** (leave, the host's goodbye, the host lost for 5 s, the pause
+   menu's Exit, a checkpoint): the record written, the session ended, then
+   `LoadLastCheckpoint` (no save between: the newest is the join's).
+   Exiting the game writes the record and exits: step 4 runs at its next
+   load.
+4. **Home**: once the loaded world plays (2 s), if the loaded V is the
+   record's baseline (`vrecord::Matches`), its gains are given the game's
+   own way, in order: XP per proficiency (`AddExperience`: level, street
+   cred, every skill, so level-ups give their points), attributes and perks
+   bought (`BuyAttribute`, `BuyNewPerk`), recipes (`AddRecipeRequest`),
+   money and items (`TransactionSystem.GiveItem`/`RemoveItem` by the
+   items' own ids, so a weapon keeps its roll), the loadout equipped again,
+   the ledger's new entries noted. Each is read back; then one quick save
+   with the game's "game saved". The record is then marked applied.
+5. **A crash** (either game, any moment): the disk has the join's save
+   and the last record (at most 30 s old). The next load of that V runs
+   step 4. A record whose baseline is not the loaded V waits (`v record
+held`, a notice once per load) until that V is loaded.
+
+The old steps (`leave = stay|save|reload`, below) are the path with
+`host_world = off`: the guest's world was never the host's, so it is put
+back in place. `checkpoint` with the host's world on is steps 3 and 4,
+then the join again.
+
 ### Leaving: from the session back to a guest's own saves
 
 `scripts/tandem/Saves.reds`, driven by `progress::Leave`
@@ -443,7 +488,7 @@ NPCs through it like any hitch.
 <!-- prettier-ignore -->
 | Who crashes | What is left |
 | --- | --- |
-| A guest, mid-session | Its newest save is from before the session, or its last checkpoint (Leaving): its story is intact; **what its V earned since is lost**, and the reward ledger entries with it (paid once or never). The host's world is untouched; the guest's revive, hold, pause, trade and seat end within 5 s. |
+| A guest, mid-session | Its newest save is from before the session (the join's save with the host's world), or its last checkpoint: its story is intact. With the host's world on, its V's record (at most 30 s old) is applied at its next load (The trip home); off, **what its V earned since is lost**, and the reward ledger entries with it (paid once or never). The host's world is untouched; the guest's revive, hold, pause, trade and seat end within 5 s. |
 | A guest, after leaving with `stay` and before any save | The same loss: `leave = save` closes this window, and the pause menu's Exit saves first (`Leave::Owed`). |
 | The host | Its last autosave: the world goes back to it for everyone. The guests' session ends; their own worlds come back (the leave steps), their Vs keep what they earned since joining, **including rewards of quest steps the host's save no longer has**. When the host replays those steps, the guests' ledger pays nothing twice. Kill XP and loot from the lost stretch stay with whoever got them: a few minutes of gains, the price of no shared ledger. |
 | The host exits (the pause menu) | Not a crash: its guests hear its goodbye at once (`Bye` "left the session", sent as its world detaches, `EndSession` then `TandemNative.Stop`, or at the latest as the plugin unloads on quit); a guest that hears nothing ends 5 s later all the same. Their leave steps run as for a lost host: their Vs keep what they earned in the running game, and their own Exit saves it first. Checked in the code, unchanged; scenario `exit-host`. |

@@ -178,6 +178,7 @@ found through this table, each number once.
 | 13.183 | V's poses with no third-person animation: two rigs, what scenes and workspots author for each body (no scene's player set on a base rig, most scene workspots first person), V's lipsync sets, no face in first person | `story.md` |
 | 13.184 | Where a scene attaches lipsync to an actor: the lipmap lookup by scene and voicetag, the per-performer anim-set requests (eight kinds), the face component a lipsync request needs | `story.md` |
 | 13.188 | A device's quickhack: its action by class, its state's start and end (`IsInvestigated`), the entity's look, its `Distract` stimulus and instigator, what the hacker pays | `devices.md` |
+| 13.191 | What sets the world a quest leaves (its nodes, not its facts), the 372 world-visible facts a frozen guest's open world reads (the Watson lockdown is `watson_prolog_lock`), the story's own community entries, nodes and variants | `story.md` |
 
 ## Top traps (one line each)
 
