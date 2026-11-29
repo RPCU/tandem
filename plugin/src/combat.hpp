@@ -80,7 +80,8 @@ public:
   // Any thread (a boss's component's AI event handler, a behaviour task):
   // what a boss's behaviour did that its proxies must do too, queued for
   // Bosses.reds' tick. An AI event its components heard (entity, CName
-  // hash); a scripted kill of a target (the NPC's entity, the target's,
+  // hash; one heard by two of its components before the tick is queued
+  // once); a scripted kill of a target (the NPC's entity, the target's,
   // where it sends it).
   struct BossAiEvent {
     std::uint64_t entity{};

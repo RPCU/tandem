@@ -138,6 +138,12 @@ void Combat::ForgetBoss(proto::NpcId npc) {
 
 void Combat::QueueBossAiEvent(BossAiEvent event) {
   std::lock_guard _(m_lock);
+  // One event of a boss's behaviour reaches each of its components: two of
+  // them wrapped (Cerberus's CerberusComponent and ScannerControlComponent)
+  // heard it twice. Its proxies play it once.
+  for (const auto &queued : m_bossAiEvents)
+    if (queued.entity == event.entity && queued.name == event.name)
+      return;
   if (m_bossAiEvents.size() < 64)
     m_bossAiEvents.push_back(event);
 }
