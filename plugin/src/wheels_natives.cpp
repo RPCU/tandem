@@ -377,8 +377,9 @@ struct TandemMoveRules : Red::IScriptable {
   static float SnapDistanceOf() { return moves::kSnap; }
   // A body that does not follow: 1 woken now, 2 given up (teleported from
   // now on), 4 it followed; and its stalls after, times 8.
-  static std::int32_t StallStep(float asked, float went, std::int32_t stalls, bool woken) {
-    const auto s = moves::StallStep(asked, went, stalls, woken);
+  static std::int32_t StallStep(float asked, float went, float gap, std::int32_t stalls,
+                                bool woken) {
+    const auto s = moves::StallStep(asked, went, gap, stalls, woken);
     return (s.wake ? 1 : 0) | (s.giveUp ? 2 : 0) | (s.followed ? 4 : 0) | (s.stalls * 8);
   }
   static bool StallSaid(std::int32_t stalledBodies) { return moves::StallSaid(stalledBodies); }

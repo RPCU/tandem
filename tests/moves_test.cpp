@@ -26,25 +26,33 @@ TEST_CASE(
 
 TEST_CASE("moves: a body that does not follow is woken at 3 stalls and teleported at 15") {
   // Asked less than 5 cm: nothing counted.
-  auto s = moves::StallStep(0.05f, 0.0f, 4, false);
+  auto s = moves::StallStep(0.05f, 0.0f, 1.0f, 4, false);
   CHECK(s.stalls == 4);
   CHECK_FALSE(s.followed);
   // Not a fifth of the way: a stall.
-  s = moves::StallStep(1.0f, 0.19f, 1, false);
+  s = moves::StallStep(1.0f, 0.19f, 1.0f, 1, false);
   CHECK(s.stalls == 2);
   CHECK_FALSE(s.wake);
-  s = moves::StallStep(1.0f, 0.19f, 2, false);
+  s = moves::StallStep(1.0f, 0.19f, 1.0f, 2, false);
   CHECK(s.stalls == 3);
   CHECK(s.wake);
-  s = moves::StallStep(1.0f, 0.19f, 2, true); // woken already
+  s = moves::StallStep(1.0f, 0.19f, 1.0f, 2, true); // woken already
   CHECK_FALSE(s.wake);
-  s = moves::StallStep(1.0f, 0.0f, 14, true);
+  s = moves::StallStep(1.0f, 0.0f, 1.0f, 14, true);
   CHECK(s.giveUp);
   CHECK(s.stalls == 0);
   // It went: the stalls start again.
-  s = moves::StallStep(1.0f, 0.2f, 9, true);
+  s = moves::StallStep(1.0f, 0.2f, 1.0f, 9, true);
   CHECK(s.stalls == 0);
   CHECK(s.followed);
+  // Within 0.3 m of its place it follows, whatever the frame's step (a
+  // body 0.06 m off was given up on, pair-clutter 2026-11-29).
+  s = moves::StallStep(1.0f, 0.0f, 0.06f, 14, true);
+  CHECK_FALSE(s.giveUp);
+  CHECK(s.stalls == 0);
+  CHECK(s.followed);
+  s = moves::StallStep(1.0f, 0.0f, 0.31f, 14, true);
+  CHECK(s.giveUp);
   CHECK(moves::StallSaid(5));
   CHECK_FALSE(moves::StallSaid(6));
   CHECK(moves::PathFails(5, 0));

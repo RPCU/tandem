@@ -2137,6 +2137,11 @@ public final func TandemShotAt(from: Vector4) -> Void {
 // ("stop" and "normal" are the game's own patterns: OnStuckEvent,
 // OnCrowdSettingsEvent).
 @addMethod(VehicleObject)
+public final func TandemTrafficPattern() -> CName {
+  return this.m_drivingTrafficPattern;
+}
+
+@addMethod(VehicleObject)
 public final func TandemHold(held: Bool) -> Void {
   if IsDefined(this.m_crowdMemberComponent) {
     this.m_drivingTrafficPattern = held ? n"stop" : n"normal";

@@ -29,11 +29,14 @@ inline constexpr bool PathRefused(std::int32_t path) {
 // Beyond this a body is teleported (and at a first placement).
 inline constexpr float kSnap = 8.0f;
 
-// A body asked to move kAsked or more and not a fifth of the way there
-// stalls; at kWake stalls in a row it is woken up, at kGiveUp it is
-// teleported from then on. Five such bodies with none that followed: every
-// vehicle is teleported.
+// A body asked to move kAsked or more and not a fifth of the way there,
+// while more than kStallGap from where it should be, stalls; at kWake
+// stalls in a row it is woken up, at kGiveUp it is teleported from then
+// on. Within kStallGap it follows, whatever a frame's step: a body 0.06 m
+// from its place was given up on (pair-clutter, 2026-11-29). Five stalled
+// bodies with none that followed: every vehicle is teleported.
 inline constexpr float kAsked = 0.05f;
+inline constexpr float kStallGap = 0.3f;
 inline constexpr float kFollowShare = 0.2f;
 inline constexpr std::int32_t kWake = 3;
 inline constexpr std::int32_t kGiveUp = 15;
@@ -44,8 +47,9 @@ struct Stall {
   bool giveUp{};   // teleported from now on (stalls back to 0)
   bool followed{}; // it followed this move
 };
-// `asked`: how far the last move sent it; `went`: how far it went.
-Stall StallStep(float asked, float went, std::int32_t stalls, bool woken);
+// `asked`: how far the last move sent it; `went`: how far it went; `gap`:
+// how far it is now from where it is asked to be.
+Stall StallStep(float asked, float went, float gap, std::int32_t stalls, bool woken);
 bool StallSaid(std::int32_t stalledBodies);
 bool PathFails(std::int32_t stalledBodies, std::int32_t followed);
 

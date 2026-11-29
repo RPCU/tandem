@@ -11,11 +11,11 @@ std::int32_t Path(std::string_view mode, bool canMove, bool canHold) {
   return (can ? kPathMoved : 0) | (can && hold ? kPathHold : 0) | (off ? kPathOff : 0);
 }
 
-Stall StallStep(float asked, float went, std::int32_t stalls, bool woken) {
+Stall StallStep(float asked, float went, float gap, std::int32_t stalls, bool woken) {
   Stall out{.stalls = stalls};
   if (!(asked > kAsked))
     return out;
-  if (went < kFollowShare * asked) {
+  if (went < kFollowShare * asked && gap > kStallGap) {
     out.stalls += 1;
     out.wake = out.stalls == kWake && !woken;
     if (out.stalls >= kGiveUp) {

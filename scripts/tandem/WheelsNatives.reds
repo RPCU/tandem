@@ -133,7 +133,7 @@ public native class TandemMoveRules extends IScriptable {
   public static native func SnapDistanceOf() -> Float
   // A body that does not follow the move: 1 woken now, 2 given up, 4 it
   // followed; its stalls after: the answer / 8.
-  public static native func StallStep(asked: Float, went: Float, stalls: Int32, woken: Bool) -> Int32
+  public static native func StallStep(asked: Float, went: Float, gap: Float, stalls: Int32, woken: Bool) -> Int32
   public static native func StallSaid(stalledBodies: Int32) -> Bool
   public static native func PathFails(stalledBodies: Int32, followed: Int32) -> Bool
   public static native func ErrorWindow(errorAt: Float, now: Float) -> Bool
