@@ -10,7 +10,9 @@
 #
 # Usage: tools/scripts-check.sh [DIR]   (exit 1 on a compile error; warnings pass)
 #        DIR: our scripts, default scripts/tandem (another copy, to try a change)
-# Env:   GAME_HOST (anya), GAME_DIR, TANDEM_REDSCRIPT_BASE (the cache).
+# Env:   GAME_HOST (anya), GAME_DIR, TANDEM_REDSCRIPT_BASE (the cache),
+#        TANDEM_BUNDLE_OUT (a path: the compiled bundle copied there, for
+#        tools/scripts-test.sh; the game's data: never committed).
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -139,4 +141,5 @@ if [ "$status" -ne 0 ] || grep -q '^\[ERROR' "$work/out.log"; then
   exit 1
 fi
 report
+[ -z "${TANDEM_BUNDLE_OUT:-}" ] || cp "$work/r6/cache/final.redscripts.modded" "$TANDEM_BUNDLE_OUT"
 echo "scripts:check: ok, $warnings warning(s) (redscript $version)"
