@@ -1311,7 +1311,7 @@ public class TandemNpcs {
     this.m_scaling.Forget(known.npc);
     TandemNative.Log(s"npcs: \(known.npc) died (killer: player \(killer))");
     if IsDefined(this.m_bosses) {
-      this.m_bosses.Died(known.npc);
+      this.m_bosses.DeathTold(known.npc);
     }
     // A guest's kill we helped with: our share of the skill XP is
     // paid as a guest's is (Die), and does not stay queued in our
@@ -2478,7 +2478,7 @@ public class TandemNpcs {
     }
     TandemNative.Log(s"npcs: proxy \(npc) died\(ours ? ", our kill" : "")");
     if IsDefined(this.m_bosses) {
-      this.m_bosses.Died(npc);
+      this.m_bosses.DeathTold(npc);
     }
   }
 
@@ -2638,7 +2638,7 @@ public class TandemNpcs {
     }
     TandemNative.Log(s"npcs: proxy \(npc) died by our hit (ahead of the host)");
     if IsDefined(this.m_bosses) {
-      this.m_bosses.Died(npc);
+      this.m_bosses.DeathTold(npc);
     }
   }
 
