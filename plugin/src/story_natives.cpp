@@ -1509,14 +1509,14 @@ struct TandemStory : Red::IScriptable {
         sample.scene = scene::kUnnamedScene;
     }
     const auto before = story.ListenStage().On() ? story.ListenStage().Play() : 0u;
-    for (auto &scene : story.ListenStage().Update(sample, Runtime::Get().HostNowUs())) {
-      if (scene.scene == 0)
-        log::Info("listen: our conversation (play {}) is over for the players near", scene.play);
-      else if (scene.play != before)
+    for (auto &said : story.ListenStage().Update(sample, Runtime::Get().HostNowUs())) {
+      if (said.scene == 0)
+        log::Info("listen: our conversation (play {}) is over for the players near", said.play);
+      else if (said.play != before)
         log::Info("listen: our conversation {:#x} plays for the players near (play {}, {} "
                   "actor(s))",
-                  scene.scene, scene.play, scene.actors.size());
-      story.Send(std::move(scene));
+                  said.scene, said.play, said.actors.size());
+      story.Send(std::move(said));
     }
     return story.ListenStage().On() ? static_cast<std::int32_t>(story.ListenStage().Play()) : 0;
   }
