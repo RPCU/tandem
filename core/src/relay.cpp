@@ -305,6 +305,14 @@ std::vector<HostPresence> QueryHosts(const std::string &address, std::uint16_t p
   const auto start = enet_time_get();
   // One at a time: an answer does not name the ID it is about.
   for (std::size_t i = 0; i < ids.size() && Since(enet_time_get(), start) < timeoutMs; ++i) {
+    // A late answer to the ID before (its retry's) would be taken for this
+    // one's: whatever waits is dropped first.
+    {
+      std::uint8_t stale[64];
+      ENetAddress from{};
+      while (ReceiveFrom(socket, from, stale, sizeof stale) > 0) {
+      }
+    }
     auto bytes = Header(kQueryHost);
     bytes.insert(bytes.end(), ids[i].begin(), ids[i].end());
     const auto request = Padded(std::move(bytes));
