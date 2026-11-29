@@ -909,6 +909,19 @@ TEST_CASE("device hacks: what is left to play, and whether our copy plays it") {
   CHECK(devices::ReplayOf(false, 0.f) == devices::Replay::NotHere);
 }
 
+TEST_CASE("devices: with every device exposed by default, the exposed bit is not compared") {
+  constexpr auto E = proto::kDeviceExposed;
+  constexpr auto B = proto::kDeviceBreached;
+  // A breached access point: the host's word has it exposed, our look cannot.
+  CHECK(devices::Matches(B, B | E, true));
+  CHECK(devices::Matches(B | E, B, true));
+  CHECK_FALSE(devices::Matches(B, B | E, false));
+  CHECK(devices::Matches(B | E, B | E, false));
+  // Every other bit still counts.
+  CHECK_FALSE(devices::Matches(E, B | E, true));
+  CHECK_FALSE(devices::Matches(proto::kDeviceOpen, 0, true));
+}
+
 TEST_CASE("device hacks: a hack that ended on our copy still glitches while the word does") {
   constexpr auto G = proto::kDeviceGlitching;
   constexpr std::uint16_t kOpen = proto::kDeviceOpen;

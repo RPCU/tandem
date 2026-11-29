@@ -837,7 +837,8 @@ public class TandemDevices extends ScriptableSystem {
   }
 
   private func IsWanted(device: ref<TandemDevice>, status: Int32, flags: Int32, value: Int32) -> Bool {
-    return status == device.wantStatus && flags == device.wantFlags && value == device.wantValue;
+    let exposedByDefault = NetworkSystem.QuickHacksExposedByDefault(this.GetGameInstance());
+    return status == device.wantStatus && value == device.wantValue && TandemDeviceNative.Matches(flags, device.wantFlags, exposedByDefault);
   }
 
   // Guest: our copy to what the host says (and back to our own when the

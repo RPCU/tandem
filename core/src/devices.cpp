@@ -402,6 +402,12 @@ std::uint16_t SeenFlags(std::uint16_t flags, bool known, std::uint16_t wanted, f
   return flags;
 }
 
+bool Matches(std::uint16_t flags, std::uint16_t wanted, bool exposedByDefault) {
+  const std::uint16_t compared =
+      exposedByDefault ? static_cast<std::uint16_t>(~proto::kDeviceExposed) : 0xFFFF;
+  return (flags & compared) == (wanted & compared);
+}
+
 bool TellsHack(std::int32_t kind, bool started, bool byOurV) {
   if (kind < 0 || kind > static_cast<std::int32_t>(proto::kDeviceHackLast) || !byOurV)
     return false;
