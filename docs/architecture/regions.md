@@ -355,7 +355,9 @@ and apply, research `engine/presence.md` §13.162).
   sent again (`CorpseDrift`, 3 times at most). A body with no ragdoll physics yet (a
   death animation: a gorilla arm's kill, arms-host 2026-11-29) is made to
   ragdoll (`CreateForceRagdollEvent`, as a copy) and read each second, 10 s
-  at most; one that still cannot be read: `corpse pose` fallback.
+  at most; one that still cannot be read: `corpse pose` fallback. One
+  read and sent, unreadable since (put to sleep), is no more watched: its
+  copies lie as it was sent.
 - **Every other game**: its copy's ragdoll's bodies are set where the
   owner's lie, at rest (`LayCorpse`), when the copy is there (or comes
   again), once more 1 s after (its own fall may still move it), then it

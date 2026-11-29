@@ -159,10 +159,10 @@ public class TandemCorpses {
     this.m_watched = kept;
   }
 
-  private func Send(watch: ref<TandemCorpseWatch>, body: ref<ScriptedPuppet>, now: Float) -> Bool {
-    let at = body.GetWorldPosition();
-    let why = TandemPresence.SendCorpse(watch.npc, body, at, Deg2Rad(body.GetWorldYaw()));
-    if NotEquals(why, "") && watch.sends == 0 && watch.forcedAt == 0.0 {
+  // Its body not read (why): made to ragdoll and read again, dropped after
+  // a send, or the fallback (true: still watched).
+  private func Unreadable(watch: ref<TandemCorpseWatch>, body: ref<ScriptedPuppet>, why: String, now: Float) -> Bool {
+    if watch.sends == 0 && watch.forcedAt == 0.0 {
       // A death animation's body, no ragdoll yet (a gorilla arm's kill,
       // arms-host 2026-11-29): it falls into its ragdoll, as a copy does,
       // and is read again each second.
@@ -172,12 +172,25 @@ public class TandemCorpses {
       TandemNative.LogDebug(s"corpse: npc \(watch.npc) has no ragdoll yet (\(why)): ragdolled");
       return true;
     }
-    if NotEquals(why, "") && watch.sends == 0 && now - watch.forcedAt < 10.0 {
+    if watch.sends == 0 && now - watch.forcedAt < 10.0 {
       return true;
     }
-    if NotEquals(why, "") {
-      TandemDegraded.Fallback("corpse pose", s"npc \(watch.npc): its body could not be read (\(why)); the other games' copies lie as their own falls left them");
+    // Sent already, and its body unreadable since (put to sleep, its
+    // physics gone with it): the copies lie as it was sent, no lesser path
+    // (hacks-ultimate: a fallback said on a drift's resend, 2026-11-29).
+    if watch.sends > 0 {
+      TandemNative.LogDebug(s"corpse: npc \(watch.npc) no longer readable after its send (\(why)): no more watched");
       return false;
+    }
+    TandemDegraded.Fallback("corpse pose", s"npc \(watch.npc): its body could not be read (\(why)); the other games' copies lie as their own falls left them");
+    return false;
+  }
+
+  private func Send(watch: ref<TandemCorpseWatch>, body: ref<ScriptedPuppet>, now: Float) -> Bool {
+    let at = body.GetWorldPosition();
+    let why = TandemPresence.SendCorpse(watch.npc, body, at, Deg2Rad(body.GetWorldYaw()));
+    if NotEquals(why, "") {
+      return this.Unreadable(watch, body, why, now);
     }
     watch.sends += 1;
     watch.checkedAt = now;
