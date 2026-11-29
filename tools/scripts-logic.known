@@ -103,16 +103,10 @@ NpcAnims.reds TandemNpcAnims.Sample
 NpcAnims.reds TandemNpcAnims.SpotDue
 NpcAnims.reds TandemSpot.Step
 NpcVoices.reds TandemNpcVoices.Tick
-Npcs.reds TandemNpcs.ApplyEffect
 Npcs.reds TandemNpcs.Check
 Npcs.reds TandemNpcs.Follow
 Npcs.reds TandemNpcs.FollowSeat
-Npcs.reds TandemNpcs.Give
-Npcs.reds TandemNpcs.MergeTwins
-Npcs.reds TandemNpcs.Restore
 Npcs.reds TandemNpcs.Share
-Npcs.reds TandemNpcs.Take
-Npcs.reds TandemNpcs.UpdateQuiet
 Objects.reds TandemObjectSync.Break
 Objects.reds TandemObjectSync.Ours
 Objects.reds TandemObjectSync.Update
