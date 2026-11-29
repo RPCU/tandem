@@ -1,0 +1,347 @@
+// Down, revive, respawn's rules without the game (docs/architecture/revive.md):
+// what a death becomes, how a revive is held, done or waits, when an out V
+// respawns and where, when a downed V dies, what is sent and shown.
+
+#include "tandem/revive.hpp"
+
+#include <doctest/doctest.h>
+
+#include <array>
+#include <cstdint>
+
+using namespace tandem;
+using revive::Done;
+using revive::Fall;
+using revive::Hold;
+using revive::NoSpot;
+using revive::Spot;
+using revive::Waiting;
+
+TEST_CASE("revive: clocks") {
+  CHECK(revive::Every(10.5f, 10.0f, revive::kSampleEvery));
+  CHECK_FALSE(revive::Every(10.49f, 10.0f, revive::kSampleEvery));
+  CHECK(revive::Every(1.0f, 0.0f, revive::kDropEvery));
+  CHECK(revive::kSpeedEvery == 0.25f);
+  CHECK(revive::kFootEvery == 0.5f);
+  CHECK(revive::kMarkEvery == 2.0f);
+  // A timer of 0 is none.
+  CHECK_FALSE(revive::Due(0.0f, 100.0f));
+  CHECK(revive::Due(5.0f, 5.0f));
+  CHECK_FALSE(revive::Due(5.0f, 4.9f));
+  CHECK(revive::Started(-1.0f, 7.0f) == 7.0f);
+  CHECK(revive::Started(3.0f, 7.0f) == 3.0f);
+  CHECK(revive::Started(0.0f, 7.0f) == 0.0f);
+  CHECK(revive::Dt(5.0f, 0.0f) == 0.0f);
+  CHECK(revive::Dt(5.0f, 4.75f) == 0.25f);
+}
+
+TEST_CASE("revive: our V's protection and its holds") {
+  CHECK(revive::AtFloor(1.1f));
+  CHECK(revive::AtFloor(0.0f));
+  CHECK_FALSE(revive::AtFloor(1.2f));
+  // Another player here, or down, or being stood up.
+  CHECK(revive::Protect(1, revive::kUp, false));
+  CHECK(revive::Protect(0, revive::kDown, false));
+  CHECK(revive::Protect(0, revive::kOut, false));
+  CHECK(revive::Protect(0, revive::kUp, true));
+  CHECK_FALSE(revive::Protect(0, revive::kUp, false));
+  CHECK(revive::Held(revive::kDown, false));
+  CHECK(revive::Held(revive::kOut, false));
+  CHECK_FALSE(revive::Held(revive::kDown, true));
+  CHECK_FALSE(revive::Held(revive::kUp, false));
+  CHECK(revive::KeepsWorld(revive::kDown, false));
+  CHECK_FALSE(revive::KeepsWorld(revive::kDown, true));
+  CHECK_FALSE(revive::KeepsWorld(revive::kUp, false));
+  CHECK_FALSE(revive::WasDown(revive::kUp, false, false, false));
+  CHECK(revive::WasDown(revive::kDown, false, false, false));
+  CHECK(revive::WasDown(revive::kUp, true, false, false));
+  CHECK(revive::WasDown(revive::kUp, false, true, false));
+  CHECK(revive::WasDown(revive::kUp, false, false, true));
+  CHECK(revive::SeatsWhenUp(true, revive::kUp, false));
+  CHECK_FALSE(revive::SeatsWhenUp(false, revive::kUp, false));
+  CHECK_FALSE(revive::SeatsWhenUp(true, revive::kDown, false));
+  CHECK_FALSE(revive::SeatsWhenUp(true, revive::kUp, true));
+}
+
+TEST_CASE("revive: up again, at 40 % ours, 20 % Second Heart's, a grace of 3 s") {
+  CHECK(revive::UpHealth(true, true) == 40.0f);
+  CHECK(revive::UpHealth(true, false) == 40.0f);
+  CHECK(revive::UpHealth(false, true) == 20.0f);
+  CHECK(revive::UpHealth(false, false) == -1.0f);
+  CHECK(revive::kGrace == 3.0f);
+  CHECK(revive::kUpCheck == 2.0f);
+  CHECK(revive::GraceOver(true, revive::kUp, 13.0f, 13.0f));
+  CHECK_FALSE(revive::GraceOver(true, revive::kUp, 13.0f, 12.9f));
+  // No grace set, not invulnerable, or down again meanwhile.
+  CHECK_FALSE(revive::GraceOver(true, revive::kUp, 0.0f, 13.0f));
+  CHECK_FALSE(revive::GraceOver(false, revive::kUp, 13.0f, 20.0f));
+  CHECK_FALSE(revive::GraceOver(true, revive::kDown, 13.0f, 20.0f));
+}
+
+TEST_CASE("revive: a death becomes down, out, or the session's loss") {
+  const float never = -1000.0f;
+  // Not ours: nobody else (not protected), or already down.
+  CHECK(revive::FallOf(false, revive::kUp, 1, false, false, false, 50.0f, never) == Fall::None);
+  CHECK(revive::FallOf(true, revive::kDown, 1, false, false, false, 50.0f, never) == Fall::None);
+  // Nobody up: the host dies (the session is lost), a guest waits out.
+  CHECK(revive::FallOf(true, revive::kUp, 0, true, false, false, 50.0f, never) == Fall::HostDies);
+  CHECK(revive::FallOf(true, revive::kUp, 0, false, false, false, 50.0f, never) == Fall::OutAlone);
+  // Nobody up wins over a test's out (which is kept for the next fall).
+  CHECK(revive::FallOf(true, revive::kUp, 0, false, true, true, 50.0f, never) == Fall::OutAlone);
+  CHECK(revive::FallOf(true, revive::kUp, 1, false, true, false, 50.0f, never) == Fall::OutTest);
+  CHECK(revive::FallOf(true, revive::kUp, 1, true, false, true, 50.0f, never) == Fall::OutKilled);
+  // Down again within 5 minutes of a revive: out.
+  CHECK(revive::FallOf(true, revive::kUp, 1, false, false, false, 399.9f, 100.0f) ==
+        Fall::OutAgain);
+  CHECK(revive::FallOf(true, revive::kUp, 1, false, false, false, 400.0f, 100.0f) == Fall::Down);
+  CHECK(revive::FallOf(true, revive::kUp, 2, false, false, false, 50.0f, never) == Fall::Down);
+  CHECK(revive::LifeAfter(Fall::Down) == revive::kDown);
+  CHECK(revive::LifeAfter(Fall::OutAlone) == revive::kOut);
+  CHECK(revive::LifeAfter(Fall::OutTest) == revive::kOut);
+  CHECK(revive::LifeAfter(Fall::OutKilled) == revive::kOut);
+  CHECK(revive::LifeAfter(Fall::OutAgain) == revive::kOut);
+  CHECK(revive::LifeAfter(Fall::None) == revive::kUp);
+  CHECK(revive::LifeAfter(Fall::HostDies) == revive::kUp);
+  CHECK(revive::DownNotice(revive::kDown, 1) == 0);
+  CHECK(revive::DownNotice(revive::kDown, 0) == 1);
+  CHECK(revive::DownNotice(revive::kOut, 2) == 2);
+  CHECK(revive::DownNotice(revive::kOut, 0) == 3);
+}
+
+TEST_CASE("revive: down, the view is said 1 s in, water looked at twice a second") {
+  CHECK_FALSE(revive::ViewDue(false, 10.9f, 10.0f));
+  CHECK(revive::ViewDue(false, 11.0f, 10.0f));
+  CHECK_FALSE(revive::ViewDue(true, 20.0f, 10.0f));
+  CHECK(revive::WaterDue(0.0f, 10.5f, 10.0f));
+  CHECK_FALSE(revive::WaterDue(0.0f, 10.4f, 10.0f));
+  // Being placed: not.
+  CHECK_FALSE(revive::WaterDue(11.0f, 20.0f, 10.0f));
+}
+
+TEST_CASE("revive: alone and down, our V dies after 3 s, 120 s after a lost session") {
+  CHECK(revive::AloneFor(false) == 3.0f);
+  CHECK(revive::AloneFor(true) == 120.0f);
+  CHECK_FALSE(revive::AloneDies(false, 12.9f, 10.0f));
+  CHECK(revive::AloneDies(false, 13.0f, 10.0f));
+  CHECK_FALSE(revive::AloneDies(true, 129.0f, 10.0f));
+  CHECK(revive::AloneDies(true, 130.0f, 10.0f));
+  // Back in the host's session after its reload: once its V is up and seen.
+  CHECK(revive::BackAfterLoss(true, revive::kUp, 1.0f));
+  CHECK_FALSE(revive::BackAfterLoss(false, revive::kUp, 1.0f));
+  CHECK_FALSE(revive::BackAfterLoss(true, revive::kDown, 1.0f));
+  CHECK_FALSE(revive::BackAfterLoss(true, revive::kUp, 0.0f));
+}
+
+TEST_CASE("revive: a reviver's start, its bar, its done within 4 m") {
+  CHECK(revive::ShowsStart(0, 7));
+  CHECK(revive::ShowsStart(7, 7));
+  CHECK_FALSE(revive::ShowsStart(3, 7));
+  CHECK(revive::Progress(15.0f, 10.0f) == 0.5f);
+  CHECK(revive::Progress(20.0f, 10.0f) == 1.0f);
+  CHECK(revive::SeenDistance(1.0f, 3.0f) == 3.0f);
+  CHECK(revive::SeenDistance(0.0f, 3.0f) == -1.0f);
+  CHECK(revive::DoneOf(4.0f, 0.0f, false) == Done::Revived);
+  CHECK(revive::DoneOf(4.01f, 0.0f, false) == Done::Refused);
+  CHECK(revive::DoneOf(-1.0f, 0.0f, false) == Done::Refused);
+  // Seated in a car still moving: it waits; on foot a speed is no matter.
+  CHECK(revive::DoneOf(2.0f, 1.5f, true) == Done::Waits);
+  CHECK(revive::DoneOf(2.0f, 1.0f, true) == Done::Revived);
+  CHECK(revive::DoneOf(2.0f, 5.0f, false) == Done::Revived);
+  // A waiting done: taken once the car stops, dropped when its reviver goes
+  // or after 30 s.
+  CHECK(revive::WaitingOf(true, 20.0f, 10.0f, 1.0f) == Waiting::Go);
+  CHECK(revive::WaitingOf(true, 20.0f, 10.0f, 1.5f) == Waiting::Keep);
+  CHECK(revive::WaitingOf(false, 20.0f, 10.0f, 0.0f) == Waiting::Drop);
+  CHECK(revive::WaitingOf(true, 40.0f, 10.0f, 1.5f) == Waiting::Keep);
+  CHECK(revive::WaitingOf(true, 40.1f, 10.0f, 0.0f) == Waiting::Drop);
+}
+
+TEST_CASE("revive: out, up beside the nearest partner up, 3 s calm or 30 s out") {
+  CHECK(revive::Calm(0));
+  CHECK_FALSE(revive::Calm(revive::kFights));
+  CHECK(revive::CalmSince(false, 5.0f, 9.0f) == -1.0f);
+  CHECK(revive::CalmSince(true, -1.0f, 9.0f) == 9.0f);
+  CHECK(revive::CalmSince(true, 5.0f, 9.0f) == 5.0f);
+  CHECK(revive::RespawnWhy(true, 13.0f, 10.0f, 0.0f) == 1);
+  CHECK(revive::RespawnWhy(true, 12.9f, 10.0f, 0.0f) == 0);
+  CHECK(revive::RespawnWhy(false, 29.9f, -1.0f, 0.0f) == 0);
+  CHECK(revive::RespawnWhy(false, 30.0f, -1.0f, 0.0f) == 2);
+  // Calm wins when both hold.
+  CHECK(revive::RespawnWhy(true, 40.0f, 10.0f, 0.0f) == 1);
+  const std::array<std::int32_t, 4> lives{revive::kUp, revive::kDown, revive::kUp, revive::kUp};
+  const std::array<float, 4> distances{9.0f, 1.0f, -1.0f, 4.0f};
+  CHECK(revive::NearestUp(lives, distances) == 3);
+  // Unseen or down: none; a tie keeps the first.
+  const std::array<std::int32_t, 2> down{revive::kDown, revive::kUp};
+  const std::array<float, 2> unseen{1.0f, -1.0f};
+  CHECK(revive::NearestUp(down, unseen) == -1);
+  const std::array<std::int32_t, 2> up{revive::kUp, revive::kUp};
+  const std::array<float, 2> tie{2.0f, 2.0f};
+  CHECK(revive::NearestUp(up, tie) == 0);
+  CHECK(revive::NearestUp({}, {}) == -1);
+  CHECK(revive::SeatFits(true, false));
+  CHECK_FALSE(revive::SeatFits(true, true));
+  CHECK_FALSE(revive::SeatFits(false, false));
+}
+
+TEST_CASE("revive: where a respawn puts you") {
+  // Its last spot on foot first; beside its car once (nearly) stopped and
+  // dry; none under a test's "nospot".
+  CHECK(revive::SpotOf(true, false, true, 10.0f, true) == Spot::Foot);
+  CHECK(revive::SpotOf(true, true, false, 0.0f, false) == Spot::None);
+  CHECK(revive::SpotOf(false, false, true, 2.0f, false) == Spot::BesideCar);
+  CHECK(revive::SpotOf(false, false, true, 2.1f, false) == Spot::None);
+  CHECK(revive::SpotOf(false, false, true, 0.0f, true) == Spot::None);
+  CHECK(revive::SpotOf(false, true, true, 0.0f, false) == Spot::None);
+  CHECK(revive::SpotOf(false, false, false, 0.0f, false) == Spot::None);
+  CHECK(revive::Moving(true, false, false, 2.1f));
+  CHECK_FALSE(revive::Moving(true, false, false, 2.0f));
+  CHECK_FALSE(revive::Moving(true, true, false, 9.0f));
+  CHECK_FALSE(revive::Moving(true, false, true, 9.0f));
+  CHECK_FALSE(revive::Moving(false, false, false, 9.0f));
+  // No spot: 10 s for one beside a moving car or where leaving is refused;
+  // then near (refused) or far.
+  CHECK(revive::NoSpotOf(true, false, 19.9f, 10.0f) == NoSpot::Wait);
+  CHECK(revive::NoSpotOf(false, true, 19.9f, 10.0f) == NoSpot::Wait);
+  CHECK(revive::NoSpotOf(true, false, 20.0f, 10.0f) == NoSpot::Far);
+  CHECK(revive::NoSpotOf(true, true, 20.0f, 10.0f) == NoSpot::Near);
+  CHECK(revive::NoSpotOf(false, false, 10.0f, 10.0f) == NoSpot::Far);
+  CHECK(revive::NoSpotWhy(true, true, true, true) == 0);
+  CHECK(revive::NoSpotWhy(false, true, true, true) == 1);
+  CHECK(revive::NoSpotWhy(false, false, true, true) == 2);
+  CHECK(revive::NoSpotWhy(false, false, false, true) == 3);
+  CHECK(revive::NoSpotWhy(false, false, false, false) == 4);
+  // A partner's spot on foot: seen, up, no seat, no ride, on the ground,
+  // in our city, its body in sight.
+  CHECK(revive::FootFit(true, revive::kUp, false, 0, 0, false, false));
+  CHECK_FALSE(revive::FootFit(false, revive::kUp, false, 0, 0, false, false));
+  CHECK_FALSE(revive::FootFit(true, revive::kDown, false, 0, 0, false, false));
+  CHECK_FALSE(revive::FootFit(true, revive::kUp, true, 0, 0, false, false));
+  CHECK_FALSE(revive::FootFit(true, revive::kUp, false, 1, 0, false, false));
+  CHECK_FALSE(revive::FootFit(true, revive::kUp, false, 0, 2, false, false));
+  CHECK_FALSE(revive::FootFit(true, revive::kUp, false, 0, 0, true, false));
+  CHECK_FALSE(revive::FootFit(true, revive::kUp, false, 0, 0, false, true));
+  CHECK(revive::Speed(1.0f, 0.25f, true, true) == 4.0f);
+  CHECK(revive::Speed(1.0f, 0.25f, false, true) == 0.0f);
+  CHECK(revive::Speed(1.0f, 0.25f, true, false) == 0.0f);
+  // A gap of 2 s: no speed (a hitch, a load).
+  CHECK(revive::Speed(8.0f, 2.0f, true, true) == 0.0f);
+  CHECK(revive::Speed(8.0f, 1.9f, true, true) == 8.0f / 1.9f);
+}
+
+TEST_CASE("revive: down in a car, in deep water, Viktor's, the far respawn's wait") {
+  CHECK(revive::CarOut(true, true, true, 2.0f) == 1);
+  CHECK(revive::CarOut(false, true, true, 0.0f) == 2);
+  CHECK(revive::CarOut(false, false, true, 0.0f) == 3);
+  CHECK(revive::CarOut(false, false, false, 0.0f) == 0);
+  // Still moving: stays seated.
+  CHECK(revive::CarOut(true, false, false, 2.1f) == 0);
+  CHECK(revive::HeadUnder(1.7f));
+  CHECK_FALSE(revive::HeadUnder(1.69f));
+  CHECK(revive::FloorDeep(1.8f));
+  CHECK_FALSE(revive::FloorDeep(1.79f));
+  CHECK(revive::VikReach(false, true, true, false) == 0);
+  CHECK(revive::VikReach(false, true, false, true) == 0);
+  CHECK(revive::VikReach(true, true, true, true) == 1);
+  CHECK(revive::VikReach(false, false, true, true) == 2);
+  CHECK(revive::VikReach(false, true, false, false) == 3);
+  CHECK(revive::FarUp(-1.0f, 29.9f, 0.0f) == 0);
+  CHECK(revive::FarUp(-1.0f, 30.0f, 0.0f) == 2);
+  CHECK(revive::FarUp(10.0f, 11.4f, 0.0f) == 0);
+  CHECK(revive::FarUp(10.0f, 11.5f, 0.0f) == 1);
+  // Ended late, past the 30 s: still the end it saw.
+  CHECK(revive::FarUp(29.0f, 31.0f, 0.0f) == 1);
+}
+
+TEST_CASE("revive: who our V may revive, and from how near") {
+  CHECK(revive::Able(revive::kUp, 2, false, false));
+  CHECK_FALSE(revive::Able(revive::kDown, 2, false, false));
+  CHECK_FALSE(revive::Able(revive::kUp, 0, false, false));
+  CHECK_FALSE(revive::Able(revive::kUp, 2, true, false));
+  CHECK_FALSE(revive::Able(revive::kUp, 2, false, true));
+  CHECK(revive::Revivable(revive::kDown, true, false));
+  CHECK_FALSE(revive::Revivable(revive::kOut, true, false));
+  CHECK_FALSE(revive::Revivable(revive::kDown, false, false));
+  CHECK_FALSE(revive::Revivable(revive::kDown, true, true));
+  CHECK(revive::GamePrompt(false, 0, true));
+  CHECK_FALSE(revive::GamePrompt(true, 0, true));
+  CHECK_FALSE(revive::GamePrompt(false, 3, true));
+  CHECK_FALSE(revive::GamePrompt(false, 0, false));
+  // On foot within 2 m; seated within 2.5 m, facing it, its car stopped.
+  CHECK(revive::Closer(2.0f, -1.0f, false, false, 9.0f));
+  CHECK_FALSE(revive::Closer(2.01f, -1.0f, false, false, 0.0f));
+  CHECK(revive::Closer(2.5f, -1.0f, true, true, 1.0f));
+  CHECK_FALSE(revive::Closer(2.51f, -1.0f, true, true, 0.0f));
+  CHECK_FALSE(revive::Closer(1.0f, -1.0f, true, false, 0.0f));
+  CHECK_FALSE(revive::Closer(1.0f, -1.0f, true, true, 1.1f));
+  // Nearer than the best so far only.
+  CHECK(revive::Closer(1.0f, 1.5f, false, false, 0.0f));
+  CHECK_FALSE(revive::Closer(1.5f, 1.5f, false, false, 0.0f));
+  CHECK(revive::Faces(0.5f));
+  CHECK_FALSE(revive::Faces(0.49f));
+  CHECK(revive::PressStarts(4, true, 0, revive::kDown));
+  CHECK_FALSE(revive::PressStarts(0, true, 0, revive::kDown));
+  CHECK_FALSE(revive::PressStarts(4, false, 0, revive::kDown));
+  CHECK_FALSE(revive::PressStarts(4, true, 5, revive::kDown));
+  CHECK_FALSE(revive::PressStarts(4, true, 0, revive::kUp));
+  CHECK(revive::PromptAgain(4, 3, 10.0f, 10.0f));
+  CHECK_FALSE(revive::PromptAgain(4, 4, 10.2f, 10.0f));
+  CHECK(revive::PromptAgain(4, 4, 10.25f, 10.0f));
+}
+
+TEST_CASE("revive: our hold, 10 s, let go past 2.5 m (3 m seated), when hit, paused") {
+  CHECK(revive::HoldLeft(0, 0, 5.0f, 0.0f) == -1.0f);
+  CHECK(revive::HoldLeft(3, 4, 5.0f, 0.0f) == -1.0f);
+  CHECK(revive::HoldLeft(3, 3, 4.0f, 0.0f) == 6.0f);
+  CHECK(revive::HoldLeft(3, 3, 14.0f, 0.0f) == 0.0f);
+  const auto hold = [](bool able, std::int32_t life, float distance, bool seated, bool test,
+                       float now, float health, float speed) {
+    return revive::HoldOf(able, life, distance, seated, test, now, 10.0f, health, 50.0f, speed);
+  };
+  CHECK(hold(true, revive::kDown, 1.0f, false, false, 15.0f, 50.0f, 0.0f) == Hold::Runs);
+  CHECK(hold(true, revive::kDown, 1.0f, false, false, 20.0f, 50.0f, 0.0f) == Hold::Done);
+  CHECK(hold(false, revive::kDown, 1.0f, false, false, 15.0f, 50.0f, 0.0f) == Hold::Gone);
+  CHECK(hold(true, revive::kUp, 1.0f, false, false, 15.0f, 50.0f, 0.0f) == Hold::Gone);
+  // No puppet.
+  CHECK(hold(true, revive::kDown, -1.0f, false, false, 15.0f, 50.0f, 0.0f) == Hold::Gone);
+  CHECK(hold(true, revive::kDown, 2.5f, false, false, 15.0f, 50.0f, 0.0f) == Hold::Runs);
+  CHECK(hold(true, revive::kDown, 2.6f, false, false, 15.0f, 50.0f, 0.0f) == Hold::Away);
+  CHECK(hold(true, revive::kDown, 3.0f, true, false, 15.0f, 50.0f, 0.0f) == Hold::Runs);
+  CHECK(hold(true, revive::kDown, 3.1f, true, false, 15.0f, 50.0f, 0.0f) == Hold::Away);
+  // A test hold settles 2 s after its teleport.
+  CHECK(hold(true, revive::kDown, 9.0f, false, true, 11.9f, 50.0f, 0.0f) == Hold::Runs);
+  CHECK(hold(true, revive::kDown, 9.0f, false, true, 12.0f, 50.0f, 0.0f) == Hold::Away);
+  // Hit: half a point of health lost.
+  CHECK(hold(true, revive::kDown, 1.0f, false, false, 15.0f, 49.5f, 0.0f) == Hold::Runs);
+  CHECK(hold(true, revive::kDown, 1.0f, false, false, 15.0f, 49.4f, 0.0f) == Hold::Hit);
+  // Their car moves: paused; on foot, a speed is no matter.
+  CHECK(hold(true, revive::kDown, 1.0f, true, false, 25.0f, 50.0f, 1.1f) == Hold::Paused);
+  CHECK(hold(true, revive::kDown, 1.0f, false, false, 15.0f, 50.0f, 9.0f) == Hold::Runs);
+  // The key: a press starts on the prompt's target, a release lets go (not
+  // a test's hold).
+  CHECK(revive::KeyOf(true, false, 0, 4, false) == 1);
+  CHECK(revive::KeyOf(true, false, 0, 0, false) == 0);
+  CHECK(revive::KeyOf(true, false, 4, 4, false) == 0);
+  CHECK(revive::KeyOf(false, true, 4, 0, false) == 2);
+  CHECK(revive::KeyOf(false, true, 4, 0, true) == 0);
+  CHECK(revive::KeyOf(false, true, 0, 4, false) == 0);
+  CHECK(revive::KeyOf(false, false, 4, 4, false) == 0);
+}
+
+TEST_CASE("revive: what is sent, what is shown of the others") {
+  CHECK(revive::VitalsFlags(true, revive::kUp) == revive::kFights);
+  CHECK(revive::VitalsFlags(true, revive::kDown) == 0);
+  CHECK(revive::VitalsFlags(false, revive::kUp) == 0);
+  CHECK(revive::SendVitals(false, revive::kUp, 0, revive::kUp, 0));
+  CHECK_FALSE(revive::SendVitals(true, revive::kUp, 0, revive::kUp, 0));
+  CHECK(revive::SendVitals(true, revive::kDown, 0, revive::kUp, 0));
+  CHECK(revive::SendVitals(true, revive::kUp, 1, revive::kUp, 0));
+  CHECK(revive::LifeNotice(revive::kUp, revive::kDown) == 1);
+  CHECK(revive::LifeNotice(revive::kOut, revive::kDown) == 1);
+  CHECK(revive::LifeNotice(revive::kDown, revive::kOut) == 2);
+  CHECK(revive::LifeNotice(revive::kOut, revive::kOut) == 0);
+  CHECK(revive::LifeNotice(revive::kDown, revive::kUp) == 3);
+  CHECK(revive::LifeNotice(revive::kUp, revive::kUp) == 0);
+  CHECK(revive::Outline(revive::kDown) == 4);
+  CHECK(revive::Outline(revive::kOut) == 1);
+}
