@@ -86,6 +86,22 @@ Spot SpotFor(std::int32_t said, float here, bool dead);
 inline constexpr float kBarRange = 100.0f;
 bool BarWanted(bool fighting, float distance, bool hostile, bool hidden);
 
+// What we queue on our V for a boss's bar this sample: the game's own
+// BossCombatNotifier (`said`: we asked its bar and have not ended it since).
+// A boss no longer alive here (dead, or gone from our lists: handed over,
+// out of range, despawned) ends the bar we asked, as vanilla ends it on a
+// boss's death (NPCPuppet.OnIncapacitated and OnDetach queue the notifier
+// with combatEnded on the local player, final.reds (2.50):109730, :106898;
+// BossHealthBarGameController.ReevaluateBossArray then drops a boss no longer
+// active): on every game, the owner's and each proxy's. Alive, it follows
+// BarWanted.
+enum class Bar : std::uint8_t {
+  Keep = 0,
+  Ask = 1, // BossCombatNotifier: its bar on our HUD
+  End = 2, // the same with combatEnded: its bar goes
+};
+Bar BarFor(bool said, bool alive, bool fighting, float distance, bool hostile, bool hidden);
+
 // Our V was hurt (health percents, `last` < 0: none yet).
 bool Hurt(float last, float now);
 // The fighting boss nearest our V, closer than kNearFight: its index in the

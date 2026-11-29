@@ -92,7 +92,11 @@ of the boss's own machinery from that word.
   boss whose threats hold the local player; each game queues the game's
   own `BossCombatNotifier` on its V for a boss in combat within 100 m of
   it and hostile to it, whoever it fights, and lets it go when the boss is
-  out of the fight. Its dividers are the record's, its health the pool's
+  out of the fight. A boss that dies, or leaves our lists (handed over,
+  out of range), ends the bar we asked as vanilla ends it on a boss's
+  death (`NPCPuppet.OnIncapacitated`, `OnDetach`: the same notifier with
+  `combatEnded` on the local player), on the owner's game and on each
+  proxy's. Its dividers are the record's, its health the pool's
   share (which scaling keeps), `Chimera.HideBossHealthBar` (mirrored)
   hides it on both.
 - **A phase cutscene for both.** A phase's scene is the host's quest's:
@@ -162,7 +166,8 @@ of the boss's own machinery from that word.
   the owner says (`SayState`: on change, every 2 s), when a proxy wears
   (`WearReady`: within 0.015 of the word's health, or 0.5 s on), each weak
   spot (`SpotFor`: broken, lowered past half a point, kept), the bar
-  (`BarWanted`: fighting within 100 m, hostile, not hidden), our V hurt
+  (`BarWanted`: fighting within 100 m, hostile, not hidden; `BarFor`: ask
+  it, keep it or end it, also for a boss dead or gone), our V hurt
   near the nearest fight (`Hurt`, `NearestFighting`: within 60 m), whom it
   fought most (`MainTarget`), the weak spot's credit (`SpotCredit`: 10 s),
   the phase (`PhaseOf`), the paired grab's 3 m, Smasher's 30° view,
@@ -204,8 +209,8 @@ ahead, the partner 3 m from it, our V 30 m back, god mode on both; checks
 the proxy on the partner, the same phase on both, the game's boss bar on
 both HUDs, the boss targeting the partner and its hits reaching the
 partner's V, the partner's hits struck on the host's boss, a weak spot the
-host breaks broken on the partner's proxy, the death on both and both bars
-gone, with screenshot pairs (`NAME-bar`, `NAME-fight`, `NAME-dead`, ours
+host breaks broken on the partner's proxy, the death on both, each game
+ending the bar it asked (`let go (died)`) and both bars gone, with screenshot pairs (`NAME-bar`, `NAME-fight`, `NAME-dead`, ours
 and `-partner`). `BOSS_RECORD` overrides each scenario's record;
 `BOSS_AI_EVENT` (Oda, Kurt, Cerberus) checks an AI event heard by the
 partner's proxy, `BOSS_CAMO` (Cerberus) a cloaked partner seen cloaked,

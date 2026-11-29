@@ -81,6 +81,14 @@ struct TandemBossRules : Red::IScriptable {
     return bosses::BarWanted(fighting, distance, hostile, hidden);
   }
 
+  // What we queue on our V for its bar (bosses::BarFor): 0 nothing, 1 ask
+  // it, 2 end it.
+  static std::int32_t BarFor(bool said, bool alive, bool fighting, float distance, bool hostile,
+                             bool hidden) {
+    return static_cast<std::int32_t>(
+        bosses::BarFor(said, alive, fighting, distance, hostile, hidden));
+  }
+
   // Our V was hurt (bosses::Hurt).
   static bool Hurt(float last, float now) { return bosses::Hurt(last, now); }
 
@@ -136,6 +144,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemBossRules, "TandemBossRules", {
   RTTI_METHOD(WearReady);
   RTTI_METHOD(SpotFor);
   RTTI_METHOD(BarWanted);
+  RTTI_METHOD(BarFor);
   RTTI_METHOD(Hurt);
   RTTI_METHOD(NearestFighting);
   RTTI_METHOD(MainTarget);
