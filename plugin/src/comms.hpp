@@ -66,8 +66,9 @@ public:
   // Net thread.
   void PushInbound(CommsInbound inbound);
   std::vector<proto::Message> TakeOutbound();
-  // What a new session's endpoint must say of us from the start.
-  proto::Link OwnLink();
+  // What a new session's endpoint must say of us from the start: the
+  // default's consent, nobody named (ids are a session's).
+  proto::Link SessionLink();
   std::optional<proto::Waypoint> OwnWaypoint();
 
   // Game thread. Every tick: what the script must change on screen.

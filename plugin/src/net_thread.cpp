@@ -409,7 +409,7 @@ struct NetThread::Impl {
     if (lastStatusVisuals)
       endpoint->SetLocalStatusVisuals(*lastStatusVisuals);
     // Comms: whom we share tags with, and our waypoint, from the start.
-    endpoint->SetLocalLink(Comms::Get().OwnLink());
+    endpoint->SetLocalLink(Comms::Get().SessionLink());
     if (const auto waypoint = Comms::Get().OwnWaypoint())
       endpoint->SetLocalWaypoint(*waypoint);
     if (config.role == Config::Role::Host)
