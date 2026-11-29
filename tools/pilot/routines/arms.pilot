@@ -29,12 +29,14 @@ repeat 3
     wait 0.6
   end
 end
-# Charged: the trigger held, then let go.
+# Charged: the trigger held, then let go. A gorilla arm's charged blow
+# knocks the target down at our feet: facing it within 8° then is slow and
+# not needed (pair-arms 2026-11-29: 33° off after 4 s, the routine stopped).
 repeat 3
   if tdead == 0
     walk target within 1.8 timeout 10
     optional act look target 1
-    face target tolerance 8 timeout 4
+    optional face target tolerance 8 timeout 4
     trigger rt 1 1.4
     wait 1
   end
@@ -42,7 +44,7 @@ end
 repeat 6
   if tdead == 0
     walk target within 1.8 timeout 10
-    face target tolerance 8 timeout 4
+    optional face target tolerance 8 timeout 4
     trigger rt 1 0.15
     wait 0.6
   end
