@@ -1,5 +1,6 @@
 # As a guest: our copy of a turret never fires on its own; it draws the mock host's turret's aim and shots, and fires for real at our V only on the host's word
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-28 (#153)
 # Where: TURRET_AT (a fixture or "X Y Z": a security turret we follow, a
 # "sentry", within 200 m: V goes beside it, and `turret provoke` makes it
 # take V; unset: find_spot sentry 0 200; the police's are not followed, as

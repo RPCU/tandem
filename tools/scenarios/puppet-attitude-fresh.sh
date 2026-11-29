@@ -1,5 +1,6 @@
 # An NPC that comes into the world beside a joined player's puppet sees it as it sees V from its first tick, not 2 s later
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-22 (sweep)
 # Whether the declared relations take is what this reads (below).
 allow_fallback "attitude relations"
 ensure host

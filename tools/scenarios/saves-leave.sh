@@ -1,5 +1,6 @@
 # As a guest, saving is locked in the session; when the host goes our own world comes back (weather, difficulty, crowd, bodies), nothing of the session is left, and saving unlocks. No save is written (leave = stay, the default)
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure join
 host_world recordings/npcs.rec --mode idle --body female --difficulty story --weather 24h_weather_rain
 expect 'in the session as player' 30

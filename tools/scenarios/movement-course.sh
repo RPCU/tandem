@@ -1,5 +1,6 @@
 # A player runs, jumps and climbs (a real V's, else the course ahead of V): placements reached, bodies left behind teleported
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 # A real V's jumps, stairs, climbs (recordings/play/movement.tplay), else the
 # synthetic course (heights relative to V: the puppet floats where the ground

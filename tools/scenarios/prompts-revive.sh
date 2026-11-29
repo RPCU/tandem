@@ -1,5 +1,6 @@
 # As host, a downed player's body carries Revive on the game's own interaction, before Trade; a choice event on it starts our 10 s hold (test: no key) and the mock player gets up, its body offering Trade again
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-22 (sweep)
 # Not asked here: that the game shows the prompt on a body lying on the
 # ground (our V must look down at it: the pilot's or a hand's, prompts.md).
 ensure host trade=on

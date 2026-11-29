@@ -1,5 +1,6 @@
 # As host: a player standing next to us with NPCs of its own vanishes (no goodbye): we inherit its NPCs within the timeout, none duplicated, none frozen as a proxy
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 address=$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')
 peer join "$address":27450 --name far --mode region --region-far 6 --region-walk-at -1 --region-npcs 3 --vanish-at 25

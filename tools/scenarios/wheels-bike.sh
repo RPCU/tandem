@@ -1,5 +1,6 @@
 # As a guest: the host rides a bike round our V and is knocked off it; the bike goes on without a rider, then lies where it stopped
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure join
 peer host --mode drive --body male --vehicle Vehicle.v_sportbike2_arch_player --exit-at 25 --exit-kind knocked
 expect 'in the session as player' 30

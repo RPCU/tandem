@@ -1,5 +1,6 @@
 # A guest's strong melee hits break the host's NPC's guard: the poise it took is applied there and comes back to the guests
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 # Earlier scenarios may have killed everyone around V: three gangers to share.
 cmd npc spawn 3

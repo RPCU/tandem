@@ -1,5 +1,6 @@
 # As a guest: a barrel the host blew up before we joined, standing whole in front of us, is the host's wreck here at the join (its record), with no blast and no harm
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-28 (#153)
 # Where: DEVICES_AT (a fixture or "X Y Z": 10 to 40 m from a whole explosive
 # barrel; unset: found in game, find_spot barrel 10 40).
 # To look at: at the join the barrel is its wreck at once, silently, with no

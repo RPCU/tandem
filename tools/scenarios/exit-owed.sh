@@ -1,5 +1,6 @@
 # A guest whose host went (leave = stay wrote nothing) still owes the session's save: the pause menu's Exit makes it first, then quits to the desktop (dry: no save written, no exit made)
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 # The exit flow reads whether a save may be written: a test game locks its
 # saves (saves = off); this one runs dry and a guest in a session saves
 # nothing, so the lock is off here.

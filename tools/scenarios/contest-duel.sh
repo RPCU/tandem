@@ -1,5 +1,6 @@
 # As a guest: the host is in a fist fight with one of its NPCs: we are told, our hits on its opponent are dropped (we watch), and count again when the fight is over
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure join
 host_world recordings/npcs.rec --mode idle --body female --contest duel --activity-at 8 --activity-for 15
 expect 'puppet 6[0-9]{4}: clips walk' 60

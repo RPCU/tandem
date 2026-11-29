@@ -1,5 +1,6 @@
 # Our call to a partner as the game's own (link = ask): the phone system places it as ours to an NPC, its call view while it connects, on the call once they answer; the call's own button (PhoneReject held) hangs up: the link breaks and the phone's call ends
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-28 (#159)
 ensure host link=ask
 cmd teleport home
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body male --link ask --link-answer-after 4

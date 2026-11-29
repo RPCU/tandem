@@ -1,5 +1,6 @@
 # As host: our quests' prefabs (the interiors our story loaded) go to the guest, an explicit none when there are none
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body male
 expect 'joined \(player [0-9]+' 20

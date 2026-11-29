@@ -1,5 +1,6 @@
 # Our call to a partner, each outcome the game's way (link = ask): busy, declined, no answer, unavailable (left), then answered and hung up; each one on the phone's own call (its view, then its end) with its line, and a missed call kept on the receiver's side
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-28 (#159)
 # To look at (the shots): phone-calling, the game's call view placing our
 # call; phone-declined, the view saying "tandem-peer declined the call".
 ensure host link=ask

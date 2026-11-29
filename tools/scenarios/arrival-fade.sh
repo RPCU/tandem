@@ -1,5 +1,6 @@
 # The partner arriving from afar (here: the mock player taking our fast travel's offer) is hidden for its jump and fades in beside us, never a pop
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-27 (#136)
 ensure host
 cmd teleport home
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body male --regroup-answer yes

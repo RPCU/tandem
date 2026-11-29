@@ -1,5 +1,6 @@
 # A quickhack on the copy of a car another player drives goes to the driver's game instead of the copy
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode drive --body male
 expect 'seated in seat_front_left' 30

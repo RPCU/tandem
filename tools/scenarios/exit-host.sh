@@ -1,5 +1,6 @@
 # The host's Exit to the main menu (real: a host owes no save, nothing is written): its guest hears the session's end at once, by the host's goodbye, not a timeout. The game is left in the main menu (the next scenario starts it again)
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 game_ip=$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')
 pause 4

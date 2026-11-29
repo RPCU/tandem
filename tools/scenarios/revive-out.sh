@@ -1,5 +1,6 @@
 # As host: revived once, our V goes down again within 5 minutes: out (no revive), then up beside the mock player once it is out of combat, and stays up when the mock player leaves
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-28 (#133)
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body female --revive 3
 expect 'joined \(player [0-9]+' 20

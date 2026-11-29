@@ -1,5 +1,6 @@
 # As host: a voice trigger queued on one of our shared NPCs as the engine queues one (entTriggerVOEvent) is heard by our handler and sent to the guest with its variation (NpcVoice, kVoiceTrigger)
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-28 (#152)
 ensure host
 cmd npc spawn 3
 expect 'npc spawn: 3 gangers' 10

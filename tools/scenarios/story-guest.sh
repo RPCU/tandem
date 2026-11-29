@@ -1,5 +1,6 @@
 # As a guest of a scripted host story: frozen, saves locked, journal, call, lines, hub, offer, reward; put back when the host leaves
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-22 (sweep)
 # The freeze is off by default (not yet proven in game): this scenario turns
 # it on; without it the journal is not mirrored.
 ensure join quest_freeze=on

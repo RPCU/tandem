@@ -1,5 +1,6 @@
 # As host: our world's done NCPD activities go to the guest: the same set our own map shows done (an explicit none when there are none)
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-28 (#146)
 # Unattended: the mock guest logs the set it hears; its count must be the
 # count of pins our map shows done, and each of its first five markers must
 # be one of our pins, read from the game as done.

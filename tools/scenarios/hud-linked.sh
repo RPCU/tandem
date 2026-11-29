@@ -1,5 +1,6 @@
 # The party HUD lists linked partners: name, health and state in their colour; the nameplate is the name alone, linked or not; a broken link takes the entry away at once, a vanish everything
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 cmd coop set nameplates near
 expect 'setting: nameplates = near' 10

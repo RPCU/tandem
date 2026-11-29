@@ -1,5 +1,6 @@
 # A linked partner's quickhacks (as a guest of a replayed host): its upload and the effect it leaves show on our proxy in its colour; unlinked, they go
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure join
 host_world recordings/npcs.rec --mode idle --body female --hack-npc nearest
 expect 'in the session as player' 30

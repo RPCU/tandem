@@ -1,5 +1,6 @@
 # As a guest 1 km from the host: our own city is alive (our NPCs run, our crowd is on, nothing hidden), no proxy of the host's NPCs, nothing of ours shown to it
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure join
 # A host with a region of its own (three NPCs it runs), a kilometre away.
 peer host --name far --mode region --region-far 1000 --region-walk-at -1 --region-npcs 3 --body female

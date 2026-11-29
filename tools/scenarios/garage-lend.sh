@@ -1,5 +1,6 @@
 # Each player's word on their cars reaches the others: the mock host keeps its cars to itself (lend never), ours (tandem.ini lend, crew by default) reaches it
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure join
 host_world recordings/npcs.rec --mode idle --body female --lend never
 expect 'in the session as player' 30

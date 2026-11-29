@@ -1,5 +1,6 @@
 # As a host: a turret the mock guest turns friendly takes neither our V nor the guest's puppet, even when the guest's copy says it has its V; turned back, it is its own again
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-22 (sweep)
 # Where: TURRET_AT (a fixture or "X Y Z": an enemy's security turret that is
 # on, within 40 m and in sight of V's front; default drake-ave, as
 # turret-host).

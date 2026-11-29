@@ -1,6 +1,7 @@
 # Two games: our officers see the wanted partner: its stars are active (red), not grey; its game then runs its own area (it holds its region beside us): our officers' proxies are no longer viewers in its prevention system
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
+# regression: passed in game 2026-11-28 (#148)
 # Where: POLICE_AT (a fixture or "X Y Z": roads near V; default drake-ave).
 # What it proves: the partner's stars active while our officers see it (its
 # prevention system's own star state, through PoliceAgentRegistry's "police

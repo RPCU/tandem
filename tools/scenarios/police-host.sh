@@ -1,5 +1,6 @@
 # As host: a wanted guest is chased by police we spawn, hostile to its puppet and not to our V; they stand down when its stars go or it vanishes
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body female --heat 2 --heat-at 8 --heat-for 40
 expect 'joined \(player [0-9]+' 20

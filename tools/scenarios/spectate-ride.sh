@@ -1,5 +1,6 @@
 # As a guest: the host's moment drives off without us (a quest ride with no seat for us): watched at once behind the curtain, our V carried in its car, back beside it when the moment ends
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure join
 # drive: the host's car circles our V at 35 m, inside the moment's 40 m
 # (shared) and past the 30 m a ride may leave us behind.

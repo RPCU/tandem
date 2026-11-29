@@ -1,5 +1,6 @@
 # As a guest, the game plays at the host's difficulty while in the session and, friendly fire on, a remote V's grenade hurts our V by our own rules
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure join
 peer host --mode idle --body female --replay recordings/npcs.rec --difficulty story --friendly-fire on --area-hit 3
 expect 'in the session as player' 30

@@ -1,5 +1,6 @@
 # As a guest: the host's quest car comes by with an NPC at the wheel; copy, driver and host seated, our V given a free seat, out when the scene ends
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure join
 # A four-seat car: the NPC drives, the host sits beside it, two seats left.
 peer host --mode drive --vehicle Vehicle.v_standard25_mahir_supron_player --seat seat_front_right --scene --driver-npc Character.Panam --body male --drive-seconds 45

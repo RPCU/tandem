@@ -1,5 +1,6 @@
 # As a guest beside the host: its story's restrictions (weapons away, no jump) come onto our V, and go when it lifts them
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure join
 # front: the host stands 3 m in front of our V, so we share its moment.
 peer host --mode front --body male --restrict GameplayRestriction.NoCombat,GameplayRestriction.NoJump --restrict-at 4 --restrict-for 12

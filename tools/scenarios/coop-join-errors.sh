@@ -1,5 +1,6 @@
 # A join that cannot work says why in words and leaves the player in their own world: an address where no game hosts is retried, then given up after a minute ("no answer"); a join code with no relay set is refused in the menu before any load; with RELAY=HOST:PORT a code nobody has is refused at once
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-28 (#165)
 ensure off campaign=closed
 ini="$dir/red4ext/plugins/tandem/tandem.ini"
 old=$(remote "sed -n 's/^relay *= *//p' '$ini'" | head -1)

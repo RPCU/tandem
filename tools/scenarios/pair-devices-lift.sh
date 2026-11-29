@@ -1,6 +1,7 @@
 # Two games: both Vs in one elevator, our V sends it to another floor and the partner's own cabin carries the partner there; the partner sends it back
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
+# regression: passed in game 2026-11-28 (#148)
 # Where: DEVICES_AT (a fixture or "X Y Z": a lift within 200 m; default
 # h11-basement, its lift 64 m off, testing.md "Fixtures").
 # To look at: on each screen the other V rides in the cabin (no sliding, no

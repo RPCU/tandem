@@ -1,5 +1,6 @@
 # Dropped items are shared: a player's drop lies in our world and V picks it up; V's drop goes to the player who takes it
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body male --drop-item Items.FirstAidWhiffV0 --take-items 3
 expect 'joined \(player [0-9]+' 20

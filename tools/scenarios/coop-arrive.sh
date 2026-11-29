@@ -1,5 +1,6 @@
 # A join of the co-op menu puts our V beside the host at its first welcome, no prompt, behind the fast travel's loading screen (no fast travel point needed): the mock player hosts 300 m away. The game hosts again at the end
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 game_ip=$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')
 here=$(ip -4 -o route get "$game_ip" | awk '{ for (i = 1; i < NF; i++) if ($i == "src") print $(i + 1) }')

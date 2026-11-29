@@ -1,5 +1,6 @@
 # The time skip wheel as the host: the guest is asked, agrees, and both clocks move; then declined, nothing moves
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 cmd teleport home
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body male --skip-answer yes

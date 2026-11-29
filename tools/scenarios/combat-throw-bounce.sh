@@ -1,5 +1,6 @@
 # A guest's grenade bounces off something our game does not have: its copy here is put back on the real one's path and explodes where the real one did
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode idle --body female --throw 6 --throw-bounce
 expect 'joined \(player [0-9]+' 20

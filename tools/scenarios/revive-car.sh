@@ -1,5 +1,6 @@
 # As guest: our V goes down in a passenger seat of the host's moving car: it stays seated, the host's revive waits until the car stops, then our V gets up in its seat
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-28 (#133)
 ensure join
 # The host drives round V for 40 s, then gets out beside its car.
 peer host --mode drive --vehicle Vehicle.v_standard25_mahir_supron_player --body female --drive-seconds 40 --revive 2

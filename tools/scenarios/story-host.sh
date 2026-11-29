@@ -1,5 +1,6 @@
 # As host: our journal, call, lines, hub and a reward reach a guest; its answer picks up our phone, its suggestion shows
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 # A test contact (tandem_test) keeps the phone facts away from real quests.
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body male --answer 2 --suggest 1

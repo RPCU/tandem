@@ -1,5 +1,6 @@
 # As host: two hostile gangers by the mock guest's puppet, our V farther; weighed as vanilla weighs an NPC, then as a player (V's base, 1.0 not 0.01), the puppet's threat rises, it is their top threat and their combat target
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 cmd god on
 # front: the puppet 3 m ahead of our V, facing it.

@@ -1,5 +1,6 @@
 # As host: the mock guest quickhacks one of our shared cars; our game applies it to the real car and marks it "Hacked by NAME" while it lasts
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-22 (sweep)
 # Needs traffic around V: run it from a street (the test field has parked
 # cars only; `tools/game.sh cmd teleport ...` to a busy road first).
 # To look at: the nearest car brakes hard (its alarm on); a marker in the

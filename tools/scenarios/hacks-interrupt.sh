@@ -1,5 +1,6 @@
 # As a guest: the host's NPC netrunner is interrupted while it traces our V (its owner's word): its proxy wears the interruption, and our game stops the upload as it would alone
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 # To look at: the trace's bar on our HUD stops a second after it began,
 # instead of running to its end.
 ensure join

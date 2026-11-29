@@ -1,5 +1,6 @@
 # As a guest, grouped: our V uses the host's placed object; the host's game is asked and does it (the mock host says performed), our device change waits for it, a second use is asked again
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-28 (#153)
 # Where: INTERACT_AT (a fixture or "X Y Z", default v-door, testing.md
 # "Fixtures": V's own door, a placed device, within 200 m).
 ensure join

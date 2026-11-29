@@ -1,5 +1,6 @@
 # As a host: something breaks in the mock guest's game near V (world glass has no name: an impulse at the place); the levers tried alone first
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 # Where: GLASS_AT (a fixture or "X Y Z [YAW]": V looking at a window or a glass
 # pane, a shop front or a bus shelter; default kabuki-market, testing.md
 # "Fixtures") and

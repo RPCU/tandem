@@ -1,5 +1,6 @@
 # A barrel the other player shoots blows up here: the blast, its sound, and it stays gone
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-28 (#153)
 # Where: DEVICES_AT (a fixture or "X Y Z": a place 10 to 40 m from a whole
 # explosive barrel; unset: found in game, find_spot barrel 10 40).
 # To look at and listen to: the barrel goes up with its explosion and sound a

@@ -1,5 +1,6 @@
 # A partner burns, goes camo and heals: its puppet plays each status effect's own visuals, never their gameplay; Stealth's camo is worn for real; a record unknown here is skipped with a notice; a vanish takes everything
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 # On purpose: a status record our game lacks is skipped (below).
 allow_fallback "record substituted"
 ensure host

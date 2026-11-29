@@ -1,5 +1,6 @@
 # A guest quickhacks the host's NPCs: the host's NPC is being hacked for the guest's upload time, gets the effect and tells everyone
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 # NPCs to hack whatever the street holds (rain and night empty it).
 cmd npc spawn 3

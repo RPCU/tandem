@@ -1,5 +1,6 @@
 # As the host: its NPCs' animation states reach a guest (states, weapon, workspot) and so do their shots
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 # Someone sitting, leaning or smoking: the nearest NPC in a workspot around
 # NPCS_AT (a fixture or "X Y Z", default kabuki-market: its stalls, busy by

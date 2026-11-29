@@ -1,5 +1,6 @@
 # Our V dives into another world as the host: the others keep its body where it was, we stop seeing them, and both come back
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 
 # The Nth "elsewhere state" report matching PATTERN, within SECS.
 expect_state() {

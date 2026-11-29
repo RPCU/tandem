@@ -1,5 +1,6 @@
 # As a host: the mock guest's copy of a turret near V "has its V"; our turret takes the guest's puppet as a target, turns to it, fires, and every shot is told
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-28 (#153)
 # Where: TURRET_AT (a fixture or "X Y Z": a security turret we follow, a
 # "sentry", within 200 m: V goes beside it; unset: find_spot sentry 0 200). The
 # police's street-corner turrets are not followed (devices.md): a spot

@@ -1,5 +1,6 @@
 # A player drives a car from a mod our game lacks: a vanilla two-seater copy spawns and the ride works, said once
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 # On purpose: a record of a mod our game lacks.
 allow_fallback "record substituted"
 ensure host

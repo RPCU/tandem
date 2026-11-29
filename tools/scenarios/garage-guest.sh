@@ -1,5 +1,6 @@
 # As a guest, our own garage is ours: we summon our own car in the host's world; a vehicle the host's garage gets while we take part is credited in our ledger once, and not unlocked in our garage (vehicle_rewards = credit, the default)
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure join
 host_world recordings/npcs.rec --mode idle --body female --unlock-vehicle Vehicle.v_standard2_archer_hella_player
 expect 'in the session as player' 30

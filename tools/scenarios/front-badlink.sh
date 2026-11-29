@@ -1,5 +1,6 @@
 # front through a bad link (120 ms each way, 40 ms jitter, 5% lost, 2% reordered): puppet smooth, looks and weapons arrive
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body male --latency 120 --jitter 40 --loss 5 --reorder 2
 expect 'joined \(player [0-9]+' 30

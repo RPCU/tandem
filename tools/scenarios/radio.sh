@@ -1,5 +1,6 @@
 # V rides in a player's car: the car plays the driver's station, V's pocket radio goes quiet and comes back
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode drive --body female --radio radio_station_09_downtempo
 expect 'copy spawning' 30

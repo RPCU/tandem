@@ -1,5 +1,6 @@
 # The scanner's slow motion is a time bubble, like a Sandevistan's: the NPCs and the other Vs around the scanning V slow, nobody else's world does
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 cmd god on
 # An NPC 12 m ahead, neutral to our V: shared with the mock player, inside its bubble.

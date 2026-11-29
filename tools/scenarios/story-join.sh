@@ -1,5 +1,6 @@
 # As a guest 120 m from the host's cinematic: the prompt to join it, and taking it brings our V beside the host by the regroup action
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure join
 cmd teleport home
 # The mock host 120 m from our V: past the offer's 100 m, within a regroup's

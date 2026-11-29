@@ -1,6 +1,7 @@
 # Two games: the partner is wanted; our game sends units and a car after its puppet, not after our V; the partner spawns none and its stars are its own; they stand down when its stars go
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
+# regression: passed in game 2026-11-28 (#148)
 # Where: POLICE_AT (a fixture or "X Y Z": roads near V for a car's pursuit
 # points; default drake-ave).
 # To look at and listen to: on both screens the same officers and car, coming

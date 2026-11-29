@@ -1,5 +1,6 @@
 # As a guest beside the host: its private scene neither holds nor pulls us in; it shows busy, then back
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure join
 # front: the host stands 3 m in front of our V.
 peer host --mode front --body male --story tools/scenarios/story-private.story

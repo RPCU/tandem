@@ -1,5 +1,6 @@
 # Our own pause menu in a session: the watchdog says paused (the engine's frames run), never silent, no stall capture; the frames after each close are timed, a long pause and a short one
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-23 (observer.md)
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body female
 expect 'joined \(player [0-9]+' 20

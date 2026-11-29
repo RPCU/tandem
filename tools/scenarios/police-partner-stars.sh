@@ -1,5 +1,6 @@
 # As a guest: the host wanted at three stars is shown the game's way: its marker in the police's colours, its stars (the game's wanted bar's art) beside its name in the party list, grey when the police lose it, gone after
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-27 (#141)
 ensure join
 host_world - --mode idle --body female --heat 3 --heat-at 15 --heat-for 20
 expect 'in the session as player' 30

@@ -1,5 +1,6 @@
 # As a host: a turret in the mock guest's hands turns where the guest points it and draws its fire on our copy, which fires nothing of its own; let go, it is our game's again
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 # Where: TURRET_AT (a fixture or "X Y Z": V in sight of a security turret
 # within 60 m, as turret-guest; default arasaka-park).
 # To look at: the turret turns to V and holds there for 6 s; from 2 s to

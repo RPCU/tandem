@@ -1,6 +1,7 @@
 # Two games: a door our V opens opens on the partner's screen; the partner closes it and it closes here; both games show the same door
 # shellcheck shell=bash disable=SC2317
 # needs two games
+# regression: passed in game 2026-11-28 (#148)
 # Where: DEVICES_AT (a fixture or "X Y Z": a door within 200 m; default
 # v-door, V's own door).
 # To look at and listen to: on each screen the door opens and closes with

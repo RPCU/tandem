@@ -1,5 +1,6 @@
 # As a guest beside the host: its cutscene's camera is our picture while its views come (a cut included), and our own eyes are back when they stop
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 # Scene replay is off by default (not yet verified in game): turned on here.
 ensure join scene_replay=on
 peer host --mode front --body male --npc Character.kab_tyger_claws_biker1_ranged1_saratoga_ma --story tools/scenarios/scene-camera.story

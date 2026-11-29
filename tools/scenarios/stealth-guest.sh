@@ -1,5 +1,6 @@
 # As a guest: a host NPC noticing us fills our stealth meter, detecting us puts our V in combat, losing us takes it out
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-27 (#141)
 ensure join
 host_world - --mode idle --body female --npc Character.kab_tyger_claws_biker1_ranged1_saratoga_ma --detect-at 15 --detect-for 10
 expect 'in the session as player' 30

@@ -1,5 +1,6 @@
 # A guest grabs, takes down, carries and throws the host's NPCs: the host validates each request and plays the NPC's side
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 # The grapple may take as the workspot or as the fallback (below): both are read.
 ensure host
 cmd npc spawn 3

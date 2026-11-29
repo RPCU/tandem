@@ -1,5 +1,6 @@
 # As a guest beside the host: its dives into other worlds hide or keep its body, never hold us, and leave nothing hidden
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure join
 # front: the host stands 3 m in front of our V, so we are near it.
 peer host --mode front --body male --story tools/scenarios/story-worlds.story

@@ -1,5 +1,6 @@
 # As a guest: our V a passenger in the host's car copy (spawned and moved by us, the host's puppet at the wheel, no AI driver) draws a gun and leans out (the vehicle state Combat) as in any car of that record; weapons stay ours in that seat
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure join
 peer host --mode drive --vehicle Vehicle.v_standard2_archer_hella_player --body female --drive-seconds 40
 expect 'in the session as player' 30

@@ -1,5 +1,6 @@
 # The host goes and comes back (a save load restarts its session, its NPC ids start from 1 again): the guest says so once, joins again, and nothing of the old session lingers
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure join
 host_world recordings/npcs.rec --mode idle --body female
 expect 'in the session as player' 30

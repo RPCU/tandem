@@ -1,5 +1,6 @@
 # As host: a restriction our story puts on our V reaches the guest, and its lift too
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 # `story restrict on REC` stands in for a quest's restriction node
 # (questGameplayRestrictions_NodeType): a real one on our V, found by the
 # host's scan like any other.

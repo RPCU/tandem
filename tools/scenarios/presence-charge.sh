@@ -1,5 +1,6 @@
 # A player charges a tech rifle every 6 s, then fires: its puppet's weapon plays the charge's effects, fully charged, and lets them go with the shot
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode ghost --body female \
   --hold Items.Preset_Achilles_Default --charge 6

@@ -1,5 +1,6 @@
 # As a guest: the host's traffic and parked cars shown as proxies, a driver seated, a car that burns and blows up, all gone with the host
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure join
 host_world - --mode idle --body female --traffic 4 --npc Character.kab_tyger_claws_biker1_ranged1_saratoga_ma --wreck-at 30
 expect 'in the session as player' 30

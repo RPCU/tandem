@@ -1,5 +1,6 @@
 # The co-op menu's runtime switches, with no restart: leave the session, join the mock player as its guest, leave, host again and take it in
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 game_ip=$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')
 # The game's own port: the Steam game's 27450, an instance's 27550 (game.sh).

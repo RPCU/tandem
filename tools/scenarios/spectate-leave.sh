@@ -1,5 +1,6 @@
 # As a guest watching the host's cutscene: "Stop watching" gives our V back at once, and the same cutscene is not offered again
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure join
 peer host --mode front --body male --story tools/scenarios/spectate-guest.story
 expect 'in the session as player' 30

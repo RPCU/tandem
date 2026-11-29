@@ -1,5 +1,6 @@
 # As a host: the mock guest holds a turret; our V's takeover of it is refused (first come), our V is let go of it at once and told who has it, and the guest's hold goes on
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 # Where: TURRET_AT (a fixture or "X Y Z": V in sight of a security turret
 # within 60 m, as turret-hands; default arasaka-park).
 # To look at: V takes control of the turret and is back in her body within

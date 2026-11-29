@@ -1,5 +1,6 @@
 # As guest: our V goes down in a seat of the host's parked car, taken as wrecked: it is put out beside the car, where the host revives it
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure join
 peer host --mode drive --vehicle Vehicle.v_standard25_mahir_supron_player --body female --drive-seconds 20 --revive 6
 expect 'in the session as player' 30

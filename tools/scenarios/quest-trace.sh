@@ -1,5 +1,6 @@
 # Spike C2 on a game with nobody joined: the quest trace logs each phase's chain and the journal nodes run in it
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 cmd quest trace on
 expect 'quest trace: on' 5

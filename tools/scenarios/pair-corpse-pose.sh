@@ -1,6 +1,7 @@
 # Two games: our gangers killed and thrown, each partner copy's ragdoll laid as ours lies (every body within 0.3 m, read back from its ragdoll), a screenshot of each
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
+# regression: passed in game 2026-11-28 (#148)
 # To look at (the two screenshots): the three bodies lie the same on both
 # screens, limbs and heads the same way; none twitches or slides.
 ensure host

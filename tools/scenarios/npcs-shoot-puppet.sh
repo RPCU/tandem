@@ -1,5 +1,6 @@
 # As host: our NPC firing at the mock guest's puppet decides whether each shot may land by a V's time between hits (group and cover coefficients, a player's base), not an NPC target's
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 cmd god on
 # An NPC 12 m ahead, hostile to the puppets only: it fires at the mock player.

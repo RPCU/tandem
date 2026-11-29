@@ -1,5 +1,6 @@
 # As a guest: our takedown requests reach the host and its answers come back; the host's V grabbing an NPC moves our proxy
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure join
 host_world recordings/npcs.rec --mode front --body male --hold-npcs 20
 expect 'puppet 6[0-9]{4}: clips walk' 60

@@ -1,5 +1,6 @@
 # As a guest, grouped: the host's game says our use is its own to do (the mock host says host-only); the notice names the host, the second use is refused here without asking, and the prompt is greyed
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 # Where: INTERACT_AT (a fixture or "X Y Z", default v-door, testing.md
 # "Fixtures": V's own door, a placed device, within 200 m).
 ensure join

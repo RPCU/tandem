@@ -1,5 +1,6 @@
 # The party list's place and what it yields to: a screenshot of each case (holocall, boss bar, choice hub, the game's HUD hidden, party_hud off) for a person to check that nothing overlaps
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body female --name Panam --hurt 5
 expect 'joined \(player [0-9]+' 20

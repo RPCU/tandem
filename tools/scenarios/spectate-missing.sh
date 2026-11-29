@@ -1,5 +1,6 @@
 # As a guest: the host among quest interiors our game cannot load (a failed layout check, here the test switch): watched through its eyes outside any moment, back when they go
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure join
 peer host --mode front --body male --story tools/scenarios/spectate-missing.story
 expect 'in the session as player' 30

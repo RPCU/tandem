@@ -1,5 +1,6 @@
 # A camera the other player hacks: turned friendly here too, and switched off for everyone
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 # Where: DEVICES_AT (a fixture or "X Y Z": a surveillance camera within 40 m;
 # default h11-basement, testing.md "Fixtures").
 # To look at: the camera's cone turns from red to green (friendly), then it

@@ -1,5 +1,6 @@
 # As a guest riding in the host's car copy (moved every frame by its driver's word): the host's street announced during the ride appears round us, every proxy with its body, a vehicle of our own spawns too, no body asked for twice
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-22 (sweep)
 ensure join
 peer host --mode drive --vehicle Vehicle.v_standard2_archer_hella_player --body female --drive-seconds 120 --traffic 4 --traffic-at 30
 expect 'in the session as player' 30

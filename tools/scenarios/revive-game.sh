@@ -1,5 +1,6 @@
 # As host: the mock player goes down in front of us, our V holds the revive for 10 s (test hold, no key), the mock player gets up
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-28 (#133)
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body female --go-down 10
 expect 'joined \(player [0-9]+' 20

@@ -1,5 +1,6 @@
 # A V never loses a limb or limps: every way to cut or cripple the guest's puppet (request, event, explosion, crippled leg) is refused, and an area hit on our V cuts nothing
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 # Friendly fire on: the guest's grenade reaches our V (off, the default, it never does).
 ensure host friendly_fire=on
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body female --area-hit 3

@@ -1,5 +1,6 @@
 # A camera the other player turns friendly: friendly here to our V and to the other player's puppet, no alarm while both stand in front of it, marked "Hacked by NAME"; turned back, its own again and the marker gone
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-22 (sweep)
 # Where: DEVICES_AT (a fixture or "X Y Z": an enemy's surveillance camera
 # within 40 m that sees V; default h11-basement, testing.md "Fixtures").
 # To look at: the camera's cone turns green; a marker in the other player's

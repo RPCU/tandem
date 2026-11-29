@@ -1,5 +1,6 @@
 # As a guest: the host's quest prop is a session item, taken back out when the host vanishes, before saving unlocks
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 # Journal mirroring needs the freeze (off by default): turned on here.
 ensure join quest_freeze=on
 peer host --mode idle --body male --story tools/scenarios/story-host.story --vanish-at 30

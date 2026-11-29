@@ -1,5 +1,6 @@
 # As the host, a hostile NPC with two mock players beside it is scaled for three (health x2.2), the guests hear the count, and it goes back to one, its share of health kept, as they leave
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 cmd god on
 # A hostile ganger 12 m ahead of our V: ours to run, shared, an enemy.

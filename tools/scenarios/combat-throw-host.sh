@@ -1,5 +1,6 @@
 # As the host, a guest's grenades fly on our game: a copy launched from their puppet that explodes where theirs did and hurts nobody
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body female --throw 4
 expect 'puppet [0-9]+: controller handed to the engine' 40

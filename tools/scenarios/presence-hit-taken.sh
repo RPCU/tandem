@@ -1,5 +1,6 @@
 # As a guest: each hit the host's V takes from an NPC is shown on its puppet as the hit it was, through the game's own pipeline, with no flinch of ours for the fall of its health; a hit by nobody known twitches the body
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure join
 # The mock host's V is hit every 4 s by the NPC it runs (our proxy of it): a
 # bullet on its left leg, from the east.

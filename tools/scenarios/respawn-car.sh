@@ -1,5 +1,6 @@
 # As guest: our V is out while the host drives: it gets up and takes a free seat of the host's car, never the ground behind it
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure join
 peer host --mode drive --vehicle Vehicle.v_standard25_mahir_supron_player --body female --drive-seconds 60
 expect 'in the session as player' 30

@@ -1,5 +1,6 @@
 # A guest's breach of the host's network: run here from its puppet, breached once for everyone
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 # Where: BREACH_AT (a fixture or "X Y Z": an access point within 40 m, with
 # cameras and NPCs on its network; default h11-basement, testing.md "Fixtures").
 # To look at: the network's cameras go dark and its NPCs show broken ICE

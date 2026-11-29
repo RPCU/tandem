@@ -1,5 +1,6 @@
 # As a guest of a replayed host: the host's NPCs' hit reactions (impact, stagger, knockdown, ragdoll and its end) play on our proxies
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure join
 peer host --mode idle --body male --replay recordings/npcs.rec --react-npcs 3
 expect 'in the session as player' 30

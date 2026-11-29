@@ -1,5 +1,6 @@
 # As a guest: what broke in the mock host's game before we joined is broken in ours, at once where V stands and, 300 m away, only when V comes there
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 # Where: GLASS_AT (as glass-guest: V looking at a pane; default kabuki-market). The mock
 # host breaks a piece of the world where V stands and one 300 m east, both
 # before we join (the session's record of breaks, devices.md).

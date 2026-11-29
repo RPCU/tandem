@@ -1,5 +1,6 @@
 # As a guest: apart from the host (the regions switch, by hand), our gigs run and their journal entries are ours; grouped again, and the journal put back exactly on leave
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure join quest_freeze=on
 peer host --mode idle --body male --story tools/scenarios/story-host.story
 expect 'in the session as player' 30

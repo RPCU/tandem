@@ -1,5 +1,6 @@
 # A guest's V is remembered per host: joining the mock player once (Join a game, Continue) notes our V for it; the next time, Join a game lists that host, its V page offers that V first, and one pick joins with it and arrives beside the host
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-28 (#165)
 ensure off campaign=closed
 game_ip=$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')
 here=$(ip -4 -o route get "$game_ip" | awk '{ for (i = 1; i < NF; i++) if ($i == "src") print $(i + 1) }')

@@ -1,5 +1,6 @@
 # As a guest in the host's moment: a walk and talk is played from our own V, a cutscene and a dive are watched through the host's camera, each given back at once
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure join
 # front: the host stands 3 m in front of our V, so we share its moment.
 peer host --mode front --body male --story tools/scenarios/spectate-guest.story

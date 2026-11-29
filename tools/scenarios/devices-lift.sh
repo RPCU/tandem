@@ -1,5 +1,6 @@
 # An elevator ride together: V sends the lift to another floor with the other player aboard; they send it back
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 # Where: DEVICES_AT (a fixture or "X Y Z": a lift within 200 m; default h11-basement,
 # the lift 64 m from H11's basement, testing.md "Fixtures").
 # To look at: the other player stands in the cabin for the whole ride (no

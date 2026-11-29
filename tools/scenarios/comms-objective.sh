@@ -1,5 +1,6 @@
 # Objectives: our tracked quest objective reaches the mock player as our waypoint; its own shows here as "tandem-peer's objective" and goes when it takes it away
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 cmd teleport home
 # The save must track a quest whose objective has a quest mappin, and no
