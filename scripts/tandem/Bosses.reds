@@ -169,16 +169,19 @@ public class TandemBosses {
     }
   }
 
-  // The bosses our game runs and the proxies it shows, once a second.
+  // The bosses our game runs and the proxies it shows, once a second. A dead
+  // one we follow stays while its list keeps it (its corpse): TandemNpcs
+  // marks a death within 0.1 s, and dropped at once it was never seen dead
+  // here ("died here", the query's "dead").
   private func Scan(npcs: ref<TandemNpcs>) -> Void {
     let kept: array<ref<TandemBossBody>>;
     for known in npcs.Known() {
-      if !known.dead {
+      if !known.dead || IsDefined(this.Find(known.npc)) {
         this.Keep(known.npc, known.id, true, kept);
       }
     }
     for proxy in npcs.Proxies() {
-      if !proxy.dead && proxy.seenAt > 0.0 {
+      if proxy.seenAt > 0.0 && (!proxy.dead || IsDefined(this.Find(proxy.npc))) {
         this.Keep(proxy.npc, proxy.id, false, kept);
       }
     }
