@@ -98,7 +98,8 @@ move (chosen); fallbacks: prompt drawn x3` (a warning unless `none`; kept
   (`protocol_test.cpp`), "…reaches everyone once, late joiners too, and goes
   with it" (`progress_test.cpp`), "referee: what a game runs without is its
   own word, passed on, never back" (`referee_test.cpp`).
-- **On screen** (`Degraded.reds`): `TandemDegradedSay.Tick` every tick of a
+- **On screen** (`Degraded.reds`; its notice and the session's end core's,
+  `degraded::NoticeOf`, `EndsSession`): `TandemDegradedSay.Tick` every tick of a
   session shows what `TandemDegraded.TakeNews` queued (a state that started
   or ended, the first fallback of an id, another player's game), one
   notice at a time: entries of one kind about one game in one sentence, the

@@ -848,7 +848,8 @@ tangled with its reads and writes), 9% in thin adapters. The heaviest:
    `Takedowns.reds` 219 to 186), the phone's call to a partner
    and a link's news, the call view's time (`comms::PhoneCall`, `NewsOf`,
    `CallLapsed`; `Comms.reds` 280 to
-   268). Props
+   268), a batch of degradation news on screen (`degraded::NoticeOf`,
+   `EndsSession`; `Degraded.reds` 21 to 17). Props
    had none left worth a native: their one rule, who simulates, was
    already core's (`TandemArea.Owns`).
 2. **Golden traces** (next): short excerpts of real sessions' wires
@@ -878,7 +879,7 @@ redscript-vm (`nix/redscript-vm.nix`: jekky's interpreter, MIT, at
 bf53798, with `nix/redscript-vm.patch`) loads it (279,877 definitions,
 0.7 s), compiles `tests/scripts` over it and runs each `TandemVmTest*`
 class's static `Test*` functions, a fresh VM each (40 ms): `PASS`/`FAIL`
-lines, `ok: N passed, M failed`, exit 1 on a failure. 120 tests:
+lines, `ok: N passed, M failed`, exit 1 on a failure. 122 tests:
 `Tests.reds` (the VM's semantics, defaults, value types, the scene, its
 systems, things, input and attitudes), `Bosses.reds` (Owner, Take/Wear,
 Spots' fallback, Sample's bar and hits, the bar ended on a boss's death
@@ -922,7 +923,9 @@ retry said once per reason, a refusal or a silent minute given up, the
 host's failure once, the join code and the relay's problem once each),
 `Comms.reds` (the phone's call by the link: call, cancel, a stale request
 withdrawn, links off; linked, broken, gone while we called; the call view
-unanswered after 20 s, a refusal shown 2 s, a clock gone back), `Story.reds` (the host's story flags said
+unanswered after 20 s, a refusal shown 2 s, a clock gone back),
+`Degraded.reds` (a batch's notice by its first entry, a core feature of
+ours gone off leaving the session, a fallback or another player's not), `Story.reds` (the host's story flags said
 once each, what of the host's story is left in our game).
 Rules core holds as state over
 time (openworld's Mirror, poses' Rules::Update) answer what the test sets;

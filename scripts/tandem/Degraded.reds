@@ -42,19 +42,22 @@ public class TandemDegradedSay {
       }
       what += TandemDegradedSay.Name(entry.id);
       english += TandemDegradedSay.Name(entry.id, true);
-      if entry.core && !entry.chosen && !entry.over && !entry.fallback && entry.player == 0u {
+      if TandemDegradedRules.EndsSession(entry.core, entry.chosen, entry.over, entry.fallback, entry.player != 0u) {
         leave = entry.id;
       }
     }
-    if first.player != 0u {
+    // (degraded::NoticeOf: 0 another player's, 1 theirs back, 2 ours back,
+    // 3 a fallback, 4 a switch chosen, 5 off.)
+    let notice = TandemDegradedRules.NoticeOf(first.player != 0u, first.over, first.fallback, first.chosen);
+    if notice <= 1 {
       let who = TandemCoop.NameOf(first.player);
-      let key = first.over ? "Degraded-OtherBack" : "Degraded-Other";
+      let key = notice == 1 ? "Degraded-OtherBack" : "Degraded-Other";
       TandemText.Say(game, SimpleMessageType.Negative, 10.0, key, TandemText.F(key, who, what), TandemText.FE(true, key, who, english));
-    } else if first.over {
+    } else if notice == 2 {
       TandemText.Say(game, SimpleMessageType.Neutral, 6.0, "Degraded-Back", TandemText.F("Degraded-Back", what), TandemText.FE(true, "Degraded-Back", english));
-    } else if first.fallback {
+    } else if notice == 3 {
       TandemText.Say(game, SimpleMessageType.Negative, 10.0, "Degraded-Fallback", TandemText.F("Degraded-Fallback", what), TandemText.FE(true, "Degraded-Fallback", english));
-    } else if first.chosen {
+    } else if notice == 4 {
       TandemText.Say(game, SimpleMessageType.Neutral, 8.0, "Degraded-Chosen", TandemText.F("Degraded-Chosen", what), TandemText.FE(true, "Degraded-Chosen", english));
     } else {
       TandemText.Say(game, SimpleMessageType.Negative, 12.0, "Degraded-Off", TandemText.F("Degraded-Off", what), TandemText.FE(true, "Degraded-Off", english));

@@ -125,7 +125,27 @@ struct TandemDegraded : Red::IScriptable {
   RTTI_IMPL_TYPEINFO(TandemDegraded);
   RTTI_IMPL_ALLOCATOR();
 };
+
+// What a batch of news says on screen (tandem/degraded.hpp, its doctests in
+// tests/degraded_rules_test.cpp; Degraded.reds): `TandemDegradedRules`. Pure.
+struct TandemDegradedRules : Red::IScriptable {
+  // 0 Other, 1 OtherBack, 2 Back, 3 Fallback, 4 Chosen, 5 Off.
+  static std::int32_t NoticeOf(bool other, bool over, bool fallback, bool chosen) {
+    return static_cast<std::int32_t>(degraded::NoticeOf(other, over, fallback, chosen));
+  }
+  static bool EndsSession(bool core, bool chosen, bool over, bool fallback, bool other) {
+    return degraded::EndsSession(core, chosen, over, fallback, other);
+  }
+
+  RTTI_IMPL_TYPEINFO(TandemDegradedRules);
+  RTTI_IMPL_ALLOCATOR();
+};
 } // namespace tandem::plugin
+
+RTTI_DEFINE_CLASS(tandem::plugin::TandemDegradedRules, "TandemDegradedRules", {
+  RTTI_METHOD(NoticeOf);
+  RTTI_METHOD(EndsSession);
+});
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemDegradedEntry, "TandemDegradedEntry", {
   RTTI_PROPERTY(player);
