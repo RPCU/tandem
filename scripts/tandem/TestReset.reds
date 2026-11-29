@@ -52,6 +52,11 @@ public class TandemTestReset {
     this.m_tries = 0;
     ArrayClear(this.m_left);
     TandemNative.Log("test reset: start");
+    // No session running on a choice made in game (the trip home ends a
+    // join, solo since): tandem.ini's role again, as a new start has it.
+    if !TandemNative.IsStarted() {
+      TandemNative.ResetChoice();
+    }
     this.Clear(now);
   }
 

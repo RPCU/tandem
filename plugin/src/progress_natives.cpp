@@ -326,6 +326,17 @@ struct TandemProgress : Red::IScriptable {
       else
         log::Warn("home: our V's record could not be written beside tandem.ini");
     }
+    // Home: the host's world is gone, and so is the join. A guest whose
+    // join tried again every 5 s held its own story at each failed try and
+    // its save behind it; at home it plays solo until a session is chosen
+    // again (the co-op menu; a tandem.ini join at the next start).
+    if (home && action == progress::LeaveAction::Load) {
+      auto &runtime = Runtime::Get();
+      if (runtime.Choice().role == Config::Role::Join) {
+        runtime.Choose({.role = Config::Role::Off, .fromMenu = true});
+        log::Info("home: the join is over with the host's world: solo until a session is chosen");
+      }
+    }
     if (leave.Step() != before)
       log::Info("save: leave {} -> {} ({}{}{})", progress::NameOf(before),
                 progress::NameOf(leave.Step()), progress::NameOf(leave.Mode()),
