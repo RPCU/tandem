@@ -153,6 +153,11 @@ def main() -> int:
                     print(f"{where}: no script takes the command '{word}' (cmd {' '.join(words[1:3])})", file=sys.stderr)
                     problems += 1
             problems += check_queries(where, line, queries, assigned, globals_)
+            # An unquoted ~ is the shell's home folder, no operator
+            # (devices-billboard: "no operator '/home/…'", 2026-11-29).
+            if first in ("expect_value", "expect_changed") and len(words) > 2 and words[2] == "~":
+                print(f"{where}: {first}'s ~ unquoted is the home folder: write '~'", file=sys.stderr)
+                problems += 1
             if re.fullmatch(r"[a-z_][a-z0-9_]*", first) and "=" not in first:
                 if first not in helpers and first not in own and first not in SHELL and not line.lstrip().startswith(first + "="):
                     print(f"{where}: '{first}' is no helper of tools/scenario.sh", file=sys.stderr)
