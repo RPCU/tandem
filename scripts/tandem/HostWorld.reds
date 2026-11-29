@@ -62,6 +62,11 @@ public class TandemHostWorld {
     this.m_entry = 0;
     this.m_said = false;
     this.m_on = false;
+    // tandem.ini's choice, said from the start: a game started again after a
+    // crash in a session has it too (hostworld-crash-facts).
+    if TandemWorldOverlay.Enabled() && !TandemWorldOverlay.EntriesOn() {
+      TandemDegraded.Chosen("host entries", "tandem.ini host_entries = off");
+    }
   }
 
   public func Record() -> ref<TandemVRecord> {
@@ -349,9 +354,6 @@ public class TandemHostWorld {
     if !this.m_on {
       this.m_on = true;
       TandemNative.Log(s"host world: the host's world applies here now (its facts\(entriesOn ? " and story entries" : "; its story entries not, tandem.ini host_entries = off"))");
-      if !entriesOn {
-        TandemDegraded.Chosen("host entries", "tandem.ini host_entries = off");
-      }
     }
     let quests = GameInstance.GetQuestsSystem(this.m_game);
     let facts = TandemWorldOverlay.FactCount();
