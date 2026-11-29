@@ -28,6 +28,9 @@ native func TandemVmTag(entity: ref<Entity>, tag: CName) -> Void
 // (IsActorInWorkspot); and what they keep ("teleports": Teleport's count).
 native func TandemVmSetNative(obj: ref<IScriptable>, key: String, value: Variant) -> Void
 native func TandemVmNative(obj: ref<IScriptable>, key: String) -> Variant
+// An input action as a listener gets it (ListenerAction.GetName, GetType,
+// GetValue, IsAction, IsButtonJustPressed/Released).
+native func TandemVmAction(name: CName, type: gameinputActionType, value: Float) -> ListenerAction
 
 // The scene: its systems, then entities placed in it.
 public abstract class VmScene {

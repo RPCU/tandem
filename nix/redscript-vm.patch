@@ -1798,10 +1798,10 @@ index 7d0abb3..859425b 100644
  }
 diff --git a/shell/src/stubs.rs b/shell/src/stubs.rs
 new file mode 100644
-index 0000000..df4c927
+index 0000000..d7932f9
 --- /dev/null
 +++ b/shell/src/stubs.rs
-@@ -0,0 +1,180 @@
+@@ -0,0 +1,194 @@
 +// Natives the tests and tandem's code need, stubbed in Rust.
 +use std::cell::RefCell;
 +use std::collections::HashMap;
@@ -1921,6 +1921,20 @@ index 0000000..df4c927
 +                .map_or(0, |id| x.id_hash(&id));
 +            st.world_mut(mc).remove(hash);
 +            None
++        }),
++    );
++    // TandemVmAction(name: CName, type: gameinputActionType, value: Float) ->
++    // ListenerAction: an input action as a listener gets it.
++    meta.register_raw_native(
++        "TandemVmAction",
++        raw(|mc, st, _| {
++            use redscript_vm::things::{ACTION_NAME, ACTION_TYPE, ACTION_VALUE};
++            let a = args(st, mc, 3);
++            let mut map = redscript_vm::index_map::IndexMap::new();
++            map.put(redscript::bundle::PoolIndex::<()>::new(ACTION_NAME), a[0].unpinned().clone());
++            map.put(redscript::bundle::PoolIndex::<()>::new(ACTION_TYPE), a[1].unpinned().clone());
++            map.put(redscript::bundle::PoolIndex::<()>::new(ACTION_VALUE), a[2].unpinned().clone());
++            Some(Value::BoxedStruct(Gc::new(mc, RefLock::new(map))))
 +        }),
 +    );
 +    // TandemVmSetTime(seconds: Float): what GetEngineTime/GetSimTime answer.
@@ -2566,7 +2580,7 @@ index a0ff5dd..c91d54d 100644
  macro_rules! args {
      ( $( $exprs:expr ),* ) => {
 diff --git a/vm/src/lib.rs b/vm/src/lib.rs
-index de290ec..1088d52 100644
+index de290ec..6484710 100644
 --- a/vm/src/lib.rs
 +++ b/vm/src/lib.rs
 @@ -1,6 +1,5 @@
@@ -2576,7 +2590,13 @@ index de290ec..1088d52 100644
  
  use error::{RuntimeError, RuntimeResult};
  use gc_arena::lock::{GcRefLock, RefLock};
-@@ -22,10 +21,21 @@ pub mod interop;
+@@ -17,15 +16,26 @@ use crate::value::{Instance, Obj, StringType};
+ 
+ mod array;
+ pub mod error;
+-mod index_map;
++pub mod index_map;
+ pub mod interop;
  pub mod metadata;
  pub mod native;
  pub mod value;
@@ -4122,10 +4142,10 @@ index 28913f4..1c1702e 100644
  }
 diff --git a/vm/src/things.rs b/vm/src/things.rs
 new file mode 100644
-index 0000000..c33bd41
+index 0000000..d55682d
 --- /dev/null
 +++ b/vm/src/things.rs
-@@ -0,0 +1,244 @@
+@@ -0,0 +1,384 @@
 +// The next of the game's natives our scripts call, over the scene:
 +// - TransactionSystem: each object's inventory, gameItemData objects by
 +//   ItemID with their quantity (GiveItem adds, RemoveItem takes); an item
@@ -4324,7 +4344,147 @@ index 0000000..c33bd41
 +        meta.register_raw_native(name, raw(|mc, st, _| { args(st, mc, 2); None }));
 +    }
 +
++    register_more(meta);
 +    register_ink(meta);
++}
++
++/// An enum member's value by name (0 when unknown).
++fn enum_value(pool: &ConstantPool, enum_name: &str, member: &str) -> i64 {
++    for (_, def) in pool.roots() {
++        if let AnyDefinition::Enum(e) = &def.value {
++            if pool.names.get(def.name).is_ok_and(|n| &*n == enum_name) {
++                return e
++                    .members
++                    .iter()
++                    .find(|m| pool.def_name(**m).is_ok_and(|n| &*n == member))
++                    .and_then(|m| pool.enum_value(*m).ok())
++                    .unwrap_or(0);
++            }
++        }
++    }
++    0
++}
++
++// Keys of a ListenerAction (a struct with no script fields): its name, type
++// and value, in entries of its own (TandemVmAction makes one).
++pub const ACTION_NAME: u32 = u32::MAX - 1;
++pub const ACTION_TYPE: u32 = u32::MAX - 2;
++pub const ACTION_VALUE: u32 = u32::MAX - 3;
++
++fn action_part<'gc>(action: &Value<'gc>, key: u32) -> Option<Value<'gc>> {
++    match &*action.unpinned() {
++        Value::BoxedStruct(s) => s.borrow().get(redscript::bundle::PoolIndex::<()>::new(key)).cloned(),
++        _ => None,
++    }
++}
++
++#[rustfmt::skip]
++fn register_more(meta: &mut Metadata<'_>) {
++    let pool = meta.pool();
++    let neutral = enum_value(pool, "EAIAttitude", "AIA_Neutral");
++    let pressed = enum_value(pool, "gameinputActionType", "BUTTON_PRESSED");
++    let released = enum_value(pool, "gameinputActionType", "BUTTON_RELEASED");
++
++    // Input actions.
++    meta.register_raw_native("ListenerAction.GetName", raw(|mc, st, _| {
++        let a = st.pop(mc).unwrap();
++        Some(action_part(&a, ACTION_NAME).unwrap_or_else(|| Name("None".into()).into_vm(mc)))
++    }));
++    meta.register_raw_native("ListenerAction.GetType", raw(|mc, st, _| {
++        let a = st.pop(mc).unwrap();
++        Some(action_part(&a, ACTION_TYPE).unwrap_or(Value::EnumVal(0)))
++    }));
++    meta.register_raw_native("ListenerAction.GetValue", raw(|mc, st, _| {
++        let a = st.pop(mc).unwrap();
++        Some(action_part(&a, ACTION_VALUE).unwrap_or(Value::F32(0.0)))
++    }));
++    meta.register_raw_native("ListenerAction.IsAction", raw(|mc, st, pool| {
++        let args = args(st, mc, 2);
++        let name = action_part(&args[0], ACTION_NAME).and_then(|n| n.text(pool));
++        Some(Value::Bool(name.is_some() && name == args[1].text(pool)))
++    }));
++    for (name, want) in [("ListenerAction.IsButtonJustPressed", pressed), ("ListenerAction.IsButtonJustReleased", released)] {
++        meta.register_raw_native(name, raw(move |mc, st, _| {
++            let a = st.pop(mc).unwrap();
++            Some(Value::Bool(matches!(action_part(&a, ACTION_TYPE), Some(Value::EnumVal(t)) if t == want)))
++        }));
++    }
++
++    // Attitudes: group to group ("attitude:A:B"), neutral until set.
++    meta.register_raw_native("AttitudeSystem.SetAttitudeRelation", raw(|mc, st, pool| {
++        let a = args(st, mc, 3);
++        let (x, y) = (a[0].text(pool).unwrap_or_default(), a[1].text(pool).unwrap_or_default());
++        let mut world = st.world_mut(mc);
++        world.set(&format!("attitude:{x}:{y}"), a[2].unpinned().clone());
++        world.set(&format!("attitude:{y}:{x}"), a[2].unpinned().clone());
++        None
++    }));
++    meta.register_raw_native("AttitudeSystem.GetAttitudeRelation", raw(move |mc, st, pool| {
++        let a = args(st, mc, 2);
++        let key = format!("attitude:{}:{}", a[0].text(pool).unwrap_or_default(), a[1].text(pool).unwrap_or_default());
++        let v = st.world().get(&key);
++        Some(if matches!(v, Value::EnumVal(_)) { v } else { Value::EnumVal(neutral) })
++    }));
++    meta.register_raw_native("AttitudeAgent.GetAttitudeTowards", raw(move |mc, st, pool| {
++        let other = obj_of(&st.pop(mc).unwrap());
++        let group = |o: &Obj<'_>| native_of(o, "group").and_then(|g| g.text(pool)).unwrap_or_else(|| "None".into());
++        let key = format!("attitude:{}:{}", group(&st.this()), group(&other));
++        let v = st.world().get(&key);
++        Some(if matches!(v, Value::EnumVal(_)) { v } else { Value::EnumVal(neutral) })
++    }));
++    meta.register_raw_native("AttitudeAgent.SetAttitudeTowards", raw(|mc, st, pool| {
++        let a = args(st, mc, 2);
++        let other = obj_of(&a[0]);
++        let group = |o: &Obj<'_>| native_of(o, "group").and_then(|g| g.text(pool)).unwrap_or_else(|| "None".into());
++        let key = format!("attitude:{}:{}", group(&st.this()), group(&other));
++        st.world_mut(mc).set(&key, a[1].unpinned().clone());
++        None
++    }));
++
++    // Journal entries' ids, states and parents; persistent states' ids; a
++    // mappin's place.
++    meta.register_raw_native("JournalEntry.GetId", raw(|mc, st, _| Some(this_native(st, "id").unwrap_or_else(|| String::new().into_vm(mc)))));
++    meta.register_raw_native("JournalManager.GetEntryState", raw(|mc, st, _| {
++        let entry = obj_of(&st.pop(mc).unwrap());
++        Some(native_of(&entry, "state").unwrap_or(Value::EnumVal(0)))
++    }));
++    meta.register_raw_native("JournalManager.GetParentEntry", raw(|mc, st, _| {
++        let entry = obj_of(&st.pop(mc).unwrap());
++        Some(native_of(&entry, "parent").unwrap_or(Value::Obj(Obj::Null)))
++    }));
++    let persistent = Layout::of(meta, "PersistentID");
++    meta.register_raw_native("PersistentState.GetID", raw(move |mc, st, _| Some(this_native(st, "id").unwrap_or_else(|| persistent.make(mc, vec![])))));
++    let v4 = Layout::of(meta, "Vector4");
++    meta.register_raw_native("IMappin.GetWorldPosition", raw(move |mc, st, _| {
++        Some(this_native(st, "position").unwrap_or_else(|| v4.make(mc, vec![Value::F32(0.0), Value::F32(0.0), Value::F32(0.0), Value::F32(1.0)])))
++    }));
++
++    // Time dilation by reason: kept ("dilation:<reason>"); the active one
++    // the last set (1 none).
++    let n = meta.resolve_functions("TimeSystem.SetTimeDilation").first().and_then(|f| meta.pool().function(*f).ok()).map_or(0, |f| f.parameters.len());
++    meta.register_raw_native("TimeSystem.SetTimeDilation", raw(move |mc, st, pool| {
++        let a = args(st, mc, n);
++        let reason = a[0].text(pool).unwrap_or_default();
++        let mut world = st.world_mut(mc);
++        world.set(&format!("dilation:{reason}"), a[1].unpinned().clone());
++        world.set("dilation", a[1].unpinned().clone());
++        None
++    }));
++    let n = meta.resolve_functions("TimeSystem.UnsetTimeDilation").first().and_then(|f| meta.pool().function(*f).ok()).map_or(0, |f| f.parameters.len());
++    meta.register_raw_native("TimeSystem.UnsetTimeDilation", raw(move |mc, st, pool| {
++        let a = args(st, mc, n);
++        let reason = a[0].text(pool).unwrap_or_default();
++        let mut world = st.world_mut(mc);
++        world.set(&format!("dilation:{reason}"), Value::Obj(Obj::Null));
++        world.set("dilation", Value::F32(1.0));
++        None
++    }));
++    let n = meta.resolve_functions("TimeSystem.GetActiveTimeDilation").first().and_then(|f| meta.pool().function(*f).ok()).map_or(0, |f| f.parameters.len());
++    meta.register_raw_native("TimeSystem.GetActiveTimeDilation", raw(move |mc, st, _| {
++        args(st, mc, n);
++        let v = st.world().get("dilation");
++        Some(if matches!(v, Value::F32(_)) { v } else { Value::F32(1.0) })
++    }));
 +}
 +
 +// Every ink class's native Set<X>/Get<X>/Is<X> not given a body above.
