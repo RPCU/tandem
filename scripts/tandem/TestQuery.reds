@@ -98,6 +98,20 @@
 //                         or script alone; apart: Q alone (none: ours
 //                         placed it). none: no such player
 public class TandemTestQuery {
+  // The session's players other than ours, "ID NAME" each (", " between),
+  // "none" alone or out of a session: tools/scenario.sh asks it before a
+  // scenario (no foreign player in its session).
+  public static func OtherPlayers() -> String {
+    let players = TandemNative.SessionPlayers();
+    let value = "";
+    for player in players {
+      if !player.you {
+        value += s"\(StrLen(value) > 0 ? ", " : "")\(player.id) \(player.name)";
+      }
+    }
+    return StrLen(value) > 0 ? value : "none";
+  }
+
   public static func Run(game: GameInstance, system: ref<TandemSystem>, command: String) -> Void {
     // "parity [M]" comes this way too: a command of its own (Parity.reds),
     // kept out of RunCommand, which must not grow (AGENTS.md).
@@ -278,6 +292,8 @@ public class TandemTestQuery {
       // Bosses.reds: bar, effects, spots, target, targets, phase, hits, health, state.
       let npcs = system.Npcs();
       value = IsDefined(npcs) ? npcs.Bosses().Query(arg) : "none";
+    } else if Equals(what, "players") {
+      value = TandemTestQuery.OtherPlayers();
     } else if Equals(what, "upload") {
       let pools = GameInstance.GetStatPoolsSystem(game);
       if IsDefined(player) && pools.IsStatPoolAdded(Cast<StatsObjectID>(player.GetEntityID()), gamedataStatPoolType.QuickHackUpload) {
@@ -287,7 +303,7 @@ public class TandemTestQuery {
       value = "unknown";
     }
     if Equals(value, "unknown") {
-      TandemNative.Log(s"test query: unknown: \(asked) (health [points], health low, item RECORD, money, fact NAME, journal PATH, position, mounted [player N | puppet], held [player N | puppet], npc ID health, threat puppet, device KIND attitude|puppet|target|alarm|mark, car marks, paint [puppet], attitude group NAME | npc ID|fresh|nearest | fresh, wanted, upload, prompt [player N | npc N], nameplate [path|apart] [player N], prop HEX, boss bar|effects|spots|target|targets|phase|hits|health|state)");
+      TandemNative.Log(s"test query: unknown: \(asked) (health [points], health low, item RECORD, money, fact NAME, journal PATH, position, mounted [player N | puppet], held [player N | puppet], npc ID health, threat puppet, device KIND attitude|puppet|target|alarm|mark, car marks, paint [puppet], attitude group NAME | npc ID|fresh|nearest | fresh, wanted, players, upload, prompt [player N | npc N], nameplate [path|apart] [player N], prop HEX, boss bar|effects|spots|target|targets|phase|hits|health|state)");
       return;
     }
     TandemNative.Log(s"test query: \(asked) = \(value)");
