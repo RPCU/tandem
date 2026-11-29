@@ -30,8 +30,8 @@ public native class TandemBossRules extends IScriptable {
   public static native func SpotCredit(by: Uint32, now: Float, at: Float) -> Bool
   // Both in a workspot this near: a paired animation (m).
   public static native func PairedWithin() -> Float
-  // Its phase from its effects' names (0: none).
-  public static native func PhaseOf(names: array<String>) -> Int32
+  // Its phase from its effects (AdamSmasher.Phase2...; 0: none).
+  public static native func PhaseOf(effects: array<TweakDBID>) -> Int32
   // What the bosses' own AI asks of the player, asked of a remote V.
   public static native func InSmasherView(angleDegrees: Float) -> Bool
   public static native func CerberusDetects(detection: Float) -> Bool

@@ -730,8 +730,9 @@ public class TandemNpcAnims {
         // A crowd prop the engine takes from the hand with no slot event (a
         // protester's board or stone, dropped as the crowd panics: npc 379,
         // 2026-11-22) is the poll's by design, not a fallback; a weapon or a
-        // state the events missed is.
-        let prop = missed == 8 && StrBeginsWith(TDBID.ToStringDEBUG(sent.anim.weapon), "Items.crowd_");
+        // state the events missed is. Told by the NPC's crowd record, not
+        // the item's name (Items.crowd_*: empty without another mod).
+        let prop = missed == 8 && npc.IsCrowd();
         // A workspot is the poll's by design too: entering one has no event,
         // and leaving one by an interruption (a fight, a door) raises none
         // (devices-door, 2026-11-22: npc 7's workspot -> 0).

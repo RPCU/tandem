@@ -119,22 +119,9 @@ public class TandemSpectate {
     if !TandemRestrictions.IsRestriction(record) || TandemRestrictions.IsShared(record) {
       return false;
     }
-    if record.GameplayTagsContains(n"FistFight") || record.GameplayTagsContains(n"ShootingRangeCompetition") {
-      return false;
-    }
-    let name = TDBID.ToStringDEBUG(record.GetID());
-    let own = [
-      "BodyCarrying", "PhoneCall", "Braindance", "FastForward", "FocusModeLocomotion", "DriverCombat",
-      "VehicleCombat", "SecurityLocker", "FistFight", "ShootingRange", "BlockAllHubMenu", "BlockAllMenu",
-      "BlockFastTravel", "InfiniteAmmo"
-    ];
-    for part in own {
-      if StrContains(name, part) {
-        return false;
-      }
-    }
-    return !record.GameplayTagsContains(n"CameraAnimation") && (StrContains(name, "NoMovement")
-      || StrContains(name, "NoCameraControl") || StrContains(name, "ForceCrouch"));
+    // A hold on the body or camera, none of its activities (records::KindsOf).
+    let kinds = TandemRestrictions.Kinds(record);
+    return (kinds & 2) == 0 && !record.GameplayTagsContains(n"CameraAnimation") && (kinds & 1) != 0;
   }
 
   // The quest's camera animation holds the V's view (the CameraAnimation

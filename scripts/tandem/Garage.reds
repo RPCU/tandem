@@ -46,6 +46,22 @@ public class TandemGarage {
     return out;
   }
 
+  // The garage's id of one of our cars: its record and the name the garage
+  // keeps for it (PlayerVehicle.name; GarageVehicleID.Resolve takes the
+  // record's name, which only another mod gives; [2.5-untested]). Not in
+  // our garage: the record alone.
+  public static func IdOf(game: GameInstance, record: TweakDBID) -> GarageVehicleID {
+    let id = Cast<GarageVehicleID>(record);
+    let vehicles: array<PlayerVehicle>;
+    GameInstance.GetVehicleSystem(game).GetPlayerVehicles(vehicles);
+    for vehicle in vehicles {
+      if vehicle.recordID == record {
+        id.name = vehicle.name;
+      }
+    }
+    return id;
+  }
+
   // Our V bought a vehicle (the autofixer's purchase, wrapped below).
   public func Bought() -> Void {
     this.m_boughtAt = this.m_now;
@@ -181,10 +197,10 @@ public class TandemGarage {
       // is called: a summon after it is a real one (garage-summon-host).
       let car = TandemSummons.OurCar(this.m_game);
       if IsDefined(car) {
-        // The garage's id as the game resolves it from the record's name
-        // (a bare cast left the name empty: the car stayed, 2026-11-28).
+        // The garage's id with the name the garage keeps (a bare cast left
+        // the name empty: the car stayed, 2026-11-28).
         let name = TDBID.ToStringDEBUG(car.GetRecordID());
-        let id = GarageVehicleID.Resolve(name);
+        let id = TandemGarage.IdOf(this.m_game, car.GetRecordID());
         system.DespawnPlayerVehicle(id);
         TandemNative.Log(s"garage: our \(name) sent away (id \(NameToString(id.name)), \(TDBID.ToStringDEBUG(id.recordID))); out after: \(IsDefined(TandemSummons.OurCar(this.m_game)))");
         let check = new TandemDismissCheck();

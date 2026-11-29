@@ -815,15 +815,15 @@ public class TandemBosses {
 
   // Its phase as the bosses' components mark it (their PhaseN effects).
   public static func Phase(npc: ref<GameObject>) -> Int32 {
-    let names: array<String>;
+    let ids: array<TweakDBID>;
     let applied = StatusEffectHelper.GetAppliedEffects(npc);
     for effect in applied {
       let record = effect.GetRecord();
       if IsDefined(record) {
-        ArrayPush(names, TDBID.ToStringDEBUG(record.GetID()));
+        ArrayPush(ids, record.GetID());
       }
     }
-    return TandemBossRules.PhaseOf(names);
+    return TandemBossRules.PhaseOf(ids);
   }
 
   // The game's boss bar is up on our HUD (its module's root, as

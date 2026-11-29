@@ -1,5 +1,7 @@
 #include "tandem/bosses.hpp"
 
+#include "tandem/records.hpp"
+
 #include <algorithm>
 #include <cmath>
 
@@ -115,16 +117,10 @@ std::uint32_t MainTarget(std::span<const std::uint32_t> players, std::span<const
 
 bool SpotCredit(std::uint32_t by, float now, float at) { return by != 0 && now - at < kSpotCredit; }
 
-std::int32_t PhaseOf(std::span<const std::string_view> effectNames) {
+std::int32_t PhaseOf(std::span<const std::uint64_t> effects) {
   std::int32_t phase = 0;
-  for (const auto name : effectNames) {
-    if (name.ends_with(".Phase3"))
-      phase = std::max(phase, 3);
-    else if (name.ends_with(".Phase2"))
-      phase = std::max(phase, 2);
-    else if (name.ends_with(".Phase1"))
-      phase = std::max(phase, 1);
-  }
+  for (const auto id : effects)
+    phase = std::max(phase, records::PhaseOf(id));
   return phase;
 }
 

@@ -116,13 +116,10 @@ struct TandemBossRules : Red::IScriptable {
   // Both in a workspot this near: a paired animation (bosses::kPairedWithin).
   static float PairedWithin() { return bosses::kPairedWithin; }
 
-  // Its phase from its effects' names (bosses::PhaseOf).
-  static std::int32_t PhaseOf(Red::DynArray<Red::CString> names) {
-    std::vector<std::string_view> list;
-    list.reserve(names.size());
-    for (const auto &name : names)
-      list.emplace_back(name.c_str());
-    return bosses::PhaseOf(list);
+  // Its phase from its effects (bosses::PhaseOf).
+  static std::int32_t PhaseOf(Red::DynArray<Red::TweakDBID> effects) {
+    const auto ids = Keys(effects);
+    return bosses::PhaseOf(ids);
   }
 
   // What the bosses' own AI asks of the player, asked of a remote V.

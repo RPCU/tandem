@@ -3,6 +3,7 @@
 // a proxy wears them, its weak spots, the boss bar, whom it fought.
 
 #include "tandem/bosses.hpp"
+#include "tandem/records.hpp"
 
 #include <doctest/doctest.h>
 
@@ -155,12 +156,14 @@ TEST_CASE("bosses: whom it fought most, and who broke a weak spot") {
 }
 
 TEST_CASE("bosses: a boss's phase is its highest PhaseN effect") {
-  using namespace std::string_view_literals;
-  CHECK(bosses::PhaseOf(std::array{"BaseStatusEffect.Invulnerable"sv}) == 0);
-  CHECK(bosses::PhaseOf(std::array{"AdamSmasher.Phase1"sv}) == 1);
-  CHECK(bosses::PhaseOf(std::array{"AdamSmasher.Phase3"sv, "AdamSmasher.Phase2"sv}) == 3);
-  CHECK(bosses::PhaseOf(std::array{"Oda.Phase2"sv, "Oda.Phase2Stealth"sv}) == 2);
-  CHECK(bosses::PhaseOf({}) == 0);
+  using records::Id;
+  CHECK(bosses::PhaseOf(std::array{Id("BaseStatusEffect.Invulnerable")}) == 0);
+  CHECK(bosses::PhaseOf(std::array{Id("AdamSmasher.Phase1")}) == 1);
+  CHECK(bosses::PhaseOf(std::array{Id("AdamSmasher.Phase3"), Id("AdamSmasher.Phase2")}) == 3);
+  CHECK(bosses::PhaseOf(std::array{Id("Chimera.Phase2"), Id("Chimera.ChimeraForcePhase3")}) == 2);
+  // An id as the game holds it: the TweakDB's offset above its name's hash.
+  CHECK(bosses::PhaseOf(std::array{Id("Royce.Phase2") | (std::uint64_t{0x123} << 40)}) == 2);
+  CHECK(bosses::PhaseOf(std::span<const std::uint64_t>{}) == 0);
 }
 
 TEST_CASE("bosses: what the bosses' own AI asks of the player, asked of a remote V") {

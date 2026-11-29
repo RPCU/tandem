@@ -76,6 +76,7 @@ add_library(tandem_core STATIC
   src/comms.cpp
   src/comms_rules.cpp
   src/names.cpp
+  src/records.cpp
   src/vendors.cpp
   src/ledger.cpp
   src/twins.cpp

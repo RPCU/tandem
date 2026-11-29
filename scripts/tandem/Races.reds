@@ -691,7 +691,8 @@ public class TandemRaces {
     for racer in order {
       if TandemRaceRules.PaysJoiner(racer.who, this.m_you, racer.finished, racer.place, firstNpc) {
         for reward in this.m_rewards {
-          let key = s"\(racer.who):\(TDBID.ToStringDEBUG(reward))";
+          // By the reward's id: its name is empty on a clean install.
+          let key = s"\(racer.who):\(TDBID.ToNumber(reward))";
           if !ArrayContains(this.m_paid, key) {
             ArrayPush(this.m_paid, key);
             TandemNative.Log(s"races: reward \(TDBID.ToStringDEBUG(reward)) to player \(racer.who) (place \(racer.place))");

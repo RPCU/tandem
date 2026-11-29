@@ -1427,10 +1427,11 @@ public class TandemStorySystem extends ScriptableSystem {
       return;
     }
     let found = "";
+    let none: array<CName>;
     for npc in player.GetNPCsAroundObject(60.0) {
-      let name = TDBID.ToStringDEBUG(npc.GetRecordID());
-      if StrContains(name, "Silverhand") || StrContains(name, "ongbird") {
-        found += s" \(name)";
+      // Johnny by his record (records::KindsOf: a name only another mod gives).
+      if (TandemRecords.Kinds(npc.GetRecordID(), none) & 64) != 0 {
+        found += s" \(TDBID.ToStringDEBUG(npc.GetRecordID()))";
       }
     }
     if NotEquals(found, this.m_companions) {
@@ -1445,18 +1446,10 @@ public class TandemStorySystem extends ScriptableSystem {
 
   // Status effects of the host's V that are the story's look and feel, not
   // its rules: Johnny's relic glitches (the JohnnySickness tag,
-  // final.reds:44352), Songbird's and other glitch effects (by record name).
+  // final.reds:44352), Songbird's Blackwall effects (records::KindsOf, by
+  // id and tags).
   public static func IsStoryEffect(record: wref<StatusEffect_Record>) -> Bool {
-    if !IsDefined(record) {
-      return false;
-    }
-    let tags = record.GameplayTags();
-    if ArrayContains(tags, n"JohnnySickness") {
-      return true;
-    }
-    let name = TDBID.ToStringDEBUG(record.GetID());
-    return StrContains(name, "Johnny") || StrContains(name, "SoMi") || StrContains(name, "Songbird")
-      || StrContains(name, "Glitch");
+    return (TandemRestrictions.Kinds(record) & 16) != 0;
   }
 
   // Host: a story effect came onto our V or went (PlayerPuppet wraps below).
