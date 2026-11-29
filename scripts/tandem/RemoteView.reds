@@ -24,7 +24,8 @@
 //   device held is registered (held device unshared).
 //
 // tools/game.sh cmd remote (ours, and the others') | remote camera (our V
-// takes the nearest camera, as its control gives it) | remote turret |
+// takes the nearest camera, as its control gives it) | remote turret (the
+// nearest turret not the police's) |
 // remote nest (a sniper nest) | remote car (the take control quickhack's
 // own event on the nearest vehicle) | remote own (our summoned car) | remote push SPEED (our remote car pushed ahead, m/s) | remote
 // off (back to our V).
@@ -299,8 +300,12 @@ public class TandemRemoteView {
       }
       TandemNative.Log(s"remote: ours \(line); others:\(StrLen(others) > 0 ? others : " none"); takeovers refused \(this.m_refusals)");
     } else if Equals(verb, "camera") || Equals(verb, "turret") || Equals(verb, "nest") {
+      // A turret is one the session follows (Devices.reds kind "sentry", as
+      // the scenarios' "device near sentry" names it), not the police's at a
+      // street corner, which may stand nearer and has no copy that turns.
+      let kind = Equals(verb, "turret") ? "sentry" : verb;
       let devices = TandemDevices.Get(game);
-      let device = IsDefined(devices) ? devices.NearestOf(verb, 60.0) : null;
+      let device = IsDefined(devices) ? devices.NearestOf(kind, 60.0) : null;
       if !IsDefined(device) {
         TandemNative.Log(s"remote: no \(verb) within 60 m");
         return;

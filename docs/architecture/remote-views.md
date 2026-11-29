@@ -135,7 +135,7 @@ their activities. Script only: the game's reads, the log and HUD words
 - Core: `tests/devices_test.cpp` (a held device no id names, by its place).
 - The mock player: `--activity remote` (a camera's view 20 m off its V).
 - In game: `tools/game.sh cmd remote` (ours and the others'), `remote
-camera`, `remote turret`, `remote car`, `remote own` (our summoned car), `remote push SPEED`, `remote
+camera`, `remote turret` (a sentry, not the police's), `remote car`, `remote own` (our summoned car), `remote push SPEED`, `remote
 off`; queries `remote [player N]`, `traffic ID position`.
 - Scenarios on two games (`TANDEM_PARTNER`), in this order:
   `pair-remote-camera` (a camera's takeover while scanning),
