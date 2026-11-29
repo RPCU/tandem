@@ -167,7 +167,10 @@ of the boss's own machinery from that word.
   (`WearReady`: within 0.015 of the word's health, or 0.5 s on), each weak
   spot (`SpotFor`: broken, lowered past half a point, kept), the bar
   (`BarWanted`: fighting within 100 m, hostile, not hidden; `BarFor`: ask
-  it, keep it or end it, also for a boss dead or gone), our V hurt
+  it, keep it or end it, also for a boss dead or gone; kept, it is asked
+  again when the game took it down, `KeepBar`: vanilla's bar goes when the
+  boss leaves our V's threats, a boss fighting the other V, 2026-11-29),
+  our V hurt
   near the nearest fight (`Hurt`, `NearestFighting`: within 60 m), whom it
   fought most (`MainTarget`), the weak spot's credit (`SpotCredit`: 10 s),
   the phase (`PhaseOf`), the paired grab's 3 m, Smasher's 30° view,

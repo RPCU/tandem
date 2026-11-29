@@ -534,7 +534,25 @@ public class TandemBosses {
   private func Bar(body: ref<TandemBossBody>, npc: ref<NPCPuppet>, player: ref<PlayerPuppet>, fighting: Bool, distance: Float) -> Void {
     let hostile = Equals(GameObject.GetAttitudeBetween(npc, player), EAIAttitude.AIA_Hostile);
     let hidden = StatusEffectSystem.ObjectHasStatusEffect(npc, t"Chimera.HideBossHealthBar");
-    this.Notify(body, npc, player, TandemBossRules.BarFor(body.barSaid, true, fighting, distance, hostile, hidden), "out of the fight");
+    let word = TandemBossRules.BarFor(body.barSaid, true, fighting, distance, hostile, hidden);
+    this.Notify(body, npc, player, word, "out of the fight");
+    this.KeepBar(body, npc, player, word == 0 && body.barSaid && !hidden);
+  }
+
+  // Vanilla's bar takes itself down when the boss leaves our V's threats
+  // (BossHealthBarGameController's OnThreatRemoved, RemoveBoss): a boss
+  // fighting another V only. Still ours to show: asked again (cerberus,
+  // royce and the PL miniboss hid on the host, their bar asked, while they
+  // fought the partner, 2026-11-29).
+  private func KeepBar(body: ref<TandemBossBody>, npc: ref<NPCPuppet>, player: ref<PlayerPuppet>, keep: Bool) -> Void {
+    if !keep || TandemBosses.BarShown() {
+      return;
+    }
+    let notice = new BossCombatNotifier();
+    notice.bossEntity = npc;
+    notice.combatEnded = false;
+    player.QueueEvent(notice);
+    TandemNative.LogDebug(s"bosses: boss bar for \(body.own ? "our boss" : "proxy") \(body.npc) taken down by the game: asked again");
   }
 
   // A boss dead or gone from our lists: the bar we asked for it ends, as
