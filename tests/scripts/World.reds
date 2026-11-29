@@ -188,6 +188,16 @@ public class VmEffect extends StatusEffect {
   public let vmOwner: EntityID;
   public let vmRecord: ref<StatusEffect_Record>;
   public let vmInstigator: EntityID;
+  public let vmLeft: Float;
+  public let vmStacks: Uint32;
+
+  public func GetRemainingDuration() -> Float {
+    return this.vmLeft;
+  }
+
+  public func GetStackCount() -> Uint32 {
+    return this.vmStacks;
+  }
 
   public func GetRecord() -> wref<StatusEffect_Record> {
     return this.vmRecord;
@@ -280,6 +290,21 @@ public class VmNpc extends NPCPuppet {
 
   public func GetWeakspotComponent() -> ref<WeakspotComponent> {
     return null;
+  }
+
+  public let vmQuest: Bool;
+
+  public func IsQuest() -> Bool {
+    return this.vmQuest;
+  }
+
+  public func IsPrevention() -> Bool {
+    return false;
+  }
+
+  // Its puppet state: a board of the scene's (HighLevel 0 until set).
+  public func GetPuppetStateBlackboard() -> ref<IBlackboard> {
+    return GameInstance.GetBlackboardSystem(GetGameInstance()).GetLocalInstanced(this.GetEntityID(), GetAllBlackboardDefs().PuppetState);
   }
 }
 

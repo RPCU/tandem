@@ -832,7 +832,7 @@ redscript-vm (`nix/redscript-vm.nix`: jekky's interpreter, MIT, at
 bf53798, with `nix/redscript-vm.patch`) loads it (279,877 definitions,
 0.7 s), compiles `tests/scripts` over it and runs each `TandemVmTest*`
 class's static `Test*` functions, a fresh VM each (40 ms): `PASS`/`FAIL`
-lines, `ok: N passed, M failed`, exit 1 on a failure. 46 tests:
+lines, `ok: N passed, M failed`, exit 1 on a failure. 49 tests:
 `Tests.reds` (the VM's semantics, defaults, value types, the scene, its
 systems, things, input and attitudes), `Bosses.reds` (Owner, Take/Wear,
 Spots' fallback, Sample's bar and hits, a scripted kill's teleport),
@@ -841,7 +841,8 @@ driven remotely, our own car, a refused takeover's notice),
 `OpenWorld.reds` (the host's send, a guest's lead, the steps applied, the
 credit, a track given back), `Coop.reds` (join codes, Resolve, KeyOf, the
 menu's words), `Poses.reds` (a workspot played or hidden, idle and
-unread, the host's first-person pose). Rules core holds as state over
+unread, the host's first-person pose), `Npcs.reds` (a hand-over: blind,
+refused or pinned, given with its place, pools, hostility and effects). Rules core holds as state over
 time (openworld's Mirror, poses' Rules::Update) answer what the test sets;
 the pure ones answer as core does.
 
@@ -901,7 +902,9 @@ the pure ones answer as core does.
   actions (`TandemVmAction(name, type, value)`: `ListenerAction`'s
   natives), attitudes group to group (`AttitudeSystem`, an agent towards
   another by their groups; neutral until set), time dilation by reason,
-  journal entries' ids, states and parents, a mappin's place.
+  journal entries' ids, states and parents, a mappin's place. Codeware's
+  `CallbackSystem`: a registration gets a handler (counted:
+  `"registered"`), its targets are objects, nothing is dispatched.
 - **Blackboards** (`blackboard.rs`): `GetAllBlackboardDefs()` builds the
   definitions once, each `BlackboardID_*` an id of its own
   (`PlayerStateMachine.EntityIDVehicleRemoteControlled`);
@@ -924,13 +927,15 @@ the pure ones answer as core does.
   changes the caller's). `NOCOMPILE=1` reuses the last bundle;
   `VM_TRACE=1` traces opcodes; `VM_COVERAGE=Tandem` prints the reach
   below, `VM_DUMP_CLASS=A,B` a class's fields and signatures.
-- **Reach** (the call graph of the 2,933 functions of our classes, the
-  tests' own `TandemVm*` left out, 2026-11-29): 1,918 (65%) call no native
-  the VM lacks, 1,220 (42%) reach none at all; 1,879 (64%) and 1,202 (41%)
-  before the input actions and attitudes; 1,814 (62%) and 1,159 (40%)
-  before the items, attitudes, journal and ink; 1,635 (56%) and 1,034
-  (35%) before the engine's defaults; 1,621 (55%) and 1,028 with the
-  blackboards and the session only; before them, 1,523 and 957. (Counted with the tests' classes, 2,961
+- **Reach** (the call graph of the 2,946 functions of our classes, the
+  tests' own `TandemVm*` left out, 2026-11-29, Npcs.reds on core's
+  rules): 1,935 (66%) call no native the VM lacks, 1,229 (42%) reach none
+  at all. On 2,933 functions: 1,918 (65%) and 1,220 (42%) before
+  Codeware's CallbackSystem; 1,879 (64%) and 1,202 (41%) before the input
+  actions and attitudes; 1,814 (62%) and 1,159 (40%) before the items,
+  attitudes, journal and ink; 1,635 (56%) and 1,034 (35%) before the
+  engine's defaults; 1,621 (55%) and 1,028 with the blackboards and the
+  session only; before them, 1,523 and 957. (Counted with the tests' classes, 2,961
   functions: 1,551 (52%) and 969 (33%) then; before the value types and the scene,
   1,189 (40%) and 749 (25%).) The spike's projection (2,935 functions): 54% with our own 695
   natives stubbed, 76% with fakes of the core world; then a long tail of
