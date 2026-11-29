@@ -194,7 +194,6 @@ Summons.reds TandemSummons.SayOurs
 Summons.reds TandemSummons.Show
 System.reds TandemSystem.CheckPuppets
 System.reds TandemSystem.CheckWheel
-System.reds TandemSystem.DrivePuppets
 System.reds TandemSystem.HandleEvents
 System.reds TandemSystem.LastCarOf
 System.reds TandemSystem.LastCarOwnerOf
