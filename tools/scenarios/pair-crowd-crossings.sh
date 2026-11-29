@@ -31,13 +31,23 @@ await_preport 10 'crowd agents: [1-9][0-9]* marked' overlap
 shotpair pair-crowd-crossings-held
 # Out of our region and back, each a teleport (the pool lets the far bodies
 # go then) and a switch of the partner's spawners.
+# Back at kabuki-market from 510 m off, the game puts the partner where it
+# can stand, 16 to 27 m from the fixture (2026-11-29): any settle counts,
+# deep in our region either way.
+pat_any() {
+  local where from
+  where=$(spot "$1") || fail "no fixture '$1'"
+  from=$(psettled_lines)
+  pcmd teleport "$where"
+  await_settled partner "$from" "" "" "" 60 >/dev/null || fail "the partner's V did not settle after its teleport to $1 within 60 s"
+}
 for i in $(seq 1 "${CROSSINGS:-6}"); do
   pmark
   pat "${AWAY:-drake-ave}"
   expect_partner 'crowd spawners: on again \(our street\)' 30
   pause 10
   pmark
-  pat kabuki-market
+  pat_any kabuki-market
   expect_partner 'crowd spawners: off \([0-9]+ managers, parked cars\)' 30
   pause 20
   await_preport 10 'crowd spawners: wanted off \(held by us\), [0-9]+ managers, 0 switched off' overlap
