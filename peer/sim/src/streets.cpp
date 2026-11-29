@@ -275,6 +275,10 @@ void Streets::On(const SessionEvent &event, std::uint64_t nowUs, Endpoint &endpo
                   .flags = state.flags};
           if (car.speed <= 0.f && !(state.flags & p::kTrafficParked))
             car.speed = 8.f;
+          // Its chase goes on with it (the session keeps it across the
+          // hand-over): ours to end now.
+          if (const auto chase = endpoint.Chases().find(state.id); chase != endpoint.Chases().end())
+            car.chasing = chase->second.target;
           m_cars[car.id] = car;
           m_dropped.erase(car.id);
           endpoint.AnswerTraffic(state.id, true);
