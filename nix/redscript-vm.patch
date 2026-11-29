@@ -4145,7 +4145,7 @@ new file mode 100644
 index 0000000..a204e37
 --- /dev/null
 +++ b/vm/src/things.rs
-@@ -0,0 +1,550 @@
+@@ -0,0 +1,554 @@
 +// The next of the game's natives our scripts call, over the scene:
 +// - TransactionSystem: each object's inventory, gameItemData objects by
 +//   ItemID with their quantity (GiveItem adds, RemoveItem takes); an item
@@ -4327,6 +4327,10 @@ index 0000000..a204e37
 +    meta.register_raw_native("JournalManager.GetEntryHash", raw(|mc, st, _| {
 +        let entry = obj_of(&st.pop(mc).unwrap());
 +        Some(Value::I32(native_of(&entry, "hash").map_or(0, |h| as_i32(&h))))
++    }));
++    // The tracked objective: "journal:tracked" (none until named).
++    meta.register_raw_native("JournalManager.GetTrackedEntry", raw(|_, st, _| {
++        Some(st.world().get("journal:tracked"))
 +    }));
 +
 +    // Effect events started on an object, by name.
@@ -5472,7 +5476,7 @@ new file mode 100644
 index 0000000..d3e87f3
 --- /dev/null
 +++ b/vm/src/world.rs
-@@ -0,0 +1,574 @@
+@@ -0,0 +1,600 @@
 +// A small fake world for tests: entities by EntityID (what FindEntityByID
 +// finds), objects by name (the player, systems, TweakDB records), and the
 +// game's natives that read them. The scene is built from script (the tests'
@@ -5715,19 +5719,30 @@ index 0000000..d3e87f3
 +    }));
 +
 +    // Codeware's DynamicEntitySystem over the scene's entities: tags from
-+    // what the scene gave ("tags", TandemVmTag).
++    // what the scene gave ("tags", TandemVmTag). An entity of the scene is
++    // managed unless its "managed" native says false (a world vehicle); an
++    // id is spawning while the scene names it ("spawning:<hash>"), else not.
 +    let x = l.clone();
 +    meta.register_raw_native("DynamicEntitySystem.GetEntity", raw(move |mc, st, _| {
 +        let id = st.pop(mc).unwrap();
 +        Some(Value::Obj(st.world().find(x.id_hash(&id))))
 +    }));
-+    for name in ["DynamicEntitySystem.IsManaged", "DynamicEntitySystem.IsSpawned"] {
-+        let x = l.clone();
-+        meta.register_raw_native(name, raw(move |mc, st, _| {
-+            let id = st.pop(mc).unwrap();
-+            Some(Value::Bool(!st.world().find(x.id_hash(&id)).is_null()))
-+        }));
-+    }
++    let x = l.clone();
++    meta.register_raw_native("DynamicEntitySystem.IsSpawned", raw(move |mc, st, _| {
++        let id = st.pop(mc).unwrap();
++        Some(Value::Bool(!st.world().find(x.id_hash(&id)).is_null()))
++    }));
++    let x = l.clone();
++    meta.register_raw_native("DynamicEntitySystem.IsManaged", raw(move |mc, st, _| {
++        let found = st.world().find(x.id_hash(&st.pop(mc).unwrap()));
++        let unmanaged = found.as_instance().and_then(|i| i.borrow().native("managed"));
++        Some(Value::Bool(!found.is_null() && !matches!(unmanaged, Some(Value::Bool(false)))))
++    }));
++    let x = l.clone();
++    meta.register_raw_native("DynamicEntitySystem.IsSpawning", raw(move |mc, st, _| {
++        let hash = x.id_hash(&st.pop(mc).unwrap());
++        Some(Value::Bool(!matches!(st.world().get(&format!("spawning:{hash}")), Value::Obj(Obj::Null))))
++    }));
 +    let tagged = |st: &VMRoot<'_>, pool: &ConstantPool, tag: &str| -> Vec<usize> {
 +        let world = st.world();
 +        world
@@ -5877,6 +5892,8 @@ index 0000000..d3e87f3
 +            .map_or([0.0, 0.0, 0.0, 1.0], |v| x.quat(&v));
 +        Some(x.rotate(mc, q, [0.0, 1.0, 0.0]))
 +    }));
++    // Its field of view: 60 degrees.
++    meta.register_raw_native("CameraSystem.GetActiveCameraFOV", raw(|_, _, _| Some(Value::F32(60.0))));
 +
 +    // Delays and requests are kept, never run (a test runs what it needs).
 +    let delay = Layout::of(meta, "DelayID");
@@ -5908,6 +5925,19 @@ index 0000000..d3e87f3
 +            _ => false,
 +        });
 +        Some(Value::Bool(has))
++    }));
++
++    // The quests' facts, by name ("fact:<name>", 0 until set).
++    meta.register_raw_native("QuestsSystem.GetFact", raw(|mc, st, pool| {
++        let name = st.pop(mc).unwrap().text(pool).unwrap_or_default();
++        let v = st.world().get(&format!("fact:{name}"));
++        Some(Value::I32(if matches!(v, Value::Obj(_)) { 0 } else { crate::values::as_i32(&v) }))
++    }));
++    meta.register_raw_native("QuestsSystem.SetFact", raw(|mc, st, pool| {
++        let a = args(st, mc, 2);
++        let name = a[0].text(pool).unwrap_or_default();
++        st.world_mut(mc).set(&format!("fact:{name}"), Value::I32(crate::values::as_i32(&a[1])));
++        None
 +    }));
 +
 +    // Neutral answers of systems a test fakes when it needs another.

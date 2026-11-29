@@ -426,10 +426,35 @@ public class VmPlayer extends PlayerPuppet {
 
 // A vehicle: its record, whether it is driven remotely, whether it is a
 // player's (the garage's).
-public class VmCar extends VehicleObject {
+// A car (a WheeledObject: a world vehicle Traffic.reds shares): not of the
+// crowd, no panic, until set.
+public class VmCar extends WheeledObject {
   public let vmRecord: TweakDBID;
   public let vmRemote: Bool;
   public let vmPlayers: Bool;
+  public let vmCrowd: Bool;
+
+  public func IsCrowdVehicle() -> Bool {
+    return this.vmCrowd;
+  }
+
+  public func IsPerformingPanicDriving() -> Bool {
+    return false;
+  }
+
+  public let vmDestroyed: Bool;
+
+  public func IsDestroyed() -> Bool {
+    return this.vmDestroyed;
+  }
+
+  public func IsQuest() -> Bool {
+    return false;
+  }
+
+  public func IsPlayerMounted() -> Bool {
+    return false;
+  }
 
   public func GetRecordID() -> TweakDBID {
     return this.vmRecord;
