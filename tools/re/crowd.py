@@ -1,6 +1,7 @@
 """The crowd's managers and their agents, live (read-only; engine/vehicles.md §13.192).
 
     GAME_PID=1234 tools/re/run tools/re/crowd.py [-all]
+    GAME_PID=1234 tools/re/run tools/re/crowd.py -watch SECONDS
 
 Each crowd manager (gameCommunitySystem +0xD0, managers at +0x640) with its
 update switch (+0x248) and its agents (+0xD8, 0x18 bytes each, count +0xE4):
@@ -8,12 +9,19 @@ an agent's stub (entry +0x10), the stub's state (+0x30) with its entity
 (+0xA8, a raw pointer) and its drop flag (+0xD0). An agent whose entity
 pointer is set but is no live entity is the dangling stub the crowd's walk
 (0x140469BE8) crashes on once the memory is reused. -all lists every agent.
+
+-watch polls the agents for SECONDS (one line a second, and one per event):
+each agent's entity as last seen alive (class, id, status), so an agent that
+turns dangling is named by what its entity was and when it was last alive;
+an agent that leaves a manager's list is said too (dropped, with its entity
+alive or gone). Its verdict line: `crowd watch: N dangling`.
 """
 
 import struct
 import sys
+import time
 
-from live import VT, cls, instances, m
+from live import TYPE, VT, cls, instances, m
 
 COMMUNITY = "gameCommunitySystem"
 
@@ -31,6 +39,110 @@ def entity_of(state):
     return entity, f"{cls(entity)} id {m.u64(entity + 0x48)} status {status}"
 
 
+def alive_head(entity, head):
+    """(class, id, status) of a live entity from its first 0x160 bytes, else None."""
+    if not head:
+        return None
+    vt, self_ref = struct.unpack_from("<QQ", head)
+    if vt not in VT or self_ref != entity:
+        return None
+    kind = TYPE.get(struct.unpack_from("<Q", head, 0x30)[0]) or VT[vt]
+    return kind, struct.unpack_from("<Q", head, 0x48)[0], head[0x156]
+
+
+def alive(entity):
+    return alive_head(entity, m.read(entity, 0x160) if entity else None)
+
+
+def poll(crowd):
+    """Every manager's agents: [(manager, k, stub, state, entity, drop, info)], read in
+    three pipelined rounds (stubs, states, entities)."""
+    out = []
+    count = min(m.u32(crowd + 0x650) or 0, 4)
+    managers = [m.u64(crowd + 0x640 + 8 * i) or 0 for i in range(count)]
+    heads = m.reads([(mg + 0xD8, 0x10) for mg in managers])
+    arrays = []
+    for h in heads:
+        # +0xD8 the array, +0xE4 its count
+        agents, n = (struct.unpack_from("<Q", h)[0], struct.unpack_from("<I", h, 0xC)[0]) if h else (0, 0)
+        arrays.append((agents, n if n < 4096 else 0))
+    raws = m.reads([(a, 0x18 * n) for a, n in arrays])
+    stubs = []
+    for i, raw in enumerate(raws):
+        for k in range(len(raw or b"") // 0x18):
+            stubs.append((i, k, struct.unpack_from("<Q", raw, 0x18 * k + 0x10)[0]))
+    states = m.reads([(s + 0x30, 8) for _, _, s in stubs])
+    states = [struct.unpack("<Q", b)[0] if b else 0 for b in states]
+    tails = m.reads([(st + 0xA8, 0x30) for st in states])
+    ents = [struct.unpack_from("<Q", t)[0] if t else 0 for t in tails]
+    bodies = m.reads([(e, 0x160) for e in ents])
+    for (i, k, stub), state, tail, entity, body in zip(stubs, states, tails, ents, bodies):
+        if not tail:
+            continue
+        out.append((i, k, stub, state, entity, tail[0x28], alive_head(entity, body)))
+    return count, out
+
+
+def watch(crowd, seconds):
+    """Poll every manager's agents; say each agent that turns dangling or leaves."""
+    seen = {}  # (manager, stub) -> [entity, (class, id, status) last alive, when]
+    suspect = {}  # (manager, stub) -> entity seen dangling once (a torn read until twice)
+    dangling = set()
+    start = time.time()
+    last_line = 0.0
+    first = True
+    polls = 0
+    while time.time() - start < seconds:
+        now = time.time() - start
+        count, agents = poll(crowd)
+        polls += 1
+        here = set()
+        totals = [[0, 0, 0] for _ in range(count)]  # agents, detached, dangling
+        for i, k, stub, state, entity, drop, info in agents:
+            key = (i, stub)
+            here.add(key)
+            totals[i][0] += 1
+            old = seen.get(key)
+            if info:
+                suspect.pop(key, None)
+                totals[i][1] += info[2] != 4
+                seen[key] = [entity, info, now]
+                if old is None and not first:
+                    print(f"{now:7.2f} manager {i} new agent {k}: {info[0]} id {info[1]} status {info[2]}")
+                elif old and old[1][2] != info[2] and i == 0:
+                    print(f"{now:7.2f} manager {i} agent {k} {info[0]} id {info[1]} status {old[1][2]} -> {info[2]}")
+                continue
+            if not entity:
+                continue
+            if suspect.get(key) != entity:
+                suspect[key] = entity
+                continue
+            totals[i][2] += 1
+            if key not in dangling:
+                dangling.add(key)
+                was = (
+                    f"was {old[1][0]} id {old[1][1]} status {old[1][2]}, alive {now - old[2]:.2f} s ago"
+                    if old and old[0] == entity
+                    else "never seen alive"
+                )
+                print(
+                    f"{now:7.2f} DANGLING manager {i} agent {k}: stub {stub:#x} state {state:#x} "
+                    f"entity {entity:#x} drop {drop}: {was}",
+                    flush=True,
+                )
+        for key in [k for k in seen if k not in here]:
+            entity, info, when = seen.pop(key)
+            suspect.pop(key, None)
+            gone = "alive" if alive(entity) else "gone"
+            print(f"{now:7.2f} manager {key[0]} dropped {info[0]} id {info[1]} status {info[2]} (its entity {gone})")
+        if now - last_line >= 1.0:
+            last_line = now
+            line = "; ".join(f"{i}: {a} agents, {d} detached, {b} dangling" for i, (a, d, b) in enumerate(totals))
+            print(f"{now:7.2f} {line} ({polls} polls)", flush=True)
+        first = False
+    print(f"crowd watch: {len(dangling)} dangling")
+
+
 def main():
     show_all = "-all" in sys.argv
     found = instances(COMMUNITY)
@@ -38,6 +150,9 @@ def main():
         print("no community system")
         return
     crowd = m.u64(found[0] + 0xD0)
+    if "-watch" in sys.argv:
+        watch(crowd, float(sys.argv[sys.argv.index("-watch") + 1]))
+        return
     count = m.u32(crowd + 0x650)
     print(f"community {found[0]:#x}, crowd {crowd:#x}, {count} managers, quests holding it off {m.u32(crowd + 0x6D4)}")
     parked = m.u64(crowd + 0x670)
