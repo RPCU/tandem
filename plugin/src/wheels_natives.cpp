@@ -12,6 +12,7 @@
 #include "runtime.hpp"
 
 #include "tandem/moves.hpp"
+#include "tandem/puppet_rules.hpp"
 #include "tandem/vehicle_combat.hpp"
 
 #include <RED4ext/Scripting/Natives/Generated/Quaternion.hpp>
@@ -413,6 +414,43 @@ struct TandemMoveRules : Red::IScriptable {
   RTTI_IMPL_TYPEINFO(TandemMoveRules);
   RTTI_IMPL_ALLOCATOR();
 };
+// What a remote player's puppet is due each tick (tandem/puppet_rules.hpp,
+// tests/puppet_rules_test.cpp; System.reds DrivePuppets): `TandemPuppetRules`.
+// Pure: any thread.
+struct TandemPuppetRules : Red::IScriptable {
+  // LookStep: 0 keep, 1 dress, 2 dress again, 3 a stand-in looked for.
+  static std::int32_t LookStep(bool dressed, bool lookChanged, bool bodyOn, float lookRetryAt,
+                               float now) {
+    return static_cast<std::int32_t>(
+        puppets::LookStep(dressed, lookChanged, bodyOn, lookRetryAt, now));
+  }
+  static bool StandsIn(Red::CString record) { return puppets::StandsIn(record.c_str()); }
+  // ArmStep: 0 keep, 1 armed again, 2 checked.
+  static std::int32_t ArmStep(bool dressed, bool heldChanged, float armCheckAt, float now) {
+    return static_cast<std::int32_t>(puppets::ArmStep(dressed, heldChanged, armCheckAt, now));
+  }
+  static bool Reseats(bool dressed, bool seatChanged) {
+    return puppets::Reseats(dressed, seatChanged);
+  }
+  // SeatStep: 0 keep, 1 tried, 2 checked.
+  static std::int32_t SeatStep(bool wantsSeat, float seatRetryAt, bool seated, float seatCheckAt,
+                               float now) {
+    return static_cast<std::int32_t>(
+        puppets::SeatStep(wantsSeat, seatRetryAt, seated, seatCheckAt, now));
+  }
+  static bool FollowsCar(bool car, bool ourWheel) { return puppets::FollowsCar(car, ourWheel); }
+  static bool Posed(bool dressed, bool mirror) { return puppets::Posed(dressed, mirror); }
+  static bool ReattachDue(bool controlled, float reattachAt, float now) {
+    return puppets::ReattachDue(controlled, reattachAt, now);
+  }
+  static bool ControllerDue(bool mirror, bool controlled, bool wants) {
+    return puppets::ControllerDue(mirror, controlled, wants);
+  }
+  static bool ArrivalDue(float arrivalAt, float now) { return puppets::ArrivalDue(arrivalAt, now); }
+
+  RTTI_IMPL_TYPEINFO(TandemPuppetRules);
+  RTTI_IMPL_ALLOCATOR();
+};
 } // namespace tandem::plugin
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemWheelsEvent, "TandemWheelsEvent", {
@@ -558,4 +596,17 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemMoveRules, "TandemMoveRules", {
   RTTI_METHOD(SnapReason);
   RTTI_METHOD(StillHeld);
   RTTI_METHOD(RideTeleports);
+});
+
+RTTI_DEFINE_CLASS(tandem::plugin::TandemPuppetRules, "TandemPuppetRules", {
+  RTTI_METHOD(LookStep);
+  RTTI_METHOD(StandsIn);
+  RTTI_METHOD(ArmStep);
+  RTTI_METHOD(Reseats);
+  RTTI_METHOD(SeatStep);
+  RTTI_METHOD(FollowsCar);
+  RTTI_METHOD(Posed);
+  RTTI_METHOD(ReattachDue);
+  RTTI_METHOD(ControllerDue);
+  RTTI_METHOD(ArrivalDue);
 });

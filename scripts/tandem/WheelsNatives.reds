@@ -148,3 +148,22 @@ public native class TandemMoveRules extends IScriptable {
   public static native func StillHeld(held: Bool, at: Float, now: Float) -> Bool
   public static native func RideTeleports(holdOff: Bool, waiting: Int32, frames: Int32) -> Bool
 }
+
+// What a remote player's puppet is due each tick (tandem/puppet_rules.hpp,
+// its doctests in tests/puppet_rules_test.cpp; plugin/src/wheels_natives.cpp).
+// Pure: any thread.
+public native class TandemPuppetRules extends IScriptable {
+  // LookStep: 0 keep, 1 dress, 2 dress again, 3 a stand-in looked for.
+  public static native func LookStep(dressed: Bool, lookChanged: Bool, bodyOn: Bool, lookRetryAt: Float, now: Float) -> Int32
+  public static native func StandsIn(record: String) -> Bool
+  // ArmStep: 0 keep, 1 armed again, 2 checked.
+  public static native func ArmStep(dressed: Bool, heldChanged: Bool, armCheckAt: Float, now: Float) -> Int32
+  public static native func Reseats(dressed: Bool, seatChanged: Bool) -> Bool
+  // SeatStep: 0 keep, 1 tried, 2 checked.
+  public static native func SeatStep(wantsSeat: Bool, seatRetryAt: Float, seated: Bool, seatCheckAt: Float, now: Float) -> Int32
+  public static native func FollowsCar(car: Bool, ourWheel: Bool) -> Bool
+  public static native func Posed(dressed: Bool, mirror: Bool) -> Bool
+  public static native func ReattachDue(controlled: Bool, reattachAt: Float, now: Float) -> Bool
+  public static native func ControllerDue(mirror: Bool, controlled: Bool, wants: Bool) -> Bool
+  public static native func ArrivalDue(arrivalAt: Float, now: Float) -> Bool
+}

@@ -1,0 +1,63 @@
+// What a remote player's puppet is due each tick (System.reds DrivePuppets):
+// its look, what it holds, its seat, its car's copy, its pose, its movement
+// controller, its arrival.
+
+#include "tandem/puppet_rules.hpp"
+
+#include <doctest/doctest.h>
+
+using namespace tandem;
+using puppets::Arm;
+using puppets::Look;
+using puppets::Seat;
+
+TEST_CASE("puppets: dressed first, again on a change of look, a stand-in looked for when due") {
+  CHECK(puppets::LookStep(false, true, false, 0.0f, 5.0f) == Look::Dress);
+  CHECK(puppets::LookStep(true, true, false, 0.0f, 5.0f) == Look::Redress);
+  CHECK(puppets::LookStep(true, false, false, 5.0f, 5.0f) == Look::Retry);
+  CHECK(puppets::LookStep(true, false, false, 5.1f, 5.0f) == Look::Keep);
+  CHECK(puppets::LookStep(true, false, true, 0.0f, 5.0f) == Look::Keep); // its body on
+  CHECK(puppets::StandsIn("Character.TandemPuppetFemale"));
+  CHECK(puppets::StandsIn("Character.TandemPuppet"));
+  CHECK_FALSE(puppets::StandsIn("Character.TandemPuppetTest"));
+  CHECK_FALSE(puppets::StandsIn("Character.Judy"));
+}
+
+TEST_CASE("puppets: armed again on a change, checked when due, once dressed") {
+  CHECK(puppets::ArmStep(false, true, 1.0f, 5.0f) == Arm::Keep);
+  CHECK(puppets::ArmStep(true, true, 0.0f, 5.0f) == Arm::Rearm);
+  CHECK(puppets::ArmStep(true, false, 5.0f, 5.0f) == Arm::Check);
+  CHECK(puppets::ArmStep(true, false, 5.1f, 5.0f) == Arm::Keep);
+  CHECK(puppets::ArmStep(true, false, 0.0f, 5.0f) == Arm::Keep); // no check asked
+}
+
+TEST_CASE("puppets: a seat changed, tried until it sits, checked while seated; its car followed") {
+  CHECK(puppets::Reseats(true, true));
+  CHECK_FALSE(puppets::Reseats(false, true));
+  CHECK_FALSE(puppets::Reseats(true, false));
+  CHECK(puppets::SeatStep(true, 5.0f, true, 1.0f, 5.0f) == Seat::Try);
+  CHECK(puppets::SeatStep(true, 5.1f, true, 1.0f, 5.0f) == Seat::Check); // not yet: checked
+  CHECK(puppets::SeatStep(false, 0.0f, true, 5.0f, 5.0f) == Seat::Check);
+  CHECK(puppets::SeatStep(false, 0.0f, true, 0.0f, 5.0f) == Seat::Keep);
+  CHECK(puppets::SeatStep(false, 0.0f, false, 1.0f, 5.0f) == Seat::Keep);
+  CHECK(puppets::FollowsCar(true, false));
+  CHECK_FALSE(puppets::FollowsCar(true, true)); // our V drives it
+  CHECK_FALSE(puppets::FollowsCar(false, false));
+}
+
+TEST_CASE("puppets: posed, its controller back on foot or when wanted, its arrival faded in") {
+  CHECK(puppets::Posed(true, false));
+  CHECK_FALSE(puppets::Posed(true, true));
+  CHECK_FALSE(puppets::Posed(false, false));
+  CHECK(puppets::ReattachDue(false, 1.0f, 1.1f));
+  CHECK_FALSE(puppets::ReattachDue(false, 1.0f, 1.0f));
+  CHECK_FALSE(puppets::ReattachDue(true, 1.0f, 2.0f));
+  CHECK_FALSE(puppets::ReattachDue(false, 0.0f, 2.0f));
+  CHECK(puppets::ControllerDue(false, false, true));
+  CHECK_FALSE(puppets::ControllerDue(true, false, true));
+  CHECK_FALSE(puppets::ControllerDue(false, true, true));
+  CHECK_FALSE(puppets::ControllerDue(false, false, false));
+  CHECK(puppets::ArrivalDue(1.0f, 1.0f));
+  CHECK_FALSE(puppets::ArrivalDue(1.0f, 0.9f));
+  CHECK_FALSE(puppets::ArrivalDue(0.0f, 5.0f));
+}
