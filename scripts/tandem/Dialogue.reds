@@ -378,11 +378,14 @@ public class TandemDialogue {
       return;
     }
     let selected = this.m_shown ? this.m_cursor : (this.m_call ? this.m_callCursor : -1);
-    let drawn = widget.TandemHeldDrawn(this.m_held.id, selected);
+    // A call's (phone-style) hub: held and shown is drawn (TandemHolding);
+    // a stand-in's: every option spawned too.
+    let call = this.m_call && !this.m_shown;
+    let drawn = call ? widget.TandemHolding(this.m_held.id, selected) : widget.TandemHeldDrawn(this.m_held.id, selected);
     if this.m_holdDirty || !drawn {
       widget.TandemHold(this.m_held, selected);
       this.m_holdDirty = false;
-      drawn = widget.TandemHeldDrawn(this.m_held.id, selected);
+      drawn = call ? widget.TandemHolding(this.m_held.id, selected) : widget.TandemHeldDrawn(this.m_held.id, selected);
     }
     if drawn && this.m_holdSaid != 2 {
       this.m_holdSaid = 2;
@@ -761,7 +764,7 @@ public class TandemDialogue {
   // (test) the call's hub drawn by the game's widget, our cursor on it.
   public func CallHubDrawn() -> Bool {
     let widget = this.Widget();
-    return this.m_call && IsDefined(widget) && widget.TandemHolding(this.m_held.id);
+    return this.m_call && IsDefined(widget) && widget.TandemHolding(this.m_held.id, this.m_callCursor);
   }
 
   // (test) as the key on that option.
@@ -1055,12 +1058,12 @@ public final func TandemHeldDrawn(id: Int32, selected: Int32) -> Bool {
 }
 
 // True: the widget holds our hub `id` among what it draws, open, its root
-// shown (a phone-style hub's options are spawned by its own controllers,
-// which TandemHeldDrawn does not find: a call's choices on screen read as
-// not drawn, 2026-11-28).
+// shown, our cursor on `selected` (-1: any). A call's phone-style hub is
+// asked this, not TandemHeldDrawn's option count. (Its "drawn false" of
+// 2026-11-28, the choices on screen, was m_root: TandemRootVisible.)
 @addMethod(dialogWidgetGameController)
-public final func TandemHolding(id: Int32) -> Bool {
-  return this.m_tandemHolds && this.m_tandemHeld.id == id && this.m_AreDialogsOpen && IsDefined(this.m_root) && this.m_root.IsVisible();
+public final func TandemHolding(id: Int32, selected: Int32) -> Bool {
+  return this.m_tandemHolds && this.m_tandemHeld.id == id && (selected < 0 || this.m_selectedIndex == selected) && this.m_AreDialogsOpen && this.TandemRootVisible();
 }
 
 // Our hub goes (story tick only): the board's hubs, active hub and cursor

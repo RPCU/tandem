@@ -381,6 +381,7 @@ public class TandemTradeTable {
         this.Notice("Trade-Asks", 15.0, name);
         this.Hint(true, TandemText.F("Trade-HintWith", name));
         TandemNative.Log(s"trade: \(name) (player \(event.player)) asks us to trade");
+        TandemHolocall.TheirPick(this.m_game, event.player, "a trade");
         break;
       case 2:
         TandemNative.Log(s"trade: \(name) accepted");

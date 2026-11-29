@@ -9,11 +9,11 @@ ensure host link=ask
 partner_join
 # The partner's consent at the join rang already (and rang out while it
 # joined): the partner asks again, a new request, which rings.
-pcmd comms unlink V
+pcmd comms unlink Victor
 pause 2
 mark
 pmark
-pcmd comms link V
+pcmd comms link Victor
 expect 'comms: showing the link request of ' 20
 expect 'holocall: ringing from .*: the phone.s own call' 5
 pause 2

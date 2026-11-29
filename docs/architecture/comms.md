@@ -385,7 +385,13 @@ busy | ignore`), `pair-phone-call` and `pair-phone-choices` (two games).
     `TandemPhoneContacts.Actions`, for the rows and the call: the
     face-to-face prompts' remote ones (Revive needs to be there). A pick
     (ChoiceApply, the cursor on the scroll keys) ends the call view and
-    does what the row does; the link stays but for Hang up. With its
+    does what the row does; the link stays but for Hang up. On the other
+    game the call ends when that pick arrives (`TandemHolocall.TheirPick`:
+    their phone regroup offer, their trade request; Hang up by the link
+    breaking; Join has no message of its own, so its call ends on the
+    timer). Drawn is the widget holding the hub, open, its root shown
+    (`TandemRootVisible`, not `m_root`, which read hidden while the choices
+    were on screen). With its
     choices up the call view stays 30 s (8 without). A story hub comes
     first: the call's give way. Test commands `comms callhub` (the
     options in English, drawn or not), `comms callpick TEXT`; scenario
