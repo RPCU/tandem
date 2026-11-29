@@ -323,10 +323,12 @@ public class TandemSpot {
           // sequence is shorter than that (an entry of 1.7 s ran to its exit
           // in every copy jumped to it; the first copies out within 3 s were
           // left standing, pair-corpse-pose 2026-11-28). Once back in at the
-          // entry, jumped again at 0.6 of the time it ran.
+          // entry, jumped again at 0.6 of the time it ran (an entry run out
+          // in 0.53 s was out again before a 1 s floor's next jump, and left
+          // standing: pair-crowd-crossings 2026-11-29; 0.25 s at least).
           let ran = now - this.jumpedAt;
           this.quickOut = true;
-          this.period = MaxF(1.0, ran * 0.6);
+          this.period = MaxF(0.25, ran * 0.6);
           this.replays += 1;
           this.state = 0;
           let path = this.path;
