@@ -67,7 +67,7 @@ public abstract class TandemRideCommands {
         let seatedBody = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as GameObject;
         let seatedCar = GameInstance.FindEntityByID(system.GetGameInstance(), puppet.seatedIn) as GameObject;
         if EntityID.IsDefined(puppet.seatedIn) && IsDefined(seatedBody) && IsDefined(seatedCar) {
-          system.Remount(puppet, seatedBody, seatedCar);
+          TandemSeats.Remount(system, puppet, seatedBody, seatedCar);
           TandemNative.Log(s"vehicle reseat: player \(puppet.player)");
         }
       }

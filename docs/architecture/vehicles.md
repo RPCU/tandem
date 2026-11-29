@@ -194,7 +194,7 @@ body(ies) that do not follow, N refused, N frame(s) our seat's car was
 not teleported, largest error E m in the last 10 to 20 s`. Scenarios
     `ride-traffic`, `ride-kinematic`.
 
-- **A puppet in its seat** (`TandemSystem.CheckSeat`, `Remount`). Measured on two games (`vehicle ride watch`,
+- **A puppet in its seat** (`TandemSeats.CheckSeat`, `Remount`). Measured on two games (`vehicle ride watch`,
   `scripts/tandem/RideWatch.reds`: a seated puppet's origin and hips in its
   car's frame): on the driver's game the rider's puppet, in the real car,
   stayed within 4 mm of where it sat at rest up to 16 m/s; on the rider's

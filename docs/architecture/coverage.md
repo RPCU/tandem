@@ -117,9 +117,20 @@ scenarios, 229 passed in game, 224 in the regression set.
   median commit re-runs 26 min of scenarios (about 17 min on two games),
   18% re-run none (core, the mock player, docs), 36% every one (a change
   to `System.reds`, 45 commits, or to the plugin's shared files); a day's
-  commits re-ran every one each day. System.reds is the largest shared
-  input: its command handlers and vehicle code moved out would make most
-  of those commits re-run only their own scenarios.
+  commits re-ran every one each day. `System.reds` was the largest shared
+  input; its test commands (`RideCommands`, `ServiceCommands`,
+  `ProbeCommands`, `WorldCommands`, `PartyCommands.reds`), the vehicles'
+  moves (`VehicleMoves.reds`), each puppet's tick (`PuppetDriving.reds`),
+  the seats (`Seats.reds`) and the campaigns (`Campaigns.reds`) are files
+  of their own since, and the natives only they call left the shared set
+  (`wheels_natives.cpp`, `story_natives.cpp`, `campaign_natives.cpp`,
+  `remote_view_natives.cpp` and the engine files they include).
+  `--replay "2026-11-22 00:00..b9a7edba"` (514 commits): 149 (29%)
+  re-ran every scenario on the old layout, 130 (25%) on the new; a commit
+  re-ran 112 scenarios on average, now 104. What still re-runs everything:
+  the session's core left in `System.reds` (its fields, the tick, the
+  session's start and end, the harness's commands) and the plugin's
+  shared files (runtime, net thread, main, engine access, the build).
 
 ## New scenarios, not yet run in game
 

@@ -1,0 +1,245 @@
+// The seats: the others' puppets in theirs (Reseat on a seat received,
+// TrySeat until its vehicle is there, CheckSeat while seated, Remount)
+// and ours sent (SendSeat), for TandemSystem's tick. Out of System.reds, so
+// that a change here re-runs only the scenarios that check it
+// (tools/scenario-inputs.py).
+public abstract class TandemSeats {
+  // Where our V sits (vehicle record, seat, whose car), when it changes.
+  public static func SendSeat(system: ref<TandemSystem>) -> Void {
+    let game = system.GetGameInstance();
+    let player = GetPlayer(game);
+    if !IsDefined(player) {
+      return;
+    }
+    // Set explicitly: a TweakDBID local left unset is not zero in the
+    // script VM (on foot the seat went out as a perk's record, 2026-11-18,
+    // and puppets of an echoed seat sat in a phantom car, never moving).
+    let record = TDBID.None();
+    let slot = n"None";
+    let owner = 0u;
+    let car: wref<VehicleObject>;
+    // On the NCART no seat is sent: every game rides its own train
+    // (Transit.reds says where we are).
+    if VehicleComponent.GetVehicle(game, player, car) && IsDefined(car) && !TandemTransit.IsMetro(game, player, car) {
+      record = car.GetRecordID();
+      VehicleComponent.GetMountedSlotName(game, player, slot);
+      // A copy: its owner's car (driven or parked: a partner's car we ride
+      // or drive is theirs everywhere).
+      owner = system.CopyOwner(car.GetEntityID());
+    } else {
+      // Our own car driven remotely (RemoteView.reds): ours, no seat of ours
+      // in it; its state streams (SampleLocal), our puppet stays on foot.
+      let remote = TandemRemoteView.OurOwnCar(game);
+      if IsDefined(remote) {
+        record = remote.GetRecordID();
+        slot = n"tandemRemote";
+      }
+    }
+    if system.m_sentSeat && record == system.m_sentVehicle && Equals(slot, system.m_sentSlot) && owner == system.m_sentOwner {
+      return;
+    }
+    TandemNative.SendSeat(record, slot, owner, TandemMods.VehicleHint(record));
+    TandemNative.Log(s"our seat: \(TDBID.ToStringDEBUG(record)) \(NameToString(slot)) (car of player \(owner))");
+    system.m_sentVehicle = record;
+    system.m_sentSlot = slot;
+    system.m_sentOwner = owner;
+    system.m_sentSeat = true;
+  }
+
+  // The player changed seats: out of the old one, their car copy kept only
+  // while they drive it, then into the new one as soon as it exists.
+  public static func Reseat(system: ref<TandemSystem>, puppet: ref<TandemPuppet>) -> Void {
+    let game = system.GetGameInstance();
+    let entities = GameInstance.GetDynamicEntitySystem();
+    puppet.seatChanges = TandemNative.RemoteSeatChanges(puppet.player);
+    let record = TandemNative.RemoteSeatVehicle(puppet.player);
+    let owner = TandemNative.RemoteSeatOwner(puppet.player);
+    let body = entities.GetEntity(puppet.id) as GameObject;
+    let none = EntityID.FromHash(0ul);
+    if EntityID.IsDefined(puppet.seatedIn) && IsDefined(body) {
+      TandemVehicles.Unseat(game, body, puppet.seatedIn, puppet.seatedSlot);
+      // Mounting detached its movement controller: put ours back once the
+      // body is on foot again (DrivePuppets).
+      puppet.controlled = false;
+      puppet.reattachAt = system.Now() + 0.5;
+    }
+    puppet.seatedIn = none;
+    puppet.wantsSeat = false;
+    puppet.seatRetryAt = 0.0;
+    puppet.seatTries = 0;
+    // Hidden for want of a seat: seen again (TrySeat hides it again if the
+    // new seat is taken too).
+    TandemVisibility.Show(game, puppet.player, n"noseat", 0.3);
+    if EntityID.IsDefined(puppet.car) && (owner != puppet.player || !TDBID.IsValid(record)) {
+      // Left parked where it stopped (ProcessLeaving: copies are not deleted).
+      let parked = new TandemLeaving();
+      parked.player = puppet.player;
+      parked.car = puppet.car;
+      parked.bodyGone = true;
+      parked.since = system.Now();
+      ArrayPush(system.m_leaving, parked);
+      puppet.car = none;
+    }
+    if !TDBID.IsValid(record) {
+      TandemNative.Log(s"player \(puppet.player): on foot");
+      return;
+    }
+    // A vehicle it took from the street is its car: the body we have of
+    // it (the real one when we own the area, our proxy otherwise).
+    let adopted = false;
+    if owner == puppet.player && !EntityID.IsDefined(puppet.car) && IsDefined(system.m_traffic) {
+      let taken = system.m_traffic.TakeAdopted(puppet.player);
+      if EntityID.IsDefined(taken) && IsDefined(TandemTraffic.Body(game, taken)) {
+        puppet.car = taken;
+        adopted = true;
+        TandemNative.Log(s"player \(puppet.player): drives the vehicle it took from the street");
+      }
+    }
+    let remotely = TandemRemoteRules.IsRemoteSlot(TandemNative.RemoteSeatSlot(puppet.player));
+    if owner == puppet.player && !EntityID.IsDefined(puppet.car) {
+      let at = TandemNative.RemoteVehiclePosition(puppet.player);
+      if at.W == 0.0 && IsDefined(body) {
+        at = body.GetWorldPosition();
+      }
+      at.W = 1.0;
+      // Its own car we have a copy of already (its summoned car, the one it
+      // left parked): that body, never a second one on top of it (driven
+      // remotely, moved by its state from now on).
+      let parked = system.TakeParkedCopy(puppet.player, record, at);
+      if EntityID.IsDefined(parked) {
+        puppet.car = parked;
+        if remotely {
+          TandemNative.Log(s"player \(puppet.player): drives \(TDBID.ToStringDEBUG(record)) remotely, its parked copy follows it");
+        } else {
+          TandemNative.Log(s"player \(puppet.player): drives \(TDBID.ToStringDEBUG(record)), its parked copy");
+        }
+      } else {
+        puppet.car = TandemVehicles.SpawnCopy(record, at, TandemNative.RemoteVehicleOrientation(puppet.player));
+        TandemNative.Log(s"player \(puppet.player): drives \(TDBID.ToStringDEBUG(record))\(remotely ? " remotely" : ""), copy spawning");
+      }
+    }
+    if remotely {
+      // Its body stays where it stands: no seat (remote-views.md).
+      return;
+    }
+    puppet.seatedSlot = TandemNative.RemoteSeatSlot(puppet.player);
+    puppet.wantsSeat = true;
+    if adopted {
+      // Its driver was put out this frame (TandemTraffic.Evict): the unmount
+      // lands first, or the puppet finds the seat taken and sits beside it.
+      puppet.seatRetryAt = system.Now() + 0.5;
+    }
+  }
+
+  // Mounts the puppet once its vehicle exists: their own car's copy, our
+  // car (they ride with us), or another player's copy.
+  public static func TrySeat(system: ref<TandemSystem>, puppet: ref<TandemPuppet>) -> Void {
+    let game = system.GetGameInstance();
+    let entities = GameInstance.GetDynamicEntitySystem();
+    let body = entities.GetEntity(puppet.id) as GameObject;
+    let owner = TandemNative.RemoteSeatOwner(puppet.player);
+    let vehicle: wref<GameObject>;
+    if owner == puppet.player {
+      vehicle = TandemTraffic.Body(game, puppet.car);
+    } else if owner == system.m_you {
+      let ours: wref<VehicleObject>;
+      if VehicleComponent.GetVehicle(game, GetPlayer(game), ours) {
+        vehicle = ours;
+      } else if EntityID.IsDefined(system.m_ownCar) {
+        // Our car while we are away from it: a partner took it (garage.md).
+        vehicle = GameInstance.FindEntityByID(game, system.m_ownCar) as GameObject;
+      }
+    } else {
+      for other in system.m_puppets {
+        if other.player == owner && EntityID.IsDefined(other.car) {
+          vehicle = TandemTraffic.Body(game, other.car);
+        }
+      }
+      // A third player's car its owner left parked: the copy nearest to
+      // where this partner sits in it.
+      if !IsDefined(vehicle) && IsDefined(body) {
+        vehicle = system.ParkedCopyOf(owner, TandemNative.RemoteSeatVehicle(puppet.player), body.GetWorldPosition());
+      }
+    }
+    if !IsDefined(body) || !IsDefined(vehicle) {
+      return;
+    }
+    // Their seat if it is free here, else another: the seat may be taken in
+    // our world (the host's quest vehicle, an NPC seated in a copy), and a
+    // seat the scene's own passenger holds is never taken from it.
+    let slot = TandemVehicles.FreeSlot(game, vehicle as VehicleObject, puppet.seatedSlot, body.GetEntityID());
+    if !IsNameValid(slot) {
+      if !TandemVisibility.IsHidden(game, puppet.player) {
+        TandemNative.Log(s"player \(puppet.player): no free seat in player \(owner)'s vehicle here, hidden until one frees");
+      }
+      TandemVisibility.Hide(game, puppet.player, n"noseat", 0.3);
+      puppet.seatRetryAt = system.Now() + 0.5;
+      return;
+    }
+    TandemVisibility.Show(game, puppet.player, n"noseat", 0.3);
+    TandemVehicles.Seat(game, body, vehicle, slot);
+    puppet.seatedIn = vehicle.GetEntityID();
+    puppet.wantsSeat = false;
+    puppet.seatCheckAt = system.Now() + 0.3;
+    let theirs = NameToString(puppet.seatedSlot);
+    let moved = Equals(slot, puppet.seatedSlot) ? "" : " (theirs, " + theirs + ", is taken here)";
+    TandemNative.Log(s"player \(puppet.player): seated in \(NameToString(slot))\(moved) of player \(owner)'s car");
+    puppet.seatedSlot = slot;
+  }
+
+  // A seated puppet must sit in its seat, in its car's frame, whatever moves
+  // the car (a copy teleported or moved every frame, our own car). Mounted
+  // into a car copy the frame it was placed, the puppet kept the gap
+  // between the car's place then and now as a fixed offset: the driver's
+  // puppet 2.5 m behind its copy, or 9 m ahead of it through the windscreen
+  // (two games, 2026-11-22). Checked 0.3 s after each seat and every 2 s
+  // after that: farther than 0.5 m from its seat (the car's own slot), or
+  // out of the car where the slot cannot be read, it is seated again (five
+  // times at most in a row).
+  public static func CheckSeat(system: ref<TandemSystem>, puppet: ref<TandemPuppet>) -> Void {
+    let game = system.GetGameInstance();
+    puppet.seatCheckAt = system.Now() + 2.0;
+    let car = GameInstance.FindEntityByID(game, puppet.seatedIn) as GameObject;
+    let body = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as GameObject;
+    if !IsDefined(car) || !IsDefined(body) {
+      return;
+    }
+    let at = TandemVehicles.InCar(car, body.GetWorldPosition());
+    let seat = TandemVehicles.SeatInCar(car, puppet.seatedSlot);
+    let off = seat.W > 0.0 ? Vector4.Length(at - new Vector4(seat.X, seat.Y, seat.Z, 0.0))
+      : AbsF(at.X) > 1.5 || AbsF(at.Y) > 2.5 || at.Z < -1.0 || at.Z > 2.0 ? Vector4.Length(at) : 0.0;
+    if off <= 0.5 {
+      puppet.seatTries = 0;
+      return;
+    }
+    if puppet.seatTries >= 5 {
+      if puppet.seatTries == 5 {
+        puppet.seatTries += 1;
+        TandemNative.Log(s"player \(puppet.player): still \(off) m off its seat in its car after 5 tries: left there");
+      }
+      return;
+    }
+    puppet.seatTries += 1;
+    TandemNative.Log(s"player \(puppet.player): \(off) m off its seat \(NameToString(puppet.seatedSlot)) in its car (at \(at.X) \(at.Y) \(at.Z) in the car, the seat at \(seat.X) \(seat.Y) \(seat.Z), read \(seat.W > 0.0)): seated again (\(puppet.seatTries))");
+    TandemSeats.Remount(system, puppet, body, car);
+  }
+
+  // A seated puppet mounted again in its seat. The driver's seat is never
+  // left empty, nor any seat of the car our own V rides in: an empty
+  // driver's seat put our riding V at the copy's wheel (our game drove the
+  // copy and the host left it behind, 2026-11-22), so there it is mounted
+  // again in place; elsewhere it is unseated and seated on a later frame.
+  public static func Remount(system: ref<TandemSystem>, puppet: ref<TandemPuppet>, body: ref<GameObject>, car: ref<GameObject>) -> Void {
+    let game = system.GetGameInstance();
+    if VehicleComponent.IsDriverSlot(puppet.seatedSlot) || system.Moves().RideParent(system.Now()) == puppet.seatedIn {
+      TandemVehicles.Seat(game, body, car, puppet.seatedSlot);
+      puppet.seatCheckAt = system.Now() + 0.3;
+      return;
+    }
+    TandemVehicles.Unseat(game, body, puppet.seatedIn, puppet.seatedSlot);
+    puppet.seatedIn = EntityID.FromHash(0ul);
+    puppet.wantsSeat = true;
+    puppet.seatRetryAt = system.Now() + 0.2;
+    puppet.seatCheckAt = 0.0;
+  }
+}
