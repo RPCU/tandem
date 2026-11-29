@@ -1309,7 +1309,7 @@ boss_fight() {
     cmd boss health 45
     # (FloatToStringPrec drops a whole number's ".0": "45% health".)
     expect 'bosses: our boss [0-9]+ set to 45(\.0)?% health' 5
-    pause 3
+    pause 3 # settle: its phase moves on here alone before anyone joins; no line shows it
     partner_join
     me=$(psince | grep -oE 'in the session as player [0-9]+' | tail -1 | awk '{ print $NF }')
     pcmd god on
@@ -1321,18 +1321,13 @@ boss_fight() {
   at "$bx $(awk -v y="$by" 'BEGIN { print y - 30.0 }') $bz"
   expect_partner 'bosses: proxy [0-9]+ [^ ]+ \([a-z]+, type [0-9]+, [0-9]+ weak spots\) here' 20
   # The same phase on both (its PhaseN effect: the ones its scripts read).
-  pause 2
   query phase boss phase
-  pquery pphase boss phase
-  expect_value "$pphase" = "$phase"
+  await_pvalue pphase = "$phase" 12 boss phase
   # The game's own boss bar on both HUDs.
   expect_partner 'bosses: boss bar for proxy [0-9]+ [^ ]+ asked on our HUD' 30
   expect 'bosses: boss bar for our boss [0-9]+ [^ ]+ asked on our HUD' 30
-  pause 2
-  query bar boss bar
-  expect_value "$bar" = shown
-  pquery pbar boss bar
-  expect_value "$pbar" = shown
+  await_value bar = shown 12 boss bar
+  await_pvalue pbar = shown 10 boss bar
   shot "$name-bar"
   pshot "$name-bar-partner"
   if [ -n "${BOSS_AI_EVENT:-}" ]; then
@@ -1347,9 +1342,7 @@ boss_fight() {
     pmark
     pcmd boss cloak
     expect_partner 'bosses: our V cloaked' 5
-    pause 2
-    cmd boss camo
-    expect 'bosses: camo check: puppet [0-9]+ cloaked true' 10
+    await_report 12 'bosses: camo check: puppet [0-9]+ cloaked true' boss camo
   fi
   # Whom it attacks: the partner, 3 m off, for a while; its attacks reach
   # the partner's V on the partner's game: a blow as the host's hit, a
@@ -1358,17 +1351,15 @@ boss_fight() {
   # HMG).
   expect "bosses: our boss [0-9]+ targets player $me" 30
   expect_partner "combat: npc hit applied to our V|shots: npc [0-9]+'s shot hit our V" 40
-  pause 5
-  query targets boss targets
+  await_value targets '~' "(^|,)$me:" 15 boss targets
   note "whom the boss attacked (player:seconds): $targets"
-  expect_value "$targets" '~' "(^|,)$me:"
   # The partner's hits on its proxy are the host boss's.
   query health boss health
   pcmd npc punch 40
   pcmd npc punch 40
   pcmd npc punch 40
   expect "outcomes: [0-9]+ struck by player $me: " 15
-  pause 2
+  pause 2 # settle: the three punches landed before its health is noted; no line counts them
   query after boss health
   note "its health before the partner's hits: $health%, after: $after%"
   # A weak spot broken on the host breaks on the partner's proxy too.
@@ -1395,12 +1386,10 @@ boss_fight() {
     cmd boss scripted-kill
     expect 'bosses: our npc [0-9]+.s scripted kill of player [0-9]+.s V: sent to their game' 10
     expect_partner 'bosses: npc [0-9]+.s scripted kill sends our V to -2174' 10
-    pause 3
-    pquery ppos position
-    expect_value "$ppos" '~' '^-217[0-9]'
+    await_pvalue ppos '~' '^-217[0-9]' 13 position
     # Back beside the boss for its death.
     pat "$(awk -v x="$bx" 'BEGIN { print x + 3.0 }') $by $bz"
-    pause 3
+    pause 3 # settle: the boss's proxy there again around the partner, back from afar, before its death; no line shows it
   fi
   # Its death on both, and both bars gone.
   pmark
@@ -1413,11 +1402,8 @@ boss_fight() {
   # (bosses::BarFor: the notifier with combatEnded on its own V).
   expect 'bosses: boss bar for our boss [0-9]+ [^ ]+ let go \(died\)' 5
   expect_partner 'bosses: boss bar for proxy [0-9]+ [^ ]+ let go \(died\)' 5
-  pause 3
-  query bar boss bar
-  expect_value "$bar" = hidden
-  pquery pbar boss bar
-  expect_value "$pbar" = hidden
+  await_value bar = hidden 13 boss bar
+  await_pvalue pbar = hidden 10 boss bar
   shot "$name-dead"
   pshot "$name-dead-partner"
   cmd god off
