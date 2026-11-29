@@ -2013,7 +2013,7 @@ private:
   std::map<proto::NpcId, proto::BossState> m_bossStates;
   std::map<proto::NpcId, proto::NpcPoise> m_npcPoiseEarly; // ours, said before its spawn
   // The NPCs of our range we announced (a poise before the first spawn
-  // waits for it; after a removal it is said), at most kNpcsSaid.
+  // waits for it; after a removal it is dropped), at most kNpcsSaid.
   std::set<proto::NpcId> m_npcsSaid;
   static constexpr std::size_t kNpcsSaid = 8192;
   void OnGuestCombat(proto::PlayerId player, const proto::Message &message,

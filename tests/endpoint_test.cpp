@@ -1880,6 +1880,50 @@ TEST_CASE("an NPC's poise said before its spawn goes after it; one never announc
   CHECK(poise->poise == 0.25f);
 }
 
+TEST_CASE("a poise said after its NPC is gone reaches nobody, a later joiner included") {
+  // One host, two guests in turn (markers after hacks-ultimate, 2026-11-29):
+  // the host's game said NPC 2's poise after its removal, and the guest
+  // that joined next heard it of an NPC it was never told of (the
+  // referee's ids.unknown-npc).
+  const auto port = NextPort();
+  std::string error;
+  auto host = Endpoint::Host({"host"}, port, error);
+  REQUIRE_MESSAGE(host, error);
+  auto a = Endpoint::Join({"a"}, "127.0.0.1", port, error);
+  REQUIRE_MESSAGE(a, error);
+  REQUIRE(Pump({host.get(), a.get()},
+               [&](std::size_t, const auto &) { return a->Players().size() == 2; }));
+  host->SendNpcSpawn({.npc = 2, .record = 1});
+  host->SendNpcSpawn({.npc = 3, .record = 1});
+  CHECK(host->SendCombat(proto::NpcPoise{.npc = 2, .poise = 0.5f}));
+  CHECK(host->SendCombat(proto::NpcPoise{.npc = 3, .poise = 0.25f}));
+  PumpFor({host.get(), a.get()}, 200ms);
+  host->SendNpcGone({.npc = 2, .reason = proto::kGoneDead});
+  CHECK_FALSE(host->SendCombat(proto::NpcPoise{.npc = 2, .poise = 0.f}));
+  PumpFor({host.get(), a.get()}, 200ms);
+  a->Leave();
+  REQUIRE(
+      Pump({host.get()}, [&](std::size_t, const auto &) { return host->Players().size() == 1; }));
+  auto b = Endpoint::Join({"b"}, "127.0.0.1", port, error);
+  REQUIRE_MESSAGE(b, error);
+  std::vector<proto::NpcPoise> heard;
+  const auto collect = [&](std::size_t i, const std::vector<SessionEvent> &events) {
+    for (const auto &event : events)
+      if (const auto *combat = std::get_if<events::Combat>(&event); combat && i == 1)
+        if (const auto *poise = std::get_if<proto::NpcPoise>(&combat->message))
+          heard.push_back(*poise);
+  };
+  REQUIRE(Pump({host.get(), b.get()}, [&](std::size_t i, const auto &events) {
+    collect(i, events);
+    return b->Players().size() == 2;
+  }));
+  PumpFor({host.get(), b.get()}, 300ms, collect);
+  // NPC 3's poise, the one it is shown; nothing of NPC 2.
+  REQUIRE(heard.size() == 1);
+  CHECK(heard[0].npc == 3);
+  CHECK(heard[0].poise == 0.25f);
+}
+
 TEST_CASE("hit outcomes: strikes to the host, wounds and rules to all, area hits to their V") {
   // NPC 7 is never spawned: only the routing is tested.
   test::ExpectReferee({"ids.unknown-npc"});
