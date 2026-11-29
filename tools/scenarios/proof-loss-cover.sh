@@ -34,13 +34,17 @@ pause 12
 note "link: $(grep -E '^shape: [0-9]+ passed' "$out/shape.log" | tail -1 | sed 's/^shape: //'); $(grep -c 'outage on' "$out/shape.log") outage(s)"
 loss=$(since | grep -oE '[0-9]+ player\(s\), rtt [0-9]+ ms, loss [0-9.]+%' | tail -1)
 note "our game: $loss"
-# The puppet: every 10 s a line with its teleports (a jump to catch up)
-# and the poses heard.
-teleports=$(since | grep -oE "puppet $player: [0-9]+ frames.* ([0-9]+) teleports" | tail -1 | grep -oE '[0-9]+ teleports' | grep -oE '[0-9]+')
+# The puppet: every 5 s a line with its teleports (a jump to catch up)
+# since it was made, and the poses heard. The walk's own: the last count
+# less the first since the mark (the join's arrival and pat's 6 m jump
+# before it are teleports too).
+read -r t1 t2 < <(since | grep -oE "puppet $player: [0-9]+ frames.* [0-9]+ teleports" | grep -oE '[0-9]+ teleports' | grep -oE '[0-9]+' | sed -n '1p;$p' | tr '\n' ' ')
+teleports=$([ -n "$t1" ] && [ -n "$t2" ] && echo $((t2 - t1)))
 read -r p1 p2 < <(since | grep -oE "  player $player: .* ([0-9]+) poses" | grep -oE '[0-9]+ poses' | grep -oE '[0-9]+' | sed -n '1p;$p' | tr '\n' ' ')
 note "the partner's puppet: ${teleports:-?} teleport(s), poses ${p1:-?} -> ${p2:-?}"
 [ -n "$p1" ] && [ -n "$p2" ] && [ "$p2" -gt "$p1" ] || fail "the partner's poses stopped coming over the bad link"
-[ "${teleports:-0}" -le 2 ] || fail "the partner's puppet jumped $teleports times (smoothing lost)"
+[ -n "$teleports" ] || fail "no line of the partner's puppet (puppet $player: … teleports) over the walk"
+[ "$teleports" -le 2 ] || fail "the partner's puppet jumped $teleports times (smoothing lost)"
 # A reliable word, sent while the link drops datagrams: it arrives (the
 # partner unlinks from us and asks again: pair-phone-call's request).
 host_name=$(remote "cd '$pdir'; f=\$(ls -t red4ext/logs/tandem-*.log | head -1); grep -a 'Session-JoinedOf' \"\$f\" | tail -1" | sed -E "s/.*Joined (.*)'s session.*/\1/")
