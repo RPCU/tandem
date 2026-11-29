@@ -392,6 +392,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-vehicle-move", "smooth movement of other players' vehicles (they are teleported)");
     this.Text("Tandem-Degraded-Id-body-slots", "grapples held by the game on other players' bodies (a grabbed NPC is placed in front of them)");
     this.Text("Tandem-Degraded-Id-crowd-spawners", "our own traffic kept from spawning where another player's game runs the street");
+    this.Text("Tandem-Degraded-Id-crowd-agents", "our own crowd taken out where another player's game runs the street (it stays there)");
     this.Text("Tandem-Degraded-Id-ragdoll-state", "bodies read and laid as their owners' lie (each copy lies as its own fall left it)");
     this.Text("Tandem-Degraded-Id-activity-marks", "the host's NCPD activities on your map (your own are shown)");
     this.Text("Tandem-Degraded-Id-scene-test", "the scene test commands (developers' tests only)");
@@ -987,6 +988,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-vehicle-move", "le déplacement fluide des véhicules des autres joueurs (ils sont téléportés)");
     this.Text("Tandem-Degraded-Id-body-slots", "les prises tenues par le jeu sur le corps des autres joueurs (un PNJ saisi est placé devant eux)");
     this.Text("Tandem-Degraded-Id-crowd-spawners", "notre propre circulation empêchée d'apparaître là où le jeu d'un autre joueur gère la rue");
+    this.Text("Tandem-Degraded-Id-crowd-agents", "notre propre foule retirée là où le jeu d'un autre joueur gère la rue (elle y reste)");
     this.Text("Tandem-Degraded-Id-ragdoll-state", "les corps lus et couchés comme ceux de leurs propriétaires (chaque copie reste comme sa chute l'a laissée)");
     this.Text("Tandem-Degraded-Id-activity-marks", "les activités du NCPD de l'hôte sur votre carte (les vôtres sont affichées)");
     this.Text("Tandem-Degraded-Id-scene-test", "les commandes de test des scènes (tests des développeurs seulement)");

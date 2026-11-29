@@ -43,6 +43,7 @@ inline constexpr std::string_view kTrace = "anim trace";
 inline constexpr std::string_view kVehicleMove = "vehicle move";
 inline constexpr std::string_view kBodySlots = "body slots";
 inline constexpr std::string_view kCrowdSpawners = "crowd spawners";
+inline constexpr std::string_view kCrowdAgents = "crowd agents";
 inline constexpr std::string_view kRagdoll = "ragdoll state";
 inline constexpr std::string_view kActivityMarks = "activity marks";
 inline constexpr std::string_view kPoseData = "pose data";

@@ -414,7 +414,7 @@ void CheckDisposeGate() {
 // the population system. 0: no stub (the caller disposes of it); 1: removed;
 // 2: it has one and cannot be removed now (the path off, or its id wider
 // than the population system's): left alone.
-int RemoveIfStubbed(void *entity) {
+int RemoveIfStubbed(void *entity, bool mayRemove) {
   if (!entity)
     return 2;
   auto *stubs = GameSystem("gameIEntityStubSystem");
@@ -453,8 +453,10 @@ int RemoveIfStubbed(void *entity) {
     return 2; // nothing we can tell: never disposed behind its back
   if (!find(stubs, id))
     return 0;
-  // RemoveEntity looks its stub up by 32 bits and reads it unchecked.
-  if (id > 0xFFFFFFFFull || !find(stubs, id & 0xFFFFFFFFull))
+  // RemoveEntity looks its stub up by 32 bits and reads it unchecked. It only
+  // despawns: a crowd manager that has the entity as its agent keeps its stub
+  // and the stub its raw pointer (vehicles.md §13.192): the caller asked.
+  if (!mayRemove || id > 0xFFFFFFFFull || !find(stubs, id & 0xFFFFFFFFull))
     return 2;
   reinterpret_cast<RemoveEntityFn>(g_removeEntity)(population, static_cast<std::uint32_t>(id), 0);
   g_stubRemoved.fetch_add(1, std::memory_order_relaxed);

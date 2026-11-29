@@ -7,6 +7,7 @@
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>
 
+#include "engine/crowd.hpp"
 #include "engine/guards.hpp"
 #include "engine/vehiclemove.hpp"
 #include "runtime.hpp"
@@ -539,8 +540,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWheels, "TandemWheels", {
 });
 
 namespace tandem::plugin::engine {
-// Game thread, every frame: up to four of the disposals asked for, each
-// through the population system when it spawned it, else entEntity.Dispose
+// Game thread, every frame: up to four of the disposals asked for, each by
+// its crowd manager when one has it, through the population system when it
+// spawned it, else entEntity.Dispose
 // outside the scene's detach phase (the dispose gate); one the gate refuses
 // waits for a later frame.
 void RunDisposals() {
@@ -554,24 +556,34 @@ void RunDisposals() {
     g_disposals.erase(g_disposals.begin(), g_disposals.begin() + static_cast<std::ptrdiff_t>(n));
   }
   std::vector<Red::Handle<Red::ent::Entity>> later;
+  // Whether it was asked by DisposeBySystem (taken off that list).
+  const auto takeSystemOnly = [](const Red::Handle<Red::ent::Entity> &entity) {
+    std::scoped_lock lock(g_disposeLock);
+    const auto it = std::ranges::find_if(
+        g_systemOnly, [&](const auto &e) { return e.instance == entity.instance; });
+    if (it == g_systemOnly.end())
+      return false;
+    g_systemOnly.erase(it);
+    return true;
+  };
   for (auto &entity : now) {
     if (!entity)
       continue;
+    // A crowd manager's agent (a traffic car, a passer-by, often detached in
+    // the crowd's pool) goes only its manager's way: freed behind it, the
+    // crowd's walk wrote through it (vehicles.md §13.192). Not knowing, no
+    // entity the population system spawned is removed (RemoveIfStubbed).
+    const int agent = MarkIfCrowdAgent(entity.instance);
+    if (agent == 1) {
+      takeSystemOnly(entity);
+      continue;
+    }
     if (!DisposeAllowed(entity.instance)) {
       later.push_back(entity);
       continue;
     }
-    bool systemOnly = false;
-    {
-      std::scoped_lock lock(g_disposeLock);
-      const auto it = std::ranges::find_if(
-          g_systemOnly, [&](const auto &e) { return e.instance == entity.instance; });
-      if (it != g_systemOnly.end()) {
-        systemOnly = true;
-        g_systemOnly.erase(it);
-      }
-    }
-    if (RemoveIfStubbed(entity.instance) == 0 && !systemOnly)
+    const bool systemOnly = takeSystemOnly(entity);
+    if (RemoveIfStubbed(entity.instance, agent == 0) == 0 && !systemOnly)
       Red::CallVirtual(entity.instance, "Dispose");
   }
   if (!later.empty()) {

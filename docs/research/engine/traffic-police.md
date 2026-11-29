@@ -443,11 +443,14 @@ distantOnly)`) and enable (`0x142BD257C`, hash 2891845843, `(crowd, key)`)
   variables (`0x143917620`, `0x143917658`) and nothing in the exe reads them.
   [2.5-static]
 - **tandem** (`engine/crowd.cpp`, feature `crowd spawners`): the game that
-  does not run its street (deep inside a cover, `regions.md` §6) clears the
-  bytes the enable sets, managers and parked spawner, every frame while so
-  (a quest's enable may set them again), and calls the enable when it runs
-  its street again unless a quest holds the crowd off. Not the request list:
-  it deletes parked cars in sight and goes into the save. [unverified]
+  does not run its street (deep inside a cover, `regions.md` §6) holds its
+  managers' spawn (a hook on `0x140430E40`; a manager switched off by its
+  `+0x248` keeps agents its walk writes through after their bodies are
+  freed: a crash, §13.192) and clears the parked spawner's `+0x9C` every
+  frame while so (a quest's enable may set it again), and calls the enable
+  when it runs its street again unless a quest holds the crowd off. Not the
+  request list: it deletes parked cars in sight and goes into the save.
+  [unverified]
 
 ## 13.34 Traffic and police: open questions (need the game)
 

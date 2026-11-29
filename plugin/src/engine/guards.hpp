@@ -36,8 +36,10 @@ void CheckSlideGuard();
 void CheckDisposeGate();
 bool DisposeAllowed(void *entity);
 // Game thread: an entity the population system spawned is removed by it (1),
-// or left alone (2); 0: not one of its own (the caller disposes of it).
-int RemoveIfStubbed(void *entity);
+// or left alone (2: also whenever `mayRemove` is false, the caller not knowing
+// whether a crowd manager still has it, crowd.hpp); 0: not one of its own
+// (the caller disposes of it).
+int RemoveIfStubbed(void *entity, bool mayRemove = true);
 // Game thread, every frame (main.cpp): the disposals the scripts asked for
 // (wheels_natives.cpp), a few a frame.
 void RunDisposals();
