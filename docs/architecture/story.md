@@ -919,7 +919,7 @@ reads, after the restart, the facts it wrote down before the join.
 
 ### Safety
 
-- `tandem.ini` `host_world = on|off` (on): off, the guest keeps its own
+- `tandem.ini` `host_world = on|off` (off by default until the overlay crash of 2026-11-29 is fixed: a guest crashed 2–3 s after the overlay applied, exe+0x22ca442): off, the guest keeps its own
   world and the old leave steps (`leave`, `progression.md`). The test
   roles (`tools/game.sh role`) set it off, so every other scenario keeps
   its guest in its own world; the `hostworld-*` scenarios turn it on.
