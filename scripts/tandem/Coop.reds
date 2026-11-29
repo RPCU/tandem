@@ -224,43 +224,40 @@ public class TandemCoop {
     if StrLen(status.hostId) > 0 {
       target = TandemCoop.NameOfHostId(status.hostId);
     }
-    if status.role == 1 {
-      if status.state == 0 {
-        ArrayPush(lines, TandemText.FE(english, "Status-HostAtLoad", s"\(status.port)"));
-      } else if status.state == 5 {
-        ArrayPush(lines, TandemText.FE(english, "Status-HostFailed", TandemText.Reason(status.detail, english)));
-      } else {
-        ArrayPush(lines, TandemText.FE(english, "Status-Hosting", s"\(status.port)"));
-        let code = TandemNative.RelayCode();
-        let relay = TandemNative.RelayStatus();
-        if StrLen(code) > 0 {
-          ArrayPush(lines, TandemText.FE(english, TandemNative.RelayCodeKept() ? "Status-CodeKept" : "Status-Code", code));
-        } else if StrLen(relay) > 0 && !Equals(relay, "ready") {
-          ArrayPush(lines, TandemText.FE(english, "Status-Relay", TandemText.Reason(relay, english)));
-        }
-        for line in TandemCoop.ConnectionLines(english) {
-          ArrayPush(lines, line);
-        }
+    let kind = TandemCoopRules.StatusLine(status.role, status.state);
+    if kind == 0 {
+      ArrayPush(lines, TandemText.FE(english, "Status-HostAtLoad", s"\(status.port)"));
+    } else if kind == 1 {
+      ArrayPush(lines, TandemText.FE(english, "Status-HostFailed", TandemText.Reason(status.detail, english)));
+    } else if kind == 2 {
+      ArrayPush(lines, TandemText.FE(english, "Status-Hosting", s"\(status.port)"));
+      let code = TandemNative.RelayCode();
+      let relay = TandemNative.RelayStatus();
+      if StrLen(code) > 0 {
+        ArrayPush(lines, TandemText.FE(english, TandemNative.RelayCodeKept() ? "Status-CodeKept" : "Status-Code", code));
+      } else if StrLen(relay) > 0 && !Equals(relay, "ready") {
+        ArrayPush(lines, TandemText.FE(english, "Status-Relay", TandemText.Reason(relay, english)));
       }
-    } else if status.role == 2 {
-      if status.state == 0 {
-        ArrayPush(lines, TandemText.FE(english, "Status-JoinAtLoad", target));
-      } else if status.state == 3 {
-        let host = TandemCoop.HostName();
-        ArrayPush(lines, StrLen(host) > 0 ? TandemText.FE(english, "Status-InSessionOf", host) : TandemText.FE(english, "Status-InSessionAt", target));
-        // The host decides them: a guest reads them here, its page has
-        // no row for them (Settings.reds).
-        ArrayPush(lines, TandemSettings.HostRulesLine(english));
-        for line in TandemCoop.ConnectionLines(english) {
-          ArrayPush(lines, line);
-        }
-      } else if status.state == 4 {
-        ArrayPush(lines, TandemText.FE(english, "Status-Retrying", target, TandemText.Reason(status.detail, english)));
-      } else if status.state == 5 {
-        ArrayPush(lines, TandemText.FE(english, "Status-JoinFailed", target));
-      } else {
-        ArrayPush(lines, TandemText.FE(english, "Status-Connecting", target));
+      for line in TandemCoop.ConnectionLines(english) {
+        ArrayPush(lines, line);
       }
+    } else if kind == 3 {
+      ArrayPush(lines, TandemText.FE(english, "Status-JoinAtLoad", target));
+    } else if kind == 4 {
+      let host = TandemCoop.HostName();
+      ArrayPush(lines, StrLen(host) > 0 ? TandemText.FE(english, "Status-InSessionOf", host) : TandemText.FE(english, "Status-InSessionAt", target));
+      // The host decides them: a guest reads them here, its page has
+      // no row for them (Settings.reds).
+      ArrayPush(lines, TandemSettings.HostRulesLine(english));
+      for line in TandemCoop.ConnectionLines(english) {
+        ArrayPush(lines, line);
+      }
+    } else if kind == 5 {
+      ArrayPush(lines, TandemText.FE(english, "Status-Retrying", target, TandemText.Reason(status.detail, english)));
+    } else if kind == 6 {
+      ArrayPush(lines, TandemText.FE(english, "Status-JoinFailed", target));
+    } else if kind == 7 {
+      ArrayPush(lines, TandemText.FE(english, "Status-Connecting", target));
     } else {
       ArrayPush(lines, TandemText.T(english, "Status-None"));
     }
@@ -606,52 +603,16 @@ public class TandemCoopMenu {
   }
 
   public static func PageName(page: TandemCoopPage) -> String {
-    if Equals(page, TandemCoopPage.Coop) {
-      return "coop";
-    }
-    if Equals(page, TandemCoopPage.Host) {
-      return "host";
-    }
-    if Equals(page, TandemCoopPage.Join) {
-      return "join";
-    }
-    if Equals(page, TandemCoopPage.Save) {
-      return "save";
-    }
-    if Equals(page, TandemCoopPage.Settings) {
-      return "settings";
-    }
-    return "root";
+    return TandemCoopRules.PageName(EnumInt(page));
   }
 
   public static func PageOf(name: String) -> TandemCoopPage {
-    if Equals(name, "coop") {
-      return TandemCoopPage.Coop;
-    }
-    if Equals(name, "host") {
-      return TandemCoopPage.Host;
-    }
-    if Equals(name, "join") {
-      return TandemCoopPage.Join;
-    }
-    if Equals(name, "save") {
-      return TandemCoopPage.Save;
-    }
-    if Equals(name, "settings") {
-      return TandemCoopPage.Settings;
-    }
-    return TandemCoopPage.Root;
+    return IntEnum<TandemCoopPage>(TandemCoopRules.PageOf(name));
   }
 
   // The page Back (and Esc) leads to.
   public func Up() -> TandemCoopPage {
-    if Equals(this.page, TandemCoopPage.Host) || Equals(this.page, TandemCoopPage.Join) || Equals(this.page, TandemCoopPage.Settings) {
-      return TandemCoopPage.Coop;
-    }
-    if Equals(this.page, TandemCoopPage.Save) {
-      return TandemCoopPage.Join;
-    }
-    return TandemCoopPage.Root;
+    return IntEnum<TandemCoopPage>(TandemCoopRules.Up(EnumInt(this.page)));
   }
 
   private func Add(key: String, action: TandemCoopAction, opt label: String) -> ref<TandemMenuItem> {
@@ -669,12 +630,11 @@ public class TandemCoopMenu {
   public func Build(saves: Int32, inSession: Bool) -> Void {
     ArrayClear(this.items);
     this.builtOffer = this.Offered();
-    if Equals(this.page, TandemCoopPage.Root) {
-      this.Add("Menu-Coop", TandemCoopAction.OpenCoop);
-      return;
-    }
     let problems = TandemNative.CompatProblems();
     let status = TandemNative.SessionStatus();
+    // The co-op campaign played last, the V this host was last joined with.
+    let campaign = TandemCampaignNative.CampaignSave();
+    let last = TandemCampaignNative.LastV(this.hostKey);
     if Equals(this.page, TandemCoopPage.Join) {
       // The hosts joined before, by address or by a join code (known by
       // their name: a code changes from session to session).
@@ -703,7 +663,6 @@ public class TandemCoopMenu {
         item.hostId = host.hostId;
         item.presence = presence;
       }
-      this.Add("Menu-EnterCode", TandemCoopAction.EnterAddress);
     } else if Equals(this.page, TandemCoopPage.Settings) {
       this.sessionNow = inSession || TandemNative.IsStarted();
       let rows = TandemSettings.Rows();
@@ -711,61 +670,20 @@ public class TandemCoopMenu {
         let item = this.Add("", TandemCoopAction.Setting, TandemSettings.Label(key));
         item.target = key;
       }
-    } else if ArraySize(problems) > 0 {
-      // Co-op is off: nothing to host or join, only the report.
-      this.Add("Menu-Report", TandemCoopAction.Report);
-    } else if this.inGame {
-      if inSession {
-        if status.role == 1 {
-          this.Add("Menu-Invite", TandemCoopAction.Invite);
-          // Another join code (a kept one: the next, kept from now on).
-          if StrLen(TandemNative.RelayCode()) > 0 {
-            this.Add("Menu-NewCode", TandemCoopAction.NewCode);
-          }
-        }
-        this.Add("Menu-Mods", TandemCoopAction.Mods);
-        this.Add("Menu-Leave", TandemCoopAction.Leave);
-      } else {
-        this.Add("Menu-HostNow", TandemCoopAction.HostNow);
-        this.Add("Menu-Join", TandemCoopAction.JoinPage);
-        this.Add("Menu-JoinAddress", TandemCoopAction.JoinAddress);
-      }
-      this.Add("Menu-Report", TandemCoopAction.Report);
-    } else if Equals(this.page, TandemCoopPage.Coop) {
-      // The co-op campaign played last: one click back into it, hosting.
-      let campaign = TandemCampaignNative.CampaignSave();
-      if campaign.index >= 0 {
-        this.Add("Menu-ContinueCampaign", TandemCoopAction.ContinueCampaign);
-      }
-      this.Add("Menu-NewHost", TandemCoopAction.NewHost);
-      this.Add("Menu-Host", TandemCoopAction.HostPage);
-      this.Add("Menu-Join", TandemCoopAction.JoinPage);
-      this.Add("Menu-JoinAddress", TandemCoopAction.JoinAddress);
-      if status.fromMenu {
-        this.Add("Menu-Solo", TandemCoopAction.Solo);
-      }
-      this.Add("Menu-Report", TandemCoopAction.Report);
-    } else {
-      // Host, Save: the V to play (a guest may make a new one).
-      if Equals(this.page, TandemCoopPage.Save) {
-        // The V this host was last joined with first: one click.
-        let last = TandemCampaignNative.LastV(this.hostKey);
-        if StrLen(this.hostKey) > 0 && last.index >= 0 {
-          this.Add("Menu-LastV", TandemCoopAction.LastV, TandemText.F("Menu-LastV", s"\(last.level)", last.location));
-        }
-        this.Add("Menu-NewV", TandemCoopAction.NewV);
-      }
-      if saves > 0 {
-        this.Add("", TandemCoopAction.Continue, TandemText.Vanilla("UI-ScriptExports-Continue0"));
-      }
-      this.Add("", TandemCoopAction.LoadGame, TandemText.Vanilla("UI-ScriptExports-LoadGame0"));
     }
-    // The settings (the recorder among them): "Co-op settings", not the
-    // game's own word, which its Settings entry already uses.
-    if Equals(this.page, TandemCoopPage.Coop) {
-      this.Add("Menu-Settings", TandemCoopAction.Settings);
+    // The rest (TandemCoopRules.Entries): co-op off, the report only; in a
+    // game, the session's (another join code: a kept one, the next kept
+    // from now on); the main menu's Co-op page, the co-op campaign played
+    // last first (one click back into it, hosting); the V to play, this
+    // host's last first (a guest may make a new one), the game's own; the
+    // settings ("Co-op settings", the recorder among them, not the game's
+    // own word); Back.
+    let keys = ["Menu-Coop", "Menu-Back", "Menu-Host", "Menu-Join", "Menu-EnterCode", "", "", "", "Menu-Solo", "Menu-HostNow", "Menu-Invite", "Menu-Leave", "", "Menu-Settings", "", "Menu-Report", "Menu-NewCode", "Menu-JoinAddress", "Menu-Mods", "Menu-NewHost", "Menu-NewV", "Menu-ContinueCampaign", "Menu-LastV"];
+    let labels = ["", "", "", "", "", "", TandemText.Vanilla("UI-ScriptExports-Continue0"), TandemText.Vanilla("UI-ScriptExports-LoadGame0"), "", "", "", "", "", "", "", "", "", "", "", "", "", "", TandemText.F("Menu-LastV", s"\(last.level)", last.location)];
+    let entries = TandemCoopRules.Entries(EnumInt(this.page), ArraySize(problems) > 0, this.inGame, inSession, status.role == 1, StrLen(TandemNative.RelayCode()) > 0, campaign.index >= 0, status.fromMenu, StrLen(this.hostKey) > 0, last.index >= 0, saves);
+    for action in entries {
+      this.Add(keys[action], IntEnum<TandemCoopAction>(action), labels[action]);
     }
-    this.Add("Menu-Back", TandemCoopAction.Back);
   }
 
   // The save the main menu's page offers first, its index (-1 none): on the

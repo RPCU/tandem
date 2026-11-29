@@ -803,7 +803,9 @@ tangled with its reads and writes), 9% in thin adapters. The heaviest:
    (`campaigns::Tracker`, out of the plugin), host IDs (`hosts.hpp`),
    open-world pins (`openworld::LeadOf`, `Credited`, `OwnState`), down,
    revive and respawn (`revive.hpp`; `Revive.reds` 376 to 260), the story
-   system (`story.hpp`; `Story.reds` 367 to 300). Props
+   system (`story.hpp`; `Story.reds` 367 to 300), the co-op menu
+   (`coop_menu.hpp`; `Coop.reds` 356 to 355: its entries' words stay a
+   switch). Props
    had none left worth a native: their one rule, who simulates, was
    already core's (`TandemArea.Owns`).
 2. **Golden traces** (next): short excerpts of real sessions' wires

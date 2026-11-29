@@ -43,6 +43,7 @@ CPP = [
     ROOT / "plugin/src/boss_natives.cpp",
     ROOT / "plugin/src/npc_natives.cpp",
     ROOT / "plugin/src/revive_natives.cpp",
+    ROOT / "plugin/src/coop_natives.cpp",
 ]
 REDS = [
     ROOT / "scripts/tandem/Natives.reds",
@@ -70,6 +71,7 @@ REDS = [
     ROOT / "scripts/tandem/BossNatives.reds",
     ROOT / "scripts/tandem/NpcNatives.reds",
     ROOT / "scripts/tandem/ReviveNatives.reds",
+    ROOT / "scripts/tandem/CoopNatives.reds",
 ]
 
 SCALARS = {
