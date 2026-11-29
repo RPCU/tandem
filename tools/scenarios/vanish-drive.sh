@@ -12,5 +12,5 @@ expect 'player [0-9]+ left' 15
 expect 'gone at the wheel, our V let out of their car' 5
 expect 'coop notice: tandem-peer left the session' 5
 expect 'car left parked' 10
-pause 8
+pause 8 # settle: 8 s with the car left parked, in which the game must not go silent
 reject 'watchdog: game thread silent'

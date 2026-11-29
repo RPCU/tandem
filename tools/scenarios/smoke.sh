@@ -5,5 +5,5 @@
 ensure host
 cmd where
 expect 'where: '
-pause 10
+pause 10 # settle: 10 s of play, in which no error and no silent game thread may come
 reject '\[error|watchdog: game thread silent'

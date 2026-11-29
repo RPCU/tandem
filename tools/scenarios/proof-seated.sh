@@ -8,7 +8,7 @@ partner_join
 at "${SEATED_AT:-kabuki-market}"
 pat "$(spot "${SEATED_AT:-kabuki-market}" | awk '{ print $1 + 3, $2, $3, $4 }')"
 # The street fills and is shared (cars within 100 m, their riders with them).
-pause 20
+pause 20 # settle: the street fills and is shared (no line says it is full)
 rows() { grep -oE 'street list: [0-9]+ (ours|proxy) .* seats [0-9]+' | sed -E 's/street list: ([0-9]+) (ours|proxy) .* seats ([0-9]+)/\1 \2 \3/'; }
 matched=0 differ=0 riders=0 same=" " both=" "
 for _ in 1 2 3; do
@@ -16,7 +16,7 @@ for _ in 1 2 3; do
   pmark
   cmd street list
   pcmd street list
-  pause 3
+  pause 3 # settle: a loop: both lists logged (a line per car, no last line) before they are read
   ours=$(since | rows)
   theirs=$(psince | rows)
   while read -r id kind n; do
@@ -40,7 +40,7 @@ for _ in 1 2 3; do
       same+="$id "
     fi
   done <<<"$theirs"
-  pause 5
+  pause 5 # settle: a loop: paces the three samples apart
 done
 # A car seen once with the same riders on both is the same (people get in
 # and out between two lists taken a moment apart).

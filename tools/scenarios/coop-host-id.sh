@@ -15,7 +15,12 @@ code=$(sed -n 's/.*join code \([0-9A-Z-]*\) (relay.*/\1/p' "$peer_log" | tail -1
 # The first join: by its code. The welcome tells the game the host's ID.
 cmd exit menu anyway
 expect 'exit: to the main menu' 15
-pause 5
+# The main menu up, its saves read again after its world came (a pick
+# taken while it reads them loads nothing: coop-campaign-open).
+mark
+expect 'main menu world: not a game' 30
+mark
+expect 'campaign: reading the metadata of [0-9]+ save' 30
 cmd coop join "$code"
 expect 'coop: main menu page save:' 15
 cmd coop pick continue
@@ -28,7 +33,12 @@ expect 'coop: left the session' 10
 # The next time: the Join list asks the relay, and the host is joinable.
 cmd exit menu anyway
 expect 'exit: to the main menu' 15
-pause 5
+# The main menu up, its saves read again after its world came (a pick
+# taken while it reads them loads nothing: coop-campaign-open).
+mark
+expect 'main menu world: not a game' 30
+mark
+expect 'campaign: reading the metadata of [0-9]+ save' 30
 cmd coop menu join
 expect 'presence: [0-9]+ recent host\(s\) asked of the relay' 15
 expect 'coop: main menu: the saves. list came: page join built again|coop: main menu page join:.*tandem-peer \(online: join\)' 15
@@ -51,18 +61,22 @@ expect 'coop: left the session' 10
 pkill -x tandem-peer || true
 peer host --relay "$RELAY" --host-key "$key" --host-invite --mode idle --body male
 expect_peer 'host ID [0-9a-f]{32} \(invite only\)' 15
-pause 3
+expect_peer 'relay: registered' 13
 cmd exit menu anyway
 expect 'exit: to the main menu' 15
-pause 5
+# The main menu up, its saves read again after its world came (a pick
+# taken while it reads them loads nothing: coop-campaign-open).
 mark
+expect 'main menu world: not a game' 30
+mark
+expect 'campaign: reading the metadata of [0-9]+ save' 30
 cmd coop menu join
 expect 'coop: main menu page join:.*tandem-peer \(online, not open to you\)' 20
 # Gone: offline, once the relay forgets its binding (a minute).
 pkill -x tandem-peer || true
-pause 70
+pause 70 # settle: time-based: the relay forgets the mock's binding after a minute (no line here says it)
 cmd coop menu coop
-pause 2
+expect 'coop: main menu page coop:' 12
 mark
 cmd coop menu join
 expect 'coop: main menu page join:.*tandem-peer \(offline\)' 20

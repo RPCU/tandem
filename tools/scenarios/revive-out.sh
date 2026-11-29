@@ -11,7 +11,8 @@ cmd revive down
 expect 'revive: our V is down \(revivable\)' 10
 expect 'revive: revived by tandem-peer' 20
 expect 'revive: our V is up at 40 %' 15
-pause 5
+# Up for good (the state machine too) before the next fall.
+expect 'revive: up: the state machine is past its death state' 15
 cmd revive down
 expect 'revive: our V is out \(down again [0-9]+ s after a revive\)' 10
 expect_peer 'player 1 is out' 5
@@ -23,7 +24,7 @@ expect 'revive: up: the state machine is past its death state' 10
 pkill -x tandem-peer
 expect 'player [0-9]+ left' 15
 expect 'revive: nobody else here: our V is no longer kept from dying \(it is up\)' 5
-pause 3
+pause 3 # settle: 3 s after the partner left, in which our V (up) must not die
 reject 'with our V (down|out): it dies'
 reject 'alone and down'
 reject 'our V dies: death screen'

@@ -5,7 +5,7 @@ ensure join
 host_world - --mode idle
 if [ "$sessioned" != 1 ]; then
   note 'no recorded session (recordings/session/city.tsession, docs/architecture/recordings.md "A recorded host session"): nothing to replay'
-  pause 3
+  pause 3 # settle: the synthetic host's session runs a moment under the end's checks
   return 0
 fi
 seconds=$(build/linux/peer/tandem-peer play-info "recordings/session/${SESSION:-city}.tsession" | sed -n 's/^play: \([0-9]*\).*/\1/p')
@@ -17,7 +17,7 @@ expect 'puppet 6[0-9]{4}: controller handed to the engine' 120
 # The whole session plays out (expect and pause fail on a game thread silent
 # for 45 s: longer than any loading screen).
 expect_peer 'session: done' $((${seconds:-600} + 120))
-pause 10
+pause 10 # settle: 10 s after the replay, in which no resync storm and no stray proxy may come
 # Our copy of the host's world never disagreed with it for long, nor kept a
 # proxy the host had no NPC for.
 at_most 3 'resync: asking the host for'

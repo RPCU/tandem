@@ -4,7 +4,7 @@
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body female
 expect 'joined \(player [0-9]+' 20
-pause 3
+expect 'revive: another player is here: our V goes down instead of dying' 13
 cmd revive fresh
 expect 'revive fresh: no recent revive' 5
 cmd revive nospot
@@ -29,5 +29,5 @@ reject 'no end of the loading screen'
 # The respawn's loading screen stalls the game thread (the watchdog says so,
 # then that it is back): only what comes after it.
 mark
-pause 3
+pause 3 # settle: 3 s past the loading screen, in which the game thread must not go silent
 reject 'watchdog: game thread silent'

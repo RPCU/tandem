@@ -9,12 +9,10 @@ cmd where
 expect 'where: '
 cmd teleport home
 expect 'teleport: '
-pause 15
+pause 15 # settle: paces the recording: 15 s of solo play in the segment the cut closes
 cmd recorder cut
 expect 'recorder: segment .* closed, .*cost \{"script_ticks":[1-9]' 15
-pause 5
-cmd recorder status
-expect 'recorder: recording [0-9]' 10
+await_report 15 'recorder: recording [0-9]' recorder status
 auto="$dir/red4ext/plugins/tandem/recordings/auto"
 segments=$(remote "ls '$auto' | grep -c '\.tsession$'" || true)
 [ "${segments:-0}" -ge 1 ] || fail "no segment in $auto"

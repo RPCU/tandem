@@ -7,7 +7,7 @@ ensure join saves=on
 host_world - --mode idle
 expect 'in the session as player' 30
 expect 'save: leave solo -> session' 20
-pause 3
+pause 3 # settle: the first join's save steps logged before the mark (the rejoin's are expected after it); no line ends them
 mark
 cmd checkpoint dry
 expect 'checkpoint: leaving to save our V, then joining again \(dry\)' 10

@@ -14,8 +14,6 @@ expect 'player [0-9]+ left' 15
 expect 'regions: npc [0-9]{8,} is ours to run, from player [0-9]+ \(inherited\)' 5
 expect 'regions: handover in: npc [0-9]{8,} from player [0-9]+ health [0-9.]+ effects 0 target player 0 \(inherited\)' 5
 expect 'coop notice: far left the session' 5
-pause 6
-cmd npc count
-expect 'npcs shared: [0-9]+, .*ours ([3-9]|[1-9][0-9]+), proxies 0'
+await_report 36 'npcs shared: [0-9]+, .*ours ([3-9]|[1-9][0-9]+), proxies 0' npc count
 reject 'consistency: proxy [0-9]+ has no NPC on the host, removed'
 reject 'watchdog: game thread silent'

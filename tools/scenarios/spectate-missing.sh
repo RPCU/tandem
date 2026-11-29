@@ -4,12 +4,12 @@
 ensure join
 peer host --mode front --body male --story tools/scenarios/spectate-missing.story
 expect 'in the session as player' 30
-pause 3
+# (A switch the tick reads, kept until the test reset: its watch is the outcome.)
 cmd story spectate missing on
-expect 'spectate: watching .*our V parked: \(e\) the host.s V among quest interiors' 10
+expect 'spectate: watching .*our V parked: \(e\) the host.s V among quest interiors' 13
 expect 'spectate: watching through the host.s camera' 10
 expect 'story: our story flags 32' 5
-pause 4
+pause 4 # settle: watching a while, in which the curtain must not stay black too long
 cmd story spectate missing off
 expect 'spectate: our own V again \(the reason is over: \(e\)' 10
 expect 'spectate: our own camera again' 5

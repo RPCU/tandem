@@ -10,7 +10,7 @@ cmd where
 expect 'where: '
 cmd teleport home
 expect 'teleport: '
-pause 20
+pause 20 # settle: 20 s of solo play, in which no co-op system may act
 cmd coop status
 expect 'coop: Not in a session'
 # What any co-op system logs when it acts.

@@ -7,14 +7,13 @@
 # each screen (the HUDs differ) compared by RMSE, 0 the same, 1 opposite.
 ensure host
 partner_join
-pause 3
 mark
 pmark
 cmd story spectate on
 expect 'spectate: test moment on' 5
 expect_partner 'spectate: watching .*our V parked' 15
 expect_partner 'spectate: watching through the host.s camera \(fov' 10
-pause 3
+pause 3 # settle: the screenshots show the partner watching through our camera
 shotpair proof-cutscene-1
 mid() { magick "$1" -gravity center -crop 640x360+0+0 +repage -colorspace gray "$2"; }
 rmse() {
@@ -24,7 +23,7 @@ rmse() {
 first=$(rmse proof-cutscene-1 || echo 1)
 # Our view turns (our V a quarter turn where it stands): the stream follows.
 at "$(spot test-field | awk '{ print $1, $2, $3, 90 }')"
-pause 3
+pause 3 # settle: the screenshots show the turned view on both
 shotpair proof-cutscene-2
 second=$(rmse proof-cutscene-2 || echo 1)
 note "the guest's picture against ours: RMSE $first, after a quarter turn $second"

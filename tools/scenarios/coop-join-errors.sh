@@ -7,7 +7,12 @@ old=$(remote "sed -n 's/^relay *= *//p' '$ini'" | head -1)
 cmd coop set relay
 cmd exit menu anyway
 expect 'exit: to the main menu' 15
-pause 5
+# The main menu up, its saves read again after its world came (a pick
+# taken while it reads them loads nothing: coop-campaign-open).
+mark
+expect 'main menu world: not a game' 30
+mark
+expect 'campaign: reading the metadata of [0-9]+ save' 30
 # Nobody hosts at this documentation address.
 cmd coop join 192.0.2.1:27450
 expect 'coop: main menu page save:' 15
@@ -23,13 +28,17 @@ shot coop-join-errors
 # A join code with no relay in tandem.ini: refused in the menu, no load.
 cmd exit menu anyway
 expect 'exit: to the main menu' 15
-pause 5
+# The main menu up, its saves read again after its world came (a pick
+# taken while it reads them loads nothing: coop-campaign-open).
 mark
+expect 'main menu world: not a game' 30
+mark
+expect 'campaign: reading the metadata of [0-9]+ save' 30
 cmd coop join K7Q-2M9
 expect 'coop: main menu page save:' 15
 cmd coop pick continue
 expect 'coop: main menu: K7Q-2M9 not joined: a join code needs a relay \(popup\)' 10
-pause 3
+pause 3 # settle: a code refused in the menu must start no join
 reject 'session: starting as join'
 # With a relay: a code no session has, refused at once, in words.
 if [[ -n ${RELAY:-} ]]; then

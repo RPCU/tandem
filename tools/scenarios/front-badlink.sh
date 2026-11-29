@@ -11,6 +11,6 @@ expect 'player [0-9]+: [0-9]+ states, [0-9]+ dropped, [0-9]+ poses, drawn (1[5-9
 expect 'pose stream: player [0-9]+ drawn' 30
 expect_peer 'look from player 1' 20
 expect_peer 'bad network: [0-9]+ datagrams through, [1-9][0-9]* lost' 20
-pause 10
+pause 10 # settle: 10 s on the bad link, in which the session must not end nor the game go silent
 reject 'watchdog: game thread silent'
 reject 'session ended'

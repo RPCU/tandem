@@ -7,7 +7,12 @@ here=$(ip -4 -o route get "$game_ip" | awk '{ for (i = 1; i < NF; i++) if ($i ==
 peer host --mode region --region-far 300 --region-walk-at -1 --region-npcs 0 --body male
 cmd exit menu
 expect 'exit: to the main menu' 15
-pause 10
+# The main menu up, its saves read again after its world came (a pick
+# taken while it reads them loads nothing: coop-campaign-open).
+mark
+expect 'main menu world: not a game' 30
+mark
+expect 'campaign: reading the metadata of [0-9]+ save' 30
 # The main menu's Join a game, by address (a join code goes the same way).
 cmd coop join "$here:27450"
 expect 'coop: main menu page save:.*Create a new V.*Continue' 15

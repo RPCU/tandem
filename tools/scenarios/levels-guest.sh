@@ -17,7 +17,5 @@ shot levels-guest
 # The host goes: nothing of its levels is kept.
 pkill -x tandem-peer
 expect 'session ended' 60
-pause 3
-cmd progress
-expect 'levels: ours 0, session 0 \(0 players\), 0 NPCs moved; .* 0 owners. levels known' 10
+await_report 13 'levels: ours 0, session 0 \(0 players\), 0 NPCs moved; .* 0 owners. levels known' progress
 reject 'watchdog: game thread silent'

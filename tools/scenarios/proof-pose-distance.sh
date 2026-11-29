@@ -8,21 +8,21 @@ partner_join
 player=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
 rate() {
   mark
-  pause 23
+  pause 23 # settle: time-based: two of the net thread's 10 s lines in the count
   since | grep -E "  player $player: .* [0-9]+ poses" | tail -2 |
     awk '{ match($0, /\[[0-9-]+ ([0-9:.]+)\]/, t); split(t[1], h, ":"); s = h[1] * 3600 + h[2] * 60 + h[3]
            match($0, /([0-9]+) poses/, p); n[NR] = p[1]; at[NR] = s }
          END { if (NR < 2 || at[2] <= at[1]) print 0; else printf "%.1f", (n[2] - n[1]) / (at[2] - at[1]) }'
 }
 pat "$(spot test-field | awk '{ print $1 + 40, $2, $3, $4 }')"
-pause 3
+pause 3 # settle: the new distance's pose rate in force before it is counted
 rate_40=$(rate)
 shotpair proof-pose-40
 pat "$(spot test-field | awk '{ print $1 + 150, $2, $3, $4 }')"
-pause 3
+pause 3 # settle: the new distance's pose rate in force before it is counted
 rate_150=$(rate)
 pat "$(spot test-field | awk '{ print $1 + 300, $2, $3, $4 }')"
-pause 3
+pause 3 # settle: the new distance's pose rate in force before it is counted
 rate_300=$(rate)
 note "the partner's poses heard: 40 m $rate_40/s, 150 m $rate_150/s, 300 m $rate_300/s"
 expect_value "$rate_40" '>=' 15

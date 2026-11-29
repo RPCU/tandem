@@ -5,7 +5,8 @@ ensure host
 cmd teleport home
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body male --skip-answer yes
 expect 'joined \(player [0-9]+' 20
-pause 4
+# The mock in the session, to hear our ask.
+expect_peer 'in the session: player [0-9]+' 14
 # Our request (the wheel's path without the wheel: the same Ask).
 cmd skip ask 3
 expect 'activities: asked to skip [0-9]+ -> [0-9]+ s \(reason 0\)' 5

@@ -11,5 +11,5 @@ expect 'look of [0-9]+ keys' 20
 expect 'player [0-9]+: [0-9]+ states, 0 dropped' 20
 expect 'pose stream: player [0-9]+ drawn' 20
 expect_peer 'look from player 1'
-pause 5
+pause 5 # settle: 5 s of the puppet drawn, in which the game thread must not go silent
 reject 'watchdog: game thread silent'

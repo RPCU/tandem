@@ -12,7 +12,6 @@ expect_peer 'your tandem speaks protocol 26, the host.s \([^)]*\) protocol [0-9]
 shot release-protocol-host
 reject 'joined \(player [0-9]+'
 pkill -x tandem-peer
-pause 2
 # A Hello of protocol 6's layout: only its version is read.
 mark
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body female --protocol 6 --hello-layout old

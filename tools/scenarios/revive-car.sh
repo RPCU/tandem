@@ -12,7 +12,7 @@ cmd revive fresh
 expect 'revive fresh: no recent revive' 5
 cmd vehicle ride
 expect "vehicle ride: in player [0-9]+'s car, seat seat_[a-z_]+" 10
-pause 2
+await_value seat '~' ' seat_[a-z_]+ ' 12 mounted
 cmd revive down
 expect 'revive: our V is down \(revivable\)' 10
 expect 'revive: our V is down in its seat \(seat_[a-z_]+\)' 5

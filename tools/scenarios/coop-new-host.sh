@@ -8,7 +8,12 @@ old=$(remote "sed -n 's/^relay *= *//p' '$ini'" | head -1)
 cmd coop set relay "$RELAY"
 cmd exit menu
 expect 'exit: to the main menu' 15
-pause 10
+# The main menu up, its saves read again after its world came (a pick
+# taken while it reads them loads nothing: coop-campaign-open).
+mark
+expect 'main menu world: not a game' 30
+mark
+expect 'campaign: reading the metadata of [0-9]+ save' 30
 cmd coop menu coop
 expect 'coop: main menu page coop:.*Start a new co-op game' 15
 cmd coop pick start a new co-op game

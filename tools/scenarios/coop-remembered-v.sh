@@ -11,7 +11,12 @@ here=$(ip -4 -o route get "$game_ip" | awk '{ for (i = 1; i < NF; i++) if ($i ==
 peer host --mode region --region-far 4 --region-walk-at -1 --region-npcs 0 --body male
 cmd exit menu anyway
 expect 'exit: to the main menu' 15
-pause 10
+# The main menu up, its saves read again after its world came (a pick
+# taken while it reads them loads nothing: coop-campaign-open).
+mark
+expect 'main menu world: not a game' 30
+mark
+expect 'campaign: reading the metadata of [0-9]+ save' 30
 # The first join: by address, with the latest save.
 cmd coop join "$here:27450"
 expect 'coop: main menu page save:.*Create a new V.*Continue' 15
@@ -29,7 +34,12 @@ expect 'coop notice: Back in your own world\. Your V keeps all it earned in tand
 cmd exit menu anyway
 expect 'exit: to the main menu' 15
 expect 'campaign: reading the metadata of [0-9]+ save' 30
-pause 5
+# The main menu up, its saves read again after its world came (a pick
+# taken while it reads them loads nothing: coop-campaign-open).
+mark
+expect 'main menu world: not a game' 30
+mark
+expect 'campaign: reading the metadata of [0-9]+ save' 30
 cmd coop menu join
 expect 'coop: main menu page join:.*tandem-peer' 15
 cmd coop pick tandem-peer

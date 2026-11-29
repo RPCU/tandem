@@ -3,9 +3,11 @@
 ensure host observer=on
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body male
 expect 'joined \(player [0-9]+' 20
+settled=$(settled_lines)
 cmd teleport home
 expect 'teleport: ' 10
-pause 10
+# Home, our V settled there (a loading screen on the way).
+await_settled ours "$settled" '' '' '' 20 >/dev/null || fail "our V did not settle at home within 20 s"
 cmd observer capture scenario
 expect 'observer: capture asked for' 5
 expect 'observer: capture [0-9]+ \(manual\) written: captures/' 20

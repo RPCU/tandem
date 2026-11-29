@@ -24,7 +24,7 @@ expect 'campaign: a co-op campaign loaded: open, hosting as it loads' 10
 expect "session: starting as host on UDP $gport" 10
 expect 'coop notice: Co-op campaign open: friends can drop in \[Session-CampaignOpen\]' 120
 # Alone for a while: it is just playing.
-pause 20
+pause 20 # settle: 20 s hosting alone, in which the host must not fail
 cmd coop status
 expect "coop: Hosting on port $gport" 10
 reject 'coop notice: .*\[Session-HostFailed\]'
@@ -52,7 +52,7 @@ mark
 cmd coop continue
 expect 'campaign: a co-op campaign loaded: closed, played alone' 120
 expect 'coop notice: Co-op campaign, closed: .*\[Session-CampaignClosed\]' 120
-pause 5
+pause 5 # settle: 5 s of the closed campaign, in which no session may start
 reject 'session: starting as host'
 cmd coop status
 expect 'coop: Not in a session' 10
