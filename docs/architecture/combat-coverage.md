@@ -105,7 +105,7 @@ proxies of them.
 | --- | --- |
 | They see the guest as an ally | U: a puppet gets V's attitudes per agent (Attitudes.reds), so they never target it, and their stray hits on it are dropped as vanilla drops a friend's |
 | The guest cannot hurt them | W: friendly to the guest's V on its game (the proxies' attitudes), vanilla's friend rule |
-| They fight whoever fights the guest | U: on the host, an NPC hitting a guest's puppet or hit by a guest becomes a threat to every companion hostile to it (`TandemReactions.RallyCompanions`) |
+| They fight whoever fights the guest | U: on the host, an NPC hitting a guest's puppet or hit by a guest becomes a threat to every companion hostile to it (`TandemReactions.RallyCompanions`, said in the debug log: `reactions: companion … takes on …`); scenario `companions-guest` (`test follower [foe|report]`, `FollowerTest.reds`: a test NPC made our V's follower the game's way, `AIFollowerRole`), not yet run |
 | They follow the guest | D: a follower follows the host's V only, as its quest says; never the guest's |
 | They revive a downed guest | – (vanilla companions revive nobody) |
 
@@ -194,7 +194,10 @@ grenades and every V's thrown object unseen on the other game) and the
 - **A thrown knife is its owner's.** The real one lies in the owner's world
   and is picked up there as in solo (`Cool_Right_Perk_3_1` with it). A copy
   refuses every interaction (`OnInteractionActivationEvent`) and hides its
-  prompt, and goes when the owner picks the real one up.
+  prompt, and goes when the owner picks the real one up: a stuck copy is
+  kept until that end (`ThrowEnd` Gone; 2 min without it, released
+  quietly). Until 2026-11-29 the copy was dropped at its stuck end, so the
+  pickup found nothing and the copy stayed in the world.
 - **Smart rounds** (`ThrowKind::Smart`, State channel, one per shot): our V's
   smart weapon fired (`ShootEvents.OnEnter`) with a lock (the HUD's
   `UI_ActiveWeaponData.SmartGunParams`, the locked target first): the

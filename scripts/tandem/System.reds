@@ -1640,7 +1640,7 @@ public class TandemSystem extends ScriptableSystem {
   }
 
   public func RunCommand(command: String) -> Void {
-    if this.RideCommand(command) || this.BossCommand(command) || TandemBladeTest.Command(this.GetGameInstance(), command) {
+    if this.RideCommand(command) || this.BossCommand(command) || TandemBladeTest.Command(this.GetGameInstance(), command) || TandemFollowerTest.Command(this.GetGameInstance(), command) {
       return;
     }
     if this.ProofCommand(command) {
@@ -2724,6 +2724,11 @@ public class TandemSystem extends ScriptableSystem {
   // Hit outcomes (Outcomes.reds), and the session's NPCs for them.
   public func Outcomes() -> ref<TandemOutcomes> {
     return this.m_outcomes;
+  }
+
+  // Traffic lights (Lights.reds; Parity.reds).
+  public func Lights() -> ref<TandemLights> {
+    return this.m_lights;
   }
 
   public func Npcs() -> ref<TandemNpcs> {

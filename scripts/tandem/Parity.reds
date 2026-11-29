@@ -12,6 +12,9 @@
 //   parity entity: HEX static|dynamic CLASS RECORD APPEARANCE at X Y Z
 //                  dead|alive|- radio N|- body|-
 //   parity device: HEX CLASS at X Y Z status S flags F value V (Devices.reds)
+//   parity light: ID green|red|yellow|off lamp|zebra at X Y Z (a traffic
+//                 light this game knows: its own or its area owner's;
+//                 Lights.reds)
 //   parity glass: (the session's record of what broke, ObjectsNatives)
 //   then `street list` and `npc list` (when the build has it), the
 //   vehicle and NPC lists tools/street-compare.py and npc-compare.py read
@@ -58,6 +61,10 @@ public class TandemParity {
     let tracked = TandemDevices.Get(game);
     if IsDefined(tracked) {
       devices = tracked.ParityList(centers, radius);
+    }
+    let lights = system.Lights();
+    if IsDefined(lights) {
+      lights.ParityList(centers, radius);
     }
     TandemNative.Log(s"parity glass: \(TandemObjects.Record())");
     system.RunCommand("street list");

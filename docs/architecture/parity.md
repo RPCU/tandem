@@ -22,7 +22,7 @@ minute; last: only side by side).
 | # | What | Status | Owner, mechanism (evidence) | What a player notices | Checker |
 | --- | --- | --- | --- | --- | --- |
 | 1 | NPC voices: combat barks, pain, civilians' chatter and screams | partly (not run in game) | the owner's word on each line its NPC's script starts (`NpcVoice`, `npcs.md` "Voices"), said by every proxy's own voice; lines the engine starts without the script call are each game's (none on a proxy); scene lines are replayed (`scene-replay.md`) | — once heard; a bark the engine starts natively is missing on the partner's proxy | not readable (audio) |
-| 2 | Traffic, parked cars, car colours and lights, traffic and walk lights, pop-in, one-sided collisions | partly | area owner's (`traffic.md`); traffic lights and the owner's looks and headlights on proxies are on branch `rides-b` (`TrafficLights`, `npc list`), being fixed on instances a/c | cars appear, differ in colour, lights disagree, a car hit on one screen only | `street-compare.py`, spawned |
+| 2 | Traffic, parked cars, car colours and lights, traffic and walk lights, pop-in, one-sided collisions | partly | area owner's (`traffic.md`); traffic lights and the owner's looks and headlights on proxies are on branch `rides-b` (`TrafficLights`, `npc list`), being fixed on instances a/c | cars appear, differ in colour, lights disagree, a car hit on one screen only | `street-compare.py`, spawned, street (traffic lights) |
 | 3 | Corpses: where they lie and their pose | same (run in game 2026-11-28: copies within 0.01–0.03 m) | a death is the owner's word; every game ragdolls its own proxy, then sets its ragdoll's bodies where the owner's lie, the cut multiplayer's replicated ragdoll state (`CorpsePose`, `regions.md` §5, "Corpses"); a late linker sees its own ragdoll's; a ledger body is laid down with no death played (`regions.md` §14: "a place of death, not a ragdoll's pose") | the same body sprawled another way, metres apart after a blast, a fall or a car; a body that slid down stairs on one screen only | placed, spawned (position) |
 | 4 | Physics props and debris: bins, crates, cones, cans, car parts, limbs | partly (not run in game) | a placed prop entity something moved near a V: its area owner's motion and rest, the others' instance held to it, a touch on another game's prop a push to it, the rest in the session's record (`props.md`); world-node props (instanced destructible meshes: about 9 in 10 of a street's movable bodies, §13.171) not shared, a known limit: each game moves its own from the shared causes; debris with no shared name (car parts, limbs, shards) each game's own effect of a shared cause, by design (`props.md`, "Which ones") | until run: whether a prop entity moves as one; a world-node prop comes to rest in a different place on each screen; debris falls each game's way | `test query prop HEX` on each game (a prop entity); nodes not readable |
 | 5 | A player's summoned car (driving in, parked) | same (not run in game) | its owner's game's: said from its arrival (`OwnCar`), its moves that player's car stream, shown as its owner's car copy, the one its `Seat` later sits in (`garage.md` row 1a) | — once run; the old car after another summon stays parked on the others' screens | spawned |
@@ -157,7 +157,9 @@ puddles, the city's lights), our V's heat, every entity the targeting
 system finds within M m (its static or dynamic id, class, record, look,
 position, dead or alive, a vehicle's radio station, our ledger bodies),
 every device the session follows (`TandemDevices.ParityList`: status,
-state bits, value), the glass record, then `street list` and `npc list`.
+state bits, value), the traffic lights it knows (`TandemLights.ParityList`:
+its own or its area owner's, the colour shown), the glass record, then
+`street list` and `npc list`.
 
 `tools/world-compare.py A.log B.log`, or `--instances a c` (asks both at
 once, `--shots NAME` takes a screenshot of each at that moment), sets the
@@ -165,7 +167,8 @@ last dump of each side by side and prints one line per difference, by
 category: world, placed (static ids: one side only, dead on one, apart
 more than `--apart`, another look or station), spawned (dynamic ids paired
 by class and record within 5 m: those with no twin), devices (bits named;
-the scanner's "exposed" left out: each V's own), glass; then runs
+the scanner's "exposed" left out: each V's own), street (each traffic
+light both know: another colour), glass; then runs
 `street-compare.py` and `npc-compare.py` on the same dumps. It exits 1 on
 any difference; `--only CATEGORY[,…]` counts only those (and skips the
 street and NPC comparisons), `--entity HEX` keeps one device: a two-game

@@ -33,10 +33,10 @@ scenario that does not exist, a scenario covers no row, a row's Kind is not
 its scenarios' kinds, or its Regression is not exactly its scenarios
 marked `# regression`, or its Desk is none of `ok`, `fixed (#N)`, `risk: …`, `–`.
 
-**Counts** (2026-11-29): 302 features, 282 covered, 20 uncovered (each
-blocked, the row says by what); 190 whose every scenario passed in game,
-219 with at least one, 214 with one in the regression set. 321 scenarios,
-229 passed in game, 224 in the regression set.
+**Counts** (2026-11-29): 302 features, 293 covered, 9 uncovered (each
+blocked or not built, the row says why); 190 whose every scenario passed
+in game, 219 with at least one, 214 with one in the regression set. 334
+scenarios, 229 passed in game, 224 in the regression set.
 
 ## The regression set
 
@@ -79,7 +79,16 @@ look on the puppet), `time-mod-slowmo` (a dilation of no reason we follow,
 the guest told), `levels-gap` (the session's level capped at the weaker
 V's plus 5, the plain mean with the gap off), and arm cyberware (`arms-host`,
 `arms-guest`, `pair-arms`: the arm held by the puppet and struck with on
-the NPC's owner, real swings by the pilot, `test arms RECORD`).
+the NPC's owner, real swings by the pilot, `test arms RECORD`). Written 2026-11-29 for the
+blocked rows, on new mock abilities: `combat-throw-knife` and
+`combat-throw-launcher` (`--throw-kind`), `wheels-run-over`
+(`--drive-through`), `companions-guest` (`test follower`, `--hit-record`),
+`npcs-blast-guest` (`--hit-you-kind`), `release-protocol-host` and
+`release-protocol-guest` (`--protocol`, `--hello-layout old`),
+`devices-vending`, `devices-billboard` and their pairs (device kinds
+`vending`, `billboard`; `device break|mend`; query `device E state`),
+`pair-traffic-lights` (`compare street`), `hacks-ultimate` (records as
+vanilla's scripts name them).
 
 ## The map
 
@@ -106,7 +115,7 @@ the NPC's owner, real swings by the pilot, `test arms RECORD`).
 | Session and the co-op menu | Settings keys: changed at once, saved to tandem.ini | [coop-menu](coop-menu.md) | `settings` | solo | pass 11-22 | `settings` | – |
 | Session and the co-op menu | The settings page on screen; the host's rules reach the guests at once | [coop-menu](coop-menu.md) | `settings-page` | mock | pass 11-28 #157 | – | – |
 | Session and the co-op menu | Release: startup check, the install compared at a join, PL required, a bug report | [release](release.md) | `release` | mock | pass 11-22 | `release` | – |
-| Session and the co-op menu | A Hello of another protocol refused in words | [release](release.md) | uncovered | – | blocked: no game of another protocol to join (unit tests: `PeekHelloVersion`) | – | ok: unit tests (`PeekHelloVersion`) |
+| Session and the co-op menu | A Hello of another protocol refused in words | [release](release.md) | `release-protocol-host`, `release-protocol-guest` | mock | not run | – | ok: unit tests (`PeekHelloVersion`; compat_test: `Identity::protocol` both ways, protocol 6's layout) |
 | Session and the co-op menu | News as the game's side notification, questions as the warning line | [strings](strings.md) | `notices-news` | mock | pass 11-27 #137 | `notices-news` | – |
 | Session and the co-op menu | French texts on a French game | [strings](strings.md) | `proof-french` | pair | not run | – | fixed (#198): one probe key reads the same in English and French |
 | Players and their puppets | The puppet spawned, dressed, moving, posed | [players](players.md) | `front` | mock | pass 11-22 | `front` | – |
@@ -156,7 +165,7 @@ the NPC's owner, real swings by the pilot, `test arms RECORD`).
 | Vehicles, garage, transit, traffic | Our traffic stops for a partner on foot | [traffic](traffic.md) | `traffic-yield` | mock | fail 11-22 | – | fixed (#202): the mock stood 10 m off the lanes, no car came within the lane check |
 | Vehicles, garage, transit, traffic | A guest that owns its area runs its world vehicles | [traffic](traffic.md) | `wheels-guest-area` | mock | pass 11-22 | `wheels-guest-area` | – |
 | Vehicles, garage, transit, traffic | A wreck where it burned, on both games and for a rejoin | [traffic](traffic.md) | `proof-wreck` | pair | not run | – | risk: the wreck flag reaching the copy and a rejoining partner |
-| Vehicles, garage, transit, traffic | Traffic lights in step | [traffic](traffic.md) | uncovered | – | blocked: `compare` takes no street category (street-compare.py runs only without `--only`) | – | – |
+| Vehicles, garage, transit, traffic | Traffic lights in step | [traffic](traffic.md) | `pair-traffic-lights` | pair | not run | – | risk: a light is known once it changed in the session; drake-ave's crossing unverified |
 | Vehicles, garage, transit, traffic | A car's damage the same on every copy (dents, tyres, fire, one explosion) | [vehicle-combat](vehicle-combat.md) | `wheels-guest` | mock | pass 11-22 | `wheels-guest` | – |
 | Vehicles, garage, transit, traffic | A guest's shots on the host's car applied by its owner | [vehicle-combat](vehicle-combat.md) | `wheels-host` | mock | not run | – | risk: the vehicle damage path in game (wheels-host) |
 | Vehicles, garage, transit, traffic | A bike knocked off: it goes on riderless | [vehicle-combat](vehicle-combat.md) | `wheels-bike` | mock | pass 11-22 | `wheels-bike` | – |
@@ -164,7 +173,7 @@ the NPC's owner, real swings by the pilot, `test arms RECORD`).
 | Vehicles, garage, transit, traffic | A passenger fights from a partner's car | [vehicle-combat](vehicle-combat.md) | `passenger-combat` | mock | pass 11-22 | `passenger-combat` | – |
 | Vehicles, garage, transit, traffic | A quickhack on a car another player drives goes to the driver | [combat](combat.md) | `hacks-car` | mock | pass 11-22 | `hacks-car` | – |
 | Vehicles, garage, transit, traffic | A quickhack on a shared traffic car, marked "Hacked by" | [devices](devices.md) | `traffic-hack` | mock | pass 11-22 | `traffic-hack` | – |
-| Vehicles, garage, transit, traffic | A car copy into the other V hurts nobody | [vehicle-combat](vehicle-combat.md) | uncovered | – | blocked: the mock player cannot drive into our V (`--mode drive` circles it) | – | – |
+| Vehicles, garage, transit, traffic | A car copy into the other V hurts nobody | [vehicle-combat](vehicle-combat.md) | `wheels-run-over` | mock | not run | – | risk: whether the copy's body, put where it is told, reaches our V on foot |
 | NPCs and regions | The host shares its NPCs: spawns and states | [npcs](npcs.md) | `npcs-host` | mock | pass 11-22 | `npcs-host` | – |
 | NPCs and regions | A guest's proxies follow, its own crowd hidden, gone with the host | [npcs](npcs.md) | `npcs-guest`, `session-guest` | mock | pass 11-22 | `npcs-guest`, `session-guest` | – |
 | NPCs and regions | Proxies over a bad link | [npcs](npcs.md) | `npcs-guest-badlink` | mock | pass 11-22 | `npcs-guest-badlink` | – |
@@ -186,7 +195,7 @@ the NPC's owner, real swings by the pilot, `test arms RECORD`).
 | NPCs and regions | Two regions meet: proxies of each other's NPCs, hits to the owner | [regions](regions.md) | `regions-meet` | mock | pass 11-22 | `regions-meet` | – |
 | NPCs and regions | Crowd density in an overlap | [regions](regions.md) | `regions-overlap` | mock | pass 11-22 | – | – |
 | NPCs and regions | An owner that vanishes: its NPCs inherited | [regions](regions.md) | `regions-vanish` | mock | pass 11-22 | `regions-vanish` | – |
-| NPCs and regions | Companions see a guest as an ally, rally against its attackers | [combat-coverage](combat-coverage.md) | uncovered | – | blocked: no test command makes a follower (`AIFollowerRole`) | – | – |
+| NPCs and regions | Companions see a guest as an ally, rally against its attackers | [combat-coverage](combat-coverage.md) | `companions-guest` | mock | not run | – | risk: a spawned NPC made follower reads as a companion (`IsPlayerCompanion`) |
 | Bosses | One boss on every game: phase, bar, attacks on the partner, weak spots, death | [bosses](bosses.md) | `boss-animals`, `boss-cerberus`, `boss-chimera`, `boss-cyberpsycho`, `boss-darius`, `boss-kurt`, `boss-oda`, `boss-pl-droid`, `boss-pl-miniboss`, `boss-placide`, `boss-royce`, `boss-sasquatch`, `boss-smasher`, `boss-smasher-tower`, `boss-woodman` | pair | fail 11-29 #176 | – | fixed (#193): a dead boss was dropped as gone (no death seen), Cerberus' AI events played twice, a BossState past 24 effects or 16 spots cut silently; risk: a proxy's weak spots in the owner's order, its own boss component's phases at a health jump |
 | Bosses | A partner joins a boss fight under way | [bosses](bosses.md) | `boss-late-join` | pair | fail 11-29 #176 | – | fixed (#193): the death check; risk: the proxy's Smasher component reacting to its 45 % health before the owner's phase arrives |
 | Bosses | Every boss record of the game's data found | [bosses](bosses.md) | `boss-catalogue` | solo | not run | – | risk: `name:kurt`, `name:woodman`, `name:placide` fall back to any record of that name (a replacer) |
@@ -198,13 +207,13 @@ the NPC's owner, real swings by the pilot, `test arms RECORD`).
 | Combat (combat-coverage.md: a row each, its cells) | Arm cyberware: mantis blades, gorilla arms, monowire | [combat-coverage](combat-coverage.md) | `relic-guest` | mock | pass 11-22 (gorilla arms' slow motion and monowire's upload not covered) | `relic-guest` | fixed (#187): a guest's strike on the torso played a head reaction on the host (`ProcessHitReactionZone`) |
 | Combat (combat-coverage.md: a row each, its cells) | Arm cyberware on the NPC's owner: the arm in the puppet's hand, each strike made with it, a mantis kill's clean cut, the one-punch mark and its slow motion kept off the owner's V | [combat-coverage](combat-coverage.md) | `arms-host`, `arms-guest` | mock | not run | – | risk: V's arm items (`Items.MantisBlades`, `Items.StrongArms`, `Items.NanoWires`) on the puppet's NPC body; the strike landing before the one-punch mark |
 | Combat (combat-coverage.md: a row each, its cells) | Arm cyberware between two games: its look holstered and drawn, real swings and charged attacks, a takedown with the arms out, an NPC's mantis blades on the partner, blocked | [combat-coverage](combat-coverage.md) | `pair-arms` | pair | not run | – | risk: the arms' holstered look (the puppet gets only `holstered_default`, engine/look.cpp); real charged attacks through the pilot |
-| Combat (combat-coverage.md: a row each, its cells) | Thrown knives and axes | [combat-coverage](combat-coverage.md) | uncovered | – | blocked: the mock player throws grenades only (`ThrowKind::Grenade`) | – | – |
+| Combat (combat-coverage.md: a row each, its cells) | Thrown knives and axes | [combat-coverage](combat-coverage.md) | `combat-throw-knife` | mock | not run | – | fixed (#196): a stuck copy was dropped before its owner's pickup; risk: `Items.Base_Knife`, `Items.Base_Axe` held by the puppet |
 | Combat (combat-coverage.md: a row each, its cells) | Grenades: a copy from the puppet, its path, its explosion | [combat-coverage](combat-coverage.md) | `combat-throw-host`, `combat-throw-guest`, `combat-throw-bounce`, `combat-throw-kinds` | mock | combat-throw-host: pass 11-22; combat-throw-guest: pass 11-22; combat-throw-bounce: pass 11-22; combat-throw-kinds: not run | `combat-throw-host`, `combat-throw-guest`, `combat-throw-bounce` | ok |
 | Combat (combat-coverage.md: a row each, its cells) | Flash and smoke grenades | [combat-coverage](combat-coverage.md) | `combat-throw-kinds` | mock | not run (the blind effect on proxies (`NpcEffect`) needs a real thrower) | – | ok |
 | Combat (combat-coverage.md: a row each, its cells) | Recon grenade | [combat-coverage](combat-coverage.md) | `combat-throw-kinds` | mock | not run | – | ok |
 | Combat (combat-coverage.md: a row each, its cells) | Cutting and piercing grenades | [combat-coverage](combat-coverage.md) | `combat-throw-kinds` | mock | not run | – | ok |
 | Combat (combat-coverage.md: a row each, its cells) | Sticky and homing grenades | [combat-coverage](combat-coverage.md) | `combat-throw-kinds` | mock | not run (homing not covered (the mock player throws no target)) | – | ok |
-| Combat (combat-coverage.md: a row each, its cells) | Arm projectile launcher | [combat-coverage](combat-coverage.md) | uncovered | – | blocked: the mock player throws grenades only | – | – |
+| Combat (combat-coverage.md: a row each, its cells) | Arm projectile launcher | [combat-coverage](combat-coverage.md) | `combat-throw-launcher` | mock | not run | – | risk: `Items.ProjectileLauncher` held left and its projectile template standing for a round's |
 | Combat (combat-coverage.md: a row each, its cells) | Sandevistan, Kerenzikov: time bubbles | [combat-coverage](combat-coverage.md) | `time` | mock | pass 11-22 | `time` | – |
 | Combat (combat-coverage.md: a row each, its cells) | Berserk, ground slam, superhero landing | [combat-coverage](combat-coverage.md) | `presence-berserk` | mock | not run (the slam's noise (`Noise`) not covered) | – | ok |
 | Combat (combat-coverage.md: a row each, its cells) | Optical camo | [combat-coverage](combat-coverage.md) | `stealth-host`, `presence-status` | mock | pass 11-22 | `stealth-host`, `presence-status` | – |
@@ -212,7 +221,7 @@ the NPC's owner, real swings by the pilot, `test arms RECORD`).
 | Combat (combat-coverage.md: a row each, its cells) | Combat quickhacks: upload and effect to the owner | [combat-coverage](combat-coverage.md) | `hacks-upload`, `hacks-guest` | mock | pass 11-22 | `hacks-upload`, `hacks-guest` | – |
 | Combat (combat-coverage.md: a row each, its cells) | Covert quickhacks: Ping, Whistle, Memory Wipe | [combat-coverage](combat-coverage.md) | `comms-network`, `relic-host` | mock | comms-network: fail 11-22; relic-host: pass 11-22 (Whistle and Memory Wipe on a host NPC not covered) | `relic-host` | ok: comms-network passed 11-29 |
 | Combat (combat-coverage.md: a row each, its cells) | Control quickhacks: Cripple Movement, Weapon Glitch | [combat-coverage](combat-coverage.md) | uncovered | – | blocked: the records are not in the scripts (`--hack-action` needs one checked in game) | – | – |
-| Combat (combat-coverage.md: a row each, its cells) | Ultimate quickhacks: Suicide, Cyberpsychosis, System Collapse | [combat-coverage](combat-coverage.md) | uncovered | – | blocked: as control quickhacks | – | – |
+| Combat (combat-coverage.md: a row each, its cells) | Ultimate quickhacks: Suicide, Cyberpsychosis, System Collapse | [combat-coverage](combat-coverage.md) | `hacks-ultimate` | mock | not run (Cyberpsychosis not covered: its effect's record is not in the scripts) | – | risk: `QuickHack.SuicideHackBase` is a base record |
 | Combat (combat-coverage.md: a row each, its cells) | Breach Protocol | [combat-coverage](combat-coverage.md) | `breach-guest`, `breach-host` | mock | pass 11-22 | `breach-guest`, `breach-host` | – |
 | Combat (combat-coverage.md: a row each, its cells) | Operating systems: RAM, queue, Overclock | [combat-coverage](combat-coverage.md) | uncovered | – | the caster's own game, vanilla (W) | – | – |
 | Combat (combat-coverage.md: a row each, its cells) | Vehicle combat | [combat-coverage](combat-coverage.md) | `wheels-guest`, `wheels-host`, `gunner-turret`, `passenger-combat` | mock | wheels-guest: pass 11-22; wheels-host: not run; gunner-turret: not run; passenger-combat: pass 11-22 | `wheels-guest`, `passenger-combat` | risk: wheels-host and gunner-turret's damage path in game |
@@ -232,7 +241,7 @@ the NPC's owner, real swings by the pilot, `test arms RECORD`).
 | Combat (combat-coverage.md: a row each, its cells) | NPC grenades at a guest | [combat-coverage](combat-coverage.md) | `combat-throw-guest` | mock | pass 11-22 | `combat-throw-guest` | – |
 | Combat (combat-coverage.md: a row each, its cells) | NPC thrown knives and launchers | [combat-coverage](combat-coverage.md) | uncovered | – | not shown on guests (D) | – | – |
 | Combat (combat-coverage.md: a row each, its cells) | NPC netrunner hacks: traced, interrupted, the squad told | [combat-coverage](combat-coverage.md) | `hacks-guest`, `hacks-interrupt`, `hacks-trace-squad` | mock | pass 11-22 | `hacks-guest`, `hacks-interrupt`, `hacks-trace-squad` | – |
-| Combat (combat-coverage.md: a row each, its cells) | NPC area attacks and explosions at a guest | [combat-coverage](combat-coverage.md) | uncovered | – | blocked: no mock host NPC explosion on demand | – | – |
+| Combat (combat-coverage.md: a row each, its cells) | NPC area attacks and explosions at a guest | [combat-coverage](combat-coverage.md) | `npcs-blast-guest` | mock | not run | – | ok: `Attacks.FragGrenade`, `Attacks.PressureWave` named by vanilla's scripts |
 | Combat (combat-coverage.md: a row each, its cells) | A consumable in the puppet's hand | [combat-coverage](combat-coverage.md) | `presence-consumable` | mock | not run | – | risk: which hand vanilla holds an inhaler in (ConsumableTransitions GetSlotTDBID); the mock says the left |
 | Combat (combat-coverage.md: a row each, its cells) | A fist fight with one of the host's NPCs | [activities](activities.md) | `contest-duel` | mock | pass 11-22 | `contest-duel` | – |
 | Stealth and takedowns | Each player detected on their own: stealth meter, combat | [stealth](stealth.md) | `stealth-guest`, `stealth-host` | mock | stealth-guest: pass 11-27 #141; stealth-host: pass 11-22 | `stealth-guest`, `stealth-host` | – |
@@ -251,7 +260,7 @@ the NPC's owner, real swings by the pilot, `test arms RECORD`).
 | Devices, glass, props | Mines and traps | [devices](devices.md) | `pair-devices-mine` | pair | fail 11-28 #153 | – | risk: no mine found near any fixture; needs a known mine spot |
 | Devices, glass, props | Radios and TVs: the host's station | [devices](devices.md) | `devices-media`, `pair-devices-media` | mock, pair | pass 11-28 #148 | `devices-media`, `pair-devices-media` | – |
 | Devices, glass, props | Glass and breakable scenery | [devices](devices.md) | `glass-guest`, `glass-latecomer`, `pair-glass` | mock, pair | glass-guest: pass 11-22; glass-latecomer: pass 11-22; pair-glass: pass 11-28 #148 | `glass-guest`, `glass-latecomer`, `pair-glass` | – |
-| Devices, glass, props | Vending machines, ATMs, billboards: on, off, broken | [devices](devices.md) | uncovered | – | blocked: no device kind for them in `device near` | – | – |
+| Devices, glass, props | Vending machines, ATMs, billboards: on, off, broken | [devices](devices.md) | `devices-vending`, `devices-billboard` | mock | not run (ATMs: no device class of their own in 2.50's scripts) | – | risk: a machine or screen broken, then on again |
 | Devices, glass, props | A guest's world put back as it was when it leaves | [devices](devices.md) | `devices-guest` | mock | pass 11-22 | `devices-guest` | – |
 | Devices, glass, props | Physics props: the area owner's motion and rest | [props](props.md) | `props-host`, `props-guest`, `props-latecomer` | mock | fail 11-28 #149 | – | fixed (#190): a record's re-check took the first 32 rests in reach, not the nearest; risk: whether `PhysicalCollisionEvent` reaches placed props at all (0 touches counted in game) |
 | Devices, glass, props | Street clutter (world nodes, not shared): what lies differently after a car, a V, a blast | [props](props.md) | `pair-clutter` | pair | not run (a measurement, by hand) | – | ok |
@@ -359,10 +368,10 @@ the NPC's owner, real swings by the pilot, `test arms RECORD`).
 | Parity: the world (parity.md, a row each) | 19 Weather | [parity](parity.md) | `pair-world` | pair | not run | – | risk: as time of day (pair-world) |
 | Parity: the world (parity.md, a row each) | 20 NCPD activities | [parity](parity.md) | `openworld-guest`, `openworld-host` | mock | openworld-guest: fail 11-28 #146; openworld-host: pass 11-28 #146 | `openworld-host` | risk: the phase setter on a done pin (openworld-guest) |
 | Parity: the world (parity.md, a row each) | 21 Radio in a car | [parity](parity.md) | `radio` | mock | pass 11-22 | `radio` | – |
-| Parity: the world (parity.md, a row each) | 22 Billboards, holograms | [parity](parity.md) | uncovered | – | blocked: as vending machines | – | – |
+| Parity: the world (parity.md, a row each) | 22 Billboards, holograms | [parity](parity.md) | `pair-devices-billboard` | pair | not run | – | risk: as vending machines |
 | Parity: the world (parity.md, a row each) | 23 Screens, TVs, radios in rooms | [parity](parity.md) | `pair-devices-media` | pair | pass 11-28 #148 | `pair-devices-media` | – |
 | Parity: the world (parity.md, a row each) | 24 Wildlife: the cat | [parity](parity.md) | uncovered | – | blocked: no fixture with the apartment's cat | – | – |
-| Parity: the world (parity.md, a row each) | 25 Vending machines, ATMs | [parity](parity.md) | uncovered | – | blocked: as above | – | – |
+| Parity: the world (parity.md, a row each) | 25 Vending machines, ATMs | [parity](parity.md) | `pair-devices-vending` | pair | not run (ATMs: as above) | – | risk: as above |
 | Parity: the world (parity.md, a row each) | 26 Quest objects, scene props, interiors | [parity](parity.md) | `prefabs-guest`, `interact-guest-pickup` | mock | prefabs-guest: pass 11-22; interact-guest-pickup: pass 11-28 #153 | `prefabs-guest`, `interact-guest-pickup` | – |
 | Parity: the world (parity.md, a row each) | 27 Loot glow, containers | [parity](parity.md) | `loot-corpse` | mock | pass 11-22 | `loot-corpse` | – |
 | Parity: the world (parity.md, a row each) | 28 Vendors' stock | [parity](parity.md) | `vendor-guest` | mock | pass 11-22 | `vendor-guest` | – |

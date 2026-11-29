@@ -179,7 +179,9 @@ message changed, no version bump.
   exception is our own V: what hits our V is our game's (a copy running
   over our V on foot hurts it here), and only while the session's rules
   allow friendly fire: off, the copy's collision deals our V nothing (its
-  knock, `OnVehicleHit`, stays). Not yet run in game.
+  knock, `OnVehicleHit`, stays). Not yet run in game (scenario
+  `wheels-run-over`: the mock player drives through our V,
+  `--drive-through`).
 - Traffic: rams on world vehicles and their drivers' reactions are
   `traffic.md`'s (`TrafficHit` with the push).
 
