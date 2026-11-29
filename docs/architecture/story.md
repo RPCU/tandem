@@ -874,6 +874,22 @@ lockdown and Dogtown's gate are the host's, so the gate notices and the
 "ride in NAME's car" path are the fallback: neither game says them while
 `host_world` is on; with it off they are said as before.
 
+### Stranded at the leave
+
+With the trip home a guest's own save puts its V where that save had it,
+whatever it did in the host's world (the user, 2026-11-29: as Borderlands,
+BG3, Diablo): nothing is carried, nothing moved after the load. Without it
+(`host_world = off`, or no join's save) the guest stays where it stands,
+which may be where its own story has nothing: past a gate its story keeps
+shut (in Dogtown, out of Watson in the lockdown: ridden there in the host's
+car) or in a host's quest prefab our world dropped at the leave (no ground
+under it a second after). Then (`StoryWorld.StrandTick`, core
+`gates::Stranded` and `gates::Back`, `tests/prefabs_test.cpp`) it goes back
+behind the fast travel's loading screen to where it joined from (kept at
+the join), else to the nearest fast-travel point of its own on its open
+side (vanilla's fast travel), with one notice (`Strand-Back`); with
+neither, the fallback `stranded`. Scenario `strand-dogtown`.
+
 ### Going home (`progression.md`, "The trip home")
 
 The overlay is never put back in place: once the guest's open world has

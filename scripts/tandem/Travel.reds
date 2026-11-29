@@ -938,6 +938,66 @@ public class TandemTravel {
     GameInstance.GetUISystem(this.m_game).NotifyFastTravelStart();
   }
 
+  // ---- back from where our own story has nothing (StoryWorld.StrandTick) ----
+
+  // Our fast-travel points, in the fast travel system's order, told to core
+  // with their sides (TandemStory.StrandPoint); their mappins' places.
+  public func PointsForStrand() -> array<ref<FastTravelPointData>> {
+    let out: array<ref<FastTravelPointData>>;
+    TandemStory.StrandPointsClear();
+    let travel = this.FastTravel();
+    if !IsDefined(travel) {
+      return out;
+    }
+    let mappins = GameInstance.GetMappinSystem(this.m_game);
+    let points = travel.GetFastTravelPoints();
+    for known in points {
+      if IsDefined(known) {
+        let mappin = mappins.GetMappin(known.mappinID);
+        let record = TweakDBInterface.GetFastTravelPointRecord(known.GetPointRecord());
+        if IsDefined(mappin) && IsDefined(record) {
+          let at = mappin.GetWorldPosition();
+          let district = record.District();
+          TandemStory.StrandPoint(at.X, at.Y, at.Z, TandemTravel.InDistrict(district, gamedataDistrict.Watson), TandemTravel.InDistrict(district, gamedataDistrict.Dogtown));
+          ArrayPush(out, known);
+        }
+      }
+    }
+    return out;
+  }
+
+  // A district record or one of its parents is `kind`.
+  public static func InDistrict(district: wref<District_Record>, kind: gamedataDistrict) -> Bool {
+    let record = district;
+    let depth = 0;
+    while IsDefined(record) && depth < 4 {
+      if Equals(record.Type(), kind) {
+        return true;
+      }
+      record = record.ParentDistrict();
+      depth += 1;
+    }
+    return false;
+  }
+
+  // Back to `spot` (point -1) behind the fast travel's loading screen, as
+  // the arrival goes; or to our fast-travel point `point` (PointsForStrand's
+  // index), vanilla's own fast travel.
+  public func GoBack(spot: Vector4, point: Int32) -> Void {
+    let local = GetPlayer(this.m_game);
+    if !IsDefined(local) {
+      return;
+    }
+    if point < 0 {
+      this.TeleportHidden(local, spot, local.GetWorldYaw());
+      return;
+    }
+    let points = this.PointsForStrand();
+    if point < ArraySize(points) {
+      this.RequestFastTravel(local, points[point]);
+    }
+  }
+
   // ---- the fast travel system ----
 
   private func FastTravel() -> ref<FastTravelSystem> {

@@ -136,6 +136,8 @@ struct TandemActivityStep {
 };
 
 namespace {
+// The fast-travel points a stranded V may go to (StrandPoint), game thread.
+std::vector<gates::Spot> g_strandPoints;
 // Kinds, as StoryNatives.reds lists them.
 enum Kind : std::int32_t {
   kInSession = 1,
@@ -1816,6 +1818,34 @@ struct TandemStory : Red::IScriptable {
   static bool JoinGoesOn(std::int32_t role, std::int32_t state) {
     return story::JoinGoesOn(role, state);
   }
+  // A leave without the trip home (gates::Stranded): 0 where our story has
+  // it, 1 past one of its gates, 2 in a host's prefab our world dropped.
+  static std::int32_t Stranded(std::int32_t ours, bool lifted, bool grounded) {
+    return static_cast<std::int32_t>(
+        gates::Stranded(static_cast<std::uint8_t>(ours), lifted, grounded));
+  }
+  // Where it goes (gates::Back): the fast-travel points first (StrandPoint,
+  // in their order), then -1 the join spot, -2 nowhere, else a point's index.
+  static void StrandPointsClear() { g_strandPoints.clear(); }
+  static void StrandPoint(float x, float y, float z, bool inWatson, bool inDogtown) {
+    g_strandPoints.push_back(
+        {.x = x, .y = y, .z = z, .inWatson = inWatson, .inDogtown = inDogtown});
+  }
+  static std::int32_t StrandBack(std::int32_t ours, bool joined, float jx, float jy, float jz,
+                                 bool jWatson, bool jDogtown, float x, float y, float z) {
+    std::optional<gates::Spot> join;
+    if (joined)
+      join = gates::Spot{.x = jx, .y = jy, .z = jz, .inWatson = jWatson, .inDogtown = jDogtown};
+    const auto &points = g_strandPoints;
+    const auto back = gates::Back(static_cast<std::uint8_t>(ours), join, points,
+                                  {.x = x, .y = y, .z = z, .inWatson = false, .inDogtown = false});
+    if (!back)
+      return -2;
+    if (join && *back == *join)
+      return -1;
+    const auto it = std::ranges::find(points, *back);
+    return it == points.end() ? -2 : static_cast<std::int32_t>(it - points.begin());
+  }
   static std::int32_t GuestTier(std::int32_t hostFlags, std::int32_t hostTier, bool hostAway,
                                 bool ourAway) {
     return story::GuestTier(hostFlags, hostTier, hostAway, ourAway);
@@ -2103,6 +2133,10 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(Live);
   RTTI_METHOD(HoldsEarly);
   RTTI_METHOD(JoinGoesOn);
+  RTTI_METHOD(Stranded);
+  RTTI_METHOD(StrandPointsClear);
+  RTTI_METHOD(StrandPoint);
+  RTTI_METHOD(StrandBack);
   RTTI_METHOD(GuestTier);
   RTTI_METHOD(NearHost);
   RTTI_METHOD(HoldsCombat);

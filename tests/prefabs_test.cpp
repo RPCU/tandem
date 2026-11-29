@@ -277,3 +277,32 @@ TEST_CASE("world prefabs and story gates through the endpoints") {
     return emptyAtA && emptyAtB;
   }));
 }
+
+TEST_CASE("gates: a guest left on the closed side of its own story goes back to its open side") {
+  using namespace tandem::gates;
+  const std::uint8_t watsonClosed = proto::kGateDogtownOpen; // lockdown on, Dogtown open
+  const std::uint8_t dogtownClosed = proto::kGateWatsonOpen; // Dogtown shut
+  // In Dogtown (ridden in with the host) while our story has its gate shut.
+  CHECK(Stranded(dogtownClosed | proto::kGateInDogtown, false, true) == Strand::Gate);
+  // Out of Watson while our lockdown holds.
+  CHECK(Stranded(watsonClosed, false, true) == Strand::Gate);
+  CHECK(Stranded(watsonClosed | proto::kGateInWatson, false, true) == Strand::None);
+  // A host's prefab dropped under our V: no ground where it stood.
+  const std::uint8_t open = proto::kGateWatsonOpen | proto::kGateDogtownOpen;
+  CHECK(Stranded(open, true, false) == Strand::Prefab);
+  CHECK(Stranded(open, true, true) == Strand::None);
+  CHECK(Stranded(open, false, false) == Strand::None); // falling, but nothing of ours lifted
+  // Back where it joined from, when that is on its open side.
+  const Spot joined{.x = 100, .y = 0, .z = 10, .inWatson = false, .inDogtown = false};
+  const Spot inDogtown{.x = 5, .y = 0, .z = 0, .inWatson = false, .inDogtown = true};
+  const Spot near{.x = 20, .y = 0, .z = 0, .inWatson = false, .inDogtown = false};
+  const Spot far{.x = 900, .y = 0, .z = 0, .inWatson = false, .inDogtown = false};
+  const Spot at{.x = 0, .y = 0, .z = 0, .inWatson = false, .inDogtown = true};
+  CHECK(Back(dogtownClosed, joined, {inDogtown, near, far}, at) == joined);
+  // No join spot kept (a crash, an old session): the nearest point open to
+  // its story, never one behind its own gate.
+  CHECK(Back(dogtownClosed, std::nullopt, {inDogtown, far, near}, at) == near);
+  // A join spot behind a gate its story keeps shut: the points.
+  CHECK(Back(dogtownClosed, inDogtown, {far}, at) == far);
+  CHECK_FALSE(Back(dogtownClosed, std::nullopt, {inDogtown}, at).has_value());
+}

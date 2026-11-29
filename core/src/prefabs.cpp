@@ -109,4 +109,40 @@ std::optional<Gate> Watcher::Update(std::uint8_t host, std::uint8_t guest, bool 
   m_told |= Bit(*met);
   return met;
 }
+
+bool OpenSide(std::uint8_t ours, bool inWatson, bool inDogtown) {
+  // The lockdown keeps a V in Watson; Dogtown's gate keeps it out.
+  if (!Open(ours, Gate::Watson) && !inWatson)
+    return false;
+  if (!Open(ours, Gate::Dogtown) && inDogtown)
+    return false;
+  return true;
+}
+
+Strand Stranded(std::uint8_t ours, bool lifted, bool grounded) {
+  if (!OpenSide(ours, Inside(ours, Gate::Watson), Inside(ours, Gate::Dogtown)))
+    return Strand::Gate;
+  if (lifted && !grounded)
+    return Strand::Prefab;
+  return Strand::None;
+}
+
+std::optional<Spot> Back(std::uint8_t ours, const std::optional<Spot> &joined,
+                         const std::vector<Spot> &points, Spot at) {
+  if (joined && OpenSide(ours, joined->inWatson, joined->inDogtown))
+    return joined;
+  std::optional<Spot> best;
+  float bestDistance = 0.f;
+  for (const auto &point : points) {
+    if (!OpenSide(ours, point.inWatson, point.inDogtown))
+      continue;
+    const float dx = point.x - at.x, dy = point.y - at.y, dz = point.z - at.z;
+    const float distance = dx * dx + dy * dy + dz * dz;
+    if (!best || distance < bestDistance) {
+      best = point;
+      bestDistance = distance;
+    }
+  }
+  return best;
+}
 } // namespace tandem::gates
