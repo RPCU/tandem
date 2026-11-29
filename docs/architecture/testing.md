@@ -810,37 +810,65 @@ redscript-vm (`nix/redscript-vm.nix`: jekky's interpreter, MIT, at
 bf53798, with `nix/redscript-vm.patch`) loads it (279,877 definitions,
 0.7 s), compiles `tests/scripts` over it and runs each `TandemVmTest*`
 class's static `Test*` functions, a fresh VM each (40 ms): `PASS`/`FAIL`
-lines, `ok: N passed, M failed`, exit 1 on a failure.
+lines, `ok: N passed, M failed`, exit 1 on a failure. 26 tests:
+`Tests.reds` (the VM's semantics, value types, the scene), `Bosses.reds`
+(Owner, Take/Wear, Spots' fallback, Sample's bar and hits),
+`RemoteView.reds` (Ours, OurCentre, IsOwnRestriction, Sample).
 
 - **Asserts**: `TandemVmAssert(cond, what)`, `TandemVmEqualStr`,
   `TandemVmEqualInt` (`tests/scripts/Tests.reds` declares them).
 - **Stubs**: a native with no body in the VM is answered by a static
-  `VmStubs.<Class>_<Method>` of the tests, same parameters (our natives:
-  `TandemNative_IsStarted`, a rule's `TandemBossRules_Mirrors` saying what
-  the script asked); per-test state through `TandemVmSetInt`/`GetInt`/
+  `<Class>_<Method>` of any class named `VmStubs*` in the tests
+  (`VmStubs.<Class>_<Method>`, `VmStubsBosses`…), same parameters
+  (`TandemNative_IsStarted`). Our rules (`TandemBossRules`,
+  `TandemRemoteRules`) are stubbed with core's answers
+  (`core/src/bosses.cpp`, `remote_views.cpp`), each recording its call
+  (`TandemBossRules_Mirrors` what the script asked); the natives that
+  send record what was sent. Per-test state through `TandemVmSetInt`/`GetInt`/
   `SetStr`/`GetStr`. A null call or an index out of range fails the test.
-- **Fakes**: a script subclass of a game class (`StatusEffect_Record`,
-  `ScriptedPuppet`) whose methods of the same names answer for the native
-  ones. Tests may `@addMethod` to our classes (white-box helpers).
+- **Fakes**: a script subclass of a game class whose methods of the same
+  names answer for the native or final ones (a virtual call reaches the
+  subclass's). Tests may `@addMethod` to our classes (white-box helpers).
+- **The scene** (`tests/scripts/World.reds`, the VM's `world.rs`):
+  `VmScene.Reset()` registers fake systems (`VmStatusEffects`,
+  `VmStatPools`, a `ScriptableSystemsContainer`, a `PlayerSystem`);
+  `VmScene.Npc`/`Player` place entities (`TandemVmPlace`: what
+  `FindEntityByID`, `GetEntityID`, `GetWorldPosition`/`Orientation`/
+  `Forward`… answer), `VmScene.Record` a status effect record.
+  `TandemVmSet(key, obj)` names an object for the game's natives:
+  `"player"` (GetPlayer), a GameInstance getter's name
+  (`"GetStatusEffectSystem"`), `"system:<name>"`
+  (`ScriptableSystemsContainer.Get`), `"record:<id>"`
+  (`TweakDBInterface.Get*Record`). `Entity.QueueEvent` keeps what it got
+  (`TandemVmQueued`).
 - **The patch**: the redscript crates at v0.5.32 (the game's bundle
   format), interpreter fixes (arrays and structs as values, `&&`/`||`,
-  `as`, defaults of optional parameters, `ArrayFindFirst`'s index), the
-  operators, `Str*`, math, enum and `TDBID` natives, the stubs and the
-  runner. `NOCOMPILE=1` reuses the last bundle; `VM_TRACE=1` traces
-  opcodes.
-- **Reach** (the spike, 2026-11-29: the call graph of the 2,935 functions
-  of our classes): 40% call no native the VM lacks, 54% with our own 695
-  natives stubbed, 76% with fakes of the core world (Entity, GameObject,
-  GameInstance's getters, about 18 classes); then a long tail of 572 game
-  natives, each called by 19 functions at most. The most called:
-  `Entity.GetEntityID` 341, `GetWorldPosition` 259,
+  `as`, defaults of optional parameters, `ArrayFindFirst`'s index, a
+  subclass's override in the vtable), the operators, `Str*`, math, enum
+  and `TDBID` natives, the value types' natives (`values.rs`: EntityID,
+  Vector4, Quaternion, EulerAngles, EngineTime, GameTime, ItemID,
+  WorldPosition, WorldTransform, Transform: Z up, a yaw of 0 faces +Y, as
+  core's), the scene's natives (`world.rs`), the stubs and the runner. A
+  native gets its struct arguments in place (`WorldPosition.SetVector4`
+  changes the caller's). `NOCOMPILE=1` reuses the last bundle;
+  `VM_TRACE=1` traces opcodes; `VM_COVERAGE=Tandem` prints the reach
+  below, `VM_DUMP_CLASS=A,B` a class's fields and signatures.
+- **Reach** (the call graph of the 2,961 functions of our classes,
+  2026-11-29): 1,551 (52%) call no native the VM lacks, 969 (33%) reach
+  none at all; before the value types and the scene, 1,189 (40%) and 749
+  (25%). The spike's projection (2,935 functions): 54% with our own 695
+  natives stubbed, 76% with fakes of the core world; then a long tail of
+  572 game natives, each called by 19 functions at most. The most called
+  then: `Entity.GetEntityID` 341, `GetWorldPosition` 259,
   `ScriptableSystem.GetGameInstance` 186, `FindEntityByID` 136,
-  `Vector4.Distance` 131, `EntityID.IsDefined` 120.
+  `Vector4.Distance` 131, `EntityID.IsDefined` 120 (all answered now).
 - **Not the game**: locals are zeroed (the game's are not:
   `scripts-uninitialized.py`), a call's temporaries read right (the
   game's do not: `scripts-temporaries.py`), wrefs never expire, float
   formatting is approximate, a null call fails where the game logs and
-  goes on. Not in CI: it needs the game's bundle.
+  goes on. EulerAngles compose Yaw * Pitch * Roll and an EntityID below
+  2^32 is dynamic: neither measured in game. Not in CI: it needs the
+  game's bundle.
 
 ## Busy machines
 
