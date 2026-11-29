@@ -686,17 +686,37 @@ public class TandemNpcs {
   // the part of our region no cover overlaps; "area", a crowd null area is
   // kept over each cover (pedestrians and traffic spawn nowhere in it); "off",
   // nothing more. Alone in our region our game is the single-player game.
+  private func ReadOverlap() -> Void {
+    if !this.m_overlapRead {
+      this.m_overlapRead = true;
+      this.m_overlap = TandemNative.Setting("overlap");
+    }
+  }
+
+  // Covered as UpdateQuiet last found us: our crowd off, or kept (own_crowd).
+  private func Covered() -> Bool {
+    return this.m_quiet || this.m_kept;
+  }
+
+  // own_crowd = keep: nothing of our crowd is switched off, thinned or
+  // hidden; while covered the registry says so.
+  private func KeepCrowd(step: TandemNpcQuiet, by: Uint32) -> Void {
+    if step.crowd == 1 && !this.m_kept {
+      this.m_kept = true;
+      TandemDegraded.State("own crowd kept", s"inside player \(by)'s region: tandem.ini own_crowd = keep, the default while the crowd's crash is fixed");
+    } else if step.crowd == 2 && this.m_kept {
+      this.m_kept = false;
+      TandemDegraded.Over("own crowd kept");
+    }
+  }
+
   private func UpdateQuiet() -> Void {
     let player = GetPlayer(this.m_game);
     if !IsDefined(player) {
       return;
     }
-    if !this.m_overlapRead {
-      this.m_overlapRead = true;
-      this.m_overlap = TandemNative.Setting("overlap");
-    }
-    let keep = this.KeepsOwnCrowd();
-    let covered = this.m_quiet || this.m_kept;
+    this.ReadOverlap();
+    let covered = this.Covered();
     let here = player.GetWorldPosition();
     let unplaced = false;
     let by = TandemRegionRules.CoveredBy(here, TandemNpcRules.QuietRange(covered), unplaced);
@@ -713,15 +733,8 @@ public class TandemNpcs {
       return;
     }
     this.m_coveredSince = step.coveredSince;
-    if keep {
-      // Held back: nothing of our crowd is switched off, thinned or hidden.
-      if step.crowd == 1 && !this.m_kept {
-        this.m_kept = true;
-        TandemDegraded.State("own crowd kept", s"inside player \(by)'s region: tandem.ini own_crowd = keep, the default while the crowd's crash is fixed");
-      } else if step.crowd == 2 && this.m_kept {
-        this.m_kept = false;
-        TandemDegraded.Over("own crowd kept");
-      }
+    if this.KeepsOwnCrowd() {
+      this.KeepCrowd(step, by);
       return;
     }
     let crowd = GameInstance.GetCommunitySystem(this.m_game);

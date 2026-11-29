@@ -74,7 +74,9 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // its V's line when the option is silent; a game of 29 refuses it).
 // 31: HostWorld appended (the host's world on a guest, story.md "The host's
 // world"; a game of 30 cannot read it).
-inline constexpr std::uint16_t kProtocolVersion = 31;
+// 32: Degraded carries up to 48 entries (the catalogue's states outgrew 32;
+// a game of 31 refuses a longer one).
+inline constexpr std::uint16_t kProtocolVersion = 32;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are
@@ -3411,7 +3413,7 @@ HitTaken Snapped(HitTaken hit);
 inline constexpr std::uint8_t kDegradedChosen = 1; // the player's own tandem.ini switch
 inline constexpr std::uint8_t kDegradedCore = 2;   // co-op cannot be right without it
 inline constexpr std::uint8_t kDegradedFlags = 3;
-inline constexpr std::size_t kMaxDegraded = 32;
+inline constexpr std::size_t kMaxDegraded = 48;
 inline constexpr std::size_t kMaxDegradedId = 32;
 struct DegradedEntry {
   std::string id; // degraded::Catalogue()'s, or one a newer build knows
