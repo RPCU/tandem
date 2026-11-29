@@ -176,6 +176,13 @@ public abstract class TandemCombat {
       source = proxy;
       at = proxy.GetWorldPosition();
     }
+    // A blast's damage falls off from its attack position: the host's NPC's
+    // already did, at the blast. From the thrower's place (12 m off) the
+    // falloff left nothing, vanilla's no_valid_damage (npcs-blast-guest,
+    // 2026-11-29): the blast's hit is at the hit's place.
+    if AttackData.IsExplosion(IntEnum<gamedataAttackType>(hit.attackType)) {
+      at = new Vector4(hit.x, hit.y, hit.z, 1.0);
+    }
     let context: AttackInitContext;
     context.record = record;
     context.instigator = proxy;
