@@ -649,7 +649,7 @@ public class TandemDialogue {
     if npc == 0u {
       return;
     }
-    let setting = GameInstance.GetSettingsSystem(this.m_game).GetVar(n"/audio/subtitles", n"Overheads") as ConfigVarBool;
+    let setting = GameInstance.GetSettingsSystem(this.m_game).GetVar(n"/accessibility/subtitles", n"Overheads") as ConfigVarBool;
     let on = IsDefined(setting) ? (setting.GetValue() ? "on" : "off") : "unknown";
     TandemNative.LogDebug(s"subtitle: an overheard line of npc \(npc)'s proxy, the game's own (type \(kind), overheard subtitles \(on))");
   }

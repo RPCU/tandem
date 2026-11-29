@@ -785,7 +785,7 @@ pick … said for the players near (a silent option)` / `was spoken` on the
 - **Barks and chatter** (`npcs.md`, "Voices") are not a listen-in scene's:
   each proxy says the owner's line with its own voice, and the game shows
   that line's subtitle itself, where its overheard-conversations setting
-  (`/audio/subtitles` `Overheads`) is on: the chatter widget
+  (`/accessibility/subtitles` (not `/audio/subtitles`) `Overheads`) is on: the chatter widget
   (`ChattersGameController`) reads the same `UIGameData.ShowDialogLine`
   board and applies the setting. `Dialogue.reds` `ProbeOverheard` logs each
   such line of a proxy with the setting (`log = debug`), from the session's
