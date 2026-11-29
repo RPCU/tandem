@@ -541,10 +541,12 @@ puppet`) with no second copy. Look for: the rammed driver's
   vehicle of our own spawns too, and that no body is asked for again
   (`street: check: … body was gone`). Look for: the cars round us while
   we ride, the copy's motion while they appear (held every other frame).
-- **traffic-yield** (written 2026-11-22, not yet run): the game hosts on a
-  street with traffic, a mock guest stands in a lane (`YIELD_AT`,
-  `YIELD_OFFSET`: the default spot is a guess, `cmd street lanes` helps to
-  pick one). Checks that a car of ours stops for it. Look for: the car
+- **traffic-yield**: the game hosts on a street with traffic (`YIELD_AT`,
+  default drake-ave), a mock guest stands in a lane: where a car of ours
+  heading north drives at the moment (`cmd street lanes`), our V 6 m east
+  of it on the kerb (the fixture's fixed offset left the mock 10 m off the
+  road in five runs, 2026-11-22). Checks that a car of ours stops for it.
+  Look for: the car
   stopping short and honking, the queue behind it, the puppet never pushed.
 - **wheels-guest-area**: the game hosts; a mock guest 400 m away owns its
   area and runs three cars of its own (the first driven by its NPC, chasing
