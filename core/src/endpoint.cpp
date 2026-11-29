@@ -1133,6 +1133,9 @@ void Endpoint::OnHello(net::PeerId peer, const proto::Hello &hello,
     InheritNpcsOf(player, true, out);
     m_places[player] = {};
     ForgetStreams(player);
+    // ...nor did it see any body fall.
+    for (auto &[npc, witnesses] : m_corpseWitnesses)
+      witnesses.erase(player);
     m_seenHost[player] = m_epoch;
     m_guestEpoch.erase(player);
     Send(peer, proto::Welcome{player, m_host, HostNowUs()});
@@ -1157,6 +1160,24 @@ void Endpoint::OnHello(net::PeerId peer, const proto::Hello &hello,
     ForgetDevicesSeeing(player, out);
     // ...in no gunner seat, its car a new one...
     ForgetVehiclesOf(player, out, true, true);
+    // ...with no car summoned, its own stock paint and nothing turned off
+    // until its new game says so (its old car went with its old game:
+    // sim-fuzz, a chaos guest back from a crash, 2026-11-29)...
+    if (m_ownCars.erase(player) > 0) {
+      const proto::OwnCar none{.player = player};
+      Broadcast(none, peer);
+      out.push_back(events::Combat{none});
+    }
+    if (m_paints.erase(player) > 0) {
+      const proto::CarPaint stock{.player = player};
+      Broadcast(stock, peer);
+      out.push_back(events::Combat{stock});
+    }
+    if (m_degraded.erase(player) > 0) {
+      const proto::Degraded nothing{.player = player};
+      Broadcast(nothing, peer);
+      out.push_back(events::Combat{nothing});
+    }
     // ...and its V is up until it says otherwise.
     if (LifeOf(player) != proto::Life::Up) {
       const proto::Vitals up{.player = player, .revision = m_lives[player].revision + 1};
@@ -1383,8 +1404,10 @@ void Endpoint::SendDomainsTo(net::PeerId peer, std::uint8_t domains, bool resync
     for (const auto &[npc, poise] : m_npcPoise)
       if (unlisted(npc))
         Send(peer, poise);
+    // Levels of the NPCs it is shown (a level of one it never heard of
+    // names nobody: sim-fuzz, a rejoined guest, 2026-11-29).
     for (const auto &[npc, level] : m_npcLevels)
-      if (Sees(them, NpcOwnerOrAnnouncer(npc)))
+      if (m_npcs.contains(npc) && Sees(them, NpcOwnerOrAnnouncer(npc)))
         Send(peer, level);
     // The vendors that died in the session, wherever they were.
     for (const auto &[entity, dead] : m_deadVendors)

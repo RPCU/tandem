@@ -71,8 +71,11 @@ void Endpoint::NoteCorpse(proto::NpcId npc, proto::PlayerId owner) {
     return;
   auto &witnesses = m_corpseWitnesses[npc];
   witnesses = {m_you};
+  // Those whose games showed it: linked with its owner as it fell (one far
+  // away, or the owner itself, never heard of its NPC; sim-fuzz, 2026-11-29).
   for (const auto &[peer, player] : m_playerOfPeer)
-    witnesses.insert(player);
+    if (Sees(player, owner))
+      witnesses.insert(player);
 }
 
 void Endpoint::ShareCorpse(const proto::CorpsePose &corpse, proto::PlayerId owner,
@@ -247,6 +250,7 @@ void Endpoint::ForgetNpc(proto::NpcId npc) {
   m_npcPoise.erase(npc);
   m_npcScale.erase(npc);
   m_npcScaleEarly.erase(npc);
+  m_npcLevels.erase(npc);
   m_bossStates.erase(npc);
   m_npcPoiseEarly.erase(npc);
   m_npcVendors.erase(npc);
