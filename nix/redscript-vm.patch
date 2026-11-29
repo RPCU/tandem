@@ -1270,7 +1270,7 @@ index 926afc5..5148c69 100644
  disable-tag = true
 diff --git a/shell/src/coverage.rs b/shell/src/coverage.rs
 new file mode 100644
-index 0000000..272ac54
+index 0000000..6aac5f3
 --- /dev/null
 +++ b/shell/src/coverage.rs
 @@ -0,0 +1,211 @@
@@ -1347,7 +1347,7 @@ index 0000000..272ac54
 +        for idx in &class.functions {
 +            let fdef = pool.definition(*idx)?;
 +            by_name.entry(fdef.name.into()).or_default().push(*idx);
-+            if class_name.starts_with(prefix) && !pool.function(*idx)?.flags.is_native() {
++            if class_name.starts_with(prefix) && !class_name.starts_with("TandemVm") && !pool.function(*idx)?.flags.is_native() {
 +                ours.push((format!("{class_name}.{}", pool.names.get(fdef.name)?), *idx));
 +            }
 +        }
@@ -1380,7 +1380,7 @@ index 0000000..272ac54
 +        })
 +    };
 +    let missing = |idx: PoolIndex<Function>| {
-+        meta.get_native(idx).is_none() && meta.find_stub(idx).is_none() && !is_assumed(&label(idx))
++        !meta.has_native(idx) && meta.find_stub(idx).is_none() && !is_assumed(&label(idx))
 +    };
 +
 +    let mut blockers: HashMap<String, usize> = HashMap::new();
@@ -1933,273 +1933,6 @@ index 0000000..8f0da43
 +        }),
 +    );
 +}
-diff --git a/shell/src/test-stdlib.reds b/shell/src/test-stdlib.reds
-deleted file mode 100644
-index 75fc400..0000000
---- a/shell/src/test-stdlib.reds
-+++ /dev/null
-@@ -1,157 +0,0 @@
--
--native func Assert(cond: Bool)
--
--native func FailEquality(a: String, b: String)
--native func FailInequality(a: String, b: String)
--
--func AssertEq(a: Bool, b: Bool) {
--  if NotEquals(a, b) {
--    FailEquality(ToString(a), ToString(b));
--  }
--}
--func AssertEq(a: Int8, b: Int8) {
--  if NotEquals(a, b) {
--    FailEquality(ToString(a), ToString(b));
--  }
--}
--func AssertEq(a: Int16, b: Int16) {
--  if NotEquals(a, b) {
--    FailEquality(ToString(a), ToString(b));
--  }
--}
--func AssertEq(a: Int32, b: Int32) {
--  if NotEquals(a, b) {
--    FailEquality(ToString(a), ToString(b));
--  }
--}
--func AssertEq(a: Int64, b: Int64) {
--  if NotEquals(a, b) {
--    FailEquality(ToString(a), ToString(b));
--  }
--}
--func AssertEq(a: Uint8, b: Uint8) {
--  if NotEquals(a, b) {
--    FailEquality(ToString(a), ToString(b));
--  }
--}
--func AssertEq(a: Uint16, b: Uint16) {
--  if NotEquals(a, b) {
--    FailEquality(ToString(a), ToString(b));
--  }
--}
--func AssertEq(a: Uint32, b: Uint32) {
--  if NotEquals(a, b) {
--    FailEquality(ToString(a), ToString(b));
--  }
--}
--func AssertEq(a: Uint64, b: Uint64) {
--  if NotEquals(a, b) {
--    FailEquality(ToString(a), ToString(b));
--  }
--}
--func AssertEq(a: Float, b: Float) {
--  if NotEquals(a, b) {
--    FailEquality(ToString(a), ToString(b));
--  }
--}
--func AssertEq(a: Double, b: Double) {
--  if NotEquals(a, b) {
--    FailEquality(ToString(a), ToString(b));
--  }
--}
--func AssertEq(a: String, b: String) {
--  if NotEquals(a, b) {
--    FailEquality(ToString(a), ToString(b));
--  }
--}
--func AssertEq(a: CName, b: CName) {
--  if NotEquals(a, b) {
--    FailEquality(ToString(a), ToString(b));
--  }
--}
--func AssertEq(a: TweakDBID, b: TweakDBID) {
--  if NotEquals(a, b) {
--    FailEquality(ToString(a), ToString(b));
--  }
--}
--func AssertEq(a: ResRef, b: ResRef) {
--  if NotEquals(a, b) {
--    FailEquality(ToString(a), ToString(b));
--  }
--}
--
--func AssertNeq(a: Bool, b: Bool) {
--  if Equals(a, b) {
--    FailInequality(ToString(a), ToString(b));
--  }
--}
--func AssertNeq(a: Int8, b: Int8) {
--  if Equals(a, b) {
--    FailInequality(ToString(a), ToString(b));
--  }
--}
--func AssertNeq(a: Int16, b: Int16) {
--  if Equals(a, b) {
--    FailInequality(ToString(a), ToString(b));
--  }
--}
--func AssertNeq(a: Int32, b: Int32) {
--  if Equals(a, b) {
--    FailInequality(ToString(a), ToString(b));
--  }
--}
--func AssertNeq(a: Int64, b: Int64) {
--  if Equals(a, b) {
--    FailInequality(ToString(a), ToString(b));
--  }
--}
--func AssertNeq(a: Uint8, b: Uint8) {
--  if Equals(a, b) {
--    FailInequality(ToString(a), ToString(b));
--  }
--}
--func AssertNeq(a: Uint16, b: Uint16) {
--  if Equals(a, b) {
--    FailInequality(ToString(a), ToString(b));
--  }
--}
--func AssertNeq(a: Uint32, b: Uint32) {
--  if Equals(a, b) {
--    FailInequality(ToString(a), ToString(b));
--  }
--}
--func AssertNeq(a: Uint64, b: Uint64) {
--  if Equals(a, b) {
--    FailInequality(ToString(a), ToString(b));
--  }
--}
--func AssertNeq(a: Float, b: Float) {
--  if Equals(a, b) {
--    FailInequality(ToString(a), ToString(b));
--  }
--}
--func AssertNeq(a: Double, b: Double) {
--  if Equals(a, b) {
--    FailInequality(ToString(a), ToString(b));
--  }
--}
--func AssertNeq(a: String, b: String) {
--  if Equals(a, b) {
--    FailInequality(ToString(a), ToString(b));
--  }
--}
--func AssertNeq(a: CName, b: CName) {
--  if Equals(a, b) {
--    FailInequality(ToString(a), ToString(b));
--  }
--}
--func AssertNeq(a: TweakDBID, b: TweakDBID) {
--  if Equals(a, b) {
--    FailInequality(ToString(a), ToString(b));
--  }
--}
--func AssertNeq(a: ResRef, b: ResRef) {
--  if Equals(a, b) {
--    FailInequality(ToString(a), ToString(b));
--  }
--}
-diff --git a/shell/src/test.rs b/shell/src/test.rs
-deleted file mode 100644
-index 30d4894..0000000
---- a/shell/src/test.rs
-+++ /dev/null
-@@ -1,98 +0,0 @@
--use std::cell::RefCell;
--use std::ffi::OsStr;
--use std::rc::Rc;
--
--use colored::*;
--use redscript::bundle::{ConstantPool, PoolIndex};
--use redscript::definition::{Function, Visibility};
--use redscript_compiler::source_map::Files;
--use redscript_compiler::unit::CompilationUnit;
--use redscript_vm::{args, native, VM};
--use walkdir::WalkDir;
--
--use crate::ShellConfig;
--
--pub fn run_suite(mut pool: ConstantPool, suite: &str, config: &ShellConfig) -> anyhow::Result<()> {
--    let sources = WalkDir::new(&config.source_dir).into_iter();
--    let tests = WalkDir::new(&config.test_dir).into_iter();
--    let all = sources
--        .chain(tests)
--        .filter_map(|e| Some(e.ok()?.into_path()).filter(|path| path.extension() == Some(OsStr::new("reds"))));
--    let mut files = Files::from_files(all)?;
--    files.add("stdlib.reds".into(), include_str!("test-stdlib.reds").to_owned());
--
--    CompilationUnit::new_with_defaults(&mut pool)?.compile_files(&files)?;
--
--    let mut vm = VM::new(&pool);
--
--    let test_errors = Rc::new(RefCell::new(vec![]));
--    native::register_natives(&mut vm, |str| println!("{}", str));
--    register_test_natives(&mut vm, test_errors.clone());
--
--    let class_idx = vm
--        .metadata()
--        .get_class(suite)
--        .ok_or_else(|| anyhow::anyhow!("test suite not defined"))?;
--    let class = vm.metadata().pool().class(class_idx)?;
--
--    for fun_idx in &class.functions {
--        let fun = vm.metadata().pool().function(*fun_idx)?;
--        if fun.parameters.is_empty() && fun.visibility == Visibility::Public {
--            run_test(&mut vm, *fun_idx, test_errors.clone())?;
--        }
--    }
--    Ok(())
--}
--
--fn run_test(vm: &mut VM<'_>, fun_idx: PoolIndex<Function>, errors: Rc<RefCell<Vec<String>>>) -> anyhow::Result<()> {
--    vm.call_void(fun_idx, args!())?;
--
--    let name = vm.metadata().pool().def_name(fun_idx)?;
--    let pretty_name = pretty_test_name(&name);
--    let mut errors = errors.borrow_mut();
--    if errors.is_empty() {
--        println!("{}", format!("+ {}", pretty_name).green());
--    } else {
--        println!("{}", format!("- {}", pretty_name).red());
--        for error in errors.iter() {
--            println!("{}", format!("- {}", error).red());
--        }
--        errors.clear();
--    }
--    Ok(())
--}
--
--fn pretty_test_name(name: &str) -> String {
--    let chars = name.chars();
--    let mut str: String = chars.take(1).collect();
--
--    for c in name.chars().skip(1) {
--        if c.is_ascii_uppercase() {
--            str.push(' ');
--            str.push(c.to_ascii_lowercase());
--        } else if c != ';' {
--            str.push(c);
--        }
--    }
--    str
--}
--
--fn register_test_natives(vm: &mut VM<'_>, errors: Rc<RefCell<Vec<String>>>) {
--    let meta = vm.metadata_mut();
--
--    let copy = errors.clone();
--    meta.register_native("FailEquality", move |a: String, b: String| {
--        let msg = format!("{} is not equal to {}", a, b);
--        copy.borrow_mut().push(msg);
--    });
--    let copy = errors.clone();
--    meta.register_native("FailInequality", move |a: String, b: String| {
--        let msg = format!("{} is equal to {}", a, b);
--        copy.borrow_mut().push(msg);
--    });
--    meta.register_native("Assert", move |res: bool| {
--        if !res {
--            errors.borrow_mut().push("Assertion failed".to_owned());
--        }
--    });
--}
 diff --git a/vm/Cargo.toml b/vm/Cargo.toml
 index 8517985..0955eca 100644
 --- a/vm/Cargo.toml
@@ -2523,6 +2256,219 @@ index fabcc40..e094352 100644
      });
      Ok(())
  }
+diff --git a/vm/src/blackboard.rs b/vm/src/blackboard.rs
+new file mode 100644
+index 0000000..9c870c7
+--- /dev/null
++++ b/vm/src/blackboard.rs
+@@ -0,0 +1,207 @@
++// Blackboards: GetAllBlackboardDefs() builds the definitions tree once (each
++// BlackboardID_* field gets an id of its own: "Def.Field"), the
++// BlackboardSystem hands out one board per definition (Get) and per entity
++// and definition (GetLocalInstanced), and a board keeps what is set on it
++// (IBlackboard.Get*/Set*, the type's default until set). Listeners are kept
++// (RegisterListener* returns a handle) but never called back.
++use std::rc::Rc;
++
++use gc_arena::lock::RefLock;
++use gc_arena::{Gc, Mutation};
++use redscript::bundle::{ConstantPool, PoolIndex};
++use redscript::definition::{Class, Field, Type};
++
++use crate::index_map::IndexMap;
++use crate::interop::{IntoVM, Name, VMFunction};
++use crate::metadata::{MetaFunction, Metadata, TypeId};
++use crate::value::{Instance, Obj, Value};
++use crate::values::{args, Layout};
++use crate::VMRoot;
++
++fn meta_fn(
++    f: impl for<'gc, 'p> Fn(&mut Metadata<'p>, &Mutation<'gc>, &VMRoot<'gc>) -> Option<Value<'gc>> + 'static,
++) -> Rc<MetaFunction> {
++    Rc::new(f)
++}
++
++fn raw(f: impl for<'gc> Fn(&Mutation<'gc>, &VMRoot<'gc>, &ConstantPool) -> Option<Value<'gc>> + 'static) -> Rc<VMFunction> {
++    Rc::new(f)
++}
++
++/// A new script-visible object of a class (native or not).
++pub fn new_object<'gc>(meta: &mut Metadata<'_>, mc: &Mutation<'gc>, class: PoolIndex<Class>) -> Obj<'gc> {
++    let instance = Instance::new(class, meta, mc);
++    Obj::Instance(Gc::new(mc, RefLock::new(instance)))
++}
++
++fn class_of_ref(pool: &ConstantPool, typ: PoolIndex<Type>) -> Option<PoolIndex<Class>> {
++    match pool.type_(typ).ok()? {
++        Type::Ref(inner) | Type::WeakRef(inner) => {
++            let name = pool.def_name(*inner).ok()?;
++            pool.roots()
++                .find(|(_, d)| matches!(d.value, redscript::definition::AnyDefinition::Class(_)) && pool.names.get(d.name).is_ok_and(|n| n == name))
++                .map(|(i, _)| i.cast())
++        }
++        _ => None,
++    }
++}
++
++/// An id: a struct whose one entry (under its field's index) names it.
++fn id_value<'gc>(mc: &Mutation<'gc>, field: PoolIndex<Field>, name: String) -> Value<'gc> {
++    let mut map = IndexMap::new();
++    map.put(field, Name(name).into_vm(mc));
++    Value::BoxedStruct(Gc::new(mc, RefLock::new(map)))
++}
++
++/// What an id names ("PlayerStateMachine.EntityIDVehicleRemoteControlled").
++pub fn id_name(pool: &ConstantPool, id: &Value<'_>) -> String {
++    match &*id.unpinned() {
++        Value::BoxedStruct(s) => s
++            .borrow()
++            .iter::<Field>()
++            .next()
++            .and_then(|(_, v)| v.text(pool))
++            .unwrap_or_default(),
++        _ => String::new(),
++    }
++}
++
++/// A definition's object, its ids set, its nested definitions made.
++fn build_def<'gc>(meta: &mut Metadata<'_>, mc: &Mutation<'gc>, class: PoolIndex<Class>, path: &str, depth: usize) -> Obj<'gc> {
++    let obj = new_object(meta, mc, class);
++    let pool = meta.pool();
++    let mut current = class;
++    let mut fields = vec![];
++    while !current.is_undefined() {
++        let Ok(c) = pool.class(current) else { break };
++        fields.extend(c.fields.iter().copied());
++        current = c.base;
++    }
++    for field_idx in fields {
++        let Ok(field) = pool.field(field_idx) else { continue };
++        let Ok(fname) = pool.def_name(field_idx) else { continue };
++        let tname = pool.def_name(field.type_).map(|n| n.to_string()).unwrap_or_default();
++        let value = if tname.starts_with("BlackboardID") {
++            Some(id_value(mc, field_idx, format!("{path}.{fname}")))
++        } else if depth < 3 {
++            match class_of_ref(pool, field.type_) {
++                Some(sub) if is_definition(pool, sub) => {
++                    Some(Value::Obj(build_def(meta, mc, sub, &format!("{path}.{fname}"), depth + 1)))
++                }
++                _ => None,
++            }
++        } else {
++            None
++        };
++        if let (Some(value), Some(inst)) = (value, obj.as_instance()) {
++            inst.borrow_mut(mc).fields.put(field_idx, value);
++        }
++    }
++    obj
++}
++
++fn is_definition(pool: &ConstantPool, class: PoolIndex<Class>) -> bool {
++    let mut current = class;
++    while !current.is_undefined() {
++        if pool.def_name(current).is_ok_and(|n| &*n == "BlackboardDefinition" || &*n == "AllBlackboardDefinitions") {
++            return true;
++        }
++        current = match pool.class(current) {
++            Ok(c) => c.base,
++            Err(_) => return false,
++        };
++    }
++    false
++}
++
++fn obj_key(obj: &Obj<'_>) -> usize {
++    match obj {
++        Obj::Instance(gc) => Gc::as_ptr(*gc) as usize,
++        Obj::Null => 0,
++    }
++}
++
++#[rustfmt::skip]
++pub fn register(meta: &mut Metadata<'_>) {
++    meta.register_meta_native("GetAllBlackboardDefs", meta_fn(|meta, mc, st| {
++        let existing = st.world().get("blackboard:defs");
++        if !matches!(existing, Value::Obj(Obj::Null)) {
++            return Some(existing);
++        }
++        let class = meta.get_class("AllBlackboardDefinitions")?;
++        let defs = Value::Obj(build_def(meta, mc, class, "", 0));
++        st.world_mut(mc).set("blackboard:defs", defs.clone());
++        Some(defs)
++    }));
++
++    // One board per definition (and per entity, for a local one).
++    meta.register_meta_native("BlackboardSystem.Get", meta_fn(|meta, mc, st| {
++        let def = st.pop(mc).unwrap().unpinned().as_obj().cloned().unwrap_or(Obj::Null);
++        Some(board_for(meta, mc, st, format!("blackboard:{}", obj_key(&def))))
++    }));
++    let id = Rc::new(Layout::of(meta, "EntityID"));
++    meta.register_meta_native("BlackboardSystem.GetLocalInstanced", meta_fn(move |meta, mc, st| {
++        let a = args(st, mc, 2);
++        let def = a[1].unpinned().as_obj().cloned().unwrap_or(Obj::Null);
++        let hash = id.get(&a[0], "hash").map_or(0, |v| crate::values::as_u64(&v));
++        Some(board_for(meta, mc, st, format!("blackboard:{hash}:{}", obj_key(&def))))
++    }));
++    meta.register_meta_native("IBlackboard.Create", meta_fn(|meta, mc, st| {
++        st.pop(mc);
++        let class = meta.get_class("IBlackboard")?;
++        Some(Value::Obj(new_object(meta, mc, class)))
++    }));
++
++    // Get*/Set* per value type; a Get before any Set: the type's default.
++    for kind in ["Bool", "Int", "Uint", "Float", "String", "Name", "Vector2", "Vector4", "Quat", "EntityID", "Variant"] {
++        let get = format!("IBlackboard.Get{kind}");
++        let ret = meta
++            .resolve_functions(&get)
++            .first()
++            .and_then(|f| meta.pool().function(*f).ok())
++            .and_then(|f| f.return_type)
++            .and_then(|t| meta.get_type(t).cloned());
++        let Some(ret) = ret else { continue };
++        meta.register_meta_native(&get, meta_fn(move |meta, mc, st| {
++            let id = st.pop(mc).unwrap();
++            let key = format!("bb:{}", id_name(meta.pool(), &id));
++            let stored = st.this().as_instance().and_then(|i| i.borrow().native(&key));
++            Some(stored.map_or_else(|| default_of(&ret, meta, mc), |v| v.deep_copy(mc)))
++        }));
++        meta.register_raw_native(&format!("IBlackboard.Set{kind}"), raw(|mc, st, pool| {
++            let a = args(st, mc, 3);
++            let key = format!("bb:{}", id_name(pool, &a[0]));
++            if let Some(inst) = st.this().as_instance() {
++                inst.borrow_mut(mc).set_native(&key, a[1].deep_copy(mc));
++            }
++            None
++        }));
++        meta.register_raw_native(&format!("IBlackboard.Signal{kind}"), raw(|mc, st, _| { args(st, mc, 1); None }));
++        meta.register_raw_native(&format!("IBlackboard.UnregisterListener{kind}"), raw(|mc, st, _| { args(st, mc, 2); None }));
++        for verb in ["RegisterListener", "RegisterDelayedListener"] {
++            meta.register_meta_native(&format!("IBlackboard.{verb}{kind}"), meta_fn(|meta, mc, st| {
++                args(st, mc, 4);
++                let class = meta.get_class("CallbackHandle")?;
++                Some(Value::Obj(new_object(meta, mc, class)))
++            }));
++        }
++    }
++    meta.register_raw_native("IBlackboard.Signal", raw(|mc, st, _| { st.pop(mc); None }));
++    meta.register_raw_native("IBlackboard.FireCallbacks", raw(|_, _, _| None));
++    meta.register_raw_native("IBlackboard.UnregisterDelayedListener", raw(|mc, st, _| { args(st, mc, 2); None }));
++}
++
++fn default_of<'gc>(typ: &TypeId, meta: &Metadata<'_>, mc: &Mutation<'gc>) -> Value<'gc> {
++    typ.default_value(mc, meta)
++}
++
++fn board_for<'gc>(meta: &mut Metadata<'_>, mc: &Mutation<'gc>, st: &VMRoot<'gc>, key: String) -> Value<'gc> {
++    let existing = st.world().get(&key);
++    if !matches!(existing, Value::Obj(Obj::Null)) {
++        return existing;
++    }
++    let Some(class) = meta.get_class("IBlackboard") else { return Value::Obj(Obj::Null) };
++    let board = Value::Obj(new_object(meta, mc, class));
++    st.world_mut(mc).set(&key, board.clone());
++    board
++}
 diff --git a/vm/src/error.rs b/vm/src/error.rs
 index 90f4576..730ed8d 100644
 --- a/vm/src/error.rs
@@ -2571,7 +2517,7 @@ index a0ff5dd..c91d54d 100644
  macro_rules! args {
      ( $( $exprs:expr ),* ) => {
 diff --git a/vm/src/lib.rs b/vm/src/lib.rs
-index de290ec..954fe5c 100644
+index de290ec..9b83ec6 100644
 --- a/vm/src/lib.rs
 +++ b/vm/src/lib.rs
 @@ -1,6 +1,5 @@
@@ -2581,12 +2527,13 @@ index de290ec..954fe5c 100644
  
  use error::{RuntimeError, RuntimeResult};
  use gc_arena::lock::{GcRefLock, RefLock};
-@@ -22,10 +21,19 @@ pub mod interop;
+@@ -22,10 +21,20 @@ pub mod interop;
  pub mod metadata;
  pub mod native;
  pub mod value;
 +pub mod values;
 +pub mod world;
++pub mod blackboard;
  
  pub struct VM<'pool> {
      arena: Arena<Rootable![VMRoot<'_>]>,
@@ -2601,7 +2548,7 @@ index de290ec..954fe5c 100644
  }
  
  impl<'pool> VM<'pool> {
-@@ -35,8 +43,18 @@ impl<'pool> VM<'pool> {
+@@ -35,8 +44,18 @@ impl<'pool> VM<'pool> {
              frames: GcRefLock::new(mc, RefLock::default()),
              stack: GcRefLock::new(mc, RefLock::default()),
              contexts: GcRefLock::new(mc, RefLock::default()),
@@ -2621,7 +2568,7 @@ index de290ec..954fe5c 100644
      }
  
      pub fn metadata(&self) -> &Metadata<'pool> {
-@@ -104,12 +122,29 @@ impl<'pool> VM<'pool> {
+@@ -104,12 +123,29 @@ impl<'pool> VM<'pool> {
          self.exec_with(frame, false)
      }
  
@@ -2651,7 +2598,7 @@ index de290ec..954fe5c 100644
          match instr {
              Instr::Nop => {}
              Instr::Null => {
-@@ -173,69 +208,86 @@ impl<'pool> VM<'pool> {
+@@ -173,69 +209,86 @@ impl<'pool> VM<'pool> {
              Instr::FalseConst => {
                  self.push(|_| Value::Bool(false));
              }
@@ -2762,7 +2709,7 @@ index de290ec..954fe5c 100644
  
                      let equal = self.pop(|val, _| *val.unpinned().as_bool().unwrap());
                      if equal {
-@@ -259,7 +311,11 @@ impl<'pool> VM<'pool> {
+@@ -259,7 +312,11 @@ impl<'pool> VM<'pool> {
                      frame.seek(offset.absolute(location.unwrap()));
                  }
              }
@@ -2775,7 +2722,7 @@ index de290ec..954fe5c 100644
              Instr::Conditional(when_false, exit) => {
                  self.exec(frame)?;
                  let cond: bool = self.pop(|val, _| *val.unpinned().as_bool().unwrap());
-@@ -274,28 +330,67 @@ impl<'pool> VM<'pool> {
+@@ -274,28 +331,67 @@ impl<'pool> VM<'pool> {
                      self.exec(frame)?;
                  }
                  let class = self.metadata.pool().class(class_idx).unwrap();
@@ -2854,7 +2801,7 @@ index de290ec..954fe5c 100644
              }
              Instr::ParamEnd => {}
              Instr::Return => {
-@@ -307,29 +402,53 @@ impl<'pool> VM<'pool> {
+@@ -307,29 +403,53 @@ impl<'pool> VM<'pool> {
              }
              Instr::Context(_) => {
                  self.exec(frame)?;
@@ -2916,7 +2863,7 @@ index de290ec..954fe5c 100644
              Instr::New(class) => {
                  let meta = &mut self.metadata;
                  self.arena.mutate(|mc, root| {
-@@ -338,20 +457,22 @@ impl<'pool> VM<'pool> {
+@@ -338,20 +458,22 @@ impl<'pool> VM<'pool> {
                  });
                  self.check_gc();
              }
@@ -2945,7 +2892,7 @@ index de290ec..954fe5c 100644
              }
              Instr::ArrayFindFirst(_) => {
                  array::find_first(self, frame)?;
-@@ -392,8 +513,8 @@ impl<'pool> VM<'pool> {
+@@ -392,8 +514,8 @@ impl<'pool> VM<'pool> {
              Instr::ArrayRemoveFast(_) => {
                  array::remove(self, frame)?;
              }
@@ -2956,7 +2903,7 @@ index de290ec..954fe5c 100644
              }
              Instr::ArrayErase(_) => {
                  array::erase(self, frame)?;
-@@ -405,41 +526,75 @@ impl<'pool> VM<'pool> {
+@@ -405,41 +527,75 @@ impl<'pool> VM<'pool> {
                  array::last(self, frame)?;
              }
              Instr::ArrayElement(_) => {
@@ -3051,7 +2998,7 @@ index de290ec..954fe5c 100644
              }
              Instr::DynamicCast(expected, _) => {
                  self.exec(frame)?;
-@@ -449,23 +604,36 @@ impl<'pool> VM<'pool> {
+@@ -449,23 +605,36 @@ impl<'pool> VM<'pool> {
                      let mut stack = root.stack.borrow_mut(mc);
                      let val = stack.pop().unwrap();
                      let val = val.unpinned();
@@ -3102,7 +3049,7 @@ index de290ec..954fe5c 100644
                  self.exec(frame)?;
                  let pool = self.metadata.pool();
                  self.unop(|val, mc| Value::Str(Gc::new(mc, val.to_string(pool).into_boxed_str())));
-@@ -479,9 +647,8 @@ impl<'pool> VM<'pool> {
+@@ -479,9 +648,8 @@ impl<'pool> VM<'pool> {
                  self.unop(|val, _| if val.has_type(&typ) { val } else { Value::Obj(Obj::Null) });
              }
              Instr::VariantIsDefined => {
@@ -3113,7 +3060,7 @@ index de290ec..954fe5c 100644
              }
              Instr::VariantIsRef => {
                  self.exec(frame)?;
-@@ -491,14 +658,23 @@ impl<'pool> VM<'pool> {
+@@ -491,14 +659,23 @@ impl<'pool> VM<'pool> {
                  self.exec(frame)?;
                  self.unop(|val, _| Value::Bool(matches!(val, Value::Array(_))));
              }
@@ -3141,7 +3088,7 @@ index de290ec..954fe5c 100644
              }
              Instr::Deref(_) => {
                  self.exec(frame)?;
-@@ -541,35 +717,109 @@ impl<'pool> VM<'pool> {
+@@ -541,35 +718,109 @@ impl<'pool> VM<'pool> {
              for arg in args {
                  root.push(arg, mc);
              }
@@ -3244,7 +3191,7 @@ index de290ec..954fe5c 100644
          let function = self.metadata.pool().function(idx).unwrap();
  
          if function.flags.is_native() {
-+            if self.metadata.get_native(idx).is_none() {
++            if !self.metadata.has_native(idx) {
 +                if let Some(stub) = self.metadata.find_stub(idx) {
 +                    let stub_params = &self.metadata.pool().function(stub).unwrap().parameters;
 +                    return self.call_with_params(stub, stub_params);
@@ -3260,7 +3207,7 @@ index de290ec..954fe5c 100644
  
          let meta = &self.metadata;
          self.arena.mutate(|mc, root| {
-@@ -592,14 +842,37 @@ impl<'pool> VM<'pool> {
+@@ -592,14 +843,48 @@ impl<'pool> VM<'pool> {
          let offsets = self.metadata.get_code_offsets(idx).unwrap();
  
          let mut frame = Frame::new(function, offsets, sp);
@@ -3287,6 +3234,17 @@ index de290ec..954fe5c 100644
      }
  
      fn call_native(&mut self, idx: PoolIndex<Function>) -> RuntimeResult<()> {
++        // A native that makes objects (it needs the metadata).
++        if let Some(call) = self.metadata.get_meta_native(idx) {
++            let metadata = &mut self.metadata;
++            self.arena.mutate(|mc, root| {
++                if let Some(res) = call(metadata, mc, root) {
++                    root.push(res, mc);
++                }
++            });
++            self.check_gc();
++            return Ok(());
++        }
          let Some(call) = self.metadata.get_native(idx) else {
 -            let name = self.metadata.pool().def_name(idx).unwrap();
 +            let def = self.metadata.pool().definition(idx).unwrap();
@@ -3300,7 +3258,7 @@ index de290ec..954fe5c 100644
              return Err(RuntimeError::UndefinedNative(name));
          };
          let pool = self.metadata.pool();
-@@ -633,35 +906,46 @@ impl<'pool> VM<'pool> {
+@@ -633,35 +918,46 @@ impl<'pool> VM<'pool> {
          }
      }
  
@@ -3357,7 +3315,7 @@ index de290ec..954fe5c 100644
                      Ok(())
                  })?;
              }
-@@ -670,34 +954,44 @@ impl<'pool> VM<'pool> {
+@@ -670,34 +966,44 @@ impl<'pool> VM<'pool> {
                  self.exec(frame)?;
  
                  self.arena.mutate(|mc, root| {
@@ -3417,7 +3375,7 @@ index de290ec..954fe5c 100644
              }
              Instr::Context(_) => {
                  self.exec(frame)?;
-@@ -707,16 +1001,19 @@ impl<'pool> VM<'pool> {
+@@ -707,16 +1013,19 @@ impl<'pool> VM<'pool> {
                          self.exec(frame)?;
  
                          self.arena.mutate(|mc, root| {
@@ -3441,7 +3399,7 @@ index de290ec..954fe5c 100644
                              Ok(())
                          })?;
                      }
-@@ -798,20 +1095,40 @@ enum Action {
+@@ -798,20 +1107,40 @@ enum Action {
  pub struct VMRoot<'gc> {
      frames: GcRefLock<'gc, Vec<IndexMap<Value<'gc>>>>,
      stack: GcRefLock<'gc, Vec<Value<'gc>>>,
@@ -3485,7 +3443,7 @@ index de290ec..954fe5c 100644
      fn copy(&self, idx: usize, mc: &Mutation<'gc>) {
          let mut stack = self.stack.borrow_mut(mc);
 diff --git a/vm/src/metadata.rs b/vm/src/metadata.rs
-index d5a6709..5f1a6f6 100644
+index d5a6709..b339b94 100644
 --- a/vm/src/metadata.rs
 +++ b/vm/src/metadata.rs
 @@ -17,6 +17,8 @@ pub struct Metadata<'pool> {
@@ -3518,7 +3476,7 @@ index d5a6709..5f1a6f6 100644
          }
      }
  
-@@ -74,8 +84,8 @@ impl<'pool> Metadata<'pool> {
+@@ -74,8 +84,31 @@ impl<'pool> Metadata<'pool> {
      }
  
      #[inline]
@@ -3526,10 +3484,33 @@ index d5a6709..5f1a6f6 100644
 -        self.function_meta.get(idx)?.native.as_ref().map(AsRef::as_ref)
 +    pub fn get_native(&self, idx: PoolIndex<Function>) -> Option<Rc<VMFunction>> {
 +        self.function_meta.get(idx)?.native.clone()
++    }
++
++    pub fn get_meta_native(&self, idx: PoolIndex<Function>) -> Option<Rc<MetaFunction>> {
++        self.function_meta.get(idx)?.meta_native.clone()
++    }
++
++    /// A Rust body of either kind.
++    pub fn has_native(&self, idx: PoolIndex<Function>) -> bool {
++        self.function_meta
++            .get(idx)
++            .is_some_and(|m| m.native.is_some() || m.meta_native.is_some())
++    }
++
++    /// A native that also gets the metadata (to make objects: Instance::new).
++    pub fn register_meta_native(&mut self, name: &str, function: Rc<MetaFunction>) -> usize {
++        let targets = self.resolve_functions(name);
++        for idx in &targets {
++            if let Some(meta) = self.function_meta.get_mut(*idx) {
++                meta.meta_native = Some(function.clone());
++                meta.native = None;
++            }
++        }
++        targets.len()
      }
  
      #[inline]
-@@ -91,27 +101,126 @@ impl<'pool> Metadata<'pool> {
+@@ -91,27 +124,127 @@ impl<'pool> Metadata<'pool> {
          meta.get_vtable(idx, self.pool)
      }
  
@@ -3555,11 +3536,12 @@ index d5a6709..5f1a6f6 100644
 +        for idx in &targets {
 +            if let Some(meta) = self.function_meta.get_mut(*idx) {
 +                meta.native = Some(function.clone());
++                meta.meta_native = None;
 +            }
 +        }
 +        targets.len()
-     }
- 
++    }
++
 +    /// The names of the global native functions (as register_native takes them).
 +    pub fn global_natives(&self) -> Vec<String> {
 +        self.symbols
@@ -3619,8 +3601,8 @@ index d5a6709..5f1a6f6 100644
 +                .def_name(*idx)
 +                .is_ok_and(|name| name.split(';').next() == Some(wanted.as_str()))
 +        })
-+    }
-+
+     }
+ 
 +    /// A script method of the receiver's class (or a base below the native's
 +    /// own class) with the native method's name: a fake's override.
 +    pub fn find_override(&self, receiver: PoolIndex<Class>, native: PoolIndex<Function>) -> Option<PoolIndex<Function>> {
@@ -3668,7 +3650,7 @@ index d5a6709..5f1a6f6 100644
          }
      }
  }
-@@ -168,8 +277,9 @@ impl ClassMetadata {
+@@ -168,8 +301,9 @@ impl ClassMetadata {
                      current = pool.class(current).ok()?.base;
                  }
  
@@ -3679,16 +3661,24 @@ index d5a6709..5f1a6f6 100644
                      let class = pool.class(class_idx).ok()?;
                      for fun_idx in &class.functions {
                          let def = pool.definition(*fun_idx).ok()?;
-@@ -190,7 +300,7 @@ impl ClassMetadata {
+@@ -190,9 +324,15 @@ impl ClassMetadata {
  #[derive(Default)]
  struct FunctionMetadata {
      offsets: Option<Rc<[u16]>>,
 -    native: Option<Box<VMFunction>>,
 +    native: Option<Rc<VMFunction>>,
++    meta_native: Option<Rc<MetaFunction>>,
  }
  
++/// A native that gets the metadata too: it pops its parameters (the last on
++/// top) and returns its result, if any.
++pub type MetaFunction =
++    dyn for<'gc, 'p> Fn(&mut Metadata<'p>, &Mutation<'gc>, &crate::VMRoot<'gc>) -> Option<Value<'gc>>;
++
  impl FunctionMetadata {
-@@ -255,11 +365,11 @@ impl TypeId {
+     fn get_offsets(&mut self, function: &Function) -> Rc<[u16]> {
+         match &self.offsets {
+@@ -255,11 +395,11 @@ impl TypeId {
              TypeId::TweakDbId => Value::InternStr(StringType::TweakDbId, VMIndex::ZERO),
              TypeId::ResRef => Value::InternStr(StringType::Resource, VMIndex::ZERO),
              TypeId::Variant => Value::Obj(Obj::Null),
@@ -3703,7 +3693,7 @@ index d5a6709..5f1a6f6 100644
              TypeId::Enum(_) => Value::EnumVal(0),
              TypeId::Struct(class_idx) => {
                  let class = meta.pool().class(*class_idx).expect("should resolve classes");
-@@ -272,7 +382,10 @@ impl TypeId {
+@@ -272,7 +412,10 @@ impl TypeId {
                  Value::BoxedStruct(Gc::new(mc, RefLock::new(fields.zip(values).collect())))
              }
              TypeId::Array(_) => Value::Array(Gc::new(mc, RefLock::default())),
@@ -3716,7 +3706,7 @@ index d5a6709..5f1a6f6 100644
      }
  
 diff --git a/vm/src/native.rs b/vm/src/native.rs
-index 28913f4..29001b7 100644
+index 28913f4..4c482e0 100644
 --- a/vm/src/native.rs
 +++ b/vm/src/native.rs
 @@ -1,9 +1,16 @@
@@ -3814,7 +3804,7 @@ index 28913f4..29001b7 100644
  macro_rules! impl_cast {
      ($meta:expr, $from:ident, $to:ident) => {
          $meta.register_native(
-@@ -287,4 +355,250 @@ pub fn register_natives(vm: &mut VM<'_>, on_log: impl Fn(String) + 'static) {
+@@ -287,4 +355,254 @@ pub fn register_natives(vm: &mut VM<'_>, on_log: impl Fn(String) + 'static) {
      impl_cast!(meta, Double, Uint32);
      impl_cast!(meta, Double, Uint64);
      impl_cast!(meta, Double, Float);
@@ -3831,6 +3821,7 @@ index 28913f4..29001b7 100644
 +    register_std(meta);
 +    crate::values::register(meta);
 +    crate::world::register(meta);
++    crate::blackboard::register(meta);
 +}
 +
 +fn raw(f: impl for<'gc> Fn(&Mutation<'gc>, &VMRoot<'gc>, &ConstantPool) -> Option<Value<'gc>> + 'static) -> Rc<VMFunction> {
@@ -4002,6 +3993,9 @@ index 28913f4..29001b7 100644
 +    meta.register_native("FloatToStringPrec", |f: f32, prec: i32| Ret(format!("{f:.prec$}", prec = prec.max(0) as usize)));
 +    meta.register_native("NameToString", |s: String| Ret(s));
 +    meta.register_native("StringToName", |s: String| Ret(Name(s)));
++    // No localization loaded: a key's text is the key (scripts fall back).
++    meta.register_native("GetLocalizedTextByKey", |key: String| Ret(key));
++    meta.register_native("GetLocalizedText", |key: String| Ret(key));
 +    meta.register_native("IsNameValid", |s: String| Ret(!s.is_empty() && s != "None"));
 +    meta.register_raw_native("StringToInt", raw(|mc, st, pool| {
 +        // StringToInt(s, opt out success)
@@ -4838,10 +4832,10 @@ index 0000000..d2e3047
 +}
 diff --git a/vm/src/world.rs b/vm/src/world.rs
 new file mode 100644
-index 0000000..369e516
+index 0000000..feeecb6
 --- /dev/null
 +++ b/vm/src/world.rs
-@@ -0,0 +1,282 @@
+@@ -0,0 +1,354 @@
 +// A small fake world for tests: entities by EntityID (what FindEntityByID
 +// finds), objects by name (the player, systems, TweakDB records), and the
 +// game's natives that read them. The scene is built from script (the tests'
@@ -4863,7 +4857,7 @@ index 0000000..369e516
 +use redscript::definition::{AnyDefinition, Class, Type};
 +
 +use crate::interop::{Name, VMFunction};
-+use crate::metadata::Metadata;
++use crate::metadata::{Metadata, TypeId};
 +use crate::value::{Obj, Value};
 +use crate::values::{args, as_f32, as_u64, Layout};
 +use crate::VMRoot;
@@ -5077,10 +5071,66 @@ index 0000000..369e516
 +        Some(Value::Bool(class_name(pool, &st.this()).is_some_and(|n| n == name)))
 +    }));
 +
-+    // Every GameInstance getter of an object, and every TweakDB record
-+    // getter: what the scene registered under its name, else null.
++    // inkHashMap and inkWeakHashMap (Codeware's localization keeps its
++    // entries in them): the object's own storage, by key.
++    for map in ["inkHashMap", "inkWeakHashMap"] {
++        for verb in ["Insert", "Set"] {
++            meta.register_raw_native(&format!("{map}.{verb}"), raw(|mc, st, _| {
++                let a = args(st, mc, 2);
++                if let Some(inst) = st.this().as_instance() {
++                    inst.borrow_mut(mc).set_native(&format!("h:{}", as_u64(&a[0])), a[1].unpinned().clone());
++                }
++                None
++            }));
++        }
++        meta.register_raw_native(&format!("{map}.Get"), raw(|mc, st, _| {
++            let key = format!("h:{}", as_u64(&st.pop(mc).unwrap()));
++            Some(st.this().as_instance().and_then(|i| i.borrow().native(&key)).unwrap_or(Value::Obj(Obj::Null)))
++        }));
++        meta.register_raw_native(&format!("{map}.KeyExist"), raw(|mc, st, _| {
++            let key = format!("h:{}", as_u64(&st.pop(mc).unwrap()));
++            Some(Value::Bool(st.this().as_instance().is_some_and(|i| i.borrow().native(&key).is_some())))
++        }));
++        meta.register_raw_native(&format!("{map}.Remove"), raw(|mc, st, _| {
++            let key = format!("h:{}", as_u64(&st.pop(mc).unwrap()));
++            let removed = st.this().as_instance().is_some_and(|i| {
++                let mut i = i.borrow_mut(mc);
++                let before = i.native.len();
++                i.native.retain(|(k, _)| *k != key);
++                i.native.len() != before
++            });
++            Some(Value::Bool(removed))
++        }));
++        meta.register_raw_native(&format!("{map}.Clear"), raw(|mc, st, _| {
++            if let Some(i) = st.this().as_instance() {
++                i.borrow_mut(mc).native.retain(|(k, _)| !k.starts_with("h:"));
++            }
++            None
++        }));
++        meta.register_raw_native(&format!("{map}.GetValues"), raw(|mc, st, _| {
++            let out = st.pop(mc).unwrap();
++            let values: Vec<Value<'_>> = st
++                .this()
++                .as_instance()
++                .map(|i| i.borrow().native.iter().filter(|(k, _)| k.starts_with("h:")).map(|(_, v)| v.clone()).collect())
++                .unwrap_or_default();
++            if let Value::Pinned(cell) = &out {
++                if let Value::Array(arr) = &*cell.borrow() {
++                    *arr.borrow_mut(mc) = values;
++                    return None;
++                }
++                *cell.borrow_mut(mc) = Value::Array(Gc::new(mc, RefLock::new(values)));
++            }
++            None
++        }));
++    }
++
++    // Every GameInstance getter of an object: what the scene registered under
++    // its name, else an object of its class made once (the game's are never
++    // null; a native of it with no fake then says which). Every TweakDB
++    // record getter: what the scene registered, else null (unknown).
 +    let pool = meta.pool();
-+    let mut getters: Vec<(String, usize, bool)> = vec![];
++    let mut getters: Vec<(String, usize, bool, Option<PoolIndex<Class>>)> = vec![];
 +    for (_, def) in pool.roots() {
 +        let AnyDefinition::Class(class) = &def.value else { continue };
 +        let Ok(class_name) = pool.names.get(def.name) else { continue };
@@ -5097,19 +5147,35 @@ index 0000000..369e516
 +                .is_some_and(|t| matches!(t, Type::Ref(_) | Type::WeakRef(_)));
 +            let wanted = if records { name.ends_with("Record") && fun.parameters.len() == 1 } else { name.starts_with("Get") };
 +            if fun.flags.is_native() && returns_ref && wanted {
-+                getters.push((format!("{class_name}.{name}"), fun.parameters.len(), records));
++                let class = fun.return_type.and_then(|t| match meta.get_type(t) {
++                    Some(TypeId::Ref(c) | TypeId::WRef(c)) => Some(*c),
++                    _ => None,
++                });
++                getters.push((format!("{class_name}.{name}"), fun.parameters.len(), records, class));
 +            }
 +        }
 +    }
-+    for (full, n, records) in getters {
-+        if !meta.resolve_functions(&full).iter().all(|f| meta.get_native(*f).is_none()) {
++    for (full, n, records, class) in getters {
++        if !meta.resolve_functions(&full).iter().all(|f| !meta.has_native(*f)) {
 +            continue;
 +        }
 +        let short = full.split_once('.').map(|(_, s)| s.to_owned()).unwrap_or_default();
-+        meta.register_raw_native(&full, raw(move |mc, st, pool| {
-+            let a = args(st, mc, n);
-+            let key = if records { format!("record:{}", a[0].text(pool).unwrap_or_default()) } else { short.clone() };
-+            Some(st.world().get(&key))
++        if records {
++            meta.register_raw_native(&full, raw(move |mc, st, pool| {
++                let a = args(st, mc, n);
++                Some(st.world().get(&format!("record:{}", a[0].text(pool).unwrap_or_default())))
++            }));
++            continue;
++        }
++        meta.register_meta_native(&full, Rc::new(move |meta: &mut Metadata<'_>, mc: &Mutation<'_>, st: &VMRoot<'_>| {
++            args(st, mc, n);
++            let found = st.world().get(&short);
++            if !matches!(found, Value::Obj(Obj::Null)) {
++                return Some(found);
++            }
++            let made = Value::Obj(crate::blackboard::new_object(meta, mc, class?));
++            st.world_mut(mc).set(&short, made.clone());
++            Some(made)
 +        }));
 +    }
 +    let _ = as_f32;

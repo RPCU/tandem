@@ -810,10 +810,11 @@ redscript-vm (`nix/redscript-vm.nix`: jekky's interpreter, MIT, at
 bf53798, with `nix/redscript-vm.patch`) loads it (279,877 definitions,
 0.7 s), compiles `tests/scripts` over it and runs each `TandemVmTest*`
 class's static `Test*` functions, a fresh VM each (40 ms): `PASS`/`FAIL`
-lines, `ok: N passed, M failed`, exit 1 on a failure. 26 tests:
+lines, `ok: N passed, M failed`, exit 1 on a failure. 29 tests:
 `Tests.reds` (the VM's semantics, value types, the scene), `Bosses.reds`
 (Owner, Take/Wear, Spots' fallback, Sample's bar and hits),
-`RemoteView.reds` (Ours, OurCentre, IsOwnRestriction, Sample).
+`RemoteView.reds` (Ours, OurCentre, IsOwnRestriction, Sample, the car
+driven remotely, our own car, a refused takeover's notice).
 
 - **Asserts**: `TandemVmAssert(cond, what)`, `TandemVmEqualStr`,
   `TandemVmEqualInt` (`tests/scripts/Tests.reds` declares them).
@@ -826,6 +827,13 @@ lines, `ok: N passed, M failed`, exit 1 on a failure. 26 tests:
   (`TandemBossRules_Mirrors` what the script asked); the natives that
   send record what was sent. Per-test state through `TandemVmSetInt`/`GetInt`/
   `SetStr`/`GetStr`. A null call or an index out of range fails the test.
+- **The session** (`tests/scripts/Session.reds`): our most called natives
+  answer from that state (`IsHost`: `"host"`, `You`: `"you"`,
+  `Setting(K)`: `"setting:K"`, `PlayerName`, `SessionPlayers`:
+  `VmSession.Join`, `TandemStreaming.TakePoints`: `VmSession.Queue`); a
+  `VmTandemSystem` says the cars' owners; `TandemText.Say` is replaced
+  (`@replaceMethod`): a notice records its key and its English, filled
+  (`"notice"`: `KEY: text`, `"notices"`: how many).
 - **Fakes**: a script subclass of a game class whose methods of the same
   names answer for the native or final ones (a virtual call reaches the
   subclass's). Tests may `@addMethod` to our classes (white-box helpers).
@@ -840,7 +848,20 @@ lines, `ok: N passed, M failed`, exit 1 on a failure. 26 tests:
   (`"GetStatusEffectSystem"`), `"system:<name>"`
   (`ScriptableSystemsContainer.Get`), `"record:<id>"`
   (`TweakDBInterface.Get*Record`). `Entity.QueueEvent` keeps what it got
-  (`TandemVmQueued`).
+  (`TandemVmQueued`). A GameInstance getter with nothing registered makes
+  an object of its class once (the game's are never null; a native of it
+  with no fake then fails the test by name). `VmScene.Car` places a
+  vehicle (`VmCar`: driven remotely, a player's).
+- **Blackboards** (`blackboard.rs`): `GetAllBlackboardDefs()` builds the
+  definitions once, each `BlackboardID_*` an id of its own
+  (`PlayerStateMachine.EntityIDVehicleRemoteControlled`);
+  `BlackboardSystem.Get` gives one board per definition,
+  `GetLocalInstanced` one per entity and definition (our V's state
+  machine: `VmScene.StateMachine()`); `IBlackboard.Get*`/`Set*` keep each
+  value (the type's default until set); listeners get a handle, never a
+  callback. `inkHashMap`/`inkWeakHashMap` keep their entries (Codeware's
+  localization); `GetLocalizedTextByKey` answers the key (TandemText falls
+  back to its English package).
 - **The patch**: the redscript crates at v0.5.32 (the game's bundle
   format), interpreter fixes (arrays and structs as values, `&&`/`||`,
   `as`, defaults of optional parameters, `ArrayFindFirst`'s index, a
@@ -853,10 +874,12 @@ lines, `ok: N passed, M failed`, exit 1 on a failure. 26 tests:
   changes the caller's). `NOCOMPILE=1` reuses the last bundle;
   `VM_TRACE=1` traces opcodes; `VM_COVERAGE=Tandem` prints the reach
   below, `VM_DUMP_CLASS=A,B` a class's fields and signatures.
-- **Reach** (the call graph of the 2,961 functions of our classes,
-  2026-11-29): 1,551 (52%) call no native the VM lacks, 969 (33%) reach
-  none at all; before the value types and the scene, 1,189 (40%) and 749
-  (25%). The spike's projection (2,935 functions): 54% with our own 695
+- **Reach** (the call graph of the 2,933 functions of our classes, the
+  tests' own `TandemVm*` left out, 2026-11-29): 1,621 (55%) call no native
+  the VM lacks, 1,028 (35%) reach none at all; before the blackboards and
+  the session, 1,523 and 957. (Counted with the tests' classes, 2,961
+  functions: 1,551 (52%) and 969 (33%) then; before the value types and the scene,
+  1,189 (40%) and 749 (25%).) The spike's projection (2,935 functions): 54% with our own 695
   natives stubbed, 76% with fakes of the core world; then a long tail of
   572 game natives, each called by 19 functions at most. The most called
   then: `Entity.GetEntityID` 341, `GetWorldPosition` 259,

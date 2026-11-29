@@ -57,6 +57,18 @@ public abstract class VmScene {
     return player;
   }
 
+  public static func Car(hash: Uint64, record: TweakDBID, position: Vector4) -> ref<VmCar> {
+    let car = new VmCar();
+    car.vmRecord = record;
+    TandemVmPlace(car, EntityID.FromHash(hash), position, 0.0);
+    return car;
+  }
+
+  // Our V's player state machine (a blackboard of the scene's).
+  public static func StateMachine() -> ref<IBlackboard> {
+    return GetPlayer(GetGameInstance()).GetPlayerStateMachineBlackboard();
+  }
+
   // A status effect record: GetStatusEffectRecord finds it.
   public static func Record(id: TweakDBID, type: gamedataStatusEffectType, tags: array<CName>) -> ref<VmEffectRecord> {
     let record = new VmEffectRecord();
@@ -307,10 +319,25 @@ public class VmPlayer extends PlayerPuppet {
   public func GetAttitudeAgent() -> ref<AttitudeAgent> {
     return this.vmAttitude;
   }
+}
 
-  // No player state machine here (no blackboards): no car driven remotely.
-  public func GetPlayerStateMachineBlackboard() -> ref<IBlackboard> {
-    return null;
+// A vehicle: its record, whether it is driven remotely, whether it is a
+// player's (the garage's).
+public class VmCar extends VehicleObject {
+  public let vmRecord: TweakDBID;
+  public let vmRemote: Bool;
+  public let vmPlayers: Bool;
+
+  public func GetRecordID() -> TweakDBID {
+    return this.vmRecord;
+  }
+
+  public func IsVehicleRemoteControlled() -> Bool {
+    return this.vmRemote;
+  }
+
+  public func IsPlayerVehicle() -> Bool {
+    return this.vmPlayers;
   }
 }
 
