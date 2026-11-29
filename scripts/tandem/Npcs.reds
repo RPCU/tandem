@@ -1310,6 +1310,9 @@ public class TandemNpcs {
     this.m_anims.Forget(known.npc);
     this.m_scaling.Forget(known.npc);
     TandemNative.Log(s"npcs: \(known.npc) died (killer: player \(killer))");
+    if IsDefined(this.m_bosses) {
+      this.m_bosses.Died(known.npc);
+    }
     // A guest's kill we helped with: our share of the skill XP is
     // paid as a guest's is (Die), and does not stay queued in our
     // save (the game only pays it on our own kill).
@@ -2474,6 +2477,9 @@ public class TandemNpcs {
       GameInstance.GetScriptableSystemsContainer(this.m_game).Get(n"PlayerDevelopmentSystem").QueueRequest(pay);
     }
     TandemNative.Log(s"npcs: proxy \(npc) died\(ours ? ", our kill" : "")");
+    if IsDefined(this.m_bosses) {
+      this.m_bosses.Died(npc);
+    }
   }
 
   // (test) The nearest live proxy to a point that V may hit (the game
@@ -2631,6 +2637,9 @@ public class TandemNpcs {
       TandemLoot.Corpse(this.m_game, proxy.id);
     }
     TandemNative.Log(s"npcs: proxy \(npc) died by our hit (ahead of the host)");
+    if IsDefined(this.m_bosses) {
+      this.m_bosses.Died(npc);
+    }
   }
 
   // A kill we saw that the host did not: 1.5 s after it with no death from

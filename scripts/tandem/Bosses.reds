@@ -205,6 +205,20 @@ public class TandemBosses {
     this.m_bodies = kept;
   }
 
+  // Its death as the NPC lists see it (TandemNpcs: ours died, a proxy
+  // told dead or killed): said here at once, its bar ended. A boss spawned
+  // for a test went from the lists, its entity deleted, within 0.2 s of
+  // its death, before a scan saw it dead (boss-chimera, 2026-11-29).
+  public func Died(npc: Uint32) -> Void {
+    let body = this.Find(npc);
+    if !IsDefined(body) || body.dead {
+      return;
+    }
+    body.dead = true;
+    TandemNative.Log(s"bosses: \(body.own ? "our boss" : "proxy") \(body.npc) \(TDBID.ToStringDEBUG(body.record)) died here");
+    this.EndBar(body, this.Entity(body), "died");
+  }
+
   private func DiedAsGone(body: ref<TandemBossBody>, entity: ref<NPCPuppet>) -> Void {
     if !body.dead && IsDefined(entity) && entity.IsDead() {
       body.dead = true;
