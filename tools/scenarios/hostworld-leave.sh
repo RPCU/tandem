@@ -7,6 +7,8 @@
 # did before the join. A test game never saves (saves = off): the trip home's
 # save is counted as written. Unattended: every check is read from the log.
 ensure join host_world=on
+# An entry of our story whose people stand near us waits until they stream out.
+allow_fallback "host entry"
 mark
 world_fact lock watson_prolog_lock
 world_fact dogtown ep1_side_content

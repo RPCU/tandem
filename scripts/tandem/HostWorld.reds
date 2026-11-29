@@ -20,6 +20,11 @@ public class TandemHostWorld {
   // Guest: the overlay said on, and the entries that would not take.
   private let m_on: Bool;
   private let m_refused: array<Int32>;
+  // Entries switched no faster than one each 0.25 s (m_nextChange), and
+  // none while its people are in our world (said once a session).
+  private let m_now: Float;
+  private let m_nextChange: Float;
+  private let m_liveSaid: Bool;
   // A join waiting for the save of our own world (SaveThenJoin).
   private let m_joinKind: Int32;
   private let m_joinTarget: String;
@@ -45,6 +50,7 @@ public class TandemHostWorld {
 
   // On the story's tick (ten times a second).
   public func Tick(now: Float, isHost: Bool, inSession: Bool, playing: Bool) -> Void {
+    this.m_now = now;
     if this.m_joinSaving && this.m_joinResult != 0 {
       let success = this.m_joinResult > 0;
       this.m_joinSaving = false;
@@ -59,6 +65,7 @@ public class TandemHostWorld {
     if !TandemWorldOverlay.Enabled() || !inSession || !playing {
       if !inSession {
         this.m_said = false;
+        this.m_liveSaid = false;
         if this.m_on {
           this.m_on = false;
           TandemWorldOverlay.OverlayEnd();
@@ -174,8 +181,39 @@ public class TandemHostWorld {
     }
   }
 
+  // An entry whose people are in our world (spawned, spawning, restored or
+  // reserved): switched off under them, a job thread still reading one of
+  // them read a freed entity (exe+0x22ca442 under 0x1404d2254, the
+  // 2026-11-29 crash, 2 s after a run of entries off). Such an entry is
+  // left until its people have streamed out; the engine spawns an entry
+  // switched on by itself, as a quest's node does.
+  private func EntryLive(world: ref<WorldStateSystem>, index: Int32) -> Bool {
+    let community = world.GetCommunity(CreateNodeRef(TandemWorldOverlay.EntryRef(index)));
+    if !IsDefined(community) {
+      return false;
+    }
+    let name = TandemWorldOverlay.EntryName(index);
+    let active = community.GetActiveEntityIDs();
+    if StrLen(name) == 0 && ArraySize(active) > 0 {
+      return true;
+    }
+    let entries = community.GetEntries();
+    for entry in entries {
+      if IsDefined(entry) && (StrLen(name) == 0 || Equals(NameToString(entry.GetName()), name)) {
+        let spawned = entry.GetSpawnedEntityIDs();
+        let spawning = entry.GetSpawningEntityIDs();
+        let restored = entry.GetRestoredEntityIDs();
+        let reserved = entry.GetReservedEntityIDs();
+        if ArraySize(spawned) > 0 || ArraySize(spawning) > 0 || ArraySize(restored) > 0 || ArraySize(reserved) > 0 {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
   private func ApplyEntry(world: ref<WorldStateSystem>, index: Int32) -> Void {
-    if ArrayContains(this.m_refused, index) {
+    if ArrayContains(this.m_refused, index) || this.m_now < this.m_nextChange {
       return;
     }
     let phase = "";
@@ -186,6 +224,14 @@ public class TandemHostWorld {
     }
     let ref = CreateNodeRef(TandemWorldOverlay.EntryRef(index));
     let name = TandemWorldOverlay.EntryName(index);
+    if this.EntryLive(world, index) {
+      // Asked again at its next pass (about 7 s), until its people are gone.
+      if !this.m_liveSaid {
+        this.m_liveSaid = true;
+        TandemDegraded.Fallback("host entry", s"\(TandemWorldOverlay.EntryRef(index)) \(name) and others: their people are in our world, switched once they stream out");
+      }
+      return;
+    }
     if !IsDefined(world.GetCommunity(ref)) {
       // Not streamed in our world, or not resolved by this ref: said once.
       ArrayPush(this.m_refused, index);
@@ -209,6 +255,7 @@ public class TandemHostWorld {
         world.DeactivateCommunity(ref, StringToName(name));
       }
     }
+    this.m_nextChange = this.m_now + 0.25;
     TandemNative.LogDebug(s"host world: entry \(TandemWorldOverlay.EntryRef(index)) \(name) \(act == 1 ? "on" : "off")");
   }
 
