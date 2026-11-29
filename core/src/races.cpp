@@ -160,6 +160,16 @@ bool RaceGone(bool racing, std::int32_t phase, float seenRunning, float goAt, fl
          now - seenRunning > kGoneQuiet && endedAt == 0.0f;
 }
 
+float SeenRunning(bool racing, float seenRunning, float now) { return racing ? now : seenRunning; }
+
+Gone GoneStep(bool gone, bool finished, std::int32_t count, std::int32_t points) {
+  if (!gone)
+    return Gone::Keep;
+  return finished || Finishes(count, points) ? Gone::Finish : Gone::Leave;
+}
+
+bool KeepsPoint(std::int32_t points) { return points < kMaxPoints; }
+
 bool CheckpointPassed(std::int32_t fact, std::int32_t was, std::int32_t phase) {
   return fact > was && phase == 2;
 }
@@ -194,6 +204,32 @@ bool PaysJoiner(std::uint32_t who, std::uint32_t you, bool finished, std::int32_
 
 bool OtherStarter(std::uint32_t starter, std::uint32_t heard) {
   return starter != 0 && starter != heard;
+}
+
+Info InfoStep(std::uint32_t starter, std::uint32_t player, std::uint32_t following,
+              std::uint32_t race, std::uint32_t followingRace, std::int32_t phase) {
+  if (starter != player || OtherStarter(following, starter))
+    return Info::Ignore;
+  if (following == starter && followingRace == race)
+    return Info::Known;
+  return InfoEnded(phase) ? Info::Ignore : Info::Fresh;
+}
+
+bool CountdownHeard(std::int32_t checkpoint, bool countdown) {
+  return checkpoint == 1 && !countdown;
+}
+
+CarOut CarOutStep(bool inCar, std::int32_t phase, bool finished, float carOutSince, float now) {
+  if (inCar || phase != 2 || finished)
+    return CarOut::In;
+  if (carOutSince == 0.0f)
+    return CarOut::Since;
+  return now - carOutSince > kCarOutFor ? CarOut::Left : CarOut::Waiting;
+}
+
+bool ProgressDue(std::int32_t checkpoint, std::int32_t before, bool finished, bool wasDone,
+                 float lastProgress, float now) {
+  return checkpoint != before || finished != wasDone || now - lastProgress >= kProgressEvery;
 }
 
 bool GoHeard(std::int32_t phase, std::int32_t before) { return phase == 2 && before != 2; }

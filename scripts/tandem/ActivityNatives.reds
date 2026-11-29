@@ -150,6 +150,10 @@ public native class TandemRaceRules extends IScriptable {
   public static native func RaceOpen(phase: Int32) -> Bool
   public static native func BegunUnheard(racing: Bool, wasRacing: Bool, phase: Int32) -> Bool
   public static native func RaceGone(racing: Bool, phase: Int32, seenRunning: Float, goAt: Float, endedAt: Float, now: Float) -> Bool
+  // GoneStep: 0 keep, 1 our finish, 2 we left.
+  public static native func SeenRunning(racing: Bool, seenRunning: Float, now: Float) -> Float
+  public static native func GoneStep(gone: Bool, finished: Bool, count: Int32, points: Int32) -> Int32
+  public static native func KeepsPoint(points: Int32) -> Bool
   public static native func CheckpointPassed(fact: Int32, was: Int32, phase: Int32) -> Bool
   public static native func RouteLook(route: Int32, points: Int32, routeAt: Float, now: Float) -> Bool
   public static native func GoneQuiet(phase: Int32, who: Uint32, you: Uint32, gone: Bool, finished: Bool, heardAt: Float, now: Float) -> Bool
@@ -164,6 +168,14 @@ public native class TandemRaceRules extends IScriptable {
   public static native func GoFor(joined: Int32) -> Int32
   public static native func OwnPayDue(paid: Bool, joined: Int32) -> Bool
   public static native func OwnWon(finished: Bool, place: Int32, npcFirst: Int32) -> Bool
+  // A starter's word (InfoStep: 0 ignored, 1 new to us, 2 the one we
+  // follow); racing it (CarOutStep: 0 in our car, 1 out from now, 2 out, 3
+  // we left).
+  public static native func InfoStep(starter: Uint32, player: Uint32, following: Uint32, race: Uint32, followingRace: Uint32, phase: Int32) -> Int32
+  public static native func CountdownHeard(checkpoint: Int32, countdown: Bool) -> Bool
+  public static native func InfoEnded(phase: Int32) -> Bool
+  public static native func CarOutStep(inCar: Bool, phase: Int32, finished: Bool, carOutSince: Float, now: Float) -> Int32
+  public static native func ProgressDue(checkpoint: Int32, before: Int32, finished: Bool, wasDone: Bool, lastProgress: Float, now: Float) -> Bool
   // The HUD's list. RacerState: 0 out, 1 its time, 2 its checkpoints.
   public static native func StandingsShown(racers: Int32, standingsAt: Float, now: Float) -> Bool
   public static native func OursShown(phase: Int32, standingsAt: Float, lastBoard: Float) -> Bool

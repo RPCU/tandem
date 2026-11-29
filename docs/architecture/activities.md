@@ -289,7 +289,8 @@ racers.
 
 **Where the rules live:** the standings' order, a track's checkpoints
 (within 25 m, at the time it passed), the route's fit to the HUD's count,
-the timers (gone, quiet, said again, over, a reward's window), who is paid
+the timers (gone, quiet, said again, over, a reward's window, out of the
+race car), a starter's word followed or not, who is paid
 and the HUD list's states are `tandem/races.hpp` (`core/src/races.cpp`,
 `tests/races_test.cpp`), asked through `TandemRaceRules`
 (`activity_natives.cpp`, `ActivityNatives.reds`); `Races.reds` reads the
