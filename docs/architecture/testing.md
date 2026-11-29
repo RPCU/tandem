@@ -805,7 +805,8 @@ tangled with its reads and writes), 9% in thin adapters. The heaviest:
    open-world pins (`openworld::LeadOf`, `Credited`, `OwnState`;
    `OpenWorld.reds` 57 to 51), NPCs (#209, `TandemNpcRules`; `Npcs.reds`
    452 to 343), traffic (#212, `TandemTrafficRules`; `Traffic.reds` 361 to
-   301), races (#215, `TandemRaceRules`; `Races.reds` 395 to 305), down,
+   301, then 280: its share and checks), races (#215, `TandemRaceRules`;
+   `Races.reds` 395 to 305), down,
    revive and respawn (`revive.hpp`; `Revive.reds` 376 to 260), the story
    system (`story.hpp`; `Story.reds` 367 to 300), the co-op menu (#217,
    `coop_menu.hpp`; `Coop.reds` 353 to 325, then 355: its entries' words
@@ -845,7 +846,7 @@ redscript-vm (`nix/redscript-vm.nix`: jekky's interpreter, MIT, at
 bf53798, with `nix/redscript-vm.patch`) loads it (279,877 definitions,
 0.7 s), compiles `tests/scripts` over it and runs each `TandemVmTest*`
 class's static `Test*` functions, a fresh VM each (40 ms): `PASS`/`FAIL`
-lines, `ok: N passed, M failed`, exit 1 on a failure. 92 tests:
+lines, `ok: N passed, M failed`, exit 1 on a failure. 99 tests:
 `Tests.reds` (the VM's semantics, defaults, value types, the scene, its
 systems, things, input and attitudes), `Bosses.reds` (Owner, Take/Wear,
 Spots' fallback, Sample's bar and hits, the bar ended on a boss's death
@@ -867,7 +868,10 @@ one spawned; Follow: one proxy per spawn, its owner's health),
 not ours; the notice and the vitals said), `Races.reds` (the standings'
 order and pace, the rewards paid to joiners ahead of every NPC racer),
 `Traffic.reds` (a proxy car's health, siren and lights, its wreck put
-there or blown up, its owner's look), `Saves.reds` (System.reds: whether
+there or blown up, its owner's look; a round's share: ours kept or
+dropped, near a partner, new ones announced or held back, the farthest
+swapped; the checks: a missing proxy spawned, an orphan removed, a gone
+body asked for again), `Saves.reds` (System.reds: whether
 our V may be saved, why not in the pause menu's words, the vehicle move
 path and its degradation), `SavesTick.reds` (Saves.reds: the leave steps'
 tick, what is left said once, the game's locks once clean, the save
@@ -929,7 +933,12 @@ the pure ones answer as core does.
   `ItemObject.GetItemID`, `IComponent.GetName`, `IsActorInWorkspot`
   (`TandemVmSetNative(obj, key, value)`, `TandemVmNative`), the camera
   facing our V's way, delays and queued requests kept never run, no time
-  dilation, nothing mounted, nothing looked at. `things.rs`: each object's
+  dilation, nothing mounted, nothing looked at. `DynamicEntitySystem`: an
+  entity of the scene is managed unless its `"managed"` native says false
+  (a world vehicle); `CreateEntity` gives a new id, managed and spawning
+  until an entity is placed there; `DeleteEntity` removes it. `VmCar` is
+  a `WheeledObject` (not of the crowd until `vmCrowd`, whole until
+  `vmDestroyed`). `things.rs`: each object's
   inventory (`TransactionSystem`: gameItemData by ItemID with a quantity;
   an item in a slot: `"slot:<id>"`), an attitude agent's group, a
   vehicle's velocity (`"velocity"`), an entity's appearance, a journal
