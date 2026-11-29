@@ -548,8 +548,9 @@ RRGGBB[,RRGGBB][@HUE]` gives the car a custom paint (`CarPaint`: its
   leaving its NPCs with you, at `--region-speed` m/s (default 25). It gives
   and takes NPCs as a game would and logs every step (`region: …`).
   `--region-cars N` runs N world vehicles of its own round its V (of
-  `--traffic-vehicle`, announced once it owns its area, `traffic.md`), left
-  behind with the NPCs; `--region-driver` seats its last NPC at the wheel of
+  `--traffic-vehicle`, announced once it owns its area, `traffic.md`), on
+  its far side from the other V (none parked within `kHandoverClear` of
+  it, which would never be handed over), left behind with the NPCs; `--region-driver` seats its last NPC at the wheel of
   the first, `--region-chase` has that one chase the first player it meets.
   It gives and takes vehicles as a game would (`street: …`).
   `--region-placed HEX` says its NPCs are placed in the world (static

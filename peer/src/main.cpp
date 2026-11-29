@@ -3729,10 +3729,15 @@ private:
     int slot{-1}; // where it stands around us (-1: taken over, it stays put)
     std::uint16_t flags{};
   };
-  // A ring 6 m around our V, off the NPCs' ring.
+  // Arcs round our V, off the NPCs' ring, on its far side from the other V
+  // (--mode region walks up to 8 m of it along -X): a car parked within
+  // kHandoverClear of a V is never handed to it (regions::ClearOf), and the
+  // third of a full ring stood 3.6 m from the host's V (wheels-guest-area,
+  // 2026-11-29). Four to an arc, 6 m out, the next arc 4 m further.
   static Vec3 CarAround(const Vec3 &at, int slot) {
-    const float angle = 0.5f + 1.1f * static_cast<float>(slot);
-    return {at.x + 6.f * std::cos(angle), at.y + 6.f * std::sin(angle), at.z};
+    const float angle = -1.35f + 0.9f * static_cast<float>(slot % 4);
+    const float radius = 6.f + 4.f * static_cast<float>(slot / 4);
+    return {at.x + radius * std::cos(angle), at.y + radius * std::sin(angle), at.z};
   }
   std::map<tandem::proto::TrafficId, Car> m_cars;
   bool m_chased{}, m_carsAnnounced{};
