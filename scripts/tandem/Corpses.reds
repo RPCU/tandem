@@ -181,6 +181,14 @@ public class TandemCorpses {
       // and is read again each second.
       watch.forcedAt = now;
       watch.checkedAt = now;
+      // A kill that skips the ragdoll (Kill's disableNPCRagdoll: a
+      // quickhack's or a finisher's death animation, hacks-ultimate
+      // 2026-11-29) turned its component off: on again first, as a throw
+      // does (Takedowns.reds Throw), or the event does nothing.
+      let npc = body as NPCPuppet;
+      if IsDefined(npc) {
+        npc.SetDisableRagdoll(false, true, true);
+      }
       body.QueueEvent(CreateForceRagdollEvent(n"tandem_corpse"));
       TandemNative.LogDebug(s"corpse: npc \(watch.npc) has no ragdoll yet (\(why)): ragdolled");
       return true;
