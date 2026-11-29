@@ -307,4 +307,45 @@ private:
 
 // A waypoint worth sending again: another kind, or moved more than 1 m.
 bool Moved(const proto::Waypoint &a, const proto::Waypoint &b);
+// ---- The phone's call to a partner, a link's change (Comms.reds acts on
+// them through TandemCommsRules; core/src/comms_rules.cpp) ----
+
+// tandem.ini `link`: auto (everyone consents), ask (a request each way),
+// off (no links).
+enum class LinkSetting : std::uint8_t { Auto = 0, Ask = 1, Off = 2 };
+// The phone's call (PhoneContacts.reds): with links off, refused; their
+// request offered on screen, accepted; ours standing with no call ringing
+// (one they did not take, or from before they joined again) withdrawn
+// first, then called again; else the call by the link as it stands:
+// nothing between us, call; ours, cancel; theirs, answer; linked, hang up.
+inline constexpr std::int32_t kCallLinksOff = -1, kCallAccept = -2;
+inline constexpr std::int32_t kCallWithdrawn = 4; // + the link as it stands (0..3) after it
+std::int32_t PhoneCall(LinkSetting setting, LinkState state, bool offeredThem, bool ringing);
+// The call wants the link on: nothing between us, or their request.
+bool CallsOn(LinkState state);
+// What the log says the call does: "calling", "cancelling our call to",
+// "answering", "hanging up on".
+const char *CallWhat(LinkState state);
+// What the player is told once the link was set: 1 our call cancelled
+// (Phone-Cancelled), 2 our request sent with link = auto (Comms-LinkSent;
+// LinkChanged says it for the others), 0 nothing.
+std::int32_t CallNotice(bool done, LinkState state, LinkSetting setting);
+
+// A link with a player changed (Comms.reds LinkChanged): gone from the
+// session; linked; the link broken; a new request of theirs (not the
+// standing consent of a link we broke); our request out (said unless
+// link = auto, where the call said it); nothing to say.
+enum class LinkNews : std::uint8_t {
+  None = 0,
+  Gone = 1,
+  Linked = 2,
+  Broken = 3,
+  Offer = 4,
+  Sent = 5
+};
+LinkNews NewsOf(bool inSession, LinkState now, LinkState before, LinkSetting setting);
+// The call ends with nothing between us: our call taken back or their
+// request; not the old request a new call withdrew just before it
+// (`justCalled`).
+bool CallEnds(LinkState now, LinkState before, bool justCalled);
 } // namespace tandem::comms

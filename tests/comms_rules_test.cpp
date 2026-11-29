@@ -1,0 +1,74 @@
+// The phone's call to a partner and a link's change (core/include/tandem/
+// comms.hpp; Comms.reds asks them through TandemCommsRules).
+
+#include "tandem/comms.hpp"
+
+#include <doctest/doctest.h>
+
+#include <string_view>
+
+using namespace tandem;
+using comms::LinkNews;
+using comms::LinkSetting;
+using comms::LinkState;
+
+TEST_CASE("comms rules: the phone's call by the link as it stands") {
+  CHECK(comms::PhoneCall(LinkSetting::Off, LinkState::None, false, false) == comms::kCallLinksOff);
+  CHECK(comms::PhoneCall(LinkSetting::Off, LinkState::Linked, false, false) ==
+        comms::kCallLinksOff);
+  // Their request on screen: accepted.
+  CHECK(comms::PhoneCall(LinkSetting::Ask, LinkState::Offered, true, false) == comms::kCallAccept);
+  // Theirs, not the one offered: answered by the call.
+  CHECK(comms::PhoneCall(LinkSetting::Ask, LinkState::Offered, false, false) ==
+        static_cast<int>(LinkState::Offered));
+  // Ours, still ringing: cancelled; ours with no call: withdrawn, called again.
+  CHECK(comms::PhoneCall(LinkSetting::Ask, LinkState::Asking, false, true) ==
+        static_cast<int>(LinkState::Asking));
+  CHECK(comms::PhoneCall(LinkSetting::Ask, LinkState::Asking, false, false) ==
+        comms::kCallWithdrawn + static_cast<int>(LinkState::None));
+  CHECK(comms::PhoneCall(LinkSetting::Auto, LinkState::None, false, false) == 0);
+  CHECK(comms::PhoneCall(LinkSetting::Auto, LinkState::Linked, false, false) == 3);
+
+  CHECK(comms::CallsOn(LinkState::None));
+  CHECK(comms::CallsOn(LinkState::Offered));
+  CHECK_FALSE(comms::CallsOn(LinkState::Asking));
+  CHECK_FALSE(comms::CallsOn(LinkState::Linked));
+  CHECK(std::string_view(comms::CallWhat(LinkState::None)) == "calling");
+  CHECK(std::string_view(comms::CallWhat(LinkState::Asking)) == "cancelling our call to");
+  CHECK(std::string_view(comms::CallWhat(LinkState::Offered)) == "answering");
+  CHECK(std::string_view(comms::CallWhat(LinkState::Linked)) == "hanging up on");
+
+  CHECK(comms::CallNotice(true, LinkState::Asking, LinkSetting::Ask) == 1);
+  CHECK(comms::CallNotice(false, LinkState::Asking, LinkSetting::Ask) == 0);
+  CHECK(comms::CallNotice(true, LinkState::None, LinkSetting::Auto) == 2);
+  CHECK(comms::CallNotice(true, LinkState::None, LinkSetting::Ask) == 0);
+  CHECK(comms::CallNotice(true, LinkState::Linked, LinkSetting::Auto) == 0);
+}
+
+TEST_CASE("comms rules: what a link's change says, and when a call ends") {
+  CHECK(comms::NewsOf(false, LinkState::Linked, LinkState::None, LinkSetting::Ask) ==
+        LinkNews::Gone);
+  CHECK(comms::NewsOf(true, LinkState::Linked, LinkState::Offered, LinkSetting::Ask) ==
+        LinkNews::Linked);
+  CHECK(comms::NewsOf(true, LinkState::Offered, LinkState::Linked, LinkSetting::Ask) ==
+        LinkNews::Broken);
+  CHECK(comms::NewsOf(true, LinkState::None, LinkState::Linked, LinkSetting::Ask) ==
+        LinkNews::Broken);
+  // A new request of theirs, not the standing consent of a link we broke.
+  CHECK(comms::NewsOf(true, LinkState::Offered, LinkState::None, LinkSetting::Ask) ==
+        LinkNews::Offer);
+  CHECK(comms::NewsOf(true, LinkState::Offered, LinkState::Asking, LinkSetting::Ask) ==
+        LinkNews::None);
+  CHECK(comms::NewsOf(true, LinkState::Asking, LinkState::None, LinkSetting::Ask) ==
+        LinkNews::Sent);
+  CHECK(comms::NewsOf(true, LinkState::Asking, LinkState::None, LinkSetting::Auto) ==
+        LinkNews::None);
+  CHECK(comms::NewsOf(true, LinkState::None, LinkState::Asking, LinkSetting::Ask) ==
+        LinkNews::None);
+
+  CHECK(comms::CallEnds(LinkState::None, LinkState::Offered, false));
+  CHECK(comms::CallEnds(LinkState::None, LinkState::Asking, false));
+  CHECK_FALSE(comms::CallEnds(LinkState::None, LinkState::Asking, true));
+  CHECK(comms::CallEnds(LinkState::None, LinkState::Offered, true));
+  CHECK_FALSE(comms::CallEnds(LinkState::Linked, LinkState::None, false));
+}

@@ -70,6 +70,7 @@ add_library(tandem_core STATIC
   src/trade.cpp
   src/trade_rules.cpp
   src/comms.cpp
+  src/comms_rules.cpp
   src/names.cpp
   src/vendors.cpp
   src/ledger.cpp
