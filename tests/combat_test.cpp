@@ -100,3 +100,51 @@ TEST_CASE("a copy of a thrown object is put on the real one's path only when it 
   CHECK(FollowPath({0.f, 0.f, 0.f}, {.position = {0.f, 0.f, 0.f}, .velocity = {nan, 0.f, 0.f}}) ==
         PathFix::None);
 }
+
+TEST_CASE("a forwarded hit's allowance: the police's and the record's multipliers, never under 1") {
+  CHECK(combat::Allowance(0.5f, 0.2f) == 1.f);
+  CHECK(combat::Allowance(1.5f, 1.f) == 1.5f);
+  CHECK(combat::Allowance(1.5f, 2.f) == 3.f);
+}
+
+TEST_CASE("a forwarded hit takes at most what was sent, per type, 1 % and 1 point over") {
+  using V = std::vector<float>;
+  // Our armour lowered it: kept.
+  CHECK(combat::CapForwarded(V{8.f, 0.f}, V{10.f, 0.f}, false, 1.f, 0.f) == V{8.f, 0.f});
+  // A stand-in's multipliers raised it (392.96 of a 10-point push): capped.
+  const auto capped = combat::CapForwarded(V{392.96f}, V{10.f}, false, 1.f, 0.f);
+  REQUIRE(capped.size() == 1);
+  CHECK(capped[0] == doctest::Approx(10.1f));
+  // A small hit keeps its 1 point.
+  CHECK(combat::CapForwarded(V{3.f}, V{0.5f}, false, 1.f, 0.f) == V{1.f});
+  // A type the sender did not compute takes nothing.
+  CHECK(combat::CapForwarded(V{5.f, 7.f}, V{5.f}, false, 1.f, 0.f) == V{5.f, 0.f});
+  // The police's multiplier lets more through.
+  CHECK(combat::CapForwarded(V{14.f}, V{10.f}, false, 1.5f, 0.f) == V{14.f});
+}
+
+TEST_CASE("a stand-in record's values are the sender's") {
+  using V = std::vector<float>;
+  CHECK(combat::CapForwarded(V{1.f, 0.f, 9.f}, V{20.f, 3.f}, true, 1.f, 0.f) == V{20.f, 3.f, 0.f});
+}
+
+TEST_CASE("a forwarded hit with no weapon is scaled down to the one-shot cap") {
+  using V = std::vector<float>;
+  const auto out = combat::CapForwarded(V{60.f, 40.f}, V{60.f, 40.f}, false, 1.f, 50.f);
+  REQUIRE(out.size() == 2);
+  CHECK(out[0] == doctest::Approx(30.f));
+  CHECK(out[1] == doctest::Approx(20.f));
+  // Under the cap: unchanged.
+  CHECK(combat::CapForwarded(V{20.f}, V{20.f}, false, 1.f, 50.f) == V{20.f});
+}
+
+TEST_CASE(
+    "another V's fire on a weak spot: the one at its index, else the first of its record whole") {
+  CHECK(combat::PickSpot(1, {true, true}, {false, false}) == 1);
+  // Its index is of another record: the first of this record still whole.
+  CHECK(combat::PickSpot(0, {false, true, true}, {false, true, false}) == 2);
+  // The one at its index is taken even dead (then dropped as dead).
+  CHECK(combat::PickSpot(0, {true, true}, {true, false}) == 0);
+  CHECK(combat::PickSpot(5, {true}, {true}) == -1);
+  CHECK(combat::PickSpot(-1, {}, {}) == -1);
+}

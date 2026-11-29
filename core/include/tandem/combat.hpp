@@ -7,6 +7,9 @@
 
 #include "tandem/protocol.hpp"
 
+#include <cstdint>
+#include <vector>
+
 namespace tandem::combat {
 // The health points a guest's strike takes from the host's NPC, which has
 // `health` of `maxHealth` points now. As the game's StatPoolsManager does:
@@ -55,6 +58,31 @@ PathFix FollowPath(const proto::Vec3 &copy, const proto::ThrowPath &real);
 // A path sample older than this is not applied (a stall): the next one, or
 // the throw's end, says where it is.
 inline constexpr std::uint64_t kThrowPathStaleUs = 300'000;
+
+// ---- Guest: a hit another game computed, on our V (Combat.reds CapForwarded) ----
+
+// What our game's own rules may raise a forwarded hit by, as for a V as
+// target: the police's multiplier (PreventionSystem.GetDamageToPlayerMultiplier)
+// times the attack record's PlayerIncomingDamageMultiplier (1 for a stand-in
+// record or none), each never under 1.
+float Allowance(float prevention, float recordMultiplier);
+// The damage per type our game computed (`values`), capped: each at most
+// what the sender computed (`sent`, by the same index; none: 0) times the
+// allowance, 1 % over, and never under 1 point (what vanilla's resistances
+// and armour leave of each type); a stand-in record's values mean nothing,
+// the sender's are the hit. Then, with a one-shot cap (> 0: the most one NPC
+// hit may take, for a hit with no weapon), all of them scaled down to it
+// when their total is over it. Floats as the script's: in order, `float`.
+std::vector<float> CapForwarded(const std::vector<float> &values, const std::vector<float> &sent,
+                                bool standIn, float allowance, float oneShotCap);
+
+// ---- The NPC's owner: another V's fire on a weak spot of our NPC (TandemWeakSpots.Take) ----
+
+// Which of our NPC's weak spots takes it: the one at `index` when it is of
+// the hit's record (`matches`: of that record), else the first of that
+// record not dead; -1: none.
+std::int32_t PickSpot(std::int32_t index, const std::vector<bool> &matches,
+                      const std::vector<bool> &dead);
 
 // The session's rules (proto::Rules).
 inline bool FriendlyFire(const proto::Rules &rules) {

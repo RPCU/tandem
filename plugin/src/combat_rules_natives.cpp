@@ -1,0 +1,48 @@
+// Combat's rules (tandem/combat.hpp; docs/architecture/combat.md):
+// `TandemCombatRules` static functions, declared on the script side in
+// scripts/tandem/CombatNatives.reds: keep the two in sync
+// (tools/check-natives.py reads every pair). Pure: they only convert and
+// call core, any thread may call them.
+
+// The SDK's headers need its main header first (own group: keep it first).
+#include <RED4ext/RED4ext.hpp>
+
+#include "tandem/combat.hpp"
+
+#include <RedLib.hpp>
+
+#include <cstdint>
+#include <vector>
+
+namespace tandem::plugin {
+struct TandemCombatRules : Red::IScriptable {
+  // A hit another game computed, on our V (combat::Allowance, CapForwarded).
+  static float Allowance(float prevention, float recordMultiplier) {
+    return combat::Allowance(prevention, recordMultiplier);
+  }
+  static Red::DynArray<float> CapForwarded(Red::DynArray<float> values, Red::DynArray<float> sent,
+                                           bool standIn, float allowance, float oneShotCap) {
+    const std::vector<float> v(values.begin(), values.end());
+    const std::vector<float> s(sent.begin(), sent.end());
+    Red::DynArray<float> out;
+    for (const float value : combat::CapForwarded(v, s, standIn, allowance, oneShotCap))
+      out.EmplaceBack(value);
+    return out;
+  }
+  // Another V's fire on a weak spot of our NPC (combat::PickSpot).
+  static std::int32_t PickSpot(std::int32_t index, Red::DynArray<bool> matches,
+                               Red::DynArray<bool> dead) {
+    return combat::PickSpot(index, std::vector<bool>(matches.begin(), matches.end()),
+                            std::vector<bool>(dead.begin(), dead.end()));
+  }
+
+  RTTI_IMPL_TYPEINFO(TandemCombatRules);
+  RTTI_IMPL_ALLOCATOR();
+};
+} // namespace tandem::plugin
+
+RTTI_DEFINE_CLASS(tandem::plugin::TandemCombatRules, "TandemCombatRules", {
+  RTTI_METHOD(Allowance);
+  RTTI_METHOD(CapForwarded);
+  RTTI_METHOD(PickSpot);
+});
