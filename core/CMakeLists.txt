@@ -59,6 +59,7 @@ add_library(tandem_core STATIC
   src/presence.cpp
   src/settings.cpp
   src/activity.cpp
+  src/races.cpp
   src/progress.cpp
   src/scaling.cpp
   src/trade.cpp

@@ -110,3 +110,62 @@ public native class TandemActivity extends IScriptable {
   public static native func Workspot(actor: EntityID) -> TandemWorkspot;
   public static native func ApartmentScene(scene: Uint64) -> Bool;
 }
+
+// A racer's crossing of its checkpoints: how many, when the last, from
+// which sample of its track it was crossed and looked at, how many points
+// were known, finished.
+public native struct TandemRaceTrack {
+  native let checkpoint: Int32;
+  native let at: Float;
+  native let from: Int32;
+  native let scanned: Int32;
+  native let known: Int32;
+  native let finished: Bool;
+}
+
+// Street races' rules (tandem/races.hpp, its doctests in
+// tests/races_test.cpp; plugin/src/activity_natives.cpp). Pure: any thread.
+public native class TandemRaceRules extends IScriptable {
+  // The standings: the racers' indices in order (gone: out of the race); the
+  // best place of an NPC racer (1000: none).
+  public static native func OrderRacers(who: array<Uint32>, checkpoints: array<Int32>, ats: array<Float>, finished: array<Bool>, gone: array<Bool>) -> array<Int32>
+  public static native func FirstNpc(who: array<Uint32>, places: array<Int32>) -> Int32
+  // A racer's checkpoints on its track (at its times), finished once
+  // `count` (> 0) are passed.
+  public static native func CreditTrack(checkpoint: Int32, at: Float, from: Int32, scanned: Int32, known: Int32, finished: Bool, trail: array<Vector4>, times: array<Float>, points: array<Vector4>, count: Int32) -> TandemRaceTrack
+  public static native func Finishes(count: Int32, passed: Int32) -> Bool
+  // The route of the HUD's count: the pins' indices, by their distances to
+  // the start line (none: no route).
+  public static native func FitRoute(distances: array<Float>, count: Int32) -> array<Int32>
+  // What is said. AtAgo: `ago` seconds before now (< 0: `otherwise`).
+  public static native func AtAgo(now: Float, ago: Float, otherwise: Float) -> Float
+  public static native func ProgressChanged(checkpoint: Int32, finished: Bool, heardCheckpoint: Int32, heardFinished: Bool) -> Bool
+  public static native func StandingsWanted(force: Bool, joiners: Int32) -> Bool
+  public static native func BoardSay(force: Bool, same: Bool, lastBoard: Float, now: Float) -> Bool
+  public static native func MaxStandings() -> Int32
+  public static native func RacerFlags(finished: Bool, gone: Bool) -> Int32
+  public static native func RacerAgo(at: Float, now: Float) -> Float
+  public static native func TheirsKind(kind: Int32) -> Bool
+  // Ours: the race we started.
+  public static native func RaceOpen(phase: Int32) -> Bool
+  public static native func BegunUnheard(racing: Bool, wasRacing: Bool, phase: Int32) -> Bool
+  public static native func RaceGone(racing: Bool, phase: Int32, seenRunning: Float, goAt: Float, endedAt: Float, now: Float) -> Bool
+  public static native func CheckpointPassed(fact: Int32, was: Int32, phase: Int32) -> Bool
+  public static native func RouteLook(route: Int32, points: Int32, routeAt: Float, now: Float) -> Bool
+  public static native func GoneQuiet(phase: Int32, who: Uint32, you: Uint32, gone: Bool, finished: Bool, heardAt: Float, now: Float) -> Bool
+  public static native func InfoDue(lastInfo: Float, now: Float) -> Bool
+  public static native func RaceOver(endedAt: Float, allDone: Bool, now: Float) -> Bool
+  public static native func RewardFresh(phase: Int32, endedAt: Float, now: Float) -> Bool
+  public static native func RewardsChanged(which: Int32, current: Int32) -> Bool
+  public static native func PaysJoiner(who: Uint32, you: Uint32, finished: Bool, place: Int32, firstNpc: Int32) -> Bool
+  // Theirs: a partner's race. GoFor: 1 we race, 2 too late, 0 we watch.
+  public static native func OtherStarter(starter: Uint32, heard: Uint32) -> Bool
+  public static native func GoHeard(phase: Int32, before: Int32) -> Bool
+  public static native func GoFor(joined: Int32) -> Int32
+  public static native func OwnPayDue(paid: Bool, joined: Int32) -> Bool
+  public static native func OwnWon(finished: Bool, place: Int32, npcFirst: Int32) -> Bool
+  // The HUD's list. RacerState: 0 out, 1 its time, 2 its checkpoints.
+  public static native func StandingsShown(racers: Int32, standingsAt: Float, now: Float) -> Bool
+  public static native func OursShown(phase: Int32, standingsAt: Float, lastBoard: Float) -> Bool
+  public static native func RacerState(gone: Bool, finished: Bool, goAt: Float) -> Int32
+}
