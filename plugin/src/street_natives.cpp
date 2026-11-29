@@ -379,6 +379,32 @@ struct TandemTrafficRules : Red::IScriptable {
     return traffic::Swaps(waitingNear, farNear);
   }
 
+  // A round's share (OursStep: 0 dropped, 1 shared, 2 shared and near;
+  // PlaceStep: 0 out of reach, 1 announced, 2 waiting for a place).
+  static bool Afoot(bool mounted, bool hidden) { return traffic::Afoot(mounted, hidden); }
+  static bool LeavesOneSided(bool body, bool away, bool owns, bool seated, bool taken,
+                             std::int32_t flags) {
+    return traffic::LeavesOneSided(body, away, owns, seated, taken, flags);
+  }
+  static std::int32_t OursStep(bool body, bool away, bool taken, float nearest, float reach) {
+    return static_cast<std::int32_t>(traffic::OursStep(body, away, taken, nearest, reach));
+  }
+  static bool HoldAsked(bool away, bool known, bool remote) {
+    return traffic::HoldAsked(away, known, remote);
+  }
+  static bool RacerOurs(bool held, bool away, bool racing, bool remote) {
+    return traffic::RacerOurs(held, away, racing, remote);
+  }
+  static std::int32_t PlaceStep(float near, bool racer, std::int32_t count, bool waiting,
+                                float waitingNear) {
+    return static_cast<std::int32_t>(traffic::PlaceStep(near, racer, count, waiting, waitingNear));
+  }
+  static bool Swappable(bool mine, bool seen) { return traffic::Swappable(mine, seen); }
+  static bool Farther(bool racer, float nearest, float farNear) {
+    return traffic::Farther(racer, nearest, farNear);
+  }
+  static bool KeptShared(bool mine, bool seen) { return traffic::KeptShared(mine, seen); }
+
   // A crowd car stopping for a V on foot (YieldStep: 0 keep, 1 blocked, 2
   // clearing, 3 drive on).
   static bool YieldLooks(std::int32_t afoot, std::int32_t flags, bool crowd) {
@@ -409,6 +435,10 @@ struct TandemTrafficRules : Red::IScriptable {
   static bool ProxyChecked(bool mine, bool claimed, bool own, bool body) {
     return traffic::ProxyChecked(mine, claimed, own, body);
   }
+  static std::int32_t GoneStep(bool body, bool spawning, float goneSince) {
+    return static_cast<std::int32_t>(traffic::GoneStep(body, spawning, goneSince));
+  }
+  static bool StillMissing(bool listed, bool found) { return traffic::StillMissing(listed, found); }
   static float RespawnWait(std::int32_t tries) { return traffic::RespawnWait(tries); }
   static bool RespawnDue(bool asked, float goneSince, float wait, float now) {
     return traffic::RespawnDue(asked, goneSince, wait, now);
@@ -557,6 +587,15 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemTrafficRules, "TandemTrafficRules", {
   RTTI_METHOD(MayAnnounce);
   RTTI_METHOD(Waits);
   RTTI_METHOD(Swaps);
+  RTTI_METHOD(Afoot);
+  RTTI_METHOD(LeavesOneSided);
+  RTTI_METHOD(OursStep);
+  RTTI_METHOD(HoldAsked);
+  RTTI_METHOD(RacerOurs);
+  RTTI_METHOD(PlaceStep);
+  RTTI_METHOD(Swappable);
+  RTTI_METHOD(Farther);
+  RTTI_METHOD(KeptShared);
   RTTI_METHOD(YieldLooks);
   RTTI_METHOD(SpeedSample);
   RTTI_METHOD(LaneReach);
@@ -565,6 +604,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemTrafficRules, "TandemTrafficRules", {
   RTTI_METHOD(Rebuilt);
   RTTI_METHOD(MissingDue);
   RTTI_METHOD(ProxyChecked);
+  RTTI_METHOD(GoneStep);
+  RTTI_METHOD(StillMissing);
   RTTI_METHOD(RespawnWait);
   RTTI_METHOD(RespawnDue);
   RTTI_METHOD(RespawnSaid);

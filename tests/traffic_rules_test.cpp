@@ -170,3 +170,61 @@ TEST_CASE("traffic rules: hand-overs, retiring a proxy, what a vehicle says, our
   CHECK(traffic::AttackFlags("Ranged") == 0);
   CHECK(traffic::AttackFlags("") == 0);
 }
+
+TEST_CASE("traffic rules: a round's share: ours kept or dropped, new ones held, placed, swapped") {
+  CHECK(traffic::Afoot(false, false));
+  CHECK_FALSE(traffic::Afoot(true, false));
+  CHECK_FALSE(traffic::Afoot(false, true));
+  // One of ours where another game runs our area, nobody at its wheel.
+  CHECK(traffic::LeavesOneSided(true, false, false, false, false, 1));
+  CHECK(traffic::LeavesOneSided(true, false, false, false, false, 1 | 4 | 32));
+  CHECK_FALSE(traffic::LeavesOneSided(true, false, false, false, false, 0)); // it drives
+  CHECK_FALSE(traffic::LeavesOneSided(false, false, false, false, false, 1));
+  CHECK_FALSE(traffic::LeavesOneSided(true, true, false, false, false, 1));
+  CHECK_FALSE(traffic::LeavesOneSided(true, false, true, false, false, 1));
+  CHECK_FALSE(traffic::LeavesOneSided(true, false, false, true, false, 1));
+  CHECK_FALSE(traffic::LeavesOneSided(true, false, false, false, true, 1));
+  CHECK(traffic::OursStep(true, false, false, 50.0f, 150.0f) == traffic::Ours::Near);
+  CHECK(traffic::OursStep(true, false, false, 50.1f, 150.0f) == traffic::Ours::Shared);
+  CHECK(traffic::OursStep(true, false, false, 150.0f, 150.0f) == traffic::Ours::Shared);
+  CHECK(traffic::OursStep(true, false, false, 150.1f, 150.0f) == traffic::Ours::Drop);
+  CHECK(traffic::OursStep(false, false, false, 1.0f, 150.0f) == traffic::Ours::Drop);
+  CHECK(traffic::OursStep(true, true, false, 1.0f, 150.0f) == traffic::Ours::Drop);
+  CHECK(traffic::OursStep(true, false, true, 1.0f, 150.0f) == traffic::Ours::Drop);
+  CHECK(traffic::HoldAsked(false, false, false));
+  CHECK_FALSE(traffic::HoldAsked(true, false, false));
+  CHECK_FALSE(traffic::HoldAsked(false, true, false));
+  CHECK_FALSE(traffic::HoldAsked(false, false, true));
+  CHECK(traffic::RacerOurs(false, false, true, false));
+  CHECK(traffic::RacerOurs(false, false, false, true));
+  CHECK_FALSE(traffic::RacerOurs(false, false, false, false));
+  CHECK_FALSE(traffic::RacerOurs(true, false, true, true));
+  CHECK_FALSE(traffic::RacerOurs(false, true, true, true));
+  // In reach (120 m, a racer 1500); room left of 96; else the nearest waits.
+  CHECK(traffic::PlaceStep(120.0f, false, 0, false, 0.0f) == traffic::Place::Announce);
+  CHECK(traffic::PlaceStep(120.1f, false, 0, false, 0.0f) == traffic::Place::Out);
+  CHECK(traffic::PlaceStep(1500.0f, true, 95, false, 0.0f) == traffic::Place::Announce);
+  CHECK(traffic::PlaceStep(90.0f, false, 96, false, 0.0f) == traffic::Place::Wait);
+  CHECK(traffic::PlaceStep(30.0f, false, 96, true, 40.0f) == traffic::Place::Wait);
+  CHECK(traffic::PlaceStep(40.0f, false, 96, true, 40.0f) == traffic::Place::Out);
+  CHECK(traffic::PlaceStep(10.0f, true, 96, false, 0.0f) == traffic::Place::Out);
+  CHECK(traffic::Swappable(true, true));
+  CHECK_FALSE(traffic::Swappable(true, false));
+  CHECK_FALSE(traffic::Swappable(false, true));
+  CHECK(traffic::Farther(false, 60.0f, 50.0f));
+  CHECK_FALSE(traffic::Farther(false, 50.0f, 50.0f));
+  CHECK_FALSE(traffic::Farther(true, 600.0f, 50.0f));
+  CHECK(traffic::KeptShared(false, false));
+  CHECK(traffic::KeptShared(true, true));
+  CHECK_FALSE(traffic::KeptShared(true, false));
+}
+
+TEST_CASE("traffic rules: a proxy's body checked: there, spawning, gone, gone a while") {
+  CHECK(traffic::GoneStep(true, true, 5.0f) == traffic::Gone::Present);
+  CHECK(traffic::GoneStep(false, true, 5.0f) == traffic::Gone::Spawning);
+  CHECK(traffic::GoneStep(false, false, 0.0f) == traffic::Gone::Since);
+  CHECK(traffic::GoneStep(false, false, 5.0f) == traffic::Gone::Further);
+  CHECK(traffic::StillMissing(true, false));
+  CHECK_FALSE(traffic::StillMissing(true, true));
+  CHECK_FALSE(traffic::StillMissing(false, false));
+}

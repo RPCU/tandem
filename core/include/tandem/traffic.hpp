@@ -122,6 +122,36 @@ inline constexpr float kSwapMargin = 20.f;
 bool Waits(bool racer, bool waiting, float nearest, float waitingNear);
 bool Swaps(float waitingNear, float farNear);
 
+// Share, once a round. A partner's V on foot here (in no vehicle, not
+// hidden): our traffic stops for it.
+bool Afoot(bool mounted, bool hidden);
+// One of ours standing where another game runs our area goes from both
+// worlds (if OneSided and Remove agree): its body here, our V in the city,
+// nobody of ours seated in it or taking it, nobody at its wheel (flags & 1).
+bool LeavesOneSided(bool body, bool away, bool owns, bool seated, bool taken, std::int32_t flags);
+// One of ours this round: dropped, shared (KeepsShared), or shared and within
+// kNearRange of a V (sent between two rounds too).
+enum class Ours : std::uint8_t { Drop = 0, Shared = 1, Near = 2 };
+Ours OursStep(bool body, bool away, bool taken, float nearest, float reach);
+// A new one of our world: whether its hold is asked (HeldBack, OneSided):
+// our V in the city, not known, not driven remotely.
+bool HoldAsked(bool away, bool known, bool remote);
+// A racer of our street race, or a car our V drives remotely: ours to share
+// wherever it drives, unless held back or our V away.
+bool RacerOurs(bool held, bool away, bool racing, bool remote);
+// A new one that may be announced, `near` metres from the nearest V, with
+// `count` shared: out of reach, announced (room left of kMaxAnnounced), or
+// waiting for a place (Waits).
+enum class Place : std::uint8_t { Out = 0, Announce = 1, Wait = 2 };
+Place PlaceStep(float near, bool racer, std::int32_t count, bool waiting, float waitingNear);
+// The share full: the farthest of ours shared this round, not a racer, gives
+// its place (Swaps). Swappable: ours and shared this round; Farther: farther
+// than the farthest so far.
+bool Swappable(bool mine, bool seen);
+bool Farther(bool racer, float nearest, float farNear);
+// After the round: a proxy is kept; one of ours not shared this round goes.
+bool KeptShared(bool mine, bool seen);
+
 // Yield: a crowd car we run (not driverless, the police, a wreck, in a
 // panic: flags & 71) stops for a partner's V on foot in its lane, 1.8 m to
 // each side, from its nose to 1.5 s of its speed ahead (5 m at least, 25 at
@@ -155,6 +185,13 @@ bool MissingDue(float since, float now);
 // A proxy of ours to check: not ours to run, not being taken, and a body of
 // our own making (or one of our world's that is gone).
 bool ProxyChecked(bool mine, bool claimed, bool own, bool body);
+// A proxy checked: its body there (the wait starts over), being spawned (not
+// gone), gone from now (timed), or gone a while (put off or due).
+enum class Gone : std::uint8_t { Present = 0, Spawning = 1, Since = 2, Further = 3 };
+Gone GoneStep(bool body, bool spawning, float goneSince);
+// A vehicle noted missing is forgotten unless it is still shared and has no
+// proxy.
+bool StillMissing(bool listed, bool found);
 float RespawnWait(std::int32_t tries);
 bool RespawnDue(bool asked, float goneSince, float wait, float now);
 // What a body spawned again is: its first (put off before), one that went
