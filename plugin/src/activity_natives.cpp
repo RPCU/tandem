@@ -539,6 +539,14 @@ struct TandemRaceRules : Red::IScriptable {
                        float endedAt, float now) {
     return races::RaceGone(racing, phase, seenRunning, goAt, endedAt, now);
   }
+  // (GoneStep: 0 keep, 1 our finish, 2 we left.)
+  static float SeenRunning(bool racing, float seenRunning, float now) {
+    return races::SeenRunning(racing, seenRunning, now);
+  }
+  static std::int32_t GoneStep(bool gone, bool finished, std::int32_t count, std::int32_t points) {
+    return static_cast<std::int32_t>(races::GoneStep(gone, finished, count, points));
+  }
+  static bool KeepsPoint(std::int32_t points) { return races::KeepsPoint(points); }
   static bool CheckpointPassed(std::int32_t fact, std::int32_t was, std::int32_t phase) {
     return races::CheckpointPassed(fact, was, phase);
   }
@@ -574,6 +582,27 @@ struct TandemRaceRules : Red::IScriptable {
   static bool OwnPayDue(bool paid, std::int32_t joined) { return races::OwnPayDue(paid, joined); }
   static bool OwnWon(bool finished, std::int32_t place, std::int32_t npcFirst) {
     return races::OwnWon(finished, place, npcFirst);
+  }
+  // A starter's word (InfoStep: 0 ignored, 1 new to us, 2 the one we
+  // follow), racing it (CarOutStep: 0 in our car, 1 out from now, 2 out, 3
+  // we left).
+  static std::int32_t InfoStep(std::uint32_t starter, std::uint32_t player, std::uint32_t following,
+                               std::uint32_t race, std::uint32_t followingRace,
+                               std::int32_t phase) {
+    return static_cast<std::int32_t>(
+        races::InfoStep(starter, player, following, race, followingRace, phase));
+  }
+  static bool CountdownHeard(std::int32_t checkpoint, bool countdown) {
+    return races::CountdownHeard(checkpoint, countdown);
+  }
+  static bool InfoEnded(std::int32_t phase) { return races::InfoEnded(phase); }
+  static std::int32_t CarOutStep(bool inCar, std::int32_t phase, bool finished, float carOutSince,
+                                 float now) {
+    return static_cast<std::int32_t>(races::CarOutStep(inCar, phase, finished, carOutSince, now));
+  }
+  static bool ProgressDue(std::int32_t checkpoint, std::int32_t before, bool finished, bool wasDone,
+                          float lastProgress, float now) {
+    return races::ProgressDue(checkpoint, before, finished, wasDone, lastProgress, now);
   }
   // The HUD's list (RacerState: 0 out, 1 its time, 2 its checkpoints).
   static bool StandingsShown(std::int32_t racers, float standingsAt, float now) {
@@ -700,6 +729,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemRaceRules, "TandemRaceRules", {
   RTTI_METHOD(RaceOpen);
   RTTI_METHOD(BegunUnheard);
   RTTI_METHOD(RaceGone);
+  RTTI_METHOD(SeenRunning);
+  RTTI_METHOD(GoneStep);
+  RTTI_METHOD(KeepsPoint);
   RTTI_METHOD(CheckpointPassed);
   RTTI_METHOD(RouteLook);
   RTTI_METHOD(GoneQuiet);
@@ -713,6 +745,11 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemRaceRules, "TandemRaceRules", {
   RTTI_METHOD(GoFor);
   RTTI_METHOD(OwnPayDue);
   RTTI_METHOD(OwnWon);
+  RTTI_METHOD(InfoStep);
+  RTTI_METHOD(CountdownHeard);
+  RTTI_METHOD(InfoEnded);
+  RTTI_METHOD(CarOutStep);
+  RTTI_METHOD(ProgressDue);
   RTTI_METHOD(StandingsShown);
   RTTI_METHOD(OursShown);
   RTTI_METHOD(RacerState);
