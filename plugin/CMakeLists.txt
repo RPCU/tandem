@@ -78,6 +78,7 @@ add_library(tandem SHARED
   src/engine/posestream.cpp
   src/engine/quests.cpp
   src/engine/prefabs.cpp
+  src/engine/worldstate.cpp
   src/engine/poses.cpp
   src/engine/scenes.cpp
   src/engine/slots.cpp

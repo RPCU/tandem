@@ -168,6 +168,13 @@ constexpr Info kCatalogue[] = {
     {"body not hidden", Degraded, Fallback,
      "a body of ours held back stayed out of the scene for 10 s and was not hidden: it may show "
      "again as it streams in"},
+    // The engine's world state (engine/worldstate.cpp), then its fallback.
+    {"world nodes", Degraded, State,
+     "a guest in the host's world keeps its own story's world nodes and prefab variants (a "
+     "quest's barricades and set dressing)"},
+    {"host world node", Degraded, Fallback,
+     "one of the host's story world nodes or prefab variants is not set in a guest's world: it "
+     "stands as the guest's own story has it, for now or for good"},
 };
 
 std::size_t OrderOf(std::string_view id) {

@@ -2067,11 +2067,14 @@ public class TandemStorySystem extends ScriptableSystem {
       }
     } else if Equals(command, "story world") || StrBeginsWith(command, "story world ") {
       // The host's world on ours: its state; the catalogue's facts set now
-      // (facts), our own world's first reads (before), one fact (fact NAME).
+      // (facts), our own world's first reads (before), one fact (fact NAME),
+      // the world nodes and variants (nodes).
       if IsDefined(this.m_hostWorld) {
         let what = StrAfterFirst(command, "story world ");
         if StrBeginsWith(what, "fact ") {
           this.m_hostWorld.ReportFact(StrAfterFirst(what, "fact "));
+        } else if Equals(what, "nodes") {
+          this.m_hostWorld.ReportNodes();
         } else {
           this.m_hostWorld.Report(what);
         }

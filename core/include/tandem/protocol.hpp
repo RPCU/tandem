@@ -76,7 +76,10 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // world"; a game of 30 cannot read it).
 // 32: Degraded carries up to 48 entries (the catalogue's states outgrew 32;
 // a game of 31 refuses a longer one).
-inline constexpr std::uint16_t kProtocolVersion = 32;
+// 33: HostWorldNodes appended (the host's world nodes and prefab variants on
+// a guest, story.md "The host's world"; a game of 32 cannot read it), and
+// the catalogue's hash covers them.
+inline constexpr std::uint16_t kProtocolVersion = 33;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are
@@ -3829,6 +3832,28 @@ struct HostWorld {
   friend bool operator==(const HostWorld &, const HostWorld &) = default;
 };
 
+// ---- The host's world nodes and variants (appended, protocol 33) ----
+// The world nodes only the host's story shows or hides and the prefab
+// variants only it toggles (questWorldStateSystem's state, §13.193), by the
+// same catalogue: each one the host's quests have set, with its state (one
+// not named was never set: the world data's own). Host to guests, the whole
+// state on every change (each list sorted by index, each once), a story
+// message as HostWorld.
+inline constexpr std::size_t kMaxHostWorldNodes = 4096;
+inline constexpr std::size_t kMaxHostWorldVariants = 8192;
+struct HostWorldNode {
+  std::uint16_t index{}; // in hostworld::Nodes(), or hostworld::Variants()
+  std::uint8_t show{};   // 0 hidden, 1 shown
+  friend bool operator==(const HostWorldNode &, const HostWorldNode &) = default;
+};
+struct HostWorldNodes {
+  PlayerId player{};         // whose world (the host): set by the host's endpoint
+  std::uint32_t catalogue{}; // hostworld::CatalogueHash() of the sender
+  std::vector<HostWorldNode> nodes;
+  std::vector<HostWorldNode> variants;
+  friend bool operator==(const HostWorldNodes &, const HostWorldNodes &) = default;
+};
+
 // An NPC, a finite health in 0..1, at most kMaxBossEffects effects in
 // ascending order, none twice and none 0, at most kMaxBossSpots spots, each
 // a percent or kSpotUnknown.
@@ -3858,7 +3883,7 @@ using MessageVariant = std::variant<
     ScenePlace, LinkDecline, WorldPrefabs, StoryGates, WeakSpotHit, HackTraced, TurretBusy,
     TrafficHack, CarPaint, HitTaken, Degraded, TrafficLights, NpcVoice, CorpsePose, OwnCar,
     OpenWorldDone, PropStates, PropRest, PropPush, HostCard, BossState, ScriptedKill, DeviceHack,
-    ListenScene, ListenLine, ListenPose, HostWorld>;
+    ListenScene, ListenLine, ListenPose, HostWorld, HostWorldNodes>;
 
 // A message: MessageVariant, its copies, moves and conversions compiled in
 // message.cpp only (tandem/closed_variant.hpp). std::visit, std::get_if,
@@ -3868,7 +3893,7 @@ bool operator==(const Message &a, const Message &b);
 
 // A story message (Journal … QuestReward, StoryEffect, SceneState … SceneLine,
 // VehicleUnlock, StoryRestrictions, QuestInteract, SceneProp, ScenePlace,
-// WorldPrefabs, StoryGates, OpenWorldDone, HostWorld):
+// WorldPrefabs, StoryGates, OpenWorldDone, HostWorld, HostWorldNodes):
 // endpoint.hpp relays these through one path.
 bool IsStory(const Message &message);
 // A hit outcome message (NpcStrike … AreaHit, Throw … Defended, ThrowPath),

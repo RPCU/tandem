@@ -470,6 +470,11 @@ void Flatten(const StoryInbound &in, Red::DynArray<TandemStoryEvent> &out) {
     // The host's world, kept here for HostWorld.reds (TandemWorldOverlay).
     if (!Story::Get().HostOverlay().Host(*world))
       log::Info("host world: the host's catalogue is another build's: none of it applies");
+  } else if (const auto *nodes = std::get_if<proto::HostWorldNodes>(&m)) {
+    // The host's world nodes and variants, kept here for HostWorld.reds.
+    if (!Story::Get().HostOverlay().HostNodes(*nodes))
+      log::Info("host world: the host's catalogue is another build's: none of its world nodes "
+                "apply");
   } else if (const auto *gates = std::get_if<proto::StoryGates>(&m)) {
     Story::Get().GatesOf()[gates->player] = gates->flags;
     out.EmplaceBack(

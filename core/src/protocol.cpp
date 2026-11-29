@@ -748,6 +748,16 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
          return a.index >= b.index;
        }) != world->entries.end()))
     return std::nullopt;
+  if (const auto *nodes = std::get_if<HostWorldNodes>(&message); nodes) {
+    const auto unsorted = [](const auto &a, const auto &b) { return a.index >= b.index; };
+    const auto notShow = [](const HostWorldNode &n) { return n.show > 1; };
+    if (nodes->nodes.size() > kMaxHostWorldNodes ||
+        nodes->variants.size() > kMaxHostWorldVariants ||
+        std::ranges::adjacent_find(nodes->nodes, unsorted) != nodes->nodes.end() ||
+        std::ranges::adjacent_find(nodes->variants, unsorted) != nodes->variants.end() ||
+        std::ranges::any_of(nodes->nodes, notShow) || std::ranges::any_of(nodes->variants, notShow))
+      return std::nullopt;
+  }
   if (const auto *visuals = std::get_if<StatusVisuals>(&message);
       visuals && (visuals->records.size() > kMaxStatusVisuals ||
                   std::ranges::adjacent_find(visuals->records, std::greater_equal<>{}) !=
@@ -781,7 +791,7 @@ Channel ChannelOf(const Message &message) {
   if (const auto *journal = std::get_if<Journal>(&message); journal && journal->snapshot)
     return Channel::Bulk;
   // The host's world: a few KB, said whole on a change, never in a hurry.
-  if (std::holds_alternative<HostWorld>(message))
+  if (std::holds_alternative<HostWorld>(message) || std::holds_alternative<HostWorldNodes>(message))
     return Channel::Bulk;
   // A twitch is one of many; the reactions that change how an NPC stands
   // (a knockdown, a death, a ragdoll) must arrive.
@@ -839,6 +849,7 @@ bool IsStory(const Message &message) {
          std::holds_alternative<StoryGates>(message) ||
          std::holds_alternative<OpenWorldDone>(message) ||
          std::holds_alternative<HostWorld>(message) ||
+         std::holds_alternative<HostWorldNodes>(message) ||
          (message.index() >= kId<SceneState> && message.index() <= kId<SceneLine>) ||
          std::holds_alternative<VehicleUnlock>(message);
 }
@@ -1060,7 +1071,8 @@ const char *NameOfKind(std::size_t kind) {
                                    "ListenScene",
                                    "ListenLine",
                                    "ListenPose",
-                                   "HostWorld"};
+                                   "HostWorld",
+                                   "HostWorldNodes"};
   static_assert(std::size(names) == std::variant_size_v<Message>);
   return kind < std::size(names) ? names[kind] : "?";
 }

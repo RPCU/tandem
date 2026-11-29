@@ -155,6 +155,7 @@ names of `engine-access.md`.
 | `look keys` | degraded | state | `engine/look.cpp` | our own look is not read or sent |
 | `third-person mark` | degraded | state | `engine/access.cpp` | a puppet's clothes may stay first-person ones |
 | `quest prefabs` | degraded | state | `engine/prefabs.cpp` | a guest does not see the host's quest interiors |
+| `world nodes` | degraded | state | `engine/worldstate.cpp` | a guest in the host's world keeps its own story's world nodes and prefab variants (a quest's barricades, set dressing) |
 | `workspots` | degraded | state | `engine/workspots.cpp` | an NPC's workspot is not read |
 | `physics watch` | degraded | state | `engine/physics.cpp` | a long physics pause is not watched |
 | `transform guard` | degraded | state | `engine/guards.cpp` (Wine) | the engine's own crash on an expired entity is not guarded |
@@ -214,6 +215,7 @@ names of `engine-access.md`.
 | `activity not marked` | degraded | fallback | `OpenWorld.reds` `Apply` (the pin's phase read back is not the one set) | one NCPD activity's pin shows our own state |
 | `stranded` | degraded | fallback | `StoryWorld.reds` `StrandTick` (a leave without the trip home, our V past a gate its story keeps shut or in a dropped host's prefab, no join spot and no fast-travel point of ours on its open side) | it stays where it stands |
 | `host entry` | degraded | fallback | `HostWorld.reds` `ApplyEntry` (no such community in our world; its people in our world, once a session: it waits until they stream out) | a story community entry stands as the guest's own story has it, for now or for good |
+| `host world node` | degraded | fallback | `HostWorld.reds` `ApplyNode` (no such node in our world; one within 250 m of our V, once a session: it waits until we are farther), `NodesPassDone` (ones our story set that the host's never did, left as ours: their default is the world data's) | a story world node or prefab variant stands as the guest's own story has it, for now or for good |
 | `v record held` | degraded | fallback | `VRecord.reds` (the loaded V is not the record's baseline) | the co-op gains wait on disk for the save the guest joined from (`progression.md`, "The trip home") |
 | `v record failed` | degraded | fallback | `VRecord.reds` `Give` (an item change not made, no V), the save after the gains not written | some co-op gains missing, or given but not saved (the player is told to save) |
 | `activity untracked` | degraded | fallback | `OpenWorld.reds` `TrackAgain` (the pin not on our map at its put-back, or its track read back is off) | an NCPD activity the player tracked, shown done during the session, is not tracked again |

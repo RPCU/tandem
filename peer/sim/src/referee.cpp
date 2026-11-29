@@ -71,6 +71,7 @@ TANDEM_SAID_BY(Host, StoryRestrictions)
 TANDEM_SAID_BY(Host, WorldPrefabs)
 TANDEM_SAID_BY(Host, OpenWorldDone)
 TANDEM_SAID_BY(Host, HostWorld)
+TANDEM_SAID_BY(Host, HostWorldNodes)
 TANDEM_SAID_BY(Host, BreachResult)
 // Who holds a turret is the host's to say (devices::TurretHolds).
 TANDEM_SAID_BY(Host, TurretBusy)
@@ -999,6 +1000,20 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
             for (const auto &entry : m.entries)
               inRange = inRange && entry.index < entries.size() &&
                         entry.phase <= hostworld::PhasesOf(entries[entry.index]).size();
+          }
+        } else if constexpr (std::is_same_v<M, p::HostWorldNodes>) {
+          // Indices in the catalogue's nodes and variants, each a state of
+          // 0 or 1.
+          inRange = m.nodes.size() <= p::kMaxHostWorldNodes &&
+                    m.variants.size() <= p::kMaxHostWorldVariants;
+          for (const auto *list : {&m.nodes, &m.variants})
+            for (const auto &node : *list)
+              inRange = inRange && node.show <= 1;
+          if (m.catalogue == hostworld::CatalogueHash()) {
+            for (const auto &node : m.nodes)
+              inRange = inRange && node.index < hostworld::Nodes().size();
+            for (const auto &variant : m.variants)
+              inRange = inRange && variant.index < hostworld::Variants().size();
           }
         } else if constexpr (std::is_same_v<M, p::SceneState>) {
           finite = std::isfinite(m.rate) && Finite(m.anchor) && std::isfinite(m.yaw) &&
@@ -1943,6 +1958,12 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
                 std::format(
                     "the host's world said to be player {}'s: only the host's story sets it",
                     m.player));
+        } else if constexpr (std::is_same_v<M, p::HostWorldNodes>) {
+          if (m.player != m_hostPlayer)
+            Add("authority.host-only",
+                std::format("the host's world nodes said to be player {}'s: only the host's story "
+                            "sets them",
+                            m.player));
         } else if constexpr (std::is_same_v<M, p::OpenWorldDone>) {
           // The host's world: the activities its own game finished. Done
           // should stay done (a hint: its map's pins are what it reads, and

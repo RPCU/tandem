@@ -8,6 +8,8 @@
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>
 
+#include "engine/quests.hpp"
+#include "engine/worldstate.hpp"
 #include "log.hpp"
 #include "runtime.hpp"
 #include "story.hpp"
@@ -55,6 +57,18 @@ vrecord::Snapshot *SnapshotOf(std::int32_t which) {
 }
 
 std::uint64_t IdOf(Red::TweakDBID id) { return id.value; }
+
+// -1 never set by a quest, 0 hidden, 1 shown.
+std::int32_t ShownOf(const std::vector<hostworld::Shown> &states, std::int32_t index) {
+  return InRange(index, states.size()) ? static_cast<std::int32_t>(states[index]) : -1;
+}
+hostworld::Shown ShownFrom(std::int32_t value) {
+  return value < 0    ? hostworld::Shown::Unset
+         : value == 0 ? hostworld::Shown::Hidden
+                      : hostworld::Shown::Shown;
+}
+// What to set: -1 leave it, 0 hide, 1 show.
+std::int32_t WantOf(std::optional<bool> want) { return want ? (*want ? 1 : 0) : -1; }
 
 // The `index`th entry of a fix's list, or nothing.
 template <class List> const typename List::value_type *At(const List &list, std::int32_t index) {
@@ -182,8 +196,118 @@ struct TandemWorldOverlay : Red::IScriptable {
   static std::int32_t EntriesChanged() {
     return static_cast<std::int32_t>(Story::Get().HostOverlay().EntriesChanged());
   }
-  // The session is over: no overlay any more.
-  static void OverlayEnd() { Story::Get().HostOverlay().Reset(); }
+  // The session is over: no overlay any more, and the host's word on its
+  // nodes is said afresh to the next session.
+  static void OverlayEnd() {
+    Story::Get().HostOverlay().Reset();
+    Story::Get().NodesSent().reset();
+  }
+
+  // ---- world nodes and prefab variants (HostWorldNodes) ----
+  static std::int32_t NodeCount() { return static_cast<std::int32_t>(hostworld::Nodes().size()); }
+  static Red::CString NodeRef(std::int32_t index) {
+    return InRange(index, hostworld::Nodes().size()) ? Text(hostworld::Nodes()[index]) : Text("");
+  }
+  static std::int32_t PrefabCount() {
+    return static_cast<std::int32_t>(hostworld::Prefabs().size());
+  }
+  static Red::CString PrefabRef(std::int32_t index) {
+    return InRange(index, hostworld::Prefabs().size()) ? Text(hostworld::Prefabs()[index])
+                                                       : Text("");
+  }
+  static std::int32_t VariantCount() {
+    return static_cast<std::int32_t>(hostworld::Variants().size());
+  }
+  // The variant's prefab (its index in the prefabs), -1: none.
+  static std::int32_t VariantPrefab(std::int32_t index) {
+    return InRange(index, hostworld::Variants().size()) ? hostworld::Variants()[index].prefab : -1;
+  }
+  // "None": the prefab's own visibility.
+  static Red::CString VariantName(std::int32_t index) {
+    return InRange(index, hostworld::Variants().size()) ? Text(hostworld::Variants()[index].name)
+                                                        : Text("");
+  }
+  // The catalogue's refs as our game resolves them (0: nothing here).
+  static void NodeKey(std::int32_t index, std::uint64_t hash) {
+    if (InRange(index, hostworld::Nodes().size()))
+      Story::Get().WorldKeys().Node(static_cast<std::uint16_t>(index), hash);
+  }
+  static void PrefabKey(std::int32_t index, std::uint64_t hash) {
+    if (InRange(index, hostworld::Prefabs().size()))
+      Story::Get().WorldKeys().Prefab(static_cast<std::uint16_t>(index), hash);
+  }
+  static std::int32_t KeysResolved() {
+    return static_cast<std::int32_t>(Story::Get().WorldKeys().Resolved());
+  }
+  static bool NodeResolved(std::int32_t index) {
+    return InRange(index, hostworld::Nodes().size()) &&
+           Story::Get().WorldKeys().NodeHash(static_cast<std::uint16_t>(index)) != 0;
+  }
+  static bool VariantResolved(std::int32_t index) {
+    return InRange(index, hostworld::Variants().size()) &&
+           Story::Get().WorldKeys().PrefabHash(hostworld::Variants()[index].prefab) != 0;
+  }
+  // Our world's state now (questWorldStateSystem), by catalogue index.
+  // False: unavailable (the feature is off) or not read this time.
+  static bool StateRead() {
+    auto &story = Story::Get();
+    hostworld::WorldState state;
+    if (!engine::ReadWorldState(state))
+      return false;
+    story.NodesNow() = story.WorldKeys().NodesOf(state);
+    story.VariantsNow() = story.WorldKeys().VariantsOf(state);
+    return true;
+  }
+  // -1 never set by a quest, 0 hidden, 1 shown (as last read).
+  static std::int32_t NodeNow(std::int32_t index) {
+    return ShownOf(Story::Get().NodesNow(), index);
+  }
+  static std::int32_t VariantNow(std::int32_t index) {
+    return ShownOf(Story::Get().VariantsNow(), index);
+  }
+  // Host: our world's nodes and variants as last read, said when they
+  // changed or when `first`; answers how many are set.
+  static std::int32_t HostNodesSend(bool first) {
+    auto &story = Story::Get();
+    auto message = hostworld::NodesMessage(story.NodesNow(), story.VariantsNow());
+    const auto count = static_cast<std::int32_t>(message.nodes.size() + message.variants.size());
+    if (first || !story.NodesSent() || *story.NodesSent() != message) {
+      log::Info("host world: our world's {} world nodes and {} prefab variants set by our story, "
+                "said to the guests",
+                message.nodes.size(), message.variants.size());
+      story.NodesSent() = message;
+      story.Send(std::move(message));
+    }
+    return count;
+  }
+  // Guest: the host's word on them heard, of our catalogue.
+  static bool NodesUsable() { return Story::Get().HostOverlay().NodesUsable(); }
+  // What to set on one whose state here is `ours` (-1/0/1): -1 leave it,
+  // 0 hide, 1 show.
+  static std::int32_t WantNode(std::int32_t index, std::int32_t ours) {
+    if (!InRange(index, hostworld::Nodes().size()))
+      return -1;
+    return WantOf(
+        Story::Get().HostOverlay().WantNode(static_cast<std::uint16_t>(index), ShownFrom(ours)));
+  }
+  static std::int32_t WantVariant(std::int32_t index, std::int32_t ours) {
+    if (!InRange(index, hostworld::Variants().size()))
+      return -1;
+    return WantOf(
+        Story::Get().HostOverlay().WantVariant(static_cast<std::uint16_t>(index), ShownFrom(ours)));
+  }
+  // Nodes and variants our story set that the host's never did.
+  static std::int32_t OursOnly() {
+    return static_cast<std::int32_t>(Story::Get().HostOverlay().OursOnly());
+  }
+  // Codeware's ToggleNode and ToggleVariant between TogglePass(true) and
+  // (false): their quest node runs through our quest freeze (quests.hpp).
+  static bool TogglePass(bool on) { return engine::PassWorldToggles(on); }
+  static std::int32_t TogglesPassed() {
+    return static_cast<std::int32_t>(
+        std::min<std::uint64_t>(engine::WorldTogglesPassed(), INT32_MAX));
+  }
+  static Red::CString StateReport() { return Text(engine::WorldStateReport()); }
 
   // ---- the trip home's ends (progress::Home) ----
   // Returns a progress::HomeAction: 0 none, 1 join save, 2 overlay, 3 no
@@ -538,6 +662,29 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWorldOverlay, "TandemWorldOverlay", {
   RTTI_METHOD(FactsChanged);
   RTTI_METHOD(EntriesChanged);
   RTTI_METHOD(OverlayEnd);
+  RTTI_METHOD(NodeCount);
+  RTTI_METHOD(NodeRef);
+  RTTI_METHOD(PrefabCount);
+  RTTI_METHOD(PrefabRef);
+  RTTI_METHOD(VariantCount);
+  RTTI_METHOD(VariantPrefab);
+  RTTI_METHOD(VariantName);
+  RTTI_METHOD(NodeKey);
+  RTTI_METHOD(PrefabKey);
+  RTTI_METHOD(KeysResolved);
+  RTTI_METHOD(NodeResolved);
+  RTTI_METHOD(VariantResolved);
+  RTTI_METHOD(StateRead);
+  RTTI_METHOD(NodeNow);
+  RTTI_METHOD(VariantNow);
+  RTTI_METHOD(HostNodesSend);
+  RTTI_METHOD(NodesUsable);
+  RTTI_METHOD(WantNode);
+  RTTI_METHOD(WantVariant);
+  RTTI_METHOD(OursOnly);
+  RTTI_METHOD(TogglePass);
+  RTTI_METHOD(TogglesPassed);
+  RTTI_METHOD(StateReport);
   RTTI_METHOD(HomeTick);
   RTTI_METHOD(HomeLoaded);
   RTTI_METHOD(Overlay);

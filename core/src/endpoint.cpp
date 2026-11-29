@@ -1508,6 +1508,8 @@ void Endpoint::SendDomainsTo(net::PeerId peer, std::uint8_t domains, bool resync
     // whole when the host's game had said it, by ForJoiner).
     if (resync && !m_story.HostWorldSaid())
       Send(peer, proto::HostWorld{.player = m_you});
+    if (resync && !m_story.HostNodesSaid())
+      Send(peer, proto::HostWorldNodes{.player = m_you});
   } else if (domains & proto::kDomainNpcs) {
     // Its view changed, not the story: the cast as its view holds it now.
     SendCastTo(peer);
@@ -3823,6 +3825,25 @@ void Endpoint::SendStory(proto::Message message, proto::PlayerId to) {
                   entries.end());
     if (entries.size() > proto::kMaxHostWorldEntries)
       entries.resize(proto::kMaxHostWorldEntries);
+    if (!m_story.Note(message))
+      return;
+    Broadcast(message);
+    return;
+  }
+  if (auto *nodes = std::get_if<proto::HostWorldNodes>(&message)) {
+    nodes->player = m_you;
+    // One state, said one way: by index, each once, a state 0 or 1.
+    for (auto *list : {&nodes->nodes, &nodes->variants}) {
+      std::ranges::stable_sort(*list, {}, &proto::HostWorldNode::index);
+      list->erase(std::ranges::unique(*list, {}, &proto::HostWorldNode::index).begin(),
+                  list->end());
+      for (auto &node : *list)
+        node.show = node.show ? 1 : 0;
+    }
+    if (nodes->nodes.size() > proto::kMaxHostWorldNodes)
+      nodes->nodes.resize(proto::kMaxHostWorldNodes);
+    if (nodes->variants.size() > proto::kMaxHostWorldVariants)
+      nodes->variants.resize(proto::kMaxHostWorldVariants);
     if (!m_story.Note(message))
       return;
     Broadcast(message);

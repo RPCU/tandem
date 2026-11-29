@@ -1798,5 +1798,14 @@ index compared). [2.5-ida] (exe, decompiled)
   engine's way: Codeware's `ToggleNode` / `ToggleVariant` execute a
   `questShowWorldNode_NodeType` / `questTogglePrefabVariant_NodeType`
   through its own quest phase executor, which a guest's quest freeze
-  (`ExecuteNode` refused for story phases) must let through. Not built:
-  `docs/architecture/story.md`, "The overlay", item 5. [inferred]
+  (`ExecuteNode` refused for story phases) must let through. Built
+  (`engine/worldstate.cpp`, `docs/architecture/story.md`, "The overlay",
+  item 5). [inferred]
+- The setters' disassembly (2026-11-29, `tools/re/asm.py`): slot 55
+  inserts the key at +0x70 and a byte at +0x80, then stores `show` at
+  `values[index]` (a `DynArray<u8>`, its size beside the keys'); slot 59's
+  values at +0xf8 are 0x10 apart, each a `DynArray` (ptr +0, size `u32`
+  +0xC) of `{u64 name, u8 show at +8}`, the name compared as a `u64`.
+  Neither shows or hides anything itself (the replicated state aside):
+  the quest node that calls it does. Hash 3068201805 resolves to the
+  vtable 0x14321f808 (`tools/re/addr.py`). [2.5-ida]

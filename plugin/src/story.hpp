@@ -162,6 +162,13 @@ public:
   // (progression.md, "The trip home"), kept across loads (one process).
   hostworld::Reader &HostReader() { return m_hostReader; }
   hostworld::Overlay &HostOverlay() { return m_hostOverlay; }
+  // Its world nodes and prefab variants (HostWorldNodes): the catalogue's
+  // refs as our game resolves them, our world's state as last read (by
+  // catalogue index), and the host's word last said (none: not yet).
+  hostworld::Keys &WorldKeys() { return m_worldKeys; }
+  std::vector<hostworld::Shown> &NodesNow() { return m_nodesNow; }
+  std::vector<hostworld::Shown> &VariantsNow() { return m_variantsNow; }
+  std::optional<proto::HostWorldNodes> &NodesSent() { return m_nodesSent; }
   progress::Home &Home() { return m_home; }
   vrecord::Record &VRecord() { return m_vrecord; }
   // A record not applied is on disk (read at a load, or written in a session).
@@ -227,6 +234,9 @@ private:
   std::vector<std::uint32_t> m_openWorldAdded;
   hostworld::Reader m_hostReader;
   hostworld::Overlay m_hostOverlay;
+  hostworld::Keys m_worldKeys;
+  std::vector<hostworld::Shown> m_nodesNow, m_variantsNow;
+  std::optional<proto::HostWorldNodes> m_nodesSent;
   progress::Home m_home;
   vrecord::Record m_vrecord;
   bool m_vrecordPending{};

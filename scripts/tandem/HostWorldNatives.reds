@@ -40,6 +40,41 @@ public native class TandemWorldOverlay extends IScriptable {
   public static native func FactsChanged() -> Int32
   public static native func EntriesChanged() -> Int32
   public static native func OverlayEnd() -> Void
+  // World nodes and prefab variants (HostWorldNodes): the catalogue's
+  // nodes, prefabs and variants (a variant's prefab index, its name: "None"
+  // the prefab's own visibility), each ref as our game resolves it (a
+  // global node hash, 0: nothing here).
+  public static native func NodeCount() -> Int32
+  public static native func NodeRef(index: Int32) -> String
+  public static native func PrefabCount() -> Int32
+  public static native func PrefabRef(index: Int32) -> String
+  public static native func VariantCount() -> Int32
+  public static native func VariantPrefab(index: Int32) -> Int32
+  public static native func VariantName(index: Int32) -> String
+  public static native func NodeKey(index: Int32, hash: Uint64) -> Void
+  public static native func PrefabKey(index: Int32, hash: Uint64) -> Void
+  public static native func KeysResolved() -> Int32
+  public static native func NodeResolved(index: Int32) -> Bool
+  public static native func VariantResolved(index: Int32) -> Bool
+  // Our world's state (questWorldStateSystem) read now (false: unavailable),
+  // then each one as read: -1 never set by a quest, 0 hidden, 1 shown.
+  public static native func StateRead() -> Bool
+  public static native func NodeNow(index: Int32) -> Int32
+  public static native func VariantNow(index: Int32) -> Int32
+  // Host: said when changed, or `first`; answers how many are set.
+  public static native func HostNodesSend(first: Bool) -> Int32
+  // Guest: the host's word heard, of our catalogue; what to set on one whose
+  // state here is `ours` (-1 leave it, 0 hide, 1 show); how many our story
+  // set that the host's never did (left as ours).
+  public static native func NodesUsable() -> Bool
+  public static native func WantNode(index: Int32, ours: Int32) -> Int32
+  public static native func WantVariant(index: Int32, ours: Int32) -> Int32
+  public static native func OursOnly() -> Int32
+  // Around Codeware's ToggleNode / ToggleVariant: their quest node runs
+  // through our quest freeze (false: its node types are not known).
+  public static native func TogglePass(on: Bool) -> Bool
+  public static native func TogglesPassed() -> Int32
+  public static native func StateReport() -> String
   // The trip home's ends. Returns: 0 none, 1 save our world now (the
   // join's save), 2 the host's world may apply, 3 no overlay this session,
   // 4 give the record's gains, 5 save now, 6 saved (applied), 7 the loaded
