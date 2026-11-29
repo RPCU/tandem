@@ -313,8 +313,13 @@ void Game::OnEvent(const SessionEvent &event, std::uint64_t nowUs, Outbox &out) 
         } else if constexpr (std::is_same_v<E, events::NpcTake>) {
           const auto &shared = m_endpoint->SharedNpcs();
           const auto spawn = shared.find(e.state.npc);
-          if (spawn != shared.end())
+          if (spawn != shared.end()) {
             m_world->Adopt(e.state, spawn->second, nowUs);
+            // (Inherited mid-grapple: still in its holder's arms.)
+            if (const auto held = m_endpoint->NpcHolds().find(e.state.npc);
+                held != m_endpoint->NpcHolds().end())
+              m_world->Held(e.state.npc, held->second, nowUs);
+          }
           m_endpoint->AdoptNpc(e.state.npc, spawn != shared.end());
           Say(std::format("sim: npc {} {} from player {}{}", e.state.npc,
                           e.state.flags & p::kHandoverInherited ? "inherited" : "taken",

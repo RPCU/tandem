@@ -177,6 +177,9 @@ public:
   void Adopt(const proto::NpcHandoverState &state, const proto::NpcSpawn &spawn,
              std::uint64_t nowUs);
   void Release(proto::NpcId npc);
+  // One we took over that a V holds as the session's record has it (an heir
+  // of an NPC mid-grapple: its holder's arms keep it).
+  void Held(proto::NpcId npc, const proto::NpcHold &hold, std::uint64_t nowUs);
 
   // A hit one of our NPCs lands on our own V (never a message), and our
   // own V's crime its witnesses saw (our own prevention system's).
