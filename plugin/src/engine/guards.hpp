@@ -32,9 +32,10 @@ void CheckSlideGuard();
 // The first frame: whether the entity scene's request is 2.50's (engine/
 // vehicles.md §13.157); then DisposeAllowed: false while the scene runs its
 // async detach phase or the entity is not attached with nothing pending
-// (the script retries on a later tick). Game thread.
+// (the script retries on a later tick); `attachedOnly` false: a detached
+// entity too (a hide: its detach request is then a no-op). Game thread.
 void CheckDisposeGate();
-bool DisposeAllowed(void *entity);
+bool DisposeAllowed(void *entity, bool attachedOnly = true);
 // Game thread: an entity the population system spawned is removed by it (1),
 // or left alone (2: also whenever `mayRemove` is false, the caller not knowing
 // whether a crowd manager still has it, crowd.hpp); 0: not one of its own

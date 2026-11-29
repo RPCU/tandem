@@ -572,8 +572,8 @@ namespace tandem::plugin::engine {
 // outside the scene's detach phase (the dispose gate); one the gate refuses
 // waits for a later frame.
 namespace {
-// Frames a body to hide waits for the scene (attached, no request pending,
-// outside the detach phase) before it is given up: 10 s at 60 frames a second.
+// Frames a body to hide waits for the scene (no request pending, outside the
+// detach phase) before it is given up: 10 s at 60 frames a second.
 constexpr std::uint32_t kHideWait = 600;
 
 // Game thread, every frame: up to eight of the bodies the scripts hide for
@@ -597,13 +597,15 @@ void RunHides() {
     if (MarkIfCrowdAgent(hide.entity.instance) == 1)
       continue;
     // The scene's request, as entEntity.Dispose's (§13.157): never during
-    // its detach phase, never twice.
-    if (!DisposeAllowed(hide.entity.instance)) {
+    // its detach phase, never over one pending. A body already detached (the
+    // crowd's pool, streaming) is hidden all the same: its request is then a
+    // no-op (one waited 10 s for its attach, 2026-11-29).
+    if (!DisposeAllowed(hide.entity.instance, false)) {
       if (++hide.frames < kHideWait) {
         later.push_back(std::move(hide));
       } else {
-        Degradations::Get().Fallback("body not hidden",
-                                     "a body to hide stayed out of the scene for 10 s: not hidden");
+        Degradations::Get().Fallback(
+            "body not hidden", "a body to hide had a scene request pending for 10 s: not hidden");
       }
       continue;
     }
