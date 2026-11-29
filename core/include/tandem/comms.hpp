@@ -114,6 +114,11 @@ bool Linked(const std::map<proto::PlayerId, proto::Link> &links, proto::PlayerId
             proto::PlayerId b);
 // `own` with `other` let in (on) or left out.
 proto::Link WithConsent(proto::Link own, proto::PlayerId other, bool on);
+// `own` back to its default for `other`, who left: player ids are reused
+// (2..kMaxPlayerId), and a consent kept for a player who left went to the
+// next one given that id (asked, or linked, at its join: phone-ring,
+// 2026-11-29).
+proto::Link Forgotten(proto::Link own, proto::PlayerId other);
 
 // Between us and another player: neither consents; we do (we asked, they
 // have not answered); they do (they ask us); both.

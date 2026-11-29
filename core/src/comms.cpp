@@ -264,6 +264,11 @@ proto::Link WithConsent(proto::Link own, proto::PlayerId other, bool on) {
   return own;
 }
 
+proto::Link Forgotten(proto::Link own, proto::PlayerId other) {
+  std::erase(own.players, other);
+  return own;
+}
+
 LinkState Links::StateOf(proto::PlayerId player) const {
   if (!m_players.contains(player))
     return LinkState::None;

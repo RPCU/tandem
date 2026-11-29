@@ -503,6 +503,9 @@ The audit's rows ([`consistency.md`](consistency.md)), in short:
   outlines (those only it held), its waypoint marker and its link; the
   host drops its record and its rates. A player back from a crash on its
   old id starts with no waypoint and no link until its new game says.
+  Our own consent to it goes too (`comms::Forgotten`): ids are reused
+  (2..8), and a consent kept by id went to the next player given it, asked
+  or linked at its join (phone-ring, 2026-11-29).
 - **A link that breaks** (either side, or a player leaving) takes the
   other's outlines off at once; scans are untagged, reveals end.
 - **The session's end** clears every mark, outline, waypoint and link
