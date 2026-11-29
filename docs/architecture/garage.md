@@ -116,7 +116,10 @@ Decided by the user 2026-11-19 (the recommended defaults):
     bike put on its stand; research §13.165; an end while the car still
     rolls above 0.5 m/s is said once it stands, where it stands: the copies
     stood 6.5 m short of it, garage-summon-host 2026-11-29), and when it
-    has stood still 1 s elsewhere than said (where it stands). The rule is
+    has stood still 1 s elsewhere than said (where it stands). Said parked,
+    it is said driving in again only 1 m from where it was said (an arrived
+    car jolts as it settles: said driving in 65 ms after its arrival, 0.4 mm
+    on, garage-summon-host 2026-11-29). The rule is
     core's (`summons::OursStep`, `core/include/tandem/summons.hpp`,
     `tests/summons_test.cpp`; `TandemSummonRules`, `SummonsNatives.reds`);
     the glue's VM test: `tests/scripts/Summons.reds`.
