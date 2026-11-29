@@ -2454,6 +2454,7 @@ void Endpoint::SendNpcSpawn(const proto::NpcSpawn &spawn) {
   if (m_npcs.contains(spawn.npc) ? !OwnsNpc(spawn.npc) : regions::Announcer(spawn.npc) != m_you)
     return;
   m_corpseOwner.erase(spawn.npc);
+  m_corpseWitnesses.erase(spawn.npc);
   m_npcs[spawn.npc] = spawn;
   if (m_npcsSaid.size() >= kNpcsSaid)
     m_npcsSaid.clear();
@@ -2686,10 +2687,12 @@ void Endpoint::SendNpcGone(const proto::NpcGone &gone) {
   m_npcScaleEarly.erase(gone.npc);
   m_npcPoiseEarly.erase(gone.npc);
   m_npcVendorsEarly.erase(gone.npc);
-  if (gone.reason == proto::kGoneAway)
+  if (gone.reason == proto::kGoneAway) {
     m_corpseOwner.erase(gone.npc);
-  else
-    m_corpseOwner[gone.npc] = m_you; // its body stays ours to speak for
+    m_corpseWitnesses.erase(gone.npc);
+  } else {
+    NoteCorpse(gone.npc, m_you); // its body stays ours to speak for
+  }
   SayNpc(gone);
 }
 
@@ -4340,8 +4343,12 @@ void Endpoint::OnGuestCombat(proto::PlayerId player, const proto::Message &messa
     const auto corpse = m_corpseOwner.find(npc);
     if (NpcOwner(npc) != player && !(corpse != m_corpseOwner.end() && corpse->second == player))
       return;
-    if (const auto peer = PeerOf(player))
-      ShareNpc(message, player, *peer);
+    if (const auto peer = PeerOf(player)) {
+      if (wound)
+        ShareNpc(message, player, *peer);
+      else
+        ShareCorpse(*std::get_if<proto::CorpsePose>(&message), player, *peer);
+    }
     if (Sees(m_you, player))
       out.push_back(events::Combat{message});
   } else if (const auto *poise = std::get_if<proto::NpcPoise>(&message)) {
@@ -4843,7 +4850,10 @@ bool Endpoint::SendCombat(proto::Message message) {
   if (const auto *corpse = std::get_if<proto::CorpsePose>(&message)) {
     if (!proto::Fits(*corpse) || !SpeaksFor(corpse->npc))
       return false;
-    SayNpc(message);
+    if (IsHost())
+      ShareCorpse(*corpse, m_you);
+    else
+      Send(m_hostPeer, message);
     return true;
   }
   // An NPC's scripted kill of a V (bosses.md): for that V's game, through

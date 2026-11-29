@@ -2627,6 +2627,37 @@ TEST_CASE("a body's rest is said by its corpse's owner alone, for the games that
   CHECK_FALSE(hostHeard);
 }
 
+TEST_CASE("a body's rest goes to the games that knew its NPC alive, not a later joiner") {
+  const auto port = NextPort();
+  std::string error;
+  auto host = Endpoint::Host({"host"}, port, error);
+  REQUIRE_MESSAGE(host, error);
+  // Dead before anyone joins: the joiner never hears of npc 7.
+  host->SendNpcSpawn({.npc = 7, .record = 1});
+  host->SendNpcGone({.npc = 7, .reason = proto::kGoneDead});
+  auto guest = Endpoint::Join({"guest"}, "127.0.0.1", port, error);
+  REQUIRE_MESSAGE(guest, error);
+  const std::vector<proto::RagdollBody> bodies{
+      {.offset = {0, 0, 90}, .rotation = {0, 0, 0, 32767}}};
+  bool sent = false, heard = false;
+  const Seen watch = [&](std::size_t i, const auto &events) {
+    if (guest->IsJoined() && !sent) {
+      sent = true;
+      // Still ours to speak for, said to nobody that knew it.
+      CHECK(host->SendCombat(proto::CorpsePose{.npc = 7, .position = {1, 2, 3}, .bodies = bodies}));
+    }
+    for (const auto &event : events)
+      if (const auto *combat = std::get_if<events::Combat>(&event))
+        heard |= i == 1 && std::holds_alternative<proto::CorpsePose>(combat->message);
+  };
+  REQUIRE(Pump({host.get(), guest.get()}, [&](std::size_t i, const auto &events) {
+    watch(i, events);
+    return sent;
+  }));
+  PumpFor({host.get(), guest.get()}, 300ms, watch);
+  CHECK_FALSE(heard);
+}
+
 TEST_CASE("a boss's state is its owner's word, once per change, kept for a late joiner") {
   const auto port = NextPort();
   std::string error;

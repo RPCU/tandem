@@ -348,7 +348,9 @@ and apply, research `engine/presence.md` §13.162).
   sent with the entity's place and heading, each body as cm from that
   place and a quaternion (14 bytes; a ganger's ragdoll fits a datagram),
   an `IsCombat` message: the corpse's owner's word, as its wounds
-  (`Endpoint::SpeaksFor`), to the games linked with it. Watched 20 s from
+  (`Endpoint::SpeaksFor`), to the games linked with it that were in the
+  session at the death (`ShareCorpse`: one that joined after never heard
+  of the NPC, the referee's `ids.unknown-npc`, arms-host 2026-11-29). Watched 20 s from
   the fall: a body that slides on more than 10 cm from what was sent is
   sent again (`CorpseDrift`, 3 times at most). A body whose ragdoll cannot
   be read: `corpse pose` fallback.

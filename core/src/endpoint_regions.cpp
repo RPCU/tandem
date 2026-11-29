@@ -65,6 +65,25 @@ void Endpoint::ShareNpc(const proto::Message &message, proto::PlayerId owner, ne
       Send(peer, message);
 }
 
+void Endpoint::NoteCorpse(proto::NpcId npc, proto::PlayerId owner) {
+  m_corpseOwner[npc] = owner;
+  if (!IsHost())
+    return;
+  auto &witnesses = m_corpseWitnesses[npc];
+  witnesses = {m_you};
+  for (const auto &[peer, player] : m_playerOfPeer)
+    witnesses.insert(player);
+}
+
+void Endpoint::ShareCorpse(const proto::CorpsePose &corpse, proto::PlayerId owner,
+                           net::PeerId except) {
+  const auto witnesses = m_corpseWitnesses.find(corpse.npc);
+  for (const auto &[peer, player] : m_playerOfPeer)
+    if (peer != except && Sees(player, owner) &&
+        (witnesses == m_corpseWitnesses.end() || witnesses->second.contains(player)))
+      Send(peer, corpse);
+}
+
 void Endpoint::SayNpc(const proto::Message &message) {
   if (IsHost())
     ShareNpc(message, m_you);
@@ -578,6 +597,7 @@ void Endpoint::InheritNpcsOf(proto::PlayerId owner, bool gone, std::vector<Sessi
     ShareNpc(away, owner);
     if (Sees(m_you, owner))
       out.push_back(events::HostNpcGone{away});
+    m_corpseWitnesses.erase(it->first);
     it = m_corpseOwner.erase(it);
   }
 }
@@ -739,6 +759,7 @@ bool Endpoint::OnOwnerMessage(net::PeerId peer, proto::PlayerId player,
             if (m_npcs.contains(spawn.npc) || regions::Announcer(spawn.npc) != player)
               return true;
             m_corpseOwner.erase(spawn.npc);
+            m_corpseWitnesses.erase(spawn.npc);
             m_npcs[spawn.npc] = spawn;
             ShareNpc(spawn, player, peer);
             if (here)
@@ -786,10 +807,12 @@ bool Endpoint::OnOwnerMessage(net::PeerId peer, proto::PlayerId player,
               return true;
             NoteVendorGone(gone, &out);
             ForgetNpc(gone.npc);
-            if (gone.reason == proto::kGoneAway)
+            if (gone.reason == proto::kGoneAway) {
               m_corpseOwner.erase(gone.npc);
-            else
-              m_corpseOwner[gone.npc] = player; // its body stays, still its owner's
+              m_corpseWitnesses.erase(gone.npc);
+            } else {
+              NoteCorpse(gone.npc, player); // its body stays, still its owner's
+            }
             ShareNpc(gone, player, peer);
             if (here)
               out.push_back(events::HostNpcGone{gone});

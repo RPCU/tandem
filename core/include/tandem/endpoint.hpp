@@ -1466,6 +1466,13 @@ private:
   std::map<proto::NpcId, proto::PlayerId> m_npcOwner;
   // Dead NPCs whose corpse is still there, by the owner they had.
   std::map<proto::NpcId, proto::PlayerId> m_corpseOwner;
+  // Host: who was in the session when each of those died. Its body's rest
+  // (CorpsePose) goes to them alone: a later joiner never heard of the NPC
+  // (arms-host's third guest, told of a corpse two seconds after its join,
+  // 2026-11-29).
+  std::map<proto::NpcId, std::set<proto::PlayerId>> m_corpseWitnesses;
+  void NoteCorpse(proto::NpcId npc, proto::PlayerId owner);
+  void ShareCorpse(const proto::CorpsePose &corpse, proto::PlayerId owner, net::PeerId except = 0);
   // Host: NPCs that never change owner, and until when a refused one is left alone.
   std::set<proto::NpcId> m_pinned;
   std::map<proto::NpcId, std::uint64_t> m_refusedUntilUs;
