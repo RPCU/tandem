@@ -8,7 +8,7 @@ expect 'joined \(player [0-9]+' 20
 expect 'controller handed to the engine' 20
 mark
 cmd time other 0.5 6
-expect 'time: test dilation 0\.5 for 6(\.0+)? s \(as tandemTestOther\)' 5
+expect 'time: test dilation 0\.50* for 6(\.0+)? s \(as tandemTestOther\)' 5
 # The game's own time system: dilated, by no reason of ours.
 query slowed dilation
 expect_value "$slowed" = yes

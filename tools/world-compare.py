@@ -143,7 +143,8 @@ def compare(a, b, near, apart, entity=None):
     # world
     wa, wb = a["world"], b["world"]
     if wa and wb:
-        dt = abs(wa["time"] - wb["time"])
+        # (the total game seconds, days included: the time of day is compared)
+        dt = abs(wa["time"] - wb["time"]) % 86400
         dt = min(dt, 86400 - dt)
         # Both clocks run ~8 game seconds a second: the dumps' own gap is no difference.
         if dt > 60 + 8 * abs(a["t"] - b["t"]):

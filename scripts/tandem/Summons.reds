@@ -236,7 +236,6 @@ public class TandemSummons {
       // Streamed out of our world (our V walked away): the last word stands.
       return;
     }
-    system.NoteOwnCar(id);
     let mounted: wref<VehicleObject>;
     let seated = VehicleComponent.GetVehicle(this.m_game, player, mounted) && IsDefined(mounted);
     let wheels = system.Wheels();
@@ -247,6 +246,11 @@ public class TandemSummons {
     let speed = Vector4.Length(velocity);
     let at = car.GetWorldPosition();
     if id != this.m_saidCar || car.GetRecordID() != this.m_saidRecord {
+      // A car newly summoned is our car (a partner boarding ours sits in
+      // it), once: noted on every tick, it took the place of a car our V
+      // drove since (SampleLocal), and a partner boarding that one was
+      // seated in the summoned one.
+      system.NoteOwnCar(id);
       this.Say(car, !busy && (enRoute || speed > TandemSummons.MoveSpeed()));
       this.m_stillSince = this.m_now;
       return;
