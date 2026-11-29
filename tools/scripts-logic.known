@@ -230,11 +230,9 @@ Trade.reds TandemTradeTable.Apply
 Trade.reds TandemTradeTable.On
 Trade.reds TandemTradeTable.Tick
 Traffic.reds TandemTraffic.Bumped
-Traffic.reds TandemTraffic.Check
 Traffic.reds TandemTraffic.Drive
 Traffic.reds TandemTraffic.OnGone
 Traffic.reds TandemTraffic.Remove
-Traffic.reds TandemTraffic.Share
 Transit.reds TandemTransit.Invites
 Transit.reds TandemTransit.SampleOurs
 Travel.reds TandemTravel.FollowTrip
