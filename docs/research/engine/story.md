@@ -1747,9 +1747,15 @@ exports. Used by `docs/architecture/story.md`, "The host's world".
   `std::function` invoker (`0x1421394c0`) on a job thread. Seen 2 to 3 s
   after a run of `DeactivateCommunity` calls (Codeware) on entries near
   the player: a job still holding one of their entities read it after the
-  despawn. tandem switches an entry only while none of its entities exist
-  (`CommunityEntryWrapper` spawned, spawning, restored, reserved), one
-  every 0.25 s. [2.5-untested] (dumps; the cause inferred)
+  despawn. The entries of a community share its spots and areas: with
+  the entry's own entities checked alone (spawned, spawning, restored,
+  reserved) the crash still came in 2 of 5 runs, on entries whose own
+  lists were empty; checked for the whole community (its active entity
+  ids and every entry's lists, #349), in none of 26 (2026-11-29, instance
+  a: 20 runs switching entries, 6 setting the facts alone, none of those
+  crashed either: the facts take no part). tandem switches an entry only
+  while none of its community's entities exist, one every 0.25 s.
+  [broken-on-2.5] (dumps, the runs; the job's own hold inferred)
 - **What firing the open world costs.** A running phase that a host's
   fact wakes goes on: it sets its own facts, switches its communities and
   variants, can start a fixer's call or a street story. None of it can

@@ -864,9 +864,13 @@ the engine's way and the game does the rest:
    one entry changes every 0.25 s. Switched off under its people, a job
    thread still reading one of them read a freed entity (the 2026-11-29
    crash, §13.191); it came again in 2 of 5 runs with the entry's own
-   people checked alone. `host_entries = off` (tandem.ini, the chosen
-   state `host entries`) sets the facts alone: `hostworld-crash-facts`
-   tells the entries' part of a crash from the facts'.
+   people checked alone, and in none of 26 since the whole community is
+   (#349: `hostworld-leave` and `hostworld-crash` 20 runs, entries on;
+   `hostworld-crash-facts` 6, facts alone; instance a, 2026-11-29).
+   `host_entries = off` (tandem.ini, the chosen state `host entries`,
+   said from the world's start) sets the facts alone:
+   `hostworld-crash-facts` tells the entries' part of a crash from the
+   facts'.
 3. **NPCs** (`regions.md`): those entries' people are the guest's own
    spawns, owned by its game where it runs the area (apart), and twins
    near the host (§3: the host's give way to no one, the guest's copy
@@ -973,7 +977,7 @@ reads, after the restart, the facts it wrote down before the join.
 
 ### Safety
 
-- `tandem.ini` `host_world = on|off` (off by default until the overlay crash of 2026-11-29 is fixed: a guest crashed 2–3 s after the overlay applied, exe+0x22ca442): off, the guest keeps its own
+- `tandem.ini` `host_world = on|off` (off by default until the coordinator turns it on; the overlay crash of 2026-11-29, a guest dead 2–3 s after the overlay applied at exe+0x22ca442, is gone since #349: none in 26 runs): off, the guest keeps its own
   world and the old leave steps (`leave`, `progression.md`). The test
   roles (`tools/game.sh role`) set it off, so every other scenario keeps
   its guest in its own world; the `hostworld-*` scenarios turn it on.
