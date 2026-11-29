@@ -136,12 +136,9 @@ Prompts.reds TandemPromptKind.OfChoice
 Prompts.reds TandemPrompts.Carry
 Prompts.reds TandemPrompts.Tick
 Props.reds TandemPropSync.Touched
-Races.reds TandemRaces.Drive
-Races.reds TandemRaces.HeardInfo
 Races.reds TandemRaces.PayOwn
 Races.reds TandemRaces.Place
 Races.reds TandemRaces.Read
-Races.reds TandemRaces.TickOurs
 Radio.reds TandemRadio.Drive
 Radio.reds TandemRadio.Ride
 Reactions.reds TandemReactions.RallyCompanions
@@ -185,7 +182,6 @@ Summons.reds TandemSummons.SayOurs
 Summons.reds TandemSummons.Show
 System.reds TandemSystem.CheckPuppets
 System.reds TandemSystem.CheckWheel
-System.reds TandemSystem.DrivePuppets
 System.reds TandemSystem.HandleEvents
 System.reds TandemSystem.LastCarOf
 System.reds TandemSystem.LastCarOwnerOf
@@ -213,11 +209,8 @@ Trade.reds TandemTradeTable.Apply
 Trade.reds TandemTradeTable.On
 Trade.reds TandemTradeTable.Tick
 Traffic.reds TandemTraffic.Bumped
-Traffic.reds TandemTraffic.Check
 Traffic.reds TandemTraffic.Drive
 Traffic.reds TandemTraffic.OnGone
-Traffic.reds TandemTraffic.Remove
-Traffic.reds TandemTraffic.Share
 Transit.reds TandemTransit.Invites
 Transit.reds TandemTransit.SampleOurs
 Travel.reds TandemTravel.FollowTrip
