@@ -8107,12 +8107,37 @@ int main(int argc, char **argv) {
         puppeteer.Beside(std::nullopt);
       }
     }
+    // The live replayed NPC nearest the guest's V (its proxy is the one the
+    // guest's game has first, as a real host's attacker stands by it); 0:
+    // none. The lowest id stood 66 m off in the recording of 2026-11-28, its
+    // proxy not there yet when it hacked (hacks-interrupt: "dropped (no V,
+    // proxy or record)").
+    const auto nearestLiveNpc = [&]() -> tandem::proto::NpcId {
+      const auto them = otherV ? std::optional<Vec3>(otherV->position) : puppeteer.HeardAt();
+      tandem::proto::NpcId best = 0;
+      float bestDistance = 0.f;
+      for (const auto npc : replayedNpcs) {
+        if (deadNpcs.contains(npc) || held.contains(npc))
+          continue;
+        const auto known = endpoint->SharedNpcs().find(npc);
+        const float d = them && known != endpoint->SharedNpcs().end()
+                            ? distance(*them, known->second.position)
+                            : std::numeric_limits<float>::max();
+        if (best == 0 || d < bestDistance) {
+          best = npc;
+          bestDistance = d;
+        }
+      }
+      return best;
+    };
     // --hold-npcs (host): our V grabs a replayed NPC, then takes it down.
     if (options.holdNpcsSeconds && options.host && endpoint->Players().size() > 1) {
       if (hold.step == 0 && now >= nextHold) {
         nextHold = now + std::chrono::seconds(options.holdNpcsSeconds);
+        // The one by the guest's V, as a real host's V grabs one it reaches.
+        const auto pick = nearestLiveNpc();
         for (const auto npc : replayedNpcs)
-          if (!deadNpcs.contains(npc) && !held.contains(npc)) {
+          if (npc == pick) {
             hold = {npc, 1, now + 3s};
             held[npc] = endpoint->You();
             endpoint->SendNpcHold({.npc = npc,
@@ -8516,29 +8541,6 @@ int main(int argc, char **argv) {
       pendingHacks.push_back({now + 1500ms, {.npc = npc}, TweakDBID(options.hackEffect)});
       Log("upload {} on npc {} (1.5 s)", options.hackAction, npc);
     }
-    // The live replayed NPC nearest the guest's V (its proxy is the one the
-    // guest's game has first, as a real host's attacker stands by it); 0:
-    // none. The lowest id stood 66 m off in the recording of 2026-11-28, its
-    // proxy not there yet when it hacked (hacks-interrupt: "dropped (no V,
-    // proxy or record)").
-    const auto nearestLiveNpc = [&]() -> tandem::proto::NpcId {
-      const auto them = otherV ? std::optional<Vec3>(otherV->position) : puppeteer.HeardAt();
-      tandem::proto::NpcId best = 0;
-      float bestDistance = 0.f;
-      for (const auto npc : replayedNpcs) {
-        if (deadNpcs.contains(npc))
-          continue;
-        const auto known = endpoint->SharedNpcs().find(npc);
-        const float d = them && known != endpoint->SharedNpcs().end()
-                            ? distance(*them, known->second.position)
-                            : std::numeric_limits<float>::max();
-        if (best == 0 || d < bestDistance) {
-          best = npc;
-          bestDistance = d;
-        }
-      }
-      return best;
-    };
     // --hack-player: one of our NPCs hacks the first guest.
     if (options.hackPlayerSeconds && options.host && !replayedNpcs.empty() &&
         endpoint->Players().size() > 1 && now >= nextPlayerHack) {
