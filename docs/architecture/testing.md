@@ -810,9 +810,10 @@ redscript-vm (`nix/redscript-vm.nix`: jekky's interpreter, MIT, at
 bf53798, with `nix/redscript-vm.patch`) loads it (279,877 definitions,
 0.7 s), compiles `tests/scripts` over it and runs each `TandemVmTest*`
 class's static `Test*` functions, a fresh VM each (40 ms): `PASS`/`FAIL`
-lines, `ok: N passed, M failed`, exit 1 on a failure. 42 tests:
-`Tests.reds` (the VM's semantics, defaults, value types, the scene),
-`Bosses.reds` (Owner, Take/Wear, Spots' fallback, Sample's bar and hits),
+lines, `ok: N passed, M failed`, exit 1 on a failure. 44 tests:
+`Tests.reds` (the VM's semantics, defaults, value types, the scene and
+its systems), `Bosses.reds` (Owner, Take/Wear, Spots' fallback, Sample's
+bar and hits, a scripted kill's teleport),
 `RemoteView.reds` (Ours, OurCentre, IsOwnRestriction, Sample, the car
 driven remotely, our own car, a refused takeover's notice),
 `OpenWorld.reds` (the host's send, a guest's lead, the steps applied, the
@@ -836,8 +837,10 @@ the pure ones answer as core does.
 - **The session** (`tests/scripts/Session.reds`): our most called natives
   answer from that state (`IsHost`: `"host"`, `You`: `"you"`,
   `Setting(K)`: `"setting:K"`, `PlayerName`, `SessionPlayers`:
-  `VmSession.Join`, `TandemStreaming.TakePoints`: `VmSession.Queue`); a
-  `VmTandemSystem` says the cars' owners; `TandemText.Say` is replaced
+  `VmSession.Join`, `TandemStreaming.TakePoints`: `VmSession.Queue`,
+  `RemotePosition`: `VmSession.At`, `RemoteLife`: `"life:P"`,
+  `NpcPuppetId`: `"puppet:N"`); a `VmTandemSystem` says the cars' owners,
+  the other players' puppets and records their hides and shows; `TandemText.Say` is replaced
   (`@replaceMethod`): a notice records its key and its English, filled
   (`"notice"`: `KEY: text`, `"notices"`: how many).
 - **Fakes**: a script subclass of a game class whose methods of the same
@@ -858,6 +861,15 @@ the pure ones answer as core does.
   an object of its class once (the game's are never null; a native of it
   with no fake then fails the test by name). `VmScene.Car` places a
   vehicle (`VmCar`: driven remotely, a player's).
+- **The engine's defaults** (`world.rs`), each from what the scene set,
+  else a neutral answer: `DynamicEntitySystem` (`GetEntity`, `IsManaged`,
+  `GetTagged*` by `TandemVmTag`), `Teleport` (moves the entity, counts
+  `"teleports"`), the clocks (`TandemVmSetTime`), stat pools (100 until
+  set; a request to set one sets it) and stats (0), `GetRecordID`,
+  `ItemObject.GetItemID`, `IComponent.GetName`, `IsActorInWorkspot`
+  (`TandemVmSetNative(obj, key, value)`, `TandemVmNative`), the camera
+  facing our V's way, delays and queued requests kept never run, no time
+  dilation, nothing mounted, nothing looked at.
 - **Blackboards** (`blackboard.rs`): `GetAllBlackboardDefs()` builds the
   definitions once, each `BlackboardID_*` an id of its own
   (`PlayerStateMachine.EntityIDVehicleRemoteControlled`);
@@ -881,9 +893,10 @@ the pure ones answer as core does.
   `VM_TRACE=1` traces opcodes; `VM_COVERAGE=Tandem` prints the reach
   below, `VM_DUMP_CLASS=A,B` a class's fields and signatures.
 - **Reach** (the call graph of the 2,933 functions of our classes, the
-  tests' own `TandemVm*` left out, 2026-11-29): 1,635 (56%) call no native
-  the VM lacks, 1,034 (35%) reach none at all; 1,621 (55%) and 1,028 with
-  the blackboards and the session only; before them, 1,523 and 957. (Counted with the tests' classes, 2,961
+  tests' own `TandemVm*` left out, 2026-11-29): 1,814 (62%) call no native
+  the VM lacks, 1,159 (40%) reach none at all; 1,635 (56%) and 1,034
+  (35%) before the engine's defaults; 1,621 (55%) and 1,028 with the
+  blackboards and the session only; before them, 1,523 and 957. (Counted with the tests' classes, 2,961
   functions: 1,551 (52%) and 969 (33%) then; before the value types and the scene,
   1,189 (40%) and 749 (25%).) The spike's projection (2,935 functions): 54% with our own 695
   natives stubbed, 76% with fakes of the core world; then a long tail of

@@ -19,6 +19,15 @@ native func TandemVmPlace(entity: ref<Entity>, id: EntityID, position: Vector4, 
 native func TandemVmRemove(entity: ref<Entity>) -> Void
 // What Entity.QueueEvent got, in order.
 native func TandemVmQueued(entity: ref<Entity>) -> array<ref<Event>>
+// The clocks GetEngineTime and GetSimTime read (0 until set).
+native func TandemVmSetTime(seconds: Float) -> Void
+// A tag DynamicEntitySystem's GetTagged*, IsPopulated find.
+native func TandemVmTag(entity: ref<Entity>, tag: CName) -> Void
+// What an object's natives answer: "record" (GetRecordID), "item"
+// (ItemObject.GetItemID), "name" (IComponent.GetName), "workspot"
+// (IsActorInWorkspot); and what they keep ("teleports": Teleport's count).
+native func TandemVmSetNative(obj: ref<IScriptable>, key: String, value: Variant) -> Void
+native func TandemVmNative(obj: ref<IScriptable>, key: String) -> Variant
 
 // The scene: its systems, then entities placed in it.
 public abstract class VmScene {
@@ -216,54 +225,12 @@ public class VmEffectType extends StatusEffectType_Record {
   }
 }
 
-// StatPoolsSystem: one value per entity and pool (percent; a 0 is "reached
-// its minimum").
+// StatPoolsSystem: the VM keeps one value per entity and pool (world.rs:
+// a pool not set is 100, a value <= 0 has reached its minimum); setting one
+// is the game's own request.
 public class VmStatPools extends StatPoolsSystem {
-  public let vmHashes: array<Uint64>;
-  public let vmTypes: array<gamedataStatPoolType>;
-  public let vmValues: array<Float>;
-  // What was asked of it: "Pool=value" for each RequestSettingStatPoolValue.
-  public let vmLog: array<String>;
-
-  private func Index(hash: Uint64, type: gamedataStatPoolType) -> Int32 {
-    let i = 0;
-    while i < ArraySize(this.vmHashes) {
-      if this.vmHashes[i] == hash && Equals(this.vmTypes[i], type) {
-        return i;
-      }
-      i += 1;
-    }
-    return -1;
-  }
-
   public func Set(id: EntityID, type: gamedataStatPoolType, value: Float) -> Void {
-    let hash = EntityID.ToHash(id);
-    let i = this.Index(hash, type);
-    if i >= 0 {
-      this.vmValues[i] = value;
-      return;
-    }
-    ArrayPush(this.vmHashes, hash);
-    ArrayPush(this.vmTypes, type);
-    ArrayPush(this.vmValues, value);
-  }
-
-  public func GetStatPoolValue(objID: StatsObjectID, statPoolType: gamedataStatPoolType, opt perc: Bool) -> Float {
-    let i = this.Index(objID.entityHash, statPoolType);
-    return i >= 0 ? this.vmValues[i] : 0.0;
-  }
-
-  public func HasStatPoolValueReachedMin(objID: StatsObjectID, statPoolType: gamedataStatPoolType) -> Bool {
-    let i = this.Index(objID.entityHash, statPoolType);
-    return i >= 0 && this.vmValues[i] <= 0.0;
-  }
-
-  public func RequestSettingStatPoolValue(objID: StatsObjectID, statPoolType: gamedataStatPoolType, newValue: Float, instigator: wref<GameObject>, opt perc: Bool, opt ignoreCustomLimit: Bool) -> Void {
-    ArrayPush(this.vmLog, s"\(statPoolType)=\(newValue)");
-    let i = this.Index(objID.entityHash, statPoolType);
-    if i >= 0 {
-      this.vmValues[i] = newValue;
-    }
+    this.RequestSettingStatPoolValue(Cast<StatsObjectID>(id), type, value, null);
   }
 }
 

@@ -106,6 +106,30 @@ public class TandemVmTestLanguage {
     TandemVmEqualStr(StrAfterFirst("bosses: proxy", ": "), "proxy", "StrAfterFirst");
   }
 
+  // The engine's defaults over the scene: DynamicEntitySystem by id and tag,
+  // the clocks, Teleport, an object's record.
+  public static func TestSceneSystems() -> Void {
+    VmScene.Reset();
+    let npc = VmScene.Npc(601ul, t"Character.Test", new Vector4(0.0, 0.0, 0.0, 1.0));
+    let des = GameInstance.GetDynamicEntitySystem();
+    TandemVmAssert(des.GetEntity(EntityID.FromHash(601ul)) == npc && des.IsManaged(EntityID.FromHash(601ul)), "GetEntity, IsManaged");
+    TandemVmAssert(!des.IsPopulated(n"Tandem.Puppet"), "no tag yet");
+    TandemVmTag(npc, n"Tandem.Puppet");
+    let ids = des.GetTaggedIDs(n"Tandem.Puppet");
+    TandemVmAssert(ArraySize(ids) == 1 && ids[0] == EntityID.FromHash(601ul), "GetTaggedIDs");
+    TandemVmAssert(EngineTime.ToFloat(GameInstance.GetEngineTime(GetGameInstance())) == 0.0, "the clock at 0");
+    TandemVmSetTime(12.5);
+    TandemVmAssert(EngineTime.ToFloat(GameInstance.GetSimTime(GetGameInstance())) == 12.5, "set");
+    let facing: EulerAngles;
+    facing.Yaw = 90.0;
+    GameInstance.GetTeleportationFacility(GetGameInstance()).Teleport(npc, new Vector4(5.0, 6.0, 7.0, 1.0), facing);
+    TandemVmAssert(npc.GetWorldPosition().X == 5.0 && AbsF(npc.GetWorldYaw() - 90.0) < 0.001, "teleported, facing its yaw");
+    let car = VmScene.Car(602ul, t"Vehicle.Test", new Vector4(0.0, 0.0, 0.0, 1.0));
+    let plain = new VehicleObject();
+    TandemVmSetNative(plain, "record", ToVariant(t"Vehicle.Plain"));
+    TandemVmAssert(plain.GetRecordID() == t"Vehicle.Plain" && car.GetRecordID() == t"Vehicle.Test", "a record as given, or a fake's");
+  }
+
   // The fake world (World.reds): what FindEntityByID and an entity's natives say.
   public static func TestScene() -> Void {
     VmScene.Reset();
