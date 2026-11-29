@@ -185,7 +185,6 @@ System.reds TandemSystem.CheckWheel
 System.reds TandemSystem.HandleEvents
 System.reds TandemSystem.LastCarOf
 System.reds TandemSystem.LastCarOwnerOf
-System.reds TandemSystem.MoveBody
 System.reds TandemSystem.Reseat
 System.reds TandemSystem.SampleLocal
 System.reds TandemSystem.TickOnce
@@ -218,6 +217,7 @@ Travel.reds TandemTravel.JumpExplained
 Turrets.reds TandemTurrets.PollGuest
 Turrets.reds TandemTurrets.PollOurHands
 Turrets.reds TandemTurrets.Shoot
+VehicleMoves.reds TandemVehicleMoves.MoveBody
 Vendors.reds TandemVendors.FindOwn
 Vendors.reds TandemVendors.LogLacking
 Vendors.reds TandemVendors.Nearest

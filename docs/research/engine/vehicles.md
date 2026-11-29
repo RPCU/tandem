@@ -599,7 +599,7 @@ body `IsManaged`, neither `IsSpawning` nor `IsSpawned`.
   first, which update phase the engine's five callers run in (tandem calls
   it from the script tick), and whether a body whose physics sleep is
   moved. [2.5-static]
-- **tandem** (`TandemSystem.MoveBody`, `scripts/tandem/System.reds`;
+- **tandem** (`TandemVehicleMoves.MoveBody`, `scripts/tandem/VehicleMoves.reds`;
   `docs/architecture/vehicles.md`, "How a copy is moved"): the kinematic
   move for every vehicle another game runs (`TandemWheels.Move`,
   `plugin/src/engine/vehiclemove.cpp`, behind the class size `0xBC0`,

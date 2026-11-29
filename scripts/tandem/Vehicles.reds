@@ -192,21 +192,21 @@ public abstract class TandemVehicles {
   }
 
   // Puts the copy where the driver's game says (interpolated in the plugin):
-  // TandemSystem.MoveBody (the engine's kinematic move; a teleport for a
+  // TandemVehicleMoves.MoveBody (the engine's kinematic move; a teleport for a
   // jump).
   public static func Follow(game: GameInstance, car: ref<GameObject>, player: Uint32) -> Void {
     let position = TandemNative.RemoteVehiclePosition(player);
     let system = TandemSystem.Of(game);
     if position.W == 0.0 {
       if IsDefined(system) {
-        system.SettleBody(system.MoverOf(car.GetEntityID()), car);
+        system.Moves().SettleBody(system.Moves().MoverOf(car.GetEntityID()), car);
       }
       return;
     }
     position.W = 1.0;
     let orientation = TandemNative.RemoteVehicleOrientation(player);
     if IsDefined(system) {
-      system.MoveBody(system.MoverOf(car.GetEntityID()), car, position, orientation);
+      system.Moves().MoveBody(system.Moves().MoverOf(car.GetEntityID()), car, position, orientation);
     } else {
       TandemDegraded.Fallback("vehicle teleported", "no TandemSystem to move a remote V's car");
       GameInstance.GetTeleportationFacility(game).Teleport(car, position, Quaternion.ToEulerAngles(orientation));
@@ -215,7 +215,7 @@ public abstract class TandemVehicles {
 }
 
 // A vehicle another game runs, as our game moves its body
-// (TandemSystem.MoveBody).
+// (TandemVehicleMoves.MoveBody).
 public class TandemMoved {
   public let body: EntityID;
   // Placed here at least once.

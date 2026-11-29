@@ -132,43 +132,9 @@ public class TandemSystem extends ScriptableSystem {
   public let m_rideWatch: ref<TandemRideWatch>;
   // Bodies asked for that are not here yet (TandemEntities.Create).
   private let m_asked: array<ref<TandemAsked>>;
-  // The car our V rides in that another game drives (Vehicles.reds Follow):
-  // when it was last moved, the frames so far, the frames it was held.
-  private let m_rideFrames: Int32;
-  private let m_rideHeld: Int32;
-  private let m_rideSaidAt: Float;
-  // (test: "vehicle ride hold off") never hold our seat's car for a spawn.
-  public let m_rideHoldOff: Bool;
-  // (test: "vehicle move PATH") the path asked for this run, over tandem.ini.
-  public let m_moveAsked: String;
-  private let m_rideParent: EntityID;
-  private let m_rideParentAt: Float;
-  // How the vehicles other games run are moved here (MoveBody): the path
-  // of this run, the players' cars by body, and the counters of the report.
-  public let m_moveRead: Bool;
+  // How the vehicles other games run are moved here (VehicleMoves.reds).
+  private let m_moves: ref<TandemVehicleMoves>;
   private let m_savesRead: Bool;
-  private let m_moveKinematic: Bool;
-  // The kinematic path (vehicle_move = kinematic): each body moved is held
-  // in the engine's kinematic state, and given its physics back once
-  // nothing moves it (TickHeld).
-  private let m_moveHold: Bool;
-  private let m_moveMode: String;
-  public let m_held: array<ref<TandemMoved>>;
-  private let m_heldReleased: Int32;
-  private let m_snapNotHeld: Int32;
-  public let m_movers: array<ref<TandemMoved>>;
-  private let m_movedKinematic: Int32;
-  private let m_movedTeleport: Int32;
-  private let m_snapFirst: Int32;
-  private let m_snapJump: Int32;
-  private let m_snapStalled: Int32;
-  private let m_snapOff: Int32;
-  private let m_moveRefused: Int32;
-  private let m_moveFollowed: Int32;
-  private let m_moveStalledBodies: Int32;
-  private let m_moveError: Float;
-  private let m_moveErrorBefore: Float;
-  private let m_moveErrorAt: Float;
   private let m_leaving: array<ref<TandemLeaving>>;
   // Bodies to delete once they exist (Entities.reds).
   private let m_deleting: array<ref<TandemDeleting>>;
@@ -325,6 +291,7 @@ public class TandemSystem extends ScriptableSystem {
     if TandemNative.IsConfigured() {
       TandemNative.Log("system attached");
     }
+    this.Moves();
     this.m_traffic = new TandemTraffic();
     this.m_traffic.Start(this.GetGameInstance());
     this.m_lights = new TandemLights();
@@ -337,6 +304,16 @@ public class TandemSystem extends ScriptableSystem {
     // ask for it (tools/scripts-threads.py).
     this.m_outcomes = new TandemOutcomes();
     this.m_outcomes.Start(this.GetGameInstance());
+  }
+
+  // How the vehicles other games run are moved here (VehicleMoves.reds):
+  // made at attach (the scripts' tests make it at their first ask).
+  public func Moves() -> ref<TandemVehicleMoves> {
+    if !IsDefined(this.m_moves) {
+      this.m_moves = new TandemVehicleMoves();
+      this.m_moves.system = this;
+    }
+    return this.m_moves;
   }
 
   public func Wheels() -> ref<TandemWheelsSync> {
@@ -1354,7 +1331,7 @@ public class TandemSystem extends ScriptableSystem {
     if IsDefined(this.m_summons) && this.m_playing {
       this.m_summons.Tick(this.Now(), this.m_you, this);
     }
-    this.TickHeld();
+    this.Moves().TickHeld();
     this.Rebuild();
     TandemNative.PerfMark(11);
     // Our ride and the others' (the NCART, rides, quest scene vehicles).
@@ -3413,7 +3390,7 @@ public class TandemSystem extends ScriptableSystem {
   // again in place; elsewhere it is unseated and seated on a later frame.
   public func Remount(puppet: ref<TandemPuppet>, body: ref<GameObject>, car: ref<GameObject>) -> Void {
     let game = this.GetGameInstance();
-    if VehicleComponent.IsDriverSlot(puppet.seatedSlot) || this.RideParent(this.Now()) == puppet.seatedIn {
+    if VehicleComponent.IsDriverSlot(puppet.seatedSlot) || this.Moves().RideParent(this.Now()) == puppet.seatedIn {
       TandemVehicles.Seat(game, body, car, puppet.seatedSlot);
       puppet.seatCheckAt = this.Now() + 0.3;
       return;
@@ -3685,7 +3662,7 @@ public class TandemSystem extends ScriptableSystem {
   }
 
   // The world's time: for what the world paces (TandemClock).
-  private func WorldNow() -> Float {
+  public func WorldNow() -> Float {
     return TandemClock.World(this.GetGameInstance());
   }
 
@@ -3807,14 +3784,8 @@ public class TandemSystem extends ScriptableSystem {
   }
 
   // ---- vehicles other games run: how their bodies are moved here ----
-  // (docs/architecture/vehicles.md, "How a copy is moved")
-
-  // Farther than this from where its owner says it is, a body is put there
-  // by a teleport (a spawn, a resync after a loading screen or a pause, a
-  // jump of its owner's); nearer, it is moved.
-  public static func SnapDistance() -> Float {
-    return TandemMoveRules.SnapDistanceOf();
-  }
+  // (docs/architecture/vehicles.md, "How a copy is moved"; the moves
+  // themselves: VehicleMoves.reds)
 
   // A puppet's jump longer than this is an arrival (SnapPuppet), faded in
   // over ArrivalFade seconds.
@@ -3824,310 +3795,6 @@ public class TandemSystem extends ScriptableSystem {
 
   public static func ArrivalFade() -> Float {
     return 0.8;
-  }
-
-  // The path of this run, read once and said once (tandem.ini vehicle_move,
-  // vehicles.md "How a copy is moved"): teleports (vehicle_move = teleport); the
-  // kinematic body (a body in the engine's kinematic state, put where its
-  // owner says by the engine's own move, engine/vehicles.md §13.155); the
-  // velocity move (that move on a simulated body, §13.141). A moved path the
-  // layout check refused: teleports, said as a degradation.
-  public func MovePath() -> Void {
-    if this.m_moveRead {
-      return;
-    }
-    this.m_moveRead = true;
-    this.m_moveMode = StrLen(this.m_moveAsked) > 0 ? this.m_moveAsked : TandemNative.Setting("vehicle_move");
-    // moves::Path: 1 the engine's move, 2 held kinematic, 4 off.
-    let path = TandemMoveRules.MovePathOf(this.m_moveMode, TandemWheels.CanMove(), TandemWheels.CanHold());
-    let off = (path & 4) != 0;
-    this.m_moveKinematic = (path & 1) != 0;
-    this.m_moveHold = (path & 2) != 0;
-    if this.m_moveHold {
-      TandemNative.Log(s"vehicles: the vehicles other games run are kinematic bodies the engine's move puts where their owner says (a teleport beyond \(TandemSystem.SnapDistance()) m, at a spawn, and for a body that does not follow)");
-    } else if this.m_moveKinematic {
-      TandemNative.Log(s"vehicles: the vehicles other games run are moved by the engine's velocity move (a teleport beyond \(TandemSystem.SnapDistance()) m, at a spawn, and for a body that does not follow)");
-    } else {
-      TandemNative.Log(s"vehicles: the vehicles other games run are teleported every frame (\(off ? "vehicle_move = teleport" : "the vehicle layout check failed")); the car our own V rides in every other frame while a body spawns");
-      // Teleports are the default (vehicles.md "How a copy is moved"): only
-      // a moved path asked for and unavailable is a degradation.
-      if TandemMoveRules.PathRefused(path) { TandemDegraded.State("vehicle move", s"vehicle_move = \(this.m_moveMode), but the vehicle layout check failed: vehicles are teleported every frame"); }
-    }
-  }
-
-  // Every tick: a body held in the engine's kinematic state that nothing
-  // moved for half a second of world time (its owner's game no longer runs
-  // it here: a car taken, handed over, a session over) gets its physics
-  // back. A body at rest where its owner says is still moved (MoveBody sees
-  // it every frame) and stays held.
-  private func TickHeld() -> Void {
-    if ArraySize(this.m_held) == 0 {
-      return;
-    }
-    let now = this.WorldNow();
-    let kept: array<ref<TandemMoved>>;
-    for moved in this.m_held {
-      if TandemMoveRules.StillHeld(moved.held, moved.at, now) {
-        ArrayPush(kept, moved);
-      } else {
-        this.Release(moved);
-      }
-    }
-    this.m_held = kept;
-  }
-
-  // A body of ours from now on (a proxy that becomes our car, a car our V
-  // drives again): its physics back at once.
-  public func ReleaseBody(body: EntityID) -> Void {
-    let kept: array<ref<TandemMoved>>;
-    for moved in this.m_held {
-      if moved.body == body {
-        this.Release(moved);
-      } else {
-        ArrayPush(kept, moved);
-      }
-    }
-    this.m_held = kept;
-  }
-
-  public func Release(moved: ref<TandemMoved>) -> Void {
-    if moved.held {
-      moved.held = false;
-      let car = GameInstance.FindEntityByID(this.GetGameInstance(), moved.body);
-      if IsDefined(car) && TandemWheels.Hold(car, false) {
-        this.m_heldReleased += 1;
-        TandemNative.LogDebug(s"vehicles: body \(EntityID.ToDebugStringDecimal(moved.body)) has its physics back");
-      }
-    }
-  }
-
-  // A player's car copy, by its body.
-  public func MoverOf(body: EntityID) -> ref<TandemMoved> {
-    for moved in this.m_movers {
-      if moved.body == body {
-        return moved;
-      }
-    }
-    if ArraySize(this.m_movers) >= 16 {
-      ArrayErase(this.m_movers, 0);
-    }
-    let moved = new TandemMoved();
-    moved.body = body;
-    ArrayPush(this.m_movers, moved);
-    return moved;
-  }
-
-  // What our own V is mounted to (a seat, a slot it is carried in), read
-  // once a frame.
-  private func RideParent(now: Float) -> EntityID {
-    if now != this.m_rideParentAt || now == 0.0 {
-      this.m_rideParentAt = now;
-      this.m_rideParent = EntityID.FromHash(0ul);
-      let player = GetPlayer(this.GetGameInstance());
-      if IsDefined(player) {
-        let ride = GameInstance.GetMountingFacility(this.GetGameInstance()).GetMountingInfoSingleWithObjects(player);
-        this.m_rideParent = ride.parentId;
-      }
-    }
-    return this.m_rideParent;
-  }
-
-  // May the car our own V is mounted to be teleported this frame? A
-  // teleport of our V's mount is a teleport of the player, and one every
-  // frame keeps the population system from spawning anything (engine/
-  // vehicles.md §13.141). So while a body of ours waits to spawn, only every
-  // other frame. Measured 2026-11-22 on a riding guest: without the hold
-  // its acceleration rms fell from 565 to 305 m/s², but 260 proxy bodies
-  // in 50 s never came (cars missing from the passenger's street); with it,
-  // none. The jolts go with the kinematic path, which teleports nothing.
-  private func RideTeleportAllowed() -> Bool {
-    this.m_rideFrames += 1;
-    if this.m_rideHoldOff {
-      return true;
-    }
-    let waiting = this.BodiesWaiting();
-    if TandemMoveRules.RideTeleports(this.m_rideHoldOff, waiting, this.m_rideFrames) {
-      return true;
-    }
-    this.m_rideHeld += 1;
-    let now = this.Now();
-    if now - this.m_rideSaidAt > 10.0 {
-      this.m_rideSaidAt = now;
-      TandemNative.Log(s"vehicles: our seat's car is not teleported every other frame while \(waiting) body(ies) spawn (\(this.m_rideHeld) frame(s) so far)");
-    }
-    return false;
-  }
-
-  // A vehicle another game runs (a player's car copy, a proxy of its
-  // traffic) goes to where its owner says, every frame: by the engine's own
-  // move, no teleport (the kinematic path: a kinematic body put there, with
-  // the velocity of that motion; the velocity path: a simulated body given
-  // the velocity that takes it there); by a teleport when it is new here,
-  // farther than SnapDistance, or does not follow the move (asked 15 frames
-  // in a row for 5 cm or more and not a fifth of the way there: woken up at
-  // the third, teleported from then on); by teleports alone when the path
-  // is off. A body at rest where its owner says (the same transform twice,
-  // within 3 mm) is left alone until either changes by 5 cm. No world time
-  // passed (a pause): nothing is moved.
-  public func MoveBody(moved: ref<TandemMoved>, car: ref<GameObject>, position: Vector4, orientation: Quaternion) -> Void {
-    this.MovePath();
-    let now = this.WorldNow();
-    let id = car.GetEntityID();
-    let first = moved.body != id || !moved.placed;
-    if first {
-      if moved.held && moved.body != id {
-        this.ReleaseBody(moved.body);
-      }
-      moved.body = id;
-      moved.placed = false;
-      moved.kinematic = false;
-      moved.rested = false;
-      moved.stalls = 0;
-      moved.woken = false;
-      moved.teleportOnly = false;
-    }
-    let step = now - moved.at;
-    if !first && step <= 0.0 {
-      return; // a pause: no world time passed
-    }
-    let is = car.GetWorldPosition();
-    let to = new Vector4(position.X, position.Y, position.Z, 1.0);
-    let gap = Vector4.Distance(is, to);
-    let last = new Vector4(moved.x, moved.y, moved.z, 1.0);
-    if !first && moved.kinematic {
-      // How far the body is from where the last move sent it, and whether
-      // it moved at all.
-      let error = Vector4.Distance(is, last);
-      if error > this.m_moveError {
-        this.m_moveError = error;
-      }
-      let before = new Vector4(moved.px, moved.py, moved.pz, 1.0);
-      // moves::StallStep: 1 woken now, 2 given up, 4 it followed; stalls / 8.
-      let stall = TandemMoveRules.StallStep(Vector4.Distance(before, last), Vector4.Distance(is, before), moved.stalls, moved.woken);
-      moved.stalls = stall / 8;
-      if (stall & 1) != 0 {
-        moved.woken = true;
-        let vehicle = car as VehicleObject;
-        if IsDefined(vehicle) {
-          vehicle.PhysicsWakeUp();
-        }
-      }
-      if (stall & 4) != 0 {
-        this.m_moveFollowed += 1;
-      }
-      if (stall & 2) != 0 {
-        moved.teleportOnly = true;
-        moved.kinematic = false;
-        this.m_moveStalledBodies += 1;
-        if TandemMoveRules.StallSaid(this.m_moveStalledBodies) {
-          TandemDegraded.Fallback("vehicle teleported", s"body \(EntityID.ToDebugStringDecimal(id)) does not follow the kinematic move (15 frames, \(gap) m from its place)");
-          let stuck = car as VehicleObject;
-          TandemNative.Log(s"vehicles: body \(EntityID.ToDebugStringDecimal(id)) \(IsDefined(stuck) ? TDBID.ToStringDEBUG(stuck.GetRecordID()) : "not a vehicle") does not follow the kinematic move (15 frames, \(gap) m from its place, a crowd vehicle \(IsDefined(stuck) && stuck.IsCrowdVehicle()), ours \(!GameInstance.GetDynamicEntitySystem().IsManaged(id))): teleported from now on");
-        }
-        if TandemMoveRules.PathFails(this.m_moveStalledBodies, this.m_moveFollowed) {
-          this.m_moveKinematic = false;
-          this.m_moveHold = false;
-          TandemNative.Log("vehicles: the kinematic move moves nothing here (5 bodies, none followed): every vehicle is teleported from now on");
-          TandemDegraded.State("vehicle move", "the kinematic move moves nothing here (5 bodies, none followed): every vehicle is teleported");
-        }
-      }
-    }
-    if TandemMoveRules.ErrorWindow(this.m_moveErrorAt, now) {
-      this.m_moveErrorAt = now;
-      this.m_moveErrorBefore = this.m_moveError;
-      this.m_moveError = 0.0;
-    }
-    let same = TandemMoveRules.SameTransform(first, to.X - moved.x, to.Y - moved.y, to.Z - moved.z, orientation.i * moved.i + orientation.j * moved.j + orientation.k * moved.k + orientation.r * moved.r);
-    // (a parked car rests 0.1 to 0.2 m from its owner's transform, on its own
-    // suspension: moved every frame it never came nearer)
-    if TandemMoveRules.StaysAtRest(same, moved.rested, gap) {
-      moved.at = now;
-      return;
-    }
-    // The kinematic path: the body is held in the engine's kinematic state
-    // from its first placement (no fall or bounce on our ground, nothing of
-    // our world pushes it); TickHeld gives its physics back once nothing
-    // moves it.
-    if TandemMoveRules.MayHold(this.m_moveHold, moved.held, moved.teleportOnly) && TandemWheels.Hold(car, true) {
-      moved.held = true;
-      if !ArrayContains(this.m_held, moved) {
-        ArrayPush(this.m_held, moved);
-      }
-    }
-    // (A body not held yet, its physics not ready: teleported this frame,
-    // held on a later one; the engine's setter dies on a body still being
-    // attached, engine/vehicles.md §13.155.)
-    if TandemMoveRules.MovesKinematic(this.m_moveKinematic, this.m_moveHold, moved.held, moved.teleportOnly, first, gap) {
-      if TandemWheels.Move(car, to, orientation, TandemMoveRules.MoveStep(step)) {
-        this.m_movedKinematic += 1;
-        moved.px = is.X;
-        moved.py = is.Y;
-        moved.pz = is.Z;
-        moved.kinematic = true;
-        moved.rested = same;
-        if same {
-          moved.stalls = 0;
-        }
-        this.Moved(moved, to, orientation, now);
-        return;
-      }
-      // No body to move (or not a vehicle): this one is teleported.
-      moved.teleportOnly = true;
-      this.m_moveRefused += 1;
-      TandemDegraded.Fallback("vehicle teleported", s"no body the engine can move for \(EntityID.ToDebugStringDecimal(id))");
-    }
-    if id == this.RideParent(now) && !this.RideTeleportAllowed() {
-      return;
-    }
-    let reason = TandemMoveRules.SnapReason(first, this.m_moveKinematic, moved.teleportOnly, this.m_moveHold, moved.held);
-    if reason == 0 {
-      this.m_snapFirst += 1;
-    } else if reason == 1 {
-      this.m_snapOff += 1;
-    } else if reason == 2 {
-      this.m_snapStalled += 1;
-    } else if reason == 3 {
-      this.m_snapNotHeld += 1;
-    } else {
-      this.m_snapJump += 1;
-      TandemNative.LogDebug(s"vehicles: body \(EntityID.ToDebugStringDecimal(id)) \(gap) m from its place: teleported");
-    }
-    this.m_movedTeleport += 1;
-    GameInstance.GetTeleportationFacility(this.GetGameInstance()).Teleport(car, to, Quaternion.ToEulerAngles(orientation));
-    moved.kinematic = false;
-    moved.rested = same;
-    this.Moved(moved, to, orientation, now);
-  }
-
-  // Nothing is said of where it is now (its owner's stream stopped, a
-  // state not yet heard): it comes to rest where it was last sent, rather
-  // than roll on with the velocity of its last move.
-  public func SettleBody(moved: ref<TandemMoved>, car: ref<GameObject>) -> Void {
-    if !IsDefined(moved) || !moved.placed || moved.rested || moved.body != car.GetEntityID() {
-      return;
-    }
-    this.MoveBody(moved, car, new Vector4(moved.x, moved.y, moved.z, 1.0), new Quaternion(moved.i, moved.j, moved.k, moved.r));
-  }
-
-  private func Moved(moved: ref<TandemMoved>, to: Vector4, orientation: Quaternion, now: Float) -> Void {
-    moved.placed = true;
-    moved.x = to.X;
-    moved.y = to.Y;
-    moved.z = to.Z;
-    moved.i = orientation.i;
-    moved.j = orientation.j;
-    moved.k = orientation.k;
-    moved.r = orientation.r;
-    moved.at = now;
-  }
-
-  // (test: `street count`, `vehicle moves`) how the others' vehicles were
-  // moved in this run.
-  public func MoveReport() -> String {
-    this.MovePath();
-    let error = MaxF(this.m_moveError, this.m_moveErrorBefore);
-    let path = this.m_moveHold ? "kinematic" : this.m_moveKinematic ? "velocity" : "teleport";
-    return s"moves: path \(path), \(this.m_movedKinematic) moved by the engine, \(ArraySize(this.m_held)) held kinematic now, \(this.m_heldReleased) given their physics back, \(this.m_movedTeleport) teleports (\(this.m_snapFirst) first placements, \(this.m_snapJump) over \(TandemSystem.SnapDistance()) m, \(this.m_snapStalled) of bodies that do not follow, \(this.m_snapOff) with the path off, \(this.m_snapNotHeld) not held yet), \(this.m_moveStalledBodies) body(ies) that do not follow, \(this.m_moveRefused) refused, \(this.m_rideHeld) frame(s) our seat's car was not teleported, largest error \(error) m in the last 10 to 20 s";
   }
 
   private func TickDeleting() -> Void {

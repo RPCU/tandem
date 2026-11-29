@@ -60,16 +60,7 @@ public abstract class TandemRideCommands {
     } else if StrBeginsWith(command, "vehicle move ") {
       // (test) "vehicle move teleport|kinematic|velocity": this run's path,
       // over tandem.ini's; the bodies held so far get their physics back.
-      system.m_moveAsked = StrAfterFirst(command, "move ");
-      for moved in system.m_held {
-        system.Release(moved);
-      }
-      ArrayClear(system.m_held);
-      for moved in system.m_movers {
-        moved.placed = false;
-      }
-      system.m_moveRead = false;
-      system.MovePath();
+      system.Moves().Ask(StrAfterFirst(command, "move "));
     } else if Equals(command, "vehicle reseat") {
       // (test) every seated puppet out of its seat and in again.
       for puppet in system.m_puppets {
@@ -81,8 +72,9 @@ public abstract class TandemRideCommands {
         }
       }
     } else if StrBeginsWith(command, "vehicle ride hold ") {
-      system.m_rideHoldOff = Equals(command, "vehicle ride hold off");
-      TandemNative.Log(s"vehicle ride hold: \(system.m_rideHoldOff ? "off" : "on")");
+      let moves = system.Moves();
+      moves.m_rideHoldOff = Equals(command, "vehicle ride hold off");
+      TandemNative.Log(s"vehicle ride hold: \(moves.m_rideHoldOff ? "off" : "on")");
     } else if StrBeginsWith(command, "vehicle camera ") {
       // (test) our V's camera in a car: "vehicle camera fpp|close|medium|far".
       let how = StrAfterFirst(command, "camera ");

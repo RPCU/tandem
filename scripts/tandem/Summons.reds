@@ -703,12 +703,12 @@ public class TandemSummons {
       if entry.following {
         TandemVehicles.Follow(game, body, other);
       } else {
-        system.MoveBody(system.MoverOf(entry.body), body, said, facing);
+        system.Moves().MoveBody(system.Moves().MoverOf(entry.body), body, said, facing);
       }
       return;
     }
     if this.m_now < entry.placeUntil {
-      system.MoveBody(system.MoverOf(entry.body), body, said, facing);
+      system.Moves().MoveBody(system.Moves().MoverOf(entry.body), body, said, facing);
     }
   }
 
