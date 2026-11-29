@@ -1486,13 +1486,16 @@ index 0000000..6aac5f3
 +    Ok(())
 +}
 diff --git a/shell/src/main.rs b/shell/src/main.rs
-index 7d0abb3..859425b 100644
+index 7d0abb3..c9ab3a7 100644
 --- a/shell/src/main.rs
 +++ b/shell/src/main.rs
-@@ -1,156 +1,183 @@
+@@ -1,156 +1,273 @@
 +// tandem spike: a headless test runner over a compiled final.redscripts bundle.
 +//
 +// Usage: redscript-sh BUNDLE TESTS_DIR [PREFIX...]
++//        redscript-sh BUNDLE TESTS_DIR --golden TRACE...  (golden.rs: each
++//        trace's entries re-run, their boundary calls answered from it, and
++//        logged: what two script versions do over one trace)
 +// Compiles TESTS_DIR/**/*.reds over BUNDLE (redscript-compiler 0.5.32, the
 +// game's scc version), then runs every static, parameterless function named
 +// Test* of every class whose name starts with one of PREFIX (default:
@@ -1502,14 +1505,13 @@ index 7d0abb3..859425b 100644
  use std::fs::File;
  use std::io;
 -use std::path::{Path, PathBuf};
--
--use redscript::bundle::{ConstantPool, ScriptBundle};
--use redscript_compiler::error::Error;
--use redscript_compiler::source_map::{Files, SourceFilter};
 +use std::panic::{self, AssertUnwindSafe};
 +use std::rc::Rc;
 +use std::time::Instant;
-+
+ 
+-use redscript::bundle::{ConstantPool, ScriptBundle};
+-use redscript_compiler::error::Error;
+-use redscript_compiler::source_map::{Files, SourceFilter};
 +use colored::*;
 +use redscript::bundle::{ConstantPool, PoolIndex, ScriptBundle};
 +use redscript::definition::{AnyDefinition, Function};
@@ -1519,9 +1521,9 @@ index 7d0abb3..859425b 100644
 -use rustyline::error::ReadlineError;
 -use rustyline::DefaultEditor;
 -use serde::Deserialize;
--
--mod test;
  
+-mod test;
+-
 -const HISTORY_FILE: &str = "redscript-history.txt";
 +mod coverage;
 +mod stubs;
@@ -1533,25 +1535,14 @@ index 7d0abb3..859425b 100644
 -            let mut file = io::BufReader::new(File::open(&config.bundle_path)?);
 -            let bundle = ScriptBundle::load(&mut file)?;
 -            repl(bundle.pool, &config)
--        }
--        Err(error) => {
--            println!("Failed to load the shell config (redscript.toml is required)");
--            Err(error.into())
--        }
--    }
--}
--
--fn repl(pool: ConstantPool, config: &ShellConfig) -> anyhow::Result<()> {
--    println!("Welcome to the redscript shell! Type 'help' for more information.");
--
--    let mut rl = DefaultEditor::new()?;
--    if rl.load_history(HISTORY_FILE).is_err() {
--        println!("No previous history");
 +    let argv: Vec<String> = std::env::args().skip(1).collect();
 +    let [bundle_path, tests_dir, ..] = argv.as_slice() else {
 +        anyhow::bail!("usage: redscript-sh BUNDLE TESTS_DIR [CLASS-PREFIX...]");
 +    };
-+    let prefixes: Vec<String> = if argv.len() > 2 {
++    let golden_at = argv.iter().position(|a| a == "--golden");
++    let prefixes: Vec<String> = if golden_at.is_some() {
++        vec![]
++    } else if argv.len() > 2 {
 +        argv[2..].to_vec()
 +    } else {
 +        vec!["TandemVmTest".to_owned()]
@@ -1578,6 +1569,63 @@ index 7d0abb3..859425b 100644
 +        .is_err()
 +    {
 +        anyhow::bail!("the tests do not compile");
++    }
++    eprintln!("compiled {} in {:?}", tests_dir, start.elapsed());
++
++    // VM_DUMP_NATIVES=SUBSTR: list the global native functions whose names
++    // contain SUBSTR (their mangled names, as register_native takes them).
++    if let Some(needle) = std::env::var_os("VM_DUMP_NATIVES") {
++        let needle = needle.to_string_lossy().into_owned();
++        for (idx, def) in pool.roots() {
++            if let AnyDefinition::Function(fun) = &def.value {
++                let name = pool.names.get(def.name)?;
++                if fun.flags.is_native() && name.contains(needle.as_str()) {
++                    let _ = idx;
++                    println!("{name}");
++                }
++            }
+         }
+-        Err(error) => {
+-            println!("Failed to load the shell config (redscript.toml is required)");
+-            Err(error.into())
++        return Ok(());
++    }
++
++    // VM_DUMP_CLASS=A,B: each class's base, fields and functions (signatures).
++    if let Some(names) = std::env::var_os("VM_DUMP_CLASS") {
++        for name in names.to_string_lossy().split(',') {
++            coverage::dump_class(&pool, name)?;
+         }
++        return Ok(());
++    }
++
++    // VM_COVERAGE=CLASS-PREFIX: for every function of those classes, the
++    // natives with no Rust body nor script stub it may reach (call graph:
++    // static calls exactly, virtual calls by name to every candidate).
++    if let Some(prefix) = std::env::var_os("VM_COVERAGE") {
++        return coverage::report(&pool, &prefix.to_string_lossy());
++    }
++
++    if let Some(at) = golden_at {
++        return golden_replay(&pool, &argv[at + 1..]);
+     }
+-}
+ 
+-fn repl(pool: ConstantPool, config: &ShellConfig) -> anyhow::Result<()> {
+-    println!("Welcome to the redscript shell! Type 'help' for more information.");
++    let tests = find_tests(&pool, &prefixes)?;
++    if tests.is_empty() {
++        anyhow::bail!("no Test* functions in classes starting with {prefixes:?}");
++    }
+ 
+-    let mut rl = DefaultEditor::new()?;
+-    if rl.load_history(HISTORY_FILE).is_err() {
+-        println!("No previous history");
++    // A panic inside the VM (an unimplemented opcode, a missing native) fails
++    // the test it happened in; keep the default hook quiet and report it.
++    let verbose = std::env::var_os("VM_PANIC_TRACE").is_some();
++    if !verbose {
++        panic::set_hook(Box::new(|_| {}));
      }
 -    loop {
 -        let readline = rl.readline(">> ");
@@ -1591,103 +1639,7 @@ index 7d0abb3..859425b 100644
 -                        Err(err) => println!("{:?}", err),
 -                    },
 -                    Err(err) => println!("{}", err),
-+    eprintln!("compiled {} in {:?}", tests_dir, start.elapsed());
 +
-+    // VM_DUMP_NATIVES=SUBSTR: list the global native functions whose names
-+    // contain SUBSTR (their mangled names, as register_native takes them).
-+    if let Some(needle) = std::env::var_os("VM_DUMP_NATIVES") {
-+        let needle = needle.to_string_lossy().into_owned();
-+        for (idx, def) in pool.roots() {
-+            if let AnyDefinition::Function(fun) = &def.value {
-+                let name = pool.names.get(def.name)?;
-+                if fun.flags.is_native() && name.contains(needle.as_str()) {
-+                    let _ = idx;
-+                    println!("{name}");
-                 }
-             }
--            Err(ReadlineError::Interrupted) => {
--                break;
--            }
--            Err(ReadlineError::Eof) => {
--                break;
--            }
--            Err(err) => {
--                println!("Error: {}", err);
--                break;
--            }
-         }
-+        return Ok(());
-     }
--    rl.save_history(HISTORY_FILE)?;
--    Ok(())
--}
- 
--fn execute(command: Command<'_>, pool: ConstantPool, config: &ShellConfig) -> anyhow::Result<bool> {
--    match command {
--        Command::RunMain => {
--            run_function(pool, "main;", config)?;
--            Ok(false)
--        }
--        Command::Run(func) => {
--            run_function(pool, func, config)?;
--            Ok(false)
--        }
--        Command::Test(suite) => {
--            test::run_suite(pool, suite, config)?;
--            Ok(false)
-+    // VM_DUMP_CLASS=A,B: each class's base, fields and functions (signatures).
-+    if let Some(names) = std::env::var_os("VM_DUMP_CLASS") {
-+        for name in names.to_string_lossy().split(',') {
-+            coverage::dump_class(&pool, name)?;
-         }
--        Command::Help => {
--            println!("Available commands: runMain, run [function], test [suite], help, exit");
--            Ok(false)
--        }
--        Command::Exit => Ok(true),
-+        return Ok(());
-     }
--}
- 
--fn run_function(mut pool: ConstantPool, func_name: &str, config: &ShellConfig) -> anyhow::Result<()> {
--    let sources = Files::from_dir(&config.source_dir, &SourceFilter::None)?;
--    CompilationUnit::new_with_defaults(&mut pool)?.compile_files(&sources)?;
-+    // VM_COVERAGE=CLASS-PREFIX: for every function of those classes, the
-+    // natives with no Rust body nor script stub it may reach (call graph:
-+    // static calls exactly, virtual calls by name to every candidate).
-+    if let Some(prefix) = std::env::var_os("VM_COVERAGE") {
-+        return coverage::report(&pool, &prefix.to_string_lossy());
-+    }
- 
--    let mut vm = VM::new(&pool);
--    native::register_natives(&mut vm, |str| println!("{}", str));
-+    let tests = find_tests(&pool, &prefixes)?;
-+    if tests.is_empty() {
-+        anyhow::bail!("no Test* functions in classes starting with {prefixes:?}");
-+    }
- 
--    let main = vm
--        .metadata()
--        .get_function(func_name)
--        .ok_or_else(|| anyhow::anyhow!("no main function"))?;
--    let out = vm.call_with_callback(main, args!(), |res| res.map(|val| val.to_string(&pool)))?;
--    if let Some(res) = out {
--        println!("result: {}", res);
-+    // A panic inside the VM (an unimplemented opcode, a missing native) fails
-+    // the test it happened in; keep the default hook quiet and report it.
-+    let verbose = std::env::var_os("VM_PANIC_TRACE").is_some();
-+    if !verbose {
-+        panic::set_hook(Box::new(|_| {}));
-     }
--    Ok(())
--}
- 
--enum Command<'inp> {
--    RunMain,
--    Run(&'inp str),
--    Test(&'inp str),
--    Help,
--    Exit,
 +    let mut failed = 0;
 +    for (class, name, idx) in &tests {
 +        let errors = Rc::new(RefCell::new(Vec::<String>::new()));
@@ -1720,8 +1672,159 @@ index 7d0abb3..859425b 100644
 +        failed
 +    );
 +    std::process::exit(i32::from(failed > 0));
++}
++
++// One trace's entries, in order, in one VM (our systems keep their state
++// from entry to entry, as in the game).
++fn golden_replay(pool: &ConstantPool, traces: &[String]) -> anyhow::Result<()> {
++    use std::collections::{HashMap, VecDeque};
++    panic::set_hook(Box::new(|_| {}));
++    let (mut entries, mut missing, mut errors, mut answered, mut unanswered) = (0, 0, 0, 0, 0);
++    for path in traces {
++        let text = std::fs::read_to_string(path)?;
++        println!("golden: {path}");
++        let errs = Rc::new(RefCell::new(Vec::<String>::new()));
++        let mut vm = VM::new(pool);
++        native::register_natives(&mut vm, |_| {});
++        stubs::register(&mut vm, errs.clone());
++        vm.set_golden(Some(redscript_vm::golden::Golden::default()));
++        let mut lines = text.lines().peekable();
++        while let Some(line) = lines.next() {
++            let mut fields = line.split('\t');
++            if fields.next() != Some("E") {
++                continue;
++            }
++            let Some(name) = fields.next() else { continue };
++            let args: Vec<String> = fields.map(str::to_owned).collect();
++            let mut answers: HashMap<String, VecDeque<String>> = HashMap::new();
++            while let Some(next) = lines.peek() {
++                if next.starts_with("E\t") {
++                    break;
+                 }
++                let next = lines.next().unwrap();
++                if next == "X" {
++                    break;
++                }
++                let mut f = next.splitn(3, '\t');
++                if f.next() == Some("C") {
++                    if let Some(callee) = f.next() {
++                        answers.entry(callee.to_owned()).or_default().push_back(f.next().unwrap_or("").to_owned());
++                    }
++                }
++            }
++            entries += 1;
++            if let Some(golden) = vm.golden_mut() {
++                golden.answers = answers;
+             }
+-            Err(ReadlineError::Interrupted) => {
+-                break;
++            println!("E {name}({})", args.join(", "));
++            let result = panic::catch_unwind(AssertUnwindSafe(|| vm.call_entry(name, &args)));
++            let golden = vm.golden_mut().unwrap();
++            for call in golden.log.drain(..) {
++                println!("  {call}");
+             }
+-            Err(ReadlineError::Eof) => {
+-                break;
++            let left: usize = golden.answers.values().map(VecDeque::len).sum();
++            if left > 0 {
++                let mut names: Vec<&String> = golden.answers.iter().filter(|(_, q)| !q.is_empty()).map(|(n, _)| n).collect();
++                names.sort();
++                println!("  ({left} recorded call(s) not made: {})", names.iter().map(|n| n.as_str()).collect::<Vec<_>>().join(", "));
+             }
+-            Err(err) => {
+-                println!("Error: {}", err);
+-                break;
++            match result {
++                Ok(Ok(true)) => {}
++                Ok(Ok(false)) => {
++                    missing += 1;
++                    println!("  ! no such function");
++                }
++                Ok(Err(err)) => {
++                    errors += 1;
++                    println!("  ! vm error: {err:?}");
++                }
++                Err(payload) => {
++                    errors += 1;
++                    println!("  ! vm panic: {}", panic_text(&payload));
++                }
+             }
+         }
++        let golden = vm.golden_mut().unwrap();
++        answered += golden.answered;
++        unanswered += golden.unanswered;
+     }
+-    rl.save_history(HISTORY_FILE)?;
++    println!(
++        "golden: {entries} entries, {missing} not found, {errors} failed, {answered} calls answered, {unanswered} unanswered"
++    );
+     Ok(())
  }
  
+-fn execute(command: Command<'_>, pool: ConstantPool, config: &ShellConfig) -> anyhow::Result<bool> {
+-    match command {
+-        Command::RunMain => {
+-            run_function(pool, "main;", config)?;
+-            Ok(false)
++fn find_tests(pool: &ConstantPool, prefixes: &[String]) -> anyhow::Result<Vec<(String, String, PoolIndex<Function>)>> {
++    let mut out = vec![];
++    for (_, def) in pool.roots() {
++        let AnyDefinition::Class(class) = &def.value else { continue };
++        let class_name = pool.names.get(def.name)?.to_string();
++        if !prefixes.iter().any(|p| class_name.starts_with(p.as_str())) {
++            continue;
+         }
+-        Command::Run(func) => {
+-            run_function(pool, func, config)?;
+-            Ok(false)
+-        }
+-        Command::Test(suite) => {
+-            test::run_suite(pool, suite, config)?;
+-            Ok(false)
+-        }
+-        Command::Help => {
+-            println!("Available commands: runMain, run [function], test [suite], help, exit");
+-            Ok(false)
++        for fun_idx in &class.functions {
++            let fun = pool.function(*fun_idx)?;
++            let name = pool.def_name(*fun_idx)?.to_string();
++            if name.starts_with("Test") && fun.flags.is_static() && fun.parameters.is_empty() {
++                out.push((class_name.clone(), name, *fun_idx));
++            }
+         }
+-        Command::Exit => Ok(true),
+     }
++    out.sort_by(|a, b| (&a.0, &a.1).cmp(&(&b.0, &b.1)));
++    Ok(out)
+ }
+ 
+-fn run_function(mut pool: ConstantPool, func_name: &str, config: &ShellConfig) -> anyhow::Result<()> {
+-    let sources = Files::from_dir(&config.source_dir, &SourceFilter::None)?;
+-    CompilationUnit::new_with_defaults(&mut pool)?.compile_files(&sources)?;
+-
+-    let mut vm = VM::new(&pool);
+-    native::register_natives(&mut vm, |str| println!("{}", str));
+-
+-    let main = vm
+-        .metadata()
+-        .get_function(func_name)
+-        .ok_or_else(|| anyhow::anyhow!("no main function"))?;
+-    let out = vm.call_with_callback(main, args!(), |res| res.map(|val| val.to_string(&pool)))?;
+-    if let Some(res) = out {
+-        println!("result: {}", res);
+-    }
+-    Ok(())
+-}
+-
+-enum Command<'inp> {
+-    RunMain,
+-    Run(&'inp str),
+-    Test(&'inp str),
+-    Help,
+-    Exit,
+-}
+-
 -impl<'inp> Command<'inp> {
 -    fn parse(input: &'inp str) -> Result<Self, &'static str> {
 -        let parts = input.split(' ').collect::<Vec<_>>();
@@ -1732,24 +1835,15 @@ index 7d0abb3..859425b 100644
 -            ["help"] => Ok(Command::Help),
 -            ["exit"] => Ok(Command::Exit),
 -            _ => Err("Invalid command, enter 'help' for more information"),
-+fn find_tests(pool: &ConstantPool, prefixes: &[String]) -> anyhow::Result<Vec<(String, String, PoolIndex<Function>)>> {
-+    let mut out = vec![];
-+    for (_, def) in pool.roots() {
-+        let AnyDefinition::Class(class) = &def.value else { continue };
-+        let class_name = pool.names.get(def.name)?.to_string();
-+        if !prefixes.iter().any(|p| class_name.starts_with(p.as_str())) {
-+            continue;
-+        }
-+        for fun_idx in &class.functions {
-+            let fun = pool.function(*fun_idx)?;
-+            let name = pool.def_name(*fun_idx)?.to_string();
-+            if name.starts_with("Test") && fun.flags.is_static() && fun.parameters.is_empty() {
-+                out.push((class_name.clone(), name, *fun_idx));
-+            }
-         }
+-        }
++fn panic_text(payload: &Box<dyn std::any::Any + Send>) -> String {
++    if let Some(s) = payload.downcast_ref::<&str>() {
++        (*s).to_owned()
++    } else if let Some(s) = payload.downcast_ref::<String>() {
++        s.clone()
++    } else {
++        "unknown panic".to_owned()
      }
-+    out.sort_by(|a, b| (&a.0, &a.1).cmp(&(&b.0, &b.1)));
-+    Ok(out)
  }
  
 -#[derive(Debug, Deserialize)]
@@ -1759,15 +1853,9 @@ index 7d0abb3..859425b 100644
 -    source_dir: PathBuf,
 -    #[serde(default = "ShellConfig::default_test_dir")]
 -    test_dir: PathBuf,
-+fn panic_text(payload: &Box<dyn std::any::Any + Send>) -> String {
-+    if let Some(s) = payload.downcast_ref::<&str>() {
-+        (*s).to_owned()
-+    } else if let Some(s) = payload.downcast_ref::<String>() {
-+        s.clone()
-+    } else {
-+        "unknown panic".to_owned()
-+    }
- }
+-}
++struct StderrLogger;
++static LOGGER: StderrLogger = StderrLogger;
  
 -impl ShellConfig {
 -    pub fn load(path: &Path) -> Result<Self, Error> {
@@ -1775,25 +1863,22 @@ index 7d0abb3..859425b 100644
 -        let res =
 -            toml::from_str(&contents).map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err.to_string()))?;
 -        Ok(res)
--    }
-+struct StderrLogger;
-+static LOGGER: StderrLogger = StderrLogger;
- 
--    fn default_source_dir() -> PathBuf {
--        "src".into()
 +impl log::Log for StderrLogger {
 +    fn enabled(&self, metadata: &log::Metadata<'_>) -> bool {
 +        metadata.level() <= log::Level::Warn
      }
  
--    fn default_test_dir() -> PathBuf {
--        "test".into()
+-    fn default_source_dir() -> PathBuf {
+-        "src".into()
 +    fn log(&self, record: &log::Record<'_>) {
 +        if self.enabled(record.metadata()) {
 +            eprintln!("[{}] {}", record.level(), record.args());
 +        }
      }
-+
+ 
+-    fn default_test_dir() -> PathBuf {
+-        "test".into()
+-    }
 +    fn flush(&self) {}
  }
 diff --git a/shell/src/stubs.rs b/shell/src/stubs.rs
@@ -2551,6 +2636,362 @@ index 90f4576..730ed8d 100644
 +    #[error("{0}")]
 +    Other(String),
  }
+diff --git a/vm/src/golden.rs b/vm/src/golden.rs
+new file mode 100644
+index 0000000..83e2fcb
+--- /dev/null
++++ b/vm/src/golden.rs
+@@ -0,0 +1,350 @@
++// Golden replay (tandem's docs/architecture/testing.md, "Replay-proven"):
++// our scripts re-run against what the real engine answered them. A trace
++// (.tbound, written by the plugin's golden recorder) holds entries, each a
++// call the engine made into one of our functions, with the calls that
++// function made across the boundary (to the game's functions, and to our
++// natives) and what each returned. Replaying an entry runs our function in
++// the VM; each boundary call is answered from the trace, in order per
++// function, instead of by a fake, and logged with its arguments: the log of
++// two script versions over one trace says whether the glue still does the
++// same.
++//
++// The text values (the recorder writes the same): null, true, false,
++// numbers, "string", n"CName", t"TweakDBID", r"resref", @Class#id (an
++// object: the same id, the same object), {field: value, ...}, [a, b].
++use std::collections::{HashMap, VecDeque};
++
++use gc_arena::lock::RefLock;
++use gc_arena::{Gc, Mutation};
++use redscript::bundle::{ConstantPool, PoolIndex};
++use redscript::definition::{Class, Field, Function};
++
++use crate::metadata::{Metadata, TypeId};
++use crate::value::{Instance, Obj, StringType, Value};
++use crate::VMRoot;
++
++#[derive(Default)]
++pub struct Golden {
++    // The current entry's answers, by function ("Class.Method").
++    pub answers: HashMap<String, VecDeque<String>>,
++    // Each boundary call made, with its arguments and the answer given.
++    pub log: Vec<String>,
++    pub answered: usize,
++    pub unanswered: usize,
++}
++
++/// One of our classes (tandem's scripts), not the tests'.
++pub fn ours(class: &str) -> bool {
++    class.starts_with("Tandem") && !class.starts_with("TandemVm")
++}
++
++/// The game's value types and pure helpers: computed in the VM as in the
++/// game, never answered from a trace (the recorder leaves them out too).
++pub fn pure_class(class: &str) -> bool {
++    matches!(
++        class,
++        "Vector2"
++            | "Vector3"
++            | "Vector4"
++            | "Quaternion"
++            | "EulerAngles"
++            | "EntityID"
++            | "TDBID"
++            | "ItemID"
++            | "Transform"
++            | "WorldPosition"
++            | "WorldTransform"
++            | "Matrix"
++            | "EngineTime"
++            | "GameTime"
++            | "MathHelper"
++            | "RandRange"
++    )
++}
++
++/// The global functions that read the world (the rest are operators, casts,
++/// math and strings: computed).
++pub fn world_global(name: &str) -> bool {
++    matches!(
++        name,
++        "GetPlayer" | "GetGameInstance" | "GetAllBlackboardDefs" | "GetLocalizedText" | "GetLocalizedTextByKey"
++    )
++}
++
++/// "Class.Method" (the mangled signature left out), or "Function".
++pub fn qualified(pool: &ConstantPool, idx: PoolIndex<Function>) -> String {
++    let def = pool.definition(idx).unwrap();
++    let name = pool.names.get(def.name).unwrap();
++    let name = name.split(';').next().unwrap_or(&name).to_owned();
++    if def.parent.is_undefined() {
++        name
++    } else {
++        format!("{}.{}", pool.def_name(def.parent).unwrap(), name)
++    }
++}
++
++pub fn class_of(pool: &ConstantPool, idx: PoolIndex<Function>) -> Option<String> {
++    let def = pool.definition(idx).ok()?;
++    if def.parent.is_undefined() {
++        None
++    } else {
++        Some(pool.def_name(def.parent).ok()?.to_string())
++    }
++}
++
++/// A value as the log shows it (objects by class: their identity is the
++/// trace's, not the VM's).
++pub fn render(value: &Value<'_>, pool: &ConstantPool, depth: usize) -> String {
++    let quoted = |prefix: &str, text: &str| format!("{prefix}\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""));
++    match &*value.unpinned() {
++        Value::Obj(Obj::Null) => "null".to_owned(),
++        Value::Obj(Obj::Instance(inst)) => {
++            let tag: PoolIndex<Class> = inst.borrow().tag.to_pool();
++            format!("@{}", pool.def_name(tag).map(|n| n.to_string()).unwrap_or_default())
++        }
++        Value::BoxedStruct(fields) if depth < 3 => {
++            let fields = fields.borrow();
++            let parts: Vec<String> = fields
++                .iter::<Field>()
++                .map(|(idx, val)| format!("{}: {}", pool.def_name(idx).unwrap(), render(val, pool, depth + 1)))
++                .collect();
++            format!("{{{}}}", parts.join(", "))
++        }
++        Value::BoxedStruct(_) => "{...}".to_owned(),
++        Value::Array(items) => {
++            let items = items.borrow();
++            let mut parts: Vec<String> = items.iter().take(16).map(|v| render(v, pool, depth + 1)).collect();
++            if items.len() > 16 {
++                parts.push(format!("... {} in all", items.len()));
++            }
++            format!("[{}]", parts.join(", "))
++        }
++        other => match other.string_type() {
++            Some(StringType::String) => quoted("", &other.text(pool).unwrap_or_default()),
++            Some(StringType::Name) => quoted("n", &other.text(pool).unwrap_or_default()),
++            Some(StringType::TweakDbId) => quoted("t", &other.text(pool).unwrap_or_default()),
++            Some(StringType::Resource) => quoted("r", &other.text(pool).unwrap_or_default()),
++            None => other.to_string(pool),
++        },
++    }
++}
++
++// ---- the text values, parsed by the type the script expects ----
++
++struct Parser<'a> {
++    text: &'a [u8],
++    at: usize,
++}
++
++impl<'a> Parser<'a> {
++    fn skip_space(&mut self) {
++        while self.at < self.text.len() && self.text[self.at].is_ascii_whitespace() {
++            self.at += 1;
++        }
++    }
++    fn peek(&mut self) -> Option<u8> {
++        self.skip_space();
++        self.text.get(self.at).copied()
++    }
++    fn eat(&mut self, c: u8) -> bool {
++        if self.peek() == Some(c) {
++            self.at += 1;
++            true
++        } else {
++            false
++        }
++    }
++    fn word(&mut self) -> String {
++        self.skip_space();
++        let start = self.at;
++        while self.at < self.text.len() && !b",:]}) \t".contains(&self.text[self.at]) {
++            self.at += 1;
++        }
++        String::from_utf8_lossy(&self.text[start..self.at]).into_owned()
++    }
++    fn quoted(&mut self) -> String {
++        // at the opening quote
++        self.at += 1;
++        let mut out = Vec::new();
++        while self.at < self.text.len() && self.text[self.at] != b'"' {
++            if self.text[self.at] == b'\\' && self.at + 1 < self.text.len() {
++                self.at += 1;
++                out.push(match self.text[self.at] {
++                    b'n' => b'\n',
++                    b't' => b'\t',
++                    other => other,
++                });
++            } else {
++                out.push(self.text[self.at]);
++            }
++            self.at += 1;
++        }
++        self.at += 1;
++        String::from_utf8_lossy(&out).into_owned()
++    }
++    // A value of any shape, skipped (a field the struct does not have).
++    fn skip_value(&mut self) {
++        match self.peek() {
++            Some(b'"') => {
++                self.quoted();
++            }
++            Some(b'{') | Some(b'[') => {
++                let mut depth = 0;
++                while self.at < self.text.len() {
++                    match self.text[self.at] {
++                        b'"' => {
++                            self.quoted();
++                            continue;
++                        }
++                        b'{' | b'[' => depth += 1,
++                        b'}' | b']' => {
++                            depth -= 1;
++                            if depth == 0 {
++                                self.at += 1;
++                                return;
++                            }
++                        }
++                        _ => {}
++                    }
++                    self.at += 1;
++                }
++            }
++            _ => {
++                let w = self.word();
++                if matches!(w.as_str(), "n" | "t" | "r") && self.peek() == Some(b'"') {
++                    self.quoted();
++                }
++            }
++        }
++    }
++}
++
++pub fn parse<'gc>(text: &str, typ: &TypeId, meta: &mut Metadata<'_>, mc: &Mutation<'gc>, root: &VMRoot<'gc>) -> Value<'gc> {
++    let mut p = Parser { text: text.as_bytes(), at: 0 };
++    value(&mut p, typ, meta, mc, root)
++}
++
++fn number(p: &mut Parser<'_>) -> f64 {
++    p.word().parse::<f64>().unwrap_or(0.)
++}
++
++fn string_of(p: &mut Parser<'_>) -> String {
++    // [prefix]"text", or a bare word
++    if p.peek() == Some(b'"') {
++        return p.quoted();
++    }
++    let start = p.at;
++    if p.at < p.text.len() && b"ntr".contains(&p.text[p.at]) && p.text.get(p.at + 1) == Some(&b'"') {
++        p.at += 1;
++        return p.quoted();
++    }
++    p.at = start;
++    p.word()
++}
++
++fn value<'gc>(p: &mut Parser<'_>, typ: &TypeId, meta: &mut Metadata<'_>, mc: &Mutation<'gc>, root: &VMRoot<'gc>) -> Value<'gc> {
++    match typ {
++        TypeId::I64 => Value::I64(number(p) as i64),
++        TypeId::I32 => Value::I32(number(p) as i32),
++        TypeId::I16 => Value::I16(number(p) as i16),
++        TypeId::I8 => Value::I8(number(p) as i8),
++        TypeId::U64 => Value::U64(p.word().parse::<u64>().unwrap_or(0)),
++        TypeId::U32 => Value::U32(number(p) as u32),
++        TypeId::U16 => Value::U16(number(p) as u16),
++        TypeId::U8 => Value::U8(number(p) as u8),
++        TypeId::F64 => Value::F64(number(p)),
++        TypeId::F32 => Value::F32(number(p) as f32),
++        TypeId::Bool => Value::Bool(p.word() == "true"),
++        TypeId::Enum(_) => Value::EnumVal(number(p) as i64),
++        TypeId::String => Value::Str(Gc::new(mc, string_of(p).into())),
++        TypeId::CName => Value::DynStr(StringType::Name, Gc::new(mc, string_of(p).into())),
++        TypeId::TweakDbId => Value::DynStr(StringType::TweakDbId, Gc::new(mc, string_of(p).into())),
++        TypeId::ResRef => Value::DynStr(StringType::Resource, Gc::new(mc, string_of(p).into())),
++        TypeId::ScriptRef(inner) => value(p, inner, meta, mc, root),
++        TypeId::Ref(_) | TypeId::WRef(_) | TypeId::Variant => object(p, meta, mc, root),
++        TypeId::Array(inner) | TypeId::StaticArray(inner, _) => {
++            let mut items = vec![];
++            if p.eat(b'[') {
++                while p.peek().is_some_and(|c| c != b']') {
++                    items.push(value(p, inner, meta, mc, root));
++                    p.eat(b',');
++                }
++                p.eat(b']');
++            }
++            Value::Array(Gc::new(mc, RefLock::new(items)))
++        }
++        TypeId::Struct(class_idx) => {
++            let default = typ.default_value(mc, meta);
++            let Value::BoxedStruct(fields) = &default else { return default };
++            if p.eat(b'{') {
++                let class = meta.pool().class(*class_idx).unwrap();
++                let names: Vec<(String, PoolIndex<Field>)> = class
++                    .fields
++                    .iter()
++                    .map(|f| (meta.pool().def_name(*f).unwrap().to_string(), *f))
++                    .collect();
++                while p.peek().is_some_and(|c| c != b'}') {
++                    let name = p.word();
++                    p.eat(b':');
++                    match names.iter().find(|(n, _)| *n == name) {
++                        Some((_, field_idx)) => {
++                            let field = meta.pool().field(*field_idx).unwrap();
++                            let ftype = meta.get_type(field.type_).unwrap().clone();
++                            let v = value(p, &ftype, meta, mc, root);
++                            fields.borrow_mut(mc).put(*field_idx, v);
++                        }
++                        None => p.skip_value(),
++                    }
++                    p.eat(b',');
++                }
++                p.eat(b'}');
++            }
++            default
++        }
++        TypeId::NodeRef | TypeId::CRUID => Value::U64(p.word().parse::<u64>().unwrap_or(0)),
++    }
++}
++
++// @Class#id: one object per id for the whole trace; null for 0 or "null".
++fn object<'gc>(p: &mut Parser<'_>, meta: &mut Metadata<'_>, mc: &Mutation<'gc>, root: &VMRoot<'gc>) -> Value<'gc> {
++    if !p.eat(b'@') {
++        p.word();
++        return Value::Obj(Obj::Null);
++    }
++    let word = p.word();
++    let (class, id) = word.split_once('#').unwrap_or((word.as_str(), "0"));
++    if id == "0" {
++        return Value::Obj(Obj::Null);
++    }
++    let key = format!("golden#{id}");
++    let kept = root.world().get(&key);
++    if let Value::Obj(obj @ Obj::Instance(_)) = kept {
++        return Value::Obj(obj);
++    }
++    let Some(class_idx) = meta.get_class(class) else {
++        return Value::Obj(Obj::Null);
++    };
++    let inst = Instance::new(class_idx, meta, mc);
++    let obj = Obj::Instance(Gc::new(mc, RefLock::new(inst)));
++    root.world_mut(mc).set(&key, Value::Obj(obj.clone()));
++    Value::Obj(obj)
++}
++
++/// The function an entry names ("Class.Method" with `params` parameters).
++pub fn find_entry(meta: &Metadata<'_>, name: &str, params: usize) -> Option<PoolIndex<Function>> {
++    let (class, method) = name.split_once('.')?;
++    let class_idx = meta.get_class(class)?;
++    let pool = meta.pool();
++    let mut current = class_idx;
++    while !current.is_undefined() {
++        let class = pool.class(current).ok()?;
++        for idx in &class.functions {
++            let fname = pool.def_name(*idx).ok()?;
++            if fname.split(';').next() == Some(method) && pool.function(*idx).ok()?.parameters.len() == params {
++                return Some(*idx);
++            }
++        }
++        current = class.base;
++    }
++    None
++}
 diff --git a/vm/src/interop.rs b/vm/src/interop.rs
 index a0ff5dd..c91d54d 100644
 --- a/vm/src/interop.rs
@@ -2580,7 +3021,7 @@ index a0ff5dd..c91d54d 100644
  macro_rules! args {
      ( $( $exprs:expr ),* ) => {
 diff --git a/vm/src/lib.rs b/vm/src/lib.rs
-index de290ec..6484710 100644
+index de290ec..cbbf8cf 100644
 --- a/vm/src/lib.rs
 +++ b/vm/src/lib.rs
 @@ -1,6 +1,5 @@
@@ -2590,11 +3031,12 @@ index de290ec..6484710 100644
  
  use error::{RuntimeError, RuntimeResult};
  use gc_arena::lock::{GcRefLock, RefLock};
-@@ -17,15 +16,26 @@ use crate::value::{Instance, Obj, StringType};
+@@ -17,15 +16,29 @@ use crate::value::{Instance, Obj, StringType};
  
  mod array;
  pub mod error;
 -mod index_map;
++pub mod golden;
 +pub mod index_map;
  pub mod interop;
  pub mod metadata;
@@ -2615,10 +3057,12 @@ index de290ec..6484710 100644
 +    depth: usize,
 +    // The script functions running, innermost last.
 +    calls: Vec<PoolIndex<Function>>,
++    // Golden replay (golden.rs): boundary calls answered from a trace.
++    golden: Option<golden::Golden>,
  }
  
  impl<'pool> VM<'pool> {
-@@ -35,8 +45,18 @@ impl<'pool> VM<'pool> {
+@@ -35,8 +48,148 @@ impl<'pool> VM<'pool> {
              frames: GcRefLock::new(mc, RefLock::default()),
              stack: GcRefLock::new(mc, RefLock::default()),
              contexts: GcRefLock::new(mc, RefLock::default()),
@@ -2634,11 +3078,141 @@ index de290ec..6484710 100644
 +            trace: std::env::var_os("VM_TRACE").is_some(),
 +            depth: 0,
 +            calls: vec![],
++            golden: None,
 +        }
++    }
++
++    /// Golden replay on (golden.rs): the boundary calls our functions make
++    /// are answered from `golden.answers` and logged.
++    pub fn set_golden(&mut self, golden: Option<golden::Golden>) {
++        self.golden = golden;
++    }
++
++    pub fn golden_mut(&mut self) -> Option<&mut golden::Golden> {
++        self.golden.as_mut()
++    }
++
++    /// An entry of a trace: `name` ("Class.Method") called with these
++    /// arguments (text values), on the one object of its class the replay
++    /// keeps (static: none). False: no such function.
++    pub fn call_entry(&mut self, name: &str, args: &[String]) -> RuntimeResult<bool> {
++        let Some(idx) = golden::find_entry(&self.metadata, name, args.len()) else {
++            return Ok(false);
++        };
++        let pool = self.metadata.pool();
++        let function = pool.function(idx).unwrap();
++        let types: Vec<metadata::TypeId> = function
++            .parameters
++            .iter()
++            .map(|p| self.metadata.get_type(pool.parameter(*p).unwrap().type_).unwrap().clone())
++            .collect();
++        let returns = function.return_type.is_some();
++        let class = name.split_once('.').map(|(c, _)| c.to_owned()).unwrap_or_default();
++        let is_static = function.flags.is_static();
++        let meta = &mut self.metadata;
++        self.arena.mutate(|mc, root| {
++            for (text, typ) in args.iter().zip(types.iter()) {
++                let v = golden::parse(text, typ, meta, mc, root);
++                root.push(v, mc);
++            }
++            let this = if is_static {
++                Obj::Null
++            } else {
++                let key = format!("golden-this#{class}");
++                let kept = root.world().get(&key);
++                match kept {
++                    Value::Obj(obj @ Obj::Instance(_)) => obj,
++                    _ => match meta.get_class(&class) {
++                        Some(class_idx) => {
++                            let obj = Obj::Instance(Gc::new(mc, RefLock::new(Instance::new(class_idx, meta, mc))));
++                            root.world_mut(mc).set(&key, Value::Obj(obj.clone()));
++                            obj
++                        }
++                        None => Obj::Null,
++                    },
++                }
++            };
++            root.this.borrow_mut(mc).push(this);
++        });
++        let params = &self.metadata.pool().function(idx).unwrap().parameters;
++        let res = self.call_with_params(idx, params);
++        self.arena.mutate(|mc, root| {
++            root.this.borrow_mut(mc).pop();
++            if returns && res.is_ok() {
++                root.pop(mc);
++            }
++        });
++        res.map(|()| true)
++    }
++
++    // A call our function makes across the boundary (golden.rs): to the
++    // game's (not its value types', not a computing global) or to a native.
++    fn golden_boundary(&self, idx: PoolIndex<Function>) -> bool {
++        let pool = self.metadata.pool();
++        let Some(caller) = self.calls.last() else { return false };
++        if !golden::class_of(pool, *caller).is_some_and(|c| golden::ours(&c)) {
++            return false;
++        }
++        let native = pool.function(idx).map(|f| f.flags.is_native()).unwrap_or(false);
++        match golden::class_of(pool, idx) {
++            None => golden::world_global(&golden::qualified(pool, idx)),
++            Some(class) if golden::ours(&class) => native,
++            Some(class) => !golden::pure_class(&class),
++        }
++    }
++
++    fn golden_answer(&mut self, idx: PoolIndex<Function>, params: &[PoolIndex<Parameter>]) -> RuntimeResult<()> {
++        let pool = self.metadata.pool();
++        let name = golden::qualified(pool, idx);
++        let ret = pool
++            .function(idx)
++            .unwrap()
++            .return_type
++            .and_then(|t| self.metadata.get_type(t).cloned());
++        let golden = self.golden.as_mut().unwrap();
++        let answer = golden.answers.get_mut(&name).and_then(|q| q.pop_front());
++        if answer.is_some() {
++            golden.answered += 1;
++        } else {
++            golden.unanswered += 1;
++        }
++        let meta = &mut self.metadata;
++        let line = self.arena.mutate(|mc, root| {
++            let mut args = Vec::with_capacity(params.len());
++            for _ in params {
++                args.push(root.pop(mc).unwrap());
++            }
++            args.reverse();
++            let pool = meta.pool();
++            let this = match root.this() {
++                Obj::Null => String::new(),
++                obj => format!("{}.", golden::render(&Value::Obj(obj), pool, 0)),
++            };
++            let shown: Vec<String> = args.iter().map(|a| golden::render(a, pool, 0)).collect();
++            let line = format!(
++                "{this}{name}({}){}",
++                shown.join(", "),
++                match (&ret, &answer) {
++                    (None, _) => String::new(),
++                    (Some(_), Some(text)) => format!(" -> {text}"),
++                    (Some(_), None) => " -> (unanswered)".to_owned(),
++                }
++            );
++            if let Some(typ) = &ret {
++                let v = match &answer {
++                    Some(text) => golden::parse(text, typ, meta, mc, root),
++                    None => typ.default_value(mc, meta),
++                };
++                root.push(v, mc);
++            }
++            line
++        });
++        self.golden.as_mut().unwrap().log.push(line);
++        Ok(())
      }
  
      pub fn metadata(&self) -> &Metadata<'pool> {
-@@ -104,12 +124,29 @@ impl<'pool> VM<'pool> {
+@@ -104,12 +257,29 @@ impl<'pool> VM<'pool> {
          self.exec_with(frame, false)
      }
  
@@ -2668,7 +3242,7 @@ index de290ec..6484710 100644
          match instr {
              Instr::Nop => {}
              Instr::Null => {
-@@ -173,69 +210,86 @@ impl<'pool> VM<'pool> {
+@@ -173,69 +343,86 @@ impl<'pool> VM<'pool> {
              Instr::FalseConst => {
                  self.push(|_| Value::Bool(false));
              }
@@ -2779,7 +3353,7 @@ index de290ec..6484710 100644
  
                      let equal = self.pop(|val, _| *val.unpinned().as_bool().unwrap());
                      if equal {
-@@ -259,7 +313,11 @@ impl<'pool> VM<'pool> {
+@@ -259,7 +446,11 @@ impl<'pool> VM<'pool> {
                      frame.seek(offset.absolute(location.unwrap()));
                  }
              }
@@ -2792,7 +3366,7 @@ index de290ec..6484710 100644
              Instr::Conditional(when_false, exit) => {
                  self.exec(frame)?;
                  let cond: bool = self.pop(|val, _| *val.unpinned().as_bool().unwrap());
-@@ -274,28 +332,67 @@ impl<'pool> VM<'pool> {
+@@ -274,28 +465,67 @@ impl<'pool> VM<'pool> {
                      self.exec(frame)?;
                  }
                  let class = self.metadata.pool().class(class_idx).unwrap();
@@ -2871,7 +3445,7 @@ index de290ec..6484710 100644
              }
              Instr::ParamEnd => {}
              Instr::Return => {
-@@ -307,29 +404,53 @@ impl<'pool> VM<'pool> {
+@@ -307,29 +537,53 @@ impl<'pool> VM<'pool> {
              }
              Instr::Context(_) => {
                  self.exec(frame)?;
@@ -2933,7 +3507,7 @@ index de290ec..6484710 100644
              Instr::New(class) => {
                  let meta = &mut self.metadata;
                  self.arena.mutate(|mc, root| {
-@@ -338,20 +459,22 @@ impl<'pool> VM<'pool> {
+@@ -338,20 +592,22 @@ impl<'pool> VM<'pool> {
                  });
                  self.check_gc();
              }
@@ -2962,7 +3536,7 @@ index de290ec..6484710 100644
              }
              Instr::ArrayFindFirst(_) => {
                  array::find_first(self, frame)?;
-@@ -392,8 +515,8 @@ impl<'pool> VM<'pool> {
+@@ -392,8 +648,8 @@ impl<'pool> VM<'pool> {
              Instr::ArrayRemoveFast(_) => {
                  array::remove(self, frame)?;
              }
@@ -2973,7 +3547,7 @@ index de290ec..6484710 100644
              }
              Instr::ArrayErase(_) => {
                  array::erase(self, frame)?;
-@@ -405,41 +528,75 @@ impl<'pool> VM<'pool> {
+@@ -405,41 +661,75 @@ impl<'pool> VM<'pool> {
                  array::last(self, frame)?;
              }
              Instr::ArrayElement(_) => {
@@ -3068,7 +3642,7 @@ index de290ec..6484710 100644
              }
              Instr::DynamicCast(expected, _) => {
                  self.exec(frame)?;
-@@ -449,23 +606,36 @@ impl<'pool> VM<'pool> {
+@@ -449,23 +739,36 @@ impl<'pool> VM<'pool> {
                      let mut stack = root.stack.borrow_mut(mc);
                      let val = stack.pop().unwrap();
                      let val = val.unpinned();
@@ -3119,7 +3693,7 @@ index de290ec..6484710 100644
                  self.exec(frame)?;
                  let pool = self.metadata.pool();
                  self.unop(|val, mc| Value::Str(Gc::new(mc, val.to_string(pool).into_boxed_str())));
-@@ -479,9 +649,8 @@ impl<'pool> VM<'pool> {
+@@ -479,9 +782,8 @@ impl<'pool> VM<'pool> {
                  self.unop(|val, _| if val.has_type(&typ) { val } else { Value::Obj(Obj::Null) });
              }
              Instr::VariantIsDefined => {
@@ -3130,7 +3704,7 @@ index de290ec..6484710 100644
              }
              Instr::VariantIsRef => {
                  self.exec(frame)?;
-@@ -491,14 +660,23 @@ impl<'pool> VM<'pool> {
+@@ -491,14 +793,23 @@ impl<'pool> VM<'pool> {
                  self.exec(frame)?;
                  self.unop(|val, _| Value::Bool(matches!(val, Value::Array(_))));
              }
@@ -3158,7 +3732,7 @@ index de290ec..6484710 100644
              }
              Instr::Deref(_) => {
                  self.exec(frame)?;
-@@ -541,35 +719,109 @@ impl<'pool> VM<'pool> {
+@@ -541,35 +852,112 @@ impl<'pool> VM<'pool> {
              for arg in args {
                  root.push(arg, mc);
              }
@@ -3259,6 +3833,9 @@ index de290ec..6484710 100644
  
      fn call_with_params(&mut self, idx: PoolIndex<Function>, params: &[PoolIndex<Parameter>]) -> RuntimeResult<()> {
          let function = self.metadata.pool().function(idx).unwrap();
++        if self.golden.is_some() && self.golden_boundary(idx) {
++            return self.golden_answer(idx, params);
++        }
  
          if function.flags.is_native() {
 +            if !self.metadata.has_native(idx) {
@@ -3277,7 +3854,7 @@ index de290ec..6484710 100644
  
          let meta = &self.metadata;
          self.arena.mutate(|mc, root| {
-@@ -592,14 +844,48 @@ impl<'pool> VM<'pool> {
+@@ -592,14 +980,48 @@ impl<'pool> VM<'pool> {
          let offsets = self.metadata.get_code_offsets(idx).unwrap();
  
          let mut frame = Frame::new(function, offsets, sp);
@@ -3328,7 +3905,7 @@ index de290ec..6484710 100644
              return Err(RuntimeError::UndefinedNative(name));
          };
          let pool = self.metadata.pool();
-@@ -633,35 +919,46 @@ impl<'pool> VM<'pool> {
+@@ -633,35 +1055,46 @@ impl<'pool> VM<'pool> {
          }
      }
  
@@ -3385,7 +3962,7 @@ index de290ec..6484710 100644
                      Ok(())
                  })?;
              }
-@@ -670,34 +967,44 @@ impl<'pool> VM<'pool> {
+@@ -670,34 +1103,44 @@ impl<'pool> VM<'pool> {
                  self.exec(frame)?;
  
                  self.arena.mutate(|mc, root| {
@@ -3445,7 +4022,7 @@ index de290ec..6484710 100644
              }
              Instr::Context(_) => {
                  self.exec(frame)?;
-@@ -707,16 +1014,19 @@ impl<'pool> VM<'pool> {
+@@ -707,16 +1150,19 @@ impl<'pool> VM<'pool> {
                          self.exec(frame)?;
  
                          self.arena.mutate(|mc, root| {
@@ -3469,7 +4046,7 @@ index de290ec..6484710 100644
                              Ok(())
                          })?;
                      }
-@@ -798,20 +1108,40 @@ enum Action {
+@@ -798,20 +1244,40 @@ enum Action {
  pub struct VMRoot<'gc> {
      frames: GcRefLock<'gc, Vec<IndexMap<Value<'gc>>>>,
      stack: GcRefLock<'gc, Vec<Value<'gc>>>,
@@ -4142,7 +4719,7 @@ index 28913f4..1c1702e 100644
  }
 diff --git a/vm/src/things.rs b/vm/src/things.rs
 new file mode 100644
-index 0000000..a204e37
+index 0000000..6af0466
 --- /dev/null
 +++ b/vm/src/things.rs
 @@ -0,0 +1,554 @@
@@ -5473,7 +6050,7 @@ index 0000000..d2e3047
 +}
 diff --git a/vm/src/world.rs b/vm/src/world.rs
 new file mode 100644
-index 0000000..d3e87f3
+index 0000000..be6932a
 --- /dev/null
 +++ b/vm/src/world.rs
 @@ -0,0 +1,600 @@

@@ -576,6 +576,8 @@ peer() {
     [ -n "$address" ] || address=$(remote "ip -4 -o route get 1.1.1.1" | awk '{ for (i = 1; i < NF; i++) if ($i == "src") print $(i + 1) }')
     args=(join "$address:$port" --mode front --body female)
   fi
+  # Golden traces (tools/scenario.sh with TANDEM_GOLDEN=1): its endpoint's.
+  [ -z "${TANDEM_GOLDEN_TRACE:-}" ] || args+=(--trace "$TANDEM_GOLDEN_TRACE")
   mkdir -p "$cache"
   nohup build/linux/peer/tandem-peer "${args[@]}" >"$cache/peer.log" 2>&1 &
   echo "mock player: ${args[*]} ($cache/peer.log)"
@@ -647,6 +649,28 @@ fetch_recordings() {
   done <<<"$list"
   scp -q "$host:$from/index.jsonl" recordings/auto/index.jsonl 2>/dev/null || true
   echo "recordings/auto: $copied segment(s) copied, $(find recordings/auto -maxdepth 1 -name '*.ts*' -o -name '*.tplay' | wc -l) here"
+}
+
+# Golden traces (tandem.ini golden = on: plugin/src/net_thread.cpp,
+# recordings/golden/): `golden-list` names those there; `fetch-golden DIR
+# [LIST-FILE]` copies to DIR those not named in LIST-FILE (an earlier
+# golden-list's output), and the newest session's trace whatever it is (a
+# session that began before: its replay starts at its start).
+golden_list() {
+  remote "cd '$dir/red4ext/plugins/tandem/recordings/golden' 2>/dev/null && ls -1 | sort" || true
+}
+fetch_golden() {
+  local to=${1:?a folder} before=${2:-} name copied=0
+  local from="$dir/red4ext/plugins/tandem/recordings/golden" list newest
+  mkdir -p "$to"
+  list=$(golden_list)
+  newest=$(grep '\.ttrace$' <<<"$list" | tail -1 || true)
+  while IFS= read -r name; do
+    [ -n "$name" ] || continue
+    if [ "$name" != "$newest" ] && [ -n "$before" ] && grep -qxF "$name" "$before"; then continue; fi
+    scp -q "$host:$from/$name" "$to/game-$name" && copied=$((copied + 1))
+  done <<<"$list"
+  echo "golden: $copied file(s) from the game to $to"
 }
 
 # The observer's files (plugin/src/observer.hpp): every session-*.tsv,
@@ -941,6 +965,9 @@ ensure() {
   local role_name=$1 want started now
   shift
   ini_extra="$*"
+  # Golden traces (TANDEM_GOLDEN=1, docs/architecture/recordings.md): a key
+  # of its own, so the game restarts into it and out of it.
+  [ "${TANDEM_GOLDEN:-0}" = 0 ] || ini_extra="${ini_extra:+$ini_extra }golden=on"
   # The role and its extra keys, as one word.
   want="$role_name${ini_extra:+,${ini_extra// /,}}"
   now=$(stamp)
@@ -1108,6 +1135,11 @@ fetch-recordings)
   fetch_recordings "$@"
   ;;
 fetch-observer) fetch_observer ;;
+golden-list) golden_list ;;
+fetch-golden)
+  shift
+  fetch_golden "$@"
+  ;;
 peer)
   shift
   peer "$@"

@@ -87,9 +87,11 @@ scenarios, 255 passed in game, 250 in the regression set (26 marked after the in
   simulated games: a pass on another core counts when CI passed on this
   commit, `gh run list`, and `core/` has no change not committed) and the
   mock player (`peer/`: the instrument, not the game). The regression group
-  skips a scenario whose last pass has today's fingerprint; `--no-skip`
-  runs it anyway, and so does a run with no full one (an `@full` line in
-  the passes file) in `SWEEP_FULL_DAYS` (7) days. A DLL deployed as is
+  skips a scenario whose last pass has today's fingerprint, and one a
+  golden pass proves on this tree (testing.md, "Replay-proven": only core
+  or scripts changed and its traces replay the same); `--no-skip` runs it
+  anyway, and so does a run with no full one (an `@full` line in the
+  passes file) in `SWEEP_FULL_DAYS` (7) days. A DLL deployed as is
   (`TANDEM_PREBUILT=1`) is taken to be this tree's.
 - **Where the time went** (the sweeps of 2026-11-22 and 11-28/29, 215 of
   the 224 timed, 232 min): game starts, 86 s each (the median gap between

@@ -221,6 +221,9 @@ trace-replay FILE…`, exit 1 when not clean): every trace of a session
   hand-over an Update late (2 ms) at 16 s: a reading still unaccounted for.
   A call's readings are kept too (`Clock` entries, handed out across a call
   inside it).
+- **The engine side** (what the engine answered our scripts, `.tbound`,
+  re-run in the redscript VM) and the sweep's skip: testing.md,
+  "Replay-proven".
 
 ## The recorder: play recorded as it happens
 

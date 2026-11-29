@@ -13,7 +13,9 @@
 #                                        TANDEM_PARTNER (c) side by side, then
 #                                        the two games' ones on both; those
 #                                        whose inputs did not change since
-#                                        their last pass are skipped
+#                                        their last pass are skipped, and
+#                                        those a golden pass proves
+#                                        (replay-proven, below)
 #   tools/sweep.sh --list [NAME...]      the order, with each one's group
 #
 #   --no-skip      regression: run those that passed on the same inputs too
@@ -46,6 +48,11 @@
 # another core when CI passed on this commit (gh) and core has no change
 # not committed. An "@full" line notes each regression run that skipped
 # nothing; with none in SWEEP_FULL_DAYS (7) days, it skips nothing.
+# Replay-proven (tools/golden.py proven; docs/architecture/testing.md,
+# "Replay-proven"): one whose last golden pass (TANDEM_GOLDEN=1) replays
+# clean on this tree, its only changed inputs being core or scripts the VM
+# re-runs, is skipped too and listed in replay-proven.txt (SWEEP_REPLAY=0:
+# not asked).
 # After a failure, a game that crashed (REDGraph's "[crash] thread" in the
 # newest red4ext/logs/redgraph-*.log, or CrashReporter.exe) or hangs (the
 # newest tandem log does not grow for 20 s after a `coop status` while the
@@ -233,15 +240,29 @@ elif [ -n "$regression" ]; then
     grep -q '^# regression' "$f" && regression_names+=("$(basename "$f" .sh)")
   done
   [ -n "$list" ] || load_prints "${regression_names[@]}"
-  skipped=0
+  skipped=0 candidates=()
   for name in "${regression_names[@]}"; do
     if [ -z "$no_skip" ] && [ -z "$list" ] && passed_here "$name"; then
       skipped=$((skipped + 1))
       continue
     fi
+    candidates+=("$name")
+  done
+  # Those a golden pass proves on this tree (asked once, for all of them).
+  declare -A replay_proven=()
+  if [ -z "$no_skip" ] && [ -z "$list" ] && [ "${SWEEP_REPLAY:-1}" != 0 ] && [ ${#candidates[@]} -gt 0 ]; then
+    while IFS=$'\t' read -r n verdict why; do
+      [ "$verdict" = yes ] && replay_proven[$n]=$why
+    done < <(python3 tools/golden.py proven "${candidates[@]}" 2>/dev/null || true)
+  fi
+  for name in "${candidates[@]}"; do
+    if [ -n "${replay_proven[$name]:-}" ]; then
+      echo "== $name: replay-proven (${replay_proven[$name]})"
+      continue
+    fi
     names+=("$name")
   done
-  echo "== regression: ${#names[@]} scenarios, $skipped skipped (passed on these inputs: tools/scenario-inputs.py --why NAME; --no-skip runs them)"
+  echo "== regression: ${#names[@]} scenarios, $skipped skipped (passed on these inputs: tools/scenario-inputs.py --why NAME; --no-skip runs them), ${#replay_proven[@]} replay-proven (tools/golden.py proven NAME)"
   [ ${#names[@]} -gt 0 ] || exit 0
 elif [ ${#names[@]} -eq 0 ]; then
   for f in tools/scenarios/*.sh; do
@@ -360,6 +381,9 @@ fi
 out=${out:-.cache/sweeps/$(date +%Y%m%d-%H%M%S)}
 mkdir -p "$out"
 results=$out/results.txt
+if [ -n "$regression" ] && [ ${#replay_proven[@]} -gt 0 ]; then
+  for name in "${!replay_proven[@]}"; do printf '%s\t%s\n' "$name" "${replay_proven[$name]}"; done | sort >"$out/replay-proven.txt"
+fi
 : >"$results"
 
 # After a failure: "crash LINE", "hang", "ok" or "down" (no game).
