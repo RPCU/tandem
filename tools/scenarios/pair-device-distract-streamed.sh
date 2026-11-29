@@ -26,11 +26,13 @@ cmd device hack distract "$device"
 expect "devices: $device [A-Za-z]+ hacked by our V \\(distraction, [0-9.]+ s\\): told" 10
 # Back while it glitches (it lasts its length from our hack's start).
 pat "$(awk -v x="$x" 'BEGIN { print x + 4.0 }') $y $z"
+# Its copy streams in first (the partner's world was still paused behind
+# the teleport's loading screen when its state was asked, 2026-11-29).
+expect_partner "devices: $device [A-Za-z]+ came into our world (glitching: its look again|as the session's: [a-z]+, [a-z+]*glitching)" 20
 query ours device "$device" state
 expect_value "$ours" '~' 'glitching'
 pquery theirs device "$device" state
 expect_value "$theirs" '~' 'glitching'
-expect_partner "devices: $device [A-Za-z]+ came into our world (glitching: its look again|as the session's: [a-z]+, [a-z+]*glitching)" 10
 expect_partner "devices: $device [A-Za-z]+ marked: hacked by player [0-9]+" 10
 shotpair pair-device-distract-streamed
 # Ended on ours: the partner's ends with our word.
