@@ -439,6 +439,42 @@ public class TandemVmTestBossProxy {
   }
 }
 
+// The NPCs' proxies as Killed reads them.
+public class VmNpcs extends TandemNpcs {
+  public let vmProxy: EntityID;
+
+  public func ProxyEntity(npc: Uint32) -> EntityID {
+    return this.vmProxy;
+  }
+}
+
+// A proxy's owner says its boss's scripted kill takes our V: our V goes
+// where its owner's target went, facing as it faced.
+public class TandemVmTestBossKill {
+  public static func TestScriptedKillMovesOurV() -> Void {
+    VmScene.Reset();
+    let player = VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let bosses = VmBosses.Bosses();
+    let npcs = new VmNpcs();
+    let event: TandemFightEvent;
+    event.kind = 17;
+    event.npc = 21u;
+    event.x = 10.0;
+    event.y = 20.0;
+    event.z = 1.5;
+    bosses.Killed(event, npcs);
+    TandemVmEqualStr(TandemVmGetStr("log"), "bosses: npc 21's scripted kill of our V dropped (no proxy of it here)", "no proxy: dropped");
+    TandemVmAssert(player.GetWorldPosition().X == 0.0, "not moved");
+
+    npcs.vmProxy = EntityID.FromHash(3100ul);
+    bosses.Killed(event, npcs);
+    let at = player.GetWorldPosition();
+    TandemVmAssert(at.X == 10.0 && at.Y == 20.0 && at.Z == 1.5, "our V where its owner's target went");
+    TandemVmAssert(FromVariant<Int32>(TandemVmNative(player, "teleports")) == 1, "one teleport");
+    TandemVmEqualStr(TandemVmGetStr("log"), "bosses: npc 21's scripted kill sends our V to 10 20 1.5, as its owner's game did its puppet", "said");
+  }
+}
+
 // Both: Sample asks BarWanted for each boss near our V and queues the game's
 // BossCombatNotifier on our V when the answer changes; Hurt and
 // NearestFighting count the hits our V took near a boss.

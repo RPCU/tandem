@@ -39,6 +39,37 @@ public abstract class VmStubsSession {
     return EntityID.ToDebugString(entity);
   }
 
+  // Where another player's V is (VmSession.At), W 0 while unknown.
+  public static func TandemNative_RemotePosition(player: Uint32) -> Vector4 {
+    let session = TandemVmGet("session") as VmSession;
+    let i = IsDefined(session) ? ArrayFindFirst(session.atPlayers, player) : -1;
+    return i >= 0 ? session.atPositions[i] : new Vector4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  // TandemVmSetInt("life:PLAYER", N).
+  public static func TandemNative_RemoteLife(player: Uint32) -> Int32 {
+    return TandemVmGetInt(s"life:\(player)");
+  }
+
+  // TandemVmSetInt("puppet:NPC", PLAYER): the player an NPC is the puppet of.
+  public static func TandemNative_NpcPuppetId(npc: Uint32) -> Uint32 {
+    return Cast<Uint32>(TandemVmGetInt(s"puppet:\(npc)"));
+  }
+
+  public static func TandemNative_HoldPuppet(player: Uint32, hold: Bool) -> Void {
+    TandemVmSetStr("hold", s"\(player) \(hold)");
+  }
+
+  public static func TandemNative_SessionStatus() -> TandemStatus {
+    let status: TandemStatus;
+    return status;
+  }
+
+  public static func TandemStreaming_TakeStreamed(kind: Int32) -> array<TandemStreamed> {
+    let none: array<TandemStreamed>;
+    return none;
+  }
+
   public static func TandemNative_RemoteSeatVehicle(player: Uint32) -> TweakDBID {
     return TDBID.None();
   }
@@ -79,6 +110,20 @@ public class VmSession {
   public let players: array<TandemPlayer>;
   public let points: array<TandemStreamedPoint>;
   public let kinds: array<Int32>;
+  public let atPlayers: array<Uint32>;
+  public let atPositions: array<Vector4>;
+
+  // Another player's V's place (TandemNative.RemotePosition).
+  public static func At(player: Uint32, position: Vector4) -> Void {
+    let session = VmSession.Get();
+    let i = ArrayFindFirst(session.atPlayers, player);
+    if i >= 0 {
+      session.atPositions[i] = position;
+      return;
+    }
+    ArrayPush(session.atPlayers, player);
+    ArrayPush(session.atPositions, position);
+  }
 
   public static func Get() -> ref<VmSession> {
     let session = TandemVmGet("session") as VmSession;

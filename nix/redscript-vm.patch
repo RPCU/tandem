@@ -1798,10 +1798,10 @@ index 7d0abb3..859425b 100644
  }
 diff --git a/shell/src/stubs.rs b/shell/src/stubs.rs
 new file mode 100644
-index 0000000..8f0da43
+index 0000000..df4c927
 --- /dev/null
 +++ b/shell/src/stubs.rs
-@@ -0,0 +1,131 @@
+@@ -0,0 +1,180 @@
 +// Natives the tests and tandem's code need, stubbed in Rust.
 +use std::cell::RefCell;
 +use std::collections::HashMap;
@@ -1921,6 +1921,55 @@ index 0000000..8f0da43
 +                .map_or(0, |id| x.id_hash(&id));
 +            st.world_mut(mc).remove(hash);
 +            None
++        }),
++    );
++    // TandemVmSetTime(seconds: Float): what GetEngineTime/GetSimTime answer.
++    meta.register_raw_native(
++        "TandemVmSetTime",
++        raw(|mc, st, _| {
++            let seconds = f64::from(as_f32(&st.pop(mc).unwrap()));
++            st.world_mut(mc).set("time", Value::F64(seconds));
++            None
++        }),
++    );
++    // TandemVmTag(entity: ref<Entity>, tag: CName): DynamicEntitySystem's tags.
++    meta.register_raw_native(
++        "TandemVmTag",
++        raw(|mc, st, _| {
++            let a = args(st, mc, 2);
++            if let Some(inst) = a[0].unpinned().as_obj().and_then(|o| o.as_instance().cloned()) {
++                let mut inst = inst.borrow_mut(mc);
++                let tag = a[1].unpinned().clone();
++                match inst.native("tags") {
++                    Some(Value::Array(arr)) => arr.borrow_mut(mc).push(tag),
++                    _ => inst.set_native("tags", Value::Array(Gc::new(mc, RefLock::new(vec![tag])))),
++                }
++            }
++            None
++        }),
++    );
++    // TandemVmSetNative(obj: ref<IScriptable>, key: String, value: Variant):
++    // what an object's natives answer ("record", "item", "name", "workspot"…).
++    meta.register_raw_native(
++        "TandemVmSetNative",
++        raw(|mc, st, pool| {
++            let a = args(st, mc, 3);
++            let key = a[1].text(pool).unwrap_or_default();
++            if let Some(inst) = a[0].unpinned().as_obj().and_then(|o| o.as_instance().cloned()) {
++                inst.borrow_mut(mc).set_native(&key, a[2].deep_copy(mc));
++            }
++            None
++        }),
++    );
++    // TandemVmNative(obj, key) -> Variant: an object's native value (a count:
++    // "teleports").
++    meta.register_raw_native(
++        "TandemVmNative",
++        raw(|mc, st, pool| {
++            let a = args(st, mc, 2);
++            let key = a[1].text(pool).unwrap_or_default();
++            let val = a[0].unpinned().as_obj().and_then(|o| o.as_instance().and_then(|i| i.borrow().native(&key)));
++            Some(val.unwrap_or(Value::Obj(Obj::Null)))
 +        }),
 +    );
 +    // TandemVmQueued(entity: ref<Entity>) -> array<ref<Event>>: what Entity.QueueEvent got.
@@ -4842,10 +4891,10 @@ index 0000000..d2e3047
 +}
 diff --git a/vm/src/world.rs b/vm/src/world.rs
 new file mode 100644
-index 0000000..3bf72af
+index 0000000..5898c7c
 --- /dev/null
 +++ b/vm/src/world.rs
-@@ -0,0 +1,358 @@
+@@ -0,0 +1,568 @@
 +// A small fake world for tests: entities by EntityID (what FindEntityByID
 +// finds), objects by name (the player, systems, TweakDB records), and the
 +// game's natives that read them. The scene is built from script (the tests'
@@ -4866,7 +4915,7 @@ index 0000000..3bf72af
 +use redscript::bundle::{ConstantPool, PoolIndex};
 +use redscript::definition::{AnyDefinition, Class, Type};
 +
-+use crate::interop::{Name, VMFunction};
++use crate::interop::{IntoVM, Name, VMFunction};
 +use crate::metadata::{Metadata, TypeId};
 +use crate::value::{Obj, Value};
 +use crate::values::{args, as_f32, as_u64, Layout};
@@ -4942,6 +4991,7 @@ index 0000000..3bf72af
 +    pub v4: Layout,
 +    pub q: Layout,
 +    pub game: Layout,
++    pub euler: Layout,
 +}
 +
 +impl Layouts {
@@ -4951,6 +5001,7 @@ index 0000000..3bf72af
 +            v4: Layout::of(meta, "Vector4"),
 +            q: Layout::of(meta, "Quaternion"),
 +            game: Layout::of(meta, "GameInstance"),
++            euler: Layout::of(meta, "EulerAngles"),
 +        }
 +    }
 +
@@ -5084,6 +5135,214 @@ index 0000000..3bf72af
 +        let name = st.pop(mc).unwrap().text(pool).unwrap_or_default();
 +        Some(Value::Bool(class_name(pool, &st.this()).is_some_and(|n| n == name)))
 +    }));
++
++    // Codeware's DynamicEntitySystem over the scene's entities: tags from
++    // what the scene gave ("tags", TandemVmTag).
++    let x = l.clone();
++    meta.register_raw_native("DynamicEntitySystem.GetEntity", raw(move |mc, st, _| {
++        let id = st.pop(mc).unwrap();
++        Some(Value::Obj(st.world().find(x.id_hash(&id))))
++    }));
++    for name in ["DynamicEntitySystem.IsManaged", "DynamicEntitySystem.IsSpawned"] {
++        let x = l.clone();
++        meta.register_raw_native(name, raw(move |mc, st, _| {
++            let id = st.pop(mc).unwrap();
++            Some(Value::Bool(!st.world().find(x.id_hash(&id)).is_null()))
++        }));
++    }
++    let tagged = |st: &VMRoot<'_>, pool: &ConstantPool, tag: &str| -> Vec<usize> {
++        let world = st.world();
++        world
++            .entities
++            .iter()
++            .enumerate()
++            .filter(|(_, (_, o))| {
++                o.as_instance().and_then(|i| i.borrow().native("tags")).is_some_and(|tags| match &tags {
++                    Value::Array(arr) => arr.borrow().iter().any(|t| t.text(pool).as_deref() == Some(tag)),
++                    _ => false,
++                })
++            })
++            .map(|(i, _)| i)
++            .collect()
++    };
++    meta.register_raw_native("DynamicEntitySystem.IsPopulated", raw(move |mc, st, pool| {
++        let tag = st.pop(mc).unwrap().text(pool).unwrap_or_default();
++        Some(Value::Bool(!tagged(st, pool, &tag).is_empty()))
++    }));
++    meta.register_raw_native("DynamicEntitySystem.GetTagged", raw(move |mc, st, pool| {
++        let tag = st.pop(mc).unwrap().text(pool).unwrap_or_default();
++        let found: Vec<Value<'_>> = tagged(st, pool, &tag).into_iter().map(|i| Value::Obj(st.world().entities[i].1.clone())).collect();
++        Some(Value::Array(Gc::new(mc, RefLock::new(found))))
++    }));
++    let x = l.clone();
++    meta.register_raw_native("DynamicEntitySystem.GetTaggedIDs", raw(move |mc, st, pool| {
++        let tag = st.pop(mc).unwrap().text(pool).unwrap_or_default();
++        let found: Vec<Value<'_>> = tagged(st, pool, &tag)
++            .into_iter()
++            .map(|i| x.id.make(mc, vec![Value::U64(st.world().entities[i].0)]))
++            .collect();
++        Some(Value::Array(Gc::new(mc, RefLock::new(found))))
++    }));
++    let x = l.clone();
++    meta.register_raw_native("DynamicEntitySystem.GetTaggedID", raw(move |mc, st, pool| {
++        let tag = st.pop(mc).unwrap().text(pool).unwrap_or_default();
++        let hash = tagged(st, pool, &tag).first().map_or(0, |i| st.world().entities[*i].0);
++        Some(x.id.make(mc, vec![Value::U64(hash)]))
++    }));
++
++    // Teleport moves the entity in the scene (its position and yaw) and keeps
++    // the request (TandemVmQueued sees no event: "teleports" counts them).
++    let x = l.clone();
++    meta.register_raw_native("TeleportationFacility.Teleport", raw(move |mc, st, _| {
++        let a = args(st, mc, 3);
++        let yaw = Layout::f32(&x.euler, &a[2], "Yaw");
++        if let Some(inst) = a[0].unpinned().as_obj().and_then(|o| o.as_instance().cloned()) {
++            let mut inst = inst.borrow_mut(mc);
++            inst.set_native("position", a[1].deep_copy(mc));
++            inst.set_native("orientation", x.yaw_quat(mc, yaw));
++            let n = inst.native("teleports").map_or(0, |v| crate::values::as_i32(&v));
++            inst.set_native("teleports", Value::I32(n + 1));
++        }
++        None
++    }));
++
++    // What a record, item or component is, as the scene gave it.
++    for (name, key) in [
++        ("TweakDBRecord.GetID", "id"),
++        ("gamePuppetBase.GetRecordID", "record"),
++        ("VehicleObject.GetRecordID", "record"),
++        ("ItemObject.GetItemID", "item"),
++        ("IComponent.GetName", "name"),
++    ] {
++        let fallback = match key {
++            "item" => "ItemID",
++            "name" => "CName",
++            _ => "TweakDBID",
++        };
++        let item = Layout::of(meta, "ItemID");
++        meta.register_raw_native(name, raw(move |mc, st, _| {
++            Some(receiver_native(st, key).unwrap_or_else(|| match fallback {
++                "ItemID" => item.make(mc, vec![crate::interop::TweakId(String::new()).into_vm(mc), Value::U32(0), Value::U16(0), Value::U8(0)]),
++                "CName" => Name("None".into()).into_vm_value(mc),
++                _ => crate::interop::TweakId(String::new()).into_vm(mc),
++            }))
++        }));
++    }
++
++    // The clocks: TandemVmSetTime's seconds ("time"), 0 until set.
++    for name in ["GameInstance.GetEngineTime", "GameInstance.GetSimTime", "GameInstance.GetPlaythroughTime"] {
++        meta.register_raw_native(name, raw(|mc, st, _| {
++            st.pop(mc);
++            let time = st.world().get("time");
++            Some(match time {
++                Value::F64(_) => time,
++                _ => Value::F64(0.0),
++            })
++        }));
++    }
++
++    // Stat pools and stats by entity and type: what was set (a request to set
++    // one sets it), else 100 for a pool, 0 for a stat.
++    let pool_key = |st_obj: &Value<'_>, typ: &Value<'_>, prefix: &str| -> String {
++        let hash = match &*st_obj.unpinned() {
++            Value::BoxedStruct(s) => s.borrow().iter::<redscript::definition::Field>().find_map(|(_, v)| match &*v.unpinned() {
++                Value::U64(h) => Some(*h),
++                _ => None,
++            }),
++            _ => None,
++        };
++        let typ = match &*typ.unpinned() {
++            Value::EnumVal(v) => *v,
++            _ => -1,
++        };
++        format!("{prefix}:{}:{typ}", hash.unwrap_or(0))
++    };
++    meta.register_raw_native("StatPoolsSystem.GetStatPoolValue", raw(move |mc, st, _| {
++        let a = args(st, mc, 3);
++        let v = st.world().get(&pool_key(&a[0], &a[1], "pool"));
++        Some(match v { Value::F32(_) => v, _ => Value::F32(100.0) })
++    }));
++    meta.register_raw_native("StatPoolsSystem.HasStatPoolValueReachedMin", raw(move |mc, st, _| {
++        let a = args(st, mc, 2);
++        let v = st.world().get(&pool_key(&a[0], &a[1], "pool"));
++        Some(Value::Bool(matches!(v, Value::F32(f) if f <= 0.0)))
++    }));
++    for name in ["StatPoolsSystem.RequestSettingStatPoolValue", "StatPoolsSystem.RequestSettingStatPoolValueIgnoreChangeMode", "StatPoolsSystem.RequestSettingStatPoolValueCustomLimit"] {
++        let n = meta.resolve_functions(name).first().and_then(|f| meta.pool().function(*f).ok()).map_or(0, |f| f.parameters.len());
++        meta.register_raw_native(name, raw(move |mc, st, _| {
++            let a = args(st, mc, n);
++            let key = pool_key(&a[0], &a[1], "pool");
++            st.world_mut(mc).set(&key, Value::F32(crate::values::as_f32(&a[2])));
++            None
++        }));
++    }
++    meta.register_raw_native("StatsSystem.GetStatValue", raw(move |mc, st, _| {
++        let a = args(st, mc, 2);
++        let v = st.world().get(&pool_key(&a[0], &a[1], "stat"));
++        Some(match v { Value::F32(_) => v, _ => Value::F32(0.0) })
++    }));
++
++    // The camera looks where our V faces.
++    let x = l.clone();
++    meta.register_raw_native("CameraSystem.GetActiveCameraForward", raw(move |mc, st, _| {
++        let player = st.world().get("player");
++        let q = player
++            .unpinned()
++            .as_obj()
++            .and_then(|o| o.as_instance().and_then(|i| i.borrow().native("orientation")))
++            .map_or([0.0, 0.0, 0.0, 1.0], |v| x.quat(&v));
++        Some(x.rotate(mc, q, [0.0, 1.0, 0.0]))
++    }));
++
++    // Delays and requests are kept, never run (a test runs what it needs).
++    let delay = Layout::of(meta, "DelayID");
++    for name in ["DelaySystem.DelayEvent", "DelaySystem.DelayCallback", "DelaySystem.DelayEventNextFrame", "DelaySystem.DelayCallbackNextFrame"] {
++        let n = meta.resolve_functions(name).first().and_then(|f| meta.pool().function(*f).ok()).map_or(0, |f| f.parameters.len());
++        let delay = delay.clone();
++        meta.register_raw_native(name, raw(move |mc, st, _| {
++            args(st, mc, n);
++            let count = match st.world().get("delays") { Value::I32(i) => i, _ => 0 };
++            st.world_mut(mc).set("delays", Value::I32(count + 1));
++            Some(delay.make(mc, vec![]))
++        }));
++    }
++    for name in ["DelaySystem.CancelDelay", "DelaySystem.CancelCallback"] {
++        meta.register_raw_native(name, raw(|mc, st, _| { st.pop(mc); None }));
++    }
++    meta.register_raw_native("ScriptableSystem.QueueRequest", raw(|mc, st, _| {
++        st.pop(mc);
++        let count = match st.world().get("requests") { Value::I32(i) => i, _ => 0 };
++        st.world_mut(mc).set("requests", Value::I32(count + 1));
++        None
++    }));
++    // A status effect's record and a record's tags, as the scene gave them.
++    meta.register_raw_native("StatusEffect.GetRecord", raw(|_, st, _| Some(receiver_native(st, "record").unwrap_or(Value::Obj(Obj::Null)))));
++    meta.register_raw_native("StatusEffect_Record.GameplayTagsContains", raw(|mc, st, pool| {
++        let tag = st.pop(mc).unwrap().text(pool).unwrap_or_default();
++        let has = receiver_native(st, "tags").is_some_and(|tags| match &tags {
++            Value::Array(arr) => arr.borrow().iter().any(|t| t.text(pool).as_deref() == Some(tag.as_str())),
++            _ => false,
++        });
++        Some(Value::Bool(has))
++    }));
++
++    // Neutral answers of systems a test fakes when it needs another.
++    meta.register_raw_native("WorkspotGameSystem.IsActorInWorkspot", raw(|mc, st, _| {
++        let actor = st.pop(mc).unwrap();
++        let inside = actor.unpinned().as_obj().and_then(|o| o.as_instance().and_then(|i| i.borrow().native("workspot")));
++        Some(Value::Bool(matches!(inside, Some(Value::Bool(true)))))
++    }));
++    meta.register_raw_native("TimeSystem.IsTimeDilationActive", raw(|mc, st, _| { st.pop(mc); Some(Value::Bool(false)) }));
++    meta.register_raw_native("IMountingFacility.IsMountedToAnything", raw(|mc, st, _| { st.pop(mc); Some(Value::Bool(false)) }));
++    meta.register_raw_native("TargetingSystem.GetLookAtObject", raw(|mc, st, _| { args(st, mc, 3); Some(Value::Obj(Obj::Null)) }));
++    for name in ["GameObject.RegisterInputListener", "GameObject.UnregisterInputListener"] {
++        let n = meta
++            .resolve_functions(name)
++            .first()
++            .and_then(|f| meta.pool().function(*f).ok())
++            .map_or(0, |f| f.parameters.len());
++        meta.register_raw_native(name, raw(move |mc, st, _| { args(st, mc, n); None }));
++    }
 +
 +    // inkHashMap and inkWeakHashMap (Codeware's localization keeps its
 +    // entries in them): the object's own storage, by key.
