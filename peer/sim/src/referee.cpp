@@ -468,19 +468,20 @@ void Referee::Attach(Endpoint &endpoint) {
       std::max(m_options.limits.epochAckUs, us(timing.timeout) + 2'000'000);
   endpoint.SetWireTap(
       [this, &endpoint](Endpoint::Wire wire, p::PlayerId peer, const p::Message &message) {
-        const auto now = net::NowUs();
+        // (A watcher's clock: no reading of the endpoint's, golden traces.)
+        const auto now = net::PeekNowUs();
         if (wire == Endpoint::Wire::Out) {
           Sent(peer, message, now);
         } else if (!m_host && std::holds_alternative<p::Digest>(message)) {
           const auto ours = endpoint.LocalDigest();
-          Received(peer, message, now, endpoint.HostNowUs(), &ours);
+          Received(peer, message, now, endpoint.PeekHostNowUs(), &ours);
         } else {
-          Received(peer, message, now, endpoint.HostNowUs());
+          Received(peer, message, now, endpoint.PeekHostNowUs());
         }
       });
 }
 
-void Referee::Tick() { Tick(net::NowUs()); }
+void Referee::Tick() { Tick(net::PeekNowUs()); }
 
 void Referee::Add(std::string rule, std::string text, bool hint) {
   ++(hint ? m_hints : m_violations);

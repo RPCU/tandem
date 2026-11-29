@@ -105,6 +105,11 @@ std::uint64_t Endpoint::HostNowUs() const {
   return static_cast<std::uint64_t>(static_cast<std::int64_t>(now) + OffsetAt(now));
 }
 
+std::uint64_t Endpoint::PeekHostNowUs() const {
+  const auto now = net::PeekNowUs();
+  return static_cast<std::uint64_t>(static_cast<std::int64_t>(now) + OffsetAt(now));
+}
+
 void Endpoint::SetClockOffset(std::int64_t offsetUs, bool jump) {
   const auto now = net::NowUs();
   const auto current = OffsetAt(now);
@@ -329,6 +334,9 @@ std::vector<SessionEvent> Endpoint::UpdateNow(std::chrono::milliseconds wait) {
     if (m_tryRelay)
       break; // the rest is the direct attempt's
   }
+
+  if (m_tracer)
+    m_tracer->Timers(net::NowUs());
 
   // The host did not answer directly: through the relay, as if nothing
   // happened (the guest's game sees one join that took longer).

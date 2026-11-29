@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdlib>
 #include <cstring>
 #include <format>
 #include <map>
@@ -162,13 +163,28 @@ bool ReadHeader(Reader &r, Header &h, std::string &error) {
   return r.ok;
 }
 
+// An Update's clock readings, each as a step from the one before (the first
+// from `base`).
+void PutReadings(std::vector<std::byte> &out, const Entry &e) {
+  PutVar(out, e.readings.size());
+  auto last = e.readingsFromUs;
+  for (const auto r : e.readings) {
+    PutVar(out, r >= last ? r - last : 0);
+    last = std::max(last, r);
+  }
+}
+
 void EntryBytes(const Entry &e, std::uint64_t lastUs, std::vector<std::byte> &out) {
   Put8(out, static_cast<std::uint8_t>(e.kind));
   PutVar(out, e.atUs >= lastUs ? e.atUs - lastUs : 0);
   switch (e.kind) {
   case Kind::Update:
+    PutVar(out, e.polledUs >= e.atUs ? e.polledUs - e.atUs : 0);
+    break;
   case Kind::Idle:
     PutVar(out, e.polledUs >= e.atUs ? e.polledUs - e.atUs : 0);
+    PutVar(out, e.timersUs >= e.polledUs ? e.timersUs - e.polledUs : 0);
+    PutReadings(out, e);
     break;
   case Kind::Invoke:
     PutStr(out, e.text);
@@ -194,6 +210,10 @@ void EntryBytes(const Entry &e, std::uint64_t lastUs, std::vector<std::byte> &ou
     PutLe(out, e.helloVersion, 2);
     break;
   case Kind::Events:
+    PutStr(out, e.text);
+    PutVar(out, e.timersUs && e.timersUs <= e.atUs ? e.atUs - e.timersUs : 0);
+    PutReadings(out, e);
+    break;
   case Kind::Leave:
     PutStr(out, e.text);
     break;
@@ -285,6 +305,23 @@ bool AlikeDecoded(std::span<const std::byte> a, std::span<const std::byte> b) {
           near = near && (gap <= 2'000 || gap >= 0xFFFF'FFFFu - 2'000);
           mx.timeUs = my->timeUs;
         }
+        // A pose frame's codes come from the body through libm, whose last
+        // bit differs from one CPU to another (glibc picks its FMA paths):
+        // a quantization step either way on its hips, a few of its packed
+        // rotation bytes off.
+        if constexpr (std::is_same_v<M, proto::PoseFrame>) {
+          for (std::size_t i = 0; i < mx.hips.size(); ++i) {
+            near = near && std::abs(int(mx.hips[i]) - int(my->hips[i])) <= 2;
+            mx.hips[i] = my->hips[i];
+          }
+          if (mx.rotations.size() == my->rotations.size()) {
+            std::size_t off = 0;
+            for (std::size_t i = 0; i < mx.rotations.size(); ++i)
+              off += mx.rotations[i] != my->rotations[i];
+            near = near && off <= std::max<std::size_t>(2, mx.rotations.size() / 20);
+            mx.rotations = my->rotations;
+          }
+        }
         if constexpr (requires { mx.before.timeBack; }) {
           const int gap = int(mx.before.timeBack) - int(my->before.timeBack);
           near = near && gap >= -20 && gap <= 20;
@@ -368,12 +405,21 @@ std::vector<std::byte> Encode(const Trace &trace) {
   return out;
 }
 
+void ReadReadings(Reader &r, Entry &e) {
+  auto n = r.Var();
+  auto last = e.readingsFromUs;
+  for (; n > 0 && r.ok && e.readings.size() < 1 << 20; --n) {
+    last += r.Var();
+    e.readings.push_back(last);
+  }
+}
+
 std::optional<Trace> Decode(std::span<const std::byte> bytes, std::string &error) {
   Reader r{bytes};
   Trace trace;
   if (!ReadHeader(r, trace.header, error))
     return std::nullopt;
-  std::uint64_t last = trace.header.startUs;
+  std::uint64_t last = trace.header.startUs, updateUs = last;
   while (r.More()) {
     Entry e;
     const auto kind = r.Le(1);
@@ -385,8 +431,13 @@ std::optional<Trace> Decode(std::span<const std::byte> bytes, std::string &error
     e.atUs = last + r.Var();
     switch (e.kind) {
     case Kind::Update:
+      e.polledUs = e.atUs + r.Var();
+      break;
     case Kind::Idle:
       e.polledUs = e.atUs + r.Var();
+      e.timersUs = e.polledUs + r.Var();
+      e.readingsFromUs = e.atUs;
+      ReadReadings(r, e);
       break;
     case Kind::Invoke: {
       e.text = r.Str();
@@ -412,7 +463,14 @@ std::optional<Trace> Decode(std::span<const std::byte> bytes, std::string &error
       e.text = r.Str();
       e.helloVersion = static_cast<std::uint16_t>(r.Le(2));
       break;
-    case Kind::Events:
+    case Kind::Events: {
+      e.text = r.Str();
+      const auto back = r.Var();
+      e.timersUs = back ? e.atUs - back : 0;
+      e.readingsFromUs = updateUs;
+      ReadReadings(r, e);
+      break;
+    }
     case Kind::Leave:
       e.text = r.Str();
       break;
@@ -428,6 +486,8 @@ std::optional<Trace> Decode(std::span<const std::byte> bytes, std::string &error
       trace.truncated = true;
       break;
     }
+    if (e.kind == Kind::Update)
+      updateUs = e.atUs;
     last = e.atUs;
     trace.entries.push_back(std::move(e));
   }
@@ -461,7 +521,7 @@ std::optional<Trace> Load(const std::filesystem::path &path, std::string &error)
 Recorder::Recorder(Endpoint &endpoint, Options options)
     : m_endpoint(&endpoint), m_options(std::move(options)) {
   m_header = Header::Of(endpoint, m_options.note);
-  m_header.startUs = m_lastUs = m_lastFlushUs = net::NowUs();
+  m_header.startUs = m_lastUs = m_lastFlushUs = net::PeekNowUs();
   const auto head = HeaderBytes(m_header);
   if (!m_options.path.empty()) {
     std::error_code ec;
@@ -533,7 +593,10 @@ void Recorder::UpdateBegin(std::uint64_t nowUs) {
   m_inUpdate = true;
   m_updateBusy = false;
   m_updateHead = false;
+  m_updateTimersUs = 0;
   m_update.clear();
+  m_readings.clear();
+  net::SetThreadReadings(&m_readings);
   m_updateUs = m_lastUs;
   m_updateBeginUs = nowUs;
 }
@@ -553,12 +616,17 @@ void Recorder::Polled(std::uint64_t nowUs) {
   Put({.kind = Kind::Update, .atUs = m_updateBeginUs, .polledUs = nowUs}, m_update);
 }
 
+void Recorder::Timers(std::uint64_t nowUs) {
+  if (m_inUpdate)
+    m_updateTimersUs = nowUs;
+}
+
 void Recorder::Invoke(std::string_view method, std::vector<Endpoint::Tracer::Arg> args) {
   if (m_inUpdate || m_failed || m_full)
     return;
   std::vector<std::byte> bytes;
   Put({.kind = Kind::Invoke,
-       .atUs = net::NowUs(),
+       .atUs = net::PeekNowUs(),
        .text = std::string(method),
        .args = std::move(args)},
       bytes);
@@ -568,7 +636,7 @@ void Recorder::Invoke(std::string_view method, std::vector<Endpoint::Tracer::Arg
 void Recorder::Net(const net::Event &event) {
   if (!m_inUpdate)
     return;
-  Entry e{.kind = Kind::Net, .atUs = net::NowUs(), .net = event.kind, .peer = event.peer};
+  Entry e{.kind = Kind::Net, .atUs = net::PeekNowUs(), .net = event.kind, .peer = event.peer};
   if (event.message)
     e.bytes = proto::Encode(*event.message);
   e.text = event.reason;
@@ -582,6 +650,7 @@ void Recorder::UpdateEnd(const std::vector<SessionEvent> &events) {
   if (!m_inUpdate)
     return;
   m_inUpdate = false;
+  net::SetThreadReadings(nullptr);
   if (!m_updateBusy && events.empty()) {
     // Nothing happened but its timers: one small entry.
     m_lastUs = m_updateUs;
@@ -589,14 +658,26 @@ void Recorder::UpdateEnd(const std::vector<SessionEvent> &events) {
       m_entries -= 1;
     m_update.clear();
     const auto polled = m_updateHead ? m_updatePolledUs : m_updateBeginUs;
-    Put({.kind = Kind::Idle, .atUs = m_updateBeginUs, .polledUs = polled}, m_update);
+    Put({.kind = Kind::Idle,
+         .atUs = m_updateBeginUs,
+         .polledUs = polled,
+         .timersUs = std::max(m_updateTimersUs, polled),
+         .readings = m_readings,
+         .readingsFromUs = m_updateBeginUs},
+        m_update);
     Commit(m_update);
   } else {
     Head();
-    Put({.kind = Kind::Events, .atUs = net::NowUs(), .text = EventsText(events)}, m_update);
+    Put({.kind = Kind::Events,
+         .atUs = net::PeekNowUs(),
+         .text = EventsText(events),
+         .timersUs = m_updateTimersUs,
+         .readings = m_readings,
+         .readingsFromUs = m_updateBeginUs},
+        m_update);
     Commit(m_update);
   }
-  const auto now = net::NowUs();
+  const auto now = net::PeekNowUs();
   if (now - m_lastFlushUs >= m_options.flushUs) {
     m_lastFlushUs = now;
     Flush();
@@ -608,14 +689,14 @@ void Recorder::Call(const proto::Message &message) {
   if (m_inUpdate || m_failed || m_full)
     return;
   std::vector<std::byte> bytes;
-  Put({.kind = Kind::Call, .atUs = net::NowUs(), .bytes = proto::Encode(message)}, bytes);
+  Put({.kind = Kind::Call, .atUs = net::PeekNowUs(), .bytes = proto::Encode(message)}, bytes);
   Commit(bytes);
 }
 
 void Recorder::Out(proto::PlayerId to, const proto::Message &message) {
   if (m_failed || (m_full && !m_inUpdate))
     return;
-  Entry e{.kind = Kind::Out, .atUs = net::NowUs(), .peer = to, .bytes = proto::Encode(message)};
+  Entry e{.kind = Kind::Out, .atUs = net::PeekNowUs(), .peer = to, .bytes = proto::Encode(message)};
   if (m_inUpdate) {
     Head();
     Put(e, m_update);
@@ -631,7 +712,7 @@ void Recorder::Left(const std::string &reason) {
   if (m_failed || m_full)
     return;
   std::vector<std::byte> bytes;
-  Put({.kind = Kind::Leave, .atUs = net::NowUs(), .text = reason}, bytes);
+  Put({.kind = Kind::Leave, .atUs = net::PeekNowUs(), .text = reason}, bytes);
   Commit(bytes);
   Flush();
 }
@@ -792,15 +873,21 @@ class Replayer::Capture : public Endpoint::Tracer {
 public:
   explicit Capture(Replayer &replayer) : m_replayer(replayer) {}
   void UpdateBegin(std::uint64_t) override {}
+  // Without the Update's readings (a trace that has none): the clock at
+  // each point as the recorder saw it.
+  bool Exact() const { return m_replayer.m_readings && !m_replayer.m_readings->empty(); }
   void Polled(std::uint64_t) override {
-    // After the poll, the clock the game's endpoint read then.
-    if (m_polledUs)
+    if (m_polledUs && !Exact())
       m_replayer.m_now = m_polledUs;
   }
+  void Timers(std::uint64_t) override {
+    if (m_timersUs && !Exact())
+      m_replayer.m_now = m_timersUs;
+  }
   void Net(const net::Event &) override {
-    // Each event's handler reads the clock the game's did.
-    if (m_netAt < m_netTimes.size())
-      m_replayer.m_now = m_netTimes[m_netAt++];
+    if (m_netAt < m_netTimes.size() && !Exact())
+      m_replayer.m_now = m_netTimes[m_netAt];
+    ++m_netAt;
   }
   void UpdateEnd(const std::vector<SessionEvent> &events) override {
     m_events = EventsText(events);
@@ -817,10 +904,12 @@ public:
   }
   void Left(const std::string &) override {}
 
-  void Begin(std::vector<std::uint64_t> netTimes, std::uint64_t polledUs) {
+  void Begin(std::vector<std::uint64_t> netTimes, std::uint64_t polledUs,
+             std::uint64_t timersUs = 0) {
     m_netTimes = std::move(netTimes);
     m_netAt = 0;
     m_polledUs = polledUs;
+    m_timersUs = timersUs;
     m_sent.clear();
     m_events.clear();
     m_calls.clear();
@@ -841,12 +930,30 @@ private:
   Replayer &m_replayer;
   std::vector<std::uint64_t> m_netTimes;
   std::size_t m_netAt{};
-  std::uint64_t m_polledUs{};
+  std::uint64_t m_polledUs{}, m_timersUs{};
+};
+
+// The replay's clock: the Update's recorded readings in order, then the
+// last; a step without them, its recorded time.
+class Replayer::Clock : public net::ClockSource {
+public:
+  explicit Clock(Replayer &replayer) : m_replayer(replayer) {}
+  std::uint64_t Now() override {
+    auto &r = m_replayer;
+    if (r.m_readings && r.m_readAt < r.m_readings->size())
+      r.m_now = (*r.m_readings)[r.m_readAt++];
+    return r.m_now;
+  }
+  std::uint64_t Peek() override { return m_replayer.m_now; }
+
+private:
+  Replayer &m_replayer;
 };
 
 Replayer::Replayer(const Trace &trace, Options options)
-    : m_trace(trace), m_options(options), m_now(trace.header.startUs) {
-  net::SetThreadClock(&m_now);
+    : m_trace(trace), m_options(options), m_now(trace.header.startUs),
+      m_clock(std::make_unique<Clock>(*this)) {
+  net::SetThreadClock(m_clock.get());
   m_capture = std::make_unique<Capture>(*this);
   m_endpoint =
       Endpoint::Offline(trace.header.ToIdentity(), trace.header.host, trace.header.ToTiming());
@@ -862,7 +969,7 @@ Replayer::~Replayer() {
 bool Replayer::Done() const { return m_next >= m_trace.entries.size(); }
 
 bool Replayer::Alike(std::span<const std::byte> recorded, std::span<const std::byte> sent) const {
-  const std::uint64_t clocks[] = {m_now, m_endpoint->HostNowUs()};
+  const std::uint64_t clocks[] = {m_now, m_endpoint->PeekHostNowUs()};
   return AlikeBut(recorded, sent, 2'000, clocks) || AlikeDecoded(recorded, sent);
 }
 
@@ -902,9 +1009,21 @@ void Replayer::Compare(const std::string &step, const std::vector<const Entry *>
     }
     const auto &rec = *recordedOut[i];
     if (rec.peer != sent[i].first || !Alike(rec.bytes, sent[i].second)) {
-      AddDiff(std::format("{}: sent {} to {} where the recording has {} to {}", step,
+      // Where they part (the same kind: its first differing byte).
+      std::string where;
+      if (rec.bytes.size() == sent[i].second.size()) {
+        std::size_t at = 0;
+        while (at < rec.bytes.size() && rec.bytes[at] == sent[i].second[at])
+          ++at;
+        where = std::format(" (byte {} of {}: {:02x} for {:02x})", at, rec.bytes.size(),
+                            std::to_integer<int>(sent[i].second[at]),
+                            std::to_integer<int>(rec.bytes[at]));
+      } else {
+        where = std::format(" ({} bytes for {})", sent[i].second.size(), rec.bytes.size());
+      }
+      AddDiff(std::format("{}: sent {} to {} where the recording has {} to {}{}", step,
                           NameOfBytes(sent[i].second), who(sent[i].first), NameOfBytes(rec.bytes),
-                          who(rec.peer)));
+                          who(rec.peer), where));
     }
   }
   if (!call)
@@ -931,28 +1050,36 @@ bool Replayer::Step() {
     ++m_next;
   if (m_next >= entries.size())
     return false;
-  net::SetThreadClock(&m_now);
+  net::SetThreadClock(m_clock.get());
+  m_readings = nullptr;
+  m_readAt = 0;
   m_stepHeard.clear();
   m_stepSent.clear();
   const auto &head = entries[m_next++];
   m_now = head.atUs;
   ++m_report.steps;
   if (head.kind == Kind::Idle) {
-    m_capture->Begin({}, head.polledUs);
+    m_capture->Begin({}, head.polledUs, head.timersUs);
     m_stepRecorded.clear();
     m_stepOutAt = 0;
+    m_readings = &head.readings;
     m_endpoint->Update();
+    m_readings = nullptr;
     Compare("update", {}, {});
   } else if (head.kind == Kind::Update) {
     ++m_report.updates;
     std::vector<std::uint64_t> netTimes;
     std::vector<const Entry *> outs;
     std::string events;
+    std::uint64_t timers = 0;
+    const std::vector<std::uint64_t> *readings = nullptr;
     auto *session = m_endpoint->OfflineSession();
     for (; m_next < entries.size(); ++m_next) {
       const auto &e = entries[m_next];
       if (e.kind == Kind::Events) {
         events = e.text;
+        timers = e.timersUs;
+        readings = &e.readings;
         ++m_next;
         break;
       }
@@ -978,10 +1105,12 @@ bool Replayer::Step() {
         break; // (a step cut short)
       }
     }
-    m_capture->Begin(std::move(netTimes), head.polledUs);
+    m_capture->Begin(std::move(netTimes), head.polledUs, timers);
     m_stepRecorded = outs;
     m_stepOutAt = 0;
+    m_readings = readings;
     m_endpoint->Update();
+    m_readings = nullptr;
     Compare("update", outs, events);
   } else {
     m_capture->Begin({}, 0);
