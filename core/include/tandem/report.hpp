@@ -4,7 +4,7 @@
 // menu ("Write a bug report"), `tools/game.sh cmd coop report`, or
 // tandem-report.exe when the game does not start.
 //
-// What goes in, and nothing else (dist/INSTALL.md lists it for players):
+// What goes in, and nothing else (docs/INSTALL.md lists it for players):
 //   versions.txt        tandem's build, the game's and the needed mods'
 //                       versions, tandem's file hashes, the number of other
 //                       mods and their hash (no names), the startup checks

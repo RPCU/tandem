@@ -1,0 +1,679 @@
+# tandem : installer et jouer
+
+tandem est un mod coop pour Cyberpunk 2077 : de deux à quatre joueurs dans
+un même Night City, chacun avec son V. Un joueur **héberge** avec une de
+ses sauvegardes (ou une nouvelle partie) ; les autres le **rejoignent** avec
+leur propre V. Le jeu de l'hôte fait tourner le monde et l'histoire ; chaque
+invité garde son V, son inventaire et sa sauvegarde.
+
+English version: [INSTALL.md](INSTALL.md).
+
+**Ceci est la première version publique de tandem.** Une bonne partie n'a
+tourné que dans les tests de ses développeurs. Gardez une copie de vos
+sauvegardes (`Saved Games/CD Projekt Red/Cyberpunk 2077` dans votre dossier
+utilisateur) avant votre première session.
+
+Tous les joueurs installent **la même version de tandem** : deux versions
+différentes se refusent, avec un message.
+
+- [Ce qu'il faut](#ce-quil-faut)
+- [Installer](#installer), [Mettre à jour](#mettre-à-jour), [Désinstaller](#désinstaller)
+- [Premier lancement](#premier-lancement)
+- [Héberger](#héberger) et [le relais](#le-relais--jouer-par-internet)
+- [Rejoindre](#rejoindre)
+- [Ce que votre V ramène chez lui](#ce-que-votre-v-ramène-chez-lui)
+- [Les règles de l'hôte](#les-règles-de-lhôte)
+- [Jouer ensemble](#jouer-ensemble) et ses [limites connues](#limites-connues)
+- [Paramètres](#paramètres)
+- [En cas de problème](#en-cas-de-problème)
+- [Signaler un bug](#signaler-un-bug)
+
+## Ce qu'il faut
+
+| Quoi                    | Version                          | Remarques                                                                                           |
+| ----------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Cyberpunk 2077 (PC)     | patch **2.50** exactement        | la version de fichier de l'exécutable est `3.0.88.46235`                                            |
+| **Phantom Liberty**     | possédée, installée et activée   | l'extension est obligatoire sur le jeu de **chaque** joueur (voir plus bas)                         |
+| [RED4ext][red4ext]      | **1.31.0** ou plus récent        | charge `tandem.dll`                                                                                 |
+| [redscript][redscript]  | **0.5.32** ou plus récent        | compile les scripts de tandem                                                                       |
+| [Codeware][codeware]    | **1.21.2** ou plus récent        | les scripts et les menus de tandem s'en servent                                                     |
+| [TweakXL][tweakxl]      | **1.12.0** ou plus récent        | charge les fiches des corps des autres joueurs                                                      |
+| Windows 10/11, ou Linux | Linux : Steam avec Proton        | option de lancement Steam `WINEDLLOVERRIDES="winmm,version=n,b" %command%`, comme pour tout mod RED4ext |
+
+La page de chaque mod explique comment l'installer ; ils sont aussi sur
+Nexus Mods ([RED4ext][red4ext-nexus], [redscript][redscript-nexus],
+[Codeware][codeware-nexus], [TweakXL][tweakxl-nexus]). Prenez les versions
+faites pour le patch 2.5, ou plus récentes.
+
+**Phantom Liberty est obligatoire, pour l'hôte et pour chaque invité.** Un V
+apporte dans les jeux des autres ce qu'il possède : ses armes, ses
+vêtements, ses implants, ses véhicules, ses atouts. Avec l'extension, un V
+a des objets et des véhicules qui n'existent que dans un jeu qui l'a, et
+l'arbre de compétences du Relic. Un jeu sans elle ne pourrait ni montrer ni
+appliquer ce que l'autre envoie, et les deux se désynchroniseraient. tandem
+n'essaie donc pas : sans Phantom Liberty installée et activée (le menu
+principal du jeu la montre), la coop reste désactivée et votre jeu est le
+jeu solo ; un joueur qui ne l'a pas ne peut pas rejoindre, et les deux
+joueurs sont prévenus.
+
+Pas nécessaires : [ArchiveXL][archivexl] (tandem ne fournit aucune archive ;
+il note sa version quand il est là), Cyber Engine Tweaks, Mod Settings
+(tandem a sa propre page de paramètres).
+
+tandem vérifie tout cela au lancement du jeu. Si le jeu est à un autre
+patch, n'a pas Phantom Liberty, ou si un des mods ci-dessus manque ou est
+trop ancien, tandem se désactive (votre jeu tourne comme s'il n'était pas
+installé) et l'entrée **Coop** du menu principal dit quoi corriger.
+
+[red4ext]: https://github.com/wopss/RED4ext
+[redscript]: https://github.com/jac3km4/redscript
+[codeware]: https://github.com/psiberx/cp2077-codeware
+[tweakxl]: https://github.com/psiberx/cp2077-tweak-xl
+[archivexl]: https://github.com/psiberx/cp2077-archive-xl
+[red4ext-nexus]: https://www.nexusmods.com/cyberpunk2077/mods/2380
+[redscript-nexus]: https://www.nexusmods.com/cyberpunk2077/mods/1511
+[codeware-nexus]: https://www.nexusmods.com/cyberpunk2077/mods/7780
+[tweakxl-nexus]: https://www.nexusmods.com/cyberpunk2077/mods/4197
+
+## Installer
+
+1. Installez les quatre mods ci-dessus et lancez le jeu une fois pour
+   vérifier qu'il démarre toujours.
+2. Extrayez le zip de tandem (`tandem-<version>.zip`) **dans le dossier du
+   jeu**, celui qui contient `bin`, `r6` et `red4ext` (Steam : clic droit
+   sur le jeu → Gérer → Parcourir les fichiers locaux ; GOG Galaxy : le jeu
+   → Gérer l'installation → Afficher le dossier). Vous obtenez :
+
+   ```
+   red4ext/plugins/tandem/   tandem.dll, tandem-report.exe, tandem.default.ini,
+                             moments.txt, INSTALL.md, INSTALL.fr.md,
+                             LICENSE.txt, NOTICE.txt, THIRD-PARTY-LICENSES.txt
+   r6/scripts/tandem/        les scripts (*.reds)
+   r6/tweaks/tandem/         les fiches (*.tweak)
+   ```
+
+3. Lancez le jeu. Le menu principal a une entrée **Coop**. Le premier
+   lancement crée `red4ext/plugins/tandem/tandem.ini` à partir de
+   `tandem.default.ini`.
+
+Rien n'est à modifier pour jouer : tant que vous ne lancez pas de session
+depuis le menu Coop, tandem ne change rien à votre jeu.
+
+**Avec un gestionnaire de mods.** Le zip contient les dossiers du jeu à sa
+racine, la disposition que la prise en charge de Cyberpunk 2077 de Vortex
+installe pour les mods RED4ext et redscript : dans Vortex, glissez le zip
+sur la page Mods (ou « Install From File ») puis déployez. Mod Organizer 2
+(2.5 ou plus récent) gère aussi les mods RED4ext ; les fichiers que tandem
+écrit à côté de `tandem.dll` (`tandem.ini`, la liste des hôtes récents, les
+rapports de bug) y vont dans le dossier Overwrite de MO2. Les développeurs
+de tandem n'ont essayé ni l'un ni l'autre : si l'entrée Coop n'apparaît
+pas, installez à la main comme ci-dessus.
+
+## Mettre à jour
+
+Supprimez `r6/scripts/tandem` et `r6/tweaks/tandem` (un fichier oublié
+d'une ancienne version peut empêcher tous les mods de scripts de se
+charger), puis extrayez le nouveau zip par-dessus l'ancien. Votre
+`tandem.ini` est conservé : une version ne contient jamais ce fichier.
+**Tous les joueurs passent à la même version.** Un gestionnaire de mods
+fait les deux étapes lui-même quand vous installez la nouvelle version
+par-dessus l'ancienne.
+
+Après une mise à jour du jeu, attendez que RED4ext, redscript, Codeware,
+TweakXL **et** tandem soient mis à jour pour elle : d'ici là, tandem reste
+désactivé.
+
+## Désinstaller
+
+Supprimez ces trois dossiers (ou retirez le mod dans votre gestionnaire) :
+
+```
+red4ext/plugins/tandem
+r6/scripts/tandem
+r6/tweaks/tandem
+```
+
+Le premier contient aussi ce que tandem a écrit pour vous : `tandem.ini`,
+les hôtes rejoints (`recent.txt`, `campaigns.txt`), votre clé d'hôte
+(`host.key`), le résumé de la dernière session et vos rapports de bug. En
+dehors, tandem n'écrit rien d'autre que de petites notes dans les
+sauvegardes faites avec lui (si une sauvegarde est une campagne coop, les
+récompenses déjà payées à un invité). Charger une telle sauvegarde sans
+tandem n'a pas été essayé : gardez une copie de vos sauvegardes d'avant.
+
+## Premier lancement
+
+Le menu principal du jeu et son menu pause ont chacun une entrée **Coop**.
+
+La première fois que vous hébergez ou rejoignez, une fenêtre demande
+**votre nom en coop** : le nom que les autres joueurs voient au-dessus de
+votre V et dans leur liste d'équipe, de 1 à 16 caractères (sans `;` ni
+`#`). Annuler garde `V` pour l'instant et redemande la fois suivante. Vous
+pouvez le changer ensuite dans **Paramètres coop** → **Nom** (à partir de la
+session suivante).
+
+La page Coop du menu principal :
+
+| Entrée                                 | Quoi                                                                           |
+| -------------------------------------- | ------------------------------------------------------------------------------ |
+| **Continuer la campagne coop**         | la dernière sauvegarde d'un monde que vous avez hébergé en coop, hébergée au chargement |
+| **Commencer une nouvelle partie coop** | la Nouvelle partie du jeu (parcours, création du personnage), hébergée dès le début |
+| **Héberger une partie sauvegardée**    | Continuer ou Charger une partie du jeu, hébergée                               |
+| **Rejoindre une partie**               | les hôtes déjà rejoints, ou **Saisir un code d'invitation**                    |
+| **Rejoindre par adresse**              | un hôte sur votre réseau ou votre VPN, sans le relais                          |
+| **Jouer en solo**                      | annule un choix fait plus haut                                                 |
+| **Écrire un rapport de bug**           | [Signaler un bug](#signaler-un-bug)                                            |
+| **Paramètres coop**                    | [Paramètres](#paramètres)                                                      |
+
+La page Coop du menu pause propose **Héberger cette partie**, **Rejoindre
+une partie** et **Rejoindre par adresse** hors session ; en session,
+**Inviter** et **Nouveau code d'invitation** (hôte), **Mods des
+partenaires** et **Quitter la session** ; puis **Écrire un rapport de bug**
+et **Paramètres coop**.
+
+Les deux pages affichent un **panneau d'état** : qui est dans la session et
+son ping, le code d'invitation, l'état de la campagne, les règles de
+l'hôte, ce qui diffère entre votre jeu et ceux des autres, et ce sans quoi
+votre jeu fonctionne (voir [En cas de problème](#le-panneau-détat)).
+
+## Héberger
+
+Une session a un hôte et jusqu'à trois invités. Le jeu de l'hôte fait
+tourner le monde : l'histoire, les ennemis, l'heure, la météo. Pour
+héberger :
+
+- **Commencer une nouvelle partie coop** (menu principal, Coop) : deux amis
+  qui commencent une campagne ensemble. La Nouvelle partie du jeu suit ; la
+  session démarre quand le monde du nouveau V se charge.
+- **Héberger une partie sauvegardée** (menu principal, Coop) : votre
+  Continuer, ou n'importe quelle sauvegarde.
+- **Continuer la campagne coop** (menu principal, Coop) : la dernière
+  sauvegarde d'un monde déjà hébergé.
+- **Héberger cette partie** (menu pause, Coop) : le monde où vous jouez,
+  tout de suite.
+
+Un monde hébergé depuis le menu Coop devient une **campagne coop** : chaque
+sauvegarde suivante s'en souvient. Quand vous le rechargez, de n'importe
+quelle façon (le Continuer du jeu, un chargement rapide, après une mort),
+tandem fait ce que dit son paramètre **Campagne coop** (Paramètres coop,
+propre à l'hôte) :
+
+- **ouverte aux amis** (par défaut) : elle est hébergée dès le chargement ;
+  les amis qui vous ont déjà rejoint reviennent en un clic (plus bas), les
+  autres avec votre code d'invitation. « Campagne coop ouverte : vos amis
+  peuvent vous rejoindre. »
+- **sur invitation** : elle est hébergée avec un nouveau code à chaque
+  session, pour les amis à qui vous l'envoyez ; le retour en un clic est
+  refusé.
+- **fermée** : vous jouez seul ; menu pause → Coop → Héberger cette partie
+  l'ouvre.
+
+**Le code d'invitation.** Avec un relais (par défaut), dès que le relais
+donne un code à votre session, votre ATH l'affiche quelques secondes,
+« Code d'invitation coop : K7Q-2M9 ». Il reste sur le panneau d'état du
+menu pause et dans **Inviter**. Envoyez-le à vos amis. Sans jeton d'hôte,
+le code change à chaque session (et pendant que vous hébergez, quand il
+expire : le panneau montre toujours le code du moment) ; **Nouveau code
+d'invitation** en donne un nouveau tout de suite, ce qui ferme la porte à
+qui ne connaissait que l'ancien. Une fois un invité entré, son jeu
+retrouve la session tout seul après une déconnexion.
+
+### Le relais : jouer par internet
+
+Un relais est un petit serveur qui fait passer le trafic entre des joueurs
+qui ne peuvent pas se joindre directement (la plupart des connexions
+domestiques). tandem est réglé sur le **relais public `relay.rpcu.io`**,
+tenu par le projet tandem et ouvert à tous : il n'y a rien à configurer.
+Bon à savoir :
+
+- C'est un service gratuit, sans garantie. Un hôte sans jeton d'hôte ne
+  peut ouvrir que quelques sessions à la fois depuis une même adresse, et
+  le trafic de chaque invité est plafonné (au-dessus de ce dont tandem a
+  besoin).
+- Le trafic du jeu **n'est pas chiffré** : qui fait tourner un relais peut
+  le lire (positions, noms, état de l'histoire) et voit les adresses IP des
+  joueurs. Jouez par un relais tenu par des gens de confiance.
+- Avec un relais, tandem essaie aussi de relier les joueurs directement
+  (moins de latence, le relais en secours) ; `direct = off` dans
+  `tandem.ini` garde tout sur le relais.
+
+**Votre propre relais.** N'importe quel groupe peut en faire tourner un :
+un petit VPS ou un serveur à la maison avec un port UDP redirigé suffit.
+Comment (en anglais) : [Running a
+tandem-relay](https://github.com/RPCU/tandem/blob/main/docs/relay.md).
+Chaque joueur écrit ensuite son adresse dans
+`red4ext/plugins/tandem/tandem.ini` et relance le jeu :
+
+```ini
+relay = relay.example.org:27460
+; hôtes seulement, si celui qui tient le relais vous en a donné un :
+relay_token = 64 chiffres hexadécimaux
+```
+
+Un **jeton d'hôte** lève les limites d'un relais ouvert sur vos sessions,
+et avec lui le code d'invitation de votre campagne reste **le même à chaque
+session** (Campagne coop ouverte aux amis). Un relais réservé aux
+détenteurs de jeton l'exige. Gardez-le pour vous. Un `relay =` vide
+désactive les relais.
+
+### Sans relais : même réseau, VPN ou redirection de port
+
+- **Même réseau, ou un VPN** (Tailscale, NetBird, ZeroTier) : l'hôte ouvre
+  menu pause → Coop → **Inviter**, qui montre ses adresses et son port
+  quand il n'y a pas de relais. L'invité choisit **Rejoindre par adresse**
+  et tape cette adresse (ou un nom d'hôte, comme le nom d'une machine
+  Tailscale). Le port peut être omis quand c'est celui par défaut (27450).
+  tandem ne se connecte qu'en IPv4 : avec un VPN, utilisez l'adresse IPv4
+  de l'hôte (Tailscale et NetBird en donnent une à chaque machine,
+  `100.x.y.z`). La première fois, Windows peut demander à l'hôte si le jeu
+  peut accepter des connexions : autorisez-le (réseaux privés).
+- **Par internet, avec une redirection de port** : l'hôte redirige le
+  **port UDP 27450** de sa box vers son PC (UDP, pas TCP) et donne à
+  l'invité son adresse publique ; l'invité tape `cette.adresse:27450` dans
+  **Rejoindre par adresse**. Un autre port : `port = …` dans le
+  `tandem.ini` de l'hôte, et l'invité tape `adresse:port`. Certaines
+  connexions ne peuvent pas rediriger de port (CGNAT, mobile) : utilisez un
+  relais.
+
+## Rejoindre
+
+Menu principal → Coop → **Rejoindre une partie** (ou celui du menu pause,
+qui rejoint depuis le monde où vous êtes) :
+
+1. **Choisissez l'hôte.** La première fois, **Saisir un code d'invitation**
+   et tapez le code qu'affiche le jeu de votre ami (`K7Q-2M9` ; le tiret
+   est facultatif). Ensuite, les hôtes rejoints sont listés. Un hôte qui
+   héberge sur un relais a un badge : **NOM (en ligne : rejoindre)**
+   rejoint en un choix, sans code ; **NOM (en ligne, pas ouvert pour
+   vous)** est sur invitation ou complet : demandez-lui un code ; **NOM
+   (hors ligne)**.
+2. **Choisissez votre V** (menu principal seulement) : **Votre V de la
+   dernière fois (niveau N, lieu)** quand vous avez déjà rejoint cet hôte,
+   **Créer un nouveau V** (la Nouvelle partie du jeu, pour une campagne
+   commencée ensemble), ou Continuer et Charger une partie pour un autre V.
+3. **Vous arrivez à côté de l'hôte**, derrière un écran de chargement, où
+   qu'il soit : « Vous avez rejoint la session coop ». (Quand votre V est
+   occupé, dans une scène ou une voiture, l'arrivée l'attend.)
+
+**Rejoindre par adresse** fait de même sans code, pour un hôte sur votre
+réseau ou votre VPN.
+
+Pendant la connexion, les problèmes sont dits en clair : « NOM pas encore
+joignable (hôte injoignable) : nouvel essai ». Un refus qu'aucun nouvel
+essai ne change (une autre version, la session complète, pas de Phantom
+Liberty, un code qu'aucune session n'a) arrête tout de suite ; le reste
+arrête au bout d'une minute : « Impossible de rejoindre NOM : RAISON. Vous
+continuez dans votre propre monde ». Vous n'êtes jamais bloqué : vous
+continuez à jouer dans votre monde.
+
+**Partir** : menu pause → Coop → **Quitter la session**, ou le Quitter du
+menu pause. Quand l'hôte part ou quitte le jeu, la session se termine pour
+tout le monde et chaque invité revient dans son propre monde.
+
+## Ce que votre V ramène chez lui
+
+Le monde et l'histoire sont la sauvegarde de l'hôte. En tant qu'invité :
+
+- **Vous ne pouvez pas sauvegarder pendant une session** (le jeu dit que la
+  sauvegarde est désactivée).
+- **Votre V garde tout ce qu'il a gagné** : XP, niveau, réputation,
+  progression des compétences, points d'atout, argent, butin, composants
+  d'artisanat, munitions, récompenses de quêtes (armes iconiques
+  comprises), objets échangés avec les autres joueurs, succès.
+- **Votre propre histoire n'est pas touchée.** Pendant que vous jouez dans
+  l'histoire de l'hôte, la vôtre attend, et votre journal montre celui de
+  l'hôte ; en partant, votre journal et vos quêtes reviennent comme ils
+  étaient. Les quêtes faites avec l'hôte sont notées dans votre sauvegarde,
+  pour que leurs récompenses ne soient pas payées deux fois quand votre
+  propre histoire y arrivera.
+- **Vous rendez les objets de quête de l'hôte** (cartes d'accès, fragments
+  et objets de quête) en partant, pour qu'ils ne débloquent pas vos propres
+  quêtes dans le désordre.
+- **Un véhicule** qu'une quête de l'hôte donne pendant que vous y
+  participiez est noté comme gagné (`vehicle_rewards = keep` dans
+  `tandem.ini` le met aussi dans votre garage).
+
+En partant, tandem dit « De retour dans votre monde. Votre V garde tout ce
+qu'il a gagné dans la partie de NOM : sauvegardez pour le garder pour de
+bon », avec la touche de sauvegarde rapide du jeu en indication pendant 30
+secondes : **sauvegardez** pour le garder. Le Quitter du menu pause (vers
+le menu principal, ou fermer le jeu) sauvegarde d'abord votre V ; quand
+aucune sauvegarde n'est possible (en combat, dans une scène), il demande
+s'il faut quitter sans sauvegarder.
+
+## Les règles de l'hôte
+
+L'hôte décide, pour tous ceux de sa session (Paramètres coop, sur le jeu de
+l'hôte ; la page d'un invité montre celles de l'hôte en une ligne,
+« Règles de l'hôte : tirs alliés : non, renfort ennemi : oui, écart de
+niveau : 8 ») :
+
+| Règle               | Par défaut | Quoi                                                                                                                    |
+| ------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------- |
+| **Tirs alliés**     | non        | les tirs, les lames et les explosions des V se blessent entre eux                                                       |
+| **Renfort ennemi**  | oui        | un PNJ hostile est plus résistant pour chaque joueur de plus près de lui (santé ×1,6 à deux, ×2,2 à trois, ×2,8 à quatre) |
+| **Écart de niveau** | 8 max      | les ennemis suivent le niveau moyen des joueurs, jamais plus de ce nombre de niveaux au-dessus du joueur le plus faible (5, 8, 12 ou non) |
+
+La difficulté du jeu de l'hôte s'applique aussi à tout le monde. Les
+règles d'un invité comptent de nouveau quand c'est lui qui héberge.
+
+## Jouer ensemble
+
+Ce qui est partagé, en bref :
+
+- **L'histoire** : les quêtes, le journal, les appels, les messages et les
+  sous-titres de l'hôte arrivent chez chaque invité. Près d'une scène de
+  l'hôte, un invité voit ses acteurs et entend leurs répliques ; dans une
+  cinématique, une danse sensorielle ou le cyberespace, l'invité regarde
+  par les yeux de l'hôte (« Arrêter de regarder » en sort). Seul l'hôte
+  choisit les répliques des dialogues ; les invités voient les choix et le
+  curseur de leurs partenaires et peuvent en suggérer un. Les scènes de
+  romance et les tête-à-tête restent privés : les autres vous voient
+  occupé.
+- **Les ennemis et la ville** : tout le monde combat les mêmes ennemis et
+  voit la même foule quand il est près des autres ; la recherche par la
+  police est propre à chaque V, et le niveau de recherche d'un partenaire
+  s'affiche sur son marqueur. Portes, ascenseurs, caméras, tourelles,
+  barils, vitres et écrans suivent le jeu de l'hôte. L'heure et la météo
+  sont celles de l'hôte.
+- **Les autres** : leur nom au-dessus de leur V, une liste d'équipe sous
+  votre barre de santé, des marqueurs sur l'ATH, la mini-carte et la
+  carte. Les pings et les marques du scanner arrivent chez vos partenaires.
+  Vos partenaires sont dans les contacts de votre téléphone : appelez-les.
+- **À terre, pas mort** : un V qui mourrait pendant qu'un partenaire est
+  debout tombe à terre, sans se vider de son sang ; un partenaire le
+  réanime en maintenant la touche d'interaction sur lui pendant 10
+  secondes. À terre de nouveau dans les 5 minutes, il est hors combat, et
+  se relève à côté d'un partenaire une fois le combat fini. C'est seulement
+  quand tous les V sont à terre en même temps que le jeu de l'hôte affiche
+  l'écran de mort.
+- **Les déplacements** : quand un joueur fait un voyage rapide, les autres
+  se voient proposer de le suivre ; vous pouvez monter dans la voiture d'un
+  partenaire quand une place est libre. Vos partenaires peuvent conduire
+  vos voitures (`lend` dans `tandem.ini`).
+- **Propre à chaque joueur** : le butin (chacun tire et ramasse le sien ;
+  les objets de quête et les armes iconiques arrivent chez chaque V), les
+  vendeurs et leur stock, l'argent, votre appartement et votre coffre,
+  votre garage.
+
+### Limites connues
+
+Franchement et en bref ; ce que tandem fait de chacune est sur le panneau
+d'état.
+
+- **Première version** : certaines fonctions n'ont tourné que face à un
+  second joueur simulé. Quand quelque chose a l'air faux, un rapport de bug
+  aide ([plus bas](#signaler-un-bug)).
+- **De deux à quatre joueurs**, IPv4 seulement, et le trafic du jeu n'est
+  pas chiffré.
+- **Seule l'histoire de l'hôte avance.** Les quêtes d'un invité attendent
+  pendant une session et n'y avancent pas ; seul l'hôte choisit dans les
+  dialogues.
+- **Ce que chaque jeu dessine à sa façon** : le sang, les impacts de balle
+  et les brûlures ; les flammes et la fumée ; les petits débris et la
+  plupart des objets physiques (poubelles, cônes, morceaux de voiture)
+  peuvent s'arrêter à des endroits différents ; les oiseaux et les trains
+  d'ambiance ; les éclairs ; le moment d'une chanson à la radio d'une
+  voiture (la station est celle du conducteur) ; les publicités sur les
+  écrans.
+- **Voulu, propre à chaque joueur** : un conteneur vidé brille encore pour
+  un partenaire qui ne l'a pas fouillé ; le stock des vendeurs ; la
+  décoration des appartements.
+- **Les activités du monde ouvert** (crimes signalés par la NCPD, missions
+  de fixer de quartier) sont partagées quand vous jouez près de l'hôte ;
+  les activités et contrats de Dogtown (Phantom Liberty) ne le sont pas.
+- **Les autres mods** : un objet, un véhicule ou un personnage d'un mod
+  absent de l'autre jeu s'y affiche comme un équivalent du jeu de base, et
+  vous êtes tous deux prévenus ; les mods qui ajoutent des quêtes doivent
+  être les mêmes sur chaque jeu.
+- **L'échange** entre joueurs est désactivé tant qu'il n'a pas été essayé
+  en jeu (`trade = on` dans `tandem.ini` l'active).
+- **Quand votre jeu ne peut pas faire tourner une partie de la coop** comme
+  prévu, il le dit (« La coop fonctionne sans : … ») et garde une ligne sur
+  le panneau d'état ; les autres joueurs sont prévenus aussi. Quand c'est
+  une partie dont la coop ne peut pas se passer, la coop reste désactivée
+  et la page Coop dit pourquoi.
+
+## Paramètres
+
+**Paramètres coop** (la page Coop des deux menus) tient sur une page :
+
+| Ligne               | Quoi                                                                                        |
+| ------------------- | ------------------------------------------------------------------------------------------- |
+| **Nom**             | votre nom en coop                                                                           |
+| **Tirs alliés**, **Renfort ennemi**, **Écart de niveau** | [les règles de l'hôte](#les-règles-de-lhôte) : les vôtres quand vous hébergez (un invité en session n'a pas ces lignes) |
+| **Campagne coop**   | ouverte aux amis, sur invitation, fermée ([Héberger](#héberger)) ; propre à l'hôte         |
+| **Alertes**         | toutes ; importantes (pas les nouvelles : trajets, appels, pauses…) ; minimales (seulement ce qui demande une réponse ou a mal tourné) |
+| **Marqueurs**       | les marqueurs des autres joueurs sur l'ATH, la mini-carte et la carte                       |
+| **Noms**            | le nom au-dessus des autres joueurs : de près (jusqu'à 12 m), toujours, non                 |
+| **Liste du groupe** | la liste sous votre barre de santé                                                          |
+
+Chaque changement est enregistré tout de suite. Le reste est dans
+`red4ext/plugins/tandem/tandem.ini`, lu au lancement du jeu, avec un
+commentaire (en anglais) au-dessus de chaque clé ; les clés inconnues et
+les valeurs fausses sont notées dans le journal de tandem et ignorées. Les
+clés qui peuvent servir à la plupart des joueurs : `relay` et
+`relay_token` (votre propre relais), `port`, `direct`, `lend`, `link`,
+`pings`, `spectate`, `leave` (ce que devient le monde d'un invité en
+partant), `vehicle_rewards`, `trade`. Toutes les clés, une par une (en
+anglais) : [Every setting](INSTALL.md#every-setting).
+
+## En cas de problème
+
+### Où sont les journaux
+
+Tous sous le dossier du jeu :
+
+| Fichier                           | Ce qu'il dit                                                        |
+| --------------------------------- | ------------------------------------------------------------------- |
+| `red4ext/logs/tandem-<date>.log`  | le journal de tandem : ce qu'il a trouvé au lancement, la session, les erreurs |
+| `red4ext/logs/red4ext-<date>.log` | celui de RED4ext : si `tandem.dll` a été chargé, et sinon pourquoi |
+| `r6/logs/redscript_rCURRENT.log`  | celui de redscript : si les scripts ont compilé                     |
+
+Les premières lignes du journal de tandem disent ce qu'il a trouvé :
+
+```
+tandem 0.2.0+2fa03ca loaded (protocol 27)
+game 3.0.88.46235 (built for patch 2.50, 3.0.88.46235)
+RED4ext: 1.31.0
+Codeware: 1.21.2
+TweakXL: 1.12.0
+```
+
+puis, une fois le menu principal affiché, `Phantom Liberty: enabled`.
+
+### Le panneau d'état
+
+Le panneau d'état des pages Coop (menu pause et menu principal) dit en
+clair ce qui se passe :
+
+- la session : qui est là, le ping de chacun, le code d'invitation, l'état
+  de la campagne (ouverte aux amis, sur invitation, fermée), les règles de
+  l'hôte (pour un invité) ;
+- les **différences** avec les autres jeux : une autre version de tandem,
+  une autre version du jeu, les fichiers de tandem, les autres mods ;
+- **Fonctionne sans : …** une partie de la coop que votre jeu ne peut pas
+  faire tourner comme prévu (avec « (votre réglage) » quand une clé de
+  `tandem.ini` l'a désactivée), **Repli utilisé N fois : …** un moyen
+  moindre pris pour une chose, et **Le jeu de NOM fonctionne sans : …** la
+  même chose pour le jeu d'un partenaire.
+
+Ces lignes ne sont pas des erreurs en soi : la coop continue. Un rapport de
+bug qui les contient est bienvenu.
+
+### Il n'y a pas d'entrée Coop dans le menu principal
+
+- **Une fenêtre au lancement dit « REDScript compilation has failed »** :
+  les scripts n'ont pas compilé, et le jeu tourne alors _sans aucun_ mod de
+  scripts (pas seulement tandem). `r6/logs/redscript_rCURRENT.log` dit où :
+
+  ```
+  [ERROR - Thu, 19 Nov 2026 12:14:43 +0100] [UNRESOLVED_REF] At …\r6\scripts\tandem\Coop.reds:71:13:
+      let x = Missing.Thing();
+              ^^^^^^^
+  unresolved reference 'Missing'
+
+  [ERROR - Thu, 19 Nov 2026 12:14:44 +0100] REDScript compilation has failed.
+  This error has been caused by mods listed below:
+  - tandem
+  ```
+
+  Quand le mod nommé est tandem : Codeware manque ou est plus ancien que
+  1.21.2 (des références à ses types non résolues), ou des fichiers d'une
+  ancienne version de tandem restent dans `r6/scripts/tandem` (supprimez ce
+  dossier et extrayez la version de nouveau). Quand un autre mod est nommé,
+  c'est lui qu'il faut mettre à jour ou retirer : tandem ne peut pas se
+  charger tant que tous les mods de scripts ne compilent pas.
+
+- **Pas de fenêtre, et pas de `red4ext/logs/tandem-*.log` non plus** :
+  RED4ext n'est pas installé ou ne se charge pas (sous Linux : l'option de
+  lancement ci-dessus manque), ou `tandem.dll` n'est pas à
+  `red4ext/plugins/tandem/tandem.dll` (le zip a été extrait ailleurs, ou
+  dans un dossier à lui).
+- **Pas de fenêtre, le journal de tandem existe** : redscript n'est pas
+  installé (`engine/tools/scc.exe` manque), ou `r6/scripts/tandem` est vide.
+
+### La page Coop dit « Coop désactivée »
+
+La vérification au lancement a trouvé un problème et le dit dans une
+fenêtre (en anglais), par exemple :
+
+- _This tandem is built for Cyberpunk 2077 patch 2.50 (3.0.88.46235); this
+  game is 3.0.80.51928._ Mettez le jeu à jour, ou installez la version de
+  tandem faite pour votre patch. Après une mise à jour du jeu, attendez que
+  RED4ext, redscript, Codeware, TweakXL **et** tandem soient mis à jour.
+- _Codeware 1.20.5 is too old: tandem needs 1.21.2 or newer._ Mettez-le à
+  jour.
+- _TweakXL is not installed._ Installez-le.
+- _This game does not have the Phantom Liberty expansion._ tandem en a
+  besoin sur le jeu de chaque joueur ; aucun réglage ne permet de jouer
+  sans.
+- _Phantom Liberty is owned but not installed or not enabled in this
+  game._ Installez-la depuis la bibliothèque de votre boutique (Steam : les
+  propriétés du jeu → DLC ; GOG et Epic : les extensions du jeu), lancez le
+  jeu et vérifiez que le menu principal la montre.
+- _tandem's tweaks are missing (r6/tweaks/tandem)._ Extrayez de nouveau le
+  zip en entier.
+- « Ce jeu ne peut pas faire fonctionner la coop sans … : tandem ne
+  correspond pas à cette version du jeu » : une partie dont la coop ne peut
+  pas se passer ne marche pas sur ce jeu. Mettez à jour tandem, ou le jeu,
+  et envoyez un rapport de bug.
+
+Tant qu'il est désactivé, tandem n'installe rien dans le jeu : le jeu solo
+n'est pas touché.
+
+### Un invité n'arrive pas à se connecter
+
+- « hôte injoignable » : le code ou l'adresse est faux, l'hôte n'a pas
+  encore chargé de sauvegarde en tant qu'hôte, son jeu est fermé ou ne vous
+  est pas ouvert, son pare-feu bloque le jeu (autorisez `Cyberpunk2077.exe`
+  en UDP sur les réseaux privés), ou (sans relais) sa box ne redirige pas
+  l'UDP 27450. Essayez d'abord sur le même réseau.
+- « la session est complète » : une session tient quatre joueurs.
+- « aucune session n'a ce code d'invitation (erroné ou expiré) », « le
+  code d'invitation ne mène à aucune session » : demandez à l'hôte le code
+  que son panneau montre maintenant.
+- « sa partie ne vous est pas ouverte pour le moment (sur invitation, ou
+  complète) : demandez-lui un code » : la campagne de l'hôte est sur
+  invitation.
+- « trop de tentatives : réessayez dans une minute » : le relais limite les
+  mauvais codes ; patientez.
+- « Rejoindre par code demande un relais » : votre `tandem.ini` a un
+  `relay =` vide. Écrivez le même `relay = …` que l'hôte et relancez le
+  jeu.
+- « le relais n'a pas répondu » : le relais est arrêté ou votre réseau
+  bloque l'UDP ; réessayez plus tard, ou jouez par adresse.
+
+### Versions différentes entre joueurs
+
+Ces messages viennent en anglais.
+
+- **Des versions de tandem différentes** (un autre protocole) : l'invité
+  est refusé et lit _Could not join: your tandem speaks protocol 26, the
+  host's (0.2.0+2fa03ca) protocol 27: both players need the same tandem
+  release_ ; l'hôte lit _NAME could not join: their tandem (…) speaks
+  protocol 26, yours (…) protocol 27_. Installez la même version sur
+  chaque jeu.
+- **Un joueur n'a pas Phantom Liberty** : il est refusé. Il lit _Could not
+  join: your game has no Phantom Liberty: tandem needs the expansion on
+  every player's game_ et l'hôte _NAME could not join: their game has no
+  Phantom Liberty_. (Normalement on n'en arrive pas là : un jeu sans elle
+  garde la coop désactivée dès son propre menu.)
+- **Même protocole, autre chose diffère** : la session continue, et chaque
+  joueur est prévenu une fois de ce qui diffère : la version de tandem,
+  celle du jeu, les scripts ou les fiches de tandem (extrayez de nouveau
+  toute la version, sur les deux jeux), ou la liste des autres mods.
+
+### Les autres mods
+
+tandem joue à côté des autres mods, et ne refuse jamais une session à
+cause d'eux. Il range les mods de chaque jeu selon ce qu'ils ajoutent
+(seulement à votre écran, de nouveaux objets, véhicules, personnages ou
+apparences, des changements de jeu) et vous dit ce qui diffère, par exemple
+« Judy a des mods que vous n'avez pas (3) : 2 avec de nouveaux objets
+(montrés comme des objets d'origine proches), 1 qui changent le jeu ». Seuls
+un numéro pour chaque mod et ce qu'il ajoute quittent votre PC ; son nom ne
+va qu'à un partenaire qui ouvre **Coop → Mods des partenaires** dans le
+menu pause, et seulement pour les mods qu'il n'a pas.
+
+- Les mods qui ne changent que l'apparence, le son ou l'interface sont sans
+  risque.
+- Une arme, un vêtement, une voiture ou un personnage d'un mod absent de
+  l'autre jeu s'y affiche comme un équivalent du jeu de base (ou pas du
+  tout), et vous êtes tous deux prévenus. Un objet d'un tel mod ne peut
+  être ni échangé, ni lâché, ni donné à un joueur qui ne l'a pas : il reste
+  chez vous.
+- Les mods qui changent le jeu (statistiques des armes, santé des ennemis,
+  IA, piratages, temps) devraient être les mêmes sur chaque jeu, sinon
+  chaque joueur voit un combat un peu différent : les règles de l'hôte
+  s'appliquent aux ennemis partagés. Un mod qui change la météo est
+  remplacé par la météo de l'hôte ; le ralenti d'un mod est partagé comme
+  une bulle de temps.
+- **Ne faites pas tourner un autre mod multijoueur** à côté de tandem. Les
+  mods qui changent les quêtes, le système de sauvegarde, l'apparition des
+  PNJ, la circulation ou la foule touchent à ce que tandem partage : quand
+  quelque chose semble désynchronisé, réessayez sans eux avant de signaler
+  un bug.
+- Coop → Mods des partenaires liste chaque comparaison et tout ce qui est
+  montré autrement.
+
+## Signaler un bug
+
+Faites un rapport juste après le problème, sur le jeu de **chaque**
+joueur :
+
+- en jeu ou dans le menu principal : **Coop** → **Écrire un rapport de
+  bug** ;
+- ou, quand le jeu ne démarre pas : lancez
+  `red4ext/plugins/tandem/tandem-report.exe` (sous Linux, l'entrée du menu
+  coop est le plus simple ; les fichiers qu'il rassemble sont listés
+  ci-dessous si vous voulez les réunir à la main).
+
+Les deux écrivent `red4ext/plugins/tandem/reports/tandem-report-<date>.zip`
+et n'envoient rien nulle part. Ouvrez un ticket sur
+<https://github.com/RPCU/tandem/issues> avec le zip de chaque joueur, et
+dites ce que vous avez fait, ce que vous attendiez, ce qui s'est passé, et
+à peu près quand (les journaux ont l'heure). Pour un problème qui revient,
+`observer = on` dans `tandem.ini` garde davantage pour le rapport suivant.
+
+Le zip contient exactement :
+
+| Fichier               | Quoi                                                                                                                                         |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `versions.txt`        | la version de tandem ; celles du jeu, de RED4ext, Codeware, TweakXL, ArchiveXL ; les empreintes des fichiers de tandem ; le résultat de la vérification au lancement |
+| `tandem.log`          | le dernier `red4ext/logs/tandem-*.log` (ses 2 derniers Mo)                                                                                   |
+| `tandem.previous.log` | celui d'avant (la partie qui a planté, quand vous avez relancé pour faire le rapport)                                                        |
+| `red4ext.log`         | les 200 dernières lignes du dernier `red4ext/logs/red4ext-*.log`                                                                             |
+| `redscript.log`       | les 200 dernières lignes de `r6/logs/redscript_rCURRENT.log`                                                                                 |
+| `tandem.ini`          | vos réglages, sans `relay_token` ni `join`                                                                                                   |
+| `last-session.txt`    | la dernière session en quelques lignes : rôle, durée, nombre de joueurs, pourquoi elle s'est terminée, ping, resynchronisations              |
+
+Avant d'y entrer, chaque fichier est nettoyé : le dossier du jeu devient
+`<game>`, le nom d'utilisateur dans un chemin devient `<user>`, et les
+adresses IPv4 ne gardent que leur première moitié (`203.0.x.x`). Ce qui
+reste et que vous voudrez peut-être savoir : les noms des joueurs tels
+qu'écrits dans `tandem.ini`, le nom d'hôte du relais et, dans les deux fins
+de journaux de RED4ext et redscript, les noms de fichiers de vos autres
+mods. Le nombre de vos autres mods et une empreinte de leurs noms sont
+inclus ; leur liste ne l'est pas. Les sauvegardes, captures d'écran,
+enregistrements et la liste des hôtes récents ne sont jamais inclus.

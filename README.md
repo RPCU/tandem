@@ -68,11 +68,14 @@ firewall, replicas): [docs/relay.md](docs/relay.md).
 ```sh
 tools/build.sh --force build:plugin test # build (here or on anya), test
 task package:files               # build/package/tandem-<build>.zip + symbols zip
+task release:check               # the zip checked before it is published
 ```
+
+Cutting and publishing one, step by step: [release.md](docs/architecture/release.md#cutting-a-release).
 
 ## Docs
 
-- [Installing and playing](dist/INSTALL.md) — for players: requirements, hosting and joining, troubleshooting
+- [Installing and playing](docs/INSTALL.md) ([en français](docs/INSTALL.fr.md)) — for players: requirements, hosting and joining, troubleshooting
 - [Running a relay](docs/relay.md) — for whoever operates a tandem-relay
 - [Releases](docs/architecture/release.md) — packaging, compatibility checks, bug reports
 - [First two-player session](docs/playtest.md) — the checklist

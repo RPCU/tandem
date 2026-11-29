@@ -110,7 +110,7 @@ idle: …); recorder on|off; transform guard on|off (why); dismemberment guard h
 - Configuration: `tandem.ini` next to the DLL, read at startup; the
   default is solo (`role = off`). Every key with its default is in
   `dist/tandem.ini` (shipped as `tandem.default.ini`) and
-  `dist/INSTALL.md`; each is explained in the topic file it belongs to:
+  `docs/INSTALL.md` ("Every setting"); each is explained in the topic file it belongs to:
   role, address, port, name, `last_address` here; `relay`, `relay_token`,
   `join`, `code`, `direct` (`relay.md`); `level_gap` (`progression.md`); pose (`players.md`); story,
   quest_freeze, quest_freeze_allow, `quest_freeze_gigs`, `quest_interact`

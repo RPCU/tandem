@@ -19,7 +19,7 @@ On **both** machines:
 
 - [ ] Cyberpunk 2077 patch 2.50 **with Phantom Liberty installed and
       enabled**, RED4ext, redscript, Codeware and TweakXL at the versions
-      of [INSTALL.md](../dist/INSTALL.md); the game starts and loads a save
+      of [INSTALL.md](INSTALL.md); the game starts and loads a save
       without tandem.
 - [ ] Write down the other mods installed. For the first session, as few
       as possible, and the same on both; gameplay mods off.
