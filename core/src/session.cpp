@@ -42,17 +42,25 @@ bool Reached(enet_uint32 now, enet_uint32 when) {
 } // namespace
 
 namespace {
-thread_local const std::uint64_t *t_clock = nullptr;
-} // namespace
-
-std::uint64_t NowUs() {
-  if (t_clock)
-    return *t_clock;
+thread_local ClockSource *t_clock = nullptr;
+thread_local std::vector<std::uint64_t> *t_readings = nullptr;
+std::uint64_t SteadyUs() {
   using namespace std::chrono;
   return duration_cast<microseconds>(steady_clock::now().time_since_epoch()).count();
 }
+} // namespace
 
-void SetThreadClock(const std::uint64_t *now) { t_clock = now; }
+std::uint64_t NowUs() {
+  const auto now = t_clock ? t_clock->Now() : SteadyUs();
+  if (t_readings)
+    t_readings->push_back(now);
+  return now;
+}
+
+std::uint64_t PeekNowUs() { return t_clock ? t_clock->Peek() : SteadyUs(); }
+
+void SetThreadClock(ClockSource *source) { t_clock = source; }
+void SetThreadReadings(std::vector<std::uint64_t> *sink) { t_readings = sink; }
 
 // A session with no socket: what a trace's replay injects, and what was sent.
 struct Session::OfflineWire {
@@ -65,7 +73,7 @@ struct Session::OfflineWire {
     while (!queued.empty()) {
       auto event = std::move(queued.front());
       queued.pop_front();
-      const auto now = NowUs();
+      const auto now = PeekNowUs();
       if (event.kind == Event::Kind::Connected)
         connected[event.peer] = now;
       else if (event.kind == Event::Kind::Disconnected)
@@ -502,7 +510,7 @@ std::optional<Stats> Session::StatsOf(PeerId id) const {
     const auto it = m_impl->offline->connected.find(id);
     if (it == m_impl->offline->connected.end())
       return std::nullopt;
-    return Stats{.quietMs = static_cast<std::uint32_t>((NowUs() - it->second) / 1000)};
+    return Stats{.quietMs = static_cast<std::uint32_t>((PeekNowUs() - it->second) / 1000)};
   }
   auto *peer = m_impl->PeerOf(id);
   if (!peer)

@@ -21,8 +21,21 @@ namespace tandem::net {
 std::uint64_t NowUs();
 
 // A replay's own clock (tandem/trace.hpp): NowUs() on this thread reads
-// `*now` until it is set back to nullptr. Other threads keep the real one.
-void SetThreadClock(const std::uint64_t *now);
+// `source` (each reading the game's did, in order) until it is set back to
+// nullptr. Other threads keep the real one.
+class ClockSource {
+public:
+  virtual ~ClockSource() = default;
+  virtual std::uint64_t Now() = 0;  // the next reading
+  virtual std::uint64_t Peek() = 0; // the last, without taking one
+};
+void SetThreadClock(ClockSource *source);
+// A recording's (tandem/trace.hpp): every NowUs() on this thread is also
+// pushed into `sink` until it is set back to nullptr.
+void SetThreadReadings(std::vector<std::uint64_t> *sink);
+// The clock for those that watch (a referee, a recorder, an offline
+// session): neither taken from a replay's readings nor recorded.
+std::uint64_t PeekNowUs();
 
 // Stable while the peer is connected; 1-based so 0 means "none".
 using PeerId = std::uint32_t;

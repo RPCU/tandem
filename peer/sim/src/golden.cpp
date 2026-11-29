@@ -138,7 +138,7 @@ GoldenResult ReplayGolden(const std::vector<trace::Trace> &traces) {
       const bool host = trace.header.host;
       endpoint.SetWireTap([referee, replayer, &endpoint,
                            host](Endpoint::Wire wire, p::PlayerId peer, const p::Message &message) {
-        const auto now = net::NowUs();
+        const auto now = net::PeekNowUs();
         if (wire == Endpoint::Wire::Out) {
           if (const auto recorded = replayer->RecordedFor(message))
             referee->Sent(peer, *recorded, now);
@@ -146,9 +146,9 @@ GoldenResult ReplayGolden(const std::vector<trace::Trace> &traces) {
             referee->Sent(peer, message, now);
         } else if (!host && std::holds_alternative<p::Digest>(message)) {
           const auto ours = endpoint.LocalDigest();
-          referee->Received(peer, message, now, endpoint.HostNowUs(), &ours);
+          referee->Received(peer, message, now, endpoint.PeekHostNowUs(), &ours);
         } else {
-          referee->Received(peer, message, now, endpoint.HostNowUs());
+          referee->Received(peer, message, now, endpoint.PeekHostNowUs());
         }
       });
     }

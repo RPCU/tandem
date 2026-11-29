@@ -1302,6 +1302,8 @@ public:
   // estimate of the offset is slewed in (kClockSlew), never jumped to: every
   // remote thing is drawn on this timeline, and a step would be a hitch.
   std::uint64_t HostNowUs() const;
+  // The same on net::PeekNowUs (a referee's, a recorder's: no reading taken).
+  std::uint64_t PeekHostNowUs() const;
   static constexpr double kClockSlew = 0.05;            // at most 50 us per ms
   static constexpr std::int64_t kClockJumpUs = 250'000; // further off: jump at once
 
@@ -1404,6 +1406,8 @@ public:
     virtual void Out(proto::PlayerId to, const proto::Message &message) = 0;
     // What Poll() returned at (before its events are acted on).
     virtual void Polled(std::uint64_t nowUs) = 0;
+    // When its timers ran (after the events were acted on).
+    virtual void Timers(std::uint64_t nowUs) = 0;
     // A call of the game's that says no message of its own (PinNpc...):
     // its name and arguments, as trace::ApplyInvoke makes it again.
     struct Arg {

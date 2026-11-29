@@ -181,12 +181,15 @@ sim|sim-fuzz --trace-dir DIR` (`sim.ttrace`; `seed-N/host.ttrace` and
 - **The replay** (`trace::Replayer`): an offline endpoint of today's core
   (`Endpoint::Offline`: `net::Session::Offline`, no socket) on a clock of
   the recording's (`net::SetThreadClock`): each step at its recorded time,
-  each event's handler at the time the game's read, what the network
-  handed the game injected, each call made again. What it sends is
+  each clock reading the endpoint made in an Update handed back in order
+  (the recorder keeps them, `net::SetThreadReadings`; watchers read
+  `net::PeekNowUs`, so a referee takes none), what the network handed the
+  game injected, each call made again. What it sends is
   compared with what the game sent, step by step: the same encoding, but
   for clock readings within 2 ms (an 8-byte stamp near the replay's clock
   or the host's; a message's `timeUs`, a pose frame's low bits, a state's
-  step back); and the events by name. A difference is a diff line (`12.345
+  step back; a pose frame's hips a step and a few rotation bytes off, libm's
+  last bit differing between CPUs); and the events by name. A difference is a diff line (`12.345
 s: update: sent X to player 2 where the recording has Y`). A call the
   game made inside another is the outer one's (the replay makes it again).
 - **Checked** (`sim::ReplayGolden`, `sim/golden.hpp`; `tandem-peer

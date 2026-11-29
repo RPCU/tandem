@@ -79,8 +79,13 @@ struct Entry {
   // each followed by ','.
   std::string text;
   std::uint16_t helloVersion{};            // Net Malformed: PeekHelloVersion (0: none)
-  std::uint64_t polledUs{};                // Update: when Poll() returned (0: as it began)
+  std::uint64_t polledUs{};                // Update, Idle: when Poll() returned (0: as it began)
+  std::uint64_t timersUs{};                // Events, Idle: when its timers ran (0: unknown)
   std::vector<Endpoint::Tracer::Arg> args; // Invoke (`text`: the method)
+  // Events, Idle: every clock reading the endpoint made in its Update, in
+  // order (the replay hands them out again), and what they count from.
+  std::vector<std::uint64_t> readings;
+  std::uint64_t readingsFromUs{};
 
   std::optional<proto::Message> Decoded() const;
 };
@@ -131,6 +136,7 @@ public:
   void Out(proto::PlayerId to, const proto::Message &message) override;
   void Left(const std::string &reason) override;
   void Polled(std::uint64_t nowUs) override;
+  void Timers(std::uint64_t nowUs) override;
   void Invoke(std::string_view method, std::vector<Endpoint::Tracer::Arg> args) override;
 
 private:
@@ -144,8 +150,9 @@ private:
   Header m_header;
   std::ofstream m_out;
   std::vector<std::byte> m_memory, m_update, m_pending;
+  std::vector<std::uint64_t> m_readings; // the endpoint's clock readings this Update
   bool m_inUpdate{}, m_updateBusy{}, m_updateHead{}, m_failed{}, m_full{};
-  std::uint64_t m_updateBeginUs{}, m_updatePolledUs{};
+  std::uint64_t m_updateBeginUs{}, m_updatePolledUs{}, m_updateTimersUs{};
   std::uint64_t m_updateUs{}, m_lastUs{}, m_lastFlushUs{}, m_bytes{}, m_entries{};
   std::string m_error;
 };
@@ -219,6 +226,7 @@ public:
 
 private:
   class Capture;
+  class Clock;
   bool Alike(std::span<const std::byte> recorded, std::span<const std::byte> sent) const;
   void Compare(const std::string &step, const std::vector<const Entry *> &recordedOut,
                const std::string &recordedEvents);
@@ -227,6 +235,9 @@ private:
   const Trace &m_trace;
   Options m_options;
   std::uint64_t m_now{};
+  std::unique_ptr<Clock> m_clock;
+  const std::vector<std::uint64_t> *m_readings{}; // this Update's, handed out in order
+  std::size_t m_readAt{};
   std::size_t m_next{};
   std::unique_ptr<Capture> m_capture;
   std::unique_ptr<Endpoint> m_endpoint;
