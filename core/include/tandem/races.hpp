@@ -113,6 +113,14 @@ bool BegunUnheard(bool racing, bool wasRacing, std::int32_t phase);
 inline constexpr float kGoneQuiet = 3.0f;
 bool RaceGone(bool racing, std::int32_t phase, float seenRunning, float goAt, float endedAt,
               float now);
+// When the racing system was last seen running: now while it says so.
+float SeenRunning(bool racing, float seenRunning, float now);
+// Our race gone (RaceGone): our finish when we finished or passed every
+// checkpoint, else we left it.
+enum class Gone : std::uint8_t { Keep = 0, Finish = 1, Leave = 2 };
+Gone GoneStep(bool gone, bool finished, std::int32_t count, std::int32_t points);
+// A checkpoint passed keeps where our V was, kMaxPoints at most.
+bool KeepsPoint(std::int32_t points);
 // Our V passed a checkpoint: the HUD's fact rose while running.
 bool CheckpointPassed(std::int32_t fact, std::int32_t was, std::int32_t phase);
 // The route looked for again every kRouteEvery while none, before our first
@@ -141,6 +149,27 @@ bool PaysJoiner(std::uint32_t who, std::uint32_t you, bool finished, std::int32_
 
 // The first starter heard keeps us until its race is over or quiet.
 bool OtherStarter(std::uint32_t starter, std::uint32_t heard);
+// A starter's word of its race (phase `phase`): ignored (said by another
+// player, of another starter's race while we follow one, or a race new to
+// us already over), a race new to us followed from now, or the one we
+// follow. `following`: the starter we follow (0: none) and its race.
+enum class Info : std::uint8_t { Ignore = 0, Fresh = 1, Known = 2 };
+Info InfoStep(std::uint32_t starter, std::uint32_t player, std::uint32_t following,
+              std::uint32_t race, std::uint32_t followingRace, std::int32_t phase);
+// Its countdown heard (a word at checkpoint 1), once; its race over (3) or
+// abandoned (4).
+bool CountdownHeard(std::int32_t checkpoint, bool countdown);
+inline constexpr bool InfoEnded(std::int32_t phase) { return phase >= 3; }
+// Racing it: out of our race car while it runs, unfinished, timed (Since,
+// Waiting) until kCarOutFor, then we left (Left); else In.
+inline constexpr float kCarOutFor = 10.0f;
+enum class CarOut : std::uint8_t { In = 0, Since = 1, Waiting = 2, Left = 3 };
+CarOut CarOutStep(bool inCar, std::int32_t phase, bool finished, float carOutSince, float now);
+// Our progress said: a checkpoint passed, our finish, or kProgressEvery
+// since the last word.
+inline constexpr float kProgressEvery = 2.0f;
+bool ProgressDue(std::int32_t checkpoint, std::int32_t before, bool finished, bool wasDone,
+                 float lastProgress, float now);
 // Its start heard (running now, not before), and what it means for us: 1
 // we race (seated in our car), 2 too late (asked or placing), 0 we watch.
 bool GoHeard(std::int32_t phase, std::int32_t before);

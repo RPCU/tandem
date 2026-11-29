@@ -206,3 +206,47 @@ TEST_CASE("races: theirs: one starter at a time, the start, our own rewards; the
   CHECK(races::RacerState(false, true, 0.0f) == 2);
   CHECK(races::RacerState(false, false, 5.0f) == 2);
 }
+
+TEST_CASE("races: ours each tick: the racing system seen, gone without its end, a point kept") {
+  CHECK(races::SeenRunning(true, 3.0f, 9.0f) == 9.0f);
+  CHECK(races::SeenRunning(false, 3.0f, 9.0f) == 3.0f);
+  CHECK(races::GoneStep(false, true, 5, 5) == races::Gone::Keep);
+  CHECK(races::GoneStep(true, true, 5, 0) == races::Gone::Finish);
+  CHECK(races::GoneStep(true, false, 5, 5) == races::Gone::Finish); // every checkpoint passed
+  CHECK(races::GoneStep(true, false, 5, 4) == races::Gone::Leave);
+  CHECK(races::GoneStep(true, false, 0, 4) == races::Gone::Leave); // no count known
+  CHECK(races::KeepsPoint(63));
+  CHECK_FALSE(races::KeepsPoint(64));
+}
+
+TEST_CASE(
+    "races: theirs: a starter's word followed, its countdown, out of our car, our progress said") {
+  // Not its starter's own word; another starter while we follow one.
+  CHECK(races::InfoStep(5, 6, 0, 1, 0, 1) == races::Info::Ignore);
+  CHECK(races::InfoStep(5, 5, 7, 1, 1, 1) == races::Info::Ignore);
+  // New to us: followed, unless already over.
+  CHECK(races::InfoStep(5, 5, 0, 1, 0, 1) == races::Info::Fresh);
+  CHECK(races::InfoStep(5, 5, 0, 1, 0, 2) == races::Info::Fresh);
+  CHECK(races::InfoStep(5, 5, 0, 1, 0, 3) == races::Info::Ignore);
+  CHECK(races::InfoStep(5, 5, 5, 2, 1, 4) == races::Info::Ignore); // its next race, over
+  CHECK(races::InfoStep(5, 5, 5, 2, 1, 1) == races::Info::Fresh);
+  // The one we follow, whatever its phase.
+  CHECK(races::InfoStep(5, 5, 5, 1, 1, 2) == races::Info::Known);
+  CHECK(races::InfoStep(5, 5, 5, 1, 1, 4) == races::Info::Known);
+  CHECK(races::CountdownHeard(1, false));
+  CHECK_FALSE(races::CountdownHeard(1, true));
+  CHECK_FALSE(races::CountdownHeard(0, false));
+  CHECK_FALSE(races::InfoEnded(2));
+  CHECK(races::InfoEnded(3));
+  CHECK(races::InfoEnded(4));
+  CHECK(races::CarOutStep(true, 2, false, 5.0f, 20.0f) == races::CarOut::In);
+  CHECK(races::CarOutStep(false, 1, false, 5.0f, 20.0f) == races::CarOut::In);
+  CHECK(races::CarOutStep(false, 2, true, 5.0f, 20.0f) == races::CarOut::In);
+  CHECK(races::CarOutStep(false, 2, false, 0.0f, 20.0f) == races::CarOut::Since);
+  CHECK(races::CarOutStep(false, 2, false, 10.0f, 20.0f) == races::CarOut::Waiting);
+  CHECK(races::CarOutStep(false, 2, false, 10.0f, 20.1f) == races::CarOut::Left);
+  CHECK(races::ProgressDue(2, 1, false, false, 9.0f, 10.0f));
+  CHECK(races::ProgressDue(2, 2, true, false, 9.0f, 10.0f));
+  CHECK(races::ProgressDue(2, 2, false, false, 8.0f, 10.0f));
+  CHECK_FALSE(races::ProgressDue(2, 2, false, false, 8.5f, 10.0f));
+}
