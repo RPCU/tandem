@@ -992,13 +992,24 @@ report_until() {
 await_report() { report_until ours "$@"; }
 await_preport() { report_until partner "$@"; }
 # The thread probe (docs/architecture/testing.md): no script hook ran beside
-# the script tick (on another thread while it ran) since the mark; each is
-# logged the first time, then summed up.
+# the script tick (on another thread while it ran) since the scenario began
+# (probe_file, probe_line: its first mark, whatever marks it set after); each
+# is logged the first time, then summed up.
+probe_file='' probe_line=0
+probe_since() {
+  if [ -z "$probe_file" ]; then
+    since
+    return
+  fi
+  { mirrored "$dir/$probe_file" "$probe_line" || remote "cd '$dir'; tail -n +$((probe_line + 1)) '$probe_file'"; } 2>/dev/null || true
+  # A new log since (the game started again): all of the current one too.
+  [ "$mark_file" = "$probe_file" ] || since
+}
 on_game_thread() {
   local names
   synced
-  names=$(since | sed -n 's/.*threads: hook \([^ ]*\) ran beside the script tick.*/\1/p' | sort -u | tr '\n' ' ' || true)
-  [ -n "$names" ] || names=$(since | sed -n 's/.*threads: [1-9][0-9]* hooks beside the script tick: //p' | tail -1 || true)
+  names=$(probe_since | sed -n 's/.*threads: hook \([^ ]*\) ran beside the script tick.*/\1/p' | sort -u | tr '\n' ' ' || true)
+  [ -n "$names" ] || names=$(probe_since | sed -n 's/.*threads: [1-9][0-9]* hooks beside the script tick: //p' | tail -1 || true)
   [ -n "$names" ] || return 0
   fail "script hooks ran beside the script tick (queue them, testing.md): $names"
 }
@@ -1596,8 +1607,10 @@ run() {
       if [ -n "$had_peer" ]; then teardown | sed 's/^/  /'; fi
       repair "$file"
     fi
+    probe_file='' probe_line=0
     if $game healthy >/dev/null 2>&1; then
       mark
+      probe_file=$mark_file probe_line=$mark_line
       reset
       # Golden traces: this scenario's engine-boundary segment from here.
       [ "${TANDEM_GOLDEN:-0}" = 0 ] || $game cmd golden cut >/dev/null 2>&1 || true
