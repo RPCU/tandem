@@ -27,6 +27,12 @@ public class TandemStorySystem extends ScriptableSystem {
   private let m_phone: ref<TandemPhone>;
   private let m_dialogue: ref<TandemDialogue>;
   private let m_scenes: ref<TandemScenes>;
+  // Listen in (Listen.reds): our minor conversations for the players near,
+  // theirs for us. What our V's scene is to the others: 0 open, 1 listened
+  // in, 2 private (TandemStory.ListenShare); whether our V was in one.
+  private let m_listen: ref<TandemListen>;
+  private let m_share: Int32;
+  private let m_wasInScene: Bool;
   // Story restrictions (Restrictions.reds): the host's reported, a guest's
   // worn while in the host's moment.
   private let m_restrictions: ref<TandemRestrictions>;
@@ -197,6 +203,8 @@ public class TandemStorySystem extends ScriptableSystem {
     this.m_garage.Start(this.GetGameInstance());
     this.m_scenes = new TandemScenes();
     this.m_scenes.Start(this.GetGameInstance(), this);
+    this.m_listen = new TandemListen();
+    this.m_listen.Start(this.GetGameInstance(), this);
     this.m_restrictions = new TandemRestrictions();
     this.m_restrictions.Start(this.GetGameInstance(), this);
     this.m_spectate = new TandemSpectate();
@@ -322,6 +330,8 @@ public class TandemStorySystem extends ScriptableSystem {
     if TandemStory.Live(this.m_you, this.m_playing) {
       this.ScanCompanions();
       this.UpdatePrivate();
+      this.m_listen.OwnerTick(this.Now(), this.m_share == 1);
+      this.m_listen.Tick(this.Now());
       this.SendFlags();
       if this.m_isHost {
         this.HostTick();
@@ -531,6 +541,7 @@ public class TandemStorySystem extends ScriptableSystem {
             }
           }
           this.EndPrivate();
+          this.m_listen.Leave();
           this.m_you = 0u;
           // Left from the co-op menu with no other session chosen: solo again.
           if !TandemStory.StoryOn() {
@@ -638,6 +649,16 @@ public class TandemStorySystem extends ScriptableSystem {
           if !this.m_isHost {
             this.m_scenes.OnEvent(event);
           }
+          break;
+        case 70:
+        case 71:
+        case 72:
+        case 73:
+        case 74:
+        case 75:
+        case 76:
+          // Another player's conversation, host or guest (Listen.reds).
+          this.m_listen.OnEvent(event);
           break;
         case 41:
           // A reward our game lacks (a mod's; said on screen): not given.
@@ -1134,6 +1155,7 @@ public class TandemStorySystem extends ScriptableSystem {
     this.m_phone.Close();
     this.m_dialogue.Close();
     this.m_scenes.Leave();
+    this.m_listen.Leave();
     this.m_spectate.Leave();
     // What we loaded of the host's world (its quest interiors), off again.
     if IsDefined(this.m_world) {
@@ -1498,11 +1520,25 @@ public class TandemStorySystem extends ScriptableSystem {
     let tier = PlayerPuppet.GetSceneTier(player);
     let kind = tier >= 2 ? TandemStory.SceneClass() : 0;
     let want = TandemStory.PrivateScene(this.m_forcedPrivate, tier, kind, this.m_inPrivate);
+    // A minor conversation is listened in by the players near
+    // (scene-replay.md §14); romance and listed ones stay private.
+    let share = TandemStory.ListenShare(this.m_forcedPrivate, tier, kind, this.m_share);
+    if share != this.m_share {
+      if share == 1 {
+        TandemNative.Log(s"story: our conversation (tier \(tier)) is heard by the players near");
+      }
+      this.m_share = share;
+    }
+    // (tests) A scene story scene play started is over once it lets go of our V.
+    if this.m_wasInScene && tier < 2 {
+      TandemStory.SceneTestOver();
+    }
+    this.m_wasInScene = tier >= 2;
     if NotEquals(want, this.m_inPrivate) {
       this.m_inPrivate = want;
       TandemStory.SetPrivate(want);
       if want {
-        TandemNative.Log(s"story: private scene (\(kind == 3 ? "romance" : "minor"), tier \(tier)): the others see us busy");
+        TandemNative.Log(s"story: private scene (\(kind == 3 ? "romance" : kind == 4 ? "listed private" : "forced"), tier \(tier)): the others see us busy");
       } else {
         this.ShowPuppets();
         TandemNative.Log("story: private scene over");
@@ -2019,6 +2055,10 @@ public class TandemStorySystem extends ScriptableSystem {
       TandemNative.Log(s"story: test private scene \(this.m_forcedPrivate ? "on" : "off")");
     } else if StrBeginsWith(command, "story scene") {
       this.m_scenes.Command(command);
+    } else if Equals(command, "story listen") {
+      // (test) what we hear of the others' conversations, and say of ours.
+      TandemNative.Log(this.m_listen.Report());
+      TandemNative.Log(TandemStory.ListenReport());
     } else if StrBeginsWith(command, "story spectate") || StrBeginsWith(command, "story moments") {
       this.m_spectate.Command(command);
     } else if StrBeginsWith(command, "story interact") {

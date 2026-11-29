@@ -5,6 +5,7 @@
 // apart from Runtime: the story has its own messages and its own script.
 
 #include "tandem/interact.hpp"
+#include "tandem/listen.hpp"
 #include "tandem/moments.hpp"
 #include "tandem/openworld.hpp"
 #include "tandem/prefabs.hpp"
@@ -77,6 +78,13 @@ public:
   // host says becomes cues for the script.
   scene::Stage &Stage() { return m_stage; }
   scene::Replay &Replay() { return m_replay; }
+  // Listen in (scene-replay.md §14), game thread: our own minor
+  // conversation as our game samples it (any game, host or guest), its
+  // actors for the next sample, and the others' we hear (cues for the
+  // script).
+  listen::Stage &ListenStage() { return m_listenStage; }
+  std::vector<scene::ActorSample> &ListenActors() { return m_listenActors; }
+  listen::Board &Listen() { return m_listenBoard; }
   // The bodies around a scene, as the script lists them (actors, the host's
   // V, the other watchers), for WatchSpot and KeepOut.
   std::vector<proto::Vec3> &Bodies() { return m_bodies; }
@@ -176,6 +184,9 @@ private:
 
   scene::Stage m_stage;
   scene::Replay m_replay;
+  listen::Stage m_listenStage;
+  std::vector<scene::ActorSample> m_listenActors;
+  listen::Board m_listenBoard;
   std::vector<proto::Vec3> m_bodies;
   std::vector<scene::ActorSample> m_actors;
   std::vector<scene::PropSample> m_props;

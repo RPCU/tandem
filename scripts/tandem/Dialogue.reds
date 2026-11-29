@@ -67,6 +67,9 @@ public class TandemDialogue {
   private let m_ownListening: Bool;
   private let m_cbOwn: ref<CallbackHandle>;
   private let m_native: array<Uint64>;
+  // Either: the stand-in ids we wrote (a line of the host's, or of a
+  // conversation we listen in on: Listen.reds), never sent on as our own.
+  private let m_standIns: array<Uint64>;
 
   // Either: the other players' cursors on our hub (the host's: its guests';
   // a guest's: the host's and the other guests'), each one's option and kind
@@ -85,6 +88,12 @@ public class TandemDialogue {
   public func Start(game: GameInstance, story: ref<TandemStorySystem>) -> Void {
     this.m_game = game;
     this.m_story = story;
+    // Our own board from the start: the overheard lines of proxies are
+    // logged (OnOwnLine), and a line another game sends is shown once.
+    if !this.m_ownListening {
+      this.m_cbOwn = this.Board(true).RegisterListenerVariant(GetAllBlackboardDefs().UIGameData.ShowDialogLine, this, n"OnOwnLine");
+      this.m_ownListening = true;
+    }
   }
 
   public func Stop() -> Void {
@@ -164,11 +173,17 @@ public class TandemDialogue {
     }
     let lines = FromVariant<array<scnDialogLineData>>(value);
     let player = GetPlayer(this.m_game);
+    // Our conversation's lines go to the players near as its own
+    // (Listen.reds, scene-replay.md §14), not as the story's.
+    let listened = TandemStory.ListenOwns();
     for line in lines {
       let kind: Int32 = EnumInt(line.type);
       // Radio and TV are each game's own; scene comments and invisible
-      // lines are not for players.
-      let shared = !(kind == 3 || kind == 5 || kind == 6 || kind == 7 || kind == 11);
+      // lines are not for players; a line we show for another player's
+      // conversation is theirs.
+      let shared = !(kind == 3 || kind == 5 || kind == 6 || kind == 7 || kind == 11)
+        && !(listened && (kind == 1 || kind == 4 || kind == 8 || kind == 9))
+        && !this.IsStandIn(TandemStory.LineValue(line.id));
       let speaker = 0u;
       if shared {
         if IsDefined(line.speaker) && IsDefined(player) && line.speaker.GetEntityID() == player.GetEntityID() {
@@ -539,7 +554,12 @@ public class TandemDialogue {
     }
     let line: scnDialogLineData;
     // Under an id of our own: a line our game shows itself has the real one.
-    line.id = TandemStory.LineId(TandemStory.StandInLine(event.line));
+    let standIn = TandemStory.StandInLine(event.line);
+    line.id = TandemStory.LineId(standIn);
+    ArrayPush(this.m_standIns, standIn);
+    if ArraySize(this.m_standIns) > 64 {
+      ArrayErase(this.m_standIns, 0);
+    }
     line.text = event.text;
     line.speakerName = event.name;
     line.duration = event.duration;
@@ -561,17 +581,94 @@ public class TandemDialogue {
     TandemNative.Log("subtitle: shown");
   }
 
-  // Our own subtitle board: a line the host's game sent us that our game now
-  // shows itself, under its real id (in our language: the better one). Ours
-  // goes; no line is ever on screen twice.
+  // A stand-in id of ours (a line another game sent us).
+  public func IsStandIn(id: Uint64) -> Bool {
+    return ArrayContains(this.m_standIns, id);
+  }
+
+  // Listen in (Listen.reds, scene-replay.md §14): a line of another
+  // player's conversation, shown once under a stand-in id: a line our game
+  // shows itself under its real id (its voice plays here) wins, as for the
+  // host's lines. `length`: its seconds; `speaker`: our copy of who says it.
+  public func ShowListened(line: Uint64, type: Int32, length: Float, name: String, text: String, speaker: ref<GameObject>) -> Void {
+    let board = this.Board(true);
+    if !this.m_ownListening {
+      this.m_cbOwn = board.RegisterListenerVariant(GetAllBlackboardDefs().UIGameData.ShowDialogLine, this, n"OnOwnLine");
+      this.m_ownListening = true;
+    }
+    if ArrayContains(this.m_native, line) || ArrayContains(this.m_lines, line) {
+      TandemNative.Log("subtitle: not shown twice (the game shows it itself)");
+      return;
+    }
+    let data: scnDialogLineData;
+    let standIn = TandemStory.StandInLine(line);
+    data.id = TandemStory.LineId(standIn);
+    data.text = text;
+    data.speakerName = name;
+    data.duration = length;
+    data.type = IntEnum<scnDialogLineType>(type);
+    data.speaker = speaker;
+    if !IsDefined(speaker) && type == 1 {
+      data.type = scnDialogLineType.OwnerlessRegular;
+    }
+    ArrayPush(this.m_standIns, standIn);
+    if ArraySize(this.m_standIns) > 64 {
+      ArrayErase(this.m_standIns, 0);
+    }
+    ArrayPush(this.m_lines, line);
+    if ArraySize(this.m_lines) > 64 {
+      ArrayErase(this.m_lines, 0);
+    }
+    let lines: array<scnDialogLineData>;
+    ArrayPush(lines, data);
+    board.SetVariant(GetAllBlackboardDefs().UIGameData.ShowDialogLine, ToVariant(lines), true);
+    TandemNative.Log("subtitle: shown (listening in)");
+  }
+
+  public func HideListened(line: Uint64) -> Void {
+    if !ArrayContains(this.m_lines, line) {
+      return;
+    }
+    ArrayRemove(this.m_lines, line);
+    let ids: array<CRUID>;
+    ArrayPush(ids, TandemStory.LineId(TandemStory.StandInLine(line)));
+    this.Board(true).SetVariant(GetAllBlackboardDefs().UIGameData.HideDialogLine, ToVariant(ids), true);
+  }
+
+  // An overheard line (a bark, a chatter) on our board said by a proxy: the
+  // game's own, by that proxy's voice playing here (npcs.md, "Voices"),
+  // logged with the game's setting for such subtitles. Only reads.
+  private func ProbeOverheard(line: scnDialogLineData) -> Void {
+    let kind: Int32 = EnumInt(line.type);
+    if !(kind == 4 || kind == 8) || !IsDefined(line.speaker) {
+      return;
+    }
+    let system = TandemSystem.Of(this.m_game);
+    let npcs = IsDefined(system) ? system.Npcs() : null;
+    let npc = IsDefined(npcs) ? npcs.NpcOfProxy(line.speaker.GetEntityID()) : 0u;
+    if npc == 0u {
+      return;
+    }
+    let setting = GameInstance.GetSettingsSystem(this.m_game).GetVar(n"/audio/subtitles", n"Overheads") as ConfigVarBool;
+    let on = IsDefined(setting) ? (setting.GetValue() ? "on" : "off") : "unknown";
+    TandemNative.LogDebug(s"subtitle: an overheard line of npc \(npc)'s proxy, the game's own (type \(kind), overheard subtitles \(on))");
+  }
+
+  // Our own subtitle board: a line another game sent us (the host's, or a
+  // conversation's we listen in on) that our game now shows itself, under
+  // its real id (in our language: the better one). Ours goes; no line is
+  // ever on screen twice. An overheard line (a bark, a chatter) of a proxy
+  // is the game's own, by its voice playing here (npcs.md, "Voices"):
+  // logged, with the game's setting for them.
   protected cb func OnOwnLine(value: Variant) -> Bool {
     TandemNative.HookRan(n"Dialogue.TandemDialogue.OnOwnLine");
-    if !this.m_story.IsGuest() {
+    if !this.m_story.InSession() {
       return false;
     }
     let lines = FromVariant<array<scnDialogLineData>>(value);
     for line in lines {
       let id = TandemStory.LineValue(line.id);
+      this.ProbeOverheard(line);
       if ArrayContains(this.m_lines, id) {
         ArrayRemove(this.m_lines, id);
         let ids: array<CRUID>;
