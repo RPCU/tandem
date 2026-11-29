@@ -815,6 +815,10 @@ struct TandemStory : Red::IScriptable {
   // Answers how many went off; -1: unavailable.
   static std::int32_t PrefabsLift() {
     if (!engine::QuestPrefabsAvailable()) {
+      if (const auto ours = Story::Get().Prefabs().Ours().size(); ours > 0)
+        log::Warn("prefabs: the leave cannot reach the quest prefabs ({}): {} of the host's left "
+                  "as they are",
+                  engine::QuestPrefabsReport(), ours);
       Story::Get().Prefabs().Lift([](std::uint64_t) { return prefabs::Local{}; });
       return -1;
     }

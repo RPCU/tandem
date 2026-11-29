@@ -599,8 +599,9 @@ test watch|play|off`.
       `SetMode`, under its lock, as a phase does), and remembers which it
       turned on (`prefabs::Mirror`). It turns off only those: when the
       host's set drops one, when it goes apart, when the session ends or the
-      host vanishes (`GuestLeave`, before its journal goes back; "Saves").
-      One already on (its own quest's) is never touched; one its own quest
+      host vanishes (`GuestLeave`, before its journal goes back; "Saves"),
+      whatever its read of their mode then (one read as off is set off
+      again; a leave that cannot reach the handler says so). One already on (its own quest's) is never touched; one its own quest
       asked for meanwhile is left on and no longer ours; one its own quest
       turned off while the host still has it is put on again. The devices
       inside are placed ones (static ids): the host's word reaches them as
