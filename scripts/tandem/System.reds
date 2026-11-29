@@ -3810,73 +3810,95 @@ public class TandemSystem extends ScriptableSystem {
     TandemMarkers.Show(game, player, name, id);
   }
 
+  // Each puppet, each tick: what it is due (core's puppets::*Step rules,
+  // TandemPuppetRules), in this order: its look and what it holds, its seat
+  // and its car's copy, its pose, controller and arrival, its group.
   private func DrivePuppets() -> Void {
     let entities = GameInstance.GetDynamicEntitySystem();
-    // (redscript has no `continue`)
     for puppet in this.m_puppets {
-      if !puppet.dressed {
-        this.Dress(puppet);
-      } else if TandemNative.RemoteAppearanceChanges(puppet.player) != puppet.appearanceChanges {
-        this.Redress(puppet);
-      } else if !puppet.bodyOn && this.Now() >= puppet.lookRetryAt {
-        // Hidden for want of a body: a stand-in may be known by now (a
-        // player of that body joined).
-        puppet.lookRetryAt = this.Now() + 2.0;
-        let entity = entities.GetEntity(puppet.id);
-        if IsDefined(entity) && StrBeginsWith(puppet.record, "Character.TandemPuppet")
-          && !Equals(puppet.record, "Character.TandemPuppetTest") {
-          this.StandIn(puppet, entity, "still no look");
-        }
-      }
-      if puppet.dressed && TandemNative.RemoteHeldChanges(puppet.player) != puppet.heldChanges {
-        this.Rearm(puppet, false);
-      } else if puppet.dressed && puppet.armCheckAt > 0.0 && this.Now() >= puppet.armCheckAt {
-        this.CheckArmed(puppet);
-      }
-      if puppet.dressed && TandemNative.RemoteSeatChanges(puppet.player) != puppet.seatChanges {
-        this.Reseat(puppet);
-      }
-      if puppet.wantsSeat && this.Now() >= puppet.seatRetryAt {
-        this.TrySeat(puppet);
-      } else if EntityID.IsDefined(puppet.seatedIn) && puppet.seatCheckAt > 0.0 && this.Now() >= puppet.seatCheckAt {
-        this.CheckSeat(puppet);
-      }
-    if EntityID.IsDefined(puppet.car) && puppet.car != this.m_wheel && !this.DrivenByOther(puppet.car, puppet.player) {
-        let car = TandemTraffic.Body(this.GetGameInstance(), puppet.car);
-        if IsDefined(car) {
-          TandemVehicles.Follow(this.GetGameInstance(), car, puppet.player);
-        }
-      }
-      // (mirror experiment: nothing of ours drives the body but the mirror)
-      if puppet.dressed && !TandemNative.IsMirror() {
-        this.Pose(puppet);
-      }
-      if !puppet.controlled && puppet.reattachAt > 0.0 && this.Now() > puppet.reattachAt
-        && !GameInstance.GetMountingFacility(this.GetGameInstance()).IsMountedToAnything(puppet.id) {
-        let body = entities.GetEntity(puppet.id);
-        if IsDefined(body) {
-          puppet.controlled = TandemNative.AttachController(puppet.player, body);
-          puppet.reattachAt = 0.0;
-          TandemNative.Log(s"player \(puppet.player): on foot again, movement controller back (\(puppet.controlled))");
-        }
-      }
-      if !TandemNative.IsMirror() && !puppet.controlled && TandemNative.WantsController(puppet.player) {
-        let entity = entities.GetEntity(puppet.id);
-        if IsDefined(entity) {
-          puppet.controlled = TandemNative.AttachController(puppet.player, entity);
-        }
-      }
-      if puppet.controlled && TandemNative.TakeSnap(puppet.player) {
-        this.SnapPuppet(puppet);
-      }
-      if puppet.arrivalAt > 0.0 && this.Now() >= puppet.arrivalAt {
-        puppet.arrivalAt = 0.0;
-        TandemVisibility.Show(this.GetGameInstance(), puppet.player, n"arrival", TandemSystem.ArrivalFade());
-        TandemNative.Log(s"player \(puppet.player): arrived, faded in");
-      }
+      this.DriveLook(puppet, entities);
+      this.DriveSeat(puppet);
+      this.DriveBody(puppet, entities);
       if !puppet.grouped {
         this.Group(puppet);
       }
+    }
+  }
+
+  // Its look (dressed, again on a change, a stand-in looked for) and what
+  // it holds (DrivePuppets).
+  private func DriveLook(puppet: ref<TandemPuppet>, entities: ref<DynamicEntitySystem>) -> Void {
+    let look = TandemPuppetRules.LookStep(puppet.dressed, TandemNative.RemoteAppearanceChanges(puppet.player) != puppet.appearanceChanges, puppet.bodyOn, puppet.lookRetryAt, this.Now());
+    if look == 1 {
+      this.Dress(puppet);
+    } else if look == 2 {
+      this.Redress(puppet);
+    } else if look == 3 {
+      // Hidden for want of a body: a stand-in may be known by now (a
+      // player of that body joined).
+      puppet.lookRetryAt = this.Now() + 2.0;
+      let entity = entities.GetEntity(puppet.id);
+      if IsDefined(entity) && TandemPuppetRules.StandsIn(puppet.record) {
+        this.StandIn(puppet, entity, "still no look");
+      }
+    }
+    let arm = TandemPuppetRules.ArmStep(puppet.dressed, TandemNative.RemoteHeldChanges(puppet.player) != puppet.heldChanges, puppet.armCheckAt, this.Now());
+    if arm == 1 {
+      this.Rearm(puppet, false);
+    } else if arm == 2 {
+      this.CheckArmed(puppet);
+    }
+  }
+
+  // Its seat (changed, tried, checked) and its car's copy (DrivePuppets).
+  private func DriveSeat(puppet: ref<TandemPuppet>) -> Void {
+    if TandemPuppetRules.Reseats(puppet.dressed, TandemNative.RemoteSeatChanges(puppet.player) != puppet.seatChanges) {
+      this.Reseat(puppet);
+    }
+    let seat = TandemPuppetRules.SeatStep(puppet.wantsSeat, puppet.seatRetryAt, EntityID.IsDefined(puppet.seatedIn), puppet.seatCheckAt, this.Now());
+    if seat == 1 {
+      this.TrySeat(puppet);
+    } else if seat == 2 {
+      this.CheckSeat(puppet);
+    }
+    if TandemPuppetRules.FollowsCar(EntityID.IsDefined(puppet.car), puppet.car == this.m_wheel) && !this.DrivenByOther(puppet.car, puppet.player) {
+      let car = TandemTraffic.Body(this.GetGameInstance(), puppet.car);
+      if IsDefined(car) {
+        TandemVehicles.Follow(this.GetGameInstance(), car, puppet.player);
+      }
+    }
+  }
+
+  // Its pose, its movement controller (back on foot, attached when wanted,
+  // a snap) and its arrival's fade (DrivePuppets).
+  private func DriveBody(puppet: ref<TandemPuppet>, entities: ref<DynamicEntitySystem>) -> Void {
+    // (mirror experiment: nothing of ours drives the body but the mirror)
+    let mirror = TandemNative.IsMirror();
+    if TandemPuppetRules.Posed(puppet.dressed, mirror) {
+      this.Pose(puppet);
+    }
+    if TandemPuppetRules.ReattachDue(puppet.controlled, puppet.reattachAt, this.Now()) && !GameInstance.GetMountingFacility(this.GetGameInstance()).IsMountedToAnything(puppet.id) {
+      let body = entities.GetEntity(puppet.id);
+      if IsDefined(body) {
+        puppet.controlled = TandemNative.AttachController(puppet.player, body);
+        puppet.reattachAt = 0.0;
+        TandemNative.Log(s"player \(puppet.player): on foot again, movement controller back (\(puppet.controlled))");
+      }
+    }
+    if TandemPuppetRules.ControllerDue(mirror, puppet.controlled, TandemNative.WantsController(puppet.player)) {
+      let entity = entities.GetEntity(puppet.id);
+      if IsDefined(entity) {
+        puppet.controlled = TandemNative.AttachController(puppet.player, entity);
+      }
+    }
+    // (TakeSnap takes the snap: asked only of a controlled body.)
+    if puppet.controlled && TandemNative.TakeSnap(puppet.player) {
+      this.SnapPuppet(puppet);
+    }
+    if TandemPuppetRules.ArrivalDue(puppet.arrivalAt, this.Now()) {
+      puppet.arrivalAt = 0.0;
+      TandemVisibility.Show(this.GetGameInstance(), puppet.player, n"arrival", TandemSystem.ArrivalFade());
+      TandemNative.Log(s"player \(puppet.player): arrived, faded in");
     }
   }
 

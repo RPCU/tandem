@@ -31,6 +31,7 @@ add_library(tandem_core STATIC
   src/pose.cpp
   src/vehicle.cpp
   src/moves.cpp
+  src/puppet_rules.cpp
   src/hosts.cpp
   src/campaigns.cpp
   src/bosses.cpp

@@ -29,7 +29,10 @@
   frame. Its rules (the path, the 8 m snap, stalls woken at 3 and given up
   at 15, a body at rest, why a teleport) are `tandem/moves.hpp`
   (`core/src/moves.cpp`, `tests/moves_test.cpp`), asked through
-  `TandemMoveRules` (`wheels_natives.cpp`, `WheelsNatives.reds`).
+  `TandemMoveRules` (`wheels_natives.cpp`, `WheelsNatives.reds`); what a
+  partner's puppet is due each tick (its seat tried and checked, its car's
+  copy followed, its controller back on foot) is `tandem/puppet_rules.hpp`
+  (`TandemPuppetRules`).
   **In game, two instances, 2026-11-22** (a guest riding in the
   host's car, the host on autodrive for 150 s, both Vs checked alive):
 

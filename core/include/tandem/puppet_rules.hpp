@@ -1,0 +1,42 @@
+#pragma once
+
+// What a remote player's puppet is due each tick (System.reds DrivePuppets;
+// docs/architecture/players.md, vehicles.md): its look, what it holds, its
+// seat and its car's copy, its pose, its movement controller, its arrival.
+// The script reads the session and the puppet into these values and does
+// what they answer, through `TandemPuppetRules` (plugin/src/wheels_natives.cpp,
+// WheelsNatives.reds). Times are the script's seconds, as floats.
+
+#include <cstdint>
+#include <string_view>
+
+namespace tandem::puppets {
+// Its look: dressed first; dressed again when its player's look changed;
+// else, hidden for want of a body, a stand-in looked for again when due.
+enum class Look : std::uint8_t { Keep = 0, Dress = 1, Redress = 2, Retry = 3 };
+Look LookStep(bool dressed, bool lookChanged, bool bodyOn, float lookRetryAt, float now);
+// A stand-in fits one of our own puppet bodies (Character.TandemPuppet*),
+// not the test's (Character.TandemPuppetTest).
+bool StandsIn(std::string_view record);
+// What it holds, once dressed: armed again when its player's changed, else
+// checked when due.
+enum class Arm : std::uint8_t { Keep = 0, Rearm = 1, Check = 2 };
+Arm ArmStep(bool dressed, bool heldChanged, float armCheckAt, float now);
+// Its seat: changed (once dressed), then tried until it sits, checked while
+// seated when due.
+bool Reseats(bool dressed, bool seatChanged);
+enum class Seat : std::uint8_t { Keep = 0, Try = 1, Check = 2 };
+Seat SeatStep(bool wantsSeat, float seatRetryAt, bool seated, float seatCheckAt, float now);
+// Its car's copy follows its player's word, unless it is the car our V is at
+// the wheel of.
+bool FollowsCar(bool car, bool ourWheel);
+// Posed once dressed (not in the mirror experiment, where nothing of ours
+// drives the body).
+bool Posed(bool dressed, bool mirror);
+// Its movement controller: put back once on foot again after `reattachAt`
+// (a seat detached it); attached when its player wants one.
+bool ReattachDue(bool controlled, float reattachAt, float now);
+bool ControllerDue(bool mirror, bool controlled, bool wants);
+// Faded in once its arrival's jump is done.
+bool ArrivalDue(float arrivalAt, float now);
+} // namespace tandem::puppets
