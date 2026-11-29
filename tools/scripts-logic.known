@@ -195,7 +195,6 @@ System.reds TandemSystem.Reseat
 System.reds TandemSystem.RunCommandMore
 System.reds TandemSystem.SampleLocal
 System.reds TandemSystem.TickOnce
-System.reds TandemSystem.WatchJoin
 Takedowns.reds TakedownGameEffectHelper.FillTakedownData
 Takedowns.reds TandemTakedowns.Apply
 Takedowns.reds TandemTakedowns.GuestTick

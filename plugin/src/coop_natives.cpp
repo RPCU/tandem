@@ -8,6 +8,7 @@
 #include <RED4ext/RED4ext.hpp>
 
 #include "tandem/coop_menu.hpp"
+#include "tandem/session_rules.hpp"
 
 #include <RedLib.hpp>
 
@@ -47,10 +48,44 @@ struct TandemCoopRules : Red::IScriptable {
   RTTI_IMPL_TYPEINFO(TandemCoopRules);
   RTTI_IMPL_ALLOCATOR();
 };
+
+// The session as our game lives it (tandem/session_rules.hpp, its doctests
+// in tests/session_rules_test.cpp; System.reds): `TandemSessionRules`.
+struct TandemSessionRules : Red::IScriptable {
+  static bool JoinRefused(Red::CString detail) { return sessionrules::JoinRefused(detail.c_str()); }
+  // The join's watch (sessionrules::k* bits: 1 host failed, 2 give up, 4
+  // retrying said, 8 the reason noted, 16 no answer).
+  static std::int32_t WatchJoin(std::int32_t role, std::int32_t state, bool arriving,
+                                bool hostFailSaid, Red::CString detail, Red::CString said,
+                                float sinceLoad) {
+    return static_cast<std::int32_t>(sessionrules::WatchJoin(
+        role, state, arriving, hostFailSaid, detail.c_str(), said.c_str(), sinceLoad));
+  }
+  // 0 nothing, 1 the code, 2 the relay's problem.
+  static std::int32_t CodeNotice(std::uint32_t you, bool host, Red::CString code,
+                                 Red::CString shownCode, Red::CString relay,
+                                 Red::CString shownRelay) {
+    return sessionrules::CodeNotice(you, host, code.c_str(), shownCode.c_str(), relay.c_str(),
+                                    shownRelay.c_str());
+  }
+  static bool JoinNews(std::uint32_t you, float now, float sessionAt) {
+    return sessionrules::JoinNews(you, now, sessionAt);
+  }
+
+  RTTI_IMPL_TYPEINFO(TandemSessionRules);
+  RTTI_IMPL_ALLOCATOR();
+};
 } // namespace tandem::plugin
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemCoopRules, "TandemCoopRules", {
   RTTI_METHOD(Up);
   RTTI_METHOD(Entries);
   RTTI_METHOD(StatusLine);
+});
+
+RTTI_DEFINE_CLASS(tandem::plugin::TandemSessionRules, "TandemSessionRules", {
+  RTTI_METHOD(JoinRefused);
+  RTTI_METHOD(WatchJoin);
+  RTTI_METHOD(CodeNotice);
+  RTTI_METHOD(JoinNews);
 });

@@ -249,7 +249,9 @@ convert.
   that `OnSavingComplete` comes for autosaves. `coop campaign` (both menus)
   logs the book. The book: `campaigns.txt` next to tandem.ini (16
   campaigns, 16 hosts, 32 pending at most).
-- **Joining, in words** (`TandemSystem.WatchJoin`): a join the co-op menu
+- **Joining, in words** (`TandemSystem.WatchJoin`; its rules core's,
+  `sessionrules::WatchJoin`, `JoinRefused`, `CodeNotice`, `JoinNews` in
+  `tandem/session_rules.hpp`, glue in `tests/scripts/SessionJoin.reds`): a join the co-op menu
   chose (`Arriving`), until its welcome: each problem once ("Can't reach
   NAME yet (could not reach the host): retrying", `Session-JoinRetrying`);
   a refusal no retry changes (another version, the session full, no
