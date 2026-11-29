@@ -1,6 +1,5 @@
 # The pause menu's co-op settings, as the host then as a guest, unattended, read back from the screen: the host's one short page (the name, the host's rules, its own screen; nothing technical), a rule changed there reaching the guest; the guest's page (no rule rows, only its own settings), its read-only "Host's rules" status line, and the host's friendly fire applied on the guest over its own tandem.ini (shots: settings-host, settings-changed, settings-guest)
 # shellcheck shell=bash disable=SC2317,SC2154
-# regression: passed in game 2026-11-28 (#157)
 # ---- as the host, a mock guest beside us ----
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body female
