@@ -712,9 +712,12 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
         // after a hand-over), unless its word crossed the host's move.
         const bool spawn = std::holds_alternative<p::NpcSpawn>(message);
         const auto owner = OwnerOf(npc);
+        // (Its word that the NPC went, as its world was rebuilt, may cross
+        // the host's move of it to an heir: the host drops it.)
         const auto was = m_npcWas.find(npc);
-        const bool crossed = was != m_npcWas.end() && was->second.first == from &&
-                             m_nowUs - was->second.second < 3'000'000;
+        const auto *went = std::get_if<p::NpcGone>(&message);
+        const bool crossed = went && went->reason == p::kGoneAway && was != m_npcWas.end() &&
+                             was->second.first == from && m_nowUs - was->second.second < 3'000'000;
         const auto known = m_npcs.find(npc);
         const bool runByAnother = owner != from && known != m_npcs.end() && known->second.live;
         if (crossed)

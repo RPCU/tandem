@@ -1410,6 +1410,7 @@ void HostWorld::Forget() {
   m_crimeUs.clear();
   m_waveAtUs = 0;
   m_fought = false;
+  m_everSpawned = false; // the next session's world streams in at once
   m_awarenessShown = false;
   m_paused = false;
 }
