@@ -132,6 +132,10 @@ public class TandemFppPoses {
         body.rig = ResourceRef.GetHash(root.rig);
         if body.rig != 0ul {
           TandemNative.Log(s"poses: player \(body.player)'s puppet animates rig \(body.rig)");
+          // A workspot or scene read before the rig was known was matched
+          // against no rig (unreadable, hidden for good): read again for it.
+          body.workspot = 0ul;
+          body.scene = 0ul;
         }
       }
     }
