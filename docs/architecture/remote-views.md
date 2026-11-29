@@ -67,7 +67,7 @@ centred on its remote view at X Y Z`.
   removed for standing in another game's area.
 - **A car of our own driven remotely** (our garage's, one our V took;
   protocol 27): our car to the others, with no seat of ours in it. Our
-  `Seat` names it with the slot `tandemRemote` (`System.reds` `SendSeat`)
+  `Seat` names it with the slot `tandemRemote` (`Seats.reds` `SendSeat`)
   and its `VehicleState` streams as when we drive it (`SampleLocal`); every
   other game takes the copy of it we left parked there (`UnparkCopyOf`,
   30 m) or spawns one, moves it by our states and leaves our puppet on

@@ -47,13 +47,13 @@ public abstract class TandemPuppetDriving {
   // Its seat (changed, tried, checked) and its car's copy (DrivePuppets).
   public static func DriveSeat(system: ref<TandemSystem>, puppet: ref<TandemPuppet>) -> Void {
     if TandemPuppetRules.Reseats(puppet.dressed, TandemNative.RemoteSeatChanges(puppet.player) != puppet.seatChanges) {
-      system.Reseat(puppet);
+      TandemSeats.Reseat(system, puppet);
     }
     let seat = TandemPuppetRules.SeatStep(puppet.wantsSeat, puppet.seatRetryAt, EntityID.IsDefined(puppet.seatedIn), puppet.seatCheckAt, system.Now());
     if seat == 1 {
-      system.TrySeat(puppet);
+      TandemSeats.TrySeat(system, puppet);
     } else if seat == 2 {
-      system.CheckSeat(puppet);
+      TandemSeats.CheckSeat(system, puppet);
     }
     if TandemPuppetRules.FollowsCar(EntityID.IsDefined(puppet.car), puppet.car == system.m_wheel) && !system.DrivenByOther(puppet.car, puppet.player) {
       let car = TandemTraffic.Body(system.GetGameInstance(), puppet.car);

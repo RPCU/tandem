@@ -17,7 +17,7 @@
 //   on the tick, with who drives it.
 // - A car of our own driven remotely (our garage's, one our V took) is our
 //   car to the others: its Seat says so with no seat of ours in it
-//   (`tandemRemote`, System.reds SendSeat), its VehicleState streams, their
+//   (`tandemRemote`, Seats.reds SendSeat), its VehicleState streams, their
 //   copy follows it and our puppet stays on foot.
 // - A held sensor device (a camera, a turret, a sniper nest) turns on the
 //   others' copies (Turrets.reds), a spawned one named by its place; another
@@ -233,7 +233,7 @@ public class TandemRemoteView {
 
   // The car our V drives remotely when it is a car of ours, not a shared
   // world vehicle (our garage's, one our V took): our car to the others,
-  // with no seat of ours in it (System.reds SendSeat, SampleLocal).
+  // with no seat of ours in it (Seats.reds SendSeat, System.reds SampleLocal).
   public static func OurOwnCar(game: GameInstance) -> ref<VehicleObject> {
     let car = TandemRemoteView.OurCar(game, GetPlayer(game));
     let system = TandemSystem.Of(game);

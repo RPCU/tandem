@@ -18,7 +18,7 @@
 //              Continue | Load game | Back (the V to join with)
 // A co-op campaign (a world the co-op menu hosted; docs/architecture/
 // coop-menu.md, "Campaigns") opens to friends as it loads, by the host's
-// rule (System.reds OpenCampaign); campaigns.txt knows which saves are one,
+// rule (Campaigns.reds OpenCampaign); campaigns.txt knows which saves are one,
 // and which V each host was last joined with (CampaignNatives.reds).
 // Picking Continue or Load game chooses the session in the plugin
 // (TandemNative.StartHost / Join); TandemSystem starts it as the save loads.
@@ -2109,7 +2109,7 @@ private func TandemActivate(item: ref<TandemMenuItem>) -> Void {
   } else if Equals(action, TandemCoopAction.HostNow) {
     if !this.TandemAskName(action) {
       system.CoopHost(0);
-      system.MarkCampaign();
+      TandemCampaigns.MarkCampaign(system);
       this.TandemGo(TandemCoopPage.Coop);
     }
   } else if Equals(action, TandemCoopAction.JoinPage) {
@@ -2235,7 +2235,7 @@ protected cb func OnTandemName(data: ref<inkGameNotificationData>) -> Bool {
   }
   if Equals(this.m_tandem.nameFor, TandemCoopAction.HostNow) {
     system.CoopHost(0);
-    system.MarkCampaign();
+    TandemCampaigns.MarkCampaign(system);
     this.TandemGo(TandemCoopPage.Coop);
   } else if Equals(this.m_tandem.nameFor, TandemCoopAction.JoinAddress) {
     this.TandemAskDirect();

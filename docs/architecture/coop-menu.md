@@ -149,7 +149,7 @@ yet run in game**).
 Drop-in, drop-out (2026-11-28, **not yet run in game**): the story lives in
 the host's save (the user's decision of 2026-11-28: the host's world, tier
 1 for the guest, `quest-carryover.md`), so hosting is a property of a
-playthrough, not a mode. `System.reds` (`OpenCampaign`, `MarkCampaign`),
+playthrough, not a mode. `Campaigns.reds` (`OpenCampaign`, `MarkCampaign`),
 `Coop.reds`, `CampaignNatives.reds` / `plugin/src/campaign_natives.cpp`,
 the book and its flow in `core/include/tandem/campaigns.hpp` (tested,
 `tests/campaigns_test.cpp`): `campaigns::Tracker` holds the menu's saves,
@@ -160,7 +160,7 @@ convert.
 - **A co-op campaign** is a world the co-op menu hosted: Start a new co-op
   game, Host a saved game and Continue co-op campaign (a menu choice to
   host, `SessionStatus.fromMenu`, as the world loads), the pause menu's
-  Host this game (`TandemSystem.MarkCampaign`). It is a field of
+  Host this game (`TandemCampaigns.MarkCampaign`). It is a field of
   `TandemSystem`'s saved with the world (`persistent let m_campaign`), so
   every later save of it says so. tandem.ini's `role = host` and the
   harness's `coop host` mark nothing.
