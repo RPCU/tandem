@@ -84,6 +84,11 @@ bool Fits(const ScriptedKill &kill) {
          std::isfinite(kill.position.z);
 }
 
+bool Fits(const DeviceHack &hack) {
+  return hack.entity != 0 && hack.cls != 0 && hack.kind <= kDeviceHackLast &&
+         std::isfinite(hack.seconds) && hack.seconds >= 0.f && hack.seconds <= kDeviceHackMaxS;
+}
+
 bool Fits(const NpcVoice &voice) {
   return voice.context != 0 && voice.delayMs <= kNpcVoiceMaxDelayMs &&
          (voice.flags & ~kVoiceFlags) == 0 &&
@@ -625,6 +630,8 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
     return std::nullopt;
   if (const auto *kill = std::get_if<ScriptedKill>(&message); kill && !Fits(*kill))
     return std::nullopt;
+  if (const auto *hack = std::get_if<DeviceHack>(&message); hack && !Fits(*hack))
+    return std::nullopt;
   if (const auto *lights = std::get_if<TrafficLights>(&message); lights && !Fits(*lights))
     return std::nullopt;
   // A live vendor names its NPC; a dead one only its entity.
@@ -1007,7 +1014,8 @@ const char *NameOfKind(std::size_t kind) {
                                    "PropPush",
                                    "HostCard",
                                    "BossState",
-                                   "ScriptedKill"};
+                                   "ScriptedKill",
+                                   "DeviceHack"};
   static_assert(std::size(names) == std::variant_size_v<Message>);
   return kind < std::size(names) ? names[kind] : "?";
 }

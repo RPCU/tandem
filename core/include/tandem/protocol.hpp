@@ -65,7 +65,9 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // and `traffic`), TurretHands' kHandsByPlace (a held device no id names, by
 // its place), Seat's remote drive (the slot `tandemRemote`). A game of 26
 // cannot read them.
-inline constexpr std::uint16_t kProtocolVersion = 27;
+// 28: DeviceHack appended (a device's quickhack played on every copy,
+// devices.md; a game of 27 cannot read it).
+inline constexpr std::uint16_t kProtocolVersion = 28;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are
@@ -3677,6 +3679,40 @@ struct ScriptedKill {
 // A V, an NPC, a finite position.
 bool Fits(const ScriptedKill &kill);
 
+// A device quickhack that plays on the device for a while, by the game's
+// action it is (devices.md, "A device's quickhack, on every copy").
+enum class DeviceHackKind : std::uint8_t {
+  Distraction,    // QuickHackDistraction: a malfunction (TVs, radios, lights, vending machines)
+  GlitchScreen,   // GlitchScreen: a screen's subliminal message (`program` on who looks)
+  Overload,       // OverloadDevice: a short circuit (fuse boxes, generators)
+  Activate,       // ActivateDevice: a trap set off (steam, an industrial arm)
+  AoeDamage,      // QuickHackAoeDamage: a radio's blast
+  HighPitchNoise, // QuickHackHighPitchNoise: a radio's noise
+};
+inline constexpr DeviceHackKind kDeviceHackLast = DeviceHackKind::HighPitchNoise;
+// A V's quickhack on a placed device (appended, protocol 28; Event channel,
+// a one-shot): the hacker's game ran it on its copy (the cost, the XP, the
+// heat its own); to the host, which stamps the hacker, drops a second hack
+// of a device another player's hack holds (devices::Hacks) and passes it to
+// every other player. Each game plays it on its own copy, the game's own
+// action with the hacker's puppet as its executor and what is left of it:
+// its look and sound, and its stimulus for the NPCs that game runs. What
+// the device is afterwards is still DeviceState's.
+struct DeviceHack {
+  PlayerId player{};       // the hacker: set by the host from the connection
+  std::uint64_t entity{};  // the device's entity's static id
+  std::uint64_t cls{};     // its persistent state's class name
+  DeviceHackKind kind{};   //
+  std::uint64_t action{};  // its ObjectAction record (DeviceAction.*)
+  std::uint64_t program{}; // GlitchScreen: what it uploads on who looks, else 0
+  float seconds{};         // how long it lasts, as the hacker's game has it (0: at once)
+  std::uint64_t startUs{}; // when it began, on the host clock (stamped by the sender)
+  friend bool operator==(const DeviceHack &, const DeviceHack &) = default;
+};
+// A device, a kind this version knows, a finite length up to kDeviceHackMaxS.
+inline constexpr float kDeviceHackMaxS = 120.f;
+bool Fits(const DeviceHack &hack);
+
 // An NPC, a finite health in 0..1, at most kMaxBossEffects effects in
 // ascending order, none twice and none 0, at most kMaxBossSpots spots, each
 // a percent or kSpotUnknown.
@@ -3705,7 +3741,7 @@ using MessageVariant = std::variant<
     SceneProp, Fracture, DeviceFire, ThrowPath, NpcPlaced, NpcDeath, RigTracks, TurretHands, Race,
     ScenePlace, LinkDecline, WorldPrefabs, StoryGates, WeakSpotHit, HackTraced, TurretBusy,
     TrafficHack, CarPaint, HitTaken, Degraded, TrafficLights, NpcVoice, CorpsePose, OwnCar,
-    OpenWorldDone, PropStates, PropRest, PropPush, HostCard, BossState, ScriptedKill>;
+    OpenWorldDone, PropStates, PropRest, PropPush, HostCard, BossState, ScriptedKill, DeviceHack>;
 
 // A message: MessageVariant, its copies, moves and conversions compiled in
 // message.cpp only (tandem/closed_variant.hpp). std::visit, std::get_if,

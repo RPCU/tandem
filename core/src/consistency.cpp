@@ -303,6 +303,8 @@ bool IsOneShot(const proto::Message &message) {
          std::holds_alternative<PlayerHack>(message) ||
          std::holds_alternative<VehicleHack>(message) ||
          std::holds_alternative<TrafficHack>(message) ||
+         // A device's quickhack: played once on each copy (devices.md).
+         std::holds_alternative<DeviceHack>(message) ||
          std::holds_alternative<PhoneAction>(message) ||
          std::holds_alternative<PhoneReply>(message) || std::holds_alternative<Subtitle>(message) ||
          std::holds_alternative<ChoiceCursor>(message) ||

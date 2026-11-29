@@ -355,4 +355,58 @@ bool DigestCheck::Compare(const proto::DeviceDigest &host, const proto::DeviceDi
   ++m_requests;
   return true;
 }
+
+Hacks::Verdict Hacks::Judge(const proto::DeviceHack &hack, std::uint64_t nowUs) {
+  std::erase_if(m_holds, [&](const auto &entry) { return entry.second.untilUs <= nowUs; });
+  const Key key{hack.entity, hack.cls};
+  if (const auto it = m_holds.find(key); it != m_holds.end() && it->second.player != hack.player) {
+    ++m_doubled;
+    return Verdict::Double;
+  }
+  if (!m_holds.contains(key) && m_holds.size() >= kMaxDeviceHacks)
+    m_holds.erase(std::ranges::min_element(m_holds, {},
+                                           [](const auto &entry) { return entry.second.untilUs; }));
+  const auto length =
+      hack.seconds > 0.f ? static_cast<std::uint64_t>(hack.seconds * 1e6f) : kHackAtOnceHoldUs;
+  // From its start (the sender's word on the host clock), never from later than now.
+  m_holds[key] = {hack.player, std::min(hack.startUs, nowUs) + length};
+  return Verdict::Pass;
+}
+
+proto::PlayerId Hacks::Holder(const Key &key, std::uint64_t nowUs) const {
+  const auto it = m_holds.find(key);
+  return it != m_holds.end() && it->second.untilUs > nowUs ? it->second.player : proto::kNoPlayer;
+}
+
+std::optional<float> HackLeft(float seconds, std::uint64_t startUs, std::uint64_t hostNowUs) {
+  const float ago = hostNowUs > startUs
+                        ? static_cast<float>(static_cast<double>(hostNowUs - startUs) / 1e6)
+                        : 0.f;
+  if (seconds <= 0.f)
+    return ago <= kHackLateS ? std::optional<float>(0.f) : std::nullopt;
+  const float left = seconds - ago;
+  return left >= kHackLeastS ? std::optional<float>(left) : std::nullopt;
+}
+
+Replay ReplayOf(bool loaded, float playingLeftS) {
+  if (!loaded)
+    return Replay::NotHere;
+  return playingLeftS > 0.f ? Replay::Playing : Replay::Play;
+}
+
+std::uint16_t SeenFlags(std::uint16_t flags, bool known, std::uint16_t wanted, float endedAgoS) {
+  const bool justEnded = endedAgoS >= 0.f && endedAgoS < kGlitchGraceS;
+  if (justEnded && (flags & proto::kDeviceGlitching) == 0 &&
+      (!known || (wanted & proto::kDeviceGlitching) != 0))
+    return static_cast<std::uint16_t>(flags | proto::kDeviceGlitching);
+  return flags;
+}
+
+bool Marked(std::int8_t status, std::uint16_t flags, bool enemy) {
+  if ((flags & proto::kDeviceGlitching) != 0)
+    return true;
+  const bool turned = (flags & proto::kDeviceFriendly) != 0;
+  const bool shutDown = status == proto::kDeviceOff && (flags & proto::kDeviceHacked) != 0;
+  return enemy && (turned || shutDown);
+}
 } // namespace tandem::devices

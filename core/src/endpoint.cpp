@@ -901,6 +901,7 @@ void Endpoint::OnHostEvent(const net::Event &event, std::vector<SessionEvent> &o
               RelayFracture(relayed, event.peer, &out);
             },
             [&](const proto::DeviceFire &fire) { OnDeviceSeen(player, fire, out); },
+            [&](const proto::DeviceHack &hack) { OnDeviceHack(event.peer, player, hack, out); },
             [&](const proto::TurretHands &hands) {
               // A turret in that guest's hands: for who sees its world,
               // unless another player holds it.
@@ -2213,6 +2214,14 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
             // word to the host, never passed on).
             if (fire.entity != 0 && fire.kind <= proto::DeviceFireKind::Shot)
               out.push_back(events::DeviceFired{fire});
+          },
+          [&](const proto::DeviceHack &hack) {
+            // Another player's quickhack on a device: our copy plays what
+            // is left of it. Never our own back.
+            if (hack.player == m_you || hack.player == proto::kNoPlayer)
+              return;
+            if (const auto left = devices::HackLeft(hack.seconds, hack.startUs, HostNowUs()))
+              out.push_back(events::DeviceHacked{hack, *left});
           },
           [&](const proto::DeviceSet &) {
             m_devices.Clear();
@@ -4172,6 +4181,37 @@ void Endpoint::OnDeviceSeen(proto::PlayerId player, proto::DeviceFire fire,
   fire.target = {};
   fire.timeUs = 0;
   out.push_back(events::DeviceFired{fire});
+}
+
+void Endpoint::SendDeviceHack(proto::DeviceHack hack) {
+  if (!IsJoined() || m_ended)
+    return;
+  hack.player = m_you;
+  hack.startUs = HostNowUs();
+  Record(hack);
+  if (!proto::Fits(hack))
+    return;
+  if (!IsHost()) {
+    Send(m_hostPeer, hack);
+    return;
+  }
+  if (m_deviceHacks.Judge(hack, hack.startUs) == devices::Hacks::Verdict::Pass)
+    Broadcast(hack);
+}
+
+// Host: a guest's quickhack on a device. Its start is the guest's word on
+// our clock, never later than now; a second hack of a device another
+// player's holds goes no further (devices::Hacks).
+void Endpoint::OnDeviceHack(net::PeerId peer, proto::PlayerId player, proto::DeviceHack hack,
+                            std::vector<SessionEvent> &out) {
+  const auto now = net::NowUs();
+  hack.player = player;
+  hack.startUs = std::min(hack.startUs, now);
+  if (!proto::Fits(hack) || m_deviceHacks.Judge(hack, now) != devices::Hacks::Verdict::Pass)
+    return;
+  Broadcast(hack, peer);
+  if (const auto left = devices::HackLeft(hack.seconds, hack.startUs, now))
+    out.push_back(events::DeviceHacked{hack, *left});
 }
 
 void Endpoint::ForgetDevicesSeeing(proto::PlayerId player, std::vector<SessionEvent> &out) {
