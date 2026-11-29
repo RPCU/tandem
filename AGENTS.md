@@ -230,7 +230,9 @@ commands, recordings): `docs/architecture/testing.md` and `recordings.md`.
   `tools/scenario.sh` deploys, sets the game's role, restarts only when
   the DLL, scripts, tweaks or role changed, drives the mock player and checks the game's log; a failure keeps its evidence
   under `.cache/scenarios/`. Add a scenario (`tools/scenarios/*.sh`, a few
-  lines) for each feature you verify in game, so it stays verified.
+  lines) for each feature you verify in game, so it stays verified: its
+  row in `docs/architecture/coverage.md` (`task coverage:check`), and
+  `# regression` under its header once it passes in game.
 - **The referee** (`docs/architecture/sim.md`) checks every message the
   mock player hears against the protocol and the authority table, in every
   mode: a `referee:` line in its log fails any scenario. A new message or
