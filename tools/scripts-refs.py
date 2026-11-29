@@ -13,7 +13,11 @@ sees. Checked here, from this tree alone:
   that is (a name finished at run time): a missing record spawns nothing,
   silently. A file that declares a scripted tweak (a class that extends
   TweakXL's ScriptableTweak) creates records itself: the ones it names are
-  defined there.
+  defined there;
+- every user setting the scripts read (`GetVar(n"/GROUP", n"NAME")`) is one
+  of the game's (docs/research/data/settings-2.50.tsv): a group the config
+  system lacks ends the game ("Could not find group '/audio/subtitles'",
+  both games at once, 2026-11-29).
 
 Usage: tools/scripts-refs.py   (exit 1 on a finding)
 """
@@ -71,8 +75,18 @@ def main() -> int:
     for path, (raw, code) in sources.items():
         if re.search(r"\bextends\s+ScriptableTweak\b", code):
             records.update(re.findall(r'"([A-Za-z_]\w*\.\w*Tandem\w*)"', raw))
+    settings = set()
+    for line in (ROOT / "docs/research/data/settings-2.50.tsv").read_text().splitlines():
+        if line and not line.startswith("#"):
+            group, name = line.split("\t")[:2]
+            settings.add((group, name))
     problems = 0
     for path, (raw, code) in sources.items():
+        for number, line in enumerate(raw.splitlines(), 1):
+            for group, name in re.findall(r'GetVar\(\s*n"([^"]*)"\s*,\s*n"([^"]*)"\s*\)', line):
+                if (group, name) not in settings:
+                    print(f"{path.relative_to(ROOT)}:{number}: setting {group} {name} is none of the game's (docs/research/data/settings-2.50.tsv)", file=sys.stderr)
+                    problems += 1
         for number, line in enumerate(code.splitlines(), 1):
             for cls, name in re.findall(r"(?<![\w.])(Tandem\w*)\.(\w+)\s*\(", line):
                 if cls in parents and cls not in enums and not declares(cls, name):

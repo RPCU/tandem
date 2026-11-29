@@ -463,8 +463,9 @@ NPC's own voice. A proxy has no brain to start them.
 - **Their subtitles** are each game's own: the chatter widget
   (`ChattersGameController`) shows an overheard line from the same
   `UIGameData.ShowDialogLine` board the game fills when a voice plays, by
-  the game's overheard-conversations setting (`/audio/subtitles`
-  `Overheads`; vanilla scripts, 2.50). A proxy's line is the game's own
+  the game's overheard-conversations setting (`/accessibility/subtitles`
+  `Overheads`; vanilla scripts, 2.50; read as `/audio/subtitles`, a group
+  the config system lacks, it ended both games, 2026-11-29). A proxy's line is the game's own
   that way, nothing of ours drawn; `Dialogue.reds` `ProbeOverheard` logs
   each one with the setting (`log = debug`: `subtitle: an overheard line
 of npc N's proxy, the game's own`), from the session's start. The host's
