@@ -158,7 +158,11 @@ public class TandemGarage {
       let i = 0;
       while i < ArraySize(vehicles) && picked < 0 {
         let v = vehicles[i];
-        if v.isUnlocked && Equals(v.vehicleType, gamedataVehicleType.Car) && v.recordID != current {
+        // Only one the wheel makes active (its record's CanBeActiveVehicle,
+        // as VehiclesManagerDataHelper.GetVehicles reads it): another is
+        // summoned by record there, and SetActiveVehicle leaves ours active.
+        let record = TweakDBInterface.GetVehicleRecord(v.recordID);
+        if v.isUnlocked && Equals(v.vehicleType, gamedataVehicleType.Car) && v.recordID != current && IsDefined(record) && record.CanBeActiveVehicle() {
           picked = i;
         }
         i += 1;
