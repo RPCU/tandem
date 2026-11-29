@@ -25,7 +25,7 @@ std::uint64_t Key(const Red::TweakDBID &id) {
 
 std::vector<std::uint64_t> Keys(const Red::DynArray<Red::TweakDBID> &ids) {
   std::vector<std::uint64_t> out;
-  out.reserve(ids.size);
+  out.reserve(ids.size());
   for (const auto &id : ids)
     out.push_back(Key(id));
   return out;
@@ -111,7 +111,7 @@ struct TandemBossRules : Red::IScriptable {
   // Its phase from its effects' names (bosses::PhaseOf).
   static std::int32_t PhaseOf(Red::DynArray<Red::CString> names) {
     std::vector<std::string_view> list;
-    list.reserve(names.size);
+    list.reserve(names.size());
     for (const auto &name : names)
       list.emplace_back(name.c_str());
     return bosses::PhaseOf(list);
