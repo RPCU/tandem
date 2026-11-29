@@ -296,6 +296,25 @@ public class TandemHolocall {
     return false;
   }
 
+  // What `player` picked on our call arrived (their regroup offer, their
+  // trade request): the call is over here too, as on their game, whose pick
+  // ended it there (Choices). The offer or request shows as itself.
+  public static func TheirPick(game: GameInstance, player: Uint32, what: String) -> Void {
+    let comms = TandemComms.Of(game);
+    let call = IsDefined(comms) ? comms.Holocall() : null;
+    if IsDefined(call) {
+      call.PickedThere(player, what);
+    }
+  }
+
+  private func PickedThere(player: Uint32, what: String) -> Void {
+    if this.m_mode != 3 || this.m_player != player {
+      return;
+    }
+    TandemNative.Log(s"holocall: the call with \(this.m_name) ended by their pick (\(what)), the link stays");
+    this.Clear();
+  }
+
   public static func HubId(player: Uint32) -> Int32 {
     return 7790000 + Cast<Int32>(player % 1000u);
   }

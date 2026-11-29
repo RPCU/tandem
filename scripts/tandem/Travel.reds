@@ -612,6 +612,9 @@ public class TandemTravel {
     }
     let name = this.NameOf(e.player);
     TandemNative.Log(s"travel: offer \(e.offer) from \(name) (reason \(e.reason)) to join them at (\(at.X), \(at.Y), \(at.Z))");
+    if e.reason == 1 {
+      TandemHolocall.TheirPick(this.m_game, e.player, "an offer to join them");
+    }
     let local = GetPlayer(this.m_game);
     if !IsDefined(local) {
       return;
