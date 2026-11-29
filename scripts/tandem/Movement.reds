@@ -5,7 +5,7 @@
 // is core/include/tandem/movement.hpp's, keep the two in sync. The puppet's
 // movement controller (plugin/src/engine/controller.cpp) places the body
 // from it, and asks this side to teleport the body when it cannot bring it
-// where the player is (TandemSystem.SnapPuppet).
+// where the player is (TandemPuppetDriving.SnapPuppet).
 
 public abstract class TandemMovement {
   // PlayerState.flags for our V: LocomotionDetailed (bits 0-4), Swimming

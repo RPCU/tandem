@@ -1,4 +1,4 @@
-// scripts/tandem/System.reds' DrivePuppets outside the game: what a remote
+// scripts/tandem/PuppetDriving.reds' DrivePuppets outside the game: what a remote
 // player's puppet is due each tick, against core's rules (TandemPuppetRules,
 // core/src/puppet_rules.cpp).
 
@@ -110,7 +110,7 @@ public func VmTestPuppet(player: Uint32, body: ref<Entity>) -> ref<TandemPuppet>
 
 @addMethod(TandemSystem)
 public func VmTestDrive() -> Void {
-  this.DrivePuppets();
+  TandemPuppetDriving.DrivePuppets(this);
 }
 
 public class TandemVmTestPuppets {
