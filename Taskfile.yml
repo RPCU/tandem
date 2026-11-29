@@ -133,6 +133,11 @@ tasks:
     cmds:
       - python3 tools/degraded.py lint
 
+  coverage:check:
+    desc: "Coverage map (docs/architecture/coverage.md): every row's scenarios exist, every scenario covers a row, kinds and the regression set match"
+    cmds:
+      - python3 tools/coverage-check.py
+
   scenario:
     desc: "In-game scenarios against the mock player (task scenario -- NAME... | all | list)"
     deps: [build]
@@ -140,7 +145,7 @@ tasks:
       - tools/scenario.sh {{.CLI_ARGS}}
 
   sweep:
-    desc: "In-game scenarios as a sweep: grouped by role, failures classed (task sweep -- [--rerun-failed FILE] [NAME...])"
+    desc: "In-game scenarios as a sweep: grouped by role, failures classed (task sweep -- [--rerun-failed FILE] [NAME...] | regression)"
     cmds:
       - tools/sweep.sh {{.CLI_ARGS}}
 
@@ -281,6 +286,7 @@ tasks:
       - task: threads:check
       - task: scenarios:check
       - task: degraded:check
+      - task: coverage:check
       - task: scripts:check
       - task: k8s:check
       - task: docs:check

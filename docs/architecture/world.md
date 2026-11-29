@@ -7,7 +7,9 @@
   a clock jump and every 10 s; guests set their clock to the host's when it
   is more than a minute off and blend to the host's weather over 10 s
   (Codeware's `WeatherSystem.SetWeather`). Verified 2026-11-18 with the game
-  as a guest of `tandem-peer host --time 06:30 --weather 24h_weather_rain`.
+  as a guest of `tandem-peer host --time 06:30 --weather 24h_weather_rain`;
+  on two games, read off both (`compare world`): scenario `pair-world`
+  (not yet run in game).
   Open: a guest whose own quest pins its clock (the guest's quest phases
   are to be suppressed: milestone 6) is corrected again every 10 s.
 

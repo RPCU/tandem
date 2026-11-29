@@ -33,7 +33,9 @@ only when the build or the role changed (one restart per role for a whole
 run), so a run takes minutes. A failure keeps its evidence (logs,
 a screenshot, every thread's backtrace when the plugin's watchdog saw the
 game thread stop or the stall report has an open stall). Each feature
-verified in game gets a scenario.
+verified in game gets a scenario. Which feature each one guards, its last
+in-game result and the regression set: [coverage.md](coverage.md)
+(`task coverage:check`).
 
 **The stall report** (`plugin/src/stall.hpp`): the watchdog's line comes
 from the net thread, so a hang that stops it too (the whole plugin stuck:
@@ -193,7 +195,15 @@ output, `NAME.log`. Build first (`tools/build.sh`, or `tools/remote.sh` and
   120 s and more in a file that says "by hand" or "waits for": a person
   does what its notes say; `--by-hand` keeps them) and, without `PILOT=1`,
   the pilot's.
-- **Order** (`--list` prints it): grouped by `ensure` line, role and
+- **The regression set** (`tools/sweep.sh regression`, `task sweep --
+  regression`): every scenario marked `# regression` (passed in game,
+  [coverage.md](coverage.md)), the mock ones on `TANDEM_INSTANCE`, then the
+  two games' ones with `TANDEM_PARTNER` (default `c`); a scenario whose
+  last pass ran on the same files is skipped (`--no-skip`). Every sweep
+  notes its passes, with that fingerprint, in `~/.cache/tandem/passes.txt`
+  (`TANDEM_PASSES`): coverage.md, "The regression set".
+- **Order** (`--list` prints it): the two games' ones after the others,
+  then grouped by `ensure` line, role and
   tandem.ini keys, one game start per group (10 groups for 155 scenarios,
   2026-11-21; alphabetical order restarted the game ~75 times, ~90 s
   each); in a group, those that stop the game at their end (`$game stop`:

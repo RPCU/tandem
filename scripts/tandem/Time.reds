@@ -153,7 +153,8 @@ public class TandemTime {
   private let m_bubbleOwners: array<Uint32>;
   private let m_bubbleSizes: array<Int32>;
   // (test) "time test SCALE SECONDS": a dilation set as Sandevistan's;
-  // "time scan SCALE SECONDS": as the scanner's.
+  // "time scan SCALE SECONDS": as the scanner's; "time other SCALE SECONDS":
+  // under a reason we do not follow, as another mod's (Unexplained).
   private let m_testUntil: Float;
   private let m_testScale: Float;
   private let m_testReason: CName;
@@ -1095,15 +1096,17 @@ public class TandemTime {
   // "time report": what this game does with time now.
   public func Command(command: String) -> Void {
     let times = GameInstance.GetTimeSystem(this.m_game);
-    if StrBeginsWith(command, "time test") || StrBeginsWith(command, "time scan") {
+    if StrBeginsWith(command, "time test") || StrBeginsWith(command, "time scan") || StrBeginsWith(command, "time other") {
       let scanner = StrBeginsWith(command, "time scan");
-      let rest = StrAfterFirst(command, scanner ? "scan " : "test ");
+      // "time other": under a reason none of ours follows, as another mod's.
+      let other = StrBeginsWith(command, "time other");
+      let rest = StrAfterFirst(command, scanner ? "scan " : (other ? "other " : "test "));
       let scale = StringToFloat(StrBeforeFirst(rest + " ", " "), 0.25);
       let seconds = StringToFloat(StrAfterFirst(rest, " "), 3.0);
       if this.m_testUntil > 0.0 {
         times.UnsetTimeDilation(this.m_testReason, n"None");
       }
-      this.m_testReason = scanner ? n"focusMode" : n"sandevistan";
+      this.m_testReason = scanner ? n"focusMode" : (other ? n"tandemTestOther" : n"sandevistan");
       this.m_testScale = scale;
       this.m_testUntil = this.RealNow() + seconds;
       this.m_measureFrom = this.RealNow();

@@ -50,10 +50,11 @@ addresses, 192.0.2.x / 198.51.100.x / 203.0.113.x, and fake names).
 | `task refs:check`       | script calls of ours and our TweakDB records exist           |
 | `task scenarios:check`  | scenarios name real peer flags, commands, helpers, log lines |
 | `task degraded:check`   | degradation ids: catalogue, texts EN + FR, doc rows, uses    |
+| `task coverage:check`   | coverage map: rows name real scenarios, regression marks     |
 | `task docs:check`       | doc links and § numbers resolve; no fact lost since HEAD     |
 | `task mods:check DIR=…` | other mods' script hooks against tandem's (conflicts)        |
 | `task scenario -- …`    | in-game scenarios against the mock player (NAME, all, list)  |
-| `task sweep -- …`       | scenarios grouped by role, results file, failures by class   |
+| `task sweep -- …`       | scenarios by role, failures by class; `regression`: the set  |
 | `task sim -- …`         | the simulated second game against the real one (`sim.md`)    |
 | `task sim:fuzz K=N`     | N seeds of simulated games against each other, refereed      |
 | `task deploy`           | copy the DLL to the game machine (`GAME_HOST`, default anya) |
@@ -71,7 +72,7 @@ cheap ones: `task relay:test` for `relay/`, `task pilot:test` for
 `tools/pilot/`, `task k8s:check` for `deploy/`,
 `task natives:check`, `task strings:check`, `task menu:check`,
 `task threads:check`, `task refs:check`, `task scenarios:check`,
-`task degraded:check` and `task docs:check`;
+`task degraded:check`, `task coverage:check` and `task docs:check`;
 `task scripts:check` for `scripts/` needs the game machine.
 
 `tools/build.sh TASK…` builds where there is room (Git, below), when a

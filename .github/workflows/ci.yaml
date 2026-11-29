@@ -329,3 +329,7 @@ jobs:
       # task degraded:check
       - name: No silent fallback (degradation ids, texts, doc rows)
         run: python3 tools/degraded.py lint
+
+      # task coverage:check
+      - name: Coverage map names real scenarios, the regression set matches
+        run: python3 tools/coverage-check.py

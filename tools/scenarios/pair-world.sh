@@ -1,0 +1,34 @@
+# Two games: the time of day, the weather, the rain, the wet ground and the city's lights are the host's on both, at the join and after a time skip
+# shellcheck shell=bash disable=SC2317
+# needs two games
+# parity.md rows 17-19, world.md: each game's own systems read (its parity
+# dump's world line) and compared, not a log line of ours.
+# To look at: the same sky, light and wet streets on both screens
+# (pair-world-join, pair-world-skip).
+ensure host
+# V's flat: a time skip there is the wheel's (skip-wheel).
+cmd teleport home
+pause 4
+partner_join
+# A guest blends to the host's weather over 10 s; its clock is set back when
+# more than 60 game seconds off (World.reds).
+pause 15
+compare world
+shotpair pair-world-join
+# A skip of ours, asked of the partner, taken there: both clocks 3 h on, the
+# same weather after.
+mark
+pmark
+cmd skip ask 3
+expect 'activities: asked to skip [0-9]+ -> [0-9]+ s \(reason 0\)' 5
+expect_partner 'activities: player 1 asks to skip [0-9]+ -> [0-9]+ s' 10
+pcmd skip accept
+expect_partner 'activities: time skip [0-9]+ of player 1 accepted' 5
+expect 'activities: time skip [0-9]+ of player 1 ended: applied' 15
+expect 'activities: our clock moved by 10800 s' 5
+expect_partner 'activities: time skip [0-9]+ of player 1 ended: applied' 15
+pause 15
+compare world
+shotpair pair-world-skip
+reject 'watchdog: game thread silent'
+reject_partner 'watchdog: game thread silent'
