@@ -183,6 +183,10 @@ private:
   // An owner's word on an NPC that left our view (authority.not-shared).
   void NeedShown(proto::NpcId npc, const char *what);
   void NeedPlayer(proto::PlayerId player, const char *what);
+  // A player's lasting word (its car, its activity) while it is in the session.
+  void NeedPresent(proto::PlayerId player, const char *what);
+  // A word an NPC says alive (a boss's state, its scripted kill).
+  void NeedAlive(proto::NpcId npc, const char *what);
   // Who runs an NPC: its announcer, until the host says otherwise. The same
   // for a shared vehicle (traffic.md, "Who owns an area").
   proto::PlayerId OwnerOf(proto::NpcId npc) const;
@@ -252,6 +256,14 @@ private:
     std::uint32_t count{};
   };
   std::map<std::pair<proto::PlayerId, std::uint64_t>, TurretRefusals> m_turretRefusals;
+  // Turrets in our hands (guest): since when, our last word on each.
+  struct TurretHeld {
+    std::uint64_t firstUs{}, lastUs{};
+  };
+  std::map<std::uint64_t, TurretHeld> m_turretsHeld;
+  // The host's card, the open-world activities it said done (guest).
+  std::optional<proto::HostCard> m_hostCard;
+  std::set<std::uint32_t> m_openWorld;
   std::deque<std::uint64_t> m_pings;
   std::uint32_t m_offers{}; // the Regroup offers we made
   // Epochs.

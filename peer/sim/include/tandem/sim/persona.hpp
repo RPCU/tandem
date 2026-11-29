@@ -36,6 +36,10 @@ enum class Goal : std::uint8_t {
   CarHack,     // quickhack the car the partner drives
   Grenade,     // an area hit on the partner's V (it cannot kill)
   Dial,        // call someone (a guest's request to the host)
+  Turret,      // take a placed turret in its hands (by place), aim and fire it
+  PushProp,    // kick a placed physics prop (a bin, a crate)
+  RemoteView,  // look through a hacked camera
+  RemoteDrive, // drive its own summoned car remotely, its body on foot
   Count,
 };
 const char *NameOf(Goal goal);

@@ -1,5 +1,8 @@
 #include "tandem/sim/referee.hpp"
 
+#include "tandem/remote_views.hpp"
+#include "tandem/sim/names.hpp"
+
 #include "tandem/consistency.hpp"
 #include "tandem/regions.hpp"
 
@@ -399,6 +402,16 @@ bool Fires(const p::Shot &shot) {
 }
 
 constexpr std::uint64_t kAgainUs = 10'000'000; // a rate finding repeats this seldom
+// A turret claim of ours unrefused this long is ours: the host passes no
+// other player's hands on it while we keep saying ours.
+constexpr std::uint64_t kTurretOursUs = 1'500'000;
+constexpr std::uint64_t kTurretQuietUs = 500'000;
+
+// A car driven remotely is its driver's own (Seat's slot tandemRemote).
+bool RemoteSeatOfAnother(const p::Seat &seat) {
+  static const auto slot = sim::CName(remote_views::kRemoteSlot);
+  return seat.vehicle != 0 && seat.seat == slot && seat.owner != seat.player;
+}
 constexpr p::PlayerId kTakenByUnknown = 0xFFFFFFFF;
 } // namespace
 
@@ -487,6 +500,13 @@ void Referee::Forget(p::PlayerId player) {
   std::erase_if(m_turretRefusals, [&](const auto &entry) { return entry.first.first == player; });
 }
 
+void Referee::NeedAlive(p::NpcId npc, const char *what) {
+  const auto known = m_npcs.find(npc);
+  if (known != m_npcs.end() && known->second.dead && known->second.goneReason == p::kGoneDead)
+    Add("authority.dead-npc-acts",
+        std::format("{} names npc {}, which its owner said dead", what, npc));
+}
+
 void Referee::NeedNpc(p::NpcId npc, const char *what) {
   if (!m_npcs.contains(npc))
     Add("ids.unknown-npc",
@@ -505,6 +525,11 @@ void Referee::NeedShown(p::NpcId npc, const char *what) {
   Add("authority.not-shared",
       std::format("{} names npc {}, which the host no longer shares with us ({:.1f} s ago)", what,
                   npc, static_cast<double>(m_nowUs - known->second.goneUs) / 1e6));
+}
+
+void Referee::NeedPresent(p::PlayerId player, const char *what) {
+  if (player != p::kNoPlayer && m_leftUs.contains(player) && !m_players.contains(player))
+    Add("stuck.after-leave", std::format("{} of player {}, who left the session", what, player));
 }
 
 void Referee::NeedPlayer(p::PlayerId player, const char *what) {
@@ -565,10 +590,19 @@ void Referee::Sent(p::PlayerId to, const p::Message &message, std::uint64_t nowU
     }
   }
   if (!m_host) {
-    // Our claims on turrets: the host may refuse them.
-    if (const auto *hands = std::get_if<p::TurretHands>(&message);
-        hands && !(hands->flags & p::kHandsLetGo))
-      m_turretsClaimed.insert(hands->entity);
+    // Our claims on turrets: the host may refuse them. Unrefused, a held
+    // one is ours while we keep saying it.
+    if (const auto *hands = std::get_if<p::TurretHands>(&message)) {
+      if (hands->flags & p::kHandsLetGo) {
+        m_turretsHeld.erase(hands->entity);
+      } else {
+        m_turretsClaimed.insert(hands->entity);
+        auto &held = m_turretsHeld[hands->entity];
+        if (held.lastUs == 0 || nowUs - held.lastUs > 1'000'000)
+          held.firstUs = nowUs;
+        held.lastUs = nowUs;
+      }
+    }
     // Our breach: the host answers it (unless the minigame was lost).
     if (const auto *breach = std::get_if<p::Breach>(&message);
         breach && !(breach->flags & p::kBreachFailed))
@@ -836,6 +870,11 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
                    Finite(m.direction);
           inRange = !finite || (m.physical >= 0.f && m.thermal >= 0.f && m.electric >= 0.f &&
                                 m.chemical >= 0.f);
+        } else if constexpr (std::is_same_v<M, p::NpcAnims>) {
+          // An AI event and its count come together (none: both 0).
+          inRange = std::ranges::all_of(m.npcs, [](const p::NpcAnim &anim) {
+            return (anim.aiEvent == 0) == (anim.aiSeq == 0);
+          });
         } else if constexpr (std::is_same_v<M, p::NpcHealth>) {
           finite = std::isfinite(m.health);
           inRange = (!finite || (m.health >= 0.f && m.health <= 1.001f)) &&
@@ -1278,6 +1317,18 @@ void Referee::FromGuest(p::PlayerId from, const p::Message &message) {
                                            from, answer->offer, m_offers));
   } else if (const auto *seat = std::get_if<p::Seat>(&message)) {
     NeedPlayer(seat->owner, name);
+    if (RemoteSeatOfAnother(*seat))
+      Add("authority.vehicle-not-yours",
+          std::format("player {} drives player {}'s car remotely: only its own", from,
+                      seat->owner));
+  } else if (const auto *boss = std::get_if<p::BossState>(&message)) {
+    NeedAlive(boss->npc, name);
+  } else if (const auto *kill = std::get_if<p::ScriptedKill>(&message)) {
+    NeedAlive(kill->npc, name);
+    // Its own V's scripted kill is its own game's already.
+    if (kill->player == from)
+      Add("authority.own-state-back",
+          std::format("player {} sent its own V's scripted kill: its game did it", from));
   } else if (const auto *item = std::get_if<p::WorldItem>(&message)) {
     if (!m_dropTokens.insert({from, item->token}).second)
       Add("oneshot.drop-twice",
@@ -1401,8 +1452,18 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
           // hears breaks by players who left before it came (devices.md,
           // "Glass and breakable scenery").
         } else if constexpr (std::is_same_v<M, p::TurretHands>) {
-          // A turret in another player's hands; never our own back.
+          // A turret in another player's hands; never our own back. Never
+          // one we hold: the host keeps one holder per turret, first come.
           notOurs(m.player);
+          if (const auto held = m_turretsHeld.find(m.entity);
+              held != m_turretsHeld.end() && !(m.flags & p::kHandsLetGo) &&
+              m_nowUs - held->second.firstUs > kTurretOursUs &&
+              m_nowUs - held->second.lastUs < kTurretQuietUs && m.player != m_self)
+            Add("authority.turret-two-hands",
+                std::format("the host passed on player {}'s hands on turret {:x}, which we have "
+                            "held for {:.1f} s",
+                            m.player, m.entity,
+                            static_cast<double>(m_nowUs - held->second.firstUs) / 1e6));
         } else if constexpr (std::is_same_v<M, p::HitTaken>) {
           // A hit another player's V took; never our own back. (Its NPC
           // may overtake its spawn on the State channel: not checked.)
@@ -1412,6 +1473,7 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
         } else if constexpr (std::is_same_v<M, p::TurretBusy>) {
           // Our claim refused: another player holds a turret we claimed.
           notOurs(m.holder);
+          m_turretsHeld.erase(m.entity);
           if (!m_turretsClaimed.contains(m.entity))
             Add("reply.unasked",
                 std::format("the host refused us turret {:x}, which we never claimed", m.entity));
@@ -1457,12 +1519,32 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
                 std::format("world prefabs said to be player {}'s: only the host's world has them",
                             m.player));
         } else if constexpr (std::is_same_v<M, p::OpenWorldDone>) {
-          // The host's world: the activities its own game finished.
+          // The host's world: the activities its own game finished. Done
+          // should stay done (a hint: its map's pins are what it reads, and
+          // the whole set may come back as none).
           if (m.player != m_hostPlayer)
             Add("authority.host-only",
                 std::format("open-world activities said to be player {}'s: only the host's world "
                             "decides them",
                             m.player));
+          const std::set<std::uint32_t> now(m.markers.begin(), m.markers.end());
+          if (m.markers.size() < p::kMaxOpenWorldDone)
+            for (const auto marker : m_openWorld)
+              if (!now.contains(marker)) {
+                Hint("story.undone",
+                     std::format("the host's open-world activity {:#x} was done and is no longer",
+                                 marker));
+                break;
+              }
+          m_openWorld = now;
+        } else if constexpr (std::is_same_v<M, p::HostCard>) {
+          // One host, one ID: the same card again changes nothing. (No ID
+          // at all is value.range.)
+          if (std::ranges::any_of(m.id, [](std::uint8_t b) { return b != 0; })) {
+            if (m_hostCard && *m_hostCard != m)
+              Add("ids.host-card-changed", "the host's card changed within one session");
+            m_hostCard = m;
+          }
         } else if constexpr (std::is_same_v<M, p::StoryState>) {
           notOurs(m.player);
           // A moment is the host's V's; a spectator is a guest watching it.
@@ -1484,6 +1566,10 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
         } else if constexpr (std::is_same_v<M, p::Seat>) {
           notOurs(m.player);
           NeedPlayer(m.owner, name);
+          if (RemoteSeatOfAnother(m))
+            Add("authority.vehicle-not-yours",
+                std::format("player {} drives player {}'s car remotely: only its own", m.player,
+                            m.owner));
         } else if constexpr (std::is_same_v<M, p::Vitals>) {
           notOurs(m.player);
         } else if constexpr (std::is_same_v<M, p::Pause>) {
@@ -1533,8 +1619,11 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
           // Another player's car's paint; never ours back.
           notOurs(m.player);
         } else if constexpr (std::is_same_v<M, p::OwnCar>) {
-          // Another player's summoned car; never ours back.
+          // Another player's summoned car; never ours back, never a car of
+          // a player who left (it goes with its player).
           notOurs(m.player);
+          if (m.vehicle != 0)
+            NeedPresent(m.player, name);
         } else if constexpr (std::is_same_v<M, p::Degraded>) {
           // What another player's game runs without; never ours back.
           notOurs(m.player);
@@ -1642,14 +1731,20 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
           NeedNpc(m.npc, name);
           NeedShown(m.npc, name);
         } else if constexpr (std::is_same_v<M, p::ScriptedKill>) {
-          // Of our V, by an NPC we were told of.
+          // Of our V, by an NPC we were told of, alive.
           forUs(m.player);
           NeedNpc(m.npc, name);
+          NeedAlive(m.npc, name);
         } else if constexpr (std::is_same_v<M, p::BossState>) {
-          // A boss we were told of and are shown (one of ours back is
-          // authority.not-owner: OwnedBy).
+          // A boss we were told of and are shown, alive (one of ours back
+          // is authority.not-owner: OwnedBy).
           NeedNpc(m.npc, name);
           NeedShown(m.npc, name);
+          NeedAlive(m.npc, name);
+        } else if constexpr (std::is_same_v<M, p::Activity>) {
+          // Another's; a player who left is free again for everyone.
+          if (m.kind != p::ActivityKind::None)
+            NeedPresent(m.player, name);
         } else if constexpr (std::is_same_v<M, p::CorpsePose>) {
           // The body of an NPC we were told of, and never one of ours back.
           NeedNpc(m.npc, name);
@@ -1975,6 +2070,15 @@ void Referee::Tick(std::uint64_t nowUs) {
     return left != m_leftUs.end() && nowUs - left->second > limits.holdAfterLeaveUs;
   };
 
+  // Host: a hold ends in the session's record even when no guest is shown
+  // its NPC any more (the release goes only to the games that show it: a
+  // guest that fast travelled away mid-takedown hears none).
+  if (m_host && m_endpoint)
+    std::erase_if(m_holds, [&](const auto &entry) {
+      const auto &record = m_endpoint->NpcHolds();
+      const auto it = record.find(entry.first);
+      return it == record.end() || it->second.player != entry.second.player;
+    });
   for (auto &[npc, held] : m_holds) {
     if (held.flagged)
       continue;

@@ -16,6 +16,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -44,6 +45,10 @@ struct NpcSpec {
   float poise{100.f};
   // It carries a quest item: everyone gets one from its body (SharedItem).
   std::string questItem;
+  // A boss (bosses.md): pinned to our game, its phases, weak spots and AI
+  // events said to its proxies (BossState, NpcAnim aiEvent), its scripted
+  // kill of a guest's V at its last phase (ScriptedKill).
+  bool boss{};
 };
 
 struct SimNpc {
@@ -74,6 +79,15 @@ struct SimNpc {
   bool body{};         // lying there (unconscious or dead)
   bool announced{};    // its NpcGone for being a body was sent
   proto::NpcAnim anim; // as last sent
+  // A boss: the status effects its scripts read (its phase), each weak
+  // spot's health (percent), the AI event its behaviour sent last and its
+  // count, when it says its state again, whether its scripted kill came.
+  std::vector<std::uint64_t> bossEffects;
+  std::vector<std::uint8_t> spots;
+  std::uint64_t aiEvent{}, nextAiUs{}, bossSaidUs{}, nextVoiceUs{};
+  std::uint8_t aiSeq{};
+  int phase{};
+  bool scriptedKill{};
   bool Alive() const { return !body; }
 };
 
@@ -96,8 +110,11 @@ public:
     // partner's, and kept while anyone is near (before regions).
     bool aroundSelf{true};
     std::vector<NpcSpec> cast; // empty: DefaultCast()
+    // A boss comes with a wave this often (0: never).
+    double bossShare{0.5};
   };
   static std::vector<NpcSpec> DefaultCast();
+  static NpcSpec Boss();
 
   HostWorld(Config config, Random random, Coverage *coverage);
 
@@ -134,6 +151,8 @@ public:
   void Fill(Scene &scene) const;
   std::int32_t GameTime() const { return m_gameTime; }
   std::uint64_t Weather() const { return m_weather; }
+  // The open-world activities our world has done (OpenWorldDone).
+  const std::set<std::uint32_t> &OpenWorldDone() const { return m_done; }
   std::size_t Alive() const;
   // What must hold between this world and the session's record of it
   // (Endpoint::SharedNpcs, NpcHolds): "" when it does.
@@ -141,7 +160,7 @@ public:
 
 private:
   SimNpc *Find(proto::NpcId npc);
-  void Spawn(std::uint64_t nowUs, const proto::Vec3 &anchor, Outbox &out, bool fighter);
+  void Spawn(std::uint64_t nowUs, const proto::Vec3 &anchor, Outbox &out, bool fighter, bool boss);
   void Clock(std::uint64_t nowUs, const Scene &scene, Outbox &out);
   void Think(SimNpc &npc, float dt, std::uint64_t nowUs, const Scene &scene, const SeenPlayer &self,
              Outbox &out);
@@ -154,6 +173,11 @@ private:
   void Free(SimNpc &npc, Outbox &out);
   void Remove(SimNpc &npc, std::uint8_t reason, Outbox &out);
   void Animate(SimNpc &npc, proto::NpcAnims &changed);
+  // A boss's state to its proxies (BossState), its phase from its health.
+  void SayBoss(SimNpc &npc, std::uint64_t nowUs, Outbox &out);
+  void Phase(SimNpc &npc, std::uint64_t nowUs, Outbox &out);
+  // A voice line: a voice trigger the audio system picked, or a context line.
+  void Voice(SimNpc &npc, const char *context, bool trigger, std::uint64_t nowUs, Outbox &out);
   void Hit(std::string_view feature) {
     if (m_coverage)
       m_coverage->Hit(feature);
@@ -172,6 +196,9 @@ private:
   std::int32_t m_gameTime{};
   double m_gameSeconds{};
   std::uint64_t m_weather{};
+  std::set<std::uint32_t> m_done; // open-world activities done
+  std::uint32_t m_waves{};
+  bool m_fought{}; // a fight since the last wave came
   // Uploads in progress, in the order they came.
   struct Upload {
     proto::NpcHackState state;

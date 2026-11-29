@@ -1,6 +1,9 @@
 #include "tandem/sim/player.hpp"
 
+#include "tandem/devices.hpp"
 #include "tandem/movement.hpp"
+#include "tandem/props.hpp"
+#include "tandem/remote_views.hpp"
 
 #include <algorithm>
 #include <array>
@@ -27,7 +30,28 @@ constexpr Hack kHacks[] = {{"QuickHack.BlindHack", "BaseStatusEffect.Blind"},
 std::uint8_t Bit(p::PlayerId player) {
   return player >= 1 && player <= 8 ? static_cast<std::uint8_t>(1u << (player - 1)) : 0;
 }
+
+constexpr float kPropFriction = 3.f; // m/s² a kicked prop slows by on the ground
+constexpr float kPropReach = 1.6f;   // a V kicks a prop this close
+constexpr float kTurretReach = 1.2f; // and takes a turret this close
 } // namespace
+
+std::vector<FieldObject> FieldProps(const p::Vec3 &start) {
+  // Bins and crates of the field: their placed entities' static ids.
+  constexpr std::uint64_t kBase = 0x0A11'0000'0000'0000ull;
+  return {{kBase + 1, start + p::Vec3{6.f, 4.f, 0.f}},
+          {kBase + 2, start + p::Vec3{-5.f, 9.f, 0.f}},
+          {kBase + 3, start + p::Vec3{10.f, -6.f, 0.f}},
+          {kBase + 4, start + p::Vec3{-8.f, -7.f, 0.f}},
+          {kBase + 5, start + p::Vec3{2.f, 14.f, 0.f}}};
+}
+
+std::vector<p::Vec3> FieldTurrets(const p::Vec3 &start) {
+  // Two spawned turrets: no id every game knows, only their place.
+  return {start + p::Vec3{14.f, 10.f, 0.5f}, start + p::Vec3{-18.f, 12.f, 0.5f}};
+}
+
+p::Vec3 FieldCamera(const p::Vec3 &start) { return start + p::Vec3{4.f, 30.f, 6.f}; }
 
 SimV::SimV(const Persona &persona, Config config, Random random, Coverage *coverage, Motion *motion)
     : m_persona(persona), m_config(std::move(config)), m_random(random), m_coverage(coverage),
@@ -35,6 +59,8 @@ SimV::SimV(const Persona &persona, Config config, Random random, Coverage *cover
   m_body.position = m_goalAt = m_config.start;
   m_self.heard = true;
   m_self.position = m_body.position;
+  for (const auto &prop : FieldProps(m_config.start))
+    m_props[prop.entity] = {.position = prop.position};
   if (m_coverage) {
     for (std::size_t goal = 0; goal < static_cast<std::size_t>(Goal::Count); ++goal)
       if (m_persona.weights[goal] > 0.f)
@@ -69,11 +95,32 @@ SimV::SimV(const Persona &persona, Config config, Random random, Coverage *cover
                                 "v.headshot",
                                 "v.grab",
                                 "v.takedown-lethal",
-                                "v.takedown-knockout"})
+                                "v.takedown-knockout",
+                                "v.summon-car",
+                                "v.car-arrived",
+                                "v.car-parked",
+                                "v.car-gone",
+                                "v.saw-own-car",
+                                "v.saw-remote-view",
+                                "v.saw-remote-drive",
+                                "v.prop-simulated",
+                                "v.prop-pushed-to-owner",
+                                "v.prop-push-taken",
+                                "v.prop-rest",
+                                "v.prop-held",
+                                "v.turret-held",
+                                "v.turret-seen",
+                                "v.heard-voice",
+                                "v.heard-voice-trigger",
+                                "v.heard-boss",
+                                "v.boss-ai",
+                                "v.scripted-kill",
+                                "v.open-world-credit"})
       m_coverage->Declare(feature);
     if (m_persona.worstMoments)
-      for (const char *feature : {"v.chaos-strike-at-rebuild", "v.chaos-grab-dead",
-                                  "v.chaos-grab-held", "v.chaos-early-release"})
+      for (const char *feature :
+           {"v.chaos-strike-at-rebuild", "v.chaos-grab-dead", "v.chaos-grab-held",
+            "v.chaos-early-release", "v.chaos-turret-taken", "v.turret-refused"})
         m_coverage->Declare(feature);
   }
 }
@@ -106,6 +153,13 @@ void SimV::Rejoined(std::uint64_t nowUs) {
   m_health = 100.f;
   m_held = 0;
   m_car.reset();
+  m_ownCar.reset();
+  m_summoning = m_remote = false;
+  m_heardOpenWorld = false;
+  m_turret = 0;
+  m_turretRefused = false;
+  for (auto &[entity, prop] : m_props)
+    prop.speaker = 0; // nobody else's word holds it in a new session
   m_crouch = m_paused = false;
   m_reviving.reset();
   m_claimed.clear();
@@ -163,14 +217,76 @@ void SimV::Travel(const p::Vec3 &to, std::uint8_t reason, std::uint64_t nowUs, O
   if (m_self.seat.vehicle != 0) {
     out.push_back({p::Seat{}});
     m_self.seat = {};
-    m_car.reset();
   }
+  // Our summoned car stays behind, and the game despawns it: no car out.
+  m_car.reset();
+  m_summoning = m_remote = false;
+  CarGone(out);
   m_motion->Teleport(m_body, to);
   m_goalAt = to;
   out.push_back({p::Epoch{.reason = reason}});
   m_rebuilt = true;
   Hit("v.epoch");
   (void)nowUs;
+}
+
+void SimV::SayCar(std::uint8_t flags, Outbox &out) {
+  if (!m_car)
+    return;
+  p::OwnCar car{.vehicle = TweakDBID(m_config.car),
+                .flags = flags,
+                .position = m_car->position,
+                .orientation = QuatOfYaw(m_car->yaw)};
+  if (m_ownCar && *m_ownCar == car)
+    return;
+  m_ownCar = car;
+  out.push_back({car});
+}
+
+void SimV::CarGone(Outbox &out) {
+  if (!m_ownCar)
+    return;
+  m_ownCar.reset();
+  out.push_back({p::OwnCar{}});
+  Hit("v.car-gone");
+}
+
+void SimV::GetIn(Outbox &out) {
+  m_summoning = false;
+  m_self.seat = {
+      .vehicle = TweakDBID(m_config.car), .seat = CName("seat_front_left"), .owner = m_self.id};
+  out.push_back({m_self.seat});
+  if (m_random.Chance(0.5))
+    out.push_back(
+        {p::VehicleRadio{.on = true, .station = static_cast<std::int8_t>(m_random.Index(14))}});
+}
+
+std::optional<std::uint64_t> SimV::NearProp() const {
+  std::optional<std::uint64_t> best;
+  float bestDistance = 40.f;
+  for (const auto &[entity, prop] : m_props) {
+    const float distance = Distance(prop.position, m_body.position);
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      best = entity;
+    }
+  }
+  return best;
+}
+
+std::optional<p::Vec3> SimV::NearTurret(const Scene &scene) const {
+  std::optional<p::Vec3> free;
+  for (const auto &place : FieldTurrets(m_config.start)) {
+    if (Distance(place, m_body.position) > 50.f)
+      continue;
+    // Another V holds it: chaos goes for that one first (the host refuses it).
+    const bool held = scene.turrets.contains(devices::PlaceKey(place));
+    if (held && m_persona.worstMoments)
+      return place;
+    if (!held && !free)
+      free = place;
+  }
+  return free;
 }
 
 const SeenNpc *SimV::Target(const Scene &scene, bool forTakedown) const {
@@ -208,8 +324,17 @@ bool SimV::Possible(Goal goal, const Scene &scene) const {
   case Goal::Drive:
     return !seated;
   case Goal::Ride:
-    return !seated && partner && partner->Driving() && partner->seat.vehicle != 0 &&
+    // (A car its driver drives remotely has nobody at its wheel to ride with.)
+    return !seated && partner && partner->Driving() && partner->Seated() &&
            Distance(partner->position, m_body.position) < 25.f;
+  case Goal::Turret:
+    return !seated && NearTurret(scene).has_value();
+  case Goal::PushProp:
+    return !seated && NearProp().has_value();
+  case Goal::RemoteView:
+    return !seated;
+  case Goal::RemoteDrive:
+    return !seated && m_ownCar && Distance(m_ownCar->position, m_body.position) < 120.f;
   case Goal::Regroup:
     return partner != nullptr;
   case Goal::DropItem:
@@ -311,18 +436,37 @@ void SimV::Begin(Goal goal, std::uint64_t nowUs, const Scene &scene, Outbox &out
     m_self.timeScale = 0.25f;
     out.push_back({p::TimeEffect{.abilities = p::kTimeSandevistan, .scale = 0.25f}});
     break;
-  case Goal::Drive:
+  case Goal::Drive: {
     lasts(20.f, 40.f);
-    m_car = m_body;
     m_carSpeed = 0.f;
-    m_self.seat = {
-        .vehicle = TweakDBID(m_config.car), .seat = CName("seat_front_left"), .owner = m_self.id};
-    out.push_back({m_self.seat});
-    if (m_random.Chance(0.5))
-      out.push_back(
-          {p::VehicleRadio{.on = true, .station = static_cast<std::int8_t>(m_random.Index(14))}});
     m_task.step = -1;
+    // Our car parked near: we walk to it.
+    if (m_ownCar && Distance(m_ownCar->position, m_body.position) < 30.f) {
+      m_car = Body{.position = m_ownCar->position, .yaw = YawOf(m_ownCar->orientation)};
+      m_task.step = -3;
+      m_goalAt = m_car->position;
+      break;
+    }
+    // Summoned (garage.md 1a): it comes from down the street on its own,
+    // our stream is it while we sit in nothing.
+    if (m_random.Chance(0.6)) {
+      const float angle = m_random.Between(0.f, 2.f * kPi);
+      m_car =
+          Body{.position = m_body.position + p::Vec3{std::cos(angle), std::sin(angle), 0.f} * 35.f};
+      m_car->yaw = YawTo(m_car->position, m_body.position);
+      m_summoning = true;
+      m_task.step = -2;
+      m_goalAt = m_body.position;
+      SayCar(p::kOwnCarMoving, out);
+      Hit("v.summon-car");
+      break;
+    }
+    // Already out beside us (AlreadySummoned): its honk, then in.
+    m_car = m_body;
+    SayCar(p::kOwnCarArrived, out);
+    GetIn(out);
     break;
+  }
   case Goal::Ride:
     lasts(15.f, 30.f);
     m_task.who = partner->id;
@@ -414,6 +558,45 @@ void SimV::Begin(Goal goal, std::uint64_t nowUs, const Scene &scene, Outbox &out
     lasts(1.f, 2.f);
     out.push_back({p::PhoneAction{.action = p::kPhoneDial, .contact = CName("judy")}});
     break;
+  case Goal::Turret: {
+    lasts(10.f, 16.f);
+    m_task.where = NearTurret(scene).value_or(m_body.position);
+    m_task.entity = devices::PlaceKey(m_task.where);
+    m_gait = Gait::Run;
+    break;
+  }
+  case Goal::PushProp:
+    lasts(6.f, 10.f);
+    m_task.entity = NearProp().value_or(0);
+    break;
+  case Goal::RemoteView: {
+    // A hacked camera's view: our body stands where it is.
+    lasts(5.f, 9.f);
+    const auto camera = FieldCamera(m_config.start);
+    out.push_back({p::Activity{.kind = p::ActivityKind::Remote,
+                               .device = devices::PlaceKey(camera),
+                               .entry = static_cast<std::uint32_t>(p::RemoteSort::Camera),
+                               .anchor = camera}});
+    break;
+  }
+  case Goal::RemoteDrive:
+    // The take control quickhack on our own car: our body stays, the car
+    // goes (its Seat says the slot tandemRemote, its stream is the car's).
+    lasts(12.f, 24.f);
+    m_car = Body{.position = m_ownCar->position, .yaw = YawOf(m_ownCar->orientation)};
+    m_carSpeed = 0.f;
+    m_remote = true;
+    m_task.step = -1;
+    m_self.seat = {.vehicle = TweakDBID(m_config.car),
+                   .seat = CName(remote_views::kRemoteSlot),
+                   .owner = m_self.id};
+    out.push_back({m_self.seat});
+    m_viewSaidAt = m_car->position;
+    out.push_back({p::Activity{.kind = p::ActivityKind::Remote,
+                               .device = m_ownCar->vehicle,
+                               .entry = static_cast<std::uint32_t>(p::RemoteSort::Vehicle),
+                               .anchor = m_car->position}});
+    break;
   case Goal::Count:
     break;
   }
@@ -449,7 +632,41 @@ void SimV::Finish(std::uint64_t nowUs, Outbox &out) {
       m_body.position = m_body.position + Forward(m_body.yaw + kPi / 2.f) * 2.f;
       m_motion->Teleport(m_body, m_body.position);
     }
+    // Our car stops where it stands (and stays out: we may come back to it).
+    if (m_task.goal == Goal::Drive && m_car) {
+      m_car->velocity = {};
+      SayCar(0, out);
+      Hit("v.car-parked");
+    }
+    m_summoning = false;
     m_car.reset();
+    break;
+  case Goal::RemoteDrive:
+    if (m_remote) {
+      out.push_back({p::Seat{}});
+      out.push_back({p::Activity{}});
+      m_self.seat = {};
+      if (m_car) {
+        m_car->velocity = {};
+        SayCar(0, out);
+      }
+    }
+    m_remote = false;
+    m_car.reset();
+    break;
+  case Goal::RemoteView:
+    out.push_back({p::Activity{}});
+    break;
+  case Goal::Turret:
+    if (m_turret != 0) {
+      if (!m_turretRefused)
+        out.push_back({p::TurretHands{.entity = m_turret,
+                                      .at = m_task.where + Forward(m_body.yaw) * 20.f,
+                                      .flags = p::kHandsByPlace | p::kHandsLetGo}});
+      out.push_back({p::Activity{}});
+    }
+    m_turret = 0;
+    m_turretRefused = false;
     break;
   case Goal::Metro:
     m_self.transit = p::TransitKind::None;
@@ -561,7 +778,8 @@ void SimV::Work(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
       if (m_random.Chance(0.15))
         strike.flags |= p::kStrikeNonlethal;
       Hit("v.melee");
-    } else if (m_random.Chance(0.15)) {
+    } else if (m_random.Chance(npc->boss ? 0.45 : 0.15)) {
+      // (A boss's weak spots draw the aim.)
       strike.flags |= p::kStrikeHeadshot | p::kStrikeWeakSpot;
       strike.damage *= 2.f;
       strike.part = 0;
@@ -639,6 +857,27 @@ void SimV::Work(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
     break;
   }
   case Goal::Drive: {
+    if (task.step == -3) {
+      // To our parked car, on foot.
+      m_goalAt = m_car->position;
+      m_gait = Gait::Run;
+      if (Distance(m_car->position, m_body.position) > 2.f)
+        return;
+      m_body.position = m_car->position;
+      GetIn(out);
+      task.step = -1;
+    } else if (task.step == -2) {
+      // It drives in to us; at our side, its honk, and we get in.
+      m_goalAt = m_body.position;
+      if (Distance(m_car->position, m_body.position) > 4.f)
+        return;
+      m_car->velocity = {};
+      m_carSpeed = 0.f;
+      SayCar(p::kOwnCarArrived, out);
+      Hit("v.car-arrived");
+      GetIn(out);
+      task.step = -1;
+    }
     if (task.step < 0 || Distance(m_car->position, m_goalAt) < 6.f) {
       task.step = 0;
       const float angle = m_random.Between(0.f, 2.f * kPi);
@@ -686,8 +925,142 @@ void SimV::Work(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
     if (m_self.life == p::Life::Up)
       end();
     break;
+  case Goal::Turret:
+    if (m_turretRefused) {
+      end();
+      return;
+    }
+    if (m_turret == 0) {
+      m_goalAt = task.where;
+      if (Distance(task.where, m_body.position) > kTurretReach)
+        return;
+      // In its seat: our view is the turret's (a remote view), our hands on it.
+      m_turret = task.entity;
+      m_nextHandsUs = nowUs;
+      m_goalAt = m_body.position;
+      out.push_back({p::Activity{.kind = p::ActivityKind::Remote,
+                                 .device = m_turret,
+                                 .entry = static_cast<std::uint32_t>(p::RemoteSort::Turret),
+                                 .anchor = task.where + p::Vec3{0.f, 0.f, 1.5f}}});
+      Hit("v.turret-held");
+      if (const auto held = scene.turrets.find(m_turret); held != scene.turrets.end())
+        Hit("v.chaos-turret-taken");
+    }
+    Hands(nowUs, scene, out);
+    break;
+  case Goal::PushProp: {
+    const auto it = m_props.find(task.entity);
+    if (it == m_props.end() || task.step > 0) {
+      if (task.step == 0)
+        end();
+      return;
+    }
+    m_goalAt = it->second.position;
+    m_gait = Gait::Run;
+    if (Distance(it->second.position, m_body.position) > kPropReach)
+      return;
+    task.step = 1;
+    Push(task.entity, scene, out);
+    task.untilUs = std::min(task.untilUs, nowUs + Seconds(1.f, 2.f));
+    break;
+  }
+  case Goal::RemoteDrive: {
+    if (!m_car) {
+      end();
+      return;
+    }
+    if (task.step < 0 || Distance(m_car->position, m_goalAt) < 6.f) {
+      task.step = 0;
+      const float angle = m_random.Between(0.f, 2.f * kPi);
+      m_goalAt = m_body.position +
+                 p::Vec3{std::cos(angle), std::sin(angle), 0.f} * m_random.Between(30.f, 70.f);
+    }
+    // Its view said again once it moved on (remote_views::kResendMetres).
+    if (Distance(m_car->position, m_viewSaidAt) >= remote_views::kResendMetres) {
+      m_viewSaidAt = m_car->position;
+      out.push_back({p::Activity{.kind = p::ActivityKind::Remote,
+                                 .device = TweakDBID(m_config.car),
+                                 .entry = static_cast<std::uint32_t>(p::RemoteSort::Vehicle),
+                                 .anchor = m_car->position}});
+    }
+    break;
+  }
   default:
     break;
+  }
+}
+
+void SimV::Hands(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
+  if (nowUs < m_nextHandsUs)
+    return;
+  m_nextHandsUs = nowUs + 1'000'000 / static_cast<std::uint64_t>(p::kTurretHandsHz);
+  // At the NPC in a fight nearest, firing half the time; else down the street.
+  p::Vec3 at = m_task.where + Forward(m_body.yaw) * 20.f;
+  std::uint8_t flags = p::kHandsByPlace;
+  if (const auto *npc = Target(scene, false)) {
+    at = npc->position + p::Vec3{0.f, 0.f, 1.2f};
+    m_body.yaw = YawTo(m_body.position, npc->position);
+    if (m_random.Chance(0.5))
+      flags |= p::kHandsFiring;
+  }
+  out.push_back({p::TurretHands{.entity = m_turret, .at = at, .flags = flags}});
+}
+
+void SimV::Push(std::uint64_t entity, const Scene &scene, Outbox &out) {
+  auto &prop = m_props[entity];
+  const auto velocity =
+      Forward(YawTo(m_body.position, prop.position)) * m_random.Between(2.5f, 4.5f);
+  // Our game runs the area and nobody else speaks for it: ours to simulate.
+  // Else the push goes to its speaker, or to the game that runs our area,
+  // and our own instance moves at once, for feel, until that game's word.
+  if (prop.speaker == 0 && scene.ownsArea) {
+    prop.ours = true;
+    prop.stillSinceUs = 0;
+    prop.velocity = velocity;
+    Hit("v.prop-simulated");
+    return;
+  }
+  out.push_back({p::PropPush{.entity = entity, .position = prop.position, .velocity = velocity}});
+  prop.velocity = velocity;
+  Hit("v.prop-pushed-to-owner");
+}
+
+void SimV::Props(std::uint64_t nowUs, float dt, Outbox &out) {
+  p::PropStates states;
+  for (auto &[entity, prop] : m_props) {
+    // Another game's word stopped: ours to run again (props::kHoldUs).
+    if (prop.speaker != 0 && nowUs - prop.speakerUs > props::kHoldUs)
+      prop.speaker = 0;
+    const float speed = Length(prop.velocity);
+    if (speed > 0.f) {
+      const float slower = std::max(speed - kPropFriction * dt, 0.f);
+      prop.position = prop.position + prop.velocity * dt;
+      prop.velocity = slower > 0.05f ? prop.velocity * (slower / speed) : p::Vec3{};
+      prop.yaw += 0.5f * dt * speed;
+    }
+    if (!prop.ours)
+      continue;
+    if (Length(prop.velocity) > 0.f) {
+      prop.stillSinceUs = 0;
+    } else if (prop.stillSinceUs == 0) {
+      prop.stillSinceUs = nowUs;
+    } else if (nowUs - prop.stillSinceUs >= props::kRestUs) {
+      // At rest: where it lies is the session's record.
+      prop.ours = false;
+      out.push_back({p::PropRest{
+          .entity = entity, .position = prop.position, .orientation = QuatOfYaw(prop.yaw)}});
+      Hit("v.prop-rest");
+      continue;
+    }
+    if (states.props.size() < p::kMaxPropsPerState)
+      states.props.push_back(props::Pack({.entity = entity,
+                                          .position = prop.position,
+                                          .orientation = QuatOfYaw(prop.yaw),
+                                          .velocity = prop.velocity}));
+  }
+  if (!states.props.empty() && nowUs >= m_nextPropsUs) {
+    m_nextPropsUs = nowUs + props::kStatesEveryUs;
+    out.push_back({std::move(states)});
   }
 }
 
@@ -699,6 +1072,20 @@ void SimV::Move(float dt, const Scene &scene) {
         movement::Pack({.known = true, .detailed = movement::Detailed::Knockdown, .felled = true});
   } else if (m_paused || m_self.place != p::Place::City || m_reviving) {
     m_body.velocity = {};
+  } else if ((m_summoning || m_remote) && m_car) {
+    // Our car drives in to us, or we drive it remotely: it moves, our body
+    // stands (or walks to it).
+    auto &car = *m_car;
+    const p::Vec3 to = m_summoning ? m_body.position : m_goalAt;
+    const float target = std::min(10.f, Distance(car.position, to));
+    m_carSpeed += std::clamp(target - m_carSpeed, -8.f * dt, 4.f * dt);
+    const float turn = std::remainder(YawTo(car.position, to) - car.yaw, 2.f * kPi);
+    car.yaw += std::clamp(turn, -1.2f * dt, 1.2f * dt);
+    car.velocity = Forward(car.yaw) * m_carSpeed;
+    car.position = car.position + car.velocity * dt;
+    m_body.velocity = {};
+  } else if (m_task.goal == Goal::RemoteView || (m_task.goal == Goal::Turret && m_turret != 0)) {
+    m_body.velocity = {}; // its view is elsewhere, its body in its seat
   } else if (m_task.goal == Goal::Metro) {
     const float speed = (m_task.step == 1 ? 200.f : 20.f);
     m_body.velocity = m_task.where * speed;
@@ -707,7 +1094,7 @@ void SimV::Move(float dt, const Scene &scene) {
     m_body.yaw = YawTo({}, m_task.where);
     m_body.flags =
         movement::Pack({.known = true, .detailed = movement::Detailed::Stand, .workspot = true});
-  } else if (m_car) {
+  } else if (m_car && m_self.seat.vehicle != 0) {
     auto &car = *m_car;
     const bool braked = m_lastUs < m_brakedUntilUs;
     const float target = braked ? 0.f : 12.f;
@@ -748,7 +1135,9 @@ void SimV::Send(std::uint64_t nowUs, Outbox &out) {
                                 .velocity = m_body.velocity,
                                 .stance = m_body.stance,
                                 .flags = m_body.flags}});
-  if (m_car)
+  // Our car's stream: while we drive it, while it drives in to us on its
+  // own (OwnCar kOwnCarMoving), while we drive it remotely.
+  if (m_car && (m_self.seat.vehicle != 0 || m_summoning))
     out.push_back({p::VehicleState{.position = m_car->position,
                                    .orientation = QuatOfYaw(m_car->yaw),
                                    .velocity = m_car->velocity}});
@@ -851,7 +1240,9 @@ void SimV::Tick(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
       for (const auto &[id, player] : scene.players) {
         if (player.life != p::Life::Down || !player.Present())
           continue;
-        if (m_self.seat.vehicle != 0 || m_task.goal == Goal::Metro || m_task.goal == Goal::Takedown)
+        if (m_self.seat.vehicle != 0 || m_task.goal == Goal::Metro ||
+            m_task.goal == Goal::Takedown || m_task.goal == Goal::Turret ||
+            m_task.goal == Goal::RemoteView || m_task.goal == Goal::PushProp)
           break; // first out of what it is in
         if (Distance(player.position, m_body.position) > 2.f) {
           // What it was doing waits: it goes to them.
@@ -880,6 +1271,7 @@ void SimV::Tick(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
     }
   }
   Move(dt, scene);
+  Props(nowUs, dt, out);
   if (nowUs >= m_nextStateUs) {
     m_nextStateUs = nowUs + 33'000;
     Send(nowUs, out);
@@ -935,6 +1327,22 @@ void SimV::Heard(const p::Message &message, std::uint64_t nowUs, const Scene &sc
   } else if (const auto *poise = std::get_if<p::NpcPoise>(&message)) {
     if (poise->poise <= 0.f)
       m_brokenGuard.insert(poise->npc);
+  } else if (const auto *kill = std::get_if<p::ScriptedKill>(&message)) {
+    // An NPC's scripted kill takes our V: our game sends it where its owner's
+    // game sent our puppet; the fall there ends it.
+    if (kill->player != m_self.id || m_self.life != p::Life::Up)
+      return;
+    Finish(nowUs, out);
+    m_motion->Teleport(m_body, kill->position);
+    m_goalAt = m_body.position;
+    m_self.position = m_body.position;
+    m_health = 0.f;
+    SetLife(p::Life::Out, nowUs, out);
+    Hit("v.scripted-kill");
+  } else if (std::holds_alternative<p::OwnCar>(message)) {
+    Hit("v.saw-own-car");
+  } else if (std::holds_alternative<p::BossState>(message)) {
+    Hit("v.heard-boss");
   } else if (const auto *area = std::get_if<p::AreaHit>(&message)) {
     if (area->player != m_self.id)
       return;
@@ -972,6 +1380,74 @@ void SimV::On(const SessionEvent &event, std::uint64_t nowUs, const Scene &scene
                                     .direction = Forward(YawTo(from, m_body.position))}});
           Hurt(8.f, false, nowUs, scene, out);
           Hit("v.shot-hit");
+        } else if constexpr (std::is_same_v<E, events::TurretRefused>) {
+          // Another V holds it: our game lets go at once.
+          if (e.busy.entity == m_turret && m_turret != 0 && !m_turretRefused) {
+            m_turretRefused = true;
+            Hit("v.turret-refused");
+          }
+        } else if constexpr (std::is_same_v<E, events::TurretHeld>) {
+          if (!(e.hands.flags & p::kHandsLetGo))
+            Hit("v.turret-seen");
+        } else if constexpr (std::is_same_v<E, events::PropsMoved>) {
+          // Another game's moving props: our instances held to its word.
+          for (const auto &entry : e.states.props) {
+            const auto it = m_props.find(entry.entity);
+            if (it == m_props.end())
+              continue;
+            const auto moved = props::Unpack(entry);
+            auto &prop = it->second;
+            prop.position = moved.position;
+            prop.velocity = moved.velocity;
+            prop.yaw = YawOf(moved.orientation);
+            prop.speaker = e.states.owner;
+            prop.speakerUs = nowUs;
+            prop.ours = false;
+            Hit("v.prop-held");
+          }
+        } else if constexpr (std::is_same_v<E, events::PropRested>) {
+          if (const auto it = m_props.find(e.rest.entity); it != m_props.end()) {
+            it->second.position = e.rest.position;
+            it->second.velocity = {};
+            it->second.yaw = YawOf(e.rest.orientation);
+            it->second.speaker = 0;
+            it->second.ours = false;
+          }
+        } else if constexpr (std::is_same_v<E, events::PropPushed>) {
+          // Another V pushed a prop our game runs: ours gets the same push,
+          // unless it moves already (that V's puppet pushed it here).
+          if (const auto it = m_props.find(e.push.entity); it != m_props.end()) {
+            auto &prop = it->second;
+            if (!(prop.ours && Length(prop.velocity) > 0.f)) {
+              prop.velocity = e.push.velocity;
+              prop.ours = true;
+              prop.speaker = 0;
+              prop.stillSinceUs = 0;
+            }
+            Hit("v.prop-push-taken");
+          }
+        } else if constexpr (std::is_same_v<E, events::HostNpcVoice>) {
+          Hit(e.voice.flags & p::kVoiceTrigger ? "v.heard-voice-trigger" : "v.heard-voice");
+        } else if constexpr (std::is_same_v<E, events::HostNpcAnims>) {
+          for (const auto &anim : e.anims.npcs)
+            if (anim.aiEvent != 0) {
+              Hit("v.boss-ai");
+              break;
+            }
+        } else if constexpr (std::is_same_v<E, events::RemoteActivity>) {
+          if (e.state.kind == p::ActivityKind::Remote)
+            Hit("v.saw-remote-view");
+        } else if constexpr (std::is_same_v<E, events::RemoteSeat>) {
+          if (e.seat.seat == CName(remote_views::kRemoteSlot))
+            Hit("v.saw-remote-drive");
+        } else if constexpr (std::is_same_v<E, events::Story>) {
+          // A guest grouped with the host credits what it saw done (a set
+          // that adds to the first).
+          const auto *done = std::get_if<p::OpenWorldDone>(&e.message);
+          if (done && !done->markers.empty() && m_heardOpenWorld)
+            Hit("v.open-world-credit");
+          if (done)
+            m_heardOpenWorld = true;
         } else if constexpr (std::is_same_v<E, events::HostPlayerHack>) {
           Hit("v.hacked");
           Hurt(5.f, false, nowUs, scene, out);

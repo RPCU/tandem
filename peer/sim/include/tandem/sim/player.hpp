@@ -11,6 +11,9 @@
 // It writes protocol messages about its own V and its requests to an Outbox
 // (scene.hpp); as host, the runner hands its requests on NPCs to the
 // world instead (a host's V hits its own NPCs without a message).
+//
+// Its world is the test field's: placed physics props and turrets at the
+// same places in every game (FieldProps, FieldTurrets), its own summoned car.
 
 #include "tandem/sim/coverage.hpp"
 #include "tandem/sim/motion.hpp"
@@ -23,8 +26,20 @@
 #include <set>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace tandem::sim {
+// The test field's placed objects (sector data: the same in every game),
+// around SimV::Config::start: physics props by their entity's static id, a
+// camera, turrets by their place (devices::PlaceKey).
+struct FieldObject {
+  std::uint64_t entity{};
+  proto::Vec3 position;
+};
+std::vector<FieldObject> FieldProps(const proto::Vec3 &start);
+std::vector<proto::Vec3> FieldTurrets(const proto::Vec3 &start);
+proto::Vec3 FieldCamera(const proto::Vec3 &start);
+
 class SimV {
 public:
   struct Config {
@@ -60,6 +75,8 @@ public:
   const Persona &Who() const { return m_persona; }
   // Our world was rebuilt around us (host: the world rebuilds too).
   bool Rebuilt() { return std::exchange(m_rebuilt, false); }
+  // Our summoned car out in the world, as we last said it (none: no car out).
+  const std::optional<proto::OwnCar> &OwnCarOut() const { return m_ownCar; }
 
 private:
   struct Task {
@@ -69,7 +86,17 @@ private:
     proto::NpcId npc{};
     proto::PlayerId who{};
     proto::Vec3 where;
+    std::uint64_t entity{}; // a prop's, a turret's key
     bool melee{}, asked{}, accepted{};
+  };
+  // A placed prop as our game has it (props.md).
+  struct Prop {
+    proto::Vec3 position, velocity;
+    float yaw{};
+    proto::PlayerId speaker{}; // another game's word holds ours (0: our own physics)
+    std::uint64_t speakerUs{};
+    bool ours{};                  // our game simulates it and says it
+    std::uint64_t stillSinceUs{}; // ours, at rest since (0: moving)
   };
 
   bool Possible(Goal goal, const Scene &scene) const;
@@ -84,6 +111,15 @@ private:
   void Hold(std::uint64_t right, Outbox &out);
   void Travel(const proto::Vec3 &to, std::uint8_t reason, std::uint64_t nowUs, Outbox &out);
   const SeenNpc *Target(const Scene &scene, bool forTakedown) const;
+  // Our summoned car: said on change (OwnCar), its seat ours.
+  void SayCar(std::uint8_t flags, Outbox &out);
+  void CarGone(Outbox &out);
+  void GetIn(Outbox &out);
+  void Props(std::uint64_t nowUs, float dt, Outbox &out);
+  void Push(std::uint64_t entity, const Scene &scene, Outbox &out);
+  void Hands(std::uint64_t nowUs, const Scene &scene, Outbox &out);
+  std::optional<std::uint64_t> NearProp() const;
+  std::optional<proto::Vec3> NearTurret(const Scene &scene) const;
   std::uint64_t Seconds(float low, float high);
   void Hit(std::string_view feature) {
     if (m_coverage)
@@ -121,5 +157,16 @@ private:
   std::map<proto::WorldItemId, std::uint64_t> m_seenItems;
   std::set<proto::NpcId> m_brokenGuard; // their poise broke under our hits
   std::uint64_t m_chaosUs{};
+  // Our summoned car: as last said; it drives in on its own (summoned), we
+  // drive it remotely (our body on foot), where its remote view was said.
+  std::optional<proto::OwnCar> m_ownCar;
+  bool m_summoning{}, m_remote{};
+  proto::Vec3 m_viewSaidAt;
+  // The field's props, a turret in our hands (its key; refused by the host).
+  std::map<std::uint64_t, Prop> m_props;
+  std::uint64_t m_nextPropsUs{};
+  std::uint64_t m_turret{}, m_nextHandsUs{};
+  bool m_turretRefused{};
+  bool m_heardOpenWorld{}; // the host's first word on its open world came
 };
 } // namespace tandem::sim

@@ -63,8 +63,9 @@ say a host's or a guest's message.
 | `digest.diverged`, `digest.resync-loop` | our copy of a domain differing from the host's longer than two digests and a resync take; a guest asking for the same domain four times in a row (our resync does not heal it) |
 | `epoch.backwards`, `epoch.unknown`, `epoch.unacknowledged` | an epoch going back; a guest naming a host epoch we never had; a guest that has not acknowledged our new world within 5 s |
 | `breach.ungranted`, `oneshot.breach-twice` (Breach Protocol, `devices.md`) | the host passing on a breach it did not grant (no `kBreachApply`); one network granted to two players; also `authority.host-only` for a guest's granted breach or a `BreachResult`, `authority.not-owner` for an NPC's breach passed to a game that does not run it, `reply.unasked` for an answer to a breach we never made, `authority.not-yours` for ours granted in another's name |
-| `authority.turret-taken` (`devices.md`, "A turret in a player's hands") | a guest refused a turret another player holds three times in a row (once a second while it claims): its game never let go; also `authority.host-only` for a guest's `TurretBusy`, `authority.own-state-back` for one naming us as the holder |
-| `stuck.hold`, `stuck.after-leave`, `stuck.time-effect`, `stuck.revive`, `stuck.life` (hint), `stuck.call` (hint) | a takedown held 30 s; a hold, time bubble or revive of a player that left 2 s ago; slowed time for 3 min; a revive held 30 s; a V down 10 min; a call ringing 2 min |
+| `authority.turret-taken`, `authority.turret-two-hands` (`devices.md`, "A turret in a player's hands") | a guest refused a turret another player holds three times in a row (once a second while it claims): its game never let go; the host passing on another player's hands on a turret we have held unrefused for 1.5 s and still say (one holder per turret, first come); also `authority.host-only` for a guest's `TurretBusy`, `authority.own-state-back` for one naming us as the holder |
+| `authority.dead-npc-acts`, `ids.host-card-changed`, `story.undone` (hint) (protocol 27) | a boss's state or its scripted kill from an NPC said dead; a `ScriptedKill` of the sender's own V (`authority.own-state-back`); a car driven remotely (`Seat`'s `tandemRemote`) that is not its driver's (`authority.vehicle-not-yours`); an AI event without its count or a count without its event (`value.range`); another host card within one session; an open-world activity done that a later set lost |
+| `stuck.hold`, `stuck.after-leave`, `stuck.time-effect`, `stuck.revive`, `stuck.life` (hint), `stuck.call` (hint) | a takedown held 30 s; a hold, time bubble or revive of a player that left 2 s ago; a summoned car or an activity of a player who left (they go with it); slowed time for 3 min; a revive held 30 s; a V down 10 min; a call ringing 2 min |
 
 What it found on the existing loopback tests: "Findings" below.
 
@@ -93,6 +94,21 @@ messages; the endpoint keeps the session's record and its digests from
 them, and `HostWorld::Check` compares the world with that record every
 second (`sim-check:` on a difference).
 
+Protocol 27's flows (`bosses.md`, `story.md`, `npcs.md`): every wave after
+the first brings a boss half the time (`HostWorld::Boss`, Oda's record),
+pinned to the host's game, with its attach-time effects (masked, phase 1)
+and two weak spots said as a `BossState` with its spawn, again on each
+change and every 2 s; its phases by its health (70 %, 35 %; the last adds
+`Oda.Emergency`), its weak spots drained by headshots (the mask's breaks
+it: `Oda.Masked` off), its behaviour's AI events (`BladesOn`/`BladesOff`,
+counted in `NpcAnim.aiEvent`, `aiSeq`, 1 to 255) while it fights, and at
+its last phase its scripted kill of the guest it fights (`ScriptedKill`).
+An NPC that enters a fight shouts a voice trigger (`NpcVoice`
+`kVoiceTrigger`: a variation of its number, a VO context), taunts now and
+then, a fleeing civilian says a context line. A wave fought and cleared
+is an NCPD activity done: the whole set as `OpenWorldDone`, the first word
+(empty) at the world's start. One host seed in two says a `HostCard`.
+
 ## The story
 
 `sim::StoryDirector` plays a `.story` file (the `host --story` format of
@@ -113,13 +129,37 @@ upload is done), Sandevistan, takedown (grab, takedown or knockout, carry,
 throw, drop or dispose), drive, ride in the partner's car, fast travel
 (epoch, then a regroup offer), regroup, metro, another world (guests), pause
 menu, camo, drop and loot items, go down, hack the partner's car, a grenade,
-dial a call (guests). It answers the session as its game would: hits hurt;
+dial a call (guests), take a turret, kick a prop, look through a camera,
+drive its own car remotely. It answers the session as its game would: hits hurt;
 shots fired at it land by the AI's odds (`ShotHit`); at 0 health it goes
 down when another V is up and out otherwise, down alone for 3 s is out, out
 for 10 s respawns beside its partner; a helper revives a downed partner
 (10 s within 2 m), answers the host's calls and suggests at hubs, picks up
 what others drop, accepts regroup offers. As host, its requests on NPCs go
 to its own world, with no message, as a host's V hits its own NPCs.
+
+Its car is summoned (`OwnCar`, `garage.md` 1a): it drives in from 35 m
+away on its own (`kOwnCarMoving`, our `VehicleState` stream is it while
+we sit in nothing), honks at our side (`kOwnCarArrived`) and we get in;
+or it is already out beside us; or parked near, we walk to it. Out of it,
+it stops where it stands (flags 0); a fast travel leaves it behind (no car
+out). Parked within 120 m, we may drive it remotely: `Seat`'s slot
+`tandemRemote`, an `Activity` of kind Remote (sort Vehicle, said again
+every 8 m), the car's stream while our body stands. A camera's view is an
+`Activity` (sort Camera); a turret is taken by its place (the field's two
+are spawned: `devices::PlaceKey`), our view its own (sort Turret), our
+hands on it five times a second (`TurretHands` `kHandsByPlace`, firing at
+the NPC we fight), let go at the end; refused (`TurretBusy`), we let go
+at once (chaos claims one another holds). The field's five props are its
+placed entities (`FieldProps`): a kick moves ours when our game runs the
+area and nobody else speaks for it (`PropStates` ten times a second,
+`PropRest` once still for 0.5 s), else it goes to the prop's speaker or
+the area's owner (`PropPush`), whose game moves its own and says it;
+another game's word holds ours (2 s, then our own physics again). A
+scripted kill sends our V where its owner's game sent our puppet, and the
+fall is out (up again beside the partner 10 s on). It hears its partner's
+car, remote views and drives, the host's bosses, AI events, voice lines
+and open-world sets, and credits what a set adds after the first.
 
 `sim::Motion` moves it: real play when there is some (`recordings/play/*.tplay`,
 the game's own V), cut into on-foot clips of 3 s (no car, water, ladder or
@@ -133,11 +173,11 @@ without recordings (or crouched), a plain walk at the game's speeds (1.5,
 <!-- prettier-ignore -->
 | Persona | Plays | On the session |
 | --- | --- | --- |
-| `companion` | near its partner (4 m), fights with it, rides with it, revives it | — |
-| `loner` | 400 m away in its own region (as host, sharing the NPCs around itself), drives, fast travels | never comes to regroup offers, never revives |
-| `chaos` | everything, twice as fast; hits right after a world is rebuilt, grabs what just died or someone else holds, lets go early | leaves and joins again every 45 s, half the time with no goodbye; 40 ms, 60 ms jitter, 15% loss, 5% reordered each way |
-| `speedrunner` | fast travel, cars, the metro, Sandevistan | — |
-| `partner` | as `companion`, but never goes down by itself (downed by an NPC and not revived within a minute, it is out, then up beside its partner), pauses, hacks a car, calls or goes elsewhere: the bot of the player's own sessions (`tools/play-session.sh`), so it never stops their game (a V down blocks waiting) | — |
+| `companion` | near its partner (4 m), fights with it, rides with it, revives it; turrets, props, a camera, a remote drive now and then | — |
+| `loner` | 400 m away in its own region (as host, sharing the NPCs around itself), drives its summoned car and drives it remotely, fast travels | never comes to regroup offers, never revives |
+| `chaos` | everything, twice as fast; hits right after a world is rebuilt, grabs what just died or someone else holds, lets go early, claims a turret another V holds, kicks props another game moves | leaves and joins again every 45 s, half the time with no goodbye; 40 ms, 60 ms jitter, 15% loss, 5% reordered each way |
+| `speedrunner` | fast travel, cars (summoned, driven remotely), the metro, Sandevistan | — |
+| `partner` | as `companion` (turrets, props, a camera, no remote drive), but never goes down by itself (downed by an NPC and not revived within a minute, it is out, then up beside its partner), pauses, hacks a car, calls or goes elsewhere: the bot of the player's own sessions (`tools/play-session.sh`), so it never stops their game (a V down blocks waiting) | — |
 
 ## Running it
 
@@ -156,7 +196,12 @@ without recordings (or crouched), a plain walk at the game's speeds (1.5,
 - `tandem-peer sim-fuzz --seeds K [--first N] [--seconds S]` (`task
 sim:fuzz K=50`): K pairs of simulated games in one process over loopback,
   each seed its own pairing of personas; one coverage report for the lot;
-  fails on any finding.
+  fails on any finding. Each pair's records are compared every 250 ms
+  (`PairCheck`, `game.cpp`): each player's summoned car as the other
+  endpoint keeps it, every boss state the guest is shown, the props'
+  rests (their digest), the open-world set the guest's game heard, the
+  host's card; a difference longer than its grace (8 s at pace 1, less
+  faster, from 4 s; again after every rejoin) is a failed check.
 - `task test` runs pairs headless (`tests/sim_test.cpp`: companion and
   companion, companion and chaos, speedrunner and loner, at four times the
   pace and with short digests) and expects no violation and no failed
@@ -172,6 +217,12 @@ referees) and every feature path the models declare and take (`npc.*`,
 `world.*`, `story.*`, `v.*`, `session.*`). Its report says what a run never
 touched: message types that never crossed either way, feature paths never
 taken.
+
+Each game also checks that what its endpoint reports reaches it once per
+change (`Game::Applied`): a `BossState`, an `OwnCar`, an `Activity`, an
+`OpenWorldDone` set or a `PropRest` equal to the last one of its kind is a
+failed check (`sim-check: … reached our game twice`), the endpoint's
+dedupe broken (consistency.md, "Idempotent application").
 
 ## Findings
 
@@ -236,6 +287,18 @@ hand-overs (`sim-check: npc N is in the session's record and not in the
 world` after one came back): it now gives, takes and lets go of NPCs
 (`npc.given`, `npc.taken`).
 
+`sim-fuzz` on 2026-11-29 with protocol 27's flows (40 seeds of 60 s, twice;
+12 of them also under AddressSanitizer): the guest's endpoint kept the
+host's `HostCard` before its wire tap, so no referee ever saw one (none
+counted received); it is now kept after the tap, and still left out of
+session recordings. The host's referee kept a hold whose release reached
+no guest (the guest had fast travelled away from a finisher: a release
+goes only to the games that show the NPC) and called it `stuck.hold` 30 s
+on; the host's holds now follow its endpoint's record. Then no violation,
+no failed check: 84 of 182 message types sent, 148 of 173 feature paths
+taken; every protocol-27 message crossed but `TurretBusy` (a guest's
+claim on a turret the host's V holds: chaos rarely reaches one in time).
+
 ## Open
 
 - Regions: the simulated guest runs no NPCs (it answers no hand-over;
@@ -244,5 +307,9 @@ world` after one came back): it now gives, takes and lets go of NPCs
 - A real host recorded (`.tsession`) as the world model's training data:
   the sim's NPCs keep the game's enums and rules, not its pacing.
 - The pose stream: the simulated V sends no `PoseState`.
+- A guest's own NPCs (a boss it runs, its props' area beside its own V
+  only): the simulated guest runs none, so `BossState` and `ScriptedKill`
+  go one way, host to guest; `WeakSpotHit` is not sent (a guest's weak
+  spot shots are its `NpcStrike`'s `kStrikeWeakSpot`).
 - Per-player regions: a loner's world is the host's, shared only where the
   host is.

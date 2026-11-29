@@ -4,6 +4,7 @@
 #include "ports.hpp"
 #include "tandem/regions.hpp"
 #include "tandem/sim/coverage.hpp"
+#include "tandem/sim/names.hpp"
 #include "tandem/sim/referee.hpp"
 
 #include <doctest/doctest.h>
@@ -292,6 +293,110 @@ TEST_CASE("referee: a summoned car is its owner's word, passed on, never back") 
   host.Received(2, proto::OwnCar{.player = 2, .vehicle = 9, .flags = proto::kOwnCarMoving},
                 kSecond);
   CHECK(Rules(host).empty());
+}
+
+TEST_CASE("referee: a car driven remotely is its driver's own") {
+  const auto remote = sim::CName("tandemRemote");
+  auto guest = Guest();
+  guest.Received(1, proto::Seat{.player = 3, .vehicle = 9, .seat = remote, .owner = 3}, kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Received(1, proto::Seat{.player = 3, .vehicle = 9, .seat = remote, .owner = 1}, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"authority.vehicle-not-yours"});
+  auto host = Host();
+  host.Received(2, proto::Seat{.player = 2, .vehicle = 9, .seat = remote, .owner = 2}, kSecond);
+  CHECK(Rules(host).empty());
+  host.Received(2, proto::Seat{.player = 2, .vehicle = 9, .seat = remote, .owner = 3}, kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"authority.vehicle-not-yours"});
+}
+
+TEST_CASE("referee: a player's car and its activity go with it") {
+  const auto camera = static_cast<std::uint32_t>(proto::RemoteSort::Camera);
+  auto guest = Guest();
+  guest.Received(1, proto::Roster{{{1, "host", {}}, {2, "us", {}}}}, 2 * kSecond); // 3 left
+  // No car out and nothing to do: what a leaver is.
+  guest.Received(1, proto::OwnCar{.player = 3}, 2 * kSecond);
+  guest.Received(1, proto::Activity{.player = 3}, 2 * kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Received(1, proto::OwnCar{.player = 3, .vehicle = 9}, 2 * kSecond);
+  guest.Received(1,
+                 proto::Activity{.player = 3, .kind = proto::ActivityKind::Remote, .entry = camera},
+                 2 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"stuck.after-leave", "stuck.after-leave"});
+  // Back in the session: its own again.
+  guest.Received(1, proto::Roster{{{1, "host", {}}, {2, "us", {}}, {3, "other", {}}}}, 3 * kSecond);
+  guest.Received(1, proto::OwnCar{.player = 3, .vehicle = 9}, 3 * kSecond);
+  CHECK(Rules(guest).empty());
+}
+
+TEST_CASE("referee: a boss's word is its living NPC's; an AI event comes with its count") {
+  auto guest = Guest();
+  guest.Received(1, proto::NpcSpawn{.npc = 5, .record = 9}, kSecond);
+  guest.Received(1, proto::BossState{.npc = 5, .health = 0.5f}, kSecond);
+  guest.Received(1, proto::ScriptedKill{.player = 2, .npc = 5, .position = {1.f, 2.f, 3.f}},
+                 kSecond);
+  guest.Received(1, proto::NpcAnims{.npcs = {proto::NpcAnim{.npc = 5, .aiEvent = 77, .aiSeq = 1}}},
+                 kSecond);
+  CHECK(Rules(guest).empty());
+  // An AI event without its count, a count without its event.
+  guest.Received(1, proto::NpcAnims{.npcs = {proto::NpcAnim{.npc = 5, .aiEvent = 77}}}, kSecond);
+  guest.Received(1, proto::NpcAnims{.npcs = {proto::NpcAnim{.npc = 5, .aiSeq = 2}}}, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"value.range", "value.range"});
+  // Knocked out, it still has its state; dead, nothing more.
+  guest.Received(1, proto::NpcGone{.npc = 5, .reason = proto::kGoneKnockedOut}, kSecond);
+  guest.Received(1, proto::BossState{.npc = 5, .health = 0.1f}, kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Received(1, proto::NpcGone{.npc = 5, .reason = proto::kGoneDead}, kSecond);
+  guest.Received(1, proto::BossState{.npc = 5}, kSecond);
+  guest.Received(1, proto::ScriptedKill{.player = 2, .npc = 5}, kSecond);
+  CHECK(Rules(guest) ==
+        std::vector<std::string>{"authority.dead-npc-acts", "authority.dead-npc-acts"});
+  // Host: a guest's boss kills another V, never its own (its game did it).
+  auto host = Host();
+  const auto theirs = regions::MakeNpcId(2, 1);
+  host.Received(2, proto::NpcSpawn{.npc = theirs, .record = 9}, kSecond);
+  host.Received(2, proto::ScriptedKill{.player = 3, .npc = theirs}, kSecond);
+  CHECK(Rules(host).empty());
+  host.Received(2, proto::ScriptedKill{.player = 2, .npc = theirs}, kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"authority.own-state-back"});
+}
+
+TEST_CASE("referee: a turret we hold is ours: the host passes no other hands on it") {
+  auto guest = Guest();
+  guest.Sent(1, proto::TurretHands{.entity = 7}, kSecond);
+  guest.Sent(1, proto::TurretHands{.entity = 7}, 2 * kSecond);
+  // Within our first second and a half another may have been first (its
+  // refusal of ours on its way).
+  guest.Received(1, proto::TurretHands{.player = 3, .entity = 7}, 2 * kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Sent(1, proto::TurretHands{.entity = 7}, 2 * kSecond + 800'000);
+  guest.Received(1, proto::TurretHands{.player = 3, .entity = 7}, 2 * kSecond + 900'000);
+  CHECK(Rules(guest) == std::vector<std::string>{"authority.turret-two-hands"});
+  // Let go, or refused: another's to take.
+  guest.Sent(1, proto::TurretHands{.entity = 7, .flags = proto::kHandsLetGo}, 3 * kSecond);
+  guest.Received(1, proto::TurretHands{.player = 3, .entity = 7}, 3 * kSecond);
+  guest.Sent(1, proto::TurretHands{.entity = 8}, 4 * kSecond);
+  guest.Sent(1, proto::TurretHands{.entity = 8}, 6 * kSecond);
+  guest.Received(1, proto::TurretBusy{.entity = 8, .holder = 3}, 6 * kSecond);
+  guest.Received(1, proto::TurretHands{.player = 3, .entity = 8}, 6 * kSecond);
+  CHECK(Rules(guest).empty());
+}
+
+TEST_CASE("referee: an open-world activity done stays done; one host, one card") {
+  auto guest = Guest();
+  guest.Received(1, proto::OpenWorldDone{.player = 1, .markers = {3, 5}}, kSecond);
+  guest.Received(1, proto::OpenWorldDone{.player = 1, .markers = {3, 5, 8}}, kSecond);
+  guest.Received(1, proto::HostCard{.id = {1, 2}}, kSecond);
+  guest.Received(1, proto::HostCard{.id = {1, 2}}, kSecond); // a resync's: the same
+  CHECK(Rules(guest).empty());
+  // One undone: suspect (a hint), not a breach.
+  guest.Received(1, proto::OpenWorldDone{.player = 1, .markers = {3, 8}}, kSecond);
+  guest.Received(1, proto::HostCard{.id = {1, 3}}, kSecond);
+  const auto findings = guest.Take();
+  std::vector<std::pair<std::string, bool>> rules;
+  for (const auto &finding : findings)
+    rules.emplace_back(finding.rule, finding.hint);
+  CHECK(rules == std::vector<std::pair<std::string, bool>>{{"story.undone", true},
+                                                           {"ids.host-card-changed", false}});
 }
 
 TEST_CASE("referee: a remote view is its player's word, as its game leaves it") {

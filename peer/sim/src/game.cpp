@@ -7,6 +7,7 @@
 #include <format>
 #include <iostream>
 #include <optional>
+#include <set>
 #include <thread>
 
 namespace tandem::sim {
@@ -58,6 +59,10 @@ Game::Game(GameOptions options, Coverage &coverage)
   m_coverage.Declare("session.rejoin");
   m_coverage.Declare("session.vanish");
   m_coverage.Declare("session.leave");
+  if (m_options.host)
+    m_coverage.Declare("session.host-card");
+  else
+    m_coverage.Declare("session.host-card-heard");
 }
 
 Game::~Game() {
@@ -103,6 +108,18 @@ bool Game::Connect(std::string &error) {
   m_referee->Attach(*m_endpoint);
   ++m_sessions;
   m_scene = {};
+  m_applied = {};
+  // A game hosting on a relay says its host ID to each guest (HostCard): one
+  // seed in two plays one.
+  if (m_options.host && m_options.seed % 2 == 1) {
+    Random card(m_options.seed * 31 + 7);
+    p::HostCard said;
+    for (auto &byte : said.id)
+      byte = static_cast<std::uint8_t>(card.Next() | 1u);
+    m_card = said;
+    m_endpoint->SetHostCard(said);
+    m_coverage.Hit("session.host-card");
+  }
   // What our V is, for the new connection (each kept by the endpoint).
   Outbox out;
   m_v.Introduce(out);
@@ -185,6 +202,7 @@ void Game::Flag(const std::string &what, std::uint64_t nowUs) {
 }
 
 void Game::OnEvent(const SessionEvent &event, std::uint64_t nowUs, Outbox &out) {
+  Applied(event, nowUs);
   std::visit(
       [&](const auto &e) {
         using E = std::decay_t<decltype(e)>;
@@ -260,6 +278,63 @@ void Game::OnEvent(const SessionEvent &event, std::uint64_t nowUs, Outbox &out) 
       event);
 }
 
+// State the endpoint reports reaches our game once per change: a repeat (a
+// resync of what never changed, a late joiner's replay of what it had) is
+// applied nowhere (consistency.md, "Idempotent application"). What forgets
+// a record (its NPC or player gone) lets the next word be news.
+void Game::Applied(const SessionEvent &event, std::uint64_t nowUs) {
+  auto &seen = m_applied;
+  const auto twice = [&](const std::string &what) {
+    Flag(std::format("{} reached our game twice, equal to the last", what), nowUs);
+  };
+  std::visit(
+      [&](const auto &e) {
+        using E = std::decay_t<decltype(e)>;
+        if constexpr (std::is_same_v<E, events::Combat>) {
+          if (const auto *boss = std::get_if<p::BossState>(&e.message)) {
+            const auto [it, fresh] = seen.bosses.try_emplace(boss->npc, *boss);
+            if (!fresh && it->second == *boss)
+              twice(std::format("BossState of npc {}", boss->npc));
+            it->second = *boss;
+          } else if (const auto *car = std::get_if<p::OwnCar>(&e.message)) {
+            const auto [it, fresh] = seen.cars.try_emplace(car->player, *car);
+            if (!fresh && it->second == *car)
+              twice(std::format("OwnCar of player {}", car->player));
+            it->second = *car;
+          }
+        } else if constexpr (std::is_same_v<E, events::RemoteActivity>) {
+          const auto [it, fresh] = seen.activities.try_emplace(e.state.player, e.state);
+          if (!fresh && it->second == e.state)
+            twice(std::format("Activity of player {}", e.state.player));
+          it->second = e.state;
+        } else if constexpr (std::is_same_v<E, events::Story>) {
+          if (const auto *done = std::get_if<p::OpenWorldDone>(&e.message)) {
+            if (seen.openWorld && *seen.openWorld == done->markers)
+              twice("OpenWorldDone");
+            seen.openWorld = done->markers;
+          }
+        } else if constexpr (std::is_same_v<E, events::PropRested>) {
+          const std::pair key{e.rest.entity, e.rest.part};
+          const auto [it, fresh] = seen.rests.try_emplace(key, e.rest);
+          if (!fresh && it->second == e.rest)
+            twice(std::format("PropRest of prop {:#x}", e.rest.entity));
+          it->second = e.rest;
+        } else if constexpr (std::is_same_v<E, events::HostNpcSpawn>) {
+          seen.bosses.erase(e.spawn.npc);
+        } else if constexpr (std::is_same_v<E, events::HostNpcGone>) {
+          seen.bosses.erase(e.gone.npc);
+        } else if constexpr (std::is_same_v<E, events::PlayerLeft>) {
+          seen.cars.erase(e.player);
+          seen.activities.erase(e.player);
+        } else if constexpr (std::is_same_v<E, events::PlayerReturned> ||
+                             std::is_same_v<E, events::PlayerJoined>) {
+          seen.cars.erase(e.player.id);
+          seen.activities.erase(e.player.id);
+        }
+      },
+      event);
+}
+
 void Game::Route(Outbox &out, std::uint64_t nowUs) {
   std::deque<Outgoing> queue(std::make_move_iterator(out.begin()),
                              std::make_move_iterator(out.end()));
@@ -330,6 +405,8 @@ void Game::Check(std::uint64_t nowUs) {
       Flag(apart, nowUs);
     return;
   }
+  if (m_endpoint->HostCardHeard())
+    m_coverage.Hit("session.host-card-heard");
   // A guest: the NPCs its game shows (the scene, from the events) and the
   // session's record must agree, once a resync has had time to heal them.
   std::string apart;
@@ -392,6 +469,7 @@ void Game::Step(std::chrono::milliseconds wait) {
   if (m_endpoint->IsJoined()) {
     m_scene.self = m_endpoint->You();
     m_scene.host = m_endpoint->HostPlayer();
+    m_scene.ownsArea = m_endpoint->OwnsArea();
     for (const auto &hit : std::exchange(m_ownHits, {}))
       m_v.HitBy(hit, nowUs, m_scene, out);
     if (m_world) {
@@ -404,6 +482,11 @@ void Game::Step(std::chrono::milliseconds wait) {
     if (m_world && m_v.Rebuilt())
       m_world->Rebuild(nowUs, out);
     Route(out, nowUs);
+    // A boss is pinned to its game (TandemRegionRules.Pinned): never handed over.
+    if (m_world)
+      for (const auto &[id, npc] : m_world->Npcs())
+        if (npc.spec.boss && npc.Alive())
+          m_endpoint->PinNpc(id);
     if (m_v.Doing() != m_shownGoal) {
       m_shownGoal = m_v.Doing();
       Say(std::format("sim: v {} (health {:.0f})", NameOf(m_shownGoal), m_v.Health()));
@@ -439,6 +522,87 @@ std::string Game::Summary() const {
                      m_options.name, m_options.host ? "host" : "guest", m_sessions, Violations(),
                      Hints(), m_checkFailures, rules.empty() ? "" : ":", rules);
 }
+
+namespace {
+// What both games must agree on once the session has had time to heal
+// (digests, resyncs, a late joiner's records): the session's own records of
+// each game, as each endpoint keeps them. Told once per kind; each differs
+// for a while first (a word in flight, a resync's round).
+class PairCheck {
+public:
+  explicit PairCheck(float pace)
+      : m_graceUs(static_cast<std::uint64_t>(8'000'000 / std::max(pace, 1.f)) + 4'000'000) {}
+
+  void Tick(const Game &host, const Game &guest, std::uint64_t nowUs) {
+    if (nowUs < m_nextUs)
+      return;
+    m_nextUs = nowUs + 250'000;
+    const auto *h = host.Wire();
+    const auto *g = guest.Wire();
+    if (!h || !g || !h->IsJoined() || !g->IsJoined() || !host.Others()) {
+      m_since.clear();
+      m_joinedUs = 0;
+      return;
+    }
+    if (m_joinedUs == 0)
+      m_joinedUs = nowUs;
+    const auto hostId = h->You(), guestId = g->You();
+    // A summoned car each way (OwnCar: kept by every endpoint, gone with its
+    // player; ours is our V's word).
+    const auto carOf = [](const auto &cars, p::PlayerId player) -> std::optional<p::OwnCar> {
+      const auto it = cars.find(player);
+      return it == cars.end() ? std::nullopt : std::optional{it->second};
+    };
+    auto hostCar = host.V().OwnCarOut();
+    if (hostCar)
+      hostCar->player = hostId;
+    auto guestCar = guest.V().OwnCarOut();
+    if (guestCar)
+      guestCar->player = guestId;
+    Expect("the host's summoned car", carOf(g->OwnCars(), hostId) == hostCar, nowUs);
+    Expect("the guest's summoned car", carOf(h->OwnCars(), guestId) == guestCar, nowUs);
+    // Each boss the guest is shown, as its owner said it.
+    bool bosses = true;
+    for (const auto &[npc, state] : h->BossStates())
+      if (g->SharedNpcs().contains(npc)) {
+        const auto it = g->BossStates().find(npc);
+        bosses = bosses && it != g->BossStates().end() && it->second == state;
+      }
+    for (const auto &[npc, state] : g->BossStates())
+      bosses = bosses && h->BossStates().contains(npc);
+    Expect("the bosses' states", bosses, nowUs);
+    // Where moved props came to rest (the world digest's share of it).
+    Expect("the props' rests", h->Props().Digest() == g->Props().Digest(), nowUs);
+    // The host's open-world activities done, as the guest's game was told.
+    if (const auto *world = host.World()) {
+      const auto &heard = guest.Seen().openWorld;
+      Expect("the open-world activities done", heard && *heard == world->OpenWorldDone(), nowUs);
+    }
+    // The host's card, said with the world.
+    Expect("the host's card", g->HostCardHeard() == host.Card(), nowUs);
+  }
+  const std::vector<std::string> &Findings() const { return m_findings; }
+
+private:
+  void Expect(const std::string &what, bool same, std::uint64_t nowUs) {
+    if (same || nowUs - m_joinedUs < m_graceUs) {
+      m_since.erase(what);
+      return;
+    }
+    const auto [it, fresh] = m_since.try_emplace(what, nowUs);
+    if (nowUs - it->second < m_graceUs || m_told.contains(what))
+      return;
+    m_told.insert(what);
+    m_findings.push_back(std::format("sim-check: the two games differ on {} for {:.1f} s", what,
+                                     static_cast<double>(nowUs - it->second) / 1e6));
+  }
+
+  std::uint64_t m_graceUs, m_nextUs{}, m_joinedUs{};
+  std::map<std::string, std::uint64_t> m_since;
+  std::set<std::string> m_told;
+  std::vector<std::string> m_findings;
+};
+} // namespace
 
 PairResult RunPair(const PairOptions &options, Coverage &coverage) {
   PairResult result;
@@ -480,10 +644,18 @@ PairResult RunPair(const PairOptions &options, Coverage &coverage) {
   }
   const auto end =
       std::chrono::steady_clock::now() + std::chrono::duration<double>(options.seconds);
+  PairCheck check(options.pace);
   while (std::chrono::steady_clock::now() < end && !g_stop) {
     host.Step(1ms);
     guest.Step(1ms);
     result.joined = result.joined || (guest.Joined() && host.Others());
+    check.Tick(host, guest, net::NowUs());
+  }
+  for (const auto &finding : check.Findings()) {
+    result.findings.push_back(finding);
+    ++result.checkFailures;
+    if (options.log)
+      options.log("pair: " + finding);
   }
   guest.Stop();
   // The host hears the goodbye before it goes.

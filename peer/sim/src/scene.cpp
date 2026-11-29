@@ -1,5 +1,6 @@
 #include "tandem/sim/scene.hpp"
 
+#include "tandem/remote_views.hpp"
 #include "tandem/sim/names.hpp"
 
 #include <algorithm>
@@ -28,6 +29,7 @@ void Scene::On(const SessionEvent &event, std::uint64_t nowUs) {
           for (auto &[id, npc] : npcs)
             if (npc.holder == e.player)
               npc.holder = p::kNoPlayer;
+          std::erase_if(turrets, [&](const auto &entry) { return entry.second.first == e.player; });
         } else if constexpr (std::is_same_v<E, events::RemoteState>) {
           auto &player = of(e.state.player);
           player.heard = true;
@@ -60,6 +62,31 @@ void Scene::On(const SessionEvent &event, std::uint64_t nowUs) {
           of(e.vehicle.player).car = e.vehicle;
         } else if constexpr (std::is_same_v<E, events::RemoteTransit>) {
           of(e.transit.player).transit = e.transit.kind;
+        } else if constexpr (std::is_same_v<E, events::RemoteActivity>) {
+          of(e.state.player).activity = e.state;
+        } else if constexpr (std::is_same_v<E, events::TurretHeld>) {
+          if (e.hands.flags & p::kHandsLetGo)
+            turrets.erase(e.hands.entity);
+          else
+            turrets[e.hands.entity] = {e.hands.player, nowUs};
+        } else if constexpr (std::is_same_v<E, events::HostNpcAnims>) {
+          // Each new count of an AI event is played once more by the proxy.
+          for (const auto &anim : e.anims.npcs)
+            if (const auto it = npcs.find(anim.npc); it != npcs.end() && anim.aiSeq != 0) {
+              if (anim.aiSeq != it->second.aiSeq)
+                ++it->second.aiPlayed;
+              it->second.aiSeq = anim.aiSeq;
+            }
+        } else if constexpr (std::is_same_v<E, events::Combat>) {
+          if (const auto *car = std::get_if<p::OwnCar>(&e.message)) {
+            if (car->vehicle == 0)
+              of(car->player).ownCar.reset();
+            else
+              of(car->player).ownCar = *car;
+          } else if (const auto *boss = std::get_if<p::BossState>(&e.message)) {
+            if (const auto it = npcs.find(boss->npc); it != npcs.end())
+              it->second.boss = true;
+          }
         } else if constexpr (std::is_same_v<E, events::Story>) {
           if (const auto *state = std::get_if<p::StoryState>(&e.message)) {
             auto &player = of(state->player);
@@ -78,6 +105,8 @@ void Scene::On(const SessionEvent &event, std::uint64_t nowUs) {
           } else if (const auto *cursor = std::get_if<p::ChoiceCursor>(&e.message)) {
             if (cursor->kind == p::kCursorPicked)
               hub.reset();
+          } else if (const auto *done = std::get_if<p::OpenWorldDone>(&e.message)) {
+            openWorld.emplace(done->markers.begin(), done->markers.end());
           }
         } else if constexpr (std::is_same_v<E, events::HostNpcSpawn>) {
           npcs[e.spawn.npc] = SeenNpc{.id = e.spawn.npc,
@@ -135,9 +164,16 @@ void Scene::On(const SessionEvent &event, std::uint64_t nowUs) {
           items.clear();
           call.reset();
           hub.reset();
+          openWorld.reset();
+          turrets.clear();
         }
       },
       event);
+}
+
+bool SeenPlayer::RemoteDriving() const {
+  static const auto slot = CName(remote_views::kRemoteSlot);
+  return seat.vehicle != 0 && seat.seat == slot;
 }
 
 const SeenPlayer *Scene::Find(p::PlayerId player) const {
@@ -216,6 +252,17 @@ bool Deliver(Endpoint &endpoint, const Outgoing &outgoing) {
           endpoint.SendSharedItem(m);
         else if constexpr (std::is_same_v<M, p::Epoch>)
           endpoint.BumpEpoch(m.reason);
+        else if constexpr (std::is_same_v<M, p::Activity>)
+          endpoint.SetLocalActivity(m);
+        else if constexpr (std::is_same_v<M, p::TurretHands>)
+          endpoint.SendTurretHands(m);
+        // Physics props (props.md): ours while our game runs the area.
+        else if constexpr (std::is_same_v<M, p::PropStates>)
+          endpoint.SendPropStates(m);
+        else if constexpr (std::is_same_v<M, p::PropRest>)
+          endpoint.SendPropRest(m);
+        else if constexpr (std::is_same_v<M, p::PropPush>)
+          endpoint.SendPropPush(m);
         // A guest's requests to the host.
         else if constexpr (std::is_same_v<M, p::NpcHit>)
           endpoint.SendNpcHit(m);
@@ -262,6 +309,10 @@ bool Deliver(Endpoint &endpoint, const Outgoing &outgoing) {
           endpoint.SendNpcAwareness(m);
         else if constexpr (std::is_same_v<M, p::NpcSeat>)
           endpoint.SendNpcSeat(m);
+        else if constexpr (std::is_same_v<M, p::NpcVoice>)
+          endpoint.SendNpcVoice(m);
+        else if constexpr (std::is_same_v<M, p::HostCard>)
+          endpoint.SetHostCard(m);
         else if constexpr (std::is_same_v<M, p::NpcActionReply>)
           endpoint.SendNpcActionReply(outgoing.to, m);
         else
