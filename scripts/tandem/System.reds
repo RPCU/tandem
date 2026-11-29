@@ -110,26 +110,26 @@ public class TandemTick extends DelayCallback {
 
 public class TandemSystem extends ScriptableSystem {
   private let m_inGame: Bool;
-  private let m_puppets: array<ref<TandemPuppet>>;
+  public let m_puppets: array<ref<TandemPuppet>>;
   private let m_lastSampleTime: Float;
   private let m_lastPosition: Vector4;
   private let m_haveLast: Bool;
-  private let m_probe: ref<TandemProbe>;
-  private let m_bodies: ref<TandemBodies>;
-  private let m_joins: array<ref<TandemJoin>>;
+  public let m_probe: ref<TandemProbe>;
+  public let m_bodies: ref<TandemBodies>;
+  public let m_joins: array<ref<TandemJoin>>;
   private let m_lastCommandCheck: Float;
   private let m_attachedAt: Float;
   // (tools/game.sh cmd record NAME) a record every puppet spawns from.
-  private let m_recordOverride: String;
+  public let m_recordOverride: String;
   // Players whose puppet is a stand-in body (TandemStandIn{Wa,Ma}: no look
   // of theirs, none of that body seen), and the puppets to build again,
   // as one or as their V, once DrivePuppets is done with the list.
   private let m_standInPlayers: array<Uint32>;
   private let m_rebuild: array<Uint32>;
-  private let m_gates: ref<TandemGates>;
-  private let m_vehicleProbe: ref<TandemVehicleProbe>;
+  public let m_gates: ref<TandemGates>;
+  public let m_vehicleProbe: ref<TandemVehicleProbe>;
   // (test) a ride measured every frame (RideWatch.reds).
-  private let m_rideWatch: ref<TandemRideWatch>;
+  public let m_rideWatch: ref<TandemRideWatch>;
   // Bodies asked for that are not here yet (TandemEntities.Create).
   private let m_asked: array<ref<TandemAsked>>;
   // The car our V rides in that another game drives (Vehicles.reds Follow):
@@ -138,14 +138,14 @@ public class TandemSystem extends ScriptableSystem {
   private let m_rideHeld: Int32;
   private let m_rideSaidAt: Float;
   // (test: "vehicle ride hold off") never hold our seat's car for a spawn.
-  private let m_rideHoldOff: Bool;
+  public let m_rideHoldOff: Bool;
   // (test: "vehicle move PATH") the path asked for this run, over tandem.ini.
-  private let m_moveAsked: String;
+  public let m_moveAsked: String;
   private let m_rideParent: EntityID;
   private let m_rideParentAt: Float;
   // How the vehicles other games run are moved here (MoveBody): the path
   // of this run, the players' cars by body, and the counters of the report.
-  private let m_moveRead: Bool;
+  public let m_moveRead: Bool;
   private let m_savesRead: Bool;
   private let m_moveKinematic: Bool;
   // The kinematic path (vehicle_move = kinematic): each body moved is held
@@ -153,10 +153,10 @@ public class TandemSystem extends ScriptableSystem {
   // nothing moves it (TickHeld).
   private let m_moveHold: Bool;
   private let m_moveMode: String;
-  private let m_held: array<ref<TandemMoved>>;
+  public let m_held: array<ref<TandemMoved>>;
   private let m_heldReleased: Int32;
   private let m_snapNotHeld: Int32;
-  private let m_movers: array<ref<TandemMoved>>;
+  public let m_movers: array<ref<TandemMoved>>;
   private let m_movedKinematic: Int32;
   private let m_movedTeleport: Int32;
   private let m_snapFirst: Int32;
@@ -173,72 +173,72 @@ public class TandemSystem extends ScriptableSystem {
   // Bodies to delete once they exist (Entities.reds).
   private let m_deleting: array<ref<TandemDeleting>>;
   private let m_deletingSaid: Bool;
-  private let m_rideCar: EntityID;
-  private let m_rideSlot: CName;
+  public let m_rideCar: EntityID;
+  public let m_rideSlot: CName;
   // (test) "ride npc": the NPC to seat in our vehicle once it exists.
-  private let m_rideNpc: EntityID;
-  private let m_rideNpcSeated: Bool;
+  public let m_rideNpc: EntityID;
+  public let m_rideNpcSeated: Bool;
   private let m_world: ref<TandemWorld>;
   private let m_pause: ref<TandemPause>;
   private let m_radio: ref<TandemRadio>;
   // Cars' custom paint (Paint.reds).
-  private let m_paint: ref<TandemPaint>;
+  public let m_paint: ref<TandemPaint>;
   // Summoned cars (Summons.reds): ours said, the others' shown from their arrival.
-  private let m_summons: ref<TandemSummons>;
-  private let m_time: ref<TandemTime>;
+  public let m_summons: ref<TandemSummons>;
+  public let m_time: ref<TandemTime>;
   // The NCART, rides and quest vehicles (Transit.reds).
-  private let m_transit: ref<TandemTransit>;
+  public let m_transit: ref<TandemTransit>;
   // World vehicles (Traffic.reds: kept for the game's whole run, it knows
   // every vehicle of our world) and police heat (Police.reds).
-  private let m_traffic: ref<TandemTraffic>;
+  public let m_traffic: ref<TandemTraffic>;
   // The traffic lights in step with our area owner's (Lights.reds).
-  private let m_lights: ref<TandemLights>;
-  private let m_police: ref<TandemPolice>;
+  public let m_lights: ref<TandemLights>;
+  public let m_police: ref<TandemPolice>;
   // Vehicle combat (Wheels.reds: damage, hits, exits, guns, collisions, chases).
-  private let m_wheels: ref<TandemWheelsSync>;
+  public let m_wheels: ref<TandemWheelsSync>;
   // Our V and the others in other worlds (Elsewhere.reds), and why each
   // puppet is hidden (PuppetVisibility.reds: private scenes, other worlds).
-  private let m_elsewhere: ref<TandemElsewhere>;
+  public let m_elsewhere: ref<TandemElsewhere>;
   private let m_visibility: ref<TandemVisibility>;
-  private let m_travel: ref<TandemTravel>;
+  public let m_travel: ref<TandemTravel>;
   // Time skips, workspots, menus, photo mode (Activities.reds).
-  private let m_activities: ref<TandemActivities>;
+  public let m_activities: ref<TandemActivities>;
   // V's first-person-only poses on the others' puppets (Poses.reds).
   private let m_poses: ref<TandemFppPoses>;
   // Pings, the link, shared tags, waypoints (Comms.reds).
-  private let m_comms: ref<TandemComms>;
-  private let m_proxyTests: array<ref<TandemProxyTest>>;
-  private let m_npcs: ref<TandemNpcs>;
+  public let m_comms: ref<TandemComms>;
+  public let m_proxyTests: array<ref<TandemProxyTest>>;
+  public let m_npcs: ref<TandemNpcs>;
   // Stealth, detection and combat per player, camo, noises (Stealth.reds).
   private let m_stealth: ref<TandemStealth>;
   // Down, revive, respawn (Revive.reds).
-  private let m_revive: ref<TandemRevive>;
+  public let m_revive: ref<TandemRevive>;
   // Seen and heard: the puppets' sounds, flinches, the party HUD (Presence.reds).
-  private let m_presence: ref<TandemPresenceSync>;
+  public let m_presence: ref<TandemPresenceSync>;
   // Hit outcomes: strikes, wounds, poise, difficulty, area hits (Outcomes.reds).
   private let m_outcomes: ref<TandemOutcomes>;
   // (test) hostile NPCs spawned by "npc hostile", and those made hostile.
-  private let m_testNpcs: array<EntityID>;
-  private let m_testHostile: array<EntityID>;
+  public let m_testNpcs: array<EntityID>;
+  public let m_testHostile: array<EntityID>;
   // "test reset" (TestReset.reds): one known state before each scenario.
   private let m_testReset: ref<TandemTestReset>;
   // The test pilot (Pilot.reds): our V played by tools/pilot.
-  private let m_pilot: ref<TandemPilot>;
+  public let m_pilot: ref<TandemPilot>;
   private let m_lastHostileReport: Float;
   // (test) the attitude group puppets are put in instead of their own
   // ("puppet group NAME"; "puppet group" alone: their own again).
-  private let m_puppetGroup: CName;
-  private let m_attitudes: ref<TandemAttitudes>;
+  public let m_puppetGroup: CName;
+  public let m_attitudes: ref<TandemAttitudes>;
   // (test) "npc hostile": its attitude to our V (hostile unless "npc hostile puppets").
-  private let m_hostileToV: Bool;
-  private let m_hostileReports: Int32;
+  public let m_hostileToV: Bool;
+  public let m_hostileReports: Int32;
   // (test) "npc threats npc": our NPCs weigh puppets as vanilla weighs an
   // NPC, not as players (Threats.reds; read from the AI's job threads).
   private let m_threatsAsNpcs: Bool;
   // Car copies their drivers left (kept: see ProcessLeaving), and whose car
   // each is (0: no one's, its owner left the session).
-  private let m_parked: array<EntityID>;
-  private let m_parkedOwner: array<Uint32>;
+  public let m_parked: array<EntityID>;
+  public let m_parkedOwner: array<Uint32>;
   // Garages (docs/architecture/garage.md): the last car of our own our V
   // drove (a partner may drive it while we are away from it), the partner's
   // car our V is at the wheel of now, the one we were refused (said once),
@@ -249,7 +249,7 @@ public class TandemSystem extends ScriptableSystem {
   private let m_refusedDrivers: array<Uint32>;
   // Whose car each parked copy was (Wheels.reds: a parked car is still its
   // last driver's, its damage included).
-  private let m_parkedOwners: array<Uint32>;
+  public let m_parkedOwners: array<Uint32>;
   private let m_playing: Bool;
   // Our look as last sent.
   private let m_sentItems: array<TweakDBID>;
@@ -260,7 +260,7 @@ public class TandemSystem extends ScriptableSystem {
   private let m_sentLeft: TweakDBID;
   private let m_sentHeld: Bool;
   // Our player id in the session, and our seat as last sent.
-  private let m_you: Uint32;
+  public let m_you: Uint32;
   private let m_sentVehicle: TweakDBID;
   private let m_sentSlot: CName;
   private let m_sentOwner: Uint32;
@@ -279,7 +279,7 @@ public class TandemSystem extends ScriptableSystem {
   // The recorder, solo (RecordTick): its own world and NPC senders, set up
   // on the first tick of a game; when the pose source was last set; our
   // V's life as last recorded.
-  private let m_recordReady: Bool;
+  public let m_recordReady: Bool;
   private let m_recordWorld: ref<TandemWorld>;
   private let m_recordNpcs: ref<TandemNpcs>;
   private let m_recordPoseAt: Float;
@@ -296,16 +296,16 @@ public class TandemSystem extends ScriptableSystem {
   private let m_missingSince: array<Float>;
   // A guest's saves: locked in a session, and the way back to its own
   // (Saves.reds).
-  private let m_saves: ref<TandemSaves>;
+  public let m_saves: ref<TandemSaves>;
   // Trade with the player beside us (Trade.reds).
-  private let m_trade: ref<TandemTradeTable>;
+  public let m_trade: ref<TandemTradeTable>;
   // The other players in the game's phone (PhoneContacts.reds).
-  private let m_phoneContacts: ref<TandemPhoneContacts>;
+  public let m_phoneContacts: ref<TandemPhoneContacts>;
   // Shops: our own vendor behind a partner's (Vendors.reds).
-  private let m_vendors: ref<TandemVendors>;
+  public let m_vendors: ref<TandemVendors>;
   // The prompts on a player's body and on a partner's vendor, as the game's
   // own interactions (Prompts.reds).
-  private let m_prompts: ref<TandemPrompts>;
+  public let m_prompts: ref<TandemPrompts>;
   // Host: the join code last said on screen, and the relay's last problem
   // said (ShowCode).
   private let m_codeShown: String;
@@ -920,7 +920,7 @@ public class TandemSystem extends ScriptableSystem {
   // tools/game.sh cmd exit check | exit menu|desktop [anyway] [dry] |
   // checkpoint [dry] (Saves.reds): what the pause menu's Exit would do, or a
   // checkpoint now; "anyway" answers its "exit anyway or stay" with exit.
-  private func SavesCommand(command: String) -> Void {
+  public func SavesCommand(command: String) -> Void {
     if !IsDefined(this.m_saves) {
       TandemNative.Log("saves: no world");
       return;
@@ -1479,7 +1479,7 @@ public class TandemSystem extends ScriptableSystem {
       this.m_lastCommandCheck = now;
       if this.m_inGame {
         this.BindPoses();
-        this.SeatRideNpc();
+        TandemRideCommands.SeatRideNpc(this);
       }
     }
     let command = TandemNative.TakeCommand();
@@ -1494,293 +1494,24 @@ public class TandemSystem extends ScriptableSystem {
   }
 
   // Also from the pause menu (Coop.reds), which takes the commands while the
-  // world, and so our tick, is paused.
-  // (test) the ride and traffic light commands (vehicles.md, "Ride tests";
-  // traffic.md, "Traffic lights"), kept out of RunCommand: a branch more
-  // there broke the script VM (the game died on its next command).
-  // (test, Bosses.reds) "boss catalogue | find kind:K|name:S | spawn
-  // RECORD|kind:K|name:S | kill | health P | effect RECORD | spot N |
-  // report"; the catalogue and find solo too.
-  private func BossCommand(command: String) -> Bool {
-    if !StrBeginsWith(command, "boss ") && !Equals(command, "boss") {
-      return false;
-    }
-    if Equals(command, "boss catalogue") {
-      TandemBosses.Catalogue("");
-    } else if StrBeginsWith(command, "boss find ") {
-      TandemBosses.Catalogue(StrAfterFirst(command, "boss find "));
-    } else if IsDefined(this.Npcs()) {
-      this.Npcs().Bosses().Command(command, this);
-    } else {
-      TandemNative.Log(s"bosses: not in a session: \(command)");
-    }
-    return true;
-  }
-
-  // (test) the proof-* scenarios' commands: "street blow [M]" (the
-  // nearest car we run within M m, 40 by default, set to no health: the
-  // game's own burn and blast), "text probe KEY" (a text as this game shows
-  // it, in its on-screen language, and the English beside it).
-  private func ProofCommand(command: String) -> Bool {
-    if StrBeginsWith(command, "street blow") {
-      let within = StrLen(command) > 12 ? StringToFloat(StrAfterFirst(command, "blow "), 40.0) : 40.0;
-      if IsDefined(this.m_traffic) {
-        this.m_traffic.BlowNearest(within);
-      } else {
-        TandemNative.Log("street blow: no traffic");
-      }
-      return true;
-    }
-    if StrBeginsWith(command, "text probe ") {
-      let key = StrAfterFirst(command, "probe ");
-      let language = n"";
-      let setting = GameInstance.GetSettingsSystem(this.GetGameInstance()).GetVar(n"/language", n"OnScreen") as ConfigVarListName;
-      if IsDefined(setting) {
-        language = setting.GetValue();
-      }
-      let shown = TandemText.Get(key);
-      let english = TandemText.English(key);
-      TandemNative.Log(s"text probe: \(key) = \"\(shown)\"; english \"\(english)\"; language \(NameToString(language)); \(Equals(shown, english) ? "the English" : "translated")");
-      TandemText.Notice(this.GetGameInstance(), key);
-      return true;
-    }
-    return false;
-  }
-
-  private func RideCommand(command: String) -> Bool {
-    if Equals(command, "remote") || StrBeginsWith(command, "remote ") {
-      // (test, RemoteView.reds) our V's remote view: a camera, a turret, a car.
-      let remote = IsDefined(this.m_activities) ? this.m_activities.Remote() : null;
-      if IsDefined(remote) {
-        remote.Command(command);
-      }
-      return true;
-    }
-    if Equals(command, "vehicle seats") {
-      // (test) each seat of every car copy of the others: its slot read or
-      // not, and who sits in it.
-      for puppet in this.m_puppets {
-        let copy = TandemTraffic.Body(this.GetGameInstance(), puppet.car);
-        if IsDefined(copy) {
-          let seats: array<wref<VehicleSeat_Record>>;
-          VehicleComponent.GetSeats(this.GetGameInstance(), copy, seats);
-          let line = "";
-          for seat in seats {
-            let name = seat.SeatName();
-            let at = TandemVehicles.SeatInCar(copy, name);
-            let who = GameInstance.GetMountingFacility(this.GetGameInstance()).GetMountingInfoSingleWithIds(EntityID.FromHash(0ul), copy.GetEntityID(), new MountingSlotId(name));
-            line += s" \(NameToString(name)) (slot \(at.W > 0.0), child \(EntityID.ToDebugStringDecimal(who.childId)))";
-          }
-          TandemNative.Log(s"vehicle seats: player \(puppet.player)'s car \(EntityID.ToDebugStringDecimal(copy.GetEntityID())):\(line); our V \(EntityID.ToDebugStringDecimal(GetPlayer(this.GetGameInstance()).GetEntityID()))");
-        }
-      }
-      return true;
-    }
-    if Equals(command, "lights") {
-      // (test, Lights.reds) the traffic lights: ours said, our area owner's
-      // followed, and the colour of each within 60 m.
-      if IsDefined(this.m_lights) {
-        this.m_lights.Report();
-      }
-    } else if Equals(command, "vehicle ride watch") {
-      // (test, RideWatch.reds) our car's motion frame by frame and where a
-      // seated puppet's body is in its car: said, and started over.
-      if IsDefined(this.m_rideWatch) {
-        this.m_rideWatch.Report();
-        this.m_rideWatch.Detail(this.GetGameInstance(), this.m_puppets);
-      } else {
-        TandemNative.Log("ride watch: on");
-      }
-      if !IsDefined(this.m_rideWatch) {
-        this.m_rideWatch = new TandemRideWatch();
-      }
-    } else if StrBeginsWith(command, "vehicle smooth ") {
-      // (test) the others' vehicles drawn at a smoothed moment (on) or at
-      // the host clock's estimate less the delay, as it comes (off).
-      TandemNative.VehicleSmoothing(Equals(command, "vehicle smooth on"));
-      TandemNative.Log(s"vehicle smooth: \(command)");
-    } else if StrBeginsWith(command, "vehicle move ") {
-      // (test) "vehicle move teleport|kinematic|velocity": this run's path,
-      // over tandem.ini's; the bodies held so far get their physics back.
-      this.m_moveAsked = StrAfterFirst(command, "move ");
-      for moved in this.m_held {
-        this.Release(moved);
-      }
-      ArrayClear(this.m_held);
-      for moved in this.m_movers {
-        moved.placed = false;
-      }
-      this.m_moveRead = false;
-      this.MovePath();
-    } else if Equals(command, "vehicle reseat") {
-      // (test) every seated puppet out of its seat and in again.
-      for puppet in this.m_puppets {
-        let seatedBody = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as GameObject;
-        let seatedCar = GameInstance.FindEntityByID(this.GetGameInstance(), puppet.seatedIn) as GameObject;
-        if EntityID.IsDefined(puppet.seatedIn) && IsDefined(seatedBody) && IsDefined(seatedCar) {
-          this.Remount(puppet, seatedBody, seatedCar);
-          TandemNative.Log(s"vehicle reseat: player \(puppet.player)");
-        }
-      }
-    } else if StrBeginsWith(command, "vehicle ride hold ") {
-      this.m_rideHoldOff = Equals(command, "vehicle ride hold off");
-      TandemNative.Log(s"vehicle ride hold: \(this.m_rideHoldOff ? "off" : "on")");
-    } else if StrBeginsWith(command, "vehicle camera ") {
-      // (test) our V's camera in a car: "vehicle camera fpp|close|medium|far".
-      let how = StrAfterFirst(command, "camera ");
-      let view = new vehicleRequestCameraPerspectiveEvent();
-      view.cameraPerspective = Equals(how, "far") ? vehicleCameraPerspective.TPPFar : Equals(how, "medium") ? vehicleCameraPerspective.TPPMedium : Equals(how, "close") ? vehicleCameraPerspective.TPPClose : vehicleCameraPerspective.FPP;
-      GetPlayer(this.GetGameInstance()).QueueEvent(view);
-      TandemNative.Log(s"vehicle camera: \(how)");
-    } else if StrBeginsWith(command, "vehicle lamps") {
-      // (test, Traffic.reds LampsCommand) the headlights of the nearest
-      // vehicles: "vehicle lamps", "vehicle lamps on|off|engine|mode".
-      let street = TandemTraffic.Of(this.GetGameInstance());
-      if IsDefined(street) {
-        street.LampsCommand(command);
-      }
-    } else if StrBeginsWith(command, "pose hips ") {
-      // (test) a seated puppet's hips: "pose hips seat" (their height only,
-      // the puppet's own place in its seat) or "pose hips stream".
-      TandemNative.PoseSeatedHips(Equals(command, "pose hips seat") ? 1 : 0);
-    } else {
-      return false;
-    }
-    return true;
-  }
-
+  // world, and so our tick, is paused. The session's and the harness's
+  // commands are here; each domain's test commands in a file of its own,
+  // tried in this order: RideCommands.reds, WorldCommands.reds (bosses),
+  // ServiceCommands.reds, ProbeCommands.reds, WorldCommands.reds,
+  // RideCommands.reds (MoreCommand), PartyCommands.reds; so that a change
+  // to one re-runs only the scenarios that send its commands
+  // (tools/scenario-inputs.py). Each function stays small: past about 98
+  // branches the script VM died at the next command that ran through one
+  // (2026-11-22; 2026-11-29 at 103, an access violation in the VM right
+  // after "test choice"); tools/scripts-size.py keeps them under the limit.
   public func RunCommand(command: String) -> Void {
-    if this.RideCommand(command) || this.BossCommand(command) || TandemBladeTest.Command(this.GetGameInstance(), command) || TandemFollowerTest.Command(this.GetGameInstance(), command) {
+    if TandemRideCommands.Command(this, command) || TandemWorldCommands.BossCommand(this, command) || TandemBladeTest.Command(this.GetGameInstance(), command) || TandemFollowerTest.Command(this.GetGameInstance(), command) {
       return;
     }
-    if this.ProofCommand(command) {
+    if TandemServiceCommands.Command(this, command) {
       return;
     }
-    if StrBeginsWith(command, "garage") {
-      if StrBeginsWith(command, "garage cars") {
-        if IsDefined(this.m_summons) {
-          this.m_summons.Command(command, this);
-        }
-        return;
-      }
-      this.LogLends();
-      let story = TandemStorySystem.Get(this.GetGameInstance());
-      if IsDefined(story) {
-        story.GarageCommand(command);
-      }
-      return;
-    }
-    if StrBeginsWith(command, "paint") {
-      if IsDefined(this.m_paint) {
-        this.m_paint.Command(command, this);
-      }
-      return;
-    }
-    if Equals(command, "prompts") || StrBeginsWith(command, "prompts ") {
-      if IsDefined(this.m_prompts) {
-        this.m_prompts.Command(command);
-      } else {
-        TandemNative.Log("prompts: no world");
-      }
-      return;
-    }
-    if StrBeginsWith(command, "vendor") {
-      if IsDefined(this.m_vendors) {
-        this.m_vendors.Command(command);
-      } else {
-        TandemNative.Log("vendor: not in a session");
-      }
-      return;
-    }
-    if StrBeginsWith(command, "trade") {
-      if IsDefined(this.m_trade) {
-        this.m_trade.Command(command);
-      } else {
-        TandemNative.Log("trade: not in a session");
-      }
-      return;
-    }
-    // The players in the phone (PhoneContacts.reds): phone [open | close |
-    // pick TEXT | call|trade|join|invite NAME].
-    if Equals(command, "phone") || StrBeginsWith(command, "phone ") {
-      if IsDefined(this.m_phoneContacts) {
-        this.m_phoneContacts.Command(command);
-      } else {
-        TandemNative.Log("phone: not in a session");
-      }
-      return;
-    }
-    // The test pilot (Pilot.reds): pilot on | off | beat | probe | N ACTION.
-    if StrBeginsWith(command, "pilot") {
-      if !IsDefined(this.m_pilot) {
-        this.m_pilot = new TandemPilot();
-        this.m_pilot.Init(this.GetGameInstance(), this);
-      }
-      this.m_pilot.Command(command);
-      return;
-    }
-    // The frame cost, queues and traffic now (tools/game.sh cmd perf), solo too.
-    if Equals(command, "perf") {
-      TandemNative.PerfReport();
-      return;
-    }
-    // The thread probe (tools/game.sh cmd threads): the hooks seen so far,
-    // beside the script tick, inside it, between ticks (testing.md), solo too.
-    if Equals(command, "threads") {
-      TandemNative.ThreadsReport();
-      return;
-    }
-    // Engine access (tools/game.sh cmd engine): each feature that goes by an
-    // address or a measured layout, on or off in this game, solo too.
-    if Equals(command, "engine") {
-      TandemNative.Log(TandemNative.EngineReport());
-      return;
-    }
-    // What the game runs without (tools/game.sh degraded): every state that
-    // holds and every fallback taken, solo too; "degraded reset" forgets the
-    // fallbacks counted so far (test reset does).
-    if Equals(command, "degraded") {
-      TandemDegraded.LogRegistry();
-      return;
-    }
-    if Equals(command, "degraded reset") {
-      TandemDegraded.ResetFallbacks();
-      TandemNative.Log("degraded: fallbacks forgotten");
-      return;
-    }
-    if StrBeginsWith(command, "time ") {
-      if IsDefined(this.m_time) {
-        this.m_time.Command(command);
-      }
-      return;
-    }
-    if StrBeginsWith(command, "exit ") || StrBeginsWith(command, "checkpoint") {
-      this.SavesCommand(command);
-      return;
-    }
-    if Equals(command, "progress") {
-      // Levels and saves, as they stand (docs/architecture/progression.md).
-      let player = GetPlayer(this.GetGameInstance());
-      TandemNative.Log(IsDefined(this.m_saves) ? this.m_saves.Report() : "saves: no world");
-      if IsDefined(this.m_npcs) {
-        TandemNative.Log(this.m_npcs.Levels().Report());
-      } else if IsDefined(player) {
-        TandemNative.Log(s"levels: ours \(RoundF(TandemLevels.LevelOf(this.GetGameInstance(), player.GetEntityID()))), not in a session");
-      }
-      return;
-    }
-    if StrBeginsWith(command, "observer") {
-      // observer [status] | observer capture [REASON] | observer summary
-      TandemNative.ObserverCommand(command);
-    } else if StrBeginsWith(command, "recorder") {
-      // recorder status | recorder cut | recorder on | recorder off
-      if Equals(command, "recorder cut") {
-        TandemNative.RecorderCut();
-      } else if Equals(command, "recorder on") || Equals(command, "recorder off") {
-        TandemNative.RecorderSet(Equals(command, "recorder on"));
-      }
-      TandemNative.Log(s"recorder: \(TandemNative.RecorderStatus()), solo senders \(this.m_recordReady)");
-    } else if StrBeginsWith(command, "coop") {
+    if StrBeginsWith(command, "coop") {
       this.CoopCommand(command);
     } else if Equals(command, "test choice") {
       // (test) a dialogue's choices on screen: tools/game.sh test-reset
@@ -1823,275 +1554,8 @@ public class TandemSystem extends ScriptableSystem {
       TandemNative.Log("test reset: ready (solo: nothing to reset)");
     } else if !this.m_inGame && !TandemSystem.SoloCommand(command) {
       TandemNative.Log(s"not in a session: \(command)");
-    } else if Equals(command, "probe") {
-      // Start over: new bodies, so a reloaded script or tweak takes part.
-      if IsDefined(this.m_probe) {
-        this.m_probe.Stop();
-      }
-      this.m_probe = new TandemProbe();
-      this.m_probe.Start(this.GetGameInstance());
-    } else if Equals(command, "probe stop") {
-      if IsDefined(this.m_probe) {
-        this.m_probe.Stop();
-        this.m_probe = null;
-      }
-    } else if Equals(command, "bodies") {
-      // Capture the donors again (after a hot reload of Body.reds or tweaks).
-      if IsDefined(this.m_bodies) {
-        this.m_bodies.Recapture();
-      }
-    } else if StrBeginsWith(command, "record start ") {
-      // Our V's play, recorded by the plugin for tandem-peer --play
-      // (record start NAME | record stop; tools/game.sh fetch-play NAME).
-      let name = StrAfterFirst(StrAfterFirst(command, " "), " ");
-      let started = TandemNative.RecordStart(name);
-      TandemNative.Log(s"record start \(name): \(started ? "asked" : "refused")");
-    } else if Equals(command, "record stop") {
-      TandemNative.RecordStop();
-      TandemNative.Log("record stop: asked");
-    } else if StrBeginsWith(command, "record") {
-      this.m_recordOverride = StrLen(command) > 7 ? StrAfterFirst(command, " ") : "";
-      TandemNative.Log(s"puppets spawn from \(Equals(this.m_recordOverride, "") ? "the configured records" : this.m_recordOverride)");
-    } else if Equals(command, "crouch target") || Equals(command, "stand target") {
-      // (experiment) the stance calls on the NPC V looks at.
-      let game = this.GetGameInstance();
-      let target = GameInstance.GetTargetingSystem(game).GetLookAtObject(GetPlayer(game), false, false) as NPCPuppet;
-      if IsDefined(target) {
-        let crouch = Equals(command, "crouch target");
-        let stance = crouch ? gamedataNPCStanceState.Crouch : gamedataNPCStanceState.Stand;
-        NPCPuppet.ChangeStanceState(target, stance);
-        AnimationControllerComponent.SetAnimWrapperWeightOnOwnerAndItems(target, n"inCrouch", crouch ? 1.0 : 0.0);
-        let feature = new AnimFeature_NPCState();
-        feature.state = EnumInt(stance);
-        AnimationControllerComponent.ApplyFeature(target, n"stanceState", feature);
-        TandemNative.Log(s"target \(NameToString(target.GetClassName())): \(command)");
-      } else {
-        TandemNative.Log("no NPC in view");
-      }
-    } else if StrBeginsWith(command, "gates ") {
-      if IsDefined(this.m_gates) {
-        this.m_gates.Clear();
-      }
-      let records: array<String>;
-      let rest = StrAfterFirst(command, " ");
-      while StrLen(rest) > 0 {
-        let word = StrContains(rest, " ") ? StrBeforeFirst(rest, " ") : rest;
-        rest = StrContains(rest, " ") ? StrAfterFirst(rest, " ") : "";
-        if StrLen(word) > 0 {
-          ArrayPush(records, word);
-        }
-      }
-      this.m_gates = new TandemGates();
-      this.m_gates.Run(this.GetGameInstance(), records);
-    } else if Equals(command, "gates clear") {
-      if IsDefined(this.m_gates) {
-        this.m_gates.Clear();
-      }
-    } else if Equals(command, "pose hook") {
-      TandemNative.PoseHook();
-    } else if Equals(command, "region hold on") || Equals(command, "region hold off") {
-      // (test) what the quest work says when a gig of our own world starts
-      // or ends where our V stands: we keep our region meanwhile.
-      TandemRegions.Hold(Equals(command, "region hold on"));
-      TandemNative.Log(s"\(command)");
-    } else if Equals(command, "region") {
-      let linked = TandemRegions.Linked();
-      TandemNative.Log(s"region: \(TandemRegions.IsApart() ? "apart" : "grouped"), leader player \(TandemRegions.Leader()), linked with \(ArraySize(linked)) player(s), area \(TandemRegions.OwnsArea() ? "ours" : s"player \(TandemRegions.AreaOwner(this.m_you))'s"), ours \(IsDefined(this.m_npcs) ? this.m_npcs.OwnedCount() : 0), proxies \(IsDefined(this.m_npcs) ? this.m_npcs.ProxyCount() : 0)");
-    } else if Equals(command, "overlap") {
-      // (test) what our game holds back where another's region covers ours.
-      TandemNative.Log(IsDefined(this.m_npcs) ? this.m_npcs.OverlapReport() : "overlap: no session");
-      if IsDefined(this.m_traffic) {
-        TandemNative.Log(this.m_traffic.OverlapReport());
-      }
-    } else if Equals(command, "ledger") {
-      // (test) the session's dead as our game has them (Ledger.reds).
-      TandemNative.Log(IsDefined(this.m_npcs) ? this.m_npcs.LedgerReport() : "ledger: no session");
-    } else if StrBeginsWith(command, "ledger ") {
-      // (test, Ledger.reds) "ledger near" | "ledger goto".
-      if IsDefined(this.m_npcs) {
-        this.m_npcs.Ledger().Command(command, this.m_npcs);
-      } else {
-        TandemNative.Log("ledger: no session");
-      }
-    } else if Equals(command, "npc count") {
-      TandemNative.Log(s"npcs shared: \(IsDefined(this.m_npcs) ? this.m_npcs.Count() : 0), own hidden: \(IsDefined(this.m_npcs) ? this.m_npcs.Hidden() : 0), in the session's record: \(IsDefined(this.m_npcs) ? this.m_npcs.SharedCount() : 0) (\(IsDefined(this.m_npcs) ? this.m_npcs.SharedListed() : 0) listed), ours \(IsDefined(this.m_npcs) ? this.m_npcs.OwnedCount() : 0), proxies \(IsDefined(this.m_npcs) ? this.m_npcs.ProxyCount() : 0)");
-    } else if StrBeginsWith(command, "wheels") {
-      // (test, Wheels.reds) "wheels": vehicle combat as we have it; "wheels
-      // shoot": our shot on the first remote car copy; "wheels gun": our V
-      // on the gun of the first remote car copy.
-      if IsDefined(this.m_wheels) {
-        this.m_wheels.Command(command, this);
-      }
-    } else if Equals(command, "street count") {
-      // (test) the world vehicles shared in the session, as we have them.
-      TandemNative.Log(s"street \(IsDefined(this.m_traffic) ? this.m_traffic.Report() : "count: no vehicles"); \(this.MoveReport())");
-    } else if Equals(command, "vehicle moves") {
-      // (test) how the vehicles other games run were moved here.
-      TandemNative.Log(s"vehicle \(this.MoveReport())");
-    } else if Equals(command, "street list") {
-      // (test) every shared vehicle as we have it, to compare two games.
-      if IsDefined(this.m_traffic) {
-        this.m_traffic.ListReport();
-      }
-    } else if Equals(command, "street lanes") {
-      // (test) our driven traffic round our V, and what stopped for whom.
-      if IsDefined(this.m_traffic) {
-        this.m_traffic.LanesReport();
-      }
-    } else if Equals(command, "npc parity") || Equals(command, "npc list") || StrBeginsWith(command, "npc sense ") || StrBeginsWith(command, "npc seats ") || StrBeginsWith(command, "npc hide ") {
-      // (test) "npc parity": how far each NPC we run is in detecting each V
-      // (ours against the puppets'); "npc sense player|npc": the puppets'
-      // visible object as a player's, or as the NPC body's (the default);
-      // "npc list": every NPC as we have it (tools/npc-compare.py).
-      if IsDefined(this.m_npcs) {
-        this.m_npcs.SenseCommand(command, this);
-      }
-    } else if StrBeginsWith(command, "police") {
-      // (test) "police report", "police heat N" (our V wanted at N stars,
-      // the quests' own way), "police calm".
-      if IsDefined(this.m_police) {
-        this.m_police.Command(command, this);
-      }
-    } else if Equals(command, "npc scale") {
-      // (test) enemy scaling (Scaling.reds): the rule, and each NPC we
-      // scale or show, with its health, poise, armour and thresholds.
-      if IsDefined(this.m_npcs) {
-        this.m_npcs.Scaling().Report();
-      } else {
-        TandemNative.Log("scaling: no NPCs (not in a world)");
-      }
-    } else if StrBeginsWith(command, "npc threats") {
-      // (test) whom our NPCs attack (Threats.reds): "npc threats",
-      // "npc threats npc|player", "npc threats spawn".
-      TandemThreats.Command(this.GetGameInstance(), this, command);
-    } else if Equals(command, "npc anims") {
-      TandemNative.Log(s"npc \(IsDefined(this.m_npcs) ? this.m_npcs.AnimsReport() : "anims: no session")");
-    } else if StrBeginsWith(command, "npc seek") {
-      // (test) "npc seek [RANGE]": the nearest NPC in a workspot within
-      // RANGE m (150), V moved within sharing range of it.
-      let range = StrLen(command) > 9 ? StringToFloat(StrAfterFirst(command, "seek ")) : 150.0;
-      if IsDefined(this.m_npcs) {
-        this.m_npcs.SeekWorkspot(range > 0.0 ? range : 150.0);
-      }
-    } else if Equals(command, "proxy clear") {
-      for test in this.m_proxyTests {
-        TandemEntities.Delete(test.id);
-      }
-      ArrayClear(this.m_proxyTests);
-    } else if StrBeginsWith(command, "proxy test") {
-      let record = StrLen(command) > 11 ? StrAfterFirst(StrAfterFirst(command, " "), " ") : "Character.kab_tyger_claws_biker1_ranged1_saratoga_ma";
-      let player = GetPlayer(this.GetGameInstance());
-      let forward = player.GetWorldForward();
-      let spec = new DynamicEntitySpec();
-      spec.recordID = TDBID.Create(record);
-      spec.position = player.GetWorldPosition();
-      spec.position.X += forward.X * 8.0;
-      spec.position.Y += forward.Y * 8.0;
-      spec.orientation = player.GetWorldOrientation();
-      spec.alwaysSpawned = true;
-      spec.persistState = false;
-      spec.persistSpawn = false;
-      spec.spawnInView = true;
-      spec.active = true;
-      ArrayPush(spec.tags, n"Tandem.Proxy");
-      let test = new TandemProxyTest();
-      test.id = TandemEntities.Create(spec);
-      test.since = this.Now();
-      ArrayPush(this.m_proxyTests, test);
-      TandemNative.Log(s"proxy test: \(record) spawning (\(EntityID.IsDefined(test.id)))");
-    } else if StrBeginsWith(command, "npcs") {
-      // (measure) the NPCs around V and how they are named: a placed NPC
-      // should have the same static id in every game (ARCHITECTURE, identity).
-      let player = GetPlayer(this.GetGameInstance());
-      let range = 40.0;
-      if StrLen(command) > 5 {
-        let text = StrAfterFirst(command, " ");
-        range = StringToFloat(text, 40.0);
-      }
-      let npcs = player.GetNPCsAroundObject(range);
-      TandemNative.Log(s"npcs: \(ArraySize(npcs)) within \(range) m");
-      for npc in npcs {
-        let id = npc.GetEntityID();
-        let at = npc.GetWorldPosition();
-        TandemNative.Log(s"npcs: \(EntityID.ToDebugStringDecimal(id)) static \(EntityID.IsStatic(id)) \(TDBID.ToStringDEBUG(npc.GetRecordID())) \(NameToString(npc.GetCurrentAppearanceName())) at (\(at.X), \(at.Y), \(at.Z))");
-      }
-    } else if StrBeginsWith(command, "loot") {
-      TandemLoot.Command(this.GetGameInstance(), command);
-    } else if Equals(command, "puppet attitude") {
-      this.ReportAttitudes();
-    } else if Equals(command, "puppet relations") {
-      // (test) whether the engine took the declared relations, again.
-      if IsDefined(this.m_attitudes) {
-        TandemNative.Log(this.m_attitudes.Declared());
-      }
-    } else if StrBeginsWith(command, "puppet group") {
-      // (test) the puppets' attitude group, now and for those to come
-      // ("puppet group" alone: each its own again).
-      this.m_puppetGroup = StrLen(command) > 13 ? StringToName(StrAfterFirst(command, "group ")) : n"";
-      for puppet in this.m_puppets {
-        puppet.grouped = false;
-        this.Group(puppet);
-      }
-      TandemNative.Log(s"puppet group: \(IsNameValid(this.m_puppetGroup) ? NameToString(this.m_puppetGroup) : "their own")");
-    } else if StrBeginsWith(command, "npc spawn") {
-      // (test) "npc spawn [N]": N gangers (3) standing 6 m ahead, 2 m apart,
-      // brain on, left as they are: NPCs to share when the street is empty
-      // (rain, night), for recordings and takedown tests.
-      // "npc spawn N RECORD": that character instead (6th Street's are
-      // neutral to V at the test field: pair-aggro's first-attack case).
-      let spawnArgs = StrLen(command) > 10 ? StrAfterFirst(command, "spawn ") : "";
-      let count = StrLen(spawnArgs) > 0 ? StringToInt(StrContains(spawnArgs, " ") ? StrBeforeFirst(spawnArgs, " ") : spawnArgs, 3) : 3;
-      let spawnRecord = StrContains(spawnArgs, " ") ? TDBID.Create(StrAfterFirst(spawnArgs, " ")) : t"Character.kab_tyger_claws_biker1_ranged1_saratoga_ma";
-      let spawner = GetPlayer(this.GetGameInstance());
-      let ahead = spawner.GetWorldForward();
-      let side = spawner.GetWorldRight();
-      let n = 0;
-      while n < count {
-        let offset = (Cast<Float>(n) - Cast<Float>(count - 1) * 0.5) * 2.0;
-        let spec = new DynamicEntitySpec();
-        spec.recordID = spawnRecord;
-        spec.position = spawner.GetWorldPosition();
-        spec.position.X += ahead.X * 6.0 + side.X * offset;
-        spec.position.Y += ahead.Y * 6.0 + side.Y * offset;
-        spec.orientation = spawner.GetWorldOrientation();
-        spec.alwaysSpawned = true;
-        spec.persistState = false;
-        spec.persistSpawn = false;
-        spec.spawnInView = true;
-        spec.active = true;
-        ArrayPush(spec.tags, n"Tandem.Test");
-        TandemEntities.Create(spec);
-        n += 1;
-      }
-      TandemNative.Log(s"npc spawn: \(count) gangers ahead");
-    } else if Equals(command, "npc hostile immortal") {
-      // (test) every test NPC kept from dying (its health stops at 1): a
-      // target that fights on under fire (pair-shot-shape).
-      let gods = GameInstance.GetGodModeSystem(this.GetGameInstance());
-      for id in this.m_testNpcs {
-        gods.AddGodMode(id, gameGodModeType.Immortal, n"TandemTest");
-      }
-      TandemNative.Log(s"npc hostile immortal: \(ArraySize(this.m_testNpcs)) test NPC(s)");
-    } else if StrBeginsWith(command, "npc hostile") && !Equals(command, "npc hostile clear") {
-      // (test) a hostile ganger 12 m ahead, brain on: does it see, target
-      // and shoot a remote player's puppet? (milestone 5) "npc hostile
-      // puppets": neutral to our V, hostile to the puppets only.
-      this.m_hostileToV = !Equals(command, "npc hostile puppets");
-      let record = StrLen(command) > 12 && this.m_hostileToV ? StrAfterFirst(command, "hostile ") : "Character.kab_tyger_claws_biker1_ranged1_saratoga_ma";
-      let player = GetPlayer(this.GetGameInstance());
-      let forward = player.GetWorldForward();
-      let at = player.GetWorldPosition();
-      at.X += forward.X * 12.0;
-      at.Y += forward.Y * 12.0;
-      let id = this.SpawnTestHostile(TDBID.Create(record), at, player.GetWorldOrientation(), this.m_hostileToV);
-      TandemNative.Log(s"npc hostile: \(record) spawning (\(EntityID.IsDefined(id)))");
-    } else if Equals(command, "npc hostile clear") {
-      for id in this.m_testNpcs {
-        TandemEntities.Delete(id);
-      }
-      ArrayClear(this.m_testNpcs);
-      ArrayClear(this.m_testHostile);
-      this.m_hostileReports = 0;
+    } else if TandemProbeCommands.Command(this, command) || TandemWorldCommands.Command(this, command) {
+      // (taken)
     } else if Equals(command, "god heal") {
       // (test) our V's health back to full (a fight's next part starts whole).
       let healed = GetPlayer(this.GetGameInstance());
@@ -2115,141 +1579,11 @@ public class TandemSystem extends ScriptableSystem {
         gods.RemoveGodMode(player.GetEntityID(), gameGodModeType.Immortal, n"Default");
       }
       TandemNative.Log(s"\(command)");
-    } else if Equals(command, "relic mark") {
-      // (test, coop-perks.md §4) the Relic's Gorilla Arms mark on the
-      // nearest proxy, put as the game does it: with no instigator.
-      let marker = GetPlayer(this.GetGameInstance());
-      let marked = IsDefined(this.m_npcs) ? this.m_npcs.NearestProxy(marker.GetWorldPosition()) : null;
-      if IsDefined(marked) {
-        StatusEffectHelper.ApplyStatusEffect(marked, t"BaseStatusEffect.GorillaArmsOnePunchNPCMark");
-        TandemNative.Log("relic mark: on the nearest proxy");
-      } else {
-        TandemNative.Log("relic mark: no proxy");
-      }
-    } else if StrBeginsWith(command, "npc weakspot") {
-      // (test, Combat.reds TandemWeakSpots) "npc weakspot [N | draw | shot]".
-      let spotPlayer = GetPlayer(this.GetGameInstance());
-      let spotHow = StrLen(command) > 13 ? StrAfterFirst(command, "weakspot ") : "";
-      let spotAmount = StringToFloat(spotHow, 40.0);
-      TandemWeakSpots.Test(this.GetGameInstance(), IsDefined(this.m_npcs) && IsDefined(spotPlayer) ? this.m_npcs.NearestProxy(spotPlayer.GetWorldPosition()) : null, spotAmount, spotHow);
-    } else if StrBeginsWith(command, "npc punch") {
-      // (test) a hit from our V on the nearest proxy, through the game's
-      // damage pipeline as a real one would go (Combat.reds): lethal
-      // ("npc punch"), or N physical damage ("npc punch N").
-      // "npc punch burn": 10 damage that also sets it on fire.
-      // "npc punch N npc ID": on that NPC's proxy instead of the nearest.
-      let burn = Equals(command, "npc punch burn");
-      let rest = StrAfterFirst(command, "punch ");
-      let on = 0u;
-      if StrContains(rest, " npc ") {
-        on = Cast<Uint32>(StringToInt(StrAfterFirst(rest, " npc "), 0));
-        rest = StrBeforeFirst(rest, " npc ");
-      }
-      let amount = burn ? 10.0 : StrLen(command) > 10 ? StringToFloat(rest, 0.0) : 0.0;
-      let player = GetPlayer(this.GetGameInstance());
-      let target: ref<ScriptedPuppet>;
-      if IsDefined(this.m_npcs) {
-        target = on != 0u ? this.m_npcs.ReadyProxy(on) : this.m_npcs.NearestProxy(player.GetWorldPosition());
-      }
-      if IsDefined(target) {
-        let context: AttackInitContext;
-        context.record = TweakDBInterface.GetAttackRecord(t"Attacks.VehicleImpact");
-        context.instigator = player;
-        context.source = player;
-        let hit = new gameHitEvent();
-        hit.attackData = new AttackData();
-        hit.target = target;
-        if amount > 0.0 {
-          if !IsDefined(hit.attackComputed) {
-            hit.attackComputed = new gameAttackComputed();
-          }
-          hit.attackComputed.SetAttackValue(amount, gamedataDamageType.Physical);
-          if burn {
-            hit.attackData.AddStatusEffect(t"BaseStatusEffect.Burning", 1.0);
-          }
-        } else {
-          hit.attackData.AddFlag(hitFlag.Kill, n"tandem_test");
-        }
-        hit.attackData.SetSource(player);
-        hit.attackData.SetInstigator(player);
-        hit.attackData.SetAttackDefinition(IAttack.Create(context));
-        GameInstance.GetDamageSystem(this.GetGameInstance()).QueueHitEvent(hit, target);
-        TandemNative.Log(s"npc punch: \(EntityID.ToDebugStringDecimal(target.GetEntityID()))");
-      } else {
-        TandemNative.Log("npc punch: no proxy");
-      }
-    } else if StrBeginsWith(command, "hack ") {
-      // (test, Hacks.reds) "hack npc [RECORD]": our V quickhacks the nearest
-      // proxy; "hack car": brakes on the first remote player's car copy.
-      let hacker = GetPlayer(this.GetGameInstance());
-      let proxy = IsDefined(this.m_npcs) && IsDefined(hacker) ? this.m_npcs.NearestProxy(hacker.GetWorldPosition()) : null;
-      let copy: ref<VehicleObject>;
-      for puppet in this.m_puppets {
-        if !IsDefined(copy) && EntityID.IsDefined(puppet.car) {
-          copy = TandemTraffic.Body(this.GetGameInstance(), puppet.car);
-        }
-      }
-      TandemHacksTest.Run(this.GetGameInstance(), command, proxy, copy);
-    } else if StrBeginsWith(command, "breach") {
-      // (test, Breach.reds) "breach": counts; "breach ap|npc [PROGRAMS]",
-      // "breach fail ap|npc": a breach of the nearest access point or
-      // proxy, its outcome faked as a minigame-skipping mod does.
-      let breacher = GetPlayer(this.GetGameInstance());
-      let near = IsDefined(this.m_npcs) && IsDefined(breacher) ? this.m_npcs.NearestProxy(breacher.GetWorldPosition()) : null;
-      TandemBreach.Get(this.GetGameInstance()).Command(command, near);
-    } else if StrBeginsWith(command, "turret") {
-      // (test, Turrets.reds) "turret": counts; "turret aim|shot|engage".
-      TandemTurrets.Get(this.GetGameInstance()).Command(command, EngineTime.ToFloat(GameInstance.GetEngineTime(this.GetGameInstance())));
-    } else if StrBeginsWith(command, "glass") {
-      // (test, Objects.reds) "glass": counts; "glass break|part": the
-      // replay of a break at what V looks at.
-      TandemObjectSync.Get(this.GetGameInstance()).Command(command);
-    } else if StrBeginsWith(command, "props") {
-      // (test, Props.reds) "props": counts; "props look|push [M/S]|at HEX".
-      TandemPropSync.Get(this.GetGameInstance()).Command(command);
-    } else if StrBeginsWith(command, "takedown") {
-      TandemTakedowns.Get(this.GetGameInstance()).Command(command);
     } else if Equals(command, "test reset") {
       if !IsDefined(this.m_testReset) {
         this.m_testReset = new TandemTestReset();
       }
       this.m_testReset.Start(this.GetGameInstance(), this, this.Now());
-    } else if (StrBeginsWith(command, "skip ") || StrBeginsWith(command, "busy") || StrBeginsWith(command, "apartment") || StrBeginsWith(command, "contest") || StrBeginsWith(command, "poses")) && IsDefined(this.m_activities) {
-      // Activities.reds: skip ask HOURS | skip accept | skip decline | busy KIND|off | busy report
-      // | apartment report | contest duel|race|range|off|report|races|join|leave; poses report
-      // (Poses.reds).
-      this.m_activities.Command(command);
-    } else if StrBeginsWith(command, "elsewhere") && IsDefined(this.m_elsewhere) {
-      // Elsewhere.reds: elsewhere test PLACE|off, elsewhere state.
-      this.m_elsewhere.Command(command);
-    } else if StrBeginsWith(command, "device") {
-      // Devices.reds: device, device near [KIND], device open|close|... [KIND].
-      TandemDevices.Get(this.GetGameInstance()).Command(command);
-    } else if StrBeginsWith(command, "story") || StrBeginsWith(command, "quest") {
-      // Story.reds: story …, quest freeze on|off, quest report.
-      TandemStorySystem.Get(this.GetGameInstance()).Command(command);
-    } else if !this.RunCommandMore(command) {
-      TandemNative.Log(s"unknown command: \(command)");
-    }
-  }
-
-  // The rest of the test commands, out of RunCommand: past about 98
-  // branches the script VM died at the next command that ran through it
-  // (2026-11-22 at +8; 2026-11-29 at 103, every game: an access violation
-  // in the VM right after "test choice"). tools/scripts-size.py keeps every
-  // function under the limit (task scripts:check). True: it was one.
-  private func RunCommandMore(command: String) -> Bool {
-    if Equals(command, "vehicle clear") {
-      // (experiment) delete the parked car copies: this froze the game
-      // (engine-knowledge §13.6); run tools/game.sh bt if it does again.
-      for car in this.m_parked {
-        TandemNative.Log(s"vehicle clear: deleting \(EntityID.ToDebugStringDecimal(car))");
-        TandemEntities.Delete(car);
-      }
-      ArrayClear(this.m_parked);
-      ArrayClear(this.m_parkedOwner);
-      ArrayClear(this.m_parkedOwners);
-      TandemNative.Log("vehicle clear: done");
     } else if Equals(command, "where") {
       let player = GetPlayer(this.GetGameInstance());
       let at = player.GetWorldPosition();
@@ -2274,298 +1608,9 @@ public class TandemSystem extends ScriptableSystem {
       TandemTravel.ExpectMove(this.GetGameInstance());
       GameInstance.GetTeleportationFacility(this.GetGameInstance()).Teleport(GetPlayer(this.GetGameInstance()), to, TandemYawAngles(yaw));
       TandemNative.Log(s"teleport: (\(to.X), \(to.Y), \(to.Z)) yaw \(yaw)");
-    } else if Equals(command, "vehicle ride") {
-      // (test) our V into a free passenger seat (the front one if free) of
-      // the first remote car copy.
-      let seated = false;
-      for puppet in this.m_puppets {
-        if !seated && EntityID.IsDefined(puppet.car) {
-          let car = TandemTraffic.Body(this.GetGameInstance(), puppet.car);
-          let player = GetPlayer(this.GetGameInstance());
-          let slot = TandemVehicles.FreeSlot(this.GetGameInstance(), car, n"seat_front_right", player.GetEntityID());
-          if IsDefined(car) && IsNameValid(slot) && !VehicleComponent.IsDriverSlot(slot) {
-            TandemVehicles.Seat(this.GetGameInstance(), player, car, slot);
-            this.m_rideCar = puppet.car;
-            this.m_rideSlot = slot;
-            seated = true;
-            TandemNative.Log(s"vehicle ride: in player \(puppet.player)'s car, seat \(NameToString(slot))");
-          } else if IsDefined(car) {
-            TandemNative.Log(s"vehicle ride: no free passenger seat in player \(puppet.player)'s car");
-          }
-        }
-      }
-    } else if Equals(command, "vehicle unride") {
-      TandemVehicles.Unseat(this.GetGameInstance(), GetPlayer(this.GetGameInstance()), this.m_rideCar, this.m_rideSlot);
-      TandemNative.Log("vehicle ride: out");
-    } else if Equals(command, "ride") {
-      // (test) our ride and the others' (Transit.reds).
-      if IsDefined(this.m_transit) {
-        this.m_transit.Report(this, this.m_puppets);
-      }
-    } else if StrBeginsWith(command, "ride npc") {
-      // (test) an NPC into a free seat of the vehicle our V sits in, brain
-      // off (as a quest seats a companion): the host shares where it sits.
-      let record = StrLen(command) > 9 ? StrAfterFirst(StrAfterFirst(command, " "), " ") : "Character.Panam";
-      let player = GetPlayer(this.GetGameInstance());
-      let spec = new DynamicEntitySpec();
-      spec.recordID = TDBID.Create(record);
-      spec.position = player.GetWorldPosition();
-      spec.position.X += 2.0;
-      spec.orientation = player.GetWorldOrientation();
-      spec.alwaysSpawned = true;
-      spec.persistState = false;
-      spec.persistSpawn = false;
-      spec.spawnInView = true;
-      spec.active = true;
-      this.m_rideNpc = TandemEntities.Create(spec);
-      this.m_rideNpcSeated = false;
-      TandemNative.Log(s"ride npc: \(record) spawning");
-    } else if Equals(command, "ride along") || Equals(command, "ride follow") {
-      // (test) the answer to a partner's scene ride: ride along, or follow.
-      if IsDefined(this.m_transit) {
-        this.m_transit.Choose(Equals(command, "ride along"));
-      }
-    } else if Equals(command, "ride hide") || Equals(command, "ride show") {
-      // (test) every puppet out of sight and back (PuppetVisibility.reds).
-      let hide = Equals(command, "ride hide");
-      for puppet in this.m_puppets {
-        if hide {
-          TandemVisibility.Hide(this.GetGameInstance(), puppet.player, n"test", 0.3);
-        } else {
-          TandemVisibility.Show(this.GetGameInstance(), puppet.player, n"test", 0.3);
-        }
-      }
-      TandemNative.Log(s"ride: \(ArraySize(this.m_puppets)) puppet(s) \(hide ? "hidden" : "shown")");
-    } else if Equals(command, "vehicle probe stop") {
-      if IsDefined(this.m_vehicleProbe) {
-        this.m_vehicleProbe.Stop();
-        this.m_vehicleProbe = null;
-      }
-    } else if Equals(command, "vehicle probe ride") {
-      // (test) our V into the probe car's front passenger seat.
-      let probe = IsDefined(this.m_vehicleProbe) ? this.m_vehicleProbe.Body() : null;
-      let player = GetPlayer(this.GetGameInstance());
-      if IsDefined(probe) {
-        let slot = TandemVehicles.FreeSlot(this.GetGameInstance(), probe, n"seat_front_right", player.GetEntityID());
-        if IsNameValid(slot) && !VehicleComponent.IsDriverSlot(slot) {
-          TandemVehicles.Seat(this.GetGameInstance(), player, probe, slot);
-          this.m_rideCar = probe.GetEntityID();
-          this.m_rideSlot = slot;
-          TandemNative.Log(s"vehicle probe: our V in the probe car, seat \(NameToString(slot))");
-        }
-      } else {
-        TandemNative.Log("vehicle probe: no probe car");
-      }
-    } else if StrBeginsWith(command, "vehicle probe") {
-      if IsDefined(this.m_vehicleProbe) {
-        this.m_vehicleProbe.Stop();
-      }
-      // "vehicle probe [RECORD] [PATH]", in either order.
-      let record = "Vehicle.v_standard2_archer_hella_player";
-      let path = "teleport";
-      let words = StrSplit(command, " ");
-      let w = 2;
-      while w < ArraySize(words) {
-        let word = words[w];
-        if StrBeginsWith(word, "Vehicle.") {
-          record = word;
-        } else if StrLen(word) > 0 {
-          path = word;
-        }
-        w += 1;
-      }
-      this.m_vehicleProbe = new TandemVehicleProbe();
-      this.m_vehicleProbe.Start(this.GetGameInstance(), record, path);
-    } else if Equals(command, "pose stream") {
-      TandemNative.PoseStreamReport();
-    } else if Equals(command, "pose loop") {
-      // (test) our own pose on the first puppet, with no network.
-      if ArraySize(this.m_puppets) > 0 {
-        TandemNative.PoseLoop(this.m_puppets[0].player);
-      } else {
-        TandemNative.Log("pose loop: no puppet");
-      }
-    } else if Equals(command, "pose loop off") {
-      TandemNative.PoseLoop(0u);
-    } else if Equals(command, "pose report") {
-      TandemNative.PoseReport();
-    } else if StrBeginsWith(command, "pose watch") {
-      // Which argument of the output node's sample call leads to an entity:
-      // "pose watch" (two pointers deep) or "pose watch 3".
-      let depth = StrLen(command) > 11 ? StringToInt(StrAfterFirst(StrAfterFirst(command, " "), " ")) : 2;
-      TandemNative.PoseWatch(GetPlayer(this.GetGameInstance()), "V", depth);
-      for puppet in this.m_puppets {
-        TandemNative.PoseWatch(GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id), "puppet", depth);
-      }
-    } else if Equals(command, "pose copy") {
-      // (experiment) our V's final pose on every body of the first puppet's rig.
-      if ArraySize(this.m_puppets) > 0 {
-        TandemNative.PoseCopy(GetPlayer(this.GetGameInstance()), GameInstance.GetDynamicEntitySystem().GetEntity(this.m_puppets[0].id));
-      } else {
-        TandemNative.Log("pose copy: no puppet");
-      }
-    } else if Equals(command, "pose copy off") {
-      TandemNative.PoseCopy(null, null);
-    } else if Equals(command, "pose mark") {
-      TandemNative.PoseMark(GetPlayer(this.GetGameInstance()), false);
-    } else if Equals(command, "pose diff") {
-      TandemNative.PoseMark(GetPlayer(this.GetGameInstance()), true);
-    } else if Equals(command, "pose bones") {
-      TandemNative.PoseBones(GetPlayer(this.GetGameInstance()));
-      for puppet in this.m_puppets {
-        TandemNative.PoseBones(GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id));
-      }
-    } else if Equals(command, "pose tree") {
-      TandemNative.PoseTree(GetPlayer(this.GetGameInstance()));
-      for puppet in this.m_puppets {
-        TandemNative.PoseTree(GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id));
-      }
-    } else if Equals(command, "pose scan") {
-      TandemNative.PoseScan(GetPlayer(this.GetGameInstance()));
-      for puppet in this.m_puppets {
-        TandemNative.PoseScan(GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id));
-      }
-    } else if Equals(command, "pose") {
-      // The pose probe on our V and on every puppet.
-      TandemNative.PoseProbe(GetPlayer(this.GetGameInstance()));
-      for puppet in this.m_puppets {
-        TandemNative.PoseProbe(GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id));
-      }
-    } else if Equals(command, "components") {
-      // (measure) the component classes an NPC has and a puppet lacks, and
-      // the other way round: what NPC senses and hits need (milestone 5).
-      let player = GetPlayer(this.GetGameInstance());
-      let npc: ref<ScriptedPuppet>;
-      for candidate in player.GetNPCsAroundObject(60.0) {
-        if !IsDefined(npc) && this.PlayerOfPuppet(candidate.GetEntityID()) == 0u {
-          npc = candidate;
-        }
-      }
-      let body = ArraySize(this.m_puppets) > 0 ? GameInstance.GetDynamicEntitySystem().GetEntity(this.m_puppets[0].id) : null;
-      if !IsDefined(npc) || !IsDefined(body) {
-        TandemNative.Log("components: need an NPC near V and a puppet");
-      } else {
-        let npcClasses: array<CName>;
-        let puppetClasses: array<CName>;
-        for c in npc.GetComponents() {
-          if !ArrayContains(npcClasses, c.GetClassName()) {
-            ArrayPush(npcClasses, c.GetClassName());
-          }
-        }
-        for c in body.GetComponents() {
-          if !ArrayContains(puppetClasses, c.GetClassName()) {
-            ArrayPush(puppetClasses, c.GetClassName());
-          }
-        }
-        let missing = "";
-        for name in npcClasses {
-          if !ArrayContains(puppetClasses, name) {
-            missing += s" \(NameToString(name))";
-          }
-        }
-        let extra = "";
-        for name in puppetClasses {
-          if !ArrayContains(npcClasses, name) {
-            extra += s" \(NameToString(name))";
-          }
-        }
-        TandemNative.Log(s"components: NPC \(TDBID.ToStringDEBUG(npc.GetRecordID())) (\(NameToString(npc.GetClassName()))) \(ArraySize(npcClasses)) classes, puppet (\(NameToString(body.GetClassName()))) \(ArraySize(puppetClasses))");
-        TandemNative.Log(s"components: the puppet lacks\(missing)");
-        TandemNative.Log(s"components: only the puppet has\(extra)");
-        // What hits and senses use, by name and state, on both.
-        TandemNative.Log(s"components: NPC hit/sense parts\(TandemSystem.HitParts(npc))");
-        TandemNative.Log(s"components: puppet hit/sense parts\(TandemSystem.HitParts(body))");
-      }
-    } else if Equals(command, "inspect") {
-      this.Inspect();
-    } else if Equals(command, "respawn") {
-      // Build every puppet again (after a hot reload), same players.
-      for puppet in this.m_puppets {
-        let join = new TandemJoin();
-        join.player = puppet.player;
-        join.name = puppet.name;
-        join.body = puppet.body;
-        ArrayPush(this.m_joins, join);
-      }
-      this.RemoveAllPuppets();
-    } else if Equals(command, "travel") || StrBeginsWith(command, "regroup") {
-      if IsDefined(this.m_travel) {
-        this.m_travel.Command(command);
-      }
-    } else if StrBeginsWith(command, "puppet limbs") {
-      // (test, Outcomes.reds) puppet limbs [NAME]: every way to cut or
-      // cripple a V, on NAME's puppet (the newest one without a name: the
-      // first may be a partner left from an earlier scenario, its body
-      // streamed out 1 km away, whose components hear no event): all refused.
-      let name = StrLen(command) > 13 ? StrAfterFirst(command, "puppet limbs ") : "";
-      let target: ref<GameObject>;
-      let i = ArraySize(this.m_puppets) - 1;
-      while i >= 0 && !IsDefined(target) {
-        let entry = this.m_puppets[i];
-        if StrLen(name) == 0 || Equals(entry.name, name) {
-          target = GameInstance.GetDynamicEntitySystem().GetEntity(entry.id) as GameObject;
-        }
-        i -= 1;
-      }
-      TandemOutcomes.TestLimbs(this.GetGameInstance(), target);
-    } else if StrBeginsWith(command, "comms") {
-      // Comms.reds: comms report | ping | link [NAME] | unlink [NAME] | accept | tag.
-      if IsDefined(this.m_comms) {
-        this.m_comms.Command(command);
-      } else {
-        TandemNative.Log("comms: not in a session");
-      }
-    } else if Equals(command, "markers") {
-      TandemMarkers.Get(this.GetGameInstance()).Report();
-    } else if Equals(command, "markers distance") {
-      TandemMarkers.Get(this.GetGameInstance()).DistanceReport();
-    } else if Equals(command, "despawn") {
-      this.RemoveAllPuppets();
-    } else if StrBeginsWith(command, "presence") {
-      // Presence.reds: presence report | steps auto|on|off | vo NAME |
-      // sound NAME | fx NAME | flinch | bullet | hud ... | react TYPE.
-      if IsDefined(this.m_presence) {
-        this.m_presence.Command(StrAfterFirst(command, "presence "), this);
-      }
-    } else if Equals(command, "throws report") {
-      // Throws.reds: ours in flight, path samples said, copies put back.
-      let throws = TandemThrows.Of(this.GetGameInstance());
-      if IsDefined(throws) {
-        throws.Report();
-      }
-    } else if StrBeginsWith(command, "revive") {
-      // Revive.reds: revive down | out | hold | fresh | water N | wreck |
-      // unseat | report.
-      if IsDefined(this.m_revive) {
-        this.m_revive.Command(command);
-      }
-    } else {
-      return false;
+    } else if !TandemRideCommands.MoreCommand(this, command) && !TandemPartyCommands.Command(this, command) {
+      TandemNative.Log(s"unknown command: \(command)");
     }
-    return true;
-  }
-
-  // (test) "ride npc": once the NPC exists, into a free passenger seat of
-  // the vehicle our V sits in.
-  private func SeatRideNpc() -> Void {
-    if !EntityID.IsDefined(this.m_rideNpc) || this.m_rideNpcSeated {
-      return;
-    }
-    let game = this.GetGameInstance();
-    let npc = GameInstance.GetDynamicEntitySystem().GetEntity(this.m_rideNpc) as ScriptedPuppet;
-    let car: wref<VehicleObject>;
-    if !IsDefined(npc) || !VehicleComponent.GetVehicle(game, GetPlayer(game), car) || !IsDefined(car) {
-      return;
-    }
-    TandemProxies.Pacify(npc);
-    let slot = TandemVehicles.FreeSlot(game, car, n"seat_front_right", npc.GetEntityID());
-    this.m_rideNpcSeated = true;
-    if !IsNameValid(slot) || VehicleComponent.IsDriverSlot(slot) {
-      TandemNative.Log("ride npc: no free passenger seat in our vehicle");
-      return;
-    }
-    TandemVehicles.Seat(game, npc, car, slot);
-    TandemNative.Log(s"ride npc: seated in \(NameToString(slot)) of our vehicle");
   }
 
   // Commands that make sense without a session.
@@ -3172,7 +2217,7 @@ public class TandemSystem extends ScriptableSystem {
   }
 
   // tools/game.sh cmd garage: who lends what (the rest is Garage.reds').
-  private func LogLends() -> Void {
+  public func LogLends() -> Void {
     let words = ["crew", "owner", "never"];
     let own = TandemProgress.OwnLend();
     let line = s"garage: our cars lent to \(words[Clamp(own, 0, 2)])";
@@ -3936,7 +2981,7 @@ public class TandemSystem extends ScriptableSystem {
 
   // A puppet's attitude group, once its body is in the world: its own
   // (Attitudes.reds), or the one "puppet group NAME" set (test).
-  private func Group(puppet: ref<TandemPuppet>) -> Void {
+  public func Group(puppet: ref<TandemPuppet>) -> Void {
     let body = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as GameObject;
     if !IsDefined(this.m_attitudes) || !IsDefined(body) || !body.IsAttached() || !IsDefined(body.GetAttitudeAgent()) {
       return;
@@ -3973,7 +3018,7 @@ public class TandemSystem extends ScriptableSystem {
   // (test, tools/game.sh cmd puppet attitude) each puppet's attitude group,
   // and how the NPCs around V see it next to how they see V (EAIAttitude:
   // 0 friendly, 1 neutral, 2 hostile), with the two group relations.
-  private func ReportAttitudes() -> Void {
+  public func ReportAttitudes() -> Void {
     let game = this.GetGameInstance();
     let player = GetPlayer(game);
     if ArraySize(this.m_puppets) == 0 || !IsDefined(player) {
@@ -4013,7 +3058,7 @@ public class TandemSystem extends ScriptableSystem {
   }
 
   // What each puppet is made of, for the log (tools/game.sh cmd inspect).
-  private func Inspect() -> Void {
+  public func Inspect() -> Void {
     // The anim feature names a live NPC's state machine uses (the NPC V
     // looks at; a puppet's own are empty).
     let game = this.GetGameInstance();
@@ -4366,7 +3411,7 @@ public class TandemSystem extends ScriptableSystem {
   // driver's seat put our riding V at the copy's wheel (our game drove the
   // copy and the host left it behind, 2026-11-22), so there it is mounted
   // again in place; elsewhere it is unseated and seated on a later frame.
-  private func Remount(puppet: ref<TandemPuppet>, body: ref<GameObject>, car: ref<GameObject>) -> Void {
+  public func Remount(puppet: ref<TandemPuppet>, body: ref<GameObject>, car: ref<GameObject>) -> Void {
     let game = this.GetGameInstance();
     if VehicleComponent.IsDriverSlot(puppet.seatedSlot) || this.RideParent(this.Now()) == puppet.seatedIn {
       TandemVehicles.Seat(game, body, car, puppet.seatedSlot);
@@ -4635,7 +3680,7 @@ public class TandemSystem extends ScriptableSystem {
   }
 
   // Real time: what a player waits through (TandemClock).
-  private func Now() -> Float {
+  public func Now() -> Float {
     return TandemClock.Real(this.GetGameInstance());
   }
 
@@ -4787,7 +3832,7 @@ public class TandemSystem extends ScriptableSystem {
   // owner says by the engine's own move, engine/vehicles.md §13.155); the
   // velocity move (that move on a simulated body, §13.141). A moved path the
   // layout check refused: teleports, said as a degradation.
-  private func MovePath() -> Void {
+  public func MovePath() -> Void {
     if this.m_moveRead {
       return;
     }
@@ -4845,7 +3890,7 @@ public class TandemSystem extends ScriptableSystem {
     this.m_held = kept;
   }
 
-  private func Release(moved: ref<TandemMoved>) -> Void {
+  public func Release(moved: ref<TandemMoved>) -> Void {
     if moved.held {
       moved.held = false;
       let car = GameInstance.FindEntityByID(this.GetGameInstance(), moved.body);
@@ -5163,7 +4208,7 @@ public class TandemSystem extends ScriptableSystem {
     }
   }
 
-  private func RemoveAllPuppets() -> Void {
+  public func RemoveAllPuppets() -> Void {
     TandemNative.ClearMirrors();
     for puppet in this.m_puppets {
       this.Leave(puppet);

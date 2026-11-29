@@ -1,0 +1,306 @@
+// The world's test commands in a session (tried by TandemSystem.RunCommand
+// after the probes): the NPCs, the street's vehicles, the police, the
+// puppets' attitudes, hits, hacks, breaches, turrets, glass, props,
+// takedowns; and the bosses' (first of all, solo too). Out of System.reds,
+// so that a change here re-runs only the scenarios that send them
+// (tools/scenario-inputs.py).
+public abstract class TandemWorldCommands {
+  public static func Command(system: ref<TandemSystem>, command: String) -> Bool {
+    if Equals(command, "npc count") {
+      TandemNative.Log(s"npcs shared: \(IsDefined(system.m_npcs) ? system.m_npcs.Count() : 0), own hidden: \(IsDefined(system.m_npcs) ? system.m_npcs.Hidden() : 0), in the session's record: \(IsDefined(system.m_npcs) ? system.m_npcs.SharedCount() : 0) (\(IsDefined(system.m_npcs) ? system.m_npcs.SharedListed() : 0) listed), ours \(IsDefined(system.m_npcs) ? system.m_npcs.OwnedCount() : 0), proxies \(IsDefined(system.m_npcs) ? system.m_npcs.ProxyCount() : 0)");
+    } else if StrBeginsWith(command, "wheels") {
+      // (test, Wheels.reds) "wheels": vehicle combat as we have it; "wheels
+      // shoot": our shot on the first remote car copy; "wheels gun": our V
+      // on the gun of the first remote car copy.
+      if IsDefined(system.m_wheels) {
+        system.m_wheels.Command(command, system);
+      }
+    } else if Equals(command, "street count") {
+      // (test) the world vehicles shared in the session, as we have them.
+      TandemNative.Log(s"street \(IsDefined(system.m_traffic) ? system.m_traffic.Report() : "count: no vehicles"); \(system.MoveReport())");
+    } else if Equals(command, "vehicle moves") {
+      // (test) how the vehicles other games run were moved here.
+      TandemNative.Log(s"vehicle \(system.MoveReport())");
+    } else if Equals(command, "street list") {
+      // (test) every shared vehicle as we have it, to compare two games.
+      if IsDefined(system.m_traffic) {
+        system.m_traffic.ListReport();
+      }
+    } else if Equals(command, "street lanes") {
+      // (test) our driven traffic round our V, and what stopped for whom.
+      if IsDefined(system.m_traffic) {
+        system.m_traffic.LanesReport();
+      }
+    } else if Equals(command, "npc parity") || Equals(command, "npc list") || StrBeginsWith(command, "npc sense ") || StrBeginsWith(command, "npc seats ") || StrBeginsWith(command, "npc hide ") {
+      // (test) "npc parity": how far each NPC we run is in detecting each V
+      // (ours against the puppets'); "npc sense player|npc": the puppets'
+      // visible object as a player's, or as the NPC body's (the default);
+      // "npc list": every NPC as we have it (tools/npc-compare.py).
+      if IsDefined(system.m_npcs) {
+        system.m_npcs.SenseCommand(command, system);
+      }
+    } else if StrBeginsWith(command, "police") {
+      // (test) "police report", "police heat N" (our V wanted at N stars,
+      // the quests' own way), "police calm".
+      if IsDefined(system.m_police) {
+        system.m_police.Command(command, system);
+      }
+    } else if Equals(command, "npc scale") {
+      // (test) enemy scaling (Scaling.reds): the rule, and each NPC we
+      // scale or show, with its health, poise, armour and thresholds.
+      if IsDefined(system.m_npcs) {
+        system.m_npcs.Scaling().Report();
+      } else {
+        TandemNative.Log("scaling: no NPCs (not in a world)");
+      }
+    } else if StrBeginsWith(command, "npc threats") {
+      // (test) whom our NPCs attack (Threats.reds): "npc threats",
+      // "npc threats npc|player", "npc threats spawn".
+      TandemThreats.Command(system.GetGameInstance(), system, command);
+    } else if Equals(command, "npc anims") {
+      TandemNative.Log(s"npc \(IsDefined(system.m_npcs) ? system.m_npcs.AnimsReport() : "anims: no session")");
+    } else if StrBeginsWith(command, "npc seek") {
+      // (test) "npc seek [RANGE]": the nearest NPC in a workspot within
+      // RANGE m (150), V moved within sharing range of it.
+      let range = StrLen(command) > 9 ? StringToFloat(StrAfterFirst(command, "seek ")) : 150.0;
+      if IsDefined(system.m_npcs) {
+        system.m_npcs.SeekWorkspot(range > 0.0 ? range : 150.0);
+      }
+    } else if Equals(command, "proxy clear") {
+      for test in system.m_proxyTests {
+        TandemEntities.Delete(test.id);
+      }
+      ArrayClear(system.m_proxyTests);
+    } else if StrBeginsWith(command, "proxy test") {
+      let record = StrLen(command) > 11 ? StrAfterFirst(StrAfterFirst(command, " "), " ") : "Character.kab_tyger_claws_biker1_ranged1_saratoga_ma";
+      let player = GetPlayer(system.GetGameInstance());
+      let forward = player.GetWorldForward();
+      let spec = new DynamicEntitySpec();
+      spec.recordID = TDBID.Create(record);
+      spec.position = player.GetWorldPosition();
+      spec.position.X += forward.X * 8.0;
+      spec.position.Y += forward.Y * 8.0;
+      spec.orientation = player.GetWorldOrientation();
+      spec.alwaysSpawned = true;
+      spec.persistState = false;
+      spec.persistSpawn = false;
+      spec.spawnInView = true;
+      spec.active = true;
+      ArrayPush(spec.tags, n"Tandem.Proxy");
+      let test = new TandemProxyTest();
+      test.id = TandemEntities.Create(spec);
+      test.since = system.Now();
+      ArrayPush(system.m_proxyTests, test);
+      TandemNative.Log(s"proxy test: \(record) spawning (\(EntityID.IsDefined(test.id)))");
+    } else if StrBeginsWith(command, "npcs") {
+      // (measure) the NPCs around V and how they are named: a placed NPC
+      // should have the same static id in every game (ARCHITECTURE, identity).
+      let player = GetPlayer(system.GetGameInstance());
+      let range = 40.0;
+      if StrLen(command) > 5 {
+        let text = StrAfterFirst(command, " ");
+        range = StringToFloat(text, 40.0);
+      }
+      let npcs = player.GetNPCsAroundObject(range);
+      TandemNative.Log(s"npcs: \(ArraySize(npcs)) within \(range) m");
+      for npc in npcs {
+        let id = npc.GetEntityID();
+        let at = npc.GetWorldPosition();
+        TandemNative.Log(s"npcs: \(EntityID.ToDebugStringDecimal(id)) static \(EntityID.IsStatic(id)) \(TDBID.ToStringDEBUG(npc.GetRecordID())) \(NameToString(npc.GetCurrentAppearanceName())) at (\(at.X), \(at.Y), \(at.Z))");
+      }
+    } else if StrBeginsWith(command, "loot") {
+      TandemLoot.Command(system.GetGameInstance(), command);
+    } else if Equals(command, "puppet attitude") {
+      system.ReportAttitudes();
+    } else if Equals(command, "puppet relations") {
+      // (test) whether the engine took the declared relations, again.
+      if IsDefined(system.m_attitudes) {
+        TandemNative.Log(system.m_attitudes.Declared());
+      }
+    } else if StrBeginsWith(command, "puppet group") {
+      // (test) the puppets' attitude group, now and for those to come
+      // ("puppet group" alone: each its own again).
+      system.m_puppetGroup = StrLen(command) > 13 ? StringToName(StrAfterFirst(command, "group ")) : n"";
+      for puppet in system.m_puppets {
+        puppet.grouped = false;
+        system.Group(puppet);
+      }
+      TandemNative.Log(s"puppet group: \(IsNameValid(system.m_puppetGroup) ? NameToString(system.m_puppetGroup) : "their own")");
+    } else if StrBeginsWith(command, "npc spawn") {
+      // (test) "npc spawn [N]": N gangers (3) standing 6 m ahead, 2 m apart,
+      // brain on, left as they are: NPCs to share when the street is empty
+      // (rain, night), for recordings and takedown tests.
+      // "npc spawn N RECORD": that character instead (6th Street's are
+      // neutral to V at the test field: pair-aggro's first-attack case).
+      let spawnArgs = StrLen(command) > 10 ? StrAfterFirst(command, "spawn ") : "";
+      let count = StrLen(spawnArgs) > 0 ? StringToInt(StrContains(spawnArgs, " ") ? StrBeforeFirst(spawnArgs, " ") : spawnArgs, 3) : 3;
+      let spawnRecord = StrContains(spawnArgs, " ") ? TDBID.Create(StrAfterFirst(spawnArgs, " ")) : t"Character.kab_tyger_claws_biker1_ranged1_saratoga_ma";
+      let spawner = GetPlayer(system.GetGameInstance());
+      let ahead = spawner.GetWorldForward();
+      let side = spawner.GetWorldRight();
+      let n = 0;
+      while n < count {
+        let offset = (Cast<Float>(n) - Cast<Float>(count - 1) * 0.5) * 2.0;
+        let spec = new DynamicEntitySpec();
+        spec.recordID = spawnRecord;
+        spec.position = spawner.GetWorldPosition();
+        spec.position.X += ahead.X * 6.0 + side.X * offset;
+        spec.position.Y += ahead.Y * 6.0 + side.Y * offset;
+        spec.orientation = spawner.GetWorldOrientation();
+        spec.alwaysSpawned = true;
+        spec.persistState = false;
+        spec.persistSpawn = false;
+        spec.spawnInView = true;
+        spec.active = true;
+        ArrayPush(spec.tags, n"Tandem.Test");
+        TandemEntities.Create(spec);
+        n += 1;
+      }
+      TandemNative.Log(s"npc spawn: \(count) gangers ahead");
+    } else if Equals(command, "npc hostile immortal") {
+      // (test) every test NPC kept from dying (its health stops at 1): a
+      // target that fights on under fire (pair-shot-shape).
+      let gods = GameInstance.GetGodModeSystem(system.GetGameInstance());
+      for id in system.m_testNpcs {
+        gods.AddGodMode(id, gameGodModeType.Immortal, n"TandemTest");
+      }
+      TandemNative.Log(s"npc hostile immortal: \(ArraySize(system.m_testNpcs)) test NPC(s)");
+    } else if StrBeginsWith(command, "npc hostile") && !Equals(command, "npc hostile clear") {
+      // (test) a hostile ganger 12 m ahead, brain on: does it see, target
+      // and shoot a remote player's puppet? (milestone 5) "npc hostile
+      // puppets": neutral to our V, hostile to the puppets only.
+      system.m_hostileToV = !Equals(command, "npc hostile puppets");
+      let record = StrLen(command) > 12 && system.m_hostileToV ? StrAfterFirst(command, "hostile ") : "Character.kab_tyger_claws_biker1_ranged1_saratoga_ma";
+      let player = GetPlayer(system.GetGameInstance());
+      let forward = player.GetWorldForward();
+      let at = player.GetWorldPosition();
+      at.X += forward.X * 12.0;
+      at.Y += forward.Y * 12.0;
+      let id = system.SpawnTestHostile(TDBID.Create(record), at, player.GetWorldOrientation(), system.m_hostileToV);
+      TandemNative.Log(s"npc hostile: \(record) spawning (\(EntityID.IsDefined(id)))");
+    } else if Equals(command, "npc hostile clear") {
+      for id in system.m_testNpcs {
+        TandemEntities.Delete(id);
+      }
+      ArrayClear(system.m_testNpcs);
+      ArrayClear(system.m_testHostile);
+      system.m_hostileReports = 0;
+    } else if Equals(command, "relic mark") {
+      // (test, coop-perks.md §4) the Relic's Gorilla Arms mark on the
+      // nearest proxy, put as the game does it: with no instigator.
+      let marker = GetPlayer(system.GetGameInstance());
+      let marked = IsDefined(system.m_npcs) ? system.m_npcs.NearestProxy(marker.GetWorldPosition()) : null;
+      if IsDefined(marked) {
+        StatusEffectHelper.ApplyStatusEffect(marked, t"BaseStatusEffect.GorillaArmsOnePunchNPCMark");
+        TandemNative.Log("relic mark: on the nearest proxy");
+      } else {
+        TandemNative.Log("relic mark: no proxy");
+      }
+    } else if StrBeginsWith(command, "npc weakspot") {
+      // (test, Combat.reds TandemWeakSpots) "npc weakspot [N | draw | shot]".
+      let spotPlayer = GetPlayer(system.GetGameInstance());
+      let spotHow = StrLen(command) > 13 ? StrAfterFirst(command, "weakspot ") : "";
+      let spotAmount = StringToFloat(spotHow, 40.0);
+      TandemWeakSpots.Test(system.GetGameInstance(), IsDefined(system.m_npcs) && IsDefined(spotPlayer) ? system.m_npcs.NearestProxy(spotPlayer.GetWorldPosition()) : null, spotAmount, spotHow);
+    } else if StrBeginsWith(command, "npc punch") {
+      // (test) a hit from our V on the nearest proxy, through the game's
+      // damage pipeline as a real one would go (Combat.reds): lethal
+      // ("npc punch"), or N physical damage ("npc punch N").
+      // "npc punch burn": 10 damage that also sets it on fire.
+      // "npc punch N npc ID": on that NPC's proxy instead of the nearest.
+      let burn = Equals(command, "npc punch burn");
+      let rest = StrAfterFirst(command, "punch ");
+      let on = 0u;
+      if StrContains(rest, " npc ") {
+        on = Cast<Uint32>(StringToInt(StrAfterFirst(rest, " npc "), 0));
+        rest = StrBeforeFirst(rest, " npc ");
+      }
+      let amount = burn ? 10.0 : StrLen(command) > 10 ? StringToFloat(rest, 0.0) : 0.0;
+      let player = GetPlayer(system.GetGameInstance());
+      let target: ref<ScriptedPuppet>;
+      if IsDefined(system.m_npcs) {
+        target = on != 0u ? system.m_npcs.ReadyProxy(on) : system.m_npcs.NearestProxy(player.GetWorldPosition());
+      }
+      if IsDefined(target) {
+        let context: AttackInitContext;
+        context.record = TweakDBInterface.GetAttackRecord(t"Attacks.VehicleImpact");
+        context.instigator = player;
+        context.source = player;
+        let hit = new gameHitEvent();
+        hit.attackData = new AttackData();
+        hit.target = target;
+        if amount > 0.0 {
+          if !IsDefined(hit.attackComputed) {
+            hit.attackComputed = new gameAttackComputed();
+          }
+          hit.attackComputed.SetAttackValue(amount, gamedataDamageType.Physical);
+          if burn {
+            hit.attackData.AddStatusEffect(t"BaseStatusEffect.Burning", 1.0);
+          }
+        } else {
+          hit.attackData.AddFlag(hitFlag.Kill, n"tandem_test");
+        }
+        hit.attackData.SetSource(player);
+        hit.attackData.SetInstigator(player);
+        hit.attackData.SetAttackDefinition(IAttack.Create(context));
+        GameInstance.GetDamageSystem(system.GetGameInstance()).QueueHitEvent(hit, target);
+        TandemNative.Log(s"npc punch: \(EntityID.ToDebugStringDecimal(target.GetEntityID()))");
+      } else {
+        TandemNative.Log("npc punch: no proxy");
+      }
+    } else if StrBeginsWith(command, "hack ") {
+      // (test, Hacks.reds) "hack npc [RECORD]": our V quickhacks the nearest
+      // proxy; "hack car": brakes on the first remote player's car copy.
+      let hacker = GetPlayer(system.GetGameInstance());
+      let proxy = IsDefined(system.m_npcs) && IsDefined(hacker) ? system.m_npcs.NearestProxy(hacker.GetWorldPosition()) : null;
+      let copy: ref<VehicleObject>;
+      for puppet in system.m_puppets {
+        if !IsDefined(copy) && EntityID.IsDefined(puppet.car) {
+          copy = TandemTraffic.Body(system.GetGameInstance(), puppet.car);
+        }
+      }
+      TandemHacksTest.Run(system.GetGameInstance(), command, proxy, copy);
+    } else if StrBeginsWith(command, "breach") {
+      // (test, Breach.reds) "breach": counts; "breach ap|npc [PROGRAMS]",
+      // "breach fail ap|npc": a breach of the nearest access point or
+      // proxy, its outcome faked as a minigame-skipping mod does.
+      let breacher = GetPlayer(system.GetGameInstance());
+      let near = IsDefined(system.m_npcs) && IsDefined(breacher) ? system.m_npcs.NearestProxy(breacher.GetWorldPosition()) : null;
+      TandemBreach.Get(system.GetGameInstance()).Command(command, near);
+    } else if StrBeginsWith(command, "turret") {
+      // (test, Turrets.reds) "turret": counts; "turret aim|shot|engage".
+      TandemTurrets.Get(system.GetGameInstance()).Command(command, EngineTime.ToFloat(GameInstance.GetEngineTime(system.GetGameInstance())));
+    } else if StrBeginsWith(command, "glass") {
+      // (test, Objects.reds) "glass": counts; "glass break|part": the
+      // replay of a break at what V looks at.
+      TandemObjectSync.Get(system.GetGameInstance()).Command(command);
+    } else if StrBeginsWith(command, "props") {
+      // (test, Props.reds) "props": counts; "props look|push [M/S]|at HEX".
+      TandemPropSync.Get(system.GetGameInstance()).Command(command);
+    } else if StrBeginsWith(command, "takedown") {
+      TandemTakedowns.Get(system.GetGameInstance()).Command(command);
+    } else {
+      return false;
+    }
+    return true;
+  }
+
+  // (test, Bosses.reds) "boss catalogue | find kind:K|name:S | spawn
+  // RECORD|kind:K|name:S | kill | health P | effect RECORD | spot N |
+  // report"; the catalogue and find solo too.
+  public static func BossCommand(system: ref<TandemSystem>, command: String) -> Bool {
+    if !StrBeginsWith(command, "boss ") && !Equals(command, "boss") {
+      return false;
+    }
+    if Equals(command, "boss catalogue") {
+      TandemBosses.Catalogue("");
+    } else if StrBeginsWith(command, "boss find ") {
+      TandemBosses.Catalogue(StrAfterFirst(command, "boss find "));
+    } else if IsDefined(system.Npcs()) {
+      system.Npcs().Bosses().Command(command, system);
+    } else {
+      TandemNative.Log(s"bosses: not in a session: \(command)");
+    }
+    return true;
+  }
+}

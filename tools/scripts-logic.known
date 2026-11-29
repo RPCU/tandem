@@ -187,7 +187,6 @@ System.reds TandemSystem.LastCarOf
 System.reds TandemSystem.LastCarOwnerOf
 System.reds TandemSystem.MoveBody
 System.reds TandemSystem.Reseat
-System.reds TandemSystem.RunCommandMore
 System.reds TandemSystem.SampleLocal
 System.reds TandemSystem.TickOnce
 Takedowns.reds TakedownGameEffectHelper.FillTakedownData
