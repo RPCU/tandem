@@ -201,6 +201,8 @@ names of `engine-access.md`.
 | `v slowed as entity` | degraded | fallback | `Time.reds` `SlowSelf` | our V slowed as an entity |
 | `radio not matched` | degraded | fallback | `Radio.reds` | a car's radio stays on another station |
 | `device not matched` | degraded | fallback | `Devices.reds` `Look` | a device stays as ours has it |
+| `device hack not played` | degraded | fallback | `Devices.reds` `PlayHack` | a partner's device quickhack not played on our copy (an action this version cannot build): its state follows, no look, no stimulus |
+| `device hack unattributed` | degraded | fallback | `Devices.reds` `PlayHack` | a partner's device quickhack played with no executor (its puppet not in our world): its NPCs react, the crime names nobody |
 | `police not spawned` | degraded | fallback | `Police.reds` `TakeSpawn` | units on foot fill in |
 | `quest signals dropped` | degraded | fallback | `engine/quests.cpp` | signals held for a frozen story are lost |
 | `no room` | degraded | fallback | `runtime.cpp`, `engine/posestream.cpp` | no slot for another puppet, pose or rig |

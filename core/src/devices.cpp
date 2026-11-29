@@ -402,8 +402,16 @@ std::uint16_t SeenFlags(std::uint16_t flags, bool known, std::uint16_t wanted, f
   return flags;
 }
 
-bool Marked(std::int8_t status, std::uint16_t flags, bool enemy) {
-  if ((flags & proto::kDeviceGlitching) != 0)
+bool TellsHack(std::int32_t kind, bool started, bool byOurV) {
+  if (kind < 0 || kind > static_cast<std::int32_t>(proto::kDeviceHackLast) || !byOurV)
+    return false;
+  const auto hack = static_cast<proto::DeviceHackKind>(kind);
+  return started || hack == proto::DeviceHackKind::Overload ||
+         hack == proto::DeviceHackKind::Activate;
+}
+
+bool Marked(std::int8_t status, std::uint16_t flags, bool enemy, bool playing) {
+  if (playing || (flags & proto::kDeviceGlitching) != 0)
     return true;
   const bool turned = (flags & proto::kDeviceFriendly) != 0;
   const bool shutDown = status == proto::kDeviceOff && (flags & proto::kDeviceHacked) != 0;

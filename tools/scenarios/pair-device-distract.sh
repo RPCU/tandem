@@ -1,0 +1,76 @@
+# Two games: our V (the host) distracts a vending machine with NPCs of both games near it; it glitches on both, the partner's copy plays our hack (marked "Hacked by" there), the NPCs of each game walk over on both screens, and it ends on both at once
+# shellcheck shell=bash disable=SC2317,SC2154
+# needs two games
+# devices.md, "A device's quickhack, on every copy": the host's hack, the
+# partner's copy playing it from our puppet for its stimulus there; the
+# other side is pair-device-distract-guest.
+# Where: DEVICES_AT, else a vending machine 2 to 30 m from V (find_spot).
+# To look at: the machine glitching on both screens at once; the gangers
+# of both crowds turning and walking to it on both; the partner's minimap
+# mark in our colour; the glitch ending on both together.
+ensure host
+at_device DEVICES_AT vending 2 30
+partner_join
+cmd device near vending
+expect 'devices: nearest vending [0-9a-f]+ [A-Za-z]+ at ' 10
+device=$(since | grep -oE 'nearest vending [0-9a-f]+' | tail -1 | cut -d' ' -f3)
+note "the machine: $device"
+query place device "$device" where
+expect_value "$place" '~' '^-?[0-9.]+ -?[0-9.]+ -?[0-9.]+$'
+read -r x y z <<<"$place"
+pat "$(awk -v x="$x" 'BEGIN { print x + 4.0 }') $y $z"
+pnear vending "$device"
+# A crowd of each game's own, 12 m out on each V's side: ours and the
+# partner's NPCs (each run by the game that spawned it, a proxy on the other).
+cmd device crowd 2 "$device" 12
+pcmd device crowd 2 "$device" 12
+pause 10
+npcs_near before ours "$place" 30
+npcs_near pbefore partner "$place" 30
+read -r count mean <<<"$before"
+read -r pcount pmean <<<"$pbefore"
+expect_value "$count" '>=' 4
+expect_value "$pcount" '>=' 4
+mark
+pmark
+# Our V's distraction: told, played on the partner's copy from our puppet.
+cmd device hack distract "$device"
+expect "devices: hack distract $device [A-Za-z]+ at [0-9.]+ m: [0-9.]+ s, by our V" 10
+expect "devices: $device [A-Za-z]+ hacked by our V \\(distraction, [0-9.]+ s\\): told" 10
+expect_partner "devices: $device [A-Za-z]+ plays player [0-9]+'s distraction \\([0-9.]+ s of [0-9.]+\\), from its puppet" 10
+pause 2
+query ours device "$device" state
+expect_value "$ours" '~' 'glitching'
+pquery theirs device "$device" state
+expect_value "$theirs" '~' 'glitching'
+pquery phack device "$device" hack
+expect_value "$phack" '~' '^player [0-9]+, '
+expect_partner "devices: $device [A-Za-z]+ marked: hacked by player [0-9]+" 10
+pquery pmarked device "$device" mark
+expect_value "$pmarked" != 0
+shotpair pair-device-distract
+# Each game's NPCs walk over, on both games.
+pause 6
+npcs_near after ours "$place" 30
+npcs_near pafter partner "$place" 30
+read -r _ mean2 <<<"$after"
+read -r _ pmean2 <<<"$pafter"
+expect_value "$mean2" '<' "$(awk -v m="$mean" 'BEGIN { print m - 1.5 }')"
+expect_value "$pmean2" '<' "$(awk -v m="$pmean" 'BEGIN { print m - 1.5 }')"
+shotpair pair-device-distract-looked
+# Its end: on both at once (each copy's own timer), unmarked there.
+expect_partner "devices: $device [A-Za-z]+ unmarked \\(player [0-9]+'s hack\\)" 45
+pquery pend device "$device" state
+expect_value "$pend" '~' '^[a-z]+, '
+if grep -q glitching <<<"$pend"; then fail "the partner's copy still glitches: $pend"; fi
+# Ours too (later only while our NPCs still look at it: vanilla's hold).
+for _ in $(seq 1 20); do
+  query end device "$device" state
+  if ! grep -q glitching <<<"$end"; then break; fi
+  sleep 2
+done
+if grep -q glitching <<<"$end"; then fail "ours still glitches 40 s after the partner's ended: $end"; fi
+compare devices "$device"
+reject_partner "devices: $device [A-Za-z]+ changed here \\(.*\\): asked of the host"
+reject_partner "devices: $device [A-Za-z]+ will not become"
+reject 'watchdog: game thread silent'

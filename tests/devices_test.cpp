@@ -923,18 +923,36 @@ TEST_CASE("device hacks: a hack that ended on our copy still glitches while the 
   CHECK(devices::SeenFlags(G, true, 0, 0.5f) == G);
 }
 
+TEST_CASE("device hacks: our V's start of one is told, not its end, nor anyone else's") {
+  constexpr auto kDistraction = static_cast<std::int32_t>(proto::DeviceHackKind::Distraction);
+  constexpr auto kOverload = static_cast<std::int32_t>(proto::DeviceHackKind::Overload);
+  constexpr auto kActivate = static_cast<std::int32_t>(proto::DeviceHackKind::Activate);
+  CHECK(devices::TellsHack(kDistraction, true, true));
+  CHECK_FALSE(devices::TellsHack(kDistraction, false, true)); // its completion
+  CHECK_FALSE(devices::TellsHack(kDistraction, true, false)); // a replay's, a quest's
+  CHECK(devices::TellsHack(kOverload, false, true));          // at once
+  CHECK(devices::TellsHack(kActivate, false, true));
+  CHECK_FALSE(devices::TellsHack(-1, true, true));
+  CHECK_FALSE(
+      devices::TellsHack(static_cast<std::int32_t>(proto::kDeviceHackLast) + 1, true, true));
+}
+
 TEST_CASE("device hacks: a distraction is marked on any device, a turn or a shutdown on an "
           "enemy's") {
   constexpr auto G = proto::kDeviceGlitching;
-  CHECK(devices::Marked(proto::kDeviceOn, G, false));
-  CHECK(devices::Marked(proto::kDeviceOn, G, true));
-  CHECK(devices::Marked(proto::kDeviceOn, proto::kDeviceFriendly, true));
-  CHECK_FALSE(devices::Marked(proto::kDeviceOn, proto::kDeviceFriendly, false));
-  CHECK(devices::Marked(proto::kDeviceOff, proto::kDeviceHacked, true));
-  CHECK_FALSE(devices::Marked(proto::kDeviceOff, proto::kDeviceHacked, false));
-  CHECK_FALSE(devices::Marked(proto::kDeviceOn, proto::kDeviceHacked, true));
-  CHECK_FALSE(devices::Marked(proto::kDeviceDisabled, proto::kDeviceHacked, true));
-  CHECK_FALSE(devices::Marked(proto::kDeviceOff, 0, true));
+  CHECK(devices::Marked(proto::kDeviceOn, G, false, false));
+  CHECK(devices::Marked(proto::kDeviceOn, G, true, false));
+  CHECK(devices::Marked(proto::kDeviceOn, proto::kDeviceFriendly, true, false));
+  CHECK_FALSE(devices::Marked(proto::kDeviceOn, proto::kDeviceFriendly, false, false));
+  CHECK(devices::Marked(proto::kDeviceOff, proto::kDeviceHacked, true, false));
+  CHECK_FALSE(devices::Marked(proto::kDeviceOff, proto::kDeviceHacked, false, false));
+  CHECK_FALSE(devices::Marked(proto::kDeviceOn, proto::kDeviceHacked, true, false));
+  CHECK_FALSE(devices::Marked(proto::kDeviceDisabled, proto::kDeviceHacked, true, false));
+  CHECK_FALSE(devices::Marked(proto::kDeviceOff, 0, true, false));
+  // A hack of theirs our copy plays (an overload that disabled it, a trap
+  // set off at once): marked while it holds, on any device.
+  CHECK(devices::Marked(proto::kDeviceDisabled, proto::kDeviceHacked, false, true));
+  CHECK(devices::Marked(proto::kDeviceOn, 0, false, true));
 }
 
 TEST_CASE("a device's quickhack plays on every other game, once, in its hacker's name") {

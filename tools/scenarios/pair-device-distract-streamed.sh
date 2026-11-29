@@ -1,0 +1,46 @@
+# Two games: our V (the host) distracts a vending machine while the partner's V is away; the partner comes back while it glitches: its copy streams in glitching, shows the glitch's look, is marked "Hacked by" there, and ends with ours
+# shellcheck shell=bash disable=SC2317,SC2154
+# needs two games
+# devices.md, "A device's quickhack, on every copy" (State): the host's
+# word on a copy not in that world, then its look when it streams in.
+# Where: DEVICES_AT, else a vending machine 2 to 30 m from V (find_spot).
+# To look at: the machine glitching on the partner's screen as it comes
+# back, its mark in our colour on the partner's minimap.
+ensure host
+at_device DEVICES_AT vending 2 30
+partner_join
+cmd device near vending
+expect 'devices: nearest vending [0-9a-f]+ [A-Za-z]+ at ' 10
+device=$(since | grep -oE 'nearest vending [0-9a-f]+' | tail -1 | cut -d' ' -f3)
+note "the machine: $device"
+query place device "$device" where
+expect_value "$place" '~' '^-?[0-9.]+ -?[0-9.]+ -?[0-9.]+$'
+read -r x y z <<<"$place"
+# The partner 400 m off: the machine leaves its world.
+pmark
+pcmd teleport "$(awk -v x="$x" 'BEGIN { print x + 400.0 }')" "$y" "$z"
+pause 12
+mark
+pmark
+cmd device hack distract "$device"
+expect "devices: $device [A-Za-z]+ hacked by our V \\(distraction, [0-9.]+ s\\): told" 10
+# Back while it glitches (it lasts its length from our hack's start).
+pat "$(awk -v x="$x" 'BEGIN { print x + 4.0 }') $y $z"
+query ours device "$device" state
+expect_value "$ours" '~' 'glitching'
+pquery theirs device "$device" state
+expect_value "$theirs" '~' 'glitching'
+expect_partner "devices: $device [A-Za-z]+ came into our world (glitching: its look again|as the session's: [a-z]+, [a-z+]*glitching)" 10
+expect_partner "devices: $device [A-Za-z]+ marked: hacked by player [0-9]+" 10
+shotpair pair-device-distract-streamed
+# Ended on ours: the partner's ends with our word.
+for _ in $(seq 1 20); do
+  pquery pend device "$device" state
+  if ! grep -q glitching <<<"$pend"; then break; fi
+  sleep 2
+done
+if grep -q glitching <<<"$pend"; then fail "the partner's copy still glitches: $pend"; fi
+expect_partner "devices: $device [A-Za-z]+ unmarked \\(player [0-9]+'s hack\\)" 10
+reject_partner "devices: $device [A-Za-z]+ changed here \\(.*\\): asked of the host"
+reject_partner "devices: $device [A-Za-z]+ will not become"
+reject 'watchdog: game thread silent'

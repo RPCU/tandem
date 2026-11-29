@@ -361,9 +361,20 @@ Replay ReplayOf(bool loaded, float playingLeftS);
 inline constexpr float kGlitchHoldS = 30.f;
 std::uint16_t SeenFlags(std::uint16_t flags, bool known, std::uint16_t wanted, float endedAgoS);
 
+// Whether our game tells the session of an action its device's state just
+// started (its Notify): a kind we play on the others' copies (`kind`, a
+// DeviceHackKind; < 0: another action), done by our own V (a replay's
+// executor is a puppet, a quest's nobody), as it starts. A timed action's
+// completion (its length 0) is its end; an overload or an activation may
+// come at once (the script drops a repeat that is the end of ours).
+bool TellsHack(std::int32_t kind, bool started, bool byOurV);
+
 // Whether another player's hack is marked on a device in our world ("Hacked
-// by NAME", devices.md "A partner's hack, marked"): a distraction (it
-// glitches) on any device, the hacker's lure; turned (friendly) or switched
-// off by a quickhack (`hacked`) on an enemy's device only.
-bool Marked(std::int8_t status, std::uint16_t flags, bool enemy);
+// by NAME", devices.md "A partner's hack, marked"): while a hack of theirs
+// our copy plays holds (`playing`: a distraction, an overload, a trap set
+// off, kHackMarkLeastS at least), or the device glitches, on any device
+// (the hacker's lure); turned (friendly) or switched off by a quickhack
+// (`hacked`) on an enemy's device only.
+inline constexpr float kHackMarkLeastS = 5.f;
+bool Marked(std::int8_t status, std::uint16_t flags, bool enemy, bool playing);
 } // namespace tandem::devices

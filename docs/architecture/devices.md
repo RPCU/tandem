@@ -61,7 +61,7 @@ their state (on, off, friendly, destroyed, the alarm) is the host's.
 | Computers, terminals (`ComputerControllerPS`, `TerminalControllerPS`) | status, hacked; what they did to the devices they command (those devices' own state) | host. Reading mails and files: each player in their own game; a quest fact a read sets follows the story rules |
 | Barrels, mines, traps (`ExplosiveDeviceControllerPS` and kin) | exploded (played as an explosion where it is in sight, a record elsewhere; a record of one in sight: its wreck, no blast); status | host. The blast hurts each game's own V from its own copy, and NPCs in the host's game only; a guest's doing goes off on the host's copy from that guest's puppet (`ExplosiveDevice.TandemDetonate`: its kills and its crime the guest's; not yet run in game) |
 | Radios, TVs (`MediaDeviceControllerPS`) | on, off; the station or channel | host |
-| Lights, fuse boxes, generators, fans, vending machines, any other device | status (on, off, unpowered, disabled), broken, hacked, distracting (a glitch: on the host a real distraction, so its NPCs come and look) | host. A vending machine's sale: the buyer's own game (money and item are that V's) |
+| Lights, fuse boxes, generators, fans, vending machines, any other device | status (on, off, unpowered, disabled), broken, hacked, distracting (a glitch); a player's quickhack on it (a distraction, a screen's glitch, an overload, a trap set off) is played on every copy, so the NPCs of each game come and look ("A device's quickhack, on every copy") | host. A vending machine's sale: the buyer's own game (money and item are that V's) |
 | Glass, covers, breakable scenery | the moment a piece breaks (`Fracture`): physics destruction has no script state; the session's record of what broke, for who was not there | nobody: a break is for good, whoever's game saw it first tells; the host keeps the record ("Glass and breakable scenery") |
 | Loot containers | nothing (per player: `loot.md`) | each player's game |
 | Spawned devices (dynamic ids), vehicles | nothing here (not the same entity in two games; vehicles have their own sync) | — |
@@ -353,19 +353,71 @@ game**. Engine facts: [`../research/engine/devices.md`](../research/engine/devic
   `IsInvestigated`: that game's own). The word that it is over ends it.
 - **State**: what the device is afterwards (on, off, disabled, hacked,
   glitching) is still `DeviceState`'s, which a late joiner and a device
-  that streams in get.
+  that streams in get: a copy that comes into a world glitching gets the
+  glitch's look again (`QuestStartGlitch`: no resolve of the engine's
+  does), a late joiner's the same from the record. A player's quickhack
+  on a device is a copy's own glitch request no more: the host's copy of
+  a guest's distraction plays its `DeviceHack`, not one of its own length.
+- **The game side** (`Devices.reds`): the state's `Notify` wrap (any
+  thread) queues our V's start of one of those actions
+  (`TandemDevices.QueueHack`: core `devices::TellsHack`; its executor our
+  V); the tick tells it (`SendHack`; an overload's completion, the same
+  action at no length, is not another) and plays the others'
+  (`PlayHack`: `HackAction` builds the action the device's own
+  `GetQuickHackActions` makes, `SetExecutor` the hacker's puppet,
+  `ExecutePSAction`). What a replay does to the copy is the hacker's:
+  the host says it in the hacker's name (`ReplayBy`), a guest asks
+  nothing of it. An overload's kill of the NPC in its device's workspot
+  is the owner's game's (`Device.KillNPCWorkspotUser` wrapped: a proxy is
+  not killed there; its owner's replay kills the NPC).
+- **Lesser paths** (`degradations.md`): `device hack not played` (no
+  action of that kind here: the state follows, no look, no stimulus),
+  `device hack unattributed` (no puppet of the hacker here: played from
+  nobody, its crime nobody's).
+- **Marked**: on every other game, "Hacked by NAME" while the hack its
+  copy plays holds (at least 5 s, `kHackMarkLeastS`: a trap set off at
+  once) or the device glitches ("A partner's hack, marked").
+- **Who pays**: the hacker's game alone (its quickhack's upload). A
+  replay goes through no upload: no RAM, no XP, no trace on the others.
+- Tests: `tests/devices_test.cpp` ("device hacks: …", "a device's
+  quickhack plays on every other game, once, in its hacker's name"),
+  `tests/protocol_test.cpp`, `tests/referee_test.cpp`
+  (`authority.device-held`), `tests/scripts/Devices.reds` (our hack told
+  once, an overload's end not again, another's not played out of our
+  world, the action classes by kind); the mock player's
+  `--device-hack ENTITY:CLASS:KIND[:S][@SECONDS]` and its `device hack:`
+  log line. In game: `tools/game.sh cmd device hack
+distract|glitch|overload|activate|blast|noise [KIND|ENTITY]` (our V's
+  quickhack as the device's own plays it, with no upload),
+  `device crowd N KIND|ENTITY [M [RECORD]]` (gangers M m from it, facing
+  it), queries `device KIND|ENTITY where` (its place), `hack` (the hack
+  our copy plays: player, time left); the scenario helper `npcs_near`.
+  Scenarios (none run yet), in order: `pair-device-distract` (ours, NPCs
+  of both games), `pair-device-distract-guest` (the partner's),
+  `pair-device-distract-streamed` (the partner comes back while it
+  glitches), `pair-device-glitch` (a TV), `pair-device-shortcircuit` (a
+  generator), `pair-device-steam` (an activated trap).
+- **Known limits**: which placed devices are the game's steam pipes and
+  water heaters is not read (no archive search found them by name): any
+  device's distraction, overload or activation is covered, whatever its
+  class. A copy's own investigation hold (its NPCs still looking) is that
+  game's: the other copies end with the hack's length. The duration bar
+  vanilla shows on a hacked device shows on every copy. An overload's EMP
+  on a copy also reaches the proxies there (a status effect, not a hit).
 
 
 "Visual feedback on the minimap and live for a device hacked by an ally."
 Built 2026-11-21, **not yet run in game**. Code: `Devices.reds`
 (`UpdateMarks`), `Comms.reds` (`MarkerOn`).
 
-- **What**: an enemy's device in our world (on a security system that is
-  not our V's friend, or a camera or turret whose own side is hostile to
-  our V) that another player's doing holds turned (`friendly`: Friendly
-  Mode, a takeover), distracted (`glitching`) or off with `hacked` (a
-  shutdown). Our own hacks, and a device of ours or a neutral one, show
-  nothing.
+- **What** (core `devices::Marked`): any device in our world another
+  player's hack holds, while its copy here plays that hack (at least
+  5 s: a distraction, an overload, a trap set off; "A device's quickhack,
+  on every copy") or glitches; and an enemy's device (on a security
+  system that is not our V's friend, or a camera or turret whose own side
+  is hostile to our V) that another player's doing holds turned
+  (`friendly`: Friendly Mode, a takeover) or off with `hacked` (a
+  shutdown). Our own hacks show nothing.
 - **How**: a mappin drawn as our pings are (world, minimap, map: the `Use`
   icon in the hacker's colour, `TandemMarkers.ColorOf`), on the device,
   labelled "Hacked by NAME" (`Devices-HackedBy`), registered twice a second
