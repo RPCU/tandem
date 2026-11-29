@@ -322,3 +322,7 @@ public abstract class VmStubsWorld {
     return IsDefined(target) && VmScene.Effects().HasWithTag(target.GetEntityID(), tag);
   }
 }
+
+// A journal entry (JournalEntry is abstract): JournalManager.GetEntry finds
+// one named "journal:<hash>".
+public class VmJournalEntry extends JournalEntry {}

@@ -130,6 +130,42 @@ public class TandemVmTestLanguage {
     TandemVmAssert(plain.GetRecordID() == t"Vehicle.Plain" && car.GetRecordID() == t"Vehicle.Test", "a record as given, or a fake's");
   }
 
+  // Inventories, attitude groups, appearances, the journal, ink widgets.
+  public static func TestSceneThings() -> Void {
+    VmScene.Reset();
+    let game = GetGameInstance();
+    let player = VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let items = GameInstance.GetTransactionSystem(game);
+    let gun = ItemID.FromTDBID(t"Items.Preset_Overture_Default");
+    TandemVmAssert(!items.HasItem(player, gun), "nothing yet");
+    items.GiveItem(player, gun, 2);
+    items.GiveItem(player, gun, 1);
+    TandemVmEqualInt(items.GetItemQuantity(player, gun), 3, "given twice: one stack");
+    items.RemoveItem(player, gun, 1);
+    TandemVmEqualInt(items.GetItemData(player, gun).GetQuantity(), 2, "taken one");
+    let list: array<wref<gameItemData>>;
+    items.GetItemList(player, list);
+    TandemVmAssert(ArraySize(list) == 1 && list[0].GetID() == gun, "the list");
+    items.RemoveItem(player, gun, 5);
+    TandemVmAssert(!items.HasItem(player, gun), "all taken");
+
+    let agent = new AttitudeAgent();
+    agent.SetAttitudeGroup(n"player");
+    TandemVmAssert(Equals(agent.GetAttitudeGroup(), n"player"), "an attitude group kept");
+    player.ScheduleAppearanceChange(n"tandem_appearance");
+    TandemVmAssert(Equals(player.GetCurrentAppearanceName(), n"tandem_appearance"), "an appearance kept");
+    let entry = new VmJournalEntry();
+    TandemVmSetNative(entry, "hash", ToVariant(77));
+    TandemVmSet("journal:77", entry);
+    let journal = GameInstance.GetJournalManager(game);
+    TandemVmAssert(journal.GetEntry(77u) == entry && journal.GetEntryHash(entry) == 77, "a journal entry by hash");
+    let widget = new inkText();
+    TandemVmAssert(widget.IsVisible(), "a widget is visible");
+    widget.SetVisible(false);
+    widget.SetText("hello");
+    TandemVmAssert(!widget.IsVisible() && Equals(widget.GetText(), "hello"), "what was set reads back");
+  }
+
   // The fake world (World.reds): what FindEntityByID and an entity's natives say.
   public static func TestScene() -> Void {
     VmScene.Reset();

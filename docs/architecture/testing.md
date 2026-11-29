@@ -810,9 +810,9 @@ redscript-vm (`nix/redscript-vm.nix`: jekky's interpreter, MIT, at
 bf53798, with `nix/redscript-vm.patch`) loads it (279,877 definitions,
 0.7 s), compiles `tests/scripts` over it and runs each `TandemVmTest*`
 class's static `Test*` functions, a fresh VM each (40 ms): `PASS`/`FAIL`
-lines, `ok: N passed, M failed`, exit 1 on a failure. 44 tests:
-`Tests.reds` (the VM's semantics, defaults, value types, the scene and
-its systems), `Bosses.reds` (Owner, Take/Wear, Spots' fallback, Sample's
+lines, `ok: N passed, M failed`, exit 1 on a failure. 45 tests:
+`Tests.reds` (the VM's semantics, defaults, value types, the scene, its
+systems and things), `Bosses.reds` (Owner, Take/Wear, Spots' fallback, Sample's
 bar and hits, a scripted kill's teleport),
 `RemoteView.reds` (Ours, OurCentre, IsOwnRestriction, Sample, the car
 driven remotely, our own car, a refused takeover's notice),
@@ -869,7 +869,13 @@ the pure ones answer as core does.
   `ItemObject.GetItemID`, `IComponent.GetName`, `IsActorInWorkspot`
   (`TandemVmSetNative(obj, key, value)`, `TandemVmNative`), the camera
   facing our V's way, delays and queued requests kept never run, no time
-  dilation, nothing mounted, nothing looked at.
+  dilation, nothing mounted, nothing looked at. `things.rs`: each object's
+  inventory (`TransactionSystem`: gameItemData by ItemID with a quantity;
+  an item in a slot: `"slot:<id>"`), an attitude agent's group, a
+  vehicle's velocity (`"velocity"`), an entity's appearance, a journal
+  entry by hash (`"journal:<hash>"`, `VmJournalEntry`), effect events
+  started (`"effects"`); an ink widget's `Set<X>` keeps the value and
+  `Get<X>`/`Is<X>` reads it back (`IsVisible` true until set).
 - **Blackboards** (`blackboard.rs`): `GetAllBlackboardDefs()` builds the
   definitions once, each `BlackboardID_*` an id of its own
   (`PlayerStateMachine.EntityIDVehicleRemoteControlled`);
@@ -893,8 +899,9 @@ the pure ones answer as core does.
   `VM_TRACE=1` traces opcodes; `VM_COVERAGE=Tandem` prints the reach
   below, `VM_DUMP_CLASS=A,B` a class's fields and signatures.
 - **Reach** (the call graph of the 2,933 functions of our classes, the
-  tests' own `TandemVm*` left out, 2026-11-29): 1,814 (62%) call no native
-  the VM lacks, 1,159 (40%) reach none at all; 1,635 (56%) and 1,034
+  tests' own `TandemVm*` left out, 2026-11-29): 1,879 (64%) call no native
+  the VM lacks, 1,202 (41%) reach none at all; 1,814 (62%) and 1,159 (40%)
+  before the items, attitudes, journal and ink; 1,635 (56%) and 1,034
   (35%) before the engine's defaults; 1,621 (55%) and 1,028 with the
   blackboards and the session only; before them, 1,523 and 957. (Counted with the tests' classes, 2,961
   functions: 1,551 (52%) and 969 (33%) then; before the value types and the scene,
