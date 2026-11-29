@@ -1,11 +1,16 @@
-# As a guest: the host's world on ours (its gates' facts, Dogtown and the Watson lockdown as the host's), and on leaving our own save loaded, every fact as before the join
+# As a guest: the host's world on ours (its gates' facts, Dogtown and the Watson lockdown as the host's), and on leaving our own save loaded, every fact as before the join, the session's items as it left them
 # shellcheck shell=bash disable=SC2317,SC2154
 # docs/architecture/story.md, "The host's world"; progression.md, "The trip
 # home". The mock host says the opposite of our own world for three gates'
 # facts; the overlay sets them, our own open world reacts; the host goes:
 # our own save loads (the game's loading screen) and each fact reads as it
 # did before the join. A test game never saves (saves = off): the trip home's
-# save is counted as written. Unattended: every check is read from the log.
+# save is counted as written. In the session our V upgrades a weapon it
+# owned before, gets a handgun upgraded twice with a scope installed and
+# equipped in its second weapon slot, learns a crafting spec, earns
+# XP (level, street cred, a skill), eddies, a perk and an attribute
+# (VRecordTest.reds): back home each reads as the session left it (the
+# record's items, exactly). Unattended: every check is read from the log.
 ensure join host_world=on
 # An entry of our story whose people stand near us waits until they stream out.
 allow_fallback "host entry"
@@ -29,6 +34,36 @@ world_fact now_act2 q101_done
 expect_value "$now_lock" = "$wlock"
 expect_value "$now_dogtown" = "$wdogtown"
 expect_value "$now_act2" = "$wact2"
+# The session's gains: XP, a perk, an attribute, eddies, an upgrade, a modded and equipped new gun, a spec.
+query xp_before vitem xp
+query dev_before vitem dev
+query money_before money
+query earned vitem earn 20000
+query bought vitem buy
+expect_value "$bought" '~' '^[0-9]+$'
+query cash vitem cash 777
+query change vitem change
+expect_value "$change" '~' '^[0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+$'
+read -r old_num old_seed new_num new_seed spec_num <<<"$change"
+expect 'test vitem: the scope installed' 5
+# The requests handled, then the record's 5 s snapshot and its items' state.
+pause 8
+query old_in vitem state "$old_num" "$old_seed"
+query new_in vitem state "$new_num" "$new_seed"
+query spec_in vitem spec "$spec_num"
+query xp_in vitem xp
+query dev_in vitem dev
+query money_in money
+read -r lvl_before sc_before cool_before <<<"$xp_before"
+read -r lvl_in sc_in cool_in <<<"$xp_in"
+expect_changed "$lvl_before" "$lvl_in" up
+expect_changed "$sc_before" "$sc_in" up
+expect_changed "$cool_before" "$cool_in" up
+expect_changed "$money_before" "$money_in" +777
+expect_value "$dev_in" != "$dev_before"
+expect_value "$new_in" '~' 'upgraded 2\.00 .* parts [^ ]+=[^ ]+ .*slot [0-9]+:1$'
+expect_value "$old_in" '~' 'upgraded [1-9]'
+expect_value "$spec_in" = known
 shot hostworld-leave-in
 # The host goes: home by our own save, never a save of the host's world.
 mark
@@ -38,7 +73,20 @@ expect 'home: our V.s record written; loading our own save' 20
 expect 'save: home: loading our own save' 10
 expect 'home: a co-op record of our V waits on disk' 120
 expect 'home: our V.s gains given' 60
+expect 'home: our V.s gains and items are as the session left them' 30
 expect 'home: our V.s co-op gains are given and saved' 60
+query old_back vitem state "$old_num" "$old_seed"
+query new_back vitem state "$new_num" "$new_seed"
+query spec_back vitem spec "$spec_num"
+query xp_back vitem xp
+query dev_back vitem dev
+query money_back money
+expect_value "$xp_back" = "$xp_in"
+expect_value "$dev_back" = "$dev_in"
+expect_value "$money_back" = "$money_in"
+expect_value "$old_back" = "$old_in"
+expect_value "$new_back" = "$new_in"
+expect_value "$spec_back" = known
 world_fact back_lock watson_prolog_lock
 world_fact back_dogtown ep1_side_content
 world_fact back_act2 q101_done

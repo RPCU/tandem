@@ -327,15 +327,30 @@ and `VRecord.reds`:
    step 4 runs at its next load.
 4. **Home**: once the loaded world plays (2 s), if the loaded V is the
    record's baseline (`vrecord::Matches`), its gains are given the game's
-   own way, in order: XP per proficiency (`AddExperience`: level, street
-   cred, every skill, so level-ups give their points), attributes and perks
-   bought (`BuyAttribute`, `BuyNewPerk`),
-   money and items (`TransactionSystem.GiveItem`/`RemoveItem` by the
-   items' own record and seed), the ledger as the session left it; the
-   record is marked applied, then one quick save with the game's "game
-   saved" (a test game, `saves = off`, counts it written, its own save lock
-   blocking nothing). Known limits:
-   `story.md`, "What is not overlaid, and why".
+   own way: XP per proficiency (`AddExperience`: level, street cred, every
+   skill, so level-ups give their points), attributes and perks bought
+   (`BuyAttribute`, `BuyNewPerk`), money, the ledger as the session left
+   it; the record is marked applied. Then **rounds, one a second** (at most
+   5): the V read as it stands (snapshot 3) against the record's V at the
+   session's end, and what differs set again (`vrecord::Restore`,
+   `tests/vrecord_test.cpp`; the glue in `tests/scripts/VRecord.reds`):
+   XP, money, perks and attributes still missing, unspent points (the
+   target's plus what the purchases left still cost, `AddDevelopmentPoints`
+   as a reward adds them), item quantities (`GiveItem` by record and seed,
+   `RemoveItem`), each unique item's own state (the 17 stats the game keeps
+   on it as saved modifiers, loot rolls before the tier and upgrades before
+   the level, each set by `AddSavedModifier` of what it lacks; its parts,
+   `InstallItemPart`/`RemoveItemPart` of the item modification system), the
+   loadout (`EquipRequest`/`UnequipRequest` per slot of the areas a player
+   fills) and the crafting specs (`AddRecipeRequest`). Nothing is taken
+   back but money and items. Once nothing differs, one quick save with the
+   game's "game saved" (a test game, `saves = off`, counts it written, its
+   own save lock blocking nothing); what never takes is the fallback `v
+record failed`, with its count. The V now's unique items' own state is
+   read 24 items a tick in the session (the 5 s snapshot reads quantities
+   only). Known limits: `story.md`, "What is not overlaid, and why"; an
+   Espionage perk bought with points the session got elsewhere (counted
+   as Primary).
 5. **A crash** (either game, any moment): the disk has the join's save
    and the last record (at most 5 s old). The next load of that V runs
    step 4. A record whose baseline is not the loaded V waits (`v record

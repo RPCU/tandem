@@ -1,0 +1,291 @@
+// (test) Items as the trip home must carry them (progression.md, "The trip
+// home"; scenario hostworld-leave), through tools/game.sh cmd test query:
+//
+//   test query vitem change   in the host's world: a weapon our V owned
+//                             before the session upgraded once (the
+//                             crafting system's UpgradeItemRequest); a
+//                             handgun given, upgraded twice, a scope
+//                             installed on it (ItemModificationSystem) and
+//                             equipped in the second weapon slot; a
+//                             crafting spec learnt. Answers "OLD_RECORD
+//                             OLD_SEED NEW_RECORD NEW_SEED SPEC" (the
+//                             requests are handled on the next frames;
+//                             records by number, TDBID.ToNumber);
+//                             none: no weapon of our own to upgrade
+//   test query vitem state NUMBER SEED   that item as the game holds it:
+//                             "quality Q plus P upgraded U level L parts
+//                             SLOT=PART ... slot AREA:INDEX" (2 decimals;
+//                             parts none, slot none); none: not held
+//   test query vitem spec NUMBER   known or unknown
+//   test query vitem xp       our V's total XP: "LEVEL STREETCRED COOL"
+//   test query vitem earn N   N XP of each earned (AddExperience): queued
+//   test query vitem buy      a perk and an attribute point given and
+//                             spent (BuyNewPerk on the first open perk,
+//                             BuyAttribute Strength): the perk's number
+//   test query vitem dev      "perks N attributes M points P A"
+//   test query vitem cash N   N eddies given: given
+//
+// Nothing here is saved (a test game never saves); the trip home loads the
+// test save, so what was done is gone with it unless the record brings it.
+
+public abstract class TandemVRecordTest {
+  // True: the command was one of ours.
+  public static func Command(game: GameInstance, command: String) -> Bool {
+    if !StrBeginsWith(command, "test query vitem ") {
+      return false;
+    }
+    let asked = StrAfterFirst(command, "test query ");
+    let words = StrSplit(asked, " ");
+    let count = ArraySize(words);
+    let player = GetPlayer(game);
+    let value = "none";
+    if IsDefined(player) && count >= 2 {
+      let verb = words[1];
+      if Equals(verb, "change") {
+        value = TandemVRecordTest.Change(game, player);
+      } else if Equals(verb, "state") && count >= 4 {
+        value = TandemVRecordTest.State(game, player, words[2], words[3]);
+      } else if Equals(verb, "spec") && count >= 3 {
+        value = TandemVRecordTest.Spec(game, words[2]);
+      } else if Equals(verb, "xp") {
+        let dev = PlayerDevelopmentSystem.GetInstance(player);
+        value = s"\(dev.GetTotalProfExperience(player, gamedataProficiencyType.Level)) \(dev.GetTotalProfExperience(player, gamedataProficiencyType.StreetCred)) \(dev.GetTotalProfExperience(player, gamedataProficiencyType.CoolSkill))";
+      } else if Equals(verb, "earn") && count >= 3 {
+        value = TandemVRecordTest.Earn(game, player, StringToInt(words[2]));
+      } else if Equals(verb, "buy") {
+        value = TandemVRecordTest.Buy(game, player);
+      } else if Equals(verb, "dev") {
+        value = TandemVRecordTest.Development(player);
+      } else if Equals(verb, "cash") && count >= 3 {
+        GameInstance.GetTransactionSystem(game).GiveItem(player, MarketSystem.Money(), StringToInt(words[2]));
+        value = "given";
+      }
+    }
+    TandemNative.Log(s"test query: \(asked) = \(value)");
+    return true;
+  }
+
+  // N XP of the level, street cred and the Cool skill, the game's own way
+  // (the development system's requests).
+  private static func Earn(game: GameInstance, player: ref<PlayerPuppet>, amount: Int32) -> String {
+    let dev = GameInstance.GetScriptableSystemsContainer(game).Get(n"PlayerDevelopmentSystem");
+    let kinds = [gamedataProficiencyType.Level, gamedataProficiencyType.StreetCred, gamedataProficiencyType.CoolSkill];
+    for kind in kinds {
+      let earn = new AddExperience();
+      earn.Set(player, amount, kind, false);
+      dev.QueueRequest(earn);
+    }
+    return "queued";
+  }
+
+  // A perk point and an attribute point as a reward gives them
+  // (AddDevelopmentPoints), spent at once the way the perk screen does
+  // (BuyNewPerk, BuyAttribute): the first perk open to our V that it has
+  // not bought, and Strength. Answers "PERK" (its gamedataNewPerkType
+  // number; none: no perk open).
+  private static func Buy(game: GameInstance, player: ref<PlayerPuppet>) -> String {
+    let data = PlayerDevelopmentSystem.GetData(player);
+    let dev = GameInstance.GetScriptableSystemsContainer(game).Get(n"PlayerDevelopmentSystem");
+    if !IsDefined(data) || !IsDefined(dev) {
+      return "none";
+    }
+    data.AddDevelopmentPoints(1, gamedataDevelopmentPointType.Primary);
+    data.AddDevelopmentPoints(1, gamedataDevelopmentPointType.Attribute);
+    let attribute = new BuyAttribute();
+    attribute.Set(player, gamedataStatType.Strength);
+    dev.QueueRequest(attribute);
+    let i = 0;
+    let perks = EnumInt(gamedataNewPerkType.Count);
+    while i < perks {
+      let perk = IntEnum<gamedataNewPerkType>(i);
+      if data.IsNewPerkUnlocked(perk) && data.IsNewPerkBought(perk) == 0 {
+        let buy = new BuyNewPerk();
+        buy.Set(player, perk);
+        dev.QueueRequest(buy);
+        return s"\(i)";
+      }
+      i += 1;
+    }
+    return "none";
+  }
+
+  // "perks N attributes M points P A": the perk levels bought, the
+  // attribute points, the unspent perk and attribute points.
+  private static func Development(player: ref<PlayerPuppet>) -> String {
+    let data = PlayerDevelopmentSystem.GetData(player);
+    if !IsDefined(data) {
+      return "none";
+    }
+    let levels = 0;
+    let i = 0;
+    let perks = EnumInt(gamedataNewPerkType.Count);
+    while i < perks {
+      levels += data.IsNewPerkBought(IntEnum<gamedataNewPerkType>(i));
+      i += 1;
+    }
+    let points = 0;
+    let attributes = data.GetAttributes();
+    for attribute in attributes {
+      points += attribute.value;
+    }
+    return s"perks \(levels) attributes \(points) points \(data.GetDevPoints(gamedataDevelopmentPointType.Primary)) \(data.GetDevPoints(gamedataDevelopmentPointType.Attribute))";
+  }
+
+  private static func Change(game: GameInstance, player: ref<PlayerPuppet>) -> String {
+    let transactions = GameInstance.GetTransactionSystem(game);
+    let crafting = CraftingSystem.GetInstance(game);
+    let items: array<wref<gameItemData>>;
+    transactions.GetItemList(player, items);
+    let old = ItemID.None();
+    for item in items {
+      if IsDefined(item) {
+        let id = item.GetID();
+        if RPGManager.IsItemWeapon(id) && Equals(ItemID.GetStructure(id), gamedataItemStructure.Unique) && !RPGManager.IsItemIconic(item) {
+          old = id;
+          break;
+        }
+      }
+    }
+    if !ItemID.IsValid(old) {
+      return "none";
+    }
+    let upgrade = new UpgradeItemRequest();
+    upgrade.owner = player;
+    upgrade.itemID = old;
+    crafting.QueueRequest(upgrade);
+    // The new handgun, a seed of its own.
+    let record = t"Items.Preset_Lexington_Default";
+    let seed = Cast<Uint32>(RandRange(1000, 900000));
+    let gun = ItemID.CreateFromSeedWithOffset(record, seed, 0);
+    transactions.GiveItem(player, gun, 1);
+    let times = 0;
+    while times < 2 {
+      let again = new UpgradeItemRequest();
+      again.owner = player;
+      again.itemID = gun;
+      crafting.QueueRequest(again);
+      times += 1;
+    }
+    // A scope, installed in the first of the gun's slots that takes it.
+    let scope = ItemID.FromTDBID(t"Items.w_att_scope_short_01");
+    transactions.GiveItem(player, scope, 1);
+    let slots: array<TweakDBID>;
+    transactions.GetAvailableSlotsOnItem(player, gun, slots);
+    let installed = false;
+    for slot in slots {
+      if !installed {
+        let fits: array<ItemID>;
+        transactions.GetItemsInstallableInSlot(player, gun, slot, fits);
+        for fit in fits {
+          if !installed && ItemID.GetTDBID(fit) == t"Items.w_att_scope_short_01" {
+            let install = new InstallItemPart();
+            install.Set(player, gun, fit, slot);
+            GameInstance.GetScriptableSystemsContainer(game).Get(n"ItemModificationSystem").QueueRequest(install);
+            installed = true;
+          }
+        }
+      }
+    }
+    let equip = new EquipRequest();
+    equip.owner = player;
+    equip.itemID = gun;
+    equip.slotIndex = 1;
+    equip.addToInventory = false;
+    EquipmentSystem.GetInstance(player).QueueRequest(equip);
+    // A crafting spec our V does not know yet.
+    let spec = TDBID.None();
+    let book = crafting.GetPlayerCraftBook();
+    let candidates = [t"Items.Preset_Unity_Default", t"Items.Preset_Nue_Default", t"Items.Preset_Kenshin_Default", t"Items.Preset_Liberty_Default"];
+    for candidate in candidates {
+      if !TDBID.IsValid(spec) && IsDefined(book) && !book.KnowsRecipe(candidate) {
+        spec = candidate;
+      }
+    }
+    if TDBID.IsValid(spec) {
+      let learn = new AddRecipeRequest();
+      learn.owner = player;
+      learn.amount = 1;
+      learn.recipe = spec;
+      crafting.QueueRequest(learn);
+    }
+    TandemNative.Log(s"test vitem: the scope \(installed ? "installed" : "fitted no slot")");
+    return s"\(TandemVRecordTest.Number(ItemID.GetTDBID(old))) \(ItemID.GetRngSeed(old)) \(TandemVRecordTest.Number(record)) \(seed) \(TDBID.IsValid(spec) ? TandemVRecordTest.Number(spec) : "none")";
+  }
+
+  // A record as the answers give it: its number (TDBID.ToNumber).
+  private static func Number(record: TweakDBID) -> String {
+    return s"\(TDBID.ToNumber(record))";
+  }
+
+  // Our item of that record number and seed.
+  private static func Is(id: ItemID, record: String, seed: String) -> Bool {
+    return Equals(TandemVRecordTest.Number(ItemID.GetTDBID(id)), record) && Equals(s"\(ItemID.GetRngSeed(id))", seed);
+  }
+
+  private static func Spec(game: GameInstance, record: String) -> String {
+    let crafting = CraftingSystem.GetInstance(game);
+    let book = IsDefined(crafting) ? crafting.GetPlayerCraftBook() : null;
+    if IsDefined(book) {
+      let recipes = book.TandemKnownRecipes();
+      for recipe in recipes {
+        if Equals(TandemVRecordTest.Number(recipe), record) {
+          return "known";
+        }
+      }
+    }
+    return "unknown";
+  }
+
+  private static func State(game: GameInstance, player: ref<PlayerPuppet>, record: String, seed: String) -> String {
+    let transactions = GameInstance.GetTransactionSystem(game);
+    let items: array<wref<gameItemData>>;
+    transactions.GetItemList(player, items);
+    let data: wref<gameItemData>;
+    for item in items {
+      if IsDefined(item) && !IsDefined(data) {
+        let id = item.GetID();
+        if TandemVRecordTest.Is(id, record, seed) {
+          data = item;
+        }
+      }
+    }
+    if !IsDefined(data) {
+      return "none";
+    }
+    let value = s"quality \(FloatToStringPrec(data.GetStatValueByType(gamedataStatType.Quality), 2)) plus \(FloatToStringPrec(data.GetStatValueByType(gamedataStatType.IsItemPlus), 2)) upgraded \(FloatToStringPrec(data.GetStatValueByType(gamedataStatType.WasItemUpgraded), 2)) level \(FloatToStringPrec(data.GetStatValueByType(gamedataStatType.ItemLevel), 2)) parts";
+    let slots: array<TweakDBID>;
+    data.GetUsedSlotsOnItem(slots);
+    let parts = 0;
+    for slot in slots {
+      if data.HasPartInSlot(slot) {
+        let part: InnerItemData; // assigned on every path
+        data.GetItemPart(part, slot);
+        let partId = InnerItemData.GetItemID(part);
+        value += s" \(TandemNames.Of(slot))=\(TandemNames.Of(ItemID.GetTDBID(partId)))";
+        parts += 1;
+      }
+    }
+    if parts == 0 {
+      value += " none";
+    }
+    let where = "none";
+    let system = EquipmentSystem.GetInstance(player);
+    let equipment = IsDefined(system) ? system.GetPlayerData(player) : null;
+    if IsDefined(equipment) {
+      let areas = equipment.TandemEquipAreas();
+      for area in areas {
+        let equipSlots = area.equipSlots;
+        let index = 0;
+        let size = ArraySize(equipSlots);
+        while index < size {
+          let id = equipSlots[index].itemID;
+          if ItemID.IsValid(id) && TandemVRecordTest.Is(id, record, seed) {
+            where = s"\(EnumInt(area.areaType)):\(index)";
+          }
+          index += 1;
+        }
+      }
+    }
+    return value + s" slot \(where)";
+  }
+}

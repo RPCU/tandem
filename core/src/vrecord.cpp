@@ -1,11 +1,18 @@
 #include "tandem/vrecord.hpp"
 
+#include <algorithm>
 #include <charconv>
+#include <cmath>
 #include <format>
 
 namespace tandem::vrecord {
 namespace {
-constexpr std::string_view kVersion = "tandem-vrecord 1";
+constexpr std::string_view kVersion = "tandem-vrecord 2";
+// Before the items' own state (its lines are a subset): read the same way.
+constexpr std::string_view kVersion1 = "tandem-vrecord 1";
+
+// Two floats read the same (a stat's value read back after it was set).
+bool Near(float a, float b) { return std::fabs(a - b) <= 1e-3f * std::max(1.0f, std::fabs(b)); }
 
 template <class T> bool Number(std::string_view text, T &out, int base = 10) {
   const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), out, base);
@@ -30,19 +37,37 @@ void WriteSnapshot(std::string &out, std::string_view who, const Snapshot &s) {
     out += std::format("{} perk {} {}\n", who, name, level);
   for (const auto &[name, points] : s.attributes)
     out += std::format("{} attribute {} {}\n", who, name, points);
+  for (const auto &[type, unspent] : s.points)
+    out += std::format("{} point {} {}\n", who, type, unspent);
   for (const auto recipe : s.recipes)
     out += std::format("{} recipe {:x}\n", who, recipe);
   for (const auto &[slot, key] : s.loadout)
     out += std::format("{} slot {} {:x} {:x}\n", who, slot, key.first, key.second);
+  // A float as its shortest text that reads back to the same value.
+  for (const auto &[key, data] : s.data) {
+    out += std::format("{} data {:x} {:x}\n", who, key.first, key.second);
+    for (const auto &[stat, value] : data.stats)
+      out += std::format("{} stat {:x} {:x} {} {}\n", who, key.first, key.second, stat, value);
+    for (const auto &[slot, part] : data.parts)
+      out += std::format("{} part {:x} {:x} {:x} {:x} {:x}\n", who, key.first, key.second, slot,
+                         part.first, part.second);
+  }
+}
+
+bool Key(std::string_view &rest, ItemKey &key) {
+  return Number(Word(rest), key.first, 16) && Number(Word(rest), key.second, 16);
 }
 
 bool ReadSnapshot(std::string_view what, std::string_view rest, Snapshot &s) {
-  if (what == "xp" || what == "perk" || what == "attribute") {
+  if (what == "xp" || what == "perk" || what == "attribute" || what == "point") {
     const auto name = Word(rest);
     std::int32_t n{};
     if (name.empty() || !Number(rest, n))
       return false;
-    (what == "xp" ? s.xp : what == "perk" ? s.perks : s.attributes)[std::string(name)] = n;
+    (what == "xp"      ? s.xp
+     : what == "perk"  ? s.perks
+     : what == "point" ? s.points
+                       : s.attributes)[std::string(name)] = n;
     return true;
   }
   if (what == "money")
@@ -70,6 +95,33 @@ bool ReadSnapshot(std::string_view what, std::string_view rest, Snapshot &s) {
     if (slot.empty() || !Number(Word(rest), record, 16) || !Number(rest, seed, 16))
       return false;
     s.loadout[std::string(slot)] = {record, seed};
+    return true;
+  }
+  if (what == "data") {
+    ItemKey key;
+    if (!Key(rest, key) || !rest.empty())
+      return false;
+    s.data[key];
+    return true;
+  }
+  if (what == "stat") {
+    ItemKey key;
+    std::int32_t stat{};
+    float value{};
+    if (!Key(rest, key) || !Number(Word(rest), stat))
+      return false;
+    const auto [end, error] = std::from_chars(rest.data(), rest.data() + rest.size(), value);
+    if (error != std::errc{} || end != rest.data() + rest.size())
+      return false;
+    s.data[key].stats.emplace_back(stat, value);
+    return true;
+  }
+  if (what == "part") {
+    ItemKey key, part;
+    std::uint64_t slot{};
+    if (!Key(rest, key) || !Number(Word(rest), slot, 16) || !Key(rest, part) || !rest.empty())
+      return false;
+    s.data[key].parts[slot] = part;
     return true;
   }
   return false;
@@ -126,6 +178,110 @@ bool Matches(const Snapshot &loaded, const Snapshot &baseline) {
          loaded.items == baseline.items;
 }
 
+bool Fix::Empty() const { return Size() == 0; }
+
+std::size_t Fix::Size() const {
+  return xp.size() + (money != 0 ? 1 : 0) + perks.size() + attributes.size() + points.size() +
+         items.size() + parts.size() + stats.size() + recipes.size() + loadout.size();
+}
+
+Fix Restore(const Snapshot &target, const Snapshot &actual) {
+  Fix fix;
+  // The development: what the target has more of (never less).
+  const auto more = [](const std::map<std::string, std::int32_t> &want,
+                       const std::map<std::string, std::int32_t> &have, bool delta) {
+    std::map<std::string, std::int32_t> out;
+    for (const auto &[name, n] : want) {
+      const auto it = have.find(name);
+      const auto had = it == have.end() ? 0 : it->second;
+      if (n > had)
+        out[name] = delta ? n - had : n;
+    }
+    return out;
+  };
+  fix.xp = more(target.xp, actual.xp, true);
+  fix.perks = more(target.perks, actual.perks, false);
+  fix.attributes = more(target.attributes, actual.attributes, false);
+  // Points: the target's unspent, plus what the purchases still to make
+  // cost (a perk level a "Primary" point, an attribute point an
+  // "Attribute" one): a level-up's points at home pay for them already
+  // (nothing added), points the session got elsewhere (a reward) do not.
+  auto wanted = target.points;
+  for (const auto &[perk, level] : fix.perks) {
+    const auto it = actual.perks.find(perk);
+    wanted["Primary"] += level - (it == actual.perks.end() ? 0 : it->second);
+  }
+  for (const auto &[attribute, points] : fix.attributes) {
+    const auto it = actual.attributes.find(attribute);
+    wanted["Attribute"] += points - (it == actual.attributes.end() ? 0 : it->second);
+  }
+  fix.points = more(wanted, actual.points, true);
+  fix.money = target.money - actual.money;
+  const auto held = [](const Snapshot &s, const ItemKey &key) {
+    const auto it = s.items.find(key);
+    return it == s.items.end() ? 0 : it->second;
+  };
+  // Parts and stats, on the items the V holds now that the target has (a new
+  // item's come once it is given and read back).
+  std::map<ItemKey, std::int32_t> installs;
+  for (const auto &[key, want] : target.data) {
+    const auto have = actual.data.find(key);
+    if (held(target, key) <= 0 || held(actual, key) <= 0 || have == actual.data.end())
+      continue;
+    std::set<std::uint64_t> slots;
+    for (const auto &[slot, part] : want.parts)
+      slots.insert(slot);
+    for (const auto &[slot, part] : have->second.parts)
+      slots.insert(slot);
+    for (const auto slot : slots) {
+      const auto w = want.parts.find(slot);
+      const auto h = have->second.parts.find(slot);
+      const ItemKey wanted = w == want.parts.end() ? ItemKey{} : w->second;
+      const ItemKey had = h == have->second.parts.end() ? ItemKey{} : h->second;
+      if (wanted == had)
+        continue;
+      fix.parts.push_back({.item = key, .slot = slot, .part = wanted});
+      if (wanted != ItemKey{})
+        ++installs[wanted];
+    }
+    for (const auto &[stat, value] : want.stats) {
+      const auto h =
+          std::ranges::find(have->second.stats, stat, &std::pair<std::int32_t, float>::first);
+      if (h == have->second.stats.end() || !Near(h->second, value))
+        fix.stats.push_back({.item = key, .stat = stat, .value = value});
+    }
+  }
+  // Quantities: the target's, counting the parts the installs take.
+  std::set<ItemKey> keys;
+  for (const auto &[key, n] : target.items)
+    keys.insert(key);
+  for (const auto &[key, n] : actual.items)
+    keys.insert(key);
+  for (const auto &[key, n] : installs)
+    keys.insert(key);
+  for (const auto &key : keys) {
+    const auto it = installs.find(key);
+    const auto delta =
+        held(target, key) - held(actual, key) + (it == installs.end() ? 0 : it->second);
+    if (delta != 0)
+      fix.items[key] = delta;
+  }
+  for (const auto recipe : target.recipes)
+    if (!actual.recipes.contains(recipe))
+      fix.recipes.push_back(recipe);
+  // The loadout: slots emptied first (a slot's item may move to another),
+  // then each slot given its item (one not held yet waits for its give).
+  for (const auto &[slot, key] : actual.loadout)
+    if (!target.loadout.contains(slot))
+      fix.loadout.push_back({.slot = slot, .item = {}});
+  for (const auto &[slot, key] : target.loadout) {
+    const auto it = actual.loadout.find(slot);
+    if (it == actual.loadout.end() || it->second != key)
+      fix.loadout.push_back({.slot = slot, .item = key});
+  }
+  return fix;
+}
+
 std::string Write(const Record &record) {
   std::string out{kVersion};
   out += '\n';
@@ -149,7 +305,7 @@ std::optional<Record> Read(std::string_view text) {
     if (!line.empty() && line.back() == '\r')
       line.remove_suffix(1);
     if (first) {
-      if (line != kVersion)
+      if (line != kVersion && line != kVersion1)
         return std::nullopt;
       first = false;
       continue;

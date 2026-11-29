@@ -36,7 +36,8 @@ bool InRange(std::int32_t index, std::size_t size) {
   return index >= 0 && static_cast<std::size_t>(index) < size;
 }
 
-// 0 the record's baseline, 1 the V now, 2 the V as loaded.
+// 0 the record's baseline, 1 the V now, 2 the V as loaded, 3 the V as it
+// stands on the trip home (each round of the items' restore).
 vrecord::Snapshot *SnapshotOf(std::int32_t which) {
   auto &story = Story::Get();
   switch (which) {
@@ -46,12 +47,36 @@ vrecord::Snapshot *SnapshotOf(std::int32_t which) {
     return &story.VRecord().now;
   case 2:
     return &story.VLoaded();
+  case 3:
+    return &story.VActual();
   default:
     return nullptr;
   }
 }
 
 std::uint64_t IdOf(Red::TweakDBID id) { return id.value; }
+
+// The `index`th entry of a fix's list, or nothing.
+template <class List> const typename List::value_type *At(const List &list, std::int32_t index) {
+  return InRange(index, list.size()) ? &*std::next(list.begin(), index) : nullptr;
+}
+
+// A development list of the fix: 0 XP, 1 perks, 2 attributes, 3 points.
+const std::map<std::string, std::int32_t> *DevList(std::int32_t list) {
+  auto &fix = Story::Get().VFix();
+  switch (list) {
+  case 0:
+    return &fix.xp;
+  case 1:
+    return &fix.perks;
+  case 2:
+    return &fix.attributes;
+  case 3:
+    return &fix.points;
+  default:
+    return nullptr;
+  }
+}
 } // namespace
 
 // The record written by the leave's Home mode before our save is loaded (or
@@ -195,10 +220,46 @@ struct TandemWorldOverlay : Red::IScriptable {
   static bool TripHome() { return Story::Get().HostWorldUsed(); }
 
   // ---- the V's record (tandem/vrecord.hpp) ----
-  // `which`: 0 the baseline, 1 the V now, 2 the V as loaded.
+  // `which`: 0 the baseline, 1 the V now, 2 the V as loaded, 3 the V on
+  // the trip home. The V now keeps its items' own state: it is read a few
+  // items a tick (SnapItemData), never cleared whole.
   static void SnapClear(std::int32_t which) {
-    if (auto *s = SnapshotOf(which))
+    if (auto *s = SnapshotOf(which)) {
+      auto data = which == 1 ? std::move(s->data) : decltype(s->data){};
       *s = {};
+      s->data = std::move(data);
+    }
+  }
+  // A unique item's own state, read again: its stats (in the order to set
+  // them back) and parts follow.
+  static void SnapItemData(std::int32_t which, Red::TweakDBID record, std::uint32_t seed) {
+    if (auto *s = SnapshotOf(which))
+      s->data[{IdOf(record), seed}] = {};
+  }
+  static void SnapItemStat(std::int32_t which, Red::TweakDBID record, std::uint32_t seed,
+                           std::int32_t stat, float value) {
+    if (auto *s = SnapshotOf(which))
+      s->data[{IdOf(record), seed}].stats.emplace_back(stat, value);
+  }
+  static void SnapItemPart(std::int32_t which, Red::TweakDBID record, std::uint32_t seed,
+                           Red::TweakDBID slot, Red::TweakDBID part, std::uint32_t partSeed) {
+    if (auto *s = SnapshotOf(which))
+      s->data[{IdOf(record), seed}].parts[IdOf(slot)] = {IdOf(part), partSeed};
+  }
+  // Unspent development points of a type (gamedataDevelopmentPointType).
+  static void SnapPoints(std::int32_t which, Red::CString type, std::int32_t unspent) {
+    if (auto *s = SnapshotOf(which))
+      s->points[type.c_str()] = unspent;
+  }
+  static void SnapRecipe(std::int32_t which, Red::TweakDBID recipe) {
+    if (auto *s = SnapshotOf(which))
+      s->recipes.insert(IdOf(recipe));
+  }
+  // `slot`: "AREA INDEX" (gamedataEquipmentArea, the slot's index).
+  static void SnapSlot(std::int32_t which, Red::CString slot, Red::TweakDBID record,
+                       std::uint32_t seed) {
+    if (auto *s = SnapshotOf(which))
+      s->loadout[slot.c_str()] = {IdOf(record), seed};
   }
   static void SnapXp(std::int32_t which, Red::CString name, std::int32_t xp) {
     if (auto *s = SnapshotOf(which))
@@ -293,22 +354,116 @@ struct TandemWorldOverlay : Red::IScriptable {
     const auto &xp = Story::Get().VGains().xp;
     return InRange(index, xp.size()) ? std::next(xp.begin(), index)->second : 0;
   }
-  static std::int32_t GainItemCount() {
-    return static_cast<std::int32_t>(Story::Get().VGains().items.size());
+  // ---- the items' restore, round by round (vrecord::Restore) ----
+  // What is left to set: the record's V now against the V as it stands
+  // (snapshot 3, read just before); answers how many steps.
+  static std::int32_t FixTake() {
+    auto &story = Story::Get();
+    story.VFix() = vrecord::Restore(story.VRecord().now, story.VActual());
+    return static_cast<std::int32_t>(story.VFix().Size());
   }
-  static Red::TweakDBID GainItemRecord(std::int32_t index) {
-    const auto &items = Story::Get().VGains().items;
-    return InRange(index, items.size())
-               ? Red::TweakDBID(std::next(items.begin(), index)->first.first)
-               : Red::TweakDBID();
+  // The development's steps: a name and a number each (XP to add, the
+  // level or points to reach, the unspent points to add).
+  static std::int32_t FixCount(std::int32_t list) {
+    const auto *m = DevList(list);
+    return m ? static_cast<std::int32_t>(m->size()) : 0;
   }
-  static std::uint32_t GainItemSeed(std::int32_t index) {
-    const auto &items = Story::Get().VGains().items;
-    return InRange(index, items.size()) ? std::next(items.begin(), index)->first.second : 0u;
+  static Red::CString FixName(std::int32_t list, std::int32_t index) {
+    const auto *m = DevList(list);
+    const auto *e = m ? At(*m, index) : nullptr;
+    return e ? Text(e->first) : Text("");
   }
-  static std::int32_t GainItemQuantity(std::int32_t index) {
-    const auto &items = Story::Get().VGains().items;
-    return InRange(index, items.size()) ? std::next(items.begin(), index)->second : 0;
+  static std::int32_t FixAmount(std::int32_t list, std::int32_t index) {
+    const auto *m = DevList(list);
+    const auto *e = m ? At(*m, index) : nullptr;
+    return e ? e->second : 0;
+  }
+  // + to give, - to take.
+  static std::int32_t FixMoney() {
+    return static_cast<std::int32_t>(
+        std::clamp<std::int64_t>(Story::Get().VFix().money, INT32_MIN, INT32_MAX));
+  }
+  static std::int32_t FixItemCount() {
+    return static_cast<std::int32_t>(Story::Get().VFix().items.size());
+  }
+  static Red::TweakDBID FixItemRecord(std::int32_t index) {
+    const auto *e = At(Story::Get().VFix().items, index);
+    return e ? Red::TweakDBID(e->first.first) : Red::TweakDBID();
+  }
+  static std::uint32_t FixItemSeed(std::int32_t index) {
+    const auto *e = At(Story::Get().VFix().items, index);
+    return e ? e->first.second : 0u;
+  }
+  // + to give, - to take.
+  static std::int32_t FixItemQuantity(std::int32_t index) {
+    const auto *e = At(Story::Get().VFix().items, index);
+    return e ? e->second : 0;
+  }
+  static std::int32_t FixPartCount() {
+    return static_cast<std::int32_t>(Story::Get().VFix().parts.size());
+  }
+  static Red::TweakDBID FixPartItem(std::int32_t index) {
+    const auto *e = At(Story::Get().VFix().parts, index);
+    return e ? Red::TweakDBID(e->item.first) : Red::TweakDBID();
+  }
+  static std::uint32_t FixPartItemSeed(std::int32_t index) {
+    const auto *e = At(Story::Get().VFix().parts, index);
+    return e ? e->item.second : 0u;
+  }
+  static Red::TweakDBID FixPartSlot(std::int32_t index) {
+    const auto *e = At(Story::Get().VFix().parts, index);
+    return e ? Red::TweakDBID(e->slot) : Red::TweakDBID();
+  }
+  // The part to install (none: the slot emptied).
+  static Red::TweakDBID FixPartRecord(std::int32_t index) {
+    const auto *e = At(Story::Get().VFix().parts, index);
+    return e ? Red::TweakDBID(e->part.first) : Red::TweakDBID();
+  }
+  static std::uint32_t FixPartSeed(std::int32_t index) {
+    const auto *e = At(Story::Get().VFix().parts, index);
+    return e ? e->part.second : 0u;
+  }
+  static std::int32_t FixStatCount() {
+    return static_cast<std::int32_t>(Story::Get().VFix().stats.size());
+  }
+  static Red::TweakDBID FixStatItem(std::int32_t index) {
+    const auto *e = At(Story::Get().VFix().stats, index);
+    return e ? Red::TweakDBID(e->item.first) : Red::TweakDBID();
+  }
+  static std::uint32_t FixStatItemSeed(std::int32_t index) {
+    const auto *e = At(Story::Get().VFix().stats, index);
+    return e ? e->item.second : 0u;
+  }
+  static std::int32_t FixStatType(std::int32_t index) {
+    const auto *e = At(Story::Get().VFix().stats, index);
+    return e ? e->stat : -1;
+  }
+  static float FixStatValue(std::int32_t index) {
+    const auto *e = At(Story::Get().VFix().stats, index);
+    return e ? e->value : 0.0f;
+  }
+  static std::int32_t FixRecipeCount() {
+    return static_cast<std::int32_t>(Story::Get().VFix().recipes.size());
+  }
+  static Red::TweakDBID FixRecipe(std::int32_t index) {
+    const auto *e = At(Story::Get().VFix().recipes, index);
+    return e ? Red::TweakDBID(*e) : Red::TweakDBID();
+  }
+  static std::int32_t FixSlotCount() {
+    return static_cast<std::int32_t>(Story::Get().VFix().loadout.size());
+  }
+  static Red::CString FixSlotName(std::int32_t index) {
+    const auto *e = At(Story::Get().VFix().loadout, index);
+    return e ? Text(e->slot) : Text("");
+  }
+  // The item to equip there (none: the slot emptied).
+  static Red::TweakDBID FixSlotRecord(std::int32_t index) {
+    const auto *e = At(Story::Get().VFix().loadout, index);
+    return e ? Red::TweakDBID(e->item.first) : Red::TweakDBID();
+  }
+  static std::uint32_t FixSlotSeed(std::int32_t index) {
+    const auto *e = At(Story::Get().VFix().loadout, index);
+    return e ? e->item.second : 0u;
   }
   static std::int32_t GainPerkCount() {
     return static_cast<std::int32_t>(Story::Get().VGains().perks.size());
@@ -389,6 +544,12 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWorldOverlay, "TandemWorldOverlay", {
   RTTI_METHOD(SnapXp);
   RTTI_METHOD(SnapMoney);
   RTTI_METHOD(SnapItem);
+  RTTI_METHOD(SnapItemData);
+  RTTI_METHOD(SnapItemStat);
+  RTTI_METHOD(SnapItemPart);
+  RTTI_METHOD(SnapPoints);
+  RTTI_METHOD(SnapRecipe);
+  RTTI_METHOD(SnapSlot);
   RTTI_METHOD(SnapPerk);
   RTTI_METHOD(SnapAttribute);
   RTTI_METHOD(RecordBegin);
@@ -406,10 +567,32 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWorldOverlay, "TandemWorldOverlay", {
   RTTI_METHOD(GainXpCount);
   RTTI_METHOD(GainXpName);
   RTTI_METHOD(GainXpAmount);
-  RTTI_METHOD(GainItemCount);
-  RTTI_METHOD(GainItemRecord);
-  RTTI_METHOD(GainItemSeed);
-  RTTI_METHOD(GainItemQuantity);
+  RTTI_METHOD(FixTake);
+  RTTI_METHOD(FixCount);
+  RTTI_METHOD(FixName);
+  RTTI_METHOD(FixAmount);
+  RTTI_METHOD(FixMoney);
+  RTTI_METHOD(FixItemCount);
+  RTTI_METHOD(FixItemRecord);
+  RTTI_METHOD(FixItemSeed);
+  RTTI_METHOD(FixItemQuantity);
+  RTTI_METHOD(FixPartCount);
+  RTTI_METHOD(FixPartItem);
+  RTTI_METHOD(FixPartItemSeed);
+  RTTI_METHOD(FixPartSlot);
+  RTTI_METHOD(FixPartRecord);
+  RTTI_METHOD(FixPartSeed);
+  RTTI_METHOD(FixStatCount);
+  RTTI_METHOD(FixStatItem);
+  RTTI_METHOD(FixStatItemSeed);
+  RTTI_METHOD(FixStatType);
+  RTTI_METHOD(FixStatValue);
+  RTTI_METHOD(FixRecipeCount);
+  RTTI_METHOD(FixRecipe);
+  RTTI_METHOD(FixSlotCount);
+  RTTI_METHOD(FixSlotName);
+  RTTI_METHOD(FixSlotRecord);
+  RTTI_METHOD(FixSlotSeed);
   RTTI_METHOD(GainPerkCount);
   RTTI_METHOD(GainPerkName);
   RTTI_METHOD(GainPerkLevel);
