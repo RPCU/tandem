@@ -1487,14 +1487,11 @@ void Endpoint::SetHostCard(const proto::HostCard &card) {
 }
 
 void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<SessionEvent> &out) {
-  // The host's card: kept (campaigns.hpp: the recent host's ID).
-  if (const auto *card = std::get_if<proto::HostCard>(&message)) {
-    m_hostCard = *card;
-    return;
-  }
   // A session recording keeps what the host said in full: compact forms are
-  // tapped once decoded (PoseState, NpcStates).
-  if (m_receivedTap && !std::holds_alternative<proto::PoseFrame>(message) &&
+  // tapped once decoded (PoseState, NpcStates). Not the host's card: an ID
+  // on the relay, not the session.
+  if (m_receivedTap && !std::holds_alternative<proto::HostCard>(message) &&
+      !std::holds_alternative<proto::PoseFrame>(message) &&
       !std::holds_alternative<proto::ActorFrame>(message) &&
       !std::holds_alternative<proto::NpcMotion>(message) &&
       !std::holds_alternative<proto::NpcStates>(message) &&
@@ -1518,6 +1515,12 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
   }
   if (m_wireTap)
     m_wireTap(Wire::In, m_host, message);
+  // The host's card: kept (campaigns.hpp: the recent host's ID). After the
+  // wire tap, as every message (the referee checks it: one ID a session).
+  if (const auto *card = std::get_if<proto::HostCard>(&message)) {
+    m_hostCard = *card;
+    return;
+  }
   if (proto::IsStory(message)) {
     // Only the host speaks for the story; our own relayed states are ours.
     if (const auto *state = std::get_if<proto::StoryState>(&message);

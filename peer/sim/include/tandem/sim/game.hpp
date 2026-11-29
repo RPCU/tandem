@@ -71,6 +71,9 @@ public:
   std::vector<std::string> Findings() const { return m_findings; } // violations, the first 50
   const SimV &V() const { return m_v; }
   const HostWorld *World() const { return m_world.get(); }
+  const Scene &Seen() const { return m_scene; }
+  // Host: the card it says (none: it hosts on no relay).
+  std::optional<proto::HostCard> Card() const { return m_card; }
   const Endpoint *Wire() const { return m_endpoint.get(); }
   std::uint32_t Sessions() const { return m_sessions; }
   std::string Summary() const;
@@ -80,6 +83,7 @@ private:
   void Drop(bool goodbye, const std::string &reason, std::uint64_t nowUs);
   void Route(Outbox &out, std::uint64_t nowUs);
   void OnEvent(const SessionEvent &event, std::uint64_t nowUs, Outbox &out);
+  void Applied(const SessionEvent &event, std::uint64_t nowUs);
   void Check(std::uint64_t nowUs);
   void Flag(const std::string &what, std::uint64_t nowUs);
   void Say(const std::string &line) const {
@@ -113,6 +117,15 @@ private:
   std::uint64_t m_rejoinAtUs{}, m_leaveAtUs{}, m_nextCheckUs{};
   Goal m_shownGoal{Goal::Count};
   bool m_stopped{};
+  std::optional<proto::HostCard> m_card;
+  // The last of each state the endpoint reported (Applied).
+  struct AppliedState {
+    std::map<proto::NpcId, proto::BossState> bosses;
+    std::map<proto::PlayerId, proto::OwnCar> cars;
+    std::map<proto::PlayerId, proto::Activity> activities;
+    std::optional<std::vector<std::uint32_t>> openWorld;
+    std::map<std::pair<std::uint64_t, std::uint8_t>, proto::PropRest> rests;
+  } m_applied;
 };
 
 // A simulated host and a simulated guest in one process, over loopback.

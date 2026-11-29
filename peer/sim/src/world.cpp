@@ -27,6 +27,16 @@ const std::uint64_t kBlind = TweakDBID("BaseStatusEffect.Blind");
 const std::uint64_t kStun = TweakDBID("BaseStatusEffect.Stun");
 const std::uint64_t kEmp = TweakDBID("BaseStatusEffect.EMP");
 const std::uint64_t kUnconscious = TweakDBID("BaseStatusEffect.Unconscious");
+// A boss's effects its scripts read (Oda's: bosses.md, the catalogue).
+const std::uint64_t kMasked = TweakDBID("Oda.Masked");
+const std::uint64_t kPhases[] = {TweakDBID("Oda.Phase1"), TweakDBID("Oda.Phase2"),
+                                 TweakDBID("Oda.Phase3")};
+const std::uint64_t kEmergency = TweakDBID("Oda.Emergency");
+// Its behaviour's AI events for its own components (OdaComponent.OnAIEvent).
+const std::uint64_t kBladesOn = CName("BladesOn"), kBladesOff = CName("BladesOff");
+// Where its scripted kill sends its target (CerberusRangedKillTask.Activate).
+constexpr p::Vec3 kKillPlace{-2174.81f, -2376.33f, -192.68f};
+constexpr std::uint64_t kBossSayUs = 2'000'000; // bosses::kSayEvery
 
 constexpr const char *kWeather[] = {
     "24h_weather_sunny",        "24h_weather_light_clouds", "24h_weather_cloudy",
@@ -57,6 +67,16 @@ std::vector<NpcSpec> HostWorld::DefaultCast() {
       {NpcKind::Netrunner, ranged, gun, 80.f, 60.f, ""},
       {NpcKind::Civilian, melee, "", 60.f, 40.f, ""},
   };
+}
+
+NpcSpec HostWorld::Boss() {
+  return {NpcKind::Melee,
+          "Character.main_boss_oda",
+          "Items.Preset_Katana_Default",
+          220.f,
+          200.f,
+          "",
+          true};
 }
 
 HostWorld::HostWorld(Config config, Random random, Coverage *coverage)
@@ -116,6 +136,15 @@ HostWorld::HostWorld(Config config, Random random, Coverage *coverage)
                                 "npc.quest-item",
                                 "npc.wave",
                                 "npc.shot-hit-reported",
+                                "npc.boss",
+                                "npc.boss-phase",
+                                "npc.boss-spot",
+                                "npc.boss-unmasked",
+                                "npc.boss-ai",
+                                "npc.scripted-kill",
+                                "npc.voice",
+                                "npc.voice-trigger",
+                                "world.open-world-done",
                                 "world.time",
                                 "world.weather",
                                 "world.paused",
@@ -146,15 +175,19 @@ void HostWorld::Fill(Scene &scene) const {
                              .body = npc.body,
                              .dead = npc.mode == NpcMode::Dead,
                              .holder = npc.holder,
-                             .detected = npc.detected};
+                             .detected = npc.detected,
+                             .boss = npc.spec.boss};
 }
 
-void HostWorld::Spawn(std::uint64_t nowUs, const p::Vec3 &anchor, Outbox &out, bool fighter) {
+void HostWorld::Spawn(std::uint64_t nowUs, const p::Vec3 &anchor, Outbox &out, bool fighter,
+                      bool boss) {
   SimNpc npc;
   npc.id = m_nextNpc++;
   npc.spec = m_config.cast[(npc.id - 1) % m_config.cast.size()];
   if (fighter && npc.spec.kind == NpcKind::Civilian)
     npc.spec = m_config.cast.front();
+  if (boss)
+    npc.spec = Boss();
   const float angle = m_random.Between(0.f, 2.f * kPi);
   const float range = m_config.ring * m_random.Between(0.7f, 1.3f);
   npc.position = anchor + p::Vec3{std::cos(angle) * range, std::sin(angle) * range, 0.f};
@@ -171,8 +204,71 @@ void HostWorld::Spawn(std::uint64_t nowUs, const p::Vec3 &anchor, Outbox &out, b
                              .position = npc.position,
                              .yaw = npc.yaw}});
   out.push_back({p::NpcHealth{.npc = npc.id, .health = 1.f}});
+  if (npc.spec.boss) {
+    // Its component's attach-time effects: masked, phase 1; two weak spots.
+    npc.bossEffects = {kMasked, kPhases[0]};
+    npc.spots = {100, 100};
+    npc.phase = 1;
+    SayBoss(npc, nowUs, out);
+    Hit("npc.boss");
+  }
   m_npcs[npc.id] = std::move(npc);
   Hit("npc.spawn");
+}
+
+void HostWorld::SayBoss(SimNpc &npc, std::uint64_t nowUs, Outbox &out) {
+  auto effects = npc.bossEffects;
+  std::ranges::sort(effects);
+  effects.erase(std::unique(effects.begin(), effects.end()), effects.end());
+  npc.bossSaidUs = nowUs;
+  out.push_back({p::BossState{
+      .npc = npc.id,
+      .health = npc.spec.health > 0.f ? std::clamp(npc.health / npc.spec.health, 0.f, 1.f) : 0.f,
+      .effects = std::move(effects),
+      .spots = npc.spots}});
+}
+
+void HostWorld::Phase(SimNpc &npc, std::uint64_t nowUs, Outbox &out) {
+  const float share = npc.health / npc.spec.health;
+  const int phase = share < 0.35f ? 3 : share < 0.7f ? 2 : 1;
+  if (phase == npc.phase)
+    return;
+  npc.phase = phase;
+  std::erase_if(npc.bossEffects, [](std::uint64_t effect) {
+    return std::ranges::find(kPhases, effect) != std::end(kPhases);
+  });
+  npc.bossEffects.push_back(kPhases[phase - 1]);
+  if (phase == 3 && std::ranges::find(npc.bossEffects, kEmergency) == npc.bossEffects.end())
+    npc.bossEffects.push_back(kEmergency);
+  SayBoss(npc, nowUs, out);
+  Hit("npc.boss-phase");
+  // At its last phase, its scripted kill takes the V it fights, when that
+  // V is a guest's (our own V's is our game's: never a message).
+  if (phase == 3 && !npc.scriptedKill && npc.target != p::kNoPlayer && npc.target != m_self) {
+    npc.scriptedKill = true;
+    out.push_back({p::ScriptedKill{.player = npc.target, .npc = npc.id, .position = kKillPlace}});
+    Hit("npc.scripted-kill");
+  }
+}
+
+void HostWorld::Voice(SimNpc &npc, const char *context, bool trigger, std::uint64_t nowUs,
+                      Outbox &out) {
+  if (nowUs < npc.nextVoiceUs)
+    return;
+  npc.nextVoiceUs = nowUs + 400'000;
+  p::NpcVoice voice{.npc = npc.id,
+                    .context = CName(context),
+                    .delayMs = static_cast<std::uint16_t>(m_random.Index(400))};
+  if (trigger) {
+    // The variation the audio system picked, and the VO context it overrides.
+    constexpr std::uint8_t contexts[] = {0, 1, 2, 3, p::kVoContextDefault};
+    voice.flags = p::kVoiceTrigger;
+    voice.variations = static_cast<std::uint16_t>(2 + m_random.Index(5));
+    voice.variation = static_cast<std::uint16_t>(m_random.Index(voice.variations));
+    voice.voContext = contexts[m_random.Index(std::size(contexts))];
+  }
+  out.push_back({voice});
+  Hit(trigger ? "npc.voice-trigger" : "npc.voice");
 }
 
 void HostWorld::Remove(SimNpc &npc, std::uint8_t reason, Outbox &out) {
@@ -259,6 +355,8 @@ void HostWorld::Tick(std::uint64_t nowUs, const Scene &scene, const SeenPlayer &
     m_startUs = m_lastUs = nowUs;
     out.push_back({p::Difficulty{m_config.difficulty}});
     Hit("world.difficulty");
+    // Our world's open-world activities: the first word, empty too.
+    out.push_back({p::OpenWorldDone{}});
   }
   const float dt = std::min(static_cast<float>(nowUs - m_lastUs) / 1e6f, 0.5f);
   m_lastUs = nowUs;
@@ -283,16 +381,30 @@ void HostWorld::Tick(std::uint64_t nowUs, const Scene &scene, const SeenPlayer &
   if (fighters) {
     m_waveAtUs = 0;
   } else if (anyone) {
-    if (m_waveAtUs == 0)
+    if (m_waveAtUs == 0) {
+      // The last fighter fell: the gang's hideout here is done (an NCPD
+      // scanner activity: the whole set to the guests).
+      if (m_everSpawned && m_fought) {
+        m_done.insert(static_cast<std::uint32_t>(
+            CName(std::format("ncpd_hustle_{}", m_done.size() + 1)) | 1u));
+        out.push_back({p::OpenWorldDone{.markers = {m_done.begin(), m_done.end()}}});
+        Hit("world.open-world-done");
+      }
       m_waveAtUs = nowUs + (m_everSpawned ? m_config.waveUs : 0);
+    }
+    m_fought = false;
     if (nowUs >= m_waveAtUs) {
       if (m_everSpawned)
         Hit("npc.wave");
       m_everSpawned = true;
       m_waveAtUs = 0;
-      Spawn(nowUs, anchor, out, true);
+      ++m_waves;
+      const bool boss = m_random.Chance(m_config.bossShare);
+      Spawn(nowUs, anchor, out, true, false);
+      if (boss)
+        Spawn(nowUs, anchor, out, true, true);
       for (auto count = Alive(); count < m_config.npcs; ++count)
-        Spawn(nowUs, anchor, out, false);
+        Spawn(nowUs, anchor, out, false, false);
     }
   }
 
@@ -390,6 +502,8 @@ void HostWorld::Tick(std::uint64_t nowUs, const Scene &scene, const SeenPlayer &
     for (auto &[id, npc] : m_npcs) {
       if (!npc.Alive())
         continue;
+      if (npc.spec.boss && nowUs - npc.bossSaidUs >= kBossSayUs)
+        SayBoss(npc, nowUs, out);
       if (states.npcs.size() < p::kMaxNpcsPerState)
         states.npcs.push_back(
             {.npc = id, .position = npc.position, .yaw = npc.yaw, .detected = npc.detected});
@@ -449,6 +563,8 @@ void HostWorld::Animate(SimNpc &npc, p::NpcAnims &changed) {
     anim.weapon = TweakDBID(npc.spec.weapon);
     anim.target = npc.target;
   }
+  anim.aiEvent = npc.aiEvent;
+  anim.aiSeq = npc.aiSeq;
   if (anim == npc.anim)
     return;
   npc.anim = anim;
@@ -466,10 +582,12 @@ void HostWorld::Detect(SimNpc &npc, p::PlayerId player, std::uint64_t nowUs, Out
   if (npc.spec.kind == NpcKind::Civilian) {
     npc.mode = NpcMode::Flee;
     npc.modeUntilUs = nowUs + 10'000'000;
+    Voice(npc, "fear_run", false, nowUs, out);
     Hit("npc.flee");
     return;
   }
   if (!Fights(npc) && npc.mode != NpcMode::Staggered && npc.mode != NpcMode::Held) {
+    Voice(npc, "vo_combat_start", true, nowUs, out);
     npc.mode = NpcMode::Combat;
     npc.nextShotUs = nowUs + 600'000;
     npc.nextCoverUs = nowUs + static_cast<std::uint64_t>(m_random.Between(4.f, 8.f) * 1e6f);
@@ -682,6 +800,19 @@ void HostWorld::Think(SimNpc &npc, float dt, std::uint64_t nowUs, const Scene &s
       npc.modeUntilUs = nowUs + 5'000'000;
       break;
     }
+    m_fought = true;
+    // A boss's behaviour tells its own components (its blades): each
+    // event counted, its proxies play it once per count.
+    if (npc.spec.boss && nowUs >= npc.nextAiUs) {
+      if (npc.nextAiUs != 0) {
+        npc.aiEvent = npc.aiEvent == kBladesOn ? kBladesOff : kBladesOn;
+        npc.aiSeq = npc.aiSeq == 255 ? 1 : static_cast<std::uint8_t>(npc.aiSeq + 1);
+        Hit("npc.boss-ai");
+      }
+      npc.nextAiUs = nowUs + static_cast<std::uint64_t>(m_random.Between(2.f, 5.f) * 1e6f);
+    }
+    if (m_random.Chance(0.003))
+      Voice(npc, "vo_combat_taunt", true, nowUs, out);
     const float distance = Distance(npc.position, target->position);
     npc.yaw = YawTo(npc.position, target->position);
     const auto wait = [&](float low, float high) {
@@ -746,6 +877,22 @@ void HostWorld::OnStrike(const p::NpcStrike &strike, std::uint64_t nowUs, Outbox
   }
   npc->health -= combat::StrikeLoss(strike, npc->health, npc->spec.health, false);
   Hit("npc.hit");
+  if (npc->spec.boss && npc->Alive()) {
+    // A shot on a weak spot drains it (its own pool: not scaled); a broken
+    // mask is its scripts' cue (Oda.Masked off).
+    if ((strike.flags & p::kStrikeWeakSpot) && !npc->spots.empty()) {
+      auto &spot = npc->spots[m_random.Index(npc->spots.size())];
+      if (spot > 0) {
+        spot = static_cast<std::uint8_t>(std::max(0.f, spot - strike.damage * 1.5f));
+        Hit("npc.boss-spot");
+        if (spot == 0 && std::erase(npc->bossEffects, kMasked) > 0)
+          Hit("npc.boss-unmasked");
+        SayBoss(*npc, nowUs, out);
+      }
+    }
+    if (npc->health > 0.f)
+      Phase(*npc, nowUs, out);
+  }
   if (strike.poise > 0.f && npc->Alive()) {
     npc->poise = std::max(npc->poise - strike.poise, 0.f);
     npc->poiseBackUs = nowUs + kPoiseBackUs;
@@ -992,7 +1139,7 @@ void HostWorld::OnPlayerLeft(p::PlayerId player, std::uint64_t nowUs, Outbox &ou
 
 bool HostWorld::Give(p::NpcId id, p::PlayerId to, p::NpcHandoverState &state) {
   const auto *npc = Find(id);
-  if (!npc || !npc->Alive() || npc->holder != p::kNoPlayer)
+  if (!npc || !npc->Alive() || npc->holder != p::kNoPlayer || npc->spec.boss)
     return false;
   state = {.npc = id,
            .to = to,

@@ -11,6 +11,8 @@
 #include <cstdint>
 #include <map>
 #include <optional>
+#include <set>
+#include <utility>
 #include <vector>
 
 namespace tandem::sim {
@@ -40,9 +42,17 @@ struct SeenPlayer {
   proto::TransitKind transit{};
   std::uint8_t tier{1}, story{}; // StoryState
   std::optional<proto::VehicleState> car;
+  // Its summoned car out in the world (OwnCar), what it is busy with
+  // (Activity: a remote view among others).
+  std::optional<proto::OwnCar> ownCar;
+  proto::Activity activity;
   // Fit to be seen, fought or stood beside: in the city, in its body.
   bool Present() const { return heard && place == proto::Place::City; }
   bool Driving() const { return seat.vehicle != 0 && (seat.owner == id || seat.owner == 0); }
+  // It drives its own car remotely (Seat's slot tandemRemote): its body on foot.
+  bool RemoteDriving() const;
+  // In a car's seat, its body with it (not a remote drive).
+  bool Seated() const { return seat.vehicle != 0 && !RemoteDriving(); }
 };
 
 struct SeenNpc {
@@ -56,6 +66,11 @@ struct SeenNpc {
   bool dead{};
   proto::PlayerId holder{};
   std::uint8_t detected{}; // bit (player - 1)
+  // A boss (BossState heard), and the AI events its behaviour sent its
+  // components (NpcAnim aiSeq): the last count, how many played here.
+  bool boss{};
+  std::uint8_t aiSeq{};
+  std::uint32_t aiPlayed{};
 };
 
 struct Scene {
@@ -65,6 +80,13 @@ struct Scene {
   std::map<proto::WorldItemId, proto::WorldItem> items; // lying in the world
   std::optional<proto::PhoneCall> call;                 // the host's, while it is up
   std::optional<proto::ChoiceHub> hub;                  // open now
+  // The host's open-world activities done (OpenWorldDone; a guest's, heard).
+  std::optional<std::set<std::uint32_t>> openWorld;
+  // Turrets in another player's hands (TurretHands by place): its key, the
+  // player, when last heard.
+  std::map<std::uint64_t, std::pair<proto::PlayerId, std::uint64_t>> turrets;
+  // Our game runs the area round our V (Endpoint::OwnsArea): its props are ours.
+  bool ownsArea{true};
 
   // Takes what an endpoint reported. A guest keeps the host's NPCs from it;
   // a host's NPCs are its world's (HostWorld::Fill).
