@@ -348,8 +348,11 @@ sim:fuzz K=50`): K pairs of simulated games in one process over loopback,
   (`PairCheck`, `game.cpp`): each player's summoned car as the other
   endpoint keeps it, every boss state the guest is shown, the props'
   rests (their digest), the open-world set the guest's game heard, the
-  host's card; a difference longer than its grace (8 s at pace 1, less
-  faster, from 4 s; again after every rejoin) is a failed check.
+  host's card, and what each endpoint keeps of the other (the golden
+  traces' pair check has the endpoints' part: `sim::EndpointRecords`,
+  `golden.cpp`, recordings.md); a difference longer than its grace (8 s at pace 1,
+  less faster, from 4 s; again after every rejoin) is a failed check.
+  `--trace-dir DIR`: each endpoint's golden trace (`seed-N/host.ttrace`…).
 - `task sim:fuzz:asan K=N` (`-- --seconds S`): the same seeds from a
   `tandem-peer` built with AddressSanitizer in `build/asan`.
 - `task test` runs pairs headless (`tests/sim_test.cpp`: companion and

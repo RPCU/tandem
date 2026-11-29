@@ -25,7 +25,9 @@
 #include "tandem/hosts.hpp"
 #include "tandem/net_traffic.hpp"
 #include "tandem/play.hpp"
+#include "tandem/recorder.hpp"
 #include "tandem/report.hpp"
+#include "tandem/trace.hpp"
 #include "tandem/traffic.hpp"
 
 #include <chrono>
@@ -342,8 +344,6 @@ struct NetThread::Impl {
     std::unique_ptr<Endpoint> endpoint;
     if (config.role == Config::Role::Host) {
       endpoint = Endpoint::Host(identity, config.port, error, {}, relay);
-      if (endpoint && relay && hostKey)
-        endpoint->SetHostCard({.id = net::HostIdOf(*hostKey)});
     } else if (byCode && !relay)
       error = "a join code needs a relay (relay = host:port in tandem.ini)";
     else
@@ -353,6 +353,30 @@ struct NetThread::Impl {
       runtime.PushEvent({ScriptEvent::Kind::SessionEnded, 0, error, {}});
       return error;
     }
+    // Golden traces (tandem.ini golden = on, docs/architecture/recordings.md):
+    // everything this session's endpoint hears, says and decides, from its
+    // first call on; tools/scenario.sh fetches them. Gone before the endpoint.
+    std::unique_ptr<trace::Recorder> golden;
+    if (config.golden) {
+      const auto path =
+          config.commandFile.parent_path() / "recordings" / "golden" /
+          std::format("{}-{}.ttrace",
+                      record::SegmentName(std::chrono::duration_cast<std::chrono::seconds>(
+                                              std::chrono::system_clock::now().time_since_epoch())
+                                              .count()),
+                      NameOf(config.role));
+      golden = std::make_unique<trace::Recorder>(
+          *endpoint, trace::Recorder::Options{
+                         .path = path, .note = "game " + runtime.installation.install.build});
+      if (golden->Failed()) {
+        log::Warn("golden: {}", golden->Error());
+        golden.reset();
+      } else {
+        log::Info("golden: tracing this session to {}", path.string());
+      }
+    }
+    if (config.role == Config::Role::Host && relay && hostKey)
+      endpoint->SetHostCard({.id = net::HostIdOf(*hostKey)});
     Publish(config.role == Config::Role::Host ? SessionStatus::State::InSession
                                               : SessionStatus::State::Connecting,
             {}, endpoint.get());
@@ -1755,6 +1779,11 @@ struct NetThread::Impl {
     if (!refusal.empty())
       runtime.NoteDifference(refusal);
     endpoint->Leave(stop.stop_requested() ? "left the session" : "the game closed");
+    if (golden) {
+      log::Info("golden: {} entries, {} KB{}", golden->Entries(), golden->Bytes() >> 10,
+                golden->Full() || golden->Failed() ? " (" + golden->Error() + ")" : "");
+      golden.reset();
+    }
     // Stopped (the co-op menu's Leave, another choice, the game left): the
     // story side ends its session too (a guest gets its own story back).
     if (stop.stop_requested() && !ended) {

@@ -930,13 +930,14 @@ tangled with its reads and writes), 9% in thin adapters. The heaviest:
    `EndsSession`; `Degraded.reds` 21 to 17). Props
    had none left worth a native: their one rule, who simulates, was
    already core's (`TandemArea.Owns`).
-2. **Golden traces** (next): short excerpts of real sessions' wires
-   (`.tsession`, `.tplay`, the recorder's) kept in `tests/data` and
-   replayed through an `Endpoint` and the referee in the doctests, so a
-   change that alters what a real session hears is caught; and each core
-   rule's calls in a real session logged by its native at `debug` (inputs,
-   answer) and replayed against core. Both need recordings from the game
-   machine.
+2. **Golden traces** (recordings.md, "Golden traces"): each endpoint of a
+   session recorded whole (what it heard, was asked, sent, reported) and
+   replayed through today's core, the referee and the pair checks, sent
+   message by sent message (`tests/trace_test.cpp`, `tandem-peer
+trace-replay`): a change to core that alters what a recorded session
+   does is a diff, with no game. `tests/data/traces/`: simulated sessions
+   now, the in-game scenarios' as they are collected; their engine side
+   re-runs our scripts (Replay-proven, below).
 3. **Running the scripts outside the game** (`task scripts:test`, below):
    works. It tests the glue a rule leaves in the script: what it reads
    and passes to the rule, what it does with the answer.

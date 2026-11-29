@@ -23,6 +23,8 @@ bool Finite(const proto::Quat &q) {
 } // namespace
 
 bool Endpoint::SendPropStates(proto::PropStates states) {
+  if (m_tracer)
+    m_tracer->Call(proto::Message(states));
   if (!IsJoined() || m_ended || !proto::Fits(states))
     return false;
   std::erase_if(states.props, [](const proto::PropEntry &prop) { return !Finite(prop.position); });
@@ -50,6 +52,8 @@ bool Endpoint::SendPropStates(proto::PropStates states) {
 }
 
 bool Endpoint::SendPropRest(proto::PropRest rest) {
+  if (m_tracer)
+    m_tracer->Call(proto::Message(rest));
   if (!IsJoined() || m_ended || rest.entity == 0 || !Finite(rest.position) ||
       !Finite(rest.orientation))
     return false;
@@ -73,6 +77,8 @@ bool Endpoint::SendPropRest(proto::PropRest rest) {
 }
 
 void Endpoint::SendPropPush(proto::PropPush push) {
+  if (m_tracer)
+    m_tracer->Call(proto::Message(push));
   if (!IsJoined() || m_ended || push.entity == 0 || !Finite(push.position) ||
       !Finite(push.velocity))
     return;

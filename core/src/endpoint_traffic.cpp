@@ -253,6 +253,8 @@ void Endpoint::TakeTraffic(proto::PlayerId player, proto::TrafficId id,
 }
 
 void Endpoint::GiveTraffic(proto::TrafficHandoverState state) {
+  if (m_tracer)
+    m_tracer->Invoke("GiveTraffic", {TraceMessage(state)});
   if (!IsJoined() || m_ended || !OwnsTraffic(state.id) || state.to == m_you)
     return;
   state.from = m_you;
@@ -271,6 +273,8 @@ void Endpoint::GiveTraffic(proto::TrafficHandoverState state) {
 }
 
 void Endpoint::AnswerTraffic(proto::TrafficId id, bool accepted) {
+  if (m_tracer)
+    m_tracer->Invoke("AnswerTraffic", {TraceNumber(id), TraceNumber(accepted)});
   if (!IsJoined() || m_ended)
     return;
   const proto::TrafficHandoverDone done{.id = id, .accepted = accepted};

@@ -147,8 +147,10 @@
 #include "tandem/scene.hpp"
 #include "tandem/shaping.hpp"
 #include "tandem/sim/game.hpp"
+#include "tandem/sim/golden.hpp"
 #include "tandem/sim/looks.hpp"
 #include "tandem/sim/referee.hpp"
+#include "tandem/trace.hpp"
 #include "tandem/traffic.hpp"
 #include "tandem/vehicle_combat.hpp"
 
@@ -225,6 +227,7 @@ struct Options {
   Vec3 offset{2.f, 0.f, 0.f};
   bool offsetGiven{};            // --offset on the command line (watch: its own default)
   std::string recordSessionFile; // join: what the host sends us, for --play-session
+  std::string traceFile;         // a golden trace of our endpoint (tandem/trace.hpp)
   std::string playSessionFile;   // host: a real host's recorded session, replayed
   std::chrono::milliseconds delay{0};
   int rateHz{30};
@@ -754,6 +757,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     motion; without FILE, --mode runs\n"
          "  --play-loop        --play, --play-session: start again at the end (default: stop\n"
          "                     there)\n"
+         "  --trace FILE       a golden trace of our endpoint: everything it hears, says and\n"
+         "                     decides (.ttrace; trace-replay FILE checks it offline)\n"
          "  --record-session FILE  join: record everything the host sends us (its V, NPCs,\n"
          "                     story, world, hits) to FILE (.tsession), for --play-session;\n"
          "                     with --mode watch, unseen, 30 m under the host's V\n"
@@ -2113,6 +2118,8 @@ Options Parse(int argc, char **argv) {
       options.playFile = std::string(value);
     else if (flag == "--record-session")
       options.recordSessionFile = std::string(value);
+    else if (flag == "--trace")
+      options.traceFile = std::string(value);
     else if (flag == "--play-session")
       options.playSessionFile = std::string(value);
     else if (flag == "--play-offset")
@@ -4423,6 +4430,75 @@ std::string DescribeCombat(const tandem::proto::Message &message) {
 
 // tandem-peer play-info FILE: what a recording holds, where it starts, and
 // the teleport that puts a V beside its start (tools/scenario.sh play).
+// tandem-peer trace-replay FILE...: one session's traces replayed through
+// this build's core, the referee and the pair checks; exit 1 on a diff or a
+// finding. trace-info FILE...: what each holds. trace-scrub OUT-DIR
+// [--keep SECONDS] FILE...: names to "Player N", mods' names to hashes, cut
+// after SECONDS (for tests/data/traces).
+int TraceMain(std::string_view command, const std::vector<std::string> &args) {
+  std::vector<std::string> files;
+  std::string outDir;
+  std::uint64_t keepUs = 0;
+  for (std::size_t i = 0; i < args.size(); ++i) {
+    if (args[i] == "--keep" && i + 1 < args.size())
+      keepUs = static_cast<std::uint64_t>(std::stod(args[++i]) * 1e6);
+    else if (command == "trace-scrub" && outDir.empty())
+      outDir = args[i];
+    else
+      files.push_back(args[i]);
+  }
+  std::vector<tandem::trace::Trace> traces;
+  for (const auto &file : files) {
+    std::string error;
+    auto trace = tandem::trace::Load(file, error);
+    if (!trace) {
+      std::cerr << "tandem-peer: " << file << ": " << error << '\n';
+      return 2;
+    }
+    traces.push_back(std::move(*trace));
+  }
+  if (command == "trace-info") {
+    for (std::size_t i = 0; i < traces.size(); ++i) {
+      const auto &t = traces[i];
+      std::map<tandem::trace::Kind, std::size_t> kinds;
+      for (const auto &entry : t.entries)
+        ++kinds[entry.kind];
+      std::cout << std::format(
+          "{}: {} ({}), protocol {}, {:.1f} s, {} entries: {} updates, {} heard, {} calls, {} "
+          "sent{}\n",
+          files[i], t.header.host ? "host" : "guest", t.header.note, t.header.protocol,
+          static_cast<double>(t.DurationUs()) / 1e6, t.entries.size(),
+          kinds[tandem::trace::Kind::Update], kinds[tandem::trace::Kind::Net],
+          kinds[tandem::trace::Kind::Call], kinds[tandem::trace::Kind::Out],
+          t.truncated ? ", cut short" : "");
+    }
+    return 0;
+  }
+  if (command == "trace-scrub") {
+    tandem::trace::Scrub(traces, {.keepUs = keepUs});
+    std::filesystem::create_directories(outDir);
+    for (std::size_t i = 0; i < traces.size(); ++i) {
+      std::string error;
+      const auto out = std::filesystem::path(outDir) / std::filesystem::path(files[i]).filename();
+      if (!tandem::trace::Save(out, traces[i], error)) {
+        std::cerr << "tandem-peer: " << error << '\n';
+        return 2;
+      }
+      std::cout << "trace: " << out.string() << '\n';
+    }
+    return 0;
+  }
+  const auto result = tandem::sim::ReplayGolden(traces);
+  for (const auto &line : result.lines)
+    std::cout << line << '\n';
+  std::cout << std::format(
+      "trace-replay: {} trace(s), {} diff(s), {} referee violation(s), {} pair "
+      "finding(s): {}\n",
+      result.traces, result.diffs, result.violations, result.pairFindings,
+      result.Clean() ? "clean" : "NOT CLEAN");
+  return result.Clean() ? 0 : 1;
+}
+
 int PlayInfo(const std::string &path) {
   std::string error;
   const auto recording = tandem::play::Load(path, error);
@@ -4685,6 +4761,11 @@ static int Shape(const std::vector<std::string> &args) {
 int main(int argc, char **argv) {
   if (argc >= 3 && std::string_view(argv[1]) == "play-info")
     return PlayInfo(argv[2]);
+  // Golden traces (tandem/trace.hpp): replayed through this build's core.
+  if (argc >= 3 &&
+      (std::string_view(argv[1]) == "trace-replay" || std::string_view(argv[1]) == "trace-info" ||
+       std::string_view(argv[1]) == "trace-scrub"))
+    return TraceMain(argv[1], std::vector<std::string>(argv + 2, argv + argc));
   // The simulated second game (docs/architecture/sim.md).
   if (argc >= 2 && (std::string_view(argv[1]) == "sim" || std::string_view(argv[1]) == "sim-fuzz"))
     return tandem::sim::SimMain(argv[1], std::vector<std::string_view>(argv + 2, argv + argc));
@@ -4800,6 +4881,17 @@ int main(int argc, char **argv) {
   if (!endpoint) {
     std::cerr << "tandem-peer: " << error << '\n';
     return 1;
+  }
+  // --trace: our endpoint's golden trace (gone before the endpoint).
+  std::optional<tandem::trace::Recorder> golden;
+  if (!options.traceFile.empty()) {
+    golden.emplace(*endpoint, tandem::trace::Recorder::Options{
+                                  .path = options.traceFile,
+                                  .note = options.host ? "tandem-peer host" : "tandem-peer join"});
+    if (golden->Failed())
+      Log("trace: {}", golden->Error());
+    else
+      Log("trace: recording our endpoint to {}", options.traceFile);
   }
   // Comms: our consent, from the start (the plugin does the same).
   tandem::proto::Link ownLink{

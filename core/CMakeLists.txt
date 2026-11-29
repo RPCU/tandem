@@ -29,6 +29,7 @@ add_library(tandem_core STATIC
   src/movement.cpp
   src/play.cpp
   src/recorder.cpp
+  src/trace.cpp
   src/pose.cpp
   src/vehicle.cpp
   src/moves.cpp

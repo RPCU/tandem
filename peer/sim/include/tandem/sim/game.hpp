@@ -17,6 +17,7 @@
 #include "tandem/sim/streets.hpp"
 #include "tandem/sim/talk.hpp"
 #include "tandem/sim/world.hpp"
+#include "tandem/trace.hpp"
 
 #include <chrono>
 #include <cstdint>
@@ -47,6 +48,8 @@ struct GameOptions {
   proto::Appearance look{.body = proto::Body::Female};
   // Every line worth a log: findings, goals, the session.
   std::function<void(const std::string &)> log;
+  // A golden trace of the endpoint (tandem/trace.hpp), "": none.
+  std::filesystem::path traceFile;
 };
 
 class Game {
@@ -109,6 +112,7 @@ private:
   std::unique_ptr<StoryDirector> m_story;
   std::unique_ptr<net::Shaper> m_shaper;
   std::unique_ptr<Endpoint> m_endpoint;
+  std::unique_ptr<trace::Recorder> m_trace; // (before the endpoint goes)
   std::unique_ptr<Referee> m_referee;
   Scene m_scene;
   std::vector<proto::PlayerHit> m_ownHits; // our world's NPCs on our V
@@ -147,6 +151,7 @@ struct PairOptions {
   std::filesystem::path playDir{"recordings/play"};
   std::string storyFile;
   std::function<void(const std::string &)> log; // lines prefixed "host: ", "guest: "
+  std::filesystem::path traceDir; // golden traces: host.ttrace, guest.ttrace ("": none)
 };
 struct PairResult {
   bool joined{};

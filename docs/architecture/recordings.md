@@ -158,6 +158,64 @@ host` records alone). Everything the game asks its `Endpoint` to send
   - **network shaping** in the peer (latency, jitter, loss, reordering):
     done (`testing.md`, "A bad network").
 
+## Golden traces
+
+A golden trace (`.ttrace`, `tandem/trace.hpp`) is one endpoint's whole
+conversation in a session, with its time: each `Update()` (when it began,
+when its `Poll()` returned, the net events it was handed, what it sent, the
+events it reported; one with nothing of these is a small `Idle` entry, its
+timers having run), each call of the game's that says something (the
+record tap's messages, `Endpoint::Record`) or nothing of its own (`PinNpc`,
+`BumpEpoch`, `SetLevelGap`…: an `Invoke`, its name and arguments), the
+leave. Taken by the endpoint's `Tracer` (null: off, one check per call); a
+new public call that changes what the endpoint keeps or says traces itself
+(`Record`, `m_tracer->Call` or `Invoke`, and its line in `trace::ApplyCall`
+or `ApplyInvoke`), else its replay differs. Written as it happens, flushed
+every second, at most 256 MB; about 25 KB/s an endpoint in a simulated pair.
+
+- **Recording**: `tandem-peer … --trace FILE` (the mock player), `tandem-peer
+sim|sim-fuzz --trace-dir DIR` (`sim.ttrace`; `seed-N/host.ttrace` and
+  `guest.ttrace`, `guest-2.ttrace` for a rejoin), the plugin with
+  `tandem.ini` `golden = on` (`recordings/golden/TIME-ROLE.ttrace` a
+  session; testing.md, "Replay-proven").
+- **The replay** (`trace::Replayer`): an offline endpoint of today's core
+  (`Endpoint::Offline`: `net::Session::Offline`, no socket) on a clock of
+  the recording's (`net::SetThreadClock`): each step at its recorded time,
+  each event's handler at the time the game's read, what the network
+  handed the game injected, each call made again. What it sends is
+  compared with what the game sent, step by step: the same encoding, but
+  for clock readings within 2 ms (an 8-byte stamp near the replay's clock
+  or the host's; a message's `timeUs`, a pose frame's low bits, a state's
+  step back); and the events by name. A difference is a diff line (`12.345
+s: update: sent X to player 2 where the recording has Y`). A call the
+  game made inside another is the outer one's (the replay makes it again).
+- **Checked** (`sim::ReplayGolden`, `sim/golden.hpp`; `tandem-peer
+trace-replay FILE…`, exit 1 when not clean): every trace of a session
+  replayed under the referee (shown the recorded sends the replay's stand
+  for), and a host's with its first guest's in step, digest by digest
+  (the guest stepped, the host brought to the round it heard), compared as
+  the simulated pairs are (`sim::EndpointRecords`: PairCheck's endpoint records): a record
+  differing 12 s on end, once the session had 12 s, is a `pair:` finding.
+  `tandem-peer trace-info FILE…` says what each holds.
+- **Scrubbed** (`tandem-peer trace-scrub OUT-DIR [--keep SECONDS] FILE…`,
+  `trace::Scrub`): one session's traces together, players' names to
+  `Player N` (a `V (2)` suffix kept), other mods' names to their hash, the
+  note to its first word, cut after SECONDS at a step; the host's digests
+  (they hash the names) computed again by its replay, where it sent them and
+  where its guests heard them. Traces carry no address.
+- **The suite** (`tests/trace_test.cpp`): the file, a simulated pair
+  replayed clean through the core that recorded it (and the referee, the
+  pair checks), a digest changed by hand seen as a diff, a scrubbed pair the
+  same, and every session in `tests/data/traces/NAME/` replayed clean:
+  `sim-seed-2` (chaos against chaos: a leave and rejoin, faults) and
+  `sim-seed-12` (chaos host, partner guest: trades), 7 s each, recorded
+  2026-11-29 on the tree that added them. Real games' join them
+  (`tools/golden.py collect NAME`, testing.md). A diff there is a change of
+  what a recorded session does: intended, the trace is recorded again (in
+  game for a real one); else a bug.
+- **Not yet run in game** (2026-11-29): 12 simulated pairs of every
+  persona pairing, 20 s at pace 4 each, replayed clean.
+
 ## The recorder: play recorded as it happens
 
 The recorder (`tandem.ini` `recorder = on`; `plugin/src/recording.*`,

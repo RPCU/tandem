@@ -797,7 +797,11 @@ public:
   const std::map<proto::PlayerId, proto::ListenScene> &ListenHeard() const { return m_listenHeard; }
   // What the scene's streams may take on a link, bytes a second (tandem.ini
   // scene_kbps; scene::kSceneBytesPerSecond by default).
-  void SetSceneBudget(std::uint32_t bytesPerSecond) { m_scenePacer = scene::Pacer(bytesPerSecond); }
+  void SetSceneBudget(std::uint32_t bytesPerSecond) {
+    if (m_tracer)
+      m_tracer->Invoke("SetSceneBudget", {TraceNumber(bytesPerSecond)});
+    m_scenePacer = scene::Pacer(bytesPerSecond);
+  }
   void SendNpcGone(const proto::NpcGone &gone);
   // Host only: an NPC's health changed (kept for late joiners until gone).
   void SendNpcHealth(const proto::NpcHealth &health);
@@ -897,7 +901,11 @@ public:
   // here: the plain mean), taken at the next change of anyone's level. The
   // Rules the host sends (SendCombat) set it too, and the session's level
   // follows at once.
-  void SetLevelGap(std::uint8_t gap) { m_levelGap = gap; }
+  void SetLevelGap(std::uint8_t gap) {
+    if (m_tracer)
+      m_tracer->Invoke("SetLevelGap", {TraceNumber(gap)});
+    m_levelGap = gap;
+  }
   const std::map<proto::NpcId, proto::NpcLevel> &NpcLevels() const { return m_npcLevels; }
   // How many players each NPC we know of is scaled for, as its owner said.
   const std::map<proto::NpcId, proto::NpcScale> &NpcScales() const { return m_npcScale; }
@@ -1311,7 +1319,11 @@ public:
   // Off: the wire as before netcode.md (every state every frame, whole
   // poses and NPC lists), for measuring the difference (budget_test.cpp,
   // tandem-peer --legacy-wire). What we receive is understood either way.
-  void SetCompact(bool compact) { m_compact = compact; }
+  void SetCompact(bool compact) {
+    if (m_tracer)
+      m_tracer->Invoke("SetCompact", {TraceNumber(compact)});
+    m_compact = compact;
+  }
 
   bool IsHost() const { return m_session->IsHost(); }
   bool IsJoined() const { return m_you != proto::kNoPlayer; }
@@ -1374,8 +1386,53 @@ public:
   // ability, ride, life, elsewhere): what a recording begins with.
   std::vector<proto::Message> LocalSnapshot() const;
   proto::Body OwnBody() const { return m_identity.body; }
+  const Identity &OwnIdentity() const { return m_identity; }
+
+  // Golden traces (tandem/trace.hpp): everything this endpoint hears, says
+  // and decides, as it happens, on the thread that drives it. Null: off,
+  // one check per call.
+  class Tracer {
+  public:
+    virtual ~Tracer() = default;
+    virtual void UpdateBegin(std::uint64_t nowUs) = 0;
+    // What the network handed this Update, before it is acted on.
+    virtual void Net(const net::Event &event) = 0;
+    virtual void UpdateEnd(const std::vector<SessionEvent> &events) = 0;
+    // A call of the game's that said something (as the record tap's).
+    virtual void Call(const proto::Message &message) = 0;
+    // A message sent (`to`: as the wire tap's).
+    virtual void Out(proto::PlayerId to, const proto::Message &message) = 0;
+    // What Poll() returned at (before its events are acted on).
+    virtual void Polled(std::uint64_t nowUs) = 0;
+    // A call of the game's that says no message of its own (PinNpc...):
+    // its name and arguments, as trace::ApplyInvoke makes it again.
+    struct Arg {
+      std::uint8_t kind{}; // 0 a number, 1 an encoded message, 2 a list of numbers
+      std::uint64_t number{};
+      std::vector<std::byte> bytes;
+      std::vector<std::uint64_t> list;
+    };
+    virtual void Invoke(std::string_view method, std::vector<Arg> args) = 0;
+    virtual void Left(const std::string &reason) = 0;
+  };
+  void SetTracer(Tracer *tracer) { m_tracer = tracer; }
+  template <class T> static Tracer::Arg TraceNumber(T value) {
+    return {.number = static_cast<std::uint64_t>(value)};
+  }
+  static Tracer::Arg TraceMessage(const proto::Message &message);
+  static Tracer::Arg TraceList(const std::vector<std::uint64_t> &list) {
+    return {.kind = 2, .list = list};
+  }
+
+  // An endpoint with no socket (net::Session::Offline): a trace's replay
+  // injects what the network said through OfflineSession().
+  static std::unique_ptr<Endpoint> Offline(Identity identity, bool host, Timing timing = {});
+  net::Session *OfflineSession() { return m_offline ? m_session.get() : nullptr; }
 
 private:
+  std::vector<SessionEvent> UpdateNow(std::chrono::milliseconds wait);
+  Tracer *m_tracer{};
+  bool m_offline{};
   Endpoint(std::unique_ptr<net::Session> session, Identity identity, Timing timing);
 
   void OnHostEvent(const net::Event &event, std::vector<SessionEvent> &out);
@@ -1559,6 +1616,8 @@ private:
   Tap m_tap;
   Tap m_recordTap;
   template <class M> void Record(const M &message) {
+    if (m_tracer)
+      m_tracer->Call(proto::Message(message));
     if (m_recordTap)
       m_recordTap(proto::Message(message));
   }

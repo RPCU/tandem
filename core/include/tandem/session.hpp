@@ -20,6 +20,10 @@ namespace tandem::net {
 // matter.
 std::uint64_t NowUs();
 
+// A replay's own clock (tandem/trace.hpp): NowUs() on this thread reads
+// `*now` until it is set back to nullptr. Other threads keep the real one.
+void SetThreadClock(const std::uint64_t *now);
+
 // Stable while the peer is connected; 1-based so 0 means "none".
 using PeerId = std::uint32_t;
 
@@ -79,6 +83,18 @@ public:
   static std::unique_ptr<Session> ConnectRelay(const RelayOptions &relay, std::string &error,
                                                std::chrono::milliseconds timeout = kDefaultTimeout);
 
+  // No socket (a trace's replay, tandem/trace.hpp): Poll() hands out what
+  // Inject() queued (a Connected peer is connected until its Disconnected
+  // is handed out), what is sent is kept for TakeSent(). Stats are a quiet
+  // link's (quietMs since the peer was last heard).
+  static std::unique_ptr<Session> Offline(bool host);
+  void Inject(Event event);
+  struct Sent {
+    PeerId peer{};
+    proto::Message message;
+  };
+  std::vector<Sent> TakeSent();
+
   ~Session();
   Session(const Session &) = delete;
   Session &operator=(const Session &) = delete;
@@ -121,6 +137,7 @@ public:
 
 private:
   struct Impl;
+  struct OfflineWire;
   Session(std::unique_ptr<Impl> impl, bool isHost);
 
   std::unique_ptr<Impl> m_impl;

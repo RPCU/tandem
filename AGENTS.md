@@ -133,6 +133,10 @@ build slots) and copies the DLL, `.pdb` and `tandem-peer` back; then
   age limit (`consistency::DropStale`).
 - Absolute times are `uint64_t` microseconds on the host clock; never store
   them in a float.
+- A new public `Endpoint` call that changes what it keeps or says traces
+  itself (`Record`, or `m_tracer->Call`/`Invoke` with its line in
+  `trace::ApplyCall`/`ApplyInvoke`): golden traces replay every call
+  (`docs/architecture/recordings.md`, "Golden traces").
 
 ### Plugin threading
 

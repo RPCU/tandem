@@ -147,6 +147,17 @@ bool Game::Connect(std::string &error) {
   m_referee = std::make_unique<Referee>(m_options.host);
   m_referee->Attach(*m_endpoint);
   ++m_sessions;
+  // A golden trace of each connection (tandem/trace.hpp): NAME.ttrace, then
+  // NAME-2.ttrace for the next session.
+  if (!m_options.traceFile.empty()) {
+    auto path = m_options.traceFile;
+    if (m_sessions > 1)
+      path.replace_filename(std::format("{}-{}{}", path.stem().string(), m_sessions,
+                                        path.extension().string()));
+    m_trace = std::make_unique<trace::Recorder>(
+        *m_endpoint, trace::Recorder::Options{.path = path,
+                                              .note = m_options.host ? "sim host" : "sim guest"});
+  }
   m_scene = {};
   m_applied = {};
   // A game hosting on a relay says its host ID to each guest (HostCard): one
@@ -208,6 +219,7 @@ void Game::Drop(bool goodbye, const std::string &reason, std::uint64_t nowUs) {
   if (goodbye && m_endpoint)
     m_endpoint->Leave(reason);
   Retire();
+  m_trace.reset();
   // No goodbye: the endpoint goes as a killed game's does, without a word.
   m_endpoint.reset();
   m_shaper.reset();
@@ -232,6 +244,7 @@ void Game::Stop(const std::string &reason) {
   if (m_endpoint)
     m_endpoint->Leave(reason);
   Retire();
+  m_trace.reset();
   m_endpoint.reset();
   m_shaper.reset();
 }
@@ -1133,7 +1146,9 @@ PairResult RunPair(const PairOptions &options, Coverage &coverage) {
              .storyFile = options.storyFile,
              .playDir = options.playDir,
              .pace = options.pace,
-             .log = prefixed("host: ")},
+             .log = prefixed("host: "),
+             .traceFile = options.traceDir.empty() ? std::filesystem::path{}
+                                                   : options.traceDir / "host.ttrace"},
             coverage);
   std::string error;
   if (!host.Start(error)) {
@@ -1149,7 +1164,9 @@ PairResult RunPair(const PairOptions &options, Coverage &coverage) {
               .timing = options.timing,
               .playDir = options.playDir,
               .pace = options.pace,
-              .log = prefixed("guest: ")},
+              .log = prefixed("guest: "),
+              .traceFile = options.traceDir.empty() ? std::filesystem::path{}
+                                                    : options.traceDir / "guest.ttrace"},
              coverage);
   if (!guest.Start(error)) {
     result.findings.push_back("sim-check: the guest did not start: " + error);
@@ -1216,6 +1233,9 @@ int SimUsage(std::string_view error) {
                "  --port N           UDP port (default 27450)\n"
                "  --name NAME        the player's name (default PERSONA-SEED)\n"
                "  --story FILE       host: the story to play (default: the sim's own quest)\n"
+               "  --trace-dir DIR    golden traces of each endpoint (tandem/trace.hpp): sim\n"
+               "                     DIR/sim.ttrace, sim-fuzz DIR/seed-N/host.ttrace and\n"
+               "                     guest.ttrace\n"
                "  --play-dir DIR     real play to stitch the V's moves from (default\n"
                "                     recordings/play)\n"
                "  --pace X           goals, leaves and waits X times faster (default 1)\n"
@@ -1249,6 +1269,7 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
   std::string pairHost, pairGuest; // sim-fuzz --pair HOST:GUEST
   std::optional<proto::Body> body; // sim --body
   std::string lookKeys;            // sim --look-keys
+  std::filesystem::path traceDir;  // --trace-dir
   for (std::size_t i = 0; i < args.size(); ++i) {
     const auto flag = args[i];
     if (flag == "--help" || flag == "-h")
@@ -1308,6 +1329,8 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
     } else if (flag == "--body") {
       ok = value == "female" || value == "male";
       body = value == "male" ? proto::Body::Male : proto::Body::Female;
+    } else if (flag == "--trace-dir") {
+      traceDir = std::string(value);
     } else if (flag == "--look-keys") {
       lookKeys = std::string(value);
     } else if (flag == "--pace") {
@@ -1345,7 +1368,9 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
                        .seconds = seconds,
                        .pace = options.pace,
                        .playDir = options.playDir,
-                       .storyFile = options.storyFile};
+                       .storyFile = options.storyFile,
+                       .traceDir = traceDir.empty() ? traceDir
+                                                    : traceDir / std::format("seed-{}", seed)};
       if (!quiet)
         pair.log = [](const std::string &line) { Log("{}", line); };
       Coverage run;
@@ -1387,6 +1412,8 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
         options.look.look.size(), keysFile.string(), picked);
   Coverage coverage;
   options.log = [](const std::string &line) { Log("{}", line); };
+  if (!traceDir.empty())
+    options.traceFile = traceDir / "sim.ttrace";
   Game game(options, coverage);
   std::string error;
   if (!game.Start(error)) {
