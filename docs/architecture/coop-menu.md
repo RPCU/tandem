@@ -2,6 +2,14 @@
 
 ## Inside the plugin
 
+- **Where the menu's rules live** (2026-11-29): in core,
+  `tandem/coop_menu.hpp` (`core/src/coop_menu.cpp`, doctests
+  `tests/coop_menu_test.cpp`): the pages by name, where Back leads (`Up`),
+  each page's fixed entries in order (`Entries`: co-op off, in a game, the
+  Co-op page, the V to play) and the session's status line (`StatusLine`).
+  `Coop.reds` reads the session and the saves, asks `TandemCoopRules`
+  (`CoopNatives.reds`, `plugin/src/coop_natives.cpp`) and builds the list;
+  the Join list's hosts and the settings rows stay its own.
 - **Co-op menu** (`scripts/tandem/Coop.reds`, milestone 7): the session is
   chosen at runtime. The main menu gets a "Co-op" entry whose pages live in
   the menu's own list (wraps of `SingleplayerMenuGameController`'s
