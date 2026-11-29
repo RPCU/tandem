@@ -2,6 +2,6 @@
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
 # BOSS_RECORD: another Character record (or kind:boss|chimera|cerberus,
-# name:PART, as `boss spawn` takes it); default name:placide.
+# name:PART, as `boss spawn` takes it); default Character.Placide (name:placide's pick, by its id).
 # To look at: the boss bar on both, if the game counts him a boss.
-boss_fight "${BOSS_RECORD:-name:placide}" boss-placide
+boss_fight "${BOSS_RECORD:-Character.Placide}" boss-placide

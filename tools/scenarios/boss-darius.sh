@@ -2,6 +2,7 @@
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
 # BOSS_RECORD: another Character record (or kind:boss|chimera|cerberus,
-# name:PART, as `boss spawn` takes it); default name:darius.
+# name:PART, as `boss spawn` takes it); default his exo, Character.mq062_Yard_Combat2_Exosqueleton (name:darius found
+# Character.ma_std_arr_03_darius, no boss).
 # To look at: the exo on both screens, the boss bar on both.
-boss_fight "${BOSS_RECORD:-name:darius}" boss-darius
+boss_fight "${BOSS_RECORD:-Character.mq062_Yard_Combat2_Exosqueleton}" boss-darius

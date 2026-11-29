@@ -15,6 +15,11 @@
 // sentries stand), nearest first: the places scenario.sh's find_spot tries
 // when no fixture has the device it needs. One "fixture: pin" line each,
 // then "fixture: pins done".
+//
+// (test) fixture travel: every fast-travel point the game knows, with its
+// name, district and place (Phantom Liberty's Dogtown among them: fixtures
+// for its sniper nests, which stand nowhere else). One "fixture: travel"
+// line each, then "fixture: travel done".
 public class TandemFixtures {
   public static func Command(game: GameInstance, command: String) -> Void {
     let words = StrSplit(command, " ");
@@ -24,8 +29,12 @@ public class TandemFixtures {
       TandemFixtures.Pins(game, wanted);
       return;
     }
+    if Equals(verb, "travel") {
+      TandemFixtures.Travel(game);
+      return;
+    }
     if !Equals(verb, "check") {
-      TandemNative.Log(s"fixture: unknown command: \(command) (fixture check [M], fixture pins [N])");
+      TandemNative.Log(s"fixture: unknown command: \(command) (fixture check [M], fixture pins [N], fixture travel)");
       return;
     }
     let radius = 60.0;
@@ -94,6 +103,30 @@ public class TandemFixtures {
       told += 1;
     }
     TandemNative.Log(s"fixture: pins done (\(told) of \(ArraySize(places)) activity pins)");
+  }
+
+  private static func Travel(game: GameInstance) -> Void {
+    let travel = GameInstance.GetScriptableSystemsContainer(game).Get(n"FastTravelSystem") as FastTravelSystem;
+    let mappins = GameInstance.GetMappinSystem(game);
+    if !IsDefined(travel) || !IsDefined(mappins) {
+      TandemNative.Log("fixture: travel: no fast travel or mappin system");
+      TandemNative.Log("fixture: travel done");
+      return;
+    }
+    let points = travel.GetFastTravelPoints();
+    let told = 0;
+    for point in points {
+      if IsDefined(point) {
+        let mappin = mappins.GetMappin(point.mappinID);
+        let at = new Vector4(0.0, 0.0, 0.0, 0.0);
+        if IsDefined(mappin) {
+          at = mappin.GetWorldPosition();
+        }
+        TandemNative.Log(s"fixture: travel \(point.GetPointDisplayName()) (\(point.GetDistrictDisplayName()), \(TandemNames.Of(point.GetPointRecord()))) at (\(at.X) \(at.Y) \(at.Z))");
+        told += 1;
+      }
+    }
+    TandemNative.Log(s"fixture: travel done (\(told) points)");
   }
 
   // The NPCs around our V: vendors (placed, alive) and those playing a
