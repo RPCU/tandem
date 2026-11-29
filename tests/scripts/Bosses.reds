@@ -64,6 +64,15 @@ public abstract class VmStubsBosses {
     return fighting && distance <= 100.0 && hostile && !hidden;
   }
 
+  // 0 keep, 1 ask its bar, 2 end it (dead or gone: not alive).
+  public static func TandemBossRules_BarFor(said: Bool, alive: Bool, fighting: Bool, distance: Float, hostile: Bool, hidden: Bool) -> Int32 {
+    let wanted = alive && VmStubsBosses.TandemBossRules_BarWanted(fighting, distance, hostile, hidden);
+    if Equals(wanted, said) {
+      return 0;
+    }
+    return wanted ? 1 : 2;
+  }
+
   public static func TandemBossRules_Hurt(last: Float, now: Float) -> Bool {
     return last >= 0.0 && now < last - 0.5;
   }
@@ -508,6 +517,36 @@ public class TandemVmTestBossBar {
     proxy.vmAttitude.vmTowards = EAIAttitude.AIA_Friendly;
     bosses.VmTestSample();
     TandemVmEqualStr(VmBosses.Notices(player), "shown ended", "a friendly one: none");
+  }
+
+  // A boss whose bar we asked ends it when it dies, or once it is gone from
+  // the world, as vanilla on a boss's death; never twice.
+  public static func TestBarEndsOnDeathOrGone() -> Void {
+    VmScene.Reset();
+    let player = VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let boss = VmScene.Npc(3101ul, t"Character.Boss", new Vector4(0.0, 30.0, 0.0, 1.0));
+    boss.vmHighLevel = gamedataNPCHighLevelState.Combat;
+    boss.vmAttitude.vmTowards = EAIAttitude.AIA_Hostile;
+    let other = VmScene.Npc(3102ul, t"Character.Boss2", new Vector4(0.0, 40.0, 0.0, 1.0));
+    other.vmHighLevel = gamedataNPCHighLevelState.Combat;
+    other.vmAttitude.vmTowards = EAIAttitude.AIA_Hostile;
+    let bosses = VmBosses.Bosses();
+    VmBosses.Body(bosses, boss, 15u, false);
+    VmBosses.Body(bosses, other, 16u, false);
+    bosses.VmTestSample();
+    TandemVmEqualStr(VmBosses.Notices(player), "shown shown", "both bars asked");
+
+    VmScene.Pools().Set(boss.GetEntityID(), gamedataStatPoolType.Health, 0.0);
+    bosses.VmTestSample();
+    TandemVmEqualStr(VmBosses.Notices(player), "shown shown ended", "the dead one's ends");
+    TandemVmAssert(StrContains(TandemVmGetStr("log"), "let go (died)"), "said: " + TandemVmGetStr("log"));
+
+    TandemVmRemove(other);
+    bosses.VmTestSample();
+    TandemVmEqualStr(VmBosses.Notices(player), "shown shown ended ended", "the one gone from the world ends");
+    TandemVmAssert(StrContains(TandemVmGetStr("log"), "let go (gone)"), "said: " + TandemVmGetStr("log"));
+    bosses.VmTestSample();
+    TandemVmEqualStr(VmBosses.Notices(player), "shown shown ended ended", "not twice");
   }
 
   public static func TestHitsNearTheNearestFight() -> Void {
