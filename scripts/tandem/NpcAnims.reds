@@ -342,6 +342,13 @@ public class TandemSpot {
             TandemNative.HoldPuppet(hold, false);
             TandemNative.AttachController(hold, body);
           }
+          // Out within a tick of the jump, twice: the owner's entry is the
+          // spot's way out (0.04 s after it, pair-crowd-crossings
+          // 2026-11-29), which the copy took as the owner is taking it.
+          if now - this.jumpedAt < 0.25 {
+            TandemNative.LogDebug(s"\(label) left workspot \(this.path) at its entry \(this.entry), a way out: out with its owner");
+            break;
+          }
           TandemDegraded.Fallback("workspot not entered", s"\(label) left workspot \(this.path) at once (entry \(this.entry), \(now - this.jumpedAt) s after its jump, again): left standing");
         } else if !workspots.IsActorInWorkspot(body) {
           // Our copy's tree ran to its end (played once from its start, it
