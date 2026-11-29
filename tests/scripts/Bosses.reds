@@ -519,6 +519,27 @@ public class TandemVmTestBossBar {
     TandemVmEqualStr(VmBosses.Notices(player), "shown ended", "a friendly one: none");
   }
 
+  // A bar still wanted that the game took down (a boss fighting the other
+  // V left our V's threats: BossHealthBarGameController's RemoveBoss) is
+  // asked again (KeepBar; cerberus on the host, 2026-11-29).
+  public static func TestBarAskedAgainWhenTheGameTookItDown() -> Void {
+    VmScene.Reset();
+    let player = VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let proxy = VmScene.Npc(3201ul, t"Character.Boss", new Vector4(0.0, 30.0, 0.0, 1.0));
+    proxy.vmHighLevel = gamedataNPCHighLevelState.Combat;
+    proxy.vmAttitude.vmTowards = EAIAttitude.AIA_Hostile;
+    let bosses = VmBosses.Bosses();
+    VmBosses.Body(bosses, proxy, 21u, false);
+    bosses.VmTestSample();
+    TandemVmEqualStr(VmBosses.Notices(player), "shown", "asked");
+    TandemVmSetInt("hudTookBarDown", 1);
+    bosses.VmTestSample();
+    TandemVmEqualStr(VmBosses.Notices(player), "shown shown", "taken down by the game: asked again");
+    TandemVmSetInt("hudTookBarDown", 0);
+    bosses.VmTestSample();
+    TandemVmEqualStr(VmBosses.Notices(player), "shown shown", "up again: not asked");
+  }
+
   // A boss whose bar we asked ends it when it dies, or once it is gone from
   // the world, as vanilla on a boss's death; never twice.
   public static func TestBarEndsOnDeathOrGone() -> Void {
@@ -568,4 +589,11 @@ public class TandemVmTestBossBar {
     bosses.VmTestSample();
     TandemVmEqualInt(nearBody.hitsOnUs, 1, "no new loss: no new hit");
   }
+}
+
+// The HUD's bar (Codeware's inkSystem, none in the VM): up as asked, unless
+// a test says the game took it down ("hudTookBarDown").
+@replaceMethod(TandemBosses)
+public static func BarShown() -> Bool {
+  return TandemVmGetInt("hudTookBarDown") == 0;
 }
