@@ -1737,6 +1737,19 @@ exports. Used by `docs/architecture/story.md`, "The host's world".
   Codeware's `ToggleNode` and `ToggleVariant` set them by executing the
   same quest nodes; reading the host's needs the system's maps found
   (RE). [2.5-rtti]
+- **Switching off a community entry whose NPCs are in the world crashes
+  the game** (2026-11-29, instance a, two dumps the same): an access
+  violation reading 0xD1 at `0x1422ca442` (a spin lock's acquire,
+  `0x1422ca420`, under `0x141ffada0`), its object `0x1404d0e94`'s `this`
+  null: that function locks `this+0xD1` and reads a transform (`+0x80`,
+  or its component at `+0xA8` when its state `+0x156` is 4), called by
+  `0x1404d2254` with `*(*(*arg3 + 0x18) + 0x30)`, a callback run by a
+  `std::function` invoker (`0x1421394c0`) on a job thread. Seen 2 to 3 s
+  after a run of `DeactivateCommunity` calls (Codeware) on entries near
+  the player: a job still holding one of their entities read it after the
+  despawn. tandem switches an entry only while none of its entities exist
+  (`CommunityEntryWrapper` spawned, spawning, restored, reserved), one
+  every 0.25 s. [2.5-untested] (dumps; the cause inferred)
 - **What firing the open world costs.** A running phase that a host's
   fact wakes goes on: it sets its own facts, switches its communities and
   variants, can start a fixer's call or a street story. None of it can

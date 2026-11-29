@@ -6,6 +6,8 @@
 # own world. The record (vrecord.txt beside tandem.ini) is applied at the
 # next load of that V. Unattended: every check is read from the log.
 ensure join host_world=on
+# An entry of our story whose people stand near us waits until they stream out.
+allow_fallback "host entry"
 mark
 world_fact lock watson_prolog_lock
 world_fact dogtown ep1_side_content
