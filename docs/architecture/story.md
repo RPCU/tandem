@@ -578,7 +578,9 @@ test watch|play|off`.
       (a host's verdict; local by default: it has no world); scenarios
       `interact-guest-pickup`, `interact-guest-hostonly`,
       `interact-apart-own-gig`; `tools/game.sh cmd story interact` (counts),
-      `story interact look [device]`, `story interact use [device]`.
+      `story interact look [device [KIND]]`, `story interact use [device
+[KIND]]` (the nearest followed device of that kind, `door` at
+      v-door, whose flat screen stands nearer).
   - _Quest prefabs_ (`scripts/tandem/StoryWorld.reds`,
     `plugin/src/engine/prefabs.cpp`, `core/include/tandem/prefabs.hpp`;
     engine facts §13.111; built 2026-11-21, nothing run in game). The

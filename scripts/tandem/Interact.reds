@@ -487,8 +487,9 @@ public class TandemInteract {
     }
   }
 
-  // The object our V looks at, or (device) the nearest followed device
-  // within 6 m: what it is (look), or our V uses it (use: a device's first
+  // The object our V looks at, or (device [KIND]) the nearest followed
+  // device of that kind (TandemDevices.IsKind; none: any) within 6 m: what
+  // it is (look), or our V uses it (use: a device's first
   // choice, through the game's own ExecuteAction and so this path; loot:
   // the question for its first item, as if it were a quest prop, no item
   // taken).
@@ -498,8 +499,11 @@ public class TandemInteract {
       return;
     }
     let object: ref<GameObject>;
-    if Equals(kind, "device") {
-      object = TandemDevices.Get(this.m_game).NearestOf("any", 6.0);
+    if StrBeginsWith(kind, "device") {
+      // (At V's door its flat's screen stands nearer, and offers nothing:
+      // interact-guest-hostonly, 2026-11-29.)
+      let which = StrLen(kind) > 7 ? StrAfterFirst(kind, " ") : "any";
+      object = TandemDevices.Get(this.m_game).NearestOf(which, 6.0);
     } else {
       object = GameInstance.GetTargetingSystem(this.m_game).GetLookAtObject(player, false, false);
     }
