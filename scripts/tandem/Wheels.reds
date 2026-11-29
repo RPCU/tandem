@@ -614,8 +614,17 @@ public class TandemWheelsSync {
       return false;
     }
     if hit.target.IsPlayer() {
+      // Vanilla's car hit on a V (PlayerPuppet.OnCarHitPlayer) is the V's
+      // own, source and instigator: the car is only in its event, noted
+      // by the wrap below (wheels-run-over: a guest's copy hurt our V with
+      // friendly fire off, "by nobody the others know", 2026-11-29).
       let car = hit.attackData.GetSource() as VehicleObject;
-      let partner = IsDefined(car) ? system.LastCarOwnerOf(car.GetEntityID()) : 0u;
+      let carId = IsDefined(car) ? car.GetEntityID() : EntityID.FromHash(0ul);
+      let self = hit.target as PlayerPuppet;
+      if !IsDefined(car) && IsDefined(self) && hit.attackData.GetSource() == hit.target {
+        carId = self.m_tandemCarHit;
+      }
+      let partner = EntityID.IsDefined(carId) ? system.LastCarOwnerOf(carId) : 0u;
       if partner != 0u && !TandemFight.FriendlyFire() {
         TandemNative.LogDebug(s"wheels: player \(partner)'s car ran into our V: no damage (friendly fire off)");
         return true;
@@ -1332,4 +1341,17 @@ protected func Deactivate(context: ScriptExecutionContext) -> Void {
   if IsDefined(wheels) && wheels.InSession() && chasing {
     wheels.Chases(owner, null);
   }
+}
+
+// The car that ran into our V (its hit names only our V): kept for the
+// pipeline's CausedElsewhere.
+@addField(PlayerPuppet)
+public let m_tandemCarHit: EntityID;
+
+// job thread safe: it writes only this puppet's own field, then the vanilla
+// handler.
+@wrapMethod(PlayerPuppet)
+protected cb func OnCarHitPlayer(evt: ref<OnCarHitPlayer>) -> Bool {
+  this.m_tandemCarHit = evt.carId;
+  return wrappedMethod(evt);
 }
