@@ -1013,9 +1013,12 @@ boss_fight() {
     expect 'bosses: camo check: puppet [0-9]+ cloaked true' 10
   fi
   # Whom it attacks: the partner, 3 m off, for a while; its attacks reach
-  # the partner's V on the partner's game.
+  # the partner's V on the partner's game: a blow as the host's hit, a
+  # shot as the partner's game decides it (Shots.reds: the host leaves a
+  # shot's hit on a guest to the guest's game; the Animals' boss fires its
+  # HMG).
   expect "bosses: our boss [0-9]+ targets player $me" 30
-  expect_partner 'combat: npc hit applied to our V' 40
+  expect_partner "combat: npc hit applied to our V|shots: npc [0-9]+'s shot hit our V" 40
   pause 5
   query targets boss targets
   note "whom the boss attacked (player:seconds): $targets"

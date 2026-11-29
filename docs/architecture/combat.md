@@ -62,7 +62,7 @@
   dismemberment, every dismemberment request and event (explosion, guts)
   and the crippled and dismembered status effects
   (`TandemOutcomes.KeepsLimbs`; scenario `outcomes-limbs`,
-  `tools/game.sh cmd puppet limbs`). **The Relic tree**
+  `tools/game.sh cmd puppet limbs [NAME]`). **The Relic tree**
   (`research/coop-perks.md` §4, Relic tree) runs on its owner's game
   through these same paths, with these additions: the marks a guest's arm
   attacks put on a proxy with no instigator (the Mantis leap's
