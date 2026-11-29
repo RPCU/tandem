@@ -65,7 +65,9 @@ bool Leave::Locked() const {
 
 LeaveAction Leave::Tick(const LeaveInput &input) {
   // The load is on its way: nothing else is ours to decide (Reset follows).
-  if (m_step == LeaveStep::Loading)
+  // Home after an exit or a checkpoint loads nothing: a session again is
+  // a session (the checkpoint's join).
+  if (m_step == LeaveStep::Loading && !(m_mode == LeaveMode::Home && input.session))
     return LeaveAction::None;
   if (input.session) {
     // In a session (again): whatever was under way is dropped. A save

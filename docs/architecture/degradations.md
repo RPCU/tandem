@@ -166,6 +166,7 @@ names of `engine-access.md`.
 | `crowd spawners` | degraded | state | `engine/crowd.cpp` (code, vtable) | where another game runs the street, our own traffic and parked cars still spawn there and are removed out of sight (`../research/engine/traffic-police.md` §13.158) |
 | `ragdoll state` | degraded | state | `engine/ragdoll.cpp` (code, each component's vtable slot) | bodies are neither read nor laid as their owner's lie: each copy lies as its own fall left it (`../research/engine/presence.md` §13.162) |
 | `activity marks` | degraded | state | `engine/mappins.cpp` (layout, hash; a fault of the setter) | a grouped guest's map shows its own NCPD activities, not the host's world's (`story.md`, "Open-world activities") |
+| `host world` | degraded | state | `VRecord.reds` (no save of our own world before the join, or it failed) | a guest's world is its own story's: its gates, areas and story people; the gates' notices and the ride in the host's car are the way across (`story.md`, "The host's world") |
 | `pose data` | degraded | state | `engine/poses.cpp` (RTTI: a class or property not in this game) | every workspot and scene reads as unread: a puppet in a workspot or a first-person cinematic is hidden (`fpp-poses.md`) |
 | `scene test` | degraded | state | `engine/scenetest.cpp` (hash, layout; asked for by `scene_test = on` only) | the test commands `story scene play …` start no scene; nothing of a session uses them |
 | `body slots` | degraded | state | `engine/slots.cpp` (layout) | a puppet's body gets no grapple slot: a grappled NPC is held in front of it, teleported each tick (`grapple held`) |
@@ -209,6 +210,9 @@ names of `engine-access.md`.
 | `no room` | degraded | fallback | `runtime.cpp`, `engine/posestream.cpp` | no slot for another puppet, pose or rig |
 | `puppet not driven` | degraded | fallback | `engine/hooks.cpp` | a puppet without a move component |
 | `activity not marked` | degraded | fallback | `OpenWorld.reds` `Apply` (the pin's phase read back is not the one set) | one NCPD activity's pin shows our own state |
+| `host entry` | degraded | fallback | `HostWorld.reds` `ApplyEntry` (no such community in our world) | one story community entry stands as the guest's own story has it |
+| `v record held` | degraded | fallback | `VRecord.reds` (the loaded V is not the record's baseline) | the co-op gains wait on disk for the save the guest joined from (`progression.md`, "The trip home") |
+| `v record failed` | degraded | fallback | `VRecord.reds` `Give` (an item change not made, no V), the save after the gains not written | some co-op gains missing, or given but not saved (the player is told to save) |
 | `activity untracked` | degraded | fallback | `OpenWorld.reds` `TrackAgain` (the pin not on our map at its put-back, or its track read back is off) | an NCPD activity the player tracked, shown done during the session, is not tracked again |
 | `hit shown by twitch` | degraded | fallback | `HitsTaken.reds` (the pipeline played nothing, or chose an AI task) | a hit a V took shown as the body's twitch (a hit by nobody the games know twitches by design, and one within the component's own pacing shows no reaction, as an NPC's: neither registered) |
 | `summoned car unseen` | degraded | fallback | `Summons.reds` (no copy could be spawned of a partner's summoned car) | the car appears only when its owner gets in (its `Seat` spawns a copy) |

@@ -40,6 +40,9 @@
 //                        ; the host's cutscenes (no watch camera)
 //   scene_rigs = on      ; with scene_replay = on: on: a speaking actor's face and
 //                        ; the bodies of drones and robots are streamed too
+//   host_world = on      ; guest: on: the host's world on yours while joined
+//                        ; (its gates, areas, story people); every way out loads
+//                        ; your own save, your V keeping what it earned
 //   quest_prefabs = on   ; guest: off: the host's quest interiors (prefabs its
 //                        ; quests loaded) are not loaded in your world
 //   spectate = on        ; guest: off: in the host's scripted moments (scenes,
@@ -341,6 +344,12 @@ struct Config {
   // host.key, this game's permanent host key (net::HostKey, 32 hex digits;
   // made at its first hosting on a relay, never in the repository).
   std::filesystem::path hostKeyFile;
+  // Guest: the host's world on ours (docs/architecture/story.md, "The
+  // host's world"), every way out loading our own save (progression.md,
+  // "The trip home"); off: our own world and the `leave` steps.
+  bool hostWorld{true};
+  // The V's record of the trip home, beside tandem.ini.
+  std::filesystem::path vrecordFile;
   // Not from the file: join: the host's ID (32 hex digits), joined by it
   // through the relay (a recent host, one click), else "".
   std::string hostId;

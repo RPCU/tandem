@@ -231,12 +231,12 @@ public class TandemSaves {
         break;
       case 3:
         this.m_asked = false;
-        TandemNative.Log("save: back from co-op: saved");
+        TandemNative.Log(TandemWorldOverlay.TripHome() ? "save: home: our V's record is written; it is given at the next load" : "save: back from co-op: saved");
         this.AfterSave(true);
         break;
       case 4:
         this.m_asked = false;
-        TandemNative.Log("save: back from co-op: saved; loading that save");
+        TandemNative.Log(TandemWorldOverlay.TripHome() ? "save: home: loading our own save (the host's world is never saved)" : "save: back from co-op: saved; loading that save");
         GameInstance.GetSystemRequestsHandler().LoadLastCheckpoint(true);
         break;
       case 5:

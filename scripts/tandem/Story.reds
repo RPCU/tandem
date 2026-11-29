@@ -41,6 +41,7 @@ public class TandemStorySystem extends ScriptableSystem {
   private let m_world: ref<TandemStoryWorld>;
   // The host's open-world activities on our map (OpenWorld.reds).
   private let m_openWorld: ref<TandemOpenWorld>;
+  private let m_hostWorld: ref<TandemHostWorld>;
   private let m_curtain: ref<TandemCurtain>;
 
   // Host: the journal snapshot is owed (sent once the world plays), and the
@@ -66,6 +67,8 @@ public class TandemStorySystem extends ScriptableSystem {
   // Both of those taken at the load for a join chosen in the co-op menu,
   // before its welcome (HoldEarly): given back if the welcome never comes.
   private let m_heldEarly: Bool;
+  // This world was loaded for the join (HoldEarly): its save is our own world.
+  private let m_loadedForJoin: Bool;
   private let m_touched: array<Uint32>;
   private let m_touchedBefore: array<Int32>;
   private let m_ownTracked: Uint32;
@@ -215,6 +218,8 @@ public class TandemStorySystem extends ScriptableSystem {
     this.m_world.Start(this.GetGameInstance(), this);
     this.m_openWorld = new TandemOpenWorld();
     this.m_openWorld.Start(this.GetGameInstance(), this);
+    this.m_hostWorld = new TandemHostWorld();
+    this.m_hostWorld.Start(this.GetGameInstance(), this);
     this.m_curtain = new TandemCurtain();
     this.m_curtain.Start(this.GetGameInstance());
     // Journal changes: the host sends them; every game keeps the last quest
@@ -253,6 +258,7 @@ public class TandemStorySystem extends ScriptableSystem {
     }
     this.m_frozen = true;
     this.m_heldEarly = true;
+    this.m_loadedForJoin = true;
     if !this.m_saveLocked {
       this.m_saveLocked = true;
       SaveLocksManager.RequestSaveLockAdd(this.GetGameInstance(), n"tandem");
@@ -288,6 +294,9 @@ public class TandemStorySystem extends ScriptableSystem {
       return;
     }
     this.m_inGame = false;
+    if IsDefined(this.m_hostWorld) {
+      this.m_hostWorld.Stop();
+    }
     if IsDefined(this.m_dialogue) {
       this.m_dialogue.Stop();
     }
@@ -318,6 +327,11 @@ public class TandemStorySystem extends ScriptableSystem {
     this.m_playing = TandemStory.Playing(this.m_playing, this.Now(), this.m_attachedAt);
     this.HandleEvents();
     let solo = TandemStory.Solo(this.m_you, this.m_playing);
+    // The host's world and our V's record (HostWorld.reds, VRecord.reds):
+    // in a session or not (the record is given after a load).
+    if IsDefined(this.m_hostWorld) {
+      this.m_hostWorld.Tick(this.Now(), this.m_isHost, this.m_you != 0u, this.m_playing);
+    }
     // Our activity pins just put back: still as our world has them.
     if solo && IsDefined(this.m_openWorld) {
       this.m_openWorld.AfterLeave(this.Now());
@@ -353,6 +367,22 @@ public class TandemStorySystem extends ScriptableSystem {
       }
     }
     this.Schedule();
+  }
+
+  // The world was loaded for this session's join (the co-op menu's).
+  public func HeldEarly() -> Bool {
+    return this.m_loadedForJoin;
+  }
+
+  // The trip home: the ledger as the session left it (VRecord.reds), back
+  // in the save's own field before the save.
+  public func LedgerFromRecord(words: array<Uint64>) -> Void {
+    TandemStory.CarryLoad(words);
+    this.m_ledger = TandemStory.CarryWords();
+  }
+
+  public func HostWorld() -> ref<TandemHostWorld> {
+    return this.m_hostWorld;
   }
 
   public func InSession() -> Bool {
@@ -2020,6 +2050,17 @@ public class TandemStorySystem extends ScriptableSystem {
     } else if Equals(command, "story prefabs") || Equals(command, "story gates") {
       if IsDefined(this.m_world) {
         this.m_world.Report(StrAfterFirst(command, "story "));
+      }
+    } else if Equals(command, "story world") || StrBeginsWith(command, "story world ") {
+      // The host's world on ours: its state; the catalogue's facts set now
+      // (facts), our own world's first reads (before), one fact (fact NAME).
+      if IsDefined(this.m_hostWorld) {
+        let what = StrAfterFirst(command, "story world ");
+        if StrBeginsWith(what, "fact ") {
+          this.m_hostWorld.ReportFact(StrAfterFirst(what, "fact "));
+        } else {
+          this.m_hostWorld.Report(what);
+        }
       }
     } else if Equals(command, "story activities") || StrBeginsWith(command, "story activity ") {
       // The host's open-world activities on our map; one pin (open, done,

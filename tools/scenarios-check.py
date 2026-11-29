@@ -144,7 +144,7 @@ def main() -> int:
         text = path.read_text()
         own = set(re.findall(r"^\s*(\w+)\(\)\s*\{", text, re.M))
         assigned = harness_vars | set(re.findall(r"(?:^|[\s;])(\w+)=", text))
-        assigned |= set(re.findall(r"^\s*(?:p?query|await_p?value|await_changed)\s+(\w+)\s", text, re.M))
+        assigned |= set(re.findall(r"^\s*(?:p?query|await_p?value|await_changed|world_fact)\s+(\w+)\s", text, re.M))
         for names in re.findall(r"\bread\s+(?:-\w+\s+)*([\w ]+)", text):
             assigned |= set(names.split())
         assigned |= set(re.findall(r"\bfor\s+(\w+)\s+in\b", text))
