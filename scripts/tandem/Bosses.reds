@@ -209,7 +209,7 @@ public class TandemBosses {
   // told dead or killed): said here at once, its bar ended. A boss spawned
   // for a test went from the lists, its entity deleted, within 0.2 s of
   // its death, before a scan saw it dead (boss-chimera, 2026-11-29).
-  public func Died(npc: Uint32) -> Void {
+  public func DeathTold(npc: Uint32) -> Void {
     let body = this.Find(npc);
     if !IsDefined(body) || body.dead {
       return;
