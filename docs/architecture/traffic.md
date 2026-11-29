@@ -13,9 +13,12 @@ machine was in use): the core, the mock player and the tests are done and
 pass; the scripts compile; the scenarios at the end are what to run first.
 
 **Where the rules live:** what `Traffic.reds` decides (how far a car is
-shared and kept, which waits for a place, a car stopping for a V on foot,
-the checks' timers, a proxy's look, wreck, health and lamps, hand-over
-refusals, retiring a proxy, a vehicle's flags) is core's:
+shared and kept, each round's share: ours kept or dropped, new ones held
+back, placed or waiting, the farthest swapped; a car stopping for a V on
+foot, the checks: a missing proxy, a body gone, spawning or put off, an
+orphan; removing ours where another game runs the street; a proxy's
+look, wreck, health and lamps, hand-over refusals,
+retiring a proxy, a vehicle's flags) is core's:
 `tandem/traffic.hpp` (`core/src/traffic_rules.cpp`,
 `tests/traffic_rules_test.cpp`), asked through `TandemTrafficRules`
 (`plugin/src/street_natives.cpp`, `StreetNatives.reds`).

@@ -22,6 +22,38 @@ bool Waits(bool racer, bool waiting, float nearest, float waitingNear) {
 
 bool Swaps(float waitingNear, float farNear) { return waitingNear + kSwapMargin <= farNear; }
 
+bool Afoot(bool mounted, bool hidden) { return !mounted && !hidden; }
+
+bool LeavesOneSided(bool body, bool away, bool owns, bool seated, bool taken, std::int32_t flags) {
+  return !away && !owns && body && !seated && !taken && (flags & 1) != 0;
+}
+
+Ours OursStep(bool body, bool away, bool taken, float nearest, float reach) {
+  if (!body || !KeepsShared(away, taken, nearest, reach))
+    return Ours::Drop;
+  return nearest <= kNearRange ? Ours::Near : Ours::Shared;
+}
+
+bool HoldAsked(bool away, bool known, bool remote) { return !away && !known && !remote; }
+
+bool RacerOurs(bool held, bool away, bool racing, bool remote) {
+  return !held && !away && (racing || remote);
+}
+
+Place PlaceStep(float distance, bool racer, std::int32_t count, bool waiting, float waitingNear) {
+  if (!(distance <= ShareReach(racer)))
+    return Place::Out;
+  if (count < kMaxAnnounced)
+    return Place::Announce;
+  return Waits(racer, waiting, distance, waitingNear) ? Place::Wait : Place::Out;
+}
+
+bool Swappable(bool mine, bool seen) { return mine && seen; }
+
+bool Farther(bool racer, float nearest, float farNear) { return !racer && nearest > farNear; }
+
+bool KeptShared(bool mine, bool seen) { return !mine || seen; }
+
 bool YieldLooks(std::int32_t afoot, std::int32_t flags, bool crowd) {
   return afoot > 0 && (flags & 71) == 0 && crowd;
 }
@@ -69,6 +101,16 @@ bool ProxyChecked(bool mine, bool claimed, bool own, bool body) {
   return !mine && !claimed && (!own || !body);
 }
 
+Gone GoneStep(bool body, bool spawning, float goneSince) {
+  if (body)
+    return Gone::Present;
+  if (spawning)
+    return Gone::Spawning;
+  return goneSince == 0.0f ? Gone::Since : Gone::Further;
+}
+
+bool StillMissing(bool listed, bool found) { return listed && !found; }
+
 float RespawnWait(std::int32_t tries) {
   return std::min(3.0f * std::pow(2.0f, static_cast<float>(tries)), 60.0f);
 }
@@ -84,6 +126,16 @@ Respawned RespawnSaid(bool first, bool rebuilt, std::int32_t tries) {
     return Respawned::Rebuilt;
   return Respawned::Fallback;
 }
+
+bool RemoveAsked(bool removeMode, bool playerMounted) { return removeMode && !playerMounted; }
+
+bool RemoveTimed(float density, float removedAt, float now) {
+  if (density < kDensityQuiet)
+    return false;
+  return !(now - removedAt < kRemoveGap && now >= removedAt);
+}
+
+bool SeatsPlayer(bool isPlayer, std::uint32_t puppetOf) { return isPlayer || puppetOf != 0; }
 
 bool Orphaned(bool mine, bool listed, bool claimed, std::uint32_t runBy, std::uint32_t you) {
   return !mine && !listed && !claimed && runBy != you;
