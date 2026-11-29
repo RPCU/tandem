@@ -310,6 +310,20 @@ public class VmNpc extends NPCPuppet {
 
 public class VmPlayer extends PlayerPuppet {
   public let vmAttitude: ref<VmAttitude>;
+  public let vmInvisible: Bool;
+  public let vmSenseType: gamedataSenseObjectType;
+
+  public func IsInvisible() -> Bool {
+    return this.vmInvisible;
+  }
+
+  public func SetInvisible(isInvisible: Bool) -> Void {
+    this.vmInvisible = isInvisible;
+  }
+
+  public func SetSenseObjectType(type: gamedataSenseObjectType) -> Void {
+    this.vmSenseType = type;
+  }
 
   public func GetAttitudeAgent() -> ref<AttitudeAgent> {
     return this.vmAttitude;
