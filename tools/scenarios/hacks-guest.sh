@@ -1,5 +1,6 @@
 # As a guest: the host's NPC netrunner traces our V through its proxy, and our quickhack on a proxy goes to the host
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure join
 host_world recordings/npcs.rec --mode idle --body male --hack-player 10
 expect 'in the session as player' 30

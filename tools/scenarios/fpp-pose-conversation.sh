@@ -1,5 +1,6 @@
 # As a guest in the host's conversation (a vanilla scene at tier 4, its player's body sets read from the scene: none for the puppet's rig): our V stays ours, the host's puppet idles on its own graph, its line voiced on it; the hint lets us watch through the host's eyes (g) and back
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-28 (#171)
 ensure join scene_replay=on
 # The host V's line: its puppet's mouth has no lever yet (fpp-poses.md).
 allow_fallback 'v lipsync'

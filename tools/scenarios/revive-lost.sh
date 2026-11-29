@@ -1,6 +1,7 @@
 # As host: the mock player is down and our V goes down too: nobody is up, the session is lost and our game shows the death screen
 # runs last
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-22 (sweep)
 # Leaves the game on its death screen: run it last, then load a save.
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body female --go-down 10

@@ -1,5 +1,6 @@
 # As a guest: our story gates go to the host, the host's further story is told in words at the join
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 # The mock host says its story has lifted the Watson lockdown and opened
 # Dogtown (gates 3). Our save decides ours: one in Act 2 or later says the
 # same gates open; one in Act 1 hears the Watson note.

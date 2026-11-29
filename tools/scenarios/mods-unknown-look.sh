@@ -1,5 +1,6 @@
 # A player wears clothes from a mod our game lacks: plain trousers for theirs, their jacket left off, one notice for both
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 # On purpose: records of a mod our game lacks.
 allow_fallback "record substituted"
 ensure host

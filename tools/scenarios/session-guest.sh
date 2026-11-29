@@ -1,5 +1,6 @@
 # A real host's recorded session replayed to our V as a guest: proxies come and go, the story mirrored, no storms, orphans or stalls
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-22 (sweep)
 ensure join
 host_world - --mode idle
 if [ "$sessioned" != 1 ]; then

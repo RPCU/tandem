@@ -1,5 +1,6 @@
 # As the host, our NPCs are scaled to the mean of the players' levels, the guest is told each one's level, and they are ours again when it leaves
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 # NPCs to share whatever the street holds (rain and night empty it).
 cmd npc spawn 3

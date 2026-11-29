@@ -1,5 +1,6 @@
 # Another player busy (a workspot, then photo mode): its puppet is held where it sat and the notices say photo mode; free again, it moves on
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 cmd teleport home
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body male --activity workspot --activity-at 6 --activity-for 12

@@ -1,5 +1,6 @@
 # As host: a guest that owns its own area runs world vehicles there (one driven by its NPC, chasing us once we meet); it walks into our region (its cars shown as proxies), then walks off leaving them: handed over to our game, same bodies, its driver still at the wheel, the moving one back in our traffic
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 address=$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')
 peer join "$address":27450 --name far --mode region --region-far 400 --region-walk-at 10 --region-leave-at 50 \

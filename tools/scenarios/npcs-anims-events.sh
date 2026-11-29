@@ -1,5 +1,6 @@
 # As the host: a fighting ganger's states (combat, aim, shoot, reload, crouch) leave when the game changes them (the wraps of NPCStatesComponent), none is left for the 2 s poll to find
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 cmd god on
 # front: the puppet 3 m ahead of our V; the ganger 12 m ahead, hostile to both.

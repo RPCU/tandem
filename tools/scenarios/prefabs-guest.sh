@@ -1,5 +1,6 @@
 # As a guest: the host's quest prefabs load in our world while grouped, go when apart, come back, and go when the session ends
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 # The mock host names a prefab no sector of ours belongs to (an unknown node
 # ref: the streaming system answers "unknown" and loads nothing): the path is
 # the real one (the handler's mode, the streaming queue), nothing appears.

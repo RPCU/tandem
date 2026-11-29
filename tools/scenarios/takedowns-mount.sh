@@ -1,5 +1,6 @@
 # As a guest: the host's puppet's body is probed for the grapple slot as it comes, and a proxy mounted on that slot is read back: the game's mount, or why not
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure join
 host_world recordings/npcs.rec --mode front --body male
 expect 'puppet 6[0-9]{4}: clips walk' 60

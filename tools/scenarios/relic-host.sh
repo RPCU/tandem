@@ -1,5 +1,6 @@
 # A guest's second chance (Relic, Sensory Protocol) asks the host to wipe its NPC's memory: the host checks whether its NPC sees the guest's puppet first
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 # NPCs to hack whatever the street holds (rain and night empty it).
 cmd npc spawn 3

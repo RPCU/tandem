@@ -1,5 +1,6 @@
 # A guest's checkpoint (tandem.ini checkpoint, here asked by command): the leave steps, the save (dry: counted as written), then the same session joined again
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 # Reads whether a save may be written (test games lock theirs: saves = off);
 # runs dry, and a guest in a session saves nothing.
 ensure join saves=on

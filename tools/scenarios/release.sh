@@ -1,5 +1,6 @@
 # What a release adds: the startup check passes on the real game, a guest's install is compared at the join, the bug report is written
 # shellcheck shell=bash disable=SC2317,SC2154 # (dir, mark_file: tools/scenario.sh sets them)
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 # The startup check read the game and the mods it needs, and found no problem.
 grep_log() { remote "cd '$dir'; grep -E -m1 '$1' '$mark_file'" >/dev/null || fail "not in the log: $1"; }

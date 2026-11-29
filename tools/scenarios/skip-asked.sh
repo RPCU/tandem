@@ -1,5 +1,6 @@
 # A guest's time skip as the host: the prompt shows on the phone key, our yes moves the clock, and a skip we cannot take is declined for us
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 cmd teleport home
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body male --ask-skip 8 --skip-hours 2

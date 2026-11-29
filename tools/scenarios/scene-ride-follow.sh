@@ -1,5 +1,6 @@
 # As a guest: asked to ride in the host's quest car (a free back seat), we follow instead: nothing is done to our V, and it is not asked again for that ride
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-27 (#135)
 ensure join
 peer host --mode drive --vehicle Vehicle.v_standard25_mahir_supron_player --seat seat_front_right --scene --driver-npc Character.Panam --body male --drive-seconds 30
 expect 'in the session as player' 30

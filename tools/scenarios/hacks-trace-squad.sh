@@ -1,5 +1,6 @@
 # As a guest: the host's NPC netrunner's trace runs to its end on our V: our game ends it as alone, and the squad part (its squadmates set on us) goes to the NPC's owner
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-22 (sweep)
 # V must stand still out of combat for the trace to run its course.
 ensure join
 host_world recordings/npcs.rec --mode idle --body male --hack-player 120

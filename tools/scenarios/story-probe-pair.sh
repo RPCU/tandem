@@ -1,6 +1,7 @@
 # Two games, the story without playing it: our game hosts and drives its quest systems by command (a phone call, a line, a dialogue hub with a choice, a reward, a quest item, a journal entry, a gated area); the partner mirrors each one, read from its own game
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
+# regression: passed in game 2026-11-28 (#158)
 # What it cannot reach (story.md, "Story probes"): a real cinematic's
 # camera and cast, a vehicle scene, a mission's own branch.
 ensure host

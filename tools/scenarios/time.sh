@@ -1,5 +1,6 @@
 # A V in a Sandevistan slows only the NPCs around it, for everyone; the host's own dilation never slows the shared world
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 cmd god on
 # An NPC 12 m ahead, neutral to our V: shared with the mock player, inside its bubble.

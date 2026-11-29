@@ -1,5 +1,6 @@
 # A radio or TV's station V picks is the other player's too; the other player picks another and ours follows
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-28 (#148)
 # Where: DEVICES_AT (a fixture or "X Y Z": a radio or TV within 40 m; default
 # v-door: V's flat, its radio and TV).
 # To look at and listen to: the station changes with the radio's own sound

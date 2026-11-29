@@ -1,5 +1,6 @@
 # A player jumps, lands, climbs a ladder and swings a blade: each move is heard on its puppet (foot plants, landing efforts, the swing and its impact)
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode course --body male \
   --hold Items.Preset_Katana_Default --melee 4

@@ -1,5 +1,6 @@
 # As a guest, an NPC's melee hit waits for its proxy's swing on our screen, then runs on our V by our rules (block, parry, dodge), never for more than the host computed
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-22 (sweep)
 # On purpose: the mock host's attack record is unknown here (the stand-in below).
 allow_fallback "record substituted"
 ensure join

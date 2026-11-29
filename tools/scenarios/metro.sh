@@ -1,5 +1,6 @@
 # A partner rides the NCART away: no train copy, the puppet hidden with a notice, the skip, back at the exit station
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode metro --body female --metro-at 8 --metro-for 30
 expect 'spawning ' 30

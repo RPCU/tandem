@@ -1,6 +1,7 @@
 # Two games: the partner sets off an explosive barrel; it goes up on both screens, from the partner's puppet on ours, and stays gone on both
 # shellcheck shell=bash disable=SC2317
 # needs two games
+# regression: passed in game 2026-11-28 (#153)
 # Where: DEVICES_AT (a fixture or "X Y Z": a spot 10 to 40 m from a whole
 # explosive barrel; unset: found in game, find_spot barrel 10 40).
 # To look at and listen to: one blast on each screen, with its sound, at the

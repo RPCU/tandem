@@ -1,5 +1,6 @@
 # As host with native_prompts = off in tandem.ini: no prompt is the game's own interaction, the puppet's body gets no interaction component from its donor, and the Trade prompt on the player beside us is the one we draw, as before
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-22 (sweep)
 # On purpose (no silent fallback, docs/architecture/degradations.md): tandem.ini switches the game's own prompts off.
 expect_degraded "drawn prompts"
 ensure host trade=on native_prompts=off

@@ -1,5 +1,6 @@
 # The host shares its NPCs: a joining player records spawns and states
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 # NPCs to share whatever the street holds (rain and night empty it).
 cmd npc spawn 3

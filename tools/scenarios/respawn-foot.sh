@@ -1,5 +1,6 @@
 # As host: our V is out with the mock player on foot in front of it: it gets up at the mock's last spot on foot, 1.5 m off it when that is clear
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body female
 expect 'joined \(player [0-9]+' 20

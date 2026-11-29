@@ -1,5 +1,6 @@
 # A player swims the course's water (in, strokes on the surface, a dive, back up, out): each is heard on its puppet, and its water stops with it
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode course --body female
 expect 'joined \(player [0-9]+' 20

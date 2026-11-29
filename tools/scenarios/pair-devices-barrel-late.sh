@@ -1,6 +1,7 @@
 # Two games: a barrel our game blew up while the partner was out of the session, standing whole in front of the partner, is its wreck on the partner's screen the moment it joins, with no blast
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
+# regression: passed in game 2026-11-28 (#153)
 # Where: DEVICES_AT (a fixture or "X Y Z": a spot 10 to 40 m from a whole
 # explosive barrel; unset: found in game, find_spot barrel 10 40).
 # To look at: on the partner's screen the barrel stands whole until the

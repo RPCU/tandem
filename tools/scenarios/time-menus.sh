@@ -1,5 +1,6 @@
 # The host's menus slow nothing while another player is in the session: its world runs at full speed, the mock player's clock with it
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode idle --body male
 expect 'joined \(player [0-9]+' 20

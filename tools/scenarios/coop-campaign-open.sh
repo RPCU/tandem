@@ -1,5 +1,6 @@
 # A co-op campaign continued alone with the game's own Continue opens to friends as it loads (campaign = open): the host just plays, and the mock player drops in a while later, no restart; with campaign = closed the same load plays alone. No save is written
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-28 (#165)
 ensure off campaign=open
 game_ip=$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')
 gport=${TANDEM_GAME_PORT:-$([ "${TANDEM_INSTANCE:-a}" = main ] && echo 27450 || echo 27550)}

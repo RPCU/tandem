@@ -1,6 +1,7 @@
 # Two games: the partner turns an enemy camera friendly; on both games it is friendly to both Vs and marked "Hacked by" on ours; turned back, it is hostile again on both
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
+# regression: passed in game 2026-11-28 (#148)
 # Where: DEVICES_AT (a fixture or "X Y Z": an enemy's camera within 40 m;
 # default h11-basement, the Tyger Claws' cameras, hostile unless the gig is
 # done).

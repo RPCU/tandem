@@ -1,5 +1,6 @@
 # A player drives a car round V, gets out and walks: copy, seat, parked
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 # A real drive on real roads, then out of the car (recordings/play/drive.tplay),
 # else circles round V.

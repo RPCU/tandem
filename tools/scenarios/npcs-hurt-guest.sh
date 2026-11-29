@@ -1,5 +1,6 @@
 # As a guest of a replayed host whose NPC shoots it every 2 s: each hit runs on our V by our game's rules and lowers its health
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-22 (sweep)
 # On purpose: the mock host's attack record is unknown here (the stand-in below).
 allow_fallback "record substituted"
 ensure join

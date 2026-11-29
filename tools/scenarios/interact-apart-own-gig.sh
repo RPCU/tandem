@@ -1,5 +1,6 @@
 # As a guest apart from the host (the regions switch, by hand): our use of a placed object is ours, as solo (nothing asked, the devices path as before); grouped again, the host is asked
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 # Where: INTERACT_AT (a fixture or "X Y Z", default v-door, testing.md
 # "Fixtures": V's own door, a placed device, within 200 m).
 ensure join quest_freeze=on

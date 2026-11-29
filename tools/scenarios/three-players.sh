@@ -1,5 +1,6 @@
 # Three players: two mock players join our session, hear each other through us, each has a marker in its own colour; one leaving leaves the other
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 address=$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')
 peer join "$address:27450" --mode mirror --offset 2,0,0 --body female --name peer-a

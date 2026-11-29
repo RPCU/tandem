@@ -1,5 +1,6 @@
 # Duplicate names: two mock players join as V and v while we host as V: we show them as V (2) and v (3), each hears its own, and markers and the HUD say so
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 address=$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')
 cmd coop name

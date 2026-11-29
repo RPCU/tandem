@@ -1,5 +1,6 @@
 # A dual wielding player (a pistol in each hand) shoots every 2 s, each hand in turn, each bullet ricocheting, then holsters and draws both: its puppet holds both, is dual wielding by the game's own test, and each hand's shot and bounce leave that hand's weapon
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode ghost --body female \
   --hold Items.Preset_Lexington_Default --hold-left Items.Preset_Unity_Default --shoot 2 --ricochet --holster-at 45

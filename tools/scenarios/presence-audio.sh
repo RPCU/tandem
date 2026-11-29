@@ -1,5 +1,6 @@
 # A player walks round V, shoots, holsters, draws and is hurt: its puppet posts the game's own 3D audio events, the bullet is drawn, it flinches
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode ghost --body female \
   --hold Items.Preset_Lexington_Default --shoot 3 --hurt 4 --holster-at 14

@@ -1,5 +1,6 @@
 # A guest's blade on the host's NPC: its hit reaction on the left arm, and the limb it loses on the kill goes to every proxy
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 # Earlier scenarios may have killed everyone around V: three gangers to share.
 cmd npc spawn 3

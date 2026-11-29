@@ -1,5 +1,6 @@
 # As the host, a guest's parry and block of our NPC's attack (decided on their game) make our NPC recoil as against our own V
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 cmd npc spawn 3
 expect 'npc spawn: 3 gangers' 10

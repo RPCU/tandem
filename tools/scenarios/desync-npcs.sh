@@ -1,5 +1,6 @@
 # As a guest of a lossy replayed host (a fifth of what it sends never leaves, reliable messages too; a fifth of its state goes twice): digests find what diverged, resyncs heal it, the proxies follow the session's record
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure join
 host_world recordings/npcs.rec --mode idle --body female --drop 0.2 --dup 0.2
 expect 'in the session as player' 30

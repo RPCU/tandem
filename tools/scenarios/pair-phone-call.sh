@@ -1,6 +1,7 @@
 # Two games: the partner's link request rings on our phone as an NPC's call (the phone system's own call, its widget showing their name), answered it is the phone's call view, then it closes with the link on; our call to them shows as ours to an NPC
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
+# regression: passed in game 2026-11-28 (#159)
 # To look at (the shots): pair-phone-ring, the game's incoming-call widget
 # with the partner's name and the unknown avatar, as an NPC's call rings;
 # pair-phone-on, the game's audio call view with their name.

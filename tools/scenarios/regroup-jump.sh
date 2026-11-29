@@ -1,5 +1,6 @@
 # The host's V taken far with no travel of its own (a quest's teleport): the guest is offered to join it; a test's teleport is not offered
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-27 (#139)
 ensure host
 cmd teleport home
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body male --regroup-answer no

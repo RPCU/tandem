@@ -1,6 +1,7 @@
 # Two games: a pane the partner breaks breaks on our screen too, and the session's record of what broke is the same on both
 # shellcheck shell=bash disable=SC2317
 # needs two games
+# regression: passed in game 2026-11-28 (#148)
 # Where: GLASS_AT (a fixture or "X Y Z [YAW]": V looking at a window or a
 # glass pane, a shop front, a bus shelter; default kabuki-market).
 # To look at: the pane the partner's V looks at shatters on both screens (the

@@ -1,5 +1,6 @@
 # As a guest of a replayed host: proxies take the host's NPC animation states (alert, aim, shoot, crouch, reload, cover) and shots
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure join
 peer host --mode idle --body male --replay recordings/npcs.rec --anims tools/scenarios/npcs-anims.anims
 expect 'in the session as player' 30

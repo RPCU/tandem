@@ -1,6 +1,7 @@
 # Two games: a radio or TV's station our V picks plays on the partner's copy; the partner picks another and ours follows
 # shellcheck shell=bash disable=SC2317
 # needs two games
+# regression: passed in game 2026-11-28 (#148)
 # Where: DEVICES_AT (a fixture or "X Y Z": a radio or TV within 40 m; default
 # v-door, V's flat).
 # To listen to: the same station on both games after each change (the song's

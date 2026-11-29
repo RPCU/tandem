@@ -1,5 +1,6 @@
 # As host: our traffic and parked cars shared with a guest, its rams applied to the real cars, a car it takes from its driver becomes its own
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-27 (#141)
 # Needs traffic around V: the test field has parked cars only (2026-11-21:
 # the guest took a parked one, nobody to put out). TRAFFIC_AT (a fixture or
 # "X Y Z [YAW]", default drake-ave, testing.md "Fixtures") is a busy street.

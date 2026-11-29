@@ -1,5 +1,6 @@
 # Our V hits proxies as a guest: damage, status effects and instant kills go to the host; health, death and kill credit come back
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure join
 host_world recordings/npcs.rec --mode idle --body female
 expect 'puppet 6[0-9]{4}: clips walk' 60

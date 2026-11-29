@@ -1,5 +1,6 @@
 # As host in a private scene: the guest's puppet fades out near us, the guest sees us busy and held where it began
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 # `story private on` stands in for a real private scene (a romance or a
 # minor chat; engine/scenes.cpp classifies those: "scenes: … is private").
 ensure host

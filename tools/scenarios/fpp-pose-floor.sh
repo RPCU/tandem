@@ -1,5 +1,6 @@
 # As a guest: the host's V lying on the floor of q101_07c, a workspot with anim sets for the base rigs too: read as authored for the puppet, played on its own graph, never hidden
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-28 (#171)
 ensure join
 # Its final anim sets: man_base, woman_base, player_{ma,wa}_skeleton
 # (research engine/story.md §13.183).

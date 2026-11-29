@@ -1,5 +1,6 @@
 # As a guest: the host's two-seat quest car (an NPC drives, the host beside it) has no seat for us: a seat or nothing, so we are not asked to ride, we follow (told so), never carried unseen
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-27 (#135)
 ensure join
 peer host --mode drive --vehicle Vehicle.v_sport2_porsche_911turbo --seat seat_front_right --scene --driver-npc Character.Panam --body male --drive-seconds 40
 expect 'in the session as player' 30

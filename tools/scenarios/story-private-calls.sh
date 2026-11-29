@@ -1,5 +1,6 @@
 # As host: a guest's answer to a romance partner's call is refused and the call rings on; apart from us, a guest cannot decline or answer for us a call that leaves a choice
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 # Test contacts named after a partner (judy_tandem_test) and the usual one
 # (tandem_test): no real quest listens to their phone facts.
 ensure host

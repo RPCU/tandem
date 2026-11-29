@@ -1,5 +1,6 @@
 # As host riding in the mock player's car: the driver vanishes (no goodbye): our V is let out, the copy stays parked, nothing freezes
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode drive --body female --vanish-at 25
 expect 'copy spawning' 30

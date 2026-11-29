@@ -1,5 +1,6 @@
 # As the host with friendly fire off (the default), a guest's grenade never reaches our V: the guest's game does not even send it
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body female --area-hit 3
 # (The host logs its rules once per session, which the harness keeps across

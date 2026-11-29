@@ -1,5 +1,6 @@
 # As host with the mock player up: our V goes down (no death screen), the mock player revives it, it gets up at 40 %
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-28 (#133)
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body female --revive 3
 expect 'joined \(player [0-9]+' 20

@@ -1,5 +1,6 @@
 # A partner's summoned car is seen from its arrival: it drives in on its own (one copy, on its owner's stream), parks where its owner's game has it, is summoned again (the same copy moves), and its owner gets into that copy (no second one)
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-28 (#144)
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode drive --body female \
   --summon 5 --summon-again 15 --summon-board 10

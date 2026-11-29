@@ -1,5 +1,6 @@
 # As the host: a test moment is said to the guests as one to watch (kStoryMoment, kStoryWatch) with our camera's views, a private scene never is
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body male
 expect 'joined \(player [0-9]+' 20

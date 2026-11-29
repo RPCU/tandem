@@ -1,5 +1,6 @@
 # As a guest of a replayed host over a bad link: proxies spawn (reliable) and follow, all gone when the host leaves
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure join
 peer host --mode idle --body male --replay recordings/npcs.rec --latency 120 --jitter 40 --loss 5 --reorder 2
 expect 'in the session as player' 40

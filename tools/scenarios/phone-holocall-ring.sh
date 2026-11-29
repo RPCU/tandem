@@ -1,5 +1,6 @@
 # A partner's call as the game's own (link = ask): the phone system rings it, its incoming-call widget showing their name; answered, the phone's call view for a few seconds; then the call ends and the link stays
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-28 (#159)
 ensure host link=ask
 cmd teleport home
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body male --link ask --link-at 10

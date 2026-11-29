@@ -1,5 +1,6 @@
 # As a guest with scene_rigs on: the speaking actor's face rig is bound on its proxy, the host's rig poses are heard, and the face is let go with the scene
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 # Scene replay and its other rigs are off by default (not yet verified in game).
 ensure join scene_replay=on scene_rigs=on
 peer host --mode front --body male --npc Character.kab_tyger_claws_biker1_ranged1_saratoga_ma --story tools/scenarios/scene-face.story

@@ -1,5 +1,6 @@
 # The settings page's keys: changed at once and saved to tandem.ini (link and pings too), a session's own waits for its end, the session's keys and bad values refused
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 ini="$dir/red4ext/plugins/tandem/tandem.ini"
 name=$(remote "sed -n 's/^name *= *//p' '$ini'" | head -1)

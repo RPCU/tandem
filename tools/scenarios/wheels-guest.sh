@@ -1,5 +1,6 @@
 # As a guest: the host's car damaged on our copy the same way (dents, a flat tyre, the bumper off, fire, one explosion), our shot and our V on its gun go to the host, it bails out on the move and its car rolls on, its street car chases us
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure join
 peer host --mode drive --body female --car-damage 40 --exit-at 60 --traffic 2 --chase 15 \
   --npc Character.kab_tyger_claws_biker1_ranged1_saratoga_ma

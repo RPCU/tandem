@@ -1,5 +1,6 @@
 # As a guest: our own wanted level is ours alone, a crime the host's NPCs saw gives us the heat, the host's stars are not ours, and we spawn no police
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure join
 host_world - --mode idle --body female --crime-at 12 --heat 3 --heat-at 40 --heat-for 15
 expect 'in the session as player' 30

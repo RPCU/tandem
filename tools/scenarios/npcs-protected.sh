@@ -1,5 +1,6 @@
 # As a guest: a host NPC its owner's game cannot kill (immortal) takes our lethal hit and stands, never a corpse or loot here; one not said to be so comes back 1.5 s after
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure join
 # The mock host stands 20 m off with one NPC of its own that cannot die,
 # and says so (NpcHealth kNpcProtected).

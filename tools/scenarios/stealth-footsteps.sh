@@ -1,5 +1,6 @@
 # As host: a guest's footsteps at a sprint are noise from its puppet for our NPCs (the stimulus's record and tags are logged once), with a ganger hostile to puppets standing by
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 cmd npc hostile puppets
 expect 'npc hostile: .* spawning \(true\)' 10

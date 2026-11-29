@@ -1,5 +1,6 @@
 # A player's car carries a custom paint (CrystalCoat): our copy of it is painted as it spawns, by the car's own state, and stock again when its owner switches the paint off
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode drive --body female \
   --paint c81e1e,1e1ec8@120 --paint-off-at 60

@@ -1,5 +1,6 @@
 # As a guest of a replayed host: proxies follow, own crowd hidden, all gone when the host leaves, back when it returns
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure join
 host_world recordings/npcs.rec --mode idle --body female
 expect 'in the session as player' 30

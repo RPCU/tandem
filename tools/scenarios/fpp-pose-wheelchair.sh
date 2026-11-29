@@ -1,5 +1,6 @@
 # As a guest: the host's V in q101's wheelchair, a workspot whose anim sets are the first-person body's only, read from the game's data: its puppet is hidden, never posed; up again, shown
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-28 (#171)
 ensure join
 # The workspot of q101_07c_johnny_triggers (research engine/story.md
 # §13.183: its final anim sets are for player_{wa,ma}_skeleton.rig only).

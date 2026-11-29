@@ -1,5 +1,6 @@
 # Pings both ways: the mock player's spot, then its danger and the withdrawal, shown here and gone; ours reaches it; nothing of it stays when it goes
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 cmd teleport home
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body female --ping 4

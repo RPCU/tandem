@@ -1,5 +1,6 @@
 # A partner rides in a car an AI drives (a cab, a quest car): its game runs it, the copy follows, the puppet in its seat
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-27 (#135)
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode drive --vehicle Vehicle.v_standard25_mahir_supron_player --seat seat_front_right --body female --drive-seconds 20
 expect 'copy spawning' 30

@@ -1,5 +1,6 @@
 # As host: a (test) scene with the NPCs around our V is announced to a guest with its cast and staging, the actors' bodies are read and sent, a line of ours is voiced for it, and the end is said
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 # Scene replay is off by default (not yet verified in game): turned on here.
 ensure host scene_replay=on
 # Actors whatever the street holds.

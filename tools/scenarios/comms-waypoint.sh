@@ -1,5 +1,6 @@
 # Waypoints: the mock player's map pin shows here as "tandem-peer's waypoint" and goes when it takes it away
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 cmd teleport home
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body female --waypoint -1000,1900,36 --waypoint-clear 30

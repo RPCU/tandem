@@ -1,5 +1,6 @@
 # As host: a wanted guest is chased by a police car of ours with its crew (at five stars, the MaxTac AV too), hostile to its puppet and not to our V, whose health stays whole; they stand down with its stars
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-22 (sweep)
 # Needs roads near V that the spawn system can bring a car on: from the
 # test field it found none (2026-11-21: "no place for a car out of player
 # N's sight (0 found)", units on foot only). POLICE_AT (a fixture or "X Y Z

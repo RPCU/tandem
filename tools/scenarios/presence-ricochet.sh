@@ -1,5 +1,6 @@
 # A player shoots past V every 3 s and each bullet ricochets: the tracer is drawn from its puppet's muzzle to the bounce, then the ricochet's leg to what it hit
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode ghost --body female \
   --hold Items.Preset_Lexington_Default --shoot 3 --ricochet

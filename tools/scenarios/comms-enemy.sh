@@ -1,5 +1,6 @@
 # As a guest of a replayed host: its enemy ping hangs on our proxy of that NPC and follows it; its reveals outline the proxies while we are linked
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure join
 host_world recordings/npcs.rec --mode idle --body female --ping 5 --reveal 12
 expect 'in the session as player' 30

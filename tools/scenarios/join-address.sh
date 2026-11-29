@@ -1,5 +1,6 @@
 # Join by address (LAN, VPN): refusals in words (IPv6, a bad address), the mock player joined directly on the default port, the address kept as last_address and joined again with an empty answer
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 ini="$dir/red4ext/plugins/tandem/tandem.ini"
 last=$(remote "sed -n 's/^last_address *= *//p' '$ini'" | head -1)

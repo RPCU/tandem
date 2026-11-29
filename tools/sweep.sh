@@ -7,8 +7,15 @@
 #                                        PILOT=1, the pilot's, without
 #                                        TANDEM_PARTNER, the two games' ones)
 #   tools/sweep.sh --rerun-failed FILE   the failures of an earlier results file
+#   tools/sweep.sh regression            every scenario marked "# regression"
+#                                        (docs/architecture/coverage.md): the
+#                                        mock ones on TANDEM_INSTANCE (a), then
+#                                        the two games' ones with it and
+#                                        TANDEM_PARTNER (default c); those that
+#                                        passed on the same files are skipped
 #   tools/sweep.sh --list [NAME...]      the order, with each one's group
 #
+#   --no-skip      regression: run those that passed on the same files too
 #   --out DIR      results.txt and each scenario's output (NAME.log) there
 #                  (default .cache/sweeps/YYYYMMDD-HHMMSS)
 #   --timeout S    one scenario's limit (default 900, SWEEP_TIMEOUT)
@@ -23,9 +30,17 @@
 #   --weights FILE a results.txt whose seconds balance the slices (default:
 #                  one per scenario)
 #
-# Order: grouped by the scenario's ensure line (role and tandem.ini keys:
-# one restart per group), in a group those that stop the game at their end
+# Order: the two games' ones ("# needs two games") after the others, then
+# grouped by the scenario's ensure line (role and tandem.ini keys: one
+# restart per group), in a group those that stop the game at their end
 # last, "# runs last" ones after every group.
+# Passes: every PASS is noted in TANDEM_PASSES (default
+# ~/.cache/tandem/passes.txt, every worktree's) with a fingerprint of the
+# files it ran on: the scenario's own (tools/scenarios/NAME.*) and the
+# tracked sources of the build and the harness (plugin, core, peer, scripts,
+# tweaks, vendor, tools/pilot, tools/scenario.sh, game.sh, instance.sh, the
+# fixtures), committed or not; the regression group skips a scenario whose
+# last pass has today's fingerprint.
 # After a failure, a game that crashed (REDGraph's "[crash] thread" in the
 # newest red4ext/logs/redgraph-*.log, or CrashReporter.exe) or hangs (the
 # newest tandem log does not grow for 20 s after a `coop status` while the
@@ -49,8 +64,12 @@ remote() { ssh "$host" "$@"; }
 instance='' dir='' cache='' pids_fn=''
 
 out='' limit=${SWEEP_TIMEOUT:-900} by_hand='' list='' rerun='' names=() instances=1 weights=''
+regression='' no_skip=''
+passes=${TANDEM_PASSES:-$HOME/.cache/tandem/passes.txt}
 while [ $# -gt 0 ]; do
   case $1 in
+  regression) regression=1 ;;
+  --no-skip) no_skip=1 ;;
   --out) out=${2:?--out DIR} && shift ;;
   --timeout) limit=${2:?--timeout SECONDS} && shift ;;
   --by-hand) by_hand=1 ;;
@@ -59,7 +78,7 @@ while [ $# -gt 0 ]; do
   --instances) instances=${2:?--instances N} && shift ;;
   --weights) weights=${2:?--weights FILE} && shift ;;
   -h | --help)
-    sed -n '2,38p' "$0"
+    sed -n '2,54p' "$0"
     exit 0
     ;;
   -*)
@@ -100,16 +119,37 @@ needs_main() {
 
 # NAME... in sweep order: "NAME<TAB>GROUP" lines.
 order() {
-  local name f last stops group
+  local name f last pair stops group
   for name in "$@"; do
     f=$(file_of "$name")
-    last=0 stops=0
+    last=0 pair=0 stops=0
     grep -q '^# runs last' "$f" && last=1
+    # The partner game starts with the first of these: once the others ran.
+    grep -q '^# needs two games' "$f" && pair=1
     # shellcheck disable=SC2016 # (a scenario's own words)
     grep -qE '^[^#]*\$game stop' "$f" && stops=1
     group=$(sed -n 's/^ensure //p' "$f" | head -1)
-    printf '%s\t%s\t%s\t%s\n' "$last" "${group:--}" "$stops" "$name"
-  done | LC_ALL=C sort -t$'\t' -k1,1n -k2,2 -k3,3n -k4,4 | awk -F'\t' '{ print $4 "\t" ($1 == 1 ? "last, " : "") $2 }'
+    printf '%s\t%s\t%s\t%s\t%s\n' "$last" "$pair" "${group:--}" "$stops" "$name"
+  done | LC_ALL=C sort -t$'\t' -k1,1n -k2,2n -k3,3 -k4,4n -k5,5 |
+    awk -F'\t' '{ print $5 "\t" ($1 == 1 ? "last, " : "") ($2 == 1 ? "two games, " : "") $3 }'
+}
+
+# The fingerprint of the files a scenario runs on (the header's "Passes"):
+# the build's and the harness's tracked sources, once, then its own files.
+# (As the sweep starts: what it runs on, not what the tree became since.)
+sources=(plugin core peer scripts tweaks vendor tools/pilot tools/scenario.sh tools/game.sh tools/instance.sh tools/scenarios/fixtures.txt)
+build_print=$({
+  git ls-files -s -- "${sources[@]}"
+  git diff HEAD -- "${sources[@]}"
+} | sha256sum | cut -c1-16)
+fingerprint() {
+  { echo "$build_print" && cat tools/scenarios/"$1".*; } | sha256sum | cut -c1-16
+}
+
+# NAME passed on these files before (its last line in the passes file).
+passed_here() {
+  [ -f "$passes" ] || return 1
+  [ "$(awk -F'\t' -v n="$1" '$1 == n { p = $2 } END { print p }' "$passes")" = "$(fingerprint "$1")" ]
 }
 
 if [ -n "$rerun" ]; then
@@ -122,6 +162,30 @@ if [ -n "$rerun" ]; then
     echo "sweep: no failure in $rerun"
     exit 0
   }
+elif [ -n "$regression" ]; then
+  [ ${#names[@]} -eq 0 ] || {
+    echo "sweep: regression takes no names" >&2
+    exit 2
+  }
+  # Two games at most: the mock ones on ours, then the pairs on ours and
+  # the partner (docs/architecture/coverage.md, "The regression set").
+  [ "$instances" = 1 ] || {
+    echo "sweep: regression runs on one game and its partner, not --instances" >&2
+    exit 2
+  }
+  skipped=0
+  for f in tools/scenarios/*.sh; do
+    grep -q '^# regression' "$f" || continue
+    name=$(basename "$f" .sh)
+    if [ -z "$no_skip" ] && [ -z "$list" ] && passed_here "$name"; then
+      skipped=$((skipped + 1))
+      continue
+    fi
+    names+=("$name")
+    if grep -q '^# needs two games' "$f"; then export TANDEM_PARTNER=${TANDEM_PARTNER:-c}; fi
+  done
+  echo "== regression: ${#names[@]} scenarios, $skipped skipped (passed on these files; --no-skip runs them)"
+  [ ${#names[@]} -gt 0 ] || exit 0
 elif [ ${#names[@]} -eq 0 ]; then
   for f in tools/scenarios/*.sh; do
     name=$(basename "$f" .sh)
@@ -353,6 +417,8 @@ sweep_slice() {
     seconds=$((SECONDS - start))
     if [ "$rc" = 0 ]; then
       printf '%s\tPASS\t%s\tpass\t\t%s\n' "$name" "$seconds" "$extra" >>"$results"
+      mkdir -p "$(dirname "$passes")"
+      printf '%s\t%s\t%s\t%s\n' "$name" "$(fingerprint "$name")" "$(date +%F)" "$instance" >>"$passes"
       printf '[%s%d/%d] %-28s PASS %4d s\n' "$tag" "$i" "$total" "$name" "$seconds"
       continue
     fi

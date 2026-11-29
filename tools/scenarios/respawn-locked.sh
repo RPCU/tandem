@@ -1,5 +1,6 @@
 # As a guest: the mock host's quest blocks fast travel (StoryState's no-fast-travel flag) and no spot beside it fits (a test): our V never respawns far away, it waits 10 s for a spot, then gets up where it fell, with a notice
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-22 (sweep)
 ensure join
 peer host --mode front --body female --no-fast-travel
 expect 'in the session as player' 30

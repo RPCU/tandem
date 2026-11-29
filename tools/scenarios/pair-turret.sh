@@ -1,6 +1,7 @@
 # Two games: the host's turret fires at the partner's V: the partner's copy locks it, says so, and fires the host's shots for real; turned friendly by the partner it fires at nobody on either game
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
+# regression: passed in game 2026-11-28 (#153)
 # Where: TURRET_AT (a fixture or "X Y Z": a sentry, a security turret that
 # is not the police's, within 40 m, as `device friendly` and the query
 # take it; unset: found in game, find_spot sentry 10 40).

@@ -1,5 +1,6 @@
 # As host: units we spawn for a wanted guest hunt its puppet 12 m off and never take our V on (neutral to it, never their threat): our V's health stays whole; they stand down with the guest's stars
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-22 (sweep)
 ensure host
 # A street (POLICE_AT, as police-host-cars): room around the puppet.
 at "${POLICE_AT:-drake-ave}"
