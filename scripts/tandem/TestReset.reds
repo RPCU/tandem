@@ -6,6 +6,15 @@
 // leftovers gone, and logs "test reset: ready (...)" with whatever it could
 // not clear, or "test reset: failed (...)" when V is not on foot at the
 // field (the scenario then fails).
+//
+// It also says when our V has settled after a move, for the harness to wait
+// on instead of a fixed time (tools/scenario.sh at, moved, pat): armed by
+// the teleport command and "test query settle", and by any jump of more
+// than 5 m in a tick or a gap between ticks (a loading screen), it logs
+// "teleport: settled at X Y Z after N s" once our V has stood still for 1 s
+// over 20 ticks with no gap: the world runs again and nothing moves it (no
+// engine signal for the streaming's end: a body that stopped falling, as
+// the reset's own settling).
 
 public class TandemTestReset {
   // The test field: "teleport home", an empty street corner.
@@ -21,7 +30,18 @@ public class TandemTestReset {
   private let m_tries: Int32;
   private let m_last: Vector4;
   private let m_stillSince: Float;
+  private let m_lastTick: Float;
   private let m_left: array<String>;
+  // The settle watch: on, since when, our V's last spot, its last tick, the
+  // still time and the ticks since.
+  private let m_watch: Bool;
+  private let m_watchFrom: Float;
+  private let m_watchLast: Vector4;
+  private let m_watchTick: Float;
+  private let m_watchStill: Float;
+  private let m_watchTicks: Int32;
+  // At the field already when the reset's teleport came: nothing to stream.
+  private let m_wasNear: Bool;
 
   public func Start(game: GameInstance, system: ref<TandemSystem>, now: Float) -> Void {
     this.m_game = game;
@@ -32,6 +52,50 @@ public class TandemTestReset {
     ArrayClear(this.m_left);
     TandemNative.Log("test reset: start");
     this.Clear(now);
+  }
+
+  // The settle watch from now (tools/scenario.sh waits for its line).
+  public func Arm(game: GameInstance, now: Float) -> Void {
+    this.m_game = game;
+    this.m_watch = true;
+    this.m_watchFrom = now;
+    this.m_watchStill = now;
+    this.m_watchTicks = 0;
+    let player = GetPlayer(game);
+    if IsDefined(player) {
+      this.m_watchLast = player.GetWorldPosition();
+    }
+  }
+
+  private func Settle(now: Float) -> Void {
+    let player = GetPlayer(this.m_game);
+    if !IsDefined(player) {
+      return;
+    }
+    let at = player.GetWorldPosition();
+    // A jump (a teleport, a goto) or a gap between ticks (a loading
+    // screen): the world around our V streams in from now.
+    let jumped = Vector4.Distance(at, this.m_watchLast) > 5.0;
+    let gap = this.m_watchTick > 0.0 && now - this.m_watchTick > 0.25;
+    this.m_watchTick = now;
+    if (jumped || gap) && !this.m_watch {
+      this.m_watch = true;
+      this.m_watchFrom = now;
+    }
+    if !this.m_watch {
+      this.m_watchLast = at;
+      return;
+    }
+    if gap || Vector4.Distance(at, this.m_watchLast) > 0.05 {
+      this.m_watchStill = now;
+      this.m_watchTicks = 0;
+    }
+    this.m_watchLast = at;
+    this.m_watchTicks += 1;
+    if now - this.m_watchStill >= 1.0 && this.m_watchTicks >= 20 {
+      this.m_watch = false;
+      TandemNative.Log(s"teleport: settled at \(FloatToStringPrec(at.X, 2)) \(FloatToStringPrec(at.Y, 2)) \(FloatToStringPrec(at.Z, 2)) after \(FloatToStringPrec(now - this.m_watchFrom, 1)) s");
+    }
   }
 
   public func Busy() -> Bool {
@@ -99,6 +163,7 @@ public class TandemTestReset {
   }
 
   public func Tick(now: Float) -> Void {
+    this.Settle(now);
     if this.m_step == 0 {
       return;
     }
@@ -142,24 +207,30 @@ public class TandemTestReset {
           this.m_system.ClearTestCars();
         }
         TandemTravel.ExpectMove(this.m_game);
+        this.m_wasNear = Vector4.Distance(player.GetWorldPosition(), TandemTestReset.Field()) < 3.0;
         GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, TandemTestReset.Field(), TandemYawAngles(0.0));
         this.m_step = 2;
         this.m_since = now;
         this.m_stillSince = now;
+        this.m_lastTick = now;
         this.m_last = player.GetWorldPosition();
       }
       return;
     }
     // At the field: standing still on the ground for a while, the world
     // around streamed (no engine signal for that: time and a body that has
-    // stopped falling).
+    // stopped falling). A gap between ticks (a loading screen) is no
+    // stillness: the world was not running. 3 s at least after a move from
+    // afar; from the field itself (within 3 m: nothing new to stream) 0.5 s.
     let at = player.GetWorldPosition();
-    if Vector4.Distance(at, this.m_last) > 0.05 {
+    if Vector4.Distance(at, this.m_last) > 0.05 || now - this.m_lastTick > 0.25 {
       this.m_stillSince = now;
     }
     this.m_last = at;
+    this.m_lastTick = now;
     let near = Vector4.Distance(at, TandemTestReset.Field()) < 3.0;
-    let settled = now - this.m_since >= 3.0 && now - this.m_stillSince >= 1.5 && near;
+    let least = this.m_wasNear ? 0.5 : 3.0;
+    let settled = now - this.m_since >= least && now - this.m_stillSince >= 1.5 && near;
     if !settled && now - this.m_since < 20.0 {
       return;
     }

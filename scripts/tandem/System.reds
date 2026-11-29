@@ -1446,12 +1446,11 @@ public class TandemSystem extends ScriptableSystem {
     // Real time: the sim time is dilated (a shop's or the stash's screen
     // slows the world to 0.05, and twice a second became every 9 s).
     let now = EngineTime.ToFloat(GameInstance.GetEngineTime(this.GetGameInstance()));
-    // Twice a second; every frame while the test pilot plays (its actions
-    // and heartbeat come through here).
+    // The poses and the ride's seat twice a second; a command every frame
+    // (tools/game.sh cmd: it was taken twice a second, 0.23 s of waiting on
+    // average for each of a scenario's commands and queries; a file's
+    // existence asked, a stat, when there is none).
     let due = now - this.m_lastCommandCheck >= 0.45;
-    if !due && !this.PilotOn() {
-      return;
-    }
     if due {
       this.m_lastCommandCheck = now;
       if this.m_inGame {
@@ -1464,6 +1463,15 @@ public class TandemSystem extends ScriptableSystem {
       return;
     }
     this.RunCommand(command);
+  }
+
+  // (test) "teleport: settled at …" once our V stands still with the world
+  // running after this (TestReset.reds): tools/scenario.sh waits for it.
+  public func ArmSettle() -> Void {
+    if !IsDefined(this.m_testReset) {
+      this.m_testReset = new TandemTestReset();
+    }
+    this.m_testReset.Arm(this.GetGameInstance(), this.Now());
   }
 
   public func Ticks() -> Int32 {
@@ -1585,6 +1593,7 @@ public class TandemSystem extends ScriptableSystem {
       TandemTravel.ExpectMove(this.GetGameInstance());
       GameInstance.GetTeleportationFacility(this.GetGameInstance()).Teleport(GetPlayer(this.GetGameInstance()), to, TandemYawAngles(yaw));
       TandemNative.Log(s"teleport: (\(to.X), \(to.Y), \(to.Z)) yaw \(yaw)");
+      this.ArmSettle();
     } else if !TandemRideCommands.MoreCommand(this, command) && !TandemPartyCommands.Command(this, command) {
       TandemNative.Log(s"unknown command: \(command)");
     }
