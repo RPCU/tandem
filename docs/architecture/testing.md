@@ -860,7 +860,7 @@ redscript-vm (`nix/redscript-vm.nix`: jekky's interpreter, MIT, at
 bf53798, with `nix/redscript-vm.patch`) loads it (279,877 definitions,
 0.7 s), compiles `tests/scripts` over it and runs each `TandemVmTest*`
 class's static `Test*` functions, a fresh VM each (40 ms): `PASS`/`FAIL`
-lines, `ok: N passed, M failed`, exit 1 on a failure. 101 tests:
+lines, `ok: N passed, M failed`, exit 1 on a failure. 104 tests:
 `Tests.reds` (the VM's semantics, defaults, value types, the scene, its
 systems, things, input and attitudes), `Bosses.reds` (Owner, Take/Wear,
 Spots' fallback, Sample's bar and hits, the bar ended on a boss's death
@@ -879,7 +879,9 @@ poise said again on their steps, dead once then gone, a guest's kill,
 knocked out, held back under a cover; Check: an orphan removed, a missing
 one spawned; Follow: one proxy per spawn, its owner's health),
 `Revive.reds` (what our V's death becomes: down, out, the session lost,
-not ours; the notice and the vitals said), `Combat.reds` (a forwarded hit on our V capped per type by the
+not ours; the notice and the vitals said), `DeskFixes.reds` (the desk-check's fixes: a level modifier handed over
+with its body, our V's hit on an officer stamped, a drop of more stacks
+than a bag shares), `Combat.reds` (a forwarded hit on our V capped per type by the
 attack's record, a stand-in's the sender's word, none when nothing was
 sent), `ReviveDown.reds` (a revive
 of our V ignored when up, started and stopped on our bar, refused out of
