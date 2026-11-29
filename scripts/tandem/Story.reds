@@ -389,6 +389,26 @@ public class TandemStorySystem extends ScriptableSystem {
     }
   }
 
+  // A player that left, or every one at the session's end: never heard of.
+  // Ids are used again (the host is player 1 in every session): a guest
+  // that left a host's cutscene watched it again in its next session, from
+  // the old host's word, until the new host said its own (spectate-missing
+  // after spectate-leave, 2026-11-29).
+  private func ForgetTier(player: Uint32) -> Void {
+    let i = ArrayFindFirst(this.m_tierPlayers, player);
+    if i >= 0 {
+      ArrayErase(this.m_tierPlayers, i);
+      ArrayErase(this.m_tiers, i);
+      ArrayErase(this.m_tierFlags, i);
+    }
+  }
+
+  private func ForgetTiers() -> Void {
+    ArrayClear(this.m_tierPlayers);
+    ArrayClear(this.m_tiers);
+    ArrayClear(this.m_tierFlags);
+  }
+
   // A player's GameplayTier (1..5; 0: never heard) and its kStory* flags.
   public func TierOf(player: Uint32) -> Int32 {
     let i = ArrayFindFirst(this.m_tierPlayers, player);
@@ -542,6 +562,7 @@ public class TandemStorySystem extends ScriptableSystem {
           }
           this.EndPrivate();
           this.m_listen.Leave();
+          this.ForgetTiers();
           this.m_you = 0u;
           // Left from the co-op menu with no other session chosen: solo again.
           if !TandemStory.StoryOn() {
@@ -554,6 +575,7 @@ public class TandemStorySystem extends ScriptableSystem {
           // of ours held for it.
           ArrayRemove(this.m_others, event.player);
           ArrayRemove(this.m_hiddenPuppets, event.player);
+          this.ForgetTier(event.player);
           this.SetBusy(event.player, false);
           this.m_spectate.OnPlayerGone(event.player);
           if IsDefined(this.m_world) {

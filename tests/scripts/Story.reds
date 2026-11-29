@@ -50,7 +50,36 @@ public func VmTestHolds(saveLocked: Bool, frozen: Bool, holdCombat: Bool, holdGo
   this.m_holdGod = holdGod;
 }
 
+@addMethod(TandemStorySystem)
+public func VmTestTiers(step: Int32) -> Void {
+  if step == 0 {
+    this.NoteTier(1u, 5, 16 | 64);
+    this.NoteTier(3u, 2, 16);
+  } else if step == 1 {
+    this.ForgetTier(3u);
+  } else {
+    this.ForgetTiers();
+  }
+}
+
 public class TandemVmTestStory {
+  // A player's tier and flags go with it, and every one with the session:
+  // the next session's player 1 is not the last one's (a cutscene watched
+  // from the old host's word, spectate-missing).
+  public static func TestTiersForgotten() -> Void {
+    VmScene.Reset();
+    let story = new TandemStorySystem();
+    story.VmTestTiers(0);
+    TandemVmEqualInt(story.TierOf(1u), 5, "the host's tier");
+    TandemVmEqualInt(story.StoryFlagsOf(3u), 16, "a guest's flags");
+    story.VmTestTiers(1);
+    TandemVmEqualInt(story.StoryFlagsOf(3u), 0, "a player that left: never heard of");
+    TandemVmEqualInt(story.TierOf(1u), 5, "the others kept");
+    story.VmTestTiers(2);
+    TandemVmEqualInt(story.TierOf(1u), 0, "the session's end: nobody heard of");
+    TandemVmEqualInt(story.StoryFlagsOf(1u), 0, "nor its flags");
+  }
+
   // Each change of the host's flags is said once: Johnny and back, a
   // braindance, fast travel blocked and free again.
   public static func TestHostFlagNews() -> Void {
