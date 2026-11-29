@@ -814,7 +814,8 @@ tangled with its reads and writes), 9% in thin adapters. The heaviest:
    by tick (`progress::ExitOwes`, `SavesIdle`, `NoticeOf`, `CheckpointDue`;
    `Saves.reds` 78 to 65), Npcs.reds' Share, Check, Follow and FollowSeat
    split into reads and acts under the bars, their rules already core's
-   (`Npcs.reds` 343 to 342). Props
+   (`Npcs.reds` 343 to 342), what may be traded and why a trade closed
+   (`trade::WhyNot`, `WhyClosed`; `Trade.reds` 197 to 166). Props
    had none left worth a native: their one rule, who simulates, was
    already core's (`TandemArea.Owns`).
 2. **Golden traces** (next): short excerpts of real sessions' wires
@@ -844,7 +845,7 @@ redscript-vm (`nix/redscript-vm.nix`: jekky's interpreter, MIT, at
 bf53798, with `nix/redscript-vm.patch`) loads it (279,877 definitions,
 0.7 s), compiles `tests/scripts` over it and runs each `TandemVmTest*`
 class's static `Test*` functions, a fresh VM each (40 ms): `PASS`/`FAIL`
-lines, `ok: N passed, M failed`, exit 1 on a failure. 90 tests:
+lines, `ok: N passed, M failed`, exit 1 on a failure. 92 tests:
 `Tests.reds` (the VM's semantics, defaults, value types, the scene, its
 systems, things, input and attitudes), `Bosses.reds` (Owner, Take/Wear,
 Spots' fallback, Sample's bar and hits, the bar ended on a boss's death
@@ -871,7 +872,10 @@ our V may be saved, why not in the pause menu's words, the vehicle move
 path and its degradation), `SavesTick.reds` (Saves.reds: the leave steps'
 tick, what is left said once, the game's locks once clean, the save
 offered and lapsing, each failure's notice, an exit or checkpoint
-dropped by a session again, the checkpoint's period, what the Exit owes), `Story.reds` (the host's story flags said
+dropped by a session again, the checkpoint's period, what the Exit owes),
+`Trade.reds` (what the game says of an item, passed to the rule in its
+order: worn, quest, iconic, broken, charges, hidden, unsellable, a plain
+stack; why a trade closed), `Story.reds` (the host's story flags said
 once each, what of the host's story is left in our game).
 Rules core holds as state over
 time (openworld's Mirror, poses' Rules::Update) answer what the test sets;
