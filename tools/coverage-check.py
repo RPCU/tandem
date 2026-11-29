@@ -10,7 +10,9 @@ kind, their last in-game result and those in the regression set. Checked here:
   `mock` (a mock player: peer, peer2, play or host_world), `solo` (neither);
 - a row's Regression names exactly those of its scenarios marked
   `# regression` (the line tools/sweep.sh's regression group reads), and a
-  marked scenario is in some row's Regression.
+  marked scenario is in some row's Regression;
+- a row's Desk (the offline desk-check's verdict) is `ok[: …]`, `fixed (#N…)[: …]`,
+  `risk: …` or `–`.
 
 Pure text, a fraction of a second: task coverage:check, task check and CI.
 
@@ -25,6 +27,7 @@ ROOT = Path(__file__).resolve().parent.parent
 MAP = ROOT / "docs/architecture/coverage.md"
 NAME = re.compile(r"`([a-z0-9][a-z0-9-]*)`")
 KINDS = ("mock", "pair", "solo")
+DESK = re.compile(r"^(ok(: .+)?|–|fixed \(#[0-9]+(, #[0-9]+)*\)(: .+)?|risk: .+)$")
 
 
 def kind(text: str) -> str:
@@ -86,6 +89,8 @@ def main() -> int:
         if sorted(regression) != sorted(expected):
             say(number, f"Regression should be {', '.join(expected) or '–'} (the row's scenarios marked # regression)")
         in_regression.update(regression)
+        if "Desk" in row and not DESK.match(row["Desk"]):
+            say(number, f"Desk '{row['Desk']}' is none of ok, fixed (#N): …, risk: …, –")
     for n in sorted(set(scenarios) - covered):
         say(0, f"scenario {n} covers no row")
     for n in sorted(marked - in_regression):
