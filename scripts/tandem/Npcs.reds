@@ -2106,6 +2106,14 @@ public class TandemNpcs {
     return IsDefined(proxy) ? proxy.id : none;
   }
 
+  // A player puppet's record, before its body is spawned: its workspot
+  // component goes in at Extract too (by tag at Assemble it never came: a
+  // puppet grabbed by a boss "has no workspot component", boss-animals and
+  // boss-sasquatch 2026-11-29).
+  public func WatchSpotRecord(record: TweakDBID) -> Void {
+    this.m_anims.WatchRecord(record);
+  }
+
   private func SpawnProxy(npc: Uint32, record: TweakDBID, appearance: CName, position: Vector4, orientation: Quaternion) -> Void {
     this.m_anims.WatchRecord(record);
     let spec = new DynamicEntitySpec();
