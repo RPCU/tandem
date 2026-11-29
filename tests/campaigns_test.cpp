@@ -5,6 +5,7 @@
 
 #include <doctest/doctest.h>
 
+#include <chrono>
 #include <format>
 
 using namespace tandem;
@@ -113,4 +114,145 @@ TEST_CASE("campaigns: the book survives its file") {
   CHECK(mixed.campaigns == std::vector<std::string>{"pt-x"});
   CHECK(mixed.guests.empty());
   CHECK(mixed.pending.empty());
+}
+
+// The flow around the book (campaigns::Tracker, campaign_natives.cpp's).
+namespace {
+using Clock = std::chrono::steady_clock;
+
+// The main menu's list read: these saves, in its order.
+void ReadList(campaigns::Tracker &tracker, const std::vector<Save> &saves) {
+  tracker.SavesReset();
+  for (const auto &save : saves)
+    tracker.SaveSeen(save);
+}
+} // namespace
+
+TEST_CASE("campaign flow: a load from a save the menu read is known at once") {
+  campaigns::Tracker tracker;
+  ReadList(tracker, {SaveOf(0, "pt-solo", 400.0, 30), SaveOf(1, "pt-host", 3600.0, 20)});
+  tracker.Loading(1);
+  // Its time at the load is the save's, a few seconds later.
+  const auto loaded = tracker.WorldLoaded(3612.0, true);
+  CHECK(loaded.campaign);
+  CHECK_FALSE(loaded.distrusted);
+  CHECK(loaded.changed);
+  CHECK(tracker.GetWorld().playthrough == "pt-host");
+  CHECK(campaigns::IsCampaign(tracker.GetBook(), "pt-host"));
+  CHECK(tracker.CampaignSave()->index == 1);
+  // Saved: already known, nothing to write.
+  CHECK_FALSE(tracker.WorldSaved(3700.0));
+  CHECK(tracker.Report() ==
+        "campaign: 1 co-op campaign(s), a V for 0 host(s), 0 world(s) to learn; this world: "
+        "playthrough pt-host, co-op campaign yes; the menu's saves: 2");
+}
+
+TEST_CASE("campaign flow: a load whose time disagrees with the save is not that save") {
+  campaigns::Tracker tracker;
+  ReadList(tracker, {SaveOf(0, "pt-host", 3600.0, 20)});
+  tracker.Loading(0);
+  // 30 s off is still that save; more is another world.
+  CHECK_FALSE(tracker.WorldLoaded(3630.0, false).distrusted);
+  tracker.Loading(0);
+  const auto loaded = tracker.WorldLoaded(3631.0, true);
+  CHECK(loaded.distrusted);
+  CHECK(tracker.GetWorld().playthrough.empty());
+  // Known by its time instead, pending.
+  CHECK(loaded.changed);
+  REQUIRE(tracker.GetBook().pending.size() == 1);
+  CHECK(tracker.GetBook().pending[0].seconds == 3631.0);
+  // The menu's load counts once: the next world knows none.
+  CHECK_FALSE(tracker.WorldLoaded(3600.0, false).distrusted);
+  CHECK(tracker.GetWorld().playthrough.empty());
+}
+
+TEST_CASE("campaign flow: a new game is learnt from its first save at the next main menu") {
+  campaigns::Tracker tracker;
+  ReadList(tracker, {SaveOf(0, "pt-solo", 400.0, 30)});
+  tracker.Loading(-1);
+  const auto loaded = tracker.WorldLoaded(0.5, true);
+  CHECK(loaded.campaign);
+  // Its first seconds are no time to match.
+  CHECK_FALSE(loaded.changed);
+  CHECK(tracker.GetBook().pending.empty());
+  // Its first autosave is: pending.
+  CHECK(tracker.WorldSaved(905.3));
+  CHECK(tracker.GetBook().pending.size() == 1);
+  // The next main menu reads a list with that save: learnt.
+  tracker.SavesReset();
+  CHECK_FALSE(tracker.SaveSeen(SaveOf(1, "pt-solo", 400.0, 30)));
+  CHECK(tracker.SaveSeen(SaveOf(0, "pt-new", 904.0, 40)));
+  CHECK(tracker.GetBook().pending.empty());
+  CHECK(tracker.CampaignSave()->playthrough == "pt-new");
+  // Unmarked by this world, which does not know its playthrough: nothing
+  // of its own to forget.
+  CHECK_FALSE(tracker.Mark(false));
+  CHECK_FALSE(tracker.IsCampaign());
+}
+
+TEST_CASE("campaign flow: joining a host notes our V, again after each save") {
+  campaigns::Tracker tracker;
+  const auto judy = campaigns::HostOfName("Judy");
+  ReadList(tracker, {SaveOf(0, "pt-guest", 700.0, 30)});
+  tracker.Loading(0);
+  CHECK_FALSE(tracker.WorldLoaded(700.0, false).campaign);
+  CHECK(tracker.JoinedWith(judy));
+  // Welcomed again: nothing new.
+  CHECK_FALSE(tracker.JoinedWith(judy));
+  CHECK(tracker.LastV(judy)->index == 0);
+  CHECK_FALSE(tracker.LastV("name:panam"));
+  // A host by its ID, too.
+  const auto byId = campaigns::HostOfId("0123456789abcdef0123456789abcdef");
+  CHECK(byId == "id:0123456789abcdef0123456789abcdef");
+  CHECK(tracker.JoinedWith(byId));
+  CHECK(tracker.GetBook().guests.size() == 2);
+  // A new world forgets the hosts joined.
+  tracker.WorldLoaded(1500.0, false);
+  CHECK_FALSE(tracker.WorldSaved(1600.0));
+}
+
+TEST_CASE("campaign flow: a new V that joins is learnt from its saves later") {
+  campaigns::Tracker tracker;
+  const auto host = campaigns::HostOfAddress("192.0.2.10", 27450);
+  tracker.Loading(-1);
+  tracker.WorldLoaded(10.0, false);
+  // Welcomed before any save: nothing to note yet.
+  CHECK_FALSE(tracker.JoinedWith(host));
+  // Each save later is noted for that host, the world's times capped.
+  CHECK(tracker.WorldSaved(1200.0));
+  for (int i = 0; i < 40; ++i)
+    tracker.WorldSaved(2000.0 + 100.0 * i);
+  CHECK(tracker.GetWorld().seconds.size() == campaigns::kMaxWorldTimes);
+  ReadList(tracker, {SaveOf(0, "pt-v", 1201.0, 90)});
+  CHECK(tracker.LastV(host)->playthrough == "pt-v");
+  CHECK(tracker.Report().starts_with("campaign: 0 co-op campaign(s), a V for 1 host(s)"));
+}
+
+TEST_CASE("campaign flow: the kept page lasts a moment, and not past a load") {
+  campaigns::Tracker tracker;
+  const campaigns::Page page{.page = 3, .cursor = 1, .port = 27450, .hostKey = "name:judy"};
+  const Clock::time_point t0{std::chrono::seconds(100)};
+  tracker.KeepPage(page, t0);
+  CHECK(tracker.TakePage(t0 + std::chrono::seconds(3)) == page);
+  // Taken: once.
+  CHECK_FALSE(tracker.TakePage(t0 + std::chrono::seconds(3)));
+  tracker.KeepPage(page, t0);
+  CHECK_FALSE(tracker.TakePage(t0 + std::chrono::milliseconds(3001)));
+  tracker.KeepPage(page, t0);
+  tracker.Loading(0);
+  CHECK_FALSE(tracker.TakePage(t0));
+}
+
+TEST_CASE("campaign flow: the test flag marks the next world only") {
+  campaigns::Tracker tracker;
+  tracker.TestNext();
+  CHECK(tracker.WorldLoaded(1000.0, false).campaign);
+  CHECK(tracker.IsCampaign());
+  CHECK(tracker.GetBook().pending.size() == 1);
+  CHECK_FALSE(tracker.WorldLoaded(2000.0, false).campaign);
+  CHECK_FALSE(tracker.IsCampaign());
+  // Marked by hand, then unmarked: its pending time goes.
+  CHECK(tracker.Mark(true));
+  CHECK(tracker.Mark(false));
+  CHECK(tracker.GetBook().pending.size() == 1);
 }
