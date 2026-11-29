@@ -287,6 +287,14 @@ street race is its starter's: the starter's game runs the race quest as in
 single player. Decided 2026-11-21 (the user): the others may join it as new
 racers.
 
+**Where the rules live:** the standings' order, a track's checkpoints
+(within 25 m, at the time it passed), the route's fit to the HUD's count,
+the timers (gone, quiet, said again, over, a reward's window), who is paid
+and the HUD list's states are `tandem/races.hpp` (`core/src/races.cpp`,
+`tests/races_test.cpp`), asked through `TandemRaceRules`
+(`activity_natives.cpp`, `ActivityNatives.reds`); `Races.reds` reads the
+game and acts.
+
 - **Detected from the game's data.** The starter's game hears its race HUD's
   modes (a wrap of `hudCarRaceController.OnForwardVehicleRaceUIEvent`, only
   queued: `TandemActivity.QueueRaceUi`): PreRaceSetup opens the race on its

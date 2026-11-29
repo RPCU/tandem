@@ -17,10 +17,12 @@
 
 #include "tandem/activity.hpp"
 #include "tandem/interpolation.hpp"
+#include "tandem/races.hpp"
 
 #include <RedLib.hpp>
 
 #include <RED4ext/ResourcePath.hpp>
+#include <RED4ext/Scripting/Natives/Generated/Vector4.hpp>
 #include <RED4ext/Scripting/Natives/Generated/ent/EntityID.hpp>
 
 #include <algorithm>
@@ -426,6 +428,167 @@ struct TandemActivity : Red::IScriptable {
   RTTI_IMPL_TYPEINFO(TandemActivity);
   RTTI_IMPL_ALLOCATOR();
 };
+// A racer's crossing of its checkpoints (races::Track). Plain fields only.
+struct TandemRaceTrack {
+  std::int32_t checkpoint{};
+  float at{};
+  std::int32_t from{};
+  std::int32_t scanned{};
+  std::int32_t known{};
+  bool finished{};
+};
+static_assert(alignof(TandemRaceTrack) <= 8, "the script VM aligns struct locals to 8");
+
+namespace {
+std::vector<races::Point> Points(const Red::DynArray<Red::Vector4> &values) {
+  std::vector<races::Point> out;
+  out.reserve(values.size());
+  for (const auto &v : values)
+    out.push_back({v.X, v.Y, v.Z});
+  return out;
+}
+} // namespace
+
+// Street races' rules (tandem/races.hpp, tests/races_test.cpp; Races.reds):
+// `TandemRaceRules`. Pure: they only convert and call core, any thread may
+// call them.
+struct TandemRaceRules : Red::IScriptable {
+  // The standings: indices of the racers in order.
+  static Red::DynArray<std::int32_t>
+  OrderRacers(Red::DynArray<std::uint32_t> who, Red::DynArray<std::int32_t> checkpoints,
+              Red::DynArray<float> ats, Red::DynArray<bool> finished, Red::DynArray<bool> gone) {
+    std::vector<races::Racer> racers;
+    for (std::uint32_t i = 0; i < who.size() && i < checkpoints.size() && i < ats.size() &&
+                              i < finished.size() && i < gone.size();
+         ++i)
+      racers.push_back({.who = who[i],
+                        .checkpoint = checkpoints[i],
+                        .at = ats[i],
+                        .finished = finished[i],
+                        .out = gone[i]});
+    Red::DynArray<std::int32_t> out;
+    for (const auto index : races::Order(racers))
+      out.EmplaceBack(index);
+    return out;
+  }
+  static std::int32_t FirstNpc(Red::DynArray<std::uint32_t> who,
+                               Red::DynArray<std::int32_t> places) {
+    const std::vector<std::uint32_t> w(who.begin(), who.end());
+    const std::vector<std::int32_t> p(places.begin(), places.end());
+    return races::FirstNpc(w, p);
+  }
+  // A racer's checkpoints on its track.
+  static TandemRaceTrack CreditTrack(std::int32_t checkpoint, float at, std::int32_t from,
+                                     std::int32_t scanned, std::int32_t known, bool finished,
+                                     Red::DynArray<Red::Vector4> trail, Red::DynArray<float> times,
+                                     Red::DynArray<Red::Vector4> points, std::int32_t count) {
+    const auto t = Points(trail);
+    const std::vector<float> s(times.begin(), times.end());
+    const auto p = Points(points);
+    const auto track = races::Credit({.checkpoint = checkpoint,
+                                      .at = at,
+                                      .from = from,
+                                      .scanned = scanned,
+                                      .known = known,
+                                      .finished = finished},
+                                     t, s, p, count);
+    return {.checkpoint = track.checkpoint,
+            .at = track.at,
+            .from = track.from,
+            .scanned = track.scanned,
+            .known = track.known,
+            .finished = track.finished};
+  }
+  static bool Finishes(std::int32_t count, std::int32_t passed) {
+    return races::Finishes(count, passed);
+  }
+  // The route: indices of the pins (by their distances to the start line).
+  static Red::DynArray<std::int32_t> FitRoute(Red::DynArray<float> distances, std::int32_t count) {
+    const std::vector<float> d(distances.begin(), distances.end());
+    Red::DynArray<std::int32_t> out;
+    for (const auto index : races::FitRoute(d, count))
+      out.EmplaceBack(index);
+    return out;
+  }
+  // What is said.
+  static float AtAgo(float now, float ago, float otherwise) {
+    return races::AtAgo(now, ago, otherwise);
+  }
+  static bool ProgressChanged(std::int32_t checkpoint, bool finished, std::int32_t heardCheckpoint,
+                              bool heardFinished) {
+    return races::ProgressChanged(checkpoint, finished, heardCheckpoint, heardFinished);
+  }
+  static bool StandingsWanted(bool force, std::int32_t joiners) {
+    return races::StandingsWanted(force, joiners);
+  }
+  static bool BoardSay(bool force, bool same, float lastBoard, float now) {
+    return races::BoardSay(force, same, lastBoard, now);
+  }
+  static std::int32_t MaxStandings() { return races::kMaxStandings; }
+  static std::int32_t RacerFlags(bool finished, bool gone) {
+    return races::RacerFlags(finished, gone);
+  }
+  static float RacerAgo(float at, float now) { return races::RacerAgo(at, now); }
+  static bool TheirsKind(std::int32_t kind) { return races::TheirsKind(kind); }
+  // Ours.
+  static bool RaceOpen(std::int32_t phase) { return races::Open(phase); }
+  static bool BegunUnheard(bool racing, bool wasRacing, std::int32_t phase) {
+    return races::BegunUnheard(racing, wasRacing, phase);
+  }
+  static bool RaceGone(bool racing, std::int32_t phase, float seenRunning, float goAt,
+                       float endedAt, float now) {
+    return races::RaceGone(racing, phase, seenRunning, goAt, endedAt, now);
+  }
+  static bool CheckpointPassed(std::int32_t fact, std::int32_t was, std::int32_t phase) {
+    return races::CheckpointPassed(fact, was, phase);
+  }
+  static bool RouteLook(std::int32_t route, std::int32_t points, float routeAt, float now) {
+    return races::RouteLook(route, points, routeAt, now);
+  }
+  static bool GoneQuiet(std::int32_t phase, std::uint32_t who, std::uint32_t you, bool gone,
+                        bool finished, float heardAt, float now) {
+    return races::GoneQuiet(phase, who, you, gone, finished, heardAt, now);
+  }
+  static bool InfoDue(float lastInfo, float now) { return races::InfoDue(lastInfo, now); }
+  static bool RaceOver(float endedAt, bool allDone, float now) {
+    return races::RaceOver(endedAt, allDone, now);
+  }
+  static bool RewardFresh(std::int32_t phase, float endedAt, float now) {
+    return races::RewardFresh(phase, endedAt, now);
+  }
+  static bool RewardsChanged(std::int32_t which, std::int32_t current) {
+    return races::RewardsChanged(which, current);
+  }
+  static bool PaysJoiner(std::uint32_t who, std::uint32_t you, bool finished, std::int32_t place,
+                         std::int32_t firstNpc) {
+    return races::PaysJoiner(who, you, finished, place, firstNpc);
+  }
+  // Theirs (GoFor: 1 we race, 2 too late, 0 we watch).
+  static bool OtherStarter(std::uint32_t starter, std::uint32_t heard) {
+    return races::OtherStarter(starter, heard);
+  }
+  static bool GoHeard(std::int32_t phase, std::int32_t before) {
+    return races::GoHeard(phase, before);
+  }
+  static std::int32_t GoFor(std::int32_t joined) { return races::GoFor(joined); }
+  static bool OwnPayDue(bool paid, std::int32_t joined) { return races::OwnPayDue(paid, joined); }
+  static bool OwnWon(bool finished, std::int32_t place, std::int32_t npcFirst) {
+    return races::OwnWon(finished, place, npcFirst);
+  }
+  // The HUD's list (RacerState: 0 out, 1 its time, 2 its checkpoints).
+  static bool StandingsShown(std::int32_t racers, float standingsAt, float now) {
+    return races::StandingsShown(racers, standingsAt, now);
+  }
+  static bool OursShown(std::int32_t phase, float standingsAt, float lastBoard) {
+    return races::OursShown(phase, standingsAt, lastBoard);
+  }
+  static std::int32_t RacerState(bool gone, bool finished, float goAt) {
+    return races::RacerState(gone, finished, goAt);
+  }
+
+  RTTI_IMPL_TYPEINFO(TandemRaceRules);
+  RTTI_IMPL_ALLOCATOR();
+};
 } // namespace tandem::plugin
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemWorkspot, "TandemWorkspot", {
@@ -509,4 +672,48 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemActivity, "TandemActivity", {
   RTTI_METHOD(OurScene);
   RTTI_METHOD(Workspot);
   RTTI_METHOD(ApartmentScene);
+});
+
+RTTI_DEFINE_CLASS(tandem::plugin::TandemRaceTrack, "TandemRaceTrack", {
+  RTTI_PROPERTY(checkpoint);
+  RTTI_PROPERTY(at);
+  RTTI_PROPERTY(from);
+  RTTI_PROPERTY(scanned);
+  RTTI_PROPERTY(known);
+  RTTI_PROPERTY(finished);
+});
+
+RTTI_DEFINE_CLASS(tandem::plugin::TandemRaceRules, "TandemRaceRules", {
+  RTTI_METHOD(OrderRacers);
+  RTTI_METHOD(FirstNpc);
+  RTTI_METHOD(CreditTrack);
+  RTTI_METHOD(Finishes);
+  RTTI_METHOD(FitRoute);
+  RTTI_METHOD(AtAgo);
+  RTTI_METHOD(ProgressChanged);
+  RTTI_METHOD(StandingsWanted);
+  RTTI_METHOD(BoardSay);
+  RTTI_METHOD(MaxStandings);
+  RTTI_METHOD(RacerFlags);
+  RTTI_METHOD(RacerAgo);
+  RTTI_METHOD(TheirsKind);
+  RTTI_METHOD(RaceOpen);
+  RTTI_METHOD(BegunUnheard);
+  RTTI_METHOD(RaceGone);
+  RTTI_METHOD(CheckpointPassed);
+  RTTI_METHOD(RouteLook);
+  RTTI_METHOD(GoneQuiet);
+  RTTI_METHOD(InfoDue);
+  RTTI_METHOD(RaceOver);
+  RTTI_METHOD(RewardFresh);
+  RTTI_METHOD(RewardsChanged);
+  RTTI_METHOD(PaysJoiner);
+  RTTI_METHOD(OtherStarter);
+  RTTI_METHOD(GoHeard);
+  RTTI_METHOD(GoFor);
+  RTTI_METHOD(OwnPayDue);
+  RTTI_METHOD(OwnWon);
+  RTTI_METHOD(StandingsShown);
+  RTTI_METHOD(OursShown);
+  RTTI_METHOD(RacerState);
 });
