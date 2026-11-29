@@ -812,7 +812,8 @@ tangled with its reads and writes), 9% in thin adapters. The heaviest:
    system (`story.hpp`; `Story.reds` 367 to 300), the co-op menu (#217,
    `coop_menu.hpp`; `Coop.reds` 353 to 325, then 355: its entries' words
    went back to a switch), System's moves and saves (#219, `moves.hpp`,
-   `progress::SavingLocked`; `System.reds` 684 to 634), a guest's saves tick
+   `progress::SavingLocked`; `System.reds` 684 to 634, then 618: what a
+   puppet is due each tick, `puppet_rules.hpp`), a guest's saves tick
    by tick (`progress::ExitOwes`, `SavesIdle`, `NoticeOf`, `CheckpointDue`;
    `Saves.reds` 78 to 65), Npcs.reds' Share, Check, Follow and FollowSeat
    split into reads and acts under the bars, their rules already core's
@@ -847,7 +848,7 @@ redscript-vm (`nix/redscript-vm.nix`: jekky's interpreter, MIT, at
 bf53798, with `nix/redscript-vm.patch`) loads it (279,877 definitions,
 0.7 s), compiles `tests/scripts` over it and runs each `TandemVmTest*`
 class's static `Test*` functions, a fresh VM each (40 ms): `PASS`/`FAIL`
-lines, `ok: N passed, M failed`, exit 1 on a failure. 99 tests:
+lines, `ok: N passed, M failed`, exit 1 on a failure. 104 tests:
 `Tests.reds` (the VM's semantics, defaults, value types, the scene, its
 systems, things, input and attitudes), `Bosses.reds` (Owner, Take/Wear,
 Spots' fallback, Sample's bar and hits, the bar ended on a boss's death
@@ -883,7 +884,9 @@ dropped by a session again, the checkpoint's period, what the Exit owes),
 `Trade.reds` (what the game says of an item, passed to the rule in its
 order: worn, quest, iconic, broken, charges, hidden, unsellable, a plain
 stack; why a trade closed), `Story.reds` (the host's story flags said
-once each, what of the host's story is left in our game).
+once each, what of the host's story is left in our game), `Puppets.reds`
+(System.reds' DrivePuppets: a controller back on foot, a snap asked of a
+controlled body only, an arrival faded in, a seat changed to none).
 Rules core holds as state over
 time (openworld's Mirror, poses' Rules::Update) answer what the test sets;
 the pure ones answer as core does.
