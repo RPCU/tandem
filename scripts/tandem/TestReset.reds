@@ -166,6 +166,14 @@ public class TandemTestReset {
       StatusEffectHelper.RemoveStatusEffect(player, t"BaseStatusEffect.PhoneInterrupted");
       TandemNative.Log("test reset: the phone's restrictions lifted (NoPhone, PhoneInterrupted)");
     }
+    // The props tests moved, back where they first stood (Props.reds).
+    let props = TandemPropSync.Get(this.m_game);
+    if IsDefined(props) {
+      let back = props.PutBackForTest();
+      if back > 0 {
+        TandemNative.Log(s"test reset: \(back) prop(s) put back where they stood");
+      }
+    }
     // Police: the game's own de-escalation (as the mask cyberware asks it).
     let police = GameInstance.GetScriptableSystemsContainer(this.m_game).Get(n"PreventionSystem") as PreventionSystem;
     if IsDefined(police) && police.IsChasingPlayer() {
