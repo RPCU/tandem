@@ -29,9 +29,7 @@ pcmd device friendly camera
 expect_partner "devices: $camera [A-Za-z]+ changed here \\([a-z]+, [a-z+]*friendly[a-z+]*, value -?[0-9]+\\): asked of the host" 10
 expect "devices: player [0-9]+ operated $camera" 10
 expect "devices: $camera [A-Za-z]+ turned for every V here: " 10
-pause 3
-query ours device camera attitude
-expect_value "$ours" = friendly
+await_value ours = friendly 13 device camera attitude
 query theirs device camera puppet
 expect_value "$theirs" = friendly
 pquery pours device camera attitude
@@ -49,8 +47,6 @@ pcmd device hostile camera
 expect "devices: $camera [A-Za-z]+ back to its own attitude for every V here" 15
 expect_partner "devices: $camera [A-Za-z]+ back to its own attitude for every V here" 15
 expect "devices: $camera [A-Za-z]+ unmarked" 10
-pause 3
-query after device camera attitude
-expect_value "$after" = "$before"
+await_value after = "$before" 13 device camera attitude
 compare devices "$camera"
 reject 'watchdog: game thread silent'

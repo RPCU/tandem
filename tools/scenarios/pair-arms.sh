@@ -11,30 +11,25 @@ allow_fallback "hit shown by twitch"
 ensure host
 partner_join
 pat "$(spot test-field | awk '{ print $1 + 4, $2, $3, $4 }')"
-pause 3
 arm_pair() {
   local name=$1 record=$2 type=$3
   mark
   pmark
   pcmd test arms "$record"
   expect_partner "test arms: $record \($type\) installed and drawn" 10
-  pause 4
-  pcmd test arms report
-  expect_partner "test arms: installed $record, held $record \($type\)" 10
+  await_preport 14 "test arms: installed $record, held $record \($type\)" test arms report
   # (d) Our copy of its puppet holds the same arm.
-  query held held puppet
-  expect_value "$held" '~' "^$record "
+  await_value held '~' "^$record " 10 held puppet
   shotpair "pair-arms-$name-drawn"
   pcmd test arms holster
-  pause 3
-  query holstered held puppet
-  expect_value "$holstered" '~' '^none '
+  await_value holstered '~' '^none ' 13 held puppet
   shotpair "pair-arms-$name-holstered"
+  pmark
   pcmd test arms "$record"
-  pause 4
+  expect_partner "test arms: $record \($type\) installed and drawn" 14
   # (a) Its swings on our ganger: each a strike from its puppet, with the arm.
   cmd npc spawn 1
-  pause 3
+  pause 3 # settle: the ganger spawned here and its proxy on the partner's game before it swings; no line shows the proxy
   pgame pilot run tools/pilot/routines/arms.pilot >"$out/pilot-partner-$name.log" 2>&1 || note "partner pilot ($name): $(tail -2 "$out/pilot-partner-$name.log" | tr '\n' ' ')"
   expect "outcomes: npc [0-9]+ took player [0-9]+'s strike \([A-Za-z_]+\.[A-Za-z_0-9]+\): [0-9.]+ health, with $record \($type\)" 10
   expect_partner 'outcomes: strike on proxy [0-9]+: [0-9.]+ health, [0-9.]+ poise, flags [0-9]+, zone [0-9]+, part -?[0-9]+, attack [A-Za-z_]+\.[A-Za-z_0-9]+' 5
@@ -48,7 +43,7 @@ arm_pair monowire Items.NanoWires Cyb_NanoWires
 # (e) A takedown with the arms out: asked of us, accepted, our NPC down.
 pcmd test arms Items.MantisBlades
 cmd npc spawn 1
-pause 4
+pause 4 # settle: the ganger spawned here and its proxy on the partner's game before the grab; no line shows the proxy
 mark
 pmark
 pcmd takedown grab
@@ -63,7 +58,7 @@ pcmd revive fresh
 pcmd test stamina full
 pcmd god heal
 pcmd test arms Items.MantisBlades
-pause 3
+expect_partner 'test arms: Items.MantisBlades \(Cyb_MantisBlades\) installed and drawn' 13
 mark
 pmark
 cmd npc threats spawn puppets side Character.maxtac_av_mantis_wa

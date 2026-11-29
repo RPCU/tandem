@@ -13,7 +13,7 @@ ensure host scene_test=on
 PARTNER_KEYS=scene_test=on
 partner_join
 pat "$(spot test-field | awk '{ print $1 + 80, $2, $3, $4 }')"
-pause 2
+pause 2 # settle: our game has the partner's V 80 m off before the scene picks its audience; no line shows it
 mark
 pmark
 [ -z "${HAND:-}" ] || cmd story scene play hand "$HAND"
@@ -23,7 +23,7 @@ expect 'scene play: (playing|refused)' 15
 since | grep -qE 'scene play: playing' || fail "the scene did not start: $(since | grep -E 'scene play: refused' | tail -1 | sed 's/.*scene play: //')"
 expect 'listen: our conversation 0x[0-9a-f]+ plays for the players near' 15
 expect 'listen: our line said for the players near' 30
-pause 3
+pause 3 # settle: nothing of our conversation may reach the partner in this window (the checks below)
 # Beyond reach: nothing of it on the partner's game.
 pcmd story listen
 expect_partner 'listen: our play 0 \(off, 0 actor\(s\)\); hearing 0 conversation\(s\), 0 line\(s\) spoken' 5
@@ -38,7 +38,7 @@ pmark
 pat "$(spot test-field | awk '{ print $1 + 8, $2, $3, $4 }')"
 expect_partner 'listen: .+.s conversation [0-9]+ begins \(play [0-9]+, .* s in\): we listen in' 15
 pcmd prompts face
-pause 3
+pause 3 # settle: the screenshots show the partner facing the scene
 shotpair pair-listen-far-2
 note "partner: $(psince | grep -E 'listen: ' | tail -4 | sed 's/.*listen: //' | tr '\n' '|' | cut -c1-240)"
 cmd story scene play stop

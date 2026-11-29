@@ -24,7 +24,7 @@ PARTNER_KEYS=scene_test=on
 partner_join
 pat "$(spot test-field | awk '{ print $1 + 4, $2, $3, $4 }')"
 pcmd prompts face
-pause 2
+expect_partner "prompts face: our V [0-9.]+ m from player [0-9]+'s puppet, facing it" 12
 mark
 pmark
 [ -z "${HAND:-}" ] || pcmd story scene play hand "$HAND"
@@ -45,11 +45,11 @@ expect_partner 'listen: our line said for the players near' 30
 expect 'listen: .+.s line [0-9]+ \(npc [0-9]+.*\): voiced, subtitle shown' 10
 cmd test query subtitles
 expect 'test query: subtitles = [0-9]+ (own|stand-in) [0-9]+ ' 5
-pause 1
+pause 1 # settle: the screenshots show the line's subtitle
 shotpair pair-listen-vendor-1
 note "our board: $(since | grep -F 'test query: subtitles = ' | tail -1 | sed 's/.*subtitles = //' | cut -c1-200)"
 # Once on screen: the game's own line (its voice played here) hides ours.
-pause 3
+pause 3 # settle: the line's time on screen, the window the counts below are of
 note "$(since | grep -cF 'subtitle: the game shows it itself: ours hidden') line(s) the game showed itself, $(since | grep -cF 'subtitle: shown (listening in)') shown by us"
 # The vendor's body as the partner's scene poses it: the pose stream writes it.
 cmd story listen
@@ -57,7 +57,7 @@ expect 'listen: our play 0 \(off, 0 actor\(s\)\); hearing 1 conversation\(s\)' 5
 note "$(since | grep -E 'listen: our play ' | tail -1 | sed 's/.*listen: //' | cut -c1-200)"
 pcmd story listen
 expect_partner 'listen: our play [0-9]+ \(on, [0-9]+ actor\(s\)\)' 5
-pause 3
+pause 3 # settle: the screenshots show the vendor in the partner's scene's pose
 shotpair pair-listen-vendor-2
 # The partner picks an option of its hub (its choice key, the game's own
 # pick): we read it as its V's line, once. A silent option ([Leave], a
@@ -79,7 +79,7 @@ else
   expect 'listen: .+.s line [0-9]+ \(npc 0, their V, .* m\): voiced, subtitle shown' 10
   reject 'listen: .+ picked '
 fi
-pause 1
+pause 1 # settle: the screenshots show the pick's subtitle
 shotpair pair-listen-vendor-pick
 
 # Nothing of it touches our story: no journal, hold or restriction of it.

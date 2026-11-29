@@ -19,14 +19,16 @@ pat "$(awk -v x="$x" 'BEGIN { print x + 1.0 }') $y $z"
 pnear door "$door"
 # A known start: closed on both.
 cmd device close door
-pause 4
+# (Closed: its flags do not begin with "open", on ours and on the partner's copy.)
+await_value shut '~' '^[a-z]+, [^o]' 14 device "$door" state
+await_pvalue pshut '~' '^[a-z]+, [^o]' 10 device "$door" state
 mark
 pmark
 # Our V opens it: the session's word, played on the partner's copy.
 cmd device open door
 expect "devices: $door [A-Za-z]+ is now [a-z]+, [a-z+]*open" 10
 expect_partner "devices: $door [A-Za-z]+ by player 1: [a-z]+, [a-z+]*open[a-z+]*, value -?[0-9]+, played" 10
-pause 2
+pause 2 # settle: the screenshot shows the door open (its animation)
 shot pair-door-open
 compare devices "$door"
 # The partner closes it: its copy at once, asked of us, ours follows.
@@ -35,7 +37,7 @@ expect_partner "devices: $door [A-Za-z]+ changed here \\([a-z]+, (plain|[a-z+]*)
 expect "devices: player [0-9]+ operated $door" 10
 expect "devices: $door [A-Za-z]+ after player [0-9]+'s request: [a-z]+, (plain|[a-z+]*), value" 10
 reject "devices: $door [A-Za-z]+ after player [0-9]+'s request: [a-z]+, [a-z+]*open"
-pause 2
+pause 2 # settle: the screenshot shows the door closed (its animation)
 shot pair-door-closed
 compare devices "$door"
 reject "devices: $door [A-Za-z]+ will not become"

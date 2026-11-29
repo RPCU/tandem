@@ -35,7 +35,7 @@ expect_partner "devices: at $door $door " 10
   fail "the door $door is locked or sealed in the partner's world: $(psince | grep -oE "devices: at $door $door .*" | tail -1)"
 expect_partner "devices: $door [A-Za-z]+ changed here \\([a-z]+, [a-z+]*open[a-z+]*, value -?[0-9]+\\): asked of the host" 10
 expect "devices: player [0-9]+ operated $door" 10
-pause 2
+await_value open '~' '^[a-z]+, open' 12 device "$door" state
 mark
 cmd device near autodoor
 expect "devices: nearest autodoor $door [A-Za-z]+ at [0-9.]+ m: [a-z]+, [a-z+]*open" 10
@@ -44,7 +44,8 @@ compare devices "$door"
 # The partner walks off (back beside our V): its door shuts itself, and
 # ours with it.
 pat "$(awk -v x="$x" 'BEGIN { print x + 1.0 }') $y $z"
-pause 8
+# Shut by itself (its flags no longer begin with "open"), 8 s and more.
+await_value shut '~' '^[a-z]+, [^o]' 18 device "$door" state
 mark
 pmark
 cmd device near autodoor

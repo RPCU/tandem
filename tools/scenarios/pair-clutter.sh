@@ -23,7 +23,7 @@ look() {
   # teleport did not take, 2026-11-28), looking the same way.
   at "$where"
   pat "$(awk -v x="$x" 'BEGIN { print x + 1.2 }') $y $z ${yaw:-0}"
-  pause 4
+  pause 4 # settle: the screenshots show both Vs still, the street drawn around them
   shot "clutter-$1-ours"
   pshot "clutter-$1-partner"
   note "pictures: clutter-$1-ours.png, clutter-$1-partner.png"
@@ -32,11 +32,11 @@ here=$(spot "$spot_at")
 look before "$here"
 # 1. A car copy through it: the partner drives its car through the street.
 pgame pilot run clutter-drive >/dev/null 2>&1 || note "the partner's drive did not pass (its pilot log)"
-pause 6
+pause 6 # settle: the screenshots show the clutter at rest after the car (physics; no line says it)
 look car "$here"
 # 2. A V on foot through it: the partner walks there and back.
 pgame pilot run clutter-walk >/dev/null 2>&1 || note "the partner's walk did not pass (its pilot log)"
-pause 4
+pause 4 # settle: the screenshots show the clutter at rest after the walk (physics; no line says it)
 look walk "$here"
 # 3. A blast beside clutter: the nearest barrel, exploded by our V.
 mark
@@ -46,7 +46,7 @@ if await 'devices: at barrel [0-9a-f]+ [A-Za-z]+: ' 10 >/dev/null; then
   near="$bx $by $bz 0"
   look blast-before "$near"
   cmd device explode barrel
-  pause 8
+  pause 8 # settle: the screenshots show the clutter at rest after the blast (physics; no line says it)
   look blast "$near"
 else
   note "no barrel within 200 m: no blast"

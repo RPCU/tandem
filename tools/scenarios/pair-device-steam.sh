@@ -27,11 +27,8 @@ expect_partner "devices: $device [A-Za-z]+ hacked by our V \\(activation, 0 s\\)
 expect "devices: $device [A-Za-z]+ plays player [0-9]+'s activation \\(0 s of 0\\), from its puppet" 10
 expect "devices: $device [A-Za-z]+ marked: hacked by player [0-9]+" 10
 shotpair pair-device-steam
-pause 4
-query ours device "$device" state
-pquery theirs device "$device" state
-expect_value "$theirs" = "$ours"
-expect_value "$ours" != "$before"
+await_value ours != "$before" 14 device "$device" state
+await_pvalue theirs = "$ours" 10 device "$device" state
 expect "devices: $device [A-Za-z]+ unmarked \\(player [0-9]+'s hack\\)" 15
 compare devices "$device"
 reject "devices: $device [A-Za-z]+ plays player [0-9]+'s hack still"

@@ -26,7 +26,11 @@ for yaw in 0 45 90 135 180 225 270 315; do
   pmark
   pcmd glass break
   expect_partner 'glass: an impulse of [0-9.]+ m at \(' 5
-  sleep 6
+  # (Its break told, 6 s at most.)
+  for _ in $(seq 1 60); do
+    if psince | grep -qE 'glass: (part [A-Za-z0-9_]+ of [0-9a-f]+|a piece of the world) broke here at \(.*\): told'; then break; fi
+    sleep 0.1
+  done
   if psince | grep -qE 'glass: (part [A-Za-z0-9_]+ of [0-9a-f]+|a piece of the world) broke here at \(.*\): told'; then
     broke=$yaw
     break
@@ -35,7 +39,7 @@ done
 [ -n "$broke" ] || fail "nothing the partner looked at broke (eight headings)"
 note "the partner broke something looking at $broke degrees"
 expect 'glass: player [0-9]+ broke (part|something)' 10
-pause 2
+pause 2 # settle: the screenshot shows the pane broken
 shot pair-glass
 cmd glass
 expect 'objects: [0-9]+ break\(s\) told, [1-9][0-9]* replayed' 5
