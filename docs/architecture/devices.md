@@ -344,12 +344,13 @@ game**. Engine facts: [`../research/engine/devices.md`](../research/engine/devic
 - **Once**: the host drops a second hack of a device another player's
   holds (`devices::Hacks`, counted: `DeviceHacks().Doubled()`); a copy
   that plays a hack still plays no other (`ReplayOf`).
-- **Its end**: a copy's glitch that ends with the hack it played is not a
-  change of its V's (`SeenFlags`: for 2 s, while the session's word still
-  glitches, the copy counts as glitching), so no game asks the host to
-  end its glitch, and no copy glitches again in the moment the host's
-  word takes. A host whose NPCs still investigate keeps it glitching
-  (vanilla's `IsInvestigated`): the others follow its word after that.
+- **Its end**: every copy ends it with the hack's length on the host
+  clock (its own timer), so all end together. That end is not a change of
+  its V's (`SeenFlags`: for up to 30 s, while the session's word still
+  glitches, the copy counts as glitching): no game asks the host to end
+  its glitch, and no copy glitches again while another game's NPCs keep
+  theirs glitching (vanilla holds it while they investigate,
+  `IsInvestigated`: that game's own). The word that it is over ends it.
 - **State**: what the device is afterwards (on, off, disabled, hacked,
   glitching) is still `DeviceState`'s, which a late joiner and a device
   that streams in get.
