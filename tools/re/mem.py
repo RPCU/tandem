@@ -75,6 +75,18 @@ class Mem:
         self.p.stdin.flush()
         return self._recv(n) if self._recv(1) == b"\x01" else None
 
+    def reads(self, wanted: list[tuple[int, int]]) -> list[bytes | None]:
+        """read() of each (addr, n), pipelined: one round trip for all of them."""
+        sent = [lo >= 0x10000 and lo < 1 << 47 for lo, _ in wanted]
+        for (addr, n), ok in zip(wanted, sent):
+            if ok:
+                self.p.stdin.write(b"R" + struct.pack("<QI", addr, n))
+        self.p.stdin.flush()
+        return [
+            (self._recv(n) if self._recv(1) == b"\x01" else None) if ok else None
+            for (_, n), ok in zip(wanted, sent)
+        ]
+
     def stable(self, addr: int, n: int) -> bytes | None:
         """n bytes that two reads in a row agreed on (memsrv retries): for buffers
         the game rewrites every frame. None when unreadable or never stable."""
