@@ -1,0 +1,261 @@
+#pragma once
+
+// NPCs' rules (docs/architecture/npcs.md, regions.md): what our game does with
+// the NPCs it runs and the proxies it shows, as the scripts
+// (scripts/tandem/Npcs.reds) used to decide it. Our crowd under a cover,
+// which of our NPCs are announced or held back, what of them is said again,
+// when a hand-over is refused and what goes with it, a proxy's spawn, seat
+// and consistency checks. The scripts read the game into these values and
+// act on the answers, through `TandemNpcRules` (plugin/src/npc_natives.cpp,
+// NpcNatives.reds). Times are the script's seconds (Float), distances
+// metres; floats are `float`, as the script's.
+
+#include <cstdint>
+#include <span>
+#include <string_view>
+#include <vector>
+
+namespace tandem::npcs {
+// ---- Our crowd where a higher-ranked player's region covers ours (§6) ----
+
+// How deep a cover's V must be to quiet our crowd (regions::kQuietIn), and
+// how far it must go to bring it back (regions::kRadius).
+float QuietRange(bool quiet);
+
+// A player that outranks us and has said nothing of where it is is taken to
+// be with us after this; a cover holds this long before our crowd goes (at
+// a join the others' places are not all known yet: a guest 1 km away was
+// covered for 0.14 s, regions-apart).
+inline constexpr float kUnplacedWait = 3.0f;
+inline constexpr float kCoveredWait = 1.0f;
+
+enum class Crowd : std::uint8_t {
+  Keep = 0,
+  Off = 1, // covered a second: our crowd, traffic and parked cars go
+  On = 2,  // no longer covered: back as the single-player game's
+};
+
+struct Quiet {
+  float unplacedSince{}; // 0: nobody unplaced
+  float coveredSince{};  // 0: not covered (or quiet already)
+  bool assumeTogether{}; // the unplaced player is taken to be with us
+  bool wait{};           // unplaced, not assumed yet: nothing more this pass
+  Crowd crowd{Crowd::Keep};
+};
+// Each pass: whether one that outranks us is unplaced, whether a cover is
+// within QuietRange of our V, whether our crowd is off now, and the times
+// the last pass kept.
+Quiet QuietStep(bool unplaced, bool covered, bool quiet, float unplacedSince, float coveredSince,
+                float now);
+
+// The "density" overlap: the share of our crowd regions::CrowdShare gives,
+// against the one set now. Changed in steps of kDensityStep (no change on
+// every step of a walk); from kDensityFull up, the game's own density again.
+inline constexpr float kDensityStep = 0.05f;
+inline constexpr float kDensityFull = 0.95f;
+enum class Density : std::uint8_t { Keep = 0, Set = 1, Reset = 2 };
+Density DensityStep(float share, float current);
+
+// ---- Sharing the NPCs we run (Share) ----
+
+// What one round shares at most (the nearest first; protocol.hpp
+// kMaxNpcsShared: a busy street had 78 within the 100 m share).
+inline constexpr std::int32_t kMaxShared = 160;
+// Within this of a V an NPC's place goes 30 times a second, not 10.
+inline constexpr float kNearRange = 35.0f;
+inline constexpr float kNearInterval = 0.03f;
+
+// The session's dead are looked for around us (Ledger.reds): our world is
+// the shared one here (`hides`), in a session, the ledger on, and a death
+// lies near.
+bool LedgerOn(bool hides, std::uint32_t you, bool on, std::int32_t deathsNear);
+// Our own copy of a placed NPC the session says died may be buried: not one
+// lying here, nor one of ours in a fight (`known`: we run it).
+bool MayBury(bool dead, bool unconscious, bool defeated, bool known, bool inCombat);
+
+// An NPC we do not run yet is looked at: room in this round, not on the
+// NCART, alive, not a remote player's puppet, a proxy, a body of the
+// ledger's or one we hold back, and within the share (regions::kShare).
+bool Candidate(std::int32_t count, bool riding, bool dead, bool puppet, bool proxy, bool body,
+               bool hidden, float distance);
+
+enum class Admit : std::uint8_t {
+  Wait = 0,       // a player that may cover it is unplaced: not this round
+  Rider = 1,      // covered, in a vehicle we hold back: it follows its vehicle
+  Hold = 2,       // covered and doing nothing a player would miss: held back
+  HoldBuried = 3, // our copy of a vendor the session says died
+  HoldTwin = 4,   // a placed NPC another game runs (its proxy is here)
+  Announce = 5,   // ours: added to the shared world
+};
+// A candidate: covered (a higher-ranked player's region), whether one may
+// be is unknown (`unplaced`, until assumeTogether), it rides a vehicle we do
+// not share, it is engaged (TandemRegionRules.Engaged), a buried vendor, and
+// whether our world is the shared one (`hides`) where it is a twin.
+Admit AdmitNew(bool unplaced, bool assumeTogether, bool covered, bool ridesUnshared, bool engaged,
+               bool vendorBuried, bool hides, bool twin);
+
+// One we run this round (`ours`): 1 it is seen (kept past what one message
+// carries), 2 it is in this round's states (room left).
+inline constexpr std::int32_t kListedSeen = 1, kListedShared = 2;
+std::int32_t Listed(bool ours, std::int32_t count, bool riding, bool dead);
+
+// Taken over this long ago: did its brain come back (wokeAt 0: checked)?
+inline constexpr float kWakeCheck = 1.5f;
+bool WakeDue(float wokeAt, float now);
+
+// Said again: health on a change of a hundredth or when whether our game
+// can kill it changes; poise on a change of kPoiseStep or when it breaks.
+inline constexpr float kHealthStep = 0.01f;
+inline constexpr float kPoiseStep = 0.05f;
+bool HealthSay(float health, float sent, std::int32_t protect, std::int32_t sentProtect);
+bool PoiseSay(float poise, float sent);
+
+// Not listed this round: kept while seen or while a body spawned again for
+// it may be missing (pendingUntil); else a corpse within kCorpseRange of our
+// V stays known (reported dead once), anything else is gone.
+inline constexpr float kCorpseRange = 120.0f; // the share, and 20 m
+bool Kept(bool seen, float pendingUntil, float now);
+bool CorpseNear(bool dead, float distance);
+
+// ---- Hand-over (regions.md §4: Give, Take, Restore) ----
+
+// Ours for now: we hold our region, a corpse or a body knocked out, a quest
+// NPC (pinned), seated, held in a takedown, or our V is in another world.
+bool GiveRefused(bool holds, bool dead, bool down, bool bodyDead, bool pinned, bool seated,
+                 bool takedown, bool away);
+// The flags a hand-over carries (proto::kHandoverCombat, kHandoverDefeated).
+std::int32_t HandFlags(bool inCombat, bool defeated);
+// Whom it fights, per player (index i: player i + 1): the new owner first,
+// else the first (0: nobody).
+std::uint32_t FightTarget(const std::vector<bool> &fighting, std::uint32_t to);
+// Whom it is hostile to, as a mask (bit i: player i + 1).
+std::int32_t HostileMask(const std::vector<bool> &hostile);
+// A status effect that goes with it: time left, and room for it (kCarried).
+inline constexpr std::int32_t kCarried = 8;
+inline constexpr float kCarriedLeft = 0.1f;
+bool CarriesEffect(float left, std::int32_t count);
+
+// An NPC handed to us is refused when its proxy here is a corpse, its body
+// died, or our V is in another world.
+bool AdoptRefused(bool proxyDead, bool bodyDead, bool away);
+// A rider of a shared vehicle handed to us with it keeps its seat (it
+// drives our car now); any other seat is the giver's vehicle's.
+bool KeepsSeat(bool seated, bool street, bool mine);
+// What came with it, put on its body: an effect our game has, not worn yet;
+// its time left, when it has some.
+bool RestoreEffect(bool valid, bool worn);
+bool RestoreTime(bool valid, float remaining);
+// Hostile to that player (bit player - 1 of the mask).
+bool HostileTo(std::int32_t mask, std::uint32_t player);
+
+// A status effect another player's hit put on our NPC: dropped when its
+// body is dead (but for the Relic's marks), it is a guest's own XP marker,
+// or our game lacks it. One waiting for its player's puppet waits this long.
+bool EffectDropped(bool dead, bool relicMark, bool ownMarker, bool valid);
+inline constexpr float kEffectWait = 10.0f;
+bool EffectWaits(float since, float now);
+
+// ---- Proxies (Follow, FollowSeat) ----
+
+// A spawn announced: never two proxies of one NPC; one we run (handed over
+// before its announcement came) is none; one beyond kSpawnRange of our V
+// waits for the checks (we just joined and the host does not know yet where
+// we are).
+inline constexpr float kSpawnRange = 250.0f;
+enum class Spawn : std::uint8_t { Exists = 0, Ours = 1, Far = 2, Show = 3 };
+Spawn SpawnFor(bool proxy, bool ours, bool placed, float distance);
+// Its owner as the session has it; until it says, the game that announced
+// it (regions::Announcer).
+std::uint32_t OwnerOr(std::uint32_t owner, std::uint32_t npc);
+// Its twin among our own NPCs is looked for (MergeTwins) when its owner
+// outranks us, kMaxTwins at a time; after kTwinWait (its owner's word on what
+// it is comes by another queue).
+inline constexpr std::int32_t kMaxTwins = 64;
+inline constexpr float kTwinWait = 0.3f;
+bool WatchTwin(bool outranks, std::int32_t pending);
+bool TwinDue(float since, float now);
+// One of ours may be a twin: alive, not knocked out, not a body we took over.
+bool TwinCandidate(bool dead, bool down, bool managed);
+// Its controller once its body has had kRigLoad to load.
+inline constexpr float kRigLoad = 2.0f;
+bool ControllerDue(float seenAt, float now);
+// Our kill of it is in doubt once its owner says it lives.
+bool Doubts(float predictedAt, float amount);
+
+// Seats. Out of a seat, our controller goes back on at reattachAt (once its
+// body is off it); a seat is looked at again from retryAt.
+bool ReattachDue(float reattachAt, float now);
+bool SeatIdle(bool changed, float retryAt, float now);
+// Our V rides, or got out less than kRodeWait ago (a proxy seated 1.5 s
+// after our V left a seat took the game down, §13.154).
+inline constexpr float kRodeWait = 5.0f;
+bool Riding(bool mounted, float rodeAt, float now);
+// The slide guard's state is asked again this often (and after a clock
+// that went back); an entry of it that is not over, ours or the session's,
+// means it is off.
+inline constexpr float kGuardEvery = 5.0f;
+bool GuardDue(float guardAt, float now);
+bool GuardOff(std::string_view id, bool over, std::uint32_t player, std::uint32_t you);
+// It waits out of sight rather than sit: held (a test, or the guard off),
+// our V riding with the guard off, or a street seat with street seats off.
+bool SeatWaits(bool hold, bool riding, bool guardOff, bool noStreetSeats, bool street);
+// Not in the frames its body comes: seated kBodySettle after it came
+// (bodySince 0: not seen yet, from now), looked at again kBodyRetry later.
+inline constexpr float kBodySettle = 1.0f;
+inline constexpr float kBodyRetry = 0.25f;
+float BodySince(float bodySince, float now);
+float BodySettle(float bodySince, float now); // when to look again, -1: settled
+// One seat a second, game-wide (kSeatEvery), and none into a street car's
+// body that came less than kFreshCar ago: when to look again, -1: seat it.
+inline constexpr float kSeatEvery = 1.0f;
+inline constexpr float kFreshCar = 2.0f;
+inline constexpr float kSeatRetry = 0.5f;
+float SeatGate(bool streetCar, float shownFor, float gateAt, float now);
+
+// ---- A proxy against the session's record (Check; consistency.md) ----
+
+// The place our V left streamed out: a gap in the checks (a loading screen),
+// a rebuild of our world, a move of more than kJump, a skip of the clock of
+// more than kClockSkip (game seconds). Bodies lost within kStreamed of it are
+// no fallback.
+inline constexpr float kCheckGap = 3.0f;
+inline constexpr float kJump = 150.0f;
+inline constexpr float kClockSkip = 600.0f;
+inline constexpr float kStreamed = 60.0f;
+// checkedAt, clockAt 0: no check before; `placed`: our V's place was known
+// before (`moved` from it).
+bool Jumped(float checkedAt, float now, bool rebuilt, bool placed, float moved, float clockAt,
+            float clock);
+bool Streamed(float jumpedAt, float now);
+
+// A timer: since when (0: not so), and whether it ran out.
+struct Since {
+  float since{};
+  bool due{};
+};
+// A live proxy whose NPC the session no longer shares goes after kOrphan (a
+// corpse or a knocked-out body stays where it fell).
+inline constexpr float kOrphan = 2.0f;
+Since Orphan(bool dead, bool down, bool shared, float since, float now);
+// A proxy whose body is gone (it existed once) is spawned again after kGone.
+inline constexpr float kGone = 3.0f;
+Since BodyGone(bool kept, float seenAt, bool body, float since, float now);
+// What the session shares and we lack is spawned after kMissing (at once
+// when its body was just lost).
+inline constexpr float kMissing = 2.0f;
+bool SpawnMissing(bool lost, float first, float now);
+
+// A proxy far from where its owner says is put back: moved by our
+// controller (ready, alive, standing, not seated nor waiting for a seat).
+bool Movable(bool ready, bool dead, bool down, bool seatWaits, bool seated);
+// Over kStrayFar at once; over kStrayNear for kStrayHold when its owner sits
+// in no workspot. `due`: put it back if out of sight, or in sight past
+// kStraySeenFar (far) or kStraySeenNear.
+inline constexpr float kStrayFar = 20.0f;
+inline constexpr float kStrayNear = 3.0f;
+inline constexpr float kStrayHold = 2.0f;
+inline constexpr float kStraySeenFar = 20.0f;
+inline constexpr float kStraySeenNear = 10.0f;
+Since Stray(float off, bool ownerInWorkspot, float strayAt, float now);
+bool PutBack(bool seen, float off, float strayAt, float now);
+} // namespace tandem::npcs

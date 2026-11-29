@@ -1,0 +1,268 @@
+// NPCs' rules (tandem/npcs.hpp; docs/architecture/npcs.md, regions.md):
+// `TandemNpcRules` static functions, declared on the script side in
+// scripts/tandem/NpcNatives.reds: keep the two in sync
+// (tools/check-natives.py reads every pair). Pure: they only convert and
+// call core, any thread may call them (Npcs.reds' hooks among them).
+
+// The SDK's headers need its main header first (own group: keep it first).
+#include <RED4ext/RED4ext.hpp>
+
+#include "tandem/npcs.hpp"
+
+#include <RedLib.hpp>
+
+#include <cstdint>
+#include <vector>
+
+namespace tandem::plugin {
+// Our crowd under a cover, each pass (npcs::QuietStep). Plain fields only
+// (the script VM aligns struct locals to 8).
+struct TandemNpcQuiet {
+  float unplacedSince{};
+  float coveredSince{};
+  bool assumeTogether{};
+  bool wait{};          // nothing more this pass
+  std::int32_t crowd{}; // 0 keep, 1 off, 2 on
+};
+static_assert(alignof(TandemNpcQuiet) <= 8, "the script VM aligns struct locals to 8");
+
+// A timer (npcs::Since): since when (0: not so), and whether it ran out.
+struct TandemNpcSince {
+  float since{};
+  bool due{};
+};
+static_assert(alignof(TandemNpcSince) <= 8, "the script VM aligns struct locals to 8");
+
+namespace {
+std::vector<bool> Bools(const Red::DynArray<bool> &values) {
+  return {values.begin(), values.end()};
+}
+
+TandemNpcSince Of(const npcs::Since &since) { return {.since = since.since, .due = since.due}; }
+} // namespace
+
+struct TandemNpcRules : Red::IScriptable {
+  // Our crowd under a cover (npcs::QuietRange, QuietStep, DensityStep: 0
+  // keep, 1 set, 2 the game's own).
+  static float QuietRange(bool quiet) { return npcs::QuietRange(quiet); }
+  static TandemNpcQuiet QuietStep(bool unplaced, bool covered, bool quiet, float unplacedSince,
+                                  float coveredSince, float now) {
+    const auto q = npcs::QuietStep(unplaced, covered, quiet, unplacedSince, coveredSince, now);
+    return {.unplacedSince = q.unplacedSince,
+            .coveredSince = q.coveredSince,
+            .assumeTogether = q.assumeTogether,
+            .wait = q.wait,
+            .crowd = static_cast<std::int32_t>(q.crowd)};
+  }
+  static std::int32_t DensityStep(float share, float current) {
+    return static_cast<std::int32_t>(npcs::DensityStep(share, current));
+  }
+
+  // Sharing the NPCs we run (npcs::kMaxShared, kNearRange, kNearInterval).
+  static std::int32_t MaxShared() { return npcs::kMaxShared; }
+  static float NearRange() { return npcs::kNearRange; }
+  static float NearInterval() { return npcs::kNearInterval; }
+  static bool LedgerOn(bool hides, std::uint32_t you, bool on, std::int32_t deathsNear) {
+    return npcs::LedgerOn(hides, you, on, deathsNear);
+  }
+  static bool MayBury(bool dead, bool unconscious, bool defeated, bool known, bool inCombat) {
+    return npcs::MayBury(dead, unconscious, defeated, known, inCombat);
+  }
+  static bool Candidate(std::int32_t count, bool riding, bool dead, bool puppet, bool proxy,
+                        bool body, bool hidden, float distance) {
+    return npcs::Candidate(count, riding, dead, puppet, proxy, body, hidden, distance);
+  }
+  // 0 wait, 1 rider, 2 hold, 3 hold (buried vendor), 4 hold (twin), 5 announce.
+  static std::int32_t AdmitNew(bool unplaced, bool assumeTogether, bool covered, bool ridesUnshared,
+                               bool engaged, bool vendorBuried, bool hides, bool twin) {
+    return static_cast<std::int32_t>(npcs::AdmitNew(
+        unplaced, assumeTogether, covered, ridesUnshared, engaged, vendorBuried, hides, twin));
+  }
+  // 1 seen, 2 in this round's states.
+  static std::int32_t Listed(bool ours, std::int32_t count, bool riding, bool dead) {
+    return npcs::Listed(ours, count, riding, dead);
+  }
+  static bool WakeDue(float wokeAt, float now) { return npcs::WakeDue(wokeAt, now); }
+  static bool HealthSay(float health, float sent, std::int32_t protect, std::int32_t sentProtect) {
+    return npcs::HealthSay(health, sent, protect, sentProtect);
+  }
+  static bool PoiseSay(float poise, float sent) { return npcs::PoiseSay(poise, sent); }
+  static bool Kept(bool seen, float pendingUntil, float now) {
+    return npcs::Kept(seen, pendingUntil, now);
+  }
+  static bool CorpseNear(bool dead, float distance) { return npcs::CorpseNear(dead, distance); }
+
+  // Hand-overs (regions.md §4).
+  static bool GiveRefused(bool holds, bool dead, bool down, bool bodyDead, bool pinned, bool seated,
+                          bool takedown, bool away) {
+    return npcs::GiveRefused(holds, dead, down, bodyDead, pinned, seated, takedown, away);
+  }
+  static std::int32_t HandFlags(bool inCombat, bool defeated) {
+    return npcs::HandFlags(inCombat, defeated);
+  }
+  static std::uint32_t FightTarget(Red::DynArray<bool> fighting, std::uint32_t to) {
+    return npcs::FightTarget(Bools(fighting), to);
+  }
+  static std::int32_t HostileMask(Red::DynArray<bool> hostile) {
+    return npcs::HostileMask(Bools(hostile));
+  }
+  static bool CarriesEffect(float left, std::int32_t count) {
+    return npcs::CarriesEffect(left, count);
+  }
+  static bool AdoptRefused(bool proxyDead, bool bodyDead, bool away) {
+    return npcs::AdoptRefused(proxyDead, bodyDead, away);
+  }
+  static bool KeepsSeat(bool seated, bool street, bool mine) {
+    return npcs::KeepsSeat(seated, street, mine);
+  }
+  static bool RestoreEffect(bool valid, bool worn) { return npcs::RestoreEffect(valid, worn); }
+  static bool RestoreTime(bool valid, float remaining) {
+    return npcs::RestoreTime(valid, remaining);
+  }
+  static bool HostileTo(std::int32_t mask, std::uint32_t player) {
+    return npcs::HostileTo(mask, player);
+  }
+  static bool EffectDropped(bool dead, bool relicMark, bool ownMarker, bool valid) {
+    return npcs::EffectDropped(dead, relicMark, ownMarker, valid);
+  }
+  static bool EffectWaits(float since, float now) { return npcs::EffectWaits(since, now); }
+
+  // Proxies: 0 its proxy exists, 1 we run it, 2 too far, 3 show it.
+  static std::int32_t SpawnFor(bool proxy, bool ours, bool placed, float distance) {
+    return static_cast<std::int32_t>(npcs::SpawnFor(proxy, ours, placed, distance));
+  }
+  static std::uint32_t OwnerOr(std::uint32_t owner, std::uint32_t npc) {
+    return npcs::OwnerOr(owner, npc);
+  }
+  static bool WatchTwin(bool outranks, std::int32_t pending) {
+    return npcs::WatchTwin(outranks, pending);
+  }
+  static bool TwinDue(float since, float now) { return npcs::TwinDue(since, now); }
+  static bool TwinCandidate(bool dead, bool down, bool managed) {
+    return npcs::TwinCandidate(dead, down, managed);
+  }
+  static bool ControllerDue(float seenAt, float now) { return npcs::ControllerDue(seenAt, now); }
+  static bool Doubts(float predictedAt, float amount) { return npcs::Doubts(predictedAt, amount); }
+
+  // Seats.
+  static bool ReattachDue(float reattachAt, float now) {
+    return npcs::ReattachDue(reattachAt, now);
+  }
+  static bool SeatIdle(bool changed, float retryAt, float now) {
+    return npcs::SeatIdle(changed, retryAt, now);
+  }
+  static bool Riding(bool mounted, float rodeAt, float now) {
+    return npcs::Riding(mounted, rodeAt, now);
+  }
+  static bool GuardDue(float guardAt, float now) { return npcs::GuardDue(guardAt, now); }
+  static bool GuardOff(Red::CString id, bool over, std::uint32_t player, std::uint32_t you) {
+    return npcs::GuardOff(id.c_str(), over, player, you);
+  }
+  static bool SeatWaits(bool hold, bool riding, bool guardOff, bool noStreetSeats, bool street) {
+    return npcs::SeatWaits(hold, riding, guardOff, noStreetSeats, street);
+  }
+  static float BodySince(float bodySince, float now) { return npcs::BodySince(bodySince, now); }
+  static float BodySettle(float bodySince, float now) { return npcs::BodySettle(bodySince, now); }
+  static float SeatGate(bool streetCar, float shownFor, float gateAt, float now) {
+    return npcs::SeatGate(streetCar, shownFor, gateAt, now);
+  }
+  static float SeatEvery() { return npcs::kSeatEvery; }
+
+  // The consistency checks.
+  static bool Jumped(float checkedAt, float now, bool rebuilt, bool placed, float moved,
+                     float clockAt, float clock) {
+    return npcs::Jumped(checkedAt, now, rebuilt, placed, moved, clockAt, clock);
+  }
+  static bool Streamed(float jumpedAt, float now) { return npcs::Streamed(jumpedAt, now); }
+  static TandemNpcSince Orphan(bool dead, bool down, bool shared, float since, float now) {
+    return Of(npcs::Orphan(dead, down, shared, since, now));
+  }
+  static TandemNpcSince BodyGone(bool kept, float seenAt, bool body, float since, float now) {
+    return Of(npcs::BodyGone(kept, seenAt, body, since, now));
+  }
+  static bool SpawnMissing(bool lost, float first, float now) {
+    return npcs::SpawnMissing(lost, first, now);
+  }
+  static bool Movable(bool ready, bool dead, bool down, bool seatWaits, bool seated) {
+    return npcs::Movable(ready, dead, down, seatWaits, seated);
+  }
+  static TandemNpcSince Stray(float off, bool ownerInWorkspot, float strayAt, float now) {
+    return Of(npcs::Stray(off, ownerInWorkspot, strayAt, now));
+  }
+  static bool PutBack(bool seen, float off, float strayAt, float now) {
+    return npcs::PutBack(seen, off, strayAt, now);
+  }
+
+  RTTI_IMPL_TYPEINFO(TandemNpcRules);
+  RTTI_IMPL_ALLOCATOR();
+};
+} // namespace tandem::plugin
+
+RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcQuiet, "TandemNpcQuiet", {
+  RTTI_PROPERTY(unplacedSince);
+  RTTI_PROPERTY(coveredSince);
+  RTTI_PROPERTY(assumeTogether);
+  RTTI_PROPERTY(wait);
+  RTTI_PROPERTY(crowd);
+});
+
+RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcSince, "TandemNpcSince", {
+  RTTI_PROPERTY(since);
+  RTTI_PROPERTY(due);
+});
+
+RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcRules, "TandemNpcRules", {
+  RTTI_METHOD(QuietRange);
+  RTTI_METHOD(QuietStep);
+  RTTI_METHOD(DensityStep);
+  RTTI_METHOD(MaxShared);
+  RTTI_METHOD(NearRange);
+  RTTI_METHOD(NearInterval);
+  RTTI_METHOD(LedgerOn);
+  RTTI_METHOD(MayBury);
+  RTTI_METHOD(Candidate);
+  RTTI_METHOD(AdmitNew);
+  RTTI_METHOD(Listed);
+  RTTI_METHOD(WakeDue);
+  RTTI_METHOD(HealthSay);
+  RTTI_METHOD(PoiseSay);
+  RTTI_METHOD(Kept);
+  RTTI_METHOD(CorpseNear);
+  RTTI_METHOD(GiveRefused);
+  RTTI_METHOD(HandFlags);
+  RTTI_METHOD(FightTarget);
+  RTTI_METHOD(HostileMask);
+  RTTI_METHOD(CarriesEffect);
+  RTTI_METHOD(AdoptRefused);
+  RTTI_METHOD(KeepsSeat);
+  RTTI_METHOD(RestoreEffect);
+  RTTI_METHOD(RestoreTime);
+  RTTI_METHOD(HostileTo);
+  RTTI_METHOD(EffectDropped);
+  RTTI_METHOD(EffectWaits);
+  RTTI_METHOD(SpawnFor);
+  RTTI_METHOD(OwnerOr);
+  RTTI_METHOD(WatchTwin);
+  RTTI_METHOD(TwinDue);
+  RTTI_METHOD(TwinCandidate);
+  RTTI_METHOD(ControllerDue);
+  RTTI_METHOD(Doubts);
+  RTTI_METHOD(ReattachDue);
+  RTTI_METHOD(SeatIdle);
+  RTTI_METHOD(Riding);
+  RTTI_METHOD(GuardDue);
+  RTTI_METHOD(GuardOff);
+  RTTI_METHOD(SeatWaits);
+  RTTI_METHOD(BodySince);
+  RTTI_METHOD(BodySettle);
+  RTTI_METHOD(SeatGate);
+  RTTI_METHOD(SeatEvery);
+  RTTI_METHOD(Jumped);
+  RTTI_METHOD(Streamed);
+  RTTI_METHOD(Orphan);
+  RTTI_METHOD(BodyGone);
+  RTTI_METHOD(SpawnMissing);
+  RTTI_METHOD(Movable);
+  RTTI_METHOD(Stray);
+  RTTI_METHOD(PutBack);
+});

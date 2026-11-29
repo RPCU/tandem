@@ -1,0 +1,96 @@
+// NPCs' rules, asked of the plugin (plugin/src/npc_natives.cpp,
+// tandem/npcs.hpp, its doctests; docs/architecture/npcs.md, regions.md).
+// Keep the two in sync: tools/check-natives.py checks them with
+// Natives.reds. Pure: any thread (Npcs.reds' hooks among them).
+
+// Our crowd under a cover, each pass: the timers to keep, whether the
+// unplaced player is taken to be with us, whether to stop there (wait), and
+// what our crowd does: 0 nothing, 1 off, 2 back on.
+public native struct TandemNpcQuiet {
+  native let unplacedSince: Float;
+  native let coveredSince: Float;
+  native let assumeTogether: Bool;
+  native let wait: Bool;
+  native let crowd: Int32;
+}
+
+// A timer: since when (0: not so), and whether it ran out.
+public native struct TandemNpcSince {
+  native let since: Float;
+  native let due: Bool;
+}
+
+public native class TandemNpcRules extends IScriptable {
+  // Our crowd under a cover. QuietRange: how near a cover's V quiets it (or,
+  // quiet, how far brings it back). DensityStep: 0 keep, 1 set the share, 2
+  // the game's own density.
+  public static native func QuietRange(quiet: Bool) -> Float
+  public static native func QuietStep(unplaced: Bool, covered: Bool, quiet: Bool, unplacedSince: Float, coveredSince: Float, now: Float) -> TandemNpcQuiet
+  public static native func DensityStep(share: Float, current: Float) -> Int32
+  // Sharing the NPCs we run: at most this many a round; within NearRange of
+  // a V an NPC's place goes every NearInterval.
+  public static native func MaxShared() -> Int32
+  public static native func NearRange() -> Float
+  public static native func NearInterval() -> Float
+  // The session's dead looked for around us; an NPC that may be buried.
+  public static native func LedgerOn(hides: Bool, you: Uint32, on: Bool, deathsNear: Int32) -> Bool
+  public static native func MayBury(dead: Bool, unconscious: Bool, defeated: Bool, known: Bool, inCombat: Bool) -> Bool
+  // An NPC we do not run is looked at; what becomes of it: 0 wait, 1 a
+  // rider, 2 held back, 3 held back (a buried vendor), 4 held back (its
+  // twin runs elsewhere), 5 announced.
+  public static native func Candidate(count: Int32, riding: Bool, dead: Bool, puppet: Bool, proxy: Bool, body: Bool, hidden: Bool, distance: Float) -> Bool
+  public static native func AdmitNew(unplaced: Bool, assumeTogether: Bool, covered: Bool, ridesUnshared: Bool, engaged: Bool, vendorBuried: Bool, hides: Bool, twin: Bool) -> Int32
+  // One we run this round: 1 seen, 2 in this round's states.
+  public static native func Listed(ours: Bool, count: Int32, riding: Bool, dead: Bool) -> Int32
+  public static native func WakeDue(wokeAt: Float, now: Float) -> Bool
+  public static native func HealthSay(health: Float, sent: Float, protect: Int32, sentProtect: Int32) -> Bool
+  public static native func PoiseSay(poise: Float, sent: Float) -> Bool
+  // Not listed: kept, or a corpse near our V (else gone).
+  public static native func Kept(seen: Bool, pendingUntil: Float, now: Float) -> Bool
+  public static native func CorpseNear(dead: Bool, distance: Float) -> Bool
+  // Hand-overs (regions.md §4).
+  public static native func GiveRefused(holds: Bool, dead: Bool, down: Bool, bodyDead: Bool, pinned: Bool, seated: Bool, takedown: Bool, away: Bool) -> Bool
+  public static native func HandFlags(inCombat: Bool, defeated: Bool) -> Int32
+  // Per player (index i: player i + 1): whom it fights (0: nobody), whom it
+  // is hostile to (a mask).
+  public static native func FightTarget(fighting: array<Bool>, to: Uint32) -> Uint32
+  public static native func HostileMask(hostile: array<Bool>) -> Int32
+  public static native func CarriesEffect(left: Float, count: Int32) -> Bool
+  public static native func AdoptRefused(proxyDead: Bool, bodyDead: Bool, away: Bool) -> Bool
+  public static native func KeepsSeat(seated: Bool, street: Bool, mine: Bool) -> Bool
+  public static native func RestoreEffect(valid: Bool, worn: Bool) -> Bool
+  public static native func RestoreTime(valid: Bool, remaining: Float) -> Bool
+  public static native func HostileTo(mask: Int32, player: Uint32) -> Bool
+  // Another player's status effect on our NPC: dropped; still waiting for
+  // its player's puppet.
+  public static native func EffectDropped(dead: Bool, relicMark: Bool, ownMarker: Bool, valid: Bool) -> Bool
+  public static native func EffectWaits(since: Float, now: Float) -> Bool
+  // Proxies. SpawnFor: 0 its proxy exists, 1 we run it, 2 too far, 3 show it.
+  public static native func SpawnFor(proxy: Bool, ours: Bool, placed: Bool, distance: Float) -> Int32
+  public static native func OwnerOr(owner: Uint32, npc: Uint32) -> Uint32
+  public static native func WatchTwin(outranks: Bool, pending: Int32) -> Bool
+  public static native func TwinDue(since: Float, now: Float) -> Bool
+  public static native func TwinCandidate(dead: Bool, down: Bool, managed: Bool) -> Bool
+  public static native func ControllerDue(seenAt: Float, now: Float) -> Bool
+  public static native func Doubts(predictedAt: Float, amount: Float) -> Bool
+  // Seats. BodySettle, SeatGate: when to look again (-1: go on).
+  public static native func ReattachDue(reattachAt: Float, now: Float) -> Bool
+  public static native func SeatIdle(changed: Bool, retryAt: Float, now: Float) -> Bool
+  public static native func Riding(mounted: Bool, rodeAt: Float, now: Float) -> Bool
+  public static native func GuardDue(guardAt: Float, now: Float) -> Bool
+  public static native func GuardOff(id: String, over: Bool, player: Uint32, you: Uint32) -> Bool
+  public static native func SeatWaits(hold: Bool, riding: Bool, guardOff: Bool, noStreetSeats: Bool, street: Bool) -> Bool
+  public static native func BodySince(bodySince: Float, now: Float) -> Float
+  public static native func BodySettle(bodySince: Float, now: Float) -> Float
+  public static native func SeatGate(streetCar: Bool, shownFor: Float, gateAt: Float, now: Float) -> Float
+  public static native func SeatEvery() -> Float
+  // The consistency checks.
+  public static native func Jumped(checkedAt: Float, now: Float, rebuilt: Bool, placed: Bool, moved: Float, clockAt: Float, clock: Float) -> Bool
+  public static native func Streamed(jumpedAt: Float, now: Float) -> Bool
+  public static native func Orphan(dead: Bool, down: Bool, shared: Bool, since: Float, now: Float) -> TandemNpcSince
+  public static native func BodyGone(kept: Bool, seenAt: Float, body: Bool, since: Float, now: Float) -> TandemNpcSince
+  public static native func SpawnMissing(lost: Bool, first: Float, now: Float) -> Bool
+  public static native func Movable(ready: Bool, dead: Bool, down: Bool, seatWaits: Bool, seated: Bool) -> Bool
+  public static native func Stray(off: Float, ownerInWorkspot: Bool, strayAt: Float, now: Float) -> TandemNpcSince
+  public static native func PutBack(seen: Bool, off: Float, strayAt: Float, now: Float) -> Bool
+}
