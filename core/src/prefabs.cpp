@@ -43,8 +43,12 @@ std::vector<Step> Mirror::Release(bool keepWanted, const Query &local) {
       continue;
     }
     const auto here = local(prefab);
-    // Our own quest asked for it meanwhile: left on, its to release.
-    if (here.on && !here.held)
+    // Our own quest asked for it meanwhile: left on, its to release. Else
+    // off, whatever our read of its mode says: one read as off already is
+    // turned off again (a no-op), and one we could not read (an unknown
+    // node's, the handler's arrays) is not left on at the leave
+    // (prefabs-guest: on all session long, no step at the leave, 2026-11-29).
+    if (!here.held)
       steps.push_back({prefab, false});
     it = m_ours.erase(it);
   }

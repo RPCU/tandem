@@ -124,6 +124,20 @@ TEST_CASE("a guest's mirror turns the host's prefabs on, and only its own off") 
   CHECK(leaving.Update(true, query).empty());
 }
 
+TEST_CASE("a guest's leave turns its prefabs off whatever its read of their mode") {
+  World world;
+  prefabs::Mirror mirror;
+  const auto query = [&](std::uint64_t prefab) { return world(prefab); };
+  mirror.Host(proto::WorldPrefabs{.player = 1, .prefabs = {kKonpeki, kAllFoods}});
+  world.Apply(mirror.Update(true, query));
+  // Read as off at the leave (or not read at all): turned off all the same;
+  // one our own quest holds now stays its own.
+  world.on[kKonpeki] = false;
+  world.held.insert(kAllFoods);
+  CHECK(mirror.Lift(query) == std::vector<prefabs::Step>{{kKonpeki, false}});
+  CHECK(mirror.Ours().empty());
+}
+
 TEST_CASE("story gates: behind at the join, met in play once per crossing") {
   using gates::Gate;
   constexpr std::uint8_t open = proto::kGateWatsonOpen | proto::kGateDogtownOpen;
