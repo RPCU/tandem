@@ -60,8 +60,18 @@ public class TandemPropKick {
   public let told: Bool;
 }
 
+// (test) Where a prop the session moved first stood: the test reset puts
+// it back, so the next scenario finds it where the last found it (a bin
+// pushed by props-host was gone from props-guest's view, 2026-11-29).
+public class TandemPropOrigin {
+  public let entity: EntityID;
+  public let part: Int32;
+  public let from: Transform;
+}
+
 public class TandemPropSync extends ScriptableSystem {
   private let m_you: Uint32;
+  private let m_origins: array<ref<TandemPropOrigin>>;
   private let m_moving: array<ref<TandemPropMotion>>;
   private let m_held: array<ref<TandemPropHeld>>;
   private let m_kicks: array<ref<TandemPropKick>>;
@@ -270,6 +280,7 @@ public class TandemPropSync extends ScriptableSystem {
       this.m_full += 1;
       return;
     }
+    this.NoteOrigin(entity, part, body);
     let motion = new TandemPropMotion();
     motion.entity = entity;
     motion.part = part;
@@ -289,6 +300,7 @@ public class TandemPropSync extends ScriptableSystem {
       this.m_full += 1;
       return;
     }
+    this.NoteOrigin(entity, part, body);
     let kick = new TandemPropKick();
     kick.entity = entity;
     kick.part = part;
@@ -297,6 +309,41 @@ public class TandemPropSync extends ScriptableSystem {
     kick.at = now;
     kick.ours = ours;
     ArrayPush(this.m_kicks, kick);
+  }
+
+  private func NoteOrigin(entity: EntityID, part: Int32, body: ref<PhysicalBodyInterface>) -> Void {
+    for origin in this.m_origins {
+      if origin.entity == entity && origin.part == part {
+        return;
+      }
+    }
+    if ArraySize(this.m_origins) >= 64 {
+      return;
+    }
+    let origin = new TandemPropOrigin();
+    origin.entity = entity;
+    origin.part = part;
+    origin.from = body.GetTransform();
+    ArrayPush(this.m_origins, origin);
+  }
+
+  // (test reset) every prop moved since the last reset back where it first
+  // stood, at rest; answers how many.
+  public func PutBackForTest() -> Int32 {
+    this.ReleaseAll();
+    let n = 0;
+    for origin in this.m_origins {
+      let body = TandemPropSync.Body(this.Find(origin.entity), origin.part);
+      if IsDefined(body) {
+        let kinematic = body.IsKinematic();
+        body.SetIsKinematic(true);
+        body.SetTransform(origin.from);
+        body.SetIsKinematic(kinematic);
+        n += 1;
+      }
+    }
+    ArrayClear(this.m_origins);
+    return n;
   }
 
   // ---- ours, moving ----
@@ -372,6 +419,7 @@ public class TandemPropSync extends ScriptableSystem {
       this.m_full += 1;
       return;
     }
+    this.NoteOrigin(event.entity, event.part, body);
     let held = new TandemPropHeld();
     held.entity = event.entity;
     held.part = event.part;
