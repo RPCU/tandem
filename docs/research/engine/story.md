@@ -1757,3 +1757,46 @@ exports. Used by `docs/architecture/story.md`, "The host's world".
   condition does not return to it), so a game that took the host's world
   facts must never save that world: the guest's leave loads its own save
   (`docs/architecture/progression.md`, "The trip home"). [inferred]
+
+### 13.193 Where `questWorldStateSystem` keeps the world nodes shown and the prefab variants (2026-11-29, game 2.50, exe read with `tools/re` (vtable, Ghidra); not read live)
+
+The state §13.191's 633 story-only world nodes and 2,219 prefab variants
+leave behind. `questWorldStateSystem` (size 0x1f8, vtable `0x14321f808`,
+address-library hash 3068201805) holds them in sorted maps: a key array
+(`u64` global node ref hashes, ptr +0, size `u32` +0xC), a value array at
++0x10 and a dirty byte at +0x20 (sorted on the next look-up, the
+look-ups `0x142c4ff48`/`0x1407e899c`: a binary search, the key at the found
+index compared). [2.5-ida] (exe, decompiled)
+
+| Offset | Map                                                     | Values                                                                                              | Setter (vtable slot)                                 | Replicated into                   |
+| ------ | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | --------------------------------- |
+| +0x48  | the player's components shown (keyed by component name) | `u8`                                                                                                | slot 54 `0x140a82f08`                                | (none)                            |
+| +0x70  | **world nodes shown**                                   | `u8` show, at +0x80                                                                                 | slot 55 (+0x1b8) `0x142c51948`, hash 3226605178      | `nodeVisibilityMapArray` (+0x08)  |
+| +0x98  | nodes in a mirrors area                                 | `u8`, at +0xa8                                                                                      | slot 56 `0x142c518a4` (getter slot 57 `0x142c51124`) | `isInMirrorsAreaMapArray` (+0x18) |
+| +0xc0  | a node's components (collision)                         | array of `{u64 component, u8, u8}` (0x10 each), at +0xd0                                            | slot 58 `0x142c513c0`                                | `nodeCollisionMapArray` (+0x28)   |
+| +0xe8  | **prefab variants**                                     | array of `{u64 variant CName, u8 show}` (0x10 each; the array 0x10: ptr, size `u32` +0xC), at +0xf8 | slot 59 (+0x1d8) `0x1409bcb98`, hash 1577588875      | `prefabVariants` (+0x38)          |
+
+- `questShowWorldNode_NodeType` (vtable `0x1430d8658`, its execute slot
+  33 `0x140a82e64`): with `isPlayer` the player's component map (slot
+  54); else the node's global ref resolved, then slot 55 (+0x70) with
+  `show`, and for a node the streaming has as a prefab, slot 59 with
+  variant 0 (the prefab's own visibility). [2.5-ida]
+- The save (slot 41 `0x1409bcdec`) writes and reads +0x48, +0x70, +0xc0,
+  +0xe8 and more; after a load +0x70 is applied per node
+  (`0x1409bcac0`), +0xe8 per prefab and variant (`0x1409bd3c8`), +0x48
+  and +0xc0 per component (slot 42 `0x140a5dc88`). The state is the
+  save's: a guest's game holds its own story's. [2.5-ida]
+- +0x1b0: a `questWorldStateSystemReplicatedState` (0x58: the four
+  arrays at +0x08, +0x18, +0x28, +0x38) made by slot 63 (`0x142c511e8`);
+  each setter also writes it when it exists and its owner's mode byte
+  (`*(*(rs+0x48)+0x40)+0xC0`) is 3, the cut multiplayer's server
+  (§13.179: its fill found). Null in a single-player game. [2.5-ida]
+- To read the host's: the vtable checked against hash 3068201805 and
+  slots 55 and 59 against their hashes, the class size 0x1f8; then
+  +0x70/+0x7c/+0x80 and +0xe8/+0xf4/+0xf8, on the game thread (the
+  setters run there, from quest nodes). To set them on a guest the
+  engine's way: Codeware's `ToggleNode` / `ToggleVariant` execute a
+  `questShowWorldNode_NodeType` / `questTogglePrefabVariant_NodeType`
+  through its own quest phase executor, which a guest's quest freeze
+  (`ExecuteNode` refused for story phases) must let through. Not built:
+  `docs/architecture/story.md`, "The overlay", item 5. [inferred]
