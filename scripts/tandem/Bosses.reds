@@ -190,8 +190,16 @@ public class TandemBosses {
     // Gone (dead, handed over, out of range): said once, forgotten.
     for body in this.m_bodies {
       if !ArrayContains(kept, body) {
+        // Its death seen as it leaves the list: a proxy of a kill we
+        // predicted went from it within 0.5 s, between two scans, and its
+        // death was never said (boss-chimera's partner, 2026-11-29).
+        let entity = this.Entity(body);
+        if !body.dead && IsDefined(entity) && entity.IsDead() {
+          body.dead = true;
+          TandemNative.Log(s"bosses: \(body.own ? "our boss" : "proxy") \(body.npc) \(TDBID.ToStringDEBUG(body.record)) died here");
+        }
         TandemNative.Log(s"bosses: \(body.own ? "our boss" : "proxy") \(body.npc) \(TDBID.ToStringDEBUG(body.record)) gone\(body.dead ? " (died)" : "")");
-        this.EndBar(body, this.Entity(body), body.dead ? "died" : "gone");
+        this.EndBar(body, entity, body.dead ? "died" : "gone");
         if !body.own {
           TandemFight.ForgetBoss(body.npc);
         }
