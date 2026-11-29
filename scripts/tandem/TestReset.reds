@@ -10,7 +10,7 @@
 // It also says when our V has settled after a move, for the harness to wait
 // on instead of a fixed time (tools/scenario.sh at, moved, pat): armed by
 // the teleport command and "test query settle", and by any jump of more
-// than 5 m in a tick or a gap between ticks (a loading screen), it logs
+// than 5 m in a tick or a gap of over 0.5 s between ticks (a loading screen), it logs
 // "teleport: settled at X Y Z after N s" once our V has stood still for 1 s
 // over 20 ticks with no gap: the world runs again and nothing moves it (no
 // engine signal for the streaming's end: a body that stopped falling, as
@@ -76,7 +76,7 @@ public class TandemTestReset {
     // A jump (a teleport, a goto) or a gap between ticks (a loading
     // screen): the world around our V streams in from now.
     let jumped = Vector4.Distance(at, this.m_watchLast) > 5.0;
-    let gap = this.m_watchTick > 0.0 && now - this.m_watchTick > 0.25;
+    let gap = this.m_watchTick > 0.0 && now - this.m_watchTick > 0.5;
     this.m_watchTick = now;
     if (jumped || gap) && !this.m_watch {
       this.m_watch = true;
@@ -223,7 +223,7 @@ public class TandemTestReset {
     // stillness: the world was not running. 3 s at least after a move from
     // afar; from the field itself (within 3 m: nothing new to stream) 0.5 s.
     let at = player.GetWorldPosition();
-    if Vector4.Distance(at, this.m_last) > 0.05 || now - this.m_lastTick > 0.25 {
+    if Vector4.Distance(at, this.m_last) > 0.05 || now - this.m_lastTick > 0.5 {
       this.m_stillSince = now;
     }
     this.m_last = at;
