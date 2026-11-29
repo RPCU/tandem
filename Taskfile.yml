@@ -187,6 +187,11 @@ tasks:
     cmds:
       - python3 tools/package.py {{.CLI_ARGS}}
 
+  release:check:
+    desc: "Check a release zip before publishing it: layout, the commit's files, versions stamped, the default tandem.ini, symbols (-- ZIP; default: build/package's)"
+    cmds:
+      - tools/release-check.sh {{.CLI_ARGS}}
+
   reload:
     desc: "Send scripts and tweaks to the running game and hot-reload them (RedHotTools); no restart"
     deps: [scripts:check]

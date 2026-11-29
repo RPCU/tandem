@@ -61,13 +61,14 @@ addresses, 192.0.2.x / 198.51.100.x / 203.0.113.x, and fake names).
 | `task deploy`           | copy the DLL to the game machine (`GAME_HOST`, default anya) |
 | `task logs`             | follow the plugin's log on the game machine                  |
 | `task package`          | the release zip and its symbols zip (`build/package/`)       |
+| `task release:check`    | a built release zip: layout, files, versions, symbols        |
 | `task ccache:stats`     | this machine's compiler cache: size, hits (`:clear` empties) |
 
 Run what your change can break before saying it works. The C++ builds and
 tests run in **CI** (`.github/workflows/ci.yaml`, on every push and pull
 request): `core build (Linux)` and the `core tests` jobs are `task test`,
-`plugin (Windows, clang-cl)` is `task build:plugin` (its `tandem.dll` and
-`.pdb` are the run's artifact). Do not run them on the laptop (it runs out
+`plugin (Windows, clang-cl)` is `task build:plugin` (its `tandem.dll`,
+`tandem-report.exe` and their `.pdb` are the run's artifact). Do not run them on the laptop (it runs out
 of memory); push the branch and read the run (Git, below). Locally, the
 cheap ones: `task relay:test` for `relay/`, `task pilot:test` for
 `tools/pilot/`, `task k8s:check` for `deploy/`,

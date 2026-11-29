@@ -258,12 +258,17 @@ jobs:
       - name: Build
         run: cmake --build --preset windows
 
+      # Everything tools/package.py takes from build/windows/plugin: a
+      # release is packaged from this artifact (release.md, Cutting a
+      # release).
       - uses: actions/upload-artifact@v7
         with:
           name: tandem-${{ github.sha }}
           path: |
             build/windows/plugin/tandem.dll
             build/windows/plugin/tandem.pdb
+            build/windows/plugin/tandem-report.exe
+            build/windows/plugin/tandem-report.pdb
           if-no-files-found: error
 
       - uses: ./.github/actions/build-report

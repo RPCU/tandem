@@ -884,8 +884,9 @@ C++ builds (`AGENTS.md`, Git).
   slices, `--order-by=name --first/--last`; the scripts' suites), and
   `plugin (Windows,
 clang-cl)` (`task build:plugin`: Ubuntu's LLVM 20, the MSVC CRT and
-  Windows SDK 10.0.22621 from xwin 0.9.0, cached; `tandem.dll` and
-  `tandem.pdb` are uploaded as the run's artifact `tandem-<commit>`).
+  Windows SDK 10.0.22621 from xwin 0.9.0, cached; `tandem.dll`,
+  `tandem-report.exe` and their `.pdb` are uploaded as the run's artifact
+  `tandem-<commit>`, what `task package:files` packages).
   `task scripts:check` compiles against the game's own scripts and is not
   run: it needs the game machine. (Those scripts as text, at the game's
   version: `tools/scripts-decompile.sh` decompiles the cached bundle with

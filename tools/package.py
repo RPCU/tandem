@@ -3,22 +3,24 @@
 
   build/package/tandem-<build>.zip           extract into the game's folder
   build/package/tandem-<build>-symbols.zip   the .pdb files, for crash reports
-  build/package/INSTALL.md                   the same INSTALL.md as in the zip
+  build/package/INSTALL.md, INSTALL.fr.md    the players' guide, as in the zip
   build/package/SHA256SUMS
 
 The zip has the game's layout and only what a player needs:
 
   red4ext/plugins/tandem/   tandem.dll, tandem-report.exe, tandem.default.ini,
-                            moments.txt, INSTALL.md, LICENSE.txt, NOTICE.txt,
-                            THIRD-PARTY-LICENSES.txt
+                            moments.txt, INSTALL.md, INSTALL.fr.md, LICENSE.txt,
+                            NOTICE.txt, THIRD-PARTY-LICENSES.txt
   r6/scripts/tandem/        *.reds
   r6/tweaks/tandem/         *.tweak, *.yaml
 
 Never tandem.ini itself (the player's own: the plugin creates it from
 tandem.default.ini), nor symbols, recordings, logs or test files. The
 packer refuses to go on when the DLL was not built from this commit, when
-the tree has changes the commit does not have, or when INSTALL.md names
-other versions than core/include/tandem/compat.hpp checks at startup.
+the tree has changes the commit does not have, or when the guide
+(docs/INSTALL.md, docs/INSTALL.fr.md) names other versions than
+core/include/tandem/compat.hpp checks at startup. tools/release-check.sh
+checks the zip it wrote.
 
 Usage: tools/package.py [--out DIR] [--allow-dirty]
 """
@@ -40,8 +42,8 @@ TWEAKS = "r6/tweaks/tandem"
 # below become.
 FORBIDDEN = re.compile(
     r"(\.pdb|\.tplay|\.tpose|\.anims|\.cmd|\.log|\.lib|\.exp|\.ilk)$"
-    r"|(^|/)(tandem\.ini|recent\.txt|last-session\.txt)$"
-    r"|(^|/)(recordings|reports)/",
+    r"|(^|/)(tandem\.ini|recent\.txt|last-session\.txt|campaigns\.txt|host\.key)$"
+    r"|(^|/)(recordings|reports|observer)/",
     re.IGNORECASE,
 )
 
@@ -102,24 +104,32 @@ def versions():
     }
 
 
-def check_install_md(text, v):
-    """INSTALL.md is written by hand: it must say what the plugin enforces."""
+# The players' guide, English and French, shipped next to the DLL: its
+# source, its name in the zip, the heading of the build appended to it.
+GUIDES = [
+    ("docs/INSTALL.md", "INSTALL.md", "This build"),
+    ("docs/INSTALL.fr.md", "INSTALL.fr.md", "Cette version"),
+]
+
+
+def check_install_md(path, text, v):
+    """The guide is written by hand: it must say what the plugin enforces."""
     wanted = ["Phantom Liberty", v["patch"], v["game"], v["redscript"]] + [
         version for _, version, needed in v["needs"] if needed
     ]
     missing = [w for w in wanted if w not in text]
     if missing:
         fail(
-            "dist/INSTALL.md does not name these versions, which "
+            f"{path} does not name these versions, which "
             f"core/include/tandem/compat.hpp checks: {', '.join(missing)}"
         )
 
 
-def build_section(v, build, commit_date):
-    """The exact build, appended to the INSTALL.md that ships."""
+def build_section(v, build, commit_date, heading):
+    """The exact build, appended to the guide that ships."""
     lines = [
         "",
-        "## This build",
+        f"## {heading}",
         "",
         "| What | Version |",
         "| --- | --- |",
@@ -196,9 +206,11 @@ def main():
             "build this commit first (task build:plugin)"
         )
 
-    install = read("dist/INSTALL.md")
-    check_install_md(install, v)
-    install += build_section(v, build, commit_date)
+    guides = {}
+    for source, name, heading in GUIDES:
+        text = read(source)
+        check_install_md(source, text, v)
+        guides[name] = text + build_section(v, build, commit_date, heading)
 
     files = {
         f"{PLUGIN}/tandem.dll": dll.read_bytes(),
@@ -206,7 +218,7 @@ def main():
         f"{PLUGIN}/tandem.default.ini": (ROOT / "dist" / "tandem.ini").read_bytes(),
         # The moment list (scripted-moments.md): ours, replaced by each update.
         f"{PLUGIN}/moments.txt": (ROOT / "dist" / "moments.txt").read_bytes(),
-        f"{PLUGIN}/INSTALL.md": install.encode(),
+        **{f"{PLUGIN}/{name}": text.encode() for name, text in guides.items()},
         f"{PLUGIN}/LICENSE.txt": (ROOT / "LICENSE").read_bytes(),
         f"{PLUGIN}/NOTICE.txt": (ROOT / "NOTICE").read_bytes(),
         f"{PLUGIN}/THIRD-PARTY-LICENSES.txt": licences().encode(),
@@ -244,7 +256,8 @@ def main():
     symbols_zip = out / f"tandem-{build}-symbols.zip"
     write_zip(release_zip, files, timestamp)
     write_zip(symbols_zip, symbols, timestamp)
-    (out / "INSTALL.md").write_text(install, encoding="utf-8")
+    for name, text in guides.items():
+        (out / name).write_text(text, encoding="utf-8")
     sums = "".join(
         f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}\n"
         for path in (release_zip, symbols_zip)
@@ -256,7 +269,7 @@ def main():
         print(f"  {len(files[name]):>9}  {name}")
     for path in (release_zip, symbols_zip):
         print(f"package: {shown(path)} ({path.stat().st_size} bytes)")
-    print(f"package: {shown(out / 'INSTALL.md')}, SHA256SUMS")
+    print(f"package: {shown(out / 'INSTALL.md')}, INSTALL.fr.md, SHA256SUMS")
 
 
 if __name__ == "__main__":
