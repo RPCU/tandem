@@ -216,6 +216,8 @@ names of `engine-access.md`.
 | `prop not recorded` | degraded | fallback | `net_thread.cpp` (`props::Record` full, 1024) | a prop moved after that stands unmoved for a player who comes later |
 | `boss state` | degraded | fallback | `Bosses.reds` (a proxy whose weak spots are not its owner's count, or an owner's effect record our game lacks; the owner: a boss in a paired animation with a puppet, or wearing more effects or weak spots than a `BossState` carries, 24 and 16) | the boss proxy shows its own phase effects or plates for what differs; a paired grab plays on the owner's game only (`bosses.md`, Known limits) |
 | `held device unshared` | degraded | fallback | `RemoteView.reds` `Sample` (a device the takeover holds that is no sensor device: no aim to share) | its copies do not turn with our V's hands ([`remote-views.md`](remote-views.md)) |
+| `listen hub` | degraded | fallback | `Listen.reds` `OnScene` (a listened-in scene held by its owner's choice hub, once a play) | the listener reads the lines, not the owner's options ([`scene-replay.md`](scene-replay.md) §14) |
+| `listen face` | degraded | fallback | `Listen.reds` `Bind` (each actor bound to an owner's listen-in scene, once a play) | the NPC's body follows the owner's scene, its face its own: no face rig is streamed for a listen-in scene (§14) |
 
 Looked at and left out, each for its reason: a rule that drops a message (a
 hit with friendly fire off, a stale or repeated message, an authority

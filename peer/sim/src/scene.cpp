@@ -375,6 +375,9 @@ bool Deliver(Endpoint &endpoint, const Outgoing &outgoing) {
           endpoint.UseDevice(m);
         else if constexpr (std::is_same_v<M, p::DeviceHack>)
           endpoint.SendDeviceHack(m);
+        // Listen in (scene-replay.md §14): a game's minor conversation.
+        else if constexpr (std::is_same_v<M, p::ListenScene> || std::is_same_v<M, p::ListenLine>)
+          endpoint.SendListen(m);
         else if constexpr (std::is_same_v<M, p::Breach>)
           endpoint.SendBreach(m);
         else if constexpr (std::is_same_v<M, p::Fracture>)

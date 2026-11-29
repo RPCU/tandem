@@ -67,7 +67,10 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // cannot read them.
 // 28: DeviceHack appended (a device's quickhack played on every copy,
 // devices.md; a game of 27 cannot read it).
-inline constexpr std::uint16_t kProtocolVersion = 28;
+// 29: ListenScene, ListenLine, ListenPose appended (listening in on a minor
+// conversation of any game, scene-replay.md §14; a game of 28 cannot read
+// them).
+inline constexpr std::uint16_t kProtocolVersion = 29;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are
@@ -3713,6 +3716,78 @@ struct DeviceHack {
 inline constexpr float kDeviceHackMaxS = 120.f;
 bool Fits(const DeviceHack &hack);
 
+// ---- Listen in (scene-replay.md §14, protocol 29) ----
+// A minor conversation (a vendor, a fixer's chat, a passer-by, a side
+// character: the classifier's Minor scenes) is the game's that plays it,
+// host or guest: its owner. The players near it listen in, as in a tabletop
+// game's party: they hear the NPC's and the owner's V's lines from the
+// speakers' bodies in their own language, see the subtitles once and both
+// bodies talking. Romance and intimate scenes, and those tandem.ini lists
+// private, are never announced. Nothing of it touches a listener's story:
+// no journal, fact, hold or restriction. The owner sends to the host; the
+// host stamps it and passes it to the games linked with the owner within
+// kListenReachMetres of the scene (listen::Audience), its own game too.
+// None is kept for late joiners: an owner says its scene again every
+// kListenResayUs, and the host tells a game that comes within reach.
+
+// ListenScene::flags.
+inline constexpr std::uint8_t kListenHeld = 1, // a choice hub holds it (the owner chooses)
+    kListenStaged = 2;                         // anchor and radius are known
+inline constexpr std::uint8_t kListenFlags = kListenHeld | kListenStaged;
+inline constexpr std::size_t kMaxListenActors = 8;
+inline constexpr float kMaxListenRadius = 30.f;
+// The owner's listen-in scene, on every change and every kListenResayUs
+// (Event channel; idempotent: a listener drops a repeat). `scene` 0: over.
+struct ListenScene {
+  PlayerId player{};              // its owner: set by the host from the connection
+  std::uint32_t play{};           // counts the owner's listen-in scenes (never 0)
+  std::uint64_t scene{};          // the scnSceneResource's path hash (0: over)
+  std::uint8_t flags{};           // kListen*
+  Vec3 anchor;                    // kListenStaged: the middle of the owner's V and the actors
+  float radius{};                 // how far from it the farthest stands
+  std::vector<SceneActor> actors; // the NPCs it plays, whoever owns them (kActorPosed)
+  friend bool operator==(const ListenScene &, const ListenScene &) = default;
+};
+// A play, flags this version knows, a finite staging within
+// kMaxListenRadius, at most kMaxListenActors NPCs, none 0.
+bool Fits(const ListenScene &scene);
+
+inline constexpr std::size_t kMaxListenText = 512, kMaxListenName = 64;
+// A voiced line of the owner's listen-in scene begins, or is cut
+// (kVoiceStop), with its subtitle in the owner's language (Event channel).
+// A listener plays its voice-over itself, in its own language, on the
+// speaker's body (its copy of the NPC, or the owner's puppet), from host
+// clock - startUs, and shows the subtitle once (a line its own game shows
+// under the same id wins).
+struct ListenLine {
+  PlayerId player{};        // the owner: set by the host from the connection
+  std::uint32_t play{};     // the ListenScene's
+  std::uint64_t line{};     // the line's string id (scnDialogLineData.id)
+  NpcId speaker{};          // the NPC (0: the owner's V, or nobody)
+  PlayerId speakerPlayer{}; // the owner's V's line: the owner (else kNoPlayer)
+  std::uint64_t startUs{};  // host clock when it began
+  float duration{};         // seconds (0: unknown)
+  std::uint8_t type{};      // scnDialogLineType
+  std::uint8_t flags{};     // kVoiceStop
+  std::string speakerName;  // as the owner's game shows it
+  std::string text;         // the subtitle, in the owner's language
+  friend bool operator==(const ListenLine &, const ListenLine &) = default;
+};
+// A play, a line, a finite length, a known type, a speaker (an NPC or the
+// owner's V, not both), texts within kMaxListenText and kMaxListenName.
+bool Fits(const ListenLine &line);
+
+// An actor's body in the owner's listen-in scene, delta coded as an
+// ActorFrame (State channel, unreliable, paced on the owner's link): each
+// listener draws it on its copy of the NPC, its proxy or its own. The host
+// passes it on unchanged to the scene's audience.
+struct ListenPose {
+  PlayerId player{}; // the owner: set by the host from the connection
+  NpcId npc{};
+  PoseFrame frame; // `player` unused; seq and key numbered by the owner
+  friend bool operator==(const ListenPose &, const ListenPose &) = default;
+};
+
 // An NPC, a finite health in 0..1, at most kMaxBossEffects effects in
 // ascending order, none twice and none 0, at most kMaxBossSpots spots, each
 // a percent or kSpotUnknown.
@@ -3741,7 +3816,8 @@ using MessageVariant = std::variant<
     SceneProp, Fracture, DeviceFire, ThrowPath, NpcPlaced, NpcDeath, RigTracks, TurretHands, Race,
     ScenePlace, LinkDecline, WorldPrefabs, StoryGates, WeakSpotHit, HackTraced, TurretBusy,
     TrafficHack, CarPaint, HitTaken, Degraded, TrafficLights, NpcVoice, CorpsePose, OwnCar,
-    OpenWorldDone, PropStates, PropRest, PropPush, HostCard, BossState, ScriptedKill, DeviceHack>;
+    OpenWorldDone, PropStates, PropRest, PropPush, HostCard, BossState, ScriptedKill, DeviceHack,
+    ListenScene, ListenLine, ListenPose>;
 
 // A message: MessageVariant, its copies, moves and conversions compiled in
 // message.cpp only (tandem/closed_variant.hpp). std::visit, std::get_if,

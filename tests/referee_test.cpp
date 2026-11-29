@@ -1538,6 +1538,72 @@ TEST_CASE("referee: an NPC's voice line is its owner's word, about an NPC it sho
   CHECK(Broke(host, "rate.over-budget"));
 }
 
+TEST_CASE("referee: listening in names its owner's scene, cast and V, never ours back") {
+  auto guest = Guest();
+  guest.Received(1, proto::NpcSpawn{.npc = 7, .record = 1}, kSecond);
+  const proto::ListenScene scene{.player = 3,
+                                 .play = 1,
+                                 .scene = 0x51,
+                                 .flags = proto::kListenStaged,
+                                 .actors = {{.npc = 7, .flags = proto::kActorPosed}}};
+  guest.Received(1, scene, kSecond);
+  guest.Received(1, proto::ListenLine{.player = 3, .play = 1, .line = 0x61, .speaker = 7}, kSecond);
+  guest.Received(1, proto::ListenLine{.player = 3, .play = 1, .line = 0x62, .speakerPlayer = 3},
+                 kSecond);
+  proto::ListenPose pose{.player = 3, .npc = 7};
+  pose.frame.seq = 9;
+  pose.frame.key = 4;
+  guest.Received(1, pose, kSecond);
+  CHECK(Rules(guest).empty());
+  // Our own scene back; a line of a play never heard; one for another
+  // player's V; a speaker and a body not of the scene; a cast naming an NPC
+  // never announced.
+  auto ours = scene;
+  ours.player = 2;
+  guest.Received(1, ours, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"authority.own-state-back"});
+  guest.Received(1, proto::ListenLine{.player = 3, .play = 4, .line = 0x63}, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"listen.no-scene"});
+  guest.Received(1, proto::ListenLine{.player = 3, .play = 1, .line = 0x64, .speakerPlayer = 1},
+                 kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"listen.not-owner"});
+  guest.Received(1, proto::NpcSpawn{.npc = 8, .record = 1}, kSecond);
+  guest.Received(1, proto::ListenLine{.player = 3, .play = 1, .line = 0x65, .speaker = 8}, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"listen.not-cast"});
+  auto stray = pose;
+  stray.npc = 8;
+  guest.Received(1, stray, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"listen.not-cast"});
+  auto unknown = scene;
+  unknown.actors = {{.npc = 99}};
+  guest.Received(1, unknown, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"ids.unknown-npc"});
+  // Over: a body a moment late is not a finding; long after, it is.
+  guest.Received(1, proto::ListenScene{.player = 3, .play = 1}, 2 * kSecond);
+  guest.Received(1, pose, 2 * kSecond + 300'000);
+  CHECK(Rules(guest).empty());
+  guest.Received(1, pose, 5 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"listen.not-cast"});
+
+  // Host: a guest speaks for its own scene, in its own name.
+  auto host = Host();
+  const auto vendor = regions::MakeNpcId(2, 1);
+  host.Received(2, proto::NpcSpawn{.npc = vendor, .record = 1}, kSecond);
+  auto mine = scene;
+  mine.player = 2;
+  mine.actors = {{.npc = vendor}};
+  host.Received(2, mine, kSecond);
+  auto body = pose;
+  body.player = 2;
+  body.npc = vendor;
+  host.Received(2, body, kSecond);
+  CHECK(Rules(host).empty());
+  auto named = mine;
+  named.player = 3;
+  host.Received(2, named, kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"authority.not-yours"});
+}
+
 TEST_CASE("referee: the host's card is the host's word alone") {
   auto guest = Guest();
   proto::HostCard card;

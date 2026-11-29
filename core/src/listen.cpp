@@ -1,0 +1,362 @@
+#include "tandem/listen.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+namespace tandem::listen {
+namespace {
+float Distance(const proto::Vec3 &a, const proto::Vec3 &b) {
+  return std::hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+}
+
+std::uint64_t Micros(float seconds) {
+  return seconds <= 0.f ? 0 : static_cast<std::uint64_t>(static_cast<double>(seconds) * 1e6);
+}
+
+std::uint64_t EndOf(const proto::ListenLine &line) {
+  return line.startUs + Micros(line.duration > 0.f ? line.duration : scene::kUnknownLineSeconds);
+}
+
+// At most `bytes` of `text`, never cut inside a UTF-8 character.
+std::string Cut(std::string text, std::size_t bytes) {
+  if (text.size() <= bytes)
+    return text;
+  std::size_t end = bytes;
+  while (end > 0 && (static_cast<unsigned char>(text[end]) & 0xC0) == 0x80)
+    --end;
+  text.resize(end);
+  return text;
+}
+
+// The same scene said again, but for a staging that moved less than the
+// stage's own threshold.
+bool Same(const proto::ListenScene &a, const proto::ListenScene &b) {
+  return a.play == b.play && a.scene == b.scene && a.flags == b.flags && a.actors == b.actors &&
+         Distance(a.anchor, b.anchor) < scene::kStageMoveMetres &&
+         std::abs(a.radius - b.radius) < scene::kStageMoveMetres;
+}
+} // namespace
+
+Share ShareOf(bool forced, std::int32_t tier, std::int32_t kind, Share before) {
+  if (forced)
+    return Share::Private;
+  if (tier < 2)
+    return Share::Open;
+  switch (kind) {
+  case kClassRomance:
+  case kClassMarked:
+    return Share::Private;
+  case kClassMinor:
+    return Share::Listen;
+  case kClassNone:
+    return before; // not known yet: what it was while the scene holds our V
+  default:
+    return Share::Open;
+  }
+}
+
+Heard Hears(float metres) {
+  if (metres < 0.f || !std::isfinite(metres))
+    return {};
+  return {.voice = metres <= kVoiceMetres, .subtitle = metres <= kSubtitleMetres};
+}
+
+// ---- the owner ----
+
+std::vector<proto::ListenScene> Stage::Update(const Sample &sample, std::uint64_t hostNowUs) {
+  std::vector<proto::ListenScene> out;
+  if (On() && sample.scene != m_state.scene) {
+    out.push_back({.play = m_play});
+    m_state = {};
+    m_lines.clear();
+  }
+  if (sample.scene == 0)
+    return out;
+
+  proto::ListenScene next{.play = On() ? m_play : m_play + 1,
+                          .scene = sample.scene,
+                          .flags = sample.held ? proto::kListenHeld : std::uint8_t{0}};
+  proto::Vec3 sum = sample.own;
+  float count = 1.f;
+  for (const auto &actor : sample.actors) {
+    if (actor.npc == 0 || next.actors.size() >= proto::kMaxListenActors ||
+        Distance(actor.position, sample.own) > kActorMetres ||
+        std::ranges::any_of(next.actors, [&](const auto &a) { return a.npc == actor.npc; }))
+      continue;
+    next.actors.push_back({.npc = actor.npc, .flags = actor.flags});
+    sum.x += actor.position.x;
+    sum.y += actor.position.y;
+    sum.z += actor.position.z;
+    count += 1.f;
+  }
+  next.anchor = {sum.x / count, sum.y / count, sum.z / count};
+  float radius = Distance(sample.own, next.anchor);
+  for (const auto &actor : sample.actors)
+    if (std::ranges::any_of(next.actors, [&](const auto &a) { return a.npc == actor.npc; }))
+      radius = std::max(radius, Distance(actor.position, next.anchor));
+  next.radius = std::min(radius, proto::kMaxListenRadius);
+  next.flags |= proto::kListenStaged;
+
+  if (!On()) {
+    m_play = next.play;
+    m_state = next;
+    m_saidUs = hostNowUs;
+    out.push_back(next);
+    return out;
+  }
+  const bool changed = !Same(next, m_state);
+  if (changed || hostNowUs - m_saidUs >= kResayUs || hostNowUs < m_saidUs) {
+    // A small move of the staging is not news; it goes with the next word.
+    if (!changed && Distance(next.anchor, m_state.anchor) < scene::kStageMoveMetres)
+      next.anchor = m_state.anchor;
+    m_state = next;
+    m_saidUs = hostNowUs;
+    out.push_back(next);
+  }
+  return out;
+}
+
+bool Stage::Casts(proto::NpcId npc) const {
+  return On() &&
+         std::ranges::any_of(m_state.actors, [&](const auto &actor) { return actor.npc == npc; });
+}
+
+std::optional<proto::ListenLine> Stage::Line(std::uint64_t line, proto::NpcId speaker,
+                                             proto::PlayerId speakerPlayer, float duration,
+                                             std::uint8_t type, std::string speakerName,
+                                             std::string text, std::uint64_t hostNowUs) {
+  // A conversation's lines are its speakers': an actor of it, or our V.
+  if (!On() || line == 0 || type > 12 || !std::isfinite(duration))
+    return std::nullopt;
+  if (speaker != 0 ? !Casts(speaker) : speakerPlayer == proto::kNoPlayer)
+    return std::nullopt;
+  proto::ListenLine spoken{.play = m_play,
+                           .line = line,
+                           .speaker = speaker,
+                           .speakerPlayer = speaker != 0 ? proto::kNoPlayer : speakerPlayer,
+                           .startUs = hostNowUs,
+                           .duration = std::clamp(duration, 0.f, 600.f),
+                           .type = type,
+                           .speakerName = Cut(std::move(speakerName), proto::kMaxListenName),
+                           .text = Cut(std::move(text), proto::kMaxListenText)};
+  std::erase_if(m_lines, [&](const auto &entry) { return EndOf(entry.second) <= hostNowUs; });
+  m_lines[line] = spoken;
+  return spoken;
+}
+
+std::optional<proto::ListenLine> Stage::Hide(std::uint64_t line, std::uint64_t hostNowUs) {
+  const auto it = m_lines.find(line);
+  if (it == m_lines.end())
+    return std::nullopt;
+  auto spoken = it->second;
+  m_lines.erase(it);
+  if (!On() || spoken.play != m_play ||
+      (spoken.duration > 0.f && hostNowUs + Micros(scene::kCutSeconds) >= EndOf(spoken)))
+    return std::nullopt; // it ended, or its scene did
+  spoken.flags = proto::kVoiceStop;
+  spoken.speakerName.clear();
+  spoken.text.clear();
+  return spoken;
+}
+
+// ---- the host ----
+
+bool Audience::Reaches(const proto::ListenScene &scene, proto::PlayerId viewer, bool already,
+                       const Where &where) const {
+  if (viewer == scene.player || !where.linked || !where.position ||
+      !where.linked(viewer, scene.player))
+    return false;
+  const auto at = where.position(viewer);
+  std::optional<proto::Vec3> middle;
+  if (scene.flags & proto::kListenStaged)
+    middle = scene.anchor;
+  else
+    middle = where.position(scene.player);
+  if (!at || !middle)
+    return false;
+  return Distance(*at, *middle) <= (already ? kLeaveMetres : kReachMetres) + scene.radius;
+}
+
+void Audience::Update(proto::PlayerId owner, const Where &where, std::vector<Delivery> &out) {
+  auto &heard = m_scenes[owner];
+  std::set<proto::PlayerId> now;
+  for (const auto player : where.players)
+    if (Reaches(heard.scene, player, heard.listeners.contains(player), where))
+      now.insert(player);
+  for (const auto old : heard.listeners)
+    if (!now.contains(old))
+      out.push_back({.to = old, .scene = {.player = owner, .play = heard.scene.play}});
+  heard.listeners = std::move(now);
+}
+
+std::vector<Delivery> Audience::Said(const proto::ListenScene &scene, const Where &where) {
+  std::vector<Delivery> out;
+  if (scene.scene == 0) {
+    if (const auto it = m_scenes.find(scene.player); it != m_scenes.end()) {
+      for (const auto listener : it->second.listeners)
+        out.push_back({.to = listener, .scene = scene});
+      m_scenes.erase(it);
+    }
+    return out;
+  }
+  auto &heard = m_scenes[scene.player];
+  if (heard.scene.play != 0 && heard.scene.play != scene.play) {
+    // Another play: the old one ends for everyone who heard it.
+    for (const auto listener : heard.listeners)
+      out.push_back({.to = listener, .scene = {.player = scene.player, .play = heard.scene.play}});
+    heard.listeners.clear();
+  }
+  heard.scene = scene;
+  Update(scene.player, where, out);
+  for (const auto listener : heard.listeners)
+    out.push_back({.to = listener, .scene = scene});
+  return out;
+}
+
+std::vector<Delivery> Audience::Moved(const Where &where) {
+  std::vector<Delivery> out;
+  for (auto &[owner, heard] : m_scenes) {
+    const auto before = heard.listeners;
+    Update(owner, where, out);
+    for (const auto listener : heard.listeners)
+      if (!before.contains(listener))
+        out.push_back({.to = listener, .scene = heard.scene});
+  }
+  return out;
+}
+
+std::vector<Delivery> Audience::Forget(proto::PlayerId player) {
+  std::vector<Delivery> out;
+  if (const auto it = m_scenes.find(player); it != m_scenes.end()) {
+    for (const auto listener : it->second.listeners)
+      if (listener != player)
+        out.push_back({.to = listener, .scene = {.player = player, .play = it->second.scene.play}});
+    m_scenes.erase(it);
+  }
+  for (auto &[owner, heard] : m_scenes)
+    heard.listeners.erase(player);
+  return out;
+}
+
+std::set<proto::PlayerId> Audience::Of(proto::PlayerId owner) const {
+  const auto it = m_scenes.find(owner);
+  return it == m_scenes.end() ? std::set<proto::PlayerId>{} : it->second.listeners;
+}
+
+bool Audience::Casts(proto::PlayerId owner, proto::NpcId npc) const {
+  const auto it = m_scenes.find(owner);
+  return it != m_scenes.end() &&
+         std::ranges::any_of(it->second.scene.actors, [&](const auto &a) { return a.npc == npc; });
+}
+
+const proto::ListenScene *Audience::SceneOf(proto::PlayerId owner) const {
+  const auto it = m_scenes.find(owner);
+  return it == m_scenes.end() ? nullptr : &it->second.scene;
+}
+
+// ---- a listener ----
+
+void Board::Wrap(proto::PlayerId owner, std::vector<scene::Cue> cues, std::vector<Cue> &out) {
+  for (auto &cue : cues)
+    out.push_back({.owner = owner, .cue = std::move(cue)});
+}
+
+std::vector<Cue> Board::Note(const proto::ListenScene &said, std::uint64_t hostNowUs) {
+  std::vector<Cue> out;
+  if (said.player == proto::kNoPlayer || said.play == 0)
+    return out;
+  if (said.scene == 0) {
+    const auto it = m_owners.find(said.player);
+    if (it == m_owners.end())
+      return out;
+    Wrap(said.player, it->second.replay.Note(proto::SceneState{.play = said.play}, hostNowUs), out);
+    if (!it->second.replay.On())
+      m_owners.erase(it);
+    return out;
+  }
+  auto &owned = m_owners[said.player];
+  if (owned.play != said.play) {
+    owned.play = said.play;
+    owned.startUs = hostNowUs;
+  }
+  const proto::SceneState state{
+      .scene = said.scene,
+      .play = said.play,
+      .startUs = owned.startUs,
+      .rate = (said.flags & proto::kListenHeld) ? 0.f : 1.f,
+      .tier = 2,
+      .flags = static_cast<std::uint8_t>(
+          ((said.flags & proto::kListenHeld) ? proto::kSceneHeld : 0) |
+          ((said.flags & proto::kListenStaged) ? proto::kSceneStaged : 0)),
+      .anchor = said.anchor,
+      .radius = said.radius};
+  Wrap(said.player, owned.replay.Note(state, hostNowUs), out);
+  Wrap(said.player,
+       owned.replay.Note(proto::SceneCast{.play = said.play, .actors = said.actors}, hostNowUs),
+       out);
+  return out;
+}
+
+std::vector<Cue> Board::Note(const proto::ListenLine &line, std::uint64_t hostNowUs) {
+  std::vector<Cue> out;
+  const auto it = m_owners.find(line.player);
+  if (it == m_owners.end())
+    return out; // a line of a scene we do not hear
+  const proto::SceneLine spoken{.play = line.play,
+                                .line = line.line,
+                                .speaker = line.speaker,
+                                .speakerPlayer = line.speakerPlayer,
+                                .startUs = line.startUs,
+                                .duration = line.duration,
+                                .flags = static_cast<std::uint8_t>(line.flags & proto::kVoiceStop)};
+  for (auto &cue : it->second.replay.Note(spoken, hostNowUs)) {
+    Cue wrapped{.owner = line.player, .cue = std::move(cue)};
+    if (wrapped.cue.kind == scene::Cue::Kind::Voice && wrapped.cue.line.line == line.line) {
+      wrapped.type = line.type;
+      wrapped.speakerName = line.speakerName;
+      wrapped.text = line.text;
+    }
+    out.push_back(std::move(wrapped));
+  }
+  return out;
+}
+
+std::vector<Cue> Board::Leave(proto::PlayerId owner) {
+  std::vector<Cue> out;
+  if (const auto it = m_owners.find(owner); it != m_owners.end()) {
+    Wrap(owner, it->second.replay.Reset(), out);
+    m_owners.erase(it);
+  }
+  return out;
+}
+
+std::vector<Cue> Board::Reset() {
+  std::vector<Cue> out;
+  for (auto &[owner, owned] : m_owners)
+    Wrap(owner, owned.replay.Reset(), out);
+  m_owners.clear();
+  return out;
+}
+
+void Board::Tick(std::uint64_t hostNowUs) {
+  for (auto &[owner, owned] : m_owners)
+    owned.replay.Tick(hostNowUs);
+}
+
+bool Board::Casts(proto::PlayerId owner, proto::NpcId npc) const {
+  const auto it = m_owners.find(owner);
+  return it != m_owners.end() && it->second.replay.On() && it->second.replay.Acts(npc);
+}
+
+std::size_t Board::Scenes() const {
+  return static_cast<std::size_t>(
+      std::ranges::count_if(m_owners, [](const auto &entry) { return entry.second.replay.On(); }));
+}
+
+std::size_t Board::Speaking() const {
+  std::size_t out = 0;
+  for (const auto &[owner, owned] : m_owners)
+    out += owned.replay.Speaking();
+  return out;
+}
+} // namespace tandem::listen

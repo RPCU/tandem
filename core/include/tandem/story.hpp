@@ -444,8 +444,9 @@ std::int32_t OurFlags(bool braindance, bool johnny, bool inPrivate, bool host, b
 // again, 2 in a braindance, 3 its quest blocks fast travel, 4 free again).
 std::vector<std::int32_t> HostFlagNews(std::int32_t before, std::int32_t flags);
 // Our V's scene is private: forced (test), or it holds our V (tier 2 and
-// up) and is minor (2) or a romance (3); its class unknown (0), it stays as
-// it was.
+// up) and is a romance (3) or listed private in tandem.ini (4); its class
+// unknown (0), it stays as it was. A minor one (2) is listened in
+// (listen::ShareOf, scene-replay.md §14), not private.
 bool PrivateScene(bool forced, std::int32_t tier, std::int32_t kind, bool inPrivate);
 
 // The journal (gameJournalEntryState: 0 Undefined, 1 Inactive, 2 Active, 3

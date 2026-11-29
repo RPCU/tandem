@@ -1,0 +1,185 @@
+#pragma once
+
+// Listen in when near (docs/architecture/scene-replay.md §14): the parts
+// that need no game.
+//
+// A minor conversation (a vendor, a fixer's chat, a passer-by, a side
+// character) is the game's that plays it, host or guest: the scene's owner.
+// Players near it listen in: the NPC's and the owner's V's lines from the
+// speakers' bodies in each listener's language, the subtitles once, both
+// bodies talking. Romance and intimate scenes, and those the player's
+// tandem.ini lists private, are never announced. Here: which scenes are
+// which (ShareOf), what the owner says from what its game samples (Stage),
+// who hears it (Audience, on the host) and what a listener does with what
+// it hears (Board: cues for the game, one scene::Replay per owner).
+
+#include "tandem/protocol.hpp"
+#include "tandem/scene.hpp"
+
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <optional>
+#include <set>
+#include <string>
+#include <vector>
+
+namespace tandem::listen {
+// The scene classes of engine/scenes.hpp (SceneClass), as the script reads them.
+inline constexpr std::int32_t kClassNone = 0, // no scene node seen lately, or not loaded yet
+    kClassImportant = 1,                      // the story's: the host's scene stage
+    kClassMinor = 2,                          // a minor conversation: listened in
+    kClassRomance = 3,                        // a romance partner alone, a joytoy: private
+    kClassMarked = 4;                         // tandem.ini private_scenes lists it: private
+
+// Who hears what of a listen-in scene, from the speaker's body.
+inline constexpr float kSubtitleMetres = 20.f;
+inline constexpr float kVoiceMetres = 40.f;
+// The host passes an owner's scene to the games whose V is within this of
+// its staging (its middle, plus how far its actors stand), until beyond
+// kLeaveMetres (so the edge does not flicker).
+inline constexpr float kReachMetres = 40.f;
+inline constexpr float kLeaveMetres = 50.f;
+// The owner says its scene again this often (a game that came near, a lost
+// word), and its actors' bodies only while another V is within kLeaveMetres.
+inline constexpr std::uint64_t kResayUs = 2'000'000;
+// What the actors' bodies of a listen-in scene may take of the owner's link,
+// bytes a second (32 kbit/s of the 256 a link has; netcode.md, Budget).
+inline constexpr std::uint32_t kPoseBytesPerSecond = 4000;
+// An actor further than this from the owner's V is not of the conversation.
+inline constexpr float kActorMetres = 12.f;
+
+enum class Share : std::uint8_t {
+  Open,    // not a scene of ours to tell, or the story's (the host's stage)
+  Listen,  // a minor conversation: the players near listen in
+  Private, // romance, intimate, listed private, or forced: never announced
+};
+
+// What the scene that holds our V (tier: its GameplayTier) is to the
+// others. `kind`: its class (kClass*); `forced`: cmd story private on;
+// `before`: what it was at the last check (a class not known yet, while
+// the scene still holds our V, keeps it).
+Share ShareOf(bool forced, std::int32_t tier, std::int32_t kind, Share before);
+
+// What a listener does with a line, by its distance to the speaker's body
+// (negative: not known). A holocall has no place: neither.
+struct Heard {
+  bool voice{};
+  bool subtitle{};
+};
+Heard Hears(float metres);
+
+// ---- the owner ----
+
+struct Sample {
+  std::uint64_t scene{}; // its resource path hash (0: no listen-in scene now)
+  bool held{};           // a choice hub holds it
+  proto::Vec3 own;       // our V
+  std::vector<scene::ActorSample> actors;
+};
+
+class Stage {
+public:
+  // What to send for this sample (ListenScene): a begin, a change, a resay
+  // every kResayUs, the end. Another scene is another play.
+  std::vector<proto::ListenScene> Update(const Sample &sample, std::uint64_t hostNowUs);
+  // A voiced line of ours shows: its ListenLine, while a scene is on and
+  // its speaker is our V (speakerPlayer) or an actor of the cast.
+  std::optional<proto::ListenLine> Line(std::uint64_t line, proto::NpcId speaker,
+                                        proto::PlayerId speakerPlayer, float duration,
+                                        std::uint8_t type, std::string speakerName,
+                                        std::string text, std::uint64_t hostNowUs);
+  // Its subtitle went: a cut if that is before its end.
+  std::optional<proto::ListenLine> Hide(std::uint64_t line, std::uint64_t hostNowUs);
+  bool On() const { return m_state.scene != 0; }
+  std::uint32_t Play() const { return m_play; }
+  const proto::ListenScene &State() const { return m_state; }
+  bool Casts(proto::NpcId npc) const;
+
+private:
+  proto::ListenScene m_state;
+  std::uint32_t m_play{};
+  std::uint64_t m_saidUs{};
+  std::map<std::uint64_t, proto::ListenLine> m_lines; // spoken now
+};
+
+// ---- the host: who hears whose scene ----
+
+struct Where {
+  // The session's players (the host's own too).
+  std::vector<proto::PlayerId> players;
+  // A player's V, if its place is known.
+  std::function<std::optional<proto::Vec3>(proto::PlayerId)> position;
+  // `viewer`'s game shows `owner`'s world (regions' links).
+  std::function<bool(proto::PlayerId viewer, proto::PlayerId owner)> linked;
+};
+
+struct Delivery {
+  proto::PlayerId to{};
+  proto::ListenScene scene; // scene 0: its end, for a player that left the audience
+};
+
+class Audience {
+public:
+  // The owner said its scene (stamped): to whom it goes now, and the end to
+  // those it no longer reaches. Its end goes to its whole audience.
+  std::vector<Delivery> Said(const proto::ListenScene &scene, const Where &where);
+  // Players moved, linked or left: newcomers hear the scene, leavers its end.
+  std::vector<Delivery> Moved(const Where &where);
+  // The owner left the session: its scene ends for its audience. A player
+  // that left is no one's listener.
+  std::vector<Delivery> Forget(proto::PlayerId player);
+  // Who hears `owner`'s scene now (its lines and its bodies go there).
+  std::set<proto::PlayerId> Of(proto::PlayerId owner) const;
+  // The owner's scene now casts `npc`.
+  bool Casts(proto::PlayerId owner, proto::NpcId npc) const;
+  const proto::ListenScene *SceneOf(proto::PlayerId owner) const;
+
+private:
+  bool Reaches(const proto::ListenScene &scene, proto::PlayerId viewer, bool already,
+               const Where &where) const;
+  void Update(proto::PlayerId owner, const Where &where, std::vector<Delivery> &out);
+
+  struct Heard {
+    proto::ListenScene scene;
+    std::set<proto::PlayerId> listeners;
+  };
+  std::map<proto::PlayerId, Heard> m_scenes;
+};
+
+// ---- a listener ----
+
+struct Cue {
+  proto::PlayerId owner{};
+  scene::Cue cue; // Begin, Change, End, Actor, ActorGone, Voice, VoiceStop
+  // A Voice cue's subtitle, as the owner's game shows it.
+  std::uint8_t type{};
+  std::string speakerName;
+  std::string text;
+};
+
+class Board {
+public:
+  // An owner's ListenScene or ListenLine, at this host-clock time.
+  std::vector<Cue> Note(const proto::ListenScene &scene, std::uint64_t hostNowUs);
+  std::vector<Cue> Note(const proto::ListenLine &line, std::uint64_t hostNowUs);
+  // The owner left (or its scene is no longer ours to hear).
+  std::vector<Cue> Leave(proto::PlayerId owner);
+  // The session is over: every scene ends.
+  std::vector<Cue> Reset();
+  void Tick(std::uint64_t hostNowUs);
+  // `owner`'s scene casts `npc` now (its ListenPose is drawn).
+  bool Casts(proto::PlayerId owner, proto::NpcId npc) const;
+  std::size_t Scenes() const;
+  std::size_t Speaking() const;
+
+private:
+  struct Owned {
+    scene::Replay replay;
+    std::uint64_t startUs{};
+    std::uint32_t play{};
+  };
+  static void Wrap(proto::PlayerId owner, std::vector<scene::Cue> cues, std::vector<Cue> &out);
+  std::map<proto::PlayerId, Owned> m_owners;
+};
+} // namespace tandem::listen

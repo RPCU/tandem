@@ -236,6 +236,11 @@ TANDEM_SAID_BY(Either, PropPush)
 TANDEM_SAID_BY(Either, BossState)
 // An NPC's scripted kill of a V: its owner's word, to that V (OwnedBy).
 TANDEM_SAID_BY(Either, ScriptedKill)
+// Listen in (scene-replay.md §14): any game's minor conversation, its
+// owner's word (stamped), passed on by the host to the scene's audience.
+TANDEM_SAID_BY(Either, ListenScene)
+TANDEM_SAID_BY(Either, ListenLine)
+TANDEM_SAID_BY(Either, ListenPose)
 #undef TANDEM_SAID_BY
 
 // A new message without its SaidBy line above fails here ("incomplete type").
@@ -380,7 +385,9 @@ p::PlayerId *SenderOf(p::Message &message) {
                            std::is_same_v<M, p::DeviceFire> || std::is_same_v<M, p::ThrowPath> ||
                            std::is_same_v<M, p::TurretHands> || std::is_same_v<M, p::Race> ||
                            std::is_same_v<M, p::StoryGates> || std::is_same_v<M, p::WeakSpotHit> ||
-                           std::is_same_v<M, p::HackTraced> || std::is_same_v<M, p::DeviceHack>)
+                           std::is_same_v<M, p::HackTraced> || std::is_same_v<M, p::DeviceHack> ||
+                           std::is_same_v<M, p::ListenScene> || std::is_same_v<M, p::ListenLine> ||
+                           std::is_same_v<M, p::ListenPose>)
           return &m.player;
         else
           return nullptr;
@@ -1372,9 +1379,56 @@ void Referee::CheckRevision(p::PlayerId from, const p::Message &message) {
   }
 }
 
+void Referee::CheckListen(p::PlayerId owner, const p::Message &message, const char *name) {
+  // scene-replay.md §14: a line of the owner's scene now, by its V or an
+  // actor of it; a body of an actor of it (a moment's grace after its end:
+  // a body rides another channel); a cast of NPCs we were told of.
+  const auto scene = m_listen.find(owner);
+  if (const auto *said = std::get_if<p::ListenScene>(&message)) {
+    if (said->scene == 0) {
+      if (scene != m_listen.end() && scene->second.play == said->play) {
+        m_listen.erase(scene);
+        m_listenEndedUs[owner] = m_nowUs;
+      }
+      return;
+    }
+    for (const auto &actor : said->actors)
+      NeedNpc(actor.npc, name);
+    m_listen[owner] = *said;
+    return;
+  }
+  const auto casts = [&](p::NpcId npc) {
+    return scene != m_listen.end() &&
+           std::ranges::any_of(scene->second.actors, [&](const auto &a) { return a.npc == npc; });
+  };
+  if (const auto *line = std::get_if<p::ListenLine>(&message)) {
+    if (scene == m_listen.end() || scene->second.play != line->play)
+      Add("listen.no-scene", std::format("player {}'s line {:#x} of play {}, a scene we never "
+                                         "heard of",
+                                         owner, line->line, line->play));
+    if (line->speakerPlayer != p::kNoPlayer && line->speakerPlayer != owner)
+      Add("listen.not-owner",
+          std::format("player {}'s scene spoke for player {}'s V", owner, line->speakerPlayer));
+    if (line->speaker != 0 && !casts(line->speaker))
+      Add("listen.not-cast", std::format("player {}'s line {:#x} by npc {}, not of its scene",
+                                         owner, line->line, line->speaker));
+    return;
+  }
+  if (const auto *pose = std::get_if<p::ListenPose>(&message); pose && !casts(pose->npc)) {
+    const auto ended = m_listenEndedUs.find(owner);
+    if (ended == m_listenEndedUs.end() || m_nowUs - ended->second > 1'000'000)
+      Add("listen.not-cast",
+          std::format("player {} sent npc {}'s body, not of its scene", owner, pose->npc));
+  }
+}
+
 void Referee::FromGuest(p::PlayerId from, const p::Message &message) {
   const auto &limits = m_options.limits;
   const char *name = p::NameOf(message);
+  if (std::holds_alternative<p::ListenScene>(message) ||
+      std::holds_alternative<p::ListenLine>(message) ||
+      std::holds_alternative<p::ListenPose>(message))
+    CheckListen(from, message, name);
   const auto life = m_lives.find(from);
   const bool lying = life != m_lives.end() && life->second.life != p::Life::Up &&
                      m_nowUs - life->second.sinceUs > limits.downGraceUs;
@@ -2046,6 +2100,11 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
           // same channel), and only while it is shown to us.
           NeedNpc(m.npc, name);
           NeedShown(m.npc, name);
+        } else if constexpr (std::is_same_v<M, p::ListenScene> ||
+                             std::is_same_v<M, p::ListenLine> || std::is_same_v<M, p::ListenPose>) {
+          // Another player's conversation near us, never our own back.
+          notOurs(m.player);
+          CheckListen(m.player, message, name);
         } else if constexpr (std::is_same_v<M, p::ScriptedKill>) {
           // Of our V, by an NPC we were told of, alive.
           forUs(m.player);
