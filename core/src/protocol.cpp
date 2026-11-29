@@ -99,8 +99,11 @@ bool Fits(const ListenScene &scene) {
 
 bool Fits(const ListenLine &line) {
   return line.play != 0 && line.line != 0 && std::isfinite(line.duration) && line.duration >= 0.f &&
-         line.duration <= 600.f && line.type <= 12 && (line.flags & ~kVoiceStop) == 0 &&
+         line.duration <= 600.f && line.type <= 12 &&
+         (line.flags & ~(kVoiceStop | kListenPicked)) == 0 &&
          !(line.speaker != 0 && line.speakerPlayer != kNoPlayer) &&
+         (!(line.flags & kListenPicked) ||
+          (line.speaker == 0 && line.speakerPlayer != kNoPlayer)) &&
          line.text.size() <= kMaxListenText && line.speakerName.size() <= kMaxListenName;
 }
 

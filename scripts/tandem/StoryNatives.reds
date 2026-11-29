@@ -87,7 +87,8 @@ public native struct TandemStoryEvent {
   // the conversation's owner: 70 its conversation begins (line: the scene,
   // hash: its play, flags: 2 held 8 staged), 71 it changed, 72 it is over;
   // 73 an NPC of it (npc, flags: 4 its body is streamed), 74 no longer;
-  // 75 a line (line, npc: its speaker, flags 8: the owner's V speaks,
+  // 75 a line (line, npc: its speaker, flags 8: the owner's V speaks, 16:
+  // its silent pick of its hub, read, never voiced,
   // state: its scnDialogLineType, duration: seconds into it, index: its
   // length in ms, name, text: its subtitle), 76 it stops (line, npc);
   // quest interactions (docs/architecture/story.md, "Quest interactions"):
@@ -290,6 +291,7 @@ public native class TandemStory extends IScriptable {
   public static native func ListenSample(on: Bool, held: Bool, x: Float, y: Float, z: Float) -> Int32;
   public static native func ListenLine(line: Uint64, speakerNpc: Uint32, speakerPlayer: Uint32, duration: Float, type: Int32, name: String, text: String) -> Bool;
   public static native func ListenHide(line: Uint64) -> Bool;
+  public static native func ListenPick(hub: Int32, index: Int32, text: String, name: String) -> Bool;
   public static native func ListenOwns() -> Bool;
   public static native func ListenCasts(npc: Uint32) -> Bool;
   public static native func ListenReport() -> String;

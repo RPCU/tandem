@@ -59,6 +59,9 @@ public class TandemListen {
   private let m_listening: Bool;
   private let m_cbShow: ref<CallbackHandle>;
   private let m_cbHide: ref<CallbackHandle>;
+  private let m_cbPick: ref<CallbackHandle>;
+  // Ours: the options of our active hub as last read (a pick names one).
+  private let m_hubTexts: array<String>;
 
   // Theirs: the conversations we listen in on, their actors and voices.
   private let m_scenes: array<ref<TandemListenScene>>;
@@ -74,6 +77,8 @@ public class TandemListen {
       let board = GameInstance.GetBlackboardSystem(game).Get(GetAllBlackboardDefs().UIGameData);
       this.m_cbShow = board.RegisterListenerVariant(GetAllBlackboardDefs().UIGameData.ShowDialogLine, this, n"OnShow");
       this.m_cbHide = board.RegisterListenerVariant(GetAllBlackboardDefs().UIGameData.HideDialogLine, this, n"OnHide");
+      let interactions = GameInstance.GetBlackboardSystem(game).Get(GetAllBlackboardDefs().UIInteractions);
+      this.m_cbPick = interactions.RegisterListenerVariant(GetAllBlackboardDefs().UIInteractions.LastAttemptedChoice, this, n"OnPicked");
       this.m_listening = true;
     }
   }
@@ -83,6 +88,8 @@ public class TandemListen {
       let board = GameInstance.GetBlackboardSystem(this.m_game).Get(GetAllBlackboardDefs().UIGameData);
       board.UnregisterListenerVariant(GetAllBlackboardDefs().UIGameData.ShowDialogLine, this.m_cbShow);
       board.UnregisterListenerVariant(GetAllBlackboardDefs().UIGameData.HideDialogLine, this.m_cbHide);
+      let interactions = GameInstance.GetBlackboardSystem(this.m_game).Get(GetAllBlackboardDefs().UIInteractions);
+      interactions.UnregisterListenerVariant(GetAllBlackboardDefs().UIInteractions.LastAttemptedChoice, this.m_cbPick);
       this.m_listening = false;
     }
     this.Leave();
@@ -100,11 +107,36 @@ public class TandemListen {
 
   // ---- ours ----
 
-  // Our game's choice hub is up (the owner chooses; the listeners read).
+  // Our game's choice hub is up (the owner chooses; the listeners read),
+  // its active hub's options kept for a pick to name (OnPicked).
   private func HubUp() -> Bool {
     let board = GameInstance.GetBlackboardSystem(this.m_game).Get(GetAllBlackboardDefs().UIInteractions);
     let hubs = FromVariant<DialogChoiceHubs>(board.GetVariant(GetAllBlackboardDefs().UIInteractions.DialogChoiceHubs));
+    let active = board.GetInt(GetAllBlackboardDefs().UIInteractions.ActiveChoiceHubID);
+    for hub in hubs.choiceHubs {
+      if hub.id == active {
+        ArrayClear(this.m_hubTexts);
+        for choice in hub.choices {
+          ArrayPush(this.m_hubTexts, choice.localizedName);
+        }
+      }
+    }
     return ArraySize(hubs.choiceHubs) > 0;
+  }
+
+  // Our V picked an option of a dialogue hub while our conversation is
+  // heard: for the players near, its text as our V's line when it is a
+  // silent one (the plugin waits for our V's line: a spoken pick is that
+  // line). Only reads and calls natives.
+  protected cb func OnPicked(value: Variant) -> Bool {
+    let choice = FromVariant<InteractionAttemptedChoice>(value);
+    if !TandemStory.ListenOwns() || !choice.isSuccess || NotEquals(choice.visualizerType, EVisualizerType.Dialog) {
+      return false;
+    }
+    let text = choice.choiceIdx >= 0 && choice.choiceIdx < ArraySize(this.m_hubTexts) ? this.m_hubTexts[choice.choiceIdx] : choice.choice.caption;
+    let board = GameInstance.GetBlackboardSystem(this.m_game).Get(GetAllBlackboardDefs().UIInteractions);
+    let hub = board.GetInt(GetAllBlackboardDefs().UIInteractions.ActiveChoiceHubID);
+    TandemStory.ListenPick(hub, choice.choiceIdx, text, this.m_story.NameOf(this.m_story.You()));
   }
 
   // A few times a second. `listened`: our V's scene is a minor one the
@@ -423,57 +455,72 @@ public class TandemListen {
     return 0;
   }
 
+  // Who says a line here: our copy of its NPC, or its owner's puppet.
+  private func SpeakerOf(event: TandemStoryEvent) -> ref<GameObject> {
+    if event.npc != 0u {
+      return this.BodyOf(event.npc);
+    }
+    return (event.flags & 8) != 0 ? this.m_story.PuppetOf(event.player) : null;
+  }
+
   private func OnVoice(event: TandemStoryEvent) -> Void {
     let player = GetPlayer(this.m_game);
-    let byOwner = (event.flags & 8) != 0;
-    let speaker: ref<GameObject> = null;
-    if event.npc != 0u {
-      speaker = this.BodyOf(event.npc);
-    } else if byOwner {
-      speaker = this.m_story.PuppetOf(event.player);
-    }
     if !IsDefined(player) {
       return;
     }
+    // Its silent pick: read as its V's line, never voiced.
+    let picked = (event.flags & 16) != 0;
+    let speaker = this.SpeakerOf(event);
     // How far: from its speaker's body, else from its owner's V.
     let from = IsDefined(speaker) ? speaker : this.m_story.PuppetOf(event.player);
     let metres = IsDefined(from) ? Vector4.Distance(from.GetWorldPosition(), player.GetWorldPosition()) : -1.0;
     let heard = TandemStory.ListenHears(metres);
-    let name = this.m_story.NameOf(event.player);
-    let voiced = false;
-    if (heard & 1) != 0 && IsDefined(speaker) {
-      let data: audioDialogLineEventData;
-      data.stringId = TandemStory.LineId(event.line);
-      data.context = locVoiceoverContext.Vo_Context_Quest;
-      data.expression = locVoiceoverExpression.Vo_Expression_Spoken;
-      data.isPlayer = byOwner;
-      // Heard from where it is now, if we came in mid-line.
-      data.seekTime = event.duration;
-      let voice = new DialogLineEvent();
-      voice.data = data;
-      // A V's line in the recording of that V's body, not of ours.
-      if byOwner {
-        TandemStory.VoiceGender(voice, this.BodyKind(event.player));
-        TandemDegraded.Fallback("v lipsync", s"player \(event.player)'s line \(event.line): its puppet's mouth follows only if the line's own event moves it");
-      }
-      speaker.QueueEvent(voice);
-      let spoken = new TandemListenVoice();
-      spoken.owner = event.player;
-      spoken.line = event.line;
-      spoken.speaker = speaker.GetEntityID();
-      ArrayPush(this.m_voices, spoken);
-      if ArraySize(this.m_voices) > 16 {
-        ArrayErase(this.m_voices, 0);
-      }
-      voiced = true;
+    let voiced = (heard & 1) != 0 && IsDefined(speaker) && !picked;
+    if voiced {
+      this.Voice(event, speaker);
     }
-    let shown = false;
-    if (heard & 2) != 0 {
-      let length = Cast<Float>(event.index) / 1000.0;
-      this.m_story.Dialogue().ShowListened(event.line, event.state, length, event.name, event.text, speaker);
-      shown = true;
+    let shown = (heard & 2) != 0;
+    if shown {
+      // A pick under its picker's name, as the game names a V's line.
+      let shownName = picked ? this.m_story.NameOf(event.player) : event.name;
+      this.m_story.Dialogue().ShowListened(event.line, event.state, Cast<Float>(event.index) / 1000.0, shownName, event.text, speaker);
     }
-    TandemNative.Log(s"listen: \(name)'s line \(event.line) (npc \(event.npc)\(byOwner ? ", their V" : ""), \(metres) m): \(voiced ? "voiced" : "not voiced")\(shown ? ", subtitle shown" : ", no subtitle")");
+    this.Tell(event, metres, voiced, shown);
+  }
+
+  // What became of a line here, for the log.
+  private func Tell(event: TandemStoryEvent, metres: Float, voiced: Bool, shown: Bool) -> Void {
+    let picked = (event.flags & 16) != 0;
+    let said = picked ? s" picked \"\(event.text)\" (\(metres) m)" : s"'s line \(event.line) (npc \(event.npc)\((event.flags & 8) != 0 ? ", their V" : ""), \(metres) m): \(voiced ? "voiced" : "not voiced")";
+    TandemNative.Log(s"listen: \(this.m_story.NameOf(event.player))\(said)\(shown ? ", subtitle shown" : ", no subtitle")");
+  }
+
+  // The line's voice-over queued on its speaker: our language, its place.
+  private func Voice(event: TandemStoryEvent, speaker: ref<GameObject>) -> Void {
+    let byOwner = (event.flags & 8) != 0;
+    let data: audioDialogLineEventData;
+    data.stringId = TandemStory.LineId(event.line);
+    data.context = locVoiceoverContext.Vo_Context_Quest;
+    data.expression = locVoiceoverExpression.Vo_Expression_Spoken;
+    data.isPlayer = byOwner;
+    // Heard from where it is now, if we came in mid-line.
+    data.seekTime = event.duration;
+    let voice = new DialogLineEvent();
+    voice.data = data;
+    // A V's line in the recording of that V's body, not of ours.
+    if byOwner {
+      TandemStory.VoiceGender(voice, this.BodyKind(event.player));
+      TandemDegraded.Fallback("v lipsync", s"player \(event.player)'s line \(event.line): its puppet's mouth follows only if the line's own event moves it");
+    }
+    speaker.QueueEvent(voice);
+    let spoken = new TandemListenVoice();
+    spoken.owner = event.player;
+    spoken.line = event.line;
+    spoken.speaker = speaker.GetEntityID();
+    ArrayPush(this.m_voices, spoken);
+    if ArraySize(this.m_voices) > 16 {
+      ArrayErase(this.m_voices, 0);
+    }
   }
 
   private func StopVoice(voice: ref<TandemListenVoice>) -> Void {

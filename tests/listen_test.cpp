@@ -199,6 +199,74 @@ TEST_CASE("the owner's lines: its V's and its actors', with the subtitle; a hide
   CHECK(proto::Fits(*cutText));
 }
 
+TEST_CASE("the owner's pick: a silent one said as its V's line, a spoken one as that line only") {
+  listen::Stage stage;
+  // No scene: no pick.
+  CHECK_FALSE(stage.Pick(3, 1, "[Leave]", "Victor", 2, kT0));
+  stage.Update(AtVendor(), kT0);
+  // Silent: nothing until the wait is over, then the option's text as our V's.
+  REQUIRE(stage.Pick(3, 1, "[Take the money]", "Victor", 2, kT0));
+  CHECK_FALSE(stage.Due(kT0 + listen::kPickWaitUs - 1));
+  const auto silent = stage.Due(kT0 + listen::kPickWaitUs);
+  REQUIRE(silent);
+  CHECK(silent->flags == proto::kListenPicked);
+  CHECK(silent->text == "[Take the money]");
+  CHECK(silent->speakerName == "Victor");
+  CHECK(silent->speakerPlayer == 2);
+  CHECK(silent->speaker == 0);
+  CHECK(silent->line == listen::PickLine(1, 3, 1));
+  CHECK((silent->line >> 63) == 1); // never a string id
+  CHECK(silent->duration >= 2.f);
+  CHECK(proto::Fits(*silent));
+  CHECK_FALSE(stage.Due(kT0 + 2 * listen::kPickWaitUs)); // said once
+  CHECK_FALSE(stage.TakePickSpoken());
+  // Spoken: our V's line comes in the wait; the pick is that line, not said.
+  REQUIRE(stage.Pick(3, 0, "Tell me about the job.", "Victor", 2, kT0 + 5 * kSecond));
+  REQUIRE(stage.Line(601, 0, 2, 2.f, 1, "V", "So, the job?", kT0 + 5 * kSecond + 300'000));
+  CHECK(stage.TakePickSpoken());
+  CHECK_FALSE(stage.Due(kT0 + 8 * kSecond));
+  // An NPC's line in the wait is not our V's: the pick stays silent.
+  REQUIRE(stage.Pick(4, 2, "[Attack]", "Victor", 2, kT0 + 10 * kSecond));
+  REQUIRE(stage.Line(602, 7, proto::kNoPlayer, 2.f, 1, "Vendor", "Whoa!", kT0 + 10 * kSecond));
+  CHECK(stage.Due(kT0 + 12 * kSecond));
+  // A pick waiting when its scene ends is nobody's.
+  REQUIRE(stage.Pick(4, 0, "[Leave]", "Victor", 2, kT0 + 13 * kSecond));
+  stage.Update({}, kT0 + 13 * kSecond + 100'000);
+  CHECK_FALSE(stage.Due(kT0 + 16 * kSecond));
+  // A pick names its owner's V; with an NPC, or nobody, it does not fit.
+  auto bad = *silent;
+  bad.speakerPlayer = proto::kNoPlayer;
+  CHECK_FALSE(proto::Fits(bad));
+  bad.speaker = 7;
+  CHECK_FALSE(proto::Fits(bad));
+}
+
+TEST_CASE("a listener reads the owner's silent pick once, as its V's line, never voiced") {
+  constexpr proto::PlayerId kOwner = 2;
+  listen::Stage stage;
+  listen::Board board;
+  auto scene = stage.Update(AtVendor(), kT0)[0];
+  scene.player = kOwner;
+  board.Note(scene, kT0);
+  stage.Pick(3, 1, "[Leave]", "Alan", kOwner, kT0);
+  auto pick = *stage.Due(kT0 + listen::kPickWaitUs);
+  pick.player = kOwner;
+  auto cues = board.Note(pick, kT0 + listen::kPickWaitUs);
+  REQUIRE(cues.size() == 1);
+  CHECK(cues[0].picked);
+  CHECK(cues[0].cue.kind == Kind::Voice);
+  CHECK(cues[0].text == "[Leave]");
+  CHECK(cues[0].speakerName == "Alan");
+  CHECK(cues[0].cue.line.speakerPlayer == kOwner);
+  CHECK(board.Speaking() == 0);                               // no voice
+  CHECK(board.Note(pick, kT0 + listen::kPickWaitUs).empty()); // once
+  // Of another play: nothing.
+  auto old = pick;
+  old.play = 9;
+  old.line = listen::PickLine(9, 3, 1);
+  CHECK(board.Note(old, kT0 + listen::kPickWaitUs).empty());
+}
+
 TEST_CASE("the audience: linked games within reach of the scene, kept until beyond the edge") {
   constexpr proto::PlayerId kHost = 1, kOwner = 2, kNear = 3, kFar = 4;
   std::map<proto::PlayerId, proto::Vec3> at{{kHost, {100.f, 10.f, 5.f}},
@@ -470,12 +538,18 @@ TEST_CASE("listening in on the host's own conversation; a guest that walks off h
   for (const auto &scene : stage.Update(AtVendor(), host->HostNowUs()))
     host->SendListen(scene);
   host->SendListen(*stage.Line(501, 0, host->You(), 30.f, 1, "V", "Hey.", host->HostNowUs()));
+  // A silent pick of ours: read on a's game as our V's line.
+  stage.Pick(3, 1, "[Leave]", "Victor", host->You(), host->HostNowUs() - listen::kPickWaitUs);
+  host->SendListen(*stage.Due(host->HostNowUs()));
   Listener atA;
   REQUIRE(Pump(all, [&](std::size_t i, const auto &events) {
     if (i == 1)
       atA.Take(*a, events);
-    return Count(atA.cues, Kind::Voice) == 1;
+    return Count(atA.cues, Kind::Voice) == 2;
   }));
+  REQUIRE(std::ranges::count_if(atA.cues, [](const auto &cue) { return cue.picked; }) == 1);
+  CHECK(std::ranges::find_if(atA.cues, [](const auto &cue) { return cue.picked; })->text ==
+        "[Leave]");
   CHECK(First(atA.cues, Kind::Voice)->cue.line.speakerPlayer == host->You());
   CHECK(First(atA.cues, Kind::Voice)->owner == host->You());
   // a walks 200 m away: the scene ends for it, though it goes on.
@@ -498,5 +572,5 @@ TEST_CASE("listening in on the host's own conversation; a guest that walks off h
         return false;
       },
       300ms);
-  CHECK(Count(atA.cues, Kind::Voice) == 1);
+  CHECK(Count(atA.cues, Kind::Voice) == 2);
 }

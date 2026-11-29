@@ -275,8 +275,9 @@ void Flatten(const listen::Cue &cue, Red::DynArray<TandemStoryEvent> &out) {
                                      .player = cue.owner,
                                      .hash = c.line.play,
                                      .state = cue.type,
-                                     // 8: the owner's own V speaks.
-                                     .flags = c.line.speakerPlayer != proto::kNoPlayer ? 8 : 0,
+                                     // 8: the owner's own V speaks; 16: its silent pick (no voice).
+                                     .flags = (c.line.speakerPlayer != proto::kNoPlayer ? 8 : 0) |
+                                              (cue.picked ? 16 : 0),
                                      .index = static_cast<std::int32_t>(c.line.duration * 1000.f),
                                      .line = c.line.line,
                                      .duration = c.seconds,
@@ -1518,6 +1519,11 @@ struct TandemStory : Red::IScriptable {
                   said.scene, said.play, said.actors.size());
       story.Send(std::move(said));
     }
+    // A silent pick of our hub: its text, as our V's line.
+    if (auto pick = story.ListenStage().Due(Runtime::Get().HostNowUs())) {
+      log::Info("listen: our pick \"{}\" said for the players near (a silent option)", pick->text);
+      story.Send(std::move(*pick));
+    }
     return story.ListenStage().On() ? static_cast<std::int32_t>(story.ListenStage().Play()) : 0;
   }
   // A line shows on our game while our conversation is on: for the players
@@ -1528,9 +1534,22 @@ struct TandemStory : Red::IScriptable {
     auto spoken =
         Story::Get().ListenStage().Line(line, speakerNpc, speakerPlayer, duration, Byte(type),
                                         name.c_str(), text.c_str(), Runtime::Get().HostNowUs());
+    if (Story::Get().ListenStage().TakePickSpoken())
+      log::Info("listen: our pick was spoken: it goes as our V's line");
     if (spoken)
       Story::Get().Send(*spoken);
     return spoken.has_value();
+  }
+  // Our V picked option `index` of our hub `hub` (`text`: the option as
+  // our hub shows it, `name`: our V's for the listeners): said as our V's
+  // line unless its own line follows (listen::Stage::Pick).
+  static bool ListenPick(std::int32_t hub, std::int32_t index, const Red::CString &text,
+                         const Red::CString &name) {
+    const bool noted = Story::Get().ListenStage().Pick(
+        hub, index, text.c_str(), name.c_str(), Story::Get().You(), Runtime::Get().HostNowUs());
+    if (noted)
+      log::Info("listen: our pick {} of hub {} noted", index, hub);
+    return noted;
   }
   static bool ListenHide(std::uint64_t line) {
     auto cut = Story::Get().ListenStage().Hide(line, Runtime::Get().HostNowUs());
@@ -2015,6 +2034,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(ListenHide);
   RTTI_METHOD(ListenOwns);
   RTTI_METHOD(ListenCasts);
+  RTTI_METHOD(ListenPick);
   RTTI_METHOD(ListenReport);
   RTTI_METHOD(SceneTestOver);
   RTTI_METHOD(SceneVoice);

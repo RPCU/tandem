@@ -130,6 +130,12 @@ std::optional<proto::ListenLine> Stage::Line(std::uint64_t line, proto::NpcId sp
     return std::nullopt;
   if (speaker != 0 ? !Casts(speaker) : speakerPlayer == proto::kNoPlayer)
     return std::nullopt;
+  // Our V speaks: the pick waiting for its line was a spoken one.
+  if (speaker == 0 && m_pick && hostNowUs >= m_pick->startUs &&
+      hostNowUs - m_pick->startUs < kPickWaitUs) {
+    m_pick.reset();
+    m_pickSpoken = true;
+  }
   proto::ListenLine spoken{.play = m_play,
                            .line = line,
                            .speaker = speaker,
@@ -157,6 +163,41 @@ std::optional<proto::ListenLine> Stage::Hide(std::uint64_t line, std::uint64_t h
   spoken.speakerName.clear();
   spoken.text.clear();
   return spoken;
+}
+
+bool Stage::Pick(std::int32_t hub, std::int32_t index, std::string text, std::string speakerName,
+                 proto::PlayerId speakerPlayer, std::uint64_t hostNowUs) {
+  if (!On() || index < 0 || speakerPlayer == proto::kNoPlayer)
+    return false;
+  // One pick at a time: an earlier one still waiting was silent.
+  m_pick = proto::ListenLine{.play = m_play,
+                             .line = PickLine(m_play, hub, index),
+                             .speakerPlayer = speakerPlayer,
+                             .startUs = hostNowUs,
+                             .duration =
+                                 std::clamp(2.f + static_cast<float>(text.size()) / 15.f, 2.f, 8.f),
+                             .type = 1,
+                             .flags = proto::kListenPicked,
+                             .speakerName = Cut(std::move(speakerName), proto::kMaxListenName),
+                             .text = Cut(std::move(text), proto::kMaxListenText)};
+  return true;
+}
+
+std::optional<proto::ListenLine> Stage::Due(std::uint64_t hostNowUs) {
+  if (!m_pick)
+    return std::nullopt;
+  if (!On() || m_pick->play != m_play) {
+    m_pick.reset(); // its scene is over: nobody to tell
+    return std::nullopt;
+  }
+  if (hostNowUs < m_pick->startUs || hostNowUs - m_pick->startUs < kPickWaitUs)
+    return std::nullopt;
+  auto said = *m_pick;
+  m_pick.reset();
+  said.startUs = hostNowUs;
+  if (said.text.empty())
+    return std::nullopt; // nothing to read
+  return said;
 }
 
 // ---- the host ----
@@ -278,6 +319,7 @@ std::vector<Cue> Board::Note(const proto::ListenScene &said, std::uint64_t hostN
   if (owned.play != said.play) {
     owned.play = said.play;
     owned.startUs = hostNowUs;
+    owned.picks.clear();
   }
   const proto::SceneState state{
       .scene = said.scene,
@@ -302,6 +344,26 @@ std::vector<Cue> Board::Note(const proto::ListenLine &line, std::uint64_t hostNo
   const auto it = m_owners.find(line.player);
   if (it == m_owners.end())
     return out; // a line of a scene we do not hear
+  if (line.flags & proto::kListenPicked) {
+    // The owner's silent pick: read as its V's line, once; no voice.
+    auto &owned = it->second;
+    if (!owned.replay.On() || line.play != owned.play ||
+        std::ranges::find(owned.picks, line.line) != owned.picks.end())
+      return out;
+    owned.picks.push_back(line.line);
+    out.push_back({.owner = line.player,
+                   .cue = {.kind = scene::Cue::Kind::Voice,
+                           .line = {.play = line.play,
+                                    .line = line.line,
+                                    .speakerPlayer = line.speakerPlayer,
+                                    .startUs = line.startUs,
+                                    .duration = line.duration}},
+                   .picked = true,
+                   .type = line.type,
+                   .speakerName = line.speakerName,
+                   .text = line.text});
+    return out;
+  }
   const proto::SceneLine spoken{.play = line.play,
                                 .line = line.line,
                                 .speaker = line.speaker,

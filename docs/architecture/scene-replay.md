@@ -720,7 +720,7 @@ meredith, joytoy`, alone with V in a side, minor or other quest's scene,
 | Message | Channel | When | Carries |
 | --- | --- | --- | --- |
 | `ListenScene` | Event | on every change and every 2 s (`listen::kResayUs`); `scene` 0: over | owner, `play` (the owner's count), the scene's path hash, flags (held by its hub, staged), anchor and radius, its actors (8 at most: `SceneActor`, posed) |
-| `ListenLine` | Event | a line of it shows on the owner's game, or is cut | owner, `play`, string id, speaker (an actor, or the owner's V), host clock at its start, length, `scnDialogLineType`, the speaker's name and the subtitle in the owner's language (64 and 512 bytes at most) |
+| `ListenLine` | Event | a line of it shows on the owner's game, or is cut; the owner's silent pick of its hub (`kListenPicked`, protocol 30) | owner, `play`, string id (a pick's: `listen::PickLine`, its high bit set), speaker (an actor, or the owner's V; a pick: its V), host clock at its start, length, `scnDialogLineType`, the speaker's name and the subtitle in the owner's language (64 and 512 bytes at most) |
 | `ListenPose` | State | an actor's body, paced on the owner's link (`listen::kPoseBytesPerSecond`, 4000 B/s), only while another V is within 50 m | owner, the NPC, its pose as an `ActorFrame`'s (`PoseFrame`, a key every 2 s) |
 
 - **The owner** (`Listen.reds`, four times a second): the NPCs the scene
@@ -758,10 +758,27 @@ meredith, joytoy`, alone with V in a side, minor or other quest's scene,
   our own lines. The owner's V is drawn by its own pose stream
   ([`fpp-poses.md`](fpp-poses.md)): a listen-in scene is not private, so
   its puppet is neither busy nor paused.
-- **Choices stay the owner's**: a listener reads the lines, not the hub
-  (the game's own hub is drawn from the board the owner's game fills; a
-  read-only stand-in hub would need the owner's options on the wire). A
-  held scene registers `listen hub` once a play (`TandemDegraded.Fallback`).
+- **Choices stay the owner's, and are read** (the user, 2026-11-29: "read
+  as subtitles the partner's choices and what they say"). When the owner
+  picks an option (`UIInteractions.LastAttemptedChoice`, a dialogue hub's),
+  `Listen.reds` names it by its active hub's text as last read and hands it
+  to `listen::Stage::Pick`. A line of the owner's V within 1.5 s
+  (`kPickWaitUs`) is that pick spoken: it goes as that line, once. Else
+  (`[Leave]`, `[Take the money]`, `[Attack]`, a skill check: no line)
+  `Stage::Due` says it as the owner's V's line (`kListenPicked`): its
+  option's text under the owner's name, through the same subtitle path and
+  dedupe, never voiced, once a pick (`listen::Board`). Logs: `listen: our
+pick … said for the players near (a silent option)` / `was spoken` on the
+  owner, `listen: NAME picked "TEXT"` on a listener.
+- **The options themselves are not shown** to a listener. The game draws
+  them with one choice widget per screen, and tandem holds at most one hub
+  of its own on it (`Dialogue.reds`: the host's hub on a guest, a call's
+  choices); a listener's hub would take that slot from them, show the
+  listener's own choice key on options it cannot pick, and be hidden by any
+  prompt of the listener's own world (the widget draws the game's hubs
+  first). It would fight the listener's own widgets, so only the picks are
+  read. A held scene registers `listen hub` once a play
+  (`TandemDegraded.Fallback`).
 - **Faces**: no face rig is streamed for a listen-in scene (the face
   streams are the host's story stage's, `RigPose`): its NPC's face is its
   own, `listen face` once an actor. A V's mouth: `v lipsync`, as in §5.
@@ -778,15 +795,18 @@ meredith, joytoy`, alone with V in a side, minor or other quest's scene,
   the host near and not by a guest 1 km off, then by it once near; the
   host's own heard by a guest until it walks off); `protocol_test.cpp`
   (round trips); `referee_test.cpp` (`listen.no-scene`, `listen.not-owner`,
-  `listen.not-cast`); `tests/scripts/Listen.reds` (a listener's voice and
-  subtitle by distance, the hub's fallback, the end). In game:
+  `listen.not-cast`, a pick naming no V of its owner's); `tests/scripts/Listen.reds`
+  (a listener's voice and subtitle by distance, a silent pick read and not
+  voiced, the hub's fallback, the end). In game:
   `pair-listen-vendor`, `pair-listen-host`, `pair-listen-romance`,
   `pair-listen-far` ([`coverage.md`](coverage.md)); `test query subtitles`
   reads the board (each line's id, own or stand-in, type, name, text),
   `cmd story listen` the stage, the board and the pose stream's writes.
 - **Known limits**: a scene played outside its quest (`story scene play`)
   is classified from its resource (`engine::NoteTestScene`), not proven to
-  hold V at tier 2 as a real vendor's does; the hub is not shown to
-  listeners; no faces; an NPC owned by the listener is posed over its own
+  hold V at tier 2 as a real vendor's does; the hub's options are not shown
+  to listeners (its picks are); a pick's text is the option's as the hub
+  shows it (a skill check's attribute tag, a caption part, is not in it);
+  no faces; an NPC owned by the listener is posed over its own
   animation while its place stays its owner's (a root-motion slide is
   possible); a holocall in a listen-in scene stays the story's path.

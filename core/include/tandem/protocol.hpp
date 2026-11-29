@@ -70,7 +70,9 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // 29: ListenScene, ListenLine, ListenPose appended (listening in on a minor
 // conversation of any game, scene-replay.md §14; a game of 28 cannot read
 // them).
-inline constexpr std::uint16_t kProtocolVersion = 29;
+// 30: ListenLine.flags kListenPicked (the owner's pick of its hub, said as
+// its V's line when the option is silent; a game of 29 refuses it).
+inline constexpr std::uint16_t kProtocolVersion = 30;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are
@@ -3753,6 +3755,11 @@ struct ListenScene {
 bool Fits(const ListenScene &scene);
 
 inline constexpr std::size_t kMaxListenText = 512, kMaxListenName = 64;
+// ListenLine::flags beside kVoiceStop (protocol 30): the line is the owner's
+// pick of its hub, its option's text as its V's line (a silent option: a
+// spoken one goes as the V's own line instead). No voice; its id is
+// listen::PickLine's, never a string id.
+inline constexpr std::uint8_t kListenPicked = 8;
 // A voiced line of the owner's listen-in scene begins, or is cut
 // (kVoiceStop), with its subtitle in the owner's language (Event channel).
 // A listener plays its voice-over itself, in its own language, on the
@@ -3768,13 +3775,14 @@ struct ListenLine {
   std::uint64_t startUs{};  // host clock when it began
   float duration{};         // seconds (0: unknown)
   std::uint8_t type{};      // scnDialogLineType
-  std::uint8_t flags{};     // kVoiceStop
+  std::uint8_t flags{};     // kVoiceStop, kListenPicked
   std::string speakerName;  // as the owner's game shows it
   std::string text;         // the subtitle, in the owner's language
   friend bool operator==(const ListenLine &, const ListenLine &) = default;
 };
 // A play, a line, a finite length, a known type, a speaker (an NPC or the
-// owner's V, not both), texts within kMaxListenText and kMaxListenName.
+// owner's V, not both; a pick: the owner's V), texts within kMaxListenText
+// and kMaxListenName.
 bool Fits(const ListenLine &line);
 
 // An actor's body in the owner's listen-in scene, delta coded as an
