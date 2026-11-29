@@ -177,7 +177,6 @@ Races.reds TandemRaces.TickOurs
 Radio.reds TandemRadio.Drive
 Radio.reds TandemRadio.Ride
 Reactions.reds TandemReactions.RallyCompanions
-RemoteView.reds TandemRemoteView.Sample
 Restrictions.reds TandemRestrictions.GuestTick
 Restrictions.reds TandemRestrictions.HostTick
 Revive.reds TandemRevive.HoldOn

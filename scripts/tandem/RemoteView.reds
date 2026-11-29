@@ -71,18 +71,17 @@ public class TandemRemoteView {
     }
     let control = GameInstance.GetScriptableSystemsContainer(game).Get(n"TakeOverControlSystem") as TakeOverControlSystem;
     let held = IsDefined(control) ? control.GetControlledObject() : null;
+    // The takeover's object first; a car driven remotely only without one.
+    let car = !IsDefined(held) ? TandemRemoteView.OurCar(game, player) : null;
+    out.sort = TandemRemoteRules.Sort(IsDefined(held), IsDefined(held as SurveillanceCamera), IsDefined(held as SecurityTurret), IsDefined(car));
+    out.on = out.sort >= 0;
     if IsDefined(held) {
-      out.on = true;
       out.object = held;
-      out.sort = IsDefined(held as SurveillanceCamera) ? 1 : (IsDefined(held as SecurityTurret) ? 2 : 4);
       out.view = held.GetWorldPosition();
       out.quest = control.IsInputLockedFromQuest();
       return out;
     }
-    let car = TandemRemoteView.OurCar(game, player);
     if IsDefined(car) {
-      out.on = true;
-      out.sort = 3;
       out.object = car;
       out.view = car.GetWorldPosition();
       let traffic = TandemTraffic.Of(game);
@@ -112,81 +111,58 @@ public class TandemRemoteView {
   // one (what it sees and acts on), else its body.
   public static func OurCentre(game: GameInstance, body: Vector4) -> Vector4 {
     let ours = TandemRemoteView.Ours(game);
-    return ours.on ? ours.view : body;
+    return TandemRemoteRules.Centre(ours.on, ours.view, body);
   }
 
   // The takeover's own NoCameraControl is our V's remote view, not the
   // story's body mode (Spectate.reds: no scripted moment of it), unless a
   // quest holds the takeover.
   public static func IsOwnRestriction(game: GameInstance, record: wref<StatusEffect_Record>) -> Bool {
-    if !IsDefined(record) || record.GetID() != t"GameplayRestriction.NoCameraControl" {
-      return false;
-    }
+    let noCameraControl = IsDefined(record) && record.GetID() == t"GameplayRestriction.NoCameraControl";
     let ours = TandemRemoteView.Ours(game);
-    return ours.on && ours.sort != 3 && !ours.quest;
+    return TandemRemoteRules.IsOwnRestriction(noCameraControl, ours.on, ours.sort, ours.quest);
   }
 
   // ---- the others' ----
 
   // Another player's remote view: its sort (-1: none).
   public static func SortOf(player: Uint32) -> Int32 {
-    for busy in TandemActivity.Others() {
-      if busy.player == player && busy.kind == 9 {
-        return busy.entry;
-      }
-    }
-    return -1;
+    return TandemRemoteRules.SortOf(player);
   }
 
   // Where it is (W 0: none, or not said).
   public static func ViewOf(player: Uint32) -> Vector4 {
-    for busy in TandemActivity.Others() {
-      if busy.player == player && busy.kind == 9 && (busy.viewX != 0.0 || busy.viewY != 0.0 || busy.viewZ != 0.0) {
-        return new Vector4(busy.viewX, busy.viewY, busy.viewZ, 1.0);
-      }
-    }
-    return new Vector4(0.0, 0.0, 0.0, 0.0);
+    return TandemRemoteRules.ViewOf(player);
   }
 
   // Where another V's time bubble is: its view while it has one, else
   // `body` (its V's place).
   public static func CentreOf(player: Uint32, body: Vector4) -> Vector4 {
-    let view = TandemRemoteView.ViewOf(player);
-    return view.W != 0.0 ? view : body;
+    return TandemRemoteRules.CentreOf(player, body);
   }
 
   // Another player sits in a vehicle (its Seat), not one it drives remotely
   // (the slot `tandemRemote`: its body is on foot).
   public static func Seated(player: Uint32) -> Bool {
-    return TDBID.IsValid(TandemNative.RemoteSeatVehicle(player)) && !Equals(TandemNative.RemoteSeatSlot(player), n"tandemRemote");
+    return TandemRemoteRules.Seated(TDBID.IsValid(TandemNative.RemoteSeatVehicle(player)), TandemNative.RemoteSeatSlot(player));
   }
 
   // Who else drives this shared vehicle remotely (0: nobody).
   public static func RemoteDriverOf(traffic: Uint32) -> Uint32 {
-    if traffic == 0u {
-      return 0u;
-    }
-    for busy in TandemActivity.Others() {
-      if busy.kind == 9 && busy.traffic == traffic {
-        return busy.player;
-      }
-    }
-    return 0u;
+    return TandemRemoteRules.RemoteDriverOf(traffic);
   }
 
   // The player whose car this is, or who drives it, remotely or at its
   // wheel (0: ours to take). From the takeover's hook: read only.
   public static func TakenBy(game: GameInstance, car: ref<VehicleObject>) -> Uint32 {
     let system = TandemSystem.Of(game);
-    if !IsDefined(car) || !IsDefined(system) || system.You() == 0u {
+    if !IsDefined(car) || !IsDefined(system) {
       return 0u;
     }
-    let owner = system.CopyOwnerOf(car.GetEntityID());
-    if owner != 0u {
-      return owner;
-    }
+    let id = car.GetEntityID();
     let traffic = TandemTraffic.Of(game);
-    return IsDefined(traffic) ? TandemRemoteView.RemoteDriverOf(traffic.IdOfBody(car.GetEntityID())) : 0u;
+    let shared = IsDefined(traffic) ? traffic.IdOfBody(id) : 0u;
+    return TandemRemoteRules.CarHolder(system.You(), system.CopyOwnerOf(id), shared);
   }
 
   // (test) TestQuery.reds "remote [player N]": "SORT X Y Z TRAFFIC", none.
@@ -225,20 +201,21 @@ public class TandemRemoteView {
   public func Sample() -> ref<TandemRemoteRead> {
     let ours = TandemRemoteView.Ours(this.m_game);
     let id = ours.on && IsDefined(ours.object) ? ours.object.GetEntityID() : EntityID.FromHash(0ul);
-    if ours.sort != this.m_sort || id != this.m_object {
-      if ours.on {
-        let player = GetPlayer(this.m_game);
-        let body = IsDefined(player) ? player.GetWorldPosition() : ours.view;
-        TandemNative.Log(s"remote: our V \(TandemRemoteView.SortName(ours.sort)) \(TandemNative.EntityHex(id)), \(Vector4.Distance(body, ours.view)) m from its body\(ours.traffic != 0u ? s", shared vehicle \(ours.traffic)" : "")\(ours.quest ? ", the quest's" : "")");
-      } else if this.m_sort >= 0 {
-        TandemNative.Log("remote: our V is back in its body");
-      }
+    let change = TandemRemoteRules.Changed(this.m_sort, id == this.m_object, ours.on, ours.sort);
+    if change == 2 {
+      let player = GetPlayer(this.m_game);
+      let body = IsDefined(player) ? player.GetWorldPosition() : ours.view;
+      TandemNative.Log(s"remote: our V \(TandemRemoteView.SortName(ours.sort)) \(TandemNative.EntityHex(id)), \(Vector4.Distance(body, ours.view)) m from its body\(ours.traffic != 0u ? s", shared vehicle \(ours.traffic)" : "")\(ours.quest ? ", the quest's" : "")");
+    } else if change == 3 {
+      TandemNative.Log("remote: our V is back in its body");
+    }
+    if change != 0 {
       this.m_sort = ours.sort;
       this.m_object = id;
     }
     // A sensor device's aim travels (Turrets.reds, TurretHands: by its static
     // id, a spawned one by its place); another device's has nothing to turn.
-    if ours.on && ours.sort == 4 && id != this.m_unshared && !IsDefined(ours.object as SensorDevice) {
+    if TandemRemoteRules.SayUnshared(ours.on, ours.sort, IsDefined(ours.object as SensorDevice), id == this.m_unshared) {
       this.m_unshared = id;
       TandemDegraded.Fallback("held device unshared", s"our V holds a device that is no sensor device (\(TandemNative.EntityHex(id))): its copies do not turn with it");
     }
@@ -247,7 +224,7 @@ public class TandemRemoteView {
       let player = Cast<Uint32>(refused.value);
       TandemNative.Log(s"remote: our V's takeover of \(TandemNative.EntityHex(refused.entity)) refused: player \(player) drives it, or it is their car");
       let system = TandemSystem.Of(this.m_game);
-      let theirs = IsDefined(system) && system.CopyOwnerOf(refused.entity) == player && system.CarOwnerOf(refused.entity) == 0u;
+      let theirs = IsDefined(system) && TandemRemoteRules.RefusedTheirs(player, system.CopyOwnerOf(refused.entity), system.CarOwnerOf(refused.entity));
       TandemText.Notice(this.m_game, theirs ? "Remote-CarTheirs" : "Remote-CarBusy", TandemCoop.NameOf(player));
     }
     return ours;
@@ -260,13 +237,13 @@ public class TandemRemoteView {
     let car = TandemRemoteView.OurCar(game, GetPlayer(game));
     let system = TandemSystem.Of(game);
     let traffic = TandemTraffic.Of(game);
-    if !IsDefined(car) || !IsDefined(system) || system.CopyOwnerOf(car.GetEntityID()) != 0u {
+    if !IsDefined(car) || !IsDefined(system) {
       return null;
     }
-    if IsDefined(traffic) && traffic.IdOfBody(car.GetEntityID()) != 0u {
-      return null;
-    }
-    return car.IsPlayerVehicle() || IsDefined(traffic) && traffic.Taken(car.GetEntityID()) ? car : null;
+    let id = car.GetEntityID();
+    let shared = IsDefined(traffic) ? traffic.IdOfBody(id) : 0u;
+    let taken = IsDefined(traffic) && traffic.Taken(id);
+    return TandemRemoteRules.OurOwnCar(system.CopyOwnerOf(id), shared, car.IsPlayerVehicle(), taken) ? car : null;
   }
 
   public static func SortName(sort: Int32) -> String {

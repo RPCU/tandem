@@ -50,6 +50,7 @@ add_library(tandem SHARED
   src/body_natives.cpp
   src/campaign_natives.cpp
   src/pose_natives.cpp
+  src/remote_view_natives.cpp
   src/threads.cpp
   src/stall.cpp
   src/observer.cpp
