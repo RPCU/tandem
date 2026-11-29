@@ -25,6 +25,10 @@ public class TandemPhoneContacts {
   // What a row asked for, done on the next tick (0: nothing).
   private let m_player: Uint32;
   private let m_action: Int32;
+  // A join waits for the phone's own lock on fast travel to lift (its
+  // call's PhoneCall_Restriction), 5 s at most: phone-regroup's join was
+  // refused by the phone it came from (2026-11-29).
+  private let m_waitedFrom: Float;
   // (test) `phone open` wants the Contacts tab, whatever the phone would
   // open on (Messages while texts are unread, the game's own rule).
   private let m_wantContacts: Bool;
@@ -235,6 +239,17 @@ public class TandemPhoneContacts {
     }
     let player = this.m_player;
     let action = this.m_action;
+    let now = EngineTime.ToFloat(GameInstance.GetSimTime(this.m_game));
+    if action == 3 && TandemTravel.PhoneLocked(this.m_game) {
+      if this.m_waitedFrom == 0.0 {
+        this.m_waitedFrom = now;
+        TandemNative.Log(s"phone: join \(this.NameOf(player)) waits for the call's lock on fast travel to lift");
+      }
+      if now - this.m_waitedFrom < 5.0 {
+        return;
+      }
+    }
+    this.m_waitedFrom = 0.0;
     this.m_player = 0u;
     this.m_action = 0;
     this.Do(player, action);

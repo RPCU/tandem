@@ -202,6 +202,13 @@ public class TandemTravel {
     return IsDefined(this.m_offer);
   }
 
+  // Fast travel is held by the phone's call alone (PhoneCall_Restriction):
+  // it lifts as the call ends.
+  public static func PhoneLocked(game: GameInstance) -> Bool {
+    let travel = GameInstance.GetScriptableSystemsContainer(game).Get(n"FastTravelSystem") as FastTravelSystem;
+    return IsDefined(travel) && !travel.IsFastTravelEnabled() && Equals(travel.TandemLocks(), "PhoneCall_Restriction");
+  }
+
   // Go to `player` now (the regroup action). False when it cannot be done.
   public static func RegroupTo(game: GameInstance, player: Uint32) -> Bool {
     let travel = TandemTravel.Of(game);
