@@ -462,13 +462,27 @@ public abstract class TandemCombat {
     }
   }
 
+  // Who set a hit's flag (its source: "no_valid_damage", "invulnerable",
+  // "FriendlyFireIgnored"...), "none" when unset: npcs-blast-guest's
+  // grenades on a guest came with the no-damage flag, its reason unread
+  // (2026-11-29).
+  public static func FlagSource(data: ref<AttackData>, flag: hitFlag) -> String {
+    let flags = data.GetFlags();
+    for f in flags {
+      if Equals(f.flag, flag) {
+        return NameToString(f.source);
+      }
+    }
+    return "none";
+  }
+
   // ProcessPipeline: the end of a forwarded hit on our V (one that never
   // reached DealDamages: dodged, evaded, blocked, immune, said).
   public static func EndForwarded(game: GameInstance, hitEvent: ref<gameHitEvent>) -> Void {
     let system = TandemCombat.System(game);
     if IsDefined(system) && system.IsForwardedHit(hitEvent) {
       if !hitEvent.attackData.HasFlag(hitFlag.SuccessfulAttack) {
-        TandemNative.LogDebug(s"combat: npc hit on our V dealt no damage (no-damage flag \(hitEvent.attackData.HasFlag(hitFlag.DealNoDamage)), evaded \(hitEvent.attackData.HasFlag(hitFlag.WasEvaded)), blocked \(hitEvent.attackData.WasBlocked()), deflected \(hitEvent.attackData.WasDeflectedAny()))");
+        TandemNative.LogDebug(s"combat: npc hit on our V dealt no damage (no-damage flag \(hitEvent.attackData.HasFlag(hitFlag.DealNoDamage)) by \(TandemCombat.FlagSource(hitEvent.attackData, hitFlag.DealNoDamage)), evaded \(hitEvent.attackData.HasFlag(hitFlag.WasEvaded)), blocked \(hitEvent.attackData.WasBlocked()), deflected \(hitEvent.attackData.WasDeflectedAny()))");
       }
       system.ForgetForwardedHit(hitEvent);
     }
