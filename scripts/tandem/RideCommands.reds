@@ -1,0 +1,254 @@
+// The ride, vehicle and traffic light test commands (vehicles.md, "Ride
+// tests"; traffic.md, "Traffic lights"), tried by TandemSystem.RunCommand
+// first (Command) and after the world's (MoreCommand): out of RunCommand,
+// where a branch more broke the script VM (the game died on its next
+// command), and out of System.reds, so that a change here re-runs only the
+// scenarios that send them (tools/scenario-inputs.py).
+public abstract class TandemRideCommands {
+  public static func Command(system: ref<TandemSystem>, command: String) -> Bool {
+    if Equals(command, "remote") || StrBeginsWith(command, "remote ") {
+      // (test, RemoteView.reds) our V's remote view: a camera, a turret, a car.
+      let remote = IsDefined(system.m_activities) ? system.m_activities.Remote() : null;
+      if IsDefined(remote) {
+        remote.Command(command);
+      }
+      return true;
+    }
+    if Equals(command, "vehicle seats") {
+      // (test) each seat of every car copy of the others: its slot read or
+      // not, and who sits in it.
+      for puppet in system.m_puppets {
+        let copy = TandemTraffic.Body(system.GetGameInstance(), puppet.car);
+        if IsDefined(copy) {
+          let seats: array<wref<VehicleSeat_Record>>;
+          VehicleComponent.GetSeats(system.GetGameInstance(), copy, seats);
+          let line = "";
+          for seat in seats {
+            let name = seat.SeatName();
+            let at = TandemVehicles.SeatInCar(copy, name);
+            let who = GameInstance.GetMountingFacility(system.GetGameInstance()).GetMountingInfoSingleWithIds(EntityID.FromHash(0ul), copy.GetEntityID(), new MountingSlotId(name));
+            line += s" \(NameToString(name)) (slot \(at.W > 0.0), child \(EntityID.ToDebugStringDecimal(who.childId)))";
+          }
+          TandemNative.Log(s"vehicle seats: player \(puppet.player)'s car \(EntityID.ToDebugStringDecimal(copy.GetEntityID())):\(line); our V \(EntityID.ToDebugStringDecimal(GetPlayer(system.GetGameInstance()).GetEntityID()))");
+        }
+      }
+      return true;
+    }
+    if Equals(command, "lights") {
+      // (test, Lights.reds) the traffic lights: ours said, our area owner's
+      // followed, and the colour of each within 60 m.
+      if IsDefined(system.m_lights) {
+        system.m_lights.Report();
+      }
+    } else if Equals(command, "vehicle ride watch") {
+      // (test, RideWatch.reds) our car's motion frame by frame and where a
+      // seated puppet's body is in its car: said, and started over.
+      if IsDefined(system.m_rideWatch) {
+        system.m_rideWatch.Report();
+        system.m_rideWatch.Detail(system.GetGameInstance(), system.m_puppets);
+      } else {
+        TandemNative.Log("ride watch: on");
+      }
+      if !IsDefined(system.m_rideWatch) {
+        system.m_rideWatch = new TandemRideWatch();
+      }
+    } else if StrBeginsWith(command, "vehicle smooth ") {
+      // (test) the others' vehicles drawn at a smoothed moment (on) or at
+      // the host clock's estimate less the delay, as it comes (off).
+      TandemNative.VehicleSmoothing(Equals(command, "vehicle smooth on"));
+      TandemNative.Log(s"vehicle smooth: \(command)");
+    } else if StrBeginsWith(command, "vehicle move ") {
+      // (test) "vehicle move teleport|kinematic|velocity": this run's path,
+      // over tandem.ini's; the bodies held so far get their physics back.
+      system.m_moveAsked = StrAfterFirst(command, "move ");
+      for moved in system.m_held {
+        system.Release(moved);
+      }
+      ArrayClear(system.m_held);
+      for moved in system.m_movers {
+        moved.placed = false;
+      }
+      system.m_moveRead = false;
+      system.MovePath();
+    } else if Equals(command, "vehicle reseat") {
+      // (test) every seated puppet out of its seat and in again.
+      for puppet in system.m_puppets {
+        let seatedBody = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as GameObject;
+        let seatedCar = GameInstance.FindEntityByID(system.GetGameInstance(), puppet.seatedIn) as GameObject;
+        if EntityID.IsDefined(puppet.seatedIn) && IsDefined(seatedBody) && IsDefined(seatedCar) {
+          system.Remount(puppet, seatedBody, seatedCar);
+          TandemNative.Log(s"vehicle reseat: player \(puppet.player)");
+        }
+      }
+    } else if StrBeginsWith(command, "vehicle ride hold ") {
+      system.m_rideHoldOff = Equals(command, "vehicle ride hold off");
+      TandemNative.Log(s"vehicle ride hold: \(system.m_rideHoldOff ? "off" : "on")");
+    } else if StrBeginsWith(command, "vehicle camera ") {
+      // (test) our V's camera in a car: "vehicle camera fpp|close|medium|far".
+      let how = StrAfterFirst(command, "camera ");
+      let view = new vehicleRequestCameraPerspectiveEvent();
+      view.cameraPerspective = Equals(how, "far") ? vehicleCameraPerspective.TPPFar : Equals(how, "medium") ? vehicleCameraPerspective.TPPMedium : Equals(how, "close") ? vehicleCameraPerspective.TPPClose : vehicleCameraPerspective.FPP;
+      GetPlayer(system.GetGameInstance()).QueueEvent(view);
+      TandemNative.Log(s"vehicle camera: \(how)");
+    } else if StrBeginsWith(command, "vehicle lamps") {
+      // (test, Traffic.reds LampsCommand) the headlights of the nearest
+      // vehicles: "vehicle lamps", "vehicle lamps on|off|engine|mode".
+      let street = TandemTraffic.Of(system.GetGameInstance());
+      if IsDefined(street) {
+        street.LampsCommand(command);
+      }
+    } else if StrBeginsWith(command, "pose hips ") {
+      // (test) a seated puppet's hips: "pose hips seat" (their height only,
+      // the puppet's own place in its seat) or "pose hips stream".
+      TandemNative.PoseSeatedHips(Equals(command, "pose hips seat") ? 1 : 0);
+    } else {
+      return false;
+    }
+    return true;
+  }
+
+  // vehicle clear, vehicle ride|unride, ride [npc|along|follow|hide|show],
+  // vehicle probe [stop|ride|RECORD PATH].
+  public static func MoreCommand(system: ref<TandemSystem>, command: String) -> Bool {
+    if Equals(command, "vehicle clear") {
+      // (experiment) delete the parked car copies: this froze the game
+      // (engine-knowledge §13.6); run tools/game.sh bt if it does again.
+      for car in system.m_parked {
+        TandemNative.Log(s"vehicle clear: deleting \(EntityID.ToDebugStringDecimal(car))");
+        TandemEntities.Delete(car);
+      }
+      ArrayClear(system.m_parked);
+      ArrayClear(system.m_parkedOwner);
+      ArrayClear(system.m_parkedOwners);
+      TandemNative.Log("vehicle clear: done");
+    } else if Equals(command, "vehicle ride") {
+      // (test) our V into a free passenger seat (the front one if free) of
+      // the first remote car copy.
+      let seated = false;
+      for puppet in system.m_puppets {
+        if !seated && EntityID.IsDefined(puppet.car) {
+          let car = TandemTraffic.Body(system.GetGameInstance(), puppet.car);
+          let player = GetPlayer(system.GetGameInstance());
+          let slot = TandemVehicles.FreeSlot(system.GetGameInstance(), car, n"seat_front_right", player.GetEntityID());
+          if IsDefined(car) && IsNameValid(slot) && !VehicleComponent.IsDriverSlot(slot) {
+            TandemVehicles.Seat(system.GetGameInstance(), player, car, slot);
+            system.m_rideCar = puppet.car;
+            system.m_rideSlot = slot;
+            seated = true;
+            TandemNative.Log(s"vehicle ride: in player \(puppet.player)'s car, seat \(NameToString(slot))");
+          } else if IsDefined(car) {
+            TandemNative.Log(s"vehicle ride: no free passenger seat in player \(puppet.player)'s car");
+          }
+        }
+      }
+    } else if Equals(command, "vehicle unride") {
+      TandemVehicles.Unseat(system.GetGameInstance(), GetPlayer(system.GetGameInstance()), system.m_rideCar, system.m_rideSlot);
+      TandemNative.Log("vehicle ride: out");
+    } else if Equals(command, "ride") {
+      // (test) our ride and the others' (Transit.reds).
+      if IsDefined(system.m_transit) {
+        system.m_transit.Report(system, system.m_puppets);
+      }
+    } else if StrBeginsWith(command, "ride npc") {
+      // (test) an NPC into a free seat of the vehicle our V sits in, brain
+      // off (as a quest seats a companion): the host shares where it sits.
+      let record = StrLen(command) > 9 ? StrAfterFirst(StrAfterFirst(command, " "), " ") : "Character.Panam";
+      let player = GetPlayer(system.GetGameInstance());
+      let spec = new DynamicEntitySpec();
+      spec.recordID = TDBID.Create(record);
+      spec.position = player.GetWorldPosition();
+      spec.position.X += 2.0;
+      spec.orientation = player.GetWorldOrientation();
+      spec.alwaysSpawned = true;
+      spec.persistState = false;
+      spec.persistSpawn = false;
+      spec.spawnInView = true;
+      spec.active = true;
+      system.m_rideNpc = TandemEntities.Create(spec);
+      system.m_rideNpcSeated = false;
+      TandemNative.Log(s"ride npc: \(record) spawning");
+    } else if Equals(command, "ride along") || Equals(command, "ride follow") {
+      // (test) the answer to a partner's scene ride: ride along, or follow.
+      if IsDefined(system.m_transit) {
+        system.m_transit.Choose(Equals(command, "ride along"));
+      }
+    } else if Equals(command, "ride hide") || Equals(command, "ride show") {
+      // (test) every puppet out of sight and back (PuppetVisibility.reds).
+      let hide = Equals(command, "ride hide");
+      for puppet in system.m_puppets {
+        if hide {
+          TandemVisibility.Hide(system.GetGameInstance(), puppet.player, n"test", 0.3);
+        } else {
+          TandemVisibility.Show(system.GetGameInstance(), puppet.player, n"test", 0.3);
+        }
+      }
+      TandemNative.Log(s"ride: \(ArraySize(system.m_puppets)) puppet(s) \(hide ? "hidden" : "shown")");
+    } else if Equals(command, "vehicle probe stop") {
+      if IsDefined(system.m_vehicleProbe) {
+        system.m_vehicleProbe.Stop();
+        system.m_vehicleProbe = null;
+      }
+    } else if Equals(command, "vehicle probe ride") {
+      // (test) our V into the probe car's front passenger seat.
+      let probe = IsDefined(system.m_vehicleProbe) ? system.m_vehicleProbe.Body() : null;
+      let player = GetPlayer(system.GetGameInstance());
+      if IsDefined(probe) {
+        let slot = TandemVehicles.FreeSlot(system.GetGameInstance(), probe, n"seat_front_right", player.GetEntityID());
+        if IsNameValid(slot) && !VehicleComponent.IsDriverSlot(slot) {
+          TandemVehicles.Seat(system.GetGameInstance(), player, probe, slot);
+          system.m_rideCar = probe.GetEntityID();
+          system.m_rideSlot = slot;
+          TandemNative.Log(s"vehicle probe: our V in the probe car, seat \(NameToString(slot))");
+        }
+      } else {
+        TandemNative.Log("vehicle probe: no probe car");
+      }
+    } else if StrBeginsWith(command, "vehicle probe") {
+      if IsDefined(system.m_vehicleProbe) {
+        system.m_vehicleProbe.Stop();
+      }
+      // "vehicle probe [RECORD] [PATH]", in either order.
+      let record = "Vehicle.v_standard2_archer_hella_player";
+      let path = "teleport";
+      let words = StrSplit(command, " ");
+      let w = 2;
+      while w < ArraySize(words) {
+        let word = words[w];
+        if StrBeginsWith(word, "Vehicle.") {
+          record = word;
+        } else if StrLen(word) > 0 {
+          path = word;
+        }
+        w += 1;
+      }
+      system.m_vehicleProbe = new TandemVehicleProbe();
+      system.m_vehicleProbe.Start(system.GetGameInstance(), record, path);
+    } else {
+      return false;
+    }
+    return true;
+  }
+
+  // (test) "ride npc": once the NPC exists, into a free passenger seat of
+  // the vehicle our V sits in.
+  public static func SeatRideNpc(system: ref<TandemSystem>) -> Void {
+    if !EntityID.IsDefined(system.m_rideNpc) || system.m_rideNpcSeated {
+      return;
+    }
+    let game = system.GetGameInstance();
+    let npc = GameInstance.GetDynamicEntitySystem().GetEntity(system.m_rideNpc) as ScriptedPuppet;
+    let car: wref<VehicleObject>;
+    if !IsDefined(npc) || !VehicleComponent.GetVehicle(game, GetPlayer(game), car) || !IsDefined(car) {
+      return;
+    }
+    TandemProxies.Pacify(npc);
+    let slot = TandemVehicles.FreeSlot(game, car, n"seat_front_right", npc.GetEntityID());
+    system.m_rideNpcSeated = true;
+    if !IsNameValid(slot) || VehicleComponent.IsDriverSlot(slot) {
+      TandemNative.Log("ride npc: no free passenger seat in our vehicle");
+      return;
+    }
+    TandemVehicles.Seat(game, npc, car, slot);
+    TandemNative.Log(s"ride npc: seated in \(NameToString(slot)) of our vehicle");
+  }
+}

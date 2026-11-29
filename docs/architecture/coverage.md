@@ -73,11 +73,16 @@ scenarios, 229 passed in game, 224 in the regression set.
   most called natives and engine access with the engine files they
   include, `System.reds`, the test reset and queries, tweaks, the SDK, the
   build files); the files that write the lines its checks read and those
-  that take its commands, the natives those scripts call, the engine files
-  those natives include; and what it declares (`# touches: GLOB…`;
-  `# touches: all`: the canaries `smoke`, `solo`, `front`, re-run after any
-  game-facing change). `tools/scenario-inputs.py --why NAME` lists them
-  with why, `--since REV` which scenarios a change re-runs. Not inputs:
+  that take its commands (its words in a literal, or a `StrBeginsWith(command,
+"…")` they start with: the domain command files, `RideCommands.reds`,
+  `WorldCommands.reds`…, out of `System.reds`), the natives those scripts
+  call, the engine files those natives include; and what it declares
+  (`# touches: GLOB…`; `# touches: all`: the canaries `smoke`, `solo`,
+  `front`, re-run after any game-facing change). `tools/scenario-inputs.py
+--why NAME` lists them with why, `--since REV` which scenarios a change
+  re-runs, `--replay DATE[..REV]` each commit since DATE replayed on
+  today's inputs (a script's change counted for the files that hold its
+  lines now) and the share that re-run every scenario. Not inputs:
   `core/` (its logic is proven by its doctests, the referee and the
   simulated games: a pass on another core counts when CI passed on this
   commit, `gh run list`, and `core/` has no change not committed) and the

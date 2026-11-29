@@ -186,10 +186,12 @@ build slots) and copies the DLL, `.pdb` and `tandem-peer` back; then
   every remote V's level on the tick it was learnt (2026-11-21;
   `tools/scripts-temporaries.py`).
 - **Keep `TandemSystem.RunCommand` from growing**: a test command goes in
-  a command function of its own (`RideCommand`, `CoopCommand`,
-  `RunCommandMore`): eight more branches there and the game died at its
-  next command (a call through a null pointer on the script thread,
-  2026-11-22; again at 103 branches, every game, 2026-11-29).
+  its domain's command file (`RideCommands.reds`, `WorldCommands.reds`,
+  `PartyCommands.reds`…, out of `System.reds`, which every scenario
+  re-runs for) or a command function of its own (`CoopCommand`): eight
+  more branches there and the game died at its next command (a call
+  through a null pointer on the script thread, 2026-11-22; again at 103
+  branches, every game, 2026-11-29).
   `tools/scripts-size.py` (run by `scripts:check` and CI) refuses any
   function over 85 else-if branches or 800 lines (98 and 838 ran).
 - **A hook that may run on a job thread only reads, calls the wrapped

@@ -8,7 +8,7 @@ branches more than the day before; 2026-11-29 at 103 else-if branches and
 875 lines, Cyberpunk2077.exe+0x27aa6f right after "test choice"). 98
 branches and 838 lines ran (2026-11-28). The limits below keep every
 function well under that; split one that passes them (a command function of
-its own, as RideCommand, RunCommandMore). Run by `task scripts:check` and
+its own, as TandemRideCommands.MoreCommand). Run by `task scripts:check` and
 CI. Usage: tools/scripts-size.py [DIR] [--list]
 """
 import re
