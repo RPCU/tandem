@@ -83,6 +83,9 @@ constexpr Info kCatalogue[] = {
      "only"},
     {"wanted stars", Degraded, Fallback,
      "a wanted partner's stars are written as a number, not drawn in the game's art"},
+    {"placed entry shared", Degraded, Fallback,
+     "an NPC shares its community entry with another placed one: shared as an ordinary NPC, no "
+     "twin, its death not kept"},
     {"corpse pose", Degraded, Fallback,
      "a body's ragdoll was not read or laid: its copy lies as its own ragdoll left it"},
     {"body incomplete", Degraded, Fallback,

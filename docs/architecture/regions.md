@@ -732,6 +732,13 @@ See the tags in [`../research/engine/regions.md`](../research/engine/regions.md)
 3. **Twins**: by identity where the owner named one, else one to one (§3).
    Identity is `TandemPlaced.IdOf` (§14, "Which NPCs"): the NPCs of one
    community entry share an id and are paired among themselves by place.
+   An owner announces one placed NPC per id: the first of an entry it
+   shares; the others go out as ordinary shared NPCs, no twin, their deaths
+   not in the ledger (the `placed entry shared` fallback: two live NPCs
+   under one placed id broke the protocol, the referee's `ids.reused`,
+   coop-arrive 2026-11-29). Nothing the scripts read tells the NPCs of an
+   entry apart the same way in every game (the stub gives the spawner and
+   the entry's name only).
 4. **Deaths across regions**: the ledger (§14), for placed NPCs, for the
    session. Not kept: the crowd, an NPC no community posted, the host's save.
 5. **Traffic and parked cars** follow the NPCs' ownership (`traffic.md`,

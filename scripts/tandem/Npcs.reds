@@ -18,6 +18,8 @@
 public class TandemNpcKnown {
   public let id: EntityID;
   public let npc: Uint32;
+  // The placed id it was announced with (TandemPlaced; none: not placed).
+  public let placed: EntityID;
   public let seen: Bool;
   // Health last sent (fraction 0..1; -1 none yet), with whether our game
   // cannot kill it now (1: Protected), and whether we said it died.
@@ -1181,8 +1183,15 @@ public class TandemNpcs {
       // Placed in the world (never the random crowd): the same id in
       // every game (TandemPlaced). Its twin there is known by it, and
       // its death is the session's to remember (Ledger.reds).
+      // The NPCs of one community entry share that id: the first we
+      // announce is placed, the others ordinary shared NPCs (two live NPCs
+      // under one placed id broke the protocol, the referee's ids.reused,
+      // coop-arrive 2026-11-29).
       let placed = TandemPlaced.IdOf(npc);
-      if EntityID.IsDefined(placed) {
+      if EntityID.IsDefined(placed) && this.PlacedTaken(placed) {
+        TandemDegraded.Fallback("placed entry shared", s"npc \(known.npc): placed \(EntityID.ToDebugString(placed)) is another NPC of ours already (one community entry): shared as an ordinary NPC");
+      } else if EntityID.IsDefined(placed) {
+        known.placed = placed;
         TandemRegions.Placed(known.npc, placed);
       }
       // A quest or story NPC, a police unit: ours for good.
@@ -1192,6 +1201,16 @@ public class TandemNpcs {
       return known;
     }
     return null;
+  }
+
+  // A placed id one of our NPCs carries already.
+  private func PlacedTaken(placed: EntityID) -> Bool {
+    for known in this.m_known {
+      if known.placed == placed {
+        return true;
+      }
+    }
+    return false;
   }
 
   // One we run, in this round's states (room left): its place, what it has

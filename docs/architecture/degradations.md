@@ -187,6 +187,7 @@ names of `engine-access.md`.
 | `stand-in look` | degraded | fallback | `System.reds` `StandIn` (a look that has no body, still no look) | a stand-in body, or hidden |
 | `partner call` | degraded | fallback | `Holocall.reds` (`PartnerContact` null: `gameJournalContact` not as measured) | a partner's link request rings as a notice and hints, not as the phone's own call (`comms.md`, "The call on screen") |
 | `wanted stars` | degraded | fallback | `PartyHud.reds` `Wanted` (the game's wanted bar not found on the HUD) | a wanted partner's level written in its party entry, not drawn as the game's stars (`police.md`) |
+| `placed entry shared` | degraded | fallback | `Npcs.reds` `Admitted` (a placed id one of our live NPCs carries already: the NPCs of one community entry share it, `TandemPlaced.IdOf`) | shared as an ordinary NPC: no twin in the other games, its death not kept by the ledger (`regions.md`) |
 | `corpse pose` | degraded | fallback | `Corpses.reds` (the owner: the body's ragdoll not read; a copy: its ragdoll not laid, another rig or none) | the copy lies as its own ragdoll left it (`regions.md`, "Corpses") |
 | `body incomplete` | degraded | fallback | `Body.reds` (no donor, no visible object, no Character extension) | the puppet glides, or NPCs do not see it |
 | `workspot not entered` | degraded | fallback | `NpcAnims.reds` `Step`, `Enter` (no component, the resource refused) | the proxy stands |

@@ -1567,7 +1567,9 @@ run() {
     fi
     referee_from=$(wc -l <"$peer_log" 2>/dev/null || echo 0)
     scenario_file=$file
-    degraded_expected=() degraded_allowed=('look not received' 'stand-in look')
+    # (placed entry shared: the world's, wherever a community entry of
+    # several NPCs is near, as at the test field: Npcs.reds, regions.md.)
+    degraded_expected=() degraded_allowed=('look not received' 'stand-in look' 'placed entry shared')
     # shellcheck source=/dev/null
     source "$file"
     # What the mock player heard broke no protocol or authority rule.
