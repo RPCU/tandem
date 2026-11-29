@@ -36,6 +36,7 @@ add_library(tandem_core STATIC
   src/bosses.cpp
   src/npcs.cpp
   src/revive.cpp
+  src/takedowns.cpp
   src/coop_menu.cpp
   src/session_rules.cpp
   src/timebubble.cpp

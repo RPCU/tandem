@@ -45,6 +45,7 @@ CPP = [
     ROOT / "plugin/src/revive_natives.cpp",
     ROOT / "plugin/src/coop_natives.cpp",
     ROOT / "plugin/src/combat_rules_natives.cpp",
+    ROOT / "plugin/src/takedown_natives.cpp",
 ]
 REDS = [
     ROOT / "scripts/tandem/Natives.reds",
@@ -72,6 +73,7 @@ REDS = [
     ROOT / "scripts/tandem/BossNatives.reds",
     ROOT / "scripts/tandem/NpcNatives.reds",
     ROOT / "scripts/tandem/ReviveNatives.reds",
+    ROOT / "scripts/tandem/TakedownNatives.reds",
     ROOT / "scripts/tandem/CoopNatives.reds",
 ]
 
