@@ -94,7 +94,9 @@ On the game that shows the puppet (`scripts/tandem/Poses.reds`, four times a
 second, before `Activities.reds`):
 
 1. **The puppet's rig**: its root animated component's
-   (`ResourceRef.GetHash(root.rig)`).
+   (`ResourceRef.GetHash(root.rig)`), looked for on 20 ticks; until it is
+   found (or given up) no workspot is read and the rule hears "not read
+   yet": read against no rig it would be unreadable (hidden, a fallback).
 2. **A workspot** (the player's `Activity`: kinds 1, 2, 4, 5): the resource
    its path hash names is loaded through Codeware's depot
    (`ResourceDepot.LoadResource`); once loaded, `TandemPoses.WorkspotPose`
