@@ -60,9 +60,11 @@ public abstract class VmStubsSession {
     TandemVmSetStr("hold", s"\(player) \(hold)");
   }
 
+  // VmSession.Get().status (VmSession.Status): the session as a test set it.
   public static func TandemNative_SessionStatus() -> TandemStatus {
-    let status: TandemStatus;
-    return status;
+    let session = TandemVmGet("session") as VmSession;
+    let none: TandemStatus;
+    return IsDefined(session) ? session.status : none;
   }
 
   public static func TandemStreaming_TakeStreamed(kind: Int32) -> array<TandemStreamed> {
@@ -112,6 +114,7 @@ public class VmSession {
   public let kinds: array<Int32>;
   public let atPlayers: array<Uint32>;
   public let atPositions: array<Vector4>;
+  public let status: TandemStatus;
 
   // Another player's V's place (TandemNative.RemotePosition).
   public static func At(player: Uint32, position: Vector4) -> Void {
@@ -123,6 +126,15 @@ public class VmSession {
     }
     ArrayPush(session.atPlayers, player);
     ArrayPush(session.atPositions, position);
+  }
+
+  // What TandemNative.SessionStatus answers: role 0 off, 1 host, 2 join;
+  // state 0 off, 1 starting, 2 connecting, 3 in the session, 4 retrying, 5
+  // failed.
+  public static func Status(role: Int32, state: Int32) -> Void {
+    let session = VmSession.Get();
+    session.status.role = role;
+    session.status.state = state;
   }
 
   public static func Get() -> ref<VmSession> {

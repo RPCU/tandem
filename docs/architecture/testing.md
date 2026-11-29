@@ -796,16 +796,21 @@ tangled with its reads and writes), 9% in thin adapters. The heaviest:
    Poses (`poses::PoseRule`), scaling, time bubbles, regions, campaigns,
    open-world pins and props were built so. `task logic:check` holds the
    line: no new function over the bars; `tools/scripts-logic.known`, the
-   older ones (309 at the start, 303 on 2026-11-29), shrinks as they
-   move. Moved on 2026-11-29: the bosses' phase and target rules
-   (`tandem/bosses.hpp`; `Bosses.reds` 168 decisions to 134), remote views
-   (`remote_views.hpp`; `RemoteView.reds` 58 to 29), the campaigns' flow
-   (`campaigns::Tracker`, out of the plugin), host IDs (`hosts.hpp`),
-   open-world pins (`openworld::LeadOf`, `Credited`, `OwnState`), down,
+   older ones (309 at the start, 264 after the moves below), shrinks as
+   they move. Moved on 2026-11-29 (each file's decisions before and after
+   the move): the bosses' phase and target rules (`tandem/bosses.hpp`;
+   `Bosses.reds` 168 to 131), remote views (`remote_views.hpp`;
+   `RemoteView.reds` 58 to 29), the campaigns' flow (`campaigns::Tracker`,
+   out of the plugin), host IDs (`hosts.hpp`; `Coop.reds` 356 to 353),
+   open-world pins (`openworld::LeadOf`, `Credited`, `OwnState`;
+   `OpenWorld.reds` 57 to 51), NPCs (#209, `TandemNpcRules`; `Npcs.reds`
+   452 to 343), traffic (#212, `TandemTrafficRules`; `Traffic.reds` 361 to
+   301), races (#215, `TandemRaceRules`; `Races.reds` 395 to 305), down,
    revive and respawn (`revive.hpp`; `Revive.reds` 376 to 260), the story
-   system (`story.hpp`; `Story.reds` 367 to 300), the co-op menu
-   (`coop_menu.hpp`; `Coop.reds` 356 to 355: its entries' words stay a
-   switch). Props
+   system (`story.hpp`; `Story.reds` 367 to 300), the co-op menu (#217,
+   `coop_menu.hpp`; `Coop.reds` 353 to 325, then 355: its entries' words
+   went back to a switch), System's moves and saves (#219, `moves.hpp`,
+   `progress::SavingLocked`; `System.reds` 684 to 634). Props
    had none left worth a native: their one rule, who simulates, was
    already core's (`TandemArea.Owns`).
 2. **Golden traces** (next): short excerpts of real sessions' wires
@@ -835,7 +840,7 @@ redscript-vm (`nix/redscript-vm.nix`: jekky's interpreter, MIT, at
 bf53798, with `nix/redscript-vm.patch`) loads it (279,877 definitions,
 0.7 s), compiles `tests/scripts` over it and runs each `TandemVmTest*`
 class's static `Test*` functions, a fresh VM each (40 ms): `PASS`/`FAIL`
-lines, `ok: N passed, M failed`, exit 1 on a failure. 65 tests:
+lines, `ok: N passed, M failed`, exit 1 on a failure. 72 tests:
 `Tests.reds` (the VM's semantics, defaults, value types, the scene, its
 systems, things, input and attitudes), `Bosses.reds` (Owner, Take/Wear,
 Spots' fallback, Sample's bar and hits, the bar ended on a boss's death
@@ -844,7 +849,9 @@ or once it is gone, a scripted kill's teleport),
 driven remotely, our own car, a refused takeover's notice),
 `OpenWorld.reds` (the host's send, a guest's lead, the steps applied, the
 credit, a track given back), `Coop.reds` (join codes, Resolve, KeyOf, the
-menu's words), `Poses.reds` (a workspot played or hidden, idle and
+menu's words), `CoopMenu.reds` (each page's entries and their
+actions by the session, Back's page and cursor, the status line's words),
+`Poses.reds` (a workspot played or hidden, idle and
 unread, the host's first-person pose), `Npcs.reds` (a hand-over: blind,
 refused or pinned, given with its place, pools, hostility and effects),
 `Revive.reds` (what our V's death becomes: down, out, the session lost,
@@ -865,8 +872,8 @@ the pure ones answer as core does.
   `<Class>_<Method>` of any class named `VmStubs*` in the tests
   (`VmStubs.<Class>_<Method>`, `VmStubsBosses`…), same parameters
   (`TandemNative_IsStarted`). Our rules (`TandemBossRules`,
-  `TandemRemoteRules`) are stubbed with core's answers
-  (`core/src/bosses.cpp`, `remote_views.cpp`), each recording its call
+  `TandemRemoteRules`, `TandemCoopRules`) are stubbed with core's answers
+  (`core/src/bosses.cpp`, `remote_views.cpp`, `coop_menu.cpp`), each recording its call
   (`TandemBossRules_Mirrors` what the script asked); the natives that
   send record what was sent. Per-test state through `TandemVmSetInt`/`GetInt`/
   `SetStr`/`GetStr`. A null call or an index out of range fails the test.
@@ -875,7 +882,7 @@ the pure ones answer as core does.
   `Setting(K)`: `"setting:K"`, `PlayerName`, `SessionPlayers`:
   `VmSession.Join`, `TandemStreaming.TakePoints`: `VmSession.Queue`,
   `RemotePosition`: `VmSession.At`, `RemoteLife`: `"life:P"`,
-  `NpcPuppetId`: `"puppet:N"`); a `VmTandemSystem` says the cars' owners,
+  `NpcPuppetId`: `"puppet:N"`, `SessionStatus`: `VmSession.Status`); a `VmTandemSystem` says the cars' owners,
   the other players' puppets and records their hides and shows; `TandemText.Say` is replaced
   (`@replaceMethod`): a notice records its key and its English, filled
   (`"notice"`: `KEY: text`, `"notices"`: how many).
