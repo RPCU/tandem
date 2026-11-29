@@ -33,6 +33,7 @@ CI: its C++ has not been compiled by its author.
 11. [In-game checks, and the scenarios](#11-in-game-checks-and-the-scenarios)
 12. [Not built, and what would unblock it](#12-not-built-and-what-would-unblock-it)
 13. [Risks](#13-risks)
+14. [Listen in when near](#14-listen-in-when-near)
 
 ## 1. The decision
 
@@ -154,7 +155,9 @@ reliable and ordered.
   scene private (`kStoryPrivate`), or its class says so at any tier
   (`TandemStory.SceneClass() >= 2`), the stage gets `isPrivate`: no state,
   no cast, no pose (the net thread drops actor poses while private), no
-  line. A scene that turns private while watched ends for the guests.
+  line. A scene that turns private while watched ends for the guests. A
+  minor one (class 2) is not the story stage's either: the players near
+  listen in on it, the host's as any game's (§14).
 - **Its actors** are the NPCs the host shares that the scene system says
   are in a scene, within 100 m of V (16 at most; the far ones' poses come
   less often: §2, cost). One with a `gamePhantomEntityComponent`
@@ -688,3 +691,102 @@ scene report`: `face tracks on (R reads, W writes)`, R > 0 on the host,
   `scene_kbps` is the lever where the link allows.
 - **The subtitle path changed** for every mirrored line (stand-in ids):
   the story scenarios must be run again.
+
+## 14. Listen in when near
+
+The user's decision (2026-11-29), as in Baldur's Gate 3: a one-to-one or
+minor conversation (a vendor, a fixer's chat, a passer-by, a side
+character: the classifier's minor scenes, `story.md`, "Private scenes") is
+the game's that plays it, **host or guest**: the scene's owner. The players
+near it listen in. Romance and intimate scenes, and those the player's
+`tandem.ini` lists private, stay private. Nothing of it touches a
+listener's story: no journal, fact, hold, restriction, watch offer or
+camera; the story stage above stays the host's for the story's scenes.
+Built 2026-11-29 (core, protocol 29, plugin, scripts, VM and doctests);
+**not run in game**.
+
+- **Which scenes** (`listen::ShareOf`, `core/src/listen.cpp`): a scene that
+  holds our V (tier 2 and up) of class Minor (2) is listened in; Romance
+  (3: a `private_actors` partner, default `judy, panam, river, kerry,
+meredith, joytoy`, alone with V in a side, minor or other quest's scene,
+  or in an open-world one) and Marked (4: listed in `private_scenes`) are
+  private, as `story::PrivateScene` says (busy for the others, our puppets
+  near faded); `story private on` forces private. A class not known yet
+  keeps what the scene was. `scene_replay = off`: nobody listens in.
+- **What travels** (appended, protocol 29; all three stamped with their
+  owner by the host):
+
+<!-- prettier-ignore -->
+| Message | Channel | When | Carries |
+| --- | --- | --- | --- |
+| `ListenScene` | Event | on every change and every 2 s (`listen::kResayUs`); `scene` 0: over | owner, `play` (the owner's count), the scene's path hash, flags (held by its hub, staged), anchor and radius, its actors (8 at most: `SceneActor`, posed) |
+| `ListenLine` | Event | a line of it shows on the owner's game, or is cut | owner, `play`, string id, speaker (an actor, or the owner's V), host clock at its start, length, `scnDialogLineType`, the speaker's name and the subtitle in the owner's language (64 and 512 bytes at most) |
+| `ListenPose` | State | an actor's body, paced on the owner's link (`listen::kPoseBytesPerSecond`, 4000 B/s), only while another V is within 50 m | owner, the NPC, its pose as an `ActorFrame`'s (`PoseFrame`, a key every 2 s) |
+
+- **The owner** (`Listen.reds`, four times a second): the NPCs the scene
+  system holds (ours and the proxies of the others' NPCs alike: whoever
+  runs the vendor, our scene plays the body our game has), handed to
+  `listen::Stage`, which keeps those within 12 m of our V
+  (`listen::kActorMetres`), stages it and says what changed. Each line our
+  own subtitle board shows while it is on (types 1, 4, 8, 9), by our V or
+  an actor of it, becomes a `ListenLine` (`Stage::Line`); its hide before
+  its end a cut. The actors' bodies are read by the pose stream's actor
+  sources and sent as `ListenPose` (`Endpoint::SendActorPose` routes an
+  actor of our listen-in scene there). On the host, the conversation's
+  lines are not also sent as the story's `Subtitle` (`Dialogue.reds`).
+- **The host passes it on** (`listen::Audience`, `endpoint_listen.cpp`):
+  to the games linked with the owner (regions' links) whose V is within
+  40 m of the scene's middle plus its radius (`kReachMetres`; kept until
+  50 m, `kLeaveMetres`), its own game too. A game that comes within reach
+  hears the scene at once; one that leaves it hears its end; an owner that
+  leaves ends it for its audience. Each game's cast names only the NPCs it
+  was told of (`Endpoint::ShowsNpc`: its own, or shared with it), a line's
+  speaker it does not show is blanked (its subtitle only), a body of one
+  is not sent. The owner's word only: a line of another play, for another
+  V, or by an NPC not of its cast, is dropped; so is a body of an NPC not
+  of it.
+- **A listener** (`listen::Board`: one `scene::Replay` per owner, so the
+  voices' seek, lateness and one-voice-per-speaker rules are §5's): each
+  actor's copy (its proxy, or its own NPC when its game runs it) is bound
+  to the owner's pose stream (`TandemStory.ActorBind`); each line is voiced
+  on its speaker's body (the owner's puppet for its V's lines, with that
+  V's body's recording, §5) and its subtitle shown once on our own board
+  under a stand-in id, by its distance to the speaker (`listen::Hears`:
+  the voice within 40 m, the subtitle within 20 m). A line our game then
+  shows itself under its real id (its voice played here, in our language)
+  hides ours, as §5's dedupe does; the stand-in ids are never sent on as
+  our own lines. The owner's V is drawn by its own pose stream
+  ([`fpp-poses.md`](fpp-poses.md)): a listen-in scene is not private, so
+  its puppet is neither busy nor paused.
+- **Choices stay the owner's**: a listener reads the lines, not the hub
+  (the game's own hub is drawn from the board the owner's game fills; a
+  read-only stand-in hub would need the owner's options on the wire). A
+  held scene registers `listen hub` once a play (`TandemDegraded.Fallback`).
+- **Faces**: no face rig is streamed for a listen-in scene (the face
+  streams are the host's story stage's, `RigPose`): its NPC's face is its
+  own, `listen face` once an actor. A V's mouth: `v lipsync`, as in §5.
+- **Barks and chatter** (`npcs.md`, "Voices") are not a listen-in scene's:
+  each proxy says the owner's line with its own voice, and the game shows
+  that line's subtitle itself, where its overheard-conversations setting
+  (`/audio/subtitles` `Overheads`) is on: the chatter widget
+  (`ChattersGameController`) reads the same `UIGameData.ShowDialogLine`
+  board and applies the setting. `Dialogue.reds` `ProbeOverheard` logs each
+  such line of a proxy with the setting (`log = debug`), from the session's
+  start.
+- **Tests**: `tests/listen_test.cpp` (the rules, the stage, the audience,
+  the board, the wire, two loopback sessions: a guest's vendor heard by
+  the host near and not by a guest 1 km off, then by it once near; the
+  host's own heard by a guest until it walks off); `protocol_test.cpp`
+  (round trips); `referee_test.cpp` (`listen.no-scene`, `listen.not-owner`,
+  `listen.not-cast`); `tests/scripts/Listen.reds` (a listener's voice and
+  subtitle by distance, the hub's fallback, the end). In game:
+  `pair-listen-vendor`, `pair-listen-host`, `pair-listen-romance`,
+  `pair-listen-far` ([`coverage.md`](coverage.md)); `test query subtitles`
+  reads the board (each line's id, own or stand-in, type, name, text),
+  `cmd story listen` the stage, the board and the pose stream's writes.
+- **Known limits**: a scene played outside its quest (`story scene play`)
+  is classified from its resource (`engine::NoteTestScene`), not proven to
+  hold V at tier 2 as a real vendor's does; the hub is not shown to
+  listeners; no faces; an NPC owned by the listener is posed over its own
+  animation while its place stays its owner's (a root-motion slide is
+  possible); a holocall in a listen-in scene stays the story's path.

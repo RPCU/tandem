@@ -460,6 +460,16 @@ NPC's own voice. A proxy has no brain to start them.
   the audio system's request: left zero, §13.172). Scene lines are scene
   replay's (`SceneLine`, the dialog line event queued on the speaker's
   proxy: `scene-replay.md`), barks of a scene too.
+- **Their subtitles** are each game's own: the chatter widget
+  (`ChattersGameController`) shows an overheard line from the same
+  `UIGameData.ShowDialogLine` board the game fills when a voice plays, by
+  the game's overheard-conversations setting (`/audio/subtitles`
+  `Overheads`; vanilla scripts, 2.50). A proxy's line is the game's own
+  that way, nothing of ours drawn; `Dialogue.reds` `ProbeOverheard` logs
+  each one with the setting (`log = debug`: `subtitle: an overheard line
+of npc N's proxy, the game's own`), from the session's start. The host's
+  shared subtitles of a bark (its `Subtitle`, a stand-in on a guest within
+  25 m) go when the game shows the line itself. Not yet seen in game.
 - To hear in game: the proxy says the line the owner's NPC said, once, in
   the guest's language; nothing doubled when the guest shoots a proxy
   (`presence-npc-voices` checks the path, the triggers' too;

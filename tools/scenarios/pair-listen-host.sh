@@ -1,0 +1,57 @@
+# Two games, listening in (scene-replay.md §14), the other way: our V (the host) talks to a vendor, the partner (a guest) 4 m off hears the vendor's and our V's lines from their bodies, sees each subtitle once and the vendor in our scene's pose; nothing of it touches the partner's story; screenshot pairs
+# shellcheck shell=bash disable=SC2317,SC2154,SC2034
+# needs two games
+# SCENE, ENTRY, HAND as pair-listen-vendor (here on our game). The host's
+# own subtitles of the conversation go as its lines, not as the story's
+# (Dialogue.reds: no "subtitle: sent" for them).
+scene=${SCENE:-base\\open_world\\scenes\\generic_vendors\\drink_generic_store.scene}
+entry=${ENTRY:-}
+allow_fallback "listen hub"
+allow_fallback "listen face"
+allow_fallback "v lipsync"
+allow_fallback "workspot not entered"
+ensure host scene_test=on
+PARTNER_KEYS=scene_test=on
+partner_join
+pat "$(spot test-field | awk '{ print $1 + 4, $2, $3, $4 }')"
+pcmd prompts face
+pause 2
+mark
+pmark
+[ -z "${HAND:-}" ] || cmd story scene play hand "$HAND"
+# shellcheck disable=SC2086 # (no entry: none passed)
+cmd story scene play "$scene" $entry
+expect 'scene play: (playing|refused)' 15
+since | grep -qE 'scene play: playing' || fail "the scene did not start: $(since | grep -E 'scene play: refused' | tail -1 | sed 's/.*scene play: //')"
+expect 'scenes: 0x[0-9a-f]+ is listened in \(minor\)' 15
+expect 'story: our conversation \(tier [0-9]+\) is heard by the players near' 15
+expect 'listen: our conversation 0x[0-9a-f]+ plays for the players near \(play [0-9]+, [0-9]+ actor\(s\)\)' 10
+# The partner hears it, and is not held by it (not the story's scene).
+expect_partner 'listen: .+.s conversation [0-9]+ begins \(play [0-9]+, .* s in\): we listen in' 10
+expect_partner 'listen: npc [0-9]+ acts in .+.s conversation' 10
+expect_partner 'listen: npc [0-9]+ follows .+.s conversation' 10
+expect 'listen: our line said for the players near' 30
+expect_partner 'listen: .+.s line [0-9]+ \(npc [0-9]+.*\): voiced, subtitle shown' 10
+pcmd test query subtitles
+expect_partner 'test query: subtitles = [0-9]+ (own|stand-in) [0-9]+ ' 5
+pause 1
+shotpair pair-listen-host-1
+note "partner's board: $(psince | grep -F 'test query: subtitles = ' | tail -1 | sed 's/.*subtitles = //' | cut -c1-200)"
+pcmd story listen
+expect_partner 'listen: our play 0 \(off, 0 actor\(s\)\); hearing 1 conversation\(s\)' 5
+note "partner: $(psince | grep -E 'listen: our play ' | tail -1 | sed 's/.*listen: //' | cut -c1-200)"
+pause 3
+shotpair pair-listen-host-2
+# Our conversation's lines are not the story's: no subtitle sent as such,
+# no story scene staged, no hold on the partner.
+reject 'subtitle: sent \(type (1|4|8|9)\)'
+reject 'scene: our scene plays for the guests'
+reject_partner 'story: weapons lowered'
+reject_partner 'scene: the host.s scene begins'
+# The partner walks 90 m off: over there, though it goes on here.
+pmark
+pat "$(spot test-field | awk '{ print $1 + 90, $2, $3, $4 }')"
+expect_partner 'listen: .+.s conversation is over here' 15
+cmd story scene play stop
+reject 'watchdog: game thread silent'
+reject_partner 'watchdog: game thread silent'
