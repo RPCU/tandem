@@ -327,6 +327,15 @@ public class TandemTravel {
     return "";
   }
 
+  private func SayArrivalWait(wait: String) -> Void {
+    if NotEquals(wait, this.m_arrivalWhy) {
+      this.m_arrivalWhy = wait;
+      if StrLen(wait) > 0 {
+        TandemNative.Log(s"arrival: waiting (\(wait))");
+      }
+    }
+  }
+
   private func TryArrival() -> Void {
     if this.m_arrival == 0u || this.m_trip {
       return;
@@ -345,12 +354,7 @@ public class TandemTravel {
     let local = GetPlayer(this.m_game);
     let at = TandemNative.RemotePosition(host);
     let wait = this.ArrivalWait(local, at);
-    if NotEquals(wait, this.m_arrivalWhy) {
-      this.m_arrivalWhy = wait;
-      if StrLen(wait) > 0 {
-        TandemNative.Log(s"arrival: waiting (\(wait))");
-      }
-    }
+    this.SayArrivalWait(wait);
     if StrLen(wait) > 0 {
       if this.m_now - this.m_arrivalSince > TandemTravel.ArrivalSeconds() {
         this.m_arrival = 0u;
