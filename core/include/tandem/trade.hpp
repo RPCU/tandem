@@ -29,6 +29,7 @@
 #include <deque>
 #include <map>
 #include <set>
+#include <string_view>
 #include <vector>
 
 namespace tandem::trade {
@@ -174,4 +175,35 @@ private:
   proto::Trade Say(proto::TradeVerb verb,
                    proto::TradeReason reason = proto::TradeReason::None) const;
 };
+// ---- What our side may offer, what a close says (Trade.reds asks them
+// through TandemTradeRules) ----
+
+// What the game says of an item, read by the script (each one its own
+// read; none of them decides alone).
+struct ItemFacts {
+  bool valid{};          // a valid ItemID
+  bool preview{};        // its Preview flag (a screen's stand-in)
+  bool money{};          // the eddies' item
+  bool questTag{};       // the Quest tag
+  bool unequipBlocked{}; // the UnequipBlocked tag
+  bool important{};      // TandemLoot.Important (every player's already)
+  bool iconic{};         // RPGManager.IsItemIconic
+  bool iconicTag{};      // the IconicWeapon tag
+  std::string_view type; // its gamedataItemType, by name
+  bool hiddenTag{};      // HideInBackpackUI, HideInUI, TppHead, Currency, base_fists, Recipe
+  bool sellable{};       // UIInventoryItemsManager.IsSellableStatic
+  bool equipped{};       // EquipmentSystem.IsEquipped
+  bool broken{};         // RPGManager.IsItemBroken
+  bool permanentFood{};  // the PermanentFood tag: eaten the moment it arrives
+};
+// Why an item cannot be traded, as a Text.reds key ("" when it can): an
+// invalid or preview item, the eddies (their own line), a quest item,
+// what is every player's already (important, iconic), then what the
+// backpack hides or no vendor buys (never a plain stack: crafting
+// components, ammunition), what is equipped, broken or eaten on arrival,
+// used up (skill books, readables, money shards, keycards) or counted in
+// charges (grenades, inhalers, injectors).
+const char *WhyNot(const ItemFacts &item);
+// The Text.reds key of why a trade closed (its {1}: the other player).
+const char *WhyClosed(proto::TradeReason reason);
 } // namespace tandem::trade
