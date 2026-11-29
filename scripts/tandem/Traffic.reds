@@ -182,6 +182,14 @@ public class TandemTraffic {
   // Ours: how many shared vehicles gave their place to a nearer one.
   private let m_swapped: Int32;
 
+  // (test reset) the hand-overs the scenarios read start at 0: earlier
+  // scenarios' counted in the next (wheels-guest-area read 12 taken over
+  // for its 3, 2026-11-29).
+  public func ClearTest() -> Void {
+    this.m_given = 0;
+    this.m_taken2 = 0;
+  }
+
   public static func ShareRange() -> Float {
     return TandemTrafficRules.ShareReach(false);
   }

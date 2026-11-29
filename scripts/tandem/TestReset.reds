@@ -116,6 +116,10 @@ public class TandemTestReset {
       if IsDefined(summons) {
         summons.ClearTest();
       }
+      let traffic = this.m_system.Traffic();
+      if IsDefined(traffic) {
+        traffic.ClearTest();
+      }
     }
     // Story: no test private scene, no test quest freeze.
     TandemStorySystem.Get(this.m_game).Command("story private off");
