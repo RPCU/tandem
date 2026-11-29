@@ -898,7 +898,9 @@ role() {
   # log = debug: the scenarios read per-puppet, per-hit lines (log.hpp).
   # The test Vs' names: a hosting game's V is Victor, a joining game's Alan.
   host) text="role = host"$'\n'"port = $port"$'\nname = Victor\nlog = debug\nsaves = off\n' ;;
-  off) text="role = off"$'\n'"port = $port"$'\nname = Victor\nlog = debug\nsaves = off\n' ;;
+  # (off: the partner of two-game scenarios, which joins: Alan, as a
+  # joining game; Victor, it was renamed "Victor (2)" in every session.)
+  off) text="role = off"$'\n'"port = $port"$'\nname = Alan\nlog = debug\nsaves = off\n' ;;
   join)
     local address=${2:-}
     [ -n "$address" ] || address=$(here)

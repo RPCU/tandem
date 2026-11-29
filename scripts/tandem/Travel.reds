@@ -127,6 +127,9 @@ public class TandemTravel {
   // (real time; 0: not ticked yet), and whether the trip under way is it.
   private let m_arrival: Uint32;
   private let m_arrivalSince: Float;
+  // What the arrival waits for, said as it changes (pair-aggro's partner
+  // waited 90 s for an unsaid reason, 2026-11-29).
+  private let m_arrivalWhy: String;
   private let m_arriving: Bool;
 
   // How long the arrival waits for our V to be free to go, and how near
@@ -342,6 +345,12 @@ public class TandemTravel {
     let local = GetPlayer(this.m_game);
     let at = TandemNative.RemotePosition(host);
     let wait = this.ArrivalWait(local, at);
+    if NotEquals(wait, this.m_arrivalWhy) {
+      this.m_arrivalWhy = wait;
+      if StrLen(wait) > 0 {
+        TandemNative.Log(s"arrival: waiting (\(wait))");
+      }
+    }
     if StrLen(wait) > 0 {
       if this.m_now - this.m_arrivalSince > TandemTravel.ArrivalSeconds() {
         this.m_arrival = 0u;

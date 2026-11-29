@@ -4,8 +4,7 @@
 # To look at (the shots): pair-call-choices, the game's holocall choices on
 # our screen beside the call view, titled with the partner's name; on the
 # partner's, the same with ours.
-# (The test roles name both Vs Victor: our host's, and the partner's, which
-# runs role off before it joins.)
+# (The test roles name our host's V Victor, the partner's Alan.)
 ensure host link=ask trade=on
 partner_join
 # The call: the partner calls from its phone (the row's Call: its own call
@@ -13,7 +12,7 @@ partner_join
 call() {
   # The partner's consent at the join (or the last call's link) rang
   # already: off on both first, so that it asks again, and rings.
-  cmd comms unlink Victor
+  cmd comms unlink Alan
   pcmd comms unlink Victor
   pause 2
   mark
