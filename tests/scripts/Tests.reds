@@ -22,6 +22,8 @@ public class VmStubs {
   public static func TandemNative_Log(text: String) -> Void {
     TandemVmSetInt("logs", TandemVmGetInt("logs") + 1);
     TandemVmSetStr("log", text);
+    let all = TandemVmGetStr("logAll");
+    TandemVmSetStr("logAll", all + (StrLen(all) > 0 ? " | " : "") + text);
   }
 
   public static func TandemNative_LogDebug(text: String) -> Void {}
