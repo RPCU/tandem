@@ -445,6 +445,11 @@ tools/instance.sh sync NAME`: its game files from the copy, its archives
   with logs in it survives the sync's `--delete` (`red4ext/plugins/ArchiveXL`,
   `RedHotTools`, `bin/x64/plugins`): removed by hand. Back to the Steam
   install: the same `sync` without `GAME_DIR`.
+- **A save that needs a mod crashes it**: c's AutoSave-19 (Viktor's
+  clinic, V in a car) crashed the clean copy while it loaded (an access
+  violation at 0xFFFFFFFFFFFFFFFF, 40 s after the menu, 2026-11-29);
+  a's AutoSave-5 loads. c plays a copy of a's save since, its own moved to
+  `c/run/saves-aside/`.
 - **Other mods are still checked**: `task deploy` compiles our scripts
   against the Steam install's other mods (`MODS_GAME_DIR`, default the
   Steam install), not the instance's, and `task mods:check` reads the
