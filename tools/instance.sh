@@ -1038,7 +1038,14 @@ load() {
       ! wait_log 'system attached|in game|playing \(solo\)' 20 2 || break
     done
   fi
-  wait_log 'in game|playing \(solo\)' 300 || die "$name: the save did not load in 5 minutes"
+  # The load screen's "press space" may come before "in game" (no Load
+  # Begone: the save stayed behind it, 2026-11-29): Space every 15 s.
+  local waited=0
+  until wait_log 'in game|playing \(solo\)' 15; do
+    waited=$((waited + 15))
+    [ "$waited" -lt 300 ] || die "$name: the save did not load in 5 minutes"
+    xdo key space >/dev/null
+  done
   local tries=0
   until wait_log 'script. playing' 8; do
     xdo key space >/dev/null
