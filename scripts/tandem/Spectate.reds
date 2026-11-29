@@ -623,6 +623,14 @@ public class TandemSpectate {
       curtain.Clear();
     }
     this.m_told = false;
+    // The offer of the host's eyes goes too (GuestTick, which takes it
+    // back, stops with the session): its hint and its Choice1 listener.
+    this.m_chosen = false;
+    this.m_chooseAsked = false;
+    let player = GetPlayer(this.m_game);
+    if IsDefined(player) {
+      this.Offer(player, false);
+    }
     this.ShowSpectators();
   }
 
