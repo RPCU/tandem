@@ -89,10 +89,17 @@ bool ReadSnapshot(std::string_view what, std::string_view rest, Snapshot &s) {
     return true;
   }
   if (what == "slot") {
-    const auto slot = Word(rest);
+    // The slot is "AREA INDEX" (two words): the record and the seed are the
+    // last two words, the slot all before them.
+    const auto last = rest.rfind(' ');
+    const auto middle = last == std::string_view::npos ? last : rest.rfind(' ', last - 1);
+    if (middle == std::string_view::npos || middle == 0)
+      return false;
+    const auto slot = rest.substr(0, middle);
     std::uint64_t record{};
     std::uint32_t seed{};
-    if (slot.empty() || !Number(Word(rest), record, 16) || !Number(rest, seed, 16))
+    if (!Number(rest.substr(middle + 1, last - middle - 1), record, 16) ||
+        !Number(rest.substr(last + 1), seed, 16))
       return false;
     s.loadout[std::string(slot)] = {record, seed};
     return true;

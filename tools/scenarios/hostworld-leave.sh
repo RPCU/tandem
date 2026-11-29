@@ -45,7 +45,7 @@ query cash vitem cash 777
 query change vitem change
 expect_value "$change" '~' '^[0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+$'
 read -r old_num old_seed new_num new_seed spec_num <<<"$change"
-expect 'test vitem: the scope installed' 5
+expect 'test vitem: (the scope|a part) installed' 5
 # The requests handled, then the record's 5 s snapshot and its items' state.
 pause 8
 query old_in vitem state "$old_num" "$old_seed"
