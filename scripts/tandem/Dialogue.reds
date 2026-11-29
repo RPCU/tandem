@@ -81,6 +81,15 @@ public class TandemDialogue {
   private let m_markKinds: array<Int32>;
   private let m_marksKey: String;
   private let m_marksOnScreen: Bool;
+  // The choice widget's last answer (TandemMarks, WhyNot; -1: no widget).
+  private let m_marksCode: Int32;
+  // A suggestion that came while our hub's options were not spawned yet
+  // (the frame after it was sent): marked once they are, its notice only if
+  // they never come (story-host: the notice shown 0.1 s before the marks,
+  // 2026-11-29). Player 0: none.
+  private let m_suggestPlayer: Uint32;
+  private let m_suggestIndex: Int32;
+  private let m_suggestSince: Float;
   private let m_widget: wref<dialogWidgetGameController>;
   private let m_widgetScannedAt: Float;
   private let m_now: Float;
@@ -304,10 +313,13 @@ public class TandemDialogue {
       this.SetMark(event.player, event.index, event.state);
       let marked = this.DrawMarks();
       if event.state == 1 {
-        if !marked {
-          this.m_story.Notice("Dialogue-Suggests", this.m_story.NameOf(event.player), this.m_sentTexts[event.index]);
+        if !marked && this.m_marksCode == 2 {
+          this.m_suggestPlayer = event.player;
+          this.m_suggestIndex = event.index;
+          this.m_suggestSince = this.m_now;
+          return;
         }
-        TandemNative.Log(s"choice: player \(event.player) suggests \(event.index)\(marked ? " (marked on the hub)" : " (the notice: our hub is not on screen)")");
+        this.Suggested(event.player, event.index, marked);
       }
       return;
     }
@@ -319,6 +331,31 @@ public class TandemDialogue {
     if event.player != this.m_story.You() && event.state <= 1 && event.extra == this.m_pendingHub && event.index >= 0 {
       this.SetMark(event.player, event.index, event.state);
       this.DrawMarks();
+    }
+  }
+
+  // A suggestion said: marked on our hub, else its notice.
+  private func Suggested(player: Uint32, index: Int32, marked: Bool) -> Void {
+    if !marked && index >= 0 && index < ArraySize(this.m_sentTexts) {
+      this.m_story.Notice("Dialogue-Suggests", this.m_story.NameOf(player), this.m_sentTexts[index]);
+    }
+    TandemNative.Log(s"choice: player \(player) suggests \(index)\(marked ? " (marked on the hub)" : " (the notice: our hub is not on screen)")");
+  }
+
+  // A suggestion waiting for our hub's options (ten times a second): marked
+  // once they are drawn; the notice if the hub went off screen or they did
+  // not come within a second.
+  private func SuggestWaits() -> Void {
+    if this.m_suggestPlayer == 0u {
+      return;
+    }
+    let player = this.m_suggestPlayer;
+    if this.m_marksOnScreen {
+      this.m_suggestPlayer = 0u;
+      this.Suggested(player, this.m_suggestIndex, true);
+    } else if this.m_marksCode != 2 || this.m_now - this.m_suggestSince > 1.0 {
+      this.m_suggestPlayer = 0u;
+      this.Suggested(player, this.m_suggestIndex, false);
     }
   }
 
@@ -344,6 +381,7 @@ public class TandemDialogue {
     ArrayClear(this.m_markPlayers);
     ArrayClear(this.m_markIndexes);
     ArrayClear(this.m_markKinds);
+    this.m_suggestPlayer = 0u;
     this.DrawMarks();
   }
 
@@ -355,6 +393,7 @@ public class TandemDialogue {
     if ArraySize(this.m_markPlayers) > 0 || StrLen(this.m_marksKey) > 0 {
       this.DrawMarks();
     }
+    this.SuggestWaits();
   }
 
   // A hub of ours on the game's choice widget until Unhold: the widget
@@ -444,11 +483,13 @@ public class TandemDialogue {
     }
     let widget = this.Widget();
     if !IsDefined(widget) {
+      this.m_marksCode = -1;
       this.m_marksOnScreen = false;
       this.MarksWhy(key, "no choice widget on the HUD layer");
       return false;
     }
     let why = widget.TandemMarks(hub, indexes, labels);
+    this.m_marksCode = why;
     let shown = why == 0;
     if !Equals(key, this.m_marksKey) && (shown || StrLen(key) == 0) {
       TandemNative.Log(StrLen(key) > 0 ? s"choice: marks on \(key)" : "choice: marks cleared");
