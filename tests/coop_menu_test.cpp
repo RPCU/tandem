@@ -1,5 +1,5 @@
 // The co-op menu's rules without the game (docs/architecture/coop-menu.md):
-// its pages, where Back leads, each page's entries, the status line.
+// where Back leads, each page's entries, the status line.
 
 #include "tandem/coop_menu.hpp"
 
@@ -13,14 +13,7 @@ using coopmenu::MenuState;
 using coopmenu::Page;
 using V = std::vector<Action>;
 
-TEST_CASE("coop menu: pages by name, Back's page") {
-  for (const auto page :
-       {Page::Root, Page::Coop, Page::Host, Page::Join, Page::Save, Page::Settings})
-    CHECK(coopmenu::PageOf(coopmenu::PageName(page)) == page);
-  CHECK(coopmenu::PageName(Page::Join) == "join");
-  CHECK(coopmenu::PageName(Page::Root) == "root");
-  CHECK(coopmenu::PageOf("") == Page::Root);
-  CHECK(coopmenu::PageOf("Coop") == Page::Root);
+TEST_CASE("coop menu: Back's page") {
   CHECK(coopmenu::Up(Page::Host) == Page::Coop);
   CHECK(coopmenu::Up(Page::Join) == Page::Coop);
   CHECK(coopmenu::Up(Page::Settings) == Page::Coop);

@@ -1,37 +1,6 @@
 #include "tandem/coop_menu.hpp"
 
 namespace tandem::coopmenu {
-std::string_view PageName(Page page) {
-  switch (page) {
-  case Page::Coop:
-    return "coop";
-  case Page::Host:
-    return "host";
-  case Page::Join:
-    return "join";
-  case Page::Save:
-    return "save";
-  case Page::Settings:
-    return "settings";
-  default:
-    return "root";
-  }
-}
-
-Page PageOf(std::string_view name) {
-  if (name == "coop")
-    return Page::Coop;
-  if (name == "host")
-    return Page::Host;
-  if (name == "join")
-    return Page::Join;
-  if (name == "save")
-    return Page::Save;
-  if (name == "settings")
-    return Page::Settings;
-  return Page::Root;
-}
-
 Page Up(Page page) {
   if (page == Page::Host || page == Page::Join || page == Page::Settings)
     return Page::Coop;

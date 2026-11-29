@@ -4,7 +4,7 @@
 
 - **Where the menu's rules live** (2026-11-29): in core,
   `tandem/coop_menu.hpp` (`core/src/coop_menu.cpp`, doctests
-  `tests/coop_menu_test.cpp`): the pages by name, where Back leads (`Up`),
+  `tests/coop_menu_test.cpp`): where Back leads (`Up`),
   each page's fixed entries in order (`Entries`: co-op off, in a game, the
   Co-op page, the V to play) and the session's status line (`StatusLine`).
   `Coop.reds` reads the session and the saves, asks `TandemCoopRules`

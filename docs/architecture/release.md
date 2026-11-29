@@ -42,12 +42,12 @@ what the in-game pass must look at.
 
 `tools/package.py` writes into `build/package/`:
 
-| File                         | What                                                                |
-| ---------------------------- | ------------------------------------------------------------------- |
-| `tandem-<build>.zip`         | the game's folder layout; players extract it into the game's folder |
-| `tandem-<build>-symbols.zip` | `tandem.pdb`, `tandem-report.pdb`: kept by us, for crash backtraces |
+| File                          | What                                                                |
+| ----------------------------- | ------------------------------------------------------------------- |
+| `tandem-<build>.zip`          | the game's folder layout; players extract it into the game's folder |
+| `tandem-<build>-symbols.zip`  | `tandem.pdb`, `tandem-report.pdb`: kept by us, for crash backtraces |
 | `INSTALL.md`, `INSTALL.fr.md` | the guides in the zip, to put next to a download                    |
-| `SHA256SUMS`                 | of both zips                                                        |
+| `SHA256SUMS`                  | of both zips                                                        |
 
 ```
 red4ext/plugins/tandem/   tandem.dll, tandem-report.exe, tandem.default.ini,
@@ -128,8 +128,8 @@ pass finds no major open issue). Then, in order, `R` the release
    `task relay:test k8s:check` and `task check`'s cheap checks.
 3. **The package**, from CI's binaries, in a clean checkout of `C`:
    `git switch --detach C`, `gh run download RUN -R RPCU/tandem -n
-   tandem-<full C> -D build/windows/plugin` (RUN: CI's run of `C`), `task
-   package:files`, `task release:check`: it must print `release-check: ok`.
+tandem-<full C> -D build/windows/plugin` (RUN: CI's run of `C`), `task
+package:files`, `task release:check`: it must print `release-check: ok`.
 4. **The in-game pass** on that build: `tools/sweep.sh regression` on
    instances (`testing.md`), then [`playtest.md`](../playtest.md) with a
    second player, the zip of step 3 installed into a clean game folder. A
@@ -146,10 +146,10 @@ zot.rpcu.io/public/tandem-relay --image-tag R`); pull request, merged
    The relay's wire must be the release's (`wire.go` and `core/src/relay.cpp`
    move together).
 7. **The GitHub release**: `gh release create R -R RPCU/tandem --verify-tag
-   --title "tandem R" --notes-file docs/release-notes/R.md
-   build/package/tandem-R+*.zip build/package/SHA256SUMS` (the zip, the
+--title "tandem R" --notes-file docs/release-notes/R.md
+build/package/tandem-R+*.zip build/package/SHA256SUMS` (the zip, the
    symbols zip and the checksums). Keep the symbols with it: `tools/game.sh
-   bt` and a player's crash need the `.pdb` of the exact build.
+bt` and a player's crash need the `.pdb` of the exact build.
 
 ## Compatibility
 
