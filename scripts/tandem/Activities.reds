@@ -65,6 +65,12 @@ public class TandemActivities {
   private let m_system: wref<TandemSystem>;
   private let m_you: Uint32;
   private let m_now: Float;
+  // Where our last clock move took our clock, and when: a host time from
+  // before that skip, sent again while the host's game thread was held
+  // behind its own loading screen (its endpoint's resync after the new
+  // epoch), set our clock back 3 h (pair-world, 2026-11-29).
+  private let m_movedTo: Int32;
+  private let m_movedAt: Float;
   private let m_last: Float;
 
   // ---- ours ----
@@ -542,6 +548,12 @@ public class TandemActivities {
     return this.m_asking && this.m_askMoved;
   }
 
+  // A host time that would undo the skip we just made with it (20 s after
+  // it, more than a minute before where it took us): left.
+  public func UndoesSkip(host: Int32) -> Bool {
+    return this.m_movedAt > 0.0 && this.m_now - this.m_movedAt < 20.0 && host < this.m_movedTo - 60;
+  }
+
   // Our clock by `delta` seconds, the wheel's way when it is whole hours;
   // our V fast forwarded as the wheel does; a new epoch (the crowd is new).
   private func MoveClock(delta: Int32, fastForward: Bool) -> Void {
@@ -558,6 +570,8 @@ public class TandemActivities {
       GameTimeUtils.FastForwardPlayerState(player);
     }
     TandemSync.WorldRebuilt(3);
+    this.m_movedTo = GameTime.GetSeconds(now) + delta;
+    this.m_movedAt = this.m_now;
     TandemNative.Log(s"activities: our clock moved by \(delta) s");
   }
 

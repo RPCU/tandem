@@ -96,7 +96,10 @@ public class TandemWorld {
       // Our bed moved our clock and the others are asked (Activities.reds):
       // it stays until they answer.
       let activities = TandemActivities.Of(this.m_game);
-      let held = IsDefined(activities) && activities.HoldsClock();
+      let held = IsDefined(activities) && (activities.HoldsClock() || activities.UndoesSkip(host));
+      if held && IsDefined(activities) && activities.UndoesSkip(host) {
+        TandemNative.Log(s"world: the host's time \(host) s is from before our shared skip: left");
+      }
       if host >= 0 && Abs(host - ours) > 60 && !held {
         GameInstance.GetTimeSystem(this.m_game).SetGameTimeBySeconds(host);
         this.m_timeOffset += host - ours;

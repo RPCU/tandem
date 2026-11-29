@@ -6,7 +6,10 @@
   time in seconds, the weather state's name, paused) on a weather change or
   a clock jump and every 10 s; guests set their clock to the host's when it
   is more than a minute off and blend to the host's weather over 10 s
-  (Codeware's `WeatherSystem.SetWeather`). Verified 2026-11-18 with the game
+  (Codeware's `WeatherSystem.SetWeather`); never, for 20 s, to a host time
+  from before a skip both just made (`TandemActivities.UndoesSkip`: the
+  host's endpoint sent its pre-skip `World` again behind the host's own
+  loading screen and set the partner back 3 h, pair-world 2026-11-29). Verified 2026-11-18 with the game
   as a guest of `tandem-peer host --time 06:30 --weather 24h_weather_rain`;
   on two games, read off both (`compare world`): scenario `pair-world`
   (not yet run in game).

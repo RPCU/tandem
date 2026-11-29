@@ -355,7 +355,6 @@ game**. Engine facts: [`../research/engine/devices.md`](../research/engine/devic
   glitching) is still `DeviceState`'s, which a late joiner and a device
   that streams in get.
 
-
 "Visual feedback on the minimap and live for a device hacked by an ally."
 Built 2026-11-21, **not yet run in game**. Code: `Devices.reds`
 (`UpdateMarks`), `Comms.reds` (`MarkerOn`).
