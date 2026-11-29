@@ -751,8 +751,10 @@ public class TandemNpcAnims {
         let prop = missed == 8 && npc.IsCrowd();
         // A workspot is the poll's by design too: entering one has no event,
         // and leaving one by an interruption (a fight, a door) raises none
-        // (devices-door, 2026-11-22: npc 7's workspot -> 0).
-        let workspot = missed == 16;
+        // (devices-door, 2026-11-22: npc 7's workspot -> 0); nor does the
+        // item its animation puts in the hand or takes from it (recorder,
+        // 2026-11-29: npc 8's pistol with its new workspot).
+        let workspot = missed == 16 || missed == 24;
         if !prop && !workspot {
           TandemDegraded.Fallback("npc state polled", s"npc \(id)\(TandemNpcAnims.Diff(sent.anim, anim, missed))");
         }
