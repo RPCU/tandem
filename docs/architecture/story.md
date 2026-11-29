@@ -74,7 +74,7 @@
     Who may answer for the host (2026-11-21, not yet run in game; scenario
     `story-private-calls`): a romance partner's calls and texts are the
     host's alone (`TandemPhone.HostOnly`: contact ids starting with the
-    `private_actors` default, judy, panam, river, kerry, meredith; the game
+    `private_actors` default, judy, panam, river, kerry, meredith, joytoy; the game
     marks no contact as romance or lifepath, engine-knowledge §13.23;
     lifepath contacts: none named yet), Judy's or Panam's main-story calls
     included. A guest apart from the host (not grouped for quests, or not
@@ -91,7 +91,10 @@
     hub reach guests within 25 m (holocall lines and phone hubs: everyone),
     drawn by the guest's own subtitle and hub widgets (a stand-in hub). A
     guest moves its own cursor and can suggest; the host's pick closes
-    every hub. No story voice yet.
+    every hub. The story's voices: scene replay. A minor conversation's
+    lines, any game's, go as its own (`ListenLine`, voiced and subtitled
+    within 40 and 20 m of the speaker; its hub stays its owner's:
+    [`scene-replay.md`](scene-replay.md) §14), not as the host's subtitles.
   - _Choices together_ (2026-11-21, **not yet run in game**): each
     player's cursor is marked on the others' hubs, on the option it is on:
     the player's name in the game's own option tag (the box before an
@@ -405,12 +408,17 @@ test watch|play|off`.
     host's puppet does not yet take Johnny's look.
   - _Private scenes_ (`engine/scenes.cpp`, design §2.12): each game
     classifies the scene it plays from the scene resource's category tag
-    and actors (chats, open-world and minor one-to-one scenes, a romance
-    partner alone: private). In a private scene, the others' puppets near
-    that player fade out. The others see the player "busy", standing where
-    the scene began and idling on its own animation graph (no pose sent),
-    with no hold or offer. `scene_privacy = on` by default; it installs the
-    quest node hook in observe mode on every game.
+    and actors: Minor (chats, open-world and minor one-to-one scenes),
+    Romance (a `private_actors` partner, or a joytoy, alone with V: in a
+    side, minor or other quest's scene, or an open-world one), Marked
+    (listed in `private_scenes`). Romance and Marked are private: the
+    others' puppets near that player fade out, and the others see the
+    player "busy", standing where the scene began and idling on its own
+    animation graph (no pose sent), with no hold or offer. A Minor scene is
+    not private since 2026-11-29: the players near **listen in** on it,
+    whichever game plays it ([`scene-replay.md`](scene-replay.md) §14).
+    `scene_privacy = on` by default; it installs the quest node hook in
+    observe mode on every game.
   - _Rewards_: the host's `OnRewardEvent` goes to the guests that took part
     (within 150 m of the host as the quest moved or completed;
     `story::Participation`); each guest gives its own V the reward

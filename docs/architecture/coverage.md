@@ -41,10 +41,10 @@ its scenarios' kinds, or its Regression is not exactly its scenarios
 marked `# regression`, or its Desk is none of `ok`, `fixed (#N)`, `risk: …`, `–`,
 or its Game-only is empty, or `–` on a covered row or not on an uncovered one.
 
-**Counts** (2026-11-29): 308 features, 299 covered, 9 uncovered (each
+**Counts** (2026-11-29): 312 features, 303 covered, 9 uncovered (each
 blocked or not built, the row says why); 190 whose every scenario passed
-in game, 219 with at least one, 214 with one in the regression set. 341
-scenarios, 229 passed in game, 224 in the regression set.
+in game, 219 with at least one, 214 with one in the regression set. 345
+scenarios, 229 passed in game, 224 in the regression set (before listening in's four rows: 308, 299 and 341).
 
 ## The regression set
 
@@ -153,7 +153,9 @@ blocked rows, on new mock abilities: `combat-throw-knife` and
 `devices-vending`, `devices-billboard` and their pairs (device kinds
 `vending`, `billboard`; `device break|mend`; query `device E state`),
 `pair-traffic-lights` (`compare street`), `hacks-ultimate` (records as
-vanilla's scripts name them).
+vanilla's scripts name them). Written 2026-11-29 for listening in
+(`scene-replay.md` §14): `pair-listen-vendor`, `pair-listen-host`,
+`pair-listen-romance`, `pair-listen-far`.
 
 ## The map
 
@@ -359,6 +361,10 @@ vanilla's scripts name them).
 | Story | Scene replay: actors posed, lines voiced | [scene-replay](scene-replay.md) | `scene-replay`, `scene-replay-host` | mock | pass 11-22 | `scene-replay`, `scene-replay-host` | ok | the actors' poses and voices |
 | Story | The cutscene's camera; face rigs | [scene-replay](scene-replay.md) | `scene-camera`, `scene-face` | mock | pass 11-22 | `scene-camera`, `scene-face` | ok | the camera and the faces' rigs |
 | Story | A real scene on two games, screenshot pairs | [scene-replay](scene-replay.md) | `pair-scene-look`, `proof-cutscene-stream` | pair | pair-scene-look: run, no verdict 11-28 #174; proof-cutscene-stream: not run | – | risk: the guest auto-watching the test moment; a vanilla scene refused | the scene's look on both games |
+| Story | Listening in on a guest's conversation: its vendor heard, read and posed on the host near | [scene-replay](scene-replay.md) | `pair-listen-vendor` | pair | not run | – | risk: a vendor scene played outside its context may not hold V at tier 2 or find its actor (SCENE, HAND) | the line voiced on our copy of the vendor, the board's line under its real id, the vendor posed by the partner's scene |
+| Story | Listening in on the host's conversation: heard by a guest near, nothing of its story | [scene-replay](scene-replay.md) | `pair-listen-host` | pair | not run | – | risk: as pair-listen-vendor | the line voiced on the guest's copy, its board, the vendor posed; no hold on the guest |
+| Story | Romance and listed scenes stay private while listening in | [scene-replay](scene-replay.md) | `pair-listen-romance` | pair | not run | – | risk: Judy's scene refused outside its quest | the romance scene's class from its resource, the partner's busy view, nothing heard |
+| Story | Listening in reaches 40 m, no further | [scene-replay](scene-replay.md) | `pair-listen-far` | pair | not run | – | risk: as pair-listen-vendor | nothing on the far game's board or pose stream, the scene heard once near |
 | Story | A scene started by the scene system's own entry (§13.180) | [story](story.md) | `story-scene-play` | pair | run, no verdict 11-28 #174 | – | risk: `CreateSceneInstance` playing the scene (§13.180) | the scene played by CreateSceneInstance |
 | Progression, saves, loot, trade | Saving locked in a session; the guest's world back when the host goes | [progression](progression.md) | `saves-leave` | mock | pass 11-22 | `saves-leave` | ok: its rules in core (#230), glue tested | the save system locked and our world back |
 | Progression, saves, loot, trade | The pause menu's Exit saves a guest first | [progression](progression.md) | `exit-guest`, `exit-owed` | mock | pass 11-22 | `exit-guest`, `exit-owed` | ok | the save written before the exit |

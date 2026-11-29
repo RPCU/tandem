@@ -1,0 +1,72 @@
+# Two games, listening in (scene-replay.md §14): the partner (a guest) talks to a vendor 4 m from our V (the host); our game hears the vendor's and the partner's V's lines from their bodies, shows each subtitle once on its own board, and draws the vendor in the partner's scene's pose; screenshot pairs
+# shellcheck shell=bash disable=SC2317,SC2154,SC2034
+# needs two games
+# SCENE (a minor .scene, vendorsOpenWorld or chatsOpenWorld) and ENTRY pick
+# the conversation; it is started by the scene system's own entry on the
+# partner (story scene play, §13.180; scene_test on both). HAND (an entity
+# hash in decimal) gives the scene that NPC as its first actor found.
+# Checked on both games' own state: the partner's classifier and stage, our
+# subtitle board (`test query subtitles`: the line's id and text, ours or
+# the game's own: the game's own under the real id means its voice played
+# here), the pose stream's writes on our copy of the vendor.
+scene=${SCENE:-base\\open_world\\scenes\\generic_vendors\\drink_generic_store.scene}
+entry=${ENTRY:-}
+# A listen-in scene's hub is its owner's to choose (we read it); a body's
+# face stays its own (no face rig is streamed for it); the V's mouth moves
+# only if its line's own event moves it; a workspot the scene puts the V
+# in is a puppet's own fallback (activities.md).
+allow_fallback "listen hub"
+allow_fallback "listen face"
+allow_fallback "v lipsync"
+allow_fallback "workspot not entered"
+ensure host scene_test=on
+PARTNER_KEYS=scene_test=on
+partner_join
+pat "$(spot test-field | awk '{ print $1 + 4, $2, $3, $4 }')"
+pcmd prompts face
+pause 2
+mark
+pmark
+[ -z "${HAND:-}" ] || pcmd story scene play hand "$HAND"
+# shellcheck disable=SC2086 # (no entry: none passed)
+pcmd story scene play "$scene" $entry
+expect_partner 'scene play: (playing|refused)' 15
+psince | grep -qE 'scene play: playing' || fail "the partner's scene did not start: $(psince | grep -E 'scene play: refused' | tail -1 | sed 's/.*scene play: //')"
+# The partner's game: a minor scene, heard by the players near.
+expect_partner 'scenes: 0x[0-9a-f]+ is listened in \(minor\)' 15
+expect_partner 'story: our conversation \(tier [0-9]+\) is heard by the players near' 15
+expect_partner 'listen: our conversation 0x[0-9a-f]+ plays for the players near \(play [0-9]+, [0-9]+ actor\(s\)\)' 10
+# Ours: it begins here, its actor is ours to draw.
+expect 'listen: .+.s conversation [0-9]+ begins \(play [0-9]+, .* s in\): we listen in' 10
+expect 'listen: npc [0-9]+ acts in .+.s conversation' 10
+expect 'listen: npc [0-9]+ follows .+.s conversation' 10
+# A line: said on the partner's game, voiced and shown on ours.
+expect_partner 'listen: our line said for the players near' 30
+expect 'listen: .+.s line [0-9]+ \(npc [0-9]+.*\): voiced, subtitle shown' 10
+cmd test query subtitles
+expect 'test query: subtitles = [0-9]+ (own|stand-in) [0-9]+ ' 5
+pause 1
+shotpair pair-listen-vendor-1
+note "our board: $(since | grep -F 'test query: subtitles = ' | tail -1 | sed 's/.*subtitles = //' | cut -c1-200)"
+# Once on screen: the game's own line (its voice played here) hides ours.
+pause 3
+note "$(since | grep -cF 'subtitle: the game shows it itself: ours hidden') line(s) the game showed itself, $(since | grep -cF 'subtitle: shown (listening in)') shown by us"
+# The vendor's body as the partner's scene poses it: the pose stream writes it.
+cmd story listen
+expect 'listen: our play 0 \(off, 0 actor\(s\)\); hearing 1 conversation\(s\)' 5
+note "$(since | grep -E 'listen: our play ' | tail -1 | sed 's/.*listen: //' | cut -c1-200)"
+pcmd story listen
+expect_partner 'listen: our play [0-9]+ \(on, [0-9]+ actor\(s\)\)' 5
+pause 3
+shotpair pair-listen-vendor-2
+# Nothing of it touches our story: no journal, hold or restriction of it.
+reject 'story: weapons lowered'
+reject 'story: private scene'
+# We walk 90 m off: beyond reach, the conversation is over here though it
+# goes on there.
+mark
+at "$(spot test-field | awk '{ print $1 + 90, $2, $3, $4 }')"
+expect 'listen: .+.s conversation is over here' 15
+pcmd story scene play stop
+reject 'watchdog: game thread silent'
+reject_partner 'watchdog: game thread silent'
