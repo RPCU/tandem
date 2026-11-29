@@ -1,0 +1,126 @@
+// scripts/tandem/Revive.reds while our V is down: someone's revive of it
+// (RevivedBy: started, stopped, done within reach or refused, waiting for
+// our car to stop) and the rules it asks (core/src/revive.cpp).
+
+public abstract class VmStubsReviveDown {
+  public static func TandemReviveRules_ShowsStart(shown: Uint32, reviver: Uint32) -> Bool {
+    return shown == 0u || shown == reviver;
+  }
+
+  public static func TandemReviveRules_SeenDistance(w: Float, distance: Float) -> Float {
+    return w > 0.0 ? distance : -1.0;
+  }
+
+  // kDoneReach 4 m, kStill 1 m/s: 0 refused, 1 waits, 2 revived.
+  public static func TandemReviveRules_DoneOf(distance: Float, speed: Float, seated: Bool) -> Int32 {
+    if distance < 0.0 || distance > 4.0 {
+      return 0;
+    }
+    if speed > 1.0 && seated {
+      return 1;
+    }
+    return 2;
+  }
+
+  // kWaitFor 30 s: 1 dropped, 2 goes on, 0 kept.
+  public static func TandemReviveRules_WaitingOf(present: Bool, now: Float, since: Float, speed: Float) -> Int32 {
+    if !present || now - since > 30.0 {
+      return 1;
+    }
+    if speed <= 1.0 {
+      return 2;
+    }
+    return 0;
+  }
+
+  // kHold 10 s.
+  public static func TandemReviveRules_Progress(now: Float, since: Float) -> Float {
+    return (now - since) / 10.0;
+  }
+}
+
+@addMethod(TandemRevive)
+public func VmTestRevivedBy(reviver: Uint32, step: Int32) -> Void {
+  this.RevivedBy(GetPlayer(this.m_game), reviver, step);
+}
+
+@addMethod(TandemRevive)
+public func VmTestRevivers() -> String {
+  return s"shown \(this.m_reviver) reviving \(ArraySize(this.m_revivers)) waiting \(this.m_waiting)";
+}
+
+@addMethod(TandemRevive)
+public func VmTestSpeed(speed: Float) -> Void {
+  this.m_speed = speed;
+}
+
+@addMethod(TandemRevive)
+public func VmTestWait(reviver: Uint32, since: Float) -> Void {
+  this.m_waiting = reviver;
+  this.m_waitingSince = since;
+}
+
+@addMethod(TandemRevive)
+public func VmTestTakeWaiting(others: array<Uint32>) -> Bool {
+  return this.TakeWaiting(GetPlayer(this.m_game), others);
+}
+
+public class TandemVmTestReviveDown {
+  // Not down: a revive is ignored, said.
+  public static func TestNotDown() -> Void {
+    let revive = VmRevive.Scene(0);
+    revive.VmTestState(true, 0, -1000.0, 1u, 100.0);
+    revive.VmTestRevivedBy(2u, 0);
+    TandemVmEqualStr(TandemVmGetStr("log"), "revive: Judy's revive (step 0) ignored: we are not down", "ignored");
+    TandemVmEqualStr(revive.VmTestRevivers(), "shown 0 reviving 0 waiting 0", "nothing kept");
+  }
+
+  // Started: Judy's revive shown on our bar; stopped: gone from it.
+  public static func TestStartedStopped() -> Void {
+    let revive = VmRevive.Scene(0);
+    revive.VmTestState(true, 1, -1000.0, 1u, 100.0);
+    revive.VmTestRevivedBy(2u, 0);
+    TandemVmEqualStr(TandemVmGetStr("log"), "revive: Judy is reviving us", "said");
+    TandemVmEqualStr(revive.VmTestRevivers(), "shown 2 reviving 1 waiting 0", "on our bar");
+    revive.VmTestRevivedBy(2u, 1);
+    TandemVmEqualStr(TandemVmGetStr("log"), "revive: Judy stopped reviving us", "said");
+    TandemVmEqualStr(revive.VmTestRevivers(), "shown 0 reviving 0 waiting 0", "off our bar");
+  }
+
+  // Done on Judy's game: refused unless she is seen within 4 m of us.
+  public static func TestDoneOutOfReach() -> Void {
+    let revive = VmRevive.Scene(0);
+    revive.VmTestState(true, 1, -1000.0, 1u, 100.0);
+    revive.VmTestRevivedBy(2u, 2);
+    TandemVmEqualStr(TandemVmGetStr("log"), "revive: Judy's revive refused: -1 m away", "not seen: refused");
+    VmSession.At(2u, new Vector4(10.0, 0.0, 0.0, 1.0));
+    revive.VmTestRevivedBy(2u, 2);
+    TandemVmEqualStr(TandemVmGetStr("log"), "revive: Judy's revive refused: 10 m away", "10 m: refused");
+    TandemVmEqualInt(revive.VmTestLife(), 1, "still down");
+  }
+
+  // Done within reach: up, said, the notice names Judy.
+  public static func TestDone() -> Void {
+    let revive = VmRevive.Scene(0);
+    revive.VmTestState(true, 1, -1000.0, 1u, 100.0);
+    VmSession.At(2u, new Vector4(1.0, 0.0, 0.0, 1.0));
+    revive.VmTestRevivedBy(2u, 2);
+    TandemVmAssert(StrContains(TandemVmGetStr("logAll"), "revive: revived by Judy (1 m away)"), "said: " + TandemVmGetStr("logAll"));
+    TandemVmAssert(StrBeginsWith(TandemVmGetStr("notice"), "Revive-RevivedBy: ") && StrContains(TandemVmGetStr("notice"), "Judy"), "the notice: " + TandemVmGetStr("notice"));
+    TandemVmEqualInt(revive.VmTestLife(), 0, "up");
+  }
+
+  // A revive waiting for our car to stop (seated in it, moving): kept while
+  // it moves; with Judy gone it is dropped.
+  public static func TestWaitsForTheCar() -> Void {
+    let revive = VmRevive.Scene(0);
+    revive.VmTestState(true, 1, -1000.0, 1u, 100.0);
+    revive.VmTestWait(2u, 95.0);
+    revive.VmTestSpeed(5.0);
+    TandemVmAssert(!revive.VmTestTakeWaiting([2u]), "still moving: kept");
+    TandemVmEqualStr(revive.VmTestRevivers(), "shown 0 reviving 0 waiting 2", "kept");
+    TandemVmAssert(!revive.VmTestTakeWaiting([]), "Judy gone");
+    TandemVmEqualStr(TandemVmGetStr("log"), "revive: Judy's waiting revive dropped (gone, or 30 s)", "dropped");
+    TandemVmEqualStr(revive.VmTestRevivers(), "shown 0 reviving 0 waiting 0", "dropped");
+  }
+}

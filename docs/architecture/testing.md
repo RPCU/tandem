@@ -815,7 +815,8 @@ tangled with its reads and writes), 9% in thin adapters. The heaviest:
    `Saves.reds` 78 to 65), Npcs.reds' Share, Check, Follow and FollowSeat
    split into reads and acts under the bars, their rules already core's
    (`Npcs.reds` 343 to 342), what may be traded and why a trade closed
-   (`trade::WhyNot`, `WhyClosed`; `Trade.reds` 197 to 166). Props
+   (`trade::WhyNot`, `WhyClosed`; `Trade.reds` 197 to 166), Revive.reds'
+   WhileDown, RevivedBy, Respawn and Revivals (`Revive.reds` 260 to 263). Props
    had none left worth a native: their one rule, who simulates, was
    already core's (`TandemArea.Owns`).
 2. **Golden traces** (next): short excerpts of real sessions' wires
@@ -845,7 +846,7 @@ redscript-vm (`nix/redscript-vm.nix`: jekky's interpreter, MIT, at
 bf53798, with `nix/redscript-vm.patch`) loads it (279,877 definitions,
 0.7 s), compiles `tests/scripts` over it and runs each `TandemVmTest*`
 class's static `Test*` functions, a fresh VM each (40 ms): `PASS`/`FAIL`
-lines, `ok: N passed, M failed`, exit 1 on a failure. 92 tests:
+lines, `ok: N passed, M failed`, exit 1 on a failure. 97 tests:
 `Tests.reds` (the VM's semantics, defaults, value types, the scene, its
 systems, things, input and attitudes), `Bosses.reds` (Owner, Take/Wear,
 Spots' fallback, Sample's bar and hits, the bar ended on a boss's death
@@ -864,7 +865,9 @@ poise said again on their steps, dead once then gone, a guest's kill,
 knocked out, held back under a cover; Check: an orphan removed, a missing
 one spawned; Follow: one proxy per spawn, its owner's health),
 `Revive.reds` (what our V's death becomes: down, out, the session lost,
-not ours; the notice and the vitals said), `Races.reds` (the standings'
+not ours; the notice and the vitals said), `ReviveDown.reds` (a revive
+of our V ignored when up, started and stopped on our bar, refused out of
+reach, done, waiting for our car), `Races.reds` (the standings'
 order and pace, the rewards paid to joiners ahead of every NPC racer),
 `Traffic.reds` (a proxy car's health, siren and lights, its wreck put
 there or blown up, its owner's look), `Saves.reds` (System.reds: whether
