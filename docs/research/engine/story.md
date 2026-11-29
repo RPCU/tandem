@@ -1530,7 +1530,7 @@ scenes, 2115 workspots, 3905 quest phases in the two game data archives;
   `manager+0x180` and loads that resource into `manager+0x188` through
   `0x1403d234c` (hash 1157708450, a load request); its one caller is
   `0x1402c92f4`. It puts no clip on an entity: the scene system's
-  per-actor lipsync attachment is still to find. [2.5-verified] (decompiled)
+  per-actor lipsync attachment: §13.184. [2.5-verified] (decompiled)
 
 **For co-op** [unverified: a rule from the facts above]
 
@@ -1543,3 +1543,129 @@ scenes, 2115 workspots, 3905 quest phases in the two game data archives;
   animation plays: open.
 - V's face cannot be streamed (no source); its clips are in every game's
   archives, in each language.
+
+### 13.184 Where a scene attaches lipsync to an actor: the lipmap lookup, the per-performer anim-set requests, the face component (2026-11-29, decompiled 2.50 exe and RTTI; not run)
+
+For V's face on a puppet (§13.183). Read statically with `tools/re`
+(Ghidra, xrefs); the game was not run. Every fact below is
+[2.5-untested] (decompiled) unless tagged otherwise.
+
+**Loading: one set per actor, chosen by scene and voicetag**
+
+- The scene instance's preparation is a state machine, `0x1402c92f4`
+  (hash 1344613639; state at `instance+0x1584`; caller `0x1402b5208`,
+  hash 1851941360). Its resource loader lives at `instance+0x868` (the
+  "manager" of §13.183's `Localization_LoadLipsyncs`); the scene resource
+  is `instance+0x150` (a `scnSceneResource`: `actors` +0x80, stride 0x1E0;
+  `playerActors` +0x90, stride 0x100; `resouresReferences` +0x150, a
+  `scnSRRefCollection` whose `lipsyncAnimSets` is +0x50, 0x20 each).
+- State 2 loads the language's lipmap into `loader+0x188`
+  (`0x140356ae4`, §13.183); state 4 waits for it; **state 5,
+  `0x1402c8d78` (hash 536495046)**, walks every `scnActorDef` whose
+  `lipsyncAnimSet` (+0x1A8) is not the invalid id (global `0x14392deb8`)
+  and whose `voicetagId` (+0x8) is not 0, then every `scnPlayerActorDef`
+  the same way (`voicetagId` +0x20, `lipsyncAnimSet` +0xD8), and calls
+  `0x1402c8e90` (hash 1340945009) for each with
+  `(loader, resouresReferences, &instance+0xB8, actor index, &voicetag)`.
+- `0x1402c8e90` checks `loader+0x188` holds an `animLipsyncMapping`
+  (class global `0x143bbd508`) and looks it up with **`0x1402c90e0`
+  (hash 1565927048)**: a binary search of `scenePaths` (+0x48, sorted
+  `Uint64`) for the 8 bytes at `instance+0xB8` (the scene's key), then a
+  linear search of that entry's `actorVoiceTags` (`sceneEntries` +0x58,
+  0x20 each) for the actor's voicetag CRUID; the hit is the same index in
+  `animSets` (a path hash). With no hit it falls back to the scene's own
+  `lipsyncAnimSets[actor index]` (async ref +0x18, else +0x0; the
+  `…\lipsync\en\<scene>\v.anims` paths that are not in the archives,
+  §13.183), and past the array's end it queues an empty handle. The load
+  request (`0x1403d234c`) goes into a ring at `loader+0xF0` (capacity
+  +0xF8, count +0xFC, head +0x100).
+- State 7, `0x1402c91d8` (hash 2534021615), moves each loaded set, in
+  that order, into the array `loader+0x70` (16-byte handles; empty where
+  the load failed). The set is found later by the actor's
+  `lipsyncAnimSet.id` as an index into that array, so the ids follow the
+  actors' order (NPC actors, then player actors) as compiled; not
+  checked against a scene file.
+- **So the player actor's set is picked at load by (the scene, the player
+  actor's voicetag)**, not by the entity that will play it: no entity is
+  read on this path.
+
+**Attaching: an anim-set request per kind, applied to the acquired entity**
+
+- State 8 calls `0x1402c9f30` (hash 3491828114) once per actor id
+  (`instance+0x718`; ids below the NPC actor count are `scnActorDef`s, the
+  rest `scnPlayerActorDef`s). It builds the performer's requests:
+  `0x1402cb114` (hash 3929361458) for an NPC actor, `0x14128da90` (hash 3616166156) for a player actor, one request per kind: **0** `animSets`,
+  **1** `facialAnimSets`, **2** `cyberwareAnimSets`, **3**
+  `deformationAnimSets`, **4** `bodyCinematicAnimSets`, **5**
+  `facialCinematicAnimSets`, **6** `cyberwareCinematicAnimSets`, **7**
+  `lipsyncAnimSet` (`0x1402cb7c0`, hash 686117276, skips the invalid id).
+  NPC actors get further requests (`0x1402caf0c`, `0x1402cb494`,
+  `0x1402cb558`, `0x1402caa10`), player actors none. The list goes with
+  the actor's acquisition request (`0x1402ca140`, hash 1511546850: a
+  request id from a counter at +0x31C of the acquirer).
+- A request (0x50, vtable `0x143042178`; ctor `0x1402cbefc`, hash 3759548164) holds the scene's key (`instance+0xB8`…`+0xD4`) at +0x8, the
+  kind at +0x28, flags at +0x30 and the resolved sets at +0x40 (0x18 each:
+  a set handle and a byte 0x80). `0x1402cc2a8` (hash 3539880448)
+  resolves each id through a per-kind table (`0x145073750`, stride 0x48):
+  kinds 0–3 index `loader+0x30/+0x40/+0x50/+0x60`, kinds 4–6 go through
+  `0x1410badd4`, **kind 7 indexes `loader+0x70`** (`0x14220bc10`, hash
+  1912746313).
+- **Apply** is the request's vtable +0x20, `0x1402cbc90` (hash
+  2037587860; remove is +0x10, `0x141193db4`, hash 3565951571), reached
+  virtually: per kind it calls one handler (`0x145073e40` table); kind 7's
+  is `0x141287c68` → `0x1402cd664` (hash 508642749), as for every kind
+  but 4 (which sorts its sets by rig, `0x1402cb950`). Its argument is the
+  performer's holder: the entity at +0x40, its
+  `entAnimationControllerComponent` cached at +0x60 (`0x1402cc680`, hash
+  2745707719); for the cyberware kinds 2 and 6 another controller, found
+  through the entity's components (`0x142d25f30`, hash 3944101578),
+  cached at +0x50 (`0x142d2785c`, hash 1683501163).
+- `0x1402cd664` first finds the kind's target component (`0x1402cd6d8`,
+  hash 5188593; table `0x1450739a0`). For kinds 1, 5 and 7 that is
+  `0x141160124` (hash 3044616019): the entity's components (handles at
+  `entity+0xA0`, count +0xAC), each searched with `0x140205c64` (hash
+  3830007134, recursing into a component's list at +0x70, count +0x7C,
+  from the `u16` at +0x80) for an **`entAnimatedComponent` (class global
+  `0x143bc3020`) whose `rig` (+0x138) is loaded and whose rig's
+  `trackNames[0]` (+0xE8) is `faceEnvelope`** (`0x1403a6f9c`, hash
+  2352417147): the face rig. **No face component: a facial or lipsync
+  request is dropped** (`0x141917864`, hash 173085316, is true for kinds
+  1, 5, 7), silently; the other kinds are applied without one.
+- Found, `0x1402cbeac` (hash 1228418931) appends the sets to the
+  controller's scene sets (`controller+0xE8`, `0x1402cbdf8`, hash 1396581904) and `0x1402cbf78` (hash 2503290382) → `0x1402cbfd0` (hash 3630771354) queues them with the face component as their target
+  (`controller+0xD8`).
+- `entSceneAnimSetEvent` reaches the same two functions: the controller
+  registers a handler for it (`0x1411a6250`, hash 3786490785, from the
+  controller's event table `0x1411a5724`, hash 3626049085); the handler
+  `0x1429b6958` (hash 3789299141) takes the sets at event +0x40 (event
+  +0x48/+0x4C: capacity, count) and, when the byte at +0x50 is set, calls
+  `0x1402cbfd0` with no target, else `0x1402cbdf8`. The event's
+  constructor (`0x142985ab8`) is only called through its class: no code
+  of the scene system makes one.
+
+**Playing a line**
+
+- `scnDialogLineEvent`'s vtable +0xE0 (`0x140891564`, hash 844443047)
+  reads the screenplay line (`scnscreenplayDialogLine`, 0x28) and, when
+  the line's flags have bit 2, queues an animation command (`0x14088fbc8`,
+  hash 3871310582; vtable `0x14308b4e0`) on the speaker's performer
+  (`scnscreenplayDialogLine.speaker` +0x4) with both clip names
+  (`femaleLipsyncAnimationName` +0x20, `maleLipsyncAnimationName` +0x18).
+  Which of the two plays (body or `voParams.alwaysUseBrainGender`) and how
+  the command finds the clip in the controller's sets was not traced.
+
+**For co-op** [unverified: a rule from the facts above]
+
+- A puppet gets V's lipsync from a scene when it is the entity the
+  scene's player actor is acquired as (§13.180's findNetworkPlayer, or a
+  scene copy cast with the puppet): the set is chosen by scene and V's
+  voicetag, the entity only has to carry a face rig whose first track is
+  `faceEnvelope` (an NPC-style head on the puppet's own components or
+  their sub-lists). Whether V's third-person head (an item) is reached by
+  that search is open; a first-person V has no face (§13.183), so the
+  host's own V drops the request.
+- Outside a scene there is no caller to borrow: the set would have to be
+  loaded by hand (the lipmap's path for the scene key and V's voicetag)
+  and pushed with the face component as target (`0x1402cbfd0`, or
+  `entSceneAnimSetEvent`, whose layout is decompiled only), and the clip
+  played by a line's animation command, which only a scene issues.

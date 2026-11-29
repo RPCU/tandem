@@ -176,6 +176,7 @@ found through this table, each number once.
 | 13.181 | Bosses' own scripts: phases as status effects moved by health listeners and tags, weak spots, the boss bar's triggers, what reads the local player, boss takedowns | `npcs.md` |
 | 13.182 | Remote views: what takes the player's camera off V's body | `devices.md` |
 | 13.183 | V's poses with no third-person animation: two rigs, what scenes and workspots author for each body (no scene's player set on a base rig, most scene workspots first person), V's lipsync sets, no face in first person | `story.md` |
+| 13.184 | Where a scene attaches lipsync to an actor: the lipmap lookup by scene and voicetag, the per-performer anim-set requests (eight kinds), the face component a lipsync request needs | `story.md` |
 
 ## Top traps (one line each)
 
