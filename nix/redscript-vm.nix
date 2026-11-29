@@ -3,8 +3,10 @@
 # "Running the scripts outside the game"). The patch (redscript-vm.patch):
 # the redscript crates at the game's scc version (v0.5.32), interpreter fixes
 # (value semantics of arrays and structs, short-circuits, casts, defaults...),
-# the operators and string, math and TweakDB natives, script stubs of
-# natives (VmStubs.<Class>_<Method>), and a test runner (redscript-sh BUNDLE
+# the operators and string, math and TweakDB natives, the value types'
+# natives (values.rs) and a fake world's (world.rs: entities by id, named
+# systems and records), script stubs of natives (VmStubs*.<Class>_<Method>),
+# and a test runner (redscript-sh BUNDLE
 # TESTS_DIR [CLASS-PREFIX...]) that compiles TESTS_DIR over the bundle and
 # runs each TandemVmTest* class's static Test* functions.
 {
@@ -26,7 +28,7 @@ rustPlatform.buildRustPackage {
 
   # Applied to the source and to the vendored crates' lock file alike.
   cargoPatches = [ ./redscript-vm.patch ];
-  cargoHash = "sha256-afSRjrs4dk79N3QlOTdWHlar+TR8RcWIVpEmWizovJo=";
+  cargoHash = "sha256-K13mxrpCHGAXzU7tjP4UWnCZbUOJwMeGdHg505oJ2/o=";
 
   cargoBuildFlags = [
     "-p"

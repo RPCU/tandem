@@ -1,5 +1,5 @@
 diff --git a/Cargo.lock b/Cargo.lock
-index 254ca09..6d54b37 100644
+index 254ca09..40bd245 100644
 --- a/Cargo.lock
 +++ b/Cargo.lock
 @@ -1,14 +1,15 @@
@@ -566,10 +566,11 @@ index 254ca09..6d54b37 100644
   "walkdir",
  ]
  
-@@ -448,10 +431,10 @@ version = "0.0.4-dev"
+@@ -448,10 +431,11 @@ version = "0.0.4-dev"
  dependencies = [
   "anyhow",
   "colored",
++ "gc-arena",
 + "log",
   "redscript",
   "redscript-compiler",
@@ -578,7 +579,7 @@ index 254ca09..6d54b37 100644
   "serde",
   "toml",
   "walkdir",
-@@ -462,56 +445,21 @@ name = "redscript-vm"
+@@ -462,56 +446,21 @@ name = "redscript-vm"
  version = "0.0.4-dev"
  dependencies = [
   "casey",
@@ -611,14 +612,14 @@ index 254ca09..6d54b37 100644
  [[package]]
  name = "rustversion"
 -version = "1.0.14"
-+version = "1.0.23"
- source = "registry+https://github.com/rust-lang/crates.io-index"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
 -checksum = "7ffc183a10b4478d04cbbbfc96d0873219d962dd5accaff2ffbd4ceb7df837f4"
 -
 -[[package]]
 -name = "rustyline"
 -version = "13.0.0"
--source = "registry+https://github.com/rust-lang/crates.io-index"
++version = "1.0.23"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
 -checksum = "02a2d683a4ac90aeef5b1013933f6d977bd37d51ff3f4dad829d4931a7e6be86"
 -dependencies = [
 - "bitflags",
@@ -640,7 +641,7 @@ index 254ca09..6d54b37 100644
  
  [[package]]
  name = "same-file"
-@@ -525,44 +473,50 @@ dependencies = [
+@@ -525,44 +474,50 @@ dependencies = [
  [[package]]
  name = "sequence_trie"
  version = "0.3.6"
@@ -706,7 +707,7 @@ index 254ca09..6d54b37 100644
  [[package]]
  name = "sptr"
  version = "0.3.2"
-@@ -577,31 +531,30 @@ checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
+@@ -577,31 +532,30 @@ checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
  
  [[package]]
  name = "strum"
@@ -745,7 +746,7 @@ index 254ca09..6d54b37 100644
  dependencies = [
   "proc-macro2",
   "quote",
-@@ -610,9 +563,9 @@ dependencies = [
+@@ -610,9 +564,9 @@ dependencies = [
  
  [[package]]
  name = "syn"
@@ -757,7 +758,7 @@ index 254ca09..6d54b37 100644
  dependencies = [
   "proc-macro2",
   "quote",
-@@ -621,41 +574,60 @@ dependencies = [
+@@ -621,41 +575,60 @@ dependencies = [
  
  [[package]]
  name = "synstructure"
@@ -772,22 +773,20 @@ index 254ca09..6d54b37 100644
 - "syn 2.0.48",
 - "unicode-xid",
 + "syn 2.0.119",
++]
++
++[[package]]
++name = "thiserror"
++version = "1.0.69"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "b6aaf5339b578ea85b50e080feb250a3e8ae8cfcdff9a461c9ec2904bc923f52"
++dependencies = [
++ "thiserror-impl 1.0.69",
  ]
  
  [[package]]
  name = "thiserror"
 -version = "1.0.56"
-+version = "1.0.69"
- source = "registry+https://github.com/rust-lang/crates.io-index"
--checksum = "d54378c645627613241d077a3a79db965db602882668f9136ac42af9ecb730ad"
-+checksum = "b6aaf5339b578ea85b50e080feb250a3e8ae8cfcdff9a461c9ec2904bc923f52"
- dependencies = [
-- "thiserror-impl",
-+ "thiserror-impl 1.0.69",
-+]
-+
-+[[package]]
-+name = "thiserror"
 +version = "2.0.21"
 +source = "registry+https://github.com/rust-lang/crates.io-index"
 +checksum = "09e52cb86a36cede5cb101bf8908837b3e4c6e5e59fe7fd85c23fb56200d189e"
@@ -798,9 +797,11 @@ index 254ca09..6d54b37 100644
 +[[package]]
 +name = "thiserror-impl"
 +version = "1.0.69"
-+source = "registry+https://github.com/rust-lang/crates.io-index"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "d54378c645627613241d077a3a79db965db602882668f9136ac42af9ecb730ad"
 +checksum = "4fee6c4efc90059e10f81e6d42c60a18f76588c3d74cb83a0b242a2b6c7504c1"
-+dependencies = [
+ dependencies = [
+- "thiserror-impl",
 + "proc-macro2",
 + "quote",
 + "syn 2.0.119",
@@ -830,7 +831,7 @@ index 254ca09..6d54b37 100644
  dependencies = [
   "serde",
   "serde_spanned",
-@@ -665,67 +637,50 @@ dependencies = [
+@@ -665,67 +638,50 @@ dependencies = [
  
  [[package]]
  name = "toml_datetime"
@@ -913,7 +914,7 @@ index 254ca09..6d54b37 100644
  dependencies = [
   "same-file",
   "winapi-util",
-@@ -733,198 +688,176 @@ dependencies = [
+@@ -733,198 +689,176 @@ dependencies = [
  
  [[package]]
  name = "wasi"
@@ -1246,10 +1247,10 @@ index 619b8a9..06d842b 100644
  [workspace.metadata.release]
  pre-release-commit-message = "chore: release {{version}}"
 diff --git a/shell/Cargo.toml b/shell/Cargo.toml
-index 926afc5..f282db2 100644
+index 926afc5..5148c69 100644
 --- a/shell/Cargo.toml
 +++ b/shell/Cargo.toml
-@@ -8,15 +8,13 @@ edition.workspace = true
+@@ -8,15 +8,14 @@ edition.workspace = true
  redscript-vm = { path = "../vm" }
  redscript.workspace = true
  redscript-compiler.workspace = true
@@ -1260,6 +1261,7 @@ index 926afc5..f282db2 100644
  toml.workspace = true
 -rustyline.workspace = true
  colored.workspace = true
++gc-arena.workspace = true
  
 -[lints]
 -workspace = true
@@ -1268,10 +1270,10 @@ index 926afc5..f282db2 100644
  disable-tag = true
 diff --git a/shell/src/coverage.rs b/shell/src/coverage.rs
 new file mode 100644
-index 0000000..44db2fb
+index 0000000..272ac54
 --- /dev/null
 +++ b/shell/src/coverage.rs
-@@ -0,0 +1,163 @@
+@@ -0,0 +1,211 @@
 +// What stands between a class's functions and running them in the VM: the
 +// natives they may reach that have neither a Rust body nor a VmStubs stub.
 +use std::cell::RefCell;
@@ -1282,6 +1284,53 @@ index 0000000..44db2fb
 +use redscript::bytecode::Instr;
 +use redscript::definition::{AnyDefinition, Function};
 +use redscript_vm::{native, VM};
++
++fn type_name(pool: &ConstantPool, idx: PoolIndex<redscript::definition::Type>) -> String {
++    pool.def_name(idx).map(|n| n.to_string()).unwrap_or_else(|_| "?".into())
++}
++
++pub fn dump_class(pool: &ConstantPool, name: &str) -> anyhow::Result<()> {
++    let Some((idx, _)) = pool
++        .roots()
++        .find(|(_, def)| matches!(def.value, AnyDefinition::Class(_)) && pool.names.get(def.name).is_ok_and(|n| &*n == name))
++    else {
++        println!("{name}: no such class");
++        return Ok(());
++    };
++    let class = pool.class(idx.cast())?;
++    let base = if class.base.is_undefined() { String::new() } else { pool.def_name(class.base)?.to_string() };
++    println!(
++        "class {name} extends {base} (native {}, struct {})",
++        class.flags.is_native(),
++        class.flags.is_struct()
++    );
++    for f in &class.fields {
++        let field = pool.field(*f)?;
++        println!("  let {}: {}", pool.def_name(*f)?, type_name(pool, field.type_));
++    }
++    for f in &class.functions {
++        let fun = pool.function(*f)?;
++        let params: Vec<String> = fun
++            .parameters
++            .iter()
++            .map(|p| {
++                let param = pool.parameter(*p).unwrap();
++                let out = if param.flags.is_out() { "out " } else if param.flags.is_optional() { "opt " } else { "" };
++                format!("{out}{}: {}", pool.def_name(*p).unwrap(), type_name(pool, param.type_))
++            })
++            .collect();
++        let ret = fun.return_type.map(|t| type_name(pool, t)).unwrap_or_default();
++        println!(
++            "  {}{}{}func {}({}) -> {ret}",
++            if fun.flags.is_native() { "native " } else { "" },
++            if fun.flags.is_static() { "static " } else { "" },
++            if fun.flags.is_final() { "final " } else { "" },
++            pool.def_name(*f)?,
++            params.join(", ")
++        );
++    }
++    Ok(())
++}
 +
 +pub fn report(pool: &ConstantPool, prefix: &str) -> anyhow::Result<()> {
 +    let mut vm = VM::new(pool);
@@ -1427,7 +1476,8 @@ index 0000000..44db2fb
 +        direct.len() - ours_n
 +    );
 +    println!("the most called (functions calling it):");
-+    for (name, n) in direct.iter().take(40) {
++    let limit = std::env::var("VM_COVERAGE_TOP").ok().and_then(|v| v.parse().ok()).unwrap_or(40);
++    for (name, n) in direct.iter().take(limit) {
 +        println!("  {n:5} {name}");
 +    }
 +    let mut all: Vec<_> = blockers.into_iter().collect();
@@ -1436,10 +1486,10 @@ index 0000000..44db2fb
 +    Ok(())
 +}
 diff --git a/shell/src/main.rs b/shell/src/main.rs
-index 7d0abb3..13d938a 100644
+index 7d0abb3..859425b 100644
 --- a/shell/src/main.rs
 +++ b/shell/src/main.rs
-@@ -1,156 +1,175 @@
+@@ -1,156 +1,183 @@
 +// tandem spike: a headless test runner over a compiled final.redscripts bundle.
 +//
 +// Usage: redscript-sh BUNDLE TESTS_DIR [PREFIX...]
@@ -1585,24 +1635,30 @@ index 7d0abb3..13d938a 100644
 -        Command::Test(suite) => {
 -            test::run_suite(pool, suite, config)?;
 -            Ok(false)
--        }
++    // VM_DUMP_CLASS=A,B: each class's base, fields and functions (signatures).
++    if let Some(names) = std::env::var_os("VM_DUMP_CLASS") {
++        for name in names.to_string_lossy().split(',') {
++            coverage::dump_class(&pool, name)?;
+         }
 -        Command::Help => {
 -            println!("Available commands: runMain, run [function], test [suite], help, exit");
 -            Ok(false)
 -        }
 -        Command::Exit => Ok(true),
-+    // VM_COVERAGE=CLASS-PREFIX: for every function of those classes, the
-+    // natives with no Rust body nor script stub it may reach (call graph:
-+    // static calls exactly, virtual calls by name to every candidate).
-+    if let Some(prefix) = std::env::var_os("VM_COVERAGE") {
-+        return coverage::report(&pool, &prefix.to_string_lossy());
++        return Ok(());
      }
 -}
  
 -fn run_function(mut pool: ConstantPool, func_name: &str, config: &ShellConfig) -> anyhow::Result<()> {
 -    let sources = Files::from_dir(&config.source_dir, &SourceFilter::None)?;
 -    CompilationUnit::new_with_defaults(&mut pool)?.compile_files(&sources)?;
--
++    // VM_COVERAGE=CLASS-PREFIX: for every function of those classes, the
++    // natives with no Rust body nor script stub it may reach (call graph:
++    // static calls exactly, virtual calls by name to every candidate).
++    if let Some(prefix) = std::env::var_os("VM_COVERAGE") {
++        return coverage::report(&pool, &prefix.to_string_lossy());
++    }
+ 
 -    let mut vm = VM::new(&pool);
 -    native::register_natives(&mut vm, |str| println!("{}", str));
 +    let tests = find_tests(&pool, &prefixes)?;
@@ -1742,17 +1798,24 @@ index 7d0abb3..13d938a 100644
  }
 diff --git a/shell/src/stubs.rs b/shell/src/stubs.rs
 new file mode 100644
-index 0000000..64b7f72
+index 0000000..8f0da43
 --- /dev/null
 +++ b/shell/src/stubs.rs
-@@ -0,0 +1,49 @@
+@@ -0,0 +1,131 @@
 +// Natives the tests and tandem's code need, stubbed in Rust.
 +use std::cell::RefCell;
 +use std::collections::HashMap;
 +use std::rc::Rc;
 +
-+use redscript_vm::interop::Ret;
-+use redscript_vm::VM;
++use gc_arena::lock::RefLock;
++use gc_arena::{Gc, Mutation};
++use redscript::bundle::ConstantPool;
++use redscript_vm::interop::{Ret, VMFunction};
++use redscript_vm::metadata::Metadata;
++use redscript_vm::value::{Obj, Value};
++use redscript_vm::values::{args, as_f32};
++use redscript_vm::world::Layouts;
++use redscript_vm::{VMRoot, VM};
 +
 +pub fn register(vm: &mut VM<'_>, errors: Rc<RefCell<Vec<String>>>) {
 +    let meta = vm.metadata_mut();
@@ -1794,6 +1857,81 @@ index 0000000..64b7f72
 +    meta.register_native("TandemVmGetStr", move |key: String| {
 +        Ret(strs.borrow().get(&key).cloned().unwrap_or_default())
 +    });
++
++    register_scene(meta);
++}
++
++fn raw(
++    f: impl for<'gc> Fn(&Mutation<'gc>, &VMRoot<'gc>, &ConstantPool) -> Option<Value<'gc>> + 'static,
++) -> Rc<VMFunction> {
++    Rc::new(f)
++}
++
++// The scene a test builds (redscript_vm::world): objects by name, entities
++// placed by id.
++fn register_scene(meta: &mut Metadata<'_>) {
++    let l = Rc::new(Layouts::new(meta));
++
++    // TandemVmSet(key: String, obj: ref<IScriptable>), TandemVmGet(key) -> ref<IScriptable>
++    meta.register_raw_native(
++        "TandemVmSet",
++        raw(|mc, st, pool| {
++            let a = args(st, mc, 2);
++            let key = a[0].text(pool).unwrap_or_default();
++            st.world_mut(mc).set(&key, a[1].unpinned().clone());
++            None
++        }),
++    );
++    meta.register_raw_native(
++        "TandemVmGet",
++        raw(|mc, st, pool| {
++            let key = st.pop(mc).unwrap().text(pool).unwrap_or_default();
++            Some(st.world().get(&key))
++        }),
++    );
++    // TandemVmPlace(entity: ref<Entity>, id: EntityID, position: Vector4, yaw: Float):
++    // FindEntityByID finds it; its GetEntityID, GetWorldPosition... say these.
++    let x = l.clone();
++    meta.register_raw_native(
++        "TandemVmPlace",
++        raw(move |mc, st, _| {
++            let a = args(st, mc, 4);
++            let obj = a[0].unpinned().as_obj().cloned().unwrap_or(Obj::Null);
++            let Some(inst) = obj.as_instance() else { return None };
++            let hash = x.id_hash(&a[1]);
++            {
++                let mut inst = inst.borrow_mut(mc);
++                inst.set_native("id", a[1].deep_copy(mc));
++                inst.set_native("position", a[2].deep_copy(mc));
++                inst.set_native("orientation", x.yaw_quat(mc, as_f32(&a[3])));
++            }
++            st.world_mut(mc).place(hash, obj.clone());
++            None
++        }),
++    );
++    // TandemVmRemove(entity: ref<Entity>): gone from the world (FindEntityByID: null).
++    let x = l;
++    meta.register_raw_native(
++        "TandemVmRemove",
++        raw(move |mc, st, _| {
++            let obj = st.pop(mc).unwrap().unpinned().as_obj().cloned().unwrap_or(Obj::Null);
++            let hash = obj
++                .as_instance()
++                .and_then(|i| i.borrow().native("id"))
++                .map_or(0, |id| x.id_hash(&id));
++            st.world_mut(mc).remove(hash);
++            None
++        }),
++    );
++    // TandemVmQueued(entity: ref<Entity>) -> array<ref<Event>>: what Entity.QueueEvent got.
++    meta.register_raw_native(
++        "TandemVmQueued",
++        raw(|mc, st, _| {
++            let obj = st.pop(mc).unwrap().unpinned().as_obj().cloned().unwrap_or(Obj::Null);
++            let queued = obj.as_instance().and_then(|i| i.borrow().native("queued"));
++            Some(queued.map_or_else(|| Value::Array(Gc::new(mc, RefLock::new(vec![]))), |q| q.deep_copy(mc)))
++        }),
++    );
 +}
 diff --git a/shell/src/test-stdlib.reds b/shell/src/test-stdlib.reds
 deleted file mode 100644
@@ -2433,7 +2571,7 @@ index a0ff5dd..c91d54d 100644
  macro_rules! args {
      ( $( $exprs:expr ),* ) => {
 diff --git a/vm/src/lib.rs b/vm/src/lib.rs
-index de290ec..0e6393c 100644
+index de290ec..954fe5c 100644
 --- a/vm/src/lib.rs
 +++ b/vm/src/lib.rs
 @@ -1,6 +1,5 @@
@@ -2443,7 +2581,13 @@ index de290ec..0e6393c 100644
  
  use error::{RuntimeError, RuntimeResult};
  use gc_arena::lock::{GcRefLock, RefLock};
-@@ -26,6 +25,13 @@ pub mod value;
+@@ -22,10 +21,19 @@ pub mod interop;
+ pub mod metadata;
+ pub mod native;
+ pub mod value;
++pub mod values;
++pub mod world;
+ 
  pub struct VM<'pool> {
      arena: Arena<Rootable![VMRoot<'_>]>,
      metadata: Metadata<'pool>,
@@ -2457,12 +2601,13 @@ index de290ec..0e6393c 100644
  }
  
  impl<'pool> VM<'pool> {
-@@ -35,8 +41,17 @@ impl<'pool> VM<'pool> {
+@@ -35,8 +43,18 @@ impl<'pool> VM<'pool> {
              frames: GcRefLock::new(mc, RefLock::default()),
              stack: GcRefLock::new(mc, RefLock::default()),
              contexts: GcRefLock::new(mc, RefLock::default()),
 +            this: GcRefLock::new(mc, RefLock::default()),
 +            receivers: GcRefLock::new(mc, RefLock::default()),
++            world: GcRefLock::new(mc, RefLock::default()),
          });
 -        Self { arena, metadata }
 +        Self {
@@ -2476,7 +2621,7 @@ index de290ec..0e6393c 100644
      }
  
      pub fn metadata(&self) -> &Metadata<'pool> {
-@@ -104,12 +119,29 @@ impl<'pool> VM<'pool> {
+@@ -104,12 +122,29 @@ impl<'pool> VM<'pool> {
          self.exec_with(frame, false)
      }
  
@@ -2506,7 +2651,7 @@ index de290ec..0e6393c 100644
          match instr {
              Instr::Nop => {}
              Instr::Null => {
-@@ -173,69 +205,86 @@ impl<'pool> VM<'pool> {
+@@ -173,69 +208,86 @@ impl<'pool> VM<'pool> {
              Instr::FalseConst => {
                  self.push(|_| Value::Bool(false));
              }
@@ -2617,7 +2762,7 @@ index de290ec..0e6393c 100644
  
                      let equal = self.pop(|val, _| *val.unpinned().as_bool().unwrap());
                      if equal {
-@@ -259,7 +308,11 @@ impl<'pool> VM<'pool> {
+@@ -259,7 +311,11 @@ impl<'pool> VM<'pool> {
                      frame.seek(offset.absolute(location.unwrap()));
                  }
              }
@@ -2630,7 +2775,7 @@ index de290ec..0e6393c 100644
              Instr::Conditional(when_false, exit) => {
                  self.exec(frame)?;
                  let cond: bool = self.pop(|val, _| *val.unpinned().as_bool().unwrap());
-@@ -274,28 +327,67 @@ impl<'pool> VM<'pool> {
+@@ -274,28 +330,67 @@ impl<'pool> VM<'pool> {
                      self.exec(frame)?;
                  }
                  let class = self.metadata.pool().class(class_idx).unwrap();
@@ -2709,7 +2854,7 @@ index de290ec..0e6393c 100644
              }
              Instr::ParamEnd => {}
              Instr::Return => {
-@@ -307,29 +399,53 @@ impl<'pool> VM<'pool> {
+@@ -307,29 +402,53 @@ impl<'pool> VM<'pool> {
              }
              Instr::Context(_) => {
                  self.exec(frame)?;
@@ -2771,7 +2916,7 @@ index de290ec..0e6393c 100644
              Instr::New(class) => {
                  let meta = &mut self.metadata;
                  self.arena.mutate(|mc, root| {
-@@ -338,20 +454,22 @@ impl<'pool> VM<'pool> {
+@@ -338,20 +457,22 @@ impl<'pool> VM<'pool> {
                  });
                  self.check_gc();
              }
@@ -2800,7 +2945,7 @@ index de290ec..0e6393c 100644
              }
              Instr::ArrayFindFirst(_) => {
                  array::find_first(self, frame)?;
-@@ -392,8 +510,8 @@ impl<'pool> VM<'pool> {
+@@ -392,8 +513,8 @@ impl<'pool> VM<'pool> {
              Instr::ArrayRemoveFast(_) => {
                  array::remove(self, frame)?;
              }
@@ -2811,7 +2956,7 @@ index de290ec..0e6393c 100644
              }
              Instr::ArrayErase(_) => {
                  array::erase(self, frame)?;
-@@ -405,41 +523,75 @@ impl<'pool> VM<'pool> {
+@@ -405,41 +526,75 @@ impl<'pool> VM<'pool> {
                  array::last(self, frame)?;
              }
              Instr::ArrayElement(_) => {
@@ -2906,7 +3051,7 @@ index de290ec..0e6393c 100644
              }
              Instr::DynamicCast(expected, _) => {
                  self.exec(frame)?;
-@@ -449,23 +601,36 @@ impl<'pool> VM<'pool> {
+@@ -449,23 +604,36 @@ impl<'pool> VM<'pool> {
                      let mut stack = root.stack.borrow_mut(mc);
                      let val = stack.pop().unwrap();
                      let val = val.unpinned();
@@ -2930,7 +3075,8 @@ index de290ec..0e6393c 100644
 -                    Ok(())
 -                })?;
 +                });
-+            }
+             }
+-            Instr::ToString(_) | Instr::VariantToString => {
 +            Instr::ToString(typ) => {
 +                // An enum prints its member's name.
 +                let enum_idx = match self.metadata.get_type(typ) {
@@ -2951,13 +3097,12 @@ index de290ec..0e6393c 100644
 +                    };
 +                    Value::Str(Gc::new(mc, text.into_boxed_str()))
 +                });
-             }
--            Instr::ToString(_) | Instr::VariantToString => {
++            }
 +            Instr::VariantToString => {
                  self.exec(frame)?;
                  let pool = self.metadata.pool();
                  self.unop(|val, mc| Value::Str(Gc::new(mc, val.to_string(pool).into_boxed_str())));
-@@ -479,9 +644,8 @@ impl<'pool> VM<'pool> {
+@@ -479,9 +647,8 @@ impl<'pool> VM<'pool> {
                  self.unop(|val, _| if val.has_type(&typ) { val } else { Value::Obj(Obj::Null) });
              }
              Instr::VariantIsDefined => {
@@ -2968,7 +3113,7 @@ index de290ec..0e6393c 100644
              }
              Instr::VariantIsRef => {
                  self.exec(frame)?;
-@@ -491,14 +655,23 @@ impl<'pool> VM<'pool> {
+@@ -491,14 +658,23 @@ impl<'pool> VM<'pool> {
                  self.exec(frame)?;
                  self.unop(|val, _| Value::Bool(matches!(val, Value::Array(_))));
              }
@@ -2996,7 +3141,7 @@ index de290ec..0e6393c 100644
              }
              Instr::Deref(_) => {
                  self.exec(frame)?;
-@@ -541,35 +714,106 @@ impl<'pool> VM<'pool> {
+@@ -541,35 +717,109 @@ impl<'pool> VM<'pool> {
              for arg in args {
                  root.push(arg, mc);
              }
@@ -3026,6 +3171,7 @@ index de290ec..0e6393c 100644
 +        let pool = self.metadata.pool();
 +        let function = pool.function(declared).unwrap();
 +        let name = pool.def_name(declared).unwrap();
++        let target_native = pool.function(target).unwrap().flags.is_native();
 +        let and = name.starts_with("OperatorLogicAnd");
 +        let or = name.starts_with("OperatorLogicOr");
  
@@ -3065,8 +3211,10 @@ index de290ec..0e6393c 100644
 +                }
 +                _ => {
 +                    self.exec_with(frame, param.flags.is_out())?;
-+                    // By value: a copy (arrays and structs are value types).
-+                    if !param.flags.is_out() {
++                    // By value: a copy (arrays and structs are value types);
++                    // a native gets its arguments in place (its setters change
++                    // the caller's struct, as in the game).
++                    if !param.flags.is_out() && !target_native {
 +                        self.unop(|val, mc| match val {
 +                            pinned @ Value::Pinned(_) => pinned,
 +                            other => other.deep_copy(mc),
@@ -3112,7 +3260,7 @@ index de290ec..0e6393c 100644
  
          let meta = &self.metadata;
          self.arena.mutate(|mc, root| {
-@@ -592,14 +836,37 @@ impl<'pool> VM<'pool> {
+@@ -592,14 +842,37 @@ impl<'pool> VM<'pool> {
          let offsets = self.metadata.get_code_offsets(idx).unwrap();
  
          let mut frame = Frame::new(function, offsets, sp);
@@ -3152,7 +3300,7 @@ index de290ec..0e6393c 100644
              return Err(RuntimeError::UndefinedNative(name));
          };
          let pool = self.metadata.pool();
-@@ -633,35 +900,46 @@ impl<'pool> VM<'pool> {
+@@ -633,35 +906,46 @@ impl<'pool> VM<'pool> {
          }
      }
  
@@ -3209,7 +3357,7 @@ index de290ec..0e6393c 100644
                      Ok(())
                  })?;
              }
-@@ -670,34 +948,44 @@ impl<'pool> VM<'pool> {
+@@ -670,34 +954,44 @@ impl<'pool> VM<'pool> {
                  self.exec(frame)?;
  
                  self.arena.mutate(|mc, root| {
@@ -3269,7 +3417,7 @@ index de290ec..0e6393c 100644
              }
              Instr::Context(_) => {
                  self.exec(frame)?;
-@@ -707,16 +995,19 @@ impl<'pool> VM<'pool> {
+@@ -707,16 +1001,19 @@ impl<'pool> VM<'pool> {
                          self.exec(frame)?;
  
                          self.arena.mutate(|mc, root| {
@@ -3293,7 +3441,7 @@ index de290ec..0e6393c 100644
                              Ok(())
                          })?;
                      }
-@@ -798,20 +1089,30 @@ enum Action {
+@@ -798,20 +1095,40 @@ enum Action {
  pub struct VMRoot<'gc> {
      frames: GcRefLock<'gc, Vec<IndexMap<Value<'gc>>>>,
      stack: GcRefLock<'gc, Vec<Value<'gc>>>,
@@ -3303,6 +3451,8 @@ index de290ec..0e6393c 100644
 +    this: GcRefLock<'gc, Vec<Obj<'gc>>>,
 +    // Receivers of calls whose parameters are being evaluated.
 +    receivers: GcRefLock<'gc, Vec<Obj<'gc>>>,
++    // The tests' scene: entities by id, objects by name (world.rs).
++    world: GcRefLock<'gc, world::World<'gc>>,
  }
  
  impl<'gc> VMRoot<'gc> {
@@ -3323,14 +3473,52 @@ index de290ec..0e6393c 100644
 +        self.this.borrow().last().cloned().unwrap_or(Obj::Null)
 +    }
 +
++    pub fn world(&self) -> std::cell::Ref<'_, world::World<'gc>> {
++        self.world.borrow()
++    }
++
++    pub fn world_mut(&self, mc: &Mutation<'gc>) -> std::cell::RefMut<'_, world::World<'gc>> {
++        self.world.borrow_mut(mc)
++    }
++
      #[inline]
      fn copy(&self, idx: usize, mc: &Mutation<'gc>) {
          let mut stack = self.stack.borrow_mut(mc);
 diff --git a/vm/src/metadata.rs b/vm/src/metadata.rs
-index d5a6709..bdef90a 100644
+index d5a6709..5f1a6f6 100644
 --- a/vm/src/metadata.rs
 +++ b/vm/src/metadata.rs
-@@ -74,8 +74,8 @@ impl<'pool> Metadata<'pool> {
+@@ -17,6 +17,8 @@ pub struct Metadata<'pool> {
+     types: IndexMap<TypeId>,
+     function_meta: IndexMap<FunctionMetadata>,
+     class_meta: IndexMap<ClassMetadata>,
++    // Classes named VmStubs*: script stubs of natives (find_stub).
++    stub_classes: Vec<PoolIndex<Class>>,
+ }
+ 
+ impl<'pool> Metadata<'pool> {
+@@ -44,12 +46,20 @@ impl<'pool> Metadata<'pool> {
+             }
+         }
+ 
++        let mut stub_classes: Vec<PoolIndex<Class>> = symbols
++            .classes
++            .iter()
++            .filter(|(name, _)| name.starts_with("VmStubs"))
++            .map(|(_, idx)| *idx)
++            .collect();
++        stub_classes.sort_by_key(|idx| u32::from(*idx));
+         Self {
+             pool,
+             symbols,
+             types,
+             function_meta,
+             class_meta,
++            stub_classes,
+         }
+     }
+ 
+@@ -74,8 +84,8 @@ impl<'pool> Metadata<'pool> {
      }
  
      #[inline]
@@ -3341,7 +3529,7 @@ index d5a6709..bdef90a 100644
      }
  
      #[inline]
-@@ -91,27 +91,120 @@ impl<'pool> Metadata<'pool> {
+@@ -91,27 +101,126 @@ impl<'pool> Metadata<'pool> {
          meta.get_vtable(idx, self.pool)
      }
  
@@ -3370,8 +3558,8 @@ index d5a6709..bdef90a 100644
 +            }
 +        }
 +        targets.len()
-+    }
-+
+     }
+ 
 +    /// The names of the global native functions (as register_native takes them).
 +    pub fn global_natives(&self) -> Vec<String> {
 +        self.symbols
@@ -3404,13 +3592,19 @@ index d5a6709..bdef90a 100644
 +                    .collect()
 +            }
 +        }
-     }
- 
++    }
++
 +    /// A script function standing in for a native that has no Rust body:
-+    /// static `VmStubs.<Class>_<Method>` for a class's native, `VmStubs.<Function>`
-+    /// for a global one (same parameters).
++    /// static `<Class>_<Method>` for a class's native, `<Function>` for a
++    /// global one (same parameters), in any class named VmStubs*.
 +    pub fn find_stub(&self, native: PoolIndex<Function>) -> Option<PoolIndex<Function>> {
-+        let stubs = self.pool.class(self.get_class("VmStubs")?).ok()?;
++        self.stub_classes
++            .iter()
++            .find_map(|class| self.find_stub_in(*class, native))
++    }
++
++    fn find_stub_in(&self, class: PoolIndex<Class>, native: PoolIndex<Function>) -> Option<PoolIndex<Function>> {
++        let stubs = self.pool.class(class).ok()?;
 +        let def = self.pool.definition(native).ok()?;
 +        let short = self.pool.names.get(def.name).ok()?;
 +        let short = short.split(';').next()?;
@@ -3474,7 +3668,18 @@ index d5a6709..bdef90a 100644
          }
      }
  }
-@@ -190,7 +283,7 @@ impl ClassMetadata {
+@@ -168,8 +277,9 @@ impl ClassMetadata {
+                     current = pool.class(current).ok()?.base;
+                 }
+ 
++                // From the root down: a subclass's method replaces its base's.
+                 let mut vtable = IndexMap::new();
+-                for class_idx in bases.into_iter() {
++                for class_idx in bases.into_iter().rev() {
+                     let class = pool.class(class_idx).ok()?;
+                     for fun_idx in &class.functions {
+                         let def = pool.definition(*fun_idx).ok()?;
+@@ -190,7 +300,7 @@ impl ClassMetadata {
  #[derive(Default)]
  struct FunctionMetadata {
      offsets: Option<Rc<[u16]>>,
@@ -3483,7 +3688,7 @@ index d5a6709..bdef90a 100644
  }
  
  impl FunctionMetadata {
-@@ -255,11 +348,11 @@ impl TypeId {
+@@ -255,11 +365,11 @@ impl TypeId {
              TypeId::TweakDbId => Value::InternStr(StringType::TweakDbId, VMIndex::ZERO),
              TypeId::ResRef => Value::InternStr(StringType::Resource, VMIndex::ZERO),
              TypeId::Variant => Value::Obj(Obj::Null),
@@ -3498,7 +3703,7 @@ index d5a6709..bdef90a 100644
              TypeId::Enum(_) => Value::EnumVal(0),
              TypeId::Struct(class_idx) => {
                  let class = meta.pool().class(*class_idx).expect("should resolve classes");
-@@ -272,7 +365,10 @@ impl TypeId {
+@@ -272,7 +382,10 @@ impl TypeId {
                  Value::BoxedStruct(Gc::new(mc, RefLock::new(fields.zip(values).collect())))
              }
              TypeId::Array(_) => Value::Array(Gc::new(mc, RefLock::default())),
@@ -3511,7 +3716,7 @@ index d5a6709..bdef90a 100644
      }
  
 diff --git a/vm/src/native.rs b/vm/src/native.rs
-index 28913f4..2b165cf 100644
+index 28913f4..29001b7 100644
 --- a/vm/src/native.rs
 +++ b/vm/src/native.rs
 @@ -1,9 +1,16 @@
@@ -3609,7 +3814,7 @@ index 28913f4..2b165cf 100644
  macro_rules! impl_cast {
      ($meta:expr, $from:ident, $to:ident) => {
          $meta.register_native(
-@@ -287,4 +355,248 @@ pub fn register_natives(vm: &mut VM<'_>, on_log: impl Fn(String) + 'static) {
+@@ -287,4 +355,250 @@ pub fn register_natives(vm: &mut VM<'_>, on_log: impl Fn(String) + 'static) {
      impl_cast!(meta, Double, Uint32);
      impl_cast!(meta, Double, Uint64);
      impl_cast!(meta, Double, Float);
@@ -3624,6 +3829,8 @@ index 28913f4..2b165cf 100644
 +    impl_bitwise!(meta, Uint64);
 +
 +    register_std(meta);
++    crate::values::register(meta);
++    crate::world::register(meta);
 +}
 +
 +fn raw(f: impl for<'gc> Fn(&Mutation<'gc>, &VMRoot<'gc>, &ConstantPool) -> Option<Value<'gc>> + 'static) -> Rc<VMFunction> {
@@ -3859,7 +4066,7 @@ index 28913f4..2b165cf 100644
 +    meta.register_raw_native("TDBID.None", raw(|mc, _, _| Some(TweakId(String::new()).into_vm(mc))));
  }
 diff --git a/vm/src/value.rs b/vm/src/value.rs
-index 8285bcc..9ca3123 100644
+index 8285bcc..fe7fcc9 100644
 --- a/vm/src/value.rs
 +++ b/vm/src/value.rs
 @@ -33,6 +33,8 @@ pub enum Value<'gc> {
@@ -3996,7 +4203,38 @@ index 8285bcc..9ca3123 100644
              | (Value::Array(_), TypeId::Array(_)) => true,
              (Value::Obj(Obj::Instance(cell)), TypeId::Ref(class) | TypeId::WRef(class)) => {
                  cell.borrow().tag.to_pool() == *class
-@@ -265,15 +334,8 @@ impl_prim_conversions!(bool, Bool);
+@@ -198,6 +267,22 @@ pub struct Instance<'gc> {
+     pub tag: VMIndex,
+     pub fields: IndexMap<Value<'gc>>,
+     pub vtable: Rc<IndexMap<VMIndex>>,
++    // What the engine keeps for a native object (an entity's id, position,
++    // orientation), set by the tests' scene natives (world.rs).
++    pub native: Vec<(String, Value<'gc>)>,
++}
++
++impl<'gc> Instance<'gc> {
++    pub fn native(&self, key: &str) -> Option<Value<'gc>> {
++        self.native.iter().find(|(k, _)| k == key).map(|(_, v)| v.clone())
++    }
++
++    pub fn set_native(&mut self, key: &str, val: Value<'gc>) {
++        match self.native.iter_mut().find(|(k, _)| k == key) {
++            Some(slot) => slot.1 = val,
++            None => self.native.push((key.to_owned(), val)),
++        }
++    }
+ }
+ 
+ impl<'gc> Instance<'gc> {
+@@ -219,6 +304,7 @@ impl<'gc> Instance<'gc> {
+             tag: idx.into(),
+             fields,
+             vtable,
++            native: vec![],
+         }
+     }
+ }
+@@ -265,15 +351,8 @@ impl_prim_conversions!(bool, Bool);
  
  impl<'gc> FromVM<'gc> for String {
      fn from_vm(val: Value<'gc>, pool: &ConstantPool) -> Result<Self, &'static str> {
@@ -4014,3 +4252,875 @@ index 8285bcc..9ca3123 100644
      }
  }
  
+diff --git a/vm/src/values.rs b/vm/src/values.rs
+new file mode 100644
+index 0000000..d2e3047
+--- /dev/null
++++ b/vm/src/values.rs
+@@ -0,0 +1,578 @@
++// The game's value types (EntityID, Vector4, Quaternion, EulerAngles,
++// EngineTime, GameTime, ItemID, WorldPosition, WorldTransform, Transform) and
++// their natives, on the structs' own fields.
++//
++// Conventions as tandem's core uses them (core/src/interpolation.cpp,
++// scene.cpp): Z up, a yaw of 0 faces +Y, forward = +Y, right = +X; a
++// Quaternion is (i, j, k, r); EulerAngles in degrees: Yaw about Z, Pitch
++// about X, Roll about Y, composed Yaw * Pitch * Roll (the composition order
++// and the game's Heading sign are not measured in game).
++use std::rc::Rc;
++
++use gc_arena::lock::RefLock;
++use gc_arena::{Gc, Mutation};
++use redscript::bundle::{ConstantPool, PoolIndex};
++use redscript::definition::{Class, Field};
++
++use crate::index_map::IndexMap;
++use crate::interop::{IntoVM, VMFunction};
++use crate::metadata::Metadata;
++use crate::value::Value;
++use crate::VMRoot;
++
++/// A struct's fields by name, and how to build one.
++#[derive(Clone, Default)]
++pub struct Layout {
++    pub fields: Vec<(String, PoolIndex<Field>)>,
++}
++
++impl Layout {
++    pub fn of(meta: &Metadata<'_>, class: &str) -> Self {
++        let Some(idx) = meta.get_class(class) else { return Self::default() };
++        Self::of_class(meta.pool(), idx)
++    }
++
++    pub fn of_class(pool: &ConstantPool, idx: PoolIndex<Class>) -> Self {
++        let Ok(class) = pool.class(idx) else { return Self::default() };
++        let fields = class
++            .fields
++            .iter()
++            .filter_map(|f| Some((pool.def_name(*f).ok()?.to_string(), *f)))
++            .collect();
++        Self { fields }
++    }
++
++    fn index(&self, name: &str) -> Option<PoolIndex<Field>> {
++        self.fields.iter().find(|(n, _)| n == name).map(|(_, i)| *i)
++    }
++
++    pub fn get<'gc>(&self, val: &Value<'gc>, name: &str) -> Option<Value<'gc>> {
++        let idx = self.index(name)?;
++        match &*val.unpinned() {
++            Value::BoxedStruct(s) => s.borrow().get(idx).map(|v| v.unpinned().clone()),
++            _ => None,
++        }
++    }
++
++    pub fn set<'gc>(&self, mc: &Mutation<'gc>, val: &Value<'gc>, name: &str, new: Value<'gc>) {
++        let Some(idx) = self.index(name) else { return };
++        if let Value::BoxedStruct(s) = &*val.unpinned() {
++            s.borrow_mut(mc).put(idx, new);
++        }
++    }
++
++    /// A new struct from its fields in order.
++    pub fn make<'gc>(&self, mc: &Mutation<'gc>, values: Vec<Value<'gc>>) -> Value<'gc> {
++        let mut map = IndexMap::new();
++        for ((_, idx), val) in self.fields.iter().zip(values) {
++            map.put(*idx, val);
++        }
++        Value::BoxedStruct(Gc::new(mc, RefLock::new(map)))
++    }
++
++    pub fn f32(&self, val: &Value<'_>, name: &str) -> f32 {
++        match self.get(val, name) {
++            Some(Value::F32(f)) => f,
++            _ => 0.0,
++        }
++    }
++}
++
++pub fn as_f32(val: &Value<'_>) -> f32 {
++    match &*val.unpinned() {
++        Value::F32(f) => *f,
++        Value::F64(f) => *f as f32,
++        Value::I32(i) => *i as f32,
++        _ => 0.0,
++    }
++}
++
++pub fn as_u64(val: &Value<'_>) -> u64 {
++    match &*val.unpinned() {
++        Value::U64(i) => *i,
++        Value::U32(i) => u64::from(*i),
++        Value::I64(i) => *i as u64,
++        Value::I32(i) => *i as u64,
++        _ => 0,
++    }
++}
++
++pub fn as_i32(val: &Value<'_>) -> i32 {
++    match &*val.unpinned() {
++        Value::I32(i) => *i,
++        Value::I64(i) => *i as i32,
++        Value::U32(i) => *i as i32,
++        Value::U8(i) => i32::from(*i),
++        _ => 0,
++    }
++}
++
++type V3 = [f32; 3];
++type Q = [f32; 4]; // i, j, k, r
++
++fn dot(a: V3, b: V3) -> f32 {
++    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
++}
++fn cross(a: V3, b: V3) -> V3 {
++    [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
++}
++fn len(a: V3) -> f32 {
++    dot(a, a).sqrt()
++}
++fn normalize(a: V3) -> V3 {
++    let l = len(a);
++    if l > 1e-12 {
++        [a[0] / l, a[1] / l, a[2] / l]
++    } else {
++        [0.0; 3]
++    }
++}
++fn qmul(a: Q, b: Q) -> Q {
++    let (ai, aj, ak, ar) = (a[0], a[1], a[2], a[3]);
++    let (bi, bj, bk, br) = (b[0], b[1], b[2], b[3]);
++    [
++        ar * bi + ai * br + aj * bk - ak * bj,
++        ar * bj - ai * bk + aj * br + ak * bi,
++        ar * bk + ai * bj - aj * bi + ak * br,
++        ar * br - ai * bi - aj * bj - ak * bk,
++    ]
++}
++fn qconj(q: Q) -> Q {
++    [-q[0], -q[1], -q[2], q[3]]
++}
++fn qrot(q: Q, v: V3) -> V3 {
++    let p = qmul(qmul(q, [v[0], v[1], v[2], 0.0]), qconj(q));
++    [p[0], p[1], p[2]]
++}
++fn qnorm(q: Q) -> Q {
++    let m = (q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]).sqrt();
++    if m > 1e-12 {
++        [q[0] / m, q[1] / m, q[2] / m, q[3] / m]
++    } else {
++        [0.0, 0.0, 0.0, 1.0]
++    }
++}
++fn axis_angle(axis: V3, rad: f32) -> Q {
++    let a = normalize(axis);
++    let s = (rad / 2.0).sin();
++    [a[0] * s, a[1] * s, a[2] * s, (rad / 2.0).cos()]
++}
++/// Degrees: roll about Y, pitch about X, yaw about Z.
++fn euler_to_q(roll: f32, pitch: f32, yaw: f32) -> Q {
++    let z = axis_angle([0.0, 0.0, 1.0], yaw.to_radians());
++    let x = axis_angle([1.0, 0.0, 0.0], pitch.to_radians());
++    let y = axis_angle([0.0, 1.0, 0.0], roll.to_radians());
++    qmul(qmul(z, x), y)
++}
++fn q_to_euler(q: Q) -> [f32; 3] {
++    // The inverse of euler_to_q: forward gives yaw and pitch, the right axis roll.
++    let f = qrot(q, [0.0, 1.0, 0.0]);
++    let yaw = (-f[0]).atan2(f[1]);
++    let pitch = f[2].clamp(-1.0, 1.0).asin();
++    let unrolled = qmul(axis_angle([0.0, 0.0, 1.0], yaw), axis_angle([1.0, 0.0, 0.0], pitch));
++    let rest = qmul(qconj(unrolled), q);
++    let roll = 2.0 * rest[1].atan2(rest[3]);
++    [roll.to_degrees(), pitch.to_degrees(), yaw.to_degrees()]
++}
++fn heading_of(v: V3) -> f32 {
++    (-v[0]).atan2(v[1]).to_degrees()
++}
++fn from_heading(deg: f32) -> V3 {
++    let r = deg.to_radians();
++    [-r.sin(), r.cos(), 0.0]
++}
++fn crc32(bytes: &[u8]) -> u32 {
++    let mut crc = 0xFFFF_FFFFu32;
++    for b in bytes {
++        crc ^= u32::from(*b);
++        for _ in 0..8 {
++            crc = if crc & 1 != 0 { (crc >> 1) ^ 0xEDB8_8320 } else { crc >> 1 };
++        }
++    }
++    !crc
++}
++/// A TweakDBID's 64 bits as the game computes them: crc32 of the name, its
++/// length in the next byte.
++pub fn tweak_number(name: &str) -> u64 {
++    if name.is_empty() {
++        return 0;
++    }
++    u64::from(crc32(name.as_bytes())) | (((name.len() as u64) & 0xFF) << 32)
++}
++
++struct L {
++    v4: Layout,
++    v3: Layout,
++    q: Layout,
++    e: Layout,
++    id: Layout,
++    stats_id: Layout,
++    game_time: Layout,
++    item: Layout,
++    wpos: Layout,
++    fixed: Layout,
++    wxf: Layout,
++    xf: Layout,
++}
++
++impl L {
++    fn v4<'gc>(&self, mc: &Mutation<'gc>, v: V3, w: f32) -> Value<'gc> {
++        self.v4.make(mc, vec![Value::F32(v[0]), Value::F32(v[1]), Value::F32(v[2]), Value::F32(w)])
++    }
++    fn read_v4(&self, val: &Value<'_>) -> (V3, f32) {
++        let l = &self.v4;
++        ([l.f32(val, "X"), l.f32(val, "Y"), l.f32(val, "Z")], l.f32(val, "W"))
++    }
++    fn xyz(&self, val: &Value<'_>) -> V3 {
++        self.read_v4(val).0
++    }
++    fn v3<'gc>(&self, mc: &Mutation<'gc>, v: V3) -> Value<'gc> {
++        self.v3.make(mc, vec![Value::F32(v[0]), Value::F32(v[1]), Value::F32(v[2])])
++    }
++    fn read_v3(&self, val: &Value<'_>) -> V3 {
++        let l = &self.v3;
++        [l.f32(val, "X"), l.f32(val, "Y"), l.f32(val, "Z")]
++    }
++    fn quat<'gc>(&self, mc: &Mutation<'gc>, q: Q) -> Value<'gc> {
++        self.q.make(mc, q.iter().map(|f| Value::F32(*f)).collect())
++    }
++    fn read_q(&self, val: &Value<'_>) -> Q {
++        let l = &self.q;
++        [l.f32(val, "i"), l.f32(val, "j"), l.f32(val, "k"), l.f32(val, "r")]
++    }
++    fn euler<'gc>(&self, mc: &Mutation<'gc>, rpy: [f32; 3]) -> Value<'gc> {
++        self.e.make(mc, rpy.iter().map(|f| Value::F32(*f)).collect())
++    }
++    fn read_e(&self, val: &Value<'_>) -> [f32; 3] {
++        let l = &self.e;
++        [l.f32(val, "Roll"), l.f32(val, "Pitch"), l.f32(val, "Yaw")]
++    }
++    pub fn entity_id<'gc>(&self, mc: &Mutation<'gc>, hash: u64) -> Value<'gc> {
++        self.id.make(mc, vec![Value::U64(hash)])
++    }
++    fn id_hash(&self, val: &Value<'_>) -> u64 {
++        self.id.get(val, "hash").map_or(0, |v| as_u64(&v))
++    }
++    fn wpos<'gc>(&self, mc: &Mutation<'gc>, v: V3) -> Value<'gc> {
++        let fixed = |f: f32| self.fixed.make(mc, vec![Value::I32((f * 131_072.0).round() as i32)]);
++        self.wpos.make(mc, vec![fixed(v[0]), fixed(v[1]), fixed(v[2])])
++    }
++    fn read_wpos(&self, val: &Value<'_>) -> V3 {
++        let axis = |n: &str| {
++            self.wpos
++                .get(val, n)
++                .and_then(|f| self.fixed.get(&f, "Bits"))
++                .map_or(0.0, |b| as_i32(&b) as f32 / 131_072.0)
++        };
++        [axis("x"), axis("y"), axis("z")]
++    }
++}
++
++fn raw(f: impl for<'gc> Fn(&Mutation<'gc>, &VMRoot<'gc>, &ConstantPool) -> Option<Value<'gc>> + 'static) -> Rc<VMFunction> {
++    Rc::new(f)
++}
++
++/// Pops `n` arguments, in call order.
++pub fn args<'gc>(st: &VMRoot<'gc>, mc: &Mutation<'gc>, n: usize) -> Vec<Value<'gc>> {
++    let mut out: Vec<Value<'gc>> = (0..n).map(|_| st.pop(mc).unwrap()).collect();
++    out.reverse();
++    out
++}
++
++fn write_out<'gc>(mc: &Mutation<'gc>, slot: &Value<'gc>, val: Value<'gc>) {
++    if let Value::Pinned(cell) = slot {
++        *cell.borrow_mut(mc) = val;
++    }
++}
++
++#[rustfmt::skip]
++pub fn register(meta: &mut Metadata<'_>) {
++    let l = Rc::new(L {
++        v4: Layout::of(meta, "Vector4"),
++        v3: Layout::of(meta, "Vector3"),
++        q: Layout::of(meta, "Quaternion"),
++        e: Layout::of(meta, "EulerAngles"),
++        id: Layout::of(meta, "EntityID"),
++        stats_id: Layout::of(meta, "StatsObjectID"),
++        game_time: Layout::of(meta, "GameTime"),
++        item: Layout::of(meta, "ItemID"),
++        wpos: Layout::of(meta, "WorldPosition"),
++        fixed: Layout::of(meta, "FixedPoint"),
++        wxf: Layout::of(meta, "WorldTransform"),
++        xf: Layout::of(meta, "Transform"),
++    });
++
++    // A native of `n` arguments over the layouts.
++    macro_rules! def {
++        ($name:expr, $n:expr, |$l:ident, $mc:ident, $a:ident, $pool:ident| $body:expr) => {{
++            let $l = l.clone();
++            meta.register_raw_native($name, raw(move |$mc, st, $pool| {
++                let $a = args(st, $mc, $n);
++                let _ = &$a;
++                let _ = $pool;
++                $body
++            }));
++        }};
++    }
++
++    // EntityID.
++    def!("EntityID.IsDefined", 1, |l, mc, a, p| Some(Value::Bool(l.id_hash(&a[0]) != 0)));
++    def!("EntityID.FromHash", 1, |l, mc, a, p| Some(l.entity_id(mc, as_u64(&a[0]))));
++    def!("EntityID.ToHash", 1, |l, mc, a, p| Some(Value::U64(l.id_hash(&a[0]))));
++    def!("EntityID.GetHash", 1, |l, mc, a, p| Some(Value::U32(l.id_hash(&a[0]) as u32)));
++    // Dynamic (spawned) entities have hashes with the top bits clear in the
++    // game; here: an id below 2^32 is dynamic (the tests choose their ids).
++    def!("EntityID.IsDynamic", 1, |l, mc, a, p| { let h = l.id_hash(&a[0]); Some(Value::Bool(h != 0 && h < (1 << 32))) });
++    def!("EntityID.IsStatic", 1, |l, mc, a, p| Some(Value::Bool(l.id_hash(&a[0]) >= (1 << 32))));
++    def!("EntityID.ToDebugString", 1, |l, mc, a, p| Some(format!("{:X}", l.id_hash(&a[0])).into_vm(mc)));
++    def!("EntityID.ToDebugStringDecimal", 1, |l, mc, a, p| Some(l.id_hash(&a[0]).to_string().into_vm(mc)));
++    def!("Cast;EntityID;StatsObjectID", 1, |l, mc, a, p| {
++        let ty = l.stats_id.get(&l.stats_id.make(mc, vec![]), "idType");
++        let _ = ty;
++        Some(l.stats_id.make(mc, vec![Value::U64(l.id_hash(&a[0])), Value::EnumVal(1)]))
++    });
++    def!("StatsObjectID.IsDefined", 1, |l, mc, a, p| Some(Value::Bool(l.stats_id.get(&a[0], "entityHash").map_or(0, |v| as_u64(&v)) != 0)));
++    def!("StatsObjectID.ExtractEntityID", 1, |l, mc, a, p| Some(l.entity_id(mc, l.stats_id.get(&a[0], "entityHash").map_or(0, |v| as_u64(&v)))));
++
++    // Vector4.
++    def!("Vector4.Distance", 2, |l, mc, a, p| { let (x, y) = (l.xyz(&a[0]), l.xyz(&a[1])); Some(Value::F32(len([x[0]-y[0], x[1]-y[1], x[2]-y[2]]))) });
++    def!("Vector4.DistanceSquared", 2, |l, mc, a, p| { let (x, y) = (l.xyz(&a[0]), l.xyz(&a[1])); let d = [x[0]-y[0], x[1]-y[1], x[2]-y[2]]; Some(Value::F32(dot(d, d))) });
++    def!("Vector4.Distance2D", 2, |l, mc, a, p| { let (x, y) = (l.xyz(&a[0]), l.xyz(&a[1])); Some(Value::F32(len([x[0]-y[0], x[1]-y[1], 0.0]))) });
++    def!("Vector4.DistanceSquared2D", 2, |l, mc, a, p| { let (x, y) = (l.xyz(&a[0]), l.xyz(&a[1])); Some(Value::F32((x[0]-y[0]).powi(2) + (x[1]-y[1]).powi(2))) });
++    def!("Vector4.Length", 1, |l, mc, a, p| Some(Value::F32(len(l.xyz(&a[0])))));
++    def!("Vector4.LengthSquared", 1, |l, mc, a, p| { let v = l.xyz(&a[0]); Some(Value::F32(dot(v, v))) });
++    def!("Vector4.Length2D", 1, |l, mc, a, p| { let v = l.xyz(&a[0]); Some(Value::F32(len([v[0], v[1], 0.0]))) });
++    def!("Vector4.Normalize", 1, |l, mc, a, p| { let (v, w) = l.read_v4(&a[0]); Some(l.v4(mc, normalize(v), w)) });
++    def!("Vector4.Normalize2D", 1, |l, mc, a, p| { let (v, w) = l.read_v4(&a[0]); Some(l.v4(mc, normalize([v[0], v[1], 0.0]), w)) });
++    def!("Vector4.Dot", 2, |l, mc, a, p| Some(Value::F32(dot(l.xyz(&a[0]), l.xyz(&a[1])))));
++    def!("Vector4.Dot2D", 2, |l, mc, a, p| { let (x, y) = (l.xyz(&a[0]), l.xyz(&a[1])); Some(Value::F32(x[0]*y[0] + x[1]*y[1])) });
++    def!("Vector4.Cross", 2, |l, mc, a, p| Some(l.v4(mc, cross(l.xyz(&a[0]), l.xyz(&a[1])), 0.0)));
++    def!("Vector4.IsZero", 1, |l, mc, a, p| { let (v, w) = l.read_v4(&a[0]); Some(Value::Bool(v == [0.0; 3] && w == 0.0)) });
++    def!("Vector4.IsXYZZero", 1, |l, mc, a, p| Some(Value::Bool(l.xyz(&a[0]) == [0.0; 3])));
++    def!("Vector4.Zero", 1, |l, mc, a, p| { write_out(mc, &a[0], l.v4(mc, [0.0; 3], 0.0)); None });
++    def!("Vector4.Heading", 1, |l, mc, a, p| Some(Value::F32(heading_of(l.xyz(&a[0])))));
++    def!("Vector4.FromHeading", 1, |l, mc, a, p| Some(l.v4(mc, from_heading(as_f32(&a[0])), 0.0)));
++    def!("Vector4.ToRotation", 1, |l, mc, a, p| {
++        let v = normalize(l.xyz(&a[0]));
++        Some(l.euler(mc, [0.0, v[2].clamp(-1.0, 1.0).asin().to_degrees(), heading_of(v)]))
++    });
++    def!("Vector4.Interpolate", 3, |l, mc, a, p| {
++        let ((x, xw), (y, yw), t) = (l.read_v4(&a[0]), l.read_v4(&a[1]), as_f32(&a[2]));
++        Some(l.v4(mc, [x[0] + (y[0]-x[0])*t, x[1] + (y[1]-x[1])*t, x[2] + (y[2]-x[2])*t], xw + (yw-xw)*t))
++    });
++    def!("Vector4.ClampLength", 3, |l, mc, a, p| {
++        let (v, w) = l.read_v4(&a[0]);
++        let n = len(v);
++        let target = n.clamp(as_f32(&a[1]), as_f32(&a[2]));
++        let u = normalize(v);
++        Some(l.v4(mc, [u[0]*target, u[1]*target, u[2]*target], w))
++    });
++    def!("Vector4.GetAngleBetween", 2, |l, mc, a, p| {
++        let (x, y) = (normalize(l.xyz(&a[0])), normalize(l.xyz(&a[1])));
++        Some(Value::F32(dot(x, y).clamp(-1.0, 1.0).acos().to_degrees()))
++    });
++    def!("Vector4.GetAngleDegAroundAxis", 3, |l, mc, a, p| {
++        let (x, y, axis) = (l.xyz(&a[0]), l.xyz(&a[1]), normalize(l.xyz(&a[2])));
++        Some(Value::F32(dot(cross(x, y), axis).atan2(dot(x, y)).to_degrees()))
++    });
++    def!("Vector4.RotByAngleXY", 2, |l, mc, a, p| {
++        let ((v, w), r) = (l.read_v4(&a[0]), as_f32(&a[1]).to_radians());
++        Some(l.v4(mc, [v[0]*r.cos() - v[1]*r.sin(), v[0]*r.sin() + v[1]*r.cos(), v[2]], w))
++    });
++    def!("Vector4.RotateAxis", 3, |l, mc, a, p| {
++        let (v, w) = l.read_v4(&a[0]);
++        Some(l.v4(mc, qrot(axis_angle(l.xyz(&a[1]), as_f32(&a[2])), v), w))
++    });
++    def!("Vector4.Vector4To3", 1, |l, mc, a, p| Some(l.v3(mc, l.xyz(&a[0]))));
++    def!("Vector4.Vector3To4", 1, |l, mc, a, p| Some(l.v4(mc, l.read_v3(&a[0]), 0.0)));
++    def!("Cast;Vector4;Vector3", 1, |l, mc, a, p| Some(l.v3(mc, l.xyz(&a[0]))));
++    def!("Cast;Vector3;Vector4", 1, |l, mc, a, p| Some(l.v4(mc, l.read_v3(&a[0]), 0.0)));
++    def!("Vector4.DistanceToEdge", 3, |l, mc, a, p| {
++        let (pt, x, y) = (l.xyz(&a[0]), l.xyz(&a[1]), l.xyz(&a[2]));
++        let d = [y[0]-x[0], y[1]-x[1], y[2]-x[2]];
++        let t = (dot([pt[0]-x[0], pt[1]-x[1], pt[2]-x[2]], d) / dot(d, d).max(1e-12)).clamp(0.0, 1.0);
++        let c = [x[0]+d[0]*t, x[1]+d[1]*t, x[2]+d[2]*t];
++        Some(Value::F32(len([pt[0]-c[0], pt[1]-c[1], pt[2]-c[2]])))
++    });
++
++    // Vector operators (W: the game's componentwise rule for +, -; kept from the left for *, /).
++    def!("OperatorAdd;Vector4Vector4;Vector4", 2, |l, mc, a, p| { let ((x, xw), (y, yw)) = (l.read_v4(&a[0]), l.read_v4(&a[1])); Some(l.v4(mc, [x[0]+y[0], x[1]+y[1], x[2]+y[2]], xw + yw)) });
++    def!("OperatorSubtract;Vector4Vector4;Vector4", 2, |l, mc, a, p| { let ((x, xw), (y, yw)) = (l.read_v4(&a[0]), l.read_v4(&a[1])); Some(l.v4(mc, [x[0]-y[0], x[1]-y[1], x[2]-y[2]], xw - yw)) });
++    def!("OperatorMultiply;Vector4Float;Vector4", 2, |l, mc, a, p| { let ((x, w), f) = (l.read_v4(&a[0]), as_f32(&a[1])); Some(l.v4(mc, [x[0]*f, x[1]*f, x[2]*f], w*f)) });
++    def!("OperatorMultiply;FloatVector4;Vector4", 2, |l, mc, a, p| { let (f, (x, w)) = (as_f32(&a[0]), l.read_v4(&a[1])); Some(l.v4(mc, [x[0]*f, x[1]*f, x[2]*f], w*f)) });
++    def!("OperatorMultiply;Vector4Vector4;Vector4", 2, |l, mc, a, p| { let ((x, xw), (y, yw)) = (l.read_v4(&a[0]), l.read_v4(&a[1])); Some(l.v4(mc, [x[0]*y[0], x[1]*y[1], x[2]*y[2]], xw*yw)) });
++    def!("OperatorDivide;Vector4Float;Vector4", 2, |l, mc, a, p| { let ((x, w), f) = (l.read_v4(&a[0]), as_f32(&a[1])); Some(l.v4(mc, [x[0]/f, x[1]/f, x[2]/f], w/f)) });
++    def!("OperatorDivide;Vector4Vector4;Vector4", 2, |l, mc, a, p| { let ((x, xw), (y, yw)) = (l.read_v4(&a[0]), l.read_v4(&a[1])); Some(l.v4(mc, [x[0]/y[0], x[1]/y[1], x[2]/y[2]], xw/yw)) });
++    def!("OperatorNeg;Vector4;Vector4", 1, |l, mc, a, p| { let (x, w) = l.read_v4(&a[0]); Some(l.v4(mc, [-x[0], -x[1], -x[2]], -w)) });
++    def!("OperatorMultiply;QuaternionVector4;Vector4", 2, |l, mc, a, p| { let (v, w) = l.read_v4(&a[1]); Some(l.v4(mc, qrot(l.read_q(&a[0]), v), w)) });
++    def!("OperatorMultiply;QuaternionQuaternion;Quaternion", 2, |l, mc, a, p| Some(l.quat(mc, qmul(l.read_q(&a[0]), l.read_q(&a[1])))));
++
++    // Quaternion.
++    def!("Quaternion.ToEulerAngles", 1, |l, mc, a, p| Some(l.euler(mc, q_to_euler(l.read_q(&a[0])))));
++    for (name, axis) in [("GetForward", [0.0, 1.0, 0.0]), ("GetYAxis", [0.0, 1.0, 0.0]), ("GetRight", [1.0, 0.0, 0.0]),
++                         ("GetXAxis", [1.0, 0.0, 0.0]), ("GetUp", [0.0, 0.0, 1.0]), ("GetZAxis", [0.0, 0.0, 1.0])] {
++        def!(&format!("Quaternion.{name}"), 1, |l, mc, a, p| Some(l.v4(mc, qrot(l.read_q(&a[0]), axis), 0.0)));
++        def!(&format!("EulerAngles.{name}"), 1, |l, mc, a, p| { let e = l.read_e(&a[0]); Some(l.v4(mc, qrot(euler_to_q(e[0], e[1], e[2]), axis), 0.0)) });
++        def!(&format!("WorldTransform.{name}"), 1, |l, mc, a, p| {
++            let q = l.wxf.get(&a[0], "Orientation").map_or([0.0, 0.0, 0.0, 1.0], |q| l.read_q(&q));
++            Some(l.v4(mc, qrot(q, axis), 0.0))
++        });
++        def!(&format!("Transform.{name}"), 1, |l, mc, a, p| {
++            let q = l.xf.get(&a[0], "orientation").map_or([0.0, 0.0, 0.0, 1.0], |q| l.read_q(&q));
++            Some(l.v4(mc, qrot(q, axis), 0.0))
++        });
++    }
++    def!("Quaternion.Transform", 2, |l, mc, a, p| { let (v, w) = l.read_v4(&a[1]); Some(l.v4(mc, qrot(l.read_q(&a[0]), v), w)) });
++    def!("Quaternion.TransformInverse", 2, |l, mc, a, p| { let (v, w) = l.read_v4(&a[1]); Some(l.v4(mc, qrot(qconj(l.read_q(&a[0])), v), w)) });
++    def!("Quaternion.Conjugate", 1, |l, mc, a, p| Some(l.quat(mc, qconj(l.read_q(&a[0])))));
++    def!("Quaternion.Normalized", 1, |l, mc, a, p| Some(l.quat(mc, qnorm(l.read_q(&a[0])))));
++    def!("Quaternion.Magnitude", 1, |l, mc, a, p| { let q = l.read_q(&a[0]); Some(Value::F32((q[0]*q[0]+q[1]*q[1]+q[2]*q[2]+q[3]*q[3]).sqrt())) });
++    def!("Quaternion.MagnitudeSq", 1, |l, mc, a, p| { let q = l.read_q(&a[0]); Some(Value::F32(q[0]*q[0]+q[1]*q[1]+q[2]*q[2]+q[3]*q[3])) });
++    def!("Quaternion.Dot", 2, |l, mc, a, p| { let (x, y) = (l.read_q(&a[0]), l.read_q(&a[1])); Some(Value::F32(x[0]*y[0]+x[1]*y[1]+x[2]*y[2]+x[3]*y[3])) });
++    def!("Quaternion.MulInverse", 2, |l, mc, a, p| Some(l.quat(mc, qmul(l.read_q(&a[0]), qconj(l.read_q(&a[1]))))));
++    def!("Quaternion.GetAngle", 1, |l, mc, a, p| { let q = qnorm(l.read_q(&a[0])); Some(Value::F32(2.0 * q[3].clamp(-1.0, 1.0).acos())) });
++    def!("Quaternion.GetAxis", 1, |l, mc, a, p| { let q = qnorm(l.read_q(&a[0])); Some(l.v4(mc, normalize([q[0], q[1], q[2]]), 0.0)) });
++    def!("Quaternion.SetAxisAngle", 3, |l, mc, a, p| { write_out(mc, &a[0], l.quat(mc, axis_angle(l.xyz(&a[1]), as_f32(&a[2])))); None });
++    def!("Quaternion.BuildFromDirectionVector", 2, |l, mc, a, p| {
++        let f = normalize(l.xyz(&a[0]));
++        let yaw = (-f[0]).atan2(f[1]);
++        let pitch = f[2].clamp(-1.0, 1.0).asin();
++        Some(l.quat(mc, qmul(axis_angle([0.0, 0.0, 1.0], yaw), axis_angle([1.0, 0.0, 0.0], pitch))))
++    });
++    def!("Quaternion.Lerp", 3, |l, mc, a, p| {
++        let (x, y, t) = (l.read_q(&a[0]), l.read_q(&a[1]), as_f32(&a[2]));
++        Some(l.quat(mc, qnorm([x[0]+(y[0]-x[0])*t, x[1]+(y[1]-x[1])*t, x[2]+(y[2]-x[2])*t, x[3]+(y[3]-x[3])*t])))
++    });
++    def!("Quaternion.Slerp", 3, |l, mc, a, p| {
++        let (x, mut y, t) = (qnorm(l.read_q(&a[0])), qnorm(l.read_q(&a[1])), as_f32(&a[2]));
++        let mut d = x[0]*y[0]+x[1]*y[1]+x[2]*y[2]+x[3]*y[3];
++        if d < 0.0 { y = [-y[0], -y[1], -y[2], -y[3]]; d = -d; }
++        if d > 0.9995 {
++            return Some(l.quat(mc, qnorm([x[0]+(y[0]-x[0])*t, x[1]+(y[1]-x[1])*t, x[2]+(y[2]-x[2])*t, x[3]+(y[3]-x[3])*t])));
++        }
++        let th = d.acos();
++        let (s0, s1) = (((1.0 - t) * th).sin() / th.sin(), (t * th).sin() / th.sin());
++        Some(l.quat(mc, [x[0]*s0+y[0]*s1, x[1]*s0+y[1]*s1, x[2]*s0+y[2]*s1, x[3]*s0+y[3]*s1]))
++    });
++
++    // EulerAngles.
++    def!("EulerAngles.ToQuat", 1, |l, mc, a, p| { let e = l.read_e(&a[0]); Some(l.quat(mc, euler_to_q(e[0], e[1], e[2]))) });
++    def!("EulerAngles.AlmostEqual", 3, |l, mc, a, p| {
++        let (x, y, eps) = (l.read_e(&a[0]), l.read_e(&a[1]), as_f32(&a[2]));
++        Some(Value::Bool((0..3).all(|i| (x[i] - y[i]).abs() <= eps)))
++    });
++
++    // EngineTime: seconds, kept as a Double (the struct has no script fields).
++    let secs = |v: &Value<'_>| match &*v.unpinned() { Value::F64(f) => *f, _ => 0.0 };
++    meta.register_raw_native("EngineTime.ToFloat", raw(move |mc, st, _| Some(Value::F32(secs(&st.pop(mc).unwrap()) as f32))));
++    meta.register_raw_native("EngineTime.ToDouble", raw(move |mc, st, _| Some(Value::F64(secs(&st.pop(mc).unwrap())))));
++    meta.register_raw_native("EngineTime.FromFloat", raw(|mc, st, _| Some(Value::F64(f64::from(as_f32(&st.pop(mc).unwrap()))))));
++    meta.register_raw_native("EngineTime.IsValid", raw(|mc, st, _| { st.pop(mc); Some(Value::Bool(true)) }));
++    meta.register_raw_native("OperatorSubtract;EngineTimeEngineTime;EngineTime", raw(move |mc, st, _| { let a = args(st, mc, 2); Some(Value::F64(secs(&a[0]) - secs(&a[1]))) }));
++    meta.register_raw_native("OperatorAdd;EngineTimeFloat;EngineTime", raw(move |mc, st, _| { let a = args(st, mc, 2); Some(Value::F64(secs(&a[0]) + f64::from(as_f32(&a[1])))) }));
++    meta.register_raw_native("OperatorLess;EngineTimeEngineTime;Bool", raw(move |mc, st, _| { let a = args(st, mc, 2); Some(Value::Bool(secs(&a[0]) < secs(&a[1]))) }));
++    meta.register_raw_native("OperatorLessEqual;EngineTimeEngineTime;Bool", raw(move |mc, st, _| { let a = args(st, mc, 2); Some(Value::Bool(secs(&a[0]) <= secs(&a[1]))) }));
++    meta.register_raw_native("OperatorLess;EngineTimeFloat;Bool", raw(move |mc, st, _| { let a = args(st, mc, 2); Some(Value::Bool(secs(&a[0]) < f64::from(as_f32(&a[1])))) }));
++
++    // GameTime: seconds since day 0.
++    let gt = |l: &L, v: &Value<'_>| l.game_time.get(v, "seconds").map_or(0, |s| as_i32(&s));
++    def!("GameTime.MakeGameTime", 4, |l, mc, a, p| {
++        let s = as_i32(&a[0]) * 86400 + as_i32(&a[1]) * 3600 + as_i32(&a[2]) * 60 + as_i32(&a[3]);
++        Some(l.game_time.make(mc, vec![Value::I32(s)]))
++    });
++    def!("GameTime.GetSeconds", 1, |l, mc, a, p| Some(Value::I32(gt(&l, &a[0]))));
++    def!("GameTime.Seconds", 1, |l, mc, a, p| Some(Value::I32(gt(&l, &a[0]) % 60)));
++    def!("GameTime.Minutes", 1, |l, mc, a, p| Some(Value::I32(gt(&l, &a[0]) / 60 % 60)));
++    def!("GameTime.Hours", 1, |l, mc, a, p| Some(Value::I32(gt(&l, &a[0]) / 3600 % 24)));
++    def!("GameTime.Days", 1, |l, mc, a, p| Some(Value::I32(gt(&l, &a[0]) / 86400)));
++    def!("GameTime.IsAfter", 2, |l, mc, a, p| Some(Value::Bool(gt(&l, &a[0]) > gt(&l, &a[1]))));
++    def!("OperatorAdd;GameTimeGameTime;GameTime", 2, |l, mc, a, p| Some(l.game_time.make(mc, vec![Value::I32(gt(&l, &a[0]) + gt(&l, &a[1]))])));
++    def!("OperatorSubtract;GameTimeGameTime;GameTime", 2, |l, mc, a, p| Some(l.game_time.make(mc, vec![Value::I32(gt(&l, &a[0]) - gt(&l, &a[1]))])));
++    def!("OperatorAdd;GameTimeInt32;GameTime", 2, |l, mc, a, p| Some(l.game_time.make(mc, vec![Value::I32(gt(&l, &a[0]) + as_i32(&a[1]))])));
++    def!("OperatorLess;GameTimeGameTime;Bool", 2, |l, mc, a, p| Some(Value::Bool(gt(&l, &a[0]) < gt(&l, &a[1]))));
++    def!("OperatorLessEqual;GameTimeGameTime;Bool", 2, |l, mc, a, p| Some(Value::Bool(gt(&l, &a[0]) <= gt(&l, &a[1]))));
++
++    // ItemID: (id, rngSeed, uniqueCounter, flags).
++    let tdb_text = |v: &Value<'_>, pool: &ConstantPool| v.text(pool).unwrap_or_default();
++    def!("ItemID.GetTDBID", 1, |l, mc, a, p| l.item.get(&a[0], "id"));
++    def!("ItemID.FromTDBID", 1, |l, mc, a, p| Some(l.item.make(mc, vec![a[0].clone(), Value::U32(2), Value::U16(0), Value::U8(0)])));
++    def!("ItemID.CreateQuery", 1, |l, mc, a, p| Some(l.item.make(mc, vec![a[0].clone(), Value::U32(0), Value::U16(0), Value::U8(0)])));
++    def!("ItemID.None", 0, |l, mc, a, p| Some(l.item.make(mc, vec![crate::interop::TweakId(String::new()).into_vm(mc), Value::U32(0), Value::U16(0), Value::U8(0)])));
++    def!("ItemID.IsValid", 1, |l, mc, a, p| Some(Value::Bool(l.item.get(&a[0], "id").is_some_and(|id| !tdb_text(&id, p).is_empty()))));
++    def!("ItemID.IsQuery", 1, |l, mc, a, p| Some(Value::Bool(l.item.get(&a[0], "rngSeed").is_some_and(|s| as_u64(&s) == 0))));
++    def!("ItemID.IsOfTDBID", 2, |l, mc, a, p| Some(Value::Bool(l.item.get(&a[0], "id").is_some_and(|id| id.equals(&a[1], p)))));
++    def!("ItemID.GetRngSeed", 1, |l, mc, a, p| Some(Value::U32(l.item.get(&a[0], "rngSeed").map_or(0, |s| as_u64(&s) as u32))));
++    def!("ItemID.CreateFromSeedWithOffset", 3, |l, mc, a, p| {
++        let seed = (as_u64(&a[1]) as u32).wrapping_add(as_i32(&a[2]) as u32);
++        Some(l.item.make(mc, vec![a[0].clone(), Value::U32(seed), Value::U16(0), Value::U8(0)]))
++    });
++    def!("ItemID.GetCombinedHash", 1, |l, mc, a, p| {
++        let id = l.item.get(&a[0], "id").map_or(0, |id| tweak_number(&tdb_text(&id, p)));
++        let seed = l.item.get(&a[0], "rngSeed").map_or(0, |s| as_u64(&s));
++        Some(Value::U64(id ^ (seed << 40)))
++    });
++    def!("TDBID.ToNumber", 1, |l, mc, a, p| Some(Value::U64(tweak_number(&tdb_text(&a[0], p)))));
++
++    // WorldPosition (fixed point, 1/131072 m) and the transforms.
++    def!("WorldPosition.ToVector4", 1, |l, mc, a, p| Some(l.v4(mc, l.read_wpos(&a[0]), 1.0)));
++    def!("WorldPosition.GetX", 1, |l, mc, a, p| Some(Value::F32(l.read_wpos(&a[0])[0])));
++    def!("WorldPosition.GetY", 1, |l, mc, a, p| Some(Value::F32(l.read_wpos(&a[0])[1])));
++    def!("WorldPosition.GetZ", 1, |l, mc, a, p| Some(Value::F32(l.read_wpos(&a[0])[2])));
++    // Natives get their struct arguments in place: a setter changes the caller's.
++    def!("WorldPosition.SetVector4", 2, |l, mc, a, p| { copy_into(mc, &a[0], l.wpos(mc, l.xyz(&a[1]))); None });
++    def!("WorldPosition.SetXYZ", 4, |l, mc, a, p| { copy_into(mc, &a[0], l.wpos(mc, [as_f32(&a[1]), as_f32(&a[2]), as_f32(&a[3])])); None });
++    def!("WorldTransform.SetPosition", 2, |l, mc, a, p| { l.wxf.set(mc, &a[0], "Position", l.wpos(mc, l.xyz(&a[1]))); None });
++    def!("WorldTransform.SetWorldPosition", 2, |l, mc, a, p| { l.wxf.set(mc, &a[0], "Position", a[1].deep_copy(mc)); None });
++    def!("WorldTransform.SetOrientation", 2, |l, mc, a, p| { l.wxf.set(mc, &a[0], "Orientation", a[1].deep_copy(mc)); None });
++    def!("WorldTransform.SetOrientationEuler", 2, |l, mc, a, p| { let e = l.read_e(&a[1]); l.wxf.set(mc, &a[0], "Orientation", l.quat(mc, euler_to_q(e[0], e[1], e[2]))); None });
++    def!("WorldTransform.SetOrientationFromDir", 2, |l, mc, a, p| {
++        let f = normalize(l.xyz(&a[1]));
++        let q = qmul(axis_angle([0.0, 0.0, 1.0], (-f[0]).atan2(f[1])), axis_angle([1.0, 0.0, 0.0], f[2].clamp(-1.0, 1.0).asin()));
++        l.wxf.set(mc, &a[0], "Orientation", l.quat(mc, q));
++        None
++    });
++    def!("WorldTransform.SetIdentity", 1, |l, mc, a, p| {
++        l.wxf.set(mc, &a[0], "Position", l.wpos(mc, [0.0; 3]));
++        l.wxf.set(mc, &a[0], "Orientation", l.quat(mc, [0.0, 0.0, 0.0, 1.0]));
++        None
++    });
++    def!("WorldTransform.GetWorldPosition", 1, |l, mc, a, p| l.wxf.get(&a[0], "Position").map(|v| v.deep_copy(mc)));
++    def!("WorldTransform.GetOrientation", 1, |l, mc, a, p| l.wxf.get(&a[0], "Orientation").map(|v| v.deep_copy(mc)));
++    def!("Transform.GetPosition", 1, |l, mc, a, p| l.xf.get(&a[0], "position").map(|v| v.deep_copy(mc)));
++    def!("Transform.GetOrientation", 1, |l, mc, a, p| l.xf.get(&a[0], "orientation").map(|v| v.deep_copy(mc)));
++    def!("Transform.SetPosition", 2, |l, mc, a, p| { l.xf.set(mc, &a[0], "position", a[1].deep_copy(mc)); None });
++    def!("Transform.SetOrientation", 2, |l, mc, a, p| { l.xf.set(mc, &a[0], "orientation", a[1].deep_copy(mc)); None });
++    def!("Transform.TransformPoint", 2, |l, mc, a, p| {
++        let q = l.xf.get(&a[0], "orientation").map_or([0.0, 0.0, 0.0, 1.0], |q| l.read_q(&q));
++        let o = l.xf.get(&a[0], "position").map_or([0.0; 3], |v| l.xyz(&v));
++        let r = qrot(q, l.xyz(&a[1]));
++        Some(l.v4(mc, [r[0]+o[0], r[1]+o[1], r[2]+o[2]], 1.0))
++    });
++
++    // Angles, strings.
++    meta.register_native("Deg2Rad", |d: f32| crate::interop::Ret(d.to_radians()));
++    meta.register_native("Rad2Deg", |r: f32| crate::interop::Ret(r.to_degrees()));
++    meta.register_native("TanF", |x: f32| crate::interop::Ret(x.tan()));
++    meta.register_native("AsinF", |x: f32| crate::interop::Ret(x.asin()));
++    meta.register_native("ExpF", |x: f32| crate::interop::Ret(x.exp()));
++    meta.register_native("StrAfterFirst", |s: String, p: String| crate::interop::Ret(s.find(&p).map_or(String::new(), |i| s[i + p.len()..].to_owned())));
++    meta.register_native("StrAfterLast", |s: String, p: String| crate::interop::Ret(s.rfind(&p).map_or(String::new(), |i| s[i + p.len()..].to_owned())));
++    meta.register_native("StrBeforeFirst", |s: String, p: String| crate::interop::Ret(s.find(&p).map_or(String::new(), |i| s[..i].to_owned())));
++    meta.register_native("StrBeforeLast", |s: String, p: String| crate::interop::Ret(s.rfind(&p).map_or(String::new(), |i| s[..i].to_owned())));
++    meta.register_native("StrStrip", |s: String| crate::interop::Ret(s.trim().to_owned()));
++    meta.register_raw_native("StringToUint64", raw(|mc, st, pool| {
++        let a = args(st, mc, 2);
++        Some(Value::U64(a[0].text(pool).unwrap_or_default().trim().parse().unwrap_or_else(|_| as_u64(&a[1]))))
++    }));
++}
++
++/// Overwrites a struct's fields in place with another's.
++fn copy_into<'gc>(mc: &Mutation<'gc>, target: &Value<'gc>, src: Value<'gc>) {
++    if let (Value::BoxedStruct(t), Value::BoxedStruct(s)) = (&*target.unpinned(), &src) {
++        let fields: Vec<_> = s.borrow().iter::<Field>().map(|(i, v)| (i, v.clone())).collect();
++        let mut t = t.borrow_mut(mc);
++        for (i, v) in fields {
++            t.put(i, v);
++        }
++    }
++}
+diff --git a/vm/src/world.rs b/vm/src/world.rs
+new file mode 100644
+index 0000000..369e516
+--- /dev/null
++++ b/vm/src/world.rs
+@@ -0,0 +1,282 @@
++// A small fake world for tests: entities by EntityID (what FindEntityByID
++// finds), objects by name (the player, systems, TweakDB records), and the
++// game's natives that read them. The scene is built from script (the tests'
++// TandemVm* natives, registered by the runner on top of these), and the
++// classes behind it are script fakes: a native method called on a script
++// subclass runs the subclass's method of that name (lib.rs, InvokeStatic).
++//
++// Names the game's natives read:
++//   "player"                      PlayerSystem.GetLocalPlayer*GameObject (GetPlayer)
++//   "<getter>"                    GameInstance.<getter>(...) returning a ref,
++//                                 e.g. "GetDynamicEntitySystem"
++//   "system:<name>"               ScriptableSystemsContainer.Get(n"<name>")
++//   "record:<TweakDBID>"          TweakDBInterface.Get*Record(t"<TweakDBID>")
++use std::rc::Rc;
++
++use gc_arena::lock::RefLock;
++use gc_arena::{Collect, Gc, Mutation};
++use redscript::bundle::{ConstantPool, PoolIndex};
++use redscript::definition::{AnyDefinition, Class, Type};
++
++use crate::interop::{Name, VMFunction};
++use crate::metadata::Metadata;
++use crate::value::{Obj, Value};
++use crate::values::{args, as_f32, as_u64, Layout};
++use crate::VMRoot;
++
++#[derive(Default, Collect)]
++#[collect(no_drop)]
++pub struct World<'gc> {
++    pub entities: Vec<(u64, Obj<'gc>)>,
++    pub named: Vec<(String, Value<'gc>)>,
++}
++
++impl<'gc> World<'gc> {
++    pub fn get(&self, key: &str) -> Value<'gc> {
++        self.named
++            .iter()
++            .find(|(k, _)| k == key)
++            .map_or(Value::Obj(Obj::Null), |(_, v)| v.clone())
++    }
++
++    pub fn set(&mut self, key: &str, val: Value<'gc>) {
++        match self.named.iter_mut().find(|(k, _)| k == key) {
++            Some(slot) => slot.1 = val,
++            None => self.named.push((key.to_owned(), val)),
++        }
++    }
++
++    pub fn find(&self, hash: u64) -> Obj<'gc> {
++        self.entities
++            .iter()
++            .find(|(h, _)| *h == hash)
++            .map_or(Obj::Null, |(_, o)| o.clone())
++    }
++
++    pub fn place(&mut self, hash: u64, obj: Obj<'gc>) {
++        self.entities.retain(|(h, _)| *h != hash);
++        self.entities.push((hash, obj));
++    }
++
++    pub fn remove(&mut self, hash: u64) {
++        self.entities.retain(|(h, _)| *h != hash);
++    }
++}
++
++fn raw(f: impl for<'gc> Fn(&Mutation<'gc>, &VMRoot<'gc>, &ConstantPool) -> Option<Value<'gc>> + 'static) -> Rc<VMFunction> {
++    Rc::new(f)
++}
++
++/// The class name of an object, and whether it is or derives from `of`.
++pub fn class_name(pool: &ConstantPool, obj: &Obj<'_>) -> Option<String> {
++    let inst = obj.as_instance()?;
++    let tag: PoolIndex<Class> = inst.borrow().tag.to_pool();
++    pool.def_name(tag).ok().map(|n| n.to_string())
++}
++
++pub fn is_a(pool: &ConstantPool, obj: &Obj<'_>, of: &str) -> bool {
++    let Some(inst) = obj.as_instance() else { return false };
++    let mut current: PoolIndex<Class> = inst.borrow().tag.to_pool();
++    while !current.is_undefined() {
++        if pool.def_name(current).is_ok_and(|n| &*n == of) {
++            return true;
++        }
++        current = match pool.class(current) {
++            Ok(c) => c.base,
++            Err(_) => return false,
++        };
++    }
++    false
++}
++
++pub struct Layouts {
++    pub id: Layout,
++    pub v4: Layout,
++    pub q: Layout,
++    pub game: Layout,
++}
++
++impl Layouts {
++    pub fn new(meta: &Metadata<'_>) -> Self {
++        Self {
++            id: Layout::of(meta, "EntityID"),
++            v4: Layout::of(meta, "Vector4"),
++            q: Layout::of(meta, "Quaternion"),
++            game: Layout::of(meta, "GameInstance"),
++        }
++    }
++
++    pub fn id_hash(&self, val: &Value<'_>) -> u64 {
++        self.id.get(val, "hash").map_or(0, |v| as_u64(&v))
++    }
++
++    pub fn yaw_quat<'gc>(&self, mc: &Mutation<'gc>, deg: f32) -> Value<'gc> {
++        let h = deg.to_radians() / 2.0;
++        self.q.make(mc, vec![Value::F32(0.0), Value::F32(0.0), Value::F32(h.sin()), Value::F32(h.cos())])
++    }
++
++    fn quat(&self, val: &Value<'_>) -> [f32; 4] {
++        [self.q.f32(val, "i"), self.q.f32(val, "j"), self.q.f32(val, "k"), self.q.f32(val, "r")]
++    }
++
++    fn rotate<'gc>(&self, mc: &Mutation<'gc>, q: [f32; 4], v: [f32; 3]) -> Value<'gc> {
++        let (i, j, k, r) = (q[0], q[1], q[2], q[3]);
++        // v + 2 r (u x v) + 2 u x (u x v), u = (i, j, k)
++        let u = [i, j, k];
++        let c = |a: [f32; 3], b: [f32; 3]| [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
++        let t = c(u, v);
++        let t2 = c(u, t);
++        let out = [v[0] + 2.0 * (r * t[0] + t2[0]), v[1] + 2.0 * (r * t[1] + t2[1]), v[2] + 2.0 * (r * t[2] + t2[2])];
++        self.v4.make(mc, vec![Value::F32(out[0]), Value::F32(out[1]), Value::F32(out[2]), Value::F32(0.0)])
++    }
++}
++
++fn receiver_native<'gc>(st: &VMRoot<'gc>, key: &str) -> Option<Value<'gc>> {
++    st.this().as_instance().and_then(|i| i.borrow().native(key))
++}
++
++#[rustfmt::skip]
++pub fn register(meta: &mut Metadata<'_>) {
++    let l = Rc::new(Layouts::new(meta));
++
++    // An entity's own natives, from what the scene gave it.
++    let x = l.clone();
++    meta.register_raw_native("Entity.GetEntityID", raw(move |mc, st, _| {
++        Some(receiver_native(st, "id").unwrap_or_else(|| x.id.make(mc, vec![Value::U64(0)])))
++    }));
++    let x = l.clone();
++    meta.register_raw_native("Entity.GetWorldPosition", raw(move |mc, st, _| {
++        Some(receiver_native(st, "position").map_or_else(
++            || x.v4.make(mc, vec![Value::F32(0.0), Value::F32(0.0), Value::F32(0.0), Value::F32(1.0)]),
++            |v| v.deep_copy(mc),
++        ))
++    }));
++    let x = l.clone();
++    meta.register_raw_native("Entity.GetWorldOrientation", raw(move |mc, st, _| {
++        Some(receiver_native(st, "orientation").map_or_else(|| x.yaw_quat(mc, 0.0), |v| v.deep_copy(mc)))
++    }));
++    let x = l.clone();
++    meta.register_raw_native("Entity.GetWorldYaw", raw(move |_, st, _| {
++        let q = receiver_native(st, "orientation").map_or([0.0, 0.0, 0.0, 1.0], |v| x.quat(&v));
++        Some(Value::F32((2.0 * (q[3] * q[2] + q[0] * q[1])).atan2(1.0 - 2.0 * (q[1] * q[1] + q[2] * q[2])).to_degrees()))
++    }));
++    for (name, axis) in [("GetWorldForward", [0.0, 1.0, 0.0]), ("GetWorldRight", [1.0, 0.0, 0.0]), ("GetWorldUp", [0.0, 0.0, 1.0])] {
++        let x = l.clone();
++        meta.register_raw_native(&format!("Entity.{name}"), raw(move |mc, st, _| {
++            let q = receiver_native(st, "orientation").map_or([0.0, 0.0, 0.0, 1.0], |v| x.quat(&v));
++            Some(x.rotate(mc, q, axis))
++        }));
++    }
++    meta.register_raw_native("Entity.IsAttached", raw(|_, st, _| {
++        let this = st.this();
++        let placed = st.world().entities.iter().any(|(_, o)| match (o, &this) {
++            (Obj::Instance(a), Obj::Instance(b)) => Gc::ptr_eq(*a, *b),
++            _ => false,
++        });
++        Some(Value::Bool(placed))
++    }));
++    // Events queued on an entity are kept for the test to read (TandemVmQueued).
++    meta.register_raw_native("Entity.QueueEvent", raw(|mc, st, _| {
++        let evt = st.pop(mc).unwrap();
++        if let Some(inst) = st.this().as_instance() {
++            let mut inst = inst.borrow_mut(mc);
++            let queued = inst.native("queued");
++            match queued {
++                Some(Value::Array(arr)) => arr.borrow_mut(mc).push(evt),
++                _ => inst.set_native("queued", Value::Array(Gc::new(mc, RefLock::new(vec![evt])))),
++            }
++        }
++        None
++    }));
++
++    // The game: one GameInstance (an empty struct here), the player, systems.
++    for name in ["GameObject.GetGame", "ScriptableSystem.GetGameInstance", "GetGameInstance", "IScriptableSystem.GetGameInstance"] {
++        let x = l.clone();
++        let n = meta
++            .resolve_functions(name)
++            .first()
++            .and_then(|f| meta.pool().function(*f).ok())
++            .map_or(0, |f| f.parameters.len());
++        meta.register_raw_native(name, raw(move |mc, st, _| {
++            args(st, mc, n);
++            Some(x.game.make(mc, vec![]))
++        }));
++    }
++    // GetPlayer(game) asks the PlayerSystem (registered as "GetPlayerSystem").
++    for name in ["PlayerSystem.GetLocalPlayerMainGameObject", "PlayerSystem.GetLocalPlayerControlledGameObject"] {
++        meta.register_raw_native(name, raw(|_, st, _| Some(st.world().get("player"))));
++    }
++    meta.register_raw_native("GameInstance.FindEntityByID", raw({
++        let x = l.clone();
++        move |mc, st, _| {
++            let a = args(st, mc, 2);
++            Some(Value::Obj(st.world().find(x.id_hash(&a[1]))))
++        }
++    }));
++    meta.register_raw_native("GameInstance.IsValid", raw(|mc, st, _| {
++        st.pop(mc);
++        Some(Value::Bool(true))
++    }));
++    meta.register_raw_native("ScriptableSystemsContainer.Get", raw(|mc, st, pool| {
++        let name = st.pop(mc).unwrap().text(pool).unwrap_or_default();
++        Some(st.world().get(&format!("system:{name}")))
++    }));
++    meta.register_raw_native("IScriptable.GetClassName", raw(|mc, st, pool| {
++        Some(Name(class_name(pool, &st.this()).unwrap_or_default()).into_vm_value(mc))
++    }));
++    meta.register_raw_native("IScriptable.IsA", raw(|mc, st, pool| {
++        let name = st.pop(mc).unwrap().text(pool).unwrap_or_default();
++        Some(Value::Bool(is_a(pool, &st.this(), &name)))
++    }));
++    meta.register_raw_native("IScriptable.IsExactlyA", raw(|mc, st, pool| {
++        let name = st.pop(mc).unwrap().text(pool).unwrap_or_default();
++        Some(Value::Bool(class_name(pool, &st.this()).is_some_and(|n| n == name)))
++    }));
++
++    // Every GameInstance getter of an object, and every TweakDB record
++    // getter: what the scene registered under its name, else null.
++    let pool = meta.pool();
++    let mut getters: Vec<(String, usize, bool)> = vec![];
++    for (_, def) in pool.roots() {
++        let AnyDefinition::Class(class) = &def.value else { continue };
++        let Ok(class_name) = pool.names.get(def.name) else { continue };
++        let records = &*class_name == "TweakDBInterface";
++        if &*class_name != "GameInstance" && !records {
++            continue;
++        }
++        for f in &class.functions {
++            let Ok(fun) = pool.function(*f) else { continue };
++            let Ok(name) = pool.def_name(*f) else { continue };
++            let returns_ref = fun
++                .return_type
++                .and_then(|t| pool.type_(t).ok())
++                .is_some_and(|t| matches!(t, Type::Ref(_) | Type::WeakRef(_)));
++            let wanted = if records { name.ends_with("Record") && fun.parameters.len() == 1 } else { name.starts_with("Get") };
++            if fun.flags.is_native() && returns_ref && wanted {
++                getters.push((format!("{class_name}.{name}"), fun.parameters.len(), records));
++            }
++        }
++    }
++    for (full, n, records) in getters {
++        if !meta.resolve_functions(&full).iter().all(|f| meta.get_native(*f).is_none()) {
++            continue;
++        }
++        let short = full.split_once('.').map(|(_, s)| s.to_owned()).unwrap_or_default();
++        meta.register_raw_native(&full, raw(move |mc, st, pool| {
++            let a = args(st, mc, n);
++            let key = if records { format!("record:{}", a[0].text(pool).unwrap_or_default()) } else { short.clone() };
++            Some(st.world().get(&key))
++        }));
++    }
++    let _ = as_f32;
++}
++
++trait IntoValue {
++    fn into_vm_value<'gc>(self, mc: &Mutation<'gc>) -> Value<'gc>;
++}
++
++impl IntoValue for Name {
++    fn into_vm_value<'gc>(self, mc: &Mutation<'gc>) -> Value<'gc> {
++        crate::interop::IntoVM::into_vm(self, mc)
++    }
++}
