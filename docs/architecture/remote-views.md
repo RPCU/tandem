@@ -155,5 +155,5 @@ maxRange`), whether `focusMode` slows time through a camera, the
   device that we know of (every camera, turret and sniper nest found is a
   placed one, `Devices.reds` follows only those), so the path is tested in
   core only. In game: no scenario until a spawner is found.
-- No fixture is known for a sniper nest (Dogtown) or a sentry yet
-  (`NEST_AT`, `TURRET_AT`).
+- A sniper nest (Dogtown) and a sentry: `NEST_AT`, `TURRET_AT`, else
+  found in game (`at_device`, testing.md "Spots found in game").

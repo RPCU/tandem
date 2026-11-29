@@ -2,15 +2,15 @@
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
 # Where: TURRET_AT (a fixture or "X Y Z": a sentry, a security turret that
-# is not the police's, within 60 m; none is known yet, testing.md
-# "Fixtures": `fixture check` lists the nearest).
+# is not the police's, within 60 m), else found (find_spot).
 # To look at (the pair of screenshots): ours from the turret, the partner's
 # copy pointing where ours looks; "NAME is controlling this turret" on the
 # partner's screen.
 ensure host
-[ -n "${TURRET_AT:-}" ] || fail "TURRET_AT names no spot near a sentry (none is known: testing.md, Fixtures)"
+# TURRET_AT, else a sentry found within 60 m of a fixture or an activity
+# pin (find_spot; kept in the spots file for the next run).
+at_device TURRET_AT sentry 0 60
 cmd god on
-at "$TURRET_AT"
 partner_join
 pcmd god on
 cmd device near sentry

@@ -5,10 +5,45 @@
 # follower shows them the light's own way). `compare street`: each light
 # both games know (tools/world-compare.py), its colour on each.
 # Where: LIGHTS_AT (a fixture or "X Y Z" within 60 m of a crossing's
-# lights; default drake-ave, a street, unverified).
+# lights), else the spot found last (the spots file), else the first
+# fixture where a light of ours changes within 45 s (drake-ave had none,
+# 2026-11-29).
 # To look at: the same light red, then green, on both screens.
 ensure host
-at "${LIGHTS_AT:-drake-ave}"
+lights_here() {
+  local start=$SECONDS line
+  while ((SECONDS - start < 45)); do
+    mark
+    cmd lights
+    line=$(await 'lights: [0-9]+ of ours known' 5) || true
+    if grep -qE 'within 60 m: [0-9]+ [0-9]+ m ' <<<"$line"; then return 0; fi
+    sleep 5
+  done
+  return 1
+}
+places=()
+[ -z "${LIGHTS_AT:-}" ] || places+=("$LIGHTS_AT")
+saved=$(awk '$1 == "lights" { print $2, $3, $4 }' "$cache/spots.txt" 2>/dev/null | tail -1)
+[ -z "$saved" ] || places+=("$saved")
+while read -r place; do places+=("$place"); done < <(fixtures)
+found=''
+for place in "${places[@]}"; do
+  note "lights: trying $place"
+  at "$place" try || continue
+  if lights_here; then
+    found=$place
+    break
+  fi
+done
+[ -n "$found" ] || fail "no light of ours changed within 60 m of LIGHTS_AT, the last spot found or any fixture"
+if [ "$found" != "${LIGHTS_AT:-}" ]; then
+  mkdir -p "$cache"
+  read -r lx ly lz _ < <(spot "$found" 2>/dev/null || echo "$found")
+  {
+    grep -v '^lights ' "$cache/spots.txt" 2>/dev/null || true
+    echo "lights $lx $ly $lz"
+  } >"$cache/spots.txt.new" && mv "$cache/spots.txt.new" "$cache/spots.txt"
+fi
 partner_join
 cmd where
 expect 'where: [-0-9.]+ ' 5

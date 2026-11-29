@@ -2,14 +2,15 @@
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
 # Where: NEST_AT (a fixture or "X Y Z": a sniper nest within 60 m, Phantom
-# Liberty's Dogtown; none is known yet, testing.md "Fixtures": `fixture
-# check` lists the devices near a spot).
+# Liberty's Dogtown), else found (find_spot).
 # To look at (the pair of screenshots): ours through the nest's scope, the
 # partner's copy pointing where ours looks, its shots' tracers from it.
 ensure host
-[ -n "${NEST_AT:-}" ] || fail "NEST_AT names no spot near a sniper nest (none is known: testing.md, Fixtures)"
+# NEST_AT, else a nest found within 60 m of a fixture (the Dogtown ones:
+# `fixture travel` names its fast-travel points) or an activity pin
+# (find_spot; kept in the spots file for the next run).
+at_device NEST_AT nest 0 60
 cmd god on
-at "$NEST_AT"
 partner_join
 pcmd god on
 cmd device near nest

@@ -173,7 +173,9 @@ fixture, then the `SPOT_TRIES` (16) activity pins nearest our V that
 `cmd fixture pins [N]` lists (`Fixtures.reds`: the NCPD scanner's hustles,
 gang watches, outposts, stashes, through `MappinSystem.GetAllMappins`:
 gang ground, where barrels, traps and sentries stand; `fixture: pin
-VARIANT at D m (X Y Z)` each, then `fixture: pins done`). At each place
+VARIANT at D m (X Y Z)` each, then `fixture: pins done`; `cmd fixture
+travel` lists every fast-travel point, `fixture: travel NAME (DISTRICT,
+RECORD) at (X Y Z)`: Dogtown's for its sniper nests). At each place
 (`at SPOT try`: one V does not reach is skipped) the nearest such device
 within MIN to MAX m is the spot; one farther within 200 m, V goes
 (MIN+MAX)/2 m from it (`device goto KIND M`) and asks again. None anywhere

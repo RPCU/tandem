@@ -2,7 +2,7 @@
 # shellcheck shell=bash disable=SC2317,SC2154,SC2034
 # needs two games
 # BOSS_RECORD: another Character record (or kind:boss|chimera|cerberus,
-# name:PART, as `boss spawn` takes it); default name:kurt.
+# name:PART, as `boss spawn` takes it); default Character.q304_kurt_miniboss (name:kurt's pick, by its id).
 # To look at: his knife and pistol looks on both screens, the boss bar on both.
 BOSS_AI_EVENT=KnifeOn
-boss_fight "${BOSS_RECORD:-name:kurt}" boss-kurt
+boss_fight "${BOSS_RECORD:-Character.q304_kurt_miniboss}" boss-kurt
