@@ -27,7 +27,9 @@ expect_partner 'activities: time skip [0-9]+ of player 1 accepted' 5
 expect 'activities: time skip [0-9]+ of player 1 ended: applied' 15
 expect 'activities: our clock moved by 10800 s' 5
 expect_partner 'activities: time skip [0-9]+ of player 1 ended: applied' 15
-pause 15
+# Our game thread waits out its skip's loading screen (13 s, 2026-11-29)
+# before its next World says the new weather; the partner blends to it.
+pause 30
 compare world
 shotpair pair-world-skip
 reject 'watchdog: game thread silent'
