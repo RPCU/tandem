@@ -909,15 +909,15 @@ TEST_CASE("device hacks: what is left to play, and whether our copy plays it") {
   CHECK(devices::ReplayOf(false, 0.f) == devices::Replay::NotHere);
 }
 
-TEST_CASE("device hacks: a hack that just ended on our copy still glitches while the word does") {
+TEST_CASE("device hacks: a hack that ended on our copy still glitches while the word does") {
   constexpr auto G = proto::kDeviceGlitching;
   constexpr std::uint16_t kOpen = proto::kDeviceOpen;
   // Ended a moment ago, the word glitching (or no word yet): glitching.
   CHECK(devices::SeenFlags(kOpen, true, kOpen | G, 0.5f) == (kOpen | G));
-  CHECK(devices::SeenFlags(0, false, 0, 1.9f) == G);
+  CHECK(devices::SeenFlags(0, false, 0, 29.f) == G);
   // The word says it is over, or the grace is over, or no hack ended: as it is.
   CHECK(devices::SeenFlags(kOpen, true, kOpen, 0.5f) == kOpen);
-  CHECK(devices::SeenFlags(0, true, G, devices::kGlitchGraceS) == 0);
+  CHECK(devices::SeenFlags(0, true, G, devices::kGlitchHoldS) == 0);
   CHECK(devices::SeenFlags(0, true, G, -1.f) == 0);
   // Glitching already: as it is.
   CHECK(devices::SeenFlags(G, true, 0, 0.5f) == G);

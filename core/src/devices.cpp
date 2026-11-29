@@ -395,7 +395,7 @@ Replay ReplayOf(bool loaded, float playingLeftS) {
 }
 
 std::uint16_t SeenFlags(std::uint16_t flags, bool known, std::uint16_t wanted, float endedAgoS) {
-  const bool justEnded = endedAgoS >= 0.f && endedAgoS < kGlitchGraceS;
+  const bool justEnded = endedAgoS >= 0.f && endedAgoS < kGlitchHoldS;
   if (justEnded && (flags & proto::kDeviceGlitching) == 0 &&
       (!known || (wanted & proto::kDeviceGlitching) != 0))
     return static_cast<std::uint16_t>(flags | proto::kDeviceGlitching);
