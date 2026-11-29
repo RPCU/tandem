@@ -203,15 +203,17 @@ std::uint32_t Record::Digest(const std::function<bool(proto::NpcId)> &shown) con
   for (const auto marker : m_openWorld.markers)
     hash.Add(std::uint64_t{marker});
   // The host's world: a change lost would keep a guest's gates and story
-  // people as they were for good.
-  hash.Add(std::uint64_t{m_hostWorld.facts.size()} |
-           std::uint64_t{m_hostWorld.entries.size()} << 16 | std::uint64_t{1} << 43 |
-           std::uint64_t{m_hostWorldSaid} << 44)
-      .Add(std::uint64_t{m_hostWorld.catalogue});
-  for (const auto &fact : m_hostWorld.facts)
-    hash.Add(std::uint64_t{fact.index} << 32 | static_cast<std::uint32_t>(fact.value));
-  for (const auto &entry : m_hostWorld.entries)
-    hash.Add(std::uint64_t{entry.index} << 8 | entry.phase);
+  // people as they were for good. Hashed only once said (a session without
+  // it digests as before: the golden traces).
+  if (m_hostWorldSaid) {
+    hash.Add(std::uint64_t{m_hostWorld.facts.size()} |
+             std::uint64_t{m_hostWorld.entries.size()} << 16 | std::uint64_t{1} << 43)
+        .Add(std::uint64_t{m_hostWorld.catalogue});
+    for (const auto &fact : m_hostWorld.facts)
+      hash.Add(std::uint64_t{fact.index} << 32 | static_cast<std::uint32_t>(fact.value));
+    for (const auto &entry : m_hostWorld.entries)
+      hash.Add(std::uint64_t{entry.index} << 8 | entry.phase);
+  }
   return hash.Value();
 }
 
