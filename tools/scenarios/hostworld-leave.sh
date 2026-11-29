@@ -8,7 +8,8 @@
 # save is counted as written. In the session our V upgrades a weapon it
 # owned before, gets a handgun upgraded twice with a scope installed and
 # equipped in its second weapon slot, learns a crafting spec, earns
-# XP (level, street cred, a skill), eddies, a perk and an attribute
+# XP (up to three of level, street cred and the skills, those not at their
+# top), eddies, a perk and an attribute
 # (VRecordTest.reds): back home each reads as the session left it (the
 # record's items, exactly). Unattended: every check is read from the log.
 ensure join host_world=on
@@ -35,10 +36,16 @@ expect_value "$now_lock" = "$wlock"
 expect_value "$now_dogtown" = "$wdogtown"
 expect_value "$now_act2" = "$wact2"
 # The session's gains: XP, a perk, an attribute, eddies, an upgrade, a modded and equipped new gun, a spec.
-query xp_before vitem xp
+# The kinds our V can still gain XP in (the test save's V may be at the
+# level cap).
+query kinds vitem kinds
+expect_value "$kinds" '~' '^[A-Za-z]+( [A-Za-z]+){0,2}$'
+# shellcheck disable=SC2086 # (kinds: words)
+query xp_before vitem xp $kinds
 query dev_before vitem dev
 query money_before money
-query earned vitem earn 20000
+# shellcheck disable=SC2086 # (kinds: words)
+query earned vitem earn 20000 $kinds
 query bought vitem buy
 expect_value "$bought" '~' '^[0-9]+$'
 query cash vitem cash 777
@@ -51,14 +58,13 @@ pause 8
 query old_in vitem state "$old_num" "$old_seed"
 query new_in vitem state "$new_num" "$new_seed"
 query spec_in vitem spec "$spec_num"
-query xp_in vitem xp
+# shellcheck disable=SC2086 # (kinds: words)
+query xp_in vitem xp $kinds
 query dev_in vitem dev
 query money_in money
-read -r lvl_before sc_before cool_before <<<"$xp_before"
-read -r lvl_in sc_in cool_in <<<"$xp_in"
-expect_changed "$lvl_before" "$lvl_in" up
-expect_changed "$sc_before" "$sc_in" up
-expect_changed "$cool_before" "$cool_in" up
+read -r -a xps_before <<<"$xp_before"
+read -r -a xps_in <<<"$xp_in"
+for i in "${!xps_before[@]}"; do expect_changed "${xps_before[$i]}" "${xps_in[$i]:-}" up; done
 expect_changed "$money_before" "$money_in" +777
 expect_value "$dev_in" != "$dev_before"
 expect_value "$new_in" '~' 'upgraded 2\.00 .* parts [^ ]+=[^ ]+ .*slot [0-9]+:1$'
@@ -78,7 +84,8 @@ expect 'home: our V.s co-op gains are given and saved' 60
 query old_back vitem state "$old_num" "$old_seed"
 query new_back vitem state "$new_num" "$new_seed"
 query spec_back vitem spec "$spec_num"
-query xp_back vitem xp
+# shellcheck disable=SC2086 # (kinds: words)
+query xp_back vitem xp $kinds
 query dev_back vitem dev
 query money_back money
 expect_value "$xp_back" = "$xp_in"

@@ -17,8 +17,14 @@
 //                             SLOT=PART ... slot AREA:INDEX" (2 decimals;
 //                             parts none, slot none); none: not held
 //   test query vitem spec NUMBER   known or unknown
-//   test query vitem xp       our V's total XP: "LEVEL STREETCRED COOL"
-//   test query vitem earn N   N XP of each earned (AddExperience): queued
+//   test query vitem kinds    up to three proficiencies our V can still
+//                             gain XP in (not at their top level), of
+//                             Level, StreetCred and the five skills, by
+//                             name: "StreetCred CoolSkill ..."; none: all top
+//   test query vitem xp [KIND...]   our V's total XP of each (default
+//                             "Level StreetCred CoolSkill")
+//   test query vitem earn N [KIND...]   N XP of each earned (AddExperience):
+//                             queued
 //   test query vitem buy      a perk and an attribute point given and
 //                             spent (BuyNewPerk on the first open perk,
 //                             BuyAttribute Strength): the perk's number
@@ -47,11 +53,17 @@ public abstract class TandemVRecordTest {
         value = TandemVRecordTest.State(game, player, words[2], words[3]);
       } else if Equals(verb, "spec") && count >= 3 {
         value = TandemVRecordTest.Spec(game, words[2]);
+      } else if Equals(verb, "kinds") {
+        value = TandemVRecordTest.Kinds(player);
       } else if Equals(verb, "xp") {
         let dev = PlayerDevelopmentSystem.GetInstance(player);
-        value = s"\(dev.GetTotalProfExperience(player, gamedataProficiencyType.Level)) \(dev.GetTotalProfExperience(player, gamedataProficiencyType.StreetCred)) \(dev.GetTotalProfExperience(player, gamedataProficiencyType.CoolSkill))";
+        let kinds = TandemVRecordTest.KindsNamed(words, 2);
+        value = "";
+        for kind in kinds {
+          value += s"\(StrLen(value) > 0 ? " " : "")\(dev.GetTotalProfExperience(player, kind))";
+        }
       } else if Equals(verb, "earn") && count >= 3 {
-        value = TandemVRecordTest.Earn(game, player, StringToInt(words[2]));
+        value = TandemVRecordTest.Earn(game, player, StringToInt(words[2]), TandemVRecordTest.KindsNamed(words, 3));
       } else if Equals(verb, "buy") {
         value = TandemVRecordTest.Buy(game, player);
       } else if Equals(verb, "dev") {
@@ -65,11 +77,55 @@ public abstract class TandemVRecordTest {
     return true;
   }
 
-  // N XP of the level, street cred and the Cool skill, the game's own way
-  // (the development system's requests).
-  private static func Earn(game: GameInstance, player: ref<PlayerPuppet>, amount: Int32) -> String {
+  // The proficiencies a V gains XP in, in the order `vitem kinds` picks them.
+  private static func Candidates() -> array<gamedataProficiencyType> {
+    return [gamedataProficiencyType.Level, gamedataProficiencyType.StreetCred, gamedataProficiencyType.StrengthSkill, gamedataProficiencyType.ReflexesSkill, gamedataProficiencyType.TechnicalAbilitySkill, gamedataProficiencyType.IntelligenceSkill, gamedataProficiencyType.CoolSkill];
+  }
+
+  private static func NameOf(kind: gamedataProficiencyType) -> String {
+    return EnumValueToString("gamedataProficiencyType", Cast<Int64>(EnumInt(kind)));
+  }
+
+  // Up to three our V is not at the top of (the test save's V may be at the
+  // level cap, 2026-11-29: its Level XP never rose).
+  private static func Kinds(player: ref<PlayerPuppet>) -> String {
+    let dev = PlayerDevelopmentSystem.GetInstance(player);
+    let candidates = TandemVRecordTest.Candidates();
+    let out = "";
+    let picked = 0;
+    for kind in candidates {
+      if picked < 3 && !dev.IsProficiencyMaxLvl(player, kind) {
+        out += s"\(picked > 0 ? " " : "")\(TandemVRecordTest.NameOf(kind))";
+        picked += 1;
+      }
+    }
+    return picked > 0 ? out : "none";
+  }
+
+  // The kinds named from words[from] on (none named: Level, StreetCred and
+  // the Cool skill).
+  private static func KindsNamed(words: array<String>, from: Int32) -> array<gamedataProficiencyType> {
+    let out: array<gamedataProficiencyType>;
+    let candidates = TandemVRecordTest.Candidates();
+    let i = from;
+    while i < ArraySize(words) {
+      for kind in candidates {
+        if Equals(TandemVRecordTest.NameOf(kind), words[i]) {
+          ArrayPush(out, kind);
+        }
+      }
+      i += 1;
+    }
+    if ArraySize(out) == 0 {
+      out = [gamedataProficiencyType.Level, gamedataProficiencyType.StreetCred, gamedataProficiencyType.CoolSkill];
+    }
+    return out;
+  }
+
+  // N XP of each kind, the game's own way (the development system's
+  // requests).
+  private static func Earn(game: GameInstance, player: ref<PlayerPuppet>, amount: Int32, kinds: array<gamedataProficiencyType>) -> String {
     let dev = GameInstance.GetScriptableSystemsContainer(game).Get(n"PlayerDevelopmentSystem");
-    let kinds = [gamedataProficiencyType.Level, gamedataProficiencyType.StreetCred, gamedataProficiencyType.CoolSkill];
     for kind in kinds {
       let earn = new AddExperience();
       earn.Set(player, amount, kind, false);
