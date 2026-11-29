@@ -14,7 +14,7 @@ query slowed dilation
 expect_value "$slowed" = yes
 expect 'time: our abilities 4 \(world speed 0.5' 5
 # The guest's side: a bubble of that speed around our V (abilities 0x4).
-expect_peer 'player 1: time abilities 0x4 \(world speed 0.5\)' 10
+expect_peer 'player 1: time abilities 0x4 \(world speed 0\.50?\)' 10
 expect 'time: test dilation over' 10
 query after dilation
 expect_value "$after" = no
