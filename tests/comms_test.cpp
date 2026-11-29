@@ -239,6 +239,24 @@ TEST_CASE("the team target: one per player, cleared by choosing it again, apart 
   CHECK(board.Expire(t + 60 * kSecond).size() == 1);
 }
 
+TEST_CASE("links: a consent goes with the player who left (ids are reused)") {
+  using proto::LinkMode;
+  // link = ask: we asked player 2, who left; the next player 2 is not asked.
+  const auto asked = comms::WithConsent({.player = 1, .mode = LinkMode::Listed}, 2, true);
+  const auto ask = comms::Forgotten(asked, 2);
+  CHECK_FALSE(comms::Consents(&ask, 2));
+  // link = auto: we left player 3 out; the next player 3 is let in.
+  const auto without3 = comms::WithConsent({.player = 1, .mode = LinkMode::Everyone}, 3, false);
+  const auto everyone = comms::Forgotten(without3, 3);
+  CHECK(comms::Consents(&everyone, 3));
+  CHECK(everyone.players.empty());
+  // Nobody else's consent changes.
+  const auto both = comms::WithConsent(asked, 4, true);
+  const auto kept = comms::Forgotten(both, 2);
+  CHECK(comms::Consents(&kept, 4));
+  CHECK(comms::Forgotten(kept, 2) == kept);
+}
+
 TEST_CASE("links: consent both ways, auto and ask, broken by either side") {
   using proto::LinkMode;
   const proto::Link everyone{.player = 1, .mode = LinkMode::Everyone};

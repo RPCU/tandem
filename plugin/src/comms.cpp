@@ -196,6 +196,13 @@ std::vector<CommsEvent> Comms::Update(std::uint64_t nowUs) {
       Queue(m_hacks.Forget(inbound.player));
       if (m_waypointsShown.erase(inbound.player) > 0)
         m_events.push_back({.kind = CommsEvent::Kind::Waypoint, .player = inbound.player});
+      // Our consent goes with them: their id is the next joiner's.
+      if (auto own = comms::Forgotten(m_own, inbound.player); own != m_own) {
+        m_own = std::move(own);
+        if (m_you != proto::kNoPlayer)
+          m_outbound.push_back(m_own);
+        Queue(m_links.SetOwn(m_own));
+      }
       break;
     case CommsInbound::Kind::Ended: {
       Queue(m_board.Clear());
