@@ -26,8 +26,8 @@ marked `# regression`.
 
 **Counts** (2026-11-29): 299 features, 279 covered, 20 uncovered (each
 blocked, the row says by what); 190 whose every scenario passed in game,
-219 with at least one, 215 with one in the regression set. 317 scenarios,
-229 passed in game, 225 in the regression set.
+219 with at least one, 214 with one in the regression set. 317 scenarios,
+229 passed in game, 224 in the regression set.
 
 ## The regression set
 
@@ -36,7 +36,8 @@ blocked, the row says by what); 190 whose every scenario passed in game,
   `# regression: passed in game DATE (SOURCE)`. Add that line and its
   row's Regression once a scenario passes in game. Left out: every
   scenario that failed or never ran, `regions-overlap` and `names-prompt`
-  (checks added after their pass), `soak-guest` (a 10 min soak) and
+  (checks added after their pass), `settings-page` (a row added
+  2026-11-29, after its pass), `soak-guest` (a 10 min soak) and
   `fixtures-survey` (a survey of the fixtures, no feature's guard).
 - **Running it**: `task sweep -- regression` (`tools/sweep.sh regression`):
   the mock and solo ones on `TANDEM_INSTANCE` (instance `a` by default),
@@ -53,7 +54,7 @@ blocked, the row says by what); 190 whose every scenario passed in game,
   last pass has today's fingerprint; `--no-skip` runs it anyway. A DLL
   deployed as is (`TANDEM_PREBUILT=1`) is taken to be this tree's.
 - **Its length**: about 4.3 h from cold. The 2026-11-22 sweep timed 193 of
-  its mock ones at 171 min; 19 more are untimed (about 20 min), the 13
+  its mock ones at 171 min; 18 more are untimed (about 20 min), the 13
   pairs too (about 3 min each), and each of the 19 game starts takes about
   90 s. After a change to some scenarios' files only, only those run.
 
@@ -92,7 +93,7 @@ V's plus 5, the plain mean with the gap off).
 | Session and the co-op menu | Join, then create a new V (guest), its prologue | [coop-menu](coop-menu.md) | `coop-new-guest` | mock | not run | – |
 | Session and the co-op menu | The arrival: beside the host at its first welcome, behind the loading screen | [travel](travel.md) | `coop-arrive`, `coop-arrive-load` | mock | pass 11-22 | `coop-arrive`, `coop-arrive-load` |
 | Session and the co-op menu | Settings keys: changed at once, saved to tandem.ini | [coop-menu](coop-menu.md) | `settings` | solo | pass 11-22 | `settings` |
-| Session and the co-op menu | The settings page on screen; the host's rules reach the guests at once | [coop-menu](coop-menu.md) | `settings-page` | mock | pass 11-28 #157 | `settings-page` |
+| Session and the co-op menu | The settings page on screen; the host's rules reach the guests at once | [coop-menu](coop-menu.md) | `settings-page` | mock | pass 11-28 #157 | – |
 | Session and the co-op menu | Release: startup check, the install compared at a join, PL required, a bug report | [release](release.md) | `release` | mock | pass 11-22 | `release` |
 | Session and the co-op menu | A Hello of another protocol refused in words | [release](release.md) | uncovered | – | blocked: no game of another protocol to join (unit tests: `PeekHelloVersion`) | – |
 | Session and the co-op menu | News as the game's side notification, questions as the warning line | [strings](strings.md) | `notices-news` | mock | pass 11-27 #137 | `notices-news` |
