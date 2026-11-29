@@ -470,7 +470,9 @@ game's log:
 
 - `threads: hook NAME ran beside the script tick (thread A, the tick on B)`:
   a warning, once per hook and launch, written from that thread at once.
-  `tools/game.sh launches`, `threads` and every scenario fail on it.
+  `tools/game.sh launches`, `threads` and every scenario fail on it (a
+  scenario reads its log from its first mark, before the test reset,
+  whatever marks it sets after).
 - `threads: N hooks beside the script tick: A×12, B×3` (calls so far): every
   60 s when one ran since the last, at a session's end and on
   `tools/game.sh threads` (`cmd threads`, then the newest log's `threads:`
