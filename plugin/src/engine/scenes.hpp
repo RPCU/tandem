@@ -15,8 +15,10 @@ namespace tandem::plugin::engine {
 enum class SceneClass : std::int32_t {
   None = 0,      // no scene node seen lately, or its resource is not loaded
   Important = 1, // main and side quest scenes: everyone may watch
-  Minor = 2,     // chats, open-world and minor one-to-one scenes
-  Romance = 3,   // a one-to-one scene with a romance partner
+  Minor = 2,     // chats, open-world and minor one-to-one scenes: listened in
+                 // by the players near (scene-replay.md §14)
+  Romance = 3,   // a one-to-one scene with a romance partner (or a joytoy): private
+  Marked = 4,    // listed private in tandem.ini (private_scenes): private
 };
 
 struct ScenePrivacy {
@@ -32,6 +34,9 @@ void ObserveSceneNode(void *node);
 // Game thread: the scene whose node ran within the last `maxAgeMs`.
 SceneClass ClassifyRecentScene(std::uint32_t maxAgeMs, std::string &why);
 std::uint64_t RecentScenePath();
+// Game thread (tests): a scene started outside its quest (scene_test's
+// story scene play) is classified as if its node ran, until it is over (0).
+void NoteTestScene(std::uint64_t path);
 // Any thread: the same, only if its node ran within the last `maxAgeMs` (0:
 // none plays). The engine wakes a scene's node again and again while it plays.
 std::uint64_t ScenePlaying(std::uint32_t maxAgeMs);

@@ -174,6 +174,13 @@ enum Kind : std::int32_t {
   kInteractAnswer = 61,
   kScenePlace = 62,
   kScenePlaceGone = 63,
+  kListenBegin = 70,
+  kListenChange = 71,
+  kListenEnd = 72,
+  kListenActor = 73,
+  kListenActorGone = 74,
+  kListenVoice = 75,
+  kListenVoiceStop = 76,
 };
 
 // What our V earned in co-op (tandem/carryover.hpp): loaded from the save's
@@ -237,6 +244,51 @@ void Flatten(const scene::Cue &cue, Red::DynArray<TandemStoryEvent> &out) {
   }
 }
 
+// Listen in (scene-replay.md §14): another player's conversation, as
+// StoryNatives.reds lists it (`player`: its owner).
+void Flatten(const listen::Cue &cue, Red::DynArray<TandemStoryEvent> &out) {
+  using K = scene::Cue::Kind;
+  const auto &c = cue.cue;
+  switch (c.kind) {
+  case K::Begin:
+  case K::Change:
+  case K::End:
+    out.EmplaceBack(TandemStoryEvent{.kind = c.kind == K::Begin    ? kListenBegin
+                                             : c.kind == K::Change ? kListenChange
+                                                                   : kListenEnd,
+                                     .player = cue.owner,
+                                     .hash = c.state.play,
+                                     .flags = c.state.flags,
+                                     .line = c.state.scene,
+                                     .duration = c.seconds});
+    return;
+  case K::Actor:
+  case K::ActorGone:
+    out.EmplaceBack(TandemStoryEvent{.kind = c.kind == K::Actor ? kListenActor : kListenActorGone,
+                                     .player = cue.owner,
+                                     .flags = c.actor.flags,
+                                     .npc = c.actor.npc});
+    return;
+  case K::Voice:
+  case K::VoiceStop:
+    out.EmplaceBack(TandemStoryEvent{.kind = c.kind == K::Voice ? kListenVoice : kListenVoiceStop,
+                                     .player = cue.owner,
+                                     .hash = c.line.play,
+                                     .state = cue.type,
+                                     // 8: the owner's own V speaks.
+                                     .flags = c.line.speakerPlayer != proto::kNoPlayer ? 8 : 0,
+                                     .index = static_cast<std::int32_t>(c.line.duration * 1000.f),
+                                     .line = c.line.line,
+                                     .duration = c.seconds,
+                                     .npc = c.line.speaker,
+                                     .name = Red::CString(cue.speakerName.c_str()),
+                                     .text = Red::CString(cue.text.c_str())});
+    return;
+  default:
+    return;
+  }
+}
+
 bool IsScene(const proto::Message &message) {
   return std::holds_alternative<proto::SceneState>(message) ||
          std::holds_alternative<proto::SceneCast>(message) ||
@@ -256,6 +308,9 @@ void Flatten(const StoryInbound &in, Red::DynArray<TandemStoryEvent> &out) {
     // every proxy its own again), then the session's end.
     for (const auto &cue : Story::Get().Replay().Reset())
       Flatten(cue, out);
+    for (const auto &cue : Story::Get().Listen().Reset())
+      Flatten(cue, out);
+    Story::Get().ListenStage() = {};
     Runtime::Get().ForgetActorPoses();
     Story::Get().ClearCamera();
     out.EmplaceBack(TandemStoryEvent{.kind = kEnded});
@@ -264,12 +319,25 @@ void Flatten(const StoryInbound &in, Red::DynArray<TandemStoryEvent> &out) {
     out.EmplaceBack(TandemStoryEvent{.kind = kJoined, .player = in.player});
     return;
   case K::Left:
+    // Its conversation, if we listened in, is over here first.
+    for (const auto &cue : Story::Get().Listen().Leave(in.player))
+      Flatten(cue, out);
     out.EmplaceBack(TandemStoryEvent{.kind = kLeft, .player = in.player});
     return;
   case K::Message:
     break;
   }
   const auto &m = in.message;
+  if (const auto *listened = std::get_if<proto::ListenScene>(&m)) {
+    for (const auto &cue : Story::Get().Listen().Note(*listened, Runtime::Get().HostNowUs()))
+      Flatten(cue, out);
+    return;
+  }
+  if (const auto *listened = std::get_if<proto::ListenLine>(&m)) {
+    for (const auto &cue : Story::Get().Listen().Note(*listened, Runtime::Get().HostNowUs()))
+      Flatten(cue, out);
+    return;
+  }
   if (IsScene(m)) {
     // Scene replay off: the host's scenes are not played here.
     if (!Runtime::Get().config.sceneReplay)
@@ -1403,6 +1471,91 @@ struct TandemStory : Red::IScriptable {
     return story.Stage().On() ? static_cast<std::int32_t>(story.Stage().Play()) : 0;
   }
 
+  // ---- listen in (scene-replay.md §14), any game ----
+
+  // What the scene that holds our V is to the others (listen::ShareOf: 0
+  // open, 1 listened in, 2 private), `before` as last answered.
+  static std::int32_t ListenShare(bool forced, std::int32_t tier, std::int32_t kind,
+                                  std::int32_t before) {
+    auto share =
+        listen::ShareOf(forced, tier, kind, static_cast<listen::Share>(std::clamp(before, 0, 2)));
+    // scene_replay = off: nobody listens in (a minor scene is nobody's to tell).
+    if (share == listen::Share::Listen && !Runtime::Get().config.sceneReplay)
+      share = listen::Share::Open;
+    return static_cast<std::int32_t>(share);
+  }
+  // A line `metres` from its speaker: 1 its voice is heard, 2 its subtitle
+  // shown (listen::Hears).
+  static std::int32_t ListenHears(float metres) {
+    const auto heard = listen::Hears(metres);
+    return (heard.voice ? 1 : 0) | (heard.subtitle ? 2 : 0);
+  }
+  // One actor of our conversation, for the next ListenSample (flags proto::kActor*).
+  static void ListenActor(std::uint32_t npc, float x, float y, float z, std::int32_t flags) {
+    auto &actors = Story::Get().ListenActors();
+    if (actors.size() < proto::kMaxSceneActors)
+      actors.push_back({npc, {x, y, z}, Byte(flags)});
+  }
+  // A few times a second: our V is in a conversation the others listen in
+  // to (`on`), held by its choice hub, at x y z. Answers its play (0: none).
+  static std::int32_t ListenSample(bool on, bool held, float x, float y, float z) {
+    auto &story = Story::Get();
+    listen::Sample sample{
+        .held = held, .own = {x, y, z}, .actors = std::move(story.ListenActors())};
+    story.ListenActors().clear();
+    if (on && Runtime::Get().config.sceneReplay) {
+      sample.scene = engine::ScenePlaying(3000);
+      if (sample.scene == 0)
+        sample.scene = scene::kUnnamedScene;
+    }
+    const auto before = story.ListenStage().On() ? story.ListenStage().Play() : 0u;
+    for (auto &scene : story.ListenStage().Update(sample, Runtime::Get().HostNowUs())) {
+      if (scene.scene == 0)
+        log::Info("listen: our conversation (play {}) is over for the players near", scene.play);
+      else if (scene.play != before)
+        log::Info("listen: our conversation {:#x} plays for the players near (play {}, {} "
+                  "actor(s))",
+                  scene.scene, scene.play, scene.actors.size());
+      story.Send(std::move(scene));
+    }
+    return story.ListenStage().On() ? static_cast<std::int32_t>(story.ListenStage().Play()) : 0;
+  }
+  // A line shows on our game while our conversation is on: for the players
+  // near (its speaker an actor of it, or our V). True when it was said.
+  static bool ListenLine(std::uint64_t line, std::uint32_t speakerNpc, std::uint32_t speakerPlayer,
+                         float duration, std::int32_t type, const Red::CString &name,
+                         const Red::CString &text) {
+    auto spoken =
+        Story::Get().ListenStage().Line(line, speakerNpc, speakerPlayer, duration, Byte(type),
+                                        name.c_str(), text.c_str(), Runtime::Get().HostNowUs());
+    if (spoken)
+      Story::Get().Send(*spoken);
+    return spoken.has_value();
+  }
+  static bool ListenHide(std::uint64_t line) {
+    auto cut = Story::Get().ListenStage().Hide(line, Runtime::Get().HostNowUs());
+    if (cut)
+      Story::Get().Send(*cut);
+    return cut.has_value();
+  }
+  // Our conversation is on (lines of it go to the players near).
+  static bool ListenOwns() { return Story::Get().ListenStage().On(); }
+  // `npc` is of our conversation (its body is read for the players near).
+  static bool ListenCasts(std::uint32_t npc) { return Story::Get().ListenStage().Casts(npc); }
+  // (tests) What we say and hear, and what the pose stream writes.
+  static Red::CString ListenReport() {
+    const auto &stage = Story::Get().ListenStage();
+    const auto &board = Story::Get().Listen();
+    return Red::CString(std::format("listen: our play {} ({}, {} actor(s)); hearing {} "
+                                    "conversation(s), {} line(s) spoken; {}",
+                                    stage.Play(), stage.On() ? "on" : "off",
+                                    stage.State().actors.size(), board.Scenes(), board.Speaking(),
+                                    engine::PoseActorsReport())
+                            .c_str());
+  }
+  // (tests) A scene started by story scene play is over for the classifier.
+  static void SceneTestOver() { engine::NoteTestScene(0); }
+
   // Host: a voiced line begins on our game (flags proto::kVoice*), or its
   // subtitle went. True when the guests were told.
   static bool SceneVoice(std::uint64_t line, std::uint32_t speakerNpc, std::uint32_t speakerPlayer,
@@ -1854,6 +2007,16 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(PathOf);
   RTTI_METHOD(SceneHolds);
   RTTI_METHOD(SceneSample);
+  RTTI_METHOD(ListenShare);
+  RTTI_METHOD(ListenHears);
+  RTTI_METHOD(ListenActor);
+  RTTI_METHOD(ListenSample);
+  RTTI_METHOD(ListenLine);
+  RTTI_METHOD(ListenHide);
+  RTTI_METHOD(ListenOwns);
+  RTTI_METHOD(ListenCasts);
+  RTTI_METHOD(ListenReport);
+  RTTI_METHOD(SceneTestOver);
   RTTI_METHOD(SceneVoice);
   RTTI_METHOD(SceneVoiceHide);
   RTTI_METHOD(SpectateOn);

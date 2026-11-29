@@ -240,7 +240,7 @@ struct Config {
   std::uint32_t sceneKbps{0};
   // A V's line on a guest: 0 the game picks, 1 locVoiceTagGender, 2 swapped.
   std::uint8_t sceneVoiceGender{1};
-  std::vector<std::string> privateActors{"judy", "panam", "river", "kerry", "meredith"};
+  std::vector<std::string> privateActors{"judy", "panam", "river", "kerry", "meredith", "joytoy"};
   std::vector<std::string> privateScenes, publicScenes;
   // How the host's own time dilations are played (Time.reds): its world in
   // bubbles only (false), or the whole single-player slow motion with what

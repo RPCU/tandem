@@ -45,6 +45,7 @@ namespace tandem::plugin::engine {
 namespace {
 std::atomic<std::uint64_t> g_lastPath{0};
 std::atomic<std::uint64_t> g_lastUs{0};
+std::atomic<std::uint64_t> g_testPath{0}; // a scene the tests started (NoteTestScene)
 std::atomic<RED4ext::CClass *> g_nodeClass{nullptr};
 std::atomic_bool g_layoutChecked{false}, g_layoutOk{false};
 // By RTTI: questSceneNodeDefinition.sceneFile, scnSceneResource
@@ -227,6 +228,10 @@ SceneClass Classify(const SceneFacts &facts, std::string &why) {
   case T::cityOpenWorld:
   case T::chatsOpenWorld:
   case T::otherOpenWorld:
+    // Listened in by the players near; a romance partner (or a joytoy)
+    // alone with V stays private wherever the scene files it.
+    if (!partner.empty() && npcs <= 2)
+      return SceneClass::Romance;
     return SceneClass::Minor;
   case T::sideQuests:
   case T::minorQuests:
@@ -269,24 +274,32 @@ void ObserveSceneNode(void *node) {
 
 std::uint64_t RecentScenePath() { return g_lastPath.load(); }
 
+void NoteTestScene(std::uint64_t path) { g_testPath.store(path); }
+
+namespace {
+// The scene whose node ran within `maxAgeMs`; else one the tests started.
+std::uint64_t Recent(std::uint32_t maxAgeMs) {
+  const auto path = g_lastPath.load();
+  const auto at = g_lastUs.load();
+  if (path == 0 || net::NowUs() - at > static_cast<std::uint64_t>(maxAgeMs) * 1000)
+    return g_testPath.load();
+  return path;
+}
+} // namespace
+
 std::uint64_t ScenePlaying(std::uint32_t maxAgeMs) {
   // The layout check also arms the observer (it needs the node class).
   if (!LayoutOk())
     return 0;
-  const auto path = g_lastPath.load();
-  const auto at = g_lastUs.load();
-  if (path == 0 || net::NowUs() - at > static_cast<std::uint64_t>(maxAgeMs) * 1000)
-    return 0;
-  return path;
+  return Recent(maxAgeMs);
 }
 
 SceneClass ClassifyRecentScene(std::uint32_t maxAgeMs, std::string &why) {
   // The layout check also arms the observer (it needs the node class).
   if (!LayoutOk())
     return SceneClass::None;
-  const auto path = g_lastPath.load();
-  const auto at = g_lastUs.load();
-  if (path == 0 || net::NowUs() - at > static_cast<std::uint64_t>(maxAgeMs) * 1000)
+  const auto path = Recent(maxAgeMs);
+  if (path == 0)
     return SceneClass::None;
   if (std::ranges::find(g_public, path) != g_public.end()) {
     why = "listed public";
@@ -294,7 +307,7 @@ SceneClass ClassifyRecentScene(std::uint32_t maxAgeMs, std::string &why) {
   }
   if (std::ranges::find(g_private, path) != g_private.end()) {
     why = "listed private";
-    return SceneClass::Minor;
+    return SceneClass::Marked;
   }
   if (const auto it = g_cache.find(path); it != g_cache.end()) {
     why = "known";
@@ -318,7 +331,7 @@ SceneClass ClassifyRecentScene(std::uint32_t maxAgeMs, std::string &why) {
     why = "unreadable";
   g_cache[path] = result;
   const char *kind = result == SceneClass::Romance ? "private (romance)"
-                     : result == SceneClass::Minor ? "private (minor)"
+                     : result == SceneClass::Minor ? "listened in (minor)"
                                                    : "important";
   log::Info("scenes: {:#x} is {} ({})", path, kind, why);
   if (Observer::On()) {

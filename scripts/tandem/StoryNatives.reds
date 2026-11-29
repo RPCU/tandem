@@ -83,6 +83,13 @@ public native struct TandemStoryEvent {
   // npc or player: who holds it, flags: 2 in its left hand), 58 the prop is
   // gone (hash); 62 a prop nobody holds is set down, or moved (hash: its
   // number; where: TandemStory.ScenePlaceOf), 63 it is gone (hash);
+  // listen in (any game; docs/architecture/scene-replay.md §14), player:
+  // the conversation's owner: 70 its conversation begins (line: the scene,
+  // hash: its play, flags: 2 held 8 staged), 71 it changed, 72 it is over;
+  // 73 an NPC of it (npc, flags: 4 its body is streamed), 74 no longer;
+  // 75 a line (line, npc: its speaker, flags 8: the owner's V speaks,
+  // state: its scnDialogLineType, duration: seconds into it, index: its
+  // length in ms, name, text: its subtitle), 76 it stops (line, npc);
   // quest interactions (docs/architecture/story.md, "Quest interactions"):
   // 60 (host) a guest's question (player, hash: its number, entity: the
   // object (placed: the same id in every game), choice, detail, layer, flags: 1 its checks passed
@@ -273,6 +280,21 @@ public native class TandemStory extends IScriptable {
   public static native func SceneSample(playing: Bool, isPrivate: Bool, tier: Int32, rate: Float, held: Bool, x: Float, y: Float, z: Float, yaw: Float) -> Int32;
   public static native func SceneVoice(line: Uint64, speakerNpc: Uint32, speakerPlayer: Uint32, duration: Float, flags: Int32) -> Bool;
   public static native func SceneVoiceHide(line: Uint64) -> Bool;
+  // Listen in (docs/architecture/scene-replay.md §14), any game: what our
+  // V's scene is to the others (0 open, 1 listened in, 2 private), what a
+  // listener does with a line so far from its speaker (1 voice, 2 subtitle),
+  // our conversation's actors and sample (its play, 0: none), its lines.
+  public static native func ListenShare(forced: Bool, tier: Int32, kind: Int32, before: Int32) -> Int32;
+  public static native func ListenHears(metres: Float) -> Int32;
+  public static native func ListenActor(npc: Uint32, x: Float, y: Float, z: Float, flags: Int32) -> Void;
+  public static native func ListenSample(on: Bool, held: Bool, x: Float, y: Float, z: Float) -> Int32;
+  public static native func ListenLine(line: Uint64, speakerNpc: Uint32, speakerPlayer: Uint32, duration: Float, type: Int32, name: String, text: String) -> Bool;
+  public static native func ListenHide(line: Uint64) -> Bool;
+  public static native func ListenOwns() -> Bool;
+  public static native func ListenCasts(npc: Uint32) -> Bool;
+  public static native func ListenReport() -> String;
+  // (tests) The scene story scene play started is over for the classifier.
+  public static native func SceneTestOver() -> Void;
   public static native func ScenePlaying() -> Uint64;
   public static native func SceneAnchor() -> Vector4;
   public static native func SceneYaw() -> Float;

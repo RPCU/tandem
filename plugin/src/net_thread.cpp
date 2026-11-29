@@ -945,6 +945,11 @@ struct NetThread::Impl {
               } else if constexpr (std::is_same_v<E, events::SessionLost>) {
                 log::Info("session lost: no V is up (loss {})", e.over.round);
                 runtime.NoteSessionLost();
+              } else if constexpr (std::is_same_v<E, events::Listened>) {
+                // Another player's conversation we listen in on: the story
+                // script's (its bodies come as HostActorPose).
+                Story::Get().PushInbound(
+                    {.kind = StoryInbound::Kind::Message, .message = e.message});
               } else if constexpr (std::is_same_v<E, events::Story>) {
                 // The host's camera is a stream: straight to its track, not
                 // through the script's queue.
@@ -1503,8 +1508,14 @@ struct NetThread::Impl {
       }
       for (const auto &noise : runtime.TakeLocalNoises())
         endpoint->SendNoise(noise);
-      for (auto &[message, to] : Story::Get().TakeOutbound())
-        endpoint->SendStory(std::move(message), to);
+      for (auto &[message, to] : Story::Get().TakeOutbound()) {
+        // Listen in (scene-replay.md §14): our conversation, not the story's.
+        if (std::holds_alternative<proto::ListenScene>(message) ||
+            std::holds_alternative<proto::ListenLine>(message))
+          endpoint->SendListen(std::move(message));
+        else
+          endpoint->SendStory(std::move(message), to);
+      }
       for (auto &message : Comms::Get().TakeOutbound()) {
         if (auto *mark = std::get_if<proto::Mark>(&message))
           endpoint->SendMark(*mark);

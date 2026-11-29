@@ -24,6 +24,7 @@
 
 #include "../log.hpp"
 #include "access.hpp"
+#include "scenes.hpp"
 #include "scenetest.hpp"
 
 #include <RED4ext/CName.hpp>
@@ -402,6 +403,9 @@ std::string ScenePlay(const std::string &path, const std::string &entry, bool ag
   g_last = id;
   g_lastResource = resource;
   g_lastOwner = owner;
+  // Classified as a quest's scene is (engine/scenes.cpp), though no node of
+  // it runs: scene privacy and listening in see it.
+  NoteTestScene(resource);
   const bool prepared = CallRequest(system, &id, 1);
   const bool started = prepared && CallRequest(system, &id, 2);
   return std::format("scene play: playing {} as {}{}{}", path, IdText(id),
@@ -418,6 +422,7 @@ std::string SceneStop() {
   void *system = SceneSystem(why);
   if (!system)
     return std::format("scene play: stop refused: {}", why);
+  NoteTestScene(0);
   if (!CallRequest(system, &g_last, 6))
     return "scene play: the end request faulted";
   return std::format("scene play: end asked for {}", IdText(g_last));
