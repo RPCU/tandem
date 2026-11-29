@@ -184,7 +184,9 @@ of the boss's own machinery from that word.
 
 - **Degradation** `boss state` (fallback, per boss): a proxy whose weak
   spots are not its owner's count, or an owner's effect record our game
-  lacks: it shows its own for what differs.
+  lacks: it shows its own for what differs; an owner's boss wearing more
+  than a `BossState` carries (24 effects, 16 weak spots): its proxies miss
+  the rest.
 - **Tests**: `tests/bosses_test.cpp` (the rules), `tests/protocol_test.cpp`, `tests/referee_test.cpp` (the
   referee's rules for `BossState`: an NPC shown, values in range, never
   ours back), `tests/endpoint_test.cpp` (once per change, the late joiner,
