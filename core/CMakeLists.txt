@@ -34,6 +34,7 @@ add_library(tandem_core STATIC
   src/campaigns.cpp
   src/bosses.cpp
   src/npcs.cpp
+  src/revive.cpp
   src/timebubble.cpp
   src/shaping.cpp
   src/traffic.cpp
