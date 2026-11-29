@@ -42,6 +42,7 @@ enum class Kind : std::uint8_t {
   Leave = 5,  // Leave(reason)
   Invoke = 6, // the game's call that says no message of its own (PinNpc...)
   Idle = 7,   // an Update that heard, sent and reported nothing (its timers ran)
+  Clock = 8,  // the clock readings since the call before it (`readings`)
 };
 
 struct Header {
@@ -141,6 +142,7 @@ public:
 
 private:
   void Head();
+  void FlushCallReadings();
   void Put(const Entry &entry, std::vector<std::byte> &into);
   void Commit(std::vector<std::byte> &bytes);
   void Flush();
@@ -150,7 +152,9 @@ private:
   Header m_header;
   std::ofstream m_out;
   std::vector<std::byte> m_memory, m_update, m_pending;
-  std::vector<std::uint64_t> m_readings; // the endpoint's clock readings this Update
+  std::vector<std::uint64_t> m_readings;     // the endpoint's clock readings this Update
+  std::vector<std::uint64_t> m_callReadings; // since the last call (Clock entries)
+  bool m_callSink{};
   bool m_inUpdate{}, m_updateBusy{}, m_updateHead{}, m_failed{}, m_full{};
   std::uint64_t m_updateBeginUs{}, m_updatePolledUs{}, m_updateTimersUs{};
   std::uint64_t m_updateUs{}, m_lastUs{}, m_lastFlushUs{}, m_bytes{}, m_entries{};
@@ -238,6 +242,7 @@ private:
   std::unique_ptr<Clock> m_clock;
   const std::vector<std::uint64_t> *m_readings{}; // this Update's, handed out in order
   std::size_t m_readAt{};
+  std::vector<std::uint64_t> m_callClock; // a call step's: its Clock entries' and the next ones'
   std::size_t m_next{};
   std::unique_ptr<Capture> m_capture;
   std::unique_ptr<Endpoint> m_endpoint;

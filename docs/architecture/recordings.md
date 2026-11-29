@@ -217,7 +217,10 @@ trace-replay FILE…`, exit 1 when not clean): every trace of a session
   what a recorded session does: intended, the trace is recorded again (in
   game for a real one); else a bug.
 - **Not yet run in game** (2026-11-29): 12 simulated pairs of every
-  persona pairing, 20 s at pace 4 each, replayed clean.
+  persona pairing, 20 s at pace 4 each: 11 replayed clean, one a traffic
+  hand-over an Update late (2 ms) at 16 s: a reading still unaccounted for.
+  A call's readings are kept too (`Clock` entries, handed out across a call
+  inside it).
 
 ## The recorder: play recorded as it happens
 

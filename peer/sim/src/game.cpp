@@ -152,11 +152,11 @@ bool Game::Connect(std::string &error) {
   if (!m_options.traceFile.empty()) {
     auto path = m_options.traceFile;
     if (m_sessions > 1)
-      path.replace_filename(std::format("{}-{}{}", path.stem().string(), m_sessions,
-                                        path.extension().string()));
+      path.replace_filename(
+          std::format("{}-{}{}", path.stem().string(), m_sessions, path.extension().string()));
     m_trace = std::make_unique<trace::Recorder>(
-        *m_endpoint, trace::Recorder::Options{.path = path,
-                                              .note = m_options.host ? "sim host" : "sim guest"});
+        *m_endpoint,
+        trace::Recorder::Options{.path = path, .note = m_options.host ? "sim host" : "sim guest"});
   }
   m_scene = {};
   m_applied = {};
@@ -1369,8 +1369,8 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
                        .pace = options.pace,
                        .playDir = options.playDir,
                        .storyFile = options.storyFile,
-                       .traceDir = traceDir.empty() ? traceDir
-                                                    : traceDir / std::format("seed-{}", seed)};
+                       .traceDir =
+                           traceDir.empty() ? traceDir : traceDir / std::format("seed-{}", seed)};
       if (!quiet)
         pair.log = [](const std::string &line) { Log("{}", line); };
       Coverage run;

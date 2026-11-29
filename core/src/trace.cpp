@@ -214,6 +214,9 @@ void EntryBytes(const Entry &e, std::uint64_t lastUs, std::vector<std::byte> &ou
     PutVar(out, e.timersUs && e.timersUs <= e.atUs ? e.atUs - e.timersUs : 0);
     PutReadings(out, e);
     break;
+  case Kind::Clock:
+    PutReadings(out, e);
+    break;
   case Kind::Leave:
     PutStr(out, e.text);
     break;
@@ -423,7 +426,7 @@ std::optional<Trace> Decode(std::span<const std::byte> bytes, std::string &error
   while (r.More()) {
     Entry e;
     const auto kind = r.Le(1);
-    if (kind > static_cast<std::uint64_t>(Kind::Idle)) {
+    if (kind > static_cast<std::uint64_t>(Kind::Clock)) {
       trace.truncated = true;
       break;
     }
@@ -471,6 +474,10 @@ std::optional<Trace> Decode(std::span<const std::byte> bytes, std::string &error
       ReadReadings(r, e);
       break;
     }
+    case Kind::Clock:
+      e.readingsFromUs = e.atUs;
+      ReadReadings(r, e);
+      break;
     case Kind::Leave:
       e.text = r.Str();
       break;
@@ -547,6 +554,7 @@ Recorder::~Recorder() { Detach(); }
 void Recorder::Detach() {
   if (!m_endpoint)
     return;
+  FlushCallReadings();
   m_endpoint->SetTracer(nullptr);
   m_endpoint = nullptr;
   Flush();
@@ -587,7 +595,25 @@ void Recorder::Flush() {
   m_pending.clear();
 }
 
+// The readings since the last call of the game's, as a Clock entry before
+// the next step (a call inside another is the outer one's: the replay
+// hands them out in order across both).
+void Recorder::FlushCallReadings() {
+  if (!m_callSink)
+    return;
+  m_callSink = false;
+  net::SetThreadReadings(nullptr);
+  if (m_callReadings.empty() || m_failed || m_full)
+    return;
+  const auto at = std::max(m_lastUs, m_callReadings.front());
+  std::vector<std::byte> bytes;
+  Put({.kind = Kind::Clock, .atUs = at, .readings = m_callReadings, .readingsFromUs = at}, bytes);
+  Commit(bytes);
+  m_callReadings.clear();
+}
+
 void Recorder::UpdateBegin(std::uint64_t nowUs) {
+  FlushCallReadings();
   if (m_failed || m_full)
     return;
   m_inUpdate = true;
@@ -624,6 +650,7 @@ void Recorder::Timers(std::uint64_t nowUs) {
 void Recorder::Invoke(std::string_view method, std::vector<Endpoint::Tracer::Arg> args) {
   if (m_inUpdate || m_failed || m_full)
     return;
+  FlushCallReadings();
   std::vector<std::byte> bytes;
   Put({.kind = Kind::Invoke,
        .atUs = net::PeekNowUs(),
@@ -631,6 +658,8 @@ void Recorder::Invoke(std::string_view method, std::vector<Endpoint::Tracer::Arg
        .args = std::move(args)},
       bytes);
   Commit(bytes);
+  m_callSink = true;
+  net::SetThreadReadings(&m_callReadings);
 }
 
 void Recorder::Net(const net::Event &event) {
@@ -688,9 +717,12 @@ void Recorder::Call(const proto::Message &message) {
   // A call inside an Update is the endpoint's own doing: its replay does it.
   if (m_inUpdate || m_failed || m_full)
     return;
+  FlushCallReadings();
   std::vector<std::byte> bytes;
   Put({.kind = Kind::Call, .atUs = net::PeekNowUs(), .bytes = proto::Encode(message)}, bytes);
   Commit(bytes);
+  m_callSink = true;
+  net::SetThreadReadings(&m_callReadings);
 }
 
 void Recorder::Out(proto::PlayerId to, const proto::Message &message) {
@@ -821,6 +853,11 @@ bool ApplyCall(Endpoint &endpoint, const proto::Message &message, proto::PlayerI
     return true;
   if (proto::IsTrade(message)) {
     endpoint.SendTrade(message);
+    return true;
+  }
+  if (std::holds_alternative<proto::ListenScene>(message) ||
+      std::holds_alternative<proto::ListenLine>(message)) {
+    endpoint.SendListen(message);
     return true;
   }
   if (proto::IsStory(message)) {
@@ -1122,6 +1159,16 @@ bool Replayer::Step() {
     take();
     m_stepRecorded = outs;
     m_stepOutAt = 0;
+    // Its readings, and on (a call inside it): up to the next Update.
+    m_callClock.clear();
+    for (std::size_t j = m_next;
+         j < entries.size() && entries[j].kind != Kind::Update && entries[j].kind != Kind::Idle;
+         ++j)
+      if (entries[j].kind == Kind::Clock)
+        m_callClock.insert(m_callClock.end(), entries[j].readings.begin(),
+                           entries[j].readings.end());
+    m_readings = &m_callClock;
+    m_readAt = 0;
     std::string step;
     bool applied = true;
     if (head.kind == Kind::Leave) {
@@ -1148,17 +1195,21 @@ bool Replayer::Step() {
     // this one's.
     for (std::size_t k = applied && head.kind != Kind::Leave ? 1 : 0; k < m_capture->m_calls.size();
          ++k) {
-      if (m_next >= entries.size())
+      std::size_t at = m_next;
+      while (at < entries.size() && entries[at].kind == Kind::Clock)
+        ++at;
+      if (at >= entries.size())
         break;
-      const auto &next = entries[m_next];
+      const auto &next = entries[at];
       const auto key = next.kind == Kind::Call     ? Capture::CallKey(next.bytes)
                        : next.kind == Kind::Invoke ? Capture::InvokeKey(next.text, next.args)
                                                    : std::string();
       if (key != m_capture->m_calls[k])
         continue;
-      ++m_next;
+      m_next = at + 1;
       take();
     }
+    m_readings = nullptr;
     if (applied)
       Compare(step, outs, {});
   }
