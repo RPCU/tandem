@@ -4142,7 +4142,7 @@ index 28913f4..1c1702e 100644
  }
 diff --git a/vm/src/things.rs b/vm/src/things.rs
 new file mode 100644
-index 0000000..a71effd
+index 0000000..a204e37
 --- /dev/null
 +++ b/vm/src/things.rs
 @@ -0,0 +1,550 @@
@@ -4401,7 +4401,7 @@ index 0000000..a71effd
 +    let filters: Vec<(String, usize, Option<crate::metadata::TypeId>)> = meta
 +        .global_natives()
 +        .into_iter()
-+        .filter(|n| n.starts_with("TSF_") || n.starts_with("TSQ_"))
++        .filter(|n| n.starts_with("TSF_") || n.starts_with("TSQ_") || n == "CreatePersistentID")
 +        .filter_map(|n| {
 +            let f = *meta.resolve_functions(&n).first()?;
 +            let fun = meta.pool().function(f).ok()?;
@@ -4481,7 +4481,7 @@ index 0000000..a71effd
 +    // Systems whose questions find nothing in a scene (no targets, no
 +    // navigation, no UI): every native of theirs not answered above takes
 +    // its arguments and answers its type's default.
-+    for class in ["TargetingSystem", "AINavigationSystem", "UISystem", "SenseManager", "VisionModeSystem", "IMountingFacility"] {
++    for class in ["TargetingSystem", "AINavigationSystem", "UISystem", "SenseManager", "VisionModeSystem", "IMountingFacility", "GamePersistencySystem", "PersistencySystem"] {
 +        neutral_class(meta, class);
 +    }
 +
@@ -5469,10 +5469,10 @@ index 0000000..d2e3047
 +}
 diff --git a/vm/src/world.rs b/vm/src/world.rs
 new file mode 100644
-index 0000000..5898c7c
+index 0000000..d3e87f3
 --- /dev/null
 +++ b/vm/src/world.rs
-@@ -0,0 +1,568 @@
+@@ -0,0 +1,574 @@
 +// A small fake world for tests: entities by EntityID (what FindEntityByID
 +// finds), objects by name (the player, systems, TweakDB records), and the
 +// game's natives that read them. The scene is built from script (the tests'
@@ -5854,6 +5854,12 @@ index 0000000..5898c7c
 +            None
 +        }));
 +    }
++    meta.register_raw_native("StatPoolsSystem.RequestSettingStatPoolMinValue", raw(move |mc, st, _| {
++        let a = args(st, mc, 3);
++        let key = pool_key(&a[0], &a[1], "pool");
++        st.world_mut(mc).set(&key, Value::F32(0.0));
++        None
++    }));
 +    meta.register_raw_native("StatsSystem.GetStatValue", raw(move |mc, st, _| {
 +        let a = args(st, mc, 2);
 +        let v = st.world().get(&pool_key(&a[0], &a[1], "stat"));

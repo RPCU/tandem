@@ -348,6 +348,25 @@ public class VmCar extends VehicleObject {
   public func IsPlayerVehicle() -> Bool {
     return this.vmPlayers;
   }
+
+  public let vmSiren: Bool;
+
+  public func ToggleSiren(toggle: Bool) -> Void {
+    this.vmSiren = toggle;
+  }
+
+  // No vehicle record, persistent state nor accessories here.
+  public func GetRecord() -> wref<Vehicle_Record> {
+    return null;
+  }
+
+  public func GetVehiclePS() -> ref<VehicleComponentPS> {
+    return null;
+  }
+
+  public func GetAccessoryController() -> ref<vehicleController> {
+    return null;
+  }
 }
 
 // The game's static natives the fakes above answer.
