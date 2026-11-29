@@ -83,7 +83,7 @@ public class TandemCar {
   public let goneSince: Float;
   // (a proxy) how many times its body was spawned again in a row.
   public let goneTries: Int32;
-  // (a proxy) how its body is moved (TandemSystem.MoveBody).
+  // (a proxy) how its body is moved (TandemVehicleMoves.MoveBody).
   public let move: ref<TandemMoved>;
   // (ours) stopped for a partner's V on foot in its lane; since when the
   // lane is clear again (0: it is not).
@@ -1007,7 +1007,7 @@ public class TandemTraffic {
     if remote {
       let system = TandemSystem.Of(this.m_game);
       if IsDefined(system) {
-        system.ReleaseBody(body.GetEntityID());
+        system.Moves().ReleaseBody(body.GetEntityID());
       }
       body.PhysicsWakeUp();
     } else if !inherited {
@@ -1066,7 +1066,7 @@ public class TandemTraffic {
         if IsDefined(body) && body.IsVehicleRemoteControlled() {
           if !car.remote {
             car.remote = true;
-            system.ReleaseBody(body.GetEntityID());
+            system.Moves().ReleaseBody(body.GetEntityID());
             body.PhysicsWakeUp();
             TandemNative.Log(s"street: our V drives vehicle \(car.id) remotely: no longer moved to its owner's states");
           }
@@ -1094,7 +1094,7 @@ public class TandemTraffic {
           }
           let at = TandemStreet.Position(car.id);
           // By the engine's kinematic move, a teleport for a jump; a car at
-          // rest where its owner says is left alone (TandemSystem.MoveBody).
+          // rest where its owner says is left alone (TandemVehicleMoves.MoveBody).
           if at.W != 0.0 {
             car.x = at.X;
             car.y = at.Y;
@@ -1103,9 +1103,9 @@ public class TandemTraffic {
             if !IsDefined(car.move) {
               car.move = new TandemMoved();
             }
-            system.MoveBody(car.move, body, at, TandemStreet.Orientation(car.id));
+            system.Moves().MoveBody(car.move, body, at, TandemStreet.Orientation(car.id));
           } else {
-            system.SettleBody(car.move, body);
+            system.Moves().SettleBody(car.move, body);
           }
         }
       }
@@ -2166,10 +2166,10 @@ public final func TandemYield(stop: Bool) -> Void {
 @addMethod(VehicleObject)
 public final func TandemDriveOn(velocity: Vector4) -> Void {
   // Ours from now on: out of the kinematic state our proxies are held in
-  // (TandemSystem.MoveBody), then awake.
+  // (TandemVehicleMoves.MoveBody), then awake.
   let system = TandemSystem.Of(this.GetGame());
   if IsDefined(system) {
-    system.ReleaseBody(this.GetEntityID());
+    system.Moves().ReleaseBody(this.GetEntityID());
   }
   this.PhysicsWakeUp();
   if Vector4.Length(velocity) > 0.5 {

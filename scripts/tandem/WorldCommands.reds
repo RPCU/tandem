@@ -17,10 +17,10 @@ public abstract class TandemWorldCommands {
       }
     } else if Equals(command, "street count") {
       // (test) the world vehicles shared in the session, as we have them.
-      TandemNative.Log(s"street \(IsDefined(system.m_traffic) ? system.m_traffic.Report() : "count: no vehicles"); \(system.MoveReport())");
+      TandemNative.Log(s"street \(IsDefined(system.m_traffic) ? system.m_traffic.Report() : "count: no vehicles"); \(system.Moves().MoveReport())");
     } else if Equals(command, "vehicle moves") {
       // (test) how the vehicles other games run were moved here.
-      TandemNative.Log(s"vehicle \(system.MoveReport())");
+      TandemNative.Log(s"vehicle \(system.Moves().MoveReport())");
     } else if Equals(command, "street list") {
       // (test) every shared vehicle as we have it, to compare two games.
       if IsDefined(system.m_traffic) {

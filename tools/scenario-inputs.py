@@ -20,7 +20,8 @@ have changed: the game's code it runs and the checks it makes. Its inputs:
   reject, at_most, since | grep, query, the partner's, in the helpers it
   calls too), found as tools/scenarios-patterns.py finds the formats;
 - what it asks: the script files that take its commands (`cmd`, `pcmd`,
-  `moved`: a string literal starting with the command's first words);
+  `moved`: Inputs.takes, the command or a start of it tested, or a string
+  literal starting with its first two words);
 - for each of those script files, the plugin natives it calls (the classes
   each *_natives.cpp registers); for each plugin file, the engine files it
   includes (plugin/src/engine/X.hpp, X.cpp);
@@ -244,6 +245,18 @@ class Inputs:
             todo |= calls(self.helpers[h], self.helpers) - used
         return used
 
+    def takes(self, command, path, body):
+        """Whether a script takes a command (its first two words): it tests
+        it whole (`Equals(command, "teleport")`) or by a start
+        (`StrBeginsWith(command, "revive")` takes "revive fresh"), or, two
+        words, has a literal starting with them (a word alone in a literal is
+        too common: "teleport" is a vehicle path too)."""
+        if any(command.startswith(p) for p in self.prefixes[path]):
+            return True
+        if 'Equals(command, "%s")' % command in body:
+            return True
+        return " " in command and re.search('"' + re.escape(command) + '[" ]', body) is not None
+
     def natives_of(self, script):
         """The plugin files registering the native classes a script calls."""
         for cls in sorted(set(re.findall(r"\b(Tandem[A-Za-z0-9_]*)\.", self.reds.get(script, "")))):
@@ -348,8 +361,7 @@ class Inputs:
         # The script files that take its commands.
         for command in sorted(commands("\n".join([text] + [self.helpers[h] for h in sorted(used)]))):
             for path, body in self.reds.items():
-                if re.search('"' + re.escape(command) + '[" ]', body) or any(
-                        command.startswith(p) for p in self.prefixes[path]):
+                if self.takes(command, path, body):
                     why.setdefault(path, "takes '%s'" % command)
                     scripts.add(path)
         # A script's natives; a plugin file's engine files.

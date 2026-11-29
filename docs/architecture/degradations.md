@@ -177,7 +177,7 @@ names of `engine-access.md`.
 | `nameplate projection` | degraded | state | `PartyHud.reds` (no carrier on the HUD, no slot; `presence hud projection script`) | nameplates placed by our own projection, not the engine's (`presence.md`) |
 | `prop velocity` | degraded | state | `Props.reds` `Give` (the body's RTTI `SetLinearVelocity` not there) | another V's push given as an impulse of a nominal 10 kg (`props.md`) |
 | `prompt drawn` | degraded | fallback | `Prompts.reds` (`Adopt`, `Fallback`), `Body.reds` | one body's prompt is drawn |
-| `vehicle teleported` | degraded | fallback | `System.reds` `MoveBody` (a body that does not follow, a move refused), `Vehicles.reds` | one vehicle teleported, not moved |
+| `vehicle teleported` | degraded | fallback | `VehicleMoves.reds` `MoveBody` (a body that does not follow, a move refused), `Vehicles.reds` | one vehicle teleported, not moved |
 | `street body respawned` | degraded | fallback | `Traffic.reds` `Check` | a street vehicle's body was gone, spawned again |
 | `proxy respawned` | degraded | fallback | `Npcs.reds` (`Check`, `Respawn`) | a proxy lost its body or did not wake up |
 | `npc state polled` | degraded | fallback | `NpcAnims.reds` `Sample` | a change the events missed, caught by the 2 s poll |

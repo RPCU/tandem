@@ -90,9 +90,10 @@ public abstract class VmStubsSaves {
 
 @addMethod(TandemSystem)
 public func VmTestMovePath() -> String {
-  this.m_moveRead = false;
-  this.MovePath();
-  return s"kinematic \(this.m_moveKinematic) hold \(this.m_moveHold)";
+  let moves = this.Moves();
+  moves.m_moveRead = false;
+  moves.MovePath();
+  return s"kinematic \(moves.m_moveKinematic) hold \(moves.m_moveHold)";
 }
 
 public class VmSaves {
@@ -126,7 +127,7 @@ public func VmTestSavingLocked() -> Bool {
   return this.IsSavingLocked();
 }
 
-// System.reds' move path (tandem.ini vehicle_move and the layout checks).
+// VehicleMoves.reds' move path (tandem.ini vehicle_move and the layout checks).
 public class TandemVmTestMovePath {
   public static func TestMovePath() -> Void {
     VmScene.Reset();

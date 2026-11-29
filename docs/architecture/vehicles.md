@@ -22,7 +22,7 @@
   the body). A V downed in a seat stays in it, is revived from beside the
   car, and an out V may respawn into a partner's free seat
   ([`revive.md`](revive.md)).
-- **How a copy is moved** (`TandemSystem.MoveBody`, `scripts/tandem/System.reds`;
+- **How a copy is moved** (`TandemVehicleMoves.MoveBody`, `scripts/tandem/VehicleMoves.reds`;
   `TandemWheels.Move`, `Hold`, `plugin/src/engine/vehiclemove.cpp`; engine
   facts §13.141, §13.155). Every vehicle another game runs (a player's car copy, a lent or
   rolling car, a proxy of its traffic) goes through one function, every
@@ -118,7 +118,7 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     corrections faded, a snap over 5 m; traffic 200 ms behind,
     `netcode.md`). A body comes out of that state (its physics its own)
     once nothing moved it for half a second of world time (a car taken,
-    handed over, lent back, a session over: `TandemSystem.TickHeld`), at
+    handed over, lent back, a session over: `TandemVehicleMoves.TickHeld`), at
     once when a proxy becomes our car (`TandemDriveOn`, `ReleaseBody`).
     Teleports remain for a first placement and a jump over 8 m. Without
     the setter or the layout (the setter's read of `+0x260` checked at
@@ -139,7 +139,7 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     that does not follow falls back by itself (below).
   - **A teleport** only for a discontinuity: the first placement of a body
     (a spawn, a reused proxy), a body more than 8 m from where its owner
-    says (`TandemSystem.SnapDistance`: a resync after a loading screen or
+    says (`TandemVehicleMoves.SnapDistance`: a resync after a loading screen or
     a pause, its owner's own jump; at 60 m/s a frame is 2 m), and a body
     that does not follow the move. Never per frame, and on the car our own
     V is mounted to only every other frame while a body of ours waits to
