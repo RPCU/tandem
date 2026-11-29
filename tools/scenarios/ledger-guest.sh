@@ -61,9 +61,7 @@ if [ -n "${LEDGER_AWAY:-}" ]; then
   # Where it fell in the host's game: a body, laid down, nobody's kill.
   cmd teleport "$LEDGER_AWAY"
   expect 'ledger: a body for placed npc' 20
-  pause 3
-  cmd ledger
-  expect 'ledger: .* 1 bodies shown \(1 laid so far\)' 10
+  await_report 13 'ledger: .* 1 bodies shown \(1 laid so far\)' ledger
   shot ledger-guest-body
 fi
 reject 'watchdog: game thread silent'

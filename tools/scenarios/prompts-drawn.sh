@@ -9,7 +9,7 @@ expect 'joined \(player [0-9]+' 20
 expect 'puppet [0-9]+: controller handed to the engine' 30
 # The body may be built again within a second (a stand-in once no look
 # came): the prompts meet each body within a second of its existing.
-pause 2
+pause 2 # settle: a body built again (a stand-in) and its prompts met it, before the checks
 cmd prompts
 expect 'prompts: drawn by us \(tandem.ini native_prompts = off\), 1 bodies' 10
 expect 'prompts:   tandem-peer entity [0-9a-f]+: drawn drawn layer off ' 5

@@ -7,23 +7,17 @@ peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')"
 expect 'joined \(player [0-9]+' 20
 expect 'comms: link with tandem-peer: 0 -> 2' 30
 expect 'holocall: ringing from tandem-peer: the phone.s own call' 5
-pause 2
-cmd comms holocall
-expect "holocall: mode 1 .*the phone: tandem_partner_[0-9]+ phase 1 theirs, contact tandem-peer PhoneAvatars.Avatar_Unknown; the HUD's ring: [^ ]" 5
+await_report 7 "holocall: mode 1 .*the phone: tandem_partner_[0-9]+ phase 1 theirs, contact tandem-peer PhoneAvatars.Avatar_Unknown; the HUD's ring: [^ ]" comms holocall
 shot holocall-ringing
 # Answered (from the phone, as the phone key's press does).
 cmd phone call tandem-peer
 expect 'comms: link with tandem-peer: 2 -> 3' 10
 expect 'holocall: on the call with tandem-peer: the phone.s own call' 5
-pause 1
-cmd comms holocall
-expect 'holocall: mode 3 .*the phone: tandem_partner_[0-9]+ phase 2 theirs' 5
+await_report 6 'holocall: mode 3 .*the phone: tandem_partner_[0-9]+ phase 2 theirs' comms holocall
 shot holocall-on-call
 expect 'holocall: the call with tandem-peer closed, the link stays' 35
 # (Its hiding animation: gone within 4 s.)
-pause 5
-cmd comms holocall
-expect 'holocall: mode 0 with nobody, placed -1; the phone: tandem_partner_[0-9]+ phase 3 ' 5
+await_report 10 'holocall: mode 0 with nobody, placed -1; the phone: tandem_partner_[0-9]+ phase 3 ' comms holocall
 # The call view gone: the party list is back under the health bar, full
 # (it went below the portrait, compact, while the call was drawn).
 expect 'hud: layout below the holocall \(compact\)' 5

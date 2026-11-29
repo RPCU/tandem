@@ -9,7 +9,7 @@ expect 'puppet 6[0-9]{4}: controller handed to the engine' 40
 expect 'puppet 6[0-9]{4}: clips walk' 30
 cmd npc count
 expect 'npcs shared: [1-9][0-9]*, own hidden'
-pause 10
+pause 10 # settle: the session must not time out under loss in this window
 # Timed out under loss (the previous scenario's host saying goodbye, just
 # after the mark, is no failure; nor "could not reach the host": that is a
 # join that never got in, one the game began before the mock host listened).

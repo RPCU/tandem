@@ -27,7 +27,7 @@ for item in Items.GrenadeFlashRegular Items.GrenadeSmokeRegular Items.GrenadeEMP
   reject 'outcomes: [0-9]+ struck by player'
   shot "combat-throw-kinds-${item#Items.Grenade}"
   pkill -x tandem-peer
-  pause 3
+  pause 3 # settle: the guest gone before the next join; after the last, nothing may hurt our V
 done
 cmd throws report
 expect 'throws: ours in flight 0, .*; copies here [0-9]+, put back on their real path [0-9]+; stale throws dropped 0' 5

@@ -5,7 +5,7 @@
 ensure host
 cmd npc spawn 3
 expect 'npc spawn: 3 gangers' 10
-pause 3
+pause 3 # settle: the gangers in the world before the join (no line shows it)
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --grab-npcs 10 --carry-npcs 10
 expect_peer 'grab npc [0-9]+' 40
 expect 'takedowns: player [0-9]+ asks grab on [0-9]+: (accepted|refused)' 10

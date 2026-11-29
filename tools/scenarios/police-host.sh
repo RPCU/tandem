@@ -17,7 +17,7 @@ expect 'police report: our wanted level 0 .* [1-9] unit\(s\) out for the others'
 shot police-host-chase
 # Our own V is still clean: no star of ours, however long they shoot at
 # the puppet next to us.
-pause 10
+pause 10 # settle: no star of ours while they shoot at the puppet
 reject 'police: our wanted level [1-5] '
 # The guest's stars go (unseen, then gone): the units stand down.
 expect 'player [0-9]+: wanted level 0 ' 60

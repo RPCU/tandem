@@ -17,7 +17,7 @@ mark
 # Apart: our own world's, done here and said the usual way.
 cmd story interact use device
 expect 'interact use: [A-Za-z]+ on [A-Za-z]+' 10
-pause 3
+pause 3 # settle: the host must not be asked about our own use
 reject 'interact: asked the host about'
 reject_peer "interact: player [0-9]+'s use of"
 cmd quest grouped

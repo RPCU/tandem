@@ -10,7 +10,7 @@ expect 'joined \(player [0-9]+' 20
 expect "shots: npc [0-9]+'s shots at player [0-9]+ are fired and decided on their game" 40
 expect "shots: shots at guests land by a V's time between hits \(base [0-9.]+ for the puppet's [0-9.]+, with the group and cover coefficients\)" 5
 expect_peer 'npc [0-9]+ fires at us \(weapon 0x[0-9a-f]+, speed [0-9.]+, may land\)' 30
-pause 10
+pause 10 # settle: the NPC fires at the puppet a while, the game thread alive
 cmd npc hostile clear
 cmd god off
 reject 'watchdog: game thread silent'

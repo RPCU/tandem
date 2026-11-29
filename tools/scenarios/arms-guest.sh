@@ -10,9 +10,7 @@ arm_run() {
   mark
   cmd test arms "$record"
   expect "test arms: $record \($type\) installed and drawn" 10
-  pause 4
-  cmd test arms report
-  expect "test arms: installed $record, held $record \($type\)" 10
+  await_report 14 "test arms: installed $record, held $record \($type\)" test arms report
   # The host hears what our V holds: the arm, in our puppet's right hand.
   expect_peer 'player [0-9]+ holds 0x[0-9a-f]{6,} / 0x0' 10
   pilot tools/pilot/routines/arms.pilot

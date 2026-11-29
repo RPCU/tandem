@@ -12,7 +12,7 @@ at "${DEVICES_AT:-h11-basement}"
 # A run before may have left it friendly: hostile, and on, before the other
 # player joins.
 cmd device hostile camera
-pause 2
+pause 2 # settle: its Friendly Mode undone (no line shows it, and a hack may stay)
 mark
 cmd device near camera
 expect 'devices: nearest camera [0-9a-f]+ SurveillanceCameraControllerPS at ' 10
@@ -20,7 +20,7 @@ camera=$(since | grep -oE 'devices: nearest camera [0-9a-f]+' | tail -1 | awk '{
 note "camera $camera"
 cmd device on camera
 expect 'devices: on [0-9a-f]+ SurveillanceCameraControllerPS at ' 10
-pause 2
+await_value state '~' '^on, ' 12 device "$camera" state
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body male \
   --device "$camera:SurveillanceCameraControllerPS:friendly,hacked@3" \
   --device "$camera:SurveillanceCameraControllerPS:hostile@40"
@@ -32,7 +32,7 @@ expect "devices: $camera SurveillanceCameraControllerPS marked: hacked by player
 # alerted it: befriending does not calm it, as in solo): it stays so.
 query alarm_before device camera alarm
 # V and the puppet (in front of V) stand in its cone a while.
-pause 10
+pause 10 # settle: no alarm, no puppet targeted while both stand in its cone
 query attitude device camera attitude
 expect_value "$attitude" = friendly
 query puppet device camera puppet

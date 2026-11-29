@@ -13,9 +13,9 @@ at "${DEVICES_AT:-h11-basement}"
 # off), so that V's switching it on below is a change. The host's session
 # records both: the other player hears them at its join, set, not played.
 cmd device hostile camera
-pause 2
+pause 2 # settle: its Friendly Mode undone before the off (no line shows it; a hack may stay: below)
 cmd device off camera
-pause 2
+await_value state '~' '^off, ' 12 device camera state
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body male --device-answer friendly,hacked --device-after 3
 expect 'joined \(player [0-9]+' 20
 cmd device

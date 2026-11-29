@@ -13,24 +13,18 @@ cmd phone call tandem-peer
 expect 'holocall: calling tandem-peer: the phone.s own call' 5
 expect_peer 'declined player 1.s link request \(reason 3\)' 10
 expect 'holocall: tandem-peer: tandem-peer is busy' 5
-pause 3
-cmd comms holocall
-expect 'holocall: mode 0 .*the phone: tandem_partner_[0-9]+ phase 3 ' 5
+await_report 8 'holocall: mode 0 .*the phone: tandem_partner_[0-9]+ phase 3 ' comms holocall
 # Declined, 6 s after it rang there.
 peer join "$address" --mode front --body male --link ask --link-outcome decline --link-answer-after 6
 expect 'joined \(player [0-9]+' 20
 cmd phone call tandem-peer
 expect 'holocall: calling tandem-peer: the phone.s own call' 5
-pause 1
-cmd comms holocall
-expect 'holocall: mode 2 .*the phone: tandem_partner_[0-9]+ phase 1 ours' 5
+await_report 6 'holocall: mode 2 .*the phone: tandem_partner_[0-9]+ phase 1 ours' comms holocall
 shot phone-calling
 expect 'comms: tandem-peer did not take our call \(reason 2\)' 10
 expect 'holocall: tandem-peer: .*declined' 3
 shot phone-declined
-pause 3
-cmd comms holocall
-expect 'holocall: mode 0 .*the phone: tandem_partner_[0-9]+ phase 3 ' 5
+await_report 8 'holocall: mode 0 .*the phone: tandem_partner_[0-9]+ phase 3 ' comms holocall
 # Not answered: it rang out there (15 s), a missed call on its side.
 peer join "$address" --mode front --body male --link ask --link-outcome ignore
 expect 'joined \(player [0-9]+' 20
@@ -42,7 +36,8 @@ peer join "$address" --mode front --body male --link ask --link-outcome ignore
 expect 'joined \(player [0-9]+' 20
 cmd phone call tandem-peer
 expect 'holocall: calling tandem-peer: the phone.s own call' 5
-pause 3
+# Ringing there (rung out in 15 s), then gone.
+expect_peer "player [0-9]+'s link request: declined \(reason [0-9]+\) in 15 s" 13
 pkill -x tandem-peer || true
 expect 'comms: tandem-peer left while we called' 20
 expect 'holocall: tandem-peer: .*unavailable' 3

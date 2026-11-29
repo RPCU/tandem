@@ -12,7 +12,7 @@ play fight --mode idle --hit-npcs 1
 if [ "$played" = 1 ]; then
   expect_peer 'play: npc [0-9]+ of the recording is npc [0-9]+ here' 300
   expect 'outcomes: [0-9]+ struck by player [0-9]+: [0-9.]+ of [0-9.]+ health' 60
-  pause 10
+  pause 10 # settle: the fight plays on with the game thread alive
   reject 'watchdog: game thread silent'
   return 0
 fi

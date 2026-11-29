@@ -16,7 +16,7 @@ expect 'phone: tandem-peer \(Calling you\): Answer \| ' 10
 # Answered from the phone instead: linked.
 cmd phone open
 expect 'phone: the contacts list shows 1 player\(s\) first' 10
-pause 1
+pause 1 # settle: the list's view holds its rows before the pick (no line shows it)
 cmd phone pick tandem-peer
 expect "phone: tandem-peer's actions: Answer \| " 10
 cmd phone pick Answer

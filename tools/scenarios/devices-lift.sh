@@ -21,7 +21,7 @@ cmd device floor other
 expect 'devices: floor [0-9a-f]+ LiftControllerPS at ' 5
 expect 'devices: [0-9a-f]+ LiftControllerPS is now on, [a-z+]+, value [0-9]+' 15
 expect_peer 'device [0-9a-f]+ \(0x[0-9a-f]+\): on, [a-z+]+, value [0-9]+ by player 1, played' 15
-pause 8
+pause 8 # settle: the screenshot shows the cabin riding
 shot devices-lift-riding
 # The other player sends it back 25 s after it left: ours follows.
 expect_peer 'asked the host for device [0-9a-f]+ .* value 0 \(--device-answer\)' 30

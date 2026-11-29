@@ -4,10 +4,8 @@
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body male --device-answer closed --device-after 3
 expect 'joined \(player [0-9]+' 20
-cmd teleport "${DEVICES_AT:-home}"
-pause 4
-cmd device
-expect 'devices: [0-9]+ followed, [1-9][0-9]* in our world' 10
+moved teleport "${DEVICES_AT:-home}"
+await_report 14 'devices: [0-9]+ followed, [1-9][0-9]* in our world' device
 cmd device goto door
 expect 'devices: at door [0-9a-f]+ [A-Za-z]+: ' 10
 # A known start: closed. Then V opens it: the session hears it, the player sees it.
@@ -15,7 +13,7 @@ expect 'devices: at door [0-9a-f]+ [A-Za-z]+: ' 10
 # for 5 s after as its answer's reply: the door may have changed before (it
 # opened as V arrived, 2026-11-22), so the open waits for that window's end.
 cmd device close door
-pause 9
+pause 9 # settle: the mock's answer window (3 s, then 5 s) over before the open
 mark
 cmd device open door
 expect 'devices: open [0-9a-f]+ [A-Za-z]+ at ' 5

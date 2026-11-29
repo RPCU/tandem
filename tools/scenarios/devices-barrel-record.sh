@@ -22,7 +22,6 @@ shot devices-barrel-record-before
 # back (its record), and we join again standing where we are.
 cmd coop leave
 expect 'devices: session over, ' 15
-pause 2
 peer host --mode idle --body female --device "$barrel:$cls:$power,exploded@0"
 expect_peer "our device $barrel .*exploded.* \\(--device\\)" 10
 query before health
@@ -32,7 +31,7 @@ mark
 cmd coop join "$here:27450"
 expect 'in the session as player' 30
 expect "devices: $barrel $cls set as the host's wreck, in front of us" 15
-pause 3
+pause 3 # settle: the record's wreck hurts nobody (health the same) and sets nothing off
 query wreck device "$barrel" look
 expect_value "$wreck" = wreck
 query after health

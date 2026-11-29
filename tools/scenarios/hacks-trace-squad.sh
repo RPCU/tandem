@@ -10,13 +10,11 @@ expect_peer 'npc [0-9]+ hacks player [0-9]+ with AIQuickHack.HackRevealPosition'
 expect 'hacks: npc [0-9]+ hacks our V with AIQuickHack.HackRevealPosition \(trace\)' 10
 # The trace's upload runs on our V (its pool fills): it stopped at its first
 # tick while the trace's start was unset (LastPlayerHackPosition).
-pause 3
+pause 3 # settle: past its first tick, where it once stopped (read before it, a stop looks like a rise)
 query early upload
-pause 3
-query later upload
-expect_changed "$early" "$later" up
-reject 'hacks: npc [0-9]+.s trace of our V stops at'
+await_changed later "$early" up 13 upload
 expect 'hacks: npc [0-9]+.s trace of our V ran to its end: its owner sets its squad on us' 60
+reject 'hacks: npc [0-9]+.s trace of our V stops at'
 expect_peer "npc [0-9]+'s trace of player [0-9]+ ran to its end: its squad is set on them" 10
 query after upload
 expect_value "$after" = none

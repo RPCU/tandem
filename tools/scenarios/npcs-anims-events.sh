@@ -13,7 +13,7 @@ expect 'npc hostile: now hostile' 20
 expect 'npc anims: event \([a-z]+\): npc [0-9]+ .*(upper|stance) [0-9]+ -> [0-9]+' 40
 expect_peer 'npc [0-9]+ animates: high 2, upper [0-9]+, stance [0-9]+' 20
 # Several rounds of the 2 s poll under the fight.
-pause 10
+pause 10 # settle: rounds of the 2 s poll, which must catch nothing the events missed
 cmd npc anims
 expect 'npc anims: [1-9][0-9]* sent, .* [1-9][0-9]* by events \(.*missed [0-9]+ \(0 of them states\)' 10
 note "$(since | grep -aE 'npc anims: [0-9]+ sent' | tail -1 | sed 's/.*npc anims: //')"

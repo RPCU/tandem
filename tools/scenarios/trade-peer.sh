@@ -16,7 +16,7 @@ expect 'trade: table open with' 10
 expect_peer 'trade: table open with player' 10
 expect 'trade: .* side: 1 stacks, 0 eddies, asks 0' 10
 # The table's screen, if the game brought it up (the trade works without).
-pause 2
+pause 2 # settle: the screenshot shows the table's screen, if it came
 shot trade-table
 note "$(since | grep -E 'trade: the table.s screen' | tail -1)"
 # Nothing has changed hands yet; we agree, they follow, the host commits.

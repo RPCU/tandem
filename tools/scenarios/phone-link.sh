@@ -10,11 +10,11 @@ expect 'phone: tandem-peer \(Not linked\): Call \| ' 5
 # The list as the phone key's hold opens it: the partner above the game's contacts.
 cmd phone open
 expect 'phone: the contacts list shows 1 player\(s\) first' 10
-pause 1
+pause 1 # settle: the screenshot shows the list drawn
 shot phone-contacts
 cmd phone pick tandem-peer
 expect "phone: tandem-peer's actions: Call \| " 10
-pause 1
+pause 1 # settle: the screenshot shows its actions drawn
 shot phone-actions
 cmd phone pick Call
 expect 'phone: tandem-peer: Call chosen' 5

@@ -14,7 +14,7 @@ mark
 # Our invitation from the phone: it declines, we are told.
 cmd phone open
 expect 'phone: the contacts list shows 1 player\(s\) first' 10
-pause 1
+pause 1 # settle: the list's view holds its rows before the pick (no line shows it)
 cmd phone pick tandem-peer
 expect "phone: tandem-peer's actions: .*Join tandem-peer \| Ask tandem-peer to join you" 10
 cmd phone pick Ask tandem-peer to join you
@@ -25,7 +25,7 @@ expect 'travel: tandem-peer stays where they are' 15
 mark
 cmd phone open
 expect 'phone: the contacts list shows 1 player\(s\) first' 10
-pause 1
+pause 1 # settle: the list's view holds its rows before the pick (no line shows it)
 cmd phone pick tandem-peer
 cmd phone pick Join tandem-peer
 expect 'phone: join tandem-peer: true' 10
@@ -36,5 +36,5 @@ shot phone-regroup-arrived
 # The join's loading screen stalls the game thread (the watchdog says so):
 # only what comes after the arrival.
 mark
-pause 3
+pause 3 # settle: no hang of the game thread after the arrival
 reject 'watchdog: game thread silent'
