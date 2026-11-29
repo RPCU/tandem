@@ -624,7 +624,11 @@ private final func DealDamages(hitEvent: ref<gameHitEvent>) {
   }
   // Guest: a proxy attacks nobody (the host's NPC does, as PlayerHit).
   if TandemOutcomes.IsProxyComputed(game, hitEvent) {
-    TandemNative.Log("combat: a proxy's own hit dropped (the host's NPC is the one that attacks)");
+    // What it hit and how: a proxy's shot at our V that lands is ours
+    // (Shots.IsSimulatedHit), never dropped (boss-animals' HMG, 2026-11-29:
+    // 283 shots to land, none on our V, 18 hits dropped).
+    let ourV = hitEvent.target == GetPlayer(game);
+    TandemNative.LogDebug(s"combat: a proxy's own hit dropped (the host's NPC is the one that attacks): on \(ourV ? "our V" : EntityID.ToDebugStringDecimal(hitEvent.target.GetEntityID())), type \(EnumInt(hitEvent.attackData.GetAttackType()))");
     return;
   }
   // Guest: the host's NPC's hit on our V, applied here like any other.

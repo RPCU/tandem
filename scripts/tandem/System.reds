@@ -2482,14 +2482,22 @@ public class TandemSystem extends ScriptableSystem {
       if IsDefined(this.m_travel) {
         this.m_travel.Command(command);
       }
-    } else if Equals(command, "puppet limbs") {
-      // (test, Outcomes.reds) every way to cut or cripple a V, on the first
-      // remote player's puppet: all refused.
-      let first: ref<GameObject>;
-      if ArraySize(this.m_puppets) > 0 {
-        first = GameInstance.GetDynamicEntitySystem().GetEntity(this.m_puppets[0].id) as GameObject;
+    } else if StrBeginsWith(command, "puppet limbs") {
+      // (test, Outcomes.reds) puppet limbs [NAME]: every way to cut or
+      // cripple a V, on NAME's puppet (the newest one without a name: the
+      // first may be a partner left from an earlier scenario, its body
+      // streamed out 1 km away, whose components hear no event): all refused.
+      let name = StrLen(command) > 13 ? StrAfterFirst(command, "puppet limbs ") : "";
+      let target: ref<GameObject>;
+      let i = ArraySize(this.m_puppets) - 1;
+      while i >= 0 && !IsDefined(target) {
+        let entry = this.m_puppets[i];
+        if StrLen(name) == 0 || Equals(entry.name, name) {
+          target = GameInstance.GetDynamicEntitySystem().GetEntity(entry.id) as GameObject;
+        }
+        i -= 1;
       }
-      TandemOutcomes.TestLimbs(this.GetGameInstance(), first);
+      TandemOutcomes.TestLimbs(this.GetGameInstance(), target);
     } else if StrBeginsWith(command, "comms") {
       // Comms.reds: comms report | ping | link [NAME] | unlink [NAME] | accept | tag.
       if IsDefined(this.m_comms) {
@@ -4388,13 +4396,25 @@ public class TandemSystem extends ScriptableSystem {
             TargetTrackingExtension.SetThreatPersistence(npc, body, true, source);
           }
         }
-
+        // And to our V, both ways, as to the puppets: a quest character's
+        // own attitude came back over ours (sts_ep1_12's droid neutral,
+        // Placide friendly, a few seconds after the spawn: no boss bar on
+        // our HUD, boss-pl-droid 2026-11-29).
+        if this.m_hostileToV {
+          let toV = EnumInt(GameObject.GetAttitudeBetween(npc, player));
+          GameObject.ChangeAttitudeToHostile(npc, player);
+          GameObject.ChangeAttitudeToHostile(player, npc);
+          TandemNative.Log(s"npc hostile: attitude to our V \(toV), hostile again");
+        }
       }
       if IsDefined(npc) && !ArrayContains(this.m_testHostile, id) {
         ArrayPush(this.m_testHostile, id);
         let agent = npc.GetAttitudeAgent();
         let player = GetPlayer(this.GetGameInstance());
         agent.SetAttitudeTowards(player.GetAttitudeAgent(), this.m_hostileToV ? EAIAttitude.AIA_Hostile : EAIAttitude.AIA_Neutral);
+        if this.m_hostileToV {
+          player.GetAttitudeAgent().SetAttitudeTowards(agent, EAIAttitude.AIA_Hostile);
+        }
         let groups = s"npc \(NameToString(agent.GetAttitudeGroup())), V \(NameToString(player.GetAttitudeAgent().GetAttitudeGroup()))";
         for puppet in this.m_puppets {
           let body = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as GameObject;
