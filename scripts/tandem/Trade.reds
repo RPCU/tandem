@@ -425,26 +425,7 @@ public class TandemTradeTable {
 
   // The key of why a trade closed (its {1}: the other player's name).
   public static func WhyClosed(reason: Int32) -> String {
-    switch reason {
-      case 1:
-        return "Trade-Declined";
-      case 3:
-        return "Trade-NoAnswer";
-      case 4:
-        return "Trade-TooFar";
-      case 5:
-        return "Trade-Combat";
-      case 6:
-        return "Trade-Down";
-      case 7:
-        return "Trade-Left";
-      case 8:
-        return "Trade-Busy";
-      case 12:
-        return "Trade-Refuses";
-      default:
-        return "Trade-Cancelled";
-    }
+    return TandemTradeRules.WhyClosed(reason);
   }
 
 
@@ -747,48 +728,19 @@ public class TandemTradeTable {
     if !IsDefined(data) || !IsDefined(player) {
       return "Trade-Not-Inventory";
     }
+    // What the game says of it, each read on its own; the rule is core's
+    // (trade::WhyNot: the order, the plain stacks of crafting components
+    // and ammunition, the types used up or counted in charges). (Single
+    // instance, the record's flag, is any stackable item, one instance with
+    // a quantity: not a reason. It refused every stack, trade-peer
+    // 2026-11-21.) Permanent food is eaten the moment it arrives (the
+    // game's rule for it).
     let id = data.GetID();
-    if !ItemID.IsValid(id) || ItemID.HasFlag(id, gameEItemIDFlag.Preview) {
-      return "Trade-Not-Item";
-    }
-    if id == MarketSystem.Money() {
-      return "Trade-Not-Eddies";
-    }
-    if data.HasTag(n"Quest") || data.HasTag(n"UnequipBlocked") {
-      return "Trade-Not-Quest";
-    }
-    if TandemLoot.Important(data) || RPGManager.IsItemIconic(data) || data.HasTag(n"IconicWeapon") {
-      return "Trade-Not-Iconic";
-    }
     let strong: ref<gameItemData> = data;
-    let type = data.GetItemType();
-    // Crafting components and ammunition are plain stacks: always fine,
-    // whatever a vendor or the backpack would say of them.
-    let plain = Equals(type, gamedataItemType.Gen_CraftingMaterial) || Equals(type, gamedataItemType.Con_Ammo);
+    let type = EnumValueToString("gamedataItemType", Cast<Int64>(EnumInt(data.GetItemType())));
     let hidden: array<CName> = [n"HideInBackpackUI", n"HideInUI", n"TppHead", n"Currency", n"base_fists", n"Recipe"];
-    if !plain && data.HasAnyOfTags(hidden) {
-      return "Trade-Not-Hidden";
-    }
-    if !plain && !UIInventoryItemsManager.IsSellableStatic(strong) {
-      return "Trade-Not-Unsellable";
-    }
-    if EquipmentSystem.GetInstance(player).IsEquipped(player, id) {
-      return "Trade-Not-Equipped";
-    }
-    // (Single instance, the record's flag, is any stackable item, one
-    // instance with a quantity: not a reason. It refused every stack,
-    // trade-peer 2026-11-21.) Permanent food is eaten the moment it
-    // arrives (the game's rule for it).
-    if RPGManager.IsItemBroken(strong) || data.HasTag(n"PermanentFood") {
-      return "Trade-Not-Single";
-    }
-    if Equals(type, gamedataItemType.Con_Skillbook) || Equals(type, gamedataItemType.Gen_Readable) || Equals(type, gamedataItemType.Gen_MoneyShard) || Equals(type, gamedataItemType.Gen_Keycard) {
-      return "Trade-Not-UsedUp";
-    }
-    if Equals(type, gamedataItemType.Gad_Grenade) || Equals(type, gamedataItemType.Con_Inhaler) || Equals(type, gamedataItemType.Con_Injector) {
-      return "Trade-Not-Charges";
-    }
-    return "";
+    let equipment = EquipmentSystem.GetInstance(player);
+    return TandemTradeRules.WhyNot(ItemID.IsValid(id), ItemID.HasFlag(id, gameEItemIDFlag.Preview), id == MarketSystem.Money(), data.HasTag(n"Quest"), data.HasTag(n"UnequipBlocked"), TandemLoot.Important(data), RPGManager.IsItemIconic(data), data.HasTag(n"IconicWeapon"), type, data.HasAnyOfTags(hidden), UIInventoryItemsManager.IsSellableStatic(strong), equipment.IsEquipped(player, id), RPGManager.IsItemBroken(strong), data.HasTag(n"PermanentFood"));
   }
 
   // ---- their side ----

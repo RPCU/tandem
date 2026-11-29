@@ -70,3 +70,13 @@ public native class TandemTrade extends IScriptable {
   public static native func TradeStatAt(side: Int32, index: Int32, stat: Int32) -> TandemTradeStat
   public static native func TradePartAt(side: Int32, index: Int32, part: Int32) -> TandemTradePart
 }
+
+// What our side may offer, what a close says (core/trade.hpp, its doctests in
+// tests/trade_rules_test.cpp; plugin/src/trade_natives.cpp). Pure.
+public native class TandemTradeRules extends IScriptable {
+  // Why an item cannot be traded: a Text.reds key ("" when it can); `type`
+  // its gamedataItemType by name.
+  public static native func WhyNot(valid: Bool, preview: Bool, money: Bool, questTag: Bool, unequipBlocked: Bool, important: Bool, iconic: Bool, iconicTag: Bool, type: String, hiddenTag: Bool, sellable: Bool, equipped: Bool, broken: Bool, permanentFood: Bool) -> String
+  // The key of why a trade closed (`reason`: TandemTradeEvent's).
+  public static native func WhyClosed(reason: Int32) -> String
+}

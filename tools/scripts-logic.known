@@ -229,8 +229,6 @@ Tracers.reds TandemTracers.ShowCharge
 Trade.reds TandemTradeTable.Apply
 Trade.reds TandemTradeTable.On
 Trade.reds TandemTradeTable.Tick
-Trade.reds TandemTradeTable.WhyClosed
-Trade.reds TandemTradeTable.WhyNot
 Traffic.reds TandemTraffic.Bumped
 Traffic.reds TandemTraffic.Check
 Traffic.reds TandemTraffic.Drive

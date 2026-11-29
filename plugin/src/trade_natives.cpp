@@ -252,6 +252,42 @@ struct TandemTrade : Red::IScriptable {
   RTTI_IMPL_TYPEINFO(TandemTrade);
   RTTI_IMPL_ALLOCATOR();
 };
+
+// What our side may offer, what a close says (tandem/trade.hpp, its
+// doctests in tests/trade_rules_test.cpp; Trade.reds): `TandemTradeRules`.
+// Pure: they only convert and call core.
+struct TandemTradeRules : Red::IScriptable {
+  // A Text.reds key ("" when it can be traded); `type` its gamedataItemType's name.
+  static Red::CString WhyNot(bool valid, bool preview, bool money, bool questTag,
+                             bool unequipBlocked, bool important, bool iconic, bool iconicTag,
+                             Red::CString type, bool hiddenTag, bool sellable, bool equipped,
+                             bool broken, bool permanentFood) {
+    const trade::ItemFacts item{.valid = valid,
+                                .preview = preview,
+                                .money = money,
+                                .questTag = questTag,
+                                .unequipBlocked = unequipBlocked,
+                                .important = important,
+                                .iconic = iconic,
+                                .iconicTag = iconicTag,
+                                .type = type.c_str(),
+                                .hiddenTag = hiddenTag,
+                                .sellable = sellable,
+                                .equipped = equipped,
+                                .broken = broken,
+                                .permanentFood = permanentFood};
+    return Red::CString(trade::WhyNot(item));
+  }
+  // `reason`: proto::TradeReason (TandemTradeEvent's).
+  static Red::CString WhyClosed(std::int32_t reason) {
+    if (reason < 0 || reason > static_cast<std::int32_t>(proto::TradeReason::Off))
+      reason = 0;
+    return Red::CString(trade::WhyClosed(static_cast<proto::TradeReason>(reason)));
+  }
+
+  RTTI_IMPL_TYPEINFO(TandemTradeRules);
+  RTTI_IMPL_ALLOCATOR();
+};
 } // namespace tandem::plugin
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemTradeEvent, "TandemTradeEvent", {
@@ -277,6 +313,11 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemTradePart, "TandemTradePart", {
   RTTI_PROPERTY(slot);
   RTTI_PROPERTY(record);
   RTTI_PROPERTY(seed);
+});
+
+RTTI_DEFINE_CLASS(tandem::plugin::TandemTradeRules, "TandemTradeRules", {
+  RTTI_METHOD(WhyNot);
+  RTTI_METHOD(WhyClosed);
 });
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemTrade, "TandemTrade", {
