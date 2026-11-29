@@ -17,7 +17,7 @@ sample() {
   pmark
   cmd markers distance
   pcmd markers distance
-  pause 2
+  pause 2 # settle: the window the world labels' lines come in, one per label over the frames after the ask (no last line to wait for)
   lines=$(
     since | grep -E 'markers distance: ' | sed "s/^/ours ($case): /"
     psince | grep -E 'markers distance: ' | sed "s/^/partner's ($case): /"
@@ -31,14 +31,14 @@ partner_join
 read -r x y z yaw <<<"$(spot test-field)"
 # Standing, 7 m apart.
 pat "$(awk -v x="$x" 'BEGIN { print x + 7 }') $y $z $yaw"
-pause 2
+pause 2 # settle: our copy of the partner done with its teleport before the standing samples (no line says so)
 for _ in 1 2 3; do sample standing; done
 # Walking, then sprinting (the partner's pad, in the background).
 pgame pilot run tools/pilot/routines/walk-sprint.pilot >"$out/pilot-walk.log" 2>&1 &
 walker=$!
 for _ in 1 2 3 4 5 6; do
   sample walking
-  pause 1
+  pause 1 # settle: paces the samples along the walk
 done
 wait "$walker" || note "the partner's walk: $(tail -1 "$out/pilot-walk.log")"
 # Right after a teleport, by either.
@@ -49,28 +49,28 @@ sample "after our teleport"
 at test-field
 # One V high above the other: the partner 40 m up (it falls: one sample).
 pcmd teleport "$(awk -v x="$x" 'BEGIN { print x + 7 }') $y $(awk -v z="$z" 'BEGIN { print z + 40 }') $yaw"
-sleep 0.5
+sleep 0.5 # settle: half a second into the fall, the sample taken while it falls
 sample "the partner 40 m up"
-pause 5
+pause 5 # settle: the partner lands from its 40 m fall before its next teleport (no line says it landed)
 # Beyond the puppet's range: the partner 600 m off.
 pat "$(awk -v x="$x" 'BEGIN { print x + 600 }') $y $z $yaw"
-pause 3
+pause 3 # settle: our game takes in the partner 600 m off (its puppet gone, the mappin only) before the samples (no line says so)
 for _ in 1 2; do sample "600 m apart"; done
 pat "$(awk -v x="$x" 'BEGIN { print x + 7 }') $y $z $yaw"
-pause 3
+pause 3 # settle: our game takes in the partner back 7 m off (its puppet again) before the next case (no line says so)
 # The partner in another world: as its entry says, where its body was left.
 pcmd elsewhere test cyberspace
-pause 3
+expect 'elsewhere: player [0-9]+ is in cyberspace' 13
 sample "the partner in cyberspace"
 pcmd elsewhere test off
-pause 2
+expect_partner 'elsewhere: our V is back from cyberspace' 12
 # Driving fast: the partner at the wheel of its own car, AutoDrive.
 if pgame pilot run tools/pilot/routines/mount-car.pilot >"$out/pilot-mount.log" 2>&1; then
   pgame pilot run tools/pilot/routines/autodrive.pilot >"$out/pilot-drive.log" 2>&1 &
   driver=$!
   for _ in 1 2 3 4 5 6; do
     sample "the partner driving"
-    pause 1
+    pause 1 # settle: paces the samples along the drive
   done
   wait "$driver" || note "the partner's drive: $(tail -1 "$out/pilot-drive.log")"
   # As a passenger: our V in the partner's car, the partner driving.
@@ -80,7 +80,7 @@ if pgame pilot run tools/pilot/routines/mount-car.pilot >"$out/pilot-mount.log" 
   driver=$!
   for _ in 1 2 3 4; do
     sample "our V a passenger"
-    pause 1
+    pause 1 # settle: paces the samples along the ride
   done
   wait "$driver" || true
   cmd vehicle unride

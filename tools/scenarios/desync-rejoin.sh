@@ -19,7 +19,7 @@ expect 'in the session as player' 30
 expect 'coop notice: Joined' 5
 # The new session's NPC 1 is another NPC: its states are taken (no frozen proxy) and no old proxy is left.
 expect 'puppet 6[0-9]{4}: controller handed to the engine' 30
-pause 10
+pause 10 # settle: the window an old or frozen proxy would show in (the consistency rejects below)
 cmd npc count
 expect "npcs shared: [1-9][0-9]*, own hidden: [0-9]+, in the session's record: [1-9]"
 reject 'consistency: proxy [0-9]+ has no NPC on the host'

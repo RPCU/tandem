@@ -18,9 +18,7 @@ cmd garage cars face old
 expect 'garage cars: our V faces toward the old copy' 10
 expect_peer 'summon: our other car parked by us' 30
 # Seen, beyond the distance and free for longer than the wait: it stands.
-pause 8
-query inview summons oldseen
-expect_value "$inview" = yes
+await_value inview = yes 18 summons oldseen
 query old summons old
 expect_value "$old" = 1
 query oldcopies summons oldcopies
@@ -31,17 +29,12 @@ cmd garage cars face away
 expect 'garage cars: our V faces away from the old copy' 10
 # Out of view now (as the sweep reads it), and what still keeps it if
 # anything: said, so a copy that stays says why (the view's turn takes 1 s).
-pause 2
-query unseen summons oldseen
+# ("none": the sweep removed it already; either way it is not in view.)
+await_value unseen '~' '^(no|none)$' 12 summons oldseen
 query why summons oldwhy
 note "after facing away: in view $unseen; it stays for: $why"
-# "none": the sweep removed it within those 2 s, before the query (seen
-# so, 2026-11-28); either way it is not in view.
-expect_value "$unseen" '~' '^(no|none)$'
 expect "summons: player [0-9]+'s old $VEHICLE removed out of sight" 10
-pause 2
-query old summons old
-expect_value "$old" = 0
+await_value old = 0 12 summons old
 query removed summons removed
 expect_value "$removed" = 1
 query oldcopies summons oldcopies

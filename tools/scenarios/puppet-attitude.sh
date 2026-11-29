@@ -10,11 +10,9 @@ expect 'player [0-9]+: puppet in the tandem_player_[1-3] attitude group' 20
 cmd proxy test
 expect 'proxy test: .* spawning \(true\)' 10
 # Each NPC around gets V's attitudes on the puppet within 2 s.
-pause 5
-cmd puppet attitude
 # Every NPC within 60 m of V sees the puppet as it sees V; V and the
 # puppet are friends.
-expect 'puppet attitude: player [0-9]+ in tandem_player_[1-3] \(V in [^)]+\), ([1-9][0-9]*) NPCs, \1 see it as V, V to it 0, it to V 0' 10
+await_report 15 'puppet attitude: player [0-9]+ in tandem_player_[1-3] \(V in [^)]+\), ([1-9][0-9]*) NPCs, \1 see it as V, V to it 0, it to V 0' puppet attitude
 reject 'puppet attitude: player [0-9]+ has no body'
 cmd proxy clear
 reject 'watchdog: game thread silent'

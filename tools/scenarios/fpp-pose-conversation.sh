@@ -15,7 +15,7 @@ expect 'spectate: watch offer shown \(the host.s eyes\)' 10
 reject 'spectate: watching'
 reject 'poses: player [0-9]+: hidden'
 expect 'scene: line voiced \(npc 0, player [0-9]+' 10
-pause 2
+pause 2 # settle: the screenshot shows the puppet in its own idle, the hint up
 # To look at: the host's puppet standing 3 m ahead in its own idle (not
 # posed, not on the floor, not hidden); our V moves; the hint "Watch
 # through their eyes" with our binding.
@@ -24,7 +24,7 @@ shot fpp-pose-conversation-idle
 cmd story spectate choose
 expect 'spectate: the player chooses to watch through the host.s eyes' 5
 expect 'spectate: watching .*our V parked: \(g\) the player chose the host.s eyes' 10
-pause 3
+pause 3 # settle: the screenshot shows the view through the host's eyes
 shot fpp-pose-conversation-watched
 cmd story spectate choose
 expect 'spectate: the player stops watching' 5

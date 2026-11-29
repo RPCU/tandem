@@ -6,11 +6,11 @@ ensure host scene_replay=on
 # Actors whatever the street holds.
 cmd npc spawn 2
 expect 'npc spawn: 2 gangers' 10
-pause 3
+pause 3 # settle: the two gangers stand in the street before the guest joins (no line says they are spawned)
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body male
 expect 'joined \(player [0-9]+' 20
 expect 'scene: replay on, with the actors. bodies' 5
-pause 5
+pause 5 # settle: the guest has its proxies of the street's NPCs before the scene picks its actors (no line says so)
 # As if a scene played with the shared NPCs within 12 m of our V.
 cmd story scene test on
 expect 'scene: test scene on' 5

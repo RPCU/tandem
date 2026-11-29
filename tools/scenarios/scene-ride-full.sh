@@ -10,7 +10,7 @@ expect 'npcs: proxy 50001 seated in seat_front_left' 30
 # Our V on foot within 20 m of the copy: no question, the notice.
 expect "ride: player 1's scene ride has no free seat: following \(no free seat\)" 30
 shot scene-ride-full
-pause 8
+pause 8 # settle: no question and no ride of kind 4 must come (the rejects below)
 reject 'ride: asked to ride with player 1 or follow'
 reject 'our ride: kind 4'
 cmd ride

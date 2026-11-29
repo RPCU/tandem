@@ -16,9 +16,7 @@ expect 'regions: linked with player [2-9]' 40
 expect 'street: vehicle [0-9]+ .* of player [2-9] \(flags [0-9]+\) spawning at' 30
 expect_peer 'street: our vehicle 0x[0-9a-f]+ chases player 1' 20
 expect 'wheels: vehicle [0-9]+ chases our V' 20
-pause 3
-cmd street count
-expect 'street count: [0-9]+ \([0-9]+ run by us, [3-9] shown as proxies' 5
+await_report 8 'street count: [0-9]+ \([0-9]+ run by us, [3-9] shown as proxies' street count
 shot wheels-guest-area-met
 # Meeting moves nothing: its cars stay its own while it stands by them.
 reject 'street: handover in: vehicle'
@@ -27,9 +25,7 @@ expect_peer 'street: handed vehicle 0x[0-9a-f]+ over to player 1' 60
 expect 'street: handover in: vehicle [0-9]+ from player [0-9]+' 10
 # Its driver comes with the car, still in its seat.
 expect 'regions: handover in: npc [0-9]{8,} from player [0-9]+ .*\(inherited\)' 10
-pause 6
-cmd street count
-expect 'street count: .* [3-9] taken over' 5
+await_report 11 'street count: .* [3-9] taken over' street count
 shot wheels-guest-area-taken
 reject 'street: handover in: vehicle [0-9]+ from player [0-9]+ refused'
 reject 'watchdog: game thread silent'

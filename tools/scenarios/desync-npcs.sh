@@ -10,7 +10,7 @@ expect 'puppet 6[0-9]{4}: controller handed to the engine' 30
 expect 'resync: asking the host for' 60
 expect_peer 'resync: player [0-9]+ asked for' 15
 expect 'notice: Resyncing with the host' 60
-pause 20
+pause 20 # settle: the resync's window, in which the game's own checks must not fix a proxy (the consistency rejects below)
 cmd npc count
 expect "npcs shared: [1-9][0-9]*, own hidden: [0-9]+, in the session's record: [1-9]"
 # The losses were the network's: the game's own checks never had to fix a proxy.

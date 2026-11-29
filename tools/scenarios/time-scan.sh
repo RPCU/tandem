@@ -63,7 +63,7 @@ expect 'time: our V slowed to 0\.2' 5
 cmd time scan 0.2 5
 expect 'time: our V back to its own speed' 5
 mark
-pause 3
+pause 3 # settle: no slow-motion cue must play while both scan (the reject below)
 reject 'slow-motion cue on'
 expect 'time: test dilation over' 10
 expect 'time: our V slowed to 0\.2' 5

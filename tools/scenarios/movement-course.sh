@@ -24,5 +24,5 @@ else
 fi
 # How far the body stayed from the stream, per placement, is in the health lines.
 expect 'puppet [0-9]+: [0-9]+ frames, .* m from target' 10
-pause 5
+pause 5 # settle: after the lap, the game thread must not go silent (the reject below)
 reject 'watchdog: game thread silent'

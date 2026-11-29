@@ -13,12 +13,11 @@ cmd god on
 # The partner 7 m to our side; the ganger 12 m ahead of us, hostile to the
 # puppets only: it fights the partner's V and moves while it does.
 pat "$(spot test-field | awk '{ print $1 + 7, $2, $3, $4 }')"
-pause 2
 mark
 pmark
 cmd npc hostile puppets
 expect 'npc hostile: .* spawning \(true\)' 10
-pause 2
+pause 2 # settle: the ganger spawned before it is made immortal (its report line comes only every 5 s, later than this)
 cmd npc hostile immortal
 expect 'npc hostile immortal: [1-9]' 5
 expect "npc hostile: combat target player [0-9]+'s puppet" 30
@@ -28,7 +27,7 @@ pgame pilot run tools/pilot/routines/shoot-hostile.pilot >"$out/pilot-partner.lo
 shot pair-shot-shape
 pshot=$(pgame shot pair-shot-shape-partner) || fail "no screenshot of the partner"
 cp "$pshot" "$out/"
-pause 2
+pause 2 # settle: the last shots' lines come in (ours drawn up to 1.5 s after the partner's shot, the pairing's window)
 since | grep -F 'shot shape: player ' >"$out/shape-ours.txt" || true
 psince | grep -F 'shot shape: ours at npc ' >"$out/shape-partner.txt" || true
 summary=$(

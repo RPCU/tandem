@@ -10,22 +10,18 @@ partner_join
 # The partner's consent at the join rang already (and rang out while it
 # joined): the partner asks again, a new request, which rings.
 pcmd comms unlink Victor
-pause 2
+pause 2 # settle: the unlink reaches both games before the new request (no line when the link was off already)
 mark
 pmark
 pcmd comms link Victor
 expect 'comms: showing the link request of ' 20
 expect 'holocall: ringing from .*: the phone.s own call' 5
-pause 2
-cmd comms holocall
-expect "holocall: mode 1 .*the phone: tandem_partner_[0-9]+ phase 1 theirs, contact .+ PhoneAvatars.Avatar_Unknown; the HUD's ring: [^ ]" 5
+await_report 7 "holocall: mode 1 .*the phone: tandem_partner_[0-9]+ phase 1 theirs, contact .+ PhoneAvatars.Avatar_Unknown; the HUD's ring: [^ ]" comms holocall
 shot pair-phone-ring
 # Answered: the phone's own call view, then it closes, the link stays.
 cmd comms accept
 expect 'holocall: on the call with .*: the phone.s own call' 5
-pause 2
-cmd comms holocall
-expect 'holocall: mode 3 .*the phone: tandem_partner_[0-9]+ phase 2 ' 5
+await_report 7 'holocall: mode 3 .*the phone: tandem_partner_[0-9]+ phase 2 ' comms holocall
 shot pair-phone-on
 # (Its choices up: 30 s, pair-phone-choices.)
 expect 'holocall: the call with .* closed, the link stays' 35

@@ -36,9 +36,7 @@ pmark
 pcmd device friendly sentry
 expect "devices: player [0-9]+ operated $turret" 10
 expect "devices: $turret [A-Za-z]+ turned for every V here: " 10
-pause 4
-query target device sentry target
-expect_value "$target" '~' '^(none|other)$'
+await_value target '~' '^(none|other)$' 14 device sentry target
 pquery ptarget device sentry target
 expect_value "$ptarget" '~' '^(none|other)$'
 compare devices "$turret"

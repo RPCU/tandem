@@ -25,7 +25,7 @@ query before traffic "$car" position
 note "the car here before: $before"
 # The partner drives it on: our copy follows.
 pcmd remote push 10
-pause 4
+pause 4 # settle: the pushed car rolls to a stop (one impulse), its places compared after on both games (no line says it stopped)
 query after traffic "$car" position
 pquery pafter traffic "$car" position
 note "the car here after: $after, on the partner's game: $pafter"

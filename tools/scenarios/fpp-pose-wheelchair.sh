@@ -9,7 +9,7 @@ expect 'in the session as player' 30
 expect 'poses: player [0-9]+.s puppet animates rig [1-9][0-9]*' 20
 expect 'poses: player [0-9]+.s workspot 3264821666763472163: first person only' 20
 expect 'poses: player [0-9]+: hidden, a first-person pose' 5
-pause 2
+pause 2 # settle: the screenshot shows the puppet hidden in its first-person pose
 # To look at: the host's puppet is not on screen (it was 3 m in front).
 shot fpp-pose-wheelchair
 cmd poses report

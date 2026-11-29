@@ -41,7 +41,5 @@ expect_value "$plate" '~' '^script [0-9]+ [0-9]+ of [0-9]+ x [0-9]+ px, in view 
 # And back.
 cmd presence hud projection auto
 expect 'hud: projection asked: auto' 5
-pause 3
-query back nameplate path
-expect_value "$back" = engine
+await_value back = engine 13 nameplate path
 reject 'watchdog: game thread silent'

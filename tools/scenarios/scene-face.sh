@@ -10,9 +10,7 @@ expect 'scene: actor 50000 follows the host.s pose' 15
 expect "pose stream: npc 50000's face rig written on graph instance" 10
 # The proxy's face rig as the game has it: its bone count is a fact to note.
 expect "pose stream: npc 50000's face rig 0x[0-9a-f]+: [0-9]+ bones, mapped" 10
-pause 5
-cmd story scene report
-expect '[1-9][0-9]* rig poses heard' 5
+await_report 10 '[1-9][0-9]* rig poses heard' story scene report
 expect "pose stream: npc 50000's face rig let go" 20
 reject 'watchdog: game thread silent'
 # The mock player's face is not the proxy's rig: nothing moves here. Lips

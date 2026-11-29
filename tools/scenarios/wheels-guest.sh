@@ -16,7 +16,7 @@ expect 'wheels: vehicle 0x1 of player 1: health 0\.85' 10
 cmd wheels gun
 expect 'wheels: vehicle 1: gunner [0-9]+' 10
 expect_peer 'vehicle 0x1: gunner [1-9][0-9]*' 10
-pause 3
+pause 3 # settle: our V holds the gun a while, its aim sent, before it lets go (nothing checks the aim)
 cmd wheels ungun
 expect_peer 'vehicle 0x1: gunner 0 \(free\)' 10
 # Its street car chases our V (the host's own AI, the vehicle shared).
@@ -34,7 +34,5 @@ shot wheels-guest-wreck
 expect_peer 'out of the car the hard way \(kind 1\)' 30
 expect "wheels: player 1's car rolls on with nobody at the wheel" 10
 expect 'car left parked' 20
-pause 5
-cmd wheels
-expect 'wheels: our car none .*damaged copies' 10
+await_report 15 'wheels: our car none .*damaged copies' wheels
 reject 'watchdog: game thread silent'

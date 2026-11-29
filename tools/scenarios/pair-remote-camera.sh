@@ -17,9 +17,12 @@ expect 'devices: nearest camera [0-9a-f]+ [A-Za-z]+ at ' 10
 camera=$(since | grep -oE 'nearest camera [0-9a-f]+' | tail -1 | cut -d' ' -f3)
 note "the camera: $camera"
 pnear camera "$camera"
-# The partner stands beside the camera, our V where it is.
+# The partner stands beside the camera, our V where it is: its settle watch
+# armed after the goto (a hop under 5 m arms none), its line once it stands.
+pmark
 pcmd device goto camera
-pause 4
+pquery _armed settle
+expect_partner 'teleport: settled at ' 10
 mark
 pmark
 # Our V looks through it (as its control gives it): said as our activity,

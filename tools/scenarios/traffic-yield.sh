@@ -10,13 +10,11 @@
 # at -1602; five runs, 2026-11-22, no stop in 120 s).
 ensure host
 at "${YIELD_AT:-drake-ave}"
-pause 5
+pause 5 # settle: the street's traffic comes round our V before the guest joins (no line says so)
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode mirror --offset -6,0,0 --body female
 expect 'joined \(player [0-9]+' 20
 expect 'puppet [0-9]+: controller handed to the engine' 30
-pause 3
-cmd street count
-expect 'street count: [0-9]+ \([1-9][0-9]* run by us' 10
+await_report 13 'street count: [0-9]+ \([1-9][0-9]* run by us' street count
 # A car heading north (yaw within 60 degrees of 0: its right, the kerb, is
 # east), 15 to 80 m from our V, the nearest: its place is in its lane.
 lane=''
@@ -27,7 +25,7 @@ for _ in 1 2 3 4 5 6; do
   lane=$(since | sed -n 's/.*street lanes: vehicle [0-9]* at \(-\{0,1\}[0-9.]*\) \(-\{0,1\}[0-9.]*\) \(-\{0,1\}[0-9.]*\) yaw \(-\{0,1\}[0-9.]*\), \([0-9.]*\) m from our V.*/\5 \1 \2 \3 \4/p' |
     awk '$1 >= 15 && $1 <= 80 && ($5 < 60 && $5 > -60 || $5 > 300) { print }' | sort -n | head -1)
   [ -z "$lane" ] || break
-  pause 5
+  pause 5 # settle: the next try, when other cars have come
 done
 [ -n "$lane" ] || fail "no car of ours heading north 15 to 80 m from our V to stand in the lane of"
 read -r _ lx ly lz _ <<<"$lane"

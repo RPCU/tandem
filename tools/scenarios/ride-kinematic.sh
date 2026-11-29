@@ -12,9 +12,7 @@ expect "vehicle ride: in player [0-9]+'s car, seat seat_(front_right|back_left|b
 # (the kinematic move is no teleport of our V's mount: vehicles.md §13.141).
 expect_peer 'street: 4 cars of .* round player' 45
 expect 'street: vehicle [0-9]+ .* spawning at' 15
-pause 6
-cmd street count
-expect 'street count: [0-9]+ \(0 run by us, 5 shown as proxies; 1 parked, 0 wrecks.* 5 proxy body\(ies\) here' 10
+await_report 16 'street count: [0-9]+ \(0 run by us, 5 shown as proxies; 1 parked, 0 wrecks.* 5 proxy body\(ies\) here' street count
 shot ride-kinematic
 # Moved by the engine, held kinematic, put where told (the error of a moved
 # body under 5 cm), none teleported but for the first placements.

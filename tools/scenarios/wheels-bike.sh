@@ -12,6 +12,6 @@ expect 'wheels: player 1 left vehicle 0x1 the hard way \(kind 3' 10
 expect "wheels: player 1's car rolls on with nobody at the wheel" 10
 shot wheels-bike-knocked
 expect 'player 1: on foot' 20
-pause 8
+pause 8 # settle: the screenshot shows the rider lying where it fell, the bike come to rest
 shot wheels-bike-lying
 reject 'watchdog: game thread silent'

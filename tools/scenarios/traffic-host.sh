@@ -6,15 +6,13 @@
 # "X Y Z [YAW]", default drake-ave, testing.md "Fixtures") is a busy street.
 ensure host
 at "${TRAFFIC_AT:-drake-ave}"
-pause 5
+pause 5 # settle: the street's traffic comes round our V before the guest joins (no line says so)
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body female --ram-traffic 4 --steal-at 25 --steal-driven --drive-seconds 15
 expect 'joined \(player [0-9]+' 20
 # Every car and bike of our world near a player is announced, and the guest
 # hears of each one once.
 expect_peer 'street: vehicle 0x[0-9a-f]+ ' 30
-pause 3
-cmd street count
-expect 'street count: [0-9]+ \([1-9][0-9]* run by us' 10
+await_report 13 'street count: [0-9]+ \([1-9][0-9]* run by us' street count
 # The guest's car rams one: our game applies it to the real car (its driver
 # honks, panics or is knocked out, the game's own way).
 expect_peer 'street: rammed vehicle' 30

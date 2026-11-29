@@ -7,7 +7,7 @@ expect 'in the session as player' 30
 expect 'ride: asked to ride with player 1 or follow' 40
 cmd ride follow
 expect 'ride: following player 1 \(chosen\)' 5
-pause 8
+pause 8 # settle: following, our V must not be seated in the ride (the reject below)
 reject 'ride: seated in'
 expect_peer 'out of the car' 60
 reject 'watchdog: game thread silent'

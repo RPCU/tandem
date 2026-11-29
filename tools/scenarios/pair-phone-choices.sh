@@ -14,7 +14,7 @@ call() {
   # already: off on both first, so that it asks again, and rings.
   cmd comms unlink Alan
   pcmd comms unlink Victor
-  pause 2
+  pause 2 # settle: the unlink reaches both games before the new request (no line when the link was off already)
   mark
   pmark
   pcmd phone call Victor
@@ -25,13 +25,10 @@ call() {
   # hang up; the partner's without trade (its own tandem.ini: off).
   expect 'choice: a call.s choices shown \(4 options\)' 5
   expect_partner 'choice: a call.s choices shown \(3 options\)' 10
-  pause 2
 }
 call
-cmd comms callhub
-expect 'holocall: choices with .+: Trade \| Join .+ \| Ask .+ to join you \| Hang up \(drawn true\)' 5
-pcmd comms callhub
-expect_partner 'holocall: choices with .+: Join .+ \| Ask .+ to join you \| Hang up \(drawn true\)' 5
+await_report 7 'holocall: choices with .+: Trade \| Join .+ \| Ask .+ to join you \| Hang up \(drawn true\)' comms callhub
+await_preport 7 'holocall: choices with .+: Join .+ \| Ask .+ to join you \| Hang up \(drawn true\)' comms callhub
 shot pair-call-choices
 pshot pair-call-choices-partner
 # Ours picks "Ask NAME to join you": a regroup offer on theirs, the call
@@ -53,13 +50,13 @@ expect 'holocall: mode 0 ' 5
 # Again, and the partner picks "Hang up": the link breaks on both, the call
 # is over on both.
 call
+# The partner's choices drawn before its pick.
+await_preport 7 'holocall: choices with .+: Join .+ \| Ask .+ to join you \| Hang up \(drawn true\)' comms callhub
 pcmd comms callpick Hang up
 expect_partner 'holocall: Hang up chosen on the call with ' 5
 expect_partner 'comms: hanging up on .+ \(link was 3\)' 5
 expect 'comms: link with .+: 3 -> [12]' 10
-pause 3
-cmd comms holocall
-expect 'holocall: mode 0 ' 10
+await_report 13 'holocall: mode 0 ' comms holocall
 pcmd comms holocall
 expect_partner 'holocall: mode 0 ' 5
 reject 'watchdog: game thread silent'

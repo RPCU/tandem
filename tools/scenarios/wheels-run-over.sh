@@ -16,7 +16,7 @@ expect_peer 'driving Vehicle\.[A-Za-z0-9_]+ \(0x[0-9a-f]+\) in seat_front_left' 
 expect 'copy spawning' 30
 expect 'seated in seat_front_left' 30
 # Five passes or so (one every 4 s).
-pause 20
+pause 20 # settle: five passes or so through our V; its health must not fall in them (the checks below)
 shot wheels-run-over
 query after health
 expect_changed "$before" "$after" same

@@ -19,18 +19,14 @@ expect_peer 'summon: our car Vehicle\.[A-Za-z0-9_]+ drives in from 50 m' 40
 expect "summons: player [0-9]+'s $VEHICLE: copy spawned, driving in" 15
 expect "summons: player [0-9]+'s $VEHICLE follows its owner's stream, driving in" 10
 # Driving in: the copy is where its owner's stream is drawn, and alone.
-pause 2
-query lag summons lag
-expect_value "$lag" '<' 1.0
+await_value lag '<' 1.0 12 summons lag
 query copies summons copies
 expect_value "$copies" = 1
 shot summon-arriving
 expect_peer 'summon: our car parked by us' 20
 expect "summons: player [0-9]+'s $VEHICLE parked here" 10
-pause 3
 # Parked: where its owner's game has it, on both games.
-query off summons off
-expect_value "$off" '<' 1.0
+await_value off '<' 1.0 13 summons off
 query at summons at
 gap=$(apart "$at")
 note "parked copy $gap m from the mock player's car"
@@ -45,19 +41,17 @@ shot summon-parked
 # moves (a teleport out of the way, then it drives in).
 expect_peer 'summon: our car .* drives in from 50 m \(summoned again\)' 30
 expect "summons: player [0-9]+'s $VEHICLE follows its owner's stream, driving in" 10
-pause 2
-query lag summons lag
-expect_value "$lag" '<' 1.0
+await_value lag '<' 1.0 12 summons lag
 # Parked again: the second "parked here" (the first arrival's answered at
 # once, the place asked mid-way, 18.8 m short, 2026-11-29).
 parked=''
 for _ in $(seq 1 20); do
   [ "$(since | grep -cE "summons: player [0-9]+'s $VEHICLE parked here")" -lt 2 ] || parked=1
   [ -z "$parked" ] || break
-  sleep 1
+  sleep 1 # settle: asked again each second until the second "parked here"
 done
 [ -n "$parked" ] || fail "the copy did not park again within 20 s"
-pause 3
+pause 3 # settle: the parked copy's place final before it is set against the mock player's (a gap computed here, no query to await)
 query at summons at
 gap=$(apart "$at")
 expect_value "$gap" '<' 1.0
@@ -69,9 +63,7 @@ expect_value "$arrivals" = 2
 expect_peer 'summon: we get in our car' 20
 expect "player [0-9]+: drives $VEHICLE, its parked copy" 15
 expect 'seated in seat_front_left' 15
-pause 2
-query seated summons seated
-expect_value "$seated" = yes
+await_value seated = yes 12 summons seated
 query copies summons copies
 expect_value "$copies" = 1
 shot summon-boarded

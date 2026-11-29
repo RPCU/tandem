@@ -9,7 +9,7 @@ expect 'seated in seat_front_left' 30
 # Our V into a free seat of the copy (beside the puppet, or behind it).
 cmd vehicle ride
 expect "vehicle ride: in player [0-9]+'s car, seat seat_(front_right|back_left|back_right)" 10
-pause 2
+pause 2 # settle: our V sat in the seat before it draws (the ride's line is said as the mount is asked; no line says it sits)
 # A gun, the game's way from a seat.
 cmd wheels draw
 expect 'wheels: draw in seat_[a-z_]+ of vehicle [0-9]+ \(copy of player 1\): no weapons false, no combat false' 5

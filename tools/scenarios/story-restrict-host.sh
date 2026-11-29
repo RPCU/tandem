@@ -25,7 +25,7 @@ cmd story restrict off GameplayRestriction.BlockAllHubMenu
 # The phone kept away and nothing else (a save can hold it through hours of
 # free roam): no moment, and not said to the guests.
 cmd story restrict on GameplayRestriction.NoPhone
-pause 2
+pause 2 # settle: NoPhone must make no host moment in this window (the report below, the rejects)
 cmd story restrict
 expect 'story: restrictions: host moment false' 5
 cmd story restrict off GameplayRestriction.NoPhone

@@ -7,10 +7,10 @@ peer host --mode front --body male --story tools/scenarios/story-worlds.story
 expect 'in the session as player' 30
 # Jacked in from a chair: its body stays, sitting, where it was.
 expect 'elsewhere: player 1 is in cyberspace, body left sitting or lying where it was' 15
-# Its scene is another world's: no weapons lowered, no offer to join.
-pause 3
+# Its scene is another world's: no weapons lowered, no offer to join (the
+# rejects at the end).
 # On with its body out of sight: hidden, marker off.
-expect 'elsewhere: player 1 is in cyberspace, body out of sight: hidden' 10
+expect 'elsewhere: player 1 is in cyberspace, body out of sight: hidden' 13
 expect "elsewhere: player 1's puppet hidden" 5
 expect 'marker: player 1 off for now' 5
 # Back: shown again where it is.

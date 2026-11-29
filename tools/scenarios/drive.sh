@@ -21,5 +21,5 @@ expect_value "$afoot" = none
 # released the car once per mount: engine-knowledge §13.6).
 cmd vehicle clear
 expect 'vehicle clear: done' 10
-pause 8
+pause 8 # settle: the copy's deletion must not stall the game thread (the reject below)
 reject 'watchdog: game thread silent'

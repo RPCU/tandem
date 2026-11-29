@@ -19,7 +19,7 @@ expect_value "$ours" '~' '^Vehicle\.v_standard25_mahir_supron_player seat_back_(
 expect_value "${ours##* }" = "${theirs##* }"
 cmd ride
 expect 'ride: its seats:.*seat_front_right\(taken\)' 5
-pause 3
+pause 3 # settle: our V's way into the seat over before it gets out (the mount is said at once; no line says the entering ended)
 cmd vehicle unride
 expect 'player [0-9]+: on foot' 30
 expect 'player [0-9]+: ride 0 ' 10

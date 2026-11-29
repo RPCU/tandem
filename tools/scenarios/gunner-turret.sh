@@ -20,7 +20,7 @@ shot gunner-turret-fire
 # the turret's. Look for the barrel following the guest's slow sweep.
 cmd wheels turret turret
 expect 'wheels: turret look-at part turret' 5
-pause 4
+pause 4 # settle: the screenshot shows the barrel turned to the gunner's aim
 shot gunner-turret-look
 cmd wheels turret off
 cmd wheels
