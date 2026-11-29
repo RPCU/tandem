@@ -349,15 +349,16 @@ std::optional<float> HackLeft(float seconds, std::uint64_t startUs, std::uint64_
 enum class Replay : std::uint8_t { Play, NotHere, Playing };
 Replay ReplayOf(bool loaded, float playingLeftS);
 
-// The glitch bit our look takes our copy to have (kDeviceGlitching). A hack
-// our copy played (ours or a replay) ends on its own timer, about when the
-// host's copy of it does: for kGlitchGraceS after that (`endedAgoS` in
-// [0, kGlitchGraceS)) the copy counts as glitching while the session's word
-// has it so, or says nothing yet. So the end of our V's hack is never told
-// as a change of ours (the host's ends itself), and our copy is not made to
-// glitch again for the moment the host's word takes to come. Later, the
-// word is followed: a host whose NPCs still investigate keeps it glitching.
-inline constexpr float kGlitchGraceS = 2.f;
+// The glitch bit our look takes our copy to have (kDeviceGlitching). Every
+// copy plays a hack for its length on the host clock (its own timer): for
+// kGlitchHoldS after the hack our copy played (ours or a replay) ended
+// (`endedAgoS` in [0, kGlitchHoldS)), the copy counts as glitching while the
+// session's word has it so, or says nothing yet. So the end of a hack is
+// never told as a change of ours (the host's copy ends itself), and our
+// copy is not made to glitch again while the host's keeps glitching longer
+// (vanilla holds it while that game's NPCs investigate it). A word that the
+// glitch is over ends the hold (the script forgets the hack).
+inline constexpr float kGlitchHoldS = 30.f;
 std::uint16_t SeenFlags(std::uint16_t flags, bool known, std::uint16_t wanted, float endedAgoS);
 
 // Whether another player's hack is marked on a device in our world ("Hacked
