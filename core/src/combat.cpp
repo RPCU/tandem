@@ -58,4 +58,41 @@ PathFix FollowPath(const proto::Vec3 &copy, const proto::ThrowPath &real) {
     return off > kThrowRestSlack ? PathFix::Place : PathFix::None;
   return off > kThrowPathSlack ? PathFix::Relaunch : PathFix::None;
 }
+
+float Allowance(float prevention, float recordMultiplier) {
+  return std::max(prevention, 1.f) * std::max(recordMultiplier, 1.f);
+}
+
+std::vector<float> CapForwarded(const std::vector<float> &values, const std::vector<float> &sent,
+                                bool standIn, float allowance, float oneShotCap) {
+  std::vector<float> out(values);
+  float total = 0.f;
+  for (std::size_t i = 0; i < out.size(); ++i) {
+    const float said = i < sent.size() ? sent[i] : 0.f;
+    float most = 0.f;
+    if (said > 0.f)
+      most = std::max(said * allowance * 1.01f, 1.f);
+    out[i] = standIn ? said : std::min(out[i], most);
+    total += out[i];
+  }
+  if (oneShotCap > 0.f && total > oneShotCap) {
+    const float share = oneShotCap / total;
+    for (auto &value : out)
+      value *= share;
+  }
+  return out;
+}
+
+std::int32_t PickSpot(std::int32_t index, const std::vector<bool> &matches,
+                      const std::vector<bool> &dead) {
+  const auto n = static_cast<std::int32_t>(matches.size());
+  if (index >= 0 && index < n && matches[static_cast<std::size_t>(index)])
+    return index;
+  for (std::int32_t i = 0; i < n; ++i) {
+    const auto at = static_cast<std::size_t>(i);
+    if (matches[at] && !(at < dead.size() && dead[at]))
+      return i;
+  }
+  return -1;
+}
 } // namespace tandem::combat

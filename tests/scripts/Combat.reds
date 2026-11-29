@@ -1,0 +1,187 @@
+// scripts/tandem/Combat.reds outside the game: a hit another game computed,
+// on our V (TandemCombat.CapForwarded): what it reads of the hit (the sent
+// values, the record, a stand-in, the weapon) and what core's rule
+// (TandemCombatRules, core/src/combat.cpp) makes of it; and which weak spot
+// another V's fire takes (TandemWeakSpots.Pick).
+
+public abstract class VmStubsCombat {
+  // combat::Allowance, CapForwarded and PickSpot as core has them.
+  public static func TandemCombatRules_Allowance(prevention: Float, recordMultiplier: Float) -> Float {
+    return MaxF(prevention, 1.0) * MaxF(recordMultiplier, 1.0);
+  }
+
+  public static func TandemCombatRules_CapForwarded(values: array<Float>, sent: array<Float>, standIn: Bool, allowance: Float, oneShotCap: Float) -> array<Float> {
+    TandemVmSetStr("cap", s"standIn \(standIn) allowance \(allowance) oneShot \(oneShotCap)");
+    let out: array<Float>;
+    let total = 0.0;
+    let i = 0;
+    while i < ArraySize(values) {
+      let said = i < ArraySize(sent) ? sent[i] : 0.0;
+      let most = said > 0.0 ? MaxF(said * allowance * 1.01, 1.0) : 0.0;
+      let value = standIn ? said : MinF(values[i], most);
+      ArrayPush(out, value);
+      total += value;
+      i += 1;
+    }
+    if oneShotCap > 0.0 && total > oneShotCap {
+      let share = oneShotCap / total;
+      i = 0;
+      while i < ArraySize(out) {
+        out[i] *= share;
+        i += 1;
+      }
+    }
+    return out;
+  }
+
+  public static func TandemCombatRules_PickSpot(index: Int32, matches: array<Bool>, dead: array<Bool>) -> Int32 {
+    TandemVmSetStr("pick", s"\(index) \(ArraySize(matches))");
+    if index >= 0 && index < ArraySize(matches) && matches[index] {
+      return index;
+    }
+    let i = 0;
+    while i < ArraySize(matches) {
+      if matches[i] && !dead[i] {
+        return i;
+      }
+      i += 1;
+    }
+    return -1;
+  }
+
+  // A float constant of TweakDB: its default (the scene's stats are 0, so
+  // the one-shot cap, a share of the max health, is none).
+  public static func TweakDBInterface_GetFloat(path: TweakDBID, defaultValue: Float) -> Float {
+    return defaultValue;
+  }
+
+  // TandemVmSetInt("difficulty", N): the session's gameDifficulty.
+  public static func StatsDataSystem_GetDifficulty() -> gameDifficulty {
+    return IntEnum<gameDifficulty>(TandemVmGetInt("difficulty"));
+  }
+}
+
+// What the hit computed, per damage type (gameAttackComputed's natives).
+public class VmAttackComputed extends gameAttackComputed {
+  public let vmValues: array<Float>;
+
+  public func GetAttackValues() -> array<Float> {
+    return this.vmValues;
+  }
+
+  public func SetAttackValues(attackValues: array<Float>) -> Void {
+    this.vmValues = attackValues;
+  }
+
+  public func GetTotalAttackValue(statPoolType: gamedataStatPoolType) -> Float {
+    let total = 0.0;
+    for value in this.vmValues {
+      total += value;
+    }
+    return total;
+  }
+
+  public func Said() -> String {
+    let out = "";
+    for value in this.vmValues {
+      out += s"\(value) ";
+    }
+    return out;
+  }
+}
+
+public class VmAttackRecord extends Attack_Record {
+  public let vmId: TweakDBID;
+  public let vmPlayerMultiplier: Float;
+
+  public func GetID() -> TweakDBID {
+    return this.vmId;
+  }
+
+  public func PlayerIncomingDamageMultiplier() -> Float {
+    return this.vmPlayerMultiplier;
+  }
+}
+
+public class VmAttack extends IAttack {
+  public let vmRecord: ref<Attack_Record>;
+
+  public func GetRecord() -> wref<Attack_Record> {
+    return this.vmRecord;
+  }
+}
+
+// The host's NPC hits our V: the values it sent (TandemNpcs.ForwardedSent).
+public class VmForwarding extends VmTandemSystem {
+  public let vmSent: array<Float>;
+
+  public func ForwardedSent(hit: ref<gameHitEvent>, out sent: array<Float>) -> Bool {
+    sent = this.vmSent;
+    return ArraySize(this.vmSent) > 0;
+  }
+}
+
+public abstract class VmCombat {
+  // A forwarded hit on our V of `values` per type, by an attack of `record`
+  // (its multiplier for players), the host having sent `sent`.
+  public static func Hit(record: TweakDBID, multiplier: Float, values: array<Float>, sent: array<Float>) -> ref<gameHitEvent> {
+    VmScene.Reset();
+    let player = VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let system = new VmForwarding();
+    system.vmSent = sent;
+    TandemVmSet("system:TandemSystem", system);
+    let attack = new VmAttackRecord();
+    attack.vmId = record;
+    attack.vmPlayerMultiplier = multiplier;
+    let definition = new VmAttack();
+    definition.vmRecord = attack;
+    let hit = new gameHitEvent();
+    hit.target = player;
+    hit.attackData = new AttackData();
+    hit.attackData.SetAttackDefinition(definition);
+    let computed = new VmAttackComputed();
+    computed.vmValues = values;
+    hit.attackComputed = computed;
+    return hit;
+  }
+
+  public static func Said(hit: ref<gameHitEvent>) -> String {
+    return (hit.attackComputed as VmAttackComputed).Said();
+  }
+}
+
+public class TandemVmTestCombatCap {
+  // The attack's own record: each type at most what was sent, 1 % over;
+  // our armour's lower value kept. Normal difficulty: no one-shot cap.
+  public static func TestOwnRecord() -> Void {
+    let hit = VmCombat.Hit(t"Attacks.Test", 1.0, [8.0, 30.0], [10.0, 20.0]);
+    TandemCombat.CapForwarded(GetGameInstance(), hit);
+    TandemVmEqualStr(TandemVmGetStr("cap"), "standIn false allowance 1 oneShot 0", "what the rule was asked");
+    TandemVmEqualStr(VmCombat.Said(hit), "8 20.2 ", "capped per type");
+  }
+
+  // A stand-in record (Attacks.ForwardPush): the sender's values are the
+  // hit, its own multiplier for players never read.
+  public static func TestStandIn() -> Void {
+    let hit = VmCombat.Hit(t"Attacks.ForwardPush", 3.0, [392.96], [10.0]);
+    TandemCombat.CapForwarded(GetGameInstance(), hit);
+    TandemVmEqualStr(TandemVmGetStr("cap"), "standIn true allowance 1 oneShot 0", "a stand-in: no multiplier");
+    TandemVmEqualStr(VmCombat.Said(hit), "10 ", "the sender's word");
+  }
+
+  // The record's multiplier for players lets more through.
+  public static func TestRecordMultiplier() -> Void {
+    let hit = VmCombat.Hit(t"Attacks.Test", 2.0, [30.0], [10.0]);
+    TandemCombat.CapForwarded(GetGameInstance(), hit);
+    TandemVmEqualStr(TandemVmGetStr("cap"), "standIn false allowance 2 oneShot 0", "the record's multiplier");
+    TandemVmEqualStr(VmCombat.Said(hit), "20.2 ", "twice what was sent, 1 % over");
+  }
+
+  // Nothing sent (not a forwarded hit): left as our game computed it.
+  public static func TestNotForwarded() -> Void {
+    let hit = VmCombat.Hit(t"Attacks.Test", 1.0, [30.0], []);
+    TandemCombat.CapForwarded(GetGameInstance(), hit);
+    TandemVmEqualStr(TandemVmGetStr("cap"), "", "the rule not asked");
+    TandemVmEqualStr(VmCombat.Said(hit), "30 ", "unchanged");
+  }
+}

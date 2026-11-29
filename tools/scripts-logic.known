@@ -20,12 +20,6 @@ Breach.reds TandemBreach.Apply
 Breach.reds TandemBreach.DeviceOutcome
 Breach.reds TandemBreach.IsLoot
 Breach.reds TandemBreach.NpcOutcome
-Combat.reds DamageSystem.DealDamages
-Combat.reds DamageSystem.ProcessInstantKill
-Combat.reds DamageSystem.ProcessPipeline
-Combat.reds NPCPuppet.OnStatusEffectApplied
-Combat.reds TandemCombat.CapForwarded
-Combat.reds TandemWeakSpots.Take
 Comms.reds TandemComms.Apply
 Comms.reds TandemComms.HideHack
 Comms.reds TandemComms.Icon

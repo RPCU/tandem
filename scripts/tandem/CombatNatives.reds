@@ -116,3 +116,18 @@ public native class TandemFight extends IScriptable {
   public static native func TakeEvents() -> array<TandemFightEvent>
   public static native func StrikeLoss(health: Float, maxHealth: Float, damage: Float, flags: Int32, minHealth: Float, immortal: Bool) -> Float
 }
+
+// Combat's rules (plugin/src/combat_rules_natives.cpp, tandem/combat.hpp,
+// its doctests). Pure: any thread.
+public native class TandemCombatRules extends IScriptable {
+  // Guest: a hit another game computed, on our V. What our rules may raise
+  // it by (the police's and the record's multipliers, each at least 1); each
+  // damage type at most the sender's times that, 1 % and 1 point over (a
+  // stand-in record's: the sender's own), then scaled down to the one-shot
+  // cap (> 0) when over it.
+  public static native func Allowance(prevention: Float, recordMultiplier: Float) -> Float
+  public static native func CapForwarded(values: array<Float>, sent: array<Float>, standIn: Bool, allowance: Float, oneShotCap: Float) -> array<Float>
+  // The NPC's owner: which weak spot another V's fire took: the one at
+  // `index` when of the hit's record, else the first of it not dead (-1).
+  public static native func PickSpot(index: Int32, matches: array<Bool>, dead: array<Bool>) -> Int32
+}
