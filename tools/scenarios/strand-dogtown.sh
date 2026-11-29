@@ -12,9 +12,13 @@ expect 'in the session as player' 30
 expect 'story: joining the host.s story' 20
 query joined_where strand where
 expect_value "$joined_where" '~' 'dogtown false'
-# Into Dogtown (a guest rides in with the host; here a teleport of the test).
-query point strand dogtown
-expect_value "$point" '~' '^[0-9]+$'
+# Into Dogtown (a guest rides in with the host; here a teleport of the
+# test): a Dogtown fast-travel point our save knows, else DOGTOWN_AT ("X Y
+# Z"), else the fixture `dogtown` (fixtures.txt).
+dogtown_at=${DOGTOWN_AT:-$(awk '$1 == "dogtown" { print $2, $3, $4 }' tools/scenarios/fixtures.txt)}
+# shellcheck disable=SC2086 # (dogtown_at: three words)
+query point strand dogtown $dogtown_at
+expect_value "$point" '~' '^([0-9]+|at .+)$'
 pause 10
 query in_where strand where
 expect_value "$in_where" '~' 'dogtown true'
