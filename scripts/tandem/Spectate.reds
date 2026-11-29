@@ -282,7 +282,9 @@ public class TandemSpectate {
     }
     let tier = story.TierOf(host);
     let scenes = story.Scenes();
-    let placeOffered = IsDefined(scenes) && scenes.WatchOpen();
+    // One offer on Choice1 at a time: the place to watch (Scenes.reds) or
+    // the join (Story.reds, tier 4 far from the host) first, then ours.
+    let placeOffered = (IsDefined(scenes) && scenes.WatchOpen()) || story.JoinOfferOpen();
     this.Offer(player, moment && !this.m_watching && !this.m_finishing && !this.m_chosen && TandemStory.SpectateShared() && TandemStory.SpectateOn() && tier >= 2 && tier <= 4 && !placeOffered);
     let change = TandemStory.SpectateUpdate((flags & 16) != 0, (flags & 64) != 0, (flags & 8) != 0, story.Grouped(), TandemElsewhere.Inside(this.m_game), TandemElsewhere.IsElsewhere(this.m_game, host), tier, hostRiding, hostFree, inVehicle, cannotLoad, hostPose, this.m_chosen, at.W >= 0.5, at.X, at.Y, at.Z, here.X, here.Y, here.Z);
     let why = TandemStory.SpectateWhy();
@@ -311,8 +313,9 @@ public class TandemSpectate {
   }
 
   // The hint that offers the host's eyes: the game's own input hint, the
-  // player's binding for Choice1 (the place-to-watch offer of Scenes.reds
-  // and "Stop watching" use the same key, never at the same time).
+  // player's binding for Choice1 (the place-to-watch offer of Scenes.reds,
+  // the join offer of Story.reds and "Stop watching" use the same key,
+  // never at the same time).
   private func Offer(player: ref<PlayerPuppet>, on: Bool) -> Void {
     if on && !this.m_offered {
       this.m_offered = true;

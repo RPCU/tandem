@@ -320,8 +320,9 @@ story restrict` (report), `story restrict on|off REC` (a test
       `HostFirstPerson`, held `poses::kPoseHoldUs`; the puppet is hidden
       all the while). Or (g), in the moment it shares, once the player
       pressed the offer ("Watch through their eyes", `Choice1`, shown
-      while the host's tier is 2 to 4 and the place-to-watch offer is not
-      up), until it presses "Stop watching" or the moment ends
+      while the host's tier is 2 to 4 and neither the place-to-watch offer
+      nor the join offer is up: one offer on the key at a time, one press
+      took both at tier 4, 2026-11-29), until it presses "Stop watching" or the moment ends
       (`SpectateInput::chosen`). Each
       start logs its letter and why
       (`spectate: watching … our V parked: (a) a cutscene…`), a change of

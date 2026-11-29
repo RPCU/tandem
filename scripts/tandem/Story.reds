@@ -414,6 +414,12 @@ public class TandemStorySystem extends ScriptableSystem {
   }
 
   // Scene replay (Scenes.reds): the host's scenes for its guests.
+  // The join offer is up (Spectate.reds offers the host's eyes only when it
+  // is not: both on Choice1, and one press took both, 2026-11-29).
+  public func JoinOfferOpen() -> Bool {
+    return this.m_offerOpen;
+  }
+
   public func Scenes() -> ref<TandemScenes> {
     return this.m_scenes;
   }
