@@ -167,6 +167,7 @@
 #include <format>
 #include <fstream>
 #include <iostream>
+#include <limits>
 #include <map>
 #include <numbers>
 #include <optional>
@@ -8515,13 +8516,37 @@ int main(int argc, char **argv) {
       pendingHacks.push_back({now + 1500ms, {.npc = npc}, TweakDBID(options.hackEffect)});
       Log("upload {} on npc {} (1.5 s)", options.hackAction, npc);
     }
+    // The live replayed NPC nearest the guest's V (its proxy is the one the
+    // guest's game has first, as a real host's attacker stands by it); 0:
+    // none. The lowest id stood 66 m off in the recording of 2026-11-28, its
+    // proxy not there yet when it hacked (hacks-interrupt: "dropped (no V,
+    // proxy or record)").
+    const auto nearestLiveNpc = [&]() -> tandem::proto::NpcId {
+      const auto them = otherV ? std::optional<Vec3>(otherV->position) : puppeteer.HeardAt();
+      tandem::proto::NpcId best = 0;
+      float bestDistance = 0.f;
+      for (const auto npc : replayedNpcs) {
+        if (deadNpcs.contains(npc))
+          continue;
+        const auto known = endpoint->SharedNpcs().find(npc);
+        const float d = them && known != endpoint->SharedNpcs().end()
+                            ? distance(*them, known->second.position)
+                            : std::numeric_limits<float>::max();
+        if (best == 0 || d < bestDistance) {
+          best = npc;
+          bestDistance = d;
+        }
+      }
+      return best;
+    };
     // --hack-player: one of our NPCs hacks the first guest.
     if (options.hackPlayerSeconds && options.host && !replayedNpcs.empty() &&
         endpoint->Players().size() > 1 && now >= nextPlayerHack) {
       nextPlayerHack = now + std::chrono::seconds(options.hackPlayerSeconds);
       for (const auto &[id, info] : endpoint->Players())
         if (id != endpoint->You()) {
-          const auto npc = *replayedNpcs.begin();
+          const auto nearest = nearestLiveNpc();
+          const auto npc = nearest != 0 ? nearest : *replayedNpcs.begin();
           const bool trace = options.npcHack == "AIQuickHack.HackRevealPosition";
           endpoint->SendPlayerHack(
               {.player = id,
@@ -8567,12 +8592,7 @@ int main(int argc, char **argv) {
     // attack record (the game falls back to a plain bullet).
     if (options.hitYouSeconds && options.host && now >= nextHitYou) {
       nextHitYou = now + std::chrono::seconds(options.hitYouSeconds);
-      tandem::proto::NpcId shooter = 0;
-      for (const auto npc : replayedNpcs)
-        if (!deadNpcs.contains(npc)) {
-          shooter = npc;
-          break;
-        }
+      const tandem::proto::NpcId shooter = nearestLiveNpc();
       // --hit-you-kind explosion, pressure: an area attack of the NPC's (a
       // grenade's blast, a pressure wave) with the game's own attack record,
       // 30 physical; the guest's game runs its side (armour, the blast's
