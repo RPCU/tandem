@@ -8,6 +8,8 @@
 
 #include <algorithm>
 #include <atomic>
+#include <deque>
+#include <map>
 #include <mutex>
 #include <utility>
 
@@ -39,12 +41,52 @@ bool Reached(enet_uint32 now, enet_uint32 when) {
 }
 } // namespace
 
+namespace {
+thread_local const std::uint64_t *t_clock = nullptr;
+} // namespace
+
 std::uint64_t NowUs() {
+  if (t_clock)
+    return *t_clock;
   using namespace std::chrono;
   return duration_cast<microseconds>(steady_clock::now().time_since_epoch()).count();
 }
 
+void SetThreadClock(const std::uint64_t *now) { t_clock = now; }
+
+// A session with no socket: what a trace's replay injects, and what was sent.
+struct Session::OfflineWire {
+  std::deque<Event> queued;
+  std::map<PeerId, std::uint64_t> connected; // peer: when last heard
+  std::vector<Sent> sent;
+
+  std::vector<Event> Poll() {
+    std::vector<Event> out;
+    while (!queued.empty()) {
+      auto event = std::move(queued.front());
+      queued.pop_front();
+      const auto now = NowUs();
+      if (event.kind == Event::Kind::Connected)
+        connected[event.peer] = now;
+      else if (event.kind == Event::Kind::Disconnected)
+        connected.erase(event.peer);
+      else if (const auto it = connected.find(event.peer); it != connected.end())
+        it->second = now;
+      out.push_back(std::move(event));
+    }
+    return out;
+  }
+  bool Send(PeerId peer, const proto::Message &message) {
+    if (!connected.contains(peer))
+      return false;
+    sent.push_back({peer, message});
+    return true;
+  }
+};
+
 struct Session::Impl {
+  std::unique_ptr<OfflineWire> offline;
+  bool enet{true}; // holds a use of ENet (not Offline)
   ENetHost *host{};
   enet_uint32 timeoutMs{};
   // Guest: the host while the connection is being set up, since when, and
@@ -75,7 +117,8 @@ struct Session::Impl {
     relay.reset();
     if (host)
       enet_host_destroy(host);
-    ReleaseEnet();
+    if (enet)
+      ReleaseEnet();
   }
 
   PeerId IdOf(const ENetPeer *peer) const { return static_cast<PeerId>(peer - host->peers) + 1; }
@@ -189,6 +232,24 @@ Session::Session(std::unique_ptr<Impl> impl, bool isHost)
 
 Session::~Session() = default;
 
+std::unique_ptr<Session> Session::Offline(bool host) {
+  auto impl = std::make_unique<Impl>();
+  impl->enet = false;
+  impl->offline = std::make_unique<OfflineWire>();
+  return std::unique_ptr<Session>(new Session(std::move(impl), host));
+}
+
+void Session::Inject(Event event) {
+  if (m_impl->offline)
+    m_impl->offline->queued.push_back(std::move(event));
+}
+
+std::vector<Session::Sent> Session::TakeSent() {
+  if (!m_impl->offline)
+    return {};
+  return std::exchange(m_impl->offline->sent, {});
+}
+
 std::unique_ptr<Session> Session::Listen(std::uint16_t port, std::size_t maxConnections,
                                          std::string &error, std::chrono::milliseconds timeout,
                                          const RelayOptions *relay) {
@@ -286,6 +347,8 @@ std::unique_ptr<Session> Session::ConnectRelay(const RelayOptions &relay, std::s
 }
 
 std::vector<Event> Session::Poll(std::chrono::milliseconds timeout) {
+  if (m_impl->offline)
+    return m_impl->offline->Poll();
   std::vector<Event> events;
   ENetEvent event;
   m_impl->CapResends();
@@ -359,6 +422,8 @@ std::vector<Event> Session::Poll(std::chrono::milliseconds timeout) {
 }
 
 bool Session::Send(PeerId id, const proto::Message &message) {
+  if (m_impl->offline)
+    return m_impl->offline->Send(id, message);
   auto *peer = m_impl->PeerOf(id);
   auto *packet = peer ? Impl::PacketOf(message) : nullptr;
   if (!packet)
@@ -371,6 +436,8 @@ bool Session::Send(PeerId id, const proto::Message &message) {
 }
 
 bool Session::SendBytes(PeerId id, std::span<const std::byte> bytes) {
+  if (m_impl->offline)
+    return m_impl->offline->connected.contains(id);
   auto *peer = m_impl->PeerOf(id);
   auto *packet =
       peer ? enet_packet_create(bytes.data(), bytes.size(), ENET_PACKET_FLAG_RELIABLE) : nullptr;
@@ -384,6 +451,12 @@ bool Session::SendBytes(PeerId id, std::span<const std::byte> bytes) {
 }
 
 void Session::Broadcast(const proto::Message &message, PeerId except) {
+  if (m_impl->offline) {
+    for (const auto &[id, heard] : m_impl->offline->connected)
+      if (id != except)
+        m_impl->offline->Send(id, message);
+    return;
+  }
   // Encoded once: ENet counts the packet's users and frees it after the last.
   ENetPacket *packet = nullptr;
   bool sent = false;
@@ -401,18 +474,36 @@ void Session::Broadcast(const proto::Message &message, PeerId except) {
 void Session::Disconnect(PeerId id) {
   // Later: a goodbye sent together with what came before it is reset away
   // on arrival, with the packets still queued (a Refused, a Bye).
+  // Offline: closed at once; its Disconnected comes from the trace.
+  if (m_impl->offline) {
+    m_impl->offline->connected.erase(id);
+    return;
+  }
   if (auto *peer = m_impl->PeerOf(id))
     enet_peer_disconnect_later(peer, 0);
 }
 
 void Session::Drop(PeerId id) {
+  if (m_impl->offline) {
+    m_impl->offline->connected.erase(id);
+    return;
+  }
   if (auto *peer = m_impl->PeerOf(id))
     enet_peer_disconnect_now(peer, 0);
 }
 
-void Session::Flush() { enet_host_flush(m_impl->host); }
+void Session::Flush() {
+  if (m_impl->host)
+    enet_host_flush(m_impl->host);
+}
 
 std::optional<Stats> Session::StatsOf(PeerId id) const {
+  if (m_impl->offline) {
+    const auto it = m_impl->offline->connected.find(id);
+    if (it == m_impl->offline->connected.end())
+      return std::nullopt;
+    return Stats{.quietMs = static_cast<std::uint32_t>((NowUs() - it->second) / 1000)};
+  }
   auto *peer = m_impl->PeerOf(id);
   if (!peer)
     return std::nullopt;
@@ -426,6 +517,8 @@ std::optional<Stats> Session::StatsOf(PeerId id) const {
 }
 
 Traffic Session::TrafficSoFar() const {
+  if (m_impl->offline)
+    return m_impl->traffic;
   m_impl->CollectWire();
   return m_impl->traffic;
 }
@@ -451,6 +544,8 @@ void Session::NewRelayCode() {
 }
 
 std::uint16_t Session::LocalPort() const {
+  if (m_impl->offline)
+    return 0;
   ENetAddress address{};
   if (enet_socket_get_address(m_impl->host->socket, &address) != 0)
     return 0;
@@ -459,6 +554,11 @@ std::uint16_t Session::LocalPort() const {
 
 std::vector<PeerId> Session::Peers() const {
   std::vector<PeerId> ids;
+  if (m_impl->offline) {
+    for (const auto &[id, heard] : m_impl->offline->connected)
+      ids.push_back(id);
+    return ids;
+  }
   for (std::size_t i = 0; i < m_impl->host->peerCount; ++i) {
     if (m_impl->host->peers[i].state == ENET_PEER_STATE_CONNECTED)
       ids.push_back(static_cast<PeerId>(i) + 1);

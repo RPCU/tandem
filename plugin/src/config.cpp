@@ -439,6 +439,8 @@ bool ApplySetting(Config &config, const std::string &key, const std::string &val
       return Bad("notices is all, important or minimal");
   } else if (key == "trace") {
     config.trace = value == "on" || value == "true";
+  } else if (key == "golden") {
+    config.golden = value == "on" || value == "true";
   } else if (key == "port") {
     std::uint16_t port{};
     auto [end, ec] = std::from_chars(value.data(), value.data() + value.size(), port);

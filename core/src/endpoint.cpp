@@ -233,6 +233,21 @@ void Endpoint::SetCreationHook(std::function<void(Endpoint &)> hook) {
   CreationHook() = std::move(hook);
 }
 
+std::unique_ptr<Endpoint> Endpoint::Offline(Identity identity, bool host, Timing timing) {
+  auto endpoint = std::unique_ptr<Endpoint>(
+      new Endpoint(net::Session::Offline(host), std::move(identity), timing));
+  endpoint->m_offline = true;
+  if (host) {
+    endpoint->m_you = endpoint->m_host = 1;
+    endpoint->m_identity.name = names::Sanitize(endpoint->m_identity.name);
+    endpoint->m_askedNames[1] = endpoint->m_identity.name;
+    endpoint->m_players[1] = {1, endpoint->m_identity.name, endpoint->m_identity.body};
+  }
+  if (CreationHook())
+    CreationHook()(*endpoint);
+  return endpoint;
+}
+
 std::unique_ptr<Endpoint> Endpoint::Join(Identity identity, const std::string &host,
                                          std::uint16_t port, std::string &error, Timing timing) {
   return Join(std::move(identity), JoinTarget{.address = host, .port = port}, error, timing);
@@ -278,6 +293,19 @@ bool Endpoint::Deliver(const M &message, proto::PlayerId to, net::PeerId except)
 }
 
 std::vector<SessionEvent> Endpoint::Update(std::chrono::milliseconds wait) {
+  if (!m_tracer)
+    return UpdateNow(wait);
+  m_tracer->UpdateBegin(net::NowUs());
+  auto out = UpdateNow(wait);
+  m_tracer->UpdateEnd(out);
+  return out;
+}
+
+Endpoint::Tracer::Arg Endpoint::TraceMessage(const proto::Message &message) {
+  return {.kind = 1, .bytes = proto::Encode(message)};
+}
+
+std::vector<SessionEvent> Endpoint::UpdateNow(std::chrono::milliseconds wait) {
   std::vector<SessionEvent> out = std::exchange(m_pending, {});
   if (m_ended)
     return out;
@@ -288,7 +316,12 @@ std::vector<SessionEvent> Endpoint::Update(std::chrono::milliseconds wait) {
     m_seq = 1;
   }
 
-  for (const auto &event : m_session->Poll(wait)) {
+  const auto polled = m_session->Poll(wait);
+  if (m_tracer)
+    m_tracer->Polled(net::NowUs());
+  for (const auto &event : polled) {
+    if (m_tracer)
+      m_tracer->Net(event);
     if (IsHost())
       OnHostEvent(event, out);
     else
@@ -440,6 +473,14 @@ bool Endpoint::Send(net::PeerId peer, const proto::Message &message) {
     }
     m_wireTap(Wire::Out, to, message);
   }
+  if (m_tracer) {
+    proto::PlayerId to = m_host;
+    if (IsHost()) {
+      const auto known = m_playerOfPeer.find(peer);
+      to = known == m_playerOfPeer.end() ? proto::kNoPlayer : known->second;
+    }
+    m_tracer->Out(to, message);
+  }
   return Transmit(peer, message);
 }
 
@@ -459,6 +500,8 @@ bool Endpoint::Transmit(net::PeerId peer, const proto::Message &message) {
 void Endpoint::Broadcast(const proto::Message &message, net::PeerId except) {
   if (m_wireTap)
     m_wireTap(Wire::Out, proto::kNoPlayer, message);
+  if (m_tracer)
+    m_tracer->Out(proto::kNoPlayer, message);
   // Only to the players in the session: a connection that has not said
   // Hello yet hears nothing until its Welcome (the referee caught a late
   // joiner hearing of player 2's epoch before the roster that brings it).
@@ -479,6 +522,8 @@ void Endpoint::Broadcast(const proto::Message &message, net::PeerId except) {
 }
 
 void Endpoint::BumpEpoch(std::uint8_t reason) {
+  if (m_tracer)
+    m_tracer->Invoke("BumpEpoch", {TraceNumber(reason)});
   if (m_ended)
     return;
   ++m_epoch;
@@ -1511,6 +1556,8 @@ void Endpoint::OnGuestEvent(const net::Event &event, std::vector<SessionEvent> &
 }
 
 void Endpoint::SetHostCard(const proto::HostCard &card) {
+  if (m_tracer)
+    m_tracer->Call(proto::Message(card));
   if (!IsHost() || m_hostCard == card)
     return;
   m_hostCard = card;
@@ -2621,6 +2668,8 @@ float Endpoint::ActorWeight(proto::NpcId npc) const {
 }
 
 void Endpoint::SendActorPose(proto::ActorPose pose) {
+  if (m_tracer)
+    m_tracer->Call(proto::Message(pose));
   // An actor of our listen-in scene: its body to that scene's audience.
   if (m_listenOut && !m_ended && std::ranges::any_of(m_listenOut->actors, [&](const auto &actor) {
         return actor.npc == pose.npc;
@@ -2716,6 +2765,8 @@ void Endpoint::SendRigTracks(proto::NpcId npc, std::uint8_t part, std::uint32_t 
 }
 
 void Endpoint::SendSceneCamera(proto::SceneCamera camera) {
+  if (m_tracer)
+    m_tracer->Call(proto::Message(camera));
   if (!IsHost() || m_ended || camera.play == 0)
     return;
   const auto now = net::NowUs();
@@ -2819,6 +2870,8 @@ void Endpoint::OnModList(proto::PlayerId player, const proto::ModList &list,
 }
 
 void Endpoint::AskModNames(proto::PlayerId player) {
+  if (m_tracer)
+    m_tracer->Invoke("AskModNames", {TraceNumber(player)});
   if (!IsJoined() || m_ended)
     return;
   const auto theirs = m_theirMods.find(player);
@@ -2837,6 +2890,8 @@ void Endpoint::AskModNames(proto::PlayerId player) {
 }
 
 void Endpoint::SendSubstitutes(proto::Substitutes substitutes) {
+  if (m_tracer)
+    m_tracer->Call(proto::Message(substitutes));
   if (!IsJoined() || m_ended || substitutes.owner == m_you)
     return;
   substitutes.seer = m_you;
@@ -2921,6 +2976,8 @@ void Endpoint::SendNpcAnims(const proto::NpcAnims &anims) {
 }
 
 void Endpoint::SendNpcReaction(const proto::NpcReaction &reaction) {
+  if (m_tracer)
+    m_tracer->Call(proto::Message(reaction));
   // The NPC's owner's word, for the games linked with it (regions.md).
   if (!IsJoined() || m_ended || !m_npcs.contains(reaction.npc) || !OwnsNpc(reaction.npc))
     return;
@@ -3173,6 +3230,8 @@ void Endpoint::SendLocalPausedNow() {
 }
 
 void Endpoint::SetLocalPresence(proto::Presence presence) {
+  if (m_tracer)
+    m_tracer->Call(proto::Message(presence));
   if (m_tap)
     m_tap(presence);
   presence.revision = ++m_presenceRevision;
@@ -3192,6 +3251,8 @@ void Endpoint::SendLocalPresenceNow() {
 }
 
 void Endpoint::SetLocalStatusVisuals(std::vector<std::uint64_t> records) {
+  if (m_tracer)
+    m_tracer->Invoke("SetLocalStatusVisuals", {TraceList(records)});
   proto::StatusVisuals visuals{.records = presence::StatusSet(std::move(records))};
   if (m_localStatusVisuals && m_localStatusVisuals->records == visuals.records)
     return; // nothing new to show
@@ -3214,6 +3275,8 @@ void Endpoint::SendLocalStatusVisualsNow() {
 }
 
 void Endpoint::SendLocalCue(proto::Cue cue) {
+  if (m_tracer)
+    m_tracer->Call(proto::Message(cue));
   // A charge's level and hand as the wire carries them (a byte each), and
   // nothing else.
   if (cue.kind == proto::CueKind::Charge)
@@ -3233,6 +3296,8 @@ void Endpoint::SendLocalCue(proto::Cue cue) {
 }
 
 void Endpoint::SendLocalHitTaken(proto::HitTaken hit) {
+  if (m_tracer)
+    m_tracer->Call(proto::Message(hit));
   // Its place and its way as the wire carries them.
   hit = proto::Snapped(hit);
   if (m_tap)
@@ -4108,6 +4173,8 @@ void Endpoint::ReportDevice(proto::DeviceState state) {
 }
 
 void Endpoint::UseDevice(proto::DeviceUse use) {
+  if (m_tracer)
+    m_tracer->Call(proto::Message(use));
   if (IsHost() || !IsJoined() || m_ended)
     return;
   const auto key = devices::KeyOf(use);
@@ -4121,6 +4188,8 @@ void Endpoint::UseDevice(proto::DeviceUse use) {
 }
 
 void Endpoint::AskDevice(proto::DeviceState state) {
+  if (m_tracer)
+    m_tracer->Invoke("AskDevice", {TraceMessage(state)});
   if (IsHost() || !IsJoined() || m_ended)
     return;
   if (const auto *record = m_devices.Find(devices::KeyOf(state))) {
@@ -4661,6 +4730,8 @@ void Endpoint::HearTrade(const proto::Message &message, std::vector<SessionEvent
 }
 
 bool Endpoint::SendTrade(proto::Message message) {
+  if (m_tracer)
+    m_tracer->Call(message);
   if (!IsJoined() || m_ended)
     return false;
   // Who says it is who we are.
@@ -5240,6 +5311,8 @@ std::optional<net::Stats> Endpoint::LinkStatsOf(proto::PlayerId player) const {
 void Endpoint::Leave(const std::string &reason) {
   if (m_ended)
     return;
+  if (m_tracer)
+    m_tracer->Left(reason);
   if (IsHost())
     Broadcast(proto::Bye{reason});
   else if (m_hostPeer)
@@ -5333,6 +5406,10 @@ void Endpoint::EndActivityOf(proto::PlayerId player, std::vector<SessionEvent> &
 
 std::uint32_t Endpoint::AskTimeSkip(proto::SkipReason reason, std::int32_t fromSeconds,
                                     std::int32_t toSeconds) {
+  if (m_tracer)
+    m_tracer->Invoke("AskTimeSkip", {TraceNumber(static_cast<std::uint8_t>(reason)),
+                                     TraceNumber(static_cast<std::uint32_t>(fromSeconds)),
+                                     TraceNumber(static_cast<std::uint32_t>(toSeconds))});
   if (!IsJoined() || m_ended)
     return 0;
   const proto::TimeSkip skip{.from = m_you,
@@ -5352,6 +5429,9 @@ std::uint32_t Endpoint::AskTimeSkip(proto::SkipReason reason, std::int32_t fromS
 
 void Endpoint::AnswerTimeSkip(proto::PlayerId asker, std::uint32_t request, bool accepted,
                               std::uint8_t why) {
+  if (m_tracer)
+    m_tracer->Invoke("AnswerTimeSkip", {TraceNumber(asker), TraceNumber(request),
+                                        TraceNumber(accepted), TraceNumber(why)});
   if (!IsJoined() || m_ended)
     return;
   const proto::TimeSkipVote vote{.from = m_you,
@@ -5366,6 +5446,8 @@ void Endpoint::AnswerTimeSkip(proto::PlayerId asker, std::uint32_t request, bool
 }
 
 void Endpoint::WithdrawTimeSkip() {
+  if (m_tracer)
+    m_tracer->Invoke("WithdrawTimeSkip", {});
   if (IsHost()) {
     if (const auto &open = m_skips.Open(); open && open->from == m_you)
       AnswerTimeSkip(m_you, open->request, false);

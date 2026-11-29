@@ -23,6 +23,9 @@
 //   puppet_male = Character.TandemPuppetMa
 //   probe = off          ; on: spawn test bodies and log their animation setup
 //   trace = off          ; on: log every distinct anim feature the engine applies
+//   golden = off         ; on: golden traces (docs/architecture/recordings.md):
+//                        ; each session's wire (recordings/golden/*.ttrace) and
+//                        ; what the engine answered our scripts (*.tbound)
 //   mirror = off         ; on (experiment): puppets get the local V's anim features
 //   pose = on            ; off: no body pose streaming (the hooks stay out)
 //   story = on           ; off: no story sync (journal, calls, lines, hubs, rewards)
@@ -194,6 +197,8 @@ struct Config {
   // (engine/scenetest.cpp): its hooks go in only when this is on.
   bool sceneTest{false};
   bool trace{false};
+  // Golden traces (tandem/trace.hpp; engine/boundary.hpp): off by default.
+  bool golden{false};
   bool mirror{false};
   bool pose{true};
   bool story{true};

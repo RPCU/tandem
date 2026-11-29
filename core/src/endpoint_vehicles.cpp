@@ -37,6 +37,8 @@ proto::VehicleDamage Sanitized(proto::VehicleDamage damage) {
 // ---- what this game says ----
 
 void Endpoint::SetVehicleDamage(proto::VehicleDamage damage) {
+  if (m_tracer)
+    m_tracer->Call(proto::Message(damage));
   if (!IsJoined() || m_ended || VehicleOwner(damage.vehicle) != m_you)
     return;
   // A shared vehicle's damage is said while it is shared, by its owner.
@@ -65,6 +67,8 @@ void Endpoint::SetVehicleDamage(proto::VehicleDamage damage) {
 }
 
 void Endpoint::SendVehicleHit(proto::VehicleHit hit) {
+  if (m_tracer)
+    m_tracer->Call(proto::Message(hit));
   if (!IsJoined() || m_ended)
     return;
   const auto owner = VehicleOwner(hit.vehicle);
@@ -82,6 +86,8 @@ void Endpoint::SendVehicleHit(proto::VehicleHit hit) {
 }
 
 void Endpoint::SendVehicleExit(proto::VehicleExit exit) {
+  if (m_tracer)
+    m_tracer->Call(proto::Message(exit));
   if (!IsJoined() || m_ended)
     return;
   exit.player = m_you;
@@ -94,6 +100,8 @@ void Endpoint::SendVehicleExit(proto::VehicleExit exit) {
 }
 
 void Endpoint::SetLocalVehicleCombat(proto::VehicleCombat combat) {
+  if (m_tracer)
+    m_tracer->Call(proto::Message(combat));
   combat.player = proto::kNoPlayer;
   combat.revision = 0;
   if (combat.mode == proto::SeatCombat::None)
@@ -127,6 +135,8 @@ void Endpoint::SendLocalVehicleCombatNow() {
 }
 
 void Endpoint::SendMountedFire(proto::MountedFire fire) {
+  if (m_tracer)
+    m_tracer->Call(proto::Message(fire));
   if (!IsJoined() || m_ended)
     return;
   fire.player = m_you;
@@ -138,6 +148,8 @@ void Endpoint::SendMountedFire(proto::MountedFire fire) {
 }
 
 void Endpoint::AskGunner(proto::VehicleRef vehicle, std::uint64_t seat, bool leave) {
+  if (m_tracer)
+    m_tracer->Invoke("AskGunner", {TraceNumber(vehicle), TraceNumber(seat), TraceNumber(leave)});
   if (!IsJoined() || m_ended)
     return;
   const proto::GunnerRequest request{
@@ -154,6 +166,8 @@ void Endpoint::AskGunner(proto::VehicleRef vehicle, std::uint64_t seat, bool lea
 }
 
 void Endpoint::FreeGunner(proto::VehicleRef vehicle) {
+  if (m_tracer)
+    m_tracer->Invoke("FreeGunner", {TraceNumber(vehicle)});
   if (!IsJoined() || m_ended || VehicleOwner(vehicle) != m_you)
     return;
   if (const auto freed = m_turrets.Free(vehicle))
@@ -161,6 +175,8 @@ void Endpoint::FreeGunner(proto::VehicleRef vehicle) {
 }
 
 void Endpoint::SendGunnerAim(proto::GunnerAim aim) {
+  if (m_tracer)
+    m_tracer->Call(proto::Message(aim));
   if (!IsJoined() || m_ended)
     return;
   const auto it = m_gunners.find(aim.vehicle);
@@ -178,6 +194,8 @@ void Endpoint::SendGunnerAim(proto::GunnerAim aim) {
 }
 
 void Endpoint::SendVehicleBump(proto::VehicleBump bump) {
+  if (m_tracer)
+    m_tracer->Call(proto::Message(bump));
   if (!IsJoined() || m_ended || bump.other == m_you || !m_players.contains(bump.other))
     return;
   if (!Finite(bump.impulse) || !Finite(bump.position))
@@ -194,6 +212,8 @@ void Endpoint::SendVehicleBump(proto::VehicleBump bump) {
 }
 
 void Endpoint::SendNpcRam(proto::NpcRam ram) {
+  if (m_tracer)
+    m_tracer->Call(proto::Message(ram));
   if (!IsJoined() || m_ended || !m_npcs.contains(ram.npc) || OwnsNpc(ram.npc))
     return; // our own NPCs are hit by our own game
   if (!Finite(ram.velocity) || !Finite(ram.position))
@@ -207,6 +227,8 @@ void Endpoint::SendNpcRam(proto::NpcRam ram) {
 }
 
 void Endpoint::SendChase(const proto::Chase &chase) {
+  if (m_tracer)
+    m_tracer->Call(proto::Message(chase));
   // The vehicle's owner says whom it chases: the game that runs it.
   if (!IsJoined() || m_ended || !OwnsTraffic(chase.vehicle))
     return;

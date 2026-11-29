@@ -157,6 +157,8 @@ void Endpoint::UpdateAreas() {
 }
 
 void Endpoint::SetRegionHold(bool held) {
+  if (m_tracer)
+    m_tracer->Invoke("SetRegionHold", {TraceNumber(held)});
   if (held == m_localHold)
     return;
   m_localHold = held;
@@ -188,6 +190,8 @@ void Endpoint::NoteGroup(std::vector<SessionEvent> &out) {
 }
 
 void Endpoint::PinNpc(proto::NpcId npc) {
+  if (m_tracer)
+    m_tracer->Invoke("PinNpc", {TraceNumber(npc)});
   if (!IsJoined() || m_ended || !OwnsNpc(npc) || !m_pinned.insert(npc).second)
     return;
   if (!IsHost())
@@ -195,6 +199,8 @@ void Endpoint::PinNpc(proto::NpcId npc) {
 }
 
 void Endpoint::GiveNpc(proto::NpcHandoverState state) {
+  if (m_tracer)
+    m_tracer->Invoke("GiveNpc", {TraceMessage(state)});
   if (!IsJoined() || m_ended || !OwnsNpc(state.npc) || state.to == m_you)
     return;
   state.from = m_you;
@@ -213,6 +219,8 @@ void Endpoint::GiveNpc(proto::NpcHandoverState state) {
 }
 
 void Endpoint::RefuseNpc(proto::NpcId npc) {
+  if (m_tracer)
+    m_tracer->Invoke("RefuseNpc", {TraceNumber(npc)});
   if (!IsJoined() || m_ended)
     return;
   const proto::NpcHandoverDone no{.npc = npc, .accepted = false};
@@ -223,6 +231,8 @@ void Endpoint::RefuseNpc(proto::NpcId npc) {
 }
 
 void Endpoint::AdoptNpc(proto::NpcId npc, bool accepted) {
+  if (m_tracer)
+    m_tracer->Invoke("AdoptNpc", {TraceNumber(npc), TraceNumber(accepted)});
   if (!IsJoined() || m_ended)
     return;
   const proto::NpcHandoverDone done{.npc = npc, .accepted = accepted};
