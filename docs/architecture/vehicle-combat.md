@@ -179,7 +179,10 @@ message changed, no version bump.
   exception is our own V: what hits our V is our game's (a copy running
   over our V on foot hurts it here), and only while the session's rules
   allow friendly fire: off, the copy's collision deals our V nothing (its
-  knock, `OnVehicleHit`, stays). Not yet run in game (scenario
+  knock, `OnVehicleHit`, stays). Vanilla's hit on a V run over
+  (`PlayerPuppet.OnCarHitPlayer`) names the V as source and instigator: the
+  car comes from its event (`carId`, kept on the V for `CausedElsewhere`;
+  a copy hurt our V with friendly fire off, wheels-run-over 2026-11-29). Not yet run in game (scenario
   `wheels-run-over`: the mock player drives through our V,
   `--drive-through`).
 - Traffic: rams on world vehicles and their drivers' reactions are
