@@ -3,7 +3,9 @@
 # needs two games
 # The partner's on-screen language is set with its game stopped
 # (tools/instance.sh settings, INSTANCE_LANGUAGE) and put back at the end.
-keys=(Session-YouLeft Session-JoinedOf Party-Metres)
+# (Each with a French text of its own: Party-Metres, "{1} m" in both, told
+# nothing.)
+keys=(Session-YouLeft Session-JoinedOf Party-Down)
 french() { awk -v k="Tandem-$1" '/^public class TandemTextFrench/ { f = 1 } f && index($0, "\"" k "\"") { sub(/.*", "/, ""); sub(/"\);.*/, ""); print; exit }' scripts/tandem/Text.reds; }
 ensure host
 pgame stop >/dev/null 2>&1 || true
