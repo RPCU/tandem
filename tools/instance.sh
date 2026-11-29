@@ -1029,6 +1029,11 @@ load() {
     local try
     for try in 1 2 3 4 5; do
       note "$name: on the menu, Continue ($try)"
+      # The title screen's "press space" first (a game with no Load
+      # Begone: the clean copy, two-instances.md): on the menu itself it
+      # does nothing.
+      xdo key space >/dev/null
+      sleep 1
       xdo mousemove $((width / 8)) $((height * 2 / 5)) sleep 0.5 mousemove $((width / 8 + 1)) $((height * 2 / 5)) sleep 0.5 click 1 >/dev/null
       ! wait_log 'system attached|in game|playing \(solo\)' 20 2 || break
     done
