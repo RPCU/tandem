@@ -1,0 +1,32 @@
+# As a guest, our V's arm cyberware on the host's NPCs: mantis blades, gorilla arms and monowire installed and drawn, swung and charged at a proxy by the pilot, each hit a melee strike naming its attack record, the charged ones strong melee, the status effects they put on the proxy sent to its owner
+# shellcheck shell=bash disable=SC2317
+# combat-coverage.md, "Arm cyberware". The swings are the game's own (the
+# pilot's pad: light taps, then the trigger held for the charged attack).
+ensure join
+host_world recordings/npcs.rec --mode idle --body female
+expect 'puppet 6[0-9]{4}: clips walk' 60
+arm_run() {
+  local record=$1 type=$2
+  mark
+  cmd test arms "$record"
+  expect "test arms: $record \($type\) installed and drawn" 10
+  pause 4
+  cmd test arms report
+  expect "test arms: installed $record, held $record \($type\)" 10
+  # The host hears what our V holds: the arm, in our puppet's right hand.
+  expect_peer 'player [0-9]+ holds 0x[0-9a-f]{6,} / 0x0' 10
+  pilot tools/pilot/routines/arms.pilot
+  # Each hit on the proxy: measured here, a melee strike for the host,
+  # its attack the arm's own record (not none).
+  expect 'combat: hit on proxy [0-9]+ for [0-9.]+, for the host' 10
+  expect 'outcomes: strike on proxy [0-9]+: [0-9.]+ health, [0-9.]+ poise, flags [0-9]+, zone [0-9]+, part -?[0-9]+, attack [A-Za-z_]+\.[A-Za-z_0-9]+' 5
+  expect_peer 'npc [0-9]+ struck by player [0-9]+: [1-9][0-9]* health, [0-9]+ poise, flags 0x[0-9a-f]*[4-7c-f], zone [0-9]+, part -?[0-9]+, type (7|12), attack 0x[0-9a-f]{6,}' 10
+  # A charged attack is strong melee (gamedataAttackType 12).
+  expect_peer 'npc [0-9]+ struck by player [0-9]+: .*, type 12, attack 0x[0-9a-f]{6,}' 5
+  note "$record: $(since | grep -cE 'combat: status effect [A-Za-z_.]+ on proxy [0-9]+ sent to its owner') status effect(s) of our hits sent to the host"
+}
+arm_run Items.MantisBlades Cyb_MantisBlades
+arm_run Items.StrongArms Cyb_StrongArms
+arm_run Items.NanoWires Cyb_NanoWires
+cmd test arms holster
+reject 'watchdog: game thread silent'

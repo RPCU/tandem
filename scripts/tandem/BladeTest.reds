@@ -10,6 +10,12 @@
 //                         hand (a blade or not), the three perks' levels,
 //                         stamina, the melee state (block, deflect), time
 //                         dilation
+//   test arms RECORD      arm cyberware (Items.MantisBlades, Items.StrongArms,
+//                         Items.NanoWires) installed in the arms' slot, as a
+//                         build installs it (EquipRequest), then drawn
+//   test arms holster     our V's weapon put away (the arms' holstered look)
+//   test arms report      the arms' slot, the weapon in our right hand and
+//                         its item type, the melee state
 //
 // Solo or in a session; nothing here is saved (a test game never saves).
 
@@ -42,7 +48,64 @@ public abstract class TandemBladeTest {
       TandemNative.Log(s"test blade: \(TandemBladeTest.Report(game, player))");
       return true;
     }
+    if StrBeginsWith(command, "test arms ") {
+      TandemBladeTest.Arms(game, player, StrAfterFirst(command, "test arms "));
+      return true;
+    }
     return false;
+  }
+
+  // Arm cyberware (combat-coverage.md, "Arm cyberware"): installed as a
+  // build installs it (EquipRequest into its equipment area, what the
+  // ripperdoc's equip does, final.reds ProcessBuildCyberware), then drawn:
+  // a drawn arm is the weapon in AttachmentSlots.WeaponRight.
+  private static func Arms(game: GameInstance, player: ref<PlayerPuppet>, what: String) -> Void {
+    if !IsDefined(player) {
+      TandemNative.Log("test arms: no V");
+      return;
+    }
+    let equipment = GameInstance.GetScriptableSystemsContainer(game).Get(n"EquipmentSystem") as EquipmentSystem;
+    if Equals(what, "report") {
+      TandemNative.Log(s"test arms: \(TandemBladeTest.ArmsReport(game, player))");
+      return;
+    }
+    if Equals(what, "holster") {
+      let away = new EquipmentSystemWeaponManipulationRequest();
+      away.owner = player;
+      away.requestType = EquipmentManipulationAction.UnequipWeapon;
+      equipment.QueueRequest(away);
+      TandemNative.Log("test arms: holstered");
+      return;
+    }
+    let record = TDBID.Create(what);
+    let item = TweakDBInterface.GetItemRecord(record);
+    if !IsDefined(item) || !IsDefined(equipment) {
+      TandemNative.Log(s"test arms: no item record \(what)");
+      return;
+    }
+    let id = ItemID.FromTDBID(record);
+    let install = new EquipRequest();
+    install.owner = player;
+    install.itemID = id;
+    install.addToInventory = !GameInstance.GetTransactionSystem(game).HasItem(player, id);
+    equipment.QueueRequest(install);
+    // Drawn as the game draws installed arms (EquipmentManipulationAction
+    // RequestActiveMeleeware), after the install in the same queue.
+    let draw = new EquipmentSystemWeaponManipulationRequest();
+    draw.owner = player;
+    draw.requestType = EquipmentManipulationAction.RequestActiveMeleeware;
+    equipment.QueueRequest(draw);
+    let kind = IsDefined(item.ItemType()) ? ToString(item.ItemType().Type()) : "?";
+    TandemNative.Log(s"test arms: \(what) (\(kind)) installed and drawn");
+  }
+
+  // The arms' slot, what our V holds and the melee state.
+  public static func ArmsReport(game: GameInstance, player: ref<PlayerPuppet>) -> String {
+    let data = EquipmentSystem.GetData(player);
+    let installed = IsDefined(data) ? data.GetActiveItem(gamedataEquipmentArea.ArmsCW) : ItemID.None();
+    let held = GameInstance.GetTransactionSystem(game).GetItemInSlot(player, t"AttachmentSlots.WeaponRight") as WeaponObject;
+    let melee = player.GetPlayerStateMachineBlackboard().GetInt(GetAllBlackboardDefs().PlayerStateMachine.MeleeWeapon);
+    return s"installed \(ItemID.IsValid(installed) ? TDBID.ToStringDEBUG(ItemID.GetTDBID(installed)) : "none"), held \(TandemOutcomes.WeaponText(held)), melee \(melee)";
   }
 
   private static func Give(game: GameInstance, player: ref<PlayerPuppet>, name: String) -> Void {

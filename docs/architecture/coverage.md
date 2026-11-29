@@ -24,9 +24,9 @@ scenario that does not exist, a scenario covers no row, a row's Kind is not
 its scenarios' kinds, or its Regression is not exactly its scenarios
 marked `# regression`.
 
-**Counts** (2026-11-29): 300 features, 280 covered, 20 uncovered (each
+**Counts** (2026-11-29): 302 features, 282 covered, 20 uncovered (each
 blocked, the row says by what); 190 whose every scenario passed in game,
-219 with at least one, 214 with one in the regression set. 318 scenarios,
+219 with at least one, 214 with one in the regression set. 321 scenarios,
 229 passed in game, 224 in the regression set.
 
 ## The regression set
@@ -68,7 +68,9 @@ puppet's left hand, read from its slots), `presence-berserk` (Berserk's
 look on the puppet), `time-mod-slowmo` (a dilation of no reason we follow,
 `time other SCALE SECONDS`, shared as a bubble: our time system dilated,
 the guest told), `levels-gap` (the session's level capped at the weaker
-V's plus 5, the plain mean with the gap off).
+V's plus 5, the plain mean with the gap off), and arm cyberware (`arms-host`,
+`arms-guest`, `pair-arms`: the arm held by the puppet and struck with on
+the NPC's owner, real swings by the pilot, `test arms RECORD`).
 
 ## The map
 
@@ -185,6 +187,8 @@ V's plus 5, the plain mean with the gap off).
 | Combat (combat-coverage.md: a row each, its cells) | Dual wielding: off-hand hits | [combat-coverage](combat-coverage.md) | `outcomes-offhand`, `presence-akimbo` | mock | pass 11-22 | `outcomes-offhand`, `presence-akimbo` |
 | Combat (combat-coverage.md: a row each, its cells) | Melee: blades, blunt, fists; wounds, knock-outs, poise | [combat-coverage](combat-coverage.md) | `npcs-punch`, `outcomes-blade`, `outcomes-knockout`, `outcomes-poise` | mock | pass 11-22 | `npcs-punch`, `outcomes-blade`, `outcomes-knockout`, `outcomes-poise` |
 | Combat (combat-coverage.md: a row each, its cells) | Arm cyberware: mantis blades, gorilla arms, monowire | [combat-coverage](combat-coverage.md) | `relic-guest` | mock | pass 11-22 (gorilla arms' slow motion and monowire's upload not covered) | `relic-guest` |
+| Combat (combat-coverage.md: a row each, its cells) | Arm cyberware on the NPC's owner: the arm in the puppet's hand, each strike made with it, a mantis kill's clean cut, the one-punch mark and its slow motion kept off the owner's V | [combat-coverage](combat-coverage.md) | `arms-host`, `arms-guest` | mock | not run | – |
+| Combat (combat-coverage.md: a row each, its cells) | Arm cyberware between two games: its look holstered and drawn, real swings and charged attacks, a takedown with the arms out, an NPC's mantis blades on the partner, blocked | [combat-coverage](combat-coverage.md) | `pair-arms` | pair | not run | – |
 | Combat (combat-coverage.md: a row each, its cells) | Thrown knives and axes | [combat-coverage](combat-coverage.md) | uncovered | – | blocked: the mock player throws grenades only (`ThrowKind::Grenade`) | – |
 | Combat (combat-coverage.md: a row each, its cells) | Grenades: a copy from the puppet, its path, its explosion | [combat-coverage](combat-coverage.md) | `combat-throw-host`, `combat-throw-guest`, `combat-throw-bounce`, `combat-throw-kinds` | mock | combat-throw-host: pass 11-22; combat-throw-guest: pass 11-22; combat-throw-bounce: pass 11-22; combat-throw-kinds: not run | `combat-throw-host`, `combat-throw-guest`, `combat-throw-bounce` |
 | Combat (combat-coverage.md: a row each, its cells) | Flash and smoke grenades | [combat-coverage](combat-coverage.md) | `combat-throw-kinds` | mock | not run (the blind effect on proxies (`NpcEffect`) needs a real thrower) | – |

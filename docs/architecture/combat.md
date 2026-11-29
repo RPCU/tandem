@@ -73,7 +73,9 @@
   screen; an instant dismemberment never takes a V; scenario `relic-guest`,
   `tools/game.sh cmd relic mark`. So the real NPC plays its own hit
   reaction by body part, weak spot and strength (frame damage from the
-  puppet's weapon's factors), its wounds and dismemberment; its damage
+  puppet's weapon's factors; the zone it landed on kept, where vanilla
+  turns another NPC's melee hit on the torso into a head reaction:
+  `ProcessHitReactionZone`, Outcomes.reds), its wounds and dismemberment; its damage
   history names the guest's puppet (kill credit) and holds the non-lethal
   flag, so the defeat mechanic knocks it out
   (`BaseStatusEffect.Unconscious`) instead of killing it. Back to the
@@ -170,7 +172,9 @@
   `ProcessBulletBlockAndDeflect` on our V (its perks, its stamina); its
   owner hears it as `Defended`, and a deflected bullet that hits the copy
   is our strike (`pair-blade-deflect`; test commands `test give`, `test
-perk`, `test stamina full`, `test blade report`, `BladeTest.reds`). Open: aggro of NPCs not yet hostile to
+perk`, `test stamina full`, `test blade report`, `BladeTest.reds`; arm
+  cyberware: `test arms RECORD|holster|report`, scenarios `arms-host`,
+  `arms-guest`, `pair-arms`). Open: aggro of NPCs not yet hostile to
   them, loot, the proxy's own weapon (armour needs an attacking weapon
   object: the proxy's if it holds one, else the guest's own stands in; with
   neither, no armour), a stand-in melee record cannot be blocked (only an

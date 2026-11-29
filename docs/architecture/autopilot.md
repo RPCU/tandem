@@ -191,6 +191,7 @@ pause menu, the map or Steam's overlay.
 | `movement`                           | jumps, double jump, dodges, a slide                         |                                   |
 | `drive`                              | call the car, get in, AutoDrive or the pad, stop, get out   | a road nearby                     |
 | `fight`                              | gun, quickhack, fists on a hostile NPC (a proxy as a guest) |                                   |
+| `arms`                               | the arms drawn: light swings, charged ones, until it falls  | `test arms RECORD` first          |
 | `stealth`, `grab`                    | crouch up to an NPC, non-lethal takedown; grab then kill    |                                   |
 | `sandevistan`                        | the operating system on, a sprint in slowed time            | V wears one                       |
 | `down`                               | health to nothing, revived by the other player              | a session, `tandem-peer --revive` |

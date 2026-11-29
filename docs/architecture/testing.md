@@ -196,7 +196,7 @@ output, `NAME.log`. Build first (`tools/build.sh`, or `tools/remote.sh` and
   does what its notes say; `--by-hand` keeps them) and, without `PILOT=1`,
   the pilot's.
 - **The regression set** (`tools/sweep.sh regression`, `task sweep --
-  regression`): every scenario marked `# regression` (passed in game,
+regression`): every scenario marked `# regression` (passed in game,
   [coverage.md](coverage.md)), the mock ones on `TANDEM_INSTANCE`, then the
   two games' ones with `TANDEM_PARTNER` (default `c`); a scenario whose
   last pass ran on the same files is skipped (`--no-skip`). Every sweep
@@ -544,7 +544,9 @@ on` its camera's views go out, scene or not, for a guest to spectate
 - **Fights**: `join --hit-npcs N` hits one of the host's NPCs every N s
   as a strike, `--strike KIND` its outcome (`plain`, `nonlethal`, `cap`,
   `poise`, `head`, `blade`, `offhand`: the left hand's weapon's, with
-  `--hold-left`); as the host of a replay it applies strikes by
+  `--hold-left`; `mantis`, `gorilla`, `monowire`: that arm's cyberware
+  held and struck with, strong melee, the gorilla's one-punch mark on the
+  body it killed); as the host of a replay it applies strikes by
   the game's rules (`StrikeLoss`) and answers with health, poise,
   knock-outs, wounds and deaths; `host --hit-you N` has one of its NPCs (a
   replayed one if any) hit every guest's V for 10 physical every N s; a
