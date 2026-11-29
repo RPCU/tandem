@@ -526,6 +526,8 @@ struct TandemStory : Red::IScriptable {
   // on, layouts as measured), on or off, what it holds.
   static bool FreezeAvailable() { return engine::QuestFreezeAvailable(); }
   static bool Freeze(bool on) { return engine::SetQuestFreeze(on); }
+  // The trip home: the freeze off, its held signals dropped (engine/quests.hpp).
+  static std::int32_t FreezeDrop() { return engine::DropQuestFreeze(); }
   static bool Frozen() { return engine::QuestFrozen(); }
   static std::uint32_t FreezeHeld() { return engine::QuestFreezeHeld(); }
   static bool FreezeLost() { return engine::QuestFreezeOverflowed(); }
@@ -1941,6 +1943,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(StoryOn);
   RTTI_METHOD(FreezeAvailable);
   RTTI_METHOD(Freeze);
+  RTTI_METHOD(FreezeDrop);
   RTTI_METHOD(Frozen);
   RTTI_METHOD(FreezeHeld);
   RTTI_METHOD(FreezeLost);

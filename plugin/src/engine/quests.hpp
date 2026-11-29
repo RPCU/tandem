@@ -40,6 +40,10 @@ bool QuestFreezeAvailable();
 // on). Off: give the refused signals back to their phases (ExecutePath),
 // in the order they came; answers how many were given back.
 bool SetQuestFreeze(bool on);
+// The freeze off with its held signals dropped, never given back: the trip
+// home (story.md, "The host's world") loads our own save next, so none of
+// them may run in the host's world first. Returns how many were dropped.
+int DropQuestFreeze();
 bool QuestFrozen();
 // Game thread. Ownership ("Whose gig is it", quest-carryover.md): grouped
 // with the host (the default) our gig phases wait like the story; apart

@@ -724,6 +724,22 @@ bool SetQuestFreeze(bool on) {
   return true;
 }
 
+int DropQuestFreeze() {
+  if (!g_active.exchange(false))
+    return 0;
+  std::size_t dropped = 0;
+  {
+    std::lock_guard _(g_lock);
+    dropped = std::exchange(g_held, {}).size();
+    g_heldKeys.clear();
+    g_overflow = false;
+    g_frozenPhases.clear();
+  }
+  log::Info("quest: own quests' freeze ends, {} held signals dropped (our own save loads next)",
+            dropped);
+  return static_cast<int>(dropped);
+}
+
 void SetQuestGrouped(bool grouped) {
   if (g_grouped.exchange(grouped) == grouped)
     return;

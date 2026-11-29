@@ -794,8 +794,11 @@ progress never enters the guest's save. Designed 2026-11-29, built in steps (`ho
   Facts are the graphs' memory and conditions. A guest's story phases are
   frozen (`ExecuteNode` refused, "Inside the plugin"), so they never act
   on any fact: setting the host's story facts changes nothing the story
-  owns, and none can fire a frozen phase. The signals the freeze holds
-  are never given back on the way home: the load drops them.
+  owns, and none can fire a frozen phase (a phase the woken open world
+  starts under a story one is frozen as it is met: the log's `freezing
+story phase`). The signals the freeze holds are never given back on the
+  way home: the leave drops them (`TandemStory.FreezeDrop`, its count
+  logged) before our own save loads, so none runs on the host's facts.
 - **The open world reads the story's progress.** The phases a frozen
   guest keeps running (the city's communities, vendors, metro, radio, the
   roadblocks, Dogtown's gate and districts, the street stories) read facts
