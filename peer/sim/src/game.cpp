@@ -1,6 +1,8 @@
 #include "tandem/sim/game.hpp"
 #include "tandem/sim/looks.hpp"
 
+#include "tandem/rigpose.hpp"
+
 #include <algorithm>
 #include <charconv>
 #include <csignal>
@@ -34,7 +36,12 @@ Game::Game(GameOptions options, Coverage &coverage)
     : m_options(std::move(options)), m_coverage(coverage), m_persona(PersonaOr(m_options.persona)),
       m_random(m_options.seed),
       m_v(m_persona, {.host = m_options.host, .pace = m_options.pace, .look = m_options.look},
-          m_random.Fork(), &coverage, &m_motion) {
+          m_random.Fork(), &coverage, &m_motion),
+      m_social(
+          m_persona,
+          {.host = m_options.host, .pace = m_options.pace, .car = TweakDBID(SimV::Config{}.car)},
+          m_random.Fork(), &coverage),
+      m_streets(m_random.Fork(), &coverage) {
   if (m_options.name.empty())
     m_options.name = std::format("{}-{}", m_persona.name, m_options.seed);
   std::string motionLog;
@@ -45,6 +52,8 @@ Game::Game(GameOptions options, Coverage &coverage)
     config.difficulty = static_cast<std::uint8_t>(m_random.Index(4));
     m_world = std::make_unique<HostWorld>(config, m_random.Fork(), &coverage);
     m_world->hitOwnV = [this](const p::PlayerHit &hit) { m_ownHits.push_back(hit); };
+    m_world->crimeOwnV = [this](const p::Crime &crime) { m_ownCrimes.push_back(crime); };
+    m_world->SetRules(m_social.Rules());
     std::vector<StoryStep> steps;
     if (!m_options.storyFile.empty()) {
       std::string error;
@@ -59,8 +68,11 @@ Game::Game(GameOptions options, Coverage &coverage)
   m_coverage.Declare("session.rejoin");
   m_coverage.Declare("session.vanish");
   m_coverage.Declare("session.leave");
+  for (const char *feature : {"session.mods-compared", "session.mod-names", "session.substitutes"})
+    m_coverage.Declare(feature);
   if (m_options.host)
-    m_coverage.Declare("session.host-card");
+    for (const char *feature : {"session.host-card", "story.face"})
+      m_coverage.Declare(feature);
   else
     m_coverage.Declare("session.host-card-heard");
 }
@@ -82,7 +94,24 @@ bool Game::Start(std::string &error) {
 }
 
 bool Game::Connect(std::string &error) {
-  const Identity identity{m_options.name, p::Body::Female};
+  // What this game has installed (compat.hpp compares) and its other mods,
+  // a few of a common pool by seed, said as hashes and named when asked.
+  Identity identity{m_options.name, p::Body::Female};
+  Random install(m_options.seed * 131 + 17);
+  identity.install = {.build = "0.0.0+sim",
+                      .game = "3.0.88.46235",
+                      .scripts = 0x5C21'7700'0000'0000ull | install.Index(2),
+                      .tweaks = 0x7EAC'0000'0000'0000ull,
+                      .mods = 0,
+                      .modCount = 0};
+  constexpr std::pair<const char *, std::uint8_t> kPool[] = {
+      {"ArchiveXL", mods::kLocal},          {"Codeware", mods::kLocal},
+      {"Better Vehicles", mods::kVehicles}, {"Hair Colors", mods::kLooks},
+      {"Stash Items", mods::kItems},        {"Immersive Cops", mods::kGameplay}};
+  for (const auto &[name, categories] : kPool)
+    if (install.Chance(0.6))
+      identity.mods.push_back({.hash = CName(name), .categories = categories, .name = name});
+  identity.tellsMods = true;
   const bool shaped = m_options.shape && m_persona.link.Active();
   m_shaper.reset();
   if (m_options.host) {
@@ -123,6 +152,7 @@ bool Game::Connect(std::string &error) {
   // What our V is, for the new connection (each kept by the endpoint).
   Outbox out;
   m_v.Introduce(out);
+  m_social.Introduce(out);
   for (const auto &outgoing : out)
     Deliver(*m_endpoint, outgoing);
   return true;
@@ -175,6 +205,8 @@ void Game::Drop(bool goodbye, const std::string &reason, std::uint64_t nowUs) {
   m_leaveAtUs = 0;
   m_npcsApartUs.reset();
   m_v.Rejoined(nowUs);
+  m_social.Rejoined();
+  m_streets.Rejoined();
 }
 
 void Game::Stop(const std::string &reason) {
@@ -225,6 +257,20 @@ void Game::OnEvent(const SessionEvent &event, std::uint64_t nowUs, Outbox &out) 
         } else if constexpr (std::is_same_v<E, events::Resync>) {
           Say(std::format("sim: resync of domains {:#x} {}", e.domains,
                           e.player == m_scene.self ? "asked" : "sent"));
+        } else if constexpr (std::is_same_v<E, events::RemoteMods>) {
+          // Mods of theirs we lack: their names asked for the player, and
+          // the stand-ins our game shows for their records said to them.
+          m_coverage.Hit("session.mods-compared");
+          if (e.comparison.theirsOnly.total > 0) {
+            m_endpoint->AskModNames(e.player);
+            m_endpoint->SendSubstitutes({.owner = e.player,
+                                         .kinds = 1u << static_cast<int>(mods::Kind::Vehicle),
+                                         .count = e.comparison.theirsOnly.total});
+          }
+        } else if constexpr (std::is_same_v<E, events::ModNamesFrom>) {
+          m_coverage.Hit("session.mod-names");
+        } else if constexpr (std::is_same_v<E, events::SubstitutesFrom>) {
+          m_coverage.Hit("session.substitutes");
         }
         // Regions (regions.md): the host's world gives, takes and lets go of
         // NPCs as the endpoint arbitrates. A simulated guest runs none: it
@@ -261,6 +307,14 @@ void Game::OnEvent(const SessionEvent &event, std::uint64_t nowUs, Outbox &out) 
         } else if constexpr (std::is_same_v<E, events::Combat>) {
           if (const auto *strike = std::get_if<p::NpcStrike>(&e.message))
             m_world->OnStrike(*strike, nowUs, out);
+          else if (const auto *defended = std::get_if<p::Defended>(&e.message))
+            m_world->OnDefended(*defended, nowUs);
+          else if (const auto *traced = std::get_if<p::HackTraced>(&e.message))
+            m_world->OnTraced(*traced, nowUs, out);
+          else if (const auto *weak = std::get_if<p::WeakSpotHit>(&e.message))
+            m_world->OnWeakSpot(*weak, nowUs, out);
+        } else if constexpr (std::is_same_v<E, events::NpcRamBy>) {
+          m_world->OnRam(e.ram, nowUs, out);
         } else if constexpr (std::is_same_v<E, events::NpcEffectBy>) {
           m_world->OnEffect(e.effect, nowUs, out);
         } else if constexpr (std::is_same_v<E, events::NpcHackBy>) {
@@ -268,11 +322,24 @@ void Game::OnEvent(const SessionEvent &event, std::uint64_t nowUs, Outbox &out) 
         } else if constexpr (std::is_same_v<E, events::NpcActionBy>) {
           m_world->OnAction(e.action, nowUs, m_scene, m_v.Self(), out);
         } else if constexpr (std::is_same_v<E, events::NoiseBy>) {
-          m_world->OnNoise(e.noise, nowUs, m_scene, m_v.Self());
+          m_world->OnNoise(e.noise, nowUs, m_scene, m_v.Self(), out);
         } else if constexpr (std::is_same_v<E, events::ShotHitBy>) {
           m_world->OnShotHit(e.hit);
         } else if constexpr (std::is_same_v<E, events::Story>) {
           m_story->On(event);
+          // A guest asks to use one of our quest objects: our game's verdict
+          // (story.md, "Quest interactions"): done by our V's copy, the
+          // guest's own to run, or another's came first.
+          if (const auto *ask = std::get_if<p::QuestInteract>(&e.message);
+              ask && ask->verdict == p::kInteractAsk) {
+            auto answer = *ask;
+            const auto roll = m_random.Unit();
+            answer.verdict = roll < 0.6    ? p::kInteractPerformed
+                             : roll < 0.85 ? p::kInteractLocal
+                                           : p::kInteractBusy;
+            out.push_back({answer, ask->player});
+            m_coverage.Hit("story.interact");
+          }
         }
       },
       event);
@@ -362,7 +429,10 @@ void Game::Route(Outbox &out, std::uint64_t nowUs) {
         m_world->OnAction(*action, nowUs, m_scene, m_v.Self(), more);
       } else if (auto *noise = std::get_if<p::Noise>(&message)) {
         noise->player = self;
-        m_world->OnNoise(*noise, nowUs, m_scene, m_v.Self());
+        m_world->OnNoise(*noise, nowUs, m_scene, m_v.Self(), more);
+      } else if (auto *ram = std::get_if<p::NpcRam>(&message)) {
+        ram->player = self;
+        m_world->OnRam(*ram, nowUs, more);
       } else if (std::holds_alternative<p::ShotHit>(message)) {
         // (a host's NPCs never fire at it through the wire)
       } else if (const auto *reply = std::get_if<p::NpcActionReply>(&message);
@@ -456,6 +526,8 @@ void Game::Step(std::chrono::milliseconds wait) {
     m_scene.On(event, nowUs);
     OnEvent(event, nowUs, out);
     m_v.On(event, nowUs, m_scene, out);
+    m_social.On(event, nowUs, m_scene, m_v, out);
+    m_streets.On(event, nowUs, *m_endpoint, out);
     ended = ended || std::holds_alternative<events::Ended>(event);
   }
   if (ended) {
@@ -470,18 +542,66 @@ void Game::Step(std::chrono::milliseconds wait) {
     m_scene.self = m_endpoint->You();
     m_scene.host = m_endpoint->HostPlayer();
     m_scene.ownsArea = m_endpoint->OwnsArea();
-    for (const auto &hit : std::exchange(m_ownHits, {}))
+    for (const auto &hit : std::exchange(m_ownHits, {})) {
       m_v.HitBy(hit, nowUs, m_scene, out);
+      m_social.HitBy(hit, m_scene, m_v, out);
+    }
+    for (const auto &crime : std::exchange(m_ownCrimes, {}))
+      m_social.OwnCrime(crime, nowUs, out);
     if (m_world) {
+      // The session's level scales our NPCs; a time skip agreed moves our clock.
+      if (const auto &level = m_endpoint->SessionLevel())
+        m_world->SetLevel(level->level);
+      if (const auto to = m_social.TakeSkip())
+        m_world->SkipTo(*to);
+      m_social.Clock(m_world->GameTime());
       m_world->Fill(m_scene);
       m_world->Tick(nowUs, m_scene, m_v.Self(), out);
       m_story->Tick(nowUs, m_scene, m_v.Self(), out);
       m_world->Fill(m_scene);
     }
+    // Our streets (while our game runs the area), every wanted V's stars.
+    if (m_social.HeatStage() > 0)
+      m_scene.heat[m_scene.self] = m_social.HeatStage();
+    else
+      m_scene.heat.erase(m_scene.self);
+    m_streets.Tick(nowUs, m_scene, m_v.Self(), m_endpoint->OwnsArea(), out);
+    m_streets.Fill(m_scene);
     m_v.Tick(nowUs, m_scene, out);
     if (m_world && m_v.Rebuilt())
       m_world->Rebuild(nowUs, out);
+    m_social.Tick(nowUs, m_scene, m_v, out);
+    Outbox seen;
+    m_social.Saw(out, nowUs, m_scene, m_v, seen);
+    out.insert(out.end(), std::make_move_iterator(seen.begin()),
+               std::make_move_iterator(seen.end()));
     Route(out, nowUs);
+    m_streets.Reconcile(*m_endpoint);
+    // Our scene's actors' faces, ten times a second (their rigs: the bones
+    // that moved, the tracks that changed; paced by the endpoint).
+    if (m_story && m_story->Play() != 0 && nowUs >= m_nextFaceUs) {
+      m_nextFaceUs = nowUs + 100'000;
+      static const std::vector<std::uint64_t> kFaceBones = [] {
+        std::vector<std::uint64_t> names;
+        for (const char *name : {"jaw", "lip_upper", "lip_lower", "eye_l", "eye_r", "brow_l"})
+          names.push_back(CName(name));
+        return names;
+      }();
+      const auto rig = rig::RigHash(kFaceBones);
+      std::vector<rig::Bone> reference(kFaceBones.size(),
+                                       rig::Bone{.rotation = {0.f, 0.f, 0.f, 1.f}});
+      std::vector<float> rest(4, 0.f);
+      const float t = static_cast<float>(nowUs % 2'000'000) / 1e6f * kPi;
+      for (const auto npc : m_story->Cast()) {
+        auto face = reference;
+        const float open = 0.15f * std::abs(std::sin(t * 3.f + static_cast<float>(npc)));
+        face[0].rotation = {std::sin(open / 2.f), 0.f, 0.f, std::cos(open / 2.f)};
+        m_endpoint->SendRigPose(npc, p::kRigFace, rig, reference, face);
+        std::vector<float> tracks{open, 0.5f * std::sin(t), 0.f, open * 0.5f};
+        m_endpoint->SendRigTracks(npc, p::kRigFace, rig, rest, tracks);
+        m_coverage.Hit("story.face");
+      }
+    }
     // A boss is pinned to its game (TandemRegionRules.Pinned): never handed over.
     if (m_world)
       for (const auto &[id, npc] : m_world->Npcs())
@@ -580,6 +700,56 @@ public:
     }
     // The host's card, said with the world.
     Expect("the host's card", g->HostCardHeard() == host.Card(), nowUs);
+    // The session's rules and level, the dead vendors: the host's word.
+    Expect("the session's rules", h->Rules() == g->Rules(), nowUs);
+    Expect("the session's level", h->SessionLevel() == g->SessionLevel(), nowUs);
+    Expect("the dead vendors", h->DeadVendors() == g->DeadVendors(), nowUs);
+    // Each player's kept word (presence.md, garage.md, comms.md, police.md...)
+    // as its own game keeps it and the other has it: compared where the
+    // player's own endpoint keeps its own.
+    const auto players = [&](const std::string &what, const auto &of) {
+      bool same = true;
+      for (const auto &[owner, other] : {std::pair{h, g}, std::pair{g, h}}) {
+        const auto &mine = of(*owner);
+        const auto it = mine.find(owner->You());
+        if (it == mine.end())
+          continue; // its endpoint does not keep its own
+        const auto &theirs = of(*other);
+        const auto there = theirs.find(owner->You());
+        same = same && there != theirs.end() && there->second == it->second;
+      }
+      Expect(what, same, nowUs);
+    };
+    players("the players' presence", [](const Endpoint &e) -> auto & { return e.Presences(); });
+    players("the players' status visuals",
+            [](const Endpoint &e) -> auto & { return e.StatusVisualsOf(); });
+    players("the players' car lending", [](const Endpoint &e) -> auto & { return e.CarLends(); });
+    players("the players' car paint", [](const Endpoint &e) -> auto & { return e.CarPaints(); });
+    players("the players' degradations",
+            [](const Endpoint &e) -> auto & { return e.Degradations(); });
+    players("the players' heat", [](const Endpoint &e) -> auto & { return e.Heats(); });
+    players("the players' links", [](const Endpoint &e) -> auto & { return e.CommsLinks(); });
+    players("the players' waypoints", [](const Endpoint &e) -> auto & { return e.Waypoints(); });
+    players("the players' activities", [](const Endpoint &e) -> auto & { return e.Activities(); });
+    players("the players' lives", [](const Endpoint &e) -> auto & { return e.Lives(); });
+    // Each NPC the guest is shown: its records as its owner keeps them.
+    const auto npcs = [&](const std::string &what, const auto &of) {
+      bool same = true;
+      const auto &ours = of(*h);
+      const auto &theirs = of(*g);
+      for (const auto &[npc, value] : ours)
+        if (g->SharedNpcs().contains(npc) && h->NpcOwner(npc) == hostId) {
+          const auto it = theirs.find(npc);
+          same = same && it != theirs.end() && it->second == value;
+        }
+      for (const auto &[npc, value] : theirs)
+        same = same && (ours.contains(npc) || !h->SharedNpcs().contains(npc));
+      Expect(what, same, nowUs);
+    };
+    npcs("the NPCs' levels", [](const Endpoint &e) -> auto & { return e.NpcLevels(); });
+    npcs("the NPCs' scales", [](const Endpoint &e) -> auto & { return e.NpcScales(); });
+    npcs("the placed NPCs", [](const Endpoint &e) -> auto & { return e.PlacedNpcs(); });
+    npcs("the NPC vendors", [](const Endpoint &e) -> auto & { return e.NpcVendors(); });
   }
   const std::vector<std::string> &Findings() const { return m_findings; }
 

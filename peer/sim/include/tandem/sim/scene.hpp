@@ -73,10 +73,25 @@ struct SeenNpc {
   std::uint32_t aiPlayed{};
 };
 
+// A world vehicle another game shares with us (traffic.md), or one of our own.
+struct SeenCar {
+  proto::TrafficId id{};
+  std::uint64_t record{};
+  proto::Vec3 position;
+  float yaw{};
+  std::uint16_t flags{}; // kTraffic*
+  float health{1.f};
+  bool ours{}; // our game runs it
+};
+
 struct Scene {
   proto::PlayerId self{}, host{};
   std::map<proto::PlayerId, SeenPlayer> players; // everyone but us
   std::map<proto::NpcId, SeenNpc> npcs;
+  // The world vehicles shared with us, and ours (Streets::Fill).
+  std::map<proto::TrafficId, SeenCar> traffic;
+  // Every wanted V's stage (Heat), ours too.
+  std::map<proto::PlayerId, std::uint8_t> heat;
   std::map<proto::WorldItemId, proto::WorldItem> items; // lying in the world
   std::optional<proto::PhoneCall> call;                 // the host's, while it is up
   std::optional<proto::ChoiceHub> hub;                  // open now

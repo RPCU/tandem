@@ -688,6 +688,9 @@ TEST_CASE("referee: the host may not say what only a guest asks") {
 TEST_CASE("referee: a weak spot's share and a trace's end go to the NPC's owner, sane") {
   auto host = Host();
   host.Sent(0, proto::NpcSpawn{.npc = 1, .record = 1}, kSecond);
+  // (Its netrunner's trace on guest 2's V, which the trace's end answers.)
+  host.Sent(2, proto::PlayerHack{.player = 2, .npc = 1, .flags = proto::kPlayerHackReveal},
+            kSecond);
   host.Received(2, proto::WeakSpotHit{.player = 2, .npc = 1, .record = 9, .drain = 30.f}, kSecond);
   host.Received(2, proto::HackTraced{.player = 2, .npc = 1}, kSecond);
   CHECK(Rules(host).empty());
@@ -1628,4 +1631,298 @@ TEST_CASE("referee: a prop's motion and push are another game's word, in its own
   for (std::uint64_t i = 0; i < 200; ++i)
     host.Received(2, proto::PropStates{.props = {bin}}, kSecond + i * 1000);
   CHECK(Broke(host, "rate.over-budget"));
+}
+
+TEST_CASE("referee: a player's kept word is numbered forward, one number one word") {
+  auto guest = Guest();
+  guest.Received(1, proto::Presence{.player = 3, .revision = 4, .health = 200}, kSecond);
+  guest.Received(1, proto::Presence{.player = 3, .revision = 5, .health = 180}, kSecond);
+  // A resync says the last again, as it was.
+  guest.Received(1, proto::Presence{.player = 3, .revision = 5, .health = 180}, kSecond);
+  // A game that starts again counts from 1; a leaver's "none" is 0.
+  guest.Received(1, proto::Heat{.player = 3, .revision = 1, .stage = 2}, kSecond);
+  guest.Received(1, proto::Heat{.player = 3, .revision = 0}, kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Received(1, proto::Presence{.player = 3, .revision = 3, .health = 90}, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"revision.backwards"});
+  guest.Received(1, proto::Presence{.player = 3, .revision = 5, .health = 10}, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"revision.reused"});
+  // A player's car's damage is its own game's count; a shared vehicle's is
+  // its area owner's (it changes hands).
+  guest.Received(1, proto::VehicleDamage{.vehicle = 3, .revision = 7, .health = 0.5f}, kSecond);
+  guest.Received(1, proto::VehicleDamage{.vehicle = 3, .revision = 6, .health = 0.6f}, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"revision.backwards"});
+  const auto street = proto::StreetCar(proto::MakeTrafficId(1, 5));
+  guest.Received(1, proto::VehicleDamage{.vehicle = street, .revision = 7}, kSecond);
+  guest.Received(1, proto::VehicleDamage{.vehicle = street, .revision = 3}, kSecond);
+  CHECK(Rules(guest).empty());
+  // A player who left and came back counts anew.
+  guest.Received(1, proto::Roster{{{1, "host", {}}, {2, "us", {}}}}, 2 * kSecond);
+  guest.Received(1, proto::Roster{{{1, "host", {}}, {2, "us", {}}, {3, "other", {}}}}, 3 * kSecond);
+  guest.Received(1, proto::Presence{.player = 3, .revision = 2, .health = 255}, 3 * kSecond);
+  CHECK(Rules(guest).empty());
+}
+
+TEST_CASE("referee: a block, a trace's end, a vendor's death answer what the host said") {
+  auto host = Host();
+  // The host's NPC hit guest 2: its block answers it, guest 3's does not.
+  host.Sent(2, proto::NpcSpawn{.npc = 7, .record = 1}, kSecond);
+  host.Sent(2, proto::PlayerHit{.player = 2, .npc = 7, .physical = 5.f}, kSecond);
+  host.Received(2, proto::Defended{.npc = 7, .how = proto::DefendKind::Blocked}, kSecond);
+  CHECK(Rules(host).empty());
+  host.Received(3, proto::Defended{.npc = 7, .how = proto::DefendKind::Parried}, kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"reply.unasked"});
+  // ...nor one long after.
+  host.Received(2, proto::Defended{.npc = 7, .how = proto::DefendKind::Blocked}, 9 * kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"reply.unasked"});
+  // A trace runs to its end on the V it was uploaded to.
+  host.Sent(2, proto::PlayerHack{.player = 2, .npc = 7, .flags = proto::kPlayerHackReveal},
+            10 * kSecond);
+  host.Received(2, proto::HackTraced{.npc = 7}, 13 * kSecond);
+  CHECK(Rules(host).empty());
+  host.Received(3, proto::HackTraced{.npc = 7}, 13 * kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"reply.unasked"});
+  // A vendor's death is the host's to derive; a V's own crime its own game's.
+  host.Received(2, proto::NpcVendor{.entity = 0x77, .flags = proto::kVendorDead}, 14 * kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"authority.host-only"});
+  host.Received(2, proto::Crime{.player = 2, .kind = proto::CrimeKind::Damage}, 14 * kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"authority.own-state-back"});
+  host.Received(2, proto::Crime{.player = 3, .kind = proto::CrimeKind::Witness}, 14 * kSecond);
+  CHECK(Rules(host).empty());
+}
+
+TEST_CASE("referee: a trade is numbered by its asker, applied as committed, told to its parties") {
+  auto host = Host();
+  const auto ours = proto::MakeTradeId(2, 1);
+  host.Received(2, proto::Trade{.id = ours, .to = 3, .verb = proto::TradeVerb::Request}, kSecond);
+  CHECK(Rules(host).empty());
+  host.Received(
+      2, proto::Trade{.id = proto::MakeTradeId(3, 1), .to = 3, .verb = proto::TradeVerb::Request},
+      kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"authority.not-yours"});
+  host.Received(2, proto::Trade{.id = ours, .to = 3, .verb = proto::TradeVerb::Applied}, kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"reply.unasked"});
+  host.Sent(2,
+            proto::TradeCommit{.id = ours,
+                               .first = {.id = ours, .player = 2},
+                               .second = {.id = ours, .player = 3}},
+            kSecond);
+  host.Received(2, proto::Trade{.id = ours, .to = 3, .verb = proto::TradeVerb::Applied}, kSecond);
+  CHECK(Rules(host).empty());
+
+  auto guest = Guest();
+  const auto theirs = proto::MakeTradeId(3, 4);
+  guest.Received(1,
+                 proto::Trade{.id = theirs, .from = 3, .to = 2, .verb = proto::TradeVerb::Request},
+                 kSecond);
+  guest.Received(1, proto::TradeOffer{.id = theirs, .player = 3, .revision = 1, .money = 10},
+                 kSecond);
+  guest.Received(1,
+                 proto::TradeCommit{.id = theirs,
+                                    .first = {.id = theirs, .player = 3},
+                                    .second = {.id = theirs, .player = 2}},
+                 kSecond);
+  CHECK(Rules(guest).empty());
+  // Another pair's trade, and a commit between two others.
+  guest.Received(1, proto::TradeOffer{.id = proto::MakeTradeId(1, 9), .player = 1, .revision = 1},
+                 kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"ids.unknown-trade"});
+  guest.Received(1,
+                 proto::TradeCommit{.id = theirs,
+                                    .first = {.id = theirs, .player = 3},
+                                    .second = {.id = theirs, .player = 1}},
+                 kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"authority.misdelivered"});
+  // A request to another player is not ours to hear; a stack of nothing.
+  guest.Received(
+      1,
+      proto::Trade{
+          .id = proto::MakeTradeId(3, 5), .from = 3, .to = 1, .verb = proto::TradeVerb::Request},
+      kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"authority.misdelivered"});
+  guest.Received(1,
+                 proto::TradeOffer{.id = theirs,
+                                   .player = 3,
+                                   .revision = 2,
+                                   .items = {{.item = {.record = 5, .quantity = 0}}}},
+                 kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"value.range"});
+}
+
+TEST_CASE("referee: a time skip's votes and end answer its asker's request") {
+  auto guest = Guest();
+  guest.Sent(1, proto::TimeSkip{.from = 2, .request = 1, .toSeconds = 3600}, kSecond);
+  guest.Received(1, proto::TimeSkipVote{.from = 3, .asker = 2, .request = 1, .accepted = true},
+                 kSecond);
+  guest.Received(
+      1, proto::TimeSkipResult{.asker = 2, .request = 1, .outcome = proto::SkipOutcome::Applied},
+      kSecond);
+  // Another's request, for our answer.
+  guest.Received(1, proto::TimeSkip{.from = 3, .request = 7}, kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Received(1, proto::TimeSkipVote{.from = 3, .asker = 2, .request = 2, .accepted = true},
+                 kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"reply.unasked"});
+  guest.Received(1, proto::TimeSkipVote{.from = 2, .asker = 3, .request = 7, .accepted = true},
+                 kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"authority.misdelivered"});
+  guest.Received(1,
+                 proto::TimeSkipResult{
+                     .asker = 2, .request = 3, .outcome = proto::SkipOutcome::Lapsed, .by = 3},
+                 kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"reply.unasked"});
+  guest.Received(1, proto::TimeSkip{.from = 2, .request = 9}, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"authority.own-state-back"});
+  guest.Received(1, proto::TimeSkipVote{.from = 3, .asker = 2, .request = 1, .why = 99}, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"value.range"});
+}
+
+TEST_CASE("referee: a tag is outlined only for the players linked with its sender") {
+  auto guest = Guest();
+  guest.Sent(1, proto::Link{.player = 2, .revision = 1, .mode = proto::LinkMode::Everyone},
+             kSecond);
+  guest.Received(1, proto::Link{.player = 3, .revision = 1, .mode = proto::LinkMode::Everyone},
+                 kSecond);
+  const proto::Tag tag{.from = 3, .on = true, .targets = {{proto::TargetKind::Npc, 4}}};
+  guest.Received(1, tag, 4 * kSecond);
+  CHECK(Rules(guest).empty());
+  // It stops consenting: its tag in flight lands, a later one may not.
+  guest.Received(1, proto::Link{.player = 3, .revision = 2, .mode = proto::LinkMode::Off},
+                 5 * kSecond);
+  guest.Received(1, tag, 5 * kSecond + 500'000);
+  CHECK(Rules(guest).empty());
+  guest.Received(1, tag, 9 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"authority.not-linked"});
+  // A ping of a kind no version knows; our own ping back.
+  guest.Received(1, proto::Mark{.from = 3, .id = 1, .kind = static_cast<proto::MarkKind>(42)},
+                 9 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"value.range"});
+  guest.Received(1, proto::Mark{.from = 2, .id = 1, .kind = proto::MarkKind::Spot}, 9 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"authority.own-state-back"});
+}
+
+TEST_CASE("referee: an NPC's records name an NPC we know, a placed entity is one NPC") {
+  auto guest = Guest();
+  guest.Received(1, proto::NpcSpawn{.npc = 7, .record = 1}, kSecond);
+  guest.Received(1, proto::NpcSpawn{.npc = 8, .record = 1}, kSecond);
+  guest.Received(1, proto::NpcLevel{.npc = 7, .level = 12.f}, kSecond);
+  guest.Received(1, proto::NpcScale{.npc = 7, .players = 2}, kSecond);
+  guest.Received(1, proto::NpcPlaced{.npc = 7, .entity = 0xE1}, kSecond);
+  guest.Received(1, proto::NpcVendor{.npc = 7, .entity = 0xE1}, kSecond);
+  guest.Received(1, proto::NpcReaction{.npc = 7, .by = 2, .type = 2}, kSecond);
+  guest.Received(1, proto::NpcVendor{.entity = 0xE9, .flags = proto::kVendorDead}, kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Received(1, proto::NpcLevel{.npc = 9, .level = 12.f}, kSecond);
+  guest.Received(1, proto::NpcReaction{.npc = 9, .type = 1}, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"ids.unknown-npc", "ids.unknown-npc"});
+  guest.Received(1, proto::NpcLevel{.npc = 7, .level = 0.f}, kSecond);
+  guest.Received(1, proto::NpcScale{.npc = 7, .players = 0}, kSecond);
+  guest.Received(1, proto::NpcReaction{.npc = 7, .type = 40}, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>(3, "value.range"));
+  // One placed entity, two living NPCs; once the first is gone, its twin may come.
+  guest.Received(1, proto::NpcPlaced{.npc = 8, .entity = 0xE1}, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"ids.reused"});
+  guest.Received(1, proto::NpcGone{.npc = 8, .reason = proto::kGoneAway}, kSecond);
+  guest.Received(1, proto::NpcSpawn{.npc = 10, .record = 1}, kSecond);
+  guest.Received(1, proto::NpcPlaced{.npc = 10, .entity = 0xE1}, kSecond);
+  CHECK(Rules(guest).empty());
+}
+
+TEST_CASE("referee: levels, rules, visuals and links carry values their versions know") {
+  auto host = Host();
+  host.Received(2, proto::PlayerLevel{.level = 20}, kSecond);
+  host.Received(2, proto::StatusVisuals{.revision = 1, .records = {1, 5, 9}}, kSecond);
+  host.Received(2, proto::Link{.revision = 1, .mode = proto::LinkMode::Listed, .players = {1}},
+                kSecond);
+  host.Received(2, proto::Install{.build = "0.2.0"}, kSecond);
+  CHECK(Rules(host).empty());
+  host.Received(2, proto::PlayerLevel{.level = 0}, kSecond);
+  host.Received(2, proto::StatusVisuals{.revision = 2, .records = {9, 5}}, kSecond);
+  host.Received(2, proto::Link{.revision = 2, .mode = static_cast<proto::LinkMode>(7)}, kSecond);
+  host.Received(2, proto::Presence{.revision = 1, .flags = 0x80}, kSecond);
+  CHECK(Rules(host) == std::vector<std::string>(4, "value.range"));
+
+  auto guest = Guest();
+  guest.Received(1, proto::Rules{.flags = proto::kRuleFriendlyFire}, kSecond);
+  guest.Received(1, proto::SessionLevel{.level = 14, .players = 2}, kSecond);
+  guest.Received(1, proto::Install{.build = "0.2.0"}, kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Received(1, proto::Rules{.flags = 0x40}, kSecond);
+  guest.Received(1, proto::SessionLevel{.level = 14, .players = 0}, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>(2, "value.range"));
+  guest.Received(1, proto::Install{.build = "0.2.0"}, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"oneshot.install-twice"});
+}
+
+TEST_CASE("referee: a player's car is its own game's; a hit or bump on it goes to it alone") {
+  auto host = Host();
+  host.Received(2, proto::VehicleDamage{.vehicle = 2, .revision = 1, .health = 0.5f}, kSecond);
+  CHECK(Rules(host).empty());
+  host.Received(2, proto::VehicleDamage{.vehicle = 3, .revision = 1, .health = 0.5f}, kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"authority.not-owner"});
+
+  auto guest = Guest();
+  guest.Received(1, proto::VehicleDamage{.vehicle = 3, .revision = 1}, kSecond);
+  guest.Received(1, proto::VehicleHit{.player = 3, .vehicle = 2, .damage = 9.f}, kSecond);
+  guest.Received(1, proto::VehicleBump{.player = 3, .other = 2}, kSecond);
+  guest.Received(1, proto::MountedFire{.player = 3, .seq = 4, .vehicle = 3}, kSecond);
+  guest.Received(1, proto::GunnerAim{.player = 3, .seq = 1, .vehicle = 1}, kSecond);
+  guest.Received(1, proto::Gunner{.vehicle = 1, .gunner = 3, .revision = 1}, kSecond);
+  guest.Received(1, proto::Chase{.vehicle = proto::MakeTrafficId(1, 2), .target = 2}, kSecond);
+  // "No longer" for us when we come back, as a pause.
+  guest.Received(1, proto::VehicleCombat{.player = 2}, kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Received(1, proto::VehicleDamage{.vehicle = 2, .revision = 1}, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"authority.own-state-back"});
+  guest.Received(1, proto::VehicleHit{.player = 3, .vehicle = 1, .damage = 9.f}, kSecond);
+  guest.Received(1, proto::VehicleBump{.player = 1, .other = 3}, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>(2, "authority.misdelivered"));
+  guest.Received(1, proto::MountedFire{.player = 3, .seq = 4, .vehicle = 3}, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"oneshot.seq-repeated"});
+  guest.Received(1, proto::GunnerAim{.player = 2, .seq = 9, .vehicle = 1}, kSecond);
+  guest.Received(1, proto::Chase{.vehicle = proto::MakeTrafficId(1, 2), .target = 9}, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"authority.own-state-back", "ids.unknown-player"});
+}
+
+TEST_CASE(
+    "referee: a vehicle's old owner's word may cross its hand-over; the record lets ours go") {
+  auto host = Host();
+  const auto car = proto::MakeTrafficId(2, 6);
+  host.Received(2, proto::TrafficSpawn{.id = car, .record = 1}, kSecond);
+  // Guest 2's world is rebuilt: we give its car to its heir (3), nobody
+  // asked it; its game's word crosses that.
+  host.Sent(3,
+            proto::TrafficHandoverState{
+                .id = car, .from = 2, .to = 3, .handover = proto::kHandoverInherited},
+            2 * kSecond);
+  host.Received(2, proto::TrafficStatus{.id = car, .health = 0.6f}, 2 * kSecond + 300'000);
+  CHECK(Rules(host).empty());
+  // Long after, it no longer speaks for it.
+  host.Received(2, proto::TrafficStatus{.id = car, .health = 0.5f}, 9 * kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"authority.not-owner"});
+
+  // The host's record letting go of one of ours ("away", as an NPC's) is
+  // not another's word on it; a status of it is.
+  auto guest = Guest();
+  const auto ours = proto::MakeTrafficId(2, 1);
+  guest.Sent(1, proto::TrafficSpawn{.id = ours, .record = 1}, kSecond);
+  guest.Received(1, proto::TrafficGone{.id = ours, .reason = proto::kTrafficAway}, kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Received(1, proto::TrafficStatus{.id = ours, .health = 0.2f}, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"authority.not-owner"});
+}
+
+TEST_CASE("referee: what another's game shows for our records is ours to hear") {
+  auto guest = Guest();
+  guest.Received(1, proto::Substitutes{.owner = 2, .seer = 3, .kinds = 1, .count = 2}, kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Received(1, proto::Substitutes{.owner = 3, .seer = 1, .kinds = 1, .count = 2}, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"authority.misdelivered"});
+  // A throw's end and path name a throw that was made (a late joiner may
+  // hear an end without its start: a hint).
+  guest.Received(1, proto::Throw{.player = 3, .id = 4}, kSecond);
+  guest.Received(1, proto::ThrowEnd{.player = 3, .id = 4}, kSecond);
+  CHECK(Rules(guest, true).empty());
+  guest.Received(1, proto::ThrowPath{.player = 3, .id = 5}, kSecond);
+  CHECK(Rules(guest, true) == std::vector<std::string>{"ids.unknown-throw"});
 }

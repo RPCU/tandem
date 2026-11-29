@@ -4612,8 +4612,10 @@ bool Endpoint::NoteLend(const proto::CarLend &lend, std::vector<SessionEvent> &o
   if (const auto it = m_lends.find(lend.player); it != m_lends.end() && it->second == lend)
     return false;
   m_lends[lend.player] = lend;
+  // Host: to every other game, never back to the one that said it (as a
+  // car's paint).
   if (IsHost())
-    Broadcast(lend);
+    Broadcast(lend, PeerOf(lend.player).value_or(0));
   out.push_back(events::Combat{lend});
   return true;
 }

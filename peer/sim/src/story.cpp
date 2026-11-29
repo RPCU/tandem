@@ -1,7 +1,10 @@
 #include "tandem/sim/story.hpp"
 
+#include "tandem/pose.hpp"
 #include "tandem/sim/names.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <format>
 #include <fstream>
 #include <sstream>
@@ -35,14 +38,28 @@ constexpr const char *kDefaultStory = R"(# The sim's own quest: every story mess
 22 tier 1
 24 private on
 29 private off
+30 scene 0x5CE1A0001 4
+30 restrict on
 31 cinematic 5
+32 sceneprop Items.Preset_Lexington_Default
+32 sceneline 0x9001
+33 sceneplace 0xBEEF0001
+35 sceneline 0x9002
+36 sceneprop off
+36 sceneplace off
+37 scene end
+37 restrict off
 37 reward QuestRewards.MinigameMoney 1000002
 38 journal 1000002 3 notify
+38 unlock Vehicle.v_sport2_quadra_type66_player 1000002
+39 text 0x7E000001
 40 replacer on
+40 prefabs on
 44 replacer off
+45 prefabs off
 46 world braindance moved settled
 54 world city
-56 loop 30
+70 loop 30
 )";
 } // namespace
 
@@ -174,6 +191,27 @@ std::optional<p::Message> StoryMessage(const StoryStep &step, std::uint64_t &las
     }
     if (step.verb == "reward" && !a.empty())
       return p::QuestReward{.reward = TweakDBID(a[0]), .quest = a.size() > 1 ? Hash32(a[1]) : 0};
+    if (step.verb == "unlock" && !a.empty())
+      return p::VehicleUnlock{.vehicle = TweakDBID(a[0]), .quest = a.size() > 1 ? Hash32(a[1]) : 0};
+    // The gameplay restrictions a quest puts on the host's V (sorted).
+    if (step.verb == "restrict" && !a.empty()) {
+      p::StoryRestrictions restrictions;
+      if (a[0] == "on")
+        restrictions.effects = {TweakDBID("GameplayRestriction.NoCombat"),
+                                TweakDBID("GameplayRestriction.NoSprint")};
+      std::ranges::sort(restrictions.effects);
+      return restrictions;
+    }
+    // The quest prefabs its phase streamed in (sorted).
+    if (step.verb == "prefabs" && !a.empty()) {
+      p::WorldPrefabs prefabs;
+      if (a[0] == "on")
+        prefabs.prefabs = {0x3A11'0000'0000'0001ull, 0x3A11'0000'0000'0002ull};
+      return prefabs;
+    }
+    // A text in the phone's thread: a journal entry its readers may answer.
+    if (step.verb == "text" && !a.empty())
+      return p::Journal{.entries = {{Hash32(a[0]), 1, 1}}};
   } catch (const std::exception &) {
   }
   return std::nullopt;
@@ -183,12 +221,15 @@ StoryDirector::StoryDirector(std::vector<StoryStep> steps, Coverage *coverage)
     : m_steps(std::move(steps)), m_coverage(coverage) {
   if (m_coverage)
     for (const char *feature :
-         {"story.snapshot",   "story.journal",       "story.tracked",       "story.call",
-          "story.line",       "story.hide",          "story.hub",           "story.pick",
-          "story.tier",       "story.reward",        "story.effect",        "story.replacer",
-          "story.private",    "story.world",         "story.await",         "story.cinematic",
-          "story.loop",       "story.await-timeout", "story.call-answered", "story.hub-suggested",
-          "story.text-reply", "story.dial",          "story.reward-nobody", "story.reward-once"})
+         {"story.snapshot",    "story.journal",       "story.tracked",       "story.call",
+          "story.line",        "story.hide",          "story.hub",           "story.pick",
+          "story.tier",        "story.reward",        "story.effect",        "story.replacer",
+          "story.private",     "story.world",         "story.await",         "story.cinematic",
+          "story.loop",        "story.await-timeout", "story.call-answered", "story.hub-suggested",
+          "story.text-reply",  "story.dial",          "story.reward-nobody", "story.reward-once",
+          "story.scene",       "story.scene-end",     "story.scene-line",    "story.scene-prop",
+          "story.scene-place", "story.restrict",      "story.prefabs",       "story.text",
+          "story.unlock",      "story.actor-pose",    "story.camera",        "story.interact"})
       m_coverage->Declare(feature);
 }
 
@@ -242,6 +283,58 @@ void StoryDirector::Tick(std::uint64_t nowUs, const Scene &scene, const SeenPlay
   }
   while (m_next < m_steps.size() && m_steps[m_next].at <= m_clock && m_wait == Wait::None)
     Play(m_steps[m_next++], nowUs, scene, self, out);
+  Streams(nowUs, scene, self, out);
+}
+
+void StoryDirector::Streams(std::uint64_t nowUs, const Scene &scene, const SeenPlayer &self,
+                            Outbox &out) {
+  // The camera of a cutscene (tier 5), twenty times a second.
+  if (m_cinemaUntilUs && nowUs >= m_nextCameraUs) {
+    m_nextCameraUs = nowUs + 50'000;
+    const float t = static_cast<float>(nowUs % 10'000'000) / 1e6f;
+    p::SceneCamera camera{
+        .play = Play(),
+        .position = self.position + p::Vec3{std::cos(t) * 3.f, std::sin(t) * 3.f, 1.7f},
+        .fov = 55.f,
+        .flags = static_cast<std::uint8_t>(m_cameraSeq++ == 0 ? p::kCameraCut : 0)};
+    pose::PackQuat5(QuatOfYaw(t + kPi), camera.orientation.data());
+    out.push_back({camera});
+    Hit("story.camera");
+  } else if (!m_cinemaUntilUs) {
+    m_cameraSeq = 0;
+  }
+  if (!m_sceneOn)
+    return;
+  // An actor that fell or went is out of the cast.
+  const auto before = m_cast.size();
+  std::erase_if(m_cast, [&](p::NpcId npc) {
+    const auto it = scene.npcs.find(npc);
+    return it == scene.npcs.end() || !it->second.live;
+  });
+  if (m_cast.size() != before) {
+    p::SceneCast cast{.play = m_play};
+    for (const auto npc : m_cast)
+      cast.actors.push_back({.npc = npc, .flags = p::kActorPosed});
+    out.push_back({std::move(cast)});
+  }
+  // Each actor's body, ten times a second: a speaker's gestures.
+  if (nowUs < m_nextPoseUs)
+    return;
+  m_nextPoseUs = nowUs + 100'000;
+  const float t = static_cast<float>(nowUs % 4'000'000) / 1e6f;
+  for (const auto npc : m_cast) {
+    pose::Pose body;
+    for (auto &bone : body.local)
+      bone = {0.f, 0.f, 0.f, 1.f};
+    if (const int arm = pose::BoneIndex("RightArm"); arm >= 0) {
+      const float angle = 0.4f * std::sin(t * 2.f + static_cast<float>(npc));
+      body.local[static_cast<std::size_t>(arm)] = {std::sin(angle / 2.f), 0.f, 0.f,
+                                                   std::cos(angle / 2.f)};
+    }
+    body.hips = {0.f, 0.f, 1.f};
+    out.push_back({pose::ForActor(npc, pose::Pack(body))});
+    Hit("story.actor-pose");
+  }
 }
 
 void StoryDirector::Play(const StoryStep &step, std::uint64_t nowUs, const Scene &scene,
@@ -279,6 +372,90 @@ void StoryDirector::Play(const StoryStep &step, std::uint64_t nowUs, const Scene
     Hit("story.loop");
     return;
   }
+  // A scene of the host's story as its guests watch it (scene-replay.md):
+  // where it plays, who acts in it (its NPCs near our V), their lines and
+  // props, their bodies and faces streamed while it lasts.
+  if (step.verb == "scene" && !a.empty()) {
+    if (a[0] == "end") {
+      if (!m_sceneOn)
+        return;
+      m_sceneOn = false;
+      m_cast.clear();
+      out.push_back({p::SceneState{}});
+      Hit("story.scene-end");
+      return;
+    }
+    m_sceneOn = true;
+    ++m_play;
+    m_props = 0;
+    m_held.reset();
+    m_placed.reset();
+    m_cast.clear();
+    for (const auto &[id, npc] : scene.npcs)
+      if (npc.live && m_cast.size() < 3 && Distance(npc.position, self.position) < 30.f)
+        m_cast.push_back(id);
+    out.push_back(
+        {p::SceneState{.scene = std::stoull(a[0], nullptr, 0),
+                       .play = m_play,
+                       .startUs = net::NowUs(),
+                       .tier = static_cast<std::uint8_t>(a.size() > 1 ? std::stoi(a[1]) : 3),
+                       .flags = p::kSceneStaged,
+                       .anchor = self.position,
+                       .yaw = self.yaw,
+                       .radius = 4.f}});
+    p::SceneCast cast{.play = m_play};
+    for (const auto npc : m_cast)
+      cast.actors.push_back({.npc = npc, .flags = p::kActorPosed});
+    out.push_back({std::move(cast)});
+    Hit("story.scene");
+    return;
+  }
+  if (step.verb == "sceneline" && !a.empty() && m_sceneOn) {
+    p::SceneLine line{.play = m_play,
+                      .line = std::stoull(a[0], nullptr, 0),
+                      .startUs = net::NowUs(),
+                      .duration = 3.f};
+    if (!m_cast.empty())
+      line.speaker = m_cast.front();
+    else
+      line.speakerPlayer = self.id;
+    out.push_back({line});
+    Hit("story.scene-line");
+    return;
+  }
+  if (step.verb == "sceneprop" && !a.empty() && m_sceneOn) {
+    if (a[0] == "off") {
+      if (m_held)
+        out.push_back({p::SceneProp{.play = m_play, .prop = *m_held, .flags = p::kPropGone}});
+      m_held.reset();
+      return;
+    }
+    m_held = ++m_props;
+    p::SceneProp prop{.play = m_play, .prop = *m_held, .record = TweakDBID(a[0])};
+    if (!m_cast.empty())
+      prop.holder = m_cast.front();
+    else
+      prop.holderPlayer = self.id;
+    out.push_back({prop});
+    Hit("story.scene-prop");
+    return;
+  }
+  if (step.verb == "sceneplace" && !a.empty() && m_sceneOn) {
+    if (a[0] == "off") {
+      if (m_placed)
+        out.push_back({p::ScenePlace{.play = m_play, .prop = *m_placed, .flags = p::kPropGone}});
+      m_placed.reset();
+      return;
+    }
+    m_placed = ++m_props;
+    out.push_back({p::ScenePlace{.play = m_play,
+                                 .prop = *m_placed,
+                                 .entity = std::stoull(a[0], nullptr, 0),
+                                 .position = self.position + Forward(self.yaw) * 1.5f,
+                                 .orientation = QuatOfYaw(self.yaw)}});
+    Hit("story.scene-place");
+    return;
+  }
   auto resolved = step;
   if (step.verb == "pick" && a.size() >= 2 && a[1] == "auto")
     resolved.args[1] = std::to_string(m_suggested.value_or(0));
@@ -305,6 +482,13 @@ void StoryDirector::Play(const StoryStep &step, std::uint64_t nowUs, const Scene
     m_away = away->place != p::Place::City;
     away->anchor = self.position;
     away->yaw = self.yaw;
+  } else if (auto *unlock = std::get_if<p::VehicleUnlock>(&*message)) {
+    // A car for the garage: to the guests who took part, once.
+    if (m_laps > 0)
+      return;
+    for (const auto player : near)
+      out.push_back({*unlock, player});
+    return;
   } else if (auto *reward = std::get_if<p::QuestReward>(&*message)) {
     // Paid once, to the guests who took part; a replayed quest pays nothing.
     if (m_laps > 0) {
