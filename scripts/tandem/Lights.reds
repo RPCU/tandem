@@ -198,6 +198,15 @@ public class TandemLights {
     }
   }
 
+  // The session over (TandemSystem.EndStreet): our lights our game's again,
+  // nothing left to say. (Tick runs only in a session, so its own Forget at
+  // you 0 never came: a guest's lights stayed on the host's last colours.)
+  public func End() -> Void {
+    this.Forget();
+    ArrayClear(this.m_changed);
+    ArrayClear(this.m_changedColors);
+  }
+
   // Nobody's lights followed: each shows its own game's from its next change.
   private func Forget() -> Void {
     if ArraySize(this.m_theirs) > 0 || this.m_followed > 0 {

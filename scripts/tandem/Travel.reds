@@ -646,6 +646,10 @@ public class TandemTravel {
   private func Answered(e: TandemRegroup) -> Void {
     this.m_partner = e.player;
     let name = this.NameOf(e.player);
+    // Their answer may be their pick on our call ("Join NAME"): the call is
+    // over here too (as their regroup offer and trade picks, #163); left, it
+    // stayed up until its 30 s timer. Nothing when no call with them is up.
+    TandemHolocall.TheirPick(this.m_game, e.player, "an answer to our offer");
     if e.accepted {
       TandemNative.Log(s"travel: \(name) is on the way (offer \(e.offer))");
       this.Notice("Travel-OnTheWay", 4.0, name);
