@@ -336,6 +336,7 @@ std::vector<SessionEvent> Endpoint::Update(std::chrono::milliseconds wait) {
     Arbitrate(out);
     // Requests that lapsed, commits to say again.
     RouteTrade(m_trades.Tick(net::NowUs()), out);
+    UpdateListen(out);
   }
   if (IsJoined() && !m_ended)
     UpdateAreas();
@@ -902,6 +903,11 @@ void Endpoint::OnHostEvent(const net::Event &event, std::vector<SessionEvent> &o
             },
             [&](const proto::DeviceFire &fire) { OnDeviceSeen(player, fire, out); },
             [&](const proto::DeviceHack &hack) { OnDeviceHack(event.peer, player, hack, out); },
+            // A listen-in scene of that guest's, a line or a body of it: to
+            // its audience (endpoint_listen.cpp).
+            [&](const proto::ListenScene &scene) { OnListen(player, scene, event.peer, out); },
+            [&](const proto::ListenLine &line) { OnListen(player, line, event.peer, out); },
+            [&](const proto::ListenPose &pose) { OnListen(player, pose, event.peer, out); },
             [&](const proto::TurretHands &hands) {
               // A turret in that guest's hands: for who sees its world,
               // unless another player holds it.
@@ -1073,6 +1079,7 @@ void Endpoint::RemovePlayer(net::PeerId peer, std::vector<SessionEvent> &out) {
     else if (const auto to = PeerOf(id))
       Send(*to, off);
   }
+  ForgetListen(player, out);
   out.push_back(events::PlayerLeft{player});
   BroadcastRoster();
   // The last V up left: whoever is left down has nobody to revive them.
@@ -1858,6 +1865,7 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
                 m_commsLinks.erase(id);
                 m_waypoints.erase(id);
                 ForgetStreams(id);
+                ForgetListen(id, out);
                 out.push_back(events::PlayerLeft{id});
               }
             m_players = std::move(next);
@@ -2239,6 +2247,19 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
             if (fire.entity != 0 && fire.kind <= proto::DeviceFireKind::Shot)
               out.push_back(events::DeviceFired{fire});
           },
+          // Another player's listen-in scene, a line or a body of it, as the
+          // host passes them to its audience (endpoint_listen.cpp).
+          [&](const proto::ListenScene &scene) { HearListen(scene, out); },
+          [&](const proto::ListenLine &line) {
+            const auto heard = m_listenHeard.find(line.player);
+            if (line.player != m_you && heard != m_listenHeard.end() &&
+                heard->second.play == line.play)
+              out.push_back(events::Listened{line});
+          },
+          [&](const proto::ListenPose &pose) {
+            if (pose.player != m_you)
+              HearListenPose(pose, out);
+          },
           [&](const proto::DeviceHack &hack) {
             // Another player's quickhack on a device: our copy plays what
             // is left of it. Never our own back.
@@ -2600,6 +2621,13 @@ float Endpoint::ActorWeight(proto::NpcId npc) const {
 }
 
 void Endpoint::SendActorPose(proto::ActorPose pose) {
+  // An actor of our listen-in scene: its body to that scene's audience.
+  if (m_listenOut && !m_ended && std::ranges::any_of(m_listenOut->actors, [&](const auto &actor) {
+        return actor.npc == pose.npc;
+      })) {
+    SendListenPose(pose);
+    return;
+  }
   if (!IsHost() || m_ended || !OwnsNpc(pose.npc))
     return;
   if (!m_compact) {

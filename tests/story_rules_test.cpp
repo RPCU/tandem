@@ -119,8 +119,10 @@ TEST_CASE("story rules: our story flags, and the host's changes said") {
 
 TEST_CASE("story rules: a private scene") {
   CHECK(story::PrivateScene(true, 0, 0, false));
-  CHECK(story::PrivateScene(false, 2, 2, false));
+  // A minor conversation is listened in now (scene-replay.md §14).
+  CHECK_FALSE(story::PrivateScene(false, 2, 2, false));
   CHECK(story::PrivateScene(false, 3, 3, false));
+  CHECK(story::PrivateScene(false, 2, 4, false));
   CHECK_FALSE(story::PrivateScene(false, 2, 1, false));
   CHECK_FALSE(story::PrivateScene(false, 1, 3, false));
   // Its class unknown a moment: kept while it lasts, never begun.

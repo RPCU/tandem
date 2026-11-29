@@ -136,6 +136,10 @@ constexpr Info kCatalogue[] = {
      "a boss proxy could not wear its owner's phase or weak spots: it shows its own"},
     {"held device unshared", Degraded, Fallback,
      "a device in a V's hands is no sensor device: the other games' copies do not turn with it"},
+    {"listen hub", Degraded, Fallback,
+     "a conversation listened in waits on its speaker's choice: its subtitles only, not the hub"},
+    {"listen face", Degraded, Fallback,
+     "an NPC of a conversation listened in: its body follows, its face stays its own"},
 };
 
 std::size_t OrderOf(std::string_view id) {

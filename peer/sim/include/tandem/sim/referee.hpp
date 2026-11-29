@@ -175,6 +175,8 @@ private:
   void CheckSequence(proto::PlayerId from, const proto::Message &message);
   void CheckOneShot(proto::PlayerId from, const proto::Message &message,
                     const std::vector<std::byte> &bytes);
+  // scene-replay.md §14: a listen-in scene, line or body of `owner`.
+  void CheckListen(proto::PlayerId owner, const proto::Message &message, const char *name);
   void FromGuest(proto::PlayerId from, const proto::Message &message);
   void FromHost(const proto::Message &message, const proto::Digest *ours);
   // Both directions: the session's record as said on the wire.
@@ -234,6 +236,10 @@ private:
   // The device hacks heard (devices.md): who holds each device, until when.
   std::map<std::pair<std::uint64_t, std::uint64_t>, std::pair<proto::PlayerId, std::uint64_t>>
       m_deviceHacks;
+  // Each owner's listen-in scene as last heard (scene-replay.md §14), and
+  // when one ended.
+  std::map<proto::PlayerId, proto::ListenScene> m_listen;
+  std::map<proto::PlayerId, std::uint64_t> m_listenEndedUs;
   std::map<TypeAndPlayer, std::pair<std::vector<std::byte>, std::uint64_t>> m_lastOneShot;
   // World items: who took each stack.
   std::map<proto::WorldItemId, std::vector<proto::PlayerId>> m_items;

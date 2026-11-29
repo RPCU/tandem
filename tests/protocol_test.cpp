@@ -1685,6 +1685,68 @@ TEST_CASE("a device's quickhack is a small reliable one-shot of a known kind and
   CHECK(Decode(Encode(bad)).has_value());
 }
 
+TEST_CASE("listening in: a scene, a line with its subtitle and a body, appended (protocol 29)") {
+  const ListenScene scene{.player = 2,
+                          .play = 4,
+                          .scene = 0x0123'4567'89ab'cdefULL,
+                          .flags = kListenStaged | kListenHeld,
+                          .anchor = {1.f, -2.f, 3.f},
+                          .radius = 1.5f,
+                          .actors = {{.npc = 7, .flags = kActorPosed}, {.npc = 9}}};
+  RoundTrips(scene);
+  CHECK(ChannelOf(scene) == Channel::Event);
+  CHECK(IsReliable(scene));
+  CHECK_FALSE(IsStory(scene));
+  CHECK(std::string_view(NameOf(scene)) == "ListenScene");
+  CHECK(Message(scene).index() == Message(DeviceHack{}).index() + 1); // appended
+  CHECK(kProtocolVersion >= 29);
+  const ListenLine line{.player = 2,
+                        .play = 4,
+                        .line = 0x00ab'cdef'0123ULL,
+                        .speaker = 7,
+                        .startUs = 123'456'789,
+                        .duration = 2.5f,
+                        .type = 1,
+                        .speakerName = "Vendor",
+                        .text = "What'll it be?"};
+  RoundTrips(line);
+  CHECK(ChannelOf(line) == Channel::Event);
+  CHECK(std::string_view(NameOf(line)) == "ListenLine");
+  CHECK(Message(line).index() == Message(scene).index() + 1);
+  ListenPose pose{.player = 2, .npc = 7};
+  pose.frame.seq = 9; // a frame against key 4, no bone moved
+  pose.frame.key = 4;
+  pose.frame.timeUs = 99;
+  RoundTrips(pose);
+  CHECK(ChannelOf(pose) == Channel::State);
+  CHECK_FALSE(IsReliable(pose));
+  CHECK(std::string_view(NameOf(pose)) == "ListenPose");
+  CHECK(Message(pose).index() == Message(line).index() + 1);
+  // A line with no play or id, both speakers, a type past the last, a text
+  // too long, or a length that is not a number: refused. A body of no NPC too.
+  auto bad = line;
+  bad.play = 0;
+  CHECK_FALSE(Decode(Encode(bad)).has_value());
+  bad = line;
+  bad.line = 0;
+  CHECK_FALSE(Decode(Encode(bad)).has_value());
+  bad = line;
+  bad.speakerPlayer = 2;
+  CHECK_FALSE(Decode(Encode(bad)).has_value());
+  bad = line;
+  bad.type = 13;
+  CHECK_FALSE(Decode(Encode(bad)).has_value());
+  bad = line;
+  bad.text.assign(kMaxListenText + 1, 'a');
+  CHECK_FALSE(Decode(Encode(bad)).has_value());
+  bad = line;
+  bad.duration = std::numeric_limits<float>::quiet_NaN();
+  CHECK_FALSE(Decode(Encode(bad)).has_value());
+  auto badPose = pose;
+  badPose.npc = 0;
+  CHECK_FALSE(Decode(Encode(badPose)).has_value());
+}
+
 TEST_CASE("an NPC's voice line is a small reliable one-shot with a known context") {
   const NpcVoice line{
       .npc = 12, .context = 0x1234'5678'9abc'def0ULL, .delayMs = 500, .flags = kVoiceInVehicle};

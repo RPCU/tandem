@@ -636,7 +636,7 @@ std::vector<std::int32_t> HostFlagNews(std::int32_t before, std::int32_t flags) 
 }
 
 bool PrivateScene(bool forced, std::int32_t tier, std::int32_t kind, bool inPrivate) {
-  return forced || (tier >= 2 && (kind >= 2 || (inPrivate && kind == 0)));
+  return forced || (tier >= 2 && (kind >= 3 || (inPrivate && kind == 0)));
 }
 
 bool SameState(std::int32_t now, std::int32_t before) {

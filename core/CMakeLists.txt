@@ -22,6 +22,7 @@ add_library(tandem_core STATIC
   src/remote_views.cpp
   src/carryover.cpp
   src/scene.cpp
+  src/listen.cpp
   src/rigpose.cpp
   src/combat.cpp
   src/interpolation.cpp
@@ -59,6 +60,7 @@ add_library(tandem_core STATIC
   src/endpoint_traffic.cpp
   src/traffic_rules.cpp
   src/endpoint_props.cpp
+  src/endpoint_listen.cpp
   src/props.cpp
   src/endpoint_vehicles.cpp
   src/devices.cpp

@@ -14,6 +14,7 @@
 #include "tandem/devices.hpp"
 #include "tandem/interact.hpp"
 #include "tandem/ledger.hpp"
+#include "tandem/listen.hpp"
 #include "tandem/mods.hpp"
 #include "tandem/netcode.hpp"
 #include "tandem/pose.hpp"
@@ -413,6 +414,12 @@ struct DeviceHacked {
   proto::DeviceHack hack;
   float left{};
 };
+// Another player's listen-in scene (ListenScene) or one of its lines
+// (ListenLine), for our game to hear: only while our V is in its audience
+// (scene-replay.md §14). Its actors' bodies arrive as HostActorPose.
+struct Listened {
+  proto::Message message;
+};
 // Our claim on a turret was refused: `busy.holder` holds it (first come).
 // Our game lets go of it and says who has it.
 struct TurretRefused {
@@ -690,7 +697,7 @@ using SessionEventVariant = std::variant<
     events::TrafficGive, events::TrafficTake, events::TrafficOwnerChanged, events::Fractured,
     events::DeviceFired, events::TurretHeld, events::LinkDeclined, events::TurretRefused,
     events::TrafficHacked, events::RemoteHitTaken, events::HostNpcVoice, events::PropsMoved,
-    events::PropRested, events::PropPushed, events::DeviceHacked>;
+    events::PropRested, events::PropPushed, events::DeviceHacked, events::Listened>;
 // Its copies, moves and conversions compiled in session_event.cpp only, as
 // proto::Message's (tandem/closed_variant.hpp).
 using SessionEvent = ClosedVariant<SessionEventVariant>;
@@ -776,6 +783,18 @@ public:
   // here (scene::Pacer), numbered and stamped, to every guest. A guest hears
   // it as events::Story (it is not kept: a view is only good now).
   void SendSceneCamera(proto::SceneCamera camera);
+  // Listen in (scene-replay.md §14): our game's listen-in scene
+  // (ListenScene) or a line of it (ListenLine), as the plugin's
+  // listen::Stage says them. Stamped; a guest's go to the host, which passes
+  // them to the scene's audience (listen::Audience: the games linked with
+  // the owner within reach). While our scene casts an NPC, its body
+  // (SendActorPose) goes as a ListenPose to that audience, paced on its own
+  // budget (listen::kPoseBytesPerSecond), only while another V is near.
+  void SendListen(proto::Message message);
+  // Host: who hears whose scene.
+  const listen::Audience &ListenAudience() const { return m_listenAudience; }
+  // The other owners' scenes our game hears now, by owner.
+  const std::map<proto::PlayerId, proto::ListenScene> &ListenHeard() const { return m_listenHeard; }
   // What the scene's streams may take on a link, bytes a second (tandem.ini
   // scene_kbps; scene::kSceneBytesPerSecond by default).
   void SetSceneBudget(std::uint32_t bytesPerSecond) { m_scenePacer = scene::Pacer(bytesPerSecond); }
@@ -1644,6 +1663,36 @@ private:
   std::map<std::uint64_t, TrackStream> m_trackStreams;       // host, by scene::TracksOf
   std::map<proto::NpcId, pose::PoseEncoder> m_actorEncoders; // host
   std::map<proto::NpcId, pose::PoseDecoder> m_actorDecoders; // guest
+  // Listen in (endpoint_listen.cpp).
+  listen::Audience m_listenAudience;                           // host
+  std::optional<proto::ListenScene> m_listenOut;               // our own scene, as last said
+  std::map<proto::PlayerId, proto::ListenScene> m_listenHeard; // others', heard by our game
+  scene::Pacer m_listenPacer{listen::kPoseBytesPerSecond};
+  std::map<proto::NpcId, pose::PoseEncoder> m_listenEncoders;
+  std::map<std::pair<proto::PlayerId, proto::NpcId>, pose::PoseDecoder> m_listenDecoders;
+  std::uint32_t m_listenSeq{};
+  std::uint64_t m_listenMovedUs{};
+  listen::Where ListenWhere() const;
+  // Host: `viewer`'s game knows `npc` (its own, or shared with it).
+  bool ShowsNpc(proto::PlayerId viewer, proto::NpcId npc) const;
+  // Host: what Audience says, sent (ours: `out`).
+  void DeliverListen(const std::vector<listen::Delivery> &deliveries,
+                     std::vector<SessionEvent> &out);
+  // Host: an owner's line or body to its scene's audience but `except`
+  // (ours, if we are in it: `out`).
+  void ToListeners(proto::PlayerId owner, const proto::Message &message, net::PeerId except,
+                   std::vector<SessionEvent> &out);
+  // Host: a listen-in message of `owner` (a guest's, stamped, or our own).
+  void OnListen(proto::PlayerId owner, const proto::Message &message, net::PeerId from,
+                std::vector<SessionEvent> &out);
+  // A ListenScene heard by our game (host or guest): noted, for its game.
+  void HearListen(const proto::ListenScene &scene, std::vector<SessionEvent> &out);
+  // An owner's ListenPose, for our game: whole again.
+  void HearListenPose(const proto::ListenPose &pose, std::vector<SessionEvent> &out);
+  void SendListenPose(const proto::ActorPose &pose);
+  // Host: the audiences again (players moved), every so often.
+  void UpdateListen(std::vector<SessionEvent> &out);
+  void ForgetListen(proto::PlayerId player, std::vector<SessionEvent> &out);
   // How much an actor's body matters: by how far the nearest other V is.
   float ActorWeight(proto::NpcId npc) const;
   // Who is in the pause menu (host: the session's record, for late joiners).

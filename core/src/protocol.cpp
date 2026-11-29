@@ -89,6 +89,21 @@ bool Fits(const DeviceHack &hack) {
          std::isfinite(hack.seconds) && hack.seconds >= 0.f && hack.seconds <= kDeviceHackMaxS;
 }
 
+bool Fits(const ListenScene &scene) {
+  const auto finite = std::isfinite(scene.anchor.x) && std::isfinite(scene.anchor.y) &&
+                      std::isfinite(scene.anchor.z) && std::isfinite(scene.radius);
+  return scene.play != 0 && (scene.flags & ~kListenFlags) == 0 && finite && scene.radius >= 0.f &&
+         scene.radius <= kMaxListenRadius && scene.actors.size() <= kMaxListenActors &&
+         std::ranges::none_of(scene.actors, [](const SceneActor &actor) { return actor.npc == 0; });
+}
+
+bool Fits(const ListenLine &line) {
+  return line.play != 0 && line.line != 0 && std::isfinite(line.duration) && line.duration >= 0.f &&
+         line.duration <= 600.f && line.type <= 12 && (line.flags & ~kVoiceStop) == 0 &&
+         !(line.speaker != 0 && line.speakerPlayer != kNoPlayer) &&
+         line.text.size() <= kMaxListenText && line.speakerName.size() <= kMaxListenName;
+}
+
 bool Fits(const NpcVoice &voice) {
   return voice.context != 0 && voice.delayMs <= kNpcVoiceMaxDelayMs &&
          (voice.flags & ~kVoiceFlags) == 0 &&
@@ -632,6 +647,13 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
     return std::nullopt;
   if (const auto *hack = std::get_if<DeviceHack>(&message); hack && !Fits(*hack))
     return std::nullopt;
+  if (const auto *listen = std::get_if<ListenScene>(&message); listen && !Fits(*listen))
+    return std::nullopt;
+  if (const auto *line = std::get_if<ListenLine>(&message); line && !Fits(*line))
+    return std::nullopt;
+  if (const auto *pose = std::get_if<ListenPose>(&message);
+      pose && (pose->npc == 0 || !Fits(pose->frame)))
+    return std::nullopt;
   if (const auto *lights = std::get_if<TrafficLights>(&message); lights && !Fits(*lights))
     return std::nullopt;
   // A live vendor names its NPC; a dead one only its entity.
@@ -772,6 +794,7 @@ Channel ChannelOf(const Message &message) {
                  std::holds_alternative<GunnerAim>(message) ||
                  std::holds_alternative<ActorPose>(message) ||
                  std::holds_alternative<ActorFrame>(message) ||
+                 std::holds_alternative<ListenPose>(message) ||
                  std::holds_alternative<RigPose>(message) ||
                  std::holds_alternative<RigTracks>(message) ||
                  std::holds_alternative<SceneCamera>(message) ||
@@ -1015,7 +1038,10 @@ const char *NameOfKind(std::size_t kind) {
                                    "HostCard",
                                    "BossState",
                                    "ScriptedKill",
-                                   "DeviceHack"};
+                                   "DeviceHack",
+                                   "ListenScene",
+                                   "ListenLine",
+                                   "ListenPose"};
   static_assert(std::size(names) == std::variant_size_v<Message>);
   return kind < std::size(names) ? names[kind] : "?";
 }
