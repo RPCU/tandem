@@ -33,9 +33,9 @@ scenario that does not exist, a scenario covers no row, a row's Kind is not
 its scenarios' kinds, or its Regression is not exactly its scenarios
 marked `# regression`, or its Desk is none of `ok`, `fixed (#N)`, `risk: …`, `–`.
 
-**Counts** (2026-11-29): 302 features, 293 covered, 9 uncovered (each
+**Counts** (2026-11-29): 303 features, 294 covered, 9 uncovered (each
 blocked or not built, the row says why); 190 whose every scenario passed
-in game, 219 with at least one, 214 with one in the regression set. 334
+in game, 219 with at least one, 214 with one in the regression set. 335
 scenarios, 229 passed in game, 224 in the regression set.
 
 ## The regression set
@@ -312,6 +312,7 @@ vanilla's scripts name them).
 | Comms and the phone | A partner's call as the game's own call | [comms](comms.md) | `phone-ring`, `phone-holocall-ring`, `phone-holocall-call`, `pair-phone-call` | mock, pair | phone-ring: fail 11-22; phone-holocall-ring: pass 11-28 #159; phone-holocall-call: pass 11-28 #159; pair-phone-call: pass 11-28 #159 | `phone-holocall-ring`, `phone-holocall-call`, `pair-phone-call` | risk: phone-ring is another agent's tonight |
 | Comms and the phone | A call's outcomes: busy, declined, no answer, unavailable | [comms](comms.md) | `phone-call-outcomes` | mock | pass 11-28 #159 | `phone-call-outcomes` | – |
 | Comms and the phone | Regroup and trade from the phone | [comms](comms.md) | `phone-regroup`, `phone-trade` | mock | fail 11-22 | – | fixed (#203): `phone open` says whether the phone is enabled; risk: the game drops an open while the phone is disabled (combat, a scene) |
+| Comms and the phone | A call's choices: the phone row's actions on the call, picked on either game, the call over on both | [comms](comms.md) | `pair-phone-choices` | pair | run, no verdict 11-28 #163 (choices on screen, the probe read "drawn false": fixed 11-29) | – | fixed (#163) |
 | Time and pause | The pause menu pauses everyone | [time](time.md) | `pause`, `pause-own` | mock | pause: pass 11-22; pause-own: pass 11-23 observer.md | `pause`, `pause-own` | – |
 | Time and pause | Time bubbles: a Sandevistan slows the NPCs around its V only | [time](time.md) | `time` | mock | pass 11-22 | `time` | – |
 | Time and pause | The scanner's slow motion is a bubble | [time](time.md) | `time-scan` | mock | pass 11-22 | `time-scan` | – |
