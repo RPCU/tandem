@@ -98,7 +98,8 @@ public:
   std::uint32_t Digest() const;
   // Every rest, in the order the props were first recorded.
   std::vector<proto::PropRest> InOrder() const;
-  // Those within `radius` of `at` (the scripts' check of what streamed in).
+  // Those within `radius` of `at`, the nearest `most` (the scripts' check of
+  // what streamed in).
   std::vector<proto::PropRest> Around(const proto::Vec3 &at, float radius, std::size_t most) const;
   void Clear();
 

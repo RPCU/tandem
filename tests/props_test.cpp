@@ -161,6 +161,11 @@ TEST_CASE("the record of rests: the newest rest of each prop, bounded, its diges
   CHECK(guest.Note(again));
   CHECK(guest.Digest() == host.Digest());
   CHECK(host.Around({0.f, 0.f, 0.f}, 8.f, 8).size() == 1);
+  // More within reach than asked for: the nearest, whatever their order.
+  const auto nearest = host.Around({7.f, 5.f, 6.f}, 100.f, 1);
+  REQUIRE(nearest.size() == 1);
+  CHECK(nearest.front().entity == kCone);
+  CHECK(host.Around({7.f, 2.f, 3.f}, 100.f, 1).front().entity == kBin);
   // Full: a new prop is not kept; a known one still moves.
   props::Record full;
   for (std::size_t i = 0; i < props::kMaxRecord; ++i)

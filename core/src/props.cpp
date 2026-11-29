@@ -142,15 +142,21 @@ std::vector<proto::PropRest> Record::InOrder() const {
 
 std::vector<proto::PropRest> Record::Around(const proto::Vec3 &at, float radius,
                                             std::size_t most) const {
-  std::vector<proto::PropRest> out;
+  // The nearest first: more recorded round V than `most` (a blast in a
+  // street of bins) must not leave the closest unchecked for good.
+  std::vector<std::pair<float, const proto::PropRest *>> near;
   for (const auto &key : m_order) {
     const auto &rest = m_rests.at(key);
-    if (Distance(rest.position, at) <= radius) {
-      out.push_back(rest);
-      if (out.size() >= most)
-        break;
-    }
+    if (const auto d = Distance(rest.position, at); d <= radius)
+      near.emplace_back(d, &rest);
   }
+  const auto keep = std::min(most, near.size());
+  std::partial_sort(near.begin(), near.begin() + static_cast<std::ptrdiff_t>(keep), near.end(),
+                    [](const auto &a, const auto &b) { return a.first < b.first; });
+  std::vector<proto::PropRest> out;
+  out.reserve(keep);
+  for (std::size_t i = 0; i < keep; ++i)
+    out.push_back(*near[i].second);
   return out;
 }
 
