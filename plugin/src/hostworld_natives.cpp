@@ -106,6 +106,8 @@ struct TandemWorldOverlay : Red::IScriptable {
   }
   // tandem.ini host_world.
   static bool Enabled() { return Runtime::Get().config.hostWorld; }
+  // tandem.ini host_entries (off: the host's facts alone).
+  static bool EntriesOn() { return Runtime::Get().config.hostEntries; }
   // tandem.ini saves (off: a test game, which never saves).
   static bool SavesOn() { return Runtime::Get().config.saves; }
 
@@ -521,6 +523,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWorldOverlay, "TandemWorldOverlay", {
   RTTI_METHOD(EntryRef);
   RTTI_METHOD(EntryName);
   RTTI_METHOD(Enabled);
+  RTTI_METHOD(EntriesOn);
   RTTI_METHOD(SavesOn);
   RTTI_METHOD(HostFact);
   RTTI_METHOD(HostEntry);

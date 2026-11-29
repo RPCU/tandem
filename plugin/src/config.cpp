@@ -263,6 +263,13 @@ bool ApplySetting(Config &config, const std::string &key, const std::string &val
       config.hostWorld = false;
     else
       return Bad("host_world is on or off");
+  } else if (key == "host_entries") {
+    if (value == "on" || value == "true")
+      config.hostEntries = true;
+    else if (value == "off" || value == "false")
+      config.hostEntries = false;
+    else
+      return Bad("host_entries is on or off");
   } else if (key == "quest_prefabs") {
     if (value == "on" || value == "true")
       config.questPrefabs = true;

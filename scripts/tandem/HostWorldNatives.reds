@@ -15,6 +15,9 @@ public native class TandemWorldOverlay extends IScriptable {
   public static native func EntryName(index: Int32) -> String
   // tandem.ini host_world.
   public static native func Enabled() -> Bool
+  // tandem.ini host_entries (off: the host's facts alone, its story's
+  // community entries left as ours are).
+  public static native func EntriesOn() -> Bool
   // tandem.ini saves (off: a test game, which never saves).
   public static native func SavesOn() -> Bool
   // Host: what our game reads; sent when it changed, or `first`; answers

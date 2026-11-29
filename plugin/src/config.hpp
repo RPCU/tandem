@@ -44,6 +44,8 @@
 //   now)
 //                        ; (its gates, areas, story people); every way out loads
 //                        ; your own save, your V keeping what it earned
+//   host_entries = on    ; guest, with host_world: off: the host's facts alone,
+//                        ; its story's people left as your own story has them
 //   quest_prefabs = on   ; guest: off: the host's quest interiors (prefabs its
 //                        ; quests loaded) are not loaded in your world
 //   spectate = on        ; guest: off: in the host's scripted moments (scenes,
@@ -349,6 +351,8 @@ struct Config {
   // host's world"), every way out loading our own save (progression.md,
   // "The trip home"); off: our own world and the `leave` steps.
   bool hostWorld{false}; // off until the 2026-11-29 overlay crash is fixed (story.md)
+  // With it: the host's story community entries set too (off: its facts alone).
+  bool hostEntries{true};
   // The V's record of the trip home, beside tandem.ini.
   std::filesystem::path vrecordFile;
   // Not from the file: join: the host's ID (32 hex digits), joined by it

@@ -51,6 +51,9 @@ constexpr Info kCatalogue[] = {
     {"host world", Degraded, State,
      "a guest's world is its own story's, not the host's: its gates, areas and story people "
      "(the Watson and Dogtown gates are then crossed in the host's car)"},
+    {"host entries", Degraded, State,
+     "a guest in the host's world sees the host's areas and gates, but the story people "
+     "(community entries) of its own story"},
     {"pose data", Degraded, State,
      "workspots and scenes are not read for the rig of their animations: a puppet in a workspot "
      "or a first-person cinematic is hidden"},

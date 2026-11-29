@@ -442,6 +442,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-puppet-not-driven", "a player's body could not be moved");
     this.Text("Tandem-Degraded-Id-host-world", "the host's world on yours (you see your own story's areas and people)");
     this.Text("Tandem-Degraded-Id-host-entry", "one of the host's story people or crowds is not set in your world");
+    this.Text("Tandem-Degraded-Id-host-entries", "the host's story people and crowds in your world (you see your own story's)");
     this.Text("Tandem-Degraded-Id-v-record-held", "your V's co-op gains wait for the save you joined from");
     this.Text("Tandem-Degraded-Id-v-record-failed", "some of your V's co-op gains were not given back, or not saved");
     this.Text("Tandem-Degraded-Id-activity-not-marked", "an NCPD activity on your map shows your own state, not the host's");
@@ -1047,6 +1048,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-puppet-not-driven", "le corps d'un joueur n'a pas pu être déplacé");
     this.Text("Tandem-Degraded-Id-host-world", "le monde de l'hôte sur le vôtre (vous voyez les zones et les personnages de votre propre histoire)");
     this.Text("Tandem-Degraded-Id-host-entry", "un personnage ou une foule de l'histoire de l'hôte n'est pas placé dans votre monde");
+    this.Text("Tandem-Degraded-Id-host-entries", "les personnages et les foules de l'histoire de l'hôte dans votre monde (vous voyez ceux de votre propre histoire)");
     this.Text("Tandem-Degraded-Id-v-record-held", "les gains de coop de votre V attendent la sauvegarde d'où vous avez rejoint");
     this.Text("Tandem-Degraded-Id-v-record-failed", "une partie des gains de coop de votre V n'a pas été rendue, ou pas sauvegardée");
     this.Text("Tandem-Degraded-Id-activity-not-marked", "une activité du NCPD sur votre carte montre votre propre état, pas celui de l'hôte");
