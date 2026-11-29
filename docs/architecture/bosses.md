@@ -155,6 +155,18 @@ of the boss's own machinery from that word.
   interrupts, damage ticks, a death) and its weak spots, and says them on
   change; a proxy wears them as above; both ask the bar; the owner counts
   whom each boss fights.
+- **The rules are core's** (`core/include/tandem/bosses.hpp`, doctests in
+  `tests/bosses_test.cpp`; `TandemBossRules`, `BossNatives.reds`
+  `boss_natives.cpp`): the kind (type first, then rarity), `Mirrors`, when
+  the owner says (`SayState`: on change, every 2 s), when a proxy wears
+  (`WearReady`: within 0.015 of the word's health, or 0.5 s on), each weak
+  spot (`SpotFor`: broken, lowered past half a point, kept), the bar
+  (`BarWanted`: fighting within 100 m, hostile, not hidden), our V hurt
+  near the nearest fight (`Hurt`, `NearestFighting`: within 60 m), whom it
+  fought most (`MainTarget`), the weak spot's credit (`SpotCredit`: 10 s),
+  the phase (`PhaseOf`), the paired grab's 3 m, Smasher's 30° view,
+  Cerberus's 99.9 detection and a cloak seen at 1. The script reads the
+  game into values and acts on the answers.
 - **Whom the boss's scripts take** (§13.181, "What reads the local
   player"):
 
@@ -173,7 +185,7 @@ of the boss's own machinery from that word.
 - **Degradation** `boss state` (fallback, per boss): a proxy whose weak
   spots are not its owner's count, or an owner's effect record our game
   lacks: it shows its own for what differs.
-- **Tests**: `tests/protocol_test.cpp`, `tests/referee_test.cpp` (the
+- **Tests**: `tests/bosses_test.cpp` (the rules), `tests/protocol_test.cpp`, `tests/referee_test.cpp` (the
   referee's rules for `BossState`: an NPC shown, values in range, never
   ours back), `tests/endpoint_test.cpp` (once per change, the late joiner,
   gone with the NPC). Commands (`tools/game.sh cmd`): `boss catalogue`,

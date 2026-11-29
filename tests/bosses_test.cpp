@@ -1,0 +1,159 @@
+// Bosses' rules without the game (docs/architecture/bosses.md): what a boss
+// is, which of its effects carry its phases, when its owner says them, when
+// a proxy wears them, its weak spots, the boss bar, whom it fought.
+
+#include "tandem/bosses.hpp"
+
+#include <doctest/doctest.h>
+
+#include <array>
+#include <cstdint>
+#include <string_view>
+#include <vector>
+
+using namespace tandem;
+using bosses::Kind;
+using bosses::Spot;
+
+TEST_CASE("bosses: a boss's kind is its type first, then its rarity") {
+  CHECK(bosses::KindOf(false, false, false, false) == Kind::None);
+  CHECK(bosses::KindOf(false, false, true, false) == Kind::Boss);
+  CHECK(bosses::KindOf(false, false, false, true) == Kind::MaxTac);
+  // A Chimera or a Cerberus is a boss by rarity too ("kind:chimera: none",
+  // 2026-11-29): its type wins.
+  CHECK(bosses::KindOf(true, false, true, false) == Kind::Chimera);
+  CHECK(bosses::KindOf(false, true, true, false) == Kind::Cerberus);
+  CHECK(bosses::KindOf(false, false, true, true) == Kind::Boss);
+  CHECK(bosses::Name(Kind::None).empty());
+  CHECK(bosses::Name(Kind::Boss) == "boss");
+  CHECK(bosses::Name(Kind::Chimera) == "chimera");
+  CHECK(bosses::Name(Kind::Cerberus) == "cerberus");
+  CHECK(bosses::Name(Kind::MaxTac) == "maxtac");
+}
+
+TEST_CASE("bosses: the effects mirrored are those its phases read, not what travels otherwise") {
+  // A phase marker, an invulnerable window, a stance: Misc and the like.
+  CHECK(bosses::Mirrors({.type = "Misc"}));
+  CHECK(bosses::Mirrors({.type = "Invulnerable"}));
+  CHECK(bosses::Mirrors({.type = ""}));
+  // Quickhacks and the hack's own mark, daemons, what stops an upload: their
+  // own messages (NpcStatus, NpcHackState).
+  CHECK_FALSE(bosses::Mirrors({.beingHacked = true, .type = "Misc"}));
+  CHECK_FALSE(bosses::Mirrors({.quickhack = true, .type = "Misc"}));
+  CHECK_FALSE(bosses::Mirrors({.daemon = true, .type = "Misc"}));
+  CHECK_FALSE(bosses::Mirrors({.interrupts = true, .type = "Misc"}));
+  // A damage tick's (its hits travel) or a death's (NpcGone).
+  for (const auto type : {"Bleeding", "Burning", "Electrocuted", "Poisoned", "Kill", "SoftKill"})
+    CHECK_FALSE(bosses::Mirrors({.type = type}));
+  // Names compared whole.
+  CHECK(bosses::Mirrors({.type = "BurningX"}));
+}
+
+TEST_CASE("bosses: sets and lists compared as the owner compares what it said") {
+  const std::vector<std::uint64_t> ab{1, 2}, ba{2, 1}, a{1}, none;
+  CHECK(bosses::SameSet(ab, ba));
+  CHECK(bosses::SameSet(none, none));
+  CHECK_FALSE(bosses::SameSet(ab, a));
+  CHECK_FALSE(bosses::SameSet(a, std::vector<std::uint64_t>{3}));
+  const std::vector<std::int32_t> s{100, 50}, t{50, 100};
+  CHECK(bosses::SameInts(s, s));
+  CHECK_FALSE(bosses::SameInts(s, t)); // weak spots in order
+  CHECK_FALSE(bosses::SameInts(s, std::vector<std::int32_t>{100}));
+}
+
+TEST_CASE("bosses: the owner says its boss's state on change, and again every 2 s") {
+  const std::vector<std::uint64_t> phase1{11}, phase2{11, 22};
+  const std::vector<std::int32_t> spots{100, 100}, broken{100, 0};
+  auto said = bosses::SayState(phase1, phase1, spots, spots, 10.0f, 9.0f);
+  CHECK_FALSE(said.say);
+  CHECK_FALSE(said.changed);
+  said = bosses::SayState(phase1, phase1, spots, spots, 11.0f, 9.0f);
+  CHECK(said.say);
+  CHECK_FALSE(said.changed);
+  said = bosses::SayState(phase2, phase1, spots, spots, 9.5f, 9.0f);
+  CHECK(said.say);
+  CHECK(said.changed);
+  said = bosses::SayState(phase1, phase1, broken, spots, 9.5f, 9.0f);
+  CHECK(said.say);
+  CHECK(said.changed);
+  // The first word: nothing said yet (sent at 0).
+  said = bosses::SayState({}, {}, {}, {}, 0.5f, 0.0f);
+  CHECK_FALSE(said.say);
+  said = bosses::SayState({}, {}, {}, {}, 2.0f, 0.0f);
+  CHECK(said.say);
+}
+
+TEST_CASE("bosses: a proxy wears its owner's word at the same health, or half a second on") {
+  // Its health is the word's: at once.
+  CHECK(bosses::WearReady(0.5f, 0.5f, 10.0f, 10.0f));
+  CHECK(bosses::WearReady(0.5f, 0.51f, 10.0f, 10.0f));
+  // Not yet: its own listener crosses the phase first.
+  CHECK_FALSE(bosses::WearReady(0.5f, 0.6f, 10.0f, 10.0f));
+  CHECK_FALSE(bosses::WearReady(0.5f, 0.6f, 10.4f, 10.0f));
+  CHECK(bosses::WearReady(0.5f, 0.6f, 10.5f, 10.0f));
+  // No health said (a new body of a boss heard before): at once.
+  CHECK(bosses::WearReady(-1.0f, 0.9f, 10.0f, 10.0f));
+}
+
+TEST_CASE("bosses: a proxy's weak spots no higher than its owner's") {
+  CHECK(bosses::SpotFor(-1, 100.0f, false) == Spot::Keep); // not said
+  CHECK(bosses::SpotFor(0, 100.0f, true) == Spot::Keep);   // already dead here
+  CHECK(bosses::SpotFor(0, 100.0f, false) == Spot::Break);
+  CHECK(bosses::SpotFor(0, 0.0f, false) == Spot::Break);
+  CHECK(bosses::SpotFor(40, 80.0f, false) == Spot::Lower);
+  CHECK(bosses::SpotFor(40, 40.5f, false) == Spot::Keep); // within half a point
+  CHECK(bosses::SpotFor(40, 40.6f, false) == Spot::Lower);
+  CHECK(bosses::SpotFor(40, 20.0f, false) == Spot::Keep); // lower here: its own hits
+}
+
+TEST_CASE("bosses: the boss bar on our HUD for a boss fighting near our V, hostile to it") {
+  CHECK(bosses::BarWanted(true, 30.0f, true, false));
+  CHECK(bosses::BarWanted(true, 100.0f, true, false));
+  CHECK_FALSE(bosses::BarWanted(true, 100.5f, true, false));
+  CHECK_FALSE(bosses::BarWanted(false, 30.0f, true, false));
+  CHECK_FALSE(bosses::BarWanted(true, 30.0f, false, false));
+  CHECK_FALSE(bosses::BarWanted(true, 30.0f, true, true)); // Chimera.HideBossHealthBar
+}
+
+TEST_CASE("bosses: our V hurt near the nearest boss in a fight") {
+  CHECK_FALSE(bosses::Hurt(-1.0f, 50.0f));
+  CHECK_FALSE(bosses::Hurt(80.0f, 79.6f));
+  CHECK(bosses::Hurt(80.0f, 79.4f));
+  CHECK_FALSE(bosses::Hurt(80.0f, 90.0f));
+  const std::vector<bool> fighting{false, true, true, true};
+  const std::array distances{1.0f, 50.0f, 20.0f, 20.0f};
+  CHECK(bosses::NearestFighting(fighting, distances) == 2); // the first of a tie
+  const std::array far{70.0f, 60.0f, 61.0f, 99.0f};
+  CHECK(bosses::NearestFighting(fighting, far) == -1);
+  CHECK(bosses::NearestFighting({}, {}) == -1);
+}
+
+TEST_CASE("bosses: whom it fought most, and who broke a weak spot") {
+  const std::array<std::uint32_t, 3> players{1, 2, 3};
+  CHECK(bosses::MainTarget(players, std::array{1.0f, 4.5f, 4.5f}) == 2);
+  CHECK(bosses::MainTarget(players, std::array{0.0f, 0.0f, 0.0f}) == 0);
+  CHECK(bosses::MainTarget({}, {}) == 0);
+  CHECK(bosses::SpotCredit(2, 15.0f, 6.0f));
+  CHECK_FALSE(bosses::SpotCredit(2, 16.0f, 6.0f));
+  CHECK_FALSE(bosses::SpotCredit(0, 7.0f, 6.0f));
+}
+
+TEST_CASE("bosses: a boss's phase is its highest PhaseN effect") {
+  using namespace std::string_view_literals;
+  CHECK(bosses::PhaseOf(std::array{"BaseStatusEffect.Invulnerable"sv}) == 0);
+  CHECK(bosses::PhaseOf(std::array{"AdamSmasher.Phase1"sv}) == 1);
+  CHECK(bosses::PhaseOf(std::array{"AdamSmasher.Phase3"sv, "AdamSmasher.Phase2"sv}) == 3);
+  CHECK(bosses::PhaseOf(std::array{"Oda.Phase2"sv, "Oda.Phase2Stealth"sv}) == 2);
+  CHECK(bosses::PhaseOf({}) == 0);
+}
+
+TEST_CASE("bosses: what the bosses' own AI asks of the player, asked of a remote V") {
+  CHECK(bosses::InSmasherView(29.9f));
+  CHECK(bosses::InSmasherView(-29.9f));
+  CHECK_FALSE(bosses::InSmasherView(30.0f));
+  CHECK(bosses::CerberusDetects(99.95f));
+  CHECK_FALSE(bosses::CerberusDetects(99.90f));
+  CHECK(bosses::CloakedSeen(true, 1.0f));
+  CHECK_FALSE(bosses::CloakedSeen(true, 0.9f));
+  CHECK_FALSE(bosses::CloakedSeen(false, 100.0f));
+}

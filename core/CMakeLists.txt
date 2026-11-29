@@ -32,6 +32,7 @@ add_library(tandem_core STATIC
   src/vehicle.cpp
   src/hosts.cpp
   src/campaigns.cpp
+  src/bosses.cpp
   src/timebubble.cpp
   src/shaping.cpp
   src/traffic.cpp
