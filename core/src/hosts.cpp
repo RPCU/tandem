@@ -1,5 +1,8 @@
 #include "tandem/hosts.hpp"
 
+#include "tandem/campaigns.hpp"
+#include "tandem/relay.hpp"
+
 #include <algorithm>
 #include <cctype>
 #include <charconv>
@@ -264,5 +267,43 @@ void RememberById(std::vector<Recent> &list, std::string_view hostId, std::strin
   if (!name.empty())
     recent.name = std::move(name);
   list.insert(list.begin(), std::move(recent));
+}
+
+std::string KeyOf(const Recent &recent) {
+  if (!recent.hostId.empty())
+    return campaigns::HostOfId(recent.hostId);
+  if (recent.code.empty())
+    return campaigns::HostOfAddress(recent.target.address, recent.target.port);
+  return campaigns::HostOfName(recent.name);
+}
+
+std::string KeyOfTarget(const std::vector<Recent> &list, std::string_view target) {
+  if (!net::NormalizeJoinCode(target))
+    return std::string(target);
+  std::string wanted;
+  for (const char c : target)
+    if (c != '-')
+      wanted.push_back(static_cast<char>(std::toupper(static_cast<unsigned char>(c))));
+  for (const auto &recent : list)
+    if (!recent.code.empty() && recent.code == wanted)
+      return KeyOf(recent);
+  return {};
+}
+
+Welcome WelcomedBy(const Joined &joined, std::string_view hostName) {
+  if (!joined.hostId.empty())
+    return {Welcome::Entry::ById, campaigns::HostOfId(joined.hostId)};
+  if (joined.joinCode.empty())
+    return {Welcome::Entry::ByAddress,
+            campaigns::HostOfAddress(joined.address.address, joined.address.port)};
+  if (!hostName.empty())
+    return {Welcome::Entry::ByCode, campaigns::HostOfName(hostName)};
+  return {};
+}
+
+std::optional<Target> CardTarget(const Joined &joined) {
+  if (joined.joinCode.empty() && joined.hostId.empty())
+    return joined.address;
+  return std::nullopt;
 }
 } // namespace tandem::hosts

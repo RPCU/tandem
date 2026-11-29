@@ -8,6 +8,44 @@
 
 using namespace tandem;
 
+// The host-ID flow's rules (hosts::KeyOf, KeyOfTarget, WelcomedBy, CardTarget).
+TEST_CASE("a recent host's campaign key: its ID, else its address, else its name") {
+  const std::string id(32, 'a');
+  const hosts::Recent byAddress{.target = {"192.0.2.10", 27450}, .name = "Judy"};
+  const hosts::Recent byCode{.name = "Judy", .code = "K7Q2M9"};
+  CHECK(hosts::KeyOf(byAddress) == "192.0.2.10:27450");
+  CHECK(hosts::KeyOf(byCode) == "name:judy");
+  auto withId = byCode;
+  withId.hostId = id;
+  CHECK(hosts::KeyOf(withId) == "id:" + id);
+  // What the menu joins: an address is its own key; a code, its recent host's.
+  const std::vector<hosts::Recent> list{byAddress, withId};
+  CHECK(hosts::KeyOfTarget(list, "192.0.2.10:27450") == "192.0.2.10:27450");
+  CHECK(hosts::KeyOfTarget(list, "k7q-2m9") == "id:" + id);
+  CHECK(hosts::KeyOfTarget({byCode}, "K7Q2M9") == "name:judy");
+  // A code no recent host came with: none.
+  CHECK(hosts::KeyOfTarget(list, "ABC234").empty());
+}
+
+TEST_CASE("the host's welcome keeps its entry by the way it was joined") {
+  using Entry = hosts::Welcome::Entry;
+  const std::string id(32, 'b');
+  const hosts::Target address{"192.0.2.10", 27450};
+  // By its ID: by the ID, whatever else tandem.ini says.
+  const hosts::Joined byId{.hostId = id, .joinCode = "K7Q2M9", .address = address};
+  CHECK(hosts::WelcomedBy(byId, "Judy") == hosts::Welcome{Entry::ById, "id:" + id});
+  CHECK_FALSE(hosts::CardTarget(byId));
+  // By address.
+  const hosts::Joined byAddress{.address = address};
+  CHECK(hosts::WelcomedBy(byAddress, "") == hosts::Welcome{Entry::ByAddress, "192.0.2.10:27450"});
+  CHECK(hosts::CardTarget(byAddress) == address);
+  // By a code: known by the host's name, nothing without one.
+  const hosts::Joined byCode{.joinCode = "K7Q2M9", .address = address};
+  CHECK(hosts::WelcomedBy(byCode, "Judy") == hosts::Welcome{Entry::ByCode, "name:judy"});
+  CHECK(hosts::WelcomedBy(byCode, "") == hosts::Welcome{});
+  CHECK_FALSE(hosts::CardTarget(byCode));
+}
+
 TEST_CASE("an address alone joins on the default port") {
   const auto target = hosts::Parse("  192.168.1.20 ", 27450);
   REQUIRE(target);

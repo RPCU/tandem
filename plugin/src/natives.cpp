@@ -467,20 +467,20 @@ struct TandemNative : Red::IScriptable {
       if (recent.code.empty()) {
         host.address = Red::CString(recent.target.address.c_str());
         host.port = recent.target.port;
-        host.key = Red::CString(
-            campaigns::HostOfAddress(recent.target.address, recent.target.port).c_str());
       } else {
         host.code = Red::CString(net::DisplayJoinCode(recent.code).c_str());
-        host.key = Red::CString(campaigns::HostOfName(recent.name).c_str());
       }
-      // Known by its ID once it said it (the V noted for it by the ID too).
-      if (!recent.hostId.empty()) {
-        host.hostId = Red::CString(recent.hostId.c_str());
-        host.key = Red::CString(("id:" + recent.hostId).c_str());
-      }
+      host.hostId = Red::CString(recent.hostId.c_str());
+      host.key = Red::CString(hosts::KeyOf(recent).c_str());
       out.EmplaceBack(host);
     }
     return out;
+  }
+
+  // What campaigns.txt knows the host of the menu's target by (a join code
+  // as typed, or "address:port"): hosts::KeyOfTarget ("" none).
+  static Red::CString HostKeyOf(Red::CString target) {
+    return Red::CString(hosts::KeyOfTarget(Runtime::Get().RecentHosts(), target.c_str()).c_str());
   }
 
   // Where friends reach this game: its IPv4 addresses, the main one first.
@@ -2446,6 +2446,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(SessionStatus);
   RTTI_METHOD(SessionPlayers);
   RTTI_METHOD(RecentHosts);
+  RTTI_METHOD(HostKeyOf);
   RTTI_METHOD(LocalAddresses);
   RTTI_METHOD(DefaultPort);
   RTTI_METHOD(CompatProblems);

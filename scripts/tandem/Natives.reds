@@ -374,6 +374,9 @@ public native class TandemNative extends IScriptable {
   public static native func SessionStatus() -> TandemStatus
   public static native func SessionPlayers() -> array<TandemPlayer>
   public static native func RecentHosts() -> array<TandemHost>
+  // What campaigns.txt knows the host of a menu target by (a join code as
+  // typed, or "address:port"; "" none: hosts::KeyOfTarget).
+  public static native func HostKeyOf(target: String) -> String
   public static native func LocalAddresses() -> array<String>
   public static native func DefaultPort() -> Int32
   // Phantom Liberty as the game says (TandemCoop.ReportExpansion): 1 enabled,

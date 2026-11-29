@@ -75,4 +75,36 @@ bool NoteHostId(std::vector<Recent> &list, const std::optional<Target> &target,
                 std::string_view name, std::string hostId);
 // Joined by the host's ID: its entry first, its name as last seen.
 void RememberById(std::vector<Recent> &list, std::string_view hostId, std::string name);
+
+// What campaigns.txt knows a recent host by (campaigns.hpp): its ID once it
+// said it ("id:HEX"), else its address ("address:port"), else, joined by a
+// code, its name ("name:NAME").
+std::string KeyOf(const Recent &recent);
+// The key of what the co-op menu joins (a join code as typed, or
+// "address:port"): an address is its own key; a code, the recent host's
+// that came with it (its code, any case, dashes dropped; "" when none did).
+std::string KeyOfTarget(const std::vector<Recent> &list, std::string_view target);
+
+// How this guest joins its host (the session chosen).
+struct Joined {
+  std::string hostId;   // a recent host's ID, joined by it; "" else
+  std::string joinCode; // the join code; "" else
+  Target address;       // tandem.ini's or the menu's address
+};
+
+// What the host's welcome (its PlayerJoined, its name known by then) keeps:
+// its recent entry, by which way, and the key our V is noted for.
+struct Welcome {
+  enum class Entry { None, ById, ByAddress, ByCode };
+  Entry entry{Entry::None};
+  std::string key; // campaigns.txt's ("": none to note)
+
+  bool operator==(const Welcome &) const = default;
+};
+// By its ID when joined by it, else by address when no code; by a code only
+// with the host's name (nothing to know it by else).
+Welcome WelcomedBy(const Joined &joined, std::string_view hostName);
+// The host's card heard (its ID): the recent entry to keep it on, by
+// address when joined by address (else by the host's name, NoteHostId).
+std::optional<Target> CardTarget(const Joined &joined);
 } // namespace tandem::hosts

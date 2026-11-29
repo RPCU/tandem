@@ -21,6 +21,7 @@
 #include "tandem/compat.hpp"
 #include "tandem/consistency.hpp"
 #include "tandem/endpoint.hpp"
+#include "tandem/hosts.hpp"
 #include "tandem/net_traffic.hpp"
 #include "tandem/play.hpp"
 #include "tandem/report.hpp"
@@ -49,6 +50,15 @@ void ShareStreet(Runtime &runtime, const Endpoint &endpoint) {
   runtime.SetSharedTraffic(endpoint.SharedTraffic(), endpoint.TrafficStatuses(),
                            endpoint.ProxiedTraffic(), std::move(owners));
 }
+
+namespace {
+// How this guest joins its host, for hosts::WelcomedBy and CardTarget.
+hosts::Joined JoinedOf(const Config &config) {
+  return {.hostId = config.hostId,
+          .joinCode = config.joinCode,
+          .address = {config.address, config.port}};
+}
+} // namespace
 
 struct NetThread::Impl {
   Config config;
@@ -511,18 +521,18 @@ struct NetThread::Impl {
                 if (!endpoint->IsHost() && e.player.id == endpoint->HostPlayer()) {
                   // The host, offered again next time, and our V as the one
                   // we join it with (campaigns.hpp): by address, or by its
-                  // name when we came with a join code.
-                  if (!config.hostId.empty()) {
-                    // Joined by its ID: its entry first, our V noted for it.
+                  // name when we came with a join code; by its ID when we
+                  // came by it (hosts::WelcomedBy).
+                  const auto welcome = hosts::WelcomedBy(JoinedOf(config), e.player.name);
+                  using Entry = hosts::Welcome::Entry;
+                  if (welcome.entry == Entry::ById)
                     runtime.RememberHostById(config.hostId, e.player.name);
-                    campaign::JoinedWith("id:" + config.hostId);
-                  } else if (config.joinCode.empty()) {
+                  else if (welcome.entry == Entry::ByAddress)
                     runtime.RememberHost({config.address, config.port}, e.player.name);
-                    campaign::JoinedWith(campaigns::HostOfAddress(config.address, config.port));
-                  } else if (!e.player.name.empty()) {
+                  else if (welcome.entry == Entry::ByCode)
                     runtime.RememberCodeHost(config.joinCode, e.player.name);
-                    campaign::JoinedWith(campaigns::HostOfName(e.player.name));
-                  }
+                  if (!welcome.key.empty())
+                    campaign::JoinedWith(welcome.key);
                 }
                 shared = true;
                 runtime.PushEvent(
@@ -1580,11 +1590,8 @@ struct NetThread::Impl {
           if (host != endpoint->Players().end() && !host->second.name.empty()) {
             cardNoted = card;
             const auto id = net::HostIdText(card->id);
-            std::optional<hosts::Target> target;
-            if (config.joinCode.empty() && config.hostId.empty())
-              target = hosts::Target{config.address, config.port};
-            runtime.NoteRecentHostId(target, host->second.name, id);
-            campaign::JoinedWith("id:" + id);
+            runtime.NoteRecentHostId(hosts::CardTarget(JoinedOf(config)), host->second.name, id);
+            campaign::JoinedWith(campaigns::HostOfId(id));
             log::Info("the host's ID heard: {}…", id.substr(0, 8));
           }
         }

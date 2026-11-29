@@ -180,7 +180,10 @@ convert.
   that host with (the net thread, at the host's `PlayerJoined`:
   `campaign::JoinedWith`). A host is known by `address:port` joined by
   address, by its name joined by a code (`name:NAME`, since a code changes
-  between sessions: `campaigns::HostOfName`). The V page then offers **Your
+  between sessions: `campaigns::HostOfName`), by its ID once it said it
+  (`id:HEX`); the entry kept and the key: `hosts::WelcomedBy`, a recent
+  host's key `hosts::KeyOf`, a typed target's `hosts::KeyOfTarget`
+  (`TandemNative.HostKeyOf`; tested in `tests/hosts_test.cpp`). The V page then offers **Your
   V from last time (level N, PLACE)** first (`LastV`), its newest save, one
   pick (the join chosen, the arrival, that save loaded); the status line
   says "Your V to join NAME: the one from last time, a new one, or another
@@ -194,7 +197,8 @@ convert.
 - **One-click rejoin, the online badge** (relay.md, "Host IDs";
   2026-11-28, not yet run in game): a host hosting on a relay tells each
   guest its host ID at the welcome (`proto::HostCard`); the guest keeps it
-  on that host's recent entry (`hosts::NoteHostId`, `id:HEX` in
+  on that host's recent entry (`hosts::NoteHostId`, found by address only
+  when joined by address, `hosts::CardTarget`; `id:HEX` in
   `recent.txt`) and notes its V for it (`id:HEX` in `campaigns.txt`). As
   the Join list opens, the plugin asks the relay about each recent host
   with an ID (`TandemNative.QueryPresence`, on its own thread), and the
