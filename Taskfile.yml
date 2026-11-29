@@ -5,6 +5,10 @@ version: "3"
 vars:
   GAME_HOST: '{{.GAME_HOST | default "anya"}}'
   GAME_DIR: '{{.GAME_DIR | default "/data/Steam/steamapps/common/Cyberpunk 2077"}}'
+  # The install whose other mods scripts:check compiles against before a
+  # deploy: the Steam game's, also when the deploy goes to a test instance
+  # (a clean one: two-instances.md, "A clean copy on the NVMe").
+  MODS_GAME_DIR: '{{.TANDEM_MODS_GAME_DIR | default "/data/Steam/steamapps/common/Cyberpunk 2077"}}'
   PLUGIN_DIR: "{{.GAME_DIR}}/red4ext/plugins/tandem"
   SCRIPTS_DIR: "{{.GAME_DIR}}/r6/scripts/tandem"
   TWEAKS_DIR: "{{.GAME_DIR}}/r6/tweaks/tandem"
@@ -182,7 +186,10 @@ tasks:
 
   deploy:files:
     desc: "deploy without building: the DLL already in build/ (tools/remote.sh brought it)"
-    deps: [natives:check, scripts:check]
+    deps:
+      - natives:check
+      - task: scripts:check
+        vars: { GAME_DIR: "{{.MODS_GAME_DIR}}" }
     cmds:
       - ssh {{.GAME_HOST}} 'mkdir -p "{{.PLUGIN_DIR}}" "{{.SCRIPTS_DIR}}" "{{.TWEAKS_DIR}}"'
       - rsync --protect-args -t build/windows/plugin/tandem.dll build/windows/plugin/tandem.pdb "{{.GAME_HOST}}:{{.PLUGIN_DIR}}/"
