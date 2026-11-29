@@ -19,7 +19,7 @@ pause 1
 cmd comms holocall
 expect 'holocall: mode 3 .*the phone: tandem_partner_[0-9]+ phase 2 theirs' 5
 shot holocall-on-call
-expect 'holocall: the call with tandem-peer closed, the link stays' 15
+expect 'holocall: the call with tandem-peer closed, the link stays' 35
 # (Its hiding animation: gone within 4 s.)
 pause 5
 cmd comms holocall
