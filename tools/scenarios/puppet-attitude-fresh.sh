@@ -7,6 +7,9 @@ ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body female
 expect 'joined \(player [0-9]+' 20
 expect 'player [0-9]+: puppet in the tandem_player_[1-3] attitude group' 20
+# The mock sends no look: its puppet is built again on the donor's body
+# (regr2-c: the test NPC came while the first body went, 2026-11-29).
+await_puppet
 # Whether the engine took the relations AttitudeTweak.reds declared: the
 # line says took, took in part or did NOT take (engine-knowledge §13.17);
 # the copy below must hold either way.
