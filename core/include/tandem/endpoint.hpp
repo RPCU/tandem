@@ -1682,7 +1682,9 @@ private:
   void OnTimeSkipVote(const proto::TimeSkipVote &vote, std::vector<SessionEvent> &out);
   // `asked`: the others were asked (they hear how it ended); else only the
   // asker hears (an Applied skip is everyone's news either way).
-  void EndTimeSkip(const proto::TimeSkipResult &result, bool asked, std::vector<SessionEvent> &out);
+  // `except`: a connection that never heard of it (a player back from a crash).
+  void EndTimeSkip(const proto::TimeSkipResult &result, bool asked, std::vector<SessionEvent> &out,
+                   net::PeerId except = 0);
   activity::Blocker SkipBlocker() const;
   // Our stealth, and (host) everyone's latest, for late joiners.
   std::optional<proto::Stealth> m_localStealth;

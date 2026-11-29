@@ -401,11 +401,29 @@ was given is the receiver's at once), the host's record letting one of
 ours go ("away"), and revisions not forgotten when a player came back
 under its old id.
 
+Ten seeds of 180 s (the chaos guest back from a crash under its old id,
+several times) found more in core: the host kept a returning player's
+summoned car, paint and degradations (its fresh game has none: now
+forgotten and told to the others, as at a leave), ended its old time
+skip on its new connection (now for the others only), kept NPC levels
+past their NPC and sent a joiner the levels of NPCs it was not shown,
+and counted every player in the session as a corpse's witness, a
+returning one too (now those linked with its owner as it fell). The sim
+itself: a pair's findings never failed a seed (overwritten by the games'
+count), and its guest left NPC hand-overs unanswered, so its endpoint
+ran and respawned NPCs it was given (`authority.not-owner`): it now
+refuses them. A street car handed over while it chased kept its chase in
+every record (the session keeps it across the hand-over), and the sim's
+new owner never ended it: an NPC digest that no resync healed (a loner
+host, its partner apart). Its new owner now takes the chase over and
+ends it. A pair check lists the NPCs the guest shows that the host's
+record lacks, holds or gives to another.
+
 ## Open
 
-- Regions: the simulated guest runs no NPCs (it answers no hand-over;
-  `tandem-peer --mode region` does); its referee checks ownership both
-  ways.
+- Regions: the simulated guest runs no NPCs (it refuses a hand-over at
+  once, and its proxy goes; `tandem-peer --mode region` takes them); its
+  referee checks ownership both ways.
 - A real host recorded (`.tsession`) as the world model's training data:
   the sim's NPCs keep the game's enums and rules, not its pacing.
 - A guest's own NPCs (a boss it runs): the simulated guest runs none, so

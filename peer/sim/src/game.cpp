@@ -273,9 +273,16 @@ void Game::OnEvent(const SessionEvent &event, std::uint64_t nowUs, Outbox &out) 
           m_coverage.Hit("session.substitutes");
         }
         // Regions (regions.md): the host's world gives, takes and lets go of
-        // NPCs as the endpoint arbitrates. A simulated guest runs none: it
-        // answers nothing (its scene keeps the proxy, which a refusal would
-        // leave behind as the host drops the NPC).
+        // NPCs as the endpoint arbitrates. A simulated guest runs no NPCs: one handed to it is
+        // refused at once (the host ends it for everyone) and its proxy goes from our game
+        // (unanswered, its endpoint ran it and spoke for it as its own).
+        if constexpr (std::is_same_v<E, events::NpcTake>) {
+          if (!m_world) {
+            m_endpoint->AdoptNpc(e.state.npc, false);
+            m_scene.npcs.erase(e.state.npc);
+            m_coverage.Hit("session.npc-refused");
+          }
+        }
         if (m_world) {
           if constexpr (std::is_same_v<E, events::NpcGive>) {
             p::NpcHandoverState state;
@@ -765,6 +772,28 @@ public:
         same = same && (ours.contains(npc) || !h->SharedNpcs().contains(npc));
       Expect(what, same, nowUs);
     };
+    // The NPCs the guest shows are in the host's record, held as it says.
+    {
+      std::string apart;
+      for (const auto &[npc, spawn] : g->SharedNpcs()) {
+        if (g->NpcOwner(npc) == guestId)
+          continue;
+        if (!h->SharedNpcs().contains(npc)) {
+          apart += std::format(" {}:gone", npc);
+          continue;
+        }
+        const auto held = [&](const Endpoint &e) {
+          const auto it = e.NpcHolds().find(npc);
+          return it == e.NpcHolds().end() ? p::kNoPlayer : it->second.player;
+        };
+        if (held(*h) != held(*g))
+          apart += std::format(" {}:held {}/{}", npc, held(*h), held(*g));
+        if (h->NpcOwner(npc) != g->NpcOwner(npc))
+          apart += std::format(" {}:owner {}/{}", npc, h->NpcOwner(npc), g->NpcOwner(npc));
+      }
+      m_detail["the NPCs the guest shows"] = apart;
+      Expect("the NPCs the guest shows", apart.empty(), nowUs);
+    }
     npcs("the NPCs' levels", [](const Endpoint &e) -> auto & { return e.NpcLevels(); });
     npcs("the NPCs' scales", [](const Endpoint &e) -> auto & { return e.NpcScales(); });
     npcs("the placed NPCs", [](const Endpoint &e) -> auto & { return e.PlacedNpcs(); });

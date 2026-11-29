@@ -1152,8 +1152,9 @@ void Endpoint::OnHello(net::PeerId peer, const proto::Hello &hello,
     EndHeatOf(player, out, true);
     // ...doing nothing, with no time skip asked or owed...
     EndActivityOf(player, out, true);
+    // (Its new game asked nothing: its old request's end is for the others.)
     if (const auto ended = m_skips.Left(player))
-      EndTimeSkip(*ended, true, out);
+      EndTimeSkip(*ended, true, out, peer);
     // ...with no waypoint and no link until its new game says so...
     EndCommsOf(player, peer, out);
     // ...seen by no turret (its copies of them start over)...
@@ -5402,9 +5403,9 @@ void Endpoint::OnTimeSkipVote(const proto::TimeSkipVote &vote, std::vector<Sessi
 }
 
 void Endpoint::EndTimeSkip(const proto::TimeSkipResult &result, bool asked,
-                           std::vector<SessionEvent> &out) {
+                           std::vector<SessionEvent> &out, net::PeerId except) {
   if (asked || result.outcome == proto::SkipOutcome::Applied) {
-    Broadcast(result);
+    Broadcast(result, except);
     out.push_back(events::TimeSkipEnded{result});
     return;
   }
