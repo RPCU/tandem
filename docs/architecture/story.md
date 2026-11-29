@@ -864,10 +864,15 @@ the engine's way and the game does the rest:
    gone from the guest's world by its entry, not only hidden.
 4. **Quest prefabs** stay grouped only ("Quest prefabs"): an interior
    streams in with the host's quest spawns, which only the host runs.
-5. **World nodes and variants**: not mirrored (no read of
-   `questWorldStateSystem`), a known limit rather than a fallback taken at
-   run time. Most of what a player meets (the roadblocks, the metro's
-   blockades, Dogtown) is the open world's, reached through the facts.
+5. **World nodes and variants**: not mirrored yet, a known limit rather
+   than a fallback taken at run time. Where `questWorldStateSystem` keeps
+   them is found (§13.193: nodes shown at +0x70, prefab variants at +0xe8,
+   their setters' hashes for a layout check); the host's read, the
+   catalogue's 633 nodes and 2,219 variants, the message and the guest's
+   switch (Codeware's `ToggleNode` / `ToggleVariant`, through the quest
+   freeze, never under the people or things using them) are to build.
+   Most of what a player meets (the roadblocks, the metro's blockades,
+   Dogtown) is the open world's, reached through the facts.
 
 **Gates** (`StoryGates`, above): with the overlay on, a guest's
 lockdown and Dogtown's gate are the host's, so the gate notices and the

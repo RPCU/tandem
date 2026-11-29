@@ -180,6 +180,7 @@ found through this table, each number once.
 | 13.188 | A device's quickhack: its action by class, its state's start and end (`IsInvestigated`), the entity's look, its `Distract` stimulus and instigator, what the hacker pays | `devices.md` |
 | 13.191 | What sets the world a quest leaves (its nodes, not its facts), the 372 world-visible facts a frozen guest's open world reads (the Watson lockdown is `watson_prolog_lock`), the story's own community entries, nodes and variants | `story.md` |
 | 13.192 | A crowd manager switched off keeps its agents: the crowd's walk writes through a freed entity; the managers' spawn, cleanup, drop mark and released-stubs listener | `vehicles.md` |
+| 13.193 | Where `questWorldStateSystem` keeps the world nodes shown (+0x70) and the prefab variants (+0xe8), their setters' slots and hashes, the replicated state | `story.md` |
 
 ## Top traps (one line each)
 
