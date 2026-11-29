@@ -182,7 +182,10 @@ public class TandemCorpses {
       TandemNative.LogDebug(s"corpse: npc \(watch.npc) no longer readable after its send (\(why)): no more watched");
       return false;
     }
-    TandemDegraded.Fallback("corpse pose", s"npc \(watch.npc): its body could not be read (\(why)); the other games' copies lie as their own falls left them");
+    // (Which bodies: police-host-cars 2026-11-29, a police android dead
+    // with three of its car's crew, never ragdolled: in its seat?)
+    let seated = VehicleComponent.IsMountedToVehicle(body.GetGame(), body) ? ", in a vehicle seat" : "";
+    TandemDegraded.Fallback("corpse pose", s"npc \(watch.npc): its body could not be read (\(why)\(seated)); the other games' copies lie as their own falls left them");
     return false;
   }
 
