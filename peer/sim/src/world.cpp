@@ -17,6 +17,7 @@ constexpr std::uint8_t kStand = 3, kCrouch = 2, kInCover = 1;   // gamedataNPCSt
 constexpr std::uint8_t kRanged = 10, kMeleeAttack = 7;          // gamedataAttackType
 constexpr std::uint8_t kSemiAuto = 4;                           // gamedataTriggerMode
 constexpr std::uint8_t kFxShoot = 16;                           // gamedataFxAction
+constexpr std::uint8_t kStimGunshot = 28;                       // gamedataStimType
 
 constexpr float kSight = 28.f, kCombatSight = 45.f;
 constexpr std::uint64_t kLoseUs = 8'000'000;    // unseen this long: lost
@@ -144,6 +145,20 @@ HostWorld::HostWorld(Config config, Random random, Coverage *coverage)
                                 "npc.scripted-kill",
                                 "npc.voice",
                                 "npc.voice-trigger",
+                                "npc.reaction",
+                                "npc.death-reaction",
+                                "npc.level",
+                                "npc.scale",
+                                "npc.placed",
+                                "npc.vendor",
+                                "npc.corpse-pose",
+                                "npc.crime-guest",
+                                "npc.crime-host",
+                                "npc.defended",
+                                "npc.traced",
+                                "npc.weak-spot-hit",
+                                "npc.rammed",
+                                "world.time-skip",
                                 "world.open-world-done",
                                 "world.time",
                                 "world.weather",
@@ -204,6 +219,26 @@ void HostWorld::Spawn(std::uint64_t nowUs, const p::Vec3 &anchor, Outbox &out, b
                              .position = npc.position,
                              .yaw = npc.yaw}});
   out.push_back({p::NpcHealth{.npc = npc.id, .health = 1.f}});
+  // Its level, the session's give or take (its owner's word, scaling
+  // included: every proxy computes hits against the same).
+  if (m_level > 0) {
+    const float level = std::clamp(static_cast<float>(m_level) + m_random.Between(-2.f, 2.f), 1.f,
+                                   static_cast<float>(p::kMaxLevel));
+    out.push_back({p::NpcLevel{.npc = npc.id, .level = std::round(level)}});
+    Hit("npc.level");
+  }
+  // Placed in the world (a guard at its post: its entity's static id, the
+  // same in every game), or a vendor at its stall.
+  if (!npc.spec.boss && m_random.Chance(npc.spec.kind == NpcKind::Civilian ? 0.6 : 0.3)) {
+    npc.entity = 0x0E57'0000'0000'0000ull + ++m_nextEntity;
+    out.push_back({p::NpcPlaced{.npc = npc.id, .entity = npc.entity}});
+    Hit("npc.placed");
+    if (npc.spec.kind == NpcKind::Civilian && m_random.Chance(0.6)) {
+      npc.vendor = true;
+      out.push_back({p::NpcVendor{.npc = npc.id, .entity = npc.entity}});
+      Hit("npc.vendor");
+    }
+  }
   if (npc.spec.boss) {
     // Its component's attach-time effects: masked, phase 1; two weak spots.
     npc.bossEffects = {kMasked, kPhases[0]};
@@ -311,6 +346,11 @@ void HostWorld::Fall(SimNpc &npc, bool dead, p::PlayerId by, std::uint64_t nowUs
   npc.effects.clear();
   if (!dead)
     out.push_back({p::NpcHealth{.npc = npc.id, .health = 0.001f}});
+  // It goes down the game's way (its death animation, or a ragdoll), and its
+  // body comes to rest a moment later.
+  React(npc, by, dead ? p::kReactionDeath : p::kReactionRagdoll, Forward(npc.yaw + kPi), out);
+  npc.restAtUs = nowUs + 1'500'000;
+  Hit("npc.death-reaction");
   Remove(npc, dead ? p::kGoneDead : p::kGoneKnockedOut, out);
   Hit(dead ? "npc.death" : "npc.knockout");
   // What it carried for the story is every player's.
@@ -494,6 +534,22 @@ void HostWorld::Tick(std::uint64_t nowUs, const Scene &scene, const SeenPlayer &
   }
   for (const auto id : gone)
     m_npcs.erase(id);
+
+  Scale(nowUs, scene, self, out);
+  for (auto &[id, npc] : m_npcs)
+    if (npc.restAtUs != 0 && nowUs >= npc.restAtUs && npc.body && npc.holder == p::kNoPlayer) {
+      npc.restAtUs = 0;
+      p::CorpsePose corpse{.npc = id, .position = npc.position, .yaw = npc.yaw};
+      // Its ragdoll's bodies, round where it lies (pelvis, torso, head, limbs).
+      for (int body = 0; body < 6; ++body)
+        corpse.bodies.push_back(
+            {.offset = {static_cast<std::int16_t>(static_cast<int>(m_random.Index(60)) - 30),
+                        static_cast<std::int16_t>(static_cast<int>(m_random.Index(60)) - 30),
+                        static_cast<std::int16_t>(10 + body * 4)},
+             .rotation = {0, 0, 0, 32767}});
+      out.push_back({std::move(corpse)});
+      Hit("npc.corpse-pose");
+    }
 
   if (nowUs >= m_nextStatesUs) {
     m_nextStatesUs = nowUs + 100'000;
@@ -877,10 +933,22 @@ void HostWorld::OnStrike(const p::NpcStrike &strike, std::uint64_t nowUs, Outbox
   }
   npc->health -= combat::StrikeLoss(strike, npc->health, npc->spec.health, false);
   Hit("npc.hit");
+  if (npc->health > 0.f && npc->Alive()) {
+    // A twitch for a light hit, an impact or a stagger for a heavier one.
+    const std::uint8_t type = strike.damage > 25.f ? 3 : strike.damage > 12.f ? 2 : 1;
+    React(*npc, strike.player, type, strike.direction, out);
+    Hit("npc.reaction");
+  }
+  // A civilian hurt or killed: a crime of whoever did it.
+  if (npc->spec.kind == NpcKind::Civilian && strike.player != p::kNoPlayer)
+    Crime(*npc, strike.player, npc->health > 0.f ? p::CrimeKind::Damage : p::CrimeKind::Kill,
+          std::clamp((before - std::max(npc->health, 0.f)) / npc->spec.health, 0.f, 1.f), nowUs,
+          out);
   if (npc->spec.boss && npc->Alive()) {
-    // A shot on a weak spot drains it (its own pool: not scaled); a broken
-    // mask is its scripts' cue (Oda.Masked off).
-    if ((strike.flags & p::kStrikeWeakSpot) && !npc->spots.empty()) {
+    // Our own V's shot on a weak spot drains it (its own pool: not scaled); a
+    // broken mask is its scripts' cue (Oda.Masked off). A guest's proxy
+    // drains its own and says how much (WeakSpotHit: OnWeakSpot).
+    if ((strike.flags & p::kStrikeWeakSpot) && strike.player == m_self && !npc->spots.empty()) {
       auto &spot = npc->spots[m_random.Index(npc->spots.size())];
       if (spot > 0) {
         spot = static_cast<std::uint8_t>(std::max(0.f, spot - strike.damage * 1.5f));
@@ -1095,7 +1163,7 @@ void HostWorld::OnAction(const p::NpcAction &action, std::uint64_t nowUs, const 
 }
 
 void HostWorld::OnNoise(const p::Noise &noise, std::uint64_t nowUs, const Scene &scene,
-                        const SeenPlayer &self) {
+                        const SeenPlayer &self, Outbox &out) {
   const auto *source = noise.player == self.id ? &self : scene.Find(noise.player);
   if (!source || !source->heard)
     return;
@@ -1104,6 +1172,9 @@ void HostWorld::OnNoise(const p::Noise &noise, std::uint64_t nowUs, const Scene 
     if (!npc.Alive() || npc.mode == NpcMode::Held || Fights(npc) ||
         Distance(npc.position, source->position) > radius)
       continue;
+    // A civilian who hears a V's gunfire calls the police on it, now and then.
+    if (npc.spec.kind == NpcKind::Civilian && noise.stim == kStimGunshot && m_random.Chance(0.3))
+      Crime(npc, noise.player, p::CrimeKind::Witness, 0.f, nowUs, out);
     npc.awareness[noise.player] = std::max(npc.awareness[noise.player], 0.6f);
     if (npc.mode == NpcMode::Idle || npc.mode == NpcMode::Patrol) {
       npc.mode = NpcMode::Alerted;
@@ -1115,6 +1186,124 @@ void HostWorld::OnNoise(const p::Noise &noise, std::uint64_t nowUs, const Scene 
 }
 
 void HostWorld::OnShotHit(const p::ShotHit &) { Hit("npc.shot-hit-reported"); }
+
+void HostWorld::React(const SimNpc &npc, p::PlayerId by, std::uint8_t type, const p::Vec3 &way,
+                      Outbox &out) {
+  out.push_back({p::NpcReaction{.npc = npc.id,
+                                .by = by,
+                                .type = type,
+                                .direction = static_cast<std::int8_t>(m_random.Index(4)),
+                                .intensity = static_cast<std::int8_t>(type >= 3 ? 2 : type - 1),
+                                .bodyPart = static_cast<std::int8_t>(1 + m_random.Index(6)),
+                                .angle = m_random.Between(-kPi, kPi),
+                                .way = way}});
+}
+
+void HostWorld::Crime(const SimNpc &npc, p::PlayerId by, p::CrimeKind kind, float amount,
+                      std::uint64_t nowUs, Outbox &out) {
+  // Its witnesses call it in once in a while, a death always.
+  auto &last = m_crimeUs[by];
+  if (kind != p::CrimeKind::Kill && last != 0 && nowUs - last < 3'000'000)
+    return;
+  last = nowUs;
+  const p::Crime crime{.player = by,
+                       .kind = kind,
+                       .attackType = kRanged,
+                       .amount = kind == p::CrimeKind::Damage ? amount : 1.f,
+                       .npc = npc.id,
+                       .position = npc.position};
+  if (by == m_self) {
+    // Our own V's: our own prevention system scores it.
+    if (crimeOwnV)
+      crimeOwnV(crime);
+    Hit("npc.crime-host");
+    return;
+  }
+  out.push_back({crime});
+  Hit("npc.crime-guest");
+}
+
+void HostWorld::Scale(std::uint64_t nowUs, const Scene &scene, const SeenPlayer &self,
+                      Outbox &out) {
+  if (nowUs < m_nextScaleUs)
+    return;
+  m_nextScaleUs = nowUs + 1'000'000;
+  if (!(m_rules.flags & p::kRuleEnemyScaling))
+    return;
+  // The players near a fighter (scaling.hpp: within 100 m): its health,
+  // poise and armour for that many, its fractions kept.
+  for (auto &[id, npc] : m_npcs) {
+    if (!npc.Alive() || npc.spec.kind == NpcKind::Civilian)
+      continue;
+    std::uint8_t near = Distance(npc.position, self.position) < 100.f ? 1 : 0;
+    for (const auto &[player, seen] : scene.players)
+      if (seen.Present() && Distance(npc.position, seen.position) < 100.f)
+        ++near;
+    near = std::max<std::uint8_t>(near, 1);
+    if (near == npc.scale)
+      continue;
+    npc.scale = near;
+    out.push_back({p::NpcScale{.npc = id, .players = near}});
+    Hit("npc.scale");
+  }
+}
+
+void HostWorld::OnRam(const p::NpcRam &ram, std::uint64_t nowUs, Outbox &out) {
+  auto *npc = Find(ram.npc);
+  if (!npc || !npc->Alive() || npc->mode == NpcMode::Held)
+    return;
+  Hit("npc.rammed");
+  React(*npc, ram.player, (ram.flags & p::kRamLethal) ? p::kReactionRagdoll : 5, ram.velocity, out);
+  npc->position = npc->position + ram.velocity * 0.2f;
+  npc->mode = NpcMode::Staggered;
+  npc->modeUntilUs = nowUs + 2'500'000;
+}
+
+void HostWorld::OnDefended(const p::Defended &defended, std::uint64_t nowUs) {
+  // Its blow was blocked or parried: it staggers, as vanilla's attacker does.
+  auto *npc = Find(defended.npc);
+  if (!npc || !npc->Alive() || npc->mode == NpcMode::Held)
+    return;
+  npc->mode = NpcMode::Staggered;
+  npc->modeUntilUs = nowUs + (defended.how == p::DefendKind::Parried ? 2'000'000 : 800'000);
+  npc->nextMeleeUs = npc->modeUntilUs + 500'000;
+  Hit("npc.defended");
+}
+
+void HostWorld::OnTraced(const p::HackTraced &traced, std::uint64_t nowUs, Outbox &out) {
+  // The trace ran to its end: the netrunner and its squad know where that V is.
+  auto *runner = Find(traced.npc);
+  if (!runner || !runner->Alive())
+    return;
+  const auto at = runner->position;
+  for (auto &[id, npc] : m_npcs)
+    if (npc.Alive() && npc.spec.kind != NpcKind::Civilian && npc.mode != NpcMode::Held &&
+        Distance(npc.position, at) < 40.f)
+      Detect(npc, traced.player, nowUs, out);
+  Hit("npc.traced");
+}
+
+void HostWorld::OnWeakSpot(const p::WeakSpotHit &hit, std::uint64_t nowUs, Outbox &out) {
+  // The proxy's weak spot lost that share on the shooter's game: ours too.
+  auto *npc = Find(hit.npc);
+  if (!npc || !npc->Alive() || hit.index >= npc->spots.size())
+    return;
+  auto &spot = npc->spots[hit.index];
+  if (spot == 0)
+    return;
+  spot = static_cast<std::uint8_t>(std::max(0.f, static_cast<float>(spot) - hit.drain));
+  Hit("npc.weak-spot-hit");
+  if (spot == 0 && std::erase(npc->bossEffects, kMasked) > 0)
+    Hit("npc.boss-unmasked");
+  SayBoss(*npc, nowUs, out);
+}
+
+void HostWorld::SkipTo(std::int32_t gameSeconds) {
+  // The session agreed to skip: our clock is there, said with the next World.
+  m_gameSeconds = gameSeconds;
+  m_nextWorldUs = 0;
+  Hit("world.time-skip");
+}
 
 void HostWorld::OnPlayerLeft(p::PlayerId player, std::uint64_t nowUs, Outbox &out) {
   for (auto &[id, npc] : m_npcs) {

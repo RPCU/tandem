@@ -88,6 +88,13 @@ struct SimNpc {
   std::uint8_t aiSeq{};
   int phase{};
   bool scriptedKill{};
+  // Its records beyond the spawn (npcs.md): a placed NPC's entity, a
+  // vendor's, the players its health is scaled for, when its body comes to
+  // rest (CorpsePose; 0: said, or still alive).
+  std::uint64_t entity{};
+  bool vendor{};
+  std::uint8_t scale{1};
+  std::uint64_t restAtUs{};
   bool Alive() const { return !body; }
 };
 
@@ -128,8 +135,22 @@ public:
   void OnAction(const proto::NpcAction &action, std::uint64_t nowUs, const Scene &scene,
                 const SeenPlayer &self, Outbox &out);
   void OnNoise(const proto::Noise &noise, std::uint64_t nowUs, const Scene &scene,
-               const SeenPlayer &self);
+               const SeenPlayer &self, Outbox &out);
   void OnShotHit(const proto::ShotHit &hit);
+  // What a guest's game did to a proxy that the real NPC must answer
+  // (npcs.md, "What a proxy cannot do"): its attack blocked or parried, a
+  // netrunner's trace run to its end, a weak spot's share drained.
+  void OnDefended(const proto::Defended &defended, std::uint64_t nowUs);
+  // A V's car ran into one of our NPCs: knocked down and thrown (its strike
+  // brings the damage), or killed at speed.
+  void OnRam(const proto::NpcRam &ram, std::uint64_t nowUs, Outbox &out);
+  void OnTraced(const proto::HackTraced &traced, std::uint64_t nowUs, Outbox &out);
+  void OnWeakSpot(const proto::WeakSpotHit &hit, std::uint64_t nowUs, Outbox &out);
+  // The session's rules (enemy scaling) and level (each NPC's), a time skip
+  // the session agreed to.
+  void SetRules(const proto::Rules &rules) { m_rules = rules; }
+  void SetLevel(std::uint8_t level) { m_level = level; }
+  void SkipTo(std::int32_t gameSeconds);
   void OnPlayerLeft(proto::PlayerId player, std::uint64_t nowUs, Outbox &out);
   // Our world was rebuilt around our V (a fast travel): every NPC goes, and
   // new ones come where we are now.
@@ -143,8 +164,10 @@ public:
              std::uint64_t nowUs);
   void Release(proto::NpcId npc);
 
-  // A hit one of our NPCs lands on our own V (never a message).
+  // A hit one of our NPCs lands on our own V (never a message), and our
+  // own V's crime its witnesses saw (our own prevention system's).
   std::function<void(const proto::PlayerHit &)> hitOwnV;
+  std::function<void(const proto::Crime &)> crimeOwnV;
 
   const std::map<proto::NpcId, SimNpc> &Npcs() const { return m_npcs; }
   // The NPCs as our own V sees them.
@@ -170,6 +193,12 @@ private:
   void Fire(SimNpc &npc, const SeenPlayer &target, std::uint64_t nowUs, Outbox &out);
   void Melee(SimNpc &npc, const SeenPlayer &target, Outbox &out);
   void Fall(SimNpc &npc, bool dead, proto::PlayerId by, std::uint64_t nowUs, Outbox &out);
+  // A crime of a V (a civilian hurt, killed or witnessing a fight).
+  void Crime(const SimNpc &npc, proto::PlayerId by, proto::CrimeKind kind, float amount,
+             std::uint64_t nowUs, Outbox &out);
+  void React(const SimNpc &npc, proto::PlayerId by, std::uint8_t type, const proto::Vec3 &way,
+             Outbox &out);
+  void Scale(std::uint64_t nowUs, const Scene &scene, const SeenPlayer &self, Outbox &out);
   void Free(SimNpc &npc, Outbox &out);
   void Remove(SimNpc &npc, std::uint8_t reason, Outbox &out);
   void Animate(SimNpc &npc, proto::NpcAnims &changed);
@@ -198,7 +227,11 @@ private:
   std::uint64_t m_weather{};
   std::set<std::uint32_t> m_done; // open-world activities done
   std::uint32_t m_waves{};
-  bool m_fought{}; // a fight since the last wave came
+  proto::Rules m_rules;
+  std::uint8_t m_level{};
+  std::uint64_t m_nextEntity{}, m_nextScaleUs{};
+  std::map<proto::PlayerId, std::uint64_t> m_crimeUs; // the last reported, by offender
+  bool m_fought{};                                    // a fight since the last wave came
   // Uploads in progress, in the order they came.
   struct Upload {
     proto::NpcHackState state;

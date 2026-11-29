@@ -75,6 +75,10 @@ public:
   bool Private() const { return m_private; }
   bool Away() const { return m_away; }
   std::uint32_t Laps() const { return m_laps; }
+  // The scene on now (play 0: none) and the actors in it, whose faces the
+  // runner streams (RigPose, RigTracks: endpoint calls of their own).
+  std::uint32_t Play() const { return m_sceneOn ? m_play : 0; }
+  const std::vector<proto::NpcId> &Cast() const { return m_cast; }
   std::size_t Played() const { return m_played; }
   std::size_t NotUnderstood() const { return m_notUnderstood; }
 
@@ -102,6 +106,13 @@ private:
   bool m_private{}, m_away{};
   std::uint32_t m_laps{};
   std::size_t m_played{}, m_notUnderstood{};
+  // A scene of ours (scene-replay.md): its play, its actors, its streams.
+  void Streams(std::uint64_t nowUs, const Scene &scene, const SeenPlayer &self, Outbox &out);
+  bool m_sceneOn{};
+  std::uint32_t m_play{}, m_props{}, m_cameraSeq{};
+  std::vector<proto::NpcId> m_cast;
+  std::uint64_t m_nextPoseUs{}, m_nextCameraUs{};
+  std::optional<std::uint32_t> m_held, m_placed; // the props shown (their numbers)
   story::Participation m_participation;
 };
 } // namespace tandem::sim

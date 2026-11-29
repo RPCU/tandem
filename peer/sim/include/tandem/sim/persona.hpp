@@ -40,6 +40,7 @@ enum class Goal : std::uint8_t {
   PushProp,    // kick a placed physics prop (a bin, a crate)
   RemoteView,  // look through a hacked camera
   RemoteDrive, // drive its own summoned car remotely, its body on foot
+  Steal,       // get into a world vehicle another game shares (a claim), drive it
   Count,
 };
 const char *NameOf(Goal goal);

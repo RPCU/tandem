@@ -354,6 +354,10 @@ TEST_CASE("an NPC's level is its owner's word; a V's block of its attack goes to
   CHECK(s->h.levels[guests] == 12.5f);
   CHECK(s->b->NpcLevels().at(guests).level == 12.5f);
 
+  // a's NPC strikes b, the host's strikes a (what the blocks below answer).
+  CHECK(s->a->SendPlayerHit({.player = b, .npc = guests, .physical = 5.f}));
+  CHECK(s->host->SendPlayerHit({.player = a, .npc = 5, .physical = 5.f}));
+  s->For(200ms);
   // Blocks and parries of a's NPC's attacks: to a, from the host and from b.
   CHECK(s->host->SendCombat(proto::Defended{.npc = guests, .how = proto::DefendKind::Blocked}));
   CHECK(s->b->SendCombat(proto::Defended{.npc = guests, .how = proto::DefendKind::Parried}));

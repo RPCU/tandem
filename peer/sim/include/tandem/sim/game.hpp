@@ -12,7 +12,9 @@
 #include "tandem/sim/motion.hpp"
 #include "tandem/sim/player.hpp"
 #include "tandem/sim/referee.hpp"
+#include "tandem/sim/social.hpp"
 #include "tandem/sim/story.hpp"
+#include "tandem/sim/streets.hpp"
 #include "tandem/sim/world.hpp"
 
 #include <chrono>
@@ -98,6 +100,8 @@ private:
   Random m_random;
   Motion m_motion;
   SimV m_v;
+  Social m_social;
+  Streets m_streets;
   std::unique_ptr<HostWorld> m_world;
   std::unique_ptr<StoryDirector> m_story;
   std::unique_ptr<net::Shaper> m_shaper;
@@ -105,6 +109,7 @@ private:
   std::unique_ptr<Referee> m_referee;
   Scene m_scene;
   std::vector<proto::PlayerHit> m_ownHits; // our world's NPCs on our V
+  std::vector<proto::Crime> m_ownCrimes;   // our V's crimes our world's witnesses saw
   // Totals of the referees retired so far.
   std::uint32_t m_violations{}, m_hints{};
   std::map<std::string, std::uint32_t> m_rules;
@@ -114,7 +119,7 @@ private:
   std::map<std::string, std::uint64_t> m_flagged;
   std::map<std::size_t, bool> m_undeliverable;
   std::optional<std::uint64_t> m_npcsApartUs;
-  std::uint64_t m_rejoinAtUs{}, m_leaveAtUs{}, m_nextCheckUs{};
+  std::uint64_t m_rejoinAtUs{}, m_leaveAtUs{}, m_nextCheckUs{}, m_nextFaceUs{};
   Goal m_shownGoal{Goal::Count};
   bool m_stopped{};
   std::optional<proto::HostCard> m_card;

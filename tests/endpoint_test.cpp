@@ -2037,6 +2037,17 @@ TEST_CASE("throws: each copy everywhere but the thrower's game; defences to the 
     collect(i, events);
     return a->Players().size() == 3 && b->Players().size() == 3;
   }));
+  // The host's NPC 7 strikes a and traces it (what a's parry and the
+  // trace's end below answer).
+  host->SendNpcSpawn({.npc = 7, .record = 1});
+  CHECK(host->SendPlayerHit({.player = a->You(), .npc = 7, .physical = 5.f}));
+  host->SendPlayerHack({.player = a->You(), .npc = 7, .flags = proto::kPlayerHackReveal});
+  bool struck = false;
+  REQUIRE(Pump({host.get(), a.get(), b.get()}, [&](std::size_t i, const auto &events) {
+    for (const auto &event : events)
+      struck = struck || (i == 1 && std::holds_alternative<events::HostPlayerHack>(event));
+    return struck;
+  }));
   heard.clear();
   // a throws a grenade (in someone else's name: stamped) and it explodes;
   // the host throws a knife; a parries NPC 7, and the host cannot.
@@ -2625,6 +2636,29 @@ TEST_CASE("a body's rest is said by its corpse's owner alone, for the games that
   CHECK(heard[0].position == proto::Vec3{1, 2, 3});
   CHECK(heard[0].bodies.at(0).offset[2] == 90);
   CHECK_FALSE(hostHeard);
+
+  // A game that joins after it fell was never told of the NPC: its body's
+  // rest is not for it (sim-fuzz, 2026-11-29: a rejoined guest heard one).
+  auto late = Endpoint::Join({"late"}, "127.0.0.1", port, error);
+  REQUIRE_MESSAGE(late, error);
+  REQUIRE(Pump({host.get(), guest.get(), late.get()},
+               [&](std::size_t, const auto &) { return late->IsJoined(); }));
+  bool lateHeard = false;
+  heard.clear();
+  const std::vector<proto::RagdollBody> again{{.offset = {0, 0, 80}, .rotation = {0, 0, 0, 32767}}};
+  CHECK(host->SendCombat(proto::CorpsePose{.npc = 7, .position = {1, 2, 4}, .bodies = again}));
+  PumpFor({host.get(), guest.get(), late.get()}, 300ms, [&](std::size_t i, const auto &events) {
+    for (const auto &event : events)
+      if (const auto *combat = std::get_if<events::Combat>(&event);
+          combat && std::holds_alternative<proto::CorpsePose>(combat->message)) {
+        if (i == 1)
+          heard.push_back(std::get<proto::CorpsePose>(combat->message));
+        else if (i == 2)
+          lateHeard = true;
+      }
+  });
+  CHECK(heard.size() == 1);
+  CHECK_FALSE(lateHeard);
 }
 
 TEST_CASE("a body's rest goes to the games that knew its NPC alive, not a later joiner") {

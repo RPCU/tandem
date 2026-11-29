@@ -2,6 +2,7 @@
 
 #include "tandem/devices.hpp"
 #include "tandem/movement.hpp"
+#include "tandem/pose.hpp"
 #include "tandem/props.hpp"
 #include "tandem/remote_views.hpp"
 
@@ -115,8 +116,28 @@ SimV::SimV(const Persona &persona, Config config, Random random, Coverage *cover
                                 "v.heard-boss",
                                 "v.boss-ai",
                                 "v.scripted-kill",
-                                "v.open-world-credit"})
+                                "v.open-world-credit",
+                                "v.bail",
+                                "v.driver-combat",
+                                "v.mounted-fire",
+                                "v.car-damaged",
+                                "v.gunner-asked",
+                                "v.gunner",
+                                "v.gunner-heard",
+                                "v.bump",
+                                "v.bumped",
+                                "v.ram",
+                                "v.traffic-hit",
+                                "v.traffic-hack",
+                                "v.car-shot",
+                                "v.claim",
+                                "v.claimed",
+                                "v.claim-lost",
+                                "v.chased"})
       m_coverage->Declare(feature);
+    if (!m_config.host)
+      for (const char *feature : {"v.weak-spot", "v.traced"})
+        m_coverage->Declare(feature);
     if (m_persona.worstMoments)
       for (const char *feature :
            {"v.chaos-strike-at-rebuild", "v.chaos-grab-dead", "v.chaos-grab-held",
@@ -156,6 +177,7 @@ void SimV::Rejoined(std::uint64_t nowUs) {
   m_ownCar.reset();
   m_summoning = m_remote = false;
   m_heardOpenWorld = false;
+  m_traces.clear();
   m_turret = 0;
   m_turretRefused = false;
   for (auto &[entity, prop] : m_props)
@@ -345,7 +367,14 @@ bool SimV::Possible(Goal goal, const Scene &scene) const {
   case Goal::GoDown:
     return scene.AnyoneElseUp() || m_persona.worstMoments;
   case Goal::CarHack:
-    return partner && partner->Driving() && partner->seat.vehicle != 0;
+    // The car the partner drives, a world vehicle near us, or (hostile) the
+    // partner's car parked near.
+    return (partner && partner->Driving() && partner->seat.vehicle != 0) ||
+           NearCar(scene, 40.f) != nullptr ||
+           (m_persona.hostile && partner && partner->ownCar &&
+            Distance(partner->ownCar->position, m_body.position) < 40.f);
+  case Goal::Steal:
+    return !seated && NearCar(scene, 40.f) != nullptr;
   case Goal::Dial:
     return !m_config.host;
   case Goal::Elsewhere:
@@ -439,6 +468,7 @@ void SimV::Begin(Goal goal, std::uint64_t nowUs, const Scene &scene, Outbox &out
   case Goal::Drive: {
     lasts(20.f, 40.f);
     m_carSpeed = 0.f;
+    m_carHealth = 1.f;
     m_task.step = -1;
     // Our car parked near: we walk to it.
     if (m_ownCar && Distance(m_ownCar->position, m_body.position) < 30.f) {
@@ -539,11 +569,59 @@ void SimV::Begin(Goal goal, std::uint64_t nowUs, const Scene &scene, Outbox &out
   case Goal::GoDown:
     SetLife(scene.AnyoneElseUp() ? p::Life::Down : p::Life::Out, nowUs, out);
     break;
-  case Goal::CarHack:
+  case Goal::CarHack: {
     lasts(2.f, 3.f);
+    const bool partnersCar = partner && partner->Driving() && partner->seat.vehicle != 0;
+    if (!partnersCar || m_random.Chance(0.3)) {
+      // A world vehicle no V drives: quickhacked on its proxy here.
+      if (const auto *car = NearCar(scene, 40.f)) {
+        out.push_back({p::TrafficHack{.id = car->id,
+                                      .hack = m_random.Chance(0.5) ? p::CarHack::ForceBrakes
+                                                                   : p::CarHack::Accelerate,
+                                      .seconds = 3.f}});
+        Hit("v.traffic-hack");
+        break;
+      }
+    }
+    if (!partnersCar) {
+      // Hostile: the partner's own car parked near it takes our bullets.
+      if (partner && partner->ownCar && m_persona.hostile &&
+          Distance(partner->ownCar->position, m_body.position) < 40.f) {
+        out.push_back({p::VehicleHit{.vehicle = p::PlayerCar(partner->id),
+                                     .damage = m_random.Between(20.f, 60.f),
+                                     .flags = p::kVehicleHitWindow,
+                                     .window = 0,
+                                     .position = partner->ownCar->position,
+                                     .direction = Forward(m_body.yaw)}});
+        Hit("v.car-shot");
+      }
+      break;
+    }
+    if (m_persona.hostile && m_random.Chance(0.5)) {
+      // Its tyre shot out instead: the car's owner applies the hit.
+      out.push_back(
+          {p::VehicleHit{.vehicle = p::PlayerCar(partner->id),
+                         .damage = m_random.Between(20.f, 60.f),
+                         .flags = p::kVehicleHitTyre,
+                         .tyre = static_cast<std::int8_t>(m_random.Index(4)),
+                         .position = partner->position + p::Vec3{0.f, 0.f, 0.5f},
+                         .direction = Forward(YawTo(m_body.position, partner->position))}});
+      Hit("v.car-shot");
+      break;
+    }
     out.push_back(
         {p::VehicleHack{.driver = partner->id, .hack = p::CarHack::ForceBrakes, .seconds = 3.f}});
     break;
+  }
+  case Goal::Steal: {
+    lasts(20.f, 35.f);
+    const auto *car = NearCar(scene, 40.f);
+    m_task.entity = car ? car->id : 0;
+    m_stolenRecord = car ? car->record : 0;
+    m_task.step = 0;
+    m_gait = Gait::Run;
+    break;
+  }
   case Goal::Grenade:
     lasts(1.f, 2.f);
     out.push_back({p::AreaHit{.player = partner->id,
@@ -626,6 +704,25 @@ void SimV::Finish(std::uint64_t nowUs, Outbox &out) {
     break;
   case Goal::Drive:
   case Goal::Ride:
+  case Goal::Steal:
+    if (m_seatCombat != p::SeatCombat::None) {
+      m_seatCombat = p::SeatCombat::None;
+      out.push_back({p::VehicleCombat{}});
+    }
+    if (m_gunner || m_gunnerOf != 0) {
+      out.push_back(
+          {p::GunnerRequest{.vehicle = m_gunnerOf, .seat = CName("gunner"), .leave = true}});
+      m_gunner = false;
+      m_gunnerOf = 0;
+    }
+    // Out of our own car on the move: a bail, the car rolls on a while.
+    if (m_self.seat.vehicle != 0 && m_car && m_carSpeed > 6.f && m_random.Chance(0.5)) {
+      out.push_back({p::VehicleExit{.vehicle = p::PlayerCar(m_self.id),
+                                    .kind = p::ExitKind::Bail,
+                                    .flags = p::kExitDriver,
+                                    .velocity = m_car->velocity}});
+      Hit("v.bail");
+    }
     if (m_self.seat.vehicle != 0) {
       out.push_back({p::Seat{}});
       m_self.seat = {};
@@ -784,6 +881,15 @@ void SimV::Work(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
       strike.damage *= 2.f;
       strike.part = 0;
       Hit("v.headshot");
+      // A guest's proxy's weak spot breaks on its own screen; the share it
+      // lost goes to the boss's owner (npcs.md, "What a proxy cannot do").
+      if (npc->boss && !m_config.host) {
+        out.push_back({p::WeakSpotHit{.npc = npc->id,
+                                      .record = TweakDBID("Weakspots.Oda_Mask_Weakspot"),
+                                      .index = static_cast<std::uint8_t>(m_random.Index(2)),
+                                      .drain = std::min(strike.damage * 1.5f, 100.f)}});
+        Hit("v.weak-spot");
+      }
     }
     out.push_back({strike});
     Hit("v.strike");
@@ -892,6 +998,30 @@ void SimV::Work(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
       end();
     break;
   }
+  case Goal::Steal: {
+    if (task.step == 0) {
+      // To the car, then in: its owner's game decides who was first.
+      const auto it = scene.traffic.find(static_cast<proto::TrafficId>(task.entity));
+      if (it == scene.traffic.end() || (it->second.flags & p::kTrafficDestroyed)) {
+        end();
+        return;
+      }
+      m_goalAt = it->second.position;
+      if (Distance(it->second.position, m_body.position) > 2.5f)
+        return;
+      task.step = 1;
+      task.nextUs = nowUs + 3 * kSecond;
+      out.push_back({p::TrafficClaim{.id = it->second.id, .seat = CName("seat_front_left")}});
+      Hit("v.claim");
+    } else if (task.step == 1 && nowUs >= task.nextUs) {
+      end(); // never answered: someone else's, or gone
+    } else if (task.step == 2 && (!m_car || Distance(m_car->position, m_goalAt) < 6.f)) {
+      const float angle = m_random.Between(0.f, 2.f * kPi);
+      m_goalAt = m_body.position +
+                 p::Vec3{std::cos(angle), std::sin(angle), 0.f} * m_random.Between(60.f, 140.f);
+    }
+    break;
+  }
   case Goal::FastTravel:
     if (task.step == 0 && nowUs >= task.startUs + Seconds(1.f, 2.f)) {
       task.step = 1;
@@ -987,6 +1117,118 @@ void SimV::Work(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
   }
   default:
     break;
+  }
+}
+
+const SeenCar *SimV::NearCar(const Scene &scene, float within) const {
+  const SeenCar *best = nullptr;
+  for (const auto &[id, car] : scene.traffic) {
+    if (car.ours || (car.flags & p::kTrafficDestroyed))
+      continue;
+    const float distance = Distance(car.position, m_body.position);
+    if (distance < within) {
+      within = distance;
+      best = &car;
+    }
+  }
+  return best;
+}
+
+// What a V does with and to vehicles as it goes (vehicle-combat.md): its
+// weapons from the driver's seat or a gunner's, its car's bumps on the
+// partner's, NPCs and world vehicles it runs into.
+void SimV::Vehicles(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
+  if (m_self.life != p::Life::Up)
+    return;
+  const bool driving = m_car && m_self.seat.vehicle != 0 && !m_remote &&
+                       (m_task.goal == Goal::Drive || m_task.goal == Goal::Steal);
+  // Driver combat: a gun out of the window, or the car's own weapons.
+  if (driving && m_seatCombat == p::SeatCombat::None && m_carSpeed > 3.f &&
+      (m_persona.hostile || m_task.npc != 0 || !scene.npcs.empty()) && m_random.Chance(0.002)) {
+    m_seatCombat = m_random.Chance(0.6) ? p::SeatCombat::Driver : p::SeatCombat::Mounted;
+    out.push_back({p::VehicleCombat{.mode = m_seatCombat,
+                                    .vehicle = p::PlayerCar(m_self.id),
+                                    .weapon = TweakDBID(m_seatCombat == p::SeatCombat::Driver
+                                                            ? m_config.gun
+                                                            : "Items.Vehicle_Power_Weapon")}});
+    Hit("v.driver-combat");
+  }
+  // A gunner seat in the partner's car: asked as a passenger.
+  if (m_task.goal == Goal::Ride && m_gunnerOf == 0 && m_task.step == 0 &&
+      nowUs - m_task.startUs > 2 * kSecond) {
+    m_task.step = 1; // asked once a ride, half the time
+  }
+  if (m_task.goal == Goal::Ride && m_gunnerOf == 0 && m_task.step == 1 && m_random.Chance(0.5)) {
+    m_gunnerOf = p::PlayerCar(m_task.who);
+    out.push_back({p::GunnerRequest{.vehicle = m_gunnerOf, .seat = CName("gunner")}});
+    Hit("v.gunner-asked");
+  }
+  if (m_task.goal == Goal::Ride && m_task.step == 1)
+    m_task.step = 2;
+  if (m_gunner && nowUs >= m_nextAimUs) {
+    m_nextAimUs = nowUs + 50'000;
+    out.push_back({p::GunnerAim{
+        .seq = ++m_aimSeq,
+        .vehicle = m_gunnerOf,
+        .yaw = std::sin(static_cast<float>(nowUs % 6'000'000) / 1e6f),
+        .pitch = 0.1f,
+        .flags = static_cast<std::uint8_t>(m_random.Chance(0.3) ? p::kAimFiring : 0)}});
+  }
+  // The vehicle's own weapon, fired by its driver or its gunner.
+  const bool mounted = (driving && m_seatCombat == p::SeatCombat::Mounted) || m_gunner;
+  if ((mounted || (driving && m_seatCombat == p::SeatCombat::Driver)) && nowUs >= m_nextFireUs) {
+    m_nextFireUs = nowUs + 500'000;
+    if (mounted) {
+      out.push_back({p::MountedFire{.seq = ++m_fireSeq,
+                                    .vehicle = m_gunner ? m_gunnerOf : p::PlayerCar(m_self.id),
+                                    .weapon = TweakDBID("Items.Vehicle_Power_Weapon"),
+                                    .slot = CName("AttachmentSlots.PanzerCannon"),
+                                    .target = m_body.position + Forward(m_body.yaw) * 30.f}});
+      Hit("v.mounted-fire");
+    } else {
+      out.push_back({p::Shot{.effect = 16}});
+    }
+  }
+  if (!driving || m_carSpeed < 2.f)
+    return;
+  const auto &car = *m_car;
+  // The partner's car beside ours: the push ours gave it.
+  if (const auto *partner = scene.Partner(); partner && partner->Driving() && partner->car &&
+                                             nowUs - m_bumpUs > 2 * kSecond &&
+                                             Distance(partner->car->position, car.position) < 4.f) {
+    m_bumpUs = nowUs;
+    out.push_back({p::VehicleBump{.other = partner->id,
+                                  .impulse = car.velocity * 0.2f,
+                                  .position = (car.position + partner->car->position) * 0.5f}});
+    Hit("v.bump");
+  }
+  // An NPC in the road: knocked down, or killed at speed (its owner's to apply).
+  if (nowUs - m_ramUs > kSecond)
+    for (const auto &[id, npc] : scene.npcs)
+      if (npc.live && !npc.body && Distance(npc.position, car.position) < 2.f) {
+        m_ramUs = nowUs;
+        const bool lethal = m_carSpeed > 10.f;
+        out.push_back({p::NpcRam{.npc = id,
+                                 .velocity = car.velocity,
+                                 .position = npc.position,
+                                 .flags = lethal ? p::kRamLethal : p::kRamKnockdown}});
+        out.push_back({p::NpcStrike{.npc = id,
+                                    .damage = lethal ? 200.f : 30.f,
+                                    .attackType = 0,
+                                    .position = npc.position,
+                                    .direction = Forward(car.yaw)}});
+        Hit("v.ram");
+        break;
+      }
+  // A world vehicle in the way: our car's side of the collision.
+  if (const auto *other = NearCar(scene, 3.5f); other && nowUs - m_trafficHitUs > 2 * kSecond) {
+    m_trafficHitUs = nowUs;
+    out.push_back({p::TrafficHit{.id = other->id,
+                                 .damage = m_carSpeed * 8.f,
+                                 .flags = p::kTrafficHitCollision,
+                                 .position = other->position,
+                                 .impulse = car.velocity * 0.3f}});
+    Hit("v.traffic-hit");
   }
 }
 
@@ -1135,6 +1377,28 @@ void SimV::Send(std::uint64_t nowUs, Outbox &out) {
                                 .velocity = m_body.velocity,
                                 .stance = m_body.stance,
                                 .flags = m_body.flags}});
+  // Its body's pose beside it (players.md): a walk's swing of the legs and
+  // arms by its speed, the spine leaning into it; lying still when down.
+  {
+    pose::Pose body;
+    for (auto &bone : body.local)
+      bone = {0.f, 0.f, 0.f, 1.f};
+    const float speed = Length(m_body.velocity);
+    const float phase = static_cast<float>(nowUs % 1'000'000) / 1e6f * 2.f * kPi;
+    const float swing = std::min(speed / 6.5f, 1.f) * 0.6f * std::sin(phase * 1.6f);
+    const auto turn = [&](std::string_view name, float angle) {
+      if (const int bone = pose::BoneIndex(name); bone >= 0)
+        body.local[static_cast<std::size_t>(bone)] = {std::sin(angle / 2.f), 0.f, 0.f,
+                                                      std::cos(angle / 2.f)};
+    };
+    turn("LeftUpLeg", swing);
+    turn("RightUpLeg", -swing);
+    turn("LeftArm", -swing * 0.7f);
+    turn("RightArm", swing * 0.7f);
+    turn("Spine1", m_crouch ? 0.5f : 0.08f * std::min(speed, 6.f) / 6.f);
+    body.hips = {0.f, 0.f, m_self.life != p::Life::Up ? 0.2f : m_crouch ? 0.7f : 1.f};
+    out.push_back({pose::Pack(body)});
+  }
   // Our car's stream: while we drive it, while it drives in to us on its
   // own (OwnCar kOwnCarMoving), while we drive it remotely.
   if (m_car && (m_self.seat.vehicle != 0 || m_summoning))
@@ -1175,6 +1439,17 @@ void SimV::Tick(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
   }
   if (m_self.life == p::Life::Up && nowUs - m_hurtUs > 5 * kSecond)
     m_health = std::min(100.f, m_health + 4.f * dt);
+  // Traces that ran to their end (its netrunner still up, our V too).
+  std::erase_if(m_traces, [&](const auto &trace) {
+    if (nowUs < trace.second)
+      return false;
+    const auto runner = scene.npcs.find(trace.first);
+    if (m_self.life == p::Life::Up && runner != scene.npcs.end() && runner->second.live) {
+      out.push_back({p::HackTraced{.npc = trace.first}});
+      Hit("v.traced");
+    }
+    return true;
+  });
 
   // The host's call and hubs (a guest that answers).
   if (!m_config.host && m_persona.answers) {
@@ -1271,6 +1546,7 @@ void SimV::Tick(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
     }
   }
   Move(dt, scene);
+  Vehicles(nowUs, scene, out);
   Props(nowUs, dt, out);
   if (nowUs >= m_nextStateUs) {
     m_nextStateUs = nowUs + 33'000;
@@ -1386,6 +1662,60 @@ void SimV::On(const SessionEvent &event, std::uint64_t nowUs, const Scene &scene
             m_turretRefused = true;
             Hit("v.turret-refused");
           }
+        } else if constexpr (std::is_same_v<E, events::TrafficLeft>) {
+          // Our claim's answer: the car is ours (it was first), or another's.
+          if (m_task.goal != Goal::Steal || e.gone.id != m_task.entity || m_task.step != 1)
+            return;
+          if (e.gone.reason == p::kTrafficTaken && e.gone.player == m_self.id) {
+            const auto it = scene.traffic.find(e.gone.id);
+            m_car =
+                Body{.position = it != scene.traffic.end() ? it->second.position : m_body.position,
+                     .yaw = it != scene.traffic.end() ? it->second.yaw : m_body.yaw};
+            m_carSpeed = 0.f;
+            m_carHealth = 1.f;
+            m_self.seat = {.vehicle = m_stolenRecord ? m_stolenRecord : TweakDBID(m_config.car),
+                           .seat = CName("seat_front_left"),
+                           .owner = m_self.id};
+            out.push_back({m_self.seat});
+            m_task.step = 2;
+            m_goalAt = m_car->position;
+            Hit("v.claimed");
+          } else {
+            Hit("v.claim-lost");
+            m_task.untilUs = nowUs;
+          }
+        } else if constexpr (std::is_same_v<E, events::VehicleHitBy>) {
+          // Another V's hit on our car: our game applies it, says how it stands.
+          // (Our car parked out in the world is ours too.)
+          if (e.hit.vehicle != p::PlayerCar(m_self.id) || (!m_car && !m_ownCar))
+            return;
+          m_carHealth = std::max(0.f, m_carHealth - e.hit.damage / 500.f);
+          p::VehicleDamage damage{.vehicle = p::PlayerCar(m_self.id),
+                                  .revision = ++m_damageRevision,
+                                  .record = m_self.seat.vehicle ? m_self.seat.vehicle
+                                                                : TweakDBID(m_config.car),
+                                  .health = m_carHealth};
+          if (e.hit.flags & p::kVehicleHitTyre && e.hit.tyre >= 0 && e.hit.tyre < 8)
+            damage.tyres = static_cast<std::uint8_t>(1u << e.hit.tyre);
+          damage.grid[m_random.Index(damage.grid.size())] = 180;
+          out.push_back({damage});
+          Hit("v.car-damaged");
+        } else if constexpr (std::is_same_v<E, events::GunnerChanged>) {
+          if (e.gunner.gunner == m_self.id && e.gunner.vehicle == m_gunnerOf && !m_gunner) {
+            m_gunner = true;
+            m_seatCombat = p::SeatCombat::Gunner;
+            out.push_back({p::VehicleCombat{.mode = p::SeatCombat::Gunner,
+                                            .vehicle = m_gunnerOf,
+                                            .weapon = TweakDBID("Items.Vehicle_Power_Weapon")}});
+            Hit("v.gunner");
+          } else if (e.gunner.gunner != m_self.id) {
+            Hit("v.gunner-heard");
+          }
+        } else if constexpr (std::is_same_v<E, events::VehicleBumpBy>) {
+          Hit("v.bumped");
+        } else if constexpr (std::is_same_v<E, events::ChaseChanged>) {
+          if (e.chase.target == m_self.id)
+            Hit("v.chased");
         } else if constexpr (std::is_same_v<E, events::TurretHeld>) {
           if (!(e.hands.flags & p::kHandsLetGo))
             Hit("v.turret-seen");
@@ -1451,6 +1781,10 @@ void SimV::On(const SessionEvent &event, std::uint64_t nowUs, const Scene &scene
         } else if constexpr (std::is_same_v<E, events::HostPlayerHack>) {
           Hit("v.hacked");
           Hurt(5.f, false, nowUs, scene, out);
+          // A trace: it runs on our V for a while; at its end the netrunner's
+          // squad knows where we are (its owner's to apply: HackTraced).
+          if (e.hack.flags & p::kPlayerHackReveal)
+            m_traces.emplace_back(e.hack.npc, nowUs + Seconds(2.f, 4.f));
         } else if constexpr (std::is_same_v<E, events::Combat>) {
           Heard(e.message, nowUs, scene, out);
         } else if constexpr (std::is_same_v<E, events::VehicleHackOn>) {

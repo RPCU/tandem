@@ -168,5 +168,19 @@ private:
   std::uint64_t m_turret{}, m_nextHandsUs{};
   bool m_turretRefused{};
   bool m_heardOpenWorld{}; // the host's first word on its open world came
+  // Vehicles (vehicle-combat.md, traffic.md): our car's damage as its owner
+  // game keeps it, our weapons in it, the gunner seat we hold in another's,
+  // the shared vehicle we claimed, when we last bumped, rammed or hit.
+  float m_carHealth{1.f};
+  std::uint32_t m_damageRevision{}, m_fireSeq{}, m_aimSeq{};
+  proto::SeatCombat m_seatCombat{};
+  proto::VehicleRef m_gunnerOf{};
+  bool m_gunner{};
+  std::uint64_t m_nextAimUs{}, m_nextFireUs{}, m_bumpUs{}, m_ramUs{}, m_trafficHitUs{};
+  std::uint64_t m_stolenRecord{};
+  void Vehicles(std::uint64_t nowUs, const Scene &scene, Outbox &out);
+  const SeenCar *NearCar(const Scene &scene, float within) const;
+  // NPC netrunners' traces on our V: whose, when each runs to its end.
+  std::vector<std::pair<proto::NpcId, std::uint64_t>> m_traces;
 };
 } // namespace tandem::sim

@@ -2,6 +2,7 @@
 
 #include "tandem/remote_views.hpp"
 #include "tandem/sim/names.hpp"
+#include "tandem/traffic.hpp"
 
 #include <algorithm>
 
@@ -158,7 +159,32 @@ void Scene::On(const SessionEvent &event, std::uint64_t nowUs) {
           if (std::ranges::all_of(it->second.stacks,
                                   [](const auto &stack) { return stack.quantity == 0; }))
             items.erase(it);
+        } else if constexpr (std::is_same_v<E, events::TrafficSpawned>) {
+          traffic[e.spawn.id] = SeenCar{.id = e.spawn.id,
+                                        .record = e.spawn.record,
+                                        .position = e.spawn.position,
+                                        .yaw = YawOf(e.spawn.orientation),
+                                        .flags = e.spawn.flags};
+        } else if constexpr (std::is_same_v<E, events::TrafficMoved>) {
+          for (const auto &entry : e.states.cars)
+            if (const auto it = traffic.find(entry.id); it != traffic.end()) {
+              const auto car = traffic::Unpack(entry);
+              it->second.position = car.position;
+              it->second.yaw = YawOf(car.orientation);
+            }
+        } else if constexpr (std::is_same_v<E, events::TrafficChanged>) {
+          if (const auto it = traffic.find(e.status.id); it != traffic.end()) {
+            it->second.health = e.status.health;
+            it->second.flags = static_cast<std::uint16_t>(
+                (it->second.flags & ~p::kTrafficStatusMask) | e.status.flags);
+          }
+        } else if constexpr (std::is_same_v<E, events::TrafficLeft>) {
+          traffic.erase(e.gone.id);
+        } else if constexpr (std::is_same_v<E, events::RemoteHeat>) {
+          heat[e.heat.player] = e.heat.stage;
         } else if constexpr (std::is_same_v<E, events::Ended>) {
+          traffic.clear();
+          heat.clear();
           players.clear();
           npcs.clear();
           items.clear();
@@ -263,6 +289,101 @@ bool Deliver(Endpoint &endpoint, const Outgoing &outgoing) {
           endpoint.SendPropRest(m);
         else if constexpr (std::is_same_v<M, p::PropPush>)
           endpoint.SendPropPush(m);
+        // What our V shows besides its body (social.hpp).
+        else if constexpr (std::is_same_v<M, p::Presence>)
+          endpoint.SetLocalPresence(m);
+        else if constexpr (std::is_same_v<M, p::Cue>)
+          endpoint.SendLocalCue(m);
+        else if constexpr (std::is_same_v<M, p::HitTaken>)
+          endpoint.SendLocalHitTaken(m);
+        else if constexpr (std::is_same_v<M, p::StatusVisuals>)
+          endpoint.SetLocalStatusVisuals(m.records);
+        else if constexpr (std::is_same_v<M, p::Heat>)
+          endpoint.SetLocalHeat(m);
+        else if constexpr (std::is_same_v<M, p::Mark>)
+          return endpoint.SendMark(m);
+        else if constexpr (std::is_same_v<M, p::Tag>)
+          endpoint.SendTag(m);
+        else if constexpr (std::is_same_v<M, p::Link>)
+          endpoint.SetLocalLink(m);
+        else if constexpr (std::is_same_v<M, p::Waypoint>)
+          endpoint.SetLocalWaypoint(m);
+        else if constexpr (std::is_same_v<M, p::LinkDecline>)
+          endpoint.SendLinkDecline(m);
+        else if constexpr (std::is_same_v<M, p::TimeSkip>)
+          return endpoint.AskTimeSkip(m.reason, m.fromSeconds, m.toSeconds) != 0;
+        else if constexpr (std::is_same_v<M, p::TimeSkipVote>) {
+          // Our own request's "no" takes it back.
+          if (m.asker == endpoint.You() && !m.accepted)
+            endpoint.WithdrawTimeSkip();
+          else
+            endpoint.AnswerTimeSkip(m.asker, m.request, m.accepted, m.why);
+        } else if constexpr (std::is_same_v<M, p::Trade> || std::is_same_v<M, p::TradeOffer>)
+          return endpoint.SendTrade(m);
+        else if constexpr (std::is_same_v<M, p::Substitutes>)
+          endpoint.SendSubstitutes(m);
+        // An area owner's word: a remote V's crime its witnesses saw.
+        else if constexpr (std::is_same_v<M, p::Crime>)
+          return endpoint.SendCrime(m);
+        else if constexpr (std::is_same_v<M, p::NpcReaction>)
+          endpoint.SendNpcReaction(m);
+        // World vehicles (traffic.md): ours while our game runs the area,
+        // our V's hits, hacks and claims on another's.
+        else if constexpr (std::is_same_v<M, p::TrafficSpawn>)
+          endpoint.SendTrafficSpawn(m);
+        else if constexpr (std::is_same_v<M, p::TrafficStates>)
+          endpoint.SendTrafficStates(m);
+        else if constexpr (std::is_same_v<M, p::TrafficGone>)
+          endpoint.SendTrafficGone(m);
+        else if constexpr (std::is_same_v<M, p::TrafficStatus>)
+          endpoint.SendTrafficStatus(m);
+        else if constexpr (std::is_same_v<M, p::TrafficHit>)
+          endpoint.SendTrafficHit(m);
+        else if constexpr (std::is_same_v<M, p::TrafficHack>)
+          endpoint.SendTrafficHack(m);
+        else if constexpr (std::is_same_v<M, p::TrafficClaim>)
+          endpoint.ClaimTraffic(m.id, m.seat);
+        // Vehicle combat (vehicle-combat.md).
+        else if constexpr (std::is_same_v<M, p::VehicleDamage>)
+          endpoint.SetVehicleDamage(m);
+        else if constexpr (std::is_same_v<M, p::VehicleHit>)
+          endpoint.SendVehicleHit(m);
+        else if constexpr (std::is_same_v<M, p::VehicleExit>)
+          endpoint.SendVehicleExit(m);
+        else if constexpr (std::is_same_v<M, p::VehicleCombat>)
+          endpoint.SetLocalVehicleCombat(m);
+        else if constexpr (std::is_same_v<M, p::MountedFire>)
+          endpoint.SendMountedFire(m);
+        else if constexpr (std::is_same_v<M, p::GunnerRequest>)
+          endpoint.AskGunner(m.vehicle, m.seat, m.leave);
+        else if constexpr (std::is_same_v<M, p::GunnerAim>)
+          endpoint.SendGunnerAim(m);
+        else if constexpr (std::is_same_v<M, p::VehicleBump>)
+          endpoint.SendVehicleBump(m);
+        else if constexpr (std::is_same_v<M, p::NpcRam>)
+          endpoint.SendNpcRam(m);
+        else if constexpr (std::is_same_v<M, p::Chase>)
+          endpoint.SendChase(m);
+        // Devices (devices.md): the host's game's word, a guest's use and
+        // question, breaches, breaks, a turret's fire.
+        else if constexpr (std::is_same_v<M, p::DeviceState>) {
+          if (m.how == p::kDeviceAsk)
+            endpoint.AskDevice(m);
+          else
+            endpoint.ReportDevice(m);
+        } else if constexpr (std::is_same_v<M, p::DeviceUse>)
+          endpoint.UseDevice(m);
+        else if constexpr (std::is_same_v<M, p::Breach>)
+          endpoint.SendBreach(m);
+        else if constexpr (std::is_same_v<M, p::Fracture>)
+          endpoint.SendFracture(m);
+        else if constexpr (std::is_same_v<M, p::DeviceFire>)
+          endpoint.SendDeviceFire(m);
+        // The host's scene's streams (scene-replay.md).
+        else if constexpr (std::is_same_v<M, p::ActorPose>)
+          endpoint.SendActorPose(m);
+        else if constexpr (std::is_same_v<M, p::SceneCamera>)
+          endpoint.SendSceneCamera(m);
         // A guest's requests to the host.
         else if constexpr (std::is_same_v<M, p::NpcHit>)
           endpoint.SendNpcHit(m);

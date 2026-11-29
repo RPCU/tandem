@@ -14,6 +14,8 @@ library; tests in `tests/referee_test.cpp` and `tests/sim_test.cpp`).
 | world | `world.hpp` | the host's NPCs, time of day, weather and its answers to guests |
 | story | `story.hpp` | a scripted quest, played by a director that waits for the guests |
 | V | `player.hpp`, `motion.hpp` | the simulated player and how it moves |
+| social | `social.hpp` | what a game says of its V besides its body and goals (levels, lending, paint, presence, cues, hits taken, visuals, throws, blocks, heat, comms, time skips, trades, story gates, quest objects; the host's rules) |
+| streets | `streets.hpp` | the world vehicles a game runs while it owns its area: traffic, parked and police cars, lights, chases, hand-overs |
 | personas | `persona.hpp` | companion, loner, chaos, speedrunner, partner |
 | game | `game.hpp` | one simulated game (endpoint, referee, models), `RunPair`, the command line |
 | coverage | `coverage.hpp` | which message types crossed the wire, which feature paths were taken |
@@ -65,6 +67,11 @@ say a host's or a guest's message.
 | `breach.ungranted`, `oneshot.breach-twice` (Breach Protocol, `devices.md`) | the host passing on a breach it did not grant (no `kBreachApply`); one network granted to two players; also `authority.host-only` for a guest's granted breach or a `BreachResult`, `authority.not-owner` for an NPC's breach passed to a game that does not run it, `reply.unasked` for an answer to a breach we never made, `authority.not-yours` for ours granted in another's name |
 | `authority.turret-taken`, `authority.turret-two-hands` (`devices.md`, "A turret in a player's hands") | a guest refused a turret another player holds three times in a row (once a second while it claims): its game never let go; the host passing on another player's hands on a turret we have held unrefused for 1.5 s and still say (one holder per turret, first come); also `authority.host-only` for a guest's `TurretBusy`, `authority.own-state-back` for one naming us as the holder |
 | `authority.dead-npc-acts`, `ids.host-card-changed`, `story.undone` (hint) (protocol 27) | a boss's state or its scripted kill from an NPC said dead; a `ScriptedKill` of the sender's own V (`authority.own-state-back`); a car driven remotely (`Seat`'s `tandemRemote`) that is not its driver's (`authority.vehicle-not-yours`); an AI event without its count or a count without its event (`value.range`); another host card within one session; an open-world activity done that a later set lost |
+| `revision.backwards`, `revision.reused` | a player's kept word numbered by its game (`Presence`, `Heat`, `Link`, `Waypoint`, `StatusVisuals`, `Stealth`, `VehicleCombat`; a player's car's `VehicleDamage`, `Gunner`) older than the last, or one number saying two things (a game that starts again counts from 1; 0 is the host's "none" for a leaver) |
+| `reply.unasked`, `authority.own-state-back` (answers) | a guest's block or parry of an NPC that did not attack its V in the last 5 s (`Defended`), a trace's end that was never uploaded to it (`HackTraced`), a trade applied that was never committed to it; a vote or an end of our time skip we never asked; a guest reporting its own V's crime |
+| `ids.unknown-trade`, `authority.misdelivered` (trades), `authority.not-yours` | an offer, an accept or a commit of a trade we are not in (a close may answer a request that never reached us), a commit naming neither of us, a request to another; a trade numbered as another player's (`MakeTradeId`) |
+| `authority.not-linked`, `ids.reused` (placed), `oneshot.install-twice`, `ids.unknown-throw` (hint) | a tag from a player we are not linked with, both consents settled for 2 s; one placed entity for two living NPCs; the other game's `Install` twice; a throw's path or end of a throw never thrown |
+| `value.range` (social) | levels outside 1..100, a scale of no player, rules a version does not know, presence flags, an unsorted or too long set of visuals, a link of an unknown mode or too many players, a ping of an unknown kind, too many tag targets, a reason no version knows, an invalid offer (`trade::Valid`), a vendor's death naming an NPC |
 | `stuck.hold`, `stuck.after-leave`, `stuck.time-effect`, `stuck.revive`, `stuck.life` (hint), `stuck.call` (hint) | a takedown held 30 s; a hold, time bubble or revive of a player that left 2 s ago; a summoned car or an activity of a player who left (they go with it); slowed time for 3 min; a revive held 30 s; a V down 10 min; a call ringing 2 min |
 
 What it found on the existing loopback tests: "Findings" below.
@@ -120,6 +127,19 @@ until a guest answers the call or suggests an option), `cinematic SECS` and
 `loop SECS`. Rewards go once, to the guests near the host
 (`story::Participation`); a looped quest pays nothing again.
 
+The default quest also plays a scene (`scene HASH TIER` … `scene end`:
+its `SceneState`, a cast of up to three of the host's NPCs near its V,
+said again when an actor falls, `sceneline`, `sceneprop`, `sceneplace`
+with their ends; each actor's body ten times a second, `ActorPose`, and
+its face, `RigPose` and `RigTracks`; the cinematic's `SceneCamera` twenty
+times a second), its gameplay restrictions (`restrict on|off`), the quest
+prefabs of a phase (`prefabs on|off`), a text a guest answers (`text
+HASH`: a journal entry of the phone's thread, answered with `PhoneReply`)
+and a car for the garage (`unlock VEHICLE QUEST`, a `VehicleUnlock` to the
+guests near, once). A guest asks to use a quest object of the host's on
+its way (`QuestInteract`); the host's game answers it (performed, the
+guest's own, or busy).
+
 ## The simulated V
 
 `sim::SimV` picks goals by its persona's weights among those the scene
@@ -161,12 +181,79 @@ fall is out (up again beside the partner 10 s on). It hears its partner's
 car, remote views and drives, the host's bosses, AI events, voice lines
 and open-world sets, and credits what a set adds after the first.
 
+Its body's pose goes beside its state (`PoseState`, thirty times a second:
+the legs and arms swing with its speed, the spine leans, crouched or
+lying when down; the endpoint sends it as `PoseFrame`). In vehicles
+(`vehicle-combat.md`, `traffic.md`): it gets into a world vehicle another
+game shares (goal `steal`: `TrafficClaim`; the car is its own once the
+owner says so, `TrafficGone` taken), bails out of its car on the move
+(`VehicleExit`), fights from the driver's seat or with the car's own
+weapon (`VehicleCombat`, `Shot`, `MountedFire`), asks the gunner seat of
+the partner's car as a passenger and aims and fires it (`GunnerRequest`,
+`Gunner`, `GunnerAim`), bumps the partner's car (`VehicleBump`), runs
+NPCs down (`NpcRam` with its strike) and runs into world vehicles
+(`TrafficHit`), quickhacks one (`TrafficHack`) or, hostile, shoots out the
+partner's tyre (`VehicleHit`: the owner says its car's `VehicleDamage`). A
+weak spot it breaks on a boss's proxy goes to the boss's owner
+(`WeakSpotHit`), and a netrunner's trace that ran to its end on our V too
+(`HackTraced`).
+
 `sim::Motion` moves it: real play when there is some (`recordings/play/*.tplay`,
 the game's own V), cut into on-foot clips of 3 s (no car, water, ladder or
 workspot), each laid down where the V stands and turned toward its goal, the
 next stitched where it ended, with the recorded movement flags and stances;
 without recordings (or crouched), a plain walk at the game's speeds (1.5,
 4, 6.5 m/s) with its flags.
+
+## Beyond the body
+
+`sim::Social` is what a game says of its V that is neither its body nor
+its goals, and how it takes the others' word of the same kind. At its
+join: its level (up one now and then; the host's endpoint works out the
+session's), who may drive its cars (a loner nobody), its link (everyone;
+a loner nobody, and it declines a link asked of it with `LinkDecline`; a
+speedrunner its partner by name), its story gates, and in one game in
+three what its own `tandem.ini` turned off (`Degraded`); the host also its
+`Rules` (friendly fire and enemy scaling by seed). Its car's paint once
+it sits in it. Its party HUD (`Presence`: health, in combat, in a menu)
+on each change. Its shots' ends and blows' landings (`Cue`), each hit it
+takes as its game ran it (`HitTaken`), the visuals of its Sandevistan
+and camo (`StatusVisuals`), its grenade's flight and its knives'
+(`Throw`, `ThrowPath` four times a second, `ThrowEnd`: a knife sticks,
+then is picked up), a blow of an NPC blocked or parried now and then
+(`Defended`: the NPC staggers in its owner's world). Its wanted level
+(`Heat`: a crime its own world saw, or one another's witnesses reported
+with `Crime`; the police search, blink and give up). Its pings in a fight
+(`Mark`, a danger when pinged again, withdrawn when the goal ends), its
+scan of a hack's target for the players linked with it (`Tag`), a pin
+where it goes (`Waypoint`). Now and then a time skip (`TimeSkip`; the
+others answer by their game's conditions, a loner never: it lapses;
+chaos takes its own back) and, beside its partner, a trade (`Trade`,
+`TradeOffer`, both confirm, the host commits, each applies it once).
+Its game's install and mods are said at the join (a few of a pool by
+seed): a mod it lacks has its names asked (`ModList`) and its stand-ins
+said to its owner (`Substitutes`).
+
+`sim::Streets` runs the world vehicles round a game's V while its game
+owns the area (`Endpoint::OwnsArea`): up to four (traffic, parked, police)
+spawned 40 to 90 m away, down their streets ten times a second, gone past
+170 m; hits make them flee, burn and be a wreck (`TrafficStatus`,
+`VehicleDamage` of the street car), cleared 20 s on; a quickhack brakes
+one; a claim makes it the claimer's car; a police car chases a wanted V
+near it (`Chase`, its siren); the street's three lights change and are
+said round our V (`TrafficLights`). When another game takes the area
+the endpoint asks for them (`TrafficGive`: our car as it stands) or
+hands us its own (`TrafficTake`).
+
+The host's world adds each NPC's level (`NpcLevel`), its scale under the
+rules' enemy scaling (`NpcScale`: the players within 100 m), placed NPCs
+and vendors (`NpcPlaced`, `NpcVendor`: a placed one's death is the
+endpoint's `NpcDeath`), each hit's reaction and each fall's
+(`NpcReaction`), a body's rest 1.5 s after it fell (`CorpsePose`), a
+civilian's crime report on a guest that hurt it, killed it or fired near
+it (`Crime`; our own V's go to our own heat), and answers a guest's
+`Defended`, `HackTraced`, `WeakSpotHit` and `NpcRam` (its own V's weak
+spot shots are its strikes' `kStrikeWeakSpot`, drained in its own world).
 
 ## Personas
 
@@ -202,6 +289,8 @@ sim:fuzz K=50`): K pairs of simulated games in one process over loopback,
   rests (their digest), the open-world set the guest's game heard, the
   host's card; a difference longer than its grace (8 s at pace 1, less
   faster, from 4 s; again after every rejoin) is a failed check.
+- `task sim:fuzz:asan K=N` (`-- --seconds S`): the same seeds from a
+  `tandem-peer` built with AddressSanitizer in `build/asan`.
 - `task test` runs pairs headless (`tests/sim_test.cpp`: companion and
   companion, companion and chaos, speedrunner and loner, at four times the
   pace and with short digests) and expects no violation and no failed
@@ -299,6 +388,18 @@ no failed check: 84 of 182 message types sent, 148 of 173 feature paths
 taken; every protocol-27 message crossed but `TurretBusy` (a guest's
 claim on a turret the host's V holds: chaos rarely reaches one in time).
 
+With every message's flow (`sim::Social`, `sim::Streets`, the scene,
+vehicle combat; 40 seeds of 60 s, 2026-11-29): 165 of 182 message types
+crossed. The new rules found the host passing a guest's own `CarLend`
+back to it (fixed: never back to its sayer, as a paint) and a body's rest
+sent to a guest that joined after its NPC fell (`ids.unknown-npc`; fixed
+on main at the same time: a corpse's witnesses). The rest were the
+referee's own: a guest's word on a vehicle the host had just given to an
+heir without asking it (its world rebuilt: the two cross; a vehicle that
+was given is the receiver's at once), the host's record letting one of
+ours go ("away"), and revisions not forgotten when a player came back
+under its old id.
+
 ## Open
 
 - Regions: the simulated guest runs no NPCs (it answers no hand-over;
@@ -306,10 +407,14 @@ claim on a turret the host's V holds: chaos rarely reaches one in time).
   ways.
 - A real host recorded (`.tsession`) as the world model's training data:
   the sim's NPCs keep the game's enums and rules, not its pacing.
-- The pose stream: the simulated V sends no `PoseState`.
-- A guest's own NPCs (a boss it runs, its props' area beside its own V
-  only): the simulated guest runs none, so `BossState` and `ScriptedKill`
-  go one way, host to guest; `WeakSpotHit` is not sent (a guest's weak
-  spot shots are its `NpcStrike`'s `kStrikeWeakSpot`).
+- A guest's own NPCs (a boss it runs): the simulated guest runs none, so
+  `BossState` and `ScriptedKill` go one way, host to guest, and `NpcOwner`,
+  `NpcHandover`, `NpcHandoverDone` and `RegionHold` never cross; its world
+  vehicles do (`sim::Streets` runs where its game owns the area).
+- Never sent by a simulated game: `Refused` (a version or expansion
+  mismatch: `tandem-peer --protocol`), `NpcHit` (replaced by `NpcStrike`),
+  `Race` (a street race needs its quest's checkpoints), the compact forms'
+  plain twins (`NpcStates`, `PoseState`, `ActorPose` travel as `NpcMotion`,
+  `PoseFrame`, `ActorFrame`; `PlayerState` as `PlayerMotion`).
 - Per-player regions: a loner's world is the host's, shared only where the
   host is.

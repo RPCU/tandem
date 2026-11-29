@@ -6,6 +6,7 @@
 // view.
 
 #include "ports.hpp"
+#include "referee_expect.hpp"
 #include "slowdown.hpp"
 #include "tandem/endpoint.hpp"
 #include "tandem/trade.hpp"
@@ -793,7 +794,9 @@ TEST_CASE("a guest does not speak for the host's table; a commit is the host's t
   CHECK_FALSE(s.a.endpoint->SendTrade(proto::TradeCommit{.id = 1}));
   CHECK_FALSE(s.host.endpoint->SendTrade(proto::TradeCommit{.id = 1}));
   CHECK_FALSE(s.a.endpoint->SendTrade(proto::NpcLevel{}));
-  // Whoever a message claims to be from, the connection says who it is.
+  // Whoever a message claims to be from, the connection says who it is (a
+  // trade numbered as another's: the host's referee calls it).
+  test::ExpectReferee({"authority.not-yours"});
   s.a.endpoint->SendTrade(proto::Trade{.id = proto::MakeTradeId(s.b.endpoint->You(), 1),
                                        .from = s.b.endpoint->You(),
                                        .to = s.host.endpoint->You(),

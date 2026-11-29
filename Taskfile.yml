@@ -80,6 +80,19 @@ tasks:
     cmds:
       - build/linux/peer/tandem-peer sim-fuzz --seeds {{.K}} --quiet {{.CLI_ARGS}}
 
+  sim:fuzz:asan:
+    desc: "sim:fuzz under AddressSanitizer, its own build in build/asan (task sim:fuzz:asan K=12 -- --seconds 60)"
+    vars:
+      K: '{{.K | default "10"}}'
+    cmds:
+      - >-
+        cmake -S . -B build/asan -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
+        -DTANDEM_BUILD_PLUGIN=OFF -DTANDEM_BUILD_PEER=ON
+        "-DCMAKE_CXX_FLAGS=-fsanitize=address -fno-omit-frame-pointer"
+        -DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address
+      - cmake --build build/asan --target tandem-peer
+      - build/asan/peer/tandem-peer sim-fuzz --seeds {{.K}} --quiet {{.CLI_ARGS}}
+
   natives:check:
     desc: Check that scripts/tandem/Natives.reds matches plugin/src/natives.cpp
     cmds:

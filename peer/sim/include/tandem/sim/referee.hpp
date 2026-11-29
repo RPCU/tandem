@@ -213,6 +213,8 @@ private:
   std::set<proto::NpcId> m_given;                          // handed to us, not yet run
   std::map<proto::TrafficId, proto::PlayerId> m_carOwners; // TrafficOwnership said so
   std::set<proto::TrafficId> m_carsGiven;                  // handed to us, not yet run
+  // A shared vehicle's last owner before a hand-over, and when it moved.
+  std::map<proto::TrafficId, std::pair<proto::PlayerId, std::uint64_t>> m_carWas;
   std::map<proto::NpcId, Held> m_holds;
   std::map<proto::PlayerId, LifeOf> m_lives;
   std::map<proto::PlayerId, Since> m_time;
@@ -284,6 +286,26 @@ private:
   void CheckThrow(proto::PlayerId from, const proto::Message &message);
   std::map<std::pair<proto::PlayerId, std::uint32_t>, std::pair<proto::ThrowEndKind, std::uint64_t>>
       m_throwEnds;
+  std::set<std::pair<proto::PlayerId, std::uint32_t>> m_thrown; // throws said, by thrower
+  // A player's kept word numbered by its game (Presence, Heat, Link...): the
+  // last revision of each, by message type and subject (a player, a vehicle).
+  void CheckRevision(proto::PlayerId from, const proto::Message &message);
+  std::map<TypeAndPlayer, std::pair<std::uint32_t, std::vector<std::byte>>> m_revisions;
+  // Host: each NPC's last attack on a player (a hit, a shot at it) and its
+  // traces on a V (what a Defended, a HackTraced answers); the trade commits
+  // sent to each player (what its Applied answers).
+  std::map<std::pair<proto::NpcId, proto::PlayerId>, std::uint64_t> m_attacks, m_traces;
+  std::set<std::pair<proto::PlayerId, proto::TradeId>> m_commits;
+  // Guest: the trades we are in (asked, or asked into), our time skip
+  // requests, whether the other game's Install came.
+  std::set<proto::TradeId> m_trades;
+  std::set<std::uint32_t> m_skipsAsked;
+  bool m_installHeard{};
+  // Each player's link consent (comms.md) and when it last changed: a tag
+  // goes only to the players linked with its sender.
+  std::map<proto::PlayerId, std::pair<proto::Link, std::uint64_t>> m_links;
+  // Placed NPCs by their entity: one entity is one living NPC at a time.
+  std::map<std::uint64_t, proto::NpcId> m_placed;
 };
 
 // "PlayerState", "NpcStrike"... for a Message index.

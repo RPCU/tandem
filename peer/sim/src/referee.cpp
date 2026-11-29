@@ -3,8 +3,10 @@
 #include "tandem/remote_views.hpp"
 #include "tandem/sim/names.hpp"
 
+#include "tandem/comms.hpp"
 #include "tandem/consistency.hpp"
 #include "tandem/regions.hpp"
+#include "tandem/trade.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -491,6 +493,7 @@ void Referee::Forget(p::PlayerId player) {
   m_epochs.erase(player);
   m_epochOwed.erase(player);
   std::erase_if(m_seqs, [&](const auto &entry) { return entry.first.second == player; });
+  std::erase_if(m_revisions, [&](const auto &entry) { return entry.first.second == player; });
   std::erase_if(m_rates, [&](const auto &entry) { return entry.first.second == player; });
   std::erase_if(m_revives, [&](const auto &entry) {
     return entry.first.first == player || entry.first.second == player;
@@ -589,6 +592,29 @@ void Referee::Sent(p::PlayerId to, const p::Message &message, std::uint64_t nowU
                         busy->holder));
     }
   }
+  if (m_host) {
+    // What a guest's game may answer: an NPC's attack on its V (blocked or
+    // parried), its trace (run to its end), a trade's commit (applied).
+    if (const auto *hit = std::get_if<p::PlayerHit>(&message); hit && hit->npc != 0)
+      m_attacks[{hit->npc, hit->player}] = nowUs;
+    else if (const auto *shot = std::get_if<p::NpcShotAt>(&message))
+      m_attacks[{shot->npc, shot->player}] = nowUs;
+    else if (const auto *hack = std::get_if<p::PlayerHack>(&message);
+             hack && (hack->flags & p::kPlayerHackReveal))
+      m_traces[{hack->npc, hack->player}] = nowUs;
+    else if (const auto *commit = std::get_if<p::TradeCommit>(&message))
+      m_commits.insert({to, commit->id});
+  } else {
+    // Our trades and time skips: the host's word on them answers ours.
+    if (const auto *trade = std::get_if<p::Trade>(&message))
+      m_trades.insert(trade->id);
+    else if (const auto *offer = std::get_if<p::TradeOffer>(&message))
+      m_trades.insert(offer->id);
+    else if (const auto *skip = std::get_if<p::TimeSkip>(&message))
+      m_skipsAsked.insert(skip->request);
+    else if (const auto *link = std::get_if<p::Link>(&message))
+      m_links[m_self] = {*link, nowUs};
+  }
   if (!m_host) {
     // Our claims on turrets: the host may refuse them. Unrefused, a held
     // one is ours while we keep saying it.
@@ -642,6 +668,12 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
     return;
   const auto bytes = p::Encode(message);
   const char *name = p::NameOf(message);
+  // What a game has installed: said once by each side after the Welcome.
+  if (std::holds_alternative<p::Install>(message)) {
+    if (m_installHeard && !m_host)
+      Add("oneshot.install-twice", "the host said what it has installed twice");
+    m_installHeard = true;
+  }
 
   if (m_host) {
     if (HostOnly(message) ||
@@ -684,7 +716,13 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
     if (const auto car = TrafficOwnedBy(message); car) {
       const bool spawn = std::holds_alternative<p::TrafficSpawn>(message);
       const auto owner = spawn ? p::TrafficOwner(*car) : CarOwnerOf(*car);
-      if (owner != from)
+      // (Its old owner's word may cross the host's hand-over of it: a guest
+      // whose world was rebuilt says its vehicles went as the host gives
+      // them to an heir; the host drops those.)
+      const auto was = m_carWas.find(*car);
+      const bool crossed = was != m_carWas.end() && was->second.first == from &&
+                           m_nowUs - was->second.second < 3'000'000;
+      if (owner != from && !crossed)
         Add("authority.not-owner", std::format("player {} sent {} about vehicle {:#x}, which "
                                                "player {} runs",
                                                from, name, *car, owner));
@@ -730,6 +768,7 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
     CheckValues(stamped, hostUs);
     CheckRate(from, stamped, bytes.size());
     CheckSequence(from, stamped);
+    CheckRevision(from, stamped);
     CheckOneShot(from, stamped, bytes);
     CheckThrow(from, stamped);
     FromGuest(from, stamped);
@@ -780,7 +819,10 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
                                            name, *car, CarOwnerOf(*car)));
   // (A spawn of ours sent back is a repeat the endpoint ignores.)
   if (const auto car = TrafficOwnedBy(message);
-      car && CarOwnerOf(*car) == m_self && !std::holds_alternative<p::TrafficSpawn>(message))
+      car && CarOwnerOf(*car) == m_self && !std::holds_alternative<p::TrafficSpawn>(message) &&
+      // (The host's record letting go of one of ours, "away": as an NPC's.)
+      !(std::holds_alternative<p::TrafficGone>(message) &&
+        std::get<p::TrafficGone>(message).reason == p::kTrafficAway))
     Add("authority.not-owner",
         std::format("the host sent {} about vehicle {:#x}, which our game runs", name, *car));
   if (const auto *handover = std::get_if<p::TrafficHandover>(&message);
@@ -805,6 +847,7 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
   CheckValues(message, hostUs);
   CheckRate(from, message, bytes.size());
   CheckSequence(from, message);
+  CheckRevision(from, message);
   CheckOneShot(from, message, bytes);
   CheckThrow(from, message);
   FromHost(message, ours);
@@ -1049,6 +1092,44 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
         } else if constexpr (std::is_same_v<M, p::Noise>) {
           finite = std::isfinite(m.radius);
           inRange = !finite || (m.radius >= 0.f && m.stim < 65);
+        } else if constexpr (std::is_same_v<M, p::PlayerLevel>) {
+          inRange = m.level >= 1 && m.level <= p::kMaxLevel;
+        } else if constexpr (std::is_same_v<M, p::SessionLevel>) {
+          inRange = m.level >= 1 && m.level <= p::kMaxLevel && m.players >= 1;
+        } else if constexpr (std::is_same_v<M, p::NpcLevel>) {
+          finite = std::isfinite(m.level);
+          inRange = !finite || (m.level >= 1.f && m.level <= p::kMaxLevel);
+        } else if constexpr (std::is_same_v<M, p::NpcScale>) {
+          inRange = m.players >= 1;
+        } else if constexpr (std::is_same_v<M, p::Rules>) {
+          inRange = (m.flags & ~p::kRuleFlags) == 0 && m.enemyHealth <= p::kMaxEnemyHealth &&
+                    m.levelGap <= p::kMaxLevelGap;
+        } else if constexpr (std::is_same_v<M, p::Presence>) {
+          inRange = (m.flags & ~(p::kPresenceMenu | p::kPresencePhoto | p::kPresenceCombat)) == 0;
+        } else if constexpr (std::is_same_v<M, p::StatusVisuals>) {
+          // The whole set, sorted, each record once, bounded (StatusSet).
+          inRange = m.records.size() <= p::kMaxStatusVisuals &&
+                    std::ranges::adjacent_find(m.records, std::greater_equal{}) == m.records.end();
+        } else if constexpr (std::is_same_v<M, p::Link>) {
+          inRange = m.mode <= p::LinkMode::Everyone && m.players.size() <= p::kMaxLinkPlayers;
+        } else if constexpr (std::is_same_v<M, p::Mark>) {
+          finite = Finite(m.position);
+          inRange = m.kind <= p::MarkKind::Target && m.target.kind <= p::TargetKind::Player;
+        } else if constexpr (std::is_same_v<M, p::Tag>) {
+          inRange = m.targets.size() <= p::kMaxTagTargets;
+        } else if constexpr (std::is_same_v<M, p::TimeSkipVote> ||
+                             std::is_same_v<M, p::TimeSkipResult>) {
+          inRange = m.why <= p::kSkipWhyMax;
+        } else if constexpr (std::is_same_v<M, p::Trade>) {
+          inRange = m.verb <= p::TradeVerb::Applied && m.reason <= p::TradeReason::Off;
+        } else if constexpr (std::is_same_v<M, p::TradeOffer>) {
+          // What the host passes on: within the limits, every stack there.
+          inRange = trade::Valid(m);
+        } else if constexpr (std::is_same_v<M, p::Install>) {
+          inRange = m.build.size() <= p::kMaxInstallText && m.game.size() <= p::kMaxInstallText;
+        } else if constexpr (std::is_same_v<M, p::Throw>) {
+          finite = Finite(m.origin) && Finite(m.velocity);
+          inRange = m.kind <= p::ThrowKind::Smart;
         } else if constexpr (std::is_same_v<M, p::Race>) {
           finite = Finite(m.at) && std::isfinite(m.heading) && std::isfinite(m.metres) &&
                    std::ranges::all_of(m.points, [](const p::Vec3 &v) { return Finite(v); });
@@ -1179,6 +1260,10 @@ void Referee::CheckSequence(p::PlayerId from, const p::Message &message) {
     seq = {cue->player, cue->seq};
   else if (const auto *cars = std::get_if<p::TrafficStates>(&message))
     seq = {from, cars->seq};
+  else if (const auto *fire = std::get_if<p::MountedFire>(&message))
+    seq = {fire->player, fire->seq};
+  else if (const auto *aim = std::get_if<p::GunnerAim>(&message))
+    seq = {aim->player, aim->seq};
   // Each owner numbers its NPCs' states (a host its own and those it relays).
   else if (const auto *motion = std::get_if<p::NpcMotion>(&message))
     seq = {from, motion->seq};
@@ -1235,6 +1320,53 @@ void Referee::CheckThrow(p::PlayerId from, const p::Message &message) {
                   static_cast<int>(end->how), static_cast<int>(before)));
 }
 
+// A player's kept word is numbered by its game (its endpoint counts each
+// change): an older one never follows a newer on its reliable channel, and
+// one number is one word (a resync repeats it as it was). A game that starts
+// again counts from 1; 0 is the host's own "none" for a player who left.
+void Referee::CheckRevision(p::PlayerId from, const p::Message &message) {
+  std::optional<std::pair<p::PlayerId, std::uint32_t>> numbered;
+  std::visit(
+      [&](const auto &m) {
+        using M = std::decay_t<decltype(m)>;
+        if constexpr (std::is_same_v<M, p::Presence> || std::is_same_v<M, p::Heat> ||
+                      std::is_same_v<M, p::Link> || std::is_same_v<M, p::Waypoint> ||
+                      std::is_same_v<M, p::StatusVisuals> || std::is_same_v<M, p::Stealth> ||
+                      std::is_same_v<M, p::VehicleCombat>)
+          numbered = {m.player != p::kNoPlayer ? m.player : from, m.revision};
+        else if constexpr (std::is_same_v<M, p::VehicleDamage> || std::is_same_v<M, p::Gunner>) {
+          // A player's car is its player's to number (a shared vehicle's
+          // owner changes with its area, and counts on its own).
+          if (!p::IsStreetCar(m.vehicle))
+            numbered = {m.vehicle, m.revision};
+        }
+      },
+      message);
+  if (!numbered || numbered->second == 0)
+    return;
+  const auto [subject, revision] = *numbered;
+  auto bytes = p::Encode(message);
+  const auto [it, fresh] = m_revisions.try_emplace({message.index(), subject}, revision, bytes);
+  if (fresh)
+    return;
+  auto &[last, said] = it->second;
+  if (revision == last && said != bytes && revision != 1)
+    Add("revision.reused",
+        std::format("{} {} of {} {} says another thing than before", p::NameOf(message), revision,
+                    std::holds_alternative<p::VehicleDamage>(message) ||
+                            std::holds_alternative<p::Gunner>(message)
+                        ? "vehicle"
+                        : "player",
+                    subject));
+  else if (revision != last && NotNewer(revision, last) && revision != 1)
+    Add("revision.backwards", std::format("{} of {} went from revision {} back to {}",
+                                          p::NameOf(message), subject, last, revision));
+  if (!NotNewer(revision, last) || revision == 1) {
+    last = revision;
+    said = std::move(bytes);
+  }
+}
+
 void Referee::FromGuest(p::PlayerId from, const p::Message &message) {
   const auto &limits = m_options.limits;
   const char *name = p::NameOf(message);
@@ -1250,6 +1382,51 @@ void Referee::FromGuest(p::PlayerId from, const p::Message &message) {
 
   if (const auto *hit = std::get_if<p::NpcHit>(&message)) {
     NeedNpc(hit->npc, name);
+  } else if (const auto *damage = std::get_if<p::VehicleDamage>(&message);
+             damage && !p::IsStreetCar(damage->vehicle)) {
+    // A player's car is its player's game's (vehicle-combat.md): its damage too.
+    if (damage->vehicle != from)
+      Add("authority.not-owner",
+          std::format("player {} said how player {}'s car is damaged: its owner's game says that",
+                      from, damage->vehicle));
+  } else if (const auto *crime = std::get_if<p::Crime>(&message)) {
+    // An area owner's word on another's V: a game never blames its own.
+    if (crime->player == from)
+      Add("authority.own-state-back",
+          std::format("player {} reported its own V's crime: its game scores those itself", from));
+    NeedPlayer(crime->player, name);
+  } else if (const auto *defended = std::get_if<p::Defended>(&message)) {
+    // A block or a parry answers an attack of that NPC on that V.
+    NeedNpc(defended->npc, name);
+    const auto it = m_attacks.find({defended->npc, from});
+    if (it == m_attacks.end() || m_nowUs - it->second > 5'000'000)
+      Add("reply.unasked", std::format("player {} defended against npc {}, which never attacked "
+                                       "its V",
+                                       from, defended->npc));
+  } else if (const auto *traced = std::get_if<p::HackTraced>(&message)) {
+    // A trace runs to its end on the V it was uploaded to.
+    NeedNpc(traced->npc, name);
+    const auto it = m_traces.find({traced->npc, from});
+    if (it == m_traces.end() || m_nowUs - it->second > 60'000'000)
+      Add("reply.unasked",
+          std::format("player {} says npc {}'s trace ran on its V, and it never traced it", from,
+                      traced->npc));
+  } else if (const auto *vendor = std::get_if<p::NpcVendor>(&message);
+             vendor && (vendor->flags & p::kVendorDead)) {
+    Add("authority.host-only",
+        std::format("player {} said a vendor died: the host derives that from its NPC's end",
+                    from));
+  } else if (const auto *trade = std::get_if<p::Trade>(&message)) {
+    // A player numbers its own trades; it applies what the host committed to it.
+    if (trade->verb == p::TradeVerb::Request && p::TradeAsker(trade->id) != from)
+      Add("authority.not-yours",
+          std::format("player {} asked for trade {:#x}, which is player {}'s to number", from,
+                      trade->id, p::TradeAsker(trade->id)));
+    if (trade->verb == p::TradeVerb::Applied && !m_commits.contains({from, trade->id}))
+      Add("reply.unasked",
+          std::format("player {} applied trade {:#x}, which we never committed to it", from,
+                      trade->id));
+    NeedPlayer(trade->to, name);
   } else if (const auto *state = std::get_if<p::StoryState>(&message);
              state && (state->flags & (p::kStoryMoment | p::kStoryWatch))) {
     // The story's moments are the host's V's (story.md, "Spectating").
@@ -1411,6 +1588,126 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
               Add("oneshot.breach-twice",
                   std::format("network {:x} breached by player {} and by player {}", m.entity,
                               first->second, m.player));
+          }
+        } else if constexpr (std::is_same_v<M, p::Trade> || std::is_same_v<M, p::TradeOffer>) {
+          // A trade we are in: one we asked, or one we are asked into now.
+          const auto *trade = std::get_if<p::Trade>(&message);
+          if (trade && trade->verb == p::TradeVerb::Request) {
+            forUs(trade->to);
+            notOurs(trade->from);
+            m_trades.insert(m.id);
+          } else if (!m_trades.contains(m.id) && !(trade && trade->verb == p::TradeVerb::Close)) {
+            // (A close may answer a request of the other's that never
+            // reached us: lost, or sent as we joined.)
+            Add("ids.unknown-trade",
+                std::format("the host sent {} of trade {:#x}, which we are not in", name, m.id));
+          }
+        } else if constexpr (std::is_same_v<M, p::TradeCommit>) {
+          // To each party, naming both offers: one of them ours.
+          if (m.first.player != m_self && m.second.player != m_self)
+            Add("authority.misdelivered",
+                std::format("the commit of trade {:#x} between players {} and {} came to us", m.id,
+                            m.first.player, m.second.player));
+          else if (!m_trades.contains(m.id))
+            Add("ids.unknown-trade",
+                std::format("the host committed trade {:#x}, which we are not in", m.id));
+        } else if constexpr (std::is_same_v<M, p::TimeSkip>) {
+          // Another player's request, passed on for our answer.
+          notOurs(m.from);
+        } else if constexpr (std::is_same_v<M, p::TimeSkipVote>) {
+          // An answer to our request, ours only.
+          forUs(m.asker);
+          NeedPlayer(m.from, name);
+          if (m.asker == m_self && !m_skipsAsked.contains(m.request))
+            Add("reply.unasked",
+                std::format("player {} answered our time skip {}, which we never asked", m.from,
+                            m.request));
+        } else if constexpr (std::is_same_v<M, p::TimeSkipResult>) {
+          NeedPlayer(m.asker, name);
+          NeedPlayer(m.by, name);
+          if (m.asker == m_self && !m_skipsAsked.contains(m.request))
+            Add("reply.unasked",
+                std::format("the host ended our time skip {}, which we never asked", m.request));
+        } else if constexpr (std::is_same_v<M, p::Link>) {
+          notOurs(m.player);
+          m_links[m.player] = {m, m_nowUs};
+        } else if constexpr (std::is_same_v<M, p::Tag>) {
+          // Outlined only for the players linked with its sender: both
+          // consent (comms.md), as each last said (a change in flight aside).
+          notOurs(m.from);
+          const auto theirs = m_links.find(m.from);
+          const auto ours = m_links.find(m_self);
+          const bool settled =
+              (theirs == m_links.end() || m_nowUs - theirs->second.second > 2'000'000) &&
+              (ours == m_links.end() || m_nowUs - ours->second.second > 2'000'000);
+          const bool linked =
+              comms::Consents(theirs == m_links.end() ? nullptr : &theirs->second.first, m_self) &&
+              comms::Consents(ours == m_links.end() ? nullptr : &ours->second.first, m.from);
+          if (settled && !linked)
+            Add("authority.not-linked",
+                std::format("player {}'s tag came to us, and we are not linked", m.from));
+        } else if constexpr (std::is_same_v<M, p::Mark> || std::is_same_v<M, p::Waypoint> ||
+                             std::is_same_v<M, p::Presence> || std::is_same_v<M, p::Heat> ||
+                             std::is_same_v<M, p::StatusVisuals> || std::is_same_v<M, p::CarLend> ||
+                             std::is_same_v<M, p::Cue>) {
+          // Another player's word, passed on; never ours back.
+          if constexpr (std::is_same_v<M, p::Mark>)
+            notOurs(m.from);
+          else if constexpr (std::is_same_v<M, p::Heat>) {
+            // "No longer wanted" is said to everyone when a player comes back
+            // (as its pause and its time effect), ours too.
+            if (m.stage != 0 || m.player != m_self)
+              notOurs(m.player);
+          } else
+            notOurs(m.player);
+        } else if constexpr (std::is_same_v<M, p::VehicleDamage>) {
+          // Our own car's damage is our game's word.
+          if (!p::IsStreetCar(m.vehicle) && m.vehicle == m_self)
+            Add("authority.own-state-back",
+                "the host sent us our own car's damage: our game is its owner");
+          else if (!p::IsStreetCar(m.vehicle))
+            NeedPlayer(m.vehicle, name);
+        } else if constexpr (std::is_same_v<M, p::VehicleHit>) {
+          // A hit on a player's car goes to that car's owner only.
+          if (!p::IsStreetCar(m.vehicle))
+            forUs(m.vehicle);
+          NeedPlayer(m.player, name);
+        } else if constexpr (std::is_same_v<M, p::VehicleBump>) {
+          forUs(m.other);
+          notOurs(m.player);
+        } else if constexpr (std::is_same_v<M, p::VehicleExit> ||
+                             std::is_same_v<M, p::VehicleCombat> ||
+                             std::is_same_v<M, p::MountedFire> || std::is_same_v<M, p::GunnerAim>) {
+          // Another V's word in a vehicle, passed on; never ours back.
+          if constexpr (std::is_same_v<M, p::VehicleCombat>) {
+            if (m.mode != p::SeatCombat::None || m.player != m_self)
+              notOurs(m.player);
+          } else {
+            notOurs(m.player);
+          }
+        } else if constexpr (std::is_same_v<M, p::Gunner>) {
+          NeedPlayer(m.gunner, name);
+        } else if constexpr (std::is_same_v<M, p::Chase>) {
+          NeedPlayer(m.target, name);
+        } else if constexpr (std::is_same_v<M, p::Substitutes>) {
+          // What another's game shows for our records: ours only.
+          forUs(m.owner);
+          NeedPlayer(m.seer, name);
+        } else if constexpr (std::is_same_v<M, p::NpcReaction>) {
+          // A reaction of an NPC we were told of, while it is shown to us.
+          NeedNpc(m.npc, name);
+          NeedShown(m.npc, name);
+          NeedPlayer(m.by, name);
+        } else if constexpr (std::is_same_v<M, p::NpcLevel> || std::is_same_v<M, p::NpcScale> ||
+                             std::is_same_v<M, p::NpcPlaced>) {
+          NeedNpc(m.npc, name);
+        } else if constexpr (std::is_same_v<M, p::NpcVendor>) {
+          // A live vendor names its NPC; a death of one, its entity alone.
+          if (m.flags & p::kVendorDead) {
+            if (m.npc != 0)
+              Add("value.range", std::format("a vendor's death names npc {}", m.npc));
+          } else {
+            NeedNpc(m.npc, name);
           }
         } else if constexpr (std::is_same_v<M, p::NpcDeath>) {
           // The ledger: one death per placed NPC, the host's order for it
@@ -1923,6 +2220,9 @@ void Referee::Note(const p::Message &message, bool sent) {
                             [&](const auto &entry) { return entry.first.second == player; });
               m_seats.erase(player);
               m_epochOwed.erase(player);
+              // A game that comes back counts its words from 1 again.
+              std::erase_if(m_revisions,
+                            [&](const auto &entry) { return entry.first.second == player; });
             }
           for (const auto player : next)
             m_leftUs.erase(player);
@@ -1942,11 +2242,20 @@ void Referee::Note(const p::Message &message, bool sent) {
           if (!sent && m.to == m_self)
             m_given.insert(m.npc);
         } else if constexpr (std::is_same_v<M, p::TrafficOwnership>) {
+          // A move its old owner never gave (no state of its: inherited)
+          // may cross that owner's word.
+          if (CarOwnerOf(m.id) != m.owner)
+            m_carWas[m.id] = {CarOwnerOf(m.id), m_nowUs};
           m_carOwners[m.id] = m.owner;
         } else if constexpr (std::is_same_v<M, p::TrafficHandoverState>) {
           // As for an NPC: the giver's state makes the receiver its owner.
-          if (m.to != p::kNoPlayer)
+          if (m.to != p::kNoPlayer) {
+            // Inherited (its owner's world was rebuilt, nobody asked it): its
+            // old owner may still speak for it until it hears.
+            if ((m.handover & p::kHandoverInherited) && CarOwnerOf(m.id) != m.to)
+              m_carWas[m.id] = {CarOwnerOf(m.id), m_nowUs};
             m_carOwners[m.id] = m.to;
+          }
           if (!sent && m.to == m_self)
             m_carsGiven.insert(m.id);
         } else if constexpr (std::is_same_v<M, p::TrafficHandoverDone>) {
@@ -2050,6 +2359,25 @@ void Referee::Note(const p::Message &message, bool sent) {
         } else if constexpr (std::is_same_v<M, p::Regroup>) {
           if (sent && m.from == m_self)
             m_offers = std::max(m_offers, m.offer);
+        } else if constexpr (std::is_same_v<M, p::NpcPlaced>) {
+          // One entity of the world is one person: never two living NPCs.
+          const auto [it, fresh] = m_placed.try_emplace(m.entity, m.npc);
+          if (!fresh && it->second != m.npc) {
+            const auto other = m_npcs.find(it->second);
+            if (other != m_npcs.end() && other->second.live)
+              Add("ids.reused", std::format("placed entity {:#x} is npc {} and npc {} at once",
+                                            m.entity, it->second, m.npc));
+            it->second = m.npc;
+          }
+        } else if constexpr (std::is_same_v<M, p::Throw>) {
+          m_thrown.insert({m.player != p::kNoPlayer ? m.player : m_self, m.id});
+        } else if constexpr (std::is_same_v<M, p::ThrowEnd> || std::is_same_v<M, p::ThrowPath>) {
+          // (A late joiner may hear the end of a throw made before it came.)
+          const auto thrower = m.player != p::kNoPlayer ? m.player : m_self;
+          if (!sent && !m_thrown.contains({thrower, m.id}))
+            Hint("ids.unknown-throw",
+                 std::format("{} of player {}'s throw {}, which was never thrown",
+                             p::NameOf(message), thrower, m.id));
         }
       },
       message);
