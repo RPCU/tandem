@@ -71,8 +71,11 @@ public class TandemVRecord {
       this.m_loadedRead = true;
       this.Snapshot(2);
     }
+    // A test game never saves (Save counts it written): its own lock, there
+    // until it ends, blocks nothing (the trip home waited 120 s for it,
+    // 2026-11-29).
     let blocked = false;
-    if TandemWorldOverlay.HomeStep() == 5 {
+    if TandemWorldOverlay.HomeStep() == 5 && TandemWorldOverlay.SavesOn() {
       let locks: array<gameSaveLock>;
       blocked = GameInstance.IsSavingLocked(this.m_game, locks);
     }

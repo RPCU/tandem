@@ -320,8 +320,11 @@ and `VRecord.reds`:
 3. **Out** (leave, the host's goodbye, the host lost for 5 s, the pause
    menu's Exit, a checkpoint): the record written, the session ended, then
    `LoadLastCheckpoint` (no save between: the newest is the join's).
-   Exiting the game writes the record and exits: step 4 runs at its next
-   load.
+   The join ends with it: no retry every 5 s (each failed try held our own
+   story and the save behind it); solo until a session is chosen again (the
+   co-op menu, or tandem.ini's join at the next start; a test reset takes
+   tandem.ini's role back). Exiting the game writes the record and exits:
+   step 4 runs at its next load.
 4. **Home**: once the loaded world plays (2 s), if the loaded V is the
    record's baseline (`vrecord::Matches`), its gains are given the game's
    own way, in order: XP per proficiency (`AddExperience`: level, street
@@ -330,7 +333,8 @@ and `VRecord.reds`:
    money and items (`TransactionSystem.GiveItem`/`RemoveItem` by the
    items' own record and seed), the ledger as the session left it; the
    record is marked applied, then one quick save with the game's "game
-   saved" (a test game, `saves = off`, counts it written). Known limits:
+   saved" (a test game, `saves = off`, counts it written, its own save lock
+   blocking nothing). Known limits:
    `story.md`, "What is not overlaid, and why".
 5. **A crash** (either game, any moment): the disk has the join's save
    and the last record (at most 5 s old). The next load of that V runs
