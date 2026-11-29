@@ -933,7 +933,7 @@ public final func TandemHeldDrawn(id: Int32, selected: Int32) -> Bool {
   if !this.m_tandemHolds || this.m_tandemHeld.id != id || (selected >= 0 && this.m_selectedIndex != selected) {
     return false;
   }
-  if !IsDefined(this.m_root) || !this.m_root.IsVisible() {
+  if !this.TandemRootVisible() {
     return false;
   }
   for controller in this.m_hubControllers {
@@ -984,13 +984,24 @@ public final func TandemMarks(hub: Int32, indexes: array<Int32>, labels: array<S
   for controller in this.m_hubControllers {
     if IsDefined(controller) && controller.GetId() == hub {
       let why = controller.TandemShown();
-      if why == 0 && (!IsDefined(this.m_root) || !this.m_root.IsVisible()) {
+      if why == 0 && !this.TandemRootVisible() {
         why = 4;
       }
       return why;
     }
   }
   return 1;
+}
+
+// Whether this widget's root is on screen: the root the controller draws in
+// (GetRootWidget), shown and not faded out. Not m_root: that is the root cast
+// to inkCanvas, null when the root is another panel; it read "hidden" while
+// the hub and its marks were on screen (dialogue-marks-host, phone-holocall
+// choices, 2026-11-28).
+@addMethod(dialogWidgetGameController)
+public final func TandemRootVisible() -> Bool {
+  let root = this.GetRootWidget();
+  return IsDefined(root) && root.IsVisible() && root.GetOpacity() > 0.0;
 }
 
 @addMethod(DialogHubLogicController)
