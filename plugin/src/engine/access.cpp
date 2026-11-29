@@ -68,6 +68,7 @@ constexpr std::string_view kOrder[] = {
     feature::kCrowdSpawners,
     feature::kRagdoll,
     feature::kActivityMarks,
+    feature::kPoseData,
     feature::kSceneTest,
 };
 

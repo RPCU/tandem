@@ -398,8 +398,11 @@ void CheckDisposeGate() {
   ok = Matches("dispose gate", "the scene request's phase test", request + kScenePhaseAt,
                kScenePhase) &&
        ok;
+  // The entity's fields the gate and the stub path read (+0x48, +0x68,
+  // +0xB8, +0x156): entEntity as measured on 2.50.
+  ok = ClassSizeIs(f, "entEntity", 0x160) && ok;
   if (!ok) {
-    FeatureOff(f, "the entity scene's request differs from 2.50");
+    FeatureOff(f, "the entity scene's request or entEntity differ from 2.50");
     return;
   }
   g_gateOn.store(true, std::memory_order_relaxed);
@@ -430,6 +433,7 @@ int RemoveIfStubbed(void *entity) {
       g_removeEntity = entry + 5 + static_cast<std::uintptr_t>(static_cast<std::intptr_t>(rel));
     }
     bool ok = g_removeEntity != 0;
+    ok = ok && ClassSizeIs(f, "entEntity", 0x160); // its id at +0x48
     ok = ok && Matches("dispose gate", "RemoveEntity's start", g_removeEntity, kRemoveStart);
     ok = ok && Matches("dispose gate", "FindStub's start", base + kFindStubOffset, kFindStart);
     const auto slot = ok ? Slot(population, kRemoveEntitySlot) : 0;

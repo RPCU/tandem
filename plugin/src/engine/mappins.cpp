@@ -90,8 +90,12 @@ bool CheckActivityMarks() {
   // Without the tracker a pin the player tracked would stay untracked after
   // the session: no pin is set at all then.
   g_track = Find<TrackFn>(f, "MappinSystem_TrackMappin", kTrack);
-  ok = g_setPhase != nullptr && g_track != nullptr && PoiClass() != nullptr &&
-       SystemClass() != nullptr && ok;
+  // (A missing point-of-interest class is said by ClassSizeIs.)
+  if (!SystemClass()) {
+    FeatureOff(f, "class gamemappinsMappinSystem not found");
+    ok = false;
+  }
+  ok = g_setPhase != nullptr && g_track != nullptr && PoiClass() != nullptr && ok;
   if (ok)
     FeatureOn(f);
   return ok;
