@@ -1178,8 +1178,9 @@ void Referee::CheckThrow(p::PlayerId from, const p::Message &message) {
   const auto *end = std::get_if<p::ThrowEnd>(&message);
   if (!end)
     return;
+  // (A clock fed out of order, as the tests do, keeps them.)
   std::erase_if(m_throwEnds, [&](const auto &entry) {
-    return m_nowUs - entry.second.second > 60 * 1'000'000ull;
+    return entry.second.second + 60 * 1'000'000ull < m_nowUs;
   });
   const auto thrower = end->player != p::kNoPlayer ? end->player : from;
   const auto [it, fresh] = m_throwEnds.try_emplace({thrower, end->id}, end->how, m_nowUs);
