@@ -27,7 +27,7 @@ expect 'crowd spawners: off \([0-9]+ managers, parked cars\)' 5
 await_report 15 'overlap: street: area another game.s, [0-9]+ crowd vehicle\(s\) of our own held back' overlap
 # Its managers keep running (their cleanup with them), their spawns held
 # (vehicles.md §13.192).
-expect 'crowd spawners: wanted off \(held by us\), ([0-9]+) of \1 managers running, their spawns held \([0-9]+ held so far\), parked off' 10
+expect 'crowd spawners: wanted off \(held by us\), [0-9]+ managers, 0 switched off, their spawns held \([0-9]+ held so far\), parked off' 10
 note "$(since | grep -E 'overlap: ' | tail -2)"
 cmd street count
 shot regions-overlap-deep

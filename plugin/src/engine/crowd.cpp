@@ -425,16 +425,16 @@ std::string CrowdSpawnersReport() {
   auto *crowd = Crowd(&why);
   if (!crowd)
     return "crowd spawners: no crowd (" + why + ")" + agents;
-  int running = 0;
+  int stopped = 0; // switched off (a quest's crowd node; never by us)
   for (std::uint32_t i = 0; i < Managers(crowd); ++i)
-    if (const auto *manager = Manager(crowd, i); manager && manager[kManagerOn] != 0)
-      ++running;
+    if (const auto *manager = Manager(crowd, i); manager && manager[kManagerOn] == 0)
+      ++stopped;
   const auto *parked = *reinterpret_cast<std::uint8_t *const *>(crowd + kParked);
-  return std::format("crowd spawners: {}{}, {} of {} managers running, their spawns {} ({} held "
-                     "so far), parked {}, quests holding the crowd off {}, parked turned on "
+  return std::format("crowd spawners: {}{}, {} managers, {} switched off, their spawns {} ({} "
+                     "held so far), parked {}, quests holding the crowd off {}, parked turned on "
                      "again {}",
                      g_wantOff.load() ? "wanted off" : "ours", g_turnedOff ? " (held by us)" : "",
-                     running, Managers(crowd), g_spawnHeld.load() ? "held" : "free",
+                     Managers(crowd), stopped, g_spawnHeld.load() ? "held" : "free",
                      g_spawnsHeld.load(), parked && parked[kParkedOn] ? "on" : "off",
                      *reinterpret_cast<const std::uint32_t *>(crowd + kDisabledCount), g_kept) +
          agents;
