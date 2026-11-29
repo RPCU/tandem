@@ -21,7 +21,7 @@ protected final func OnEnter(stateContext: ref<StateContext>, scriptInterface: r
       // gamedataFxAction: Shoot 16, SilencedShoot 17
       TandemNative.SendShot(left, weapon.IsSilenced() ? 17 : 16);
       if left {
-        TandemNative.LogDebug(s"weapons: our left hand's shot (\(TDBID.ToStringDEBUG(ItemID.GetTDBID(weapon.GetItemID()))))");
+        TandemNative.LogDebug(s"weapons: our left hand's shot (\(TandemNames.Of(ItemID.GetTDBID(weapon.GetItemID()))))");
       }
       // A smart weapon's round homes on its lock on the others' games too
       // (Throws.reds); in a session only.

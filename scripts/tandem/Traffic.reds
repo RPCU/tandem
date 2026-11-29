@@ -560,7 +560,7 @@ public class TandemTraffic {
     if IsDefined(placed) && !GameInstance.GetDynamicEntitySystem().IsManaged(event.entity) {
       car.body = event.entity;
       car.own = true;
-      TandemNative.Log(s"street: vehicle \(car.id) is our own placed \(TDBID.ToStringDEBUG(car.record))");
+      TandemNative.Log(s"street: vehicle \(car.id) is our own placed \(TandemNames.Of(car.record))");
     } else {
       car.body = this.Reuse(car.record, car.appearance, at, turn);
       // Not into a car of our own that stands there (the same parked car or
@@ -570,7 +570,7 @@ public class TandemTraffic {
       if !EntityID.IsDefined(car.body) && !this.OwnNear(at) && this.MaySpawn() {
         car.body = TandemTraffic.SpawnProxy(car.record, car.appearance, at, turn);
       }
-      TandemNative.Log(s"street: vehicle \(car.id) \(TDBID.ToStringDEBUG(car.record)) of player \(TandemStreet.RunBy(car.id)) (flags \(car.flags)) spawning at (\(event.x), \(event.y), \(event.z))");
+      TandemNative.Log(s"street: vehicle \(car.id) \(TandemNames.Of(car.record)) of player \(TandemStreet.RunBy(car.id)) (flags \(car.flags)) spawning at (\(event.x), \(event.y), \(event.z))");
     }
     ArrayPush(this.m_cars, car);
   }
@@ -764,7 +764,7 @@ public class TandemTraffic {
     }
     GameInstance.GetStatPoolsSystem(this.m_game).RequestSettingStatPoolValue(Cast<StatsObjectID>(best.GetEntityID()), gamedataStatPoolType.Health, 0.0, null);
     let at = best.GetWorldPosition();
-    TandemNative.Log(s"street blow: car \(bestId) \(TDBID.ToStringDEBUG(best.GetRecordID())) at \(at.X) \(at.Y) \(at.Z), \(bestDistance) m off: no health left");
+    TandemNative.Log(s"street blow: car \(bestId) \(TandemNames.Of(best.GetRecordID())) at \(at.X) \(at.Y) \(at.Z), \(bestDistance) m off: no health left");
   }
 
   // (test, street list) how many seats of this body hold an NPC or a V.
@@ -813,7 +813,7 @@ public class TandemTraffic {
           hijack.driverAllowedToGetAggressive = VehicleComponent.IsDriverSlot(slot);
           npc.QueueEvent(hijack);
           evicted += 1;
-          TandemNative.Log(s"street: \(TDBID.ToStringDEBUG(npc.GetRecordID())) put out of \(NameToString(slot))");
+          TandemNative.Log(s"street: \(TandemNames.Of(npc.GetRecordID())) put out of \(NameToString(slot))");
         }
       }
     }
@@ -1669,9 +1669,9 @@ public class TandemTraffic {
         // Who sits in it, as this game shows it (proof-seated: the same
         // count on both games), read seat by seat as Evict reads them.
         let seated = this.Seated(body);
-        TandemNative.Log(s"street list: \(car.id) \(car.mine ? "ours" : "proxy") \(TDBID.ToStringDEBUG(car.record)) \(NameToString(body.GetCurrentAppearanceName())) at \(at.X) \(at.Y) \(at.Z) yaw \(body.GetWorldYaw()) flags \(car.flags) off \(off) v \(velocity.X) \(velocity.Y) lamps \((!this.m_lampsOff && TandemTraffic.HeadlightsOn(body)) ? 1 : 0) wreck \(body.IsDestroyed() ? 1 : 0) seats \(seated)");
+        TandemNative.Log(s"street list: \(car.id) \(car.mine ? "ours" : "proxy") \(TandemNames.Of(car.record)) \(NameToString(body.GetCurrentAppearanceName())) at \(at.X) \(at.Y) \(at.Z) yaw \(body.GetWorldYaw()) flags \(car.flags) off \(off) v \(velocity.X) \(velocity.Y) lamps \((!this.m_lampsOff && TandemTraffic.HeadlightsOn(body)) ? 1 : 0) wreck \(body.IsDestroyed() ? 1 : 0) seats \(seated)");
       } else {
-        TandemNative.Log(s"street list: \(car.id) \(car.mine ? "ours" : "proxy") \(TDBID.ToStringDEBUG(car.record)) no body");
+        TandemNative.Log(s"street list: \(car.id) \(car.mine ? "ours" : "proxy") \(TandemNames.Of(car.record)) no body");
       }
     }
     // The vehicles of our own world nobody else is shown, within 150 m of
@@ -1688,7 +1688,7 @@ public class TandemTraffic {
           let body = vehicle.GetEntityID();
           let why = this.HeldBack(vehicle, body, at, owns, entities) ? "held back" : !this.Eligible(vehicle, body, entities) ? "not shared" : !owns ? "another game's area" : ArraySize(this.m_cars) >= TandemTraffic.MaxShared() ? "cap" : "not yet";
           let velocity = vehicle.GetLinearVelocity();
-          TandemNative.Log(s"street list: own \(TDBID.ToStringDEBUG(vehicle.GetRecordID())) at \(at.X) \(at.Y) \(at.Z) unshared (\(why)) v \(velocity.X) \(velocity.Y)");
+          TandemNative.Log(s"street list: own \(TandemNames.Of(vehicle.GetRecordID())) at \(at.X) \(at.Y) \(at.Z) unshared (\(why)) v \(velocity.X) \(velocity.Y)");
           unshared += 1;
         }
       }
@@ -1808,7 +1808,7 @@ public class TandemTraffic {
       }
     }
     this.m_removed += 1;
-    TandemNative.LogDebug(s"street: our \(TDBID.ToStringDEBUG(vehicle.GetRecordID())) \(EntityID.ToDebugString(body)) removed (another game runs the street here)");
+    TandemNative.LogDebug(s"street: our \(TandemNames.Of(vehicle.GetRecordID())) \(EntityID.ToDebugString(body)) removed (another game runs the street here)");
     return vehicle.IsDestroyed() ? TandemWheels.DisposeBySystem(vehicle) : TandemWheels.Dispose(vehicle);
   }
 
@@ -1957,7 +1957,7 @@ public class TandemTraffic {
       }
       let mode = IsDefined(state) ? EnumInt(state.GetHeadLightMode()) : -1;
       let run = IsDefined(state) ? EnumInt(state.GetState()) : -1;
-      TandemNative.Log(s"vehicle lamps: \(best.id) \(best.mine ? "ours" : "proxy") \(TDBID.ToStringDEBUG(best.record)) \(Cast<Int32>(bestAt)) m, flags \(best.flags), mode \(mode), state \(run), accessory \(IsDefined(body.GetAccessoryController()))\(StrLen(what) > 0 ? s": \(what)" : "")");
+      TandemNative.Log(s"vehicle lamps: \(best.id) \(best.mine ? "ours" : "proxy") \(TandemNames.Of(best.record)) \(Cast<Int32>(bestAt)) m, flags \(best.flags), mode \(mode), state \(run), accessory \(IsDefined(body.GetAccessoryController()))\(StrLen(what) > 0 ? s": \(what)" : "")");
       said += 1;
     }
   }

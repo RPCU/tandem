@@ -77,6 +77,14 @@ TEST_CASE("records: the story's look, limbs, Johnny") {
   CHECK(Kinds("Character.Judy") == 0);
 }
 
+TEST_CASE("records: a log's name from our own table, else the id") {
+  CHECK(records::NameOf(Id("Attacks.FragGrenade")) == "Attacks.FragGrenade");
+  CHECK(records::NameOf(Id("Character.TandemPuppetWa") | (std::uint64_t{0x42} << 40)) ==
+        "Character.TandemPuppetWa");
+  CHECK(records::NameOf(Id("Items.NoneOfOurs_Nowhere")).empty());
+  CHECK(records::HashOf(0x1d'4d62'e81dull) == "<TDBID:4D62E81D:1D>");
+}
+
 TEST_CASE("records: a boss's phase effect") {
   CHECK(records::PhaseOf(Id("AdamSmasher.Phase3")) == 3);
   CHECK(records::PhaseOf(Id("Sasquatch.Phase1")) == 1);

@@ -299,7 +299,7 @@ public class TandemPhoneContacts {
     GameInstance.GetStatusEffectSystem(game).GetAppliedEffectsWithTag(player.GetEntityID(), n"NoPhone", effects);
     let names = "";
     for effect in effects {
-      names += s" \(TDBID.ToStringDEBUG(effect.GetRecord().GetID()))";
+      names += s" \(TandemNames.Of(effect.GetRecord().GetID()))";
     }
     return s"combat \(combat), tier \(tier), NoPhone \(noPhone) (\(names) ), PhoneInterrupted \(interrupted)";
   }

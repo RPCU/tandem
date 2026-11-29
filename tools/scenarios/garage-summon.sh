@@ -16,8 +16,8 @@ apart() {
     printf "%.2f\n", sqrt((p[1] - q[1]) ^ 2 + (p[2] - q[2]) ^ 2) }'
 }
 expect_peer 'summon: our car Vehicle\.[A-Za-z0-9_]+ drives in from 50 m' 40
-expect "summons: player [0-9]+'s Vehicle\.[A-Za-z0-9_]+: copy spawned, driving in" 15
-expect "summons: player [0-9]+'s Vehicle\.[A-Za-z0-9_]+ follows its owner's stream, driving in" 10
+expect "summons: player [0-9]+'s $VEHICLE: copy spawned, driving in" 15
+expect "summons: player [0-9]+'s $VEHICLE follows its owner's stream, driving in" 10
 # Driving in: the copy is where its owner's stream is drawn, and alone.
 pause 2
 query lag summons lag
@@ -26,7 +26,7 @@ query copies summons copies
 expect_value "$copies" = 1
 shot summon-arriving
 expect_peer 'summon: our car parked by us' 20
-expect "summons: player [0-9]+'s Vehicle\.[A-Za-z0-9_]+ parked here" 10
+expect "summons: player [0-9]+'s $VEHICLE parked here" 10
 pause 3
 # Parked: where its owner's game has it, on both games.
 query off summons off
@@ -44,7 +44,7 @@ shot summon-parked
 # Summoned again: the same car comes from the other side, the same copy
 # moves (a teleport out of the way, then it drives in).
 expect_peer 'summon: our car .* drives in from 50 m \(summoned again\)' 30
-expect "summons: player [0-9]+'s Vehicle\.[A-Za-z0-9_]+ follows its owner's stream, driving in" 10
+expect "summons: player [0-9]+'s $VEHICLE follows its owner's stream, driving in" 10
 pause 2
 query lag summons lag
 expect_value "$lag" '<' 1.0
@@ -52,7 +52,7 @@ expect_value "$lag" '<' 1.0
 # once, the place asked mid-way, 18.8 m short, 2026-11-29).
 parked=''
 for _ in $(seq 1 20); do
-  [ "$(since | grep -cE "summons: player [0-9]+'s Vehicle\.[A-Za-z0-9_]+ parked here")" -lt 2 ] || parked=1
+  [ "$(since | grep -cE "summons: player [0-9]+'s $VEHICLE parked here")" -lt 2 ] || parked=1
   [ -z "$parked" ] || break
   sleep 1
 done
@@ -67,7 +67,7 @@ query arrivals summons arrivals
 expect_value "$arrivals" = 2
 # Its owner gets in: its puppet sits in that copy, none spawns.
 expect_peer 'summon: we get in our car' 20
-expect "player [0-9]+: drives Vehicle\.[A-Za-z0-9_]+, its parked copy" 15
+expect "player [0-9]+: drives $VEHICLE, its parked copy" 15
 expect 'seated in seat_front_left' 15
 pause 2
 query seated summons seated

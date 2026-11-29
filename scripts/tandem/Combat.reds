@@ -143,7 +143,7 @@ public abstract class TandemCombat {
     let chemical = values.GetAttackValue(gamedataDamageType.Chemical);
     let flags = TandemCombat.Flags(hitEvent);
     TandemNative.SendPlayerHit(victim, npc, physical, thermal, electric, chemical, EnumInt(hitEvent.attackData.GetAttackType()), flags, pierce, hitEvent.hitPosition, hitEvent.hitDirection, attackId, weaponId);
-    TandemNative.LogDebug(s"combat: \(IsDefined(from) ? TDBID.ToStringDEBUG(GameObject.GetTDBID(from)) : "?") (npc \(npc)) hit player \(victim)'s puppet: \(physical) physical, \(thermal) thermal, \(electric) electric, \(chemical) chemical, type \(EnumInt(hitEvent.attackData.GetAttackType())), flags \(flags), sent to their game");
+    TandemNative.LogDebug(s"combat: \(IsDefined(from) ? TandemNames.Of(GameObject.GetTDBID(from)) : "?") (npc \(npc)) hit player \(victim)'s puppet: \(physical) physical, \(thermal) thermal, \(electric) electric, \(chemical) chemical, type \(EnumInt(hitEvent.attackData.GetAttackType())), flags \(flags), sent to their game");
   }
 
   // ---- guest: the host's NPCs' hits on our V ----
@@ -418,7 +418,7 @@ public abstract class TandemCombat {
         let ids: array<TweakDBID>;
         ArrayPush(ids, evt.staticData.GetID());
         TandemNative.SendNpcEffect(npc, ids);
-        TandemNative.LogDebug(s"combat: status effect \(TDBID.ToStringDEBUG(evt.staticData.GetID())) on proxy \(npc) sent to its owner");
+        TandemNative.LogDebug(s"combat: status effect \(TandemNames.Of(evt.staticData.GetID())) on proxy \(npc) sent to its owner");
       }
     }
   }
@@ -650,7 +650,7 @@ public abstract class TandemWeakSpots {
       return;
     }
     TandemFight.SendWeakSpot(npc, record.GetID(), index, drain);
-    TandemNative.LogDebug(s"combat: our hit took \(drain)% of weak spot \(index) (\(TDBID.ToStringDEBUG(record.GetID()))) of proxy \(npc), for its owner");
+    TandemNative.LogDebug(s"combat: our hit took \(drain)% of weak spot \(index) (\(TandemNames.Of(record.GetID()))) of proxy \(npc), for its owner");
   }
 
   // The NPC's owner: another V's fire on a weak spot of one of our NPCs (its
@@ -664,7 +664,7 @@ public abstract class TandemWeakSpots {
     }
     let index = event.level;
     let pick = TandemWeakSpots.Pick(body, index, event.attack);
-    let what = TDBID.ToStringDEBUG(event.attack);
+    let what = TandemNames.Of(event.attack);
     if !IsDefined(pick) || pick.IsDead() || pick.IsInvulnerable() {
       TandemNative.Log(s"combat: player \(event.player)'s hit on weak spot \(index) (\(what)) of npc \(event.npc) dropped (none whole and open here)");
       return;
@@ -719,7 +719,7 @@ public abstract class TandemWeakSpots {
     if IsDefined(player) && Equals(how, "draw") {
       let held = GameObject.GetActiveWeapon(player);
       if IsDefined(held) && !held.IsMelee() {
-        TandemNative.Log(s"npc weakspot: our V holds \(TDBID.ToStringDEBUG(ItemID.GetTDBID(held.GetItemID())))");
+        TandemNative.Log(s"npc weakspot: our V holds \(TandemNames.Of(ItemID.GetTDBID(held.GetItemID())))");
         return;
       }
       // A gun, whatever the save holds: its last or first ranged weapon,
@@ -741,7 +741,7 @@ public abstract class TandemWeakSpots {
         draw.itemID = ItemID.CreateQuery(t"Items.Preset_V_Unity_Cutscene");
         equipment.QueueRequest(draw);
       }
-      TandemNative.Log(s"npc weakspot: our V draws its weapon (\(ItemID.IsValid(own) ? TDBID.ToStringDEBUG(ItemID.GetTDBID(own)) : "the stand-in pistol"); held before: \(IsDefined(held) ? TDBID.ToStringDEBUG(ItemID.GetTDBID(held.GetItemID())) : "nothing"))");
+      TandemNative.Log(s"npc weakspot: our V draws its weapon (\(ItemID.IsValid(own) ? TandemNames.Of(ItemID.GetTDBID(own)) : "the stand-in pistol"); held before: \(IsDefined(held) ? TandemNames.Of(ItemID.GetTDBID(held.GetItemID())) : "nothing"))");
       return;
     }
     if !IsDefined(player) || !IsDefined(target) {
@@ -751,7 +751,7 @@ public abstract class TandemWeakSpots {
     if Equals(how, "shot") {
       let gun = GameObject.GetActiveWeapon(player);
       if !IsDefined(gun) || !gun.IsAttached() || gun.IsMelee() {
-        TandemNative.Log(s"npc weakspot: no gun in our V's hands (npc weakspot draw): \(!IsDefined(gun) ? "nothing held" : (gun.IsMelee() ? "a melee weapon, " : "not attached yet, ") + TDBID.ToStringDEBUG(ItemID.GetTDBID(gun.GetItemID())))");
+        TandemNative.Log(s"npc weakspot: no gun in our V's hands (npc weakspot draw): \(!IsDefined(gun) ? "nothing held" : (gun.IsMelee() ? "a melee weapon, " : "not attached yet, ") + TandemNames.Of(ItemID.GetTDBID(gun.GetItemID())))");
         return;
       }
       for spot in open {
@@ -774,7 +774,7 @@ public abstract class TandemWeakSpots {
         AIWeapon.SetAttackBasedOnTimeDilation(player, gun);
         gun.AI_ShootAt(IPositionProvider.CreateStaticPositionProvider(place), spot, player, Cast<Uint16>(0), params, Cast<Uint8>(1), 0.0, 0.01);
       }
-      TandemNative.Log(s"npc weakspot: a shot of \(TDBID.ToStringDEBUG(ItemID.GetTDBID(gun.GetItemID()))) at each of \(ArraySize(open)) open weak spots of \(EntityID.ToDebugStringDecimal(proxy.GetEntityID())) (\(shut) shut), the first \(TandemWeakSpots.Health(game, target))% whole, \(Vector4.Distance(player.GetWorldPosition(), target.GetWorldPosition())) m off");
+      TandemNative.Log(s"npc weakspot: a shot of \(TandemNames.Of(ItemID.GetTDBID(gun.GetItemID()))) at each of \(ArraySize(open)) open weak spots of \(EntityID.ToDebugStringDecimal(proxy.GetEntityID())) (\(shut) shut), the first \(TandemWeakSpots.Health(game, target))% whole, \(Vector4.Distance(player.GetWorldPosition(), target.GetWorldPosition())) m off");
       return;
     }
     let context: AttackInitContext;
@@ -921,7 +921,7 @@ protected cb func OnStatusEffectApplied(evt: ref<ApplyStatusEffectEvent>) -> Boo
   let result = wrappedMethod(evt);
   TandemStealth.HuntAgain(this, others);
   // A V is never crippled or dismembered (Outcomes.reds KeepsLimbs).
-  if IsDefined(evt.staticData) && TandemOutcomes.IsLimbEffect(evt.staticData) && TandemOutcomes.KeepsLimbs(this, s"status effect \(TDBID.ToStringDEBUG(evt.staticData.GetID()))") {
+  if IsDefined(evt.staticData) && TandemOutcomes.IsLimbEffect(evt.staticData) && TandemOutcomes.KeepsLimbs(this, s"status effect \(TandemNames.Of(evt.staticData.GetID()))") {
     StatusEffectHelper.RemoveStatusEffect(this, evt.staticData.GetID());
     return result;
   }

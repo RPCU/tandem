@@ -624,7 +624,7 @@ public class TandemTransit {
     }
     let detail = "";
     if mounted {
-      detail = s" in \(NameToString(car.GetClassName())) \(TDBID.ToStringDEBUG(car.GetRecordID())) seat \(NameToString(slot)), metro \(TandemTransit.IsMetro(this.m_game, player, car)), driver \(VehicleComponent.IsDriver(this.m_game, player)), scene animation \(car.IsPerformingSceneAnimation())";
+      detail = s" in \(NameToString(car.GetClassName())) \(TandemNames.Of(car.GetRecordID())) seat \(NameToString(slot)), metro \(TandemTransit.IsMetro(this.m_game, player, car)), driver \(VehicleComponent.IsDriver(this.m_game, player)), scene animation \(car.IsPerformingSceneAnimation())";
     }
     TandemNative.Log(s"ride: ours kind \(this.m_sentKind) flags \(this.m_sentFlags) station \(this.m_sentAt) next \(this.m_sentNext); mounted \(mounted)\(detail)");
     if mounted {

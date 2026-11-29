@@ -986,7 +986,7 @@ public class TandemTravel {
       return "no point";
     }
     let record = TweakDBInterface.GetFastTravelPointRecord(point);
-    return IsDefined(record) ? GetLocalizedText(record.DisplayName()) : TDBID.ToStringDEBUG(point);
+    return IsDefined(record) ? GetLocalizedText(record.DisplayName()) : TandemNames.Of(point);
   }
 
   private func NameOf(player: Uint32) -> String {

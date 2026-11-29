@@ -324,7 +324,7 @@ public class TandemShots {
     if !IsDefined(weapon) && TDBID.IsValid(shotWeapon) {
       if !this.m_handed {
         this.m_handed = true;
-        TandemNative.LogDebug(s"shots: npc \(shot.npc)'s proxy has nothing in its hand: given \(TDBID.ToStringDEBUG(shotWeapon))\(shotWeapon != shot.weapon ? s" (for \(TDBID.ToStringDEBUG(shot.weapon)), no weapon)" : "")");
+        TandemNative.LogDebug(s"shots: npc \(shot.npc)'s proxy has nothing in its hand: given \(TandemNames.Of(shotWeapon))\(shotWeapon != shot.weapon ? s" (for \(TandemNames.Of(shot.weapon)), no weapon)" : "")");
       }
       let given = ArrayFindFirst(this.m_givenTo, proxy.GetEntityID());
       if given < 0 || now - this.m_givenAt[given] > 2.0 || now < this.m_givenAt[given] {
@@ -344,7 +344,7 @@ public class TandemShots {
       return false;
     }
     if !weapon.IsAttached() {
-      this.m_waitingFor = s"its \(TDBID.ToStringDEBUG(ItemID.GetTDBID(weapon.GetItemID()))) not attached";
+      this.m_waitingFor = s"its \(TandemNames.Of(ItemID.GetTDBID(weapon.GetItemID()))) not attached";
       return false;
     }
     // The host's NPC is shooting at us: so is its proxy here, whatever its

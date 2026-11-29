@@ -222,7 +222,23 @@ with or without it:
   `NoSandevistanGlitch`) is no longer the story's look, and a crowd NPC's
   prop is told by the NPC's crowd record (`IsCrowd`), not by
   `Items.crowd_*`. Songbird's own records are not in the game's scripts:
-  only her Blackwall effects (`SoMi_Q306_*`) are known.
+  only her Blackwall effects (`SoMi_Q306_*`) are known. A car paint's key
+  holds its records' ids.
+- **Logs name records from our own table**: `TandemNames.Of(id)`
+  (`Names.reds`) answers from `core/src/record_names.inc` (every record our
+  scripts, tweaks, natives, core, the mock player, the pilot and the
+  scenarios name: 392, hash to name, `records::NameOf`,
+  `TandemRecords.Name`), the same with or without CET; then CET's name;
+  then the id, `<TDBID:4D62E81D:1D>` (CRC-32, length). The table is
+  generated from the sources by `tools/record-names.py write`;
+  `task names:check` (run by `scripts:check`, `scenarios:check` and CI)
+  refuses a stale table, `ToStringDEBUG` outside `TandemNames`, a name from
+  it compared (a `// names:` comment says why a line must: the boss
+  catalogue's search by name), a record a scenario names that the table
+  lacks, and a scenario's wildcard record pattern (`Vehicle\.[A-Za-z0-9_]+`:
+  the save's own car logs as its id without CET; `$VEHICLE`,
+  `tools/scenario.sh`, takes either). `boss spawn name:PART` finds a
+  record our sources do not name only with CET.
 
 ## Tested against
 

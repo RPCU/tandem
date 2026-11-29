@@ -336,8 +336,8 @@ public class TandemTestQuery {
       let second = TandemPresenceSync.WeaponOf(holder, true);
       dual = IsDefined(first) && IsDefined(second) && first.WeaponHasTag(n"DualWield") && second.WeaponHasTag(n"DualWield");
     }
-    let rightName = TDBID.IsValid(right) ? TDBID.ToStringDEBUG(right) : "none";
-    let leftName = TDBID.IsValid(left) ? TDBID.ToStringDEBUG(left) : "none";
+    let rightName = TDBID.IsValid(right) ? TandemNames.Of(right) : "none";
+    let leftName = TDBID.IsValid(left) ? TandemNames.Of(left) : "none";
     return s"\(rightName) \(leftName) \(dual ? "dual" : "single")";
   }
 
@@ -448,7 +448,7 @@ public class TandemTestQuery {
       return "none";
     }
     let vehicle = GameInstance.FindEntityByID(game, car) as VehicleObject;
-    let record = IsDefined(vehicle) ? TDBID.ToStringDEBUG(vehicle.GetRecordID()) : "unknown-record";
+    let record = IsDefined(vehicle) ? TandemNames.Of(vehicle.GetRecordID()) : "unknown-record";
     let slot = info.slotId.id;
     return s"\(record) \(NameToString(slot)) \(EntityID.GetHash(car))";
   }

@@ -192,7 +192,7 @@ public class TandemWheelsSync {
 
   // (test, tools/game.sh cmd wheels) what we know.
   public func Report() -> String {
-    let own = IsDefined(this.m_own) ? TDBID.ToStringDEBUG(this.m_own.GetRecordID()) : "none";
+    let own = IsDefined(this.m_own) ? TandemNames.Of(this.m_own.GetRecordID()) : "none";
     return s"wheels: our car \(own) (health \(this.m_sentHealth), flags \(this.m_sentFlags), tyres \(this.m_sentTyres)), \(ArraySize(this.m_copies)) damaged copies, \(this.m_hitsSent) hits sent, \(this.m_hitsTaken) taken, \(this.m_rams) rams, \(this.m_pushes) pushes, \(this.m_dropped) remote collisions dropped, gunner of \(this.m_gunnerOf), \(ArraySize(this.m_chasedBy)) chasing us, \(ArraySize(this.m_chaseIds)) chases said, weapons mode \(this.m_sentMode), \(this.m_turretShots) turret shots for a gunner, turret look \(NameToString(this.m_turretPart))";
   }
 
@@ -234,7 +234,7 @@ public class TandemWheelsSync {
         draw.itemID = ItemID.CreateQuery(t"Items.Preset_V_Unity_Cutscene");
         equipment.QueueRequest(draw);
       }
-      TandemNative.Log(s"wheels: draw in \(NameToString(slot)) of vehicle \(this.RefOf(ride, system)) (copy of player \(system.CarOwnerOf(ride.GetEntityID()))): no weapons \(noWeapons), no combat \(noCombat), seat firearms \(firearms), weapon \(ItemID.IsValid(item) ? TDBID.ToStringDEBUG(ItemID.GetTDBID(item)) : "the stand-in")");
+      TandemNative.Log(s"wheels: draw in \(NameToString(slot)) of vehicle \(this.RefOf(ride, system)) (copy of player \(system.CarOwnerOf(ride.GetEntityID()))): no weapons \(noWeapons), no combat \(noCombat), seat firearms \(firearms), weapon \(ItemID.IsValid(item) ? TandemNames.Of(ItemID.GetTDBID(item)) : "the stand-in")");
       return;
     }
     // (probe, §13.70) "wheels turret PART": turn the turret of our vehicle
@@ -344,7 +344,7 @@ public class TandemWheelsSync {
         this.m_own = car;
         this.m_sent = false;
         this.m_sentTyres = 0;
-        TandemNative.Log(s"wheels: our car is \(TDBID.ToStringDEBUG(car.GetRecordID())) now");
+        TandemNative.Log(s"wheels: our car is \(TandemNames.Of(car.GetRecordID())) now");
       }
     }
     if !IsDefined(this.m_own) {
@@ -873,7 +873,7 @@ public class TandemWheelsSync {
     this.m_sentModeVehicle = named;
     this.m_sentWeapon = weaponId;
     TandemWheels.SendCombat(mode, named, weaponId);
-    TandemNative.Log(s"wheels: our weapons in vehicle \(named): mode \(mode) (\(TDBID.ToStringDEBUG(weaponId)))");
+    TandemNative.Log(s"wheels: our weapons in vehicle \(named): mode \(mode) (\(TandemNames.Of(weaponId)))");
   }
 
   // A vehicle's own weapon fired (VehicleComponent.OnWeaponShootEvent): ours

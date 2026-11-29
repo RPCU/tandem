@@ -345,7 +345,7 @@ public class TandemOutcomes {
 
   private func SendStrike(strike: ref<TandemStrike>, poise: Float) -> Void {
     TandemFight.SendStrike(strike.npc, strike.damage, poise, strike.minHealth, strike.flags, strike.attackType, strike.zone, strike.part, strike.shape, strike.attack, strike.position, strike.direction);
-    TandemNative.LogDebug(s"outcomes: strike on proxy \(strike.npc): \(strike.damage) health, \(poise) poise, flags \(strike.flags), zone \(strike.zone), part \(strike.part), attack \(TDBID.ToStringDEBUG(strike.attack))");
+    TandemNative.LogDebug(s"outcomes: strike on proxy \(strike.npc): \(strike.damage) health, \(poise) poise, flags \(strike.flags), zone \(strike.zone), part \(strike.part), attack \(TandemNames.Of(strike.attack))");
   }
 
   // ---- host: guests' strikes on our NPCs ----
@@ -437,7 +437,7 @@ public class TandemOutcomes {
     }
     let record = weapon.GetWeaponRecord();
     let kind = IsDefined(record) && IsDefined(record.ItemType()) ? ToString(record.ItemType().Type()) : "?";
-    return s"\(TDBID.ToStringDEBUG(ItemID.GetTDBID(weapon.GetItemID()))) (\(kind))";
+    return s"\(TandemNames.Of(ItemID.GetTDBID(weapon.GetItemID()))) (\(kind))";
   }
 
   // The guest's hit as one of its puppet's on our NPC: its attack, weapon
@@ -453,7 +453,7 @@ public class TandemOutcomes {
     if (strike.flags & 512) != 0 {
       let held = TandemPresenceSync.WeaponOf(instigator, true);
       if IsDefined(held) {
-        TandemNative.LogDebug(s"outcomes: \(strike.npc) struck by player \(strike.player) with its puppet's left weapon (\(TDBID.ToStringDEBUG(ItemID.GetTDBID(held.GetItemID()))))");
+        TandemNative.LogDebug(s"outcomes: \(strike.npc) struck by player \(strike.player) with its puppet's left weapon (\(TandemNames.Of(ItemID.GetTDBID(held.GetItemID()))))");
       } else {
         TandemNative.LogDebug(s"outcomes: \(strike.npc) struck by player \(strike.player) with its left hand's weapon, which its puppet does not hold: the hit is its active weapon's");
       }
@@ -535,7 +535,7 @@ public class TandemOutcomes {
     let loss = this.ApplyPools(body, this.m_strikes[i], hitEvent.attackData.GetInstigator());
     // The weapon its puppet struck with, here: an arm's cyberware (mantis
     // blades, gorilla arms, monowire) is held as one (combat-coverage.md).
-    TandemNative.LogDebug(s"outcomes: npc \(this.m_strikes[i].npc) took player \(this.m_strikes[i].player)'s strike (\(TDBID.ToStringDEBUG(this.m_strikes[i].attack))): \(FloatToStringPrec(loss, 1)) health, with \(TandemOutcomes.WeaponText(hitEvent.attackData.GetWeapon()))");
+    TandemNative.LogDebug(s"outcomes: npc \(this.m_strikes[i].npc) took player \(this.m_strikes[i].player)'s strike (\(TandemNames.Of(this.m_strikes[i].attack))): \(FloatToStringPrec(loss, 1)) health, with \(TandemOutcomes.WeaponText(hitEvent.attackData.GetWeapon()))");
     hitEvent.attackData.AddFlag(hitFlag.SuccessfulAttack, n"tandem_strike");
     if loss > 0.0 {
       let received = new gameDamageReceivedEvent();
@@ -611,7 +611,7 @@ public class TandemOutcomes {
     }
     let wound = clean ? gameDismWoundType.CLEAN : melee ? gameDismWoundType.HOLE : gameDismWoundType.COARSE;
     DismembermentComponent.RequestDismemberment(body, part, wound, strike.position);
-    TandemNative.Log(s"outcomes: \(strike.npc)'s killing strike cuts part \(TandemOutcomes.PartIndex(part)) (wound \(TandemOutcomes.WoundIndex(wound)), weapon \(IsDefined(weapon) ? TDBID.ToStringDEBUG(ItemID.GetTDBID(weapon.GetItemID())) : "none"))");
+    TandemNative.Log(s"outcomes: \(strike.npc)'s killing strike cuts part \(TandemOutcomes.PartIndex(part)) (wound \(TandemOutcomes.WoundIndex(wound)), weapon \(IsDefined(weapon) ? TandemNames.Of(ItemID.GetTDBID(weapon.GetItemID())) : "none"))");
   }
 
   // ---- wounds: the host decides, every proxy shows ----
@@ -1226,7 +1226,7 @@ protected cb func OnSetSlowMoForOnePunchAttackEvent(evt: ref<SetSlowMoForOnePunc
 protected cb func OnStatusEffectApplied(evt: ref<ApplyStatusEffectEvent>) -> Bool {
   let owner = this.GetOwner();
   let dismember = IsDefined(evt.staticData) && evt.staticData.GameplayTagsContains(n"Dismember");
-  if dismember && TandemOutcomes.KeepsLimbs(owner, s"instant dismemberment \(TDBID.ToStringDEBUG(evt.staticData.GetID()))") {
+  if dismember && TandemOutcomes.KeepsLimbs(owner, s"instant dismemberment \(TandemNames.Of(evt.staticData.GetID()))") {
     return true;
   }
   let guests = dismember && TandemOutcomes.IsGuestsDismemberment(owner, evt.instigatorEntityID);
@@ -1236,7 +1236,7 @@ protected cb func OnStatusEffectApplied(evt: ref<ApplyStatusEffectEvent>) -> Boo
     if IsDefined(player) {
       GameObjectEffectHelper.StopEffectEvent(player, n"blood_onscreen");
     }
-    TandemNative.Log(s"outcomes: a guest's instant dismemberment (\(TDBID.ToStringDEBUG(evt.staticData.GetID()))): no blood on our screen");
+    TandemNative.Log(s"outcomes: a guest's instant dismemberment (\(TandemNames.Of(evt.staticData.GetID()))): no blood on our screen");
   }
   return result;
 }

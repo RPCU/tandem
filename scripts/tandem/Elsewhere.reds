@@ -160,7 +160,7 @@ public class TandemElsewhere {
       return 3;
     }
     if player.IsReplacer() {
-      this.m_why = TDBID.ToStringDEBUG(player.GetRecordID());
+      this.m_why = TandemNames.Of(player.GetRecordID());
       return 4;
     }
     return 0;

@@ -161,7 +161,7 @@ public class TandemHitsTaken {
     this.m_told += 1;
     let who = TandemHitsTaken.Who(by, attacker);
     this.Once(n"told", s"hit taken: our V's first, by \(who), told to the others (said once; cmd presence report counts them)");
-    TandemNative.LogDebug(s"hit taken: our V's, by \(who) (attack \(TDBID.ToStringDEBUG(attack)), type \(EnumInt(type)), zone \(zone), \(Cast<Int32>(share * 100.0)) % of its health, flags \(flags)): told to the others");
+    TandemNative.LogDebug(s"hit taken: our V's, by \(who) (attack \(TandemNames.Of(attack)), type \(EnumInt(type)), zone \(zone), \(Cast<Int32>(share * 100.0)) % of its health, flags \(flags)): told to the others");
   }
 
   private static func Who(by: Int32, attacker: Uint32) -> String {

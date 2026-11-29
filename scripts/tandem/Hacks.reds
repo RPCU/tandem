@@ -210,7 +210,7 @@ public class TandemHacks extends ScriptableSystem {
     if started {
       let traceable = QuickHackableHelper.WillHackRevealPlayer(player, target.GetRecordID(), action);
       TandemNative.SendNpcHack(npc, action.GetObjectActionID(), evt.duration, traceable ? 1 : 0);
-      TandemNative.Log(s"hacks: our upload of \(TDBID.ToStringDEBUG(action.GetObjectActionID())) on proxy \(npc) sent to the host (\(evt.duration) s\(traceable ? ", traceable" : ""))");
+      TandemNative.Log(s"hacks: our upload of \(TandemNames.Of(action.GetObjectActionID())) on proxy \(npc) sent to the host (\(evt.duration) s\(traceable ? ", traceable" : ""))");
     }
   }
 
@@ -222,7 +222,7 @@ public class TandemHacks extends ScriptableSystem {
     let puppet = TandemNpcs.PuppetOf(game, event.player);
     if !IsDefined(npc) || npc.IsDead() || !IsDefined(puppet) {
       TandemNative.SendNpcHackState(event.npc, event.player, event.action, 2, 0.0);
-      TandemNative.Log(s"hacks: player \(event.player)'s upload of \(TDBID.ToStringDEBUG(event.action)) on npc \(event.npc) failed (no NPC or no puppet)");
+      TandemNative.Log(s"hacks: player \(event.player)'s upload of \(TandemNames.Of(event.action)) on npc \(event.npc) failed (no NPC or no puppet)");
       return;
     }
     // An actor of our V's scene, while it lasts: the upload fails, as one
@@ -250,7 +250,7 @@ public class TandemHacks extends ScriptableSystem {
     TandemHacks.HoldBeingHacked(npc, upload, puppet.GetEntityID());
     TandemNative.SendNpcHackState(event.npc, event.player, event.action, 0, event.seconds);
     TandemCommsNative.PartnerUpload(event.npc, event.player, event.action, 0, event.seconds);
-    TandemNative.Log(s"hacks: player \(event.player) uploads \(TDBID.ToStringDEBUG(event.action)) on npc \(event.npc) (\(event.seconds) s, \(ahead) other upload(s) on it)");
+    TandemNative.Log(s"hacks: player \(event.player) uploads \(TandemNames.Of(event.action)) on npc \(event.npc) (\(event.seconds) s, \(ahead) other upload(s) on it)");
   }
 
   // Host: a guest's quickhack on an actor of our V's scene, during it (its
@@ -258,7 +258,7 @@ public class TandemHacks extends ScriptableSystem {
   public static func SceneRefuses(game: GameInstance, npc: ref<ScriptedPuppet>, id: Uint32, player: Uint32, action: TweakDBID) -> Bool {
     let story = TandemStorySystem.Get(game);
     return IsDefined(story) && IsDefined(story.Restrictions())
-      && story.Restrictions().RefusesHack(npc, id, player, TDBID.ToStringDEBUG(action));
+      && story.Restrictions().RefusesHack(npc, id, player, TandemNames.Of(action));
   }
 
   // A status effect from someone (or no one: an undefined id).
@@ -301,7 +301,7 @@ public class TandemHacks extends ScriptableSystem {
         let alive = IsDefined(npc) && !npc.IsDead();
         TandemNative.SendNpcHackState(upload.npc, upload.player, upload.action, alive ? 1 : 2, 0.0);
         TandemCommsNative.PartnerUpload(upload.npc, upload.player, upload.action, alive ? 1 : 2, 0.0);
-        TandemNative.Log(s"hacks: player \(upload.player)'s upload of \(TDBID.ToStringDEBUG(upload.action)) on npc \(upload.npc) \(alive ? "done" : "failed")");
+        TandemNative.Log(s"hacks: player \(upload.player)'s upload of \(TandemNames.Of(upload.action)) on npc \(upload.npc) \(alive ? "done" : "failed")");
       }
       if IsDefined(npc) && !this.Uploading(upload.npc) && !npc.HasActiveQuickHackUpload() {
         StatusEffectHelper.RemoveStatusEffect(npc, t"AIQuickHackStatusEffect.BeingHacked");
@@ -330,7 +330,7 @@ public class TandemHacks extends ScriptableSystem {
   // Guest: the host's word on an upload to one of its NPCs. Ours: the host
   // runs it. Another player's: shown on our proxy until it ends.
   private func ShowUpload(game: GameInstance, event: TandemHackEvent) -> Void {
-    let what = TDBID.ToStringDEBUG(event.action);
+    let what = TandemNames.Of(event.action);
     if event.player == this.m_you {
       TandemNative.Log(s"hacks: the host \(TandemHacks.StepName(event.state)) our upload of \(what) on npc \(event.npc)");
       return;
@@ -457,14 +457,14 @@ public class TandemHacks extends ScriptableSystem {
     NPCStatesComponent.AlertPuppet(npc);
     AIActionHelper.TryChangingAttitudeToHostile(npc, puppet);
     TandemNative.SendPlayerHack(player, id, t"AIQuickHack.HackRevealPosition", 1);
-    TandemNative.Log(s"hacks: npc \(id) noticed player \(player)'s quickhack (\(TDBID.ToStringDEBUG(effect))): alerted, hostile, tracing them");
+    TandemNative.Log(s"hacks: npc \(id) noticed player \(player)'s quickhack (\(TandemNames.Of(effect))): alerted, hostile, tracing them");
   }
 
   // Guest: an effect on the host's NPC from another V's hack, or one that
   // left it: on our proxy as well.
   private func MirrorEffect(game: GameInstance, event: TandemHackEvent) -> Void {
     let proxy = TandemHacks.NpcEntity(game, event.npc);
-    let what = TDBID.ToStringDEBUG(event.action);
+    let what = TandemNames.Of(event.action);
     // A partner's effect: its indicator, tinted, while linked (Comms.reds;
     // the remaining time read once the proxy has it).
     let applied = event.state == 1;
@@ -526,7 +526,7 @@ public class TandemHacks extends ScriptableSystem {
       flags += 4;
     }
     TandemNative.SendPlayerHack(player, npc, evt.objectRecord.GetID(), flags);
-    TandemNative.Log(s"hacks: npc \(npc) hacks player \(player) (\(TDBID.ToStringDEBUG(evt.objectRecord.GetID()))): sent to their game");
+    TandemNative.Log(s"hacks: npc \(npc) hacks player \(player) (\(TandemNames.Of(evt.objectRecord.GetID()))): sent to their game");
     return true;
   }
 
@@ -537,7 +537,7 @@ public class TandemHacks extends ScriptableSystem {
     let v = GetPlayer(game);
     let proxy = TandemHacks.NpcEntity(game, event.npc);
     let record = TweakDBInterface.GetObjectActionRecord(event.action);
-    let what = TDBID.ToStringDEBUG(event.action);
+    let what = TandemNames.Of(event.action);
     if !IsDefined(v) || !IsDefined(proxy) || proxy.IsDead() || !IsDefined(record) {
       TandemNative.Log(s"hacks: npc \(event.npc)'s hack \(what) on our V dropped (no V, proxy or record)");
       return;

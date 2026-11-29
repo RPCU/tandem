@@ -482,7 +482,7 @@ public class TandemVendors {
       }
     }
     let state = own.IsDead() ? "dead" : (ScriptedPuppet.IsDefeated(own) ? "defeated" : "alive");
-    return s"ours is entity \(TandemNative.EntityHex(own.GetEntityID())), \(hidden ? "hidden" : "in sight"), \(Vector4.Distance(own.GetWorldPosition(), body.GetWorldPosition())) m from the proxy, \(state), vendor \(TDBID.ToStringDEBUG(MarketSystem.GetVendorID(own))), accessible \(MarketSystem.IsAccessible(player, MarketSystem.GetVendorID(own)))";
+    return s"ours is entity \(TandemNative.EntityHex(own.GetEntityID())), \(hidden ? "hidden" : "in sight"), \(Vector4.Distance(own.GetWorldPosition(), body.GetWorldPosition())) m from the proxy, \(state), vendor \(TandemNames.Of(MarketSystem.GetVendorID(own))), accessible \(MarketSystem.IsAccessible(player, MarketSystem.GetVendorID(own)))";
   }
 
   // May our V trade with that vendor now (vendors::Shop, core/vendors.hpp).
@@ -617,7 +617,7 @@ public class TandemVendors {
     }
     let own = this.OwnOf(npc);
     let data = new VendorPanelData();
-    data.data.vendorId = TDBID.ToStringDEBUG(MarketSystem.GetVendorID(own));
+    data.data.vendorId = TandemNames.Of(MarketSystem.GetVendorID(own));
     data.data.entityID = own.GetEntityID();
     data.data.isActive = true;
     GameInstance.GetUISystem(this.m_game).RequestVendorMenu(data);
@@ -625,7 +625,7 @@ public class TandemVendors {
     this.m_opened = own.GetEntityID();
     this.m_openedAt = this.m_now;
     this.m_opens += 1;
-    TandemNative.Log(s"vendor: shop open: \(name) (npc \(npc), type \(EnumInt(own.GetVendorType()))), our own vendor \(TandemNative.EntityHex(TandemProgress.VendorOf(npc))) \(TDBID.ToStringDEBUG(MarketSystem.GetVendorID(own)))");
+    TandemNative.Log(s"vendor: shop open: \(name) (npc \(npc), type \(EnumInt(own.GetVendorType()))), our own vendor \(TandemNative.EntityHex(TandemProgress.VendorOf(npc))) \(TandemNames.Of(MarketSystem.GetVendorID(own)))");
     return true;
   }
 
@@ -725,7 +725,7 @@ public class TandemVendors {
         to.W = 1.0;
         GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, to, Vector4.ToRotation(at - to));
       }
-      TandemNative.Log(s"vendor: near \(TandemVendors.NameOf(own)) record \(TDBID.ToStringDEBUG(own.GetRecordID())) entity \(TandemNative.EntityHex(TandemVendors.IdOf(own))) at \(at.X) \(at.Y) \(at.Z) (\(Vector4.Distance(player.GetWorldPosition(), at)) m, placed \(EntityID.IsDefined(TandemPlaced.IdOf(own))), \(TandemPlaced.Why(own)), vendor \(TDBID.ToStringDEBUG(MarketSystem.GetVendorID(own))), accessible \(MarketSystem.IsAccessible(player, MarketSystem.GetVendorID(own))))");
+      TandemNative.Log(s"vendor: near \(TandemVendors.NameOf(own)) record \(TandemNames.Of(own.GetRecordID())) entity \(TandemNative.EntityHex(TandemVendors.IdOf(own))) at \(at.X) \(at.Y) \(at.Z) (\(Vector4.Distance(player.GetWorldPosition(), at)) m, placed \(EntityID.IsDefined(TandemPlaced.IdOf(own))), \(TandemPlaced.Why(own)), vendor \(TandemNames.Of(MarketSystem.GetVendorID(own))), accessible \(MarketSystem.IsAccessible(player, MarketSystem.GetVendorID(own))))");
       return;
     }
     if Equals(verb, "open") {
@@ -884,9 +884,9 @@ public class TandemVendors {
             lacks = far > radius ? s"a vendor of our own world, too far (beyond \(radius) m)" : "a vendor of our own world";
           }
           if pass == 0 {
-            lacks = s"\(lacks) (vendor \(TDBID.ToStringDEBUG(MarketSystem.GetVendorID(next))), id \(TandemNative.EntityHex(TandemVendors.IdOf(next))), \(TandemPlaced.Why(next)))";
+            lacks = s"\(lacks) (vendor \(TandemNames.Of(MarketSystem.GetVendorID(next))), id \(TandemNative.EntityHex(TandemVendors.IdOf(next))), \(TandemPlaced.Why(next)))";
           }
-          TandemNative.Log(s"\(tag):   record \(TDBID.ToStringDEBUG(next.GetRecordID())) entity \(TandemNative.EntityHex(next.GetEntityID())) at \(far) m: \(lacks)");
+          TandemNative.Log(s"\(tag):   record \(TandemNames.Of(next.GetRecordID())) entity \(TandemNative.EntityHex(next.GetEntityID())) at \(far) m: \(lacks)");
           left -= 1;
         }
       }
@@ -895,7 +895,7 @@ public class TandemVendors {
     for id in hidden {
       let own = GameInstance.FindEntityByID(game, id) as ScriptedPuppet;
       if IsDefined(own) && own.IsVendor() {
-        TandemNative.Log(s"\(tag):   record \(TDBID.ToStringDEBUG(own.GetRecordID())) entity \(TandemNative.EntityHex(id)) at \(Vector4.Distance(here, own.GetWorldPosition())) m: ours, hidden in this session");
+        TandemNative.Log(s"\(tag):   record \(TandemNames.Of(own.GetRecordID())) entity \(TandemNative.EntityHex(id)) at \(Vector4.Distance(here, own.GetWorldPosition())) m: ours, hidden in this session");
       }
     }
   }

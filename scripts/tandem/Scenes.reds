@@ -569,7 +569,7 @@ public class TandemScenes {
     held.npc = event.npc;
     held.player = event.player;
     held.left = (event.flags & 2) != 0;
-    TandemNative.Log(s"scene: prop \(held.prop) (\(TDBID.ToStringDEBUG(held.record))) held by npc \(held.npc), player \(held.player)\(held.left ? ", left hand" : "")");
+    TandemNative.Log(s"scene: prop \(held.prop) (\(TandemNames.Of(held.record))) held by npc \(held.npc), player \(held.player)\(held.left ? ", left hand" : "")");
     this.m_lastTick = 0.0;
   }
 

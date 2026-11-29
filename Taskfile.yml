@@ -144,6 +144,11 @@ tasks:
     cmds:
       - python3 tools/scripts-logic.py {{.CLI_ARGS}}
 
+  names:check:
+    desc: "Record names: our table current (core/src/record_names.inc; -- write), ToStringDEBUG only in TandemNames, no name compared, every scenario record held (also run by scripts:check)"
+    cmds:
+      - python3 tools/record-names.py {{.CLI_ARGS}}
+
   refs:check:
     desc: "Every TandemX.Name(...) call and every record of ours the scripts name exists (also run by scripts:check)"
     cmds:
@@ -153,6 +158,7 @@ tasks:
     desc: "Scenarios name mock-player flags, game commands and helpers that exist, and wait for log lines that can be written"
     cmds:
       - python3 tools/scenarios-check.py
+      - python3 tools/record-names.py scenarios
       - python3 tools/scenarios-patterns.py
       # (the regression sweep's skip: each scenario's inputs, computed)
       - python3 tools/scenario-inputs.py smoke front >/dev/null
@@ -321,6 +327,7 @@ tasks:
       - task: strings:check
       - task: menu:check
       - task: threads:check
+      - task: names:check
       - task: logic:check
       - task: scenarios:check
       - task: degraded:check

@@ -150,7 +150,7 @@ public class TandemHolocall {
     let call = FromVariant<PhoneCallInformation>(info);
     let contact = TandemHolocall.ContactOf(this.m_game, call.contactName);
     let shown = IsDefined(contact) ? contact.GetLocalizedName(GameInstance.GetJournalManager(this.m_game)) : "(a journal contact)";
-    let avatar = IsDefined(contact) ? TDBID.ToStringDEBUG(contact.GetAvatarID(GameInstance.GetJournalManager(this.m_game))) : "";
+    let avatar = IsDefined(contact) ? TandemNames.Of(contact.GetAvatarID(GameInstance.GetJournalManager(this.m_game))) : "";
     return line + s"; the phone: \(NameToString(call.contactName)) phase \(EnumInt(call.callPhase)) \(call.isPlayerCalling ? "ours" : "theirs"), contact \(shown) \(avatar); the HUD's ring: \(TandemHolocall.Ringing())";
   }
 

@@ -37,7 +37,7 @@ folder is kept under `observer_max_mb` (1024): at load the oldest files go.
 | `journal`, `tracked`, `call`, `reward`, `effect` | `Journal` changes (hash and state, 8 a row), `Tracked`, `PhoneCall`, `QuestReward`/`VehicleUnlock`, `StoryEffect`      |
 | `tier`, `fast-travel`, `story-flags`             | `StoryState`: a tier change, `kStoryNoFastTravel` locked or open, the other flags (call, braindance, private, moment…) |
 | `restrictions`, `prefabs`, `gates`               | `StoryRestrictions`, `WorldPrefabs` (what came and went), `StoryGates`                                                 |
-| `district`                                       | `StoryWorld.reds` once a second in a session (the prevention system's district record, `TDBID.ToStringDEBUG`)          |
+| `district`                                       | `StoryWorld.reds` once a second in a session (the prevention system's district record, `TandemNames.Of`)               |
 | `epoch`                                          | `Runtime::RequestEpoch`: a fast travel, a loading screen, a time skip the scripts saw                                  |
 | `watchdog`                                       | the net thread's watchdog lines (pauses and loading screens), and a stalled game thread that came back                 |
 | `trigger`, `summary`, `observer`                 | every capture, else one row a kind every 10 s (`(+N since the last row)`); summaries; the game's close                 |

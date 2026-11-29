@@ -215,7 +215,7 @@ public class TandemStatusVisuals {
       if IsDefined(record) && !ArrayContains(ids, record.GetID()) && !TandemStatusVisuals.CarriedByStealth(record)
         && this.Look(record.GetID()).Visible() {
         ArrayPush(ids, record.GetID());
-        names += s" \(TDBID.ToStringDEBUG(record.GetID()))";
+        names += s" \(TandemNames.Of(record.GetID()))";
       }
     }
     if TandemPresence.SendStatusVisuals(ids) {
@@ -284,7 +284,7 @@ public class TandemStatusVisuals {
           ArrayRemove(shown.started, record);
           this.Stop(shown, body, this.Look(record));
         }
-        TandemNative.Log(s"status: player \(shown.player) no longer shows \(TDBID.ToStringDEBUG(record)) on its puppet");
+        TandemNative.Log(s"status: player \(shown.player) no longer shows \(TandemNames.Of(record)) on its puppet");
       }
     }
     shown.records = kept;
@@ -298,7 +298,7 @@ public class TandemStatusVisuals {
 
   private func Begin(shown: ref<TandemStatusShown>, body: ref<GameObject>, record: TweakDBID) -> Void {
     let look = this.Look(record);
-    let what = TDBID.ToStringDEBUG(record);
+    let what = TandemNames.Of(record);
     if !look.known {
       TandemNative.Log(s"status: player \(shown.player) shows \(what), a record this game does not have (a mod's?): skipped");
       TandemDegraded.Fallback("record substituted", s"player \(shown.player) shows \(what), a status this game does not have: skipped");
@@ -572,13 +572,13 @@ public class TandemStatusVisuals {
   public func Report() -> Void {
     let ours = "";
     for record in this.m_sent {
-      ours += s" \(TDBID.ToStringDEBUG(record))";
+      ours += s" \(TandemNames.Of(record))";
     }
     TandemNative.Log(s"status: our V shows \(ArraySize(this.m_sent)):\(ours)");
     for shown in this.m_shown {
       let records = "";
       for record in shown.records {
-        records += s" \(TDBID.ToStringDEBUG(record))";
+        records += s" \(TandemNames.Of(record))";
       }
       let names = "";
       for name in shown.fx {

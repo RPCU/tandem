@@ -4,16 +4,16 @@ ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode drive --body female \
   --drive-radius 80 --summon 5 --summon-board 5 --drive-seconds 10 --summon-other 5
 expect_peer 'summon: our car Vehicle\.[A-Za-z0-9_]+ drives in from 50 m' 40
-expect "summons: player [0-9]+'s Vehicle\.[A-Za-z0-9_]+: copy spawned, driving in" 15
+expect "summons: player [0-9]+'s $VEHICLE: copy spawned, driving in" 15
 expect_peer 'summon: our car parked by us' 30
-expect "summons: player [0-9]+'s Vehicle\.[A-Za-z0-9_]+ parked here" 10
+expect "summons: player [0-9]+'s $VEHICLE parked here" 10
 # Its owner drives it (its puppet in that copy), then gets out 80 m away.
 expect_peer 'summon: we get in our car' 20
-expect "player [0-9]+: drives Vehicle\.[A-Za-z0-9_]+, its parked copy" 15
+expect "player [0-9]+: drives $VEHICLE, its parked copy" 15
 expect_peer 'out of the car' 30
 # Another car of theirs: the first one's copy is old.
 expect_peer 'summon: our other car Vehicle\.[A-Za-z0-9_]+ drives in from 50 m' 20
-expect "summons: player [0-9]+ summoned another car \(Vehicle\.[A-Za-z0-9_]+\): the old copy goes once out of sight" 10
+expect "summons: player [0-9]+ summoned another car \($VEHICLE\): the old copy goes once out of sight" 10
 cmd garage cars face old
 expect 'garage cars: our V faces toward the old copy' 10
 expect_peer 'summon: our other car parked by us' 30
@@ -38,7 +38,7 @@ note "after facing away: in view $unseen; it stays for: $why"
 # "none": the sweep removed it within those 2 s, before the query (seen
 # so, 2026-11-28); either way it is not in view.
 expect_value "$unseen" '~' '^(no|none)$'
-expect "summons: player [0-9]+'s old Vehicle\.[A-Za-z0-9_]+ removed out of sight" 10
+expect "summons: player [0-9]+'s old $VEHICLE removed out of sight" 10
 pause 2
 query old summons old
 expect_value "$old" = 0

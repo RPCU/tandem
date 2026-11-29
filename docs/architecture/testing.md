@@ -346,7 +346,14 @@ and sets VAR; `expect_value V OP W` (OP `=`, `!=`, `~` an ERE, `<`, `<=`,
 `query before health` … `query after health`, `expect_changed "$before"
 "$after" down`. `task scenarios:check` refuses a query the scripts do not
 answer, an unknown operator or change, a compared variable the scenario
-never sets, and a VAR that is one of the harness's own (`$out`). The
+never sets, and a VAR that is one of the harness's own (`$out`). A record
+in a game's log line is its name from our own table (`TandemNames.Of`,
+mod-compat.md, "Record names"), the same with or without CET:
+`task scenarios:check` (`tools/record-names.py scenarios`) refuses a
+record a scenario names that the table lacks (`python3
+tools/record-names.py write` adds it) and a wildcard record
+(`Vehicle\.[A-Za-z0-9_]+`), which an unnamed car's id
+(`<TDBID:XXXXXXXX:XX>`) would not match: `$VEHICLE` takes either. The
 scenarios that assert effects so: `npcs-shoot-guest`,
 `combat-friendly-fire(-off)` (health), `npcs-hurt-guest`,
 `combat-melee-guest` (`health` before the host's first hit, then `health

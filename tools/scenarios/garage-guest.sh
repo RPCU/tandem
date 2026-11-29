@@ -17,7 +17,7 @@ expect 'garage: [0-9]+ vehicles in our garage, .*earned in co-op [1-9][0-9]* \(0
 cmd garage summon
 expect 'garage: summon asked \((true|false)\)' 10
 # Our own car arrives (unless the game restricts summoning here).
-expect 'garage: our Vehicle\.[A-Za-z0-9_]+ is here' 40
+expect "garage: our $VEHICLE is here" 40
 shot garage-summon
 reject 'garage: .* unlocked in our own garage'
 reject 'watchdog: game thread silent'

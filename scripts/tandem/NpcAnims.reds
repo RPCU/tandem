@@ -797,7 +797,7 @@ public class TandemNpcAnims {
       }
     }
     if unread && !sent.unread {
-      TandemDegraded.Fallback("workspot unread", s"npc \(sent.npc) (\(TDBID.ToStringDEBUG(npc.GetRecordID()))): \(why)");
+      TandemDegraded.Fallback("workspot unread", s"npc \(sent.npc) (\(TandemNames.Of(npc.GetRecordID()))): \(why)");
     }
     sent.unread = unread;
   }
@@ -893,7 +893,7 @@ public class TandemNpcAnims {
       words += s" stance \(a.stance) -> \(b.stance)";
     }
     if (which & 8) != 0 {
-      words += s" weapon \(TDBID.ToStringDEBUG(a.weapon)) -> \(TDBID.ToStringDEBUG(b.weapon))";
+      words += s" weapon \(TandemNames.Of(a.weapon)) -> \(TandemNames.Of(b.weapon))";
     }
     if (which & 16) != 0 {
       words += s" workspot \(a.workspot) -> \(b.workspot)";
@@ -1085,7 +1085,7 @@ public class TandemNpcAnims {
       TandemTravel.ExpectMove(this.m_game);
       GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, to, TandemYawAngles(player.GetWorldYaw()));
     }
-    TandemNative.Log(s"npc seek: \(seen) in a workspot, the nearest \(TDBID.ToStringDEBUG(best.GetRecordID())) \(bestDistance) m away\(moved ? ", V moved to 40 m of it" : "")");
+    TandemNative.Log(s"npc seek: \(seen) in a workspot, the nearest \(TandemNames.Of(best.GetRecordID())) \(bestDistance) m away\(moved ? ", V moved to 40 m of it" : "")");
     // What the host sends of it: the workspot read as StateOf reads it.
     let spot = TandemActivity.Workspot(best.GetEntityID());
     TandemNative.Log(s"npc seek: its workspot: \(TandemNpcAnims.SpotStateName(spot.state)), resource \(spot.path), entry \(spot.entry), anim \(NameToString(IsNameValid(spot.idle) ? spot.idle : spot.anim))");
@@ -1234,7 +1234,7 @@ public class TandemNpcAnims {
     this.m_applied += 1;
     if !proxy.applied {
       proxy.applied = true;
-      TandemNative.LogDebug(s"npc anims: proxy \(proxy.npc) follows (high \(anim.highLevel), upper \(anim.upperBody), stance \(anim.stance), weapon \(TDBID.ToStringDEBUG(anim.weapon)), workspot \(anim.workspot))");
+      TandemNative.LogDebug(s"npc anims: proxy \(proxy.npc) follows (high \(anim.highLevel), upper \(anim.upperBody), stance \(anim.stance), weapon \(TandemNames.Of(anim.weapon)), workspot \(anim.workspot))");
     }
   }
 

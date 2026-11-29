@@ -30,6 +30,15 @@ public abstract class VmStubsRecords {
     return kinds;
   }
 
+  // Our table (core/src/record_names.inc) holds every name these tests use.
+  public static func TandemRecords_Name(id: TweakDBID) -> String {
+    return TDBID.ToStringDEBUG(id);
+  }
+
+  public static func TandemRecords_Hash(id: TweakDBID) -> String {
+    return "<TDBID:00000000:00>";
+  }
+
   public static func TandemBossRules_PhaseOf(effects: array<TweakDBID>) -> Int32 {
     let phase = 0;
     for id in effects {
@@ -99,6 +108,12 @@ public class TandemVmTestRecords {
     let leg = VmScene.Record(t"BaseStatusEffect.DismemberedLegLeft", gamedataStatusEffectType.Misc, []);
     TandemVmAssert(TandemOutcomes.IsLimbEffect(leg), "a limb by its id");
     TandemVmAssert(!TandemOutcomes.IsLimbEffect(stun), "a stun is no limb");
+  }
+
+  // A log's name: our table's, "none" for no record.
+  public static func TestNames() -> Void {
+    TandemVmEqualStr(TandemNames.Of(t"Attacks.FragGrenade"), "Attacks.FragGrenade", "our table's");
+    TandemVmEqualStr(TandemNames.Of(TDBID.None()), "none", "no record");
   }
 
   // A boss's phase from its effects' ids.

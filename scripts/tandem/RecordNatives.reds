@@ -15,4 +15,9 @@ public native class TandemRecords extends IScriptable {
   // (Johnny's relic, Songbird's Blackwall), 32 a crippled or dismembered
   // limb, 64 Johnny.
   public static native func Kinds(id: TweakDBID, tags: array<CName>) -> Int32
+  // A record's name from our own table (core/src/record_names.inc), "" when
+  // not ours: for the logs, through TandemNames.Of.
+  public static native func Name(id: TweakDBID) -> String
+  // Its id as text, "<TDBID:XXXXXXXX:XX>", for one without a name.
+  public static native func Hash(id: TweakDBID) -> String
 }

@@ -393,7 +393,7 @@ public class TandemStealth {
       this.m_cloakedInCombat = player.IsInCombat();
     }
     TandemNative.SendStealth(flags, visibility, camo);
-    TandemNative.Log(s"stealth: ours sent: camo \((flags & 1) != 0) (\(TDBID.ToStringDEBUG(camo))), blocking \((flags & 2) != 0), crouch \((flags & 4) != 0), visibility \(visibility)");
+    TandemNative.Log(s"stealth: ours sent: camo \((flags & 1) != 0) (\(TandemNames.Of(camo))), blocking \((flags & 2) != 0), crouch \((flags & 4) != 0), visibility \(visibility)");
     this.m_sent = true;
     this.m_sentFlags = flags;
     this.m_sentVisibility = visibility;
@@ -498,7 +498,7 @@ public class TandemStealth {
       TandemNative.Log(s"stealth: player \(p)'s camo blocks: \(dropped) NPC(s) lost them");
     }
     if NotEquals(camoOn, wasOn) {
-      TandemNative.Log(s"stealth: player \(p) camo \(camoOn ? "on" : "off") (\(TDBID.ToStringDEBUG(camo)))");
+      TandemNative.Log(s"stealth: player \(p) camo \(camoOn ? "on" : "off") (\(TandemNames.Of(camo)))");
     }
     TandemNative.Log(s"stealth: player \(p): visibility \(visibility), crouch \((flags & 4) != 0)");
     state.flags = flags;

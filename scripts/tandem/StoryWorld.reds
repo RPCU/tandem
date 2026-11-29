@@ -74,7 +74,7 @@ public class TandemStoryWorld {
         let record: wref<District_Record> = district.GetDistrictRecord();
         if IsDefined(record) {
           let id = record.GetID();
-          name = TDBID.ToStringDEBUG(id);
+          name = TandemNames.Of(id);
         }
       }
     }

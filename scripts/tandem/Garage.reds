@@ -88,7 +88,7 @@ public class TandemGarage {
         this.m_summoned = summoned;
         let car = GameInstance.FindEntityByID(this.m_game, summoned) as VehicleObject;
         if IsDefined(car) {
-          TandemNative.Log(s"garage: our \(TDBID.ToStringDEBUG(car.GetRecordID())) is here, \(Vector4.Distance(car.GetWorldPosition(), player.GetWorldPosition())) m from our V");
+          TandemNative.Log(s"garage: our \(TandemNames.Of(car.GetRecordID())) is here, \(Vector4.Distance(car.GetWorldPosition(), player.GetWorldPosition())) m from our V");
         }
       }
     }
@@ -101,11 +101,11 @@ public class TandemGarage {
       for vehicle in now_ {
         if !ArrayContains(this.m_known, vehicle) {
           if now - this.m_boughtAt < 30.0 {
-            TandemNative.Log(s"garage: \(TDBID.ToStringDEBUG(vehicle)) is new in our garage: bought, not shared");
+            TandemNative.Log(s"garage: \(TandemNames.Of(vehicle)) is new in our garage: bought, not shared");
           } else {
             let at = player.GetWorldPosition();
             let told = TandemStory.VehicleUnlocked(vehicle, at.X, at.Y, at.Z);
-            TandemNative.Log(s"garage: \(TDBID.ToStringDEBUG(vehicle)) is new in our garage: \(told) guest(s) that took part are told");
+            TandemNative.Log(s"garage: \(TandemNames.Of(vehicle)) is new in our garage: \(told) guest(s) that took part are told");
           }
         }
       }
@@ -118,7 +118,7 @@ public class TandemGarage {
   // our ledger changed (the caller stores it for the next save).
   public func Earned(vehicle: TweakDBID, questHash: Uint32, host: String) -> Bool {
     let system = GameInstance.GetVehicleSystem(this.m_game);
-    let name = TDBID.ToStringDEBUG(vehicle);
+    let name = TandemNames.Of(vehicle);
     let owned = system.IsVehiclePlayerUnlocked(vehicle);
     if !TandemStory.CarryVehicle(vehicle, questHash, owned) {
       TandemNative.Log(s"garage: \(name) with \(host): credited already");
@@ -190,7 +190,7 @@ public class TandemGarage {
         slots.SetActiveVehicle(other);
         let cooldown = system.IsActivePlayerVehicleOnCooldown(other.vehicleType);
         let asked = system.SpawnActivePlayerVehicle(other.vehicleType);
-        TandemNative.Log(s"garage: summon of our other car \(TDBID.ToStringDEBUG(other.recordID)) asked (\(asked)), on cooldown \(cooldown), our \(TDBID.ToStringDEBUG(current)) out before \(IsDefined(ours))");
+        TandemNative.Log(s"garage: summon of our other car \(TandemNames.Of(other.recordID)) asked (\(asked)), on cooldown \(cooldown), our \(TandemNames.Of(current)) out before \(IsDefined(ours))");
       }
     } else if Equals(command, "garage dismiss") {
       // (test) our summoned car sent away, as the garage does when another
@@ -199,10 +199,10 @@ public class TandemGarage {
       if IsDefined(car) {
         // The garage's id with the name the garage keeps (a bare cast left
         // the name empty: the car stayed, 2026-11-28).
-        let name = TDBID.ToStringDEBUG(car.GetRecordID());
+        let name = TandemNames.Of(car.GetRecordID());
         let id = TandemGarage.IdOf(this.m_game, car.GetRecordID());
         system.DespawnPlayerVehicle(id);
-        TandemNative.Log(s"garage: our \(name) sent away (id \(NameToString(id.name)), \(TDBID.ToStringDEBUG(id.recordID))); out after: \(IsDefined(TandemSummons.OurCar(this.m_game)))");
+        TandemNative.Log(s"garage: our \(name) sent away (id \(NameToString(id.name)), \(TandemNames.Of(id.recordID))); out after: \(IsDefined(TandemSummons.OurCar(this.m_game)))");
         let check = new TandemDismissCheck();
         check.game = this.m_game;
         check.record = name;

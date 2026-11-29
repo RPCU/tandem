@@ -323,6 +323,10 @@ jobs:
       - name: No script function too big for the VM
         run: python3 tools/scripts-size.py
 
+      # task names:check (part of scripts:check and scenarios:check)
+      - name: Record names from our table, never a debug name compared
+        run: python3 tools/record-names.py
+
       # task refs:check (scc, task scripts:check, cannot run here)
       - name: Script calls and TweakDB records of ours exist
         run: python3 tools/scripts-refs.py

@@ -106,7 +106,7 @@ public abstract class TandemWorldCommands {
       for npc in npcs {
         let id = npc.GetEntityID();
         let at = npc.GetWorldPosition();
-        TandemNative.Log(s"npcs: \(EntityID.ToDebugStringDecimal(id)) static \(EntityID.IsStatic(id)) \(TDBID.ToStringDEBUG(npc.GetRecordID())) \(NameToString(npc.GetCurrentAppearanceName())) at (\(at.X), \(at.Y), \(at.Z))");
+        TandemNative.Log(s"npcs: \(EntityID.ToDebugStringDecimal(id)) static \(EntityID.IsStatic(id)) \(TandemNames.Of(npc.GetRecordID())) \(NameToString(npc.GetCurrentAppearanceName())) at (\(at.X), \(at.Y), \(at.Z))");
       }
     } else if StrBeginsWith(command, "loot") {
       TandemLoot.Command(system.GetGameInstance(), command);

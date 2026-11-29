@@ -289,7 +289,7 @@ public abstract class TandemThreats {
       if found < 24 && IsDefined(character) && IsDefined(character.CharacterType()) {
         let kind = EnumValueToString("gamedataNPCType", Cast<Int64>(EnumInt(character.CharacterType().Type())));
         if Equals(kind, type) {
-          TandemNative.Log(s"threats: record \(TDBID.ToStringDEBUG(character.GetID())) is a \(type)");
+          TandemNative.Log(s"threats: record \(TandemNames.Of(character.GetID())) is a \(type)");
           found += 1;
         }
       }
@@ -342,7 +342,7 @@ public abstract class TandemThreats {
       k += 2.0;
     }
     let mid = new Vector4(at.X + out.X * 4.0, at.Y + out.Y * 4.0, at.Z, 1.0);
-    TandemNative.Log(s"threats: 2 hostiles (\(TDBID.ToStringDEBUG(record))\(hostileToV ? "" : ", to the puppets only")) by player \(players[0])'s puppet, \(FloatToStringPrec(Vector4.Distance(mid, at), 1)) m from it, \(FloatToStringPrec(Vector4.Distance(mid, from), 1)) m from our V");
+    TandemNative.Log(s"threats: 2 hostiles (\(TandemNames.Of(record))\(hostileToV ? "" : ", to the puppets only")) by player \(players[0])'s puppet, \(FloatToStringPrec(Vector4.Distance(mid, at), 1)) m from it, \(FloatToStringPrec(Vector4.Distance(mid, from), 1)) m from our V");
   }
 }
 

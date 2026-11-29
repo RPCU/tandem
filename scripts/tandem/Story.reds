@@ -1431,7 +1431,7 @@ public class TandemStorySystem extends ScriptableSystem {
     for npc in player.GetNPCsAroundObject(60.0) {
       // Johnny by his record (records::KindsOf: a name only another mod gives).
       if (TandemRecords.Kinds(npc.GetRecordID(), none) & 64) != 0 {
-        found += s" \(TDBID.ToStringDEBUG(npc.GetRecordID()))";
+        found += s" \(TandemNames.Of(npc.GetRecordID()))";
       }
     }
     if NotEquals(found, this.m_companions) {
@@ -1456,7 +1456,7 @@ public class TandemStorySystem extends ScriptableSystem {
   public func OnOurEffect(effect: TweakDBID, applied: Bool) -> Void {
     if this.IsHostInSession() {
       TandemStory.SendEffect(effect, applied);
-      TandemNative.Log(s"story: effect \(TDBID.ToStringDEBUG(effect)) \(applied ? "on" : "off") our V, sent");
+      TandemNative.Log(s"story: effect \(TandemNames.Of(effect)) \(applied ? "on" : "off") our V, sent");
     }
   }
 
@@ -1477,11 +1477,11 @@ public class TandemStorySystem extends ScriptableSystem {
       }
       ArrayPush(this.m_effects, effect);
       StatusEffectHelper.ApplyStatusEffect(player, effect);
-      TandemNative.Log(s"story: effect \(TDBID.ToStringDEBUG(effect)) with the host");
+      TandemNative.Log(s"story: effect \(TandemNames.Of(effect)) with the host");
     } else if ArrayContains(this.m_effects, effect) {
       ArrayRemove(this.m_effects, effect);
       StatusEffectHelper.RemoveStatusEffect(player, effect);
-      TandemNative.Log(s"story: effect \(TDBID.ToStringDEBUG(effect)) over");
+      TandemNative.Log(s"story: effect \(TandemNames.Of(effect)) over");
     }
   }
 
@@ -1618,7 +1618,7 @@ public class TandemStorySystem extends ScriptableSystem {
     }
     ArrayPush(this.m_sessionItems, record);
     ArrayPush(this.m_sessionCounts, quantity);
-    TandemNative.Log(s"story: session item \(TDBID.ToStringDEBUG(record)) x\(quantity) (the host's quest prop: ours until we leave)");
+    TandemNative.Log(s"story: session item \(TandemNames.Of(record)) x\(quantity) (the host's quest prop: ours until we leave)");
   }
 
   private func RemoveSessionItems() -> Void {
@@ -1828,17 +1828,17 @@ public class TandemStorySystem extends ScriptableSystem {
     this.NoteQuest(questHash);
     let pay = TandemStory.CarryPay(questHash, reward);
     if pay == 1 {
-      TandemNative.Log(s"reward: \(TDBID.ToStringDEBUG(reward)) already given in co-op");
+      TandemNative.Log(s"reward: \(TandemNames.Of(reward)) already given in co-op");
       return;
     }
     if pay == 2 {
-      TandemNative.Log(s"reward: \(TDBID.ToStringDEBUG(reward)) (quest \(questHash)): we finished that quest alone, not paid again");
+      TandemNative.Log(s"reward: \(TandemNames.Of(reward)) (quest \(questHash)): we finished that quest alone, not paid again");
       return;
     }
     this.Persist();
     // By our own rules: our level, our perks, our toasts (final.reds:37406).
     RPGManager.GiveReward(this.GetGameInstance(), reward);
-    TandemNative.Log(s"reward: given \(TDBID.ToStringDEBUG(reward)) (quest \(questHash))");
+    TandemNative.Log(s"reward: given \(TandemNames.Of(reward)) (quest \(questHash))");
   }
 
   // A street race we raced in a partner's race paid us its reward
@@ -1848,7 +1848,7 @@ public class TandemStorySystem extends ScriptableSystem {
   public func PayRace(reward: TweakDBID, key: Uint32) -> Int32 {
     let pay = TandemStory.CarryPay(key, reward);
     if pay != 0 {
-      TandemNative.Log(s"races: reward \(TDBID.ToStringDEBUG(reward)) (race \(key)) not paid again (\(pay == 1 ? "already given in co-op" : "that race done alone"))");
+      TandemNative.Log(s"races: reward \(TandemNames.Of(reward)) (race \(key)) not paid again (\(pay == 1 ? "already given in co-op" : "that race done alone"))");
       return pay;
     }
     this.Persist();
@@ -1858,7 +1858,7 @@ public class TandemStorySystem extends ScriptableSystem {
     ArrayPush(this.m_raceRewards, reward);
     this.m_raceRewardsAt = this.Now();
     RPGManager.GiveReward(this.GetGameInstance(), reward);
-    TandemNative.Log(s"races: reward given \(TDBID.ToStringDEBUG(reward)) (race \(key))");
+    TandemNative.Log(s"races: reward given \(TandemNames.Of(reward)) (race \(key))");
     return 0;
   }
 
@@ -2069,7 +2069,7 @@ public class TandemStorySystem extends ScriptableSystem {
       } else {
         StatusEffectHelper.RemoveStatusEffect(player, record);
       }
-      TandemNative.Log(s"story: test restriction \(TDBID.ToStringDEBUG(record)) \(turnOn ? "on" : "off") our V");
+      TandemNative.Log(s"story: test restriction \(TandemNames.Of(record)) \(turnOn ? "on" : "off") our V");
     } else if Equals(command, "story join") {
       this.AcceptOffer();
     } else if Equals(command, "story state") {
@@ -2107,7 +2107,7 @@ protected cb func OnSceneTierChange(newState: Int32) -> Bool {
 protected cb func OnRewardEvent(evt: ref<RewardEvent>) -> Bool {
   let story = TandemStorySystem.Get(this.GetGame());
   if IsDefined(story) && story.AlreadyRewarded(evt.rewardName) {
-    TandemNative.Log(s"reward: \(TDBID.ToStringDEBUG(evt.rewardName)) was earned in co-op: not paid again");
+    TandemNative.Log(s"reward: \(TandemNames.Of(evt.rewardName)) was earned in co-op: not paid again");
     return true;
   }
   let result = wrappedMethod(evt);

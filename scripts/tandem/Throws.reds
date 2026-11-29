@@ -353,7 +353,7 @@ public class TandemThrows {
 
   private func SendOurs(copy: ref<TandemThrowCopy>) -> Void {
     TandemFight.SendThrow(copy.id, copy.kind, copy.flags, copy.item, copy.origin, copy.velocity, copy.npc, copy.at);
-    this.Once(n"ours", s"throws: our throw \(copy.id) (kind \(copy.kind), flags \(copy.flags), \(TDBID.ToStringDEBUG(copy.item))) sent, at \(Vector4.Length(copy.velocity)) m/s");
+    this.Once(n"ours", s"throws: our throw \(copy.id) (kind \(copy.kind), flags \(copy.flags), \(TandemNames.Of(copy.item))) sent, at \(Vector4.Length(copy.velocity)) m/s");
   }
 
   // Our smart weapon fired: the round homes on what it is locked on, on the
@@ -546,7 +546,7 @@ public class TandemThrows {
           copy.launched = true;
           copy.launchedAt = now;
         } else if now - copy.since > 1.5 {
-          TandemNative.Log(s"throws: player \(copy.player)'s throw \(copy.id) (\(TDBID.ToStringDEBUG(copy.item))) not shown: no thrower or item to throw it from");
+          TandemNative.Log(s"throws: player \(copy.player)'s throw \(copy.id) (\(TandemNames.Of(copy.item))) not shown: no thrower or item to throw it from");
           keep = false;
         }
       } else if !IsDefined(copy.object) {
@@ -604,7 +604,7 @@ public class TandemThrows {
     }
     let template = TweakDBInterface.GetCName(copy.item + t".projectileTemplateName", n"None");
     if !IsNameValid(template) {
-      this.Once(n"template", s"throws: no projectile template for \(TDBID.ToStringDEBUG(copy.item)): its copies are not shown");
+      this.Once(n"template", s"throws: no projectile template for \(TandemNames.Of(copy.item)): its copies are not shown");
       return false;
     }
     let launch = new gameprojectileSpawnerLaunchEvent();
@@ -649,7 +649,7 @@ public class TandemThrows {
     }
     let grenade = held as BaseGrenade;
     if !IsDefined(grenade) {
-      this.Once(n"notGrenade", s"throws: \(TDBID.ToStringDEBUG(copy.item)) is not a grenade here");
+      this.Once(n"notGrenade", s"throws: \(TandemNames.Of(copy.item)) is not a grenade here");
       return false;
     }
     let record = TweakDBInterface.GetGrenadeRecord(copy.item);
@@ -673,7 +673,7 @@ public class TandemThrows {
     grenade.QueueEvent(launch);
     transactions.RemoveItemFromSlot(thrower, slot, false);
     // Once per kind of grenade: combat-throw-kinds throws eight in a row.
-    this.Once(StringToName(s"grenade \(TDBID.ToStringDEBUG(copy.item))"), s"throws: player \(copy.player)'s grenade \(copy.id) (\(TDBID.ToStringDEBUG(copy.item))) launched from \((copy.flags & TandemThrows.ByNpcFlag()) != 0 ? "its proxy" : "their puppet") at \(Vector4.Length(copy.velocity)) m/s");
+    this.Once(StringToName(s"grenade \(TandemNames.Of(copy.item))"), s"throws: player \(copy.player)'s grenade \(copy.id) (\(TandemNames.Of(copy.item))) launched from \((copy.flags & TandemThrows.ByNpcFlag()) != 0 ? "its proxy" : "their puppet") at \(Vector4.Length(copy.velocity)) m/s");
     return true;
   }
 
@@ -732,7 +732,7 @@ public class TandemThrows {
       if copy.launched && !IsDefined(copy.object) && copy.kind != TandemThrows.GrenadeKind() && copy.player == player && player != 0u {
         this.Adopt(copy, object);
         // Once per item: a knife, then an axe (combat-throw-knife).
-        this.Once(StringToName(s"bound \(TDBID.ToStringDEBUG(copy.item))"), s"throws: player \(copy.player)'s throw \(copy.id) (kind \(copy.kind)) flies here");
+        this.Once(StringToName(s"bound \(TandemNames.Of(copy.item))"), s"throws: player \(copy.player)'s throw \(copy.id) (kind \(copy.kind)) flies here");
         if copy.ended {
           this.Finish(copy);
         }

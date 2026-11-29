@@ -606,7 +606,7 @@ public class TandemTradeTable {
     let why = TandemTradeTable.WhyNot(player, data);
     if StrLen(why) > 0 {
       this.Notice("Trade-NotForTrade", 3.0, TandemText.Get(why));
-      TandemNative.Log(s"trade: \(TDBID.ToStringDEBUG(ItemID.GetTDBID(id))) not put on the table: \(TandemText.English(why))");
+      TandemNative.Log(s"trade: \(TandemNames.Of(ItemID.GetTDBID(id))) not put on the table: \(TandemText.English(why))");
       return false;
     }
     let stack = this.FindStack(id);
@@ -626,7 +626,7 @@ public class TandemTradeTable {
       ArrayPush(this.m_stacks, stack);
     }
     stack.quantity = on + put;
-    TandemNative.Log(s"trade: \(TDBID.ToStringDEBUG(ItemID.GetTDBID(id))) x\(stack.quantity) on the table");
+    TandemNative.Log(s"trade: \(TandemNames.Of(ItemID.GetTDBID(id))) x\(stack.quantity) on the table");
     this.SendOffer();
     return true;
   }
@@ -640,7 +640,7 @@ public class TandemTradeTable {
     if stack.quantity <= 0 {
       ArrayRemove(this.m_stacks, stack);
     }
-    TandemNative.Log(s"trade: \(TDBID.ToStringDEBUG(ItemID.GetTDBID(id))) x\(amount) taken back");
+    TandemNative.Log(s"trade: \(TandemNames.Of(ItemID.GetTDBID(id))) x\(amount) taken back");
     this.SendOffer();
     return true;
   }
@@ -829,7 +829,7 @@ public class TandemTradeTable {
       let have = ts.GetItemQuantity(player, id);
       if have < item.quantity {
         short += 1;
-        TandemNative.Log(s"trade: \(TDBID.ToStringDEBUG(item.record)): we have \(have) of the \(item.quantity) we gave");
+        TandemNative.Log(s"trade: \(TandemNames.Of(item.record)): we have \(have) of the \(item.quantity) we gave");
       }
       if have > 0 {
         ts.RemoveItem(player, id, Min(have, item.quantity));
@@ -851,7 +851,7 @@ public class TandemTradeTable {
         // We own that very item already (co-op gave every player one): this
         // one gets another seed rather than vanish into it.
         id = ItemID.CreateFromSeedWithOffset(item.record, item.seed, 1);
-        TandemNative.Log(s"trade: \(TDBID.ToStringDEBUG(item.record)) seed \(item.seed) is ours already: taken under another seed");
+        TandemNative.Log(s"trade: \(TandemNames.Of(item.record)) seed \(item.seed) is ours already: taken under another seed");
       }
       let ok = ts.GiveItem(player, id, item.quantity);
       if item.seed != 0u {
@@ -890,7 +890,7 @@ public class TandemTradeTable {
           p += 1;
         }
       }
-      TandemNative.Log(s"trade: took \(TDBID.ToStringDEBUG(item.record)) x\(item.quantity) (\(ok)), \(item.stats) stats, \(item.parts) parts");
+      TandemNative.Log(s"trade: took \(TandemNames.Of(item.record)) x\(item.quantity) (\(ok)), \(item.stats) stats, \(item.parts) parts");
       i += 1;
     }
     let got = TandemTrade.TradeMoney(3);

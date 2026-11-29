@@ -50,6 +50,7 @@ addresses, 192.0.2.x / 198.51.100.x / 203.0.113.x, and fake names).
 | `task scripts:test`      | our scripts run in redscript-vm on tests/scripts, no game    |
 | `task logic:check`       | no new script function full of decisions: rules go in core   |
 | `task refs:check`        | script calls of ours and our TweakDB records exist           |
+| `task names:check`       | record names from our table; no debug name read or compared  |
 | `task scenarios:check`   | scenarios name real peer flags, commands, helpers, log lines |
 | `task degraded:check`    | degradation ids: catalogue, texts EN + FR, doc rows, uses    |
 | `task coverage:check`    | coverage map: rows name real scenarios, regression marks     |
@@ -75,7 +76,7 @@ of memory); push the branch and read the run (Git, below). Locally, the
 cheap ones: `task relay:test` for `relay/`, `task pilot:test` for
 `tools/pilot/`, `task k8s:check` for `deploy/`,
 `task natives:check`, `task strings:check`, `task menu:check`,
-`task threads:check`, `task logic:check`, `task refs:check`, `task scenarios:check`,
+`task threads:check`, `task logic:check`, `task refs:check`, `task names:check`, `task scenarios:check`,
 `task degraded:check`, `task coverage:check` and `task docs:check`;
 `task scripts:check` for `scripts/` needs the game machine, or its cached base
 (`GAME_HOST=offline.invalid`), as does `task scripts:test`.
@@ -179,6 +180,15 @@ build slots) and copies the DLL, `.pdb` and `tandem-peer` back; then
   `tools/scripts-uninitialized.py`). A local assigned on every path before
   any read may keep its bare declaration with the comment
   `// assigned on every path` on that line.
+- **Never read a record's name to decide**: `TDBID.ToStringDEBUG` is empty
+  unless CET supplies TweakDB's names (a clean install has none). Compare
+  ids (`t"…"`) or read the record (type, tags, fields; core's
+  `records::KindsOf`); a log names a record with `TandemNames.Of(id)`, our
+  own table (`core/src/record_names.inc`; after naming a new record:
+  `tools/record-names.py write`). `task names:check` (scripts:check,
+  scenarios:check, CI) refuses `ToStringDEBUG` elsewhere, a name compared,
+  a stale table and a scenario's wildcard record (`$VEHICLE`)
+  (mod-compat.md, "Record names").
 - **No array intrinsic or struct field on a call's result**: put it in a
   local first (`let players = system.PuppetPlayers();`). The VM reads
   `ArrayContains(f(), x)`, `ArraySize(f())`, `f()[i]` or

@@ -206,7 +206,7 @@ public class TandemSummons {
     let player = GetPlayer(this.m_game);
     let from = IsDefined(player) ? player.GetWorldPosition() : at;
     if IsDefined(car) {
-      TandemNative.Log(s"summons: our \(TDBID.ToStringDEBUG(record)) is out, \(moving ? "driving in" : "parked")\(arrived ? ", arrived" : "") \(Vector4.Distance(at, from)) m from our V");
+      TandemNative.Log(s"summons: our \(TandemNames.Of(record)) is out, \(moving ? "driving in" : "parked")\(arrived ? ", arrived" : "") \(Vector4.Distance(at, from)) m from our V");
     } else {
       TandemNative.Log("summons: no car of ours out");
     }
@@ -297,7 +297,7 @@ public class TandemSummons {
     if still >= (enRoute ? TandemSummons.StuckSeconds() : 1.0) {
       TandemNative.SendVehicle(at, car.GetWorldOrientation(), new Vector4(0.0, 0.0, 0.0, 0.0));
       if enRoute {
-        TandemNative.Log(s"summons: our \(TDBID.ToStringDEBUG(car.GetRecordID())) stopped on its way (\(FloatToStringPrec(still, 1)) s still, the summon still en route): parked where it stands");
+        TandemNative.Log(s"summons: our \(TandemNames.Of(car.GetRecordID())) stopped on its way (\(FloatToStringPrec(still, 1)) s still, the summon still en route): parked where it stands");
       }
       this.Say(car, false);
       return;
@@ -393,11 +393,11 @@ public class TandemSummons {
         }
         if Equals(why, "") && system.RemoveOldCopy(old.body) {
           this.m_removed += 1;
-          TandemNative.Log(s"summons: player \(old.player)'s old \(TDBID.ToStringDEBUG(old.record)) removed out of sight, \(far) m from our V");
+          TandemNative.Log(s"summons: player \(old.player)'s old \(TandemNames.Of(old.record)) removed out of sight, \(far) m from our V");
         } else {
           if NotEquals(why, old.why) {
             old.why = why;
-            TandemNative.LogDebug(s"summons: player \(old.player)'s old \(TDBID.ToStringDEBUG(old.record)) stays: \(why)");
+            TandemNative.LogDebug(s"summons: player \(old.player)'s old \(TandemNames.Of(old.record)) stays: \(why)");
           }
           ArrayPush(kept, old);
         }
@@ -577,7 +577,7 @@ public class TandemSummons {
         }
       } else {
         if IsDefined(entry) && entry.record != record {
-          TandemNative.Log(s"summons: player \(other) summoned another car (\(TDBID.ToStringDEBUG(record))): the old copy goes once out of sight");
+          TandemNative.Log(s"summons: player \(other) summoned another car (\(TandemNames.Of(record))): the old copy goes once out of sight");
           this.Retire(entry);
           this.Forget(other);
           entry = null;
@@ -614,13 +614,13 @@ public class TandemSummons {
       let copy = TandemTraffic.Body(game, entry.body);
       if !moving && IsDefined(copy) {
         entry.placeUntil = this.m_now + 1.0;
-        TandemNative.Log(s"summons: player \(other)'s \(TDBID.ToStringDEBUG(entry.record)) parked here, \(Vector4.Distance(said, here)) m from our V");
+        TandemNative.Log(s"summons: player \(other)'s \(TandemNames.Of(entry.record)) parked here, \(Vector4.Distance(said, here)) m from our V");
         // Its summon ended on its owner's game: the game's own arrival on
         // our copy (VehicleComponent.HonkAndFlash, a bike on its stand).
         if (TandemNative.RemoteOwnCarFlags(other) / 2) % 2 == 1 {
           TandemSummons.Arrive(game, copy);
           this.m_honked += 1;
-          TandemNative.Log(s"summons: player \(other)'s \(TDBID.ToStringDEBUG(entry.record)) arrived: honked and flashed here");
+          TandemNative.Log(s"summons: player \(other)'s \(TandemNames.Of(entry.record)) arrived: honked and flashed here");
         }
       }
       if moving && IsDefined(copy) && IsDefined(copy as BikeObject) {
@@ -634,7 +634,7 @@ public class TandemSummons {
     if moving && !entry.following && stream.W > 0.0
       && (Vector4.Distance(stream, said) < 25.0 || entry.mark.W == 0.0 || Vector4.Distance(stream, entry.mark) > 0.5) {
       entry.following = true;
-      TandemNative.Log(s"summons: player \(other)'s \(TDBID.ToStringDEBUG(entry.record)) follows its owner's stream, driving in");
+      TandemNative.Log(s"summons: player \(other)'s \(TandemNames.Of(entry.record)) follows its owner's stream, driving in");
     }
     let at = said;
     if moving && entry.following {
@@ -657,7 +657,7 @@ public class TandemSummons {
       if EntityID.IsDefined(back) {
         entry.body = back;
         this.m_adopted += 1;
-        TandemNative.Log(s"summons: player \(other)'s \(TDBID.ToStringDEBUG(entry.record)): its old copy is out again");
+        TandemNative.Log(s"summons: player \(other)'s \(TandemNames.Of(entry.record)): its old copy is out again");
         return;
       }
       // The copy of that car we have: the one its owner drove (and left),
@@ -666,7 +666,7 @@ public class TandemSummons {
       if IsDefined(last) && last.GetRecordID() == entry.record {
         entry.body = last.GetEntityID();
         this.m_adopted += 1;
-        TandemNative.Log(s"summons: player \(other)'s \(TDBID.ToStringDEBUG(entry.record)): its copy is the one we have, \(Vector4.Distance(last.GetWorldPosition(), here)) m from our V");
+        TandemNative.Log(s"summons: player \(other)'s \(TandemNames.Of(entry.record)): its copy is the one we have, \(Vector4.Distance(last.GetWorldPosition(), here)) m from our V");
         return;
       }
       if Vector4.Distance(at, here) > TandemSummons.Range() {
@@ -676,8 +676,8 @@ public class TandemSummons {
       if !EntityID.IsDefined(id) {
         if !entry.unseen {
           entry.unseen = true;
-          TandemNative.Log(s"summons: player \(other)'s \(TDBID.ToStringDEBUG(entry.record)): no copy could be spawned");
-          TandemDegraded.Fallback("summoned car unseen", s"player \(other)'s summoned \(TDBID.ToStringDEBUG(entry.record)): no copy could be spawned");
+          TandemNative.Log(s"summons: player \(other)'s \(TandemNames.Of(entry.record)): no copy could be spawned");
+          TandemDegraded.Fallback("summoned car unseen", s"player \(other)'s summoned \(TandemNames.Of(entry.record)): no copy could be spawned");
         }
         return;
       }
@@ -686,7 +686,7 @@ public class TandemSummons {
       system.ParkCopy(id, other);
       this.m_spawned += 1;
       entry.placeUntil = this.m_now + 1.0;
-      TandemNative.Log(s"summons: player \(other)'s \(TDBID.ToStringDEBUG(entry.record)): copy spawned, \(moving ? "driving in" : "parked"), \(Vector4.Distance(at, here)) m from our V");
+      TandemNative.Log(s"summons: player \(other)'s \(TandemNames.Of(entry.record)): copy spawned, \(moving ? "driving in" : "parked"), \(Vector4.Distance(at, here)) m from our V");
       return;
     }
     // Its owner drives it, a partner (or our V) sits at its wheel, it rolls
@@ -746,7 +746,7 @@ public class TandemSummons {
     let player = GetPlayer(game);
     let here = IsDefined(player) ? player.GetWorldPosition() : new Vector4(0.0, 0.0, 0.0, 0.0);
     let ours = TandemSummons.OurCar(game);
-    let line = s"garage cars: ours \(IsDefined(ours) ? TDBID.ToStringDEBUG(ours.GetRecordID()) : "none")";
+    let line = s"garage cars: ours \(IsDefined(ours) ? TandemNames.Of(ours.GetRecordID()) : "none")";
     if IsDefined(ours) {
       line += s" \(Vector4.Distance(ours.GetWorldPosition(), here)) m from our V, said \(this.m_saidMoving ? "driving in" : "parked")";
     }
@@ -754,7 +754,7 @@ public class TandemSummons {
     for car in this.m_cars {
       let body = TandemTraffic.Body(game, car.body);
       let place = IsDefined(body) ? s"\(Vector4.Distance(body.GetWorldPosition(), here)) m" : "no copy";
-      line += s"; player \(car.player)'s \(TDBID.ToStringDEBUG(car.record)) \(place)\(car.following ? ", following" : "")";
+      line += s"; player \(car.player)'s \(TandemNames.Of(car.record)) \(place)\(car.following ? ", following" : "")";
     }
     TandemNative.Log(line);
   }

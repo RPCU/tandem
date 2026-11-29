@@ -105,7 +105,7 @@ public abstract class TandemBladeTest {
     let installed = IsDefined(data) ? data.GetActiveItem(gamedataEquipmentArea.ArmsCW) : ItemID.None();
     let held = GameInstance.GetTransactionSystem(game).GetItemInSlot(player, t"AttachmentSlots.WeaponRight") as WeaponObject;
     let melee = player.GetPlayerStateMachineBlackboard().GetInt(GetAllBlackboardDefs().PlayerStateMachine.MeleeWeapon);
-    return s"installed \(ItemID.IsValid(installed) ? TDBID.ToStringDEBUG(ItemID.GetTDBID(installed)) : "none"), held \(TandemOutcomes.WeaponText(held)), melee \(melee)";
+    return s"installed \(ItemID.IsValid(installed) ? TandemNames.Of(ItemID.GetTDBID(installed)) : "none"), held \(TandemOutcomes.WeaponText(held)), melee \(melee)";
   }
 
   private static func Give(game: GameInstance, player: ref<PlayerPuppet>, name: String) -> Void {
@@ -159,7 +159,7 @@ public abstract class TandemBladeTest {
       return "no V";
     }
     let held = GameInstance.GetTransactionSystem(game).GetItemInSlot(player, t"AttachmentSlots.WeaponRight") as WeaponObject;
-    let weapon = IsDefined(held) ? TDBID.ToStringDEBUG(ItemID.GetTDBID(held.GetItemID())) : "none";
+    let weapon = IsDefined(held) ? TandemNames.Of(ItemID.GetTDBID(held.GetItemID())) : "none";
     let blade = IsDefined(held) && held.IsBlade();
     let data = PlayerDevelopmentSystem.GetData(player);
     let milestone = IsDefined(data) ? data.IsNewPerkBought(gamedataNewPerkType.Reflexes_Right_Milestone_2) : -1;

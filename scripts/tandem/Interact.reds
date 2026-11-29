@@ -229,7 +229,7 @@ public class TandemInteract {
       return;
     }
     this.m_layer = evt.layerData.tag;
-    this.Ask(owner.GetEntityID(), wrapper.action, detail, 1 + 4, s"\(NameToString(wrapper.action)) \(TDBID.ToStringDEBUG(record)) from \(NameToString(owner.GetClassName())) \(EntityID.ToDebugString(owner.GetEntityID()))");
+    this.Ask(owner.GetEntityID(), wrapper.action, detail, 1 + 4, s"\(NameToString(wrapper.action)) \(TandemNames.Of(record)) from \(NameToString(owner.GetClassName())) \(EntityID.ToDebugString(owner.GetEntityID()))");
     this.m_layer = n"";
   }
 
@@ -532,7 +532,7 @@ public class TandemInteract {
     }
     if this.Asks(id) {
       let record = ItemID.GetTDBID(items[0].GetID());
-      this.Ask(id, n"Loot", TDBID.ToNumber(record), 1 + 4, s"Loot \(TDBID.ToStringDEBUG(record)) from \(NameToString(object.GetClassName())) (test)");
+      this.Ask(id, n"Loot", TDBID.ToNumber(record), 1 + 4, s"Loot \(TandemNames.Of(record)) from \(NameToString(object.GetClassName())) (test)");
     } else {
       TandemNative.Log("interact use: not the host's object (apart, alone, or not placed): ours, as solo");
     }

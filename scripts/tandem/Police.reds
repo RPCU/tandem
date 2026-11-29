@@ -583,7 +583,7 @@ public class TandemPolice {
   }
 
   private static func KindOf(car: ref<TandemPoliceCar>) -> String {
-    return car.av ? s"AV \(TDBID.ToStringDEBUG(car.record))" : s"car \(TDBID.ToStringDEBUG(car.record))";
+    return car.av ? s"AV \(TandemNames.Of(car.record))" : s"car \(TandemNames.Of(car.record))";
   }
 
   private func StageOf(player: Uint32) -> Int32 {
@@ -820,7 +820,7 @@ public class TandemPolice {
     this.m_pointsKind = 0;
     this.m_pointsAt = this.m_now;
     GameInstance.GetPreventionSpawnSystem(this.m_game).FindPursuitPointsRangeAsync(origins, near, far, Cast<Uint32>(wanted), records, true, NavGenAgentSize.Human, this, "OnPursuitPoints");
-    TandemNative.Log(s"police: \(wanted) unit(s) asked for player \(player) (level \(stage), \(TDBID.ToStringDEBUG(records[0])), \(near)-\(far) m)");
+    TandemNative.Log(s"police: \(wanted) unit(s) asked for player \(player) (level \(stage), \(TandemNames.Of(records[0])), \(near)-\(far) m)");
   }
 
   // Our tickets of that kind (0 units, 1 cars, 2 AVs) on their way to that
@@ -936,7 +936,7 @@ public class TandemPolice {
     car.since = this.m_now;
     ArrayPush(this.m_cars, car);
     if car.av {
-      TandemNative.Log(s"police: AV \(TDBID.ToStringDEBUG(car.record)) out for player \(player) (\(aboard) aboard)");
+      TandemNative.Log(s"police: AV \(TandemNames.Of(car.record)) out for player \(player) (\(aboard) aboard)");
       return true;
     }
     if IsDefined(puppet) {
@@ -951,7 +951,7 @@ public class TandemPolice {
       TandemPolice.Chase(vehicle, puppet, 10.0);
       car.chasedAt = this.m_now;
     }
-    TandemNative.Log(s"police: car \(TDBID.ToStringDEBUG(car.record)) chasing player \(player) (\(aboard) aboard)");
+    TandemNative.Log(s"police: car \(TandemNames.Of(car.record)) chasing player \(player) (\(aboard) aboard)");
     return true;
   }
 
@@ -977,7 +977,7 @@ public class TandemPolice {
         NPCPuppet.ChangeHighLevelState(body, gamedataNPCHighLevelState.Combat);
       }
     }
-    TandemNative.Log(s"police: unit \(TDBID.ToStringDEBUG(body.GetRecordID())) out for player \(player)");
+    TandemNative.Log(s"police: unit \(TandemNames.Of(body.GetRecordID())) out for player \(player)");
   }
 
   private func IsUnit(id: EntityID) -> Bool {
@@ -1202,7 +1202,7 @@ public class TandemPolice {
     // navmesh has the streets too.
     let size = search >= 2 ? 0 : 1;
     GameInstance.GetPreventionSpawnSystem(this.m_game).FindPursuitPointsRangeAsync(origins, near, far, 4u, crew, true, IntEnum<NavGenAgentSize>(size), this, "OnPursuitPoints");
-    TandemNative.Log(s"police: a place for a car asked for player \(player) (level \(stage), \(TDBID.ToStringDEBUG(record.GetID())), \(near)-\(far) m, agent size \(size))");
+    TandemNative.Log(s"police: a place for a car asked for player \(player) (level \(stage), \(TandemNames.Of(record.GetID())), \(near)-\(far) m, agent size \(size))");
   }
 
   // A car's place when the level's range has none: this near and far.
@@ -1260,7 +1260,7 @@ public class TandemPolice {
     let request = TandemPolice.StrategyRequest(this.TableFor(stage), strategy);
     let ticket = spawner.RequestChaseVehicle(this.m_pointsVehicle, this.m_pointsCrew, request);
     this.AddTicket(ticket, player, 1, place);
-    TandemNative.Log(s"police: car \(TDBID.ToStringDEBUG(this.m_pointsVehicle)) asked for player \(player) (level \(stage), strategy \(EnumInt(strategy)), \(ArraySize(this.m_pointsCrew)) aboard)");
+    TandemNative.Log(s"police: car \(TandemNames.Of(this.m_pointsVehicle)) asked for player \(player) (level \(stage), strategy \(EnumInt(strategy)), \(ArraySize(this.m_pointsCrew)) aboard)");
     return 1;
   }
 
@@ -1307,7 +1307,7 @@ public class TandemPolice {
           if !car.av && this.m_now - car.chasedAt > 8.0 && !body.IsChasingTarget() && VehicleComponent.HasActiveDriverMounted(this.m_game, car.id) && Vector4.Distance(position, target) > 30.0 {
             TandemPolice.Chase(body, puppet, -1.0);
             car.chasedAt = this.m_now;
-            TandemNative.Log(s"police: car \(TDBID.ToStringDEBUG(car.record)) chasing player \(player) again");
+            TandemNative.Log(s"police: car \(TandemNames.Of(car.record)) chasing player \(player) again");
           }
         }
       }
@@ -1354,7 +1354,7 @@ public class TandemPolice {
     let ticket = GameInstance.GetPreventionSpawnSystem(this.m_game).RequestAVSpawnAtLocation(record, Cast<Vector3>(place));
     ArrayPush(this.m_avFor, player);
     this.AddTicket(ticket, player, 2, new Vector4(0.0, 0.0, 0.0, 0.0));
-    TandemNative.Log(s"police: AV \(TDBID.ToStringDEBUG(record)) asked for player \(player), \(Vector4.Distance(place, from)) m from it");
+    TandemNative.Log(s"police: AV \(TandemNames.Of(record)) asked for player \(player), \(Vector4.Distance(place, from)) m from it");
     return 1;
   }
 
@@ -1439,7 +1439,7 @@ public class TandemPolice {
       return false;
     }
     TandemStreet.SendCrime(player, 1, 0, 0, 0.0, system.SharedNpcOf(npc.GetEntityID()), 0u, culprit.GetWorldPosition());
-    TandemNative.Log(s"police: \(TDBID.ToStringDEBUG(npc.GetRecordID())) calls the police on player \(player)");
+    TandemNative.Log(s"police: \(TandemNames.Of(npc.GetRecordID())) calls the police on player \(player)");
     return true;
   }
 

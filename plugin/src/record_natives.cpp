@@ -12,6 +12,7 @@
 #include <RedLib.hpp>
 
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace tandem::plugin {
@@ -35,9 +36,24 @@ struct TandemRecords : Red::IScriptable {
     return static_cast<std::int32_t>(records::KindsOf(Key(id), hashes));
   }
 
+  // A record's name from our own table (records::NameOf), "" when not ours:
+  // for the logs (TandemNames.Of).
+  static Red::CString Name(Red::TweakDBID id) {
+    return Red::CString(std::string(records::NameOf(Key(id))).c_str());
+  }
+
+  // Its id as text (records::HashOf), for one without a name.
+  static Red::CString Hash(Red::TweakDBID id) {
+    return Red::CString(records::HashOf(Key(id)).c_str());
+  }
+
   RTTI_IMPL_TYPEINFO(TandemRecords);
   RTTI_IMPL_ALLOCATOR();
 };
 } // namespace tandem::plugin
 
-RTTI_DEFINE_CLASS(tandem::plugin::TandemRecords, "TandemRecords", { RTTI_METHOD(Kinds); });
+RTTI_DEFINE_CLASS(tandem::plugin::TandemRecords, "TandemRecords", {
+  RTTI_METHOD(Kinds);
+  RTTI_METHOD(Name);
+  RTTI_METHOD(Hash);
+});

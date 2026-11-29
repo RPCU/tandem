@@ -193,12 +193,13 @@ public class TandemPaint {
     return template;
   }
 
-  // One string per paint ("": stock).
+  // One string per paint ("": stock), its records by id (a name is empty
+  // without another mod: every unique paint was one).
   public static func Key(paint: TandemCarPaint) -> String {
     if paint.flags == 0 {
       return "";
     }
-    return s"\(paint.flags) \(paint.primary) \(paint.secondary) \(paint.lightsHue) \(TDBID.ToStringDEBUG(paint.unique)) on \(TDBID.ToStringDEBUG(paint.vehicle))";
+    return s"\(paint.flags) \(paint.primary) \(paint.secondary) \(paint.lightsHue) \(TDBID.ToNumber(paint.unique)) on \(TDBID.ToNumber(paint.vehicle))";
   }
 
   // "primary 255,0,0 secondary 0,255,0 lights 120", "unique NAME", "stock".
@@ -207,7 +208,7 @@ public class TandemPaint {
       return "stock";
     }
     if TandemPaint.Has(paint.flags, 8) {
-      return s"unique \(TDBID.ToStringDEBUG(paint.unique))";
+      return s"unique \(TandemNames.Of(paint.unique))";
     }
     let out = "";
     if TandemPaint.Has(paint.flags, 1) {
@@ -409,8 +410,8 @@ public class TandemPaint {
     let template = TandemPaint.Template(paint, known);
     let on = paint.flags != 0 && known;
     if !known {
-      TandemNative.Log(s"paint: player \(copy.player)'s car copy: no template \(TDBID.ToStringDEBUG(paint.unique)) in this game (a mod's), stock paint kept");
-      TandemDegraded.Fallback("record substituted", s"player \(copy.player)'s car paint: no template \(TDBID.ToStringDEBUG(paint.unique)) in this game: stock paint kept");
+      TandemNative.Log(s"paint: player \(copy.player)'s car copy: no template \(TandemNames.Of(paint.unique)) in this game (a mod's), stock paint kept");
+      TandemDegraded.Fallback("record substituted", s"player \(copy.player)'s car paint: no template \(TandemNames.Of(paint.unique)) in this game: stock paint kept");
     }
     ps.SetVehicleVisualCustomizationTemplate(template);
     ps.SetVehicleVisualCustomizationActive(on);
@@ -490,7 +491,7 @@ public class TandemPaint {
         if paint.flags != 0 {
           this.Finish(copy, car, paint);
         }
-        TandemNative.Log(s"paint car: \(TDBID.ToStringDEBUG(car.GetRecordID())): \(TandemPaint.Describe(paint))");
+        TandemNative.Log(s"paint car: \(TandemNames.Of(car.GetRecordID())): \(TandemPaint.Describe(paint))");
       } else {
         TandemNative.Log("paint car: the car is not ready");
       }
