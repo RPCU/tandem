@@ -206,7 +206,11 @@ regression`): every scenario marked `# regression` (passed in game,
   full run at least every 7 days). Every sweep notes its passes, with the
   fingerprint of their inputs (`tools/scenario-inputs.py`), in
   `~/.cache/tandem/passes.txt` (`TANDEM_PASSES`): coverage.md, "The
-  regression set", with where the time goes and the estimates.
+  regression set", with where the time goes. Estimated: about 2.6 h from
+  cold (4.3 h on one game, every scenario every time); after one commit,
+  about 17 min at the median (none for a change to core or the mock
+  player alone, all of it for one to `System.reds` or the plugin's shared
+  files); what of each feature needs the game: coverage.md's Game-only.
 - **One connection to the game machine** (`tools/game.sh`, `scenario.sh`,
   `sweep.sh`): OpenSSH's multiplexing (`~/.cache/tandem/ssh-%C`, kept
   5 min after its last use) instead of a handshake for each of the hundred
