@@ -166,8 +166,8 @@ constexpr Info kCatalogue[] = {
      "where another game runs the street, our own passers-by and traffic stay as the engine runs "
      "them: some are seen twice"},
     {"body not hidden", Degraded, Fallback,
-     "a body of ours held back stayed out of the scene for 10 s and was not hidden: it may show "
-     "again as it streams in"},
+     "a body of ours held back had a scene request pending for 10 s and was not hidden: it may "
+     "show again"},
     // The engine's world state (engine/worldstate.cpp), then its fallback.
     {"world nodes", Degraded, State,
      "a guest in the host's world keeps its own story's world nodes and prefab variants (a "

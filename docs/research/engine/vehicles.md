@@ -1025,7 +1025,9 @@ The partner of pair-crowd-crossings (instance c, main 47708dc5, with
   disposed corpse): on the game thread's frame, eight a frame, a crowd
   manager's agent gets the drop mark and goes its manager's way (§13.192,
   never detached by us), any other is hidden only through the dispose gate
-  (attached, no request pending, outside the detach phase); one not
-  attached for 10 s is left (`body not hidden`). The proof asked: five
+  (no request pending, outside the detach phase; a body already detached
+  too, its request then a no-op: one waited 10 s for its attach in the
+  first proof run); one whose request stays pending 10 s is left
+  (`body not hidden`). The proof asked: five
   crash-free pair-crowd-crossings with a watch finding no dangling agent.
   [unverified]

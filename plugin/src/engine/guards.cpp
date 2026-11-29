@@ -463,7 +463,7 @@ int RemoveIfStubbed(void *entity, bool mayRemove) {
   return 1;
 }
 
-bool DisposeAllowed(void *entity) {
+bool DisposeAllowed(void *entity, bool attachedOnly) {
   if (!entity)
     return false;
   if (!g_gateOn.load(std::memory_order_relaxed))
@@ -473,7 +473,7 @@ bool DisposeAllowed(void *entity) {
   const auto *scene = ref ? *reinterpret_cast<const std::uint8_t *const *>(ref) : nullptr;
   const bool busy = !scene ||
                     *reinterpret_cast<const std::uint32_t *>(scene + kScenePhaseFlag) != 0 ||
-                    bytes[kEntityStatus] != kAttached ||
+                    (attachedOnly && bytes[kEntityStatus] != kAttached) ||
                     (*reinterpret_cast<const std::uint32_t *>(bytes + kEntityRequest) & 0xF) != 0;
   if (busy)
     g_gateWaited.fetch_add(1, std::memory_order_relaxed);
