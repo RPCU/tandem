@@ -4353,6 +4353,8 @@ public class TandemSystem extends ScriptableSystem {
   // behaves (its high-level AI state, whether it sees V as hostile).
   // (test) each "npc hostile" NPC, once it exists: hostile to our V and to
   // every remote player's puppet.
+  // script logic: a test command's upkeep of live entities (attitudes,
+  // threats, its report lines): engine calls only, nothing for core to decide.
   private func TickHostileTests() -> Void {
     let report = this.Now() - this.m_lastHostileReport >= 5.0;
     if report {
