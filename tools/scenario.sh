@@ -142,6 +142,8 @@ if [ "${TANDEM_SSH_MUX:-1}" != 0 ] && mkdir -p "$HOME/.cache/tandem"; then
   ssh_mux=(-o ControlMaster=auto -o "ControlPath=$HOME/.cache/tandem/ssh-%C" -o ControlPersist=300)
 fi
 remote() { ssh "${ssh_mux[@]}" "$host" "$@"; }
+# (In the background: exec, so that $! is ssh itself and a kill stops it.)
+remote_exec() { exec ssh "${ssh_mux[@]}" "$host" "$@"; }
 
 # This game's mock players (pgrep ARGS), as tools/game.sh's own_peers.
 own_peers() {
@@ -168,20 +170,88 @@ peers_running() {
   if [ -n "$scoped" ]; then [ -n "$(own_peers -x tandem-peer)" ]; else pgrep -x tandem-peer >/dev/null 2>&1; fi
 }
 
+# The game's log, streamed: every check reads the log since the mark. Asked
+# of the game machine, each read was an ssh round trip carrying the whole
+# log since the mark, twice a second per check; instead one `tail -F` per
+# log (over the shared connection, from the mark on) copies its lines here
+# as the game writes them ($cache/mirror/), and the checks read that copy
+# every 0.1 s: they answer as soon as a line comes. Only complete lines are
+# read (one still being written waits for the next read). Before a check
+# that a line did not come (reject, at_most, the end's checks), before a
+# count a later read compares with (query's earlier answers) and before the
+# evidence, the copy catches up with the game machine's line count
+# (mirror_sync). Its stream gone or behind: read on the game machine, as
+# before.
+declare -A mirror_pid=() mirror_base=() mirror_out=()
+mirror_dir=$cache/mirror
+# mirror PATH FROM: PATH (on the game machine) streamed from its line FROM+1.
+mirror() {
+  local path=$1 from=$2 pid=${mirror_pid[$1]:-}
+  if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && [ "${mirror_base[$path]}" -le "$from" ]; then return 0; fi
+  [ -z "$pid" ] || kill "$pid" 2>/dev/null || true
+  [ -z "${mirror_out[$path]:-}" ] || rm -f "${mirror_out[$path]}"
+  mkdir -p "$mirror_dir"
+  mirror_out[$path]=$mirror_dir/$(printf '%s' "$path" | md5sum | cut -c1-12)-$from-$$.log
+  # (A scenario is stopped at 900 s: the stream ends by then on its own too.)
+  remote_exec "exec timeout ${MIRROR_MAX:-1200} tail -s 0.1 -n +$((from + 1)) -F '$path' 2>/dev/null" </dev/null >"${mirror_out[$path]}" 2>/dev/null &
+  mirror_pid[$path]=$! mirror_base[$path]=$from
+}
+mirror_alive() { [ -n "${mirror_pid[$1]:-}" ] && kill -0 "${mirror_pid[$1]}" 2>/dev/null; }
+# mirrored PATH FROM: its complete lines after line FROM; status 1 (nothing
+# printed) when no stream holds them.
+mirrored() {
+  local path=$1 from=$2 n
+  mirror_alive "$path" && [ "${mirror_base[$path]}" -le "$from" ] || return 1
+  n=$(wc -l <"${mirror_out[$path]}")
+  from=$((from - mirror_base[$path]))
+  ((n > from)) || return 0
+  sed -n "$((from + 1)),${n}p" "${mirror_out[$path]}"
+}
+# mirror_sync PATH: the copy holds every line the game machine has (3 s at
+# most; else its stream is dropped and reads go to the game machine).
+mirror_sync() {
+  local path=$1 want i
+  mirror_alive "$path" || return 0
+  want=$(remote "wc -l < '$path'") || return 0
+  for i in $(seq 1 30); do
+    (($(wc -l <"${mirror_out[$path]}") + mirror_base[$path] >= want)) && return 0
+    sleep 0.1
+  done
+  echo "  harness: the log's stream of $path is behind: read on the game machine"
+  kill "${mirror_pid[$path]}" 2>/dev/null || true
+  unset "mirror_pid[$path]"
+}
+mirrors_stop() {
+  local path
+  for path in "${!mirror_pid[@]}"; do kill "${mirror_pid[$path]}" 2>/dev/null || true; done
+  for path in "${!mirror_out[@]}"; do rm -f "${mirror_out[$path]}"; done
+  return 0
+}
+# A check's poll: 0.1 s on the streamed copy, 0.5 s when it reads the game
+# machine.
+nap() { if mirror_alive "$1"; then sleep 0.1; else sleep 0.5; fi; }
+
 # The game log's lines since the mark (its file and line count at the start).
 mark_file='' mark_line=0 referee_from=0 peer_mark=0
 mark() {
   read -r mark_file mark_line < <(remote "cd '$dir'; f=\$(ls -t red4ext/logs/tandem-*.log | head -1); echo \"\$f \$(wc -l < \"\$f\")\"")
   peer_mark=$(wc -l <"$peer_log" 2>/dev/null || echo 0)
+  mirror "$dir/$mark_file" "$mark_line"
 }
 # (Not the test reset's own lines: "test reset: ready (on foot, …)" would
 # answer a scenario's 'on foot'.)
-since() { remote "cd '$dir'; tail -n +$((mark_line + 1)) '$mark_file'" | { grep -av '] \[script\] test reset: ' || true; }; }
+since() {
+  { mirrored "$dir/$mark_file" "$mark_line" || remote "cd '$dir'; tail -n +$((mark_line + 1)) '$mark_file'"; } |
+    { grep -av '] \[script\] test reset: ' || true; }
+}
+synced() { mirror_sync "$dir/$mark_file"; }
 
 out=''
 fail() {
   echo "  FAIL: $1"
   mkdir -p "$out"
+  synced >/dev/null 2>&1 || true
+  [ -z "${partnered:-}" ] || psynced >/dev/null 2>&1 || true
   since >"$out/game.log" 2>/dev/null || true
   tail -n +$((peer_mark + 1)) "$peer_log" >"$out/peer.log" 2>/dev/null || true
   [ -z "${partnered:-}" ] || psince >"$out/partner.log" 2>/dev/null || true
@@ -230,6 +300,7 @@ ensure() {
   if grep -q '^launched' <<<"$output"; then
     mark
     mark_line=0
+    mirror "$dir/$mark_file" 0
   elif [ -z "$mark_file" ]; then
     mark
   fi
@@ -239,10 +310,10 @@ ensure() {
   # from its mark (the session's first lines are its to read): only the
   # hang check starts after it (boot_line).
   local teleport since_t silent back start=$SECONDS
-  teleport=$(remote "grep -n 'elsewhere: a teleport' '$mark_file' | tail -1 | cut -d: -f1")
+  teleport=$(remote "cd '$dir'; grep -n 'elsewhere: a teleport' '$mark_file' | tail -1 | cut -d: -f1")
   if [ -n "$teleport" ]; then
     while ((SECONDS - start < 30)); do
-      since_t=$(remote "tail -n +$teleport '$mark_file'")
+      since_t=$(remote "cd '$dir'; tail -n +$teleport '$mark_file'")
       silent=$(grep -cE 'watchdog: game thread (silent|paused)' <<<"$since_t" || true)
       back=$(grep -c 'watchdog: game thread back' <<<"$since_t" || true)
       if ((silent > 0 && back >= silent)) || ((silent == 0 && SECONDS - start >= 8)); then
@@ -250,7 +321,7 @@ ensure() {
       fi
       sleep 1
     done
-    boot_line=$(remote "wc -l < '$mark_file'")
+    boot_line=$(remote "cd '$dir'; wc -l < '$mark_file'")
   fi
   # At the scenario's first ensure, the game running its build: alone.
   [ -n "$alone_checked" ] || {
@@ -319,19 +390,20 @@ pilot() {
   [ "$status" = 0 ] || fail "the pilot's routine $1 did not pass ($cache/pilot.log)"
 }
 reset() {
-  local result status=0 silent back moves
+  local result status=0 silent back
   silent=$(watchdog_lines 'silent|paused')
   back=$(watchdog_lines back)
-  moves=$(since | grep -c 'elsewhere: a teleport' || true)
   result=$($game test-reset 2>&1) || status=$?
   echo "  ${result:-test reset: no answer}"
   [ "$status" = 0 ] || fail "the game is not in its test state"
   # The reset's teleport to the test field from far away goes through a
   # loading screen (the watchdog's "silent" line, which scenarios reject):
-  # wait it out and mark after it (comms-objective on instance b,
-  # 2026-11-22).
-  # The watchdog speaks 5 s into the silence: after a teleport, wait for it.
-  [ "$(since | grep -c 'elsewhere: a teleport' || true)" = "$moves" ] || sleep 7
+  # mark after it (comms-objective on instance b, 2026-11-22). Its "ready"
+  # comes after 1.5 s of standing still with the world running (no gap
+  # between ticks, TestReset.reds): any loading screen is over and its
+  # watchdog lines said (5 s into it, then "back"). (Was 7 s more after a
+  # teleport from elsewhere, for the watchdog to speak.)
+  synced
   past_loading "$silent" "$back"
 }
 sessioned=0
@@ -347,15 +419,18 @@ host_world() {
   beside=$(build/linux/peer/tandem-peer play-info "$file" | sed -n 's/^beside: //p')
   [ -n "$beside" ] || fail "$file holds no state of its host"
   echo "  hosting the recorded session $file"
+  settle_from=$(settled_lines)
   cmd "$beside"
-  expect 'teleport: ' 10
-  pause 5
+  # The world around that spot streams in before the recording plays (was
+  # a fixed 5 s): our V settled there (TestReset.reds).
+  await_settled ours "$settle_from" '' '' '' 90 >/dev/null || fail "our V did not settle beside the recorded host within 90 s"
   sessioned=1
   peer host --play-session "$file" "$@"
 }
 # at_most N REGEX: no more than N such game log lines so far.
 at_most() {
   local count
+  synced
   count=$(since | grep -cE "$2" || true)
   if [ "$count" -le "$1" ]; then
     echo "  ok, $count (at most $1): $2"
@@ -377,10 +452,11 @@ play() {
   beside=$(build/linux/peer/tandem-peer play-info "$file" | sed -n 's/^beside: //p')
   [ -n "$beside" ] || fail "$file holds no state of its V"
   echo "  replaying $file"
+  settle_from=$(settled_lines)
   cmd "$beside"
-  expect 'teleport: ' 10
-  # A far teleport loads the world around V before the replay walks it.
-  pause 5
+  # A far teleport loads the world around V before the replay walks it
+  # (was a fixed 5 s): our V settled there (TestReset.reds).
+  await_settled ours "$settle_from" '' '' '' 90 >/dev/null || fail "our V did not settle where the replay starts within 90 s"
   played=1
   peer join "$address:$port" --play "$file" "$@"
 }
@@ -416,27 +492,65 @@ getent() {
 # The watchdog's lines so far (silent or paused, back), and the loading screen that
 # came since those counts, waited out and the log marked after it.
 watchdog_lines() { since | grep -cE "watchdog: game thread ($1)" || true; }
+# Its callers come here once our V has settled (the game's "teleport:
+# settled" line or the reset's "ready": standing still with the world
+# running, so past any loading screen). One on the way said so (the
+# watchdog's "silent" or "paused" line, 5 s into it): the log is marked
+# past its "back" line (said as the ticks come back, before the settling),
+# which scenarios would take for a hang. (Was: a poll every 2 s for "back",
+# then 5 s more for the streaming, which the settling now waits for.)
 past_loading() {
   [ "$(watchdog_lines 'silent|paused')" != "$1" ] || return 0
-  # Our V's position is set before the loading screen ends: the world
-  # around it streams in only after (fixtures-survey found nothing at
-  # three spots, each shot still the loading screen). Its end is the
-  # watchdog's "back" line; then the streaming's few seconds.
   local waited=$SECONDS
   while [ "$(watchdog_lines back)" = "$2" ] && ((SECONDS - waited < 90)); do
-    sleep 2
+    nap "$dir/$mark_file"
   done
-  pause 5
-  echo "  (a loading screen on the way, $((SECONDS - waited)) s: the log marked after it)"
+  echo "  (a loading screen on the way: the log marked after it)"
   mark
 }
+# The game's "teleport: settled at X Y Z after N s" lines (TestReset.reds):
+# our V stood still 1 s over 20 ticks with no gap after a move. How many
+# there are since the mark (caught up first), and await_settled ours|partner
+# FROM X Y Z SECS: the first after the FROM-th within 4 m of X Y Z (any,
+# with X empty), printed; status 1 when none came within SECS.
+settled_lines() {
+  synced
+  since | grep -cF 'teleport: settled at ' || true
+}
+psettled_lines() {
+  psynced
+  psince | grep -cF 'teleport: settled at ' || true
+}
+await_settled() {
+  local who=$1 from=$2 x=$3 y=$4 z=$5 secs=$6 start=$SECONDS line path=$dir/$mark_file
+  [ "$who" = ours ] || path=$pdir/$pmark_file
+  while ((SECONDS - start < secs)); do
+    if [ "$who" = ours ]; then line=$(since); else line=$(psince); fi
+    line=$(grep -F 'teleport: settled at ' <<<"$line" | tail -n +$((from + 1)) | awk -v x="$x" -v y="$y" -v z="$z" '{
+      for (i = 1; i < NF; i++) if ($i == "at") { dx = $(i + 1) - x; dy = $(i + 2) - y; dz = $(i + 3) - z; break }
+      if (x == "" || dx * dx + dy * dy + dz * dz < 16) { print; exit } }')
+    if [ -n "$line" ]; then
+      echo "${line%$'\r'}"
+      return 0
+    fi
+    # (Status 2: the game thread silent; the caller fails, out of this
+    # command substitution.)
+    if [ "$who" = ours ] && stalled; then return 2; fi
+    nap "$path"
+  done
+  return 1
+}
 moved() {
-  local silent back
+  local silent back from
   silent=$(watchdog_lines 'silent|paused')
   back=$(watchdog_lines back)
+  from=$(settled_lines)
   cmd "$@"
-  # The watchdog says "silent" after 5 s without a tick.
-  sleep 7
+  # The settle watch armed after it (a goto that does not move our V makes
+  # no jump to arm it): its line once our V stands still there, through a
+  # loading screen too. (Was a fixed 7 s for the watchdog to speak.)
+  query _armed settle
+  await_settled ours "$from" '' '' '' 90 >/dev/null || fail "our V did not settle within 90 s of: $*"
   past_loading "$silent" "$back"
 }
 fixture_file=tools/scenarios/fixtures.txt
@@ -449,34 +563,35 @@ spot() {
 }
 fixtures() { awk '!/^#/ && NF >= 4 { print $1 }' "$fixture_file"; }
 at() {
-  local where x y z start=$SECONDS line silent back
+  local where x y z start=$SECONDS line='' silent back from limit=45 status
   where=$(spot "$1") || fail "no fixture '$1' in $fixture_file"
   read -r x y z _ <<<"$where"
   silent=$(watchdog_lines 'silent|paused')
   back=$(watchdog_lines back)
+  from=$(settled_lines)
   cmd teleport "$where"
-  while ((SECONDS - start < 45)); do
-    sleep 1
-    if stalled; then fail "game thread silent after the teleport to $1"; fi
-    cmd test query position
-    sleep 0.5
-    line=$(since | grep -F 'test query: position = ' | tail -1 || true)
-    line=${line%$'\r'}
-    if [ -n "$line" ] && awk -v w="${line#*position = }" -v x="$x" -v y="$y" -v z="$z" 'BEGIN {
-      split(w, p, " "); dx = p[1] - x; dy = p[2] - y; dz = p[3] - z
-      exit !(dx * dx + dy * dy + dz * dz < 16) }'; then
+  # There and settled: the game's line within 4 m of the spot (our V stood
+  # still 1 s with the world running, TestReset.reds), 45 s at most, 90 s
+  # when a loading screen came. (Was: its position asked every 1.5 s, then
+  # a fixed 3 s for the streaming.)
+  while ((SECONDS - start < limit)); do
+    status=0
+    line=$(await_settled ours "$from" "$x" "$y" "$z" $((limit - (SECONDS - start)))) || status=$?
+    if [ "$status" = 0 ]; then
       echo "  at $1 ($where) in $((SECONDS - start)) s"
-      pause 3
       past_loading "$silent" "$back"
       return 0
     fi
+    [ "$status" != 2 ] || fail "game thread silent after the teleport to $1"
+    [ "$(watchdog_lines 'silent|paused')" = "$silent" ] || limit=90
   done
+  line=$(since | grep -F 'teleport: settled at ' | tail -n +$((from + 1)) | tail -1 || true)
   # (at SPOT try: a place find_spot tries; one V does not reach is skipped.)
   [ "${2:-}" != try ] || {
-    echo "  not at $1 ($where) within 45 s (last: ${line:-no position}): skipped"
+    echo "  not at $1 ($where) within $limit s (last: ${line:-not settled}): skipped"
     return 1
   }
-  fail "our V did not come to $1 ($where) within 45 s (last: ${line:-no position})"
+  fail "our V did not come to $1 ($where) within $limit s (last: ${line:-not settled})"
 }
 # await REGEX SECS: the last game log line since the mark that matches,
 # printed; status 1 when none came within SECS (no failure: the caller
@@ -489,7 +604,7 @@ await() {
       echo "${line%$'\r'}"
       return 0
     fi
-    sleep 0.5
+    nap "$dir/$mark_file"
   done
   return 1
 }
@@ -633,7 +748,7 @@ expect() {
     if stalled; then
       fail "game thread silent while waiting for: $pattern"
     fi
-    sleep 0.5
+    nap "$dir/$mark_file"
   done
   fail "no '$pattern' in the game log within $timeout s"
 }
@@ -652,6 +767,7 @@ expect_peer2() { expect_peer "$1" "${2:-30}" "$cache/peer2.log" 0; }
 boot_line=0
 reject() {
   local pattern=${1//27450/$game_port} lines
+  synced
   lines=$(since)
   # The boot's own loading screens are not a hang (ensure: boot_line).
   if [[ $pattern == *'watchdog: game thread silent'* ]] && ((boot_line > mark_line)); then
@@ -683,6 +799,7 @@ query() {
   local _var=$1 _asked _from _line _start=$SECONDS
   shift
   _asked="$*"
+  synced
   _from=$(since | grep -cF "test query: $_asked = " || true)
   cmd test query "$_asked"
   while ((SECONDS - _start < 10)); do
@@ -694,7 +811,7 @@ query() {
       return 0
     fi
     if since | grep -qF "test query: unknown: $_asked"; then fail "no such query: $_asked"; fi
-    sleep 0.5
+    nap "$dir/$mark_file"
   done
   fail "no answer to 'test query $_asked' within 10 s"
 }
@@ -739,6 +856,7 @@ numeric() { [[ $1 =~ ^-?[0-9]+(\.[0-9]+)?$ ]]; }
 # logged the first time, then summed up.
 on_game_thread() {
   local names
+  synced
   names=$(since | sed -n 's/.*threads: hook \([^ ]*\) ran beside the script tick.*/\1/p' | sort -u | tr '\n' ' ' || true)
   [ -n "$names" ] || names=$(since | sed -n 's/.*threads: [1-9][0-9]* hooks beside the script tick: //p' | tail -1 || true)
   [ -n "$names" ] || return 0
@@ -804,8 +922,13 @@ fi
 pgame() { GAME_DIR=$pdir TANDEM_INSTANCE=$partner TANDEM_GAME_PORT=$pport TANDEM_PEER_OF=$partner $game "$@"; }
 pmark() {
   read -r pmark_file pmark_line < <(remote "cd '$pdir'; f=\$(ls -t red4ext/logs/tandem-*.log | head -1); echo \"\$f \$(wc -l < \"\$f\")\"")
+  mirror "$pdir/$pmark_file" "$pmark_line"
 }
-psince() { remote "cd '$pdir'; tail -n +$((pmark_line + 1)) '$pmark_file'" | { grep -av '] \[script\] test reset: ' || true; }; }
+psince() {
+  { mirrored "$pdir/$pmark_file" "$pmark_line" || remote "cd '$pdir'; tail -n +$((pmark_line + 1)) '$pmark_file'"; } |
+    { grep -av '] \[script\] test reset: ' || true; }
+}
+psynced() { mirror_sync "$pdir/$pmark_file"; }
 # The partner's screen, kept beside ours (a pair: shot NAME, pshot NAME-partner).
 pshot() { mkdir -p "$out" && pgame shot "$1" >/dev/null && cp "$cache/shots/$1.png" "$out/"; }
 pcmd() {
@@ -837,14 +960,35 @@ partner_join() {
     echo "  harness: the partner is on its death screen or in the main menu: stopped, started again"
     pgame stop >/dev/null 2>&1 || true
   fi
+  # A sweep brings it up before its pairs (tools/sweep.sh: partner_prep) and
+  # notes each start in TANDEM_PARTNER_STATE: "ok", or a "fail REASON" line
+  # per start that failed since. Two in a row: every later pair fails at
+  # once with the reason, instead of trying again for ~5 min each (boss-*,
+  # 2026-11-29: 290 s each).
+  local state=${TANDEM_PARTNER_STATE:-}
+  if [ -n "$state" ] && [ "$(grep -c '^fail' "$state" 2>/dev/null || true)" -ge 2 ]; then
+    fail "the partner game ($partner) is not running this build: it failed to start twice in this sweep ($(tail -1 "$state" | cut -d' ' -f2- | cut -c1-160))"
+  fi
   # Started once ours plays (two starts at once trip the engine's watchdog).
   # shellcheck disable=SC2086 # (PARTNER_KEYS: tandem.ini keys, split)
   output=$(pgame ensure off ${PARTNER_KEYS:-} 2>&1) || status=$?
   while IFS= read -r line; do echo "  partner: $line"; done <<<"$output"
-  [ "$status" = 0 ] || fail "the partner game ($partner) is not running this build"
+  if [ "$status" != 0 ]; then
+    [ -z "$state" ] || echo "fail $(tail -1 <<<"$output")" >>"$state"
+    fail "the partner game ($partner) is not running this build"
+  fi
+  [ -z "$state" ] || echo ok >"$state"
   pmark
   pcmd coop leave
-  sleep 3
+  # Out of any session before its reset (solo, the reset has nothing of
+  # ours to put back): its own count of players, asked until none (a
+  # session's end takes a moment; was a fixed 3 s), 10 s at most.
+  local others='' i
+  for i in $(seq 1 20); do
+    pquery others players
+    [ "$others" != none ] || break
+    sleep 0.5
+  done
   output=$(pgame test-reset 2>&1) || status=$?
   echo "  partner: ${output:-test reset: no answer}"
   [ "$status" = 0 ] || fail "the partner game is not in its test state"
@@ -884,12 +1028,13 @@ expect_partner() {
       echo "  ok (partner): $pattern"
       return 0
     fi
-    sleep 0.5
+    nap "$pdir/$pmark_file"
   done
   fail "no '$pattern' in the partner's log within $timeout s"
 }
 reject_partner() {
   local lines
+  psynced
   lines=$(psince)
   if grep -qE "$1" <<<"$lines"; then
     fail "unexpected (partner): $(grep -E "$1" <<<"$lines" | head -1 | cut -c1-160)"
@@ -900,6 +1045,7 @@ pquery() {
   local _var=$1 _asked _from _line _start=$SECONDS
   shift
   _asked="$*"
+  psynced
   _from=$(psince | grep -cF "test query: $_asked = " || true)
   pcmd test query "$_asked"
   while ((SECONDS - _start < 10)); do
@@ -910,7 +1056,7 @@ pquery() {
       echo "  partner query $_asked: ${!_var}"
       return 0
     fi
-    sleep 0.5
+    nap "$pdir/$pmark_file"
   done
   fail "no answer to the partner's 'test query $_asked' within 10 s"
 }
@@ -921,14 +1067,16 @@ pquery() {
 npcs_near() {
   local _var=$1 _who=$2 _at=$3 _r=$4 _lines _from _start=$SECONDS
   if [ "$_who" = partner ]; then
+    psynced
     _from=$(psince | grep -c 'npc list: our V at' || true)
     pcmd npc list
   else
+    synced
     _from=$(since | grep -c 'npc list: our V at' || true)
     cmd npc list
   fi
   while ((SECONDS - _start < 10)); do
-    sleep 1
+    if [ "$_who" = partner ]; then nap "$pdir/$pmark_file"; else nap "$dir/$mark_file"; fi
     if [ "$_who" = partner ]; then _lines=$(psince); else _lines=$(since); fi
     if [ "$(grep -c 'npc list: our V at' <<<"$_lines")" -gt "$_from" ]; then
       printf -v "$_var" '%s' "$(awk -v at="$_at" -v r="$_r" -v from="$_from" '
@@ -948,25 +1096,19 @@ npcs_near() {
 }
 # The partner's V at a spot (as `at`: within 4 m, then the world streams in).
 pat() {
-  local where x y z start=$SECONDS line
+  local where x y z start=$SECONDS line from
   where=$(spot "$1") || fail "no fixture '$1' in $fixture_file"
   read -r x y z _ <<<"$where"
+  from=$(psettled_lines)
   pcmd teleport "$where"
-  while ((SECONDS - start < 60)); do
-    sleep 1
-    pcmd test query position
-    sleep 0.5
-    line=$(psince | grep -F 'test query: position = ' | tail -1 || true)
-    line=${line%$'\r'}
-    if [ -n "$line" ] && awk -v w="${line#*position = }" -v x="$x" -v y="$y" -v z="$z" 'BEGIN {
-      split(w, p, " "); dx = p[1] - x; dy = p[2] - y; dz = p[3] - z
-      exit !(dx * dx + dy * dy + dz * dz < 16) }'; then
-      echo "  partner at $1 ($where) in $((SECONDS - start)) s"
-      pause 5
-      return 0
-    fi
-  done
-  fail "the partner's V did not come to $1 ($where) within 60 s (last: ${line:-no position})"
+  # As at: the partner's own "teleport: settled" line there, 60 s at most.
+  # (Was: its position asked every 1.5 s, then a fixed 5 s.)
+  if line=$(await_settled partner "$from" "$x" "$y" "$z" 60); then
+    echo "  partner at $1 ($where) in $((SECONDS - start)) s"
+    return 0
+  fi
+  line=$(psince | grep -F 'teleport: settled at ' | tail -n +$((from + 1)) | tail -1 || true)
+  fail "the partner's V did not come to $1 ($where) within 60 s (last: ${line:-not settled})"
 }
 # Both games' parity dumps at one moment, compared: no difference in this
 # category (devices: only ENTITY's, when given).
@@ -1149,6 +1291,7 @@ boss_fight() {
 partner_checks() {
   [ -n "$partnered" ] || return 0
   local names args=() id output status=0
+  psynced
   names=$(psince | sed -n 's/.*threads: hook \([^ ]*\) ran beside the script tick.*/\1/p' | sort -u | tr '\n' ' ' || true)
   [ -z "$names" ] || fail "the partner's script hooks ran beside its script tick (testing.md): $names"
   for id in "${degraded_expected[@]}"; do args+=(--allow "$id"); done
@@ -1254,26 +1397,30 @@ repair() {
 # the scenario fails.
 others_now() {
   local from line i
+  synced
   from=$(since | grep -cF 'test query: players = ' || true)
   $game cmd test query players >/dev/null || return 1
-  for i in $(seq 1 10); do
+  for i in $(seq 1 100); do
     line=$(since | grep -F 'test query: players = ' | sed -n "$((from + 1))p" || true)
     if [ -n "$line" ]; then
       line=${line%$'\r'}
       echo "${line#*'test query: players = '}"
       return 0
     fi
-    sleep 1
+    sleep 0.1
   done
   return 1
 }
 alone_checked='' scenario_file=''
 alone() {
   local others i
-  for i in 1 2 3 4 5 6; do
+  local start=$SECONDS
+  # (Asked again at once, 10 s at most: was every 2 s.)
+  while :; do
     others=$(others_now) || fail "no answer to 'test query players' within 10 s"
     [ "$others" != none ] || return 0
-    [ "$i" = 6 ] || sleep 2
+    ((SECONDS - start < 10)) || break
+    sleep 0.25
   done
   echo "  harness: a foreign player in our session ($others): left, started again"
   $game cmd coop leave >/dev/null 2>&1 || true
@@ -1300,6 +1447,7 @@ run() {
   set +e
   (
     set -e
+    trap mirrors_stop EXIT
     # The last scenario's player leaves, its session ends in the game, what
     # it left is repaired, and the game comes to its test state.
     local had_peer=''

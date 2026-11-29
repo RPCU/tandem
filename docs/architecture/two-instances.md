@@ -603,7 +603,10 @@ TANDEM_INSTANCE=a TANDEM_PARTNER=c tools/sweep.sh pair-devices-door pair-devices
 
 - **Roles**: the scenario's game hosts (`ensure host`); `partner_join` has
   the partner run the same build with co-op off (`tools/game.sh ensure
-off` on it: started once ours plays), leave any session, take its test
+off` on it: started once ours plays; a sweep brings it up before its
+  pairs, `tools/sweep.sh` `partner_prep`, and after two failed starts in a
+  row every later pair fails at once, testing.md "Waits on events, not
+  times"), leave any session (its `test query players` until `none`), take its test
   reset and `coop join 127.0.0.1:PORT` (the game machine's loopback, our
   port); it arrives beside our V (a partner found on its death screen or
   in the main menu is stopped and started again first; its solo test reset

@@ -607,8 +607,8 @@ cmd() {
   # the world runs again). Written aside and renamed: tandem polls the file
   # and took one created but not yet written as an empty command.
   printf '%s\n' "$*" | remote "f='$dir/red4ext/plugins/tandem/tandem.cmd'; \
-    for i in \$(seq 1 20); do [ -e \"\$f\" ] || break; sleep 0.25; done; cat > \"\$f.new\" && mv -f \"\$f.new\" \"\$f\"; \
-    for i in \$(seq 1 120); do [ -e \"\$f\" ] || exit 0; sleep 0.25; done; echo 'not taken (in a game?)' >&2; exit 1"
+    for i in \$(seq 1 100); do [ -e \"\$f\" ] || break; sleep 0.05; done; cat > \"\$f.new\" && mv -f \"\$f.new\" \"\$f\"; \
+    for i in \$(seq 1 600); do [ -e \"\$f\" ] || exit 0; sleep 0.05; done; echo 'not taken (in a game?)' >&2; exit 1"
   echo "sent: $*"
 }
 
@@ -989,9 +989,10 @@ test_reset() {
   local before line
   before=$(remote "cd '$dir'; grep -cE 'test reset: (ready|failed)' \"\$(ls -t red4ext/logs/tandem-*.log | head -1)\"" || true)
   cmd test reset >/dev/null
-  line=$(remote "cd '$dir'; f=\$(ls -t red4ext/logs/tandem-*.log | head -1); for i in \$(seq 1 45); do \
+  # (Looked for every 0.2 s on the game machine: taken as it comes.)
+  line=$(remote "cd '$dir'; f=\$(ls -t red4ext/logs/tandem-*.log | head -1); for i in \$(seq 1 225); do \
     if [ \"\$(grep -cE 'test reset: (ready|failed)' \"\$f\")\" -gt ${before:-0} ]; then \
-    grep -E 'test reset: (ready|failed)' \"\$f\" | tail -1; exit 0; fi; sleep 1; done; exit 1") || {
+    grep -E 'test reset: (ready|failed)' \"\$f\" | tail -1; exit 0; fi; sleep 0.2; done; exit 1") || {
     echo "test reset: no answer within 45 s" >&2
     return 1
   }
@@ -1009,9 +1010,9 @@ skip_choices() {
   for i in $(seq 1 20); do
     before=$(remote "cd '$dir'; grep -c 'test choice: ' \"\$(ls -t red4ext/logs/tandem-*.log | head -1)\"" || true)
     cmd test choice >/dev/null
-    answer=$(remote "cd '$dir'; f=\$(ls -t red4ext/logs/tandem-*.log | head -1); for i in \$(seq 1 10); do \
+    answer=$(remote "cd '$dir'; f=\$(ls -t red4ext/logs/tandem-*.log | head -1); for i in \$(seq 1 50); do \
       if [ \"\$(grep -c 'test choice: ' \"\$f\")\" -gt ${before:-0} ]; then \
-      grep -o 'test choice: .*' \"\$f\" | tail -1; exit 0; fi; sleep 0.5; done; echo 'test choice: 0 hub(s) up, no call'") ||
+      grep -o 'test choice: .*' \"\$f\" | tail -1; exit 0; fi; sleep 0.1; done; echo 'test choice: 0 hub(s) up, no call'") ||
       answer='test choice: 0 hub(s) up, no call'
     n=$(echo "$answer" | grep -o '[0-9]*' | head -1)
     if [ "${n:-0}" -gt 0 ]; then
