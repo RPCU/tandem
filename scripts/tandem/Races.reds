@@ -385,12 +385,10 @@ public class TandemRaces {
 
   private func TickOurs() -> Void {
     let racing = GameInstance.GetRacingSystem(this.m_game).IsRaceInProgress();
-    if racing {
-      this.m_seenRunning = this.m_now;
-      // A race whose HUD's grid we never heard (begun before the session).
-      if TandemRaceRules.BegunUnheard(racing, this.m_wasRacing, this.m_phase) {
-        this.Begin(2, 0);
-      }
+    this.m_seenRunning = TandemRaceRules.SeenRunning(racing, this.m_seenRunning, this.m_now);
+    // A race whose HUD's grid we never heard (begun before the session).
+    if TandemRaceRules.BegunUnheard(racing, this.m_wasRacing, this.m_phase) {
+      this.Begin(2, 0);
     }
     this.m_wasRacing = racing;
     if !TandemRaceRules.RaceOpen(this.m_phase) {
@@ -398,31 +396,17 @@ public class TandemRaces {
     }
     // The race is gone without its HUD's end: over (or left, unfinished).
     // (Only once the racing system said so during this race's run.)
-    if TandemRaceRules.RaceGone(racing, this.m_phase, this.m_seenRunning, this.m_goAt, this.m_endedAt, this.m_now) {
-      if this.OurRacer().finished || TandemRaceRules.Finishes(this.m_count, ArraySize(this.m_points)) {
-        this.OursFinished();
-      } else {
-        this.EndOurs(true);
-        return;
-      }
+    let gone = TandemRaceRules.GoneStep(TandemRaceRules.RaceGone(racing, this.m_phase, this.m_seenRunning, this.m_goAt, this.m_endedAt, this.m_now), this.OurRacer().finished, this.m_count, ArraySize(this.m_points));
+    if gone == 1 {
+      this.OursFinished();
+    } else if gone == 2 {
+      this.EndOurs(true);
+      return;
     }
     // Our checkpoints: the HUD's own fact; where our V is, is that checkpoint.
     let fact = GameInstance.GetQuestsSystem(this.m_game).GetFact(n"sq024_current_race_checkpoint_fact_add");
     if TandemRaceRules.CheckpointPassed(fact, this.m_fact, this.m_phase) {
-      // One checkpoint per rise: where our V is now.
-      let player = GetPlayer(this.m_game);
-      let us = this.OurRacer();
-      if ArraySize(this.m_points) < 64 && IsDefined(player) {
-        ArrayPush(this.m_points, player.GetWorldPosition());
-      }
-      us.checkpoint = ArraySize(this.m_points);
-      us.at = this.m_now;
-      TandemNative.Log(s"races: we passed checkpoint \(us.checkpoint)/\(this.m_count) (fact \(fact))");
-      this.CheckRoute();
-      if TandemRaceRules.Finishes(this.m_count, us.checkpoint) {
-        this.OursFinished();
-      }
-      this.SayInfo();
+      this.Passed(fact);
     }
     this.m_fact = fact;
     // The route, looked for again while on the grid (the quest may place
@@ -435,15 +419,7 @@ public class TandemRaces {
     if this.m_phase == 2 {
       this.FollowNpcs();
     }
-    // Partners that went quiet while racing are out.
-    for racer in this.m_racers {
-      if TandemRaceRules.GoneQuiet(this.m_phase, racer.who, this.m_you, racer.out, racer.finished, racer.heardAt, this.m_now) {
-        racer.out = true;
-        ArrayRemove(this.m_joiners, racer.who);
-        TandemNative.Log(s"races: player \(racer.who) went quiet: out of our race");
-        this.Notice("Race-RacerLeft", racer.who);
-      }
-    }
+    this.DropQuiet();
     if TandemRaceRules.InfoDue(this.m_lastInfo, this.m_now) {
       this.SayInfo();
     }
@@ -455,6 +431,37 @@ public class TandemRaces {
       this.SayInfo();
       this.PayJoiners();
       TandemNative.Log(s"races: our race \(this.m_race) is over");
+    }
+  }
+
+  // One checkpoint per rise of the HUD's fact (TickOurs): where our V is now.
+  private func Passed(fact: Int32) -> Void {
+    let player = GetPlayer(this.m_game);
+    let us = this.OurRacer();
+    if TandemRaceRules.KeepsPoint(ArraySize(this.m_points)) {
+      if IsDefined(player) {
+        ArrayPush(this.m_points, player.GetWorldPosition());
+      }
+    }
+    us.checkpoint = ArraySize(this.m_points);
+    us.at = this.m_now;
+    TandemNative.Log(s"races: we passed checkpoint \(us.checkpoint)/\(this.m_count) (fact \(fact))");
+    this.CheckRoute();
+    if TandemRaceRules.Finishes(this.m_count, us.checkpoint) {
+      this.OursFinished();
+    }
+    this.SayInfo();
+  }
+
+  // Partners that went quiet while racing are out (TickOurs).
+  private func DropQuiet() -> Void {
+    for racer in this.m_racers {
+      if TandemRaceRules.GoneQuiet(this.m_phase, racer.who, this.m_you, racer.out, racer.finished, racer.heardAt, this.m_now) {
+        racer.out = true;
+        ArrayRemove(this.m_joiners, racer.who);
+        TandemNative.Log(s"races: player \(racer.who) went quiet: out of our race");
+        this.Notice("Race-RacerLeft", racer.who);
+      }
     }
   }
 
@@ -911,21 +918,15 @@ public class TandemRaces {
   // ---- theirs: a partner's race ----
 
   private func HeardInfo(head: TandemRaceEvent, points: array<Vector4>) -> Void {
-    if head.starter != head.player {
-      return;
-    }
     // One race at a time: the first starter heard keeps us until its race
     // is over or goes quiet (TickTheirs), joined or not. Another starter's
     // meanwhile is not followed (two starters flapped the offer and its
-    // notices).
-    if TandemRaceRules.OtherStarter(this.m_starter, head.starter) {
+    // notices). A race new to us already over is not followed either.
+    let step = TandemRaceRules.InfoStep(head.starter, head.player, this.m_starter, head.race, this.m_theirRace, head.arg);
+    if step == 0 {
       return;
     }
-    let fresh = this.m_starter != head.starter || this.m_theirRace != head.race;
-    if fresh {
-      if head.arg >= 3 {
-        return;
-      }
+    if step == 1 {
       this.EndTheirs();
       this.m_starter = head.starter;
       this.m_theirRace = head.race;
@@ -946,30 +947,36 @@ public class TandemRaces {
     this.m_theirCar = head.record;
     this.m_theirQuest = head.questHash;
     this.m_theirPoints = points;
-    if head.checkpoint == 1 && !this.m_theirCountdown {
+    if TandemRaceRules.CountdownHeard(head.checkpoint, this.m_theirCountdown) {
       this.m_theirCountdown = true;
       if this.m_joined == 3 {
         this.Notice("Race-Ready", head.starter);
       }
     }
     if TandemRaceRules.GoHeard(head.arg, before) {
-      this.m_theirGoAt = TandemRaceRules.AtAgo(this.m_now, head.ago, this.m_now);
-      let go = TandemRaceRules.GoFor(this.m_joined);
-      if go == 1 {
-        this.Release(true);
-        if IsDefined(this.m_me) {
-          this.m_me.at = this.m_theirGoAt;
-        }
-        this.Notice("Race-Go", head.starter);
-      } else if go == 2 {
-        // Not on the grid in time: we watch.
-        this.m_joined = 4;
-        this.Notice("Race-TooLate", head.starter);
-      }
+      this.HeardGo(head);
     }
-    if head.arg >= 3 {
+    if TandemRaceRules.InfoEnded(head.arg) {
       this.Notice(head.arg == 4 ? "Race-Abandoned" : "Race-Over", head.starter);
       this.EndTheirs();
+    }
+  }
+
+  // The starter's race starts (HeardInfo): we race (seated in our car), or
+  // it is too late for us.
+  private func HeardGo(head: TandemRaceEvent) -> Void {
+    this.m_theirGoAt = TandemRaceRules.AtAgo(this.m_now, head.ago, this.m_now);
+    let go = TandemRaceRules.GoFor(this.m_joined);
+    if go == 1 {
+      this.Release(true);
+      if IsDefined(this.m_me) {
+        this.m_me.at = this.m_theirGoAt;
+      }
+      this.Notice("Race-Go", head.starter);
+    } else if go == 2 {
+      // Not on the grid in time: we watch.
+      this.m_joined = 4;
+      this.Notice("Race-TooLate", head.starter);
     }
   }
 
@@ -1315,18 +1322,22 @@ public class TandemRaces {
       return;
     }
     let mine: wref<VehicleObject>;
-    let inCar = VehicleComponent.GetVehicle(this.m_game, player, mine) && IsDefined(mine) && mine.GetEntityID() == this.m_ourCar;
-    if !inCar && this.m_theirPhase == 2 && !this.m_me.finished {
-      if this.m_carOutSince == 0.0 {
-        this.m_carOutSince = this.m_now;
-      } else if this.m_now - this.m_carOutSince > 10.0 {
-        TandemNative.Log("races: out of our race car for 10 s: we left the race");
-        this.Notice("Race-Left", this.m_starter);
-        this.Leave();
-        return;
+    let inCar = false;
+    if VehicleComponent.GetVehicle(this.m_game, player, mine) {
+      if IsDefined(mine) {
+        inCar = mine.GetEntityID() == this.m_ourCar;
       }
-    } else {
+    }
+    let out = TandemRaceRules.CarOutStep(inCar, this.m_theirPhase, this.m_me.finished, this.m_carOutSince, this.m_now);
+    if out == 0 {
       this.m_carOutSince = 0.0;
+    } else if out == 1 {
+      this.m_carOutSince = this.m_now;
+    } else if out == 3 {
+      TandemNative.Log("races: out of our race car for 10 s: we left the race");
+      this.Notice("Race-Left", this.m_starter);
+      this.Leave();
+      return;
     }
     if this.m_theirPhase != 2 {
       return;
@@ -1341,12 +1352,13 @@ public class TandemRaces {
       metres = Vector4.Distance(player.GetWorldPosition(), list[this.m_me.checkpoint]);
     }
     this.Mark(list);
-    if this.m_me.checkpoint != before || NotEquals(this.m_me.finished, wasDone) || this.m_now - this.m_lastProgress >= 2.0 {
+    if TandemRaceRules.ProgressDue(this.m_me.checkpoint, before, this.m_me.finished, wasDone, this.m_lastProgress, this.m_now) {
       this.m_lastProgress = this.m_now;
       if this.m_me.checkpoint != before {
         TandemNative.Log(s"races: we passed checkpoint \(this.m_me.checkpoint)/\(this.m_theirCount)\(this.m_me.finished ? ": finished" : "")");
       }
-      this.Say(4, 0u, this.m_me.finished ? 1 : 0, this.m_me.checkpoint, metres, MaxF(this.m_now - this.m_me.at, 0.0), TDBID.None());
+      // RacerFlags: 1 finished (never out here).
+      this.Say(4, 0u, TandemRaceRules.RacerFlags(this.m_me.finished, false), this.m_me.checkpoint, metres, MaxF(this.m_now - this.m_me.at, 0.0), TDBID.None());
     }
   }
 

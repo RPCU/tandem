@@ -144,12 +144,9 @@ Prompts.reds TandemPromptKind.OfChoice
 Prompts.reds TandemPrompts.Carry
 Prompts.reds TandemPrompts.Tick
 Props.reds TandemPropSync.Touched
-Races.reds TandemRaces.Drive
-Races.reds TandemRaces.HeardInfo
 Races.reds TandemRaces.PayOwn
 Races.reds TandemRaces.Place
 Races.reds TandemRaces.Read
-Races.reds TandemRaces.TickOurs
 Radio.reds TandemRadio.Drive
 Radio.reds TandemRadio.Ride
 Reactions.reds TandemReactions.RallyCompanions
