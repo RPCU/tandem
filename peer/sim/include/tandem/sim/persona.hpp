@@ -41,6 +41,7 @@ enum class Goal : std::uint8_t {
   RemoteView,  // look through a hacked camera
   RemoteDrive, // drive its own summoned car remotely, its body on foot
   Steal,       // get into a world vehicle another game shares (a claim), drive it
+  Roam,        // go far from the partner, past the regions' link, a while (then back)
   Count,
 };
 const char *NameOf(Goal goal);

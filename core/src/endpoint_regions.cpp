@@ -263,6 +263,7 @@ void Endpoint::ForgetNpc(proto::NpcId npc) {
   m_shotAt.erase(npc);
   m_given.erase(npc);
   m_took.erase(npc);
+  m_inheritedFrom.erase(npc);
 }
 
 void Endpoint::NoteVendorGone(const proto::NpcGone &gone, std::vector<SessionEvent> *out) {
@@ -389,6 +390,10 @@ std::vector<proto::Message> Endpoint::NpcRecords(proto::NpcId npc) const {
     out.emplace_back(it->second);
   if (const auto it = m_npcScale.find(npc); it != m_npcScale.end())
     out.emplace_back(it->second);
+  // Its level too (a player newly shown it by a hand-over heard none:
+  // sim-fuzz, an NPC its guest owner let go of as the host inherited it).
+  if (const auto it = m_npcLevels.find(npc); it != m_npcLevels.end())
+    out.emplace_back(it->second);
   if (const auto it = m_bossStates.find(npc); it != m_bossStates.end())
     out.emplace_back(it->second);
   if (const auto it = m_npcHolds.find(npc); it != m_npcHolds.end())
@@ -412,6 +417,7 @@ void Endpoint::ShowNpcHere(proto::NpcId npc, std::vector<SessionEvent> &out) {
                    [&](const proto::NpcHealth &m) { out.push_back(events::HostNpcHealth{m}); },
                    [&](const proto::NpcPoise &m) { out.push_back(events::Combat{m}); },
                    [&](const proto::NpcScale &m) { out.push_back(events::Combat{m}); },
+                   [&](const proto::NpcLevel &m) { out.push_back(events::Combat{m}); },
                    [&](const proto::BossState &m) { out.push_back(events::Combat{m}); },
                    [&](const proto::NpcVendor &m) { out.push_back(events::Combat{m}); },
                    [&](const proto::NpcPlaced &m) { out.push_back(events::Combat{m}); },
@@ -589,6 +595,8 @@ void Endpoint::InheritNpcsOf(proto::PlayerId owner, bool gone, std::vector<Sessi
     if (const auto it = m_npcPoise.find(npc); it != m_npcPoise.end())
       state.poise = it->second.poise;
     ++m_inherited;
+    if (!gone)
+      m_inheritedFrom[npc] = {owner, net::NowUs()};
     MoveNpc(npc, heir, std::move(state), out);
   }
   // Its corpses: nobody is left to say when they go.
@@ -807,8 +815,21 @@ bool Endpoint::OnOwnerMessage(net::PeerId peer, proto::PlayerId player,
             return true;
           },
           [&](const proto::NpcGone &gone) {
-            if (!ownsBody(gone.npc))
+            if (!ownsBody(gone.npc)) {
+              // Its old owner's word crossed our move of it (inherited as
+              // its world was rebuilt): its game let go of its body and
+              // forgot it, the heir runs it on. Linked with the heir, it is
+              // shown it again, as the heir's (else its record and ours
+              // differ until a resync, and the heir's word on it reaches a
+              // game that no longer shows it).
+              const auto moved = m_inheritedFrom.find(gone.npc);
+              if (gone.reason == proto::kGoneAway && moved != m_inheritedFrom.end() &&
+                  moved->second.first == player && m_npcs.contains(gone.npc) &&
+                  net::NowUs() - moved->second.second < 5'000'000 &&
+                  Sees(player, NpcOwner(gone.npc)))
+                ShowNpcTo(peer, gone.npc);
               return true;
+            }
             NoteVendorGone(gone, &out);
             ForgetNpc(gone.npc);
             if (gone.reason == proto::kGoneAway) {

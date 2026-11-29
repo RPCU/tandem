@@ -901,6 +901,8 @@ public:
   const std::map<proto::NpcId, proto::NpcLevel> &NpcLevels() const { return m_npcLevels; }
   // How many players each NPC we know of is scaled for, as its owner said.
   const std::map<proto::NpcId, proto::NpcScale> &NpcScales() const { return m_npcScale; }
+  // Each shared NPC's health as this game last heard it (or said it).
+  const std::map<proto::NpcId, proto::NpcHealth> &NpcHealths() const { return m_npcHealth; }
   // Each boss's scripted state we know of, as its owner said (BossState).
   const std::map<proto::NpcId, proto::BossState> &BossStates() const { return m_bossStates; }
   // Who may drive each player's cars, as they said (a guest's own is not
@@ -1527,6 +1529,9 @@ private:
     return it != m_handovers.end() && (it->second.from == player || it->second.to == player);
   }
   std::uint64_t m_handoversDone{}, m_inherited{};
+  // Host: NPCs an heir inherited from a live owner (its world rebuilt), the
+  // owner and when: its game's word that they went may cross the move.
+  std::map<proto::NpcId, std::pair<proto::PlayerId, std::uint64_t>> m_inheritedFrom;
   // Giver: what we gave, until we hear who owns it. Receiver: what we took.
   std::map<proto::NpcId, proto::NpcHandoverState> m_given;
   std::set<proto::NpcId> m_took;

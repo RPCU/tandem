@@ -61,7 +61,9 @@ void Streets::Fill(Scene &scene) const {
 }
 
 void Streets::Spawn(std::uint64_t nowUs, const SeenPlayer &self, Outbox &out) {
-  Car car{.id = p::MakeTrafficId(self.id, ++m_counter)};
+  // Our range by the session's word on who we are (our V's id lags a frame
+  // after a rejoin under another id: a car of the old range, another's).
+  Car car{.id = p::MakeTrafficId(m_self, ++m_counter)};
   const float angle = m_random.Between(0.f, 2.f * kPi);
   car.position =
       self.position + p::Vec3{std::cos(angle), std::sin(angle), 0.f} * m_random.Between(40.f, 90.f);

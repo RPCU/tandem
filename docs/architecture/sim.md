@@ -11,7 +11,7 @@ library; tests in `tests/referee_test.cpp` and `tests/sim_test.cpp`).
 | --- | --- | --- |
 | referee | `referee.hpp` | every message received, checked against the protocol and the authority table |
 | scene | `scene.hpp` | what one game knows of the session (players, the host's NPCs, items, call, hub), from the endpoint's events; `Deliver` hands a model's message to the endpoint call a game makes for it |
-| world | `world.hpp` | the host's NPCs, time of day, weather and its answers to guests |
+| world | `world.hpp` | the NPCs round a game's V (every game's: per-player regions) and its answers to the others; the host's also time of day and weather |
 | story | `story.hpp` | a scripted quest, played by a director that waits for the guests |
 | V | `player.hpp`, `motion.hpp` | the simulated player and how it moves |
 | social | `social.hpp` | what a game says of its V besides its body and goals (levels, lending, paint, presence, cues, hits taken, visuals, throws, blocks, heat, comms, time skips, trades, story gates, quest objects; the host's rules) |
@@ -81,7 +81,7 @@ What it found on the existing loopback tests: "Findings" below.
 ## The host's world
 
 `sim::HostWorld` runs the NPCs around the host's own V (its region: they
-go beyond 85 m of it, `regions::kLose`; the endpoint shares them with the
+go beyond 130 m of it, `regions::kLose`, not the 85 m of before; the endpoint shares them with the
 linked guests) with a small behaviour machine: idle, patrol,
 alerted (a noise, a traced hack), combat, cover, staggered (guard broken,
 stunned), flee (civilians), held, unconscious, dead. Each perceives every V
@@ -117,6 +117,38 @@ An NPC that enters a fight shouts a voice trigger (`NpcVoice`
 then, a fleeing civilian says a context line. A wave fought and cleared
 is an NCPD activity done: the whole set as `OpenWorldDone`, the first word
 (empty) at the world's start. One host seed in two says a `HostCard`.
+
+## A guest's world
+
+Every simulated game runs one (`regions.md`): a guest's (`Config::host`
+false) is the same NPCs and rules round its own V, with ids of its own
+range (`regions::MakeNpcId`, a counter that goes on across rejoins), and
+none of the session's world (clock, weather, difficulty, open world,
+crimes reported to another game). Either world spawns only where its game
+runs the area round its V (`Endpoint::OwnsArea`: apart, or not deep in a
+higher-ranked linked player's region), so a guest away from the host plays
+in its own live city and one beside it adds nothing. Its NPCs fight both
+Vs (`NpcShotAt`, `PlayerHit`, `PlayerHack`, `NpcCue` to the host's game
+when it shows them; `ShotHit` back to the owner), its boss is pinned to
+its game (`NpcOwner` `kNpcPinned`) and holds its region while it is up
+(`RegionHold`: it ranks first, none of its NPCs is handed over), says its
+`BossState` and its `ScriptedKill` of the host's V, and takes the host's
+V's `WeakSpotHit`; its deaths, corpses, quest items, levels, placed NPCs
+and vendors are its own word. The host's V hits, hacks and grabs them by
+messages to their owner; each game's V acts on its own world's NPCs
+without one (`Game::Route`). The host's quest NPCs and its scene's actors
+are pinned to it.
+
+Hand-overs both ways follow the endpoint's arbitration: given
+(`events::NpcGive`), our body stays a proxy in our scene; taken
+(`NpcTake`, asked or inherited), our proxy wakes up as ours from the
+record and the state. A guest that leaves or vanishes forgets its world
+(the host inherits what its V is near); its rejoin spawns anew. Its V's
+goal `roam` sprints 120 to 230 m from its partner (past `kKeep`, often
+past the link) and lingers: NPCs that chase it are handed to it, those it
+leaves go to the other V or away. Coverage: `regions.*` (apart, linked,
+give, take and inherit on each side, a guest's NPCs, boss and hold, the
+host's V's requests and weak spots to a guest's NPC).
 
 ## The story
 
@@ -262,10 +294,10 @@ spot shots are its strikes' `kStrikeWeakSpot`, drained in its own world).
 <!-- prettier-ignore -->
 | Persona | Plays | On the session |
 | --- | --- | --- |
-| `companion` | near its partner (4 m), fights with it, rides with it, revives it; turrets, props, a camera, a remote drive now and then | — |
-| `loner` | 400 m away in its own region (as host, sharing the NPCs around itself), drives its summoned car and drives it remotely, fast travels | never comes to regroup offers, never revives |
-| `chaos` | everything, twice as fast; hits right after a world is rebuilt, grabs what just died or someone else holds, lets go early, claims a turret another V holds, kicks props another game moves | leaves and joins again every 45 s, half the time with no goodbye; 40 ms, 60 ms jitter, 15% loss, 5% reordered each way |
-| `speedrunner` | fast travel, cars (summoned, driven remotely), the metro, Sandevistan | — |
+| `companion` | near its partner (4 m), fights with it, rides with it, revives it; turrets, props, a camera, a remote drive now and then; roams far a while | — |
+| `loner` | 400 m away in its own region (its world's NPCs, shared with nobody), drives its summoned car and drives it remotely, fast travels | never comes to regroup offers, never revives |
+| `chaos` | everything, twice as fast; hits right after a world is rebuilt, grabs what just died or someone else holds, lets go early, claims a turret another V holds, kicks props another game moves, roams far | leaves and joins again every 45 s, half the time with no goodbye; 40 ms, 60 ms jitter, 15% loss, 5% reordered each way |
+| `speedrunner` | fast travel, cars (summoned, driven remotely), the metro, Sandevistan, roams far | — |
 | `partner` | as `companion` (turrets, props, a camera, no remote drive), but never goes down by itself (downed by an NPC and not revived within a minute, it is out, then up beside its partner), pauses, hacks a car, calls or goes elsewhere: the bot of the player's own sessions (`tools/play-session.sh`), so it never stops their game (a V down blocks waiting) | — |
 
 ## Running it
@@ -420,21 +452,38 @@ host, its partner apart). Its new owner now takes the chase over and
 ends it. A pair check lists the NPCs the guest shows that the host's
 record lacks, holds or gives to another.
 
+With a guest's world ("A guest's world" above; 40 seeds of 60 s and ten
+of 180 s, 2026-11-29: hand-overs and inheritance both ways, a guest's
+bosses and holds), core: a guest whose world was rebuilt beside the host
+said its NPCs went as the host inherited them; its endpoint forgot them
+while the host's word on them still reached it (`authority.not-shared`)
+until a resync. The host now shows such an NPC again, as the heir's
+(`regions.md` §7). A player newly shown an NPC by a hand-over never got
+its level (`NpcRecords` now carries it). A street car's receiver keeps the
+hand-over's word as its status while the host keeps only what differs
+from the spawn: the traffic digest hashed the two apart, and the guest
+asked for its NPC domain again for good (`digest.resync-loop`); a status
+that says what the spawn said now hashes as none. The sim: a guest's
+streets numbered a car of the old range in the frame after a rejoin under
+another id (its V's id lagged), both worlds placed the same entities, and
+the referee called a hand-over's slow state, asked for again and answered
+again, `authority.not-owner` (an NPC's and a vehicle's: the one seen on
+seed 44 after chaos rejoins). Its new rules: one owner per NPC in both
+worlds at every moment, no NPC run by nobody or by a game the record
+does not name (`PairCheck`, "the NPCs' owners"), the NPC domain record by
+record (NPCs, health, holds, owners, scales, bosses, cars, statuses,
+chases), and no spawn of an NPC of its range that another game runs.
+
 ## Open
 
-- Regions: the simulated guest runs no NPCs (it refuses a hand-over at
-  once, and its proxy goes; `tandem-peer --mode region` takes them); its
-  referee checks ownership both ways.
 - A real host recorded (`.tsession`) as the world model's training data:
   the sim's NPCs keep the game's enums and rules, not its pacing.
-- A guest's own NPCs (a boss it runs): the simulated guest runs none, so
-  `BossState` and `ScriptedKill` go one way, host to guest, and `NpcOwner`,
-  `NpcHandover`, `NpcHandoverDone` and `RegionHold` never cross; its world
-  vehicles do (`sim::Streets` runs where its game owns the area).
+- A guest's world reports no crime to another game (`SendCrime` is the
+  host's), its civilians' witnesses of the host's V go unreported; its
+  placed NPCs are never the host's twins (`twins::Match`, `NpcPlaced`
+  across games), and a regroup's travel is its only meeting at speed.
 - Never sent by a simulated game: `Refused` (a version or expansion
   mismatch: `tandem-peer --protocol`), `NpcHit` (replaced by `NpcStrike`),
   `Race` (a street race needs its quest's checkpoints), the compact forms'
   plain twins (`NpcStates`, `PoseState`, `ActorPose` travel as `NpcMotion`,
   `PoseFrame`, `ActorFrame`; `PlayerState` as `PlayerMotion`).
-- Per-player regions: a loner's world is the host's, shared only where the
-  host is.

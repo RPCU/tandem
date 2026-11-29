@@ -217,6 +217,20 @@ private:
   std::set<proto::TrafficId> m_carsGiven;                  // handed to us, not yet run
   // A shared vehicle's last owner before a hand-over, and when it moved.
   std::map<proto::TrafficId, std::pair<proto::PlayerId, std::uint64_t>> m_carWas;
+  // ...and an NPC's: its old owner's word may cross the host's move of it
+  // (an heir named as its world was rebuilt: it says its NPCs went).
+  std::map<proto::NpcId, std::pair<proto::PlayerId, std::uint64_t>> m_npcWas;
+  // A guest's: the NPCs it gave away, and to whom, until the host names the
+  // new owner (a request again means our state was lost: it is asked again).
+  std::map<proto::NpcId, proto::PlayerId> m_gaveAway;
+  std::map<proto::TrafficId, proto::PlayerId> m_carsGaveAway; // ...and its vehicles
+  // The host's: who last gave a vehicle to whom, and when (a resend of that
+  // state is the same word, not another's).
+  struct CarGiven {
+    proto::PlayerId from{}, to{};
+    std::uint64_t atUs{};
+  };
+  std::map<proto::TrafficId, CarGiven> m_carGivenBy;
   std::map<proto::NpcId, Held> m_holds;
   std::map<proto::PlayerId, LifeOf> m_lives;
   std::map<proto::PlayerId, Since> m_time;

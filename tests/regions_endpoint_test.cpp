@@ -863,6 +863,34 @@ TEST_CASE("an owner whose world is rebuilt leaves its NPCs to who stays; the hos
   CHECK(s->h.running.empty());
 }
 
+// sim-fuzz (a regroup's travel beside the host): the old owner's game said
+// the NPCs went as the host inherited them; its endpoint forgot them while
+// the host's word on them still reached it, until a resync.
+TEST_CASE("an heir's NPC that its old owner said went is shown to that owner again") {
+  auto s = Start();
+  Place(*s->host, 0);
+  Place(*s->a, 30);
+  s->ga.Announce(1, {10.f, 0.f, 0.f});
+  const auto npc = MakeNpcId(s->a->You(), 1);
+  CHECK(s->a->SendCombat(proto::NpcLevel{.npc = npc, .level = 12.f}));
+  REQUIRE(s->Until([&] { return s->h.proxies.contains(npc) && s->h.levels.contains(npc); }));
+  // The guest's world is rebuilt where it stands: the host inherits the NPC,
+  // and the guest's game, before it hears, says it went.
+  s->a->BumpEpoch(proto::kEpochFastTravel);
+  s->a->SendNpcGone({.npc = npc, .reason = proto::kGoneAway});
+  s->ga.running.erase(npc);
+  CHECK_FALSE(s->a->SharedNpcs().contains(npc));
+  REQUIRE(s->Until([&] { return s->h.running.contains(npc); }));
+  // Still linked: the guest shows the host's NPC, its record whole again,
+  // its level too.
+  REQUIRE(s->Until([&] { return s->ga.proxies.contains(npc) && s->ga.levels.contains(npc); }));
+  CHECK(s->ga.levels.at(npc) == 12.f);
+  CHECK(s->a->SharedNpcs().contains(npc));
+  CHECK(s->a->NpcOwner(npc) == 1u);
+  CHECK(s->host->OwnsNpc(npc));
+  CHECK(s->a->ProxiedNpcs().contains(npc));
+}
+
 TEST_CASE("an old owner that missed the word on its NPC's new owner stops running it") {
   // The old owner speaks for an NPC it no longer runs, on purpose: the host drops it.
   test::ExpectReferee({"authority.not-owner"});

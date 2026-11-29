@@ -117,6 +117,17 @@ TEST_CASE("the traffic digest follows the set, the records and how each vehicle 
   // What was said of a car that is gone is nobody's business.
   cars.erase(8);
   CHECK(consistency::TrafficDigest(cars, status) == one);
+  // A status that says what its spawn said (whole, its flags) is none: a
+  // hand-over's receiver keeps one, the host only what differs.
+  cars[9] = {.id = 9, .record = 0x11, .flags = proto::kTrafficLights};
+  const auto three = consistency::TrafficDigest(cars, status);
+  status[9] = {.id = 9,
+               .health = 1.f,
+               .flags =
+                   static_cast<std::uint16_t>(proto::kTrafficLights & proto::kTrafficStatusMask)};
+  CHECK(consistency::TrafficDigest(cars, status) == three);
+  status[9].health = 0.5f;
+  CHECK(consistency::TrafficDigest(cars, status) != three);
 }
 
 TEST_CASE("the story record says when a message changes nothing, and hashes what lasts") {

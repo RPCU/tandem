@@ -110,20 +110,24 @@ void Scene::On(const SessionEvent &event, std::uint64_t nowUs) {
             openWorld.emplace(done->markers.begin(), done->markers.end());
           }
         } else if constexpr (std::is_same_v<E, events::HostNpcSpawn>) {
+          // (Another game's word on what our world runs is never ours to take.)
+          if (const auto it = npcs.find(e.spawn.npc); it != npcs.end() && it->second.ours)
+            return;
           npcs[e.spawn.npc] = SeenNpc{.id = e.spawn.npc,
                                       .record = e.spawn.record,
                                       .position = e.spawn.position,
                                       .yaw = e.spawn.yaw};
         } else if constexpr (std::is_same_v<E, events::HostNpcStates>) {
           for (const auto &entry : e.states.npcs)
-            if (const auto it = npcs.find(entry.npc); it != npcs.end() && it->second.live) {
+            if (const auto it = npcs.find(entry.npc);
+                it != npcs.end() && it->second.live && !it->second.ours) {
               it->second.position = entry.position;
               it->second.yaw = entry.yaw;
               it->second.detected = entry.detected;
             }
         } else if constexpr (std::is_same_v<E, events::HostNpcGone>) {
           const auto it = npcs.find(e.gone.npc);
-          if (it == npcs.end())
+          if (it == npcs.end() || it->second.ours)
             return;
           if (e.gone.reason == p::kGoneAway || e.gone.reason == p::kGoneDisposed) {
             npcs.erase(it);
@@ -134,10 +138,10 @@ void Scene::On(const SessionEvent &event, std::uint64_t nowUs) {
           it->second.dead = it->second.dead || e.gone.reason == p::kGoneDead;
           it->second.detected = 0;
         } else if constexpr (std::is_same_v<E, events::HostNpcHealth>) {
-          if (const auto it = npcs.find(e.health.npc); it != npcs.end())
+          if (const auto it = npcs.find(e.health.npc); it != npcs.end() && !it->second.ours)
             it->second.health = e.health.health;
         } else if constexpr (std::is_same_v<E, events::HostNpcHold>) {
-          if (const auto it = npcs.find(e.hold.npc); it != npcs.end())
+          if (const auto it = npcs.find(e.hold.npc); it != npcs.end() && !it->second.ours)
             it->second.holder = e.hold.player;
         } else if constexpr (std::is_same_v<E, events::WorldItemAppeared>) {
           const bool empty = std::ranges::all_of(

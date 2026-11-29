@@ -23,7 +23,7 @@ const std::vector<Persona> &Personas() {
                         {Goal::LootQuest, 0.5f}, {Goal::GoDown, 0.6f},     {Goal::CarHack, 0.2f},
                         {Goal::Dial, 0.2f},      {Goal::Turret, 1.f},      {Goal::PushProp, 1.5f},
                         {Goal::RemoteView, 1.f}, {Goal::RemoteDrive, 1.f}, {Goal::Steal, 0.8f},
-                        {Goal::Grenade, 0.4f}}));
+                        {Goal::Grenade, 0.4f},   {Goal::Roam, 0.8f}}));
     // Far away, in its own region: a session of two players apart.
     auto loner = Make("loner", "plays far away, in its own region",
                       {{Goal::Wander, 6.f},      {Goal::Fight, 4.f},     {Goal::Hack, 2.f},
@@ -50,7 +50,7 @@ const std::vector<Persona> &Personas() {
               {Goal::LootQuest, 1.f}, {Goal::GoDown, 3.f},      {Goal::CarHack, 2.f},
               {Goal::Grenade, 1.f},   {Goal::Dial, 1.f},        {Goal::Turret, 3.f},
               {Goal::PushProp, 3.f},  {Goal::RemoteView, 1.f},  {Goal::RemoteDrive, 1.f},
-              {Goal::Steal, 1.5f}});
+              {Goal::Steal, 1.5f},    {Goal::Roam, 2.f}});
     chaos.tempo = 2.f;
     chaos.hostile = true;
     chaos.worstMoments = true;
@@ -72,7 +72,8 @@ const std::vector<Persona> &Personas() {
                              {Goal::LootQuest, 0.5f},
                              {Goal::PushProp, 0.5f},
                              {Goal::RemoteDrive, 3.f},
-                             {Goal::Steal, 2.f}});
+                             {Goal::Steal, 2.f},
+                             {Goal::Roam, 1.5f}});
     speedrunner.tempo = 1.5f;
     out.push_back(std::move(speedrunner));
     // The companion of the player's own sessions (tools/play-session.sh):
@@ -112,7 +113,7 @@ const char *NameOf(Goal goal) {
       "follow",    "wander",      "fight",        "hack",     "sandevistan", "takedown", "drive",
       "ride",      "fast-travel", "regroup",      "metro",    "elsewhere",   "pause",    "camo",
       "drop-item", "loot-quest",  "go-down",      "car-hack", "grenade",     "dial",     "turret",
-      "push-prop", "remote-view", "remote-drive", "steal"};
+      "push-prop", "remote-view", "remote-drive", "steal",    "roam"};
   static_assert(std::size(names) == static_cast<std::size_t>(Goal::Count));
   return names[static_cast<std::size_t>(goal)];
 }

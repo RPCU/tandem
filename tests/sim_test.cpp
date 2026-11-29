@@ -4,6 +4,8 @@
 #include "tandem/sim/game.hpp"
 #include "tandem/sim/looks.hpp"
 
+#include "tandem/regions.hpp"
+
 #include <doctest/doctest.h>
 
 #include <algorithm>
@@ -108,6 +110,51 @@ TEST_CASE("sim: the host's world answers by the real host's rules") {
   CHECK(deaths == 1);
   CHECK(coverage.Hits("npc.death") == 1);
   CHECK(coverage.Hits("npc.hit-ignored") > 0);
+}
+
+// Per-player regions (regions.md): a guest's game runs the NPCs round its V
+// with ids of its own range, says nothing of the session's world, spawns
+// none where another game runs its area, and keeps counting after a rejoin.
+TEST_CASE("sim: a guest's world runs NPCs of its own range") {
+  sim::Coverage coverage;
+  sim::HostWorld world({.npcs = 3, .host = false}, sim::Random(7), &coverage);
+  sim::Scene scene;
+  scene.self = 2;
+  scene.host = 1;
+  scene.players[1] = {.id = 1, .heard = true, .position = {400.f, 0.f, 0.f}};
+  sim::SeenPlayer self{.id = 2, .heard = true, .position = {0.f, 0.f, 0.f}};
+  sim::Outbox out;
+  scene.ownsArea = false; // deep in the host's region: its game populates it
+  world.Tick(kSecond, scene, self, out);
+  CHECK(world.Alive() == 0);
+  scene.ownsArea = true;
+  world.Tick(2 * kSecond, scene, self, out);
+  REQUIRE(world.Alive() == 3);
+  for (const auto &[id, npc] : world.Npcs())
+    CHECK(regions::Announcer(id) == 2);
+  for (const auto &outgoing : out) {
+    CHECK_FALSE(std::holds_alternative<proto::World>(outgoing.message));
+    CHECK_FALSE(std::holds_alternative<proto::Difficulty>(outgoing.message));
+    CHECK_FALSE(std::holds_alternative<proto::OpenWorldDone>(outgoing.message));
+  }
+  // Ours in the scene beside another game's proxy, which Fill leaves alone.
+  scene.npcs[5] = {.id = 5};
+  world.Fill(scene);
+  CHECK(scene.npcs.size() == 4);
+  CHECK_FALSE(scene.npcs.at(5).ours);
+  // A new session under another id: the old ones go without a word, the
+  // new ones carry the new range and a counter that never starts again.
+  const auto before = world.Npcs().rbegin()->first;
+  world.Forget();
+  CHECK(world.Alive() == 0);
+  scene.self = self.id = 3;
+  out.clear();
+  world.Tick(3 * kSecond, scene, self, out);
+  REQUIRE(world.Alive() == 3);
+  for (const auto &[id, npc] : world.Npcs()) {
+    CHECK(regions::Announcer(id) == 3);
+    CHECK((id & 0xFFFFFFu) > (before & 0xFFFFFFu));
+  }
 }
 
 TEST_CASE("sim: the story waits for a guest's answer") {

@@ -71,6 +71,7 @@ struct SeenNpc {
   bool boss{};
   std::uint8_t aiSeq{};
   std::uint32_t aiPlayed{};
+  bool ours{}; // our world runs it (HostWorld::Fill); else a proxy of another game's
 };
 
 // A world vehicle another game shares with us (traffic.md), or one of our own.
@@ -103,8 +104,8 @@ struct Scene {
   // Our game runs the area round our V (Endpoint::OwnsArea): its props are ours.
   bool ownsArea{true};
 
-  // Takes what an endpoint reported. A guest keeps the host's NPCs from it;
-  // a host's NPCs are its world's (HostWorld::Fill).
+  // Takes what an endpoint reported: the proxies of the NPCs other games run
+  // (ours are our world's: HostWorld::Fill).
   void On(const SessionEvent &event, std::uint64_t nowUs);
   // The player a companion keeps to: the host for a guest, the first guest
   // heard for a host (nullptr: nobody yet).

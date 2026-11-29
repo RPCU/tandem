@@ -47,12 +47,22 @@ Game::Game(GameOptions options, Coverage &coverage)
   std::string motionLog;
   m_motion.Load(m_options.playDir, motionLog);
   Say(motionLog);
+  // Every game runs the NPCs round its own V (regions.md): the host's world
+  // is also the session's clock and weather, a guest's only its NPCs.
+  HostWorld::Config config;
+  config.difficulty = static_cast<std::uint8_t>(m_random.Index(4));
+  config.host = m_options.host;
+  m_world = std::make_unique<HostWorld>(config, m_random.Fork(), &coverage);
+  m_world->hitOwnV = [this](const p::PlayerHit &hit) { m_ownHits.push_back(hit); };
+  m_world->crimeOwnV = [this](const p::Crime &crime) { m_ownCrimes.push_back(crime); };
+  for (const char *feature :
+       {"regions.apart", "regions.linked", "regions.give-host", "regions.give-guest",
+        "regions.take-host", "regions.take-guest", "regions.inherit-host", "regions.inherit-guest",
+        "regions.released-host", "regions.released-guest", "regions.guest-runs",
+        "regions.guest-boss", "regions.hold", "regions.to-guest-owner",
+        "regions.weak-spot-to-guest", "regions.refuse-host", "regions.refuse-guest"})
+    m_coverage.Declare(feature);
   if (m_options.host) {
-    HostWorld::Config config;
-    config.difficulty = static_cast<std::uint8_t>(m_random.Index(4));
-    m_world = std::make_unique<HostWorld>(config, m_random.Fork(), &coverage);
-    m_world->hitOwnV = [this](const p::PlayerHit &hit) { m_ownHits.push_back(hit); };
-    m_world->crimeOwnV = [this](const p::Crime &crime) { m_ownCrimes.push_back(crime); };
     m_world->SetRules(m_social.Rules());
     std::vector<StoryStep> steps;
     if (!m_options.storyFile.empty()) {
@@ -201,6 +211,10 @@ void Game::Drop(bool goodbye, const std::string &reason, std::uint64_t nowUs) {
   m_endpoint.reset();
   m_shaper.reset();
   m_scene = {};
+  // What our world ran was the session's: gone with it (the host's game
+  // inherits what its V is near, regions.md §7).
+  m_world->Forget();
+  m_holding = false;
   m_rejoinAtUs = nowUs + static_cast<std::uint64_t>(m_random.Between(2.f, 4.f) * 1e6f);
   m_leaveAtUs = 0;
   m_npcsApartUs.reset();
@@ -272,38 +286,60 @@ void Game::OnEvent(const SessionEvent &event, std::uint64_t nowUs, Outbox &out) 
         } else if constexpr (std::is_same_v<E, events::SubstitutesFrom>) {
           m_coverage.Hit("session.substitutes");
         }
-        // Regions (regions.md): the host's world gives, takes and lets go of
-        // NPCs as the endpoint arbitrates. A simulated guest runs no NPCs: one handed to it is
-        // refused at once (the host ends it for everyone) and its proxy goes from our game
-        // (unanswered, its endpoint ran it and spoke for it as its own).
-        if constexpr (std::is_same_v<E, events::NpcTake>) {
-          if (!m_world) {
-            m_endpoint->AdoptNpc(e.state.npc, false);
+        // Regions (regions.md): every game's world gives, takes and lets go
+        // of NPCs as the host's endpoint arbitrates. Given, our body of it
+        // stays as a proxy (its owner's states move it); taken, our proxy
+        // wakes up as ours.
+        const std::string role = m_options.host ? "host" : "guest";
+        if constexpr (std::is_same_v<E, events::RegionsChanged>) {
+          m_coverage.Hit(e.linked.empty() ? "regions.apart" : "regions.linked");
+        } else if constexpr (std::is_same_v<E, events::NpcGive>) {
+          p::NpcHandoverState state;
+          const auto it = m_scene.npcs.find(e.npc);
+          if (m_world->Give(e.npc, e.to, state)) {
+            if (it != m_scene.npcs.end()) {
+              it->second.ours = false;
+              it->second.position = state.position;
+            }
+            m_endpoint->GiveNpc(std::move(state));
+            m_coverage.Hit("regions.give-" + role);
+            Say(std::format("sim: npc {} handed to player {}", e.npc, e.to));
+          } else {
+            m_endpoint->RefuseNpc(e.npc);
+            m_coverage.Hit("regions.refuse-" + role);
+          }
+        } else if constexpr (std::is_same_v<E, events::NpcTake>) {
+          const auto &shared = m_endpoint->SharedNpcs();
+          const auto spawn = shared.find(e.state.npc);
+          if (spawn != shared.end())
+            m_world->Adopt(e.state, spawn->second, nowUs);
+          m_endpoint->AdoptNpc(e.state.npc, spawn != shared.end());
+          Say(std::format("sim: npc {} {} from player {}{}", e.state.npc,
+                          e.state.flags & p::kHandoverInherited ? "inherited" : "taken",
+                          e.state.from, spawn == shared.end() ? ": no record, refused" : ""));
+          if (spawn == shared.end())
             m_scene.npcs.erase(e.state.npc);
-            m_coverage.Hit("session.npc-refused");
+          m_coverage.Hit(std::string(e.state.flags & p::kHandoverInherited ? "regions.inherit-"
+                                                                           : "regions.take-") +
+                         role);
+        } else if constexpr (std::is_same_v<E, events::NpcOwnerChanged>) {
+          if (e.was == m_scene.self) {
+            // Another runs it now (our proxy of it stays), or nobody does.
+            const bool ran = m_world->Runs(e.npc);
+            m_world->Release(e.npc);
+            if (const auto it = m_scene.npcs.find(e.npc); it != m_scene.npcs.end()) {
+              if (e.owner == p::kNoPlayer)
+                m_scene.npcs.erase(it);
+              else
+                it->second.ours = false;
+            }
+            if (ran) {
+              m_coverage.Hit("regions.released-" + role);
+              Say(std::format("sim: npc {} is player {}'s now", e.npc, e.owner));
+            }
           }
         }
-        if (m_world) {
-          if constexpr (std::is_same_v<E, events::NpcGive>) {
-            p::NpcHandoverState state;
-            if (m_world->Give(e.npc, e.to, state))
-              m_endpoint->GiveNpc(std::move(state));
-            else
-              m_endpoint->RefuseNpc(e.npc);
-          } else if constexpr (std::is_same_v<E, events::NpcTake>) {
-            const auto &shared = m_endpoint->SharedNpcs();
-            const auto spawn = shared.find(e.state.npc);
-            if (spawn != shared.end())
-              m_world->Adopt(e.state, spawn->second, nowUs);
-            m_endpoint->AdoptNpc(e.state.npc, spawn != shared.end());
-          } else if constexpr (std::is_same_v<E, events::NpcOwnerChanged>) {
-            if (e.was == m_scene.self)
-              m_world->Release(e.npc);
-          }
-        }
-        if (!m_world)
-          return;
-        // The host's world answers what guests do to it.
+        // Our world answers what the others do to the NPCs it runs.
         if constexpr (std::is_same_v<E, events::NpcHitBy>) {
           m_world->OnStrike({.player = e.hit.player,
                              .npc = e.hit.npc,
@@ -333,6 +369,8 @@ void Game::OnEvent(const SessionEvent &event, std::uint64_t nowUs, Outbox &out) 
         } else if constexpr (std::is_same_v<E, events::ShotHitBy>) {
           m_world->OnShotHit(e.hit);
         } else if constexpr (std::is_same_v<E, events::Story>) {
+          if (!m_story)
+            return;
           m_story->On(event);
           // A guest asks to use one of our quest objects: our game's verdict
           // (story.md, "Quest interactions"): done by our V's copy, the
@@ -418,36 +456,41 @@ void Game::Route(Outbox &out, std::uint64_t nowUs) {
     auto outgoing = std::move(queue.front());
     queue.pop_front();
     auto &message = outgoing.message;
-    if (m_world) {
-      // A host's own V acts on its NPCs without a message.
+    {
+      // Our own V acts on the NPCs our world runs without a message (a
+      // game's V hits its own NPCs); on another game's, its request goes to
+      // their owner.
+      const auto ours = [&](p::NpcId npc) { return m_world->Runs(npc); };
       Outbox more;
       bool handled = true;
-      if (auto *strike = std::get_if<p::NpcStrike>(&message)) {
+      auto *strike = std::get_if<p::NpcStrike>(&message);
+      auto *effect = std::get_if<p::NpcEffect>(&message);
+      auto *hack = std::get_if<p::NpcHack>(&message);
+      auto *action = std::get_if<p::NpcAction>(&message);
+      auto *ram = std::get_if<p::NpcRam>(&message);
+      if (strike && ours(strike->npc)) {
         strike->player = self;
         m_world->OnStrike(*strike, nowUs, more);
-      } else if (auto *effect = std::get_if<p::NpcEffect>(&message)) {
+      } else if (effect && ours(effect->npc)) {
         effect->player = self;
         m_world->OnEffect(*effect, nowUs, more);
-      } else if (auto *hack = std::get_if<p::NpcHack>(&message)) {
+      } else if (hack && ours(hack->npc)) {
         hack->player = self;
         m_world->OnHack(*hack, nowUs, more);
-      } else if (auto *action = std::get_if<p::NpcAction>(&message)) {
+      } else if (action && ours(action->npc)) {
         action->player = self;
         m_world->OnAction(*action, nowUs, m_scene, m_v.Self(), more);
-      } else if (auto *noise = std::get_if<p::Noise>(&message)) {
-        noise->player = self;
-        m_world->OnNoise(*noise, nowUs, m_scene, m_v.Self(), more);
-      } else if (auto *ram = std::get_if<p::NpcRam>(&message)) {
+      } else if (ram && ours(ram->npc)) {
         ram->player = self;
         m_world->OnRam(*ram, nowUs, more);
-      } else if (std::holds_alternative<p::ShotHit>(message)) {
-        // (a host's NPCs never fire at it through the wire)
+      } else if (const auto *hit = std::get_if<p::ShotHit>(&message); hit && ours(hit->npc)) {
+        // (our world's NPCs never fire at our V through the wire)
       } else if (const auto *reply = std::get_if<p::NpcActionReply>(&message);
                  reply && outgoing.to == self) {
         Outbox back;
         m_v.Heard(*reply, nowUs, m_scene, back);
         more.insert(more.end(), back.begin(), back.end());
-      } else if (std::holds_alternative<p::PhoneAction>(message)) {
+      } else if (std::holds_alternative<p::PhoneAction>(message) && m_options.host) {
         // A host has no host to call.
       } else {
         handled = false;
@@ -457,8 +500,24 @@ void Game::Route(Outbox &out, std::uint64_t nowUs) {
           queue.push_back(std::move(next));
         continue;
       }
-      // Our world's word our V hears too: its uploads, its poise.
-      if (IsAny<p::NpcHackState, p::NpcPoise, p::Elsewhere>(message)) {
+      // A noise: our own NPCs hear it from our V, the others' from its puppet.
+      if (auto *noise = std::get_if<p::Noise>(&message)) {
+        noise->player = self;
+        m_world->OnNoise(*noise, nowUs, m_scene, m_v.Self(), more);
+        for (auto &next : more)
+          queue.push_back(std::move(next));
+      }
+      // The host's V on a guest's NPC: its owner's to apply.
+      if (m_options.host && (strike || action || hack || effect))
+        m_coverage.Hit("regions.to-guest-owner");
+      if (m_options.host && std::holds_alternative<p::WeakSpotHit>(message))
+        m_coverage.Hit("regions.weak-spot-to-guest");
+      // Our world's word our V hears too: its uploads, its poise (and, the
+      // host's, its story's other worlds).
+      const auto *upload = std::get_if<p::NpcHackState>(&message);
+      const auto *poise = std::get_if<p::NpcPoise>(&message);
+      if ((upload && ours(upload->npc)) || (poise && ours(poise->npc)) ||
+          (m_options.host && std::holds_alternative<p::Elsewhere>(message))) {
         Outbox back;
         m_v.Heard(message, nowUs, m_scene, back);
         for (auto &next : back)
@@ -476,26 +535,26 @@ void Game::Route(Outbox &out, std::uint64_t nowUs) {
 void Game::Check(std::uint64_t nowUs) {
   if (!m_endpoint || !m_endpoint->IsJoined())
     return;
-  if (m_world) {
-    // The world and the session's record of it, every second.
-    if (const auto apart = m_world->Check(*m_endpoint); !apart.empty())
-      Flag(apart, nowUs);
+  // Our world and the session's record of it, every second.
+  if (const auto apart = m_world->Check(*m_endpoint); !apart.empty())
+    Flag(apart, nowUs);
+  if (m_options.host)
     return;
-  }
   if (m_endpoint->HostCardHeard())
     m_coverage.Hit("session.host-card-heard");
-  // A guest: the NPCs its game shows (the scene, from the events) and the
-  // session's record must agree, once a resync has had time to heal them.
+  // A guest: the proxies its game shows (the scene, from the events) and the
+  // session's record of what it must show must agree, once a resync has had
+  // time to heal them.
   std::string apart;
-  const auto &shared = m_endpoint->SharedNpcs();
-  for (const auto &[id, spawn] : shared)
+  const auto shown = m_endpoint->ProxiedNpcs();
+  for (const auto &[id, spawn] : shown)
     if (const auto it = m_scene.npcs.find(id); it == m_scene.npcs.end() || !it->second.live) {
       apart = std::format("npc {} is shared and the game shows no live proxy of it", id);
       break;
     }
   if (apart.empty())
     for (const auto &[id, npc] : m_scene.npcs)
-      if (npc.live && !shared.contains(id)) {
+      if (npc.live && !npc.ours && !shown.contains(id)) {
         apart = std::format("npc {} has a live proxy and is not shared", id);
         break;
       }
@@ -555,17 +614,39 @@ void Game::Step(std::chrono::milliseconds wait) {
     }
     for (const auto &crime : std::exchange(m_ownCrimes, {}))
       m_social.OwnCrime(crime, nowUs, out);
-    if (m_world) {
-      // The session's level scales our NPCs; a time skip agreed moves our clock.
+    {
+      // The session's level scales our NPCs; a time skip agreed moves the
+      // host's clock. A guest's world follows the host's rules.
       if (const auto &level = m_endpoint->SessionLevel())
         m_world->SetLevel(level->level);
-      if (const auto to = m_social.TakeSkip())
-        m_world->SkipTo(*to);
-      m_social.Clock(m_world->GameTime());
+      if (m_options.host) {
+        if (const auto to = m_social.TakeSkip())
+          m_world->SkipTo(*to);
+        m_social.Clock(m_world->GameTime());
+      } else {
+        m_world->SetRules(m_endpoint->Rules());
+      }
       m_world->Fill(m_scene);
       m_world->Tick(nowUs, m_scene, m_v.Self(), out);
-      m_story->Tick(nowUs, m_scene, m_v.Self(), out);
+      if (m_story)
+        m_story->Tick(nowUs, m_scene, m_v.Self(), out);
       m_world->Fill(m_scene);
+      if (!m_options.host && !m_world->Npcs().empty())
+        m_coverage.Hit("regions.guest-runs");
+      // A guest fighting a boss of its own world holds its region (a gig of
+      // its own: regions.md §9): it ranks first, none of its NPCs is handed
+      // over, its group plays its world's quests.
+      if (!m_options.host) {
+        const bool hold = m_world->BossUp();
+        if (hold)
+          m_coverage.Hit("regions.guest-boss");
+        if (hold != m_holding) {
+          m_holding = hold;
+          m_endpoint->SetRegionHold(hold);
+          if (hold)
+            m_coverage.Hit("regions.hold");
+        }
+      }
     }
     // Our streets (while our game runs the area), every wanted V's stars.
     if (m_social.HeatStage() > 0)
@@ -609,11 +690,15 @@ void Game::Step(std::chrono::milliseconds wait) {
         m_coverage.Hit("story.face");
       }
     }
-    // A boss is pinned to its game (TandemRegionRules.Pinned): never handed over.
-    if (m_world)
-      for (const auto &[id, npc] : m_world->Npcs())
-        if (npc.spec.boss && npc.Alive())
-          m_endpoint->PinNpc(id);
+    // A boss is pinned to its game (TandemRegionRules.Pinned): never handed
+    // over. So are the host's quest NPCs and its scene's actors (regions.md §9).
+    for (const auto &[id, npc] : m_world->Npcs())
+      if (npc.Alive() && (npc.spec.boss || (m_options.host && !npc.spec.questItem.empty())))
+        m_endpoint->PinNpc(id);
+    if (m_story)
+      for (const auto npc : m_story->Cast())
+        if (m_world->Runs(npc))
+          m_endpoint->PinNpc(npc);
     if (m_v.Doing() != m_shownGoal) {
       m_shownGoal = m_v.Doing();
       Say(std::format("sim: v {} (health {:.0f})", NameOf(m_shownGoal), m_v.Health()));
@@ -760,17 +845,20 @@ public:
     }
     // Each NPC the guest is shown: its records as its owner keeps them.
     const auto npcs = [&](const std::string &what, const auto &of) {
-      bool same = true;
+      std::string apart;
       const auto &ours = of(*h);
       const auto &theirs = of(*g);
       for (const auto &[npc, value] : ours)
         if (g->SharedNpcs().contains(npc) && h->NpcOwner(npc) == hostId) {
           const auto it = theirs.find(npc);
-          same = same && it != theirs.end() && it->second == value;
+          if (it == theirs.end() || !(it->second == value))
+            apart += std::format(" {}:{}", npc, it == theirs.end() ? "guest lacks" : "differs");
         }
       for (const auto &[npc, value] : theirs)
-        same = same && (ours.contains(npc) || !h->SharedNpcs().contains(npc));
-      Expect(what, same, nowUs);
+        if (!ours.contains(npc) && h->SharedNpcs().contains(npc))
+          apart += std::format(" {}:host lacks (player {}'s)", npc, h->NpcOwner(npc));
+      m_detail[what] = apart;
+      Expect(what, apart.empty(), nowUs);
     };
     // The NPCs the guest shows are in the host's record, held as it says.
     {
@@ -793,6 +881,113 @@ public:
       }
       m_detail["the NPCs the guest shows"] = apart;
       Expect("the NPCs the guest shows", apart.empty(), nowUs);
+    }
+    // Regions (regions.md): one owner per NPC at every moment, a hand-over
+    // included (the giver lets go before the receiver wakes it up), and no
+    // NPC that nobody runs or that the session gives to another.
+    if (const auto *hw = host.World(), *gw = guest.World(); hw && gw) {
+      std::string twice;
+      for (const auto &[npc, ours] : gw->Npcs())
+        if (ours.Alive() && hw->Runs(npc) && hw->Npcs().at(npc).Alive())
+          twice += std::format(" {}", npc);
+      if (!twice.empty() && !m_told.contains("twice")) {
+        m_told.insert("twice");
+        m_findings.push_back("sim-check: both games run npc(s)" + twice + " at once");
+      }
+      std::string orphans;
+      for (const auto &[npc, spawn] : h->SharedNpcs()) {
+        const auto owner = h->NpcOwner(npc);
+        const auto *world = owner == hostId ? hw : owner == guestId ? gw : nullptr;
+        if (world && !world->Runs(npc))
+          orphans += std::format(" {}:player {}'s, not run", npc, owner);
+      }
+      for (const auto &[npc, ours] : gw->Npcs())
+        if (ours.Alive() && h->NpcOwner(npc) != guestId)
+          orphans += std::format(" {}:run by the guest, player {}'s", npc, h->NpcOwner(npc));
+      m_detail["the NPCs' owners"] = orphans;
+      Expect("the NPCs' owners", orphans.empty(), nowUs);
+    }
+    // The NPC domain of the digests (consistency.md), record by record: what
+    // the guest shows as the host's record has it for that guest (NPCs of
+    // the owners linked with it, their health, holds, owners, scales and
+    // bosses; their vehicles, statuses, damage and chases).
+    {
+      std::string apart;
+      const auto shownBy = [&](const Endpoint &e, p::PlayerId owner) {
+        return owner != guestId && (&e == g || h->Links().Linked(owner, guestId));
+      };
+      std::set<p::NpcId> ids;
+      for (const auto *e : {h, g})
+        for (const auto &[npc, spawn] : e->SharedNpcs())
+          if (shownBy(*e, e->NpcOwner(npc)))
+            ids.insert(npc);
+      const auto value = [](const auto &map, p::NpcId npc) {
+        const auto it = map.find(npc);
+        return it == map.end() ? std::nullopt : std::optional{it->second};
+      };
+      for (const auto npc : ids) {
+        const bool inH = h->SharedNpcs().contains(npc) && shownBy(*h, h->NpcOwner(npc));
+        const bool inG = g->SharedNpcs().contains(npc) && shownBy(*g, g->NpcOwner(npc));
+        if (inH != inG) {
+          apart += std::format(" npc {}:{}", npc, inH ? "host only" : "guest only");
+          continue;
+        }
+        if (h->SharedNpcs().at(npc).record != g->SharedNpcs().at(npc).record)
+          apart += std::format(" npc {}:record", npc);
+        if (value(h->NpcHealths(), npc) != value(g->NpcHealths(), npc))
+          apart += std::format(" npc {}:health", npc);
+        if (value(h->NpcHolds(), npc) != value(g->NpcHolds(), npc))
+          apart += std::format(" npc {}:hold", npc);
+        if (h->NpcOwner(npc) != g->NpcOwner(npc))
+          apart += std::format(" npc {}:owner", npc);
+        if (value(h->BossStates(), npc) != value(g->BossStates(), npc))
+          apart += std::format(" npc {}:boss", npc);
+        const auto scale = [&](const Endpoint &e) {
+          const auto it = e.NpcScales().find(npc);
+          return it == e.NpcScales().end() || it->second.players <= 1 ? 1 : it->second.players;
+        };
+        if (scale(*h) != scale(*g))
+          apart += std::format(" npc {}:scale {}/{}", npc, scale(*h), scale(*g));
+      }
+      const auto carShown = [&](const Endpoint &e, p::TrafficId car) {
+        const auto owner = e.TrafficOwnerOf(car);
+        return e.SharedTraffic().contains(car) && owner != guestId &&
+               (&e == g || h->Links().Linked(owner, guestId));
+      };
+      std::set<p::TrafficId> cars;
+      for (const auto *e : {h, g})
+        for (const auto &[car, spawn] : e->SharedTraffic())
+          if (carShown(*e, car))
+            cars.insert(car);
+      for (const auto car : cars) {
+        if (carShown(*h, car) != carShown(*g, car)) {
+          apart +=
+              std::format(" car {:#x}:{}", car, carShown(*h, car) ? "host only" : "guest only");
+          continue;
+        }
+        // (What the digest hashes of it: health and flags.)
+        const auto status =
+            [&](const Endpoint &e) -> std::optional<std::pair<float, std::uint16_t>> {
+          const auto it = e.TrafficStatuses().find(car);
+          const auto flags = e.SharedTraffic().at(car).flags & p::kTrafficStatusMask;
+          if (it == e.TrafficStatuses().end() ||
+              (it->second.health == 1.f && it->second.flags == flags))
+            return std::nullopt; // as it was announced
+          return std::pair{it->second.health, static_cast<std::uint16_t>(it->second.flags)};
+        };
+        if (const auto sh = status(*h), sg = status(*g); sh != sg)
+          apart += std::format(" car {:#x}:status {}/{}", car,
+                               sh ? std::format("{:.2f},{:#x}", sh->first, sh->second) : "none",
+                               sg ? std::format("{:.2f},{:#x}", sg->first, sg->second) : "none");
+        const auto chase = [&](const Endpoint &e) {
+          const auto it = e.Chases().find(car);
+          return it == e.Chases().end() ? std::nullopt : std::optional{it->second};
+        };
+        if (chase(*h) != chase(*g))
+          apart += std::format(" car {:#x}:chase", car);
+      }
+      m_detail["the NPC domain the guest shows"] = apart;
+      Expect("the NPC domain the guest shows", apart.empty(), nowUs);
     }
     npcs("the NPCs' levels", [](const Endpoint &e) -> auto & { return e.NpcLevels(); });
     npcs("the NPCs' scales", [](const Endpoint &e) -> auto & { return e.NpcScales(); });

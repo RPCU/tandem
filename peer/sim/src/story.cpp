@@ -391,8 +391,9 @@ void StoryDirector::Play(const StoryStep &step, std::uint64_t nowUs, const Scene
     m_held.reset();
     m_placed.reset();
     m_cast.clear();
+    // (Of our own world's: a scene's actors are the host's, pinned.)
     for (const auto &[id, npc] : scene.npcs)
-      if (npc.live && m_cast.size() < 3 && Distance(npc.position, self.position) < 30.f)
+      if (npc.live && npc.ours && m_cast.size() < 3 && Distance(npc.position, self.position) < 30.f)
         m_cast.push_back(id);
     out.push_back(
         {p::SceneState{.scene = std::stoull(a[0], nullptr, 0),
