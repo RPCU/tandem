@@ -24,6 +24,7 @@
 #include "tandem/carryover.hpp"
 #include "tandem/interact.hpp"
 #include "tandem/moments.hpp"
+#include "tandem/story.hpp"
 
 #include <RED4ext/ResourcePath.hpp>
 #include <RED4ext/Scripting/Natives/Generated/game/mappins/IMappin.hpp>
@@ -1610,6 +1611,92 @@ struct TandemStory : Red::IScriptable {
     return standIn == 0 ? 1 : standIn;
   }
 
+  // ---- the story system's rules (story.hpp, "The story system's own
+  // rules"): pure, they only convert and call core ----
+  static bool FlagsDue(float now, float last) {
+    return story::Every(now, last, story::kFlagsEvery);
+  }
+  static bool PrivateDue(float now, float last) {
+    return story::Every(now, last, story::kPrivateEvery);
+  }
+  static bool CompanionsDue(float now, float last) {
+    return story::Every(now, last, story::kCompanionsEvery);
+  }
+  static bool AutosaveDue(float now, float last) { return story::AutosaveDue(now, last); }
+  static bool Playing(bool playing, float now, float attachedAt) {
+    return story::Playing(playing, now, attachedAt);
+  }
+  static bool Solo(std::uint32_t you, bool playing) { return story::Solo(you, playing); }
+  static bool Live(std::uint32_t you, bool playing) { return story::Live(you, playing); }
+  static bool HoldsEarly(std::uint32_t you, std::int32_t role, bool arriving) {
+    return story::HoldsEarly(you, role, arriving);
+  }
+  static bool JoinGoesOn(std::int32_t role, std::int32_t state) {
+    return story::JoinGoesOn(role, state);
+  }
+  static std::int32_t GuestTier(std::int32_t hostFlags, std::int32_t hostTier, bool hostAway,
+                                bool ourAway) {
+    return story::GuestTier(hostFlags, hostTier, hostAway, ourAway);
+  }
+  static bool NearHost(float distance) { return story::NearHost(distance); }
+  static bool HoldsCombat(float distance, std::int32_t tier) {
+    return story::HoldsCombat(distance, tier);
+  }
+  static bool HoldsGod(float distance, std::int32_t tier) {
+    return story::HoldsGod(distance, tier);
+  }
+  // The records held: indices of the script's list (0 NoCombat, 1
+  // Invulnerable, 2 NoMovement, 3 NoCameraControl).
+  static Red::DynArray<std::int32_t> HoldsFor(float distance, std::int32_t tier, bool watching) {
+    Red::DynArray<std::int32_t> out;
+    for (const auto hold : story::HoldsFor(distance, tier, watching))
+      out.PushBack(hold);
+    return out;
+  }
+  // 0 as it is, 1 offered, 2 closed.
+  static std::int32_t JoinOffer(std::int32_t tier, bool watching, float distance) {
+    return story::JoinOffer(tier, watching, distance);
+  }
+  static bool TakesPart(float distance) { return story::TakesPart(distance); }
+  static std::int32_t OurFlags(bool braindance, bool johnny, bool inPrivate, bool host, bool moment,
+                               bool watch, bool watching, bool travelLocked) {
+    return story::OurFlags(braindance, johnny, inPrivate, host, moment, watch, watching,
+                           travelLocked);
+  }
+  // What is said of the host's flags' change, in order.
+  static Red::DynArray<std::int32_t> HostFlagNews(std::int32_t before, std::int32_t flags) {
+    Red::DynArray<std::int32_t> out;
+    for (const auto news : story::HostFlagNews(before, flags))
+      out.PushBack(news);
+    return out;
+  }
+  static bool PrivateScene(bool forced, std::int32_t tier, std::int32_t kind, bool inPrivate) {
+    return story::PrivateScene(forced, tier, kind, inPrivate);
+  }
+  static bool SameState(std::int32_t now, std::int32_t before) {
+    return story::SameState(now, before);
+  }
+  static std::int32_t PutBackTo(std::int32_t now, std::int32_t before) {
+    return story::PutBackTo(now, before);
+  }
+  static bool ThroughActive(std::int32_t want, std::int32_t now) {
+    return story::ThroughActive(want, now);
+  }
+  static bool AnotherPass(std::int32_t changed, std::int32_t passes) {
+    return story::AnotherPass(changed, passes);
+  }
+  static std::int32_t LeftOver(bool saveLocked, bool frozen, std::int32_t touched, bool ownTracked,
+                               std::int32_t items, bool holdCombat, bool holdGod,
+                               std::int32_t effects) {
+    return story::LeftOver(saveLocked, frozen, touched, ownTracked, items, holdCombat, holdGod,
+                           effects);
+  }
+  static bool Recent(float now, float at) { return story::Recent(now, at); }
+  static bool OwnRewardKnown(bool storyOn, bool inSession, std::uint32_t lastQuest, float now,
+                             float at) {
+    return story::OwnRewardKnown(storyOn, inSession, lastQuest, now, at);
+  }
+
   RTTI_IMPL_TYPEINFO(TandemStory);
   RTTI_IMPL_ALLOCATOR();
 };
@@ -1813,4 +1900,30 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(LineValue);
   RTTI_METHOD(VoiceGender);
   RTTI_METHOD(StandInLine);
+  RTTI_METHOD(FlagsDue);
+  RTTI_METHOD(PrivateDue);
+  RTTI_METHOD(CompanionsDue);
+  RTTI_METHOD(AutosaveDue);
+  RTTI_METHOD(Playing);
+  RTTI_METHOD(Solo);
+  RTTI_METHOD(Live);
+  RTTI_METHOD(HoldsEarly);
+  RTTI_METHOD(JoinGoesOn);
+  RTTI_METHOD(GuestTier);
+  RTTI_METHOD(NearHost);
+  RTTI_METHOD(HoldsCombat);
+  RTTI_METHOD(HoldsGod);
+  RTTI_METHOD(HoldsFor);
+  RTTI_METHOD(JoinOffer);
+  RTTI_METHOD(TakesPart);
+  RTTI_METHOD(OurFlags);
+  RTTI_METHOD(HostFlagNews);
+  RTTI_METHOD(PrivateScene);
+  RTTI_METHOD(SameState);
+  RTTI_METHOD(PutBackTo);
+  RTTI_METHOD(ThroughActive);
+  RTTI_METHOD(AnotherPass);
+  RTTI_METHOD(LeftOver);
+  RTTI_METHOD(Recent);
+  RTTI_METHOD(OwnRewardKnown);
 });

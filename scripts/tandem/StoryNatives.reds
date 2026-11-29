@@ -294,4 +294,46 @@ public native class TandemStory extends IScriptable {
   public static native func LineValue(id: CRUID) -> Uint64;
   public static native func VoiceGender(event: ref<IScriptable>, body: Int32) -> Bool;
   public static native func StandInLine(line: Uint64) -> Uint64;
+  // ---- the story system's rules (core/story.hpp, its doctests): pure ----
+  // Our flags (0.5 s), our private scene (0.5 s), Johnny and Songbird (2 s)
+  // looked at; a queued autosave dropped (past 5 s).
+  public static native func FlagsDue(now: Float, last: Float) -> Bool;
+  public static native func PrivateDue(now: Float, last: Float) -> Bool;
+  public static native func CompanionsDue(now: Float, last: Float) -> Bool;
+  public static native func AutosaveDue(now: Float, last: Float) -> Bool;
+  // The world plays 2 s after the load; out of a session or in one then.
+  public static native func Playing(playing: Bool, now: Float, attachedAt: Float) -> Bool;
+  public static native func Solo(you: Uint32, playing: Bool) -> Bool;
+  public static native func Live(you: Uint32, playing: Bool) -> Bool;
+  // A join the co-op menu chose holds our story from the load; a session
+  // ended before the welcome while that join goes on.
+  public static native func HoldsEarly(you: Uint32, role: Int32, arriving: Bool) -> Bool;
+  public static native func JoinGoesOn(role: Int32, state: Int32) -> Bool;
+  // The host's scene tier as a guest lives it.
+  public static native func GuestTier(hostFlags: Int32, hostTier: Int32, hostAway: Bool, ourAway: Bool) -> Int32;
+  // Near the host's V (30 m): its scene holds ours, its effects are worn.
+  public static native func NearHost(distance: Float) -> Bool;
+  public static native func HoldsCombat(distance: Float, tier: Int32) -> Bool;
+  public static native func HoldsGod(distance: Float, tier: Int32) -> Bool;
+  // The records held: 0 NoCombat, 1 Invulnerable, 2 NoMovement, 3 NoCameraControl.
+  public static native func HoldsFor(distance: Float, tier: Int32, watching: Bool) -> array<Int32>;
+  // The offer to join the host's cinematic: 0 as it is, 1 offered, 2 closed.
+  public static native func JoinOffer(tier: Int32, watching: Bool, distance: Float) -> Int32;
+  // A change of the host's journal is one we take part in (150 m).
+  public static native func TakesPart(distance: Float) -> Bool;
+  public static native func OurFlags(braindance: Bool, johnny: Bool, inPrivate: Bool, host: Bool, moment: Bool, watch: Bool, watching: Bool, travelLocked: Bool) -> Int32;
+  // The host's flags changed: what is said (0 Johnny, 1 V again, 2 a
+  // braindance, 3 no fast travel, 4 free again).
+  public static native func HostFlagNews(before: Int32, flags: Int32) -> array<Int32>;
+  public static native func PrivateScene(forced: Bool, tier: Int32, kind: Int32, inPrivate: Bool) -> Bool;
+  // The journal's put-back (-1: not in our game; PutBackTo -1: as it was).
+  public static native func SameState(now: Int32, before: Int32) -> Bool;
+  public static native func PutBackTo(now: Int32, before: Int32) -> Int32;
+  public static native func ThroughActive(want: Int32, now: Int32) -> Bool;
+  public static native func AnotherPass(changed: Int32, passes: Int32) -> Bool;
+  // What of the host's story is left over: 1, 16 (core/progress.hpp).
+  public static native func LeftOver(saveLocked: Bool, frozen: Bool, touched: Int32, ownTracked: Bool, items: Int32, holdCombat: Bool, holdGod: Bool, effects: Int32) -> Int32;
+  // A reward a moment ago (10 s); our own story's checked against the ledger.
+  public static native func Recent(now: Float, at: Float) -> Bool;
+  public static native func OwnRewardKnown(storyOn: Bool, inSession: Bool, lastQuest: Uint32, now: Float, at: Float) -> Bool;
 }

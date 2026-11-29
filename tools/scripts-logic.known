@@ -194,16 +194,9 @@ Stealth.reds TandemStealth.OthersHunted
 Stealth.reds TandemStealth.SendOurs
 Story.reds PlayerPuppet.OnStatusEffectApplied
 Story.reds PlayerPuppet.OnStatusEffectRemoved
-Story.reds TandemStorySystem.Begin
 Story.reds TandemStorySystem.CheckBaseline
 Story.reds TandemStorySystem.HandleEvents
-Story.reds TandemStorySystem.LeftOver
-Story.reds TandemStorySystem.OnHostFlags
-Story.reds TandemStorySystem.RestoreEntries
-Story.reds TandemStorySystem.SendFlags
 Story.reds TandemStorySystem.SetApart
-Story.reds TandemStorySystem.Tick
-Story.reds TandemStorySystem.UpdateHolds
 StoryWorld.reds TandemStoryWorld.Note
 StoryWorld.reds TandemStoryWorld.Prefabs
 Summons.reds TandemSummons.SayOurs
