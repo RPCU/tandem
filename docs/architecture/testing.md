@@ -833,7 +833,7 @@ redscript-vm (`nix/redscript-vm.nix`: jekky's interpreter, MIT, at
 bf53798, with `nix/redscript-vm.patch`) loads it (279,877 definitions,
 0.7 s), compiles `tests/scripts` over it and runs each `TandemVmTest*`
 class's static `Test*` functions, a fresh VM each (40 ms): `PASS`/`FAIL`
-lines, `ok: N passed, M failed`, exit 1 on a failure. 63 tests:
+lines, `ok: N passed, M failed`, exit 1 on a failure. 65 tests:
 `Tests.reds` (the VM's semantics, defaults, value types, the scene, its
 systems, things, input and attitudes), `Bosses.reds` (Owner, Take/Wear,
 Spots' fallback, Sample's bar and hits, the bar ended on a boss's death
@@ -851,7 +851,8 @@ order and pace, the rewards paid to joiners ahead of every NPC racer),
 `Traffic.reds` (a proxy car's health, siren and lights, its wreck put
 there or blown up, its owner's look), `Saves.reds` (System.reds: whether
 our V may be saved, why not in the pause menu's words, the vehicle move
-path and its degradation).
+path and its degradation), `Story.reds` (the host's story flags said
+once each, what of the host's story is left in our game).
 Rules core holds as state over
 time (openworld's Mirror, poses' Rules::Update) answer what the test sets;
 the pure ones answer as core does.
@@ -943,10 +944,10 @@ the pure ones answer as core does.
   changes the caller's). `NOCOMPILE=1` reuses the last bundle;
   `VM_TRACE=1` traces opcodes; `VM_COVERAGE=Tandem` prints the reach
   below, `VM_DUMP_CLASS=A,B` a class's fields and signatures.
-- **Reach** (the call graph of the 2,974 functions of our classes, the
-  tests' own `TandemVm*` left out, 2026-11-29, System.reds' moves and
-  saves on core's rules too): 1,986 (67%) call no native the VM lacks,
-  1,314 (44%) reach none at all; 1,962 (66%) and 1,298 (44%) of 2,953
+- **Reach** (the call graph of the 2,976 functions of our classes, the
+  tests' own `TandemVm*` left out, 2026-11-29, Story.reds on core's rules
+  too): 1,980 (67%) call no native the VM lacks, 1,314 (44%) reach none at
+  all; 1,986 (67%) of 2,974 with System.reds' moves and saves; 1,962 (66%) and 1,298 (44%) of 2,953
   before them; 1,964 (67%) and 1,297 (44%) of 2,952 before Traffic's; 1,966 (67%) and 1,290 (44%) of 2,949 before Races; 1,935 (66%) and 1,229 (42%) of 2,946 before the god
   modes and the neutral systems. On 2,933 functions: 1,918 (65%) and 1,220 (42%) before
   Codeware's CallbackSystem; 1,879 (64%) and 1,202 (41%) before the input
