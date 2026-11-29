@@ -414,10 +414,12 @@ games".
 
 ## Sweeps on two games
 
-**Not yet run in game: the coordinator will try it** (written 2026-11-21;
-checked by shellcheck, `--list` and a run against stubs of `game.sh` and
-`scenario.sh`). Doubles the sweep's throughput: the Steam game and an
-instance each run a slice of the list, against a mock player each.
+**Run on instances `a` and `b`, 2026-11-29** (written 2026-11-21): a
+scenario took 1.09 times as long as alone (the median of 28). Nearly
+doubles the sweep's throughput: two games (the Steam game, or with
+`SWEEP_INSTANCES` two instances) each run a slice of the list, against a
+mock player each; the regression set always runs so, on `TANDEM_INSTANCE`
+and `TANDEM_PARTNER` (coverage.md, "The regression set").
 
 ```sh
 tools/instance.sh create a                          # once; b too for --instances 3

@@ -114,7 +114,7 @@ not a game` since, `exit-host`'s end): the game is stopped and the
 **Fixtures** (`tools/scenarios/fixtures.txt`: `NAME X Y Z YAW`): the named
 spots scenarios need that the test field lacks. `at NAME` (or `at "X Y
 Z [YAW]"`; `tools/scenario.sh`) teleports our V and waits until it stands
-within 4 m of the spot (its position asked every 2 s, 45 s at most: a far
+within 4 m of the spot (its position asked every 1.5 s, 45 s at most: a far
 teleport has a loading screen), then 3 s. Our V's position is set before
 a loading screen ends: when one came (the watchdog's `paused` line, its
 `silent` one if the engine's frames stopped too), `at`
@@ -199,11 +199,21 @@ output, `NAME.log`. Build first (`tools/build.sh`, or `tools/remote.sh` and
   the pilot's.
 - **The regression set** (`tools/sweep.sh regression`, `task sweep --
 regression`): every scenario marked `# regression` (passed in game,
-  [coverage.md](coverage.md)), the mock ones on `TANDEM_INSTANCE`, then the
-  two games' ones with `TANDEM_PARTNER` (default `c`); a scenario whose
-  last pass ran on the same files is skipped (`--no-skip`). Every sweep
-  notes its passes, with that fingerprint, in `~/.cache/tandem/passes.txt`
-  (`TANDEM_PASSES`): coverage.md, "The regression set".
+  [coverage.md](coverage.md)), the mock ones split between
+  `TANDEM_INSTANCE` (`a`) and `TANDEM_PARTNER` (`c`) side by side, then the
+  two games' ones on both (`--instances 1`: one game); a scenario whose
+  inputs did not change since its last pass is skipped (`--no-skip`; a
+  full run at least every 7 days). Every sweep notes its passes, with the
+  fingerprint of their inputs (`tools/scenario-inputs.py`), in
+  `~/.cache/tandem/passes.txt` (`TANDEM_PASSES`): coverage.md, "The
+  regression set", with where the time goes and the estimates.
+- **One connection to the game machine** (`tools/game.sh`, `scenario.sh`,
+  `sweep.sh`): OpenSSH's multiplexing (`~/.cache/tandem/ssh-%C`, kept
+  5 min after its last use) instead of a handshake for each of the hundred
+  or so calls a scenario makes; `TANDEM_SSH_MUX=0` turns it off. The
+  checks poll every 0.5 s (`expect`, `query`, the partner's), `at` asks
+  the position every 1.5 s. Not yet run against the game machine
+  (2026-11-29, anya off).
 - **Order** (`--list` prints it): the two games' ones after the others,
   then grouped by `ensure` line, role and
   tandem.ini keys, one game start per group (10 groups for 155 scenarios,
@@ -227,8 +237,8 @@ regression`): every scenario marked `# regression` (passed in game,
 - **A failed test reset** (class `reset`) in a game that runs: stopped too
   (a `harness:` repair). What the last one left (an open phone stops the
   tick) would fail every later one; `test reset` closes the phone.
-- **On several games at once** (`--instances N`, not yet run in game: the
-  coordinator will try it): the Steam game and the first N-1 instances of
+- **On several games at once** (`--instances N`, run on instances `a`
+  and `b` 2026-11-29): the Steam game and the first N-1 instances of
   `SWEEP_INSTANCES` (default `a b c`, `tools/instance.sh`), each a slice of
   the order in parallel, on its own port and mock players; those that need
   the Steam game (keys, the pilot's, by hand, the port named) stay on it.

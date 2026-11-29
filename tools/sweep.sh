@@ -9,13 +9,15 @@
 #   tools/sweep.sh --rerun-failed FILE   the failures of an earlier results file
 #   tools/sweep.sh regression            every scenario marked "# regression"
 #                                        (docs/architecture/coverage.md): the
-#                                        mock ones on TANDEM_INSTANCE (a), then
-#                                        the two games' ones with it and
-#                                        TANDEM_PARTNER (default c); those that
-#                                        passed on the same files are skipped
+#                                        mock ones on TANDEM_INSTANCE (a) and
+#                                        TANDEM_PARTNER (c) side by side, then
+#                                        the two games' ones on both; those
+#                                        whose inputs did not change since
+#                                        their last pass are skipped
 #   tools/sweep.sh --list [NAME...]      the order, with each one's group
 #
-#   --no-skip      regression: run those that passed on the same files too
+#   --no-skip      regression: run those that passed on the same inputs too
+#                  (also when the last full run is SWEEP_FULL_DAYS old, 7)
 #   --out DIR      results.txt and each scenario's output (NAME.log) there
 #                  (default .cache/sweeps/YYYYMMDD-HHMMSS)
 #   --timeout S    one scenario's limit (default 900, SWEEP_TIMEOUT)
@@ -27,6 +29,7 @@
 #                  where it can), in parallel; results.txt merged in the
 #                  sweep's order, with a 7th column, the game. Those that
 #                  need the Steam game (needs_main, below) stay on it.
+#                  regression: 2 (ours and the partner) unless 1 is given
 #   --weights FILE a results.txt whose seconds balance the slices (default:
 #                  one per scenario)
 #
@@ -35,12 +38,14 @@
 # restart per group), in a group those that stop the game at their end
 # last, "# runs last" ones after every group.
 # Passes: every PASS is noted in TANDEM_PASSES (default
-# ~/.cache/tandem/passes.txt, every worktree's) with a fingerprint of the
-# files it ran on: the scenario's own (tools/scenarios/NAME.*) and the
-# tracked sources of the build and the harness (plugin, core, peer, scripts,
-# tweaks, vendor, tools/pilot, tools/scenario.sh, game.sh, instance.sh, the
-# fixtures), committed or not; the regression group skips a scenario whose
-# last pass has today's fingerprint.
+# ~/.cache/tandem/passes.txt, every worktree's) with the fingerprint of
+# what it proves in game (tools/scenario-inputs.py: its own files, the
+# harness parts it runs, the shared build, the game files its checks and
+# commands reach, committed or not) and core's; the regression group skips
+# a scenario whose last pass has today's fingerprint and today's core, or
+# another core when CI passed on this commit (gh) and core has no change
+# not committed. An "@full" line notes each regression run that skipped
+# nothing; with none in SWEEP_FULL_DAYS (7) days, it skips nothing.
 # After a failure, a game that crashed (REDGraph's "[crash] thread" in the
 # newest red4ext/logs/redgraph-*.log, or CrashReporter.exe) or hangs (the
 # newest tandem log does not grow for 20 s after a `coop status` while the
@@ -50,21 +55,26 @@
 # seconds, class, the first FAIL line, the evidence folder. The end prints
 # the failures grouped by class (docs/architecture/testing.md, "Sweeps").
 # Never run this while someone plays (AGENTS.md). Several games at once:
-# docs/architecture/two-instances.md, "Sweeps on two games" (not yet run in
-# game).
-# shellcheck disable=SC2029
+# docs/architecture/two-instances.md, "Sweeps on two games" (instances a
+# and b side by side, 2026-11-29).
+# shellcheck disable=SC2029,SC2030,SC2031 # (each slice's exports are its own)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 host=${GAME_HOST:-anya}
 game=tools/game.sh
 scenario=tools/scenario.sh
-remote() { ssh "$host" "$@"; }
+# One connection for every call, as tools/game.sh's (TANDEM_SSH_MUX=0: off).
+ssh_mux=()
+if [ "${TANDEM_SSH_MUX:-1}" != 0 ] && mkdir -p "$HOME/.cache/tandem"; then
+  ssh_mux=(-o ControlMaster=auto -o "ControlPath=$HOME/.cache/tandem/ssh-%C" -o ControlPersist=300)
+fi
+remote() { ssh "${ssh_mux[@]}" "$host" "$@"; }
 # This shell's game, from tools/game.sh where (sweep_slice).
 instance='' dir='' cache='' pids_fn=''
 
-out='' limit=${SWEEP_TIMEOUT:-900} by_hand='' list='' rerun='' names=() instances=1 weights=''
-regression='' no_skip=''
+out='' limit=${SWEEP_TIMEOUT:-900} by_hand='' list='' rerun='' names=() instances='' weights=''
+regression='' no_skip='' full=''
 passes=${TANDEM_PASSES:-$HOME/.cache/tandem/passes.txt}
 while [ $# -gt 0 ]; do
   case $1 in
@@ -78,7 +88,7 @@ while [ $# -gt 0 ]; do
   --instances) instances=${2:?--instances N} && shift ;;
   --weights) weights=${2:?--weights FILE} && shift ;;
   -h | --help)
-    sed -n '2,54p' "$0"
+    sed -n '2,59p' "$0"
     exit 0
     ;;
   -*)
@@ -134,22 +144,52 @@ order() {
     awk -F'\t' '{ print $5 "\t" ($1 == 1 ? "last, " : "") ($2 == 1 ? "two games, " : "") $3 }'
 }
 
-# The fingerprint of the files a scenario runs on (the header's "Passes"):
-# the build's and the harness's tracked sources, once, then its own files.
-# (As the sweep starts: what it runs on, not what the tree became since.)
-sources=(plugin core peer scripts tweaks vendor tools/pilot tools/scenario.sh tools/game.sh tools/instance.sh tools/scenarios/fixtures.txt)
-build_print=$({
-  git ls-files -s -- "${sources[@]}"
-  git diff HEAD -- "${sources[@]}"
-} | sha256sum | cut -c1-16)
-fingerprint() {
-  { echo "$build_print" && cat tools/scenarios/"$1".*; } | sha256sum | cut -c1-16
+# The fingerprint of what a scenario proves in game (the header's
+# "Passes"), tools/scenario-inputs.py's, for the names this run may note
+# or skip; and core's. (As the sweep starts: what it runs on, not what the
+# tree became since.)
+declare -A prints=()
+load_prints() {
+  local n p
+  while IFS=$'\t' read -r n p; do prints[$n]=$p; done < <(python3 tools/scenario-inputs.py "$@")
+  core_print=$(python3 tools/scenario-inputs.py --core)
+}
+core_print=''
+fingerprint() { echo "${prints[$1]:?no fingerprint for $1}"; }
+
+# Core's logic is proven offline (its doctests, the referee, the simulated
+# games): CI passed on this commit and core has no change not committed.
+# Asked once (gh), only when a pass ran on another core.
+core_proven=''
+core_is_proven() {
+  if [ -z "$core_proven" ]; then
+    core_proven=no
+    if [ -z "$(git status --porcelain -- core)" ] &&
+      [ "$(gh run list --commit "$(git rev-parse HEAD)" --workflow ci.yaml --json conclusion --jq '.[0].conclusion' 2>/dev/null)" = success ]; then
+      core_proven=yes
+    fi
+    echo "== core's change since a pass: $([ "$core_proven" = yes ] && echo 'proven by CI on this commit' || echo 'not proven by CI on this commit (or not committed): it re-runs them')"
+  fi
+  [ "$core_proven" = yes ]
 }
 
-# NAME passed on these files before (its last line in the passes file).
+# NAME passed on these inputs before (its last line in the passes file),
+# and on this core or one CI proved.
 passed_here() {
   [ -f "$passes" ] || return 1
-  [ "$(awk -F'\t' -v n="$1" '$1 == n { p = $2 } END { print p }' "$passes")" = "$(fingerprint "$1")" ]
+  local fp core
+  read -r fp core < <(awk -F'\t' -v n="$1" '$1 == n { p = $2; c = $5 } END { print p, c }' "$passes")
+  [ "$fp" = "$(fingerprint "$1")" ] || return 1
+  [ "$core" = "$core_print" ] || core_is_proven
+}
+
+# The last full regression run (a line "@full<TAB>-<TAB>DATE"): none within
+# SWEEP_FULL_DAYS days, this one skips nothing.
+full_due() {
+  local last
+  last=$(awk -F'\t' '$1 == "@full" { d = $3 } END { print d }' "$passes" 2>/dev/null || true)
+  [ -n "$last" ] || return 0
+  [ "$(date -d "$last + ${SWEEP_FULL_DAYS:-7} days" +%s)" -le "$(date +%s)" ]
 }
 
 if [ -n "$rerun" ]; then
@@ -167,24 +207,41 @@ elif [ -n "$regression" ]; then
     echo "sweep: regression takes no names" >&2
     exit 2
   }
-  # Two games at most: the mock ones on ours, then the pairs on ours and
-  # the partner (docs/architecture/coverage.md, "The regression set").
-  [ "$instances" = 1 ] || {
-    echo "sweep: regression runs on one game and its partner, not --instances" >&2
+  # Two games at most: ours and the partner, the mock ones split between
+  # them side by side, then the pairs on both (docs/architecture/coverage.md,
+  # "The regression set"); --instances 1: all on ours, the pairs last.
+  instances=${instances:-2}
+  [ "$instances" = 1 ] || [ "$instances" = 2 ] || {
+    echo "sweep: regression runs on one game or two (ours and the partner), not --instances $instances" >&2
     exit 2
   }
-  skipped=0
+  ours=${TANDEM_INSTANCE:-a} partner=${TANDEM_PARTNER:-c}
+  [ "$ours" != "$partner" ] || {
+    echo "sweep: TANDEM_INSTANCE and TANDEM_PARTNER name one game ($ours)" >&2
+    exit 2
+  }
+  export TANDEM_PARTNER=$partner
+  SWEEP_INSTANCES="$ours $partner"
+  full=''
+  if [ -z "$no_skip" ] && [ -z "$list" ] && full_due; then
+    no_skip=1 full=1
+    echo "== regression: no full run in ${SWEEP_FULL_DAYS:-7} days: this one skips nothing"
+  fi
+  [ -z "$no_skip" ] || full=1
+  regression_names=()
   for f in tools/scenarios/*.sh; do
-    grep -q '^# regression' "$f" || continue
-    name=$(basename "$f" .sh)
+    grep -q '^# regression' "$f" && regression_names+=("$(basename "$f" .sh)")
+  done
+  [ -n "$list" ] || load_prints "${regression_names[@]}"
+  skipped=0
+  for name in "${regression_names[@]}"; do
     if [ -z "$no_skip" ] && [ -z "$list" ] && passed_here "$name"; then
       skipped=$((skipped + 1))
       continue
     fi
     names+=("$name")
-    if grep -q '^# needs two games' "$f"; then export TANDEM_PARTNER=${TANDEM_PARTNER:-c}; fi
   done
-  echo "== regression: ${#names[@]} scenarios, $skipped skipped (passed on these files; --no-skip runs them)"
+  echo "== regression: ${#names[@]} scenarios, $skipped skipped (passed on these inputs: tools/scenario-inputs.py --why NAME; --no-skip runs them)"
   [ ${#names[@]} -gt 0 ] || exit 0
 elif [ ${#names[@]} -eq 0 ]; then
   for f in tools/scenarios/*.sh; do
@@ -202,16 +259,26 @@ for name in "${names[@]}"; do
     exit 2
   }
 done
+[ -n "$regression" ] || [ -n "$list" ] || load_prints "${names[@]}"
+instances=${instances:-1}
 mapfile -t ordered < <(order "${names[@]}")
+# Regression on two games: the mock ones in slices side by side, the pairs
+# after them, on both.
+pairs=()
+if [ -n "$regression" ] && [ "$instances" = 2 ]; then
+  mapfile -t pairs < <(printf '%s\n' "${ordered[@]}" | awk -F'\t' '$2 ~ /two games, /')
+  mapfile -t ordered < <(printf '%s\n' "${ordered[@]}" | awk -F'\t' '$2 !~ /two games, /')
+fi
 
 # The games: SWEEP_INSTANCES' first N (instances: the Steam game is the
-# player's; TANDEM_STEAM_GAME=1 puts it first, as it was).
+# player's; TANDEM_STEAM_GAME=1 puts it first, as it was; never for the
+# regression set).
 [[ $instances =~ ^[1-9][0-9]?$ ]] || {
   echo "sweep: --instances N, 1 to 99" >&2
   exit 2
 }
 read -r -a spare <<<"${SWEEP_INSTANCES:-a b c}"
-if [ "${TANDEM_STEAM_GAME:-}" = 1 ]; then
+if [ "${TANDEM_STEAM_GAME:-}" = 1 ] && [ -z "$regression" ]; then
   games=(main "${spare[@]:0:instances-1}")
 else
   games=("${spare[@]:0:instances}")
@@ -282,6 +349,10 @@ if [ -n "$list" ]; then
     printf '%s\n' "${sliced[@]}" | awk -F'\t' -v games="${games[*]}" 'BEGIN { ng = split(games, g, " ") }
       { printf "%-28s %-6s %s\n", $1, g[$3 + 1], $2; n[$3]++ }
       END { for (s = 0; s < ng; s++) printf "== %s: %d scenarios\n", g[s + 1], n[s] }'
+    [ ${#pairs[@]} = 0 ] || {
+      printf '%s\n' "${pairs[@]}" | awk -F'\t' -v g="${games[0]}+${games[1]}" '{ printf "%-28s %-6s %s\n", $1, g, $2 }'
+      echo "== then on both: ${#pairs[@]} scenarios"
+    }
   fi
   exit 0
 fi
@@ -418,7 +489,7 @@ sweep_slice() {
     if [ "$rc" = 0 ]; then
       printf '%s\tPASS\t%s\tpass\t\t%s\n' "$name" "$seconds" "$extra" >>"$results"
       mkdir -p "$(dirname "$passes")"
-      printf '%s\t%s\t%s\t%s\n' "$name" "$(fingerprint "$name")" "$(date +%F)" "$instance" >>"$passes"
+      printf '%s\t%s\t%s\t%s\t%s\n' "$name" "$(fingerprint "$name")" "$(date +%F)" "$instance" "$core_print" >>"$passes"
       printf '[%s%d/%d] %-28s PASS %4d s\n' "$tag" "$i" "$total" "$name" "$seconds"
       continue
     fi
@@ -477,7 +548,11 @@ else
   # starts, and tools/instance.sh takes only that one for ours);
   # every game stops only its own mock players, starts and deploys one at a
   # time (TANDEM_PARALLEL).
-  for g in "${games[@]:1}"; do
+  # (The regression set's games are both instances, on their own ports:
+  # ours 27550, the partner 100 above, as its pairs take them after.)
+  port_base=27450 first=1
+  [ -z "$regression" ] || port_base=27550 first=0
+  for g in "${games[@]:first}"; do
     tools/instance.sh dir "$g" >/dev/null || {
       echo "sweep: no instance $g on the game machine (tools/instance.sh create $g)" >&2
       exit 2
@@ -498,15 +573,26 @@ else
         unset GAME_DIR
         export INSTANCE_DISPLAY=${INSTANCE_DISPLAY:-headless}
       fi
-      export TANDEM_GAME_PORT=$((27450 + 100 * k))
+      export TANDEM_GAME_PORT=$((port_base + 100 * k))
       sweep_slice "$out/results-${games[k]}.txt" "${games[k]} " "${mine[@]}"
     ) &
     slice_pids+=($!)
   done
   for p in "${slice_pids[@]}"; do wait "$p" || true; done
   trap - INT TERM
+  # Then the pairs: ours hosts, the partner joins (tools/scenario.sh's "Two
+  # real games"), each game on the port it had.
+  if [ ${#pairs[@]} -gt 0 ]; then
+    echo "== the two games' ones: ${#pairs[@]} on ${games[0]} and ${games[1]}"
+    (
+      unset PILOT_INSTANCE GAME_DIR
+      export TANDEM_INSTANCE=${games[0]} TANDEM_PARTNER=${games[1]} TANDEM_GAME_PORT=$port_base
+      export INSTANCE_DISPLAY=${INSTANCE_DISPLAY:-headless}
+      sweep_slice "$out/results-pairs.txt" "${games[0]}+${games[1]} " "${pairs[@]}"
+    ) || true
+  fi
   # One results.txt, in the sweep's order.
-  printf '%s\n' "${ordered[@]}" | cut -f1 | awk -F'\t' 'FNR == NR { order[++n] = $1; next } { line[$1] = $0 }
+  printf '%s\n' "${ordered[@]}" "${pairs[@]}" | cut -f1 | awk -F'\t' 'FNR == NR { order[++n] = $1; next } { line[$1] = $0 }
     END { for (i = 1; i <= n; i++) if (order[i] in line) print line[order[i]] }' - "$out"/results-*.txt >"$results"
   awk -F'\t' '{ ran[$7]++; if ($2 == "PASS") passed[$7]++ } END { for (g in ran) printf "== %s: %d/%d passed\n", g, passed[g], ran[g] }' "$results" | sort
 fi
@@ -518,4 +604,8 @@ starts=$(cat "$out"/*.log 2>/dev/null | grep -c '^  launched' || true)
 repairs=$(cat "$out"/*.log 2>/dev/null | grep -c '^  harness: ' || true)
 echo "== $passed/$ran passed in $(((SECONDS - began) / 60)) min, $starts game starts, $repairs harness repairs: $results"
 awk -F'\t' '$2 == "FAIL" { n[$4]++; s[$4] = s[$4] " " $1 } END { for (c in n) printf "%-11s %3d %s\n", c, n[c], s[c] }' "$results" | sort -k2,2nr
+# A regression run that skipped nothing and ran every one: the weekly full run.
+if [ -n "$regression" ] && [ -n "$full" ] && [ "$ran" = "${#names[@]}" ]; then
+  printf '@full\t-\t%s\t%s\n' "$(date +%F)" "$passed/$ran" >>"$passes"
+fi
 [ "$passed" = "$ran" ]
