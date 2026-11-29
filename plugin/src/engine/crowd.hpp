@@ -28,8 +28,8 @@ void WantCrowdSpawnersOff(bool off);
 // Game thread, every frame (main.cpp): applies the wanted state, and keeps it
 // against the game's own enable (a quest's crowd node) while wanted off.
 void RunCrowdSpawners();
-// (test: `cmd overlap`) `crowd spawners: wanted off (held by us), 2 managers
-// running, spawns held 12, parked off, …`.
+// (test: `cmd overlap`) `crowd spawners: wanted off (held by us), 2 managers,
+// 0 switched off, their spawns held (12 held so far), parked off, …`.
 std::string CrowdSpawnersReport();
 
 // Game thread: an entity that is a crowd manager's agent is taken out by that

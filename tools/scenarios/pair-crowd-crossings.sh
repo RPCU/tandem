@@ -19,12 +19,12 @@ pat kabuki-market
 expect_partner 'npcs: guest, own crowd off \(inside player [0-9]+.s region\)' 40
 expect_partner 'crowd spawners: off \([0-9]+ managers, parked cars\)' 10
 await_preport 30 'overlap: street: area another game.s, [0-9]+ crowd vehicle\(s\) of our own held back' overlap
-await_preport 10 'crowd spawners: wanted off \(held by us\), ([0-9]+) of \1 managers running, their spawns held' overlap
+await_preport 10 'crowd spawners: wanted off \(held by us\), [0-9]+ managers, 0 switched off, their spawns held' overlap
 # Held for minutes, asked every 30 s (a partner that died answers nothing).
 start=$SECONDS
 while ((SECONDS - start < ${HOLD:-180})); do
   pause 30
-  await_preport 10 'crowd spawners: wanted off \(held by us\), ([0-9]+) of \1 managers running' overlap
+  await_preport 10 'crowd spawners: wanted off \(held by us\), [0-9]+ managers, 0 switched off' overlap
 done
 note "$(psince | grep -oE 'crowd agents: [0-9]+ marked' | tail -1)"
 await_preport 10 'crowd agents: [1-9][0-9]* marked' overlap
@@ -40,7 +40,7 @@ for i in $(seq 1 "${CROSSINGS:-6}"); do
   pat kabuki-market
   expect_partner 'crowd spawners: off \([0-9]+ managers, parked cars\)' 30
   pause 20
-  await_preport 10 'crowd spawners: wanted off \(held by us\), ([0-9]+) of \1 managers running' overlap
+  await_preport 10 'crowd spawners: wanted off \(held by us\), [0-9]+ managers, 0 switched off' overlap
   note "crossing $i: $(psince | grep -oE 'crowd agents: [0-9]+ marked' | tail -1)"
 done
 shotpair pair-crowd-crossings-back
