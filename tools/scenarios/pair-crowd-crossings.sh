@@ -1,0 +1,48 @@
+# Two games: the partner, joined at kabuki-market deep inside our region, holds its own crowd back there for minutes (its managers running, their spawns held, its crowd cars taken out by their managers), then crosses out of our region and back again and again, and never crashes
+# shellcheck shell=bash disable=SC2317
+# needs two games
+# The 2026-11-29 crash (vehicles.md §13.192): the partner of pair-glass at
+# kabuki-market died in the crowd's walk 150 ms after its crowd spawners
+# went off, a teleport just before: a manager switched off kept an agent
+# whose entity was freed. Where: kabuki-market (a busy street) and AWAY
+# (default drake-ave, 510 m off: out of our region); HOLD seconds deep
+# inside (default 180), CROSSINGS round trips (default 6).
+# To look at: the partner's own traffic leaves kabuki-market and does not
+# come back while it is there; nothing pops in or out in front of it.
+ensure host
+at kabuki-market
+partner_join
+pmark
+pat kabuki-market
+# Deep in our region: the partner's crowd is held and what was there of its
+# traffic is held back and taken out.
+expect_partner 'npcs: guest, own crowd off \(inside player [0-9]+.s region\)' 40
+expect_partner 'crowd spawners: off \([0-9]+ managers, parked cars\)' 10
+await_preport 30 'overlap: street: area another game.s, [0-9]+ crowd vehicle\(s\) of our own held back' overlap
+await_preport 10 'crowd spawners: wanted off \(held by us\), ([0-9]+) of \1 managers running, their spawns held' overlap
+# Held for minutes, asked every 30 s (a partner that died answers nothing).
+start=$SECONDS
+while ((SECONDS - start < ${HOLD:-180})); do
+  pause 30
+  await_preport 10 'crowd spawners: wanted off \(held by us\), ([0-9]+) of \1 managers running' overlap
+done
+note "$(psince | grep -oE 'crowd agents: [0-9]+ marked' | tail -1)"
+await_preport 10 'crowd agents: [1-9][0-9]* marked' overlap
+shotpair pair-crowd-crossings-held
+# Out of our region and back, each a teleport (the pool lets the far bodies
+# go then) and a switch of the partner's spawners.
+for i in $(seq 1 "${CROSSINGS:-6}"); do
+  pmark
+  pat "${AWAY:-drake-ave}"
+  expect_partner 'crowd spawners: on again \(our street\)' 30
+  pause 10
+  pmark
+  pat kabuki-market
+  expect_partner 'crowd spawners: off \([0-9]+ managers, parked cars\)' 30
+  pause 20
+  await_preport 10 'crowd spawners: wanted off \(held by us\), ([0-9]+) of \1 managers running' overlap
+  note "crossing $i: $(psince | grep -oE 'crowd agents: [0-9]+ marked' | tail -1)"
+done
+shotpair pair-crowd-crossings-back
+reject_partner 'watchdog: game thread silent'
+reject 'watchdog: game thread silent'

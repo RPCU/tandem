@@ -12,6 +12,7 @@ are safe while someone plays. Findings go to
 | `rtti_dump.py`                       | live RTTI → `.cache/re/rtti.json`, `names.txt` (20 s, the game must be running)    |
 | `rtti.py class\|find\|func\|vtable…` | query the dump; `export` rewrites `docs/research/data/rtti-*.tsv`                  |
 | `live.py player\|entity\|anim\|…`    | live objects: V's components, an entity's animation objects, instances of a class  |
+| `crowd.py [-all]`                    | the crowd managers live: switch, agents, each agent's stub and entity (dangling?)  |
 | `record_pose.py [SECONDS] [NAME]`    | V's live pose to `recordings/pose-NAME.{json,bin}` for offline retarget/codec work |
 | `pose_codec.py REC [HZ]`             | offline check of the pose stream design on a recording (sizes, errors)             |
 | `pose_export.py REC`                 | a recording → `REC.tpose`, which `tandem-peer --pose` plays in a loop              |
@@ -28,6 +29,9 @@ with a dotted element).
 
 Notes:
 
+- Where several games run (instances), `GAME_PID=PID` picks the one `Mem`
+  reads (the wine process whose command line is the instance's exe);
+  otherwise the first found.
 - The exe loads at its preferred base under Proton: live addresses in the
   image equal the file's. Heap addresses change at every launch.
 - Live reads are not synchronized with the game: a structure can be read
