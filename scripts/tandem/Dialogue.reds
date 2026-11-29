@@ -365,6 +365,8 @@ public class TandemDialogue {
   // On the tick: again when the widget is a new one (the HUD built again),
   // lost our hub, lacks an option of it (the game spawns one per update) or
   // has another cursor than ours.
+  // script logic: each test reads the game's choice widget (held, shown, its
+  // cursor, its spawned options): engine state, nothing for core to decide.
   private func ApplyHold() -> Void {
     if !this.m_holds {
       return;
@@ -776,6 +778,8 @@ public class TandemDialogue {
   }
 
   // Our own cursor on the stand-in hub; apply marks a suggestion.
+  // script logic: the game's input listener read key by key (its names and
+  // press types) onto the cursor of a hub we draw; no rule beyond that.
   protected cb func OnAction(action: ListenerAction, consumer: ListenerActionConsumer) -> Bool {
     TandemNative.HookRan(n"Dialogue.TandemDialogue.OnAction");
     if this.m_call && !this.m_shown {
