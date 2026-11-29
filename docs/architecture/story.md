@@ -846,11 +846,16 @@ the engine's way and the game does the rest:
    host's is not: the guest's own story NPCs that the host's world no
    longer has (dead, moved on) despawn, and the host's appear where its
    story put them. One that does not take is the fallback `host entry`.
-   An entry whose people are in our world (spawned, spawning, restored or
-   reserved) is not switched: it waits until they have streamed out (the
-   fallback `host entry`, said once a session); at most one entry changes
-   every 0.25 s. Switched off under its people, a job thread still reading
-   one of them read a freed entity (the 2026-11-29 crash, §13.191).
+   An entry of a community any of whose people are in our world (active,
+   or any entry's spawned, spawning, restored or reserved: its entries
+   share spots and areas) is not switched: it waits until they have
+   streamed out (the fallback `host entry`, said once a session); at most
+   one entry changes every 0.25 s. Switched off under its people, a job
+   thread still reading one of them read a freed entity (the 2026-11-29
+   crash, §13.191); it came again in 2 of 5 runs with the entry's own
+   people checked alone. `host_entries = off` (tandem.ini, the chosen
+   state `host entries`) sets the facts alone: `hostworld-crash-facts`
+   tells the entries' part of a crash from the facts'.
 3. **NPCs** (`regions.md`): those entries' people are the guest's own
    spawns, owned by its game where it runs the area (apart), and twins
    near the host (§3: the host's give way to no one, the guest's copy

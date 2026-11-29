@@ -148,9 +148,13 @@ public class TandemHostWorld {
     if !TandemWorldOverlay.Overlay() || !TandemWorldOverlay.Usable() {
       return;
     }
+    let entriesOn = TandemWorldOverlay.EntriesOn();
     if !this.m_on {
       this.m_on = true;
-      TandemNative.Log("host world: the host's world applies here now (its facts and story entries)");
+      TandemNative.Log(s"host world: the host's world applies here now (its facts\(entriesOn ? " and story entries" : "; its story entries not, tandem.ini host_entries = off"))");
+      if !entriesOn {
+        TandemDegraded.Chosen("host entries", "tandem.ini host_entries = off");
+      }
     }
     let quests = GameInstance.GetQuestsSystem(this.m_game);
     let facts = TandemWorldOverlay.FactCount();
@@ -168,7 +172,7 @@ public class TandemHostWorld {
       i += 1;
     }
     let world = GameInstance.GetWorldStateSystem();
-    if !IsDefined(world) || !world.IsReady() {
+    if !entriesOn || !IsDefined(world) || !world.IsReady() {
       return;
     }
     let entries = TandemWorldOverlay.EntryCount();
@@ -192,14 +196,16 @@ public class TandemHostWorld {
     if !IsDefined(community) {
       return false;
     }
-    let name = TandemWorldOverlay.EntryName(index);
+    // Any people of the community, not only the entry's: its entries share
+    // their spots and areas (the crash came again on entries whose own lists
+    // were empty, 2026-11-29 18:04 and 18:07).
     let active = community.GetActiveEntityIDs();
-    if StrLen(name) == 0 && ArraySize(active) > 0 {
+    if ArraySize(active) > 0 {
       return true;
     }
     let entries = community.GetEntries();
     for entry in entries {
-      if IsDefined(entry) && (StrLen(name) == 0 || Equals(NameToString(entry.GetName()), name)) {
+      if IsDefined(entry) {
         let spawned = entry.GetSpawnedEntityIDs();
         let spawning = entry.GetSpawningEntityIDs();
         let restored = entry.GetRestoredEntityIDs();

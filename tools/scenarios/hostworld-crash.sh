@@ -22,6 +22,9 @@ world_fact now_lock watson_prolog_lock
 expect_value "$now_lock" = "$wlock"
 # The record is on disk within 5 s of play in the host's world.
 pause 6
+# The game ran on in the host's world until here (a crash of its own before
+# the kill was taken for the kill's, 2026-11-29 18:04 and 18:07).
+reject 'watchdog: game thread silent'
 # The crash: the process killed, nothing of it saved.
 $game stop >/dev/null
 pkill -x tandem-peer
