@@ -437,7 +437,7 @@ public class TandemNpcs {
     if proxy.native {
       let body = GameInstance.FindEntityByID(this.m_game, proxy.id) as ScriptedPuppet;
       if IsDefined(body) && !ArrayContains(this.m_hiddenIds, proxy.id) {
-        body.HideIrreversibly();
+        TandemWheels.HideForGood(body);
         ArrayPush(this.m_hiddenIds, proxy.id);
       }
     } else {
@@ -893,7 +893,11 @@ public class TandemNpcs {
         TandemVisibility.Fade(this.m_game, npc, false, 0.0);
         this.m_faded += 1;
       } else {
-        npc.HideIrreversibly();
+        // On the game thread's frame, a crowd passer-by by its own manager:
+        // hidden from this tick (a job thread), the scene detached it beside
+        // its own detach phase and the crowd's walk wrote through it once
+        // freed (vehicles.md §13.194).
+        TandemWheels.HideForGood(npc);
       }
     }
     ArrayPush(this.m_hiddenIds, id);

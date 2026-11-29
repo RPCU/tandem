@@ -165,6 +165,9 @@ constexpr Info kCatalogue[] = {
     {"own crowd kept", Degraded, State,
      "where another game runs the street, our own passers-by and traffic stay as the engine runs "
      "them: some are seen twice"},
+    {"body not hidden", Degraded, Fallback,
+     "a body of ours held back stayed out of the scene for 10 s and was not hidden: it may show "
+     "again as it streams in"},
 };
 
 std::size_t OrderOf(std::string_view id) {

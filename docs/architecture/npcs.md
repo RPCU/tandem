@@ -156,7 +156,8 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   walks. A guest's own NPCs are never the world's: in a session its
   crowd density is 0 (`CommunitySystem.ChangeDensityModifier`) and what
   still spawns within 60 m (encounters, communities) has its brain off and
-  is hidden for good (`HideIrreversibly`). When the session ends the
+  is hidden for good (`TandemWheels.HideForGood`: on the game thread, a
+  crowd passer-by by its own manager, `vehicles.md` §13.194). When the session ends the
   proxies are deleted and the density reset. Verified 2026-11-18: 9–12 own
   NPCs hidden, 9–13 proxies shown, all proxies gone when the host left.
   **Per-player regions replace the host-only half of this**

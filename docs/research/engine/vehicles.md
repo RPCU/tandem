@@ -962,3 +962,70 @@ its parked cars removed 0.5 and 1.2 s before; stack `+0x537154`,
   (`crowd agents`); the others go as §13.157 says, and while the agents
   cannot be told none the population system spawned is removed. Each
   function's whole code is checked by its digest. [unverified]
+  The same crash came back with this in: §13.194.
+
+### 13.194 A passer-by hidden from a script tick: the crowd's walk writes through it freed (2026-11-29, game 2.50, exe read, one dump, two live watches)
+
+The partner of pair-crowd-crossings (instance c, main 47708dc5, with
+§13.192 in) died during its arrival at kabuki-market (18:34:59), at
+`+0x61DDD7` again, the same stack (`+0x537154`, `+0x469C6C`,
+`+0x469D56`, `+0x46A1BF`).
+
+- **The dump** (stacks only, no heap): `0x14061DDC8` read `[rcx+0xC0]`
+  with `rcx` = `entity+0xB0` = `0x3F8000003F800000` (two floats 1.0:
+  reused memory; reported as a read of `0xFFFFFFFFFFFFFFFF`). Saved on the
+  stack: the stub `0x1A3ACB7C0`, its state `0x186BBE210`, the entity
+  `0x5BA612FD0`, the manager `0x5933AE850` with 80 agents after this one:
+  the pedestrians' (86 agents at the next run's arrival, the vehicles' 50).
+  [2.5-verified]
+- **The partner's log**: tandem removed nothing in those seconds (no
+  `street: our … removed`: `RemoveTimed` waits 5 s after the density
+  change). At 59.035 its crowd went off (`ChangeDensityModifier(0)`,
+  `crowd spawners: off`); from 59.036 to 59.154 the scripts held back
+  about 60 of its own passers-by (`Npcs.reds` `Suppress`: `Pacify`, then
+  `Fade` when seen, else `HideIrreversibly`) on script ticks of threads 432
+  and 412 (the game thread is 324); the crash came 170 ms later. The next
+  one (19:05:47, its re-entry into kabuki-market in crossing 2): crowd off at
+  47.227, ten passers-by held back from 47.229 to 47.236 on thread 388, the
+  crash about 80 ms later. The crashes of §13.192 and §13.157's fifth also
+  came just after our crowd went off. [2.5-verified]
+- **`gamePuppet.HideIrreversibly`** (`0x142AE5918`) posts the entity
+  scene's request of type 2 (a detach) through `0x14074BC5C`, the request
+  `entEntity.Dispose` posts with type 3 (§13.157): while the scene's async
+  detach phase is on (`scene+0x229F5C`) it runs at once on the caller's
+  thread (`0x1410D1C04`: type 2 detaches by `0x140206A14` unless the status
+  is already 2). Its stub part asks the stub's spawner (a system's slot
+  `+0x270`, then the spawner's slot `+0x28`: for the crowd's spawner
+  `0x141145950`, which returns none): no crowd manager hears of it.
+  [2.5-static]
+- **The stub system's entity links** (a map by id at `+0x78`, each entry's
+  kind at `+0x18`): slot `+0x1F8` (`0x1404F8EF0`) sets kind 2 and the
+  state's entity; slot `+0x1F0` (`0x1404F85F0`) sets kind 1; slot `+0x200`
+  (`0x140501104`, the entity gone) clears `state+0xA8` only for kind 2.
+  [2.5-static]
+- **A manager's update can stop** (`0x140430AB0`, with the update's flag
+  set): once the player moved less than 20 m (400 squared,
+  `0x1437BA2F4`) in each of 70 updates (count `+0x1E8`, position `+0x1DC`)
+  it returns false, and neither spawn nor cleanup runs; the crowd's walk
+  runs every update. The crowd's update copies the density modifier
+  (crowd `+0x720`, which `ChangeDensityModifier` sets, clamped) into each
+  manager's `+0x1D8` before its walk. [2.5-static]
+- **Live** (`tools/re/crowd.py -watch`, instance c, two runs that did not
+  crash, 60 and 90 s from the join, 50 polls a second): pedestrians 86 → 55
+  and 56 → 37 agents, vehicles 50 → 1, a third to half of the bodies
+  detached; each agent leaves its list with its entity gone or still
+  alive, none dangling. [2.5-verified]
+- **The cause** (the likeliest; the freed passer-by itself is not in the
+  dump): `HideIrreversibly` on our own crowd's passers-by from script ticks
+  on job threads, beside the scene's detach phase, one entity detached on
+  two threads as §13.157's Dispose did, and live crowd agents detached
+  behind their manager. [unverified]
+- **tandem since**: `TandemWheels.HideForGood` (`wheels_natives.cpp`) for
+  every body the scripts hid for good (`Suppress`, a body handed over, a
+  disposed corpse): on the game thread's frame, eight a frame, a crowd
+  manager's agent gets the drop mark and goes its manager's way (§13.192,
+  never detached by us), any other is hidden only through the dispose gate
+  (attached, no request pending, outside the detach phase); one not
+  attached for 10 s is left (`body not hidden`). The proof asked: five
+  crash-free pair-crowd-crossings with a watch finding no dangling agent.
+  [unverified]
