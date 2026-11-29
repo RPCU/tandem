@@ -962,19 +962,21 @@ await_changed() {
   done
   expect_changed "$_before" "${!_v}" "$_how"
 }
-# (who: ours or partner.)
+# (who: ours or partner.) Any answer since the first ask counts: one that
+# reached the mirror after its ask's second was skipped by the next ask's
+# count (three-players: peer-a's marker reported, never read, 2026-11-29).
 report_until() {
-  local who=$1 secs=$2 pattern=${3//27450/$game_port} start=$SECONDS from i tag='' where='the game log'
+  local who=$1 secs=$2 pattern=${3//27450/$game_port} start=$SECONDS from='' i tag='' where='the game log'
   shift 3
   [ "$who" = ours ] || tag=' (partner)' where="the partner's log"
   while :; do
     if [ "$who" = ours ]; then
       synced
-      from=$(since | wc -l)
+      [ -n "$from" ] || from=$(since | wc -l)
       cmd "$@"
     else
       psynced
-      from=$(psince | wc -l)
+      [ -n "$from" ] || from=$(psince | wc -l)
       pcmd "$@"
     fi
     for i in $(seq 1 10); do
