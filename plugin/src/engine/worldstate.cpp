@@ -48,6 +48,7 @@ struct ArrayHead {
   std::uintptr_t entries;
   std::uint32_t capacity;
   std::uint32_t size;
+  friend bool operator==(const ArrayHead &, const ArrayHead &) = default;
 };
 static_assert(sizeof(ArrayHead) == 0x10);
 struct MapHeads {
