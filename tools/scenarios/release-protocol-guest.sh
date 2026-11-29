@@ -1,5 +1,6 @@
 # As a guest, a host of another tandem release (protocol 26) refuses our join in words: our game says why on screen and stops trying; a host of this release is joined again after
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-29 (sweep)
 # release.md (a join compared at the Hello); the mock host plays a game of
 # another release (--protocol 26): its refusal names its protocol.
 # To look at: the "Could not join" notice naming the host's release.

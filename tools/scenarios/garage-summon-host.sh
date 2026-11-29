@@ -1,5 +1,6 @@
 # Our own summoned car is said from its arrival: driving in on its own (our stream is it), then parked where it stopped; the mock player hears it where our game has it
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-29 (sweep)
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode idle --body female
 expect 'joined \(player [0-9]+' 30

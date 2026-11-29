@@ -1,5 +1,6 @@
 # As host, a guest's arm cyberware on our NPCs: mantis blades, gorilla arms and monowire in its puppet's hand, each charged strike landing with that weapon, the mantis kill cutting the arm it landed on, the one-punch mark on the gorilla's kill with its slow motion kept off our V
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-29 (sweep)
 # combat-coverage.md, "Arm cyberware". The mock guest strikes as the game
 # would (--strike mantis|gorilla|monowire: the arm held, a strong melee
 # attack, the attack record the Relic's charged attacks queue; the monowire

@@ -1,5 +1,6 @@
 # As a guest, our V's level reaches the host, the session's level is told, and each proxy takes the level the host says its NPC has
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-29 (sweep)
 ensure join
 host_world recordings/npcs.rec --mode idle --body female --level 50 --npc-level 31
 expect 'in the session as player' 30

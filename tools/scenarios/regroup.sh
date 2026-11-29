@@ -1,5 +1,6 @@
 # Players apart: offers declined both ways (each told), then our regroup action brings V to the other player
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-29 (sweep)
 ensure host
 cmd teleport home
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body male --travel-at 60 --regroup-answer no

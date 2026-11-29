@@ -1,5 +1,6 @@
 # As the host, the guest's car copy driven through our V on foot, pass after pass: with friendly fire off (the default) it hurts nobody, our V's health never drops
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-29 (sweep)
 # vehicle-combat.md ("What a copy causes is not ours": the one exception is
 # our own V, hurt here only while friendly fire is on; off, the copy's
 # collision deals our V nothing, its knock stays). The mock player drives

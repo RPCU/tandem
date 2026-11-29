@@ -1,6 +1,7 @@
 # Two games: our V takes a camera and scans through it: its time bubble centres on the camera on both games, the partner beside the camera is slowed, the partner's copy of the camera turns with ours, its party entry says "In a camera", and no scripted moment is ours
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
+# regression: passed in game 2026-11-29 (sweep)
 # Where: REMOTE_CAMERA_AT (a fixture or "X Y Z": a security camera within
 # 40 m; default h11-basement, the Tyger Claws' cameras).
 # To look at (the pair of screenshots): ours through the camera, the

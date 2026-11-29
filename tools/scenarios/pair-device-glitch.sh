@@ -1,6 +1,7 @@
 # Two games: the partner (a guest) glitches a TV's screen (its subliminal message); our copy plays the same message from its puppet, its screen distorted on both, marked "Hacked by" on ours, and it ends on both at once
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
+# regression: passed in game 2026-11-29 (sweep)
 # devices.md, "A device's quickhack, on every copy" (GlitchScreen on a
 # TVControllerPS: the blinding message, QuickHack.BlindHack on who looks).
 # Where: DEVICES_AT, else a TV 2 to 30 m from V (find_spot).

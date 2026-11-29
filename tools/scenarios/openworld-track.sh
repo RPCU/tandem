@@ -1,5 +1,6 @@
 # As a guest: an NCPD pin we track, shown done while grouped with the host (the engine untracks it), tracked again apart and at the leave
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-29 (sweep)
 # Our nearest NCPD pin not done is tracked the world map's way, then the
 # mock host says it done: grouped, it shows done and is no longer tracked
 # (the engine's phase setter untracks a completed pin, §13.167). Apart, it

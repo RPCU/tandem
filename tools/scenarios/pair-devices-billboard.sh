@@ -1,6 +1,7 @@
 # Two games: the host switches the billboard beside both Vs off and breaks it; the partner's game shows it off and broken too, then on and whole again
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
+# regression: passed in game 2026-11-29 (sweep)
 # parity.md row 22 (Billboards, holograms, ad screens: on, off, broken: the host's word); the
 # mock guest's side is devices-billboard.
 # Where: a billboard 2 to 30 m from V (find_spot billboard).

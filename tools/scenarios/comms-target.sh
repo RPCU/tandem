@@ -1,5 +1,6 @@
 # The team target ("Mark target"): as a guest of a replayed host, its mark hangs on our proxy and is outlined; ours reaches it; a person checks the quickhack panel
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-11-29 (sweep)
 ensure join
 host_world recordings/npcs.rec --mode idle --body female --mark-target nearest
 expect 'in the session as player' 30
