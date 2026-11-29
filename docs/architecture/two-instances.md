@@ -458,7 +458,9 @@ TANDEM_INSTANCE=a tools/scenario.sh three-players   # one scenario on a, by hand
   start it with `tools/game.sh start`. `INSTANCE_ALLOW_FOREIGN=1` (by hand
   only, never set by the sweep) takes any running game for ours.
 - **Ports**: game k listens on 27450 + 100 k (`TANDEM_GAME_PORT`; an
-  instance alone defaults to 27550), in its `tandem.ini`. The scenarios name
+  instance alone defaults to its own, `tools/instance.sh port NAME`: a
+  27550, b 27650, c 27750, so two never collide; a and c both on 27550
+  had c's mock players join a, 2026-11-29), in its `tandem.ini`. The scenarios name
   27450: `tools/game.sh peer` and `peer2` turn a mock player's
   `ADDRESS:27450` into the game's port and give a mock host `--port`.
 - **Mock players** carry `TANDEM_PEER_OF=GAME`; beside another game
@@ -559,8 +561,8 @@ off` on it: started once ours plays), leave any session, take its test
   that arrival's line (a far join is a loading screen: 12.5 s, 2026-11-28).
   `PARTNER_KEYS` (set before `partner_join`) adds `tandem.ini` keys to the
   partner's `ensure off`. Its own port is
-  `TANDEM_PARTNER_PORT` (default ours + 100: two instances default to
-  27550 both). After the scenario it leaves (`coop leave`), so the next
+  `TANDEM_PARTNER_PORT` (default the partner's own, `tools/instance.sh
+port`; ours + 100 if that is ours). After the scenario it leaves (`coop leave`), so the next
   one's mock player is alone with our game.
 - **Helpers** (`tools/scenario.sh`): `pcmd TEXT` (a command in the
   partner), `shotpair NAME` (a screenshot of each game taken at once,
