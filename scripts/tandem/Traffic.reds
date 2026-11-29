@@ -175,34 +175,34 @@ public class TandemTraffic {
   private let m_swapped: Int32;
 
   public static func ShareRange() -> Float {
-    return 120.0;
+    return TandemTrafficRules.ShareReach(false);
   }
 
   // traffic.hpp kNearRange: within this of a V a car of ours goes 30 times
   // a second (the native keeps the moving ones, nearest first).
   public static func NearRange() -> Float {
-    return 50.0;
+    return TandemTrafficRules.CarNearRange();
   }
 
   public static func NearInterval() -> Float {
-    return 0.03;
+    return TandemTrafficRules.CarNearInterval();
   }
 
   public static func DropRange() -> Float {
-    return 150.0;
+    return TandemTrafficRules.KeepReach(false);
   }
 
   // 96: a Kabuki crossing had 71 vehicles of ours within the share range,
   // most of them parked (they cost nothing until they move), and the cap
   // left 23 of them out (2026-11-23; 48 before).
   public static func MaxShared() -> Int32 {
-    return 96;
+    return TandemTrafficRules.CarsMax();
   }
 
   // The NPC racers of a street race of ours that partners race in
   // (Races.reds): shared as far as a race spreads.
   public static func RacerRange() -> Float {
-    return 1500.0;
+    return TandemTrafficRules.ShareReach(true);
   }
 
   // The vehicles of our world now.
@@ -831,19 +831,16 @@ public class TandemTraffic {
       }
       car.held = false;
     }
-    if car.own || !EntityID.IsDefined(car.body) || !GameInstance.GetDynamicEntitySystem().IsManaged(car.body) {
-      return;
+    // traffic::RetireStep: 1 kept for the next of its record, 2 deleted.
+    let step = TandemTrafficRules.RetireStep(car.own, EntityID.IsDefined(car.body), GameInstance.GetDynamicEntitySystem().IsManaged(car.body), car.seated, car.claimed, GameInstance.GetMountingFacility(this.m_game).IsMountedToAnything(car.body));
+    if step == 1 {
+      let retired = new TandemRetired();
+      retired.body = car.body;
+      retired.record = car.record;
+      ArrayPush(this.m_retired, retired);
+    } else if step == 2 {
+      TandemEntities.Delete(car.body);
     }
-    if car.seated || car.claimed || GameInstance.GetMountingFacility(this.m_game).IsMountedToAnything(car.body) {
-      if !car.claimed {
-        let retired = new TandemRetired();
-        retired.body = car.body;
-        retired.record = car.record;
-        ArrayPush(this.m_retired, retired);
-      }
-      return;
-    }
-    TandemEntities.Delete(car.body);
   }
 
   private func OnStatus(event: TandemStreetEvent) -> Void {
@@ -872,7 +869,6 @@ public class TandemTraffic {
     // instance of a placed car or a wreck we put there has ours otherwise
     // (an overturned wreck yellow here and red on its owner's, 2026-11-23).
     let mine = body.GetCurrentAppearanceName();
-    let owners = IsNameValid(car.appearance) && NotEquals(car.appearance, mine);
     // Its end is its owner's word: here it shows damage (smoke, fire) and
     // never dies by itself, as the game keeps a quest's car (its record's
     // Immortal tag, VehicleComponent.SetImmortalityMode). A crash into our
@@ -881,40 +877,41 @@ public class TandemTraffic {
     TandemTraffic.Spare(this.m_game, body, !destroyed);
     // Only on our own instance of a placed car (a spawned body has its
     // owner's look from its spec, a reused one is of the same look).
-    if joining && owners && car.own {
+    if TandemTrafficRules.TakesLook(joining, car.own, IsNameValid(car.appearance), NotEquals(car.appearance, mine)) {
       body.ScheduleAppearanceChange(car.appearance);
       TandemNative.LogDebug(s"street: vehicle \(car.id) takes its owner's look \(NameToString(car.appearance)) (ours \(NameToString(mine)))");
     }
-    if destroyed && !car.wrecked {
+    // traffic::WreckStep: 1 a wreck put there, 2 blown up, 3 its health.
+    let wreck = TandemTrafficRules.WreckStep(destroyed, car.wrecked, joining);
+    if wreck == 1 {
       car.wrecked = true;
-      if joining {
-        let state = body.GetVehiclePS();
-        if IsDefined(state) {
-          state.SetIsDestroyed(true);
-        }
-        // The wreck's look is its owner's, when it said one.
-        let record = body.GetRecord();
-        let look = IsDefined(record) ? record.DestroyedAppearance() : n"None";
-        if IsNameValid(look) && !IsNameValid(car.appearance) {
-          body.ScheduleAppearanceChange(look);
-        }
-        TandemNative.Log(s"street: vehicle \(car.id) is a wreck");
-      } else {
-        // The game's own end of a vehicle: explosion, fire, sound, wreck.
-        pools.RequestSettingStatPoolMinValue(id, gamedataStatPoolType.Health, null);
-        TandemNative.Log(s"street: vehicle \(car.id) blows up");
+      let state = body.GetVehiclePS();
+      if IsDefined(state) {
+        state.SetIsDestroyed(true);
       }
-    } else if !destroyed {
+      // The wreck's look is its owner's, when it said one.
+      let record = body.GetRecord();
+      let look = IsDefined(record) ? record.DestroyedAppearance() : n"None";
+      if TandemTrafficRules.WreckLook(IsNameValid(look), IsNameValid(car.appearance)) {
+        body.ScheduleAppearanceChange(look);
+      }
+      TandemNative.Log(s"street: vehicle \(car.id) is a wreck");
+    } else if wreck == 2 {
+      car.wrecked = true;
+      // The game's own end of a vehicle: explosion, fire, sound, wreck.
+      pools.RequestSettingStatPoolMinValue(id, gamedataStatPoolType.Health, null);
+      TandemNative.Log(s"street: vehicle \(car.id) blows up");
+    } else if wreck == 3 {
       // Its health shows by itself (smoke, then fire: the game's damage stages).
-      pools.RequestSettingStatPoolValue(id, gamedataStatPoolType.Health, ClampF(car.health, 0.02, 1.0) * 100.0, null, true);
+      pools.RequestSettingStatPoolValue(id, gamedataStatPoolType.Health, TandemTrafficRules.ShownHealth(car.health), null, true);
     }
     let siren = (car.flags & 16) != 0;
     if NotEquals(siren, car.siren) {
       car.siren = siren;
       body.ToggleSiren(siren);
     }
-    let lamps = (car.flags & 32) != 0 ? 2 : 1;
-    if lamps != car.lamps && !destroyed && !this.m_lampsOff {
+    let lamps = TandemTrafficRules.Lamps(car.flags);
+    if TandemTrafficRules.LampsSay(lamps, car.lamps, destroyed, this.m_lampsOff) {
       car.lamps = lamps;
       TandemTraffic.SetHeadlights(body, lamps == 2);
     }
@@ -933,7 +930,7 @@ public class TandemTraffic {
     // Not one our V drives remotely either (the host hands it to nobody
     // then: remote-views.md; a word that crossed its start).
     let remote = IsDefined(body) && body.IsVehicleRemoteControlled();
-    if !IsDefined(car) || !car.mine || !IsDefined(body) || car.claimed || boarded || remote || ArrayContains(this.m_taken, car.body) || TandemElsewhere.AwayFromBody(this.m_game) {
+    if !IsDefined(car) || !IsDefined(body) || TandemTrafficRules.CarGiveRefused(car.mine, car.claimed, boarded, remote, ArrayContains(this.m_taken, car.body), TandemElsewhere.AwayFromBody(this.m_game)) {
       TandemStreet.Answer(event.id, false);
       TandemNative.Log(s"street: handover of vehicle \(event.id) to player \(event.player) refused");
       return;
@@ -1011,13 +1008,13 @@ public class TandemTraffic {
     }
     let pools = GameInstance.GetStatPoolsSystem(this.m_game);
     if (event.flags & 4) == 0 {
-      pools.RequestSettingStatPoolValue(Cast<StatsObjectID>(car.body), gamedataStatPoolType.Health, ClampF(event.amount, 0.02, 1.0) * 100.0, null, true);
+      pools.RequestSettingStatPoolValue(Cast<StatsObjectID>(car.body), gamedataStatPoolType.Health, TandemTrafficRules.ShownHealth(event.amount), null, true);
     }
     if car.held {
       // One of our own crowd's, given and back: into its lane again.
       body.TandemHold(false);
       car.held = false;
-    } else if (event.flags & 5) == 0 && !remote {
+    } else if TandemTrafficRules.DrivesOn(event.flags, remote) {
       // A car on the move with a driver: it keeps the giver's speed and
       // joins our traffic (as a cab does when it goes free, final.reds:217147).
       body.TandemDriveOn(new Vector4(event.dx, event.dy, event.dz, 0.0));
@@ -1080,7 +1077,7 @@ public class TandemTraffic {
           }
           // The game sets a copy's lights up after it came (and its own
           // state may darken them): checked against the owner's every 2 s.
-          if !this.m_lampsOff && (this.m_now - car.lampsAt >= 2.0 || this.m_now < car.lampsAt) && (car.flags & 4) == 0 {
+          if TandemTrafficRules.LampsCheck(this.m_lampsOff, car.lampsAt, this.m_now, car.flags) {
             car.lampsAt = this.m_now;
             let lit = (car.flags & 32) != 0;
             if NotEquals(TandemTraffic.HeadlightsOn(body), lit) {
@@ -1121,7 +1118,7 @@ public class TandemTraffic {
       this.m_streetRebuilds = rebuilds;
       this.m_rebuiltAt = this.m_now;
     }
-    let rebuilt = this.m_rebuiltAt > 0.0 && this.m_now - this.m_rebuiltAt < 20.0;
+    let rebuilt = TandemTrafficRules.Rebuilt(this.m_rebuiltAt, this.m_now);
     let shared = TandemStreet.Shared();
     let ids: array<Uint32>;
     for entry in shared {
@@ -1132,7 +1129,7 @@ public class TandemTraffic {
         if i < 0 {
           ArrayPush(this.m_missingIds, entry.id);
           ArrayPush(this.m_missingSince, this.m_now);
-        } else if this.m_now - this.m_missingSince[i] > 2.0 {
+        } else if TandemTrafficRules.MissingDue(this.m_missingSince[i], this.m_now) {
           let event: TandemStreetEvent;
           event.kind = 1;
           event.id = entry.id;
@@ -1162,7 +1159,7 @@ public class TandemTraffic {
           }
           TandemNative.Log(s"street: check: vehicle \(entry.id) is shared and had no proxy: spawned");
         }
-      } else if !car.mine && !car.claimed && (!car.own || !IsDefined(TandemTraffic.Body(this.m_game, car.body))) {
+      } else if TandemTrafficRules.ProxyChecked(car.mine, car.claimed, car.own, IsDefined(TandemTraffic.Body(this.m_game, car.body))) {
         // A body of our own world we gave away (a hand-over: our real car
         // became its proxy) that our crowd then took out of the world: a
         // proxy body of our making from now on, spawned as any other. The
@@ -1182,7 +1179,7 @@ public class TandemTraffic {
         // 6, 12… up to a minute), the one before it deleted first: asked for
         // every 5 s with the old ones left to come, 181 bodies in 90 s ended
         // in the engine's crash on a riding guest (2026-11-22).
-        let wait = MinF(3.0 * PowF(2.0, Cast<Float>(car.goneTries)), 60.0);
+        let wait = TandemTrafficRules.RespawnWait(car.goneTries);
         if IsDefined(body) {
           car.goneSince = 0.0;
           car.goneTries = 0;
@@ -1194,7 +1191,7 @@ public class TandemTraffic {
           // Ours still stands there (see OnSpawn), or this moment's spawns
           // are spent: after it.
           car.goneSince = this.m_now;
-        } else if this.m_now - car.goneSince > (EntityID.IsDefined(car.body) ? wait : 0.25) {
+        } else if TandemTrafficRules.RespawnDue(EntityID.IsDefined(car.body), car.goneSince, wait, this.m_now) {
           // A body never asked for (its first was put off: MaySpawn,
           // OwnNear) is no respawn.
           let first = !EntityID.IsDefined(car.body);
@@ -1213,9 +1210,10 @@ public class TandemTraffic {
           car.siren = false;
           car.seated = false;
           car.goneSince = 0.0;
-          if first {
+          let said = TandemTrafficRules.RespawnSaid(first, rebuilt, car.goneTries);
+          if said == 0 {
             TandemNative.LogDebug(s"street: check: vehicle \(car.id)'s body asked for (put off before)");
-          } else if rebuilt && car.goneTries == 1 {
+          } else if said == 1 {
             TandemNative.LogDebug(s"street: check: vehicle \(car.id)'s body went with our rebuilt world: spawned again");
           } else {
             TandemNative.Log(s"street: check: vehicle \(car.id)'s body was gone for \(wait) s: spawned again (\(car.goneTries) in a row)");
@@ -1241,7 +1239,7 @@ public class TandemTraffic {
     // never in the list (we run them).
     let orphans: array<ref<TandemCar>>;
     for car in this.m_cars {
-      if !car.mine && !ArrayContains(ids, car.id) && !car.claimed && TandemStreet.RunBy(car.id) != this.m_you {
+      if TandemTrafficRules.Orphaned(car.mine, ArrayContains(ids, car.id), car.claimed, TandemStreet.RunBy(car.id), this.m_you) {
         ArrayPush(orphans, car);
       }
     }
@@ -1322,7 +1320,7 @@ public class TandemTraffic {
       if car.mine {
         car.seen = false;
         let body = TandemTraffic.Body(this.m_game, car.body);
-        let range = TandemRaces.Racer(this.m_game, body) ? TandemTraffic.RacerRange() : TandemTraffic.DropRange();
+        let range = TandemTrafficRules.KeepReach(TandemRaces.Racer(this.m_game, body));
         // The crowd reuses a vehicle entity for another car (its record
         // changes under the same id): the one we shared is gone, the new one
         // is announced as any other (a Quartz shared, a Hella on the screen
@@ -1339,7 +1337,7 @@ public class TandemTraffic {
           body = null;
         }
         let nearest = IsDefined(body) ? TandemTraffic.Nearest(body.GetWorldPosition(), viewers) : 1000000.0;
-        if !away && IsDefined(body) && !ArrayContains(this.m_taken, car.body) && nearest <= range {
+        if IsDefined(body) && TandemTrafficRules.KeepsShared(away, ArrayContains(this.m_taken, car.body), nearest, range) {
           car.seen = true;
           this.Say(car, body, pools);
           this.Yield(car, body, afoot);
@@ -1388,16 +1386,16 @@ public class TandemTraffic {
         // A racer of our street race is ours to share wherever it drives; so
         // is a car our V drives remotely (remote-views.md).
         let racer = !held && !away && (TandemRaces.Racer(this.m_game, vehicle) || vehicle.IsVehicleRemoteControlled());
-        if (owns || racer) && !held && !away && !IsDefined(this.FindBody(body)) && this.Eligible(vehicle, body, entities) {
+        if TandemTrafficRules.MayAnnounce(owns, racer, held, away, IsDefined(this.FindBody(body))) && this.Eligible(vehicle, body, entities) {
           let near = TandemTraffic.Nearest(at, viewers);
-          if near <= (racer ? TandemTraffic.RacerRange() : TandemTraffic.ShareRange()) {
+          if near <= TandemTrafficRules.ShareReach(racer) {
             if ArraySize(this.m_cars) < TandemTraffic.MaxShared() {
               let known = this.Announce(vehicle, body, at);
               ArrayPush(ids, known.id);
               ArrayPush(positions, at);
               ArrayPush(orientations, vehicle.GetWorldOrientation());
               ArrayPush(velocities, vehicle.GetLinearVelocity());
-            } else if !racer && (!IsDefined(waiting) || near < waitingNear) {
+            } else if TandemTrafficRules.Waits(racer, IsDefined(waiting), near, waitingNear) {
               // The share is full: the nearest one left out may take the
               // place of a far one (below).
               waiting = vehicle;
@@ -1427,7 +1425,7 @@ public class TandemTraffic {
           }
         }
       }
-      if IsDefined(far) && waitingNear + 20.0 <= farNear {
+      if IsDefined(far) && TandemTrafficRules.Swaps(waitingNear, farNear) {
         far.seen = false;
         let i = ArraySize(ids) - 1;
         while i >= 0 {
@@ -1505,31 +1503,26 @@ public class TandemTraffic {
     if ArraySize(afoot) == 0 {
       car.lookedAt = 0.0;
     }
-    if ArraySize(afoot) > 0 && (car.flags & 71) == 0 && body.IsCrowdVehicle() {
+    // The lane and the timers: traffic::YieldLooks, LaneReach, LaneBlocked,
+    // YieldStep.
+    if TandemTrafficRules.YieldLooks(ArraySize(afoot), car.flags, body.IsCrowdVehicle()) {
       let at = body.GetWorldPosition();
       let forward = body.GetWorldForward();
       let right = body.GetWorldRight();
       let velocity = body.GetLinearVelocity();
       let since = this.m_now - car.lookedAt;
-      if car.lookedAt > 0.0 && since > 0.05 && since < 1.0 {
+      if TandemTrafficRules.SpeedSample(car.lookedAt, since) {
         car.speed = Vector4.Distance(at, new Vector4(car.x, car.y, car.z, 1.0)) / since;
       }
       car.x = at.X;
       car.y = at.Y;
       car.z = at.Z;
       car.lookedAt = this.m_now;
-      let reach = 2.5 + ClampF(MaxF(Vector4.Length(velocity), MinF(car.speed, 60.0)) * 1.5, 5.0, 25.0);
-      for spot in afoot {
-        let dx = spot.X - at.X;
-        let dy = spot.Y - at.Y;
-        let ahead = dx * forward.X + dy * forward.Y;
-        let side = AbsF(dx * right.X + dy * right.Y);
-        if ahead > 0.0 && ahead <= reach && side <= 1.8 && AbsF(spot.Z - at.Z) <= 2.5 {
-          blocked = true;
-        }
-      }
+      let reach = TandemTrafficRules.LaneReach(Vector4.Length(velocity), car.speed);
+      blocked = TandemTrafficRules.LaneBlocked(at, forward, right, reach, afoot);
     }
-    if blocked {
+    let step = TandemTrafficRules.YieldStep(blocked, car.yields, car.clearSince, this.m_now);
+    if step == 1 {
       car.clearSince = 0.0;
       if !car.yields {
         car.yields = true;
@@ -1541,13 +1534,11 @@ public class TandemTraffic {
           TandemNative.LogDebug(s"street: vehicle \(car.id) stops for a player on foot in its lane (\(this.m_yields) so far)");
         }
       }
-    } else if car.yields {
-      if car.clearSince == 0.0 {
-        car.clearSince = this.m_now;
-      } else if this.m_now - car.clearSince > 1.0 {
-        this.Unyield(car);
-        TandemNative.LogDebug(s"street: vehicle \(car.id) drives on, its lane clear");
-      }
+    } else if step == 2 {
+      car.clearSince = this.m_now;
+    } else if step == 3 {
+      this.Unyield(car);
+      TandemNative.LogDebug(s"street: vehicle \(car.id) drives on, its lane clear");
     }
   }
 
@@ -1785,31 +1776,14 @@ public class TandemTraffic {
   }
 
   private func FlagsOf(vehicle: ref<VehicleObject>) -> Int32 {
-    let flags = 0;
-    // Driven remotely (the take control quickhack): driven, no driver in it.
-    if !VehicleComponent.HasActiveDriverMounted(this.m_game, vehicle.GetEntityID()) && !vehicle.IsVehicleRemoteControlled() {
-      flags += 1;
-    }
-    if vehicle.IsPrevention() {
-      flags += 2;
-    }
-    if vehicle.IsDestroyed() {
-      flags += 4;
-    }
+    // Driven remotely (the take control quickhack): driven, no driver in it
+    // (traffic::CarFlags).
     let state = vehicle.GetVehiclePS();
-    if IsDefined(state) && state.GetSirenState() {
-      flags += 16;
+    let siren = false;
+    if IsDefined(state) {
+      siren = state.GetSirenState();
     }
-    if !this.m_lampsOff && TandemTraffic.HeadlightsOn(vehicle) {
-      flags += 32;
-    }
-    if vehicle.IsPerformingPanicDriving() {
-      flags += 64;
-    }
-    if vehicle.IsAbandoned() {
-      flags += 128;
-    }
-    return flags;
+    return TandemTrafficRules.CarFlags(VehicleComponent.HasActiveDriverMounted(this.m_game, vehicle.GetEntityID()), vehicle.IsVehicleRemoteControlled(), vehicle.IsPrevention(), vehicle.IsDestroyed(), siren, !this.m_lampsOff && TandemTraffic.HeadlightsOn(vehicle), vehicle.IsPerformingPanicDriving(), vehicle.IsAbandoned());
   }
 
   // Its headlights, as its controller's state has them (on or high beams):
@@ -1952,13 +1926,9 @@ public class TandemTraffic {
     if damage <= 0.0 {
       return;
     }
-    let flags = 0;
+    // 2 a blast, 4 melee (traffic::AttackFlags).
     let kind = hit.attackData.GetAttackType();
-    if Equals(kind, gamedataAttackType.Explosion) || Equals(kind, gamedataAttackType.PressureWave) {
-      flags = 2;
-    } else if Equals(kind, gamedataAttackType.Melee) || Equals(kind, gamedataAttackType.QuickMelee) || Equals(kind, gamedataAttackType.StrongMelee) {
-      flags = 4;
-    }
+    let flags = TandemTrafficRules.AttackFlags(EnumValueToString("gamedataAttackType", Cast<Int64>(EnumInt(kind))));
     TandemStreet.SendHit(id, damage, flags, hit.hitPosition, hit.hitDirection);
   }
 
