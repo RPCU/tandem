@@ -194,10 +194,7 @@ public class TandemBosses {
         // predicted went from it within 0.5 s, between two scans, and its
         // death was never said (boss-chimera's partner, 2026-11-29).
         let entity = this.Entity(body);
-        if !body.dead && IsDefined(entity) && entity.IsDead() {
-          body.dead = true;
-          TandemNative.Log(s"bosses: \(body.own ? "our boss" : "proxy") \(body.npc) \(TDBID.ToStringDEBUG(body.record)) died here");
-        }
+        this.DiedAsGone(body, entity);
         TandemNative.Log(s"bosses: \(body.own ? "our boss" : "proxy") \(body.npc) \(TDBID.ToStringDEBUG(body.record)) gone\(body.dead ? " (died)" : "")");
         this.EndBar(body, entity, body.dead ? "died" : "gone");
         if !body.own {
@@ -206,6 +203,13 @@ public class TandemBosses {
       }
     }
     this.m_bodies = kept;
+  }
+
+  private func DiedAsGone(body: ref<TandemBossBody>, entity: ref<NPCPuppet>) -> Void {
+    if !body.dead && IsDefined(entity) && entity.IsDead() {
+      body.dead = true;
+      TandemNative.Log(s"bosses: \(body.own ? "our boss" : "proxy") \(body.npc) \(TDBID.ToStringDEBUG(body.record)) died here");
+    }
   }
 
   private func Keep(npc: Uint32, id: EntityID, own: Bool, out kept: array<ref<TandemBossBody>>) -> Void {
