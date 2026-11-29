@@ -48,7 +48,10 @@ and §13.38.8.
 
 ## What can be traded
 
-`TandemTradeTable.WhyNot`, in this order (each refusal says why on the HUD):
+`TandemTradeTable.WhyNot` reads what the game says of the item and asks
+core's rule (`trade::WhyNot`, `core/src/trade_rules.cpp`, its doctests in
+`tests/trade_rules_test.cpp`; glue in `tests/scripts/Trade.reds`), in this
+order (each refusal says why on the HUD):
 
 | Rule                                                                                                             | Why                                                                                            |
 | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
