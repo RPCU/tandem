@@ -346,7 +346,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Invite-Code", "Join code {1}: friends enter it in Co-op, Join a game");
     this.Text("Tandem-Invite-NoAddress", "Friends join you on port {1} (no network address found)");
     this.Text("Tandem-Invite-Addresses", "Friends on your network join you at {1}");
-    this.Text("Tandem-Popup-NeedsRelay", "Joining by code needs a relay: set one in the co-op settings");
+    this.Text("Tandem-Popup-NeedsRelay", "Joining by code needs a relay: set it in tandem.ini as relay = HOST:PORT (the public one: relay = relay.rpcu.io:27460)");
     this.Text("Tandem-Popup-EnterCode", "The join code your friend's game shows (like K7Q-2M9)");
     this.Text("Tandem-Popup-NotATarget", "Not a join code or an address: {1}");
     this.Text("Tandem-Popup-JoinAddress", "The host's address on your network or VPN (Tailscale, NetBird...): host or host:port, port {1} if none. A direct connection, without the relay: the host's port must be open to you. Over the internet, a join code is easier.");
@@ -939,7 +939,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Invite-Code", "Code d'invitation {1} : vos amis le saisissent dans Coop, Rejoindre une partie");
     this.Text("Tandem-Invite-NoAddress", "Vos amis vous rejoignent sur le port {1} (aucune adresse réseau trouvée)");
     this.Text("Tandem-Invite-Addresses", "Vos amis sur votre réseau vous rejoignent à {1}");
-    this.Text("Tandem-Popup-NeedsRelay", "Rejoindre par code demande un relais : indiquez-le dans les paramètres coop");
+    this.Text("Tandem-Popup-NeedsRelay", "Rejoindre par code demande un relais : indiquez-le dans tandem.ini, relay = HÔTE:PORT (le public : relay = relay.rpcu.io:27460)");
     this.Text("Tandem-Popup-EnterCode", "Le code d'invitation qu'affiche le jeu de votre ami (comme K7Q-2M9)");
     this.Text("Tandem-Popup-NotATarget", "Ni un code d'invitation ni une adresse : {1}");
     this.Text("Tandem-Popup-JoinAddress", "L'adresse de l'hôte sur votre réseau ou votre VPN (Tailscale, NetBird...) : hôte ou hôte:port, port {1} par défaut. Une connexion directe, sans le relais : le port de l'hôte doit vous être ouvert. Par Internet, un code d'invitation est plus simple.");

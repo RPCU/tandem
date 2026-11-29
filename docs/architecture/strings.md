@@ -272,7 +272,7 @@ into the others as `{1}` or `{2}`.
 <!-- prettier-ignore -->
 | Key | English | French | Shown by |
 | --- | --- | --- | --- |
-| `Popup-NeedsRelay` | Joining by code needs a relay: set one in the co-op settings | Rejoindre par code demande un relais : indiquez-le dans les paramètres coop | Coop.reds |
+| `Popup-NeedsRelay` | Joining by code needs a relay: set it in tandem.ini as relay = HOST:PORT (the public one: relay = relay.rpcu.io:27460) | Rejoindre par code demande un relais : indiquez-le dans tandem.ini, relay = HÔTE:PORT (le public : relay = relay.rpcu.io:27460) | Coop.reds |
 | `Popup-EnterCode` | The host's join code (K7Q-2M9) or address (192.168.1.20, or 192.168.1.20:27450), as their Co-op menu shows it | Le code d'invitation de l'hôte (K7Q-2M9) ou son adresse (192.168.1.20, ou 192.168.1.20:27450), comme l'affiche son menu Coop | Coop.reds |
 | `Popup-NotATarget` | Not a join code or an address: {1} | Ni un code d'invitation ni une adresse : {1} | Coop.reds |
 | `Popup-JoinAddress` | The host's address on your network or VPN (Tailscale, NetBird...): host or host:port, port {1} if none. A direct connection, without the relay: the host's port must be open to you. Over the internet, a join code is easier. | L'adresse de l'hôte sur votre réseau ou votre VPN (Tailscale, NetBird...) : hôte ou hôte:port, port {1} par défaut. Une connexion directe, sans le relais : le port de l'hôte doit vous être ouvert. Par Internet, un code d'invitation est plus simple. | Coop.reds |
