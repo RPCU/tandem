@@ -25,6 +25,26 @@ public class TandemHostWorld {
   private let m_now: Float;
   private let m_nextChange: Float;
   private let m_liveSaid: Bool;
+  // World nodes and prefab variants (HostWorldNodes): the catalogue's refs
+  // resolved in our world (m_key: the next one, nodes then prefabs); our
+  // world's state read once a second; the guest's pass over nodes then
+  // variants, one switch each 0.1 s at most, never near us; what it did,
+  // said when it changes.
+  private let m_key: Int32;
+  private let m_keysSaid: Bool;
+  private let m_lastState: Float;
+  private let m_stateRead: Bool;
+  private let m_nodesSaid: Bool;
+  private let m_node: Int32;
+  private let m_nextNode: Float;
+  private let m_nodeRefused: array<Int32>;
+  private let m_nodesSwitched: Int32;
+  private let m_nodesNear: Int32;
+  private let m_passNear: Int32;
+  private let m_nodesLine: String;
+  private let m_nodeNearSaid: Bool;
+  private let m_nodeRefusedSaid: Bool;
+  private let m_oursOnlySaid: Bool;
   // A join waiting for the save of our own world (SaveThenJoin).
   private let m_joinKind: Int32;
   private let m_joinTarget: String;
@@ -66,6 +86,12 @@ public class TandemHostWorld {
       if !inSession {
         this.m_said = false;
         this.m_liveSaid = false;
+        this.m_nodesSaid = false;
+        this.m_stateRead = false;
+        this.m_nodeNearSaid = false;
+        this.m_nodeRefusedSaid = false;
+        this.m_oursOnlySaid = false;
+        this.m_nodesLine = "";
         if this.m_on {
           this.m_on = false;
           TandemWorldOverlay.OverlayEnd();
@@ -110,6 +136,171 @@ public class TandemHostWorld {
       this.m_lastSend = now;
       TandemWorldOverlay.HostSend(!this.m_said);
       this.m_said = true;
+    }
+    // Our world nodes and variants, read and said once a second.
+    if this.ResolveKeys() && now - this.m_lastState >= 1.0 {
+      this.m_lastState = now;
+      if TandemWorldOverlay.StateRead() {
+        TandemWorldOverlay.HostNodesSend(!this.m_nodesSaid);
+        this.m_nodesSaid = true;
+      }
+    }
+  }
+
+  // ---- world nodes and prefab variants (both ends) ----
+
+  private func GlobalRef(ref: String) -> GlobalNodeRef {
+    return ResolveNodeRef(CreateNodeRef(ref), Cast<GlobalNodeRef>(GlobalNodeID.GetRoot()));
+  }
+
+  // A ref's global node hash in our world (0: it names nothing here).
+  private func GlobalHash(ref: String) -> Uint64 {
+    let global = this.GlobalRef(ref);
+    if !GlobalNodeRef.IsDefined(global) {
+      return 0ul;
+    }
+    return EntityID.ToHash(Cast<EntityID>(global));
+  }
+
+  // The catalogue's nodes and prefabs resolved, 64 a tick; true once all are.
+  private func ResolveKeys() -> Bool {
+    let nodes = TandemWorldOverlay.NodeCount();
+    let total = nodes + TandemWorldOverlay.PrefabCount();
+    let i = 0;
+    while i < 64 && this.m_key < total {
+      if this.m_key < nodes {
+        TandemWorldOverlay.NodeKey(this.m_key, this.GlobalHash(TandemWorldOverlay.NodeRef(this.m_key)));
+      } else {
+        TandemWorldOverlay.PrefabKey(this.m_key - nodes, this.GlobalHash(TandemWorldOverlay.PrefabRef(this.m_key - nodes)));
+      }
+      this.m_key += 1;
+      i += 1;
+    }
+    if this.m_key < total {
+      return false;
+    }
+    if !this.m_keysSaid {
+      this.m_keysSaid = true;
+      TandemNative.Log(s"host world: \(TandemWorldOverlay.KeysResolved()) of the catalogue's \(total) story world nodes and prefabs name a node in our world");
+    }
+    return true;
+  }
+
+  // A node or prefab the world may be using: an entity of it, or within
+  // 250 m of our V (its people, cars and devices streamed in). Switched
+  // under them, a job still reading one of them would read a freed one
+  // (the entries' crash, story.md); switched out of the streaming's reach,
+  // the engine applies the state when it streams in.
+  private func NodeNear(ref: String) -> Bool {
+    let global = this.GlobalRef(ref);
+    let entity = GameInstance.FindEntityByID(this.m_game, Cast<EntityID>(global));
+    if IsDefined(entity) {
+      return true;
+    }
+    let transform = new Transform(new Vector4(0.0, 0.0, 0.0, 1.0), new Quaternion(0.0, 0.0, 0.0, 1.0));
+    if !GameInstance.GetNodeTransform(this.m_game, global, transform) {
+      return false;
+    }
+    let player = GetPlayer(this.m_game);
+    if !IsDefined(player) {
+      return true;
+    }
+    let here = player.GetWorldPosition();
+    let there = transform.position;
+    return Vector4.Distance(here, there) < 250.0;
+  }
+
+  // script logic: engine glue (reads our world's state once a second and
+  // switches what differs, a few a tick); what to set is core's
+  // (hostworld::Overlay, through WantNode/WantVariant).
+  private func NodesTick(world: ref<WorldStateSystem>) -> Void {
+    if !TandemWorldOverlay.NodesUsable() || !this.ResolveKeys() {
+      return;
+    }
+    if this.m_now - this.m_lastState >= 1.0 {
+      this.m_lastState = this.m_now;
+      // Unavailable: the feature `world nodes` is off, and says so itself.
+      this.m_stateRead = TandemWorldOverlay.StateRead();
+    }
+    if !this.m_stateRead {
+      return;
+    }
+    let nodes = TandemWorldOverlay.NodeCount();
+    let total = nodes + TandemWorldOverlay.VariantCount();
+    let i = 0;
+    while i < 64 && i < total {
+      this.ApplyNode(world, this.m_node, nodes);
+      this.m_node = (this.m_node + 1) % total;
+      if this.m_node == 0 {
+        this.NodesPassDone();
+      }
+      i += 1;
+    }
+  }
+
+  // `index`: a node (below `nodes`), else a variant.
+  private func ApplyNode(world: ref<WorldStateSystem>, index: Int32, nodes: Int32) -> Void {
+    if ArrayContains(this.m_nodeRefused, index) || this.m_now < this.m_nextNode {
+      return;
+    }
+    let isNode = index < nodes;
+    let i = isNode ? index : index - nodes;
+    let want = isNode ? TandemWorldOverlay.WantNode(i, TandemWorldOverlay.NodeNow(i)) : TandemWorldOverlay.WantVariant(i, TandemWorldOverlay.VariantNow(i));
+    if want < 0 {
+      return;
+    }
+    let ref = isNode ? TandemWorldOverlay.NodeRef(i) : TandemWorldOverlay.PrefabRef(TandemWorldOverlay.VariantPrefab(i));
+    let what = isNode ? ref : s"\(ref) \(TandemWorldOverlay.VariantName(i))";
+    let resolved = isNode ? TandemWorldOverlay.NodeResolved(i) : TandemWorldOverlay.VariantResolved(i);
+    if !resolved {
+      ArrayPush(this.m_nodeRefused, index);
+      if !this.m_nodeRefusedSaid {
+        this.m_nodeRefusedSaid = true;
+        TandemDegraded.Fallback("host world node", s"\(what) and others: no such node in our world");
+      }
+      return;
+    }
+    if this.NodeNear(ref) {
+      // Asked again at its next pass (about 5 s), until we are farther.
+      this.m_passNear += 1;
+      if !this.m_nodeNearSaid {
+        this.m_nodeNearSaid = true;
+        TandemDegraded.Fallback("host world node", s"\(what) and others: near us, switched once we are farther");
+      }
+      return;
+    }
+    TandemWorldOverlay.TogglePass(true);
+    this.Switch(world, isNode, ref, TandemWorldOverlay.VariantName(i), want == 1);
+    TandemWorldOverlay.TogglePass(false);
+    this.m_nextNode = this.m_now + 0.1;
+    this.m_nodesSwitched += 1;
+    TandemNative.LogDebug(s"host world: \(isNode ? "node" : "variant") \(what) \(want == 1 ? "shown" : "hidden")");
+  }
+
+  // Codeware's: each executes the quest node a quest would (let through our
+  // quest freeze by TogglePass).
+  private func Switch(world: ref<WorldStateSystem>, isNode: Bool, ref: String, variant: String, show: Bool) -> Void {
+    if isNode {
+      world.ToggleNode(CreateNodeRef(ref), show);
+    } else {
+      world.ToggleVariant(CreateNodeRef(ref), StringToName(variant), show);
+    }
+  }
+
+  // A whole pass over the nodes and variants: what it did, said when it
+  // changed; those our story alone set, said once a session.
+  private func NodesPassDone() -> Void {
+    this.m_nodesNear = this.m_passNear;
+    this.m_passNear = 0;
+    let oursOnly = TandemWorldOverlay.OursOnly();
+    let line = s"host world: the host's world nodes and variants here: \(this.m_nodesSwitched) switched, \(this.m_nodesNear) waiting near us, \(ArraySize(this.m_nodeRefused)) not in our world, \(oursOnly) our own story's alone";
+    if !Equals(line, this.m_nodesLine) {
+      this.m_nodesLine = line;
+      TandemNative.Log(line);
+    }
+    if oursOnly > 0 && !this.m_oursOnlySaid {
+      this.m_oursOnlySaid = true;
+      TandemDegraded.Fallback("host world node", s"\(oursOnly) world nodes or prefab variants our own story set and the host's never did: left as ours");
     }
   }
 
@@ -172,7 +363,11 @@ public class TandemHostWorld {
       i += 1;
     }
     let world = GameInstance.GetWorldStateSystem();
-    if !entriesOn || !IsDefined(world) || !world.IsReady() {
+    if !IsDefined(world) || !world.IsReady() {
+      return;
+    }
+    this.NodesTick(world);
+    if !entriesOn {
       return;
     }
     let entries = TandemWorldOverlay.EntryCount();
@@ -326,6 +521,37 @@ public class TandemHostWorld {
         i += 1;
       }
     }
+  }
+
+  // tools/game.sh cmd story world nodes: the world nodes' and variants' state.
+  // With the host's word: how many still differ from it now (read afresh),
+  // and how many of those are near us (waiting) or not in our world.
+  public func ReportNodes() -> Void {
+    let differ = 0;
+    let near = 0;
+    let missing = 0;
+    if TandemWorldOverlay.NodesUsable() && this.m_key > 0 && TandemWorldOverlay.StateRead() {
+      let nodes = TandemWorldOverlay.NodeCount();
+      let total = nodes + TandemWorldOverlay.VariantCount();
+      let index = 0;
+      while index < total {
+        let isNode = index < nodes;
+        let i = isNode ? index : index - nodes;
+        let want = isNode ? TandemWorldOverlay.WantNode(i, TandemWorldOverlay.NodeNow(i)) : TandemWorldOverlay.WantVariant(i, TandemWorldOverlay.VariantNow(i));
+        if want >= 0 {
+          differ += 1;
+          let ref = isNode ? TandemWorldOverlay.NodeRef(i) : TandemWorldOverlay.PrefabRef(TandemWorldOverlay.VariantPrefab(i));
+          let resolved = isNode ? TandemWorldOverlay.NodeResolved(i) : TandemWorldOverlay.VariantResolved(i);
+          if !resolved {
+            missing += 1;
+          } else if this.NodeNear(ref) {
+            near += 1;
+          }
+        }
+        index += 1;
+      }
+    }
+    TandemNative.Log(s"world: \(TandemWorldOverlay.StateReport()); keys \(this.m_key) asked, \(TandemWorldOverlay.KeysResolved()) resolved; the host's word usable \(TandemWorldOverlay.NodesUsable()); \(this.m_nodesSwitched) switched, \(differ) differ from the host's now (\(near) near us, \(missing) not in our world: switchable left \(differ - near - missing)), \(TandemWorldOverlay.OursOnly()) our own story's alone, \(TandemWorldOverlay.TogglesPassed()) let through the freeze");
   }
 
   // tools/game.sh cmd world fact NAME: one fact's value now.

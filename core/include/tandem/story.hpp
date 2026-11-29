@@ -67,6 +67,9 @@ public:
   // told the host's, its empty one too).
   bool HostWorldSaid() const { return m_hostWorldSaid; }
   const proto::HostWorld &HostWorld() const { return m_hostWorld; }
+  // Its world nodes and variants (HostWorldNodes), the same way.
+  bool HostNodesSaid() const { return m_hostNodesSaid; }
+  const proto::HostWorldNodes &HostNodes() const { return m_hostNodes; }
   // A player's story gates as last said (none: never said).
   std::optional<proto::StoryGates> GatesOf(proto::PlayerId player) const;
 
@@ -89,6 +92,8 @@ private:
   bool m_openWorldSaid{};                               // ...said at all this session
   proto::HostWorld m_hostWorld;                         // the host's world (story.md)
   bool m_hostWorldSaid{};                               // ...said at all this session
+  proto::HostWorldNodes m_hostNodes;                    // its world nodes and variants
+  bool m_hostNodesSaid{};                               // ...said at all this session
   std::map<proto::PlayerId, proto::StoryGates> m_gates; // every player's, as said
 };
 // How many begun lines the record keeps (ForJoiner leaves out the ones that

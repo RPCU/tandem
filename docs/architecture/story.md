@@ -814,8 +814,10 @@ story phase`). The signals the freeze holds are never given back on the
 - **The story's own people**: 4,296 community entries that only story
   phases switch (Jackie at Misty's, a quest's crowd). On a guest they stay
   as its own story last set them, in its save.
-- **The story's own world nodes and variants** (633 and 2,219): state in
-  `questWorldStateSystem`, which nothing reads yet.
+- **The story's own world nodes and variants** (633 and 2,219, 2,216
+  named outside their phase's prefab): state in `questWorldStateSystem`
+  (§13.193), read by the plugin behind its layout check
+  (`engine/worldstate.cpp`, feature `world nodes`).
 
 ### The overlay
 
@@ -833,6 +835,15 @@ resync; host only, referee `authority.host-only`):
   the entry names exactly one and it is one of the catalogue's.
 - `catalogue`: the catalogue's hash; a guest whose catalogue differs
   (another build) applies none of it (degradation `host world`).
+
+And as `HostWorldNodes` (appended, protocol 33; a story message as
+`HostWorld`, host only): the **story's world nodes** and **prefab
+variants** the host's quests have set, each with its state (shown or
+hidden), by catalogue index (`hostworld::Nodes`, `Variants`), read from
+`questWorldStateSystem` once a second; one not named was never set by a
+quest (the world data's own state). Both games resolve the catalogue's
+refs once a load (`ResolveNodeRef` from the root, 64 a tick:
+`hostworld::Keys`), and key their state by them.
 
 A guest (grouped or apart: the host's world is everywhere) applies them
 the engine's way and the game does the rest:
@@ -864,15 +875,23 @@ the engine's way and the game does the rest:
    gone from the guest's world by its entry, not only hidden.
 4. **Quest prefabs** stay grouped only ("Quest prefabs"): an interior
    streams in with the host's quest spawns, which only the host runs.
-5. **World nodes and variants**: not mirrored yet, a known limit rather
-   than a fallback taken at run time. Where `questWorldStateSystem` keeps
-   them is found (§13.193: nodes shown at +0x70, prefab variants at +0xe8,
-   their setters' hashes for a layout check); the host's read, the
-   catalogue's 633 nodes and 2,219 variants, the message and the guest's
-   switch (Codeware's `ToggleNode` / `ToggleVariant`, through the quest
-   freeze, never under the people or things using them) are to build.
-   Most of what a player meets (the roadblocks, the metro's blockades,
-   Dogtown) is the open world's, reached through the facts.
+5. **World nodes and variants** (`HostWorldNodes`): the guest reads its
+   own `questWorldStateSystem` once a second and switches each node or
+   variant whose state differs from the host's said one, the engine's
+   way: Codeware's `ToggleNode` / `ToggleVariant` execute the
+   `questShowWorldNode` / `questTogglePrefabVariant` node a quest would,
+   which the quest freeze lets through (between `TogglePass(true)` and
+   `(false)`, on the game thread, those two node types only:
+   `engine::PassWorldToggles`). At most one switch each 0.1 s, never under
+   the world using it: a node with an entity, or a node or prefab within
+   250 m of our V, waits until we are farther (the fallback `host world
+node`, said once a session), and the engine applies the state when it
+   streams in. One whose ref names nothing in our world is refused, said
+   once. One our story set and the host's never did stays ours (its
+   default is the world data's, not known here: said once, the same
+   fallback). Our game unreadable (feature `world nodes` off): nothing is
+   switched. Most of what a player meets (the roadblocks, the metro's
+   blockades, Dogtown) is the open world's, reached through the facts.
 
 **Gates** (`StoryGates`, above): with the overlay on, a guest's
 lockdown and Dogtown's gate are the host's, so the gate notices and the
@@ -936,8 +955,9 @@ reads, after the restart, the facts it wrote down before the join.
   would fight, and the guest's own open world is the one that runs there.
 - **A V's own facts** (lifepath, body, Johnny, police, phone and fixers'
   calls, codex, romance): its V's, not the world's.
-- **The story's own world nodes and variants**: nothing reads the host's
-  state yet (§13.191: the maps of `questWorldStateSystem` to find).
+- **World nodes and variants the guest's story set and the host's never
+  did**: their default is the world data's, which neither game reads; they
+  stay as the guest's story left them (the fallback `host world node`).
 - **Devices** keep their own rule (`devices.md`: the host's word near the
   host; its world's state apart is the guest's own).
 - **Fired open-world phases** do their own things in the guest's game: a
@@ -960,21 +980,27 @@ reads, after the restart, the facts it wrote down before the join.
 - Degradation ids (`degradations.md`): `host world` (state: no save of
   our own world before the join, or it failed), `host entry` (fallback: an
   entry that did not take), `v record held`, `v record failed` (fallbacks
-  of the trip home). A catalogue of another build is logged and applies
-  nothing.
+  of the trip home), `world nodes` (state: our `questWorldStateSystem`
+  not as on 2.50) and `host world node` (fallback: one not switched, near
+  us, not in our world, or ours alone). A catalogue of another build is
+  logged and applies nothing.
 - Tests: `tests/hostworld_test.cpp` (the catalogue's classification, the
-  host's reader, the guest's overlay, the record, the message over
-  loopback, a late joiner), `tests/vrecord_test.cpp` (the record, its
+  host's reader, the guest's overlay, the world nodes' keys, message and
+  overlay, the record, the messages over loopback, a late joiner), `tests/vrecord_test.cpp` (the record, its
   file, the gains, the baseline match, the leave's Home mode, both ends of
-  the trip home); VM glue `tests/scripts/HostWorld.reds`; referee
-  (`HostWorld` is the host's word, its indices in the catalogue).
+  the trip home); VM glue `tests/scripts/HostWorld.reds` (the world
+  nodes said, switched inside the freeze's pass, waiting near us, refused);
+  referee (`HostWorld` and `HostWorldNodes` are the host's word, their
+  indices in the catalogue).
 - Scenarios (`tools/scenarios/hostworld-*.sh`; not yet run in game):
   `hostworld-gates` (two games: the guest's gates' facts read the host's,
   a screenshot of each screen, the guest home by its own save on
   leaving), `hostworld-leave` (the mock host's world the other way round
   from ours: set, then after the host goes our own save loads and each
   fact reads as before the join), `hostworld-crash` (killed mid-session:
-  the save loads as before the join, the record waiting on disk given).
+  the save loads as before the join, the record waiting on disk given),
+  `pair-hostworld-nodes` (two games: our world nodes and variants said,
+  every one the partner can switch switched, home by its own save).
   Not checked by a scenario yet: a story NPC's place (no catalogue entry
   is known to differ between two test saves).
 

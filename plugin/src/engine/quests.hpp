@@ -74,4 +74,14 @@ std::uint32_t QuestFreezeHeld();
 bool QuestFreezeOverflowed();
 // One line of counters (refused / allowed per class of phase).
 std::string QuestFreezeReport();
+// Game thread: the host's world nodes and prefab variants set on a guest
+// (HostWorld.reds, through Codeware's ToggleNode and ToggleVariant, which
+// execute a questShowWorldNode or questTogglePrefabVariant node). Between
+// PassWorldToggles(true) and (false), on this thread only, a world data
+// node of those two types runs whatever phase it is in; every other node is
+// frozen as before. False: the node types are not found by RTTI (nothing
+// passes; the guest's switches may then be refused).
+bool PassWorldToggles(bool on);
+// How many such nodes ran through the freeze so far.
+std::uint64_t WorldTogglesPassed();
 } // namespace tandem::plugin::engine

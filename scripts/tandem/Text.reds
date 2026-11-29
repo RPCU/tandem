@@ -442,6 +442,8 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-puppet-not-driven", "a player's body could not be moved");
     this.Text("Tandem-Degraded-Id-host-world", "the host's world on yours (you see your own story's areas and people)");
     this.Text("Tandem-Degraded-Id-host-entry", "one of the host's story people or crowds is not set in your world");
+    this.Text("Tandem-Degraded-Id-world-nodes", "the host's story barricades and set dressing in your world");
+    this.Text("Tandem-Degraded-Id-host-world-node", "one of the host's story barricades or set dressings is not set in your world");
     this.Text("Tandem-Degraded-Id-stranded", "a way back from where your own story has not reached");
     this.Text("Tandem-Degraded-Id-host-entries", "the host's story people and crowds in your world (you see your own story's)");
     this.Text("Tandem-Degraded-Id-v-record-held", "your V's co-op gains wait for the save you joined from");
@@ -1052,6 +1054,8 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-puppet-not-driven", "le corps d'un joueur n'a pas pu être déplacé");
     this.Text("Tandem-Degraded-Id-host-world", "le monde de l'hôte sur le vôtre (vous voyez les zones et les personnages de votre propre histoire)");
     this.Text("Tandem-Degraded-Id-host-entry", "un personnage ou une foule de l'histoire de l'hôte n'est pas placé dans votre monde");
+    this.Text("Tandem-Degraded-Id-world-nodes", "les barrages et décors de l'histoire de l'hôte dans votre monde");
+    this.Text("Tandem-Degraded-Id-host-world-node", "un barrage ou un décor de l'histoire de l'hôte n'est pas placé dans votre monde");
     this.Text("Tandem-Degraded-Id-stranded", "un retour depuis là où votre propre histoire n'est pas encore");
     this.Text("Tandem-Degraded-Id-host-entries", "les personnages et les foules de l'histoire de l'hôte dans votre monde (vous voyez ceux de votre propre histoire)");
     this.Text("Tandem-Degraded-Id-v-record-held", "les gains de coop de votre V attendent la sauvegarde d'où vous avez rejoint");

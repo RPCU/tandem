@@ -152,6 +152,15 @@ std::atomic_bool g_active{false};
 bool g_freezeAllowed = false; // tandem.ini quest_freeze = on (set at load)
 std::atomic_bool g_layoutChecked{false}, g_layoutOk{false};
 thread_local bool t_replaying = false;
+// The host's world nodes and variants being set (PassWorldToggles), on this
+// thread: the two node types, by RTTI, and how many ran.
+thread_local bool t_worldToggles = false;
+struct WorldToggleTypes {
+  RED4ext::CClass *manager = nullptr, *show = nullptr, *variant = nullptr;
+  std::uint32_t type = 0; // the manager node's `type` (Handle<questIWorldDataManagerNodeType>)
+};
+WorldToggleTypes g_toggleTypes; // set once, on the game thread, before the first pass
+std::atomic<std::uint64_t> g_togglesPassed{0};
 // Ownership (docs/architecture/quest-carryover.md, "Whose gig is it"): a
 // phase this game does not own waits. Story phases are the host's for the
 // whole session; a gig's phase is ours while we are apart from the host and
@@ -340,6 +349,24 @@ bool JournalPathOf(void *node, char *out, std::size_t size, std::uint64_t &class
   }
 }
 
+// A questWorldDataManagerNodeDefinition whose type shows a world node or
+// toggles a prefab variant (guarded).
+bool IsWorldToggle(void *node) {
+  __try {
+    auto *type = static_cast<RED4ext::ISerializable *>(node)->GetType();
+    if (!type || !type->IsA(g_toggleTypes.manager))
+      return false;
+    auto *inner = *reinterpret_cast<RED4ext::ISerializable *const *>(
+        static_cast<const std::uint8_t *>(node) + g_toggleTypes.type);
+    if (!inner)
+      return false;
+    auto *innerType = inner->GetType();
+    return innerType == g_toggleTypes.show || innerType == g_toggleTypes.variant;
+  } __except (EXCEPTION_EXECUTE_HANDLER) {
+    return false;
+  }
+}
+
 void Trace(std::uintptr_t phase, const Path &path, void *node, std::uint16_t nodeId,
            std::uintptr_t context) {
   const auto hash = HashOf(path);
@@ -439,6 +466,12 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
   const bool tracing = g_trace.load(std::memory_order_relaxed);
   if ((!g_active.load(std::memory_order_relaxed) && !tracing) || t_replaying)
     return g_original(phase, node, context, socket, outputs);
+  // The host's world nodes and variants, set by us on this thread: those two
+  // node types run; anything else they lead to is frozen as before.
+  if (t_worldToggles && IsWorldToggle(node)) {
+    g_togglesPassed.fetch_add(1, std::memory_order_relaxed);
+    return g_original(phase, node, context, socket, outputs);
+  }
 
   const auto phaseAddress = reinterpret_cast<std::uintptr_t>(phase);
   Path path;
@@ -836,6 +869,27 @@ void SetQuestTrace(bool on) {
   g_trace = on && g_target != nullptr && LayoutOk();
   log::Info("quest trace: {}", g_trace ? "on" : g_target ? "off" : "no hook (scene_privacy off?)");
 }
+
+bool PassWorldToggles(bool on) {
+  if (on && !g_toggleTypes.manager) {
+    auto *rtti = RED4ext::CRTTISystem::Get();
+    WorldToggleTypes types{.manager = rtti->GetClass("questWorldDataManagerNodeDefinition"),
+                           .show = rtti->GetClass("questShowWorldNode_NodeType"),
+                           .variant = rtti->GetClass("questTogglePrefabVariant_NodeType")};
+    const auto *property = types.manager ? types.manager->GetProperty("type") : nullptr;
+    types.type = property ? property->valueOffset : 0;
+    if (!types.manager || !types.show || !types.variant || !types.type) {
+      log::Warn("quest: the world data node types are not found by RTTI: the host's world nodes "
+                "are not let through the freeze");
+      return false;
+    }
+    g_toggleTypes = types;
+  }
+  t_worldToggles = on && g_toggleTypes.manager;
+  return t_worldToggles || !on;
+}
+
+std::uint64_t WorldTogglesPassed() { return g_togglesPassed.load(); }
 
 std::uint32_t QuestFreezeHeld() {
   std::lock_guard _(g_lock);

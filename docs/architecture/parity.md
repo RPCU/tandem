@@ -89,11 +89,12 @@ view, time bubbles (`time.md`), a V's own body (`players.md`).
    pins show it and its own activities wait; nothing reaches its save.
    Left: running `openworld-guest` and `openworld-host`, and PL's Dogtown
    activities.
-9. **The host's world** (rows 10, 26b): built (`HostWorld`, protocol 31,
-   not run in game): the world-visible facts and the story's community
-   entries, everywhere in the session; home by the guest's own save.
-   Left: the run (`hostworld-gates`, `hostworld-leave`, `hostworld-crash`)
-   and the story's own nodes and variants (`questWorldStateSystem`'s maps).
+9. **The host's world** (rows 10, 26b): built (`HostWorld`, protocol 31;
+   `HostWorldNodes`, protocol 33; not run in game): the world-visible facts,
+   the story's community entries, world nodes and prefab variants,
+   everywhere in the session; home by the guest's own save. Left: the run
+   (`hostworld-gates`, `hostworld-leave`, `hostworld-crash`,
+   `pair-hostworld-nodes`).
 
 ## The mod: every feature, the game's own way
 

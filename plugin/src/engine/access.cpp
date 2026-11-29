@@ -22,6 +22,7 @@
 #include "slots.hpp"
 #include "vehiclemove.hpp"
 #include "workspots.hpp"
+#include "worldstate.hpp"
 
 #include <RED4ext/RTTISystem.hpp>
 
@@ -47,29 +48,18 @@ std::atomic_bool g_checked{false};
 
 // The summary's order (a feature not listed here comes after these).
 constexpr std::string_view kOrder[] = {
-    feature::kMovement,
-    feature::kClipLengths,
-    feature::kLooks,
-    feature::kLookKeys,
-    feature::kThirdPerson,
-    feature::kPoseStream,
-    feature::kQuestNodes,
-    feature::kQuestFreeze,
-    feature::kPrefabs,
-    feature::kWorkspots,
-    feature::kPhysics,
-    feature::kTransformGuard,
-    feature::kDismembermentGuard,
-    feature::kSlideGuard,
-    feature::kDisposeGate,
-    feature::kTrace,
-    feature::kVehicleMove,
-    feature::kBodySlots,
-    feature::kCrowdSpawners,
-    feature::kRagdoll,
-    feature::kActivityMarks,
-    feature::kPoseData,
-    feature::kSceneTest,
+    feature::kMovement,       feature::kClipLengths,
+    feature::kLooks,          feature::kLookKeys,
+    feature::kThirdPerson,    feature::kPoseStream,
+    feature::kQuestNodes,     feature::kQuestFreeze,
+    feature::kPrefabs,        feature::kWorldNodes,
+    feature::kWorkspots,      feature::kPhysics,
+    feature::kTransformGuard, feature::kDismembermentGuard,
+    feature::kSlideGuard,     feature::kDisposeGate,
+    feature::kTrace,          feature::kVehicleMove,
+    feature::kBodySlots,      feature::kCrowdSpawners,
+    feature::kRagdoll,        feature::kActivityMarks,
+    feature::kPoseData,       feature::kSceneTest,
 };
 
 // Under g_lock: the entries in the summary's order.
@@ -240,6 +230,7 @@ void CheckAccess() {
   CheckPoseStream();
   CheckQuests();
   CheckPrefabs();
+  CheckWorldState();
   CheckWorkspots();
   CheckVehicleMove();
   CheckPhysics();

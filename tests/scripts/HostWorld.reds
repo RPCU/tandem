@@ -13,6 +13,10 @@ public abstract class VmStubsHostWorld {
     return false;
   }
 
+  public static func TandemWorldOverlay_EntriesOn() -> Bool {
+    return TandemVmGetInt("entriesOff") == 0;
+  }
+
   public static func TandemWorldOverlay_FactCount() -> Int32 {
     return 2;
   }
@@ -95,11 +99,124 @@ public abstract class VmStubsHostWorld {
 
   public static func TandemWorldOverlay_SnapClear(which: Int32) -> Void {}
 
-  // Codeware's world state system: not ready in the VM (no communities).
+  // Codeware's world state system: not ready in the VM (no communities)
+  // unless a test says so ("wsReady").
   public static func WorldStateSystem_IsReady() -> Bool {
-    return false;
+    return TandemVmGetInt("wsReady") != 0;
   }
 
+  // World nodes and variants: two nodes, one prefab with one variant. Our
+  // world's state is read whenever asked ("stateReads"); the host's word
+  // answers what the test set ("want0": node 0's, "wantV": the variant's).
+  public static func TandemWorldOverlay_NodeCount() -> Int32 {
+    return 2;
+  }
+
+  public static func TandemWorldOverlay_NodeRef(index: Int32) -> String {
+    return s"#vm_node_\(index)";
+  }
+
+  public static func TandemWorldOverlay_PrefabCount() -> Int32 {
+    return 1;
+  }
+
+  public static func TandemWorldOverlay_PrefabRef(index: Int32) -> String {
+    return "#vm_prefab";
+  }
+
+  public static func TandemWorldOverlay_VariantCount() -> Int32 {
+    return 1;
+  }
+
+  public static func TandemWorldOverlay_VariantPrefab(index: Int32) -> Int32 {
+    return 0;
+  }
+
+  public static func TandemWorldOverlay_VariantName(index: Int32) -> String {
+    return "vm_var";
+  }
+
+  public static func TandemWorldOverlay_NodeKey(index: Int32, hash: Uint64) -> Void {
+    TandemVmSetStr("keys", TandemVmGetStr("keys") + s"n\(index) ");
+  }
+
+  public static func TandemWorldOverlay_PrefabKey(index: Int32, hash: Uint64) -> Void {
+    TandemVmSetStr("keys", TandemVmGetStr("keys") + s"p\(index) ");
+  }
+
+  public static func TandemWorldOverlay_KeysResolved() -> Int32 {
+    return 3;
+  }
+
+  public static func TandemWorldOverlay_NodeResolved(index: Int32) -> Bool {
+    return TandemVmGetInt("unresolved") == 0;
+  }
+
+  public static func TandemWorldOverlay_VariantResolved(index: Int32) -> Bool {
+    return true;
+  }
+
+  public static func TandemWorldOverlay_StateRead() -> Bool {
+    TandemVmSetInt("stateReads", TandemVmGetInt("stateReads") + 1);
+    return TandemVmGetInt("stateOff") == 0;
+  }
+
+  public static func TandemWorldOverlay_NodeNow(index: Int32) -> Int32 {
+    return 0;
+  }
+
+  public static func TandemWorldOverlay_VariantNow(index: Int32) -> Int32 {
+    return 1;
+  }
+
+  public static func TandemWorldOverlay_HostNodesSend(first: Bool) -> Int32 {
+    TandemVmSetInt("nodeSends", TandemVmGetInt("nodeSends") + 1);
+    TandemVmSetStr("firstNodes", s"\(first)");
+    return 0;
+  }
+
+  public static func TandemWorldOverlay_NodesUsable() -> Bool {
+    return TandemVmGetInt("nodesUsable") != 0;
+  }
+
+  // Node 0: shown by the host, until it is switched; node 1: nothing.
+  public static func TandemWorldOverlay_WantNode(index: Int32, ours: Int32) -> Int32 {
+    return index == 0 && StrLen(TandemVmGetStr("switched")) == 0 ? 1 : -1;
+  }
+
+  // The variant: hidden by the host, once node 0 is switched.
+  public static func TandemWorldOverlay_WantVariant(index: Int32, ours: Int32) -> Int32 {
+    return StrLen(TandemVmGetStr("switched")) > 0 && !StrContains(TandemVmGetStr("switched"), "vm_var") ? 0 : -1;
+  }
+
+  public static func TandemWorldOverlay_OursOnly() -> Int32 {
+    return TandemVmGetInt("oursOnly");
+  }
+
+  public static func TandemWorldOverlay_TogglePass(on: Bool) -> Bool {
+    TandemVmSetInt("pass", on ? 1 : 0);
+    TandemVmSetStr("passes", TandemVmGetStr("passes") + (on ? "on " : "off "));
+    return true;
+  }
+
+}
+
+// The engine's node refs and Codeware's switches are the game's: here a
+// ref resolves to its length, a node is near when the test says ("near"),
+// and a switch records what it was asked, inside the freeze's pass or not.
+@replaceMethod(TandemHostWorld)
+private func GlobalHash(ref: String) -> Uint64 {
+  return Cast<Uint64>(StrLen(ref));
+}
+
+@replaceMethod(TandemHostWorld)
+private func NodeNear(ref: String) -> Bool {
+  return TandemVmGetInt("near") != 0;
+}
+
+@replaceMethod(TandemHostWorld)
+private func Switch(world: ref<WorldStateSystem>, isNode: Bool, ref: String, variant: String, show: Bool) -> Void {
+  TandemVmSetStr("switched", TandemVmGetStr("switched") + s"\(isNode ? ref : ref + " " + variant) \(show) pass:\(TandemVmGetInt("pass")); ");
 }
 
 @addMethod(TandemHostWorld)
@@ -157,6 +274,85 @@ public class TandemVmTestHostWorld {
     TandemVmSetInt("hwOff", 1);
     world.Tick(11.0, false, true, true);
     TandemVmEqualStr(TandemVmGetStr("home"), "false true true", "host_world off: no session for the trip home");
+  }
+
+  // The host reads its world nodes and variants once the catalogue's refs
+  // are resolved, and says them: once a second, the first said whole.
+  public static func TestHostSaysItsWorldNodes() -> Void {
+    let world = new TandemHostWorld();
+    world.VmTestStart();
+    world.Tick(10.0, true, true, true);
+    TandemVmEqualStr(TandemVmGetStr("keys"), "n0 n1 p0 ", "each node and prefab resolved once");
+    TandemVmEqualInt(TandemVmGetInt("nodeSends"), 1, "said once resolved");
+    TandemVmEqualStr(TandemVmGetStr("firstNodes"), "true", "the first word of the session, said whole");
+    world.Tick(10.5, true, true, true);
+    TandemVmEqualInt(TandemVmGetInt("nodeSends"), 1, "not again within the second");
+    world.Tick(11.1, true, true, true);
+    TandemVmEqualInt(TandemVmGetInt("nodeSends"), 2, "read and said again a second later");
+    TandemVmEqualStr(TandemVmGetStr("firstNodes"), "false", "then only when changed (core decides)");
+    TandemVmEqualStr(TandemVmGetStr("keys"), "n0 n1 p0 ", "resolved once only");
+  }
+
+  // A guest switches what the host's word asks, one each 0.1 s, each inside
+  // the freeze's pass; a pass done is said.
+  public static func TestGuestSwitchesTheHostsNodes() -> Void {
+    TandemVmSetInt("hwOverlay", 1);
+    TandemVmSetInt("wsReady", 1);
+    TandemVmSetInt("nodesUsable", 1);
+    let world = new TandemHostWorld();
+    world.VmTestStart();
+    world.Tick(10.0, false, true, true);
+    TandemVmEqualStr(TandemVmGetStr("switched"), "#vm_node_0 true pass:1; ", "node 0 shown, inside the pass");
+    TandemVmEqualStr(TandemVmGetStr("passes"), "on off ", "the pass closed after it");
+    TandemVmAssert(StrBeginsWith(TandemVmGetStr("log"), "host world: the host's world nodes and variants here: 1 switched, 0 waiting near us, 0 not in our world"), "a pass said: " + TandemVmGetStr("log"));
+    world.Tick(10.05, false, true, true);
+    TandemVmEqualStr(TandemVmGetStr("switched"), "#vm_node_0 true pass:1; ", "nothing within 0.1 s");
+    world.Tick(10.2, false, true, true);
+    TandemVmEqualStr(TandemVmGetStr("switched"), "#vm_node_0 true pass:1; #vm_prefab vm_var false pass:1; ", "then the variant hidden");
+  }
+
+  // Near our V: it waits, said once (the fallback), and is switched once we
+  // are farther. Not in our world: never asked again.
+  public static func TestGuestWaitsNearUs() -> Void {
+    TandemVmSetInt("hwOverlay", 1);
+    TandemVmSetInt("wsReady", 1);
+    TandemVmSetInt("nodesUsable", 1);
+    TandemVmSetInt("near", 1);
+    let world = new TandemHostWorld();
+    world.VmTestStart();
+    world.Tick(10.0, false, true, true);
+    TandemVmEqualStr(TandemVmGetStr("switched"), "", "not under the world using it");
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "said");
+    TandemVmAssert(StrBeginsWith(TandemVmGetStr("fallback"), "host world node: #vm_node_0 and others: near us"), TandemVmGetStr("fallback"));
+    world.Tick(15.0, false, true, true);
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "said once a session");
+    TandemVmSetInt("near", 0);
+    world.Tick(20.0, false, true, true);
+    TandemVmEqualStr(TandemVmGetStr("switched"), "#vm_node_0 true pass:1; ", "switched once we are farther");
+  }
+
+  // Without the host's word, or without our world's state, nothing; one
+  // that names nothing here is refused once; ours alone is said once.
+  public static func TestGuestNodesNeedTheirWord() -> Void {
+    TandemVmSetInt("hwOverlay", 1);
+    TandemVmSetInt("wsReady", 1);
+    let world = new TandemHostWorld();
+    world.VmTestStart();
+    world.Tick(10.0, false, true, true);
+    TandemVmEqualInt(TandemVmGetInt("stateReads"), 0, "no word: our state not even read");
+    TandemVmSetInt("nodesUsable", 1);
+    TandemVmSetInt("stateOff", 1);
+    world.Tick(11.0, false, true, true);
+    TandemVmEqualStr(TandemVmGetStr("switched"), "", "our state unread: nothing switched");
+    TandemVmSetInt("stateOff", 0);
+    TandemVmSetInt("unresolved", 1);
+    TandemVmSetInt("oursOnly", 4);
+    world.Tick(12.0, false, true, true);
+    TandemVmEqualStr(TandemVmGetStr("switched"), "", "no such node here");
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 2, "refused and ours alone, each said");
+    TandemVmAssert(StrContains(TandemVmGetStr("fallback"), "4 world nodes or prefab variants our own story set"), TandemVmGetStr("fallback"));
+    world.Tick(13.0, false, true, true);
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 2, "once a session each");
   }
 
   // The host's world may apply: the record begins and is written; the

@@ -718,6 +718,40 @@ TEST_CASE("referee: the host's world is the host's, its indices in the catalogue
   CHECK_FALSE(Rules(range).empty());
 }
 
+TEST_CASE("referee: the host's world nodes are the host's, their indices in the catalogue") {
+  auto host = Host();
+  host.Received(2, proto::HostWorldNodes{.player = 2, .catalogue = hostworld::CatalogueHash()},
+                kSecond);
+  CHECK(Broke(host, "authority.host-only"));
+
+  auto guest = Guest();
+  guest.Received(1,
+                 proto::HostWorldNodes{.player = 1,
+                                       .catalogue = hostworld::CatalogueHash(),
+                                       .nodes = {{.index = 0, .show = 1}},
+                                       .variants = {{.index = 1}}},
+                 kSecond);
+  // Another build's catalogue: its indices are its own.
+  guest.Received(1,
+                 proto::HostWorldNodes{.player = 1,
+                                       .catalogue = hostworld::CatalogueHash() + 1,
+                                       .variants = {{.index = 60000, .show = 1}}},
+                 kSecond);
+  CHECK(Rules(guest).empty());
+  // Said to be another player's world.
+  guest.Received(1, proto::HostWorldNodes{.player = 3, .catalogue = hostworld::CatalogueHash()},
+                 kSecond);
+  CHECK(Broke(guest, "authority.host-only"));
+  // An index beyond our catalogue's nodes.
+  auto range = Guest();
+  range.Received(1,
+                 proto::HostWorldNodes{.player = 1,
+                                       .catalogue = hostworld::CatalogueHash(),
+                                       .nodes = {{.index = 60000, .show = 1}}},
+                 kSecond);
+  CHECK_FALSE(Rules(range).empty());
+}
+
 TEST_CASE("referee: open-world activities done are the host's world's") {
   // A guest may not speak for the host's world.
   auto host = Host();

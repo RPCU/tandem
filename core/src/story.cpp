@@ -90,6 +90,12 @@ bool Record::Note(const proto::Message &message) {
     m_hostWorldSaid = true;
     return changed;
   }
+  if (const auto *nodes = std::get_if<proto::HostWorldNodes>(&message)) {
+    const bool changed = !m_hostNodesSaid || *nodes != m_hostNodes;
+    m_hostNodes = *nodes;
+    m_hostNodesSaid = true;
+    return changed;
+  }
   if (const auto *gates = std::get_if<proto::StoryGates>(&message)) {
     const auto it = m_gates.find(gates->player);
     const bool changed = it == m_gates.end() || it->second != *gates;
@@ -214,6 +220,18 @@ std::uint32_t Record::Digest(const std::function<bool(proto::NpcId)> &shown) con
     for (const auto &entry : m_hostWorld.entries)
       hash.Add(std::uint64_t{entry.index} << 8 | entry.phase);
   }
+  // Its world nodes and variants: a change lost would keep a barricade or a
+  // quest's set dressing as the guest's own story left it. Hashed only once
+  // said, as the host's world.
+  if (m_hostNodesSaid) {
+    hash.Add(std::uint64_t{m_hostNodes.nodes.size()} |
+             std::uint64_t{m_hostNodes.variants.size()} << 16 | std::uint64_t{1} << 45)
+        .Add(std::uint64_t{m_hostNodes.catalogue});
+    for (const auto &node : m_hostNodes.nodes)
+      hash.Add(std::uint64_t{node.index} << 8 | node.show);
+    for (const auto &variant : m_hostNodes.variants)
+      hash.Add(std::uint64_t{1} << 40 | std::uint64_t{variant.index} << 8 | variant.show);
+  }
   return hash.Value();
 }
 
@@ -271,6 +289,8 @@ std::vector<proto::Message> Record::ForJoiner(std::uint64_t hostNowUs) const {
     out.push_back(m_openWorld);
   if (m_hostWorldSaid)
     out.push_back(m_hostWorld);
+  if (m_hostNodesSaid)
+    out.push_back(m_hostNodes);
   for (const auto &[player, gates] : m_gates)
     out.push_back(gates);
   if (m_scene) {
