@@ -19,6 +19,7 @@ add_library(tandem_core STATIC
   src/prefabs.cpp
   src/moments.cpp
   src/poses.cpp
+  src/remote_views.cpp
   src/carryover.cpp
   src/scene.cpp
   src/rigpose.cpp
