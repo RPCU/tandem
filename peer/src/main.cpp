@@ -277,6 +277,27 @@ struct Options {
   // --throw: each grenade "bounces" a second in, 3 m off its arc (its path
   // said as it flies, ThrowPath), and explodes 3 m to the side.
   bool throwBounce{};
+  // --throw-kind: what our V throws (grenade, knife, axe: ThrowKind::Knife,
+  // launcher: the arm launcher's round, ThrowKind::Launcher); whether
+  // --throw-item named its record (else the kind's own).
+  std::string throwKind{"grenade"};
+  bool throwItemSet{};
+  // --arms: our V's arm cyberware out (mantis, gorilla, monowire, launcher):
+  // the hand it is in holds it (Held); --strike-attack: the attack record
+  // every strike and --strike-you hit names (0: none); --strike-you: our V
+  // strikes every other V this often (AreaHit, melee: friendly fire).
+  std::string arms;
+  std::string strikeAttack;
+  int strikeYouSeconds{0};
+  // --hit-record: --hit-npcs strikes only NPCs of this record.
+  std::string hitRecord;
+  // --hit-you-kind: what --hit-you's hits are (shot, explosion, pressure).
+  std::string hitYouKind{"shot"};
+  // drive: back and forth through your V instead of round it.
+  bool driveThrough{};
+  // --protocol, --hello-layout old: a game of another release.
+  std::uint16_t protocol{tandem::proto::kProtocolVersion};
+  bool oldHelloLayout{};
   // Our V's footsteps as noise for the others' NPCs (Noise), as its game
   // gives them out: a run's, a sprint's, none walking slowly or crouched.
   bool footsteps{};
@@ -716,6 +737,10 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "  --offset X,Y,Z     mirror: metres added to your position (default 2,0,0)\n"
          "  --delay MS         mirror: extra delay before copying (default 0)\n"
          "  --rate HZ          states sent per second (default 30)\n"
+         "  --protocol N       our Hello says protocol N (a game of another release; as a\n"
+         "                     host we take only guests of N): refused in words\n"
+         "  --hello-layout old --protocol: our Hello laid out as protocol 6's, which no later\n"
+         "                     host decodes (it reads the version alone)\n"
          "  --pose FILE        play a recorded body pose (.tpose) in a loop\n"
          "  --play FILE        replay a real V's play (.tplay: tools/game.sh fetch-play) as\n"
          "                     our player, at its recorded positions, instead of --mode's\n"
@@ -736,6 +761,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "  --drive-seconds N  drive: get out after N seconds and stand by the car\n"
          "  --drive-radius M   drive: the circle round your V, in metres (default 12; 60:\n"
          "                     a ride that leaves a guest on foot behind)\n"
+         "  --drive-through    drive: back and forth through your V (25 m each way, 12 m/s)\n"
+         "                     instead of round it: our car runs into your V on every pass\n"
          "  --radio STATION    drive: the car's radio plays STATION (0-13 or its name,\n"
          "                     radio_station_09_downtempo...; off): sent when seated and\n"
          "                     again when a passenger gets in\n"
@@ -753,6 +780,7 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "  --other-vehicle R  --summon-other: that car's record (default\n"
          "                     Vehicle.v_standard25_mahir_supron_player)\n"
          "  --hit-npcs N       join: hit one of the host's NPCs (35 health) every N seconds\n"
+         "  --hit-record REC   --hit-npcs: only NPCs of this Character record\n"
          "  --shoot-you N      host: an NPC (a replayed one) fires at each guest's V every N\n"
          "                     seconds: the guest's game fires it and decides the hit\n"
          "  --shot-weapon REC  --shoot-you: the NPC's weapon (default\n"
@@ -766,10 +794,23 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     cyberware held and struck with: mantis (a charged slash on the\n"
          "                     left arm), gorilla (the one-punch, its mark on the body once\n"
          "                     it dies), monowire (a whip)\n"
+         "                     more arm strikes (--arms of its kind out): mantis-slash,\n"
+         "                     mantis-leap, gorilla-punch, monowire-charged (melee, its\n"
+         "                     attack type, damage and poise; no attack record)\n"
+         "  --strike-attack REC  every strike (--hit-npcs, --strike-you) names this attack\n"
+         "                     record (default: the kind's own, if any)\n"
+         "  --strike-you N     every N seconds our V strikes every other V with --strike's\n"
+         "                     kind (AreaHit, melee; their game runs it under friendly fire)\n"
+         "  --arms KIND        our V's arm cyberware out: mantis (Items.MantisBlades),\n"
+         "                     gorilla (Items.StrongArms), monowire (Items.NanoWires) in the\n"
+         "                     right hand, launcher (Items.ProjectileLauncher) in the left\n"
+         "                     (Held; --hold, --hold-left say another)\n"
          "  --hit-you N        host: an NPC (a replayed one if any) hits each guest's V for\n"
          "                     10 physical every N seconds\n"
          "  --hit-you-melee X  --hit-you: on, the hits are melee (blockable; the guest\n"
          "                     waits for its proxy's swing)\n"
+         "  --hit-you-kind K   --hit-you: shot (default), explosion (Attacks.FragGrenade) or\n"
+         "                     pressure (Attacks.PressureWave): an area attack, 30 physical\n"
          "  --difficulty D     host: the session's difficulty: easy | hard | veryhard | story\n"
          "                     (or 0-3); guests play at it\n"
          "  --area-hit N       every N seconds our \"grenade\" hits every other player's V for\n"
@@ -783,6 +824,10 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "  --throw N          every N seconds our V throws a grenade (--throw-item) 10 m\n"
          "                     ahead; it explodes 2 s later (the others launch a copy)\n"
          "  --throw-item REC   --throw: the grenade's record (Items.GrenadeFragRegular)\n"
+         "  --throw-kind K     --throw: grenade (default); knife, axe (Items.Base_Knife,\n"
+         "                     Items.Base_Axe, held: thrown straight, stuck 10 m ahead 0.5 s\n"
+         "                     later, picked up 5 s after); launcher (the arm's round, from\n"
+         "                     Items.ProjectileLauncher held left: explodes 10 m ahead)\n"
          "  --throw-bounce     --throw: a second in, the grenade is 3 m off its arc (its\n"
          "                     path is said as it flies) and it explodes 3 m to the side\n"
          "  --footsteps        our V's footsteps as noise for the others' NPCs: a run's\n"
@@ -1523,6 +1568,10 @@ Options Parse(int argc, char **argv) {
       options.throwBounce = true;
       continue;
     }
+    if (flag == "--drive-through") {
+      options.driveThrough = true;
+      continue;
+    }
     if (flag == "--footsteps") {
       options.footsteps = true;
       continue;
@@ -1718,8 +1767,10 @@ Options Parse(int argc, char **argv) {
     else if (flag == "--shot-weapon")
       options.shotWeapon = std::string(value);
     else if (flag == "--strike") {
-      constexpr std::string_view kinds[] = {"plain", "nonlethal", "cap",    "poise",   "head",
-                                            "blade", "offhand",   "mantis", "gorilla", "monowire"};
+      constexpr std::string_view kinds[] = {
+          "plain",        "nonlethal",   "cap",           "poise",           "head",
+          "blade",        "offhand",     "mantis",        "gorilla",         "monowire",
+          "mantis-slash", "mantis-leap", "gorilla-punch", "monowire-charged"};
       if (std::ranges::find(kinds, value) == std::end(kinds))
         Usage(std::format("unknown strike {}", value));
       options.strike = std::string(value);
@@ -1754,9 +1805,40 @@ Options Parse(int argc, char **argv) {
         Usage("--enemy-scaling-health is 0 to 2.5");
     } else if (flag == "--throw")
       options.throwSeconds = Number<int>(value);
-    else if (flag == "--throw-item")
+    else if (flag == "--throw-item") {
       options.throwItem = std::string(value);
-    else if (flag == "--smart")
+      options.throwItemSet = true;
+    } else if (flag == "--throw-kind") {
+      constexpr std::string_view kinds[] = {"grenade", "knife", "axe", "launcher"};
+      if (std::ranges::find(kinds, value) == std::end(kinds))
+        Usage("--throw-kind is grenade, knife, axe or launcher");
+      options.throwKind = std::string(value);
+    } else if (flag == "--arms") {
+      constexpr std::string_view kinds[] = {"mantis", "gorilla", "monowire", "launcher"};
+      if (std::ranges::find(kinds, value) == std::end(kinds))
+        Usage("--arms is mantis, gorilla, monowire or launcher");
+      options.arms = std::string(value);
+    } else if (flag == "--strike-attack")
+      options.strikeAttack = std::string(value);
+    else if (flag == "--strike-you")
+      options.strikeYouSeconds = Number<int>(value);
+    else if (flag == "--hit-record")
+      options.hitRecord = std::string(value);
+    else if (flag == "--hit-you-kind") {
+      constexpr std::string_view kinds[] = {"shot", "explosion", "pressure"};
+      if (std::ranges::find(kinds, value) == std::end(kinds))
+        Usage("--hit-you-kind is shot, explosion or pressure");
+      options.hitYouKind = std::string(value);
+    } else if (flag == "--protocol") {
+      const auto version = Number<int>(value);
+      if (version < 1 || version > 65535)
+        Usage("--protocol is a version, 1 to 65535");
+      options.protocol = static_cast<std::uint16_t>(version);
+    } else if (flag == "--hello-layout") {
+      if (value != "old" && value != "current")
+        Usage("--hello-layout is old or current");
+      options.oldHelloLayout = value == "old";
+    } else if (flag == "--smart")
       options.smartSeconds = Number<int>(value);
     else if (flag == "--defend")
       options.defendSeconds = Number<int>(value);
@@ -2248,6 +2330,34 @@ Options Parse(int argc, char **argv) {
     Usage("--relay-token needs --relay");
   if (options.relay)
     options.relay->code = options.code;
+  // An arm strike is made with that arm out.
+  for (const std::string_view family : {"mantis", "gorilla", "monowire"})
+    if (options.arms.empty() && options.strike.starts_with(family))
+      options.arms = std::string(family);
+  // The arm in its hand (Held): mantis blades, gorilla arms and monowire are
+  // the right hand's melee weapons, the launcher is the left's
+  // (research/coop-player-vehicles.md 4.4).
+  if (options.arms == "launcher" && options.holdLeftRecord.empty())
+    options.holdLeftRecord = "Items.ProjectileLauncher";
+  else if (!options.arms.empty() && options.arms != "launcher" && options.holdRecord.empty())
+    options.holdRecord = options.arms == "mantis"    ? "Items.MantisBlades"
+                         : options.arms == "gorilla" ? "Items.StrongArms"
+                                                     : "Items.NanoWires";
+  // What a thrown knife or axe is (its record's projectileTemplateName is
+  // what the copies spawn), held in the right hand as it leaves (the copy
+  // is launched from the puppet's knife); a launcher round leaves the arm in
+  // the left hand. (Base records: vanilla's Items.Base_Knife and Base_Axe.)
+  if (options.throwKind == "knife" || options.throwKind == "axe") {
+    if (!options.throwItemSet)
+      options.throwItem = options.throwKind == "knife" ? "Items.Base_Knife" : "Items.Base_Axe";
+    if (options.holdRecord.empty())
+      options.holdRecord = options.throwItem;
+  } else if (options.throwKind == "launcher") {
+    if (!options.throwItemSet)
+      options.throwItem = "Items.ProjectileLauncher";
+    if (options.holdLeftRecord.empty())
+      options.holdLeftRecord = "Items.ProjectileLauncher";
+  }
   return options;
 }
 
@@ -3788,6 +3898,33 @@ private:
     return out;
   }
 
+  // --drive-through: back and forth along X through where your V is now,
+  // 25 m out each way at 12 m/s: the car runs into your V on every pass.
+  std::pair<std::optional<PlayerState>, std::optional<tandem::proto::VehicleState>>
+  DriveThrough(std::uint64_t nowUs) {
+    constexpr float kReach = 25.f, kSpeed = 12.f;
+    const auto target = m_heard.back().second.position;
+    const float period = 4.f * kReach / kSpeed; // out and back
+    const float phase = std::fmod(static_cast<float>(nowUs / 1e6), period) / period;
+    // A triangle from -kReach to +kReach and back.
+    const bool east = phase < 0.5f;
+    const float s = east ? -kReach + 4.f * kReach * phase : 3.f * kReach - 4.f * kReach * phase;
+    const Vec3 at{target.x + s, target.y, target.z};
+    const Vec3 velocity{east ? kSpeed : -kSpeed, 0.f, 0.f};
+    // The game's forward is +Y turned by yaw: -90 degrees faces +X.
+    const auto facing = tandem::sync::FromYaw(east ? -std::numbers::pi_v<float> / 2.f
+                                                   : std::numbers::pi_v<float> / 2.f);
+    PlayerState body;
+    body.position = at;
+    body.velocity = velocity;
+    body.orientation = facing;
+    tandem::proto::VehicleState car;
+    car.position = at;
+    car.orientation = facing;
+    car.velocity = velocity;
+    return {body, car};
+  }
+
 public:
   // A car going round a 12 m circle (--drive-radius) at 8 m/s around where
   // your V was first heard (fixed, so you can watch it pass): the driver's
@@ -3796,6 +3933,8 @@ public:
   Drive(std::uint64_t nowUs) {
     if (m_heard.empty())
       return {};
+    if (m_options.driveThrough)
+      return DriveThrough(nowUs);
     if (!m_center)
       m_center = m_heard.back().second.position;
     const float kRadius = m_options.driveRadius;
@@ -4025,7 +4164,30 @@ RandomLook(tandem::proto::Body body, unsigned seed, std::vector<tandem::proto::A
 }
 
 // --strike: one hit on the host's NPC, as the game sends it (Outcomes.reds).
-tandem::proto::NpcStrike StrikeOf(std::string_view kind, tandem::proto::NpcId npc) {
+// More arm cyberware strikes (--strike mantis-slash..., --strike-you): the
+// attack type, damage and poise of each, as the arm's attack leaves the
+// attacker's side. No attack record but --strike-attack's (an unknown one
+// is stood in for, and said, on the target's game).
+struct ArmStrike {
+  std::string_view kind;
+  std::uint8_t attackType; // gamedataAttackType
+  float damage, poise;
+  std::uint16_t flags; // kStrike* beyond kStrikeMelee
+};
+// (mantis, gorilla and monowire themselves: StrikeOf, with their records.)
+constexpr ArmStrike kArmStrikes[] = {
+    {"mantis-slash", 7, 40.f, 10.f, 0},                                    // Melee
+    {"mantis-leap", 12, 90.f, 50.f, tandem::proto::kStrikeForceDismember}, // the leap
+    {"gorilla-punch", 7, 40.f, 25.f, 0},                                   // Melee
+    {"monowire-charged", 0, 60.f, 20.f, 0},                                // ChargedWhipAttack
+};
+const ArmStrike *ArmStrikeOf(std::string_view kind) {
+  const auto *found = std::ranges::find(kArmStrikes, kind, &ArmStrike::kind);
+  return found == std::end(kArmStrikes) ? nullptr : found;
+}
+
+tandem::proto::NpcStrike StrikeOf(std::string_view kind, tandem::proto::NpcId npc,
+                                  std::string_view attack = {}) {
   namespace proto = tandem::proto;
   proto::NpcStrike strike{.npc = npc,
                           .damage = 35.f,
@@ -4068,7 +4230,15 @@ tandem::proto::NpcStrike StrikeOf(std::string_view kind, tandem::proto::NpcId np
       strike.attack = TweakDBID("MantisBladesAttacks.GrandFinaleAttackTargetDamage");
     } else if (kind == "gorilla")
       strike.attack = TweakDBID("StrongArmsAttacks.OnePunchAttackTargetDamage");
+  } else if (const auto *arm = ArmStrikeOf(kind)) {
+    strike.flags = static_cast<std::uint16_t>(proto::kStrikeMelee | arm->flags);
+    strike.attackType = arm->attackType;
+    strike.damage = arm->damage;
+    strike.poise = arm->poise;
+    strike.zone = 1; // ChestLeft
   }
+  if (!attack.empty())
+    strike.attack = TweakDBID(attack);
   return strike;
 }
 
@@ -4528,9 +4698,18 @@ int main(int argc, char **argv) {
   // the endpoint sits behind it on loopback. The relay path is not shaped.
   std::unique_ptr<tandem::net::Shaper> shaper;
   std::unique_ptr<tandem::Endpoint> endpoint;
+  // --protocol, --hello-layout: a game of another release.
+  const tandem::Identity identity{.name = options.name,
+                                  .body = options.body,
+                                  .protocol = options.protocol,
+                                  .oldHelloLayout = options.oldHelloLayout};
+  if (options.protocol != tandem::proto::kProtocolVersion || options.oldHelloLayout)
+    Log("we speak protocol {}{} (this build: {})", options.protocol,
+        options.oldHelloLayout ? ", our Hello laid out as protocol 6's" : "",
+        tandem::proto::kProtocolVersion);
   if (options.link.Active() && (options.host || !target.address.empty())) {
     if (options.host) {
-      endpoint = tandem::Endpoint::Host({options.name, options.body}, 0, error, {}, options.relay);
+      endpoint = tandem::Endpoint::Host(identity, 0, error, {}, options.relay);
       if (endpoint)
         shaper = tandem::net::Shaper::Start(options.port, "127.0.0.1", endpoint->LocalPort(),
                                             options.link, error);
@@ -4540,15 +4719,15 @@ int main(int argc, char **argv) {
         auto shaped = target;
         shaped.address = "127.0.0.1";
         shaped.port = shaper->Port();
-        endpoint = tandem::Endpoint::Join({options.name, options.body}, shaped, error);
+        endpoint = tandem::Endpoint::Join(identity, shaped, error);
       }
     }
     if (!shaper)
       endpoint.reset();
   } else {
-    endpoint = options.host ? tandem::Endpoint::Host({options.name, options.body}, options.port,
-                                                     error, {}, options.relay)
-                            : tandem::Endpoint::Join({options.name, options.body}, target, error);
+    endpoint = options.host
+                   ? tandem::Endpoint::Host(identity, options.port, error, {}, options.relay)
+                   : tandem::Endpoint::Join(identity, target, error);
   }
   // A host ID: told to the guests at their welcome (proto::HostCard).
   if (endpoint && options.host && options.relay && options.relay->hostKey) {
@@ -4733,6 +4912,8 @@ int main(int argc, char **argv) {
   auto nextAreaHit =
       std::chrono::steady_clock::now() + std::chrono::seconds(options.areaHitSeconds);
   auto nextThrow = std::chrono::steady_clock::now() + std::chrono::seconds(options.throwSeconds);
+  auto nextStrikeYou =
+      std::chrono::steady_clock::now() + std::chrono::seconds(options.strikeYouSeconds);
   auto nextSmart = std::chrono::steady_clock::now() + std::chrono::seconds(options.smartSeconds);
   auto nextDefend = std::chrono::steady_clock::now() + std::chrono::seconds(options.defendSeconds);
   std::uint32_t throwId = 0;
@@ -4745,6 +4926,8 @@ int main(int argc, char **argv) {
     // --throw-bounce: when its path is said, and where it is then.
     std::optional<std::chrono::steady_clock::time_point> bounceAt{};
     tandem::proto::Vec3 bounce{};
+    // How it ends (a knife sticks, then goes when picked up).
+    tandem::proto::ThrowEndKind end{tandem::proto::ThrowEndKind::Exploded};
   };
   tandem::presence::NoiseGate footstepGate; // --footsteps
   std::uint32_t footstepsSaid = 0;
@@ -4759,6 +4942,7 @@ int main(int argc, char **argv) {
   std::map<tandem::proto::NpcId, std::uint32_t> npcStatesHeard;
   std::optional<tandem::proto::NpcId> nearNpc; // join, --near-npc: the NPC we stand by
   std::set<tandem::proto::NpcId> grabRefused;
+  std::set<tandem::proto::NpcId> hitRecordNpcs; // --hit-record's NPCs
   std::set<tandem::proto::NpcId> bodies; // join: the host's NPCs that died, still lying there
   std::optional<tandem::proto::NpcId> hitTarget;
   // --hit-npcs: strikes on each NPC since its health last changed; NPCs
@@ -5481,6 +5665,8 @@ int main(int argc, char **argv) {
                 endpoint->SetLocalHeld(e.held);
             } else if constexpr (std::is_same_v<E, tandem::events::HostNpcSpawn>) {
               liveNpcs.insert(e.spawn.npc);
+              if (!options.hitRecord.empty() && e.spawn.record == TweakDBID(options.hitRecord))
+                hitRecordNpcs.insert(e.spawn.npc);
               resolve(tandem::mods::Kind::Npc, e.spawn.record, e.spawn.hint,
                       tandem::regions::Announcer(e.spawn.npc));
               if (!options.recordFile.empty()) {
@@ -7634,28 +7820,37 @@ int main(int argc, char **argv) {
       // given up after a few; the newest NPCs first (a scenario's spawns).
       if (hitTarget && unanswered[*hitTarget] >= 4 && unhurt.insert(*hitTarget).second)
         Log("npc {}: no health change after 4 hits, trying another", *hitTarget);
+      // --hit-record: only NPCs of that record.
+      const auto hittable = [&](tandem::proto::NpcId npc) {
+        return options.hitRecord.empty() || hitRecordNpcs.contains(npc);
+      };
       if (!hitTarget || !liveNpcs.contains(*hitTarget) || unhurt.contains(*hitTarget)) {
         hitTarget.reset();
         for (auto it = liveNpcs.rbegin(); it != liveNpcs.rend() && !hitTarget; ++it)
-          if (!unhurt.contains(*it))
+          if (!unhurt.contains(*it) && hittable(*it))
             hitTarget = *it;
         if (!hitTarget) {
           unhurt.clear(); // all tried: start over
-          hitTarget = *liveNpcs.rbegin();
+          for (auto it = liveNpcs.rbegin(); it != liveNpcs.rend() && !hitTarget; ++it)
+            if (hittable(*it))
+              hitTarget = *it;
         }
-        unanswered[*hitTarget] = 0;
+        if (hitTarget)
+          unanswered[*hitTarget] = 0;
       }
-      ++unanswered[*hitTarget];
-      const auto strike = StrikeOf(options.strike, *hitTarget);
-      endpoint->SendCombat(strike);
-      Log("hit npc {} ({}): {:.0f} health, {:.0f} poise, flags {:#x}", *hitTarget, options.strike,
-          strike.damage, strike.poise, strike.flags);
-      // The first hit on each NPC also sets it on fire (a status effect our
-      // hit applied, for the host to put on the real NPC).
-      if (burnt.insert(*hitTarget).second) {
-        endpoint->SendNpcEffect(
-            {.npc = *hitTarget, .effects = {TweakDBID("BaseStatusEffect.Burning")}});
-        Log("set npc {} on fire", *hitTarget);
+      if (hitTarget) {
+        ++unanswered[*hitTarget];
+        const auto strike = StrikeOf(options.strike, *hitTarget, options.strikeAttack);
+        endpoint->SendCombat(strike);
+        Log("hit npc {} ({}): {:.0f} health, {:.0f} poise, flags {:#x}", *hitTarget, options.strike,
+            strike.damage, strike.poise, strike.flags);
+        // The first hit on each NPC also sets it on fire (a status effect our
+        // hit applied, for the host to put on the real NPC).
+        if (burnt.insert(*hitTarget).second) {
+          endpoint->SendNpcEffect(
+              {.npc = *hitTarget, .effects = {TweakDBID("BaseStatusEffect.Burning")}});
+          Log("set npc {} on fire", *hitTarget);
+        }
       }
     }
     // --grab-npcs: walk up to one NPC, grab it two seconds later (the other
@@ -7891,7 +8086,34 @@ int main(int argc, char **argv) {
           rules.enemyHealth, rules.levelGap);
     }
     // --throw: a grenade 10 m ahead of our V (+Y), exploding 2 s later.
-    if (options.throwSeconds && endpoint->IsJoined() && now >= nextThrow) {
+    // --throw-kind knife, axe: thrown straight, stuck 10 m ahead half a
+    // second later, picked up by its owner 5 s after (its copies go then);
+    // launcher: a round from the left arm, exploding 10 m ahead 0.4 s later.
+    const bool blade = options.throwKind == "knife" || options.throwKind == "axe";
+    const bool round = options.throwKind == "launcher";
+    if (options.throwSeconds && endpoint->IsJoined() && now >= nextThrow && (blade || round)) {
+      nextThrow = now + std::chrono::seconds(options.throwSeconds);
+      tandem::proto::Vec3 from = lastSent.value_or(tandem::proto::Vec3{});
+      from.z += 1.5f;
+      const tandem::proto::Throw thrown{.id = ++throwId,
+                                        .kind = blade ? tandem::proto::ThrowKind::Knife
+                                                      : tandem::proto::ThrowKind::Launcher,
+                                        .item = TweakDBID(options.throwItem),
+                                        .origin = from,
+                                        .velocity = {0.f, blade ? 20.f : 25.f, 0.f}};
+      if (endpoint->SendCombat(thrown)) {
+        Log("we throw {} {} ({})", blade ? options.throwKind : "launcher round", thrown.id,
+            options.throwItem);
+        Thrown flight{thrown.id,
+                      now + (blade ? 500ms : 400ms),
+                      {from.x, from.y + 10.f, from.z},
+                      {},
+                      {},
+                      blade ? tandem::proto::ThrowEndKind::Stuck
+                            : tandem::proto::ThrowEndKind::Exploded};
+        inFlight.push_back(flight);
+      }
+    } else if (options.throwSeconds && endpoint->IsJoined() && now >= nextThrow) {
       nextThrow = now + std::chrono::seconds(options.throwSeconds);
       tandem::proto::Vec3 from = lastSent.value_or(tandem::proto::Vec3{});
       from.z += 1.5f;
@@ -7923,9 +8145,20 @@ int main(int argc, char **argv) {
       }
     for (auto it = inFlight.begin(); it != inFlight.end();)
       if (now >= it->at) {
-        endpoint->SendCombat(tandem::proto::ThrowEnd{
-            .id = it->id, .how = tandem::proto::ThrowEndKind::Exploded, .position = it->where});
-        Log("our grenade {} explodes", it->id);
+        endpoint->SendCombat(
+            tandem::proto::ThrowEnd{.id = it->id, .how = it->end, .position = it->where});
+        if (it->end == tandem::proto::ThrowEndKind::Stuck) {
+          Log("our {} {} sticks", options.throwKind, it->id);
+          // Its owner picks it up 5 s later: the copies go.
+          it->end = tandem::proto::ThrowEndKind::Gone;
+          it->at = now + 5s;
+          ++it;
+          continue;
+        }
+        if (it->end == tandem::proto::ThrowEndKind::Gone)
+          Log("our {} {} picked up again", options.throwKind, it->id);
+        else
+          Log("our {} {} explodes", options.throwKind == "grenade" ? "grenade" : "round", it->id);
         it = inFlight.erase(it);
       } else
         ++it;
@@ -7979,6 +8212,25 @@ int main(int argc, char **argv) {
                                                         .attackType = 3, // Explosion
                                                         .direction = {0.f, 0.f, -1.f}}))
           Log("our grenade hit player {} for 20 physical", id);
+    }
+    // --strike-you: our V's melee strike (--strike's kind: an arm's) on every
+    // other V, for their game to run on its V (friendly fire on).
+    if (options.strikeYouSeconds && endpoint->IsJoined() && now >= nextStrikeYou) {
+      nextStrikeYou = now + std::chrono::seconds(options.strikeYouSeconds);
+      const auto strike = StrikeOf(options.strike, 0, options.strikeAttack);
+      for (const auto &[id, info] : endpoint->Players())
+        if (id != endpoint->You() &&
+            endpoint->SendCombat(tandem::proto::AreaHit{
+                .player = id,
+                .physical = strike.damage,
+                .attackType = strike.attackType,
+                .flags = (strike.flags & tandem::proto::kStrikeMelee) != 0
+                             ? tandem::proto::kHitMelee
+                             : std::uint8_t{0},
+                .direction = {0.f, 1.f, 0.f},
+                .attack = strike.attack,
+                .weapon = options.holdRecord.empty() ? 0 : TweakDBID(options.holdRecord)}))
+          Log("our {} strike hit player {} for {:.0f} physical", options.strike, id, strike.damage);
     }
     // --story: the scripted host's steps, once a guest is in the session.
     if (options.host && storyNext < story.size() && endpoint->Players().size() > 1) {
@@ -8151,17 +8403,32 @@ int main(int argc, char **argv) {
           shooter = npc;
           break;
         }
+      // --hit-you-kind explosion, pressure: an area attack of the NPC's (a
+      // grenade's blast, a pressure wave) with the game's own attack record,
+      // 30 physical; the guest's game runs its side (armour, the blast's
+      // share) on its V.
+      const bool area = options.hitYouKind != "shot";
+      const bool wave = options.hitYouKind == "pressure";
+      const float physical = area ? 30.f : 10.f;
+      const auto attackType =
+          static_cast<std::uint8_t>(area                  ? (wave ? 8 : 3)
+                                    : options.hitYouMelee ? 7
+                                                          : 10); // PressureWave, Explosion
       for (const auto &[id, info] : endpoint->Players())
         if (id != endpoint->You() &&
             endpoint->SendPlayerHit(
                 {.player = id,
                  .npc = shooter,
-                 .physical = 10.f,
-                 .attackType = static_cast<std::uint8_t>(options.hitYouMelee ? 7 : 10),
-                 .flags = options.hitYouMelee ? tandem::proto::kHitMelee : std::uint8_t{0},
-                 .direction = {0.f, 1.f, 0.f}}))
-          Log("npc {} hit player {} for 10 physical{}", shooter, id,
-              options.hitYouMelee ? " (melee)" : "");
+                 .physical = physical,
+                 .attackType = attackType,
+                 .flags = options.hitYouMelee && !area ? tandem::proto::kHitMelee : std::uint8_t{0},
+                 .direction = {0.f, area ? 0.f : 1.f, area ? -1.f : 0.f},
+                 .attack =
+                     area ? TweakDBID(wave ? "Attacks.PressureWave" : "Attacks.FragGrenade") : 0}))
+          Log("npc {} hit player {} for {:.0f} physical{}", shooter, id, physical,
+              area                  ? std::format(" ({})", options.hitYouKind)
+              : options.hitYouMelee ? std::string(" (melee)")
+                                    : std::string());
     }
     // --shoot-you: one of our (replayed) NPCs fires at each guest; the
     // guest's game fires the shot from its proxy and decides the hit.
