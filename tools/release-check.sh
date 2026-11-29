@@ -19,6 +19,7 @@
 #
 # One line per check, then a verdict; exits 1 on any failure. Only reads.
 set -euo pipefail
+export LC_ALL=C
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 zip=${1:-}
