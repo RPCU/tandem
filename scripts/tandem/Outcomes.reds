@@ -430,6 +430,16 @@ public class TandemOutcomes {
     return weapon;
   }
 
+  // "Items.X (Cyb_MantisBlades)", or "no weapon".
+  public static func WeaponText(weapon: wref<WeaponObject>) -> String {
+    if !IsDefined(weapon) {
+      return "no weapon";
+    }
+    let record = weapon.GetWeaponRecord();
+    let kind = IsDefined(record) && IsDefined(record.ItemType()) ? ToString(record.ItemType().Type()) : "?";
+    return s"\(TDBID.ToStringDEBUG(ItemID.GetTDBID(weapon.GetItemID()))) (\(kind))";
+  }
+
   // The guest's hit as one of its puppet's on our NPC: its attack, weapon
   // (the puppet holds the guest's, in the hand that made it), type, flags,
   // the hit shape it landed on, and its damage (for how strongly the NPC
@@ -523,7 +533,9 @@ public class TandemOutcomes {
       return;
     }
     let loss = this.ApplyPools(body, this.m_strikes[i], hitEvent.attackData.GetInstigator());
-    TandemNative.LogDebug(s"outcomes: npc \(this.m_strikes[i].npc) took player \(this.m_strikes[i].player)'s strike (\(TDBID.ToStringDEBUG(this.m_strikes[i].attack))): \(FloatToStringPrec(loss, 1)) health");
+    // The weapon its puppet struck with, here: an arm's cyberware (mantis
+    // blades, gorilla arms, monowire) is held as one (combat-coverage.md).
+    TandemNative.LogDebug(s"outcomes: npc \(this.m_strikes[i].npc) took player \(this.m_strikes[i].player)'s strike (\(TDBID.ToStringDEBUG(this.m_strikes[i].attack))): \(FloatToStringPrec(loss, 1)) health, with \(TandemOutcomes.WeaponText(hitEvent.attackData.GetWeapon()))");
     hitEvent.attackData.AddFlag(hitFlag.SuccessfulAttack, n"tandem_strike");
     if loss > 0.0 {
       let received = new gameDamageReceivedEvent();
@@ -1151,6 +1163,22 @@ protected final func ProcessWoundsAndDismemberment() {
     return;
   }
   wrappedMethod();
+}
+
+// The NPC's owner: another V's strike (its puppet the instigator) reacts on
+// the zone it landed on, as on that V's game. Vanilla moves a melee hit on
+// the chest or abdomen to the head for any attacker but the local player
+// (NPC fights: HitReactionComponent.ProcessHitReactionZone), so a guest's
+// blade, fist or arm cyberware on the torso played a head reaction here.
+// job thread safe: reads the hit's instigator and our system's puppet list.
+@wrapMethod(HitReactionComponent)
+protected final func ProcessHitReactionZone(bodyPart: EHitReactionZone) -> EHitReactionZone {
+  let instigator = IsDefined(this.m_attackData) ? this.m_attackData.GetInstigator() : null;
+  let owner = this.GetOwner();
+  if IsDefined(instigator) && IsDefined(owner) && TandemCombat.PuppetPlayer(owner.GetGame(), instigator) != 0u {
+    return bodyPart;
+  }
+  return wrappedMethod(bodyPart);
 }
 
 @wrapMethod(DismembermentComponent)

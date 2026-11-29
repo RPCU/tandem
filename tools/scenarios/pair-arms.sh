@@ -1,0 +1,81 @@
+# Two games, arm cyberware: the partner's mantis blades, gorilla arms and monowire on its puppet (held, holstered and drawn, a screenshot pair each), its real swings and charged attacks on our NPCs landing with that arm, a takedown with the arms out; then a MaxTac mantis-blade trooper of ours against the partner: its hits reach the partner's V timed to the proxy's swing, blocked with the partner's own blades
+# shellcheck shell=bash disable=SC2317,SC2154
+# needs two games
+# combat-coverage.md, "Arm cyberware" (its U cells). To look at, in
+# $out: pair-arms-ARM-holstered and -drawn (our view of the partner's
+# puppet beside its own view): the arm's look on the puppet, holstered (the
+# arms' appearance) and drawn (the weapon item), against the partner's own
+# V. The status effects of the hits (bleeding, a gorilla's elemental mod)
+# are counted, not asserted: their chance is the arm's and the perks'.
+allow_fallback "hit shown by twitch"
+ensure host
+partner_join
+pat "$(spot test-field | awk '{ print $1 + 4, $2, $3, $4 }')"
+pause 3
+arm_pair() {
+  local name=$1 record=$2 type=$3
+  mark
+  pmark
+  pcmd test arms "$record"
+  expect_partner "test arms: $record \($type\) installed and drawn" 10
+  pause 4
+  pcmd test arms report
+  expect_partner "test arms: installed $record, held $record \($type\)" 10
+  # (d) Our copy of its puppet holds the same arm.
+  query held held puppet
+  expect_value "$held" '~' "^$record "
+  shotpair "pair-arms-$name-drawn"
+  pcmd test arms holster
+  pause 3
+  query holstered held puppet
+  expect_value "$holstered" '~' '^none '
+  shotpair "pair-arms-$name-holstered"
+  pcmd test arms "$record"
+  pause 4
+  # (a) Its swings on our ganger: each a strike from its puppet, with the arm.
+  cmd npc spawn 1
+  pause 3
+  pgame pilot run tools/pilot/routines/arms.pilot >"$out/pilot-partner-$name.log" 2>&1 || note "partner pilot ($name): $(tail -2 "$out/pilot-partner-$name.log" | tr '\n' ' ')"
+  expect "outcomes: npc [0-9]+ took player [0-9]+'s strike \([A-Za-z_]+\.[A-Za-z_0-9]+\): [0-9.]+ health, with $record \($type\)" 10
+  expect_partner 'outcomes: strike on proxy [0-9]+: [0-9.]+ health, [0-9.]+ poise, flags [0-9]+, zone [0-9]+, part -?[0-9]+, attack [A-Za-z_]+\.[A-Za-z_0-9]+' 5
+  expect 'npcs: [0-9]+ died \(killer: player ([2-9]|[1-9][0-9]+)\)' 30
+  note "$name: $(psince | grep -cE 'combat: status effect [A-Za-z_.]+ on proxy [0-9]+ sent to its owner') status effect(s) sent, $(since | grep -cE "a guest's one-punch slow motion kept off our V") one-punch slow motion(s) kept off our V"
+}
+mkdir -p "$out"
+arm_pair mantis Items.MantisBlades Cyb_MantisBlades
+arm_pair gorilla Items.StrongArms Cyb_StrongArms
+arm_pair monowire Items.NanoWires Cyb_NanoWires
+# (e) A takedown with the arms out: asked of us, accepted, our NPC down.
+pcmd test arms Items.MantisBlades
+cmd npc spawn 1
+pause 4
+mark
+pmark
+pcmd takedown grab
+expect_partner 'takedowns: host (accepted|refused) our grab on [0-9]+' 10
+pcmd takedown kill
+expect_partner 'takedowns: host accepted our takedown on [0-9]+' 10
+# (c) A MaxTac trooper's mantis blades against the partner: its hit is ours
+# to compute, the partner's game runs it on its V when its proxy's swing
+# lands there, and the partner's blades block it.
+cmd npc hostile clear
+pcmd revive fresh
+pcmd test stamina full
+pcmd god heal
+pcmd test arms Items.MantisBlades
+pause 3
+mark
+pmark
+cmd npc threats spawn puppets side Character.maxtac_av_mantis_wa
+expect "npc hostile: combat target player [0-9]+'s puppet" 30
+expect_partner "npcs: hit by npc [0-9]+: [0-9.]+ physical, .*, type (7|12), attack [A-Za-z_]+\.[A-Za-z_0-9]+" 45
+expect_partner "npcs: npc [0-9]+'s melee hit on our V held [0-9.]+ ms" 5
+pshot pair-arms-maxtac-partner
+pgame pilot run tools/pilot/routines/block-hold.pilot >"$out/pilot-partner-block.log" 2>&1 || note "partner pilot (block): $(tail -2 "$out/pilot-partner-block.log" | tr '\n' ' ')"
+expect "outcomes: player [0-9]+ (blocked|parried) [0-9]+'s attack: it gets the recoil" 10
+cmd npc hostile clear
+pcmd revive fresh
+pcmd god heal
+pcmd test arms holster
+reject 'watchdog: game thread silent'
+reject_partner 'watchdog: game thread silent'

@@ -74,6 +74,8 @@ type Sim struct {
 	NoAuto   bool
 	airUntil time.Time
 	weapon   bool
+	swung    bool // RT held since a melee swing
+	melee    bool // arm cyberware drawn (sim arms): a weapon in hand, swung
 	fireTo   time.Time
 	shotAt   time.Time
 	dilated  time.Time
@@ -399,6 +401,19 @@ func (s *Sim) Trigger(t pad.Trigger, value float64) error {
 	if t == pad.RT && !s.inCar && s.reads() && value > 0.5 && s.weapon {
 		s.fireTo = s.now.Add(200 * time.Millisecond)
 	}
+	// A melee swing (fists, a blade, arm cyberware): a hit on the target
+	// within reach and in view, once per press.
+	if t == pad.RT && !s.inCar && s.reads() && value > 0.5 && !s.weapon && !s.swung {
+		s.swung = true
+		hit := s.target != nil && !s.target.Dead && dist(s.Pos, s.target.Pos) < 2.2 && s.offAxis(aimPoint(s.target)) < 0.3
+		if hit {
+			s.hurt(s.target, 25)
+		}
+		s.logf("melee: our V swung (hit %v)", hit)
+	}
+	if t == pad.RT && value <= 0.5 {
+		s.swung = false
+	}
 	return nil
 }
 
@@ -467,7 +482,7 @@ func (s *Sim) State() (state.State, bool) {
 		"crouch": b01(s.crouch), "sprint": b01(s.sprint), "air": b01(s.airUntil.After(s.now)), "swim": "0",
 		"combat": b01(hostile > 0), "ads": b01(s.triggers[pad.LT] > 0.5 && !s.inCar), "tier": "0",
 		"takedown": strconv.Itoa(s.takedown), "carry": "0", "dead": "0", "down": b01(s.down),
-		"weapon": b01(s.weapon), "firing": b01(s.fireTo.After(s.now)), "dilated": b01(s.dilated.After(s.now)),
+		"weapon": b01(s.weapon || s.melee), "firing": b01(s.fireTo.After(s.now)), "dilated": b01(s.dilated.After(s.now)),
 		"menu": "0", "call": strconv.Itoa(s.call), "choices": strconv.Itoa(s.choices), "sel": strconv.Itoa(s.sel),
 		"prompt": b01(s.door != nil && dist(s.Pos, *s.door) < 3), "auto": b01(s.auto), "autoavail": b01(s.inCar),
 		"savelock": b01(s.saveLock), "session": b01(s.session), "role": role, "car": car,
@@ -534,7 +549,7 @@ func (s *Sim) Command(text string) error {
 		s.logf("teleport: (%.1f, %.1f, %.1f) yaw %.0f", s.Pos[0], s.Pos[1], s.Pos[2], s.Yaw*180/math.Pi)
 	case "test":
 		s.Pos, s.Yaw, s.Pitch, s.Health = Field, 0, 0, 100
-		s.inCar, s.carThere, s.auto, s.down, s.weapon = false, false, false, false, false
+		s.inCar, s.carThere, s.auto, s.down, s.weapon, s.melee = false, false, false, false, false, false
 		s.NPCs, s.target = nil, nil
 		s.pilot = false
 		s.logf("test reset: ready (on foot, at the test field)")
@@ -574,6 +589,7 @@ func (s *Sim) Command(text string) error {
 //	sim car DX DY [seated]                 V's car, parked there (V at its wheel)
 //	sim call | sim choices N | sim session (another V is in the session)
 //	sim wall X0 Y0 X1 Y1                   a low wall, relative to V
+//	sim arms                               arm cyberware drawn (melee, weapon=1)
 func (s *Sim) Setup(text string) error {
 	words := strings.Fields(text)
 	num := func(i int) float64 {
@@ -612,6 +628,8 @@ func (s *Sim) Setup(text string) error {
 		s.session = true
 	case "wall":
 		s.Wall = &[4]float64{s.Pos[0] + num(1), s.Pos[1] + num(2), s.Pos[0] + num(3), s.Pos[1] + num(4)}
+	case "arms":
+		s.melee = true
 	default:
 		return fmt.Errorf("sim: unknown fixture %q", words[0])
 	}
@@ -735,9 +753,9 @@ func (s *Sim) act(action string, args []string) string {
 	case "equip":
 		switch arg(0) {
 		case "weapon", "slot1", "slot2", "slot3", "slot4":
-			s.weapon = true
+			s.weapon, s.melee = true, false
 		case "fists", "holster":
-			s.weapon = false
+			s.weapon, s.melee = false, false
 		default:
 			return "fail:equip_weapon|slot1..slot4|fists|holster"
 		}

@@ -1,0 +1,51 @@
+# Arm cyberware against the nearest enemy, with the arms our V has drawn
+# (the scenario installs and draws them first: tools/game.sh cmd "test arms
+# Items.MantisBlades"): light swings, then a charged one (the trigger held:
+# the mantis leap's or gorilla arms' strong attack), until it is down.
+# As a guest: a proxy of the host's NPCs; as host or alone: a ganger spawned.
+limit 120
+needs veh == 0
+sim npc hostile 0 3
+sim arms
+cmd god on
+if role == guest
+  act target proxy
+else
+  if hostile == 0
+    cmd npc hostile
+  end
+  until hostile > 0 timeout 20
+  act target hostile
+end
+check tid != 0
+# The arms are a weapon in the right hand (a melee one).
+until weapon == 1 timeout 8
+walk target within 1.8 timeout 20
+repeat 3
+  if tdead == 0
+    optional act look target 1
+    face target tolerance 8 timeout 4
+    trigger rt 1 0.15
+    wait 0.6
+  end
+end
+# Charged: the trigger held, then let go.
+repeat 3
+  if tdead == 0
+    walk target within 1.8 timeout 10
+    optional act look target 1
+    face target tolerance 8 timeout 4
+    trigger rt 1 1.4
+    wait 1
+  end
+end
+repeat 6
+  if tdead == 0
+    walk target within 1.8 timeout 10
+    face target tolerance 8 timeout 4
+    trigger rt 1 0.15
+    wait 0.6
+  end
+end
+until tdead == 1 timeout 5
+cmd god off

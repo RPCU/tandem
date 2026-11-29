@@ -762,7 +762,10 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "  --strike KIND      --hit-npcs: what each hit carries: plain (35 health), nonlethal\n"
          "                     (a blunt hit: knocks out), cap (leave 1 HP), poise (10 health,\n"
          "                     40 poise), head (a headshot), blade (a katana on the left arm),\n"
-         "                     offhand (the left hand's weapon's: --hold-left)\n"
+         "                     offhand (the left hand's weapon's: --hold-left); an arm's\n"
+         "                     cyberware held and struck with: mantis (a charged slash on the\n"
+         "                     left arm), gorilla (the one-punch, its mark on the body once\n"
+         "                     it dies), monowire (a whip)\n"
          "  --hit-you N        host: an NPC (a replayed one if any) hits each guest's V for\n"
          "                     10 physical every N seconds\n"
          "  --hit-you-melee X  --hit-you: on, the hits are melee (blockable; the guest\n"
@@ -1715,8 +1718,8 @@ Options Parse(int argc, char **argv) {
     else if (flag == "--shot-weapon")
       options.shotWeapon = std::string(value);
     else if (flag == "--strike") {
-      constexpr std::string_view kinds[] = {"plain", "nonlethal", "cap",    "poise",
-                                            "head",  "blade",     "offhand"};
+      constexpr std::string_view kinds[] = {"plain", "nonlethal", "cap",    "poise",   "head",
+                                            "blade", "offhand",   "mantis", "gorilla", "monowire"};
       if (std::ranges::find(kinds, value) == std::end(kinds))
         Usage(std::format("unknown strike {}", value));
       options.strike = std::string(value);
@@ -4054,8 +4057,32 @@ tandem::proto::NpcStrike StrikeOf(std::string_view kind, tandem::proto::NpcId np
   } else if (kind == "offhand") {
     // A dual wielding V's left hand's shot: a plain hit, its hand said.
     strike.flags = proto::kStrikeLeftHand;
+  } else if (kind == "mantis" || kind == "gorilla" || kind == "monowire") {
+    // An arm's cyberware, as the game strikes with it: a melee weapon in
+    // the right hand (ArmsRecord), its charged attack a strong melee one.
+    strike.flags = proto::kStrikeMelee;
+    strike.attackType = kind == "monowire" ? 7 : 12; // Melee : StrongMelee
+    if (kind == "mantis") {
+      strike.zone = 2; // ArmLeft: the host's NPC loses it to a blade's kill
+      strike.part = 0; // LEFT_ARM
+      strike.attack = TweakDBID("MantisBladesAttacks.GrandFinaleAttackTargetDamage");
+    } else if (kind == "gorilla")
+      strike.attack = TweakDBID("StrongArmsAttacks.OnePunchAttackTargetDamage");
   }
   return strike;
+}
+
+// --strike mantis|gorilla|monowire: the arm our puppet holds (the player's
+// arm cyberware records: Items.MantisBlades, Items.StrongArms,
+// Items.NanoWires), empty for any other strike.
+std::string_view ArmsRecord(std::string_view kind) {
+  if (kind == "mantis")
+    return "Items.MantisBlades";
+  if (kind == "gorilla")
+    return "Items.StrongArms";
+  if (kind == "monowire")
+    return "Items.NanoWires";
+  return {};
 }
 
 // "primary ff0000, secondary 00ff00, lights hue 120", "stock".
@@ -4096,8 +4123,9 @@ std::string DescribeCombat(const tandem::proto::Message &message) {
                              car->position.x, car->position.y, car->position.z);
   if (const auto *s = std::get_if<proto::NpcStrike>(&message))
     return std::format("npc {} struck by player {}: {:.0f} health, {:.0f} poise, flags {:#x}, "
-                       "zone {}, part {}",
-                       s->npc, s->player, s->damage, s->poise, s->flags, s->zone, s->part);
+                       "zone {}, part {}, type {}, attack {:#x}",
+                       s->npc, s->player, s->damage, s->poise, s->flags, s->zone, s->part,
+                       s->attackType, s->attack);
   if (const auto *w = std::get_if<proto::NpcWound>(&message))
     return std::format("npc {} loses part {} (wound {}, player {}'s hit)", w->npc, w->part,
                        w->wound, w->player);
@@ -4610,6 +4638,12 @@ int main(int argc, char **argv) {
   if (options.strike == "blade") {
     endpoint->SetLocalHeld({.right = TweakDBID("Items.Preset_Katana_Default")});
     Log("holding Items.Preset_Katana_Default");
+  }
+  // --strike mantis|gorilla|monowire: the arm in the puppet's hand, so the
+  // host's NPC is struck with it (its hit reaction, its wound).
+  if (const auto arm = ArmsRecord(options.strike); !arm.empty()) {
+    endpoint->SetLocalHeld({.right = TweakDBID(arm)});
+    Log("holding {}", arm);
   }
   if (options.host)
     Log("hosting on UDP {} as {}{}", options.port, options.name,
@@ -5443,7 +5477,7 @@ int main(int argc, char **argv) {
               // blade): the host's empty hands, heard at the join, replaced it.
               if ((options.mode == Mode::Mirror || options.mode == Mode::Front) &&
                   options.holdRecord.empty() && options.holdLeftRecord.empty() &&
-                  options.strike != "blade")
+                  options.strike != "blade" && ArmsRecord(options.strike).empty())
                 endpoint->SetLocalHeld(e.held);
             } else if constexpr (std::is_same_v<E, tandem::events::HostNpcSpawn>) {
               liveNpcs.insert(e.spawn.npc);
@@ -5483,6 +5517,15 @@ int main(int argc, char **argv) {
               if (e.gone.reason == tandem::proto::kGoneDead) {
                 Log("npc {} died", e.gone.npc);
                 bodies.insert(e.gone.npc);
+                // --strike gorilla: the Relic's one-punch mark lands on the
+                // body our punch killed (its ragdoll on the host; the slow
+                // motion is ours, never the host's V's).
+                if (options.strike == "gorilla" && hitTarget == e.gone.npc) {
+                  endpoint->SendNpcEffect(
+                      {.npc = e.gone.npc,
+                       .effects = {TweakDBID("BaseStatusEffect.GorillaArmsOnePunchNPCMark")}});
+                  Log("npc {}: the one-punch mark on its body (--strike gorilla)", e.gone.npc);
+                }
               } else {
                 bodies.erase(e.gone.npc);
                 if (e.gone.reason == tandem::proto::kGoneKnockedOut)
