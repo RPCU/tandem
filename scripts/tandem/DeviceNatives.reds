@@ -1,0 +1,46 @@
+// A device's quickhack, on every copy (docs/architecture/devices.md),
+// asked of the plugin (plugin/src/device_natives.cpp, tandem/devices.hpp,
+// its doctests). Keep the two in sync: tools/check-natives.py checks them.
+// Kinds: 0 distraction, 1 a screen's glitch, 2 overload, 3 activate, 4 a
+// radio's blast, 5 its noise (proto::DeviceHackKind).
+
+// One hack: ours (player 0, left its length) or another player's (left:
+// what is left of it now; 0, at once).
+public native struct TandemDeviceHack {
+  native let player: Uint32;
+  native let entity: EntityID;
+  native let cls: CName;
+  native let kind: Int32;
+  native let action: TweakDBID;
+  native let program: TweakDBID;
+  native let seconds: Float;
+  native let left: Float;
+}
+
+public native class TandemDeviceNative extends IScriptable {
+  // Any thread (the Notify wrap): our V's quickhack on a device, as its
+  // state just started it. Only queued.
+  public static native func QueueOurHack(entity: EntityID, cls: CName, kind: Int32, action: TweakDBID, program: TweakDBID, seconds: Float) -> Void
+  // What our V hacked since the last call.
+  public static native func TakeOurHacks() -> array<TandemDeviceHack>
+  // Our V's hack, to the session.
+  public static native func SendHack(entity: EntityID, cls: CName, kind: Int32, action: TweakDBID, program: TweakDBID, seconds: Float) -> Void
+  // The other players' hacks heard since the last call, with what is left.
+  public static native func TakeHacks() -> array<TandemDeviceHack>
+  // Whether our copy plays one: 0 play, 1 not in our world, 2 playing one
+  // still (playingLeft: seconds left of it).
+  public static native func ReplayOf(loaded: Bool, playingLeft: Float) -> Int32
+  // The flags our look takes our copy to have: glitching still for a
+  // moment after the hack it played ended (endedAgo seconds ago, < 0: none),
+  // while the session's word (known, wanted) glitches or says nothing.
+  public static native func SeenFlags(flags: Int32, known: Bool, wanted: Int32, endedAgo: Float) -> Int32
+  // Whether our game tells the session of an action its state just started
+  // (kind: HackKindOf, -1 none; byOurV: its executor is our V).
+  public static native func TellsHack(kind: Int32, started: Bool, byOurV: Bool) -> Bool
+  // Another player's hack marked "Hacked by NAME": while a hack of theirs
+  // our copy plays holds (playing) or it glitches, on any device; a turn or
+  // a shutdown on an enemy's.
+  public static native func Marked(status: Int32, flags: Int32, enemy: Bool, playing: Bool) -> Bool
+  // How long a hack of theirs is marked at least (one at once: a trap).
+  public static native func HackMarkLeast() -> Float
+}

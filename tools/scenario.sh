@@ -907,6 +907,38 @@ pquery() {
   done
   fail "no answer to the partner's 'test query $_asked' within 10 s"
 }
+# npcs_near VAR ours|partner "X Y Z" R: the shared NPCs (ours and proxies,
+# alive, as `npc list` has them) within R m of a place on that game, as
+# "COUNT MEAN" (their number and mean distance in m; "0 0": none). A
+# distraction pulls them over (devices.md): the mean goes down on both.
+npcs_near() {
+  local _var=$1 _who=$2 _at=$3 _r=$4 _lines _from _start=$SECONDS
+  if [ "$_who" = partner ]; then
+    _from=$(psince | grep -c 'npc list: our V at' || true)
+    pcmd npc list
+  else
+    _from=$(since | grep -c 'npc list: our V at' || true)
+    cmd npc list
+  fi
+  while ((SECONDS - _start < 10)); do
+    sleep 1
+    if [ "$_who" = partner ]; then _lines=$(psince); else _lines=$(since); fi
+    if [ "$(grep -c 'npc list: our V at' <<<"$_lines")" -gt "$_from" ]; then
+      printf -v "$_var" '%s' "$(awk -v at="$_at" -v r="$_r" -v from="$_from" '
+        BEGIN { split(at, d, " ") }
+        /npc list: our V at/ { seen++ }
+        seen > from && / (ours|proxy) .* at .* alive/ {
+          for (i = 1; i <= NF; i++) if ($i == "at") { x = $(i + 1); y = $(i + 2); z = $(i + 3) }
+          dx = x - d[1]; dy = y - d[2]; dz = z - d[3]; far = sqrt(dx * dx + dy * dy + dz * dz)
+          if (far <= r) { n++; sum += far }
+        }
+        END { if (n) printf "%d %.2f", n, sum / n; else printf "0 0" }' <<<"$_lines")"
+      echo "  npcs within $_r m of ($_at) on $_who: ${!_var}"
+      return 0
+    fi
+  done
+  fail "no 'npc list' from $_who within 10 s"
+}
 # The partner's V at a spot (as `at`: within 4 m, then the world streams in).
 pat() {
   local where x y z start=$SECONDS line

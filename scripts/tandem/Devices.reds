@@ -40,11 +40,14 @@
 // device tell [KIND] (the session hears what it is, as if our V just made
 // it so: tandem-peer --device-answer then knows it) |
 // device open|close|lock|unlock|on|off|break|mend|explode|distract|friendly|
-// hostile [KIND] | device floor N|other | device station N
+// hostile [KIND] | device floor N|other | device station N |
+// device hack distract|glitch|overload|activate|blast|noise [KIND|ENTITY] |
+// device crowd N KIND|ENTITY [M [RECORD]]
 // KIND: door autodoor (opens itself) lift camera turret sentry (not the
 // police's) barrel (whole) mine (a placed trap, whole) ap radio vending
-// billboard any, or a device's entity (hex, as near names it: the partner
-// goes to our door, locked or not in its world). near and
+// billboard tv speaker jukebox arcade light fusebox generator activated
+// any, or a device's entity (hex, as near names it: the partner goes to our
+// door, locked or not in its world). near and
 // goto look 200 m around our V (goto puts it beside the device, or M m from
 // it on our side), the rest 40 m.
 
@@ -96,6 +99,12 @@ public class TandemDevice {
   // A camera or turret we made friendly to every V here (KeepFriendly):
   // undone when the session's word clears it.
   public let befriended: Bool;
+  // The quickhack our copy plays (ours, or another player's replayed:
+  // PlayHack), whose, and when it ends (engine time; 0: none).
+  public let hackBy: Uint32;
+  public let hackUntil: Float;
+  // Another player's hack our copy plays is marked until then.
+  public let markUntil: Float;
 }
 
 public class TandemDevices extends ScriptableSystem {
@@ -337,6 +346,14 @@ public class TandemDevices extends ScriptableSystem {
     for event in touched {
       this.Touched(event.entity, event.cls);
     }
+    // Out of a session, the hacks queued are nobody's to hear.
+    if this.m_you == 0u {
+      let ours = TandemDeviceNative.TakeOurHacks();
+      let theirs = TandemDeviceNative.TakeHacks();
+      if ArraySize(ours) + ArraySize(theirs) > 0 {
+        TandemNative.LogDebug(s"devices: \(ArraySize(ours) + ArraySize(theirs)) hack(s) out of a session, dropped");
+      }
+    }
   }
 
   // A device came into our world (Device.OnGameAttached), session or not.
@@ -512,6 +529,9 @@ public class TandemDevices extends ScriptableSystem {
     device.nextTry = 0.0;
     device.hackedBy = 0u;
     device.befriended = false;
+    device.hackBy = 0u;
+    device.hackUntil = 0.0;
+    device.markUntil = 0.0;
     this.Unmark(device);
   }
 
@@ -570,6 +590,7 @@ public class TandemDevices extends ScriptableSystem {
       TandemNative.Log(s"devices: following \(ArraySize(this.m_devices)) around us (\(role))");
     }
     this.HandleEvents(now);
+    this.Hacks(now);
     // What an action just touched, then a share of the ones around us.
     if this.m_dirty {
       this.m_dirty = false;
@@ -675,10 +696,15 @@ public class TandemDevices extends ScriptableSystem {
     }
     this.KeepFriendly(device, ps, false);
     let status = TandemDevices.StatusOf(ps);
-    let flags = TandemDevices.FlagsOf(ps);
+    let flags = this.SeenFlagsOf(device, ps, now);
     let value = TandemDevices.ValueOf(ps);
     if !device.seen {
       device.seen = true;
+      // Streamed in glitching: its entity shows nothing of it (no resolve
+      // does): the look the game gives a glitch, again.
+      if device.attached && TandemDevices.Has(TandemDevices.FlagsOf(ps), TandemDevices.BitGlitching()) && this.Quest(ps, n"QuestStartGlitch") {
+        this.LogSome(s"devices: \(TandemDevices.Name(device)) came into our world glitching: its look again");
+      }
       device.status = status;
       device.flags = flags;
       device.value = value;
@@ -711,6 +737,7 @@ public class TandemDevices extends ScriptableSystem {
         // What is it in the session? (Answered only when it differs.)
         TandemNative.AskDevice(device.entity, device.cls, status, flags, value);
       } else if !this.IsWanted(device, status, flags, value) {
+        this.LogSome(s"devices: \(TandemDevices.Name(device)) came into our world as the session's: \(TandemDevices.Describe(device.wantStatus, device.wantFlags, device.wantValue))");
         this.Follow(device, ps, now, true);
       }
       return;
@@ -751,8 +778,13 @@ public class TandemDevices extends ScriptableSystem {
       if now < device.settleUntil {
         return;
       }
-      device.hackedBy = this.m_you;
-      TandemNative.ReportDevice(device.entity, device.cls, status, flags, value, this.m_you);
+      // What another player's hack our copy plays does is that player's.
+      let by = this.ReplayBy(device, now);
+      if by == 0u {
+        by = this.m_you;
+      }
+      device.hackedBy = by;
+      TandemNative.ReportDevice(device.entity, device.cls, status, flags, value, by);
       this.LogSome(s"devices: \(TandemDevices.Name(device)) is now \(TandemDevices.Describe(status, flags, value))");
       return;
     }
@@ -770,6 +802,12 @@ public class TandemDevices extends ScriptableSystem {
       return;
     }
     device.kept = true;
+    // What another player's hack our copy plays does to it (its glitch, a
+    // trap's switch, a fuse box gone): that hack's, which the host's copy
+    // plays too. Not ours to ask of the host.
+    if this.ReplayBy(device, now) != 0u {
+      return;
+    }
     // A quest interaction's: the host's game does it on its own copy, or
     // says it is ours (Release, below).
     if now < device.heldUntil {
@@ -806,8 +844,222 @@ public class TandemDevices extends ScriptableSystem {
   // session ends).
   private func Follow(device: ref<TandemDevice>, ps: ref<ScriptableDeviceComponentPS>, now: Float, quiet: Bool) -> Void {
     device.kept = true;
-    this.Apply(device, ps, device.wantStatus, device.wantFlags, device.wantValue, quiet, 0u);
+    // A glitch our copy's hack held to its end is not started again.
+    let want = device.wantFlags;
+    if this.SeenFlagsOf(device, ps, now) != TandemDevices.FlagsOf(ps) {
+      want = TandemDevices.Without(want, TandemDevices.BitGlitching());
+    }
+    this.Apply(device, ps, device.wantStatus, want, device.wantValue, quiet, 0u);
     device.settleUntil = now + 1.0;
+  }
+
+  // ---- a device's quickhack, on every copy (devices.md) ----
+
+  // Our copy's state bits as our look takes them (guest): glitching still,
+  // after the hack it played ended on its own timer, while the session's
+  // word does (core devices::SeenFlags).
+  private func SeenFlagsOf(device: ref<TandemDevice>, ps: ref<ScriptableDeviceComponentPS>, now: Float) -> Int32 {
+    let flags = TandemDevices.FlagsOf(ps);
+    if this.m_host || device.hackUntil <= 0.0 || now < device.hackUntil {
+      return flags;
+    }
+    return TandemDeviceNative.SeenFlags(flags, device.known, device.wantFlags, now - device.hackUntil);
+  }
+
+  // The other player whose hack our copy plays, for a moment after its end
+  // too (what it does to the device is theirs); 0: none.
+  private func ReplayBy(device: ref<TandemDevice>, now: Float) -> Uint32 {
+    if device.hackBy == 0u || device.hackBy == this.m_you || now > device.hackUntil + 2.0 {
+      return 0u;
+    }
+    return device.hackBy;
+  }
+
+  // script logic: the words of a log line
+  private static func HackName(kind: Int32) -> String {
+    switch kind {
+      case 0:
+        return "distraction";
+      case 1:
+        return "screen glitch";
+      case 2:
+        return "overload";
+      case 3:
+        return "activation";
+      case 4:
+        return "blast";
+      case 5:
+        return "noise";
+      default:
+        return s"hack \(kind)";
+    }
+  }
+
+  // A quickhack's kind (DeviceNatives.reds), by the game's action it is;
+  // -1: none we play on the others' copies (what the rest make of a device
+  // is its state's). From any thread: it only reads.
+  public static func HackKindOf(action: ref<ScriptableDeviceAction>) -> Int32 {
+    if IsDefined(action as QuickHackDistraction) {
+      return 0;
+    }
+    if IsDefined(action as GlitchScreen) {
+      return 1;
+    }
+    if IsDefined(action as OverloadDevice) {
+      return 2;
+    }
+    if IsDefined(action as ActivateDevice) {
+      return 3;
+    }
+    if IsDefined(action as QuickHackAoeDamage) {
+      return 4;
+    }
+    if IsDefined(action as QuickHackHighPitchNoise) {
+      return 5;
+    }
+    return -1;
+  }
+
+  // A device's state just started an action (its Notify), from any thread:
+  // our V's quickhack of a kind we play (its executor our V: a replay's is
+  // a puppet, a quest's nobody), queued for the tick (Hacks).
+  public static func QueueHack(ps: ref<ScriptableDeviceComponentPS>, action: ref<ScriptableDeviceAction>) -> Void {
+    if !IsDefined(action) || !TandemNative.IsStarted() || !TandemDevices.Follows(ps) {
+      return;
+    }
+    let kind = TandemDevices.HackKindOf(action);
+    let executor = action.GetExecutor();
+    if !TandemDeviceNative.TellsHack(kind, action.IsStarted(), IsDefined(executor) && executor.IsPlayer()) {
+      return;
+    }
+    let program = kind == 1 ? action.GetAttachedProgramTweakDBID() : TDBID.None();
+    TandemDeviceNative.QueueOurHack(PersistentID.ExtractEntityID(ps.GetID()), ps.GetClassName(), kind, action.GetObjectActionID(), program, action.GetDurationValue());
+  }
+
+  // Every tick of a session: our V's hacks (the game played them here) to
+  // the session; the other players', played on our copy.
+  private func Hacks(now: Float) -> Void {
+    let ours = TandemDeviceNative.TakeOurHacks();
+    for hack in ours {
+      let device = this.Track(hack.entity, hack.cls);
+      // An overload's or an activation's end is the same action again, at
+      // no length (OnDelayedActionEvent): the end of ours, not another.
+      let ending = hack.seconds <= 0.0 && device.hackBy == this.m_you && device.hackUntil > 0.0 && now < device.hackUntil + 1.0;
+      if !ending {
+        device.hackBy = this.m_you;
+        device.hackUntil = now + hack.seconds;
+        device.hackedBy = this.m_you;
+        TandemDeviceNative.SendHack(hack.entity, hack.cls, hack.kind, hack.action, hack.program, hack.seconds);
+        this.LogSome(s"devices: \(TandemDevices.Name(device)) hacked by our V (\(TandemDevices.HackName(hack.kind)), \(hack.seconds) s): told");
+      }
+    }
+    let theirs = TandemDeviceNative.TakeHacks();
+    for hack in theirs {
+      this.PlayHack(hack, now);
+    }
+  }
+
+  // Another player's hack, on our copy: the game's own action, from the
+  // hacker's puppet, for what is left of it (its look, its sound, its end
+  // with the hacker's; its stimulus for the NPCs our game runs). Its cost,
+  // XP and heat were the hacker's game's: an action executed on a state
+  // pays and gives nothing. Not in our world: its state follows the
+  // session's word. A copy playing a hack still plays no other.
+  private func PlayHack(hack: TandemDeviceHack, now: Float) -> Void {
+    let game = this.GetGameInstance();
+    let device = this.Track(hack.entity, hack.cls);
+    let body = GameInstance.FindEntityByID(game, hack.entity) as Device;
+    let ps = this.StateOf(device);
+    let playing = device.hackUntil > now ? device.hackUntil - now : 0.0;
+    let verdict = TandemDeviceNative.ReplayOf(IsDefined(body) && IsDefined(ps), playing);
+    let what = s"player \(hack.player)'s \(TandemDevices.HackName(hack.kind))";
+    if verdict == 1 {
+      TandemNative.LogDebug(s"devices: \(TandemDevices.Name(device)): \(what), not in our world: its state follows");
+      if this.Idle(device) {
+        this.Drop(device);
+      }
+      return;
+    }
+    if verdict == 2 {
+      this.LogSome(s"devices: \(TandemDevices.Name(device)) plays player \(device.hackBy)'s hack still: \(what) not played");
+      return;
+    }
+    let action = TandemDevices.HackAction(ps, hack.kind, hack.action, hack.program, hack.left);
+    if !IsDefined(action) {
+      TandemDegraded.Fallback("device hack not played", s"\(TandemDevices.Name(device)): \(what) has no action here");
+      return;
+    }
+    let puppet = TandemNpcs.PuppetOf(game, hack.player);
+    if IsDefined(puppet) {
+      action.SetExecutor(puppet);
+    } else {
+      TandemDegraded.Fallback("device hack unattributed", s"\(TandemDevices.Name(device)): \(what) played with no puppet of theirs here");
+    }
+    if !device.seen {
+      device.seen = true;
+      device.status = TandemDevices.StatusOf(ps);
+      device.flags = TandemDevices.FlagsOf(ps);
+      device.value = TandemDevices.ValueOf(ps);
+    }
+    device.hackBy = hack.player;
+    device.hackUntil = now + hack.left;
+    device.markUntil = now + MaxF(hack.left, TandemDeviceNative.HackMarkLeast());
+    device.hackedBy = hack.player;
+    device.settleUntil = now + 0.5;
+    if this.m_host {
+      // What it makes of our copy, said in the hacker's name.
+      device.by = hack.player;
+      device.answerAt = device.settleUntil;
+    }
+    ps.ExecutePSAction(action, ps);
+    this.LogSome(s"devices: \(TandemDevices.Name(device)) plays \(what) (\(hack.left) s of \(hack.seconds)), from \(IsDefined(puppet) ? "its puppet" : "nobody")");
+  }
+
+  // The game's own action of a hack, on a state, for `left` seconds (0: at
+  // once), as its device's GetQuickHackActions makes it.
+  private static func HackAction(ps: ref<ScriptableDeviceComponentPS>, kind: Int32, record: TweakDBID, program: TweakDBID, left: Float) -> ref<ScriptableDeviceAction> {
+    let action: ref<ScriptableDeviceAction>;
+    if kind == 0 {
+      action = new QuickHackDistraction();
+    } else if kind == 1 {
+      action = new GlitchScreen();
+    } else if kind == 2 {
+      action = new OverloadDevice();
+    } else if kind == 3 {
+      action = new ActivateDevice();
+    } else if kind == 4 {
+      action = new QuickHackAoeDamage();
+    } else if kind == 5 {
+      action = new QuickHackHighPitchNoise();
+    } else {
+      return null;
+    }
+    action.clearanceLevel = 10;
+    action.SetUp(ps);
+    if TDBID.IsValid(record) {
+      action.SetObjectActionID(record);
+    }
+    let distract = action as QuickHackDistraction;
+    let glitch = action as GlitchScreen;
+    let overload = action as OverloadDevice;
+    let activate = action as ActivateDevice;
+    let blast = action as QuickHackAoeDamage;
+    let noise = action as QuickHackHighPitchNoise;
+    if IsDefined(distract) {
+      distract.SetProperties();
+    } else if IsDefined(glitch) {
+      glitch.SetProperties(ps.IsGlitching(), record, program);
+    } else if IsDefined(overload) {
+      overload.SetProperties();
+    } else if IsDefined(activate) {
+      activate.SetProperties(n"Activate");
+    } else if IsDefined(blast) {
+      blast.SetProperties();
+    } else if IsDefined(noise) {
+      noise.SetProperties();
+    }
+    action.SetDurationValue(left);
+    return action;
   }
 
   private func HandleEvents(now: Float) -> Void {
@@ -847,12 +1099,17 @@ public class TandemDevices extends ScriptableSystem {
     device.wantValue = event.value;
     device.tries = 0;
     device.hackedBy = event.player;
+    // The glitch is over in the session: the hack our copy played is done.
+    if !TandemDevices.Has(event.flags, TandemDevices.BitGlitching()) && device.hackUntil > 0.0 && now >= device.hackUntil {
+      device.hackUntil = 0.0;
+      device.hackBy = 0u;
+    }
     let ps = this.StateOf(device);
     if !IsDefined(ps) {
       return; // no state for it here yet: applied when it comes (Look)
     }
     let status = TandemDevices.StatusOf(ps);
-    let flags = TandemDevices.FlagsOf(ps);
+    let flags = this.SeenFlagsOf(device, ps, now);
     let value = TandemDevices.ValueOf(ps);
     if !device.seen {
       device.seen = true;
@@ -1072,17 +1329,10 @@ public class TandemDevices extends ScriptableSystem {
       this.Send(ps, hacked);
     }
     if TandemDevices.Differ(flags, has, TandemDevices.BitGlitching()) {
+      // Its look; a player's quickhack is played whole (its length, its
+      // stimulus, its hacker) by its DeviceHack (PlayHack), before or after.
       if !TandemDevices.Has(flags, TandemDevices.BitGlitching()) {
         this.Quest(ps, n"QuestStopGlitch");
-      } else if by != 0u {
-        // Host, a guest's distraction: the real one, so our NPCs come and look.
-        let distract = new QuickHackDistraction();
-        distract.clearanceLevel = 10;
-        distract.SetUp(ps);
-        distract.SetObjectActionID(t"DeviceAction.MalfunctionClassHack");
-        distract.SetProperties();
-        distract.SetDurationValue(ps.GetDistractionDuration(distract));
-        ps.ExecutePSAction(distract, ps);
       } else {
         this.Quest(ps, n"QuestStartGlitch");
       }
@@ -1256,12 +1506,6 @@ public class TandemDevices extends ScriptableSystem {
 
   // ---- a partner's hack of an enemy's device, marked ----
 
-  // Turned, distracted, or switched off by a quickhack: what an ally's hack
-  // leaves on a device while it lasts.
-  private static func IsHackedState(status: Int32, flags: Int32) -> Bool {
-    return TandemDevices.Has(flags, TandemDevices.BitFriendly()) || TandemDevices.Has(flags, TandemDevices.BitGlitching()) || (status == 0 && TandemDevices.Has(flags, TandemDevices.BitHacked()));
-  }
-
   // An enemy's: on a security system that is not our V's friend, or a camera
   // or turret whose own side (before it was turned) is hostile to our V. A
   // device of ours or a neutral one shows nothing.
@@ -1294,7 +1538,10 @@ public class TandemDevices extends ScriptableSystem {
         if shown && device.attached && device.hackedBy != 0u && device.hackedBy != this.m_you {
           body = GameInstance.FindEntityByID(game, device.entity) as GameObject;
           ps = this.StateOf(device);
-          want = IsDefined(body) && IsDefined(ps) && TandemDevices.IsHackedState(TandemDevices.StatusOf(ps), TandemDevices.FlagsOf(ps)) && this.WasEnemy(ps, body);
+          // Distracted (any device), turned or shut down (an enemy's): core
+          // devices::Marked.
+          let playing = device.hackBy == device.hackedBy && this.Now() < device.markUntil;
+          want = IsDefined(body) && IsDefined(ps) && TandemDeviceNative.Marked(TandemDevices.StatusOf(ps), TandemDevices.FlagsOf(ps), this.WasEnemy(ps, body), playing);
         }
         if !want {
           this.Unmark(device);
@@ -1372,6 +1619,19 @@ public class TandemDevices extends ScriptableSystem {
     }
     if Equals(what, "mark") {
       return IntToString(Cast<Int32>(device.markBy));
+    }
+    // Where it stands, "X Y Z" (a scenario measures NPCs walking over).
+    if Equals(what, "where") {
+      if !IsDefined(body) {
+        return "none";
+      }
+      let at = body.GetWorldPosition();
+      return s"\(FloatToStringPrec(at.X, 2)) \(FloatToStringPrec(at.Y, 2)) \(FloatToStringPrec(at.Z, 2))";
+    }
+    // The hack our copy plays: "player P, S s left" (none: none).
+    if Equals(what, "hack") {
+      let now = this.Now();
+      return device.hackUntil > now ? s"player \(device.hackBy), \(FloatToStringPrec(device.hackUntil - now, 1)) s left" : "none";
     }
     // Its persistent state as the game has it now: "off, broken, value 0".
     if Equals(what, "state") {
@@ -1477,6 +1737,36 @@ public class TandemDevices extends ScriptableSystem {
     if Equals(kind, "billboard") {
       return IsDefined(ps as BillboardDeviceControllerPS);
     }
+    // What a quickhack distracts, glitches, overloads or sets off
+    // (devices.md, "A device's quickhack, on every copy").
+    if Equals(kind, "tv") {
+      return IsDefined(ps as TVControllerPS);
+    }
+    if Equals(kind, "speaker") {
+      return IsDefined(ps as SpeakerControllerPS);
+    }
+    if Equals(kind, "jukebox") {
+      return IsDefined(ps as JukeboxControllerPS);
+    }
+    if Equals(kind, "arcade") {
+      return IsDefined(ps as ArcadeMachineControllerPS);
+    }
+    if Equals(kind, "light") {
+      return IsDefined(ps as GameplayLightControllerPS);
+    }
+    // A fuse box (it powers what it is connected to) or a generator (its
+    // overload, a short circuit with its EMP, is its quickhack).
+    let fuse = ps as FuseBoxControllerPS;
+    if Equals(kind, "fusebox") {
+      return IsDefined(fuse) && !fuse.IsGenerator() && !fuse.IsOverloaded();
+    }
+    if Equals(kind, "generator") {
+      return IsDefined(fuse) && fuse.IsGenerator() && !fuse.IsOverloaded();
+    }
+    // A trap set off by its activation (steam, an industrial arm).
+    if Equals(kind, "activated") {
+      return IsDefined(ps as ActivatedDeviceControllerPS);
+    }
     return false;
   }
 
@@ -1576,7 +1866,7 @@ public class TandemDevices extends ScriptableSystem {
       j += 1;
     }
     TandemNative.Log(s"fixture: devices within \(radius) m: \(total) (\(listed))");
-    let kinds: array<String> = ["door", "autodoor", "lift", "camera", "turret", "sentry", "nest", "barrel", "mine", "ap", "radio", "vending", "billboard"];
+    let kinds: array<String> = ["door", "autodoor", "lift", "camera", "turret", "sentry", "nest", "barrel", "mine", "ap", "radio", "vending", "billboard", "tv", "speaker", "jukebox", "arcade", "light", "fusebox", "generator", "activated"];
     for kind in kinds {
       let distance = 200.0;
       let device = this.Nearest(kind, distance);
@@ -1616,6 +1906,107 @@ public class TandemDevices extends ScriptableSystem {
     return count;
   }
 
+  // (test) "device crowd N KIND|ENTITY [M [RECORD]]": N gangers (3), brain
+  // on, M m (12) from the nearest device of a kind within 200 m (or that
+  // entity), on our V's side, 2 m apart, facing it: NPCs our game runs for
+  // a distraction to pull over (tagged Tandem.Test: test reset clears them).
+  private func CrowdCommand(count: Int32, kind: String, far: Float, record: String) -> Void {
+    let game = this.GetGameInstance();
+    let distance = 200.0;
+    let device = this.ByHex(kind);
+    if !IsDefined(device) {
+      device = this.Nearest(kind, distance);
+    }
+    let body = IsDefined(device) ? GameInstance.FindEntityByID(game, device.entity) as GameObject : null;
+    let player = GetPlayer(game);
+    if !IsDefined(body) || !IsDefined(player) {
+      TandemNative.Log(s"devices: no \(kind) within 200 m for a crowd");
+      return;
+    }
+    let there = body.GetWorldPosition();
+    let out = player.GetWorldPosition() - there;
+    out.Z = 0.0;
+    out = Vector4.Length(out) > 0.1 ? Vector4.Normalize(out) : new Vector4(1.0, 0.0, 0.0, 0.0);
+    let side = new Vector4(-out.Y, out.X, 0.0, 0.0);
+    let facing = Quaternion.BuildFromDirectionVector(new Vector4(-out.X, -out.Y, 0.0, 0.0), new Vector4(0.0, 0.0, 1.0, 0.0));
+    let who = StrLen(record) > 0 ? TDBID.Create(record) : t"Character.kab_tyger_claws_biker1_ranged1_saratoga_ma";
+    let n = 0;
+    while n < count {
+      let spec = new DynamicEntitySpec();
+      spec.recordID = who;
+      let offset = (Cast<Float>(n) - Cast<Float>(count - 1) * 0.5) * 2.0;
+      spec.position = new Vector4(there.X + out.X * far + side.X * offset, there.Y + out.Y * far + side.Y * offset, there.Z, 1.0);
+      spec.orientation = facing;
+      spec.alwaysSpawned = true;
+      spec.persistState = false;
+      spec.persistSpawn = false;
+      spec.spawnInView = true;
+      spec.active = true;
+      ArrayPush(spec.tags, n"Tandem.Test");
+      TandemEntities.Create(spec);
+      n += 1;
+    }
+    TandemNative.Log(s"devices: a crowd of \(count) \(far) m from \(TandemDevices.Name(device))");
+  }
+
+  // (test) "device hack HACK [KIND]": our V's quickhack on the nearest
+  // device of a kind within 40 m, as its own quickhack plays it on its state
+  // (no RAM, no XP: the menu's upload is not run). HACK: distract (any),
+  // glitch (tv: the blinding message), overload (generator), activate
+  // (activated), blast and noise (radio). Its Notify tells the session.
+  private func HackCommand(hack: String, kind: String) -> Void {
+    let code = -1;
+    let record = TDBID.None();
+    let program = TDBID.None();
+    let fallback = "any";
+    if Equals(hack, "distract") {
+      code = 0;
+      record = t"DeviceAction.MalfunctionClassHack";
+    } else if Equals(hack, "glitch") {
+      code = 1;
+      record = t"DeviceAction.GlitchScreenBlind";
+      program = t"QuickHack.BlindHack";
+      fallback = "tv";
+    } else if Equals(hack, "overload") {
+      code = 2;
+      record = t"DeviceAction.OverloadClassHack";
+      fallback = "generator";
+    } else if Equals(hack, "activate") {
+      code = 3;
+      fallback = "activated";
+    } else if Equals(hack, "blast") || Equals(hack, "noise") {
+      code = Equals(hack, "blast") ? 4 : 5;
+      fallback = "radio";
+    }
+    if code < 0 {
+      TandemNative.Log(s"devices: unknown hack: \(hack)");
+      return;
+    }
+    let what = StrLen(kind) > 0 ? kind : fallback;
+    let distance = 40.0;
+    let device = this.ByHex(what);
+    if !IsDefined(device) {
+      device = this.Nearest(what, distance);
+    }
+    let ps = IsDefined(device) ? this.StateOf(device) : null;
+    let player = GetPlayer(this.GetGameInstance());
+    if !IsDefined(ps) || !IsDefined(player) {
+      TandemNative.Log(s"devices: no \(what) within 40 m to hack");
+      return;
+    }
+    let action = TandemDevices.HackAction(ps, code, record, program, 0.0);
+    // Its own length, as the device's quickhack menu would give it (at once
+    // for an activation, a radio's blast).
+    let seconds = code == 3 || code == 4 ? 0.0 : ps.GetDistractionDuration(action);
+    if code == 2 && !IsDefined(ps as FuseBoxControllerPS) {
+      seconds = 0.0;
+    }
+    action.SetDurationValue(seconds);
+    action.SetExecutor(player);
+    ps.ExecutePSAction(action, ps);
+    TandemNative.Log(s"devices: hack \(hack) \(TandemDevices.Name(device)) at \(distance) m: \(seconds) s, by our V");
+  }
+
   public func Command(command: String) -> Void {
     let words = StrSplit(command, " ");
     let verb = ArraySize(words) > 1 ? words[1] : "";
@@ -1630,6 +2021,14 @@ public class TandemDevices extends ScriptableSystem {
         kept += device.kept ? 1 : 0;
       }
       TandemNative.Log(s"devices: \(ArraySize(this.m_devices)) followed, \(attached) in our world, \(known) the session's, \(kept) with our own state kept");
+      return;
+    }
+    if Equals(verb, "hack") {
+      this.HackCommand(arg, ArraySize(words) > 3 ? words[3] : "");
+      return;
+    }
+    if Equals(verb, "crowd") {
+      this.CrowdCommand(StringToInt(arg, 3), ArraySize(words) > 3 ? words[3] : "any", ArraySize(words) > 4 ? StringToFloat(words[4]) : 12.0, ArraySize(words) > 5 ? words[5] : "");
       return;
     }
     let kind = arg;
@@ -1755,6 +2154,7 @@ protected cb func OnDetach() -> Bool {
 protected func Notify(notifier: ref<ActionNotifier>, action: ref<ScriptableDeviceAction>) -> Void {
   wrappedMethod(notifier, action);
   TandemDevices.QueueTouched(this);
+  TandemDevices.QueueHack(this, action);
 }
 
 // A guest's barrel, set off on the host's copy from its puppet: what
@@ -1806,6 +2206,21 @@ public final func TandemLook() -> String {
 public final func SetExplodedState(state: Bool) -> Void {
   wrappedMethod(state);
   TandemDevices.QueueTouched(this);
+}
+
+// An overload ends by killing the NPC in its device's workspot (a netrunner
+// in its chair). A proxy's NPC is its owner's game's to kill: that game
+// plays the same overload (PlayHack), and ours shows the death it says.
+// job thread safe: it only reads (the workspot's user, whether it is a proxy) and calls the wrapped method or not
+@wrapMethod(Device)
+protected final func KillNPCWorkspotUser(killDelay: Float) -> Void {
+  if TandemNative.IsStarted() {
+    let npc = GameInstance.GetWorkspotSystem(this.GetGame()).GetDeviceUser(this.GetEntityID());
+    if IsDefined(npc) && TandemPresence.IsNpcProxy(npc.GetEntityID()) {
+      return;
+    }
+  }
+  wrappedMethod(killDelay);
 }
 
 // ---- a camera or turret turned, on its entity (TandemDevices.KeepFriendly) ----

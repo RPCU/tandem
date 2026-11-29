@@ -432,6 +432,8 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-v-slowed-as-entity", "your V is slowed another way than intended");
     this.Text("Tandem-Degraded-Id-radio-not-matched", "a car radio did not take its driver's station");
     this.Text("Tandem-Degraded-Id-device-not-matched", "a device did not take the host's state");
+    this.Text("Tandem-Degraded-Id-device-hack-not-played", "a partner's hack of a device did not play here");
+    this.Text("Tandem-Degraded-Id-device-hack-unattributed", "a partner's hack of a device played without their name");
     this.Text("Tandem-Degraded-Id-police-not-spawned", "a police unit could not appear");
     this.Text("Tandem-Degraded-Id-quest-signals-dropped", "part of your paused story was lost: load your last save after leaving");
     this.Text("Tandem-Degraded-Id-no-room", "no room left for another body or animation");
@@ -1022,6 +1024,8 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-v-slowed-as-entity", "votre V est ralenti autrement que prévu");
     this.Text("Tandem-Degraded-Id-radio-not-matched", "un autoradio n'a pas pris la station du conducteur");
     this.Text("Tandem-Degraded-Id-device-not-matched", "un appareil n'a pas pris l'état de l'hôte");
+    this.Text("Tandem-Degraded-Id-device-hack-not-played", "le piratage d'un appareil par un partenaire n'a pas été joué ici");
+    this.Text("Tandem-Degraded-Id-device-hack-unattributed", "le piratage d'un appareil par un partenaire a été joué sans son nom");
     this.Text("Tandem-Degraded-Id-police-not-spawned", "une unité de police n'a pas pu apparaître");
     this.Text("Tandem-Degraded-Id-quest-signals-dropped", "une partie de votre histoire en pause a été perdue : chargez votre dernière sauvegarde en quittant");
     this.Text("Tandem-Degraded-Id-no-room", "plus de place pour un autre corps ou une autre animation");

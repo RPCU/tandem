@@ -45,6 +45,7 @@ add_library(tandem SHARED
   src/mods.cpp
   src/mods_natives.cpp
   src/streaming_natives.cpp
+  src/device_natives.cpp
   src/objects_natives.cpp
   src/degradations.cpp
   src/degraded_natives.cpp
