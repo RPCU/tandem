@@ -348,4 +348,12 @@ LinkNews NewsOf(bool inSession, LinkState now, LinkState before, LinkSetting set
 // request; not the old request a new call withdrew just before it
 // (`justCalled`).
 bool CallEnds(LinkState now, LinkState before, bool justCalled);
+
+// The call view's time is up (Holocall.reds Tick; modes: 2 our call
+// ringing, unanswered after 20 s; 3 on the call, its first 8 s, 30 with
+// its choices up, then the party HUD shows the link; 4 not taken, its
+// status shown 2 s). A clock gone back (a load) ends it too.
+inline constexpr float kCallUnanswered = 20.f, kCallShown = 8.f, kCallShownChoices = 30.f,
+                       kCallRefusedShown = 2.f;
+bool CallLapsed(std::int32_t mode, float now, float since, bool choices);
 } // namespace tandem::comms

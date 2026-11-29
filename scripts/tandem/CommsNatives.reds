@@ -87,4 +87,7 @@ public native class TandemCommsRules extends IScriptable {
   // 0 nothing, 1 gone, 2 linked, 3 broken, 4 their new request, 5 ours sent.
   public static native func NewsOf(inSession: Bool, now: Int32, before: Int32, setting: Int32) -> Int32
   public static native func CallEnds(now: Int32, before: Int32, justCalled: Bool) -> Bool
+  // The call view's time is up (Holocall.reds modes 2 calling, 3 on the
+  // call, `choices` its choices up, 4 not taken).
+  public static native func CallLapsed(mode: Int32, now: Float, since: Float, choices: Bool) -> Bool
 }

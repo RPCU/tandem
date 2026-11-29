@@ -62,6 +62,20 @@ public abstract class VmStubsComms {
     return now == 0 && !(before == 1 && justCalled);
   }
 
+  public static func TandemCommsRules_CallLapsed(mode: Int32, now: Float, since: Float, choices: Bool) -> Bool {
+    let limit = 0.0;
+    if mode == 2 {
+      limit = 20.0;
+    } else if mode == 3 {
+      limit = choices ? 30.0 : 8.0;
+    } else if mode == 4 {
+      limit = 2.0;
+    } else {
+      return false;
+    }
+    return now - since > limit || now < since;
+  }
+
   // TandemVmSetInt("linkSetting", N), ("link:P", state); SetLink records
   // each change ("links": "P on, ...").
   public static func TandemCommsNative_LinkSetting() -> Int32 {
@@ -115,6 +129,21 @@ public func VmTestRinging(player: Uint32) -> Bool {
   return this.m_holocall.IsCalling(player);
 }
 
+@addMethod(TandemHolocall)
+public func VmTestSet(player: Uint32, name: String, mode: Int32, since: Float) -> Void {
+  this.m_game = GetGameInstance();
+  this.m_player = player;
+  this.m_name = name;
+  this.m_mode = mode;
+  this.m_since = since;
+  this.m_placed = 0;
+}
+
+@addMethod(TandemHolocall)
+public func VmTestMode() -> Int32 {
+  return this.m_mode;
+}
+
 public class TandemVmTestComms {
   private static func Comms() -> ref<TandemComms> {
     VmScene.Reset();
@@ -166,6 +195,28 @@ public class TandemVmTestComms {
     TandemVmAssert(!comms.PhoneCall(2u), "refused");
     TandemVmAssert(StrBeginsWith(TandemVmGetStr("notice"), "Comms-LinksOff: "), "said");
     TandemVmEqualStr(TandemVmGetStr("links"), "", "no consent changed");
+  }
+
+  // The call view's time (comms::CallLapsed): our call unanswered after
+  // 20 s; a call not taken shown 2 s; a clock gone back ends it.
+  public static func TestCallLapses() -> Void {
+    VmScene.Reset();
+    let calling = new TandemHolocall();
+    calling.VmTestSet(2u, "Judy", 2, 10.0);
+    calling.Tick(31.0, false);
+    TandemVmEqualStr(TandemVmGetStr("log"), "holocall: Judy did not answer: the call ended", "unanswered");
+    TandemVmEqualInt(calling.VmTestMode(), 0, "over");
+    TandemVmEqualInt(TandemVmGetInt("requests"), 1, "the phone's call view ended");
+    let refused = new TandemHolocall();
+    refused.VmTestSet(2u, "Judy", 4, 10.0);
+    refused.Tick(11.5, false);
+    TandemVmEqualInt(refused.VmTestMode(), 4, "its status still shown");
+    refused.Tick(12.5, false);
+    TandemVmEqualInt(refused.VmTestMode(), 0, "then the phone's own end");
+    let back = new TandemHolocall();
+    back.VmTestSet(2u, "Judy", 4, 10.0);
+    back.Tick(5.0, false);
+    TandemVmEqualInt(back.VmTestMode(), 0, "a clock gone back: over");
   }
 
   // Linked, broken, gone while we called.

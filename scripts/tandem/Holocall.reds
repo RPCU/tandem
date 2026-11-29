@@ -215,7 +215,7 @@ public class TandemHolocall {
         break;
       case 2:
         // Unanswered (the request stands, as the phone's row says).
-        if now - this.m_since > 20.0 || now < this.m_since {
+        if TandemCommsRules.CallLapsed(2, now, this.m_since, false) {
           TandemNative.Log(s"holocall: \(this.m_name) did not answer: the call ended");
           this.Clear();
           break;
@@ -229,14 +229,14 @@ public class TandemHolocall {
         }
         // A link lasts the session: the call is its first seconds (30 with
         // its choices up), then the party HUD shows it (presence.md).
-        if now - this.m_since > (ArraySize(this.m_actions) > 0 ? 30.0 : 8.0) || now < this.m_since {
+        if TandemCommsRules.CallLapsed(3, now, this.m_since, ArraySize(this.m_actions) > 0) {
           TandemNative.Log(s"holocall: the call with \(this.m_name) closed, the link stays");
           this.Clear();
         }
         break;
       case 4:
         // Not taken: its status shown, then the phone's own end.
-        if now - this.m_since > 2.0 || now < this.m_since {
+        if TandemCommsRules.CallLapsed(4, now, this.m_since, false) {
           this.Clear();
         }
         break;
