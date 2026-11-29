@@ -385,6 +385,94 @@ private:
   std::array<std::uint32_t, 3> m_refused{};
 };
 
+// ---- The story system's own rules (Story.reds, TandemStory's natives) ----
+//
+// Times are the script's seconds (Float), distances metres; floats `float`
+// as the script's. Flags are StoryState's (1 braindance, 2 plays as Johnny,
+// 8 a private scene, 16 a moment, 32 spectating, 64 to watch, 128 no fast
+// travel).
+
+// Every `every` seconds since `last`: our flags and our private scene
+// looked at, Johnny and Songbird looked for.
+inline constexpr float kFlagsEvery = 0.5f;
+inline constexpr float kPrivateEvery = 0.5f;
+inline constexpr float kCompanionsEvery = 2.0f;
+bool Every(float now, float last, float every);
+// A guest drops an autosave queued meanwhile, strictly past this.
+inline constexpr float kAutosaveDropEvery = 5.0f;
+bool AutosaveDue(float now, float last);
+
+// The world plays this long after the load: the story's ticks act.
+inline constexpr float kPlayAfter = 2.0f;
+bool Playing(bool playing, float now, float attachedAt);
+// Out of a session (`you` 0) or in one, once the world plays.
+bool Solo(std::uint32_t you, bool playing);
+bool Live(std::uint32_t you, bool playing);
+// A join the co-op menu chose (role 2) holds our own story from the load.
+bool HoldsEarly(std::uint32_t you, std::int32_t role, bool arriving);
+// A session ended before the welcome while that join goes on (its
+// SessionStatus states 1 to 4).
+bool JoinGoesOn(std::int32_t role, std::int32_t state);
+
+// The host's scene tier as a guest lives it: a private scene, the host away
+// from its body or our V in another world: 1 (no scene here); playing as
+// Johnny or in a braindance: a cinematic (4) at least.
+std::int32_t GuestTier(std::int32_t hostFlags, std::int32_t hostTier, bool hostAway, bool ourAway);
+// Near the host's V (kHoldNear) its scene holds ours: weapons lowered from
+// tier 3, invulnerable from tier 4; its story effects are worn too.
+inline constexpr float kHoldNear = 30.0f;
+bool NearHost(float distance);
+bool HoldsCombat(float distance, std::int32_t tier);
+bool HoldsGod(float distance, std::int32_t tier);
+// The records held, as indices of the script's list (0 NoCombat, 1
+// Invulnerable, 2 NoMovement, 3 NoCameraControl), in its order; watching
+// the host's moment, our V is parked, still and safe.
+std::vector<std::int32_t> HoldsFor(float distance, std::int32_t tier, bool watching);
+// Far (kOfferFar, or not drawn) from the host's cinematic: offered to join.
+// 0 as it is, 1 offered, 2 closed (no cinematic, or watching it).
+inline constexpr float kOfferFar = 100.0f;
+std::int32_t JoinOffer(std::int32_t tier, bool watching, float distance);
+// A change of the host's journal near it is one we take part in
+// (kNearMetres, the reward rule's reach).
+bool TakesPart(float distance);
+
+// Our story flags. The moment, its watch and the travel lock are the
+// host's; spectating a guest's.
+std::int32_t OurFlags(bool braindance, bool johnny, bool inPrivate, bool host, bool moment,
+                      bool watch, bool watching, bool travelLocked);
+// The host's flags changed: what is said, in order (0 plays as Johnny, 1 V
+// again, 2 in a braindance, 3 its quest blocks fast travel, 4 free again).
+std::vector<std::int32_t> HostFlagNews(std::int32_t before, std::int32_t flags);
+// Our V's scene is private: forced (test), or it holds our V (tier 2 and
+// up) and is minor (2) or a romance (3); its class unknown (0), it stays as
+// it was.
+bool PrivateScene(bool forced, std::int32_t tier, std::int32_t kind, bool inPrivate);
+
+// The journal (gameJournalEntryState: 0 Undefined, 1 Inactive, 2 Active, 3
+// Succeeded, 4 Failed; -1 not in our game). Undefined, Inactive and not in
+// our game are the same to the game.
+bool SameState(std::int32_t now, std::int32_t before);
+// An entry put back: the state to set (-1: none, it is as it was).
+std::int32_t PutBackTo(std::int32_t now, std::int32_t before);
+// Failed is refused on an Inactive entry: through Active first.
+bool ThroughActive(std::int32_t want, std::int32_t now);
+// Another pass of the put-back: the last changed something, kPasses at most.
+inline constexpr std::int32_t kPasses = 4;
+bool AnotherPass(std::int32_t changed, std::int32_t passes);
+
+// What of the host's story is still in our game (core/progress.hpp's bits):
+// 1 its journal, our story on hold, our lock or its quest props; 16 what we
+// hold for its scenes.
+std::int32_t LeftOver(bool saveLocked, bool frozen, std::int32_t touched, bool ownTracked,
+                      std::int32_t items, bool holdCombat, bool holdGod, std::int32_t effects);
+
+// A reward a moment ago (kRewardWindow; a clock gone back: not).
+inline constexpr float kRewardWindow = 10.0f;
+bool Recent(float now, float at);
+// Our own story's reward is checked against the ledger: a session chosen
+// (solo is vanilla), not in it, the quest that moved last known and recent.
+bool OwnRewardKnown(bool storyOn, bool inSession, std::uint32_t lastQuest, float now, float at);
+
 // Text replies need no arbiter here: the host applies them in the order
 // they arrive, on its game thread, and a reply whose choice entry is no
 // longer Active (another reply won) is dropped there (Story.reds).
