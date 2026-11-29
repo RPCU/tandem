@@ -405,7 +405,6 @@ distract|glitch|overload|activate|blast|noise [KIND|ENTITY]` (our V's
   vanilla shows on a hacked device shows on every copy. An overload's EMP
   on a copy also reaches the proxies there (a status effect, not a hit).
 
-
 "Visual feedback on the minimap and live for a device hacked by an ally."
 Built 2026-11-21, **not yet run in game**. Code: `Devices.reds`
 (`UpdateMarks`), `Comms.reds` (`MarkerOn`).
