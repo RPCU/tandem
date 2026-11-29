@@ -538,4 +538,136 @@ Backstop::Verdict Backstop::Judge(bool moment, const SceneActor &npc, GuestAct a
     logged = nowUs;
   return {.refuse = true, .log = log};
 }
+bool Every(float now, float last, float every) { return now - last >= every; }
+
+bool AutosaveDue(float now, float last) { return now - last > kAutosaveDropEvery; }
+
+bool Playing(bool playing, float now, float attachedAt) {
+  return playing || now - attachedAt > kPlayAfter;
+}
+
+bool Solo(std::uint32_t you, bool playing) { return you == 0 && playing; }
+
+bool Live(std::uint32_t you, bool playing) { return you != 0 && playing; }
+
+bool HoldsEarly(std::uint32_t you, std::int32_t role, bool arriving) {
+  return you == 0 && role == 2 && arriving;
+}
+
+bool JoinGoesOn(std::int32_t role, std::int32_t state) {
+  return role == 2 && state >= 1 && state <= 4;
+}
+
+std::int32_t GuestTier(std::int32_t hostFlags, std::int32_t hostTier, bool hostAway, bool ourAway) {
+  if ((hostFlags & 8) != 0 || hostAway || ourAway)
+    return 1;
+  if ((hostFlags & 3) != 0 && hostTier < 4)
+    return 4;
+  return hostTier;
+}
+
+bool NearHost(float distance) { return distance >= 0.0f && distance <= kHoldNear; }
+
+bool HoldsCombat(float distance, std::int32_t tier) { return NearHost(distance) && tier >= 3; }
+
+bool HoldsGod(float distance, std::int32_t tier) { return NearHost(distance) && tier >= 4; }
+
+std::vector<std::int32_t> HoldsFor(float distance, std::int32_t tier, bool watching) {
+  std::vector<std::int32_t> holds;
+  if (HoldsCombat(distance, tier))
+    holds.push_back(0);
+  if (HoldsGod(distance, tier))
+    holds.push_back(1);
+  if (watching) {
+    for (const std::int32_t hold : {2, 3, 0, 1}) {
+      if (std::find(holds.begin(), holds.end(), hold) == holds.end())
+        holds.push_back(hold);
+    }
+  }
+  return holds;
+}
+
+std::int32_t JoinOffer(std::int32_t tier, bool watching, float distance) {
+  if (tier >= 4 && !watching && (distance < 0.0f || distance > kOfferFar))
+    return 1;
+  if (tier < 4 || watching)
+    return 2;
+  return 0;
+}
+
+bool TakesPart(float distance) { return distance >= 0.0f && distance <= kNearMetres; }
+
+std::int32_t OurFlags(bool braindance, bool johnny, bool inPrivate, bool host, bool moment,
+                      bool watch, bool watching, bool travelLocked) {
+  std::int32_t flags = 0;
+  if (braindance)
+    flags += 1;
+  if (johnny)
+    flags += 2;
+  if (inPrivate)
+    flags += 8;
+  if (host && moment) {
+    flags += 16;
+    if (watch)
+      flags += 64;
+  }
+  if (!host && watching)
+    flags += 32;
+  if (host && travelLocked)
+    flags += 128;
+  return flags;
+}
+
+std::vector<std::int32_t> HostFlagNews(std::int32_t before, std::int32_t flags) {
+  const auto on = [&](std::int32_t bit) { return (flags & bit) != 0 && (before & bit) == 0; };
+  const auto off = [&](std::int32_t bit) { return (flags & bit) == 0 && (before & bit) != 0; };
+  std::vector<std::int32_t> news;
+  if (on(2))
+    news.push_back(0);
+  else if (off(2))
+    news.push_back(1);
+  if (on(1))
+    news.push_back(2);
+  if (on(128))
+    news.push_back(3);
+  else if (off(128))
+    news.push_back(4);
+  return news;
+}
+
+bool PrivateScene(bool forced, std::int32_t tier, std::int32_t kind, bool inPrivate) {
+  return forced || (tier >= 2 && (kind >= 2 || (inPrivate && kind == 0)));
+}
+
+bool SameState(std::int32_t now, std::int32_t before) {
+  return now <= 1 ? before <= 1 : now == before;
+}
+
+std::int32_t PutBackTo(std::int32_t now, std::int32_t before) {
+  if (now < 0 || SameState(now, before))
+    return -1;
+  return before <= 1 ? 1 : before;
+}
+
+bool ThroughActive(std::int32_t want, std::int32_t now) { return want == 4 && now <= 1; }
+
+bool AnotherPass(std::int32_t changed, std::int32_t passes) {
+  return changed > 0 && passes < kPasses;
+}
+
+std::int32_t LeftOver(bool saveLocked, bool frozen, std::int32_t touched, bool ownTracked,
+                      std::int32_t items, bool holdCombat, bool holdGod, std::int32_t effects) {
+  std::int32_t left = 0;
+  if (saveLocked || frozen || touched > 0 || ownTracked || items > 0)
+    left += 1;
+  if (holdCombat || holdGod || effects > 0)
+    left += 16;
+  return left;
+}
+
+bool Recent(float now, float at) { return now - at <= kRewardWindow && now >= at; }
+
+bool OwnRewardKnown(bool storyOn, bool inSession, std::uint32_t lastQuest, float now, float at) {
+  return storyOn && !inSession && lastQuest != 0 && now - at <= kRewardWindow;
+}
 } // namespace tandem::story

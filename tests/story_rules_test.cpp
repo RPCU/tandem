@@ -1,0 +1,183 @@
+// The guest's and the host's story rules as Story.reds asks them, without
+// the game (docs/architecture/story.md): when the story plays, the host's
+// scene tier as a guest lives it, the holds near the host's scene and the
+// offer to join from afar, our story flags, a private scene, the journal's
+// put-back, what is left over, the reward windows.
+
+#include "tandem/story.hpp"
+
+#include <doctest/doctest.h>
+
+#include <cstdint>
+#include <vector>
+
+using namespace tandem;
+
+TEST_CASE("story rules: the story plays 2 s after the load") {
+  CHECK_FALSE(story::Playing(false, 12.0f, 10.0f));
+  CHECK(story::Playing(false, 12.1f, 10.0f));
+  CHECK(story::Playing(true, 0.0f, 10.0f));
+  CHECK(story::Solo(0, true));
+  CHECK_FALSE(story::Solo(0, false));
+  CHECK_FALSE(story::Solo(2, true));
+  CHECK(story::Live(2, true));
+  CHECK_FALSE(story::Live(0, true));
+  CHECK_FALSE(story::Live(2, false));
+  // A join the co-op menu chose holds our story from the load.
+  CHECK(story::HoldsEarly(0, 2, true));
+  CHECK_FALSE(story::HoldsEarly(1, 2, true));
+  CHECK_FALSE(story::HoldsEarly(0, 1, true));
+  CHECK_FALSE(story::HoldsEarly(0, 2, false));
+  // A session that ended before the welcome while the join goes on.
+  CHECK(story::JoinGoesOn(2, 1));
+  CHECK(story::JoinGoesOn(2, 4));
+  CHECK_FALSE(story::JoinGoesOn(2, 0));
+  CHECK_FALSE(story::JoinGoesOn(2, 5));
+  CHECK_FALSE(story::JoinGoesOn(1, 2));
+}
+
+TEST_CASE("story rules: clocks") {
+  CHECK(story::Every(10.5f, 10.0f, story::kFlagsEvery));
+  CHECK_FALSE(story::Every(10.4f, 10.0f, story::kFlagsEvery));
+  CHECK(story::kPrivateEvery == 0.5f);
+  CHECK(story::Every(12.0f, 10.0f, story::kCompanionsEvery));
+  CHECK_FALSE(story::Every(11.9f, 10.0f, story::kCompanionsEvery));
+  // An autosave queued meanwhile is dropped every 5 s (strictly past).
+  CHECK_FALSE(story::AutosaveDue(15.0f, 10.0f));
+  CHECK(story::AutosaveDue(15.1f, 10.0f));
+}
+
+TEST_CASE("story rules: the host's scene tier as a guest lives it") {
+  CHECK(story::GuestTier(0, 3, false, false) == 3);
+  // A private scene, the host away from its body, our V in another world:
+  // no scene here.
+  CHECK(story::GuestTier(8, 5, false, false) == 1);
+  CHECK(story::GuestTier(0, 5, true, false) == 1);
+  CHECK(story::GuestTier(0, 5, false, true) == 1);
+  // A braindance or Johnny: a cinematic at least.
+  CHECK(story::GuestTier(1, 1, false, false) == 4);
+  CHECK(story::GuestTier(2, 3, false, false) == 4);
+  CHECK(story::GuestTier(2, 5, false, false) == 5);
+  CHECK(story::GuestTier(16, 2, false, false) == 2);
+}
+
+TEST_CASE("story rules: holds near the host's scene, the offer to join from afar") {
+  using V = std::vector<std::int32_t>;
+  CHECK(story::HoldsFor(30.0f, 3, false) == V{0});
+  CHECK(story::HoldsFor(10.0f, 4, false) == V{0, 1});
+  CHECK(story::HoldsFor(30.1f, 5, false).empty());
+  CHECK(story::HoldsFor(-1.0f, 5, false).empty());
+  CHECK(story::HoldsFor(0.0f, 2, false).empty());
+  // Watching: parked, still and safe, each record once, in the script's order.
+  CHECK(story::HoldsFor(-1.0f, 5, true) == V{2, 3, 0, 1});
+  CHECK(story::HoldsFor(5.0f, 3, true) == V{0, 2, 3, 1});
+  CHECK(story::HoldsFor(5.0f, 4, true) == V{0, 1, 2, 3});
+  CHECK(story::HoldsCombat(30.0f, 3));
+  CHECK_FALSE(story::HoldsCombat(30.0f, 2));
+  CHECK(story::HoldsGod(0.0f, 4));
+  CHECK_FALSE(story::HoldsGod(0.0f, 3));
+  CHECK_FALSE(story::HoldsGod(-1.0f, 5));
+  // Offered when far (or not drawn) from a cinematic; closed below one or
+  // while watching; as is in between.
+  CHECK(story::JoinOffer(4, false, 100.1f) == 1);
+  CHECK(story::JoinOffer(5, false, -1.0f) == 1);
+  CHECK(story::JoinOffer(4, false, 100.0f) == 0);
+  CHECK(story::JoinOffer(4, false, 50.0f) == 0);
+  CHECK(story::JoinOffer(3, false, 500.0f) == 2);
+  CHECK(story::JoinOffer(5, true, 500.0f) == 2);
+  CHECK(story::NearHost(30.0f));
+  CHECK(story::NearHost(0.0f));
+  CHECK_FALSE(story::NearHost(30.1f));
+  CHECK_FALSE(story::NearHost(-1.0f));
+  CHECK(story::TakesPart(150.0f));
+  CHECK_FALSE(story::TakesPart(150.1f));
+  CHECK_FALSE(story::TakesPart(-1.0f));
+}
+
+TEST_CASE("story rules: our story flags, and the host's changes said") {
+  CHECK(story::OurFlags(false, false, false, false, false, false, false, false) == 0);
+  CHECK(story::OurFlags(true, true, true, false, false, false, false, false) == 11);
+  // The moment and its watch are the host's; spectating a guest's.
+  CHECK(story::OurFlags(false, false, false, true, true, true, true, false) == 80);
+  CHECK(story::OurFlags(false, false, false, true, false, true, false, false) == 0);
+  CHECK(story::OurFlags(false, false, false, false, true, true, true, false) == 32);
+  CHECK(story::OurFlags(false, false, false, true, true, false, false, true) == 144);
+  // A guest's own travel lock is not said.
+  CHECK(story::OurFlags(false, false, false, false, false, false, false, true) == 0);
+  using V = std::vector<std::int32_t>;
+  CHECK(story::HostFlagNews(0, 0).empty());
+  CHECK(story::HostFlagNews(0, 2) == V{0});
+  CHECK(story::HostFlagNews(2, 0) == V{1});
+  CHECK(story::HostFlagNews(0, 1) == V{2});
+  CHECK(story::HostFlagNews(1, 0).empty());
+  CHECK(story::HostFlagNews(0, 128) == V{3});
+  CHECK(story::HostFlagNews(128, 0) == V{4});
+  CHECK(story::HostFlagNews(0, 131) == V{0, 2, 3});
+  CHECK(story::HostFlagNews(131, 131).empty());
+  CHECK(story::HostFlagNews(130, 1) == V{1, 2, 4});
+}
+
+TEST_CASE("story rules: a private scene") {
+  CHECK(story::PrivateScene(true, 0, 0, false));
+  CHECK(story::PrivateScene(false, 2, 2, false));
+  CHECK(story::PrivateScene(false, 3, 3, false));
+  CHECK_FALSE(story::PrivateScene(false, 2, 1, false));
+  CHECK_FALSE(story::PrivateScene(false, 1, 3, false));
+  // Its class unknown a moment: kept while it lasts, never begun.
+  CHECK(story::PrivateScene(false, 2, 0, true));
+  CHECK_FALSE(story::PrivateScene(false, 2, 0, false));
+  CHECK_FALSE(story::PrivateScene(false, 2, 1, true));
+}
+
+TEST_CASE("story rules: the journal put back") {
+  CHECK(story::SameState(0, 1));
+  CHECK(story::SameState(1, 0));
+  CHECK(story::SameState(-1, 1));
+  CHECK(story::SameState(3, 3));
+  CHECK_FALSE(story::SameState(1, 2));
+  CHECK_FALSE(story::SameState(2, 1));
+  CHECK_FALSE(story::SameState(2, 3));
+  // Not in our game, or as it was: nothing.
+  CHECK(story::PutBackTo(-1, 2) == -1);
+  CHECK(story::PutBackTo(1, 0) == -1);
+  CHECK(story::PutBackTo(2, 2) == -1);
+  // Undefined before: Inactive.
+  CHECK(story::PutBackTo(2, 0) == 1);
+  CHECK(story::PutBackTo(1, 3) == 3);
+  CHECK(story::PutBackTo(2, 4) == 4);
+  // Failed is refused on an Inactive entry: through Active.
+  CHECK(story::ThroughActive(4, 1));
+  CHECK(story::ThroughActive(4, 0));
+  CHECK_FALSE(story::ThroughActive(4, 2));
+  CHECK_FALSE(story::ThroughActive(3, 1));
+  CHECK(story::AnotherPass(1, 3));
+  CHECK_FALSE(story::AnotherPass(1, 4));
+  CHECK_FALSE(story::AnotherPass(0, 0));
+}
+
+TEST_CASE("story rules: what of the host's story is left over") {
+  CHECK(story::LeftOver(false, false, 0, false, 0, false, false, 0) == 0);
+  CHECK(story::LeftOver(true, false, 0, false, 0, false, false, 0) == 1);
+  CHECK(story::LeftOver(false, true, 0, false, 0, false, false, 0) == 1);
+  CHECK(story::LeftOver(false, false, 3, false, 0, false, false, 0) == 1);
+  CHECK(story::LeftOver(false, false, 0, true, 0, false, false, 0) == 1);
+  CHECK(story::LeftOver(false, false, 0, false, 2, false, false, 0) == 1);
+  CHECK(story::LeftOver(false, false, 0, false, 0, true, false, 0) == 16);
+  CHECK(story::LeftOver(false, false, 0, false, 0, false, true, 0) == 16);
+  CHECK(story::LeftOver(false, false, 0, false, 0, false, false, 1) == 16);
+  CHECK(story::LeftOver(true, true, 1, true, 1, true, true, 1) == 17);
+}
+
+TEST_CASE("story rules: the reward windows") {
+  CHECK(story::Recent(20.0f, 10.0f));
+  CHECK_FALSE(story::Recent(20.1f, 10.0f));
+  // A clock gone back (a load): not recent.
+  CHECK_FALSE(story::Recent(5.0f, 10.0f));
+  CHECK(story::Recent(10.0f, 10.0f));
+  CHECK(story::OwnRewardKnown(true, false, 7, 15.0f, 10.0f));
+  CHECK_FALSE(story::OwnRewardKnown(false, false, 7, 15.0f, 10.0f));
+  CHECK_FALSE(story::OwnRewardKnown(true, true, 7, 15.0f, 10.0f));
+  CHECK_FALSE(story::OwnRewardKnown(true, false, 0, 15.0f, 10.0f));
+  CHECK_FALSE(story::OwnRewardKnown(true, false, 7, 20.1f, 10.0f));
+  CHECK(story::OwnRewardKnown(true, false, 7, 20.0f, 10.0f));
+}
