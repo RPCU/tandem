@@ -10,7 +10,7 @@ pmark
 cmd street blow 40
 expect 'street blow: car [0-9]+ ' 5
 car=$(since | grep -oE 'street blow: car [0-9]+' | tail -1 | awk '{ print $4 }')
-read -r x y z < <(since | grep -oE 'street blow: car [0-9]+ \S+ at \S+ \S+ \S+' | tail -1 | awk '{ print $6, $7, $8 }')
+read -r x y z < <(since | grep -oE 'street blow: car [0-9]+ \S+ at \S+ \S+ \S+' | tail -1 | awk '{ print $7, $8, $9 }' | tr -d ,)
 # It burns, then blows (the game's own: about 10 s).
 pause 15
 row() { grep -oE "street list: $car (ours|proxy) .* wreck [01]" | tail -1; }

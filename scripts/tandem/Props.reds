@@ -217,14 +217,21 @@ public class TandemPropSync extends ScriptableSystem {
     }
     let entity = this.Find(point.entity);
     let part = TandemPropSync.PartOf(entity, point.name);
-    if part < 0 || this.Following(point.entity, part) || TandemObjects.PropTheirs(point.entity, part) {
+    if part < 0 {
+      return;
+    }
+    // Every touch the engine told on a prop part (the report's count: did
+    // PhysicalCollisionEvent reach a placed prop at all), followed or not:
+    // counted after the filters, a prop moving by our push (followed) gave
+    // none, and props-host's check could not pass.
+    this.m_touched += 1;
+    if this.Following(point.entity, part) || TandemObjects.PropTheirs(point.entity, part) {
       return;
     }
     let body = TandemPropSync.Body(entity, part);
     if !IsDefined(body) || !body.IsSimulated() {
       return;
     }
-    this.m_touched += 1;
     if owns {
       this.Start(point.entity, part, body, now);
       return;

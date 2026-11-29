@@ -697,9 +697,15 @@ public class TandemDevices extends ScriptableSystem {
         }
         return;
       }
-      device.ownStatus = status;
-      device.ownFlags = flags;
-      device.ownValue = value;
+      // Our own state, put back when we leave (PutBack): read until the
+      // host's word changed it. A device streamed in again keeps its state
+      // object (the host's word, once kept): read again, our own was lost
+      // and nothing was put back (from fa3f5e03's fresh look).
+      if !device.kept {
+        device.ownStatus = status;
+        device.ownFlags = flags;
+        device.ownValue = value;
+      }
       if !device.known {
         // What is it in the session? (Answered only when it differs.)
         TandemNative.AskDevice(device.entity, device.cls, status, flags, value);
@@ -849,9 +855,12 @@ public class TandemDevices extends ScriptableSystem {
     let value = TandemDevices.ValueOf(ps);
     if !device.seen {
       device.seen = true;
-      device.ownStatus = status;
-      device.ownFlags = flags;
-      device.ownValue = value;
+      // (our own state: as Look, once the host's word kept it, not again)
+      if !device.kept {
+        device.ownStatus = status;
+        device.ownFlags = flags;
+        device.ownValue = value;
+      }
     }
     device.status = status;
     device.flags = flags;
