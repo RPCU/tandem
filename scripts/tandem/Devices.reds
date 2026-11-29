@@ -43,7 +43,8 @@
 // hostile [KIND] | device floor N|other | device station N
 // KIND: door autodoor (opens itself) lift camera turret sentry (not the
 // police's) barrel (whole) mine (a placed trap, whole) ap radio vending
-// billboard any. near and
+// billboard any, or a device's entity (hex, as near names it: the partner
+// goes to our door, locked or not in its world). near and
 // goto look 200 m around our V (goto puts it beside the device, or M m from
 // it on our side), the rest 40 m.
 
@@ -1518,7 +1519,7 @@ public class TandemDevices extends ScriptableSystem {
       if device.attached {
         let object = GameInstance.FindEntityByID(game, device.entity) as GameObject;
         let ps = this.StateOf(device);
-        if IsDefined(object) && IsDefined(ps) && TandemDevices.IsKind(ps, kind) {
+        if IsDefined(object) && IsDefined(ps) && (TandemDevices.IsKind(ps, kind) || Equals(TandemNative.EntityHex(device.entity), kind)) {
           let far = Vector4.Distance(here, object.GetWorldPosition());
           if far < distance {
             distance = far;

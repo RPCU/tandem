@@ -23,13 +23,15 @@ pat "$(awk -v x="$x" 'BEGIN { print x + 1.0 }') $y $z"
 mark
 pmark
 # The partner's V at the door: its own game's door opens for it, and asks
-# the host; ours opens with it.
-pcmd device goto autodoor
-expect_partner "devices: at autodoor $door " 10
+# the host; ours opens with it. Our door by its entity: "goto autodoor"
+# takes only unlocked ones there, so a door locked in the partner's world
+# was never reached and the check below could not see it (2026-11-29).
+pcmd device goto "$door"
+expect_partner "devices: at $door $door " 10
 # Locked in the partner's world, it opens for nobody there: said, not
 # waited for.
-! psince | grep -qE "devices: at autodoor $door [A-Za-z]+: .*, (locked|sealed)" ||
-  fail "the door $door is locked or sealed in the partner's world: $(psince | grep -oE "devices: at autodoor $door .*" | tail -1)"
+! psince | grep -qE "devices: at $door $door [A-Za-z]+: .*, ([a-z]+\+)*(locked|sealed)" ||
+  fail "the door $door is locked or sealed in the partner's world: $(psince | grep -oE "devices: at $door $door .*" | tail -1)"
 expect_partner "devices: $door [A-Za-z]+ changed here \\([a-z]+, [a-z+]*open[a-z+]*, value -?[0-9]+\\): asked of the host" 10
 expect "devices: player [0-9]+ operated $door" 10
 pause 2
