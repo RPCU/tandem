@@ -47,6 +47,7 @@ addresses, 192.0.2.x / 198.51.100.x / 203.0.113.x, and fake names).
 | `task strings:check`    | player-facing texts only from `Text.reds`, English + French  |
 | `task menu:check`       | co-op menu: settings rows aligned, texts EN + FR, no dupes   |
 | `task threads:check`    | script hooks that may run on job threads only read and queue |
+| `task logic:check`      | no new script function full of decisions: rules go in core   |
 | `task refs:check`       | script calls of ours and our TweakDB records exist           |
 | `task scenarios:check`  | scenarios name real peer flags, commands, helpers, log lines |
 | `task degraded:check`   | degradation ids: catalogue, texts EN + FR, doc rows, uses    |
@@ -71,7 +72,7 @@ of memory); push the branch and read the run (Git, below). Locally, the
 cheap ones: `task relay:test` for `relay/`, `task pilot:test` for
 `tools/pilot/`, `task k8s:check` for `deploy/`,
 `task natives:check`, `task strings:check`, `task menu:check`,
-`task threads:check`, `task refs:check`, `task scenarios:check`,
+`task threads:check`, `task logic:check`, `task refs:check`, `task scenarios:check`,
 `task degraded:check`, `task coverage:check` and `task docs:check`;
 `task scripts:check` for `scripts/` needs the game machine.
 
@@ -219,6 +220,22 @@ build slots) and copies the DLL, `.pdb` and `tandem-peer` back; then
 - A line per puppet, proxy, hit, shot or frame is `log::Debug` /
   `TandemNative.LogDebug` (`log = debug`, which the test roles set);
   `info` is quiet (`netcode.md`, Frame cost).
+
+### Decision logic in core
+
+- **A rule is a core function; the script reads, asks, acts.** Who owns,
+  when to hide or show, which phase, which target, what to send: a function
+  of plain values in `core/` with its doctest, reached from the script by a
+  native (its `*Natives.reds` pair). The script gathers what the game says
+  into values, calls the rule, and does what it answers. A rule in a script
+  is tested only on one or two full games.
+- `task logic:check` (`tools/scripts-logic.py`, in CI) refuses a new script
+  function over its bars (a rule of 6 decisions, one mixed with game calls
+  of 10) unless the comment above it says `// script logic: <why>`;
+  `tools/scripts-logic.known` holds the older ones and only shrinks
+  (`-- --report`: where the scripts' decisions are). A rule moved into core
+  keeps its behaviour exactly, its floats `float` as the script's
+  (`testing.md`, "Testing without the game").
 
 ### In-game testing
 
