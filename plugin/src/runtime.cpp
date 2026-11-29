@@ -619,6 +619,13 @@ void Runtime::Stop() {
     m_tracks.clear();
     m_vehicles.clear();
   }
+  {
+    // No light follows another game's colours once the session is over
+    // (Lights.reds' End says so too): left, a guest's lights stayed frozen
+    // on the host's last colours, their own changes dropped by the hook.
+    std::lock_guard _(m_lightsLock);
+    m_lightsFollowed.clear();
+  }
   std::lock_guard _(m_posesLock);
   m_poses.clear();
   m_actorPoses.clear();

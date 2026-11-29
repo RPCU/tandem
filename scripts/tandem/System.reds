@@ -362,6 +362,9 @@ public class TandemSystem extends ScriptableSystem {
     if IsDefined(this.m_wheels) {
       this.m_wheels.End();
     }
+    if IsDefined(this.m_lights) {
+      this.m_lights.End();
+    }
   }
 
   public static func Of(game: GameInstance) -> ref<TandemSystem> {
