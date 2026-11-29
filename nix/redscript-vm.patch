@@ -5476,7 +5476,7 @@ new file mode 100644
 index 0000000..d3e87f3
 --- /dev/null
 +++ b/vm/src/world.rs
-@@ -0,0 +1,620 @@
+@@ -0,0 +1,598 @@
 +// A small fake world for tests: entities by EntityID (what FindEntityByID
 +// finds), objects by name (the player, systems, TweakDB records), and the
 +// game's natives that read them. The scene is built from script (the tests'
@@ -5508,8 +5508,6 @@ index 0000000..d3e87f3
 +pub struct World<'gc> {
 +    pub entities: Vec<(u64, Obj<'gc>)>,
 +    pub named: Vec<(String, Value<'gc>)>,
-+    // DynamicEntitySystem.CreateEntity's ids, spawning until one is placed.
-+    pub created: Vec<u64>,
 +}
 +
 +impl<'gc> World<'gc> {
@@ -5723,8 +5721,7 @@ index 0000000..d3e87f3
 +    // Codeware's DynamicEntitySystem over the scene's entities: tags from
 +    // what the scene gave ("tags", TandemVmTag). An entity of the scene is
 +    // managed unless its "managed" native says false (a world vehicle); an
-+    // id CreateEntity gave is managed, spawning until an entity is placed
-+    // there, and gone again by DeleteEntity.
++    // id is spawning while the scene names it ("spawning:<hash>"), else not.
 +    let x = l.clone();
 +    meta.register_raw_native("DynamicEntitySystem.GetEntity", raw(move |mc, st, _| {
 +        let id = st.pop(mc).unwrap();
@@ -5737,33 +5734,14 @@ index 0000000..d3e87f3
 +    }));
 +    let x = l.clone();
 +    meta.register_raw_native("DynamicEntitySystem.IsManaged", raw(move |mc, st, _| {
-+        let hash = x.id_hash(&st.pop(mc).unwrap());
-+        let world = st.world();
-+        let found = world.find(hash);
++        let found = st.world().find(x.id_hash(&st.pop(mc).unwrap()));
 +        let unmanaged = found.as_instance().and_then(|i| i.borrow().native("managed"));
-+        Some(Value::Bool(world.created.contains(&hash) || !found.is_null() && !matches!(unmanaged, Some(Value::Bool(false)))))
++        Some(Value::Bool(!found.is_null() && !matches!(unmanaged, Some(Value::Bool(false)))))
 +    }));
 +    let x = l.clone();
 +    meta.register_raw_native("DynamicEntitySystem.IsSpawning", raw(move |mc, st, _| {
 +        let hash = x.id_hash(&st.pop(mc).unwrap());
-+        let world = st.world();
-+        Some(Value::Bool(world.created.contains(&hash) && world.find(hash).is_null()))
-+    }));
-+    let x = l.clone();
-+    meta.register_raw_native("DynamicEntitySystem.CreateEntity", raw(move |mc, st, _| {
-+        st.pop(mc);
-+        let mut world = st.world_mut(mc);
-+        let hash = 0x7A00_0000 + world.created.len() as u64 + 1;
-+        world.created.push(hash);
-+        Some(x.id.make(mc, vec![Value::U64(hash)]))
-+    }));
-+    let x = l.clone();
-+    meta.register_raw_native("DynamicEntitySystem.DeleteEntity", raw(move |mc, st, _| {
-+        let hash = x.id_hash(&st.pop(mc).unwrap());
-+        let mut world = st.world_mut(mc);
-+        world.created.retain(|h| *h != hash);
-+        world.remove(hash);
-+        None
++        Some(Value::Bool(!matches!(st.world().get(&format!("spawning:{hash}")), Value::Obj(Obj::Null))))
 +    }));
 +    let tagged = |st: &VMRoot<'_>, pool: &ConstantPool, tag: &str| -> Vec<usize> {
 +        let world = st.world();

@@ -941,8 +941,8 @@ the pure ones answer as core does.
   facing our V's way, delays and queued requests kept never run, no time
   dilation, nothing mounted, nothing looked at. `DynamicEntitySystem`: an
   entity of the scene is managed unless its `"managed"` native says false
-  (a world vehicle); `CreateEntity` gives a new id, managed and spawning
-  until an entity is placed there; `DeleteEntity` removes it. `VmCar` is
+  (a world vehicle); an id is spawning while the scene names it
+  (`"spawning:<hash>"`), else not. `VmCar` is
   a `WheeledObject` (not of the crowd until `vmCrowd`, whole until
   `vmDestroyed`). `things.rs`: each object's
   inventory (`TransactionSystem`: gameItemData by ItemID with a quantity;

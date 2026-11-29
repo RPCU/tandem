@@ -578,7 +578,9 @@ public class TandemVmTestTraffic {
     TandemVmEqualInt(car.goneTries, 1, "asked for again");
     TandemVmAssert(StrContains(TandemVmGetStr("log"), "street: check: vehicle 42's body was gone for 3"), "said");
     TandemVmEqualStr(TandemVmGetStr("fallback"), "street body respawned: vehicle 42's body was gone for 3 s (1 in a row)", "a fallback, registered");
-    TandemVmAssert(car.body != EntityID.FromHash(8501ul) && GameInstance.GetDynamicEntitySystem().IsSpawning(car.body), "a new body asked for");
+    TandemVmAssert(car.body != EntityID.FromHash(8501ul), "a new body asked for");
+    TandemVmAssert(StrContains(TandemVmGetStr("created"), "Vehicle.Test at 0;"), "of its record, where it was last said");
+    TandemVmSet(s"spawning:\(EntityID.GetHash(car.body))", new VmStreet());
     traffic.VmTestCheck(20.0);
     TandemVmAssert(car.goneSince == 0.0 && car.goneTries == 1, "its body on its way: not gone, its tries kept");
   }
