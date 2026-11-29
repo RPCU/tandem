@@ -2705,6 +2705,9 @@ public class TandemSystem extends ScriptableSystem {
       TandemVisibility.Show(game, player, n"nolook", 0.3);
     }
     spec.recordID = TDBID.Create(record);
+    if IsDefined(this.m_npcs) {
+      this.m_npcs.WatchSpotRecord(spec.recordID);
+    }
     spec.position = position;
     spec.orientation = local.GetWorldOrientation();
     spec.alwaysSpawned = true;

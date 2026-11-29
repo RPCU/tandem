@@ -458,6 +458,20 @@ public class TandemSpot {
           others += 1;
         }
       }
+      // An NPC that was ours before (a region's hand-over: pair-world
+      // 2026-11-29) was built without our component, by its own community,
+      // and may sit in the game's own spot already: kept in it, jumped to
+      // the owner's entries as ours would be.
+      if GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(body) {
+        if hold != 0u {
+          TandemNative.HoldPuppet(hold, true);
+        }
+        this.state = 1;
+        this.path = path;
+        this.since = now;
+        TandemNative.Log(s"\(label) has no workspot component, already in the game's own: kept in it");
+        return;
+      }
       TandemNative.Log(s"\(label) has no workspot component (\(others) of another name)");
       TandemDegraded.Fallback("workspot not entered", s"\(label) has no workspot component: left standing");
       this.path = path;
