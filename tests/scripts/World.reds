@@ -1,0 +1,330 @@
+// A small fake world for the tests (docs/architecture/testing.md, "Running
+// the scripts outside the game"): the scene's natives (the runner's,
+// redscript-vm world.rs and shell/src/stubs.rs) and script fakes of the
+// game's classes. A native method called on a fake (a script subclass)
+// runs the fake's method of that name; a static native with no body runs
+// VmStubs*.<Class>_<Method>.
+//
+// The names the game's natives read: "player" (PlayerSystem's local player,
+// what GetPlayer returns),
+// "GameInstance.<getter>" by the getter's name ("GetStatusEffectSystem"...),
+// "system:<name>" (ScriptableSystemsContainer.Get), "record:<TweakDBID>"
+// (TweakDBInterface.Get*Record).
+
+native func TandemVmSet(key: String, obj: ref<IScriptable>) -> Void
+native func TandemVmGet(key: String) -> ref<IScriptable>
+// The entity is found by FindEntityByID(id); its GetEntityID, GetWorldPosition,
+// GetWorldOrientation, GetWorldForward... say these.
+native func TandemVmPlace(entity: ref<Entity>, id: EntityID, position: Vector4, yaw: Float) -> Void
+native func TandemVmRemove(entity: ref<Entity>) -> Void
+// What Entity.QueueEvent got, in order.
+native func TandemVmQueued(entity: ref<Entity>) -> array<ref<Event>>
+
+// The scene: its systems, then entities placed in it.
+public abstract class VmScene {
+  public static func Reset() -> Void {
+    TandemVmSet("GetStatusEffectSystem", new VmStatusEffects());
+    TandemVmSet("GetStatPoolsSystem", new VmStatPools());
+    TandemVmSet("GetScriptableSystemsContainer", new VmSystems());
+    TandemVmSet("GetPlayerSystem", new PlayerSystem());
+  }
+
+  public static func Effects() -> ref<VmStatusEffects> {
+    return TandemVmGet("GetStatusEffectSystem") as VmStatusEffects;
+  }
+
+  public static func Pools() -> ref<VmStatPools> {
+    return TandemVmGet("GetStatPoolsSystem") as VmStatPools;
+  }
+
+  // An NPC at `position`, its health 100%.
+  public static func Npc(hash: Uint64, record: TweakDBID, position: Vector4) -> ref<VmNpc> {
+    let npc = new VmNpc();
+    npc.vmRecord = record;
+    npc.vmAttitude = new VmAttitude();
+    TandemVmPlace(npc, EntityID.FromHash(hash), position, 0.0);
+    VmScene.Pools().Set(EntityID.FromHash(hash), gamedataStatPoolType.Health, 100.0);
+    return npc;
+  }
+
+  // Our V: GetPlayer's answer.
+  public static func Player(hash: Uint64, position: Vector4) -> ref<VmPlayer> {
+    let player = new VmPlayer();
+    player.vmAttitude = new VmAttitude();
+    TandemVmPlace(player, EntityID.FromHash(hash), position, 0.0);
+    VmScene.Pools().Set(EntityID.FromHash(hash), gamedataStatPoolType.Health, 100.0);
+    TandemVmSet("player", player);
+    return player;
+  }
+
+  // A status effect record: GetStatusEffectRecord finds it.
+  public static func Record(id: TweakDBID, type: gamedataStatusEffectType, tags: array<CName>) -> ref<VmEffectRecord> {
+    let record = new VmEffectRecord();
+    record.vmId = id;
+    record.vmTags = tags;
+    let typed = new VmEffectType();
+    typed.vmType = type;
+    record.vmType = typed;
+    TandemVmSet("record:" + TDBID.ToStringDEBUG(id), record);
+    return record;
+  }
+}
+
+public class VmSystems extends ScriptableSystemsContainer {}
+
+// StatusEffectSystem: the effects on each entity.
+public class VmStatusEffects extends StatusEffectSystem {
+  public let vmEffects: array<ref<VmEffect>>;
+  // What was asked of it, in order: "+Id" applied, "-Id" removed.
+  public let vmLog: array<String>;
+
+  public func Add(owner: EntityID, record: ref<StatusEffect_Record>, instigator: EntityID) -> ref<VmEffect> {
+    let effect = new VmEffect();
+    effect.vmOwner = owner;
+    effect.vmRecord = record;
+    effect.vmInstigator = instigator;
+    ArrayPush(this.vmEffects, effect);
+    return effect;
+  }
+
+  public func ApplyStatusEffect(objID: EntityID, statusEffectID: TweakDBID, opt instigatorID: TweakDBID, opt instigatorEntityID: EntityID, opt applyCount: Uint32, opt direction: Vector4, opt isSavable: Bool, opt proxyEntityID: EntityID) -> Bool {
+    let record = TweakDBInterface.GetStatusEffectRecord(statusEffectID);
+    if !IsDefined(record) {
+      return false;
+    }
+    this.Add(objID, record, instigatorEntityID);
+    ArrayPush(this.vmLog, "+" + TDBID.ToStringDEBUG(statusEffectID));
+    return true;
+  }
+
+  public func RemoveStatusEffect(objID: EntityID, statusEffectID: TweakDBID, opt removeCount: Uint32) -> Bool {
+    let i = 0;
+    while i < ArraySize(this.vmEffects) {
+      let effect = this.vmEffects[i];
+      if effect.vmOwner == objID && effect.vmRecord.GetID() == statusEffectID {
+        ArrayErase(this.vmEffects, i);
+        ArrayPush(this.vmLog, "-" + TDBID.ToStringDEBUG(statusEffectID));
+        return true;
+      }
+      i += 1;
+    }
+    return false;
+  }
+
+  public func HasStatusEffect(objID: EntityID, statusEffectID: TweakDBID) -> Bool {
+    for effect in this.vmEffects {
+      if effect.vmOwner == objID && effect.vmRecord.GetID() == statusEffectID {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  public func HasOfType(objID: EntityID, type: gamedataStatusEffectType) -> Bool {
+    for effect in this.vmEffects {
+      let typed = effect.vmRecord.StatusEffectType();
+      if effect.vmOwner == objID && IsDefined(typed) && Equals(typed.Type(), type) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  public func HasWithTag(objID: EntityID, tag: CName) -> Bool {
+    for effect in this.vmEffects {
+      if effect.vmOwner == objID && effect.vmRecord.GameplayTagsContains(tag) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  public func GetAppliedEffects(objID: EntityID, out appliedEffects: array<ref<StatusEffect>>) -> Void {
+    ArrayClear(appliedEffects);
+    for effect in this.vmEffects {
+      if effect.vmOwner == objID {
+        ArrayPush(appliedEffects, effect);
+      }
+    }
+  }
+
+  // The ids on an entity, for a test to read ("A B", "none").
+  public func On(objID: EntityID) -> String {
+    let out = "";
+    for effect in this.vmEffects {
+      if effect.vmOwner == objID {
+        out += (StrLen(out) > 0 ? " " : "") + TDBID.ToStringDEBUG(effect.vmRecord.GetID());
+      }
+    }
+    return StrLen(out) > 0 ? out : "none";
+  }
+}
+
+public class VmEffect extends StatusEffect {
+  public let vmOwner: EntityID;
+  public let vmRecord: ref<StatusEffect_Record>;
+  public let vmInstigator: EntityID;
+
+  public func GetRecord() -> wref<StatusEffect_Record> {
+    return this.vmRecord;
+  }
+
+  public func GetInstigatorEntityID() -> EntityID {
+    return this.vmInstigator;
+  }
+}
+
+public class VmEffectRecord extends StatusEffect_Record {
+  public let vmId: TweakDBID;
+  public let vmTags: array<CName>;
+  public let vmType: ref<VmEffectType>;
+
+  public func GetID() -> TweakDBID {
+    return this.vmId;
+  }
+
+  public func GameplayTagsContains(tag: CName) -> Bool {
+    return ArrayContains(this.vmTags, tag);
+  }
+
+  public func GameplayTags() -> array<CName> {
+    return this.vmTags;
+  }
+
+  public func StatusEffectType() -> wref<StatusEffectType_Record> {
+    return this.vmType;
+  }
+}
+
+public class VmEffectType extends StatusEffectType_Record {
+  public let vmType: gamedataStatusEffectType;
+
+  public func Type() -> gamedataStatusEffectType {
+    return this.vmType;
+  }
+}
+
+// StatPoolsSystem: one value per entity and pool (percent; a 0 is "reached
+// its minimum").
+public class VmStatPools extends StatPoolsSystem {
+  public let vmHashes: array<Uint64>;
+  public let vmTypes: array<gamedataStatPoolType>;
+  public let vmValues: array<Float>;
+  // What was asked of it: "Pool=value" for each RequestSettingStatPoolValue.
+  public let vmLog: array<String>;
+
+  private func Index(hash: Uint64, type: gamedataStatPoolType) -> Int32 {
+    let i = 0;
+    while i < ArraySize(this.vmHashes) {
+      if this.vmHashes[i] == hash && Equals(this.vmTypes[i], type) {
+        return i;
+      }
+      i += 1;
+    }
+    return -1;
+  }
+
+  public func Set(id: EntityID, type: gamedataStatPoolType, value: Float) -> Void {
+    let hash = EntityID.ToHash(id);
+    let i = this.Index(hash, type);
+    if i >= 0 {
+      this.vmValues[i] = value;
+      return;
+    }
+    ArrayPush(this.vmHashes, hash);
+    ArrayPush(this.vmTypes, type);
+    ArrayPush(this.vmValues, value);
+  }
+
+  public func GetStatPoolValue(objID: StatsObjectID, statPoolType: gamedataStatPoolType, opt perc: Bool) -> Float {
+    let i = this.Index(objID.entityHash, statPoolType);
+    return i >= 0 ? this.vmValues[i] : 0.0;
+  }
+
+  public func HasStatPoolValueReachedMin(objID: StatsObjectID, statPoolType: gamedataStatPoolType) -> Bool {
+    let i = this.Index(objID.entityHash, statPoolType);
+    return i >= 0 && this.vmValues[i] <= 0.0;
+  }
+
+  public func RequestSettingStatPoolValue(objID: StatsObjectID, statPoolType: gamedataStatPoolType, newValue: Float, instigator: wref<GameObject>, opt perc: Bool, opt ignoreCustomLimit: Bool) -> Void {
+    ArrayPush(this.vmLog, s"\(statPoolType)=\(newValue)");
+    let i = this.Index(objID.entityHash, statPoolType);
+    if i >= 0 {
+      this.vmValues[i] = newValue;
+    }
+  }
+}
+
+public class VmAttitude extends AttitudeAgent {
+  public let vmTowards: EAIAttitude;
+
+  public func GetAttitudeTowards(other: ref<AttitudeAgent>) -> EAIAttitude {
+    return this.vmTowards;
+  }
+}
+
+// An NPC: what our scripts read of one.
+public class VmNpc extends NPCPuppet {
+  public let vmRecord: TweakDBID;
+  public let vmType: gamedataNPCType;
+  public let vmRarity: gamedataNPCRarity;
+  public let vmBoss: Bool;
+  public let vmHighLevel: gamedataNPCHighLevelState;
+  public let vmAttitude: ref<VmAttitude>;
+
+  public func GetRecordID() -> TweakDBID {
+    return this.vmRecord;
+  }
+
+  public func GetNPCType() -> gamedataNPCType {
+    return this.vmType;
+  }
+
+  public func GetNPCRarity() -> gamedataNPCRarity {
+    return this.vmRarity;
+  }
+
+  public func IsBoss() -> Bool {
+    return this.vmBoss;
+  }
+
+  public func GetHighLevelStateFromBlackboard() -> gamedataNPCHighLevelState {
+    return this.vmHighLevel;
+  }
+
+  public func GetAttitudeAgent() -> ref<AttitudeAgent> {
+    return this.vmAttitude;
+  }
+
+  public func GetWeakspotComponent() -> ref<WeakspotComponent> {
+    return null;
+  }
+}
+
+public class VmPlayer extends PlayerPuppet {
+  public let vmAttitude: ref<VmAttitude>;
+
+  public func GetAttitudeAgent() -> ref<AttitudeAgent> {
+    return this.vmAttitude;
+  }
+
+  // No player state machine here (no blackboards): no car driven remotely.
+  public func GetPlayerStateMachineBlackboard() -> ref<IBlackboard> {
+    return null;
+  }
+}
+
+// The game's static natives the fakes above answer.
+public abstract class VmStubsWorld {
+  public static func StatusEffectSystem_ObjectHasStatusEffect(target: wref<GameObject>, statusEffectID: TweakDBID) -> Bool {
+    return IsDefined(target) && VmScene.Effects().HasStatusEffect(target.GetEntityID(), statusEffectID);
+  }
+
+  public static func StatusEffectSystem_ObjectHasStatusEffectOfType(target: wref<GameObject>, statusEffectType: gamedataStatusEffectType) -> Bool {
+    return IsDefined(target) && VmScene.Effects().HasOfType(target.GetEntityID(), statusEffectType);
+  }
+
+  public static func StatusEffectSystem_ObjectHasStatusEffectWithTag(target: wref<GameObject>, tag: CName) -> Bool {
+    return IsDefined(target) && VmScene.Effects().HasWithTag(target.GetEntityID(), tag);
+  }
+}

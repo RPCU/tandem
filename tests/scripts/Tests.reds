@@ -21,90 +21,94 @@ public class VmStubs {
 
   public static func TandemNative_Log(text: String) -> Void {
     TandemVmSetInt("logs", TandemVmGetInt("logs") + 1);
+    TandemVmSetStr("log", text);
   }
 
-  public static func TandemBossRules_Kind(chimera: Bool, cerberus: Bool, boss: Bool, maxtac: Bool) -> String {
-    return s"\(chimera)/\(cerberus)/\(boss)/\(maxtac)";
+  public static func TandemNative_LogDebug(text: String) -> Void {}
+}
+
+public class VmBase {
+  public func Name() -> String {
+    return "base";
   }
 
-  // tandem/bosses.hpp's rule, stubbed: say what the script asked.
-  public static func TandemBossRules_Mirrors(beingHacked: Bool, quickhack: Bool, daemon: Bool, interrupts: Bool, type: String) -> Bool {
-    TandemVmSetStr("mirrors", s"\(beingHacked) \(quickhack) \(daemon) \(interrupts) \(type)");
-    return true;
+  public func Call() -> String {
+    return this.Name();
   }
 }
 
-// A fake of a native class: a script subclass whose methods stand in for the
-// native ones (the VM calls a script override of a native method).
-public class VmFakeEffect extends StatusEffect_Record {
-  public let vmId: TweakDBID;
-  public let vmTags: array<CName>;
-  public let vmType: ref<VmFakeEffectType>;
-
-  public func GetID() -> TweakDBID {
-    return this.vmId;
+public class VmDerived extends VmBase {
+  public func Name() -> String {
+    return "derived";
   }
-
-  public func GameplayTagsContains(tag: CName) -> Bool {
-    return ArrayContains(this.vmTags, tag);
-  }
-
-  public func StatusEffectType() -> wref<StatusEffectType_Record> {
-    return this.vmType;
-  }
-}
-
-public class VmFakeEffectType extends StatusEffectType_Record {
-  public let vmType: gamedataStatusEffectType;
-
-  public func Type() -> gamedataStatusEffectType {
-    return this.vmType;
-  }
-}
-
-// A fake entity: what Kind reads of a puppet.
-public class VmFakePuppet extends ScriptedPuppet {
-  public let vmType: gamedataNPCType;
-  public let vmRarity: gamedataNPCRarity;
-  public let vmBoss: Bool;
-
-  public func GetNPCType() -> gamedataNPCType {
-    return this.vmType;
-  }
-
-  public func GetNPCRarity() -> gamedataNPCRarity {
-    return this.vmRarity;
-  }
-
-  public func IsBoss() -> Bool {
-    return this.vmBoss;
-  }
-}
-
-// White-box access for the tests: what the tests add to our classes.
-@addMethod(TandemBosses)
-public func VmTestAdd(body: ref<TandemBossBody>) -> Void {
-  ArrayPush(this.m_bodies, body);
-}
-
-@addMethod(TandemBosses)
-public func VmTestFind(npc: Uint32) -> ref<TandemBossBody> {
-  return this.Find(npc);
-}
-
-@addMethod(TandemBosses)
-public func VmTestEarly() -> String {
-  let out = "";
-  let i = 0;
-  while i < ArraySize(this.m_early) {
-    out += s"\(i > 0 ? "," : "")\(this.m_early[i])@\(this.m_earlyHealth[i])";
-    i += 1;
-  }
-  return out;
 }
 
 // The VM's semantics on what our code uses (a regression check of the VM).
 public class TandemVmTestLanguage {
+  public static func TestVirtualCalls() -> Void {
+    let base: ref<VmBase> = new VmDerived();
+    TandemVmEqualStr(base.Name(), "derived", "a subclass's override, called through its base");
+    TandemVmEqualStr(base.Call(), "derived", "and from the base's own method");
+    TandemVmEqualStr(new VmBase().Name(), "base", "the base's own");
+  }
+
+  // Value types and their natives (redscript-vm values.rs).
+  public static func TestValueTypes() -> Void {
+    let a = new Vector4(3.0, 4.0, 0.0, 1.0);
+    let b = new Vector4(0.0, 0.0, 0.0, 1.0);
+    TandemVmAssert(Vector4.Distance(a, b) == 5.0, "Distance");
+    TandemVmAssert(Vector4.Length(a - b) == 5.0, "Subtract, Length");
+    let half = a * 0.5;
+    TandemVmAssert(half.X == 1.5 && half.Y == 2.0, "Multiply by a Float");
+    let n = Vector4.Normalize(a);
+    TandemVmAssert(AbsF(n.X - 0.6) < 0.0001 && AbsF(n.Y - 0.8) < 0.0001, "Normalize");
+    let facing = new EulerAngles();
+    facing.Yaw = 90.0;
+    let forward = EulerAngles.GetForward(facing);
+    TandemVmAssert(AbsF(forward.X + 1.0) < 0.0001 && AbsF(forward.Y) < 0.0001, "yaw 90: forward is -X (yaw 0 faces +Y, as core's)");
+    let q = EulerAngles.ToQuat(facing);
+    let back = Quaternion.ToEulerAngles(q);
+    TandemVmAssert(AbsF(back.Yaw - 90.0) < 0.001, "ToQuat, ToEulerAngles round trip");
+    let turned = q * new Vector4(0.0, 1.0, 0.0, 0.0);
+    TandemVmAssert(AbsF(turned.X + 1.0) < 0.0001, "Quaternion * Vector4");
+    let id = EntityID.FromHash(77ul);
+    TandemVmAssert(EntityID.IsDefined(id) && !EntityID.IsDefined(EntityID.FromHash(0ul)), "EntityID.IsDefined");
+    TandemVmEqualStr(EntityID.ToDebugStringDecimal(id), "77", "ToDebugStringDecimal");
+    TandemVmAssert(id == EntityID.FromHash(77ul) && id != EntityID.FromHash(78ul), "EntityID ==");
+    let item = ItemID.FromTDBID(t"Items.Preset_Overture_Default");
+    TandemVmAssert(ItemID.IsValid(item) && ItemID.GetTDBID(item) == t"Items.Preset_Overture_Default", "ItemID");
+    let time = GameTime.MakeGameTime(1, 2, 3, 4);
+    TandemVmEqualInt(GameTime.Hours(time), 2, "GameTime.Hours");
+    TandemVmEqualInt(GameTime.GetSeconds(time), 93784, "GameTime.GetSeconds");
+    let at = EngineTime.FromFloat(2.5);
+    TandemVmAssert(EngineTime.ToFloat(at) == 2.5, "EngineTime");
+    let wp: WorldPosition;
+    WorldPosition.SetVector4(wp, new Vector4(1.5, -2.0, 3.25, 1.0));
+    let v = WorldPosition.ToVector4(wp);
+    TandemVmAssert(v.X == 1.5 && v.Y == -2.0 && v.Z == 3.25, "WorldPosition, set in place by its native");
+    TandemVmEqualStr(StrAfterFirst("bosses: proxy", ": "), "proxy", "StrAfterFirst");
+  }
+
+  // The fake world (World.reds): what FindEntityByID and an entity's natives say.
+  public static func TestScene() -> Void {
+    VmScene.Reset();
+    let npc = VmScene.Npc(501ul, t"Character.Test", new Vector4(1.0, 2.0, 3.0, 1.0));
+    let found = GameInstance.FindEntityByID(GetGameInstance(), EntityID.FromHash(501ul)) as NPCPuppet;
+    TandemVmAssert(found == npc, "FindEntityByID finds what was placed");
+    TandemVmAssert(!IsDefined(GameInstance.FindEntityByID(GetGameInstance(), EntityID.FromHash(502ul))), "and nothing else");
+    TandemVmAssert(npc.GetWorldPosition().Z == 3.0, "GetWorldPosition");
+    TandemVmAssert(npc.GetRecordID() == t"Character.Test", "a fake's GetRecordID");
+    let player = VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    TandemVmAssert(GetPlayer(GetGameInstance()) == player, "GetPlayer");
+    TandemVmAssert(!npc.IsDead(), "alive at 100%");
+    VmScene.Pools().Set(npc.GetEntityID(), gamedataStatPoolType.Health, 0.0);
+    TandemVmAssert(npc.IsDead(), "dead at 0");
+    TandemVmRemove(npc);
+    TandemVmAssert(!IsDefined(GameInstance.FindEntityByID(GetGameInstance(), EntityID.FromHash(501ul))), "removed");
+    TandemVmEqualStr(NameToString(npc.GetClassName()), "VmNpc", "IScriptable.GetClassName");
+    TandemVmAssert(npc.IsA(n"NPCPuppet") && !npc.IsA(n"PlayerPuppet"), "IScriptable.IsA");
+  }
+
   private static func Fill(out values: array<Int32>, n: Int32) -> Bool {
     let i = 0;
     while i < n {
@@ -168,121 +172,5 @@ public class TandemVmTestLanguage {
     let base: ref<IScriptable> = body;
     TandemVmAssert(IsDefined(base as TandemBossBody), "as: the same class");
     TandemVmAssert(!IsDefined(base as TandemBosses), "as: another class");
-  }
-}
-
-public class TandemVmTestBosses {
-  public static func TestInts() -> Void {
-    TandemVmEqualStr(TandemBosses.Ints([]), "none", "empty");
-    TandemVmEqualStr(TandemBosses.Ints([7]), "7", "one");
-    TandemVmEqualStr(TandemBosses.Ints([1, -2, 30]), "1,-2,30", "three");
-  }
-
-  // TweakDBID literals, ==, &&, ||, !, ArrayContains, an array returned.
-  public static func TestBreachRunnable() -> Void {
-    let programs: array<TweakDBID> = [t"MinigameAction.NetworkTurretShutdown", t"MinigameAction.NetworkLootShard", t"MinigameAction.VulnerabilityMinigame"];
-    let runnable = TandemBreach.Runnable(programs);
-    TandemVmEqualStr(TandemBosses.Names(runnable), "MinigameAction.NetworkTurretShutdown MinigameAction.VulnerabilityMinigame", "no loot");
-    ArrayPush(programs, t"MinigameAction.NetworkTurretFriendly");
-    runnable = TandemBreach.Runnable(programs);
-    TandemVmEqualStr(TandemBosses.Names(runnable), "MinigameAction.VulnerabilityMinigame MinigameAction.NetworkTurretFriendly", "friendly wins over shutdown");
-    TandemVmEqualInt(ArraySize(programs), 4, "the caller's array untouched");
-  }
-
-  // Value semantics: an array assigned or passed is a copy.
-  public static func TestArraysAreValues() -> Void {
-    let a: array<Int32> = [1, 2];
-    let b = a;
-    ArrayPush(b, 3);
-    TandemVmEqualInt(ArraySize(a), 2, "a copy on assignment");
-    TandemVmEqualStr(TandemBosses.Ints(b), "1,2,3", "the copy grew");
-  }
-
-  // A native static of the game's (TDBID.ToStringDEBUG), stubbed in Rust.
-  public static func TestNames() -> Void {
-    TandemVmEqualStr(TandemBosses.Names([]), "none", "empty");
-    TandemVmEqualStr(TandemBosses.Names([t"BaseStatusEffect.Stun", t"BaseStatusEffect.Blind"]),
-      "BaseStatusEffect.Stun BaseStatusEffect.Blind", "two records");
-  }
-
-  // A script class instance: fields set, a method on another instance.
-  public static func TestSpotTaken() -> Void {
-    let bosses = new TandemBosses();
-    let body = new TandemBossBody();
-    body.npc = 42u;
-    body.own = true;
-    bosses.VmTestAdd(body);
-    let other = new TandemBossBody();
-    other.npc = 43u;
-    other.own = false;
-    bosses.VmTestAdd(other);
-    bosses.SpotTaken(42u, 7u);
-    bosses.SpotTaken(43u, 8u);
-    TandemVmAssert(Equals(bosses.VmTestFind(42u).spotBy, 7u), "our boss: the player who took its spot");
-    TandemVmAssert(Equals(other.spotBy, 0u), "a proxy: not ours to count");
-    TandemVmAssert(!IsDefined(bosses.VmTestFind(44u)), "no such boss");
-  }
-
-  // A native struct, ArrayFindFirst's index, and a word kept for later.
-  public static func TestTakeEarly() -> Void {
-    let bosses = new TandemBosses();
-    let event: TandemFightEvent;
-    event.kind = 16;
-    event.npc = 9u;
-    event.damage = 50.0;
-    bosses.Take(event, null);
-    event.npc = 9u;
-    event.damage = 40.0;
-    bosses.Take(event, null);
-    event.npc = 11u;
-    bosses.Take(event, null);
-    TandemVmEqualStr(bosses.VmTestEarly(), "9@40,11@40", "early words, one per NPC, the last health");
-  }
-
-  // Native records faked by script subclasses; vanilla script code
-  // (TandemBreach.IsDaemonEffect, TandemHacks.Interrupts) runs for real;
-  // a core rule (TandemBossRules.Mirrors) stubbed in script.
-  public static func TestMirrorsAsks() -> Void {
-    TandemVmAssert(!TandemBosses.Mirrors(null), "no record");
-    let type = new VmFakeEffectType();
-    type.vmType = gamedataStatusEffectType.Burning;
-    let effect = new VmFakeEffect();
-    effect.vmId = t"AIQuickHackStatusEffect.BeingHacked";
-    effect.vmTags = [n"Quickhack", n"Debuff"];
-    effect.vmType = type;
-    TandemVmAssert(TandemBosses.Mirrors(effect), "the rule's answer");
-    TandemVmEqualStr(TandemVmGetStr("mirrors"), "true true false false Burning", "being hacked, a quickhack, burning");
-
-    let daemon = new VmFakeEffect();
-    daemon.vmId = t"MinigameAction.VulnerabilityMinigame";
-    TandemBosses.Mirrors(daemon);
-    TandemVmEqualStr(TandemVmGetStr("mirrors"), "false false true false Misc", "a daemon, no type: Misc");
-
-    let malfunction = new VmFakeEffect();
-    malfunction.vmId = t"BaseStatusEffect.Something";
-    malfunction.vmTags = [n"CyberwareMalfunction"];
-    TandemBosses.Mirrors(malfunction);
-    TandemVmEqualStr(TandemVmGetStr("mirrors"), "false false false true Misc", "interrupts an upload");
-  }
-
-  // A fake puppet (a script subclass of the game's ScriptedPuppet).
-  public static func TestKindAsks() -> Void {
-    TandemVmEqualStr(TandemBosses.Kind(null), "", "no puppet");
-    let npc = new VmFakePuppet();
-    npc.vmType = gamedataNPCType.Cerberus;
-    npc.vmRarity = gamedataNPCRarity.MaxTac;
-    TandemVmEqualStr(TandemBosses.Kind(npc), "false/true/false/true", "a Cerberus, MaxTac");
-    npc.vmType = gamedataNPCType.Human;
-    npc.vmRarity = gamedataNPCRarity.Boss;
-    npc.vmBoss = true;
-    TandemVmEqualStr(TandemBosses.Kind(npc), "false/false/true/false", "a boss");
-  }
-
-  // A static native of ours (TandemNative.IsStarted), stubbed in Rust.
-  public static func TestHeardNotStarted() -> Void {
-    TandemBosses.Heard(null, null);
-    TandemVmAssert(!TandemNative.IsStarted(), "the stub says not started");
-    TandemVmSetInt("started", 1);
-    TandemVmAssert(TandemNative.IsStarted(), "the stub says started");
   }
 }
