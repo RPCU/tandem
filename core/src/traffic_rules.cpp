@@ -1,0 +1,159 @@
+#include "tandem/traffic.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+namespace tandem::traffic {
+float ShareReach(bool racer) { return racer ? kRacerRange : kShareRange; }
+
+float KeepReach(bool racer) { return racer ? kRacerRange : kDropRange; }
+
+bool KeepsShared(bool away, bool taken, float nearest, float reach) {
+  return !away && !taken && nearest <= reach;
+}
+
+bool MayAnnounce(bool owns, bool racer, bool held, bool away, bool known) {
+  return (owns || racer) && !held && !away && !known;
+}
+
+bool Waits(bool racer, bool waiting, float near, float waitingNear) {
+  return !racer && (!waiting || near < waitingNear);
+}
+
+bool Swaps(float waitingNear, float farNear) { return waitingNear + kSwapMargin <= farNear; }
+
+bool YieldLooks(std::int32_t afoot, std::int32_t flags, bool crowd) {
+  return afoot > 0 && (flags & 71) == 0 && crowd;
+}
+
+bool SpeedSample(float lookedAt, float since) {
+  return lookedAt > 0.0f && since > 0.05f && since < 1.0f;
+}
+
+float LaneReach(float speed, float measured) {
+  return 2.5f + std::clamp(std::max(speed, std::min(measured, 60.0f)) * 1.5f, 5.0f, 25.0f);
+}
+
+bool LaneBlocked(const proto::Vec3 &at, const proto::Vec3 &forward, const proto::Vec3 &right,
+                 float reach, std::span<const proto::Vec3> afoot) {
+  bool blocked = false;
+  for (const auto &spot : afoot) {
+    const float dx = spot.x - at.x;
+    const float dy = spot.y - at.y;
+    const float ahead = dx * forward.x + dy * forward.y;
+    const float side = std::fabs(dx * right.x + dy * right.y);
+    if (ahead > 0.0f && ahead <= reach && side <= kLaneHalf &&
+        std::fabs(spot.z - at.z) <= kLaneHeight)
+      blocked = true;
+  }
+  return blocked;
+}
+
+Yield YieldStep(bool blocked, bool yields, float clearSince, float now) {
+  if (blocked)
+    return Yield::Blocked;
+  if (!yields)
+    return Yield::Keep;
+  if (clearSince == 0.0f)
+    return Yield::Clearing;
+  return now - clearSince > kClearFor ? Yield::DriveOn : Yield::Keep;
+}
+
+bool Rebuilt(float rebuiltAt, float now) {
+  return rebuiltAt > 0.0f && now - rebuiltAt < kRebuiltFor;
+}
+
+bool MissingDue(float since, float now) { return now - since > kMissingFor; }
+
+bool ProxyChecked(bool mine, bool claimed, bool own, bool body) {
+  return !mine && !claimed && (!own || !body);
+}
+
+float RespawnWait(std::int32_t tries) {
+  return std::min(3.0f * std::pow(2.0f, static_cast<float>(tries)), 60.0f);
+}
+
+bool RespawnDue(bool asked, float goneSince, float wait, float now) {
+  return now - goneSince > (asked ? wait : kFirstAsk);
+}
+
+Respawned RespawnSaid(bool first, bool rebuilt, std::int32_t tries) {
+  if (first)
+    return Respawned::First;
+  if (rebuilt && tries == 1)
+    return Respawned::Rebuilt;
+  return Respawned::Fallback;
+}
+
+bool Orphaned(bool mine, bool listed, bool claimed, std::uint32_t runBy, std::uint32_t you) {
+  return !mine && !listed && !claimed && runBy != you;
+}
+
+bool TakesLook(bool joining, bool own, bool said, bool differs) {
+  return joining && said && differs && own;
+}
+
+Wreck WreckStep(bool destroyed, bool wrecked, bool joining) {
+  if (destroyed && !wrecked)
+    return joining ? Wreck::Put : Wreck::Blow;
+  if (!destroyed)
+    return Wreck::Health;
+  return Wreck::Keep;
+}
+
+bool WreckLook(bool look, bool said) { return look && !said; }
+
+float ShownHealth(float health) { return std::clamp(health, kShownMin, 1.0f) * 100.0f; }
+
+std::int32_t Lamps(std::int32_t flags) { return (flags & 32) != 0 ? 2 : 1; }
+
+bool LampsSay(std::int32_t lamps, std::int32_t current, bool destroyed, bool off) {
+  return lamps != current && !destroyed && !off;
+}
+
+bool LampsCheck(bool off, float lampsAt, float now, std::int32_t flags) {
+  return !off && (now - lampsAt >= kLampsEvery || now < lampsAt) && (flags & 4) == 0;
+}
+
+bool CarGiveRefused(bool mine, bool claimed, bool boarded, bool remote, bool taken, bool away) {
+  return !mine || claimed || boarded || remote || taken || away;
+}
+
+bool DrivesOn(std::int32_t flags, bool remote) { return (flags & 5) == 0 && !remote; }
+
+Retire RetireStep(bool own, bool defined, bool managed, bool seated, bool claimed, bool mounted) {
+  if (own || !defined || !managed)
+    return Retire::Leave;
+  if (seated || claimed || mounted)
+    return claimed ? Retire::Leave : Retire::Reuse;
+  return Retire::Delete;
+}
+
+std::int32_t CarFlags(bool driver, bool remote, bool prevention, bool destroyed, bool siren,
+                      bool lit, bool panic, bool abandoned) {
+  std::int32_t flags = 0;
+  if (!driver && !remote)
+    flags += 1;
+  if (prevention)
+    flags += 2;
+  if (destroyed)
+    flags += 4;
+  if (siren)
+    flags += 16;
+  if (lit)
+    flags += 32;
+  if (panic)
+    flags += 64;
+  if (abandoned)
+    flags += 128;
+  return flags;
+}
+
+std::int32_t AttackFlags(std::string_view attackType) {
+  if (attackType == "Explosion" || attackType == "PressureWave")
+    return 2;
+  if (attackType == "Melee" || attackType == "QuickMelee" || attackType == "StrongMelee")
+    return 4;
+  return 0;
+}
+} // namespace tandem::traffic

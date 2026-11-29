@@ -1,0 +1,172 @@
+// The rules Traffic.reds asks (docs/architecture/traffic.md): what is shared
+// and how far, a car stopping for a V on foot, the checks' timers, a proxy
+// as its owner says it stands, hand-overs, a vehicle's flags.
+
+#include "tandem/traffic.hpp"
+
+#include <doctest/doctest.h>
+
+#include <vector>
+
+using namespace tandem;
+using traffic::Respawned;
+using traffic::Retire;
+using traffic::Wreck;
+using traffic::Yield;
+
+TEST_CASE("traffic rules: shared within 120 m, kept to 150, a racer to 1500; the nearest first") {
+  CHECK(traffic::ShareReach(false) == 120.0f);
+  CHECK(traffic::KeepReach(false) == 150.0f);
+  CHECK(traffic::ShareReach(true) == 1500.0f);
+  CHECK(traffic::KeepReach(true) == 1500.0f);
+  CHECK(traffic::KeepsShared(false, false, 150.0f, 150.0f));
+  CHECK_FALSE(traffic::KeepsShared(false, false, 150.1f, 150.0f));
+  CHECK_FALSE(traffic::KeepsShared(true, false, 1.0f, 150.0f));
+  CHECK_FALSE(traffic::KeepsShared(false, true, 1.0f, 150.0f));
+  // Our area, or a racer; never held back, away, or known already.
+  CHECK(traffic::MayAnnounce(true, false, false, false, false));
+  CHECK(traffic::MayAnnounce(false, true, false, false, false));
+  CHECK_FALSE(traffic::MayAnnounce(false, false, false, false, false));
+  CHECK_FALSE(traffic::MayAnnounce(true, false, true, false, false));
+  CHECK_FALSE(traffic::MayAnnounce(true, false, false, true, false));
+  CHECK_FALSE(traffic::MayAnnounce(true, false, false, false, true));
+  // The share full: the nearest left out waits; a racer never does.
+  CHECK(traffic::Waits(false, false, 90.0f, 0.0f));
+  CHECK(traffic::Waits(false, true, 30.0f, 40.0f));
+  CHECK_FALSE(traffic::Waits(false, true, 40.0f, 40.0f));
+  CHECK_FALSE(traffic::Waits(true, false, 1.0f, 0.0f));
+  CHECK(traffic::Swaps(30.0f, 50.0f));
+  CHECK_FALSE(traffic::Swaps(30.0f, 49.9f));
+}
+
+TEST_CASE(
+    "traffic rules: a crowd car stops for a V on foot in its lane and drives on a second later") {
+  CHECK(traffic::YieldLooks(1, 0, true));
+  CHECK(traffic::YieldLooks(1, 16 | 32 | 128, true)); // a siren, lit, abandoned
+  CHECK_FALSE(traffic::YieldLooks(0, 0, true));
+  CHECK_FALSE(traffic::YieldLooks(1, 0, false));
+  for (const int flag : {1, 2, 4, 64})
+    CHECK_FALSE(traffic::YieldLooks(1, flag, true));
+  CHECK(traffic::SpeedSample(1.0f, 0.5f));
+  CHECK_FALSE(traffic::SpeedSample(0.0f, 0.5f));
+  CHECK_FALSE(traffic::SpeedSample(1.0f, 0.05f));
+  CHECK_FALSE(traffic::SpeedSample(1.0f, 1.0f));
+  // 1.5 s of its speed ahead, 5 m at least, 25 at most, from its nose.
+  CHECK(traffic::LaneReach(0.0f, 0.0f) == 7.5f);
+  CHECK(traffic::LaneReach(10.0f, 0.0f) == 17.5f);
+  CHECK(traffic::LaneReach(0.0f, 10.0f) == 17.5f);
+  CHECK(traffic::LaneReach(1.0f, 100.0f) == 27.5f);
+  const proto::Vec3 at{0.0f, 0.0f, 0.0f}, forward{0.0f, 1.0f, 0.0f}, right{1.0f, 0.0f, 0.0f};
+  const std::vector<proto::Vec3> ahead{{0.5f, 10.0f, 0.0f}};
+  CHECK(traffic::LaneBlocked(at, forward, right, 17.5f, ahead));
+  CHECK_FALSE(traffic::LaneBlocked(at, forward, right, 9.0f, ahead));
+  const std::vector<proto::Vec3> beside{{1.9f, 5.0f, 0.0f}}, behind{{0.0f, -2.0f, 0.0f}},
+      above{{0.0f, 5.0f, 2.6f}}, none{};
+  CHECK_FALSE(traffic::LaneBlocked(at, forward, right, 17.5f, beside));
+  CHECK_FALSE(traffic::LaneBlocked(at, forward, right, 17.5f, behind));
+  CHECK_FALSE(traffic::LaneBlocked(at, forward, right, 17.5f, above));
+  CHECK_FALSE(traffic::LaneBlocked(at, forward, right, 17.5f, none));
+  const std::vector<proto::Vec3> two{{5.0f, 5.0f, 0.0f}, {-1.0f, 3.0f, 1.0f}};
+  CHECK(traffic::LaneBlocked(at, forward, right, 17.5f, two));
+  CHECK(traffic::YieldStep(true, false, 0.0f, 5.0f) == Yield::Blocked);
+  CHECK(traffic::YieldStep(true, true, 4.0f, 5.0f) == Yield::Blocked);
+  CHECK(traffic::YieldStep(false, false, 0.0f, 5.0f) == Yield::Keep);
+  CHECK(traffic::YieldStep(false, true, 0.0f, 5.0f) == Yield::Clearing);
+  CHECK(traffic::YieldStep(false, true, 4.0f, 5.0f) == Yield::Keep);
+  CHECK(traffic::YieldStep(false, true, 4.0f, 5.1f) == Yield::DriveOn);
+}
+
+TEST_CASE("traffic rules: the checks' timers: rebuilt 20 s, missing 2 s, a body asked again 3, 6, "
+          "12... 60") {
+  CHECK(traffic::Rebuilt(10.0f, 29.9f));
+  CHECK_FALSE(traffic::Rebuilt(10.0f, 30.0f));
+  CHECK_FALSE(traffic::Rebuilt(0.0f, 1.0f));
+  CHECK(traffic::MissingDue(1.0f, 3.1f));
+  CHECK_FALSE(traffic::MissingDue(1.0f, 3.0f));
+  CHECK(traffic::ProxyChecked(false, false, false, true));
+  CHECK(traffic::ProxyChecked(false, false, true, false));
+  CHECK_FALSE(traffic::ProxyChecked(false, false, true, true)); // our world's body still here
+  CHECK_FALSE(traffic::ProxyChecked(true, false, false, false));
+  CHECK_FALSE(traffic::ProxyChecked(false, true, false, false));
+  CHECK(traffic::RespawnWait(0) == 3.0f);
+  CHECK(traffic::RespawnWait(1) == 6.0f);
+  CHECK(traffic::RespawnWait(4) == 48.0f);
+  CHECK(traffic::RespawnWait(5) == 60.0f);
+  CHECK(traffic::RespawnDue(true, 1.0f, 3.0f, 4.1f));
+  CHECK_FALSE(traffic::RespawnDue(true, 1.0f, 3.0f, 4.0f));
+  CHECK(traffic::RespawnDue(false, 1.0f, 3.0f, 1.3f)); // never asked for: a quarter second
+  CHECK_FALSE(traffic::RespawnDue(false, 1.0f, 3.0f, 1.25f));
+  CHECK(traffic::RespawnSaid(true, true, 1) == Respawned::First);
+  CHECK(traffic::RespawnSaid(false, true, 1) == Respawned::Rebuilt);
+  CHECK(traffic::RespawnSaid(false, true, 2) == Respawned::Fallback);
+  CHECK(traffic::RespawnSaid(false, false, 1) == Respawned::Fallback);
+  CHECK(traffic::Orphaned(false, false, false, 2, 3));
+  CHECK_FALSE(traffic::Orphaned(true, false, false, 2, 3));
+  CHECK_FALSE(traffic::Orphaned(false, true, false, 2, 3));
+  CHECK_FALSE(traffic::Orphaned(false, false, true, 2, 3));
+  CHECK_FALSE(traffic::Orphaned(false, false, false, 3, 3));
+}
+
+TEST_CASE("traffic rules: a proxy as its owner says: its look, its wreck, its health, its lamps") {
+  CHECK(traffic::TakesLook(true, true, true, true));
+  CHECK_FALSE(traffic::TakesLook(false, true, true, true));
+  CHECK_FALSE(traffic::TakesLook(true, false, true, true)); // a body of our making has it
+  CHECK_FALSE(traffic::TakesLook(true, true, false, true));
+  CHECK_FALSE(traffic::TakesLook(true, true, true, false));
+  CHECK(traffic::WreckStep(true, false, true) == Wreck::Put);
+  CHECK(traffic::WreckStep(true, false, false) == Wreck::Blow);
+  CHECK(traffic::WreckStep(true, true, false) == Wreck::Keep);
+  CHECK(traffic::WreckStep(false, true, false) == Wreck::Health);
+  CHECK(traffic::WreckLook(true, false));
+  CHECK_FALSE(traffic::WreckLook(true, true));
+  CHECK_FALSE(traffic::WreckLook(false, false));
+  CHECK(traffic::ShownHealth(0.0f) == doctest::Approx(2.0f));
+  CHECK(traffic::ShownHealth(0.5f) == 50.0f);
+  CHECK(traffic::ShownHealth(3.0f) == 100.0f);
+  CHECK(traffic::Lamps(32) == 2);
+  CHECK(traffic::Lamps(16) == 1);
+  CHECK(traffic::LampsSay(2, 1, false, false));
+  CHECK_FALSE(traffic::LampsSay(2, 2, false, false));
+  CHECK_FALSE(traffic::LampsSay(2, 1, true, false));
+  CHECK_FALSE(traffic::LampsSay(2, 1, false, true));
+  CHECK(traffic::LampsCheck(false, 1.0f, 3.0f, 0));
+  CHECK_FALSE(traffic::LampsCheck(false, 1.0f, 2.9f, 0));
+  CHECK(traffic::LampsCheck(false, 5.0f, 3.0f, 0)); // the clock went back
+  CHECK_FALSE(traffic::LampsCheck(true, 1.0f, 3.0f, 0));
+  CHECK_FALSE(traffic::LampsCheck(false, 1.0f, 3.0f, 4)); // a wreck
+}
+
+TEST_CASE("traffic rules: hand-overs, retiring a proxy, what a vehicle says, our hit's kind") {
+  CHECK_FALSE(traffic::CarGiveRefused(true, false, false, false, false, false));
+  CHECK(traffic::CarGiveRefused(false, false, false, false, false, false));
+  CHECK(traffic::CarGiveRefused(true, true, false, false, false, false));
+  CHECK(traffic::CarGiveRefused(true, false, true, false, false, false));
+  CHECK(traffic::CarGiveRefused(true, false, false, true, false, false));
+  CHECK(traffic::CarGiveRefused(true, false, false, false, true, false));
+  CHECK(traffic::CarGiveRefused(true, false, false, false, false, true));
+  CHECK(traffic::DrivesOn(0, false));
+  CHECK(traffic::DrivesOn(2 | 16, false));
+  CHECK_FALSE(traffic::DrivesOn(1, false));
+  CHECK_FALSE(traffic::DrivesOn(4, false));
+  CHECK_FALSE(traffic::DrivesOn(0, true));
+  // retire(own, defined, managed, seated, claimed, mounted)
+  CHECK(traffic::RetireStep(true, true, true, false, false, false) == Retire::Leave);
+  CHECK(traffic::RetireStep(false, false, true, false, false, false) == Retire::Leave);
+  CHECK(traffic::RetireStep(false, true, false, false, false, false) == Retire::Leave);
+  CHECK(traffic::RetireStep(false, true, true, true, false, false) == Retire::Reuse);
+  CHECK(traffic::RetireStep(false, true, true, false, false, true) == Retire::Reuse);
+  CHECK(traffic::RetireStep(false, true, true, false, true, false) == Retire::Leave);
+  CHECK(traffic::RetireStep(false, true, true, false, false, false) == Retire::Delete);
+  CHECK(traffic::CarFlags(true, false, false, false, false, false, false, false) == 0);
+  CHECK(traffic::CarFlags(false, false, false, false, false, false, false, false) == 1);
+  CHECK(traffic::CarFlags(false, true, false, false, false, false, false, false) == 0);
+  CHECK(traffic::CarFlags(true, false, true, true, true, true, true, true) ==
+        2 + 4 + 16 + 32 + 64 + 128);
+  CHECK(traffic::AttackFlags("Explosion") == 2);
+  CHECK(traffic::AttackFlags("PressureWave") == 2);
+  CHECK(traffic::AttackFlags("Melee") == 4);
+  CHECK(traffic::AttackFlags("QuickMelee") == 4);
+  CHECK(traffic::AttackFlags("StrongMelee") == 4);
+  CHECK(traffic::AttackFlags("Ranged") == 0);
+  CHECK(traffic::AttackFlags("") == 0);
+}

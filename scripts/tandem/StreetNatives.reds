@@ -123,3 +123,52 @@ public native class TandemStreet extends IScriptable {
   // Area owner: `player`'s puppet committed a crime here.
   public static native func SendCrime(player: Uint32, kind: Int32, flags: Int32, attack: Int32, amount: Float, npc: Uint32, car: Uint32, position: Vector4)
 }
+
+// The rules Traffic.reds asks (tandem/traffic.hpp, its doctests in
+// tests/traffic_rules_test.cpp; plugin/src/street_natives.cpp). Pure: any
+// thread.
+public native class TandemTrafficRules extends IScriptable {
+  // How far a new one of ours is shared, one shared kept (a racer: as far
+  // as a race spreads); near ones how often, how many of ours at most.
+  public static native func ShareReach(racer: Bool) -> Float
+  public static native func KeepReach(racer: Bool) -> Float
+  public static native func CarNearRange() -> Float
+  public static native func CarNearInterval() -> Float
+  public static native func CarsMax() -> Int32
+  public static native func KeepsShared(away: Bool, taken: Bool, nearest: Float, reach: Float) -> Bool
+  public static native func MayAnnounce(owns: Bool, racer: Bool, held: Bool, away: Bool, known: Bool) -> Bool
+  public static native func Waits(racer: Bool, waiting: Bool, near: Float, waitingNear: Float) -> Bool
+  public static native func Swaps(waitingNear: Float, farNear: Float) -> Bool
+  // A crowd car stopping for a V on foot. YieldStep: 0 keep, 1 blocked, 2
+  // its lane clear (timed), 3 drive on.
+  public static native func YieldLooks(afoot: Int32, flags: Int32, crowd: Bool) -> Bool
+  public static native func SpeedSample(lookedAt: Float, since: Float) -> Bool
+  public static native func LaneReach(speed: Float, measured: Float) -> Float
+  public static native func LaneBlocked(at: Vector4, forward: Vector4, right: Vector4, reach: Float, afoot: array<Vector4>) -> Bool
+  public static native func YieldStep(blocked: Bool, yields: Bool, clearSince: Float, now: Float) -> Int32
+  // The checks. RespawnSaid: 0 its first body, 1 it went with our rebuilt
+  // world, 2 a fallback.
+  public static native func Rebuilt(rebuiltAt: Float, now: Float) -> Bool
+  public static native func MissingDue(since: Float, now: Float) -> Bool
+  public static native func ProxyChecked(mine: Bool, claimed: Bool, own: Bool, body: Bool) -> Bool
+  public static native func RespawnWait(tries: Int32) -> Float
+  public static native func RespawnDue(asked: Bool, goneSince: Float, wait: Float, now: Float) -> Bool
+  public static native func RespawnSaid(first: Bool, rebuilt: Bool, tries: Int32) -> Int32
+  public static native func Orphaned(mine: Bool, listed: Bool, claimed: Bool, runBy: Uint32, you: Uint32) -> Bool
+  // A proxy as its owner says. WreckStep: 0 keep, 1 put a wreck there, 2
+  // blow it up, 3 show its health. Lamps: 2 lit, 1 dark.
+  public static native func TakesLook(joining: Bool, own: Bool, said: Bool, differs: Bool) -> Bool
+  public static native func WreckStep(destroyed: Bool, wrecked: Bool, joining: Bool) -> Int32
+  public static native func WreckLook(look: Bool, said: Bool) -> Bool
+  public static native func ShownHealth(health: Float) -> Float
+  public static native func Lamps(flags: Int32) -> Int32
+  public static native func LampsSay(lamps: Int32, current: Int32, destroyed: Bool, off: Bool) -> Bool
+  public static native func LampsCheck(off: Bool, lampsAt: Float, now: Float, flags: Int32) -> Bool
+  // Hand-overs; a proxy retired (0 leave, 1 keep for reuse, 2 delete); a
+  // vehicle's flags; our hit's flags by its gamedataAttackType's name.
+  public static native func CarGiveRefused(mine: Bool, claimed: Bool, boarded: Bool, remote: Bool, taken: Bool, away: Bool) -> Bool
+  public static native func DrivesOn(flags: Int32, remote: Bool) -> Bool
+  public static native func RetireStep(own: Bool, defined: Bool, managed: Bool, seated: Bool, claimed: Bool, mounted: Bool) -> Int32
+  public static native func CarFlags(driver: Bool, remote: Bool, prevention: Bool, destroyed: Bool, siren: Bool, lit: Bool, panic: Bool, abandoned: Bool) -> Int32
+  public static native func AttackFlags(attackType: String) -> Int32
+}

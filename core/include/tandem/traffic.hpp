@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <map>
 #include <span>
+#include <string_view>
 #include <vector>
 
 namespace tandem::traffic {
@@ -92,4 +93,109 @@ constexpr bool InRange(float distance, bool shared) {
 // The distance from `point` to the nearest of `viewers` (a large number
 // when there is none).
 float Nearest(const proto::Vec3 &point, std::span<const proto::Vec3> viewers);
+
+// ---- The rules Traffic.reds asks (TandemTrafficRules, StreetNatives.reds;
+// core/src/traffic_rules.cpp, tests/traffic_rules_test.cpp). Times are the
+// script's seconds, distances metres, floats `float` as the script's. ----
+
+// The racers of a street race of ours are shared as far as a race spreads;
+// at most kMaxAnnounced of ours at once (a Kabuki crossing had 71 within the
+// share, most of them parked); between two rounds the near ones every
+// kNearInterval.
+inline constexpr float kRacerRange = 1500.f;
+inline constexpr std::int32_t kMaxAnnounced = 96;
+inline constexpr float kNearInterval = 0.03f;
+// How far a new one of ours is shared (ShareReach), and one shared kept
+// (KeepReach): kShareRange, kDropRange, or kRacerRange for a racer.
+float ShareReach(bool racer);
+float KeepReach(bool racer);
+// One we run stays shared: our V in the city, not a player's car now, near
+// enough a V.
+bool KeepsShared(bool away, bool taken, float nearest, float reach);
+// A vehicle of our world not shared yet may be announced: our area (or a
+// racer of ours, a car our V drives remotely), not held back, our V in the
+// city, not known.
+bool MayAnnounce(bool owns, bool racer, bool held, bool away, bool known);
+// The share full: the nearest one left out (not a racer) waits for a place,
+// and takes the farthest one's when it is kSwapMargin nearer a V.
+inline constexpr float kSwapMargin = 20.f;
+bool Waits(bool racer, bool waiting, float near, float waitingNear);
+bool Swaps(float waitingNear, float farNear);
+
+// Yield: a crowd car we run (not driverless, the police, a wreck, in a
+// panic: flags & 71) stops for a partner's V on foot in its lane, 1.8 m to
+// each side, from its nose to 1.5 s of its speed ahead (5 m at least, 25 at
+// most, measured over a sample of 0.05 to 1 s when the engine says less),
+// within 2.5 m of height; on its way kClearFor after the lane is clear.
+inline constexpr float kLaneHalf = 1.8f;
+inline constexpr float kLaneHeight = 2.5f;
+inline constexpr float kClearFor = 1.0f;
+bool YieldLooks(std::int32_t afoot, std::int32_t flags, bool crowd);
+bool SpeedSample(float lookedAt, float since);
+float LaneReach(float speed, float measured);
+bool LaneBlocked(const proto::Vec3 &at, const proto::Vec3 &forward, const proto::Vec3 &right,
+                 float reach, std::span<const proto::Vec3> afoot);
+enum class Yield : std::uint8_t {
+  Keep = 0,
+  Blocked = 1,  // the clear timer goes; it stops if it was not stopped
+  Clearing = 2, // its lane clear: timed from now
+  DriveOn = 3,  // clear long enough: on its way
+};
+Yield YieldStep(bool blocked, bool yields, float clearSince, float now);
+
+// The checks once a second: a world rebuilt kRebuiltFor ago took bodies with
+// it (no fallback); one shared with no proxy is spawned after kMissingFor; a
+// proxy body gone is asked for again after RespawnWait (3 s, 6, 12... up to
+// a minute; a body never asked for, after kFirstAsk).
+inline constexpr float kRebuiltFor = 20.f;
+inline constexpr float kMissingFor = 2.f;
+inline constexpr float kFirstAsk = 0.25f;
+bool Rebuilt(float rebuiltAt, float now);
+bool MissingDue(float since, float now);
+// A proxy of ours to check: not ours to run, not being taken, and a body of
+// our own making (or one of our world's that is gone).
+bool ProxyChecked(bool mine, bool claimed, bool own, bool body);
+float RespawnWait(std::int32_t tries);
+bool RespawnDue(bool asked, float goneSince, float wait, float now);
+// What a body spawned again is: its first (put off before), one that went
+// with our rebuilt world (the first try after it), else a fallback.
+enum class Respawned : std::uint8_t { First = 0, Rebuilt = 1, Fallback = 2 };
+Respawned RespawnSaid(bool first, bool rebuilt, std::int32_t tries);
+// A proxy of a vehicle no longer shared (not ours, not being taken, not run
+// by us).
+bool Orphaned(bool mine, bool listed, bool claimed, std::uint32_t runBy, std::uint32_t you);
+
+// A proxy as its owner says it stands. Its owner's look on our own instance
+// of a placed car, as it joins; a wreck put there (joining) or blown up the
+// game's way, else its health shown (kShownMin to all of it, percents); its
+// lamps (2 lit, 1 dark) said on change, checked every kLampsEvery.
+inline constexpr float kShownMin = 0.02f;
+inline constexpr float kLampsEvery = 2.f;
+bool TakesLook(bool joining, bool own, bool said, bool differs);
+enum class Wreck : std::uint8_t { Keep = 0, Put = 1, Blow = 2, Health = 3 };
+Wreck WreckStep(bool destroyed, bool wrecked, bool joining);
+bool WreckLook(bool look, bool said);
+float ShownHealth(float health);
+std::int32_t Lamps(std::int32_t flags);
+bool LampsSay(std::int32_t lamps, std::int32_t current, bool destroyed, bool off);
+bool LampsCheck(bool off, float lampsAt, float now, std::int32_t flags);
+
+// Hand-overs (traffic.md, "Who owns an area"): ours to give unless being
+// taken, our V in it or driving it remotely, a player's car, our V away.
+bool CarGiveRefused(bool mine, bool claimed, bool boarded, bool remote, bool taken, bool away);
+// Taken: one on the move with a driver keeps the giver's speed.
+bool DrivesOn(std::int32_t flags, bool remote);
+// A proxy no longer shown: a body of our world, or not ours to delete, is
+// left; one that has had an occupant is kept for the next of its record
+// (§13.6; not one being taken); else deleted.
+enum class Retire : std::uint8_t { Leave = 0, Reuse = 1, Delete = 2 };
+Retire RetireStep(bool own, bool defined, bool managed, bool seated, bool claimed, bool mounted);
+
+// What a vehicle says of itself (TrafficSpawn, TrafficStatus flags): 1 no
+// driver (and not driven remotely), 2 police, 4 a wreck, 16 its siren, 32
+// lit, 64 in a panic, 128 abandoned.
+std::int32_t CarFlags(bool driver, bool remote, bool prevention, bool destroyed, bool siren,
+                      bool lit, bool panic, bool abandoned);
+// Our hit on a proxy (gamedataAttackType's name): 2 a blast, 4 melee, 0 else.
+std::int32_t AttackFlags(std::string_view attackType);
 } // namespace tandem::traffic

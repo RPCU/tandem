@@ -22,6 +22,8 @@
 #include <RedLib.hpp>
 
 #include <algorithm>
+#include <cstdint>
+#include <vector>
 
 namespace tandem::plugin {
 namespace {
@@ -350,6 +352,116 @@ struct TandemStreet : Red::IScriptable {
   RTTI_IMPL_TYPEINFO(TandemStreet);
   RTTI_IMPL_ALLOCATOR();
 };
+// The rules Traffic.reds asks (tandem/traffic.hpp, its doctests in
+// tests/traffic_rules_test.cpp): `TandemTrafficRules`. Pure: they only
+// convert and call core, any thread may call them.
+namespace {
+proto::Vec3 Flat(const Red::Vector4 &v) { return {v.X, v.Y, v.Z}; }
+} // namespace
+
+struct TandemTrafficRules : Red::IScriptable {
+  // How far shared, kept, at most how many of ours, near ones how often.
+  static float ShareReach(bool racer) { return traffic::ShareReach(racer); }
+  static float KeepReach(bool racer) { return traffic::KeepReach(racer); }
+  static float CarNearRange() { return traffic::kNearRange; }
+  static float CarNearInterval() { return traffic::kNearInterval; }
+  static std::int32_t CarsMax() { return traffic::kMaxAnnounced; }
+  static bool KeepsShared(bool away, bool taken, float nearest, float reach) {
+    return traffic::KeepsShared(away, taken, nearest, reach);
+  }
+  static bool MayAnnounce(bool owns, bool racer, bool held, bool away, bool known) {
+    return traffic::MayAnnounce(owns, racer, held, away, known);
+  }
+  static bool Waits(bool racer, bool waiting, float near, float waitingNear) {
+    return traffic::Waits(racer, waiting, near, waitingNear);
+  }
+  static bool Swaps(float waitingNear, float farNear) {
+    return traffic::Swaps(waitingNear, farNear);
+  }
+
+  // A crowd car stopping for a V on foot (YieldStep: 0 keep, 1 blocked, 2
+  // clearing, 3 drive on).
+  static bool YieldLooks(std::int32_t afoot, std::int32_t flags, bool crowd) {
+    return traffic::YieldLooks(afoot, flags, crowd);
+  }
+  static bool SpeedSample(float lookedAt, float since) {
+    return traffic::SpeedSample(lookedAt, since);
+  }
+  static float LaneReach(float speed, float measured) {
+    return traffic::LaneReach(speed, measured);
+  }
+  static bool LaneBlocked(Red::Vector4 at, Red::Vector4 forward, Red::Vector4 right, float reach,
+                          Red::DynArray<Red::Vector4> afoot) {
+    std::vector<proto::Vec3> spots;
+    spots.reserve(afoot.size());
+    for (const auto &spot : afoot)
+      spots.push_back(Flat(spot));
+    return traffic::LaneBlocked(Flat(at), Flat(forward), Flat(right), reach, spots);
+  }
+  static std::int32_t YieldStep(bool blocked, bool yields, float clearSince, float now) {
+    return static_cast<std::int32_t>(traffic::YieldStep(blocked, yields, clearSince, now));
+  }
+
+  // The checks (RespawnSaid: 0 its first, 1 with our rebuilt world, 2 a
+  // fallback).
+  static bool Rebuilt(float rebuiltAt, float now) { return traffic::Rebuilt(rebuiltAt, now); }
+  static bool MissingDue(float since, float now) { return traffic::MissingDue(since, now); }
+  static bool ProxyChecked(bool mine, bool claimed, bool own, bool body) {
+    return traffic::ProxyChecked(mine, claimed, own, body);
+  }
+  static float RespawnWait(std::int32_t tries) { return traffic::RespawnWait(tries); }
+  static bool RespawnDue(bool asked, float goneSince, float wait, float now) {
+    return traffic::RespawnDue(asked, goneSince, wait, now);
+  }
+  static std::int32_t RespawnSaid(bool first, bool rebuilt, std::int32_t tries) {
+    return static_cast<std::int32_t>(traffic::RespawnSaid(first, rebuilt, tries));
+  }
+  static bool Orphaned(bool mine, bool listed, bool claimed, std::uint32_t runBy,
+                       std::uint32_t you) {
+    return traffic::Orphaned(mine, listed, claimed, runBy, you);
+  }
+
+  // A proxy as its owner says (WreckStep: 0 keep, 1 put a wreck, 2 blow up,
+  // 3 show its health).
+  static bool TakesLook(bool joining, bool own, bool said, bool differs) {
+    return traffic::TakesLook(joining, own, said, differs);
+  }
+  static std::int32_t WreckStep(bool destroyed, bool wrecked, bool joining) {
+    return static_cast<std::int32_t>(traffic::WreckStep(destroyed, wrecked, joining));
+  }
+  static bool WreckLook(bool look, bool said) { return traffic::WreckLook(look, said); }
+  static float ShownHealth(float health) { return traffic::ShownHealth(health); }
+  static std::int32_t Lamps(std::int32_t flags) { return traffic::Lamps(flags); }
+  static bool LampsSay(std::int32_t lamps, std::int32_t current, bool destroyed, bool off) {
+    return traffic::LampsSay(lamps, current, destroyed, off);
+  }
+  static bool LampsCheck(bool off, float lampsAt, float now, std::int32_t flags) {
+    return traffic::LampsCheck(off, lampsAt, now, flags);
+  }
+
+  // Hand-overs, retiring (RetireStep: 0 leave, 1 keep for reuse, 2 delete),
+  // a vehicle's flags, our hit's kind.
+  static bool CarGiveRefused(bool mine, bool claimed, bool boarded, bool remote, bool taken,
+                             bool away) {
+    return traffic::CarGiveRefused(mine, claimed, boarded, remote, taken, away);
+  }
+  static bool DrivesOn(std::int32_t flags, bool remote) { return traffic::DrivesOn(flags, remote); }
+  static std::int32_t RetireStep(bool own, bool defined, bool managed, bool seated, bool claimed,
+                                 bool mounted) {
+    return static_cast<std::int32_t>(
+        traffic::RetireStep(own, defined, managed, seated, claimed, mounted));
+  }
+  static std::int32_t CarFlags(bool driver, bool remote, bool prevention, bool destroyed,
+                               bool siren, bool lit, bool panic, bool abandoned) {
+    return traffic::CarFlags(driver, remote, prevention, destroyed, siren, lit, panic, abandoned);
+  }
+  static std::int32_t AttackFlags(Red::CString attackType) {
+    return traffic::AttackFlags(attackType.c_str());
+  }
+
+  RTTI_IMPL_TYPEINFO(TandemTrafficRules);
+  RTTI_IMPL_ALLOCATOR();
+};
 } // namespace tandem::plugin
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemStreetEvent, "TandemStreetEvent", {
@@ -433,4 +545,40 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStreet, "TandemStreet", {
   RTTI_METHOD(HeatStage);
   RTTI_METHOD(HeatState);
   RTTI_METHOD(SendCrime);
+});
+
+RTTI_DEFINE_CLASS(tandem::plugin::TandemTrafficRules, "TandemTrafficRules", {
+  RTTI_METHOD(ShareReach);
+  RTTI_METHOD(KeepReach);
+  RTTI_METHOD(CarNearRange);
+  RTTI_METHOD(CarNearInterval);
+  RTTI_METHOD(CarsMax);
+  RTTI_METHOD(KeepsShared);
+  RTTI_METHOD(MayAnnounce);
+  RTTI_METHOD(Waits);
+  RTTI_METHOD(Swaps);
+  RTTI_METHOD(YieldLooks);
+  RTTI_METHOD(SpeedSample);
+  RTTI_METHOD(LaneReach);
+  RTTI_METHOD(LaneBlocked);
+  RTTI_METHOD(YieldStep);
+  RTTI_METHOD(Rebuilt);
+  RTTI_METHOD(MissingDue);
+  RTTI_METHOD(ProxyChecked);
+  RTTI_METHOD(RespawnWait);
+  RTTI_METHOD(RespawnDue);
+  RTTI_METHOD(RespawnSaid);
+  RTTI_METHOD(Orphaned);
+  RTTI_METHOD(TakesLook);
+  RTTI_METHOD(WreckStep);
+  RTTI_METHOD(WreckLook);
+  RTTI_METHOD(ShownHealth);
+  RTTI_METHOD(Lamps);
+  RTTI_METHOD(LampsSay);
+  RTTI_METHOD(LampsCheck);
+  RTTI_METHOD(CarGiveRefused);
+  RTTI_METHOD(DrivesOn);
+  RTTI_METHOD(RetireStep);
+  RTTI_METHOD(CarFlags);
+  RTTI_METHOD(AttackFlags);
 });
