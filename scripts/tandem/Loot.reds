@@ -260,8 +260,17 @@ public class TandemLoot extends ScriptableSystem {
     let records: array<TweakDBID>;
     let seeds: array<Uint32>;
     let quantities: array<Int32>;
+    // One bag shares 16 stacks (proto::WorldItem): more at once are dropped
+    // the usual way, all of them, rather than the rest kept in the
+    // inventory with nothing dropped.
+    let stacks = TandemLoot.Stacks(queue);
+    if stacks > 16 {
+      TandemNative.Log(s"loot: we dropped \(stacks) stacks at once (a bag shares 16): dropped the usual way, not shared");
+      TandemDegraded.Fallback("loot not shared", s"\(stacks) stacks dropped at once (a bag shares 16): dropped the usual way");
+      return false;
+    }
     for entry in queue {
-      if entry.quantity > 0 && ArraySize(item.stacks) < 16 {
+      if entry.quantity > 0 {
         ArrayPush(instructions, DropInstruction.Create(entry.itemID, entry.quantity));
         RPGManager.ReturnRetrievableWeaponMods(RPGManager.GetItemData(game, player, entry.itemID), player);
         let stack = TandemLoot.StackOf(entry.itemID, entry.quantity);
@@ -289,6 +298,17 @@ public class TandemLoot extends ScriptableSystem {
     TandemNative.SendWorldItem(item.token, at, records, seeds, quantities);
     TandemNative.Log(s"loot: we dropped \(ArraySize(item.stacks)) stack(s) (\(TDBID.ToStringDEBUG(records[0])) x\(quantities[0])...): shared, token \(item.token)");
     return true;
+  }
+
+  // The stacks a drop queue holds (the entries of a quantity).
+  private static func Stacks(queue: array<ItemModParams>) -> Int32 {
+    let count = 0;
+    for entry in queue {
+      if entry.quantity > 0 {
+        count += 1;
+      }
+    }
+    return count;
   }
 
   // ---- the host's word ----

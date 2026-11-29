@@ -939,8 +939,18 @@ public class TandemNpcAnims {
   }
 
   private func StateOf(npc: ref<ScriptedPuppet>, id: Uint32, you: Uint32) -> TandemNpcAnim {
+    // A native struct local is not cleared by the script VM: every field
+    // read or sent is set here (flags is added to below; Changed compares
+    // them all).
     let anim: TandemNpcAnim;
     anim.npc = id;
+    anim.flags = 0;
+    anim.target = 0u;
+    anim.workspot = 0ul;
+    anim.workspotEntry = 0;
+    anim.workspotAnim = n"None";
+    anim.aiEvent = n"None";
+    anim.aiSeq = 0;
     anim.highLevel = EnumInt(npc.GetHighLevelStateFromBlackboard());
     anim.upperBody = EnumInt(npc.GetUpperBodyStateFromBlackboard());
     anim.stance = EnumInt(npc.GetStanceStateFromBlackboard());

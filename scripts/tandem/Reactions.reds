@@ -46,7 +46,10 @@ public abstract class TandemReactions {
         GameInstance.GetDelaySystem(game).DelayEvent(player, evt, 2.0, false);
         GameInstance.GetDelaySystem(game).DelayEvent(player, evt, 3.0, false);
         TandemNative.Log(s"reactions: \(npc) entered combat with us: second chance");
-      } else if player.CanAvoidCombatWithGag() {
+      }
+      // Both, as vanilla's (final.reds 154074): the gag is not the second
+      // chance's other branch.
+      if player.CanAvoidCombatWithGag() {
         StatusEffectHelper.ApplyStatusEffect(proxy, t"BaseStatusEffect.GagOpportunity");
         TandemNative.Log(s"reactions: \(npc) entered combat with us: gag");
       }

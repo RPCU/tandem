@@ -478,19 +478,7 @@ public class TandemHacks extends ScriptableSystem {
       TandemNative.Log(s"hacks: npc \(event.npc) has \(what) from player \(event.player): on its proxy");
     }
     TandemCommsNative.PartnerEffect(event.npc, event.player, event.action, applied, applied ? TandemComms.EffectSeconds(proxy, event.action) : 0.0);
-    if event.state == 1 {
-      if !IsDefined(proxy) || proxy.IsDead() {
-        return;
-      }
-      if !StatusEffectSystem.ObjectHasStatusEffect(proxy, event.action) {
-        let puppet = TandemNpcs.PuppetOf(game, event.player);
-        TandemHacks.Put(proxy, event.action, IsDefined(puppet) ? puppet.GetEntityID() : EntityID());
-        let mirrored = new TandemMirroredEffect();
-        mirrored.npc = event.npc;
-        mirrored.effect = event.action;
-        ArrayPush(this.m_mirrored, mirrored);
-        TandemNative.Log(s"hacks: npc \(event.npc) has \(what) from player \(event.player): on its proxy");
-      }
+    if applied {
       return;
     }
     let kept: array<ref<TandemMirroredEffect>>;

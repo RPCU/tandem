@@ -23,7 +23,7 @@ public class TandemPoliceUnit {
   // The car or AV it came in (none for a unit on foot).
   public let vehicle: EntityID;
   // When it was enlisted, on the engine clock our V's hits are stamped
-  // with (GameObject.GetReceivedDamageByPlayerLastTimeStamp).
+  // with (TandemPolice.OwnHitAt).
   public let enlistedAt: Float;
   // Our V hit it since: it may fight our V, as any NPC our V attacks.
   public let provoked: Bool;
@@ -39,6 +39,14 @@ public class TandemPoliceUnit {
 // game thread, read on the AI's job threads.
 @addField(NPCPuppet)
 public let m_tandemSparesV: Bool;
+
+// When our V last hit it, on the engine clock (Npcs.NoteOwnHit, from
+// Combat.reds' DealDamages): vanilla's GetReceivedDamageByPlayerLastTimeStamp
+// keeps only the last frame's hits (ProcessDamageReceived clears its history
+// on a later frame's damage, final.reds:12820), so a remote V's hit on the
+// same officer erased ours before a police tick read it.
+@addField(NPCPuppet)
+public let m_tandemOwnHitAt: Float;
 
 // A police car or MaxTac AV the owner's game spawned for a remote player's
 // heat.
@@ -616,7 +624,7 @@ public class TandemPolice {
           theirs.SetAttitudeTowards(mine, EAIAttitude.AIA_Hostile);
           mine.SetAttitudeTowards(theirs, EAIAttitude.AIA_Hostile);
           if !ours {
-            npc.m_tandemSparesV = npc.GetReceivedDamageByPlayerLastTimeStamp() <= 0.0;
+            npc.m_tandemSparesV = TandemPolice.OwnHitAt(npc) <= 0.0;
             // Kept off our V in the same pass, not the next: in between, an
             // officer that saw our V beside the wanted puppet went hostile
             // to it and gave our V a star (police-host-cars, 2026-11-22).
@@ -625,7 +633,7 @@ public class TandemPolice {
             }
           }
         } else if wanted && !ours && npc.m_tandemSparesV {
-          if npc.GetReceivedDamageByPlayerLastTimeStamp() > 0.0 {
+          if TandemPolice.OwnHitAt(npc) > 0.0 {
             npc.m_tandemSparesV = false;
             TandemNative.Log(s"police: our V attacked an officer on player \(player): it may fight our V too");
           } else if !oursWanted && TandemPolice.KeepOff(npc, ourV) {
@@ -644,6 +652,11 @@ public class TandemPolice {
         }
       }
     }
+  }
+
+  // When our V last hit this NPC (0: never), by our stamp or vanilla's.
+  public static func OwnHitAt(npc: ref<NPCPuppet>) -> Float {
+    return MaxF(npc.m_tandemOwnHitAt, npc.GetReceivedDamageByPlayerLastTimeStamp());
   }
 
   // Our V is wanted by our own game (its own heat: our units and the game's
@@ -684,7 +697,7 @@ public class TandemPolice {
     for unit in this.m_units {
       let body = GameInstance.FindEntityByID(this.m_game, unit.id) as NPCPuppet;
       if IsDefined(body) && unit.stoodDownAt == 0.0 {
-        if !unit.provoked && body.GetReceivedDamageByPlayerLastTimeStamp() > unit.enlistedAt {
+        if !unit.provoked && TandemPolice.OwnHitAt(body) > unit.enlistedAt {
           unit.provoked = true;
           unit.spared = false;
           body.m_tandemSparesV = false;

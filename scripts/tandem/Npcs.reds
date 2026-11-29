@@ -302,7 +302,8 @@ public class TandemNpcs {
     this.m_levels.OnNpc(npc, level);
     let proxy = this.FindProxy(npc);
     if IsDefined(proxy) && proxy.seenAt > 0.0 {
-      let body = GameInstance.GetDynamicEntitySystem().GetEntity(proxy.id) as ScriptedPuppet;
+      // (A body handed over in place is the game's own: ProxyBody.)
+      let body = this.ProxyBody(proxy.id) as ScriptedPuppet;
       if IsDefined(body) {
         this.m_levels.Proxy(proxy, body);
         this.ApplyHealth(proxy);
@@ -576,6 +577,8 @@ public class TandemNpcs {
         // Ours before we handed it over, and nobody runs it any more: back
         // to our own game.
         let own = GameInstance.FindEntityByID(this.m_game, proxy.id) as ScriptedPuppet;
+        // Its owner's level off it: our own game's NPC again.
+        this.m_levels.ReleaseProxy(proxy, proxy.id);
         if IsDefined(own) && !proxy.dead {
           TandemProxies.Wake(own);
         }
@@ -2397,6 +2400,12 @@ public class TandemNpcs {
     if IsDefined(known) {
       known.lastOwnHitAt = this.m_now;
     }
+    // On the engine clock, for the police (Police.reds OwnHitAt): vanilla's
+    // own stamp is lost to any later frame's damage.
+    let body = GameInstance.FindEntityByID(this.m_game, id) as NPCPuppet;
+    if IsDefined(body) {
+      body.m_tandemOwnHitAt = EngineTime.ToFloat(GameInstance.GetEngineTime(this.m_game));
+    }
   }
 
   // Guest: any proxy, alive, down or dead (Outcomes.reds: their wounds and
@@ -2839,6 +2848,9 @@ public class TandemNpcs {
     proxy.appearance = body.GetCurrentAppearanceName();
     // Its rig is loaded: the controller goes on at the next pass.
     proxy.seenAt = this.m_now - 2.0;
+    // Our level modifier stays on the body, the proxy's now (the new
+    // owner's word moves it).
+    this.m_levels.ToProxy(known, proxy);
     ArrayPush(this.m_proxies, proxy);
     this.ForgetKnown(npc);
     this.m_anims.Forget(npc);
@@ -2909,6 +2921,9 @@ public class TandemNpcs {
     known.wokeAt = this.m_now;
     known.record = proxy.record;
     known.appearance = proxy.appearance;
+    // The modifier its last owner's level put on the body is ours to move
+    // now: never a second shift on top of it.
+    this.m_levels.FromProxy(proxy, known);
     ArrayPush(this.m_known, known);
     let kept: array<ref<TandemNpcProxy>>;
     for other in this.m_proxies {
@@ -3034,7 +3049,12 @@ public class TandemNpcs {
         TandemNative.HoldPuppet(TandemNative.NpcPuppetId(npc), true);
         proxy.seatSlot = known.seat;
       }
+      this.m_levels.ToProxy(known, proxy);
       ArrayPush(this.m_proxies, proxy);
+    } else {
+      // Ours alone again (announced afresh if still around), or a corpse:
+      // our modifier off it first.
+      this.m_levels.Release(known, known.id);
     }
     TandemNative.Log(s"regions: npc \(npc) is no longer ours (now player \(owner)'s)");
   }
