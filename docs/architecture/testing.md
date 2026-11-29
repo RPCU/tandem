@@ -810,7 +810,9 @@ tangled with its reads and writes), 9% in thin adapters. The heaviest:
    system (`story.hpp`; `Story.reds` 367 to 300), the co-op menu (#217,
    `coop_menu.hpp`; `Coop.reds` 353 to 325, then 355: its entries' words
    went back to a switch), System's moves and saves (#219, `moves.hpp`,
-   `progress::SavingLocked`; `System.reds` 684 to 634). Props
+   `progress::SavingLocked`; `System.reds` 684 to 634), a guest's saves tick
+   by tick (`progress::ExitOwes`, `SavesIdle`, `NoticeOf`, `CheckpointDue`;
+   `Saves.reds` 78 to 65). Props
    had none left worth a native: their one rule, who simulates, was
    already core's (`TandemArea.Owns`).
 2. **Golden traces** (next): short excerpts of real sessions' wires
@@ -840,7 +842,7 @@ redscript-vm (`nix/redscript-vm.nix`: jekky's interpreter, MIT, at
 bf53798, with `nix/redscript-vm.patch`) loads it (279,877 definitions,
 0.7 s), compiles `tests/scripts` over it and runs each `TandemVmTest*`
 class's static `Test*` functions, a fresh VM each (40 ms): `PASS`/`FAIL`
-lines, `ok: N passed, M failed`, exit 1 on a failure. 72 tests:
+lines, `ok: N passed, M failed`, exit 1 on a failure. 80 tests:
 `Tests.reds` (the VM's semantics, defaults, value types, the scene, its
 systems, things, input and attitudes), `Bosses.reds` (Owner, Take/Wear,
 Spots' fallback, Sample's bar and hits, the bar ended on a boss's death
@@ -860,7 +862,10 @@ order and pace, the rewards paid to joiners ahead of every NPC racer),
 `Traffic.reds` (a proxy car's health, siren and lights, its wreck put
 there or blown up, its owner's look), `Saves.reds` (System.reds: whether
 our V may be saved, why not in the pause menu's words, the vehicle move
-path and its degradation), `Story.reds` (the host's story flags said
+path and its degradation), `SavesTick.reds` (Saves.reds: the leave steps'
+tick, what is left said once, the game's locks once clean, the save
+offered and lapsing, each failure's notice, an exit or checkpoint
+dropped by a session again, the checkpoint's period, what the Exit owes), `Story.reds` (the host's story flags said
 once each, what of the host's story is left in our game).
 Rules core holds as state over
 time (openworld's Mirror, poses' Rules::Update) answer what the test sets;
