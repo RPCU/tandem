@@ -17,7 +17,8 @@ note "the vending machine: $device"
 # mended and switched on first).
 cmd device mend vending
 cmd device on vending
-await_value before '~' '^on, ' 12 device "$device" state
+await_value state '~' '^on, ' 12 device "$device" state
+query before device "$device" state
 note "its state before: $before"
 # Off: the game's own state, then the guest told.
 mark
