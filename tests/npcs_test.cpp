@@ -1,0 +1,361 @@
+// NPCs' rules without the game (docs/architecture/npcs.md, regions.md): our
+// crowd under a cover, which of our NPCs are announced or held back, what is
+// said again, hand-overs, a proxy's spawn and seat, the consistency checks.
+
+#include "tandem/npcs.hpp"
+
+#include "tandem/regions.hpp"
+
+#include <doctest/doctest.h>
+
+#include <vector>
+
+using namespace tandem;
+using npcs::Admit;
+using npcs::Crowd;
+using npcs::Density;
+using npcs::Spawn;
+
+TEST_CASE("npcs: our crowd goes a second after a cover, and comes back once it is gone") {
+  CHECK(npcs::QuietRange(false) == regions::kQuietIn);
+  CHECK(npcs::QuietRange(true) == regions::kRadius);
+  // Alone: nothing changes, nothing is timed.
+  auto q = npcs::QuietStep(false, false, false, 0.0f, 0.0f, 10.0f);
+  CHECK_FALSE(q.wait);
+  CHECK(q.crowd == Crowd::Keep);
+  CHECK(q.coveredSince == 0.0f);
+  CHECK(q.unplacedSince == 0.0f);
+  // Covered: timed from now, off a second later (not before).
+  q = npcs::QuietStep(false, true, false, 0.0f, 0.0f, 10.0f);
+  CHECK(q.coveredSince == 10.0f);
+  CHECK(q.crowd == Crowd::Keep);
+  q = npcs::QuietStep(false, true, false, 0.0f, 10.0f, 10.9f);
+  CHECK(q.crowd == Crowd::Keep);
+  q = npcs::QuietStep(false, true, false, 0.0f, 10.0f, 11.0f);
+  CHECK(q.crowd == Crowd::Off);
+  // Quiet: the timer is cleared; still covered, nothing to do.
+  q = npcs::QuietStep(false, true, true, 0.0f, 10.0f, 12.0f);
+  CHECK(q.coveredSince == 0.0f);
+  CHECK(q.crowd == Crowd::Keep);
+  // No longer covered: back on at once.
+  q = npcs::QuietStep(false, false, true, 0.0f, 0.0f, 13.0f);
+  CHECK(q.crowd == Crowd::On);
+  // A clock that went back starts the timer again.
+  q = npcs::QuietStep(false, true, false, 0.0f, 20.0f, 15.0f);
+  CHECK(q.coveredSince == 15.0f);
+  CHECK(q.crowd == Crowd::Keep);
+}
+
+TEST_CASE("npcs: a player that outranks us unplaced is waited for three seconds, then with us") {
+  auto q = npcs::QuietStep(true, false, false, 0.0f, 4.0f, 10.0f);
+  CHECK(q.wait);
+  CHECK(q.unplacedSince == 10.0f);
+  CHECK_FALSE(q.assumeTogether);
+  // While it waits, the cover's timer is left as it was.
+  CHECK(q.coveredSince == 4.0f);
+  q = npcs::QuietStep(true, false, false, 10.0f, 0.0f, 12.9f);
+  CHECK(q.wait);
+  q = npcs::QuietStep(true, true, false, 10.0f, 0.0f, 13.0f);
+  CHECK_FALSE(q.wait);
+  CHECK(q.assumeTogether);
+  CHECK(q.unplacedSince == 10.0f);
+  CHECK(q.coveredSince == 13.0f);
+  // Placed again: no longer timed.
+  q = npcs::QuietStep(false, false, false, 10.0f, 0.0f, 14.0f);
+  CHECK(q.unplacedSince == 0.0f);
+  CHECK_FALSE(q.assumeTogether);
+}
+
+TEST_CASE("npcs: the crowd's density changes in steps of 0.05, the game's own from 0.95") {
+  CHECK(npcs::DensityStep(0.0f, 1.0f) == Density::Keep); // no share given
+  CHECK(npcs::DensityStep(0.98f, 1.0f) == Density::Keep);
+  CHECK(npcs::DensityStep(0.5f, 1.0f) == Density::Set);
+  CHECK(npcs::DensityStep(0.5f, 0.52f) == Density::Keep);
+  CHECK(npcs::DensityStep(0.95f, 0.5f) == Density::Reset);
+  CHECK(npcs::DensityStep(1.0f, 0.9f) == Density::Reset);
+  CHECK(npcs::DensityStep(0.9f, 0.96f) == Density::Set);
+}
+
+TEST_CASE("npcs: the session's dead are looked for in our world, in a session, near a death") {
+  CHECK(npcs::LedgerOn(true, 2, true, 1));
+  CHECK_FALSE(npcs::LedgerOn(false, 2, true, 1)); // another world, or the NCART
+  CHECK_FALSE(npcs::LedgerOn(true, 0, true, 1));  // the recorder, solo
+  CHECK_FALSE(npcs::LedgerOn(true, 2, false, 1));
+  CHECK_FALSE(npcs::LedgerOn(true, 2, true, 0));
+  // Not one lying here, nor one of ours in a fight.
+  CHECK(npcs::MayBury(false, false, false, false, true));
+  CHECK(npcs::MayBury(false, false, false, true, false));
+  CHECK_FALSE(npcs::MayBury(false, false, false, true, true));
+  CHECK_FALSE(npcs::MayBury(true, false, false, false, false));
+  CHECK_FALSE(npcs::MayBury(false, true, false, false, false));
+  CHECK_FALSE(npcs::MayBury(false, false, true, false, false));
+}
+
+TEST_CASE(
+    "npcs: a new NPC is looked at with room in the round, alive, nobody else's, within 100 m") {
+  CHECK(npcs::Candidate(0, false, false, false, false, false, false, 100.0f));
+  CHECK(npcs::Candidate(159, false, false, false, false, false, false, 10.0f));
+  CHECK_FALSE(npcs::Candidate(160, false, false, false, false, false, false, 10.0f));
+  CHECK_FALSE(npcs::Candidate(0, true, false, false, false, false, false, 10.0f));
+  CHECK_FALSE(npcs::Candidate(0, false, true, false, false, false, false, 10.0f));
+  CHECK_FALSE(npcs::Candidate(0, false, false, true, false, false, false, 10.0f));
+  CHECK_FALSE(npcs::Candidate(0, false, false, false, true, false, false, 10.0f));
+  CHECK_FALSE(npcs::Candidate(0, false, false, false, false, true, false, 10.0f));
+  CHECK_FALSE(npcs::Candidate(0, false, false, false, false, false, true, 10.0f));
+  CHECK_FALSE(npcs::Candidate(0, false, false, false, false, false, false, 100.01f));
+}
+
+TEST_CASE("npcs: a candidate is announced unless a cover, a buried vendor or its twin holds it") {
+  // admit(unplaced, assume, covered, rides, engaged, buried, hides, twin)
+  CHECK(npcs::AdmitNew(false, false, false, false, false, false, true, false) == Admit::Announce);
+  // Not known yet whether a cover is there: neither, this round.
+  CHECK(npcs::AdmitNew(true, false, false, false, false, false, true, false) == Admit::Wait);
+  CHECK(npcs::AdmitNew(true, true, false, false, false, false, true, false) == Admit::Announce);
+  // Covered: a rider follows its vehicle; one doing nothing is held back; an
+  // engaged one (a fight, hurt) is never held back.
+  CHECK(npcs::AdmitNew(false, false, true, true, false, false, true, false) == Admit::Rider);
+  CHECK(npcs::AdmitNew(false, false, true, true, true, false, true, false) == Admit::Rider);
+  CHECK(npcs::AdmitNew(false, false, true, false, false, false, true, false) == Admit::Hold);
+  CHECK(npcs::AdmitNew(false, false, true, false, true, false, true, false) == Admit::Announce);
+  // A vendor the session says died; a placed NPC another game runs.
+  CHECK(npcs::AdmitNew(false, false, false, false, false, true, true, true) == Admit::HoldBuried);
+  CHECK(npcs::AdmitNew(false, false, false, false, false, false, true, true) == Admit::HoldTwin);
+  // Inside another world nothing is a twin.
+  CHECK(npcs::AdmitNew(false, false, false, false, false, false, false, true) == Admit::Announce);
+  // An engaged covered one still gives way to its twin.
+  CHECK(npcs::AdmitNew(false, false, true, false, true, false, true, true) == Admit::HoldTwin);
+}
+
+TEST_CASE("npcs: one we run is seen whatever the room, shared while there is some") {
+  CHECK(npcs::Listed(true, 0, false, false) == (npcs::kListedSeen | npcs::kListedShared));
+  CHECK(npcs::Listed(true, 160, false, false) == npcs::kListedSeen);
+  CHECK(npcs::Listed(false, 0, false, false) == 0);
+  CHECK(npcs::Listed(true, 0, true, false) == 0);
+  CHECK(npcs::Listed(true, 0, false, true) == 0);
+}
+
+TEST_CASE(
+    "npcs: what is said again: health by hundredths or its protection, poise by 0.05 or broken") {
+  CHECK(npcs::HealthSay(0.5f, -1.0f, 0, 0));
+  CHECK_FALSE(npcs::HealthSay(0.5f, 0.505f, 0, 0));
+  CHECK(npcs::HealthSay(0.5f, 0.52f, 0, 0));
+  CHECK(npcs::HealthSay(0.5f, 0.5f, 1, 0));
+  CHECK(npcs::PoiseSay(0.5f, -1.0f));
+  CHECK_FALSE(npcs::PoiseSay(0.5f, 0.53f));
+  CHECK(npcs::PoiseSay(0.5f, 0.56f));
+  // Broken: said even by a small step.
+  CHECK(npcs::PoiseSay(0.0f, 0.02f));
+  CHECK_FALSE(npcs::PoiseSay(0.0f, 0.0f));
+  CHECK(npcs::WakeDue(10.0f, 11.5f));
+  CHECK_FALSE(npcs::WakeDue(10.0f, 11.4f));
+  CHECK_FALSE(npcs::WakeDue(0.0f, 100.0f));
+}
+
+TEST_CASE(
+    "npcs: one not listed is kept while seen or pending, a corpse near stays, else it is gone") {
+  CHECK(npcs::Kept(true, 0.0f, 5.0f));
+  CHECK(npcs::Kept(false, 6.0f, 5.0f));
+  CHECK_FALSE(npcs::Kept(false, 5.0f, 5.0f));
+  CHECK(npcs::CorpseNear(true, 119.9f));
+  CHECK_FALSE(npcs::CorpseNear(true, 120.0f));
+  CHECK_FALSE(npcs::CorpseNear(false, 1.0f));
+}
+
+TEST_CASE("npcs: a hand-over out is refused for what must stay, and says whom it fights") {
+  CHECK_FALSE(npcs::GiveRefused(false, false, false, false, false, false, false, false));
+  for (int i = 0; i < 8; ++i) {
+    bool f[8] = {};
+    f[i] = true;
+    CHECK(npcs::GiveRefused(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7]));
+  }
+  CHECK(npcs::HandFlags(false, false) == 0);
+  CHECK(npcs::HandFlags(true, false) == 1);
+  CHECK(npcs::HandFlags(false, true) == 2);
+  CHECK(npcs::HandFlags(true, true) == 3);
+  // The new owner first, else the first it fights.
+  CHECK(npcs::FightTarget({false, false, false}, 2) == 0);
+  CHECK(npcs::FightTarget({true, false, true}, 2) == 1);
+  CHECK(npcs::FightTarget({true, true, true}, 2) == 2);
+  CHECK(npcs::FightTarget({true, false, true}, 3) == 3);
+  CHECK(npcs::FightTarget({false, false, true}, 5) == 3);
+  CHECK(npcs::HostileMask({}) == 0);
+  CHECK(npcs::HostileMask({true, false, true}) == 5);
+  CHECK(npcs::HostileMask(std::vector<bool>(8, true)) == 255);
+  // Effects with time left, eight at most.
+  CHECK(npcs::CarriesEffect(0.2f, 0));
+  CHECK_FALSE(npcs::CarriesEffect(0.1f, 0));
+  CHECK_FALSE(npcs::CarriesEffect(5.0f, 8));
+  CHECK(npcs::CarriesEffect(5.0f, 7));
+}
+
+TEST_CASE(
+    "npcs: a hand-over in: refused for a corpse or another world; a street rider keeps its seat") {
+  CHECK_FALSE(npcs::AdoptRefused(false, false, false));
+  CHECK(npcs::AdoptRefused(true, false, false));
+  CHECK(npcs::AdoptRefused(false, true, false));
+  CHECK(npcs::AdoptRefused(false, false, true));
+  CHECK(npcs::KeepsSeat(true, true, true));
+  CHECK_FALSE(npcs::KeepsSeat(false, true, true));
+  CHECK_FALSE(npcs::KeepsSeat(true, false, true)); // the giver's own vehicle
+  CHECK_FALSE(npcs::KeepsSeat(true, true, false)); // a street car not ours
+  CHECK(npcs::RestoreEffect(true, false));
+  CHECK_FALSE(npcs::RestoreEffect(true, true));
+  CHECK_FALSE(npcs::RestoreEffect(false, false)); // a mod's, our game lacks it
+  CHECK(npcs::RestoreTime(true, 0.5f));
+  CHECK_FALSE(npcs::RestoreTime(true, 0.0f));
+  CHECK_FALSE(npcs::RestoreTime(false, 3.0f));
+  CHECK(npcs::HostileTo(5, 1));
+  CHECK_FALSE(npcs::HostileTo(5, 2));
+  CHECK(npcs::HostileTo(5, 3));
+  CHECK(npcs::HostileTo(128, 8));
+  CHECK_FALSE(npcs::HostileTo(255, 0));
+}
+
+TEST_CASE(
+    "npcs: another player's effect is dropped on the dead (not the Relic's), a marker, a mod's") {
+  CHECK_FALSE(npcs::EffectDropped(false, false, false, true));
+  CHECK(npcs::EffectDropped(true, false, false, true));
+  CHECK_FALSE(npcs::EffectDropped(true, true, false, true));
+  CHECK(npcs::EffectDropped(false, false, true, true));
+  CHECK(npcs::EffectDropped(false, false, false, false));
+  CHECK(npcs::EffectWaits(0.0f, 9.9f));
+  CHECK_FALSE(npcs::EffectWaits(0.0f, 10.0f));
+}
+
+TEST_CASE("npcs: a spawn is shown unless its proxy exists, we run it, or it is beyond 250 m") {
+  CHECK(npcs::SpawnFor(false, false, true, 10.0f) == Spawn::Show);
+  CHECK(npcs::SpawnFor(true, true, true, 10.0f) == Spawn::Exists);
+  CHECK(npcs::SpawnFor(false, true, true, 900.0f) == Spawn::Ours);
+  CHECK(npcs::SpawnFor(false, false, true, 250.1f) == Spawn::Far);
+  CHECK(npcs::SpawnFor(false, false, true, 250.0f) == Spawn::Show);
+  // Our V not there: shown.
+  CHECK(npcs::SpawnFor(false, false, false, 900.0f) == Spawn::Show);
+  CHECK(npcs::OwnerOr(3, regions::MakeNpcId(2, 7)) == 3);
+  CHECK(npcs::OwnerOr(0, regions::MakeNpcId(2, 7)) == 2);
+  CHECK(npcs::OwnerOr(0, 5) == 1);
+  CHECK(npcs::WatchTwin(true, 63));
+  CHECK_FALSE(npcs::WatchTwin(true, 64));
+  CHECK_FALSE(npcs::WatchTwin(false, 0));
+  CHECK(npcs::TwinDue(1.0f, 1.31f));
+  CHECK_FALSE(npcs::TwinDue(1.0f, 1.2f));
+  CHECK(npcs::TwinCandidate(false, false, false));
+  CHECK_FALSE(npcs::TwinCandidate(true, false, false));
+  CHECK_FALSE(npcs::TwinCandidate(false, true, false));
+  CHECK_FALSE(npcs::TwinCandidate(false, false, true));
+  CHECK(npcs::ControllerDue(1.0f, 3.0f));
+  CHECK_FALSE(npcs::ControllerDue(1.0f, 2.9f));
+  CHECK_FALSE(npcs::ControllerDue(0.0f, 9.0f));
+  CHECK(npcs::Doubts(1.0f, 0.2f));
+  CHECK_FALSE(npcs::Doubts(0.0f, 0.2f));
+  CHECK_FALSE(npcs::Doubts(1.0f, 0.0f));
+}
+
+TEST_CASE("npcs: a proxy's seat waits for our V on foot, the guard, its body, one a second") {
+  CHECK(npcs::ReattachDue(1.0f, 1.0f));
+  CHECK_FALSE(npcs::ReattachDue(1.0f, 0.9f));
+  CHECK_FALSE(npcs::ReattachDue(0.0f, 5.0f));
+  CHECK(npcs::SeatIdle(false, 0.0f, 5.0f));
+  CHECK(npcs::SeatIdle(true, 6.0f, 5.0f));
+  CHECK_FALSE(npcs::SeatIdle(true, 5.0f, 5.0f));
+  CHECK(npcs::Riding(true, 0.0f, 5.0f));
+  CHECK(npcs::Riding(false, 1.0f, 5.9f));
+  CHECK_FALSE(npcs::Riding(false, 1.0f, 6.0f));
+  CHECK_FALSE(npcs::Riding(false, 0.0f, 1.0f));
+  CHECK(npcs::GuardDue(0.0f, 5.0f));
+  CHECK_FALSE(npcs::GuardDue(1.0f, 5.9f));
+  CHECK(npcs::GuardDue(10.0f, 5.0f)); // the clock went back
+  CHECK(npcs::GuardOff("slide guard", false, 2, 2));
+  CHECK(npcs::GuardOff("slide guard", false, 0, 2));
+  CHECK_FALSE(npcs::GuardOff("slide guard", false, 3, 2));
+  CHECK_FALSE(npcs::GuardOff("slide guard", true, 2, 2));
+  CHECK_FALSE(npcs::GuardOff("proxy respawned", false, 2, 2));
+  CHECK(npcs::SeatWaits(true, false, false, false, false));
+  CHECK(npcs::SeatWaits(false, true, true, false, false));
+  CHECK_FALSE(npcs::SeatWaits(false, true, false, false, false));
+  CHECK(npcs::SeatWaits(false, false, false, true, true));
+  CHECK_FALSE(npcs::SeatWaits(false, false, false, true, false));
+  CHECK(npcs::BodySince(0.0f, 4.0f) == 4.0f);
+  CHECK(npcs::BodySince(3.0f, 4.0f) == 3.0f);
+  CHECK(npcs::BodySettle(4.0f, 4.5f) == 4.75f);
+  CHECK(npcs::BodySettle(4.0f, 5.0f) == -1.0f);
+  // A fresh street car: half a second; the game-wide gate: its time.
+  CHECK(npcs::SeatGate(true, 1.0f, 0.0f, 5.0f) == 5.5f);
+  CHECK(npcs::SeatGate(false, 1.0f, 0.0f, 5.0f) == -1.0f);
+  CHECK(npcs::SeatGate(true, 2.0f, 0.0f, 5.0f) == -1.0f);
+  CHECK(npcs::SeatGate(false, 0.0f, 5.5f, 5.0f) == 5.5f);
+  CHECK(npcs::SeatGate(false, 0.0f, 5.0f, 5.0f) == -1.0f);
+  // A gate more than a second ahead (a clock that went back) holds nothing.
+  CHECK(npcs::SeatGate(false, 0.0f, 7.0f, 5.0f) == -1.0f);
+}
+
+TEST_CASE("npcs: the checks see the world streamed again after a gap, a rebuild, a jump, a skip") {
+  CHECK_FALSE(npcs::Jumped(0.0f, 10.0f, true, false, 0.0f, 0.0f, 0.0f)); // the first check
+  CHECK(npcs::Jumped(6.0f, 10.0f, false, false, 0.0f, 0.0f, 0.0f));
+  CHECK_FALSE(npcs::Jumped(7.0f, 10.0f, false, false, 0.0f, 0.0f, 0.0f));
+  CHECK(npcs::Jumped(9.0f, 10.0f, true, false, 0.0f, 0.0f, 0.0f));
+  CHECK(npcs::Jumped(9.0f, 10.0f, false, true, 150.1f, 0.0f, 0.0f));
+  CHECK_FALSE(npcs::Jumped(9.0f, 10.0f, false, true, 150.0f, 0.0f, 0.0f));
+  CHECK_FALSE(npcs::Jumped(9.0f, 10.0f, false, false, 900.0f, 0.0f, 0.0f));
+  CHECK(npcs::Jumped(9.0f, 10.0f, false, false, 0.0f, 100.0f, 701.0f));
+  CHECK_FALSE(npcs::Jumped(9.0f, 10.0f, false, false, 0.0f, 100.0f, 700.0f));
+  CHECK(npcs::Streamed(10.0f, 69.9f));
+  CHECK_FALSE(npcs::Streamed(10.0f, 70.0f));
+  CHECK_FALSE(npcs::Streamed(0.0f, 1.0f));
+}
+
+TEST_CASE("npcs: an orphan goes after 2 s, a lost body comes back after 3, a missing one after 2") {
+  auto s = npcs::Orphan(false, false, false, 0.0f, 10.0f);
+  CHECK(s.since == 10.0f);
+  CHECK_FALSE(s.due);
+  s = npcs::Orphan(false, false, false, 10.0f, 11.9f);
+  CHECK_FALSE(s.due);
+  s = npcs::Orphan(false, false, false, 10.0f, 12.0f);
+  CHECK(s.due);
+  CHECK(s.since == 10.0f);
+  // Shared again, or a corpse, a body knocked out: the timer goes.
+  CHECK(npcs::Orphan(false, false, true, 10.0f, 12.0f).since == 0.0f);
+  CHECK_FALSE(npcs::Orphan(true, false, false, 10.0f, 12.0f).due);
+  CHECK_FALSE(npcs::Orphan(false, true, false, 10.0f, 12.0f).due);
+
+  s = npcs::BodyGone(true, 1.0f, false, 0.0f, 10.0f);
+  CHECK(s.since == 10.0f);
+  CHECK_FALSE(s.due);
+  CHECK(npcs::BodyGone(true, 1.0f, false, 10.0f, 13.0f).due);
+  CHECK_FALSE(npcs::BodyGone(true, 1.0f, false, 10.0f, 12.9f).due);
+  CHECK(npcs::BodyGone(true, 1.0f, true, 10.0f, 13.0f).since == 0.0f);   // its body is here
+  CHECK(npcs::BodyGone(true, 0.0f, false, 10.0f, 13.0f).since == 0.0f);  // never seen yet
+  CHECK(npcs::BodyGone(false, 1.0f, false, 10.0f, 13.0f).since == 0.0f); // removed already
+
+  CHECK(npcs::SpawnMissing(true, 10.0f, 10.0f));
+  CHECK(npcs::SpawnMissing(false, 10.0f, 12.0f));
+  CHECK_FALSE(npcs::SpawnMissing(false, 10.0f, 11.9f));
+}
+
+TEST_CASE("npcs: a stray proxy is put back: far at once, near after 2 s, out of sight first") {
+  CHECK(npcs::Movable(true, false, false, false, false));
+  CHECK_FALSE(npcs::Movable(false, false, false, false, false));
+  CHECK_FALSE(npcs::Movable(true, true, false, false, false));
+  CHECK_FALSE(npcs::Movable(true, false, true, false, false));
+  CHECK_FALSE(npcs::Movable(true, false, false, true, false));
+  CHECK_FALSE(npcs::Movable(true, false, false, false, true));
+  // Within 3 m, or within 20 m of an owner in a workspot: not a stray.
+  CHECK(npcs::Stray(2.0f, false, 5.0f, 10.0f).since == 0.0f);
+  CHECK(npcs::Stray(10.0f, true, 5.0f, 10.0f).since == 0.0f);
+  // Over 20 m: due at once.
+  auto s = npcs::Stray(25.0f, true, 0.0f, 10.0f);
+  CHECK(s.since == 10.0f);
+  CHECK(s.due);
+  // Over 3 m: timed, due 2 s later.
+  s = npcs::Stray(5.0f, false, 0.0f, 10.0f);
+  CHECK(s.since == 10.0f);
+  CHECK_FALSE(s.due);
+  s = npcs::Stray(5.0f, false, 10.0f, 12.0f);
+  CHECK(s.since == 10.0f);
+  CHECK(s.due);
+  // Put back out of sight; in sight, after 10 s (20 s when far).
+  CHECK(npcs::PutBack(false, 5.0f, 10.0f, 12.0f));
+  CHECK_FALSE(npcs::PutBack(true, 5.0f, 10.0f, 20.0f));
+  CHECK(npcs::PutBack(true, 5.0f, 10.0f, 20.1f));
+  CHECK_FALSE(npcs::PutBack(true, 25.0f, 10.0f, 30.0f));
+  CHECK(npcs::PutBack(true, 25.0f, 10.0f, 30.1f));
+}

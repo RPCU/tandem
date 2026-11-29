@@ -134,6 +134,14 @@ the first group session.
 
 ## Inside the plugin
 
+**Where the rules live:** what `Npcs.reds` decides about the NPCs it runs
+and the proxies it shows (our crowd under a cover, which NPC is announced
+or held back, what is said again, a hand-over's refusals and what goes
+with it, a proxy's spawn and seat gates, the consistency checks' timers)
+is `tandem/npcs.hpp` (`core/src/npcs.cpp`, `tests/npcs_test.cpp`), asked
+through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
+`scripts/tandem/NpcNatives.reds`); the script reads the game and acts.
+
 - **NPCs** (`scripts/tandem/Npcs.reds`, milestone 5): once the world
   plays, the host lists the NPCs within 60 m of its V ten times a second
   (`GetNPCsAroundObject`, skipping our own puppets, copies and the dead),

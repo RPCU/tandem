@@ -41,6 +41,7 @@ CPP = [
     ROOT / "plugin/src/pose_natives.cpp",
     ROOT / "plugin/src/remote_view_natives.cpp",
     ROOT / "plugin/src/boss_natives.cpp",
+    ROOT / "plugin/src/npc_natives.cpp",
 ]
 REDS = [
     ROOT / "scripts/tandem/Natives.reds",
@@ -66,6 +67,7 @@ REDS = [
     ROOT / "scripts/tandem/PoseNatives.reds",
     ROOT / "scripts/tandem/RemoteViewNatives.reds",
     ROOT / "scripts/tandem/BossNatives.reds",
+    ROOT / "scripts/tandem/NpcNatives.reds",
 ]
 
 SCALARS = {

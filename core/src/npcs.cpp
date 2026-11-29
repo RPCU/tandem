@@ -1,0 +1,248 @@
+#include "tandem/npcs.hpp"
+
+#include "tandem/regions.hpp"
+
+#include <cmath>
+
+namespace tandem::npcs {
+float QuietRange(bool quiet) { return quiet ? regions::kRadius : regions::kQuietIn; }
+
+Quiet QuietStep(bool unplaced, bool covered, bool quiet, float unplacedSince, float coveredSince,
+                float now) {
+  Quiet out{.unplacedSince = unplacedSince, .coveredSince = coveredSince};
+  if (unplaced) {
+    if (out.unplacedSince <= 0.0f)
+      out.unplacedSince = now;
+  } else {
+    out.unplacedSince = 0.0f;
+  }
+  out.assumeTogether = unplaced && now - out.unplacedSince >= kUnplacedWait;
+  if (unplaced && !out.assumeTogether) {
+    out.wait = true;
+    return out;
+  }
+  if (!covered || quiet)
+    out.coveredSince = 0.0f;
+  else if (out.coveredSince <= 0.0f || now < out.coveredSince)
+    out.coveredSince = now;
+  if (covered && !quiet && now - out.coveredSince >= kCoveredWait)
+    out.crowd = Crowd::Off;
+  else if (!covered && quiet)
+    out.crowd = Crowd::On;
+  return out;
+}
+
+Density DensityStep(float share, float current) {
+  if (!(share > 0.0f) || !(std::fabs(share - current) >= kDensityStep))
+    return Density::Keep;
+  return share >= kDensityFull ? Density::Reset : Density::Set;
+}
+
+bool LedgerOn(bool hides, std::uint32_t you, bool on, std::int32_t deathsNear) {
+  return hides && you != 0 && on && deathsNear > 0;
+}
+
+bool MayBury(bool dead, bool unconscious, bool defeated, bool known, bool inCombat) {
+  return !dead && !unconscious && !defeated && (!known || !inCombat);
+}
+
+bool Candidate(std::int32_t count, bool riding, bool dead, bool puppet, bool proxy, bool body,
+               bool hidden, float distance) {
+  return count < kMaxShared && !riding && !dead && !puppet && !proxy && !body && !hidden &&
+         distance <= regions::kShare;
+}
+
+Admit AdmitNew(bool unplaced, bool assumeTogether, bool covered, bool ridesUnshared, bool engaged,
+               bool vendorBuried, bool hides, bool twin) {
+  if (unplaced && !assumeTogether)
+    return Admit::Wait;
+  if (covered && ridesUnshared)
+    return Admit::Rider;
+  if (covered && !engaged)
+    return Admit::Hold;
+  if (vendorBuried)
+    return Admit::HoldBuried;
+  if (hides && twin)
+    return Admit::HoldTwin;
+  return Admit::Announce;
+}
+
+std::int32_t Listed(bool ours, std::int32_t count, bool riding, bool dead) {
+  if (!ours || riding || dead)
+    return 0;
+  return kListedSeen | (count < kMaxShared ? kListedShared : 0);
+}
+
+bool WakeDue(float wokeAt, float now) { return wokeAt > 0.0f && now - wokeAt >= kWakeCheck; }
+
+bool HealthSay(float health, float sent, std::int32_t protect, std::int32_t sentProtect) {
+  return std::fabs(health - sent) >= kHealthStep || protect != sentProtect;
+}
+
+bool PoiseSay(float poise, float sent) {
+  return std::fabs(poise - sent) >= kPoiseStep || (poise <= 0.0f && sent > 0.0f);
+}
+
+bool Kept(bool seen, float pendingUntil, float now) { return seen || pendingUntil > now; }
+
+bool CorpseNear(bool dead, float distance) { return dead && distance < kCorpseRange; }
+
+bool GiveRefused(bool holds, bool dead, bool down, bool bodyDead, bool pinned, bool seated,
+                 bool takedown, bool away) {
+  return holds || dead || down || bodyDead || pinned || seated || takedown || away;
+}
+
+std::int32_t HandFlags(bool inCombat, bool defeated) {
+  return (inCombat ? 1 : 0) + (defeated ? 2 : 0);
+}
+
+std::uint32_t FightTarget(const std::vector<bool> &fighting, std::uint32_t to) {
+  std::uint32_t target = 0;
+  for (std::size_t i = 0; i < fighting.size(); ++i) {
+    const auto p = static_cast<std::uint32_t>(i + 1);
+    if (fighting[i] && (target == 0 || p == to))
+      target = p;
+  }
+  return target;
+}
+
+std::int32_t HostileMask(const std::vector<bool> &hostile) {
+  std::int32_t mask = 0;
+  std::int32_t bit = 1;
+  for (const bool h : hostile) {
+    if (h)
+      mask += bit;
+    bit *= 2;
+  }
+  return mask;
+}
+
+bool CarriesEffect(float left, std::int32_t count) {
+  return left > kCarriedLeft && count < kCarried;
+}
+
+bool AdoptRefused(bool proxyDead, bool bodyDead, bool away) {
+  return proxyDead || bodyDead || away;
+}
+
+bool KeepsSeat(bool seated, bool street, bool mine) { return seated && street && mine; }
+
+bool RestoreEffect(bool valid, bool worn) { return valid && !worn; }
+
+bool RestoreTime(bool valid, float remaining) { return valid && remaining > 0.0f; }
+
+bool HostileTo(std::int32_t mask, std::uint32_t player) {
+  if (player == 0 || player > 31)
+    return false;
+  return (mask & (1 << (player - 1))) != 0;
+}
+
+bool EffectDropped(bool dead, bool relicMark, bool ownMarker, bool valid) {
+  return (dead && !relicMark) || ownMarker || !valid;
+}
+
+bool EffectWaits(float since, float now) { return now - since < kEffectWait; }
+
+Spawn SpawnFor(bool proxy, bool ours, bool placed, float distance) {
+  if (proxy)
+    return Spawn::Exists;
+  if (ours)
+    return Spawn::Ours;
+  if (placed && distance > kSpawnRange)
+    return Spawn::Far;
+  return Spawn::Show;
+}
+
+std::uint32_t OwnerOr(std::uint32_t owner, std::uint32_t npc) {
+  return owner != 0 ? owner : regions::Announcer(npc);
+}
+
+bool WatchTwin(bool outranks, std::int32_t pending) { return outranks && pending < kMaxTwins; }
+
+bool TwinDue(float since, float now) { return now - since >= kTwinWait; }
+
+bool TwinCandidate(bool dead, bool down, bool managed) { return !dead && !down && !managed; }
+
+bool ControllerDue(float seenAt, float now) { return seenAt > 0.0f && now - seenAt >= kRigLoad; }
+
+bool Doubts(float predictedAt, float amount) { return predictedAt > 0.0f && amount > 0.0f; }
+
+bool ReattachDue(float reattachAt, float now) { return reattachAt > 0.0f && now >= reattachAt; }
+
+bool SeatIdle(bool changed, float retryAt, float now) { return !changed || now < retryAt; }
+
+bool Riding(bool mounted, float rodeAt, float now) {
+  return mounted || (rodeAt > 0.0f && now - rodeAt < kRodeWait);
+}
+
+bool GuardDue(float guardAt, float now) { return now - guardAt >= kGuardEvery || now < guardAt; }
+
+bool GuardOff(std::string_view id, bool over, std::uint32_t player, std::uint32_t you) {
+  return id == "slide guard" && !over && (player == you || player == 0);
+}
+
+bool SeatWaits(bool hold, bool riding, bool guardOff, bool noStreetSeats, bool street) {
+  return hold || (riding && guardOff) || (noStreetSeats && street);
+}
+
+float BodySince(float bodySince, float now) { return bodySince == 0.0f ? now : bodySince; }
+
+float BodySettle(float bodySince, float now) {
+  return now - bodySince < kBodySettle ? now + kBodyRetry : -1.0f;
+}
+
+float SeatGate(bool streetCar, float shownFor, float gateAt, float now) {
+  if (streetCar && shownFor < kFreshCar)
+    return now + kSeatRetry;
+  if (now < gateAt && now >= gateAt - kSeatEvery)
+    return gateAt;
+  return -1.0f;
+}
+
+bool Jumped(float checkedAt, float now, bool rebuilt, bool placed, float moved, float clockAt,
+            float clock) {
+  if (checkedAt > 0.0f && now - checkedAt > kCheckGap)
+    return true;
+  if (checkedAt > 0.0f && rebuilt)
+    return true;
+  if (placed && moved > kJump)
+    return true;
+  return clockAt > 0.0f && clock - clockAt > kClockSkip;
+}
+
+bool Streamed(float jumpedAt, float now) { return jumpedAt > 0.0f && now - jumpedAt < kStreamed; }
+
+Since Orphan(bool dead, bool down, bool shared, float since, float now) {
+  if (dead || down || shared)
+    return {};
+  if (since <= 0.0f)
+    return {.since = now};
+  return {.since = since, .due = now - since >= kOrphan};
+}
+
+Since BodyGone(bool kept, float seenAt, bool body, float since, float now) {
+  if (!kept || !(seenAt > 0.0f) || body)
+    return {};
+  if (since <= 0.0f)
+    return {.since = now};
+  return {.since = since, .due = now - since >= kGone};
+}
+
+bool SpawnMissing(bool lost, float first, float now) { return lost || now - first >= kMissing; }
+
+bool Movable(bool ready, bool dead, bool down, bool seatWaits, bool seated) {
+  return ready && !dead && !down && !seatWaits && !seated;
+}
+
+Since Stray(float off, bool ownerInWorkspot, float strayAt, float now) {
+  const bool stray = off > kStrayFar || (off > kStrayNear && !ownerInWorkspot);
+  if (!stray)
+    return {};
+  const float since = strayAt <= 0.0f ? now : strayAt;
+  return {.since = since, .due = off > kStrayFar || now - since >= kStrayHold};
+}
+
+bool PutBack(bool seen, float off, float strayAt, float now) {
+  return !seen || now - strayAt > (off > kStrayFar ? kStraySeenFar : kStraySeenNear);
+}
+} // namespace tandem::npcs
