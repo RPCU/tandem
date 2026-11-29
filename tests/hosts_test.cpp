@@ -44,6 +44,15 @@ TEST_CASE("the host's welcome keeps its entry by the way it was joined") {
   CHECK(hosts::WelcomedBy(byCode, "Judy") == hosts::Welcome{Entry::ByCode, "name:judy"});
   CHECK(hosts::WelcomedBy(byCode, "") == hosts::Welcome{});
   CHECK_FALSE(hosts::CardTarget(byCode));
+  // At the welcome, before the roster names the host: a host-ID join is
+  // still by its ID (never an address row), and its line only moves first.
+  CHECK(hosts::WelcomedBy(byId, "").entry == Entry::ById);
+  std::vector<hosts::Recent> list{{.name = "Panam"}, {.name = "Judy", .hostId = id}};
+  list[0].target = address;
+  hosts::RememberById(list, id, "");
+  REQUIRE(list.size() == 2);
+  CHECK(list[0].hostId == id);
+  CHECK(list[0].name == "Judy");
 }
 
 TEST_CASE("an address alone joins on the default port") {

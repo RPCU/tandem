@@ -507,9 +507,18 @@ struct NetThread::Impl {
                 Recording::Get().Joined(endpoint->IsHost(), e.you, e.host);
                 runtime.PushEvent({ScriptEvent::Kind::InSession, e.you, {}, body});
                 Publish(SessionStatus::State::InSession, {}, endpoint.get());
-                // Joined: worth offering again (the host's name comes with the roster).
-                if (!endpoint->IsHost() && config.joinCode.empty())
-                  runtime.RememberHost({config.address, config.port}, {});
+                // Joined: worth offering again (the host's name comes with the
+                // roster), on the entry of the way we came (hosts::WelcomedBy):
+                // a host-ID join moves that host's line first, never adds an
+                // address row; a code's waits for the host's name.
+                if (!endpoint->IsHost()) {
+                  using Entry = hosts::Welcome::Entry;
+                  const auto entry = hosts::WelcomedBy(JoinedOf(config), {}).entry;
+                  if (entry == Entry::ById)
+                    runtime.RememberHostById(config.hostId, {});
+                  else if (entry == Entry::ByAddress)
+                    runtime.RememberHost({config.address, config.port}, {});
+                }
                 shared = true;
                 Story::Get().PushInbound(
                     {.kind = StoryInbound::Kind::InSession, .player = e.you, .host = e.host});
