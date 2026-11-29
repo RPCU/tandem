@@ -24,7 +24,6 @@ Comms.reds TandemComms.Apply
 Comms.reds TandemComms.HideHack
 Comms.reds TandemComms.Icon
 Comms.reds TandemComms.LinkChanged
-Comms.reds TandemComms.PhoneCall
 Comms.reds TandemComms.PingLookAt
 Comms.reds TandemComms.ShowMark
 Comms.reds TandemComms.Word

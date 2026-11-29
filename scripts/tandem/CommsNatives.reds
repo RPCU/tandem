@@ -72,3 +72,19 @@ public native class TandemCommsNative extends IScriptable {
   public static native func PartnerContact(player: Uint32, name: String) -> ref<JournalContact>
   public static native func RenameContact(contact: ref<JournalContact>, name: String)
 }
+
+// The phone's call to a partner, a link's change (core/comms.hpp, its doctests
+// in tests/comms_rules_test.cpp; plugin/src/comms_natives.cpp). Pure.
+// `setting` as LinkSetting (0 auto, 1 ask, 2 off), states as LinkState.
+public native class TandemCommsRules extends IScriptable {
+  // -1 links off, -2 accept their request on screen; else the link as it
+  // stands (0..3), + 4 when our stale request is withdrawn first.
+  public static native func PhoneCall(setting: Int32, state: Int32, offeredThem: Bool, ringing: Bool) -> Int32
+  public static native func CallsOn(state: Int32) -> Bool
+  public static native func CallWhat(state: Int32) -> String
+  // 1 Phone-Cancelled, 2 Comms-LinkSent, 0 nothing.
+  public static native func CallNotice(done: Bool, state: Int32, setting: Int32) -> Int32
+  // 0 nothing, 1 gone, 2 linked, 3 broken, 4 their new request, 5 ours sent.
+  public static native func NewsOf(inSession: Bool, now: Int32, before: Int32, setting: Int32) -> Int32
+  public static native func CallEnds(now: Int32, before: Int32, justCalled: Bool) -> Bool
+}
