@@ -48,7 +48,15 @@ expect "summons: player [0-9]+'s Vehicle\.[A-Za-z0-9_]+ follows its owner's stre
 pause 2
 query lag summons lag
 expect_value "$lag" '<' 1.0
-expect "summons: player [0-9]+'s Vehicle\.[A-Za-z0-9_]+ parked here" 20
+# Parked again: the second "parked here" (the first arrival's answered at
+# once, the place asked mid-way, 18.8 m short, 2026-11-29).
+parked=''
+for _ in $(seq 1 20); do
+  [ "$(since | grep -cE "summons: player [0-9]+'s Vehicle\.[A-Za-z0-9_]+ parked here")" -lt 2 ] || parked=1
+  [ -z "$parked" ] || break
+  sleep 1
+done
+[ -n "$parked" ] || fail "the copy did not park again within 20 s"
 pause 3
 query at summons at
 gap=$(apart "$at")
