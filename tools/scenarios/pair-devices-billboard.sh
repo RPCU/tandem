@@ -17,15 +17,11 @@ cmd where
 expect 'where: [-0-9.]+ ' 5
 read -r x y z < <(since | grep -oE 'where: [-0-9.]+ [-0-9.]+ [-0-9.]+' | tail -1 | awk '{ print $2, $3, $4 }')
 pat "$(awk -v x="$x" 'BEGIN { print x + 1.0 }') $y $z"
-pause 3
 # A known start, whole and on, the same on both.
 cmd device mend billboard
 cmd device on billboard
-pause 3
-query before device "$device" state
-expect_value "$before" '~' '^on, '
-pquery pbefore device "$device" state
-expect_value "$pbefore" = "$before"
+await_value before '~' '^on, ' 16 device "$device" state
+await_pvalue pbefore = "$before" 10 device "$device" state
 compare devices "$device"
 # Off and broken on ours: the partner's copy follows.
 mark
@@ -34,25 +30,20 @@ cmd device off billboard
 expect "devices: $device [A-Za-z]+ is now off, " 10
 cmd device break billboard
 expect "devices: $device [A-Za-z]+ is now off, [a-z+]*broken" 10
-pause 3
-query ours device "$device" state
-expect_value "$ours" '~' '^off, .*broken'
-pquery theirs device "$device" state
-expect_value "$theirs" = "$ours"
+await_value ours '~' '^off, .*broken' 13 device "$device" state
+await_pvalue theirs = "$ours" 10 device "$device" state
 shotpair pair-devices-billboard-broken
 compare devices "$device"
 # Whole and on again on both.
 mark
 pmark
 cmd device mend billboard
-pause 2
+# Mended before it is switched on (each change its own word).
+expect "devices: $device [A-Za-z]+ is now off, " 12
 cmd device on billboard
 expect "devices: $device [A-Za-z]+ is now on, " 10
-pause 3
-query after device "$device" state
-expect_value "$after" = "$before"
-pquery pafter device "$device" state
-expect_value "$pafter" = "$before"
+await_value after = "$before" 13 device "$device" state
+await_pvalue pafter = "$before" 10 device "$device" state
 compare devices "$device"
 reject_partner "devices: $device [A-Za-z]+ will not become"
 reject 'watchdog: game thread silent'

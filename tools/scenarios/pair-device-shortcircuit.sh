@@ -28,11 +28,8 @@ expect_partner "devices: $device [A-Za-z]+ marked: hacked by player [0-9]+" 10
 shotpair pair-device-shortcircuit
 # Its end: the generator disabled on both, the partner's mark gone.
 expect_partner "devices: $device [A-Za-z]+ unmarked \\(player [0-9]+'s hack\\)" 45
-pause 3
-query ours device "$device" state
-expect_value "$ours" '~' '^disabled, '
-pquery theirs device "$device" state
-expect_value "$theirs" '~' '^disabled, '
+await_value ours '~' '^disabled, ' 13 device "$device" state
+await_pvalue theirs '~' '^disabled, ' 10 device "$device" state
 shotpair pair-device-shortcircuit-after
 compare devices "$device"
 reject_partner "devices: $device [A-Za-z]+ changed here \\(.*\\): asked of the host"

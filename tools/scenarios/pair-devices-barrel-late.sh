@@ -29,16 +29,11 @@ expect_value "$plook" = whole
 # it, its own copy whole, joins again.
 pcmd coop leave
 expect_partner 'devices: session over, ' 15
-pause 3
+expect 'player [0-9]+ left' 13
 mark
 cmd device explode barrel
 # Its fuse, then its mesh swapped for the wreck (the game's own delays).
-for _ in 1 2 3 4 5 6; do
-  pause 2
-  query look device "$barrel" look
-  [ "$look" != wreck ] || break
-done
-expect_value "$look" = wreck
+await_value look = wreck 12 device "$barrel" look
 pquery plook device "$barrel" look
 expect_value "$plook" = whole
 pquery before health
@@ -47,7 +42,7 @@ pmark
 pcmd coop join "127.0.0.1:$game_port"
 expect_partner 'in the session as player [0-9]+' 30
 expect_partner "devices: $barrel $cls set as the host's wreck, in front of us" 15
-pause 3
+pause 3 # settle: a blast here would hurt the partner's V in this window (its health below)
 pquery plook device "$barrel" look
 expect_value "$plook" = wreck
 pquery after health

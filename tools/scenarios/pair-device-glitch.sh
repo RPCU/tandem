@@ -20,15 +20,14 @@ read -r x y z <<<"$place"
 pat "$(awk -v x="$x" 'BEGIN { print x + 4.0 }') $y $z"
 pnear tv "$device"
 cmd device on tv
-pause 2
+await_value on '~' '^on, ' 12 device "$device" state
+await_pvalue pon '~' '^on, ' 10 device "$device" state
 mark
 pmark
 pcmd device hack glitch "$device"
 expect_partner "devices: $device [A-Za-z]+ hacked by our V \\(screen glitch, [0-9.]+ s\\): told" 10
 expect "devices: $device [A-Za-z]+ plays player [0-9]+'s screen glitch \\([0-9.]+ s of [0-9.]+\\), from its puppet" 10
-pause 2
-query ours device "$device" state
-expect_value "$ours" '~' 'glitching'
+await_value ours '~' 'glitching' 12 device "$device" state
 pquery theirs device "$device" state
 expect_value "$theirs" '~' 'glitching'
 expect "devices: $device [A-Za-z]+ marked: hacked by player [0-9]+" 10
@@ -37,7 +36,7 @@ expect "devices: $device [A-Za-z]+ unmarked \\(player [0-9]+'s hack\\)" 60
 for _ in $(seq 1 20); do
   pquery pend device "$device" state
   if ! grep -q glitching <<<"$pend"; then break; fi
-  sleep 2
+  sleep 2 # settle: asked every 2 s while it still glitches (no "not" in await_value)
 done
 if grep -q glitching <<<"$pend"; then fail "the partner's screen still glitches: $pend"; fi
 reject "devices: $device [A-Za-z]+ plays player [0-9]+'s hack still"

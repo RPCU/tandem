@@ -15,7 +15,7 @@ PARTNER_KEYS=scene_test=on
 partner_join
 pat "$(spot test-field | awk '{ print $1 + 4, $2, $3, $4 }')"
 pcmd prompts face
-pause 2
+expect_partner "prompts face: our V [0-9.]+ m from player [0-9]+'s puppet, facing it" 12
 mark
 pmark
 [ -z "${HAND:-}" ] || cmd story scene play hand "$HAND"
@@ -34,13 +34,13 @@ expect 'listen: our line said for the players near' 30
 expect_partner 'listen: .+.s line [0-9]+ \(npc [0-9]+.*\): voiced, subtitle shown' 10
 pcmd test query subtitles
 expect_partner 'test query: subtitles = [0-9]+ (own|stand-in) [0-9]+ ' 5
-pause 1
+pause 1 # settle: the screenshots show the line's subtitle
 shotpair pair-listen-host-1
 note "partner's board: $(psince | grep -F 'test query: subtitles = ' | tail -1 | sed 's/.*subtitles = //' | cut -c1-200)"
 pcmd story listen
 expect_partner 'listen: our play 0 \(off, 0 actor\(s\)\); hearing 1 conversation\(s\)' 5
 note "partner: $(psince | grep -E 'listen: our play ' | tail -1 | sed 's/.*listen: //' | cut -c1-200)"
-pause 3
+pause 3 # settle: the screenshots show the vendor in our scene's pose
 shotpair pair-listen-host-2
 # Our conversation's lines are not the story's: no subtitle sent as such,
 # no story scene staged, no hold on the partner.

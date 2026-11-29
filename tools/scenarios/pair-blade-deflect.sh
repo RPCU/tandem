@@ -22,15 +22,12 @@ arm() {
 ensure host
 partner_join
 pat "$(spot test-field | awk '{ print $1 + 7, $2, $3, $4 }')"
-pause 2
 pmark
 arm pcmd
 expect_partner "test give: $katana given" 10
 expect_partner 'test perk: Reflexes_Right_Milestone_2 at level [2-9]' 10
 expect_partner 'test perk: Reflexes_Right_Perk_2_1 at level [1-9]' 10
-pause 3
-pcmd test blade report
-expect_partner 'test blade: weapon Items.Preset_Katana_Default \(blade true\), milestone 2 level [2-9], deflect [1-9]' 10
+await_preport 13 'test blade: weapon Items.Preset_Katana_Default \(blade true\), milestone 2 level [2-9], deflect [1-9]' test blade report
 # ---- (a), (b), (c): gunfire on the partner's blocking blade ----
 mark
 pmark
@@ -42,7 +39,7 @@ pquery stamina_before stamina
 mkdir -p "$out"
 pgame pilot run tools/pilot/routines/block-hold.pilot >"$out/pilot-partner-block.log" 2>&1 &
 blocking=$!
-pause 4
+pause 4 # settle: the screenshots show the partner blocking (its pilot holds the block meanwhile)
 shotpair pair-blade-guns
 # (c) Our time runs on while the partner blocks (and slows its own, if it
 # does: a deflect's bullet time is its game's alone, time.md).
@@ -67,7 +64,7 @@ pcmd revive fresh
 pcmd test stamina full
 pcmd god heal
 pat "$(spot test-field | awk '{ print $1 + 7, $2, $3, $4 }')"
-pause 3
+pause 3 # settle: the partner's revive and heal taken, its puppet at its spot on ours, before the knife; no line shows them
 # ---- (d) a knife: blocked or parried by the tap timed on the guest's screen ----
 mark
 pmark
@@ -78,17 +75,17 @@ expect "outcomes: player [0-9]+ (blocked|parried) [0-9]+'s attack: it gets the r
 note "knife: $(since | grep -cE 'outcomes: player [0-9]+ parried') parried, $(since | grep -cE 'outcomes: player [0-9]+ blocked') blocked"
 cmd npc hostile clear
 pcmd revive fresh
-pause 3
+pause 3 # settle: the hooligan cleared and the partner up before the reverse; no line shows the clear
 # ---- (e) the reverse: our blade against the partner's own gangers ----
 arm cmd
 expect "test perk: Reflexes_Right_Milestone_2 at level [2-9]" 10
 pat "$(spot test-field | awk '{ print $1 + 80, $2, $3, $4 }')"
-pause 3
+pause 3 # settle: the partner alone in its own region 80 m off (regions.md) before it spawns; no line shows it
 pmark
 pcmd npc hostile puppets
 pcmd npc hostile puppets
 expect_partner 'npc hostile: .* spawning \(true\)' 10
-pause 3
+pause 3 # settle: the partner's gangers its own (spawned, known to the session) before our V comes near; no line shows it
 at "$(spot test-field | awk '{ print $1 + 84, $2, $3, $4 }')"
 mark
 pmark

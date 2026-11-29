@@ -29,7 +29,7 @@ expect "devices: player [0-9]+ operated $mine" 10
 # From the partner's puppet: its kills and its crime are the partner's.
 expect "devices: $mine [A-Za-z]+ set off by player [0-9]+.s puppet" 5
 expect "devices: $mine [A-Za-z]+ after player [0-9]+.s request: [a-z]+, [a-z+]*exploded" 10
-pause 2
+pause 2 # settle: the screenshot shows the blast
 shot pair-mine-blast
 compare devices "$mine"
 # Gone on both: neither game finds it whole any more.

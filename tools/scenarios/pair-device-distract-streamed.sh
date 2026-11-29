@@ -19,7 +19,8 @@ read -r x y z <<<"$place"
 # The partner 400 m off: the machine leaves its world.
 pmark
 pcmd teleport "$(awk -v x="$x" 'BEGIN { print x + 400.0 }')" "$y" "$z"
-pause 12
+# Out of its world: its copy has no body there (where: none).
+await_pvalue pgone = none 22 device "$device" where
 mark
 pmark
 cmd device hack distract "$device"
@@ -39,7 +40,7 @@ shotpair pair-device-distract-streamed
 for _ in $(seq 1 20); do
   pquery pend device "$device" state
   if ! grep -q glitching <<<"$pend"; then break; fi
-  sleep 2
+  sleep 2 # settle: asked every 2 s while it still glitches (no "not" in await_value)
 done
 if grep -q glitching <<<"$pend"; then fail "the partner's copy still glitches: $pend"; fi
 expect_partner "devices: $device [A-Za-z]+ unmarked \\(player [0-9]+'s hack\\)" 10
