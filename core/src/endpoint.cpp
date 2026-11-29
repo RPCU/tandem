@@ -1457,14 +1457,13 @@ void Endpoint::SendDomainsTo(net::PeerId peer, std::uint8_t domains, bool resync
     // animation state and seat.
     for (const auto npc : shown)
       ShowNpcTo(peer, npc);
-    // Poise and holds of NPCs the record never listed (said by their owner
-    // all the same): from the owners this guest sees.
+    // Holds of NPCs the record never listed (said by their owner all the
+    // same): from the owners this guest sees. Poise goes with the NPCs it
+    // is shown (ShowNpcTo) only: one the record no longer holds names
+    // nobody to a joiner.
     const auto unlisted = [&](proto::NpcId npc) {
       return !m_npcs.contains(npc) && Sees(them, NpcOwnerOrAnnouncer(npc));
     };
-    for (const auto &[npc, poise] : m_npcPoise)
-      if (unlisted(npc))
-        Send(peer, poise);
     // Levels of the NPCs it is shown (a level of one it never heard of
     // names nobody: sim-fuzz, a rejoined guest, 2026-11-29).
     for (const auto &[npc, level] : m_npcLevels)
@@ -5087,14 +5086,18 @@ bool Endpoint::SendCombat(proto::Message message) {
   if (const auto *poise = std::get_if<proto::NpcPoise>(&message)) {
     // One of our range whose spawn is still on its way from the game
     // (another queue): kept, and said right after the spawn.
-    if (!m_npcs.contains(poise->npc) && !m_npcsSaid.contains(poise->npc) &&
-        regions::Announcer(poise->npc) == m_you) {
-      if (m_npcPoiseEarly.size() >= 256)
-        m_npcPoiseEarly.clear();
-      m_npcPoiseEarly[poise->npc] = *poise;
+    if (!m_npcs.contains(poise->npc)) {
+      if (!m_npcsSaid.contains(poise->npc) && regions::Announcer(poise->npc) == m_you) {
+        if (m_npcPoiseEarly.size() >= 256)
+          m_npcPoiseEarly.clear();
+        m_npcPoiseEarly[poise->npc] = *poise;
+      }
+      // One the record no longer holds (gone, a corpse): no body stands
+      // for it anywhere, and a guest that joined since never heard of it
+      // (markers after hacks-ultimate on one host, 2026-11-29).
       return false;
     }
-    if (!SpeaksFor(poise->npc))
+    if (!OwnsNpc(poise->npc))
       return false;
     m_npcPoise[poise->npc] = *poise;
     SayNpc(message);
