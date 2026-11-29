@@ -842,8 +842,8 @@ public class TandemOutcomes {
     if IsDefined(record.StatusEffectType()) && Equals(record.StatusEffectType().Type(), gamedataStatusEffectType.Crippled) {
       return true;
     }
-    let name = TDBID.ToStringDEBUG(record.GetID());
-    return StrBeginsWith(name, "BaseStatusEffect.Crippled") || StrBeginsWith(name, "BaseStatusEffect.Dismembered");
+    // The game's Crippled* and Dismembered* records, by id (records::KindsOf).
+    return (TandemRestrictions.Kinds(record) & 32) != 0;
   }
 
   // (test, tools/game.sh cmd puppet limbs) every way a limb could go, on

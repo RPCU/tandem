@@ -938,7 +938,9 @@ ours gone off leaving the session, a fallback or another player's not), `Story.r
 once each, what of the host's story is left in our game), `Puppets.reds`
 (PuppetDriving.reds' DrivePuppets: a controller back on foot, a snap asked of a
 controlled body only, an arrival faded in, a seat changed to none),
-`Lights.reds` (the session's end lets every followed light go).
+`Lights.reds` (the session's end lets every followed light go),
+`Records.reds` (restrictions, the phone, weapons, the story's look, limbs
+and a boss's phase told by id and tags, never a name).
 Rules core holds as state over
 time (openworld's Mirror, poses' Rules::Update) answer what the test sets;
 the pure ones answer as core does.

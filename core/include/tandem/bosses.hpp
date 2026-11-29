@@ -121,8 +121,8 @@ bool SpotCredit(std::uint32_t by, float now, float at);
 inline constexpr float kPairedWithin = 3.0f;
 
 // Its phase as the bosses' components mark it: the highest of its effects'
-// names ending in .Phase1, .Phase2, .Phase3 (0: none).
-std::int32_t PhaseOf(std::span<const std::string_view> effectNames);
+// (ids: records::PhaseOf, AdamSmasher.Phase2...; 0: none).
+std::int32_t PhaseOf(std::span<const std::uint64_t> effects);
 
 // Smasher's teleport lands in "the player's" view: within this of a remote
 // V's puppet's forward (SmasherFindTeleportPositionAroundTarget).

@@ -59,22 +59,18 @@ public class TandemRestrictions {
     if record.GameplayTagsContains(n"CameraAnimation") || record.GameplayTagsContains(n"Breathing") {
       return false;
     }
-    if record.GameplayTagsContains(n"FistFight") || record.GameplayTagsContains(n"ShootingRangeCompetition") {
-      return false;
+    // The body or camera held, the V's own activity (core's
+    // records::KindsOf, by id and tags: TweakDB keeps no names).
+    return (TandemRestrictions.Kinds(record) & 3) == 0;
+  }
+
+  // What the rules make of a status effect record (TandemRecords.Kinds).
+  public static func Kinds(record: wref<StatusEffect_Record>) -> Int32 {
+    if !IsDefined(record) {
+      return 0;
     }
-    let name = TDBID.ToStringDEBUG(record.GetID());
-    let own = [
-      "NoMovement", "NoCameraControl", "ForceCrouch", "BlockAllHubMenu", "BlockAllMenu",
-      "BlockFastTravel", "BodyCarrying", "PhoneCall", "Braindance", "FastForward",
-      "FocusModeLocomotion", "DriverCombat", "VehicleCombat", "SecurityLocker", "InfiniteAmmo",
-      "FistFight", "ShootingRange"
-    ];
-    for part in own {
-      if StrContains(name, part) {
-        return false;
-      }
-    }
-    return true;
+    let tags = record.GameplayTags();
+    return TandemRecords.Kinds(record.GetID(), tags);
   }
 
   // The phone kept away and nothing else (NoPhone, PhoneInterrupted: a save
@@ -83,8 +79,7 @@ public class TandemRestrictions {
   // was "a moment's ride" its guest was made to watch: 2026-11-22). In a
   // scene or beside another restriction it is shared like the rest.
   public static func PhoneOnly(record: wref<StatusEffect_Record>) -> Bool {
-    let name = TDBID.ToStringDEBUG(record.GetID());
-    return StrContains(name, "NoPhone") || StrContains(name, "PhoneInterrupted");
+    return (TandemRestrictions.Kinds(record) & 4) != 0;
   }
 
   // Weapons away: the restrictions the game answers by holstering or
@@ -92,12 +87,7 @@ public class TandemRestrictions {
   // NoWeapons, :540826; fists or melee only, :246185).
   public static func KeepsWeaponsAway(effect: TweakDBID) -> Bool {
     let record = TweakDBInterface.GetStatusEffectRecord(effect);
-    if !IsDefined(record) {
-      return false;
-    }
-    return record.GameplayTagsContains(n"NoCombat") || record.GameplayTagsContains(n"NoWeapons")
-      || record.GameplayTagsContains(n"Fists") || record.GameplayTagsContains(n"Melee")
-      || StrContains(TDBID.ToStringDEBUG(effect), "NoWeapons") || StrContains(TDBID.ToStringDEBUG(effect), "NoCombat");
+    return (TandemRestrictions.Kinds(record) & 8) != 0;
   }
 
   // ---- host ----

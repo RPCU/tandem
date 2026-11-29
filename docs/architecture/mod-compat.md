@@ -195,6 +195,35 @@ count and fingerprint, the log has the categories (`other mods by what they
 add`) and every replacement (`mods:` lines); add the output of
 `python3 tools/mods-check.py <game folder>` and the mod's name.
 
+## 4. Record names
+
+The game's TweakDB holds a record's id (its name's CRC-32 and length), not
+its name. `TDBID.ToStringDEBUG` returns a name only when another mod
+supplies the names: Cyber Engine Tweaks, whose
+`bin/x64/plugins/cyber_engine_tweaks/tweakdb/tweakdbstr.kark` is the
+only TweakDB string table of a typical modded install. Without CET (the
+install `INSTALL.md` asks for: RED4ext, redscript, Codeware, TweakXL) it
+returns an empty string. tandem does not need CET and behaves the same
+with or without it:
+
+- **Decisions never read a name** (found in game 2026-11-29: the names
+  were empty on the clean test copy, the user's own install had CET). They compare
+  ids (`t"…"`, `TDBID.Create`) or read the record's data (its type, tags,
+  fields). Kinds of status effect and character records are core's
+  (`records::KindsOf`, `core/src/records.cpp`, `TandemRecords.Kinds`):
+  a restriction holding the V's body or camera, the V's own activity, the
+  phone kept away, weapons away, the story's look, a limb, Johnny; and a
+  boss's phase effect (`records::PhaseOf`). Each is read from the record's
+  id among the records the game's own scripts name (`final.reds` 2.50) and
+  from its gameplay tags among the tags those scripts test, a record or a
+  tag holding the kind's word as the names did. A record only TweakDB
+  knows (a quest passes its id) is told by its tags alone [2.5-untested].
+  Two rules changed with it: a perk's glitch (`WeaponGlitchLvl4Buff`,
+  `NoSandevistanGlitch`) is no longer the story's look, and a crowd NPC's
+  prop is told by the NPC's crowd record (`IsCrowd`), not by
+  `Items.crowd_*`. Songbird's own records are not in the game's scripts:
+  only her Blackwall effects (`SoMi_Q306_*`) are known.
+
 ## Tested against
 
 A sample modded install, 2026-11-19 (12 RED4ext plugins, 8 CET mods, 15

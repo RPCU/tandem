@@ -54,6 +54,7 @@ add_library(tandem SHARED
   src/pose_natives.cpp
   src/remote_view_natives.cpp
   src/boss_natives.cpp
+  src/record_natives.cpp
   src/npc_natives.cpp
   src/revive_natives.cpp
   src/takedown_natives.cpp
