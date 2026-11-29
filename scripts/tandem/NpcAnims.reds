@@ -420,6 +420,8 @@ public class TandemSpot {
     this.path = 0ul;
   }
 
+  // script logic: each decision reads the engine at that step (the owner's
+  // place, the body's components, the workspot system) and acts on it.
   private func Enter(game: GameInstance, body: ref<ScriptedPuppet>, hold: Uint32, path: Uint64, now: Float, label: String) -> Void {
     if path == this.path {
       return; // that one failed: not again until it changes

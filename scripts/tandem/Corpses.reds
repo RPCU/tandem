@@ -161,6 +161,8 @@ public class TandemCorpses {
 
   // Its body not read (why): made to ragdoll and read again, dropped after
   // a send, or the fallback (true: still watched).
+  // script logic: each decision reads the body in the engine at that step
+  // (mounted, its ragdoll component, a vehicle seat) and acts on it.
   private func Unreadable(watch: ref<TandemCorpseWatch>, body: ref<ScriptedPuppet>, why: String, now: Float) -> Bool {
     // Held by something (carried on a shoulder, grappled, a seat): its
     // ragdoll is off while it is mounted (MountingStartDisableComponents),
