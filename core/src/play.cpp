@@ -415,6 +415,8 @@ std::optional<proto::Message> AdaptSession(proto::Message message, const Session
           return host(m.player) &&
                  (m.kind == proto::TransitKind::None || m.kind == proto::TransitKind::Metro);
         } else if constexpr (std::is_same_v<M, proto::NpcStates>) {
+          // On our clock: a guest's track reads its transit from it.
+          later(m.timeUs);
           for (auto &entry : m.npcs)
             entry.detected = bits(entry.detected);
           return true;

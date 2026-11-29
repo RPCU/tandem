@@ -320,6 +320,10 @@ TEST_CASE("a session recording keeps a host's world, not the transport's") {
   const auto states = play::AdaptSession(proto::NpcStates{.npcs = {{.npc = 9, .detected = 0b101}}},
                                          mapping, 0);                   // players 1 and 3
   CHECK(std::get<proto::NpcStates>(*states).npcs[0].detected == 0b011); // players 1 and 2
+  // Their time is on our clock (a guest's track reads its transit from it).
+  const auto timed =
+      play::AdaptSession(proto::NpcStates{.timeUs = 1000, .npcs = {{.npc = 9}}}, mapping, 500);
+  CHECK(std::get<proto::NpcStates>(*timed).timeUs == 1500);
   // A timed hub's start moves with the replay.
   const auto hub = play::AdaptSession(proto::ChoiceHub{.timedStartUs = 100}, mapping, 50);
   CHECK(std::get<proto::ChoiceHub>(*hub).timedStartUs == 150);

@@ -9124,8 +9124,15 @@ int main(int argc, char **argv) {
       const auto nowUs = tandem::net::NowUs();
       if (!replayStartUs)
         replayStartUs = nowUs;
-      while (replayNext < replay.size() && replay[replayNext].atUs <= nowUs - *replayStartUs)
-        replayNpcWorld(replay[replayNext++].message, true);
+      while (replayNext < replay.size() && replay[replayNext].atUs <= nowUs - *replayStartUs) {
+        auto message = replay[replayNext++].message;
+        // Stamped as sent: the recorded time is the recorder's clock, and a
+        // guest's NPC track read its transit from it (hours off: no melee
+        // hit held for the proxy's swing, combat-melee-guest 2026-11-29).
+        if (auto *states = std::get_if<tandem::proto::NpcStates>(&message))
+          states->timeUs = 0;
+        replayNpcWorld(std::move(message), true);
+      }
       if (replayNext == replay.size())
         Log("replay: done");
     }
