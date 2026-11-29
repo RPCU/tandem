@@ -169,7 +169,10 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     afterwards, a teleport. **Slow motion** of our own: the step is the
     world's time, as the physics' own.
   - **A body that does not follow** (asked 5 cm or more and not a fifth of
-    the way there a frame later): its physics are woken at the third frame
+    the way there a frame later, while more than 0.3 m from its place:
+    `moves::kStallGap`; nearer, it follows, a body 0.06 m off was given up
+    on, 2026-11-29; the log line says its crowd pattern and whether a
+    driver sits in it): its physics are woken at the third frame
     (`PhysicsWakeUp`), and at the fifteenth it is teleported for good, with
     a log line (the first five). Five such bodies and none that followed:
     the whole path goes back to teleports, with a line.

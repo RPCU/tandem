@@ -42,6 +42,17 @@ public class TandemVehicleMoves {
   private let m_moveErrorBefore: Float;
   private let m_moveErrorAt: Float;
 
+  // What else may move a body that does not follow (the log's words): its
+  // crowd pattern ("stop": held out of its lane) and a driver at its wheel.
+  // The host's own crowd cars, proxies of a partner's traffic, stalled 5 to
+  // 7 m from their place in pair sessions (2026-11-29).
+  public static func WhoDrives(car: ref<VehicleObject>) -> String {
+    if !IsDefined(car) {
+      return "no vehicle";
+    }
+    return s"crowd pattern \(NameToString(car.TandemTrafficPattern())), a driver \(VehicleComponent.HasActiveDriverMounted(car.GetGame(), car.GetEntityID()))";
+  }
+
   // Farther than this from where its owner says it is, a body is put there
   // by a teleport (a spawn, a resync after a loading screen or a pause, a
   // jump of its owner's); nearer, it is moved.
@@ -226,7 +237,7 @@ public class TandemVehicleMoves {
       }
       let before = new Vector4(moved.px, moved.py, moved.pz, 1.0);
       // moves::StallStep: 1 woken now, 2 given up, 4 it followed; stalls / 8.
-      let stall = TandemMoveRules.StallStep(Vector4.Distance(before, last), Vector4.Distance(is, before), moved.stalls, moved.woken);
+      let stall = TandemMoveRules.StallStep(Vector4.Distance(before, last), Vector4.Distance(is, before), gap, moved.stalls, moved.woken);
       moved.stalls = stall / 8;
       if (stall & 1) != 0 {
         moved.woken = true;
@@ -245,7 +256,7 @@ public class TandemVehicleMoves {
         if TandemMoveRules.StallSaid(this.m_moveStalledBodies) {
           TandemDegraded.Fallback("vehicle teleported", s"body \(EntityID.ToDebugStringDecimal(id)) does not follow the kinematic move (15 frames, \(gap) m from its place)");
           let stuck = car as VehicleObject;
-          TandemNative.Log(s"vehicles: body \(EntityID.ToDebugStringDecimal(id)) \(IsDefined(stuck) ? TDBID.ToStringDEBUG(stuck.GetRecordID()) : "not a vehicle") does not follow the kinematic move (15 frames, \(gap) m from its place, a crowd vehicle \(IsDefined(stuck) && stuck.IsCrowdVehicle()), ours \(!GameInstance.GetDynamicEntitySystem().IsManaged(id))): teleported from now on");
+          TandemNative.Log(s"vehicles: body \(EntityID.ToDebugStringDecimal(id)) \(IsDefined(stuck) ? TDBID.ToStringDEBUG(stuck.GetRecordID()) : "not a vehicle") does not follow the kinematic move (15 frames, \(gap) m from its place, a crowd vehicle \(IsDefined(stuck) && stuck.IsCrowdVehicle()), ours \(!GameInstance.GetDynamicEntitySystem().IsManaged(id)), \(TandemVehicleMoves.WhoDrives(stuck))): teleported from now on");
         }
         if TandemMoveRules.PathFails(this.m_moveStalledBodies, this.m_moveFollowed) {
           this.m_moveKinematic = false;
