@@ -24,6 +24,10 @@
 //   (TryStartCombatWithTarget, as BossStealthComponent and SasquatchComponent
 //   do for the local V).
 //
+// The rules (what a boss is, which effects are mirrored, when said, when
+// worn, weak spots, the bar, whom it fought) are core's, tested without the
+// game: tandem/bosses.hpp, through TandemBossRules (BossNatives.reds).
+//
 // Tests (tools/game.sh cmd): "boss catalogue", "boss spawn RECORD|kind:K|
 // name:S", "boss kill", "boss health P", "boss effect RECORD", "boss spot N",
 // "boss report"; queries "boss bar|effects|spots|target|targets|phase|hits|
@@ -105,19 +109,7 @@ public class TandemBosses {
     // Its type first: a Chimera or a Cerberus is a boss by rarity too, and
     // was catalogued as one ("kind:chimera: none", 2026-11-29).
     let type = npc.GetNPCType();
-    if Equals(type, gamedataNPCType.Chimera) {
-      return "chimera";
-    }
-    if Equals(type, gamedataNPCType.Cerberus) {
-      return "cerberus";
-    }
-    if npc.IsBoss() {
-      return "boss";
-    }
-    if Equals(npc.GetNPCRarity(), gamedataNPCRarity.MaxTac) {
-      return "maxtac";
-    }
-    return "";
+    return TandemBossRules.Kind(Equals(type, gamedataNPCType.Chimera), Equals(type, gamedataNPCType.Cerberus), npc.IsBoss(), Equals(npc.GetNPCRarity(), gamedataNPCRarity.MaxTac));
   }
 
   // A status effect a boss's scripts read for its phases, mirrored on its
@@ -129,29 +121,14 @@ public class TandemBosses {
       return false;
     }
     let id = record.GetID();
-    if id == t"AIQuickHackStatusEffect.BeingHacked" || id == t"AIQuickHackStatusEffect.BeingHackedWithTraceableHack" {
-      return false;
-    }
-    if record.GameplayTagsContains(n"Quickhack") || TandemBreach.IsDaemonEffect(id) || TandemHacks.Interrupts(record) {
-      return false;
-    }
+    let beingHacked = id == t"AIQuickHackStatusEffect.BeingHacked" || id == t"AIQuickHackStatusEffect.BeingHackedWithTraceableHack";
     let type = gamedataStatusEffectType.Misc;
     let typed = record.StatusEffectType();
     if IsDefined(typed) {
       type = typed.Type();
     }
-    switch type {
-      case gamedataStatusEffectType.Bleeding:
-      case gamedataStatusEffectType.Burning:
-      case gamedataStatusEffectType.Electrocuted:
-      case gamedataStatusEffectType.Poisoned:
-      case gamedataStatusEffectType.Kill:
-      case gamedataStatusEffectType.SoftKill:
-        return false;
-      default:
-        break;
-    }
-    return true;
+    let typeName = EnumValueToString("gamedataStatusEffectType", Cast<Int64>(EnumInt(type)));
+    return TandemBossRules.Mirrors(beingHacked, record.GameplayTagsContains(n"Quickhack"), TandemBreach.IsDaemonEffect(id), TandemHacks.Interrupts(record), typeName);
   }
 
   private func Find(npc: Uint32) -> ref<TandemBossBody> {
@@ -306,8 +283,9 @@ public class TandemBosses {
       ArrayPush(spots, IsDefined(spot) ? CeilF(TandemWeakSpots.Health(this.m_game, spot)) : -1);
     }
     // Said on change, and again every 2 s (the endpoint drops a repeat).
-    let changed = !TandemBosses.SameSet(mirrored, body.sentEffects) || !TandemBosses.SameInts(spots, body.sentSpots);
-    if changed || this.m_now - body.sentAt >= 2.0 {
+    let state = TandemBossRules.SayState(mirrored, body.sentEffects, spots, body.sentSpots, this.m_now, body.sentAt);
+    let changed = (state & 2) != 0;
+    if (state & 1) != 0 {
       if changed {
         TandemNative.Log(s"bosses: our boss \(body.npc) now \(ArraySize(mirrored)) effect(s) \(TandemBosses.Names(mirrored)), weak spots \(TandemBosses.Ints(spots))");
       }
@@ -337,7 +315,7 @@ public class TandemBosses {
     }
     // A weak spot broken: SasquatchComponent drops her hammer and starts
     // combat with the local V; the V whose fire broke it is the one.
-    if record.GameplayTagsContains(n"WeakspotDestruction") && body.spotBy != 0u && this.m_now - body.spotAt < 10.0 {
+    if record.GameplayTagsContains(n"WeakspotDestruction") && TandemBossRules.SpotCredit(body.spotBy, this.m_now, body.spotAt) {
       let puppet = system.PuppetOf(body.spotBy);
       if IsDefined(puppet) && AIActionHelper.TryStartCombatWithTarget(npc, puppet) {
         TandemNative.Log(s"bosses: our boss \(body.npc)'s weak spot broken by player \(body.spotBy): in combat with their V");
@@ -390,7 +368,7 @@ public class TandemBosses {
       return;
     }
     let health = TandemBosses.Health(this.m_game, proxy) / 100.0;
-    if body.wordHealth >= 0.0 && AbsF(health - body.wordHealth) > 0.015 && this.m_now - body.pendingSince < 0.5 {
+    if !TandemBossRules.WearReady(body.wordHealth, health, this.m_now, body.pendingSince) {
       return;
     }
     body.pending = false;
@@ -455,16 +433,16 @@ public class TandemBosses {
     while i < ArraySize(ours) && i < ArraySize(spots) {
       let spot = ours[i];
       let said = spots[i];
-      if IsDefined(spot) && said >= 0 && !spot.IsDead() {
-        let here = TandemWeakSpots.Health(this.m_game, spot);
-        if said == 0 {
+      if IsDefined(spot) {
+        let action = TandemBossRules.SpotFor(said, TandemWeakSpots.Health(this.m_game, spot), spot.IsDead());
+        if action == 1 {
           let scripted = spot as ScriptedWeakspotObject;
           if IsDefined(scripted) {
             scripted.DestroyWeakspot(proxy);
           }
           ScriptedWeakspotObject.Kill(spot);
           lowered += 1;
-        } else if here > Cast<Float>(said) + 0.5 {
+        } else if action == 2 {
           GameInstance.GetStatPoolsSystem(this.m_game).RequestSettingStatPoolValue(Cast<StatsObjectID>(spot.GetEntityID()), gamedataStatPoolType.WeakspotHealth, Cast<Float>(said), null, true);
           lowered += 1;
         }
@@ -483,27 +461,29 @@ public class TandemBosses {
     }
     let system = GameInstance.GetScriptableSystemsContainer(this.m_game).Get(n"TandemSystem") as TandemSystem;
     let health = TandemBosses.Health(this.m_game, player);
-    let hurt = this.m_ourHealth >= 0.0 && health < this.m_ourHealth - 0.5;
+    let hurt = TandemBossRules.Hurt(this.m_ourHealth, health);
     this.m_ourHealth = health;
-    let nearest: ref<TandemBossBody>;
-    let nearestAt = 60.0;
+    let seen: array<ref<TandemBossBody>>;
+    let fights: array<Bool>;
+    let distances: array<Float>;
     for body in this.m_bodies {
       let npc = this.Entity(body);
       if IsDefined(npc) && !body.dead {
         let fighting = this.Fighting(body, npc);
         let distance = Vector4.Distance(npc.GetWorldPosition(), player.GetWorldPosition());
-        this.Bar(body, npc, player, fighting && distance <= 100.0);
-        if fighting && distance < nearestAt {
-          nearest = body;
-          nearestAt = distance;
-        }
+        this.Bar(body, npc, player, fighting, distance);
+        ArrayPush(seen, body);
+        ArrayPush(fights, fighting);
+        ArrayPush(distances, distance);
         if body.own && fighting && IsDefined(system) {
           this.CountTarget(body, npc, player, system);
           this.Paired(body, npc, system);
         }
       }
     }
-    if hurt && IsDefined(nearest) {
+    let index = TandemBossRules.NearestFighting(fights, distances);
+    if hurt && index >= 0 {
+      let nearest = seen[index];
       nearest.hitsOnUs += 1;
       TandemNative.LogDebug(s"bosses: our V hurt near boss \(nearest.npc) (\(nearest.hitsOnUs) time(s))");
     }
@@ -524,8 +504,9 @@ public class TandemBosses {
   // The game's own boss bar: the event vanilla queues on the player when a
   // boss's threats hold it (BossHealthBarGameController.ReevaluateBossHealthBar),
   // queued for a boss fighting any V near ours and hostile to ours.
-  private func Bar(body: ref<TandemBossBody>, npc: ref<NPCPuppet>, player: ref<PlayerPuppet>, near: Bool) -> Void {
-    let wanted = near && Equals(GameObject.GetAttitudeBetween(npc, player), EAIAttitude.AIA_Hostile) && !StatusEffectSystem.ObjectHasStatusEffect(npc, t"Chimera.HideBossHealthBar");
+  private func Bar(body: ref<TandemBossBody>, npc: ref<NPCPuppet>, player: ref<PlayerPuppet>, fighting: Bool, distance: Float) -> Void {
+    let hostile = Equals(GameObject.GetAttitudeBetween(npc, player), EAIAttitude.AIA_Hostile);
+    let wanted = TandemBossRules.BarWanted(fighting, distance, hostile, StatusEffectSystem.ObjectHasStatusEffect(npc, t"Chimera.HideBossHealthBar"));
     if Equals(wanted, body.barSaid) {
       return;
     }
@@ -626,7 +607,7 @@ public class TandemBosses {
     let players = system.PuppetPlayers();
     for p in players {
       let puppet = system.PuppetOf(p);
-      if IsDefined(puppet) && Vector4.Distance(puppet.GetWorldPosition(), npc.GetWorldPosition()) < 3.0 && spots.IsActorInWorkspot(puppet) {
+      if IsDefined(puppet) && Vector4.Distance(puppet.GetWorldPosition(), npc.GetWorldPosition()) < TandemBossRules.PairedWithin() && spots.IsActorInWorkspot(puppet) {
         body.fellBack = true;
         TandemDegraded.Fallback("boss state", s"npc \(body.npc) (\(TDBID.ToStringDEBUG(body.record))) plays a paired animation with player \(p)'s puppet: only on our game");
         return;
@@ -649,7 +630,7 @@ public class TandemBosses {
       if log {
         TandemNative.Log(s"bosses: camo check: puppet \(EntityID.ToDebugStringDecimal(id)) cloaked \(cloaked), detected \(FloatToStringPrec(detection, 1))%");
       }
-      if cloaked && detection >= 1.00 {
+      if TandemBossRules.CloakedSeen(cloaked, detection) {
         seen = true;
       }
     }
@@ -665,32 +646,6 @@ public class TandemBosses {
   }
 
   // ---- small helpers ----
-
-  public static func SameSet(a: array<TweakDBID>, b: array<TweakDBID>) -> Bool {
-    if ArraySize(a) != ArraySize(b) {
-      return false;
-    }
-    for id in a {
-      if !ArrayContains(b, id) {
-        return false;
-      }
-    }
-    return true;
-  }
-
-  public static func SameInts(a: array<Int32>, b: array<Int32>) -> Bool {
-    if ArraySize(a) != ArraySize(b) {
-      return false;
-    }
-    let i = 0;
-    while i < ArraySize(a) {
-      if a[i] != b[i] {
-        return false;
-      }
-      i += 1;
-    }
-    return true;
-  }
 
   public static func Names(ids: array<TweakDBID>) -> String {
     let out = "";
@@ -772,16 +727,7 @@ public class TandemBosses {
       return TandemBosses.Ints(values);
     }
     if Equals(what, "target") {
-      let most = 0u;
-      let longest = 0.0;
-      let i = 0;
-      while i < ArraySize(body.targetPlayers) {
-        if body.targetSeconds[i] > longest {
-          longest = body.targetSeconds[i];
-          most = body.targetPlayers[i];
-        }
-        i += 1;
-      }
+      let most = TandemBossRules.MainTarget(body.targetPlayers, body.targetSeconds);
       return most == 0u ? "none" : IntToString(Cast<Int32>(most));
     }
     if Equals(what, "targets") {
@@ -807,22 +753,15 @@ public class TandemBosses {
 
   // Its phase as the bosses' components mark it (their PhaseN effects).
   public static func Phase(npc: ref<GameObject>) -> Int32 {
-    let phase = 0;
+    let names: array<String>;
     let applied = StatusEffectHelper.GetAppliedEffects(npc);
     for effect in applied {
       let record = effect.GetRecord();
       if IsDefined(record) {
-        let name = TDBID.ToStringDEBUG(record.GetID());
-        if StrEndsWith(name, ".Phase3") {
-          phase = Max(phase, 3);
-        } else if StrEndsWith(name, ".Phase2") {
-          phase = Max(phase, 2);
-        } else if StrEndsWith(name, ".Phase1") {
-          phase = Max(phase, 1);
-        }
+        ArrayPush(names, TDBID.ToStringDEBUG(record.GetID()));
       }
     }
-    return phase;
+    return TandemBossRules.PhaseOf(names);
   }
 
   // The game's boss bar is up on our HUD (its module's root, as
@@ -1016,7 +955,7 @@ protected func Check(context: ScriptExecutionContext) -> AIbehaviorConditionOutc
   }
   let puppets = GameInstance.GetDynamicEntitySystem().GetTaggedIDs(n"Tandem.Puppet");
   for id in puppets {
-    if senses.GetDetection(id) > 99.90 {
+    if TandemBossRules.CerberusDetects(senses.GetDetection(id)) {
       return AIbehaviorConditionOutcomes.False;
     }
   }
@@ -1039,7 +978,7 @@ private final func IsInPlayersFOV(context: ScriptExecutionContext, position: Vec
   let direction = position - eye;
   let forward = target.GetWorldForward();
   let angle = Vector4.GetAngleDegAroundAxis(direction, forward, target.GetWorldUp());
-  return AbsF(angle) < 30.0;
+  return TandemBossRules.InSmasherView(angle);
 }
 
 // ---- the AI events a boss's behaviour sends its own components ----

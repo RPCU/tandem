@@ -1,0 +1,119 @@
+#pragma once
+
+// Bosses' rules (docs/architecture/bosses.md): what a boss is to us, which
+// of its status effects carry its phases to its proxies, when its owner says
+// them, when a proxy wears them and how its weak spots follow, the game's
+// boss bar on our HUD, whom it fought. The scripts (scripts/tandem/Bosses.reds)
+// read the game into these values and act on the answers, through
+// `TandemBossRules` (plugin/src/boss_natives.cpp, BossNatives.reds).
+// Times are the script's seconds (Float), healths fractions or percents as
+// each function says; floats are `float`, as the script's.
+
+#include <cstdint>
+#include <span>
+#include <string_view>
+#include <vector>
+
+namespace tandem::bosses {
+// What a boss is to us: its NPC type first (a Chimera or a Cerberus is a
+// boss by rarity too), then its rarity.
+enum class Kind : std::uint8_t {
+  None = 0,
+  Boss = 1,     // NPCRarity Boss
+  Chimera = 2,  // gamedataNPCType.Chimera (Phantom Liberty)
+  Cerberus = 3, // gamedataNPCType.Cerberus (Phantom Liberty)
+  MaxTac = 4,   // NPCRarity MaxTac: the bar only
+};
+
+Kind KindOf(bool chimera, bool cerberus, bool boss, bool maxtac);
+// "", "boss", "chimera", "cerberus", "maxtac".
+std::string_view Name(Kind kind);
+
+// A status effect on a boss, as its record says.
+struct Effect {
+  bool beingHacked{};    // AIQuickHackStatusEffect.BeingHacked(WithTraceableHack)
+  bool quickhack{};      // tagged Quickhack
+  bool daemon{};         // a breach's daemon (TandemBreach.IsDaemonEffect)
+  bool interrupts{};     // stops an upload (TandemHacks.Interrupts)
+  std::string_view type; // its gamedataStatusEffectType's name ("Misc" when none)
+};
+
+// Mirrored on its proxies: what its scripts read for its phases. Not what
+// other messages carry (quickhacks, daemons, what stops an upload: NpcStatus;
+// uploads: NpcHackState), not a damage tick's (its hits travel), not a death
+// (NpcGone).
+bool Mirrors(const Effect &effect);
+
+// Two lists hold the same values (each of `a` in `b`, the same length).
+bool SameSet(std::span<const std::uint64_t> a, std::span<const std::uint64_t> b);
+bool SameInts(std::span<const std::int32_t> a, std::span<const std::int32_t> b);
+
+// The owner says its boss's state on change, and again this often (the
+// endpoint drops a repeat).
+inline constexpr float kSayEvery = 2.0f;
+
+struct Say {
+  bool say{};
+  bool changed{};
+};
+
+// Owner, each tick: its mirrored effects and weak spots' health now, and
+// what it said last, when.
+Say SayState(std::span<const std::uint64_t> effects, std::span<const std::uint64_t> sentEffects,
+             std::span<const std::int32_t> spots, std::span<const std::int32_t> sentSpots,
+             float now, float sentAt);
+
+// A proxy wears its owner's word once its health is the one the word was
+// said at (within kWearHealth, fractions), or kWearWait on: its own health
+// listener crosses the phase first, as on the owner. wordHealth < 0: none
+// said (a new body of a boss heard before).
+inline constexpr float kWearHealth = 0.015f;
+inline constexpr float kWearWait = 0.5f;
+bool WearReady(float wordHealth, float health, float now, float pendingSince);
+
+// A proxy's weak spot against its owner's (`said`: its health there, -1
+// not said; `here`: its health on the proxy).
+enum class Spot : std::uint8_t {
+  Keep = 0,
+  Break = 1, // broken on the owner's: broken here the game's own way
+  Lower = 2, // higher here: set to the owner's
+};
+Spot SpotFor(std::int32_t said, float here, bool dead);
+
+// The game's boss bar on our HUD: a boss in combat near our V (within
+// kBarRange), hostile to it, whoever it fights, unless it hides its bar
+// (Chimera.HideBossHealthBar).
+inline constexpr float kBarRange = 100.0f;
+bool BarWanted(bool fighting, float distance, bool hostile, bool hidden);
+
+// Our V was hurt (health percents, `last` < 0: none yet).
+bool Hurt(float last, float now);
+// The fighting boss nearest our V, closer than kNearFight: its index in the
+// lists (-1: none).
+inline constexpr float kNearFight = 60.0f;
+std::int32_t NearestFighting(const std::vector<bool> &fighting, std::span<const float> distances);
+
+// Whom it fought most: seconds of its top threat per player (0: nobody).
+std::uint32_t MainTarget(std::span<const std::uint32_t> players, std::span<const float> seconds);
+
+// The V whose fire broke a weak spot is given the fight within kSpotCredit
+// of its share (SasquatchComponent starts combat with the local V).
+inline constexpr float kSpotCredit = 10.0f;
+bool SpotCredit(std::uint32_t by, float now, float at);
+
+// A paired animation with a V's puppet: both in a workspot within this.
+inline constexpr float kPairedWithin = 3.0f;
+
+// Its phase as the bosses' components mark it: the highest of its effects'
+// names ending in .Phase1, .Phase2, .Phase3 (0: none).
+std::int32_t PhaseOf(std::span<const std::string_view> effectNames);
+
+// Smasher's teleport lands in "the player's" view: within this of a remote
+// V's puppet's forward (SmasherFindTeleportPositionAroundTarget).
+inline constexpr float kSmasherView = 30.0f;
+bool InSmasherView(float angleDegrees);
+// Cerberus enters combat on a detection past this (CerberusDetectionCombat).
+bool CerberusDetects(float detection);
+// Cerberus sees a cloaked V detected at all (CerberusDetectionOpticalCamo).
+bool CloakedSeen(bool cloaked, float detection);
+} // namespace tandem::bosses
