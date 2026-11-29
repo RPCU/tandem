@@ -40,6 +40,9 @@ constexpr Info kCatalogue[] = {
     {"crowd spawners", Degraded, State,
      "where another game runs the street, our own traffic and parked cars still spawn there "
      "and are removed out of sight"},
+    {"crowd agents", Degraded, State,
+     "where another game runs the street, our own crowd's cars and passers-by already there "
+     "stay: removed behind the crowd's back, the game crashes"},
     {"ragdoll state", Degraded, State,
      "bodies are neither read nor laid as their owner's lie: each copy lies as its own fall left "
      "it"},

@@ -188,8 +188,10 @@ Appended to the protocol (`protocol.hpp`); no existing message changed.
   not a placed one, a quest's, nor a police car with its crew
   aboard; parked police cars included since 2026-11-23, and our own
   parked ones we had shared before that game's region came over us) are
-  taken out of our world (on the game thread's frame: by the population
-  system when it spawned them, `entEntity.Dispose` otherwise, never while
+  taken out of our world (on the game thread's frame: by its crowd manager
+  when one has it as its agent, the drop mark, `crowd agents`; by the
+  population system when it spawned it; `entEntity.Dispose` otherwise; never
+  freed behind a manager, `../research/engine/vehicles.md` §13.192; never while
   the scene detaches: the dispose gate, `../research/engine/vehicles.md`
   §13.157), two a second and never in the player's sight
   (within 50 m in the camera's view: it waits; 27 disposed in one tick,
@@ -205,7 +207,8 @@ Appended to the protocol (`protocol.hpp`); no existing message changed.
   back): the vehicles are removed as they come (862 and 1656 in two rides
   of 150 s), and the riding guest's own within 100 m went from 19 to 36 to
   none. Deep inside another game's region our crowd's own spawners are
-  off too (`regions.md` §6; engine facts §13.158): no traffic car or
+  off too (`regions.md` §6; engine facts §13.158; their managers keep
+  running, their spawn held, §13.192): no traffic car or
   parked car of ours comes there, and the removal only takes what was
   there before. `ask`: the game's own despawn (`RequestDespawnVehicleAndPassengers`,
   which waits until nobody looks: 39 asked, the cars stayed); `off`.

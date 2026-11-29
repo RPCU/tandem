@@ -814,6 +814,8 @@ others disposed of, both on the game thread's frame, four a frame, behind
 a check of both functions' starts and both slots (`dispose gate` off
 otherwise, and such entities are left). A gate check of `+0x229F5C` from a
 script tick was itself racy: the scripts ran on job threads 508 to 536.
+The walk is a crowd manager's agents, and `RemoveEntity` alone leaves one
+of them dangling while its manager does not run: §13.192.
 
 ### 13.165 The summoned car: its states, its events, one body per garage vehicle (2026-11-28, game 2.50, scripts and exe read; not run in game)
 
@@ -889,3 +891,74 @@ false}`), AlreadySummoned honks and flashes; finished Arrived creates the
   by its own V and camera (`CameraSystem.IsInCameraFrustum`), with 60 m
   for the unread distance. To read live: the float at +0x358 of the
   garage (the system's +0x1D8 entry). [2.5-untested]
+
+### 13.192 A crowd manager switched off keeps its agents: the crowd's walk writes through a freed entity (2026-11-29, game 2.50, exe read, one live read)
+
+The partner of pair-glass at kabuki-market (instance c, build 7eef1e51)
+died on a job thread reading `0x2000000C2` at `+0x61DDD7`, 150 ms after
+its crowd spawners went off (§13.158), a teleport 0.4 s before and two of
+its parked cars removed 0.5 and 1.2 s before; stack `+0x537154`,
+`+0x469C6C`, `+0x469D56`, `+0x46A1BF`: the fifth crash of §13.157 again.
+
+- **The crowd's update** (`0x1405370DC`, hash 18551433; in the population
+  system's pooling job) runs every manager's walk (`0x140469BE8`, hash 1535907055) whatever the manager's switch `+0x248`. The walk takes the
+  manager's lock `+0xF8` and goes through its agents (`+0xD8`, count
+  `+0xE4`, 0x18 bytes: the agent's place, its stub at `+0x10`); for a
+  vehicle manager (`+0x180` set) every agent, for pedestrians those
+  without a script-held component. `0x140469C88` reads the stub's state
+  (`stub+0x30`; its lock `+0xD1`) and its entity (`state+0xA8`, a raw
+  pointer); with none or one not attached (status `+0x156` not 4: the
+  crowd's pool keeps far agents' bodies detached) it writes the crowd's
+  place into the state and, through `0x14046A170`, into the entity's
+  transform component (`entity+0xB0`, `0x14061DDC8`). A freed entity:
+  `entity+0xB0` was `0x200000002` (reused memory), read at `+0xC0`.
+  [2.5-static]
+- **The manager's update** (`0x140430858`, hash 2024542248) does nothing
+  while `+0x248` is clear (or the config variable `Crowd/Enabled`); else it
+  counts the agents in range (`+0x1D4`), spawns up to its target
+  (`0x140430E40`, hash 3508214325, its only caller; `+0x1D0` a float, less
+  `+0x1D4`) and ends with the **cleanup** (`0x140469DA0`, hash 1160780740,
+  under `+0xF8`): an agent whose state's byte `+0xD0` is set, or out of the
+  manager's area, is despawned by the manager (`0x140430618` with 1: its
+  spawner `+0x138`, slot `+0x58`) and erased; one whose entity is gone or
+  detached and whose id the population system (`+0x108`, slot `+0x1D8`)
+  says is in state 3 is dropped too. It skips agents with an entity while
+  the population system's float `+0x1EBC` is positive (its slot `+0x2D8`).
+  [2.5-static]
+- **What drops an agent otherwise**: the stub system's released-stubs
+  listeners (registered by its slot `+0x1E0`; the manager's, set up at
+  `0x14024C818`, calls `0x14036F75C`, hash 4276954596: under `+0xF8`,
+  each given stub's agent dropped without a despawn and erased), fired by
+  the pass that destroys deleted stubs (`DeleteStub`, stub system slot
+  `+0x1C8`, §13.140). [2.5-static]
+- **`RemoveEntity`** (population slot `+0x1F8`, §13.157) despawns a
+  spawned entity (`0x14050090C`) and tells the stub system (event 3); it
+  does not clear `state+0xA8` (only slot `+0x200`, `0x140501104`, does, in
+  registration state 2) nor tell any manager. The population system's
+  **drop mark** (`0x142A2A654`, hash 3005747560: `state+0xD0` = 1 under
+  `+0xD1`) is what `RegisterEntity` sets on a stub it will not spawn and
+  what its unregistering (`0x142BCF7C0`) sets: the managers' cleanup reads
+  it. [2.5-static]
+- **Live** (instance a, its own street, 2026-11-29, `tools/re/crowd.py`):
+  two managers, both on; pedestrians 7 agents (`gamePuppet`), vehicles 40
+  (`vehicleCarBaseObject`, ids as the traffic's: the crowd's moving cars),
+  most bodies detached (status 2); `+0x108` the population system, `+0x110`
+  `AITrafficMovementSystem`, `+0x118` `worldRuntimeSystemTraffic`,
+  `+0x158` `gamePreventionSpawnSystem`, `+0x138` vtable `0x1430D3D88`
+  (slot `+0x58` `0x14043171C`). [2.5-verified]
+- **The cause**: tandem's "crowd spawners off" cleared each manager's
+  `+0x248`: no cleanup ran while its walk went on, so any agent whose body
+  went meanwhile (one of ours removed by `RemoveEntity`, one the pool let go
+  after a teleport) stayed with a dangling pointer, written through once its
+  memory was reused. Vanilla switches managers off only with the quest
+  request (`0x1421DBF40`, which also disables the traffic) and never frees
+  a running manager's agent behind it. [2.5-static; the crash's own entity
+  not identified: the dump holds no heap]
+- **tandem since** (`engine/crowd.cpp`): the managers are never switched
+  off; their spawn is held by a hook (`crowd spawners`), the parked
+  spawner's `+0x9C` cleared as before. A body a manager has as its agent
+  (found under `+0xF8` by `state+0xA8`) is never removed by tandem: its
+  stub gets the drop mark and the manager despawns it the crowd's way
+  (`crowd agents`); the others go as §13.157 says, and while the agents
+  cannot be told none the population system spawned is removed. Each
+  function's whole code is checked by its digest. [unverified]

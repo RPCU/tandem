@@ -384,8 +384,9 @@ and apply, research `engine/presence.md` §13.162).
   the whole session is gone.
 - **Inside a higher-ranked linked player's region** (our V within 45 m of
   theirs; back to normal beyond 60 m): density 0, as before, and the
-  crowd's own spawners off (its managers and the parking-space spawner,
-  which density does not reach: `engine/crowd.cpp`, engine facts §13.158;
+  crowd's own spawners off (its managers' spawn, held while they run, and
+  the parking-space spawner, which density does not reach:
+  `engine/crowd.cpp`, engine facts §13.158, §13.192;
   on again after, unless a quest holds the crowd off), once that has held
   for a second (at a join, a place not yet known covered a guest 1 km
   away for a moment and emptied its street). The two Vs see the same

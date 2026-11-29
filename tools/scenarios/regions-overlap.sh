@@ -25,7 +25,9 @@ expect 'npcs: guest, own crowd off \(inside player 1.s region\)' 40
 # Density 0 leaves the vehicles: the crowd's own spawners go off too.
 expect 'crowd spawners: off \([0-9]+ managers, parked cars\)' 5
 await_report 15 'overlap: street: area another game.s, [0-9]+ crowd vehicle\(s\) of our own held back' overlap
-expect 'crowd spawners: wanted off \(off by us\), 0 of [0-9]+ managers on, parked off' 10
+# Its managers keep running (their cleanup with them), their spawns held
+# (vehicles.md §13.192).
+expect 'crowd spawners: wanted off \(held by us\), ([0-9]+) of \1 managers running, their spawns held \([0-9]+ held so far\), parked off' 10
 note "$(since | grep -E 'overlap: ' | tail -2)"
 cmd street count
 shot regions-overlap-deep

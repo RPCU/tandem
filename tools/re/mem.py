@@ -49,8 +49,11 @@ class Mem:
             )
         subprocess.run(["ssh", host, "mkdir -p /tmp/tandem-re"], check=True)
         subprocess.run(["rsync", "-a", str(srv), f"{host}:/tmp/tandem-re/memsrv"], check=True)
+        # GAME_PID picks one game where several run (instances); else the first.
+        pid = os.environ.get("GAME_PID", "")
+        pid = pid if pid.isdigit() else '$(pgrep -f "[C]yberpunk2077.exe" | head -1)'
         self.p = subprocess.Popen(
-            ["ssh", host, 'exec /tmp/tandem-re/memsrv "$(pgrep -f "[C]yberpunk2077.exe" | head -1)"'],
+            ["ssh", host, f'exec /tmp/tandem-re/memsrv "{pid}"'],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
         )
