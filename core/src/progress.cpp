@@ -216,4 +216,49 @@ Blocker SaveBlocker(bool dirty, bool leftDown, bool down, bool pilot,
   }
   return why;
 }
+
+bool ExitOwes(bool guest, LeaveStep step, bool owed) {
+  return guest || step == LeaveStep::Cleaning || step == LeaveStep::Waiting ||
+         step == LeaveStep::Saving || step == LeaveStep::Dirty || owed;
+}
+
+bool OfferEnds(bool offering, bool guest, float now, float until) {
+  return offering && (guest || now > until);
+}
+
+bool SessionAgain(bool guest, LeaveStep step) { return guest && step != LeaveStep::Session; }
+
+bool SavesIdle(bool guest, LeaveStep step, std::int32_t exit) {
+  return !guest &&
+         (step == LeaveStep::Solo || step == LeaveStep::Loading || step == LeaveStep::Dirty) &&
+         exit == 0;
+}
+
+bool SayLeft(std::uint32_t left, std::uint32_t before, bool said) {
+  return left != before || !said;
+}
+
+bool AsksGameLocks(bool guest, LeaveStep step) { return !guest && step == LeaveStep::Waiting; }
+
+bool OffersSave(bool wanted, LeaveMode mode) { return !wanted && mode == LeaveMode::Stay; }
+
+LeaveNotice NoticeOf(LeaveAction action, bool wanted, std::uint32_t left) {
+  switch (action) {
+  case LeaveAction::SaveFailed:
+    return wanted ? LeaveNotice::None : LeaveNotice::Failed;
+  case LeaveAction::GaveUp:
+    return wanted ? LeaveNotice::None : LeaveNotice::WhenYouCan;
+  case LeaveAction::Dirty:
+    return left != kLeftStory ? LeaveNotice::NotRestored : LeaveNotice::None;
+  default:
+    return LeaveNotice::None;
+  }
+}
+
+bool CheckpointDue(std::int32_t minutes, bool underway, LeaveStep step, bool guest, float now,
+                   float at) {
+  if (minutes <= 0 || underway || step != LeaveStep::Session || !guest)
+    return false;
+  return !(now - at < static_cast<float>(minutes) * 60.0f);
+}
 } // namespace tandem::progress
