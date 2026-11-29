@@ -10,6 +10,7 @@
 #include "comms.hpp"
 #include "log.hpp"
 
+#include "tandem/comms.hpp"
 #include "tandem/session.hpp"
 
 #include <RED4ext/Scripting/Natives/Generated/ent/EntityID.hpp>
@@ -217,6 +218,45 @@ struct TandemCommsNative : Red::IScriptable {
   RTTI_IMPL_TYPEINFO(TandemCommsNative);
   RTTI_IMPL_ALLOCATOR();
 };
+
+// The phone's call to a partner, a link's change (tandem/comms.hpp, its
+// doctests in tests/comms_rules_test.cpp; Comms.reds): `TandemCommsRules`.
+// Pure: they only convert and call core. `setting` as LinkSetting answers
+// (0 auto, 1 ask, 2 off), link states as LinkState (0..3).
+namespace {
+comms::LinkState LinkStateOf(std::int32_t state) {
+  return state >= 0 && state <= 3 ? static_cast<comms::LinkState>(state) : comms::LinkState::None;
+}
+comms::LinkSetting LinkSettingOf(std::int32_t setting) {
+  return setting >= 0 && setting <= 2 ? static_cast<comms::LinkSetting>(setting)
+                                      : comms::LinkSetting::Off;
+}
+} // namespace
+
+struct TandemCommsRules : Red::IScriptable {
+  static std::int32_t PhoneCall(std::int32_t setting, std::int32_t state, bool offeredThem,
+                                bool ringing) {
+    return comms::PhoneCall(LinkSettingOf(setting), LinkStateOf(state), offeredThem, ringing);
+  }
+  static bool CallsOn(std::int32_t state) { return comms::CallsOn(LinkStateOf(state)); }
+  static Red::CString CallWhat(std::int32_t state) {
+    return Red::CString(comms::CallWhat(LinkStateOf(state)));
+  }
+  static std::int32_t CallNotice(bool done, std::int32_t state, std::int32_t setting) {
+    return comms::CallNotice(done, LinkStateOf(state), LinkSettingOf(setting));
+  }
+  static std::int32_t NewsOf(bool inSession, std::int32_t now, std::int32_t before,
+                             std::int32_t setting) {
+    return static_cast<std::int32_t>(
+        comms::NewsOf(inSession, LinkStateOf(now), LinkStateOf(before), LinkSettingOf(setting)));
+  }
+  static bool CallEnds(std::int32_t now, std::int32_t before, bool justCalled) {
+    return comms::CallEnds(LinkStateOf(now), LinkStateOf(before), justCalled);
+  }
+
+  RTTI_IMPL_TYPEINFO(TandemCommsRules);
+  RTTI_IMPL_ALLOCATOR();
+};
 } // namespace tandem::plugin
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemCommsEvent, "TandemCommsEvent", {
@@ -234,6 +274,15 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemCommsEvent, "TandemCommsEvent", {
   RTTI_PROPERTY(seconds);
   RTTI_PROPERTY(record);
   RTTI_PROPERTY(effect);
+});
+
+RTTI_DEFINE_CLASS(tandem::plugin::TandemCommsRules, "TandemCommsRules", {
+  RTTI_METHOD(PhoneCall);
+  RTTI_METHOD(CallsOn);
+  RTTI_METHOD(CallWhat);
+  RTTI_METHOD(CallNotice);
+  RTTI_METHOD(NewsOf);
+  RTTI_METHOD(CallEnds);
 });
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemCommsNative, "TandemCommsNative", {

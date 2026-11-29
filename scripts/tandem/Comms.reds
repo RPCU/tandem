@@ -825,39 +825,36 @@ public class TandemComms {
   // between us, ask to link; their request, answer it; ours, cancel it;
   // linked, hang up (the link breaks).
   public func PhoneCall(player: Uint32) -> Bool {
-    if TandemCommsNative.LinkSetting() == 2 {
+    // (comms::PhoneCall: -1 links off, -2 their request on screen taken;
+    // else the link as it stands, + 4 when a request of ours stands with no
+    // call on, one they did not take or from before they joined again: a
+    // new call, which rings again.)
+    let setting = TandemCommsNative.LinkSetting();
+    let state = TandemCommsNative.LinkState(player);
+    let call = TandemCommsRules.PhoneCall(setting, state, this.m_offerFrom == player, this.m_holocall.IsCalling(player));
+    if call == -1 {
       this.Notice("Comms-LinksOff");
       return false;
     }
-    let state = TandemCommsNative.LinkState(player);
     let name = this.NameOf(player);
-    if state == 2 && this.m_offerFrom == player {
+    if call == -2 {
       return this.AcceptOffer();
     }
-    // A request of ours that stands with no call on (one they did not take,
-    // or from before they joined again): a new call, which rings again.
-    if state == 1 && !this.m_holocall.IsCalling(player) {
+    if call >= 4 {
       TandemCommsNative.SetLink(player, false);
-      state = 0;
     }
-    let on = state == 0 || state == 2;
-    let what = "hanging up on";
-    if state == 0 {
-      what = "calling";
-    } else if state == 1 {
-      what = "cancelling our call to";
-    } else if state == 2 {
-      what = "answering";
-    }
-    TandemNative.Log(s"comms: \(what) \(name) (link was \(state))");
+    state = call % 4;
+    let on = TandemCommsRules.CallsOn(state);
+    TandemNative.Log(s"comms: \(TandemCommsRules.CallWhat(state)) \(name) (link was \(state))");
     if on {
       this.m_holocall.Calling(player, name, this.m_now);
     }
     let done = TandemCommsNative.SetLink(player, on);
-    if done && state == 1 {
+    // (LinkChanged says it for link = ask; auto says nothing of requests.)
+    let notice = TandemCommsRules.CallNotice(done, state, setting);
+    if notice == 1 {
       this.Notice("Phone-Cancelled", name);
-    } else if done && state == 0 && TandemCommsNative.LinkSetting() == 0 {
-      // (LinkChanged says it for link = ask; auto says nothing of requests.)
+    } else if notice == 2 {
       this.Notice("Comms-LinkSent", name);
     }
     return done;
@@ -866,7 +863,10 @@ public class TandemComms {
   private func LinkChanged(player: Uint32, now: Int32, before: Int32) -> Void {
     let name = this.NameOf(player);
     TandemNative.Log(s"comms: link with \(name): \(before) -> \(now)");
-    if !TandemSync.InSession(player) {
+    // (comms::NewsOf: 1 gone, 2 linked, 3 broken, 4 their new request, 5
+    // ours sent.)
+    let news = TandemCommsRules.NewsOf(TandemSync.InSession(player), now, before, TandemCommsNative.LinkSetting());
+    if news == 1 {
       // Gone: the co-op menu says so ("NAME left the session"); a call to
       // them ends as the phone ends a call nobody can take.
       if this.m_offerFrom == player {
@@ -880,25 +880,25 @@ public class TandemComms {
       }
       return;
     }
-    if now == 3 {
+    if news == 2 {
       if this.m_offerFrom == player {
         this.HideOffer();
       }
       this.m_holocall.Answered(player, name, this.m_now);
       this.Notice("Comms-Linked", name);
       this.Sound(n"ui_hacking_access_granted");
-    } else if before == 3 {
+    } else if news == 3 {
       this.m_holocall.Ended(player, this.m_now);
       this.Notice("Comms-LinkBroken", name);
       this.Sound(n"ui_hacking_close");
-    } else if now == 2 && before == 0 {
+    } else if news == 4 {
       // A new request (not the standing consent of a link we broke).
       this.ShowOffer(player);
-    } else if now == 1 && TandemCommsNative.LinkSetting() != 0 {
+    } else if news == 5 {
       // (link = auto consents to everyone: no request to speak of.)
       this.Notice("Comms-LinkSent", name);
     }
-    if now == 0 && !(before == 1 && this.m_holocall.JustCalled(player, this.m_now)) {
+    if TandemCommsRules.CallEnds(now, before, this.m_holocall.JustCalled(player, this.m_now)) {
       // Nothing between us: our call taken back, or their request. (Not
       // the old request a new call withdrew just before it: PhoneCall.)
       this.m_holocall.Ended(player, this.m_now);
