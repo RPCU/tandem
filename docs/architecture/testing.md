@@ -280,7 +280,17 @@ regression`): every scenario marked `# regression` (passed in game,
   sweep with pairs. The scenarios' own fixed `pause`
   steps (~420 in 204 files, ~33 min in all: 132 × 3 s, 100 × 2 s, 41 × 5 s,
   38 × 4 s, 23 × 10 s, 12 × 20 s…) are next: each waits for the line or
-  query that shows its outcome, or stays with a comment saying why.
+  query that shows its outcome, or stays with a comment saying why. The
+  helpers (`tools/scenario.sh`) ask a check again until it holds, the old
+  pause and timeout as the ceiling, failing as the check would:
+  `await_value VAR OP WANT SECS WHAT…` (and `await_pvalue`, the partner's)
+  for `pause; query; expect_value`, `await_changed VAR BEFORE HOW SECS
+WHAT…` for `pause; query; expect_changed`, `await_report SECS REGEX
+COMMAND…` (`await_preport`) for `pause; cmd REPORT; expect` when the
+  command only reports. A pause before an `expect` of the line goes (the
+  expect waits). A pause before a negative check (`reject`, `same`, a value
+  that must not change) or a screenshot stays, as short as its outcome
+  needs, with a comment.
 
 - **Order** (`--list` prints it): the two games' ones after the others,
   then grouped by `ensure` line, role and

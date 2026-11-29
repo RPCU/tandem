@@ -851,6 +851,110 @@ expect_changed() {
   echo "  ok: '$1' -> '$2' ($3)"
 }
 numeric() { [[ $1 =~ ^-?[0-9]+(\.[0-9]+)?$ ]]; }
+# Waits on an outcome instead of a fixed `pause` before its check: the same
+# check, asked again until it holds, its old pause and timeout as the
+# ceiling, failing as the check would with the last answer. Only for an
+# outcome that comes (a value reached, a line said): a check that something
+# did NOT happen keeps its settle window (`pause`, with a comment).
+#   await_value VAR OP WANT SECS WHAT [ARGS…]   `query VAR WHAT ARGS` every
+#       0.5 s until expect_value's `VAR OP WANT` holds
+#   await_pvalue …                              the same on the partner (pquery)
+#   await_changed VAR BEFORE HOW SECS WHAT [ARGS…]  until expect_changed's
+#       `BEFORE VAR HOW` holds
+#   await_report SECS REGEX COMMAND…            `cmd COMMAND` (a report, said
+#       again on each asking: a query, `npc threats`, `throws report`) every
+#       1 s until a line it answers since matches REGEX
+#   await_preport SECS REGEX COMMAND…           the same on the partner (pcmd)
+value_holds() {
+  case $2 in
+  =) [ "$1" = "$3" ] ;;
+  !=) [ "$1" != "$3" ] ;;
+  '~') grep -qE -- "$3" <<<"$1" ;;
+  '<' | '<=' | '>' | '>=') numeric "$1" && numeric "$3" && awk -v a="$1" -v b="$3" "BEGIN { exit !(a + 0 $2 b + 0) }" ;;
+  *) return 1 ;;
+  esac
+}
+change_holds() {
+  numeric "$1" && numeric "$2" && awk -v b="$1" -v a="$2" -v how="$3" 'BEGIN {
+    d = a - b
+    if (how == "down") exit !(d < 0)
+    if (how == "up") exit !(d > 0)
+    if (how == "same") exit !(d == 0)
+    if (how == "changed") exit !(d != 0)
+    exit !(d - how < 0.005 && how - d < 0.005)
+  }'
+}
+await_value() {
+  local _v=$1 _op=$2 _want=$3 _secs=$4 _start=$SECONDS
+  shift 4
+  while :; do
+    query "$_v" "$@"
+    if value_holds "${!_v}" "$_op" "$_want"; then
+      echo "  ok: '${!_v}' $_op '$_want' (in $((SECONDS - _start)) s)"
+      return 0
+    fi
+    ((SECONDS - _start < _secs)) || break
+    sleep 0.5
+  done
+  expect_value "${!_v}" "$_op" "$_want"
+}
+await_pvalue() {
+  local _v=$1 _op=$2 _want=$3 _secs=$4 _start=$SECONDS
+  shift 4
+  while :; do
+    pquery "$_v" "$@"
+    if value_holds "${!_v}" "$_op" "$_want"; then
+      echo "  ok (partner): '${!_v}' $_op '$_want' (in $((SECONDS - _start)) s)"
+      return 0
+    fi
+    ((SECONDS - _start < _secs)) || break
+    sleep 0.5
+  done
+  expect_value "${!_v}" "$_op" "$_want"
+}
+await_changed() {
+  local _v=$1 _before=$2 _how=$3 _secs=$4 _start=$SECONDS
+  shift 4
+  while :; do
+    query "$_v" "$@"
+    if change_holds "$_before" "${!_v}" "$_how"; then
+      echo "  ok: '$_before' -> '${!_v}' ($_how, in $((SECONDS - _start)) s)"
+      return 0
+    fi
+    ((SECONDS - _start < _secs)) || break
+    sleep 0.5
+  done
+  expect_changed "$_before" "${!_v}" "$_how"
+}
+# (who: ours or partner.)
+report_until() {
+  local who=$1 secs=$2 pattern=${3//27450/$game_port} start=$SECONDS from i tag='' where='the game log'
+  shift 3
+  [ "$who" = ours ] || tag=' (partner)' where="the partner's log"
+  while :; do
+    if [ "$who" = ours ]; then
+      synced
+      from=$(since | wc -l)
+      cmd "$@"
+    else
+      psynced
+      from=$(psince | wc -l)
+      pcmd "$@"
+    fi
+    for i in $(seq 1 10); do
+      if { if [ "$who" = ours ]; then since; else psince; fi; } | tail -n +$((from + 1)) | grep -qE "$pattern"; then
+        echo "  ok$tag: $pattern (in $((SECONDS - start)) s)"
+        return 0
+      fi
+      if [ "$who" = ours ] && stalled; then fail "game thread silent while waiting for: $pattern"; fi
+      sleep 0.1
+    done
+    ((SECONDS - start < secs)) || break
+  done
+  fail "no '$pattern' in $where within $secs s (asked again: $*)"
+}
+await_report() { report_until ours "$@"; }
+await_preport() { report_until partner "$@"; }
 # The thread probe (docs/architecture/testing.md): no script hook ran beside
 # the script tick (on another thread while it ran) since the mark; each is
 # logged the first time, then summed up.

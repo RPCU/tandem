@@ -1037,7 +1037,11 @@ def format_leads(fmt):
 
 # ---------------------------------------------------------------- scenarios
 # (The partner of a two-game scenario is a game too.)
-GAME_CALLS = {"expect": 1, "reject": 1, "at_most": 2, "expect_partner": 1, "reject_partner": 1}
+GAME_CALLS = {"expect": 1, "reject": 1, "at_most": 2, "expect_partner": 1, "reject_partner": 1,
+              "await_report": 2, "await_preport": 2}
+# A query's WHAT after these many words: query VAR WHAT, await_value VAR OP
+# WANT SECS WHAT, await_changed VAR BEFORE HOW SECS WHAT (tools/scenario.sh).
+QUERY_CALLS = {"query": 2, "pquery": 2, "await_value": 5, "await_pvalue": 5, "await_changed": 5}
 PEER_CALLS = {"expect_peer": 1, "expect_peer2": 1, "reject_peer": 1}
 COMMAND_START = {";", "&&", "||", "then", "else", "do", "{", "!", "|", "(", "if", "while", "until"}
 
@@ -1137,9 +1141,9 @@ def patterns(path):
                 side = "peer" if word in PEER_CALLS else "game"
                 yield start, side, words[k + calls[word]][0]
             # query VAR WHAT ARGS waits for "test query: WHAT ARGS = VALUE".
-            if command and word in ("query", "pquery") and k + 2 < len(words):
+            if command and word in QUERY_CALLS and k + QUERY_CALLS[word] < len(words):
                 asked = []
-                for w, _ in words[k + 2:]:
+                for w, _ in words[k + QUERY_CALLS[word]:]:
                     if w in COMMAND_START or w in (";", "&&", "||", ")"):
                         break
                     asked.append(re.sub(r"([\\.\[\]()*+?{}|^$])", r"\\\1", w))
