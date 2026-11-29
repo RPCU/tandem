@@ -2,6 +2,22 @@
 
 ## Inside the plugin
 
+- **Where the rules live** (2026-11-29): in core, `tandem/revive.hpp`
+  (`core/src/revive.cpp`, doctests `tests/revive_test.cpp`): what a death
+  becomes (`FallOf`: the host's V dies with nobody up, a guest's is out,
+  out when killed outright or within the 5-minute cooldown, else down),
+  the holds on the state machine (`Held`, `KeepsWorld`), the hold of a
+  revive (`HoldOf`: 10 s, let go past 2.5 m or 3 m seated, hit, paused
+  while the car moves; `KeyOf`, `Closer`, `PressStarts`), a done's check
+  (`DoneOf`: 4 m, a moving car waits; `WaitingOf`: 30 s), the alone and
+  lost waits (`AloneDies`: 3 s, 120 s), the respawn's when and where
+  (`RespawnWhy`: 3 s calm or 30 s out, `NearestUp`, `SpotOf`, `NoSpotOf`:
+  10 s, `FootFit`, `CarOut`, `HeadUnder`/`FloorDeep`, `VikReach`, `FarUp`),
+  what is sent (`VitalsFlags`, `SendVitals`) and every timer and range.
+  `Revive.reds` reads the game into values, asks `TandemReviveRules`
+  (`ReviveNatives.reds`, `plugin/src/revive_natives.cpp`) and acts; its
+  log lines are unchanged.
+
 - **Down, revive, respawn** (`scripts/tandem/Revive.reds`, milestone 8;
   the rules are under Open problems, "Down and out"). Each game owns its
   own V's life and sends it as `Vitals` (up, down, out, and whether it

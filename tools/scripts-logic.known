@@ -168,15 +168,9 @@ Radio.reds TandemRadio.Ride
 Reactions.reds TandemReactions.RallyCompanions
 Restrictions.reds TandemRestrictions.GuestTick
 Restrictions.reds TandemRestrictions.HostTick
-Revive.reds TandemRevive.HoldOn
-Revive.reds TandemRevive.InCar
-Revive.reds TandemRevive.MaybeRespawn
-Revive.reds TandemRevive.OnAction
 Revive.reds TandemRevive.Respawn
 Revive.reds TandemRevive.Revivals
 Revive.reds TandemRevive.RevivedBy
-Revive.reds TandemRevive.Tick
-Revive.reds TandemRevive.TrackFoot
 Revive.reds TandemRevive.WhileDown
 RideWatch.reds TandemRideWatch.Ride
 Saves.reds TandemSaves.ExitOwes
