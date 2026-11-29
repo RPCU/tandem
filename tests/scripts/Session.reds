@@ -104,10 +104,14 @@ public class VmSession {
   }
 }
 
-// Our system with what a test says of the cars' owners.
+// Our system with what a test says: the cars' owners, the other players'
+// puppets, the puppets' visibility.
 public class VmTandemSystem extends TandemSystem {
   public let vmCopyOwner: Uint32;
   public let vmCarOwner: Uint32;
+  public let vmPlayers: array<Uint32>;
+  public let vmPuppets: array<ref<GameObject>>;
+  public let vmVisibility: ref<VmVisibility>;
 
   public func CopyOwnerOf(id: EntityID) -> Uint32 {
     return this.vmCopyOwner;
@@ -117,10 +121,44 @@ public class VmTandemSystem extends TandemSystem {
     return this.vmCarOwner;
   }
 
+  public func PuppetPlayers() -> array<Uint32> {
+    return this.vmPlayers;
+  }
+
+  public func PuppetOf(player: Uint32) -> ref<GameObject> {
+    let i = ArrayFindFirst(this.vmPlayers, player);
+    return i >= 0 ? this.vmPuppets[i] : null;
+  }
+
+  public func Visibility() -> ref<TandemVisibility> {
+    if !IsDefined(this.vmVisibility) {
+      this.vmVisibility = new VmVisibility();
+    }
+    return this.vmVisibility;
+  }
+
+  public func Puppet(player: Uint32, puppet: ref<GameObject>) -> Void {
+    ArrayPush(this.vmPlayers, player);
+    ArrayPush(this.vmPuppets, puppet);
+  }
+
   public static func Register() -> ref<VmTandemSystem> {
     let system = new VmTandemSystem();
     TandemVmSet("system:TandemSystem", system);
     return system;
+  }
+}
+
+// Each hide and show asked of a puppet: "+player reason", "-player reason".
+public class VmVisibility extends TandemVisibility {
+  public let vmLog: array<String>;
+
+  public func Add(player: Uint32, reason: CName, fade: Float) -> Void {
+    ArrayPush(this.vmLog, s"+\(player) \(NameToString(reason))");
+  }
+
+  public func Remove(player: Uint32, reason: CName, fade: Float) -> Void {
+    ArrayPush(this.vmLog, s"-\(player) \(NameToString(reason))");
   }
 }
 

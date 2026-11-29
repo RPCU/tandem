@@ -810,11 +810,17 @@ redscript-vm (`nix/redscript-vm.nix`: jekky's interpreter, MIT, at
 bf53798, with `nix/redscript-vm.patch`) loads it (279,877 definitions,
 0.7 s), compiles `tests/scripts` over it and runs each `TandemVmTest*`
 class's static `Test*` functions, a fresh VM each (40 ms): `PASS`/`FAIL`
-lines, `ok: N passed, M failed`, exit 1 on a failure. 29 tests:
-`Tests.reds` (the VM's semantics, value types, the scene), `Bosses.reds`
-(Owner, Take/Wear, Spots' fallback, Sample's bar and hits),
+lines, `ok: N passed, M failed`, exit 1 on a failure. 42 tests:
+`Tests.reds` (the VM's semantics, defaults, value types, the scene),
+`Bosses.reds` (Owner, Take/Wear, Spots' fallback, Sample's bar and hits),
 `RemoteView.reds` (Ours, OurCentre, IsOwnRestriction, Sample, the car
-driven remotely, our own car, a refused takeover's notice).
+driven remotely, our own car, a refused takeover's notice),
+`OpenWorld.reds` (the host's send, a guest's lead, the steps applied, the
+credit, a track given back), `Coop.reds` (join codes, Resolve, KeyOf, the
+menu's words), `Poses.reds` (a workspot played or hidden, idle and
+unread, the host's first-person pose). Rules core holds as state over
+time (openworld's Mirror, poses' Rules::Update) answer what the test sets;
+the pure ones answer as core does.
 
 - **Asserts**: `TandemVmAssert(cond, what)`, `TandemVmEqualStr`,
   `TandemVmEqualInt` (`tests/scripts/Tests.reds` declares them).
@@ -875,9 +881,9 @@ driven remotely, our own car, a refused takeover's notice).
   `VM_TRACE=1` traces opcodes; `VM_COVERAGE=Tandem` prints the reach
   below, `VM_DUMP_CLASS=A,B` a class's fields and signatures.
 - **Reach** (the call graph of the 2,933 functions of our classes, the
-  tests' own `TandemVm*` left out, 2026-11-29): 1,621 (55%) call no native
-  the VM lacks, 1,028 (35%) reach none at all; before the blackboards and
-  the session, 1,523 and 957. (Counted with the tests' classes, 2,961
+  tests' own `TandemVm*` left out, 2026-11-29): 1,635 (56%) call no native
+  the VM lacks, 1,034 (35%) reach none at all; 1,621 (55%) and 1,028 with
+  the blackboards and the session only; before them, 1,523 and 957. (Counted with the tests' classes, 2,961
   functions: 1,551 (52%) and 969 (33%) then; before the value types and the scene,
   1,189 (40%) and 749 (25%).) The spike's projection (2,935 functions): 54% with our own 695
   natives stubbed, 76% with fakes of the core world; then a long tail of
@@ -885,6 +891,9 @@ driven remotely, our own car, a refused takeover's notice).
   then: `Entity.GetEntityID` 341, `GetWorldPosition` 259,
   `ScriptableSystem.GetGameInstance` 186, `FindEntityByID` 136,
   `Vector4.Distance` 131, `EntityID.IsDefined` 120 (all answered now).
+- **As the game**: scc gives a declared `let id: TweakDBID;` the bundle's
+  TweakDBID constant #0, `NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain`
+  (a perk's record; `TestDefaults`), a String `""`, a CName `None`.
 - **Not the game**: locals are zeroed (the game's are not:
   `scripts-uninitialized.py`), a call's temporaries read right (the
   game's do not: `scripts-temporaries.py`), wrefs never expire, float
