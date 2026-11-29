@@ -874,8 +874,19 @@ bt_known() {
 
 # This machine's address on the route to the game machine (for role join).
 here() {
-  local to
-  to=$(getent ahostsv4 "$host" | awk 'NR == 1 { print $1 }')
+  local to='' i
+  # The name may not resolve for a moment (getent answered nothing:
+  # arms-guest's ensure join failed on "inet prefix is expected",
+  # 2026-11-29): asked again, 5 s at most.
+  for i in 1 2 3 4 5; do
+    to=$(getent ahostsv4 "$host" | awk 'NR == 1 { print $1 }')
+    [ -z "$to" ] || break
+    sleep 1
+  done
+  [ -n "$to" ] || {
+    echo "tools/game.sh: $host does not resolve" >&2
+    return 1
+  }
   ip -4 -o route get "$to" | awk '{ for (i = 1; i < NF; i++) if ($i == "src") print $(i + 1) }'
 }
 
