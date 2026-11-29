@@ -190,4 +190,39 @@ enum class Blocker : std::uint8_t {
 };
 Blocker SaveBlocker(bool dirty, bool leftDown, bool down, bool pilot,
                     std::span<const std::string_view> locks);
+
+// ---- A guest's saves, tick by tick (Saves.reds asks them through
+// TandemSaveRules) ----
+
+// The pause menu's Exit saves our V first: a guest in a session, the leave
+// steps under way (Cleaning, Waiting, Saving, Dirty) or a session's save
+// still owed (Leave::Owed).
+bool ExitOwes(bool guest, LeaveStep step, bool owed);
+// The offer to save now (leave = stay) is over: we are a guest again, or
+// it lapsed.
+bool OfferEnds(bool offering, bool guest, float now, float until);
+// A guest whose step is not Session yet: a session (again) whose end is
+// not chosen, its first checkpoint a period away, an exit or a checkpoint
+// under way dropped.
+bool SessionAgain(bool guest, LeaveStep step);
+// Nothing to do this tick: not a guest, no step under way (Solo, Loading,
+// Dirty) and no exit waiting (`exit`: 0 none, 1 the main menu, 2 the
+// desktop).
+bool SavesIdle(bool guest, LeaveStep step, std::int32_t exit);
+// What the session left is said: once per way out, then on each change.
+bool SayLeft(std::uint32_t left, std::uint32_t before, bool said);
+// The game's own save locks are read once our world is clean (Waiting).
+bool AsksGameLocks(bool guest, LeaveStep step);
+// After Clean: the offer to save now, with leave = stay and no save wanted.
+bool OffersSave(bool wanted, LeaveMode mode);
+// The notice an action says (Text.reds): a save the player did not wait
+// for failed or never came, or co-op state stayed (the story says its own,
+// kLeftStory alone).
+enum class LeaveNotice : std::uint8_t { None = 0, Failed = 1, WhenYouCan = 2, NotRestored = 3 };
+LeaveNotice NoticeOf(LeaveAction action, bool wanted, std::uint32_t left);
+// tandem.ini `checkpoint` (minutes, 0 off): a guest in a session, nothing
+// under way (an exit or a checkpoint), the period since `at` over. The
+// game's own blockers are asked after (TandemSystem.CheckpointBlocker).
+bool CheckpointDue(std::int32_t minutes, bool underway, LeaveStep step, bool guest, float now,
+                   float at);
 } // namespace tandem::progress

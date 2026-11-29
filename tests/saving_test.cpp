@@ -68,3 +68,77 @@ TEST_CASE(
   CHECK(progress::SaveBlocker(false, false, false, false, V{"Scene", "Combat"}) ==
         progress::Blocker::Combat);
 }
+
+TEST_CASE(
+    "saves' tick: the exit owes a save while a guest, the leave steps under way, or one owed") {
+  using progress::LeaveStep;
+  CHECK(progress::ExitOwes(true, LeaveStep::Solo, false));
+  CHECK_FALSE(progress::ExitOwes(false, LeaveStep::Solo, false));
+  CHECK_FALSE(progress::ExitOwes(false, LeaveStep::Session, false));
+  CHECK(progress::ExitOwes(false, LeaveStep::Cleaning, false));
+  CHECK(progress::ExitOwes(false, LeaveStep::Waiting, false));
+  CHECK(progress::ExitOwes(false, LeaveStep::Saving, false));
+  // The load of the save is asked: nothing is owed by then.
+  CHECK_FALSE(progress::ExitOwes(false, LeaveStep::Loading, false));
+  CHECK(progress::ExitOwes(false, LeaveStep::Dirty, false));
+  CHECK(progress::ExitOwes(false, LeaveStep::Solo, true));
+}
+
+TEST_CASE("saves' tick: the offer ends, a session again, idle ticks, the game's locks asked") {
+  using progress::LeaveStep;
+  CHECK_FALSE(progress::OfferEnds(false, true, 10.f, 5.f));
+  CHECK(progress::OfferEnds(true, true, 1.f, 5.f));
+  CHECK(progress::OfferEnds(true, false, 5.5f, 5.f));
+  CHECK_FALSE(progress::OfferEnds(true, false, 5.f, 5.f));
+
+  CHECK(progress::SessionAgain(true, LeaveStep::Solo));
+  CHECK(progress::SessionAgain(true, LeaveStep::Cleaning));
+  CHECK_FALSE(progress::SessionAgain(true, LeaveStep::Session));
+  CHECK_FALSE(progress::SessionAgain(false, LeaveStep::Cleaning));
+
+  CHECK(progress::SavesIdle(false, LeaveStep::Solo, 0));
+  CHECK(progress::SavesIdle(false, LeaveStep::Loading, 0));
+  CHECK(progress::SavesIdle(false, LeaveStep::Dirty, 0));
+  CHECK_FALSE(progress::SavesIdle(false, LeaveStep::Solo, 1));
+  CHECK_FALSE(progress::SavesIdle(false, LeaveStep::Cleaning, 0));
+  CHECK_FALSE(progress::SavesIdle(false, LeaveStep::Waiting, 0));
+  CHECK_FALSE(progress::SavesIdle(true, LeaveStep::Solo, 0));
+
+  CHECK(progress::SayLeft(0, 0, false));
+  CHECK_FALSE(progress::SayLeft(5, 5, true));
+  CHECK(progress::SayLeft(4, 5, true));
+
+  CHECK(progress::AsksGameLocks(false, LeaveStep::Waiting));
+  CHECK_FALSE(progress::AsksGameLocks(false, LeaveStep::Cleaning));
+  CHECK_FALSE(progress::AsksGameLocks(true, LeaveStep::Waiting));
+}
+
+TEST_CASE("saves' tick: the offer after clean, each action's notice, the checkpoint's period") {
+  using progress::LeaveAction;
+  using progress::LeaveNotice;
+  using progress::LeaveStep;
+  CHECK(progress::OffersSave(false, progress::LeaveMode::Stay));
+  CHECK_FALSE(progress::OffersSave(true, progress::LeaveMode::Stay));
+  CHECK_FALSE(progress::OffersSave(false, progress::LeaveMode::Save));
+
+  CHECK(progress::NoticeOf(LeaveAction::SaveFailed, false, 0) == LeaveNotice::Failed);
+  CHECK(progress::NoticeOf(LeaveAction::SaveFailed, true, 0) == LeaveNotice::None);
+  CHECK(progress::NoticeOf(LeaveAction::GaveUp, false, 0) == LeaveNotice::WhenYouCan);
+  CHECK(progress::NoticeOf(LeaveAction::GaveUp, true, 0) == LeaveNotice::None);
+  CHECK(progress::NoticeOf(LeaveAction::Dirty, true, progress::kLeftBodies) ==
+        LeaveNotice::NotRestored);
+  // The story alone says its own (Story.reds GuestLeave).
+  CHECK(progress::NoticeOf(LeaveAction::Dirty, false, progress::kLeftStory) == LeaveNotice::None);
+  CHECK(
+      progress::NoticeOf(LeaveAction::Dirty, false, progress::kLeftStory | progress::kLeftHolds) ==
+      LeaveNotice::NotRestored);
+  CHECK(progress::NoticeOf(LeaveAction::Saved, false, 0) == LeaveNotice::None);
+
+  CHECK_FALSE(progress::CheckpointDue(0, false, LeaveStep::Session, true, 1000.f, 0.f));
+  CHECK_FALSE(progress::CheckpointDue(5, true, LeaveStep::Session, true, 1000.f, 0.f));
+  CHECK_FALSE(progress::CheckpointDue(5, false, LeaveStep::Cleaning, true, 1000.f, 0.f));
+  CHECK_FALSE(progress::CheckpointDue(5, false, LeaveStep::Session, false, 1000.f, 0.f));
+  CHECK_FALSE(progress::CheckpointDue(5, false, LeaveStep::Session, true, 299.f, 0.f));
+  CHECK(progress::CheckpointDue(5, false, LeaveStep::Session, true, 300.f, 0.f));
+  CHECK(progress::CheckpointDue(5, false, LeaveStep::Session, true, 400.f, 50.f));
+}
