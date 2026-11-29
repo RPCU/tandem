@@ -210,7 +210,7 @@ names of `engine-access.md`.
 | `puppet not driven` | degraded | fallback | `engine/hooks.cpp` | a puppet without a move component |
 | `activity not marked` | degraded | fallback | `OpenWorld.reds` `Apply` (the pin's phase read back is not the one set) | one NCPD activity's pin shows our own state |
 | `activity untracked` | degraded | fallback | `OpenWorld.reds` `TrackAgain` (the pin not on our map at its put-back, or its track read back is off) | an NCPD activity the player tracked, shown done during the session, is not tracked again |
-| `hit shown by twitch` | degraded | fallback | `HitsTaken.reds` (the pipeline played nothing, or chose an AI task) | a hit a V took shown as the body's twitch (a hit by nobody the games know twitches by design: not registered) |
+| `hit shown by twitch` | degraded | fallback | `HitsTaken.reds` (the pipeline played nothing, or chose an AI task) | a hit a V took shown as the body's twitch (a hit by nobody the games know twitches by design, and one within the component's own pacing shows no reaction, as an NPC's: neither registered) |
 | `summoned car unseen` | degraded | fallback | `Summons.reds` (no copy could be spawned of a partner's summoned car) | the car appears only when its owner gets in (its `Seat` spawns a copy) |
 | `prop not held` | degraded | fallback | `Props.reds` `Hold` (the entity here has no physical mesh of that index) | another game's moving prop not shown moving here (`props.md`) |
 | `prop put back` | degraded | fallback | `Props.reds` `Answer` (no word in 2 s from the game that runs our area) | our instance of a prop we touched put back where it stood |
