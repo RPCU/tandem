@@ -775,8 +775,14 @@ tangled with its reads and writes), 9% in thin adapters. The heaviest:
    Poses (`poses::PoseRule`), scaling, time bubbles, regions, campaigns,
    open-world pins and props were built so. `task logic:check` holds the
    line: no new function over the bars; `tools/scripts-logic.known`, the
-   older ones (309 at the start), shrinks as they move. Bosses'
-   phase and target rules moved first (`tandem/bosses.hpp`).
+   older ones (309 at the start, 303 on 2026-11-29), shrinks as they
+   move. Moved on 2026-11-29: the bosses' phase and target rules
+   (`tandem/bosses.hpp`; `Bosses.reds` 168 decisions to 134), remote views
+   (`remote_views.hpp`; `RemoteView.reds` 58 to 29), the campaigns' flow
+   (`campaigns::Tracker`, out of the plugin), host IDs (`hosts.hpp`),
+   open-world pins (`openworld::LeadOf`, `Credited`, `OwnState`). Props
+   had none left worth a native: their one rule, who simulates, was
+   already core's (`TandemArea.Owns`).
 2. **Golden traces** (next): short excerpts of real sessions' wires
    (`.tsession`, `.tplay`, the recorder's) kept in `tests/data` and
    replayed through an `Endpoint` and the referee in the doctests, so a
