@@ -14,7 +14,10 @@ Step OursStep(bool saidMoving, bool enRoute, bool arrival, float speed, float st
   // on its way (41 m off, not moving, garage-summon-host 2026-11-28).
   const bool driving = (enRoute && still < kStuckSeconds) || rolling;
   if (!saidMoving) {
-    if (driving)
+    // Said parked: driving in again once it has left where it was said (a
+    // car that just arrived jolts as it settles: said driving in 65 ms
+    // after its arrival, 0.4 mm on, garage-summon-host 2026-11-29).
+    if (driving && fromSaid > kMovedFar)
       return Step::Moving;
     if (checkDue && still >= kRestCheck && fromSaid > kMovedFar)
       return Step::Parked;

@@ -18,6 +18,7 @@ inline constexpr float kStillSeconds = 1.f;
 inline constexpr float kStuckSeconds = 3.f;
 // At rest, said parked: checked this often, said again once this still and
 // kMovedFar from where it was said (we drove it and got out, it was pushed).
+// Said parked, it is said driving in again only kMovedFar from there.
 inline constexpr float kRestCheck = 0.5f;
 inline constexpr float kMovedFar = 1.f;
 

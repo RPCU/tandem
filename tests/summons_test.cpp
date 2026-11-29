@@ -10,10 +10,14 @@
 using namespace tandem::summons;
 
 TEST_CASE("summons: our car driving in is streamed, parked once still") {
-  // Said parked, the summon en route: driving in.
-  CHECK(OursStep(false, true, false, 0.f, 0.f, false, 0.f) == Step::Moving);
-  // Said parked, not en route, moving on its own: driving in.
-  CHECK(OursStep(false, false, false, 2.f, 0.f, false, 0.f) == Step::Moving);
+  // Said parked, the summon en route, gone from where it was said: driving in.
+  CHECK(OursStep(false, true, false, 3.f, 0.f, false, 1.5f) == Step::Moving);
+  // Said parked, not en route, moving on its own away from there: driving in.
+  CHECK(OursStep(false, false, false, 2.f, 0.f, false, 1.5f) == Step::Moving);
+  // ...but not while it only jolts where it was said (garage-summon-host,
+  // 2026-11-29: an arrived car said driving in 65 ms on, 0.4 mm off).
+  CHECK(OursStep(false, false, false, 0.8f, 0.f, false, 0.0004f) == Step::Keep);
+  CHECK(OursStep(false, true, false, 0.4f, 0.f, false, 0.2f) == Step::Keep);
   // Driving in: streamed while it moves or stands less than its time.
   CHECK(OursStep(true, true, false, 8.f, 0.f, false, 0.f) == Step::Stream);
   CHECK(OursStep(true, false, false, 0.f, 0.5f, false, 0.f) == Step::Stream);

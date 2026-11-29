@@ -26,7 +26,7 @@ public abstract class VmStubsSummons {
     }
     let driving = (enRoute && still < 3.0) || rolling;
     if !saidMoving {
-      if driving {
+      if driving && fromSaid > 1.0 {
         return 2;
       }
       return checkDue && still >= 0.5 && fromSaid > 1.0 ? 3 : 0;
@@ -117,6 +117,36 @@ public class TandemVmTestSummons {
     summons.Tick(3.0, 1u, system);
     TandemVmEqualStr(TandemVmGetStr("ownCar"), "1@40 2@27", "said once");
     TandemVmEqualInt(TandemVmGetInt("vehicles"), vehicles, "nothing more streamed");
+  }
+
+  // garage-summon-host, 2026-11-29: the car that just arrived jolted as it
+  // settled (a speed, no distance) and was said driving in 65 ms on, so the
+  // report read it driving in. Said parked, it is said driving in again
+  // only once it has left where it was said.
+  public static func TestArrivedCarJoltsInPlace() -> Void {
+    let car = TandemVmTestSummons.Start(7003ul);
+    let system = VmTandemSystem.Register();
+    let summons = new TandemSummons();
+    summons.Start(GetGameInstance());
+    summons.Tick(1.0, 1u, system);
+    TandemVmTestSummons.Board().SetUint(GetAllBlackboardDefs().VehicleSummonData.SummonState, 4u);
+    TandemVmTestSummons.Speed(car, 30.0, 0.0);
+    summons.Tick(1.1, 1u, system);
+    TandemVmEqualStr(TandemVmGetStr("ownCar"), "1@40 2@30", "arrived where it stands");
+    TandemVmTestSummons.Speed(car, 30.0, 0.9);
+    summons.Tick(1.2, 1u, system);
+    TandemVmTestSummons.Speed(car, 30.0, 0.0);
+    summons.Tick(1.3, 1u, system);
+    summons.Tick(2.5, 1u, system);
+    TandemVmEqualStr(TandemVmGetStr("ownCar"), "1@40 2@30", "a jolt in place: still parked");
+    // Pushed off for real: driving in, then parked where it stops.
+    TandemVmTestSummons.Speed(car, 26.0, 3.0);
+    summons.Tick(3.0, 1u, system);
+    TandemVmEqualStr(TandemVmGetStr("ownCar"), "1@40 2@30 1@26", "moved away: driving in");
+    TandemVmTestSummons.Speed(car, 25.0, 0.0);
+    summons.Tick(3.1, 1u, system);
+    summons.Tick(4.2, 1u, system);
+    TandemVmEqualStr(TandemVmGetStr("ownCar"), "1@40 2@30 1@26 0@25", "parked where it stopped");
   }
 
   // An arrival at rest (AlreadySummoned: it honks where it stands) is said
