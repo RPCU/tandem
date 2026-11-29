@@ -1263,7 +1263,14 @@ public class TandemStorySystem extends ScriptableSystem {
     let lost = false;
     if this.m_frozen {
       lost = TandemStory.FreezeLost();
-      TandemStory.Freeze(false);
+      if TandemWorldOverlay.TripHome() {
+        // The host's world is still on ours (its facts): a held signal given
+        // back now would run our story on them. Our own save loads next.
+        TandemStory.FreezeDrop();
+        lost = false;
+      } else {
+        TandemStory.Freeze(false);
+      }
       this.m_frozen = false;
       TandemNative.Log(s"quest: own quests resumed (\(TandemStory.FreezeReport()))");
     }

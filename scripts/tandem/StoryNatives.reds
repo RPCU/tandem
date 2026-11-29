@@ -124,6 +124,9 @@ public native class TandemStory extends IScriptable {
   public static native func StoryOn() -> Bool;
   public static native func FreezeAvailable() -> Bool;
   public static native func Freeze(on: Bool) -> Bool;
+  // The trip home: the freeze off, its held signals dropped, never given
+  // back (our own save loads next). How many.
+  public static native func FreezeDrop() -> Int32;
   public static native func Frozen() -> Bool;
   public static native func FreezeHeld() -> Uint32;
   public static native func FreezeLost() -> Bool;
