@@ -221,4 +221,97 @@ std::optional<Save> LatestOf(const Book &book, std::string_view host,
     return std::nullopt;
   return Newest(saves, [&](const Save &save) { return save.playthrough == guest->playthrough; });
 }
+
+std::string HostOfId(std::string_view hostId) { return "id:" + std::string(hostId); }
+
+std::string Shown(std::string_view playthrough) {
+  return playthrough.empty() ? std::string("not known") : std::string(playthrough);
+}
+
+void Tracker::SavesReset() { m_saves.clear(); }
+
+bool Tracker::SaveSeen(Save save) {
+  std::erase_if(m_saves, [&](const Save &s) { return s.index == save.index; });
+  m_saves.push_back(std::move(save));
+  return Learn(m_book, m_saves);
+}
+
+void Tracker::Loading(std::int32_t index) {
+  m_loading = index;
+  m_kept.reset();
+}
+
+void Tracker::KeepPage(Page page, std::chrono::steady_clock::time_point now) {
+  m_kept = std::move(page);
+  m_keptAt = now;
+}
+
+std::optional<Page> Tracker::TakePage(std::chrono::steady_clock::time_point now) {
+  std::optional<Page> out;
+  if (m_kept && now - m_keptAt <= kPageKeptFor)
+    out = std::move(m_kept);
+  m_kept.reset();
+  return out;
+}
+
+Loaded Tracker::WorldLoaded(double seconds, bool marked) {
+  Loaded out;
+  m_world = {};
+  m_joined.clear();
+  const auto from =
+      std::ranges::find_if(m_saves, [&](const Save &s) { return s.index == m_loading; });
+  if (m_loading >= 0 && from != m_saves.end()) {
+    if (std::abs(from->seconds - seconds) <= kLoadedFromSeconds)
+      m_world.playthrough = from->playthrough;
+    else
+      out.distrusted = true;
+  }
+  m_loading = -1;
+  m_world.seconds.push_back(seconds);
+  m_campaign = marked || m_testNext;
+  m_testNext = false;
+  out.campaign = m_campaign;
+  out.changed = Note();
+  return out;
+}
+
+bool Tracker::WorldSaved(double seconds) {
+  if (m_world.seconds.size() < kMaxWorldTimes)
+    m_world.seconds.push_back(seconds);
+  return Note();
+}
+
+bool Tracker::Mark(bool on) {
+  m_campaign = on;
+  return on ? MarkCampaign(m_book, m_world) : Unmark(m_book, m_world);
+}
+
+bool Tracker::JoinedWith(const std::string &host) {
+  if (std::ranges::find(m_joined, host) == m_joined.end())
+    m_joined.push_back(host);
+  return campaigns::JoinedWith(m_book, m_world, host);
+}
+
+std::optional<Save> Tracker::CampaignSave() const { return LatestCampaign(m_book, m_saves); }
+
+std::optional<Save> Tracker::LastV(std::string_view host) const {
+  return LatestOf(m_book, host, m_saves);
+}
+
+std::string Tracker::Report() const {
+  return std::format(
+      "campaign: {} co-op campaign(s), a V for {} host(s), {} world(s) to learn; this world: "
+      "playthrough {}, co-op campaign {}; the menu's saves: {}",
+      m_book.campaigns.size(), m_book.guests.size(), m_book.pending.size(),
+      Shown(m_world.playthrough), m_campaign ? "yes" : "no", m_saves.size());
+}
+
+bool Tracker::Note() {
+  bool changed = false;
+  if (m_campaign)
+    changed |= MarkCampaign(m_book, m_world);
+  for (const auto &host : m_joined)
+    changed |= campaigns::JoinedWith(m_book, m_world, host);
+  return changed;
+}
 } // namespace tandem::campaigns

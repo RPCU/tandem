@@ -5,8 +5,10 @@
 // (tools/check-natives.py reads every pair). The main menu tells what saves
 // there are (SaveSeen, from its metadata callback) and which it loads; the
 // world says when it loaded and saved, and whether it is a co-op campaign;
-// the net thread says which host our V joined (campaign.hpp). Every function
-// only takes our own lock (no engine call under it): any thread may call it.
+// the net thread says which host our V joined (campaign.hpp). The flow is
+// core's (campaigns::Tracker, tested); this file reads and writes the book,
+// holds the lock, logs and converts. Every function only takes our own lock
+// (no engine call under it): any thread may call it.
 
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>
@@ -18,47 +20,23 @@
 
 #include <RedLib.hpp>
 
-#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <filesystem>
-#include <format>
 #include <fstream>
 #include <mutex>
 #include <optional>
 #include <sstream>
 #include <string>
-#include <vector>
 
 namespace tandem::plugin {
 namespace {
-// A world's playthrough time at its load and the save the menu loaded it
-// from disagree by more than this: not that save after all.
-constexpr double kLoadedFromSeconds = 30.0;
-constexpr std::size_t kMaxWorldTimes = 16;
-
 struct State {
   std::mutex lock;
   std::filesystem::path file;
   bool loaded{};
-  campaigns::Book book;
-  // The main menu's list of saves, as its metadata came.
-  std::vector<campaigns::Save> saves;
-  // The save the main menu is loading (index), or -1 none known.
-  std::int32_t loading{-1};
-  campaigns::World world;
-  bool campaign{};
-  std::vector<std::string> joined;
-  // (tests) the next world loads as a co-op campaign, as one whose save says so.
-  bool testNext{};
-  // The co-op page of a main menu the game closed, kept for the one it opens
-  // next (KeepPage, TakePage).
-  struct Page {
-    std::int32_t page{}, cursor{}, port{};
-    std::string target, hostKey, hostName, lastCode, joinHostId;
-  };
-  std::optional<Page> kept;
-  std::chrono::steady_clock::time_point keptAt;
+  // The flow and its book (tandem/campaigns.hpp).
+  campaigns::Tracker tracker;
 };
 
 State &The() {
@@ -76,7 +54,7 @@ void Load(State &state) {
   std::ifstream file(state.file);
   std::stringstream text;
   text << file.rdbuf();
-  state.book = campaigns::Parse(text.str());
+  state.tracker.SetBook(campaigns::Parse(text.str()));
 }
 
 // Under the lock: the book written (false: it could not be).
@@ -84,22 +62,8 @@ bool Store(State &state) {
   if (state.file.empty())
     return true;
   std::ofstream file(state.file, std::ios::trunc);
-  file << campaigns::Format(state.book);
+  file << campaigns::Format(state.tracker.GetBook());
   return static_cast<bool>(file);
-}
-
-// Under the lock: the world noted again for what it is, after a new time.
-bool Note(State &state) {
-  bool changed = false;
-  if (state.campaign)
-    changed |= campaigns::MarkCampaign(state.book, state.world);
-  for (const auto &host : state.joined)
-    changed |= campaigns::JoinedWith(state.book, state.world, host);
-  return changed;
-}
-
-std::string Shown(const std::string &playthrough) {
-  return playthrough.empty() ? std::string("not known") : playthrough;
 }
 } // namespace
 
@@ -128,11 +92,6 @@ struct TandemMenuPage {
 };
 
 namespace {
-// The game closes its main menu and opens it again at once (likely its engagement
-// screen event: MenuScenario_PreGameSubMenu.OnHandleEngagementScreen); a
-// page kept longer ago was for another visit.
-constexpr auto kPageKeptFor = std::chrono::seconds(3);
-
 TandemSave ToScript(const std::optional<campaigns::Save> &save) {
   TandemSave out;
   if (!save)
@@ -156,21 +115,18 @@ void SetFile(std::filesystem::path file) {
 
 void JoinedWith(const std::string &host) {
   auto &state = The();
-  bool changed = false, stored = true;
+  bool stored = true;
   std::string playthrough;
   {
     std::lock_guard _(state.lock);
     Load(state);
-    if (std::ranges::find(state.joined, host) == state.joined.end())
-      state.joined.push_back(host);
-    changed = campaigns::JoinedWith(state.book, state.world, host);
-    if (changed)
+    if (state.tracker.JoinedWith(host))
       stored = Store(state);
-    playthrough = state.world.playthrough;
+    playthrough = state.tracker.GetWorld().playthrough;
   }
   // (Said whether the book changed or not: a new V has no time to note yet,
   // its saves will say.)
-  log::Info("campaign: our V noted for {} (playthrough {}{})", host, Shown(playthrough),
+  log::Info("campaign: our V noted for {} (playthrough {}{})", host, campaigns::Shown(playthrough),
             playthrough.empty() ? ", learnt from its saves' times at the next main menu" : "");
   if (!stored)
     log::Warn("campaign: could not write campaigns.txt");
@@ -182,7 +138,7 @@ struct TandemCampaignNative : Red::IScriptable {
   static void SavesReset() {
     auto &state = The();
     std::lock_guard _(state.lock);
-    state.saves.clear();
+    state.tracker.SavesReset();
   }
 
   // One save's metadata (the main menu's SaveMetadataInfo). Pending worlds
@@ -195,19 +151,17 @@ struct TandemCampaignNative : Red::IScriptable {
     {
       std::lock_guard _(state.lock);
       Load(state);
-      std::erase_if(state.saves, [&](const campaigns::Save &s) { return s.index == index; });
-      state.saves.push_back({.index = index,
-                             .playthrough = playthrough.c_str(),
-                             .seconds = seconds,
-                             .level = static_cast<std::int32_t>(std::lround(level)),
-                             .location = location.c_str(),
-                             .stamp = stamp,
-                             .modded = modded});
-      learnt = campaigns::Learn(state.book, state.saves);
+      learnt = state.tracker.SaveSeen({.index = index,
+                                       .playthrough = playthrough.c_str(),
+                                       .seconds = seconds,
+                                       .level = static_cast<std::int32_t>(std::lround(level)),
+                                       .location = location.c_str(),
+                                       .stamp = stamp,
+                                       .modded = modded});
       if (learnt)
         stored = Store(state);
-      campaignsKnown = state.book.campaigns.size();
-      guestsKnown = state.book.guests.size();
+      campaignsKnown = state.tracker.GetBook().campaigns.size();
+      guestsKnown = state.tracker.GetBook().guests.size();
     }
     if (learnt)
       log::Info("campaign: learnt from the saves: {} co-op campaign(s), a V for {} host(s)",
@@ -221,8 +175,7 @@ struct TandemCampaignNative : Red::IScriptable {
   static void Loading(std::int32_t index) {
     auto &state = The();
     std::lock_guard _(state.lock);
-    state.loading = index;
-    state.kept.reset();
+    state.tracker.Loading(index);
   }
 
   // A main menu closes on this co-op page (not the root): kept a moment for
@@ -230,15 +183,15 @@ struct TandemCampaignNative : Red::IScriptable {
   static void KeepPage(TandemMenuPage page) {
     auto &state = The();
     std::lock_guard _(state.lock);
-    state.kept = State::Page{.page = page.page,
-                             .cursor = page.cursor,
-                             .port = page.port,
-                             .target = page.target.c_str(),
-                             .hostKey = page.hostKey.c_str(),
-                             .hostName = page.hostName.c_str(),
-                             .lastCode = page.lastCode.c_str(),
-                             .joinHostId = page.joinHostId.c_str()};
-    state.keptAt = std::chrono::steady_clock::now();
+    state.tracker.KeepPage({.page = page.page,
+                            .cursor = page.cursor,
+                            .port = page.port,
+                            .target = page.target.c_str(),
+                            .hostKey = page.hostKey.c_str(),
+                            .hostName = page.hostName.c_str(),
+                            .lastCode = page.lastCode.c_str(),
+                            .joinHostId = page.joinHostId.c_str()},
+                           std::chrono::steady_clock::now());
   }
 
   // The page a main menu closed on just now (valid), taken: the new one
@@ -247,19 +200,17 @@ struct TandemCampaignNative : Red::IScriptable {
     auto &state = The();
     std::lock_guard _(state.lock);
     TandemMenuPage out;
-    if (state.kept && std::chrono::steady_clock::now() - state.keptAt <= kPageKeptFor) {
-      const auto &kept = *state.kept;
+    if (const auto kept = state.tracker.TakePage(std::chrono::steady_clock::now())) {
       out.valid = true;
-      out.page = kept.page;
-      out.cursor = kept.cursor;
-      out.port = kept.port;
-      out.target = Red::CString(kept.target.c_str());
-      out.hostKey = Red::CString(kept.hostKey.c_str());
-      out.hostName = Red::CString(kept.hostName.c_str());
-      out.lastCode = Red::CString(kept.lastCode.c_str());
-      out.joinHostId = Red::CString(kept.joinHostId.c_str());
+      out.page = kept->page;
+      out.cursor = kept->cursor;
+      out.port = kept->port;
+      out.target = Red::CString(kept->target.c_str());
+      out.hostKey = Red::CString(kept->hostKey.c_str());
+      out.hostName = Red::CString(kept->hostName.c_str());
+      out.lastCode = Red::CString(kept->lastCode.c_str());
+      out.joinHostId = Red::CString(kept->joinHostId.c_str());
     }
-    state.kept.reset();
     return out;
   }
 
@@ -267,36 +218,24 @@ struct TandemCampaignNative : Red::IScriptable {
   // is a co-op campaign). True: it is one (its save says so, or a test).
   static bool WorldLoaded(float seconds, bool marked) {
     auto &state = The();
-    bool campaign = false, stored = true, distrusted = false;
+    campaigns::Loaded loaded;
+    bool stored = true;
     std::string playthrough;
     {
       std::lock_guard _(state.lock);
       Load(state);
-      state.world = {};
-      state.joined.clear();
-      const auto from = std::ranges::find_if(
-          state.saves, [&](const campaigns::Save &s) { return s.index == state.loading; });
-      if (state.loading >= 0 && from != state.saves.end()) {
-        if (std::abs(from->seconds - seconds) <= kLoadedFromSeconds)
-          state.world.playthrough = from->playthrough;
-        else
-          distrusted = true;
-      }
-      state.loading = -1;
-      state.world.seconds.push_back(seconds);
-      state.campaign = marked || state.testNext;
-      state.testNext = false;
-      campaign = state.campaign;
-      if (Note(state))
+      loaded = state.tracker.WorldLoaded(seconds, marked);
+      if (loaded.changed)
         stored = Store(state);
-      playthrough = state.world.playthrough;
+      playthrough = state.tracker.GetWorld().playthrough;
     }
     log::Info("campaign: a world loaded at {:.1f} s of playthrough time, playthrough {}{}{}",
-              seconds, Shown(playthrough), distrusted ? " (not the save the menu loaded)" : "",
-              campaign ? ": a co-op campaign" : "");
+              seconds, campaigns::Shown(playthrough),
+              loaded.distrusted ? " (not the save the menu loaded)" : "",
+              loaded.campaign ? ": a co-op campaign" : "");
     if (!stored)
       log::Warn("campaign: could not write campaigns.txt");
-    return campaign;
+    return loaded.campaign;
   }
 
   // The world was saved (its playthrough time then).
@@ -306,9 +245,7 @@ struct TandemCampaignNative : Red::IScriptable {
     {
       std::lock_guard _(state.lock);
       Load(state);
-      if (state.world.seconds.size() < kMaxWorldTimes)
-        state.world.seconds.push_back(seconds);
-      if (Note(state))
+      if (state.tracker.WorldSaved(seconds))
         stored = Store(state);
     }
     if (!stored)
@@ -318,20 +255,17 @@ struct TandemCampaignNative : Red::IScriptable {
   // This world is a co-op campaign from now on (on), or no longer (off).
   static void Mark(bool on) {
     auto &state = The();
-    bool changed = false, stored = true;
+    bool stored = true;
     std::string playthrough;
     {
       std::lock_guard _(state.lock);
       Load(state);
-      state.campaign = on;
-      changed = on ? campaigns::MarkCampaign(state.book, state.world)
-                   : campaigns::Unmark(state.book, state.world);
-      if (changed)
+      if (state.tracker.Mark(on))
         stored = Store(state);
-      playthrough = state.world.playthrough;
+      playthrough = state.tracker.GetWorld().playthrough;
     }
     log::Info("campaign: this world is {}a co-op campaign (playthrough {})", on ? "" : "no longer ",
-              Shown(playthrough));
+              campaigns::Shown(playthrough));
     if (!stored)
       log::Warn("campaign: could not write campaigns.txt");
   }
@@ -339,7 +273,7 @@ struct TandemCampaignNative : Red::IScriptable {
   static bool IsCampaign() {
     auto &state = The();
     std::lock_guard _(state.lock);
-    return state.campaign;
+    return state.tracker.IsCampaign();
   }
 
   // The newest save of a co-op campaign in the main menu's list.
@@ -347,7 +281,7 @@ struct TandemCampaignNative : Red::IScriptable {
     auto &state = The();
     std::lock_guard _(state.lock);
     Load(state);
-    return ToScript(campaigns::LatestCampaign(state.book, state.saves));
+    return ToScript(state.tracker.CampaignSave());
   }
 
   // The newest save of the V this host was last joined with (its key:
@@ -356,14 +290,14 @@ struct TandemCampaignNative : Red::IScriptable {
     auto &state = The();
     std::lock_guard _(state.lock);
     Load(state);
-    return ToScript(campaigns::LatestOf(state.book, host.c_str(), state.saves));
+    return ToScript(state.tracker.LastV(host.c_str()));
   }
 
   // (tests: coop campaign next) The next world loads as a co-op campaign.
   static void TestNext() {
     auto &state = The();
     std::lock_guard _(state.lock);
-    state.testNext = true;
+    state.tracker.TestNext();
   }
 
   // What is known, in one line (coop campaign).
@@ -371,12 +305,7 @@ struct TandemCampaignNative : Red::IScriptable {
     auto &state = The();
     std::lock_guard _(state.lock);
     Load(state);
-    const auto line = std::format(
-        "campaign: {} co-op campaign(s), a V for {} host(s), {} world(s) to learn; this world: "
-        "playthrough {}, co-op campaign {}; the menu's saves: {}",
-        state.book.campaigns.size(), state.book.guests.size(), state.book.pending.size(),
-        Shown(state.world.playthrough), state.campaign ? "yes" : "no", state.saves.size());
-    return Red::CString(line.c_str());
+    return Red::CString(state.tracker.Report().c_str());
   }
 
   RTTI_IMPL_TYPEINFO(TandemCampaignNative);

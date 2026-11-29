@@ -15,6 +15,7 @@
 // kept as pending and matched against that list the next time the main
 // menu reads it (a save's playthrough time is the world's at that moment).
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -101,4 +102,91 @@ bool Learn(Book &book, const std::vector<Save> &saves);
 std::optional<Save> LatestCampaign(const Book &book, const std::vector<Save> &saves);
 std::optional<Save> LatestOf(const Book &book, std::string_view host,
                              const std::vector<Save> &saves);
+
+// The key of a host joined by its host ID on the relay: "id:HEX".
+std::string HostOfId(std::string_view hostId);
+// A playthrough as the log shows it ("not known" for none).
+std::string Shown(std::string_view playthrough);
+
+// A world's playthrough time at its load and the save the menu loaded it
+// from disagree by more than this: not that save after all.
+inline constexpr double kLoadedFromSeconds = 30.0;
+inline constexpr std::size_t kMaxWorldTimes = 16;
+// The game closes its main menu and opens it again at once (likely its
+// engagement screen event: MenuScenario_PreGameSubMenu.OnHandleEngagementScreen);
+// a page kept longer ago was for another visit.
+inline constexpr std::chrono::steady_clock::duration kPageKeptFor = std::chrono::seconds(3);
+
+// A co-op page of the main menu (TandemCoopMenu's navigation), kept from a
+// menu the game closed for the one it opens next.
+struct Page {
+  std::int32_t page{}, cursor{}, port{};
+  std::string target, hostKey, hostName, lastCode, joinHostId;
+
+  bool operator==(const Page &) const = default;
+};
+
+// What a world's load found.
+struct Loaded {
+  bool campaign{};   // a co-op campaign (its save says so, or a test)
+  bool distrusted{}; // not the save the menu loaded (its time disagrees)
+  bool changed{};    // the book changed
+};
+
+// The flow around the book (campaign_natives.cpp is its glue): the main
+// menu's list of saves, the save it loads, the world being played and the
+// hosts its V joined. Plain values, the time passed in; no file and no lock
+// (the plugin reads and writes the book, GetBook/SetBook, and holds the lock).
+// Each bool answer: the book changed (to be written).
+class Tracker {
+public:
+  const Book &GetBook() const { return m_book; }
+  void SetBook(Book book) { m_book = std::move(book); }
+  const World &GetWorld() const { return m_world; }
+  std::size_t SavesKnown() const { return m_saves.size(); }
+
+  // The main menu's list starts over (its saves are being read).
+  void SavesReset();
+  // One save's metadata: pending worlds whose time it matches are learnt.
+  bool SaveSeen(Save save);
+  // The main menu loads this save of its list (-1: a new game, or one it
+  // does not know). A kept page is dropped.
+  void Loading(std::int32_t index);
+  // A main menu closes on this co-op page: kept a moment (kPageKeptFor).
+  void KeepPage(Page page, std::chrono::steady_clock::time_point now);
+  // The page kept just now, taken (none once older than kPageKeptFor).
+  std::optional<Page> TakePage(std::chrono::steady_clock::time_point now);
+  // A world is loaded (its playthrough time now; whether its save says it
+  // is a co-op campaign).
+  Loaded WorldLoaded(double seconds, bool marked);
+  // The world was saved (its playthrough time then).
+  bool WorldSaved(double seconds);
+  // This world is a co-op campaign from now on (on), or no longer (off).
+  bool Mark(bool on);
+  // Our V was welcomed by `host` (its key): noted for it.
+  bool JoinedWith(const std::string &host);
+  bool IsCampaign() const { return m_campaign; }
+  // The newest save of a co-op campaign in the menu's list; of the V `host`
+  // was last joined with.
+  std::optional<Save> CampaignSave() const;
+  std::optional<Save> LastV(std::string_view host) const;
+  // (tests: coop campaign next) The next world loads as a co-op campaign.
+  void TestNext() { m_testNext = true; }
+  // What is known, in one line (coop campaign).
+  std::string Report() const;
+
+private:
+  // The world noted again for what it is, after a new time.
+  bool Note();
+
+  Book m_book;
+  std::vector<Save> m_saves; // the main menu's list, as its metadata came
+  std::int32_t m_loading{-1};
+  World m_world;
+  bool m_campaign{};
+  std::vector<std::string> m_joined;
+  bool m_testNext{};
+  std::optional<Page> m_kept;
+  std::chrono::steady_clock::time_point m_keptAt;
+};
 } // namespace tandem::campaigns

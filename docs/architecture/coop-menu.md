@@ -143,8 +143,11 @@ the host's save (the user's decision of 2026-11-28: the host's world, tier
 1 for the guest, `quest-carryover.md`), so hosting is a property of a
 playthrough, not a mode. `System.reds` (`OpenCampaign`, `MarkCampaign`),
 `Coop.reds`, `CampaignNatives.reds` / `plugin/src/campaign_natives.cpp`,
-the book in `core/include/tandem/campaigns.hpp` (tested,
-`tests/campaigns_test.cpp`).
+the book and its flow in `core/include/tandem/campaigns.hpp` (tested,
+`tests/campaigns_test.cpp`): `campaigns::Tracker` holds the menu's saves,
+the save loading, the world, the hosts joined and the kept page, the time
+passed in; the plugin's natives only read and write the file, lock, log and
+convert.
 
 - **A co-op campaign** is a world the co-op menu hosted: Start a new co-op
   game, Host a saved game and Continue co-op campaign (a menu choice to
