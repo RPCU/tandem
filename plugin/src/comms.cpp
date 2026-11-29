@@ -47,8 +47,12 @@ std::vector<proto::Message> Comms::TakeOutbound() {
   return std::exchange(m_outbound, {});
 }
 
-proto::Link Comms::OwnLink() {
+proto::Link Comms::SessionLink() {
   std::lock_guard _(m_lock);
+  if (!m_own.players.empty()) {
+    m_own.players.clear();
+    Queue(m_links.SetOwn(m_own));
+  }
   return m_own;
 }
 
@@ -216,7 +220,7 @@ std::vector<CommsEvent> Comms::Update(std::uint64_t nowUs) {
       m_waypointsShown.clear();
       m_pinger.Clear();
       m_pendingTags.clear();
-      // What the next session needs of us it gets from OwnLink and
+      // What the next session needs of us it gets from SessionLink and
       // OwnWaypoint at its start: nothing queued for this one is sent there.
       m_outbound.clear();
       m_you = proto::kNoPlayer;

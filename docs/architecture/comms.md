@@ -509,7 +509,11 @@ The audit's rows ([`consistency.md`](consistency.md)), in short:
 - **A link that breaks** (either side, or a player leaving) takes the
   other's outlines off at once; scans are untagged, reveals end.
 - **The session's end** clears every mark, outline, waypoint and link
-  state; our own consent and waypoint carry into the next session.
+  state; our own consent's mode and our waypoint carry into the next
+  session, its named players do not (`Comms::SessionLink`: no PlayerLeft
+  comes for those of a session that ended, and an unlink of the mock in
+  comms-hacks refused the next scenario's host its link, comms-target,
+  2026-11-22).
 - **Epochs**: nothing fenced. A ping or tag aimed at an NPC of the host's
   old world finds no proxy and falls back to its place, or is ignored.
 - **Floods**: the sender's own rate, the host's per guest, per-sender caps
