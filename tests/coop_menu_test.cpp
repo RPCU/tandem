@@ -1,0 +1,89 @@
+// The co-op menu's rules without the game (docs/architecture/coop-menu.md):
+// its pages, where Back leads, each page's entries, the status line.
+
+#include "tandem/coop_menu.hpp"
+
+#include <doctest/doctest.h>
+
+#include <vector>
+
+using namespace tandem;
+using coopmenu::Action;
+using coopmenu::MenuState;
+using coopmenu::Page;
+using V = std::vector<Action>;
+
+TEST_CASE("coop menu: pages by name, Back's page") {
+  for (const auto page :
+       {Page::Root, Page::Coop, Page::Host, Page::Join, Page::Save, Page::Settings})
+    CHECK(coopmenu::PageOf(coopmenu::PageName(page)) == page);
+  CHECK(coopmenu::PageName(Page::Join) == "join");
+  CHECK(coopmenu::PageName(Page::Root) == "root");
+  CHECK(coopmenu::PageOf("") == Page::Root);
+  CHECK(coopmenu::PageOf("Coop") == Page::Root);
+  CHECK(coopmenu::Up(Page::Host) == Page::Coop);
+  CHECK(coopmenu::Up(Page::Join) == Page::Coop);
+  CHECK(coopmenu::Up(Page::Settings) == Page::Coop);
+  CHECK(coopmenu::Up(Page::Save) == Page::Join);
+  CHECK(coopmenu::Up(Page::Coop) == Page::Root);
+  CHECK(coopmenu::Up(Page::Root) == Page::Root);
+}
+
+TEST_CASE("coop menu: each page's entries") {
+  // The root: our one entry, nothing after it (the menu's own are there).
+  CHECK(coopmenu::Entries({.page = Page::Root, .problems = true}) == V{Action::OpenCoop});
+  // Join and Settings: after the hosts and the rows, whatever else holds.
+  CHECK(coopmenu::Entries({.page = Page::Join, .problems = true, .inGame = true}) ==
+        V{Action::EnterAddress, Action::Back});
+  CHECK(coopmenu::Entries({.page = Page::Settings, .inGame = true}) == V{Action::Back});
+  // Co-op off: the report only (and the settings on the Co-op page).
+  CHECK(coopmenu::Entries({.page = Page::Coop, .problems = true}) ==
+        V{Action::Report, Action::Settings, Action::Back});
+  CHECK(coopmenu::Entries({.page = Page::Host, .problems = true, .saves = 3}) ==
+        V{Action::Report, Action::Back});
+  // In a game: hosting, with a code; joined; no session.
+  CHECK(
+      coopmenu::Entries(
+          {.page = Page::Coop, .inGame = true, .inSession = true, .hosting = true, .code = true}) ==
+      V{Action::Invite, Action::NewCode, Action::Mods, Action::Leave, Action::Report,
+        Action::Settings, Action::Back});
+  CHECK(
+      coopmenu::Entries({.page = Page::Coop, .inGame = true, .inSession = true, .hosting = true}) ==
+      V{Action::Invite, Action::Mods, Action::Leave, Action::Report, Action::Settings,
+        Action::Back});
+  CHECK(coopmenu::Entries({.page = Page::Coop, .inGame = true, .inSession = true, .code = true}) ==
+        V{Action::Mods, Action::Leave, Action::Report, Action::Settings, Action::Back});
+  CHECK(coopmenu::Entries({.page = Page::Coop, .inGame = true}) ==
+        V{Action::HostNow, Action::JoinPage, Action::JoinAddress, Action::Report, Action::Settings,
+          Action::Back});
+  // The main menu's Co-op page.
+  CHECK(coopmenu::Entries({.page = Page::Coop}) ==
+        V{Action::NewHost, Action::HostPage, Action::JoinPage, Action::JoinAddress, Action::Report,
+          Action::Settings, Action::Back});
+  CHECK(coopmenu::Entries({.page = Page::Coop, .campaign = true, .fromMenu = true}) ==
+        V{Action::ContinueCampaign, Action::NewHost, Action::HostPage, Action::JoinPage,
+          Action::JoinAddress, Action::Solo, Action::Report, Action::Settings, Action::Back});
+  // The V to play: the last V of this host first, a new one; the game's own.
+  CHECK(coopmenu::Entries({.page = Page::Save, .hostKey = true, .lastV = true, .saves = 2}) ==
+        V{Action::LastV, Action::NewV, Action::Continue, Action::LoadGame, Action::Back});
+  CHECK(coopmenu::Entries({.page = Page::Save}) == V{Action::NewV, Action::LoadGame, Action::Back});
+  // No host known (Save opened without one): no last V, whatever is found.
+  CHECK(coopmenu::Entries({.page = Page::Save, .lastV = true}) ==
+        V{Action::NewV, Action::LoadGame, Action::Back});
+  CHECK(coopmenu::Entries({.page = Page::Host, .hostKey = true, .lastV = true, .saves = 1}) ==
+        V{Action::Continue, Action::LoadGame, Action::Back});
+}
+
+TEST_CASE("coop menu: the status line") {
+  CHECK(coopmenu::StatusLine(1, 0) == 0);
+  CHECK(coopmenu::StatusLine(1, 5) == 1);
+  CHECK(coopmenu::StatusLine(1, 3) == 2);
+  CHECK(coopmenu::StatusLine(1, 1) == 2);
+  CHECK(coopmenu::StatusLine(2, 0) == 3);
+  CHECK(coopmenu::StatusLine(2, 3) == 4);
+  CHECK(coopmenu::StatusLine(2, 4) == 5);
+  CHECK(coopmenu::StatusLine(2, 5) == 6);
+  CHECK(coopmenu::StatusLine(2, 1) == 7);
+  CHECK(coopmenu::StatusLine(2, 2) == 7);
+  CHECK(coopmenu::StatusLine(0, 3) == 8);
+}
