@@ -162,6 +162,19 @@ public class TandemCorpses {
   // Its body not read (why): made to ragdoll and read again, dropped after
   // a send, or the fallback (true: still watched).
   private func Unreadable(watch: ref<TandemCorpseWatch>, body: ref<ScriptedPuppet>, why: String, now: Float) -> Bool {
+    // Held by something (carried on a shoulder, grappled, a seat): its
+    // ragdoll is off while it is mounted (MountingStartDisableComponents),
+    // and one forced then never came after the throw (takedowns-host
+    // 2026-11-29: carried, ragdolled, thrown, unread 10 s later). Read once
+    // it is let go, made to ragdoll then; a minute at most.
+    let mount = GameInstance.GetMountingFacility(body.GetGame()).GetMountingInfoSingleWithObjects(body);
+    if watch.sends == 0 && EntityID.IsDefined(mount.childId) && now - watch.since < 60.0 {
+      if watch.forcedAt != 0.0 {
+        TandemNative.LogDebug(s"corpse: npc \(watch.npc) is held (mounted): read once it is let go");
+      }
+      watch.forcedAt = 0.0;
+      return true;
+    }
     if watch.sends == 0 && watch.forcedAt == 0.0 {
       // A death animation's body, no ragdoll yet (a gorilla arm's kill,
       // arms-host 2026-11-29): it falls into its ragdoll, as a copy does,
