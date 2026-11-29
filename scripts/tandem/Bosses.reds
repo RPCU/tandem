@@ -215,7 +215,7 @@ public class TandemBosses {
       return;
     }
     body.dead = true;
-    TandemNative.Log(s"bosses: \(body.own ? "our boss" : "proxy") \(body.npc) \(TDBID.ToStringDEBUG(body.record)) died here");
+    TandemNative.Log(s"bosses: \(body.own ? "our boss" : "proxy") \(body.npc) \(TandemNames.Of(body.record)) died here");
     this.EndBar(body, this.Entity(body), "died");
   }
 
