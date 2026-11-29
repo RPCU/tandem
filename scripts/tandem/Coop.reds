@@ -603,11 +603,41 @@ public class TandemCoopMenu {
   }
 
   public static func PageName(page: TandemCoopPage) -> String {
-    return TandemCoopRules.PageName(EnumInt(page));
+    if Equals(page, TandemCoopPage.Coop) {
+      return "coop";
+    }
+    if Equals(page, TandemCoopPage.Host) {
+      return "host";
+    }
+    if Equals(page, TandemCoopPage.Join) {
+      return "join";
+    }
+    if Equals(page, TandemCoopPage.Save) {
+      return "save";
+    }
+    if Equals(page, TandemCoopPage.Settings) {
+      return "settings";
+    }
+    return "root";
   }
 
   public static func PageOf(name: String) -> TandemCoopPage {
-    return IntEnum<TandemCoopPage>(TandemCoopRules.PageOf(name));
+    if Equals(name, "coop") {
+      return TandemCoopPage.Coop;
+    }
+    if Equals(name, "host") {
+      return TandemCoopPage.Host;
+    }
+    if Equals(name, "join") {
+      return TandemCoopPage.Join;
+    }
+    if Equals(name, "save") {
+      return TandemCoopPage.Save;
+    }
+    if Equals(name, "settings") {
+      return TandemCoopPage.Settings;
+    }
+    return TandemCoopPage.Root;
   }
 
   // The page Back (and Esc) leads to.
@@ -678,11 +708,79 @@ public class TandemCoopMenu {
     // host's last first (a guest may make a new one), the game's own; the
     // settings ("Co-op settings", the recorder among them, not the game's
     // own word); Back.
-    let keys = ["Menu-Coop", "Menu-Back", "Menu-Host", "Menu-Join", "Menu-EnterCode", "", "", "", "Menu-Solo", "Menu-HostNow", "Menu-Invite", "Menu-Leave", "", "Menu-Settings", "", "Menu-Report", "Menu-NewCode", "Menu-JoinAddress", "Menu-Mods", "Menu-NewHost", "Menu-NewV", "Menu-ContinueCampaign", "Menu-LastV"];
-    let labels = ["", "", "", "", "", "", TandemText.Vanilla("UI-ScriptExports-Continue0"), TandemText.Vanilla("UI-ScriptExports-LoadGame0"), "", "", "", "", "", "", "", "", "", "", "", "", "", "", TandemText.F("Menu-LastV", s"\(last.level)", last.location)];
     let entries = TandemCoopRules.Entries(EnumInt(this.page), ArraySize(problems) > 0, this.inGame, inSession, status.role == 1, StrLen(TandemNative.RelayCode()) > 0, campaign.index >= 0, status.fromMenu, StrLen(this.hostKey) > 0, last.index >= 0, saves);
+    let lastV = TandemText.F("Menu-LastV", s"\(last.level)", last.location);
     for action in entries {
-      this.Add(keys[action], IntEnum<TandemCoopAction>(action), labels[action]);
+      this.AddEntry(action, lastV);
+    }
+  }
+
+  // script logic: each entry's words (its Text.reds key, the game's own
+  // label, the last V's), the list's text; which entries: TandemCoopRules.
+  private func AddEntry(action: Int32, lastV: String) -> Void {
+    switch action {
+      case 0:
+        this.Add("Menu-Coop", TandemCoopAction.OpenCoop);
+        break;
+      case 1:
+        this.Add("Menu-Back", TandemCoopAction.Back);
+        break;
+      case 2:
+        this.Add("Menu-Host", TandemCoopAction.HostPage);
+        break;
+      case 3:
+        this.Add("Menu-Join", TandemCoopAction.JoinPage);
+        break;
+      case 4:
+        this.Add("Menu-EnterCode", TandemCoopAction.EnterAddress);
+        break;
+      case 6:
+        this.Add("", TandemCoopAction.Continue, TandemText.Vanilla("UI-ScriptExports-Continue0"));
+        break;
+      case 7:
+        this.Add("", TandemCoopAction.LoadGame, TandemText.Vanilla("UI-ScriptExports-LoadGame0"));
+        break;
+      case 8:
+        this.Add("Menu-Solo", TandemCoopAction.Solo);
+        break;
+      case 9:
+        this.Add("Menu-HostNow", TandemCoopAction.HostNow);
+        break;
+      case 10:
+        this.Add("Menu-Invite", TandemCoopAction.Invite);
+        break;
+      case 11:
+        this.Add("Menu-Leave", TandemCoopAction.Leave);
+        break;
+      case 13:
+        this.Add("Menu-Settings", TandemCoopAction.Settings);
+        break;
+      case 15:
+        this.Add("Menu-Report", TandemCoopAction.Report);
+        break;
+      case 16:
+        this.Add("Menu-NewCode", TandemCoopAction.NewCode);
+        break;
+      case 17:
+        this.Add("Menu-JoinAddress", TandemCoopAction.JoinAddress);
+        break;
+      case 18:
+        this.Add("Menu-Mods", TandemCoopAction.Mods);
+        break;
+      case 19:
+        this.Add("Menu-NewHost", TandemCoopAction.NewHost);
+        break;
+      case 20:
+        this.Add("Menu-NewV", TandemCoopAction.NewV);
+        break;
+      case 21:
+        this.Add("Menu-ContinueCampaign", TandemCoopAction.ContinueCampaign);
+        break;
+      case 22:
+        this.Add("Menu-LastV", TandemCoopAction.LastV, lastV);
+        break;
+      default:
+        break;
     }
   }
 

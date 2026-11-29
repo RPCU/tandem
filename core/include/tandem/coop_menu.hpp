@@ -1,22 +1,17 @@
 #pragma once
 
-// The co-op menu's rules (docs/architecture/coop-menu.md): its pages, where
-// Back leads, which entries a page has, the session's status line. The
+// The co-op menu's rules (docs/architecture/coop-menu.md): where Back
+// leads, which entries a page has, the session's status line. The
 // script (scripts/tandem/Coop.reds) reads the game and the session into
 // these values, asks `TandemCoopRules` (plugin/src/coop_natives.cpp,
 // CoopNatives.reds) and builds the list from the answers.
 
 #include <cstdint>
-#include <string_view>
 #include <vector>
 
 namespace tandem::coopmenu {
 // TandemCoopPage's numbers.
 enum class Page : std::int32_t { Root = 0, Coop = 1, Host = 2, Join = 3, Save = 4, Settings = 5 };
-// "root", "coop", "host", "join", "save", "settings".
-std::string_view PageName(Page page);
-// A name not one of those: Root.
-Page PageOf(std::string_view name);
 // Where Back (and Esc) leads: the Co-op page from Host, Join and Settings,
 // Join from Save, the root from the rest.
 Page Up(Page page);

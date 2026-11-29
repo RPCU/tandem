@@ -30,15 +30,15 @@ différentes se refusent, avec un message.
 
 ## Ce qu'il faut
 
-| Quoi                    | Version                          | Remarques                                                                                           |
-| ----------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Cyberpunk 2077 (PC)     | patch **2.50** exactement        | la version de fichier de l'exécutable est `3.0.88.46235`                                            |
-| **Phantom Liberty**     | possédée, installée et activée   | l'extension est obligatoire sur le jeu de **chaque** joueur (voir plus bas)                         |
-| [RED4ext][red4ext]      | **1.31.0** ou plus récent        | charge `tandem.dll`                                                                                 |
-| [redscript][redscript]  | **0.5.32** ou plus récent        | compile les scripts de tandem                                                                       |
-| [Codeware][codeware]    | **1.21.2** ou plus récent        | les scripts et les menus de tandem s'en servent                                                     |
-| [TweakXL][tweakxl]      | **1.12.0** ou plus récent        | charge les fiches des corps des autres joueurs                                                      |
-| Windows 10/11, ou Linux | Linux : Steam avec Proton        | option de lancement Steam `WINEDLLOVERRIDES="winmm,version=n,b" %command%`, comme pour tout mod RED4ext |
+| Quoi                    | Version                        | Remarques                                                                                               |
+| ----------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| Cyberpunk 2077 (PC)     | patch **2.50** exactement      | la version de fichier de l'exécutable est `3.0.88.46235`                                                |
+| **Phantom Liberty**     | possédée, installée et activée | l'extension est obligatoire sur le jeu de **chaque** joueur (voir plus bas)                             |
+| [RED4ext][red4ext]      | **1.31.0** ou plus récent      | charge `tandem.dll`                                                                                     |
+| [redscript][redscript]  | **0.5.32** ou plus récent      | compile les scripts de tandem                                                                           |
+| [Codeware][codeware]    | **1.21.2** ou plus récent      | les scripts et les menus de tandem s'en servent                                                         |
+| [TweakXL][tweakxl]      | **1.12.0** ou plus récent      | charge les fiches des corps des autres joueurs                                                          |
+| Windows 10/11, ou Linux | Linux : Steam avec Proton      | option de lancement Steam `WINEDLLOVERRIDES="winmm,version=n,b" %command%`, comme pour tout mod RED4ext |
 
 La page de chaque mod explique comment l'installer ; ils sont aussi sur
 Nexus Mods ([RED4ext][red4ext-nexus], [redscript][redscript-nexus],
@@ -154,16 +154,16 @@ session suivante).
 
 La page Coop du menu principal :
 
-| Entrée                                 | Quoi                                                                           |
-| -------------------------------------- | ------------------------------------------------------------------------------ |
+| Entrée                                 | Quoi                                                                                    |
+| -------------------------------------- | --------------------------------------------------------------------------------------- |
 | **Continuer la campagne coop**         | la dernière sauvegarde d'un monde que vous avez hébergé en coop, hébergée au chargement |
-| **Commencer une nouvelle partie coop** | la Nouvelle partie du jeu (parcours, création du personnage), hébergée dès le début |
-| **Héberger une partie sauvegardée**    | Continuer ou Charger une partie du jeu, hébergée                               |
-| **Rejoindre une partie**               | les hôtes déjà rejoints, ou **Saisir un code d'invitation**                    |
-| **Rejoindre par adresse**              | un hôte sur votre réseau ou votre VPN, sans le relais                          |
-| **Jouer en solo**                      | annule un choix fait plus haut                                                 |
-| **Écrire un rapport de bug**           | [Signaler un bug](#signaler-un-bug)                                            |
-| **Paramètres coop**                    | [Paramètres](#paramètres)                                                      |
+| **Commencer une nouvelle partie coop** | la Nouvelle partie du jeu (parcours, création du personnage), hébergée dès le début     |
+| **Héberger une partie sauvegardée**    | Continuer ou Charger une partie du jeu, hébergée                                        |
+| **Rejoindre une partie**               | les hôtes déjà rejoints, ou **Saisir un code d'invitation**                             |
+| **Rejoindre par adresse**              | un hôte sur votre réseau ou votre VPN, sans le relais                                   |
+| **Jouer en solo**                      | annule un choix fait plus haut                                                          |
+| **Écrire un rapport de bug**           | [Signaler un bug](#signaler-un-bug)                                                     |
+| **Paramètres coop**                    | [Paramètres](#paramètres)                                                               |
 
 La page Coop du menu pause propose **Héberger cette partie**, **Rejoindre
 une partie** et **Rejoindre par adresse** hors session ; en session,
@@ -348,10 +348,10 @@ l'hôte ; la page d'un invité montre celles de l'hôte en une ligne,
 « Règles de l'hôte : tirs alliés : non, renfort ennemi : oui, écart de
 niveau : 8 ») :
 
-| Règle               | Par défaut | Quoi                                                                                                                    |
-| ------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------- |
-| **Tirs alliés**     | non        | les tirs, les lames et les explosions des V se blessent entre eux                                                       |
-| **Renfort ennemi**  | oui        | un PNJ hostile est plus résistant pour chaque joueur de plus près de lui (santé ×1,6 à deux, ×2,2 à trois, ×2,8 à quatre) |
+| Règle               | Par défaut | Quoi                                                                                                                                      |
+| ------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| **Tirs alliés**     | non        | les tirs, les lames et les explosions des V se blessent entre eux                                                                         |
+| **Renfort ennemi**  | oui        | un PNJ hostile est plus résistant pour chaque joueur de plus près de lui (santé ×1,6 à deux, ×2,2 à trois, ×2,8 à quatre)                 |
 | **Écart de niveau** | 8 max      | les ennemis suivent le niveau moyen des joueurs, jamais plus de ce nombre de niveaux au-dessus du joueur le plus faible (5, 8, 12 ou non) |
 
 La difficulté du jeu de l'hôte s'applique aussi à tout le monde. Les
@@ -438,15 +438,15 @@ d'état.
 
 **Paramètres coop** (la page Coop des deux menus) tient sur une page :
 
-| Ligne               | Quoi                                                                                        |
-| ------------------- | ------------------------------------------------------------------------------------------- |
-| **Nom**             | votre nom en coop                                                                           |
-| **Tirs alliés**, **Renfort ennemi**, **Écart de niveau** | [les règles de l'hôte](#les-règles-de-lhôte) : les vôtres quand vous hébergez (un invité en session n'a pas ces lignes) |
-| **Campagne coop**   | ouverte aux amis, sur invitation, fermée ([Héberger](#héberger)) ; propre à l'hôte         |
-| **Alertes**         | toutes ; importantes (pas les nouvelles : trajets, appels, pauses…) ; minimales (seulement ce qui demande une réponse ou a mal tourné) |
-| **Marqueurs**       | les marqueurs des autres joueurs sur l'ATH, la mini-carte et la carte                       |
-| **Noms**            | le nom au-dessus des autres joueurs : de près (jusqu'à 12 m), toujours, non                 |
-| **Liste du groupe** | la liste sous votre barre de santé                                                          |
+| Ligne                                                    | Quoi                                                                                                                                   |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| **Nom**                                                  | votre nom en coop                                                                                                                      |
+| **Tirs alliés**, **Renfort ennemi**, **Écart de niveau** | [les règles de l'hôte](#les-règles-de-lhôte) : les vôtres quand vous hébergez (un invité en session n'a pas ces lignes)                |
+| **Campagne coop**                                        | ouverte aux amis, sur invitation, fermée ([Héberger](#héberger)) ; propre à l'hôte                                                     |
+| **Alertes**                                              | toutes ; importantes (pas les nouvelles : trajets, appels, pauses…) ; minimales (seulement ce qui demande une réponse ou a mal tourné) |
+| **Marqueurs**                                            | les marqueurs des autres joueurs sur l'ATH, la mini-carte et la carte                                                                  |
+| **Noms**                                                 | le nom au-dessus des autres joueurs : de près (jusqu'à 12 m), toujours, non                                                            |
+| **Liste du groupe**                                      | la liste sous votre barre de santé                                                                                                     |
 
 Chaque changement est enregistré tout de suite. Le reste est dans
 `red4ext/plugins/tandem/tandem.ini`, lu au lancement du jeu, avec un
@@ -464,11 +464,11 @@ anglais) : [Every setting](INSTALL.md#every-setting).
 
 Tous sous le dossier du jeu :
 
-| Fichier                           | Ce qu'il dit                                                        |
-| --------------------------------- | ------------------------------------------------------------------- |
+| Fichier                           | Ce qu'il dit                                                                   |
+| --------------------------------- | ------------------------------------------------------------------------------ |
 | `red4ext/logs/tandem-<date>.log`  | le journal de tandem : ce qu'il a trouvé au lancement, la session, les erreurs |
-| `red4ext/logs/red4ext-<date>.log` | celui de RED4ext : si `tandem.dll` a été chargé, et sinon pourquoi |
-| `r6/logs/redscript_rCURRENT.log`  | celui de redscript : si les scripts ont compilé                     |
+| `red4ext/logs/red4ext-<date>.log` | celui de RED4ext : si `tandem.dll` a été chargé, et sinon pourquoi             |
+| `r6/logs/redscript_rCURRENT.log`  | celui de redscript : si les scripts ont compilé                                |
 
 Les premières lignes du journal de tandem disent ce qu'il a trouvé :
 
@@ -658,15 +658,15 @@ dites ce que vous avez fait, ce que vous attendiez, ce qui s'est passé, et
 
 Le zip contient exactement :
 
-| Fichier               | Quoi                                                                                                                                         |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Fichier               | Quoi                                                                                                                                                                 |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `versions.txt`        | la version de tandem ; celles du jeu, de RED4ext, Codeware, TweakXL, ArchiveXL ; les empreintes des fichiers de tandem ; le résultat de la vérification au lancement |
-| `tandem.log`          | le dernier `red4ext/logs/tandem-*.log` (ses 2 derniers Mo)                                                                                   |
-| `tandem.previous.log` | celui d'avant (la partie qui a planté, quand vous avez relancé pour faire le rapport)                                                        |
-| `red4ext.log`         | les 200 dernières lignes du dernier `red4ext/logs/red4ext-*.log`                                                                             |
-| `redscript.log`       | les 200 dernières lignes de `r6/logs/redscript_rCURRENT.log`                                                                                 |
-| `tandem.ini`          | vos réglages, sans `relay_token` ni `join`                                                                                                   |
-| `last-session.txt`    | la dernière session en quelques lignes : rôle, durée, nombre de joueurs, pourquoi elle s'est terminée, ping, resynchronisations              |
+| `tandem.log`          | le dernier `red4ext/logs/tandem-*.log` (ses 2 derniers Mo)                                                                                                           |
+| `tandem.previous.log` | celui d'avant (la partie qui a planté, quand vous avez relancé pour faire le rapport)                                                                                |
+| `red4ext.log`         | les 200 dernières lignes du dernier `red4ext/logs/red4ext-*.log`                                                                                                     |
+| `redscript.log`       | les 200 dernières lignes de `r6/logs/redscript_rCURRENT.log`                                                                                                         |
+| `tandem.ini`          | vos réglages, sans `relay_token` ni `join`                                                                                                                           |
+| `last-session.txt`    | la dernière session en quelques lignes : rôle, durée, nombre de joueurs, pourquoi elle s'est terminée, ping, resynchronisations                                      |
 
 Avant d'y entrer, chaque fichier est nettoyé : le dossier du jeu devient
 `<game>`, le nom d'utilisateur dans un chemin devient `<user>`, et les

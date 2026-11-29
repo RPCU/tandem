@@ -15,13 +15,6 @@
 
 namespace tandem::plugin {
 struct TandemCoopRules : Red::IScriptable {
-  // A page's name (coopmenu::PageName), and the page of a name.
-  static Red::CString PageName(std::int32_t page) {
-    return Red::CString(coopmenu::PageName(static_cast<coopmenu::Page>(page)).data());
-  }
-  static std::int32_t PageOf(Red::CString name) {
-    return static_cast<std::int32_t>(coopmenu::PageOf(name.c_str()));
-  }
   // Where Back leads (coopmenu::Up).
   static std::int32_t Up(std::int32_t page) {
     return static_cast<std::int32_t>(coopmenu::Up(static_cast<coopmenu::Page>(page)));
@@ -57,8 +50,6 @@ struct TandemCoopRules : Red::IScriptable {
 } // namespace tandem::plugin
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemCoopRules, "TandemCoopRules", {
-  RTTI_METHOD(PageName);
-  RTTI_METHOD(PageOf);
   RTTI_METHOD(Up);
   RTTI_METHOD(Entries);
   RTTI_METHOD(StatusLine);

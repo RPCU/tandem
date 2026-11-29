@@ -5,10 +5,6 @@
 // TandemCoopAction's.
 
 public native class TandemCoopRules extends IScriptable {
-  // A page's name ("root", "coop", "host", "join", "save", "settings"), and
-  // the page of a name (any other: the root).
-  public static native func PageName(page: Int32) -> String
-  public static native func PageOf(name: String) -> Int32
   // Where Back (and Esc) leads.
   public static native func Up(page: Int32) -> Int32
   // The page's fixed entries in order (after the Join list's hosts and the

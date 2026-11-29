@@ -145,16 +145,16 @@ next session).
 
 The main menu's Co-op page:
 
-| Entry                       | What                                                                     |
-| --------------------------- | ------------------------------------------------------------------------ |
-| **Continue co-op campaign** | the newest save of a world you hosted in co-op, hosted as it loads       |
+| Entry                       | What                                                                          |
+| --------------------------- | ----------------------------------------------------------------------------- |
+| **Continue co-op campaign** | the newest save of a world you hosted in co-op, hosted as it loads            |
 | **Start a new co-op game**  | the game's own New Game (lifepath, character creation), hosted from the start |
-| **Host a saved game**       | the game's own Continue or Load game, hosted                             |
-| **Join a game**             | the hosts you joined before, or **Enter a join code**                    |
-| **Join by address**         | a host on your network or VPN, without the relay                         |
-| **Play solo**               | drops a choice made above                                                |
-| **Write a bug report**      | [Reporting a bug](#reporting-a-bug)                                      |
-| **Co-op settings**          | [Settings](#settings)                                                    |
+| **Host a saved game**       | the game's own Continue or Load game, hosted                                  |
+| **Join a game**             | the hosts you joined before, or **Enter a join code**                         |
+| **Join by address**         | a host on your network or VPN, without the relay                              |
+| **Play solo**               | drops a choice made above                                                     |
+| **Write a bug report**      | [Reporting a bug](#reporting-a-bug)                                           |
+| **Co-op settings**          | [Settings](#settings)                                                         |
 
 The pause menu's Co-op page has **Host this game**, **Join a game** and
 **Join by address** out of a session; in one, **Invite** and **New join
@@ -317,11 +317,11 @@ The host decides, for everyone in their session (Co-op settings, on the
 host's game; a guest's page shows the host's in one line, "Host's rules:
 friendly fire off, enemy scaling on, level gap 8"):
 
-| Rule              | Default | What                                                                                                                   |
-| ----------------- | ------- | ---------------------------------------------------------------------------------------------------------------------- |
-| **Friendly fire** | off     | the Vs' shots, blades and explosions hurt each other                                                                   |
-| **Enemy scaling** | on      | a hostile NPC is tougher for each extra player near it (health ×1.6 for two players, ×2.2 for three, ×2.8 for four)    |
-| **Level gap**     | 8 max   | enemies follow the players' mean level, never more than this many levels above the lowest player (5, 8, 12 or off)     |
+| Rule              | Default | What                                                                                                                |
+| ----------------- | ------- | ------------------------------------------------------------------------------------------------------------------- |
+| **Friendly fire** | off     | the Vs' shots, blades and explosions hurt each other                                                                |
+| **Enemy scaling** | on      | a hostile NPC is tougher for each extra player near it (health ×1.6 for two players, ×2.2 for three, ×2.8 for four) |
+| **Level gap**     | 8 max   | enemies follow the players' mean level, never more than this many levels above the lowest player (5, 8, 12 or off)  |
 
 The host's game difficulty applies to everyone too. A guest's own rules
 count again when that guest hosts.
@@ -382,7 +382,7 @@ Honest and short; what tandem does about each is on the status panel.
   lacks shows there as a similar vanilla one, and both of you are told;
   mods that add quests need to be the same on every game.
 - **Trade** between players is off until it is tried in game (`trade =
-  on` in `tandem.ini` turns it on).
+on` in `tandem.ini` turns it on).
 - **When your game cannot run part of co-op** the way it should, it says
   so ("Co-op runs without: …") and keeps a line on the status panel; the
   other players are told too. When it is a part co-op cannot do without,
@@ -392,15 +392,15 @@ Honest and short; what tandem does about each is on the status panel.
 
 **Co-op settings** (both menus' Co-op page) is one short page:
 
-| Row                | What                                                                                     |
-| ------------------ | ---------------------------------------------------------------------------------------- |
-| **Name**           | your co-op name                                                                          |
-| **Friendly fire**, **Enemy scaling**, **Level gap** | [the host's rules](#the-hosts-rules): yours when you host (a guest in a session has no row for them) |
-| **Co-op campaign** | open to friends, invite only, closed ([Hosting](#hosting)); the host's own               |
-| **Notices**        | all; important (no news: rides, calls, pauses…); minimal (only what asks for an answer or went wrong) |
-| **Markers**        | the other players' markers on the HUD, minimap and map                                   |
-| **Names**          | the name over the other players: near (to 12 m), always, off                             |
-| **Party list**     | the list under your health bar                                                           |
+| Row                                                 | What                                                                                                  |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| **Name**                                            | your co-op name                                                                                       |
+| **Friendly fire**, **Enemy scaling**, **Level gap** | [the host's rules](#the-hosts-rules): yours when you host (a guest in a session has no row for them)  |
+| **Co-op campaign**                                  | open to friends, invite only, closed ([Hosting](#hosting)); the host's own                            |
+| **Notices**                                         | all; important (no news: rides, calls, pauses…); minimal (only what asks for an answer or went wrong) |
+| **Markers**                                         | the other players' markers on the HUD, minimap and map                                                |
+| **Names**                                           | the name over the other players: near (to 12 m), always, off                                          |
+| **Party list**                                      | the list under your health bar                                                                        |
 
 Each change is saved at once. Everything else is in
 `red4ext/plugins/tandem/tandem.ini`, read when the game starts, with a
