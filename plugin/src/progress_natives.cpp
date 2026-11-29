@@ -25,6 +25,7 @@
 #include <cmath>
 #include <mutex>
 #include <optional>
+#include <string_view>
 #include <vector>
 
 namespace tandem::plugin {
@@ -367,6 +368,38 @@ struct TandemProgress : Red::IScriptable {
   RTTI_IMPL_TYPEINFO(TandemProgress);
   RTTI_IMPL_ALLOCATOR();
 };
+// Our saves now (tandem/progress.hpp, tests/saving_test.cpp; System.reds):
+// `TandemSaveRules`. Pure: they only convert and call core, any thread may
+// call them (the game's save locks ask IsSavingLocked).
+struct TandemSaveRules : Red::IScriptable {
+  static bool SavingLocked(bool pilot, bool leftDown, bool down, bool inGame, std::uint32_t you,
+                           bool host, bool cleaning, bool followsHost) {
+    return progress::SavingLocked(pilot, leftDown, down, inGame, you, host, cleaning, followsHost);
+  }
+  // What a session left in our game (kLeft*).
+  static std::int32_t LeftOverBits(std::int32_t story, bool followsHost, std::int32_t puppets,
+                                   std::int32_t leaving, std::int32_t npcs, std::int32_t levels,
+                                   std::int32_t scaling, bool borrowed, bool quiet, bool leftDown,
+                                   bool down) {
+    return static_cast<std::int32_t>(progress::LeftOver(static_cast<std::uint32_t>(story),
+                                                        followsHost, puppets, leaving, npcs, levels,
+                                                        scaling, borrowed, quiet, leftDown, down));
+  }
+  // Why our V cannot be saved (progress::Blocker: 0 it can, 1 dirty, 2
+  // down, 3 other, 4 combat, 5 a scene); `locks`: the game's save locks'
+  // gameSaveLockReason names.
+  static std::int32_t SaveBlockerOf(bool dirty, bool leftDown, bool down, bool pilot,
+                                    Red::DynArray<Red::CString> locks) {
+    std::vector<std::string_view> names;
+    names.reserve(locks.size());
+    for (const auto &lock : locks)
+      names.emplace_back(lock.c_str());
+    return static_cast<std::int32_t>(progress::SaveBlocker(dirty, leftDown, down, pilot, names));
+  }
+
+  RTTI_IMPL_TYPEINFO(TandemSaveRules);
+  RTTI_IMPL_ALLOCATOR();
+};
 } // namespace tandem::plugin
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemCarPaint, "TandemCarPaint", {
@@ -422,4 +455,10 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemProgress, "TandemProgress", {
   RTTI_METHOD(KeepRejoin);
   RTTI_METHOD(Rejoin);
   RTTI_METHOD(LeftNames);
+});
+
+RTTI_DEFINE_CLASS(tandem::plugin::TandemSaveRules, "TandemSaveRules", {
+  RTTI_METHOD(SavingLocked);
+  RTTI_METHOD(LeftOverBits);
+  RTTI_METHOD(SaveBlockerOf);
 });

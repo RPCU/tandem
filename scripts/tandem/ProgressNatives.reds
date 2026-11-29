@@ -111,3 +111,15 @@ public native class TandemProgress extends IScriptable {
   public static native func Rejoin() -> Bool
   public static native func LeftNames(left: Int32) -> String
 }
+
+// Our saves now (tandem/progress.hpp, its doctests in tests/saving_test.cpp;
+// plugin/src/progress_natives.cpp). Pure: any thread.
+public native class TandemSaveRules extends IScriptable {
+  public static native func SavingLocked(pilot: Bool, leftDown: Bool, down: Bool, inGame: Bool, you: Uint32, host: Bool, cleaning: Bool, followsHost: Bool) -> Bool
+  // What a session left in our game (progress.hpp kLeft*).
+  public static native func LeftOverBits(story: Int32, followsHost: Bool, puppets: Int32, leaving: Int32, npcs: Int32, levels: Int32, scaling: Int32, borrowed: Bool, quiet: Bool, leftDown: Bool, down: Bool) -> Int32
+  // Why our V cannot be saved: 0 it can, 1 our world did not come back, 2
+  // our V down, 3 another lock, 4 combat, 5 a scene; `locks`: the game's
+  // save locks' gameSaveLockReason names.
+  public static native func SaveBlockerOf(dirty: Bool, leftDown: Bool, down: Bool, pilot: Bool, locks: array<String>) -> Int32
+}

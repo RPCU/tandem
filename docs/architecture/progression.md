@@ -367,7 +367,8 @@ Two more ways out want that save whatever `leave` says, and never load it
   the game's locks is cut to 15 s (`kLeaveSaveSoonBy`): not saved, the game
   does not exit and says so (`Exit-NotSaved`: out of the session, save, or
   exit again, which is then the game's own). When no save can be made at
-  the press (`TandemSystem.SaveBlocker`: combat; a scene, quest or tier
+  the press (`TandemSystem.SaveBlocker`, its rule `progress::SaveBlocker`
+  beside `SavingLocked` and `LeftOver`, `tests/saving_test.cpp`: combat; a scene, quest or tier
   lock; our V down; co-op state that stayed; any game lock but `Script`,
   the reason assumed for ours and other scripts', unverified), a popup
   says why in words (`Exit-CannotSave`, `Exit-Why-*`) and asks: Yes exits
