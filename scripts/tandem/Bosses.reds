@@ -191,6 +191,7 @@ public class TandemBosses {
     for body in this.m_bodies {
       if !ArrayContains(kept, body) {
         TandemNative.Log(s"bosses: \(body.own ? "our boss" : "proxy") \(body.npc) \(TDBID.ToStringDEBUG(body.record)) gone\(body.dead ? " (died)" : "")");
+        this.EndBar(body, this.Entity(body), body.dead ? "died" : "gone");
         if !body.own {
           TandemFight.ForgetBoss(body.npc);
         }
@@ -207,6 +208,7 @@ public class TandemBosses {
         if IsDefined(entity) && entity.IsDead() {
           body.dead = true;
           TandemNative.Log(s"bosses: \(own ? "our boss" : "proxy") \(npc) \(TDBID.ToStringDEBUG(body.record)) died here");
+          this.EndBar(body, entity, "died");
         }
       }
       ArrayPush(kept, body);
@@ -479,7 +481,9 @@ public class TandemBosses {
     let distances: array<Float>;
     for body in this.m_bodies {
       let npc = this.Entity(body);
-      if IsDefined(npc) && !body.dead {
+      if !IsDefined(npc) || body.dead || npc.IsDead() {
+        this.EndBar(body, npc, IsDefined(npc) ? "died" : "gone");
+      } else {
         let fighting = this.Fighting(body, npc);
         let distance = Vector4.Distance(npc.GetWorldPosition(), player.GetWorldPosition());
         this.Bar(body, npc, player, fighting, distance);
@@ -517,16 +521,31 @@ public class TandemBosses {
   // queued for a boss fighting any V near ours and hostile to ours.
   private func Bar(body: ref<TandemBossBody>, npc: ref<NPCPuppet>, player: ref<PlayerPuppet>, fighting: Bool, distance: Float) -> Void {
     let hostile = Equals(GameObject.GetAttitudeBetween(npc, player), EAIAttitude.AIA_Hostile);
-    let wanted = TandemBossRules.BarWanted(fighting, distance, hostile, StatusEffectSystem.ObjectHasStatusEffect(npc, t"Chimera.HideBossHealthBar"));
-    if Equals(wanted, body.barSaid) {
+    let hidden = StatusEffectSystem.ObjectHasStatusEffect(npc, t"Chimera.HideBossHealthBar");
+    this.Notify(body, npc, player, TandemBossRules.BarFor(body.barSaid, true, fighting, distance, hostile, hidden), "out of the fight");
+  }
+
+  // A boss dead or gone from our lists: the bar we asked for it ends, as
+  // vanilla ends it on a boss's death (NPCPuppet.OnIncapacitated, OnDetach:
+  // the notifier with combatEnded on the local player), on every game.
+  private func EndBar(body: ref<TandemBossBody>, npc: ref<NPCPuppet>, why: String) -> Void {
+    let player = GetPlayer(this.m_game);
+    if IsDefined(player) {
+      this.Notify(body, npc, player, TandemBossRules.BarFor(body.barSaid, false, false, 0.0, false, false), why);
+    }
+  }
+
+  // BarFor's answer (1 ask, 2 end) queued on our V, as vanilla queues it.
+  private func Notify(body: ref<TandemBossBody>, npc: ref<NPCPuppet>, player: ref<PlayerPuppet>, word: Int32, why: String) -> Void {
+    if word == 0 {
       return;
     }
-    body.barSaid = wanted;
+    body.barSaid = word == 1;
     let notice = new BossCombatNotifier();
     notice.bossEntity = npc;
-    notice.combatEnded = !wanted;
+    notice.combatEnded = word == 2;
     player.QueueEvent(notice);
-    TandemNative.Log(s"bosses: boss bar for \(body.own ? "our boss" : "proxy") \(body.npc) \(TDBID.ToStringDEBUG(body.record)) \(wanted ? "asked on our HUD" : "let go (out of the fight)")");
+    TandemNative.Log(s"bosses: boss bar for \(body.own ? "our boss" : "proxy") \(body.npc) \(TDBID.ToStringDEBUG(body.record)) \(word == 1 ? "asked on our HUD" : "let go (" + why + ")")");
   }
 
   // Owner: whom it is after now, half a second of it.

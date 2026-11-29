@@ -17,6 +17,9 @@ public native class TandemBossRules extends IScriptable {
   public static native func SpotFor(said: Int32, here: Float, dead: Bool) -> Int32
   // The game's boss bar on our HUD for it.
   public static native func BarWanted(fighting: Bool, distance: Float, hostile: Bool, hidden: Bool) -> Bool
+  // What we queue on our V for its bar: 0 nothing, 1 ask it, 2 end it
+  // (dead or gone: as vanilla on a boss's death).
+  public static native func BarFor(said: Bool, alive: Bool, fighting: Bool, distance: Float, hostile: Bool, hidden: Bool) -> Int32
   // Our V was hurt (health percents; last < 0: none yet).
   public static native func Hurt(last: Float, now: Float) -> Bool
   // The fighting boss nearest our V: its index, -1 none.

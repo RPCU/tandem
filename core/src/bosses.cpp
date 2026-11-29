@@ -80,6 +80,13 @@ bool BarWanted(bool fighting, float distance, bool hostile, bool hidden) {
   return fighting && distance <= kBarRange && hostile && !hidden;
 }
 
+Bar BarFor(bool said, bool alive, bool fighting, float distance, bool hostile, bool hidden) {
+  const bool wanted = alive && BarWanted(fighting, distance, hostile, hidden);
+  if (wanted == said)
+    return Bar::Keep;
+  return wanted ? Bar::Ask : Bar::End;
+}
+
 bool Hurt(float last, float now) { return last >= 0.0f && now < last - 0.5f; }
 
 std::int32_t NearestFighting(const std::vector<bool> &fighting, std::span<const float> distances) {

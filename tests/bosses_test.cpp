@@ -115,6 +115,22 @@ TEST_CASE("bosses: the boss bar on our HUD for a boss fighting near our V, hosti
   CHECK_FALSE(bosses::BarWanted(true, 30.0f, true, true)); // Chimera.HideBossHealthBar
 }
 
+TEST_CASE("bosses: a boss's bar ends on its death or once it is gone, as vanilla's") {
+  using bosses::Bar;
+  // Alive: BarWanted, said once.
+  CHECK(bosses::BarFor(false, true, true, 30.0f, true, false) == Bar::Ask);
+  CHECK(bosses::BarFor(true, true, true, 30.0f, true, false) == Bar::Keep);
+  CHECK(bosses::BarFor(true, true, false, 30.0f, true, false) == Bar::End); // out of the fight
+  CHECK(bosses::BarFor(true, true, true, 30.0f, true, true) == Bar::End);   // hidden
+  CHECK(bosses::BarFor(false, true, false, 30.0f, true, false) == Bar::Keep);
+  // Dead or gone: the bar we asked ends, even mid-fight in its last state.
+  CHECK(bosses::BarFor(true, false, true, 30.0f, true, false) == Bar::End);
+  CHECK(bosses::BarFor(true, false, false, 0.0f, false, false) == Bar::End);
+  // One we never asked (or already ended) is left alone: nothing to end.
+  CHECK(bosses::BarFor(false, false, true, 30.0f, true, false) == Bar::Keep);
+  CHECK(bosses::BarFor(false, false, false, 0.0f, false, false) == Bar::Keep);
+}
+
 TEST_CASE("bosses: our V hurt near the nearest boss in a fight") {
   CHECK_FALSE(bosses::Hurt(-1.0f, 50.0f));
   CHECK_FALSE(bosses::Hurt(80.0f, 79.6f));

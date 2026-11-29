@@ -1075,6 +1075,10 @@ boss_fight() {
   expect_partner 'bosses: proxy [0-9]+ [^ ]+ died here' 15
   pquery state boss state
   expect_value "$state" = dead
+  # Each game ends the bar it asked, as vanilla ends it on a boss's death
+  # (bosses::BarFor: the notifier with combatEnded on its own V).
+  expect 'bosses: boss bar for our boss [0-9]+ [^ ]+ let go \(died\)' 5
+  expect_partner 'bosses: boss bar for proxy [0-9]+ [^ ]+ let go \(died\)' 5
   pause 3
   query bar boss bar
   expect_value "$bar" = hidden
