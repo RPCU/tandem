@@ -52,6 +52,23 @@ public class TandemVmTestLanguage {
     TandemVmEqualStr(new VmBase().Name(), "base", "the base's own");
   }
 
+  // A declared local starts at what scc gives it, a struct's field at its
+  // type's default. scc gives a declared TweakDBID the bundle's TweakDBID
+  // constant #0, a perk's record: AGENTS.md's rule (`TDBID.None()` where it
+  // is declared) is why.
+  public static func TestDefaults() -> Void {
+    let s: String;
+    let n: CName;
+    let id: TweakDBID; // as scc compiles it, on purpose
+    let none = TDBID.None();
+    let host: TandemPlayer;
+    TandemVmEqualStr(s, "", "a String: empty");
+    TandemVmAssert(Equals(n, n"None"), "a CName: None");
+    TandemVmEqualStr(TDBID.ToStringDEBUG(id), "NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain", "a TweakDBID declared bare: the bundle's #0");
+    TandemVmAssert(!TDBID.IsValid(none), "TDBID.None(): none");
+    TandemVmEqualInt(StrLen(host.name), 0, "a struct's String field: empty");
+  }
+
   // Value types and their natives (redscript-vm values.rs).
   public static func TestValueTypes() -> Void {
     let a = new Vector4(3.0, 4.0, 0.0, 1.0);

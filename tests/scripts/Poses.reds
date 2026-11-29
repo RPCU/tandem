@@ -1,0 +1,193 @@
+// scripts/tandem/Poses.reds outside the game: what each tick passes
+// TandemPoses.PoseUpdate (the rule, core/include/tandem/poses.hpp) and does
+// with its bits (show & 3: 1 plays its workspot, 2 hidden, 3 idles; 4 a
+// first-person pose, 8 watched, 16 not playable, 32 unread). The rule holds
+// its answers over time (core's Rules::Update): here it answers what the
+// test sets ("bits:PLAYER"), and records what it was asked.
+
+public abstract class VmStubsPoses {
+  public static func TandemPoses_PoseUpdate(player: Uint32, workspot: Bool, spot: Int32, tier: Int32, scene: Int32, shared: Bool, spectate: Bool, rigKnown: Bool) -> Int32 {
+    TandemVmSetStr("pose", s"\(player) \(workspot) \(spot) \(tier) \(scene) \(shared) \(spectate) \(rigKnown)");
+    return TandemVmGetInt(s"bits:\(player)");
+  }
+
+  // The workspot's anim sets against the rig (the plugin reads the resource).
+  public static func TandemPoses_WorkspotPose(resource: ref<CResource>, bodyRig: Uint64) -> Int32 {
+    return TandemVmGetInt("spot");
+  }
+
+  public static func TandemPoses_PoseName(authored: Int32) -> String {
+    return s"authored \(authored)";
+  }
+
+  public static func TandemPoses_PoseForget(player: Uint32) -> Void {
+    TandemVmSetStr("forgot", s"\(player)");
+  }
+
+  public static func TandemStory_PausePose(player: Uint32, paused: Bool) -> Void {
+    TandemVmSetInt("pauses", TandemVmGetInt("pauses") + 1);
+    TandemVmSetStr("pause", s"\(player) \(paused)");
+  }
+
+  public static func TandemStory_SpectateOn() -> Bool {
+    return TandemVmGetInt("spectate") != 0;
+  }
+
+  public static func TandemStory_SpectateShared() -> Bool {
+    return TandemVmGetInt("shared") != 0;
+  }
+
+  public static func TandemStory_PathOf(hash: Uint64) -> ResRef {
+    let path: ResRef;
+    return path;
+  }
+
+  public static func TandemActivity_Others() -> array<TandemBusyState> {
+    return VmPoses.Get().states;
+  }
+}
+
+public class VmPoses {
+  public let states: array<TandemBusyState>;
+
+  public static func Get() -> ref<VmPoses> {
+    let poses = TandemVmGet("poses") as VmPoses;
+    if !IsDefined(poses) {
+      poses = new VmPoses();
+      TandemVmSet("poses", poses);
+    }
+    return poses;
+  }
+
+  // Another player in a workspot (an Activity of kind 1).
+  public static func InWorkspot(player: Uint32, workspot: Uint64) -> Void {
+    let state: TandemBusyState;
+    state.player = player;
+    state.kind = 1;
+    state.workspot = workspot;
+    ArrayClear(VmPoses.Get().states);
+    ArrayPush(VmPoses.Get().states, state);
+  }
+
+  // Our game with player 1 (us) and player 2's puppet; the depot loads at once.
+  public static func Scene(out system: ref<VmTandemSystem>, out story: ref<VmStory>) -> ref<TandemFppPoses> {
+    VmScene.Reset();
+    system = VmTandemSystem.Register();
+    system.Puppet(2u, VmScene.Npc(7002ul, t"Character.Puppet", new Vector4(0.0, 5.0, 0.0, 1.0)));
+    story = new VmStory();
+    story.vmYou = 1u;
+    story.vmHost = 1u;
+    TandemVmSet("system:TandemStorySystem", story);
+    TandemVmSet("GetResourceDepot", new VmDepot());
+    let poses = new TandemFppPoses();
+    poses.Start(GetGameInstance(), system);
+    return poses;
+  }
+}
+
+public class VmDepot extends ResourceDepot {
+  public func LoadResource(path: ResRef) -> ref<ResourceToken> {
+    TandemVmSetInt("loads", TandemVmGetInt("loads") + 1);
+    let token = new VmToken();
+    token.vmFailed = TandemVmGetInt("failLoads") != 0;
+    return token;
+  }
+}
+
+public class VmToken extends ResourceToken {
+  public let vmFailed: Bool;
+
+  public func IsFinished() -> Bool {
+    return true;
+  }
+
+  public func IsLoaded() -> Bool {
+    return !this.vmFailed;
+  }
+
+  public func IsFailed() -> Bool {
+    return this.vmFailed;
+  }
+
+  public func GetResource() -> ref<CResource> {
+    return null;
+  }
+}
+
+public class TandemVmTestPoses {
+  // A puppet in a workspot: the workspot is read once (WorkspotPose), the
+  // rule asked with it; it plays, then hidden (shown again after), as the
+  // rule's bits say, each change logged.
+  public static func TestWorkspotPlaysThenHides() -> Void {
+    let system: ref<VmTandemSystem>;
+    let story: ref<VmStory>;
+    let poses = VmPoses.Scene(system, story);
+    VmPoses.InWorkspot(2u, 777ul);
+    TandemVmSetInt("spot", 1);
+    TandemVmSetInt("bits:2", 1);
+    poses.Tick(1.0, 1u);
+    TandemVmEqualInt(TandemVmGetInt("loads"), 1, "the workspot's resource loaded");
+    TandemVmEqualStr(TandemVmGetStr("pose"), "2 true 1 0 0 false false false", "asked: in a workspot, authored for the rig (1), no tier, no scene, rig not known");
+    TandemVmEqualStr(TandemVmGetStr("log"), "poses: player 2: plays its workspot (workspot 777)", "said");
+    TandemVmAssert(poses.Plays(2u, 777ul), "Activities.reds may play it");
+    TandemVmAssert(!poses.Plays(2u, 778ul), "not another workspot");
+
+    poses.Tick(1.1, 1u);
+    TandemVmEqualInt(TandemVmGetInt("loads"), 1, "within 0.25 s: no tick");
+    poses.Tick(1.3, 1u);
+    TandemVmEqualInt(TandemVmGetInt("loads"), 1, "read once");
+
+    TandemVmSetInt("bits:2", 2);
+    poses.Tick(1.6, 1u);
+    TandemVmEqualStr(system.vmVisibility.vmLog[0], "+2 pose", "hidden, for its pose");
+    TandemVmAssert(!poses.Plays(2u, 777ul), "hidden: not played");
+    TandemVmSetInt("bits:2", 0);
+    poses.Tick(1.9, 1u);
+    TandemVmEqualStr(system.vmVisibility.vmLog[1], "-2 pose", "shown again");
+    TandemVmEqualInt(ArraySize(system.vmVisibility.vmLog), 2, "once each");
+  }
+
+  // Idle (3): its pose stream paused while it idles; unread data (32) is a
+  // fallback, once for that workspot.
+  public static func TestIdleAndUnread() -> Void {
+    let system: ref<VmTandemSystem>;
+    let story: ref<VmStory>;
+    let poses = VmPoses.Scene(system, story);
+    VmPoses.InWorkspot(2u, 778ul);
+    TandemVmSetInt("bits:2", 3);
+    poses.Tick(1.0, 1u);
+    TandemVmEqualStr(TandemVmGetStr("pause"), "2 true", "its pose stream paused");
+    poses.Tick(1.3, 1u);
+    TandemVmEqualInt(TandemVmGetInt("pauses"), 1, "once");
+    TandemVmSetInt("bits:2", 2 | 32);
+    poses.Tick(1.6, 1u);
+    TandemVmEqualStr(TandemVmGetStr("pause"), "2 false", "no longer idle: resumed");
+    TandemVmEqualStr(TandemVmGetStr("fallback"), "pose data unread: player 2: workspot 778 or its puppet's rig not read: hidden", "registered");
+    poses.Tick(1.9, 1u);
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "once for that workspot");
+  }
+
+  // The host's puppet in a first-person pose (4): a guest that shares the
+  // moment watches it (HostFirstPerson); a workspot that would not load is
+  // passed as such (3).
+  public static func TestHostFirstPerson() -> Void {
+    let system: ref<VmTandemSystem>;
+    let story: ref<VmStory>;
+    let poses = VmPoses.Scene(system, story);
+    story.vmHost = 2u;
+    TandemVmSetInt("shared", 1);
+    TandemVmSetInt("failLoads", 1);
+    VmPoses.InWorkspot(2u, 779ul);
+    TandemVmSetInt("bits:2", 2 | 4 | 8);
+    poses.Tick(1.0, 1u);
+    TandemVmEqualStr(TandemVmGetStr("pose"), "2 true 3 0 0 true false false", "the host's: shared; its workspot did not load (3)");
+    TandemVmAssert(poses.HostFirstPerson(), "the host's V in a first-person pose");
+    TandemVmEqualStr(TandemVmGetStr("log"), "poses: player 2: hidden, a first-person pose, watched through its eyes (workspot 779)", "said");
+    VmPoses.InWorkspot(3u, 0ul);
+    ArrayClear(system.vmPlayers);
+    ArrayClear(system.vmPuppets);
+    poses.Tick(1.3, 1u);
+    TandemVmAssert(!poses.HostFirstPerson(), "gone: not");
+    TandemVmEqualStr(TandemVmGetStr("forgot"), "2", "its rule forgotten");
+  }
+}

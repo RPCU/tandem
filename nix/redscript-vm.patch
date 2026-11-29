@@ -3443,7 +3443,7 @@ index de290ec..9b83ec6 100644
      fn copy(&self, idx: usize, mc: &Mutation<'gc>) {
          let mut stack = self.stack.borrow_mut(mc);
 diff --git a/vm/src/metadata.rs b/vm/src/metadata.rs
-index d5a6709..b339b94 100644
+index d5a6709..f18b2b8 100644
 --- a/vm/src/metadata.rs
 +++ b/vm/src/metadata.rs
 @@ -17,6 +17,8 @@ pub struct Metadata<'pool> {
@@ -3678,9 +3678,19 @@ index d5a6709..b339b94 100644
  impl FunctionMetadata {
      fn get_offsets(&mut self, function: &Function) -> Rc<[u16]> {
          match &self.offsets {
-@@ -255,11 +395,11 @@ impl TypeId {
-             TypeId::TweakDbId => Value::InternStr(StringType::TweakDbId, VMIndex::ZERO),
-             TypeId::ResRef => Value::InternStr(StringType::Resource, VMIndex::ZERO),
+@@ -250,16 +390,17 @@ impl TypeId {
+             TypeId::F64 => Value::F64(0.),
+             TypeId::F32 => Value::F32(0.),
+             TypeId::Bool => Value::Bool(false),
+-            TypeId::String => Value::InternStr(StringType::String, VMIndex::ZERO),
+-            TypeId::CName => Value::InternStr(StringType::Name, VMIndex::ZERO),
+-            TypeId::TweakDbId => Value::InternStr(StringType::TweakDbId, VMIndex::ZERO),
+-            TypeId::ResRef => Value::InternStr(StringType::Resource, VMIndex::ZERO),
++            // (Not the pools' entry 0: that is some other text.)
++            TypeId::String => Value::Str(Gc::new(mc, "".into())),
++            TypeId::CName => Value::DynStr(StringType::Name, Gc::new(mc, "None".into())),
++            TypeId::TweakDbId => Value::DynStr(StringType::TweakDbId, Gc::new(mc, "".into())),
++            TypeId::ResRef => Value::DynStr(StringType::Resource, Gc::new(mc, "".into())),
              TypeId::Variant => Value::Obj(Obj::Null),
 -            TypeId::NodeRef => todo!(),
 -            TypeId::CRUID => todo!(),
@@ -3693,7 +3703,7 @@ index d5a6709..b339b94 100644
              TypeId::Enum(_) => Value::EnumVal(0),
              TypeId::Struct(class_idx) => {
                  let class = meta.pool().class(*class_idx).expect("should resolve classes");
-@@ -272,7 +412,10 @@ impl TypeId {
+@@ -272,7 +413,10 @@ impl TypeId {
                  Value::BoxedStruct(Gc::new(mc, RefLock::new(fields.zip(values).collect())))
              }
              TypeId::Array(_) => Value::Array(Gc::new(mc, RefLock::default())),
@@ -4832,10 +4842,10 @@ index 0000000..d2e3047
 +}
 diff --git a/vm/src/world.rs b/vm/src/world.rs
 new file mode 100644
-index 0000000..feeecb6
+index 0000000..3bf72af
 --- /dev/null
 +++ b/vm/src/world.rs
-@@ -0,0 +1,354 @@
+@@ -0,0 +1,358 @@
 +// A small fake world for tests: entities by EntityID (what FindEntityByID
 +// finds), objects by name (the player, systems, TweakDB records), and the
 +// game's natives that read them. The scene is built from script (the tests'
@@ -5012,6 +5022,10 @@ index 0000000..feeecb6
 +            _ => false,
 +        });
 +        Some(Value::Bool(placed))
++    }));
++    // Its components: none unless the scene gave some ("components").
++    meta.register_raw_native("Entity.GetComponents", raw(|mc, st, _| {
++        Some(receiver_native(st, "components").map_or_else(|| Value::Array(Gc::new(mc, RefLock::new(vec![]))), |v| v.deep_copy(mc)))
 +    }));
 +    // Events queued on an entity are kept for the test to read (TandemVmQueued).
 +    meta.register_raw_native("Entity.QueueEvent", raw(|mc, st, _| {
