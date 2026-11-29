@@ -1,5 +1,6 @@
 # A partner drives its summoned car, gets out and summons another: the old copy stands while our V sees it, then goes once out of sight, as the garage takes its own; the new car's copy is the only one of its record
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-11-29 (sweep)
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode drive --body female \
   --drive-radius 80 --summon 5 --summon-board 5 --drive-seconds 10 --summon-other 5
