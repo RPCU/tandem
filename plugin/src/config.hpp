@@ -112,6 +112,10 @@
 //                        ; player's region covers ours: density (thinned by how much
 //                        ; is covered), area (a crowd null area over that region:
 //                        ; untested), off (only off deep inside it) (ini only)
+//   own_crowd = keep     ; our own crowd where another game runs the street: keep
+//                        ; (as the engine runs it, said as `own crowd kept`: the
+//                        ; default while its crash is fixed, vehicles.md §13.192),
+//                        ; suppress (off, held back and taken out) (ini only)
 //   overlap_despawn = remove ; our own vehicles where another game runs the street
 //                        ; (inside a higher-ranked player's region, or riding in
 //                        ; its area): remove (gone from our world), ask (the
@@ -289,6 +293,11 @@ struct Config {
   // only deep inside). And whether our own crowd cars left inside a cover
   // are asked to despawn (a probe, untested).
   std::string overlap{"density"};
+  // Whether our game holds its own crowd back at all there: "suppress" (the
+  // overlap above, overlapDespawn), or "keep" (the default for now: the guest
+  // crashed in the crowd's walk right after its crowd went off, twice in four
+  // runs on 2026-11-29, vehicles.md §13.192; the test roles suppress).
+  std::string ownCrowd{"keep"};
   // Our own vehicles in another game's area (traffic.md, "One street"):
   // "remove" (gone from our world at once), "ask" (the game's own despawn,
   // which waits until nobody looks), "off" (left as they are).

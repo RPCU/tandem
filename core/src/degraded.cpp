@@ -162,6 +162,9 @@ constexpr Info kCatalogue[] = {
      "a conversation listened in waits on its speaker's choice: its subtitles only, not the hub"},
     {"listen face", Degraded, Fallback,
      "an NPC of a conversation listened in: its body follows, its face stays its own"},
+    {"own crowd kept", Degraded, State,
+     "where another game runs the street, our own passers-by and traffic stay as the engine runs "
+     "them: some are seen twice"},
 };
 
 std::size_t OrderOf(std::string_view id) {

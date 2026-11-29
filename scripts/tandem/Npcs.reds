@@ -166,6 +166,13 @@ public class TandemNpcs {
   // game populates the streets we both see, so our crowd is turned off and
   // what still spawns there is hidden. Alone in our region, our crowd is on.
     private let m_quiet: Bool;
+  // ... unless tandem.ini own_crowd = keep (the default for now): our crowd
+  // stays as the engine runs it, said as `own crowd kept` while covered (the
+  // guest crashed in the crowd's walk right after its crowd went off,
+  // vehicles.md §13.192). m_kept: covered meanwhile.
+  private let m_keepRead: Bool;
+  private let m_keep: Bool;
+  private let m_kept: Bool;
   // Since when a linked player that outranks us has been unplaced (0: none
   // is), and whether we now take it to be with us.
   private let m_unplacedSince: Float;
@@ -632,6 +639,10 @@ public class TandemNpcs {
     this.m_levels.End();
     this.m_scaling.End();
     ArrayClear(this.m_hiddenIds);
+    if this.m_kept {
+      this.m_kept = false;
+      TandemDegraded.Over("own crowd kept");
+    }
     if this.m_quiet || this.m_share < 0.95 {
       GameInstance.GetCommunitySystem(this.m_game).ResetDensityModifier();
       this.m_quiet = false;
@@ -648,6 +659,16 @@ public class TandemNpcs {
   // Since our crowd's density last changed (a large number: never).
   public func DensityFor() -> Float {
     return this.m_densityAt > 0.0 && this.m_now >= this.m_densityAt ? this.m_now - this.m_densityAt : 1000.0;
+  }
+
+  // tandem.ini own_crowd = keep (the default for now): our crowd is never held
+  // back (UpdateQuiet, Admitted; Traffic.reds ShareNew).
+  public func KeepsOwnCrowd() -> Bool {
+    if !this.m_keepRead {
+      this.m_keepRead = true;
+      this.m_keep = !Equals(TandemNative.Setting("own_crowd"), "suppress");
+    }
+    return this.m_keep;
   }
 
   // Our own crowd is off (our V deep in a linked player's region): no save
@@ -674,22 +695,35 @@ public class TandemNpcs {
       this.m_overlapRead = true;
       this.m_overlap = TandemNative.Setting("overlap");
     }
+    let keep = this.KeepsOwnCrowd();
+    let covered = this.m_quiet || this.m_kept;
     let here = player.GetWorldPosition();
     let unplaced = false;
-    let by = TandemRegionRules.CoveredBy(here, TandemNpcRules.QuietRange(this.m_quiet), unplaced);
+    let by = TandemRegionRules.CoveredBy(here, TandemNpcRules.QuietRange(covered), unplaced);
     // A player that outranks us and has said nothing of where it is: we
     // wait three seconds, then take it to be with us (a host that sends no
     // state, as before regions; a mock host standing idle). Covered for a
     // second before the crowd goes: at a join the others' places are not all
     // known yet (a guest 1 km away was covered for 0.14 s, its street emptied
     // and filled again: regions-apart). The rule: npcs::QuietStep.
-    let step = TandemNpcRules.QuietStep(unplaced, by != 0u, this.m_quiet, this.m_unplacedSince, this.m_coveredSince, this.m_now);
+    let step = TandemNpcRules.QuietStep(unplaced, by != 0u, covered, this.m_unplacedSince, this.m_coveredSince, this.m_now);
     this.m_unplacedSince = step.unplacedSince;
     this.m_assumeTogether = step.assumeTogether;
     if step.wait {
       return;
     }
     this.m_coveredSince = step.coveredSince;
+    if keep {
+      // Held back: nothing of our crowd is switched off, thinned or hidden.
+      if step.crowd == 1 && !this.m_kept {
+        this.m_kept = true;
+        TandemDegraded.State("own crowd kept", s"inside player \(by)'s region: tandem.ini own_crowd = keep, the default while the crowd's crash is fixed");
+      } else if step.crowd == 2 && this.m_kept {
+        this.m_kept = false;
+        TandemDegraded.Over("own crowd kept");
+      }
+      return;
+    }
     let crowd = GameInstance.GetCommunitySystem(this.m_game);
     if step.crowd == 1 {
       this.m_quiet = true;
@@ -1159,7 +1193,9 @@ public class TandemNpcs {
   // What the verdict does: held back, or announced (what we know of it now
   // it is ours; null otherwise).
   private func Admitted(npc: ref<NPCPuppet>, id: EntityID, admit: Int32) -> ref<TandemNpcKnown> {
-    if admit == 2 || admit == 3 {
+    if admit == 2 && this.KeepsOwnCrowd() {
+      // Covered: not announced, and left as the engine runs it (own_crowd).
+    } else if admit == 2 || admit == 3 {
       // Covered and doing nothing a player would miss; or our copy of a
       // vendor the session says died (Vendors.reds).
       this.SuppressSoon(npc);
