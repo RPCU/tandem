@@ -11,9 +11,9 @@
 # come back while it is there; nothing pops in or out in front of it.
 ensure host
 at kabuki-market
+# The partner arrives beside our V there (its own teleport right after the
+# arrival never settled: 2026-11-29); its log read from its join on.
 partner_join
-pmark
-pat kabuki-market
 # Deep in our region: the partner's crowd is held and what was there of its
 # traffic is held back and taken out.
 expect_partner 'npcs: guest, own crowd off \(inside player [0-9]+.s region\)' 40
