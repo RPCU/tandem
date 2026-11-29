@@ -392,19 +392,9 @@ public class TandemCoop {
 
   // What campaigns.txt knows the host of this target by: an address is its
   // own key ("address:port"); a code, the recent host's that came with it
-  // ("" when none did).
+  // ("" when none did). The rule: hosts::KeyOfTarget.
   public static func KeyOf(target: String) -> String {
-    if !TandemCoop.IsCode(target) {
-      return target;
-    }
-    let wanted = StrReplaceAll(StrUpper(target), "-", "");
-    let recent = TandemNative.RecentHosts();
-    for host in recent {
-      if StrLen(host.code) > 0 && Equals(StrReplaceAll(StrUpper(host.code), "-", ""), wanted) {
-        return host.key;
-      }
-    }
-    return "";
+    return TandemNative.HostKeyOf(target);
   }
 
   // The code's popup for a recent host joined by code: whose code, and its
