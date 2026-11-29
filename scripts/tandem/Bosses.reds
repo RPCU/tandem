@@ -48,6 +48,8 @@ public class TandemBossBody {
   public let sentSpots: array<Int32>;
   public let sentAt: Float;
   public let lastEffects: array<TweakDBID>;
+  // Owner: it wore more than a BossState carries (registered once).
+  public let cut: Bool;
   // Owner: the last other V whose fire took a share of one of its weak
   // spots (WeakSpotHit), and when.
   public let spotBy: Uint32;
@@ -291,6 +293,12 @@ public class TandemBosses {
     if (state & 1) != 0 {
       if changed {
         TandemNative.Log(s"bosses: our boss \(body.npc) now \(ArraySize(mirrored)) effect(s) \(TandemBosses.Names(mirrored)), weak spots \(TandemBosses.Ints(spots))");
+      }
+      // BossState carries 24 effects and 16 weak spots (protocol.hpp
+      // kMaxBossEffects, kMaxBossSpots): the rest would be off its proxies.
+      if (ArraySize(mirrored) > 24 || ArraySize(spots) > 16) && !body.cut {
+        body.cut = true;
+        TandemDegraded.Fallback("boss state", s"npc \(body.npc): \(ArraySize(mirrored)) effects, \(ArraySize(spots)) weak spots, more than a BossState carries (24, 16): its proxies miss the rest");
       }
       body.sentEffects = mirrored;
       body.sentSpots = spots;
