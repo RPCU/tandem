@@ -28,7 +28,7 @@ pquery pbefore remote
 expect_value "$pbefore" '~' '^vehicle .* 0$'
 query before car player "$pid"
 pcmd remote push 10
-pause 4
+pause 4 # settle: the pushed car rolls to a stop (one impulse), its places compared after on both games (no line says it stopped)
 query after car player "$pid"
 pquery pafter remote
 note "the car here: $before -> $after; on the partner's game: $pafter"

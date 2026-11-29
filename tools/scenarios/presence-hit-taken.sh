@@ -15,7 +15,7 @@ expect_peer 'our V took a hit on its left leg: by npc [0-9]+' 20
 expect 'hit taken: player [0-9]+.s puppet reacts by the game.s pipeline \(twitch, direction [0-4], part 5' 15
 # The health's fall is that hit: its voice, no flinch of ours.
 expect 'audio: player [0-9]+ hurt \(voice onPlayerHit\)' 10
-pause 6
+pause 6 # settle: a hit more (one every 4 s) must not make a flinch of ours nor play nothing (the rejects below)
 reject 'reaction: player [0-9]+.s puppet flinches'
 reject 'the game.s pipeline played nothing'
 shot presence-hit-taken

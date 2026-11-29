@@ -4,7 +4,7 @@
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode idle --body male
 expect 'joined \(player [0-9]+' 20
-pause 3
+expect 'controller handed to the engine' 20
 # A menu through a profile (the weapon wheel, the hub menu): its slow motion
 # never starts, as vanilla's multiplayer branch has it.
 mark
@@ -38,7 +38,7 @@ mark
 cmd time menu map 25
 expect 'time: a menu \(WorldMap\) would slow the shared world: unset' 5
 expect 'time: world speed (0\.9[5-9]|1\.0)[0-9]* over the test' 5
-pause 22
+pause 22 # settle: the map held open across two of the host clock's 10 s updates (the time is the test)
 during=$(grep -o 'rate [0-9.]*' "$peer_log" | tail -1 | cut -d' ' -f2)
 awk -v b="$before" -v d="$during" 'BEGIN { exit !(d >= 0.9 * b) }' ||
   fail "the host's clock slowed while its map was open: rate $during, $before before"

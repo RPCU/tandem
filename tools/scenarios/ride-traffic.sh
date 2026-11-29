@@ -16,9 +16,7 @@ expect_value "$ours" '~' '^Vehicle\.v_standard2_archer_hella_player seat_[a-z_]+
 # every frame kept every one of them from spawning: vehicles.md §13.141).
 expect_peer 'street: 4 cars of .* round player' 45
 expect 'street: vehicle [0-9]+ .* spawning at' 15
-pause 6
-cmd street count
-expect 'street count: [0-9]+ \(0 run by us, 5 shown as proxies; 1 parked, 0 wrecks.* 5 proxy body\(ies\) here' 10
+await_report 16 'street count: [0-9]+ \(0 run by us, 5 shown as proxies; 1 parked, 0 wrecks.* 5 proxy body\(ies\) here' street count
 shot ride-traffic
 # A vehicle of our own asked for from the seat spawns as well.
 cmd vehicle probe

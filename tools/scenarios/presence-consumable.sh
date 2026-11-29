@@ -16,9 +16,7 @@ expect 'player [0-9]+: holds [A-Za-z_.]+ / Items.FirstAidWhiffV0' 20
 # left, no pair of weapons. (Once its look has come, the puppet is made
 # again and its items put in its hands anew: asked 0.2 s after that, its
 # hands were still empty, 2026-11-29.)
-pause 3
-query held held puppet
-expect_value "$held" = 'Items.Preset_Lexington_Default Items.FirstAidWhiffV0 single'
+await_value held = 'Items.Preset_Lexington_Default Items.FirstAidWhiffV0 single' 13 held puppet
 expect_peer 'status visuals on our V: BaseStatusEffect.FirstAidWhiffV0' 15
 expect 'status: player [0-9]+ shows BaseStatusEffect.FirstAidWhiffV0 on its puppet' 5
 shot presence-consumable
@@ -28,7 +26,5 @@ expect 'status: player [0-9]+.s puppet shows [1-9][0-9]*:.*BaseStatusEffect.Firs
 expect 'status: player [0-9]+ no longer shows BaseStatusEffect.FirstAidWhiffV0 on its puppet' 15
 # --holster-at: both hands empty again.
 expect_peer 'weapon holstered' 30
-pause 4
-query away held puppet
-expect_value "$away" = 'none none single'
+await_value away = 'none none single' 14 held puppet
 reject 'watchdog: game thread silent'

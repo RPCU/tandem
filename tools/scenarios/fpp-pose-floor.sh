@@ -11,7 +11,7 @@ allow_fallback 'workspot not entered'
 expect 'in the session as player' 30
 expect 'poses: player [0-9]+.s workspot 2989155388837911441: authored for this body' 20
 expect 'poses: player [0-9]+: plays its workspot' 5
-pause 4
+pause 4 # settle: the screenshot shows the puppet lying in its workspot's pose
 # To look at: the host's puppet lies on the floor 3 m ahead, as the host's
 # V does (once the puppet can play workspots).
 shot fpp-pose-floor

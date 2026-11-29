@@ -13,7 +13,7 @@ expect 'story: apart from the host: our gigs are ours, [0-9]+ gig journal entrie
 expect 'journal: apart: [0-9]+ entries put back \([0-9]+ set, [0-9]+ passes\), 0 not as before' 5
 cmd quest report
 expect 'quest freeze on \(apart\)' 5
-pause 10
+pause 10 # settle: apart a while: nothing of ours must change in it (0 new while apart, below)
 cmd quest grouped
 expect 'quest: grouped with the host: our gigs wait' 5
 expect 'story: grouped with the host, [0-9]+ gig journal entries changed hands' 5

@@ -4,12 +4,10 @@
 ensure host
 cmd npc spawn 3
 expect 'npc spawn: 3 gangers' 10
-pause 3
+pause 3 # settle: the three gangers stand in the street before the guest joins (no line says they are spawned)
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode idle
 expect_peer 'in the session' 20
-pause 5
-cmd npc count
-expect 'npcs shared: [1-9]'
+await_report 35 'npcs shared: [1-9]' npc count
 cmd presence voice trigger tandem_test 2 3
 expect 'presence: voice trigger tandem_test variation 2 of 3 queued on npc [0-9]+' 5
 expect 'voice: npc [0-9]+ says trigger tandem_test variation 2 of 3' 5

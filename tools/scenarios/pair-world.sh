@@ -7,12 +7,13 @@
 # (pair-world-join, pair-world-skip).
 ensure host
 # V's flat: a time skip there is the wheel's (skip-wheel).
+from=$(settled_lines)
 cmd teleport home
-pause 4
+await_settled ours "$from" -915 1879.5 36.3 34 >/dev/null || fail "our V did not settle at home within 34 s"
 partner_join
 # A guest blends to the host's weather over 10 s; its clock is set back when
 # more than 60 game seconds off (World.reds).
-pause 15
+pause 15 # settle: the partner blends to our weather over 10 s, its clock set back (no line says the blend is over)
 compare world
 shotpair pair-world-join
 # A skip of ours, asked of the partner, taken there: both clocks 3 h on, the
@@ -29,7 +30,7 @@ expect 'activities: our clock moved by 10800 s' 5
 expect_partner 'activities: time skip [0-9]+ of player 1 ended: applied' 15
 # Our game thread waits out its skip's loading screen (13 s, 2026-11-29)
 # before its next World says the new weather; the partner blends to it.
-pause 30
+pause 30 # settle: our skip's loading screen, then the next World's weather and the partner's 10 s blend to it (no line says the blend is over)
 compare world
 shotpair pair-world-skip
 reject 'watchdog: game thread silent'

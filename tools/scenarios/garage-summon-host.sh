@@ -28,10 +28,8 @@ shot summon-host-arriving
 expect "summons: our ${other//./\\.} (is out, parked, arrived|stopped on its way)" 60
 note "$(since | grep -oE "summons: our ${other//./\\.} (is out, parked, arrived|stopped on its way)[^)]*" | tail -1)"
 expect_peer "player [0-9]+'s summoned car 0x[0-9a-f]+: parked" 10
-pause 2
 # Where our game has it, and where the mock player heard it stands.
-query ours summons ours
-expect_value "$ours" != none
+await_value ours != none 12 summons ours
 heard=$(grep -E "player [0-9]+'s summoned car 0x[0-9a-f]+: parked at" "$peer_log" | tail -1 |
   sed -E 's/.*at \(([-0-9.]+), ([-0-9.]+), ([-0-9.]+)\).*/\1 \2 \3/')
 [ -n "$heard" ] || fail "the mock player heard no parked place"

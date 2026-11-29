@@ -16,7 +16,7 @@ read -r x y z < <(since | grep -oE 'where: [-0-9.]+ [-0-9.]+ [-0-9.]+' | tail -1
 pat "$(awk -v x="$x" 'BEGIN { print x + 2.0 }') $y $z"
 # A light cycle: each light has changed once (a light is known from its
 # first change), the host's full set said every 5 s.
-pause 40
+pause 40 # settle: a light cycle, for every light to have changed once (known from its first change), not just the first
 mark
 pmark
 cmd lights
@@ -25,9 +25,9 @@ pcmd lights
 expect_partner 'lights: .*heard from our area owner, [1-9][0-9]* followed now' 10
 compare street
 shotpair pair-traffic-lights-1
-pause 20
+pause 20 # settle: the second moment, a while after the first (the lights changed between)
 compare street
-pause 20
+pause 20 # settle: the third moment, a while after the second (the lights changed between)
 compare street
 shotpair pair-traffic-lights-3
 reject_partner 'watchdog: game thread silent'

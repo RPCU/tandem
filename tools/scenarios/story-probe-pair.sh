@@ -36,9 +36,7 @@ pquery money money
 cmd story reward QuestRewards.MinigameMoney
 expect 'reward: 0x[0-9a-f]+ \(quest 0x[0-9a-f]+\) to 1 guest' 10
 expect_partner 'reward: given' 15
-pause 2
-pquery rewarded money
-[ "${rewarded%% *}" -gt "${money%% *}" ] 2>/dev/null || fail "the partner's money did not go up ($money -> $rewarded)"
+await_pvalue rewarded '>' "${money%% *}" 12 money
 # The partner's story is frozen and follows ours.
 pcmd story state
 expect_partner 'story: you [0-9]+, host 1, frozen true, save locked true' 5

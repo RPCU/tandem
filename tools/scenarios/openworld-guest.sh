@@ -39,7 +39,7 @@ fi
 mark
 expect 'openworld: the host.s world has 2 NCPD activities done' 30
 expect "ledger: activity $later done with " 10
-pause 4
+pause 4 # settle: a second credit would come in this window (the check below: once)
 [ "$(since | grep -c "ledger: activity $later done with ")" = 1 ] || fail "activity $later credited more than once"
 # Apart: our own pins back, our activities run.
 mark
@@ -59,9 +59,7 @@ expect 'openworld: [1-9][0-9]* of [1-9][0-9]* pin\(s\) back to our own \(leave\)
 expect 'save: our story is back as it was' 20
 # (Put back after the journal, and looked at again for 9 s: a pin the
 # journal's put-back moved is set back once more, said.)
-pause 2
-cmd story activity "$marker"
-expect "openworld: activity $marker phase $own at " 10
+await_report 12 "openworld: activity $marker phase $own at " story activity "$marker"
 if [ -n "$ours" ]; then
   cmd story activity "$ours"
   expect "openworld: activity $ours phase 0 at " 10

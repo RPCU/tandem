@@ -19,9 +19,7 @@ cmd story scene play "$scene" johnny_triggers
 expect 'scene play: playing .*q101_07c_johnny_triggers.scene as \{scene 0x[0-9a-f]+, owner 0x74616e64' 15
 expect 'scene play: cast actor [0-9]+ plan 1 .*: acquired' 10
 expect 'scene play: bind actor [0-9]+ \(plan 1\) .*: entity 0x1\b' 10
-pause 3
-cmd story scene play state
-expect 'scene play: state: our V in a scene' 5
+await_report 8 'scene play: state: our V in a scene' story scene play state
 # The same resource and owner again: refused.
 cmd story scene play again
 expect 'scene play: refused' 5
@@ -29,12 +27,12 @@ expect 'scene play: refused' 5
 # its quest nodes go through the freeze (refused there) or past it.
 pmark
 pcmd story scene play fact q101_done
-pause 2
+expect_partner 'scene play: fact q101_done = ' 12
 pcmd story scene play "$scene" johnny_triggers
 expect_partner 'scene play: (playing|refused)' 15
-pause 8
+pause 8 # settle: the scene plays a while, its nodes reaching the freeze, before the counts are read again (from the log: no query to await)
 pcmd story scene play fact q101_done
-pause 2
+pause 2 # settle: the second count in before the stop (expect_partner cannot tell it from the first)
 pcmd story scene play stop
 # The freeze's counts went up while it played: its nodes reach the freeze.
 refused() { psince | grep -E 'scene play: fact' | sed -n "$1p" | sed -E 's/.*: ([0-9]+) nodes refused.*/\1/'; }
@@ -45,9 +43,9 @@ expect_changed "$before" "$after" up
 # runs (2026-11-28: our V still in it 14 s later; §13.180, "Run in game").
 # Said, not asserted either way: what stops a running scene is not found.
 cmd story scene play stop
-pause 4
+pause 4 # settle: what is noted is our V 4 s after the stop request (in the scene still, or not)
 cmd story scene play state
-pause 1
+pause 1 # settle: the state's answer in before the note (an earlier one would match a wait)
 note "after request 6: $(since | grep -E 'scene play: state' | tail -1 | sed 's/.*scene play: state: //' | cut -d';' -f1)"
 note "$(since | grep -E 'scene play: (cast|bind) ' | sed 's/.*scene play: //' | head -12 | tr '\n' '|')"
 cmd story scene play cast off

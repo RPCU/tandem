@@ -10,7 +10,7 @@ peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')"
 expect 'joined \(player [0-9]+' 20
 # What our world said (once a session, and kept for a guest that comes
 # later: the line may be an earlier scenario's), from the game's report.
-pause 5
+expect_peer 'open-world done: (none|[0-9]+) of player 1' 15
 cmd story activities
 expect 'openworld: [0-9]+ NCPD activity pins here, [0-9]+ shown done; .*we said [0-9]+ done' 5
 said=$(since | grep -oE 'we said [0-9]+ done' | tail -1 | awk '{ print $3 }')

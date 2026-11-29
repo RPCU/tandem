@@ -30,17 +30,8 @@ expect 'police: unit .* out for player [0-9]+' 40
 # Our officers see the partner: its prevention system has their proxies
 # among its viewers (its own list, read from it) and its stars are active
 # (state 1: Active; 2 is the grey Searching), 60 s at most.
-seen=''
-for _ in $(seq 1 20); do
-  pmark
-  pcmd police report
-  sleep 3
-  if psince | grep -qE 'police report: our wanted level [1-5] \(state 1\), we follow: .* [1-9][0-9]* of the host.s police see our V, [1-9][0-9]* proxy viewer\(s\) in our prevention system'; then
-    seen=1
-    break
-  fi
-done
-[ -n "$seen" ] || fail "the partner's V was never seen by our officers with its stars active (police report: state 1, a proxy viewer)"
+pmark
+await_preport 60 'police report: our wanted level [1-5] \(state 1\), we follow: .* [1-9][0-9]* of the host.s police see our V, [1-9][0-9]* proxy viewer\(s\) in our prevention system' police report
 note "our officers see the partner: its stars active, their proxies its viewers"
 shot pair-police-area-seen
 # The partner's game runs its own area now, beside us.
@@ -50,11 +41,9 @@ expect_partner 'region hold on' 5
 expect_partner 'police: [1-9][0-9]* of the other owner.s police no longer see our V for our prevention system' 10
 pcmd region
 expect_partner 'region: .*area ours' 10
-pause 2
 # Its prevention system's own list: none of our proxies in it any more.
 pmark
-pcmd police report
-expect_partner 'police report: our wanted level [0-5] .*we answer the others. heat.* 0 of the host.s police see our V, 0 proxy viewer\(s\) in our prevention system' 10
+await_preport 12 'police report: our wanted level [0-5] .*we answer the others. heat.* 0 of the host.s police see our V, 0 proxy viewer\(s\) in our prevention system' police report
 pcmd region hold off
 pcmd police calm
 expect_partner 'police: our wanted level 0 ' 60

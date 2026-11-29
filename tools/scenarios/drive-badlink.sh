@@ -9,6 +9,6 @@ expect 'player [0-9]+: [0-9]+ states, [0-9]+ dropped, [0-9]+ poses, drawn (1[5-9
 expect 'on foot' 50
 expect 'car left parked' 15
 expect 'movement controller back' 15
-pause 5
+pause 5 # settle: after the drive, the session must not end nor the game thread go silent (the rejects below)
 reject 'watchdog: game thread silent'
 reject 'session ended'

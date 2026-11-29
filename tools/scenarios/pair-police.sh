@@ -33,7 +33,7 @@ expect_partner 'police: our wanted level 2 ' 15
 expect 'police: player [0-9]+ wanted level 0 -> 2' 15
 expect 'police: unit .* out for player [0-9]+' 40
 expect 'police: car .* chasing player [0-9]+' 60
-pause 10
+pause 10 # settle: the chase runs; our V must not be wanted nor attack a unit in it (the rejects below)
 cmd police report
 expect 'police report: our wanted level 0 .* [1-9][0-9]* unit\(s\) out for the others \(0 on our V\)' 10
 pcmd police report
