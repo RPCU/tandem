@@ -150,19 +150,7 @@ public class TandemTakedowns extends ScriptableSystem {
   }
 
   public static func KindName(kind: Int32) -> String {
-    switch kind {
-      case 1: return "grab";
-      case 2: return "release";
-      case 3: return "takedown";
-      case 4: return "knockout";
-      case 5: return "animate";
-      case 6: return "finisher";
-      case 7: return "pick up";
-      case 8: return "drop";
-      case 9: return "throw";
-      case 10: return "dispose";
-    }
-    return s"action \(kind)";
+    return TandemTakedownRules.KindName(kind);
   }
 
   // Our V's side of a takedown on a shared NPC, seen by the wraps below. A
@@ -183,10 +171,11 @@ public class TandemTakedowns extends ScriptableSystem {
     TandemNative.SendNpcAction(npc, kind, name, record, entity, amount, direction);
     TandemNative.Log(s"takedowns: our \(TandemTakedowns.KindName(kind)) on \(npc) sent to the host");
     let puppet = TandemNative.NpcPuppetId(npc);
-    if kind == 1 || kind == 3 || kind == 4 || kind == 5 || kind == 6 || kind == 7 || kind == 9 || kind == 10 {
+    let how = TandemTakedownRules.GuestHold(kind);
+    if how != 0 {
       // Our V places the proxy now (the grapple, the shoulder, the throw).
       TandemNative.HoldPuppet(puppet, true);
-      this.Hold(npc, this.m_you, kind == 7 ? 2 : (kind == 1 ? 1 : (kind == 6 ? 4 : 3)), name);
+      this.Hold(npc, this.m_you, how, name);
     } else {
       // Let go: the host's position takes over again once it has landed.
       this.Forget(npc);
@@ -677,17 +666,14 @@ public class TandemTakedowns extends ScriptableSystem {
   // Our own V acting on our own NPC: vanilla does all of it; the others
   // only need to know who holds it.
   private func HostOwnAction(npc: Uint32, kind: Int32, name: CName) -> Void {
-    if kind == 1 {
-      this.Hold(npc, this.m_you, 1, name);
-      this.Announce(npc, this.m_you, 1, name);
-    } else if kind == 3 || kind == 4 || kind == 5 || kind == 6 {
-      let how = kind == 6 ? 4 : 3;
+    let how = TandemTakedownRules.HostHold(kind);
+    if how != 0 {
       let held = this.Hold(npc, this.m_you, how, name);
-      held.endAt = this.m_now + (kind == 6 ? 5.0 : 4.0);
+      let lasts = TandemTakedownRules.HostHoldFor(kind);
+      if lasts > 0.0 {
+        held.endAt = this.m_now + lasts;
+      }
       this.Announce(npc, this.m_you, how, name);
-    } else if kind == 7 {
-      this.Hold(npc, this.m_you, 2, name);
-      this.Announce(npc, this.m_you, 2, name);
     } else {
       this.Forget(npc);
       this.Announce(npc, 0u, 0, n"None");
@@ -705,32 +691,22 @@ public class TandemTakedowns extends ScriptableSystem {
   }
 
   // A guest's request: is it still possible here, where the NPC lives?
+  // (takedowns::Early, the reach, Late, the scene: the first refusal.)
   private func OnRequest(event: TandemNpcAction) -> Void {
     let body = this.BodyOf(event.npc);
     let puppet = this.PuppetOf(event.player);
     let held = this.Find(event.npc);
     let kind = event.action;
-    let reason = 0;
-    if !IsDefined(body) || !IsDefined(puppet) {
-      reason = 1;
-    } else if IsDefined(held) && held.player != event.player && kind != 2 {
-      reason = 2;
-    } else if kind == 1 && (body.IsDead() || ScriptedPuppet.IsDefeated(body) || ScriptedPuppet.IsUnconscious(body)) {
-      reason = 1;
-    } else if (kind == 3 || kind == 4 || kind == 5 || kind == 6) && body.IsDead() {
-      reason = 1;
-    } else if (kind == 1 || kind == 7) && !TandemNative.InReach(event.player, event.npc, puppet.GetWorldPosition(), body.GetWorldPosition(), 6.0) {
+    let reason = this.EarlyRefusal(body, puppet, held, event);
+    if reason == 0 && TandemTakedownRules.NeedsReach(kind) && !TandemNative.InReach(event.player, event.npc, puppet.GetWorldPosition(), body.GetWorldPosition(), TandemTakedownRules.Reach()) {
       // Too far as the guest saw them, a bounded rewind back (lagcomp.hpp):
       // our puppet of it and our NPC are where they are here, not there.
       reason = 5;
-    } else if kind == 6 && !this.FinisherHolds(body, event.amount) {
-      reason = 3;
-    } else if kind == 7 && !body.IsDead() && !ScriptedPuppet.IsDefeated(body) && !ScriptedPuppet.IsUnconscious(body) && !IsDefined(held) {
-      // Only a body (or one we are holding) is carried.
-      reason = 3;
-    } else if (kind == 8 || kind == 9) && (!IsDefined(held) || held.player != event.player) {
-      reason = 4;
-    } else if kind != 2 && this.SceneActor(body, event) {
+    }
+    if reason == 0 {
+      reason = this.LateRefusal(body, held, event);
+    }
+    if reason == 0 && TandemTakedownRules.NeedsScene(kind) && this.SceneActor(body, event) {
       // An actor of our V's scene (Restrictions.reds): not while it lasts.
       reason = 6;
     }
@@ -748,6 +724,22 @@ public class TandemTakedowns extends ScriptableSystem {
       }
       this.Apply(body, puppet, event);
     }
+  }
+
+  // Nothing here, another V's, a grab of one down, a takedown of a corpse.
+  private func EarlyRefusal(body: ref<NPCPuppet>, puppet: ref<GameObject>, held: ref<TandemHeldNpc>, event: TandemNpcAction) -> Int32 {
+    let dead = IsDefined(body) && body.IsDead();
+    let defeated = IsDefined(body) && ScriptedPuppet.IsDefeated(body);
+    let unconscious = IsDefined(body) && ScriptedPuppet.IsUnconscious(body);
+    return TandemTakedownRules.Early(IsDefined(body), IsDefined(puppet), IsDefined(held) && held.player != event.player, event.action, dead, defeated, unconscious);
+  }
+
+  // A finisher's condition gone, a carry of one standing, a drop or throw of
+  // what that V does not hold.
+  private func LateRefusal(body: ref<NPCPuppet>, held: ref<TandemHeldNpc>, event: TandemNpcAction) -> Int32 {
+    let finisher = event.action == 6 && this.FinisherHolds(body, event.amount);
+    let mine = IsDefined(held) && held.player == event.player;
+    return TandemTakedownRules.Late(event.action, finisher, body.IsDead(), ScriptedPuppet.IsDefeated(body), ScriptedPuppet.IsUnconscious(body), IsDefined(held), mine);
   }
 
   private func SceneActor(body: ref<NPCPuppet>, event: TandemNpcAction) -> Bool {

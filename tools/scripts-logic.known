@@ -199,11 +199,7 @@ Takedowns.reds TakedownGameEffectHelper.FillTakedownData
 Takedowns.reds TandemTakedowns.Apply
 Takedowns.reds TandemTakedowns.GuestTick
 Takedowns.reds TandemTakedowns.HostKeep
-Takedowns.reds TandemTakedowns.HostOwnAction
-Takedowns.reds TandemTakedowns.KindName
 Takedowns.reds TandemTakedowns.OnHold
-Takedowns.reds TandemTakedowns.OnRequest
-Takedowns.reds TandemTakedowns.OurAction
 Throws.reds TandemThrows.SayPaths
 Throws.reds TandemThrows.TakeBounces
 Throws.reds TandemThrows.Tick

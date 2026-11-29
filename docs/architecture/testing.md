@@ -836,7 +836,9 @@ tangled with its reads and writes), 9% in thin adapters. The heaviest:
    ProcessPipeline, ProcessInstantKill, OnStatusEffectApplied split;
    `Combat.reds` 163 to 153), the join's
    feedback and the join code on screen (`sessionrules::WatchJoin`,
-   `CodeNotice`; `System.reds` 634 to 618). Props
+   `CodeNotice`; `System.reds` 634 to 618), whom a V's action on a shared
+   NPC holds and a guest's request checked by the host (`takedowns.hpp`;
+   `Takedowns.reds` 219 to 186). Props
    had none left worth a native: their one rule, who simulates, was
    already core's (`TandemArea.Owns`).
 2. **Golden traces** (next): short excerpts of real sessions' wires
@@ -866,7 +868,7 @@ redscript-vm (`nix/redscript-vm.nix`: jekky's interpreter, MIT, at
 bf53798, with `nix/redscript-vm.patch`) loads it (279,877 definitions,
 0.7 s), compiles `tests/scripts` over it and runs each `TandemVmTest*`
 class's static `Test*` functions, a fresh VM each (40 ms): `PASS`/`FAIL`
-lines, `ok: N passed, M failed`, exit 1 on a failure. 110 tests:
+lines, `ok: N passed, M failed`, exit 1 on a failure. 115 tests:
 `Tests.reds` (the VM's semantics, defaults, value types, the scene, its
 systems, things, input and attitudes), `Bosses.reds` (Owner, Take/Wear,
 Spots' fallback, Sample's bar and hits, the bar ended on a boss's death
@@ -885,7 +887,9 @@ refused or pinned, given with its place, pools, hostility and effects),
 poise said again on their steps, dead once then gone, a guest's kill,
 knocked out, held back under a cover; Check: an orphan removed, a missing
 one spawned; Follow: one proxy per spawn, its owner's health),
-`Revive.reds` (what our V's death becomes: down, out, the session lost,
+`Takedowns.reds` (a guest's request refused with no puppet, held by
+another V, out of reach, a drop of what it does not hold, a grab of a
+corpse), `Revive.reds` (what our V's death becomes: down, out, the session lost,
 not ours; the notice and the vitals said), `DeskFixes.reds` (the desk-check's fixes: a level modifier handed over
 with its body, our V's hit on an officer stamped, a drop of more stacks
 than a bag shares), `Combat.reds` (a forwarded hit on our V capped per type by the

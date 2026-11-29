@@ -55,6 +55,7 @@ add_library(tandem SHARED
   src/boss_natives.cpp
   src/npc_natives.cpp
   src/revive_natives.cpp
+  src/takedown_natives.cpp
   src/coop_natives.cpp
   src/threads.cpp
   src/stall.cpp
