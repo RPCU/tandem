@@ -122,4 +122,17 @@ public native class TandemSaveRules extends IScriptable {
   // our V down, 3 another lock, 4 combat, 5 a scene; `locks`: the game's
   // save locks' gameSaveLockReason names.
   public static native func SaveBlockerOf(dirty: Bool, leftDown: Bool, down: Bool, pilot: Bool, locks: array<String>) -> Int32
+  // A guest's saves, tick by tick (Saves.reds): `step` as LeaveStep
+  // answers, `mode` LeaveMode, `action` LeaveTick.
+  public static native func ExitOwes(guest: Bool, step: Int32, owed: Bool) -> Bool
+  public static native func OfferEnds(offering: Bool, guest: Bool, now: Float, until: Float) -> Bool
+  public static native func SessionAgain(guest: Bool, step: Int32) -> Bool
+  public static native func SavesIdle(guest: Bool, step: Int32, exit: Int32) -> Bool
+  public static native func SayLeft(left: Int32, before: Int32, said: Bool) -> Bool
+  public static native func AsksGameLocks(guest: Bool, step: Int32) -> Bool
+  public static native func OffersSave(wanted: Bool, mode: Int32) -> Bool
+  // The notice an action says: 0 none, 1 Saves-Failed, 2 Saves-WhenYouCan,
+  // 3 Saves-NotRestored.
+  public static native func NoticeOf(action: Int32, wanted: Bool, left: Int32) -> Int32
+  public static native func CheckpointDue(minutes: Int32, underway: Bool, step: Int32, guest: Bool, now: Float, at: Float) -> Bool
 }
