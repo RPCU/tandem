@@ -40,12 +40,12 @@ bool RacerOurs(bool held, bool away, bool racing, bool remote) {
   return !held && !away && (racing || remote);
 }
 
-Place PlaceStep(float near, bool racer, std::int32_t count, bool waiting, float waitingNear) {
-  if (!(near <= ShareReach(racer)))
+Place PlaceStep(float distance, bool racer, std::int32_t count, bool waiting, float waitingNear) {
+  if (!(distance <= ShareReach(racer)))
     return Place::Out;
   if (count < kMaxAnnounced)
     return Place::Announce;
-  return Waits(racer, waiting, near, waitingNear) ? Place::Wait : Place::Out;
+  return Waits(racer, waiting, distance, waitingNear) ? Place::Wait : Place::Out;
 }
 
 bool Swappable(bool mine, bool seen) { return mine && seen; }

@@ -395,9 +395,10 @@ struct TandemTrafficRules : Red::IScriptable {
   static bool RacerOurs(bool held, bool away, bool racing, bool remote) {
     return traffic::RacerOurs(held, away, racing, remote);
   }
-  static std::int32_t PlaceStep(float near, bool racer, std::int32_t count, bool waiting,
+  static std::int32_t PlaceStep(float distance, bool racer, std::int32_t count, bool waiting,
                                 float waitingNear) {
-    return static_cast<std::int32_t>(traffic::PlaceStep(near, racer, count, waiting, waitingNear));
+    return static_cast<std::int32_t>(
+        traffic::PlaceStep(distance, racer, count, waiting, waitingNear));
   }
   static bool Swappable(bool mine, bool seen) { return traffic::Swappable(mine, seen); }
   static bool Farther(bool racer, float nearest, float farNear) {

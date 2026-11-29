@@ -139,11 +139,11 @@ bool HoldAsked(bool away, bool known, bool remote);
 // A racer of our street race, or a car our V drives remotely: ours to share
 // wherever it drives, unless held back or our V away.
 bool RacerOurs(bool held, bool away, bool racing, bool remote);
-// A new one that may be announced, `near` metres from the nearest V, with
-// `count` shared: out of reach, announced (room left of kMaxAnnounced), or
+// A new one that may be announced, `distance` metres from the nearest V,
+// with `count` shared: out of reach, announced (room left of kMaxAnnounced), or
 // waiting for a place (Waits).
 enum class Place : std::uint8_t { Out = 0, Announce = 1, Wait = 2 };
-Place PlaceStep(float near, bool racer, std::int32_t count, bool waiting, float waitingNear);
+Place PlaceStep(float distance, bool racer, std::int32_t count, bool waiting, float waitingNear);
 // The share full: the farthest of ours shared this round, not a racer, gives
 // its place (Swaps). Swappable: ours and shared this round; Farther: farther
 // than the farthest so far.

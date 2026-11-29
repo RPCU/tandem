@@ -146,7 +146,7 @@ public native class TandemTrafficRules extends IScriptable {
   public static native func OursStep(body: Bool, away: Bool, taken: Bool, nearest: Float, reach: Float) -> Int32
   public static native func HoldAsked(away: Bool, known: Bool, remote: Bool) -> Bool
   public static native func RacerOurs(held: Bool, away: Bool, racing: Bool, remote: Bool) -> Bool
-  public static native func PlaceStep(near: Float, racer: Bool, count: Int32, waiting: Bool, waitingNear: Float) -> Int32
+  public static native func PlaceStep(distance: Float, racer: Bool, count: Int32, waiting: Bool, waitingNear: Float) -> Int32
   public static native func Swappable(mine: Bool, seen: Bool) -> Bool
   public static native func Farther(racer: Bool, nearest: Float, farNear: Float) -> Bool
   public static native func KeptShared(mine: Bool, seen: Bool) -> Bool
