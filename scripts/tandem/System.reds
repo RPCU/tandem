@@ -686,53 +686,62 @@ public class TandemSystem extends ScriptableSystem {
   // its world is the host's and it plays at the host's difficulty
   // (Outcomes.reds), and a game killed there must load its own save as it
   // was. Nor while the host's difficulty is still on after a session.
+  // The test pilot played in this game (Pilot.reds): nothing of a test
+  // reaches the player's saves, until the game ends. Out of a session, until
+  // our own world is back (Saves.reds). The rule: progress::SavingLocked.
   private func IsSavingLocked() -> Bool {
-    // The test pilot played in this game (Pilot.reds): nothing of a test
-    // reaches the player's saves, until the game ends.
-    if TandemPilotNative.SavesLocked() {
-      return true;
+    let cleaning = false;
+    if IsDefined(this.m_saves) {
+      cleaning = this.m_saves.Locked();
     }
-    if this.m_leftDown || (IsDefined(this.m_revive) && this.m_revive.IsDown()) {
-      return true;
+    return TandemSaveRules.SavingLocked(TandemPilotNative.SavesLocked(), this.m_leftDown, this.ReviveDown(), this.m_inGame, this.m_you, TandemNative.IsHost(), cleaning, this.FollowsHost());
+  }
+
+  // Our V is down or out now (Revive.reds).
+  private func ReviveDown() -> Bool {
+    let down = false;
+    if IsDefined(this.m_revive) {
+      down = this.m_revive.IsDown();
     }
-    if this.m_inGame && this.m_you != 0u && !TandemNative.IsHost() {
-      return true;
+    return down;
+  }
+
+  // The host's difficulty is still on (Outcomes.reds).
+  private func FollowsHost() -> Bool {
+    let follows = false;
+    if IsDefined(this.m_outcomes) {
+      follows = this.m_outcomes.FollowsHost();
     }
-    // Out of a session, until our own world is back (Saves.reds).
-    if IsDefined(this.m_saves) && this.m_saves.Locked() {
-      return true;
-    }
-    return IsDefined(this.m_outcomes) && this.m_outcomes.FollowsHost();
+    return follows;
   }
 
   // What a session left in our game (the bits are core/progress.hpp's
   // kLeft*): while any is set, no save. Parked car copies are not counted:
   // they are never deleted (deleting one froze the game) and never saved
   // (persistState off).
+  // Level and enemy scaling modifiers on NPCs of ours count (never saved,
+  // but a save waits for them to be off all the same): progress::LeftOver.
   public func LeftOver() -> Int32 {
-    let left = 0;
-    let story = TandemStorySystem.Get(this.GetGameInstance());
-    if IsDefined(story) {
-      left += story.LeftOver();
+    let story = 0;
+    let system = TandemStorySystem.Get(this.GetGameInstance());
+    if IsDefined(system) {
+      story = system.LeftOver();
     }
-    if IsDefined(this.m_outcomes) && this.m_outcomes.FollowsHost() {
-      left += 2;
+    let npcs = 0;
+    let levels = 0;
+    let scaling = 0;
+    let quiet = false;
+    if IsDefined(this.m_npcs) {
+      npcs = this.m_npcs.Count();
+      levels = this.m_npcs.Levels().On();
+      scaling = this.m_npcs.Scaling().On();
+      quiet = this.m_npcs.Quiet();
     }
-    if ArraySize(this.m_puppets) > 0 || ArraySize(this.m_leaving) > 0 || (IsDefined(this.m_npcs) && this.m_npcs.Count() > 0) {
-      left += 4;
+    let borrowed = false;
+    if IsDefined(this.m_world) {
+      borrowed = this.m_world.Borrowed();
     }
-    // Level and enemy scaling modifiers on NPCs of ours (never saved, but
-    // a save waits for them to be off all the same).
-    if IsDefined(this.m_npcs) && (this.m_npcs.Levels().On() > 0 || this.m_npcs.Scaling().On() > 0) {
-      left += 8;
-    }
-    if (IsDefined(this.m_world) && this.m_world.Borrowed()) || (IsDefined(this.m_npcs) && this.m_npcs.Quiet()) {
-      left += 32;
-    }
-    if this.m_leftDown || (IsDefined(this.m_revive) && this.m_revive.IsDown()) {
-      left += 64;
-    }
-    return left;
+    return TandemSaveRules.LeftOverBits(story, this.FollowsHost(), ArraySize(this.m_puppets), ArraySize(this.m_leaving), npcs, levels, scaling, borrowed, quiet, this.m_leftDown, this.ReviveDown());
   }
 
   // ---- the co-op menu, in game (Coop.reds) ----
@@ -853,29 +862,27 @@ public class TandemSystem extends ScriptableSystem {
   // wrap asks it). Our own locks (a session's, scripts': reason Script) are
   // not counted: the leave steps take them off.
   public func SaveBlocker() -> String {
-    if TandemProgress.LeaveStep() == 6 {
-      return "Exit-Why-Dirty";
-    }
-    if this.m_leftDown || (IsDefined(this.m_revive) && this.m_revive.IsDown()) {
-      return "Exit-Why-Down";
-    }
-    if TandemPilotNative.SavesLocked() {
-      return "Exit-Why-Other";
-    }
     let locks: array<gameSaveLock>;
     GameInstance.IsSavingLocked(this.GetGameInstance(), locks);
-    let why = "";
+    let reasons: array<String>;
     for lock in locks {
-      if Equals(lock.reason, gameSaveLockReason.Combat) {
-        return "Exit-Why-Combat";
-      }
-      if Equals(lock.reason, gameSaveLockReason.Scene) || Equals(lock.reason, gameSaveLockReason.Quest) || Equals(lock.reason, gameSaveLockReason.Tier) {
-        why = "Exit-Why-Scene";
-      } else if NotEquals(lock.reason, gameSaveLockReason.Script) && NotEquals(lock.reason, gameSaveLockReason.Nothing) && StrLen(why) == 0 {
-        why = "Exit-Why-Other";
-      }
+      ArrayPush(reasons, EnumValueToString("gameSaveLockReason", Cast<Int64>(EnumInt(lock.reason))));
     }
-    return why;
+    switch TandemSaveRules.SaveBlockerOf(TandemProgress.LeaveStep() == 6, this.m_leftDown, this.ReviveDown(), TandemPilotNative.SavesLocked(), reasons) {
+      case 1:
+        return "Exit-Why-Dirty";
+      case 2:
+        return "Exit-Why-Down";
+      case 3:
+        return "Exit-Why-Other";
+      case 4:
+        return "Exit-Why-Combat";
+      case 5:
+        return "Exit-Why-Scene";
+      default:
+        break;
+    }
+    return "";
   }
 
   // The game's save locks, named (for the log: `cmd exit check`).
@@ -4742,7 +4749,7 @@ public class TandemSystem extends ScriptableSystem {
   // by a teleport (a spawn, a resync after a loading screen or a pause, a
   // jump of its owner's); nearer, it is moved.
   public static func SnapDistance() -> Float {
-    return 8.0;
+    return TandemMoveRules.SnapDistanceOf();
   }
 
   // A puppet's jump longer than this is an arrival (SnapPuppet), faded in
@@ -4767,11 +4774,11 @@ public class TandemSystem extends ScriptableSystem {
     }
     this.m_moveRead = true;
     this.m_moveMode = StrLen(this.m_moveAsked) > 0 ? this.m_moveAsked : TandemNative.Setting("vehicle_move");
-    let off = !Equals(this.m_moveMode, "kinematic") && !Equals(this.m_moveMode, "velocity");
-    let hold = Equals(this.m_moveMode, "kinematic");
-    let can = !off && TandemWheels.CanMove() && (!hold || TandemWheels.CanHold());
-    this.m_moveKinematic = can;
-    this.m_moveHold = can && hold;
+    // moves::Path: 1 the engine's move, 2 held kinematic, 4 off.
+    let path = TandemMoveRules.MovePathOf(this.m_moveMode, TandemWheels.CanMove(), TandemWheels.CanHold());
+    let off = (path & 4) != 0;
+    this.m_moveKinematic = (path & 1) != 0;
+    this.m_moveHold = (path & 2) != 0;
     if this.m_moveHold {
       TandemNative.Log(s"vehicles: the vehicles other games run are kinematic bodies the engine's move puts where their owner says (a teleport beyond \(TandemSystem.SnapDistance()) m, at a spawn, and for a body that does not follow)");
     } else if this.m_moveKinematic {
@@ -4780,7 +4787,7 @@ public class TandemSystem extends ScriptableSystem {
       TandemNative.Log(s"vehicles: the vehicles other games run are teleported every frame (\(off ? "vehicle_move = teleport" : "the vehicle layout check failed")); the car our own V rides in every other frame while a body spawns");
       // Teleports are the default (vehicles.md "How a copy is moved"): only
       // a moved path asked for and unavailable is a degradation.
-      if !off { TandemDegraded.State("vehicle move", s"vehicle_move = \(this.m_moveMode), but the vehicle layout check failed: vehicles are teleported every frame"); }
+      if TandemMoveRules.PathRefused(path) { TandemDegraded.State("vehicle move", s"vehicle_move = \(this.m_moveMode), but the vehicle layout check failed: vehicles are teleported every frame"); }
     }
   }
 
@@ -4796,7 +4803,7 @@ public class TandemSystem extends ScriptableSystem {
     let now = this.WorldNow();
     let kept: array<ref<TandemMoved>>;
     for moved in this.m_held {
-      if moved.held && now - moved.at <= 0.5 && now >= moved.at {
+      if TandemMoveRules.StillHeld(moved.held, moved.at, now) {
         ArrayPush(kept, moved);
       } else {
         this.Release(moved);
@@ -4875,7 +4882,7 @@ public class TandemSystem extends ScriptableSystem {
       return true;
     }
     let waiting = this.BodiesWaiting();
-    if waiting == 0 || this.m_rideFrames % 2 != 0 {
+    if TandemMoveRules.RideTeleports(this.m_rideHoldOff, waiting, this.m_rideFrames) {
       return true;
     }
     this.m_rideHeld += 1;
@@ -4917,7 +4924,7 @@ public class TandemSystem extends ScriptableSystem {
     }
     let step = now - moved.at;
     if !first && step <= 0.0 {
-      return;
+      return; // a pause: no world time passed
     }
     let is = car.GetWorldPosition();
     let to = new Vector4(position.X, position.Y, position.Z, 1.0);
@@ -4931,50 +4938,45 @@ public class TandemSystem extends ScriptableSystem {
         this.m_moveError = error;
       }
       let before = new Vector4(moved.px, moved.py, moved.pz, 1.0);
-      let asked = Vector4.Distance(before, last);
-      if asked > 0.05 {
-        if Vector4.Distance(is, before) < 0.2 * asked {
-          moved.stalls += 1;
-          if moved.stalls == 3 && !moved.woken {
-            moved.woken = true;
-            let vehicle = car as VehicleObject;
-            if IsDefined(vehicle) {
-              vehicle.PhysicsWakeUp();
-            }
-          }
-          if moved.stalls >= 15 {
-            moved.teleportOnly = true;
-            moved.kinematic = false;
-            moved.stalls = 0;
-            this.m_moveStalledBodies += 1;
-            if this.m_moveStalledBodies <= 5 {
-              TandemDegraded.Fallback("vehicle teleported", s"body \(EntityID.ToDebugStringDecimal(id)) does not follow the kinematic move (15 frames, \(gap) m from its place)");
-              let stuck = car as VehicleObject;
-              TandemNative.Log(s"vehicles: body \(EntityID.ToDebugStringDecimal(id)) \(IsDefined(stuck) ? TDBID.ToStringDEBUG(stuck.GetRecordID()) : "not a vehicle") does not follow the kinematic move (15 frames, \(gap) m from its place, a crowd vehicle \(IsDefined(stuck) && stuck.IsCrowdVehicle()), ours \(!GameInstance.GetDynamicEntitySystem().IsManaged(id))): teleported from now on");
-            }
-            if this.m_moveStalledBodies >= 5 && this.m_moveFollowed == 0 {
-              this.m_moveKinematic = false;
-              this.m_moveHold = false;
-              TandemNative.Log("vehicles: the kinematic move moves nothing here (5 bodies, none followed): every vehicle is teleported from now on");
-              TandemDegraded.State("vehicle move", "the kinematic move moves nothing here (5 bodies, none followed): every vehicle is teleported");
-            }
-          }
-        } else {
-          moved.stalls = 0;
-          this.m_moveFollowed += 1;
+      // moves::StallStep: 1 woken now, 2 given up, 4 it followed; stalls / 8.
+      let stall = TandemMoveRules.StallStep(Vector4.Distance(before, last), Vector4.Distance(is, before), moved.stalls, moved.woken);
+      moved.stalls = stall / 8;
+      if (stall & 1) != 0 {
+        moved.woken = true;
+        let vehicle = car as VehicleObject;
+        if IsDefined(vehicle) {
+          vehicle.PhysicsWakeUp();
+        }
+      }
+      if (stall & 4) != 0 {
+        this.m_moveFollowed += 1;
+      }
+      if (stall & 2) != 0 {
+        moved.teleportOnly = true;
+        moved.kinematic = false;
+        this.m_moveStalledBodies += 1;
+        if TandemMoveRules.StallSaid(this.m_moveStalledBodies) {
+          TandemDegraded.Fallback("vehicle teleported", s"body \(EntityID.ToDebugStringDecimal(id)) does not follow the kinematic move (15 frames, \(gap) m from its place)");
+          let stuck = car as VehicleObject;
+          TandemNative.Log(s"vehicles: body \(EntityID.ToDebugStringDecimal(id)) \(IsDefined(stuck) ? TDBID.ToStringDEBUG(stuck.GetRecordID()) : "not a vehicle") does not follow the kinematic move (15 frames, \(gap) m from its place, a crowd vehicle \(IsDefined(stuck) && stuck.IsCrowdVehicle()), ours \(!GameInstance.GetDynamicEntitySystem().IsManaged(id))): teleported from now on");
+        }
+        if TandemMoveRules.PathFails(this.m_moveStalledBodies, this.m_moveFollowed) {
+          this.m_moveKinematic = false;
+          this.m_moveHold = false;
+          TandemNative.Log("vehicles: the kinematic move moves nothing here (5 bodies, none followed): every vehicle is teleported from now on");
+          TandemDegraded.State("vehicle move", "the kinematic move moves nothing here (5 bodies, none followed): every vehicle is teleported");
         }
       }
     }
-    if now - this.m_moveErrorAt >= 10.0 {
+    if TandemMoveRules.ErrorWindow(this.m_moveErrorAt, now) {
       this.m_moveErrorAt = now;
       this.m_moveErrorBefore = this.m_moveError;
       this.m_moveError = 0.0;
     }
-    let same = !first && AbsF(to.X - moved.x) < 0.002 && AbsF(to.Y - moved.y) < 0.002 && AbsF(to.Z - moved.z) < 0.002
-      && AbsF(orientation.i * moved.i + orientation.j * moved.j + orientation.k * moved.k + orientation.r * moved.r) > 0.999999;
+    let same = TandemMoveRules.SameTransform(first, to.X - moved.x, to.Y - moved.y, to.Z - moved.z, orientation.i * moved.i + orientation.j * moved.j + orientation.k * moved.k + orientation.r * moved.r);
     // (a parked car rests 0.1 to 0.2 m from its owner's transform, on its own
     // suspension: moved every frame it never came nearer)
-    if same && moved.rested && gap < 1.0 {
+    if TandemMoveRules.StaysAtRest(same, moved.rested, gap) {
       moved.at = now;
       return;
     }
@@ -4982,7 +4984,7 @@ public class TandemSystem extends ScriptableSystem {
     // from its first placement (no fall or bounce on our ground, nothing of
     // our world pushes it); TickHeld gives its physics back once nothing
     // moves it.
-    if this.m_moveHold && !moved.held && !moved.teleportOnly && TandemWheels.Hold(car, true) {
+    if TandemMoveRules.MayHold(this.m_moveHold, moved.held, moved.teleportOnly) && TandemWheels.Hold(car, true) {
       moved.held = true;
       if !ArrayContains(this.m_held, moved) {
         ArrayPush(this.m_held, moved);
@@ -4991,8 +4993,8 @@ public class TandemSystem extends ScriptableSystem {
     // (A body not held yet, its physics not ready: teleported this frame,
     // held on a later one; the engine's setter dies on a body still being
     // attached, engine/vehicles.md §13.155.)
-    if this.m_moveKinematic && (!this.m_moveHold || moved.held) && !moved.teleportOnly && !first && gap <= TandemSystem.SnapDistance() {
-      if TandemWheels.Move(car, to, orientation, ClampF(step, 0.005, 0.2)) {
+    if TandemMoveRules.MovesKinematic(this.m_moveKinematic, this.m_moveHold, moved.held, moved.teleportOnly, first, gap) {
+      if TandemWheels.Move(car, to, orientation, TandemMoveRules.MoveStep(step)) {
         this.m_movedKinematic += 1;
         moved.px = is.X;
         moved.py = is.Y;
@@ -5013,13 +5015,14 @@ public class TandemSystem extends ScriptableSystem {
     if id == this.RideParent(now) && !this.RideTeleportAllowed() {
       return;
     }
-    if first {
+    let reason = TandemMoveRules.SnapReason(first, this.m_moveKinematic, moved.teleportOnly, this.m_moveHold, moved.held);
+    if reason == 0 {
       this.m_snapFirst += 1;
-    } else if !this.m_moveKinematic {
+    } else if reason == 1 {
       this.m_snapOff += 1;
-    } else if moved.teleportOnly {
+    } else if reason == 2 {
       this.m_snapStalled += 1;
-    } else if this.m_moveHold && !moved.held {
+    } else if reason == 3 {
       this.m_snapNotHeld += 1;
     } else {
       this.m_snapJump += 1;
