@@ -12,7 +12,9 @@ kind, their last in-game result and those in the regression set. Checked here:
   `# regression` (the line tools/sweep.sh's regression group reads), and a
   marked scenario is in some row's Regression;
 - a row's Desk (the offline desk-check's verdict) is `ok[: …]`, `fixed (#N…)[: …]`,
-  `risk: …` or `–`.
+  `risk: …` or `–`;
+- a row's Game-only (what only the game proves) is set, `–` exactly when
+  the row is uncovered.
 
 Pure text, a fraction of a second: task coverage:check, task check and CI.
 
@@ -91,6 +93,10 @@ def main() -> int:
         in_regression.update(regression)
         if "Desk" in row and not DESK.match(row["Desk"]):
             say(number, f"Desk '{row['Desk']}' is none of ok, fixed (#N): …, risk: …, –")
+        if "Game-only" in row:
+            only = row["Game-only"]
+            if not only or (only == "–") != (not names):
+                say(number, f"Game-only '{only}': what only the game proves for a covered row, – for an uncovered one")
     for n in sorted(set(scenarios) - covered):
         say(0, f"scenario {n} covers no row")
     for n in sorted(marked - in_regression):
