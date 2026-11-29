@@ -57,6 +57,15 @@ void Endpoint::DeliverListen(const std::vector<listen::Delivery> &deliveries,
       // Its cast names only the NPCs that game was told of (as SceneFor).
       auto mine = delivery.scene;
       KeepKnown(mine, [&](proto::NpcId npc) { return ShowsNpc(delivery.to, npc); });
+      const std::pair key{mine.player, delivery.to};
+      if (mine.scene == 0) {
+        m_listenCast.erase(key);
+      } else {
+        auto &cast = m_listenCast[key];
+        cast.clear();
+        for (const auto &actor : mine.actors)
+          cast.push_back(actor.npc);
+      }
       Send(*peer, mine);
     }
   }
@@ -77,9 +86,17 @@ void Endpoint::ToListeners(proto::PlayerId owner, const proto::Message &message,
     const auto peer = PeerOf(listener);
     if (!peer || *peer == except)
       continue;
-    if (pose && !ShowsNpc(listener, pose->npc))
+    // Of the cast that game was told of (one it was not, or does not show,
+    // names nobody to it: sim-fuzz, a body of an NPC shown to it after its
+    // scene was said, listen.not-cast).
+    const auto told = m_listenCast.find({owner, listener});
+    const auto cast = [&](proto::NpcId npc) {
+      return told != m_listenCast.end() &&
+             std::ranges::find(told->second, npc) != told->second.end() && ShowsNpc(listener, npc);
+    };
+    if (pose && !cast(pose->npc))
       continue;
-    if (line && line->speaker != 0 && !ShowsNpc(listener, line->speaker)) {
+    if (line && line->speaker != 0 && !cast(line->speaker)) {
       // Its speaker is nobody that game shows: its subtitle only.
       auto blank = *line;
       blank.speaker = 0;
@@ -237,8 +254,12 @@ void Endpoint::UpdateListen(std::vector<SessionEvent> &out) {
 }
 
 void Endpoint::ForgetListen(proto::PlayerId player, std::vector<SessionEvent> &out) {
-  if (IsHost())
+  if (IsHost()) {
     DeliverListen(m_listenAudience.Forget(player), out);
+    std::erase_if(m_listenCast, [&](const auto &entry) {
+      return entry.first.first == player || entry.first.second == player;
+    });
+  }
   // Its scene is over for our game (the host's end may come too: a repeat).
   if (const auto it = m_listenHeard.find(player); it != m_listenHeard.end()) {
     const proto::ListenScene end{.player = player, .play = it->second.play};

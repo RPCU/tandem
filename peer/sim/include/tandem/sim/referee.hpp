@@ -254,6 +254,9 @@ private:
   // when one ended.
   std::map<proto::PlayerId, proto::ListenScene> m_listen;
   std::map<proto::PlayerId, std::uint64_t> m_listenEndedUs;
+  // When each NPC was last of an owner's cast, and bodies of NPCs not of it
+  // yet (their cast may still be on its way: another channel).
+  std::map<std::pair<proto::PlayerId, proto::NpcId>, std::uint64_t> m_listenCastUs, m_listenEarly;
   std::map<TypeAndPlayer, std::pair<std::vector<std::byte>, std::uint64_t>> m_lastOneShot;
   // World items: who took each stack.
   std::map<proto::WorldItemId, std::vector<proto::PlayerId>> m_items;

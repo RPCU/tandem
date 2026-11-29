@@ -1570,10 +1570,21 @@ TEST_CASE("referee: listening in names its owner's scene, cast and V, never ours
   guest.Received(1, proto::NpcSpawn{.npc = 8, .record = 1}, kSecond);
   guest.Received(1, proto::ListenLine{.player = 3, .play = 1, .line = 0x65, .speaker = 8}, kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"listen.not-cast"});
+  // A body rides another channel than the cast: one not of it is a finding
+  // only when no word casts it within a second.
   auto stray = pose;
   stray.npc = 8;
   guest.Received(1, stray, kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Tick(kSecond + 1'100'000);
   CHECK(Rules(guest) == std::vector<std::string>{"listen.not-cast"});
+  guest.Received(1, stray, 2 * kSecond);
+  auto recast = scene;
+  recast.actors.push_back({.npc = 8, .flags = proto::kActorPosed});
+  guest.Received(1, recast, 2 * kSecond + 200'000);
+  guest.Tick(4 * kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Received(1, scene, kSecond);
   // A pick of the owner's hub names its V; one naming nobody is not its.
   guest.Received(1,
                  proto::ListenLine{.player = 3,
@@ -1601,6 +1612,7 @@ TEST_CASE("referee: listening in names its owner's scene, cast and V, never ours
   guest.Received(1, pose, 2 * kSecond + 300'000);
   CHECK(Rules(guest).empty());
   guest.Received(1, pose, 5 * kSecond);
+  guest.Tick(6 * kSecond + 200'000);
   CHECK(Rules(guest) == std::vector<std::string>{"listen.not-cast"});
 
   // Host: a guest speaks for its own scene, in its own name.

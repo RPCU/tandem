@@ -935,9 +935,13 @@ bool Endpoint::OnOwnerMessage(net::PeerId peer, proto::PlayerId player,
               out.push_back(events::HostNpcHackState{state});
             return true;
           },
-          [&](const proto::NpcStatus &status) {
-            if (!owns(status.npc))
+          [&](const proto::NpcStatus &m) {
+            if (!owns(m.npc))
               return true;
+            // (A leaver's effect is nobody's: SendNpcStatus.)
+            auto status = m;
+            if (status.player != proto::kNoPlayer && !m_players.contains(status.player))
+              status.player = proto::kNoPlayer;
             ShareNpc(status, player, peer);
             if (here && status.player != m_you)
               out.push_back(events::HostNpcStatus{status});

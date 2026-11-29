@@ -15,6 +15,7 @@
 #include "tandem/sim/social.hpp"
 #include "tandem/sim/story.hpp"
 #include "tandem/sim/streets.hpp"
+#include "tandem/sim/talk.hpp"
 #include "tandem/sim/world.hpp"
 
 #include <chrono>
@@ -74,6 +75,7 @@ public:
   const SimV &V() const { return m_v; }
   const HostWorld *World() const { return m_world.get(); }
   const Scene &Seen() const { return m_scene; }
+  const Talk &Talker() const { return m_talk; }
   // Host: the card it says (none: it hosts on no relay).
   std::optional<proto::HostCard> Card() const { return m_card; }
   const Endpoint *Wire() const { return m_endpoint.get(); }
@@ -102,6 +104,7 @@ private:
   SimV m_v;
   Social m_social;
   Streets m_streets;
+  Talk m_talk;
   std::unique_ptr<HostWorld> m_world;
   std::unique_ptr<StoryDirector> m_story;
   std::unique_ptr<net::Shaper> m_shaper;

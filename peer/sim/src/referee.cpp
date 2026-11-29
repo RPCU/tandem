@@ -1184,8 +1184,14 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
       message);
   if (!finite)
     Add("value.not-finite", std::format("{} carries a number that is not finite", name));
-  if (!inRange)
-    Add("value.range", std::format("{} carries a value out of its range", name));
+  if (!inRange) {
+    std::string what;
+    if (const auto *path = std::get_if<p::ThrowPath>(&message))
+      what = std::format(" (throw {} at {:.0f},{:.0f},{:.0f} going {:.0f},{:.0f},{:.0f} m/s)",
+                         path->id, path->position.x, path->position.y, path->position.z,
+                         path->velocity.x, path->velocity.y, path->velocity.z);
+    Add("value.range", std::format("{} carries a value out of its range{}", name, what));
+  }
   // One clock, the host's: a state stamped far from it was made on another.
   if (timeUs != 0 && hostUs != 0) {
     const auto skew = timeUs > hostUs ? timeUs - hostUs : hostUs - timeUs;
@@ -1416,8 +1422,16 @@ void Referee::CheckListen(p::PlayerId owner, const p::Message &message, const ch
       }
       return;
     }
-    for (const auto &actor : said->actors)
+    for (const auto &actor : said->actors) {
       NeedNpc(actor.npc, name);
+      m_listenCastUs[{owner, actor.npc}] = m_nowUs;
+    }
+    // A body that overtook the word that cast it (another channel) is its.
+    std::erase_if(m_listenEarly, [&](const auto &early) {
+      return early.first.first == owner &&
+             std::ranges::any_of(
+                 said->actors, [&](const auto &actor) { return actor.npc == early.first.second; });
+    });
     m_listen[owner] = *said;
     return;
   }
@@ -1442,10 +1456,14 @@ void Referee::CheckListen(p::PlayerId owner, const p::Message &message, const ch
     return;
   }
   if (const auto *pose = std::get_if<p::ListenPose>(&message); pose && !casts(pose->npc)) {
+    // (A body rides another channel than the cast: one of an actor that
+    // just left it, or that overtook the word casting it, is its.)
     const auto ended = m_listenEndedUs.find(owner);
-    if (ended == m_listenEndedUs.end() || m_nowUs - ended->second > 1'000'000)
-      Add("listen.not-cast",
-          std::format("player {} sent npc {}'s body, not of its scene", owner, pose->npc));
+    const auto cast = m_listenCastUs.find({owner, pose->npc});
+    const bool late = (ended != m_listenEndedUs.end() && m_nowUs - ended->second <= 1'000'000) ||
+                      (cast != m_listenCastUs.end() && m_nowUs - cast->second <= 1'000'000);
+    if (!late)
+      m_listenEarly.try_emplace({owner, pose->npc}, m_nowUs);
   }
 }
 
@@ -2511,6 +2529,14 @@ void Referee::Tick(std::uint64_t nowUs) {
   // A clock read before the last message was stamped: no earlier than it.
   nowUs = std::max(nowUs, m_nowUs);
   m_nowUs = nowUs;
+  // A listen-in body no word cast within a second (CheckListen).
+  std::erase_if(m_listenEarly, [&](const auto &early) {
+    if (nowUs - early.second <= 1'000'000)
+      return false;
+    Add("listen.not-cast", std::format("player {} sent npc {}'s body, not of its scene",
+                                       early.first.first, early.first.second));
+    return true;
+  });
   const auto &limits = m_options.limits;
   const auto seconds = [&](std::uint64_t sinceUs) {
     return static_cast<double>(nowUs - sinceUs) / 1e6;

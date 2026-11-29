@@ -443,6 +443,9 @@ bool Deliver(Endpoint &endpoint, const Outgoing &outgoing) {
           endpoint.SendNpcVoice(m);
         else if constexpr (std::is_same_v<M, p::HostCard>)
           endpoint.SetHostCard(m);
+        // A minor conversation of ours, for the players near (scene-replay.md §14).
+        else if constexpr (std::is_same_v<M, p::ListenScene> || std::is_same_v<M, p::ListenLine>)
+          endpoint.SendListen(m);
         else if constexpr (std::is_same_v<M, p::NpcActionReply>)
           endpoint.SendNpcActionReply(outgoing.to, m);
         else

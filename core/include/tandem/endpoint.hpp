@@ -1669,7 +1669,11 @@ private:
   std::map<proto::NpcId, pose::PoseEncoder> m_actorEncoders; // host
   std::map<proto::NpcId, pose::PoseDecoder> m_actorDecoders; // guest
   // Listen in (endpoint_listen.cpp).
-  listen::Audience m_listenAudience;                           // host
+  listen::Audience m_listenAudience; // host
+  // Host: the cast each listener was last told of each owner's scene (its
+  // bodies and speakers are those: one it was not told of names nobody to
+  // it, until the owner says its scene again).
+  std::map<std::pair<proto::PlayerId, proto::PlayerId>, std::vector<proto::NpcId>> m_listenCast;
   std::optional<proto::ListenScene> m_listenOut;               // our own scene, as last said
   std::map<proto::PlayerId, proto::ListenScene> m_listenHeard; // others', heard by our game
   scene::Pacer m_listenPacer{listen::kPoseBytesPerSecond};

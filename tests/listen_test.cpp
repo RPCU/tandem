@@ -496,6 +496,28 @@ TEST_CASE("listening in through the endpoints: a guest's vendor, the near ones h
       all,
       [&](std::size_t i, const auto &events) {
         listen(i, events);
+        return Count(atB.cues, Kind::Begin) == 1;
+      },
+      6s));
+  // Told a cast without the vendor (b showed none of it yet), b gets no
+  // body of it, though it shows it now: the referee's listen.not-cast
+  // (sim-fuzz, 2026-11-29). A second on, its body still names nobody to b.
+  if (Count(atB.cues, Kind::Actor) == 0) {
+    REQUIRE(Pump(all, [&](std::size_t, const auto &) { return b->SharedNpcs().contains(7); }));
+    a->SendActorPose(pose);
+    Pump(
+        all,
+        [&](std::size_t i, const auto &events) {
+          listen(i, events);
+          return false;
+        },
+        1200ms);
+    CHECK(Count(atB.cues, Kind::Actor) == 0);
+  }
+  REQUIRE(Pump(
+      all,
+      [&](std::size_t i, const auto &events) {
+        listen(i, events);
         // a's game says its scene again every two seconds: a cast b was not
         // told of yet comes with the next.
         if (i == 1)
