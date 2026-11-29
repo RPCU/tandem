@@ -19,7 +19,7 @@ cmd npc spawn 1 Character.rcr_sixthstreet_hooligan_melee1_knife_wa
 expect 'npc spawn: 1 gangers ahead' 10
 pause 4
 cmd test follower
-expect 'test follower: npc [0-9]+ \(Character\.rcr_sixthstreet_hooligan_melee1_knife_wa\) follows our V: companion true' 10
+expect 'test follower: npc [0-9]+ \(Character\.rcr_sixthstreet_hooligan_melee1_knife_wa\) follows our V \(its follower role set\)' 10
 pause 2
 mark
 cmd test follower report
