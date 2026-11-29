@@ -563,6 +563,8 @@ public class TandemBosses {
 
   // The queues the hooks below fill (any thread), on our tick.
   private func TakeQueued(npcs: ref<TandemNpcs>) -> Void {
+    // (Each once: the queue drops the copy a second component of the boss
+    // heard, Combat::QueueBossAiEvent.)
     let heard = TandemFight.TakeBossAiEvents();
     for event in heard {
       let npc = TandemHacks.NpcOf(this.m_game, event.entity);

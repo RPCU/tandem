@@ -127,8 +127,9 @@ of the boss's own machinery from that word.
   `ScannerOn`/`ScannerOff`, Cerberus's `CerberusScan`, eye flares, a
   scanner's `ScanShort`/`ScanLong`/`ScanDanger`/`StopScanning`) are heard on
   the owner (a wrap of each component's `OnAIEvent` queues the name:
-  `TandemFight.QueueBossAiEvent`), sent with the NPC's animation states, a
-  count with each (`TandemNpcAnims.AiEvent`), and queued as the same
+  `TandemFight.QueueBossAiEvent`), sent with the NPC's animation states
+  once however many of its components heard it, a count with each
+  (`TandemNpcAnims.AiEvent`), and queued as the same
   `AIEvent` on the proxy, whose own components play it: once per count, the
   last one for a latecomer.
 - **A scripted kill of a V** (`ScriptedKill`, protocol 27): Cerberus's
