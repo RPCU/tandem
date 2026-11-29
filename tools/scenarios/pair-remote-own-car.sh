@@ -9,7 +9,9 @@ partner_join
 pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
 note "the partner is player $pid"
 pcmd garage summon
-expect_partner 'garage: summon asked \(true\)' 10
+# Its answer is noted, not kept to: the engine answers false although the
+# car comes (as garage-summon-host); the car's own line below is the proof.
+expect_partner 'garage: summon asked \((true|false)\)' 10
 expect_partner 'garage: our Vehicle\.[A-Za-z0-9_]+ is here' 60
 pmark
 mark
