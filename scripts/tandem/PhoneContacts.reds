@@ -280,6 +280,22 @@ public class TandemPhoneContacts {
     return done;
   }
 
+  // What PhoneSystem.IsPhoneEnabled reads (final.reds 240998), for the log:
+  // phone-link, phone-ring and phone-trade found it off at the test field,
+  // why unsaid (2026-11-29).
+  public static func WhyOff(game: GameInstance) -> String {
+    let player = GetPlayer(game);
+    if !IsDefined(player) {
+      return "no V";
+    }
+    let psm = GameInstance.GetBlackboardSystem(game).GetLocalInstanced(player.GetEntityID(), GetAllBlackboardDefs().PlayerStateMachine);
+    let combat = IsDefined(psm) ? psm.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Combat) : -1;
+    let tier = IsDefined(psm) ? psm.GetInt(GetAllBlackboardDefs().PlayerStateMachine.HighLevel) : -1;
+    let noPhone = StatusEffectSystem.ObjectHasStatusEffectWithTag(player, n"NoPhone");
+    let interrupted = StatusEffectSystem.ObjectHasStatusEffectWithTag(player, n"PhoneInterrupted");
+    return s"combat \(combat), tier \(tier), NoPhone \(noPhone), PhoneInterrupted \(interrupted)";
+  }
+
   private static func Verb(action: Int32) -> String {
     if action == 1 {
       return "call";
@@ -310,7 +326,7 @@ public class TandemPhoneContacts {
       let phone = GameInstance.GetScriptableSystemsContainer(this.m_game).Get(n"PhoneSystem") as PhoneSystem;
       let enabled = IsDefined(phone) && phone.IsPhoneEnabled();
       let active = GameInstance.GetBlackboardSystem(this.m_game).Get(GetAllBlackboardDefs().UI_ComDevice).GetBool(GetAllBlackboardDefs().UI_ComDevice.ContactsActive);
-      TandemNative.Log(s"phone: opening the contacts list (phone enabled \(enabled), contacts active \(active))");
+      TandemNative.Log(s"phone: opening the contacts list (phone enabled \(enabled), contacts active \(active)\(enabled ? "" : ", " + TandemPhoneContacts.WhyOff(this.m_game)))");
     } else if Equals(verb, "close") {
       GameInstance.GetBlackboardSystem(this.m_game).Get(GetAllBlackboardDefs().UI_ComDevice).SetBool(GetAllBlackboardDefs().UI_ComDevice.ContactsActive, false, true);
       TandemNative.Log("phone: closing the contacts list");
