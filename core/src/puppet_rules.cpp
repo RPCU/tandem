@@ -1,0 +1,45 @@
+#include "tandem/puppet_rules.hpp"
+
+namespace tandem::puppets {
+Look LookStep(bool dressed, bool lookChanged, bool bodyOn, float lookRetryAt, float now) {
+  if (!dressed)
+    return Look::Dress;
+  if (lookChanged)
+    return Look::Redress;
+  return !bodyOn && now >= lookRetryAt ? Look::Retry : Look::Keep;
+}
+
+bool StandsIn(std::string_view record) {
+  return record.starts_with("Character.TandemPuppet") && record != "Character.TandemPuppetTest";
+}
+
+Arm ArmStep(bool dressed, bool heldChanged, float armCheckAt, float now) {
+  if (!dressed)
+    return Arm::Keep;
+  if (heldChanged)
+    return Arm::Rearm;
+  return armCheckAt > 0.0f && now >= armCheckAt ? Arm::Check : Arm::Keep;
+}
+
+bool Reseats(bool dressed, bool seatChanged) { return dressed && seatChanged; }
+
+Seat SeatStep(bool wantsSeat, float seatRetryAt, bool seated, float seatCheckAt, float now) {
+  if (wantsSeat && now >= seatRetryAt)
+    return Seat::Try;
+  return seated && seatCheckAt > 0.0f && now >= seatCheckAt ? Seat::Check : Seat::Keep;
+}
+
+bool FollowsCar(bool car, bool ourWheel) { return car && !ourWheel; }
+
+bool Posed(bool dressed, bool mirror) { return dressed && !mirror; }
+
+bool ReattachDue(bool controlled, float reattachAt, float now) {
+  return !controlled && reattachAt > 0.0f && now > reattachAt;
+}
+
+bool ControllerDue(bool mirror, bool controlled, bool wants) {
+  return !mirror && !controlled && wants;
+}
+
+bool ArrivalDue(float arrivalAt, float now) { return arrivalAt > 0.0f && now >= arrivalAt; }
+} // namespace tandem::puppets
