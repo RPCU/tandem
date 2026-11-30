@@ -1648,7 +1648,9 @@ public class TandemSystem extends ScriptableSystem {
 
   // Commands that make sense without a session.
   private static func SoloCommand(command: String) -> Bool {
-    return Equals(command, "where") || StrBeginsWith(command, "teleport") || StrBeginsWith(command, "god ");
+    // story world: our own world's facts, read solo too (after the trip
+    // home: hostworld-leave). test reload: our save loaded again.
+    return Equals(command, "where") || StrBeginsWith(command, "teleport") || StrBeginsWith(command, "god ") || StrBeginsWith(command, "story world") || Equals(command, "test reload");
   }
 
   // coop status | coop host [PORT] | coop join ADDRESS[:PORT] | coop address
