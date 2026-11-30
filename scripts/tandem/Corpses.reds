@@ -77,6 +77,16 @@ public class TandemCorpses {
     ArrayClear(this.m_watched);
   }
 
+  // Test reset: the bodies the last scenario left are watched no more (their
+  // physics gone once V is put back, each read a `corpse pose` fallback in
+  // the next scenario: outcomes-knockout 2026-11-30).
+  public func ClearTest() -> Void {
+    for watch in this.m_watched {
+      TandemPresence.ForgetCorpse(watch.npc);
+    }
+    ArrayClear(this.m_watched);
+  }
+
   // ---- the owner: one of our shared NPCs died or was knocked out ----
 
   public static func Watch(game: GameInstance, npc: Uint32, id: EntityID) -> Void {
