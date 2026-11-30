@@ -142,6 +142,11 @@ if [ "${TANDEM_SSH_MUX:-1}" != 0 ] && mkdir -p "$HOME/.cache/tandem"; then
   ssh_mux=(-o ControlMaster=auto -o "ControlPath=$HOME/.cache/tandem/ssh-%C" -o ControlPersist=300)
 fi
 remote() { ssh "${ssh_mux[@]}" "$host" "$@"; }
+# fresh_vrecord: no co-op record of our V on disk (vrecord.txt, the trip
+# home's): one a previous run left, its baseline taken after that run's
+# gains, meets test reset's save, which never had them, and is held
+# (hostworld-crash-facts' first run after hostworld-leave, 2026-11-30).
+fresh_vrecord() { remote "rm -f '$dir/red4ext/plugins/tandem/vrecord.txt'"; }
 # (In the background: exec, so that $! is ssh itself and a kill stops it.)
 remote_exec() { exec ssh "${ssh_mux[@]}" "$host" "$@"; }
 

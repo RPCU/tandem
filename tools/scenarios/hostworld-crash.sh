@@ -5,6 +5,7 @@
 # nothing: in a session the guest never saves, so the save on disk is its
 # own world. The record (vrecord.txt beside tandem.ini) is applied at the
 # next load of that V. Unattended: every check is read from the log.
+fresh_vrecord
 ensure join host_world=on
 # An entry of our story whose people stand near us waits until they stream out.
 allow_fallback "host entry"
