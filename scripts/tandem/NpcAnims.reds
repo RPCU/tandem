@@ -239,8 +239,11 @@ public class TandemSpot {
   public let replays: Int32;
   // Out within 3 s of going in once already at this resource (its entry's
   // sequence ran to the exit before the first keep-alive jump): a second
-  // time is the fallback, never a loop.
+  // time is the fallback, never a loop. Out that soon up to three times,
+  // each time jumped sooner: its run is read twice a second, so 0.6 of a
+  // reading can still be longer than the entry (0.78 s, again: 2026-11-30).
   public let quickOut: Bool;
+  public let quickOuts: Int32;
   // When it was last jumped to its entry, last checked for being in.
   public let jumpedAt: Float;
   public let checkedAt: Float;
@@ -292,6 +295,7 @@ public class TandemSpot {
       case 2:
         if want != this.path {
           this.quickOut = false;
+          this.quickOuts = 0;
           this.period = 0.0; // the next resource's entries are its own
           this.state = 3;
           this.since = now;
@@ -318,7 +322,7 @@ public class TandemSpot {
           break;
         }
         this.checkedAt = now;
-        if !workspots.IsActorInWorkspot(body) && now - this.since < 3.0 && !this.quickOut && now - this.jumpedAt > 0.0 {
+        if !workspots.IsActorInWorkspot(body) && now - this.since < 3.0 && this.quickOuts < 3 && now - this.jumpedAt > 0.0 {
           // Out within 3 s of going in, after its jump: the owner's entry's
           // sequence is shorter than that (an entry of 1.7 s ran to its exit
           // in every copy jumped to it; the first copies out within 3 s were
@@ -328,7 +332,8 @@ public class TandemSpot {
           // standing: pair-crowd-crossings 2026-11-29; 0.25 s at least).
           let ran = now - this.jumpedAt;
           this.quickOut = true;
-          this.period = MaxF(0.25, ran * 0.6);
+          this.quickOuts += 1;
+          this.period = MaxF(0.25, ran * (this.quickOuts == 1 ? 0.6 : 0.4));
           this.replays += 1;
           this.state = 0;
           let path = this.path;
@@ -362,6 +367,7 @@ public class TandemSpot {
           // (read twice a second), not under 1.5 s.
           let ran = now - this.jumpedAt;
           this.quickOut = false;
+          this.quickOuts = 0;
           if ran > 0.0 && ran < this.Period() {
             this.period = MaxF(1.0, ran * 0.6);
             TandemNative.LogDebug(s"\(label) workspot \(this.path) ran to its exit \(ran) s after its jump: jumped every \(this.period) s");
