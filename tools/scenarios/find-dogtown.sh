@@ -11,13 +11,10 @@ for dy in 0 -200 -400 -600 -800 -1000; do
   for dx in 0 -200 -400 -600 -800 -1000; do
     x=$(awk -v c="$cx" -v d="$dx" 'BEGIN { print c + d }')
     y=$(awk -v c="$cy" -v d="$dy" 'BEGIN { print c + d }')
-    from=$(settled_lines)
+    # A drop from 120 m never says "teleport: settled" (its place is not
+    # the one asked: 2026-11-30): the fall's end waited out instead.
     cmd teleport "$x $y 120"
-    await_settled ours "$from" "" "" "" 40 >/dev/null || {
-      note "$x $y: no settle"
-      continue
-    }
-    pause 3 # settle: the fall's end before the district is read
+    pause 8 # settle: the fall to whatever ground is there
     query w strand where
     if [[ $w == *"dogtown true"* ]]; then
       query p position
