@@ -1476,8 +1476,8 @@ public class TandemTraffic {
         if held {
           heldBack += 1;
         }
-        // own_crowd = keep (the default for now, Npcs.reds): not announced,
-        // and left as the engine runs it.
+        // own_crowd = keep (Npcs.reds): not announced, and left as the engine
+        // runs it.
         if held && !this.KeepsOwnCrowd() {
           removed = this.Remove(vehicle, body);
           if !removed {
@@ -1830,7 +1830,7 @@ public class TandemTraffic {
   private func KeepsOwnCrowd() -> Bool {
     if !this.m_keepRead {
       this.m_keepRead = true;
-      this.m_keep = !Equals(TandemNative.Setting("own_crowd"), "suppress");
+      this.m_keep = Equals(TandemNative.Setting("own_crowd"), "keep");
     }
     return this.m_keep;
   }

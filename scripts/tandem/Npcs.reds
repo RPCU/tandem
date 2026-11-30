@@ -166,10 +166,9 @@ public class TandemNpcs {
   // game populates the streets we both see, so our crowd is turned off and
   // what still spawns there is hidden. Alone in our region, our crowd is on.
     private let m_quiet: Bool;
-  // ... unless tandem.ini own_crowd = keep (the default for now): our crowd
-  // stays as the engine runs it, said as `own crowd kept` while covered (the
-  // guest crashed in the crowd's walk right after its crowd went off,
-  // vehicles.md §13.192). m_kept: covered meanwhile.
+  // ... unless tandem.ini own_crowd = keep: our crowd stays as the engine
+  // runs it, said as `own crowd kept` while covered. m_kept: covered
+  // meanwhile.
   private let m_keepRead: Bool;
   private let m_keep: Bool;
   private let m_kept: Bool;
@@ -661,12 +660,12 @@ public class TandemNpcs {
     return this.m_densityAt > 0.0 && this.m_now >= this.m_densityAt ? this.m_now - this.m_densityAt : 1000.0;
   }
 
-  // tandem.ini own_crowd = keep (the default for now): our crowd is never held
-  // back (UpdateQuiet, Admitted; Traffic.reds ShareNew).
+  // tandem.ini own_crowd = keep: our crowd is never held back (UpdateQuiet,
+  // Admitted; Traffic.reds ShareNew).
   public func KeepsOwnCrowd() -> Bool {
     if !this.m_keepRead {
       this.m_keepRead = true;
-      this.m_keep = !Equals(TandemNative.Setting("own_crowd"), "suppress");
+      this.m_keep = Equals(TandemNative.Setting("own_crowd"), "keep");
     }
     return this.m_keep;
   }
@@ -703,7 +702,7 @@ public class TandemNpcs {
   private func KeepCrowd(step: TandemNpcQuiet, by: Uint32) -> Void {
     if step.crowd == 1 && !this.m_kept {
       this.m_kept = true;
-      TandemDegraded.State("own crowd kept", s"inside player \(by)'s region: tandem.ini own_crowd = keep, the default while the crowd's crash is fixed");
+      TandemDegraded.Chosen("own crowd kept", s"inside player \(by)'s region: tandem.ini own_crowd = keep");
     } else if step.crowd == 2 && this.m_kept {
       this.m_kept = false;
       TandemDegraded.Over("own crowd kept");
