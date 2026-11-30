@@ -193,13 +193,18 @@ struct HomeInput {
   bool session{};       // a guest in a session now
   bool loadedForJoin{}; // this world was loaded for the join (HoldEarly)
   bool pending{};       // a record not applied is on disk
-  bool matches{};       // the loaded V is that record's baseline
+  bool matches{};       // the loaded V (read again each second) is that record's baseline
   bool playing{};       // the world plays (no loading screen, a V)
   bool blocked{};       // the game's own save locks are on
   std::int8_t saved{};  // since a save was asked: 0 no word, 1 written, -1 failed
   bool given{};         // the gains are given (and read back)
 };
-inline constexpr double kHomeSettle = 2.0;   // a load plays this long before the record
+inline constexpr double kHomeSettle = 2.0; // a load plays this long before the record
+// A loaded V still unlike the record's after this long of play: held. The
+// scripts read it again each second until then (a V read on the load's
+// first frames held the record in 1 of 5 runs of hostworld-crash-facts,
+// 2026-11-30).
+inline constexpr double kHomeHeldAfter = 10.0;
 inline constexpr double kHomeSavedBy = 30.0; // no word of a save then: failed
 inline constexpr double kHomeSaveBy = 120.0; // the game's locks still on then: failed
 

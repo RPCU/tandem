@@ -455,6 +455,10 @@ struct TandemWorldOverlay : Red::IScriptable {
     auto &story = Story::Get();
     return vrecord::Matches(story.VLoaded(), story.VRecord().baseline);
   }
+  static Red::CString RecordMismatch() {
+    auto &story = Story::Get();
+    return Text(vrecord::Mismatch(story.VLoaded(), story.VRecord().baseline));
+  }
   // Given: marked applied on disk at once (the running game holds them now).
   static bool RecordApplied() {
     Story::Get().VRecord().applied = true;
@@ -711,6 +715,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWorldOverlay, "TandemWorldOverlay", {
   RTTI_METHOD(RecordLoad);
   RTTI_METHOD(RecordPending);
   RTTI_METHOD(RecordMatches);
+  RTTI_METHOD(RecordMismatch);
   RTTI_METHOD(RecordApplied);
   RTTI_METHOD(GainsTake);
   RTTI_METHOD(GainMoney);

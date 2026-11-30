@@ -111,6 +111,8 @@ public native class TandemWorldOverlay extends IScriptable {
   public static native func RecordLoad() -> Bool
   public static native func RecordPending() -> Bool
   public static native func RecordMatches() -> Bool
+  // What keeps the loaded V from the record's (vrecord::Mismatch).
+  public static native func RecordMismatch() -> String
   public static native func RecordApplied() -> Bool
   // The gains, worked out once before the giving, then read one by one.
   public static native func GainsTake() -> Void

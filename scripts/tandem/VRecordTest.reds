@@ -21,7 +21,8 @@
 //                             gain XP in (not at their top level), of
 //                             Level, StreetCred and the five skills, by
 //                             name: "StreetCred CoolSkill ..."; none: all top
-//   test query vitem xp [KIND...]   our V's total XP of each (default
+//   test query vitem xp [KIND...]   our V's XP of each as the record
+//                             reads it (TandemVRecord.XpOf; default
 //                             "Level StreetCred CoolSkill")
 //   test query vitem earn N [KIND...]   N XP of each earned (AddExperience):
 //                             queued
@@ -56,11 +57,10 @@ public abstract class TandemVRecordTest {
       } else if Equals(verb, "kinds") {
         value = TandemVRecordTest.Kinds(player);
       } else if Equals(verb, "xp") {
-        let dev = PlayerDevelopmentSystem.GetInstance(player);
         let kinds = TandemVRecordTest.KindsNamed(words, 2);
         value = "";
         for kind in kinds {
-          value += s"\(StrLen(value) > 0 ? " " : "")\(dev.GetTotalProfExperience(player, kind))";
+          value += s"\(StrLen(value) > 0 ? " " : "")\(TandemVRecord.XpOf(player, kind))";
         }
       } else if Equals(verb, "earn") && count >= 3 {
         value = TandemVRecordTest.Earn(game, player, StringToInt(words[2]), TandemVRecordTest.KindsNamed(words, 3));
