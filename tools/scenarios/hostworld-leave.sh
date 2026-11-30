@@ -12,6 +12,7 @@
 # top), eddies, a perk and an attribute
 # (VRecordTest.reds): back home each reads as the session left it (the
 # record's items, exactly). Unattended: every check is read from the log.
+fresh_vrecord
 ensure join host_world=on
 # An entry of our story whose people stand near us waits until they stream out.
 allow_fallback "host entry"
@@ -67,7 +68,7 @@ read -r -a xps_in <<<"$xp_in"
 for i in "${!xps_before[@]}"; do expect_changed "${xps_before[$i]}" "${xps_in[$i]:-}" up; done
 expect_changed "$money_before" "$money_in" +777
 expect_value "$dev_in" != "$dev_before"
-expect_value "$new_in" '~' 'upgraded 2\.00 .* parts [^ ]+=[^ ]+ .*slot [0-9]+:1$'
+expect_value "$new_in" '~' 'upgraded 2(\.0+)? .* parts [^ ]+=[^ ]+ .*slot [0-9]+:1$'
 expect_value "$old_in" '~' 'upgraded [1-9]'
 expect_value "$spec_in" = known
 shot hostworld-leave-in

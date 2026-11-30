@@ -9,6 +9,7 @@
 # 2026-11-29) came while entries were switched off: this run sets the
 # facts alone, and tells the entries' part from the facts'. Unattended:
 # every check is read from the log.
+fresh_vrecord
 ensure join host_world=on host_entries=off
 expect_degraded "host entries"
 mark
