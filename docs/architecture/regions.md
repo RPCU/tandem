@@ -414,14 +414,11 @@ is the region of a linked player that outranks us (`regions::Covers`,
 `TandemRegions.Covers()`): its game populates the world there. What ours
 does about its own ambient crowd and traffic, beyond the three rules above:
 
-- **Held back for now** (2026-11-29): with `own_crowd = keep`, the default
-  until the crowd's crash is fixed (a guest died in the crowd's walk right
-  after its crowd went off, twice in four runs: `vehicles.md` §13.192,
-  §13.194), none of what follows is done: our crowd and traffic stay as the
+- **`own_crowd = keep`** (a player's choice, against `own_crowd = suppress`; the default from 2026-11-29
+  until the crash in the crowd's walk was fixed, `vehicles.md` §13.192,
+  §13.194): none of what follows is done: our crowd and traffic stay as the
   engine runs them (not announced while covered), and the registry says
-  `own crowd kept` while our V is covered. The test roles set
-  `own_crowd = suppress` (`tools/game.sh role`), so the scenarios test what
-  follows.
+  `own crowd kept` (chosen) while our V is covered.
 
 - **Around a cover** (our V linked, not deep inside), by this game's
   `overlap` setting (`tandem.ini`):

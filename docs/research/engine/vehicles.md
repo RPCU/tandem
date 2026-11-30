@@ -1019,7 +1019,7 @@ The partner of pair-crowd-crossings (instance c, main 47708dc5, with
   dump): `HideIrreversibly` on our own crowd's passers-by from script ticks
   on job threads, beside the scene's detach phase, one entity detached on
   two threads as §13.157's Dispose did, and live crowd agents detached
-  behind their manager. [unverified]
+  behind their manager. [2.5-verified: the fix below ended it]
 - **tandem since**: `TandemWheels.HideForGood` (`wheels_natives.cpp`) for
   every body the scripts hid for good (`Suppress`, a body handed over, a
   disposed corpse): on the game thread's frame, eight a frame, a crowd
@@ -1028,6 +1028,9 @@ The partner of pair-crowd-crossings (instance c, main 47708dc5, with
   (no request pending, outside the detach phase; a body already detached
   too, its request then a no-op: one waited 10 s for its attach in the
   first proof run); one whose request stays pending 10 s is left
-  (`body not hidden`). The proof asked: five
-  crash-free pair-crowd-crossings with a watch finding no dangling agent.
-  [unverified]
+  (`body not hidden`). Proven 2026-11-29/30 (instances a and c,
+  pair-crowd-crossings): 0 crashes in 7 runs, 4 of them through all 6
+  crossings (before it: 2 crashes in 4), `tools/re/crowd.py -watch` finding
+  no dangling agent in any poll, no `body not hidden`. [2.5-verified]
+  While it was proven, a guest kept its own crowd by default (`own_crowd =
+keep`, `regions.md` §6); `suppress` is the default again since.
