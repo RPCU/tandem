@@ -182,6 +182,7 @@ found through this table, each number once.
 | 13.192 | A crowd manager switched off keeps its agents: the crowd's walk writes through a freed entity; the managers' spawn, cleanup, drop mark and released-stubs listener | `vehicles.md` |
 | 13.193 | Where `questWorldStateSystem` keeps the world nodes shown (+0x70) and the prefab variants (+0xe8), their setters' slots and hashes, the replicated state | `story.md` |
 | 13.194 | A passer-by hidden from a script tick (`HideIrreversibly`, the scene's detach request): the crowd's walk writes through it freed; the stub system's entity links, a manager's update stopping when the player stays | `vehicles.md` |
+| 13.195 | The arm Projectile Launch System: its item, its rounds (parts), how a round is fired, and why a copy's action is the local player's | `combat.md` |
 
 ## Top traps (one line each)
 

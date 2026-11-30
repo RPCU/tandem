@@ -850,3 +850,51 @@ pistol on the puppet's body (its record's slots are Panam's), that the left
 weapon sits right in the hand, that the `dual_wield` wrapper changes
 anything on a body whose pose is streamed, and which records carry
 `DualWield`.
+
+### 13.195 The arm Projectile Launch System: its item, its rounds, how a round is fired (2026-11-30, 2.50 scripts and tweakdb read, not run)
+
+Source: `final.reds (2.50)` (`tools/scripts-decompile.sh`) and the game's
+`r6/cache/tweakdb_ep1.bin` read offline (flats by TweakDBID). [2.5-untested].
+
+- **The arm** is `Items.ProjectileLauncher` (`Cyberware`, equip area
+  `ArmsCW`, `placementSlots` `WeaponLeft`, `RightArm`; entity
+  `a0_006__launcher_ent_ep1`; tag `DoNotRegenerateOnPartChange`). V draws it
+  into `WeaponLeft` (`EquipmentManipulationAction.RequestLeftHandCyberware`;
+  `GetRequestSlotFromItemID`, `:88168`: a `Cyb_Launcher` goes left). It has
+  **no `projectileTemplateName`**: naming it as the round spawns nothing.
+- **The round is a part** of the arm, in `AttachmentSlots.ProjectileLauncherRound`:
+  the arm's `slotPartListPreset` installs `Items.ExplosiveDamageRound`; its
+  `slotPartList` offers `Items.ExplosiveDamageRound`, `ThermalDamageRound`,
+  `ChemicalDamageRound`, `ElectricDamageRound` and two unnamed here. Each
+  round: `projectileTemplateName` `launcher_round`, `attack` /
+  `secondaryAttack` / `relicAttack` (`Attacks.MissileProjectile`,
+  `…Charged`, `…GigaChadRelicCharged` for the explosive), `startVelocity`
+  (80 explosive, 60 others), `startVelocityCharged`, `lifetime`,
+  `quickActionlaunchMode` / `chargeActionlaunchMode` (`Tracking`),
+  `collisionAction(Charged)`, `detonationDelay`, `maxBounceCount`.
+- **Firing** (`LeftHandCyberwareHelper.DetachProjectile`, `:282740`): reads the
+  arm's installed round (`ItemModificationSystem.GetAllSlots`, slot
+  `ProjectileLauncherRound`), its `projectileTemplateName`, and queues a
+  `gameprojectileSpawnerLaunchEvent` (that template) **on the arm's item in
+  `WeaponLeft`** (`ProjectileLaunchHelper.SpawnArmsLauncherProjectileWithRotation`,
+  `:180036`, or `SpawnProjectileFromScreenCenter`).
+- **The projectile** (`ProjectileLauncherRound`, `:179365`) reads every
+  parameter from the round installed on its weapon **on its owner**
+  (`SetCurrentlyInstalledRound`: `GetAllSlots(m_user, m_weapon)`), so a
+  copy launched from a puppet's arm flies as the round installed on the
+  puppet's arm. Changing that part is `TransactionSystem.ForcePartInSlot(obj,
+arm, round, ProjectileLauncherRound)` (what `ItemModificationSystem.InstallItemPart`
+  does, `:83581`).
+- **Trap for copies**: its action (quick / charged), hence its attack record,
+  speed, launch mode and collision, comes from the **local player's** PSM
+  blackboard (`ProjectileHelper.GetPSMBlackboardIntVariable`:
+  `GetLocalPlayerMainGameObject`, `LeftHandCyberware` 8 quick, 9 charged),
+  read in `OnProjectileInitialize` (`SetProjectileLauncherAction`) and
+  `GeneralLaunchSetup`. On another game the copy gets `None`: speed −1, no
+  attack record. A copy must have `m_actionType` set from the thrower's word
+  (`proto::kThrowQuick` / `kThrowCharged`, unused by the scripts so far) before
+  its `OnShoot` runs, then `SetCollisionAction` again.
+
+To check in game: that `GiveItem(ItemID.FromTDBID(Items.ProjectileLauncher))`
+on a puppet installs the preset round, and that `ForcePartInSlot` takes a
+round not in the puppet's inventory.
