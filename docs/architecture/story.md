@@ -944,7 +944,14 @@ off`) never saves, its disk is its own world. The baseline of its V is
   at the next load of that V. A crash leaves the last record (at most 5 s
   old): applied the same way;
 - the record is applied only to the V it was taken from (its baseline
-  must match the loaded V); else it waits, said (`v record held`).
+  must match the loaded V, read each second from 2 s of play: one read on
+  its load's first frames held the record in 1 of 5 runs of
+  `hostworld-crash-facts`, 2026-11-30); a V still
+  unlike it after 10 s of play (`kHomeHeldAfter`) holds it, said with what
+  differs (`v record held`, `vrecord::Mismatch`). XP per proficiency is
+  the curve's XP of each level reached plus the XP into the current one
+  (`TandemVRecord.XpOf`; the game's `GetTotalProfExperience` is the whole
+  curve's, the same whatever V earned: no XP came home until 2026-11-30).
 
 **Why a crash cannot touch the save**: in a session the guest never saves
 (three locks, `progress::Leave`; its Home mode never saves and stays

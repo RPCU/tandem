@@ -110,6 +110,12 @@ Fix Restore(const Snapshot &target, const Snapshot &actual);
 // played on: the record waits (`v record held`).
 bool Matches(const Snapshot &loaded, const Snapshot &baseline);
 
+// What keeps the loaded V from the record's baseline, for the log of a
+// held record: up to four of its differences, each "xp Level 1234 (the
+// record's 1200)", "money …", "item RECORD:SEED …", "perk …", "attribute
+// …", then how many more; empty when they match.
+std::string Mismatch(const Snapshot &loaded, const Snapshot &baseline);
+
 // The record as written beside tandem.ini: the session it came from, its
 // baseline, the V now, the ledger's lines noted in the session (the
 // story system's own text, given back as they were), and whether it was

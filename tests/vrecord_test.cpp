@@ -74,6 +74,25 @@ TEST_CASE("v record: it is given only to the V it was taken from") {
   CHECK(Matches(other, base));
 }
 
+TEST_CASE("v record: a held record says what differs") {
+  const auto base = Base();
+  CHECK(Mismatch(base, base).empty());
+  auto other = base;
+  other.xp["Level"] += 5;
+  other.money -= 2;
+  CHECK(Mismatch(other, base) ==
+        "xp Level 12005 (the record's 12000); money 4998 (the record's 5000)");
+  other = base;
+  other.items[{0xBBull, 0}] = 29;
+  other.items[{0xCCull, 3}] = 1;
+  other.perks.clear();
+  other.attributes["Strength"] = 6;
+  other.xp.erase("Assault"); // not read
+  CHECK(Mismatch(other, base) == "xp Assault 0 (the record's 400); item bb:0 29 (the record's 30); "
+                                 "item cc:3 1 (the record's 0); perk Body_Left_Milestone_1 0 (the "
+                                 "record's 1); 1 more");
+}
+
 TEST_CASE("v record: its file, written and read back; a cut one is none") {
   Record record{.session = 0x1234abcd, .baseline = Base(), .now = Base(), .ledger = {"q 1 a b"}};
   record.now.money = -3; // read as written, sign and all
@@ -324,9 +343,19 @@ TEST_CASE("home: after a load the record is given to its V, then saved") {
   Home other;
   other.Loaded(0);
   CHECK(other.Tick({.now = 0, .pending = true, .playing = true}) == HomeAction::None);
-  CHECK(other.Tick({.now = kHomeSettle, .pending = true, .playing = true}) == HomeAction::Held);
-  CHECK(other.Tick({.now = 9, .pending = true, .playing = true}) == HomeAction::None);
+  CHECK(other.Tick({.now = kHomeSettle, .pending = true, .playing = true}) == HomeAction::None);
+  CHECK(other.Tick({.now = kHomeHeldAfter, .pending = true, .playing = true}) == HomeAction::Held);
+  CHECK(other.Tick({.now = kHomeHeldAfter + 1, .pending = true, .playing = true}) ==
+        HomeAction::None);
   CHECK(other.Step() == HomeStep::Held);
+
+  // A V read too early (its first frames), read again: given once it matches.
+  Home late;
+  late.Loaded(0);
+  CHECK(late.Tick({.now = 0, .pending = true, .playing = true}) == HomeAction::None);
+  CHECK(late.Tick({.now = kHomeSettle, .pending = true, .playing = true}) == HomeAction::None);
+  CHECK(late.Tick({.now = kHomeSettle + 1, .pending = true, .matches = true, .playing = true}) ==
+        HomeAction::Give);
 
   // Nothing waiting: nothing to do.
   Home none;

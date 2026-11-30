@@ -185,6 +185,57 @@ bool Matches(const Snapshot &loaded, const Snapshot &baseline) {
          loaded.items == baseline.items;
 }
 
+std::string Mismatch(const Snapshot &loaded, const Snapshot &baseline) {
+  constexpr std::size_t kShown = 4;
+  std::vector<std::string> said;
+  std::size_t count = 0;
+  const auto note = [&](std::string text) {
+    if (said.size() < kShown)
+      said.push_back(std::move(text));
+    ++count;
+  };
+  const auto values = [&](std::string_view what, const std::map<std::string, std::int32_t> &have,
+                          const std::map<std::string, std::int32_t> &want) {
+    std::set<std::string> names;
+    for (const auto &[name, n] : have)
+      names.insert(name);
+    for (const auto &[name, n] : want)
+      names.insert(name);
+    for (const auto &name : names) {
+      const auto a = have.find(name);
+      const auto b = want.find(name);
+      const auto ours = a == have.end() ? 0 : a->second;
+      const auto theirs = b == want.end() ? 0 : b->second;
+      if (a == have.end() || b == want.end() || ours != theirs)
+        note(std::format("{} {} {} (the record's {})", what, name, ours, theirs));
+    }
+  };
+  values("xp", loaded.xp, baseline.xp);
+  if (loaded.money != baseline.money)
+    note(std::format("money {} (the record's {})", loaded.money, baseline.money));
+  std::set<ItemKey> keys;
+  for (const auto &[key, n] : loaded.items)
+    keys.insert(key);
+  for (const auto &[key, n] : baseline.items)
+    keys.insert(key);
+  for (const auto &key : keys) {
+    const auto a = loaded.items.find(key);
+    const auto b = baseline.items.find(key);
+    const auto ours = a == loaded.items.end() ? 0 : a->second;
+    const auto theirs = b == baseline.items.end() ? 0 : b->second;
+    if (a == loaded.items.end() || b == baseline.items.end() || ours != theirs)
+      note(std::format("item {:x}:{} {} (the record's {})", key.first, key.second, ours, theirs));
+  }
+  values("perk", loaded.perks, baseline.perks);
+  values("attribute", loaded.attributes, baseline.attributes);
+  std::string out;
+  for (const auto &text : said)
+    out += (out.empty() ? "" : "; ") + text;
+  if (count > said.size())
+    out += std::format("; {} more", count - said.size());
+  return out;
+}
+
 bool Fix::Empty() const { return Size() == 0; }
 
 std::size_t Fix::Size() const {

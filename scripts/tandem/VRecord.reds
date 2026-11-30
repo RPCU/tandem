@@ -13,8 +13,8 @@ public class TandemVRecord {
   private let m_lastWrite: Float;
   // The join's save: 0 none this session, 1 written, -1 failed.
   private let m_joinSaved: Int32;
-  // The V as loaded was read for this load.
-  private let m_loadedRead: Bool;
+  // The V as loaded: when it was last read for this load (-1.0: not yet).
+  private let m_loadedAt: Float;
   // Giving: when the requests were queued, and done.
   private let m_givenAt: Float;
   private let m_given: Bool;
@@ -34,7 +34,7 @@ public class TandemVRecord {
     this.m_game = game;
     this.m_story = story;
     this.m_joinSaved = 0;
-    this.m_loadedRead = false;
+    this.m_loadedAt = -1.0;
     this.m_given = false;
     this.m_givenAt = 0.0;
     this.m_asked = false;
@@ -76,9 +76,12 @@ public class TandemVRecord {
     let heldEarly = IsDefined(story) && story.HeldEarly();
     // A test game never saves (saves = off): its disk is its own world.
     let loadedForJoin = heldEarly || this.m_joinSaved > 0 || !TandemWorldOverlay.SavesOn();
-    // Settling after a load: our V as loaded, read once it plays.
-    if !this.m_loadedRead && playing && TandemWorldOverlay.HomeStep() == 3 && TandemWorldOverlay.RecordPending() {
-      this.m_loadedRead = true;
+    // Settling after a load: our V as loaded, read once it plays and again
+    // each second until core gives or holds the record (a V read on its
+    // first frames differs from the one that plays on: progress::Home,
+    // kHomeHeldAfter).
+    if playing && TandemWorldOverlay.HomeStep() == 3 && TandemWorldOverlay.RecordPending() && (this.m_loadedAt < 0.0 || now - this.m_loadedAt >= 1.0) {
+      this.m_loadedAt = now;
       this.Snapshot(2);
     }
     // A test game never saves (Save counts it written): its own lock, there
@@ -120,8 +123,9 @@ public class TandemVRecord {
         TandemCoop.Notice(this.m_game, "HostWorld-Home");
         break;
       case 7:
-        TandemNative.Log("home: the co-op record on disk is not this V's (another save, or played on): it waits");
-        TandemDegraded.Fallback("v record held", "the loaded V is not the one the record was taken from");
+        let differs = TandemWorldOverlay.RecordMismatch();
+        TandemNative.Log(s"home: the co-op record on disk is not this V's (another save, or played on): it waits (\(differs))");
+        TandemDegraded.Fallback("v record held", s"the loaded V is not the one the record was taken from: \(differs)");
         TandemCoop.Notice(this.m_game, "HostWorld-Held");
         break;
       case 8:
@@ -495,12 +499,48 @@ public class TandemVRecord {
     }
   }
 
+  // Our V's XP of one kind as the game counts it: the curve's XP of each
+  // level it reached (from level L - 1 to L: the curve at L, as
+  // PlayerDevelopmentData.GetExperienceForNextLevel reads it) and the XP
+  // into the level it is at; -1: no such proficiency. Not the
+  // development's GetTotalProfExperience: that is the XP of every level to
+  // the top, the same whatever V earned (the trip home carried no XP,
+  // 2026-11-30).
+  // script logic: engine glue: the game's curve read level by level.
+  public static func XpOf(player: ref<PlayerPuppet>, kind: gamedataProficiencyType) -> Int32 {
+    let data = PlayerDevelopmentSystem.GetData(player);
+    if !IsDefined(data) {
+      return -1;
+    }
+    let level = data.GetProficiencyLevel(kind);
+    if level < 0 {
+      return -1;
+    }
+    let total = data.GetCurrentLevelProficiencyExp(kind);
+    let record = RPGManager.GetProficiencyRecord(kind);
+    if !IsDefined(record) {
+      return total;
+    }
+    let curveSet = record.CurveSetName();
+    let column = record.CurveName();
+    if !IsNameValid(curveSet) || !IsNameValid(column) {
+      return total;
+    }
+    let curves = GameInstance.GetStatsDataSystem(player.GetGame());
+    let i = 1;
+    while i <= level {
+      total += Cast<Int32>(curves.GetValueFromCurve(curveSet, Cast<Float>(i), column));
+      i += 1;
+    }
+    return total;
+  }
+
   // Its XP, perks and attributes.
   private func SnapshotDevelopment(which: Int32, player: ref<PlayerPuppet>) -> Void {
     let dev = PlayerDevelopmentSystem.GetInstance(player);
     let profs = [gamedataProficiencyType.Level, gamedataProficiencyType.StreetCred, gamedataProficiencyType.CoolSkill, gamedataProficiencyType.IntelligenceSkill, gamedataProficiencyType.ReflexesSkill, gamedataProficiencyType.StrengthSkill, gamedataProficiencyType.TechnicalAbilitySkill, gamedataProficiencyType.Espionage];
     for prof in profs {
-      TandemWorldOverlay.SnapXp(which, IntToString(EnumInt(prof)), dev.GetTotalProfExperience(player, prof));
+      TandemWorldOverlay.SnapXp(which, IntToString(EnumInt(prof)), TandemVRecord.XpOf(player, prof));
     }
     let i = 0;
     let perks = EnumInt(gamedataNewPerkType.Count);

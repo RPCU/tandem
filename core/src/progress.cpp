@@ -228,6 +228,8 @@ HomeAction Home::Tick(const HomeInput &input) {
       return HomeAction::None;
     }
     if (!input.matches) {
+      if (input.now - m_since < kHomeHeldAfter)
+        return HomeAction::None;
       m_step = HomeStep::Held;
       return HomeAction::Held;
     }
