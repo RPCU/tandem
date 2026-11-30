@@ -1053,10 +1053,17 @@ load() {
     [ "$tries" -le 30 ] || die "$name: the save did not finish loading in 4 minutes"
   done
   # A save that loads a dead V (the death screen) is no game to test on.
-  command_file test query health >/dev/null 2>&1 || true
-  sleep 2
-  local health
-  health=$(log 200 2>/dev/null | sed -n 's/.*test query: health = \([0-9.]*\).*/\1/p' | tail -1)
+  # Asked up to 5 times, 3 s apart, its answer looked for in the last 3000
+  # lines: a game busy just after its load answered in more than 2 s, or
+  # wrote over 200 lines meanwhile (4 false "answers no command" in batch22,
+  # each game playing, 2026-11-30).
+  local health=''
+  for _ in 1 2 3 4 5; do
+    command_file test query health >/dev/null 2>&1 || true
+    sleep 3
+    health=$(log 3000 2>/dev/null | sed -n 's/.*test query: health = \([0-9.]*\).*/\1/p' | tail -1)
+    [ -z "$health" ] || break
+  done
   case ${health:-} in
   "") die "$name: loaded, but the game answers no command (paused on the death screen?)" ;;
   0 | 0.0*) die "$name: the save loads a dead V (health $health): move its newest save aside" ;;
