@@ -40,8 +40,7 @@
 //                        ; the host's cutscenes (no watch camera)
 //   scene_rigs = on      ; with scene_replay = on: on: a speaking actor's face and
 //                        ; the bodies of drones and robots are streamed too
-//   host_world = off     ; guest: on: the host's world on yours while joined (off by default for
-//   now)
+//   host_world = on      ; guest: on: the host's world on yours while joined
 //                        ; (its gates, areas, story people); every way out loads
 //                        ; your own save, your V keeping what it earned
 //   host_entries = on    ; guest, with host_world: off: the host's facts alone,
@@ -359,7 +358,7 @@ struct Config {
   // Guest: the host's world on ours (docs/architecture/story.md, "The
   // host's world"), every way out loading our own save (progression.md,
   // "The trip home"); off: our own world and the `leave` steps.
-  bool hostWorld{false}; // off until the 2026-11-29 overlay crash is fixed (story.md)
+  bool hostWorld{true};
   // With it: the host's story community entries set too (off: its facts alone).
   bool hostEntries{true};
   // The V's record of the trip home, beside tandem.ini.
