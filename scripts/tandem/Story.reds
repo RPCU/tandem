@@ -180,8 +180,11 @@ public class TandemStorySystem extends ScriptableSystem {
 
   // At the load, or when the co-op menu starts a session in a loaded game
   // (TandemSystem.BeginSession): either way after the session was chosen.
+  // Also with no session when a co-op record of our V waits on disk: the
+  // trip home chooses solo (progress_natives.cpp LeaveTick) before our own
+  // save loads, and the record is given in that world (hostworld-leave).
   public func Begin() -> Void {
-    if !TandemStory.StoryOn() {
+    if !TandemStory.StoryOn() && !TandemWorldOverlay.RecordLoad() {
       return;
     }
     if this.m_inGame {
