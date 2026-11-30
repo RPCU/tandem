@@ -126,6 +126,10 @@ public class TandemTestReset {
         traffic.ClearTest();
       }
     }
+    let corpses = TandemCorpses.Of(this.m_game);
+    if IsDefined(corpses) {
+      corpses.ClearTest();
+    }
     // Story: no test private scene, no test quest freeze.
     TandemStorySystem.Get(this.m_game).Command("story private off");
     TandemStorySystem.Get(this.m_game).Command("story hub off");
