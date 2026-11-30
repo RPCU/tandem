@@ -6,7 +6,13 @@
 // (tools/scenario-inputs.py).
 public abstract class TandemWorldCommands {
   public static func Command(system: ref<TandemSystem>, command: String) -> Bool {
-    if Equals(command, "npc count") {
+    if Equals(command, "test reload") {
+      // (test) our last save loaded again: a test game never saves (saves =
+      // off), so what the trip home gave lives only in memory, and the next
+      // scenario's join would take it as our V's (hostworld-leave).
+      TandemNative.Log("test reload: loading our last save");
+      GameInstance.GetSystemRequestsHandler().LoadLastCheckpoint(true);
+    } else if Equals(command, "npc count") {
       TandemNative.Log(s"npcs shared: \(IsDefined(system.m_npcs) ? system.m_npcs.Count() : 0), own hidden: \(IsDefined(system.m_npcs) ? system.m_npcs.Hidden() : 0), in the session's record: \(IsDefined(system.m_npcs) ? system.m_npcs.SharedCount() : 0) (\(IsDefined(system.m_npcs) ? system.m_npcs.SharedListed() : 0) listed), ours \(IsDefined(system.m_npcs) ? system.m_npcs.OwnedCount() : 0), proxies \(IsDefined(system.m_npcs) ? system.m_npcs.ProxyCount() : 0)");
     } else if StrBeginsWith(command, "wheels") {
       // (test, Wheels.reds) "wheels": vehicle combat as we have it; "wheels

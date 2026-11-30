@@ -104,3 +104,9 @@ expect_value "$back_act2" = "$act2"
 shot hostworld-leave-home
 reject 'save: back from co-op: saved'
 reject 'watchdog: game thread silent'
+# Our V as our save has it again for the next scenario: a test game never
+# saves, so the gains given at home live only in memory, and the next join
+# would take them as our V's baseline (held at the next trip home).
+mark
+cmd test reload
+expect 'campaign: a world loaded' 120
