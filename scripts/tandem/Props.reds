@@ -75,6 +75,14 @@ public class TandemPropSync extends ScriptableSystem {
   private let m_moving: array<ref<TandemPropMotion>>;
   private let m_held: array<ref<TandemPropHeld>>;
   private let m_kicks: array<ref<TandemPropKick>>;
+  // Entities a break just fractured (ours or another game's, replayed
+  // here), and when: their freed parts are looked for a second.
+  private let m_brokenIds: array<EntityID>;
+  private let m_brokenAt: array<Float>;
+  // The parts of those followed already (once each: one at rest within the
+  // second is not followed again).
+  private let m_brokenParts: array<EntityID>;
+  private let m_brokenPart: array<Int32>;
   private let m_roundAt: Float;
   private let m_checkAt: Float;
   private let m_logged: Int32;
@@ -143,6 +151,7 @@ public class TandemPropSync extends ScriptableSystem {
     for point in touches {
       this.Touched(point, ours, here, owns, now);
     }
+    this.FollowBroken(owns, now);
     for event in TandemObjects.TakeProps() {
       if event.kind == 1 {
         this.Hold(event);
@@ -256,6 +265,75 @@ public class TandemPropSync extends ScriptableSystem {
     this.Kick(point.entity, part, body, byUs, now);
   }
 
+  // A part a break freed falls by the fracture, not by a touch the engine
+  // tells: the game that runs the area follows it as one (pair-police-area
+  // 2026-12-01: a lamp post's pole broke on both games, the owner said
+  // nothing of it, and the other put its falling pole back where it stood).
+  // Objects.reds calls this for every break played here.
+  public static func Broken(game: GameInstance, entity: EntityID) -> Void {
+    let sync = TandemPropSync.Get(game);
+    if IsDefined(sync) && EntityID.IsDefined(entity) && !ArrayContains(sync.m_brokenIds, entity) {
+      if ArraySize(sync.m_brokenIds) >= TandemPropSync.MaxMoving() {
+        ArrayErase(sync.m_brokenIds, 0);
+        ArrayErase(sync.m_brokenAt, 0);
+      }
+      ArrayPush(sync.m_brokenIds, entity);
+      ArrayPush(sync.m_brokenAt, -1.0);
+    }
+  }
+
+  // Each broken entity's simulated parts, for a second after the break
+  // (the fracture frees them on a later frame), followed when ours.
+  private func FollowBroken(owns: Bool, now: Float) -> Void {
+    let ids: array<EntityID>;
+    let ats: array<Float>;
+    let i = 0;
+    while i < ArraySize(this.m_brokenIds) {
+      let id = this.m_brokenIds[i];
+      let at = this.m_brokenAt[i] < 0.0 ? now : this.m_brokenAt[i];
+      if owns {
+        let entity = this.Find(id);
+        let part = 0;
+        if IsDefined(entity) {
+          for component in entity.GetComponents() {
+            let mesh = component as PhysicalMeshComponent;
+            if IsDefined(mesh) {
+              let body = mesh.CreatePhysicalBodyInterface();
+              if IsDefined(body) && body.IsSimulated() && !this.BrokenFollowed(id, part) && !this.Following(id, part) && this.HeldIndex(id, part) < 0 && !TandemObjects.PropTheirs(id, part) {
+                ArrayPush(this.m_brokenParts, id);
+                ArrayPush(this.m_brokenPart, part);
+                this.Start(id, part, body, now);
+              }
+              part += 1;
+            }
+          }
+        }
+      }
+      if now - at < 1.0 && now >= at {
+        ArrayPush(ids, id);
+        ArrayPush(ats, at);
+      }
+      i += 1;
+    }
+    this.m_brokenIds = ids;
+    this.m_brokenAt = ats;
+    if ArraySize(ids) == 0 {
+      ArrayClear(this.m_brokenParts);
+      ArrayClear(this.m_brokenPart);
+    }
+  }
+
+  private func BrokenFollowed(entity: EntityID, part: Int32) -> Bool {
+    let i = 0;
+    while i < ArraySize(this.m_brokenParts) {
+      if this.m_brokenParts[i] == entity && this.m_brokenPart[i] == part {
+        return true;
+      }
+      i += 1;
+    }
+    return false;
+  }
+
   private func Following(entity: EntityID, part: Int32) -> Bool {
     for motion in this.m_moving {
       if motion.entity == entity && motion.part == part {
@@ -281,6 +359,10 @@ public class TandemPropSync extends ScriptableSystem {
       return;
     }
     this.NoteOrigin(entity, part, body);
+    // Ours now (the area came to us since our touch): a touch waiting for
+    // another owner's word is put back no more (pair-police-area
+    // 2026-12-01: a pole followed as ours, then put back 0.8 s later).
+    this.Answered(entity, part);
     let motion = new TandemPropMotion();
     motion.entity = entity;
     motion.part = part;

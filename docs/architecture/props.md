@@ -67,6 +67,14 @@ deep in the other's region) may both move one prop between them: the
 first word wins at the host, the second game hears it and holds its
 instance to it from then.
 
+A part a break freed (a lamp post's pole: `glass`, played on every game)
+falls by the fracture, with no touch the engine tells: the game that runs
+the area follows each simulated part of the broken entity for a second
+after the break, once each, as a touched prop. A touch waiting for an
+owner's word is dropped once the prop is ours to follow (the area came to
+us since). Both seen in pair-police-area, 2026-12-01: the pole put back
+where it stood on the partner.
+
 ## What travels
 
 Appended, protocol 27 (`protocol.hpp`, `props.hpp`, `endpoint_props.cpp`).

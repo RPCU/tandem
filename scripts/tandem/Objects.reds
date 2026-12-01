@@ -130,6 +130,9 @@ public class TandemObjectSync extends ScriptableSystem {
     let named = EntityID.IsDefined(point.entity) && EntityID.IsStatic(point.entity) && IsNameValid(point.name);
     let entity = named ? point.entity : EntityID.FromHash(0ul);
     let name = named ? point.name : n"None";
+    if named {
+      TandemPropSync.Broken(this.GetGameInstance(), entity);
+    }
     if TandemObjects.Broke(entity, name, at, point.value) {
       let what = named ? s"part \(NameToString(name)) of \(TandemNative.EntityHex(entity))" : "a piece of the world";
       this.LogSome(s"glass: \(what) broke here at (\(at.X) \(at.Y) \(at.Z)): told");
@@ -165,6 +168,7 @@ public class TandemObjectSync extends ScriptableSystem {
             TandemObjects.Replaying(entity, name, at);
           }
           part.TriggerDestruction(TandemObjectSync.BreakVelocity());
+          TandemPropSync.Broken(game, entity);
           this.m_parts += 1;
           this.LogSome(s"glass: player \(player) broke part \(NameToString(name)) of \(TandemNative.EntityHex(entity))\(when): triggered here");
         }
