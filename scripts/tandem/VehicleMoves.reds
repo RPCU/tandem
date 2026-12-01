@@ -254,9 +254,13 @@ public class TandemVehicleMoves {
         moved.kinematic = false;
         this.m_moveStalledBodies += 1;
         if TandemMoveRules.StallSaid(this.m_moveStalledBodies) {
-          TandemDegraded.Fallback("vehicle teleported", s"body \(EntityID.ToDebugStringDecimal(id)) does not follow the kinematic move (15 frames, \(gap) m from its place)");
+          // What it is, said in the fallback itself: the registry's line is
+          // what a scenario's evidence keeps (pair-device-shortcircuit
+          // 2026-12-01: the detail line was cut off).
           let stuck = car as VehicleObject;
-          TandemNative.Log(s"vehicles: body \(EntityID.ToDebugStringDecimal(id)) \(IsDefined(stuck) ? TandemNames.Of(stuck.GetRecordID()) : "not a vehicle") does not follow the kinematic move (15 frames, \(gap) m from its place, a crowd vehicle \(IsDefined(stuck) && stuck.IsCrowdVehicle()), ours \(!GameInstance.GetDynamicEntitySystem().IsManaged(id)), \(TandemVehicleMoves.WhoDrives(stuck))): teleported from now on");
+          let what = s"\(IsDefined(stuck) ? TandemNames.Of(stuck.GetRecordID()) : "not a vehicle"), a crowd vehicle \(IsDefined(stuck) && stuck.IsCrowdVehicle()), ours \(!GameInstance.GetDynamicEntitySystem().IsManaged(id)), \(TandemVehicleMoves.WhoDrives(stuck)), held \(moved.held), woken \(moved.woken)";
+          TandemDegraded.Fallback("vehicle teleported", s"body \(EntityID.ToDebugStringDecimal(id)) does not follow the kinematic move (15 frames, \(gap) m from its place; \(what))");
+          TandemNative.Log(s"vehicles: body \(EntityID.ToDebugStringDecimal(id)) does not follow the kinematic move (15 frames, \(gap) m from its place, \(what)): teleported from now on");
         }
         if TandemMoveRules.PathFails(this.m_moveStalledBodies, this.m_moveFollowed) {
           this.m_moveKinematic = false;
