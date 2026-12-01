@@ -83,10 +83,10 @@ struct TandemBossRules : Red::IScriptable {
 
   // What we queue on our V for its bar (bosses::BarFor): 0 nothing, 1 ask
   // it, 2 end it.
-  static std::int32_t BarFor(bool said, bool alive, bool fighting, float distance, bool hostile,
-                             bool hidden) {
+  static std::int32_t BarFor(bool said, bool held, bool alive, bool fighting, float distance,
+                             bool hostile, bool hidden) {
     return static_cast<std::int32_t>(
-        bosses::BarFor(said, alive, fighting, distance, hostile, hidden));
+        bosses::BarFor(said, held, alive, fighting, distance, hostile, hidden));
   }
 
   // Our V was hurt (bosses::Hurt).

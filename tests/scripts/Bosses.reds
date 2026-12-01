@@ -65,7 +65,10 @@ public abstract class VmStubsBosses {
   }
 
   // 0 keep, 1 ask its bar, 2 end it (dead or gone: not alive).
-  public static func TandemBossRules_BarFor(said: Bool, alive: Bool, fighting: Bool, distance: Float, hostile: Bool, hidden: Bool) -> Int32 {
+  public static func TandemBossRules_BarFor(said: Bool, held: Bool, alive: Bool, fighting: Bool, distance: Float, hostile: Bool, hidden: Bool) -> Int32 {
+    if !alive && held {
+      return 2;
+    }
     let wanted = alive && VmStubsBosses.TandemBossRules_BarWanted(fighting, distance, hostile, hidden);
     if Equals(wanted, said) {
       return 0;

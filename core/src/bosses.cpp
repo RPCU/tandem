@@ -82,7 +82,10 @@ bool BarWanted(bool fighting, float distance, bool hostile, bool hidden) {
   return fighting && distance <= kBarRange && hostile && !hidden;
 }
 
-Bar BarFor(bool said, bool alive, bool fighting, float distance, bool hostile, bool hidden) {
+Bar BarFor(bool said, bool held, bool alive, bool fighting, float distance, bool hostile,
+           bool hidden) {
+  if (!alive && held)
+    return Bar::End;
   const bool wanted = alive && BarWanted(fighting, distance, hostile, hidden);
   if (wanted == said)
     return Bar::Keep;
