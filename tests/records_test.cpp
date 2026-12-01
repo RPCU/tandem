@@ -85,6 +85,19 @@ TEST_CASE("records: a log's name from our own table, else the id") {
   CHECK(records::HashOf(0x1d'4d62'e81dull) == "<TDBID:4D62E81D:1D>");
 }
 
+TEST_CASE("records: a record's text read back, its hash form or its name") {
+  // A log's hash form is the id (vendor-guest passed "<TDBID:717263B6:17>"
+  // to the mock host, which hashed the text as a name: no vendor's record).
+  CHECK(records::FromText("<TDBID:4D62E81D:1D>") == 0x1d'4d62'e81dull);
+  CHECK(records::FromText("<TDBID:717263b6:17>") == 0x17'7172'63b6ull);
+  CHECK(records::FromText(records::HashOf(Id("Character.Viktor"))) == Id("Character.Viktor"));
+  // Anything else is a name.
+  CHECK(records::FromText("Character.TandemPuppetWa") == Id("Character.TandemPuppetWa"));
+  CHECK(records::FromText("<TDBID:4D62E81D:1>") == Id("<TDBID:4D62E81D:1>"));
+  CHECK(records::FromText("<TDBID:4D62E81G:1D>") == Id("<TDBID:4D62E81G:1D>"));
+  CHECK(records::FromText("") == Id(""));
+}
+
 TEST_CASE("records: a boss's phase effect") {
   CHECK(records::PhaseOf(Id("AdamSmasher.Phase3")) == 3);
   CHECK(records::PhaseOf(Id("Sasquatch.Phase1")) == 1);

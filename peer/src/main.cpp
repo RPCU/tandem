@@ -144,6 +144,7 @@
 #include "tandem/pose.hpp"
 #include "tandem/presence.hpp"
 #include "tandem/props.hpp"
+#include "tandem/records.hpp"
 #include "tandem/rigpose.hpp"
 #include "tandem/scene.hpp"
 #include "tandem/shaping.hpp"
@@ -650,16 +651,10 @@ struct Options {
   int chaseSeconds{-1};
 };
 
-// TweakDBID of a record name: CRC32 of the name, its length in the top byte.
-std::uint64_t TweakDBID(std::string_view name) {
-  std::uint32_t crc = 0xFFFFFFFF;
-  for (const unsigned char c : name) {
-    crc ^= c;
-    for (int bit = 0; bit < 8; ++bit)
-      crc = (crc >> 1) ^ (0xEDB88320 & (0u - (crc & 1)));
-  }
-  return static_cast<std::uint64_t>(~crc) | (static_cast<std::uint64_t>(name.size()) << 32);
-}
+// TweakDBID of a record name (CRC32 of the name, its length in the top byte),
+// or of the "<TDBID:XXXXXXXX:XX>" a game's log writes for a record our table
+// does not name (a scenario passes what it read there: vendor-guest).
+std::uint64_t TweakDBID(std::string_view name) { return tandem::records::FromText(name); }
 
 // CName hash: FNV-1a 64.
 std::uint64_t CName(std::string_view name) {
