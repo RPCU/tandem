@@ -352,7 +352,10 @@ sim:fuzz K=50`): K pairs of simulated games in one process over loopback,
   traces' pair check has the endpoints' part: `sim::EndpointRecords`,
   `golden.cpp`, recordings.md); a difference longer than its grace (8 s at pace 1,
   less faster, from 4 s; again after every rejoin) is a failed check.
-  `--trace-dir DIR`: each endpoint's golden trace (`seed-N/host.ttrace`…).
+  `--trace-dir DIR`: each endpoint's golden trace (`seed-N/host.ttrace`…);
+  `sim --trace FILE`: its one endpoint's, as `tandem-peer`'s own (the
+  golden traces `tools/scenario.sh` adds to every mock player: soak-host,
+  soak-guest).
 - `task sim:fuzz:asan K=N` (`-- --seconds S`): the same seeds from a
   `tandem-peer` built with AddressSanitizer in `build/asan`.
 - `task test` runs pairs headless (`tests/sim_test.cpp`: companion and
