@@ -116,11 +116,14 @@ public final static func Fire(
 ) {
   // At a guest's puppet: that guest's game fires it and decides the hit
   // (Shots.reds). The cosmetic shot below then skips that guest (its proxy
-  // fires for real): the endpoint leaves it out.
-  if IsDefined(weaponOwner) && IsDefined(target) && TandemNative.IsStarted() && TandemOwn.Entity(weaponOwner.GetGame(), weaponOwner.GetEntityID()) {
+  // fires for real): the endpoint leaves it out. A shot at a point (no
+  // target: a boss's burst, a shotgun's) is at the NPC's combat target
+  // when the point is at it (TandemShots.AimOf).
+  if IsDefined(weaponOwner) && TandemNative.IsStarted() && TandemOwn.Entity(weaponOwner.GetGame(), weaponOwner.GetEntityID()) {
     let shots = TandemShots.Of(weaponOwner.GetGame());
-    if IsDefined(shots) {
-      shots.Announce(weaponOwner, weapon, target, tbhCoefficient, requestedTriggerMode, rangedAttack, shouldTrackTarget);
+    let aimed = IsDefined(shots) ? shots.AimOf(weaponOwner, target, targetPosition) : null;
+    if IsDefined(aimed) {
+      shots.Announce(weaponOwner, weapon, aimed, tbhCoefficient, requestedTriggerMode, rangedAttack, shouldTrackTarget);
     }
   }
   // A placed turret's shot (Turrets.reds). Host: queued for the guests, who

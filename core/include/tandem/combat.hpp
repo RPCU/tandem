@@ -84,6 +84,23 @@ std::vector<float> CapForwarded(const std::vector<float> &values, const std::vec
 std::int32_t PickSpot(std::int32_t index, const std::vector<bool> &matches,
                       const std::vector<bool> &dead);
 
+// ---- The NPC's owner: whom one of our NPC's shots is at (NpcAnims.reds' AIWeapon.Fire wrap) ----
+
+// AIWeapon.Fire names its target, or only a point: an AI shooting action
+// whose target record is a position (AISubActionShootWithWeapon, final.reds
+// 417686: a boss's burst, Placide's Tactician, the Defender droid) fires at
+// the point its combat target gave, with no object (vanilla then aims at the
+// point itself: no time between hits). Such a shot is at the NPC's combat
+// target when it has one and the point lies within kShotAtReach of it (3-D,
+// from its feet: a body under 2 m tall, the AI's lead on a running target);
+// a point far from it, or no point at all, is at nobody we can name.
+inline constexpr float kShotAtReach = 3.f; // m
+enum class ShotAim : std::uint8_t { Nobody = 0, Named = 1, CombatTarget = 2 };
+// `named`: Fire's own target is set; `combatTarget`: the NPC has one;
+// `point`: Fire's position is set (not zero); `distance`: from that point
+// to the combat target.
+ShotAim AimOf(bool named, bool combatTarget, bool point, float distance);
+
 // The session's rules (proto::Rules).
 inline bool FriendlyFire(const proto::Rules &rules) {
   return (rules.flags & proto::kRuleFriendlyFire) != 0;

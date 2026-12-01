@@ -95,4 +95,12 @@ std::int32_t PickSpot(std::int32_t index, const std::vector<bool> &matches,
   }
   return -1;
 }
+
+ShotAim AimOf(bool named, bool combatTarget, bool point, float distance) {
+  if (named)
+    return ShotAim::Named;
+  if (!combatTarget || !point || !(distance >= 0.f) || distance > kShotAtReach)
+    return ShotAim::Nobody;
+  return ShotAim::CombatTarget;
+}
 } // namespace tandem::combat

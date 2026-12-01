@@ -49,6 +49,13 @@ public abstract class VmStubsCombat {
     return -1;
   }
 
+  public static func TandemCombatRules_ShotAim(named: Bool, combatTarget: Bool, point: Bool, distance: Float) -> Int32 {
+    if named {
+      return 1;
+    }
+    return combatTarget && point && distance >= 0.0 && distance <= 3.0 ? 2 : 0;
+  }
+
   // A float constant of TweakDB: its default (the scene's stats are 0, so
   // the one-shot cap, a share of the max health, is none).
   public static func TweakDBInterface_GetFloat(path: TweakDBID, defaultValue: Float) -> Float {

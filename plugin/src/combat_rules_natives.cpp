@@ -35,6 +35,11 @@ struct TandemCombatRules : Red::IScriptable {
     return combat::PickSpot(index, std::vector<bool>(matches.begin(), matches.end()),
                             std::vector<bool>(dead.begin(), dead.end()));
   }
+  // Whom one of our NPC's shots is at (combat::AimOf): 0 nobody, 1 the
+  // target it names, 2 its combat target.
+  static std::int32_t ShotAim(bool named, bool combatTarget, bool point, float distance) {
+    return static_cast<std::int32_t>(combat::AimOf(named, combatTarget, point, distance));
+  }
 
   RTTI_IMPL_TYPEINFO(TandemCombatRules);
   RTTI_IMPL_ALLOCATOR();
@@ -45,4 +50,5 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemCombatRules, "TandemCombatRules", {
   RTTI_METHOD(Allowance);
   RTTI_METHOD(CapForwarded);
   RTTI_METHOD(PickSpot);
+  RTTI_METHOD(ShotAim);
 });

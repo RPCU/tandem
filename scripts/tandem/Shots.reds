@@ -165,6 +165,37 @@ public class TandemShots {
     this.Once(n"announce", s"shots: npc \(npc)'s shots at player \(guest) are fired and decided on their game (first at speed \(factor))");
   }
 
+  // Whom one of our NPC's shots is at: the target AIWeapon.Fire names, else
+  // its combat target when the point it fires at is at that target (core's
+  // combat::AimOf). An AI action aimed at a position fires with no target
+  // (AISubActionShootWithWeapon, final.reds 417686: Placide's shotgun, the
+  // Defender droid's burst): unannounced, its pellets flew at the puppet's
+  // feet here and the proxy's cosmetic copy hit the guest's V, dropped as a
+  // proxy's own (boss-placide, boss-pl-droid, 2026-12-01). None: nobody.
+  public func AimOf(owner: wref<GameObject>, target: ref<GameObject>, point: Vector4) -> ref<GameObject> {
+    let npc = owner as ScriptedPuppet;
+    let ai = IsDefined(npc) && !IsDefined(target) ? npc.GetAIControllerComponent() : null;
+    let combat = IsDefined(ai) ? FromVariant<wref<GameObject>>(ai.GetBehaviorArgument(n"CombatTarget")) : null;
+    let distance = -1.0;
+    if IsDefined(combat) {
+      let at = combat.GetWorldPosition();
+      distance = Vector4.Distance(point, at);
+    }
+    let aim = TandemCombatRules.ShotAim(IsDefined(target), IsDefined(combat), !Vector4.IsZero(point), distance);
+    if aim == 1 {
+      return target;
+    }
+    if aim == 2 {
+      let system = this.System();
+      let player = IsDefined(system) ? system.PlayerOfPuppet(combat.GetEntityID()) : 0u;
+      if player != 0u {
+        this.Once(n"aimedAtPoint", s"shots: a shot of ours fired at a point (no target named) is at its combat target, player \(player)'s puppet, \(distance) m from it (said once)");
+      }
+      return combat;
+    }
+    return null;
+  }
+
   // The time between hits' base coefficient of a target (TBHsBaseCoefficient).
   public static func Base(target: ref<GameObject>) -> Float {
     return GameInstance.GetStatsSystem(target.GetGame()).GetStatValue(Cast<StatsObjectID>(target.GetEntityID()), gamedataStatType.TBHsBaseCoefficient);
