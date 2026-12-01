@@ -372,6 +372,11 @@ struct TandemTrafficRules : Red::IScriptable {
   static bool MayAnnounce(bool owns, bool racer, bool held, bool away, bool known) {
     return traffic::MayAnnounce(owns, racer, held, away, known);
   }
+  static bool Shareable(bool wheeled, bool av, bool metro, bool policeClass, bool police, bool avs,
+                        bool playerVehicle, bool managed, bool taken) {
+    return traffic::Shareable(wheeled, av, metro, policeClass, police, avs, playerVehicle, managed,
+                              taken);
+  }
   static bool Waits(bool racer, bool waiting, float nearest, float waitingNear) {
     return traffic::Waits(racer, waiting, nearest, waitingNear);
   }
@@ -595,6 +600,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemTrafficRules, "TandemTrafficRules", {
   RTTI_METHOD(CarsMax);
   RTTI_METHOD(KeepsShared);
   RTTI_METHOD(MayAnnounce);
+  RTTI_METHOD(Shareable);
   RTTI_METHOD(Waits);
   RTTI_METHOD(Swaps);
   RTTI_METHOD(Afoot);

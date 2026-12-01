@@ -528,7 +528,8 @@ Not built, in the order I would do them:
   traffic (`TandemDriveOn`).
 - Horn, indicators, headlights, doors (the flags have room; nothing sends
   them yet).
-- AVs and the rest that is not a car or a bike are left to each game.
+- AVs (but the police's: the MaxTac AV is shared, `police.md` item 5) and
+  the rest that is not a car or a bike are left to each game.
 - A game's own crowd cars where another game runs the street are held
   back (never announced there) and kept from spawning (`regions.md` §6,
   "The overlap, held back": `overlap`, `overlap_despawn`) and removed

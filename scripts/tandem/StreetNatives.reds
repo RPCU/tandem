@@ -137,6 +137,8 @@ public native class TandemTrafficRules extends IScriptable {
   public static native func CarsMax() -> Int32
   public static native func KeepsShared(away: Bool, taken: Bool, nearest: Float, reach: Float) -> Bool
   public static native func MayAnnounce(owns: Bool, racer: Bool, held: Bool, away: Bool, known: Bool) -> Bool
+  // A car or a bike, or with avs the police's AV (not the NCART); nobody's.
+  public static native func Shareable(wheeled: Bool, av: Bool, metro: Bool, policeClass: Bool, police: Bool, avs: Bool, playerVehicle: Bool, managed: Bool, taken: Bool) -> Bool
   public static native func Waits(racer: Bool, waiting: Bool, nearest: Float, waitingNear: Float) -> Bool
   public static native func Swaps(waitingNear: Float, farNear: Float) -> Bool
   // A round's share. OursStep: 0 dropped, 1 shared, 2 shared and near a V.
