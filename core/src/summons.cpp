@@ -8,6 +8,11 @@ Step OursStep(bool saidMoving, bool enRoute, bool arrival, float speed, float st
     // Arrived: said where it stands, once it does.
     if (!rolling)
       return Step::Arrived;
+    // Said parked where it jolts: not driving in (a second end 0.4 s after
+    // its arrival, 0.11 m on, said driving in; garage-summon-host
+    // 2026-12-01). Said once it stands.
+    if (!saidMoving && fromSaid <= kMovedFar)
+      return Step::Keep;
     return saidMoving ? Step::Stream : Step::Moving;
   }
   // Still by its speed alone: the summon can stay en route on a car stuck

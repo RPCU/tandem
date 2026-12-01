@@ -119,7 +119,8 @@ Decided by the user 2026-11-19 (the recommended defaults):
     has stood still 1 s elsewhere than said (where it stands). Said parked,
     it is said driving in again only 1 m from where it was said (an arrived
     car jolts as it settles: said driving in 65 ms after its arrival, 0.4 mm
-    on, garage-summon-host 2026-11-29). The rule is
+    on, garage-summon-host 2026-11-29), a second end there too (said once
+    it stands, 2026-12-01). The rule is
     core's (`summons::OursStep`, `core/include/tandem/summons.hpp`,
     `tests/summons_test.cpp`; `TandemSummonRules`, `SummonsNatives.reds`);
     the glue's VM test: `tests/scripts/Summons.reds`.

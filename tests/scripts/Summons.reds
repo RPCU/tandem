@@ -22,6 +22,9 @@ public abstract class VmStubsSummons {
       if !rolling {
         return 5;
       }
+      if !saidMoving && fromSaid <= 1.0 {
+        return 0;
+      }
       return saidMoving ? 1 : 2;
     }
     let driving = (enRoute && still < 3.0) || rolling;
