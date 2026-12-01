@@ -5,7 +5,11 @@ ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body female --revive 3 --vanish-at 25
 expect 'joined \(player [0-9]+' 20
 expect 'revive: another player is here: our V goes down instead of dying' 20
-pause 12 # settle: paces our fall against the mock's --vanish-at 25: it must vanish while it revives us
+# The mock must vanish (--vanish-at 25, from the join) while it revives us,
+# which starts 3 s after our fall and ends 10 s later: a fall 12 to 22 s
+# after the join. 17, the middle (12 fell at 11.7 s, and the revive ended
+# 0.2 s before the vanish, regr 2026-12-01).
+pause 17 # settle: paces our fall against the mock's --vanish-at
 # An earlier scenario's revive must not make this fall an "out" (300 s cooldown).
 cmd revive fresh
 expect 'revive fresh: no recent revive' 5

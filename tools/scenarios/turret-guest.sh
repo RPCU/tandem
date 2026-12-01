@@ -11,13 +11,9 @@
 # own tracers and sounds; V's health falls by our own game's hits.
 ensure join
 at_device TURRET_AT sentry 0 200
-# A run before may have left it friendly (this game keeps it; a turned
-# turret takes nobody, not even when provoked: regr2-a 2026-11-29, "off,
-# friendly"): hostile again, before the session.
-cmd device hostile sentry
-expect 'devices: hostile [0-9a-f]+ SecurityTurretControllerPS at ' 10
-peer host --mode idle --body female --turret-shots 10 --device-answer on
-expect 'in the session as player' 30
+# Beside it first: find_spot stops within 200 m of it, and every command
+# but near and goto looks only 40 m around V ("no sentry within 40 m",
+# regr 2026-12-01).
 mark
 cmd device near sentry
 expect 'devices: nearest sentry [0-9a-f]+ SecurityTurretControllerPS at ' 10
@@ -25,6 +21,14 @@ turret=$(since | grep -oE 'devices: nearest sentry [0-9a-f]+' | tail -1 | awk '{
 note "turret $turret"
 moved device goto sentry
 expect "devices: at sentry $turret SecurityTurretControllerPS: " 10
+# A run before may have left it friendly (this game keeps it; a turned
+# turret takes nobody, not even when provoked: regr2-a 2026-11-29, "off,
+# friendly"): hostile again, before the session.
+cmd device hostile sentry
+expect "devices: hostile $turret SecurityTurretControllerPS at " 10
+peer host --mode idle --body female --turret-shots 10 --device-answer on
+expect 'in the session as player' 30
+mark
 # On: a save may hold it off; the host says yes.
 cmd device on sentry
 expect "devices: on $turret SecurityTurretControllerPS at " 10
