@@ -820,7 +820,19 @@ struct TandemStory : Red::IScriptable {
     if (!engine::QuestPrefabsAvailable())
       return -1;
     const bool wanted = grouped && Runtime::Get().config.questPrefabs;
-    return ApplyPrefabs(story.Prefabs().Update(wanted, PrefabHere), wanted ? "grouped" : "apart");
+    auto &mirror = story.Prefabs();
+    const auto before = mirror.Ours().size();
+    const auto reapplied = mirror.Reapplied();
+    const auto steps = mirror.Update(wanted, PrefabHere);
+    // Ours that went with no step: our own quests asked for them (held), the
+    // engine's to release now. Said, or a leave that finds none is a riddle.
+    const auto ons = static_cast<std::size_t>(std::ranges::count_if(steps, &prefabs::Step::on));
+    const auto added = ons - (mirror.Reapplied() - reapplied);
+    if (const auto expected = before + added - (steps.size() - ons);
+        mirror.Ours().size() < expected)
+      log::Info("prefabs: {} of the host's left to our own quests (their phases asked for them)",
+                expected - mirror.Ours().size());
+    return ApplyPrefabs(steps, wanted ? "grouped" : "apart");
   }
 
   // Guest: the session is over (we leave, or the host vanished): what we
@@ -835,10 +847,20 @@ struct TandemStory : Red::IScriptable {
       Story::Get().Prefabs().Lift([](std::uint64_t) { return prefabs::Local{}; });
       return -1;
     }
-    const auto steps = Story::Get().Prefabs().Lift(PrefabHere);
+    auto &mirror = Story::Get().Prefabs();
+    const auto ours = mirror.Ours().size();
+    const auto host = mirror.HostSet().size();
+    const auto steps = mirror.Lift(PrefabHere);
     ApplyPrefabs(steps, "leave");
-    return static_cast<std::int32_t>(
-        std::ranges::count_if(steps, [](const prefabs::Step &step) { return !step.on; }));
+    const auto off =
+        std::ranges::count_if(steps, [](const prefabs::Step &step) { return !step.on; });
+    // Nothing off while the host had some: why, in the log (prefabs-guest's
+    // leave said nothing, 2026-12-01).
+    if (off == 0 && host > 0)
+      log::Info("prefabs: the leave turns none of the host's {} off: {} of them ours (held by "
+                "our own quests)",
+                host, ours);
+    return static_cast<std::int32_t>(off);
   }
 
   // `cmd story prefabs`: the handler's counts, the host's set, ours.
