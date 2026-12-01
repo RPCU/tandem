@@ -682,7 +682,14 @@ public class TandemPropSync extends ScriptableSystem {
     let object = GameInstance.GetTargetingSystem(game).GetLookAtObject(ours, true, true);
     let body = IsDefined(object) ? TandemPropSync.Body(object, 0) : null;
     if !IsDefined(body) || !EntityID.IsStatic(object.GetEntityID()) {
-      TandemNative.Log("props: V looks at no placed entity with a physical mesh");
+      // Which case it was, and how V looks (the sine of its view's pitch):
+      // props-host saw none at any spot from 2026-11-29 on.
+      let forward = GameInstance.GetCameraSystem(game).GetActiveCameraForward();
+      let why = "no object looked at";
+      if IsDefined(object) {
+        why = s"\(TandemNative.EntityHex(object.GetEntityID())) (\(NameToString(object.GetClassName()))) \(IsDefined(body) ? "is not placed (a dynamic entity)" : "has no physics body")";
+      }
+      TandemNative.Log(s"props: V looks at no placed entity with a physical mesh: \(why); view \(forward.Z) up");
       return;
     }
     let id = object.GetEntityID();
