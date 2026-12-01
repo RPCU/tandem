@@ -1189,7 +1189,7 @@ public class TandemNpcs {
     if ledger && TandemNpcRules.MayBury(npc.IsDead(), ScriptedPuppet.IsUnconscious(npc), ScriptedPuppet.IsDefeated(npc), IsDefined(known), NPCPuppet.IsInCombat(npc)) && this.m_ledger.Buries(npc) {
       if this.Bury(id) {
         let died = TandemPlaced.IdOf(npc);
-        this.m_ledger.NoteBuried(died, id, TandemRegions.DiedBy(died));
+        this.m_ledger.NoteBuried(died, npc, TandemRegions.DiedBy(died));
       }
       return this.Find(id);
     }
