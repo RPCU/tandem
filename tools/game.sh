@@ -579,9 +579,38 @@ peer() {
   fi
   # Golden traces (tools/scenario.sh with TANDEM_GOLDEN=1): its endpoint's.
   [ -z "${TANDEM_GOLDEN_TRACE:-}" ] || args+=(--trace "$TANDEM_GOLDEN_TRACE")
+  body_with_keys args
   mkdir -p "$cache"
   nohup build/linux/peer/tandem-peer "${args[@]}" >"$cache/peer.log" 2>&1 &
   echo "mock player: ${args[*]} ($cache/peer.log)"
+}
+
+# body_with_keys ARRAY: a mock's --body whose V keys are not saved
+# (~/.cache/tandem/looks/BODY.keys, which tandem-peer writes from a real
+# V's look it hears; no female V was heard here) sends a look of 0 body
+# keys: the game builds the puppet again as a stand-in, and what comes
+# meanwhile is lost (puppet-attitude, presence-charge, takedowns-host,
+# b29). The other body then, when its keys are saved (as sim's default),
+# said; else as asked (the stand-in).
+body_with_keys() {
+  local -n _args=$1
+  local i dir=${XDG_CACHE_HOME:-$HOME/.cache}/tandem/looks want other
+  for i in "${!_args[@]}"; do
+    [ "${_args[i]}" = --look-keys ] && dir=${_args[i + 1]:-$dir}
+  done
+  for i in "${!_args[@]}"; do
+    [ "${_args[i]}" = --body ] || continue
+    want=${_args[i + 1]:-}
+    case $want in female) other=male ;; male) other=female ;; *) return 0 ;; esac
+    [ ! -s "$dir/$want.keys" ] || return 0
+    if [ -s "$dir/$other.keys" ]; then
+      _args[i + 1]=$other
+      echo "harness: no $want.keys in $dir (no $want V's look heard yet): the mock plays a $other V" >&2
+    else
+      echo "harness: no V keys in $dir (no V's look heard yet): the mock's look is a stand-in" >&2
+    fi
+    return 0
+  done
 }
 
 # The mock player's arguments for this game's port, one per line: the
