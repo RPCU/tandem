@@ -1,5 +1,5 @@
 # As a guest, our V's arm cyberware on the host's NPCs: mantis blades, gorilla arms and monowire installed and drawn, swung and charged at a proxy by the pilot, each hit a melee strike naming its attack record, the charged ones strong melee, the status effects they put on the proxy sent to its owner
-# shellcheck shell=bash disable=SC2317
+# shellcheck shell=bash disable=SC2317,SC2153 # (SC2153: $RECORD is tools/scenario.sh's)
 # combat-coverage.md, "Arm cyberware". The swings are the game's own (the
 # pilot's pad: light taps, then the trigger held for the charged attack).
 ensure join
@@ -15,9 +15,12 @@ arm_run() {
   expect_peer 'player [0-9]+ holds 0x[0-9a-f]{6,} / 0x0' 10
   pilot tools/pilot/routines/arms.pilot
   # Each hit on the proxy: measured here, a melee strike for the host,
-  # its attack the arm's own record (not none).
+  # its attack the arm's own record (not none): the mantis blades' are
+  # MantisBladesAttacks.MantisBladesComboAttack1 and
+  # MantisBladesAttacks.MantisBladesComboAttack2 (their ids, b29), the
+  # others by name or id ($RECORD).
   expect 'combat: hit on proxy [0-9]+ for [0-9.]+, for the host' 10
-  expect 'outcomes: strike on proxy [0-9]+: [0-9.]+ health, [0-9.]+ poise, flags [0-9]+, zone [0-9]+, part -?[0-9]+, attack [A-Za-z_]+\.[A-Za-z_0-9]+' 5
+  expect "outcomes: strike on proxy [0-9]+: [0-9.]+ health, [0-9.]+ poise, flags [0-9]+, zone [0-9]+, part -?[0-9]+, attack $RECORD" 5
   expect_peer 'npc [0-9]+ struck by player [0-9]+: [1-9][0-9]* health, [0-9]+ poise, flags 0x[0-9a-f]*[4-7c-f], zone [0-9]+, part -?[0-9]+, type (7|12), attack 0x[0-9a-f]{6,}' 10
   # A charged attack is strong melee (gamedataAttackType 12).
   expect_peer 'npc [0-9]+ struck by player [0-9]+: .*, type 12, attack 0x[0-9a-f]{6,}' 5
