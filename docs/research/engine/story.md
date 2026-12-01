@@ -1310,6 +1310,16 @@ scenario `story-scene-play`, the scene
   wheelchair: "not yet" until it streams). Handing an actor another entity
   was not tried. [2.5-verified]
 - Tests 4 and 5: not run.
+- **A scene started so holds V only by its own tier events**
+  (2026-12-01, the 2.50 archives; `drink_generic_store` in game, b29):
+  every scene's player actor is acquired `findInContext` (our V, found as
+  in test 3); `gameSceneTier*Data` events are what put V in it. The
+  generic vendors' `drink_generic_store.scene` (otherOpenWorld, its vendor
+  `findInContext`) has none: it played as a tier-1 bark with one actor,
+  V in no scene, so nothing of it was listened in (§14 of
+  `scene-replay.md` needs tier 2). `mq000_01_apartment` (31 tier-4 events)
+  and `misty_default` (dialoguesQuests, 8, its actor `spawnSet`) have
+  them. [2.5-verified] (archives; the vendor scene in game)
 
 **For co-op: every game runs the scene, or the host's scene streamed**
 [unverified: a comparison from the facts above]
