@@ -11,7 +11,7 @@ Step OursStep(bool saidMoving, bool enRoute, bool arrival, float speed, float st
     // Said parked where it jolts: not driving in (a second end 0.4 s after
     // its arrival, 0.11 m on, said driving in; garage-summon-host
     // 2026-12-01). Said once it stands.
-    if (!saidMoving && fromSaid <= kMovedFar)
+    if (!saidMoving && speed <= kJoltSpeed && fromSaid <= kMovedFar)
       return Step::Keep;
     return saidMoving ? Step::Stream : Step::Moving;
   }
