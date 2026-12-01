@@ -14,9 +14,15 @@ allow_fallback "listen face"
 allow_fallback "v lipsync"
 allow_fallback "workspot not entered"
 ensure host scene_test=on
+# Misty's default dialogue casts Misty from her shop's spawn set: at the
+# test field she is not there (her actor gone, no tier event, V never held:
+# b30). SCENE_AT (a fixture or "X Y Z") is where the Vs stand, by default
+# Viktor's clinic, next to her shop.
+scene_at=${SCENE_AT:-vik-clinic}
 PARTNER_KEYS=scene_test=on
+at "$scene_at"
 partner_join
-pat "$(spot test-field | awk '{ print $1 + 4, $2, $3, $4 }')"
+pat "$(spot "$scene_at" | awk '{ print $1 + 4, $2, $3, $4 }')"
 pcmd prompts face
 expect_partner "prompts face: our V [0-9.]+ m from player [0-9]+'s puppet, facing it" 12
 mark
@@ -59,9 +65,10 @@ reject 'subtitle: sent \(type (1|4|8|9)\)'
 reject 'scene: our scene plays for the guests'
 reject_partner 'story: weapons lowered'
 reject_partner 'scene: the host.s scene begins'
-# The partner walks 90 m off: over there, though it goes on here.
+# The partner goes far off (FAR_AT, the h10 fixture by default, 160 m):
+# over there, though it goes on here.
 pmark
-pat "$(spot test-field | awk '{ print $1 + 90, $2, $3, $4 }')"
+pat "${FAR_AT:-h10}"
 expect_partner 'listen: .+.s conversation is over here' 15
 cmd story scene play stop
 cmd story scene play cast off

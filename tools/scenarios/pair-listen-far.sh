@@ -1,4 +1,4 @@
-# Two games, listening in (scene-replay.md §14) has a reach: our V (the host) talks to a vendor with the partner 80 m off: nothing of it reaches the partner (no scene, no line, no subtitle, no body); the partner walks within 10 m and hears the rest; screenshot pairs
+# Two games, listening in (scene-replay.md §14) has a reach: our V (the host) talks to a vendor with the partner far off (160 m): nothing of it reaches the partner (no scene, no line, no subtitle, no body); the partner walks within 10 m and hears the rest; screenshot pairs
 # shellcheck shell=bash disable=SC2317,SC2154,SC2034
 # needs two games
 # SCENE, ENTRY, HAND as pair-listen-host. The host passes a conversation
@@ -13,10 +13,17 @@ allow_fallback "listen face"
 allow_fallback "v lipsync"
 allow_fallback "workspot not entered"
 ensure host scene_test=on
+# Misty's default dialogue casts Misty from her shop's spawn set: at the
+# test field she is not there (her actor gone, no tier event, V never held:
+# b30). SCENE_AT (a fixture or "X Y Z") is where the Vs stand, by default
+# Viktor's clinic, next to her shop.
+scene_at=${SCENE_AT:-vik-clinic}
 PARTNER_KEYS=scene_test=on
+at "$scene_at"
 partner_join
-pat "$(spot test-field | awk '{ print $1 + 80, $2, $3, $4 }')"
-pause 2 # settle: our game has the partner's V 80 m off before the scene picks its audience; no line shows it
+# Far: the h10 fixture, 160 m from Viktor's clinic (another spot: FAR_AT).
+pat "${FAR_AT:-h10}"
+pause 2 # settle: our game has the partner's V far off before the scene picks its audience; no line shows it
 mark
 pmark
 [ -z "${HAND:-}" ] || cmd story scene play hand "$HAND"
@@ -40,13 +47,13 @@ pcmd story listen
 expect_partner 'listen: our play 0 \(off, 0 actor\(s\)\); hearing 0 conversation\(s\), 0 line\(s\) spoken' 5
 pcmd test query subtitles
 expect_partner 'test query: subtitles = ' 5
-psince | grep -F 'test query: subtitles = ' | tail -1 | has 'stand-in' && fail "the partner, 80 m off, shows a line of our conversation"
+psince | grep -F 'test query: subtitles = ' | tail -1 | has 'stand-in' && fail "the partner, far off, shows a line of our conversation"
 reject_partner 'listen: .+.s conversation'
 reject_partner 'listen: npc [0-9]+ follows'
 shotpair pair-listen-far-1
 # Within 10 m: it hears the scene from here on.
 pmark
-pat "$(spot test-field | awk '{ print $1 + 8, $2, $3, $4 }')"
+pat "$(spot "$scene_at" | awk '{ print $1 + 8, $2, $3, $4 }')"
 expect_partner 'listen: .+.s conversation [0-9]+ begins \(play [0-9]+, .* s in\): we listen in' 15
 pcmd prompts face
 pause 3 # settle: the screenshots show the partner facing the scene
