@@ -17,7 +17,10 @@ for hack in QuickHack.SystemCollapseLvl3Hack:BaseStatusEffect.SystemCollapse \
   cmd npc spawn 2
   expect 'npc spawn: 2 gangers' 10
   pause 3 # settle: the gangers in the world before the join (no line shows it)
-  peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode idle --hack-npcs 8 --hack-action "$action" --hack-effect "$effect"
+  # On the gangers (--hit-record: the newest of that record), not the street's
+  # first NPC: a crowd civilian in fear took System Collapse four times and
+  # never fell (2026-11-30), and has no weapon to turn on itself.
+  peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode idle --hack-npcs 8 --hit-record Character.kab_tyger_claws_biker1_ranged1_saratoga_ma --hack-action "$action" --hack-effect "$effect"
   expect_peer "upload $action on npc [0-9]+" 30
   expect "hacks: player [0-9]+ uploads $action on npc [0-9]+" 15
   expect "hacks: player [0-9]+'s upload of $action on npc [0-9]+ done" 20

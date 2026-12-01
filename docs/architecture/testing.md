@@ -619,7 +619,8 @@ REC[,REC]|off`): the host's story restrictions on its V, which a guest in
 on` its camera's views go out, scene or not, for a guest to spectate
   (`story.md`, "Spectating"; `tools/scenarios/spectate-guest.story`).
 - **quickhacks**: `join --hack-npcs N` uploads `--hack-action` on one of
-  the host's NPCs every N s (1.5 s) and then lands `--hack-effect`;
+  the host's NPCs every N s (1.5 s) and then lands `--hack-effect`
+  (with `--hit-record REC`, on the newest NPC of that record);
   `host --replay FILE --hack-player N` has a replayed NPC hack the guest's
   V with `--npc-hack` (default the trace), interrupted `--hack-interrupt S`
   seconds after each (`HackingInterrupted` on the netrunner for 2 s);
