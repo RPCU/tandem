@@ -89,7 +89,11 @@ remotely); ends the test private scene and quest freeze, `story spectate
 missing`, test worlds
 (Elsewhere), the test dilation and `god on`; resets revive (`revive
 fresh`: up, no cooldown); heals V and removes bleeding, burning,
-crippling and other lasting effects; asks the police to stand down;
+crippling and other lasting effects (and heals it again at the end when
+it stood up from a revive at its revive's health); wipes the memory of
+the NPCs hunting V, as Emergency Cloaking does (`MemoryWipeExitCombat`,
+again at the end if V is still in combat: soak-guest left V in combat
+and the next join found it flatlined, b30); asks the police to stand down;
 ends a quest's call that is up and keeps the next ones off for the game's
 life (`Phone.reds` `TandemTestQuiet`: instance a's save has Panam's
 "Riders on the Storm" call pending, which rang at the test field, b29;

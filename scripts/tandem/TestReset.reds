@@ -191,6 +191,7 @@ public class TandemTestReset {
     StatusEffectHelper.RemoveAllStatusEffectsByType(player, gamedataStatusEffectType.Pain);
     StatusEffectHelper.RemoveAllStatusEffectsByType(player, gamedataStatusEffectType.Exhausted);
     StatusEffectHelper.RemoveAllStatusEffectsByType(player, gamedataStatusEffectType.Deafened);
+    TandemTestReset.CalmFighters(player);
     // The phone kept away by the save's background scene (phone-link, -ring
     // and -trade found NoPhone and PhoneInterrupted on: GameplayRestriction
     // .NoPhone, .PhoneInterrupted and BaseStatusEffect.PhoneInterrupted,
@@ -222,6 +223,25 @@ public class TandemTestReset {
       calm.telemetryInfo = "TandemTestReset";
       police.QueueRequest(calm);
       TandemNative.Log("test reset: police asked to stand down");
+    }
+  }
+
+  // The NPCs fighting our V let it go, as Emergency Cloaking makes them
+  // (PlayerPuppet.OnActivateOpticalCamoToExitCombatEvent: their memory
+  // wiped). soak-guest left V in combat at 40 %; the next scenario's
+  // join found it flatlined behind the death menu (spectate-guest, b30).
+  public static func CalmFighters(player: ref<PlayerPuppet>) -> Void {
+    let calmed = 0;
+    for npc in player.GetNPCsAroundObject(TandemNpcs.Range()) {
+      let tracker = npc.GetTargetTrackerComponent();
+      let threat: TrackedLocation; // assigned on every path
+      if IsDefined(tracker) && !npc.IsDead() && tracker.ThreatFromEntity(player, threat) {
+        StatusEffectHelper.ApplyStatusEffect(npc, t"BaseStatusEffect.MemoryWipeExitCombat");
+        calmed += 1;
+      }
+    }
+    if calmed > 0 {
+      TandemNative.Log(s"test reset: \(calmed) NPC(s) hunting our V let it go (memory wiped)");
     }
   }
 
@@ -317,6 +337,8 @@ public class TandemTestReset {
         ArrayPush(this.m_left, s"in a background scene (tier \(level))");
       }
       if psm.GetInt(defs.PlayerStateMachine.Combat) == 1 {
+        // Hunted again since Clear (or by NPCs that came): let go again.
+        TandemTestReset.CalmFighters(player);
         ArrayPush(this.m_left, "in combat");
       }
       if psm.GetInt(defs.PlayerStateMachine.Takedown) != 0 {
@@ -344,7 +366,15 @@ public class TandemTestReset {
     if GameInstance.GetTimeSystem(this.m_game).IsTimeDilationActive() {
       ArrayPush(this.m_left, "time dilated");
     }
-    let health = GameInstance.GetStatPoolsSystem(this.m_game).GetStatPoolValue(Cast<StatsObjectID>(player.GetEntityID()), gamedataStatPoolType.Health, true);
+    let pools = GameInstance.GetStatPoolsSystem(this.m_game);
+    let health = pools.GetStatPoolValue(Cast<StatsObjectID>(player.GetEntityID()), gamedataStatPoolType.Health, true);
+    // A V downed when the reset began stood up at its revive's health
+    // (40 %), after Clear healed it: healed again.
+    if health < 99.0 && !player.IsDead() {
+      pools.RequestSettingStatPoolValue(Cast<StatsObjectID>(player.GetEntityID()), gamedataStatPoolType.Health, 100.0, null, true);
+      TandemNative.Log(s"test reset: our V healed again (at \(RoundF(health)) %)");
+      health = pools.GetStatPoolValue(Cast<StatsObjectID>(player.GetEntityID()), gamedataStatPoolType.Health, true);
+    }
     if health < 99.0 {
       ArrayPush(this.m_left, s"health \(RoundF(health)) %");
     }
