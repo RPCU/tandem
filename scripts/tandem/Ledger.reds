@@ -114,6 +114,8 @@ public class TandemLedger {
   // says that entity's NPC died. Not a quest NPC of our own world unless the
   // host's game killed it (the story is the host's; a gig of ours may still
   // need the one a partner killed in its own world).
+  // script logic: each test reads the engine at that step (the NPC's placed
+  // id, its own entity, the body object it is now) against what we hid.
   public func Buries(npc: ref<ScriptedPuppet>) -> Bool {
     if !this.m_on {
       return false;
