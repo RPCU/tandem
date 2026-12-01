@@ -23,7 +23,7 @@ expect 'street: player [0-9]+ hit vehicle [0-9]+ for' 10
 expect_peer 'street: getting into vehicle 0x[0-9a-f]+ \(driven\)' 40
 expect "street: vehicle [0-9]+ is player [0-9]+'s car now" 10
 expect_peer 'taken: it is player [0-9]+.s car now \(ours\)' 10
-expect 'street: [A-Za-z0-9_.]+ put out of seat_front_left' 5
+expect "street: $RECORD put out of seat_front_left" 5
 expect 'drives the vehicle it took from the street' 10
 expect "seated in seat_front_left of player [0-9]+'s car" 20
 reject 'is taken here\) of player'

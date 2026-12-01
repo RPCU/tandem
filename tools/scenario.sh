@@ -790,6 +790,9 @@ shot() { mkdir -p "$out" && $game shot "$1" >/dev/null && cp "$cache/shots/$1.pn
 # a wildcard uses it: tools/record-names.py refuses `Vehicle\.[...]`.
 # shellcheck disable=SC2034 # the scenarios' (sourced)
 VEHICLE='(Vehicle\.[A-Za-z0-9_]+|<TDBID:[0-9A-F]{8}:[0-9A-F]{2}>)'
+# Any record, the same way (a street's driver, an attack: traffic-host,
+# arms-guest logged theirs as <TDBID:…>, b29).
+RECORD='([A-Za-z_][A-Za-z0-9_]*\.[A-Za-z0-9_.]+|<TDBID:[0-9A-F]{8}:[0-9A-F]{2}>)'
 
 expect() {
   local pattern=${1//27450/$game_port} timeout=${2:-30} start=$SECONDS
