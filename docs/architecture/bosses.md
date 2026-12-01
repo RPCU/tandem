@@ -100,7 +100,10 @@ of the boss's own machinery from that word.
   (vanilla's own, which our V's damage on it asks: the proxy's bar stayed
   up after its death, boss-oda 2026-12-01). Its dividers are the record's, its health the pool's
   share (which scaling keeps), `Chimera.HideBossHealthBar` (mirrored)
-  hides it on both.
+  hides it on both. A boss the game gives no bar (vanilla's `AddBoss` takes
+  rarity Boss or MaxTac only) gets none asked (`no boss bar in the game`):
+  a barless Cerberus record was asked again every 0.5 s, never shown
+  (boss-cerberus 2026-12-01); `kind:K` picks a record of rarity Boss first.
 - **A phase cutscene for both.** A phase's scene is the host's quest's:
   a cinematic one (tier 5) is watched through the host's camera (`story.md`,
   "Spectating"; `scripted-moments.md` rows: Oda's end, the tower, the

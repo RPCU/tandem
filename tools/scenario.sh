@@ -1376,13 +1376,20 @@ boss_fight() {
   # The same phase on both (its PhaseN effect: the ones its scripts read).
   query phase boss phase
   await_pvalue pphase = "$phase" 12 boss phase
-  # The game's own boss bar on both HUDs.
-  expect_partner 'bosses: boss bar for proxy [0-9]+ [^ ]+ asked on our HUD' 30
-  expect 'bosses: boss bar for our boss [0-9]+ [^ ]+ asked on our HUD' 30
-  await_value bar = shown 12 boss bar
-  await_pvalue pbar = shown 10 boss bar
-  shot "$name-bar"
-  pshot "$name-bar-partner"
+  # The game's own boss bar on both HUDs, for a boss the game gives one
+  # (rarity Boss or MaxTac: none is asked for another).
+  local barless=''
+  if since | grep -E 'bosses: our boss [0-9]+ has no boss bar in the game' >/dev/null; then
+    barless=1
+    note "this boss has no bar in the game: no bar asked on either"
+  else
+    expect_partner 'bosses: boss bar for proxy [0-9]+ [^ ]+ asked on our HUD' 30
+    expect 'bosses: boss bar for our boss [0-9]+ [^ ]+ asked on our HUD' 30
+    await_value bar = shown 12 boss bar
+    await_pvalue pbar = shown 10 boss bar
+    shot "$name-bar"
+    pshot "$name-bar-partner"
+  fi
   # A blow that landed before the marks below counts (Oda's six fell in the
   # 20 s before her AI event's mark, none after: boss-oda 2026-11-29).
   local hit_re="combat: npc hit applied to our V|shots: npc [0-9]+'s shot hit our V" early=''
@@ -1461,8 +1468,10 @@ boss_fight() {
   expect_value "$state" = dead
   # Each game ends the bar it asked, as vanilla ends it on a boss's death
   # (bosses::BarFor: the notifier with combatEnded on its own V).
-  expect 'bosses: boss bar for our boss [0-9]+ [^ ]+ let go \(died\)' 5
-  expect_partner 'bosses: boss bar for proxy [0-9]+ [^ ]+ let go \(died\)' 5
+  if [ -z "$barless" ]; then
+    expect 'bosses: boss bar for our boss [0-9]+ [^ ]+ let go \(died\)' 5
+    expect_partner 'bosses: boss bar for proxy [0-9]+ [^ ]+ let go \(died\)' 5
+  fi
   await_value bar = hidden 13 boss bar
   await_pvalue pbar = hidden 10 boss bar
   shot "$name-dead"
