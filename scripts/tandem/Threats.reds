@@ -55,6 +55,21 @@ public abstract class TandemThreats {
       || StatusEffectSystem.ObjectHasStatusEffectOfType(GetPlayer(game), gamedataStatusEffectType.BlockTargetingPlayer);
   }
 
+  // (test probe, the owner's `npc hostile` report) whether a body's grafted
+  // senseVisibleObjectComponent is on (what NPC senses see it by, Body.reds;
+  // Stealth.reds turns it off for a camo, Spectate.reds for a spectator):
+  // the knife gangers read a puppet 4 to 10 m off at detection 0, not
+  // visible, after its V had been down and up again (pair-combat-target,
+  // b29 and b30). "none": the body has no such component.
+  public static func SeenObjectOn(body: ref<GameObject>) -> String {
+    for component in body.GetComponents() {
+      if Equals(component.GetClassName(), n"senseVisibleObjectComponent") {
+        return s"\(component.IsEnabled())";
+      }
+    }
+    return "none";
+  }
+
   // (test probe, the owner's `npc hostile` report) whether an NPC can walk
   // to a V's body (a puppet or ours), as its navigation answers: a melee
   // NPC holding a puppet as its combat target stood still and taunted

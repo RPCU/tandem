@@ -963,3 +963,26 @@ instance a, partner c).
   fails (vanilla's melee NPCs taunt at a V they cannot reach) or the
   approach waits on something else (the unseen puppet's tracked position,
   a ticket). [native]
+- **Not the approach (b30, the reach lines).** Every report of every melee
+  NPC held a path to the puppet (3 to 11 points, on its navmesh, the
+  body's last navmesh point within 1 m) and no movement policy failing,
+  0 m left to its destination: it stands where its navigation sent it,
+  the knife gangers 10 m from the puppet, Sasquatch and the animals' boss
+  1.25 m from it, and taunts there. What holds the blow back is the
+  attack's choice, not the walk. The gangers again read the puppet at
+  detection 0, not visible (its V down and up in the guns phase, the
+  blocking camo flag sent and cleared, 0.9 visibility both times);
+  Sasquatch at 100, visible. Sasquatch's one attack is its grab, a scene
+  (`scene: actor 217 joins` on the partner, the partner's V in workspot
+  0x511d8ea2cd40c016 for 12.8 s while the puppet plays it on the host):
+  its blows landed on the partner as the proxy's own (types 2, 3, 12,
+  dropped) and none entered the pipeline on the host's puppet. The
+  report now says whether the puppet's grafted visible object is on
+  (`its visible object on`). [2.5-verified] for the reach and the grab
+  scene, the cause of the taunt open
+- **Placide's and the droid's rounds (b30).** Still announced neither
+  way: no `shots:` line on the host after #387, and 44 (Placide) and 112
+  (droid) of the proxy's own type-10 hits dropped on the partner. Shots at
+  a point that is at nobody now say why once (`shots: a shot of ours at a
+point is at nobody`: no combat target, no point, or how far).
+  [2.5-untested]

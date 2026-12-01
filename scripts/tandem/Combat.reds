@@ -489,7 +489,7 @@ public abstract class TandemCombat {
     let system = TandemCombat.System(game);
     if IsDefined(system) && system.IsForwardedHit(hitEvent) {
       if !hitEvent.attackData.HasFlag(hitFlag.SuccessfulAttack) {
-        TandemNative.LogDebug(s"combat: npc hit on our V dealt no damage (no-damage flag \(hitEvent.attackData.HasFlag(hitFlag.DealNoDamage)) by \(TandemCombat.FlagSource(hitEvent.attackData, hitFlag.DealNoDamage)), evaded \(hitEvent.attackData.HasFlag(hitFlag.WasEvaded)), blocked \(hitEvent.attackData.WasBlocked()), deflected \(hitEvent.attackData.WasDeflectedAny()))");
+        TandemNative.LogDebug(s"combat: npc hit on our V dealt no damage (no-damage flag \(hitEvent.attackData.HasFlag(hitFlag.DealNoDamage)) by \(TandemCombat.FlagSource(hitEvent.attackData, hitFlag.DealNoDamage)), evaded \(hitEvent.attackData.HasFlag(hitFlag.WasEvaded)), blocked \(hitEvent.attackData.WasBlocked()), deflected \(hitEvent.attackData.WasDeflectedAny()); its attack position \(Vector4.Distance(hitEvent.attackData.GetAttackPosition(), hitEvent.target.GetWorldPosition())) m from our V)");
       }
       system.ForgetForwardedHit(hitEvent);
     }
@@ -1058,7 +1058,16 @@ private final func ProcessBlockAndDeflect(hitEvent: ref<gameHitEvent>) {
 @wrapMethod(DamageSystem)
 private final func ConvertDPSToHitDamage(hitEvent: ref<gameHitEvent>) {
   let outcomes = TandemOutcomes.Of(GetGameInstance());
-  if TandemCombat.IsForwarded(GetGameInstance(), hitEvent) || (IsDefined(outcomes) && outcomes.IsStrike(hitEvent)) {
+  if TandemCombat.IsForwarded(GetGameInstance(), hitEvent) {
+    // (probe) npcs-blast-guest's grenade came to ModifyHitData with no
+    // damage (no_valid_damage, b30): already none here, at PreProcess's
+    // first step, is the stage callbacks' doing, before any script stage.
+    if hitEvent.attackComputed.GetTotalAttackValue(gamedataStatPoolType.Health) <= 0.0 {
+      TandemNative.LogDebug(s"combat: a forwarded hit on our V has no damage as its pipeline starts (type \(EnumInt(hitEvent.attackData.GetAttackType())), attack position \(Vector4.Distance(hitEvent.attackData.GetAttackPosition(), hitEvent.target.GetWorldPosition())) m from our V)");
+    }
+    return;
+  }
+  if IsDefined(outcomes) && outcomes.IsStrike(hitEvent) {
     return;
   }
   wrappedMethod(hitEvent);
