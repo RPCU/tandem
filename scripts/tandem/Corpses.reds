@@ -53,6 +53,25 @@ public class TandemCorpses {
   private let m_laid: Int32;
   private let m_worst: Float;
 
+  // What keeps its ragdoll off, for a fallback's line: its component on or
+  // off, whether the game would turn it on (CanEnableRagdollComponent: god
+  // mode, an effect tagged DisableRagdoll, a boss), those effects, its record.
+  public static func RagdollState(body: ref<ScriptedPuppet>) -> String {
+    let npc = body as NPCPuppet;
+    if !IsDefined(npc) {
+      return "not an NPC";
+    }
+    let tagged = "";
+    let applied = StatusEffectHelper.GetAppliedEffects(npc);
+    for effect in applied {
+      let record = effect.GetRecord();
+      if IsDefined(record) && record.GameplayTagsContains(n"DisableRagdoll") {
+        tagged += (StrLen(tagged) > 0 ? " " : "") + TandemNames.Of(record.GetID());
+      }
+    }
+    return s"ragdoll component \(npc.TandemRagdollOn() ? "on" : "off"), the game's to turn on \(npc.CanEnableRagdollComponent()), DisableRagdoll effects: \(StrLen(tagged) > 0 ? tagged : "none"), record \(TandemNames.Of(npc.GetRecordID()))";
+  }
+
   public static func Of(game: GameInstance) -> ref<TandemCorpses> {
     let presence = TandemPresenceSync.Of(game);
     return IsDefined(presence) ? presence.Corpses() : null;
@@ -218,7 +237,7 @@ public class TandemCorpses {
     // (Which bodies: police-host-cars 2026-11-29, a police android dead
     // with three of its car's crew, never ragdolled: in its seat?)
     let seated = VehicleComponent.IsMountedToVehicle(body.GetGame(), body) ? ", in a vehicle seat" : "";
-    TandemDegraded.Fallback("corpse pose", s"npc \(watch.npc): its body could not be read (\(why)\(seated)); the other games' copies lie as their own falls left them");
+    TandemDegraded.Fallback("corpse pose", s"npc \(watch.npc): its body could not be read (\(why)\(seated); \(TandemCorpses.RagdollState(body))); the other games' copies lie as their own falls left them");
     return false;
   }
 
@@ -314,7 +333,7 @@ public class TandemCorpses {
       }
       if NotEquals(why, "") && now - shown.firstTry >= 10.0 {
         // Not laid: left as its own fall left it, for good.
-        TandemDegraded.Fallback("corpse pose", s"npc \(shown.npc): its copy could not be laid as its owner's body in 10 s (\(why)); it lies as its own fall left it");
+        TandemDegraded.Fallback("corpse pose", s"npc \(shown.npc): its copy could not be laid as its owner's body in 10 s (\(why); \(TandemCorpses.RagdollState(body))); it lies as its own fall left it");
         shown.lays = 2;
         shown.measured = true;
       }
@@ -412,4 +431,10 @@ public class TandemCorpsesTest {
     }
     TandemNative.Log(s"corpse test: \(n) ganger(s) killed and thrown");
   }
+}
+
+// Its ragdoll component is on (NPCPuppet's own, the one SetDisableRagdoll toggles).
+@addMethod(NPCPuppet)
+public func TandemRagdollOn() -> Bool {
+  return IsDefined(this.m_npcRagdollComponent) && this.m_npcRagdollComponent.IsEnabled();
 }
