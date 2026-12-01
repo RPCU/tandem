@@ -212,6 +212,9 @@ public class TandemSummons {
     let state = IsDefined(board) ? board.GetUint(GetAllBlackboardDefs().VehicleSummonData.SummonState) : 0u;
     let enRoute = state == 1u;
     let ended = (state == 2u || state == 4u) && state != this.m_lastState;
+    if ended {
+      TandemNative.Log(s"summons: our summon ended (state \(state), \(this.m_lastState) before)");
+    }
     this.m_lastState = state;
     if !EntityID.IsDefined(id) {
       if !this.m_said || TDBID.IsValid(this.m_saidRecord) {

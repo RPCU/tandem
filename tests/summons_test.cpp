@@ -62,6 +62,13 @@ TEST_CASE("summons: an arrival said while the car still rolls waits until it sta
   step = OursStep(false, false, true, 3.f, 0.f, false, 0.f);
   CHECK(step == Step::Moving);
   CHECK(ArrivalPending(true, step));
+  // A second end on a car said parked that jolts where it was said
+  // (garage-summon-host, 2026-12-01: driving in 0.4 s after its arrival,
+  // 0.11 m on): not driving in, said once it stands.
+  step = OursStep(false, false, true, 0.9f, 0.f, false, 0.11f);
+  CHECK(step == Step::Keep);
+  CHECK(ArrivalPending(true, step));
+  CHECK(OursStep(false, false, true, 0.1f, 0.f, false, 0.11f) == Step::Arrived);
   // No arrival: nothing pending.
   CHECK_FALSE(ArrivalPending(false, Step::Stream));
 }

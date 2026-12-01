@@ -38,7 +38,9 @@ enum class Step : std::int32_t {
 //
 // An arrival said while the car still rolls is said once it stands: the
 // engine ends the summon before the car stops, and the copies parked 6.5 m
-// short of it (garage-summon-host, 2026-11-29).
+// short of it (garage-summon-host, 2026-11-29). One on a car said parked
+// that only jolts where it was said (kMovedFar) waits the same way, said
+// parked: never driving in.
 Step OursStep(bool saidMoving, bool enRoute, bool arrival, float speed, float still, bool checkDue,
               float fromSaid);
 // The arrival still to say after `step`.
