@@ -10,9 +10,11 @@ namespace {
 namespace p = proto;
 
 constexpr std::uint64_t kSecond = 1'000'000;
+// Records of 2.50's TweakDB (Vehicle.v_standard25_mizutani_hozuki is none:
+// a real guest took it for another mod's car, soak-guest 2026-12-01).
 constexpr const char *kRecords[] = {
     "Vehicle.v_standard2_makigai_maimai", "Vehicle.v_standard3_chevalier_emperor",
-    "Vehicle.v_standard25_mizutani_hozuki", "Vehicle.v_sportbike1_yaiba_kusanagi"};
+    "Vehicle.v_standard2_archer_hella", "Vehicle.v_sportbike1_yaiba_kusanagi"};
 constexpr const char *kPolice = "Vehicle.v_standard3_chevalier_emperor_police";
 // The street's traffic lights (placed devices: the same ids in every game).
 constexpr std::uint64_t kLightBase = 0x7A11'0000'0000'0000ull;
