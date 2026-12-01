@@ -142,6 +142,14 @@ if [ "${TANDEM_SSH_MUX:-1}" != 0 ] && mkdir -p "$HOME/.cache/tandem"; then
   ssh_mux=(-o ControlMaster=auto -o "ControlPath=$HOME/.cache/tandem/ssh-%C" -o ControlPersist=300)
 fi
 remote() { ssh "${ssh_mux[@]}" "$host" "$@"; }
+# `… | has ARGS`: grep -q ARGS that reads its input to the end. Under
+# pipefail, `since | grep -q` whose first match lies more than a pipe's
+# buffer (64 KiB) before the end returns 141 (the writer dies of SIGPIPE),
+# and a poll read the match as none (travel, three-players, b29).
+has() { grep -q "$@" && {
+  cat >/dev/null
+  return 0
+}; }
 # fresh_vrecord: no co-op record of our V on disk (vrecord.txt, the trip
 # home's): one a previous run left, its baseline taken after that run's
 # gains, meets test reset's save, which never had them, and is held
@@ -154,7 +162,7 @@ remote_exec() { exec ssh "${ssh_mux[@]}" "$host" "$@"; }
 own_peers() {
   local p
   for p in $(pgrep "$@" 2>/dev/null); do
-    tr '\0' '\n' <"/proc/$p/environ" 2>/dev/null | grep -qxF "TANDEM_PEER_OF=$instance" && echo "$p"
+    tr '\0' '\n' <"/proc/$p/environ" 2>/dev/null | has -xF "TANDEM_PEER_OF=$instance" && echo "$p"
   done
   return 0
 }
@@ -267,7 +275,7 @@ fail() {
   remote "cat '$dir/red4ext/plugins/tandem/stall.log'" >"$out/stall.log" 2>/dev/null || true
   [ -s "$out/stall.log" ] || rm -f "$out/stall.log"
   if grep -q 'watchdog: game thread silent' "$out/game.log" 2>/dev/null ||
-    { [ -f "$out/stall.log" ] && ! tail -1 "$out/stall.log" | grep -q ' is back after '; }; then
+    { [ -f "$out/stall.log" ] && ! tail -1 "$out/stall.log" | has ' is back after '; }; then
     $game bt >/dev/null 2>&1 && cp "$cache/re/bt.txt" "$out/bt.txt" || true
     echo "  the game thread stopped: backtraces in $out/bt.txt"
   fi
@@ -675,7 +683,7 @@ find_prop() {
       mark
       cmd props look
       expect 'props: (looks at [0-9a-f]+|V looks at no placed entity)' 5
-      if since | grep -qE 'props: looks at .* kinematic false'; then
+      if since | has -E 'props: looks at .* kinematic false'; then
         {
           grep -v '^prop ' "$file" 2>/dev/null || true
           echo "prop $px $py $pz $yaw"
@@ -784,7 +792,7 @@ VEHICLE='(Vehicle\.[A-Za-z0-9_]+|<TDBID:[0-9A-F]{8}:[0-9A-F]{2}>)'
 expect() {
   local pattern=${1//27450/$game_port} timeout=${2:-30} start=$SECONDS
   while ((SECONDS - start < timeout)); do
-    if since | grep -qE "$pattern"; then
+    if since | has -E "$pattern"; then
       echo "  ok: $pattern"
       return 0
     fi
@@ -798,7 +806,7 @@ expect() {
 expect_peer() {
   local pattern=$1 timeout=${2:-30} start=$SECONDS log=${3:-$peer_log} from=${4:-$peer_mark}
   while ((SECONDS - start < timeout)); do
-    if tail -n +$((from + 1)) "$log" 2>/dev/null | grep -qE "$pattern"; then
+    if tail -n +$((from + 1)) "$log" 2>/dev/null | has -E "$pattern"; then
       echo "  ok ($(basename "$log" .log)): $pattern"
       return 0
     fi
@@ -814,7 +822,7 @@ expect_peer2() { expect_peer "$1" "${2:-30}" "$cache/peer2.log" 0; }
 await_puppet() {
   local timeout=${1:-30}
   expect 'player [0-9]+: (their look \(|no look received)' "$timeout"
-  since | grep -qE 'no V body to stand in: the donor' || return 0
+  since | has -E 'no V body to stand in: the donor' || return 0
   local start=$SECONDS
   while ((SECONDS - start < timeout)); do
     if (($(since | grep -cE 'puppet [0-9]+: controller handed to the engine') >= 2)); then
@@ -847,7 +855,7 @@ reject() {
 }
 reject_peer() {
   local from=${2:-$peer_mark}
-  if tail -n +$((from + 1)) "$peer_log" 2>/dev/null | grep -qE "$1"; then
+  if tail -n +$((from + 1)) "$peer_log" 2>/dev/null | has -E "$1"; then
     fail "unexpected (peer): $(tail -n +$((from + 1)) "$peer_log" | grep -E "$1" | head -1 | cut -c1-160)"
   else
     echo "  ok, none (peer): $1"
@@ -871,7 +879,7 @@ query() {
       echo "  query $_asked: ${!_var}"
       return 0
     fi
-    if since | grep -qF "test query: unknown: $_asked"; then fail "no such query: $_asked"; fi
+    if since | has -F "test query: unknown: $_asked"; then fail "no such query: $_asked"; fi
     nap "$dir/$mark_file"
   done
   fail "no answer to 'test query $_asked' within 10 s"
@@ -1005,7 +1013,7 @@ report_until() {
       pcmd "$@"
     fi
     for i in $(seq 1 10); do
-      if { if [ "$who" = ours ]; then since; else psince; fi; } | tail -n +$((from + 1)) | grep -qE "$pattern"; then
+      if { if [ "$who" = ours ]; then since; else psince; fi; } | tail -n +$((from + 1)) | has -E "$pattern"; then
         echo "  ok$tag: $pattern (in $((SECONDS - start)) s)"
         return 0
       fi
@@ -1198,7 +1206,7 @@ pnear() {
     pmark
     pcmd device near "$kind"
     sleep 3
-    if psince | grep -q "devices: nearest $kind $id "; then
+    if psince | has "devices: nearest $kind $id "; then
       echo "  ok (partner): follows $kind $id"
       return 0
     fi
@@ -1208,7 +1216,7 @@ pnear() {
 expect_partner() {
   local pattern=${1//27450/$game_port} timeout=${2:-30} start=$SECONDS
   while ((SECONDS - start < timeout)); do
-    if psince | grep -qE "$pattern"; then
+    if psince | has -E "$pattern"; then
       echo "  ok (partner): $pattern"
       return 0
     fi
@@ -1420,7 +1428,7 @@ boss_fight() {
   # A blow that landed before the marks below counts (Oda's six fell in the
   # 20 s before her AI event's mark, none after: boss-oda 2026-11-29).
   local hit_re="combat: npc hit applied to our V|shots: npc [0-9]+'s shot hit our V" early=''
-  if psince | grep -qE "$hit_re"; then early=1; fi
+  if psince | has -E "$hit_re"; then early=1; fi
   if [ -n "${BOSS_AI_EVENT:-}" ]; then
     pmark
     cmd boss ai "$BOSS_AI_EVENT"

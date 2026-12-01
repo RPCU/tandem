@@ -15,7 +15,7 @@ expect 'joined \(player [0-9]+' 30
 mark
 cmd garage summon other
 expect "garage: (summon of our other car $VEHICLE asked \((true|false)\)|no other car of ours to summon)" 10
-! since | grep -q 'garage: no other car of ours' ||
+! since | has 'garage: no other car of ours' ||
   fail "$(since | grep -o 'garage: no other car.*' | tail -1)"
 other=$(since | grep -oE "summon of our other car $VEHICLE" | tail -1 | awk '{ print $6 }')
 note "summoned: $other ($(since | grep -oE 'asked \((true|false)\), on cooldown (true|false)' | tail -1))"

@@ -3,7 +3,7 @@
 game (or the mock player) can write, without the game.
 
 A scenario (tools/scenarios/*.sh) reads the game's log with `expect 'RE'`,
-`reject`, `at_most N`, `since | grep` and `query` (which waits for `test
+`reject`, `at_most N`, `since | grep` (or `has`) and `query` (which waits for `test
 query: WHAT ARGS = `), and the mock player's with
 `expect_peer`, `expect_peer2` and `reject_peer`; a partner game's (two-game
 scenarios) with `expect_partner`, `reject_partner` and `pquery`. A log line reworded in the
@@ -1148,7 +1148,7 @@ def patterns(path):
                         break
                     asked.append(re.sub(r"([\\.\[\]()*+?{}|^$])", r"\\\1", w))
                 yield start, "game", "test query: " + " ".join(asked) + " = "
-            if word == "grep" and k >= 2 and words[k - 1][0] == "|" and words[k - 2][0] == "since":
+            if word in ("grep", "has") and k >= 2 and words[k - 1][0] == "|" and words[k - 2][0] == "since":
                 rest = [w for w, _ in words[k + 1:]]
                 rest = rest[:next((n for n, w in enumerate(rest) if w in ("|", ";", ")", "&&", "||")), len(rest))]
                 options = [w for w in rest if w.startswith("-")]

@@ -35,13 +35,13 @@ pcmd story scene play cast on
 # shellcheck disable=SC2086 # (no entry: none passed)
 pcmd story scene play "$scene" $entry
 expect_partner 'scene play: (playing|refused)' 15
-psince | grep -qE 'scene play: playing' || fail "the partner's scene did not start: $(psince | grep -E 'scene play: refused' | tail -1 | sed 's/.*scene play: //')"
+psince | has -E 'scene play: playing' || fail "the partner's scene did not start: $(psince | grep -E 'scene play: refused' | tail -1 | sed 's/.*scene play: //')"
 # Listen-in is for a conversation that holds V (tier 2 and up,
 # listen::ShareOf): one that gives V no part fails here, saying so.
 pause 3 # settle: the scene casts its actors and takes V (no line says when)
 pcmd story scene play state
 expect_partner 'scene play: state: ' 5
-psince | grep -F 'scene play: state: ' | tail -1 | grep -qF 'our V in a scene' ||
+psince | grep -F 'scene play: state: ' | tail -1 | has -F 'our V in a scene' ||
   fail "the scene gives V no part ($(psince | grep -F 'scene play: state: ' | tail -1 | sed 's/.*state: //' | cut -c1-200)): listen-in needs one that holds V (SCENE, ENTRY, HAND)"
 # The partner's game: a minor scene, heard by the players near.
 expect_partner 'scenes: 0x[0-9a-f]+ is listened in \(minor\)' 15
@@ -78,12 +78,12 @@ expect 'listen: .+ chooses: their options are theirs' 30
 pgame key 33 >/dev/null || true
 expect_partner 'listen: our pick [0-9]+ of hub -?[0-9]+ noted' 10
 expect_partner 'listen: our pick (".*" said for the players near \(a silent option\)|was spoken: it goes as our V.s line)' 10
-if psince | grep -qE 'listen: our pick ".*" said for the players near'; then
+if psince | has -E 'listen: our pick ".*" said for the players near'; then
   picked=$(psince | grep -oE 'listen: our pick ".*" said' | tail -1 | sed -E 's/listen: our pick "(.*)" said/\1/')
   expect 'listen: .+ picked ".+" \(.* m\), subtitle shown' 10
   cmd test query subtitles
   expect 'test query: subtitles = .*stand-in 1 .+: ' 5
-  since | grep -F 'test query: subtitles = ' | tail -1 | grep -qF "$picked" || fail "our board does not show the partner's pick \"$picked\""
+  since | grep -F 'test query: subtitles = ' | tail -1 | has -F "$picked" || fail "our board does not show the partner's pick \"$picked\""
   # Once: the pick is not voiced, nor shown a second time.
   [ "$(since | grep -cE 'listen: .+ picked ')" = 1 ] || fail "the partner's pick was shown more than once"
 else

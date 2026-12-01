@@ -193,7 +193,8 @@ running() { remote "$pids_fn"'[ -n "$(game_pids -f "[C]yberpunk2077.exe")" ]'; }
 own_peers() {
   local p
   for p in $(pgrep "$@" 2>/dev/null); do
-    tr '\0' '\n' <"/proc/$p/environ" 2>/dev/null | grep -qxF "TANDEM_PEER_OF=$instance" && echo "$p"
+    # (Not `tr | grep -q` under pipefail: an early match is a SIGPIPE, 141.)
+    grep -qxF "TANDEM_PEER_OF=$instance" < <(tr '\0' '\n' <"/proc/$p/environ" 2>/dev/null) && echo "$p"
   done
   return 0
 }

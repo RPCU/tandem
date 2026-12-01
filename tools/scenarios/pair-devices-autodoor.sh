@@ -31,7 +31,7 @@ pcmd device goto "$door"
 expect_partner "devices: at $door $door " 10
 # Locked in the partner's world, it opens for nobody there: said, not
 # waited for.
-! psince | grep -qE "devices: at $door $door [A-Za-z]+: .*, ([a-z]+\+)*(locked|sealed)" ||
+! psince | has -E "devices: at $door $door [A-Za-z]+: .*, ([a-z]+\+)*(locked|sealed)" ||
   fail "the door $door is locked or sealed in the partner's world: $(psince | grep -oE "devices: at $door $door .*" | tail -1)"
 expect_partner "devices: $door [A-Za-z]+ changed here \\([a-z]+, [a-z+]*open[a-z+]*, value -?[0-9]+\\): asked of the host" 10
 expect "devices: player [0-9]+ operated $door" 10

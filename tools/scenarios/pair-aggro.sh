@@ -22,7 +22,7 @@ cmd npc threats
 # Its report answered (all of it written with its first line) before it is read.
 expect 'threats: puppets weighed as .* NPC\(s\) we run with hostile threats' 12
 synced
-since | grep -qE 'threats: npc [0-9]+ top ' && fail "the hooligan fights before anyone attacks it"
+since | has -E 'threats: npc [0-9]+ top ' && fail "the hooligan fights before anyone attacks it"
 # A gun in the partner's V's hands, the one the pilot's `equip weapon` draws
 # again (the last used): its save's was a melee weapon, three swings 7 m
 # from the hooligan that never provoked it (2026-12-01).

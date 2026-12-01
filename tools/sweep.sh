@@ -131,7 +131,7 @@ needs_main() {
   is_by_hand "$1" && return 0
   # shellcheck disable=SC2016 # (a scenario's own words)
   grep -qE '(\$game|tools/game\.sh) (key|hold)( |$)' "$f" && return 0
-  grep -vE '^ *(#|peer |peer2 )' "$f" | grep -q 27450
+  grep -q 27450 < <(grep -vE '^ *(#|peer |peer2 )' "$f")
 }
 
 # NAME... in sweep order: "NAME<TAB>GROUP" lines.
@@ -672,7 +672,7 @@ else
     partner_slice=''
     for k in "${!games[@]}"; do
       [ "${games[k]}" = "$TANDEM_PARTNER" ] || continue
-      printf '%s\n' "${sliced[@]}" | cut -f3 | grep -qx "$k" && partner_slice=1
+      grep -qx "$k" < <(printf '%s\n' "${sliced[@]}" | cut -f3) && partner_slice=1
     done
     if [ -z "$partner_slice" ]; then
       partner_prep "$port_base" &

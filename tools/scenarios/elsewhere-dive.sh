@@ -26,7 +26,7 @@ cmd teleport home
 for _ in $(seq 1 30); do
   cmd elsewhere state
   sleep 2 # (a poll: asked every 2 s until the jump is let go)
-  if since | grep -qE 'elsewhere: state #[0-9]+: our V in the city.*body held false'; then break; fi
+  if since | has -E 'elsewhere: state #[0-9]+: our V in the city.*body held false'; then break; fi
 done
 expect_state 'our V in the city.*body held false' 1 5
 pause 5 # settle: time-based: past kLateWorldUs (4 s after the jump, core/elsewhere.hpp) before the session's world begins

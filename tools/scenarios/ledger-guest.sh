@@ -22,7 +22,7 @@ for where in "${spots[@]}"; do
   cmd ledger near
   expect 'ledger: (near|no) placed npc ' 10
   note "$where: $(since | grep -aoE 'ledger: (near|no) placed npc .*' | tail -1)"
-  if since | grep -qaE 'ledger: near placed npc record '; then
+  if since | has -aE 'ledger: near placed npc record '; then
     break
   fi
 done
