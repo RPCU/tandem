@@ -75,6 +75,10 @@ public class TandemBossBody {
 public class TandemBosses {
   private let m_game: GameInstance;
   private let m_bodies: array<ref<TandemBossBody>>;
+  // (test) The last boss to leave the list had died, and none came since:
+  // the query's "dead" once its entity is deleted (boss-chimera's proxy
+  // went 0.4 s after its death, its state then read "none", b30).
+  private let m_goneDead: Bool;
   private let m_lastScan: Float;
   private let m_lastSample: Float;
   private let m_now: Float;
@@ -201,6 +205,7 @@ public class TandemBosses {
         let entity = this.Entity(body);
         this.DiedAsGone(body, entity);
         TandemNative.Log(s"bosses: \(body.own ? "our boss" : "proxy") \(body.npc) \(TandemNames.Of(body.record)) gone\(body.dead ? " (died)" : "")");
+        this.m_goneDead = body.dead;
         this.EndBar(body, entity, body.dead ? "died" : "gone");
         if !body.own {
           TandemFight.ForgetBoss(body.npc);
@@ -259,6 +264,7 @@ public class TandemBosses {
     fresh.kind = kind;
     fresh.seenAt = this.m_now;
     fresh.dead = entity.IsDead();
+    this.m_goneDead = false;
     ArrayClear(fresh.worn);
     fresh.wornOnce = false;
     ArrayPush(kept, fresh);
@@ -737,6 +743,33 @@ public class TandemBosses {
 
   // ---- small helpers ----
 
+  // (test) "boss cloak"'s camo: a V's camo record (tagged
+  // CamoActiveOnPlayer and Cloak, what Stealth.reds sends and
+  // CerberusDetectionOpticalCamo reads) that V's locomotion keeps. Not
+  // OpticalCamoCoolPerkShort, the slide perk's: StandEvents and every other
+  // locomotion state remove it once V has been in that state 0.8 s
+  // (LocomotionGroundEvents.RemoveOpticalCamoEffect, final.reds 2.50), so
+  // a standing V lost it within a frame and nothing was sent (boss-cerberus,
+  // b30). Nor the slide's or grapple's own camo. Short one when none other.
+  // script logic: a test command's pick among TweakDB records by their tags.
+  public static func TestCamo() -> TweakDBID {
+    let short = t"BaseStatusEffect.OpticalCamoCoolPerkShort";
+    let untagged = short;
+    for record in TandemAttitudeRelations.RecordsOf("StatusEffect") {
+      let effect = record as StatusEffect_Record;
+      if IsDefined(effect) && effect.GetID() != short && effect.GameplayTagsContains(n"CamoActiveOnPlayer")
+        && !effect.GameplayTagsContains(n"OpticalCamoSlideCoolPerk") && !effect.GameplayTagsContains(n"OpticalCamoGrapple") {
+        if effect.GameplayTagsContains(n"Cloak") {
+          return effect.GetID();
+        }
+        if untagged == short {
+          untagged = effect.GetID();
+        }
+      }
+    }
+    return untagged;
+  }
+
   public static func Names(ids: array<TweakDBID>) -> String {
     let out = "";
     for id in ids {
@@ -751,6 +784,15 @@ public class TandemBosses {
       out += (StrLen(out) > 0 ? "," : "") + IntToString(value);
     }
     return StrLen(out) > 0 ? out : "none";
+  }
+
+  private func AnyDead() -> Bool {
+    for body in this.m_bodies {
+      if body.dead {
+        return true;
+      }
+    }
+    return false;
   }
 
   // The boss nearest our V (any: ours or a proxy).
@@ -789,6 +831,10 @@ public class TandemBosses {
     }
     let body = this.Nearest();
     if !IsDefined(body) {
+      // A dead boss whose entity is already deleted (Nearest needs one).
+      if Equals(what, "state") && (this.m_goneDead || this.AnyDead()) {
+        return "dead";
+      }
       return "none";
     }
     let npc = this.Entity(body);
@@ -917,12 +963,17 @@ public class TandemBosses {
       let at = player.GetWorldPosition();
       at.X += forward.X * 15.0;
       at.Y += forward.Y * 15.0;
-      let id = system.SpawnTestHostile(record, at, player.GetWorldOrientation(), true);
-      TandemNative.Log(s"bosses: spawning \(TandemNames.Of(record)) 15 m ahead at \(at.X) \(at.Y) \(at.Z) (\(EntityID.IsDefined(id)))");
+      // "boss spawn RECORD puppets": hostile to the puppets only (a boss
+      // left alone with our V: Smasher's rip took it 2 km away, even 80 m
+      // off, before the partner joined; boss-late-join, b30).
+      let toV = !(ArraySize(words) > 3 && Equals(words[3], "puppets"));
+      let id = system.SpawnTestHostile(record, at, player.GetWorldOrientation(), toV);
+      TandemNative.Log(s"bosses: spawning \(TandemNames.Of(record)) 15 m ahead at \(at.X) \(at.Y) \(at.Z) (\(EntityID.IsDefined(id)))\(toV ? "" : ", hostile to the puppets only")");
     } else if Equals(verb, "cloak") {
       let player = GetPlayer(this.m_game);
-      StatusEffectHelper.ApplyStatusEffect(player, t"BaseStatusEffect.OpticalCamoCoolPerkShort", player.GetEntityID());
-      TandemNative.Log("bosses: our V cloaked (test)");
+      let camo = TandemBosses.TestCamo();
+      StatusEffectHelper.ApplyStatusEffect(player, camo, player.GetEntityID());
+      TandemNative.Log(s"bosses: our V cloaked (test): \(TandemNames.Of(camo)), held \(StatusEffectSystem.ObjectHasStatusEffect(player, camo))");
     } else if Equals(verb, "report") {
       this.Report();
     } else {

@@ -3093,6 +3093,14 @@ public class TandemSystem extends ScriptableSystem {
           GameObject.ChangeAttitudeToHostile(npc, player);
           GameObject.ChangeAttitudeToHostile(player, npc);
           TandemNative.Log(s"npc hostile: attitude to our V \(toV), hostile again");
+        } else if !npc.IsDead() && NotEquals(GameObject.GetAttitudeBetween(npc, player), EAIAttitude.AIA_Neutral) {
+          // Hostile to the puppets only: neutral to our V again, whatever
+          // its record's own attitude brought back (a boss left alone with
+          // our V before the partner joins, boss-late-join).
+          let toV = EnumInt(GameObject.GetAttitudeBetween(npc, player));
+          GameObject.ChangeAttitudeToNeutral(npc, player);
+          GameObject.ChangeAttitudeToNeutral(player, npc);
+          TandemNative.Log(s"npc hostile: attitude to our V \(toV), neutral again (to the puppets only)");
         }
       }
       if IsDefined(npc) && !ArrayContains(this.m_testHostile, id) {

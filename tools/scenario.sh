@@ -1403,7 +1403,9 @@ boss_fight() {
   # soon as the boss is shared (a mark after it missed that line in every
   # boss scenario, 2026-11-29). A late partner's mark is partner_join's.
   [ -n "${BOSS_LATE:-}" ] || pmark
-  cmd boss spawn "$record"
+  # A late partner's boss is hostile to the puppets only: alone with our V
+  # it took it out of the fight (boss-late-join, below).
+  if [ -n "${BOSS_LATE:-}" ]; then cmd boss spawn "$record" puppets; else cmd boss spawn "$record"; fi
   expect 'bosses: spawning [^ ]+ 15 m ahead at [-0-9.]+ [-0-9.]+ [-0-9.]+ \(true\)' 10
   read -r bx by bz < <(since | grep -oE 'spawning [^ ]+ 15 m ahead at [-0-9.]+ [-0-9.]+ [-0-9.]+' | tail -1 | awk '{ print $7, $8, $9 }')
   note "the boss: $(since | grep -oE 'spawning [^ ]+' | tail -1 | cut -d' ' -f2) at $bx $by $bz"
@@ -1411,11 +1413,10 @@ boss_fight() {
   expect 'bosses: our boss [0-9]+ [^ ]+ \([a-z]+, type [0-9]+, [0-9]+ weak spots\) shared' 15
   spots=$(since | grep -oE 'bosses: our boss [0-9]+ [^ ]+ \([a-z]+, type [0-9]+, [0-9]+ weak spots\) shared' | tail -1 | grep -oE '[0-9]+ weak spots' | cut -d' ' -f1)
   if [ -n "${BOSS_LATE:-}" ]; then
-    # Our V out of its reach while alone with it: 15 m off, Smasher's
-    # scripted takedown flatlined it through god mode before the partner
-    # came (boss-late-join, 2026-12-01). (A spot V does not settle at, the
-    # ground lower or higher, still takes it away.)
-    at "$bx $(awk -v y="$by" 'BEGIN { print y - 80.0 }') $bz" try || true
+    # Alone with our V, Smasher's scripted takedown flatlined it through
+    # god mode 15 m off (2026-12-01), and 80 m off took it 2 km away, the
+    # boss then out of range and forgotten before the partner came (b30):
+    # spawned hostile to the puppets only, it leaves our V be.
     # Down to 45 % before anyone joins: its phase moves on here alone.
     cmd boss health 45
     # (FloatToStringPrec drops a whole number's ".0": "45% health".)
