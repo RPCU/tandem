@@ -102,6 +102,11 @@ public class TandemBosses {
     ArrayClear(this.m_earlyHealth);
   }
 
+  // The game gives it a boss bar (BossHealthBarGameController.AddBoss).
+  public static func Barred(npc: ref<ScriptedPuppet>) -> Bool {
+    return IsDefined(npc) && (npc.IsBoss() || Equals(npc.GetNPCRarity(), gamedataNPCRarity.MaxTac));
+  }
+
   // What a boss is to us: "boss" (NPCRarity Boss), "chimera", "cerberus"
   // (their NPC types, PL's bosses), "maxtac" (the bar only), "" none.
   public static func Kind(npc: ref<ScriptedPuppet>) -> String {
@@ -259,6 +264,9 @@ public class TandemBosses {
     ArrayPush(kept, fresh);
     let spots = TandemWeakSpots.Of(entity);
     TandemNative.Log(s"bosses: \(own ? "our boss" : "proxy") \(npc) \(TandemNames.Of(fresh.record)) (\(kind), type \(EnumInt(entity.GetNPCType())), \(ArraySize(spots)) weak spots) \(own ? "shared" : "here"), health \(FloatToStringPrec(TandemBosses.Health(this.m_game, entity), 1))%");
+    if !TandemBosses.Barred(entity) {
+      TandemNative.Log(s"bosses: \(own ? "our boss" : "proxy") \(npc) has no boss bar in the game (rarity \(EnumInt(entity.GetNPCRarity()))): none asked");
+    }
     // A word that came before its body; none yet, its own component's
     // attach-time effects stay until the first.
     let early = ArrayFindFirst(this.m_early, npc);
@@ -547,7 +555,10 @@ public class TandemBosses {
   // queued for a boss fighting any V near ours and hostile to ours.
   private func Bar(body: ref<TandemBossBody>, npc: ref<NPCPuppet>, player: ref<PlayerPuppet>, fighting: Bool, distance: Float) -> Void {
     let hostile = Equals(GameObject.GetAttitudeBetween(npc, player), EAIAttitude.AIA_Hostile);
-    let hidden = StatusEffectSystem.ObjectHasStatusEffect(npc, t"Chimera.HideBossHealthBar");
+    // Hidden: Chimera's effect, or a boss the game gives no bar (vanilla's
+    // AddBoss takes rarity Boss or MaxTac only: a barless Cerberus record
+    // asked again every 0.5 s, never shown, boss-cerberus 2026-12-01).
+    let hidden = StatusEffectSystem.ObjectHasStatusEffect(npc, t"Chimera.HideBossHealthBar") || !TandemBosses.Barred(npc);
     let word = TandemBossRules.BarFor(body.barSaid, false, true, fighting, distance, hostile, hidden);
     this.Notify(body, npc, player, word, "out of the fight");
     this.KeepBar(body, npc, player, word == 0 && body.barSaid && !hidden);
@@ -976,6 +987,7 @@ public class TandemBosses {
     let wanted = StrBeginsWith(kind, "kind:") ? StrAfterFirst(kind, "kind:") : "";
     let any = TDBID.None();
     let first = TDBID.None();
+    let firstBoss = false;
     let n = 0;
     let records = TandemAttitudeRelations.RecordsOf("Character");
     for entry in records {
@@ -1000,8 +1012,12 @@ public class TandemBosses {
               i += 1;
             }
             TandemNative.Log(s"bosses: catalogue \(TandemNames.Of(character.GetID())) \(what) type \(EnumInt(type)) rarity \(EnumInt(rarity)) bar thresholds [\(thresholds)] name \"\(LocKeyToString(character.FullDisplayName()))\"");
-          } else if !TDBID.IsValid(first) && (Equals(what, wanted) || holds) {
+          } else if (Equals(what, wanted) || holds) && (!TDBID.IsValid(first) || !firstBoss && Equals(rarity, gamedataNPCRarity.Boss)) {
+            // The first of its kind, one of rarity Boss (the game gives it a
+            // bar) before any other: kind:cerberus took a barless record
+            // (boss-cerberus 2026-12-01).
             first = character.GetID();
+            firstBoss = Equals(rarity, gamedataNPCRarity.Boss);
           }
         }
       }
