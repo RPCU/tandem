@@ -524,7 +524,11 @@ public class TandemInteract {
         TandemNative.Log(s"interact use: \(NameToString(action.GetClassName())) on \(NameToString(device.GetClassName()))");
         device.TandemExecute(action, player);
       } else {
-        TandemNative.Log("interact use: the device offers our V nothing now");
+        // A door offers nothing while it moves (DoorControllerPS.GetActions,
+        // IsBusy: final.reds:190300).
+        let door = device.GetDevicePS() as DoorControllerPS;
+        let moving = IsDefined(door) && door.IsBusy();
+        TandemNative.Log(s"interact use: the device offers our V nothing now\(moving ? " (a door moving)" : "")");
       }
       return;
     }
