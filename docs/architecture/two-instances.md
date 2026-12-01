@@ -616,7 +616,9 @@ off` on it: started once ours plays; a sweep brings it up before its
   times"), leave any session (its `test query players` until `none`), take its test
   reset and `coop join 127.0.0.1:PORT` (the game machine's loopback, our
   port); it arrives beside our V (a partner found on its death screen or
-  in the main menu is stopped and started again first; its solo test reset
+  in the main menu, or that takes no `coop status` within 30 s, frozen with
+  no watchdog line, is stopped and started again first, a frozen one's
+  stacks kept as `partner-bt.txt` in the evidence; its solo test reset
   starts its fallbacks afresh, as ours does), and `partner_join` waits for
   that arrival's line (a far join is a loading screen: 12.5 s, 2026-11-28).
   `PARTNER_KEYS` (set before `partner_join`) adds `tandem.ini` keys to the

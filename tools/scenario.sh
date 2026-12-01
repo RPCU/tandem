@@ -1156,6 +1156,19 @@ partner_join() {
     # after it failed on "coop leave", never taken (2026-11-29).
     echo "  harness: the partner does not tick (crashed, hung or not started): stopped, started again"
     pgame stop >/dev/null 2>&1 || true
+  elif ! pgame cmd coop status >/dev/null 2>&1; then
+    # Running and "playing" in its log, yet it takes no command: frozen
+    # whole, no watchdog line (Proton's crash handler waits). b30: its log
+    # stopped at a pair's closing coop leave (its last line a puppet's
+    # controller detached), healthy said yes, and the 18 pairs after it
+    # failed on "coop leave", never taken. Its stacks kept, then restarted.
+    echo "  harness: the partner takes no command (frozen or crashed): its stacks kept, stopped, started again"
+    local pcache=.cache/instances/$partner
+    [ "$partner" != main ] || pcache=.cache
+    mkdir -p "$out"
+    pgame bt >/dev/null 2>&1 && cp "$pcache/re/bt.txt" "$out/partner-bt.txt" || true
+    remote "rm -f '$pdir/red4ext/plugins/tandem/tandem.cmd'" || true
+    pgame stop >/dev/null 2>&1 || true
   fi
   # A sweep brings it up before its pairs (tools/sweep.sh: partner_prep) and
   # notes each start in TANDEM_PARTNER_STATE: "ok", or a "fail REASON" line
