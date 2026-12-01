@@ -1187,8 +1187,13 @@ partner_join() {
   pmark
   partnered=1
   # PARTNER_JOIN_ADDRESS: another way in (proof-loss-cover: a bad link of
-  # tandem-peer shape in between).
-  pcmd coop join "${PARTNER_JOIN_ADDRESS:-127.0.0.1:$game_port}"
+  # tandem-peer shape in between), as given: pcmd's 27450 → our port moved
+  # the shaper's 27450 to 27550, where nothing listens (b29).
+  if [ -n "${PARTNER_JOIN_ADDRESS:-}" ]; then
+    pgame cmd "coop join $PARTNER_JOIN_ADDRESS" >/dev/null || fail "partner command not taken: coop join $PARTNER_JOIN_ADDRESS"
+  else
+    pcmd coop join "127.0.0.1:$game_port"
+  fi
   expect_partner 'in the session as player [0-9]+' 30
   expect 'joined \(player [0-9]+' 15
   # Its arrival beside our V: behind a loading screen when it joined from
