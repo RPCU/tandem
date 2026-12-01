@@ -95,7 +95,6 @@ NpcAnims.reds TandemNpcAnims.SpotDue
 NpcAnims.reds TandemSpot.Step
 NpcVoices.reds TandemNpcVoices.Tick
 Objects.reds TandemObjectSync.Break
-Objects.reds TandemObjectSync.Ours
 Objects.reds TandemObjectSync.Update
 Outcomes.reds TandemOutcomes.ApplyPools
 Outcomes.reds TandemOutcomes.Dismember

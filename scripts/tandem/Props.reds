@@ -284,6 +284,8 @@ public class TandemPropSync extends ScriptableSystem {
 
   // Each broken entity's simulated parts, for a second after the break
   // (the fracture frees them on a later frame), followed when ours.
+  // script logic: a walk over the entity's components, each test an engine
+  // read of that body (simulated, followed, held, another game's).
   private func FollowBroken(owns: Bool, now: Float) -> Void {
     let ids: array<EntityID>;
     let ats: array<Float>;
