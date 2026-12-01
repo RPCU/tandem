@@ -69,7 +69,11 @@ public class TandemCorpses {
         tagged += (StrLen(tagged) > 0 ? " " : "") + TandemNames.Of(record.GetID());
       }
     }
-    return s"ragdoll component \(npc.TandemRagdollOn() ? "on" : "off"), the game's to turn on \(npc.CanEnableRagdollComponent()), DisableRagdoll effects: \(StrLen(tagged) > 0 ? tagged : "none"), record \(TandemNames.Of(npc.GetRecordID()))";
+    // How far from our V (a ragdoll's physics may be made only near it:
+    // corpse-rest's copies never had one, b29 and b30).
+    let player = GetPlayer(npc.GetGame());
+    let away = IsDefined(player) ? Vector4.Distance(npc.GetWorldPosition(), player.GetWorldPosition()) : -1.0;
+    return s"ragdoll component \(npc.TandemRagdollOn() ? "on" : "off"), the game's to turn on \(npc.CanEnableRagdollComponent()), DisableRagdoll effects: \(StrLen(tagged) > 0 ? tagged : "none"), record \(TandemNames.Of(npc.GetRecordID())), \(FloatToStringPrec(away, 1)) m from our V";
   }
 
   public static func Of(game: GameInstance) -> ref<TandemCorpses> {
