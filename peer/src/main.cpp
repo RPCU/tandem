@@ -2779,8 +2779,9 @@ private:
 //   activities HASH[,HASH]|off   the open-world activities the host's world
 //                                has done (map pins' journal path hashes,
 //                                hex); off: none
-//   world FACT=V[,FACT=V][;I,I]|off  the host's world: catalogue facts and
-//                                story entries active (hostworld.hpp); off: none
+//   hostworld FACT=V[,FACT=V][;I,I]|off  the host's world: catalogue facts
+//                                and story entries active (hostworld.hpp); off:
+//                                none (not `world`: that one is Elsewhere's)
 //   restrict REC[,REC]|off       the gameplay restrictions the host's story
 //                                has on its V now (GameplayRestriction.NoCombat:
 //                                weapons away); off: lifted
@@ -3017,7 +3018,8 @@ SceneMessages(const StoryStep &step, SceneScript &script, const tandem::proto::V
       }
       return script.stage.Update(script.sample, hostNowUs);
     }
-    if (step.verb == "skip" && !a.empty()) {
+    // (skip HOURS is the time skip's, StoryMessage.)
+    if (step.verb == "skip" && !a.empty() && (a[0] == "on" || a[0] == "off")) {
       script.sample.rate = a[0] == "on" ? 4.f : 1.f;
       return script.stage.Update(script.sample, hostNowUs);
     }
@@ -3146,7 +3148,7 @@ std::optional<tandem::proto::Message> StoryMessage(const StoryStep &step, std::u
         }
       return set;
     }
-    if (step.verb == "world" && !a.empty()) {
+    if (step.verb == "hostworld" && !a.empty()) {
       proto::HostWorld world{.catalogue = tandem::hostworld::CatalogueHash()};
       if (a[0] != "off") {
         const auto split = a[0].find(';');
@@ -5324,7 +5326,7 @@ int main(int argc, char **argv) {
   // --host-world: the host's world, as its story's progress set it.
   if (!options.hostWorld.empty())
     story.push_back(
-        {.at = 2.0, .verb = "world", .args = {options.hostWorld}, .rest = options.hostWorld});
+        {.at = 2.0, .verb = "hostworld", .args = {options.hostWorld}, .rest = options.hostWorld});
   // --activities, --activities-then: more steps of the host's story.
   if (!options.activities.empty()) {
     story.push_back({.at = options.activitiesAt,
