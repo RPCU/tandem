@@ -450,8 +450,11 @@ public class TandemVmTestNpcCheck {
     TandemVmEqualStr(TandemVmGetStr("created"), "", "1 s: not yet");
     npcs.VmTestCheck(3.0);
     TandemVmEqualStr(TandemVmGetStr("created"), "Character.Test at 12;", "spawned where the record says");
-    TandemVmEqualStr(TandemVmGetStr("log"), "consistency: proxy 9 was missing, spawned from the session's record", "said");
-    TandemVmEqualStr(TandemVmGetStr("fallback"), "proxy respawned: proxy 9 was missing: spawned from the session's record", "a fallback");
+    // (Said with what took its last proxy, none here, and where our V is.)
+    let log = TandemVmGetStr("log");
+    TandemVmAssert(StrBeginsWith(log, "consistency: proxy 9 was missing, spawned from the session's record (no proxy of it went before; our V "), s"said: \(log)");
+    let fallback = TandemVmGetStr("fallback");
+    TandemVmAssert(StrBeginsWith(fallback, "proxy respawned: proxy 9 was missing: spawned from the session's record (no proxy of it went before; our V "), s"a fallback: \(fallback)");
     TandemVmEqualStr(npcs.VmTestCounts(), "known 0 proxies 1", "a proxy now");
     npcs.VmTestCheck(4.0);
     TandemVmEqualStr(TandemVmGetStr("created"), "Character.Test at 12;", "once");

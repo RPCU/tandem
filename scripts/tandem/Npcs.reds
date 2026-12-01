@@ -260,6 +260,12 @@ public class TandemNpcs {
   private let m_lastCheck: Float;
   private let m_missingIds: array<Uint32>;
   private let m_missingSince: array<Float>;
+  // The last proxies that went, how and when: a respawn from the record
+  // says what took the one before (phone-regroup 2026-12-01: 13 respawns,
+  // their cause not in the log).
+  private let m_goneIds: array<Uint32>;
+  private let m_goneAt: array<Float>;
+  private let m_goneWhy: array<String>;
   // Each V's level, the session's, and our NPCs' or proxies' (Levels.reds).
   private let m_levels: ref<TandemLevels>;
   // Enemies tougher for each extra player near them (Scaling.reds).
@@ -611,6 +617,9 @@ public class TandemNpcs {
     this.m_anims.Clear();
     ArrayClear(this.m_missingIds);
     ArrayClear(this.m_missingSince);
+    ArrayClear(this.m_goneIds);
+    ArrayClear(this.m_goneAt);
+    ArrayClear(this.m_goneWhy);
     this.Stop();
   }
 
@@ -2225,8 +2234,11 @@ public class TandemNpcs {
           let half = npc.yaw * 0.5;
           this.SpawnProxy(npc.npc, npc.record, npc.appearance, new Vector4(npc.x, npc.y, npc.z, 1.0), new Quaternion(0.0, 0.0, SinF(half), CosF(half)));
           if !ArrayContains(lost, npc.npc) {
-            TandemNative.Log(s"consistency: proxy \(npc.npc) was missing, spawned from the session's record");
-            TandemDegraded.Fallback("proxy respawned", s"proxy \(npc.npc) was missing: spawned from the session's record");
+            let v = GetPlayer(this.m_game);
+            let away = IsDefined(v) ? Vector4.Distance(v.GetWorldPosition(), new Vector4(npc.x, npc.y, npc.z, 1.0)) : -1.0;
+            let note = s"\(this.GoneNote(npc.npc, now)); our V \(FloatToStringPrec(away, 1)) m from it, our last jump \(FloatToStringPrec(now - this.m_vJumpedAt, 1)) s ago";
+            TandemNative.Log(s"consistency: proxy \(npc.npc) was missing, spawned from the session's record (\(note))");
+            TandemDegraded.Fallback("proxy respawned", s"proxy \(npc.npc) was missing: spawned from the session's record (\(note))");
           }
         } else {
           ArrayPush(missing, npc.npc);
@@ -2308,6 +2320,7 @@ public class TandemNpcs {
       if keep {
         ArrayPush(kept, proxy);
       } else {
+        this.NoteGone(proxy.npc, proxy.orphanSince > 0.0 ? "orphaned" : "lost its body");
         TandemNative.UnregisterPuppet(TandemNative.NpcPuppetId(proxy.npc));
         this.Dispose(proxy);
       }
@@ -2652,7 +2665,34 @@ public class TandemNpcs {
     return this.NpcOfProxy(id);
   }
 
+  // (consistency) A proxy went: how, and when.
+  private func NoteGone(npc: Uint32, why: String) -> Void {
+    let i = ArrayFindFirst(this.m_goneIds, npc);
+    if i < 0 {
+      if ArraySize(this.m_goneIds) >= 64 {
+        ArrayErase(this.m_goneIds, 0);
+        ArrayErase(this.m_goneAt, 0);
+        ArrayErase(this.m_goneWhy, 0);
+      }
+      ArrayPush(this.m_goneIds, npc);
+      ArrayPush(this.m_goneAt, this.m_now);
+      ArrayPush(this.m_goneWhy, why);
+    } else {
+      this.m_goneAt[i] = this.m_now;
+      this.m_goneWhy[i] = why;
+    }
+  }
+
+  private func GoneNote(npc: Uint32, now: Float) -> String {
+    let i = ArrayFindFirst(this.m_goneIds, npc);
+    if i < 0 {
+      return "no proxy of it went before";
+    }
+    return s"its last proxy \(this.m_goneWhy[i]) \(FloatToStringPrec(now - this.m_goneAt[i], 1)) s before";
+  }
+
   private func Remove(npc: Uint32) -> Void {
+    this.NoteGone(npc, "removed");
     let kept: array<ref<TandemNpcProxy>>;
     this.m_levels.Forget(npc);
     this.m_scaling.Forget(npc);
@@ -3023,6 +3063,7 @@ public class TandemNpcs {
       }
     }
     this.m_proxies = kept;
+    this.NoteGone(npc, "taken over by us");
     TandemProxies.Wake(body);
     // Ours to count from now: the modifiers on the body stay until our own
     // count differs, and the share of health that came with it is kept.
