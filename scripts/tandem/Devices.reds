@@ -1325,9 +1325,11 @@ public class TandemDevices extends ScriptableSystem {
       }
     }
     if TandemDevices.Differ(flags, has, TandemDevices.BitHacked()) {
-      let hacked = new SetQuickHackEvent();
-      hacked.wasQuickHacked = TandemDevices.Has(flags, TandemDevices.BitHacked());
-      this.Send(ps, hacked);
+      // In place, as SetQuickHackEvent's handler sets it: queued, the look
+      // of the same tick read it unchanged and told the session so (a
+      // camera turned hostile again stayed "off, hacked", marked,
+      // pair-devices-camera 2026-12-01).
+      ps.TandemSetQuickHacked(TandemDevices.Has(flags, TandemDevices.BitHacked()));
     }
     if TandemDevices.Differ(flags, has, TandemDevices.BitGlitching()) {
       // Its look; a player's quickhack is played whole (its length, its
@@ -2359,4 +2361,10 @@ public func SetAsIntrestingTarget(target: wref<GameObject>) -> Bool {
     }
   }
   return wrappedMethod(target);
+}
+
+// What SetQuickHackEvent's handler does (OnSetWasQuickHacked), in place.
+@addMethod(ScriptableDeviceComponentPS)
+public func TandemSetQuickHacked(hacked: Bool) -> Void {
+  this.m_wasQuickHacked = hacked;
 }
