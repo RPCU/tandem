@@ -501,6 +501,9 @@ void ReportCrashGuards() {
   static std::uint64_t s_gateSaid = 0;
   const auto waited = g_gateWaited.load(std::memory_order_relaxed);
   if (waited != s_gateSaid && s_frames >= kReportFrames) {
+    // The window starts again: without it, a gate putting off one disposal
+    // a frame was said every frame (30 lines a second, regr 2026-12-01).
+    s_frames = 0;
     s_gateSaid = waited;
     log::Info(
         "dispose gate: {} disposals put off (the scene detaching, or the entity not attached), "
