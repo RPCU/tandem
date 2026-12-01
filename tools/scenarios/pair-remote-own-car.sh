@@ -17,7 +17,7 @@ pmark
 mark
 pcmd remote own
 expect_partner 'remote: our V takes control of our own car [0-9a-f]+ ' 10
-expect_partner 'remote: our V drives remotely [0-9a-f]+, [0-9.]+ m from its body, shared vehicle 0' 10
+expect_partner 'remote: our V drives remotely [0-9a-f]+, [0-9.]+ m from its body([^,]|$)' 10
 expect_partner "our seat: $VEHICLE tandemRemote \(car of player 0\)" 10
 # Ours: its car followed (the copy it left, or a new one), its puppet on foot.
 expect "player [0-9]+: drives $VEHICLE remotely" 10
