@@ -105,6 +105,7 @@
 {0x174820c957ull, "Items.Boots_07_basic_01"},
 {0x17631c96cfull, "Items.GrenadeEMPRegular"},
 {0x176cd12befull, "MinigameTraps.SquadBuff"},
+{0x178a78a482ull, "Character.sq026_woodman"},
 {0x178a7a09baull, "Character.TandemStandIn"},
 {0x178cb789a4ull, "Character.Goro_Takemura"},
 {0x179786ae41ull, "Character.TandemDonorMa"},
