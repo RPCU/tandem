@@ -74,6 +74,10 @@ missing`, test worlds
 (Elsewhere), the test dilation and `god on`; resets revive (`revive
 fresh`: up, no cooldown); heals V and removes bleeding, burning,
 crippling and other lasting effects; asks the police to stand down;
+ends a quest's call that is up and keeps the next ones off for the game's
+life (`Phone.reds` `TandemTestQuiet`: instance a's save has Panam's
+"Riders on the Storm" call pending, which rang at the test field, b29;
+`story call CONTACT`, a partner's and the host's mirrored call ring);
 deletes the tests' NPCs (`Tandem.Test`, `npc hostile`, `proxy test`, the NPCs taken over from a mock player,
 `ride npc`) and the car copies nobody drives (parked, or an earlier
 player's; once nobody sits in them); zeroes the summoned cars' counters
