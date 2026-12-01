@@ -419,6 +419,10 @@ constexpr std::uint64_t kAgainUs = 10'000'000; // a rate finding repeats this se
 // other player's hands on it while we keep saying ours.
 constexpr std::uint64_t kTurretOursUs = 1'500'000;
 constexpr std::uint64_t kTurretQuietUs = 500'000;
+// A trace's end may come this long after its PlayerHack: its upload alone
+// is 60 s on 2.50 (60.01 s from the hack to its end in game, past a 60 s
+// window: hacks-trace-squad 2026-12-01), plus the link both ways.
+constexpr std::uint64_t kTraceEndUs = 90'000'000;
 
 // A car driven remotely is its driver's own (Seat's slot tandemRemote).
 bool RemoteSeatOfAnother(const p::Seat &seat) {
@@ -1543,7 +1547,7 @@ void Referee::FromGuest(p::PlayerId from, const p::Message &message) {
     // A trace runs to its end on the V it was uploaded to.
     NeedNpc(traced->npc, name);
     const auto it = m_traces.find({traced->npc, from});
-    if (it == m_traces.end() || m_nowUs - it->second > 60'000'000)
+    if (it == m_traces.end() || m_nowUs - it->second > kTraceEndUs)
       Add("reply.unasked",
           std::format("player {} says npc {}'s trace ran on its V, and it never traced it", from,
                       traced->npc));

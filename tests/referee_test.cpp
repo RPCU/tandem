@@ -1895,6 +1895,12 @@ TEST_CASE("referee: a block, a trace's end, a vendor's death answer what the hos
   CHECK(Rules(host) == std::vector<std::string>{"authority.own-state-back"});
   host.Received(2, proto::Crime{.player = 3, .kind = proto::CrimeKind::Witness}, 14 * kSecond);
   CHECK(Rules(host).empty());
+  // A trace's upload alone is 60 s: its end just past that still answers
+  // it (60.01 s in game, 2026-12-01), one long after does not.
+  host.Received(2, proto::HackTraced{.npc = 7}, 70 * kSecond + 12'000);
+  CHECK(Rules(host).empty());
+  host.Received(2, proto::HackTraced{.npc = 7}, 101 * kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"reply.unasked"});
 }
 
 TEST_CASE("referee: a trade is numbered by its asker, applied as committed, told to its parties") {
