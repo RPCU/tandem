@@ -30,6 +30,18 @@ TEST_CASE("traffic rules: shared within 120 m, kept to 150, a racer to 1500; the
   CHECK_FALSE(traffic::MayAnnounce(true, false, true, false, false));
   CHECK_FALSE(traffic::MayAnnounce(true, false, false, true, false));
   CHECK_FALSE(traffic::MayAnnounce(true, false, false, false, true));
+  // Cars and bikes; the police's AV (its class, or police aboard) only for
+  // the share; never the NCART, a player's car, a body we made, one taken.
+  CHECK(traffic::Shareable(true, false, false, false, false, false, false, false, false));
+  CHECK(traffic::Shareable(false, true, false, true, false, true, false, false, false));
+  CHECK(traffic::Shareable(false, true, false, false, true, true, false, false, false));
+  CHECK_FALSE(traffic::Shareable(false, true, false, true, true, false, false, false, false));
+  CHECK_FALSE(traffic::Shareable(false, true, false, false, false, true, false, false, false));
+  CHECK_FALSE(traffic::Shareable(false, true, true, false, true, true, false, false, false));
+  CHECK_FALSE(traffic::Shareable(false, false, false, true, true, true, false, false, false));
+  CHECK_FALSE(traffic::Shareable(true, false, false, false, false, true, true, false, false));
+  CHECK_FALSE(traffic::Shareable(true, false, false, false, false, true, false, true, false));
+  CHECK_FALSE(traffic::Shareable(false, true, false, true, true, true, false, false, true));
   // The share full: the nearest left out waits; a racer never does.
   CHECK(traffic::Waits(false, false, 90.0f, 0.0f));
   CHECK(traffic::Waits(false, true, 30.0f, 40.0f));

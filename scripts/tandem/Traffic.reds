@@ -1490,7 +1490,7 @@ public class TandemTraffic {
         // A racer of our street race is ours to share wherever it drives; so
         // is a car our V drives remotely (remote-views.md).
         let racer = TandemTrafficRules.RacerOurs(held, away, TandemRaces.Racer(this.m_game, vehicle), remote);
-        if TandemTrafficRules.MayAnnounce(owns, racer, held, away, known) && this.Eligible(vehicle, body, entities) {
+        if TandemTrafficRules.MayAnnounce(owns, racer, held, away, known) && this.Eligible(vehicle, body, entities, true) {
           this.Place(vehicle, body, at, racer, viewers);
         }
       }
@@ -1701,7 +1701,7 @@ public class TandemTraffic {
         let at = vehicle.GetWorldPosition();
         if Vector4.Distance(at, here) <= TandemTraffic.DropRange() {
           let body = vehicle.GetEntityID();
-          let why = this.HeldBack(vehicle, body, at, owns, entities) ? "held back" : !this.Eligible(vehicle, body, entities) ? "not shared" : !owns ? "another game's area" : ArraySize(this.m_cars) >= TandemTraffic.MaxShared() ? "cap" : "not yet";
+          let why = this.HeldBack(vehicle, body, at, owns, entities) ? "held back" : !this.Eligible(vehicle, body, entities, true) ? "not shared" : !owns ? "another game's area" : ArraySize(this.m_cars) >= TandemTraffic.MaxShared() ? "cap" : "not yet";
           let velocity = vehicle.GetLinearVelocity();
           TandemNative.Log(s"street list: own \(TandemNames.Of(vehicle.GetRecordID())) at \(at.X) \(at.Y) \(at.Z) unshared (\(why)) v \(velocity.X) \(velocity.Y)");
           unshared += 1;
@@ -1736,7 +1736,7 @@ public class TandemTraffic {
   // player's) inside the region of a linked player that outranks us, or
   // anywhere near while that player's game runs our area.
   private func HeldBack(vehicle: ref<VehicleObject>, body: EntityID, at: Vector4, owns: Bool, entities: ref<DynamicEntitySystem>) -> Bool {
-    if !vehicle.IsCrowdVehicle() || !this.Eligible(vehicle, body, entities) || vehicle.IsQuest() || vehicle.IsPrevention() || vehicle.IsDestroyed() {
+    if !vehicle.IsCrowdVehicle() || !this.Eligible(vehicle, body, entities, false) || vehicle.IsQuest() || vehicle.IsPrevention() || vehicle.IsDestroyed() {
       return false;
     }
     if !owns {
@@ -1757,7 +1757,7 @@ public class TandemTraffic {
   // own car there. (27 disposed in one tick with a burning wreck among them
   // took the game down before the dispose gate and the stub path, §13.157.)
   private func OneSided(vehicle: ref<VehicleObject>, body: EntityID, entities: ref<DynamicEntitySystem>) -> Bool {
-    return !EntityID.IsStatic(body) && this.Eligible(vehicle, body, entities) && !vehicle.IsQuest() && (!vehicle.IsPrevention() || !VehicleComponent.HasActiveDriverMounted(this.m_game, body));
+    return !EntityID.IsStatic(body) && this.Eligible(vehicle, body, entities, false) && !vehicle.IsQuest() && (!vehicle.IsPrevention() || !VehicleComponent.HasActiveDriverMounted(this.m_game, body));
   }
 
   // (overlap_despawn = remove, the default) Out of our world at once: the
@@ -1880,11 +1880,13 @@ public class TandemTraffic {
     }
   }
 
-  // A vehicle of the world: a car or a bike that is nobody's (not a
-  // player's garage car, not a copy or a proxy we made, not one a player
-  // took), and not the NCART.
-  private func Eligible(vehicle: ref<VehicleObject>, body: EntityID, entities: ref<DynamicEntitySystem>) -> Bool {
-    return IsDefined(vehicle as WheeledObject) && !vehicle.IsPlayerVehicle() && !entities.IsManaged(body) && !ArrayContains(this.m_taken, body);
+  // A vehicle of the world that is nobody's (not a player's garage car,
+  // not a copy or a proxy we made, not one a player took): a car or a bike,
+  // and with avs the police's AV, never the NCART (traffic::Shareable). The
+  // share takes the MaxTac AV (police.md, item 5: its crew are seated in its
+  // proxy); what our game removes where another runs the street does not.
+  private func Eligible(vehicle: ref<VehicleObject>, body: EntityID, entities: ref<DynamicEntitySystem>, avs: Bool) -> Bool {
+    return TandemTrafficRules.Shareable(IsDefined(vehicle as WheeledObject), IsDefined(vehicle as AVObject), IsDefined(vehicle as ncartMetroObject), IsDefined(vehicle as PreventionAVObject), vehicle.IsPrevention(), avs, vehicle.IsPlayerVehicle(), entities.IsManaged(body), ArrayContains(this.m_taken, body));
   }
 
   private func FlagsOf(vehicle: ref<VehicleObject>) -> Int32 {

@@ -116,6 +116,14 @@ bool KeepsShared(bool away, bool taken, float nearest, float reach);
 // racer of ours, a car our V drives remotely), not held back, our V in the
 // city, not known.
 bool MayAnnounce(bool owns, bool racer, bool held, bool away, bool known);
+// A vehicle of our world that may be shared: a car or a bike (wheeled), or,
+// with avs, the police's AV (an AV of the police's class, or one with police
+// aboard: the MaxTac AV, police.md item 5), never the NCART (metro); and
+// nobody's: not a player's garage car, not a body we made (a copy, a
+// proxy), not one a player took. Without avs (what our game removes where
+// another runs the street, OneSided and HeldBack): cars and bikes alone.
+bool Shareable(bool wheeled, bool av, bool metro, bool policeClass, bool police, bool avs,
+               bool playerVehicle, bool managed, bool taken);
 // The share full: the nearest one left out (not a racer) waits for a place,
 // and takes the farthest one's when it is kSwapMargin nearer a V.
 inline constexpr float kSwapMargin = 20.f;
