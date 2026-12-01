@@ -59,8 +59,15 @@ Win32 calls only: `stall: the net thread is silent for 5.0 s (STEP); …;
 threads: net N, frame update F, script tick T`, each of those threads'
 registers (`rip`, `rsp`), then their stacks as `#i MODULE+0xOFFSET`
 (tandem's frames: its `.pdb`; the game's: `tools/re/addr.py`), and `stall:
-the net thread is back after X s` if it was not a hang. A failed scenario
-copies it into its evidence.
+the net thread is back after X s` if it was not a hang. A session's end
+takes the net thread and its watchdog with it: for the minute after it,
+the same thread watches the game itself (`observer::StalledAfterSession`:
+the script tick silent 5 s, the engine's frames stopped) and writes `stall:
+no session (it ended X s ago, …)` with the frame and tick threads' stacks
+(a partner froze twice as it left in b30, after `puppet N: controller
+detached`, with no line anywhere), then `stall: the game is back after the
+session's end` if it was not a hang. A failed scenario copies it into its
+evidence.
 More than two players: `peer2 ARGS…` starts a second mock player beside
 the first (`expect_peer2` reads its log, `.cache/peer2.log`); scenario
 `three-players`. Mock players under the same `--name` are shown as "V (2)",

@@ -126,6 +126,15 @@ bool HeldNotStalled(std::uint64_t lastEngineFrameUs, bool loadingShown, std::uin
   return silent < 1'000'000 || (loadingShown && silent < kLoadingStallUs);
 }
 
+bool StalledAfterSession(std::uint64_t sessionGoneUs, std::uint64_t lastTickUs, bool held,
+                         std::uint64_t nowUs) {
+  if (sessionGoneUs == 0 || held)
+    return false;
+  const auto since = lastTickUs > sessionGoneUs ? lastTickUs : sessionGoneUs;
+  return since - sessionGoneUs <= kAfterSessionWatchUs && nowUs > since &&
+         nowUs - since > kAfterSessionSilentUs;
+}
+
 std::optional<Hit> Classify(char level, std::string_view line) {
   const auto hit = [&](Trigger kind, double severity) {
     return Hit{.kind = kind, .detail = std::string(line), .severity = severity};

@@ -3,6 +3,7 @@
 #include "runtime.hpp"
 #include "threads.hpp"
 
+#include "tandem/observer.hpp"
 #include "tandem/session.hpp"
 
 #include <windows.h>
@@ -20,6 +21,7 @@ constexpr std::uint64_t kSilentUs = 5'000'000;
 constexpr std::uint32_t kMaxFrames = 32;
 
 std::atomic<std::uint64_t> g_netBeatUs{0}; // 0: no net thread
+std::atomic<std::uint64_t> g_netGoneUs{0}; // the last session's end (0: none yet)
 std::atomic<std::uint32_t> g_netThread{0};
 std::atomic<std::uint8_t> g_netStep{0};
 
@@ -136,15 +138,24 @@ struct Watched {
 // The stuck threads: their registers first (raw, at once), then their stacks
 // with module names (the loader's lock: a thread stuck holding it stops
 // this one there, after the lines above).
-void Report(std::uint64_t silentUs, std::uint8_t step) {
+// `afterSession`: no net thread (its session ended `silentUs` ago) and the
+// game itself silent (observer::StalledAfterSession).
+void Report(std::uint64_t silentUs, std::uint8_t step, bool afterSession = false) {
   const auto now = net::NowUs();
   const auto frameUs = Runtime::Get().LastGameFrameUs();
-  const std::uint32_t net = g_netThread.load(), frame = threads::FrameThread(),
+  const std::uint32_t net = afterSession ? 0u : g_netThread.load(), frame = threads::FrameThread(),
                       tick = threads::TickThread();
-  Line("the net thread is silent for {:.1f} s ({}); the game's script tick for {:.1f} s; threads: "
-       "net {}, frame update {}, script tick {}",
-       static_cast<double>(silentUs) / 1e6, StepName(step),
-       frameUs ? static_cast<double>(now - frameUs) / 1e6 : -1.0, net, frame, tick);
+  if (afterSession)
+    Line("no session (it ended {:.1f} s ago, its net thread with it); the game's script tick is "
+         "silent for {:.1f} s and its engine frames stopped; threads: frame update {}, script "
+         "tick {}",
+         static_cast<double>(silentUs) / 1e6,
+         frameUs ? static_cast<double>(now - frameUs) / 1e6 : -1.0, frame, tick);
+  else
+    Line("the net thread is silent for {:.1f} s ({}); the game's script tick for {:.1f} s; "
+         "threads: net {}, frame update {}, script tick {}",
+         static_cast<double>(silentUs) / 1e6, StepName(step),
+         frameUs ? static_cast<double>(now - frameUs) / 1e6 : -1.0, net, frame, tick);
   alignas(16) CONTEXT contexts[3]{};
   Watched watched[3] = {{net, "net", &contexts[0]},
                         {frame, "frame update", &contexts[1]},
@@ -172,14 +183,30 @@ void Report(std::uint64_t silentUs, std::uint8_t step) {
 void Watch(std::stop_token stop) {
   using namespace std::chrono_literals;
   std::uint64_t reportedBeat = 0; // the beat a report was written for
+  std::uint64_t reportedGone = 0; // the session end a report was written after
+  bool saidBack = false;
   while (!stop.stop_requested()) {
     std::this_thread::sleep_for(250ms);
     const auto beat = g_netBeatUs.load();
+    const auto now = net::NowUs();
     if (!beat) {
       reportedBeat = 0;
+      // No net thread, so no watchdog: the minute after a session's end
+      // is watched here (a partner froze as it left twice, b30, unsaid).
+      const auto gone = g_netGoneUs.load();
+      const auto tickUs = Runtime::Get().LastGameFrameUs();
+      if (gone && gone != reportedGone &&
+          observer::StalledAfterSession(gone, tickUs, Runtime::Get().HeldNotStalled(now), now)) {
+        reportedGone = gone;
+        saidBack = false;
+        Report(now - gone, 0, true);
+      } else if (reportedGone && reportedGone == gone && !saidBack && tickUs > reportedGone &&
+                 now - tickUs < 1'000'000) {
+        saidBack = true;
+        Line("the game is back after the session's end");
+      }
       continue;
     }
-    const auto now = net::NowUs();
     if (reportedBeat && beat != reportedBeat) {
       Line("the net thread is back after {:.1f} s", static_cast<double>(beat - reportedBeat) / 1e6);
       reportedBeat = 0;
@@ -198,7 +225,10 @@ void NetBeat(Step step) {
   g_netBeatUs.store(net::NowUs(), std::memory_order_release);
 }
 
-void NetGone() { g_netBeatUs.store(0, std::memory_order_release); }
+void NetGone() {
+  g_netGoneUs.store(net::NowUs(), std::memory_order_relaxed);
+  g_netBeatUs.store(0, std::memory_order_release);
+}
 
 void Start(const std::filesystem::path &file) {
   if (g_watcher.joinable())
