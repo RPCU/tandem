@@ -649,6 +649,18 @@ find_prop() {
   [ -z "$saved" ] || places+=("$saved")
   while read -r place; do places+=("$(spot "$place")"); done < <(fixtures)
   mkdir -p "$cache"
+  # Every spot marked by earlier runs (props-host's left none for
+  # props-guest and props-latecomer to search, 2026-12-01): the marks are
+  # stale, all are searched again.
+  local unmarked=0
+  for place in "${places[@]}"; do
+    read -r px py pz _ <<<"$place"
+    grep -qxF "noprop $px $py $pz" "$file" 2>/dev/null || unmarked=$((unmarked + 1))
+  done
+  if [ "$unmarked" = 0 ] && grep -q '^noprop ' "$file" 2>/dev/null; then
+    echo "  find_prop: every spot is marked noprop by an earlier run: all searched again"
+    { grep -v '^noprop ' "$file" || true; } >"$file.new" && mv "$file.new" "$file"
+  fi
   for place in "${places[@]}"; do
     read -r px py pz _ <<<"$place"
     # A spot searched before with no prop in view (not PROPS_AT): skipped.
@@ -1368,6 +1380,11 @@ boss_fight() {
   expect 'bosses: our boss [0-9]+ [^ ]+ \([a-z]+, type [0-9]+, [0-9]+ weak spots\) shared' 15
   spots=$(since | grep -oE 'bosses: our boss [0-9]+ [^ ]+ \([a-z]+, type [0-9]+, [0-9]+ weak spots\) shared' | tail -1 | grep -oE '[0-9]+ weak spots' | cut -d' ' -f1)
   if [ -n "${BOSS_LATE:-}" ]; then
+    # Our V out of its reach while alone with it: 15 m off, Smasher's
+    # scripted takedown flatlined it through god mode before the partner
+    # came (boss-late-join, 2026-12-01). (A spot V does not settle at, the
+    # ground lower or higher, still takes it away.)
+    at "$bx $(awk -v y="$by" 'BEGIN { print y - 80.0 }') $bz" try || true
     # Down to 45 % before anyone joins: its phase moves on here alone.
     cmd boss health 45
     # (FloatToStringPrec drops a whole number's ".0": "45% health".)

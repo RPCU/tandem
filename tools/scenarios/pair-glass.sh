@@ -9,8 +9,12 @@
 ensure host
 at "${GLASS_AT:-kabuki-market}"
 partner_join
-# The partner where our V stands, looking where it looks.
-pat "$(spot "${GLASS_AT:-kabuki-market}")"
+# The partner 2 m behind our V, looking where it looks. (Put on our V's own
+# spot, the two bodies pushed each other 104 m down the street in 26 s,
+# breaking what they ran into, 2026-12-01.)
+read -r gx gy gz gyaw <<<"$(spot "${GLASS_AT:-kabuki-market}")"
+gy=$(awk -v y="$gy" 'BEGIN { print y - 2.0 }')
+pat "$gx $gy $gz ${gyaw:-0}"
 mark
 pmark
 cmd glass
@@ -19,7 +23,6 @@ expect 'objects: [0-9]+ break\(s\) told, [0-9]+ replayed' 5
 # its game sees the break and tells it. A pane an earlier run broke stays
 # broken while the street is loaded (2026-11-28): it turns until something
 # it looks at breaks, eight headings at most.
-read -r gx gy gz _ <<<"$(spot "${GLASS_AT:-kabuki-market}")"
 broke=''
 for yaw in 0 45 90 135 180 225 270 315; do
   pat "$gx $gy $gz $yaw"

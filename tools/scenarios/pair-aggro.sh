@@ -23,6 +23,11 @@ cmd npc threats
 expect 'threats: puppets weighed as .* NPC\(s\) we run with hostile threats' 12
 synced
 since | grep -qE 'threats: npc [0-9]+ top ' && fail "the hooligan fights before anyone attacks it"
+# A gun in the partner's V's hands, the one the pilot's `equip weapon` draws
+# again (the last used): its save's was a melee weapon, three swings 7 m
+# from the hooligan that never provoked it (2026-12-01).
+pcmd test give Items.Preset_Lexington_Default
+expect_partner 'test give: Items.Preset_Lexington_Default given \(.*\), drawn' 10
 mkdir -p "$out"
 pgame pilot run tools/pilot/routines/shoot-nearest.pilot >"$out/pilot-partner.log" 2>&1 || note "partner pilot: $(tail -2 "$out/pilot-partner.log" | tr '\n' ' ')"
 await_report 18 'threats: npc [0-9]+ top player [0-9]+ ' npc threats
