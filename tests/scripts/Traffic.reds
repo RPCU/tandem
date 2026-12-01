@@ -80,7 +80,7 @@ public abstract class VmStubsTraffic {
   }
 
   public static func TandemTrafficRules_Shareable(wheeled: Bool, av: Bool, metro: Bool, policeClass: Bool, police: Bool, avs: Bool, playerVehicle: Bool, managed: Bool, taken: Bool) -> Bool {
-    return (wheeled || avs && av && !metro && (policeClass || police)) && !playerVehicle && !managed && !taken;
+    return (wheeled || (avs && av && !metro && (policeClass || police))) && !playerVehicle && !managed && !taken;
   }
 
   public static func TandemTrafficRules_PlaceStep(near: Float, racer: Bool, count: Int32, waiting: Bool, waitingNear: Float) -> Int32 {
