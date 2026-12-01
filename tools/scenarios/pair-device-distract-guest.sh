@@ -19,14 +19,21 @@ expect_value "$place" '~' '^-?[0-9.]+ -?[0-9.]+ -?[0-9.]+$'
 read -r x y z <<<"$place"
 pat "$(awk -v x="$x" 'BEGIN { print x + 4.0 }') $y $z"
 pnear vending "$device"
+# Powered and on: an unpowered machine glitches for nobody (52 NPCs within
+# 30 m never moved, 2026-12-01); `device on` powers it (ForcePower, then
+# ForceON), told to the partner.
+cmd device on vending
+await_value ours '~' '^on, ' 10 device "$device" state
+# Only the crowds' NPCs are measured (the street's own stand still).
+crowd=Character.kab_tyger_claws_biker1_ranged1_saratoga_ma
 cmd device crowd 2 "$device" 12
 pcmd device crowd 2 "$device" 12
 # Both crowds there on both games (each game's two and the other's two
 # proxies): asked again until they are, 10 s at most.
 crowd_from=$SECONDS
 while :; do
-  npcs_near before ours "$place" 30
-  npcs_near pbefore partner "$place" 30
+  npcs_near before ours "$place" 30 "$crowd"
+  npcs_near pbefore partner "$place" 30 "$crowd"
   read -r count mean <<<"$before"
   read -r pcount pmean <<<"$pbefore"
   if [ "$count" -ge 4 ] && [ "$pcount" -ge 4 ]; then break; fi
@@ -60,8 +67,8 @@ shotpair pair-device-distract-guest
 # (Asked again until both crowds are 1.5 m nearer, 6 s at most.)
 walk_from=$SECONDS
 while :; do
-  npcs_near after ours "$place" 30
-  npcs_near pafter partner "$place" 30
+  npcs_near after ours "$place" 30 "$crowd"
+  npcs_near pafter partner "$place" 30 "$crowd"
   read -r _ mean2 <<<"$after"
   read -r _ pmean2 <<<"$pafter"
   if awk -v a="$mean2" -v b="$pmean2" -v m="$mean" -v p="$pmean" 'BEGIN { exit !(a < m - 1.5 && b < p - 1.5) }'; then break; fi

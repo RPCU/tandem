@@ -709,11 +709,19 @@ find_spot() {
   local -a places=()
   saved=$(awk -v k="$kind" -v lo="$min" -v hi="$max" '$1 == k && $2 == lo && $3 == hi { print $4, $5, $6 }' "$file" 2>/dev/null | tail -1)
   [ -z "$saved" ] || places+=("$saved")
-  while read -r place; do places+=("$place"); done < <(fixtures)
+  # SPOT_FROM ("X Y Z"): that place instead of the fixtures, and the pins
+  # nearest it (Dogtown's for a sniper nest, which stands nowhere else:
+  # pair-remote-nest).
+  if [ -n "${SPOT_FROM:-}" ]; then
+    places+=("$SPOT_FROM")
+  else
+    while read -r place; do places+=("$place"); done < <(fixtures)
+  fi
   # Invulnerable while it searches: a try put our hosting V, alone in its
   # session, among gangers who shot it dead (pair-devices-mine, 2026-11-28).
   # Off again once a spot is found: a scenario may read our V's health.
   cmd god on
+  [ -z "${SPOT_FROM:-}" ] || at "$SPOT_FROM" try || true
   mark
   cmd fixture pins "${SPOT_TRIES:-16}"
   if await 'fixture: pins done' 10 >/dev/null; then
@@ -1257,8 +1265,10 @@ world_fact() {
 # alive, as `npc list` has them) within R m of a place on that game, as
 # "COUNT MEAN" (their number and mean distance in m; "0 0": none). A
 # distraction pulls them over (devices.md): the mean goes down on both.
+# RECORD (a fifth word): only the NPCs of that record (a `device crowd`'s:
+# 52 of a street's own within 30 m held the mean still, 2026-12-01).
 npcs_near() {
-  local _var=$1 _who=$2 _at=$3 _r=$4 _lines _from _start=$SECONDS
+  local _var=$1 _who=$2 _at=$3 _r=$4 _rec=${5:-} _lines _from _start=$SECONDS
   if [ "$_who" = partner ]; then
     psynced
     _from=$(psince | grep -c 'npc list: our V at' || true)
@@ -1272,10 +1282,10 @@ npcs_near() {
     if [ "$_who" = partner ]; then nap "$pdir/$pmark_file"; else nap "$dir/$mark_file"; fi
     if [ "$_who" = partner ]; then _lines=$(psince); else _lines=$(since); fi
     if [ "$(grep -c 'npc list: our V at' <<<"$_lines")" -gt "$_from" ]; then
-      printf -v "$_var" '%s' "$(awk -v at="$_at" -v r="$_r" -v from="$_from" '
+      printf -v "$_var" '%s' "$(awk -v at="$_at" -v r="$_r" -v rec="$_rec" -v from="$_from" '
         BEGIN { split(at, d, " ") }
         /npc list: our V at/ { seen++ }
-        seen > from && / (ours|proxy) .* at .* alive/ {
+        seen > from && / (ours|proxy) .* at .* alive/ && (rec == "" || index($0, " " rec " at ")) {
           for (i = 1; i <= NF; i++) if ($i == "at") { x = $(i + 1); y = $(i + 2); z = $(i + 3) }
           dx = x - d[1]; dy = y - d[2]; dz = z - d[3]; far = sqrt(dx * dx + dy * dy + dz * dz)
           if (far <= r) { n++; sum += far }
