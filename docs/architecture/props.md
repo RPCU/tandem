@@ -133,9 +133,7 @@ checked once a second (32 entries at most).
   game's scripts handle it only on `ActivatedDeviceTrap`).
 - Commands: `tools/game.sh cmd props` (counts), `props look`, `props push
 [M/S]` (the prop V looks at, as our V's touch: ours, or a push to the
-  owner; with no placed physics prop under the crosshair, the first one
-  a ray meets looking 15–45° down ahead, `TandemPropSync.Below`: a test's
-  teleport leaves V looking level, over the low props), `props at HEX`; `test query prop HEX` (the body's place, how it
+  owner), `props at HEX`; `test query prop HEX` (the body's place, how it
   stands, the entity's place).
 - Mock player: `--prop E:X,Y,Z[@S]` (its game moves the prop: 2 m east in
   1.5 s, then at rest), `--push-prop E:X,Y,Z[@S]`; a push it hears moves
