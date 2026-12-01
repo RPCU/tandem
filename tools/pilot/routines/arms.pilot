@@ -21,29 +21,27 @@ check tid != 0
 # The arms are a weapon in the right hand (a melee one).
 until weapon == 1 timeout 8
 walk target within 1.8 timeout 20
+# Charged first: the trigger held, then let go. Two light swings and a
+# bleed killed the proxy before any charged one (arms-guest, b30: no
+# strong melee hit). A gorilla arm's charged blow knocks the target down
+# at our feet: facing it within 8° then is slow and not needed (pair-arms
+# 2026-11-29: 33° off after 4 s, the routine stopped). Each approach is
+# optional: a target that staggers away ends no routine (pair-arms b30:
+# 4.9 m off after 10 s).
 repeat 3
   if tdead == 0
-    optional act look target 1
-    face target tolerance 8 timeout 4
-    trigger rt 1 0.15
-    wait 0.6
-  end
-end
-# Charged: the trigger held, then let go. A gorilla arm's charged blow
-# knocks the target down at our feet: facing it within 8° then is slow and
-# not needed (pair-arms 2026-11-29: 33° off after 4 s, the routine stopped).
-repeat 3
-  if tdead == 0
-    walk target within 1.8 timeout 10
+    optional walk target within 1.8 timeout 10
     optional act look target 1
     optional face target tolerance 8 timeout 4
     trigger rt 1 1.4
     wait 1
   end
 end
-repeat 6
+# Light swings, until it is down.
+repeat 9
   if tdead == 0
-    walk target within 1.8 timeout 10
+    optional walk target within 1.8 timeout 10
+    optional act look target 1
     optional face target tolerance 8 timeout 4
     trigger rt 1 0.15
     wait 0.6

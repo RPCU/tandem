@@ -414,8 +414,11 @@ public class TandemPilot {
       let range = StringToFloat(rangeText, 30.0);
       let best = range + 1.0;
       let at = player.GetWorldPosition();
+      // (Not another V's puppet, an NPCPuppet too: pair-aggro's partner
+      // shot the host's puppet 7 m off, never the hooligan, b30.)
       for npc in player.GetNPCsAroundObject(range > 0.0 ? range : 30.0) {
-        if IsDefined(npc) && !npc.IsDead() && !ScriptedPuppet.IsDefeated(npc) {
+        let puppet = IsDefined(npc) && IsDefined(this.m_system) && this.m_system.PlayerOfPuppet(npc.GetEntityID()) != 0u;
+        if IsDefined(npc) && !puppet && !npc.IsDead() && !ScriptedPuppet.IsDefeated(npc) {
           let hostile = Equals(GameObject.GetAttitudeTowards(npc, player), EAIAttitude.AIA_Hostile);
           let distance = Vector4.Distance(at, npc.GetWorldPosition());
           if distance < best && (hostile || Equals(kind, "nearest")) {
