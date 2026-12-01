@@ -96,7 +96,9 @@ of the boss's own machinery from that word.
   out of range), ends the bar we asked as vanilla ends it on a boss's
   death (`NPCPuppet.OnIncapacitated`, `OnDetach`: the same notifier with
   `combatEnded` on the local player), on the owner's game and on each
-  proxy's. Its dividers are the record's, its health the pool's
+  proxy's, and so does a bar our HUD holds for it that we did not ask
+  (vanilla's own, which our V's damage on it asks: the proxy's bar stayed
+  up after its death, boss-oda 2026-12-01). Its dividers are the record's, its health the pool's
   share (which scaling keeps), `Chimera.HideBossHealthBar` (mirrored)
   hides it on both.
 - **A phase cutscene for both.** A phase's scene is the host's quest's:

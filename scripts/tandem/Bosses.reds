@@ -548,7 +548,7 @@ public class TandemBosses {
   private func Bar(body: ref<TandemBossBody>, npc: ref<NPCPuppet>, player: ref<PlayerPuppet>, fighting: Bool, distance: Float) -> Void {
     let hostile = Equals(GameObject.GetAttitudeBetween(npc, player), EAIAttitude.AIA_Hostile);
     let hidden = StatusEffectSystem.ObjectHasStatusEffect(npc, t"Chimera.HideBossHealthBar");
-    let word = TandemBossRules.BarFor(body.barSaid, true, fighting, distance, hostile, hidden);
+    let word = TandemBossRules.BarFor(body.barSaid, false, true, fighting, distance, hostile, hidden);
     this.Notify(body, npc, player, word, "out of the fight");
     this.KeepBar(body, npc, player, word == 0 && body.barSaid && !hidden);
   }
@@ -571,11 +571,14 @@ public class TandemBosses {
 
   // A boss dead or gone from our lists: the bar we asked for it ends, as
   // vanilla ends it on a boss's death (NPCPuppet.OnIncapacitated, OnDetach:
-  // the notifier with combatEnded on the local player), on every game.
+  // the notifier with combatEnded on the local player), on every game; so
+  // does one our HUD holds for it that we did not ask (vanilla's own: our
+  // V's damage on it asks it).
   private func EndBar(body: ref<TandemBossBody>, npc: ref<NPCPuppet>, why: String) -> Void {
     let player = GetPlayer(this.m_game);
     if IsDefined(player) {
-      this.Notify(body, npc, player, TandemBossRules.BarFor(body.barSaid, false, false, 0.0, false, false), why);
+      let held = IsDefined(npc) && TandemBosses.BarHolds(npc);
+      this.Notify(body, npc, player, TandemBossRules.BarFor(body.barSaid, held, false, false, 0.0, false, false), why);
     }
   }
 
@@ -838,6 +841,23 @@ public class TandemBosses {
       }
     }
     return TandemBossRules.PhaseOf(ids);
+  }
+
+  // The game's boss bar on our HUD holds this boss (shown, or among the
+  // bosses it keeps).
+  public static func BarHolds(npc: ref<NPCPuppet>) -> Bool {
+    let layer = GameInstance.GetInkSystem().GetLayer(n"inkHUDLayer");
+    if !IsDefined(layer) {
+      return false;
+    }
+    let controllers = layer.GetGameControllers();
+    for controller in controllers {
+      let bar = controller as BossHealthBarGameController;
+      if IsDefined(bar) {
+        return bar.TandemHolds(npc);
+      }
+    }
+    return false;
   }
 
   // The game's boss bar is up on our HUD (its module's root, as
@@ -1137,4 +1157,10 @@ protected func Check(context: ScriptExecutionContext) -> AIbehaviorConditionOutc
     return outcome;
   }
   return TandemBosses.CloakedSeen(owner.GetGame(), senses, false) ? AIbehaviorConditionOutcomes.True : outcome;
+}
+
+// The bosses vanilla's bar keeps (its private list) hold this one.
+@addMethod(BossHealthBarGameController)
+public func TandemHolds(npc: ref<NPCPuppet>) -> Bool {
+  return IsDefined(npc) && (this.m_boss == npc || ArrayContains(this.m_bossPuppets, npc));
 }

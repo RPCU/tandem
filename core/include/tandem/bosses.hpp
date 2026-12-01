@@ -93,14 +93,18 @@ bool BarWanted(bool fighting, float distance, bool hostile, bool hidden);
 // boss's death (NPCPuppet.OnIncapacitated and OnDetach queue the notifier
 // with combatEnded on the local player, final.reds (2.50):109730, :106898;
 // BossHealthBarGameController.ReevaluateBossArray then drops a boss no longer
-// active): on every game, the owner's and each proxy's. Alive, it follows
-// BarWanted.
+// active): on every game, the owner's and each proxy's; also a bar we did not
+// ask but our HUD holds for it (`held`: vanilla's own, our V's damage on it
+// asks it, OnDamageDealt; one asked under an earlier body of it): the proxy's
+// bar stayed up after its death, boss-oda and boss-smasher-tower
+// 2026-12-01. Alive, it follows BarWanted.
 enum class Bar : std::uint8_t {
   Keep = 0,
   Ask = 1, // BossCombatNotifier: its bar on our HUD
   End = 2, // the same with combatEnded: its bar goes
 };
-Bar BarFor(bool said, bool alive, bool fighting, float distance, bool hostile, bool hidden);
+Bar BarFor(bool said, bool held, bool alive, bool fighting, float distance, bool hostile,
+           bool hidden);
 
 // Our V was hurt (health percents, `last` < 0: none yet).
 bool Hurt(float last, float now);

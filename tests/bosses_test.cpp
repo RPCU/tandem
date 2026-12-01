@@ -119,17 +119,25 @@ TEST_CASE("bosses: the boss bar on our HUD for a boss fighting near our V, hosti
 TEST_CASE("bosses: a boss's bar ends on its death or once it is gone, as vanilla's") {
   using bosses::Bar;
   // Alive: BarWanted, said once.
-  CHECK(bosses::BarFor(false, true, true, 30.0f, true, false) == Bar::Ask);
-  CHECK(bosses::BarFor(true, true, true, 30.0f, true, false) == Bar::Keep);
-  CHECK(bosses::BarFor(true, true, false, 30.0f, true, false) == Bar::End); // out of the fight
-  CHECK(bosses::BarFor(true, true, true, 30.0f, true, true) == Bar::End);   // hidden
-  CHECK(bosses::BarFor(false, true, false, 30.0f, true, false) == Bar::Keep);
+  CHECK(bosses::BarFor(false, false, true, true, 30.0f, true, false) == Bar::Ask);
+  CHECK(bosses::BarFor(true, false, true, true, 30.0f, true, false) == Bar::Keep);
+  CHECK(bosses::BarFor(true, false, true, false, 30.0f, true, false) ==
+        Bar::End);                                                               // out of the fight
+  CHECK(bosses::BarFor(true, false, true, true, 30.0f, true, true) == Bar::End); // hidden
+  CHECK(bosses::BarFor(false, false, true, false, 30.0f, true, false) == Bar::Keep);
   // Dead or gone: the bar we asked ends, even mid-fight in its last state.
-  CHECK(bosses::BarFor(true, false, true, 30.0f, true, false) == Bar::End);
-  CHECK(bosses::BarFor(true, false, false, 0.0f, false, false) == Bar::End);
+  CHECK(bosses::BarFor(true, false, false, true, 30.0f, true, false) == Bar::End);
+  CHECK(bosses::BarFor(true, false, false, false, 0.0f, false, false) == Bar::End);
   // One we never asked (or already ended) is left alone: nothing to end.
-  CHECK(bosses::BarFor(false, false, true, 30.0f, true, false) == Bar::Keep);
-  CHECK(bosses::BarFor(false, false, false, 0.0f, false, false) == Bar::Keep);
+  CHECK(bosses::BarFor(false, false, false, true, 30.0f, true, false) == Bar::Keep);
+  CHECK(bosses::BarFor(false, false, false, false, 0.0f, false, false) == Bar::Keep);
+  // ...unless our HUD holds its bar all the same (vanilla's, asked by our V's
+  // damage on it: boss-oda 2026-12-01, the proxy's bar up after its death).
+  CHECK(bosses::BarFor(false, true, false, false, 0.0f, false, false) == Bar::End);
+  CHECK(bosses::BarFor(true, true, false, true, 30.0f, true, false) == Bar::End);
+  // Alive, a held bar changes nothing: BarWanted still decides.
+  CHECK(bosses::BarFor(false, true, true, false, 30.0f, true, false) == Bar::Keep);
+  CHECK(bosses::BarFor(false, true, true, true, 30.0f, true, false) == Bar::Ask);
 }
 
 TEST_CASE("bosses: our V hurt near the nearest boss in a fight") {
