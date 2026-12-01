@@ -294,7 +294,8 @@ struct Options {
   std::string arms;
   std::string strikeAttack;
   int strikeYouSeconds{0};
-  // --hit-record: --hit-npcs strikes only NPCs of this record.
+  // --hit-record: --hit-npcs strikes, --hack-npcs hacks only NPCs of this
+  // record.
   std::string hitRecord;
   // --hit-you-kind: what --hit-you's hits are (shot, explosion, pressure).
   std::string hitYouKind{"shot"};
@@ -795,7 +796,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "  --other-vehicle R  --summon-other: that car's record (default\n"
          "                     Vehicle.v_standard25_mahir_supron_player)\n"
          "  --hit-npcs N       join: hit one of the host's NPCs (35 health) every N seconds\n"
-         "  --hit-record REC   --hit-npcs: only NPCs of this Character record\n"
+         "  --hit-record REC   --hit-npcs, --hack-npcs: only NPCs of this Character record\n"
+         "                     (--hack-npcs: the newest of them)\n"
          "  --shoot-you N      host: an NPC (a replayed one) fires at each guest's V every N\n"
          "                     seconds: the guest's game fires it and decides the hit\n"
          "  --shot-weapon REC  --shoot-you: the NPC's weapon (default\n"
@@ -8579,11 +8581,19 @@ int main(int argc, char **argv) {
     if (options.hackNpcsSeconds && !options.host && endpoint->IsJoined() && !liveNpcs.empty() &&
         now >= nextHack) {
       nextHack = now + std::chrono::seconds(options.hackNpcsSeconds);
-      const auto npc = *liveNpcs.begin();
-      endpoint->SendNpcHack(
-          {.npc = npc, .action = TweakDBID(options.hackAction), .uploadMs = 1500, .flags = 0});
-      pendingHacks.push_back({now + 1500ms, {.npc = npc}, TweakDBID(options.hackEffect)});
-      Log("upload {} on npc {} (1.5 s)", options.hackAction, npc);
+      // --hit-record: the newest NPC of that record (a scenario's spawns: the
+      // lowest id was a crowd civilian, whom System Collapse never ended,
+      // hacks-ultimate 2026-11-30); none yet, no upload this round.
+      tandem::proto::NpcId npc = options.hitRecord.empty() ? *liveNpcs.begin() : 0;
+      for (auto it = liveNpcs.rbegin(); it != liveNpcs.rend() && npc == 0; ++it)
+        if (hitRecordNpcs.contains(*it))
+          npc = *it;
+      if (npc != 0) {
+        endpoint->SendNpcHack(
+            {.npc = npc, .action = TweakDBID(options.hackAction), .uploadMs = 1500, .flags = 0});
+        pendingHacks.push_back({now + 1500ms, {.npc = npc}, TweakDBID(options.hackEffect)});
+        Log("upload {} on npc {} (1.5 s)", options.hackAction, npc);
+      }
     }
     // --hack-player: one of our NPCs hacks the first guest.
     if (options.hackPlayerSeconds && options.host && !replayedNpcs.empty() &&

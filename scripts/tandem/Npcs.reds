@@ -1779,7 +1779,10 @@ public class TandemNpcs {
       return true;
     }
     StatusEffectHelper.ApplyStatusEffect(body, event.record, instigator.GetEntityID());
-    TandemNative.LogDebug(s"npcs: \(event.npc) gets \(TandemNames.Of(event.record)) from player \(event.player)");
+    // What the effect met: a crowd NPC in fear took System Collapse four
+    // times and never fell (hacks-ultimate, 2026-11-30); whether the effect
+    // held says if our game refused it or its behaviour never ran.
+    TandemNative.LogDebug(s"npcs: \(event.npc) gets \(TandemNames.Of(event.record)) from player \(event.player) (crowd \(body.IsCrowd()), state \(EnumInt(body.GetHighLevelStateFromBlackboard())), on it \(StatusEffectSystem.ObjectHasStatusEffect(body, event.record)))");
     return true;
   }
 
