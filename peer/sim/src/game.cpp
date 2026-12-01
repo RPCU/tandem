@@ -1236,6 +1236,8 @@ int SimUsage(std::string_view error) {
                "  --trace-dir DIR    golden traces of each endpoint (tandem/trace.hpp): sim\n"
                "                     DIR/sim.ttrace, sim-fuzz DIR/seed-N/host.ttrace and\n"
                "                     guest.ttrace\n"
+               "  --trace FILE       sim: its endpoint's golden trace in FILE (as tandem-peer's\n"
+               "                     own --trace; tools/scenario.sh's golden traces)\n"
                "  --play-dir DIR     real play to stitch the V's moves from (default\n"
                "                     recordings/play)\n"
                "  --pace X           goals, leaves and waits X times faster (default 1)\n"
@@ -1270,6 +1272,7 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
   std::optional<proto::Body> body; // sim --body
   std::string lookKeys;            // sim --look-keys
   std::filesystem::path traceDir;  // --trace-dir
+  std::filesystem::path traceFile; // sim --trace
   for (std::size_t i = 0; i < args.size(); ++i) {
     const auto flag = args[i];
     if (flag == "--help" || flag == "-h")
@@ -1331,6 +1334,8 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
       body = value == "male" ? proto::Body::Male : proto::Body::Female;
     } else if (flag == "--trace-dir") {
       traceDir = std::string(value);
+    } else if (flag == "--trace") {
+      traceFile = std::string(value);
     } else if (flag == "--look-keys") {
       lookKeys = std::string(value);
     } else if (flag == "--pace") {
@@ -1412,7 +1417,9 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
         options.look.look.size(), keysFile.string(), picked);
   Coverage coverage;
   options.log = [](const std::string &line) { Log("{}", line); };
-  if (!traceDir.empty())
+  if (!traceFile.empty())
+    options.traceFile = traceFile;
+  else if (!traceDir.empty())
     options.traceFile = traceDir / "sim.ttrace";
   Game game(options, coverage);
   std::string error;
