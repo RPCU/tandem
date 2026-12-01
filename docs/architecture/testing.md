@@ -175,7 +175,10 @@ gang watches, outposts, stashes, through `MappinSystem.GetAllMappins`:
 gang ground, where barrels, traps and sentries stand; `fixture: pin
 VARIANT at D m (X Y Z)` each, then `fixture: pins done`; `cmd fixture
 travel` lists every fast-travel point, `fixture: travel NAME (DISTRICT,
-RECORD) at (X Y Z)`: Dogtown's for its sniper nests). At each place
+RECORD) at (X Y Z)`: Dogtown's for its sniper nests). `SPOT_FROM` ("X Y
+Z"): that place instead of the fixtures, and the pins nearest it
+(`pair-remote-nest`: the Dogtown spot `find-dogtown` kept as `dogtown X Y
+Z` in the spots file, which `strand-dogtown` reads too). At each place
 (`at SPOT try`: one V does not reach is skipped) the nearest such device
 within MIN to MAX m is the spot; one farther within 200 m, V goes
 (MIN+MAX)/2 m from it (`device goto KIND M`) and asks again. None anywhere

@@ -6,9 +6,16 @@
 # To look at (the pair of screenshots): ours through the nest's scope, the
 # partner's copy pointing where ours looks, its shots' tracers from it.
 ensure host
-# NEST_AT, else a nest found within 60 m of a fixture (the Dogtown ones:
-# `fixture travel` names its fast-travel points) or an activity pin
-# (find_spot; kept in the spots file for the next run).
+# NEST_AT, else a nest found within 60 m of the Dogtown spot find-dogtown
+# kept for this game ($cache/spots.txt) or of the activity pins nearest it
+# (find_spot SPOT_FROM; kept in the spots file for the next run). No
+# fixture is in Dogtown: none of them, nor the pins near the test field,
+# had a nest (2026-12-01).
+if [ -z "${NEST_AT:-}" ]; then
+  # shellcheck disable=SC2034 # (find_spot's)
+  SPOT_FROM=$(awk '$1 == "dogtown" { print $2, $3, $4 }' "$cache/spots.txt" 2>/dev/null | tail -1)
+  [ -n "$SPOT_FROM" ] || fail "no Dogtown spot (sniper nests stand only there): run find-dogtown first, or set NEST_AT"
+fi
 at_device NEST_AT nest 0 60
 cmd god on
 partner_join

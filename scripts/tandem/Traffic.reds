@@ -407,6 +407,24 @@ public class TandemTraffic {
     return best;
   }
 
+  // The nearest body within `within` m of a shared vehicle another game
+  // runs (our proxy of it), else none.
+  public func NearestProxyBody(at: Vector4, within: Float) -> ref<VehicleObject> {
+    let best: ref<VehicleObject>;
+    let bestFar = within;
+    for car in this.m_cars {
+      let body = TandemTraffic.Body(this.m_game, car.body);
+      if !car.mine && IsDefined(body) {
+        let far = Vector4.Distance(at, body.GetWorldPosition());
+        if far < bestFar {
+          best = body;
+          bestFar = far;
+        }
+      }
+    }
+    return best;
+  }
+
   // The shared vehicle a body is the proxy of (0: none, or one we run).
   public func ProxyOfBody(body: EntityID) -> Uint32 {
     for car in this.m_cars {
