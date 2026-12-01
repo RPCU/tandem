@@ -5863,7 +5863,8 @@ int main(int argc, char **argv) {
                 }
               }
               if (options.echoLook &&
-                  (options.mode == Mode::Mirror || options.mode == Mode::Front)) {
+                  (options.mode == Mode::Mirror || options.mode == Mode::Front) &&
+                  e.appearance.player == followed()) {
                 auto echo = e.appearance;
                 echo.body = options.body;
                 endpoint->SetLocalAppearance(std::move(echo));
@@ -5874,9 +5875,12 @@ int main(int argc, char **argv) {
               resolve(tandem::mods::Kind::Weapon, e.held.left, e.held.leftHint, e.held.player);
               // Echoed, unless we hold our own (--hold, --held-record, --strike
               // blade): the host's empty hands, heard at the join, replaced it.
+              // Only the player we follow's: two mirrors echoed each other's
+              // through the host, ~330 a second each (three-players, b29).
               if ((options.mode == Mode::Mirror || options.mode == Mode::Front) &&
-                  options.holdRecord.empty() && options.holdLeftRecord.empty() &&
-                  options.strike != "blade" && ArmsRecord(options.strike).empty())
+                  e.held.player == followed() && options.holdRecord.empty() &&
+                  options.holdLeftRecord.empty() && options.strike != "blade" &&
+                  ArmsRecord(options.strike).empty())
                 endpoint->SetLocalHeld(e.held);
             } else if constexpr (std::is_same_v<E, tandem::events::HostNpcSpawn>) {
               liveNpcs.insert(e.spawn.npc);
@@ -6090,8 +6094,10 @@ int main(int argc, char **argv) {
               if (options.mode == Mode::Drive && options.radioStation && seated && !parked &&
                   e.seat.vehicle != 0 && e.seat.owner == endpoint->You())
                 sendRadio(std::format("player {} got in", e.seat.player));
-              // Echo: the same seat in our own copy of the car.
-              if (options.mode == Mode::Mirror || options.mode == Mode::Front) {
+              // Echo: the same seat in our own copy of the car (the player we
+              // follow's, as the held weapon's).
+              if ((options.mode == Mode::Mirror || options.mode == Mode::Front) &&
+                  e.seat.player == followed()) {
                 auto echo = e.seat;
                 echo.owner = tandem::proto::kNoPlayer;
                 endpoint->SetLocalSeat(echo);
@@ -6099,7 +6105,8 @@ int main(int argc, char **argv) {
             } else if constexpr (std::is_same_v<E, tandem::events::RemoteVehicle>) {
               ++heardVehicles;
               carOf[e.vehicle.player] = e.vehicle;
-              if (options.mode == Mode::Mirror || options.mode == Mode::Front) {
+              if ((options.mode == Mode::Mirror || options.mode == Mode::Front) &&
+                  e.vehicle.player == followed()) {
                 auto echo = e.vehicle;
                 echo.position.x += options.offset.x;
                 echo.position.y += options.offset.y;
