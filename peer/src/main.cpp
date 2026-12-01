@@ -793,7 +793,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "  --hit-npcs N       join: hit one of the host's NPCs (35 health) every N seconds\n"
          "  --hit-record REC   --hit-npcs, --hack-npcs: only NPCs of this Character record\n"
          "                     (--hack-npcs: the newest of them)\n"
-         "  --shoot-you N      host: an NPC (a replayed one) fires at each guest's V every N\n"
+         "  --shoot-you N      host: an NPC (the replayed one nearest the guest's V, armed\n"
+         "                     with --shot-weapon) fires at each guest's V every N\n"
          "                     seconds: the guest's game fires it and decides the hit\n"
          "  --shot-weapon REC  --shoot-you: the NPC's weapon (default\n"
          "                     Items.Preset_Lexington_Default)\n"
@@ -5242,6 +5243,9 @@ int main(int argc, char **argv) {
   std::set<tandem::proto::NpcId> replayedNpcs; // host: the replay's live NPCs
   // host: what each NPC holds as its animation state last said (--shoot-you)
   std::map<tandem::proto::NpcId, std::uint64_t> npcWeapons;
+  // host: the NPCs --shoot-you armed with --shot-weapon (the recording's
+  // own states keep it drawn)
+  std::set<tandem::proto::NpcId> armedNpcs;
   // Quickhacks: our upload's effect to land, the host's uploads to finish,
   // the NPCs a replay spawned, who drives a car.
   struct Pending {
@@ -5646,8 +5650,13 @@ int main(int argc, char **argv) {
       if (anims.Size() == 0) {
         std::erase_if(recorded->npcs,
                       [&](const auto &anim) { return deadNpcs.contains(anim.npc); });
-        for (const auto &anim : recorded->npcs)
+        for (auto &anim : recorded->npcs) {
+          if (armedNpcs.contains(anim.npc)) {
+            anim.weapon = TweakDBID(options.shotWeapon);
+            anim.flags |= tandem::proto::kNpcAnimWeaponDrawn;
+          }
           npcWeapons[anim.npc] = anim.weapon;
+        }
         endpoint->SendNpcAnims(*recorded);
       }
     } else if (const auto *shot = std::get_if<tandem::proto::NpcShot>(&message)) {
@@ -8664,6 +8673,10 @@ int main(int argc, char **argv) {
           static_cast<std::uint8_t>(area                  ? (wave ? 8 : 3)
                                     : options.hitYouMelee ? 7
                                                           : 10); // PressureWave, Explosion
+      // Where it lands: on the guest's V as last heard. A blast's falloff is
+      // reckoned from it, so the world's origin left no damage
+      // (no_valid_damage, npcs-blast-guest 2026-12-01).
+      const auto them = otherV ? std::optional<Vec3>(otherV->position) : puppeteer.HeardAt();
       for (const auto &[id, info] : endpoint->Players())
         if (id != endpoint->You() &&
             endpoint->SendPlayerHit(
@@ -8672,6 +8685,7 @@ int main(int argc, char **argv) {
                  .physical = physical,
                  .attackType = attackType,
                  .flags = options.hitYouMelee && !area ? tandem::proto::kHitMelee : std::uint8_t{0},
+                 .position = them.value_or(Vec3{}),
                  .direction = {0.f, area ? 0.f : 1.f, area ? -1.f : 0.f},
                  .attack =
                      area ? TweakDBID(wave ? "Attacks.PressureWave" : "Attacks.FragGrenade") : 0}))
@@ -8684,29 +8698,22 @@ int main(int argc, char **argv) {
     // guest's game fires the shot from its proxy and decides the hit.
     if (options.shootYouSeconds && options.host && now >= nextShootYou) {
       nextShootYou = now + std::chrono::seconds(options.shootYouSeconds);
-      // A live NPC with a weapon drawn, as a real host's shooter has; else
-      // the first live one, made to draw --shot-weapon first (its animation
-      // state says so, as a real host's would: the guest's proxy is armed
-      // from it, NpcAnims.reds).
-      tandem::proto::NpcId shooter = 0;
-      for (const auto npc : replayedNpcs)
-        if (!deadNpcs.contains(npc) && npcWeapons[npc] != 0) {
-          shooter = npc;
-          break;
-        }
-      if (!shooter)
-        for (const auto npc : replayedNpcs)
-          if (!deadNpcs.contains(npc)) {
-            shooter = npc;
-            npcWeapons[npc] = TweakDBID(options.shotWeapon);
-            endpoint->SendNpcAnims({.npcs = {{.npc = npc,
-                                              .highLevel = 2, // Combat
-                                              .upperBody = 0, // Aim
-                                              .flags = tandem::proto::kNpcAnimWeaponDrawn,
-                                              .weapon = npcWeapons[npc]}}});
-            Log("npc {} draws {} to fire", npc, options.shotWeapon);
-            break;
-          }
+      // The live NPC nearest the guest's V, made to draw --shot-weapon unless
+      // it holds it already (its animation state says so, as a real host's
+      // would: the guest's proxy is armed from it, NpcAnims.reds). The first
+      // one with any weapon drawn was a knife's, 90 m off in a workspot: its
+      // shots stopped in the world (npcs-shoot-guest, 2026-12-01).
+      const tandem::proto::NpcId shooter = nearestLiveNpc();
+      if (shooter && npcWeapons[shooter] != TweakDBID(options.shotWeapon)) {
+        armedNpcs.insert(shooter);
+        npcWeapons[shooter] = TweakDBID(options.shotWeapon);
+        endpoint->SendNpcAnims({.npcs = {{.npc = shooter,
+                                          .highLevel = 2, // Combat
+                                          .upperBody = 0, // Aim
+                                          .flags = tandem::proto::kNpcAnimWeaponDrawn,
+                                          .weapon = npcWeapons[shooter]}}});
+        Log("npc {} draws {} to fire", shooter, options.shotWeapon);
+      }
       // The host's game decides whether a shot may land (tbh 0, the time
       // between hits passed on its puppet); here every other one does.
       static unsigned shotsAtYou = 0;
