@@ -120,7 +120,8 @@ not a game` since, `exit-host`'s end): the game is stopped and the
 **Fixtures** (`tools/scenarios/fixtures.txt`: `NAME X Y Z YAW`): the named
 spots scenarios need that the test field lacks. `at NAME` (or `at "X Y
 Z [YAW]"`; `tools/scenario.sh`) teleports our V and waits for the game's
-**settle event** within 4 m of the spot (45 s at most, 90 s when a loading
+**settle event** within 4 m of the spot, on the ground within 40 m below or
+above it (a spot derived from a fixture keeps its z; 45 s at most, 90 s when a loading
 screen came): `teleport: settled at X Y Z after N s`
 (`scripts/tandem/TestReset.reds`), logged once our V has stood still for
 1 s over 4 ticks or more (a frame each in a session; solo the tick runs every 0.25 s) with no gap between ticks (a gap over 0.5 s is a
