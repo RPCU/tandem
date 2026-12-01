@@ -547,3 +547,40 @@ master)`; the RTTI has `workDynamicSyncBindCommandData`,
   (`GetBossNameBasedOnRecord`, `:284115`: Smasher's three records, Oda's
   two, Royce's exos, Sasquatch's three; `GetCurrentBossPhase`), offered on
   the `BossTakedownLayer`. [2.5-untested] (scripts)
+
+### 13.196 What puts a follower in combat: the player's combat or a combat command, never a threat alone (2026-12-01, 2.50 scripts read, not run)
+
+Source: `final.reds (2.50)` (`tools/scripts-decompile.sh`). [2.5-untested].
+
+- **The combat condition** (`AIAutonomousConditions.CombatCondition`,
+  `:457773`, behind `PassiveCombatConditions`, `:461780`): true on a combat
+  command (`HasCombatAICommand`: the `CommandCombatTarget` argument set to
+  an active target, or any `AICombatRelatedCommand` running); for a player
+  companion (`ScriptedPuppet.IsPlayerCompanion`) otherwise only on an
+  `AIFollowerCombatCommand` or while **the local player** is in combat
+  (`IsPlayerInCombat`, its PSM `Combat` = `InCombat`), and then only with a
+  hostile threat. So a threat injected into a follower
+  (`TargetTrackingExtension.InjectThreat`) leaves it out of combat, its
+  `CombatTarget` none, while our V is in no fight (companions-guest,
+  2026-12-01).
+- **Re-asked** on the behavior callbacks `OnCombatCommandChanged` (a combat
+  command's state, `AIHumanComponent.OnCommandStateChanged`, `:111799`),
+  `OnThreatsChanged`, `OnPlayerCombatChanged` (the follower role's listener
+  on its player's PSM, `AIFollowerRole.RegisterToPlayerCombat`, `:170050`)
+  and `OnDelayPassiveConditionEvaluation`
+  (`AIAutonomousConditions.SchedulePassiveConditionEvaluation(puppet, delay)`,
+  `:457711`). `InjectThreat` returns early on a threat already listed: no
+  callback then.
+- **The target** (`SelectCombatTarget.Update`, `:461277`): the
+  `CommandCombatTarget` argument first (dropped when inactive or friendly,
+  `GetCommandCombatTarget`, `:461337`), else the top hostile threat.
+- **A combat command's own task** (`InjectCombatTargetCommandTask`,
+  `:461664`; `AIActionHelper.SetCommandCombatTarget`, `:154894`): hostile,
+  `InjectThreat`, persistence if timed, then
+  `SetArgumentObject(CommandCombatTarget)`; it clears the argument at its
+  end. `AIInjectCombatTargetCommand` and `AIInjectCombatThreatCommand` name
+  their target by `EntityReference` or `NodeRef` only (no object field).
+  tandem sets the argument itself (`AIComponent.SetBehaviorArgument`, as
+  `AIFollowerRole.OnRoleSet` sets `FriendlyTarget`,
+  `TandemReactions.TakeOn`): nothing clears it before the enemy dies or
+  turns friendly.

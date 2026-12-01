@@ -682,8 +682,9 @@ REC]` (either) throws a grenade 10 m ahead every N s and explodes it 2 s
   a second in it is 3 m off its arc and says so, `ThrowPath`);
   `--throw-kind knife|axe` throws one straight (`Items.Base_Knife`,
   `Items.Base_Axe`, held), stuck 10 m ahead 0.5 s later and picked up 5 s
-  after, `launcher` a round from the arm launcher (held left), exploding
-  10 m ahead; `--smart N` fires
+  after, `launcher` a round (`Items.ExplosiveDamageRound`, quick:
+  `kThrowQuick`) from the arm launcher (held left), exploding 10 m ahead;
+  `--smart N` fires
   a smart round at an NPC it knows; `join --defend N` parries, then
   blocks, one of the host's NPCs' attacks every N s (`Defended`).
   Enemy scaling (`npcs.md`): `join --near-npc` stands 4 m from one of the
