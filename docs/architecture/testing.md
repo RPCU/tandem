@@ -39,6 +39,15 @@ verified in game gets a scenario. Which feature each one guards, its last
 in-game result and the regression set: [coverage.md](coverage.md)
 (`task coverage:check`).
 
+**A mock's body** (`tools/game.sh peer`, `body_with_keys`): a V body
+whose keys are not saved (`~/.cache/tandem/looks/BODY.keys`, written by
+`tandem-peer` from a real V's look it hears) sends a look of 0 body keys,
+and the game builds the puppet again as a stand-in, losing what comes
+meanwhile (puppet-attitude, presence-charge, b29: no female V was ever
+heard). The mock then plays the other body when its keys are saved, and
+says so (`harness: no female.keys …`), as `sim`'s default. A session
+with a female V saves `female.keys` for good.
+
 **The stall report** (`plugin/src/stall.hpp`): the watchdog's line comes
 from the net thread, so a hang that stops it too (the whole plugin stuck:
 a lock, the logger, the process; 2026-11-21, a guest's join with the quest
