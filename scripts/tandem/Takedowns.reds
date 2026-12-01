@@ -874,8 +874,12 @@ public class TandemTakedowns extends ScriptableSystem {
         body.QueueEvent(CreateForceRagdollEvent(n"tandem_drop"));
       }
     }
+    // The grapple's status goes with any hold that let go: a takedown's (how
+    // 3) kept it on the body it killed or knocked out, and that body never
+    // ragdolled after (takedowns-host 2026-12-01: thrown, knocked out, no
+    // physics body 10 s on).
+    StatusEffectHelper.RemoveStatusEffect(body, t"BaseStatusEffect.Grappled");
     if held.how == 1 {
-      StatusEffectHelper.RemoveStatusEffect(body, t"BaseStatusEffect.Grappled");
       if alive && !body.IsDead() {
         AIActionHelper.ClearWorkspotCommand(body, true);
         GameInstance.GetWorkspotSystem(game).SendFastExitSignal(body);
