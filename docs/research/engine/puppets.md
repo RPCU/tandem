@@ -243,3 +243,22 @@ and `scripts/tandem/Movement.reds`.
   (gravity, collisions, step height), a puppet in the air or on a ladder
   would be held back: the controller then teleports the body
   (`TeleportationFacility.Teleport`, 192802) and logs `teleport #N`.
+
+### 13.198 A movement controller's `component` field is the engine's after Detach (2026-12-01, b30 crash reports read, not run)
+
+Source: the partner's REDEngine crash reports of b30
+(`ReportQueue/Cyberpunk2077-20261201-210853-312-420` and `…-215133-308-400`,
+instance c), its log.
+
+- Both times, within 30 ms of `coop leave`, right after the last `puppet N:
+controller detached` (our `PuppetController::Detach`, on a job thread):
+  EXCEPTION_ACCESS_VIOLATION reading 0x20 at exe+0x53a742 (function hash
+  3526693378, `movss xmm2,[rcx+0x20]` with `rcx` null, a float clamped
+  against +0x10), under an array element-destructor loop (hash 1825441722,
+  from 1636899834): the move component's controllers torn down with the
+  puppets. [2.5-verified] for the crash and its place
+- Our Detach nulled the controller's `component` (+0x10), the engine-visible
+  field the engine set at attach; the engine reading through it after the
+  Detach call fits a null `this` read at +0x20. Detach now leaves the field
+  as the engine keeps it, and our own reads go by a flag of ours
+  (`m_onComponent`). [inferred] until a session's end runs clean
