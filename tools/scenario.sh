@@ -1538,6 +1538,11 @@ REMOTE
 repair() {
   local want dead locked menu chosen started address why
   want=$(sed -n 's/^ensure //p' "$1" | head -1)
+  # As tools/game.sh ensure writes .started: golden traces add their key
+  # (without it a sweep's game left solo by hostworld-leave's trip home was
+  # never joined again, and hostworld-crash found its story side off,
+  # 2026-12-01).
+  [ -z "$want" ] || [ "${TANDEM_GOLDEN:-0}" = 0 ] || want="$want golden=on"
   want=${want// /,}
   # (Since the last load, "playing": dead, locked, in the main menu; the
   # last session chosen; the role the game was started in; the join

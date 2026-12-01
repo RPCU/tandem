@@ -14,10 +14,13 @@ query joined_where strand where
 expect_value "$joined_where" '~' 'dogtown false'
 # Into Dogtown (a guest rides in with the host; here a teleport of the
 # test): a Dogtown fast-travel point our save knows, else DOGTOWN_AT ("X Y
-# Z"), else the fixture `dogtown` (fixtures.txt).
-dogtown_at=${DOGTOWN_AT:-$(awk '$1 == "dogtown" { print $2, $3, $4 }' tools/scenarios/fixtures.txt)}
+# Z"), else the spot find-dogtown kept for this game ($cache/spots.txt),
+# else the fixture `dogtown` (fixtures.txt).
+dogtown_at=${DOGTOWN_AT:-$(awk '$1 == "dogtown" { print $2, $3, $4 }' "$cache/spots.txt" 2>/dev/null | tail -1)}
+[ -n "$dogtown_at" ] || dogtown_at=$(awk '$1 == "dogtown" { print $2, $3, $4 }' tools/scenarios/fixtures.txt)
 # shellcheck disable=SC2086 # (dogtown_at: three words)
 query point strand dogtown $dogtown_at
+[ "$point" != none ] || fail "no Dogtown spot: the save knows no Dogtown fast-travel point, and DOGTOWN_AT, $cache/spots.txt and fixtures.txt none: run find-dogtown (tools/scenario.sh find-dogtown) first"
 expect_value "$point" '~' '^([0-9]+|at .+)$'
 pause 10
 query in_where strand where
