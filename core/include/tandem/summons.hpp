@@ -21,6 +21,10 @@ inline constexpr float kStuckSeconds = 3.f;
 // Said parked, it is said driving in again only kMovedFar from there.
 inline constexpr float kRestCheck = 0.5f;
 inline constexpr float kMovedFar = 1.f;
+// A car said parked that ends a summon this slowly, where it was said, only
+// jolts as it settles (0.9 m/s, garage-summon-host 2026-12-01); faster, it
+// drives in.
+inline constexpr float kJoltSpeed = 2.f;
 
 enum class Step : std::int32_t {
   Keep = 0,    // nothing to say
