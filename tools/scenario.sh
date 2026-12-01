@@ -1340,6 +1340,20 @@ npcs_near() {
   done
   fail "no 'npc list' from $_who within 10 s"
 }
+# partner_crowd AT RECORD [SECS]: two NPCs of RECORD within 30 m of AT the
+# partner's own (shared: "ours" on its list), 15 s at most. A guest's new
+# NPC within 100 m of the host's V is held back (regions.md, the overlap):
+# it spawns them with our V away (pair-device-distract).
+partner_crowd() {
+  local _start=$SECONDS _got _n _for=${3:-15}
+  while :; do
+    npcs_near _got partner "$1" 30 "$2"
+    read -r _n _ <<<"$_got"
+    [ "$_n" -lt 2 ] || return 0
+    ((SECONDS - _start < _for)) || fail "the partner's crowd is not its own within $_for s ($_got)"
+    sleep 0.5 # settle: asked again until its NPCs are shared (no line says when)
+  done
+}
 # The partner's V at a spot (as `at`: within 4 m, then the world streams in).
 pat() {
   local where x y z start=$SECONDS line from
