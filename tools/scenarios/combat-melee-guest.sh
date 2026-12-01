@@ -19,6 +19,11 @@ expect 'combat: npc hit applied to our V: [0-9.]+ damage' 10
 # (Our log line's health is read around DealDamages, before the game's
 # pool takes the damage: the queries are the measure.) One hit, measured
 # in health points: down, and by at most the 10 the host sent (and 1 %).
+# Our V regenerates between the hits (the mock's NPC fights nobody: no
+# combat): full again about 2 s after the first, so "before" is read once
+# it is, ahead of the next (regr 2026-12-01: read in the dip, 242.20 ->
+# 242.20).
+pause 3 # settle: the first hit's 10 points regenerated
 query before health points
 mark
 expect 'combat: npc hit applied to our V: [0-9.]+ damage' 10
