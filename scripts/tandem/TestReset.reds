@@ -60,6 +60,27 @@ public class TandemTestReset {
     this.Clear(now);
   }
 
+  // The reset of a game with no session (TandemSystem.RunCommand): nothing
+  // of ours to put back, but a session chosen in game that ended (a dry
+  // exit's leave, the trip home) left it solo, and a game started with
+  // tandem.ini's join would never join the next scenario's host
+  // (exit-owed after exit-guest, 2026-12-01): tandem.ini's choice again and
+  // its session begun, as a new start has it.
+  public static func Solo(system: ref<TandemSystem>) -> Void {
+    // The fallbacks the scenario answers for start here too: a partner game
+    // (two-game scenarios) is solo at its reset, and kept an earlier
+    // scenario's fallback for every later one (2026-11-28).
+    TandemDegraded.ResetFallbacks();
+    if !TandemNative.IsStarted() && !TandemNative.IsConfigured() {
+      TandemNative.ResetChoice();
+      if TandemNative.IsConfigured() {
+        TandemNative.Log("test reset: tandem.ini's session chosen again");
+        system.BeginSession();
+      }
+    }
+    TandemNative.Log("test reset: ready (solo: nothing to reset)");
+  }
+
   // The settle watch from now (tools/scenario.sh waits for its line).
   public func Arm(game: GameInstance, now: Float) -> Void {
     this.m_game = game;
