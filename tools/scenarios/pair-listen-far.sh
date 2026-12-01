@@ -24,13 +24,13 @@ cmd story scene play cast on
 # shellcheck disable=SC2086 # (no entry: none passed)
 cmd story scene play "$scene" $entry
 expect 'scene play: (playing|refused)' 15
-since | grep -qE 'scene play: playing' || fail "the scene did not start: $(since | grep -E 'scene play: refused' | tail -1 | sed 's/.*scene play: //')"
+since | has -E 'scene play: playing' || fail "the scene did not start: $(since | grep -E 'scene play: refused' | tail -1 | sed 's/.*scene play: //')"
 # Listen-in is for a conversation that holds V (tier 2 and up,
 # listen::ShareOf): one that gives V no part fails here, saying so.
 pause 3 # settle: the scene casts its actors and takes V (no line says when)
 cmd story scene play state
 expect 'scene play: state: ' 5
-since | grep -F 'scene play: state: ' | tail -1 | grep -qF 'our V in a scene' ||
+since | grep -F 'scene play: state: ' | tail -1 | has -F 'our V in a scene' ||
   fail "the scene gives V no part ($(since | grep -F 'scene play: state: ' | tail -1 | sed 's/.*state: //' | cut -c1-200)): listen-in needs one that holds V (SCENE, ENTRY, HAND)"
 expect 'listen: our conversation 0x[0-9a-f]+ plays for the players near' 15
 expect 'listen: our line said for the players near' 30
@@ -40,7 +40,7 @@ pcmd story listen
 expect_partner 'listen: our play 0 \(off, 0 actor\(s\)\); hearing 0 conversation\(s\), 0 line\(s\) spoken' 5
 pcmd test query subtitles
 expect_partner 'test query: subtitles = ' 5
-psince | grep -F 'test query: subtitles = ' | tail -1 | grep -q 'stand-in' && fail "the partner, 80 m off, shows a line of our conversation"
+psince | grep -F 'test query: subtitles = ' | tail -1 | has 'stand-in' && fail "the partner, 80 m off, shows a line of our conversation"
 reject_partner 'listen: .+.s conversation'
 reject_partner 'listen: npc [0-9]+ follows'
 shotpair pair-listen-far-1

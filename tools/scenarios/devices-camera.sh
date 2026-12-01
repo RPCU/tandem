@@ -30,7 +30,7 @@ mark
 cmd device on camera
 expect 'devices: on [0-9a-f]+ SurveillanceCameraControllerPS at ' 10
 expect_peer 'device [0-9a-f]+ \(0x[0-9a-f]+\): on, [a-z+]+, value -?[0-9]+ by player 1, played' 10
-if since | grep -q 'devices: on .* SurveillanceCameraControllerPS at .*hacked+friendly'; then
+if since | has 'devices: on .* SurveillanceCameraControllerPS at .*hacked+friendly'; then
   # (Then the other player's request is the session's state already: the
   # mock's endpoint does not send it.)
   note "the camera is hacked and friendly already (hostile did not undo it): its hack is not checked"

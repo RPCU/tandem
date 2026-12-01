@@ -249,7 +249,11 @@ regression`): every scenario marked `# regression` (passed in game,
   stream gone or behind falls back to the remote read. The game takes a
   command every frame (`System.reds` `HandleCommand`; was twice a second)
   and `tools/game.sh cmd` sees it taken within 0.05 s (was 0.25 s).
-  **Not yet run in game** (2026-11-29).
+  **Not yet run in game** (2026-11-29). A check on a log is
+  `since | has ARGS` (`grep -q ARGS` that reads to the end), never
+  `| grep -q`: under `pipefail`, a first match more than 64 KiB before the
+  end kills the writer (SIGPIPE, status 141) and the check read it as no
+  match (travel, three-players, proof-wreck, 2026-12-01).
 - **Waits on events, not times** (2026-11-29; savings estimated from the
   sweeps of 2026-11-29, `.cache/sweeps/`, and the scenarios' own steps,
   **not yet measured**): each removed wait, old and new.
@@ -356,7 +360,7 @@ COMMAND…` (`await_preport`) for `pause; cmd REPORT; expect` when the
 
 **Log patterns** (`tools/scenarios-patterns.py`, in `task scenarios:check`
 and CI, about 20 s): a reworded log line leaves its scenarios waiting for a
-line that never comes. Each `expect`, `reject`, `at_most` and `since | grep`
+line that never comes. Each `expect`, `reject`, `at_most` and `since | grep` (`has`)
 pattern (and each `query`'s answer) must be able to match a line of the game's log (a partner
 game's `expect_partner`, `reject_partner` and `pquery` too), each `expect_peer`,
 `expect_peer2` and `reject_peer` one of the mock player's. The lines are

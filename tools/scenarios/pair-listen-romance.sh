@@ -19,7 +19,7 @@ mark
 pmark
 cmd story scene play "$romance"
 expect 'scene play: (playing|refused)' 15
-since | grep -qE 'scene play: playing' || fail "the romance scene did not start: $(since | grep -E 'scene play: refused' | tail -1 | sed 's/.*scene play: //')"
+since | has -E 'scene play: playing' || fail "the romance scene did not start: $(since | grep -E 'scene play: refused' | tail -1 | sed 's/.*scene play: //')"
 expect 'scenes: 0x[0-9a-f]+ is private \(romance\)' 15
 expect 'story: private scene \(romance, tier [0-9]+\): the others see us busy' 15
 expect_partner 'story: .+ is busy \(private scene\)' 15
@@ -29,7 +29,7 @@ reject 'listen: our conversation'
 reject_partner 'listen: .+.s conversation'
 pcmd test query subtitles
 expect_partner 'test query: subtitles = ' 5
-psince | grep -F 'test query: subtitles = ' | tail -1 | grep -q 'stand-in' && fail "the partner shows a line of our romance"
+psince | grep -F 'test query: subtitles = ' | tail -1 | has 'stand-in' && fail "the partner shows a line of our romance"
 cmd story scene play stop
 expect 'story: private scene over' 16
 # ---- a scene tandem.ini lists private ----
@@ -37,7 +37,7 @@ mark
 pmark
 cmd story scene play "$listed"
 expect 'scene play: (playing|refused)' 15
-since | grep -qE 'scene play: playing' || fail "the listed scene did not start: $(since | grep -E 'scene play: refused' | tail -1 | sed 's/.*scene play: //')"
+since | has -E 'scene play: playing' || fail "the listed scene did not start: $(since | grep -E 'scene play: refused' | tail -1 | sed 's/.*scene play: //')"
 expect 'story: private scene \(listed private, tier [0-9]+\): the others see us busy' 15
 pause 3 # settle: the screenshots show our V busy, nothing of the scene on the partner's
 shotpair pair-listen-romance-2

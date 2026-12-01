@@ -26,13 +26,13 @@ cmd story scene play cast on
 # shellcheck disable=SC2086 # (no entry: none passed)
 cmd story scene play "$scene" $entry
 expect 'scene play: (playing|refused)' 15
-since | grep -qE 'scene play: playing' || fail "the scene did not start: $(since | grep -E 'scene play: refused' | tail -1 | sed 's/.*scene play: //')"
+since | has -E 'scene play: playing' || fail "the scene did not start: $(since | grep -E 'scene play: refused' | tail -1 | sed 's/.*scene play: //')"
 # Listen-in is for a conversation that holds V (tier 2 and up,
 # listen::ShareOf): one that gives V no part fails here, saying so.
 pause 3 # settle: the scene casts its actors and takes V (no line says when)
 cmd story scene play state
 expect 'scene play: state: ' 5
-since | grep -F 'scene play: state: ' | tail -1 | grep -qF 'our V in a scene' ||
+since | grep -F 'scene play: state: ' | tail -1 | has -F 'our V in a scene' ||
   fail "the scene gives V no part ($(since | grep -F 'scene play: state: ' | tail -1 | sed 's/.*state: //' | cut -c1-200)): listen-in needs one that holds V (SCENE, ENTRY, HAND)"
 expect 'scenes: 0x[0-9a-f]+ is listened in \(minor\)' 15
 expect 'story: our conversation \(tier [0-9]+\) is heard by the players near' 15

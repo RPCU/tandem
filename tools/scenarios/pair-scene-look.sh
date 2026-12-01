@@ -43,7 +43,7 @@ else
   # shellcheck disable=SC2086 # (no entry: none passed)
   cmd story scene play "$scene" $entry
   expect 'scene play: (playing|refused)' 15
-  since | grep -qE 'scene play: playing' || fail "the scene did not start: $(since | grep -E 'scene play: refused' | tail -1 | sed 's/.*scene play: //')"
+  since | has -E 'scene play: playing' || fail "the scene did not start: $(since | grep -E 'scene play: refused' | tail -1 | sed 's/.*scene play: //')"
   # CHOOSE=N: from pair N on, the scene's interaction choice is taken (its
   # key, F), so the scene goes on past it.
   chose=0

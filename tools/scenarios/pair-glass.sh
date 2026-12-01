@@ -31,10 +31,10 @@ for yaw in 0 45 90 135 180 225 270 315; do
   expect_partner 'glass: an impulse of [0-9.]+ m at \(' 5
   # (Its break told, 6 s at most.)
   for _ in $(seq 1 60); do
-    if psince | grep -qE 'glass: (part [A-Za-z0-9_]+ of [0-9a-f]+|a piece of the world) broke here at \(.*\): told'; then break; fi
+    if psince | has -E 'glass: (part [A-Za-z0-9_]+ of [0-9a-f]+|a piece of the world) broke here at \(.*\): told'; then break; fi
     sleep 0.1
   done
-  if psince | grep -qE 'glass: (part [A-Za-z0-9_]+ of [0-9a-f]+|a piece of the world) broke here at \(.*\): told'; then
+  if psince | has -E 'glass: (part [A-Za-z0-9_]+ of [0-9a-f]+|a piece of the world) broke here at \(.*\): told'; then
     broke=$yaw
     break
   fi

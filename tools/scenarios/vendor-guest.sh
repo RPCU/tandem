@@ -21,7 +21,7 @@ for where in "${spots[@]}"; do
   pause 1 # settle: the near's listing lines in the log, read just below
   note "$where: $(since | grep -aoE 'vendor: [0-9]+ npcs within .*' | tail -1)"
   while read -r listed; do note "$listed"; done < <(since | grep -aoE 'vendor:   record .*' | tail -17)
-  if since | grep -qa 'vendor: near '; then
+  if since | has -a 'vendor: near '; then
     break
   fi
 done
