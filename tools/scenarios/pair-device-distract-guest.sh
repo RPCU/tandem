@@ -19,15 +19,22 @@ expect_value "$place" '~' '^-?[0-9.]+ -?[0-9.]+ -?[0-9.]+$'
 read -r x y z <<<"$place"
 pat "$(awk -v x="$x" 'BEGIN { print x + 4.0 }') $y $z"
 pnear vending "$device"
+# Only the crowds' NPCs are measured (the street's own stand still).
+crowd=Character.kab_tyger_claws_biker1_ranged1_saratoga_ma
+# The partner's crowd first, our V away (as pair-device-distract: a guest's
+# new NPC within 100 m of the host's V is held back).
+query here position
+read -r hx hy hz _ <<<"$here"
+at test-field
+pcmd device crowd 2 "$device" 12
+partner_crowd "$place" "$crowd"
+at "$hx $hy $hz"
 # Powered and on: an unpowered machine glitches for nobody (52 NPCs within
 # 30 m never moved, 2026-12-01); `device on` powers it (ForcePower, then
 # ForceON), told to the partner.
 cmd device on vending
 await_value ours '~' '^on, ' 10 device "$device" state
-# Only the crowds' NPCs are measured (the street's own stand still).
-crowd=Character.kab_tyger_claws_biker1_ranged1_saratoga_ma
 cmd device crowd 2 "$device" 12
-pcmd device crowd 2 "$device" 12
 # Both crowds there on both games (each game's two and the other's two
 # proxies): asked again until they are, 10 s at most.
 crowd_from=$SECONDS
