@@ -141,6 +141,14 @@ public abstract class TandemBladeTest {
       TandemNative.Log("test perk: no development data");
       return;
     }
+    // A forced buy still needs the perk in its attribute's unlocked list
+    // (BuyNewPerk finds it there first, FindNewPerk): a save whose Reflexes
+    // are too low to have unlocked it bought nothing (instance c,
+    // 2026-12-01). Unlocked as the attribute's level would unlock it.
+    let unlocked = false;
+    if !data.IsNewPerkUnlocked(type) {
+      unlocked = data.UnlockNewPerk(type);
+    }
     // Up to that level, not past it (a save may hold it bought already).
     let bought = 0;
     let tries = 0;
@@ -150,7 +158,7 @@ public abstract class TandemBladeTest {
       }
       tries += 1;
     }
-    TandemNative.Log(s"test perk: \(name) at level \(data.IsNewPerkBought(type)) (\(bought) bought, level \(times) asked)");
+    TandemNative.Log(s"test perk: \(name) at level \(data.IsNewPerkBought(type)) (\(bought) bought, level \(times) asked, unlocked here \(unlocked))");
   }
 
   // What ProcessBulletBlockAndDeflect reads (final.reds, DamageSystem).
