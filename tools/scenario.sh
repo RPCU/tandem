@@ -542,8 +542,10 @@ past_loading() {
 # The game's "teleport: settled at X Y Z after N s" lines (TestReset.reds):
 # our V stood still 1 s over 4 ticks or more with no gap after a move. How many
 # there are since the mark (caught up first), and await_settled ours|partner
-# FROM X Y Z SECS: the first after the FROM-th within 4 m of X Y Z (any,
-# with X empty), printed; status 1 when none came within SECS.
+# FROM X Y Z SECS: the first after the FROM-th within 4 m of X Y on the
+# ground below or above Z, within 40 m (any, with X empty), printed; status
+# 1 when none came within SECS. (Was 4 m in 3-D: a spot derived from a
+# fixture, x+600 at its z, lands on lower ground, 28 m down, b29.)
 settled_lines() {
   synced
   since | grep -cF 'teleport: settled at ' || true
@@ -559,7 +561,7 @@ await_settled() {
     if [ "$who" = ours ]; then line=$(since); else line=$(psince); fi
     line=$(grep -F 'teleport: settled at ' <<<"$line" | tail -n +$((from + 1)) | awk -v x="$x" -v y="$y" -v z="$z" '{
       for (i = 1; i < NF; i++) if ($i == "at") { dx = $(i + 1) - x; dy = $(i + 2) - y; dz = $(i + 3) - z; break }
-      if (x == "" || dx * dx + dy * dy + dz * dz < 16) { print; exit } }')
+      if (x == "" || (dx * dx + dy * dy < 16 && dz * dz < 1600)) { print; exit } }')
     if [ -n "$line" ]; then
       echo "${line%$'\r'}"
       return 0
