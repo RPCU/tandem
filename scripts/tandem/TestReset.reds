@@ -71,6 +71,11 @@ public class TandemTestReset {
     // (two-game scenarios) is solo at its reset, and kept an earlier
     // scenario's fallback for every later one (2026-11-28).
     TandemDegraded.ResetFallbacks();
+    // A quest's call ended and the next ones kept off (Phone.reds).
+    let phone = TandemPhone.Phone(system.GetGameInstance());
+    if IsDefined(phone) {
+      phone.TandemTestQuiet();
+    }
     if !TandemNative.IsStarted() && !TandemNative.IsConfigured() {
       TandemNative.ResetChoice();
       if TandemNative.IsConfigured() {
@@ -195,6 +200,11 @@ public class TandemTestReset {
       StatusEffectHelper.RemoveStatusEffect(player, t"GameplayRestriction.PhoneInterrupted");
       StatusEffectHelper.RemoveStatusEffect(player, t"BaseStatusEffect.PhoneInterrupted");
       TandemNative.Log("test reset: the phone's restrictions lifted (NoPhone, PhoneInterrupted)");
+    }
+    // A quest's call ended and the next ones kept off (Phone.reds).
+    let phone = TandemPhone.Phone(this.m_game);
+    if IsDefined(phone) {
+      phone.TandemTestQuiet();
     }
     // The props tests moved, back where they first stood (Props.reds).
     let props = TandemPropSync.Get(this.m_game);
