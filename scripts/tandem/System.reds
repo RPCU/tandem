@@ -3062,6 +3062,14 @@ public class TandemSystem extends ScriptableSystem {
         let targetName = !IsDefined(target) ? "none" : target == player ? "our V" : this.PlayerOfPuppet(target.GetEntityID()) != 0u ? s"player \(this.PlayerOfPuppet(target.GetEntityID()))'s puppet" : EntityID.ToDebugStringDecimal(target.GetEntityID());
         TandemNative.Log(s"npc hostile: combat target \(targetName), \(all) threat(s) in all;\(towards); V detection \(npc.GetSensesComponent().GetDetection(player.GetEntityID())), visible \(npc.GetSensesComponent().IsAgentVisible(player))");
         TandemNative.Log(s"npc hostile: \(Vector4.Distance(npc.GetWorldPosition(), player.GetWorldPosition())) m from V, state \(EnumInt(npc.GetHighLevelStateFromBlackboard())), \(threats) hostile threat(s), dead \(npc.IsDead())");
+        // Can it walk to each V (research §13.197): the puppets, then ours.
+        for puppet in this.m_puppets {
+          let body = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as GameObject;
+          if IsDefined(body) {
+            TandemNative.Log(s"npc hostile: reach player \(puppet.player), \(Vector4.Distance(npc.GetWorldPosition(), body.GetWorldPosition())) m off: \(TandemThreats.ReachLine(npc, body))");
+          }
+        }
+        TandemNative.Log(s"npc hostile: reach our V: \(TandemThreats.ReachLine(npc, player))");
         // Threats again, now that it has surely settled: the puppets, and
         // after 10 s our V too (control: do injected threats work at all?).
         this.m_hostileReports += 1;

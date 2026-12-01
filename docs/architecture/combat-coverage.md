@@ -83,9 +83,9 @@ Counts at the end. Evidence names a scenario, a code path or a dated check.
 | Attack | On the host's V | On a guest's V | Seen on the other game |
 | --- | --- | --- | --- |
 | Choosing whom to attack (threat weights) | W vanilla | U the guest's puppet weighed as a player (the player's base and terms, `BlockTargetingPlayer` honoured: `Threats.reds`, `npcs-target-guest`; not yet run in game; **was D**: weighed as an NPC, 0.01 against V's 1.0) | U the proxy's target (`NpcAnims`) |
-| Gunfire | W vanilla | W fired from the proxy and applied on the guest's game (seen 2026-11-22: 5 % of V's health a hit, the world between muzzle and V stops it as in solo, said per shot), whether it may land the host's time between hits on the puppet (`npcs-shoot-guest`; **was B** too: every shot missed, the proxy's line of sight reads 0), by a player's rules: the group and cover coefficients and a V's base, which the game gives no NPC target (`TandemShouldHitAsPlayer`, `npcs-shoot-puppet`; not yet run in game); **was B**: those hits were dropped as a proxy's own (`IsProxyComputed`), fixed here (`TandemShots.IsSimulatedHit`) | U the shot on the proxy (`NpcShot`) |
+| Gunfire | W vanilla | W fired from the proxy and applied on the guest's game (seen 2026-11-22: 5 % of V's health a hit, the world between muzzle and V stops it as in solo, said per shot), whether it may land the host's time between hits on the puppet (`npcs-shoot-guest`; **was B** too: every shot missed, the proxy's line of sight reads 0), by a player's rules: the group and cover coefficients and a V's base, which the game gives no NPC target (`TandemShouldHitAsPlayer`, `npcs-shoot-puppet`; not yet run in game); **was B**: those hits were dropped as a proxy's own (`IsProxyComputed`), fixed here (`TandemShots.IsSimulatedHit`); a shot at a point with no target named (Placide's shotgun, the Defender droid: an AI action aimed at a position) is at the NPC's combat target when the point is within 3 m of it (`combat::AimOf`, `TandemShots.AimOf`, research §13.197; `boss-placide`, `boss-pl-droid`, not yet run; **was B**: never announced, it hit nobody on the host) | U the shot on the proxy (`NpcShot`) |
 | Smart weapons | W vanilla | W the proxy fires the guided round the host's AI tracks (`NpcShotAt` `kShotAtTracked`: its smart weapon locked on the puppet), homing on the guest's V; a round its time between hits says misses flies past; the hit is still the guest's (`npcs-shoot-guest-smart`, passed 2026-11-22; **was D**: plain rounds, no lock) | U |
-| Melee | W vanilla | U the host's hit is held until the proxy's swing lands on the guest's screen, then run on its V (`TandemFight.MeleeHold`, `combat-melee-guest`) | U the NPC's animation (`NpcAnims`) |
+| Melee | W vanilla | U the host's hit is held until the proxy's swing lands on the guest's screen, then run on its V (`TandemFight.MeleeHold`, `combat-melee-guest`); B on two games: knife gangers, Sasquatch and the animals' boss hold the guest's puppet as their target and stand taunting, Oda's blows land (research §13.197, the `npc hostile: reach` probe; `pair-combat-target`, `boss-sasquatch`, `boss-animals`) | U the NPC's animation (`NpcAnims`) |
 | Blocking an NPC's melee | W vanilla | U on the guest's game (`ProcessDefensiveState`), and the host's NPC recoils (`Defended`, `combat-defend`) | U |
 | Deflect and parry | W vanilla | U as blocking; the parry's stagger on the host's NPC (scenario `pair-blade-deflect`, knife part: a tap every 0.7 s, block or parry asserted, a timed parry noted) | U |
 | Bullet block, deflect and parry with a blade | W vanilla | U the shot is the target's game's (`Shots.reds`), so the game's own `ProcessBulletBlockAndDeflect` runs there with its perks and stamina; a blocked or deflected shot tells the NPC's owner (`Defended`, recoil there); a deflected bullet strikes the proxy (a strike, `Attacks.Reflexes_Right_Milestone_2_Deflect`); scenario `pair-blade-deflect` (both ways), not yet run | U |
@@ -124,16 +124,16 @@ proxies of them.
 
 Each cell counted once, by the worst state it names (B, then D, then U,
 then W; "W off / U on" counts as the default, W; "was B" is history),
-2026-11-22:
+2026-11-22 (the melee cell on a guest's V B since 2026-12-01):
 
 <!-- prettier-ignore -->
 | Table | Cells | W | D | B | U | – |
 | --- | --- | --- | --- | --- | --- | --- |
 | The Vs attacking (29 rows × 7) | 203 | 72 | 15 | 1 | 38 | 77 |
-| The host's NPCs attacking (11 × 3) | 33 | 11 | 1 | 0 | 21 | 0 |
+| The host's NPCs attacking (11 × 3) | 33 | 11 | 1 | 1 | 20 | 0 |
 | Companions and allies | 5 | 1 | 1 | 0 | 2 | 1 |
 | Healing and consumables | 5 | 1 | 1 | 0 | 2 | 1 |
-| All | 246 | 85 | 18 | 1 | 63 | 79 |
+| All | 246 | 85 | 18 | 2 | 62 | 79 |
 
 Before this change three of today's U were B (NPC gunfire on a guest, NPC
 grenades and every V's thrown object unseen on the other game) and the

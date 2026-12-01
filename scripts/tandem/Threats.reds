@@ -55,6 +55,42 @@ public abstract class TandemThreats {
       || StatusEffectSystem.ObjectHasStatusEffectOfType(GetPlayer(game), gamedataStatusEffectType.BlockTargetingPlayer);
   }
 
+  // (test probe, the owner's `npc hostile` report) whether an NPC can walk
+  // to a V's body (a puppet or ours), as its navigation answers: a melee
+  // NPC holding a puppet as its combat target stood still and taunted
+  // (upper body Normal and Taunt, pair-combat-target's knife gangers,
+  // boss-sasquatch, 2026-12-01; research §13.197). The path the navigation
+  // finds from the NPC to the body (its points, none: no path), whether the
+  // body stands on the NPC's navmesh, how far the body's last navmesh point
+  // is from it, and the NPC's own movement policies: pathfinding failed,
+  // line of sight failed, held to a restricted area, paused by a collision,
+  // distance left to its destination.
+  public static func ReachLine(npc: ref<ScriptedPuppet>, body: ref<GameObject>) -> String {
+    let navigation = GameInstance.GetAINavigationSystem(npc.GetGame());
+    let from = npc.GetWorldPosition();
+    let to = body.GetWorldPosition();
+    let path = navigation.CalculatePathForCharacter(from, to, 0.5, npc);
+    let points = 0;
+    if IsDefined(path) {
+      let list = path.path;
+      points = ArraySize(list);
+    }
+    let ground = navigation.FindPointInSphereForCharacter(to, 0.5, npc);
+    let onMesh = Equals(ground.status, worldNavigationRequestStatus.OK);
+    let last = -1.0;
+    let puppet = body as gamePuppet;
+    if IsDefined(puppet) {
+      let valid = puppet.GetLastValidNavmeshPoint();
+      last = Vector4.Distance(valid, to);
+    }
+    let policies = npc.GetMovePolicesComponent();
+    let moves = "no movement policies";
+    if IsDefined(policies) {
+      moves = s"pathfinding failed \(policies.IsPathfindingFailed()), line of sight failed \(policies.HasLineOfSightFailed()), restricted area \(policies.IsConstrainedByRestrictedArea()), paused by collision \(policies.IsPausedByDynamicCollision()), \(policies.GetDistanceToDestination()) m to its destination";
+    }
+    return s"path \(points) point(s), on its navmesh \(onMesh), last navmesh point \(last) m off; \(moves)";
+  }
+
   // ---- tests (tools/game.sh cmd npc threats ...; scenario npcs-target-guest) ----
 
   // "npc threats": each NPC we run within 60 m of our V that has hostile
