@@ -23,8 +23,8 @@ mark
 pmark
 pcmd device hack activate "$device"
 expect_partner "devices: hack activate $device [A-Za-z]+ at [0-9.]+ m: 0(\.0+)? s, by our V" 10
-expect_partner "devices: $device [A-Za-z]+ hacked by our V \\(activation, 0 s\\): told" 10
-expect "devices: $device [A-Za-z]+ plays player [0-9]+'s activation \\(0 s of 0\\), from its puppet" 10
+expect_partner "devices: $device [A-Za-z]+ hacked by our V \\(activation, 0(\\.0+)? s\\): told" 10
+expect "devices: $device [A-Za-z]+ plays player [0-9]+'s activation \\(0(\\.0+)? s of 0(\\.0+)?\\), from its puppet" 10
 expect "devices: $device [A-Za-z]+ marked: hacked by player [0-9]+" 10
 shotpair pair-device-steam
 await_value ours != "$before" 14 device "$device" state

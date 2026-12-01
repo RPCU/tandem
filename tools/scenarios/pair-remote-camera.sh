@@ -20,7 +20,7 @@ pnear camera "$camera"
 # The partner stands beside the camera, our V where it is: its goto's line.
 pmark
 pcmd device goto camera
-expect_partner "devices: at camera $camera: " 14
+expect_partner "devices: at camera $camera [A-Za-z]+: " 14
 mark
 pmark
 # Our V looks through it (as its control gives it): said as our activity,

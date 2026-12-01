@@ -13,7 +13,8 @@ cmd story world nodes
 expect 'world: world state: [0-9]+ world nodes set by quests, [0-9]+ prefabs with [0-9]+ variants set' 10
 reject 'world state: unavailable'
 partner_join
-expect 'host world: [1-9][0-9]* of the catalogue.s [0-9]+ story world nodes and prefabs name a node in our world' 30
+# (Our keys were resolved, and said once, at our game's start: the joining
+# game's line, expect_partner below.)
 expect 'host world: our world.s [0-9]+ world nodes and [0-9]+ prefab variants set by our story, said to the guests' 20
 expect_partner 'home: in the host.s world; our V.s record begins' 20
 expect_partner 'host world: [1-9][0-9]* of the catalogue.s [0-9]+ story world nodes and prefabs name a node in our world' 30

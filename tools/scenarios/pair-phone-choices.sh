@@ -32,10 +32,12 @@ await_preport 7 'holocall: choices with .+: Join .+ \| Ask .+ to join you \| Han
 shot pair-call-choices
 pshot pair-call-choices-partner
 # Ours picks "Ask NAME to join you": a regroup offer on theirs, the call
-# over on both, the link kept.
+# over on both, the link kept. (The name read before the mark: the
+# choices' line is the call's, before it.)
+name=$(since | grep -oE 'holocall: choices with .+: Trade' | tail -1 | sed -E 's/holocall: choices with (.+): Trade/\1/')
+[ -n "$name" ] || fail "no name in our call's choices (holocall: choices with NAME: Trade …)"
 mark
 pmark
-name=$(since | grep -oE 'holocall: choices with .+: Trade' | tail -1 | sed -E 's/holocall: choices with (.+): Trade/\1/')
 cmd comms callpick Ask "$name" to join you
 expect 'holocall: Ask .+ to join you chosen on the call with ' 5
 expect 'choice: a call.s choices closed' 5
