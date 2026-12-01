@@ -495,6 +495,7 @@ public class TandemVmTestBossBar {
     VmScene.Reset();
     let player = VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
     let proxy = VmScene.Npc(3001ul, t"Character.Boss", new Vector4(0.0, 30.0, 0.0, 1.0));
+    proxy.vmBoss = true;
     proxy.vmHighLevel = gamedataNPCHighLevelState.Combat;
     proxy.vmAttitude.vmTowards = EAIAttitude.AIA_Hostile;
     let bosses = VmBosses.Bosses();
@@ -529,6 +530,7 @@ public class TandemVmTestBossBar {
     VmScene.Reset();
     let player = VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
     let proxy = VmScene.Npc(3201ul, t"Character.Boss", new Vector4(0.0, 30.0, 0.0, 1.0));
+    proxy.vmBoss = true;
     proxy.vmHighLevel = gamedataNPCHighLevelState.Combat;
     proxy.vmAttitude.vmTowards = EAIAttitude.AIA_Hostile;
     let bosses = VmBosses.Bosses();
@@ -549,9 +551,11 @@ public class TandemVmTestBossBar {
     VmScene.Reset();
     let player = VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
     let boss = VmScene.Npc(3101ul, t"Character.Boss", new Vector4(0.0, 30.0, 0.0, 1.0));
+    boss.vmBoss = true;
     boss.vmHighLevel = gamedataNPCHighLevelState.Combat;
     boss.vmAttitude.vmTowards = EAIAttitude.AIA_Hostile;
     let other = VmScene.Npc(3102ul, t"Character.Boss2", new Vector4(0.0, 40.0, 0.0, 1.0));
+    other.vmBoss = true;
     other.vmHighLevel = gamedataNPCHighLevelState.Combat;
     other.vmAttitude.vmTowards = EAIAttitude.AIA_Hostile;
     let bosses = VmBosses.Bosses();
@@ -571,6 +575,42 @@ public class TandemVmTestBossBar {
     TandemVmAssert(StrContains(TandemVmGetStr("log"), "let go (gone)"), "said: " + TandemVmGetStr("log"));
     bosses.VmTestSample();
     TandemVmEqualStr(VmBosses.Notices(player), "shown shown ended ended", "not twice");
+  }
+
+  // A boss the game gives no bar (neither rarity Boss nor MaxTac: vanilla's
+  // AddBoss refuses it) gets none asked, nor asked again (boss-cerberus,
+  // 2026-12-01: asked every 0.5 s, never shown).
+  public static func TestNoBarForABarlessBoss() -> Void {
+    VmScene.Reset();
+    let player = VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let npc = VmScene.Npc(3301ul, t"Character.Boss", new Vector4(0.0, 30.0, 0.0, 1.0));
+    npc.vmHighLevel = gamedataNPCHighLevelState.Combat;
+    npc.vmAttitude.vmTowards = EAIAttitude.AIA_Hostile;
+    let bosses = VmBosses.Bosses();
+    VmBosses.Body(bosses, npc, 31u, false);
+    TandemVmSetInt("hudTookBarDown", 1);
+    bosses.VmTestSample();
+    bosses.VmTestSample();
+    TandemVmSetInt("hudTookBarDown", 0);
+    TandemVmEqualStr(VmBosses.Notices(player), "none", "no bar asked");
+  }
+
+  // A dead boss whose bar our HUD holds, though we never asked it (vanilla's
+  // own, asked by our V's damage on it), ends it too (boss-oda, 2026-12-01).
+  public static func TestHeldBarEndsOnDeath() -> Void {
+    VmScene.Reset();
+    let player = VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let boss = VmScene.Npc(3302ul, t"Character.Boss", new Vector4(0.0, 30.0, 0.0, 1.0));
+    boss.vmBoss = true;
+    let bosses = VmBosses.Bosses();
+    VmBosses.Body(bosses, boss, 32u, false);
+    bosses.VmTestSample();
+    TandemVmEqualStr(VmBosses.Notices(player), "none", "out of a fight: none asked");
+    TandemVmSetInt("hudHolds", 1);
+    VmScene.Pools().Set(boss.GetEntityID(), gamedataStatPoolType.Health, 0.0);
+    bosses.VmTestSample();
+    TandemVmSetInt("hudHolds", 0);
+    TandemVmEqualStr(VmBosses.Notices(player), "ended", "its death ends the bar the HUD holds");
   }
 
   public static func TestHitsNearTheNearestFight() -> Void {
@@ -599,4 +639,10 @@ public class TandemVmTestBossBar {
 @replaceMethod(TandemBosses)
 public static func BarShown() -> Bool {
   return TandemVmGetInt("hudTookBarDown") == 0;
+}
+
+// Whether the HUD's bar holds a boss we did not ask ("hudHolds").
+@replaceMethod(TandemBosses)
+public static func BarHolds(npc: ref<NPCPuppet>) -> Bool {
+  return TandemVmGetInt("hudHolds") != 0;
 }
