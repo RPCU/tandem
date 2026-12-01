@@ -200,6 +200,33 @@ public class TandemPropSync extends ScriptableSystem {
     return null;
   }
 
+  // (test) The placed entity with a physical mesh V would see looking down
+  // ahead (15 to 45 degrees, up to 20 to either side, 4 m): the first a ray
+  // meets (Codeware's TraceResult.GetHitEntity), else none.
+  // script logic: a test command's search, engine queries only.
+  public static func Below(game: GameInstance, ours: ref<PlayerPuppet>) -> ref<GameObject> {
+    let look = GameInstance.GetCameraSystem(game).GetActiveCameraForward();
+    let ahead = Vector4.Normalize(new Vector4(look.X, look.Y, 0.0, 0.0));
+    let side = new Vector4(ahead.Y, -ahead.X, 0.0, 0.0);
+    // From V's eyes, half a metre on: out of its own capsule.
+    let from = ours.GetWorldPosition() + new Vector4(0.0, 0.0, 1.6, 0.0) + ahead * 0.5;
+    let queries = GameInstance.GetSpatialQueriesSystem(game);
+    for pitch in [15.0, 25.0, 35.0, 45.0] {
+      for yaw in [0.0, -20.0, 20.0] {
+        let flat = ahead * CosF(Deg2Rad(yaw)) + side * SinF(Deg2Rad(yaw));
+        let way = flat * CosF(Deg2Rad(pitch)) + new Vector4(0.0, 0.0, -SinF(Deg2Rad(pitch)), 0.0);
+        let hit: TraceResult; // assigned on every path
+        if queries.SyncRaycastByQueryFilter(from, from + way * 4.0, QueryFilter.ALL(), hit, false, false) && TraceResult.IsValid(hit) {
+          let found = TraceResult.GetHitEntity(hit) as GameObject;
+          if IsDefined(found) && EntityID.IsStatic(found.GetEntityID()) && IsDefined(TandemPropSync.Body(found, 0)) {
+            return found;
+          }
+        }
+      }
+    }
+    return null;
+  }
+
   // The index of the physical mesh named `name` among its entity's (-1: none).
   public static func PartOf(entity: ref<Entity>, name: CName) -> Int32 {
     if !IsDefined(entity) {
@@ -681,6 +708,18 @@ public class TandemPropSync extends ScriptableSystem {
     }
     let object = GameInstance.GetTargetingSystem(game).GetLookAtObject(ours, true, true);
     let body = IsDefined(object) ? TandemPropSync.Body(object, 0) : null;
+    let how = "the crosshair";
+    if !IsDefined(body) || !EntityID.IsStatic(object.GetEntityID()) {
+      // A test's teleport leaves V looking level: a low prop (a bin, a
+      // chair) lies under the crosshair (props-host saw none at any spot
+      // from 2026-11-29 on, view 0.00 up). Rays down ahead, as V's eyes.
+      let below = TandemPropSync.Below(game, ours);
+      if IsDefined(below) {
+        object = below;
+        body = TandemPropSync.Body(object, 0);
+        how = "a look down";
+      }
+    }
     if !IsDefined(body) || !EntityID.IsStatic(object.GetEntityID()) {
       // Which case it was, and how V looks (the sine of its view's pitch):
       // props-host saw none at any spot from 2026-11-29 on.
@@ -695,7 +734,7 @@ public class TandemPropSync extends ScriptableSystem {
     let id = object.GetEntityID();
     if Equals(verb, "look") {
       let pose = body.GetTransform();
-      TandemNative.Log(s"props: looks at \(TandemNative.EntityHex(id)) (\(NameToString(object.GetClassName()))) part 0 at \(pose.position.X) \(pose.position.Y) \(pose.position.Z) simulated \(body.IsSimulated()) kinematic \(body.IsKinematic())");
+      TandemNative.Log(s"props: looks at \(TandemNative.EntityHex(id)) (\(NameToString(object.GetClassName()))) part 0 at \(pose.position.X) \(pose.position.Y) \(pose.position.Z) simulated \(body.IsSimulated()) kinematic \(body.IsKinematic()) (by \(how))");
     } else if Equals(verb, "push") && body.IsKinematic() {
       // Kinematic by design (a vending machine): no physics moves it in
       // any game, so neither does our test push.
