@@ -135,10 +135,30 @@ public abstract class TandemReactions {
     }
     for companion in player.GetNPCsAroundObject(60.0) {
       if IsDefined(companion) && companion != foe && !companion.IsDead() && companion.IsPlayerCompanion() && Equals(GameObject.GetAttitudeBetween(companion, enemy), EAIAttitude.AIA_Hostile) && NotEquals(GameObject.GetAttitudeBetween(companion, guest), EAIAttitude.AIA_Hostile) {
-        TargetTrackingExtension.InjectThreat(companion, enemy);
+        TandemReactions.TakeOn(companion, enemy);
         TandemNative.LogDebug(s"reactions: companion \(EntityID.ToDebugStringDecimal(companion.GetEntityID())) takes on \(EntityID.ToDebugStringDecimal(enemy.GetEntityID())), who fights player \(TandemReactions.GuestOf(game, guest))'s V");
       }
     }
+  }
+
+  // A companion takes on `enemy` as a combat command makes it: a threat
+  // alone does not, a companion enters combat only on a combat command or
+  // while the local player is in combat (AIAutonomousConditions
+  // .CombatCondition), and our V is not in the guest's fight
+  // (engine/npcs.md §13.196). What AIActionHelper.SetCommandCombatTarget
+  // does for an inject-combat-target command: the threat and the
+  // `CommandCombatTarget` argument, which its target selection takes first
+  // and drops once the enemy is dead or friendly. Its combat condition is
+  // asked again at once (the threat may be known already: no threats
+  // callback then).
+  public static func TakeOn(companion: ref<ScriptedPuppet>, enemy: wref<GameObject>) -> Void {
+    let ai = companion.GetAIControllerComponent();
+    if !IsDefined(ai) {
+      return;
+    }
+    ai.SetBehaviorArgument(n"CommandCombatTarget", ToVariant(enemy));
+    TargetTrackingExtension.InjectThreat(companion, enemy);
+    AIAutonomousConditions.SchedulePassiveConditionEvaluation(companion, 0.1);
   }
 }
 

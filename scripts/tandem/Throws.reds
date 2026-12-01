@@ -39,6 +39,8 @@ public class TandemThrowCopy {
   // When it arrived, and whether we gave the puppet the item to throw.
   public let since: Float;
   public let given: Bool;
+  // A launcher round: the thrower's round put on the puppet's arm.
+  public let fitted: Bool;
   public let launched: Bool;
   public let launchedAt: Float;
   // The copy, once it exists (knives and rounds: when their projectile
@@ -118,6 +120,16 @@ public class TandemThrows {
 
   public static func HomingFlag() -> Int32 {
     return 2;
+  }
+
+  // A launcher round's action: charged, or quick (neither: the game read
+  // none on the thrower's own, and its copy flies as that one did).
+  public static func ChargedFlag() -> Int32 {
+    return 4;
+  }
+
+  public static func QuickFlag() -> Int32 {
+    return 8;
   }
 
   public static func ByNpcFlag() -> Int32 {
@@ -597,8 +609,8 @@ public class TandemThrows {
     if copy.kind == TandemThrows.GrenadeKind() {
       return this.LaunchGrenade(copy, thrower);
     }
-    let slot = copy.kind == TandemThrows.LauncherKind() ? t"AttachmentSlots.WeaponLeft" : t"AttachmentSlots.WeaponRight";
-    let item = GameInstance.GetTransactionSystem(this.m_game).GetItemInSlot(thrower, slot);
+    let launcher = copy.kind == TandemThrows.LauncherKind();
+    let item = launcher ? this.LauncherArm(copy, thrower) : GameInstance.GetTransactionSystem(this.m_game).GetItemInSlot(thrower, t"AttachmentSlots.WeaponRight");
     if !IsDefined(item) {
       return false;
     }
@@ -621,6 +633,67 @@ public class TandemThrows {
     }
     item.QueueEvent(launch);
     return true;
+  }
+
+  // A launcher round leaves the arm in the left hand (V's: the arm drawn
+  // into WeaponLeft, LeftHandCyberwareHelper.DetachProjectile), and the
+  // round reads its every parameter from the round installed on the arm it
+  // left, on its owner (engine/combat.md §13.195): the thrower's round is
+  // put on the puppet's arm first. Null: not yet (no arm, the arm still
+  // spawning, the round going on).
+  private func LauncherArm(copy: ref<TandemThrowCopy>, thrower: ref<GameObject>) -> ref<ItemObject> {
+    let transactions = GameInstance.GetTransactionSystem(this.m_game);
+    let slot = t"AttachmentSlots.WeaponLeft";
+    let arm = transactions.GetItemInSlot(thrower, slot);
+    if !IsDefined(arm) || transactions.IsSlotSpawningItem(thrower, slot, arm.GetItemID()) {
+      return null;
+    }
+    if TandemThrows.InstalledRound(thrower, arm.GetItemID()) == copy.item {
+      this.Once(StringToName(s"round \(TandemNames.Of(copy.item))"), s"throws: player \(copy.player)'s round (\(TandemNames.Of(copy.item))) leaves their puppet's arm, that round installed on it");
+      return arm;
+    }
+    if !copy.fitted {
+      copy.fitted = true;
+      let round = ItemID.FromTDBID(copy.item);
+      if !transactions.HasItem(thrower, round) {
+        transactions.GiveItem(thrower, round, 1);
+      }
+      // What ItemModificationSystem.InstallItemPart does (final.reds 83581).
+      if transactions.ForcePartInSlot(thrower, arm.GetItemID(), round, t"AttachmentSlots.ProjectileLauncherRound") {
+        this.Once(StringToName(s"fitted \(TandemNames.Of(copy.item))"), s"throws: \(TandemNames.Of(copy.item)) installed on player \(copy.player)'s puppet's arm");
+      } else {
+        this.Once(n"notFitted", s"throws: \(TandemNames.Of(copy.item)) refused by player \(copy.player)'s puppet's arm (\(TandemNames.Of(ItemID.GetTDBID(arm.GetItemID()))))");
+      }
+    }
+    return null;
+  }
+
+  // The round installed on a launcher arm (ProjectileLauncherRound
+  // .SetCurrentlyInstalledRound's way); none: TDBID.None().
+  public static func InstalledRound(owner: ref<GameObject>, arm: ItemID) -> TweakDBID {
+    let installed = TDBID.None();
+    let slots = ItemModificationSystem.GetAllSlots(owner, arm);
+    for part in slots {
+      if Equals(part.status, ESlotState.Taken) && part.slotID == t"AttachmentSlots.ProjectileLauncherRound" {
+        installed = ItemID.GetTDBID(part.installedPart);
+      }
+    }
+    return installed;
+  }
+
+  // The flags of the copy a puppet's projectile is about to be bound to
+  // (Bind's choice); -1: none.
+  public func PendingFlags(thrower: wref<GameObject>) -> Int32 {
+    let player = TandemCombat.PuppetPlayer(this.m_game, thrower);
+    if player == 0u {
+      return -1;
+    }
+    for copy in this.m_copies {
+      if copy.launched && !IsDefined(copy.object) && copy.kind != TandemThrows.GrenadeKind() && copy.player == player {
+        return copy.flags;
+      }
+    }
+    return -1;
   }
 
   // A grenade: the AI's own way of throwing one (AISubActionThrowItem
@@ -800,9 +873,11 @@ public class TandemThrows {
     }
     if TandemThrows.IsOurs(object.GetGame(), eventData.owner) {
       let item = TDBID.None();
+      let flags = 0;
       let round = object as ProjectileLauncherRound;
       if IsDefined(round) {
         item = round.TandemInstalledRound();
+        flags = round.TandemActionFlags();
       } else {
         let weapon = eventData.weapon as ItemObject;
         if IsDefined(weapon) {
@@ -813,7 +888,7 @@ public class TandemThrows {
       if IsDefined(eventData.params.trackedTargetComponent) {
         target = eventData.params.trackedTargetComponent.GetEntity() as GameObject;
       }
-      throws.OnOurThrow(object, kind, 0, item, eventData.startPoint, eventData.startVelocity, target);
+      throws.OnOurThrow(object, kind, flags, item, eventData.startPoint, eventData.startVelocity, target);
     } else if TandemCombat.PuppetPlayer(object.GetGame(), eventData.owner) != 0u {
       throws.Bind(object, eventData.owner);
     }
@@ -1033,10 +1108,12 @@ public func TandemEnd(how: Int32, at: Vector4) -> Void {
   GameInstance.GetTeleportationFacility(this.GetGame()).Teleport(this, at, new EulerAngles());
 }
 
-// An arm launcher round, straight or tracking.
+// An arm launcher round, straight or tracking. A puppet's copy takes the
+// thrower's action first (TandemCopyAction).
 @wrapMethod(ProjectileLauncherRound)
 protected cb func OnShoot(eventData: ref<gameprojectileShootEvent>) -> Bool {
   TandemNative.HookRan(n"Throws.ProjectileLauncherRound.OnShoot");
+  this.TandemCopyAction(eventData.owner);
   let result = wrappedMethod(eventData);
   TandemThrows.OnProjectileShot(this, eventData, TandemThrows.LauncherKind());
   return result;
@@ -1045,6 +1122,7 @@ protected cb func OnShoot(eventData: ref<gameprojectileShootEvent>) -> Bool {
 @wrapMethod(ProjectileLauncherRound)
 protected cb func OnShootTarget(eventData: ref<gameprojectileShootTargetEvent>) -> Bool {
   TandemNative.HookRan(n"Throws.ProjectileLauncherRound.OnShootTarget");
+  this.TandemCopyAction(eventData.owner);
   let result = wrappedMethod(eventData);
   TandemThrows.OnProjectileShot(this, eventData, TandemThrows.LauncherKind());
   return result;
@@ -1084,4 +1162,43 @@ public func TandemEnd(how: Int32, at: Vector4) -> Void {
 @addMethod(ProjectileLauncherRound)
 public func TandemInstalledRound() -> TweakDBID {
   return ItemID.GetTDBID(this.m_installedProjectile);
+}
+
+// Our round's action as the game read it (OnProjectileInitialize, from our
+// V's PSM): proto::kThrowQuick, kThrowCharged, or 0.
+@addMethod(ProjectileLauncherRound)
+public func TandemActionFlags() -> Int32 {
+  if Equals(this.m_actionType, ELauncherActionType.QuickAction) {
+    return TandemThrows.QuickFlag();
+  }
+  if Equals(this.m_actionType, ELauncherActionType.ChargeAction) {
+    return TandemThrows.ChargedFlag();
+  }
+  return 0;
+}
+
+// A copy's action is the thrower's: the game reads it from the local
+// player's PSM (SetProjectileLauncherAction), which on this game is not the
+// thrower's (speed -1, no attack record: engine/combat.md §13.195). Set
+// before its OnShoot reads it (its launch mode, attack, speed), and its
+// collision again (SetCollisionAction read it at its set-up). Only this
+// round's own fields change.
+@addMethod(ProjectileLauncherRound)
+public func TandemCopyAction(owner: wref<GameObject>) -> Void {
+  let throws = TandemThrows.Of(this.GetGame());
+  if !IsDefined(throws) {
+    return;
+  }
+  let flags = throws.PendingFlags(owner);
+  if flags < 0 {
+    return;
+  }
+  if (flags & TandemThrows.QuickFlag()) != 0 {
+    this.m_actionType = ELauncherActionType.QuickAction;
+  } else if (flags & TandemThrows.ChargedFlag()) != 0 {
+    this.m_actionType = ELauncherActionType.ChargeAction;
+  } else {
+    return;
+  }
+  this.SetCollisionAction();
 }

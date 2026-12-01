@@ -60,7 +60,7 @@ Counts at the end. Evidence names a scenario, a code path or a dated check.
 | Cutting (laser) and piercing grenades | W vanilla | W off / U on | W vanilla | U as grenades (lasers on the guest's game) | W off / U on | W vanilla | U the copy cuts its own harmless lasers |
 | Sticky and homing delivery | W vanilla | W off / U on | W vanilla | U | W off / U on | W vanilla | U the copy sticks or homes by itself, then is put where the real one ended |
 | Mines | – (no player mine in 2.50: `MineDispenser` is an empty stub) | – | – | – | – | – | – |
-| Arm projectile launch system (rounds, charged, tracking) | W vanilla | W off / U on | W vanilla | U the explosion on the guest's game, strikes | W off / U on | W vanilla | U a copy from the puppet's left-hand launcher (`Throw` Launcher); D none when the puppet does not hold the launcher (`Held`) |
+| Arm projectile launch system (rounds, charged, tracking) | W vanilla | W off / U on | W vanilla | U the explosion on the guest's game, strikes | W off / U on | W vanilla | U a copy from the puppet's left-hand launcher (`Throw` Launcher: the round, a part of the arm, installed on the puppet's arm; quick or charged, `kThrowQuick` / `kThrowCharged`, set on the copy: engine/combat.md §13.195); D none when the puppet does not hold the launcher (`Held`) |
 | Sandevistan, Kerenzikov, slowed time | W vanilla on its own game | – | – | U bubbles (time.md, scenario `time`) | – | – | U the bubble on the others (time.md), and the game's soft slow-motion cue on a V it slows (`time-scan`); U the ability's status effect seen on the puppet (presence.md, "Status effects") |
 | Berserk, ground slam, superhero landing | W vanilla | W off / U on | – | U the area attacks on the guest's game, strikes; U the slam's noise relayed (`Noise`) | W off / U on | – | D no slam effect on the puppet; U Berserk's own status effect look on it (`StatusVisuals`) |
 | Optical camo | W vanilla | – | – | U the host's NPCs lose the puppet (`Stealth`, `stealth-guest`) | – | – | U the puppet wears the camo record itself, as transparent as the V (`Stealth`, `presence-status`) |
@@ -105,7 +105,7 @@ proxies of them.
 | --- | --- |
 | They see the guest as an ally | U: a puppet gets V's attitudes per agent (Attitudes.reds), so they never target it, and their stray hits on it are dropped as vanilla drops a friend's |
 | The guest cannot hurt them | W: friendly to the guest's V on its game (the proxies' attitudes), vanilla's friend rule |
-| They fight whoever fights the guest | U: on the host, an NPC hitting a guest's puppet or hit by a guest becomes a threat to every companion hostile to it (`TandemReactions.RallyCompanions`, said in the debug log: `reactions: companion … takes on …`); scenario `companions-guest` (`test follower [foe|report]`, `FollowerTest.reds`: a test NPC made our V's follower the game's way, `AIFollowerRole`), not yet run |
+| They fight whoever fights the guest | U: on the host, an NPC hitting a guest's puppet or hit by a guest becomes the combat target of every companion hostile to it, as a combat command makes it (a threat alone leaves a companion out of combat while our V is in none: `TandemReactions.TakeOn`, engine/npcs.md §13.196; `TandemReactions.RallyCompanions`, said in the debug log: `reactions: companion … takes on …`); scenario `companions-guest` (`test follower [foe|report]`, `FollowerTest.reds`: a test NPC made our V's follower the game's way, `AIFollowerRole`), not yet run |
 | They follow the guest | D: a follower follows the host's V only, as its quest says; never the guest's |
 | They revive a downed guest | – (vanilla companions revive nobody) |
 
@@ -163,7 +163,9 @@ grenades and every V's thrown object unseen on the other game) and the
   direction and a parabola of its speed and the grenade's gravity
   (`ParabolicTrajectoryParams.GetAccelVelParabolicParams`). A knife or a
   round the player's way: a `gameprojectileSpawnerLaunchEvent` on the
-  puppet's knife or launcher, from the thrower's origin and direction. The
+  puppet's knife or launcher, from the thrower's origin and direction (a
+  round: the thrower's round installed on the puppet's arm first, its
+  action set on the copy before its `OnShoot`). The
   copy's fuse is held (`m_detonationTimerActive` off); at `ThrowEnd` it is
   put where the real one ended and detonated, stuck or released there. No
   end in 15 s (its thrower gone): released quietly. A throw that waited more

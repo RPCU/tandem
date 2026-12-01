@@ -841,7 +841,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "  --throw-item REC   --throw: the grenade's record (Items.GrenadeFragRegular)\n"
          "  --throw-kind K     --throw: grenade (default); knife, axe (Items.Base_Knife,\n"
          "                     Items.Base_Axe, held: thrown straight, stuck 10 m ahead 0.5 s\n"
-         "                     later, picked up 5 s after); launcher (the arm's round, from\n"
+         "                     later, picked up 5 s after); launcher (the arm's round,\n"
+         "                     Items.ExplosiveDamageRound, a quick action, from\n"
          "                     Items.ProjectileLauncher held left: explodes 10 m ahead)\n"
          "  --throw-bounce     --throw: a second in, the grenade is 3 m off its arc (its\n"
          "                     path is said as it flies) and it explodes 3 m to the side\n"
@@ -2423,7 +2424,10 @@ Options Parse(int argc, char **argv) {
   // What a thrown knife or axe is (its record's projectileTemplateName is
   // what the copies spawn), held in the right hand as it leaves (the copy
   // is launched from the puppet's knife); a launcher round leaves the arm in
-  // the left hand. (Base records: vanilla's Items.Base_Knife and Base_Axe.)
+  // the left hand and is the arm's round, a part of it (the copies spawn its
+  // projectile template; the arm has none: engine/combat.md §13.195).
+  // (Base records: vanilla's Items.Base_Knife and Base_Axe; the arm's preset
+  // round, Items.ExplosiveDamageRound.)
   if (options.throwKind == "knife" || options.throwKind == "axe") {
     if (!options.throwItemSet)
       options.throwItem = options.throwKind == "knife" ? "Items.Base_Knife" : "Items.Base_Axe";
@@ -2431,7 +2435,7 @@ Options Parse(int argc, char **argv) {
       options.holdRecord = options.throwItem;
   } else if (options.throwKind == "launcher") {
     if (!options.throwItemSet)
-      options.throwItem = "Items.ProjectileLauncher";
+      options.throwItem = "Items.ExplosiveDamageRound";
     if (options.holdLeftRecord.empty())
       options.holdLeftRecord = "Items.ProjectileLauncher";
   }
@@ -8335,12 +8339,15 @@ int main(int argc, char **argv) {
       nextThrow = now + std::chrono::seconds(options.throwSeconds);
       tandem::proto::Vec3 from = lastSent.value_or(tandem::proto::Vec3{});
       from.z += 1.5f;
-      const tandem::proto::Throw thrown{.id = ++throwId,
-                                        .kind = blade ? tandem::proto::ThrowKind::Knife
-                                                      : tandem::proto::ThrowKind::Launcher,
-                                        .item = TweakDBID(options.throwItem),
-                                        .origin = from,
-                                        .velocity = {0.f, blade ? 20.f : 25.f, 0.f}};
+      const tandem::proto::Throw thrown{
+          .id = ++throwId,
+          .kind = blade ? tandem::proto::ThrowKind::Knife : tandem::proto::ThrowKind::Launcher,
+          // A round: the arm's quick action
+          // (its copy flies at that speed).
+          .flags = blade ? std::uint8_t{0} : tandem::proto::kThrowQuick,
+          .item = TweakDBID(options.throwItem),
+          .origin = from,
+          .velocity = {0.f, blade ? 20.f : 25.f, 0.f}};
       if (endpoint->SendCombat(thrown)) {
         Log("we throw {} {} ({})", blade ? options.throwKind : "launcher round", thrown.id,
             options.throwItem);

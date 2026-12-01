@@ -895,6 +895,21 @@ arm, round, ProjectileLauncherRound)` (what `ItemModificationSystem.InstallItemP
   (`proto::kThrowQuick` / `kThrowCharged`, unused by the scripts so far) before
   its `OnShoot` runs, then `SetCollisionAction` again.
 
-To check in game: that `GiveItem(ItemID.FromTDBID(Items.ProjectileLauncher))`
-on a puppet installs the preset round, and that `ForcePartInSlot` takes a
-round not in the puppet's inventory.
+- `ELauncherActionType` is `QuickAction` 0, `ChargeAction` 1, `None` 2
+  (`:10937`); `SetCollisionAction` (`:179460`) reads it, so it is called
+  again after the action is set. A copy's `OnCollision` still reads the
+  local player's PSM for the charged knockdown (`:179618`).
+  `ForcePartInSlot(obj, itemID, partItemID, slotID) -> Bool` (`:58717`),
+  `HasItem`, `IsSlotSpawningItem` (`:58625`, `:58677`) as named.
+
+tandem (`Throws.reds`): our V's round says its action
+(`TandemActionFlags`: `kThrowQuick` / `kThrowCharged`); a copy waits for
+the arm in the puppet's `WeaponLeft` to finish spawning, gives the puppet
+the thrower's round and forces it into the arm's slot unless installed
+(`LauncherArm`, `InstalledRound`), spawns the round's template, and its
+`OnShoot` / `OnShootTarget` take the thrower's action first
+(`TandemCopyAction`).
+
+To check in game: whether `GiveItem(ItemID.FromTDBID(Items.ProjectileLauncher))`
+on a puppet installs the preset round, and that `ForcePartInSlot` takes the
+round given to the puppet (`combat-throw-launcher`).
