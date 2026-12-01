@@ -9,8 +9,11 @@
 # subtitle board (`test query subtitles`: the line's id and text, ours or
 # the game's own: the game's own under the real id means its voice played
 # here), the pose stream's writes on our copy of the vendor.
-scene=${SCENE:-base\\open_world\\scenes\\generic_vendors\\drink_generic_store.scene}
-entry=${ENTRY:-}
+# A minor conversation that holds V (tier 4 events; dialoguesQuests: Minor,
+# listened in): a vendor's bark scene (drink_generic_store) has no tier
+# event, so our V was never in it and nothing was listened in (2026-12-01).
+scene=${SCENE:-base\\quest\\tertiary_characters\\default_dialogues\\misty_default.scene}
+entry=${ENTRY-live_in}
 # A listen-in scene's hub is its owner's to choose (we read it); a body's
 # face stays its own (no face rig is streamed for it); the V's mouth moves
 # only if its line's own event moves it; a workspot the scene puts the V
@@ -28,10 +31,18 @@ expect_partner "prompts face: our V [0-9.]+ m from player [0-9]+'s puppet, facin
 mark
 pmark
 [ -z "${HAND:-}" ] || pcmd story scene play hand "$HAND"
+pcmd story scene play cast on
 # shellcheck disable=SC2086 # (no entry: none passed)
 pcmd story scene play "$scene" $entry
 expect_partner 'scene play: (playing|refused)' 15
 psince | grep -qE 'scene play: playing' || fail "the partner's scene did not start: $(psince | grep -E 'scene play: refused' | tail -1 | sed 's/.*scene play: //')"
+# Listen-in is for a conversation that holds V (tier 2 and up,
+# listen::ShareOf): one that gives V no part fails here, saying so.
+pause 3 # settle: the scene casts its actors and takes V (no line says when)
+pcmd story scene play state
+expect_partner 'scene play: state: ' 5
+psince | grep -F 'scene play: state: ' | tail -1 | grep -qF 'our V in a scene' ||
+  fail "the scene gives V no part ($(psince | grep -F 'scene play: state: ' | tail -1 | sed 's/.*state: //' | cut -c1-200)): listen-in needs one that holds V (SCENE, ENTRY, HAND)"
 # The partner's game: a minor scene, heard by the players near.
 expect_partner 'scenes: 0x[0-9a-f]+ is listened in \(minor\)' 15
 expect_partner 'story: our conversation \(tier [0-9]+\) is heard by the players near' 15
@@ -91,5 +102,6 @@ mark
 at "$(spot test-field | awk '{ print $1 + 90, $2, $3, $4 }')"
 expect 'listen: .+.s conversation is over here' 15
 pcmd story scene play stop
+pcmd story scene play cast off
 reject 'watchdog: game thread silent'
 reject_partner 'watchdog: game thread silent'

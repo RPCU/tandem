@@ -4,8 +4,11 @@
 # SCENE, ENTRY, HAND as pair-listen-vendor (here on our game). The host's
 # own subtitles of the conversation go as its lines, not as the story's
 # (Dialogue.reds: no "subtitle: sent" for them).
-scene=${SCENE:-base\\open_world\\scenes\\generic_vendors\\drink_generic_store.scene}
-entry=${ENTRY:-}
+# A minor conversation that holds V (tier 4 events; dialoguesQuests: Minor,
+# listened in): a vendor's bark scene (drink_generic_store) has no tier
+# event, so our V was never in it and nothing was listened in (2026-12-01).
+scene=${SCENE:-base\\quest\\tertiary_characters\\default_dialogues\\misty_default.scene}
+entry=${ENTRY-live_in}
 allow_fallback "listen hub"
 allow_fallback "listen face"
 allow_fallback "v lipsync"
@@ -19,10 +22,18 @@ expect_partner "prompts face: our V [0-9.]+ m from player [0-9]+'s puppet, facin
 mark
 pmark
 [ -z "${HAND:-}" ] || cmd story scene play hand "$HAND"
+cmd story scene play cast on
 # shellcheck disable=SC2086 # (no entry: none passed)
 cmd story scene play "$scene" $entry
 expect 'scene play: (playing|refused)' 15
 since | grep -qE 'scene play: playing' || fail "the scene did not start: $(since | grep -E 'scene play: refused' | tail -1 | sed 's/.*scene play: //')"
+# Listen-in is for a conversation that holds V (tier 2 and up,
+# listen::ShareOf): one that gives V no part fails here, saying so.
+pause 3 # settle: the scene casts its actors and takes V (no line says when)
+cmd story scene play state
+expect 'scene play: state: ' 5
+since | grep -F 'scene play: state: ' | tail -1 | grep -qF 'our V in a scene' ||
+  fail "the scene gives V no part ($(since | grep -F 'scene play: state: ' | tail -1 | sed 's/.*state: //' | cut -c1-200)): listen-in needs one that holds V (SCENE, ENTRY, HAND)"
 expect 'scenes: 0x[0-9a-f]+ is listened in \(minor\)' 15
 expect 'story: our conversation \(tier [0-9]+\) is heard by the players near' 15
 expect 'listen: our conversation 0x[0-9a-f]+ plays for the players near \(play [0-9]+, [0-9]+ actor\(s\)\)' 10
@@ -53,5 +64,6 @@ pmark
 pat "$(spot test-field | awk '{ print $1 + 90, $2, $3, $4 }')"
 expect_partner 'listen: .+.s conversation is over here' 15
 cmd story scene play stop
+cmd story scene play cast off
 reject 'watchdog: game thread silent'
 reject_partner 'watchdog: game thread silent'
