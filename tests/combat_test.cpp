@@ -148,3 +148,20 @@ TEST_CASE(
   CHECK(combat::PickSpot(5, {true}, {true}) == -1);
   CHECK(combat::PickSpot(-1, {}, {}) == -1);
 }
+
+TEST_CASE("an NPC's shot: at the target it names, else at its combat target near the point") {
+  using combat::ShotAim;
+  // A named target wins, whatever the point.
+  CHECK(combat::AimOf(true, true, true, 40.f) == ShotAim::Named);
+  CHECK(combat::AimOf(true, false, false, -1.f) == ShotAim::Named);
+  // A point at the combat target's feet, or led ahead of it: at it.
+  CHECK(combat::AimOf(false, true, true, 0.f) == ShotAim::CombatTarget);
+  CHECK(combat::AimOf(false, true, true, combat::kShotAtReach) == ShotAim::CombatTarget);
+  // A point away from it (a burst at cover, the ground beside a missile
+  // rain's grid): nobody.
+  CHECK(combat::AimOf(false, true, true, combat::kShotAtReach + 0.01f) == ShotAim::Nobody);
+  // No combat target, no point, or an unread distance: nobody.
+  CHECK(combat::AimOf(false, false, true, 0.f) == ShotAim::Nobody);
+  CHECK(combat::AimOf(false, true, false, 0.f) == ShotAim::Nobody);
+  CHECK(combat::AimOf(false, true, true, -1.f) == ShotAim::Nobody);
+}

@@ -130,4 +130,8 @@ public native class TandemCombatRules extends IScriptable {
   // The NPC's owner: which weak spot another V's fire took: the one at
   // `index` when of the hit's record, else the first of it not dead (-1).
   public static native func PickSpot(index: Int32, matches: array<Bool>, dead: array<Bool>) -> Int32
+  // The NPC's owner: whom one of our NPC's shots is at (AIWeapon.Fire): 0
+  // nobody, 1 the target it names, 2 its combat target (a point within 3 m
+  // of it, given with no target).
+  public static native func ShotAim(named: Bool, combatTarget: Bool, point: Bool, distance: Float) -> Int32
 }
