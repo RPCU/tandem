@@ -220,6 +220,30 @@ std::string HashOf(std::uint64_t id) {
   return std::format("<TDBID:{:08X}:{:02X}>", id & 0xFFFF'FFFFu, (id >> 32) & 0xFFu);
 }
 
+std::uint64_t FromText(std::string_view text) {
+  // "<TDBID:" 8 hex ":" 2 hex ">": HashOf's form, read back.
+  constexpr std::string_view open = "<TDBID:";
+  const auto hex = [](std::string_view digits, std::uint64_t &out) {
+    out = 0;
+    for (const char c : digits) {
+      const int v = c >= '0' && c <= '9'   ? c - '0'
+                    : c >= 'A' && c <= 'F' ? c - 'A' + 10
+                    : c >= 'a' && c <= 'f' ? c - 'a' + 10
+                                           : -1;
+      if (v < 0)
+        return false;
+      out = out << 4 | static_cast<std::uint64_t>(v);
+    }
+    return true;
+  };
+  std::uint64_t crc = 0, length = 0;
+  if (text.size() == open.size() + 12 && text.starts_with(open) && text[open.size() + 8] == ':' &&
+      text.back() == '>' && hex(text.substr(open.size(), 8), crc) &&
+      hex(text.substr(open.size() + 9, 2), length))
+    return crc | length << 32;
+  return Id(text);
+}
+
 std::int32_t PhaseOf(std::uint64_t id) {
   const auto key = Key(id);
   for (const auto name : kPhases)

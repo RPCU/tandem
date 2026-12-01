@@ -79,6 +79,9 @@ std::string_view NameOf(std::uint64_t id);
 // Its id as text, "<TDBID:XXXXXXXX:XX>" (CRC-32, length), as CET writes a
 // record it has no name for.
 std::string HashOf(std::uint64_t id);
+// The id a record's text names, as a scenario reads it back from a log: the
+// hash form above, else a name (its CRC-32, its length).
+std::uint64_t FromText(std::string_view text);
 
 // A boss's phase effect (AdamSmasher.Phase1, Chimera.Phase3, Royce.Phase2,
 // Sasquatch.Phase1...): 1 to 3, 0 for any other record.
