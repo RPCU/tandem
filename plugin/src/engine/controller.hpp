@@ -116,6 +116,9 @@ private:
   std::uint64_t m_lastPlaceUs{};
   std::uint32_t m_placementsSeen{}; // bit per Placement: logged once each
   bool m_loggedDelta{}, m_loggedSend{}, m_loggedNoPlacement{}, m_loggedCanary{};
+  // Between Attach and Detach (the engine's `component` field is left as it
+  // keeps it: Detach).
+  bool m_onComponent{};
   std::uint32_t m_frames{};
   std::uint64_t m_lastHealthUs{};
   // The observer's drift watch: since when the body is far from its target

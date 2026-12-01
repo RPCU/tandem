@@ -78,7 +78,7 @@ void PuppetController::GetDeltaTransform(RED4ext::Vector4 &position,
   }
 
   // Mounting reparents the entity: the placement chain can be gone this frame.
-  auto *owner = component ? component->owner : nullptr;
+  auto *owner = m_onComponent && component ? component->owner : nullptr;
   auto *placed = owner ? owner->transformComponent : nullptr;
   if (!placed) {
     if (!std::exchange(m_loggedNoPlacement, true))
@@ -241,6 +241,7 @@ void PuppetController::Attach(RED4ext::move::Component &aComponent) {
     return;
   }
   component = &aComponent;
+  m_onComponent = true;
   m_driver.Attach(aComponent.owner);
   m_walkClip = m_jogClip = m_sprintClip = 0.f;
   // Our puppets wear V's rig, loaded with V; an NPC's may still be streaming.
@@ -259,7 +260,12 @@ void PuppetController::Attach(RED4ext::move::Component &aComponent) {
 
 void PuppetController::Detach(RED4ext::move::Component &) {
   m_driver.Detach();
-  component = nullptr;
+  // Ours only: the engine's `component` (+0x10) is its own to clear. Nulled
+  // here, the engine read through it right after Detach as the puppets went
+  // at a session's end: an access violation reading 0x20 on a job thread,
+  // exe+0x53a742 (hash 3526693378, under the array teardown 1825441722),
+  // the partner frozen at coop leave twice in b30.
+  m_onComponent = false;
   if (player >= kNpcPuppetBase)
     log::Debug("puppet {}: controller detached", player);
   else
