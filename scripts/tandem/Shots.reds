@@ -193,7 +193,20 @@ public class TandemShots {
       }
       return combat;
     }
+    if IsDefined(npc) {
+      this.SayAtNobody(combat, point, distance);
+    }
     return null;
+  }
+
+  // (probe) Placide's and the Defender droid's shots were announced neither
+  // way and nothing said why (boss-placide, b30): a shot at a point that is
+  // at nobody, once per session and reason.
+  private func SayAtNobody(combat: wref<GameObject>, point: Vector4, distance: Float) -> Void {
+    let player = IsDefined(combat) && IsDefined(this.System()) ? this.System().PlayerOfPuppet(combat.GetEntityID()) : 0u;
+    let reason = !IsDefined(combat) ? n"aimNoCombat" : Vector4.IsZero(point) ? n"aimNoPoint" : n"aimFar";
+    let whom = !IsDefined(combat) ? "none" : player != 0u ? s"player \(player)'s puppet" : EntityID.ToDebugStringDecimal(combat.GetEntityID());
+    this.Once(reason, s"shots: a shot of ours at a point is at nobody (said once): combat target \(whom), point \(Vector4.IsZero(point) ? "none" : s"\(distance) m from it")");
   }
 
   // The time between hits' base coefficient of a target (TBHsBaseCoefficient).
@@ -478,7 +491,10 @@ public class TandemShots {
     let muzzle = weapon.GetWorldPosition();
     let wall: TraceResult;
     if GameInstance.GetSpatialQueriesSystem(this.m_game).SyncRaycastByCollisionGroup(muzzle, aim + offset, n"Static", wall, true, false) && TraceResult.IsValid(wall) {
-      TandemNative.LogDebug(s"shots: npc \(shot.npc)'s shot at us stops in the world \(Vector4.Distance(muzzle, Vector4.Vector3To4(wall.position))) m from its proxy's muzzle (our V \(Vector4.Distance(muzzle, aim)) m away)");
+      // (The muzzle's height over the proxy's feet and what was struck:
+      // npcs-shoot-guest's every shot stopped 0 to 1 m from it, b30.)
+      let feet = proxy.GetWorldPosition();
+      TandemNative.LogDebug(s"shots: npc \(shot.npc)'s shot at us stops in the world \(Vector4.Distance(muzzle, Vector4.Vector3To4(wall.position))) m from its proxy's muzzle (our V \(Vector4.Distance(muzzle, aim)) m away; the muzzle \(muzzle.Z - feet.Z) m over its proxy's feet, on \(NameToString(wall.material)))");
     }
     this.m_fired += 1;
     // The first five of each session, then every tenth.
