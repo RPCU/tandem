@@ -913,3 +913,53 @@ the thrower's round and forces it into the arm's slot unless installed
 To check in game: whether `GiveItem(ItemID.FromTDBID(Items.ProjectileLauncher))`
 on a puppet installs the preset round, and that `ForcePartInSlot` takes the
 round given to the puppet (`combat-throw-launcher`).
+
+### 13.197 An NPC's shot at a point; melee NPCs that taunt at a puppet (2026-12-01, 2.50 scripts and the b29 two-game logs read, not run)
+
+Source: `final.reds (2.50)`; the logs of boss-placide, boss-pl-droid,
+boss-sasquatch, boss-animals, boss-oda and pair-combat-target (b29, host
+instance a, partner c).
+
+- **A shot with no target.** `AIWeapon.Fire` (`:157787`) with `target`
+  unset aims at `targetPosition` through a static position provider
+  (`:157868`): no `HandleBeingShot`, so no time between hits. The AI's
+  shooting action fills `target` from its target record
+  (`AISubActionShootWithWeapon` `Update`, `:417686`, `AIActionTarget.Get`):
+  a position-type record (`AIActionTarget.GetPosition`, `:116478`) gives a
+  point and no object. Placide's Tactician shotgun and the Defender droid
+  fire so: the host announced nothing (`Shots.Announce` needed a target),
+  none of its rounds reached the puppet (no `enters the pipeline`), and the
+  partner's cosmetic copy of the shot, at the same point, hit the partner's
+  V as the proxy's own hit (type 10, dropped). Such a point is the combat
+  target's position (the `CombatTarget` behaviour argument, read as
+  `Reactions.reds` does): `combat::AimOf` takes the shot as at it within
+  3 m (`TandemShots.AimOf`). [2.5-untested]
+- **Melee NPCs that stand and taunt.** On the game that runs them, the
+  sixth-street knife hooligan
+  (`Character.rcr_sixthstreet_hooligan_melee1_knife_wa`), Sasquatch and the
+  animals' boss hold the partner's puppet as their combat target (high
+  level Combat) and cycle their upper body between Normal (6) and Taunt
+  (10) about every 1.5 s; the hooligans never move (their distance to the
+  host's V the same to 1e-6 for 30 s, 4–5 m from the puppet). Sasquatch
+  and the animals' boss attack once on arrival (Attack, 2: a grab, which
+  puts the partner's V in workspot 0x511d8ea2cd40c016 on its own game), then
+  taunt: the same on 2026-11-29, before the puppet had a workspot
+  component. Oda (a katana, dashes) 3 m from the puppet attacks every
+  second or two and lands (type 12 `enters the pipeline`). The hooligans'
+  senses read the puppet at detection 0, `IsAgentVisible` false, while
+  facing it 4–5 m off (the partner's V had been downed and revived in the
+  scenario's guns phase); the bosses' read 100 and true. On 2026-11-29
+  10:25 the same hooligans reached the partner's V and downed it. No script
+  decides a melee NPC's approach or its taunt (behaviour trees); what a
+  script can read is the navigation's answer (its path from the NPC to the
+  body, `AINavigationSystem.CalculatePathForCharacter`; the navmesh under
+  the body, `FindPointInSphereForCharacter`; the body's last navmesh point,
+  `gamePuppet.GetLastValidNavmeshPoint`) and the NPC's movement policies
+  (`MovePoliciesComponent.IsPathfindingFailed`, `HasLineOfSightFailed`,
+  `IsConstrainedByRestrictedArea`, `IsPausedByDynamicCollision`,
+  `GetDistanceToDestination`, `:181090`). The owner's `npc hostile`
+  report now says them for each V (`npc hostile: reach player N, …`,
+  `TandemThreats.ReachLine`). To learn: whether the path to the puppet
+  fails (vanilla's melee NPCs taunt at a V they cannot reach) or the
+  approach waits on something else (the unseen puppet's tracked position,
+  a ticket). [native]

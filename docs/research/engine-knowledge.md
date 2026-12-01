@@ -184,6 +184,7 @@ found through this table, each number once.
 | 13.194 | A passer-by hidden from a script tick (`HideIrreversibly`, the scene's detach request): the crowd's walk writes through it freed; the stub system's entity links, a manager's update stopping when the player stays | `vehicles.md` |
 | 13.195 | The arm Projectile Launch System: its item, its rounds (parts), how a round is fired, and why a copy's action is the local player's | `combat.md` |
 | 13.196 | What puts a follower in combat: the player's combat or a combat command (`CommandCombatTarget`), never a threat alone; when it is asked again | `npcs.md` |
+| 13.197 | An NPC's shot at a point (no target: Placide, the Defender droid) and whom it is at; melee NPCs that stand and taunt at a puppet, what the logs show and the navigation probe | `combat.md` |
 
 ## Top traps (one line each)
 
