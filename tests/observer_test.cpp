@@ -91,6 +91,24 @@ TEST_CASE("observer: a loading screen is a pause, not a stall") {
   CHECK_FALSE(observer::HeldNotStalled(60 * s, true, 181 * s));
 }
 
+TEST_CASE("observer: a game that hangs as its session ends is a stall") {
+  constexpr std::uint64_t s = 1'000'000;
+  // No session ended yet (the net thread watches): nothing here.
+  CHECK_FALSE(observer::StalledAfterSession(0, 10 * s, false, 100 * s));
+  // Left at 100 s, the tick silent since 99 s: 5 s after the end, a stall.
+  CHECK_FALSE(observer::StalledAfterSession(100 * s, 99 * s, false, 104 * s));
+  CHECK(observer::StalledAfterSession(100 * s, 99 * s, false, 106 * s));
+  // The engine's frames run (a menu, a loading screen): held, no stall.
+  CHECK_FALSE(observer::StalledAfterSession(100 * s, 99 * s, true, 106 * s));
+  // Ticking on after the end: only a silence of 5 s counts.
+  CHECK_FALSE(observer::StalledAfterSession(100 * s, 130 * s, false, 133 * s));
+  CHECK(observer::StalledAfterSession(100 * s, 130 * s, false, 136 * s));
+  // A silence that starts more than a minute after the end (the game
+  // quitting later on): not this report's.
+  CHECK(observer::StalledAfterSession(100 * s, 160 * s, false, 170 * s));
+  CHECK_FALSE(observer::StalledAfterSession(100 * s, 161 * s, false, 170 * s));
+}
+
 TEST_CASE("observer: every trigger kind has a name, and the name gives it back") {
   for (std::size_t i = 0; i < observer::kTriggers; ++i) {
     const auto kind = static_cast<Trigger>(i);

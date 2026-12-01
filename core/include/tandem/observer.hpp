@@ -89,6 +89,16 @@ bool LoadingShown(std::uint64_t loadingSignUs, std::uint64_t lastTickUs, std::ui
 // `lastEngineFrameUs`, within the last second), or a loading screen is
 // shown and they stopped less than kLoadingStallUs ago.
 bool HeldNotStalled(std::uint64_t lastEngineFrameUs, bool loadingShown, std::uint64_t nowUs);
+// The stall report after a session (plugin/src/stall.cpp): its end takes the
+// net thread, and the watchdog with it, so a game that hangs as it leaves
+// said nothing (a partner frozen after "controller detached", twice in b30).
+// For a hang that starts within kAfterSessionWatchUs of the session's end
+// (`sessionGoneUs`): the script tick silent kAfterSessionSilentUs (counted
+// from the end at the latest) while the game is not held (HeldNotStalled).
+inline constexpr std::uint64_t kAfterSessionWatchUs = 60'000'000;
+inline constexpr std::uint64_t kAfterSessionSilentUs = 5'000'000;
+bool StalledAfterSession(std::uint64_t sessionGoneUs, std::uint64_t lastTickUs, bool held,
+                         std::uint64_t nowUs);
 
 // A log line (its text as written, without the time; `level` 'E', 'W', 'I'
 // or 'D') that is a trigger, or none. The observer's own lines never are.

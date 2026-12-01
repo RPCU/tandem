@@ -27,7 +27,8 @@ enum Step : std::uint8_t {
 
 // Net thread: alive, at `step`.
 void NetBeat(Step step);
-// Net thread: gone (its session stopped): nothing to watch.
+// Net thread: gone (its session stopped): for the minute after, the game
+// itself is watched (observer::StalledAfterSession).
 void NetGone();
 
 // At load and at unload (main.cpp).
