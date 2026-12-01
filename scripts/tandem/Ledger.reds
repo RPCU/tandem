@@ -92,10 +92,11 @@ public class TandemLedger {
   private let m_bodies: array<ref<TandemLedgerBody>>;
   // The placed NPCs we saw die as proxies: their corpse is here already.
   private let m_witnessed: array<EntityID>;
-  private let m_buried: Int32;
-  // The placed NPCs we keep out, and which of ours stands for each.
+  // The placed NPCs we keep out, which of ours stands for each, and the
+  // body of it we hid (one that streams in again is another, hidden again).
   private let m_keptIds: array<EntityID>;
   private let m_keptOwn: array<EntityID>;
+  private let m_keptBody: array<wref<ScriptedPuppet>>;
   private let m_laid: Int32;
 
   public func Start(game: GameInstance) -> Void {
@@ -127,9 +128,14 @@ public class TandemLedger {
     }
     // One death, one of ours: a community's entry may post several NPCs
     // under one name, and the others of it live on.
+    // The same body, hidden already, is not buried again (each share round
+    // buried it anew: ledger-guest 2026-12-01, one NPC kept out 40 times).
     let i = 0;
     while i < ArraySize(this.m_keptIds) {
       if this.m_keptIds[i] == id && this.m_keptOwn[i] != npc.GetEntityID() && IsDefined(GameInstance.FindEntityByID(this.m_game, this.m_keptOwn[i])) {
+        return false;
+      }
+      if this.m_keptIds[i] == id && this.m_keptOwn[i] == npc.GetEntityID() && this.m_keptBody[i] == npc {
         return false;
       }
       i += 1;
@@ -153,22 +159,25 @@ public class TandemLedger {
     return NotEquals(affiliation, gamedataNPCQuestAffiliation.General) && NotEquals(affiliation, gamedataNPCQuestAffiliation.Invalid) && NotEquals(affiliation, gamedataNPCQuestAffiliation.Count);
   }
 
-  public func NoteBuried(id: EntityID, own: EntityID, by: Uint32) -> Void {
+  public func NoteBuried(id: EntityID, body: ref<ScriptedPuppet>, by: Uint32) -> Void {
+    let own = body.GetEntityID();
     let i = 0;
     while i < ArraySize(this.m_keptIds) && this.m_keptIds[i] != id {
       i += 1;
     }
     if i < ArraySize(this.m_keptIds) {
       this.m_keptOwn[i] = own;
+      this.m_keptBody[i] = body;
     } else {
       if ArraySize(this.m_keptIds) >= 256 {
         ArrayErase(this.m_keptIds, 0);
         ArrayErase(this.m_keptOwn, 0);
+        ArrayErase(this.m_keptBody, 0);
       }
       ArrayPush(this.m_keptIds, id);
       ArrayPush(this.m_keptOwn, own);
+      ArrayPush(this.m_keptBody, body);
     }
-    this.m_buried += 1;
     TandemNative.Log(s"ledger: placed npc \(EntityID.ToDebugString(id)) died in player \(by)'s game: our copy is kept out of our world");
   }
 
@@ -378,6 +387,6 @@ public class TandemLedger {
       let here = player.GetWorldPosition();
       near = TandemRegions.DeathsNear(here.X, here.Y, here.Z, 200.0);
     }
-    return s"ledger: \(this.m_on ? "on" : "off"), bodies \(this.m_withBodies ? "on" : "off"), \(near) death(s) within 200 m, \(this.m_buried) of our copies kept out, \(ArraySize(this.m_bodies)) bodies shown (\(this.m_laid) laid so far), \(ArraySize(this.m_witnessed)) seen dying here";
+    return s"ledger: \(this.m_on ? "on" : "off"), bodies \(this.m_withBodies ? "on" : "off"), \(near) death(s) within 200 m, \(ArraySize(this.m_keptIds)) of our copies kept out, \(ArraySize(this.m_bodies)) bodies shown (\(this.m_laid) laid so far), \(ArraySize(this.m_witnessed)) seen dying here";
   }
 }
