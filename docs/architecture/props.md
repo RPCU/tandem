@@ -49,11 +49,11 @@ compile checks); nothing here has run in Cyberpunk yet. Engine facts:
 
 ## The rule
 
-| State                                      | Owner                                                                                                                                   | Others                                                                                                      |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| a moving placed prop                       | the game that runs the area round it (`AreaOwner`); while one game speaks for it, no other (first word first, until 2 s after its last) | their own instance held to its word: kinematic, put where its states say, drawn 200 ms in the past          |
-| where a moved prop came to rest            | the session's record (the host's), from its owner                                                                                       | their own instance put there, given back to its physics; one far from our V is put there when it streams in |
-| a touch on a prop another game runs        | the touched game asks (`PropPush`)                                                                                                      | the owner gives its real prop the same speed, unless it moves already (its puppet of that V pushed it)      |
+| State                               | Owner                                                                                                                                   | Others                                                                                                      |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| a moving placed prop                | the game that runs the area round it (`AreaOwner`); while one game speaks for it, no other (first word first, until 2 s after its last) | their own instance held to its word: kinematic, put where its states say, drawn 200 ms in the past          |
+| where a moved prop came to rest     | the session's record (the host's), from its owner                                                                                       | their own instance put there, given back to its physics; one far from our V is put there when it streams in |
+| a touch on a prop another game runs | the touched game asks (`PropPush`)                                                                                                      | the owner gives its real prop the same speed, unless it moves already (its puppet of that V pushed it)      |
 
 A game that does not run its area never simulates a competing copy: a
 touch on its own instance (by its own V, its car, or anything else on its
@@ -88,7 +88,7 @@ runs unchanged on them; only the name, the instances and the touch differ.
   (`props::NodeId`), which every game loads from the same sector and the
   instance copies verbatim; a body is that name (`entity` in the messages)
   and its instance's index (`part`, at most 256 a node). `task re:sectors
-  -- props` writes the same names offline (`ID/PART`). Two nodes posed
+-- props` writes the same names offline (`ID/PART`). Two nodes posed
   alike (a node in two sectors' levels at once) are one: the first
   streamed in (counted, `posed alike`).
 - **Instances**: every node's attach and detach are hooked
@@ -177,7 +177,7 @@ checked once a second (32 entries at most).
   `Budget`, packing; `NodeId` (a world node's name: its setup's pose
   hashed, research §13.212) and `NodeTouched` (a node body physics moves,
   near our V), `NodePart` (a broken instance told as a break):
-"World nodes" above.
+  "World nodes" above.
   `core/src/endpoint_props.cpp`: the session.
 - `plugin/src/objects_natives.cpp` (`TandemObjects.Prop*`): ours to the
   net thread by rounds, theirs into tracks and the record on the game
@@ -200,7 +200,7 @@ checked once a second (32 entries at most).
   `props find [M]` (the physics props round V); `test query prop HEX` (the body's place, how it
   stands, the entity's place). A prop past part 0 is named `HEX/PART`;
   a world node's body too (`props look`, `push`, `at` take it; `props
-  nodes [M]`: the node bodies round V, how each stands; a node's push is
+nodes [M]`: the node bodies round V, how each stands; a node's push is
   a touch's, followed once found moving).
 - Mock player: `--prop E:X,Y,Z[@S]` (its game moves the prop: 2 m east in
   1.5 s, then at rest; `E/P`: its part P), `--push-prop E:X,Y,Z[@S]`; a push it hears moves
@@ -232,7 +232,7 @@ player's word.
   rests (ours to say: the record); a mock guest joining afterwards hears
   that rest, within 0.25 m of our body.
 - **props-node-break**: the game hosts, a mock guest; `props break
-  ID/PART` breaks a destructible node's instance here as a hard hit would:
+ID/PART` breaks a destructible node's instance here as a hard hit would:
   told, the mock hears the break of that instance, and it is broken here
   (`test query prop`: `broken`).
 - **props-node-break-guest**: the mock host's break of that instance
@@ -240,8 +240,8 @@ player's word.
 - **props-dynamic-node**: as props-host on a physical destruction node's
   piece (a drum) or a dynamic mesh node (a coffee machine, V goes there).
 - `node_prop [KIND]` (`tools/scenario.sh`) takes the first `KIND ID/PART
-  X Y Z` (`nodeprop ID/PART X Y Z`, `nodebreak`, `dynprop`) of `tools/scenarios/placed.txt` our game has in its world (`test
-  query prop ID/PART`): a rolled camping bag and a postal box 14 m from
+X Y Z` (`nodeprop ID/PART X Y Z`, `nodebreak`, `dynprop`) of `tools/scenarios/placed.txt` our game has in its world (`test
+query prop ID/PART`): a rolled camping bag and a postal box 14 m from
   where the test reset leaves V, from `task re:sectors -- props` (2.50
   sectors). No search, no break.
 - **props-break-host** (an entity's body, as props-host was before

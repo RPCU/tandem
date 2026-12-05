@@ -75,6 +75,11 @@ TEST_CASE("puppets: its collider off while our V touches it, on again once apart
   CHECK_FALSE(puppets::ColliderOff(true, puppets::kContactOn + 0.01f, 0.0f));
   // A floor apart, or no V of ours: on.
   CHECK_FALSE(puppets::ColliderOff(false, 0.2f, 3.0f));
-  CHECK_FALSE(puppets::ColliderOff(true, 0.2f, -3.0f));
+  CHECK_FALSE(puppets::ColliderOff(false, 0.2f, puppets::kContactRise + 0.01f));
+  CHECK_FALSE(puppets::ColliderOff(true, 0.2f, -(puppets::kContactRiseOn + 0.01f)));
+  // Off, a step up or down more keeps it off (the edge of kContactRise does
+  // not flicker it: pair-same-spot, 2026-12-05).
+  CHECK(puppets::ColliderOff(true, 0.8f, puppets::kContactRise + 0.5f));
+  CHECK(puppets::ColliderOff(true, 0.8f, -puppets::kContactRiseOn));
   CHECK_FALSE(puppets::ColliderOff(true, -1.0f, 0.0f));
 }
