@@ -21,6 +21,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace tandem::sim {
@@ -53,6 +54,17 @@ struct NpcSpec {
   // kill of a guest's V at its last phase (ScriptedKill).
   bool boss{};
 };
+
+// A body's rest as a real ragdoll's bodies lie (CorpsePose): a Tyger Claw's
+// (Character.kab_tyger_claws_biker1_ranged1_saratoga_ma) 22 bodies, thrown
+// and settled on instance a, 2026-11-28 (cm from the entity, quaternions ×
+// 32767). A game lays a copy's ragdoll only from its own rig's body count.
+std::vector<proto::RagdollBody> GangerRest();
+// The rest said for a body of this record: the measured one when its rig's
+// body count is known, none otherwise (its copies keep their own fall; a
+// rest of another count is the game's `corpse pose` fallback, soak-guest
+// 2026-12-02: 6 made-up bodies on every copy).
+std::vector<proto::RagdollBody> RestOf(std::string_view record);
 
 struct SimNpc {
   proto::NpcId id{};
