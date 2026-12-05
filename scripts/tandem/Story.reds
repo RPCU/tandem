@@ -591,7 +591,7 @@ public class TandemStorySystem extends ScriptableSystem {
             this.m_scenes.HostEnd();
             this.m_spectate.HostEnd();
             if IsDefined(this.m_world) {
-              this.m_world.Leave(false);
+              this.m_world.Leave(false, this.Now());
             }
             if IsDefined(this.m_openWorld) {
               this.m_openWorld.Leave(false, this.Now());
@@ -1229,7 +1229,7 @@ public class TandemStorySystem extends ScriptableSystem {
     this.m_spectate.Leave();
     // What we loaded of the host's world (its quest interiors), off again.
     if IsDefined(this.m_world) {
-      this.m_world.Leave(true);
+      this.m_world.Leave(true, this.Now());
     }
     this.ReleaseHolds();
     this.TakeOffEffects();

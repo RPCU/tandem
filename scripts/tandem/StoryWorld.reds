@@ -362,8 +362,9 @@ public class TandemStoryWorld {
   }
 
   // The session is over (a guest: before its journal goes back): what we
-  // loaded of the host's world, off again; everything forgotten.
-  public func Leave(isGuest: Bool) -> Void {
+  // loaded of the host's world, off again; everything forgotten. `now` is
+  // Story.reds' clock (sim time), the one StrandTick is given.
+  public func Leave(isGuest: Bool, now: Float) -> Void {
     if isGuest {
       let off = TandemStory.PrefabsLift();
       if off > 0 {
@@ -373,7 +374,7 @@ public class TandemStoryWorld {
       // (host_world off, or no join's save) it may stand where our own
       // story has nothing: checked a second on, the prefabs gone.
       if !TandemWorldOverlay.TripHome() {
-        this.m_strandAt = EngineTime.ToFloat(GameInstance.GetEngineTime(this.m_game)) + 1.0;
+        this.m_strandAt = now + 1.0;
         this.m_strandLifted = off > 0;
       }
     }
