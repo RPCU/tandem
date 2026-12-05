@@ -1,16 +1,16 @@
-# As a host: the prop V looks at, pushed by our V, moves and comes to rest in the mock guest's view where it lies here
+# As a host: a physics prop near V, pushed by our V, moves and comes to rest in the mock guest's view where it lies here
 # shellcheck shell=bash disable=SC2317,SC2154
 # regression: passed in game 2026-11-29 (sweep)
-# Where: PROPS_AT (a fixture or "X Y Z [YAW]": V looking at a placed prop
-# with a physics body, a bin, a crate, a chair; unset: found in game,
+# Where: PROPS_AT (a fixture or "X Y Z": within 40 m of a placed prop
+# physics moves, a bin, a crate, a chair; unset: found in game,
 # find_prop).
 # Verdict: the rest the mock guest heard is where our body lies (within
 # 0.25 m, test query prop), nothing holds it here, and the engine told our
 # game of the prop's touches (PhysicalCollisionEvent: props.md, Open).
 # To look at: the prop tumbling as alone.
 ensure host
-# A physics prop: a known one (PROP_KNOWN), else PROPS_AT, the spot found last, else each
-# fixture, eight headings at each (find_prop).
+# A physics prop round V (props find): PROPS_AT, the spot found last, each
+# fixture, then the activity pins (find_prop).
 find_prop
 prop=$(since | grep -oE 'props: looks at [0-9a-f]+' | tail -1 | awk '{ print $4 }')
 note "prop $prop"
