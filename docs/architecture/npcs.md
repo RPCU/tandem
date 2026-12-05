@@ -236,7 +236,10 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   owner's word too (`combat.md`, `stealth.md`). `PairCheck` (`sim.md`)
   holds each NPC's outcome on the game that shows it to its owner's, and
   the referee refuses a knock-out after a death (`authority.outcome-back`)
-  or twice. Scenario `outcomes-knockout-kill`; not yet run in game.
+  or twice. Scenarios `outcomes-knockout-kill`, `outcomes-defeat-said`
+  (the owner's defeat said), `outcomes-defeat-limp`,
+  `outcomes-kill-knockout`, `outcomes-down-here` (a proxy converging; the
+  body each game shows: `test query npc N outcome`); not yet run in game.
 - **What a proxy cannot do, its owner does** (`WeakSpotHit`, `HackTraced`,
   protocol 11; combat path, to the NPC's owner as `NpcStrike`, one-shots): a
   proxy's brain, senses and squad are off, so what the game runs on them

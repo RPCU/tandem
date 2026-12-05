@@ -483,6 +483,13 @@ struct Options {
   // at 1 %, and "said" tells the others so (NpcHealth kNpcProtected),
   // "silent" does not ("": mortal).
   std::string regionImmortal;
+  // region: our first NPC lies defeated, alive (NpcHealth kNpcDefeated), this
+  // long in, and gets up this long in (-1: never); a lethal blow on one of
+  // our NPCs knocks it out (NpcGone 3), as on one that can be defeated, and
+  // one on its body kills it (npcs.md, "Outcomes").
+  int regionDefeatAtSeconds{-1};
+  int regionUpAtSeconds{-1};
+  bool regionKnockout{};
   bool regionDriver{};
   bool regionChase{};
   bool check{}; // parse the options, then exit
@@ -701,6 +708,11 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     entity ids HEX, HEX+1... (NpcPlaced): twins by identity, and\n"
          "                     their deaths go into the session's ledger (NpcDeath)\n"
          "  --region-kill-at S region: our first NPC dies S seconds in, by our own V\n"
+         "  --region-defeat-at S region: our first NPC lies defeated, alive, S seconds in\n"
+         "                     (NpcHealth kNpcDefeated)\n"
+         "  --region-up-at S   region: and gets up S seconds in\n"
+         "  --region-knockout  region: a lethal blow on one of our NPCs knocks it out\n"
+         "                     (NpcGone 3); one on its body kills it\n"
          "  --region-immortal said|silent region: our NPCs cannot die (health floors at 1 %);\n"
          "                     said: NpcHealth says so (kNpcProtected); silent: it does not,\n"
          "                     and a hit at the floor sends nothing\n"
@@ -1603,6 +1615,10 @@ Options Parse(int argc, char **argv) {
       options.regionChase = true;
       continue;
     }
+    if (flag == "--region-knockout") {
+      options.regionKnockout = true;
+      continue;
+    }
     if (flag == "--play-loop") {
       options.playLoop = true;
       continue;
@@ -1951,6 +1967,10 @@ Options Parse(int argc, char **argv) {
         Usage(std::format("--region-placed: {} is not an entity id in hex", entity));
     } else if (flag == "--region-kill-at")
       options.regionKillAtSeconds = Number<int>(value);
+    else if (flag == "--region-defeat-at")
+      options.regionDefeatAtSeconds = Number<int>(value);
+    else if (flag == "--region-up-at")
+      options.regionUpAtSeconds = Number<int>(value);
     else if (flag == "--region-immortal") {
       if (value != "said" && value != "silent")
         Usage(std::format("--region-immortal: said or silent, not {}", value));
@@ -3522,6 +3542,27 @@ public:
             endpoint.You());
       }
     }
+    // --region-defeat-at, --region-up-at: our first NPC lies defeated, alive,
+    // then gets up (NpcHealth kNpcDefeated, said with its health).
+    for (const bool up : {false, true}) {
+      bool &said = up ? m_upSaid : m_defeatSaid;
+      const int at = up ? m_options.regionUpAtSeconds : m_options.regionDefeatAtSeconds;
+      if (said || at < 0 || (up && !m_defeatSaid) ||
+          nowUs - m_startUs < static_cast<std::uint64_t>(at) * 1'000'000)
+        continue;
+      said = true;
+      const auto first = tandem::regions::MakeNpcId(endpoint.You(), 1);
+      const auto it = m_npcs.find(first);
+      if (it == m_npcs.end() || it->second.down)
+        continue;
+      it->second.health = up ? 0.3f : 0.001f;
+      endpoint.SendNpcHealth(
+          {.npc = first,
+           .health = it->second.health,
+           .flags = static_cast<std::uint8_t>(ProtectedFlag() | (up ? 0 : proto::kNpcDefeated))});
+      Log("region: our npc {} {} ({})", first, up ? "got up" : "lies defeated",
+          up ? "--region-up-at" : "--region-defeat-at");
+    }
     // Our street: cars round us, the first one driven by our first NPC; a
     // game announces vehicles only where it runs the area round its V.
     if (!m_carsAnnounced && m_options.regionCars > 0 && endpoint.OwnsArea()) {
@@ -3697,15 +3738,18 @@ public:
     proto::NpcId hit = 0;
     proto::PlayerId by = 0;
     float damage = 0.f;
+    bool lethal = false;
     if (const auto *plain = std::get_if<events::NpcHitBy>(&event)) {
       hit = plain->hit.npc;
       by = plain->hit.player;
       damage = plain->hit.damage;
+      lethal = plain->hit.flags & proto::kHitLethal;
     } else if (const auto *combat = std::get_if<events::Combat>(&event)) {
       if (const auto *strike = std::get_if<proto::NpcStrike>(&combat->message)) {
         hit = strike->npc;
         by = strike->player;
         damage = strike->damage;
+        lethal = strike->flags & proto::kStrikeInstantKill;
       }
     }
     const auto it = m_npcs.find(hit);
@@ -3721,10 +3765,19 @@ public:
         endpoint.SendNpcHealth({.npc = hit, .health = it->second.health, .flags = ProtectedFlag()});
       return true;
     }
-    it->second.health = std::max(0.f, it->second.health - damage / 100.f);
+    it->second.health = lethal && m_options.regionKnockout
+                            ? 0.f
+                            : std::max(0.f, it->second.health - damage / 100.f);
     Log("region: player {} hit our npc {}: {:.0f} damage, health {:.2f}", by, hit, damage,
         it->second.health);
-    if (it->second.health <= 0.f) {
+    // --region-knockout: the blow that takes its last knocks it out, its body
+    // stays where it fell; one on that body kills it.
+    if (m_options.regionKnockout && it->second.health <= 0.f && !it->second.down) {
+      it->second.down = true;
+      it->second.slot = -1;
+      endpoint.SendNpcGone({.npc = hit, .reason = proto::kGoneKnockedOut, .killer = by});
+      Log("region: our npc {} knocked out (by player {})", hit, by);
+    } else if (it->second.health <= 0.f) {
       endpoint.SendNpcGone({.npc = hit, .reason = proto::kGoneDead, .killer = by});
       Log("region: our npc {} died (killer: player {})", hit, by);
       m_npcs.erase(it);
@@ -3745,6 +3798,7 @@ private:
     Vec3 position;
     float health{1.f};
     int slot{-1}; // where it stands around us (-1: taken over, it stays put)
+    bool down{};  // knocked out (--region-knockout)
   };
   struct Car {
     Vec3 position;
@@ -3774,6 +3828,7 @@ private:
   std::map<tandem::proto::NpcId, Npc> m_npcs;
   bool m_announced{};
   bool m_killed{};
+  bool m_defeatSaid{}, m_upSaid{};
   std::uint64_t m_startUs{};
   std::uint64_t m_lastStatesUs{};
 };
@@ -5039,6 +5094,8 @@ int main(int argc, char **argv) {
     return 1;
   }
   std::set<tandem::proto::NpcId> liveNpcs;
+  // The NPCs their owners say lie defeated, alive (NpcHealth kNpcDefeated).
+  std::set<tandem::proto::NpcId> defeatedNpcs;
   // --strike knockout-kill: the bodies its owner knocked out, hit on until
   // they die (npcs.md, "Outcomes": the death that follows a knock-out).
   std::set<tandem::proto::NpcId> downNpcs;
@@ -6065,6 +6122,16 @@ int main(int argc, char **argv) {
                   e.hit.attackType, e.hit.flags, e.hit.attack);
             } else if constexpr (std::is_same_v<E, tandem::events::HostNpcHealth>) {
               unanswered[e.health.npc] = 0;
+              // Its owner's NPC lies defeated, alive, or got up (kNpcDefeated).
+              if (const bool defeated = e.health.flags & tandem::proto::kNpcDefeated;
+                  defeated != defeatedNpcs.contains(e.health.npc)) {
+                if (defeated)
+                  defeatedNpcs.insert(e.health.npc);
+                else
+                  defeatedNpcs.erase(e.health.npc);
+                Log("npc {} {}, its owner says", e.health.npc,
+                    defeated ? "lies defeated" : "is up again");
+              }
               if (options.hitNpcsSeconds)
                 Log("npc {} health {:.0f}%", e.health.npc, e.health.health * 100.f);
               if (!options.recordFile.empty())

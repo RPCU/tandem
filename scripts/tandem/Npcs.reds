@@ -2627,6 +2627,71 @@ public class TandemNpcs {
     return best;
   }
 
+  // (test, WorldCommands.reds "npc down here") the nearest proxy put down
+  // here alone, as an effect of ours would: Unconscious with no instigator
+  // (never sent to its owner: TandemCombat.ForwardEffect) and its ragdoll.
+  // CheckDownHere gives it a new body standing 5 s on (npcs.md, "Outcomes").
+  public func DownHereTest(at: Vector4) -> Void {
+    let body = this.NearestProxy(at);
+    if !IsDefined(body) {
+      TandemNative.Log("npc down here: no proxy");
+      return;
+    }
+    StatusEffectHelper.ApplyStatusEffect(body, t"BaseStatusEffect.Unconscious");
+    body.QueueEvent(CreateForceRagdollEvent(n"tandem_test"));
+    TandemNative.Log(s"npc down here: proxy \(this.NpcOf(body.GetEntityID()))");
+  }
+
+  // (test, WorldCommands.reds "npc defeat [off]") the nearest NPC we run
+  // lies defeated, alive, as a fist fight leaves one (DefeatedWithRecover),
+  // or the nearest one lying so gets up: SayHealth says it to the others
+  // (NpcHealth kNpcDefeated; npcs.md, "Outcomes").
+  public func DefeatTest(at: Vector4, off: Bool) -> Void {
+    let best: ref<NPCPuppet>;
+    let bestNpc = 0u;
+    let bestDistance = 1000000.0;
+    for known in this.m_known {
+      let body = GameInstance.FindEntityByID(this.m_game, known.id) as NPCPuppet;
+      if !known.dead && IsDefined(body) && !body.IsDead() && Equals(ScriptedPuppet.IsDefeated(body), off) {
+        let distance = Vector4.Distance(body.GetWorldPosition(), at);
+        if distance < bestDistance {
+          best = body;
+          bestNpc = known.npc;
+          bestDistance = distance;
+        }
+      }
+    }
+    if !IsDefined(best) {
+      TandemNative.Log(s"npc defeat: no NPC of ours \(off ? "lying defeated" : "standing")");
+      return;
+    }
+    if off {
+      StatusEffectHelper.RemoveStatusEffect(best, t"BaseStatusEffect.DefeatedWithRecover");
+    } else {
+      StatusEffectHelper.ApplyStatusEffect(best, t"BaseStatusEffect.DefeatedWithRecover");
+    }
+    TandemNative.Log(s"npc defeat: npc \(bestNpc) \(off ? "gets up" : "lies defeated")");
+  }
+
+  // (test, TestQuery.reds "npc N outcome") its body here as npcs::Outcome
+  // reads it (OutcomeHere): up, down (unconscious, defeated or laid limp) or
+  // dead; none without a body.
+  public func OutcomeOf(npc: Uint32) -> String {
+    let proxy = this.FindProxy(npc);
+    let known = this.FindNpc(npc);
+    let body: ref<ScriptedPuppet>;
+    if IsDefined(proxy) {
+      body = this.ProxyBody(proxy.id) as ScriptedPuppet;
+    } else if IsDefined(known) {
+      body = GameInstance.FindEntityByID(this.m_game, known.id) as ScriptedPuppet;
+    }
+    if !IsDefined(body) {
+      return "none";
+    }
+    let here = IsDefined(proxy) ? this.OutcomeHere(proxy, body) : body.IsDead() ? 2 : ScriptedPuppet.IsUnconscious(body) || ScriptedPuppet.IsDefeated(body) ? 1 : 0;
+    return here == 2 ? "dead" : here == 1 ? "down" : "up";
+  }
+
   // A shared NPC's session id by its entity, dead or alive (one we run, or
   // a proxy), 0: none; and back (Takedowns.reds).
   public func NpcOf(id: EntityID) -> Uint32 {

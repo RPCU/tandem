@@ -29,6 +29,6 @@ expect 'regions: linked with player 1' 30
 expect 'puppet [0-9]+: controller handed to the engine' 30
 cmd npc punch
 expect 'npcs: proxy [0-9]+ died by our hit \(ahead of the host\)' 10
-expect 'npcs: proxy [0-9]+ lives on the host \(no word of its death in 1.5 s\): our kill was not one, brought back' 6
+expect 'npcs: proxy [0-9]+ lives on the host \(no word of its death in 1.5 s\): our kill was not one: a new body, standing' 6
 shot npcs-protected-back
 reject 'watchdog: game thread silent'
