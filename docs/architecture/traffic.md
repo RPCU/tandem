@@ -312,7 +312,7 @@ world with it`). A guest's driver who walked to its own crowd car held
   §13.217): shown by nobody and found by no search, so not shared, their
   copy's seats empty as the owner's car looks. `street list` counts the
   riders in the world (`seats N`), the detached apart (`detached N`):
-  proof-seated compares the first. **Near a partner** (§13.218): the
+  proof-seated compares the first. **Near a partner** (§13.221): the
   engine spawns riders with the car's full appearance (our camera's, about
   17 m) and keeps population bodies in our world near our V or within one
   of the population system's forced places. Twice a second

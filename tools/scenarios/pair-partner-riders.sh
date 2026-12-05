@@ -2,7 +2,7 @@
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
 # A crowd car's riders exist only near its game's camera and V (engine
-# traffic-police.md §13.217, §13.218): a car of ours near the partner had
+# traffic-police.md §13.217, §13.221): a car of ours near the partner had
 # nobody at its wheel on either game. The host now appends the partner's
 # place to the population system's forced places and asks its cars within
 # 20 m of the partner for their riders (traffic.md, "Occupants"). Compared:
