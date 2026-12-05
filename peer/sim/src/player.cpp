@@ -568,7 +568,7 @@ void SimV::Begin(Goal goal, std::uint64_t nowUs, const Scene &scene, Outbox &out
     m_self.visibility = 0.1f;
     out.push_back({p::Stealth{.flags = p::kStealthCamo,
                               .visibility = 0.1f,
-                              .camo = TweakDBID("BaseStatusEffect.OpticalCamoPlayerBuff")}});
+                              .camo = TweakDBID("BaseStatusEffect.OpticalCamoCoolPerkShort")}});
     break;
   case Goal::DropItem:
     lasts(2.f, 3.f);

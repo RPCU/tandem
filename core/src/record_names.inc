@@ -332,7 +332,6 @@
 {0x25ce229f32ull, "MinigameAction.ICEBrokenMinigameMinor"},
 {0x25da9d3677ull, "BaseStatusEffect.JohnnySicknessMedium"},
 {0x25dd05bf30ull, "BaseStatusEffect.MemoryWipeExitCombat"},
-{0x2611d8c2dbull, "BaseStatusEffect.OpticalCamoPlayerBuff"},
 {0x261ae507cfull, "BaseStatusEffect.DriverCombatSwayPause"},
 {0x263c7dae58ull, "BaseStatusEffect.SandevistanPlayerBuff"},
 {0x26546768caull, "player.stealth.crouchVisibilityZOffset"},
