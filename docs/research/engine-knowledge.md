@@ -203,6 +203,7 @@ found through this table, each number once.
 | 13.213 | A world node prop's break (its controller's health bytes, its hit listener at +0x100, the engine's own break of one instance); the dynamic mesh (+0x108) and physical destruction (+0x1E8, pieces as actors) nodes' bodies | `devices.md` |
 | 13.214 | A proxy's stopped shots came after our V was down (the probe's ray at a downed V's head slot under the floor); the blocks reached the blade; pair-blade-deflect failed on its V going down under `god immortal` | `combat.md` |
 | 13.215 | A world node instance's wake (its woke bit, a hit with no impulse); a body's changes queued, a later one of a kind overwriting the first; the fracture notice at a wake; the bag and postal box by the test field | `devices.md` |
+| 13.216 | How a vendor's default dialogue waits for V: its talk choice's reach (Misty: 2.8 m, 82°, the scene's interaction shape); where Misty and Viktor stand (sectors); the targeting system did not list Misty, never shared by the host | `story.md` |
 
 ## Top traps (one line each)
 
