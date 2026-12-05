@@ -287,9 +287,11 @@ void HostWorld::Spawn(std::uint64_t nowUs, const p::Vec3 &anchor, Outbox &out, b
     }
   }
   if (npc.spec.boss) {
-    // Its component's attach-time effects: masked, phase 1; two weak spots.
+    // Its component's attach-time effects: masked, phase 1; its one weak
+    // spot, the mask (a real Oda has one: two said here were the proxy's
+    // 'boss state' fallback, soak-host and soak-guest 2026-12-05).
     npc.bossEffects = {kMasked, kPhases[0]};
-    npc.spots = {100, 100};
+    npc.spots = {100};
     npc.phase = 1;
     SayBoss(npc, nowUs, out);
     Hit("npc.boss");
