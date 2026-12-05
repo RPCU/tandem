@@ -1504,7 +1504,16 @@ boss_fight() {
   query after boss health
   note "its health before the partner's hits: $health%, after: $after%"
   # A weak spot broken on the host breaks on the partner's proxy too.
-  if [ "${spots:-0}" -gt 0 ]; then
+  local hspots=''
+  [ "${spots:-0}" -gt 0 ] && query hspots boss spots
+  if [[ $hspots =~ ^0(,|$) ]]; then
+    # Already broken before the partner came: Smasher's phase 2 (below 50 %)
+    # breaks every weak spot, so `boss spot 0` changes nothing and no new
+    # "lowered" line comes (boss-late-join, b32). The late proxy wears it.
+    note "its weak spots were broken before the partner came ($hspots)"
+    pquery pspots boss spots
+    expect_value "$pspots" '~' '^0(,|$)'
+  elif [ "${spots:-0}" -gt 0 ]; then
     pmark
     cmd boss spot 0
     expect 'bosses: our boss [0-9]+ now [0-9]+ effect\(s\) .*, weak spots 0' 10
