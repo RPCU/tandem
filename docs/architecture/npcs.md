@@ -166,7 +166,12 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   controller. The move component holds one controller: whenever the
   engine's idle one has the body again (the idle hook asks, as for a
   player's puppet), ours goes back on (`npcs::ControllerBack`, every
-  0.5 s at most; research §13.211).
+  0.5 s at most; research §13.211). And while ours has a standing,
+  unmounted proxy outside a workspot that nothing holds, seats or carries,
+  the plugin's `AttachController` hook refuses the game's controllers of
+  no priority for it (`npcs::KeepsController`, `TandemNpcs.HoldBody`): its behaviour's
+  combat moves had walked a knife fighter's copy 7 m off, so a guest's
+  block met a swing from elsewhere (§13.219).
   Verified 2026-11-18 with the game as a guest of a replayed recording: 10
   proxies, 0.00–0.03 m from their tracks, walking when the host's NPC
   walks. A guest's own NPCs are never the world's: in a session its

@@ -11,7 +11,8 @@
 #include <cstdint>
 
 namespace tandem::plugin::engine {
-// At plugin load: the idle-controller hook that spots our puppets.
+// At plugin load: the idle-controller hook that spots our puppets, and the
+// AttachController hook that keeps an NPC proxy's body ours.
 bool InstallHooks(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle);
 void RemoveHooks(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle);
 // At the first frame (access.hpp): the layouts the hook and the controller

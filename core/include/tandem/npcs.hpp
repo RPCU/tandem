@@ -325,6 +325,14 @@ bool PutBack(bool seen, float off, float strayAt, float now);
 inline constexpr float kControllerBackEvery = 0.5f;
 bool ControllerBack(bool wants, bool movable, bool mounted, bool inWorkspot, float backAt,
                     float now);
+// Our controller keeps the slot against the game's own controllers (the
+// plugin's AttachController hook refuses theirs): the proxy's behaviour
+// tree runs with its brain off, and its combat moves walked a knife
+// fighter's copy 6.5 to 7 m off its owner's NPC, so the guest's block met
+// a swing from nowhere (research §13.219). Only while it is ours to move
+// (Movable), not mounted and not in a workspot; a hold, a seat or a ride
+// (the plugin's placement) lets theirs in at once.
+bool KeepsController(bool movable, bool mounted, bool inWorkspot);
 // A proxy seated here stays in its seat of the body its vehicle has here now
 // (looked at every kSeatCheck). Out of it (`inSeat` false: the mount undone
 // or never taken, or that body replaced) for kSeatLost: seated again, as a

@@ -296,6 +296,10 @@ bool ControllerBack(bool wants, bool movable, bool mounted, bool inWorkspot, flo
   return backAt <= 0.0f || now < backAt || now - backAt >= kControllerBackEvery;
 }
 
+bool KeepsController(bool movable, bool mounted, bool inWorkspot) {
+  return movable && !mounted && !inWorkspot;
+}
+
 Since SeatLost(bool alive, bool inSeat, std::int32_t tries, float since, float now) {
   if (!alive || inSeat || tries >= kSeatTries)
     return {};

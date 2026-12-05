@@ -458,6 +458,15 @@ TEST_CASE("npcs: a proxy the engine's idle controller has again gets ours back")
   CHECK(npcs::ControllerBack(true, true, false, false, 10.0f, 9.0f));
 }
 
+TEST_CASE("npcs: our controller keeps a standing proxy's body against its own behaviour") {
+  CHECK(npcs::KeepsController(true, false, false));
+  // Not ours to move (not ready, dead, down, seated), mounted, in a workspot:
+  // what places it then may take the slot.
+  CHECK_FALSE(npcs::KeepsController(false, false, false));
+  CHECK_FALSE(npcs::KeepsController(true, true, false));
+  CHECK_FALSE(npcs::KeepsController(true, false, true));
+}
+
 TEST_CASE("npcs: a proxy out of its seat for 1 s is seated again, 5 times in a row at most") {
   // In its seat, dead or knocked out: no timer.
   CHECK(npcs::SeatLost(true, true, 0, 10.0f, 12.0f).since == 0.0f);

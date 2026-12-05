@@ -416,3 +416,51 @@ Source: `tandem-2026-12-05-19-05-01.log` (instance c), the exe at
   ready, standing, unseated proxy outside a workspot whose idle controller
   runs again (the idle hook's request, as for a player's puppet:
   `npcs::ControllerBack`, every 0.5 s at most). [2.5-untested]
+
+### 13.219 A guest's block met a knife from a proxy its own behaviour had walked off; vanilla's defence reads the attacker's facing (2026-12-05, the pair-blade-deflect logs of ebf4ce61 on instance a and the 2.50 scripts and exe read, not run)
+
+Source: `.cache/scenarios/pair-blade-deflect-234255-on-a` (`partner.log`,
+`game.log`, `pilot-partner-tap.log`), `final.reds (2.50)`, the exe at
+`AttachController` (`0x14022ED40`, `0x14022EDC4`).
+
+- **The guest's defence is vanilla's, and reads the attacker.** A
+  forwarded hit queued on our V runs `PreProcess` → `ModifyHitData` →
+  `DamageManager.ModifyHitData` → `ProcessDefensiveState` (`:178173`). A
+  melee hit is parried (`IsDeflecting`, any type but quick melee) or
+  blocked (`IsBlocking` with an `Attack_Melee_Record` that cannot skip a
+  block) only when `IsValidDirectionToDefendMeleeAttack` (`:178131`),
+  given the instigator's forward and the target's, holds: more than 135 degrees
+  between them (`player.melee.meleeMaxDefendAngle`, 45). Otherwise it
+  falls to the ranged branch and is a hit. The instigator is the NPC's
+  proxy. A tap of block is the deflect state (`MeleeDeflectEvents`,
+  `IsDeflecting` for `duration` 0.4 s), a held one the block state
+  (`MeleeBlockEvents`, `IsBlocking`). [2.5-static]
+- **The proxy was elsewhere.** Knife hooligan npc 291 hit the puppet 24
+  times on the host; each hit landed on the guest's V (82.43 physical,
+  `NPCAttacks.StrongAttack`, type 12), none blocked or parried, while the
+  pilot tapped block every 0.7 s for 12.7 s. Its proxy (puppet 65827)
+  lost our controller 0.5 s after the first blow (`controller detached`,
+  23:43:40.675), was `7.08 m from its owner's NPC: put back` (51.244) and
+  `6.54 m` (56.243), each time detached again 30 to 70 ms later; the
+  others' proxies the same (290 12.57 m, 292 up to 8.40 m). The proxies
+  ran their own combat meanwhile: their own hits on our V (type 9) and on
+  the host's puppet (type 12, dropped). So the swing the guest blocked
+  against came from a body metres off, facing its own target, and the
+  direction test refused every one. [2.5-verified] the displacement; the
+  refused direction [inferred]
+- **Fix** (§13.211 only brought ours back once the idle controller ran):
+  the plugin hooks `AttachController` and, while our controller holds a
+  standing, unmounted proxy outside a workspot (`npcs::KeepsController`,
+  `TandemNpcs.HoldBody`) that nothing holds, seats or carries (the
+  plugin's placement), refuses a controller of the game's of no priority
+  (its `+0xC` dword 0, which ours, at 0, could never refuse by the
+  engine's rule) before the engine runs: the engine's own refusal of a
+  lower priority (`0x14022EDC4` stores nothing; the caller keeps its
+  controller). One with a priority still takes the slot, and a hold
+  (`HoldPuppet`: a workspot, a seat, a grapple) comes before what places
+  the body. Each of the first 20 is logged with the game's controller
+  type and priority (debug); so is each melee hit as it lands on the
+  guest's V (`npcs: npc N's melee hit lands on our V`, with its block,
+  parry and facing). That the behaviour's moves carry no
+  priority is [inferred]: put back, ours took the slot from them
+  (51.244). [2.5-untested]
