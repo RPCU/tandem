@@ -33,8 +33,25 @@ arm_run() {
   note "$record: $(since | grep -cE "combat: a proxy's own hit's status effects dropped: on our V") proxy swing(s) at our V without their status effects"
   reject 'status: our V shows [1-9].*BaseStatusEffect\.QuickMeleeStun'
 }
+# A fresh host before each arm after the first: an arm's round puts the
+# recording's three NPCs down (the gorilla arms' blows land since their
+# proxies keep their place, research §13.211), and the monowire found only
+# a knocked-out copy (2026-12-05 20:42). The session ends, the guest joins
+# again, the proxies come back standing.
+fresh_host() {
+  mark
+  pkill -x tandem-peer
+  expect 'session ended' 60
+  mark
+  host_world recordings/npcs.rec --mode idle --body female
+  expect 'joining again' 15
+  expect 'in the session as player' 30
+  expect 'puppet 6[0-9]{4}: clips walk' 60
+}
 arm_run Items.MantisBlades Cyb_MantisBlades
+fresh_host
 arm_run Items.StrongArms Cyb_StrongArms
+fresh_host
 arm_run Items.NanoWires Cyb_NanoWires
 cmd test arms holster
 reject 'watchdog: game thread silent'

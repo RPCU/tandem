@@ -398,7 +398,7 @@ public class TandemPilot {
 
   // target nearest [RANGE] | hostile [RANGE] | proxy | view | none: the
   // nearest living NPC (or hostile one) within RANGE m (30), the nearest
-  // shared NPC of the session, what V looks at, or nothing.
+  // shared NPC of the session standing (not dead, not knocked out), what V looks at, or nothing.
   private func Target(player: ref<PlayerPuppet>, kind: String, rangeText: String) -> String {
     this.m_target = null;
     if Equals(kind, "none") {
@@ -408,7 +408,7 @@ public class TandemPilot {
       this.m_target = GameInstance.GetTargetingSystem(this.m_game).GetLookAtObject(player, false, false);
     } else if Equals(kind, "proxy") {
       if IsDefined(this.m_system) && IsDefined(this.m_system.Npcs()) {
-        this.m_target = this.m_system.Npcs().NearestProxy(player.GetWorldPosition());
+        this.m_target = this.m_system.Npcs().NearestStandingProxy(player.GetWorldPosition());
       }
     } else if Equals(kind, "nearest") || Equals(kind, "hostile") {
       let range = StringToFloat(rangeText, 30.0);

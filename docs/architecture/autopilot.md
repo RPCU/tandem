@@ -99,7 +99,8 @@ X Y Z [S] | stop`, `equip weapon|slot1..slot4|fists|holster`,
 `hurt PERCENT|all`, `hack [RECORD]`, `takedown grab|kill|nonlethal`,
 `summon`, `mount [SLOT]`, `exit`, `autodrive on|off|roam`,
 `device [ACTION]`, `lift FLOOR`, `call answer|reject`, `loot`,
-`vendor list|buy`. `pilot probe` logs what could replace the pad one day
+`vendor list|buy` (`target proxy`: the nearest proxy standing, not
+dead nor knocked out). `pilot probe` logs what could replace the pad one day
 (the game's own functional-test input system) without calling it.
 
 ## The pilot (`tools/pilot`, Go, standard library only)

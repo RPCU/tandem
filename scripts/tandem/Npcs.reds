@@ -2888,12 +2888,21 @@ public class TandemNpcs {
   // (test) The nearest live proxy to a point that V may hit (the game
   // ignores hits on friendly NPCs: FriendlyFireIgnored).
   public func NearestProxy(at: Vector4) -> ref<ScriptedPuppet> {
+    return this.NearestOf(at, false);
+  }
+
+  // (pilot) The nearest proxy standing: not dead, not knocked out.
+  public func NearestStandingProxy(at: Vector4) -> ref<ScriptedPuppet> {
+    return this.NearestOf(at, true);
+  }
+
+  private func NearestOf(at: Vector4, standing: Bool) -> ref<ScriptedPuppet> {
     let best: ref<ScriptedPuppet>;
     let bestDistance = 1000000.0;
     let player = GetPlayer(this.m_game);
     for proxy in this.m_proxies {
       let npc = this.ProxyBody(proxy.id) as ScriptedPuppet;
-      if !proxy.dead && IsDefined(npc) && NotEquals(GameObject.GetAttitudeBetween(npc, player), EAIAttitude.AIA_Friendly) {
+      if !proxy.dead && !(standing && proxy.down) && IsDefined(npc) && NotEquals(GameObject.GetAttitudeBetween(npc, player), EAIAttitude.AIA_Friendly) {
         let distance = Vector4.Distance(npc.GetWorldPosition(), at);
         if distance < bestDistance {
           bestDistance = distance;
