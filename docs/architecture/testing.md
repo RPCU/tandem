@@ -766,7 +766,8 @@ REC]` (either) throws a grenade 10 m ahead every N s and explodes it 2 s
   another player is there (it lies still until someone revives it);
   `--go-out N` puts it out instead, up again 10 s later; `--revive N`
   revives another V that goes down N s later (its V walks beside it and
-  holds for 10 s). The lives, revives and losses it hears are logged.
+  holds for 10 s; its own V down or out calls the hold off, held again
+  once up). The lives, revives and losses it hears are logged.
 - **Stealth** (any mode): as host, `--npc RECORD` stands an NPC 6 m in
   front of the guest and `--detect-at N [--detect-for M]` makes the NPCs
   it sends notice the guests (meter rising over 2 s), detect them for M s

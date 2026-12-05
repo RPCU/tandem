@@ -5419,6 +5419,14 @@ int main(int argc, char **argv) {
     endpoint->SetLocalVitals({.life = static_cast<tandem::proto::Life>(life)});
     constexpr const char *kLives[] = {"up", "down", "out"};
     Log("our V is {} ({})", kLives[life], why);
+    // Down or out: a revive we hold is called off, as the game's hold is
+    // (Revive.reds CancelHold); it starts again once we are up.
+    if (life != 0 && rescue && rescue->started) {
+      endpoint->SendRevive({.target = rescue->target, .step = tandem::proto::ReviveStep::Cancel});
+      Log("revive of player {}: called off (our V is {})", rescue->target, kLives[life]);
+      rescue->started = false;
+      rescue->at = std::chrono::steady_clock::now();
+    }
   };
   if (options.mode == Mode::Path) {
     std::vector<PlayerState> path;
