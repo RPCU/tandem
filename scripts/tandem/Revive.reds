@@ -293,6 +293,16 @@ public class TandemRevive {
     return TandemReviveRules.AtFloor(pools.GetStatPoolValue(Cast<StatsObjectID>(id), gamedataStatPoolType.Health, true));
   }
 
+  // (test) "god on" or "god immortal" in a session: our V under our Immortal
+  // override stays up, as a solo V in god mode. Only reads.
+  public static func TestKeepsUp(owner: wref<GameObject>) -> Bool {
+    if !IsDefined(owner) {
+      return false;
+    }
+    let revive = TandemRevive.Of(owner.GetGame());
+    return IsDefined(revive) && revive.m_protected && revive.m_testImmortal;
+  }
+
   // Our V is dying and Second Heart does not save it: true if co-op keeps
   // it down (or out) instead of the death screen.
   public static func TakeDeath(owner: wref<GameObject>, forceKilled: Bool) -> Bool {
@@ -2104,6 +2114,14 @@ public class TandemRevive {
 // state, as a V with Second Heart does.
 @wrapMethod(DeathDecisions)
 protected const final func EnterCondition(const stateContext: ref<StateContext>, const scriptInterface: ref<StateGameScriptInterface>) -> Bool {
+  // A test's god mode in a session: only a V dead for real. Vanilla's own
+  // Second Heart rule (health <= 1.1 % unless Invulnerable) took the
+  // partner's V down at our floor under "god on", whose Invulnerable our
+  // override hides ("has false"; pair-shot-shape, 2026-12-05).
+  if TandemRevive.TestKeepsUp(scriptInterface.executionOwner) {
+    let player = scriptInterface.executionOwner as PlayerPuppet;
+    return IsDefined(player) && player.GetPuppetPS().GetIsDead();
+  }
   if wrappedMethod(stateContext, scriptInterface) {
     return true;
   }
