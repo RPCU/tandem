@@ -50,7 +50,9 @@ one place:
 
 - core: `Endpoint::AreaOwner(player)` and `OwnsArea()` (`endpoint.hpp`);
 - scripts: `TandemArea.Owns()` and `OwnsAround(player)` (`Traffic.reds`),
-  which ask `TandemRegions.OwnsArea()` and `AreaOwner(player)`.
+  which ask `TandemRegions.OwnsArea()` and `AreaOwner(player)`: the net
+  thread hands the scripts `Endpoint::AreaOwners()` each time it changes
+  (each arbitration), not only with the NPC record's changes.
 
 ### Several owners, and hand-overs
 
