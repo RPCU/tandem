@@ -5,6 +5,10 @@ ensure join
 # an engine limit (a line's lipsync plays only inside its own scene:
 # fpp-poses.md, "V's face").
 allow_fallback 'v lipsync'
+# A conversation listened in waits on its owner's choice: its picks are
+# read, not its options, an engine limit (the game's one choice widget:
+# scene-replay.md §14).
+allow_fallback 'listen hub'
 peer sim --role host --persona "${PERSONA:-companion}" --seed "${SEED:-1}" --minutes "${MINUTES:-10}"
 expect 'in the session as player' 30
 expect_peer 'sim: player [0-9]+ \(.*\) joined' 30

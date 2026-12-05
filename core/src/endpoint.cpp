@@ -963,6 +963,8 @@ void Endpoint::OnHostEvent(const net::Event &event, std::vector<SessionEvent> &o
             [&](const proto::ListenScene &scene) { OnListen(player, scene, event.peer, out); },
             [&](const proto::ListenLine &line) { OnListen(player, line, event.peer, out); },
             [&](const proto::ListenPose &pose) { OnListen(player, pose, event.peer, out); },
+            [&](const proto::ListenRig &rig) { OnListen(player, rig, event.peer, out); },
+            [&](const proto::ListenTracks &tracks) { OnListen(player, tracks, event.peer, out); },
             [&](const proto::TurretHands &hands) {
               // A turret in that guest's hands: for who sees its world,
               // unless another player holds it.
@@ -2333,6 +2335,14 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
             if (pose.player != m_you)
               HearListenPose(pose, out);
           },
+          [&](const proto::ListenRig &rig) {
+            if (rig.player != m_you)
+              HearListenRig(rig, out);
+          },
+          [&](const proto::ListenTracks &tracks) {
+            if (tracks.player != m_you)
+              HearListenTracks(tracks, out);
+          },
           [&](const proto::DeviceHack &hack) {
             // Another player's quickhack on a device: our copy plays what
             // is left of it. Never our own back.
@@ -2697,9 +2707,7 @@ void Endpoint::SendActorPose(proto::ActorPose pose) {
   if (m_tracer)
     m_tracer->Call(proto::Message(pose));
   // An actor of our listen-in scene: its body to that scene's audience.
-  if (m_listenOut && !m_ended && std::ranges::any_of(m_listenOut->actors, [&](const auto &actor) {
-        return actor.npc == pose.npc;
-      })) {
+  if (ListenCasting(pose.npc)) {
     SendListenPose(pose);
     return;
   }
@@ -2729,8 +2737,15 @@ void Endpoint::SendActorPose(proto::ActorPose pose) {
 
 void Endpoint::SendRigPose(proto::NpcId npc, std::uint8_t part, std::uint32_t rigHash,
                            std::span<const rig::Bone> reference, std::span<const rig::Bone> pose) {
-  if (!IsHost() || m_ended || !OwnsNpc(npc) || part > proto::kRigFace || reference.empty() ||
-      reference.size() != pose.size() || pose.size() > proto::kMaxRigBones)
+  if (m_ended || part > proto::kRigFace || reference.empty() || reference.size() != pose.size() ||
+      pose.size() > proto::kMaxRigBones)
+    return;
+  // An actor of our listen-in scene: its face to that scene's audience.
+  if (ListenCasting(npc)) {
+    SendListenRig(npc, part, rigHash, reference, pose);
+    return;
+  }
+  if (!IsHost() || !OwnsNpc(npc))
     return;
   const auto now = net::NowUs();
   const auto stream = scene::StreamOf(npc, part);
@@ -2762,8 +2777,14 @@ void Endpoint::SendRigPose(proto::NpcId npc, std::uint8_t part, std::uint32_t ri
 
 void Endpoint::SendRigTracks(proto::NpcId npc, std::uint8_t part, std::uint32_t rigHash,
                              std::span<const float> reference, std::span<const float> values) {
-  if (!IsHost() || m_ended || !OwnsNpc(npc) || part > proto::kRigFace || reference.empty() ||
-      reference.size() != values.size() || values.size() > proto::kMaxRigTracks)
+  if (m_ended || part > proto::kRigFace || reference.empty() || reference.size() != values.size() ||
+      values.size() > proto::kMaxRigTracks)
+    return;
+  if (ListenCasting(npc)) {
+    SendListenTracks(npc, part, rigHash, reference, values);
+    return;
+  }
+  if (!IsHost() || !OwnsNpc(npc))
     return;
   const auto now = net::NowUs();
   const auto stream = scene::TracksOf(npc, part);

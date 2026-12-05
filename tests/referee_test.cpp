@@ -1646,6 +1646,14 @@ TEST_CASE("referee: listening in names its owner's scene, cast and V, never ours
   pose.frame.seq = 9;
   pose.frame.key = 4;
   guest.Received(1, pose, kSecond);
+  // Its face too (protocol 36).
+  guest.Received(
+      1, proto::ListenRig{.player = 3, .rig = {.npc = 7, .part = proto::kRigFace, .bones = 4}},
+      kSecond);
+  guest.Received(
+      1,
+      proto::ListenTracks{.player = 3, .tracks = {.npc = 7, .part = proto::kRigFace, .tracks = 4}},
+      kSecond);
   CHECK(Rules(guest).empty());
   // Our own scene back; a line of a play never heard; one for another
   // player's V; a speaker and a body not of the scene; a cast naming an NPC
@@ -1706,6 +1714,12 @@ TEST_CASE("referee: listening in names its owner's scene, cast and V, never ours
   guest.Received(1, pose, 5 * kSecond);
   guest.Tick(6 * kSecond + 200'000);
   CHECK(Rules(guest) == std::vector<std::string>{"listen.not-cast"});
+  // So is a face long after.
+  guest.Received(
+      1, proto::ListenRig{.player = 3, .rig = {.npc = 7, .part = proto::kRigFace, .bones = 4}},
+      7 * kSecond);
+  guest.Tick(8 * kSecond + 200'000);
+  CHECK(Rules(guest) == std::vector<std::string>{"listen.not-cast"});
 
   // Host: a guest speaks for its own scene, in its own name.
   auto host = Host();
@@ -1719,6 +1733,9 @@ TEST_CASE("referee: listening in names its owner's scene, cast and V, never ours
   body.player = 2;
   body.npc = vendor;
   host.Received(2, body, kSecond);
+  host.Received(
+      2, proto::ListenRig{.player = 2, .rig = {.npc = vendor, .part = proto::kRigFace, .bones = 4}},
+      kSecond);
   CHECK(Rules(host).empty());
   auto named = mine;
   named.player = 3;

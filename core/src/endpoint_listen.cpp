@@ -1,14 +1,15 @@
 // Listen in when near (docs/architecture/scene-replay.md §14): a minor
 // conversation is the game's that plays it, host or guest. Its owner says
-// the scene (ListenScene), its lines (ListenLine) and its actors' bodies
-// (ListenPose); a guest's go to the host, which stamps them and passes them
-// to the scene's audience: the games linked with the owner whose V is
-// within reach of the scene (listen::Audience), its own game too. Nothing
-// is kept for late joiners: the owner says its scene again every
-// listen::kResayUs, and a game that comes within reach hears it at once.
+// the scene (ListenScene), its lines (ListenLine), its actors' bodies
+// (ListenPose) and their faces (ListenRig, ListenTracks); a guest's go to the host, which stamps
+// them and passes them to the scene's audience: the games linked with the owner whose V is within
+// reach of the scene (listen::Audience), its own game too. Nothing is kept for late joiners: the
+// owner says its scene again every listen::kResayUs, and a game that comes within reach hears it at
+// once.
 
 #include "tandem/endpoint.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 namespace tandem {
@@ -18,6 +19,17 @@ constexpr std::uint64_t kListenMovedUs = 250'000;
 
 float Distance(const proto::Vec3 &a, const proto::Vec3 &b) {
   return std::hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+}
+
+// The NPC an actor's stream of a listen-in scene is of (0: not one).
+proto::NpcId StreamNpc(const proto::Message &message) {
+  if (const auto *pose = std::get_if<proto::ListenPose>(&message))
+    return pose->npc;
+  if (const auto *rig = std::get_if<proto::ListenRig>(&message))
+    return rig->rig.npc;
+  if (const auto *tracks = std::get_if<proto::ListenTracks>(&message))
+    return tracks->tracks.npc;
+  return 0;
 }
 
 // The NPCs a scene names that a game knows of, only: an actor it was never
@@ -75,10 +87,17 @@ void Endpoint::ToListeners(proto::PlayerId owner, const proto::Message &message,
                            std::vector<SessionEvent> &out) {
   const auto *line = std::get_if<proto::ListenLine>(&message);
   const auto *pose = std::get_if<proto::ListenPose>(&message);
+  const auto *rig = std::get_if<proto::ListenRig>(&message);
+  const auto *tracks = std::get_if<proto::ListenTracks>(&message);
+  const auto actor = StreamNpc(message);
   for (const auto listener : m_listenAudience.Of(owner)) {
     if (listener == m_you) {
       if (pose)
         HearListenPose(*pose, out);
+      else if (rig)
+        HearListenRig(*rig, out);
+      else if (tracks)
+        HearListenTracks(*tracks, out);
       else if (line && m_listenHeard.contains(owner))
         out.push_back(events::Listened{*line});
       continue;
@@ -94,7 +113,7 @@ void Endpoint::ToListeners(proto::PlayerId owner, const proto::Message &message,
       return told != m_listenCast.end() &&
              std::ranges::find(told->second, npc) != told->second.end() && ShowsNpc(listener, npc);
     };
-    if (pose && !cast(pose->npc))
+    if (actor != 0 && !cast(actor))
       continue;
     if (line && line->speaker != 0 && !cast(line->speaker)) {
       // Its speaker is nobody that game shows: its subtitle only.
@@ -131,11 +150,15 @@ void Endpoint::HearListen(const proto::ListenScene &scene, std::vector<SessionEv
   out.push_back(events::Listened{scene});
 }
 
+bool Endpoint::ListenHeardCasts(proto::PlayerId owner, proto::NpcId npc) const {
+  const auto heard = m_listenHeard.find(owner);
+  return heard != m_listenHeard.end() && m_npcs.contains(npc) &&
+         std::ranges::any_of(heard->second.actors,
+                             [&](const auto &actor) { return actor.npc == npc; });
+}
+
 void Endpoint::HearListenPose(const proto::ListenPose &pose, std::vector<SessionEvent> &out) {
-  const auto heard = m_listenHeard.find(pose.player);
-  if (heard == m_listenHeard.end() || !m_npcs.contains(pose.npc) ||
-      std::ranges::none_of(heard->second.actors,
-                           [&](const auto &actor) { return actor.npc == pose.npc; }))
+  if (!ListenHeardCasts(pose.player, pose.npc))
     return;
   if (const auto decoded = m_listenDecoders[{pose.player, pose.npc}].Decode(pose.frame)) {
     const auto whole = pose::ForActor(pose.npc, *decoded);
@@ -143,6 +166,17 @@ void Endpoint::HearListenPose(const proto::ListenPose &pose, std::vector<Session
       m_receivedTap(whole);
     out.push_back(events::HostActorPose{whole});
   }
+}
+
+void Endpoint::HearListenRig(const proto::ListenRig &rig, std::vector<SessionEvent> &out) {
+  // Written on our copy as the host's story stage's faces are.
+  if (ListenHeardCasts(rig.player, rig.rig.npc))
+    out.push_back(events::Story{rig.rig});
+}
+
+void Endpoint::HearListenTracks(const proto::ListenTracks &tracks, std::vector<SessionEvent> &out) {
+  if (ListenHeardCasts(tracks.player, tracks.tracks.npc))
+    out.push_back(events::Story{tracks.tracks});
 }
 
 void Endpoint::SendListen(proto::Message message) {
@@ -158,6 +192,8 @@ void Endpoint::SendListen(proto::Message message) {
         return;
       m_listenOut.reset();
       m_listenEncoders.clear();
+      m_listenRigs.clear();
+      m_listenTracks.clear();
     } else {
       m_listenOut = *scene;
     }
@@ -213,18 +249,49 @@ void Endpoint::OnListen(proto::PlayerId owner, const proto::Message &message, ne
     if (!m_listenAudience.Casts(owner, pose.npc))
       return;
     ToListeners(owner, pose, from, out);
+    return;
+  }
+  if (const auto *said = std::get_if<proto::ListenRig>(&message)) {
+    auto rig = *said;
+    rig.player = owner;
+    if (m_listenAudience.Casts(owner, rig.rig.npc))
+      ToListeners(owner, rig, from, out);
+    return;
+  }
+  if (const auto *said = std::get_if<proto::ListenTracks>(&message)) {
+    auto tracks = *said;
+    tracks.player = owner;
+    if (m_listenAudience.Casts(owner, tracks.tracks.npc))
+      ToListeners(owner, tracks, from, out);
   }
 }
 
-void Endpoint::SendListenPose(const proto::ActorPose &actor) {
+bool Endpoint::ListenCasting(proto::NpcId npc) const {
+  return m_listenOut && !m_ended &&
+         std::ranges::any_of(m_listenOut->actors,
+                             [&](const auto &actor) { return actor.npc == npc; });
+}
+
+bool Endpoint::ListenWatched() const {
   if (!m_listenOut)
-    return;
-  // Nobody near to see it: not sent at all.
+    return false;
   const auto &scene = *m_listenOut;
   const float reach = listen::kLeaveMetres + scene.radius;
-  if (std::ranges::none_of(m_positions, [&](const auto &entry) {
-        return entry.first != m_you && Distance(entry.second, scene.anchor) <= reach;
-      }))
+  return std::ranges::any_of(m_positions, [&](const auto &entry) {
+    return entry.first != m_you && Distance(entry.second, scene.anchor) <= reach;
+  });
+}
+
+void Endpoint::ToAudience(const proto::Message &message) {
+  if (IsHost())
+    ToListeners(m_you, message, 0, m_pending);
+  else
+    Send(m_hostPeer, message);
+}
+
+void Endpoint::SendListenPose(const proto::ActorPose &actor) {
+  // Nobody near to see it: not sent at all.
+  if (!ListenWatched())
     return;
   const auto now = net::NowUs();
   const auto stream = scene::StreamOf(actor.npc, proto::kRigBody);
@@ -239,10 +306,70 @@ void Endpoint::SendListenPose(const proto::ActorPose &actor) {
   const proto::Message frame = proto::ListenPose{
       .player = m_you, .npc = pose.npc, .frame = encoder->second.Encode(pose::FromActor(pose))};
   m_listenPacer.Sent(stream, proto::Encode(frame).size(), now);
-  if (IsHost())
-    ToListeners(m_you, frame, 0, m_pending);
-  else
-    Send(m_hostPeer, frame);
+  ToAudience(frame);
+}
+
+// A face of our scene's (or a body on another rig): as the host's story
+// stage says one (Endpoint::SendRigPose), on the scene's own budget.
+void Endpoint::SendListenRig(proto::NpcId npc, std::uint8_t part, std::uint32_t rigHash,
+                             std::span<const rig::Bone> reference,
+                             std::span<const rig::Bone> pose) {
+  if (!ListenWatched())
+    return;
+  const auto now = net::NowUs();
+  const auto stream = scene::StreamOf(npc, part);
+  if (!m_listenPacer.Due(stream, part == proto::kRigFace ? scene::kFaceWeight : 1.f, now))
+    return;
+  auto &state = m_listenRigs[stream];
+  if (state.hash != rigHash || state.encoder.Bones() != reference.size()) {
+    state.hash = rigHash;
+    state.encoder.Reset(reference);
+  }
+  const auto cap =
+      static_cast<std::size_t>(std::clamp(m_listenPacer.Share(stream) / 10.f, 40.f, 240.f));
+  proto::ListenRig said{.player = m_you,
+                        .rig = {.npc = npc,
+                                .part = part,
+                                .rig = rigHash,
+                                .bones = static_cast<std::uint16_t>(reference.size()),
+                                .data = state.encoder.Encode(pose, cap)}};
+  if (said.rig.data.empty())
+    return;
+  said.rig.seq = ++m_listenSeq;
+  said.rig.timeUs = HostNowUs();
+  const proto::Message message = std::move(said);
+  m_listenPacer.Sent(stream, proto::Encode(message).size(), now);
+  ToAudience(message);
+}
+
+void Endpoint::SendListenTracks(proto::NpcId npc, std::uint8_t part, std::uint32_t rigHash,
+                                std::span<const float> reference, std::span<const float> values) {
+  if (!ListenWatched())
+    return;
+  const auto now = net::NowUs();
+  const auto stream = scene::TracksOf(npc, part);
+  if (!m_listenPacer.Due(stream, scene::kTracksWeight, now))
+    return;
+  auto &state = m_listenTracks[stream];
+  if (state.hash != rigHash || state.encoder.Tracks() != reference.size()) {
+    state.hash = rigHash;
+    state.encoder.Reset(reference);
+  }
+  const auto cap =
+      static_cast<std::size_t>(std::clamp(m_listenPacer.Share(stream) / 10.f, 40.f, 240.f));
+  proto::ListenTracks said{.player = m_you,
+                           .tracks = {.npc = npc,
+                                      .part = part,
+                                      .rig = rigHash,
+                                      .tracks = static_cast<std::uint16_t>(reference.size()),
+                                      .data = state.encoder.Encode(values, cap)}};
+  if (said.tracks.data.empty())
+    return;
+  said.tracks.seq = ++m_listenSeq;
+  said.tracks.timeUs = HostNowUs();
+  const proto::Message message = std::move(said);
+  m_listenPacer.Sent(stream, proto::Encode(message).size(), now);
+  ToAudience(message);
 }
 
 void Endpoint::UpdateListen(std::vector<SessionEvent> &out) {

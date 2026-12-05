@@ -9,7 +9,6 @@
 scene=${SCENE:-base\\quest\\tertiary_characters\\default_dialogues\\misty_default.scene}
 entry=${ENTRY-live_in}
 allow_fallback "listen hub"
-allow_fallback "listen face"
 allow_fallback "v lipsync"
 allow_fallback "workspot not entered"
 ensure host scene_test=on

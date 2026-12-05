@@ -5,6 +5,10 @@ ensure host
 # an engine limit (a line's lipsync plays only inside its own scene:
 # fpp-poses.md, "V's face").
 allow_fallback 'v lipsync'
+# A conversation listened in waits on its owner's choice: its picks are
+# read, not its options, an engine limit (the game's one choice widget:
+# scene-replay.md §14).
+allow_fallback 'listen hub'
 game_ip=$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')
 peer sim --role join "$game_ip:27450" --persona "${PERSONA:-chaos}" --seed "${SEED:-1}" --minutes "${MINUTES:-10}"
 expect_peer 'sim: in the session as player [0-9]+' 30

@@ -244,6 +244,9 @@ TANDEM_SAID_BY(Either, ScriptedKill)
 TANDEM_SAID_BY(Either, ListenScene)
 TANDEM_SAID_BY(Either, ListenLine)
 TANDEM_SAID_BY(Either, ListenPose)
+// Its actors' faces (protocol 36): as their bodies.
+TANDEM_SAID_BY(Either, ListenRig)
+TANDEM_SAID_BY(Either, ListenTracks)
 #undef TANDEM_SAID_BY
 
 // A new message without its SaidBy line above fails here ("incomplete type").
@@ -390,7 +393,8 @@ p::PlayerId *SenderOf(p::Message &message) {
                            std::is_same_v<M, p::StoryGates> || std::is_same_v<M, p::WeakSpotHit> ||
                            std::is_same_v<M, p::HackTraced> || std::is_same_v<M, p::DeviceHack> ||
                            std::is_same_v<M, p::ListenScene> || std::is_same_v<M, p::ListenLine> ||
-                           std::is_same_v<M, p::ListenPose>)
+                           std::is_same_v<M, p::ListenPose> || std::is_same_v<M, p::ListenRig> ||
+                           std::is_same_v<M, p::ListenTracks>)
           return &m.player;
         else
           return nullptr;
@@ -1496,15 +1500,23 @@ void Referee::CheckListen(p::PlayerId owner, const p::Message &message, const ch
                                          owner, line->line, line->speaker));
     return;
   }
-  if (const auto *pose = std::get_if<p::ListenPose>(&message); pose && !casts(pose->npc)) {
+  // A body or a face (ListenRig, ListenTracks) of an actor of it.
+  p::NpcId actor = 0;
+  if (const auto *pose = std::get_if<p::ListenPose>(&message))
+    actor = pose->npc;
+  else if (const auto *rig = std::get_if<p::ListenRig>(&message))
+    actor = rig->rig.npc;
+  else if (const auto *tracks = std::get_if<p::ListenTracks>(&message))
+    actor = tracks->tracks.npc;
+  if (actor != 0 && !casts(actor)) {
     // (A body rides another channel than the cast: one of an actor that
     // just left it, or that overtook the word casting it, is its.)
     const auto ended = m_listenEndedUs.find(owner);
-    const auto cast = m_listenCastUs.find({owner, pose->npc});
+    const auto cast = m_listenCastUs.find({owner, actor});
     const bool late = (ended != m_listenEndedUs.end() && m_nowUs - ended->second <= 1'000'000) ||
                       (cast != m_listenCastUs.end() && m_nowUs - cast->second <= 1'000'000);
     if (!late)
-      m_listenEarly.try_emplace({owner, pose->npc}, m_nowUs);
+      m_listenEarly.try_emplace({owner, actor}, m_nowUs);
   }
 }
 
@@ -1513,7 +1525,9 @@ void Referee::FromGuest(p::PlayerId from, const p::Message &message) {
   const char *name = p::NameOf(message);
   if (std::holds_alternative<p::ListenScene>(message) ||
       std::holds_alternative<p::ListenLine>(message) ||
-      std::holds_alternative<p::ListenPose>(message))
+      std::holds_alternative<p::ListenPose>(message) ||
+      std::holds_alternative<p::ListenRig>(message) ||
+      std::holds_alternative<p::ListenTracks>(message))
     CheckListen(from, message, name);
   const auto life = m_lives.find(from);
   const bool lying = life != m_lives.end() && life->second.life != p::Life::Up &&
@@ -2218,7 +2232,9 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
           NeedNpc(m.npc, name);
           NeedShown(m.npc, name);
         } else if constexpr (std::is_same_v<M, p::ListenScene> ||
-                             std::is_same_v<M, p::ListenLine> || std::is_same_v<M, p::ListenPose>) {
+                             std::is_same_v<M, p::ListenLine> || std::is_same_v<M, p::ListenPose> ||
+                             std::is_same_v<M, p::ListenRig> ||
+                             std::is_same_v<M, p::ListenTracks>) {
           // Another player's conversation near us, never our own back.
           notOurs(m.player);
           CheckListen(m.player, message, name);
@@ -2618,7 +2634,7 @@ void Referee::Tick(std::uint64_t nowUs) {
   std::erase_if(m_listenEarly, [&](const auto &early) {
     if (nowUs - early.second <= 1'000'000)
       return false;
-    Add("listen.not-cast", std::format("player {} sent npc {}'s body, not of its scene",
+    Add("listen.not-cast", std::format("player {} sent npc {}'s body or face, not of its scene",
                                        early.first.first, early.first.second));
     return true;
   });
