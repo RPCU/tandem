@@ -414,7 +414,9 @@ and apply, research `engine/presence.md` §13.162).
   streets; one game populates them.
 - **In the overlap only**: an NPC of ours first seen inside a higher-ranked
   linked player's region, and not in a fight, is suppressed (brain off,
-  hidden) and never announced. Everything we already ran when the regions
+  reactions off, hidden) and never announced. Its reactions on, it took a
+  lure's stimulus and could hold its squad's one Investigate ticket, and
+  the guest's own NPCs never walked to a distraction (research §13.205). Everything we already ran when the regions
   met stays ours and is shown to the other player (no pop on either
   screen); only _new_ spawns in the overlap are held back. Our NPCs outside
   that region are untouched. One that holds a weapon is faded out the

@@ -1630,6 +1630,98 @@ npcs_near() {
   done
   fail "no 'npc list' from $_who within 10 s"
 }
+# npc_spots VAR ours|partner "X Y Z" R RECORD: each shared NPC of RECORD
+# (alive, as `npc list` has it) within R m of a place on that game, one
+# line each: "NPC ours|proxy DISTANCE X Y Z" (NPC: its session id, the same
+# on every game; empty: none). A lure brings one NPC per investigation
+# spot of its device (research §13.205): a mean over a crowd hides it.
+npc_spots() {
+  local _var=$1 _who=$2 _at=$3 _r=$4 _rec=$5 _lines _from _start=$SECONDS
+  if [ "$_who" = partner ]; then
+    psynced
+    _from=$(psince | grep -c 'npc list: our V at' || true)
+    pcmd npc list
+  else
+    synced
+    _from=$(since | grep -c 'npc list: our V at' || true)
+    cmd npc list
+  fi
+  while ((SECONDS - _start < 10)); do
+    if [ "$_who" = partner ]; then nap "$pdir/$pmark_file"; else nap "$dir/$mark_file"; fi
+    if [ "$_who" = partner ]; then _lines=$(psince); else _lines=$(since); fi
+    if [ "$(grep -c 'npc list: our V at' <<<"$_lines")" -gt "$_from" ]; then
+      printf -v "$_var" '%s' "$(awk -v at="$_at" -v r="$_r" -v rec="$_rec" -v from="$_from" '
+        BEGIN { split(at, d, " ") }
+        /npc list: our V at/ { seen++ }
+        seen > from && / (ours|proxy) .* at .* alive/ && index($0, " " rec " at ") {
+          for (i = 1; i <= NF; i++) {
+            if ($i == "at") { x = $(i + 1); y = $(i + 2); z = $(i + 3) }
+            if ($i == "ours" || $i == "proxy") { id = $(i - 1); kind = $i }
+          }
+          dx = x - d[1]; dy = y - d[2]; dz = z - d[3]; far = sqrt(dx * dx + dy * dy + dz * dz)
+          if (far <= r) printf "%s %s %.2f %.2f %.2f %.2f\n", id, kind, far, x, y, z
+        }' <<<"$_lines")"
+      echo "  npcs of $_rec within $_r m of ($_at) on $_who: $(tr '\n' ';' <<<"${!_var}")"
+      return 0
+    fi
+  done
+  fail "no 'npc list' from $_who within 10 s"
+}
+# npc_came BEFORE AFTER: of the NPCs a game runs itself ("ours" in two
+# npc_spots answers of that game), the one that came nearest: "NPC METRES"
+# (how much nearer; "0 0": none of them).
+npc_came() {
+  awk 'NR == FNR { if ($2 == "ours") was[$1] = $3; next }
+    $2 == "ours" && ($1 in was) && (best == "" || was[$1] - $3 > most) { best = $1; most = was[$1] - $3 }
+    END { if (best == "") print "0 0"; else printf "%s %.2f\n", best, most }' \
+    <(printf '%s\n' "$1") <(printf '%s\n' "$2")
+}
+# npc_gap NPC OWNER OTHER: how far one NPC's copy on the other game stands
+# from the owner's NPC (OWNER: its game's npc_spots answer, where it is
+# "ours"; OTHER: the other game's, where it is a proxy); -1: not on both.
+npc_gap() {
+  awk -v npc="$1" 'NR == FNR { if ($1 == npc && $2 == "ours") { x = $4; y = $5; z = $6; own = 1 } next }
+    $1 == npc && $2 == "proxy" { dx = $4 - x; dy = $5 - y; dz = $6 - z; gap = sqrt(dx * dx + dy * dy + dz * dz); copy = 1 }
+    END { if (own && copy) printf "%.2f\n", gap; else print -1 }' \
+    <(printf '%s\n' "$2") <(printf '%s\n' "$3")
+}
+# lure_investigators AT RECORD OURS PARTNER: after a lure on a device at
+# AT, each game's own investigator (of the NPCs of RECORD it runs, the one
+# that came nearest since OURS / PARTNER, npc_spots answers taken before
+# the lure) comes 3 m nearer within 20 s, and its copy on the other game
+# stands within 1.5 m of it (6 s more at most: the copy follows its owner).
+# Vanilla sends one NPC per investigation spot of the device (research
+# §13.205), the rest turn and look.
+lure_investigators() {
+  local _at=$1 _rec=$2 _was=$3 _pwas=$4 _start=$SECONDS _now _pnow _id _m _pid _pm _gap _pgap
+  while :; do
+    npc_spots _now ours "$_at" 30 "$_rec"
+    npc_spots _pnow partner "$_at" 30 "$_rec"
+    read -r _id _m <<<"$(npc_came "$_was" "$_now")"
+    read -r _pid _pm <<<"$(npc_came "$_pwas" "$_pnow")"
+    if awk -v a="$_m" -v b="$_pm" 'BEGIN { exit !(a >= 3 && b >= 3) }'; then break; fi
+    ((SECONDS - _start < 20)) || break
+    sleep 0.5 # settle: asked again while they walk (no line says they arrived)
+  done
+  note "our investigator: npc $_id, $_m m nearer; the partner's: npc $_pid, $_pm m nearer"
+  expect_value "$_m" '>=' 3
+  expect_value "$_pm" '>=' 3
+  _start=$SECONDS
+  while :; do
+    _gap=$(npc_gap "$_id" "$_now" "$_pnow")
+    _pgap=$(npc_gap "$_pid" "$_pnow" "$_now")
+    if awk -v a="$_gap" -v b="$_pgap" 'BEGIN { exit !(a >= 0 && a <= 1.5 && b >= 0 && b <= 1.5) }'; then break; fi
+    ((SECONDS - _start < 6)) || break
+    sleep 0.5 # settle: the copies follow their owners a moment later
+    npc_spots _now ours "$_at" 30 "$_rec"
+    npc_spots _pnow partner "$_at" 30 "$_rec"
+  done
+  note "npc $_id's copy on the partner $_gap m from ours; npc $_pid's here $_pgap m from the partner's"
+  expect_value "$_gap" '>=' 0
+  expect_value "$_gap" '<=' 1.5
+  expect_value "$_pgap" '>=' 0
+  expect_value "$_pgap" '<=' 1.5
+}
 # partner_crowd AT RECORD [SECS]: two NPCs of RECORD within 30 m of AT the
 # partner's own (shared: "ours" on its list), 15 s at most. A guest's new
 # NPC within 100 m of the host's V is held back (regions.md, the overlap):

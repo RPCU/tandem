@@ -833,6 +833,42 @@ Source: `final.reds (2.50)`; pair-device-distract (b32,
   `DeviceInvestigation` workspots (`CheckNumberOfTickets`,
   `ScaleNumberOfTicketsFromWorkspots`, 114866). So one of a squad walks,
   the rest turn and look. [2.5-untested]
+- The ticket, in TweakDB (read from `tweakdb_ep1.bin` 2.50, flats by
+  name): `Tickets.Investigate` (in `Tickets.BaseSquad.allTickets`):
+  `maxNumberOfTickets` 1, `scaleNumberOfTicketsFromWorkspots` true,
+  `timeout` 5 s, activation: a filter by `Condition.InvestigateReaction`,
+  then `Condition.SquadClosestToStimTarget` (target
+  `AIActionTarget.StimTarget`): the willing squad member nearest its own
+  stim target (`AITicketCondition.CheckDistanceRelationToTarget`, 181566;
+  a member with no behaviour context or no stim target is skipped).
+  [2.5-verified] for the records
+- The actions (`ReactionsActions.*`, mapped by each archetype's
+  `Map_inline*` to the behaviour's nodes `DeviceInvestigationSelector` /
+  `ArmedSelector`): `DeviceInvestigation` (and High, Low, Unarmed by the
+  spot's height) is the look at the device once there: startup, loop and
+  recovery about 4.6 s each, its subactions the voice `stlh_investigate`
+  (0.25 s) and the communications `InvestigationStarted` to the
+  `StimTarget` and `TargetDevice`, `InvestigationEnded` 3 s into its
+  recovery; `DeviceInvestigationLookat` looks at `CustomWorldPosition`;
+  `EndDeviceInvestigation` says `stlh_patrol_back`. So `stlh_investigate`
+  is the investigation's look itself: an NPC that says it where it stands
+  looked at the device from there, with no walk (731 on the host's own
+  hack, both host NPCs on a guest's, 2026-12-05). The walk to the spot is
+  the behaviour tree's (`base\gameplay\ai\behaviors\reactions\reactions_root.behavior`,
+  not read). [2.5-verified] for the records; the walk [inferred]
+- On the guest its own NPCs said only `stlh_curious` (the reaction's
+  start) and never `stlh_investigate`: they never reached the look, at
+  the spot or in place. `LookersReport` now logs, per listed NPC, its
+  behaviour's `StimTarget` and `CustomWorldPosition`, its squad (members,
+  proxies among them, who holds the `Investigate` order, whether its
+  squad action is open), to tell which step stops there. The guest holds
+  back its own copies of the street the host runs (117 in that game, 1 on
+  the host): brain off (`Pacify`), their reactions still on, so they took
+  the stimulus (listed too: 13 of the guest's 30 were not proxies, its
+  crowd 2 of them) and could hold the squad's ticket, the member nearest
+  the device, and never move. A held-back NPC's reactions are now off
+  (`ReactionManagerComponent.Toggle(false)`, as vanilla does at a death,
+  `OnHighLevelStateDataEvent`, 72293). [inferred]
 - `QuestStartGlitch` (33702) sets the state glitching
   (`m_distractExecuted`), and the entity plays its glitch
   (`StartGlitching`: a vending machine's `HackedEffect` drops its junk);

@@ -1002,6 +1002,17 @@ public class TandemNpcs {
       this.m_popOut += 1;
     }
     TandemProxies.Pacify(npc);
+    // Nor does it react to anything: its reactions off, as vanilla turns a
+    // dead NPC's (ReactionManagerComponent.OnHighLevelStateDataEvent). With
+    // its brain off it still took a lure's stimulus and could take its
+    // squad's one Investigate ticket (the member nearest the device) and
+    // stand: on a guest, which holds back the street the host runs, its own
+    // NPCs called by a lure turned to look and never went (research
+    // §13.205).
+    let reactions = npc.GetStimReactionComponent();
+    if IsDefined(reactions) {
+      reactions.Toggle(false);
+    }
     if !this.m_noHide && seen {
       // In sight all the same (a twin that gives way, 20 s up): faded out.
       TandemVisibility.Fade(this.m_game, npc, false, 0.6);

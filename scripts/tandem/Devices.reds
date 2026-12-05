@@ -1169,13 +1169,48 @@ public class TandemDevices extends ScriptableSystem {
                 taken += 1;
               }
               near = near == 0.0 ? far : MinF(near, far);
-              TandemNative.LogDebug(s"devices: \(looking.name) investigator \(EntityID.ToDebugStringDecimal(id)): reaction \(doing) (wanted \(wants)), \(EnumValueToString("gamedataNPCHighLevelState", Cast<Int64>(EnumInt(npc.GetHighLevelStateFromBlackboard())))), \(far) m off");
+              TandemNative.LogDebug(s"devices: \(looking.name) investigator \(EntityID.ToDebugStringDecimal(id)): reaction \(doing) (wanted \(wants)), \(EnumValueToString("gamedataNPCHighLevelState", Cast<Int64>(EnumInt(npc.GetHighLevelStateFromBlackboard())))), \(far) m off; \(TandemDevices.LookerReport(npc, at))");
             }
           }
           TandemNative.Log(s"devices: \(looking.name) \(TandemDevices.LookersAfter()) s on: \(taken) of our \(ArraySize(looking.listed)) investigator(s) on it, the nearest \(near) m off; investigated \(body.IsInvestigated()), a free investigation spot \(body.HasFreeWorkspotForInvestigation()) (of \(body.GetNumberOfWorkpotsForAIAction(gamedataWorkspotActionType.DeviceInvestigation)))");
         }
       }
     }
+  }
+
+  // One investigator's side of a walk to the device at `at`: its
+  // behaviour's StimTarget and CustomWorldPosition (where it would walk,
+  // SetDeviceInvestigationData), its squad (members, how many of them
+  // proxies, who holds the squad's one Investigate ticket, Tickets.Investigate:
+  // the member closest to the stim target, research §13.205).
+  public static func LookerReport(npc: ref<ScriptedPuppet>, at: Vector4) -> String {
+    let words = "no behaviour context";
+    let context: ScriptExecutionContext; // assigned on every path
+    if AIHumanComponent.GetScriptContext(npc, context) {
+      let target = ScriptExecutionContext.GetArgumentObject(context, n"StimTarget");
+      let spot = ScriptExecutionContext.GetArgumentVector(context, n"CustomWorldPosition");
+      words = s"stim target \(IsDefined(target) ? EntityID.ToDebugStringDecimal(target.GetEntityID()) : "none"), its walk's end \(Vector4.Distance(spot, at)) m from the device";
+    }
+    let squad: ref<SquadScriptInterface>;
+    if !AISquadHelper.GetSquadMemberInterface(npc, squad) || !IsDefined(squad) {
+      return s"\(words), no squad";
+    }
+    let members = squad.ListMembersWeak();
+    let proxies = 0;
+    let holders = "";
+    for member in members {
+      let entity = member as Entity;
+      if IsDefined(entity) {
+        if TandemPresence.IsNpcProxy(entity.GetEntityID()) {
+          proxies += 1;
+        }
+        if squad.HasOrderBySquadAction(n"Investigate", entity) {
+          holders += s" \(EntityID.ToDebugStringDecimal(entity.GetEntityID()))";
+        }
+      }
+    }
+    let open = squad.IsSquadActionOpen(n"Investigate", npc);
+    return s"\(words), squad \(NameToString(squad.GetName())) of \(ArraySize(members)) (\(proxies) proxies), Investigate open \(open), held by\(StrLen(holders) > 0 ? holders : " nobody")";
   }
 
   // The device's willing investigators, as the quickhack wheel's hover lists
