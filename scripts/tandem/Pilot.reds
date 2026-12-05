@@ -398,7 +398,8 @@ public class TandemPilot {
 
   // target nearest [RANGE] | hostile [RANGE] | proxy | view | none: the
   // nearest living NPC (or hostile one) within RANGE m (30), the nearest
-  // shared NPC of the session standing (not dead, not knocked out), what V looks at, or nothing.
+  // shared NPC of the session standing (not dead, not knocked out; a
+  // civilian last), what V looks at, or nothing.
   private func Target(player: ref<PlayerPuppet>, kind: String, rangeText: String) -> String {
     this.m_target = null;
     if Equals(kind, "none") {
