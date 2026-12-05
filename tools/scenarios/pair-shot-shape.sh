@@ -10,6 +10,9 @@ allow_fallback "hit shown by twitch"
 ensure host
 partner_join
 cmd god on
+# The partner too: the ganger's shots downed it 7 s in, before its pilot
+# fired once (six hits of 16 %; b32), so nothing paired.
+pcmd god on
 # The partner 7 m to our side; the ganger 12 m ahead of us, hostile to the
 # puppets only: it fights the partner's V and moves while it does.
 pat "$(spot test-field | awk '{ print $1 + 7, $2, $3, $4 }')"
@@ -66,5 +69,6 @@ case $summary in 0\ pairs*) fail "no shot of the partner paired with its drawing
 cmd npc hostile clear
 pcmd revive fresh
 cmd god off
+pcmd god off
 reject 'watchdog: game thread silent'
 reject_partner 'watchdog: game thread silent'
