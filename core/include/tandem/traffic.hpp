@@ -247,6 +247,14 @@ bool CarGiveRefused(bool mine, bool claimed, bool boarded, bool remote, bool tak
 // (the take control quickhack: that game must run it; our body then
 // follows by teleports, the `vehicle teleported` fallback).
 bool StaysInOurTraffic(bool crowd, bool managed, bool takerDrivesIt);
+// A world rebuilt (an `Epoch`'s reason): its vehicles go to heirs only when
+// its V left them (a load, a fast travel). After a time skip or a frozen
+// game its V stands where it stood and its traffic still drives its crowd
+// cars: they stay its own, and what its game lost it says gone itself.
+// Inherited, such a car became its proxy there, held in its lane against
+// the heir's moves and teleported (pair-world 2026-12-05: the host's
+// Vehicle.v_standard2_thorton_colby_poor after the 3 h skip).
+bool LeftOnRebuild(std::uint8_t reason);
 // Taken: one on the move with a driver keeps the giver's speed.
 bool DrivesOn(std::int32_t flags, bool remote);
 // A proxy no longer shown: a body of our world, or not ours to delete, is

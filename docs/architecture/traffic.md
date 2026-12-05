@@ -121,7 +121,12 @@ same rules and the same thresholds:
   the highest-ranked player linked with it within 80 m of each
   (`regions::Heir`, `kHandoverInherited`: the record's place and status);
   the rest go when it vanished, or stay its own after a fast travel (its game
-  says what became of them).
+  says what became of them). Rebuilt, only a load or a fast travel leaves
+  them (`traffic::LeftOnRebuild`): after a time skip or a frozen game its V
+  stands where it stood and its traffic still drives its crowd cars, so
+  every vehicle stays its own. Inherited after the 3 h skip, the host's crowd
+  cars became their own proxies there, held in their lane and teleported
+  (`vehicle teleported`, pair-world 2026-12-05).
 
 ## Options weighed
 

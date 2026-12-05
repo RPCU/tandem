@@ -163,6 +163,13 @@ TEST_CASE("traffic rules: hand-overs, retiring a proxy, what a vehicle says, our
   CHECK_FALSE(traffic::StaysInOurTraffic(true, true, false));
   CHECK_FALSE(traffic::StaysInOurTraffic(false, false, false));
   CHECK_FALSE(traffic::StaysInOurTraffic(true, false, true));
+  // LeftOnRebuild(reason): a load or a fast travel leaves our vehicles to
+  // heirs; a join, a time skip or a frozen game keeps them ours.
+  CHECK(traffic::LeftOnRebuild(proto::kEpochLoading));
+  CHECK(traffic::LeftOnRebuild(proto::kEpochFastTravel));
+  CHECK_FALSE(traffic::LeftOnRebuild(proto::kEpochJoin));
+  CHECK_FALSE(traffic::LeftOnRebuild(proto::kEpochTimeSkip));
+  CHECK_FALSE(traffic::LeftOnRebuild(proto::kEpochFrozen));
   CHECK(traffic::DrivesOn(0, false));
   CHECK(traffic::DrivesOn(2 | 16, false));
   CHECK_FALSE(traffic::DrivesOn(1, false));
