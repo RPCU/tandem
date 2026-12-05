@@ -238,6 +238,15 @@ bool LampsCheck(bool off, float lampsAt, float now, std::int32_t flags);
 // Hand-overs (traffic.md, "Who owns an area"): ours to give unless being
 // taken, our V in it or driving it remotely, a player's car, our V away.
 bool CarGiveRefused(bool mine, bool claimed, bool boarded, bool remote, bool taken, bool away);
+// A crowd car of our own world (`crowd`, not a body tandem spawned:
+// `managed`) is driven by our traffic system, which keeps it in its lane
+// whatever moves it: given away, our body (the proxy then) would stall
+// against its new owner's moves and be teleported (pair-crowd-crossings,
+// pair-device-shortcircuit, 2026-12-01/02). So it stays ours, driven by our
+// traffic and mirrored by the others, unless the taker drives it remotely
+// (the take control quickhack: that game must run it; our body then
+// follows by teleports, the `vehicle teleported` fallback).
+bool StaysInOurTraffic(bool crowd, bool managed, bool takerDrivesIt);
 // Taken: one on the move with a driver keeps the giver's speed.
 bool DrivesOn(std::int32_t flags, bool remote);
 // A proxy no longer shown: a body of our world, or not ours to delete, is

@@ -306,8 +306,17 @@ receiver's proxy becomes the real car):
   (`:88615`), `n"normal"` back in its lane (`:88928`), or a crowd setting's
   `movementType` (`OnCrowdSettingsEvent` `:88421`). tandem's `TandemHold`
   sets `stop` on the giver's car while it is a proxy, `normal` when it is
-  that game's again. Whether `stop` keeps the traffic system from moving
-  it against the teleports is the probe. [2.5-untested]
+  that game's again. [2.5-untested] **`stop` does not hand the car to
+  anyone else's moves**: our own crowd car given to the partner, held in
+  its lane (`stop`, no driver) and in the kinematic state (`0x100`, §13.155;
+  woken at the third frame), stayed 1.7 to 4.8 m from where the engine's
+  move put it for 15 frames in a row: something places it over the move
+  every frame, by all signs the traffic system (the physics state's
+  traffic bit `0x1`; inferred, not traced) (pair-device-shortcircuit 2026-12-01, pair-crowd-crossings 2026-12-02;
+  the `vehicle teleported` fallback). No script call takes a car out of
+  traffic; tandem no longer gives its own crowd cars away
+  (`architecture/traffic.md`, "A crowd car stays with the traffic that
+  drives it"). [2.5-verified]
 - A spawned car (a dynamic entity, like a proxy) goes into traffic the way
   Delamain's cab does when it goes free: an `AIVehicleJoinTrafficCommand
 { needDriver: false; useKinematic: true }` (`:217147`, class `:217291`,

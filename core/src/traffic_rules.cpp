@@ -177,6 +177,10 @@ bool CarGiveRefused(bool mine, bool claimed, bool boarded, bool remote, bool tak
   return !mine || claimed || boarded || remote || taken || away;
 }
 
+bool StaysInOurTraffic(bool crowd, bool managed, bool takerDrivesIt) {
+  return crowd && !managed && !takerDrivesIt;
+}
+
 bool DrivesOn(std::int32_t flags, bool remote) { return (flags & 5) == 0 && !remote; }
 
 Retire RetireStep(bool own, bool defined, bool managed, bool seated, bool claimed, bool mounted) {
