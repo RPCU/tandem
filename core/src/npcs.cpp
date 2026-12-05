@@ -259,6 +259,10 @@ bool Movable(bool ready, bool dead, bool down, bool seatWaits, bool seated) {
   return ready && !dead && !down && !seatWaits && !seated;
 }
 
+bool OwnBody(bool gameBody, bool placed, bool movable, bool seen) {
+  return gameBody && !placed && movable && !seen;
+}
+
 Since Stray(float off, bool ownerInWorkspot, float strayAt, float now) {
   const bool stray = off > kStrayFar || (off > kStrayNear && !ownerInWorkspot);
   if (!stray)

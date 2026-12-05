@@ -197,6 +197,9 @@ struct TandemNpcRules : Red::IScriptable {
   static bool Movable(bool ready, bool dead, bool down, bool seatWaits, bool seated) {
     return npcs::Movable(ready, dead, down, seatWaits, seated);
   }
+  static bool OwnBody(bool gameBody, bool placed, bool movable, bool seen) {
+    return npcs::OwnBody(gameBody, placed, movable, seen);
+  }
   static TandemNpcSince Stray(float off, bool ownerInWorkspot, float strayAt, float now) {
     return Of(npcs::Stray(off, ownerInWorkspot, strayAt, now));
   }
@@ -281,6 +284,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcRules, "TandemNpcRules", {
   RTTI_METHOD(DownHere);
   RTTI_METHOD(SpawnMissing);
   RTTI_METHOD(Movable);
+  RTTI_METHOD(OwnBody);
   RTTI_METHOD(Stray);
   RTTI_METHOD(PutBack);
   RTTI_METHOD(SeatCheck);

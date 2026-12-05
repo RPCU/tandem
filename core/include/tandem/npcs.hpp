@@ -275,6 +275,13 @@ bool SpawnMissing(bool lost, float first, float now);
 // A proxy far from where its owner says is put back: moved by our
 // controller (ready, alive, standing, not seated nor waiting for a seat).
 bool Movable(bool ready, bool dead, bool down, bool seatWaits, bool seated);
+// A proxy whose body is the game's own (`gameBody`, the script's `native`: an
+// NPC of ours handed over in place), not placed (a dynamic id), movable and
+// out of sight gets a body of ours (Rebody): the game takes its own back once
+// our V is gone, and our V going is why it was handed over (a crowd manager
+// despawns its agents out of its area, vehicles.md §13.192; a spawner streams
+// its own out). Nothing streams ours out.
+bool OwnBody(bool gameBody, bool placed, bool movable, bool seen);
 // Over kStrayFar at once; over kStrayNear for kStrayHold when its owner sits
 // in no workspot. `due`: put it back if out of sight, or in sight past
 // kStraySeenFar (far) or kStraySeenNear.

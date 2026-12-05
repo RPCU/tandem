@@ -376,6 +376,14 @@ TEST_CASE("npcs: an orphan goes after 2 s, a lost body comes back after 3, a mis
   CHECK_FALSE(npcs::SpawnMissing(false, 10.0f, 11.9f));
 }
 
+TEST_CASE("npcs: a body of the game's own kept as a proxy becomes ours, out of sight") {
+  CHECK(npcs::OwnBody(true, false, true, false));
+  CHECK_FALSE(npcs::OwnBody(false, false, true, false)); // ours already
+  CHECK_FALSE(npcs::OwnBody(true, true, true, false));   // a placed NPC keeps its own
+  CHECK_FALSE(npcs::OwnBody(true, false, false, false)); // down, dead, seated, not ready
+  CHECK_FALSE(npcs::OwnBody(true, false, true, true));   // in sight: not swapped there
+}
+
 TEST_CASE("npcs: a stray proxy is put back: far at once, near after 2 s, out of sight first") {
   CHECK(npcs::Movable(true, false, false, false, false));
   CHECK_FALSE(npcs::Movable(false, false, false, false, false));

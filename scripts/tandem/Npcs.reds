@@ -2374,9 +2374,10 @@ public class TandemNpcs {
       let gone = TandemNpcRules.BodyGone(keep, proxy.seenAt, IsDefined(this.ProxyBody(proxy.id)), proxy.goneSince, now);
       proxy.goneSince = gone.since;
       if gone.due {
-        TandemNative.Log(s"consistency: proxy \(proxy.npc) lost its body\(proxy.dead ? ", corpse dropped" : ", spawned again")");
+        let whose = proxy.native ? "the game's own" : "ours";
+        TandemNative.Log(s"consistency: proxy \(proxy.npc) lost its body (\(whose))\(proxy.dead ? ", corpse dropped" : ", spawned again")");
         if !streamed {
-          TandemDegraded.Fallback("proxy respawned", s"proxy \(proxy.npc) lost its body\(proxy.dead ? ": its corpse is dropped" : "")");
+          TandemDegraded.Fallback("proxy respawned", s"proxy \(proxy.npc) lost its body (\(whose))\(proxy.dead ? ": its corpse is dropped" : "")");
         }
         keep = false;
         // (A body of the game's own that streamed out comes back as one
@@ -2388,6 +2389,7 @@ public class TandemNpcs {
       if keep {
         ArrayPush(kept, proxy);
         this.CheckDownHere(proxy, takedowns, now);
+        this.KeepBody(proxy);
       } else {
         this.NoteGone(proxy.npc, proxy.orphanSince > 0.0 ? "orphaned" : "lost its body");
         TandemNative.UnregisterPuppet(TandemNative.NpcPuppetId(proxy.npc));
@@ -2396,6 +2398,27 @@ public class TandemNpcs {
     }
     this.m_proxies = kept;
     return lost;
+  }
+
+  // A body of the game's own kept as a proxy (an NPC of ours handed over in
+  // place) is the game's to take back once our V is gone, and our V going is
+  // why it was handed over: a crowd manager despawns its agents out of its
+  // area (vehicles.md §13.192; a passer-by 10 s after it was handed over,
+  // soak-host 2026-12-05), a spawner streams its own out. Out of sight, it
+  // gets a body of ours, which nothing streams out (npcs::OwnBody); the old
+  // one goes the crowd's way (Dispose).
+  private func KeepBody(proxy: ref<TandemNpcProxy>) -> Void {
+    if !proxy.native {
+      return;
+    }
+    let body = this.ProxyBody(proxy.id) as GameObject;
+    if !IsDefined(body) {
+      return;
+    }
+    let movable = TandemNpcRules.Movable(proxy.ready, proxy.dead, proxy.down, proxy.seatWaits, EntityID.IsDefined(proxy.seatedIn));
+    if TandemNpcRules.OwnBody(proxy.native, EntityID.IsStatic(proxy.id), movable, TandemSight.Seen(this.m_game, body, 1.8, 0.5)) {
+      this.Rebody(proxy, false, "had the game's own body, which it takes back once our V is gone");
+    }
   }
 
   // A proxy far from where its owner says: over 20 m at once; over 3 m when
