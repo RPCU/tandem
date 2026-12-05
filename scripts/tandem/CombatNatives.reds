@@ -103,6 +103,11 @@ public native class TandemFight extends IScriptable {
   public static native func SendBossState(npc: Uint32, health: Float, effects: array<TweakDBID>, spots: array<Int32>)
   public static native func BossEffects(npc: Uint32) -> array<TweakDBID>
   public static native func BossSpots(npc: Uint32) -> array<Int32>
+  // Owner: one of our NPCs' attitude to each V (TandemNpcRules.AttitudeMask),
+  // when it changes. Another game's: what its owner said last (never said:
+  // every V unknown).
+  public static native func SendNpcAttitude(npc: Uint32, towards: Int32)
+  public static native func NpcAttitudes(npc: Uint32) -> Int32
   public static native func ForgetBoss(npc: Uint32)
   // Any thread: a boss's AI event or scripted kill, queued for the tick.
   public static native func QueueBossAiEvent(entity: EntityID, name: CName)

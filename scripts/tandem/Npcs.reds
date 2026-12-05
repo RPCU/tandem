@@ -34,6 +34,11 @@ public class TandemNpcKnown {
   public let lastHitAt: Float;
   // Which Vs it has detected, as last said (Detected's mask).
   public let detects: Int32;
+  // Its attitude to each V as last said (TandemAttitudes.Say), once said,
+  // and when it was last read.
+  public let attitudes: Int32;
+  public let attitudesSaid: Bool;
+  public let attitudesAt: Float;
   // When our own V last hit it (KillerOf: a guest's later hit or takedown
   // wins over the game naming our V).
   public let lastOwnHitAt: Float;
@@ -80,6 +85,10 @@ public class TandemNpcProxy {
   // non-lethal hit: its body lies there, still to be hit).
   public let poise: Float;
   public let down: Bool;
+  // Its owner's word on its attitude to each V as last applied
+  // (TandemAttitudes.Mirror; npcs::AttitudeMask's form), once there is one.
+  public let attitudes: Int32;
+  public let attitudesSet: Bool;
   // Consistency checks (Check): since when the host has no such NPC, and
   // since when its body is gone (0: not so).
   public let orphanSince: Float;
@@ -1546,6 +1555,7 @@ public class TandemNpcs {
       known.detects = mask;
     }
     this.Notice(known.npc, npc, watched, mask);
+    TandemAttitudes.Say(this.m_now, npc, known, watched);
     if sampling {
       this.m_anims.Sample(npc, known.npc, this.m_you, EntityID.IsDefined(known.seatVehicle));
     }

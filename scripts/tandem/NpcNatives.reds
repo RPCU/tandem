@@ -64,6 +64,15 @@ public native class TandemNpcRules extends IScriptable {
   public static native func RestoreEffect(valid: Bool, worn: Bool) -> Bool
   public static native func RestoreTime(valid: Bool, remaining: Float) -> Bool
   public static native func HostileTo(mask: Int32, player: Uint32) -> Bool
+  // Attitudes (npcs.md, "Attitudes"): our NPC's to each V (index i: player
+  // i + 1, EAIAttitude; -1 no such V) as its owner's word; that word's to a
+  // player (-1 unknown); a proxy's to give towards that player's V from its
+  // owner's word, when it changed since the one applied (-1: leave it); the
+  // word applied after a round (present: bit player - 1, that V was there).
+  public static native func AttitudeMask(attitudes: array<Int32>) -> Int32
+  public static native func AttitudeOf(mask: Int32, player: Uint32) -> Int32
+  public static native func MirrorAttitude(said: Int32, applied: Int32, player: Uint32, current: Int32) -> Int32
+  public static native func MirrorApplied(said: Int32, applied: Int32, present: Int32) -> Int32
   // Another player's status effect on our NPC: dropped; still waiting for
   // its player's puppet.
   public static native func EffectDropped(dead: Bool, relicMark: Bool, ownMarker: Bool, valid: Bool) -> Bool

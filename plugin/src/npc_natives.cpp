@@ -128,6 +128,19 @@ struct TandemNpcRules : Red::IScriptable {
   static bool HostileTo(std::int32_t mask, std::uint32_t player) {
     return npcs::HostileTo(mask, player);
   }
+  static std::int32_t AttitudeMask(Red::DynArray<std::int32_t> attitudes) {
+    return npcs::AttitudeMask({attitudes.begin(), attitudes.end()});
+  }
+  static std::int32_t AttitudeOf(std::int32_t mask, std::uint32_t player) {
+    return npcs::AttitudeOf(mask, player);
+  }
+  static std::int32_t MirrorAttitude(std::int32_t said, std::int32_t applied, std::uint32_t player,
+                                     std::int32_t current) {
+    return npcs::MirrorAttitude(said, applied, player, current);
+  }
+  static std::int32_t MirrorApplied(std::int32_t said, std::int32_t applied, std::int32_t present) {
+    return npcs::MirrorApplied(said, applied, present);
+  }
   static bool EffectDropped(bool dead, bool relicMark, bool ownMarker, bool valid) {
     return npcs::EffectDropped(dead, relicMark, ownMarker, valid);
   }
@@ -273,6 +286,10 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcRules, "TandemNpcRules", {
   RTTI_METHOD(RestoreEffect);
   RTTI_METHOD(RestoreTime);
   RTTI_METHOD(HostileTo);
+  RTTI_METHOD(AttitudeMask);
+  RTTI_METHOD(AttitudeOf);
+  RTTI_METHOD(MirrorAttitude);
+  RTTI_METHOD(MirrorApplied);
   RTTI_METHOD(EffectDropped);
   RTTI_METHOD(EffectWaits);
   RTTI_METHOD(SpawnFor);
