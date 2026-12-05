@@ -41,6 +41,17 @@ are tried. A shell variable in a pattern ($x)
 matches anything. A pattern that matches no format is reported with the
 formats nearest to it; one that grep -E reads otherwise (a \\d) is too.
 
+Value shapes and roles: a script local typed by its own values (`c ? 0.0 :
+f()` is a Float), an Int a ternary's condition says is not 0, and
+FloatToStringPrec (no trailing zeros) print as they do; a number matched
+only inside another topic's notice texts is no match; `expect_value V '~'
+RE` holds no number the line building that value prints otherwise; a
+variable set to one word (`$(… | cut -d' ' -fN)`) holds no space, and its
+pattern must match with each Class.Func(...) read as that class's own; an
+awaited line said once per game run (`if !this.m_x { this.m_x = true; …`,
+never false again) may be behind the mark (testing.md, "What the game runs
+caught").
+
 Usage: tools/scenarios-patterns.py [-v] [SCENARIO.sh...]   (exit 1 on a finding)
 """
 
@@ -58,6 +69,17 @@ except ImportError:  # Python < 3.11
 
 ROOT = Path(__file__).resolve().parent.parent
 VAR = "\ue000"  # a shell expansion inside a pattern
+WORD_VARS = {}  # a character standing for a variable that holds one word -> its class
+
+
+def word_var(regex):
+    """The character a one-word variable of that class stands as in a pattern."""
+    for c, r in WORD_VARS.items():
+        if r == regex:
+            return c
+    c = chr(0xE010 + len(WORD_VARS))
+    WORD_VARS[c] = regex
+    return c
 OTHER = "\uffff"  # every character no format or pattern names
 
 # Wildcards, as regexes. A value: up to three words, none ending with a
@@ -71,6 +93,13 @@ INT = r"-?[0-9]+"
 FLOAT = r"-?[0-9]+\.[0-9]{6}"
 BOOL = r"(?:true|false)"
 HEX = r"(?:0x)?[0-9a-fA-F]+"
+# An Int a ternary's condition says is not 0 (`n != 0u ? s", n \(n)" : ""`:
+# pair-remote-own-car waited for ", shared vehicle 0", b29).
+NONZERO = r"-?[1-9][0-9]*"
+# FloatToStringPrec(x, N): no trailing zeros (2.0 at 2 digits is "2":
+# hostworld-leave waited for "upgraded 2.00", 2026-11-30).
+PREC = r"-?[0-9]+(?:\.[0-9]*[1-9])?"
+NUMBERS = {INT: "an Int", FLOAT: "a Float (six decimals)", NONZERO: "an Int, not 0", PREC: "FloatToStringPrec's (no trailing zeros)"}
 LONGEST = 40000  # a value's regex beyond this is a plain wildcard
 INT_TYPES = {"Int8", "Int16", "Int32", "Int64", "Uint8", "Uint16", "Uint32", "Uint64"}
 # Vanilla and Codeware functions whose result is a number.
@@ -79,13 +108,15 @@ NUMERIC = {
     "RandRange": INT, "Clamp": INT, "Min": INT, "Max": INT, "StringToInt": INT,
     "RandRangeF": FLOAT, "AbsF": FLOAT, "MinF": FLOAT, "MaxF": FLOAT, "ClampF": FLOAT, "SqrtF": FLOAT,
     "Distance": FLOAT, "Distance2D": FLOAT, "Length": FLOAT, "ToFloat": FLOAT, "GetFloat": FLOAT,
-    "StringToFloat": FLOAT,
+    "StringToFloat": FLOAT, "FloatToStringPrec": PREC,
 }
 TEXT_CALLS = {"English", "Get", "F", "FE", "T"}  # TandemText's: a key's text
 CPP_INTS = {"int", "unsigned", "uint8_t", "uint16_t", "uint32_t", "uint64_t", "int8_t", "int16_t",
             "int32_t", "int64_t", "size_t", "long"}
 C_FORMATS = {"Log", "Info", "Warn", "Debug", "Always", "Error", "format", "println"}
 R_LOGS = re.compile(r"Log\w*|Once")
+TEXTS = ""  # the regex of every TandemText text (collect)
+QUALIFIED = False
 NOT_FUNCS = {"if", "for", "while", "switch", "catch", "return", "sizeof", "decltype", "else", "do"}
 
 
@@ -350,6 +381,10 @@ class Source:
         self.params = {}  # name -> {(function, index)}
         self.memo, self.busy = {}, set()
         self.names = {}
+        self.nonzero = None  # an Int a ternary's condition says is not 0
+        self.latched = {}  # token index -> the field a once-only block is latched by
+        if reds:
+            self.latches()
         if reds:
             world.declare(text, self.names)
         self.scan()
@@ -358,17 +393,22 @@ class Source:
         return f"{self.path}:{line}"
 
     def scan(self):
-        toks, stack = self.toks, []
+        toks, stack, classes = self.toks, [], []
         for k, (kind, value, _) in enumerate(toks):
             if kind == "op" and value == "{":
                 stack.append(self.function_at(k))
+                classes.append(self.class_at(k))
             elif kind == "op" and value == "}" and stack:
                 stack.pop()
+                classes.pop()
             elif kind == "word" and value == "return":
                 owner = next((name for name in reversed(stack) if name), None)
                 end = expression_end(toks, k + 1)
                 if owner and end > k + 1:
                     self.world.returns.setdefault((self.reds, owner), []).append((self, toks[k + 1:end]))
+                    cls = next((name for name in reversed(classes) if name), None)
+                    if self.reds and cls:
+                        self.world.returns.setdefault((True, cls + "." + owner), []).append((self, toks[k + 1:end]))
             elif kind == "word" and k + 1 < len(toks):
                 if toks[k + 1][1] == "(" and value not in NOT_FUNCS and not (self.reds and k and toks[k - 1][1] == "func"):
                     close = matching(toks, k + 1)
@@ -379,6 +419,13 @@ class Source:
                 if not self.reds and k and toks[k - 1][1] in (".", "->"):
                     continue  # a member, or a designated initializer
                 self.assignment(k)
+
+    def class_at(self, k):
+        """The name of the class whose body opens at toks[k], if one does."""
+        toks, j = self.toks, k - 1
+        while j >= 1 and toks[j][0] == "word" and toks[j - 1][1] != "class":
+            j -= 1
+        return toks[j][1] if self.reds and j >= 1 and toks[j][0] == "word" and toks[j - 1][1] == "class" else None
 
     def function_at(self, k):
         """The name of the function whose body opens at toks[k], if one does."""
@@ -447,7 +494,15 @@ class Source:
         if len(split_top(toks, ["?"])) > 1:
             branches = self.ternary(toks)
             if branches:
-                return either([self.value(b, depth + 1) for b in branches])
+                # (cond ? then : else: then sees what cond says of a number)
+                cond = toks[:len(toks) - len(branches[0]) - len(branches[1]) - 2]
+                said = self.nonzero
+                m = re.fullmatch(r"(\w+(?:\.\w+)*)(?:!=0u?|>0u?)", "".join(t[1] if isinstance(t[1], str) else "\0" for t in cond))
+                self.nonzero = m.group(1) if m and self.reds else None
+                vals = [self.value(branches[0], depth + 1)]
+                self.nonzero = said
+                vals.append(self.value(branches[1], depth + 1))
+                return self.one_type(vals) or either(vals)
         if len(split_top(toks, ["==", "!=", "<=", ">=", "&&", "||"])) > 1 or toks[0][1] == "!":
             return typed(BOOL)
         if self.reds and len(split_top(comparisons(toks), ["<", ">"])) > 1:
@@ -517,6 +572,26 @@ class Source:
                     return toks[cond + 1:k], toks[k + 1:]
         return None
 
+    def one_type(self, vals, name=None, declared_only=False):
+        """A script value has one type: a number's (or Bool's), when one of
+        the texts it can be is typed that way and the rest are unknown
+        (`let seconds = c ? 0.0 : ps.GetDistractionDuration(a)`: a Float,
+        printed 0.000000; pair-device-steam waited for "0 s", b29). A name
+        declared in the file with another type is left alone; one with no
+        value of its own takes its one declared type (a parameter)."""
+        if not self.reds:
+            return None
+        declared = {self.world.regex(k) for k in self.names.get(name, ())} if name is not None else set()
+        if declared_only:
+            kinds = declared if declared in ({INT}, {FLOAT}, {BOOL}) else set()
+        else:
+            kinds = {v.regex for v in vals if v.regex in (INT, FLOAT, BOOL)}
+            if len(kinds) != 1 or not all(v.regex in kinds or v is WILD for v in vals):
+                return None
+            if declared and declared != kinds:
+                return None
+        return typed(next(iter(kinds))) if len(kinds) == 1 else None
+
     @staticmethod
     def numeric(vals):
         if any(v.regex == FLOAT for v in vals):
@@ -530,13 +605,22 @@ class Source:
             return Val.lit(parts[0])
         vals = []
         for p in parts:
-            if isinstance(p, tuple):
+            if isinstance(p, tuple) and self.nonzero and re.sub(r"\s", "", p[1]) == self.nonzero:
+                vals.append(typed(NONZERO))
+            elif isinstance(p, tuple):
                 vals.append(self.value(tokens(p[1], True), depth + 1))
             elif p:
                 vals.append(Val.lit(p))
         return concat(vals) if vals else Val.lit("")
 
     def call(self, toks, at, depth):
+        said, self.nonzero = self.nonzero, None  # (a condition of here, not of there)
+        try:
+            return self.call_of(toks, at, depth)
+        finally:
+            self.nonzero = said
+
+    def call_of(self, toks, at, depth):
         name = toks[at - 1][1]
         args = [a for a in split_top(toks[at + 1:-1], [","]) if a]
         if self.reds:
@@ -558,6 +642,11 @@ class Source:
             if name == ">" and at >= 2 and toks[at - 2][1] in CPP_INTS:  # static_cast<int>(x)
                 return typed(INT)
         returns = self.world.returns.get((self.reds, name))
+        # Class.Func(...): that class's function, not every class's of that
+        # name (TandemDevices.Name gave the devices' lines every notice's
+        # text: pair-remote-camera's "at camera $camera: " matched, b29).
+        if self.reds and QUALIFIED and at >= 3 and toks[at - 2][1] == "." and toks[at - 3][0] == "word":
+            returns = self.world.returns.get((True, toks[at - 3][1] + "." + name), returns)
         if returns and depth < 6:
             vals = []
             for source, ret in returns[:24]:
@@ -583,14 +672,22 @@ class Source:
         if name in self.busy or depth > 6:
             return WILD
         self.busy.add(name)
+        said, self.nonzero = self.nonzero, None
         first, more = [], []
         for op, expr in self.vars.get(name, ()):
             (more if op == "+=" else first).append(self.value(expr, depth + 1))
+        # (its own assignments, a parameter's declared type: callers are
+        # found by the function's name only, any class's)
+        if first and not more and (one := self.one_type(first, name)) and one.regex == FLOAT:
+            self.nonzero = said
+            self.busy.discard(name)
+            return self.memo.setdefault(name, one)
         for function, index in sorted(self.params.get(name, ())):
             calls = self.world.calls.get((self.reds, function), [])
             for source, args in calls[:30]:
                 if index < len(args) and args[index]:
                     first.append(source.value(args[index], depth + 2))
+        self.nonzero = said
         self.busy.discard(name)
         numbers = {INT, FLOAT}
         if first + more and all(v.regex in numbers for v in first + more):
@@ -641,12 +738,12 @@ class Source:
                 close = matching(toks, k)
                 args = [a for a in split_top(toks[k + 1:close], [","]) if a]
                 if args and not self.reds and name in C_FORMATS and all(t[0] == "str" for t in args[0]):
-                    out.append((self.format_call(args, 0), self.where(line)))
+                    out.append((self.format_call(args, 0), self.where(line), self.latched.get(k)))
                     used.update(range(k, close + 1))
                 elif args and self.reds and R_LOGS.fullmatch(name):
                     for arg in args:
                         if not any(t[0] == "str" for t in arg):
-                            out.append((self.value(arg), self.where(line)))
+                            out.append((self.value(arg), self.where(line), self.latched.get(k)))
             if kind != "str" or k in used:
                 continue
             # A string expression: the whole sum it is in.
@@ -665,7 +762,28 @@ class Source:
             val = self.value(toks[start:end])
             if start and toks[start - 1][1] == "+=":
                 val = concat([WILD, val])
-            out.append((val, self.where(line)))
+            out.append((val, self.where(line), self.latched.get(k)))
+
+    def latches(self):
+        """The tokens of each block a field latches once per game run:
+        `if !this.m_said { this.m_said = true; ... }`, the field set false
+        nowhere in the file (pair-hostworld-nodes awaited the host's keys
+        line after its mark: said once, at its start, b32)."""
+        toks, text = self.toks, None
+        for k in range(len(toks) - 5):
+            if [t[1] for t in toks[k:k + 4]] != ["if", "!", "this", "."] or toks[k + 5][1] != "{":
+                continue
+            field = toks[k + 4][1]
+            close = matching(toks, k + 5)
+            body = [t[1] for t in toks[k + 5:close]]
+            if not any(body[i:i + 5] == ["this", ".", field, "=", "true"] for i in range(len(body))):
+                continue
+            if text is None:
+                text = "".join(t[1] for t in toks if t[0] in ("word", "op"))
+            if re.search(r"\b" + re.escape(field) + r"=false", text):
+                continue
+            for j in range(k + 5, close):
+                self.latched[j] = field
 
     def operand_start(self, j):
         """The first token of the operand that ends at toks[j]."""
@@ -699,10 +817,12 @@ def worth(val):
 
 
 class Format:
-    __slots__ = ("regex", "text", "where", "grams", "shown", "nfa")
+    __slots__ = ("regex", "text", "where", "grams", "shown", "nfa", "once", "texts")
 
-    def __init__(self, val, where):
+    def __init__(self, val, where, once=None):
         self.regex, self.text, self.where = val.regex, val.text, where
+        self.once = once  # said once per game run: the field that latches it
+        self.texts = bool(TEXTS) and TEXTS in val.regex  # holds TandemText's texts
         if self.regex.endswith(GENERIC):
             self.regex = self.regex[: -len(GENERIC)] + TAIL
         # Trigrams of all its literal text, and of the text it shows.
@@ -756,15 +876,17 @@ def collect():
         pieces = [WILD if piece in ("{1}", "{2}") else Val.lit(piece) for piece in re.split(r"(\{[12]\})", body) if piece]
         texts.append((key, concat(pieces)))
     world.texts = Val("(?:" + "|".join(v.regex for _, v in texts) + ")", "…")
+    global TEXTS
+    TEXTS = world.texts.regex
     game, peer = [], []
     for source in sources:
         found = []
         source.formats(found)
-        for val, where in found:
+        for val, where, once in found:
             for one in lines_of(val):
                 if one.text.startswith("coop notice: …") or not worth(one):
                     continue  # TandemText.Say: one format per key below
-                game.append(Format(concat([Val.lit("[script] "), one]), where))
+                game.append(Format(concat([Val.lit("[script] "), one]), where, once))
     for key, val in texts:
         for shown in ("", " (not shown: notices)"):
             game.append(Format(concat([Val.lit("[script] coop notice: "), val, Val.lit(f" [{key}]{shown}")]), f"scripts/tandem/Text.reds ({key})"))
@@ -773,7 +895,7 @@ def collect():
         found = []
         source.formats(found)
         top = source.path.parts[0]
-        for val, where in found:
+        for val, where, _ in found:
             for one in lines_of(val):
                 if one.text.startswith("[script] …") or not worth(one):
                     continue  # the scripts' own lines, collected above
@@ -1046,8 +1168,16 @@ PEER_CALLS = {"expect_peer": 1, "expect_peer2": 1, "reject_peer": 1}
 COMMAND_START = {";", "&&", "||", "then", "else", "do", "{", "!", "|", "(", "if", "while", "until"}
 
 
-def shell_words(line):
-    """The words of a shell line: (text with expansions as VAR, quoted)."""
+def shell_words(line, one_word=()):
+    """The words of a shell line: (text with expansions as VAR, or WORD_VAR
+    for a variable that holds one word, quoted)."""
+
+    def var(i):
+        m = re.match(r"\$\{?(\w+)\}?", line[i:])
+        if m and m.group(1) in one_word and (line[i + 1] != "{" or m.group(0).endswith("}")):
+            return word_var(one_word[m.group(1)])
+        return VAR
+
     words, i, n = [], 0, len(line)
     while i < n:
         if line[i].isspace():
@@ -1077,15 +1207,15 @@ def shell_words(line):
                         buf.append(line[i + 1])
                         i += 2
                     elif line[i] == "$" and i + 1 < n and (line[i + 1].isalnum() or line[i + 1] in "_{(?#@*!"):
+                        buf.append(var(i))
                         i = expansion(line, i)
-                        buf.append(VAR)
                     else:
                         buf.append(line[i])
                         i += 1
                 i += 1
             elif c == "$" and i + 1 < n and (line[i + 1].isalnum() or line[i + 1] in "_{(?#@*!"):
+                buf.append(var(i))
                 i = expansion(line, i)
-                buf.append(VAR)
             elif c == "\\" and i + 1 < n:
                 buf.append(line[i + 1])
                 i += 2
@@ -1121,8 +1251,55 @@ def expansion(line, i):
 
 def patterns(path):
     """(line, side, pattern) of every log pattern a scenario reads."""
+    for line, side, pattern, _ in patterns_called(path):
+        if side != "value":
+            yield line, side, pattern
+
+
+# A variable that holds one word: `x=$(… | cut -d' ' -fN)`, `x=$(… | grep -oE
+# '[0-9]+$')`, `x=$(… | awk '{ print $N }')`: in a pattern, no spaces
+# (pair-remote-camera's "at camera $camera: " held the camera's class name
+# too, b29).
+ONE_WORD = re.compile(r"""^\s*(\w+)=\$\(.*\|\s*(?:cut\s+-d\s*['"] ['"]\s+-f\s*[0-9]+|grep\s+-oE?\s+'\[[^]' ]*\][+*]\$?'|awk\s+'\{\s*print\s+\$[0-9]+\s*\}')\s*\)\s*$""")
+
+
+def word_class(line):
+    """The characters of the one word a ONE_WORD line keeps: the class its
+    grep -oE gives that word ('nearest camera [0-9a-f]+' cut at -f3: hex),
+    else no space."""
+    grep = re.search(r"grep\s+-oE?\s+'([^']*)'", line)
+    cut = re.search(r"cut\s+-d\s*['\"] ['\"]\s+-f\s*([0-9]+)", line)
+    if grep:
+        fields = grep.group(1).rstrip("$").split(" ")
+        field = fields[int(cut.group(1)) - 1] if cut and int(cut.group(1)) <= len(fields) else fields[-1] if not cut else ""
+        if re.fullmatch(r"\[[^]\[ ]*\][+*]", field):
+            return field
+    return "[^ ]*"
+
+
+def one_word_vars(text):
+    """{variable: its word's class} of the variables a scenario only ever
+    sets to one word."""
+    words, others = {}, set()
+    for line in text.splitlines():
+        if m := re.match(r"\s*(\w+)=", line):
+            if ONE_WORD.match(line):
+                words.setdefault(m.group(1), set()).add(word_class(line))
+            else:
+                others.add(m.group(1))
+        others.update(re.findall(r"^\s*(?:p?query|await_p?value|await_changed|world_fact)\s+(\w+)", line))
+        others.update(re.findall(r"\bfor\s+(\w+)\s+in\b", line))
+        for names in re.findall(r"\bread\s+(?:-\w+\s+)*([\w ]+)", line):
+            others.update(names.split())
+    return {name: next(iter(kinds)) if len(kinds) == 1 else "[^ ]*" for name, kinds in words.items() if name not in others}
+
+
+def patterns_called(path):
+    """(line, side, pattern, call) of every log pattern a scenario reads."""
+    text = path.read_text()
+    one_word = one_word_vars(text)
     pending, start = "", 0
-    for number, raw in enumerate(path.read_text().splitlines(), 1):
+    for number, raw in enumerate(text.splitlines(), 1):
         if not pending:
             start = number
         if raw.endswith("\\"):
@@ -1131,7 +1308,7 @@ def patterns(path):
         line, pending = pending + raw, ""
         if line.lstrip().startswith("#"):
             continue
-        words = shell_words(line)
+        words = shell_words(line, one_word)
         calls = GAME_CALLS | PEER_CALLS
         for k, (word, quoted) in enumerate(words):
             if quoted:
@@ -1139,7 +1316,7 @@ def patterns(path):
             command = k == 0 or words[k - 1][0] in COMMAND_START
             if command and word in calls and k + calls[word] < len(words):
                 side = "peer" if word in PEER_CALLS else "game"
-                yield start, side, words[k + calls[word]][0]
+                yield start, side, words[k + calls[word]][0], word
             # query VAR WHAT ARGS waits for "test query: WHAT ARGS = VALUE".
             if command and word in QUERY_CALLS and k + QUERY_CALLS[word] < len(words):
                 asked = []
@@ -1147,7 +1324,12 @@ def patterns(path):
                     if w in COMMAND_START or w in (";", "&&", "||", ")"):
                         break
                     asked.append(re.sub(r"([\\.\[\]()*+?{}|^$])", r"\\\1", w))
-                yield start, "game", "test query: " + " ".join(asked) + " = "
+                yield start, "game", "test query: " + " ".join(asked) + " = ", word
+            # expect_value VAR '~' 'RE': RE against a query's value.
+            if command and word in ("expect_value", "await_value", "await_pvalue") and k + 3 < len(words):
+                at = k + 2
+                if words[at][0] == "~" and words[at + 1][1]:
+                    yield start, "value", words[at + 1][0], word
             if word in ("grep", "has") and k >= 2 and words[k - 1][0] == "|" and words[k - 2][0] == "since":
                 rest = [w for w, _ in words[k + 1:]]
                 rest = rest[:next((n for n, w in enumerate(rest) if w in ("|", ";", ")", "&&", "||")), len(rest))]
@@ -1155,7 +1337,7 @@ def patterns(path):
                 values = [w for w in rest if not w.startswith("-")]
                 letters = "".join(o.lstrip("-") for o in options if not o.startswith("--"))
                 if values and not set(letters) & set("efv"):
-                    yield start, "game", values[0]
+                    yield start, "game", values[0], word
 
 
 def ere_to_python(pattern):
@@ -1167,6 +1349,8 @@ def ere_to_python(pattern):
     pattern = re.sub(r"\[:(\w+):\]", lambda m: classes.get(m.group(1), m.group(0)), pattern)
     pattern = re.sub(r"\\[<>]", "", pattern)
     pattern = pattern.replace(VAR, "(?:.*)")
+    for c, r in WORD_VARS.items():
+        pattern = pattern.replace(c, ONE_WORD_RE + "(?:" + r + ")")
     try:
         re.compile(pattern)
     except re.error as error:
@@ -1232,7 +1416,8 @@ def unique(formats):
     """One format per regex (the first place that writes it)."""
     seen = {}
     for f in formats:
-        seen.setdefault(f.regex, f)
+        if f.regex not in seen or seen[f.regex].once and not f.once:
+            seen[f.regex] = f
     return list(seen.values())
 
 
@@ -1286,7 +1471,8 @@ class Checker:
         out = [common(runs, self.formats[n].text) + (self.formats[n],) for n, _ in score.most_common(60)]
         return sorted(out, key=lambda c: -c[0])
 
-    def search(self, regex):
+    def search(self, regex, skip=None):
+        """skip(format): a format not to try."""
         runs = [r for r in required_runs(regex) if len(r) >= 3 and VAR not in r]
         if not runs:
             return None
@@ -1313,6 +1499,8 @@ class Checker:
         visible = {n: len(trigrams & formats[n].shown) for n in candidates}
         for n in sorted(candidates, key=lambda n: (-visible[n], -score[n], len(formats[n].regex))):
             f = formats[n]
+            if skip and skip(f):
+                continue
             if f.nfa is None:
                 f.nfa = compile_regex(f.regex, alphabet, False)
             if intersect(f.nfa, pat, first_word):
@@ -1376,6 +1564,77 @@ def other_line(branch, hit, closest, own, other, only):
     return theirs[0][1]
 
 
+ONE_WORD_RE = "(?:)"  # before a one-word variable in a pattern (ere_to_python)
+
+
+def qualified_checkers(alphabet):
+    """The checkers of the formats collected again, each Class.Func(...)
+    read as that class's own."""
+    global QUALIFIED
+    QUALIFIED = True
+    try:
+        game, peer = (unique(side) for side in collect())
+    finally:
+        QUALIFIED = False
+    return {"game": Checker(game, alphabet), "peer": Checker(peer, alphabet)}
+
+
+# What waits for a line to come (not what counts or refuses one).
+AWAITED = {"expect", "expect_partner", "expect_peer", "expect_peer2", "await_report", "await_preport"}
+# A number of a pattern's own text, between words ("m: 0 s", "upgraded 2.00 ").
+NUMBER = re.compile(r"(?<![\w.])-?[0-9]+(?:\.[0-9]+)?(?![\w.])")
+
+
+def topic_of(text):
+    text = text.replace("[script] ", "", 1)
+    return text[:text.index(": ") + 2] if ": " in text else None
+
+
+def own_line(branch, hit, topic, call, checker):
+    """Why a pattern's match is not one: a line said once per game run
+    awaited (it may be behind the mark: pair-hostworld-nodes, b32), or a
+    number matched only inside another topic's notice texts (the phone's
+    actions held "devices: … 0 s, by our V" and "shared vehicle 0": a Float
+    and a guarded Int print otherwise, pair-device-steam and
+    pair-remote-own-car, b29)."""
+    if hit.once and call in AWAITED:
+        other, _ = checker.search(branch, skip=lambda f: f.once or f.texts and topic_of(f.text) != topic)
+        if other is None:
+            return f"awaits a line said once per game run ({hit.where}: this.{hit.once} is never false again): it may be behind the mark; await what the run itself writes"
+    if hit.texts and topic and topic_of(hit.text) != topic and any(NUMBER.search(r) for r in required_runs(branch)):
+        other, near = checker.search(branch, skip=lambda f: f.texts and topic_of(f.text) != topic)
+        if other is None:
+            nearest_line = f": {near[0].where}: {near[0].text[:120]}" if near else ""
+            return f"matches only inside {hit.where}'s notice texts; no line of its own prints its number so{nearest_line}"
+    return None
+
+
+def literal_items(regex):
+    """A regex's top-level text: its literal characters, \x01 for the rest."""
+    out = []
+    for op, av in P.parse(regex):
+        out.append(chr(av) if op is C.LITERAL else "" if op in (C.AT,) else "\x01")
+    return "".join(out)
+
+
+def number_shapes(regex, checker):
+    """A number written between a value pattern's words that the line
+    building that value cannot print so (hostworld-leave waited for
+    "upgraded 2.00": FloatToStringPrec prints 2, 2026-11-30)."""
+    text = literal_items(regex)
+    for m in NUMBER.finditer(text):
+        left = text[:m.start()].rsplit("\x01", 1)[-1]
+        right = text[m.end():].split("\x01", 1)[0]
+        if not re.search(r"[A-Za-z]{3}", left) or (m.end() + len(right) < len(text) and not right):
+            continue
+        mini = re.escape(left[-24:]) + re.escape(m.group(0)) + re.escape(right[:12])
+        word = re.findall(r"[A-Za-z]{3,}", left)[-1]
+        alike = [f for f in checker.formats if word + " …" in f.text or word + ": …" in f.text]
+        if alike and not any(checker.matches(mini, checker.loose(f)) for f in alike):
+            return f"has {m.group(0)} after '{left.strip()}', which {alike[0].where} prints otherwise: {alike[0].text[:120]}"
+    return None
+
+
 def self_check():
     """The mistakes of 2026-12-05 these checks were written for are found:
     each alternative alone; the game's "joined (player" awaited in the
@@ -1392,6 +1651,59 @@ def self_check():
         hit, _ = p.check(pattern)
         found = other_line(pattern, hit, p.closest(pattern), p, g, set(range(len(game))))
         assert bool(found) == flagged, (pattern, found)
+    self_check_shapes()
+
+
+def lines_of_source(text):
+    """{format's text: (regex, once)} of a script snippet."""
+    world = World()
+    world.declare(text)
+    found = []
+    Source(Path("t.reds"), text, True, world).formats(found)
+    return {v.text: (v.regex, once) for v, _, once in found}
+
+
+def self_check_shapes():
+    """The value shapes, marks and roles of b29 to b32 are still found:
+    a Float local (pair-device-steam's "0 s"), an Int its ternary says is
+    not 0 (pair-remote-own-car's "shared vehicle 0"), FloatToStringPrec
+    (hostworld-leave's "2.00"), a one-word variable (pair-remote-camera), a
+    number inside another topic's notice texts, a line said once per game
+    run (pair-hostworld-nodes)."""
+    steam = lines_of_source('func F(c: Int32) { let seconds = c == 3 ? 0.0 : ps.GetDistractionDuration(a);\n'
+                            '  TandemNative.Log(s"devices: hack at \\(d) m: \\(seconds) s, by our V"); }')
+    regex = next(r for t, (r, _) in steam.items() if "by our V" in t)
+    assert re.search(regex, "devices: hack at 3 m: 0.000000 s, by our V") and not re.search(regex, "devices: hack at 3 m: 0 s, by our V")
+    car = lines_of_source('func F() { TandemNative.Log(s"remote: our V drives \\(d) m from its body\\(ours.traffic != 0u ? s", shared vehicle \\(ours.traffic)" : "")"); }')
+    regex = next(r for t, (r, _) in car.items() if "remote:" in t)
+    assert re.fullmatch(regex, "remote: our V drives 4 m from its body, shared vehicle 7")
+    assert not re.fullmatch(regex, "remote: our V drives 4 m from its body, shared vehicle 0")
+    leave = Format(concat([Val.lit("[script] quality "), typed(PREC), Val.lit(" upgraded "), typed(PREC), Val.lit(" level")]), "VRecordTest")
+    checker = Checker([leave], Alphabet(set(leave.text) | set("2.0")))
+    assert number_shapes(r"upgraded 2\.00 .* parts", checker) and not number_shapes(r"upgraded 2 .* parts", checker)
+    camera = "camera=$(since | grep -oE 'nearest camera [0-9a-f]+' | tail -1 | cut -d' ' -f3)\n"
+    assert one_word_vars(camera) == {"camera": "[0-9a-f]+"} and not one_word_vars(camera + "query camera device\n")
+    global QUALIFIED
+    QUALIFIED = True
+    try:
+        named = lines_of_source(
+            'class TandemDevices { public static func Name(d: Int32) -> String { return s"\\(TandemNative.EntityHex(d)) \\(NameToString(c))"; } }\n'
+            'class Other { public func Name() -> String { return "x"; } }\n'
+            'class D { func F() { TandemNative.Log(s"devices: at camera \\(TandemDevices.Name(device)): here"); } }')
+    finally:
+        QUALIFIED = False
+    regex = next(r for t, (r, _) in named.items() if t.startswith("devices:"))
+    assert re.fullmatch(regex, "devices: at camera ab12 Cls: here") and not re.fullmatch(regex, "devices: at camera x: here")
+    held = Format(Val(re.escape("[script] phone: actions: ") + "(?:Join|devices: hack at 1 m: 0 s, by our V)", "[script] phone: actions: …"), "phone")
+    held.texts = True
+    own = Format(concat([Val.lit("[script] devices: hack at "), typed(FLOAT), Val.lit(" m: "), typed(FLOAT), Val.lit(" s, by our V")]), "devices")
+    checker = Checker([held, own], Alphabet(set(held.text + own.text) | set("0123456789.")))
+    pattern = r"devices: hack at [0-9.]+ m: 0 s, by our V"
+    hit, _ = checker.search(pattern)
+    assert hit is held and own_line(pattern, hit, "devices: ", "expect", checker)
+    once = 'class H { let m_said: Bool;\n func T() { if !this.m_said { this.m_said = true; TandemNative.Log("host world: keys said"); } } }'
+    assert lines_of_source(once)["host world: keys said"][1] == "m_said"
+    assert lines_of_source(once.replace("} } }", "} }\n func S() { this.m_said = false; } }"))["host world: keys said"][1] is None
 
 
 def alternatives(regex):
@@ -1470,11 +1782,14 @@ def main(argv):
     names = [a for a in argv if not a.startswith("-")]
     paths = [Path(a).resolve() for a in names] if names else sorted((ROOT / "tools/scenarios").glob("*.sh"))
     game, peer = (unique(side) for side in collect())
-    found = [(path, line, side, pattern) for path in paths for line, side, pattern in patterns(path)]
+    called = [(path, line, side, pattern, call) for path in paths for line, side, pattern, call in patterns_called(path)]
+    found = [(path, line, side, pattern) for path, line, side, pattern, _ in called if side != "value"]
+    calls = {(path, line, pattern): call for path, line, side, pattern, call in called}
+    values = [(path, line, pattern) for path, line, side, pattern, _ in called if side == "value"]
     chars = set()
     for f in game + peer:
         chars.update(f.text)
-    for _, _, _, pattern in found:
+    for _, _, _, pattern, _ in called:
         chars.update(pattern)
     alphabet = Alphabet(chars)
     checkers = {"game": Checker(game, alphabet), "peer": Checker(peer, alphabet)}
@@ -1483,6 +1798,7 @@ def main(argv):
     only = {side: {n for n, f in enumerate(c.formats) if f.regex not in regexes[other]}
             for (side, c), other in zip(checkers.items(), ("peer", "game"))}
     logs = {"game": "the game's log", "peer": "the mock player's log"}
+    qualified = {}
     problems = checked = skipped = 0
     for path, line, side, pattern in found:
         where = f"{path.relative_to(ROOT)}:{line}"
@@ -1497,6 +1813,7 @@ def main(argv):
         branches = alternatives(regex)
         for branch in branches:
             shown = (branch if len(branches) > 1 else pattern).replace("(?:.*)", "$…").replace(VAR, "$…")
+            shown = re.sub(r"\(\?:\)\(\?:[^)]*\)|[\ue010-\ue0ff]", "$…", shown)
             what = f"'{shown}'" + (f" (an alternative of '{pattern.replace(VAR, '$…')}')" if len(branches) > 1 else "")
             result = checkers[side].check(branch)
             if result is None:
@@ -1519,6 +1836,35 @@ def main(argv):
                     problems += 1
                     print(f"{where}: {what} reads as {logs[other]}'s line, not {logs[side]}'s: {theirs.where}: {theirs.text[:160]}", file=sys.stderr)
                     continue
+                if hit and (why := own_line(branch, hit, topic, calls.get((path, line, pattern)), checkers[side])):
+                    problems += 1
+                    print(f"{where}: {what} {why}", file=sys.stderr)
+                    continue
+                # A variable that holds one word, against the lines with
+                # each Class.Func(...) that class's own (another class's
+                # function of that name gave TandemDevices.Name every
+                # notice's text): pair-remote-camera's "at camera $camera: "
+                # left the class name out, b29.
+                if hit and ONE_WORD_RE in branch:
+                    if side not in qualified:
+                        qualified.update(qualified_checkers(alphabet))
+                    other, near = qualified[side].search(branch)
+                    # (and through the line it reads most like, when another
+                    # gives it only through its values: "devices: … …: …")
+                    close = qualified[side].closest(branch)
+                    alike = [f for c, _, f in close if c == close[0][0] >= 12 and topic and topic_of(f.text) == topic] if close else []
+                    words = set(re.findall(r"[A-Za-z]{2,}", " ".join(words_of(branch))))
+                    lacking = other is not None and any(
+                        w not in re.findall(r"[A-Za-z]{2,}", other.text) and all(w in re.findall(r"[A-Za-z]{2,}", f.text) for f in alike)
+                        for w in words)
+                    if lacking and alike and other not in alike and not any(
+                            qualified[side].matches(branch, f) for f in alike):
+                        other, near = None, alike
+                    if other is None:
+                        problems += 1
+                        nearest_line = f": {near[0].where}: {near[0].text[:120]}" if near else ""
+                        print(f"{where}: {what} matches no line with its one-word variable one word (each Class.Func its own class's){nearest_line}", file=sys.stderr)
+                        continue
                 if hit:
                     # Matched only through another line's values, while the
                     # line it reads like cannot give it (pair-device-steam's
@@ -1548,6 +1894,11 @@ def main(argv):
             print(f"{where}: no line of {logs[side]} matches {what}", file=sys.stderr)
             for f in near:
                 print(f"    nearest: {f.where}: {f.text[:200]}", file=sys.stderr)
+    for path, line, pattern in values:
+        regex, why = ere_to_python(pattern)
+        if regex and (why := number_shapes(regex, checkers["game"])):
+            problems += 1
+            print(f"{path.relative_to(ROOT)}:{line}: the value '{pattern.replace(VAR, '$…')}' {why}", file=sys.stderr)
     if verbose:
         print(f"{len(game)} game formats, {len(peer)} mock-player formats; {checked} patterns checked, {skipped} with no literal to check")
     if problems:

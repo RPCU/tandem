@@ -8,6 +8,7 @@ cmd story hub
 expect 'choice: our hub 4242 sent \(2 options\)' 10
 expect_peer "hub: 4242 'Test' with 2 options" 10
 expect_peer 'hover option 1 of hub 4242' 5
+# patterns: the marks' key is "hub N: NAME on I" (Dialogue.reds), a value with a colon, which the collector takes for none
 expect 'choice: marks on hub 4242: tandem-peer on 1' 10
 shot dialogue-mark-hover
 cmd story hub close

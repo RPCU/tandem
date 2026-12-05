@@ -92,6 +92,9 @@ public class TandemHostWorld {
         this.m_said = false;
         this.m_liveSaid = false;
         this.m_nodesSaid = false;
+        // (the keys' line said each session, not once a game run: a game
+        // that joined before said none at its next join, scenarios-patterns)
+        this.m_keysSaid = false;
         this.m_stateRead = false;
         this.m_nodeNearSaid = false;
         this.m_nodeRefusedSaid = false;
