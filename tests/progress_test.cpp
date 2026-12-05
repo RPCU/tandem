@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <limits>
 
 using namespace std::chrono_literals;
 using namespace tandem;
@@ -85,6 +86,30 @@ TEST_CASE("a proxy takes the host's NPC's level, whatever our game gave it") {
   CHECK(ProxyShift(30.f, 20.f, 25.f) == 15.f); // the host's moved
   CHECK(ProxyShift(30.f, 0.f, 30.f) == 0.f);
   CHECK(ProxyShift(10.f, 0.f, 0.f) == 0.f); // not told yet
+}
+
+TEST_CASE("a proxy takes its owner's NPC's maximum health, whatever rarity its body got") {
+  // pair-arms (2026-12-05): a HomelessMan of 78 there (130 x 0.6), its proxy
+  // 47.97 here (x0.615, Trash): x1.626 on the proxy.
+  CHECK(ProxyHealthFit(78.f, 47.97f, 1.f, 1.f) == doctest::Approx(78.f / 47.97f));
+  // Carried already: the same multiplier, whatever enemy scaling adds.
+  CHECK(ProxyHealthFit(78.f, 78.f, 1.f, 78.f / 47.97f) == doctest::Approx(78.f / 47.97f));
+  CHECK(ProxyHealthFit(78.f, 124.8f, 1.6f, 78.f / 47.97f) == doctest::Approx(78.f / 47.97f));
+  // Our own scaling is not the owner's health: divided out.
+  CHECK(ProxyHealthFit(325.9f, 521.44f, 1.6f, 1.f) == 1.f);
+  // The owner's moved (its level): from the proxy's own maximum again.
+  CHECK(ProxyHealthFit(100.f, 78.f, 1.f, 78.f / 47.97f) == doctest::Approx(100.f / 47.97f));
+  // Within 0.5 %: left as it is; back to none when it matches alone.
+  CHECK(ProxyHealthFit(100.2f, 100.f, 1.f, 1.f) == 1.f);
+  CHECK(ProxyHealthFit(100.f, 150.f, 1.f, 1.5f) == 1.f);
+  // Not said, nothing read: none, or the one it has.
+  CHECK(ProxyHealthFit(0.f, 47.97f, 1.f, 1.f) == 1.f);
+  CHECK(ProxyHealthFit(78.f, 0.f, 1.f, 1.f) == 1.f);
+  CHECK(ProxyHealthFit(78.f, std::numeric_limits<float>::quiet_NaN(), 1.f, 1.f) == 1.f);
+  // A boss's (x9.5) on a body of no rarity, and within bounds.
+  CHECK(ProxyHealthFit(9500.f, 1000.f, 1.f, 1.f) == doctest::Approx(9.5f));
+  CHECK(ProxyHealthFit(1e6f, 1.f, 1.f, 1.f) == 16.f);
+  CHECK(ProxyHealthFit(1.f, 1e6f, 1.f, 1.f) == 1.f / 16.f);
 }
 
 namespace {

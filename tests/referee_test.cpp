@@ -2102,7 +2102,8 @@ TEST_CASE("referee: an NPC's records name an NPC we know, a placed entity is one
   guest.Received(1, proto::NpcLevel{.npc = 7, .level = 0.f}, kSecond);
   guest.Received(1, proto::NpcScale{.npc = 7, .players = 0}, kSecond);
   guest.Received(1, proto::NpcReaction{.npc = 7, .type = 40}, kSecond);
-  CHECK(Rules(guest) == std::vector<std::string>(3, "value.range"));
+  guest.Received(1, proto::NpcLevel{.npc = 7, .level = 12.f, .health = -5.f}, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>(4, "value.range"));
   // One placed entity, two living NPCs; once the first is gone, its twin may come.
   guest.Received(1, proto::NpcPlaced{.npc = 8, .entity = 0xE1}, kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"ids.reused"});
