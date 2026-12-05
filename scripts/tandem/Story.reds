@@ -797,7 +797,10 @@ public class TandemStorySystem extends ScriptableSystem {
     // The restrictions on our V a guest beside it shares.
     this.m_restrictions.HostTick(this.Now(), this.m_ourTier);
     // Our scripted moment, for the guests beside us to watch (Spectate.reds).
-    this.m_spectate.HostTick(this.Now(), this.m_ourTier, this.m_inPrivate);
+    // A conversation listened in is no moment to watch: the players near
+    // hear it, one who walks off leaves it (scene-replay.md §14), never
+    // taken back to watch it.
+    this.m_spectate.HostTick(this.Now(), this.m_ourTier, this.m_inPrivate || this.m_share == 1);
   }
 
   // JournalManager callbacks (signature of JournalNotificationQueue's,

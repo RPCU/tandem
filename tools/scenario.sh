@@ -84,6 +84,9 @@
 #   partner_join           the partner runs this build with co-op off, leaves
 #                          any session, is reset (test reset) and joins ours
 #   pcmd TEXT              a tandem command in the partner game
+#   scene_info [partner] PATH  a scene's resource loaded and held on our game
+#                          (or the partner's) before story scene play: the
+#                          scene classifier reads it from the loader
 #   pat NAME|"X Y Z [YAW]" the partner's V teleported there and settled
 #   pmark                  the partner's log marked (expect_partner reads on)
 #   expect_partner REGEX [SECS], reject_partner REGEX: its log since its mark
@@ -1179,6 +1182,26 @@ pcmd() {
   local text="$*"
   text=${text//27450/$game_port}
   pgame cmd "$text" >/dev/null || fail "partner command not taken: $text"
+}
+# scene_info [partner] PATH: the scene's resource loaded on our game (or the
+# partner's) before `story scene play` plays it: `story scene play info`
+# asks for it and holds it, and the scene classifier (engine/scenes.cpp)
+# reads it from the loader (a scene played without it was never classified,
+# b29-b32). Asked once a second until its info line comes, 15 s at most.
+scene_info() {
+  local on=cmd log=since i
+  if [ "$1" = partner ]; then
+    on=pcmd log=psince
+    shift
+  fi
+  for i in $(seq 1 15); do
+    $on story scene play info "$1"
+    pause 1 # settle: the loader's answer (the first ask says "loading, ask again"; nothing says when it is in)
+    if $log | grep -qF "scene play: info: $1: "; then
+      return 0
+    fi
+  done
+  fail "the scene's resource did not load within 15 s: $($log | grep -F 'scene play: info: ' | tail -1 | sed 's/.*scene play: //')"
 }
 # A screenshot of each game at the same moment (both taken at once), kept
 # as NAME.png and NAME-partner.png in the evidence.

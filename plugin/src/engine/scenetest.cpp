@@ -404,7 +404,17 @@ std::string ScenePlay(const std::string &path, const std::string &entry, bool ag
   g_lastResource = resource;
   g_lastOwner = owner;
   // Classified as a quest's scene is (engine/scenes.cpp), though no node of
-  // it runs: scene privacy and listening in see it.
+  // it runs: scene privacy and listening in see it. The classifier reads
+  // the resource from the loader's token for its path, which a scene this
+  // create plays does not leave findable (b29-b32: no scene played so was
+  // ever classified, one asked about by `info` first was): asked for and
+  // held here, as `info` does.
+  if (auto *loader = RED4ext::ResourceLoader::Get();
+      loader && (g_infoPath != resource || !g_info)) {
+    g_info = {};
+    g_load(loader, g_info, RED4ext::ResourcePath(resource));
+    g_infoPath = resource;
+  }
   NoteTestScene(resource);
   const bool prepared = CallRequest(system, &id, 1);
   const bool started = prepared && CallRequest(system, &id, 2);
