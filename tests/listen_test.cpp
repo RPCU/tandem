@@ -50,12 +50,12 @@ const listen::Cue *First(const std::vector<listen::Cue> &cues, Kind kind) {
 }
 
 // Our V at a vendor's counter: the vendor (npc 7) 1.5 m off, a passer-by
-// (npc 9) 30 m away, not of it.
+// (npc 9) 50 m away, not of it.
 listen::Sample AtVendor(std::uint64_t which = kVendor) {
   return {.scene = which,
           .own = {10.f, 10.f, 5.f},
           .actors = {{.npc = 7, .position = {10.f, 11.5f, 5.f}, .flags = proto::kActorPosed},
-                     {.npc = 9, .position = {40.f, 10.f, 5.f}}}};
+                     {.npc = 9, .position = {60.f, 10.f, 5.f}}}};
 }
 
 // A listener's game as the plugin drives it: every listen-in message
@@ -197,6 +197,55 @@ TEST_CASE("the owner's lines: its V's and its actors', with the subtitle; a hide
   REQUIRE(cutText);
   CHECK(cutText->text.size() == proto::kMaxListenText - 1);
   CHECK(proto::Fits(*cutText));
+}
+
+TEST_CASE("an NPC in a scene near our V that speaks joins the cast, said before its line") {
+  listen::Stage stage;
+  // Misty's dialogue: our V by her shop, Misty 20 m off at her door (npc 4,
+  // beyond the 12 m of an actor), a clinic's doctor in his own scene 3 m off
+  // (npc 11, cast by distance), a shopper in a scene 45 m off (npc 5).
+  listen::Sample sample{.scene = kChat,
+                        .own = {0.f, 0.f, 0.f},
+                        .actors = {{.npc = 11, .position = {3.f, 0.f, 0.f}},
+                                   {.npc = 4, .position = {0.f, 20.f, 0.f}},
+                                   {.npc = 5, .position = {45.f, 0.f, 0.f}}}};
+  auto said = stage.Update(sample, kT0);
+  REQUIRE(said.size() == 1);
+  REQUIRE(said[0].actors.size() == 1);
+  CHECK(said[0].actors[0].npc == 11);
+  CHECK_FALSE(stage.TakeRecast());
+  // Misty speaks: she joins the cast; the scene goes again before her line.
+  const auto line = stage.Line(601, 4, proto::kNoPlayer, 2.f, 1, "Misty", "Hey, V.", kT0 + 10);
+  REQUIRE(line);
+  CHECK(line->speaker == 4);
+  CHECK(stage.Casts(4));
+  const auto recast = stage.TakeRecast();
+  REQUIRE(recast);
+  CHECK(recast->play == 1);
+  CHECK(recast->actors.size() == 2);
+  CHECK(recast->radius <= proto::kMaxListenRadius);
+  CHECK(proto::Fits(*recast));
+  CHECK_FALSE(stage.TakeRecast()); // once
+  // Her next line: no recast. Too far to be of it: no line, no recast.
+  CHECK(stage.Line(602, 4, proto::kNoPlayer, 2.f, 1, "Misty", "Come in.", kT0 + 20));
+  CHECK_FALSE(stage.TakeRecast());
+  CHECK_FALSE(stage.Line(603, 5, proto::kNoPlayer, 2.f, 1, "Shopper", "Hm.", kT0 + 30));
+  CHECK_FALSE(stage.TakeRecast());
+  // An NPC of no sample (not in a scene): not of it.
+  CHECK_FALSE(stage.Line(604, 8, proto::kNoPlayer, 2.f, 1, "Someone", "Hi.", kT0 + 40));
+  // The next samples keep her while she stays within reach of a speaker.
+  CHECK(stage.Update(sample, kT0 + kSecond).empty());
+  CHECK(stage.Casts(4));
+  sample.actors[1].position = {0.f, 50.f, 0.f};
+  said = stage.Update(sample, kT0 + 2 * kSecond);
+  REQUIRE(said.size() == 1);
+  CHECK_FALSE(stage.Casts(4));
+  // Another play forgets who spoke.
+  sample.actors[1].position = {0.f, 20.f, 0.f};
+  stage.Update({}, kT0 + 3 * kSecond);
+  stage.Update(sample, kT0 + 4 * kSecond);
+  CHECK(stage.Play() == 2);
+  CHECK_FALSE(stage.Casts(4));
 }
 
 TEST_CASE("the owner's pick: a silent one said as its V's line, a spoken one as that line only") {

@@ -29,6 +29,9 @@ struct ScenePrivacy {
 
 // Plugin load.
 void SetScenePrivacy(const ScenePrivacy &privacy);
+// The first frame (CheckAccess, game thread): the scene classes' RTTI and
+// the loader's load by path (feature `scene privacy`).
+bool CheckScenePrivacy();
 // Any thread (the quest hook): a node is about to run.
 void ObserveSceneNode(void *node);
 // Game thread: the scene whose node ran within the last `maxAgeMs`.

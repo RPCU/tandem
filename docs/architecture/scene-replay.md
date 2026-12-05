@@ -730,7 +730,12 @@ meredith, joytoy`, alone with V in a side, minor or other quest's scene,
   (`listen::kActorMetres`), stages it and says what changed. Each line our
   own subtitle board shows while it is on (types 1, 4, 8, 9), by our V or
   an actor of it, becomes a `ListenLine` (`Stage::Line`); its hide before
-  its end a cut. The actors' bodies are read by the pose stream's actor
+  its end a cut. A line by an NPC the scene system holds within 40 m
+  (`kSpeakerMetres`) but beyond the 12 m (a shopkeeper at her door) makes
+  it an actor for the rest of the play: the scene is said again first
+  (`TakeRecast`; `listen: npc N speaks: of our conversation`). A line of
+  nobody of it is not said, logged once a play and speaker (`listen: a
+line … not said for the players near: why`). The actors' bodies are read by the pose stream's actor
   sources and sent as `ListenPose` (`Endpoint::SendActorPose` routes an
   actor of our listen-in scene there). On the host, the conversation's
   lines are not also sent as the story's `Subtitle` (`Dialogue.reds`).
@@ -806,12 +811,14 @@ pick … said for the players near (a silent option)` / `was spoken` on the
   `cmd story listen` the stage, the board and the pose stream's writes.
 - **Known limits**: a scene played outside its quest (`story scene play`)
   is classified from its resource (`engine::NoteTestScene`), not proven to
-  hold V at tier 2 as a real vendor's does. The classifier finds a
-  resource only through the loader's token for its path: a scene the
-  scene system's own entry played left none (b29-b32: never classified),
-  so `story scene play` asks for it and holds it (as `info` does,
-  `scenetest.cpp`); that a real quest's scene leaves one is unproven (no
-  real scene classified in the logs kept). A conversation listened in is
+  hold V at tier 2 as a real vendor's does. The loader's token for a
+  playing scene's path is not always there: neither a scene the scene
+  system's own entry played (b29-b32) nor a real one (Viktor's clinic,
+  tier 2, 2026-12-05) was ever found, so nothing was listened in outside
+  the tests. The classifier now asks the loader for a scene it does not
+  find, by path (`scenes.cpp`, feature `scene privacy`; `scenes: 0x… has
+no token: its resource asked for by path`), and classifies it once
+  loaded; a real scene so classified is not yet seen in a log. A conversation listened in is
   no spectating moment (`Story.reds` passes it as private to
   `Spectate.HostTick`): a listener who walks off is not taken back to
   watch it; a tier-2 place itself (Viktor's clinic: the host's

@@ -214,23 +214,34 @@ public class TandemListen {
     this.m_play = play;
   }
 
-  // The actors' bodies (those the stage casts): read while they act, let go after.
+  // The actors' bodies (those the stage casts): read while they act, let go
+  // after. Set again each sample, as Scenes.reds does (the same body: no
+  // change); one still cast is never let go between samples (each let go
+  // and read again was a pose stream line and a gap in its body's stream).
   private func Read(play: Int32, actors: array<Uint32>, bodies: array<ref<GameObject>>) -> Void {
     if this.m_mode != 2 {
       return;
     }
-    for old in this.m_sources {
-      TandemStory.ActorSource(old, null);
-    }
-    ArrayClear(this.m_sources);
+    let cast: array<Uint32>;
     let i = 0;
     while play != 0 && i < ArraySize(actors) {
       if TandemStory.ListenCasts(actors[i]) {
         TandemStory.ActorSource(actors[i], bodies[i]);
-        ArrayPush(this.m_sources, actors[i]);
+        ArrayPush(cast, actors[i]);
       }
       i += 1;
     }
+    this.LetGo(cast);
+  }
+
+  // The bodies read before that are no longer cast.
+  private func LetGo(cast: array<Uint32>) -> Void {
+    for old in this.m_sources {
+      if !ArrayContains(cast, old) {
+        TandemStory.ActorSource(old, null);
+      }
+    }
+    this.m_sources = cast;
   }
 
   // A line shows on our game: while our conversation is heard, for the
