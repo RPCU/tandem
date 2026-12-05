@@ -353,6 +353,16 @@ struct TandemFight : Red::IScriptable {
       out.PushBack(spot == proto::kSpotUnknown ? -1 : static_cast<std::int32_t>(spot));
     return out;
   }
+  // Owner: one of our NPCs' attitude to each V (npcs::AttitudeMask), when it
+  // changes (npcs.md, "Attitudes").
+  static void SendNpcAttitude(std::uint32_t npc, std::int32_t towards) {
+    if (npc != 0 && towards >= 0 && towards <= 0xFFFF)
+      Combat::Get().Send(
+          proto::NpcAttitude{.npc = npc, .towards = static_cast<std::uint16_t>(towards)});
+  }
+  // Another game's NPC: its attitude to each V as its owner said last
+  // (npcs::AttitudeMask's form; never said: every V unknown).
+  static std::int32_t NpcAttitudes(std::uint32_t npc) { return Combat::Get().AttitudesOf(npc); }
   // Its NPC is gone (Bosses.reds forgets it too).
   static void ForgetBoss(std::uint32_t npc) { Combat::Get().ForgetBoss(npc); }
   // Any thread (a boss component's OnAIEvent, a behaviour task): queued
@@ -443,6 +453,12 @@ struct TandemFight : Red::IScriptable {
       // BossSpots), its event says it changed.
       if (const auto *boss = std::get_if<proto::BossState>(&message))
         Combat::Get().NoteBoss(*boss);
+      // An NPC's attitudes: kept here for Attitudes.reds (NpcAttitudes),
+      // which polls its proxies.
+      if (const auto *attitude = std::get_if<proto::NpcAttitude>(&message)) {
+        Combat::Get().NoteAttitude(*attitude);
+        continue;
+      }
       if (auto event = EventOf(message); event.kind != 0)
         out.EmplaceBack(event);
     }
@@ -523,6 +539,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemFight, "TandemFight", {
   RTTI_METHOD(SendBossState);
   RTTI_METHOD(BossEffects);
   RTTI_METHOD(BossSpots);
+  RTTI_METHOD(SendNpcAttitude);
+  RTTI_METHOD(NpcAttitudes);
   RTTI_METHOD(ForgetBoss);
   RTTI_METHOD(QueueBossAiEvent);
   RTTI_METHOD(QueueBossKill);

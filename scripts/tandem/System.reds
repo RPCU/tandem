@@ -2827,6 +2827,8 @@ public class TandemSystem extends ScriptableSystem {
     if ArraySize(this.m_puppets) > 0 {
       this.m_attitudes.Tick(this.Now(), bodies);
     }
+    // The proxies, as their owners' NPCs see each V.
+    this.m_attitudes.Mirror(this.Now(), this.NpcsSync(), this.m_you);
   }
 
   public func Attitudes() -> ref<TandemAttitudes> {

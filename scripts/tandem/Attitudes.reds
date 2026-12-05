@@ -74,6 +74,8 @@ public class TandemAttitudes {
   // The NPCs that came, for TandemNpcs (TakeAttached): those the targeting
   // system does not list are shared all the same.
   private let m_attached: array<EntityID>;
+  // When the proxies last took their owners' word (Mirror).
+  private let m_mirroredAt: Float;
 
   // One per puppet at a time (3 guests at most, core endpoint.hpp kMaxGuests).
   public static func Groups() -> array<CName> {
@@ -443,10 +445,18 @@ public class TandemAttitudes {
       return;
     }
     let copied = 0;
+    // A proxy takes its owner's word instead (Mirror): its attitude to our
+    // V is the owner's NPC's to our puppet there, not to theirs.
+    let ours: array<ref<NPCPuppet>>;
+    for npc in around {
+      if !TandemOwn.IsProxy(this.m_game, npc.GetEntityID()) {
+        ArrayPush(ours, npc);
+      }
+    }
     for body in bodies {
       let bodyAgent = body.GetAttitudeAgent();
       if IsDefined(bodyAgent) && TandemAttitudes.IsOurs(bodyAgent.GetAttitudeGroup()) {
-        for npc in around {
+        for npc in ours {
           let npcAgent = npc.GetAttitudeAgent();
           if IsDefined(npcAgent) && !TandemAttitudes.IsOurs(npcAgent.GetAttitudeGroup()) && !npc.IsPrevention() {
             let toV = npcAgent.GetAttitudeTowards(vAgent);
@@ -541,5 +551,156 @@ public class TandemAttitudes {
     for other in this.m_seen {
       this.CopyRelation(group, other, EnumInt(system.GetAttitudeRelation(vGroup, other)), EnumInt(system.GetAttitudeRelation(other, vGroup)), "puppet put in");
     }
+  }
+
+  // ---- Attitudes across games (npcs.md, "Attitudes") ----
+
+  // Owner (Npcs.reds, ShareListed): one of ours, its attitude to each V (our
+  // own, a remote V's puppet: index i, player i + 1), told when it changes,
+  // read four times a second at most. The owner's AI turned it (a provoked
+  // civilian, a gang on whoever hit its member, police, a fight's end): its
+  // proxies follow.
+  public static func Say(now: Float, npc: ref<NPCPuppet>, known: ref<TandemNpcKnown>, watched: array<ref<GameObject>>) -> Void {
+    if known.attitudesSaid && now >= known.attitudesAt && now - known.attitudesAt < 0.25 {
+      return;
+    }
+    known.attitudesAt = now;
+    let towards: array<Int32>;
+    for v in watched {
+      ArrayPush(towards, IsDefined(v) ? EnumInt(GameObject.GetAttitudeTowards(npc, v)) : -1);
+    }
+    let mask = TandemNpcRules.AttitudeMask(towards);
+    if known.attitudesSaid && mask == known.attitudes {
+      return;
+    }
+    if known.attitudesSaid {
+      TandemNative.LogDebug(s"attitudes: our npc \(known.npc) now \(mask) to the Vs (2 bits per player; was \(known.attitudes))");
+    }
+    known.attitudes = mask;
+    known.attitudesSaid = true;
+    TandemFight.SendNpcAttitude(known.npc, mask);
+  }
+
+  // Any game that shows proxies: each proxy's attitude to each V here (ours,
+  // a puppet) as its owner's NPC has it, when its owner's word changes, four
+  // times a second. One call sets the pair both ways, so the V's side
+  // follows (research engine/npcs.md §13.17). What our game changed since
+  // the owner's last word stays (Shots.reds: its shot at us).
+  public func Mirror(now: Float, npcs: ref<TandemNpcs>, you: Uint32) -> Void {
+    if !IsDefined(npcs) || you == 0u || (now >= this.m_mirroredAt && now - this.m_mirroredAt < 0.25) {
+      return;
+    }
+    this.m_mirroredAt = now;
+    let player = GetPlayer(this.m_game);
+    if !IsDefined(player) {
+      return;
+    }
+    // Each V here by player (index i: player i + 1), and which are here.
+    let vs: array<ref<AttitudeAgent>>;
+    let present = 0;
+    let bit = 1;
+    let p = 1u;
+    while p <= 8u {
+      let v = p == you ? player : TandemNpcs.PuppetOf(this.m_game, p);
+      let agent = IsDefined(v) ? v.GetAttitudeAgent() : null;
+      ArrayPush(vs, agent);
+      if IsDefined(agent) {
+        present += bit;
+      }
+      bit *= 2;
+      p += 1u;
+    }
+    let entities = GameInstance.GetDynamicEntitySystem();
+    for proxy in npcs.Proxies() {
+      let body = entities.GetEntity(proxy.id) as NPCPuppet;
+      let agent = IsDefined(body) && !proxy.dead ? body.GetAttitudeAgent() : null;
+      if IsDefined(agent) {
+        this.MirrorOne(proxy, agent, vs, present, you);
+      }
+    }
+  }
+
+  private func MirrorOne(proxy: ref<TandemNpcProxy>, agent: ref<AttitudeAgent>, vs: array<ref<AttitudeAgent>>, present: Int32, you: Uint32) -> Void {
+    let said = TandemFight.NpcAttitudes(proxy.npc);
+    let before = proxy.attitudesSet ? proxy.attitudes : -1;
+    let i = 0;
+    while i < ArraySize(vs) {
+      let theirs = vs[i];
+      let player = Cast<Uint32>(i + 1);
+      if IsDefined(theirs) {
+        let set = TandemNpcRules.MirrorAttitude(said, before, player, EnumInt(agent.GetAttitudeTowards(theirs)));
+        if set >= 0 {
+          agent.SetAttitudeTowards(theirs, IntEnum<EAIAttitude>(set));
+          TandemNative.LogDebug(s"attitudes: proxy \(proxy.npc) to \(player == you ? "our V" : s"player \(player)") \(set) (its owner's word)");
+        }
+      }
+      i += 1;
+    }
+    proxy.attitudes = TandemNpcRules.MirrorApplied(said, before, present);
+    proxy.attitudesSet = true;
+  }
+
+  // (test, pair-npc-attitude) "npc attitude hostile|neutral [N]": NPC N we
+  // run, else the one nearest the first puppet, turned on that player's V the game's own way
+  // (AIActionHelper.TryChangingAttitudeToHostile: its whole agent group on
+  // the target's), or calmed (GameObject.ChangeAttitudeToNeutral); "npc
+  // attitude report": each proxy within 30 m, its attitude to our V and its
+  // owner's word.
+  public func Command(command: String, system: ref<TandemSystem>) -> Void {
+    let player = GetPlayer(this.m_game);
+    let npcs = system.NpcsSync();
+    if !IsDefined(player) || !IsDefined(npcs) {
+      TandemNative.Log("npc attitude: not in a session");
+      return;
+    }
+    if Equals(command, "npc attitude report") {
+      let shown = 0;
+      let entities = GameInstance.GetDynamicEntitySystem();
+      for proxy in npcs.Proxies() {
+        let body = entities.GetEntity(proxy.id) as NPCPuppet;
+        if IsDefined(body) && Vector4.Distance(body.GetWorldPosition(), player.GetWorldPosition()) < 30.0 {
+          let said = TandemNpcRules.AttitudeOf(TandemFight.NpcAttitudes(proxy.npc), system.m_you);
+          TandemNative.Log(s"npc attitude: proxy \(proxy.npc) to our V \(EnumInt(GameObject.GetAttitudeTowards(body, player))) (its owner's word \(said))");
+          shown += 1;
+        }
+      }
+      TandemNative.Log(s"npc attitude report: \(shown) proxies within 30 m");
+      return;
+    }
+    let hostile = StrBeginsWith(command, "npc attitude hostile");
+    let named = Cast<Uint32>(StringToInt(StrAfterFirst(StrAfterFirst(command, "attitude "), " "), 0));
+    let puppet = ArraySize(system.m_puppets) > 0 ? system.m_puppets[0] : null;
+    let body = IsDefined(puppet) ? GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as GameObject : null;
+    let target = named != 0u && npcs.Owns(named) ? GameInstance.FindEntityByID(this.m_game, npcs.EntityOfNpc(named)) as NPCPuppet : this.NearestOurs(body, npcs);
+    if !IsDefined(target) || !IsDefined(body) {
+      TandemNative.Log("npc attitude: no NPC of ours near a puppet");
+      return;
+    }
+    let how = "neutral";
+    if hostile {
+      how = AIActionHelper.TryChangingAttitudeToHostile(target, body) ? "the game's own way" : "per agent";
+      GameObject.ChangeAttitudeToHostile(target, body);
+    } else {
+      GameObject.ChangeAttitudeToNeutral(target, body);
+    }
+    TandemNative.Log(s"npc attitude: our npc \(npcs.NpcOfEntity(target.GetEntityID())) \(TandemNames.Of(target.GetRecordID())) to player \(puppet.player): \(EnumInt(GameObject.GetAttitudeTowards(target, body))) (\(how)), to our V \(EnumInt(GameObject.GetAttitudeTowards(target, player)))");
+  }
+
+  // The NPC we run nearest a puppet, alive, within 20 m.
+  private func NearestOurs(body: ref<GameObject>, npcs: ref<TandemNpcs>) -> ref<NPCPuppet> {
+    if !IsDefined(body) {
+      return null;
+    }
+    let best: ref<NPCPuppet>;
+    let bestDistance = 20.0;
+    let around = body.GetNPCsAroundObject(20.0);
+    for npc in around {
+      let distance = Vector4.Distance(npc.GetWorldPosition(), body.GetWorldPosition());
+      if !npc.IsDead() && npcs.NpcOfEntity(npc.GetEntityID()) != 0u && !TandemOwn.IsProxy(this.m_game, npc.GetEntityID()) && distance < bestDistance {
+        best = npc;
+        bestDistance = distance;
+      }
+    }
+    return best;
   }
 }

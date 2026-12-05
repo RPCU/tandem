@@ -77,6 +77,11 @@ public:
   void NoteBoss(const proto::BossState &boss);
   proto::BossState BossOf(proto::NpcId npc);
   void ForgetBoss(proto::NpcId npc);
+  // Each shared NPC's attitude to each V its owner said (proto::NpcAttitude,
+  // npcs.md "Attitudes"), noted the same way for Attitudes.reds; none:
+  // proto::kAttitudesUnknown.
+  void NoteAttitude(const proto::NpcAttitude &attitude);
+  std::uint16_t AttitudesOf(proto::NpcId npc);
   // Any thread (a boss's component's AI event handler, a behaviour task):
   // what a boss's behaviour did that its proxies must do too, queued for
   // Bosses.reds' tick. An AI event its components heard (entity, CName
@@ -107,6 +112,7 @@ private:
   std::map<proto::PlayerId, OwnCarSaid> m_ownCars;
   vendors::Book m_vendors;
   std::map<proto::NpcId, proto::BossState> m_bosses;
+  std::map<proto::NpcId, std::uint16_t> m_attitudes;
   std::vector<BossAiEvent> m_bossAiEvents;
   std::vector<BossKill> m_bossKills;
   struct Inbound {

@@ -144,6 +144,26 @@ public abstract class VmStubsNpcShare {
     TandemVmSetStr("poise", TandemVmGetStr("poise") + s"\(npc) \(poise);");
   }
 
+  // npcs::AttitudeMask as is: two bits per V, 3 unknown.
+  public static func TandemNpcRules_AttitudeMask(attitudes: array<Int32>) -> Int32 {
+    let mask = 65535;
+    let shift = 1;
+    let i = 0;
+    while i < ArraySize(attitudes) && i < 8 {
+      let attitude = attitudes[i];
+      if attitude >= 0 && attitude <= 2 {
+        mask -= (3 - attitude) * shift;
+      }
+      shift *= 4;
+      i += 1;
+    }
+    return mask;
+  }
+
+  public static func TandemFight_SendNpcAttitude(npc: Uint32, towards: Int32) -> Void {
+    TandemVmSetStr("attitude", TandemVmGetStr("attitude") + s"\(npc) \(towards);");
+  }
+
   public static func TandemProgress_SendNpcLevel(npc: Uint32, level: Float) -> Void {
     TandemVmSetStr("level", TandemVmGetStr("level") + s"\(npc) \(level);");
   }
@@ -180,6 +200,8 @@ public class TandemVmTestNpcShare {
     TandemVmEqualStr(TandemVmGetStr("spawn"), "1 Character.Test at 5 0 0;", "announced once");
     TandemVmEqualStr(TandemVmGetStr("health"), "1 1 0;", "its health said once");
     TandemVmEqualStr(TandemVmGetStr("gone"), "", "still here");
+    TandemVmEqualStr(StrBeforeFirst(TandemVmGetStr("attitude"), " "), "1", "its attitudes said");
+    TandemVmEqualStr(StrAfterFirst(TandemVmGetStr("attitude"), ";"), "", "its attitudes said once");
   }
 
   // A corpse of ours near us: reported dead once (kind 1, its killer), kept

@@ -136,6 +136,21 @@ void Combat::ForgetBoss(proto::NpcId npc) {
   m_bosses.erase(npc);
 }
 
+void Combat::NoteAttitude(const proto::NpcAttitude &attitude) {
+  std::lock_guard _(m_lock);
+  // Ids are never reused in a session: past a few streets' worth, the oldest
+  // of the announcers' ranges go first.
+  if (m_attitudes.size() >= 1024 && !m_attitudes.contains(attitude.npc))
+    m_attitudes.erase(m_attitudes.begin());
+  m_attitudes[attitude.npc] = attitude.towards;
+}
+
+std::uint16_t Combat::AttitudesOf(proto::NpcId npc) {
+  std::lock_guard _(m_lock);
+  const auto it = m_attitudes.find(npc);
+  return it == m_attitudes.end() ? proto::kAttitudesUnknown : it->second;
+}
+
 void Combat::QueueBossAiEvent(BossAiEvent event) {
   std::lock_guard _(m_lock);
   // One event of a boss's behaviour reaches each of its components: two of
@@ -169,6 +184,7 @@ void Combat::EndSession() {
     std::lock_guard _(m_lock);
     m_vendors.Clear();
     m_bosses.clear();
+    m_attitudes.clear();
     m_bossAiEvents.clear();
     m_bossKills.clear();
     m_lends.clear();

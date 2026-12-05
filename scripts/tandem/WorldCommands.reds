@@ -118,6 +118,11 @@ public abstract class TandemWorldCommands {
       TandemLoot.Command(system.GetGameInstance(), command);
     } else if Equals(command, "puppet attitude") {
       system.ReportAttitudes();
+    } else if StrBeginsWith(command, "npc attitude") {
+      // (test) "npc attitude hostile|neutral|report" (Attitudes.reds).
+      if IsDefined(system.m_attitudes) {
+        system.m_attitudes.Command(command, system);
+      }
     } else if Equals(command, "puppet relations") {
       // (test) whether the engine took the declared relations, again.
       if IsDefined(system.m_attitudes) {
