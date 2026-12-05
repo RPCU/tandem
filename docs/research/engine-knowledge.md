@@ -199,6 +199,7 @@ found through this table, each number once.
 | 13.209 | Cerberus's behaviour tree: it turns and sprints to the local V (`AIActionTarget.Player`) but grabs its combat target along its own facing, so at a puppet it swept past every second; its grab is a finisher pair with no half for an NPC rig | `combat.md` |
 | 13.210 | Where the world places traps (mines) and sniper nests: quest phases (Dogtown's `loc_ma_ij_02`, the Badlands' `ma_bls_ina_se1_08`), then Dogtown's sectors, exact (90 mines, one nest: q303's) | `devices.md` |
 | 13.211 | A move component holds one controller (`AttachController` replaces ours unless the current one's priority at `+0xC` holds); a proxy's own behaviour tree, in combat with its tracker on again, took it and walked the body off; tracker off and ours back once the idle controller runs | `puppets.md` |
+| 13.212 | A world node prop's body (the instance's physics proxy at +0x160, actor = instance index; a body interface reaches it), its name in every game (no global id: a hash of its setup's pose), its instances (attach/detach) | `devices.md` |
 
 ## Top traps (one line each)
 

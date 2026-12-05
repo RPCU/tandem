@@ -54,10 +54,12 @@ downloaded but nixpkgs' cache, nothing of Oodle in the repository.
 | ------------------------------------ | ---------------------------------------------------------------------- |
 | `task re:sectors -- nodes …`         | a sector's placed nodes: class (an entity's, from its template), place |
 | `task re:sectors -- stand …`         | for each: an AI spot node MIN to MAX m away, at its height (a stand)   |
+| `task re:sectors -- props …`         | each world node prop's body: ID/PART (its name in every game), place   |
 | `task re:archive -- tools/archive/S` | any `tools/archive` script with Kraken (`scan.py`, `worldstate.py`…)   |
 
     task re:sectors -- nodes --near -2100 -2450 900 --block ep1 --class ExplosiveTriggerDevice
     task re:sectors -- stand --near -2100 -2450 900 --block ep1 --class SniperNest --range 0 60
+    task re:sectors -- props --near -915 1879.5 25 --sim default
 
 - Sizes: Wine 409 MB (1.4 GB with its closure, 245 MB to download with the
   loader's mingw-w64), the loader 44 KB, the game's library 1.2 MB, the
