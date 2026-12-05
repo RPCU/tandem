@@ -14,7 +14,9 @@
 // watches, outposts, hidden stashes: gang ground, where barrels, mines and
 // sentries stand), nearest first: the places scenario.sh's find_spot tries
 // when no fixture has the device it needs. One "fixture: pin" line each,
-// then "fixture: pins done".
+// then "fixture: pins done". fixture pins N any: pins of every sort
+// (vendors, gigs, drops…): Dogtown has few activity pins, and its sniper
+// nests are searched through it (pair-remote-nest, find_spot).
 //
 // (test) fixture travel: every fast-travel point the game knows, with its
 // name, district and place (Phantom Liberty's Dogtown among them: fixtures
@@ -26,7 +28,7 @@ public class TandemFixtures {
     let verb = ArraySize(words) > 1 ? words[1] : "";
     if Equals(verb, "pins") {
       let wanted = ArraySize(words) > 2 ? StringToInt(words[2], 16) : 16;
-      TandemFixtures.Pins(game, wanted);
+      TandemFixtures.Pins(game, wanted, ArraySize(words) > 3 && Equals(words[3], "any"));
       return;
     }
     if Equals(verb, "travel") {
@@ -62,7 +64,7 @@ public class TandemFixtures {
   }
 
   // The nearest activity pins (MappinSystem.GetAllMappins, Codeware).
-  private static func Pins(game: GameInstance, wanted: Int32) -> Void {
+  private static func Pins(game: GameInstance, wanted: Int32, any: Bool) -> Void {
     let player = GetPlayer(game);
     let system = GameInstance.GetMappinSystem(game);
     if !IsDefined(player) || !IsDefined(system) {
@@ -76,7 +78,7 @@ public class TandemFixtures {
     let names: array<String>;
     let far: array<Float>;
     for mappin in all {
-      if IsDefined(mappin) && TandemFixtures.IsActivity(mappin.GetVariant()) {
+      if IsDefined(mappin) && (any || TandemFixtures.IsActivity(mappin.GetVariant())) {
         let at = mappin.GetWorldPosition();
         ArrayPush(places, at);
         ArrayPush(names, EnumValueToString("gamedataMappinVariant", Cast<Int64>(EnumInt(mappin.GetVariant()))));
