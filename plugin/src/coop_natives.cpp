@@ -68,8 +68,8 @@ struct TandemSessionRules : Red::IScriptable {
     return sessionrules::CodeNotice(you, host, code.c_str(), shownCode.c_str(), relay.c_str(),
                                     shownRelay.c_str());
   }
-  static bool JoinNews(std::uint32_t you, float now, float sessionAt) {
-    return sessionrules::JoinNews(you, now, sessionAt);
+  static bool JoinNews(std::uint32_t you, bool host, float now, float sessionAt) {
+    return sessionrules::JoinNews(you, host, now, sessionAt);
   }
 
   RTTI_IMPL_TYPEINFO(TandemSessionRules);

@@ -41,7 +41,7 @@ std::int32_t CodeNotice(std::uint32_t you, bool host, std::string_view code,
   return 0;
 }
 
-bool JoinNews(std::uint32_t you, float now, float sessionAt) {
-  return you != 0 && now - sessionAt > kJoinNewsAfter;
+bool JoinNews(std::uint32_t you, bool host, float now, float sessionAt) {
+  return you != 0 && (host || now - sessionAt > kJoinNewsAfter);
 }
 } // namespace tandem::sessionrules

@@ -58,8 +58,14 @@ TEST_CASE("session rules: the join code on screen, the relay's problem once") {
 }
 
 TEST_CASE("session rules: a player who joins is news after our first 3 s") {
-  CHECK_FALSE(JoinNews(0, 100.f, 0.f));
-  CHECK_FALSE(JoinNews(2, 12.f, 10.f));
-  CHECK_FALSE(JoinNews(2, 13.f, 10.f));
-  CHECK(JoinNews(2, 13.5f, 10.f));
+  CHECK_FALSE(JoinNews(0, false, 100.f, 0.f));
+  CHECK_FALSE(JoinNews(2, false, 12.f, 10.f));
+  CHECK_FALSE(JoinNews(2, false, 13.f, 10.f));
+  CHECK(JoinNews(2, false, 13.5f, 10.f));
+}
+
+TEST_CASE("session rules: to a host, every player who joins is news") {
+  // coop-code, 2026-12-05: the mock joined 2.6 s after the host started.
+  CHECK(JoinNews(1, true, 12.6f, 10.f));
+  CHECK_FALSE(JoinNews(0, true, 12.6f, 10.f));
 }

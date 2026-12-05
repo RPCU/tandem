@@ -42,7 +42,8 @@ std::int32_t CodeNotice(std::uint32_t you, bool host, std::string_view code,
                         std::string_view shownRelay);
 
 // A player who joins is news once we have been in the session 3 s (those
-// already there when we came in are not).
+// already there when we came in are not); to a host, always (nobody was
+// there before it: a mock joined 2.6 s after the host started, coop-code).
 inline constexpr float kJoinNewsAfter = 3.f;
-bool JoinNews(std::uint32_t you, float now, float sessionAt);
+bool JoinNews(std::uint32_t you, bool host, float now, float sessionAt);
 } // namespace tandem::sessionrules
