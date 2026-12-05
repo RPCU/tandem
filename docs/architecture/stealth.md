@@ -13,7 +13,11 @@
   `CarriedObject` states and `DisposalDevice`. The host validates (the NPC
   is there, alive for a grab or takedown, a body for a pick up, nobody else
   holds it, within 6 m, the finisher's health no higher than the guest saw
-  or its guard broken), answers the asker alone (`NpcActionReply`) and plays
+  or its guard broken), answers the asker alone (`NpcActionReply`: a
+  request that waited over 3 s in the plugin's queue is dropped unanswered,
+  and the host's endpoint answers only a request of the asker's game now in
+  the session, none its game asked before it left or came back, as for
+  uploads, `combat.md`) and plays
   the NPC's side on the real one with the guest's puppet as activator: the
   same `takedowns` or `playFinisher` game effect, the mount on the
   `leftShoulder` slot with the carried pose, the throw's kill, ragdoll and

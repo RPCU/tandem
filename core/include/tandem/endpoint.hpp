@@ -1599,8 +1599,26 @@ private:
   // Giver: what we gave, until we hear who owns it. Receiver: what we took.
   std::map<proto::NpcId, proto::NpcHandoverState> m_given;
   std::set<proto::NpcId> m_took;
-  // Host: who asked for each NpcAction passed on to a guest owner, in order.
-  std::map<proto::NpcId, std::deque<proto::PlayerId>> m_askers;
+  // Host: who asked for each NpcAction passed on to a guest owner, in order:
+  // the asker (kNoPlayer once it left or came back: its old game asked, the
+  // answer is said to nobody), what and when. An ask older than kAskLapsedUs
+  // gets no answer (the owner's game drops a request that waited too long).
+  struct Asker {
+    proto::PlayerId player{};
+    proto::NpcActionKind kind{};
+    std::uint64_t atUs{};
+  };
+  static constexpr std::uint64_t kAskLapsedUs = 10'000'000;
+  std::map<proto::NpcId, std::deque<Asker>> m_askers;
+  // Host: the actions each player asked of our NPCs (NpcActionBy: NPC, kind,
+  // how many), until our game answers one. An answer nobody asked is for a
+  // request of an earlier game under that id (our game thread stalled across
+  // its rejoin): not said. Gone with the player, or its return.
+  std::map<proto::PlayerId, std::map<std::pair<proto::NpcId, proto::NpcActionKind>, std::uint32_t>>
+      m_actionsAsked;
+  void NoteActionAsked(const proto::NpcAction &action);
+  // A player left or came back: what its old game asked is answered to nobody.
+  void ForgetActionsAsked(proto::PlayerId player);
   // The uploads each player asked of our NPCs (NpcHackBy: NPC, action, how
   // many), until our game says one started. A start nobody asked answers a
   // request of an earlier game under that id (our game thread stalled across

@@ -1350,12 +1350,24 @@ std::vector<std::pair<proto::PlayerId, proto::NpcActionReply>> Runtime::TakeNpcR
 void Runtime::PushActionEvent(const ActionEvent &event) {
   std::lock_guard _(m_lock);
   // Scripts drain these every frame; a pile-up means nobody is listening.
-  if (m_actionEvents.size() < 256)
+  if (m_actionEvents.size() < 256) {
     m_actionEvents.push_back(event);
+    m_actionEvents.back().atUs = net::NowUs();
+  }
 }
 
 std::vector<ActionEvent> Runtime::TakeActionEvents() {
   std::lock_guard _(m_lock);
+  // A player's request that waited behind a stall or a loading screen is void:
+  // its V's grab or takedown is over on its game, which may not even be the
+  // one now under that id (soak-host 2026-12-05, a stall of 144 s). The
+  // endpoint expects no answer past Endpoint::kAskLapsedUs. Answers, holds
+  // and cues are state: kept.
+  const auto now = net::NowUs();
+  std::erase_if(m_actionEvents, [&](const ActionEvent &event) {
+    return event.kind == ActionEvent::Kind::Request && now > event.atUs &&
+           now - event.atUs > 3'000'000;
+  });
   NoteDepth(3, m_actionEvents.size());
   return std::exchange(m_actionEvents, {});
 }
