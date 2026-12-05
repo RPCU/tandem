@@ -455,6 +455,7 @@ public class TandemStealth {
             }
           }
         }
+        TandemThreats.KeepPlayerMark(system, p, puppet);
       }
     }
   }

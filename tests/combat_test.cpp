@@ -206,6 +206,20 @@ TEST_CASE("a puppet is seen by our NPCs unless its V is cloaked or watches the h
   CHECK_FALSE(combat::PuppetSeen(0, true));
 }
 
+TEST_CASE("a V's status effect is worn for real by its puppet only when it is a mark") {
+  // BaseStatusEffect.NetwatcherGeneral: VFX effectors only (a boss's grab mark).
+  CHECK(combat::WornForReal(true, 0, 0, 0, 0, false));
+  // A record our game lacks.
+  CHECK_FALSE(combat::WornForReal(false, 0, 0, 0, 0, false));
+  // Burning's damage ticks, a heal's stat pool, a stat modifier, an item,
+  // AI data: gameplay, shown as a look only.
+  CHECK_FALSE(combat::WornForReal(true, 0, 0, 0, 1, false));
+  CHECK_FALSE(combat::WornForReal(true, 0, 1, 0, 0, false));
+  CHECK_FALSE(combat::WornForReal(true, 2, 0, 0, 0, false));
+  CHECK_FALSE(combat::WornForReal(true, 0, 0, 1, 0, false));
+  CHECK_FALSE(combat::WornForReal(true, 0, 0, 0, 0, true));
+}
+
 TEST_CASE("a proxy's own hit on our V is kept only during a paired grab") {
   // The boss's grab blows while our V is held in its workspot (boss-animals).
   CHECK(combat::KeepsProxyHit(true, true));

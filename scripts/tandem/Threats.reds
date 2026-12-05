@@ -55,6 +55,25 @@ public abstract class TandemThreats {
       || StatusEffectSystem.ObjectHasStatusEffectOfType(GetPlayer(game), gamedataStatusEffectType.BlockTargetingPlayer);
   }
 
+  // Every second (Stealth.reds KeepSeen): the puppet wears the player mark
+  // (BaseStatusEffect.TandemPlayerPuppet, tweaks/tandem/threats.tweak), which
+  // the AI's "the combat target is the player" reads as the player
+  // (Condition.TandemTargetIsPlayer): the shooting pause, catch-up
+  // accuracy, hacks, grenades (research §13.208). Off while the test
+  // command weighs puppets as NPCs (vanilla's answers, to compare).
+  public static func KeepPlayerMark(system: ref<TandemSystem>, p: Uint32, puppet: ref<GameObject>) -> Void {
+    let mark = t"BaseStatusEffect.TandemPlayerPuppet";
+    let wears = StatusEffectSystem.ObjectHasStatusEffect(puppet, mark);
+    let wanted = !system.ThreatsAsNpcs();
+    if wanted && !wears {
+      StatusEffectHelper.ApplyStatusEffect(puppet, mark);
+      TandemNative.Log(s"threats: player \(p)'s puppet \(EntityID.ToDebugStringDecimal(puppet.GetEntityID())) marked as a player for the NPCs' conditions");
+    } else if !wanted && wears {
+      StatusEffectHelper.RemoveStatusEffect(puppet, mark);
+      TandemNative.Log(s"threats: player \(p)'s puppet unmarked (puppets weighed as NPCs)");
+    }
+  }
+
   // (test probe, the owner's `npc hostile` report) whether a body's grafted
   // senseVisibleObjectComponent is on (what NPC senses see it by, Body.reds;
   // Stealth.reds turns it off for a camo, Spectate.reds for a spectator):

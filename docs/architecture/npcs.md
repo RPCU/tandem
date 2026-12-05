@@ -419,6 +419,16 @@ same|differs, on its first tick: same`, debug) and every 2 s within
   gangers 4 m beyond the first puppet), `test query threat puppet`;
   scenario `npcs-target-guest`. Not yet run in game.
 
+  The AI's own test "the combat target is the player"
+  (`Condition.TargetIsPlayer`, an `AINPCTypeCond` true only for a
+  `PlayerPuppet`) gates the shooting pause's line-of-sight distance, the
+  catch-up accuracy, netrunners' hacks, hard grenades, a squad's attack
+  request and the Sandevistan answer: `tweaks/tandem/threats.tweak` points
+  each list that named it at `Condition.TandemTargetIsPlayer` (it, or a
+  target wearing `BaseStatusEffect.TandemPlayerPuppet`), which every puppet
+  wears (`TandemThreats.KeepPlayerMark`, off under `npc threats npc`;
+  research §13.208).
+
   The other readers of the flag (§13.123), not given to puppets: security
   areas (`SecurityAreaControllerPS.AreaEntered`/`AreaExited`: one
   `m_isPlayerInside` per area in a persistent state, which a puppet leaving

@@ -1,0 +1,109 @@
+// Whom NPCs attack (docs/architecture/npcs.md, "Whom NPCs attack"; research
+// §13.208). The AI's own test "the combat target is the player",
+// Condition.TargetIsPlayer, is an AINPCTypeCond that answers yes only for a
+// PlayerPuppet (AICondition.Check, final.reds 115006): a remote V's puppet
+// is an NPCPuppet, so every action gated on it skipped the partner's V. Its
+// users: the shooting pause's distance from the line of sight to the target
+// (within 3 m from the chest counts only for a player or a target in cover,
+// ValidVisibilityToTargetDistance*), the catch-up accuracy, the netrunners'
+// hack selectors, the hard grenade selectors, a squad's attack request, the
+// Sandevistan answer. Here each of them asks Condition.TandemTargetIsPlayer
+// instead: the player, or a player's puppet (BaseStatusEffect
+// .TandemPlayerPuppet, put on every puppet by Threats.reds). With no puppet
+// in the world it answers as vanilla's.
+
+// The mark every puppet wears (no package, no look, no gameplay).
+BaseStatusEffect.TandemPlayerPuppet : BaseStatusEffect.DontShootAtMe {
+  gameplayTags = [ "TandemPlayer" ];
+  savable = false;
+}
+
+// The combat target wears that mark (an AIStatusEffectCond on CombatTarget,
+// as vanilla's own NoCombat test).
+Condition.TandemTargetIsPlayersPuppet : Condition.DontShootCombatTarget_inline2 {
+  gameplayTag = "TandemPlayer";
+}
+
+// The player, or a player's puppet (an AIActionOR).
+Condition.TandemTargetIsPlayer : Condition.ShootingPauseCondition {
+  OR = [ "Condition.TargetIsPlayer", "Condition.TandemTargetIsPlayersPuppet" ];
+}
+
+// Every list that names Condition.TargetIsPlayer in 2.50's TweakDB
+// (tweakdb_ep1.bin), the same list with it replaced.
+
+Condition.CatchUpAccuracyCondition_inline0 {
+  AND = [ "Condition.CatchUpAccuracyCondition_inline1", "Condition.TandemTargetIsPlayer", "Condition.NotMinAccuracyValue0dot95" ];
+}
+
+Condition.CoverHackSelectorCondition {
+  AND = [ "Condition.AbilityCanQuickhack", "Condition.CombatTarget", "Condition.InCover", "Condition.HackAppliedCooldown", "Condition.TargetAbove9m", "Condition.TandemTargetIsPlayer", "Condition.NotPlayerBeingHacked", "Condition.CoverHackSelectorCondition_inline0" ];
+}
+
+Condition.CoverHackSelectorCondition_Hard {
+  AND = [ "Condition.AbilityCanQuickhack", "Condition.CombatTarget", "Condition.InCover", "Condition.TandemTargetIsPlayer", "Condition.NotPlayerBeingHacked", "Condition.CoverHackSelectorCondition_Hard_inline0" ];
+}
+
+Condition.CoverHackSelectorCondition_VeryAggresive {
+  AND = [ "Condition.CombatTarget", "Condition.InCover", "Condition.TandemTargetIsPlayer", "Condition.NotPlayerBeingHacked", "Condition.CoverHackSelectorCondition_VeryAggresive_inline0" ];
+}
+
+Condition.CoverHackSelectorCondition_VeryHard {
+  AND = [ "Condition.AbilityCanQuickhack", "Condition.CombatTarget", "Condition.InCover", "Condition.TandemTargetIsPlayer", "Condition.NotPlayerBeingHacked", "Condition.CoverHackSelectorCondition_VeryHard_inline0" ];
+}
+
+Condition.CoverThrowGrenadeSelectorCondition_Hard {
+  AND = [ "Condition.NotHasAnyWeaponLeft", "Condition.NotTicketEquip", "Condition.NotTicketSync", "Condition.ThrowCond", "Condition.TargetNotPlayerFollower", "Condition.NotIsFollower", "Condition.TandemTargetIsPlayer", "Condition.CheckChosenExposureMethodAll", "Condition.NotTargetInSafeZone" ];
+}
+
+Condition.DontShootCombatTarget_inline1 {
+  AND = [ "Condition.TandemTargetIsPlayer", "Condition.DontShootCombatTarget_inline2" ];
+}
+
+Condition.HackSelectorCondition {
+  AND = [ "Condition.AbilityCanQuickhack", "Condition.CombatTarget", "Condition.TargetAbove9m", "Condition.NotIsUsingOffMeshLink", "Condition.NotIsMoving", "Condition.NotInRegularCover", "Condition.TandemTargetIsPlayer", "Condition.NotPlayerBeingHacked", "Condition.HackSelectorCondition_inline0", "Condition.HackSelectorCondition_inline3", "Condition.HackSelectorCondition_inline5" ];
+}
+
+Condition.HackSelectorCondition_Hard {
+  AND = [ "Condition.AbilityCanQuickhack", "Condition.CombatTarget", "Condition.NotIsUsingOffMeshLink", "Condition.NotIsMoving", "Condition.NotInRegularCover", "Condition.TandemTargetIsPlayer", "Condition.NotPlayerBeingHacked", "Condition.HackSelectorCondition_Hard_inline0", "Condition.HackSelectorCondition_Hard_inline3", "Condition.HackSelectorCondition_Hard_inline5" ];
+}
+
+Condition.HackSelectorCondition_VeryAggressive {
+  AND = [ "Condition.CombatTarget", "Condition.NotIsUsingOffMeshLink", "Condition.NotIsMoving", "Condition.NotInRegularCover", "Condition.TandemTargetIsPlayer", "Condition.TargetNotPlayerFollower", "Condition.NotPlayerBeingHacked", "Condition.HackSelectorCondition_VeryAggressive_inline0", "Condition.HackSelectorCondition_VeryAggressive_inline2" ];
+}
+
+Condition.HackSelectorCondition_VeryHard {
+  AND = [ "Condition.AbilityCanQuickhack", "Condition.CombatTarget", "Condition.NotIsUsingOffMeshLink", "Condition.NotIsMoving", "Condition.NotInRegularCover", "Condition.TandemTargetIsPlayer", "Condition.NotPlayerBeingHacked", "Condition.HackSelectorCondition_VeryHard_inline0", "Condition.HackSelectorCondition_VeryHard_inline3", "Condition.HackSelectorCondition_VeryHard_inline5" ];
+}
+
+Condition.SquadOwnerCanRequestAttack_inline3 {
+  AND = [ "Condition.TandemTargetIsPlayer", "Condition.NotIsInWorkspot" ];
+}
+
+Condition.ThrowGrenadeSelectorCondition_VeryHard {
+  AND = [ "Condition.NotAIThrowGrenadeCommand", "Condition.NotAIAimAtTargetCommand", "Condition.NotTicketCatchUp", "Condition.MinAccuracyValue0", "Condition.BaseThrowGrenadeSelectorCondition_VeryHard", "Condition.TargetNotPlayerFollower", "Condition.NotIsFollower", "Condition.TandemTargetIsPlayer", "Condition.NotTargetInSafeZone" ];
+}
+
+Condition.ValidVisibilityToTargetDistanceFromChest_inline1 {
+  OR = [ "Condition.TandemTargetIsPlayer", "Condition.TargetInCover" ];
+}
+
+Condition.ValidVisibilityToTargetDistanceFromHip_inline1 {
+  OR = [ "Condition.TandemTargetIsPlayer", "Condition.TargetInCover" ];
+}
+
+Condition.ValidVisibilityToTargetDistance_inline1 {
+  OR = [ "Condition.TandemTargetIsPlayer", "Condition.TargetInCover" ];
+}
+
+CoverActions.CoverThrowGrenadeSelector_Hard_inline1 {
+  AND = [ "Condition.TandemTargetIsPlayer", "Condition.NotIsFollower", "Condition.NotTargetInVehicle", "Condition.AbilityCanUseGrenades", "CoverActions.CoverThrowGrenadeSelectorCondition_Hard", "Condition.NotAIAimAtTargetCommand", "Condition.IsHardGameDifficulty", "CoverActions.CoverThrowGrenadeSelector_Hard_inline2" ];
+}
+
+CoverActions.CoverThrowGrenadeSelector_VeryHard_inline1 {
+  AND = [ "Condition.TandemTargetIsPlayer", "Condition.NotIsFollower", "Condition.NotTargetInVehicle", "Condition.AbilityCanUseGrenades", "Condition.NotIsBossNPCRarity", "CoverActions.CoverThrowGrenadeSelectorCondition_VeryHard", "Condition.NotAIAimAtTargetCommand", "Condition.IsImpossibleGameDifficulty", "Condition.NotIsBossNPCRarity" ];
+}
+
+ReactionsActions.SandevistanVersusSandevistan_inline12 {
+  AND = [ "Condition.AbilityHasSandevistan", "Condition.TandemTargetIsPlayer", "Condition.StatusEffectSandevistanPlayerBuff" ];
+}
