@@ -313,6 +313,10 @@ jobs:
       - name: Script hooks that may run on job threads
         run: python3 tools/scripts-threads.py
 
+      # task clocks:check
+      - name: Script times on one clock, not compared with the other
+        run: python3 tools/scripts-clocks.py
+
       # task logic:check
       - name: Decision logic in core, not in new script functions
         run: python3 tools/scripts-logic.py

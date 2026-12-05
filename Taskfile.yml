@@ -129,6 +129,11 @@ tasks:
     cmds:
       - python3 tools/menu-check.py
 
+  clocks:check:
+    desc: "No script time read on one clock (real, world) compared with the other (also run by scripts:check)"
+    cmds:
+      - python3 tools/scripts-clocks.py {{.CLI_ARGS}}
+
   threads:check:
     desc: "Script hooks that may run on job threads only read, call the wrapped method and enqueue (also run by scripts:check; -- --list for every hook)"
     cmds:
@@ -327,6 +332,7 @@ tasks:
       - task: strings:check
       - task: menu:check
       - task: threads:check
+      - task: clocks:check
       - task: names:check
       - task: logic:check
       - task: scenarios:check

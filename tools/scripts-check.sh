@@ -40,6 +40,9 @@ python3 "$root/tools/menu-check.py" "$ours"
 # And a hook that may run on a job thread and changes script state (heap
 # corruption while a save loads).
 python3 "$root/tools/scripts-threads.py" "$ours"
+# And a time read on one clock compared with the other (strand-dogtown's
+# stranded check, armed on engine time, ticked on sim time).
+python3 "$root/tools/scripts-clocks.py" "$ours"
 # And a record's debug name read (empty without CET), or our name table stale.
 [ "$ours" != "$root/scripts/tandem" ] || python3 "$root/tools/record-names.py"
 # And a function or a TweakDB record of ours that exists nowhere (CI has no scc).
