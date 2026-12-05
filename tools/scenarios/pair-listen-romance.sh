@@ -22,14 +22,18 @@ allow_fallback "v lipsync"
 ensure host scene_test=on private_actors=misty "private_scenes=$listed"
 scene_at=${SCENE_AT:-vik-clinic}
 PARTNER_KEYS=scene_test=on
-at "$scene_at"
+# The clinic's own dialogue (Viktor's, LISTED) holds our V at tier 2 as it
+# arrives: private (listed) from then on, before the romance plays
+# (2026-12-05: the romance line never came, our V private already). The
+# partner joins first, so its "busy" from then is in its log after pmark.
 partner_join
+pmark
+at "$scene_at"
 pat "$(spot "$scene_at" | awk '{ print $1 + 4, $2, $3, $4 }')"
 pcmd prompts face
 expect_partner "prompts face: our V [0-9.]+ m from player [0-9]+'s puppet, facing it" 12
 # ---- a romance ----
 mark
-pmark
 # Its resource loaded first: the classifier reads it (scene_info).
 scene_info "$romance"
 cmd story scene play cast on
@@ -65,6 +69,10 @@ for _ in $(seq 1 16); do
 done
 [ -n "$over" ] || fail "no 'story: private scene over' within 16 s of our V leaving the clinic"
 # ---- a scene tandem.ini lists private ----
+# Back at the clinic, its dialogue (listed) takes our V as it arrives,
+# maybe before at returns: read from before the teleport, as above.
+log_file=$(remote "cd '$dir'; ls -t red4ext/logs/tandem-*.log | head -1")
+log_from=$(remote "wc -l < '$dir/$log_file'")
 at "$scene_at"
 mark
 pmark
@@ -73,7 +81,15 @@ scene_info "$listed"
 cmd story scene play "$listed" $listed_entry
 expect 'scene play: (playing|refused)' 15
 since | has -E 'scene play: playing' || fail "the listed scene did not start: $(since | grep -E 'scene play: refused' | tail -1 | sed 's/.*scene play: //')"
-expect 'story: private scene \(listed private, tier [0-9]+\): the others see us busy' 15
+listed_said=''
+for _ in $(seq 1 15); do
+  if remote "tail -n +$((log_from + 1)) '$dir/$log_file' | grep -aqE 'story: private scene \(listed private, tier [0-9]+\): the others see us busy'"; then
+    listed_said=1
+    break
+  fi
+  pause 1 # settle: the listed scene's private line, read once a second (15 s at most)
+done
+[ -n "$listed_said" ] || fail "no 'story: private scene (listed private, tier N): the others see us busy' within 15 s"
 pause 3 # settle: the screenshots show our V busy, nothing of the scene on the partner's
 shotpair pair-listen-romance-2
 reject 'listen: our conversation'
