@@ -1115,7 +1115,7 @@ dead, blocked, deflected, dodged, no damage, immortal`). On 2026-12-05
   attack uses `strongmelee`/`swing_MantisBlades`. A probe names, for each
   strong attack of our V, the record, number, charge, Relic flag, box and
   aimed proxy (`weapons: our V's melee attack …`, `… Relic charged hit
-  queued on …`). **What the probe saw** (bd65121a, 2026-12-05 19:07,
+queued on …`). **What the probe saw** (bd65121a, 2026-12-05 19:07,
   instance c): each charged blow spawned
   (`StrongArmsAttacks.StrongArmsStrongAttack1`, number 1, charged false,
   Relic perk false, box 0.25 × 1.5 × 0.25, the proxy aimed at), so the
@@ -1123,13 +1123,15 @@ dead, blocked, deflected, dodged, no damage, immortal`). On 2026-12-05
   3.08 m from V when it spawned, 1.6-2 s after the pilot stood 0.95-1.20 m
   from it: the blow swings at an empty place. That proxy (126) does not
   hold its owner's place: a put-back (`consistency: proxy 126 was 4.1 m
-  from its owner's NPC`) gives its movement controller back and the engine
+from its owner's NPC`) gives its movement controller back and the engine
   detaches it one frame later (`controller detached`), and the body moves
   off by itself, 8.35 m from its owner 13 s later. Its neighbour (125)
   kept its controller (150 frames, 0.00 m). The jabs land because they
-  strike 0.35 s after the approach. Cause: the proxy's movement (what
-  takes its controller, what then moves it), not its hit detection; open.
-  [2.5-verified] the distances and the detach; the cause untested
+  strike 0.35 s after the approach. Cause: the proxy's movement, not its
+  hit detection: its own behaviour tree, in combat with our V, takes the
+  move component's one controller slot from ours and walks the body
+  (§13.211). [2.5-verified] the distances and the detach; the cause
+  [inferred], its fix untested
   The first blow of 2026-12-05 was also cut short: a proxy's own quick
   melee on our V (dropped at `DealDamages`) still put
   `BaseStatusEffect.QuickMeleeStun` on it (3 times in that run, each
@@ -1451,7 +1453,7 @@ Source: `ep1\gameplay\ai\behaviors\combat\ep1_cerberus_combat.behavior`
 - **With the turn fixed** (boss-cerberus, main 19b9df33, 16:32): the
   owner's back grab started at the puppet 3.0 m off, 0 degrees off its
   facing, then its front grab 1.96 m off, 20 degrees off (`threats: …
-  starts at puppet`): both missed (the front sweep is 0.25 m either side);
+starts at puppet`): both missed (the front sweep is 0.25 m either side);
   once the partner cloaked, the boss took another target. On the partner,
   the proxy's own grab caught the partner's V at 16:33:04: its V entered
   the finisher's victim workspot (0x8055a033756aed9, the 6-rig one above,

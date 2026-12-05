@@ -421,6 +421,21 @@ TEST_CASE("npcs: a stray proxy is put back: far at once, near after 2 s, out of 
   CHECK(npcs::PutBack(true, 25.0f, 10.0f, 30.1f));
 }
 
+TEST_CASE("npcs: a proxy the engine's idle controller has again gets ours back") {
+  // The idle controller ran for it, ours to move, nothing else places it.
+  CHECK(npcs::ControllerBack(true, true, false, false, 0.0f, 10.0f));
+  // The idle controller did not run: ours (or a game's action) has it.
+  CHECK_FALSE(npcs::ControllerBack(false, true, false, false, 0.0f, 10.0f));
+  // Not ours to move (not ready, dead, down, seated), mounted, in a workspot.
+  CHECK_FALSE(npcs::ControllerBack(true, false, false, false, 0.0f, 10.0f));
+  CHECK_FALSE(npcs::ControllerBack(true, true, true, false, 0.0f, 10.0f));
+  CHECK_FALSE(npcs::ControllerBack(true, true, false, true, 0.0f, 10.0f));
+  // At most every half second; a clock that went back does not hold it.
+  CHECK_FALSE(npcs::ControllerBack(true, true, false, false, 10.0f, 10.4f));
+  CHECK(npcs::ControllerBack(true, true, false, false, 10.0f, 10.5f));
+  CHECK(npcs::ControllerBack(true, true, false, false, 10.0f, 9.0f));
+}
+
 TEST_CASE("npcs: a proxy out of its seat for 1 s is seated again, 5 times in a row at most") {
   // In its seat, dead or knocked out: no timer.
   CHECK(npcs::SeatLost(true, true, 0, 10.0f, 12.0f).since == 0.0f);

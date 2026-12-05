@@ -151,6 +151,14 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   system, switches its brain off at once (`TandemProxies.Pacify`), and two
   seconds later, once its rig has loaded, hands it to tandem's movement
   controller as puppet `0x10000 + id`, drawn like a remote player.
+  Brain off is the AI component, senses, bump and the target tracker
+  (cleared and off, as vanilla quiets an aggressive crowd NPC): the
+  behaviour tree runs on without the AI component, and a threat learnt
+  again took it into combat, whose moves take the body from our
+  controller. The move component holds one controller: whenever the
+  engine's idle one has the body again (the idle hook asks, as for a
+  player's puppet), ours goes back on (`npcs::ControllerBack`, every
+  0.5 s at most; research §13.211).
   Verified 2026-11-18 with the game as a guest of a replayed recording: 10
   proxies, 0.00–0.03 m from their tracks, walking when the host's NPC
   walks. A guest's own NPCs are never the world's: in a session its

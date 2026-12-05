@@ -131,6 +131,8 @@ public class TandemNpcProxy {
   public let levelShift: Float;
   // Since when its body has been far from its owner's NPC (Check; 0: not).
   public let strayAt: Float;
+  // When our controller was last given back to it (KeepController; 0: never).
+  public let controllerAt: Float;
 }
 
 // A proxy taken out of its seat, deleted a moment later (a body is deleted
@@ -1872,6 +1874,7 @@ public class TandemNpcs {
         this.Ready(proxy, now);
       } else if !proxy.dead {
         this.FollowSeat(proxy, now);
+        this.KeepController(proxy, now);
       }
     }
     this.ProcessLeaving(now);
@@ -2035,6 +2038,33 @@ public class TandemNpcs {
       }
     }
     return false;
+  }
+
+  // Our controller back on a proxy the engine's idle controller moves again
+  // (it ran for the body: the plugin's hook asks for ours, as for a
+  // player's puppet). The move component holds one controller: a game's
+  // action (a slide, a strafe of a behaviour still running) takes it from
+  // ours and the idle one has the body once it ends, so the copy stood or
+  // walked where its own brain took it (arms-guest 2026-12-05: 8.35 m from
+  // its owner; research §13.211). (npcs::ControllerBack.)
+  private func KeepController(proxy: ref<TandemNpcProxy>, now: Float) -> Void {
+    let puppet = TandemNative.NpcPuppetId(proxy.npc);
+    // (taken every tick: a request from while it was not ours goes stale)
+    if !TandemNative.WantsController(puppet) {
+      return;
+    }
+    let body = this.ProxyBody(proxy.id) as ScriptedPuppet;
+    if !IsDefined(body) {
+      return;
+    }
+    let movable = TandemNpcRules.Movable(proxy.ready, proxy.dead, proxy.down, proxy.seatWaits, EntityID.IsDefined(proxy.seatedIn));
+    let mounted = GameInstance.GetMountingFacility(this.m_game).IsMountedToAnything(proxy.id);
+    let inSpot = GameInstance.GetWorkspotSystem(this.m_game).IsActorInWorkspot(body);
+    if TandemNpcRules.ControllerBack(true, movable, mounted, inSpot, proxy.controllerAt, now) {
+      proxy.controllerAt = now;
+      TandemNative.AttachController(puppet, body);
+      TandemNative.LogDebug(s"npcs: proxy \(proxy.npc) had the engine's idle controller: ours back");
+    }
   }
 
   // A proxy into the seat the host says (in the copy of the vehicle

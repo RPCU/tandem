@@ -99,6 +99,7 @@ public native class TandemNpcRules extends IScriptable {
   public static native func Stray(off: Float, ownerInWorkspot: Bool, pairedWithOurV: Bool, strayAt: Float, now: Float) -> TandemNpcSince
   public static native func PairedWithOurV(ourVInWorkspot: Bool, copyInWorkspot: Bool, copySynced: Bool) -> Bool
   public static native func PutBack(seen: Bool, off: Float, strayAt: Float, now: Float) -> Bool
+  public static native func ControllerBack(wants: Bool, movable: Bool, mounted: Bool, inWorkspot: Bool, backAt: Float, now: Float) -> Bool
   public static native func SeatCheck() -> Float
   public static native func SeatLost(alive: Bool, inSeat: Bool, tries: Int32, since: Float, now: Float) -> TandemNpcSince
 }

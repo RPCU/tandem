@@ -30,9 +30,15 @@ public abstract class TandemProxies {
       bump.Toggle(false);
       done += " bump";
     }
+    // Its tracker off too, as vanilla quiets an aggressive crowd NPC
+    // (NPCPuppet.UnregisterAggressiveNPC, final.reds 110770): its behaviour
+    // tree runs on with the AI component off (research §13.154), and a
+    // threat learnt again (a hit, its squad) took it into combat, whose
+    // moves took the body from our controller (§13.211).
     let tracker = npc.GetTargetTrackerComponent();
     if IsDefined(tracker) {
       tracker.ClearThreats();
+      tracker.Toggle(false);
       done += " threats";
     }
     return done;
@@ -58,6 +64,11 @@ public abstract class TandemProxies {
     if IsDefined(bump) {
       bump.Toggle(true);
       done += " bump";
+    }
+    let tracker = npc.GetTargetTrackerComponent();
+    if IsDefined(tracker) {
+      tracker.Toggle(true);
+      done += " threats";
     }
     return done;
   }

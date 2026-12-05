@@ -210,6 +210,10 @@ struct TandemNpcRules : Red::IScriptable {
   static bool PutBack(bool seen, float off, float strayAt, float now) {
     return npcs::PutBack(seen, off, strayAt, now);
   }
+  static bool ControllerBack(bool wants, bool movable, bool mounted, bool inWorkspot, float backAt,
+                             float now) {
+    return npcs::ControllerBack(wants, movable, mounted, inWorkspot, backAt, now);
+  }
   static float SeatCheck() { return npcs::kSeatCheck; }
   static TandemNpcSince SeatLost(bool alive, bool inSeat, std::int32_t tries, float since,
                                  float now) {
@@ -292,6 +296,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcRules, "TandemNpcRules", {
   RTTI_METHOD(Stray);
   RTTI_METHOD(PairedWithOurV);
   RTTI_METHOD(PutBack);
+  RTTI_METHOD(ControllerBack);
   RTTI_METHOD(SeatCheck);
   RTTI_METHOD(SeatLost);
 });

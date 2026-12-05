@@ -297,6 +297,15 @@ Since Stray(float off, bool ownerInWorkspot, bool pairedWithOurV, float strayAt,
 // ReactionManagerComponent's bump, final.reds 72529).
 bool PairedWithOurV(bool ourVInWorkspot, bool copyInWorkspot, bool copySynced);
 bool PutBack(bool seen, float off, float strayAt, float now);
+// Our controller back on a proxy whose body the engine's idle controller
+// moves again (`wants`: the idle one ran for it, the plugin's hook): a
+// controller of the game's took the move component's one slot from ours
+// and let go (a behaviour action's, research §13.211). Not while it is
+// not ours to move (Movable), mounted or in a workspot (those place it);
+// at most every kControllerBackEvery (backAt 0: never).
+inline constexpr float kControllerBackEvery = 0.5f;
+bool ControllerBack(bool wants, bool movable, bool mounted, bool inWorkspot, float backAt,
+                    float now);
 // A proxy seated here stays in its seat of the body its vehicle has here now
 // (looked at every kSeatCheck). Out of it (`inSeat` false: the mount undone
 // or never taken, or that body replaced) for kSeatLost: seated again, as a

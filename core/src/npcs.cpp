@@ -279,6 +279,13 @@ bool PutBack(bool seen, float off, float strayAt, float now) {
   return !seen || now - strayAt > (off > kStrayFar ? kStraySeenFar : kStraySeenNear);
 }
 
+bool ControllerBack(bool wants, bool movable, bool mounted, bool inWorkspot, float backAt,
+                    float now) {
+  if (!wants || !movable || mounted || inWorkspot)
+    return false;
+  return backAt <= 0.0f || now < backAt || now - backAt >= kControllerBackEvery;
+}
+
 Since SeatLost(bool alive, bool inSeat, std::int32_t tries, float since, float now) {
   if (!alive || inSeat || tries >= kSeatTries)
     return {};
