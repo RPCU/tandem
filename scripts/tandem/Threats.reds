@@ -195,6 +195,19 @@ public abstract class TandemThreats {
         shown += 1;
       }
     }
+    // (probe) what RegularThreatCalculation's wrap reads of each puppet: a
+    // V body (the male V of npcs-target-guest, b32) kept its NPC weight as
+    // a player, where the stand-in body's tripled (b29).
+    if ArraySize(npcs) > 0 {
+      for p in players {
+        let body = system.PuppetOf(p);
+        let puppet = body as ScriptedPuppet;
+        if IsDefined(puppet) {
+          let owner = npcs[0];
+          TandemNative.Log(s"threats: player \(p)'s puppet: active \(ScriptedPuppet.IsActive(body)), a puppet \(body.IsPuppet()), tagged \(TandemThreats.IsPuppet(body)), armed \(puppet.HasPrimaryOrSecondaryEquipment()), grappled \(ScriptedPuppet.IsBeingGrappled(body)), weighed as a player \(TandemThreats.AsPlayer(owner, body)), its record \(TandemNames.Of(puppet.GetRecordID()))");
+        }
+      }
+    }
   }
 
   // The NPCs within 60 m of our V that our game runs (no puppet, proxy or
