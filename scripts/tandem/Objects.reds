@@ -161,6 +161,11 @@ public class TandemObjectSync extends ScriptableSystem {
       return false;
     }
     let when = waited ? ", which waited for us" : "";
+    // A world node's instance (props.md, "World nodes"): ours by its name.
+    let node = TandemObjects.NodePartOf(name);
+    if EntityID.IsDefined(entity) && node >= 0 {
+      return this.BreakNode(entity, node, name, at, player, waited);
+    }
     if EntityID.IsDefined(entity) && IsNameValid(name) {
       let object = GameInstance.FindEntityByID(game, entity);
       let part = IsDefined(object) ? object.TandemDestructionPart(name) : null;
@@ -187,6 +192,30 @@ public class TandemObjectSync extends ScriptableSystem {
     this.Pulse(ours, at);
     this.m_pulses += 1;
     this.LogSome(s"glass: player \(player) broke something at (\(at.X) \(at.Y) \(at.Z))\(when): an impulse there");
+    return true;
+  }
+
+  // Another game's world node instance broke: ours breaks the engine's way
+  // (its hit listener: its fracture effect, its body let go). False: the
+  // node is not in our world yet (it waits).
+  private func BreakNode(entity: EntityID, part: Int32, name: CName, at: Vector4, player: Uint32, waited: Bool) -> Bool {
+    let state = TandemObjects.NodeState(entity, part);
+    if state == 0 {
+      return false;
+    }
+    let what = s"node \(TandemNative.EntityHex(entity))/\(part)";
+    if state == 3 {
+      return true;
+    }
+    if waited {
+      TandemObjects.Replaying(entity, name, at);
+    }
+    if TandemObjects.NodeBreak(entity, part, at) {
+      this.m_parts += 1;
+      this.LogSome(s"glass: player \(player) broke \(what): broken here");
+    } else {
+      this.LogSome(s"glass: player \(player) broke \(what): it does not break here (state \(state))");
+    }
     return true;
   }
 

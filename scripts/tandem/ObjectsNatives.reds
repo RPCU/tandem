@@ -35,7 +35,8 @@ public native struct TandemPropEvent {
   // 1 another game's prop starts to move, 2 a prop came to rest (another
   // game's word, or the record round our V), 3 another V pushed a prop our
   // game runs, 4 a world node's body physics moves here (NodeTouches), 5 a
-  // world node's body (NodeBodies)
+  // world node's body (NodeBodies), 6 a world node's instance broke here
+  // (NodeTouches)
   native let kind: Int32;
   // 1, 2: whose game; 3: whose V
   native let player: Uint32;
@@ -130,6 +131,17 @@ public native class TandemObjects extends IScriptable {
   // (test) the node bodies within `radius` of `position`, the nearest 16.
   public static native func NodeBodies(position: Vector4, radius: Float) -> array<TandemPropEvent>
   public static native func NodePropsReport() -> String
+  // How an instance of a world node stands here: 0 not in our world, 1
+  // there (it never breaks), 2 there and whole (destructible), 3 broken.
+  public static native func NodeState(node: EntityID, part: Int32) -> Int32
+  // Break that instance here the engine's way (its fracture at `position`).
+  // True: it broke now.
+  public static native func NodeBreak(node: EntityID, part: Int32, position: Vector4) -> Bool
+  // A world node's instance broke in our game: told as any break. True: the
+  // others are told (not the echo of a break we replayed).
+  public static native func NodeBroke(node: EntityID, part: Int32, position: Vector4) -> Bool
+  // The instance a break's component names (-1: a destruction component's).
+  public static native func NodePartOf(component: CName) -> Int32
   // A placed entity's id from its hex (EntityHex's): the tests' commands.
   public static native func EntityFromHex(text: String) -> EntityID
   public static native func PropsReport() -> String

@@ -57,7 +57,8 @@ struct TandemPropEvent {
   // 1 another game's prop starts to move (its first state of a motion),
   // 2 a prop came to rest (another game's word, or the record round our V),
   // 3 another V pushed a prop our game runs, 4 a world node's body physics
-  // moves here (NodeTouches), 5 a world node's body (NodeBodies)
+  // moves here (NodeTouches), 5 a world node's body (NodeBodies), 6 a world
+  // node's instance broke here (NodeTouches)
   std::int32_t kind{};
   std::uint32_t player{}; // 1, 2: whose game; 3: whose V
   Red::EntityID entity;   // or a world node's name (props::NodeId)
@@ -70,7 +71,7 @@ static_assert(alignof(TandemPropEvent) <= 8, "the script VM aligns struct locals
 
 namespace {
 TandemPropEvent NodeEvent(std::int32_t kind, const engine::NodeBodyRead &body) {
-  return {.kind = kind,
+  return {.kind = body.broke ? 6 : kind,
           .entity = Red::EntityID(body.node),
           .part = body.instance,
           .x = body.position.X,
@@ -489,6 +490,45 @@ struct TandemObjects : Red::IScriptable {
 
   static Red::CString NodePropsReport() { return Red::CString(engine::NodePropsReport().c_str()); }
 
+  // How an instance of a world node stands here: 0 not in our world, 1
+  // there (it never breaks), 2 there and whole (destructible), 3 broken.
+  static std::int32_t NodeState(Red::EntityID node, std::int32_t part) {
+    if (node.hash == 0 || part < 0)
+      return 0;
+    return static_cast<std::int32_t>(
+        engine::NodeStateOf(node.hash, static_cast<std::uint32_t>(part)));
+  }
+
+  // Break that instance here the engine's way (its fracture played at
+  // `position`). True: it broke now.
+  static bool NodeBreak(Red::EntityID node, std::int32_t part, Red::Vector4 position) {
+    if (node.hash == 0 || part < 0 || part >= static_cast<std::int32_t>(props::kMaxNodeBodies))
+      return false;
+    return engine::NodeBreak(node.hash, static_cast<std::uint32_t>(part), position);
+  }
+
+  // A world node's instance broke in our game: told as any break (a
+  // Fracture of its instance, props::NodePart). True: the others are told
+  // (not the echo of a break we replayed, not one told already).
+  static bool NodeBroke(Red::EntityID node, std::int32_t part, Red::Vector4 position) {
+    if (node.hash == 0 || part < 0 || part >= static_cast<std::int32_t>(props::kMaxNodeBodies))
+      return false;
+    const proto::Fracture fracture{.entity = node.hash,
+                                   .component = props::NodePart(static_cast<std::uint8_t>(part)),
+                                   .at = {position.X, position.Y, position.Z}};
+    if (!Glass().Ours(fracture, net::NowUs()))
+      return false;
+    Runtime::Get().SubmitObject(fracture);
+    return true;
+  }
+
+  // The instance a break's component names, if it is a world node's (-1:
+  // a destruction component's name).
+  static std::int32_t NodePartOf(Red::CName component) {
+    const auto part = props::NodePartOf(component.hash);
+    return part ? static_cast<std::int32_t>(*part) : -1;
+  }
+
   // A placed entity's id from its hex (as EntityHex writes it): the tests'
   // commands (props at HEX, test query prop HEX). None: not hex.
   static Red::EntityID EntityFromHex(Red::CString text) {
@@ -614,6 +654,10 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemObjects, "TandemObjects", {
   RTTI_METHOD(NodeTouches);
   RTTI_METHOD(NodeBodies);
   RTTI_METHOD(NodePropsReport);
+  RTTI_METHOD(NodeState);
+  RTTI_METHOD(NodeBreak);
+  RTTI_METHOD(NodeBroke);
+  RTTI_METHOD(NodePartOf);
   RTTI_METHOD(EntityFromHex);
   RTTI_METHOD(PropsReport);
 });
