@@ -126,6 +126,10 @@ bool HeldNotStalled(std::uint64_t lastEngineFrameUs, bool loadingShown, std::uin
   return silent < 1'000'000 || (loadingShown && silent < kLoadingStallUs);
 }
 
+bool SkipHeld(std::uint64_t skipSignUs, std::uint64_t nowUs) {
+  return skipSignUs != 0 && nowUs >= skipSignUs && nowUs - skipSignUs < kSkipStallUs;
+}
+
 bool StalledAfterSession(std::uint64_t sessionGoneUs, std::uint64_t lastTickUs, bool held,
                          std::uint64_t nowUs) {
   if (sessionGoneUs == 0 || held)

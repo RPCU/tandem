@@ -560,6 +560,7 @@ public class TandemActivities {
     let time = GameInstance.GetTimeSystem(this.m_game);
     let now = time.GetGameTime();
     this.m_expectJump = true;
+    TandemNative.SkipSign();
     if delta % 3600 == 0 {
       time.SetGameTimeByHMS(GameTime.Hours(now) + delta / 3600, GameTime.Minutes(now), GameTime.Seconds(now), n"ui_menu_timeskip");
     } else {

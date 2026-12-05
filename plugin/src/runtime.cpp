@@ -996,9 +996,11 @@ bool Runtime::LoadingShown(std::uint64_t now) const {
   return observer::LoadingShown(LoadingSignUs(), LastGameFrameUs(), now);
 }
 
+bool Runtime::SkipHeld(std::uint64_t now) const { return observer::SkipHeld(SkipSignUs(), now); }
+
 bool Runtime::HeldNotStalled(std::uint64_t now) const {
   return observer::HeldNotStalled(m_lastEngineFrameUs.load(std::memory_order_relaxed),
-                                  LoadingShown(now), now);
+                                  LoadingShown(now) || SkipHeld(now), now);
 }
 
 void Runtime::NoteEngineFrame() {

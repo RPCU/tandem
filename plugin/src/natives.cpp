@@ -2174,6 +2174,10 @@ struct TandemNative : Red::IScriptable {
   // watchdog and the observer take it as a pause (Runtime::NoteLoadingSign,
   // an atomic store).
   static void LoadingSign() { Runtime::Get().NoteLoadingSign(); }
+  // The game thread: our time skip is applied (Activities.reds MoveClock):
+  // the watchdog and the observer take the engine's frames that stop
+  // behind its world's rebuild as held (Runtime::NoteSkipSign).
+  static void SkipSign() { Runtime::Get().NoteSkipSign(); }
 
   // ---- frame cost and fairness (docs/architecture/netcode.md) ----
   // The script tick's section `section` begins (perf.hpp kTickSections; 0:
@@ -2676,6 +2680,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(HookRan);
   RTTI_METHOD(ThreadsReport);
   RTTI_METHOD(LoadingSign);
+  RTTI_METHOD(SkipSign);
   RTTI_METHOD(PerfMark);
   RTTI_METHOD(PerfReport);
   RTTI_METHOD(InReach);
