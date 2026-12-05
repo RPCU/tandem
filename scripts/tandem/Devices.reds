@@ -105,6 +105,8 @@ public class TandemDevice {
   // PlayHack), whose, and when it ends (engine time; 0: none).
   public let hackBy: Uint32;
   public let hackUntil: Float;
+  // The kind of the other player's hack it played last (-1: none).
+  public let hackKind: Int32;
   // Another player's hack our copy plays is marked until then.
   public let markUntil: Float;
 }
@@ -308,6 +310,7 @@ public class TandemDevices extends ScriptableSystem {
       device = new TandemDevice();
       device.entity = entity;
       device.cls = cls;
+      device.hackKind = -1;
       ArrayPush(this.m_devices, device);
       if !IsDefined(this.m_index) {
         this.m_index = new inkHashMap();
@@ -549,6 +552,7 @@ public class TandemDevices extends ScriptableSystem {
     device.befriended = false;
     device.hackBy = 0u;
     device.hackUntil = 0.0;
+    device.hackKind = -1;
     device.markUntil = 0.0;
     this.Unmark(device);
   }
@@ -840,7 +844,10 @@ public class TandemDevices extends ScriptableSystem {
     // Our V's doing (or our game's own: a door closing itself): the host
     // hears what it is here now, and answers for everyone.
     device.hackedBy = this.m_you;
-    TandemNative.UseDevice(device.entity, device.cls, status, flags, value);
+    // Not the glitch of a hack our copy played that just ended (core
+    // devices::ToldFlags): told, the host's copy glitched again for good.
+    let ended = device.hackUntil > 0.0 ? now - device.hackUntil : -1.0;
+    TandemNative.UseDevice(device.entity, device.cls, status, TandemDeviceNative.ToldFlags(flags, ended), value);
     // The host's answer first (0.25 s, 1.5 s for a blast): our copy is not
     // put back to its last word meanwhile (a guest's own screen glitch was,
     // at the next look: pair-device-glitch, pair-device-steam, b32).
@@ -1036,6 +1043,7 @@ public class TandemDevices extends ScriptableSystem {
     }
     device.hackBy = hack.player;
     device.hackUntil = now + hack.left;
+    device.hackKind = hack.kind;
     device.markUntil = now + MaxF(hack.left, TandemDeviceNative.HackMarkLeast());
     device.hackedBy = hack.player;
     device.settleUntil = now + 0.5;
@@ -1494,16 +1502,22 @@ public class TandemDevices extends ScriptableSystem {
   // A lift someone rides leaves in every game at once (GoToFloor: its own
   // doors, its own ride); set quietly, or streamed out, it is just there.
   private func ApplyLift(lift: ref<LiftControllerPS>, floor: Int32, ride: Bool) -> Void {
-    if floor < 0 || lift.GetActiveFloor() == floor {
-      if floor >= 0 && ride {
-        TandemNative.Log(s"devices: lift \(TandemNative.EntityHex(PersistentID.ExtractEntityID(lift.GetID()))) is at floor \(floor) already");
+    if floor < 0 {
+      return;
+    }
+    // On its way somewhere: looked at again when it arrives. Asked first:
+    // its active floor is still the one it left (ChangeActiveFloor on
+    // arrival), a ride back there read as "at floor 1 already" while the
+    // cabin was still going down (pair-devices-lift, 2026-12-05).
+    if lift.IsMoving() {
+      if ride {
+        TandemNative.Log(s"devices: lift \(TandemNative.EntityHex(PersistentID.ExtractEntityID(lift.GetID()))) is moving: floor \(floor) not asked now");
       }
       return;
     }
-    if lift.IsMoving() {
-      // On its way somewhere: looked at again when it arrives.
+    if lift.GetActiveFloor() == floor {
       if ride {
-        TandemNative.Log(s"devices: lift \(TandemNative.EntityHex(PersistentID.ExtractEntityID(lift.GetID()))) is moving: floor \(floor) not asked now");
+        TandemNative.Log(s"devices: lift \(TandemNative.EntityHex(PersistentID.ExtractEntityID(lift.GetID()))) is at floor \(floor) already");
       }
       return;
     }
@@ -1660,8 +1674,10 @@ public class TandemDevices extends ScriptableSystem {
           ps = this.StateOf(device);
           // Distracted (any device), turned or shut down (an enemy's): core
           // devices::Marked.
-          let playing = device.hackBy == device.hackedBy && this.Now() < device.markUntil;
-          want = IsDefined(body) && IsDefined(ps) && TandemDeviceNative.Marked(TandemDevices.StatusOf(ps), TandemDevices.FlagsOf(ps), this.WasEnemy(ps, body), playing);
+          // Glitching after a trap of theirs went off is what it left, not a lure.
+          let theirs = device.hackBy == device.hackedBy;
+          let playing = theirs && this.Now() < device.markUntil;
+          want = IsDefined(body) && IsDefined(ps) && TandemDeviceNative.Marked(TandemDevices.StatusOf(ps), TandemDevices.FlagsOf(ps), this.WasEnemy(ps, body), playing, theirs ? device.hackKind : -1);
         }
         if !want {
           this.Unmark(device);
@@ -1693,7 +1709,8 @@ public class TandemDevices extends ScriptableSystem {
   // (test) TestQuery.reds, "device KIND WHAT": the nearest device of a kind
   // within 40 m, read from the game. attitude: its attitude to our V;
   // puppet: to the first puppet; target: what it follows (none, V, puppet,
-  // other); alarm: its security system's state (none: on none); mark: the
+  // other); alarm: its security system's state (none: on none); ride: a
+  // lift's floor, or where it is going; mark: the
   // player whose hack is marked on it (0: none); look: an explosive's
   // entity, whole or wreck (none: not one, or not in our world). KIND may
   // be a device's entity (hex, as the commands name it) instead.
@@ -1747,6 +1764,14 @@ public class TandemDevices extends ScriptableSystem {
       }
       let at = body.GetWorldPosition();
       return s"\(FloatToStringPrec(at.X, 2)) \(FloatToStringPrec(at.Y, 2)) \(FloatToStringPrec(at.Z, 2))";
+    }
+    // A lift's ride: "at floor N", or "moving to N" (none: not a lift).
+    if Equals(what, "ride") {
+      let lift = ps as LiftControllerPS;
+      if !IsDefined(lift) {
+        return "none";
+      }
+      return lift.IsMoving() ? s"moving to \(lift.GetTargetFloor())" : s"at floor \(lift.GetActiveFloor())";
     }
     // The hack our copy plays: "player P, S s left" (none: none).
     if Equals(what, "hack") {
