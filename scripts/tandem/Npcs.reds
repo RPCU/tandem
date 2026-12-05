@@ -2965,7 +2965,9 @@ public class TandemNpcs {
     return this.NearestOf(at, false);
   }
 
-  // (pilot) The nearest proxy standing: not dead, not knocked out.
+  // (pilot) The nearest proxy standing: not dead, not knocked out; a
+  // civilian only when no other stands (pair-arms 2026-12-05: a homeless
+  // man 4 m off, not the ganger the host spawned, its kill a police matter).
   public func NearestStandingProxy(at: Vector4) -> ref<ScriptedPuppet> {
     return this.NearestOf(at, true);
   }
@@ -2977,7 +2979,8 @@ public class TandemNpcs {
     for proxy in this.m_proxies {
       let npc = this.ProxyBody(proxy.id) as ScriptedPuppet;
       if !proxy.dead && !(standing && proxy.down) && IsDefined(npc) && NotEquals(GameObject.GetAttitudeBetween(npc, player), EAIAttitude.AIA_Friendly) {
-        let distance = Vector4.Distance(npc.GetWorldPosition(), at);
+        let civilian = standing && (npc.IsCharacterCivilian() || npc.IsCrowd());
+        let distance = Vector4.Distance(npc.GetWorldPosition(), at) + (civilian ? 10000.0 : 0.0);
         if distance < bestDistance {
           bestDistance = distance;
           best = npc;
