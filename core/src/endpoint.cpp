@@ -1506,16 +1506,10 @@ void Endpoint::SendDomainsTo(net::PeerId peer, std::uint8_t domains, bool resync
     // Nor any world prefab (a guest that missed the last change unloads).
     if (resync && !m_story.PrefabsOn())
       Send(peer, proto::WorldPrefabs{.player = m_you});
-    // Nor any open-world activity done (a guest that missed the last change
-    // shows its own pins again; ForJoiner said it when the host had).
-    if (resync && !m_story.OpenWorldSaid())
-      Send(peer, proto::OpenWorldDone{.player = m_you});
-    // Nor the host's world (a guest that missed it keeps its own; said
-    // whole when the host's game had said it, by ForJoiner).
-    if (resync && !m_story.HostWorldSaid())
-      Send(peer, proto::HostWorld{.player = m_you});
-    if (resync && !m_story.HostNodesSaid())
-      Send(peer, proto::HostWorldNodes{.player = m_you});
+    // The open-world activities done, the host's world and its nodes go
+    // whole by ForJoiner once the host's game said them, an empty set too;
+    // never a "none" before: the guest's record would take it as said and
+    // its story digest differ from ours for good (soak-host, 2026-12-05).
   } else if (domains & proto::kDomainNpcs) {
     // Its view changed, not the story: the cast as its view holds it now.
     SendCastTo(peer);

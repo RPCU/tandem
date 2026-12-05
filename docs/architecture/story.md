@@ -668,7 +668,7 @@ openworld.hpp`, `engine/mappins.cpp`, the freeze's activity class in
       `CompletedPhase` by their journal path hash (static, the same in
       every game) as `OpenWorldDone` (appended, protocol 27; the whole set
       on every change, sorted; a story message, so kept for late joiners,
-      in the story digest, an explicit none in a resync; the first word,
+      in the story digest, whole in a resync once said; the first word,
       empty too, is news: a guest shows nothing of the host's world before
       it).
     - _A grouped guest_: its own activity phases wait, as its gigs do (the
@@ -822,8 +822,8 @@ story phase`). The signals the freeze holds are never given back on the
 ### The overlay
 
 Host to guests, as `HostWorld` (appended, protocol 31; a story message:
-kept for late joiners, in the story digest, an explicit "none" in a
-resync; host only, referee `authority.host-only`):
+kept for late joiners, in the story digest, whole in a resync once said
+(never a "none" before: the guest would count it said); host only, referee `authority.host-only`):
 
 - the **world facts**: every catalogue fact's value, by catalogue index
   (`hostworld::Facts`, read with `QuestsSystem.GetFact` once a second, 40

@@ -540,3 +540,35 @@ TEST_CASE("a guest that missed everything after its Welcome is healed by the dig
       3s));
   CHECK(guest->HostEpoch() == host->WorldEpoch());
 }
+
+TEST_CASE("a story resync converges when the host never said its world or activities") {
+  // soak-host, 2026-12-05: a resync's empty HostWorld (and nodes, and
+  // open-world activities) the host's game had never said made the guest's
+  // record count them said, its story digest apart from the host's for good.
+  const auto port = NextPort();
+  std::string error;
+  auto host = Endpoint::Host({"host"}, port, error, kQuick);
+  REQUIRE_MESSAGE(host, error);
+  auto guest = Endpoint::Join({"guest"}, "127.0.0.1", port, error, kQuick);
+  REQUIRE_MESSAGE(guest, error);
+  REQUIRE(Pump({host.get(), guest.get()},
+               [&](std::size_t, const auto &) { return guest->IsJoined(); }));
+  host->SendStory(proto::Journal{.snapshot = true, .entries = {{1, 2, 0}}});
+  // A story change lost: the guest's digest differs and it asks a resync.
+  host->SetFaults({.drop = 1.0});
+  host->SendStory(proto::Tracked{.hash = 1});
+  Pump({host.get(), guest.get()}, [&](std::size_t, const auto &) { return false; }, 50ms);
+  host->SetFaults({});
+  CHECK(Pump(
+      {host.get(), guest.get()},
+      [&](std::size_t, const auto &) {
+        return guest->Checks().Requests() > 0 &&
+               guest->LocalDigest().story == host->LocalDigest().story;
+      },
+      3s));
+  // Settled: more digests find nothing to fix.
+  const auto requests = guest->Checks().Requests();
+  Pump({host.get(), guest.get()}, [&](std::size_t, const auto &) { return false; }, 600ms);
+  CHECK(guest->Checks().Requests() == requests);
+  CHECK(guest->LocalDigest().story == host->LocalDigest().story);
+}
