@@ -135,13 +135,17 @@ or property missing turns it off (every pose read as unread: hidden).
   named `m_`/`f_<string id>` per voice, as NPCs' are; the female head has
   its `animFacialSetup`. (The modding wiki's "V has no lipsync" is about
   its generator, not the game's data.)
-- **Generated on the guest from the line**, as the game does for NPCs: the
-  guest plays the host V's line on its puppet (`DialogLineEvent`,
-  `isPlayer`, the host V's voice: `scene-replay.md` §5); the clip of that
-  line for that voice, in the guest's own language, is in the guest's
-  archives. Whether the event moves the puppet's mouth by itself (the
-  engine's lipmap, by voicetag) is the first in-game check
-  (`fpp-pose-conversation`'s screenshot during the line).
+- **Only a running scene plays a line's lipsync**, an NPC's bark too:
+  the game's 1,058 voiceset files are scenes (`base\open_world\voicesets\…\*.scene`,
+  a voicetag's `voicesetScenePath`), and the clip reaches a face through
+  the scene's per-actor set and its `scnDialogLineEvent`'s animation
+  command (§13.184). The guest plays the host V's line on its puppet with
+  `DialogLineEvent` (`isPlayer`, the host V's voice: `scene-replay.md`
+  §5), the audio system's `gameaudioeventsDialogLine`: sound, no clip.
+  Nothing reflected plays a facial clip by name (scripts reach faces only
+  through reaction presets). A scene of our own cast with the puppet would
+  run the host's scene a second time on the guest, against the authority
+  table: not done.
 - **The named lever is not an attach**: `Localization_LoadLipsyncs`
   (address hash 1488657506, `0x140356ae4` on 2.50) loads the language's
   lipmap resource into the localization's manager (`+0x180`, `+0x188`),
@@ -149,8 +153,10 @@ or property missing turns it off (every pose read as unread: hidden).
   The scene system's own per-actor attachment is still to find with
   `tools/re`, in game: calling an engine function whose arguments were not
   seen run would risk the player's game.
-- Until then each V line voiced on a puppet registers `v lipsync` (a
-  fallback: its mouth moves only if the line's own event moves it).
+- So each V line voiced on a puppet registers `v lipsync` (a fallback,
+  an engine limit: its mouth does not follow the line); the scenarios
+  where a V speaks declare it (`story-probe-pair`, `soak-host`,
+  `soak-guest`, the `pair-listen-*` ones).
 
 ## The other branch (seated pose, V face stream)
 
@@ -214,8 +220,9 @@ playable`, `v lipsync` (fallbacks).
 4. A real q101_07c on two games: the guest watches the wheelchair and the
    bed through the host's eyes, sees the host lie on the floor, never a
    body posed wrong; in its talks the host stands idle and the guest walks.
-5. The face: a line of the host's V (`fpp-pose-conversation`): does the
-   puppet's mouth move. If it does, `v lipsync` goes: remove its fallback.
+5. The face: a line of the host's V (`fpp-pose-conversation`): the
+   puppet's mouth is expected still (above). If it moves, `v lipsync`
+   goes: remove its fallback.
 
 ## Open
 

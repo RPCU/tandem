@@ -874,10 +874,11 @@ public class TandemScenes {
     speaker.QueueEvent(voice);
     if data.isPlayer {
       // A V's mouth: its clip (m_/f_<string id> on the player head's rig) is
-      // in our archives, but nothing known plays it on a puppet outside a
-      // scene; whether this event does is the in-game check
+      // in our archives, but only a running scene plays a line's lipsync
+      // (even an NPC's bark is a voiceset scene); this event is the audio
+      // system's, so the puppet's mouth stays still: an engine limit
       // (docs/architecture/fpp-poses.md, "V's face").
-      TandemDegraded.Fallback("v lipsync", s"player \(event.player)'s line \(event.line): its puppet's mouth follows only if the line's own event moves it");
+      TandemDegraded.Fallback("v lipsync", s"player \(event.player)'s line \(event.line): its puppet's mouth does not follow it (a line's lipsync plays only inside its own scene)");
     }
     let spoken = new TandemSceneVoice();
     spoken.line = event.line;

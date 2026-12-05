@@ -1,6 +1,10 @@
 # Soak: the game as a guest of the simulated host (PERSONA, default companion; SEED; MINUTES, default 10): its NPCs fight, its story plays, nothing the referee rejects either way
 # shellcheck shell=bash disable=SC2317
 ensure join
+# The host's V lines voiced on its puppet: the mouth does not follow them,
+# an engine limit (a line's lipsync plays only inside its own scene:
+# fpp-poses.md, "V's face").
+allow_fallback 'v lipsync'
 peer sim --role host --persona "${PERSONA:-companion}" --seed "${SEED:-1}" --minutes "${MINUTES:-10}"
 expect 'in the session as player' 30
 expect_peer 'sim: player [0-9]+ \(.*\) joined' 30

@@ -1688,6 +1688,25 @@ For V's face on a puppet (§13.183). Read statically with `tools/re`
   `entSceneAnimSetEvent`, whose layout is decompiled only), and the clip
   played by a line's animation command, which only a scene issues.
 
+**Outside a scene, NPCs' barks too are scenes** (2026-12-05, the 2.50
+archives' path list and the RTTI dump; not run)
+
+- The base game's generic barks are 1,058 `.scene` files under
+  `base\open_world\voicesets\` (`civ_depr_f_01_enus_30.scene`…), and a
+  voicetag names its voiceset's scene (`locVoiceTag.voicesetScenePath`,
+  `locVoiceTagListResource`); a voiceset scene has its lipsync sets as a
+  story scene does (`…\scenes\lipsync\en\sts_wbr_jpn_02_lauren_voiceset_ovr\lauren_costigan.anims`).
+  [2.5-verified] (archives, RTTI)
+- `DialogLineEvent` is `gameaudioeventsDialogLine` (`data`:
+  `audioDialogLineEventData`, no clip name, no scene): an audio event.
+  No reflected function or event plays a facial clip by name: faces are
+  reached through `ReactionManagerComponent`'s facial presets,
+  `AnimFeature_FacialReaction` and `AnimFeature_PhotomodeFacial`.
+  [2.5-rtti]
+- So the game lip-syncs a line only where its scene runs with the speaker
+  as an actor, an NPC's bark included; a puppet voicing a V line by
+  `DialogLineEvent` gets no lipsync. [2.5-untested] (no screenshot yet)
+
 ### 13.191 What sets the world a quest leaves behind, and what a guest's game rebuilds from the host's facts (2026-11-29, read in the 2.50 archives with `tools/archive/worldstate.py`; not run)
 
 Every `.questphase` and `.quest` of the base game and Phantom Liberty
