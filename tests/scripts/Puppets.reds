@@ -60,6 +60,13 @@ public abstract class VmStubsPuppets {
     return arrivalAt > 0.0 && now >= arrivalAt;
   }
 
+  public static func TandemPuppetRules_ColliderOff(off: Bool, flat: Float, rise: Float) -> Bool {
+    if flat < 0.0 || AbsF(rise) > 2.2 {
+      return false;
+    }
+    return flat <= (off ? 2.5 : 1.5);
+  }
+
   public static func TandemNative_RemoteAppearanceChanges(player: Uint32) -> Int32 {
     return 0;
   }
@@ -140,6 +147,29 @@ public class TandemVmTestPuppets {
     TandemVmEqualStr(TandemVmGetStr("log"), "player 5: arrived, faded in", "faded in, said");
     let shown = (system.Visibility() as VmVisibility).vmLog;
     TandemVmEqualStr(shown[ArraySize(shown) - 1], "-5 arrival", "its arrival's hide lifted");
+  }
+
+  // Our V on the puppet's spot: its collider off, said once; on again once
+  // our V is 2.5 m away (players.md, "Two Vs on one spot").
+  public static func TestColliderOffWhileTouching() -> Void {
+    VmScene.Reset();
+    let system = VmTandemSystem.Register();
+    let body = VmScene.Npc(9103ul, t"Character.TandemPuppet", new Vector4(0.0, 5.0, 0.0, 1.0));
+    let ours = VmScene.Player(9104ul, new Vector4(0.0, 4.5, 0.2, 1.0));
+    let puppet = system.VmTestPuppet(7u, body);
+    TandemVmSetTime(1.0);
+    system.VmTestDrive();
+    TandemVmAssert(puppet.colliderOff, "touching: off");
+    TandemVmAssert(StrBeginsWith(TandemVmGetStr("log"), "player 7: its collider off (our V 0.5"), "said");
+    TandemVmSetStr("log", "");
+    TandemVmPlace(ours, EntityID.FromHash(9104ul), new Vector4(0.0, 3.0, 0.0, 1.0), 0.0);
+    system.VmTestDrive();
+    TandemVmAssert(puppet.colliderOff, "2 m apart: still off");
+    TandemVmEqualStr(TandemVmGetStr("log"), "", "nothing said");
+    TandemVmPlace(ours, EntityID.FromHash(9104ul), new Vector4(0.0, 0.0, 0.0, 1.0), 0.0);
+    system.VmTestDrive();
+    TandemVmAssert(!puppet.colliderOff, "5 m apart: on again");
+    TandemVmAssert(StrBeginsWith(TandemVmGetStr("log"), "player 7: its collider on again (our V 5"), "said");
   }
 
   // Its player's seat changed, to none: on foot, the no-seat hide lifted.

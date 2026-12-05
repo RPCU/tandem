@@ -1,5 +1,7 @@
 #include "tandem/puppet_rules.hpp"
 
+#include <cmath>
+
 namespace tandem::puppets {
 Look LookStep(bool dressed, bool lookChanged, bool bodyOn, float lookRetryAt, float now) {
   if (!dressed)
@@ -42,4 +44,10 @@ bool ControllerDue(bool mirror, bool controlled, bool wants) {
 }
 
 bool ArrivalDue(float arrivalAt, float now) { return arrivalAt > 0.0f && now >= arrivalAt; }
+
+bool ColliderOff(bool off, float flat, float rise) {
+  if (flat < 0.0f || std::fabs(rise) > kContactRise)
+    return false;
+  return flat <= (off ? kContactOn : kContactOff);
+}
 } // namespace tandem::puppets

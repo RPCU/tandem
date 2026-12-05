@@ -61,3 +61,20 @@ TEST_CASE("puppets: posed, its controller back on foot or when wanted, its arriv
   CHECK_FALSE(puppets::ArrivalDue(1.0f, 0.9f));
   CHECK_FALSE(puppets::ArrivalDue(0.0f, 5.0f));
 }
+
+TEST_CASE("puppets: its collider off while our V touches it, on again once apart") {
+  // On one spot, side by side: off.
+  CHECK(puppets::ColliderOff(false, 0.0f, 0.0f));
+  CHECK(puppets::ColliderOff(false, puppets::kContactOff, 0.5f));
+  CHECK(puppets::ColliderOff(false, 1.0f, -1.8f)); // a step below
+  // Not yet near: on.
+  CHECK_FALSE(puppets::ColliderOff(false, puppets::kContactOff + 0.01f, 0.0f));
+  // Off, it stays off until our V is kContactOn away (no flicker at the edge).
+  CHECK(puppets::ColliderOff(true, 2.0f, 0.0f));
+  CHECK(puppets::ColliderOff(true, puppets::kContactOn, 0.0f));
+  CHECK_FALSE(puppets::ColliderOff(true, puppets::kContactOn + 0.01f, 0.0f));
+  // A floor apart, or no V of ours: on.
+  CHECK_FALSE(puppets::ColliderOff(false, 0.2f, 3.0f));
+  CHECK_FALSE(puppets::ColliderOff(true, 0.2f, -3.0f));
+  CHECK_FALSE(puppets::ColliderOff(true, -1.0f, 0.0f));
+}

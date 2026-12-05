@@ -39,4 +39,15 @@ bool ReattachDue(bool controlled, float reattachAt, float now);
 bool ControllerDue(bool mirror, bool controlled, bool wants);
 // Faded in once its arrival's jump is done.
 bool ArrivalDue(float arrivalAt, float now);
+// Its collider against our V (players.md, "Two Vs on one spot"). Each game
+// moves its copy of the other V to where that V was a few frames ago, so
+// two Vs that touch each see the other's copy a step behind them, walking
+// into them: each copy shoves its game's V forward, each V's new place is
+// sent, and the pair ran 104 m down a street in 26 s (pair-glass,
+// 2026-12-01). The copy's collider (NPCPuppet.DisableCollision, the
+// NPC rule for a body carried or in a sync animation) is off while our V is
+// within kContactOff of it on the flat and kContactRise up or down, and on
+// again once our V is kContactOn away. `flat` < 0: no V of ours (on).
+inline constexpr float kContactOff = 1.5f, kContactOn = 2.5f, kContactRise = 2.2f;
+bool ColliderOff(bool off, float flat, float rise);
 } // namespace tandem::puppets

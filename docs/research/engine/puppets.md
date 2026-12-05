@@ -302,3 +302,35 @@ its physics skipped`); the scripts' next teleport or move places the
   (the teleport), +0x2b973b1 (its handler), +0x1fc6ab (stale), +0x323be58,
   +0x7e4ecc (the facility's request), +0x2e03c8, +0x2f02c0 (the facility's
   update), +0x21adabe. [2.5-verified]
+
+### 13.204 Two Vs on one spot shove each other: the copies' feedback, and the NPC collider switch (2026-12-05, the b29 pair-glass logs and 2.50 scripts read, not run)
+
+Source: pair-glass of 2026-12-01 15:12 (`.cache/scenarios/pair-glass-151131-on-a`,
+both games' logs), `final.reds (2.50)`.
+
+- Both Vs put on one spot ran together 102 m down Kabuki's street in 26 s:
+  the host's copy of the partner went from (-1158.8, 2012.2) to
+  (-1156.0, 1910.8) at 4.3 to 6.6 m/s, 0.1 to 0.3 m from its target
+  (the partner's V itself moved), while each HUD said the other V was 1 m
+  away the whole time; footsteps at walking gait, poles and lights broken on
+  the way. [2.5-verified] for the run
+- Why (inferred, not measured): each game draws the other V where it was
+  about 65 ms ago (`drawn 66 ms behind`). Two Vs closer than that delay
+  times their speed each see the other's copy behind them, and the copy's
+  body, moved there by its controller through the engine's character
+  movement, walks into the local V and pushes it forward; the pushed V's
+  new place is sent and its copy on the other game pushes that V forward
+  in turn. Stable at about the speed where the lag covers the gap.
+  [inferred]
+- Vanilla's switch for a body that must not push: `NPCPuppet.DisableCollision`
+  / `EnableCollision` (109680, 109685) set `m_disableCollisionRequested`;
+  `UpdateCollisionState` (109661) then calls the AI component's native
+  `DisableCollider` / `EnableCollider` (67505, 67507) and toggles the trace
+  obstacle; a downed, ragdolled or defeated body stays off whatever the
+  flag. Used for a grappled body (`MountingStartDisableComponents`, 110226)
+  and a body dead on spawn; the AI sub-action `DisableCollider` (377132)
+  turns it off for an animated action while the NPC keeps moving.
+  Shots still hit such a body (a grappled shield is shot). [2.5-untested]
+  for a puppet's controller with the collider off
+- Used: core `puppets::ColliderOff`, `PuppetDriving.reds` `DriveContact`;
+  `players.md`, "Two Vs on one spot"; scenario `pair-same-spot`.

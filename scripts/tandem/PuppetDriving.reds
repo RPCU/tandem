@@ -13,6 +13,7 @@ public abstract class TandemPuppetDriving {
       TandemPuppetDriving.DriveLook(system, puppet, entities);
       TandemPuppetDriving.DriveSeat(system, puppet);
       TandemPuppetDriving.DriveBody(system, puppet, entities);
+      TandemPuppetDriving.DriveContact(system, puppet, entities);
       if !puppet.grouped {
         system.Group(puppet);
       }
@@ -94,6 +95,45 @@ public abstract class TandemPuppetDriving {
       TandemVisibility.Show(system.GetGameInstance(), puppet.player, n"arrival", TandemPuppetDriving.ArrivalFade());
       TandemNative.Log(s"player \(puppet.player): arrived, faded in");
     }
+  }
+
+  // Its collider against our V (core puppets::ColliderOff): off while our V
+  // touches it, on again once apart. Each game puts its copy of the other V
+  // where that V was a few frames ago: two Vs on one spot, each walked into
+  // by the other's copy from behind, shoved each other 104 m down a street
+  // (pair-glass, 2026-12-01). Vanilla's own switch for a body that must
+  // not push (NPCPuppet.DisableCollision, a carried body's), so a
+  // downed or ragdolled body keeps vanilla's say on it.
+  public static func DriveContact(system: ref<TandemSystem>, puppet: ref<TandemPuppet>, entities: ref<DynamicEntitySystem>) -> Void {
+    let body = entities.GetEntity(puppet.id) as NPCPuppet;
+    if !IsDefined(body) {
+      return;
+    }
+    if puppet.id != puppet.colliderBody {
+      // A body built again starts with its collider on.
+      puppet.colliderBody = puppet.id;
+      puppet.colliderOff = false;
+    }
+    let player = GetPlayer(system.GetGameInstance());
+    let flat = -1.0;
+    let rise = 0.0;
+    if IsDefined(player) {
+      let ours = player.GetWorldPosition();
+      let theirs = body.GetWorldPosition();
+      rise = theirs.Z - ours.Z;
+      flat = Vector4.Distance2D(ours, theirs);
+    }
+    let off = TandemPuppetRules.ColliderOff(puppet.colliderOff, flat, rise);
+    if Equals(off, puppet.colliderOff) {
+      return;
+    }
+    puppet.colliderOff = off;
+    if off {
+      body.DisableCollision();
+    } else {
+      body.EnableCollision();
+    }
+    TandemNative.Log(s"player \(puppet.player): its collider \(off ? "off" : "on again") (our V \(flat) m away)");
   }
 
   // The movement controller could not bring the body where its player is
