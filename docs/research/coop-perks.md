@@ -664,7 +664,7 @@ must be measured.
 | --- | --- | --- |
 | Time scale of each Sandevistan model, and anything that modifies it | stat `TimeDilationSandevistanTimeScale` on V (`524119-524126`), re-read every update (`524179-524195`) | identical: the bubble's factor is that stat, read every frame, a change mid-effect reaches the NPCs (unit test) |
 | Duration, charges, cooldown and its reductions | stat pool `SandevistanCharge` (`523700-523726`), enter cost `524146-524153`, `BaseStatusEffect.SandevistanCooldown` (`494112-494126`) | identical pending in-game check: time a full Sandevistan as host and as guest against single player (`time report` logs the charge) |
-| Kills that extend or recharge it (`SandevistanKillRechargeValue`), health on kill, on-kill perks | on-kill prereqs and effectors on V | identical pending in-game check: a guest's lethal hit now kills the proxy at once, by its V (`Npcs.PredictKill`); if the host says the NPC lives, the proxy is brought back 1.5 s later (what the kill gave stays given). Check a kill in the last second extends it |
+| Kills that extend or recharge it (`SandevistanKillRechargeValue`), health on kill, on-kill perks | on-kill prereqs and effectors on V | identical pending in-game check: a guest's lethal hit kills the proxy, by its V, when the NPC's owner says it died (`Npcs.Die`), a round trip after the hit (until 2026-12-05 at once, `Npcs.PredictKill`: a proxy with less health than its owner's NPC died on one game only). Check a kill in the last second extends it |
 | Crit, damage and other bonuses while active | status effects of type `Sandevistan` (`494085`), `TimeDilationPSMPrereq` (`311836`), set at `524134` | identical: the state machine and its effects are the game's own; attacker-side bonuses go through the guest's hit pipeline (§2.2) |
 | Enemies slowed to the implant's factor | global dilation, V exempt (`522191-522212`) | identical pending in-game check: every shown NPC is in the bubble; on a guest the NPCs slow a network round trip after its own screen does (measure the delay; its proxies animate at its own factor from the first frame) |
 | Everything else slowed (effects, physics, debris, sound, screen) | global dilation | identical: the user's own game is dilated. What a host's dilation still slows for the others: things nobody shares yet (its clock, physics props, traffic). To handle as each becomes shared |
@@ -973,7 +973,7 @@ and its replicated status effects.
 
 - Hit outcome beyond health: poise, cap at 1 HP, non-lethal,
   dismemberment, reaction (§2.2).
-- On-kill perks evaluated at hit time: kill prediction on the guest (§2.3).
+- On-kill perks evaluated at the kill: on the guest at its owner's word (§2.3).
 - No skill XP for guests: queue it on measured damage; assists (§2.4).
 - Detection-driven perks and combat state come from the host (§2.6).
 - Effects that spread or act in an area run on one game only (§2.7).
@@ -1082,7 +1082,7 @@ Every way of fighting, by attacker and target:
 | §8 item | State |
 | --- | --- |
 | Hit outcome beyond health (§2.2) | built: `NpcStrike`, `NpcPoise`, `NpcWound` (combat.md) |
-| On-kill perks at hit time (§2.3) | built: the guest predicts the kill (`PredictKill`) |
+| On-kill perks at hit time (§2.3) | built: at the owner's word of the death, by the guest's V (`Npcs.Die`); no kill predicted (`PredictKill`) since 2026-12-05 (npc-outcome parity) |
 | Skill XP for guests, assists (§2.4) | built: queued per hit, paid at the death |
 | Detection-driven perks (§2.6) | built: combat state and `UI_Stealth` follow the host; `OnBeingNoticed` not queued yet |
 | One-game area and spread effects (§2.7) | built: a remote V's hits are dropped on every game but as strikes or `AreaHit` (`IsRemoteComputed`, 2026-11-19: on guests too) |

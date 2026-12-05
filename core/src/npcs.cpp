@@ -178,8 +178,6 @@ bool TwinCandidate(bool dead, bool down, bool managed) { return !dead && !down &
 
 bool ControllerDue(float seenAt, float now) { return seenAt > 0.0f && now - seenAt >= kRigLoad; }
 
-bool Doubts(float predictedAt, float amount) { return predictedAt > 0.0f && amount > 0.0f; }
-
 bool BodyTakes(std::uint8_t was, std::uint8_t reason) {
   if (reason == proto::kGoneAway || reason == proto::kGoneDisposed)
     return true;
@@ -255,9 +253,9 @@ Since BodyGone(bool kept, float seenAt, bool body, float since, float now) {
   return {.since = since, .due = now - since >= kGone};
 }
 
-Since DownHere(bool ready, bool dead, bool down, bool limp, float predictedAt, std::int32_t here,
-               bool held, float since, float now) {
-  if (!ready || dead || down || limp || predictedAt > 0.0f ||
+Since DownHere(bool ready, bool dead, bool down, bool limp, std::int32_t here, bool held,
+               float since, float now) {
+  if (!ready || dead || down || limp ||
       ShowOutcome(static_cast<Outcome>(std::clamp(here, 0, 2)), Outcome::Up) != Shown::Rebody)
     return {};
   if (since <= 0.0f)

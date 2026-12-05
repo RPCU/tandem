@@ -75,7 +75,6 @@ public native class TandemNpcRules extends IScriptable {
   public static native func TwinDue(since: Float, now: Float) -> Bool
   public static native func TwinCandidate(dead: Bool, down: Bool, managed: Bool) -> Bool
   public static native func ControllerDue(seenAt: Float, now: Float) -> Bool
-  public static native func Doubts(predictedAt: Float, amount: Float) -> Bool
   // An NPC's outcome (0 up, 1 down alive, 2 dead): 0 keep, 1 down, 2 kill,
   // 3 a new body.
   public static native func ShowOutcome(ours: Int32, owner: Int32) -> Int32
@@ -95,7 +94,7 @@ public native class TandemNpcRules extends IScriptable {
   public static native func Streamed(jumpedAt: Float, now: Float) -> Bool
   public static native func Orphan(dead: Bool, down: Bool, shared: Bool, since: Float, now: Float) -> TandemNpcSince
   public static native func BodyGone(kept: Bool, seenAt: Float, body: Bool, since: Float, now: Float) -> TandemNpcSince
-  public static native func DownHere(ready: Bool, dead: Bool, down: Bool, limp: Bool, predictedAt: Float, here: Int32, held: Bool, since: Float, now: Float) -> TandemNpcSince
+  public static native func DownHere(ready: Bool, dead: Bool, down: Bool, limp: Bool, here: Int32, held: Bool, since: Float, now: Float) -> TandemNpcSince
   public static native func SpawnMissing(lost: Bool, first: Float, now: Float) -> Bool
   public static native func Movable(ready: Bool, dead: Bool, down: Bool, seatWaits: Bool, seated: Bool) -> Bool
   public static native func OwnBody(gameBody: Bool, placed: Bool, movable: Bool, seen: Bool) -> Bool

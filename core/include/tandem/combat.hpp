@@ -112,11 +112,11 @@ ShotAim AimOf(bool named, bool combatTarget, bool point, float distance);
 // What the NPC's own game makes of it (NPCPuppet.OnPotentialDeath, final.reds
 // 109543): with its defeat mechanic on (its record's DisableDefeatedState
 // off), a non-lethal blow (gorilla arms', a bleed tick's
-// Attacks.PhysicalDamageOverTime) knocks it out instead of killing it. A
-// kill is shown at once (Npcs.reds PredictKill); a knock-out waits for the
-// owner's word (NpcGone 3): a kill shown for it was taken back and the body
-// stood up again (pair-arms, 2026-12-02). `damage`, `health`: the hit's and
-// the proxy's health points (within 0.01 is the last of it).
+// Attacks.PhysicalDamageOverTime) knocks it out instead of killing it.
+// Either is only logged: the proxy stands until its owner's word (NpcGone 1
+// or 3), whose game applies the damage to its own health (Npcs.reds
+// LastOfHealth). `damage`, `health`: the hit's and the proxy's health
+// points (within 0.01 is the last of it).
 enum class OwnBlow : std::uint8_t { NotLast = 0, Kill = 1, KnockOut = 2 };
 OwnBlow LastBlowOf(float damage, float health, bool nonlethal, bool defeatMechanic);
 

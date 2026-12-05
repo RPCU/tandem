@@ -411,11 +411,11 @@ public abstract class VmStubsNpcCheck {
     return answer;
   }
 
-  public static func TandemNpcRules_DownHere(ready: Bool, dead: Bool, down: Bool, limp: Bool, predictedAt: Float, here: Int32, held: Bool, since: Float, now: Float) -> TandemNpcSince {
+  public static func TandemNpcRules_DownHere(ready: Bool, dead: Bool, down: Bool, limp: Bool, here: Int32, held: Bool, since: Float, now: Float) -> TandemNpcSince {
     let answer: TandemNpcSince;
     answer.since = 0.0;
     answer.due = false;
-    if !ready || dead || down || limp || predictedAt > 0.0 || here <= 0 {
+    if !ready || dead || down || limp || here <= 0 {
       return answer;
     }
     if since <= 0.0 {
@@ -522,10 +522,6 @@ public abstract class VmStubsNpcFollow {
   public static func TandemNpcRules_WatchTwin(outranks: Bool, pending: Int32) -> Bool {
     return outranks && pending < 64;
   }
-
-  public static func TandemNpcRules_Doubts(predictedAt: Float, amount: Float) -> Bool {
-    return predictedAt > 0.0 && amount > 0.0;
-  }
 }
 
 @addMethod(TandemNpcs)
@@ -553,7 +549,7 @@ public func VmTestEvent(kind: Int32, npc: Uint32, x: Float, amount: Float, flags
 @addMethod(TandemNpcs)
 public func VmTestProxyHealth(npc: Uint32) -> String {
   let proxy = this.FindProxy(npc);
-  return IsDefined(proxy) ? s"health \(proxy.health) protect \(proxy.protect) doubt \(proxy.doubtAt)" : "none";
+  return IsDefined(proxy) ? s"health \(proxy.health) protect \(proxy.protect) dead \(proxy.dead)" : "none";
 }
 
 public class TandemVmTestNpcFollow {
@@ -571,18 +567,18 @@ public class TandemVmTestNpcFollow {
     TandemVmEqualStr(npcs.VmTestCounts(), "known 0 proxies 1", "one proxy");
   }
 
-  // Its owner's health on the proxy, and whether our game may kill it
-  // (flag 1); a kill we predicted is in doubt once its owner says it lives.
+  // Its owner's health on the proxy, and whether its owner's game may kill
+  // it (flag 1); its health at nothing is no death here: only its owner's
+  // word kills a proxy (npcs.md, "Outcomes").
   public static func TestHealth() -> Void {
     VmScene.Reset();
     VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
     let npcs = new TandemNpcs();
     npcs.Start(GetGameInstance());
-    let proxy = npcs.VmTestProxy(9u, EntityID.FromHash(0ul));
+    npcs.VmTestProxy(9u, EntityID.FromHash(0ul));
     npcs.VmTestEvent(4, 9u, 0.0, 0.4, 1, 2.0);
-    TandemVmEqualStr(npcs.VmTestProxyHealth(9u), "health 0.4 protect true doubt 0", "its owner's health");
-    proxy.predictedAt = 1.5;
-    npcs.VmTestEvent(4, 9u, 0.0, 0.3, 0, 2.5);
-    TandemVmEqualStr(npcs.VmTestProxyHealth(9u), "health 0.3 protect false doubt 2.5", "our predicted kill in doubt");
+    TandemVmEqualStr(npcs.VmTestProxyHealth(9u), "health 0.4 protect true dead false", "its owner's health");
+    npcs.VmTestEvent(4, 9u, 0.0, 0.0, 0, 2.5);
+    TandemVmEqualStr(npcs.VmTestProxyHealth(9u), "health 0 protect false dead false", "no health, not dead");
   }
 }

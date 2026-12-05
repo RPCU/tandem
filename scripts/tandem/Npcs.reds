@@ -101,23 +101,19 @@ public class TandemNpcProxy {
   public let seatWaits: Bool;
   // Out of a seat: our controller goes back on at this time.
   public let reattachAt: Float;
-  // What it was spawned from (to bring it back, see Reconcile).
+  // What it was spawned from (to bring it back, see Rebody).
   public let record: TweakDBID;
   public let appearance: CName;
   // The look asked and not worn, while its template loads to say whether
   // our game has that look (CheckLook; no token: nothing to check).
   public let lookAsked: CName;
   public let lookToken: ref<ResourceToken>;
-  // Our own hit killed it here before the host said so (PredictKill): when,
-  // and when the host's health for it said it lives (0: no such doubt).
-  public let predictedAt: Float;
-  public let doubtAt: Float;
-  // Its owner's game cannot kill it now (NpcHealth's kNpcProtected): no hit
-  // of ours is a kill (PredictKill).
+  // Its owner's game cannot kill it now (NpcHealth's kNpcProtected): said
+  // of our lethal hit on it (LastOfHealth).
   public let protect: Bool;
   // Its owner's NPC lies defeated, alive (NpcHealth's kNpcDefeated), and our
   // body lies limp with it (FollowDefeat); since when our body is down here
-  // with no word of it from its owner (Reconcile; 0: not).
+  // with no word of it from its owner (CheckDownHere; 0: not).
   public let defeated: Bool;
   public let limp: Bool;
   public let downHereAt: Float;
@@ -2079,7 +2075,6 @@ public class TandemNpcs {
       this.FollowEvent(event, now);
     }
     this.MergeTwins(now);
-    this.Reconcile(now);
     // Brain off and our controller on, as soon as each proxy exists.
     for proxy in this.m_proxies {
       if IsDefined(proxy.lookToken) {
@@ -2121,8 +2116,7 @@ public class TandemNpcs {
     }
   }
 
-  // Its owner's health on the proxy; a kill we predicted is in doubt once
-  // its owner says it lives.
+  // Its owner's health on the proxy.
   private func FollowHealth(event: TandemNpcEvent, now: Float) -> Void {
     let proxy = this.FindProxy(event.npc);
     if IsDefined(proxy) {
@@ -2130,9 +2124,6 @@ public class TandemNpcs {
       proxy.protect = (event.flags & 1) != 0;
       this.ApplyHealth(proxy);
       this.FollowDefeat(proxy, (event.flags & 2) != 0);
-      if TandemNpcRules.Doubts(proxy.predictedAt, event.amount) {
-        proxy.doubtAt = now;
-      }
     }
   }
 
@@ -2831,14 +2822,6 @@ public class TandemNpcs {
   // queued, as for a kill; everyone else their assist.
   private func KnockOut(npc: Uint32, by: Uint32) -> Void {
     let proxy = this.FindProxy(npc);
-    // A kill of ours shown first (PredictKill, an earlier non-lethal hit in
-    // its history: OnPotentialDeath): the host says knocked out. A dead body
-    // cannot be knocked out: a new one takes its place, lying unconscious
-    // where it fell, never standing (npcs::ShowOutcome, Rebody).
-    if IsDefined(proxy) && proxy.predictedAt > 0.0 {
-      this.Rebody(proxy, true, "knocked out on its owner's game (our kill shown first)");
-      return;
-    }
     if !IsDefined(proxy) || proxy.dead || proxy.down {
       return;
     }
@@ -2937,13 +2920,6 @@ public class TandemNpcs {
       return;
     }
     let proxy = this.FindProxy(npc);
-    if IsDefined(proxy) && proxy.predictedAt > 0.0 {
-      // The kill our own game saw first (PredictKill): the host agrees.
-      proxy.predictedAt = 0.0;
-      proxy.doubtAt = 0.0;
-      TandemNative.Log(s"npcs: proxy \(npc) died on the host too (killer: player \(killer))");
-      return;
-    }
     if !IsDefined(proxy) || proxy.dead {
       return;
     }
@@ -3227,56 +3203,22 @@ public class TandemNpcs {
     this.m_proxies = kept;
   }
 
-  // Guest: our own hit takes the last of a proxy's health (Combat.reds).
-  // It dies here at once, by our V, as in single player: on-kill perks, a
-  // Sandevistan's kill extension and the skill XP fire at the hit, not a
-  // round trip to the host later. The host's word follows (Die); if it
-  // says the NPC lives instead (its health was above what we knew), the
-  // proxy is brought back (Reconcile). One its owner's game cannot kill now
-  // (a quest's immortal, a boss between phases: Protected) is never killed
-  // here: its owner's health comes back instead.
-  public func PredictKill(npc: Uint32) -> Void {
+  // Guest: our own hit takes the last of a proxy's health here
+  // (Combat.reds DealOnProxy). The proxy never dies or goes down on its own:
+  // its owner's game alone decides (npcs.md, "Outcomes"), applying the hit's
+  // damage as our game measured it to its own health. Its word follows: a
+  // death (Die: our kill, the on-kill perks, the skill XP), a knock-out
+  // (KnockOut), or its health, alive (a proxy with less health here than its
+  // owner's NPC, pair-arms 2026-12-05). Until then it stands, as an immortal
+  // NPC at its floor would.
+  public func LastOfHealth(npc: Uint32, damage: Float, health: Float, knockOut: Bool) -> Void {
     let proxy = this.FindProxy(npc);
-    if !IsDefined(proxy) || proxy.dead || TandemTakedowns.Get(this.m_game).DefersDeath(npc, this.m_you) {
+    if !IsDefined(proxy) || proxy.dead || proxy.down {
       return;
     }
-    if proxy.protect {
-      TandemNative.LogDebug(s"npcs: proxy \(npc) takes our lethal hit but cannot die on its owner's game: no kill here");
-      return;
-    }
-    proxy.dead = true;
-    this.m_ledger.Witness(TandemRegions.PlacedOf(npc));
-    proxy.predictedAt = this.m_now;
-    proxy.doubtAt = 0.0;
-    TandemNative.UnregisterPuppet(TandemNative.NpcPuppetId(npc));
-    let body = this.ProxyBody(proxy.id) as ScriptedPuppet;
-    if IsDefined(body) {
-      body.Kill(GetPlayer(this.m_game), false, false);
-      let reactions = TandemReactionsSync.Of(this.m_game);
-      if IsDefined(reactions) {
-        reactions.Died(npc);
-      }
-      // Its loot is ours to roll, as for a death the host told us of (Die):
-      // Die returns early for a kill we saw first (Loot.reds).
-      TandemLoot.Corpse(this.m_game, proxy.id);
-    }
-    TandemNative.Log(s"npcs: proxy \(npc) died by our hit (ahead of the host)");
-    if IsDefined(this.m_bosses) {
-      this.m_bosses.DeathTold(npc);
-    }
-  }
-
-  // A kill we saw that the host did not: 1.5 s after it with no death from
-  // it (its health above zero since, or no word at all: an immortal NPC at
-  // its floor sends none), the proxy is spawned again where it fell. (What
-  // the kill gave our V stays given.)
-  private func Reconcile(now: Float) -> Void {
-    for proxy in this.m_proxies {
-      if proxy.predictedAt > 0.0 && now - proxy.predictedAt > 1.5 {
-        let why = proxy.doubtAt > 0.0 ? "its health says it lives" : "no word of its death in 1.5 s";
-        this.Rebody(proxy, false, s"lives on the host (\(why)): our kill was not one");
-      }
-    }
+    let max = GameInstance.GetStatPoolsSystem(this.m_game).GetStatPoolMaxPointValue(Cast<StatsObjectID>(proxy.id), gamedataStatPoolType.Health);
+    let what = proxy.protect ? "it cannot die on its owner's game" : knockOut ? "a knock-out if its owner agrees" : "a kill if its owner agrees";
+    TandemNative.LogDebug(s"npcs: proxy \(npc) takes our \(knockOut ? "non-lethal" : "lethal") hit of \(damage) at \(health) of \(max) health here (its owner's at \(proxy.health * 100.0) %): \(what); it stands until its owner's word");
   }
 
   // Down here (an effect or a takedown that ran on our proxy) with no word
@@ -3284,7 +3226,7 @@ public class TandemNpcs {
   private func CheckDownHere(proxy: ref<TandemNpcProxy>, takedowns: ref<TandemTakedowns>, now: Float) -> Void {
     let here = this.OutcomeHere(proxy, this.ProxyBody(proxy.id) as ScriptedPuppet);
     let held = IsDefined(takedowns) && takedowns.Holds(proxy.npc);
-    let down = TandemNpcRules.DownHere(proxy.ready, proxy.dead, proxy.down, proxy.limp, proxy.predictedAt, here, held, proxy.downHereAt, now);
+    let down = TandemNpcRules.DownHere(proxy.ready, proxy.dead, proxy.down, proxy.limp, here, held, proxy.downHereAt, now);
     proxy.downHereAt = down.since;
     if down.due {
       this.Rebody(proxy, false, s"down here (\(here == 2 ? "dead" : "down")) with no word of it in 5 s, standing on its owner's game");
@@ -3311,7 +3253,7 @@ public class TandemNpcs {
   private func FollowDefeat(proxy: ref<TandemNpcProxy>, defeated: Bool) -> Void {
     let was = proxy.defeated;
     proxy.defeated = defeated;
-    if Equals(was, defeated) || proxy.dead || proxy.down || proxy.predictedAt > 0.0 {
+    if Equals(was, defeated) || proxy.dead || proxy.down {
       return;
     }
     let body = this.ProxyBody(proxy.id) as ScriptedPuppet;
@@ -3396,8 +3338,6 @@ public class TandemNpcs {
     // A new body: our level modifier went with the old one.
     proxy.levelMod = null;
     proxy.levelShift = 0.0;
-    proxy.predictedAt = 0.0;
-    proxy.doubtAt = 0.0;
     TandemNative.Log(s"npcs: proxy \(proxy.npc) \(why): a new body, \(down ? "lying unconscious" : "standing")");
   }
 

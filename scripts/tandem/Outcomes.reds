@@ -705,8 +705,8 @@ public class TandemOutcomes {
     return effect == t"BaseStatusEffect.MantisBladesRelicDismemberment" || effect == t"BaseStatusEffect.GorillaArmsOnePunchNPCMark" || effect == t"BaseStatusEffect.MantisBladesGrandFinaleNPCMark";
   }
 
-  // The session NPC a proxy stands for, dead (our hit killed it ahead of
-  // its owner, Npcs.reds PredictKill) or alive; 0 for one we run (any game
+  // The session NPC a proxy stands for, dead (its owner said so, after
+  // our hit) or alive; 0 for one we run (any game
   // shows proxies now, regions.md: the host too).
   public static func ProxyEvenDead(game: GameInstance, proxy: ref<GameObject>) -> Uint32 {
     let system = TandemCombat.System(game);
