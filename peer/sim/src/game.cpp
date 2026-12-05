@@ -10,6 +10,7 @@
 #include <iostream>
 #include <optional>
 #include <set>
+#include <string_view>
 #include <thread>
 
 namespace tandem::sim {
@@ -916,6 +917,35 @@ public:
       }
       m_detail["the NPCs the guest shows"] = apart;
       Expect("the NPCs the guest shows", apart.empty(), nowUs);
+    }
+    // Each NPC's outcome (npcs.md, "Outcomes"): standing, down alive
+    // (knocked out) or dead, the same on the game that shows it as on the
+    // game that runs it, whatever put it there; a body its owner disposed
+    // of or let go is gone from the other game too.
+    {
+      const auto outcome = [](const SeenNpc &npc) {
+        return npc.dead ? "dead" : npc.body ? "down" : "up";
+      };
+      std::string apart;
+      for (const auto &[owner, viewer] :
+           {std::pair{&host.Seen(), &guest.Seen()}, std::pair{&guest.Seen(), &host.Seen()}})
+        for (const auto &[npc, shown] : viewer->npcs) {
+          if (shown.ours)
+            continue;
+          const auto it = owner->npcs.find(npc);
+          const bool runs = it != owner->npcs.end() && it->second.ours;
+          if (!runs) {
+            if (shown.body)
+              apart += std::format(" {}:{} shows a body its owner let go", npc,
+                                   viewer == &host.Seen() ? "host" : "guest");
+            continue;
+          }
+          if (std::string_view{outcome(it->second)} != outcome(shown))
+            apart += std::format(" {}:{} on its owner, {} on the {}", npc, outcome(it->second),
+                                 outcome(shown), viewer == &host.Seen() ? "host" : "guest");
+        }
+      m_detail["the NPCs' outcomes"] = apart;
+      Expect("the NPCs' outcomes", apart.empty(), nowUs);
     }
     // Regions (regions.md): one owner per NPC at every moment, a hand-over
     // included (the giver lets go before the receiver wakes it up), and no

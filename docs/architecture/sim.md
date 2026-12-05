@@ -59,7 +59,7 @@ say a host's or a guest's message.
 | `authority.acting-while-down`, `authority.revive-self`, `authority.revive-not-down` | firing, grabbing or uploading while down or out (after 1.5 s of grace); reviving oneself, or a V that is not down |
 | `authority.vehicle-not-yours`, `authority.accepted-on-dead`, `authority.state-after-gone` (hint) | moving a car while riding in someone else's; the host accepting a takedown on an NPC it said dead; an NPC still in the host's states 3 s after it went |
 | `ids.unknown-npc`, `ids.unknown-player`, `ids.unknown-item`, `ids.unknown-offer`, `ids.reused` | names never announced (an NPC, a player, a world item's stack, a regroup offer); an NPC id announced again as another NPC, or after it died or was disposed of (out of view and back, a link that broke and formed again, is the same NPC) |
-| `oneshot.*` | the second welcome, a state sequence number repeated, a bag dropped twice, a death, a reward, a game over, a quest item or an NPC shot at us twice; a thrown object's end after it exploded or went (a knife may stick first, once: `oneshot.throw-end-twice`); one stack to two takers; the same hit byte for byte within 30 ms (hint); more health drops than our hits with nobody else fighting (hint) |
+| `oneshot.*`, `authority.outcome-back` | the second welcome, a state sequence number repeated, a bag dropped twice, a death, a knock-out, a reward, a game over, a quest item or an NPC shot at us twice; an NPC knocked out after it died or was disposed of (npcs.md, "Outcomes"); a thrown object's end after it exploded or went (a knife may stick first, once: `oneshot.throw-end-twice`); one stack to two takers; the same hit byte for byte within 30 ms (hint); more health drops than our hits with nobody else fighting (hint) |
 | `reply.unasked`, `roster.broken` | an answer (takedown reply, upload, pickup, pong, a turret's refusal) to nothing we asked; a roster without us or the host, with a player twice, or too long |
 | `value.not-finite`, `value.range`, `value.clock` | NaN or infinite numbers; health, poise, damage, factors, tiers, phone actions out of range; a hit taken (`HitTaken`) off its V's body, by an unnamed attacker or a named nobody; flags no version knows (`NpcShotAt`'s, a cue's); a charge's step or level out of range; a state stamped more than 3 s from the host clock |
 | `rate.over-budget`, `rate.events` (hint), `rate.bytes` (hint), `rate.digest-silent`, `size.over-budget`, `size.state-fragmented` (hint) | states, poses, cars, shots, NPC states, awareness, digests, pings over their budget, more resync requests than two per digest period (6 in 10 s at the game's 3 s; `Attach` reads the endpoint's timings, which tests shorten); a `PlayerState` over 64 bytes; an unreliable message over a datagram; no digest for six digest periods |
@@ -350,7 +350,9 @@ sim:fuzz K=50`): K pairs of simulated games in one process over loopback,
   (`PairCheck`, `game.cpp`): each player's summoned car as the other
   endpoint keeps it, every boss state the guest is shown, the props'
   rests (their digest), the open-world set the guest's game heard, the
-  host's card, and what each endpoint keeps of the other (the golden
+  host's card, each NPC's outcome (up, down, dead) on the game that shows
+  it against the game that runs it, and no body shown that its owner let
+  go (npcs.md, "Outcomes"), and what each endpoint keeps of the other (the golden
   traces' pair check has the endpoints' part: `sim::EndpointRecords`,
   `golden.cpp`, recordings.md); a difference longer than its grace (8 s at pace 1,
   less faster, from 4 s; again after every rejoin) is a failed check.
