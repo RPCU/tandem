@@ -52,6 +52,11 @@ NodeState NodeStateOf(std::uint64_t node, std::uint32_t instance);
 // held bag broke the box beside it, then itself at its rest); let go, it
 // has its node's own filter again and sleeps. False: no such node body.
 bool NodeHold(std::uint64_t node, std::uint32_t instance, bool held);
+// Game thread: a body's velocity (an entity's or a node's
+// entPhysicalBodyInterface), set by its own native SetLinearVelocity, which
+// no game script declares (research devices.md §13.220). False: no such
+// native here.
+bool SetBodyVelocity(RED4ext::IScriptable *body, Red::Vector4 velocity);
 // Game thread: break that instance the engine's way (its own hit listener,
 // with an impulse past its threshold and health: its fracture effect at
 // `at`, its body let go, nothing pushed). True: it broke now.

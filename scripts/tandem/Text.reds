@@ -404,7 +404,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-interaction-casts", "the reading of who an interaction involves");
     this.Text("Tandem-Degraded-Id-scene-voice", "V's own voice in replayed scenes");
     this.Text("Tandem-Degraded-Id-nameplate-projection", "name plates placed by the game's engine (tandem places them itself)");
-    this.Text("Tandem-Degraded-Id-prop-velocity", "pushes on objects another player's game runs given with the object's own speed (tandem guesses its weight)");
+    this.Text("Tandem-Degraded-Id-prop-velocity", "a push on an object another player's game runs, given with a weight tandem guessed");
     this.Text("Tandem-Degraded-Id-hit-shown-by-twitch", "a hit on a player shown as a plain twitch, not the game's own reaction");
     this.Text("Tandem-Degraded-Id-summoned-car-unseen", "a partner's summoned car is not shown until they get in");
     this.Text("Tandem-Degraded-Id-held-device-unshared", "a device in a player's hands, not a camera, a turret or a sniper nest, that the other games cannot turn with it");
@@ -1018,7 +1018,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-interaction-casts", "la lecture de qui participe à une interaction");
     this.Text("Tandem-Degraded-Id-scene-voice", "la voix de V dans les scènes rejouées");
     this.Text("Tandem-Degraded-Id-nameplate-projection", "les plaques de nom placées par le moteur du jeu (tandem les place lui-même)");
-    this.Text("Tandem-Degraded-Id-prop-velocity", "les poussées sur les objets que le jeu d'un autre joueur gère données avec la vitesse propre de l'objet (tandem devine son poids)");
+    this.Text("Tandem-Degraded-Id-prop-velocity", "une poussée sur un objet que le jeu d'un autre joueur gère, donnée avec un poids que tandem a deviné");
     this.Text("Tandem-Degraded-Id-hit-shown-by-twitch", "un coup reçu par un joueur affiché comme un simple sursaut, pas la réaction du jeu");
     this.Text("Tandem-Degraded-Id-summoned-car-unseen", "la voiture appelée par un partenaire n'apparaît qu'une fois qu'il y monte");
     this.Text("Tandem-Degraded-Id-held-device-unshared", "un appareil aux mains d'un joueur, ni caméra, ni tourelle, ni nid de sniper, que les autres jeux ne peuvent pas tourner avec lui");

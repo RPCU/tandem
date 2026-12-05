@@ -428,8 +428,8 @@ originInCOM, opt offset)`, `SetIsQueryable`. The game's own devices wake a
   `SetLinearVelocity`, `GetAngularVelocity`, `SetAngularVelocity`,
   `GetMass`, `SetMass`, `SetIsSleeping`, `SetDisplacement`,
   `SetSimulationFilter` (`docs/research/data/rtti-natives-2.50.tsv`,
-  handlers `0x142998948` for `SetLinearVelocity`). The plugin calls one by
-  name (`Red::CallVirtual`, `TandemObjects.SetBodyVelocity`). [2.5-untested]
+  handlers `0x142998948` for `SetLinearVelocity`). They have no parameter
+  and no result in the RTTI: how the plugin calls them, §13.220. [2.5-untested]
 - **The engine's notice of a touch**: `PhysicalCollisionEvent`
   (`:313453`: `myComponent`, `otherEntity`, `otherComponent`,
   `worldPosition`, `worldNormal`, `deltaVelocity`, `impulse`) is sent to
@@ -964,3 +964,37 @@ sector's box from the two blocks' `all.streamingblock`).
   sectors within 100 m of the test field: 1866 instanced destructible
   mesh node setups, 172 `worldPhysicalDestructionNode`, 5
   `worldDynamicMeshNode`, none an entity).
+
+### 13.220 A native no script declares: no parameter in the RTTI, its handler reads its frame (2026-12-05, the live RTTI dump of 2.50 and disassembly of its exe with `tools/re`; not run)
+
+- **No signature in the RTTI**: of `entPhysicalBodyInterface`'s natives,
+  those the game's scripts declare have their parameters and result
+  (`AddLinearImpulse(impulse: Vector4, originInCOM: Bool, offset: Vector4)`,
+  `IsSimulated() -> Bool`); the others have none (`GetLinearVelocity`,
+  `SetLinearVelocity`, `GetMass`, `SetIsSleeping`, `SetSimulationFilter`,
+  `GetAngularVelocity`…: `params` empty, no `returns`, in the dump's
+  `.cache/re/rtti.json`). The scripts' bundle gives a native its
+  signature. So `Red::CallVirtual` (RedLib's `CallFunctionWithArgs`:
+  parameters plus result must equal its arguments) refuses every one of
+  them, every time: `TandemObjects.SetBodyVelocity` failed on the first
+  push (state `prop velocity`, boss-sasquatch and pair-glass
+  2026-12-05), `GetLinearVelocity` never read a node body (no node touch
+  found), `SetSimulationFilter` and `SetIsSleeping` never held one.
+  [2.5-verified]
+- **The handlers read their frame all the same**: `SetLinearVelocity`
+  (`0x142998948`) takes one parameter off the frame by its opcode
+  (`movzx r8d,[code]`, the opcode table at `0x143b3bd30`, into a 16-byte
+  local: x y z read), skips the end opcode (`inc qword [rdx]`), then queues
+  the change on the body's proxy (`+0x40`) and actor (`+0x44`), a command
+  of 12 bytes kind 4 (`0x140613258`); `SetIsSleeping` (`0x14299888c`) one
+  byte, kind 0xD; `SetSimulationFilter` (`0x142998b64`) 16 bytes, kind
+  0x20. `GetLinearVelocity` (`0x142998270`) and `GetMass`
+  (`0x142998374`) read no parameter (skip the end opcode) and write their
+  result to the call's result pointer (`r8`: three floats; one float) when
+  it is not null. `InternalExecute` (`0x1401b8e98`, hash 404169501, RedLib's
+  call with a frame) hands a native's handler the context, the frame, the
+  result pointer and its type as given (`rtti::Function::InternalCallNative`,
+  `0x140278c10`). So a frame of param opcodes (27, then the argument's
+  type and address) and the end opcode (38), as RedLib builds one, calls
+  them with their real arguments: the plugin's `CallNative`
+  (`plugin/src/engine/nodeprops.cpp`). [2.5-untested]

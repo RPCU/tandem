@@ -207,9 +207,9 @@ checked once a second (32 entries at most).
   `core/src/endpoint_props.cpp`: the session.
 - `plugin/src/objects_natives.cpp` (`TandemObjects.Prop*`): ours to the
   net thread by rounds, theirs into tracks and the record on the game
-  thread, a body's velocity set by its RTTI setter
-  (`SetBodyVelocity`; missing: state `prop velocity`, an impulse of a
-  nominal 10 kg).
+  thread, a body's velocity set by its native setter
+  (`SetBodyVelocity`, research §13.220; missing: fallback `prop velocity`
+  for that body, an impulse of a nominal 10 kg).
 - `plugin/src/engine/nodeprops.cpp`: world nodes (the hooks, the names,
   `NodeBody`, `NodeTouches`); `TandemObjects.NodeBody`, `NodeTouches`,
   `NodeBodies`.
