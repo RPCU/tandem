@@ -37,8 +37,10 @@ for _ in 1 2 3; do
   # Each copy within $reach m of the partner, against the host's car.
   while read -r id kind n metres; do
     [ "$kind" = proxy ] && [ "$metres" -le "$reach" ] || continue
-    read -r owner hostMetres < <(awk -v id="$id" '$1 == id && $2 == "ours" { print $3, $4; exit }' <<<"$ours")
-    [ -n "$owner" ] || continue
+    hit=$(awk -v id="$id" '$1 == id && $2 == "ours" { print $3, $4; exit }' <<<"$ours")
+    [ -n "$hit" ] || continue
+    owner=${hit% *}
+    hostMetres=${hit#* }
     if [ "$hostMetres" -gt "$share" ]; then
       far=$((far + 1))
       continue
