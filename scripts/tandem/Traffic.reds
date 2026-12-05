@@ -445,7 +445,22 @@ public class TandemTraffic {
   private func TestCar(body: ref<VehicleObject>) -> Bool {
     let gods = GameInstance.GetGodModeSystem(this.m_game);
     let id = body.GetEntityID();
-    return !body.IsQuest() && !gods.HasGodMode(id, gameGodModeType.Immortal) && !gods.HasGodMode(id, gameGodModeType.Invulnerable);
+    return !body.IsQuest() && !TandemTraffic.GameKeeps(gods, id, gameGodModeType.Immortal) && !TandemTraffic.GameKeeps(gods, id, gameGodModeType.Invulnerable);
+  }
+
+  // A god mode of the game's (its record's Immortal or Invulnerable tag,
+  // source n"Default": VehicleComponent.SetImmortalityMode), not the one
+  // Spare gives every proxy (n"TandemProxy"): counted, no proxy was a test
+  // car and remote car theirs found none within 120 m (pair-remote-car,
+  // 2026-12-05).
+  private static func GameKeeps(gods: ref<GodModeSystem>, id: EntityID, kind: gameGodModeType) -> Bool {
+    let sources = gods.GetGodModeSources(id, kind);
+    for source in sources {
+      if NotEquals(source, n"TandemProxy") {
+        return true;
+      }
+    }
+    return false;
   }
 
   // The shared vehicle a body is the proxy of (0: none, or one we run).
