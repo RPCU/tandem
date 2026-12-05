@@ -991,6 +991,19 @@ public class TandemNpcAnims {
     }
   }
 
+  // A proxy given a new body (Npcs.reds Rebody): the old body's workspot
+  // and its hold go with it; the new one enters its owner's from the start.
+  public func NewBody(id: Uint32) -> Void {
+    for proxy in this.m_proxies {
+      if proxy.npc == id && IsDefined(proxy.spot) {
+        if proxy.spot.state != 0 {
+          TandemNative.HoldPuppet(TandemNative.NpcPuppetId(id), false);
+        }
+        proxy.spot = new TandemSpot();
+      }
+    }
+  }
+
   public func Forget(id: Uint32) -> Void {
     let kept: array<ref<TandemNpcAnimSent>>;
     for sent in this.m_sent {

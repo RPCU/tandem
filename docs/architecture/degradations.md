@@ -195,7 +195,7 @@ names of `engine-access.md`.
 | `placed entry shared` | degraded | fallback | `Npcs.reds` `Admitted` (a placed id one of our live NPCs carries already: the NPCs of one community entry share it, `TandemPlaced.IdOf`) | shared as an ordinary NPC: no twin in the other games, its death not kept by the ledger (`regions.md`) |
 | `corpse pose` | degraded | fallback | `Corpses.reds` (the owner: the body's ragdoll not read; a copy: its ragdoll not laid, another rig or none) | the copy lies as its own ragdoll left it (`regions.md`, "Corpses") |
 | `body incomplete` | degraded | fallback | `Body.reds` (no donor, no visible object, no Character extension) | the puppet glides, or NPCs do not see it |
-| `workspot not entered` | degraded | fallback | `NpcAnims.reds` `Step`, `Enter` (no component, the resource refused) | the proxy stands |
+| `workspot not entered` | degraded | fallback | `NpcAnims.reds` `Step`, `Enter` (no component: a hand-over's body of the game's own until `Rebody`; the resource refused) | the proxy stands |
 | `workspot unread` | degraded | fallback | `NpcAnims.reds` `NoteUnread` (owner: in a workspot whose instance has no resource, §13.134; or seated 3 s in a vehicle not shared, its seat unsent) | its copies stand where it sits |
 | `pose data unread` | degraded | fallback | `Poses.reds` `Step` (a workspot or scene that did not load or read, a puppet whose rig was not read) | that puppet hidden while it is there (`fpp-poses.md`) |
 | `v lipsync` | degraded | fallback | `Scenes.reds` `OnVoice`, `Listen.reds` `Voice` (each V line voiced on a puppet) | its mouth does not follow the line: a line's lipsync plays only inside its own scene, an NPC's bark too (an engine limit: `fpp-poses.md`, "V's face") |
