@@ -254,6 +254,17 @@ public abstract class TandemWorldCommands {
       } else {
         TandemNative.Log("npc punch: no proxy");
       }
+    } else if Equals(command, "npc down here") || Equals(command, "npc defeat") || Equals(command, "npc defeat off") {
+      // (test, npcs.md "Outcomes") "npc down here": the nearest proxy put
+      // down here alone, no word to its owner; "npc defeat [off]": the
+      // nearest NPC we run lies defeated, alive, or gets up.
+      let outcomePlayer = GetPlayer(system.GetGameInstance());
+      let outcomeAt = outcomePlayer.GetWorldPosition();
+      if IsDefined(system.m_npcs) && Equals(command, "npc down here") {
+        system.m_npcs.DownHereTest(outcomeAt);
+      } else if IsDefined(system.m_npcs) {
+        system.m_npcs.DefeatTest(outcomeAt, Equals(command, "npc defeat off"));
+      }
     } else if StrBeginsWith(command, "hack ") {
       // (test, Hacks.reds) "hack npc [RECORD]": our V quickhacks the nearest
       // proxy; "hack car": brakes on the first remote player's car copy.

@@ -243,6 +243,12 @@ public class TandemTestQuery {
           value = TandemTestQuery.Health(game, npc);
         }
       }
+    } else if Equals(what, "npc") && count > 4 && Equals(words[4], "outcome") {
+      // Its body here: up, down, dead or none (Npcs.reds OutcomeOf).
+      let shown = system.Npcs();
+      if IsDefined(shown) {
+        value = shown.OutcomeOf(Cast<Uint32>(StringToInt(arg, 0)));
+      }
     } else if Equals(what, "threat") && Equals(arg, "puppet") {
       value = TandemThreats.PuppetThreat(game, system);
     } else if Equals(what, "car") && Equals(arg, "marks") {

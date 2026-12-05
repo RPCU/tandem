@@ -310,6 +310,7 @@
 {0x23aac19ae3ull, "MinigameAction.NetworkLootMaterials"},
 {0x23d6b63f2bull, "Mappins.InteractionMappinDefinition"},
 {0x240a3357e9ull, "MinigameAction.NetworkLowerICEMedium"},
+{0x240b756d4bull, "BaseStatusEffect.DefeatedWithRecover"},
 {0x241c28b30cull, "MinigameAction.NetworkTurretShutdown"},
 {0x24261f8b38ull, "MinigameAction.VulnerabilityMinigame"},
 {0x2426e11643ull, "MinigameAction.NetworkCameraFriendly"},

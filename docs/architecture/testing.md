@@ -671,7 +671,15 @@ on` its camera's views go out, scene or not, for a guest to spectate
 - `--region-immortal said|silent` (`--mode region`): the mock's own NPCs
   cannot die (health floors at 1 %); `said` tells the others with
   `NpcHealth`'s `kNpcProtected`, `silent` does not (scenario
-  `npcs-protected`).
+  `npcs-protected`). `--region-defeat-at S`, `--region-up-at S`: its
+  first NPC lies defeated, alive (`kNpcDefeated`), then gets up;
+  `--region-knockout`: a lethal blow knocks one out (`NpcGone` 3), one on
+  its body kills it. As a guest it logs each NPC its owner says lies
+  defeated or is up again. The game side: `npc down here` (the nearest
+  proxy unconscious here, no word to its owner), `npc defeat [off]` (the
+  nearest NPC we run lies defeated, `DefeatedWithRecover`, or gets up),
+  `test query npc N outcome` (its body here: up, down, dead or none;
+  npcs.md, "Outcomes").
 - `--drop P`, `--dup P` (any mode): a share P of what the peer sends never
   leaves, reliable messages too (as a bug would lose them), and a share of
   its state goes twice: the game must converge anyway (Consistency;
