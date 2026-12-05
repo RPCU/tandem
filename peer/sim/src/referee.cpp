@@ -2142,6 +2142,17 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
           const auto known = m_npcs.find(m.npc);
           if (known != m_npcs.end() && known->second.dead && m.reason == p::kGoneDead)
             Add("oneshot.death-twice", std::format("npc {} died twice", m.npc));
+          // An outcome moves on, never back (npcs.md, "Outcomes"): a body
+          // dead or disposed of is not knocked out again, nor one twice.
+          if (known != m_npcs.end() && m.reason == p::kGoneKnockedOut) {
+            if (known->second.dead)
+              Add("authority.outcome-back",
+                  std::format("npc {} knocked out after it {}", m.npc,
+                              known->second.goneReason == p::kGoneDisposed ? "was disposed of"
+                                                                           : "died"));
+            else if (!known->second.live && known->second.goneReason == p::kGoneKnockedOut)
+              Add("oneshot.knockout-twice", std::format("npc {} knocked out twice", m.npc));
+          }
         } else if constexpr (std::is_same_v<M, p::NpcStates>) {
           for (const auto &entry : m.npcs) {
             const auto known = m_npcs.find(entry.npc);

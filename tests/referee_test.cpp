@@ -894,6 +894,18 @@ TEST_CASE("referee: one-shots that come twice") {
   CHECK(Rules(referee).empty());
   referee.Received(1, proto::NpcGone{.npc = 5, .reason = proto::kGoneDead}, kSecond);
   CHECK(Broke(referee, "oneshot.death-twice"));
+  // An outcome never goes back: a dead (or disposed of) body is not
+  // knocked out again, and a knock-out is said once.
+  referee.Received(1, proto::NpcGone{.npc = 5, .reason = proto::kGoneKnockedOut}, kSecond);
+  CHECK(Broke(referee, "authority.outcome-back"));
+  referee.Received(1, proto::NpcSpawn{.npc = 6}, kSecond);
+  referee.Received(1, proto::NpcGone{.npc = 6, .reason = proto::kGoneKnockedOut}, kSecond);
+  CHECK(Rules(referee).empty());
+  referee.Received(1, proto::NpcGone{.npc = 6, .reason = proto::kGoneKnockedOut}, kSecond);
+  CHECK(Broke(referee, "oneshot.knockout-twice"));
+  referee.Received(1, proto::NpcGone{.npc = 6, .reason = proto::kGoneDisposed}, kSecond);
+  referee.Received(1, proto::NpcGone{.npc = 6, .reason = proto::kGoneKnockedOut}, kSecond);
+  CHECK(Broke(referee, "authority.outcome-back"));
 
   referee.Received(1, proto::GameOver{1}, kSecond);
   referee.Received(1, proto::GameOver{1}, kSecond);
