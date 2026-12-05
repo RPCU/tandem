@@ -645,6 +645,15 @@ Source: `final.reds (2.50)`; pair-device-distract (b32,
   ours; pair-device-distract on 64e5d19e, 2026-12-05). So b30/b32's crowd
   stood out of range too: the missing hover is not shown to be the cause.
   [2.5-verified] for the range and the empty list
+- The hover sent by script as the wheel's event
+  (`QHackWheelItemChangedEvent` queued to the device, `currentEmpty`
+  false, then true 0.3 s later) listed nobody: 4 NPCs 8 m from the vending
+  machine, 0 willing investigators on both games (8b2b44e0, 2026-12-05).
+  A likely cause: `ResolveAreaQuickHacksVisibility` (208025) returns at
+  once when `m_activeEffectIndex` already names the effect, and turns an
+  active one off and returns when it names another; that field has no
+  initializer (0). [2.5-verified] for the empty list; the cause [inferred]
 - Used: core `devices::PrimeSeconds`, `Devices.reds` `RunHack`,
-  `RunPrimed`, `Investigators` (the hover sent, the action 0.3 s later, the
-  list and the stimulus range logged); `devices.md`, "Who comes to look".
+  `RunPrimed`, `ListInvestigators` (the living NPCs within the stimulus
+  range added to the device's list, the action 0.3 s later, the list, the
+  range and the NPCs in it logged); `devices.md`, "Who comes to look".

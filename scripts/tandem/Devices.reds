@@ -1059,10 +1059,11 @@ public class TandemDevices extends ScriptableSystem {
   // A hack's action on our copy (another player's, or a test's of ours),
   // played without the quickhack wheel's hover: when its kind brings NPCs
   // to look (core devices::PrimeSeconds), the device's willing
-  // investigators are listed first, as that hover lists them, and the
-  // action runs a moment later (RunPrimed). Vanilla's NPCs walk to a
-  // distraction only if the device lists them (ShouldStimBeProcessed): none
-  // of the 4 NPCs by a vending machine moved, on either game (b30, b32).
+  // investigators are listed as that hover lists them, and the action runs
+  // (RunPrimed, a moment later). Vanilla's NPCs walk to a distraction only
+  // if the device lists them (ShouldStimBeProcessed): none of the 4 NPCs by
+  // a vending machine moved, on either game (b30, b32, and 8 m off with the
+  // wheel's hover event sent, 2026-12-05: nothing listed).
   private func RunHack(device: ref<TandemDevice>, ps: ref<ScriptableDeviceComponentPS>, action: ref<ScriptableDeviceAction>, kind: Int32, now: Float, until: Float, said: String) -> Void {
     let wait = this.m_you != 0u ? TandemDeviceNative.PrimeSeconds(kind, until - now) : 0.0;
     if wait <= 0.0 {
@@ -1072,7 +1073,6 @@ public class TandemDevices extends ScriptableSystem {
       }
       return;
     }
-    this.Investigators(device.entity, action, true);
     let primed = new TandemPrimedHack();
     primed.entity = device.entity;
     primed.name = TandemDevices.Name(device);
@@ -1084,9 +1084,9 @@ public class TandemDevices extends ScriptableSystem {
     ArrayPush(this.m_primed, primed);
   }
 
-  // The hacks whose investigators are listed by now: the wheel's hover
-  // ended, the action run for what is left of it, and who will come said
-  // (willing investigators; a proxy among them comes on its owner's game).
+  // The hacks due: their investigators listed, the action run for what is
+  // left of it, and who will come said (willing investigators; a proxy
+  // among them comes on its owner's game).
   private func RunPrimed(now: Float) -> Void {
     let i = 0;
     while i < ArraySize(this.m_primed) {
@@ -1095,7 +1095,9 @@ public class TandemDevices extends ScriptableSystem {
         i += 1;
       } else {
         ArrayErase(this.m_primed, i);
-        this.Investigators(primed.entity, primed.action, false);
+        let body = GameInstance.FindEntityByID(this.GetGameInstance(), primed.entity) as Device;
+        let range = IsDefined(body) ? body.GetAreaEffectStimRangeByAction(primed.action) : -1.0;
+        let near = this.ListInvestigators(primed.ps, body, range);
         primed.action.SetDurationValue(MaxF(primed.until - now, TandemDeviceNative.HackLeast()));
         primed.ps.ExecutePSAction(primed.action, primed.ps);
         let willing = primed.ps.GetWillingInvestigators();
@@ -1108,30 +1110,37 @@ public class TandemDevices extends ScriptableSystem {
         if StrLen(primed.said) > 0 {
           this.LogSome(primed.said);
         }
-        let body = GameInstance.FindEntityByID(this.GetGameInstance(), primed.entity) as Device;
-        let range = IsDefined(body) ? body.GetAreaEffectStimRangeByAction(primed.action) : -1.0;
-        TandemNative.Log(s"devices: \(primed.name) lists \(ArraySize(willing)) willing investigator(s), \(ours) of our game's (its stimulus reaches \(range) m)");
+        TandemNative.Log(s"devices: \(primed.name) lists \(ArraySize(willing)) willing investigator(s), \(ours) of our game's (its stimulus reaches \(range) m, \(near) NPC(s) within it)");
       }
     }
   }
 
-  // The quickhack wheel's hover on a device, on or off, as vanilla's wheel
-  // sends it (QuickhackWheelGameController.ApplyQuickhackSelection,
-  // final.reds (2.50):163426): the device's area effect for that action
-  // runs over its range (AreaEffectVisualizationComponent
-  // .StartHighlightingTargets, :208106) and lists each NPC it reaches as a
-  // willing investigator (UpdateWillingInvestigators, :497529). Off, the
-  // highlight ends; the list stays.
-  private func Investigators(entity: EntityID, action: ref<ScriptableDeviceAction>, on: Bool) -> Void {
-    let evt = new QHackWheelItemChangedEvent();
-    evt.currentEmpty = !on;
-    if on {
-      let data = new QuickhackData();
-      data.m_actionOwner = entity;
-      data.m_action = action;
-      evt.commandData = data;
+  // The device's willing investigators, as the quickhack wheel's hover lists
+  // them: its area effect for the action (AreaEffectVisualizationComponent
+  // .StartHighlightingTargets, final.reds (2.50):208106) clears the list
+  // (ResetInvestigators) and adds each NPC it reaches within the action's
+  // stimulus range (UpdateWillingInvestigators, :497529); ours adds the
+  // living NPCs within that range of the device (found around our V, whom
+  // the targeting system searches from), without the highlight. That hover
+  // sent as an event listed nobody, 4 NPCs 8 m off on both games
+  // (2026-12-05; its component may take a first request for one already
+  // shown, m_activeEffectIndex, :208025). Returns how many it listed.
+  private func ListInvestigators(ps: ref<ScriptableDeviceComponentPS>, body: ref<Device>, range: Float) -> Int32 {
+    let player = GetPlayer(this.GetGameInstance());
+    if !IsDefined(body) || !IsDefined(player) || range <= 0.0 {
+      return 0;
     }
-    GameInstance.GetPersistencySystem(this.GetGameInstance()).QueueEntityEvent(entity, evt);
+    ps.ClearWillingInvestigators();
+    let at = body.GetWorldPosition();
+    let npcs = player.GetNPCsAroundObject(Vector4.Distance(player.GetWorldPosition(), at) + range);
+    let near = 0;
+    for npc in npcs {
+      if IsDefined(npc) && !npc.IsDead() && Vector4.Distance(npc.GetWorldPosition(), at) <= range {
+        ps.AddWillingInvestigator(npc.GetEntityID());
+        near += 1;
+      }
+    }
+    return near;
   }
 
   // The game's own action of a hack, on a state, for `left` seconds (0: at
