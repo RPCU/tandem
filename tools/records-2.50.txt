@@ -24,6 +24,7 @@ BaseStatusEffect.JohnnySicknessLow
 BaseStatusEffect.MemoryWipeOnDodge
 BaseStatusEffect.OpticalCamoCoolPerkShort
 BaseStatusEffect.PlayerBurning
+BaseStatusEffect.QuickMeleeStun
 BaseStatusEffect.SandevistanPlayerBuff
 BaseStatusEffect.Stun
 BaseStatusEffect.SuicideWithWeapon
