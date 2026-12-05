@@ -2621,6 +2621,8 @@ TEST_CASE("an NPC's hit reactions reach the guests' proxies; only the host sends
   auto host = Endpoint::Host({"host"}, port, error);
   REQUIRE_MESSAGE(host, error);
   host->SendNpcSpawn({.npc = 7, .record = 1});
+  host->SendNpcSpawn({.npc = 6, .record = 1});
+  host->SendNpcSpawn({.npc = 8, .record = 1});
   auto guest = Endpoint::Join({"guest"}, "127.0.0.1", port, error);
   REQUIRE_MESSAGE(guest, error);
   std::vector<proto::NpcReaction> heard;
@@ -2634,20 +2636,30 @@ TEST_CASE("an NPC's hit reactions reach the guests' proxies; only the host sends
           {.npc = 7, .by = guest->You(), .type = 5, .direction = 3, .angle = 12.f});
       host->SendNpcReaction({.npc = 7, .type = proto::kReactionDeath, .way = {0.f, 1.f, 0.f}});
       guest->SendNpcReaction({.npc = 7, .type = 3});
+      // One gone away is nobody's to speak for: dropped.
+      host->SendNpcGone({.npc = 6, .reason = proto::kGoneAway});
+      host->SendNpcReaction({.npc = 6, .type = proto::kReactionRagdoll});
+      // The game plays a death after Npcs.reds said it dead: the body's
+      // owner says it still (presence-reactions-host, b32: every death and
+      // ragdoll of a guest's kill was dropped).
+      host->SendNpcGone({.npc = 8, .reason = proto::kGoneDead});
+      host->SendNpcReaction({.npc = 8, .type = proto::kReactionDeath});
     }
     for (const auto &event : events) {
       if (const auto *r = std::get_if<events::HostNpcReaction>(&event); r && i == 1)
         heard.push_back(r->reaction);
       hostHeard |= i == 0 && Has<events::HostNpcReaction>(events);
     }
-    return heard.size() == 2;
+    return heard.size() == 3;
   }));
-  // Reliable and in order: the knockdown, then the death.
+  // Reliable and in order: the knockdown, then the death, then the dead one's.
   CHECK(heard[0].type == 5);
   CHECK(heard[0].by == guest->You());
   CHECK(heard[0].angle == 12.f);
   CHECK(heard[1].type == proto::kReactionDeath);
   CHECK(heard[1].way == proto::Vec3{0.f, 1.f, 0.f});
+  CHECK(heard[2].npc == 8);
+  CHECK(heard[2].type == proto::kReactionDeath);
   CHECK_FALSE(hostHeard);
 }
 

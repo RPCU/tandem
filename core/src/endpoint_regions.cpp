@@ -877,7 +877,8 @@ bool Endpoint::OnOwnerMessage(net::PeerId peer, proto::PlayerId player,
             return true;
           },
           [&](const proto::NpcReaction &reaction) {
-            if (!owns(reaction.npc))
+            // Its death and ragdoll follow its NpcGone: its body's owner's.
+            if (!ownsBody(reaction.npc))
               return true;
             ShareNpc(reaction, player, peer);
             if (here)

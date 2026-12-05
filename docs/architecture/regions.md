@@ -321,7 +321,8 @@ Since then (2026-11-19, the checks that still read "the host"): NPC levels
 (`NpcLevel`: each owner scales its own NPCs to the session's level and
 says so, [`progression.md`](progression.md)), a V's block or parry of an
 NPC's attack (`Defended`, to the owner), hit reactions and ragdolls
-(`NpcReaction`, from the owner; every game plays them on its proxies), a
+(`NpcReaction`, from the owner, a death or ragdoll after its `NpcGone` from
+the body's owner; every game plays them on its proxies), a
 body's rest (`CorpsePose`, below, "Corpses"), an
 NPC's grenades (`Throw`, from the owner's game only), the Relic's marks,
 one-punch slow motion and instant dismemberment (`Outcomes.reds`, on
