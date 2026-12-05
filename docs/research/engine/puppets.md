@@ -262,3 +262,13 @@ controller detached` (our `PuppetController::Detach`, on a job thread):
   Detach call fits a null `this` read at +0x20. Detach now leaves the field
   as the engine keeps it, and our own reads go by a flag of ours
   (`m_onComponent`). [inferred] until a session's end runs clean
+- Not the cause, or not the only one (b32, main fa57d25d, with that
+  change): the same read of 0x20 at exe+0x53a742 on the partner (instance
+  c) twice, `…-20261202-154506-312-316` (thread 316, mid-session: the
+  host's V had just left by a teleport and the partner rebuilt its puppet,
+  `puppet N: clips …` 0.2 s before; pair-device-distract-guest) and
+  `…-155101-308-420` (thread 420, at the end of
+  pair-device-distract-streamed). Return addresses on both stacks:
+  exe+0x1082d88, +0x6e4f17, +0x15459a1, +0x2b973b1, +0x1fc6ab, +0x323be58,
+  +0x7e4ecc, +0x2e03c8, +0x2f02c0, +0x21adabe (read from the minidumps'
+  stack memory, not unwound). [2.5-verified] for the crash; its cause open
