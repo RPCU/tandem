@@ -89,6 +89,15 @@ bool LoadingShown(std::uint64_t loadingSignUs, std::uint64_t lastTickUs, std::ui
 // `lastEngineFrameUs`, within the last second), or a loading screen is
 // shown and they stopped less than kLoadingStallUs ago.
 bool HeldNotStalled(std::uint64_t lastEngineFrameUs, bool loadingShown, std::uint64_t nowUs);
+// The game's own time skip (the wheel's SetGameTimeByHMS, ours with it:
+// Activities.reds MoveClock): its world is rebuilt behind it, and the
+// engine's frames may stop for seconds as behind a loading screen (the game
+// thread in the GPU driver's frame pacing, sl.reflex and nvapi64, 5.9 and
+// 7.2 s after a 3 h skip; the headless partner's skip, nothing: pair-world
+// b31, b32). Held, not stalled, within kSkipStallUs of its sign; a stall
+// all the same after that.
+inline constexpr std::uint64_t kSkipStallUs = 20'000'000;
+bool SkipHeld(std::uint64_t skipSignUs, std::uint64_t nowUs);
 // The stall report after a session (plugin/src/stall.cpp): its end takes the
 // net thread, and the watchdog with it, so a game that hangs as it leaves
 // said nothing (a partner frozen after "controller detached", twice in b30).

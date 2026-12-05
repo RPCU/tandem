@@ -91,6 +91,21 @@ TEST_CASE("observer: a loading screen is a pause, not a stall") {
   CHECK_FALSE(observer::HeldNotStalled(60 * s, true, 181 * s));
 }
 
+TEST_CASE("observer: the game's time skip holds the engine's frames for a while, not for ever") {
+  constexpr std::uint64_t s = 1'000'000;
+  // No skip: nothing held.
+  CHECK_FALSE(observer::SkipHeld(0, 10 * s));
+  // 7 s after a skip's sign (pair-world b32): held, as behind a loading
+  // screen (HeldNotStalled reads it so).
+  CHECK(observer::SkipHeld(50 * s, 57 * s));
+  CHECK(observer::HeldNotStalled(50 * s, observer::SkipHeld(50 * s, 57 * s), 57 * s));
+  // 20 s after it, the frames still stopped: a stall.
+  CHECK_FALSE(observer::SkipHeld(50 * s, 70 * s));
+  CHECK_FALSE(observer::HeldNotStalled(50 * s, observer::SkipHeld(50 * s, 70 * s), 70 * s));
+  // A clock read before the sign: none.
+  CHECK_FALSE(observer::SkipHeld(50 * s, 49 * s));
+}
+
 TEST_CASE("observer: a game that hangs as its session ends is a stall") {
   constexpr std::uint64_t s = 1'000'000;
   // No session ended yet (the net thread watches): nothing here.

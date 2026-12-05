@@ -486,6 +486,10 @@ struct NetThread::Impl {
           silencePaused = framesRun;
           if (framesRun && runtime.LoadingShown(now))
             log::Info("watchdog: game thread paused for 5 s (the game's loading screen)");
+          else if (framesRun && runtime.SkipHeld(now))
+            log::Info("watchdog: game thread held for 5 s (the game's time skip: its world "
+                      "rebuilt, the engine's frames stopped behind it, {:.1f} s ago)",
+                      static_cast<double>(now - runtime.SkipSignUs()) / 1e6);
           else if (framesRun)
             log::Info("watchdog: game thread paused for 5 s (a pause menu or a loading screen: "
                       "the engine's frames run)");

@@ -286,8 +286,11 @@ void Observer::Frame() {
   const auto engine = Runtime::Get().TakeEngineFrames();
   // Nor is a gap the game's loading screen held (a fast travel's frames
   // read as a slow one under 2 s): its signs (Runtime::NoteLoadingSign).
-  auto gap = observer::FrameToJudgeUs(previous, now, engine.count, engine.longestUs,
-                                      Runtime::Get().LoadingSignUs());
+  // Nor one the game's time skip held (its world rebuilt: SkipHeld).
+  auto gap = observer::FrameToJudgeUs(
+      previous, now, engine.count, engine.longestUs,
+      std::max(Runtime::Get().LoadingSignUs(),
+               Runtime::Get().SkipHeld(now) ? Runtime::Get().SkipSignUs() : 0));
   // A session started at a load starts in the frame the game attaches our V
   // in, the game's own attach work in it (85 ms on instance a, ours 20 of
   // them: "session: our systems begun", 2026-11-27): said, not judged as a

@@ -846,6 +846,12 @@ public:
   void NoteLoadingSign() { m_loadingSignUs.store(net::NowUs(), std::memory_order_relaxed); }
   std::uint64_t LoadingSignUs() const { return m_loadingSignUs.load(std::memory_order_relaxed); }
   bool LoadingShown(std::uint64_t now) const;
+  // The game's own time skip, ours applied (Activities.reds MoveClock; an
+  // atomic store): the engine's frames that stop behind its world's
+  // rebuild are held, not stalled, up to observer::kSkipStallUs.
+  void NoteSkipSign() { m_skipSignUs.store(net::NowUs(), std::memory_order_relaxed); }
+  std::uint64_t SkipSignUs() const { return m_skipSignUs.load(std::memory_order_relaxed); }
+  bool SkipHeld(std::uint64_t now) const;
   bool HeldNotStalled(std::uint64_t now) const;
   // The engine's frames since the last call, and the longest of them (us):
   // a script tick's gap that held many is a pause, not a long frame (the
@@ -1003,6 +1009,7 @@ private:
   std::atomic<std::uint64_t> m_lastEngineFrameUs{0};
   std::atomic<std::uint64_t> m_engineMarkUs{0};  // MarkEngineFrames
   std::atomic<std::uint64_t> m_loadingSignUs{0}; // NoteLoadingSign
+  std::atomic<std::uint64_t> m_skipSignUs{0};    // NoteSkipSign
   std::atomic<std::uint32_t> m_engineFrames{0};
   std::atomic<std::uint64_t> m_engineLongestUs{0};
   // After our pause menu closes: the engine's frames left to time (0: none),

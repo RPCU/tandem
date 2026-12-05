@@ -626,6 +626,9 @@ public native class TandemNative extends IScriptable {
   // Any thread: the game's loading screen shows (Loading.reds): the
   // watchdog and the observer take it as a pause.
   public static native func LoadingSign()
+  // Our time skip applied (Activities.reds MoveClock): the engine's frames
+  // that stop behind its world's rebuild are held, not a stall.
+  public static native func SkipSign()
   public static native func PerfMark(section: Int32)
   public static native func PerfReport()
   public static native func InReach(player: Uint32, npc: Uint32, puppetAt: Vector4, npcAt: Vector4, limit: Float) -> Bool
