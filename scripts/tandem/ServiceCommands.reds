@@ -141,9 +141,9 @@ public abstract class TandemServiceCommands {
     return false;
   }
 
-  // (test) the proof-* scenarios' commands: "street blow [M]" (the
-  // nearest car we run within M m, 40 by default, set to no health: the
-  // game's own burn and blast), "text probe KEY" (a text as this game shows
+  // (test) the proof-* scenarios' commands: "street blow [M]" (an
+  // ordinary car we run within M m, 40 by default, one standing first, set
+  // to no health: the game's own burn and blast; none: why), "text probe KEY" (a text as this game shows
   // it, in its on-screen language, and the English beside it).
   public static func ProofCommand(system: ref<TandemSystem>, command: String) -> Bool {
     if StrBeginsWith(command, "street blow") {
