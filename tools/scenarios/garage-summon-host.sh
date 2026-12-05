@@ -37,8 +37,11 @@ gap=$(awk -v a="$ours" -v b="$heard" 'BEGIN { split(a, p, " "); split(b, q, " ")
   printf "%.2f\n", sqrt((p[1] - q[1]) ^ 2 + (p[2] - q[2]) ^ 2) }')
 note "our car $gap m from where the mock player heard it stands"
 expect_value "$gap" '<' 1.0
-cmd garage cars
-expect "garage cars: ours $VEHICLE .* said parked" 10
+# A car the engine still edges into its spot after its arrival is said
+# driving in again (over 1 m from where it was said parked: tandem/summons.hpp
+# kMovedFar), then parked where it stands (b32: driving in 0.4 s after its
+# arrival, parked 4 s later): asked until it is.
+await_report 15 "garage cars: ours $VEHICLE .* said parked" garage cars
 shot summon-host-parked
 reject 'summons: our car not said'
 reject 'watchdog: game thread silent'
