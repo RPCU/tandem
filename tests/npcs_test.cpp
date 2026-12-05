@@ -392,17 +392,25 @@ TEST_CASE("npcs: a stray proxy is put back: far at once, near after 2 s, out of 
   CHECK_FALSE(npcs::Movable(true, false, false, true, false));
   CHECK_FALSE(npcs::Movable(true, false, false, false, true));
   // Within 3 m, or within 20 m of an owner in a workspot: not a stray.
-  CHECK(npcs::Stray(2.0f, false, 5.0f, 10.0f).since == 0.0f);
-  CHECK(npcs::Stray(10.0f, true, 5.0f, 10.0f).since == 0.0f);
+  CHECK(npcs::Stray(2.0f, false, false, 5.0f, 10.0f).since == 0.0f);
+  CHECK(npcs::Stray(10.0f, true, false, 5.0f, 10.0f).since == 0.0f);
+  // Within 20 m of a copy in a pair with our V (a boss's finisher): not a stray.
+  CHECK(npcs::Stray(13.0f, false, true, 5.0f, 10.0f).since == 0.0f);
+  CHECK(npcs::Stray(25.0f, false, true, 0.0f, 10.0f).due);
+  // Vanilla's pair test: both in a workspot, the copy synced.
+  CHECK(npcs::PairedWithOurV(true, true, true));
+  CHECK_FALSE(npcs::PairedWithOurV(false, true, true));
+  CHECK_FALSE(npcs::PairedWithOurV(true, false, true));
+  CHECK_FALSE(npcs::PairedWithOurV(true, true, false));
   // Over 20 m: due at once.
-  auto s = npcs::Stray(25.0f, true, 0.0f, 10.0f);
+  auto s = npcs::Stray(25.0f, true, false, 0.0f, 10.0f);
   CHECK(s.since == 10.0f);
   CHECK(s.due);
   // Over 3 m: timed, due 2 s later.
-  s = npcs::Stray(5.0f, false, 0.0f, 10.0f);
+  s = npcs::Stray(5.0f, false, false, 0.0f, 10.0f);
   CHECK(s.since == 10.0f);
   CHECK_FALSE(s.due);
-  s = npcs::Stray(5.0f, false, 10.0f, 12.0f);
+  s = npcs::Stray(5.0f, false, false, 10.0f, 12.0f);
   CHECK(s.since == 10.0f);
   CHECK(s.due);
   // Put back out of sight; in sight, after 10 s (20 s when far).

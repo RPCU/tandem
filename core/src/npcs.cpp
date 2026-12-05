@@ -263,12 +263,16 @@ bool OwnBody(bool gameBody, bool placed, bool movable, bool seen) {
   return gameBody && !placed && movable && !seen;
 }
 
-Since Stray(float off, bool ownerInWorkspot, float strayAt, float now) {
-  const bool stray = off > kStrayFar || (off > kStrayNear && !ownerInWorkspot);
+Since Stray(float off, bool ownerInWorkspot, bool pairedWithOurV, float strayAt, float now) {
+  const bool stray = off > kStrayFar || (off > kStrayNear && !ownerInWorkspot && !pairedWithOurV);
   if (!stray)
     return {};
   const float since = strayAt <= 0.0f ? now : strayAt;
   return {.since = since, .due = off > kStrayFar || now - since >= kStrayHold};
+}
+
+bool PairedWithOurV(bool ourVInWorkspot, bool copyInWorkspot, bool copySynced) {
+  return ourVInWorkspot && copyInWorkspot && copySynced;
 }
 
 bool PutBack(bool seen, float off, float strayAt, float now) {

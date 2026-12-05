@@ -273,10 +273,14 @@ master)`; `workDynamicSyncBindCommandData`, `workSyncAnimClip` in RTTI).
    ran to the local V and swept its grab along its facing, past the puppet
    (§13.209): `tweaks/tandem/threats.tweak` turns and runs it to its combat
    target. Its grab is a finisher pair whose victim half only V's
-   first-person body has: whether it lands on a puppet is open; the
-   owner's probes (`threats: npc N's attack … starts at puppet`, `… action
-fails on its condition`) say what its AI tries. Out of reach, it still
-   walks around the local V (`FindNavmeshPointAroundThePlayer`).
+   first-person body has: on the owner its grabs at the puppet missed
+   (boss-cerberus 2026-12-05 16:32), while the victim's proxy played the
+   pair with its V; that game keeps the pair's hits while its V is held
+   (`combat::InPairedGrab`) and leaves the proxy in it
+   (`npcs::PairedWithOurV`, `npcs::Stray`). The owner's probes (`threats: npc N's
+   attack … starts at puppet`, `… action fails on its condition`) say what
+   its AI tries. Out of reach, it still walks around the local V
+   (`FindNavmeshPointAroundThePlayer`).
 2. **A quest's own target**: quest nodes that aim an attack at "the
    player" (`questUseWeapon_ChimeraMetalstorm_NodeType`) aim at the host's
    V, the quest's player; both games see it.
