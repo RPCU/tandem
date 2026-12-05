@@ -73,7 +73,35 @@ public class TandemCorpses {
     // corpse-rest's copies never had one, b29 and b30).
     let player = GetPlayer(npc.GetGame());
     let away = IsDefined(player) ? Vector4.Distance(npc.GetWorldPosition(), player.GetWorldPosition()) : -1.0;
-    return s"ragdoll component \(npc.TandemRagdollOn() ? "on" : "off"), the game's to turn on \(npc.CanEnableRagdollComponent()), DisableRagdoll effects: \(StrLen(tagged) > 0 ? tagged : "none"), record \(TandemNames.Of(npc.GetRecordID())), \(FloatToStringPrec(away, 1)) m from our V";
+    let spot = GameInstance.GetWorkspotSystem(npc.GetGame()).IsActorInWorkspot(npc) ? ", in a workspot" : "";
+    return s"ragdoll component \(npc.TandemRagdollOn() ? "on" : "off"), the game's to turn on \(npc.CanEnableRagdollComponent()), DisableRagdoll effects: \(StrLen(tagged) > 0 ? tagged : "none"), record \(TandemNames.Of(npc.GetRecordID())), \(FloatToStringPrec(away, 1)) m from our V, ragdolling \(npc.IsRagdolling())\(spot)";
+  }
+
+  // A ragdoll asked for, the engine's way (research engine/presence.md
+  // §13.203): a ragdoll starts from the body's animated pose, which the
+  // animation system makes only for a body it counts as seen, so a body off
+  // screen or far kept its request pending, never a physics body (corpse-rest,
+  // soak, boss-chimera 2026-12-01/02). Animated though unseen (the animation
+  // system's forced visibility, as vanilla's distraction devices), out of a
+  // workspot first (as vanilla before a grapple), then made to ragdoll.
+  public static func Ragdoll(body: ref<ScriptedPuppet>) -> Void {
+    let workspots = GameInstance.GetWorkspotSystem(body.GetGame());
+    if workspots.IsActorInWorkspot(body) {
+      workspots.StopNpcInWorkspot(body);
+    }
+    TandemCorpses.Animated(body.GetGame(), body.GetEntityID(), true);
+    body.QueueEvent(CreateForceRagdollEvent(n"tandem_corpse"));
+  }
+
+  // The forced visibility on or off (off once its ragdoll was read or laid,
+  // or given up): by the entity's id, so a body gone is let go too.
+  public static func Animated(game: GameInstance, id: EntityID, on: Bool) -> Void {
+    let request = new ToggleVisibilityInAnimSystemRequest();
+    request.entityID = id;
+    request.isVisible = on;
+    request.sourceName = n"tandem_corpse";
+    request.transitionTime = 0.0;
+    GameInstance.GetScriptableSystemsContainer(game).Get(n"AnimationSystemForcedVisibilityManager").QueueRequest(request);
   }
 
   public static func Of(game: GameInstance) -> ref<TandemCorpses> {
@@ -95,9 +123,26 @@ public class TandemCorpses {
   public func End() -> Void {
     for shown in this.m_shown {
       TandemPresence.ForgetCorpse(shown.npc);
+      this.LetGo(shown);
+    }
+    for watch in this.m_watched {
+      this.Release(watch);
     }
     ArrayClear(this.m_shown);
     ArrayClear(this.m_watched);
+  }
+
+  // Its forced visibility let go (Ragdoll), if it was asked.
+  private func Release(watch: ref<TandemCorpseWatch>) -> Void {
+    if watch.forcedAt != 0.0 {
+      TandemCorpses.Animated(this.m_game, watch.id, false);
+    }
+  }
+
+  private func LetGo(shown: ref<TandemCorpseShown>) -> Void {
+    if shown.forced {
+      TandemCorpses.Animated(this.m_game, shown.id, false);
+    }
   }
 
   // Test reset: the bodies the last scenario left are watched no more (their
@@ -106,6 +151,7 @@ public class TandemCorpses {
   public func ClearTest() -> Void {
     for watch in this.m_watched {
       TandemPresence.ForgetCorpse(watch.npc);
+      this.Release(watch);
     }
     ArrayClear(this.m_watched);
   }
@@ -125,6 +171,8 @@ public class TandemCorpses {
     for watch in this.m_watched {
       if watch.npc != npc {
         ArrayPush(kept, watch);
+      } else {
+        this.Release(watch);
       }
     }
     this.m_watched = kept;
@@ -153,6 +201,7 @@ public class TandemCorpses {
       if !IsDefined(body) || now - watch.since > 20.0 {
         // Gone, or long at rest: no more watched.
         TandemPresence.ForgetCorpse(watch.npc);
+        this.Release(watch);
       } else if watch.sends == 0 && watch.forcedAt > 0.0 {
         // Made to ragdoll: read again each second.
         if now - watch.checkedAt < 1.0 {
@@ -207,6 +256,7 @@ public class TandemCorpses {
       if watch.forcedAt != 0.0 {
         TandemNative.LogDebug(s"corpse: npc \(watch.npc) is held (mounted): read once it is let go");
       }
+      this.Release(watch);
       watch.forcedAt = 0.0;
       return true;
     }
@@ -224,13 +274,16 @@ public class TandemCorpses {
       if IsDefined(npc) {
         npc.SetDisableRagdoll(false, true, true);
       }
-      body.QueueEvent(CreateForceRagdollEvent(n"tandem_corpse"));
+      TandemCorpses.Ragdoll(body);
       TandemNative.LogDebug(s"corpse: npc \(watch.npc) has no ragdoll yet (\(why)): ragdolled");
       return true;
     }
     if watch.sends == 0 && now - watch.forcedAt < 10.0 {
+      // Asked again each second (a request the game dropped).
+      TandemCorpses.Ragdoll(body);
       return true;
     }
+    this.Release(watch);
     // Sent already, and its body unreadable since (put to sleep, its
     // physics gone with it): the copies lie as it was sent, no lesser path
     // (hacks-ultimate: a fallback said on a drift's resend, 2026-11-29).
@@ -253,6 +306,9 @@ public class TandemCorpses {
     }
     watch.sends += 1;
     watch.checkedAt = now;
+    if watch.sends == 1 {
+      this.Release(watch);
+    }
     if watch.sends > 1 {
       return true;
     }
@@ -293,12 +349,15 @@ public class TandemCorpses {
     for shown in this.m_shown {
       if shown.npc == npc {
         // Told again: laid again.
+        this.LetGo(shown);
+        shown.forced = false;
         shown.toldAt = now;
         shown.id = EntityID.FromHash(0ul);
         return;
       }
     }
     if ArraySize(this.m_shown) >= TandemCorpses.MaxShown() {
+      this.LetGo(this.m_shown[0]);
       TandemPresence.ForgetCorpse(this.m_shown[0].npc);
       ArrayErase(this.m_shown, 0);
     }
@@ -315,6 +374,7 @@ public class TandemCorpses {
   // it lies from its owner's is measured once.
   private func Show(shown: ref<TandemCorpseShown>, body: ref<ScriptedPuppet>, id: EntityID, now: Float) -> Void {
     if id != shown.id {
+      this.LetGo(shown);
       shown.id = id;
       shown.lays = 0;
       shown.measured = false;
@@ -328,18 +388,23 @@ public class TandemCorpses {
       }
       shown.triedAt = now;
       let why = this.Lay(shown, body, now);
-      if NotEquals(why, "") && !shown.forced {
-        // The owner's body is a ragdoll; ours may still be a death
-        // animation's: it falls into its ragdoll, then is laid.
-        shown.forced = true;
-        body.QueueEvent(CreateForceRagdollEvent(n"tandem_corpse"));
-        TandemNative.LogDebug(s"corpse: proxy \(shown.npc) has no ragdoll yet (\(why)): ragdolled");
-      }
-      if NotEquals(why, "") && now - shown.firstTry >= 10.0 {
+      if Equals(why, "") {
+        this.LetGo(shown);
+      } else if now - shown.firstTry >= 10.0 {
         // Not laid: left as its own fall left it, for good.
         TandemDegraded.Fallback("corpse pose", s"npc \(shown.npc): its copy could not be laid as its owner's body in 10 s (\(why); \(TandemCorpses.RagdollState(body))); it lies as its own fall left it");
+        this.LetGo(shown);
         shown.lays = 2;
         shown.measured = true;
+      } else {
+        // The owner's body is a ragdoll; ours may still be a death
+        // animation's: it falls into its ragdoll (asked again each second),
+        // then is laid.
+        if !shown.forced {
+          TandemNative.LogDebug(s"corpse: proxy \(shown.npc) has no ragdoll yet (\(why)): ragdolled");
+        }
+        shown.forced = true;
+        TandemCorpses.Ragdoll(body);
       }
       return;
     }

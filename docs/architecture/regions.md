@@ -355,8 +355,11 @@ and apply, research `engine/presence.md` §13.162).
   the fall: a body that slides on more than 10 cm from what was sent is
   sent again (`CorpseDrift`, 3 times at most). A body with no ragdoll physics yet (a
   death animation: a gorilla arm's kill, arms-host 2026-11-29) is made to
-  ragdoll (`CreateForceRagdollEvent`, as a copy) and read each second, 10 s
-  at most; one that still cannot be read: `corpse pose` fallback. One
+  ragdoll (`TandemCorpses.Ragdoll`, as a copy: out of its workspot,
+  animated though unseen, then `CreateForceRagdollEvent`, asked again each
+  second; a ragdoll starts only from a pose the animation system made,
+  research §13.203) and read each second, 10 s at most; one that still
+  cannot be read: `corpse pose` fallback. One
   read and sent, unreadable since (put to sleep), is no more watched: its
   copies lie as it was sent.
 - **Every other game**: its copy's ragdoll's bodies are set where the
@@ -370,7 +373,10 @@ and apply, research `engine/presence.md` §13.162).
   runs): copies within 0.01 to 0.08 m of the owner's bodies; one still
   sliding when read, 0.46 m (sent again since). A copy whose ragdoll has no
   physics body 3 s after its death (a death animation) is made to ragdoll
-  (`CreateForceRagdollEvent`) and tried each second, 10 s at most.
+  (`TandemCorpses.Ragdoll`) and tried each second, 10 s at most. Before
+  §13.203 (b29 to b32), a body off screen or far never got one: 19 of 24
+  forced bodies (4 to 94 m from V) fell back, in corpse-rest, soak, boss
+  and police scenarios.
 - **Not shared**: the light crowd (`Character.LightCrowd_*`) has a ragdoll
   component with no physics body even made to ragdoll: neither read on its
   owner nor laid on a copy (`corpse pose`).
