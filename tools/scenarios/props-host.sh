@@ -9,7 +9,7 @@
 # game of the prop's touches (PhysicalCollisionEvent: props.md, Open).
 # To look at: the prop tumbling as alone.
 ensure host
-# A physics prop: the known one (PROP_KNOWN), else PROPS_AT, the spot found last, else each
+# A physics prop: a known one (PROP_KNOWN), else PROPS_AT, the spot found last, else each
 # fixture, eight headings at each (find_prop).
 find_prop
 prop=$(since | grep -oE 'props: looks at [0-9a-f]+' | tail -1 | awk '{ print $4 }')

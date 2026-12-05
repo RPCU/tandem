@@ -717,10 +717,12 @@ public class TandemPropSync extends ScriptableSystem {
     if Equals(verb, "look") {
       let pose = body.GetTransform();
       TandemNative.Log(s"props: looks at \(TandemNative.EntityHex(id)) (\(NameToString(object.GetClassName()))) part 0 at \(pose.position.X) \(pose.position.Y) \(pose.position.Z) simulated \(body.IsSimulated()) kinematic \(body.IsKinematic())");
-    } else if Equals(verb, "push") && body.IsKinematic() {
-      // Kinematic by design (a vending machine): no physics moves it in
-      // any game, so neither does our test push.
-      TandemNative.Log(s"props: \(TandemNative.EntityHex(id)) (\(NameToString(object.GetClassName()))) is kinematic: not a physics prop, not pushed");
+    } else if Equals(verb, "push") && (body.IsKinematic() || !body.IsSimulated()) {
+      // Kinematic by design (a vending machine), or static (not simulated:
+      // niwaki-plaza's ElectricLight, whose push moved nothing and told no
+      // touch, props-host 2026-12-05): no physics moves it in any game, so
+      // neither does our test push.
+      TandemNative.Log(s"props: \(TandemNative.EntityHex(id)) (\(NameToString(object.GetClassName()))) is \(body.IsKinematic() ? "kinematic" : "static"): not a physics prop, not pushed");
     } else if Equals(verb, "push") {
       let way = Vector4.Normalize(object.GetWorldPosition() - ours.GetWorldPosition());
       let velocity = new Vector4(way.X * speed, way.Y * speed, 1.0, 0.0);
