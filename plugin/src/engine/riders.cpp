@@ -1,5 +1,5 @@
 // The riders of our crowd cars near another V (riders.hpp; engine facts
-// docs/research/engine/traffic-police.md §13.217, §13.218).
+// docs/research/engine/traffic-police.md §13.217, §13.221).
 //
 // A crowd car's gameSimpleOccupantSlotSpawner spawns its rolled riders when
 // the car turns to its full appearance (entAppearanceStatusEvent), which the

@@ -134,7 +134,7 @@ bool Swaps(float waitingNear, float farNear);
 // hidden): our traffic stops for it.
 bool Afoot(bool mounted, bool hidden);
 // The riders of a crowd car of ours near another V, far from our camera
-// (engine facts traffic-police.md §13.218): its occupant spawner is asked to
+// (engine facts traffic-police.md §13.221): its occupant spawner is asked to
 // spawn them within kRiderReach of the nearest other V, and the population
 // system keeps every body within kRiderKeep of each other V in our world
 // (one of its forced places). Both twice a second.

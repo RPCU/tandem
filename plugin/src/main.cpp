@@ -309,7 +309,7 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     const auto nodeProps = engine::InstallNodePropHooks(sdk, handle);
     // Every platform: the population system's reference update, whose
     // forced places get the other Vs' (engine/riders.cpp, traffic-police.md
-    // §13.218). A pass-through until the first frame's check, and with no
+    // §13.221). A pass-through until the first frame's check, and with no
     // other V.
     const auto partnerRiders = engine::InstallPartnerRiders(sdk, handle);
     sdk->gameStates->Add(handle, RED4ext::EGameStateType::Running, &g_running);

@@ -92,7 +92,7 @@ public native class TandemWheels extends IScriptable {
   // hidden outside the scene's detach phase (never from a script tick).
   public static native func HideForGood(entity: ref<Entity>) -> Bool
   // The riders of our crowd cars near another V (engine traffic-police.md
-  // §13.218): the other Vs' places (three at most; none lets them go), kept
+  // §13.221): the other Vs' places (three at most; none lets them go), kept
   // in our world by the population system, and a car of ours whose occupant
   // spawner spawns its riders. False: not asked (`partner riders` off).
   public static native func SetPartnerPlaces(places: array<Vector4>)
