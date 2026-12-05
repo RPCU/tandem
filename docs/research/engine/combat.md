@@ -1082,7 +1082,13 @@ pair-blade-deflect (b32, host instance a, partner c; arms-guest also b30).
   target. Our V's hit on a proxy that ends with no strike now says why
   (`outcomes: our hit on proxy N sent nothing: type, attack, damage left,
 dead, blocked, deflected, dodged, no damage, immortal`). Cause open.
-  [2.5-untested]
+  [2.5-untested] On 2026-12-05 (arms-guest, instance c) the three charged
+  blows ran (the host heard each swing, weapon event 200; 1.64 to 1.77 m
+  off, facing within 4°) and that line never came: no hit reached the
+  proxy's pipeline, so the blow misses before our code. Light swings
+  landed (2 of 6, `Items.StrongArms_inline24` by CET's names, type 7).
+  arms-guest notes the gorilla arms' charged strikes, not asserts them.
+  [2.5-verified]
 
 ### 13.202 Whom an NPC fights among two Vs; a turret's take; Woodman (2026-12-05, 2.50 scripts and the b32 two-game logs read, not run)
 
