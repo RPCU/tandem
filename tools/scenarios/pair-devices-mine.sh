@@ -1,12 +1,22 @@
 # Two games: the partner sets off a placed trap (a mine: ExplosiveTriggerDevice); it goes up on both screens, from the partner's puppet on ours, and stays gone on both
-# shellcheck shell=bash disable=SC2317
+# shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
 # Where: DEVICES_AT (a fixture or "X Y Z": a spot 10 to 40 m from a
-# placed trap still whole; unset: found in game, find_spot mine 10 40).
+# placed trap still whole; unset: found in game, find_spot mine 10 40,
+# through Dogtown's pins of every sort: the game's data puts a trap in a
+# Dogtown minor activity's devices (research §13.210); none at any fixture
+# or the 16 pins nearest the test field, 2026-12-05).
 # To look at and listen to: one blast on each screen, with its sound, at the
 # same moment give or take a ping; the wreck left on both; neither V hurt
 # at that distance.
 ensure host
+if [ -z "${DEVICES_AT:-}" ]; then
+  # shellcheck disable=SC2034 # (find_spot's)
+  SPOT_DISTRICT=dogtown
+  # shellcheck disable=SC2034 # (find_spot's)
+  SPOT_FROM=$(awk '$1 == "dogtown" { print $2, $3, $4 }' "$cache/spots.txt" 2>/dev/null | tail -1)
+  [ -n "$SPOT_FROM" ] || SPOT_FROM=$(spot dogtown | awk '{ print $1, $2, $3 }')
+fi
 at_device DEVICES_AT mine 10 40
 partner_join
 cmd device near mine

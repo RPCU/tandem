@@ -657,3 +657,30 @@ Source: `final.reds (2.50)`; pair-device-distract (b32,
   `RunPrimed`, `ListInvestigators` (the living NPCs within the stimulus
   range added to the device's list, the action 0.3 s later, the list, the
   range and the NPCs in it logged); `devices.md`, "Who comes to look".
+
+### 13.210 Where the world places traps (mines): minor activities' device prefabs (2026-12-05, read in the 2.50 gamedata archives' quest phases, tools/archive cache; sectors not read)
+
+Source: `~/.cache/tandem/archive/files` (the gamedata files `tools/archive/scan.py`
+decompressed); pair-devices-mine (`find_spot mine 10 40`: no mine at any
+fixture or the 16 pins nearest the test field, 2026-12-05).
+
+- Only quest phases and scenes name `ExplosiveTriggerDevice` (23 files,
+  `questDevice_ConditionType.deviceControllerClass`); their node refs put
+  the traps in a minor activity's `devices` prefab:
+  Dogtown's `$/03_night_city/c_pacifica/combat_zone/boulevard_av/loc_ma_ij_02/…/loc_ma_ij_02_devices/laser_trip_mine_001`
+  (the open-world point of interest
+  `ep1/points_of_interest/minor_activities/investigative_testing`, its
+  phase waiting on the trap), the Badlands'
+  `$/03_night_city/se1/loc_ma_bls_ina_se1_08/…_devices/proximity_mine_001`
+  (Regina's `ma_bls_ina_se1_08`; also in `sq027_switch_camp_variants`),
+  and quest-only ones (`mq062`'s escape, `q003`'s factory, `q303`,
+  `q305`, `mq305`, `mq306`). [2.5-untested]
+- The trap entities' templates (five `.ent`, named by no path met:
+  `877bd721042f0aa7`, `af20a9dba6f2ab2a`, `d9f8fba55f7befd3`,
+  `7ea668613cfca733`, `711f302f6aba0738`) use
+  `base\environment\decoration\misc\weapons\mine\proximity_mine_diodes.mesh`;
+  four are Phantom Liberty's. The archives' dependency tables are empty,
+  and where each sector places them (`all.streamingblock`, the sectors)
+  needs Oodle under Wine. [2.5-untested]
+- Used: `pair-devices-mine` searches Dogtown's pins of every sort
+  (`find_spot`, `SPOT_DISTRICT=dogtown`), as `pair-remote-nest`.
