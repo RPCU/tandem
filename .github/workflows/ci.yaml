@@ -17,10 +17,13 @@ on:
         type: boolean
         default: true
 
-# A newer push to the same branch or pull request cancels the older run.
+# A newer push to the same branch or pull request cancels the older run,
+# except on main: each of main's commits gets its full run (the in-game test
+# loop takes a commit's DLL only from a finished plugin job, and quick merges
+# cancelled every run for an hour, 2026-12-05).
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   go:
