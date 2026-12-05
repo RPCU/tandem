@@ -99,10 +99,26 @@ def tokens(text, spaces):
     return out
 
 
+# A record name with a group in a scenario's pattern:
+# Attacks\.Reflexes_Right_Milestone_2_(Parry)?Deflect names two records (the
+# group read as a call hid both: pair-blade-deflect, 2026-12-05).
+GROUP = re.compile(r"([A-Za-z][A-Za-z0-9_]*\\?\.[A-Za-z0-9_]*)\(([A-Za-z0-9_|]+)\)(\?)?([A-Za-z0-9_]*)")
+
+
+def expand_groups(text):
+    """The record names a group inside one spells."""
+    out = []
+    for m in GROUP.finditer(text):
+        head, alts, optional, tail = m.groups()
+        out += [head + alt + tail for alt in alts.split("|")] + ([head + tail] if optional else [])
+    return out
+
+
 def scenario_names(spaces):
     out = {}
     for path in files("tools/scenarios/*.sh", "tools/scenarios/**/*.sh"):
-        for name in tokens(path.read_text(errors="replace"), spaces):
+        text = path.read_text(errors="replace")
+        for name in tokens(text + "\n" + " ".join(expand_groups(text)), spaces):
             out.setdefault(name, path.relative_to(ROOT))
     return out
 
@@ -232,9 +248,20 @@ def lint():
 
 WILDCARD = re.compile(r"(?<![A-Za-z0-9_])([A-Z][A-Za-z0-9_]*)\\\.[\[(]")
 PEER = re.compile(r"\s*(?:expect_peer2?|reject_peer)\b")
+ANY_RECORD = re.compile(r"\[[^]]*[A-Za-z]-[A-Za-z][^]]*\][+*]\\{0,2}\.\[[^]]*\][+*]|\[(?=[^]]*[A-Za-z]-[A-Za-z])(?=[^]]*\.)[^]]*\][+*]")
+
+
+def self_check():
+    """The two scenario mistakes of 2026-12-05 are still found."""
+    assert set(expand_groups(r"strike \(Attacks\.Reflexes_Right_Milestone_2_(Parry)?Deflect\)")) == {
+        r"Attacks\.Reflexes_Right_Milestone_2_ParryDeflect", r"Attacks\.Reflexes_Right_Milestone_2_Deflect"}
+    assert ANY_RECORD.search(r'type (7|12), attack [A-Za-z_]+\.[A-Za-z_0-9]+" 45')
+    assert ANY_RECORD.search(r"expect 'street: [A-Za-z0-9_.]+ put out of seat_front_left' 5")
+    assert not ANY_RECORD.search(r"at [0-9]+\.[0-9]+ m") and not ANY_RECORD.search(r"($RECORD)")
 
 
 def check_scenarios(have):
+    self_check()
     _, spaces = collect()
     problems = []
     for name, path in sorted(scenario_names(spaces).items()):
@@ -250,6 +277,10 @@ def check_scenarios(have):
             for m in WILDCARD.finditer(line):
                 if m.group(1) in spaces:
                     problems.append(f"{path.relative_to(ROOT)}:{i + 1}: a {m.group(1)} record by wildcard: one our sources do not name logs as <TDBID:...> without CET: $VEHICLE (tools/scenario.sh) or the record's name")
+            # Any record by wildcard, its namespace too ([A-Za-z_]+\.[A-Za-z_0-9]+):
+            # the same (pair-arms' attack, logged <TDBID:6205A15F:2C>, 2026-12-05).
+            for m in ANY_RECORD.finditer(line):
+                problems.append(f"{path.relative_to(ROOT)}:{i + 1}: a record by wildcard ({m.group(0)}): one our sources do not name logs as <TDBID:...> without CET: $RECORD (tools/scenario.sh)")
     return problems
 
 

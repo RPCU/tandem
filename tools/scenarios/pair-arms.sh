@@ -41,7 +41,7 @@ arm_pair() {
   # Down by the partner: a kill, or a knock-out when its last blow is
   # non-lethal (a gorilla arm's, a bleed tick's: NPCPuppet.OnPotentialDeath).
   expect 'npcs: [0-9]+ (died \(killer: player ([2-9]|[1-9][0-9]+)\)|knocked out \(by player ([2-9]|[1-9][0-9]+)\))' 30
-  note "$name: $(psince | grep -cE 'combat: status effect [A-Za-z_.]+ on proxy [0-9]+ sent to its owner') status effect(s) sent, $(since | grep -cE "a guest's one-punch slow motion kept off our V") one-punch slow motion(s) kept off our V"
+  note "$name: $(psince | grep -cE "combat: status effect $RECORD on proxy [0-9]+ sent to its owner") status effect(s) sent, $(since | grep -cE "a guest's one-punch slow motion kept off our V") one-punch slow motion(s) kept off our V"
 }
 mkdir -p "$out"
 arm_pair mantis Items.MantisBlades Cyb_MantisBlades
@@ -70,7 +70,7 @@ mark
 pmark
 cmd npc threats spawn puppets side Character.maxtac_av_mantis_wa
 expect "npc hostile: combat target player [0-9]+'s puppet" 30
-expect_partner "npcs: hit by npc [0-9]+: [0-9.]+ physical, .*, type (7|12), attack [A-Za-z_]+\.[A-Za-z_0-9]+" 45
+expect_partner "npcs: hit by npc [0-9]+: [0-9.]+ physical, .*, type (7|12), attack $RECORD" 45
 expect_partner "npcs: npc [0-9]+'s melee hit on our V held [0-9.]+ ms" 5
 pshot pair-arms-maxtac-partner
 pgame pilot run tools/pilot/routines/block-hold.pilot >"$out/pilot-partner-block.log" 2>&1 || note "partner pilot (block): $(tail -2 "$out/pilot-partner-block.log" | tr '\n' ' ')"

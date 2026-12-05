@@ -24,7 +24,7 @@ arm_run() {
   expect_peer 'npc [0-9]+ struck by player [0-9]+: [1-9][0-9]* health, [0-9]+ poise, flags 0x[0-9a-f]*[4-7c-f], zone [0-9]+, part -?[0-9]+, type (7|12), attack 0x[0-9a-f]{6,}' 10
   # A charged attack is strong melee (gamedataAttackType 12).
   expect_peer 'npc [0-9]+ struck by player [0-9]+: .*, type 12, attack 0x[0-9a-f]{6,}' 5
-  note "$record: $(since | grep -cE 'combat: status effect [A-Za-z_.]+ on proxy [0-9]+ sent to its owner') status effect(s) of our hits sent to the host"
+  note "$record: $(since | grep -cE "combat: status effect $RECORD on proxy [0-9]+ sent to its owner") status effect(s) of our hits sent to the host"
 }
 arm_run Items.MantisBlades Cyb_MantisBlades
 arm_run Items.StrongArms Cyb_StrongArms

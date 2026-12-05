@@ -11,7 +11,7 @@ peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')"
   --hold Items.Preset_Lexington_Default --hold-left Items.FirstAidWhiffV0 --status BaseStatusEffect.FirstAidWhiffV0@6-12 --holster-at 20
 expect 'joined \(player [0-9]+' 20
 expect 'controller handed to the engine' 20
-expect 'player [0-9]+: holds [A-Za-z_.]+ / Items.FirstAidWhiffV0' 20
+expect "player [0-9]+: holds $RECORD / Items.FirstAidWhiffV0" 20
 # The game's own slots: the pistol in the right hand, the inhaler in the
 # left, no pair of weapons. (Once its look has come, the puppet is made
 # again and its items put in its hands anew: asked 0.2 s after that, its
