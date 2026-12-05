@@ -56,6 +56,14 @@ std::uint64_t NodeId(const proto::Vec3 &position, const proto::Quat &orientation
   return hash;
 }
 
+Kick KickStep(bool told, float moved, std::uint64_t sinceUs) {
+  if (told)
+    return sinceUs >= kPushAnswerUs ? Kick::PutBack : Kick::Wait;
+  if (moved >= kRestMove)
+    return Kick::Tell;
+  return sinceUs >= kPushAnswerUs ? Kick::Drop : Kick::Wait;
+}
+
 bool NodeTouched(bool simulated, bool kinematic, float speed, float fromV, bool woke) {
   const bool moving = std::isfinite(speed) && speed >= kNodeTouchSpeed;
   return simulated && !kinematic && (moving || woke) && fromV <= kShareRange;
@@ -187,6 +195,18 @@ std::vector<proto::PropRest> Record::Around(const proto::Vec3 &at, float radius,
   for (std::size_t i = 0; i < keep; ++i)
     out.push_back(*near[i].second);
   return out;
+}
+
+bool Placed::Due(const Key &key, const proto::Vec3 &rest, const proto::Vec3 &pose) const {
+  if (!(Distance(pose, rest) > kPutOff))
+    return false;
+  // The same rest put already: left alone, wherever its body went since.
+  const auto put = m_put.find(key);
+  return put == m_put.end() || Distance(put->second, rest) > 0.001f;
+}
+
+void Placed::Keep(const proto::Vec3 &at, float radius) {
+  std::erase_if(m_put, [&](const auto &put) { return !(Distance(put.second, at) <= radius); });
 }
 
 void Record::Clear() {

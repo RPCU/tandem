@@ -222,10 +222,16 @@ class Fractures {
 public:
   // Our game saw something break. True: to tell the others (not the echo of
   // a break we replayed, not a piece already told, within our rate).
-  bool Ours(const proto::Fracture &fracture, std::uint64_t nowUs);
+  // `whole`: our world showed that named part whole right before it broke
+  // (a world node's instance: the engine mends one, streamed in whole again
+  // after a break, props-node-break 2026-12-05), so a part known broken broke
+  // anew: told again, unless it is the echo of a replay within
+  // kFractureEchoUs.
+  bool Ours(const proto::Fracture &fracture, std::uint64_t nowUs, bool whole = false);
   // Another game's break. True: ours to replay (not one that broke here
-  // already, by our own doing or an earlier word).
-  bool Theirs(const proto::Fracture &fracture, std::uint64_t nowUs);
+  // already, by our own doing or an earlier word). `whole`: that named part
+  // stands whole in our world now, whatever broke it before: replayed.
+  bool Theirs(const proto::Fracture &fracture, std::uint64_t nowUs, bool whole = false);
   // Another game's break that waited (our V far, its entity not streamed
   // in) replayed only now: what our game sees of it from now is its echo.
   void Replaying(const proto::Fracture &fracture, std::uint64_t nowUs) {
@@ -252,8 +258,12 @@ private:
   void Note(const proto::Fracture &fracture, std::uint64_t nowUs, bool ours);
   // Pieces with no name of their own, lately: where, and whose word.
   std::deque<Spot> m_spots;
-  // The named parts broken this session, and whether ours told it first.
-  std::map<Part, bool> m_parts;
+  // The named parts broken this session: whether ours told it first, when.
+  struct Broke {
+    bool ours{};
+    std::uint64_t atUs{};
+  };
+  std::map<Part, Broke> m_parts;
   comms::Limiter m_rate{kFractureBurst, kFracturesPerSecond};
   std::uint64_t m_told{}, m_replayed{}, m_echoes{}, m_repeats{}, m_held{};
 };

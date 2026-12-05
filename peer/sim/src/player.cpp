@@ -1829,17 +1829,21 @@ void SimV::On(const SessionEvent &event, std::uint64_t nowUs, const Scene &scene
             }
         } else if constexpr (std::is_same_v<E, events::PropPushed>) {
           // Another V pushed a prop our game runs: ours gets the same push,
-          // unless it moves already (that V's puppet pushed it here).
-          if (const auto it = m_props.find({e.push.entity, e.push.part}); it != m_props.end()) {
-            auto &prop = it->second;
-            if (!(prop.ours && Length(prop.velocity) > 0.f)) {
-              prop.velocity = e.push.velocity;
-              prop.ours = true;
-              prop.speaker = 0;
-              prop.stillSinceUs = 0;
-            }
-            Hit("v.prop-push-taken");
+          // unless it moves already (that V's puppet pushed it here). One
+          // we had not met (a prop of the real game's street, soak-guest
+          // 2026-12-05) stood where the pusher's did, as a real game's
+          // body would: it answers the same, a motion and its rest.
+          auto [it, fresh] = m_props.try_emplace({e.push.entity, e.push.part});
+          if (fresh)
+            it->second.position = e.push.position;
+          auto &prop = it->second;
+          if (!prop.broken && !(prop.ours && Length(prop.velocity) > 0.f)) {
+            prop.velocity = e.push.velocity;
+            prop.ours = true;
+            prop.speaker = 0;
+            prop.stillSinceUs = 0;
           }
+          Hit("v.prop-push-taken");
         } else if constexpr (std::is_same_v<E, events::HostNpcVoice>) {
           Hit(e.voice.flags & p::kVoiceTrigger ? "v.heard-voice-trigger" : "v.heard-voice");
         } else if constexpr (std::is_same_v<E, events::HostNpcAnims>) {

@@ -7,6 +7,7 @@
 #include "slowdown.hpp"
 #include "tandem/devices.hpp"
 #include "tandem/endpoint.hpp"
+#include "tandem/props.hpp"
 
 #include <doctest/doctest.h>
 
@@ -469,6 +470,28 @@ TEST_CASE("fractures: a named part breaks once, whoever says it") {
   // A new session starts whole.
   glass.Clear();
   CHECK(glass.Ours(beside, 61'000'000));
+}
+
+TEST_CASE("fractures: a world node's instance mended here breaks anew") {
+  devices::Fractures glass;
+  const proto::Fracture bag{
+      .entity = 0xC9F9, .component = props::NodePart(0), .at = {-916.f, 1875.f, 36.f}};
+  CHECK(glass.Ours(bag, 1'000'000, true));
+  // The engine streamed it in whole again; broken again much later: told.
+  CHECK(glass.Ours(bag, 600'000'000, true));
+  CHECK(glass.Told() == 2);
+  // Not seen whole in between: a repeat, as any part.
+  CHECK_FALSE(glass.Ours(bag, 600'100'000));
+  CHECK(glass.Repeats() == 1);
+
+  // Another game breaks it: replayed, though known, since it stands whole
+  // here; our replay's own break is its echo, even from whole.
+  CHECK_FALSE(glass.Theirs(bag, 700'000'000));
+  CHECK(glass.Theirs(bag, 700'000'000, true));
+  CHECK_FALSE(glass.Ours(bag, 700'200'000, true));
+  CHECK(glass.Echoes() == 1);
+  // Mended again, and our V breaks it: told.
+  CHECK(glass.Ours(bag, 760'000'000, true));
 }
 
 TEST_CASE("fractures: a game is held to its own rate") {

@@ -61,7 +61,10 @@ screen) moves it at once, for feel, and is a push to the owner, whose word
 then holds it (the owner's game may not have seen the cause: soak-guest,
 2026-12-05, put back a prop touched in a fight and told no one); any
 touch the owner does not answer within 2 s is put back where it stood
-(fallback `prop put back`). Two linked games that both run their areas (neither V
+(fallback `prop put back`). A touch is told once the prop moved 1 cm, and
+dropped when it never moved within 2 s (`props::KickStep`: a hit in a
+fight that moved nothing was told at 0 m/s and put back, soak-guest
+2026-12-05). Two linked games that both run their areas (neither V
 deep in the other's region) may both move one prop between them: the
 first word wins at the host, the second game hears it and holds its
 instance to it from then.
@@ -135,7 +138,12 @@ push`, another V's push given, held to another game's word, put at a
   was (props-latecomer 2026-12-05: 2.03 m from the record's rest). The
   body is held kinematic where it goes for 0.1 s
   (`TandemPropSync.Place`), then given back its own kinematic state,
-  collisions and sleep; its "put there" line comes then.
+  collisions and sleep; its "put there" line comes then. A rest is put
+  once (`props::Placed`): again only for another rest of it, or once the
+  check saw its body gone or out of its 120 m; a body that does not stay
+  (a part its whole entity holds, one put in mid-air that falls) is left
+  alone after (props-node-break 2026-12-05: a lamp's part put there once a
+  second for minutes).
 - **Other nodes** (§13.213): a `worldDynamicMeshNode` is one body (its
   proxy at +0x108, part 0); a `worldPhysicalDestructionNode`'s pieces are
   its proxy's actors (+0x1E8, part = the piece, as many as the proxy says),
@@ -151,7 +159,12 @@ push`, another V's push given, held to another game's word, put at a
   which plays its fracture and lets its body go, pushing nothing
   (`NodeBreak`); one not in its world yet waits until it is. Its game
   finds a break as it finds a touch: an instance present at its last read
-  and gone now. Its debris are effects, each game's own.
+  and gone now. Its debris are effects, each game's own. The engine mends
+  an instance (whole again after a break, streamed in again: broken in
+  boss-late-join, whole 18 minutes later in props-node-break, 2026-12-05):
+  a break of one whole right before is told, though the session knew the
+  part broken (`devices::Fractures` `whole`), and another game's break of
+  one whole here is replayed; only a replay's own echo is not.
 - Off (`node props`, `engine-access.md`: code or layout not 2.50's): no
   node body is found or held; each game moves its own.
 
@@ -191,6 +204,7 @@ checked once a second (32 entries at most).
 | a state lost (State channel)                                  | a jump                                      | drawn 200 ms in the past between states, carried on along its speed 250 ms, then held; the rest is reliable                                                                               |
 | a rest lost (bug), a late joiner, a player far when it rested | a bin standing up on one screen             | every rest is kept by the host, sent to late joiners and in the world digest and its resync; each game puts a recorded prop there when it streams in (checked once a second within 120 m) |
 | a repeat (a resync)                                           | —                                           | a rest equal to the record changes nothing; states are newest wins per prop                                                                                                               |
+| a body that will not stay at its rest                         | a part put back every second                | each rest put once (`props::Placed`); again only for another rest, or once its body was gone or out of reach                                                                              |
 | our own touch on a prop another game runs, never answered     | our bin moved, theirs not                   | put back after 2 s (`prop put back`)                                                                                                                                                      |
 | a push late (a stall)                                         | a kick seconds after it                     | dropped after 0.5 s at the host and at the owner (`consistency::DropStale`)                                                                                                               |
 | the record full (1024 props)                                  | a bin moved later stands for a newcomer     | the host keeps no new one (a guest's could not follow); told (`prop not recorded`)                                                                                                        |
@@ -202,7 +216,8 @@ checked once a second (32 entries at most).
   prop), `Record` (the rests, its digest), `Track` (drawing in the past),
   `Budget`, packing; `NodeId` (a world node's name: its setup's pose
   hashed, research §13.212) and `NodeTouched` (a node body physics moves,
-  near our V), `NodePart` (a broken instance told as a break):
+  near our V), `NodePart` (a broken instance told as a break), `Placed`
+  (a rest put once):
   "World nodes" above.
   `core/src/endpoint_props.cpp`: the session.
 - `plugin/src/objects_natives.cpp` (`TandemObjects.Prop*`): ours to the

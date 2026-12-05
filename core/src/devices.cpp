@@ -258,8 +258,9 @@ const Fractures::Spot *Fractures::Near(const proto::Vec3 &at, float within, std:
 
 void Fractures::Note(const proto::Fracture &fracture, std::uint64_t nowUs, bool ours) {
   if (Named(fracture)) {
-    if (m_parts.size() < kMaxFracturedParts)
-      m_parts.emplace(Part{fracture.entity, fracture.component}, ours);
+    const Part part{fracture.entity, fracture.component};
+    if (m_parts.size() < kMaxFracturedParts || m_parts.contains(part))
+      m_parts.insert_or_assign(part, Broke{ours, nowUs});
     return;
   }
   m_spots.push_back({fracture.at, nowUs, ours});
@@ -269,13 +270,18 @@ void Fractures::Note(const proto::Fracture &fracture, std::uint64_t nowUs, bool 
     m_spots.pop_front();
 }
 
-bool Fractures::Ours(const proto::Fracture &fracture, std::uint64_t nowUs) {
+bool Fractures::Ours(const proto::Fracture &fracture, std::uint64_t nowUs, bool whole) {
   if (Named(fracture)) {
-    // A part breaks once: the one our replay just broke, or one told already.
+    // A part breaks once: the one our replay just broke, or one told already
+    // (unless it stood whole again here).
     if (const auto known = m_parts.find({fracture.entity, fracture.component});
         known != m_parts.end()) {
-      ++(known->second ? m_repeats : m_echoes);
-      return false;
+      const auto &broke = known->second;
+      const bool echo = !broke.ours && nowUs >= broke.atUs && nowUs - broke.atUs <= kFractureEchoUs;
+      if (!whole || echo) {
+        ++(broke.ours ? m_repeats : m_echoes);
+        return false;
+      }
     }
   } else if (Near(fracture.at, kFractureEcho, nowUs, kFractureEchoUs, Whose::Theirs)) {
     // A piece without a name of its own is known by its place.
@@ -294,10 +300,11 @@ bool Fractures::Ours(const proto::Fracture &fracture, std::uint64_t nowUs) {
   return true;
 }
 
-bool Fractures::Theirs(const proto::Fracture &fracture, std::uint64_t nowUs) {
-  // Broken here already, by our own game or an earlier word: the same piece.
+bool Fractures::Theirs(const proto::Fracture &fracture, std::uint64_t nowUs, bool whole) {
+  // Broken here already, by our own game or an earlier word: the same piece
+  // (unless it stands whole here again).
   if (Named(fracture)
-          ? m_parts.contains({fracture.entity, fracture.component})
+          ? !whole && m_parts.contains({fracture.entity, fracture.component})
           : Near(fracture.at, kFractureSpot, nowUs, kFractureWindowUs, Whose::Anyone) != nullptr) {
     ++m_repeats;
     return false;
