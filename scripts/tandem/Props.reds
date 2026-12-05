@@ -28,7 +28,8 @@
 // else the one V looks at) | props push [M/S] [HEX[/PART]] (pushes it, as
 // our V's touch would) | props at HEX[/PART] (where a prop is here) | props
 // parts HEX (each part of an entity, how it stands) | props find [M] (the
-// physics props within M m of our V); test query prop HEX[/PART]
+// physics props within M m of our V) | props breakables [M] (what a break
+// could free a body of); test query prop HEX[/PART]
 // (TestQuery.reds).
 
 public class TandemPropMotion {
@@ -724,6 +725,11 @@ public class TandemPropSync extends ScriptableSystem {
       TandemPropSync.LogParts(GameInstance.FindEntityByID(game, TandemObjects.EntityFromHex(TandemPropSync.HexOf(word))), word);
       return;
     }
+    if Equals(verb, "breakables") {
+      let reach = ArraySize(words) > 2 ? StringToFloat(words[2]) : 0.0;
+      TandemPropSync.FindBreakables(game, ours, reach > 0.0 ? reach : TandemPropSync.FindRadius());
+      return;
+    }
     if Equals(verb, "find") {
       let radius = ArraySize(words) > 2 ? StringToFloat(words[2]) : 0.0;
       TandemPropSync.FindAround(game, ours, radius > 0.0 ? radius : TandemPropSync.FindRadius());
@@ -799,7 +805,7 @@ public class TandemPropSync extends ScriptableSystem {
         TandemNative.Log(s"props: pushed \(TandemNative.EntityHex(id)) at \(speed) m/s: another game runs our area");
       }
     } else {
-      TandemNative.Log(s"props: unknown command: \(command) (props, props look [HEX[/PART]], props push [M/S] [HEX[/PART]], props at HEX[/PART], props parts HEX, props find [M])");
+      TandemNative.Log(s"props: unknown command: \(command) (props, props look [HEX[/PART]], props push [M/S] [HEX[/PART]], props at HEX[/PART], props parts HEX, props find [M], props breakables [M])");
     }
   }
 
@@ -937,6 +943,58 @@ public class TandemPropSync extends ScriptableSystem {
     }
     TandemNative.Log(s"props: find within \(radius) m: \(ArraySize(listed)) listed, \(ArraySize(targeted)) targeted; \(ArraySize(seen)) placed, \(tally.Report()); \(found) physics prop(s), nearest \(nearest)");
   }
+
+  // (test) What a break could make a prop of (props breakables [M];
+  // break_prop, tools/scenario.sh): placed game objects within `radius` m
+  // of our V with a destruction component not fractured yet and a body
+  // (a lamp post, a road sign: the break frees a part of it). One without
+  // a body breaks into pieces no script reaches (a DestructibleMasterDevice
+  // near the test field: 0 bodies, props-guest 2026-12-05): passed over,
+  // counted by class. Entity queries, no ray, as `props find`.
+  // script logic: a test command's search, engine queries only.
+  public static func FindBreakables(game: GameInstance, ours: ref<PlayerPuppet>, radius: Float) -> Void {
+    let here = ours.GetWorldPosition();
+    let listed = GameInstance.GetEntityList(game);
+    let targeted = ours.GetEntitiesAroundObject(radius);
+    let all = listed;
+    for entity in targeted {
+      ArrayPush(all, entity);
+    }
+    let seen: array<Uint64>;
+    let bodiless = new TandemPropTally();
+    let found = 0;
+    let broken = 0;
+    for entity in all {
+      let object = entity as GameObject;
+      let id = IsDefined(object) ? object.GetEntityID() : EntityID.FromHash(0ul);
+      let hash = EntityID.ToHash(id);
+      let at = IsDefined(object) ? object.GetWorldPosition() : here;
+      let distance = Vector4.Distance(here, at);
+      if IsDefined(object) && EntityID.IsStatic(id) && distance <= radius && !ArrayContains(seen, hash) {
+        ArrayPush(seen, hash);
+        let parts = object.TandemDestructionParts();
+        let whole = 0;
+        for part in parts {
+          if !part.IsFractured() {
+            whole += 1;
+          }
+        }
+        let bodies = 0;
+        while bodies < 16 && IsDefined(TandemPropSync.Body(object, bodies)) {
+          bodies += 1;
+        }
+        if ArraySize(parts) > 0 && whole == 0 {
+          broken += 1;
+        } else if whole > 0 && bodies == 0 {
+          bodiless.Count(object.GetClassName());
+        } else if whole > 0 {
+          found += 1;
+          TandemNative.Log(s"props: breakable \(TandemNative.EntityHex(id)) (\(NameToString(object.GetClassName()))) at \(at.X) \(at.Y) \(at.Z), \(FloatToStringPrec(distance, 1)) m: \(whole) part(s) whole, \(bodies) body(ies)");
+        }
+      }
+    }
+    TandemNative.Log(s"props: breakables within \(radius) m: \(found) with a body, \(broken) broken already, without a body: \(bodiless.Classes())");
+  }
 }
 
 // (test) Why `props find` passed over each placed entity round V: no body,
@@ -998,7 +1056,7 @@ public class TandemPropTally {
     return true;
   }
 
-  private func Count(name: CName) -> Void {
+  public func Count(name: CName) -> Void {
     let i = 0;
     while i < ArraySize(this.classes) {
       if Equals(this.classes[i], name) {
@@ -1011,13 +1069,19 @@ public class TandemPropTally {
     ArrayPush(this.counts, 1);
   }
 
-  public func Report() -> String {
+  // The classes counted, eight at most ("none": no class).
+  public func Classes() -> String {
     let names = "";
     let i = 0;
     while i < ArraySize(this.classes) && i < 8 {
       names += s"\(i > 0 ? ", " : "")\(NameToString(this.classes[i])) \(this.counts[i])";
       i += 1;
     }
+    return StrLen(names) > 0 ? names : "none";
+  }
+
+  public func Report() -> String {
+    let names = this.Classes();
     return s"\(this.bodies) with a body (\(this.colliders) by a collider only), \(this.still) static, \(this.kinematic) kinematic (\(names)), \(this.away) away from their entity, \(this.others) moving but no prop (a car, a puppet, no game object), \(this.deeper) moving past part 0, \(this.breaking) with a destruction component";
   }
 }

@@ -1,7 +1,7 @@
 # As a host: a part our V's break freed falls, then our V pushes it, and each time it comes to rest in the mock guest's view where it lies here
 # shellcheck shell=bash disable=SC2317,SC2154
 # regression: passed in game 2026-11-29 (sweep)
-# Where: found in game (break_prop: a breakable near V, find_glass, broken
+# Where: found in game (break_prop: a breakable with a body near V, broken
 # the game's own way; a part it frees that physics moves is the prop).
 # Verdict: our game follows the falling part (ours: we run the area); the
 # rest the mock guest heard is where our body lies (within 0.25 m, test

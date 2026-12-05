@@ -168,9 +168,15 @@ player's word.
 - All three need a body physics moves, made as a player makes one, no
   spot found by hand: no placed entity's body is dynamic before something
   hits it (none says `simulated true kinematic false` before). `break_prop` (`tools/scenario.sh`) stands V by breakables
-  (`find_glass`), and breaks them nearest first by their own destruction
+  with a body (`props breakables [M]`: a destruction component whole and a
+  body, a lamp post, a road sign; one with none, as the three
+  `DestructibleMasterDevice` by the test field (`find_glass`'s first
+  pick, props-guest 2026-12-05), breaks into pieces no script reaches),
+  at the spot found last (`breakprop X Y Z`), the fixtures and the 64 pins
+  of every sort (a place with none marked `nobreak`, `PROPS_RADIUS` 30 m,
+  `PROPS_SEARCH` 720 s), and breaks them nearest first by their own destruction
   components (`glass part HEX`: `TriggerDestruction`, what a shot or a car
-  sets off), `PROPS_BREAKS` (8) at most, one with no body skipped; it reads
+  sets off), `PROPS_BREAKS` (8) at most in all; it reads
   each body before and 3 s after (`props parts HEX`), and the prop is the
   first part simulated, not kinematic and 0.2 m or more from where it
   stood: a part physics did not move is none. The props sync follows a
