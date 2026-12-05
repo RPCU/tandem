@@ -2150,7 +2150,7 @@ public class TandemNpcs {
     // where we are): the checks spawn it if it is still ours to show.
     let spawn = TandemNpcRules.SpawnFor(IsDefined(this.FindProxy(event.npc)), IsDefined(this.FindNpc(event.npc)), IsDefined(player), distance);
     if spawn == 0 {
-      this.Relook(this.FindProxy(event.npc), event.appearance);
+      this.Relook(event.npc, event.appearance);
     } else if spawn == 3 {
       // Its owner as the session has it; until it says, the game that
       // announced it (the top bits of its id).
@@ -2173,9 +2173,10 @@ public class TandemNpcs {
   // boss's stage; a look its behaviour set, which a proxy's brain, off,
   // never does): our copy changes to it, unless it wears it already (the
   // same component changed it here). Otherwise a resync: nothing to do.
-  private func Relook(proxy: ref<TandemNpcProxy>, look: CName) -> Void {
+  private func Relook(npc: Uint32, look: CName) -> Void {
+    let proxy = this.FindProxy(npc);
     if !IsDefined(proxy) || !IsNameValid(look) || Equals(proxy.appearance, look) {
-      TandemNative.LogDebug(s"consistency: a spawn of an NPC we show ignored");
+      TandemNative.Log(s"consistency: spawn of npc \(npc) ignored, its proxy exists");
       return;
     }
     let body = this.ProxyBody(proxy.id);
