@@ -182,6 +182,25 @@ bool ControllerDue(float seenAt, float now);
 // Our kill of it is in doubt once its owner says it lives.
 bool Doubts(float predictedAt, float amount);
 
+// ---- An NPC's outcome (npcs.md, "Outcomes") ----
+
+// Where an NPC is, worst last: up, down alive (knocked out, or defeated),
+// dead. Its owner's game decides it, whatever put it there (a weapon, a
+// quickhack, a takedown, a fall); every other game shows it.
+enum class Outcome : std::uint8_t { Up = 0, Down = 1, Dead = 2 };
+// A body's later word from its owner (an NpcGone after a knock-out or a
+// death, `was`: kGoneKnockedOut or kGoneDead): a knocked-out NPC may still
+// die, any body may be disposed of or go. Never back up the scale (a death
+// is not a knock-out again), never twice.
+bool BodyTakes(std::uint8_t was, std::uint8_t reason);
+// What our proxy does to show its owner's outcome, against what its body is
+// here (`ours`). Keep: the same. Down: laid down (unconscious, or limp for a
+// defeat). Kill: killed. Rebody: its body cannot go back up the scale (dead
+// here, a knock-out or alive there; down here, up there): a new body
+// takes its place, down if its owner says so (Npcs.reds Rebody).
+enum class Shown : std::uint8_t { Keep = 0, Down = 1, Kill = 2, Rebody = 3 };
+Shown ShowOutcome(Outcome ours, Outcome owner);
+
 // Seats. Out of a seat, our controller goes back on at reattachAt (once its
 // body is off it); a seat is looked at again from retryAt.
 bool ReattachDue(float reattachAt, float now);
@@ -236,6 +255,14 @@ struct Since {
 // A live proxy whose NPC the session no longer shares goes after kOrphan (a
 // corpse or a knocked-out body stays where it fell).
 inline constexpr float kOrphan = 2.0f;
+// A proxy our own game put down (`here`: npcs::Outcome, an effect or a
+// takedown that ran on it here) while its owner says it stands (ready, not
+// dead, knocked out, limp for a defeat or a kill of ours shown first) gets
+// a new body standing after kDownAlone (Rebody), unless a takedown of ours
+// still holds it.
+inline constexpr float kDownAlone = 5.0f;
+Since DownHere(bool ready, bool dead, bool down, bool limp, float predictedAt, std::int32_t here,
+               bool held, float since, float now);
 Since Orphan(bool dead, bool down, bool shared, float since, float now);
 // A proxy whose body is gone (it existed once) is spawned again after kGone.
 inline constexpr float kGone = 3.0f;

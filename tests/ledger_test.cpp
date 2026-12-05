@@ -61,6 +61,41 @@ TEST_CASE("ledger: the host stamps each death once; a guest keeps what the host 
   CHECK(guest.Digest() == ledger::Deaths{}.Digest());
 }
 
+TEST_CASE("ledger: a knock-out its death follows is a death, stamped anew; never back") {
+  ledger::Deaths host, guest;
+  auto down = Report(0xA);
+  down.flags = proto::kDeathKnockedOut;
+  const auto first = host.Record(down, 2, 10 * kSecond);
+  REQUIRE(first.has_value());
+  CHECK(host.Takes(Report(0xA)));
+  CHECK_FALSE(host.Takes(down));
+  // Killed where it lay: the death replaces it, with a new order and time.
+  const auto dead = host.Record(Report(0xA), 2, 14 * kSecond);
+  REQUIRE(dead.has_value());
+  CHECK(dead->order == 2u);
+  CHECK(dead->flags == 0);
+  CHECK(dead->timeUs == 14 * kSecond);
+  CHECK(host.Size() == 1);
+  CHECK(host.Find(0xA)->flags == 0);
+  // Never back to a knock-out, never twice.
+  CHECK_FALSE(host.Record(down, 2, 15 * kSecond).has_value());
+  CHECK_FALSE(host.Record(Report(0xA), 2, 15 * kSecond).has_value());
+  CHECK(host.Find(0xA)->order == 2u);
+
+  // A guest: the knock-out, then the death, in order or not; the same
+  // ledger as the host's in the end.
+  CHECK(guest.Note(*first));
+  CHECK(guest.Digest() != host.Digest());
+  CHECK(guest.Note(*dead));
+  CHECK_FALSE(guest.Note(*first));
+  CHECK(guest.Digest() == host.Digest());
+  ledger::Deaths late;
+  CHECK(late.Note(*dead));
+  CHECK_FALSE(late.Note(*first)); // older, and a knock-out: no news
+  CHECK(late.Digest() == host.Digest());
+  CHECK(late.InOrder().size() == 1);
+}
+
 TEST_CASE("ledger: bounded; the oldest goes, the same on the host and on every guest") {
   ledger::Deaths host, guest, late;
   std::vector<proto::NpcDeath> said;

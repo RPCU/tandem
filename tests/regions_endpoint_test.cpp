@@ -10,6 +10,7 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <functional>
 #include <sstream>
 
@@ -47,6 +48,8 @@ struct Game {
   // The ledger (regions.md §14): the placed NPCs said, the deaths heard.
   std::map<proto::NpcId, std::uint64_t> placed;
   std::vector<proto::NpcDeath> deaths;
+  // Each NpcGone heard of a proxy, in order (npcs.md, "Outcomes").
+  std::map<proto::NpcId, std::vector<std::uint8_t>> gones;
   std::vector<proto::TrafficLights> lights; // the other games' traffic lights
 
   void Announce(std::uint32_t counter, proto::Vec3 at = {}) {
@@ -66,9 +69,10 @@ struct Game {
       if (const auto *spawn = std::get_if<events::HostNpcSpawn>(&event)) {
         duplicateSpawns += proxies.insert(spawn->spawn.npc).second ? 0 : 1;
         shownAt[spawn->spawn.npc] = spawn->spawn.position;
-      } else if (const auto *gone = std::get_if<events::HostNpcGone>(&event))
+      } else if (const auto *gone = std::get_if<events::HostNpcGone>(&event)) {
+        gones[gone->gone.npc].push_back(gone->gone.reason);
         strayGones += proxies.erase(gone->gone.npc) > 0 ? 0 : 1;
-      else if (const auto *s = std::get_if<events::HostNpcStates>(&event))
+      } else if (const auto *s = std::get_if<events::HostNpcStates>(&event))
         states += static_cast<int>(s->states.npcs.size());
       else if (std::holds_alternative<events::NpcHitBy>(event))
         ++hits;
@@ -252,6 +256,45 @@ TEST_CASE("a guest runs NPCs of its own: the host and the other guest show them 
   REQUIRE(s->Until([&] { return !s->h.proxies.contains(one) && !s->gb.proxies.contains(one); }));
   CHECK(s->host->NpcOwner(one) == proto::kNoPlayer);
   CHECK(s->h.duplicateSpawns + s->ga.duplicateSpawns + s->gb.duplicateSpawns == 0);
+}
+
+TEST_CASE("an NPC's outcome moves on as its owner says, never back: every game shows it") {
+  // Knocked out, killed where it lay, its body gone; another disposed of
+  // dead. The host's and a guest's NPCs, shown by the two other games.
+  auto s = Start(true);
+  s->h.Announce(1);
+  s->ga.Announce(1);
+  s->h.Announce(2);
+  const auto hosts = MakeNpcId(s->host->You(), 1), guests = MakeNpcId(s->a->You(), 1),
+             corpse = MakeNpcId(s->host->You(), 2);
+  REQUIRE(s->Until([&] {
+    return s->ga.proxies.contains(hosts) && s->gb.proxies.contains(hosts) &&
+           s->h.proxies.contains(guests) && s->gb.proxies.contains(guests) &&
+           s->gb.proxies.contains(corpse);
+  }));
+  for (auto [owner, npc] : {std::pair{s->host.get(), hosts}, std::pair{s->a.get(), guests}}) {
+    owner->SendNpcGone({.npc = npc, .reason = proto::kGoneKnockedOut, .killer = owner->You()});
+    owner->SendNpcGone({.npc = npc, .reason = proto::kGoneDead, .killer = owner->You()});
+    // Said again, or back to a knock-out: nothing more.
+    owner->SendNpcGone({.npc = npc, .reason = proto::kGoneDead, .killer = owner->You()});
+    owner->SendNpcGone({.npc = npc, .reason = proto::kGoneKnockedOut, .killer = owner->You()});
+    owner->SendNpcGone({.npc = npc, .reason = proto::kGoneAway});
+  }
+  s->host->SendNpcGone({.npc = corpse, .reason = proto::kGoneDead});
+  s->host->SendNpcGone({.npc = corpse, .reason = proto::kGoneDisposed});
+  const std::vector<std::uint8_t> moved{proto::kGoneKnockedOut, proto::kGoneDead, proto::kGoneAway};
+  const std::vector<std::uint8_t> disposed{proto::kGoneDead, proto::kGoneDisposed};
+  REQUIRE(s->Until([&] {
+    return s->ga.gones[hosts].size() == 3 && s->gb.gones[hosts].size() == 3 &&
+           s->h.gones[guests].size() == 3 && s->gb.gones[guests].size() == 3 &&
+           s->gb.gones[corpse].size() == 2;
+  }));
+  s->For(150ms);
+  CHECK(s->ga.gones[hosts] == moved);
+  CHECK(s->gb.gones[hosts] == moved);
+  CHECK(s->h.gones[guests] == moved);
+  CHECK(s->gb.gones[guests] == moved);
+  CHECK(s->gb.gones[corpse] == disposed);
 }
 
 TEST_CASE("only the owner speaks for an NPC") {
@@ -1255,19 +1298,29 @@ TEST_CASE("a placed NPC a player kills alone is dead for everyone, wherever they
   CHECK(s->ga.placed.empty());
 
   // A guest, alone: knocked out counts (it never gets up), and its later
-  // death is not a second one.
+  // death, where it lay, turns it into a death for everyone (never back).
   const auto clerk = Placed(s->ga, 1, kClerk, {1001.f, 0.f, 0.f});
   s->a->SendNpcGone({.npc = clerk, .reason = proto::kGoneKnockedOut, .killer = s->a->You()});
   REQUIRE(s->Until([&] { return s->b->Deaths().Has(kClerk) && s->ga.deaths.size() == 2; }));
-  s->a->SendNpcGone({.npc = clerk, .reason = proto::kGoneDead, .killer = s->a->You()});
-  s->For(150ms);
   for (auto *game : s->Games()) {
     REQUIRE(game->deaths.size() == 2);
-    CHECK(game->deaths.back().entity == kClerk);
-    CHECK(game->deaths.back().by == s->a->You());
     CHECK(game->deaths.back().order == 2);
     CHECK(game->deaths.back().flags == proto::kDeathKnockedOut);
+  }
+  s->a->SendNpcGone({.npc = clerk, .reason = proto::kGoneDead, .killer = s->a->You()});
+  REQUIRE(s->Until([&] {
+    return std::ranges::all_of(s->Games(), [](auto *game) { return game->deaths.size() == 3; });
+  }));
+  s->a->SendNpcGone({.npc = clerk, .reason = proto::kGoneKnockedOut, .killer = s->a->You()});
+  s->For(150ms);
+  for (auto *game : s->Games()) {
+    REQUIRE(game->deaths.size() == 3);
+    CHECK(game->deaths.back().entity == kClerk);
+    CHECK(game->deaths.back().by == s->a->You());
+    CHECK(game->deaths.back().order == 3);
+    CHECK(game->deaths.back().flags == 0);
     CHECK(game->deaths.back().position == proto::Vec3{1001.f, 0.f, 0.f});
+    CHECK(game->endpoint->Deaths().Find(kClerk)->flags == 0);
   }
   // One that only leaves range is not dead.
   s->host->SendNpcGone({.npc = ganger, .reason = proto::kGoneAway});

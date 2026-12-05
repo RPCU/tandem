@@ -4,6 +4,7 @@
 
 #include "tandem/npcs.hpp"
 
+#include "tandem/protocol.hpp"
 #include "tandem/regions.hpp"
 
 #include <doctest/doctest.h>
@@ -248,6 +249,50 @@ TEST_CASE("npcs: a spawn is shown unless its proxy exists, we run it, or it is b
   CHECK(npcs::Doubts(1.0f, 0.2f));
   CHECK_FALSE(npcs::Doubts(0.0f, 0.2f));
   CHECK_FALSE(npcs::Doubts(1.0f, 0.0f));
+}
+
+TEST_CASE("npcs: a body's outcome moves on as its owner says, never back, never twice") {
+  using proto::kGoneAway, proto::kGoneDead, proto::kGoneDisposed, proto::kGoneKnockedOut;
+  // Knocked out: it may die, be disposed of, or go.
+  CHECK(npcs::BodyTakes(kGoneKnockedOut, kGoneDead));
+  CHECK(npcs::BodyTakes(kGoneKnockedOut, kGoneDisposed));
+  CHECK(npcs::BodyTakes(kGoneKnockedOut, kGoneAway));
+  CHECK_FALSE(npcs::BodyTakes(kGoneKnockedOut, kGoneKnockedOut));
+  // Dead: disposed of, or gone; never knocked out again, never dead twice.
+  CHECK(npcs::BodyTakes(kGoneDead, kGoneDisposed));
+  CHECK(npcs::BodyTakes(kGoneDead, kGoneAway));
+  CHECK_FALSE(npcs::BodyTakes(kGoneDead, kGoneKnockedOut));
+  CHECK_FALSE(npcs::BodyTakes(kGoneDead, kGoneDead));
+}
+
+TEST_CASE("npcs: a proxy shows its owner's outcome; one put down further here gets a new body") {
+  using npcs::Outcome, npcs::Shown;
+  CHECK(npcs::ShowOutcome(Outcome::Up, Outcome::Up) == Shown::Keep);
+  CHECK(npcs::ShowOutcome(Outcome::Dead, Outcome::Dead) == Shown::Keep);
+  CHECK(npcs::ShowOutcome(Outcome::Up, Outcome::Down) == Shown::Down);
+  CHECK(npcs::ShowOutcome(Outcome::Up, Outcome::Dead) == Shown::Kill);
+  CHECK(npcs::ShowOutcome(Outcome::Down, Outcome::Dead) == Shown::Kill);
+  // A kill we showed first, knocked out on its owner's game (a non-lethal
+  // blow it took last); a body down here that its owner says stands.
+  CHECK(npcs::ShowOutcome(Outcome::Dead, Outcome::Down) == Shown::Rebody);
+  CHECK(npcs::ShowOutcome(Outcome::Dead, Outcome::Up) == Shown::Rebody);
+  CHECK(npcs::ShowOutcome(Outcome::Down, Outcome::Up) == Shown::Rebody);
+  // Down here alone (dead, or down): a new body standing after kDownAlone,
+  // not while a takedown of ours holds it.
+  const float at = 10.0f, due = at + npcs::kDownAlone;
+  CHECK(npcs::DownHere(true, false, false, false, 0.0f, 1, false, 0.0f, at).since == at);
+  CHECK_FALSE(npcs::DownHere(true, false, false, false, 0.0f, 1, false, at, due - 0.1f).due);
+  CHECK(npcs::DownHere(true, false, false, false, 0.0f, 2, false, at, due).due);
+  CHECK(npcs::DownHere(true, false, false, false, 0.0f, 1, false, at, due).since == at);
+  CHECK_FALSE(npcs::DownHere(true, false, false, false, 0.0f, 1, true, at, due + 20.0f).due);
+  // Standing here again, or its owner's word is that it is down (dead,
+  // knocked out, limp, a kill of ours shown first), or not ready: no watch.
+  CHECK(npcs::DownHere(true, false, false, false, 0.0f, 0, false, at, due).since == 0.0f);
+  CHECK_FALSE(npcs::DownHere(true, true, false, false, 0.0f, 2, false, at, due).due);
+  CHECK_FALSE(npcs::DownHere(true, false, true, false, 0.0f, 1, false, at, due).due);
+  CHECK_FALSE(npcs::DownHere(true, false, false, true, 0.0f, 1, false, at, due).due);
+  CHECK_FALSE(npcs::DownHere(true, false, false, false, 9.0f, 2, false, at, due).due);
+  CHECK_FALSE(npcs::DownHere(false, false, false, false, 0.0f, 2, false, at, due).due);
 }
 
 TEST_CASE("npcs: a proxy's seat waits for our V on foot, the guard, its body, one a second") {

@@ -4,6 +4,7 @@
 // are in regions.hpp; this is their plumbing through the endpoint.
 
 #include "tandem/endpoint.hpp"
+#include "tandem/npcs.hpp"
 
 #include <algorithm>
 #include <utility>
@@ -308,18 +309,26 @@ void Endpoint::NoteDeath(const proto::NpcGone &gone) {
     return;
   const auto placed = m_npcPlaced.find(gone.npc);
   const auto spawn = m_npcs.find(gone.npc);
-  if (placed == m_npcPlaced.end() || spawn == m_npcs.end() || m_deaths.Has(placed->second.entity))
+  auto down = m_downPlaced.extract(gone.npc);
+  proto::NpcDeath death;
+  if (placed != m_npcPlaced.end() && spawn != m_npcs.end()) {
+    // Where our game last said it stood (SendNpcStates keeps the spawn there).
+    death = {.npc = gone.npc,
+             .entity = placed->second.entity,
+             .record = spawn->second.record,
+             .appearance = spawn->second.appearance,
+             .position = spawn->second.position,
+             .yaw = spawn->second.yaw};
+  } else if (down && gone.reason == proto::kGoneDead) {
+    death = down.mapped(); // knocked out before: killed where it lay
+  } else {
     return;
-  // Where our game last said it stood (SendNpcStates keeps the spawn there).
-  const proto::NpcDeath death{
-      .npc = gone.npc,
-      .entity = placed->second.entity,
-      .record = spawn->second.record,
-      .appearance = spawn->second.appearance,
-      .position = spawn->second.position,
-      .yaw = spawn->second.yaw,
-      .flags = static_cast<std::uint8_t>(
-          gone.reason == proto::kGoneKnockedOut ? proto::kDeathKnockedOut : 0)};
+  }
+  death.flags = gone.reason == proto::kGoneKnockedOut ? proto::kDeathKnockedOut : 0;
+  if (!m_deaths.Takes(death))
+    return;
+  if (gone.reason == proto::kGoneKnockedOut && m_downPlaced.size() < 256)
+    m_downPlaced[gone.npc] = death;
   if (IsHost())
     RecordDeath(death, m_you, m_pending);
   else
@@ -840,8 +849,18 @@ bool Endpoint::OnOwnerMessage(net::PeerId peer, proto::PlayerId player,
                 ShowNpcTo(peer, gone.npc);
               return true;
             }
+            // Its body's later word moves it on, never back, never twice
+            // (npcs.md, "Outcomes").
+            if (const auto body = m_corpses.find(gone.npc);
+                !owns(gone.npc) && body != m_corpses.end() &&
+                !npcs::BodyTakes(body->second, gone.reason))
+              return true;
             NoteVendorGone(gone, &out);
             ForgetNpc(gone.npc);
+            if (gone.reason == proto::kGoneDead || gone.reason == proto::kGoneKnockedOut)
+              m_corpses[gone.npc] = gone.reason;
+            else
+              m_corpses.erase(gone.npc);
             if (gone.reason == proto::kGoneAway) {
               m_corpseOwner.erase(gone.npc);
               m_corpseWitnesses.erase(gone.npc);

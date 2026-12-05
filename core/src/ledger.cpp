@@ -8,7 +8,7 @@
 namespace tandem::ledger {
 std::optional<proto::NpcDeath> Deaths::Record(proto::NpcDeath death, proto::PlayerId by,
                                               std::uint64_t hostUs) {
-  if (death.entity == 0 || m_deaths.contains(death.entity))
+  if (death.entity == 0 || !Takes(death))
     return std::nullopt;
   death.npc = 0;
   death.by = by;
@@ -20,13 +20,21 @@ std::optional<proto::NpcDeath> Deaths::Record(proto::NpcDeath death, proto::Play
 }
 
 bool Deaths::Note(const proto::NpcDeath &death) {
-  if (death.entity == 0 || death.order == 0 || death.order <= m_floor ||
-      m_deaths.contains(death.entity))
+  if (death.entity == 0 || death.order == 0 || death.order <= m_floor || !Takes(death))
     return false;
+  if (const auto kept = m_deaths.find(death.entity);
+      kept != m_deaths.end() && kept->second.order >= death.order)
+    return false; // (a stale word: the kept one is newer)
   m_deaths[death.entity] = death;
   m_next = std::max(m_next, death.order + 1);
   Trim();
   return m_deaths.contains(death.entity);
+}
+
+bool Deaths::Takes(const proto::NpcDeath &death) const {
+  const auto kept = m_deaths.find(death.entity);
+  return kept == m_deaths.end() || ((kept->second.flags & proto::kDeathKnockedOut) != 0 &&
+                                    (death.flags & proto::kDeathKnockedOut) == 0);
 }
 
 const proto::NpcDeath *Deaths::Find(std::uint64_t entity) const {

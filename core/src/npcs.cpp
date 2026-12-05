@@ -2,6 +2,7 @@
 
 #include "tandem/regions.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 namespace tandem::npcs {
@@ -167,6 +168,20 @@ bool ControllerDue(float seenAt, float now) { return seenAt > 0.0f && now - seen
 
 bool Doubts(float predictedAt, float amount) { return predictedAt > 0.0f && amount > 0.0f; }
 
+bool BodyTakes(std::uint8_t was, std::uint8_t reason) {
+  if (reason == proto::kGoneAway || reason == proto::kGoneDisposed)
+    return true;
+  return reason == proto::kGoneDead && was == proto::kGoneKnockedOut;
+}
+
+Shown ShowOutcome(Outcome ours, Outcome owner) {
+  if (ours == owner)
+    return Shown::Keep;
+  if (ours > owner)
+    return Shown::Rebody;
+  return owner == Outcome::Dead ? Shown::Kill : Shown::Down;
+}
+
 bool ReattachDue(float reattachAt, float now) { return reattachAt > 0.0f && now >= reattachAt; }
 
 bool SeatIdle(bool changed, float retryAt, float now) { return !changed || now < retryAt; }
@@ -226,6 +241,16 @@ Since BodyGone(bool kept, float seenAt, bool body, float since, float now) {
   if (since <= 0.0f)
     return {.since = now};
   return {.since = since, .due = now - since >= kGone};
+}
+
+Since DownHere(bool ready, bool dead, bool down, bool limp, float predictedAt, std::int32_t here,
+               bool held, float since, float now) {
+  if (!ready || dead || down || limp || predictedAt > 0.0f ||
+      ShowOutcome(static_cast<Outcome>(std::clamp(here, 0, 2)), Outcome::Up) != Shown::Rebody)
+    return {};
+  if (since <= 0.0f)
+    return {.since = now};
+  return {.since = since, .due = !held && now - since >= kDownAlone};
 }
 
 bool SpawnMissing(bool lost, float first, float now) { return lost || now - first >= kMissing; }
