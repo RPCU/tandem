@@ -1097,8 +1097,10 @@ bool Endpoint::OnOwnerMessage(net::PeerId peer, proto::PlayerId player,
           [&](const proto::NpcHack &hack) {
             auto mine = hack;
             mine.player = player;
-            if (RouteToOwner(mine.npc, mine, player))
+            if (RouteToOwner(mine.npc, mine, player)) {
+              NoteHackAsked(mine);
               out.push_back(events::NpcHackBy{mine});
+            }
             return true;
           },
           [&](const proto::NpcAction &action) {
@@ -1251,8 +1253,10 @@ bool Endpoint::OnRegionMessage(const proto::Message &message, std::vector<Sessio
             return true;
           },
           [&](const proto::NpcHack &hack) {
-            if (OwnsNpc(hack.npc) && hack.player != m_you)
+            if (OwnsNpc(hack.npc) && hack.player != m_you) {
+              NoteHackAsked(hack);
               out.push_back(events::NpcHackBy{hack});
+            }
             return true;
           },
           [&](const proto::NpcAction &action) {

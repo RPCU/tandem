@@ -1055,6 +1055,7 @@ void Endpoint::RemovePlayer(net::PeerId peer, std::vector<SessionEvent> &out) {
   m_placeWaits.erase(player);
   m_players.erase(player);
   m_askedNames.erase(player);
+  m_hacksAsked.erase(player);
   m_appearances.erase(player);
   m_held.erase(player);
   m_seats.erase(player);
@@ -1199,6 +1200,8 @@ void Endpoint::OnHello(net::PeerId peer, const proto::Hello &hello,
     InheritNpcsOf(player, true, out);
     m_places[player] = {};
     ForgetStreams(player);
+    // ...that asked nothing yet (its old game's uploads are not its own)...
+    m_hacksAsked.erase(player);
     // ...nor did it see any body fall.
     for (auto &[npc, witnesses] : m_corpseWitnesses)
       witnesses.erase(player);
@@ -1922,6 +1925,7 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
                 m_places.erase(id);
                 m_areaOwners.erase(id);
                 m_story.Forget(id, m_host);
+                m_hacksAsked.erase(id);
                 m_commsLinks.erase(id);
                 m_waypoints.erase(id);
                 ForgetStreams(id);
@@ -3134,10 +3138,30 @@ void Endpoint::SendNpcHack(const proto::NpcHack &hack) {
   AskOwner(mine.npc, mine);
 }
 
+void Endpoint::NoteHackAsked(const proto::NpcHack &hack) {
+  auto &asked = m_hacksAsked[hack.player];
+  if (asked.size() >= 64) // answered as failed, never started: the oldest NPCs' go
+    asked.erase(asked.begin());
+  ++asked[{hack.npc, hack.action}];
+}
+
 void Endpoint::SendNpcHackState(const proto::NpcHackState &state) {
   Record(state);
   if (!IsJoined() || m_ended || !SpeaksFor(state.npc))
     return;
+  // Another player's upload starts only as the answer to its request, of
+  // its game now in the session (m_hacksAsked).
+  if (state.step == proto::HackStep::Started && state.player != m_you &&
+      state.player != proto::kNoPlayer) {
+    const auto player = m_hacksAsked.find(state.player);
+    if (player == m_hacksAsked.end())
+      return;
+    const auto asked = player->second.find({state.npc, state.action});
+    if (asked == player->second.end())
+      return;
+    if (--asked->second == 0)
+      player->second.erase(asked);
+  }
   SayNpc(state);
 }
 

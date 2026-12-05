@@ -1469,11 +1469,18 @@ void Runtime::PushHackEvent(const HackEvent &event) {
 std::vector<HackEvent> Runtime::TakeHackEvents() {
   std::lock_guard _(m_lock);
   // An NPC's hack on our V that waited behind a loading screen is void (its
-  // netrunner is likely gone); upload states and effects are state: kept.
+  // netrunner is likely gone); so is a guest's upload that waited longer
+  // than it lasts (over on its game: soak-host 2026-12-05, a stall of 144 s);
+  // upload states and effects are state: kept.
   const auto now = net::NowUs();
   std::erase_if(m_hackEvents, [&](const HackEvent &event) {
-    return event.kind == HackEvent::Kind::PlayerHack && now > event.atUs &&
-           now - event.atUs > 3'000'000;
+    if (now <= event.atUs)
+      return false;
+    const auto waited = now - event.atUs;
+    if (event.kind == HackEvent::Kind::Upload)
+      return waited > (event.seconds > 0.f ? static_cast<std::uint64_t>(event.seconds * 1e6f) : 0) +
+                          1'000'000;
+    return event.kind == HackEvent::Kind::PlayerHack && waited > 3'000'000;
   });
   NoteDepth(4, m_hackEvents.size());
   return std::exchange(m_hackEvents, {});
