@@ -1,12 +1,11 @@
-# As a guest: a part a break freed, which the mock host moved before we joined, lies here where the session's record has it
+# As a guest: a world node's body, which the mock host moved before we joined, lies here where the session's record has it
 # shellcheck shell=bash disable=SC2317,SC2154
-# Where: found in game (break_prop, as props-guest).
+# Where: the sectors' data (node_prop, as props-guest).
 # Verdict: our body is put at the record's rest within 0.25 m (test query
 # prop), never shown moving, and is not kinematic.
 # To look at: the prop where the host left it as soon as we arrive.
 ensure join
-# A prop as a player makes one: a breakable broken, a part it frees falls.
-break_prop
+node_prop
 read -r px py pz <<<"$prop_at"
 # Out of any session until the mock host's prop is at rest: our game,
 # joining as the mock started, heard it move and held it (2026-12-05).

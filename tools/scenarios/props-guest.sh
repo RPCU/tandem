@@ -1,14 +1,13 @@
-# As a guest: the mock host moves a part a break freed near V (held to its word, then at its rest), and our V's push on it is the host's to give
+# As a guest: the mock host moves a world node's body near V (held to its word, then at its rest), and our V's push on it is the host's to give
 # shellcheck shell=bash disable=SC2317,SC2154
-# Where: found in game (break_prop, as props-host: our break before any
-# session, as the host's break replayed here would free it).
+# Where: the sectors' data (node_prop, as props-host: a bag by the test
+# field, a world node's body, no entity).
 # Verdict: our body is held while the host moves it, then lies at each rest
 # the host told (within 0.25 m, test query prop), given back to our physics
 # (not kinematic); our push reached the host, which moved it.
 # To look at: no stutter while held, no hop at the rest.
 ensure join
-# A prop as a player makes one: a breakable broken, a part it frees falls.
-break_prop
+node_prop
 read -r px py pz <<<"$prop_at"
 peer host --mode front --body male --prop "$prop/$prop_part:$px,$py,$pz@20"
 expect 'in the session as player' 30
@@ -33,7 +32,7 @@ check_rest 1
 shot props-guest-rest
 # Our V's push: ours moves at once, the host gives its real one the same.
 cmd props push "$prop/$prop_part"
-expect "props: pushed $prop at [0-9.]+ m/s: another game runs our area" 5
+expect "props: pushed node $prop/$prop_part at [0-9.]+ m/s: another game runs our area" 5
 expect "props: our V pushed $prop part $prop_part, [0-9.]+ m/s: asked its owner" 5
 expect_peer "player [0-9]+ pushed prop $prop at \\(" 10
 expect_peer "prop $prop: at rest at \\(.*\\), told" 10
