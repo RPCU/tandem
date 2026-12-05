@@ -176,13 +176,18 @@ indexes and decompressed files cached in `~/.cache/tandem/archive`.
 
 - `rdar.py`: archives (RDAR v12: index, segments, dependencies), FNV-1a 64
   path hashes; Kraken through the game's own `oo2ext_7_win64.dll`, copied
-  once, run by `oodle.c` under Wine (`build-oodle.sh` in devenv; Wine from
-  nixpkgs, `TANDEM_WINE`). Nothing of Oodle is in the repository.
+  once, run by `oodle.c` under Wine (both from nixpkgs, opt-in:
+  `tools/archive/with-oodle.sh` sets `TANDEM_WINE`, `task re:archive`;
+  `tools/re/README.md`; until 2026-12-05 `build-oodle.sh` built it with
+  the devenv's clang-cl).
+  Nothing of Oodle is in the repository.
 - `cr2w.py`: CR2W files (names, imports, exports' properties by the RTTI
   dump's types: `tools/re/rtti_dump.py`).
 - `scan.py`: every file of the game data archives by root class (scenes,
   workspots, phases, by what they are, not by a path list).
 - `names.py`, `crawl.py`: names for path hashes, from the files' imports.
+- `sectors.py`: the streaming sectors' placed nodes (class, position;
+  `task re:sectors`).
 - `poses.py`: the audit, written to `v-poses.tsv` (copied as
   `docs/research/data/v-poses-2.50.tsv`).
 

@@ -11,7 +11,7 @@ have changed: the game's code it runs and the checks it makes. Its inputs:
   parts of tools/scenario.sh it runs (its top level, `run` and what that
   calls, the helpers the scenario calls and theirs: each function a
   pseudo-file `tools/scenario.sh#NAME`), game.sh, instance.sh, the
-  fixtures; the pilot (tools/pilot) when it pilots;
+  fixtures and placed devices; the pilot (tools/pilot) when it pilots;
 - the build's shared game-facing code (BASE below): the plugin's frame, net
   thread, most called natives and engine access, and the engine files those
   include; System.reds, the test reset and queries; tweaks, the SDK
@@ -64,7 +64,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SCENARIOS = ROOT / "tools/scenarios"
 SCENARIO_SH = "tools/scenario.sh"
 
-HARNESS = ["tools/game.sh", "tools/instance.sh", "tools/scenarios/fixtures.txt"]
+HARNESS = ["tools/game.sh", "tools/instance.sh", "tools/scenarios/fixtures.txt", "tools/scenarios/placed.txt"]
 # What every scenario runs through: the plugin's own frame, its net thread
 # and its most called natives; the script system that ticks, dispatches the
 # commands and owns the session; the test state; the build.

@@ -6,7 +6,9 @@
 # To look at (the pair of screenshots): ours through the nest's scope, the
 # partner's copy pointing where ours looks, its shots' tracers from it.
 ensure host
-# NEST_AT, else a nest found within 60 m of the Dogtown spot find-dogtown
+# NEST_AT, else the stand by the one nest the sectors place, q303's atop a
+# tower (tools/scenarios/placed.txt, research §13.210: the game may show it
+# only in its quest), else a nest found within 60 m of the Dogtown spot find-dogtown
 # kept for this game ($cache/spots.txt) or of the activity pins nearest it
 # (find_spot SPOT_FROM; kept in the spots file for the next run), else
 # of the `dogtown` fixture. None of the other fixtures, nor the pins near

@@ -6,6 +6,7 @@
 #   nix-build -A redscript
 #   nix-build -A redscriptCli      (its decompiler: tools/scripts-decompile.sh)
 #   nix-build -A redscriptVm       (the scripts run outside the game: task scripts:test)
+#   nix-build -A oodleLoader -A wine  (opt-in: task re:archive, tools/archive/README.md)
 let
   sources = import ./npins;
 in
@@ -21,6 +22,10 @@ rec {
   relayImageArm64 = pkgs.pkgsCross.aarch64-multiplatform.callPackage ./nix/relay-image.nix {
     relay = relayArm64;
   };
+  # Opt-in reverse engineering (tools/archive/with-oodle.sh, task re:archive):
+  # the loader that runs the game's own Oodle library, and the Wine it runs in.
+  oodleLoader = pkgs.pkgsCross.mingwW64.callPackage ./nix/oodle-loader.nix { };
+  wine = pkgs.wine64Packages.stable;
   redscript = pkgs.callPackage ./nix/redscript.nix { };
   redscriptVm = pkgs.callPackage ./nix/redscript-vm.nix { };
   # Its decompiler, to read the game's own scripts at the game's version

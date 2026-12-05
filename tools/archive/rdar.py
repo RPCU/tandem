@@ -12,8 +12,9 @@ copied but what is read. Indexes and decompressed files are cached under
 
 A compressed segment starts with "KARK" and its raw size; the rest is
 Kraken, decompressed by the game's own Oodle library (oo2ext_7_win64.dll,
-copied once from the game machine) through tools/archive/oodle.c under Wine.
-Nothing of Oodle is in this repository.
+copied once from the game machine) through tools/archive/oodle.c under Wine
+(both from nixpkgs: tools/archive/with-oodle.sh). Nothing of Oodle is in
+this repository.
 """
 
 from __future__ import annotations
@@ -120,23 +121,25 @@ class Oodle:
         self.lock = threading.Lock()
 
     def _start(self):
+        # The game's library: TANDEM_OODLE_DLL (a local copy of an installed
+        # game's bin/x64/oo2ext_7_win64.dll), else copied once from the game.
         dll = CACHE / "oo2ext_7_win64.dll"
-        if not dll.exists():
+        if os.environ.get("TANDEM_OODLE_DLL"):
+            CACHE.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(os.environ["TANDEM_OODLE_DLL"], dll)
+        elif not dll.exists():
             CACHE.mkdir(parents=True, exist_ok=True)
             self.source.copy("bin/x64/oo2ext_7_win64.dll", dll)
-        exe = CACHE / "oodle.exe"
-        if not exe.exists():
-            sys.exit(
-                "tools/archive: build oodle.exe first (tools/archive/build-oodle.sh, in devenv)"
-            )
-        wine = os.environ.get("TANDEM_WINE") or shutil.which("wine")
-        if not wine:
-            sys.exit("tools/archive: no wine (TANDEM_WINE=/nix/store/...-wine-wow64-*/bin/wine)")
+        exe = os.environ.get("TANDEM_OODLE_EXE", "")
+        wine = os.environ.get("TANDEM_WINE", "")
+        if not exe or not wine:
+            sys.exit("tools/archive: Kraken needs Wine: run through tools/archive/with-oodle.sh (task re:archive)")
         env = dict(os.environ)
-        env.setdefault("WINEPREFIX", str(CACHE / "wine"))
+        env.setdefault("WINEPREFIX", str(CACHE / "wine64"))
         env["WINEDEBUG"] = "-all"
+        env["WINEDLLOVERRIDES"] = "mscoree=;mshtml="  # no Mono or Gecko install prompt
         self.proc = subprocess.Popen(
-            [wine, str(exe), str(dll)],
+            [wine, exe, str(dll)],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             env=env,
