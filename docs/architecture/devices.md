@@ -382,19 +382,19 @@ game**. Engine facts: [`../research/engine/devices.md`](../research/engine/devic
   not killed there; its owner's replay kills the NPC).
 - **Who comes to look**: vanilla's NPCs walk to a distraction only if
   the device lists them as willing investigators, a list its quickhack
-  wheel's hover fills (research §13.205); a hack run without that hover
-  brought nobody (b30, b32: 4 NPCs 12 m off stood still on both games,
-  the hacker's own too). So a replay, and our test command's hack, sends
-  the device the wheel's hover first (`Investigators`: the action's area
-  effect lists the NPCs that game runs in range) and runs the action
-  0.3 s later (core `devices::PrimeSeconds`: a distraction, a screen's
-  glitch, a radio's noise; `RunHack`, `RunPrimed`), the hover then ended.
-  The line `devices: E CLASS lists N willing investigator(s), M of our
-game's (its stimulus reaches R m)` says who will come; a proxy listed
-  comes on its owner's game, where that game's copy lists it. Only an NPC
-  within that range is listed: a vending machine's reaches 12 m, and the
-  scenarios' crowds stood 12.04 m off (b30, b32, and on 64e5d19e with the
-  hover: 0 listed on both); they stand 8 m off now.
+  wheel's hover fills (research §13.205): the action's area effect lists
+  each NPC within its stimulus range (12 m for a vending machine). A
+  replay, and our test command's hack, has no hover: it lists the living
+  NPCs that game has within that range of the device itself
+  (`ListInvestigators`, the list cleared first, no highlight) and runs the
+  action (`RunHack`, `RunPrimed`: 0.3 s later, core
+  `devices::PrimeSeconds`: a distraction, a screen's glitch, a radio's
+  noise). The wheel's hover sent as an event listed nobody, 4 NPCs 8 m off
+  on both games (2026-12-05). The line `devices: E CLASS lists N willing
+investigator(s), M of our game's (its stimulus reaches R m, K NPC(s)
+within it)` says who will come; a proxy listed comes on its owner's game,
+  where that game's copy lists it. The scenarios' crowds stand 8 m off
+  (at 12.04 m they were out of range: b30, b32, 64e5d19e).
 - **Lesser paths** (`degradations.md`): `device hack not played` (no
   action of that kind here: the state follows, no look, no stimulus),
   `device hack unattributed` (no puppet of the hacker here: played from
