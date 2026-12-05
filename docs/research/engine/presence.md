@@ -481,3 +481,43 @@ n"entRagdollComponent")`, `final.reds:106800`). [2.5-verified] (RTTI)
   pose the owner's; a body still sliding when read lay 0.46 m off (sent
   again since when it slides on). The entity's teleport is not needed (it
   follows the ragdoll). [2.5-verified] (in game)
+
+### 13.203 When a forced ragdoll gets its physics body (2026-12-05, Ghidra of 2.50, instance c read live with tools/re, b29 to b32 logs; the fix not run yet)
+
+- A ragdoll request (`entRagdollActivationRequestEvent`; `Forced` is 2,
+  `Animated` 1, `Default` 0) sets `entRagdollComponent` +0x1d8 and its type
+  +0x1b0. A job over the ragdoll manager's components (`0x140287850`) sets
+  +0x1db and, for types 1 and 2, calls the creation (`0x14052a15c`); type 0
+  first passes a test (`0x140529bf0`) or is dropped. [2.5-verified] (Ghidra)
+- The creation runs only when the component is on (+0x8b), the manager's
+  pose for it has bones (+0x16c), both cached pose buffers have entries
+  (DynArrays +0xd8 and +0xe8, 0x20 bytes a bone, sizes +0xe4, +0xf4) and no
+  ragdoll is active (+0x1d9). It then makes the physics ragdoll from that
+  pose, stores its id at +0x1f4 and sets +0x1d9; it clears no request when a
+  condition fails: the request waits. [2.5-verified] (Ghidra)
+- The per-frame update (`0x140286edc`) copies the animation's output pose
+  into the component only while +0x1db is set or +0x1d0 > 0; +0x1d0 is a 5 s
+  timer set (`0x140b7cde8`) for a body within 50 m (positions in units of
+  2⁻¹⁷ m) and inside the camera's view cone (cos 0.96 near, 0.99 at 25 m),
+  when the entity's visibility byte allows it (`0x140325ca8`). So a ragdoll
+  needs a pose the animation system made: a body it does not animate (off
+  screen, far) keeps its request pending and +0x1f4 at 0 (read from the
+  code, not watched on one body). [2.5-untested] Live on instance c (2026-12-05): of 62 ragdoll components, one
+  had its pose buffers filled (71 bones), the others none (empty arrays,
+  id 0xFFFFFFFF). [2.5-verified] (tools/re)
+- In the logs (b29 to b32): of 24 bodies made to ragdoll with "none of its 1
+  ragdoll component(s) has a physics body", 5 had one a second later and 19
+  never did in 10 s, at 4 to 94 m from V, two of them in workspots (one
+  played a workspot death, `stlh_death`). [2.5-verified] (logs)
+- The engine's lever for an unseen body: the animation system's forced
+  visibility (`AnimationSystem.SetForcedVisible`, through
+  `AnimationSystemForcedVisibilityManager` and a
+  `ToggleVisibilityInAnimSystemRequest` by entity id and source name, as
+  vanilla's distraction devices and pinged NPCs); and a body leaves its
+  workspot first (`StopNpcInWorkspot`, as vanilla before a grapple).
+  `TandemCorpses.Ragdoll` does both before `CreateForceRagdollEvent`, asked
+  again each second, and lets the visibility go once the body is read, laid
+  or given up. [2.5-untested]
+- The light crowd's bodies never get one even made to ragdoll
+  (`regions.md`, "Corpses"): still the `corpse pose` fallback.
+  [2.5-untested]
