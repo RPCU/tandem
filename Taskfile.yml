@@ -150,7 +150,7 @@ tasks:
       - python3 tools/scripts-logic.py {{.CLI_ARGS}}
 
   names:check:
-    desc: "Record names: our table current (core/src/record_names.inc; -- write), ToStringDEBUG only in TandemNames, no name compared, every scenario record held (also run by scripts:check)"
+    desc: "Record names: our table current (core/src/record_names.inc; -- write), ToStringDEBUG only in TandemNames, no name compared, every scenario record held, the mock's, sim's and scenarios' records 2.50's (tools/records-2.50.txt; -- tweakdb FILE) (also run by scripts:check)"
     cmds:
       - python3 tools/record-names.py {{.CLI_ARGS}}
 

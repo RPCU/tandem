@@ -23,10 +23,13 @@ constexpr std::uint8_t kAttackRanged = 10, kAttackMelee = 7, kAttackExplosion = 
 struct Hack {
   const char *action, *effect;
 };
+// Records of 2.50's TweakDB (tools/records-2.50.txt): its short circuit is
+// Overload, its system collapse starts at level 3; no EMP or short circuit
+// record of their own.
 constexpr Hack kHacks[] = {{"QuickHack.BlindHack", "BaseStatusEffect.Blind"},
-                           {"QuickHack.EMPOverloadHack", "BaseStatusEffect.EMP"},
-                           {"QuickHack.SystemCollapseHack", "BaseStatusEffect.Unconscious"},
-                           {"QuickHack.ShortCircuitHack", "BaseStatusEffect.Stun"}};
+                           {"QuickHack.OverloadLvl1Hack", "BaseStatusEffect.EMP"},
+                           {"QuickHack.SystemCollapseLvl3Hack", "BaseStatusEffect.Unconscious"},
+                           {"QuickHack.OverloadHack", "BaseStatusEffect.Stun"}};
 
 std::uint8_t Bit(p::PlayerId player) {
   return player >= 1 && player <= 8 ? static_cast<std::uint8_t>(1u << (player - 1)) : 0;
@@ -1176,11 +1179,12 @@ void SimV::Vehicles(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
   if (driving && m_seatCombat == p::SeatCombat::None && m_carSpeed > 3.f &&
       (m_persona.hostile || m_task.npc != 0 || !scene.npcs.empty()) && m_random.Chance(0.002)) {
     m_seatCombat = m_random.Chance(0.6) ? p::SeatCombat::Driver : p::SeatCombat::Mounted;
-    out.push_back({p::VehicleCombat{.mode = m_seatCombat,
-                                    .vehicle = p::PlayerCar(m_self.id),
-                                    .weapon = TweakDBID(m_seatCombat == p::SeatCombat::Driver
-                                                            ? m_config.gun
-                                                            : "Items.Vehicle_Power_Weapon")}});
+    out.push_back(
+        {p::VehicleCombat{.mode = m_seatCombat,
+                          .vehicle = p::PlayerCar(m_self.id),
+                          .weapon = TweakDBID(m_seatCombat == p::SeatCombat::Driver
+                                                  ? m_config.gun
+                                                  : "Items.Vehicle_Power_Weapon_Left_A")}});
     Hit("v.driver-combat");
   }
   // A gunner seat in the partner's car: asked as a passenger.
@@ -1211,7 +1215,7 @@ void SimV::Vehicles(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
     if (mounted) {
       out.push_back({p::MountedFire{.seq = ++m_fireSeq,
                                     .vehicle = m_gunner ? m_gunnerOf : p::PlayerCar(m_self.id),
-                                    .weapon = TweakDBID("Items.Vehicle_Power_Weapon"),
+                                    .weapon = TweakDBID("Items.Vehicle_Power_Weapon_Left_A"),
                                     .slot = CName("AttachmentSlots.PanzerCannon"),
                                     .target = m_body.position + Forward(m_body.yaw) * 30.f}});
       Hit("v.mounted-fire");
@@ -1734,9 +1738,10 @@ void SimV::On(const SessionEvent &event, std::uint64_t nowUs, const Scene &scene
           if (e.gunner.gunner == m_self.id && e.gunner.vehicle == m_gunnerOf && !m_gunner) {
             m_gunner = true;
             m_seatCombat = p::SeatCombat::Gunner;
-            out.push_back({p::VehicleCombat{.mode = p::SeatCombat::Gunner,
-                                            .vehicle = m_gunnerOf,
-                                            .weapon = TweakDBID("Items.Vehicle_Power_Weapon")}});
+            out.push_back(
+                {p::VehicleCombat{.mode = p::SeatCombat::Gunner,
+                                  .vehicle = m_gunnerOf,
+                                  .weapon = TweakDBID("Items.Vehicle_Power_Weapon_Left_A")}});
             Hit("v.gunner");
           } else if (e.gunner.gunner != m_self.id) {
             Hit("v.gunner-heard");

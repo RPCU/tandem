@@ -29,10 +29,10 @@ const std::uint64_t kBlind = TweakDBID("BaseStatusEffect.Blind");
 const std::uint64_t kStun = TweakDBID("BaseStatusEffect.Stun");
 const std::uint64_t kEmp = TweakDBID("BaseStatusEffect.EMP");
 const std::uint64_t kUnconscious = TweakDBID("BaseStatusEffect.Unconscious");
-// A boss's effects its scripts read (Oda's: bosses.md, the catalogue).
+// A boss's effects its scripts read (Oda's: bosses.md, the catalogue). 2.50
+// has no Oda.Phase3: his third phase keeps Phase2, with Emergency.
 const std::uint64_t kMasked = TweakDBID("Oda.Masked");
-const std::uint64_t kPhases[] = {TweakDBID("Oda.Phase1"), TweakDBID("Oda.Phase2"),
-                                 TweakDBID("Oda.Phase3")};
+const std::uint64_t kPhases[] = {TweakDBID("Oda.Phase1"), TweakDBID("Oda.Phase2")};
 const std::uint64_t kEmergency = TweakDBID("Oda.Emergency");
 // Its behaviour's AI events for its own components (OdaComponent.OnAIEvent).
 const std::uint64_t kBladesOn = CName("BladesOn"), kBladesOff = CName("BladesOff");
@@ -319,7 +319,7 @@ void HostWorld::Phase(SimNpc &npc, std::uint64_t nowUs, Outbox &out) {
   std::erase_if(npc.bossEffects, [](std::uint64_t effect) {
     return std::ranges::find(kPhases, effect) != std::end(kPhases);
   });
-  npc.bossEffects.push_back(kPhases[phase - 1]);
+  npc.bossEffects.push_back(kPhases[std::min(phase, 2) - 1]);
   if (phase == 3 && std::ranges::find(npc.bossEffects, kEmergency) == npc.bossEffects.end())
     npc.bossEffects.push_back(kEmergency);
   SayBoss(npc, nowUs, out);
