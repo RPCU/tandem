@@ -169,9 +169,15 @@ kinematic false`, and the game finds it itself, no spot found by hand.
   `parity`); entity queries, no ray (a ray cast down crashed the game at
   the command, 5cca1232, reverted). It keeps what the props sync can
   follow: a placed game object (a static id: the touch hook's) whose
-  first physical mesh is simulated and not kinematic, no car, no puppet;
+  first physical mesh is simulated and not kinematic and lies within 20 m
+  of its entity (one farther is in no physics world: a SurveillanceCamera's
+  read 2,500 m off, axes swapped, and the push moved nothing, 0 touches,
+  props-host 2026-12-05), no car, no puppet;
   it logs each (`props: found HEX`, 16 at most) and the counts, the
-  nearest last (`props: find within M m: … nearest HEX`).
+  nearest last (`props: find within M m: … nearest HEX`). First run
+  (2026-12-05, instance c): `GetEntityList` answers (623 to 1,298
+  entities, 40 to 128 targeted, 38 to 75 placed bodies within 40 m at each
+  of five spots); all static or kinematic but 3 at -1390.79 1963.74 -25.02.
   `find_prop` (`tools/scenario.sh`) asks it at `PROPS_AT`, the spot found
   last (`prop X Y Z` in `.cache/spots.txt`, an instance's under `.cache/instances/NAME/`), every fixture,
   then the 16 activity pins nearest the test field (`fixture pins`,
