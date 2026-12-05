@@ -118,7 +118,62 @@ def check_queries(where: str, line: str, queries: set, assigned: set, globals_: 
     return problems
 
 
+def check_peer_flags() -> int:
+    """Every option of tandem-peer's usage has a test value in
+    tests/peer_flags.sh and a parser (a "--flag" outside the usage): CI's
+    core tests ran that test after #416 merged flags without values
+    (2026-12-05); it needs the peer built, this does not."""
+    main_cpp = (ROOT / "peer/src/main.cpp").read_text(errors="replace")
+    start = main_cpp.index("void Usage(")
+    end = main_cpp.index("\n}\n", start)
+    usage = set(re.findall(r'"  (--[a-z0-9][a-z0-9-]*)', main_cpp[start:end]))
+    rest = main_cpp[:start] + main_cpp[end:]
+    for path in (ROOT / "peer").rglob("*.[ch]pp"):
+        if path.name != "main.cpp":
+            rest += path.read_text(errors="replace")
+    parsed = set(re.findall(r'"(--[a-z0-9][a-z0-9-]*)"', rest))
+    values = set(re.findall(r'\["(--[a-z0-9-]+)"\]=', (ROOT / "tests/peer_flags.sh").read_text()))
+    problems = 0
+    if not usage:
+        print("peer/src/main.cpp: no option found in Usage()", file=sys.stderr)
+        return 1
+    for flag in sorted(usage - values):
+        print(f"tests/peer_flags.sh: {flag} (tandem-peer's usage) has no test value: add one", file=sys.stderr)
+        problems += 1
+    for flag in sorted(usage - parsed):
+        print(f"peer/src/main.cpp: {flag} is in the usage, parsed nowhere", file=sys.stderr)
+        problems += 1
+    return problems
+
+
+# `| grep -q` stops reading at its first match: under pipefail the writer's
+# SIGPIPE (141) fails the pipeline, so a match more than a pipe's buffer
+# before the end reads as none (travel, three-players, proof-wreck,
+# 2026-12-01). `has` (tools/scenario.sh) reads to the end. Text inside
+# quotes runs elsewhere (ssh's shell, no pipefail).
+GREP_Q = re.compile(r"(?<!\|)\|(?!\|)\s*grep\s+-[A-Za-z]*q")
+PIPEFAIL_SCRIPTS = ("tools/scenario.sh", "tools/game.sh", "tools/sweep.sh", "tools/instance.sh")
+
+
+def check_grep_q(paths) -> int:
+    problems = 0
+    for path in paths:
+        for number, line in code_lines(path):
+            plain = re.sub(r"'[^']*'|\"(?:\\.|[^\"\\])*\"", '""', line)
+            if GREP_Q.search(plain):
+                print(f"{path.relative_to(ROOT)}:{number}: '| grep -q' under pipefail fails on an early match (SIGPIPE): '| has' (tools/scenario.sh) or grep -c", file=sys.stderr)
+                problems += 1
+    return problems
+
+
+def self_check():
+    """The mistakes these checks were written for are still found."""
+    assert GREP_Q.search("since | grep -qE 'x'") and GREP_Q.search("$log | grep -qF y")
+    assert not GREP_Q.search("since | has -E 'x'")
+
+
 def main() -> int:
+    self_check()
     literals = set()
     for folder, pattern in (("peer", "*.cpp"), ("peer", "*.hpp"), ("tools/pilot", "*.go"), ("tools", "*.sh"), ("tools", "*.py")):
         for path in (ROOT / folder).rglob(pattern):
@@ -182,6 +237,8 @@ def main() -> int:
                 if first not in helpers and first not in own and first not in SHELL and not line.lstrip().startswith(first + "="):
                     print(f"{where}: '{first}' is no helper of tools/scenario.sh", file=sys.stderr)
                     problems += 1
+    problems += check_peer_flags()
+    problems += check_grep_q([ROOT / p for p in PIPEFAIL_SCRIPTS] + sorted((ROOT / "tools/scenarios").glob("*.sh")))
     if problems:
         print(f"scenarios-check: {problems} problem(s)", file=sys.stderr)
         return 1

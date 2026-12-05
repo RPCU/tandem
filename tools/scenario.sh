@@ -412,7 +412,7 @@ relay_here() {
       ;;
     esac
     relay_port=${RELAY##*:}
-    if ss -Huln "sport = :$relay_port" | grep -q .; then
+    if ss -Huln "sport = :$relay_port" | has .; then
       note "relay: $RELAY (RELAY, already running here)"
       return 0
     fi
@@ -1266,7 +1266,7 @@ scene_info() {
   for i in $(seq 1 15); do
     $on story scene play info "$1"
     pause 1 # settle: the loader's answer (the first ask says "loading, ask again"; nothing says when it is in)
-    if $log | grep -qF "scene play: info: $1: "; then
+    if $log | has -F "scene play: info: $1: "; then
       return 0
     fi
   done
