@@ -494,6 +494,49 @@ distantOnly)`) and enable (`0x142BD257C`, hash 2891845843, `(crowd, key)`)
   spawning them for the partner would take the spawn above (`0x1407D939C`)
   and keeping its bodies attached, a lever not found. [2.5-verified]
 
+## 13.221 Why a crowd car's riders exist only near its game's camera and V; the population system's forced places (2026-12-06, game 2.50, exe read, live reads)
+
+- **The full appearance is the camera's alone.** The entity visual
+  controller system (`worldRuntimeSystemEntityVisualController`, its update
+  `0x140284D64` from one camera: `0x1402A6A4C`) gives each entity with a
+  proxy appearance (`entVisualControllerComponent` +0x88 bit 1) its mode:
+  full when the squared distance from the camera times a field-of-view
+  factor is under a global 16.0 (`0x143C02760`, set at run time; per entity
+  `0x14028677C`), proxy beyond (about 17 m). `0x140286390` (hash 283909870)
+  applies it to the component (+0xF1 the mode, +0xF4 a minimum LOD, +0xF5
+  bit 0 forces the full appearance) and queues the
+  `entAppearanceStatusEvent` that the occupant spawner reads (§13.217). The
+  handler's camera gate (`+0x14F`) is skipped while the crowd handler's
+  `+0x38` is set (both live games, V on foot). [2.5-static]
+- **The riders are population entities.** The spawn (`0x1407D939C`) asks
+  the entity stub system (`gameEntityStubSystem`) for each rider; the
+  population system (`gamePopulationSystem`, 0x20D0) attaches or pools each
+  entity at its update (`0x1403C2E0C`, hash 770118628): in range of the
+  sphere its kind picks (`0x1403C3B84`: +0x390, +0x720, +0xE40… around V,
+  rebuilt by the reference update `0x1409B6664`, hash 4031648472; its own
+  range 200 m, `+0x1CCC`, detach past `+0x1CD0` 60² m), **or within one of
+  its forced places** (`0x1403C3BDC`, hash 3607762575: an entity whose
+  `+0x4D & 0xF` is 0 or 1 within a place's x, y and radius). [2.5-static]
+- **The forced places**: `gamePopulationSystem +0x1C80`, 12 bytes each (x,
+  y, radius), six at most, the count at `+0x1CC8`; the reference update
+  clears them, appends the GPS system's route points (`gamegpsIGPSSystem`
+  slot +0x1D8, index 0 radius 20, 1 and 2 radius 25) then the active
+  areas' (a map at `+0x1CE0` the world fills at attach, keys `+0x1D10`),
+  each through `0x1421DA910` (hash 1282348787: false when full).
+  [2.5-static] Live (instance c, 2026-12-06): one place, the GPS's
+  (3379.8, -356.4, radius 20). [2.5-verified]
+- **Live** (instance c, V standing): a crowd car 50 m from V in its full
+  appearance (`+0x14E` set, its visual controller's mode 2) had spawned
+  its rider, whose body was detached (status 2): spawned near the camera
+  and pooled once away from V. The population system's reference was V's
+  place (`+0x152C`). [2.5-verified]
+- **So** a rider near a partner far from its owner's V needs both: the
+  spawner's own spawn, and the partner's place among the forced places.
+  tandem appends each other V's place (radius 25 m) after each reference
+  update and asks the spawn of the cars of ours within 20 m of another V
+  (`engine/riders.cpp`, feature `partner riders`; `traffic.md`,
+  "Occupants"). [2.5-untested]
+
 ## 13.34 Traffic and police: open questions (need the game)
 
 1. Does `ChangeDensityModifier(0.0)` remove the crowd's **parked** cars,
