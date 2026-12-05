@@ -195,6 +195,17 @@ public abstract class TandemRideCommands {
       } else {
         TandemNative.Log("vehicle probe: no probe car");
       }
+    } else if StrBeginsWith(command, "vehicle churn") {
+      // (test) vehicle churn [ROUNDS] | vehicle churn stop (VehicleProbe.reds).
+      if IsDefined(system.m_vehicleChurn) {
+        system.m_vehicleChurn.Stop();
+        system.m_vehicleChurn = null;
+      }
+      if !Equals(command, "vehicle churn stop") {
+        let rounds = StringToInt(StrAfterFirst(command, "vehicle churn "), 10);
+        system.m_vehicleChurn = new TandemVehicleChurn();
+        system.m_vehicleChurn.Start(system.GetGameInstance(), rounds);
+      }
     } else if StrBeginsWith(command, "vehicle probe") {
       if IsDefined(system.m_vehicleProbe) {
         system.m_vehicleProbe.Stop();

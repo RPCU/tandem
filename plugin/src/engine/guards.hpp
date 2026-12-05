@@ -29,6 +29,14 @@ void CheckDismembermentGuard();
 // gamePuppet's class. For the startup line: "hooked (…)" or "off (why)".
 std::string InstallSlideGuard(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle);
 void CheckSlideGuard();
+// At plugin load, on every platform: the guard of a vehicle's teleport while
+// its physics object lacks the part the physics state's setter reads
+// (puppets.md §13.198). A pass-through until CheckVehicleTeleportGuard (the
+// first frame) has found vehicleBaseObject's size. For the startup line:
+// "hooked (…)" or "off (why)".
+std::string InstallVehicleTeleportGuard(const RED4ext::v1::Sdk *sdk,
+                                        RED4ext::v1::PluginHandle handle);
+void CheckVehicleTeleportGuard();
 // The first frame: whether the entity scene's request is 2.50's (engine/
 // vehicles.md §13.157); then DisposeAllowed: false while the scene runs its
 // async detach phase or the entity is not attached with nothing pending

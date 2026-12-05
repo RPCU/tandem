@@ -20,6 +20,13 @@
 // entity that is not a puppet (an NPC proxy mounted in a vehicle copy) makes
 // it read through null. The guard answers "not the local player" for it, as
 // the original does for any other puppet, through the controller's base.
+//
+// A fourth, on every platform (puppets.md §13.198): the teleportation
+// facility's queued teleport of a vehicle wakes it and stills it through the
+// physics state's setter, which reads the vehicle's physics object's +0x68
+// unchecked; a vehicle whose physics object is there without it (a copy just
+// spawned, a body being detached) made it read through null. The guard skips
+// exactly that teleport.
 
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>
@@ -160,6 +167,73 @@ bool SlideDetour(void *controller, void *moves, AnyHandle *entity) {
     return g_slideBase(controller, moves, entity);
   }
   return g_slideOriginal(controller, moves, entity);
+}
+
+// A vehicle's teleport as the teleportation facility applies it (0x141545970
+// on 2.50; the vehicle's teleport handler 0x142B97338 calls it from the
+// facility's job): the physics state's setter (hash 2592348558, 0x1406E4E80,
+// `(vehicle, bit, clear)`) clears 0x10 (asleep), then sets 0x20 (still). A
+// call that changes the state calls the physics object's (+0x2D0) virtual
+// +0x70, then passes its +0x68 unchecked to 0x14053A738, which reads +0x20
+// (the fault at +0x53A742) and the setter then writes its +0x8.
+constexpr std::uint32_t kVehicleTeleport = 2250642713;
+constexpr std::uint32_t kPhysicsStateSetter = 2592348558;
+constexpr const char *kVehicleClass = "vehicleBaseObject";
+constexpr std::uint32_t kVehicleSize = 0xBC0;
+constexpr std::size_t kVehicleState = 0x260;
+constexpr std::size_t kVehiclePhysics = 0x2D0;
+constexpr std::size_t kPhysicsPart = 0x68;
+constexpr std::uint32_t kAsleep = 0x10, kStill = 0x20;
+// The teleport's start on 2.50, its two calls of the setter included
+// (relative: independent of where the game is loaded).
+constexpr std::array<std::uint8_t, 0x31> kTeleportStart{
+    0x48, 0x89, 0x5C, 0x24, 0x10, // mov [rsp+0x10], rbx
+    0x48, 0x89, 0x74, 0x24, 0x18, // mov [rsp+0x18], rsi
+    0x57,                         // push rdi
+    0x48, 0x83, 0xEC, 0x30,       // sub rsp, 0x30
+    0x48, 0x8B, 0xFA,             // mov rdi, rdx
+    0x41, 0xB0, 0x01,             // mov r8b, 1 (clear)
+    0xBA, 0x10, 0x00, 0x00, 0x00, // mov edx, 0x10 (asleep)
+    0x48, 0x8B, 0xD9,             // mov rbx, rcx
+    0xE8, 0xEE, 0xF4, 0x19, 0xFF, // call the setter
+    0x45, 0x33, 0xC0,             // xor r8d, r8d (set)
+    0x48, 0x8B, 0xCB,             // mov rcx, rbx
+    0x41, 0x8D, 0x50, 0x20,       // lea edx, [r8+0x20] (still)
+    0xE8, 0xDF, 0xF4, 0x19, 0xFF, // call the setter
+};
+constexpr std::size_t kTeleportWakeCall = 0x1D;
+constexpr std::size_t kTeleportStillCall = 0x2C;
+// The setter's reads on 2.50: the state, the physics object, its +0x68.
+constexpr std::size_t kSetterStateAt = 0x1D;
+constexpr std::array<std::uint8_t, 7> kSetterState{0x44, 0x8B, 0xB9, 0x60, 0x02, 0x00, 0x00};
+constexpr std::size_t kSetterPhysicsAt = 0x69;
+constexpr std::array<std::uint8_t, 7> kSetterPhysics{0x48, 0x8B, 0x89, 0xD0, 0x02, 0x00, 0x00};
+constexpr std::size_t kSetterPartAt = 0x8B;
+constexpr std::array<std::uint8_t, 4> kSetterPart{0x48, 0x8B, 0x78, 0x68};
+
+using VehicleTeleport = void (*)(void *, void *);
+VehicleTeleport g_teleportOriginal = nullptr;
+void *g_teleportTarget = nullptr;
+// Set by the first frame's check (the class's size): until then the detour
+// only calls the engine.
+std::atomic_bool g_teleportArmed{false};
+std::atomic<std::uint64_t> g_teleportSkipped{0};
+
+// On the teleportation facility's job thread: three reads, one count. No
+// lock, no allocation, no log. Skipped only when the original would read
+// the missing +0x68: a setter call that changes the state.
+void TeleportDetour(void *vehicle, void *request) {
+  if (g_teleportArmed.load(std::memory_order_relaxed) && vehicle) {
+    const auto *bytes = static_cast<const std::uint8_t *>(vehicle);
+    const auto *physics = *reinterpret_cast<const std::uint8_t *const *>(bytes + kVehiclePhysics);
+    const auto state = *reinterpret_cast<const std::uint32_t *>(bytes + kVehicleState);
+    if (physics && !*reinterpret_cast<void *const *>(physics + kPhysicsPart) &&
+        ((state & kAsleep) != 0 || (state & kStill) == 0)) {
+      g_teleportSkipped.fetch_add(1, std::memory_order_relaxed);
+      return;
+    }
+  }
+  g_teleportOriginal(vehicle, request);
 }
 
 // The dispose gate (engine/vehicles.md §13.157): the entity scene's request
@@ -389,6 +463,54 @@ void CheckSlideGuard() {
             "whether it is the local player");
 }
 
+std::string InstallVehicleTeleportGuard(const RED4ext::v1::Sdk *sdk,
+                                        RED4ext::v1::PluginHandle handle) {
+  const auto f = feature::kVehicleTeleportGuard;
+  const auto teleport = FindAddress(f, "the vehicle's teleport", kVehicleTeleport);
+  const auto setter = FindAddress(f, "the vehicle's physics state setter", kPhysicsStateSetter);
+  if (!teleport || !setter)
+    return "off (not found)";
+  constexpr const char *guard = "vehicle teleport guard";
+  bool ok = Matches(guard, "the teleport's start", teleport, kTeleportStart);
+  ok = Matches(guard, "the setter's state", setter + kSetterStateAt, kSetterState) && ok;
+  ok = Matches(guard, "the setter's physics object", setter + kSetterPhysicsAt, kSetterPhysics) &&
+       ok;
+  ok = Matches(guard, "the setter's read of +0x68", setter + kSetterPartAt, kSetterPart) && ok;
+  const auto lands = [&](std::size_t at) {
+    std::int32_t rel = 0;
+    std::memcpy(&rel, reinterpret_cast<const void *>(teleport + at + 1), sizeof rel);
+    return teleport + at + 5 + static_cast<std::uintptr_t>(static_cast<std::intptr_t>(rel));
+  };
+  if (ok && (lands(kTeleportWakeCall) != setter || lands(kTeleportStillCall) != setter)) {
+    log::Error("vehicle teleport guard: the teleport's calls go elsewhere than the setter");
+    ok = false;
+  }
+  if (!ok) {
+    FeatureOff(f, "the vehicle's teleport or its physics state setter differ from 2.50");
+    return "off (code differs from 2.50)";
+  }
+  g_teleportTarget = reinterpret_cast<void *>(teleport);
+  if (!sdk->hooking->Attach(handle, g_teleportTarget, reinterpret_cast<void *>(&TeleportDetour),
+                            reinterpret_cast<void **>(&g_teleportOriginal))) {
+    FeatureOff(f, "could not hook the vehicle's teleport");
+    g_teleportTarget = nullptr;
+    return "off (hook refused)";
+  }
+  return "hooked (armed by the first frame's check)";
+}
+
+void CheckVehicleTeleportGuard() {
+  // Off already, with its reason (the hash, the bytes, the hook).
+  if (!g_teleportTarget)
+    return;
+  if (!ClassSizeIs(feature::kVehicleTeleportGuard, kVehicleClass, kVehicleSize))
+    return; // the detour stays a pass-through
+  g_teleportArmed.store(true, std::memory_order_relaxed);
+  FeatureOn(feature::kVehicleTeleportGuard);
+  log::Info("vehicle teleport guard: on: a vehicle's teleport is skipped while its physics object "
+            "lacks +0x68");
+}
+
 void CheckDisposeGate() {
   const auto f = feature::kDisposeGate;
   const auto request = FindAddress(f, "the entity scene's request", kSceneRequest);
@@ -510,20 +632,34 @@ void ReportCrashGuards() {
         "{} removed by the population system",
         waited, g_stubRemoved.load(std::memory_order_relaxed));
   }
+  static std::uint64_t s_teleportSaid = 0;
   const auto n = g_notifySkipped.load(std::memory_order_relaxed);
   const auto slides = g_slideSkipped.load(std::memory_order_relaxed);
-  if ((n == s_said && slides == s_slideSaid) || s_frames < kReportFrames)
+  const auto teleports = g_teleportSkipped.load(std::memory_order_relaxed);
+  if ((n == s_said && slides == s_slideSaid && teleports == s_teleportSaid) ||
+      s_frames < kReportFrames)
     return;
   s_frames = 0;
   if (n != s_said)
     log::Warn("dismemberment guard: {} detached notifications skipped", n);
   if (slides != s_slideSaid)
     log::Warn("slide guard: {} slides of a non-puppet reference answered by the base", slides);
+  if (teleports != s_teleportSaid)
+    log::Warn("vehicle teleport guard: {} teleports of a vehicle without its physics skipped",
+              teleports);
   s_said = n;
   s_slideSaid = slides;
+  s_teleportSaid = teleports;
 }
 
 void RemoveCrashGuards(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle) {
+  if (g_teleportTarget) {
+    g_teleportArmed.store(false, std::memory_order_relaxed);
+    sdk->hooking->Detach(handle, g_teleportTarget);
+    g_teleportTarget = nullptr;
+    if (const auto n = g_teleportSkipped.load())
+      log::Info("vehicle teleport guard: {} teleports skipped this run", n);
+  }
   if (g_slideTarget) {
     g_puppetClass.store(nullptr, std::memory_order_relaxed);
     sdk->hooking->Detach(handle, g_slideTarget);
