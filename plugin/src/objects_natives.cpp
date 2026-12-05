@@ -116,7 +116,6 @@ struct PropStore {
   std::vector<props::Prop> ours;
   props::Budget budget;
   std::uint64_t states{}, rests{}, pushes{}, told{}, restsTold{}, pushesTold{}, stalePushes{};
-  bool velocity{true}; // the body's own velocity setter is there (RTTI)
 };
 PropStore &Props() {
   static PropStore store;
@@ -447,16 +446,10 @@ struct TandemObjects : Red::IScriptable {
     return out;
   }
 
-  // The body's own velocity, set the engine's way (its RTTI setter, which
+  // The body's own velocity, set the engine's way (its native setter, which
   // the game's scripts do not declare). False: the setter is not there.
   static bool SetBodyVelocity(Red::Handle<Red::IScriptable> body, Red::Vector4 velocity) {
-    if (!body || !Props().velocity)
-      return false;
-    if (!Red::CallVirtual(body.instance, "SetLinearVelocity", velocity)) {
-      Props().velocity = false;
-      return false;
-    }
-    return true;
+    return body && engine::SetBodyVelocity(body.instance, velocity);
   }
 
   // ---- world node props (props.md, "World nodes") ----

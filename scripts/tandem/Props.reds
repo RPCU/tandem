@@ -803,7 +803,7 @@ public class TandemPropSync extends ScriptableSystem {
     TandemObjects.NodeWake(event.entity, event.part, false);
     body.SetIsKinematic(false);
     if !TandemObjects.SetBodyVelocity(body, velocity) {
-      TandemDegraded.State("prop velocity", "a body's velocity setter is not there: pushes are given as an impulse of a nominal mass");
+      TandemDegraded.Fallback("prop velocity", "this body's velocity setter is not there: the push is given as an impulse of a nominal mass");
       body.AddLinearImpulse(velocity * TandemPropSync.Mass(), true);
     }
     this.m_given += 1;

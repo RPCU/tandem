@@ -72,9 +72,9 @@ constexpr Info kCatalogue[] = {
     {"scene voice", Degraded, State, "V's voice in a replayed scene is the game's pick"},
     {"nameplate projection", Degraded, State,
      "nameplates are placed by tandem's own projection, not the engine's"},
-    {"prop velocity", Degraded, State,
-     "a push on a prop another game runs is given as an impulse of a nominal mass"},
     // ---- fallbacks: a lesser path taken for one body, once ----
+    {"prop velocity", Degraded, Fallback,
+     "a push on one prop another game runs was given as an impulse of a nominal mass"},
     {"prompt drawn", Degraded, Fallback, "one body's prompt is drawn, not the game's own"},
     {"vehicle teleported", Degraded, Fallback,
      "one vehicle another game runs is teleported, not moved"},

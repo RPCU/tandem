@@ -38,6 +38,7 @@
 #include <cmath>
 #include <cstring>
 #include <format>
+#include <initializer_list>
 #include <mutex>
 #include <string_view>
 #include <unordered_map>
@@ -411,6 +412,51 @@ bool IsSet(const std::array<std::uint64_t, 4> &bits, std::uint32_t i) {
   return (bits[i >> 6] >> (i & 63)) & 1;
 }
 
+// The body natives no game script declares (research devices.md §13.220).
+constexpr const char *kBodyNatives[] = {"GetLinearVelocity", "SetLinearVelocity", "SetIsSleeping",
+                                        "SetSimulationFilter"};
+
+// A native method of `context`'s class, called with `args` and its result
+// written to `ret`, whatever its RTTI lists. A native the game's scripts do
+// not declare has no parameter and no result there (the scripts' bundle
+// gives them), so Red::CallVirtual refuses it, every time (its count check:
+// `prop velocity` on every push, no node touch ever read, 2026-12-05); its
+// handler reads its parameters off the frame and writes its result all the
+// same. Each argument goes on the frame as the VM's own param opcode, as
+// RedLib's calls do. False: no such native.
+struct NativeArg {
+  RED4ext::rtti::IType *type;
+  void *value;
+};
+bool CallNative(RED4ext::IScriptable *context, RED4ext::CName name, NativeArg ret,
+                std::initializer_list<NativeArg> args) {
+  constexpr char kParamOp = 27, kParamEndOp = 38;
+  constexpr std::size_t kMost = 4;
+  if (!context || args.size() > kMost)
+    return false;
+  auto *func = Red::GetMemberFunction(context->GetType(), name);
+  if (!func || !func->flags.isNative)
+    return false;
+  char code[kMost * (1 + 2 * sizeof(void *)) + 1];
+  char *at = code;
+  for (const auto &arg : args) {
+    if (!arg.type || !arg.value)
+      return false;
+    *at++ = kParamOp;
+    std::memcpy(at, &arg.type, sizeof(void *));
+    at += sizeof(void *);
+    std::memcpy(at, &arg.value, sizeof(void *));
+    at += sizeof(void *);
+  }
+  *at = kParamEndOp;
+  RED4ext::CStackFrame frame(nullptr, code);
+  frame.func = func;
+  return Red::Detail::CallFunctionWithFrame(func, context, &frame, ret.value, ret.type);
+}
+
+template <typename T> NativeArg ArgOf(T &value) { return {Red::ResolveType<T>(), &value}; }
+constexpr NativeArg kNoResult{nullptr, nullptr};
+
 RED4ext::Handle<RED4ext::IScriptable> MakeBody(std::uint32_t proxy, std::uint32_t actor) {
   if (!g_bodyClass)
     return {};
@@ -436,7 +482,7 @@ bool ReadBody(RED4ext::IScriptable *body, std::uint32_t proxy, std::uint32_t act
   std::memcpy(bytes + kBodyProxy, &proxy, sizeof proxy);
   std::memcpy(bytes + kBodyActor, &actor, sizeof actor);
   RED4ext::Vector4 velocity{};
-  if (!Red::CallVirtual(body, "GetLinearVelocity", velocity))
+  if (!CallNative(body, "GetLinearVelocity", ArgOf(velocity), {}))
     return false;
   ++g_read;
   out.speed = std::hypot(velocity.X, velocity.Y, velocity.Z);
@@ -544,6 +590,13 @@ void CheckNodeProps() {
     ok = g_onAttach[k] && classes[k] && ok;
   }
   g_bodyClass = rtti->GetClass(kBodyClass);
+  for (const auto *name : kBodyNatives) {
+    auto *native = g_bodyClass ? Red::GetMemberFunction(g_bodyClass, name) : nullptr;
+    if (!native || !native->flags.isNative) {
+      log::Warn("node props: {}.{} is not a native here", kBodyClass, name);
+      ok = false;
+    }
+  }
   if (!ok || !g_bodyClass) {
     FeatureOff(f, "the world nodes' layout or code differs from 2.50");
     return;
@@ -595,12 +648,18 @@ bool NodeHold(std::uint64_t node, std::uint32_t instance, bool held) {
   if (!held && !OwnFilter(found, filter))
     return false;
   auto body = MakeBody(found.proxy, instance);
-  if (!body || !Red::CallVirtual(body.GetPtr(), "SetSimulationFilter", filter))
+  if (!body || !CallNative(body.GetPtr(), "SetSimulationFilter", kNoResult, {ArgOf(filter)}))
     return false;
   // Given back asleep where it was put: no shove from what it lies on.
-  if (!held)
-    Red::CallVirtual(body.GetPtr(), "SetIsSleeping", true);
+  if (!held) {
+    bool asleep = true;
+    CallNative(body.GetPtr(), "SetIsSleeping", kNoResult, {ArgOf(asleep)});
+  }
   return true;
+}
+
+bool SetBodyVelocity(RED4ext::IScriptable *body, Red::Vector4 velocity) {
+  return CallNative(body, "SetLinearVelocity", kNoResult, {ArgOf(velocity)});
 }
 
 NodeState NodeStateOf(std::uint64_t node, std::uint32_t instance) {
