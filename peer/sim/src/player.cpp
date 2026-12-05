@@ -5,6 +5,7 @@
 #include "tandem/pose.hpp"
 #include "tandem/props.hpp"
 #include "tandem/remote_views.hpp"
+#include "tandem/revive.hpp"
 
 #include <algorithm>
 #include <array>
@@ -215,13 +216,21 @@ void SimV::SetLife(p::Life life, std::uint64_t nowUs, Outbox &out) {
   m_aloneDownUs = 0;
   out.push_back({p::Vitals{.life = life}});
   if (life != p::Life::Up) {
-    // Whatever it was doing stops: it lies there.
+    // Whatever it was doing stops: it lies there (a revive it held is called
+    // off, as the game's hold is when our V goes down).
     Finish(nowUs, out);
-    m_reviving.reset();
+    StopReviving(out);
     m_goal = Goal::GoDown;
     m_task = {.goal = Goal::GoDown, .startUs = nowUs, .untilUs = kNever};
     Hit(life == p::Life::Down ? "v.down" : "v.out");
   }
+}
+
+void SimV::StopReviving(Outbox &out) {
+  if (!m_reviving)
+    return;
+  out.push_back({p::Revive{.target = m_reviving->first, .step = p::ReviveStep::Cancel}});
+  m_reviving.reset();
 }
 
 void SimV::Hurt(float damage, bool cannotKill, std::uint64_t nowUs, const Scene &scene,
@@ -230,6 +239,9 @@ void SimV::Hurt(float damage, bool cannotKill, std::uint64_t nowUs, const Scene 
     return;
   m_health -= damage;
   m_hurtUs = nowUs;
+  // A hit lets go of a revive, as the game's hold does (revive::HoldOf).
+  if (damage >= revive::kHitBy)
+    StopReviving(out);
   if (m_health > 0.f)
     return;
   if (cannotKill) {

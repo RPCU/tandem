@@ -108,6 +108,7 @@ private:
   void Send(std::uint64_t nowUs, Outbox &out);
   void Hurt(float damage, bool cannotKill, std::uint64_t nowUs, const Scene &scene, Outbox &out);
   void SetLife(proto::Life life, std::uint64_t nowUs, Outbox &out);
+  void StopReviving(Outbox &out); // a revive we hold is called off (Cancel)
   void Hold(std::uint64_t right, Outbox &out);
   void Travel(const proto::Vec3 &to, std::uint8_t reason, std::uint64_t nowUs, Outbox &out);
   const SeenNpc *Target(const Scene &scene, bool forTakedown) const;
