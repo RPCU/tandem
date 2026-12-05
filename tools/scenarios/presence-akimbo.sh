@@ -8,7 +8,7 @@ expect 'joined \(player [0-9]+' 20
 expect 'controller handed to the engine' 20
 expect_peer 'holding Items.Preset_Lexington_Default / Items.Preset_Unity_Default \(dual wielding\)' 5
 # Both hands, from the one Held (a late joiner's puppet gets the same).
-expect 'player [0-9]+: holds [A-Za-z_.]+ / Items.Preset_Unity_Default' 20
+expect "player [0-9]+: holds $RECORD / Items.Preset_Unity_Default" 20
 expect 'player [0-9]+: dual wields \(' 5
 expect 'player [0-9]+: dual wielding, a weapon in each hand \(Items.Preset_Lexington_Default / Items.Preset_Unity_Default\)' 15
 # The game's own state, not our word: both slots, both weapons a pair.
