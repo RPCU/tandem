@@ -15,6 +15,7 @@ shot fpp-pose-wheelchair
 cmd poses report
 expect 'poses: player [0-9]+: rig [1-9][0-9]*, workspot 3264821666763472163 \(first person only\)' 5
 # Never tried on the puppet: no workspot, no fallback for it.
+# patterns: the label "activities: puppet N" reaches NpcAnims.reds' line through TandemSpot.Step, deeper than the collector follows
 reject 'activities: puppet [0-9]+ (has no workspot component|could not take workspot)'
 expect 'poses: player [0-9]+: its own body' 25
 reject 'degraded: fallback pose data unread'
