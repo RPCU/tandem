@@ -30,7 +30,7 @@ owner (`WeakSpotHit`), its proxy's health and death the owner's.
 | Adam Smasher, the endings (q113, q116) | `main_boss_adam_smasher`, `q113_boss_smasher`, `q116_boss_smasher` (Human) | `AdamSmasherComponent`; plate, torso, launcher and head weak spots (hit shapes switched per phase) | health 80 % plate off, 50 % phase 2 (arm off, every weak spot broken), 30 % `Invulnerable` emergency, 5 % phase 3; hacks jump phases (`Overload`, `SmasherCustomHack`) | teleports around his target (`SmasherFindTeleportPositionAroundTarget`); the rip finisher (`AdamSmasherRipInteraction`); the tower's cutscenes C | yes, dividers from his record | ✓ hack-driven phases on the proxy; ✓ his teleport in the targeted V's view |
 | The Animals' boss, Grand Imperial Mall (q110) | `q110_animals_boss` (Human) | none of its own; a boss takedown (Sasquatch's) | its health | free fight | yes | ✓ the bar on both |
 | Placide, the Voodoo Boys' line (q110: a fight if V turns on them) | `name:placide` (not read) | not read | its health | scenes around it (S, own) | if rarity Boss | to read: `boss find name:placide` |
-| Woodman, Automatic Love (q105: a fight if V picks one) | `sq026_woodman` (`boss find name:woodman`, 2026-11-29) | not read | its health | the Clouds' back rooms | if rarity Boss | to read: `boss find name:woodman` |
+| Woodman, Automatic Love (q105: a fight if V picks one) | `sq026_woodman` (`boss find name:woodman`, 2026-11-29): rarity Normal (b32, `scaling: … rarity 3`) | none | its health | the Clouds' back rooms | no: an ordinary NPC (`IsBoss` is rarity Boss), not shared as a boss, no scenario | none |
 | An exo boss of a side job (mq062) | `mq062_boss_darius` (Human, a Royce takedown) | not read | its health | | yes | ✓ the bar on both |
 | Cyberpsychos (open world) | `ma_*_cyberpsycho*` and the rest (Human) | none; a Royce takedown for two of them | their health | MaxTac at some (`q305_maxtac`: the bar, MaxTac counts) | yes | ✓ the bar on both |
 | The Chimera (q302) | `kind:chimera` (Chimera) | `ChimeraComponent`; heat sinks and plates (blocked while `ChimeraWeakSpotToggle`) | Immortal; health 70 % phase 2 (repair, healing), 40 % gas cloud, 1 % phase 3 (`InvulnerablePhase3`, weak spots broken); quest and AI tags (`ChimeraArenaMode`, `ChimeraForcePhase2/3`, `ChimeraSuicide`); `chimera_defeated` | Metalstorm (a shot at its combat target); `questUseWeapon_ChimeraMetalstorm_NodeType` (the quest's own target); stomps (camera shake on the V near); C at its phases | yes; hidden while `Chimera.HideBossHealthBar` | ✓ phase effects and blocked weak spots on the proxy; ✓ bar on both, hidden on both |
@@ -234,7 +234,7 @@ on its own game. In this order:
 4. `boss-animals`, `boss-cyberpsycho`, `boss-darius`, `boss-smasher-tower`.
 5. `boss-chimera`, `boss-cerberus`, `boss-pl-miniboss`, `boss-pl-droid`,
    `boss-kurt`.
-6. `boss-woodman`, `boss-placide` (if `boss-catalogue` finds them bosses).
+6. `boss-placide`.
 7. `npcs-weakspot` (by hand: a person's shots at a proxy's weak spot).
 
 ## Known limits
