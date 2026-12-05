@@ -2046,6 +2046,9 @@ private:
   std::map<proto::NpcId, proto::NpcPlaced> m_npcPlaced;
   std::map<proto::NpcId, proto::NpcPlaced> m_npcPlacedEarly;
   ledger::Deaths m_deaths;
+  // Our placed NPCs knocked out (their records go; a later death is the
+  // ledger's still: the same body, killed where it lay).
+  std::map<proto::NpcId, proto::NpcDeath> m_downPlaced;
   // Our game says one of our NPCs is gone: a placed one that died or was
   // knocked out goes into the ledger (host), or to the host (guest). Before
   // the NPC's records go.
@@ -2107,10 +2110,12 @@ private:
   std::uint64_t m_nextDigestUs{};
   std::set<proto::PlayerId> m_digestSoon;
   std::map<proto::PlayerId, std::uint64_t> m_resyncAtUs;
-  // Guest: its checks, the host's NPCs that died (corpses until the host's
-  // goes), and what came before the Welcome (the bulk channel can overtake it).
+  // Guest: its checks, and what came before the Welcome (the bulk channel
+  // can overtake it). Anyone: the bodies of the NPCs it shows that died or
+  // were knocked out, by the NpcGone reason they lie by, until their owner's
+  // goes (its later word moves them on, never back: npcs::BodyTakes).
   consistency::Checker m_checker;
-  std::set<proto::NpcId> m_corpses;
+  std::map<proto::NpcId, std::uint8_t> m_corpses;
   std::vector<proto::Message> m_early;
   // Devices: the record (host: the authority; guest: its copy). Host: the
   // requests granted and not answered by a report yet, and each guest's

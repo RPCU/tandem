@@ -36,13 +36,18 @@ inline constexpr std::size_t kMaxBodies = 8;
 class Deaths {
 public:
   // The host: a death its owner reported (its NPC's), stamped and kept.
-  // None: that entity is in the ledger already, or names none.
+  // None: that entity is in the ledger already (a knock-out its death
+  // follows is stamped anew: Takes), or names none.
   std::optional<proto::NpcDeath> Record(proto::NpcDeath death, proto::PlayerId by,
                                         std::uint64_t hostUs);
   // Anyone: the host's word (stamped). True when it is news.
   bool Note(const proto::NpcDeath &death);
 
   bool Has(std::uint64_t entity) const { return m_deaths.contains(entity); }
+  // Whether `death` is news for its entity: none kept, or a knock-out kept
+  // that this death follows (the NPC killed where it lay; never back from
+  // dead to knocked out: npcs::BodyTakes).
+  bool Takes(const proto::NpcDeath &death) const;
   const proto::NpcDeath *Find(std::uint64_t entity) const;
   // Oldest first, as a late joiner is told.
   std::vector<proto::NpcDeath> InOrder() const;

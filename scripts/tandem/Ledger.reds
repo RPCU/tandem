@@ -226,6 +226,7 @@ public class TandemLedger {
       for death in wanted {
         if death.entity == body.entity {
           still = true;
+          this.Upgrade(body, death.knockedOut);
         }
       }
       if still {
@@ -264,6 +265,21 @@ public class TandemLedger {
     body.id = TandemEntities.Create(spec);
     ArrayPush(this.m_bodies, body);
     TandemNative.Log(s"ledger: a body for placed npc \(EntityID.ToDebugString(death.entity)) (\(death.knockedOut ? "knocked out" : "dead") \(death.age) s ago, player \(death.by)'s) at (\(death.x), \(death.y), \(death.z))");
+  }
+
+  // A body laid down knocked out whose NPC was then killed where it lay
+  // (the ledger's death replaced its knock-out: npcs.md, "Outcomes"): dead
+  // now, or laid down dead if it is not down yet.
+  private func Upgrade(body: ref<TandemLedgerBody>, knockedOut: Bool) -> Void {
+    if !body.knockedOut || knockedOut {
+      return;
+    }
+    body.knockedOut = false;
+    let npc = GameInstance.GetDynamicEntitySystem().GetEntity(body.id) as ScriptedPuppet;
+    if body.laid && IsDefined(npc) && !npc.IsDead() {
+      npc.Kill(null, true, false);
+    }
+    TandemNative.Log(s"ledger: placed npc \(EntityID.ToDebugString(body.entity)) knocked out, then killed: its body is dead");
   }
 
   // Each body, once its entity exists: brain off at once, then laid down

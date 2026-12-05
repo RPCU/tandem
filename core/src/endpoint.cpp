@@ -4,6 +4,7 @@
 #include "tandem/compat.hpp"
 #include "tandem/elsewhere.hpp"
 #include "tandem/names.hpp"
+#include "tandem/npcs.hpp"
 #include "tandem/play.hpp"
 #include "tandem/presence.hpp"
 #include "tandem/progress.hpp"
@@ -2057,13 +2058,22 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
               m_npcLevels.erase(gone.npc);
               m_npcScale.erase(gone.npc);
               m_bossStates.erase(gone.npc);
-              if (gone.reason == 1)
-                m_corpses.insert(gone.npc); // stays until the host's corpse goes
+              // A body (dead, or knocked out) stays until its owner's goes.
+              if (gone.reason == proto::kGoneDead || gone.reason == proto::kGoneKnockedOut)
+                m_corpses[gone.npc] = gone.reason;
               out.push_back(events::HostNpcGone{gone});
-            } else if (gone.reason == 0 && m_corpses.erase(gone.npc) > 0) {
+            } else if (const auto body = m_corpses.find(gone.npc);
+                       body != m_corpses.end() && npcs::BodyTakes(body->second, gone.reason)) {
+              // Its owner's later word on the body: killed where it lay,
+              // disposed of, or gone (npcs.md, "Outcomes").
+              if (gone.reason == proto::kGoneDead)
+                body->second = gone.reason;
+              else
+                m_corpses.erase(body);
               out.push_back(events::HostNpcGone{gone});
             }
-            // Else: never shared with us, or said already.
+            // Else: never shared with us, or said already (never back up:
+            // a death is not a knock-out again).
           },
           [&](const proto::NpcHealth &health) {
             if (const auto it = m_npcHealth.find(health.npc);
@@ -2801,6 +2811,16 @@ void Endpoint::SendNpcGone(const proto::NpcGone &gone) {
   Record(gone);
   if (!IsJoined() || m_ended || !SpeaksFor(gone.npc))
     return;
+  // A body's later word moves it on, never back, never twice (npcs.md,
+  // "Outcomes"): our game's repeat or a knock-out after its death stays here.
+  if (const auto body = m_corpses.find(gone.npc); !m_npcs.contains(gone.npc) &&
+                                                  body != m_corpses.end() &&
+                                                  !npcs::BodyTakes(body->second, gone.reason))
+    return;
+  if (gone.reason == proto::kGoneDead || gone.reason == proto::kGoneKnockedOut)
+    m_corpses[gone.npc] = gone.reason;
+  else
+    m_corpses.erase(gone.npc);
   NoteVendorGone(gone, nullptr);
   NoteDeath(gone);
   ForgetNpc(gone.npc);
@@ -4728,9 +4748,16 @@ void Endpoint::OnGuestCombat(proto::PlayerId player, const proto::Message &messa
       out.push_back(events::Combat{message});
   } else if (const auto *death = std::get_if<proto::NpcDeath>(&message)) {
     // A placed NPC of its own died: the ledger's, and everyone's to know.
-    // Only its owner's word (its NpcGone follows), never one stamped.
-    if (death->npc == 0 || death->order != 0 || !m_npcs.contains(death->npc) ||
-        NpcOwner(death->npc) != player)
+    // Only its owner's word (its NpcGone follows), never one stamped; the
+    // death of one it knocked out (its records gone) only upgrades that
+    // player's knock-out in the ledger.
+    if (death->npc == 0 || death->order != 0)
+      return;
+    const auto *kept = m_deaths.Find(death->entity);
+    const bool upgrade = kept && kept->by == player &&
+                         (kept->flags & proto::kDeathKnockedOut) != 0 &&
+                         (death->flags & proto::kDeathKnockedOut) == 0;
+    if (!upgrade && (!m_npcs.contains(death->npc) || NpcOwner(death->npc) != player))
       return;
     RecordDeath(*death, player, out);
   } else if (const auto *vendor = std::get_if<proto::NpcVendor>(&message)) {
