@@ -140,6 +140,10 @@ public native class TandemObjects extends IScriptable {
   // A world node's instance broke in our game: told as any break. True: the
   // others are told (not the echo of a break we replayed).
   public static native func NodeBroke(node: EntityID, part: Int32, position: Vector4) -> Bool
+  // A world node's body held to another game's word touches nothing
+  // (true), or has its node's own collisions again, asleep (false). False:
+  // no world node's body by that name.
+  public static native func NodeHold(node: EntityID, part: Int32, held: Bool) -> Bool
   // The instance a break's component names (-1: a destruction component's).
   public static native func NodePartOf(component: CName) -> Int32
   // A placed entity's id from its hex (EntityHex's): the tests' commands.

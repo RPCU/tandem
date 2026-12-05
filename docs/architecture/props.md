@@ -103,6 +103,13 @@ runs unchanged on them; only the name, the instances and the touch differ.
   body physics moves at 0.5 m/s or more (`props::NodeTouched`, simulated,
   not kinematic) is touched, and followed as any prop. Another game finds
   its own instance moving the same way: a push to the owner.
+- **Held**: a node body held to another game's word, or put at its
+  rest, touches nothing meanwhile (its simulation filter zero, the
+  engine's `SetSimulationFilter`), then gets its node's own filter
+  (`filterData`) back and sleeps (`NodeHold`): held kinematic with its
+  collisions on, a bag broke the box beside it, then itself once put at
+  its rest, and read 2,090 m off (its body gone: 0 0 0), props-guest
+  2026-12-05.
 - **Other nodes** (§13.213): a `worldDynamicMeshNode` is one body (its
   proxy at +0x108, part 0); a `worldPhysicalDestructionNode`'s pieces are
   its proxy's actors (+0x1E8, part = the piece, as many as the proxy says),

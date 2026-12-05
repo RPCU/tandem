@@ -520,9 +520,11 @@ public class TandemPropSync extends ScriptableSystem {
       let body = this.BodyOf(origin.entity, origin.part);
       if IsDefined(body) {
         let kinematic = body.IsKinematic();
+        TandemObjects.NodeHold(origin.entity, origin.part, true);
         body.SetIsKinematic(true);
         body.SetTransform(origin.from);
         body.SetIsKinematic(kinematic);
+        TandemObjects.NodeHold(origin.entity, origin.part, false);
         n += 1;
       }
     }
@@ -610,6 +612,9 @@ public class TandemPropSync extends ScriptableSystem {
     held.owner = event.player;
     held.body = body;
     held.wasKinematic = body.IsKinematic();
+    // A world node's body touches nothing while held (it would shove and
+    // break its neighbours, and itself: props-guest 2026-12-05).
+    TandemObjects.NodeHold(event.entity, event.part, true);
     body.SetIsKinematic(true);
     ArrayPush(this.m_held, held);
     this.m_heldCount += 1;
@@ -651,6 +656,7 @@ public class TandemPropSync extends ScriptableSystem {
       } else {
         // Its game went quiet with no rest (it left): ours again.
         held.body.SetIsKinematic(held.wasKinematic);
+        TandemObjects.NodeHold(held.entity, held.part, false);
         this.LogSome(s"props: \(TandemNative.EntityHex(held.entity)) part \(held.part): player \(held.owner) said nothing more: back to our physics");
       }
     }
@@ -677,9 +683,11 @@ public class TandemPropSync extends ScriptableSystem {
       // Not in our world: put there when it is (Check).
       return;
     }
+    TandemObjects.NodeHold(event.entity, event.part, true);
     body.SetIsKinematic(true);
     body.SetTransform(rest);
     body.SetIsKinematic(wasKinematic);
+    TandemObjects.NodeHold(event.entity, event.part, false);
     this.m_placed += 1;
     this.LogSome(s"props: player \(event.player)'s \(TandemNative.EntityHex(event.entity)) part \(event.part) at rest at (\(event.x) \(event.y) \(event.z)): put there");
   }
@@ -725,9 +733,11 @@ public class TandemPropSync extends ScriptableSystem {
         this.LogSome(s"props: \(kick.ours ? "our V pushed" : "a touch on") \(TandemNative.EntityHex(kick.entity)) part \(kick.part), \(Vector4.Length(velocity)) m/s: asked its owner");
       }
       if now - kick.at >= TandemPropSync.AnswerTime() {
+        TandemObjects.NodeHold(kick.entity, kick.part, true);
         kick.body.SetIsKinematic(true);
         kick.body.SetTransform(kick.from);
         kick.body.SetIsKinematic(false);
+        TandemObjects.NodeHold(kick.entity, kick.part, false);
         this.m_putBack += 1;
         TandemDegraded.Fallback("prop put back", s"prop \(TandemNative.EntityHex(kick.entity)) part \(kick.part): the game that runs our area said nothing of it in 2 s: put back where it stood");
       } else {
@@ -756,6 +766,7 @@ public class TandemPropSync extends ScriptableSystem {
   private func ReleaseAll() -> Void {
     for held in this.m_held {
       held.body.SetIsKinematic(held.wasKinematic);
+      TandemObjects.NodeHold(held.entity, held.part, false);
     }
     ArrayClear(this.m_held);
     ArrayClear(this.m_moving);
