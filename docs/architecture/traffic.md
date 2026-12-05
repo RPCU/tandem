@@ -273,7 +273,14 @@ Appended to the protocol (`protocol.hpp`); no existing message changed.
   "its proxy is held"). Seated, a proxy sits the game's way (the seat's
   animset override its AI would set, the stance `Vehicle`), never its
   owner's stance or workspot (engine facts §13.154: drivers stood upright
-  through their seat, or were put out of it).
+  through their seat, or were put out of it). A seat is a mount request
+  nothing answers: a seated proxy is looked at every 0.5 s, and one out of
+  its seat of the body its car has here for a second (the mount undone or
+  never taken, the copy's body replaced) is seated again through the same
+  gates, five times in a row at most (`npcs::SeatLost`, `Npcs.reds`
+  `CheckSeated`: "was out of its seat … seated again"). Two riders seated in
+  a street car's copy were out of its seats 4 s on with nothing said, the
+  copy empty while its owner's car had both (proof-seated, 2026-12-05).
 - **Headlights** are the owner's (flag 32 of the state: a light mode, and
   the car on; a parked crowd car has the mode and is off): a copy gets the
   mode and is turned on, and is checked against its owner's every 2 s (the

@@ -203,6 +203,11 @@ struct TandemNpcRules : Red::IScriptable {
   static bool PutBack(bool seen, float off, float strayAt, float now) {
     return npcs::PutBack(seen, off, strayAt, now);
   }
+  static float SeatCheck() { return npcs::kSeatCheck; }
+  static TandemNpcSince SeatLost(bool alive, bool inSeat, std::int32_t tries, float since,
+                                 float now) {
+    return Of(npcs::SeatLost(alive, inSeat, tries, since, now));
+  }
 
   RTTI_IMPL_TYPEINFO(TandemNpcRules);
   RTTI_IMPL_ALLOCATOR();
@@ -278,4 +283,6 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcRules, "TandemNpcRules", {
   RTTI_METHOD(Movable);
   RTTI_METHOD(Stray);
   RTTI_METHOD(PutBack);
+  RTTI_METHOD(SeatCheck);
+  RTTI_METHOD(SeatLost);
 });

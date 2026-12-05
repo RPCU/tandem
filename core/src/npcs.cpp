@@ -270,4 +270,12 @@ Since Stray(float off, bool ownerInWorkspot, float strayAt, float now) {
 bool PutBack(bool seen, float off, float strayAt, float now) {
   return !seen || now - strayAt > (off > kStrayFar ? kStraySeenFar : kStraySeenNear);
 }
+
+Since SeatLost(bool alive, bool inSeat, std::int32_t tries, float since, float now) {
+  if (!alive || inSeat || tries >= kSeatTries)
+    return {};
+  if (since <= 0.0f)
+    return {.since = now};
+  return {.since = since, .due = now - since >= kSeatLost};
+}
 } // namespace tandem::npcs
