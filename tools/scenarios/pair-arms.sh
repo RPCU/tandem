@@ -1,5 +1,5 @@
 # Two games, arm cyberware: the partner's mantis blades, gorilla arms and monowire on its puppet (held, holstered and drawn, a screenshot pair each), its real swings and charged attacks on our NPCs landing with that arm, a takedown with the arms out; then a MaxTac mantis-blade trooper of ours against the partner: its hits reach the partner's V timed to the proxy's swing, blocked with the partner's own blades
-# shellcheck shell=bash disable=SC2317,SC2154
+# shellcheck shell=bash disable=SC2317,SC2154,SC2153 # (SC2153: $RECORD is tools/scenario.sh's)
 # needs two games
 # combat-coverage.md, "Arm cyberware" (its U cells). To look at, in
 # $out: pair-arms-ARM-holstered and -drawn (our view of the partner's
@@ -27,12 +27,17 @@ arm_pair() {
   pmark
   pcmd test arms "$record"
   expect_partner "test arms: $record \($type\) installed and drawn" 14
-  # (a) Its swings on our ganger: each a strike from its puppet, with the arm.
+  # (a) Its swings on our ganger: each a strike from its puppet, with the
+  # arm. Its attack is a record, by name or id ($RECORD): the pilot's
+  # charged swing is MantisBladesAttacks.MantisBladesStrongAttack1 (logged
+  # <TDBID:E760339E:2D> until our table had it, 2026-12-05), the gorilla
+  # arms' light swing an Attacks record not yet named (0x1932cc33fc,
+  # combat.md §13.201).
   cmd npc spawn 1
   pause 3 # settle: the ganger spawned here and its proxy on the partner's game before it swings; no line shows the proxy
   pgame pilot run tools/pilot/routines/arms.pilot >"$out/pilot-partner-$name.log" 2>&1 || note "partner pilot ($name): $(tail -2 "$out/pilot-partner-$name.log" | tr '\n' ' ')"
-  expect "outcomes: npc [0-9]+ took player [0-9]+'s strike \([A-Za-z_]+\.[A-Za-z_0-9]+\): [0-9.]+ health, with $record \($type\)" 10
-  expect_partner 'outcomes: strike on proxy [0-9]+: [0-9.]+ health, [0-9.]+ poise, flags [0-9]+, zone [0-9]+, part -?[0-9]+, attack [A-Za-z_]+\.[A-Za-z_0-9]+' 5
+  expect "outcomes: npc [0-9]+ took player [0-9]+'s strike \($RECORD\): [0-9.]+ health, with $record \($type\)" 10
+  expect_partner "outcomes: strike on proxy [0-9]+: [0-9.]+ health, [0-9.]+ poise, flags [0-9]+, zone [0-9]+, part -?[0-9]+, attack $RECORD" 5
   # Down by the partner: a kill, or a knock-out when its last blow is
   # non-lethal (a gorilla arm's, a bleed tick's: NPCPuppet.OnPotentialDeath).
   expect 'npcs: [0-9]+ (died \(killer: player ([2-9]|[1-9][0-9]+)\)|knocked out \(by player ([2-9]|[1-9][0-9]+)\))' 30
