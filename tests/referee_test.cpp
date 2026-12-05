@@ -1865,6 +1865,15 @@ TEST_CASE("referee: a prop's motion and push are another game's word, in its own
   CHECK(Rules(guest) == std::vector<std::string>{"authority.own-state-back"});
   guest.Received(1, proto::PropStates{.owner = 3, .props = {{.entity = 0}}}, kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"value.range"});
+  // A world node's body (its node's name, its instance up to 255): the same
+  // words, the same rules.
+  const proto::PropEntry bag{
+      .entity = 0x42f1bed22723ba1cULL, .part = 255, .position = {1.f, 2.f, 3.f}};
+  guest.Received(1, proto::PropStates{.owner = 3, .props = {bag}}, kSecond);
+  guest.Received(1, proto::PropPush{.player = 3, .entity = bag.entity, .part = 255}, kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Received(1, proto::PropPush{.player = 2, .entity = bag.entity, .part = 255}, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"authority.own-state-back"});
 
   // A guest speaks in its own name, no faster than its game's rounds.
   auto host = Host();

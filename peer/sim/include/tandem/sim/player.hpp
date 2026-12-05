@@ -15,6 +15,7 @@
 // Its world is the test field's: placed physics props and turrets at the
 // same places in every game (FieldProps, FieldTurrets), its own summoned car.
 
+#include "tandem/props.hpp"
 #include "tandem/sim/coverage.hpp"
 #include "tandem/sim/motion.hpp"
 #include "tandem/sim/persona.hpp"
@@ -30,11 +31,14 @@
 
 namespace tandem::sim {
 // The test field's placed objects (sector data: the same in every game),
-// around SimV::Config::start: physics props by their entity's static id, a
-// camera, turrets by their place (devices::PlaceKey).
+// around SimV::Config::start: physics props by their entity's static id or,
+// a world node's bodies (the street's clutter), by their node's name
+// (props::NodeId) and instance, a camera, turrets by their place
+// (devices::PlaceKey).
 struct FieldObject {
   std::uint64_t entity{};
   proto::Vec3 position;
+  std::uint8_t part{};
 };
 std::vector<FieldObject> FieldProps(const proto::Vec3 &start);
 std::vector<proto::Vec3> FieldTurrets(const proto::Vec3 &start);
@@ -87,6 +91,7 @@ private:
     proto::PlayerId who{};
     proto::Vec3 where;
     std::uint64_t entity{}; // a prop's, a turret's key
+    std::uint8_t part{};    // a prop's body
     bool melee{}, asked{}, accepted{};
   };
   // A placed prop as our game has it (props.md).
@@ -117,9 +122,9 @@ private:
   void CarGone(Outbox &out);
   void GetIn(Outbox &out);
   void Props(std::uint64_t nowUs, float dt, Outbox &out);
-  void Push(std::uint64_t entity, const Scene &scene, Outbox &out);
+  void Push(const props::Key &key, const Scene &scene, Outbox &out);
   void Hands(std::uint64_t nowUs, const Scene &scene, Outbox &out);
-  std::optional<std::uint64_t> NearProp() const;
+  std::optional<props::Key> NearProp() const;
   std::optional<proto::Vec3> NearTurret(const Scene &scene) const;
   std::uint64_t Seconds(float low, float high);
   void Hit(std::string_view feature) {
@@ -164,7 +169,7 @@ private:
   bool m_summoning{}, m_remote{};
   proto::Vec3 m_viewSaidAt;
   // The field's props, a turret in our hands (its key; refused by the host).
-  std::map<std::uint64_t, Prop> m_props;
+  std::map<props::Key, Prop> m_props;
   std::uint64_t m_nextPropsUs{};
   std::uint64_t m_turret{}, m_nextHandsUs{};
   bool m_turretRefused{};

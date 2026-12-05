@@ -3594,7 +3594,9 @@ struct OpenWorldDone {
 // other game holds its own instance of the same placed prop to that word.
 // A prop is named by its entity's static id (sector data: the same in every
 // game) and `part`, the index of the moved body among the entity's physical
-// components. While one game speaks for a moving prop, the host passes on
+// components; a world node's body (the street's clutter, no entity) by its
+// node's name (props::NodeId, from the same sector data) and its instance's
+// index, in the same two fields. While one game speaks for a moving prop, the host passes on
 // no other game's word about it (props::Speakers, first word wins, until
 // kPropHoldUs after its last).
 

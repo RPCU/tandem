@@ -120,7 +120,10 @@ checked once a second (32 entries at most).
 
 - `core/include/tandem/props.hpp`: `Speakers` (who speaks for a moving
   prop), `Record` (the rests, its digest), `Track` (drawing in the past),
-  `Budget`, packing. `core/src/endpoint_props.cpp`: the session.
+  `Budget`, packing; `NodeId` (a world node's name: its setup's pose
+  hashed, research §13.212) and `NodeTouched` (a node body physics moves,
+  near our V), for the world node props to come.
+  `core/src/endpoint_props.cpp`: the session.
 - `plugin/src/objects_natives.cpp` (`TandemObjects.Prop*`): ours to the
   net thread by rounds, theirs into tracks and the record on the game
   thread, a body's velocity set by its RTTI setter
@@ -139,7 +142,8 @@ checked once a second (32 entries at most).
   stands, the entity's place). A prop past part 0 is named `HEX/PART`.
 - Mock player: `--prop E:X,Y,Z[@S]` (its game moves the prop: 2 m east in
   1.5 s, then at rest; `E/P`: its part P), `--push-prop E:X,Y,Z[@S]`; a push it hears moves
-  the prop along it, the same part; the props it hears are logged.
+  the prop along it, the same part, half a metre per m/s of the push (2 m
+  at most); the props it hears are logged.
 
 ## Scenarios to run in game
 
