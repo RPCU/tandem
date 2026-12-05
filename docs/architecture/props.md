@@ -163,27 +163,36 @@ player's word.
 - All three need a physics prop: `props look` must say `simulated true
 kinematic false`, and the game finds it itself, no spot found by hand.
   `props find [M]` (`TandemPropSync.FindAround`) walks the entities within
-  M m of our V (40 by default): the game's own entity list
+  M m of our V (50 by default): the game's own entity list
   (`GameInstance.GetEntityList`, which `PlayerDevelopmentData.ScaleNPCsToPlayerLevel`
   walks) and the targeting system's (`GetEntitiesAroundObject`, as
   `parity`); entity queries, no ray (a ray cast down crashed the game at
   the command, 5cca1232, reverted). It keeps what the props sync can
   follow: a placed game object (a static id: the touch hook's) whose
-  first physical mesh is simulated and not kinematic and lies within 20 m
+  part 0 (its first physical mesh; an entity with none, its first
+  `ColliderComponent`, the other script way to a body: `Body`, whose parts
+  past the meshes are the colliders) is simulated and not kinematic and lies within 20 m
   of its entity (one farther is in no physics world: a SurveillanceCamera's
   read 2,500 m off, axes swapped, and the push moved nothing, 0 touches,
   props-host 2026-12-05), no car, no puppet;
-  it logs each (`props: found HEX`, 16 at most) and the counts, the
+  it logs each (`props: found HEX`, 16 at most), why the others were
+  passed over (`TandemPropTally`: static, kinematic by class, away, no
+  prop, a body moving past part 0, a destruction component) and the
   nearest last (`props: find within M m: … nearest HEX`). First run
   (2026-12-05, instance c): `GetEntityList` answers (623 to 1,298
   entities, 40 to 128 targeted, 38 to 75 placed bodies within 40 m at each
-  of five spots); all static or kinematic but 3 at -1390.79 1963.74 -25.02.
+  of five spots); all static or kinematic but 3 at -1390.79 1963.74 -25.02,
+  and those 3 away from their entity. A second run (props-latecomer,
+  2026-12-05) found none at 18 spots (fixtures and the 16 gang pins): 4 to
+  104 placed bodies each, every one static or kinematic.
   `find_prop` (`tools/scenario.sh`) asks it at `PROPS_AT`, the spot found
   last (`prop X Y Z` in `.cache/spots.txt`, an instance's under `.cache/instances/NAME/`), every fixture,
-  then the 16 activity pins nearest the test field (`fixture pins`,
-  `SPOT_TRIES`), within `PROPS_RADIUS` m (40), for `PROPS_SEARCH` s at most
-  (480); a spot with none is marked `propless` there and skipped until
-  every one is (the search by sight's `noprop` marks are dropped). The
+  then the 64 activity pins of every sort nearest the test field
+  (`fixture pins 64 any`, `PROPS_PINS`), within `PROPS_RADIUS` m (50), a
+  place within that of one searched this run skipped, for `PROPS_SEARCH` s
+  at most (720; 480 until 2026-12-05); a spot with none is marked `noprops` there and skipped
+  until every one is (the older `noprop` and `propless` marks are
+  dropped). The
   nearest is read again by name (`props look HEX`): the line the
   scenarios take the prop from. (Before 2026-12-05: eight headings of
   `props look` at each fixture, and a known prop, `PROP_KNOWN` "SPOT HEX".)
