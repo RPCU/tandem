@@ -1852,3 +1852,34 @@ index compared). [2.5-ida] (exe, decompiled)
   Neither shows or hides anything itself (the replicated state aside):
   the quest node that calls it does. Hash 3068201805 resolves to the
   vtable 0x14321f808 (`tools/re/addr.py`). [2.5-ida]
+
+### 13.216 How a vendor's default dialogue waits for V: its talk choice's reach; where Misty and Viktor stand (2026-12-05, read in the 2.50 archives with `tools/archive/cr2w.py` and `task re:sectors`; not run)
+
+- `misty_default.scene` (dialoguesQuests): entry `live_in` (node 1) runs
+  five branches at once; its notable point `misty_default_choicehub` is
+  choice node 4, whose options (each behind facts: `q001_done`,
+  `misty_dd_is_call`, `misty_tarot_tried`…) lead to sections of Misty's
+  lines (section 6: `scnDialogLineEvent`s). The choice is offered by an
+  interaction shape on her: `scnInteractionShapeParams` preset `small`,
+  indication and activation range 2.8 m, `activationYawLimit` 82°, a
+  nameplate mappin. So the scene plays and holds its actor from the
+  start, and says nothing until V comes within 2.8 m of Misty, faces her
+  and takes the choice: from Viktor's clinic (31 m) she never spoke.
+  Its actor 0 is acquired by `spawnSet` (`#misty`, entry `misty`).
+  [2.5-static]
+- `victor_vector_default.scene`: entry `victor_vector_default_start`; its
+  choices' shapes have `activationYawLimit` 360° (preset `Dialogue` on two),
+  no custom range. [2.5-static]
+- Where they stand (2.50 sectors, AI spot nodes): `ws_misty_default`
+  -1543.33 1197.88 15.88, yaw 129 (her counter, facing the customer's side;
+  `mq033_ep1_misty_stands` the same); `q001_ws_jackie_at_misty_counter`
+  -1544.43 1197.09 15.86, 1.35 m in front of her (the `misty-counter`
+  fixture, facing her: yaw -54); `ws_victor_vector_default` -1542.59
+  1230.24 11.52 (his stool, 3.6 m from the `vik-clinic` fixture). [2.5-static]
+- Misty's entity (`dynamic: '9002148'`, `Character.Misty`) came into the
+  host's world on its first tick at the clinic (the attitudes' fresh-NPC
+  line), yet `GetNPCsAroundObject` (the targeting system's
+  `GetTargetParts`, `TargetingSet.Complete`) did not list it: the host never
+  shared her (npc 0 at 31 m, 4 s on) while a guest there listed her 25 s
+  after arriving and held its own back (covered, not engaged). Why the
+  targeting system leaves her out is not read. [inferred]
