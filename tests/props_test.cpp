@@ -137,6 +137,16 @@ TEST_CASE("a world node's name is its setup's pose hashed, as the sectors tool w
   CHECK(props::kMaxNodeBodies - 1 == std::numeric_limits<std::uint8_t>::max());
 }
 
+TEST_CASE("a world node's broken instance is told as a break, its instance tagged") {
+  CHECK(props::NodePart(0) == props::kNodePartTag);
+  CHECK(props::NodePartOf(props::NodePart(7)) == std::optional<std::uint8_t>{7});
+  CHECK(props::NodePartOf(props::NodePart(255)) == std::optional<std::uint8_t>{255});
+  // A destruction component's name, or none: no node's instance.
+  CHECK_FALSE(props::NodePartOf(0).has_value());
+  CHECK_FALSE(props::NodePartOf(0x9c4c7e8a1b3d2f11ULL).has_value());
+  CHECK_FALSE(props::NodePartOf(props::kNodePartTag | 0x100).has_value());
+}
+
 TEST_CASE("a node body is a new touch when physics moves it fast enough near our V") {
   CHECK(props::NodeTouched(true, false, 1.f, 10.f));
   CHECK(props::NodeTouched(true, false, props::kNodeTouchSpeed, props::kShareRange));

@@ -39,6 +39,7 @@ struct FieldObject {
   std::uint64_t entity{};
   proto::Vec3 position;
   std::uint8_t part{};
+  bool node{}; // a world node's body: destructible (a hard kick breaks it)
 };
 std::vector<FieldObject> FieldProps(const proto::Vec3 &start);
 std::vector<proto::Vec3> FieldTurrets(const proto::Vec3 &start);
@@ -102,6 +103,8 @@ private:
     std::uint64_t speakerUs{};
     bool ours{};                  // our game simulates it and says it
     std::uint64_t stillSinceUs{}; // ours, at rest since (0: moving)
+    bool node{};                  // a world node's body (it can break)
+    bool broken{};                // broken: in no game any more
   };
 
   bool Possible(Goal goal, const Scene &scene) const;

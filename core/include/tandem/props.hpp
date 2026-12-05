@@ -61,6 +61,14 @@ inline constexpr float kNodeTouchSpeed = 0.5f;
 // moves it (simulated, not kinematic: one held to another game's word is
 // kinematic), fast enough, within kShareRange of our V.
 bool NodeTouched(bool simulated, bool kinematic, float speed, float fromV);
+// A world node's instance that broke is told as any break (proto::Fracture,
+// devices.md "Glass and breakable scenery": each game breaks its own, its
+// debris its own): the node's name as the entity, the instance tagged as
+// the component (no destruction component's name hash has this tag).
+inline constexpr std::uint64_t kNodePartTag = 0x4E4F'4445'0000'0000ull; // "NODE"
+std::uint64_t NodePart(std::uint8_t instance);
+// The instance a Fracture's component names, if it is a node's.
+std::optional<std::uint8_t> NodePartOf(std::uint64_t component);
 
 // A prop as its owner's game has it now.
 struct Prop {

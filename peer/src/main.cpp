@@ -1023,8 +1023,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "  --fracture SPEC    something breaks in our game (glass, breakable scenery), SPEC =\n"
          "                     [ENTITY:COMPONENT:]X,Y,Z[@SECONDS]: where, and for a part of a\n"
          "                     placed entity its id in hex and its destruction component's\n"
-         "                     name; SECONDS into the session (5). The breaks it hears are\n"
-         "                     logged\n"
+         "                     name (or 0xHASH: a world node's instance, 0x4e4f4445000000PP);\n"
+         "                     SECONDS into the session (5). The breaks it hears are logged\n"
          "  --prop E:X,Y,Z[@S] our game moves the prop E (a placed entity's id in hex, or a\n"
          "                     world node's: task re:sectors -- props) S seconds into the\n"
          "                     session (5): it rolls 2 m east from X,Y,Z in 1.5 s and comes to\n"
@@ -1331,7 +1331,18 @@ Options::FractureOrder FractureOrderOf(std::string_view spec) {
                 .ptr != entity.data() + entity.size() ||
         order.fracture.entity == 0)
       Usage(std::format("--fracture: {} is not an entity id in hex", entity));
-    order.fracture.component = CName(part.substr(colon + 1));
+    // A name, or its hash in hex (0x…: a world node's instance,
+    // props::NodePart).
+    auto component = part.substr(colon + 1);
+    if (component.starts_with("0x")) {
+      component.remove_prefix(2);
+      if (std::from_chars(component.data(), component.data() + component.size(),
+                          order.fracture.component, 16)
+              .ptr != component.data() + component.size())
+        Usage(std::format("--fracture: 0x{} is not a hash in hex", component));
+    } else {
+      order.fracture.component = CName(component);
+    }
     spec = spec.substr(place + 1);
   }
   order.fracture.at = Point("--fracture", spec);

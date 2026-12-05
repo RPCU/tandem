@@ -235,7 +235,9 @@ hands on it five times a second (`TurretHands` `kHandsByPlace`, firing at
 the NPC we fight), let go at the end; refused (`TurretBusy`), we let go
 at once (chaos claims one another holds). The field's props are five
 placed entities and four bodies of two world nodes (`FieldProps`: a node
-named by `props::NodeId`, a body by its instance): a kick moves ours when our game runs the
+named by `props::NodeId`, a body by its instance; a hard kick, over 4 m/s,
+breaks a node's body: a `Fracture` of its instance, `props::NodePart`, and
+every game's copy is broken): a kick moves ours when our game runs the
 area and nobody else speaks for it (`PropStates` ten times a second,
 `PropRest` once still for 0.5 s), else it goes to the prop's speaker or
 the area's owner (`PropPush`), whose game moves its own and says it;
