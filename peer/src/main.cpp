@@ -781,7 +781,9 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     it dies), monowire (a whip)\n"
          "                     more arm strikes (--arms of its kind out): mantis-slash,\n"
          "                     mantis-leap, gorilla-punch, monowire-charged (melee, its\n"
-         "                     attack type, damage and poise; no attack record)\n"
+         "                     attack type, damage and poise; no attack record);\n"
+         "                     knockout-kill (nonlethal until the owner knocks it out,\n"
+         "                     then plain on its body until it dies there)\n"
          "  --strike-attack REC  every strike (--hit-npcs, --strike-you) names this attack\n"
          "                     record (default: the kind's own, if any)\n"
          "  --strike-you N     every N seconds our V strikes every other V with --strike's\n"
@@ -1811,10 +1813,14 @@ Options Parse(int argc, char **argv) {
     else if (flag == "--shot-weapon")
       options.shotWeapon = std::string(value);
     else if (flag == "--strike") {
-      constexpr std::string_view kinds[] = {
-          "plain",        "nonlethal",   "cap",           "poise",           "head",
-          "blade",        "offhand",     "mantis",        "gorilla",         "monowire",
-          "mantis-slash", "mantis-leap", "gorilla-punch", "monowire-charged"};
+      constexpr std::string_view kinds[] = {"plain",         "nonlethal",
+                                            "cap",           "poise",
+                                            "head",          "blade",
+                                            "offhand",       "mantis",
+                                            "gorilla",       "monowire",
+                                            "mantis-slash",  "mantis-leap",
+                                            "gorilla-punch", "monowire-charged",
+                                            "knockout-kill"};
       if (std::ranges::find(kinds, value) == std::end(kinds))
         Usage(std::format("unknown strike {}", value));
       options.strike = std::string(value);
@@ -5033,6 +5039,9 @@ int main(int argc, char **argv) {
     return 1;
   }
   std::set<tandem::proto::NpcId> liveNpcs;
+  // --strike knockout-kill: the bodies its owner knocked out, hit on until
+  // they die (npcs.md, "Outcomes": the death that follows a knock-out).
+  std::set<tandem::proto::NpcId> downNpcs;
   std::map<tandem::proto::NpcId, float> npcHealth; // host: replayed NPCs hit by guests
   std::map<tandem::proto::NpcId, float> npcPoise;  // ...and their poise
   bool difficultySent = false;
@@ -5905,9 +5914,14 @@ int main(int argc, char **argv) {
                 }
               } else {
                 bodies.erase(e.gone.npc);
-                if (e.gone.reason == tandem::proto::kGoneKnockedOut)
+                if (e.gone.reason == tandem::proto::kGoneKnockedOut) {
                   Log("npc {} knocked out (by player {})", e.gone.npc, e.gone.killer);
+                  if (options.strike == "knockout-kill")
+                    downNpcs.insert(e.gone.npc);
+                }
               }
+              if (e.gone.reason != tandem::proto::kGoneKnockedOut)
+                downNpcs.erase(e.gone.npc);
               if (!options.recordFile.empty())
                 recording.Add(e.gone);
             } else if constexpr (std::is_same_v<E, tandem::events::NpcEffectBy>) {
@@ -8030,7 +8044,9 @@ int main(int argc, char **argv) {
       const auto hittable = [&](tandem::proto::NpcId npc) {
         return options.hitRecord.empty() || hitRecordNpcs.contains(npc);
       };
-      if (!hitTarget || !liveNpcs.contains(*hitTarget) || unhurt.contains(*hitTarget)) {
+      // (--strike knockout-kill: the body it knocked out stays the target.)
+      const bool down = hitTarget && downNpcs.contains(*hitTarget);
+      if (!hitTarget || (!liveNpcs.contains(*hitTarget) && !down) || unhurt.contains(*hitTarget)) {
         hitTarget.reset();
         for (auto it = liveNpcs.rbegin(); it != liveNpcs.rend() && !hitTarget; ++it)
           if (!unhurt.contains(*it) && hittable(*it))
@@ -8046,9 +8062,12 @@ int main(int argc, char **argv) {
       }
       if (hitTarget) {
         ++unanswered[*hitTarget];
-        const auto strike = StrikeOf(options.strike, *hitTarget, options.strikeAttack);
+        const std::string kind = options.strike != "knockout-kill" ? options.strike
+                                 : downNpcs.contains(*hitTarget)   ? "plain"
+                                                                   : "nonlethal";
+        const auto strike = StrikeOf(kind, *hitTarget, options.strikeAttack);
         endpoint->SendCombat(strike);
-        Log("hit npc {} ({}): {:.0f} health, {:.0f} poise, flags {:#x}", *hitTarget, options.strike,
+        Log("hit npc {} ({}): {:.0f} health, {:.0f} poise, flags {:#x}", *hitTarget, kind,
             strike.damage, strike.poise, strike.flags);
         // The first hit on each NPC also sets it on fire (a status effect our
         // hit applied, for the host to put on the real NPC).

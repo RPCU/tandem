@@ -86,7 +86,8 @@
 .RequestDismemberment`, wrapped: `NpcWound`, cut the same on every proxy;
   a proxy's own are suppressed), and a knock-out (`NpcGone` reason 3: the
   proxy is made unconscious and ragdolls, still a target; its XP queue is
-  paid; a takedown still playing on it lays it down itself).
+  paid; a takedown still playing on it lays it down itself; its later
+  death, disposal, a defeat that is no knock-out: npcs.md, "Outcomes").
   **One game computes each hit**: an area effect (explosion,
   grenade, ground slam, chain lightning) runs on the attacker's game, each
   proxy's share sent as a strike; on the host, any hit whose instigator is
