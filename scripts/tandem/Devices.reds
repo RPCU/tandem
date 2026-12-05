@@ -37,6 +37,8 @@
 //   a puppet: Combat.reds).
 //
 // tools/game.sh cmd device | device near [KIND] | device goto [KIND [M]] |
+// device find KIND [M [D]] (the game's entity list, M m round our V: 1000;
+// D: our V goes D m from the nearest) |
 // device tell [KIND] (the session hears what it is, as if our V just made
 // it so: tandem-peer --device-answer then knows it) |
 // device open|close|lock|unlock|on|off|break|mend|explode|distract|friendly|
@@ -2127,6 +2129,78 @@ public class TandemDevices extends ScriptableSystem {
     this.RunHack(device, ps, action, code, this.m_now, this.m_now + seconds, "");
   }
 
+  // (test) Our V `beside` m (1.5 when 0 or less) from `object`, on our side
+  // of it, at its height (device goto, device find): where it goes.
+  private func GoBeside(object: ref<GameObject>, beside: Float) -> Vector4 {
+    let game = this.GetGameInstance();
+    let player = GetPlayer(game);
+    let metres = beside > 0.0 ? beside : 1.5;
+    let there = object.GetWorldPosition();
+    let back = player.GetWorldPosition() - there;
+    back.Z = 0.0;
+    let far = Vector4.Length(back);
+    let to = far > 0.1 ? there + back * (metres / far) : there + new Vector4(metres, 0.0, 0.0, 0.0);
+    to.W = 1.0;
+    TandemTravel.ExpectMove(game);
+    GameInstance.GetTeleportationFacility(game).Teleport(player, to, player.GetWorldOrientation().ToEulerAngles());
+    return to;
+  }
+
+  // (test) device find KIND [M [D]]: the devices of a kind in the game's own
+  // entity list and the targeting system's round our V, within M m (1000),
+  // followed here or not yet: their count, the nearest and where it stands;
+  // with D, our V goes D m from that one (as device goto).
+  // find_spot (tools/scenario.sh) goes there when no place it tries has one
+  // within 200 m (no fixture or pin had a mine: pair-devices-mine, b32).
+  // Entity queries, no ray (as props find, Props.reds).
+  // script logic: a test command's search, engine queries only.
+  private func FindCommand(kind: String, radius: Float, beside: Float) -> Void {
+    let game = this.GetGameInstance();
+    let player = GetPlayer(game);
+    if !IsDefined(player) || Equals(kind, "") {
+      TandemNative.Log("devices: find: no V, or no kind (device find KIND [M])");
+      return;
+    }
+    let reach = radius > 0.0 ? radius : 1000.0;
+    let here = player.GetWorldPosition();
+    let all = GameInstance.GetEntityList(game);
+    let targeted = player.GetEntitiesAroundObject(reach);
+    for entity in targeted {
+      ArrayPush(all, entity);
+    }
+    let seen: array<Uint64>;
+    let found = 0;
+    let nearest = "none";
+    let nearestAt = reach + 1.0;
+    let best: ref<Device>;
+    for entity in all {
+      let device = entity as Device;
+      if IsDefined(device) {
+        let id = device.GetEntityID();
+        let hash = EntityID.ToHash(id);
+        let at = device.GetWorldPosition();
+        let distance = Vector4.Distance(here, at);
+        let ps = device.GetDevicePS();
+        if distance <= reach && !ArrayContains(seen, hash) && IsDefined(ps) {
+          ArrayPush(seen, hash);
+          if TandemDevices.IsKind(ps, kind) {
+            found += 1;
+            if distance < nearestAt {
+              nearestAt = distance;
+              best = device;
+              nearest = s"\(TandemNative.EntityHex(id)) \(NameToString(device.GetClassName())) at \(FloatToStringPrec(distance, 1)) m (\(at.X) \(at.Y) \(at.Z))";
+            }
+          }
+        }
+      }
+    }
+    TandemNative.Log(s"devices: find \(kind) within \(reach) m: \(ArraySize(seen)) devices, \(found) of the kind, nearest \(nearest)");
+    if beside > 0.0 && IsDefined(best) {
+      let to = this.GoBeside(best, beside);
+      TandemNative.Log(s"devices: find: at \(beside) m from \(TandemNative.EntityHex(best.GetEntityID())): (\(to.X), \(to.Y), \(to.Z))");
+    }
+  }
+
   public func Command(command: String) -> Void {
     let words = StrSplit(command, " ");
     let verb = ArraySize(words) > 1 ? words[1] : "";
@@ -2145,6 +2219,10 @@ public class TandemDevices extends ScriptableSystem {
     }
     if Equals(verb, "hack") {
       this.HackCommand(arg, ArraySize(words) > 3 ? words[3] : "");
+      return;
+    }
+    if Equals(verb, "find") {
+      this.FindCommand(arg, ArraySize(words) > 3 ? StringToFloat(words[3]) : 1000.0, ArraySize(words) > 4 ? StringToFloat(words[4]) : 0.0);
       return;
     }
     if Equals(verb, "crowd") {
@@ -2187,21 +2265,8 @@ public class TandemDevices extends ScriptableSystem {
     if Equals(verb, "goto") {
       // Beside it (1.5 m, or the metres given: goto KIND M), on our side
       // of it, at its height.
-      let game = this.GetGameInstance();
-      let player = GetPlayer(game);
-      let object = GameInstance.FindEntityByID(game, device.entity) as GameObject;
-      let beside = ArraySize(words) > 3 ? StringToFloat(words[3]) : 1.5;
-      if beside <= 0.0 {
-        beside = 1.5;
-      }
-      let there = object.GetWorldPosition();
-      let back = player.GetWorldPosition() - there;
-      back.Z = 0.0;
-      let far = Vector4.Length(back);
-      let to = far > 0.1 ? there + back * (beside / far) : there + new Vector4(beside, 0.0, 0.0, 0.0);
-      to.W = 1.0;
-      TandemTravel.ExpectMove(game);
-      GameInstance.GetTeleportationFacility(game).Teleport(player, to, player.GetWorldOrientation().ToEulerAngles());
+      let object = GameInstance.FindEntityByID(this.GetGameInstance(), device.entity) as GameObject;
+      let to = this.GoBeside(object, ArraySize(words) > 3 ? StringToFloat(words[3]) : 1.5);
       TandemNative.Log(s"devices: at \(what) \(TandemDevices.Name(device)): (\(to.X), \(to.Y), \(to.Z)), \(TandemDevices.Describe(status, flags, value))");
       return;
     }

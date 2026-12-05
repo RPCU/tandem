@@ -780,6 +780,18 @@ find_prop() {
   done
   fail "no physics prop (props find: simulated true kinematic false) within $radius m of PROPS_AT, the last spot found, any fixture or the ${SPOT_TRIES:-16} nearest activity pins"
 }
+# far_here KIND: the game's entity list has a device of KIND within 1000 m
+# of our V (`device find`, followed here or not): where it stands, $far_at.
+far_at=''
+far_here() {
+  local line
+  far_at=''
+  mark
+  cmd device find "$1" 1000
+  line=$(await "devices: find $1 within " 15) || return 1
+  [[ $line =~ nearest\ [0-9a-f]+\ [A-Za-z]+\ at\ [0-9.]+\ m\ \(([-0-9.]+)\ ([-0-9.]+)\ ([-0-9.]+)\) ]] || return 1
+  far_at="${BASH_REMATCH[1]} ${BASH_REMATCH[2]} ${BASH_REMATCH[3]}"
+}
 # find_spot KIND MIN MAX: our V stands MIN to MAX m from a device of KIND
 # (`device near`'s kinds: barrel, mine, sentry, autodoor, camera…), for
 # the scenarios whose *_AT names no spot (testing.md, "Fixtures": none known
@@ -790,7 +802,9 @@ find_prop() {
 # lists (`fixture pins`: the NCPD's gang ground). At each place: the
 # nearest such device within MIN to MAX m of where V lands is the spot;
 # one farther within 200 m, V goes (MIN+MAX)/2 m from it on its side
-# (`device goto KIND M`) and asks again. None anywhere fails the scenario.
+# (`device goto KIND M`) and asks again; none within 200 m, the game's
+# entity list is asked for one within 1000 m (`device find KIND 1000 M`:
+# V goes there the same way). None anywhere fails the scenario.
 found='' found_device='' found_class=''
 spot_here() {
   local kind=$1 min=$2 max=$3 line far
@@ -840,6 +854,13 @@ find_spot() {
       moved device goto "$kind" "$(awk -v lo="$min" -v hi="$max" 'BEGIN { print (lo + hi) / 2 }')"
       status=0
       spot_here "$kind" "$min" "$max" || status=$?
+    elif [ "$status" = 1 ] && far_here "$kind"; then
+      # None followed within 200 m: the game's own entity list names one
+      # farther (device find); our V goes (MIN+MAX)/2 m from it.
+      echo "  find_spot $kind: the game lists one at $far_at"
+      moved device find "$kind" 1000 "$(awk -v lo="$min" -v hi="$max" 'BEGIN { print (lo + hi) / 2 }')"
+      status=0
+      spot_here "$kind" "$min" "$max" || status=$?
     fi
     if [ "$status" = 0 ]; then
       mkdir -p "$cache"
@@ -853,7 +874,7 @@ find_spot() {
       return 0
     fi
   done
-  fail "find_spot: no $kind within $min-$max m of any fixture or of the ${SPOT_TRIES:-16} nearest activity pins"
+  fail "find_spot: no $kind within $min-$max m of any fixture or of the ${SPOT_TRIES:-16} nearest activity pins, nor in the game's entity list within 1000 m of them"
 }
 # at_device VAR KIND MIN MAX: at the spot VAR (a scenario's *_AT) names,
 # else find_spot KIND MIN MAX.

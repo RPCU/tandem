@@ -209,8 +209,12 @@ Z` in the spots file, which `strand-dogtown` reads too, else the `dogtown`
 fixture). At each place
 (`at SPOT try`: one V does not reach is skipped) the nearest such device
 within MIN to MAX m is the spot; one farther within 200 m, V goes
-(MIN+MAX)/2 m from it (`device goto KIND M`) and asks again. None anywhere
-fails the scenario. `at_device VAR KIND MIN MAX` takes the scenario's
+(MIN+MAX)/2 m from it (`device goto KIND M`) and asks again; none within
+200 m, the game's own entity list is asked (`device find KIND 1000 M`:
+`GameInstance.GetEntityList` and the targeting system's, followed by
+`Devices.reds` or not yet, as `props find`) and V goes (MIN+MAX)/2 m
+from the nearest within 1000 m (no fixture or pin had a mine within
+200 m: pair-devices-mine, b32). None anywhere fails the scenario. `at_device VAR KIND MIN MAX` takes the scenario's
 `*_AT` when set: `pair-devices-barrel`, `pair-devices-barrel-late`,
 `pair-devices-mine`, `devices-barrel`, `devices-barrel-record` (barrel or
 mine, 10 to 40 m), `pair-turret` (sentry, 10 to 40 m), `turret-host`,
