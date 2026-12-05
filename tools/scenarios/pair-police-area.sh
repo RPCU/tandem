@@ -38,7 +38,9 @@ shot pair-police-area-seen
 pmark
 pcmd region hold on
 expect_partner 'region hold on' 5
-expect_partner 'police: [1-9][0-9]* of the other owner.s police no longer see our V for our prevention system' 10
+# (Its Unwatch: the proxies still registered then, 0 when its own watch
+# had dropped them already; the prevention system's own list is the check.)
+expect_partner 'police: [0-9]+ of the other owner.s police no longer see our V for our prevention system' 10
 pcmd region
 expect_partner 'region: .*area ours' 10
 # Its prevention system's own list: none of our proxies in it any more.

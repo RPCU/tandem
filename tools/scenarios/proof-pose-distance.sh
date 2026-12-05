@@ -18,13 +18,17 @@ pat "$(spot test-field | awk '{ print $1 + 40, $2, $3, $4 }')"
 pause 3 # settle: the new distance's pose rate in force before it is counted
 rate_40=$(rate)
 shotpair proof-pose-40
-pat "$(spot test-field | awk '{ print $1 + 150, $2, $3, $4 }')"
+# Farther on ground known to stand on (the test field +150 m east was in
+# the air: the partner never settled there, b32): the journal's
+# #q003_mp_sit_storm_drain, 135 m off (15 Hz band), then the kabuki-market
+# fixture, 278 m off (5 Hz band).
+pat "-814.31 1969.18 30.37 0"
 pause 3 # settle: the new distance's pose rate in force before it is counted
 rate_150=$(rate)
-pat "$(spot test-field | awk '{ print $1 + 300, $2, $3, $4 }')"
+pat kabuki-market
 pause 3 # settle: the new distance's pose rate in force before it is counted
 rate_300=$(rate)
-note "the partner's poses heard: 40 m $rate_40/s, 150 m $rate_150/s, 300 m $rate_300/s"
+note "the partner's poses heard: 40 m $rate_40/s, 135 m $rate_150/s, 278 m $rate_300/s"
 expect_value "$rate_40" '>=' 15
 expect_value "$rate_150" '>=' 10
 expect_value "$rate_150" '<=' 20
