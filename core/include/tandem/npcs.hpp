@@ -201,8 +201,6 @@ bool TwinCandidate(bool dead, bool down, bool managed);
 // Its controller once its body has had kRigLoad to load.
 inline constexpr float kRigLoad = 2.0f;
 bool ControllerDue(float seenAt, float now);
-// Our kill of it is in doubt once its owner says it lives.
-bool Doubts(float predictedAt, float amount);
 
 // ---- An NPC's outcome (npcs.md, "Outcomes") ----
 
@@ -279,12 +277,11 @@ struct Since {
 inline constexpr float kOrphan = 2.0f;
 // A proxy our own game put down (`here`: npcs::Outcome, an effect or a
 // takedown that ran on it here) while its owner says it stands (ready, not
-// dead, knocked out, limp for a defeat or a kill of ours shown first) gets
-// a new body standing after kDownAlone (Rebody), unless a takedown of ours
-// still holds it.
+// dead, knocked out, limp for a defeat) gets a new body standing after
+// kDownAlone (Rebody), unless a takedown of ours still holds it.
 inline constexpr float kDownAlone = 5.0f;
-Since DownHere(bool ready, bool dead, bool down, bool limp, float predictedAt, std::int32_t here,
-               bool held, float since, float now);
+Since DownHere(bool ready, bool dead, bool down, bool limp, std::int32_t here, bool held,
+               float since, float now);
 Since Orphan(bool dead, bool down, bool shared, float since, float now);
 // A proxy whose body is gone (it existed once) is spawned again after kGone.
 inline constexpr float kGone = 3.0f;

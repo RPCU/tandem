@@ -148,7 +148,6 @@ struct TandemNpcRules : Red::IScriptable {
     return npcs::TwinCandidate(dead, down, managed);
   }
   static bool ControllerDue(float seenAt, float now) { return npcs::ControllerDue(seenAt, now); }
-  static bool Doubts(float predictedAt, float amount) { return npcs::Doubts(predictedAt, amount); }
   // An NPC's outcome (0 up, 1 down alive, 2 dead): 0 keep, 1 down, 2 kill,
   // 3 a new body.
   static std::int32_t ShowOutcome(std::int32_t ours, std::int32_t owner) {
@@ -189,9 +188,9 @@ struct TandemNpcRules : Red::IScriptable {
   static TandemNpcSince Orphan(bool dead, bool down, bool shared, float since, float now) {
     return Of(npcs::Orphan(dead, down, shared, since, now));
   }
-  static TandemNpcSince DownHere(bool ready, bool dead, bool down, bool limp, float predictedAt,
-                                 std::int32_t here, bool held, float since, float now) {
-    return Of(npcs::DownHere(ready, dead, down, limp, predictedAt, here, held, since, now));
+  static TandemNpcSince DownHere(bool ready, bool dead, bool down, bool limp, std::int32_t here,
+                                 bool held, float since, float now) {
+    return Of(npcs::DownHere(ready, dead, down, limp, here, held, since, now));
   }
   static TandemNpcSince BodyGone(bool kept, float seenAt, bool body, float since, float now) {
     return Of(npcs::BodyGone(kept, seenAt, body, since, now));
@@ -279,7 +278,6 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcRules, "TandemNpcRules", {
   RTTI_METHOD(TwinDue);
   RTTI_METHOD(TwinCandidate);
   RTTI_METHOD(ControllerDue);
-  RTTI_METHOD(Doubts);
   RTTI_METHOD(ShowOutcome);
   RTTI_METHOD(ReattachDue);
   RTTI_METHOD(SeatIdle);

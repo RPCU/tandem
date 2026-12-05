@@ -15,7 +15,7 @@
 // count changes the NPC keeps its share of health and poise (no heal, no
 // drop). It says the count (NpcScale) and every game that shows the NPC as
 // a proxy puts the same modifiers on it: a guest's hit is computed against
-// the proxy's armour, and its kill prediction against its health.
+// the proxy's armour, and its last blow (logged only) against its health.
 //
 // The hit reaction thresholds (StaggerDamageThreshold, KnockdownDamageThreshold
 // and their in-cover twins) are percentages of the total health the NPC's

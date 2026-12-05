@@ -84,8 +84,9 @@ the pools in percent). An NPC that dies keeps nothing (its count, its word).
 sees the NPC, kept for late joiners until it goes, in the NPC digest when
 it is more than one). Every proxy of it carries the same modifiers: a
 guest's hit is computed against the proxy's armour (the attacker's game
-runs the target's armour, `combat.md`), and its kill prediction against the
-proxy's health. The health bar would be right without it (`NpcHealth` and
+runs the target's armour, `combat.md`), and its last blow (logged, never
+acted on: "A guest's last blow", below) against the proxy's health. The
+health bar would be right without it (`NpcHealth` and
 `NpcPoise` carry fractions; a strike carries points, which the owner takes
 from its own scaled pool).
 
@@ -202,22 +203,27 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   119 to 121 of 120 to 121 (504 of 506), for 2.7 to 3.4 ms of script tick
   in `npcs` (1.7 before) and 13 to 27 ticks a second on the guest instance
   (22 to 29 before; two games on one machine, capped at 30).
-- **A kill seen first, and NPCs that cannot die** (`Npcs.reds`
-  `PredictKill`, `Reconcile`): a guest's hit that takes the last of a
-  proxy's health kills it there at once (on-kill perks, loot, XP), ahead of
-  the owner's word. The owner says with the NPC's health whether its game
-  can kill it now (`NpcHealth` `kNpcProtected`, protocol 11: god mode
-  Immortal or Invulnerable, `GetImmortality`, or its `IsInvulnerable`
-  stat; `TandemNpcs.Protected`, read every round): a protected NPC is never
-  killed ahead (a quest's immortal, a boss between phases). A kill seen
-  first with no death from the owner 1.5 s on, whatever its health says
-  meanwhile (an immortal at its floor sends none), is undone: the proxy is
-  spawned again where it fell. Scenario `npcs-protected`; not yet run in
-  game. A non-lethal last blow (gorilla arms, a bleed tick) on an NPC that
-  can be defeated is no kill but a knock-out (`combat::LastBlowOf`,
-  research §13.201): never shown ahead, the owner's `NpcGone` 3 follows; a
-  kill shown first that the owner calls a knock-out gets a new body, lying
-  unconscious where it fell (Outcomes, below).
+- **A guest's last blow, and NPCs that cannot die** (`Npcs.reds`
+  `LastOfHealth`): a guest's hit that takes the last of a proxy's health
+  here kills nothing there. The proxy stands, as an immortal NPC at its
+  floor, until its owner's word: the owner applies the strike's damage (the
+  striker's game measured it, with its V's stats and perks) to its own
+  NPC's health and says the outcome, a death (`NpcGone` 1, our kill: the
+  on-kill perks, the loot, the skill XP then), a knock-out (`NpcGone` 3) or
+  its health, alive. Until 2026-12-05 the guest showed the kill at once
+  (`PredictKill`) and undid it 1.5 s on without the owner's death
+  (`Reconcile`): a proxy with less health
+  here than its owner's NPC died on one game only (pair-arms: a 48-point
+  mantis blades combo took all of a civilian proxy's health, its owner's
+  NPC had 78; research §13.201). The
+  owner says with the NPC's health whether its game can kill it now
+  (`NpcHealth` `kNpcProtected`, protocol 11: god mode Immortal or
+  Invulnerable, `GetImmortality`, or its `IsInvulnerable` stat;
+  `TandemNpcs.Protected`, read every round), logged with the last blow (a
+  quest's immortal, a boss between phases). A non-lethal last blow
+  (gorilla arms, a bleed tick) on an NPC that can be defeated is logged as
+  a knock-out (`combat::LastBlowOf`, research §13.201). Scenarios
+  `npcs-protected`, `outcomes-kill-knockout`.
 - **Outcomes** (`npcs::Outcome`, `BodyTakes`, `ShowOutcome`, `DownHere`;
   `Npcs.reds` `KnockedOut`, `Died`, `SayHealth`, `FollowDefeat`, `Rebody`):
   an NPC is up, down alive (knocked out, or defeated) or dead, and its
@@ -239,9 +245,8 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   proxy lies limp with it (a ragdoll, no status of the game's own: a
   `Defeated` status rewards its killer, `HandleDefeated`) and stands again
   as a new body when it gets up. A proxy only converges to its owner's
-  outcome: one its own game put further down (a kill shown first that its
-  owner did not make or made a knock-out, an effect or takedown that ran
-  here with no word from the owner within `kDownAlone`, 5 s, unless our
+  outcome: one its own game put further down (an effect or takedown that
+  ran here with no word from the owner within `kDownAlone`, 5 s, unless our
   takedown still holds it) gets a new body where it lay (`Rebody`: a dead
   or limp body cannot get up), down or standing as its owner says. A
   placed NPC's knock-out in the death ledger becomes its death when it is

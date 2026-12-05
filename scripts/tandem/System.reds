@@ -1078,10 +1078,11 @@ public class TandemSystem extends ScriptableSystem {
     return this.m_time;
   }
 
-  // Guest: our hit takes the last of this proxy's health (Combat.reds).
-  public func PredictKill(npc: Uint32) -> Void {
+  // Guest: our hit takes the last of this proxy's health here (Combat.reds):
+  // its owner decides what it is.
+  public func LastOfHealth(npc: Uint32, damage: Float, health: Float, knockOut: Bool) -> Void {
     if IsDefined(this.m_npcs) && this.m_you != 0u {
-      this.m_npcs.PredictKill(npc);
+      this.m_npcs.LastOfHealth(npc, damage, health, knockOut);
     }
   }
 

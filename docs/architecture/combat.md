@@ -132,10 +132,9 @@
   explosions' fixed share, grenades) then read the host's; `PlayerHit`
   also carries the attack's `IgnoreDifficulty` and `CannotKillPlayer`
   flags. Not yet verified in game (scenarios `outcomes-knockout`,
-  `outcomes-blade`, `outcomes-poise`, `outcomes-guest`). A guest's own
-  prediction of the kill (on-kill perks, coop-perks.md §2.3) is never made
-  on an NPC its owner cannot kill now, and undone when no death follows
-  (npcs.md, "A kill seen first"). Open: the
+  `outcomes-blade`, `outcomes-poise`, `outcomes-guest`). A guest's hit
+  never kills or downs a proxy there: its owner's word does (on-kill perks
+  then, coop-perks.md §2.3; npcs.md, "A guest's last blow"). Open: the
   finisher offered to the host's V for a guard a guest broke
   (`NPCPoiseListener` reads the local player), NPCs beyond the guest's 60 m
   out of its area effects, a guest's save made at the host's difficulty.

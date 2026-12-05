@@ -1056,9 +1056,10 @@ pair-blade-deflect (b32, host instance a, partner c; arms-guest also b30).
   `BaseStatusEffect.Unconscious` when any hit in its damage history is
   non-lethal (`SearchForNonlethalFlag`, `:109599`; a fist fight gives
   `DefeatedWithRecover`), else `Defeated`; `CanDieCondition` (`:172829`)
-  keeps such a hit from killing. The guest now predicts a kill only for a
-  lethal last blow (`combat::LastBlowOf`), and a knock-out the owner says
-  of a kill shown first gets a new body lying unconscious (npcs.md,
+  keeps such a hit from killing. The guest then predicted a kill only for
+  a lethal last blow (`combat::LastBlowOf`; since 2026-12-05 none at all,
+  the last item), and a knock-out the owner said of a kill shown first got
+  a new body lying unconscious (npcs.md,
   "Outcomes"). With `UnconsciousImmunity` above 0 a non-lethal last blow
   gives `Defeated`, not `Unconscious` (`OnPotentialDeath`, `:109543`):
   alive, its proxies lie limp (`NpcHealth` `kNpcDefeated`). Applying
@@ -1146,6 +1147,18 @@ from its owner's NPC`) gives its movement controller back and the engine
   blocked or deflected. So a proxy's own hit now skips both
   (`combat::RunsProxyHitStage`), but for a paired grab's blow and, on
   our V, the reaction to our V's own block or parry. [2.5-untested]
+- **A proxy's health in points is not its owner's.** pair-arms
+  (ebf4ce61, 2026-12-05 23:41, host a, partner c, both V level 27, the NPC
+  neither level-shifted nor scaled): the partner's
+  `MantisBladesAttacks.MantisBladesComboAttack1` on a `Character.HomelessMan`
+  proxy measured 47.97 points, all of the proxy's health (its skill XP
+  100 %), and the partner showed a kill; the host applied the same 47.97
+  to its NPC's 78 points (flags 68, zone 5), which lived. `NpcHealth`
+  carries a fraction, so each game's own maximum gives the points. The
+  guest no longer acts on its own last blow (npcs.md, "A guest's last
+  blow"); `npcs: proxy N takes our lethal hit of D at H of M health here
+(its owner's at P %)` now gives both sides of the next case; why the
+  maxima differ is not known yet. [2.5-verified] the numbers
 
 ### 13.202 Whom an NPC fights among two Vs; a turret's take; Woodman (2026-12-05, 2.50 scripts and the b32 two-game logs read, not run)
 

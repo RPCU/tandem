@@ -459,16 +459,16 @@ public abstract class TandemCombat {
       outcomes.Measured(hitEvent, npc, damage, TandemOutcomes.StrikeFlags(hitEvent, damage, TandemCombat.Health(game, hitEvent.target)));
       let xp = TandemCombat.AwardDamageExperience(game, hitEvent, damage);
       TandemNative.LogDebug(s"combat: hit on proxy \(npc) for \(damage), for the host (skill XP for \(xp)% of its health queued)");
-      // It takes the last of the health the host gave this proxy: a kill, now,
-      // as our own game would have it (Npcs.reds PredictKill); a non-lethal
-      // one on an NPC that can be defeated knocks it out on the host, whose
-      // word follows (combat::LastBlowOf).
+      // It takes the last of the health this proxy has here: a kill, or a
+      // knock-out for a non-lethal one on an NPC that can be defeated
+      // (combat::LastBlowOf), if its owner's game, which applies the damage
+      // to its own health, agrees. The proxy stands until it says so
+      // (Npcs.reds LastOfHealth).
+      let health = TandemCombat.Health(game, hitEvent.target);
       let body = hitEvent.target as NPCPuppet;
-      let blow = TandemCombatRules.LastBlow(damage, TandemCombat.Health(game, hitEvent.target), hitEvent.attackData.HasFlag(hitFlag.Nonlethal), IsDefined(body) && body.IsDefeatMechanicActive());
-      if blow == 1 {
-        TandemCombat.System(game).PredictKill(npc);
-      } else if blow == 2 {
-        TandemNative.LogDebug(s"combat: our non-lethal hit takes the last of proxy \(npc)'s health: a knock-out, the host's word awaited");
+      let blow = TandemCombatRules.LastBlow(damage, health, hitEvent.attackData.HasFlag(hitFlag.Nonlethal), IsDefined(body) && body.IsDefeatMechanicActive());
+      if blow != 0 {
+        TandemCombat.System(game).LastOfHealth(npc, damage, health, blow == 2);
       }
     }
     // The feedback the game gives for a hit (damage numbers, hit marker),
@@ -493,7 +493,7 @@ public abstract class TandemCombat {
   }
 
   // Guest: an instant kill of a proxy is its owner's (no damage here; our
-  // V's is sent, our kill predicted).
+  // V's is sent, and the proxy dies when its owner says so).
   public static func InstantKillOnProxy(game: GameInstance, npc: Uint32, hitEvent: ref<gameHitEvent>) -> Void {
     hitEvent.attackData.AddFlag(hitFlag.DealNoDamage, n"tandem_proxy");
     hitEvent.attackData.AddFlag(hitFlag.DontShowDamageFloater, n"tandem_proxy");
@@ -502,7 +502,7 @@ public abstract class TandemCombat {
     if IsDefined(instigator) && instigator.IsPlayer() && IsDefined(outcomes) {
       outcomes.Measured(hitEvent, npc, 0.0, TandemOutcomes.StrikeFlags(hitEvent, 0.0, 0.0) | 8);
       TandemNative.Log(s"combat: instant kill on proxy \(npc), for the host");
-      TandemCombat.System(game).PredictKill(npc);
+      TandemCombat.System(game).LastOfHealth(npc, 0.0, TandemCombat.Health(game, hitEvent.target), false);
     }
   }
 
