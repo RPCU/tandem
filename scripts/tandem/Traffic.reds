@@ -718,12 +718,13 @@ public class TandemTraffic {
     while i < ArraySize(this.m_retired) {
       let retired = GameInstance.GetDynamicEntitySystem().GetEntity(this.m_retired[i].body) as GameObject;
       let same = !IsNameValid(appearance) || IsDefined(retired) && Equals(retired.GetCurrentAppearanceName(), appearance);
-      if this.m_retired[i].record == record && same {
+      // (one whose physics are not ready is not teleported: TandemVehicles.Teleport)
+      if this.m_retired[i].record == record && same && (!IsDefined(retired) || TandemWheels.PhysicsReady(retired)) {
         let body = this.m_retired[i].body;
         ArrayErase(this.m_retired, i);
         let entity = GameInstance.GetDynamicEntitySystem().GetEntity(body) as GameObject;
         if IsDefined(entity) {
-          GameInstance.GetTeleportationFacility(this.m_game).Teleport(entity, position, Quaternion.ToEulerAngles(orientation));
+          TandemVehicles.Teleport(this.m_game, entity, position, Quaternion.ToEulerAngles(orientation));
           return body;
         }
       } else {
@@ -1076,7 +1077,7 @@ public class TandemTraffic {
       body.PhysicsWakeUp();
     } else if !inherited {
       // Where the giver left it (our proxy was drawn a little in the past).
-      GameInstance.GetTeleportationFacility(this.m_game).Teleport(body, new Vector4(event.x, event.y, event.z, 1.0), Quaternion.ToEulerAngles(new Quaternion(event.i, event.j, event.k, event.r)));
+      TandemVehicles.Teleport(this.m_game, body, new Vector4(event.x, event.y, event.z, 1.0), Quaternion.ToEulerAngles(new Quaternion(event.i, event.j, event.k, event.r)));
     }
     let pools = GameInstance.GetStatPoolsSystem(this.m_game);
     if (event.flags & 4) == 0 {

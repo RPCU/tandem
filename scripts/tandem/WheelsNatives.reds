@@ -76,6 +76,12 @@ public native class TandemWheels extends IScriptable {
   public static native func CanHold() -> Bool
   public static native func Hold(vehicle: ref<Entity>, on: Bool) -> Bool
   public static native func Held(vehicle: ref<Entity>) -> Bool
+  // Our teleports of a vehicle (TandemVehicles.Teleport): its physics ready
+  // for the engine's teleport, a teleport noted, and one still queued (its
+  // deletion waits).
+  public static native func PhysicsReady(vehicle: ref<Entity>) -> Bool
+  public static native func NoteTeleport(id: EntityID)
+  public static native func TeleportPending(id: EntityID) -> Bool
   // The engine's removal of an entity (entEntity.Dispose): our own crowd's
   // vehicles and riders where another game runs the street.
   public static native func Dispose(entity: ref<Entity>) -> Bool

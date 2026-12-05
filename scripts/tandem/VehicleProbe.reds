@@ -116,7 +116,7 @@ public class TandemVehicleProbe {
       moved = TandemWheels.Move(vehicle, target, EulerAngles.ToQuat(TandemYawAngles(heading)), ClampF(step, 0.005, 0.2));
     }
     if !moved {
-      GameInstance.GetTeleportationFacility(this.m_game).Teleport(vehicle, target, TandemYawAngles(heading));
+      TandemVehicles.Teleport(this.m_game, vehicle, target, TandemYawAngles(heading));
     }
     this.m_last = target;
     this.m_haveLast = true;
@@ -133,10 +133,11 @@ public class TandemVehicleProbe {
   }
 }
 
-// (test) Cars spawned, teleported from the tick they exist and deleted in
-// the tick of their last teleport (its request still queued), round after
-// round: the two cases of the vehicle teleport guard, a body just spawned and
-// one going (engine/puppets.md §13.198, engine/guards.cpp).
+// (test) Cars spawned, teleported every tick from the tick they exist and
+// deleted in the tick of their last teleport, round after round: our
+// teleports wait for a body's physics and our deletions for a queued
+// teleport (TandemVehicles.Teleport, TandemEntities.Delete), so the vehicle
+// teleport guard has nothing of ours to skip (engine/puppets.md §13.198).
 // tools/game.sh cmd vehicle churn [ROUNDS] | vehicle churn stop
 public class TandemVehicleChurn {
   private let m_game: GameInstance;
@@ -146,6 +147,8 @@ public class TandemVehicleChurn {
   private let m_ticks: Int32;
   private let m_teleports: Int32;
   private let m_deleted: Int32;
+  // Teleports not asked: the body's physics not ready yet.
+  private let m_waited: Int32;
   private let m_done: Bool;
 
   public static func Cars() -> Int32 {
@@ -202,8 +205,11 @@ public class TandemVehicleChurn {
         let at = car.GetWorldPosition();
         at.X += side;
         at.W = 1.0;
-        GameInstance.GetTeleportationFacility(this.m_game).Teleport(car, at, TandemYawAngles(car.GetWorldYaw()));
-        teleported += 1;
+        if TandemVehicles.Teleport(this.m_game, car, at, TandemYawAngles(car.GetWorldYaw())) {
+          teleported += 1;
+        } else {
+          this.m_waited += 1;
+        }
       }
     }
     this.m_teleports += teleported;
@@ -219,16 +225,17 @@ public class TandemVehicleChurn {
     if this.m_ticks < TandemVehicleChurn.RoundTicks() {
       return;
     }
-    // Deleted in the tick of their last teleport.
+    // Deleted in the tick of their last teleport: TandemEntities.Delete waits
+    // for it.
     for id in this.m_ids {
       TandemEntities.Delete(id);
     }
     this.m_deleted += present;
     ArrayClear(this.m_ids);
-    TandemNative.Log(s"vehicle churn: round \(this.m_round): \(present) of \(TandemVehicleChurn.Cars()) cars there, deleted with a teleport queued; \(this.m_teleports) teleports so far");
+    TandemNative.Log(s"vehicle churn: round \(this.m_round): \(present) of \(TandemVehicleChurn.Cars()) cars teleported this tick, deleted in it; \(this.m_teleports) teleports so far, \(this.m_waited) waited for physics");
     if this.m_round >= this.m_rounds {
       this.m_done = true;
-      TandemNative.Log(s"vehicle churn: done, \(this.m_round) rounds, \(this.m_teleports) teleports, \(this.m_deleted) cars deleted with a teleport queued");
+      TandemNative.Log(s"vehicle churn: done, \(this.m_round) rounds, \(this.m_teleports) teleports, \(this.m_waited) waited for physics, \(this.m_deleted) cars deleted in the tick of a teleport");
       return;
     }
     this.Spawn();

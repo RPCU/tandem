@@ -7,7 +7,8 @@
 // 2026-11-21: a join's first tick takes seconds of spawns and removals in
 // one batch; docs/research/engine/vehicles.md §13.140). So every deletion of
 // ours goes through here: at once for a body that exists, at the first tick
-// it does otherwise (TandemSystem.TickDeleting).
+// it does otherwise, or once a teleport of ours queued on it has run
+// (TandemSystem.TickDeleting).
 
 public class TandemDeleting {
   public let id: EntityID;
@@ -47,7 +48,9 @@ public abstract class TandemEntities {
     if !entities.IsManaged(id) {
       return;
     }
-    if entities.IsSpawned(id) {
+    // (not while a teleport of ours is queued on it: the facility runs it
+    // later on the body, engine/puppets.md §13.198; deleted on a later tick)
+    if entities.IsSpawned(id) && !TandemWheels.TeleportPending(id) {
       entities.DeleteEntity(id);
       return;
     }

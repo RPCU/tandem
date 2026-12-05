@@ -74,10 +74,13 @@
     `+0x68` without a check: on a copy just spawned both games died,
     `0xC0000005` at `+0x53A742`); until then it is teleported, counted as
     not held yet in the report, and tried again the next frame. The
-    engine's teleport goes through the same setter: one that would read
-    the missing `+0x68` is skipped by the vehicle teleport guard
-    (`engine/guards.cpp`, `../research/engine/puppets.md` §13.198), and the
-    next frame's teleport or move places the body.
+    engine's teleport goes through the same setter: a body whose physics
+    are not ready is not teleported either (`TandemVehicles.Teleport`,
+    `TandemWheels.PhysicsReady`; it waits where it spawned), and a body
+    with a teleport of ours queued is deleted only once it has run
+    (`TandemWheels.TeleportPending`); the vehicle teleport guard
+    (`engine/guards.cpp`, `../research/engine/puppets.md` §13.198) is the
+    net for anything else.
 
   **2026-11-23, three rides of 5 min with the kinematic body** (instances a
   and c with the player's mods, a on AutoDrive through Kabuki from the test

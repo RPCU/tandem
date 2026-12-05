@@ -3,6 +3,7 @@
 // The engine's own ways to move a vehicle it does not simulate
 // (docs/research/engine/vehicles.md §13.141, §13.155; game 2.50).
 
+#include <cstdint>
 #include <string_view>
 
 namespace RED4ext::ent {
@@ -40,4 +41,17 @@ bool CanHoldVehicles();
 bool HoldVehicle(RED4ext::ent::Entity *entity, bool on);
 // The state bit is set now.
 bool VehicleHeld(RED4ext::ent::Entity *entity);
+
+// Whether the engine's teleport may run on this entity now (puppets.md
+// §13.198): anything but a vehicle of the measured class, or a vehicle
+// whose rigid body is there and whose physics object, if any, has its
+// +0x60, +0x68 and +0xD0 (a copy just spawned has them a few frames late).
+// The teleport's physics state setter reads them unchecked. Any thread.
+bool VehiclePhysicsReady(RED4ext::ent::Entity *entity);
+// The teleports of ours queued on an entity (its id's hash): the facility
+// runs them later, on its job, through a weak handle; an entity deleted in
+// between is torn down under it. Noted when queued, pending for kPendingUs;
+// deletions wait (Entities.reds, RunDisposals). Any thread.
+void NoteTeleport(std::uint64_t entityHash);
+bool TeleportPending(std::uint64_t entityHash);
 } // namespace tandem::plugin::engine

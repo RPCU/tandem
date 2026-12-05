@@ -176,6 +176,20 @@ public abstract class TandemVehicles {
     return mine.parentId == vehicle.GetEntityID() && Equals(mine.slotId.id, slot);
   }
 
+  // Every teleport of ours of a vehicle: only once its physics are ready
+  // (a copy just spawned has them a few frames late, and the engine's
+  // teleport reads them unchecked: engine/puppets.md §13.198), noted so that
+  // its deletion waits for the queued teleport (TandemEntities.Delete,
+  // TandemWheels.Dispose). False: not teleported, try on a later tick.
+  public static func Teleport(game: GameInstance, car: ref<GameObject>, position: Vector4, angles: EulerAngles) -> Bool {
+    if !IsDefined(car) || !TandemWheels.PhysicsReady(car) {
+      return false;
+    }
+    GameInstance.GetTeleportationFacility(game).Teleport(car, position, angles);
+    TandemWheels.NoteTeleport(car.GetEntityID());
+    return true;
+  }
+
   // A copy of a player's car, where their game says it is.
   public static func SpawnCopy(record: TweakDBID, position: Vector4, orientation: Quaternion) -> EntityID {
     let spec = new DynamicEntitySpec();
@@ -209,7 +223,7 @@ public abstract class TandemVehicles {
       system.Moves().MoveBody(system.Moves().MoverOf(car.GetEntityID()), car, position, orientation);
     } else {
       TandemDegraded.Fallback("vehicle teleported", "no TandemSystem to move a remote V's car");
-      GameInstance.GetTeleportationFacility(game).Teleport(car, position, Quaternion.ToEulerAngles(orientation));
+      TandemVehicles.Teleport(game, car, position, Quaternion.ToEulerAngles(orientation));
     }
   }
 }
