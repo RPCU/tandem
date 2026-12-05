@@ -55,7 +55,10 @@ expect_partner "shots: npc [0-9]+'s shot at us (blocked|deflected|parried) by ou
 expect_changed "$stamina_before" "$stamina_after" down
 expect_changed "$health_before" "$health_after" same
 # (b) Deflected, back into the shooter's copy: the strike reaches our real
-# NPC, which recoils here (the Defended path).
+# NPC, which recoils here (the Defended path). Its attack is
+# Attacks.Reflexes_Right_Milestone_2_Deflect, or
+# Attacks.Reflexes_Right_Milestone_2_ParryDeflect after a parry (final.reds
+# 2.50:177891), named in our table (b32 logged <TDBID:B9A3B53E:2A>).
 expect_partner "shots: npc [0-9]+'s shot at us (deflected|parried) by our V" 5
 expect "outcomes: player [0-9]+ (blocked|parried) [0-9]+'s attack: it gets the recoil" 5
 expect "outcomes: npc [0-9]+ took player [0-9]+'s strike \(Attacks\.Reflexes_Right_Milestone_2_(Parry)?Deflect\): [1-9]" 5
