@@ -44,10 +44,14 @@ bool ArrivalDue(float arrivalAt, float now);
 // two Vs that touch each see the other's copy a step behind them, walking
 // into them: each copy shoves its game's V forward, each V's new place is
 // sent, and the pair ran 104 m down a street in 26 s (pair-glass,
-// 2026-12-01). The copy's collider (NPCPuppet.DisableCollision, the
-// NPC rule for a body carried or in a sync animation) is off while our V is
-// within kContactOff of it on the flat and kContactRise up or down, and on
-// again once our V is kContactOn away. `flat` < 0: no V of ours (on).
-inline constexpr float kContactOff = 1.5f, kContactOn = 2.5f, kContactRise = 2.2f;
+// 2026-12-01). The copy's collider (its "Player Blocker" capsule, and
+// NPCPuppet.DisableCollision, the NPC rule for a body carried or in a sync
+// animation) is off while our V is within kContactOff of it on the flat and
+// kContactRise up or down, and on again once our V is kContactOn away on
+// the flat or kContactRiseOn up or down (a copy put back on our V's spot
+// from a step above flickered on and off at 0.8 m, 2026-12-05). `flat` < 0:
+// no V of ours (on).
+inline constexpr float kContactOff = 1.5f, kContactOn = 2.5f;
+inline constexpr float kContactRise = 2.2f, kContactRiseOn = 3.2f;
 bool ColliderOff(bool off, float flat, float rise);
 } // namespace tandem::puppets

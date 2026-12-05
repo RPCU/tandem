@@ -46,7 +46,7 @@ bool ControllerDue(bool mirror, bool controlled, bool wants) {
 bool ArrivalDue(float arrivalAt, float now) { return arrivalAt > 0.0f && now >= arrivalAt; }
 
 bool ColliderOff(bool off, float flat, float rise) {
-  if (flat < 0.0f || std::fabs(rise) > kContactRise)
+  if (flat < 0.0f || std::fabs(rise) > (off ? kContactRiseOn : kContactRise))
     return false;
   return flat <= (off ? kContactOn : kContactOff);
 }

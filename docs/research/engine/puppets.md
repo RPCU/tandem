@@ -314,7 +314,7 @@ without its physics skipped`). A safety net for what is not ours.
   +0x7e4ecc (the facility's request), +0x2e03c8, +0x2f02c0 (the facility's
   update), +0x21adabe. [2.5-verified]
 
-### 13.204 Two Vs on one spot shove each other: the copies' feedback, and the NPC collider switch (2026-12-05, the b29 pair-glass logs and 2.50 scripts read, not run)
+### 13.204 Two Vs on one spot shove each other: the copies' feedback, and V's template's Player Blocker capsule (2026-12-05, the b29 pair-glass and pair-same-spot logs, 2.50 scripts and the template read)
 
 Source: pair-glass of 2026-12-01 15:12 (`.cache/scenarios/pair-glass-151131-on-a`,
 both games' logs), `final.reds (2.50)`.
@@ -351,6 +351,29 @@ both games' logs), `final.reds (2.50)`.
   nothing) or that collider is not what pushes. Now the AI component's
   `DisableCollider` and every `SimpleColliderComponent` are switched
   directly, and the line names what was. [2.5-verified] for the run
+- Neither was what pushes: pair-same-spot on main bfe012b9 (2026-12-05
+  22:20, `.cache/scenarios/pair-same-spot-221754-on-a`) switched
+  `AI collider NameplateCollider npcTraceObstacle` off on both games, and
+  the two Vs still ran 94 m in 24 s at 5 m/s. [2.5-verified] for the run
+- What a puppet's template holds (`player_wa_tpp_cutscene.ent`, its
+  compiled package read from 2.50's files, 2026-12-05): no `npcCollision`
+  at all; its two `entSimpleColliderComponent`s are query shapes only
+  (`isQueryShapeOnly`): `NameplateCollider` (capsule r 0.3 m, h 0.85,
+  preset "Nameplate") and `npcTraceObstacle` (r 0.4, h 0.9, "NPC Trace
+  Obstacle"). Its one physical body is an `entColliderComponent` named
+  `Collider`: a capsule r 0.3 m, h 1.3, mass 481 kg, filter preset
+  **"Player Blocker"**, moved with the entity. Each copy, put where its V
+  was 65 ms ago, presses that capsule into the local V from behind; the
+  character controller is pushed out forward. [2.5-verified] for the
+  template's contents; [inferred] that the blocker is the pusher
+- Vanilla switches a player blocker with `IComponent.Toggle` on its
+  `ColliderComponent` (a device's `player_blocker`, `final.reds (2.50)`
+  :202027-202034). `SetCollider` now toggles every `ColliderComponent` of
+  the copy but `HitPhysicalQueryMesh` (shots), with the flag and the AI
+  collider, and leaves the query shapes alone. [2.5-untested]
+- Also: the host's copy logged `off` at 1.01 m, `on again` at 0.80 m and
+  `off` at 0.80 m within 160 ms: the rise test (2.2 m) had no hysteresis;
+  on again now needs 3.2 m up or down (or 2.5 m on the flat). [inferred]
 - Used: core `puppets::ColliderOff`, `PuppetDriving.reds` `DriveContact`;
   `players.md`, "Two Vs on one spot"; scenario `pair-same-spot`.
 

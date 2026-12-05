@@ -193,17 +193,21 @@ forward, that V's new place is sent, and the pair ran 104 m down a street
 in 26 s (pair-glass, 2026-12-01; research §13.204). Each tick
 (`PuppetDriving.reds` `DriveContact`) a copy's collider goes off while our
 V is within 1.5 m of it on the flat (2.2 m up or down) and back on once our
-V is 2.5 m away (core `puppets::ColliderOff`): vanilla's switch for a body
-that must not push (`NPCPuppet.DisableCollision`, a carried body's),
-with the AI component's own collider and each `SimpleColliderComponent`
-(`npcCollision`) switched too (`SetCollider`: the flag alone left both
-copies pushing, 2026-12-05); a downed or ragdolled copy keeps vanilla's
-say. The Vs then pass
-through each other while they touch; NPCs, cars and shots still meet the
-copy as before. The line `player N: its collider off|on again (our V D m
-away)`, with what it switched before the parenthesis closes, says each
-change. Scenario `pair-same-spot` (both Vs on one spot,
-neither moving 1 m in 10 s). Not yet run in game.
+V is 2.5 m away on the flat or 3.2 m up or down (core
+`puppets::ColliderOff`). What pushes is V's template's own capsule, its
+`Collider` (an `entColliderComponent` in the "Player Blocker" preset,
+research §13.204): `SetCollider` toggles it as vanilla toggles a device's
+`player_blocker`, with vanilla's switch for a body that must not push
+(`NPCPuppet.DisableCollision`, a carried body's) and the AI component's
+own collider; a downed or ragdolled copy keeps vanilla's say on the
+latter. Switching only those two and the template's query-only
+`SimpleColliderComponent`s left both copies pushing (94 m in 24 s,
+2026-12-05). The Vs then pass through each other while they touch; NPCs
+and shots (`HitPhysicalQueryMesh`, never switched) still meet the copy.
+The line `player N: its collider off|on again (our V D m away)`, with what
+it switched before the parenthesis closes (`AI collider Collider`), says
+each change. Scenario `pair-same-spot` (both Vs on one spot, neither
+moving 1 m in 10 s). Not yet passed in game.
 
 ## Open problems
 

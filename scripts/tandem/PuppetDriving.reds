@@ -132,15 +132,20 @@ public abstract class TandemPuppetDriving {
     TandemNative.Log(s"player \(puppet.player): its collider \(off ? "off" : "on again") (our V \(flat) m away;\(touched))");
   }
 
-  // A body's collision against characters, on or off: vanilla's flag
-  // (NPCPuppet.EnableCollision/DisableCollision, which reaches the AI
-  // component only when the body resolved an `npcCollision` component),
-  // the AI component's collider itself (AIControllerComponent
-  // .EnableCollider/DisableCollider, the AI sub-action's switch) and each
-  // SimpleColliderComponent it has (vanilla toggles `npcCollision` so).
-  // With the flag alone, two Vs on one spot still ran 28 m in 8 s, both
-  // copies "off" (pair-same-spot, 2026-12-05). Never on again for a body
-  // vanilla keeps off (downed, ragdolled, defeated). Says what it touched.
+  // A body's collision against characters, on or off: V's template's own
+  // "Player Blocker" capsule (an entColliderComponent, `Collider`: what
+  // pushed our V, research §13.204), toggled as vanilla toggles a device's
+  // `player_blocker`; vanilla's flag (NPCPuppet.EnableCollision
+  // /DisableCollision, which reaches the AI component only when the body
+  // resolved an `npcCollision` component; V's template has none) and the
+  // AI component's collider itself (AIControllerComponent
+  // .EnableCollider/DisableCollider, the AI sub-action's switch). The hit
+  // mesh (HitPhysicalQueryMesh, shots) stays; the template's
+  // SimpleColliderComponents are query shapes only (nameplate, trace
+  // obstacle) and push nothing. With every switch but the blocker's, two
+  // Vs on one spot still ran 94 m in 24 s (pair-same-spot, 2026-12-05).
+  // The AI collider never on again for a body vanilla keeps off (downed,
+  // ragdolled, defeated). Says what it touched.
   public static func SetCollider(body: ref<NPCPuppet>, on: Bool) -> String {
     let said = "";
     let held = body.IsIncapacitated() || body.IsRagdolling() || ScriptedPuppet.IsDefeated(body);
@@ -159,10 +164,10 @@ public abstract class TandemPuppetDriving {
       said += " AI collider";
     }
     for component in body.GetComponents() {
-      let collider = component as SimpleColliderComponent;
-      if IsDefined(collider) && (!on || !held) {
-        collider.Toggle(on);
-        said += s" \(NameToString(collider.GetName()))";
+      let blocker = component as ColliderComponent;
+      if IsDefined(blocker) && !Equals(blocker.GetName(), n"HitPhysicalQueryMesh") {
+        blocker.Toggle(on);
+        said += s" \(NameToString(blocker.GetName()))";
       }
     }
     return StrLen(said) > 0 ? said : " nothing to switch";

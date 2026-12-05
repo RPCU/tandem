@@ -61,7 +61,7 @@ public abstract class VmStubsPuppets {
   }
 
   public static func TandemPuppetRules_ColliderOff(off: Bool, flat: Float, rise: Float) -> Bool {
-    if flat < 0.0 || AbsF(rise) > 2.2 {
+    if flat < 0.0 || AbsF(rise) > (off ? 3.2 : 2.2) {
       return false;
     }
     return flat <= (off ? 2.5 : 1.5);
