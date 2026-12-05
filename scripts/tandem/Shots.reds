@@ -391,9 +391,36 @@ public class TandemShots {
     let board = IsDefined(ai) ? ai.GetShootingBlackboard() : null;
     let readings = "";
     if IsDefined(npc) && IsDefined(senses) && IsDefined(combat) {
-      readings = s"; humanoid \(npc.IsHumanoid()), view ends from the chest \(npc.GetDistToTraceEndFromPosToMainTrackedObject(AdditionalTraceType.Chest)) m, from the hip \(npc.GetDistToTraceEndFromPosToMainTrackedObject(AdditionalTraceType.Hip)) m, to the target \(senses.GetVisibilityTraceEndToAgentDist(combat)) m, right arm's aim \(IsDefined(board) ? board.GetInt(GetAllBlackboardDefs().AIShooting.rightArmLookAtLimitReached) : -1)";
+      readings = s"; humanoid \(npc.IsHumanoid()), view ends from the chest \(npc.GetDistToTraceEndFromPosToMainTrackedObject(AdditionalTraceType.Chest)) m, from the hip \(npc.GetDistToTraceEndFromPosToMainTrackedObject(AdditionalTraceType.Hip)) m, to the target \(senses.GetVisibilityTraceEndToAgentDist(combat)) m, right arm's aim \(IsDefined(board) ? board.GetInt(GetAllBlackboardDefs().AIShooting.rightArmLookAtLimitReached) : -1)\(this.AimReadings(context, npc, combat))";
     }
     return s"\(read) part(s) read, true:\(StrLen(held) > 0 ? held : " none")\(readings)";
+  }
+
+  // (probe) What the right arm's look-at aims at (the shoot actions' RightHand
+  // look-at: the combat target's Chest slot by its shared belief position,
+  // the slot itself while the tracker sees it, AIActionLookat.Activate):
+  // whether the tracker sees the puppet, how far its belief and shared
+  // belief are from the puppet's Chest slot, and how far the NPC faces from
+  // it. Placide and the droid held with the arm's look-at in transition (1)
+  // while on the host's screen (b35, §13.218).
+  private func AimReadings(context: ScriptExecutionContext, npc: ref<ScriptedPuppet>, combat: ref<GameObject>) -> String {
+    let chest = combat.GetWorldPosition();
+    let body = combat as ScriptedPuppet;
+    let slots = IsDefined(body) ? body.GetSlotComponent() : null;
+    let transform: WorldTransform; // assigned on every path: read only when GetSlotTransform filled it
+    if IsDefined(slots) && slots.GetSlotTransform(n"Chest", transform) {
+      chest = WorldPosition.ToVector4(WorldTransform.GetWorldPosition(transform));
+    }
+    let toward = chest - npc.GetWorldPosition();
+    let forward = npc.GetWorldForward();
+    let facing = Vector4.GetAngleDegAroundAxis(toward, forward, new Vector4(0.0, 0.0, 1.0, 0.0));
+    let threat: TrackedLocation; // assigned on every path: read only after ThreatFromEntity fills it
+    if !TargetTrackingExtension.GetTrackedLocation(context, combat, threat) {
+      return s", facing \(facing) degrees off its Chest slot, not a threat of its tracker";
+    }
+    let belief = threat.location.position;
+    let shared = threat.sharedLocation.position;
+    return s", facing \(facing) degrees off its Chest slot; its tracker sees it \(threat.visible), belief \(Vector4.Distance(belief, chest)) m from the slot (accuracy \(threat.accuracy)), shared \(Vector4.Distance(shared, chest)) m (accuracy \(threat.sharedAccuracy))";
   }
 
   // ---- (guest) a proxy's own brain ----
