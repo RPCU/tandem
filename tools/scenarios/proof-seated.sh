@@ -13,14 +13,14 @@ pat "$(spot "${SEATED_AT:-kabuki-market}" | awk '{ print $1 + 3, $2, $3, $4 }')"
 # The street fills and is shared (cars within 100 m, their riders with them).
 pause 20 # settle: the street fills and is shared (no line says it is full)
 # "id ours|proxy seats metres-from-this-game's-V", a line per car.
+# shellcheck disable=SC2016 # awk's own fields
 rows() {
-  awk '{ sub(/\r$/, "") }
-    match($0, /street list: our V at /) { split(substr($0, RSTART + RLENGTH), v, " "); next }
-    match($0, /street list: [0-9]+ (ours|proxy) .* seats [0-9]+$/) {
-      k = split(substr($0, RSTART + 13), w, " ")
-      for (i = 3; i < k; i++) if (w[i] == "at") { x = w[i + 1]; y = w[i + 2]; z = w[i + 3]; break }
-      printf "%s %s %s %d\n", w[1], w[2], w[k], sqrt((x - v[1]) ^ 2 + (y - v[2]) ^ 2 + (z - v[3]) ^ 2)
-    }'
+  local program
+  program='{ sub(/\r$/, "") } match($0, /street list: our V at /) { split(substr($0, RSTART + RLENGTH), v, " "); next }'
+  program+=' match($0, /street list: [0-9]+ (ours|proxy) .* seats [0-9]+$/) { k = split(substr($0, RSTART + 13), w, " ");'
+  program+=' for (i = 3; i < k; i++) if (w[i] == "at") { x = w[i + 1]; y = w[i + 2]; z = w[i + 3]; break }'
+  program+=' printf "%s %s %s %d\n", w[1], w[2], w[k], sqrt((x - v[1]) ^ 2 + (y - v[2]) ^ 2 + (z - v[3]) ^ 2) }'
+  awk "$program"
 }
 share=90
 matched=0 differ=0 riders=0 same=" " both=" " far=0 seen=""
