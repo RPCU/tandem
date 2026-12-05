@@ -1056,6 +1056,7 @@ void Endpoint::RemovePlayer(net::PeerId peer, std::vector<SessionEvent> &out) {
   m_players.erase(player);
   m_askedNames.erase(player);
   m_hacksAsked.erase(player);
+  ForgetActionsAsked(player);
   m_appearances.erase(player);
   m_held.erase(player);
   m_seats.erase(player);
@@ -1200,8 +1201,10 @@ void Endpoint::OnHello(net::PeerId peer, const proto::Hello &hello,
     InheritNpcsOf(player, true, out);
     m_places[player] = {};
     ForgetStreams(player);
-    // ...that asked nothing yet (its old game's uploads are not its own)...
+    // ...that asked nothing yet (its old game's uploads and actions are not
+    // its own)...
     m_hacksAsked.erase(player);
+    ForgetActionsAsked(player);
     // ...nor did it see any body fall.
     for (auto &[npc, witnesses] : m_corpseWitnesses)
       witnesses.erase(player);
@@ -2874,8 +2877,24 @@ void Endpoint::SendNpcAction(const proto::NpcAction &action) {
   // The host's own action on a guest's NPC: its answer comes back to us.
   if (IsHost())
     if (const auto owner = NpcOwner(mine.npc); owner != proto::kNoPlayer && owner != m_you)
-      m_askers[mine.npc].push_back(m_you);
+      m_askers[mine.npc].push_back({m_you, mine.kind, net::NowUs()});
   AskOwner(mine.npc, mine);
+}
+
+void Endpoint::NoteActionAsked(const proto::NpcAction &action) {
+  auto &asked = m_actionsAsked[action.player];
+  if (asked.size() >= 64) // never answered (the request lapsed): the oldest NPCs' go
+    asked.erase(asked.begin());
+  ++asked[{action.npc, action.kind}];
+}
+
+void Endpoint::ForgetActionsAsked(proto::PlayerId player) {
+  m_actionsAsked.erase(player);
+  // Passed on to a guest owner: its answer still comes, in its turn, for nobody.
+  for (auto &[npc, askers] : m_askers)
+    for (auto &asker : askers)
+      if (asker.player == player)
+        asker.player = proto::kNoPlayer;
 }
 
 // ---- Other mods (docs/architecture/mod-compat.md) ----
@@ -2976,9 +2995,22 @@ void Endpoint::SendNpcActionReply(proto::PlayerId player, const proto::NpcAction
   if (!IsJoined() || m_ended)
     return;
   // A guest's answer goes to whoever asked: the host knows who.
-  if (!IsHost())
+  if (!IsHost()) {
     Send(m_hostPeer, reply);
-  else if (const auto peer = PeerOf(player))
+    return;
+  }
+  // Ours goes only to a request of that player's game now in the session
+  // (m_actionsAsked): an answer to its old game's would hold the NPC in the
+  // name of a game that never asked.
+  const auto asker = m_actionsAsked.find(player);
+  if (asker == m_actionsAsked.end())
+    return;
+  const auto asked = asker->second.find({reply.npc, reply.kind});
+  if (asked == asker->second.end())
+    return;
+  if (--asked->second == 0)
+    asker->second.erase(asked);
+  if (const auto peer = PeerOf(player))
     Send(*peer, reply);
 }
 

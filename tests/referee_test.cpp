@@ -1324,9 +1324,18 @@ TEST_CASE("referee: a clean session over loopback breaks no rule") {
   const auto deadline = std::chrono::steady_clock::now() + 1500ms;
   auto nextSend = std::chrono::steady_clock::now();
   std::uint32_t tick = 0;
-  bool spawned = false, asked = false;
+  bool spawned = false, asked = false, answered = false;
   while (std::chrono::steady_clock::now() < deadline) {
-    host->Update(1ms);
+    // The host's game answers the guest's grab once it heard it (an answer
+    // to nothing asked is not said).
+    for (const auto &event : host->Update(1ms))
+      if (const auto *by = std::get_if<events::NpcActionBy>(&event); by && !answered) {
+        answered = true;
+        host->SendNpcActionReply(by->action.player,
+                                 {.npc = 1, .kind = proto::NpcActionKind::Grab, .accepted = true});
+        host->SendNpcHold({.npc = 1, .player = 2, .how = proto::NpcHoldKind::Grappled});
+        host->BumpEpoch(proto::kEpochFastTravel);
+      }
     guest->Update(1ms);
     atHost.Tick();
     atGuest.Tick();
@@ -1351,12 +1360,10 @@ TEST_CASE("referee: a clean session over loopback breaks no rule") {
       asked = true;
       guest->SendCombat(proto::NpcStrike{.npc = 1, .damage = 10.f});
       guest->SendNpcAction({.npc = 1, .kind = proto::NpcActionKind::Grab});
-      host->SendNpcActionReply(2, {.npc = 1, .kind = proto::NpcActionKind::Grab, .accepted = true});
-      host->SendNpcHold({.npc = 1, .player = 2, .how = proto::NpcHoldKind::Grappled});
-      host->BumpEpoch(proto::kEpochFastTravel);
     }
   }
   REQUIRE(asked);
+  REQUIRE(answered);
   for (auto *referee : {&atHost, &atGuest})
     for (const auto &finding : referee->Take())
       FAIL_CHECK(finding.Line());

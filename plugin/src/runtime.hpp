@@ -91,6 +91,7 @@ struct ActionEvent {
   proto::Vec3 direction;
   bool accepted{};
   std::uint8_t reason{};
+  std::uint64_t atUs{}; // when it arrived (steady clock): a Request goes stale
 };
 
 // Fast travel together (scripts/tandem/Travel.reds): an offer to come to

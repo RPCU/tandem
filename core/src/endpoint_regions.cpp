@@ -1014,14 +1014,24 @@ bool Endpoint::OnOwnerMessage(net::PeerId peer, proto::PlayerId player,
             return true;
           },
           [&](const proto::NpcActionReply &reply) {
-            // To whoever asked: the oldest request passed on for this NPC.
+            // To whoever asked: the oldest request of that kind passed on
+            // for this NPC (a lapsed one gets no answer: its owner's game
+            // dropped it).
             const auto askers = m_askers.find(reply.npc);
-            if (askers == m_askers.end() || askers->second.empty())
+            if (askers == m_askers.end())
               return true;
-            const auto asker = askers->second.front();
-            askers->second.pop_front();
-            if (askers->second.empty())
+            auto &queue = askers->second;
+            const auto now = net::NowUs();
+            while (!queue.empty() && now > queue.front().atUs &&
+                   now - queue.front().atUs > kAskLapsedUs)
+              queue.pop_front();
+            const auto ask = std::ranges::find(queue, reply.kind, &Asker::kind);
+            const auto asker = ask != queue.end() ? ask->player : proto::kNoPlayer;
+            if (ask != queue.end())
+              queue.erase(ask);
+            if (queue.empty())
               m_askers.erase(askers);
+            // kNoPlayer: none, or it left or came back since (its old game asked).
             if (RouteToPlayer(asker, reply, player))
               out.push_back(events::NpcActionAnswered{reply});
             return true;
@@ -1109,9 +1119,11 @@ bool Endpoint::OnOwnerMessage(net::PeerId peer, proto::PlayerId player,
             // Passed on to a guest: its answer comes back to this player.
             if (const auto owner = NpcOwner(mine.npc);
                 owner != proto::kNoPlayer && owner != m_you && owner != player)
-              m_askers[mine.npc].push_back(player);
-            if (RouteToOwner(mine.npc, mine, player))
+              m_askers[mine.npc].push_back({player, mine.kind, net::NowUs()});
+            if (RouteToOwner(mine.npc, mine, player)) {
+              NoteActionAsked(mine);
               out.push_back(events::NpcActionBy{mine});
+            }
             return true;
           },
           [&](const proto::ShotHit &hit) {
