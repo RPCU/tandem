@@ -823,8 +823,9 @@ spot_here() {
   return 2
 }
 find_spot() {
-  local kind=$1 min=$2 max=$3 file=$cache/spots.txt saved place status line
-  local -a places=()
+  local kind=$1 min=$2 max=$3 file=$cache/spots.txt saved place status line w px py
+  local start=$SECONDS budget=${SPOT_SEARCH:-600} pins="${SPOT_TRIES:-16}"
+  local -a places=() searched=()
   saved=$(awk -v k="$kind" -v lo="$min" -v hi="$max" '$1 == k && $2 == lo && $3 == hi { print $4, $5, $6 }' "$file" 2>/dev/null | tail -1)
   [ -z "$saved" ] || places+=("$saved")
   # SPOT_FROM ("X Y Z"): that place instead of the fixtures, and the pins
@@ -840,14 +841,35 @@ find_spot() {
   # Off again once a spot is found: a scenario may read our V's health.
   cmd god on
   [ -z "${SPOT_FROM:-}" ] || at "$SPOT_FROM" try || true
+  # SPOT_DISTRICT=dogtown: pins of every sort (Dogtown has few activity
+  # pins: the 16 nearest its fixture were mostly Pacifica's, no nest seen,
+  # 2026-12-05), SPOT_TRIES (64) of them, a place not in Dogtown skipped.
+  [ -z "${SPOT_DISTRICT:-}" ] || pins="${SPOT_TRIES:-64} any"
   mark
-  cmd fixture pins "${SPOT_TRIES:-16}"
+  # shellcheck disable=SC2086 # (N, and "any")
+  cmd fixture pins $pins
   if await 'fixture: pins done' 10 >/dev/null; then
     while read -r place; do places+=("$place"); done < <(since | sed -n 's/.*fixture: pin [A-Za-z0-9_]* at [0-9.]* m (\([-0-9.]*\) \([-0-9.]*\) \([-0-9.]*\)).*/\1 \2 \3/p')
   fi
   for place in "${places[@]}"; do
+    ((SECONDS - start < budget)) || break
+    read -r px py _ <<<"$place"
+    # The game's entity list holds what streams round V: a place within
+    # 150 m of one searched adds nothing (pins stand in clusters).
+    if [ -n "${SPOT_DISTRICT:-}" ] && printf '%s\n' "${searched[@]}" |
+      awk -v x="$px" -v y="$py" 'NF >= 2 && (($1 - x) ^ 2 + ($2 - y) ^ 2 < 150 ^ 2) { near = 1 } END { exit !near }'; then
+      continue
+    fi
     echo "  find_spot $kind ($min-$max m): trying $place"
     at "$place" try || continue
+    if [ "${SPOT_DISTRICT:-}" = dogtown ]; then
+      query w strand where
+      if [[ $w != *"dogtown true"* ]]; then
+        echo "  find_spot $kind: $place is not in Dogtown: skipped"
+        continue
+      fi
+    fi
+    searched+=("$px $py")
     status=0
     spot_here "$kind" "$min" "$max" || status=$?
     if [ "$status" = 2 ]; then
@@ -874,7 +896,7 @@ find_spot() {
       return 0
     fi
   done
-  fail "find_spot: no $kind within $min-$max m of any fixture or of the ${SPOT_TRIES:-16} nearest activity pins, nor in the game's entity list within 1000 m of them"
+  fail "find_spot: no $kind within $min-$max m of any fixture or of the $pins nearest pins${SPOT_DISTRICT:+ (${#searched[@]} places in $SPOT_DISTRICT searched)}, nor in the game's entity list within 1000 m of them ($((SECONDS - start)) s of $budget)"
 }
 # at_device VAR KIND MIN MAX: at the spot VAR (a scenario's *_AT) names,
 # else find_spot KIND MIN MAX.

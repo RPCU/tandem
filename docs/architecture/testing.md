@@ -206,7 +206,10 @@ RECORD) at (X Y Z)`: Dogtown's for its sniper nests). `SPOT_FROM` ("X Y
 Z"): that place instead of the fixtures, and the pins nearest it
 (`pair-remote-nest`: the Dogtown spot `find-dogtown` kept as `dogtown X Y
 Z` in the spots file, which `strand-dogtown` reads too, else the `dogtown`
-fixture). At each place
+fixture). `SPOT_DISTRICT=dogtown` (`pair-remote-nest`): the `SPOT_TRIES`
+(64) pins of every sort nearest (`fixture pins N any`), one within 150 m
+of a place searched skipped, one `strand where` does not call Dogtown
+skipped. `SPOT_SEARCH` s at most (600). At each place
 (`at SPOT try`: one V does not reach is skipped) the nearest such device
 within MIN to MAX m is the spot; one farther within 200 m, V goes
 (MIN+MAX)/2 m from it (`device goto KIND M`) and asks again; none within

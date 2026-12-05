@@ -10,8 +10,12 @@ ensure host
 # kept for this game ($cache/spots.txt) or of the activity pins nearest it
 # (find_spot SPOT_FROM; kept in the spots file for the next run), else
 # of the `dogtown` fixture. None of the other fixtures, nor the pins near
-# the test field, had a nest (2026-12-01).
+# the test field, had a nest (2026-12-01). Pins of every sort, those in
+# Dogtown only (SPOT_DISTRICT): the 16 activity pins nearest its fixture
+# were mostly Pacifica's (2026-12-05).
 if [ -z "${NEST_AT:-}" ]; then
+  # shellcheck disable=SC2034 # (find_spot's)
+  SPOT_DISTRICT=dogtown
   # shellcheck disable=SC2034 # (find_spot's)
   SPOT_FROM=$(awk '$1 == "dogtown" { print $2, $3, $4 }' "$cache/spots.txt" 2>/dev/null | tail -1)
   # Else the `dogtown` fixture (a journal pin in Dogtown: fixtures.txt).
