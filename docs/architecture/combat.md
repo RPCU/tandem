@@ -200,7 +200,12 @@ perk`, `test stamina full`, `test blade report`, `BladeTest.reds`; arm
   `NpcHack` (action record, NPC, the upload time its perks give, whether
   it is traceable); the host keeps the real NPC being hacked for that long
   (`AIQuickHackStatusEffect.BeingHacked`, `…WithTraceableHack`), uploads
-  from several players at once, ended in arrival order. A guest's
+  from several players at once, ended in arrival order. A request older
+  than its upload time is dropped unanswered (the plugin's queue), and the
+  owner's endpoint says a guest's upload started only as the answer to a
+  request of that guest's game now in the session (a game thread stalled
+  across the guest's rejoin answered its old game's: soak-host 2026-12-05,
+  `reply.unasked`). A guest's
   non-stealth quickhack effect makes the host's NPC do what the game does
   for the host's V (`NonStealthQuickHackVictimEvent`): alert
   (`NPCStatesComponent.AlertPuppet`), turn on the guest's puppet

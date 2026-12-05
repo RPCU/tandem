@@ -1601,6 +1601,14 @@ private:
   std::set<proto::NpcId> m_took;
   // Host: who asked for each NpcAction passed on to a guest owner, in order.
   std::map<proto::NpcId, std::deque<proto::PlayerId>> m_askers;
+  // The uploads each player asked of our NPCs (NpcHackBy: NPC, action, how
+  // many), until our game says one started. A start nobody asked answers a
+  // request of an earlier game under that id (our game thread stalled across
+  // its rejoin, soak-host 2026-12-05: reply.unasked): not said. Gone with
+  // the player, or its return.
+  std::map<proto::PlayerId, std::map<std::pair<proto::NpcId, std::uint64_t>, std::uint32_t>>
+      m_hacksAsked;
+  void NoteHackAsked(const proto::NpcHack &hack);
   // Guest: the host's last OwnedDigest differed from ours.
   bool m_ownedDiffered{};
   std::uint64_t m_ownedResentUs{};

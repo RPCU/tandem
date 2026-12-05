@@ -154,8 +154,8 @@ TEST_CASE("a partner's quickhacks on devices: read from the bits, shown while li
 }
 
 TEST_CASE("a partner's quickhacks in a session: seen by the players linked with the hacker only") {
-  // The host says a's upload on an NPC it never spawned, which a never asked for.
-  test::ExpectReferee({"ids.unknown-npc", "reply.unasked"});
+  // The host says a's upload and effect on an NPC it never spawned.
+  test::ExpectReferee({"ids.unknown-npc"});
   std::string error;
   const Timing quick{.timeout = 1000ms, .takeover = 400ms};
   auto host = Endpoint::Host({"host"}, 0, error, quick);
@@ -183,10 +183,12 @@ TEST_CASE("a partner's quickhacks in a session: seen by the players linked with 
   for (auto &game : games)
     game.endpoint->SetLocalLink(game.own);
 
+  int hostAsked = 0;
   const auto pump = [&](const std::function<bool()> &done) {
     const auto cap = std::chrono::steady_clock::now() + test::Patience(4s);
     while (!done() && std::chrono::steady_clock::now() < cap) {
-      host->Update(1ms);
+      for (const auto &event : host->Update(1ms))
+        hostAsked += std::holds_alternative<events::NpcHackBy>(event) ? 1 : 0;
       if (a)
         a->Update(1ms);
       for (auto &game : games) {
@@ -233,7 +235,10 @@ TEST_CASE("a partner's quickhacks in a session: seen by the players linked with 
   }));
   CHECK_FALSE(games[1].links.LinkedWith(2));
 
-  // a's upload on a host NPC, then the effect it left (the host says both).
+  // a's upload on a host NPC, then the effect it left (the host says both,
+  // the upload's start as the answer to a's request).
+  a->SendNpcHack({.npc = 70, .action = 0xB11D, .uploadMs = 3000});
+  REQUIRE(pump([&] { return hostAsked > 0; }));
   host->SendNpcHackState({.npc = 70,
                           .player = 2,
                           .action = 0xB11D,

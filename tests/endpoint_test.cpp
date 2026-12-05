@@ -404,6 +404,65 @@ TEST_CASE("quickhacks: uploads to the host, states to all, NPC hacks and car hac
   CHECK(onHost->seconds == 2.f);
 }
 
+TEST_CASE("quickhacks: an upload starts only for the game that asked it, not its next one") {
+  // soak-host 2026-12-05: the host's game thread stalled 144 s with a guest's
+  // upload request queued; the guest came back twice under its id meanwhile,
+  // and the host then started the upload in its name (reply.unasked).
+  const auto port = NextPort();
+  std::string error;
+  auto host = Endpoint::Host({"host"}, port, error, kFast);
+  auto a = Endpoint::Join({"a"}, "127.0.0.1", port, error, kFast);
+  REQUIRE((host && a));
+  REQUIRE(Pump({host.get(), a.get()}, [&](std::size_t, const auto &) { return a->IsJoined(); }));
+  host->SendNpcSpawn({.npc = 7, .record = 1});
+  const auto id = a->You();
+  const proto::NpcHackState started{
+      .npc = 7, .player = id, .action = 0x55, .step = proto::HackStep::Started, .uploadMs = 1500};
+  const auto asked = [&](const std::vector<Endpoint *> &endpoints) {
+    return Pump(endpoints, [&](std::size_t i, const auto &events) {
+      return i == 0 && Has<events::NpcHackBy>(events);
+    });
+  };
+  const auto startsHeard = [&](const std::vector<Endpoint *> &endpoints) {
+    int heard = 0;
+    PumpFor(endpoints, 300ms, [&](std::size_t i, const auto &events) {
+      for (const auto &event : events)
+        if (const auto *s = std::get_if<events::HostNpcHackState>(&event);
+            s && i == 1 && s->state.step == proto::HackStep::Started)
+          ++heard;
+    });
+    return heard;
+  };
+
+  // Asked once: said once; a second start of that one request is not said.
+  a->SendNpcHack({.npc = 7, .action = 0x55, .uploadMs = 1500});
+  REQUIRE(asked({host.get(), a.get()}));
+  host->SendNpcHackState(started);
+  host->SendNpcHackState(started);
+  CHECK(startsHeard({host.get(), a.get()}) == 1);
+
+  // Asked again, then a's game crashes and comes back under its id before
+  // the host's game answers: the answer was its old game's, not said.
+  a->SendNpcHack({.npc = 7, .action = 0x55, .uploadMs = 1500});
+  REQUIRE(asked({host.get(), a.get()}));
+  a.reset();
+  PumpFor({host.get()}, kFast.takeover + 100ms);
+  auto back = Endpoint::Join({"a"}, "127.0.0.1", port, error, kFast);
+  REQUIRE(back);
+  REQUIRE(Pump({host.get(), back.get()}, [&](std::size_t i, const auto &events) {
+    return i == 0 && Has<events::PlayerReturned>(events);
+  }));
+  REQUIRE(back->You() == id);
+  host->SendNpcHackState(started);
+  CHECK(startsHeard({host.get(), back.get()}) == 0);
+
+  // Its new game's own request is answered as ever.
+  back->SendNpcHack({.npc = 7, .action = 0x55, .uploadMs = 1500});
+  REQUIRE(asked({host.get(), back.get()}));
+  host->SendNpcHackState(started);
+  CHECK(startsHeard({host.get(), back.get()}) == 1);
+}
+
 TEST_CASE("an NPC's hit on a guest reaches that guest only, whole") {
   const auto port = NextPort();
   std::string error;
