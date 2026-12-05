@@ -125,6 +125,9 @@ public class TandemPropSync extends ScriptableSystem {
   public static func FindRadius() -> Float { return 40.0; }
   // (test) The candidates `props find` names, at most.
   public static func FindShown() -> Int32 { return 16; }
+  // (test) A body farther than this from its entity is in no physics world
+  // (a lamp post's lamp lies 8.4 m from its entity's place).
+  public static func FindPlaced() -> Float { return 20.0; }
 
   // Every tick in a session, after TandemObjectSync took the queue
   // (Objects.reds: TakeEvents routes props here).
@@ -726,7 +729,7 @@ public class TandemPropSync extends ScriptableSystem {
     let id = object.GetEntityID();
     if Equals(verb, "look") {
       let pose = body.GetTransform();
-      TandemNative.Log(s"props: looks at \(TandemNative.EntityHex(id)) (\(NameToString(object.GetClassName()))) part 0 at \(pose.position.X) \(pose.position.Y) \(pose.position.Z) simulated \(body.IsSimulated()) kinematic \(body.IsKinematic())");
+      TandemNative.Log(s"props: looks at \(TandemNative.EntityHex(id)) (\(NameToString(object.GetClassName()))) part 0 at \(pose.position.X) \(pose.position.Y) \(pose.position.Z) simulated \(body.IsSimulated()) kinematic \(body.IsKinematic()), \(FloatToStringPrec(TandemPropSync.FromEntity(object, body), 1)) m from its entity");
     } else if Equals(verb, "push") && (body.IsKinematic() || !body.IsSimulated()) {
       // Kinematic by design (a vending machine), or static (not simulated:
       // niwaki-plaza's ElectricLight, whose push moved nothing and told no
@@ -780,10 +783,20 @@ public class TandemPropSync extends ScriptableSystem {
     return s"\(FloatToStringPrec(pose.position.X, 2)) \(FloatToStringPrec(pose.position.Y, 2)) \(FloatToStringPrec(pose.position.Z, 2)) \(how) kinematic \(body.IsKinematic()) entity \(FloatToStringPrec(at.X, 2)) \(FloatToStringPrec(at.Y, 2)) \(FloatToStringPrec(at.Z, 2))";
   }
 
+  // (test) How far a body lies from its entity's place (0: no body).
+  public static func FromEntity(entity: ref<Entity>, body: ref<PhysicalBodyInterface>) -> Float {
+    if !IsDefined(entity) || !IsDefined(body) {
+      return 0.0;
+    }
+    let pose = body.GetTransform();
+    return Vector4.Distance(pose.position, entity.GetWorldPosition());
+  }
+
   // (test) The physics props within `radius` m of our V (props find [M];
   // find_prop, tools/scenario.sh): placed game objects (a static id, the
   // touch hook's) whose first physical mesh physics moves, simulated and
-  // not kinematic, as `props look` and `props push` take them. A car or a
+  // not kinematic, as `props look` and `props push` take them, its body
+  // within FindPlaced() of its entity (in the physics world). A car or a
   // puppet is not a prop (each has its own sync). Entity queries, no ray (a
   // ray cast down crashed the game at the command, 5cca1232): the game's
   // entity list (PlayerDevelopmentData.ScaleNPCsToPlayerLevel walks it)
@@ -802,6 +815,7 @@ public class TandemPropSync extends ScriptableSystem {
     let bodies = 0;
     let fixed = 0;
     let others = 0;
+    let away = 0;
     let found = 0;
     let nearest = "none";
     let nearestAt = radius + 1.0;
@@ -820,6 +834,11 @@ public class TandemPropSync extends ScriptableSystem {
         }
         if IsDefined(body) && !moves {
           fixed += 1;
+        } else if moves && TandemPropSync.FromEntity(entity, body) > TandemPropSync.FindPlaced() {
+          // Its body is not where its entity stands: no body in the physics
+          // world (a SurveillanceCamera's read 2,500 m off, axes swapped, and
+          // a push moved nothing, props-host 2026-12-05).
+          away += 1;
         } else if moves && (!IsDefined(object) || IsDefined(entity as VehicleObject) || IsDefined(entity as ScriptedPuppet)) {
           // A body physics moves that tandem does not follow as a prop.
           others += 1;
@@ -837,7 +856,7 @@ public class TandemPropSync extends ScriptableSystem {
         }
       }
     }
-    TandemNative.Log(s"props: find within \(radius) m: \(ArraySize(listed)) listed, \(ArraySize(targeted)) targeted, \(bodies) placed with a physical mesh, \(fixed) static or kinematic, \(others) moving but no prop (a car, a puppet, no game object), \(found) physics prop(s), nearest \(nearest)");
+    TandemNative.Log(s"props: find within \(radius) m: \(ArraySize(listed)) listed, \(ArraySize(targeted)) targeted, \(bodies) placed with a physical mesh, \(fixed) static or kinematic, \(away) away from their entity, \(others) moving but no prop (a car, a puppet, no game object), \(found) physics prop(s), nearest \(nearest)");
   }
 }
 
