@@ -77,7 +77,8 @@ pquery pmarked device "$device" mark
 expect_value "$pmarked" != 0
 shotpair pair-device-distract
 # Each game's NPCs walk over, on both games.
-# (Asked again until both crowds are 1.5 m nearer, 10 s at most.)
+# (Asked again until both crowds are 1.5 m nearer, 20 s at most: they
+# stroll, 1.2 m in the first 10 s at Arasaka plaza, 2026-12-05.)
 walk_from=$SECONDS
 while :; do
   npcs_near after ours "$place" 30 "$crowd"
@@ -85,7 +86,7 @@ while :; do
   read -r _ mean2 <<<"$after"
   read -r _ pmean2 <<<"$pafter"
   if awk -v a="$mean2" -v b="$pmean2" -v m="$mean" -v p="$pmean" 'BEGIN { exit !(a < m - 1.5 && b < p - 1.5) }'; then break; fi
-  ((SECONDS - walk_from < 10)) || break
+  ((SECONDS - walk_from < 20)) || break
   sleep 0.5
 done
 expect_value "$mean2" '<' "$(awk -v m="$mean" 'BEGIN { print m - 1.5 }')"
