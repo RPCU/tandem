@@ -10,15 +10,30 @@
 # copy's shots only; green and silent on both once turned.
 ensure host
 at_device TURRET_AT sentry 10 40
-partner_join
+mark
 cmd device near sentry
 expect 'devices: nearest sentry [0-9a-f]+ [A-Za-z]+ at ' 10
 turret=$(since | grep -oE 'nearest sentry [0-9a-f]+' | tail -1 | cut -d' ' -f3)
 note "the turret: $turret"
+# Hostile and on before the session, as turret-host: the spot's sentry
+# reads "off, friendly" in both saves (2026-12-05: host and partner, gates
+# `on false, turned true`, attitude friendly), and a turned or switched-off
+# turret takes nobody: taken or refused hung on what ran before in that
+# game (taken b28, b30; refused b29, b32 and 2026-12-05). The partner's
+# copy gets the host's state with the join.
+cmd device hostile sentry
+expect "devices: hostile $turret [A-Za-z]+ at " 10
+pause 2 # settle: its Friendly Mode undone (no line shows it)
+cmd device on sentry
+expect "devices: on $turret [A-Za-z]+ at " 10
+partner_join
 cmd where
 expect 'where: [-0-9.]+ ' 5
 read -r x y z < <(since | grep -oE 'where: [-0-9.]+ [-0-9.]+ [-0-9.]+' | tail -1 | awk '{ print $2, $3, $4 }')
 pat "$(awk -v x="$x" 'BEGIN { print x + 2.0 }') $y $z"
+pquery pstate device "$turret" state
+expect_value "$pstate" '~' '^on, '
+case $pstate in *friendly*) fail "the partner's copy of $turret is friendly: $pstate" ;; esac
 mark
 pmark
 # The partner's copy takes the partner's V: said, the host's turret takes
