@@ -1280,8 +1280,8 @@ then the record, flat and query names); `final.reds (2.50)`.
   `SpecialGrabCerberus`, `CerberusGrabAttack01`, effect tag
   `cerberus_grab_01`, puts `CerberusGrabAttackEffect01`, which deals
   `Effectors.CerberusAttackDamage` and can `ForceKill`) is named by no
-  TweakDB list: its behaviour tree chooses it (`CerberusBoss.*` signals).
-  Open. [2.5-verified] the records
+  TweakDB list: its behaviour tree chooses it (§13.209). [2.5-verified]
+  the records
 - **`Condition.TargetIsPlayer`** is an `AINPCTypeCond` (`allowedNPCTypes`
   `NPCType.AAny`, `invert`, target `CombatTarget`): true only for a
   `PlayerPuppet` (`AICondition.Check`, `:115006`; evaluated natively,
@@ -1299,3 +1299,61 @@ then the record, flat and query names); `final.reds (2.50)`.
   `BaseStatusEffect.TandemPlayerPuppet` gives every puppet). Whether the
   shooting pause is what holds Placide and the droid (§13.207) is for the
   #424 probe to say. [2.5-verified] the records, [2.5-untested] the fix
+
+### 13.209 Cerberus's behaviour tree: it turns and runs to the local V, grabs its combat target (2026-12-05, 2.50 `ep1_cerberus_combat.behavior` and the Cerberus workspots read offline, `tweakdb_ep1.bin`, the 2.50 scripts and the boss-cerberus logs of 2026-12-05; not run)
+
+Source: `ep1\gameplay\ai\behaviors\combat\ep1_cerberus_combat.behavior`
+(under `cerberus_root.behavior`) and the two workspots tagged
+`cerberus_grab_01`, from `ep1_2_gamedata.archive` (`tools/archive/rdar.py`,
+`cr2w.py`; the tree's `TweakAIAction` records named by
+`tweakdb_ep1.bin`); `final.reds (2.50)`; boss-cerberus (main 5c6c4550,
+12:00, host instance a, partner c).
+
+- **The tree.** A sequence: `CerberusAbsoluteSensePresetChange`,
+  `CerberusBoss.EquipCerberusBaseWeaponInstantly`, `CerberusBoss.RotateToPlayer`,
+  then a selector of repeat nodes (`repeatChildOnFailure`) running beside
+  `CerberusBoss.CerberusSprintToTarget`: the grab selector
+  `NPCAttacks.CerberusGrabSelector` (front `SpecialGrabCerberus`, back
+  `SpecialGrabCerberusBack`) while the target is reachable, a
+  `FindTeleportPositionForTakedown` finds room and three
+  `HorizontalLineTrace`s find no wall; `SpecialGrabCerberusWhenCannotReach1`
+  within 8 m; the back grabs when out of the target's view;
+  `CerberusBoss.NoEnoughSpaceForTakedown`; walking around the player
+  (`FindNavmeshPointAroundThePlayer`) while `CombatTargetNotReachable`.
+  No other attack: its fight is the grab, and `CerberusRangedKillTask`
+  (bosses.md). [2.5-verified]
+- **Player and combat target split.** The grab's conditions and attack
+  read `AIActionTarget.CombatTarget`; the turn (`RotateToPlayer`:
+  `Condition.PlayerAbove15deg`, `PlayerBelow15deg`, strafing target
+  Player), the sprint's move policy (`CerberusSprintToTarget_inline7`:
+  target and strafing target Player), the reachability's
+  `Condition.NotIsPlayerOnNavmesh`, the stand, crouch and dodge states and
+  `FindNavmeshPointAroundThePlayer` (`GetLocalPlayerControlledGameObject`,
+  `:467973`) read the local V (§13.206). [2.5-verified]
+- **The grab sweeps along the boss's facing.** `SpecialGrabCerberus`
+  turns nothing; its attack `NPCAttacks.CerberusGrabAttack01` (an
+  `Attack_Melee` record) is placed by the AI's `FillEffectData`
+  (`:411961`): a box 0.5 × 0.3 × 1.5 m swept from 0.25 to 5.85 m ahead of
+  the boss's forward, 1.5 m up; the back grab's box is 10 × 5 × 10 m, range
+  3. In boss-cerberus the puppet stood 3 m east of the boss and the host's
+  V 30 m south: the boss faced the host's V and swept past the puppet, its
+  `Grab` and Taunt every 1.07 s for the whole fight, the repeat node
+  starting it again. `tweaks/tandem/threats.tweak` points the turn, the
+  sprint and the navmesh test at the combat target (the player in single
+  player). [2.5-verified] the records, [2.5-untested] the fix
+- **A grab that lands is a finisher pair.** The workspots tagged
+  `cerberus_grab_01` (status `WorkspotStatus.SyncAnimation`) play
+  `finisher_01` in slot `ground_and_pound_sync_start`, the victim 2.3 m in
+  front; the victim's half has animations for
+  `player_man_skeleton.rig` and `player_woman_skeleton.rig` only
+  (`pma`/`pwa_005__militech_cerberus_takedown_sync.anims`), none for the
+  NPC rigs a puppet's body uses (`man_base`, `woman_base`, `man_big`,
+  `man_fat` listed empty). The executor is native
+  (`gameEffectExecutor_Finisher`, `gameRegular1v1FinisherScenario`); the
+  effect set naming it was not read. The grab's
+  `BaseStatusEffect.CerberusGrabAttackEffect01` deals
+  `Effectors.CerberusAttackDamage` at 0.3 s, then
+  `CerberusFinalKillAttackDamage` and `ForceKill` at 8.05 s, with
+  `ForcePreventResurrect`; with `TakedownsUnequipWeapons`, which only
+  Cerberus's two grabs apply. Whether a grab that reaches a puppet hits it
+  (and its V's game gets the hit) with no half to play: open. [native]

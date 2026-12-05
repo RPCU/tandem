@@ -107,3 +107,48 @@ CoverActions.CoverThrowGrenadeSelector_VeryHard_inline1 {
 ReactionsActions.SandevistanVersusSandevistan_inline12 {
   AND = [ "Condition.AbilityHasSandevistan", "Condition.TandemTargetIsPlayer", "Condition.StatusEffectSandevistanPlayerBuff" ];
 }
+
+// Cerberus (q305) turns and runs to the local V but grabs its combat target
+// (research §13.209): its behaviour tree (ep1_cerberus_combat.behavior)
+// turns it by CerberusBoss.RotateToPlayer and moves it by
+// CerberusBoss.CerberusSprintToTarget, both at AIActionTarget.Player (the
+// local V), then grabs along its own facing (a sweep 0.5 m wide and 6 m
+// long: the AI's FillEffectData). With a puppet as its combat target it
+// faced the host's V and swept past the puppet, once a second. Here it
+// turns and runs to its combat target, the player itself in single player.
+
+// The combat target more than 15 degrees off the boss's facing (vanilla's
+// Condition.TargetBelow15deg is the other half).
+Condition.TandemTargetAbove15deg : Condition.PlayerAbove15deg {
+  target = "AIActionTarget.CombatTarget";
+}
+
+// The combat target off the navmesh (Cerberus's "cannot reach").
+Condition.TandemNotIsTargetOnNavmesh : Condition.NotIsPlayerOnNavmesh {
+  target = "AIActionTarget.CombatTarget";
+}
+
+CerberusBoss.RotateToPlayer_inline1 {
+  AND = [ "Condition.TandemTargetAbove15deg" ];
+}
+
+CerberusBoss.RotateToPlayer_inline3 {
+  strafingTarget = "AIActionTarget.CombatTarget";
+}
+
+CerberusBoss.RotateToPlayer_inline5 {
+  OR = [ "Condition.TargetBelow15deg" ];
+}
+
+CerberusBoss.CerberusSprintToTarget_inline7 {
+  target = "AIActionTarget.CombatTarget";
+  strafingTarget = "AIActionTarget.CombatTarget";
+}
+
+CerberusBoss.CombatTargetNotReachable_inline2 {
+  OR = [ "Condition.TandemNotIsTargetOnNavmesh", "Condition.PathFindingFailed" ];
+}
+
+CerberusBoss.CombatTargetNotReachableAndCerberusOutOfPOV_inline2 {
+  OR = [ "Condition.TandemNotIsTargetOnNavmesh", "Condition.PathFindingFailed" ];
+}

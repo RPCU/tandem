@@ -196,6 +196,7 @@ found through this table, each number once.
 | 13.206 | Melee NPCs against a puppet: `NPCPuppet.OnPostInitialize` switches its visible object off (detection 0, taunts); a boss's grab at a puppet loops on the owner while only the victim's game plays the pair; the AI's sub actions a script sees | `combat.md` |
 | 13.207 | Placide and the Defender droid at a puppet: the owner's shooting action holds in Shoot and never reaches `AIWeapon.Fire` (no `NpcShot`), while the partner's proxy fires its own rounds; the probes | `combat.md` |
 | 13.208 | The AI's player-only conditions in TweakDB: the Sasquatch archetype grabs until its target wears the grab's mark (`NetwatcherGeneral`); `Condition.TargetIsPlayer` (19 lists: the shooting pause, accuracy, hacks, grenades) is false for a puppet; Cerberus's grab in its behaviour tree | `combat.md` |
+| 13.209 | Cerberus's behaviour tree: it turns and sprints to the local V (`AIActionTarget.Player`) but grabs its combat target along its own facing, so at a puppet it swept past every second; its grab is a finisher pair with no half for an NPC rig | `combat.md` |
 
 ## Top traps (one line each)
 
