@@ -351,6 +351,11 @@ game**. Engine facts: [`../research/engine/devices.md`](../research/engine/devic
   its glitch, and no copy glitches again while another game's NPCs keep
   theirs glitching (vanilla holds it while they investigate,
   `IsInvestigated`: that game's own). The word that it is over ends it.
+  What a guest tells of its copy after its own hack ended carries no
+  glitch (`devices::ToldFlags`): the game sets the hacked bit as a glitch
+  ends, and "hacked+glitching" told made the host's copy glitch again on
+  request, both copies held glitching and marked for good
+  (pair-device-glitch, pair-device-steam, 2026-12-05).
 - **State**: what the device is afterwards (on, off, disabled, hacked,
   glitching) is still `DeviceState`'s, which a late joiner and a device
   that streams in get: a copy that comes into a world glitching gets the
@@ -386,15 +391,19 @@ game**. Engine facts: [`../research/engine/devices.md`](../research/engine/devic
   glitch, a radio's noise; `RunHack`, `RunPrimed`), the hover then ended.
   The line `devices: E CLASS lists N willing investigator(s), M of our
 game's (its stimulus reaches R m)` says who will come; a proxy listed
-  comes on its owner's game, where that game's copy lists it. Not yet run
-  in game.
+  comes on its owner's game, where that game's copy lists it. Only an NPC
+  within that range is listed: a vending machine's reaches 12 m, and the
+  scenarios' crowds stood 12.04 m off (b30, b32, and on 64e5d19e with the
+  hover: 0 listed on both); they stand 8 m off now.
 - **Lesser paths** (`degradations.md`): `device hack not played` (no
   action of that kind here: the state follows, no look, no stimulus),
   `device hack unattributed` (no puppet of the hacker here: played from
   nobody, its crime nobody's).
 - **Marked**: on every other game, "Hacked by NAME" while the hack its
   copy plays holds (at least 5 s, `kHackMarkLeastS`: a trap set off at
-  once) or the device glitches ("A partner's hack, marked").
+  once) or the device glitches after a hack that lures (`devices::Lures`:
+  a distraction, a screen's glitch, a noise; a trap set off stays
+  glitching, spent) ("A partner's hack, marked").
 - **Who pays**: the hacker's game alone (its quickhack's upload). A
   replay goes through no upload: no RAM, no XP, no trace on the others.
 - Tests: `tests/devices_test.cpp` ("device hacks: …", "a device's
@@ -409,7 +418,8 @@ distract|glitch|overload|activate|blast|noise [KIND|ENTITY]` (our V's
   quickhack as the device's own plays it, with no upload),
   `device crowd N KIND|ENTITY [M [RECORD]]` (gangers M m from it, facing
   it), queries `device KIND|ENTITY where` (its place), `hack` (the hack
-  our copy plays: player, time left); the scenario helper `npcs_near`.
+  our copy plays: player, time left), `ride` (a lift: `at floor N`,
+  `moving to N`); the scenario helper `npcs_near`.
   Scenarios (none run yet), in order: `pair-device-distract` (ours, NPCs
   of both games), `pair-device-distract-guest` (the partner's),
   `pair-device-distract-streamed` (the partner comes back while it

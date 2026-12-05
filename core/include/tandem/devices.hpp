@@ -356,6 +356,12 @@ std::optional<float> HackLeft(float seconds, std::uint64_t startUs, std::uint64_
 inline constexpr float kPrimeS = 0.3f;
 float PrimeSeconds(std::int32_t kind, float leftS);
 
+// Whether a hack's kind lures NPCs to look (a distraction, a screen's
+// glitch, a radio's noise): its device's glitch is the lure. Another kind's
+// glitch is what it left (a trap set off stays glitching, spent:
+// ActivatedDeviceTransfromAnim.OnActivateDevice, ShouldGlitchOnActivation).
+bool Lures(std::int32_t kind);
+
 // Whether our copy plays a hack heard of another game: only a copy in our
 // world (else its state follows the session's word as it comes), and not
 // one that plays a hack still (ours or another's: it glitches once).
@@ -373,6 +379,16 @@ Replay ReplayOf(bool loaded, float playingLeftS);
 // glitch is over ends the hold (the script forgets the hack).
 inline constexpr float kGlitchHoldS = 30.f;
 std::uint16_t SeenFlags(std::uint16_t flags, bool known, std::uint16_t wanted, float endedAgoS);
+
+// The state bits a guest tells the host of a change of its copy (its V's
+// doing): after the hack its copy played ended (`endedAgoS` in [0,
+// kGlitchHoldS), as SeenFlags), without the glitch bit. That glitch is the
+// hack's, which every copy plays and ends on its own; told, the host's copy
+// would glitch again on request, its word holding both copies glitching
+// (the game sets the hacked bit as a glitch ends: "on, hacked+glitching"
+// told, both TVs glitching and marked for good, pair-device-glitch
+// 2026-12-05; an activation's at once, pair-device-steam).
+std::uint16_t ToldFlags(std::uint16_t flags, float endedAgoS);
 
 // Whether our copy's state bits are the session's word. Where our world
 // exposes every device's quickhacks by default (the ping preset's
@@ -395,8 +411,9 @@ bool TellsHack(std::int32_t kind, bool started, bool byOurV);
 // by NAME", devices.md "A partner's hack, marked"): while a hack of theirs
 // our copy plays holds (`playing`: a distraction, an overload, a trap set
 // off, kHackMarkLeastS at least), or the device glitches, on any device
-// (the hacker's lure); turned (friendly) or switched off by a quickhack
-// (`hacked`) on an enemy's device only.
+// (the hacker's lure: unless `kind`, the hack of theirs that left it so, is
+// one that lures nobody, Lures; < 0: none known); turned (friendly) or
+// switched off by a quickhack (`hacked`) on an enemy's device only.
 inline constexpr float kHackMarkLeastS = 5.f;
-bool Marked(std::int8_t status, std::uint16_t flags, bool enemy, bool playing);
+bool Marked(std::int8_t status, std::uint16_t flags, bool enemy, bool playing, std::int32_t kind);
 } // namespace tandem::devices

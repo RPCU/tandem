@@ -146,7 +146,7 @@ struct TandemDeviceNative : Red::IScriptable {
     return out;
   }
 
-  // The rules (devices::ReplayOf, SeenFlags, Matches, Marked).
+  // The rules (devices::ReplayOf, SeenFlags, ToldFlags, Matches, Marked).
   static std::int32_t ReplayOf(bool loaded, float playingLeft) {
     return static_cast<std::int32_t>(devices::ReplayOf(loaded, playingLeft));
   }
@@ -162,9 +162,13 @@ struct TandemDeviceNative : Red::IScriptable {
   static bool TellsHack(std::int32_t kind, bool started, bool byOurV) {
     return devices::TellsHack(kind, started, byOurV);
   }
-  static bool Marked(std::int32_t status, std::int32_t flags, bool enemy, bool playing) {
+  static std::int32_t ToldFlags(std::int32_t flags, float endedAgo) {
+    return devices::ToldFlags(static_cast<std::uint16_t>(flags), endedAgo);
+  }
+  static bool Marked(std::int32_t status, std::int32_t flags, bool enemy, bool playing,
+                     std::int32_t kind) {
     return devices::Marked(static_cast<std::int8_t>(status), static_cast<std::uint16_t>(flags),
-                           enemy, playing);
+                           enemy, playing, kind);
   }
   static float HackMarkLeast() { return devices::kHackMarkLeastS; }
   static float PrimeSeconds(std::int32_t kind, float left) {
@@ -195,6 +199,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemDeviceNative, "TandemDeviceNative", {
   RTTI_METHOD(TakeHacks);
   RTTI_METHOD(ReplayOf);
   RTTI_METHOD(SeenFlags);
+  RTTI_METHOD(ToldFlags);
   RTTI_METHOD(Matches);
   RTTI_METHOD(TellsHack);
   RTTI_METHOD(Marked);

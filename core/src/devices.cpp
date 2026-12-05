@@ -388,11 +388,14 @@ std::optional<float> HackLeft(float seconds, std::uint64_t startUs, std::uint64_
   return left >= kHackLeastS ? std::optional<float>(left) : std::nullopt;
 }
 
+bool Lures(std::int32_t kind) {
+  return kind == static_cast<std::int32_t>(proto::DeviceHackKind::Distraction) ||
+         kind == static_cast<std::int32_t>(proto::DeviceHackKind::GlitchScreen) ||
+         kind == static_cast<std::int32_t>(proto::DeviceHackKind::HighPitchNoise);
+}
+
 float PrimeSeconds(std::int32_t kind, float leftS) {
-  const bool looked = kind == static_cast<std::int32_t>(proto::DeviceHackKind::Distraction) ||
-                      kind == static_cast<std::int32_t>(proto::DeviceHackKind::GlitchScreen) ||
-                      kind == static_cast<std::int32_t>(proto::DeviceHackKind::HighPitchNoise);
-  return looked && leftS >= kPrimeS + kHackLeastS ? kPrimeS : 0.f;
+  return Lures(kind) && leftS >= kPrimeS + kHackLeastS ? kPrimeS : 0.f;
 }
 
 Replay ReplayOf(bool loaded, float playingLeftS) {
@@ -409,6 +412,11 @@ std::uint16_t SeenFlags(std::uint16_t flags, bool known, std::uint16_t wanted, f
   return flags;
 }
 
+std::uint16_t ToldFlags(std::uint16_t flags, float endedAgoS) {
+  const bool ended = endedAgoS >= 0.f && endedAgoS < kGlitchHoldS;
+  return ended ? static_cast<std::uint16_t>(flags & ~proto::kDeviceGlitching) : flags;
+}
+
 bool Matches(std::uint16_t flags, std::uint16_t wanted, bool exposedByDefault) {
   const std::uint16_t compared =
       exposedByDefault ? static_cast<std::uint16_t>(~proto::kDeviceExposed) : 0xFFFF;
@@ -423,8 +431,8 @@ bool TellsHack(std::int32_t kind, bool started, bool byOurV) {
          hack == proto::DeviceHackKind::Activate || hack == proto::DeviceHackKind::AoeDamage;
 }
 
-bool Marked(std::int8_t status, std::uint16_t flags, bool enemy, bool playing) {
-  if (playing || (flags & proto::kDeviceGlitching) != 0)
+bool Marked(std::int8_t status, std::uint16_t flags, bool enemy, bool playing, std::int32_t kind) {
+  if (playing || ((flags & proto::kDeviceGlitching) != 0 && (kind < 0 || Lures(kind))))
     return true;
   const bool turned = (flags & proto::kDeviceFriendly) != 0;
   const bool shutDown = status == proto::kDeviceOff && (flags & proto::kDeviceHacked) != 0;
