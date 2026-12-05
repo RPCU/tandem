@@ -529,14 +529,13 @@ public class TandemVmTestTraffic {
 
   // overlap_despawn = remove: a parked car of ours where another game runs
   // our area goes from our world once out of sight, two a second at most;
-  // one before our eyes waits.
+  // one before our eyes waits. own_crowd unset: suppress, the default since
+  // the crowd's walk crash was fixed (#372).
   public static func TestShareRemovesOutOfSight() -> Void {
     VmScene.Reset();
     VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
     TandemVmSetInt("notOurArea", 1);
     TandemVmSetStr("setting:overlap_despawn", "remove");
-    // The suppression (own_crowd = suppress, as the test roles set it).
-    TandemVmSetStr("setting:own_crowd", "suppress");
     let system = VmTandemSystem.Register();
     let traffic = new TandemTraffic();
     traffic.VmTestStart(10.0, 7u);
@@ -551,13 +550,13 @@ public class TandemVmTestTraffic {
     TandemVmEqualInt(TandemVmGetInt("disposed"), 2, "the second, 0.6 s on");
   }
 
-  // own_crowd = keep (the default while the crowd's crash is fixed): held
-  // back, none removed.
+  // own_crowd = keep (a player's choice): held back, none removed.
   public static func TestShareKeepsOwnCrowd() -> Void {
     VmScene.Reset();
     VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
     TandemVmSetInt("notOurArea", 1);
     TandemVmSetStr("setting:overlap_despawn", "remove");
+    TandemVmSetStr("setting:own_crowd", "keep");
     let system = VmTandemSystem.Register();
     let traffic = new TandemTraffic();
     traffic.VmTestStart(10.0, 7u);
