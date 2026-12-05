@@ -135,6 +135,10 @@ public class TandemTraffic {
   private let m_waitingNear: Float;
   private let m_lastCheck: Float;
   private let m_now: Float;
+  // Riders: when the riders near the other Vs were last asked, and how many
+  // cars were asked then (said when it changes).
+  private let m_ridersAt: Float;
+  private let m_ridersAsked: Int32;
   // TandemSync.Rebuilds() as Check last saw it, and when it moved.
   private let m_streetRebuilds: Int32;
   private let m_rebuiltAt: Float;
@@ -311,8 +315,51 @@ public class TandemTraffic {
     this.m_adopted = kept;
   }
 
+  // The riders of our crowd cars near another V (engine facts
+  // traffic-police.md §13.217, §13.218; traffic.md, "Occupants"): the engine
+  // spawns a crowd car's riders near our camera only and keeps bodies in our
+  // world near our V only, so a car of ours near a partner far from us had
+  // nobody at its wheel on either game. Twice a second the other Vs' places
+  // (the viewers past the first, our V) go to the population system, which
+  // keeps the bodies near them in our world, and each car of ours near one
+  // of them has its occupant spawner spawn its riders; the seats are then
+  // read and shared as near our V (OurRiders, Npcs.reds RefreshSeated).
+  private func Riders(viewers: array<Vector4>) -> Void {
+    if this.m_now - this.m_ridersAt < TandemTrafficRules.RiderInterval() && this.m_now >= this.m_ridersAt {
+      return;
+    }
+    this.m_ridersAt = this.m_now;
+    let others: array<Vector4>;
+    let i = 1;
+    while i < ArraySize(viewers) {
+      ArrayPush(others, viewers[i]);
+      i += 1;
+    }
+    TandemWheels.SetPartnerPlaces(others);
+    let asked = 0;
+    for car in this.m_cars {
+      let body = car.mine && ArraySize(others) > 0 ? TandemTraffic.Body(this.m_game, car.body) : null;
+      if IsDefined(body) {
+        let here = body.GetWorldPosition();
+        let nearest = 1000000.0;
+        for other in others {
+          nearest = MinF(nearest, Vector4.Distance(here, other));
+        }
+        if TandemTrafficRules.WantsRiders(car.mine, nearest) && TandemWheels.SpawnRiders(body) {
+          asked += 1;
+        }
+      }
+    }
+    if asked != this.m_ridersAsked {
+      this.m_ridersAsked = asked;
+      TandemNative.LogDebug(s"street: \(asked) car(s) of ours near another V asked for their riders");
+    }
+  }
+
   // The session is over: the others' vehicles go, ours are our own again.
   public func End() -> Void {
+    let none: array<Vector4>;
+    TandemWheels.SetPartnerPlaces(none);
     for car in this.m_cars {
       if !car.mine {
         this.Retire(car);
@@ -1517,6 +1564,7 @@ public class TandemTraffic {
     // Our V in another world (Elsewhere.reds): nothing around it is the city's.
     let away = TandemElsewhere.AwayFromBody(this.m_game);
     this.ShareOurs(owns, away, entities, pools, viewers, afoot);
+    this.Riders(viewers);
     let heldBack = this.ShareNew(owns, away, entities, viewers);
     this.SwapFar(viewers);
     this.m_waiting = null;

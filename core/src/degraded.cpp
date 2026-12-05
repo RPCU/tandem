@@ -182,6 +182,10 @@ constexpr Info kCatalogue[] = {
     {"vehicle teleport guard", Degraded, State,
      "the engine's crash on a vehicle teleported while its physics are not ready (a car just "
      "spawned or being removed) is not guarded"},
+    // The riders of our crowd cars near another V (engine/riders.cpp).
+    {"partner riders", Degraded, State,
+     "a crowd car of ours near another V and far from ours shows nobody at its wheel, on "
+     "either game"},
 };
 
 std::size_t OrderOf(std::string_view id) {
