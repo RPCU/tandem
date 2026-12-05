@@ -1,4 +1,4 @@
-# Two games, whom enemies fight: a neutral ganger of the host's world the guest shoots first turns on the guest, not on the host; hostiles between both Vs share their targets over a fight (the counts of each V as their top threat)
+# Two games, whom enemies fight: a neutral ganger of the host's world the guest shoots first turns on the guest, not on the host; hostiles between both Vs: the one our V shoots turns on it, the rest keep the partner (the counts of each V as their top threat)
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
 # The rest of the aggro check: pair-combat-target (a guest alone, the host's
@@ -37,16 +37,29 @@ cmd npc hostile clear
 pcmd revive fresh
 pause 3 # settle: the hooligan cleared and the partner up before the hostiles; no line shows the clear
 # ---- both Vs present: the targets shared ----
+# Vanilla's threat (its regular threat calculation, research
+# §13.202) is the same sum for each V: distance, height, the current
+# target's hysteresis, damage taken from it, visibility, cover. Two Vs that
+# stand still are no reason to change target: in b32 every hostile kept the
+# partner's V, its first (injected) target, 48 reports of 48. Our V fires at
+# one: the damage term turns that one on our V, the rest keep the partner.
 mark
 cmd npc hostile
 cmd npc hostile
 cmd npc hostile
 expect 'npc hostile: .* spawning \(true\)' 10
-pause 5 # settle: the measured 36 s start once the hostiles have engaged (time-based)
+pause 2 # settle: the hostiles spawned before they are made immortal (no line before their first report)
+cmd npc hostile immortal
+expect 'npc hostile immortal: [1-9]' 5
+pause 3 # settle: the measured 36 s start once the hostiles have engaged (time-based)
+mkdir -p "$out"
+$game pilot run tools/pilot/routines/shoot-hostile.pilot >"$out/pilot-ours.log" 2>&1 &
+shooting=$!
 for _ in $(seq 1 12); do
   cmd npc threats
   pause 3 # settle: the reports' pace over the 36 s measured (time-based)
 done
+wait "$shooting" || note "our pilot: $(grep -E 'FAIL|WARN' "$out/pilot-ours.log" | tail -2 | tr '\n' ' ')"
 ours=$(since | grep -cE 'threats: npc [0-9]+ top our V' || true)
 theirs=$(since | grep -cE 'threats: npc [0-9]+ top player [0-9]+ ' || true)
 note "over 36 s, their top threat: our V $ours times, the partner's V $theirs times"
