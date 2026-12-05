@@ -114,6 +114,8 @@ public class TandemStorySystem extends ScriptableSystem {
   // the puppets we hid for it, and the other players busy in theirs.
   private let m_others: array<Uint32>;
   private let m_inPrivate: Bool;
+  // Why our scene is private, as last said (3 romance, 4 listed).
+  private let m_privateKind: Int32;
   private let m_forcedPrivate: Bool;
   private let m_lastPrivateCheck: Float;
   private let m_hiddenPuppets: array<Uint32>;
@@ -1608,16 +1610,31 @@ public class TandemStorySystem extends ScriptableSystem {
       this.m_inPrivate = want;
       TandemStory.SetPrivate(want);
       if want {
-        TandemNative.Log(s"story: private scene (\(kind == 3 ? "romance" : kind == 4 ? "listed private" : "forced"), tier \(tier)): the others see us busy");
+        this.SayPrivate(kind, tier);
       } else {
         this.ShowPuppets();
         TandemNative.Log("story: private scene over");
       }
     }
+    this.SayNewReason(want, kind, tier);
     // No other V intrudes: their puppets near us fade out while it lasts.
     if this.m_inPrivate {
       this.HidePuppets(player);
     }
+  }
+
+  // Private already, for another reason now (a listed scene, then a
+  // romance in the same place: pair-listen-romance lists the clinic's own
+  // dialogue, which holds our V there): said again.
+  private func SayNewReason(want: Bool, kind: Int32, tier: Int32) -> Void {
+    if want && kind >= 3 && kind != this.m_privateKind {
+      this.SayPrivate(kind, tier);
+    }
+  }
+
+  private func SayPrivate(kind: Int32, tier: Int32) -> Void {
+    this.m_privateKind = kind;
+    TandemNative.Log(s"story: private scene (\(kind == 3 ? "romance" : kind == 4 ? "listed private" : "forced"), tier \(tier)): the others see us busy");
   }
 
   private func HidePuppets(player: ref<PlayerPuppet>) -> Void {
