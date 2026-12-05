@@ -306,6 +306,22 @@ public class TandemRevive {
     return IsDefined(revive) && revive.m_protected && revive.m_testImmortal;
   }
 
+  // (test) A hit on our own V while TestKeepsUp: it must not empty its
+  // health (DamageSystem wraps at the end of this file). Only reads.
+  public static func TestKeepsHit(hitEvent: ref<gameHitEvent>) -> Bool {
+    if !IsDefined(hitEvent) || !IsDefined(hitEvent.target) || !IsDefined(hitEvent.attackData) {
+      return false;
+    }
+    let target = hitEvent.target;
+    return target == GetPlayer(target.GetGame()) && TandemRevive.TestKeepsUp(target);
+  }
+
+  // (test) The health floor (percent) a kept V's hits stop at: vanilla's
+  // for an Immortal target (DrainStatPool, final.reds 2.50:179303).
+  public static func TestFloor() -> Float {
+    return 1.0;
+  }
+
   // Our V is dying and Second Heart does not save it: true if co-op keeps
   // it down (or out) instead of the death screen.
   public static func TakeDeath(owner: wref<GameObject>, forceKilled: Bool) -> Bool {
@@ -2156,6 +2172,33 @@ protected const final func EnterCondition(const stateContext: ref<StateContext>,
     return true;
   }
   return TandemRevive.AtFloor(scriptInterface.executionOwner);
+}
+
+// (test) "god immortal" in a session: a hit never empties our V's health.
+// Our override hides V's own god modes from HasGodMode, so the Immortal
+// floor DrainStatPool keeps (1 %, final.reds 2.50:179301) never held: the
+// partner's V stood under 1 % (0 % on the host's HUD) and the hit that
+// emptied it put it down (pair-blade-deflect, 2026-12-05). The hit keeps
+// that floor, and no killing blow (ApplyDamageSingle, :179156, leaves a
+// point). Only the hit's own data is written.
+@wrapMethod(DamageSystem)
+private final func DealDamages(hitEvent: ref<gameHitEvent>) {
+  if TandemRevive.TestKeepsHit(hitEvent) {
+    hitEvent.attackData.AddFlag(hitFlag.CannotKillPlayer, n"tandem_test");
+    hitEvent.attackData.SetMinimumHealthPercent(MaxF(hitEvent.attackData.GetMinimumHealthPercent(), TandemRevive.TestFloor()));
+  }
+  wrappedMethod(hitEvent);
+}
+
+// (test) The same for an instant kill (a finisher, the Kill flag), which
+// sets the health to its minimum without DealDamages: none on our V.
+@wrapMethod(DamageSystem)
+private final func ProcessInstantKill(hitEvent: ref<gameHitEvent>) {
+  if TandemRevive.TestKeepsHit(hitEvent) {
+    TandemNative.Log("revive: (test) an instant kill of our V refused: god mode");
+    return;
+  }
+  wrappedMethod(hitEvent);
 }
 
 // Second Heart first, by its own rules; then co-op keeps V down (or out)
