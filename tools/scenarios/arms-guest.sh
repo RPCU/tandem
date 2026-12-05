@@ -23,8 +23,9 @@ arm_run() {
   expect "outcomes: strike on proxy [0-9]+: [0-9.]+ health, [0-9.]+ poise, flags [0-9]+, zone [0-9]+, part -?[0-9]+, attack $RECORD" 5
   expect_peer 'npc [0-9]+ struck by player [0-9]+: [1-9][0-9]* health, [0-9]+ poise, flags 0x[0-9a-f]*[4-7c-f], zone [0-9]+, part -?[0-9]+, type (7|12), attack 0x[0-9a-f]{6,}' 10
   # A charged attack is strong melee (gamedataAttackType 12), the gorilla
-  # arms' too: the pilot charges from 1.2 m, within their reach (from 1.64
-  # m every one missed, as on any NPC: combat.md §13.201).
+  # arms' too: the pilot charges from 1.2 m, within their reach. Still none
+  # reached the proxy's pipeline from 0.7 m (2026-12-05 16:44): the
+  # "weapons: our V's melee attack" probe says what spawned (§13.201).
   expect_peer 'npc [0-9]+ struck by player [0-9]+: .*, type 12, attack 0x[0-9a-f]{6,}' 5
   note "$record: $(since | grep -cE "combat: status effect $RECORD on proxy [0-9]+ sent to its owner") status effect(s) of our hits sent to the host"
   # The proxy's own swings at our V act on nothing by themselves (the idle
