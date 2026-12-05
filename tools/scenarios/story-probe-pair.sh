@@ -5,6 +5,9 @@
 # What it cannot reach (story.md, "Story probes"): a real cinematic's
 # camera and cast, a vehicle scene, a mission's own branch.
 ensure host
+# The host's line (story line) voiced on the partner's puppet of our V:
+# its mouth moves only if the line's own event moves it (degradations.md).
+allow_fallback 'v lipsync'
 partner_join
 mark
 pmark

@@ -76,6 +76,9 @@ public class TandemPolice {
   // proxy handed over to us, or gone from the NPC map, is no proxy to look
   // up any more and stayed registered).
   private let m_viewers: array<Uint32>;
+  // We followed another owner's police (Watch ran since our game last ran
+  // the area).
+  private let m_watched: Bool;
   private let m_viewerBodies: array<EntityID>;
   // ...and whether any does now: read by the prevention system's own "police
   // in combat with the player" (PoliceAgentRegistry, below), on any thread.
@@ -292,6 +295,7 @@ public class TandemPolice {
     if !IsDefined(police) || !IsDefined(npcs) {
       return;
     }
+    this.m_watched = true;
     let chased = police.IsChasingPlayer();
     let bit = TandemPolice.BitOf(this.m_you);
     let seen: array<Uint32>;
@@ -342,9 +346,16 @@ public class TandemPolice {
   // our world kept our stars from ever going grey), or the session ends.
   private func Unwatch() -> Void {
     this.m_ownersSee = false;
+    // Said once as our game takes the area back, none left too (its own
+    // watch may have dropped them already: pair-police-area, b32).
     if ArraySize(this.m_viewers) == 0 {
+      if this.m_watched {
+        this.m_watched = false;
+        TandemNative.Log("police: 0 of the other owner's police no longer see our V for our prevention system");
+      }
       return;
     }
+    this.m_watched = false;
     for id in this.m_viewerBodies {
       this.Unregister(id);
     }
