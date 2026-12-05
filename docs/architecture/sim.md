@@ -310,7 +310,9 @@ The host's world adds each NPC's level (`NpcLevel`), its scale under the
 rules' enemy scaling (`NpcScale`: the players within 100 m), placed NPCs
 and vendors (`NpcPlaced`, `NpcVendor`: a placed one's death is the
 endpoint's `NpcDeath`), each hit's reaction and each fall's
-(`NpcReaction`), a body's rest 1.5 s after it fell (`CorpsePose`), a
+(`NpcReaction`), a body's rest 1.5 s after it fell (`CorpsePose`: a
+real Tyger Claw's 22 settled bodies, `GangerRest`, only for a record of
+that measured rig; a game lays no ragdoll of another count), a
 civilian's crime report on a guest that hurt it, killed it or fired near
 it (`Crime`; our own V's go to our own heat), and answers a guest's
 `Defended`, `HackTraced`, `WeakSpotHit` and `NpcRam` (its own V's weak
