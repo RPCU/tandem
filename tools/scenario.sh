@@ -697,83 +697,88 @@ await() {
   done
   return 1
 }
-# find_prop: our V stands near a physics prop (`props look` says
-# simulated true kinematic false: a bin, a crate, a chair; a vending
-# machine is kinematic by design, a lamp post static, and neither moves in
-# any game). Tried in turn: PROPS_AT, the spot found
-# last ($cache/spots.txt: prop X Y Z YAW), then every fixture not searched
-# in vain before (noprop X Y Z); at each, eight headings; PROPS_SEARCH s at
-# most (480: a sweep stops a scenario at 900). The mark is left at the
-# look that found it (its `props: looks at` line is the last since).
+# find_prop: our V stands within PROPS_RADIUS m (40) of a physics prop, a
+# placed one physics moves (simulated true kinematic false: a bin, a
+# crate, a chair; a vending machine is kinematic by design, a lamp post
+# static, and neither moves in any game), found by the game itself:
+# `props find` walks the entities round V (the game's entity list and the
+# targeting system's; no ray: one cast down crashed the game, 5cca1232).
+# Tried in turn: PROPS_AT, the spot found last ($cache/spots.txt: prop X Y
+# Z), every fixture, then the SPOT_TRIES (16) activity pins nearest the
+# test field (`fixture pins`); a spot with none (propless X Y Z there) is
+# skipped next time, until every one is. PROPS_SEARCH s at most (480: a
+# sweep stops a scenario at 900). The mark is left at the `props look HEX`
+# of the nearest found (its `props: looks at` line is the last since).
 find_prop() {
-  local file=$cache/spots.txt saved place px py pz yaw start=$SECONDS
-  local budget=${PROPS_SEARCH:-480}
+  local file=$cache/spots.txt saved place px py pz line hex start=$SECONDS
+  local budget=${PROPS_SEARCH:-480} radius=${PROPS_RADIUS:-40} unmarked=0
   local -a places=()
-  # A known prop first (PROP_KNOWN "SPOT HEX", none by default): named,
-  # not looked at (a test's teleport leaves V looking level, over the low
-  # props; rays cast down crashed the game, 5cca1232). Its `props: looks
-  # at` line is the last since, as for one faced. (niwaki-plaza's
-  # ElectricLight c728108ac4fc0403 is static: simulated false, the push
-  # moved nothing and told no touch, props-host 2026-12-05.)
-  local known=${PROP_KNOWN-} kspot khex
-  if [ -n "$known" ]; then
-    read -r kspot khex <<<"$known"
-    if at "$kspot" try; then
-      mark
-      cmd props look "$khex"
-      expect 'props: (looks at [0-9a-f]+|V looks at no placed entity)' 5
-      if since | has -E "props: looks at $khex .* simulated true kinematic false"; then
-        note "the known physics prop: $(since | grep -oE 'props: looks at [0-9a-f]+ \([A-Za-z]+\)' | tail -1)"
-        return 0
-      fi
-      echo "  find_prop: the known prop $khex is no physics prop here: searched by sight"
-    fi
-  fi
   if [ -n "${PROPS_AT:-}" ]; then
     places+=("$(spot "$PROPS_AT")") || fail "no fixture '$PROPS_AT' in $fixture_file"
   fi
-  saved=$(awk '$1 == "prop" { print $2, $3, $4, $5 }' "$file" 2>/dev/null | tail -1)
+  saved=$(awk '$1 == "prop" { print $2, $3, $4 }' "$file" 2>/dev/null | tail -1)
   [ -z "$saved" ] || places+=("$saved")
   while read -r place; do places+=("$(spot "$place")"); done < <(fixtures)
-  mkdir -p "$cache"
-  # Every spot marked by earlier runs (props-host's left none for
-  # props-guest and props-latecomer to search, 2026-12-01): the marks are
-  # stale, all are searched again.
-  local unmarked=0
-  for place in "${places[@]}"; do
-    read -r px py pz _ <<<"$place"
-    grep -qxF "noprop $px $py $pz" "$file" 2>/dev/null || unmarked=$((unmarked + 1))
-  done
-  if [ "$unmarked" = 0 ] && grep -q '^noprop ' "$file" 2>/dev/null; then
-    echo "  find_prop: every spot is marked noprop by an earlier run: all searched again"
-    { grep -v '^noprop ' "$file" || true; } >"$file.new" && mv "$file.new" "$file"
+  mark
+  cmd fixture pins "${SPOT_TRIES:-16}"
+  if await 'fixture: pins done' 10 >/dev/null; then
+    while read -r place; do places+=("$place"); done < <(since | sed -n 's/.*fixture: pin [A-Za-z0-9_]* at [0-9.]* m (\([-0-9.]*\) \([-0-9.]*\) \([-0-9.]*\)).*/\1 \2 \3/p')
   fi
+  mkdir -p "$cache"
+  touch "$file"
+  # (noprop lines: the search by sight's, before 2026-12-05: dropped.)
+  { grep -v '^noprop ' "$file" || true; } >"$file.new" && mv "$file.new" "$file"
+  # Every spot marked by earlier runs: the marks are stale (a prop pushed
+  # off, a sector streamed in late), all are searched again.
   for place in "${places[@]}"; do
     read -r px py pz _ <<<"$place"
-    # A spot searched before with no prop in view (not PROPS_AT): skipped.
+    grep -qxF "propless $px $py $pz" "$file" || unmarked=$((unmarked + 1))
+  done
+  if [ "$unmarked" = 0 ]; then
+    echo "  find_prop: every spot is marked propless by an earlier run: all searched again"
+    { grep -v '^propless ' "$file" || true; } >"$file.new" && mv "$file.new" "$file"
+  fi
+  # Invulnerable while it searches (gangers at a pin: find_spot); off
+  # again once found: a scenario may read our V's health.
+  cmd god on
+  for place in "${places[@]}"; do
+    read -r px py pz _ <<<"$place"
+    # A spot searched before with no physics prop (not PROPS_AT): skipped.
     if [ "$place" != "$(spot "${PROPS_AT:-none}" 2>/dev/null)" ] &&
-      grep -qxF "noprop $px $py $pz" "$file" 2>/dev/null; then
+      grep -qxF "propless $px $py $pz" "$file"; then
       continue
     fi
-    for yaw in 0 45 90 135 180 225 270 315; do
-      ((SECONDS - start < budget)) ||
-        fail "no physics prop faced within ${budget} s of searching (spots searched are kept in $file; the next run goes on from them): set PROPS_AT to a spot facing a bin, a crate or a chair"
-      at "$px $py $pz $yaw" try || continue 2
+    ((SECONDS - start < budget)) ||
+      fail "no physics prop within $radius m of any spot searched in ${budget} s (spots searched are kept in $file; the next run goes on from them)"
+    echo "  find_prop: searching within $radius m of $place"
+    at "$place" try || continue
+    mark
+    cmd props find "$radius"
+    if ! line=$(await 'props: find within ' 15); then
+      echo "  find_prop: no answer to props find at $place"
+      continue
+    fi
+    echo "  ${line#*props: }"
+    if [[ $line =~ nearest\ ([0-9a-f]{16}) ]]; then
+      hex=${BASH_REMATCH[1]}
+      # Read again by name: the line the scenarios take the prop from.
       mark
-      cmd props look
+      cmd props look "$hex"
       expect 'props: (looks at [0-9a-f]+|V looks at no placed entity)' 5
-      if since | has -E 'props: looks at .* simulated true kinematic false'; then
+      if since | has -E "props: looks at $hex .* simulated true kinematic false"; then
         {
-          grep -v '^prop ' "$file" 2>/dev/null || true
-          echo "prop $px $py $pz $yaw"
+          grep -v '^prop ' "$file" || true
+          echo "prop $px $py $pz"
         } >"$file.new" && mv "$file.new" "$file"
-        note "a physics prop faced at $px $py $pz $yaw: $(since | grep -oE 'props: looks at [0-9a-f]+ \([A-Za-z]+\)' | tail -1)"
+        note "a physics prop within $radius m of $px $py $pz: $(since | grep -oE 'props: looks at [0-9a-f]+ \([A-Za-z]+\)' | tail -1) (kept in $file)"
+        cmd god off
         return 0
       fi
-    done
-    echo "noprop $px $py $pz" >>"$file"
+      echo "  find_prop: $hex is no physics prop at a second look"
+    fi
+    echo "propless $px $py $pz" >>"$file"
   done
-  fail "no physics prop faced (props look: simulated true kinematic false) at any heading of PROPS_AT, the last spot found or any fixture: set PROPS_AT to a spot facing a bin, a crate or a chair"
+  fail "no physics prop (props find: simulated true kinematic false) within $radius m of PROPS_AT, the last spot found, any fixture or the ${SPOT_TRIES:-16} nearest activity pins"
 }
 # find_spot KIND MIN MAX: our V stands MIN to MAX m from a device of KIND
 # (`device near`'s kinds: barrel, mine, sentry, autodoor, camera…), for

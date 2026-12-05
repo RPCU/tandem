@@ -1,14 +1,14 @@
-# As a guest: the mock host moves the prop V looks at (held to its word, then at its rest), and our V's push on it is the host's to give
+# As a guest: the mock host moves a physics prop near V (held to its word, then at its rest), and our V's push on it is the host's to give
 # shellcheck shell=bash disable=SC2317,SC2154
-# Where: PROPS_AT (as props-host: V looking at a placed prop with a physics
-# body; unset: found in game, find_prop).
+# Where: PROPS_AT (as props-host: within 40 m of a placed prop physics
+# moves; unset: found in game, find_prop).
 # Verdict: our body is held while the host moves it, then lies at each rest
 # the host told (within 0.25 m, test query prop), given back to our physics
 # (not kinematic); our push reached the host, which moved it.
 # To look at: no stutter while held, no hop at the rest.
 ensure join
-# A physics prop: a known one (PROP_KNOWN), else PROPS_AT, the spot found last, else each
-# fixture, eight headings at each (find_prop).
+# A physics prop round V (props find): PROPS_AT, the spot found last, each
+# fixture, then the activity pins (find_prop).
 find_prop
 read -r prop px py pz < <(since | grep -oE 'props: looks at [0-9a-f]+ .* part 0 at [-0-9.]+ [-0-9.]+ [-0-9.]+' | tail -1 | awk '{ print $4, $(NF - 2), $(NF - 1), $NF }')
 note "prop $prop at $px $py $pz"

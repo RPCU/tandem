@@ -133,7 +133,8 @@ checked once a second (32 entries at most).
   game's scripts handle it only on `ActivatedDeviceTrap`).
 - Commands: `tools/game.sh cmd props` (counts), `props look [HEX]`,
   `props push [M/S] [HEX]` (the prop named, else the one V looks at, as
-  our V's touch: ours, or a push to the owner), `props at HEX`; `test query prop HEX` (the body's place, how it
+  our V's touch: ours, or a push to the owner), `props at HEX`,
+  `props find [M]` (the physics props round V); `test query prop HEX` (the body's place, how it
   stands, the entity's place).
 - Mock player: `--prop E:X,Y,Z[@S]` (its game moves the prop: 2 m east in
   1.5 s, then at rest), `--push-prop E:X,Y,Z[@S]`; a push it hears moves
@@ -145,7 +146,7 @@ Each ends in the scenario runner's `PASS` or `FAILED` line; the verdict is
 the bodies' places read on the game (`test query prop`) against the mock
 player's word.
 
-- **props-host**: the game hosts; V looks at a prop (`PROPS_AT`); the mock
+- **props-host**: the game hosts; V near a physics prop (`PROPS_AT`, else found: below); the mock
   guest stands beside it; `props push`. Checks: the mock hears the prop
   move and its rest, and the rest it heard is where the game's body lies
   (within 0.25 m); the game is not held by anyone. Look for: the prop
@@ -160,23 +161,38 @@ player's word.
   game out of any session until its rest: `coop leave`, then `coop join`);
   our body is put at the record's rest within 0.25 m.
 - All three need a physics prop: `props look` must say `simulated true
-kinematic false`. `find_prop` (`tools/scenario.sh`) first tries a known
-  one (`PROP_KNOWN` "SPOT HEX", none by default: named, not looked at,
-  since a test's teleport leaves V looking level and a ray cast down
-  crashed the game at the command, 5cca1232), then `PROPS_AT`,
-  the spot found last (`.cache/spots.txt`), then every fixture not
-  searched in vain before (`noprop` lines there), eight headings at each,
-  for `PROPS_SEARCH` s at most (480); a run cut short goes on next time.
+kinematic false`, and the game finds it itself, no spot found by hand.
+  `props find [M]` (`TandemPropSync.FindAround`) walks the entities within
+  M m of our V (40 by default): the game's own entity list
+  (`GameInstance.GetEntityList`, which `PlayerDevelopmentData.ScaleNPCsToPlayerLevel`
+  walks) and the targeting system's (`GetEntitiesAroundObject`, as
+  `parity`); entity queries, no ray (a ray cast down crashed the game at
+  the command, 5cca1232, reverted). It keeps what the props sync can
+  follow: a placed game object (a static id: the touch hook's) whose
+  first physical mesh is simulated and not kinematic, no car, no puppet;
+  it logs each (`props: found HEX`, 16 at most) and the counts, the
+  nearest last (`props: find within M m: … nearest HEX`).
+  `find_prop` (`tools/scenario.sh`) asks it at `PROPS_AT`, the spot found
+  last (`prop X Y Z` in `.cache/spots.txt`, an instance's under `.cache/instances/NAME/`), every fixture,
+  then the 16 activity pins nearest the test field (`fixture pins`,
+  `SPOT_TRIES`), within `PROPS_RADIUS` m (40), for `PROPS_SEARCH` s at most
+  (480); a spot with none is marked `propless` there and skipped until
+  every one is (the search by sight's `noprop` marks are dropped). The
+  nearest is read again by name (`props look HEX`): the line the
+  scenarios take the prop from. (Before 2026-12-05: eight headings of
+  `props look` at each fixture, and a known prop, `PROP_KNOWN` "SPOT HEX".)
   A body kinematic by design (the vending machine V faces at
   `kabuki-market`, 2026-11-28) or static (`simulated false`: the
   `ElectricLight` 48 m off at heading 45, `niwaki-plaza c728108ac4fc0403`,
-  `PROP_KNOWN`'s default until 2026-12-05,
+  the known prop until 2026-12-05,
   the one props-host passed with on 2026-11-29 on touches earlier tests
   told; pushed on 2026-12-05 it rested where it stood, 0 touches) moves by
-  no physics in any game: `props push` refuses it, and a held instance is
-  given back the kinematic state it had, not forced off. No entity prop
-  that physics moves is known at a fixture yet (§13.171: about 9 in 10 of
-  the street's are world nodes).
+  no physics in any game: `props find` passes over it, `props push`
+  refuses it, and a held instance is given back the kinematic state it
+  had, not forced off. How many entity props physics moves stand near the
+  fixtures is not known yet (§13.171: about 9 in 10 of the street's are
+  world nodes; of 1,963 entity bodies counted in Kabuki, 4 Dynamic and 144
+  left to their mesh).
 
 ## Open
 

@@ -26,7 +26,8 @@
 //
 // tools/game.sh cmd props (counts) | props look [HEX] (that prop, else the one V looks at) |
 // props push [M/S] [HEX] (pushes it, as our V's touch would) | props at HEX
-// (where a prop is here); test query prop HEX (TestQuery.reds).
+// (where a prop is here) | props find [M] (the physics props within M m of
+// our V); test query prop HEX (TestQuery.reds).
 
 public class TandemPropMotion {
   public let entity: EntityID;
@@ -120,6 +121,10 @@ public class TandemPropSync extends ScriptableSystem {
   public static func PushSpeed() -> Float { return 4.0; }
   // A prop's nominal mass where its body's own velocity setter is missing.
   public static func Mass() -> Float { return 10.0; }
+  // (test) How far round our V `props find` looks when nobody says.
+  public static func FindRadius() -> Float { return 40.0; }
+  // (test) The candidates `props find` names, at most.
+  public static func FindShown() -> Int32 { return 16; }
 
   // Every tick in a session, after TandemObjectSync took the queue
   // (Objects.reds: TakeEvents routes props here).
@@ -679,6 +684,11 @@ public class TandemPropSync extends ScriptableSystem {
       TandemNative.Log(s"props: \(hex) \(TandemPropSync.Where(game, TandemObjects.EntityFromHex(hex)))");
       return;
     }
+    if Equals(verb, "find") {
+      let radius = ArraySize(words) > 2 ? StringToFloat(words[2]) : 0.0;
+      TandemPropSync.FindAround(game, ours, radius > 0.0 ? radius : TandemPropSync.FindRadius());
+      return;
+    }
     // The prop named (a word of 16 hex digits: a known prop, found by its
     // entity, streamed in near V), else the one V looks at. A test's
     // teleport leaves V looking level, over the low props (b30); rays cast
@@ -746,7 +756,7 @@ public class TandemPropSync extends ScriptableSystem {
         TandemNative.Log(s"props: pushed \(TandemNative.EntityHex(id)) at \(speed) m/s: another game runs our area");
       }
     } else {
-      TandemNative.Log(s"props: unknown command: \(command) (props, props look [HEX], props push [M/S] [HEX], props at HEX)");
+      TandemNative.Log(s"props: unknown command: \(command) (props, props look [HEX], props push [M/S] [HEX], props at HEX, props find [M])");
     }
   }
 
@@ -768,6 +778,66 @@ public class TandemPropSync extends ScriptableSystem {
     }
     let at = entity.GetWorldPosition();
     return s"\(FloatToStringPrec(pose.position.X, 2)) \(FloatToStringPrec(pose.position.Y, 2)) \(FloatToStringPrec(pose.position.Z, 2)) \(how) kinematic \(body.IsKinematic()) entity \(FloatToStringPrec(at.X, 2)) \(FloatToStringPrec(at.Y, 2)) \(FloatToStringPrec(at.Z, 2))";
+  }
+
+  // (test) The physics props within `radius` m of our V (props find [M];
+  // find_prop, tools/scenario.sh): placed game objects (a static id, the
+  // touch hook's) whose first physical mesh physics moves, simulated and
+  // not kinematic, as `props look` and `props push` take them. A car or a
+  // puppet is not a prop (each has its own sync). Entity queries, no ray (a
+  // ray cast down crashed the game at the command, 5cca1232): the game's
+  // entity list (PlayerDevelopmentData.ScaleNPCsToPlayerLevel walks it)
+  // and the targeting system's (GetEntitiesAroundObject, as `parity`).
+  // Logs each found, then the counts and the nearest.
+  // script logic: a test command's search, engine queries only.
+  public static func FindAround(game: GameInstance, ours: ref<PlayerPuppet>, radius: Float) -> Void {
+    let here = ours.GetWorldPosition();
+    let listed = GameInstance.GetEntityList(game);
+    let targeted = ours.GetEntitiesAroundObject(radius);
+    let all = listed;
+    for entity in targeted {
+      ArrayPush(all, entity);
+    }
+    let seen: array<Uint64>;
+    let bodies = 0;
+    let fixed = 0;
+    let others = 0;
+    let found = 0;
+    let nearest = "none";
+    let nearestAt = radius + 1.0;
+    for entity in all {
+      let at = IsDefined(entity) ? entity.GetWorldPosition() : here;
+      let id = IsDefined(entity) ? entity.GetEntityID() : EntityID.FromHash(0ul);
+      let hash = EntityID.ToHash(id);
+      let distance = Vector4.Distance(here, at);
+      if IsDefined(entity) && EntityID.IsStatic(id) && distance <= radius && !ArrayContains(seen, hash) {
+        ArrayPush(seen, hash);
+        let body = TandemPropSync.Body(entity, 0);
+        let object = entity as GameObject;
+        let moves = IsDefined(body) && body.IsSimulated() && !body.IsKinematic();
+        if IsDefined(body) {
+          bodies += 1;
+        }
+        if IsDefined(body) && !moves {
+          fixed += 1;
+        } else if moves && (!IsDefined(object) || IsDefined(entity as VehicleObject) || IsDefined(entity as ScriptedPuppet)) {
+          // A body physics moves that tandem does not follow as a prop.
+          others += 1;
+        } else if moves {
+          found += 1;
+          let hex = TandemNative.EntityHex(id);
+          if found <= TandemPropSync.FindShown() {
+            let pose = body.GetTransform();
+            TandemNative.Log(s"props: found \(hex) (\(NameToString(object.GetClassName()))) part 0 at \(pose.position.X) \(pose.position.Y) \(pose.position.Z), \(FloatToStringPrec(distance, 1)) m: simulated true kinematic false");
+          }
+          if distance < nearestAt {
+            nearestAt = distance;
+            nearest = s"\(hex) (\(NameToString(object.GetClassName()))) at \(FloatToStringPrec(distance, 1)) m";
+          }
+        }
+      }
+    }
+    TandemNative.Log(s"props: find within \(radius) m: \(ArraySize(listed)) listed, \(ArraySize(targeted)) targeted, \(bodies) placed with a physical mesh, \(fixed) static or kinematic, \(others) moving but no prop (a car, a puppet, no game object), \(found) physics prop(s), nearest \(nearest)");
   }
 }
 
