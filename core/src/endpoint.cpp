@@ -2991,8 +2991,12 @@ void Endpoint::SendNpcAnims(const proto::NpcAnims &anims) {
 void Endpoint::SendNpcReaction(const proto::NpcReaction &reaction) {
   if (m_tracer)
     m_tracer->Call(proto::Message(reaction));
-  // The NPC's owner's word, for the games linked with it (regions.md).
-  if (!IsJoined() || m_ended || !m_npcs.contains(reaction.npc) || !OwnsNpc(reaction.npc))
+  // The NPC's owner's word, for the games linked with it (regions.md). Its
+  // death and its ragdoll come after its NpcGone (the game plays them once
+  // Npcs.reds has said it dead): the body's owner says them still.
+  const auto corpse = m_corpseOwner.find(reaction.npc);
+  const bool body = corpse != m_corpseOwner.end() && corpse->second == m_you;
+  if (!IsJoined() || m_ended || (!OwnsNpc(reaction.npc) && !body))
     return;
   SayNpc(reaction);
 }
