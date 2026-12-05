@@ -382,7 +382,7 @@ public class TandemTraffic {
     let bestFar = within;
     for car in this.m_cars {
       let body = TandemTraffic.Body(this.m_game, car.body);
-      if IsDefined(body) {
+      if IsDefined(body) && this.TestCar(body) {
         let where = body.GetWorldPosition();
         let far = Vector4.Distance(at, where);
         if far < bestFar {
@@ -395,7 +395,7 @@ public class TandemTraffic {
       return best;
     }
     for vehicle in this.m_live {
-      if IsDefined(vehicle) {
+      if IsDefined(vehicle) && this.TestCar(vehicle) {
         let where = vehicle.GetWorldPosition();
         let far = Vector4.Distance(at, where);
         if far < bestFar {
@@ -414,7 +414,7 @@ public class TandemTraffic {
     let bestFar = within;
     for car in this.m_cars {
       let body = TandemTraffic.Body(this.m_game, car.body);
-      if !car.mine && IsDefined(body) {
+      if !car.mine && IsDefined(body) && this.TestCar(body) {
         let far = Vector4.Distance(at, body.GetWorldPosition());
         if far < bestFar {
           best = body;
@@ -423,6 +423,16 @@ public class TandemTraffic {
       }
     }
     return best;
+  }
+
+  // (test) a car the test commands may take: no quest's (Judy's van parked
+  // by the test field never burned, street blow, and fell through the
+  // street once taken over, remote car: proof-wreck, pair-remote-car, b32)
+  // and none the game keeps from dying.
+  private func TestCar(body: ref<VehicleObject>) -> Bool {
+    let gods = GameInstance.GetGodModeSystem(this.m_game);
+    let id = body.GetEntityID();
+    return !body.IsQuest() && !gods.HasGodMode(id, gameGodModeType.Immortal) && !gods.HasGodMode(id, gameGodModeType.Invulnerable);
   }
 
   // The shared vehicle a body is the proxy of (0: none, or one we run).
@@ -778,7 +788,7 @@ public class TandemTraffic {
     let bestDistance = within;
     for car in this.m_cars {
       let body = TandemTraffic.Body(this.m_game, car.body);
-      if car.mine && IsDefined(body) && !body.IsDestroyed() {
+      if car.mine && IsDefined(body) && !body.IsDestroyed() && this.TestCar(body) {
         let d = Vector4.Distance(body.GetWorldPosition(), here);
         if d < bestDistance {
           bestDistance = d;
