@@ -203,7 +203,8 @@ travel` lists every fast-travel point, `fixture: travel NAME (DISTRICT,
 RECORD) at (X Y Z)`: Dogtown's for its sniper nests). `SPOT_FROM` ("X Y
 Z"): that place instead of the fixtures, and the pins nearest it
 (`pair-remote-nest`: the Dogtown spot `find-dogtown` kept as `dogtown X Y
-Z` in the spots file, which `strand-dogtown` reads too). At each place
+Z` in the spots file, which `strand-dogtown` reads too, else the `dogtown`
+fixture). At each place
 (`at SPOT try`: one V does not reach is skipped) the nearest such device
 within MIN to MAX m is the spot; one farther within 200 m, V goes
 (MIN+MAX)/2 m from it (`device goto KIND M`) and asks again. None anywhere
@@ -226,6 +227,7 @@ mine, 10 to 40 m), `pair-turret` (sentry, 10 to 40 m), `turret-host`,
 | `arasaka-park` | -209.26 -1454.22 7.60 0 | journal `#q112_mp_truck_drive_inside` ("Drive into Arasaka Industrial Park"); players' reports (perimeter turrets, cameras; hostile, empty after "Gimme Danger") | a turret 33 m off, the police's and off (2026-11-21): enough for the hands scenarios; `turret-host` and `turret-guest` need a sentry within 200 m, not seen yet | `turret-guest`, `turret-hands`, `turret-hands-busy`, `turret-host` |
 | `drake-ave` | -1608.11 1772.70 18.38 0 | `wat_lch_dataterm_02` (tracker) | an avenue with traffic for police pursuit points (the test field found 0); its turret, 27 m off, is the police's | `police-host-cars`, `police-spare-host`, `turret-friendly` |
 | `niwaki-plaza` | -230.49 306.01 29.55 0 | `wbr_hil_dataterm_01`, Gold Niwaki Plaza (tracker) | open plaza ground for `street.pilot` (14 m ahead, 8 m aside) | `pilot-street` |
+| `dogtown` | -1811.40 -2326.70 40.50 0 | journal `#mq304_mp_wait_wake_spot` (Phantom Liberty, "Wait for the wake": the plaza by Golden Pacific, Dogtown) | inside Dogtown, at street level (untried: `strand where` says) | `strand-dogtown`, `pair-remote-nest` (`SPOT_FROM`) |
 
 Sources: the journal's quest map pins (`journal-quest-data.json`, the RED
 modding wiki's export, as `engine/revive.md` §13.110); the fast-travel
