@@ -1,4 +1,4 @@
-# Two games, listening in (scene-replay.md §14), the other way: our V (the host) talks to a vendor, the partner (a guest) 4 m off hears the vendor's and our V's lines from their bodies, sees each subtitle once and the vendor in our scene's pose; nothing of it touches the partner's story; screenshot pairs
+# Two games, listening in (scene-replay.md §14), the other way: our V (the host) talks to a vendor (Misty), the partner (a guest) 2.5 m behind hears the vendor's and our V's lines from their bodies, sees each subtitle once and the vendor in our scene's pose; nothing of it touches the partner's story; screenshot pairs
 # shellcheck shell=bash disable=SC2317,SC2154,SC2034
 # needs two games
 # SCENE, ENTRY, HAND as pair-listen-vendor (here on our game). The host's
@@ -15,13 +15,17 @@ allow_fallback "workspot not entered"
 ensure host scene_test=on
 # Misty's default dialogue casts Misty from her shop's spawn set: at the
 # test field she is not there (her actor gone, no tier event, V never held:
-# b30). SCENE_AT (a fixture or "X Y Z") is where the Vs stand, by default
-# Viktor's clinic, next to her shop.
-scene_at=${SCENE_AT:-vik-clinic}
+# b30). SCENE_AT (a fixture or "X Y Z [YAW]") is where our V stands, by
+# default at her counter facing her (misty-counter): live_in offers its talk
+# choice only within 2.8 m of her, facing her (research story.md §13.216);
+# from Viktor's clinic, 31 m off, she never spoke and was no actor
+# (2026-12-05). The partner stands 2.5 m behind our V (BEHIND), out of
+# that reach.
+scene_at=${SCENE_AT:-misty-counter}
 PARTNER_KEYS=scene_test=on
 at "$scene_at"
 partner_join
-pat "$(spot "$scene_at" | awk '{ print $1 + 4, $2, $3, $4 }')"
+pat "$(spot "$scene_at" | awk -v d="${BEHIND:-2.5}" '{ r = $4 * 3.14159265 / 180; print $1 + d * sin(r), $2 - d * cos(r), $3, $4 }')"
 pcmd prompts face
 expect_partner "prompts face: our V [0-9.]+ m from player [0-9]+'s puppet, facing it" 12
 mark
@@ -52,17 +56,20 @@ expect 'listen: our conversation 0x[0-9a-f]+ plays for the players near \(play [
 expect_partner 'listen: .+.s conversation [0-9]+ begins \(play [0-9]+, .* s in\): we listen in' 10
 expect_partner 'listen: npc [0-9]+ acts in .+.s conversation' 10
 expect_partner 'listen: npc [0-9]+ follows .+.s conversation' 10
-# A line of it. Misty's live_in waits for V at her door (31 m from the
-# clinic, and not an NPC our game shares there: npc 0, 2026-12-05), and
-# Viktor's dialogue waits for V's choice: no line of the scene's own may
-# come. Then one of our V's, shown on our own subtitle board (story line),
-# as a spoken pick is: the same path to the players near.
-if ! await 'listen: our line said for the players near' 15 >/dev/null; then
-  note "no line of the scene's own in 15 s: our V's (story line)"
-  cmd story line A listen-in test line
-  expect 'listen: our line said for the players near \(npc 0, player [0-9]+' 10
+# A line of Misty's own: live_in waits for our V to take its talk choice;
+# taken with the game's choice key, as a player does (up to two picks).
+npc_line='listen: our line said for the players near \(npc [1-9][0-9]*,'
+if ! await "$npc_line" 5 >/dev/null; then
+  for pick in 1 2; do
+    cmd test choice
+    expect 'test choice: ' 5
+    $game key 33 >/dev/null || true
+    ! await "$npc_line" 15 >/dev/null || break
+    note "pick $pick: no line of Misty's yet"
+  done
 fi
-expect_partner 'listen: .+.s line [0-9]+ \(npc [0-9]+.*\): voiced, subtitle shown' 10
+since | has -E "$npc_line" || fail "no line of Misty's said for the players near: $(since | grep -E 'listen: (a line|our line|our pick)|test choice: ' | tail -4 | sed 's/.*\] //' | tr '\n' '|' | cut -c1-300)"
+expect_partner 'listen: .+.s line [0-9]+ \(npc [1-9][0-9]*.*\): voiced, subtitle shown' 10
 pcmd test query subtitles
 expect_partner 'test query: subtitles = [0-9]+ (own|stand-in) [0-9]+ ' 5
 pause 1 # settle: the screenshots show the line's subtitle
