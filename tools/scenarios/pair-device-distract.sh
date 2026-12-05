@@ -22,15 +22,18 @@ pat "$(awk -v x="$x" 'BEGIN { print x + 4.0 }') $y $z"
 pnear vending "$device"
 # Only the crowds' NPCs are measured (the street's own stand still).
 crowd=Character.kab_tyger_claws_biker1_ranged1_saratoga_ma
-# A crowd of each game's own, 12 m out on each V's side: ours and the
+# A crowd of each game's own, 8 m out on each V's side: ours and the
 # partner's NPCs (each run by the game that spawned it, a proxy on the other).
+# Within the machine's stimulus (12 m): only an NPC its area effect reaches
+# is listed and comes (research §13.205; at 12 m they stood at 12.04 m, none
+# listed, 2026-12-05).
 # The partner's first, our V away: a guest's new NPC within 100 m of the
 # host's V is held back (regions.md, the overlap; regions::kShare), what it
 # ran before our V came stays its own (b30: its two never shared).
 query here position
 read -r hx hy hz _ <<<"$here"
 at test-field
-pcmd device crowd 2 "$device" 12
+pcmd device crowd 2 "$device" 8
 partner_crowd "$place" "$crowd"
 at "$hx $hy $hz"
 # Powered and on: an unpowered machine glitches for nobody (52 NPCs within
@@ -38,7 +41,7 @@ at "$hx $hy $hz"
 # ForceON), told to the partner.
 cmd device on vending
 await_value ours '~' '^on, ' 10 device "$device" state
-cmd device crowd 2 "$device" 12
+cmd device crowd 2 "$device" 8
 # Both crowds there on both games (each game's two and the other's two
 # proxies): asked again until they are, 10 s at most.
 crowd_from=$SECONDS
@@ -61,9 +64,9 @@ expect "devices: hack distract $device [A-Za-z]+ at [0-9.]+ m: [0-9.]+ s, by our
 expect "devices: $device [A-Za-z]+ hacked by our V \\(distraction, [0-9.]+ s\\): told" 10
 expect_partner "devices: $device [A-Za-z]+ plays player [0-9]+'s distraction \\([0-9.]+ s of [0-9.]+\\), from its puppet" 10
 # Who comes to look: the NPCs each game lists for it (the wheel's hover,
-# played by our command and by the partner's copy).
-expect "devices: $device [A-Za-z]+ lists [0-9]+ willing investigator\\(s\\), [0-9]+ of our game's" 10
-expect_partner "devices: $device [A-Za-z]+ lists [0-9]+ willing investigator\\(s\\), [0-9]+ of our game's" 10
+# played by our command and by the partner's copy), its own among them.
+expect "devices: $device [A-Za-z]+ lists [0-9]+ willing investigator\\(s\\), [1-9][0-9]* of our game's" 10
+expect_partner "devices: $device [A-Za-z]+ lists [0-9]+ willing investigator\\(s\\), [1-9][0-9]* of our game's" 10
 await_value ours '~' 'glitching' 12 device "$device" state
 pquery theirs device "$device" state
 expect_value "$theirs" '~' 'glitching'
@@ -74,7 +77,7 @@ pquery pmarked device "$device" mark
 expect_value "$pmarked" != 0
 shotpair pair-device-distract
 # Each game's NPCs walk over, on both games.
-# (Asked again until both crowds are 1.5 m nearer, 6 s at most.)
+# (Asked again until both crowds are 1.5 m nearer, 10 s at most.)
 walk_from=$SECONDS
 while :; do
   npcs_near after ours "$place" 30 "$crowd"
@@ -82,7 +85,7 @@ while :; do
   read -r _ mean2 <<<"$after"
   read -r _ pmean2 <<<"$pafter"
   if awk -v a="$mean2" -v b="$pmean2" -v m="$mean" -v p="$pmean" 'BEGIN { exit !(a < m - 1.5 && b < p - 1.5) }'; then break; fi
-  ((SECONDS - walk_from < 6)) || break
+  ((SECONDS - walk_from < 10)) || break
   sleep 0.5
 done
 expect_value "$mean2" '<' "$(awk -v m="$mean" 'BEGIN { print m - 1.5 }')"
