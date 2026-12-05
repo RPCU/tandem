@@ -433,7 +433,11 @@ distract|glitch|overload|activate|blast|noise [KIND|ENTITY]` (our V's
   `device crowd N KIND|ENTITY [M [RECORD]]` (gangers M m from it, facing
   it), queries `device KIND|ENTITY where` (its place), `hack` (the hack
   our copy plays: player, time left), `ride` (a lift: `at floor N`,
-  `moving to N`); the scenario helper `npcs_near`.
+  `moving to N`); the scenario helpers `npcs_near` (a crowd's count and
+  mean distance), `npc_spots` (each NPC by its session id), `npc_came`,
+  `npc_gap` and `lure_investigators` (each game's own investigator 3 m
+  nearer within 20 s, its copy on the other game within 1.5 m: vanilla
+  sends one NPC per investigation spot, a crowd's mean hides it).
   Scenarios (none run yet), in order: `pair-device-distract` (ours, NPCs
   of both games), `pair-device-distract-guest` (the partner's),
   `pair-device-distract-streamed` (the partner comes back while it

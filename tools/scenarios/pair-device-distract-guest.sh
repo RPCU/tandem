@@ -1,4 +1,4 @@
-# Two games: the partner (a guest) distracts a vending machine with NPCs of both games near it; our copy (the host's) plays its hack from its puppet, marked "Hacked by" on ours, both games' NPCs walk over on both screens, and it ends on both at once
+# Two games: the partner (a guest) distracts a vending machine with NPCs of both games near it; our copy (the host's) plays its hack from its puppet, marked "Hacked by" on ours, each game's own investigator (one per investigation spot, as vanilla) walks over, seen on both screens, and it ends on both at once
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
 # devices.md, "A device's quickhack, on every copy": a guest's hack, the
@@ -6,7 +6,8 @@
 # in the guest's name); the other side is pair-device-distract.
 # Where: DEVICES_AT, else a vending machine 2 to 30 m from V (find_spot).
 # To look at: the machine glitching on both screens; the gangers of both
-# crowds walking to it on both; our minimap's mark in the partner's colour.
+# crowds turning to it, one of each walking to it, on both; our minimap's
+# mark in the partner's colour.
 ensure host
 at_device DEVICES_AT vending 2 30
 partner_join
@@ -42,14 +43,17 @@ crowd_from=$SECONDS
 while :; do
   npcs_near before ours "$place" 30 "$crowd"
   npcs_near pbefore partner "$place" 30 "$crowd"
-  read -r count mean <<<"$before"
-  read -r pcount pmean <<<"$pbefore"
+  read -r count _ <<<"$before"
+  read -r pcount _ <<<"$pbefore"
   if [ "$count" -ge 4 ] && [ "$pcount" -ge 4 ]; then break; fi
   ((SECONDS - crowd_from < 10)) || break
   sleep 0.5
 done
 expect_value "$count" '>=' 4
 expect_value "$pcount" '>=' 4
+# Where each NPC stands before the lure (by its session id, on both games).
+npc_spots was ours "$place" 30 "$crowd"
+npc_spots pwas partner "$place" 30 "$crowd"
 mark
 pmark
 # The partner's distraction: its own copy at once, told; ours plays it from
@@ -76,20 +80,10 @@ expect_value "$marked" != 0
 pquery pmarked device "$device" mark
 expect_value "$pmarked" = 0
 shotpair pair-device-distract-guest
-# (Asked again until both crowds are 1.5 m nearer, 20 s at most: they
-# stroll, 1.2 m in the first 10 s at Arasaka plaza, 2026-12-05.)
-walk_from=$SECONDS
-while :; do
-  npcs_near after ours "$place" 30 "$crowd"
-  npcs_near pafter partner "$place" 30 "$crowd"
-  read -r _ mean2 <<<"$after"
-  read -r _ pmean2 <<<"$pafter"
-  if awk -v a="$mean2" -v b="$pmean2" -v m="$mean" -v p="$pmean" 'BEGIN { exit !(a < m - 1.5 && b < p - 1.5) }'; then break; fi
-  ((SECONDS - walk_from < 20)) || break
-  sleep 0.5
-done
-expect_value "$mean2" '<' "$(awk -v m="$mean" 'BEGIN { print m - 1.5 }')"
-expect_value "$pmean2" '<' "$(awk -v m="$pmean" 'BEGIN { print m - 1.5 }')"
+# Each game's investigator walks over, seen on both games: vanilla sends
+# one NPC per investigation spot of the device, the rest turn and look
+# (research §13.205: one of 4 walking moved their mean 1.3 m).
+lure_investigators "$place" "$crowd" "$was" "$pwas"
 shotpair pair-device-distract-guest-looked
 # Its end: ours unmarked; the partner never asks us to end it.
 expect "devices: $device [A-Za-z]+ unmarked \\(player [0-9]+'s hack\\)" 45
