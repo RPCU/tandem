@@ -34,6 +34,27 @@ public abstract class VmStubsCombat {
     return out;
   }
 
+  public static func TandemCombatRules_StartForwarded(values: array<Float>, sent: array<Float>) -> array<Float> {
+    let ours = 0.0;
+    let theirs = 0.0;
+    for value in values {
+      ours += value;
+    }
+    for value in sent {
+      theirs += value;
+    }
+    if ours > 0.0 || theirs <= 0.0 {
+      return values;
+    }
+    let out: array<Float>;
+    let i = 0;
+    while i < Max(ArraySize(values), ArraySize(sent)) {
+      ArrayPush(out, i < ArraySize(sent) ? sent[i] : 0.0);
+      i += 1;
+    }
+    return out;
+  }
+
   public static func TandemCombatRules_PickSpot(index: Int32, matches: array<Bool>, dead: array<Bool>) -> Int32 {
     TandemVmSetStr("pick", s"\(index) \(ArraySize(matches))");
     if index >= 0 && index < ArraySize(matches) && matches[index] {

@@ -83,6 +83,20 @@ std::vector<float> CapForwarded(const std::vector<float> &values, const std::vec
   return out;
 }
 
+std::vector<float> StartForwarded(const std::vector<float> &values,
+                                  const std::vector<float> &sent) {
+  float ours = 0.f, theirs = 0.f;
+  for (const float value : values)
+    ours += value;
+  for (const float value : sent)
+    theirs += value;
+  if (ours > 0.f || !(theirs > 0.f))
+    return values;
+  std::vector<float> out(std::max(values.size(), sent.size()), 0.f);
+  std::copy(sent.begin(), sent.end(), out.begin());
+  return out;
+}
+
 std::int32_t PickSpot(std::int32_t index, const std::vector<bool> &matches,
                       const std::vector<bool> &dead) {
   const auto n = static_cast<std::int32_t>(matches.size());

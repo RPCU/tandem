@@ -75,6 +75,12 @@ float Allowance(float prevention, float recordMultiplier);
 // when their total is over it. Floats as the script's: in order, `float`.
 std::vector<float> CapForwarded(const std::vector<float> &values, const std::vector<float> &sent,
                                 bool standIn, float allowance, float oneShotCap);
+// The damage a forwarded hit starts our pipeline with (its first script
+// step, ConvertDPSToHitDamage): the attacker's side is the sender's, so
+// when our engine left it none (`values` totalling 0: an area attack queued
+// from a script loses its damage before that step, §13.200) while the
+// sender computed some, the sender's values; else ours as they are.
+std::vector<float> StartForwarded(const std::vector<float> &values, const std::vector<float> &sent);
 
 // ---- The NPC's owner: another V's fire on a weak spot of our NPC (TandemWeakSpots.Take) ----
 
