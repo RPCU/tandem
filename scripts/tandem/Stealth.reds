@@ -194,6 +194,10 @@ public class TandemStealth {
   private let m_noiseLog: Float;
   // The stimulus kinds whose record was described in the log (once each).
   private let m_described: array<Int32>;
+  // When the puppets' visible objects were last held as wanted (KeepSeen),
+  // and the bodies found switched the wrong way (said once each).
+  private let m_lastKeep: Float;
+  private let m_keptBodies: array<EntityID>;
 
   // This game shows other games' NPCs (proxies) at the moment.
   public static func ShowsProxies(game: GameInstance) -> Bool {
@@ -416,6 +420,40 @@ public class TandemStealth {
           applied.changes = changes;
           applied.on = puppet.GetEntityID();
           this.Apply(p, puppet, player, applied);
+        }
+      }
+    }
+    if this.m_now - this.m_lastKeep >= 1.0 {
+      this.m_lastKeep = this.m_now;
+      this.KeepSeen(system);
+    }
+  }
+
+  // Every second: each puppet's visible object (what NPC senses see it by)
+  // as its V's stealth and the spectating say (combat::PuppetSeen). Vanilla
+  // switches an NPCPuppet's off when its body is built
+  // (NPCPuppet.OnPostInitialize, final.reds 106825) and its downed-body
+  // tasks toggle it; Apply above acts on a stealth change only, so a body
+  // built after the last one, or switched off by the game, stayed unseen:
+  // the knife gangers read the puppet at detection 0 and only taunted
+  // (pair-combat-target, research §13.206).
+  private func KeepSeen(system: ref<TandemSystem>) -> Void {
+    let story = TandemStorySystem.Get(this.m_game);
+    let spectate = IsDefined(story) ? story.Spectate() : null;
+    for p in system.PuppetPlayers() {
+      let puppet = p == this.m_you ? null : system.PuppetOf(p);
+      if IsDefined(puppet) {
+        let spectating = IsDefined(spectate) && spectate.IsSpectator(p);
+        let wanted = TandemCombatRules.PuppetSeen(TandemNative.RemoteStealthFlags(p), spectating);
+        for component in puppet.GetComponents() {
+          if Equals(component.GetClassName(), n"senseVisibleObjectComponent") && NotEquals(component.IsEnabled(), wanted) {
+            component.Toggle(wanted);
+            let id = puppet.GetEntityID();
+            if !ArrayContains(this.m_keptBodies, id) {
+              ArrayPush(this.m_keptBodies, id);
+              TandemNative.Log(s"stealth: player \(p)'s puppet \(EntityID.ToDebugStringDecimal(id)) had its visible object \(wanted ? "off" : "on") (the game's switch): \(wanted ? "seen" : "unseen") by NPCs again");
+            }
+          }
         }
       }
     }

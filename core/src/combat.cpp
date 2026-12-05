@@ -123,4 +123,10 @@ OwnBlow LastBlowOf(float damage, float health, bool nonlethal, bool defeatMechan
     return OwnBlow::NotLast;
   return nonlethal && defeatMechanic ? OwnBlow::KnockOut : OwnBlow::Kill;
 }
+
+bool PuppetSeen(std::int32_t stealthFlags, bool spectating) {
+  return (stealthFlags & 1) == 0 && !spectating;
+}
+
+bool KeepsProxyHit(bool onOurV, bool ourVGrabbed) { return onOurV && ourVGrabbed; }
 } // namespace tandem::combat

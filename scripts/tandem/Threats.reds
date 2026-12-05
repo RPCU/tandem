@@ -295,9 +295,15 @@ public abstract class TandemThreats {
     return IsDefined(puppet) && Equals(GameObject.GetAttitudeBetween(npc, puppet), EAIAttitude.AIA_Hostile);
   }
 
+  // (probe) Degrees between an attacker's facing and the way to its target,
+  // flat (1000: none).
+  public static func FacingOff(owner: ref<GameObject>, who: ref<GameObject>) -> Float {
+    return TandemThreats.AngleTo(owner, who);
+  }
+
   // Degrees between an NPC's facing and the way to that entity, flat (1000:
   // none).
-  private static func AngleTo(npc: ref<NPCPuppet>, who: ref<GameObject>) -> Float {
+  private static func AngleTo(npc: ref<GameObject>, who: ref<GameObject>) -> Float {
     if !IsDefined(who) {
       return 1000.0;
     }
@@ -501,6 +507,51 @@ private final func SetCombatTarget(context: ScriptExecutionContext, target: ref<
     return;
   }
   wrappedMethod(context, target);
+}
+
+// (probe) Whether a melee NPC we run starts its blows at a puppet at all
+// (never started, or started and missed: research §13.206): each weapon
+// attack an action starts while its combat target is a puppet, its record,
+// how far and how far off its facing the puppet is, and the attack's reach.
+// job thread safe: it reads the action's context and the bodies and logs (a native); the wrapped method runs first, as is.
+@wrapMethod(AISubActionAttackWithWeapon_Record_Implementation)
+public final static func AttackWithWeapon(context: ScriptExecutionContext, record: wref<AISubActionAttackWithWeapon_Record>) -> AIbehaviorUpdateOutcome {
+  let outcome = wrappedMethod(context, record);
+  if TandemNative.IsStarted() {
+    let target = ScriptExecutionContext.GetArgumentObject(context, n"CombatTarget");
+    let owner = ScriptExecutionContext.GetOwner(context);
+    if IsDefined(owner) && TandemThreats.IsPuppet(target) {
+      let attack = IsDefined(record) ? record.Attack() : null;
+      let reach = IsDefined(record) ? record.AttackRange() : -1.0;
+      TandemNative.LogDebug(s"threats: npc \(EntityID.ToDebugStringDecimal(owner.GetEntityID()))'s attack \(IsDefined(attack) ? TandemNames.Of(attack.GetID()) : "none") starts at puppet \(EntityID.ToDebugStringDecimal(target.GetEntityID())) \(Vector4.Distance(owner.GetWorldPosition(), target.GetWorldPosition())) m off, \(TandemThreats.FacingOff(owner, target)) degrees off its facing, reach \(reach): \(EnumInt(outcome))");
+    }
+  }
+  return outcome;
+}
+
+// (probe) An action of an NPC we run that fails on its own condition while
+// its combat target is a puppet (AISubActionConditionalFailure: what a
+// grab's failure may be, §13.206): the conditions it names.
+// job thread safe: it reads the action's context and records and logs (a native); the wrapped method runs first, as is.
+@wrapMethod(AISubActionConditionalFailure_Record_Implementation)
+public final static func Update(context: ScriptExecutionContext, record: wref<AISubActionConditionalFailure_Record>, const duration: Float) -> AIbehaviorUpdateOutcome {
+  let outcome = wrappedMethod(context, record, duration);
+  if Equals(outcome, AIbehaviorUpdateOutcome.FAILURE) && TandemNative.IsStarted() && IsDefined(record) {
+    let target = ScriptExecutionContext.GetArgumentObject(context, n"CombatTarget");
+    let owner = ScriptExecutionContext.GetOwner(context);
+    if IsDefined(owner) && TandemThreats.IsPuppet(target) {
+      let names = "";
+      let count = record.GetConditionCount();
+      let i = 0;
+      while i < count {
+        let condition = record.GetConditionItem(i);
+        names += s" \(IsDefined(condition) ? TandemNames.Of(condition.GetID()) : "none")";
+        i += 1;
+      }
+      TandemNative.LogDebug(s"threats: npc \(EntityID.ToDebugStringDecimal(owner.GetEntityID()))'s action fails on its condition (\(TandemNames.Of(record.GetID())), after \(duration) s:\(names)) at puppet \(EntityID.ToDebugStringDecimal(target.GetEntityID()))");
+    }
+  }
+  return outcome;
 }
 
 // (probe) Melee NPCs and bosses taunt at a puppet they can reach and see

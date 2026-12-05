@@ -260,7 +260,14 @@ master)`; `workDynamicSyncBindCommandData`, `workSyncAnimClip` in RTTI).
    the pair's other entry, is not in the NPC's workspot instance. So it is
    not built; the owner registers it when it happens (`boss state`
    fallback: a boss in a workspot with a puppet within 3 m), for the
-   in-game runs to name the record.
+   in-game runs to name the record. In game (§13.206) the owner's boss
+   (Sasquatch, the animals' boss, Cerberus) starts its grab at the puppet
+   every 1 to 1.4 s and nothing of it reaches the puppet, while the
+   victim's game plays the pair with its own V and the proxy: that game
+   deals the pair's blows to its V (`TandemCombat.PairedBlow`). Why the
+   owner's grab fails and is chosen again is open; the owner's probes
+   (`threats: npc N's attack … starts at puppet`, `… action fails on its
+   condition`) name it.
 2. **A quest's own target**: quest nodes that aim an attack at "the
    player" (`questUseWeapon_ChimeraMetalstorm_NodeType`) aim at the host's
    V, the quest's player; both games see it.

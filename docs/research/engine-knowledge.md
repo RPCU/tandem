@@ -193,6 +193,7 @@ found through this table, each number once.
 | 13.203 | When a forced ragdoll gets its physics body: only from a pose the animation system made (a body on screen within 50 m, or forced visible); a request otherwise waits | `presence.md` |
 | 13.204 | Two Vs on one spot shove each other down the street (each copy drawn behind its V walks into ours); vanilla's collider switch for a body that must not push | `puppets.md` |
 | 13.205 | Who comes to look at a distraction: the device's willing investigators, filled by the quickhack wheel's hover, none for a hack run without it | `devices.md` |
+| 13.206 | Melee NPCs against a puppet: `NPCPuppet.OnPostInitialize` switches its visible object off (detection 0, taunts); a boss's grab at a puppet loops on the owner while only the victim's game plays the pair; the AI's sub actions a script sees | `combat.md` |
 
 ## Top traps (one line each)
 

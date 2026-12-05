@@ -55,6 +55,14 @@ struct TandemCombatRules : Red::IScriptable {
   static std::int32_t LastBlow(float damage, float health, bool nonlethal, bool defeatMechanic) {
     return static_cast<std::int32_t>(combat::LastBlowOf(damage, health, nonlethal, defeatMechanic));
   }
+  // Whether our NPCs see a remote V's puppet (combat::PuppetSeen).
+  static bool PuppetSeen(std::int32_t stealthFlags, bool spectating) {
+    return combat::PuppetSeen(stealthFlags, spectating);
+  }
+  // A proxy's own hit on our V kept: a paired grab's blow (combat::KeepsProxyHit).
+  static bool KeepsProxyHit(bool onOurV, bool ourVGrabbed) {
+    return combat::KeepsProxyHit(onOurV, ourVGrabbed);
+  }
 
   RTTI_IMPL_TYPEINFO(TandemCombatRules);
   RTTI_IMPL_ALLOCATOR();
@@ -68,4 +76,6 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemCombatRules, "TandemCombatRules", {
   RTTI_METHOD(PickSpot);
   RTTI_METHOD(ShotAim);
   RTTI_METHOD(LastBlow);
+  RTTI_METHOD(PuppetSeen);
+  RTTI_METHOD(KeepsProxyHit);
 });

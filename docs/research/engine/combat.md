@@ -1149,3 +1149,58 @@ Source: `final.reds (2.50)`; npcs-blast-guest and npcs-shoot-guest(-smart)
   vanilla's (the host's NPC would not fire unseen); the scenarios now
   keep our V at the test field, 6 m from the trio on open ground.
   [2.5-verified] for the geometry, the test-field run not yet done
+
+### 13.206 Melee NPCs against a puppet: an unseen body, and a boss's grab that only the victim's game plays (2026-12-05, 2.50 scripts and the boss-animals, boss-cerberus and pair-combat-target logs of 2026-12-02 and 12-05 read, not run)
+
+Source: `final.reds (2.50)`; boss-animals and boss-cerberus (main
+5c6c4550, 2026-12-05, host instance a, partner c), boss-sasquatch
+(2026-12-01, 12-02), pair-combat-target (2026-12-02).
+
+- **The knife gangers' puppet was unseen.** In every report of the
+  melee phase the owner's `npc hostile` line read the puppet at detection
+  0, not visible, `its visible object on false`, from the gangers' spawn
+  on; the bosses that read it at 100 had it on. `NPCPuppet.OnPostInitialize`
+  (`:106819`) switches off the component it resolves as `VisibleObject`
+  (`OnRequestComponents`, `:106795`): a living NPC is seen as an agent, its
+  visible object is for its body (`ReactionManagerComponent
+  .SetDownedBodyVisibleComponent`, `:72078`, from the unconscious and dead
+  body tasks, `:467133`, `:468196`). A puppet is an `NPCPuppet`, its
+  visible object grafted (Body.reds); only a stealth change of its V
+  turned it on again (Stealth.reds `Apply`), so a body built after it, or
+  switched by those tasks, stayed unseen. The script's melee conditions
+  read the senses (`AICondition.Check(AITargetCond_Record)`, `:114411`:
+  `MinDetectionValue` against `GetDetection`, `IsVisible` against
+  `IsAgentVisible`). The puppet's visible object is now held each second
+  as its V's camo and spectating say (`combat::PuppetSeen`). [2.5-verified]
+  the readings, [2.5-untested] the fix
+- **A boss's grab at a puppet.** On the owner, Sasquatch and the animals'
+  boss (1.25 m from the puppet, detection 100, visible) turn their upper
+  body Normal → Taunt with the voice `Grab` and 1 s of
+  `BaseStatusEffect.Invulnerable` every 1.4 s for the whole fight; Cerberus
+  every 1.07 s, its Taunt held 0.13 to 0.27 s. No other attack, no
+  `IsTargetObjectPlayer` asked, no hit on the puppet. The first grab put
+  the animals' boss in a scene on the owner for 10 s
+  (`ScriptInterface.IsEntityInScene`), and on the partner its V entered
+  workspot 0x511d8ea2cd40c016 with `BaseStatusEffect.Knockdown` for 12.8 s
+  (entries 8, 13, 21) while the proxy replayed the owner's pose: the
+  pair's blows, type 2 (Effect), landed on the partner's V as the proxy's
+  own and were dropped; then 12 more of the proxy's (types 3 and 12) over
+  23 s. Vanilla marks a V held in a grab by the workspot tag `Grab`
+  (`TemporaryUnequipDecisions`, `:545452`). The pair is played on the
+  victim's game only: its blows are now dealt there
+  (`combat::KeepsProxyHit`, `TandemCombat.PairedBlow`). [2.5-verified] the
+  readings, [2.5-untested] the fix
+- **Why the owner's grab fails, open.** The AI's actions, conditions and
+  targets are TweakDB data evaluated natively
+  (`TweakActionSystem.ActivationCheck`, `EvaluateActionTargetObject`); the
+  script side shows the sub actions a native action calls by record class
+  (`AISubActionAttackWithWeapon_Record_Implementation.AttackWithWeapon`,
+  `:411882`; `AISubActionConditionalFailure_Record_Implementation.Update`,
+  `:466454`, which fails an action on a condition and starts its
+  cooldowns; `AISubActionStartCooldown` skips them when the action ends
+  before `MinActionDuration`, a failure loop's mark). A grab that fails
+  before its cooldown is chosen again. The owner now logs each weapon
+  attack started at a puppet (record, distance, facing, reach) and each
+  action failed on its condition at one (the conditions' records). The
+  target kind `Player` (`gamedataAIActionTarget.Player`) is the local V
+  (`AIActionTarget.GetObjectLegacy`, `:116469`). [native]

@@ -148,7 +148,12 @@ to player N's FootStepSprint` (debug). Scenario `stealth-footsteps`;
   and the camo effect itself, which every game also shows; the visibility
   as the detection multiplier; crouch height for the visible point; fully
   blocking, the Relic's Emergency Cloaking: the NPCs around either V drop
-  the puppet as a threat and forget its detection, with no memory wipe). A V's noises (every
+  the puppet as a threat and forget its detection, with no memory wipe).
+  Every second each puppet's visible object is held on or off as its V's
+  camo and spectating say (`TandemStealth.KeepSeen`,
+  `combat::PuppetSeen`): vanilla switches an `NPCPuppet`'s off when the
+  body is built and in its downed-body tasks, and a puppet left so was
+  never detected (research §13.206). A V's noises (every
   stimulus its V broadcasts: gunshots, silenced shots, its movement) go to
   the games linked with it as `Noise` and are broadcast again from its
   puppet, for the NPCs each runs ("Movement noise" below). Grenade and other
