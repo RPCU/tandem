@@ -601,8 +601,13 @@ public class TandemStorySystem extends ScriptableSystem {
           this.m_listen.Leave();
           this.ForgetTiers();
           this.m_you = 0u;
-          // Left from the co-op menu with no other session chosen: solo again.
-          if !TandemStory.StoryOn() {
+          // Left from the co-op menu with no other session chosen: solo again,
+          // unless a co-op record of our V waits (Begin's own test): the trip
+          // home loads our save as the session ends, and this event can be
+          // read after that load, in the world the record is given in
+          // (hostworld-leave, b32: the story ended there, never ticked again,
+          // the gains never given).
+          if !TandemStory.StoryOn() && !TandemWorldOverlay.RecordPending() {
             TandemNative.Log("story: off (no session)");
             this.End();
           }
