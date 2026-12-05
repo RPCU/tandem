@@ -1479,3 +1479,45 @@ starts at puppet`): both missed (the front sweep is 0.25 m either side);
   navmesh point around its combat target (a wrap of
   `FindNavmeshPointAroundThePlayer`, vanilla's steps with the puppet's
   position). [2.5-verified] the readings, [2.5-untested] the wrap
+
+### 13.214 A proxy's stopped shots came after our V was down; what failed pair-blade-deflect (2026-12-05, the pair-blade-deflect, pair-shot-shape, pair-arms, boss-woodman and soak logs of 2026-12-01 to 12-05 read, not run)
+
+Source: pair-blade-deflect (main bfe012b9, 22:32, host on instance a,
+partner on c, the partner's whole log on c read), its 17:22 run,
+pair-shot-shape (15:28, 16:30, 20:29), pair-arms and boss-woodman
+(2026-12-01), soak-guest; `final.reds (2.50)`.
+
+- **The probe's stopped shots came while our V lay down.** Shots.reds
+  says per shot when a Static ray from the proxy's muzzle to the point it
+  aims at on our V meets the world. In pair-blade-deflect all its lines
+  came after `revive: our V is down` (4 of 4 at 22:33, 22 of 22 at
+  17:24), as in pair-shot-shape (51 to 67 of 53 to 72), pair-arms (5 of 5)
+  and boss-woodman (2 of 2). While the partner's V stood and blocked, the
+  gangers' rounds met its blade: one parried and 12 deflected in 3 s
+  (stamina 100 → 46.4 %), and the hits on it were those the time between
+  hits lets land (18 of 140 shots, `TargetShootComponent.HandleBeingShot`);
+  the others miss by design. The 22:33 lines (the muzzle 1.16 m over the
+  proxy's feet, the ray stopped 2.1 to 3.4 m out on `metal.physmat`, the
+  walkway's plate, our V 6.2 to 7.9 m away and 7 m on the HUD) fit an
+  aimed point, our downed V's `Head` slot, about 2.5 m under the floor.
+  The lines while V stands are the world beside the shooter: within 1 m
+  indoors in npcs-shoot-guest (cardboard, plastic, linoleum), glass
+  (`metal_transparent`, which the bullet breaks) and `metal_techpiercable`
+  at 0.5 m in soak. The ray is Static only; the bullet itself also passes
+  the Vs' puppets (`AddObjectToIgnoreCollisionWith`). The probe now starts
+  at the muzzle slot (`GetMuzzleSlotWorldTransform`, where the bullet
+  leaves) and names the struck object's class (Codeware's
+  `TraceResult.GetHitObject`: a world node or an entity), the hit's height
+  over the proxy's feet, the aim's over our V's and `down` while our V is.
+  [2.5-verified] the counts and their order; [2.5-untested] the head
+  slot's depth
+- **What failed pair-blade-deflect.** The partner's V, under `god
+immortal` (`immortal true` at 22:32:55, our Immortal override on since
+  22:32:50), took eight hits of 12 to 16 % from 22:33:01 and went down on
+  the last (22:33:10.936, `down (revivable)`) while it blocked: its block
+  ended, its stamina refilled while it lay (100 at 22:33:20, its health
+  0), and the scenario read 100 → 100. `TandemRevive.TestKeepsUp`
+  (f643d625) lets `DeathDecisions` in only on `GetIsDead`; vanilla's
+  Immortal floor is 1 % of health (`DamageSystem`, `:179301`). What
+  entered the death state is not read. [2.5-verified] the sequence;
+  [2.5-untested] its cause

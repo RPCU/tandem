@@ -714,23 +714,43 @@ public class TandemShots {
     }
     WeaponObject.TriggerWeaponEffects(weapon, gamedataFxAction.Shoot);
     AnimationControllerComponent.PushEventToReplicate(weapon, n"Shoot");
-    // The world between the proxy's muzzle and our V (a wall, a railing)
-    // stops the bullet there, as it stops an NPC's in single player: said per
-    // shot (a scenario's shooter behind a building had none land, 2026-11-22).
-    let muzzle = weapon.GetWorldPosition();
-    let wall: TraceResult;
-    if GameInstance.GetSpatialQueriesSystem(this.m_game).SyncRaycastByCollisionGroup(muzzle, aim + offset, n"Static", wall, true, false) && TraceResult.IsValid(wall) {
-      // (The muzzle's height over the proxy's feet and what was struck:
-      // npcs-shoot-guest's every shot stopped 0 to 1 m from it, b30.)
-      let feet = proxy.GetWorldPosition();
-      TandemNative.LogDebug(s"shots: npc \(shot.npc)'s shot at us stops in the world \(Vector4.Distance(muzzle, Vector4.Vector3To4(wall.position))) m from its proxy's muzzle (our V \(Vector4.Distance(muzzle, aim)) m away; the muzzle \(muzzle.Z - feet.Z) m over its proxy's feet, on \(NameToString(wall.material)))");
-    }
+    this.SayWorldStop(shot.npc, proxy, weapon, player, aim + offset);
     this.m_fired += 1;
     // The first five of each session, then every tenth.
     if this.m_fired <= 5 || this.m_fired % 10 == 0 {
       TandemNative.LogDebug(s"shots: npc \(shot.npc)'s shot at us fired from its proxy (\(this.m_fired) so far, \(this.m_guided) guided, \(this.m_decidedHits) let land by the time between hits, tbh \(shot.tbh); speed \(shot.factor), catching up x\(shot.boost) for \(shot.boostSeconds) s)");
     }
     return true;
+  }
+
+  // A probe, per shot (debug): the world between the proxy's muzzle and
+  // the point it aims at (a wall, a railing) stops the bullet there, as it
+  // stops an NPC's in single player (a scenario's shooter behind a building
+  // had none land, 2026-11-22). A Static-only ray: the bullet's own path
+  // also ignores the Vs' puppets and breaks glass. Said with what it struck
+  // (a world node's or an entity's class, Codeware's GetHitObject), the
+  // hit's and the aimed point's heights over the proxy's and our V's feet,
+  // and whether our V is down: its every line in b32 came while it was
+  // (combat.md §13.207).
+  private func SayWorldStop(npc: Uint32, proxy: ref<ScriptedPuppet>, weapon: ref<WeaponObject>, player: ref<PlayerPuppet>, aim: Vector4) -> Void {
+    let muzzleAt = weapon.GetMuzzleSlotWorldTransform();
+    let muzzle = Transform.GetPosition(muzzleAt);
+    if Vector4.IsXYZZero(muzzle) {
+      muzzle = weapon.GetWorldPosition();
+    }
+    let wall: TraceResult;
+    if !GameInstance.GetSpatialQueriesSystem(this.m_game).SyncRaycastByCollisionGroup(muzzle, aim, n"Static", wall, true, false) || !TraceResult.IsValid(wall) {
+      return;
+    }
+    let feet = proxy.GetWorldPosition();
+    let ours = player.GetWorldPosition();
+    let hit = Vector4.Vector3To4(wall.position);
+    let struck = TraceResult.GetHitObject(wall);
+    let what = IsDefined(struck) ? NameToString(struck.GetClassName()) : "no object";
+    let system = this.System();
+    let revive = IsDefined(system) ? system.Revive() : null;
+    let down = IsDefined(revive) && revive.IsDown();
+    TandemNative.LogDebug(s"shots: npc \(npc)'s shot at us stops in the world \(Vector4.Distance(muzzle, hit)) m from its proxy's muzzle (our V \(Vector4.Distance(muzzle, aim)) m away\(down ? ", down" : ""); the muzzle \(muzzle.Z - feet.Z) m over its proxy's feet, the hit \(hit.Z - feet.Z), the aim \(aim.Z - ours.Z) m over our V's; on \(NameToString(wall.material)), \(what))");
   }
 
   // The time factor of a shot a proxy just fired (-1: none): Time.reds'
