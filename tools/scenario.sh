@@ -698,8 +698,9 @@ await() {
   return 1
 }
 # find_prop: our V stands near a physics prop (`props look` says
-# kinematic false: a bin, a crate, a chair; a vending machine is kinematic
-# by design and moves in no game). Tried in turn: PROPS_AT, the spot found
+# simulated true kinematic false: a bin, a crate, a chair; a vending
+# machine is kinematic by design, a lamp post static, and neither moves in
+# any game). Tried in turn: PROPS_AT, the spot found
 # last ($cache/spots.txt: prop X Y Z YAW), then every fixture not searched
 # in vain before (noprop X Y Z); at each, eight headings; PROPS_SEARCH s at
 # most (480: a sweep stops a scenario at 900). The mark is left at the
@@ -708,18 +709,20 @@ find_prop() {
   local file=$cache/spots.txt saved place px py pz yaw start=$SECONDS
   local budget=${PROPS_SEARCH:-480}
   local -a places=()
-  # The known prop first (PROP_KNOWN "SPOT HEX", "" to skip it): named,
+  # A known prop first (PROP_KNOWN "SPOT HEX", none by default): named,
   # not looked at (a test's teleport leaves V looking level, over the low
   # props; rays cast down crashed the game, 5cca1232). Its `props: looks
-  # at` line is the last since, as for one faced.
-  local known=${PROP_KNOWN-niwaki-plaza c728108ac4fc0403} kspot khex
+  # at` line is the last since, as for one faced. (niwaki-plaza's
+  # ElectricLight c728108ac4fc0403 is static: simulated false, the push
+  # moved nothing and told no touch, props-host 2026-12-05.)
+  local known=${PROP_KNOWN-} kspot khex
   if [ -n "$known" ]; then
     read -r kspot khex <<<"$known"
     if at "$kspot" try; then
       mark
       cmd props look "$khex"
       expect 'props: (looks at [0-9a-f]+|V looks at no placed entity)' 5
-      if since | has -E "props: looks at $khex .* kinematic false"; then
+      if since | has -E "props: looks at $khex .* simulated true kinematic false"; then
         note "the known physics prop: $(since | grep -oE 'props: looks at [0-9a-f]+ \([A-Za-z]+\)' | tail -1)"
         return 0
       fi
@@ -759,7 +762,7 @@ find_prop() {
       mark
       cmd props look
       expect 'props: (looks at [0-9a-f]+|V looks at no placed entity)' 5
-      if since | has -E 'props: looks at .* kinematic false'; then
+      if since | has -E 'props: looks at .* simulated true kinematic false'; then
         {
           grep -v '^prop ' "$file" 2>/dev/null || true
           echo "prop $px $py $pz $yaw"
@@ -770,7 +773,7 @@ find_prop() {
     done
     echo "noprop $px $py $pz" >>"$file"
   done
-  fail "no physics prop faced (props look: kinematic false) at any heading of PROPS_AT, the last spot found or any fixture: set PROPS_AT to a spot facing a bin, a crate or a chair"
+  fail "no physics prop faced (props look: simulated true kinematic false) at any heading of PROPS_AT, the last spot found or any fixture: set PROPS_AT to a spot facing a bin, a crate or a chair"
 }
 # find_spot KIND MIN MAX: our V stands MIN to MAX m from a device of KIND
 # (`device near`'s kinds: barrel, mine, sentry, autodoor, camera…), for

@@ -156,20 +156,27 @@ player's word.
   (not kinematic). Then `props push`: the mock hears our push, moves it,
   and our body lies at its new rest. Look for: no stutter while held, no
   hop at the rest.
-- **props-latecomer**: the mock host moved the prop before we joined; our
-  body is put at the record's rest within 0.25 m.
-- All three need a physics prop: `props look` must say `kinematic false`.
-  `find_prop` (`tools/scenario.sh`) first tries the known one (`PROP_KNOWN`,
-  default `niwaki-plaza c728108ac4fc0403`, an `ElectricLight` 48 m off at
-  heading 45, the one props-host passed with on 2026-11-29: named, not
-  looked at, since a test's teleport leaves V looking level and a ray cast
-  down crashed the game at the command, 5cca1232), then `PROPS_AT`,
+- **props-latecomer**: the mock host moved the prop before we joined (our
+  game out of any session until its rest: `coop leave`, then `coop join`);
+  our body is put at the record's rest within 0.25 m.
+- All three need a physics prop: `props look` must say `simulated true
+kinematic false`. `find_prop` (`tools/scenario.sh`) first tries a known
+  one (`PROP_KNOWN` "SPOT HEX", none by default: named, not looked at,
+  since a test's teleport leaves V looking level and a ray cast down
+  crashed the game at the command, 5cca1232), then `PROPS_AT`,
   the spot found last (`.cache/spots.txt`), then every fixture not
   searched in vain before (`noprop` lines there), eight headings at each,
-  for `PROPS_SEARCH` s at most (480); a run cut short goes on next time. A body kinematic by design (the vending machine V
-  faces at `kabuki-market`, 2026-11-28) moves by no physics in any game:
-  `props push` refuses it, and a held instance is given back the
-  kinematic state it had, not forced off.
+  for `PROPS_SEARCH` s at most (480); a run cut short goes on next time.
+  A body kinematic by design (the vending machine V faces at
+  `kabuki-market`, 2026-11-28) or static (`simulated false`: the
+  `ElectricLight` 48 m off at heading 45, `niwaki-plaza c728108ac4fc0403`,
+  `PROP_KNOWN`'s default until 2026-12-05,
+  the one props-host passed with on 2026-11-29 on touches earlier tests
+  told; pushed on 2026-12-05 it rested where it stood, 0 touches) moves by
+  no physics in any game: `props push` refuses it, and a held instance is
+  given back the kinematic state it had, not forced off. No entity prop
+  that physics moves is known at a fixture yet (§13.171: about 9 in 10 of
+  the street's are world nodes).
 
 ## Open
 

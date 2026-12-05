@@ -7,7 +7,7 @@
 # (not kinematic); our push reached the host, which moved it.
 # To look at: no stutter while held, no hop at the rest.
 ensure join
-# A physics prop: the known one (PROP_KNOWN), else PROPS_AT, the spot found last, else each
+# A physics prop: a known one (PROP_KNOWN), else PROPS_AT, the spot found last, else each
 # fixture, eight headings at each (find_prop).
 find_prop
 read -r prop px py pz < <(since | grep -oE 'props: looks at [0-9a-f]+ .* part 0 at [-0-9.]+ [-0-9.]+ [-0-9.]+' | tail -1 | awk '{ print $4, $(NF - 2), $(NF - 1), $NF }')

@@ -6,16 +6,25 @@
 # prop), never shown moving, and is not kinematic.
 # To look at: the prop where the host left it as soon as we arrive.
 ensure join
-# A physics prop: the known one (PROP_KNOWN), else PROPS_AT, the spot found last, else each
+# A physics prop: a known one (PROP_KNOWN), else PROPS_AT, the spot found last, else each
 # fixture, eight headings at each (find_prop).
 find_prop
 read -r prop px py pz < <(since | grep -oE 'props: looks at [0-9a-f]+ .* part 0 at [-0-9.]+ [-0-9.]+ [-0-9.]+' | tail -1 | awk '{ print $4, $(NF - 2), $(NF - 1), $NF }')
 note "prop $prop at $px $py $pz"
+# Out of any session until the mock host's prop is at rest: our game,
+# joining as the mock started, heard it move and held it (2026-12-05).
+cmd coop leave
+expect 'coop: left the session' 10
 peer host --mode front --body male --prop "$prop:$px,$py,$pz@0"
 expect_peer "prop $prop: at rest at \\(.*\\), told" 10
+# (Read before the mark: it moves the mock's log's mark too.)
+read -r rx ry rz < <(tail -n +$((peer_mark + 1)) "$peer_log" | grep -oE "prop $prop: at rest at \([-0-9. ]+\), told" | tail -1 | sed 's/.*(//; s/).*//')
+game_ip=$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')
+here=$(ip -4 -o route get "$game_ip" | awk '{ for (i = 1; i < NF; i++) if ($i == "src") print $(i + 1) }')
+mark
+cmd coop join "$here:27450"
 expect 'in the session as player' 30
 expect "props: player [0-9]+'s $prop part 0 at rest at \\(.*\\): put there" 15
-read -r rx ry rz < <(tail -n +$((peer_mark + 1)) "$peer_log" | grep -oE "prop $prop: at rest at \([-0-9. ]+\), told" | tail -1 | sed 's/.*(//; s/).*//')
 query body prop "$prop"
 read -r bx by bz how _ kin _ <<<"$body"
 expect_value "$how" = still
