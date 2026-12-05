@@ -1071,3 +1071,40 @@ boss-woodman (host instance a, partner c).
   (`scaling: npc … rarity 3`; `gamedataNPCRarity` Normal = 3, Boss = 0) and
   `ScriptedPuppet.IsBoss` is rarity Boss: vanilla gives him no boss bar, and
   co-op shares him as any NPC. [2.5-verified]
+
+### 13.200 A forwarded area attack with no damage; shots stopped by a landing's edge (2026-12-02, 2.50 scripts and the b32 logs read, not run)
+
+Source: `final.reds (2.50)`; npcs-blast-guest and npcs-shoot-guest(-smart)
+(b32, the game a guest of the mock host on instance a).
+
+- **A blast queued from a script loses its damage before the pipeline's
+  scripts.** The guest builds the host NPC's hit on its V as a
+  `gameHitEvent` (`TandemCombat.PlayerHitEvent`: the record
+  `Attacks.FragGrenade`, type 3 Explosion, 30 physical in
+  `attackComputed`, attack position at our V) and queues it
+  (`DamageSystem.QueueHitEvent`). At `PreProcess`'s first step
+  (`ConvertDPSToHitDamage`, `:175560`, after only the native PreProcess
+  stage callbacks, `:175302`) its total was already 0, at 0 m from our V,
+  so `ModifyHitData` (`:175589`) flagged it `DealNoDamage` by
+  `no_valid_damage` (`:175592`) and our V took nothing, 3 hits of 3. The
+  same path keeps the damage of ranged and melee hits (npcs-hurt-guest,
+  combat-melee-guest pass): what zeroes an Explosion's is native and not
+  read (likely its falloff from a game effect our script-made attack never
+  ran). The attacker's side of a forwarded hit is the sender's: when our
+  engine left none and the sender's had some, `combat::StartForwarded`
+  gives the sender's values back at that step, and our rules for a V as
+  target run from there (`ProcessGrenadeExplosionDamageToPlayer`'s share
+  for `PlayerGrenadeDamageOverride` records, then `CapForwarded`).
+  [2.5-verified] for the zero at the first step, [2.5-untested] for the
+  restore
+- **The world between a proxy and our V.** The mock arms the replayed
+  NPC nearest our V. With our V on the landing at -912.86 1868.53 38.36
+  that was npc 125, one of three gangers standing at -915..-911 1885.5
+  36.2 on the open ground 17 m north and 2.2 m lower: every round from its
+  proxy (the muzzle 1.04 m over its feet, a Lexington or a Yukimura)
+  stopped in Static geometry 12 to 16 m out, on `concrete.physmat`,
+  `metal_painted.physmat` or `default_material.physmat`: the landing's
+  edge, between the muzzle and our V's head. Those are misses as
+  vanilla's (the host's NPC would not fire unseen); the scenarios now
+  keep our V at the test field, 6 m from the trio on open ground.
+  [2.5-verified] for the geometry, the test-field run not yet done

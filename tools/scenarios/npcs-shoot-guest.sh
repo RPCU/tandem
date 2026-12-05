@@ -7,10 +7,13 @@ expect 'in the session as player' 30
 # goes from here: regeneration fills a 5 % hit within seconds).
 query before health
 expect_value "$before" '>' 0
-# In the shooter's line of fire, on its landing: from the test field a corner
-# of the building stops every bullet 3 m from its muzzle (2026-11-22). The
-# replay's shooter, npc 71, sits at -908.9 1868.5 38.4.
-at "-912.86 1868.53 38.36"
+# In the shooter's line of fire. The mock arms the replayed NPC nearest our
+# V: from the test field, one of the three gangers 6 m ahead on open ground
+# (-915..-911 1885.5 36.2). From the landing at -912.86 1868.53 38.36 (where
+# the first armed NPC sat, 2026-11-22) the nearest was that trio 17 m off
+# and below, and the landing's edge stopped every round 12-16 m from the
+# muzzle (b32, §13.200): a miss as vanilla's.
+at test-field
 expect 'npcs: guest, own crowd off' 20
 expect 'puppet 6[0-9]{4}: controller handed to the engine' 30
 expect_peer 'npc [0-9]+ fires at player [0-9]+' 15
