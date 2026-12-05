@@ -89,7 +89,9 @@ workspot, and out of a remote view (a camera, a turret, a car driven
 remotely); ends the test private scene and quest freeze, `story spectate
 missing`, test worlds
 (Elsewhere), the test dilation and `god on` or `god immortal` (in a
-session, a V kept up at the revive's health floor instead of going down);
+session, a V kept up at the revive's health floor instead of going down,
+vanilla's Second Heart rule too: the death state only for a V dead for
+real);
 resets revive (`revive
 fresh`: up, no cooldown); heals V and removes bleeding, burning,
 crippling and other lasting effects (and heals it again at the end when
