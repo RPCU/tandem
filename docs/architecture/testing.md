@@ -198,7 +198,11 @@ until the survey has run in game.
 fixture is known with a barrel, a mine, a sentry or an automatic door):
 our V is put MIN to MAX m from a device of KIND (`device near`'s kinds; also tv speaker jukebox arcade light fusebox generator activated, `devices.md`)
 and the spot kept in this game's `$cache/spots.txt` (`KIND MIN MAX X Y Z`,
-local, tried first next time and checked again). Else it tries every
+local, tried first next time and checked again). Then the stands the
+game's own data gives (`tools/scenarios/placed.txt`, `KIND MIN MAX X Y Z`:
+an AI spot node MIN to MAX m from a device the streaming sectors place,
+from `task re:sectors -- stand`, `tools/re/README.md`; mines and sniper
+nests in Dogtown, research §13.210), checked in game the same way. Else it tries every
 fixture, then the `SPOT_TRIES` (16) activity pins nearest our V that
 `cmd fixture pins [N]` lists (`Fixtures.reds`: the NCPD scanner's hustles,
 gang watches, outposts, stashes, through `MappinSystem.GetAllMappins`:

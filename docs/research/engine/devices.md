@@ -658,11 +658,53 @@ Source: `final.reds (2.50)`; pair-device-distract (b32,
   range added to the device's list, the action 0.3 s later, the list, the
   range and the NPCs in it logged); `devices.md`, "Who comes to look".
 
-### 13.210 Where the world places traps (mines): minor activities' device prefabs (2026-12-05, read in the 2.50 gamedata archives' quest phases, tools/archive cache; sectors not read)
+### 13.210 Where the world places traps (mines) and sniper nests: Dogtown's sectors, exact (2026-12-05, read in the 2.50 archives: quest phases, then the streaming sectors with `tools/archive/sectors.py`)
 
 Source: `~/.cache/tandem/archive/files` (the gamedata files `tools/archive/scan.py`
 decompressed); pair-devices-mine (`find_spot mine 10 40`: no mine at any
-fixture or the 16 pins nearest the test field, 2026-12-05).
+fixture or the 16 pins nearest the test field, 2026-12-05); the sectors:
+`task re:sectors -- nodes --near -2100 -2450 900 --block ep1 --class
+ExplosiveTriggerDevice --class SniperNest` (1853 of Phantom Liberty's 2186
+sectors), the base game's 4016 within the same 900 m scanned too (each
+sector's box from the two blocks' `all.streamingblock`).
+
+- **Mines placed in Dogtown** (Phantom Liberty's sectors; 90 nodes of
+  class `ExplosiveTriggerDevice`, the class their template builds; the
+  node itself a `worldEntityNode`): open-world ones: a loot stash's laser
+  trip mine (`…/monument_av_loot_prefab3GIXYWQ/ep1_ls_ma_15_…/ep1_ls_ma_15_devices_prefabH4BIKNY/laser_trip_mine_prefabDCHFXZQ`)
+  at **(-1758.63, -2416.44, 30.59)**, yaw 135, sector
+  `ep1\exterior_-28_-38_0_0`, 104 m from the `dogtown` fixture;
+  `sa_ep1_304`'s six proximity mines (-1657 to -1671, -2436 to -2450, z
+  66 to 78); `cbj_ep1_06`'s three laser mines at (-2074.72, -2520.36,
+  24.36); four laser mines named as a devices prefab's (`laser_trip_mine`,
+  `_001` to `_003`) at (-2411.53, -2450.23, 0.57) to (-2418.61, -2415.58,
+  7.00), `exterior_-38_-39_0_0`, no node ref; fields of proximity mines at
+  (-2160 to -2203, -3024 to -3083, z 111 to 115) and (-2264 to -2282,
+  -2909 to -2923, z 123). Quest ones: `q303` (tunnels, tower floor),
+  `q305` (-2715 to -2772, -2451 to -2496), `mq305`'s lab (z -18),
+  `mq306`, `q302`, `we_ep1_05`, `sts_ep1_04`, `sts_ep1_07` (the 22 at
+  -2715 to -2772 by `q305_04`'s marker "mines and turrets" among them). The base
+  game's sectors within 900 m: two (Coastview's `ma_pac_cvi_10`, at
+  (-2165.73, -2237.08, 12.05)). Positions are the node data's, exact; a
+  node in a quest's prefab variant may be hidden in the game.
+  [2.5-untested]
+- **`loc_ma_ij_02`'s trap is in no sector**: its phase names it by the full
+  ref `$/03_night_city/c_pacifica/combat_zone_prefab7R6T4VY/boulevard_av_prefabNHSIFOY/loc_ma_ij_02_prefabSVY6V6I/…/laser_trip_mine_001_prefabEZOM3DY`
+  (the base game's combat zone prefab; Dogtown's sectors are
+  `combat_zone_prefabUEX7DCY`'s), and no sector of either block within 900
+  m holds that ref or its hash. [2.5-untested]
+- **One sniper nest is placed**: `SniperNest` (template
+  `ep1\gameplay\devices\sniper_nest\sniper_nest.ent`) occurs once in all
+  2186 Phantom Liberty sectors: `q303`'s, atop a tower at **(-1864.96,
+  -2315.96, 345.27)**, yaw 91 (`exterior_-30_-37_5_0`); `we_ep1_17` has a
+  nest's trigger and guard area at (-2310.88, -2918.46, 117.47) in a quest
+  sector, no nest node: a quest spawns its own. The open world places
+  none. [2.5-untested]
+- **The format** (sectors, their node data, an entity template's class):
+  `tools/archive/sectors.py`'s docstring. A node's ref hash in the node
+  data is the FNV-1a 64 of the ref as written (49 of 49 matched in
+  `exterior_-28_-38_0_0`; templates and debug names agree with each
+  node's class). [2.5-verified] for the format, read from the files
 
 - Only quest phases and scenes name `ExplosiveTriggerDevice` (23 files,
   `questDevice_ConditionType.deviceControllerClass`); their node refs put
@@ -679,8 +721,18 @@ fixture or the 16 pins nearest the test field, 2026-12-05).
   `877bd721042f0aa7`, `af20a9dba6f2ab2a`, `d9f8fba55f7befd3`,
   `7ea668613cfca733`, `711f302f6aba0738`) use
   `base\environment\decoration\misc\weapons\mine\proximity_mine_diodes.mesh`;
-  four are Phantom Liberty's. The archives' dependency tables are empty,
-  and where each sector places them (`all.streamingblock`, the sectors)
-  needs Oodle under Wine. [2.5-untested]
-- Used: `pair-devices-mine` searches Dogtown's pins of every sort
-  (`find_spot`, `SPOT_DISTRICT=dogtown`), as `pair-remote-nest`.
+  four are Phantom Liberty's. The archives' dependency tables are empty;
+  the sectors name them (`af20a9dba6f2ab2a` is
+  `base\gameplay\devices\explosives\proximity_mine_lethal.ent`; the others
+  in Dogtown: `laser_trip_mine.ent`, `_med`, `_long`, `proximity_mine.ent`,
+  `q303_tunnel_mine.ent`). [2.5-untested]
+- Used: `tools/scenarios/placed.txt` (stands 21 to 25 m from four
+  open-world mines, one 49 m from the nest), which `find_spot` tries
+  before Dogtown's pins of every sort (`SPOT_DISTRICT=dogtown`):
+  `pair-devices-mine`, `pair-remote-nest`. Next: `find_glass`
+  (`pair-glass`, `glass-guest`, `glass-latecomer`) could take its spots
+  the same way; `break_prop` (`props-*`) finds no dynamic entity because
+  the city's dynamic props are world nodes, no entity (§13.171; the
+  sectors within 100 m of the test field: 1866 instanced destructible
+  mesh node setups, 172 `worldPhysicalDestructionNode`, 5
+  `worldDynamicMeshNode`, none an entity).

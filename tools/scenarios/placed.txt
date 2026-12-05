@@ -1,0 +1,18 @@
+# Stands near devices the game's own data places (tools/scenario.sh
+# find_spot: tried before any search, the device still checked in game).
+# KIND MIN MAX X Y Z: an AI spot node (where the game's NPCs stand) MIN to
+# MAX m from the device, at its height, from
+#   task re:sectors -- stand --near X Y R --block ep1 --class CLASS --range MIN MAX
+# 2.50 sectors, read 2026-12-05 (research §13.210; tools/re/README.md).
+# mine: ExplosiveTriggerDevice. Dogtown's open-world ones: a loot stash's
+# laser trip mine (ep1_ls_ma_15, at -1758.63 -2416.44 30.59), a gig's
+# (cbj_ep1_06, -2074.72 -2520.36 24.36), four by the west wall (-2411.53
+# -2450.23 0.57), a rooftop field (-2281.88 -2909.07 123.46). Each stand is
+# 10 m or more from every other mine the sectors place.
+mine 10 40 -1758.01 -2441.61 29.88
+mine 10 40 -2073.96 -2496.75 25.69
+mine 10 40 -2389.62 -2461.42 -0.11
+mine 10 40 -2288.29 -2934.09 122.72
+# nest: SniperNest. The one sector-placed nest in Phantom Liberty's 2186
+# sectors: q303's, atop a tower (-1864.96 -2315.96 345.27).
+nest 0 60 -1902.84 -2285.49 345.26

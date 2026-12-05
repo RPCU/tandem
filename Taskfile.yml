@@ -268,6 +268,16 @@ tasks:
     cmds:
       - ssh {{.GAME_HOST}} 'tail -n 50 -F "$(ls -t "{{.GAME_DIR}}"/red4ext/logs/tandem-*.log | head -1)"'
 
+  re:sectors:
+    desc: "Placed nodes of the game's streaming sectors: class, position (opt-in Wine from nixpkgs; task re:sectors -- nodes --near X Y R --class C; tools/re/README.md)"
+    cmds:
+      - tools/archive/with-oodle.sh tools/archive/sectors.py {{.CLI_ARGS}}
+
+  re:archive:
+    desc: "Run a tools/archive script with the game's Oodle under Wine (task re:archive -- tools/archive/scan.py ...)"
+    cmds:
+      - tools/archive/with-oodle.sh {{.CLI_ARGS}}
+
   relay:test:
     desc: Test the relay (Go, race detector)
     dir: relay

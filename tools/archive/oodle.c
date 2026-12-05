@@ -7,7 +7,8 @@
 //   in:  u32 compressed size, u32 decompressed size, the compressed bytes
 //   out: i32 bytes written (negative: failed), then that many bytes
 //
-// Build (devenv): tools/archive/rdar.py builds it on first use.
+// Built by nix with mingw-w64 (nix/oodle-loader.nix, `nix-build -A oodleLoader`);
+// tools/archive/with-oodle.sh builds it and runs it under nixpkgs' Wine.
 
 #include <fcntl.h>
 #include <io.h>

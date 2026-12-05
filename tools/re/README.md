@@ -38,3 +38,38 @@ Notes:
   mid-update. Read twice when it matters.
 - `Exe.xrefs` is a byte scan for rip-relative displacements: virtual calls
   are not found; look for the vtable slot instead (`rtti.py vtable`).
+
+## Offline: the game's files (`tools/archive/`, opt-in)
+
+The archives' compressed files (Kraken) are decompressed by the game's own
+`oo2ext_7_win64.dll` (copied read-only from the game, or
+`TANDEM_OODLE_DLL=PATH` of a local copy, into `~/.cache/tandem/archive/`),
+called by `tools/archive/oodle.c` under Wine. Both come from the pinned
+nixpkgs (`default.nix`: `oodleLoader`, mingw-w64, static; `wine`,
+`wine64Packages.stable`), built or fetched by `tools/archive/with-oodle.sh`
+on its first call only: neither the devenv shell nor CI has Wine. Nothing
+downloaded but nixpkgs' cache, nothing of Oodle in the repository.
+
+| Task                                 | What                                                                   |
+| ------------------------------------ | ---------------------------------------------------------------------- |
+| `task re:sectors -- nodes …`         | a sector's placed nodes: class (an entity's, from its template), place |
+| `task re:sectors -- stand …`         | for each: an AI spot node MIN to MAX m away, at its height (a stand)   |
+| `task re:archive -- tools/archive/S` | any `tools/archive` script with Kraken (`scan.py`, `worldstate.py`…)   |
+
+    task re:sectors -- nodes --near -2100 -2450 900 --block ep1 --class ExplosiveTriggerDevice
+    task re:sectors -- stand --near -2100 -2450 900 --block ep1 --class SniperNest --range 0 60
+
+- Sizes: Wine 409 MB (1.4 GB with its closure, 245 MB to download with the
+  loader's mingw-w64), the loader 44 KB, the game's library 1.2 MB, the
+  Wine prefix (`~/.cache/tandem/archive/wine64`) 292 MB. Decompressed
+  files are cached in `~/.cache/tandem/archive/files`: Dogtown's 1853
+  Phantom Liberty sectors with their node data, and 4016 base game
+  sectors' own files, added 0.5 GB; template classes in
+  `entity-classes.json`.
+- Speed: a sector is read over the one ssh session by byte ranges; the
+  first pass over Dogtown's sectors took about 20 min, a cached one about
+  a minute. `--block ep1` (Dogtown) skips the base game's 24161.
+- What a sector is, byte by byte: `sectors.py`'s docstring; the findings:
+  research §13.210 (traps, nests).
+- A node in a prefab variant (a quest's) may be hidden in the game: the
+  scenario's in-game check (`device near`) stays the judge.

@@ -897,7 +897,8 @@ far_here() {
 # the scenarios whose *_AT names no spot (testing.md, "Fixtures": none known
 # has a barrel or a sentry). The spot is $found ("X Y Z"), the device $found_device
 # (hex) and its class $found_class. Tried in order: the spot this game found
-# last ($cache/spots.txt: KIND MIN MAX X Y Z, checked again), every fixture,
+# last ($cache/spots.txt: KIND MIN MAX X Y Z, checked again), the stands
+# the game's sectors give (tools/scenarios/placed.txt), every fixture,
 # then the SPOT_TRIES (16) activity pins nearest the test field the game
 # lists (`fixture pins`: the NCPD's gang ground). At each place: the
 # nearest such device within MIN to MAX m of where V lands is the spot;
@@ -906,6 +907,7 @@ far_here() {
 # entity list is asked for one within 1000 m (`device find KIND 1000 M`:
 # V goes there the same way). None anywhere fails the scenario.
 found='' found_device='' found_class=''
+placed_file=tools/scenarios/placed.txt
 spot_here() {
   local kind=$1 min=$2 max=$3 line far
   mark
@@ -928,6 +930,12 @@ find_spot() {
   local -a places=() searched=()
   saved=$(awk -v k="$kind" -v lo="$min" -v hi="$max" '$1 == k && $2 == lo && $3 == hi { print $4, $5, $6 }' "$file" 2>/dev/null | tail -1)
   [ -z "$saved" ] || places+=("$saved")
+  # The game's own data (placed_file: KIND MIN MAX X Y Z, written from
+  # `task re:sectors -- stand`): a stand MIN to MAX m from a device the
+  # sectors place, tried before any search; the game still says whether
+  # the device is there and whole (spot_here).
+  while read -r place; do places+=("$place"); done < <(awk -v k="$kind" -v lo="$min" -v hi="$max" \
+    '$1 == k && $2 == lo && $3 == hi { print $4, $5, $6 }' "$placed_file" 2>/dev/null)
   # SPOT_FROM ("X Y Z"): that place instead of the fixtures, and the pins
   # nearest it (Dogtown's for a sniper nest, which stands nowhere else:
   # pair-remote-nest).
