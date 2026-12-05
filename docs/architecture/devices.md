@@ -609,7 +609,9 @@ file. Code: `scripts/tandem/Objects.reds` (`TandemObjectSync`),
   destructible spots system gives (`OnNotifyAboutFracture`). Whatever broke
   it: a bullet, a blast, a blade, a car.
 - **How the others break it**, hurting nobody: the named component's own
-  `TriggerDestruction` when it is not fractured yet; else a physics impulse
+  `TriggerDestruction` when it is not fractured yet (`TandemObjectSync.Trigger`:
+  its `fractureFieldMask` opened to `FF_TriggerDestructionEvent` first, or
+  the engine ignores the call on every part of the world, §13.90); else a physics impulse
   of 1 m at the place (`physicalImpulseSphere`, the one a grenade pushes
   debris with: no attack, no hit). A break more than 200 m from our V is
   dropped (not in our world).
