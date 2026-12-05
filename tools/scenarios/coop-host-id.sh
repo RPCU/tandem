@@ -54,7 +54,7 @@ expect 'join by host ID through relay' 10
 expect 'session: starting as join' 120
 expect 'in the session as player [0-9]+' 60
 reject 'session: starting as join of code'
-expect_peer 'in the session|joined \(player' 30
+expect_peer '\+ player [0-9]+ \(' 30
 cmd coop leave
 expect 'coop: left the session' 10
 # Invite only: online, but not open to a join by its ID.
