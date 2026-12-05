@@ -102,6 +102,10 @@ public class TandemNpcProxy {
   // What it was spawned from (to bring it back, see Reconcile).
   public let record: TweakDBID;
   public let appearance: CName;
+  // The look asked and not worn, while its template loads to say whether
+  // our game has that look (CheckLook; no token: nothing to check).
+  public let lookAsked: CName;
+  public let lookToken: ref<ResourceToken>;
   // Our own hit killed it here before the host said so (PredictKill): when,
   // and when the host's health for it said it lives (0: no such doubt).
   public let predictedAt: Float;
@@ -1861,6 +1865,9 @@ public class TandemNpcs {
     this.Reconcile(now);
     // Brain off and our controller on, as soon as each proxy exists.
     for proxy in this.m_proxies {
+      if IsDefined(proxy.lookToken) {
+        this.CheckLook(proxy);
+      }
       if !proxy.ready {
         this.Ready(proxy, now);
       } else if !proxy.dead {
@@ -1985,18 +1992,49 @@ public class TandemNpcs {
     }
     // The controller once its body has had two seconds to load.
     if IsDefined(npc) && TandemNpcRules.ControllerDue(proxy.seenAt, now) {
-      // An appearance its owner's game has and ours lacks (an NPC look
-      // pack): the body wears another (the template's own): said once.
+      // It wears another look than the one asked: either our game lacks
+      // that one (an NPC look pack), or the game's own scripts changed it
+      // since (a boss's stage: AdamSmasherComponent from its health and
+      // effects). Its template says which (CheckLook).
       if IsNameValid(proxy.appearance) && NotEquals(npc.GetCurrentAppearanceName(), proxy.appearance) {
-        // Its owner: the announcer, in the id's top 8 bits (regions::Announcer).
-        TandemModsNative.ModNote(TandemMods.CharacterLook(), proxy.appearance, 0, proxy.npc / 16777216u + 1u);
-        TandemNative.Log(s"npcs: proxy \(proxy.npc) asked for look \(NameToString(proxy.appearance)), wears \(NameToString(npc.GetCurrentAppearanceName()))");
+        proxy.lookAsked = proxy.appearance;
+        proxy.lookToken = GameInstance.GetResourceDepot().LoadResource(npc.GetTemplatePath());
         proxy.appearance = npc.GetCurrentAppearanceName();
       }
       let puppet = TandemNative.NpcPuppetId(proxy.npc);
       TandemNative.RegisterPuppet(puppet, proxy.id);
       proxy.ready = TandemNative.AttachController(puppet, npc);
     }
+  }
+
+  // A look asked and not worn (Ready), once its body's template is loaded:
+  // one the template lists was changed since by the game's own scripts; one
+  // it lacks (or no template to read) is a look from a mod we lack, said
+  // once. Its owner: the announcer, in the id's top 8 bits
+  // (regions::Announcer).
+  private func CheckLook(proxy: ref<TandemNpcProxy>) -> Void {
+    let token = proxy.lookToken;
+    if !token.IsLoaded() && !token.IsFailed() {
+      return;
+    }
+    proxy.lookToken = null;
+    let template = token.GetResource() as entEntityTemplate;
+    if IsDefined(template) && TandemNpcs.TemplateHasLook(template, proxy.lookAsked) {
+      TandemNative.Log(s"npcs: proxy \(proxy.npc) asked for look \(NameToString(proxy.lookAsked)), wears \(NameToString(proxy.appearance)): changed here by the game");
+      return;
+    }
+    TandemModsNative.ModNote(TandemMods.CharacterLook(), proxy.lookAsked, 0, proxy.npc / 16777216u + 1u);
+    TandemNative.Log(s"npcs: proxy \(proxy.npc) asked for look \(NameToString(proxy.lookAsked)), wears \(NameToString(proxy.appearance))");
+  }
+
+  public static func TemplateHasLook(template: ref<entEntityTemplate>, look: CName) -> Bool {
+    let looks = template.appearances;
+    for entry in looks {
+      if Equals(entry.name, look) {
+        return true;
+      }
+    }
+    return false;
   }
 
   // A proxy into the seat the host says (in the copy of the vehicle
