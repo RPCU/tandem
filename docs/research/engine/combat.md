@@ -1334,8 +1334,7 @@ Source: `ep1\gameplay\ai\behaviors\combat\ep1_cerberus_combat.behavior`
   turns nothing; its attack `NPCAttacks.CerberusGrabAttack01` (an
   `Attack_Melee` record) is placed by the AI's `FillEffectData`
   (`:411961`): a box 0.5 × 0.3 × 1.5 m swept from 0.25 to 5.85 m ahead of
-  the boss's forward, 1.5 m up; the back grab's box is 10 × 5 × 10 m, range
-  3. In boss-cerberus the puppet stood 3 m east of the boss and the host's
+  the boss's forward, 1.5 m up; the back grab's box is 10 × 5 × 10 m, range 3. In boss-cerberus the puppet stood 3 m east of the boss and the host's
   V 30 m south: the boss faced the host's V and swept past the puppet, its
   `Grab` and Taunt every 1.07 s for the whole fight, the repeat node
   starting it again. `tweaks/tandem/threats.tweak` points the turn, the

@@ -17,8 +17,8 @@ pmark
 # point, a respawn side by side).
 pat "$sx $sy $sz ${syaw:-0}"
 at "$sx $sy $sz ${syaw:-0}"
-expect 'player [0-9]+: its collider off \(our V [0-9.]+ m away\)' 10
-expect_partner 'player [0-9]+: its collider off \(our V [0-9.]+ m away\)' 10
+expect 'player [0-9]+: its collider off \(our V [0-9.]+ m away;' 10
+expect_partner 'player [0-9]+: its collider off \(our V [0-9.]+ m away;' 10
 query before position
 pquery pbefore position
 pause 10 # settle: ten seconds on one spot; a shove is a drift, which no line says
@@ -33,7 +33,7 @@ expect_value "$moved" '<' 1
 expect_value "$pmoved" '<' 1
 # Apart again: its collider back on, on both.
 pat "$(awk -v x="$sx" 'BEGIN { print x + 6.0 }') $sy $sz ${syaw:-0}"
-expect 'player [0-9]+: its collider on again \(our V [0-9.]+ m away\)' 10
-expect_partner 'player [0-9]+: its collider on again \(our V [0-9.]+ m away\)' 10
+expect 'player [0-9]+: its collider on again \(our V [0-9.]+ m away;' 10
+expect_partner 'player [0-9]+: its collider on again \(our V [0-9.]+ m away;' 10
 reject 'watchdog: game thread silent'
 reject_partner 'watchdog: game thread silent'

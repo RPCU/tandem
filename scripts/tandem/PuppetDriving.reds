@@ -128,12 +128,44 @@ public abstract class TandemPuppetDriving {
       return;
     }
     puppet.colliderOff = off;
-    if off {
-      body.DisableCollision();
-    } else {
+    let touched = TandemPuppetDriving.SetCollider(body, !off);
+    TandemNative.Log(s"player \(puppet.player): its collider \(off ? "off" : "on again") (our V \(flat) m away;\(touched))");
+  }
+
+  // A body's collision against characters, on or off: vanilla's flag
+  // (NPCPuppet.EnableCollision/DisableCollision, which reaches the AI
+  // component only when the body resolved an `npcCollision` component),
+  // the AI component's collider itself (AIControllerComponent
+  // .EnableCollider/DisableCollider, the AI sub-action's switch) and each
+  // SimpleColliderComponent it has (vanilla toggles `npcCollision` so).
+  // With the flag alone, two Vs on one spot still ran 28 m in 8 s, both
+  // copies "off" (pair-same-spot, 2026-12-05). Never on again for a body
+  // vanilla keeps off (downed, ragdolled, defeated). Says what it touched.
+  public static func SetCollider(body: ref<NPCPuppet>, on: Bool) -> String {
+    let said = "";
+    let held = body.IsIncapacitated() || body.IsRagdolling() || ScriptedPuppet.IsDefeated(body);
+    if on {
       body.EnableCollision();
+    } else {
+      body.DisableCollision();
     }
-    TandemNative.Log(s"player \(puppet.player): its collider \(off ? "off" : "on again") (our V \(flat) m away)");
+    let ai = body.GetAIControllerComponent();
+    if IsDefined(ai) && (!on || !held) {
+      if on {
+        ai.EnableCollider();
+      } else {
+        ai.DisableCollider();
+      }
+      said += " AI collider";
+    }
+    for component in body.GetComponents() {
+      let collider = component as SimpleColliderComponent;
+      if IsDefined(collider) && (!on || !held) {
+        collider.Toggle(on);
+        said += s" \(NameToString(collider.GetName()))";
+      }
+    }
+    return StrLen(said) > 0 ? said : " nothing to switch";
   }
 
   // The movement controller could not bring the body where its player is

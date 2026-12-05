@@ -195,10 +195,14 @@ in 26 s (pair-glass, 2026-12-01; research §13.204). Each tick
 V is within 1.5 m of it on the flat (2.2 m up or down) and back on once our
 V is 2.5 m away (core `puppets::ColliderOff`): vanilla's switch for a body
 that must not push (`NPCPuppet.DisableCollision`, a carried body's),
-so a downed or ragdolled copy keeps vanilla's say. The Vs then pass
+with the AI component's own collider and each `SimpleColliderComponent`
+(`npcCollision`) switched too (`SetCollider`: the flag alone left both
+copies pushing, 2026-12-05); a downed or ragdolled copy keeps vanilla's
+say. The Vs then pass
 through each other while they touch; NPCs, cars and shots still meet the
 copy as before. The line `player N: its collider off|on again (our V D m
-away)` says each change. Scenario `pair-same-spot` (both Vs on one spot,
+away)`, with what it switched before the parenthesis closes, says each
+change. Scenario `pair-same-spot` (both Vs on one spot,
 neither moving 1 m in 10 s). Not yet run in game.
 
 ## Open problems

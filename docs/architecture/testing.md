@@ -291,7 +291,7 @@ regression`): every scenario marked `# regression` (passed in game,
   `| grep -q`: under `pipefail`, a first match more than 64 KiB before the
   end kills the writer (SIGPIPE, status 141) and the check read it as no
   match (travel, three-players, proof-wreck, 2026-12-01). `task
-  scenarios:check` refuses `| grep -q` outside quotes in the scenarios,
+scenarios:check` refuses `| grep -q` outside quotes in the scenarios,
   `scenario.sh`, `game.sh`, `sweep.sh` and `instance.sh`.
 - **Waits on events, not times** (2026-11-29; savings estimated from the
   sweeps of 2026-11-29, `.cache/sweeps/`, and the scenarios' own steps,
