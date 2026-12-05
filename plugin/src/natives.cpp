@@ -709,6 +709,10 @@ struct TandemNative : Red::IScriptable {
     std::error_code error;
     if (path.empty() || !std::filesystem::exists(path, error))
       return {};
+    // Created and not written yet (a writer that does not rename one into
+    // place): left for the next poll, not taken as an empty command.
+    if (std::filesystem::file_size(path, error) == 0 && !error)
+      return {};
     std::string line;
     {
       std::ifstream file(path);
