@@ -172,8 +172,11 @@ public class TandemTraffic {
   private let m_taken2: Int32;
   // The overlap (regions.md §6): our crowd cars inside a higher-ranked
   // linked player's region are held back (not announced while in there);
-  // how many now, and the ones asked to despawn (overlap_despawn).
+  // how many now, those still in our world (their riders are not shared
+  // either: Npcs.reds RideOf), and the ones asked to despawn
+  // (overlap_despawn).
   private let m_heldBack: Int32;
+  private let m_heldBodies: array<EntityID>;
   private let m_despawnAsked: array<EntityID>;
   private let m_despawn: Bool;
   private let m_despawnRead: Bool;
@@ -323,6 +326,7 @@ public class TandemTraffic {
     ArrayClear(this.m_ramBodies);
     ArrayClear(this.m_ramAt);
     ArrayClear(this.m_despawnAsked);
+    ArrayClear(this.m_heldBodies);
     this.m_heldBack = 0;
     this.m_swapped = 0;
     this.m_removed = 0;
@@ -360,6 +364,12 @@ public class TandemTraffic {
     let area = TandemArea.Owns() ? "ours" : s"player \(TandemRegions.AreaOwner(this.m_you))'s";
     let shared = TandemStreet.Shared();
     return s"count: \(ArraySize(this.m_cars)) (\(mine) run by us, \(ArraySize(this.m_cars) - mine) shown as proxies; \(parked) parked, \(wrecks) wrecks, \(own) bodies of our own world), area \(area), \(ArraySize(shared)) proxies in the session's record, \(ArraySize(this.m_live)) vehicles in our world, \(ArraySize(this.m_taken)) taken by players, \(ArraySize(this.m_retired)) proxies kept for reuse, \(this.m_given) given, \(this.m_taken2) taken over, \(bodies) proxy body(ies) here, \(this.m_yields) stop(s) for a player on foot, \(this.m_swapped) swapped for a nearer one, \(this.m_removed) of our own removed (another game's street)";
+  }
+
+  // A vehicle of our world we hold back (ShareNew, the last round): never
+  // shared, and taken out with whoever sits in it.
+  public func HoldsBack(body: EntityID) -> Bool {
+    return ArrayContains(this.m_heldBodies, body);
   }
 
   // The shared vehicle a body is (0: none), whoever runs it.
@@ -1551,6 +1561,7 @@ public class TandemTraffic {
   private func ShareNew(owns: Bool, away: Bool, entities: ref<DynamicEntitySystem>, viewers: array<Vector4>) -> Int32 {
     let live: array<wref<VehicleObject>>;
     let heldBack = 0;
+    ArrayClear(this.m_heldBodies);
     for vehicle in this.m_live {
       if IsDefined(vehicle) {
         let body = vehicle.GetEntityID();
@@ -1582,6 +1593,7 @@ public class TandemTraffic {
         if !removed {
           ArrayPush(live, vehicle);
         }
+        this.NoteHeld(body, held, removed);
         // A racer of our street race is ours to share wherever it drives; so
         // is a car our V drives remotely (remote-views.md).
         let racer = TandemTrafficRules.RacerOurs(held, away, TandemRaces.Racer(this.m_game, vehicle), remote);
@@ -1592,6 +1604,13 @@ public class TandemTraffic {
     }
     this.m_live = live;
     return heldBack;
+  }
+
+  // One held back and still in our world (HoldsBack).
+  private func NoteHeld(body: EntityID, held: Bool, removed: Bool) -> Void {
+    if held && !removed {
+      ArrayPush(this.m_heldBodies, body);
+    }
   }
 
   // A car of our own making where another game runs our area (OneSided).

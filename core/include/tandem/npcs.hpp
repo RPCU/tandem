@@ -94,6 +94,28 @@ enum class Admit : std::uint8_t {
 Admit AdmitNew(bool unplaced, bool assumeTogether, bool covered, bool ridesUnshared, bool engaged,
                bool vendorBuried, bool hides, bool twin);
 
+// Seated in a vehicle (traffic.md, "Occupants"), an NPC of ours is shared
+// together with that vehicle: its seat (NpcSeat) names a vehicle the others
+// have. One whose vehicle is not shared waits this long (the car announced
+// a round after its driver got in) before it leaves the shared world.
+inline constexpr float kRideWait = 2.0f;
+enum class Ride : std::uint8_t {
+  Free = 0,     // on foot, or its vehicle shared (its seat sent): as any other
+  Rider = 1,    // in a vehicle we hold back (taken out with whoever sits in
+                // it): never shared; one shared leaves at once
+  Wait = 2,     // in a vehicle not shared: a new one is not announced, one
+                // shared keeps its place up to kRideWait
+  Withdraw = 3, // shared, its vehicle still not after kRideWait: it leaves the
+                // shared world, a candidate again (Wait until its vehicle is)
+};
+// `mounted` in a vehicle; `shared`: that vehicle is shared, carries our V,
+// or holds the seat it was sent in; `held`: we hold that vehicle back
+// (Traffic.reds); `keep`: one that stays shared whatever it rides (a quest
+// NPC, a police unit, one in a fight, down, a proxy taken over): its copies
+// stand, the `workspot unread` fallback; `known`: we share it, its vehicle
+// unshared for `waited` s.
+Ride RideOf(bool mounted, bool shared, bool held, bool keep, bool known, float waited);
+
 // One we run this round (`ours`): 1 it is seen (kept past what one message
 // carries), 2 it is in this round's states (room left).
 inline constexpr std::int32_t kListedSeen = 1, kListedShared = 2;

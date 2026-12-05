@@ -30,6 +30,19 @@ public abstract class VmStubsNpcShare {
     return 5;
   }
 
+  public static func TandemNpcRules_RideOf(mounted: Bool, shared: Bool, held: Bool, keep: Bool, known: Bool, waited: Float) -> Int32 {
+    if !mounted || shared {
+      return 0;
+    }
+    if held {
+      return 1;
+    }
+    if keep {
+      return 0;
+    }
+    return known && waited >= 2.0 ? 3 : 2;
+  }
+
   public static func TandemNpcRules_Listed(ours: Bool, count: Int32, riding: Bool, dead: Bool) -> Int32 {
     if !ours || riding || dead {
       return 0;

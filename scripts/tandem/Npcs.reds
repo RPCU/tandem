@@ -41,6 +41,8 @@ public class TandemNpcKnown {
   // sent (NpcSeat): Panam at the wheel of the quest car we ride in.
   public let seatVehicle: EntityID;
   public let seat: CName;
+  // Since when it sits in a vehicle not shared (0: it does not; RideOf).
+  public let rideAt: Float;
   // Regions. A proxy we took over: one of our spawned entities (deleted when
   // it leaves the shared world), when its brain was switched on (0: checked
   // already), and until when a body spawned again for it may be missing.
@@ -806,6 +808,84 @@ public class TandemNpcs {
     }
   }
 
+  // Seated in a vehicle, an NPC of ours is shared together with it
+  // (npcs::RideOf; traffic.md, "Occupants"): 0 as any other (on foot, its
+  // vehicle shared, carrying our V, or the one its seat was sent in), 1 a
+  // rider of a vehicle we hold back (Traffic.reds takes it out with its
+  // riders), 2 waits for its vehicle to be shared, 3 leaves the shared
+  // world (its vehicle still not shared kRideWait on). A quest NPC, a police
+  // unit, one in a fight, down or taken over stays shared: its copies stand
+  // (NpcAnims.reds NoteUnread: `workspot unread`). A guest's own crowd car
+  // inside the host's region was held back while its driver, who walked to
+  // it, was shared: the copy stood in the street (pair-crowd-crossings
+  // 2026-12-05).
+  private func RideOf(npc: ref<NPCPuppet>, known: ref<TandemNpcKnown>, carrier: ref<VehicleObject>) -> Int32 {
+    let ride: wref<VehicleObject>;
+    let mounted = VehicleComponent.GetVehicle(this.m_game, npc, ride) && IsDefined(ride);
+    let body = mounted ? ride.GetEntityID() : EntityID.FromHash(0ul);
+    let traffic = TandemTraffic.Of(this.m_game);
+    let shared = this.SharedRide(body, known, carrier, traffic);
+    let waited = this.RideWaited(known, mounted, shared);
+    return TandemNpcRules.RideOf(mounted, shared, this.HeldRide(body, traffic), this.KeepsShared(npc, known), IsDefined(known), waited);
+  }
+
+  // The vehicle body it sits in is shared: a street car the others have, the
+  // one carrying our V, or the one its seat was sent in (it stays seated in
+  // it: ShareSeat).
+  private func SharedRide(body: EntityID, known: ref<TandemNpcKnown>, carrier: ref<VehicleObject>, traffic: ref<TandemTraffic>) -> Bool {
+    if IsDefined(known) && EntityID.IsDefined(known.seatVehicle) {
+      return true;
+    }
+    if IsDefined(carrier) && carrier.GetEntityID() == body {
+      return true;
+    }
+    return IsDefined(traffic) && EntityID.IsDefined(body) && traffic.IdOfBody(body) != 0u;
+  }
+
+  // The vehicle body it sits in is one we hold back (Traffic.reds).
+  private func HeldRide(body: EntityID, traffic: ref<TandemTraffic>) -> Bool {
+    return IsDefined(traffic) && EntityID.IsDefined(body) && traffic.HoldsBack(body);
+  }
+
+  // Shared whatever it rides: a quest NPC, a police unit, one in a fight,
+  // down, or a proxy we took over.
+  private func KeepsShared(npc: ref<NPCPuppet>, known: ref<TandemNpcKnown>) -> Bool {
+    if TandemRegionRules.Pinned(npc) || NPCPuppet.IsInCombat(npc) {
+      return true;
+    }
+    return IsDefined(known) && (known.managed || known.down);
+  }
+
+  // How long one we share has sat in a vehicle not shared (0: it does not).
+  private func RideWaited(known: ref<TandemNpcKnown>, mounted: Bool, shared: Bool) -> Float {
+    if !IsDefined(known) {
+      return 0.0;
+    }
+    if !mounted || shared {
+      known.rideAt = 0.0;
+      return 0.0;
+    }
+    if known.rideAt <= 0.0 {
+      known.rideAt = this.m_now;
+    }
+    return this.m_now - known.rideAt;
+  }
+
+  // One we share leaves the shared world with its vehicle (RideOf 1 or 3):
+  // said once here, gone for the others (not listed: Sweep).
+  private func Withdrawn(npc: ref<NPCPuppet>, known: ref<TandemNpcKnown>, carrier: ref<VehicleObject>) -> Bool {
+    if !IsDefined(known) {
+      return false;
+    }
+    let ride = this.RideOf(npc, known, carrier);
+    if ride != 1 && ride != 3 {
+      return false;
+    }
+    known.rideAt = 0.0;
+    TandemNative.Log(s"npcs: \(known.npc) \(TandemNames.Of(npc.GetRecordID())) sits in a vehicle \(ride == 1 ? "we hold back" : "not shared"): out of the shared world with it");
+    return true;
+  }
+
   // Seated in a vehicle of our world that we do not share (a traffic car
   // held back inside a cover, Traffic.reds): it follows its vehicle.
   private func RidesUnshared(npc: ref<ScriptedPuppet>) -> Bool {
@@ -1151,7 +1231,7 @@ public class TandemNpcs {
       // (npcs::Candidate, AdmitNew).
       let ours = IsDefined(known);
       if !ours && TandemNpcRules.Candidate(ArraySize(this.m_shareIds), riding, npc.IsDead(), this.IsPuppet(id), this.IsProxyEntity(id), TandemLedger.IsBody(id), ArrayContains(this.m_hiddenIds, id), Vector4.Distance(npc.GetWorldPosition(), here)) {
-        let admit = this.AdmitOf(npc, hides);
+        let admit = this.AdmitOf(npc, hides, carrier);
         if admit == 1 {
           // A driver or a passenger follows its vehicle (Traffic.reds holds
           // the car back, and shares it once it is out of the cover): never
@@ -1160,6 +1240,10 @@ public class TandemNpcs {
         }
         known = this.Admitted(npc, id, admit);
         ours = IsDefined(known);
+      } else if this.Withdrawn(npc, known, carrier) {
+        // Not listed: gone from the shared world (Sweep), a candidate again.
+        ours = false;
+        riders += 1;
       }
       // One we run stays ours past what one message carries (MaxShared): it is
       // left out of this round's states, not dropped. The dead are handled
@@ -1228,8 +1312,14 @@ public class TandemNpcs {
 
   // A candidate's verdict (npcs::AdmitNew; 0: we do not know yet whether a
   // higher-ranked player's region covers it: neither announced nor held
-  // back this round).
-  private func AdmitOf(npc: ref<NPCPuppet>, hides: Bool) -> Int32 {
+  // back this round). Seated in a vehicle, it is shared with that vehicle
+  // (RideOf): in one not shared it waits (0); in one we hold back it is a
+  // rider (1).
+  private func AdmitOf(npc: ref<NPCPuppet>, hides: Bool, carrier: ref<VehicleObject>) -> Int32 {
+    let ride = this.RideOf(npc, null, carrier);
+    if ride == 1 || ride == 2 {
+      return ride == 1 ? 1 : 0;
+    }
     let unplaced = false;
     let by = hides ? TandemRegionRules.CoveredBy(npc.GetWorldPosition(), TandemRegionRules.Share(), unplaced) : 0u;
     let covered = by != 0u;

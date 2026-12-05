@@ -40,6 +40,9 @@ public native class TandemNpcRules extends IScriptable {
   // twin runs elsewhere), 5 announced.
   public static native func Candidate(count: Int32, riding: Bool, dead: Bool, puppet: Bool, proxy: Bool, body: Bool, hidden: Bool, distance: Float) -> Bool
   public static native func AdmitNew(unplaced: Bool, assumeTogether: Bool, covered: Bool, ridesUnshared: Bool, engaged: Bool, vendorBuried: Bool, hides: Bool, twin: Bool) -> Int32
+  // Seated in a vehicle (npcs::RideOf): 0 as any other, 1 a rider of one
+  // we hold back, 2 waits for its vehicle, 3 leaves the shared world.
+  public static native func RideOf(mounted: Bool, shared: Bool, held: Bool, keep: Bool, known: Bool, waited: Float) -> Int32
   // One we run this round: 1 seen, 2 in this round's states.
   public static native func Listed(ours: Bool, count: Int32, riding: Bool, dead: Bool) -> Int32
   public static native func WakeDue(wokeAt: Float, now: Float) -> Bool

@@ -834,9 +834,11 @@ public class TandemNpcAnims {
   // A vehicle's seat is a workspot too, whose instance holds no resource
   // (§13.134: a driver "in a workspot not sent", 2026-11-26): never read as
   // one, it is the seat path's (NpcSeat, Npcs.ShareSeat), sent once its
-  // vehicle is shared (Traffic.reds) or is the one carrying our V. Unsent
-  // 3 s after it sat down (its vehicle not shared: the share full, or not
-  // one the street shares), its proxies stand where it sits: the fallback.
+  // vehicle is shared (Traffic.reds) or is the one carrying our V. One
+  // whose vehicle is not shared leaves the shared world with it 2 s after it
+  // sat down (Npcs.reds RideOf); a quest NPC, a police unit, one in a fight,
+  // down or taken over stays: unsent 3 s after it sat down, its proxies
+  // stand where it sits: the fallback.
   private func NoteUnread(npc: ref<ScriptedPuppet>, sent: ref<TandemNpcAnimSent>, seated: Bool) -> Void {
     let unread = false;
     let why = "";

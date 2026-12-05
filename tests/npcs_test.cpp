@@ -127,6 +127,32 @@ TEST_CASE("npcs: a candidate is announced unless a cover, a buried vendor or its
   CHECK(npcs::AdmitNew(false, false, true, false, true, false, true, true) == Admit::HoldTwin);
 }
 
+TEST_CASE("npcs: one seated in a vehicle is shared together with it") {
+  using npcs::Ride;
+  // ride(mounted, shared, held, keep, known, waited)
+  // On foot, or in a shared vehicle (its seat sent): as any other.
+  CHECK(npcs::RideOf(false, false, false, false, false, 0.0f) == Ride::Free);
+  CHECK(npcs::RideOf(true, true, false, false, true, 9.0f) == Ride::Free);
+  CHECK(npcs::RideOf(true, true, true, false, false, 0.0f) == Ride::Free);
+  // In a car we hold back (a guest's crowd car inside the host's region,
+  // pair-crowd-crossings 2026-12-05: its driver shared, the car not, its
+  // copy stood in the street): never shared, a shared one leaves at once,
+  // whoever it is.
+  CHECK(npcs::RideOf(true, false, true, false, false, 0.0f) == Ride::Rider);
+  CHECK(npcs::RideOf(true, false, true, false, true, 0.0f) == Ride::Rider);
+  CHECK(npcs::RideOf(true, false, true, true, true, 0.0f) == Ride::Rider);
+  // In one not shared (yet): a new one waits for its vehicle; one shared
+  // keeps its place kRideWait, then leaves.
+  CHECK(npcs::RideOf(true, false, false, false, false, 9.0f) == Ride::Wait);
+  CHECK(npcs::RideOf(true, false, false, false, true, 0.0f) == Ride::Wait);
+  CHECK(npcs::RideOf(true, false, false, false, true, npcs::kRideWait - 0.1f) == Ride::Wait);
+  CHECK(npcs::RideOf(true, false, false, false, true, npcs::kRideWait) == Ride::Withdraw);
+  // A quest NPC, one in a fight, down, taken over: shared whatever it rides
+  // (its copies stand: the workspot unread fallback).
+  CHECK(npcs::RideOf(true, false, false, true, false, 0.0f) == Ride::Free);
+  CHECK(npcs::RideOf(true, false, false, true, true, 9.0f) == Ride::Free);
+}
+
 TEST_CASE("npcs: one we run is seen whatever the room, shared while there is some") {
   CHECK(npcs::Listed(true, 0, false, false) == (npcs::kListedSeen | npcs::kListedShared));
   CHECK(npcs::Listed(true, 160, false, false) == npcs::kListedSeen);
