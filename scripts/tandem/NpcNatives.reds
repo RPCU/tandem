@@ -39,6 +39,8 @@ public native class TandemNpcRules extends IScriptable {
   // rider, 2 held back, 3 held back (a buried vendor), 4 held back (its
   // twin runs elsewhere), 5 announced.
   public static native func Candidate(count: Int32, riding: Bool, dead: Bool, puppet: Bool, proxy: Bool, body: Bool, hidden: Bool, distance: Float) -> Bool
+  // An NPC the targeting system does not list is looked at (npcs::Unlisted).
+  public static native func Unlisted(ours: Bool, candidate: Bool, crowd: Bool, distance: Float) -> Bool
   public static native func AdmitNew(unplaced: Bool, assumeTogether: Bool, covered: Bool, ridesUnshared: Bool, engaged: Bool, vendorBuried: Bool, hides: Bool, twin: Bool) -> Int32
   // Seated in a vehicle (npcs::RideOf): 0 as any other, 1 a rider of one
   // we hold back, 2 waits for its vehicle, 3 leaves the shared world.

@@ -73,6 +73,9 @@ struct TandemNpcRules : Red::IScriptable {
                         bool body, bool hidden, float distance) {
     return npcs::Candidate(count, riding, dead, puppet, proxy, body, hidden, distance);
   }
+  static bool Unlisted(bool ours, bool candidate, bool crowd, float distance) {
+    return npcs::Unlisted(ours, candidate, crowd, distance);
+  }
   // 0 wait, 1 rider, 2 hold, 3 hold (buried vendor), 4 hold (twin), 5 announce.
   static std::int32_t AdmitNew(bool unplaced, bool assumeTogether, bool covered, bool ridesUnshared,
                                bool engaged, bool vendorBuried, bool hides, bool twin) {
@@ -268,6 +271,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcRules, "TandemNpcRules", {
   RTTI_METHOD(LedgerOn);
   RTTI_METHOD(MayBury);
   RTTI_METHOD(Candidate);
+  RTTI_METHOD(Unlisted);
   RTTI_METHOD(AdmitNew);
   RTTI_METHOD(RideOf);
   RTTI_METHOD(Listed);

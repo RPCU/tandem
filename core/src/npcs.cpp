@@ -53,6 +53,12 @@ bool Candidate(std::int32_t count, bool riding, bool dead, bool puppet, bool pro
          distance <= regions::kShare;
 }
 
+bool Unlisted(bool ours, bool candidate, bool crowd, float distance) {
+  if (ours)
+    return distance <= regions::kRadius;
+  return candidate && !crowd && distance <= kUnlistedReach;
+}
+
 Admit AdmitNew(bool unplaced, bool assumeTogether, bool covered, bool ridesUnshared, bool engaged,
                bool vendorBuried, bool hides, bool twin) {
   if (unplaced && !assumeTogether)
