@@ -297,7 +297,10 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   chest at the target, the reload sounds when the upper body enters and
   leaves `Reload`, and a shot as the weapon's own effects (flash, report,
   shells). A workspot is played from a `WorkspotResourceComponent` every
-  proxy gets while it is assembled: the host's resource is written into
+  proxy gets while it is assembled (its record watched at `Entity/Extract`
+  before each body of ours is spawned: `SpawnProxy`, and `Rebody`, whose
+  new body starts out of any workspot; a hand-over's body of the game's own
+  has none, and stands until it is rebodied, pair-world 2026-12-05): the host's resource is written into
   it (by RTTI name), it is placed where the proxy stands, the proxy is put
   in it (`PlayNpcInWorkspot`) and jumped to the host's entry; meanwhile
   the controller keeps still (`HoldPuppet`). It goes in only once the

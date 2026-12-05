@@ -3114,6 +3114,12 @@ public class TandemNpcs {
     spec.spawnInView = true;
     spec.active = true;
     ArrayPush(spec.tags, n"Tandem.Proxy");
+    // Its workspot component, as SpawnProxy's: a body of the game's own
+    // handed over in place was never spawned by us, its record never
+    // watched, and its new body stood while its owner sat (pair-world
+    // 2026-12-05). The old body's workspot and hold go with it.
+    this.m_anims.WatchRecord(proxy.record);
+    this.m_anims.NewBody(proxy.npc);
     this.Dispose(proxy);
     proxy.native = false;
     proxy.id = TandemEntities.Create(spec);
@@ -3463,6 +3469,8 @@ public class TandemNpcs {
     spec.spawnInView = true;
     spec.active = true;
     ArrayPush(spec.tags, n"Tandem.Adopted");
+    // (a workspot component too: handed over in place, it is a proxy)
+    this.m_anims.WatchRecord(known.record);
     TandemEntities.Delete(known.id);
     known.id = TandemEntities.Create(spec);
     known.pendingUntil = this.m_now + 3.0;
