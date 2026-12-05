@@ -145,6 +145,23 @@ bool PuppetSeen(std::int32_t stealthFlags, bool spectating);
 // then only ever dealt here: kept, as vanilla deals them to its V.
 bool KeepsProxyHit(bool onOurV, bool ourVGrabbed);
 
+// ---- Every game: a remote V's status effect worn for real by its puppet (StatusVisuals.reds) ----
+
+// A V's status effects show on its puppet as their look only: a real copy
+// would run its gameplay there (damage ticks, stat modifiers) and its hits
+// on the puppet would reach that V a second time. But NPCs read some of
+// them on their target: a boss's grab marks its victim with
+// BaseStatusEffect.NetwatcherGeneral (infinite, VFX only) and grabs again
+// while its combat target lacks it (AnimalsBoss_Fists.MeleeGrabSequence's
+// Condition.NotStatusEffectTargetNetwatcherGeneral), so at a puppet that
+// never wore it the boss grabbed every 1.4 s and did nothing else
+// (research §13.208). A record with no gameplay at all, a mark, is worn for
+// real, as its V wears it: no stats, stat pools, items or animation
+// overrides in its packages, no effector but a visual one
+// (`otherEffectors`), no AI data; a record our game lacks never.
+bool WornForReal(bool known, std::int32_t stats, std::int32_t statPools, std::int32_t items,
+                 std::int32_t otherEffectors, bool aiData);
+
 // The session's rules (proto::Rules).
 inline bool FriendlyFire(const proto::Rules &rules) {
   return (rules.flags & proto::kRuleFriendlyFire) != 0;

@@ -374,7 +374,13 @@ effects for that status effect, never its gameplay
   modifiers on the puppet, its AI reactions (an NPC on fire runs about),
   and every hit on a puppet is forwarded to the V it stands for
   (`Combat.reds`): the burn would hurt that V a second time. The events
-  alone are the effect's whole look with none of that.
+  alone are the effect's whole look with none of that. **Except a mark**:
+  a record with no gameplay at all (no stats, stat pools, items or
+  animation overrides, no effector but a visual one, no AI data:
+  `combat::WornForReal`) is worn for real, for the NPCs that read it on
+  their target; a boss's grab marks its victim with
+  `BaseStatusEffect.NetwatcherGeneral` and grabs again until its target
+  wears it (research §13.208).
 - **Optical camo** stays Stealth's (`stealth.md`): the puppet wears the camo
   record itself, so it is as transparent as the V (the same record, its own
   material), and the host's NPCs meet the vision blocker the V's game

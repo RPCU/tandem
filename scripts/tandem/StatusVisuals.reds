@@ -19,6 +19,9 @@
 // a real copy would run its damage ticks and stat modifiers on it, its AI
 // reactions (an NPC on fire runs), and its hits on a puppet are forwarded to
 // the V they stand for (Combat.reds) — it would hurt that V a second time.
+// A mark with no gameplay at all (combat::WornForReal) is the exception: the
+// puppet wears it for real, for the NPCs that read it on their target (a
+// boss's grab mark, BaseStatusEffect.NetwatcherGeneral).
 //
 // Optical camo stays Stealth.reds': it puts the camo record itself on the
 // puppet (its look and the vision blocker the host's NPCs' senses meet), so
@@ -40,6 +43,9 @@ public class TandemStatusLook {
   public let shaders: array<CName>;
   public let shaderTags: array<CName>;
   public let shaderOnWeapon: array<Bool>;
+  // A mark with no gameplay (combat::WornForReal): the puppet wears the
+  // record itself, for NPCs that read it on their target (a boss's grab).
+  public let mark: Bool;
 
   public func Visible() -> Bool {
     return ArraySize(this.vfx) > 0 || ArraySize(this.once) > 0 || ArraySize(this.shaders) > 0;
@@ -61,6 +67,9 @@ public class TandemStatusShown {
   // Those whose visuals we started (not an unknown one, nor one the puppet
   // wears for real): only these are stopped.
   public let started: array<TweakDBID>;
+  // The marks the puppet wears for real (combat::WornForReal): removed
+  // when its V no longer has them.
+  public let worn: array<TweakDBID>;
   public let fx: array<CName>;
   public let fxCount: array<Int32>;
   public let sfx: array<CName>;
@@ -132,18 +141,35 @@ public class TandemStatusVisuals {
     }
     let packages: array<wref<GameplayLogicPackage_Record>>;
     record.Packages(packages);
+    let stats = 0;
+    let pools = 0;
+    let items = 0;
+    let others = 0;
     for package in packages {
       let effectors: array<wref<Effector_Record>>;
       if IsDefined(package) {
         package.Effectors(effectors);
+        stats += package.GetStatsCount() + package.GetAnimationWrapperOverridesCount();
+        pools += package.GetStatPoolsCount();
+        items += package.GetItemsCount();
       }
       for effector in effectors {
         if IsDefined(effector) {
           TandemStatusVisuals.ReadEffector(look, effector);
+          if !TandemStatusVisuals.IsVisualEffector(effector.EffectorClassName()) {
+            others += 1;
+          }
         }
       }
     }
+    look.mark = TandemCombatRules.WornForReal(look.known, stats, pools, items, others, IsDefined(record.AIData()));
     return look;
+  }
+
+  // The effectors that only change how their owner looks.
+  private static func IsVisualEffector(kind: CName) -> Bool {
+    return Equals(kind, n"PlayVFXEffector") || Equals(kind, n"StopAndPlayVFXEffector") || Equals(kind, n"StopVFXEffector")
+      || Equals(kind, n"ApplyShaderEffector") || Equals(kind, n"ApplyShaderOnObjectEffector");
   }
 
   // The visual effectors, read as their Initialize reads them (the record's
@@ -284,6 +310,10 @@ public class TandemStatusVisuals {
           ArrayRemove(shown.started, record);
           this.Stop(shown, body, this.Look(record));
         }
+        if ArrayContains(shown.worn, record) {
+          ArrayRemove(shown.worn, record);
+          StatusEffectHelper.RemoveStatusEffect(body, record);
+        }
         TandemNative.Log(s"status: player \(shown.player) no longer shows \(TandemNames.Of(record)) on its puppet");
       }
     }
@@ -306,6 +336,19 @@ public class TandemStatusVisuals {
         ArrayPush(this.m_unknown, record);
         TandemText.Notice(this.m_game, "Status-Unknown", TandemPartyHud.NameOf(shown.player));
       }
+      return;
+    }
+    // A mark with no gameplay: worn for real, as its V wears it, for the
+    // NPCs that read it on their target (a boss's grab mark: research
+    // §13.208). Its own visuals play with it.
+    if look.mark {
+      if !StatusEffectSystem.ObjectHasStatusEffect(body, record) {
+        StatusEffectHelper.ApplyStatusEffect(body, record);
+      }
+      if !ArrayContains(shown.worn, record) {
+        ArrayPush(shown.worn, record);
+      }
+      TandemNative.Log(s"status: player \(shown.player)'s puppet wears \(what) for real (a mark with no gameplay, which NPCs read on their target)");
       return;
     }
     // Worn for real already (Stealth's camo): its own visuals play.
@@ -486,6 +529,7 @@ public class TandemStatusVisuals {
 
   private func Forget(shown: ref<TandemStatusShown>) -> Void {
     ArrayClear(shown.started);
+    ArrayClear(shown.worn);
     ArrayClear(shown.fx);
     ArrayClear(shown.fxCount);
     ArrayClear(shown.sfx);

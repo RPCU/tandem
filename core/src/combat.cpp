@@ -129,4 +129,9 @@ bool PuppetSeen(std::int32_t stealthFlags, bool spectating) {
 }
 
 bool KeepsProxyHit(bool onOurV, bool ourVGrabbed) { return onOurV && ourVGrabbed; }
+
+bool WornForReal(bool known, std::int32_t stats, std::int32_t statPools, std::int32_t items,
+                 std::int32_t otherEffectors, bool aiData) {
+  return known && stats == 0 && statPools == 0 && items == 0 && otherEffectors == 0 && !aiData;
+}
 } // namespace tandem::combat

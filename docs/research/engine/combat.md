@@ -1245,3 +1245,57 @@ for … s with no shot fired: …`). This corrects §13.197 and §13.199: the
   proxy's brain was back on (`AIControllerComponent.IsEnabled`) is now said
   once; on, its shot is dropped and it is pacified again on the tick.
   [2.5-verified] the readings, [2.5-untested] the cause
+
+### 13.208 The AI's player-only conditions in TweakDB: the boss grab's mark, `Condition.TargetIsPlayer` (2026-12-05, 2.50 `tweakdb_ep1.bin` read offline with CET's `tweakdbstr.kark` names, and the 2.50 scripts; not run)
+
+Source: anya's `r6/cache/tweakdb_ep1.bin` (blob 8: 22 flat types, each
+`(type FNV-1a 64, value count, key count, offset)`, its values then
+`(TweakDBID, index)` keys; arrays count with Red's packed int) and
+`bin/x64/plugins/cyber_engine_tweaks/tweakdb/tweakdbstr.kark` (Kraken,
+then the record, flat and query names); `final.reds (2.50)`.
+
+- **The Sasquatch archetype's grab loops at a puppet.**
+  `Character.q110_animals_boss` (and `Character.main_boss_sasquatch` it
+  derives from) has `actionMap` `AnimalsBoss.Map`; with fists,
+  `AnimalsBoss_Fists.PatternSequence01` (`SequenceWithSmartMemory`) starts
+  with `AnimalsBoss_Fists.MeleeGrabSequence` (move, `SpecialGrab`, remove
+  the invulnerability), active while
+  `Condition.NotStatusEffectTargetNetwatcherGeneral` (the combat target
+  lacks `BaseStatusEffect.NetwatcherGeneral`) and the boss is not blinded.
+  `AnimalsBoss_Fists.SpecialGrab` is 1 s of upper body Taunt, the voice
+  `Grab`, `BaseStatusEffect.Invulnerable` on itself and the weapon attack
+  `NPCAttacks.SpecialGrabAttackNetwatcher` (an `Attack_GameEffect`,
+  effect `melee`, tag `grab`, box 15×10×15, range 5) whose hit puts on
+  the victim `BaseStatusEffect.Knockdown`, `NetwatcherGeneral` (infinite,
+  only VFX effectors) and `SasquatchGrabAttackEffect` (10 s, whose
+  `TriggerContinuousAttackEffector`s deal `SasquatchGrabAttackDamage`: the
+  grab's blows are this effect's, dealt on the victim's game). So a V is
+  grabbed once a fight; a target the grab never reaches (the puppet, on
+  the owner) never gets the mark and the sequence starts over: the
+  Taunt-and-`Grab` loop every 1.4 s. The partner's V got the three effects
+  on its own game (boss-animals, 11:59:29). The fix: a V's mark is worn
+  by its puppet (`combat::WornForReal`: no stats, pools, items, gameplay
+  effectors or AI data). [2.5-verified] the records, [2.5-untested] the fix
+- **Cerberus's grab** (`NPCAttacks.CerberusGrabSelector`:
+  `SpecialGrabCerberus`, `CerberusGrabAttack01`, effect tag
+  `cerberus_grab_01`, puts `CerberusGrabAttackEffect01`, which deals
+  `Effectors.CerberusAttackDamage` and can `ForceKill`) is named by no
+  TweakDB list: its behaviour tree chooses it (`CerberusBoss.*` signals).
+  Open. [2.5-verified] the records
+- **`Condition.TargetIsPlayer`** is an `AINPCTypeCond` (`allowedNPCTypes`
+  `NPCType.AAny`, `invert`, target `CombatTarget`): true only for a
+  `PlayerPuppet` (`AICondition.Check`, `:115006`; evaluated natively,
+  `AIScriptUtils.CheckActionCondition`). 19 lists name it: the shooting
+  pause's `Condition.ValidVisibilityToTargetDistance(FromChest|FromHip)_inline1`
+  (a line of sight ending within 3 m of the target counts only for a
+  player or a target in cover; else within 1.5 m from the hip, in
+  `ShootActions.DefaultSubActionShootWithWeapon`'s pause), the catch-up
+  accuracy, the hack selectors (6), the hard grenade selectors (4), a
+  squad's attack request, `DontShootCombatTarget` (a player tagged
+  `NoCombat`) and the Sandevistan answer. `tweaks/tandem/threats.tweak`
+  points each at `Condition.TandemTargetIsPlayer` (an `AIActionOR` of it
+  and `Condition.TandemTargetIsPlayersPuppet`, an `AIStatusEffectCond`
+  on the combat target's gameplay tag `TandemPlayer`, which
+  `BaseStatusEffect.TandemPlayerPuppet` gives every puppet). Whether the
+  shooting pause is what holds Placide and the droid (§13.207) is for the
+  #424 probe to say. [2.5-verified] the records, [2.5-untested] the fix

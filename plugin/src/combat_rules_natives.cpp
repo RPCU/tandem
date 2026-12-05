@@ -63,6 +63,12 @@ struct TandemCombatRules : Red::IScriptable {
   static bool KeepsProxyHit(bool onOurV, bool ourVGrabbed) {
     return combat::KeepsProxyHit(onOurV, ourVGrabbed);
   }
+  // A remote V's status effect worn for real by its puppet: a mark
+  // (combat::WornForReal).
+  static bool WornForReal(bool known, std::int32_t stats, std::int32_t statPools,
+                          std::int32_t items, std::int32_t otherEffectors, bool aiData) {
+    return combat::WornForReal(known, stats, statPools, items, otherEffectors, aiData);
+  }
 
   RTTI_IMPL_TYPEINFO(TandemCombatRules);
   RTTI_IMPL_ALLOCATOR();
@@ -78,4 +84,5 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemCombatRules, "TandemCombatRules", {
   RTTI_METHOD(LastBlow);
   RTTI_METHOD(PuppetSeen);
   RTTI_METHOD(KeepsProxyHit);
+  RTTI_METHOD(WornForReal);
 });

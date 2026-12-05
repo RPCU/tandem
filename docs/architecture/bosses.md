@@ -264,10 +264,14 @@ master)`; `workDynamicSyncBindCommandData`, `workSyncAnimClip` in RTTI).
    (Sasquatch, the animals' boss, Cerberus) starts its grab at the puppet
    every 1 to 1.4 s and nothing of it reaches the puppet, while the
    victim's game plays the pair with its own V and the proxy: that game
-   deals the pair's blows to its V (`TandemCombat.PairedBlow`). Why the
-   owner's grab fails and is chosen again is open; the owner's probes
+   deals the pair's blows to its V (`TandemCombat.PairedBlow`). The
+   grab marks its victim (`BaseStatusEffect.NetwatcherGeneral`) and the
+   Sasquatch archetype grabs again while its target lacks it (§13.208):
+   the V's mark is worn by its puppet (`combat::WornForReal`), so the boss
+   goes on to its other attacks once its V was grabbed. Cerberus's grab is
+   chosen by its behaviour tree (not in TweakDB): open; the owner's probes
    (`threats: npc N's attack … starts at puppet`, `… action fails on its
-   condition`) name it.
+   condition`) say what its AI tries.
 2. **A quest's own target**: quest nodes that aim an attack at "the
    player" (`questUseWeapon_ChimeraMetalstorm_NodeType`) aim at the host's
    V, the quest's player; both games see it.
