@@ -79,7 +79,9 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // 33: HostWorldNodes appended (the host's world nodes and prefab variants on
 // a guest, story.md "The host's world"; a game of 32 cannot read it), and
 // the catalogue's hash covers them.
-inline constexpr std::uint16_t kProtocolVersion = 33;
+// 34: NpcHealth.flags kNpcDefeated (the owner's NPC lies defeated, alive:
+// npcs.md, "Outcomes"; a game of 33 refuses it).
+inline constexpr std::uint16_t kProtocolVersion = 34;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are
@@ -394,8 +396,11 @@ inline constexpr std::uint8_t kHitIgnoreDifficulty = 16, kHitCannotKill = 32;
 // NpcHealth::flags. kNpcProtected: the owner's game cannot kill it now (god
 // mode Immortal or Invulnerable, or its IsInvulnerable stat): a guest's hit
 // that takes the last of its proxy's health is no kill (npcs.md).
-inline constexpr std::uint8_t kNpcProtected = 1;
-inline constexpr std::uint8_t kNpcHealthFlags = kNpcProtected;
+// kNpcDefeated (v34): it lies defeated, alive (BaseStatusEffect.Defeated or
+// DefeatedWithRecover, neither unconscious nor dead): every proxy lies down
+// with it, and stands again (a new body) when it gets up (npcs.md, "Outcomes").
+inline constexpr std::uint8_t kNpcProtected = 1, kNpcDefeated = 2;
+inline constexpr std::uint8_t kNpcHealthFlags = kNpcProtected | kNpcDefeated;
 struct NpcHealth { // Event channel; kept by the host for late joiners
   NpcId npc{};
   float health{};       // fraction of its maximum, 0..1

@@ -398,6 +398,22 @@ public abstract class VmStubsNpcCheck {
     return answer;
   }
 
+  public static func TandemNpcRules_DownHere(ready: Bool, dead: Bool, down: Bool, limp: Bool, predictedAt: Float, here: Int32, held: Bool, since: Float, now: Float) -> TandemNpcSince {
+    let answer: TandemNpcSince;
+    answer.since = 0.0;
+    answer.due = false;
+    if !ready || dead || down || limp || predictedAt > 0.0 || here <= 0 {
+      return answer;
+    }
+    if since <= 0.0 {
+      answer.since = now;
+      return answer;
+    }
+    answer.since = since;
+    answer.due = !held && now - since >= 5.0;
+    return answer;
+  }
+
   public static func TandemNpcRules_SpawnMissing(lost: Bool, first: Float, now: Float) -> Bool {
     return lost || now - first >= 2.0;
   }

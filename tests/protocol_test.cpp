@@ -75,6 +75,7 @@ TEST_CASE("every message survives encoding") {
   RoundTrips(NpcEffect{.player = 2, .npc = 7, .effects = {11, 12}});
   RoundTrips(NpcHealth{.npc = 7, .health = 0.25f});
   RoundTrips(NpcHealth{.npc = 7, .health = 0.01f, .flags = kNpcProtected});
+  RoundTrips(NpcHealth{.npc = 7, .health = 0.001f, .flags = kNpcProtected | kNpcDefeated});
   RoundTrips(World{
       .revision = 2, .gameTimeSeconds = 86400 + 3600 * 18, .weather = 0x1234, .timePaused = true});
   RoundTrips(Pause{.player = 3, .paused = true});
@@ -1306,8 +1307,10 @@ TEST_CASE("what a proxy cannot do survives encoding, for its owner: reliable, sm
   CHECK(IsCombat(HackTraced{}));
   CHECK(Encode(WeakSpotHit{}).size() <= 32);
   CHECK(Encode(HackTraced{}).size() <= 16);
-  // An NPC's health: protected or not, nothing this version does not know.
-  CHECK_FALSE(Decode(Encode(NpcHealth{.npc = 1, .flags = 2})).has_value());
+  // An NPC's health: protected or not, defeated or not (v34), nothing this
+  // version does not know.
+  CHECK(Decode(Encode(NpcHealth{.npc = 1, .flags = kNpcProtected | kNpcDefeated})).has_value());
+  CHECK_FALSE(Decode(Encode(NpcHealth{.npc = 1, .flags = 4})).has_value());
 }
 
 TEST_CASE("a turret in a player's hands survives encoding, small, unreliable, known flags "

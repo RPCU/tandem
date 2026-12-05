@@ -128,6 +128,7 @@
 {0x18ffbc3f7bull, "Items.Jacket_20_basic_01"},
 {0x19222dae4dull, "BaseStatusEffect.Crippled"},
 {0x192896d9f8ull, "Items.GrenadeFlashRegular"},
+{0x1929576d01ull, "BaseStatusEffect.Defeated"},
 {0x193fff8374ull, "Items.Glasses_03_basic_06"},
 {0x194a3422daull, "BaseStatusEffect.Grappled"},
 {0x194b60a7c6ull, "Items.Glasses_01_basic_03"},

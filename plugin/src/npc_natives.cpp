@@ -11,6 +11,7 @@
 
 #include <RedLib.hpp>
 
+#include <algorithm>
 #include <cstdint>
 #include <vector>
 
@@ -143,6 +144,12 @@ struct TandemNpcRules : Red::IScriptable {
   }
   static bool ControllerDue(float seenAt, float now) { return npcs::ControllerDue(seenAt, now); }
   static bool Doubts(float predictedAt, float amount) { return npcs::Doubts(predictedAt, amount); }
+  // An NPC's outcome (0 up, 1 down alive, 2 dead): 0 keep, 1 down, 2 kill,
+  // 3 a new body.
+  static std::int32_t ShowOutcome(std::int32_t ours, std::int32_t owner) {
+    const auto of = [](std::int32_t v) { return static_cast<npcs::Outcome>(std::clamp(v, 0, 2)); };
+    return static_cast<std::int32_t>(npcs::ShowOutcome(of(ours), of(owner)));
+  }
 
   // Seats.
   static bool ReattachDue(float reattachAt, float now) {
@@ -176,6 +183,10 @@ struct TandemNpcRules : Red::IScriptable {
   static bool Streamed(float jumpedAt, float now) { return npcs::Streamed(jumpedAt, now); }
   static TandemNpcSince Orphan(bool dead, bool down, bool shared, float since, float now) {
     return Of(npcs::Orphan(dead, down, shared, since, now));
+  }
+  static TandemNpcSince DownHere(bool ready, bool dead, bool down, bool limp, float predictedAt,
+                                 std::int32_t here, bool held, float since, float now) {
+    return Of(npcs::DownHere(ready, dead, down, limp, predictedAt, here, held, since, now));
   }
   static TandemNpcSince BodyGone(bool kept, float seenAt, bool body, float since, float now) {
     return Of(npcs::BodyGone(kept, seenAt, body, since, now));
@@ -247,6 +258,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcRules, "TandemNpcRules", {
   RTTI_METHOD(TwinCandidate);
   RTTI_METHOD(ControllerDue);
   RTTI_METHOD(Doubts);
+  RTTI_METHOD(ShowOutcome);
   RTTI_METHOD(ReattachDue);
   RTTI_METHOD(SeatIdle);
   RTTI_METHOD(Riding);
@@ -261,6 +273,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcRules, "TandemNpcRules", {
   RTTI_METHOD(Streamed);
   RTTI_METHOD(Orphan);
   RTTI_METHOD(BodyGone);
+  RTTI_METHOD(DownHere);
   RTTI_METHOD(SpawnMissing);
   RTTI_METHOD(Movable);
   RTTI_METHOD(Stray);
