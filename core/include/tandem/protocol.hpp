@@ -83,7 +83,9 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // npcs.md, "Outcomes"; a game of 33 refuses it).
 // 35: BossState carries up to 32 weak spots (the Chimera has 17; a game of
 // 34 refuses more than 16).
-inline constexpr std::uint16_t kProtocolVersion = 35;
+// 36: ListenRig, ListenTracks appended (a listen-in scene's faces,
+// scene-replay.md §14; a game of 35 cannot read them).
+inline constexpr std::uint16_t kProtocolVersion = 36;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are
@@ -3812,6 +3814,22 @@ struct ListenPose {
   friend bool operator==(const ListenPose &, const ListenPose &) = default;
 };
 
+// An actor's face in the owner's listen-in scene (or its body, when that is
+// not the humanoid one), as the host's story stage says it (RigPose; its
+// float tracks: ListenTracks), State channel, paced with the scene's bodies:
+// each listener writes it on its copy of the NPC. The host passes it on
+// unchanged to the scene's audience (appended, protocol 36).
+struct ListenRig {
+  PlayerId player{}; // the owner: set by the host from the connection
+  RigPose rig;       // seq numbered by the owner
+  friend bool operator==(const ListenRig &, const ListenRig &) = default;
+};
+struct ListenTracks {
+  PlayerId player{}; // the owner: set by the host from the connection
+  RigTracks tracks;  // seq numbered by the owner
+  friend bool operator==(const ListenTracks &, const ListenTracks &) = default;
+};
+
 // ---- The host's world (appended, protocol 31; story.md "The host's world") ----
 // The part of the host's world its story's progress sets that a guest's
 // game can be given, by the catalogue both games compile in
@@ -3892,7 +3910,7 @@ using MessageVariant = std::variant<
     ScenePlace, LinkDecline, WorldPrefabs, StoryGates, WeakSpotHit, HackTraced, TurretBusy,
     TrafficHack, CarPaint, HitTaken, Degraded, TrafficLights, NpcVoice, CorpsePose, OwnCar,
     OpenWorldDone, PropStates, PropRest, PropPush, HostCard, BossState, ScriptedKill, DeviceHack,
-    ListenScene, ListenLine, ListenPose, HostWorld, HostWorldNodes>;
+    ListenScene, ListenLine, ListenPose, HostWorld, HostWorldNodes, ListenRig, ListenTracks>;
 
 // A message: MessageVariant, its copies, moves and conversions compiled in
 // message.cpp only (tandem/closed_variant.hpp). std::visit, std::get_if,

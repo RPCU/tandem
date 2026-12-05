@@ -22,7 +22,7 @@ Talk::Talk(Config config, Random random, Coverage *coverage)
   if (m_coverage)
     for (const char *feature : {"listen.minor", "listen.private", "listen.line", "listen.cut",
                                 "listen.held", "listen.pick-silent", "listen.pick-spoken",
-                                "listen.pose", "listen.heard", "listen.heard-line"})
+                                "listen.pose", "listen.face", "listen.heard", "listen.heard-line"})
       m_coverage->Declare(feature);
 }
 

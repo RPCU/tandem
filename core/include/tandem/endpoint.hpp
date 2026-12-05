@@ -764,7 +764,9 @@ public:
   // poses.
   void SendActorPose(proto::ActorPose pose);
   // Host: one rig of an NPC we share, as its game animates it now (its
-  // face: proto::kRigFace; a body that is not the humanoid one: kRigBody):
+  // face: proto::kRigFace; a body that is not the humanoid one: kRigBody);
+  // any game: one of an actor of our listen-in scene, as a ListenRig to its
+  // audience (SendListen):
   // `pose` and the rig's `reference` pose in local space, in the rig's bone
   // order; `rigHash` names the rig (rig::RigHash). Paced with the scene's other
   // streams; what goes is the bones that moved (rig::Encoder, RigPose). A
@@ -775,7 +777,8 @@ public:
   // `values` and the rig's `reference` values in its track order, `rigHash`
   // the hash of their names. Paced as a stream of its own, half a face's
   // weight; what goes is the tracks that moved (rig::TrackEncoder,
-  // RigTracks), heard by a guest as events::Story.
+  // RigTracks), heard by a guest as events::Story; an actor of our listen-in
+  // scene's, as a ListenTracks.
   void SendRigTracks(proto::NpcId npc, std::uint8_t part, std::uint32_t rigHash,
                      std::span<const float> reference, std::span<const float> values);
   // Host: the view of its game's camera in a cutscene (play, position,
@@ -1741,6 +1744,8 @@ private:
   std::map<proto::PlayerId, proto::ListenScene> m_listenHeard; // others', heard by our game
   scene::Pacer m_listenPacer{listen::kPoseBytesPerSecond};
   std::map<proto::NpcId, pose::PoseEncoder> m_listenEncoders;
+  std::map<std::uint64_t, RigStream> m_listenRigs;     // by scene::StreamOf
+  std::map<std::uint64_t, TrackStream> m_listenTracks; // by scene::TracksOf
   std::map<std::pair<proto::PlayerId, proto::NpcId>, pose::PoseDecoder> m_listenDecoders;
   std::uint32_t m_listenSeq{};
   std::uint64_t m_listenMovedUs{};
@@ -1761,7 +1766,23 @@ private:
   void HearListen(const proto::ListenScene &scene, std::vector<SessionEvent> &out);
   // An owner's ListenPose, for our game: whole again.
   void HearListenPose(const proto::ListenPose &pose, std::vector<SessionEvent> &out);
+  // The scene `owner` plays, as our game heard it, casts `npc` (one we know).
+  bool ListenHeardCasts(proto::PlayerId owner, proto::NpcId npc) const;
+  // An owner's face (ListenRig, ListenTracks), for our game: as the story
+  // stage's (events::Story).
+  void HearListenRig(const proto::ListenRig &rig, std::vector<SessionEvent> &out);
+  void HearListenTracks(const proto::ListenTracks &tracks, std::vector<SessionEvent> &out);
+  // Our listen-in scene casts `npc` now (its streams go to its audience).
+  bool ListenCasting(proto::NpcId npc) const;
+  // Another V is near our listen-in scene (else none of its streams goes).
+  bool ListenWatched() const;
+  // Our scene's message to its audience (a guest's: through the host).
+  void ToAudience(const proto::Message &message);
   void SendListenPose(const proto::ActorPose &pose);
+  void SendListenRig(proto::NpcId npc, std::uint8_t part, std::uint32_t rigHash,
+                     std::span<const rig::Bone> reference, std::span<const rig::Bone> pose);
+  void SendListenTracks(proto::NpcId npc, std::uint8_t part, std::uint32_t rigHash,
+                        std::span<const float> reference, std::span<const float> values);
   // Host: the audiences again (players moved), every so often.
   void UpdateListen(std::vector<SessionEvent> &out);
   void ForgetListen(proto::PlayerId player, std::vector<SessionEvent> &out);

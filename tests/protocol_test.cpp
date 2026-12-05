@@ -1763,6 +1763,26 @@ TEST_CASE("listening in: a scene, a line with its subtitle and a body, appended 
   CHECK_FALSE(IsReliable(pose));
   CHECK(std::string_view(NameOf(pose)) == "ListenPose");
   CHECK(Message(pose).index() == Message(line).index() + 1);
+  // Its actors' faces (protocol 36): a RigPose and a RigTracks, each with its
+  // owner.
+  const ListenRig rig{
+      .player = 2,
+      .rig = {.npc = 7, .part = kRigFace, .seq = 3, .timeUs = 99, .rig = 0x77, .bones = 4}};
+  RoundTrips(rig);
+  CHECK(ChannelOf(rig) == Channel::State);
+  CHECK(std::string_view(NameOf(rig)) == "ListenRig");
+  CHECK(Message(rig).index() == Message(HostWorldNodes{}).index() + 1); // appended
+  const ListenTracks tracks{
+      .player = 2,
+      .tracks = {.npc = 7, .part = kRigFace, .seq = 4, .timeUs = 99, .rig = 0x78, .tracks = 4}};
+  RoundTrips(tracks);
+  CHECK(ChannelOf(tracks) == Channel::State);
+  CHECK(std::string_view(NameOf(tracks)) == "ListenTracks");
+  CHECK(Message(tracks).index() == Message(rig).index() + 1);
+  CHECK(kProtocolVersion >= 36);
+  // A face of no NPC, or tracks of a rig with none: refused.
+  CHECK_FALSE(Decode(Encode(ListenRig{.player = 2, .rig = {.bones = 4}})).has_value());
+  CHECK_FALSE(Decode(Encode(ListenTracks{.player = 2, .tracks = {.npc = 7}})).has_value());
   // A line with no play or id, both speakers, a type past the last, a text
   // too long, or a length that is not a number: refused. A body of no NPC too.
   auto bad = line;

@@ -5,7 +5,8 @@
 // NPC's and the owner's V's lines from the speakers' bodies in their own
 // language, read the subtitles once, and see both bodies talking (the NPC's
 // copy posed as the owner's scene plays it, the owner's V by its own pose
-// stream: fpp-poses.md). Romance and intimate scenes, and the ones
+// stream: fpp-poses.md), the NPC's face as the owner's game moves it
+// (scene_rigs, as the story stage's faces). Romance and intimate scenes, and the ones
 // tandem.ini lists private, are never announced (Story.reds, private
 // scenes). Nothing of a conversation touches a listener's story.
 //
@@ -52,9 +53,10 @@ public class TandemListen {
   private let m_mode: Int32;
 
   // Ours: the play the players near hear (0: none), the NPCs whose bodies
-  // are read, our subtitle board's listeners.
+  // and faces are read, our subtitle board's listeners.
   private let m_play: Int32;
   private let m_sources: array<Uint32>;
+  private let m_faces: array<Uint32>;
   private let m_lastSample: Float;
   private let m_listening: Bool;
   private let m_cbShow: ref<CallbackHandle>;
@@ -223,15 +225,18 @@ public class TandemListen {
       return;
     }
     let cast: array<Uint32>;
+    let castBodies: array<ref<GameObject>>;
     let i = 0;
     while play != 0 && i < ArraySize(actors) {
       if TandemStory.ListenCasts(actors[i]) {
         TandemStory.ActorSource(actors[i], bodies[i]);
         ArrayPush(cast, actors[i]);
+        ArrayPush(castBodies, bodies[i]);
       }
       i += 1;
     }
     this.LetGo(cast);
+    this.ReadFaces(cast, castBodies);
   }
 
   // The bodies read before that are no longer cast.
@@ -242,6 +247,24 @@ public class TandemListen {
       }
     }
     this.m_sources = cast;
+  }
+
+  // The faces of the first three actors cast (scene_rigs, as the story
+  // stage reads its speakers'), the same way; those read before let go.
+  private func ReadFaces(cast: array<Uint32>, bodies: array<ref<GameObject>>) -> Void {
+    let faces: array<Uint32>;
+    let i = 0;
+    while TandemStory.SceneRigs() && i < ArraySize(cast) && i < 3 {
+      TandemStory.FaceSource(cast[i], bodies[i]);
+      ArrayPush(faces, cast[i]);
+      i += 1;
+    }
+    for old in this.m_faces {
+      if !ArrayContains(faces, old) {
+        TandemStory.FaceSource(old, null);
+      }
+    }
+    this.m_faces = faces;
   }
 
   // A line shows on our game: while our conversation is heard, for the
@@ -403,6 +426,7 @@ public class TandemListen {
   private func Release(actor: ref<TandemListenActor>) -> Void {
     if actor.bound {
       TandemStory.ActorBind(actor.npc, null);
+      TandemStory.FaceBind(actor.npc, null);
       actor.bound = false;
     }
   }
@@ -430,7 +454,8 @@ public class TandemListen {
     return EntityID.IsDefined(id) ? GameInstance.FindEntityByID(this.m_game, id) as GameObject : null;
   }
 
-  // Five times a second: each actor's copy drawn in the owner's pose.
+  // Five times a second: each actor's copy drawn in the owner's pose, its
+  // face as the owner's game moves it (scene_rigs; off: its own, said).
   public func Tick(now: Float) -> Void {
     if this.m_mode == 0 || ArraySize(this.m_actors) == 0 || now - this.m_lastTick < 0.2 {
       return;
@@ -446,9 +471,11 @@ public class TandemListen {
         actor.bound = true;
         actor.boundTo = body.GetEntityID();
         TandemNative.Log(s"listen: npc \(actor.npc) follows \(this.m_story.NameOf(actor.owner))'s conversation");
-        if !actor.faceSaid {
+        if TandemStory.SceneRigs() {
+          TandemStory.FaceBind(actor.npc, body);
+        } else if !actor.faceSaid {
           actor.faceSaid = true;
-          TandemDegraded.Fallback("listen face", s"npc \(actor.npc) in \(this.m_story.NameOf(actor.owner))'s conversation: its body follows, its face its own");
+          TandemDegraded.Fallback("listen face", s"npc \(actor.npc) in \(this.m_story.NameOf(actor.owner))'s conversation: its body follows, its face its own (scene_rigs = off)");
         }
       }
     }
@@ -575,6 +602,10 @@ public class TandemListen {
       TandemStory.ActorSource(old, null);
     }
     ArrayClear(this.m_sources);
+    for old in this.m_faces {
+      TandemStory.FaceSource(old, null);
+    }
+    ArrayClear(this.m_faces);
     this.m_play = 0;
   }
 
@@ -596,6 +627,6 @@ public class TandemListen {
 
   // (test) story listen report: what we hear and say.
   public func Report() -> String {
-    return s"listen: ours play \(this.m_play) (\(ArraySize(this.m_sources)) bodies read); listening to \(ArraySize(this.m_scenes)) conversation(s), \(ArraySize(this.m_actors)) actor(s), \(ArraySize(this.m_voices)) voice(s)";
+    return s"listen: ours play \(this.m_play) (\(ArraySize(this.m_sources)) bodies, \(ArraySize(this.m_faces)) faces read); listening to \(ArraySize(this.m_scenes)) conversation(s), \(ArraySize(this.m_actors)) actor(s), \(ArraySize(this.m_voices)) voice(s)";
   }
 }

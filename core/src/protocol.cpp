@@ -657,6 +657,12 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
   if (const auto *pose = std::get_if<ListenPose>(&message);
       pose && (pose->npc == 0 || !Fits(pose->frame)))
     return std::nullopt;
+  if (const auto *rig = std::get_if<ListenRig>(&message);
+      rig && (rig->rig.npc == 0 || !Fits(rig->rig)))
+    return std::nullopt;
+  if (const auto *tracks = std::get_if<ListenTracks>(&message);
+      tracks && (tracks->tracks.npc == 0 || !Fits(tracks->tracks)))
+    return std::nullopt;
   if (const auto *lights = std::get_if<TrafficLights>(&message); lights && !Fits(*lights))
     return std::nullopt;
   // A live vendor names its NPC; a dead one only its entity.
@@ -822,6 +828,8 @@ Channel ChannelOf(const Message &message) {
                  std::holds_alternative<ActorPose>(message) ||
                  std::holds_alternative<ActorFrame>(message) ||
                  std::holds_alternative<ListenPose>(message) ||
+                 std::holds_alternative<ListenRig>(message) ||
+                 std::holds_alternative<ListenTracks>(message) ||
                  std::holds_alternative<RigPose>(message) ||
                  std::holds_alternative<RigTracks>(message) ||
                  std::holds_alternative<SceneCamera>(message) ||
@@ -1072,7 +1080,9 @@ const char *NameOfKind(std::size_t kind) {
                                    "ListenLine",
                                    "ListenPose",
                                    "HostWorld",
-                                   "HostWorldNodes"};
+                                   "HostWorldNodes",
+                                   "ListenRig",
+                                   "ListenTracks"};
   static_assert(std::size(names) == std::variant_size_v<Message>);
   return kind < std::size(names) ? names[kind] : "?";
 }

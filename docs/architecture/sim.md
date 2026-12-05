@@ -68,7 +68,7 @@ say a host's or a guest's message.
 | `breach.ungranted`, `oneshot.breach-twice` (Breach Protocol, `devices.md`) | the host passing on a breach it did not grant (no `kBreachApply`); one network granted to two players; also `authority.host-only` for a guest's granted breach or a `BreachResult`, `authority.not-owner` for an NPC's breach passed to a game that does not run it, `reply.unasked` for an answer to a breach we never made, `authority.not-yours` for ours granted in another's name |
 | `authority.turret-taken`, `authority.turret-two-hands` (`devices.md`, "A turret in a player's hands") | a guest refused a turret another player holds three times in a row (once a second while it claims): its game never let go; the host passing on another player's hands on a turret we have held unrefused for 1.5 s and still say (one holder per turret, first come); also `authority.host-only` for a guest's `TurretBusy`, `authority.own-state-back` for one naming us as the holder |
 | `authority.device-held` (protocol 28, `devices.md`, "A device's quickhack, on every copy") | the host passing on a `DeviceHack` of a device another player's hack holds (begun half a second or more before that one runs out); also `authority.own-state-back` for our own hack back, `value.range` for an unknown kind or a length past `kDeviceHackMaxS` |
-| `listen.no-scene`, `listen.not-owner`, `listen.not-cast` (protocol 29, `scene-replay.md` §14) | a `ListenLine` of an owner's play we never heard of, one for another player's V or a pick (protocol 30) naming no V of the owner's, a line or a `ListenPose` by an NPC not of the owner's cast (a body up to a second after its scene's end is not a finding: it rides another channel); also `authority.own-state-back` for our own conversation back, `ids.unknown-npc` for a cast naming an NPC we were never told of, `authority.not-yours` for a guest's in another's name |
+| `listen.no-scene`, `listen.not-owner`, `listen.not-cast` (protocol 29, `scene-replay.md` §14) | a `ListenLine` of an owner's play we never heard of, one for another player's V or a pick (protocol 30) naming no V of the owner's, a line, a `ListenPose`, `ListenRig` or `ListenTracks` (protocol 36) by an NPC not of the owner's cast (a body up to a second after its scene's end is not a finding: it rides another channel); also `authority.own-state-back` for our own conversation back, `ids.unknown-npc` for a cast naming an NPC we were never told of, `authority.not-yours` for a guest's in another's name |
 | `authority.dead-npc-acts`, `ids.host-card-changed`, `story.undone` (hint) (protocol 27) | a boss's state or its scripted kill from an NPC said dead; a `ScriptedKill` of the sender's own V (`authority.own-state-back`); a car driven remotely (`Seat`'s `tandemRemote`) that is not its driver's (`authority.vehicle-not-yours`); an AI event without its count or a count without its event (`value.range`); another host card within one session; an open-world activity done that a later set lost |
 | `revision.backwards`, `revision.reused` | a player's kept word numbered by its game (`Presence`, `Heat`, `Link`, `Waypoint`, `StatusVisuals`, `Stealth`, `VehicleCombat`; a player's car's `VehicleDamage`, `Gunner`) older than the last, or one number saying two things (a game that starts again counts from 1; 0 is the host's "none" for a leaver) |
 | `reply.unasked`, `authority.own-state-back` (answers) | a guest's block or parry of an NPC that did not attack its V in the last 5 s (`Defended`), a trace's end that was never uploaded to it (`HackTraced`), a trade applied that was never committed to it; a vote or an end of our time skip we never asked; a guest reporting its own V's crime |
@@ -107,7 +107,7 @@ second (`sim-check:` on a difference).
 Protocol 27's flows (`bosses.md`, `story.md`, `npcs.md`): every wave after
 the first brings a boss half the time (`HostWorld::Boss`, Oda's record),
 pinned to the host's game, with its attach-time effects (masked, phase 1)
-and two weak spots said as a `BossState` with its spawn, again on each
+and its one weak spot (the mask, as the real Oda's) said as a `BossState` with its spawn, again on each
 change and every 2 s; its phases by its health (70 %, 35 %; the last adds
 `Oda.Emergency`), its weak spots drained by headshots (the mask's breaks
 it: `Oda.Masked` off), its behaviour's AI events (`BladesOn`/`BladesOff`,
@@ -163,7 +163,9 @@ silent one, said as its V's line `kListenPicked` once the wait is over, or
 spoken), a `ListenLine`
 by the NPC or its V in turn, its subtitle hidden at its end or cut
 before it, its actors' bodies ten times a second (`ActorPose`, which the
-endpoint sends as `ListenPose` while another V is near); over when its
+endpoint sends as `ListenPose` while another V is near) and faces (a
+`RigPose` and a `RigTracks` each, sent as `ListenRig`, `ListenTracks`;
+`listen.face`); over when its
 time runs out, its V leaves it or its NPC goes. One in four is a romance:
 played, never said. Each game hears the other's while the host counts it
 in the audience (`Listened`): the V comes near mid-scene, stays, walks

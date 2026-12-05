@@ -100,7 +100,7 @@ public class TandemVmTestListen {
     listen.OnEvent(TandemVmTestListen.Event(70, 8, 81ul, 0.0, ""));
     TandemVmAssert(StrContains(TandemVmGetStr("log"), "listen: Alan's conversation 81 begins (play 1,"), "it begins");
     listen.OnEvent(TandemVmTestListen.Event(73, 4, 0ul, 0.0, ""));
-    TandemVmEqualStr(listen.Report(), "listen: ours play 0 (0 bodies read); listening to 1 conversation(s), 1 actor(s), 0 voice(s)", "its actor");
+    TandemVmEqualStr(listen.Report(), "listen: ours play 0 (0 bodies, 0 faces read); listening to 1 conversation(s), 1 actor(s), 0 voice(s)", "its actor");
 
     // Alan's V speaks (flags 8), 10 m off: its voice on its puppet, its subtitle.
     listen.OnEvent(TandemVmTestListen.Event(75, 8, 97ul, 0.5, "A beer."));
@@ -136,7 +136,7 @@ public class TandemVmTestListen {
 
     // Over: its voices stop, its subtitles go, nothing of it stays.
     listen.OnEvent(TandemVmTestListen.Event(72, 0, 0ul, 0.0, ""));
-    TandemVmEqualStr(listen.Report(), "listen: ours play 0 (0 bodies read); listening to 0 conversation(s), 0 actor(s), 0 voice(s)", "nothing stays");
+    TandemVmEqualStr(listen.Report(), "listen: ours play 0 (0 bodies, 0 faces read); listening to 0 conversation(s), 0 actor(s), 0 voice(s)", "nothing stays");
     TandemVmAssert(ArraySize(story.vmDialogue.vmHidden) >= 2, "its subtitles hidden");
   }
 }

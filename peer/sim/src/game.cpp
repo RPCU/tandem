@@ -697,8 +697,11 @@ void Game::Step(std::chrono::milliseconds wait) {
     Route(out, nowUs);
     m_streets.Reconcile(*m_endpoint);
     // Our scene's actors' faces, ten times a second (their rigs: the bones
-    // that moved, the tracks that changed; paced by the endpoint).
-    if (m_story && m_story->Play() != 0 && nowUs >= m_nextFaceUs) {
+    // that moved, the tracks that changed; paced by the endpoint); our
+    // conversation's too, for the players listening in (ListenRig).
+    const bool storyFaces = m_story && m_story->Play() != 0;
+    const auto talking = m_talk.Said();
+    if ((storyFaces || talking) && nowUs >= m_nextFaceUs) {
       m_nextFaceUs = nowUs + 100'000;
       static const std::vector<std::uint64_t> kFaceBones = [] {
         std::vector<std::uint64_t> names;
@@ -711,14 +714,21 @@ void Game::Step(std::chrono::milliseconds wait) {
                                        rig::Bone{.rotation = {0.f, 0.f, 0.f, 1.f}});
       std::vector<float> rest(4, 0.f);
       const float t = static_cast<float>(nowUs % 2'000'000) / 1e6f * kPi;
-      for (const auto npc : m_story->Cast()) {
+      std::vector<p::NpcId> faced;
+      if (storyFaces)
+        for (const auto npc : m_story->Cast())
+          faced.push_back(npc);
+      if (talking)
+        for (const auto &actor : talking->actors)
+          faced.push_back(actor.npc);
+      for (const auto npc : faced) {
         auto face = reference;
         const float open = 0.15f * std::abs(std::sin(t * 3.f + static_cast<float>(npc)));
         face[0].rotation = {std::sin(open / 2.f), 0.f, 0.f, std::cos(open / 2.f)};
         m_endpoint->SendRigPose(npc, p::kRigFace, rig, reference, face);
         std::vector<float> tracks{open, 0.5f * std::sin(t), 0.f, open * 0.5f};
         m_endpoint->SendRigTracks(npc, p::kRigFace, rig, rest, tracks);
-        m_coverage.Hit("story.face");
+        m_coverage.Hit(storyFaces ? "story.face" : "listen.face");
       }
     }
     // A boss is pinned to its game (TandemRegionRules.Pinned): never handed

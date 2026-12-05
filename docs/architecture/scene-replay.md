@@ -714,8 +714,8 @@ meredith, joytoy`, alone with V in a side, minor or other quest's scene,
   private, as `story::PrivateScene` says (busy for the others, our puppets
   near faded); `story private on` forces private. A class not known yet
   keeps what the scene was. `scene_replay = off`: nobody listens in.
-- **What travels** (appended, protocol 29; all three stamped with their
-  owner by the host):
+- **What travels** (appended, protocol 29, the faces 36; all stamped with
+  their owner by the host):
 
 <!-- prettier-ignore -->
 | Message | Channel | When | Carries |
@@ -723,6 +723,7 @@ meredith, joytoy`, alone with V in a side, minor or other quest's scene,
 | `ListenScene` | Event | on every change and every 2 s (`listen::kResayUs`); `scene` 0: over | owner, `play` (the owner's count), the scene's path hash, flags (held by its hub, staged), anchor and radius, its actors (8 at most: `SceneActor`, posed) |
 | `ListenLine` | Event | a line of it shows on the owner's game, or is cut; the owner's silent pick of its hub (`kListenPicked`, protocol 30) | owner, `play`, string id (a pick's: `listen::PickLine`, its high bit set), speaker (an actor, or the owner's V; a pick: its V), host clock at its start, length, `scnDialogLineType`, the speaker's name and the subtitle in the owner's language (64 and 512 bytes at most) |
 | `ListenPose` | State | an actor's body, paced on the owner's link (`listen::kPoseBytesPerSecond`, 4000 B/s), only while another V is within 50 m | owner, the NPC, its pose as an `ActorFrame`'s (`PoseFrame`, a key every 2 s) |
+| `ListenRig`, `ListenTracks` | State | an actor's face (its bones; its float tracks), on the same budget and terms (a face weighs 2) | owner, a `RigPose`, a `RigTracks` (§5, "Faces") |
 
 - **The owner** (`Listen.reds`, four times a second): the NPCs the scene
   system holds (ours and the proxies of the others' NPCs alike: whoever
@@ -786,10 +787,18 @@ pick … said for the players near (a silent option)` / `was spoken` on the
   prompt of the listener's own world (the widget draws the game's hubs
   first). It would fight the listener's own widgets, so only the picks are
   read. A held scene registers `listen hub` once a play
-  (`TandemDegraded.Fallback`).
-- **Faces**: no face rig is streamed for a listen-in scene (the face
-  streams are the host's story stage's, `RigPose`): its NPC's face is its
-  own, `listen face` once an actor. A V's mouth: `v lipsync`, as in §5.
+  (`TandemDegraded.Fallback`): an engine limit (the game's one choice
+  widget, research `engine/story.md` §13.160), declared by the scenarios
+  that listen in (`pair-listen-*`, `soak-host`, `soak-guest`).
+- **Faces** (`scene_rigs`, §5's): the owner reads the faces of the first
+  three actors of its cast (`TandemStory.FaceSource`), and
+  `Endpoint::SendRigPose` / `SendRigTracks` route an actor of its listen-in
+  scene as a `ListenRig` / `ListenTracks` to that scene's audience (any
+  game: a guest's through the host). A listener binds each actor's copy's
+  face with its body (`FaceBind`) and hears them as the story stage's
+  (`events::Story`, written by `engine/posestream.cpp`). `scene_rigs = off`
+  on the listener: the copy's face is its own, `listen face` once an
+  actor. A V's mouth: `v lipsync`, as in §5.
 - **Barks and chatter** (`npcs.md`, "Voices") are not a listen-in scene's:
   each proxy says the owner's line with its own voice, and the game shows
   that line's subtitle itself, where its overheard-conversations setting
@@ -799,8 +808,8 @@ pick … said for the players near (a silent option)` / `was spoken` on the
   such line of a proxy with the setting (`log = debug`), from the session's
   start.
 - **Tests**: `tests/listen_test.cpp` (the rules, the stage, the audience,
-  the board, the wire, two loopback sessions: a guest's vendor heard by
-  the host near and not by a guest 1 km off, then by it once near; the
+  the board, the wire, two loopback sessions: a guest's vendor, its body
+  and its face heard by the host near and not by a guest 1 km off, then by it once near; the
   host's own heard by a guest until it walks off); `protocol_test.cpp`
   (round trips); `referee_test.cpp` (`listen.no-scene`, `listen.not-owner`,
   `listen.not-cast`, a pick naming no V of its owner's); `tests/scripts/Listen.reds`

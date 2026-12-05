@@ -64,6 +64,8 @@ struct Listener {
   listen::Board board;
   std::vector<listen::Cue> cues;
   std::vector<proto::ActorPose> poses;
+  std::vector<proto::RigPose> faces;
+  std::vector<proto::RigTracks> tracks;
   void Take(Endpoint &endpoint, const std::vector<SessionEvent> &events) {
     for (const auto &event : events) {
       std::vector<listen::Cue> more;
@@ -74,6 +76,11 @@ struct Listener {
           more = board.Note(*line, endpoint.HostNowUs());
       } else if (const auto *pose = std::get_if<events::HostActorPose>(&event)) {
         poses.push_back(pose->pose);
+      } else if (const auto *story = std::get_if<events::Story>(&event)) {
+        if (const auto *face = std::get_if<proto::RigPose>(&story->message))
+          faces.push_back(*face);
+        else if (const auto *said = std::get_if<proto::RigTracks>(&story->message))
+          tracks.push_back(*said);
       } else if (std::holds_alternative<events::Ended>(event)) {
         more = board.Reset();
       }
@@ -537,6 +544,27 @@ TEST_CASE("listening in through the endpoints: a guest's vendor, the near ones h
   CHECK(atHost.poses[0].npc == 7);
   CHECK(atHost.poses[0].timeUs != 0);
   CHECK(atB.poses.empty());
+
+  // Its face and the face's float tracks, as a's game reads them: to the
+  // host as its story stage's faces come, never to b.
+  const std::vector<rig::Bone> rest(4, rig::Bone{.rotation = {0.f, 0.f, 0.f, 1.f}});
+  auto face = rest;
+  face[0].rotation = {0.1f, 0.f, 0.f, 0.995f};
+  const std::vector<float> still(4, 0.f), moved{0.5f, 0.f, 0.f, 0.25f};
+  REQUIRE(Pump(all, [&](std::size_t i, const auto &events) {
+    listen(i, events);
+    if (i == 1) {
+      a->SendRigPose(7, proto::kRigFace, 0x77, rest, face);
+      a->SendRigTracks(7, proto::kRigFace, 0x78, still, moved);
+    }
+    return !atHost.faces.empty() && !atHost.tracks.empty();
+  }));
+  CHECK(atHost.faces[0].npc == 7);
+  CHECK(atHost.faces[0].part == proto::kRigFace);
+  CHECK(atHost.faces[0].rig == 0x77);
+  CHECK(atHost.tracks[0].npc == 7);
+  CHECK(atB.faces.empty());
+  CHECK(atA.faces.empty());
 
   // b comes near: it hears the scene (said again to it), its own copy of the
   // vendor first.

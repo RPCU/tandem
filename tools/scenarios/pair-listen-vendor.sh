@@ -14,12 +14,11 @@
 # event, so our V was never in it and nothing was listened in (2026-12-01).
 scene=${SCENE:-base\\quest\\tertiary_characters\\default_dialogues\\misty_default.scene}
 entry=${ENTRY-live_in}
-# A listen-in scene's hub is its owner's to choose (we read it); a body's
-# face stays its own (no face rig is streamed for it); the V's mouth does
-# not follow its line (an engine limit: fpp-poses.md, "V's face"); a workspot the scene puts the V
+# A listen-in scene's hub is its owner's to choose (we read it: an engine
+# limit, the game's one choice widget); the V's mouth does not follow its
+# line (an engine limit: fpp-poses.md, "V's face"); a workspot the scene puts the V
 # in is a puppet's own fallback (activities.md).
 allow_fallback "listen hub"
-allow_fallback "listen face"
 allow_fallback "v lipsync"
 allow_fallback "workspot not entered"
 ensure host scene_test=on
