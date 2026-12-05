@@ -28,16 +28,17 @@ mkdir -p "$out"
 cp "$shot_file" "$out/"
 pcmd test query corpses
 expect_partner 'corpse: sent 0 .*laid [1-9]' 6
-expect_partner 'corpse: proxy [0-9]+ (now|has no copy)' 6
-# Every copy of a body we told of, read now from its ragdoll: within 0.3 m
-# of our body's.
-now=$(psince | grep -E 'corpse: proxy [0-9]+ (now|has no copy)' || true)
-note "partner copies: $(sed -n 's/.*corpse: proxy \([0-9]*\) now \([-0-9.]*\) m.*/\1 \2 m/p' <<<"$now" | tr '\n' ',')"
+expect_partner 'corpse: proxy [0-9]+ (now|last read|not readable|has no copy)' 6
+# Every copy of a body we told of, read now from its ragdoll (or its last
+# read, once the engine ended its ragdoll): within 0.3 m of our body's.
+now=$(psince | grep -E 'corpse: proxy [0-9]+ (now|last read|not readable|has no copy)' || true)
+note "partner copies: $(sed -En 's/.*corpse: proxy ([0-9]*) (now|last read) ([-0-9.]*) m.*/\1 \3 m/p' <<<"$now" | tr '\n' ',')"
 ! grep -q 'has no copy' <<<"$now" || fail "a body we told of has no copy on the partner"
+! grep -q 'not readable' <<<"$now" || fail "a copy's ragdoll was never read back on the partner"
 while read -r m; do
   awk -v m="$m" 'BEGIN { exit !(m >= 0 && m <= 0.3) }' ||
-    fail "a copy lies $m m from our body (-1: unreadable; more than 0.3 m)"
-done < <(sed -n 's/.*corpse: proxy [0-9]* now \([-0-9.]*\) m from.*/\1/p' <<<"$now")
+    fail "a copy lies $m m from our body (more than 0.3 m)"
+done < <(sed -En 's/.*corpse: proxy [0-9]* (now|last read) ([-0-9.]*) m from.*/\2/p' <<<"$now")
 reject 'degraded: fallback corpse pose'
 reject_partner 'degraded: fallback corpse pose'
 reject 'watchdog: game thread silent'

@@ -374,7 +374,11 @@ and apply, research `engine/presence.md` §13.162).
   sleeps (`RagdollPutToSleepEvent`) and is measured 1 s later; a copy made
   to ragdoll stays animated until then (let go after its first lay, one was
   never laid again nor measured: corpse-rest, instance c 2026-12-05). A
-  second lay that fails is said once; the copy lies as first laid. A copy
+  second lay that fails is said once; the copy lies as first laid. Its
+  ragdoll is read back each tick from 0.2 s after a lay: one the engine
+  ends first (a forced copy 93.5 m from V, within 1 s of its lay:
+  corpse-rest, instance a 2026-12-05) is measured by its last read
+  (`test query corpses`: "last read"). A copy
   whose ragdoll has other bodies (another rig) or none keeps its own fall's
   (`corpse pose`). No cap: a lay
   is a one-off write, nothing is held per frame. `test query corpses`
