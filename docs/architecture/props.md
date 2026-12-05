@@ -131,9 +131,9 @@ checked once a second (32 entries at most).
   0.5 s), theirs held and put at rest, pushes asked and given, the record
   checked; the hook `GameObject.OnPhysicalCollisionEvent` (added: the
   game's scripts handle it only on `ActivatedDeviceTrap`).
-- Commands: `tools/game.sh cmd props` (counts), `props look`, `props push
-[M/S]` (the prop V looks at, as our V's touch: ours, or a push to the
-  owner), `props at HEX`; `test query prop HEX` (the body's place, how it
+- Commands: `tools/game.sh cmd props` (counts), `props look [HEX]`,
+  `props push [M/S] [HEX]` (the prop named, else the one V looks at, as
+  our V's touch: ours, or a push to the owner), `props at HEX`; `test query prop HEX` (the body's place, how it
   stands, the entity's place).
 - Mock player: `--prop E:X,Y,Z[@S]` (its game moves the prop: 2 m east in
   1.5 s, then at rest), `--push-prop E:X,Y,Z[@S]`; a push it hears moves
@@ -158,8 +158,12 @@ player's word.
   hop at the rest.
 - **props-latecomer**: the mock host moved the prop before we joined; our
   body is put at the record's rest within 0.25 m.
-- All three need our V facing a physics prop: `props look` must say
-  `kinematic false`. `find_prop` (`tools/scenario.sh`) tries `PROPS_AT`,
+- All three need a physics prop: `props look` must say `kinematic false`.
+  `find_prop` (`tools/scenario.sh`) first tries the known one (`PROP_KNOWN`,
+  default `niwaki-plaza c728108ac4fc0403`, an `ElectricLight` 48 m off at
+  heading 45, the one props-host passed with on 2026-11-29: named, not
+  looked at, since a test's teleport leaves V looking level and a ray cast
+  down crashed the game at the command, 5cca1232), then `PROPS_AT`,
   the spot found last (`.cache/spots.txt`), then every fixture not
   searched in vain before (`noprop` lines there), eight headings at each,
   for `PROPS_SEARCH` s at most (480); a run cut short goes on next time. A body kinematic by design (the vending machine V

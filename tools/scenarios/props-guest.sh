@@ -7,7 +7,7 @@
 # (not kinematic); our push reached the host, which moved it.
 # To look at: no stutter while held, no hop at the rest.
 ensure join
-# Our V facing a physics prop: PROPS_AT, the spot found last, else each
+# A physics prop: the known one (PROP_KNOWN), else PROPS_AT, the spot found last, else each
 # fixture, eight headings at each (find_prop).
 find_prop
 read -r prop px py pz < <(since | grep -oE 'props: looks at [0-9a-f]+ .* part 0 at [-0-9.]+ [-0-9.]+ [-0-9.]+' | tail -1 | awk '{ print $4, $(NF - 2), $(NF - 1), $NF }')
@@ -34,7 +34,7 @@ check_rest() {
 check_rest 1
 shot props-guest-rest
 # Our V's push: ours moves at once, the host gives its real one the same.
-cmd props push
+cmd props push "$prop"
 expect "props: pushed $prop at [0-9.]+ m/s: another game runs our area" 5
 expect "props: our V pushed $prop part 0, [0-9.]+ m/s: asked its owner" 5
 expect_peer "player [0-9]+ pushed prop $prop at \\(" 10

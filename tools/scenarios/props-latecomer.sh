@@ -6,7 +6,7 @@
 # prop), never shown moving, and is not kinematic.
 # To look at: the prop where the host left it as soon as we arrive.
 ensure join
-# Our V facing a physics prop: PROPS_AT, the spot found last, else each
+# A physics prop: the known one (PROP_KNOWN), else PROPS_AT, the spot found last, else each
 # fixture, eight headings at each (find_prop).
 find_prop
 read -r prop px py pz < <(since | grep -oE 'props: looks at [0-9a-f]+ .* part 0 at [-0-9.]+ [-0-9.]+ [-0-9.]+' | tail -1 | awk '{ print $4, $(NF - 2), $(NF - 1), $NF }')

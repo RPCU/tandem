@@ -24,8 +24,8 @@
 //   put it (a late joiner, a prop moved before our V came) is put there
 //   once its entity is in our world, checked once a second within 120 m.
 //
-// tools/game.sh cmd props (counts) | props look (the prop V looks at) |
-// props push [M/S] (pushes it, as our V's touch would) | props at HEX
+// tools/game.sh cmd props (counts) | props look [HEX] (that prop, else the one V looks at) |
+// props push [M/S] [HEX] (pushes it, as our V's touch would) | props at HEX
 // (where a prop is here); test query prop HEX (TestQuery.reds).
 
 public class TandemPropMotion {
@@ -679,13 +679,34 @@ public class TandemPropSync extends ScriptableSystem {
       TandemNative.Log(s"props: \(hex) \(TandemPropSync.Where(game, TandemObjects.EntityFromHex(hex)))");
       return;
     }
-    let object = GameInstance.GetTargetingSystem(game).GetLookAtObject(ours, true, true);
+    // The prop named (a word of 16 hex digits: a known prop, found by its
+    // entity, streamed in near V), else the one V looks at. A test's
+    // teleport leaves V looking level, over the low props (b30); rays cast
+    // down instead crashed the game at the command (5cca1232, reverted).
+    let hex = "";
+    let speed = TandemPropSync.PushSpeed();
+    let w = 2;
+    while w < ArraySize(words) {
+      let word = words[w];
+      if StrLen(word) == 16 {
+        hex = word;
+      } else {
+        speed = StringToFloat(word);
+      }
+      w += 1;
+    }
+    let object: ref<GameObject>;
+    if StrLen(hex) > 0 {
+      object = GameInstance.FindEntityByID(game, TandemObjects.EntityFromHex(hex)) as GameObject;
+    } else {
+      object = GameInstance.GetTargetingSystem(game).GetLookAtObject(ours, true, true);
+    }
     let body = IsDefined(object) ? TandemPropSync.Body(object, 0) : null;
     if !IsDefined(body) || !EntityID.IsStatic(object.GetEntityID()) {
       // Which case it was, and how V looks (the sine of its view's pitch):
       // props-host saw none at any spot from 2026-11-29 on.
       let forward = GameInstance.GetCameraSystem(game).GetActiveCameraForward();
-      let why = "no object looked at";
+      let why = StrLen(hex) > 0 ? s"\(hex) is not in our world" : "no object looked at";
       if IsDefined(object) {
         why = s"\(TandemNative.EntityHex(object.GetEntityID())) (\(NameToString(object.GetClassName()))) \(IsDefined(body) ? "is not placed (a dynamic entity)" : "has no physics body")";
       }
@@ -701,7 +722,6 @@ public class TandemPropSync extends ScriptableSystem {
       // any game, so neither does our test push.
       TandemNative.Log(s"props: \(TandemNative.EntityHex(id)) (\(NameToString(object.GetClassName()))) is kinematic: not a physics prop, not pushed");
     } else if Equals(verb, "push") {
-      let speed = ArraySize(words) > 2 ? StringToFloat(words[2]) : TandemPropSync.PushSpeed();
       let way = Vector4.Normalize(object.GetWorldPosition() - ours.GetWorldPosition());
       let velocity = new Vector4(way.X * speed, way.Y * speed, 1.0, 0.0);
       let now = EngineTime.ToFloat(GameInstance.GetEngineTime(game));
@@ -724,7 +744,7 @@ public class TandemPropSync extends ScriptableSystem {
         TandemNative.Log(s"props: pushed \(TandemNative.EntityHex(id)) at \(speed) m/s: another game runs our area");
       }
     } else {
-      TandemNative.Log(s"props: unknown command: \(command) (props, props look, props push [M/S], props at HEX)");
+      TandemNative.Log(s"props: unknown command: \(command) (props, props look [HEX], props push [M/S] [HEX], props at HEX)");
     }
   }
 

@@ -9,7 +9,7 @@
 # game of the prop's touches (PhysicalCollisionEvent: props.md, Open).
 # To look at: the prop tumbling as alone.
 ensure host
-# Our V facing a physics prop: PROPS_AT, the spot found last, else each
+# A physics prop: the known one (PROP_KNOWN), else PROPS_AT, the spot found last, else each
 # fixture, eight headings at each (find_prop).
 find_prop
 prop=$(since | grep -oE 'props: looks at [0-9a-f]+' | tail -1 | awk '{ print $4 }')
@@ -17,7 +17,7 @@ note "prop $prop"
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body male
 expect 'joined \(player [0-9]+' 30
 pause 3 # settle: the joined guest takes in our world before the push (no line shows it)
-cmd props push
+cmd props push "$prop"
 expect "props: pushed $prop at [0-9.]+ m/s: ours" 5
 expect_peer "prop $prop moves at \\(" 10
 expect_peer "prop $prop at rest at \\(" 20

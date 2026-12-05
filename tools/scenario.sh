@@ -697,7 +697,7 @@ await() {
   done
   return 1
 }
-# find_prop: our V stands facing a physics prop (`props look` says
+# find_prop: our V stands near a physics prop (`props look` says
 # kinematic false: a bin, a crate, a chair; a vending machine is kinematic
 # by design and moves in no game). Tried in turn: PROPS_AT, the spot found
 # last ($cache/spots.txt: prop X Y Z YAW), then every fixture not searched
@@ -708,6 +708,24 @@ find_prop() {
   local file=$cache/spots.txt saved place px py pz yaw start=$SECONDS
   local budget=${PROPS_SEARCH:-480}
   local -a places=()
+  # The known prop first (PROP_KNOWN "SPOT HEX", "" to skip it): named,
+  # not looked at (a test's teleport leaves V looking level, over the low
+  # props; rays cast down crashed the game, 5cca1232). Its `props: looks
+  # at` line is the last since, as for one faced.
+  local known=${PROP_KNOWN-niwaki-plaza c728108ac4fc0403} kspot khex
+  if [ -n "$known" ]; then
+    read -r kspot khex <<<"$known"
+    if at "$kspot" try; then
+      mark
+      cmd props look "$khex"
+      expect 'props: (looks at [0-9a-f]+|V looks at no placed entity)' 5
+      if since | has -E "props: looks at $khex .* kinematic false"; then
+        note "the known physics prop: $(since | grep -oE 'props: looks at [0-9a-f]+ \([A-Za-z]+\)' | tail -1)"
+        return 0
+      fi
+      echo "  find_prop: the known prop $khex is no physics prop here: searched by sight"
+    fi
+  fi
   if [ -n "${PROPS_AT:-}" ]; then
     places+=("$(spot "$PROPS_AT")") || fail "no fixture '$PROPS_AT' in $fixture_file"
   fi
