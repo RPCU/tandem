@@ -32,7 +32,6 @@ DestructibleMasterDevice < InteractiveMasterDevice < InteractiveDevice < Device 
 DestructibleMasterLight < DestructibleMasterDevice < InteractiveMasterDevice < InteractiveDevice < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
 DestructibleRoadSign < BaseDestructibleDevice < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
 Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
-dialogWidgetGameController < InteractionUIBase < inkHUDGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 DismembermentComponent < IComponent < IScriptable
 DisplayGlass < InteractiveDevice < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
 DisposalDevice < InteractiveDevice < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
@@ -40,24 +39,21 @@ DropEvents < CarriedObjectEvents < CarriedObjectTransition < DefaultTransition <
 ElectricLight < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
 ExplosiveDeviceControllerPS < BasicDistractionDeviceControllerPS < ScriptableDeviceComponentPS < SharedGameplayPS < DeviceComponentPS < GameComponentPS < PersistentState < IScriptable
 FastTravelSystem < ScriptableSystem < IScriptableSystem < IScriptable
+FindNavmeshPointAroundThePlayer < AIbehaviortaskScript < AIBehaviorScriptBase < IScriptable
 FinisherAttackEvents < FinisherTransition < DefaultTransition < StateFunctor < IScriptable
 FocusModeTaggingSystem < ScriptableSystem < IScriptableSystem < IScriptable
 ForceMoveInCombatWhistleEffector < ForceMoveInCombatEffector < Effector < IScriptable
 FullscreenVendorGameController < gameuiMenuGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
-gameDestructibleSpotsSystem < worldIDestructibleSpotsSystem < IGameSystem < IScriptable
 GameObject < GameEntity < Entity < IScriptable
-gameuiInventoryGameController < gameuiMenuGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
-gameuiVehicleShopGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 GrappleBreakFreeDecisions < GrappleStandEvents < LocomotionTakedownEvents < LocomotionEventsTransition < LocomotionTransition < DefaultTransition < StateFunctor < IScriptable
 GrappleBreakFreeEvents < GrappleStandEvents < LocomotionTakedownEvents < LocomotionEventsTransition < LocomotionTransition < DefaultTransition < StateFunctor < IScriptable
 GunnerEvents < VehicleEventsTransition < VehicleTransition < DefaultTransition < StateFunctor < IScriptable
 HighLevelTransition < DefaultTransition < StateFunctor < IScriptable
 HitReactionComponent < AIMandatoryComponents < AIRelatedComponents < ScriptableComponent < GameComponent < IComponent < IScriptable
-hudCarRaceController < inkHUDGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 ImmediateExitWithForceEvents < ExitingEventsBase < VehicleEventsTransition < VehicleTransition < DefaultTransition < StateFunctor < IScriptable
+InVehicleCombatDecorator < AIVehicleTaskAbstract < AIbehaviortaskScript < AIBehaviorScriptBase < IScriptable
 IncomingCallGameController < gameuiNewPhoneRelatedHUDGameController < inkHUDGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 InitialLoadingScreenLogicController < ILoadingLogicController < inkLogicController < inkILogicController < IScriptable
-InVehicleCombatDecorator < AIVehicleTaskAbstract < AIbehaviortaskScript < AIBehaviorScriptBase < IScriptable
 Inventory < GameComponent < IComponent < IScriptable
 IsTargetObjectPlayer < AIbehaviorconditionScript < AIBehaviorScriptBase < IScriptable
 KurtzBossComponent < ScriptableComponent < GameComponent < IComponent < IScriptable
@@ -80,10 +76,10 @@ MenuScenario_Wardrobe < MenuScenario_BaseMenu < inkMenuScenario < IScriptable
 MessengerDialogViewController < inkLogicController < inkILogicController < IScriptable
 MinimapContainerController < MappinsContainerController < inkProjectedHUDGameController < inkHUDGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 MinimapPOIMappinController < BaseMinimapMappinController < BaseMappinBaseController < inkLogicController < inkILogicController < IScriptable
-NewHudPhoneGameController < gameuiNewHudPhoneGameController < gameuiGenericNotificationGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 NPCPoiseListener < ScriptStatPoolsListener < IStatPoolsListener < IScriptable
 NPCPuppet < ScriptedPuppet < gamePuppet < gamePuppetBase < TimeDilatable < GameObject < GameEntity < Entity < IScriptable
 NPCStatesComponent < AINetStateComponent < ScriptableComponent < GameComponent < IComponent < IScriptable
+NewHudPhoneGameController < gameuiNewHudPhoneGameController < gameuiGenericNotificationGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 OdaComponent < ScriptableComponent < GameComponent < IComponent < IScriptable
 PassengerEvents < VehicleEventsTransition < VehicleTransition < DefaultTransition < StateFunctor < IScriptable
 PauseMenuBackgroundGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
@@ -97,8 +93,8 @@ PreventionSystem < ScriptableSystem < IScriptableSystem < IScriptable
 ProjectileLauncherRound < ItemObject < TimeDilatable < GameObject < GameEntity < Entity < IScriptable
 QuestMappinController < BaseQuestMappinController < BaseInteractionMappinController < BaseMappinBaseController < inkLogicController < inkILogicController < IScriptable
 QuickHackMappinController < BaseInteractionMappinController < BaseMappinBaseController < inkLogicController < inkILogicController < IScriptable
-QuickhacksListGameController < inkHUDGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 QuickMeleeEvents < WeaponEventsTransition < WeaponTransition < DefaultTransition < StateFunctor < IScriptable
+QuickhacksListGameController < inkHUDGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 ReactionManagerComponent < ScriptableComponent < GameComponent < IComponent < IScriptable
 ReleaseEvents < CarriedObjectEvents < CarriedObjectTransition < DefaultTransition < StateFunctor < IScriptable
 ReloadEvents < WeaponEventsTransition < WeaponTransition < DefaultTransition < StateFunctor < IScriptable
@@ -136,3 +132,8 @@ VendorHubMenuGameController < gameuiMenuGameController < inkGameController < wor
 Window < Door < InteractiveDevice < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
 WorldMapMenuGameController < MappinsContainerController < inkProjectedHUDGameController < inkHUDGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 WorldMappinsContainerController < MappinsContainerController < inkProjectedHUDGameController < inkHUDGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
+dialogWidgetGameController < InteractionUIBase < inkHUDGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
+gameDestructibleSpotsSystem < worldIDestructibleSpotsSystem < IGameSystem < IScriptable
+gameuiInventoryGameController < gameuiMenuGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
+gameuiVehicleShopGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
+hudCarRaceController < inkHUDGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable

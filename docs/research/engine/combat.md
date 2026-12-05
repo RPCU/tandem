@@ -1420,3 +1420,15 @@ Source: `ep1\gameplay\ai\behaviors\combat\ep1_cerberus_combat.behavior`
   our V (`npcs::PairedWithOurV`, vanilla's own pair test, `:72529`) is no
   stray (`npcs::Stray`). [2.5-verified] the readings, [2.5-untested] the
   fix
+- **Aim is not what fails on the owner.** The back grab started at the
+  puppet 3.0 m off and 0 degrees off the boss's facing, its box 10 × 5 × 10
+  m, and landed nothing on it either: on the owner's game the grab does
+  not take a puppet whatever its aim (its victim half has no animation for
+  the puppet's rig, above). It lands on the victim's game: the brain-off
+  proxy, replaying its owner's grab, swept from the owner's facing and
+  caught the live V (16:33:04), so the engine decides it there against
+  the V's own position, as vanilla does; the puppet's 65 ms lag only bends
+  the facing the owner turned to. Out of reach, Cerberus now looks for its
+  navmesh point around its combat target (a wrap of
+  `FindNavmeshPointAroundThePlayer`, vanilla's steps with the puppet's
+  position). [2.5-verified] the readings, [2.5-untested] the wrap
