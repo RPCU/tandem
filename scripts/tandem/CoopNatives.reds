@@ -28,5 +28,5 @@ public native class TandemSessionRules extends IScriptable {
   // The host's join code on screen: 0 nothing, 1 the code, 2 the relay's problem.
   public static native func CodeNotice(you: Uint32, host: Bool, code: String, shownCode: String, relay: String, shownRelay: String) -> Int32
   // A player who joins is news (after our first 3 s in the session).
-  public static native func JoinNews(you: Uint32, now: Float, sessionAt: Float) -> Bool
+  public static native func JoinNews(you: Uint32, host: Bool, now: Float, sessionAt: Float) -> Bool
 }

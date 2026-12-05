@@ -46,8 +46,8 @@ public abstract class VmStubsSessionJoin {
     return 0;
   }
 
-  public static func TandemSessionRules_JoinNews(you: Uint32, now: Float, sessionAt: Float) -> Bool {
-    return you != 0u && now - sessionAt > 3.0;
+  public static func TandemSessionRules_JoinNews(you: Uint32, host: Bool, now: Float, sessionAt: Float) -> Bool {
+    return you != 0u && (host || now - sessionAt > 3.0);
   }
 
   public static func TandemNative_Arriving() -> Bool {
