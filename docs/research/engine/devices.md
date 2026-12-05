@@ -577,6 +577,48 @@ originInCOM, opt offset)`, `SetIsQueryable`. The game's own devices wake a
   whole before the break, and whether the pieces' draw follows their
   actors, is not known. [unverified]
 
+### 13.215 A world node instance's wake; a body's queued changes; the bag and the postal box by the test field (2026-12-05, Ghidra of the 2.50 exe; live read of instance c with `tools/re`, read-only; the props scenarios' logs)
+
+- **The hit's wake** (`0x140bb89f8`, §13.213, decompiled): every hit
+  first sets the instance's woke bit (listener +0xD8 = instance +0x1D8),
+  then `0x140bb8dfc` (the per-instance object at +0x150: its byte +0x6E
+  bit 1 cleared, then an update); after the damage check, on an instance
+  not woken before and with the listener's +0x120 byte set, the proxy's
+  kinematic command (0x15) with 0 for that actor (dynamic) and its idle
+  effect stopped (`0x140bb9d8c`); the impulse last, when +0x1C ≥ 0. A hit
+  with no impulse and +0x1C -1 is the wake alone (no damage: 0 never
+  passes the threshold test `threshold <= d && d != threshold`).
+  [unverified]
+- **A body's changes are queued**: the body natives
+  (`SetTransform` `0x142998c1c`, command 3, 0x20 bytes; `SetIsKinematic`
+  `0x142998714`, command 0x15) go through `0x140613258` to the proxy's
+  command blocks (`0x140613320`, four commands a block, chained); a
+  command of a type already queued for that actor overwrites the queued
+  one's value in place. So kinematic on, put, kinematic off in one tick
+  queue as kinematic off, put. Seen: props-latecomer 2026-12-05 (a rest
+  put that way, the body read 2.03 m from it afterwards, where its
+  sector puts it); a body held kinematic over ticks and put each tick
+  moved (props-guest). [unverified for the order; the outcome
+  2.5-verified]
+- **`GetTransform` of a dead proxy is 0 0 0**: the native checks the
+  proxy id against the proxy manager (`[0x143bfcdd0]`: generation word at
+  +0x102010 + 2 × low 16 bits, the id's high 16 bits) and else returns
+  the zero position (props-guest 2026-12-05: 0 0 0 after the held bag
+  was put at its rest). [2.5-verified for the code]
+- **The fracture notice is a wake**: `gameDestructibleSpotsSystem.
+OnNotifyAboutFracture` came, 31 ms after a test push of the bag
+  `42f1bed22723ba1c/0`, at -927.816 1874.314 36.633: exactly the postal
+  box `c26c560a4a90783d`'s place as its sector puts it; that box read
+  woken and present afterwards (woke 0x3, present 0x3, health 255 each),
+  and no break of it was found. In props-guest, one came at the held bag's
+  own sector place when it was put at its rest. [2.5-verified]
+- **The two nodes** (live, instance c, after a push): both
+  `worldInstancedDestructibleMeshNodeInstance` with a destruction
+  controller. The bag: 1 instance, `impulseToDamage` 1, threshold 1,
+  endurance 50 (255 / 50 = 5.1 per unit); the box: 2 instances, 1, 1, 21.
+  Each instance's `instanceTransforms` entry 0 lies at its node's place.
+  530 such instances streamed in round the test field. [2.5-verified]
+
 ### 13.173 An explosive's exploded look without its blast (2026-11-28, read in final.reds, not run)
 
 - Streamed in exploded, an explosive device shows its wreck through its

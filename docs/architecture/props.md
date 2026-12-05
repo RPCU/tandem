@@ -100,9 +100,27 @@ runs unchanged on them; only the name, the instances and the touch differ.
   `PhysicalCollisionEvent`). The game that runs the area reads the bodies
   of the nodes within 110 m of its V, 32 nodes a tick (all of them within
   a few tenths of a second; one read each, three for a body that moves): a
-  body physics moves at 0.5 m/s or more (`props::NodeTouched`, simulated,
-  not kinematic) is touched, and followed as any prop. Another game finds
-  its own instance moving the same way: a push to the owner.
+  body physics moves at 0.5 m/s or more, or an instance its node's hit
+  listener woke since the last read (its woke bit: the engine's own first
+  touch, found however briefly it moved; §13.213), simulated and not
+  kinematic (`props::NodeTouched`), is touched, and followed as any prop.
+  Speed alone missed it: a bag pushed into the postal box 20 cm beside it
+  stopped before the read came round (props-host, props-late-guest
+  2026-12-05). Another game finds its own instance the same way: a push to
+  the owner.
+- **Woken first** (`NodeWake`): before ours moves an instance (`props
+push`, another V's push given, held to another game's word, put at a
+  rest), its hit listener is handed a hit with no impulse, as a touch's
+  first hit wakes it: its woke bit, its idle effect stopped, dynamic if it
+  turns so on an impulse; no damage, nothing pushed. A test push leaves the
+  wake for the scan to find (as our V's touch); the others are noted as
+  read (no touch of ours).
+- **The engine's fracture notice is a wake** (§13.215): `OnNotifyAboutFracture`
+  comes at an instance's place, as its sector puts it, when it wakes (the
+  postal box the pushed bag touched stayed whole). Told as a piece of the
+  world, it was an impulse at that place in every other game: a notice
+  within 5 cm of a streamed instance's place is not told
+  (`TandemObjects.NodeAt`); a node's break is told by its name (above).
 - **Held**: a node body held to another game's word, or put at its
   rest, touches nothing meanwhile (its simulation filter zero, the
   engine's `SetSimulationFilter`), then gets its node's own filter
@@ -110,6 +128,14 @@ runs unchanged on them; only the name, the instances and the touch differ.
   collisions on, a bag broke the box beside it, then itself once put at
   its rest, and read 2,090 m off (its body gone: 0 0 0), props-guest
   2026-12-05.
+- **Put somewhere** (a rest, a put back, the test reset; any prop; §13.215): the
+  engine queues a body's changes for its next physics step, a later one
+  of a kind overwriting the first, so kinematic on, put, kinematic off in
+  one tick ran as kinematic off, then put, and the body stayed where it
+  was (props-latecomer 2026-12-05: 2.03 m from the record's rest). The
+  body is held kinematic where it goes for 0.1 s
+  (`TandemPropSync.Place`), then given back its own kinematic state,
+  collisions and sleep; its "put there" line comes then.
 - **Other nodes** (§13.213): a `worldDynamicMeshNode` is one body (its
   proxy at +0x108, part 0); a `worldPhysicalDestructionNode`'s pieces are
   its proxy's actors (+0x1E8, part = the piece, as many as the proxy says),

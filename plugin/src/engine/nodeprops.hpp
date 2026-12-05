@@ -56,6 +56,20 @@ bool NodeHold(std::uint64_t node, std::uint32_t instance, bool held);
 // with an impulse past its threshold and health: its fracture effect at
 // `at`, its body let go, nothing pushed). True: it broke now.
 bool NodeBreak(std::uint64_t node, std::uint32_t instance, const Red::Vector4 &at);
+// Game thread: wake that instance the engine's way, as a touch's first hit
+// does (its hit listener handed no impulse: its woke bit, its idle effect
+// stopped, dynamic if it turns so on an impulse; nothing pushed, no damage),
+// before anything of ours moves it. `touch`: as our V's touch, which the
+// scan then finds (NodeTouches); else for another game's word, not a touch
+// of ours. False: no such instance (or no listener: another node class).
+bool NodeWake(std::uint64_t node, std::uint32_t instance, bool touch);
+// Game thread: whether an instanced node's instance stands within `within`
+// of `at` where its sector puts it. The engine's fracture notice
+// (gameDestructibleSpotsSystem.OnNotifyAboutFracture) comes at that place
+// when an instance wakes, its first touch (props-host 2026-12-05: a pushed
+// bag woke the postal box beside it, which stayed whole), not a break of
+// the world's geometry.
+bool NodeInstanceAt(const Red::Vector4 &at, float within);
 
 // A node body as the game thread read it.
 struct NodeBodyRead {

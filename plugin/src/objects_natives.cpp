@@ -531,6 +531,19 @@ struct TandemObjects : Red::IScriptable {
     return engine::NodeHold(node.hash, static_cast<std::uint32_t>(part), held);
   }
 
+  // Wake a world node's instance the engine's way before ours moves it (as
+  // our V's touch, which the scan then finds, or for another game's word).
+  // False: no world node's body by that name with a hit listener.
+  static bool NodeWake(Red::EntityID node, std::int32_t part, bool touch) {
+    if (node.hash == 0 || part < 0 || part >= static_cast<std::int32_t>(props::kMaxNodeBodies))
+      return false;
+    return engine::NodeWake(node.hash, static_cast<std::uint32_t>(part), touch);
+  }
+
+  // The engine's fracture notice at this place is a world node's instance
+  // waking where its sector puts it (within 5 cm), not a break.
+  static bool NodeAt(Red::Vector4 position) { return engine::NodeInstanceAt(position, 0.05f); }
+
   // The instance a break's component names, if it is a world node's (-1:
   // a destruction component's name).
   static std::int32_t NodePartOf(Red::CName component) {
@@ -668,6 +681,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemObjects, "TandemObjects", {
   RTTI_METHOD(NodeBroke);
   RTTI_METHOD(NodePartOf);
   RTTI_METHOD(NodeHold);
+  RTTI_METHOD(NodeWake);
+  RTTI_METHOD(NodeAt);
   RTTI_METHOD(EntityFromHex);
   RTTI_METHOD(PropsReport);
 });

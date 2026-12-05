@@ -10,13 +10,13 @@
 //   props as alone. A prop the engine tells touched (its entity's
 //   PhysicalCollisionEvent, queued by the hook below on whatever thread)
 //   within 100 m of our V (a world node's body: one the plugin finds
-//   moving, TandemObjects.NodeTouches) is followed while it moves: its body's place,
+//   moving or woken, TandemObjects.NodeTouches) is followed while it moves: its body's place,
 //   pose and speed ten times a second (TandemObjects.PropMoving, PropsRound),
 //   then where it came to rest (PropRested: the session's record).
 // - Another game's moving prop is held to that game's word: our instance's
 //   body kinematic, put where the owner's states say, drawn 200 ms in the
 //   past (TandemObjects.PropDrawn); at its rest, put there and given back to
-//   our physics, asleep where the owner's lies.
+//   our physics once physics has run, asleep where the owner's lies (Place).
 // - A game that does not run its area never simulates a competing copy: a
 //   touch on our instance (by our V, its car, or anything else here) is a push to the owner
 //   (PropPushed: our instance moved at once, for feel; the owner gives its
@@ -76,6 +76,24 @@ public class TandemPropOrigin {
   public let entity: EntityID;
   public let part: Int32;
   public let from: Transform;
+  public let kinematic: Bool;
+}
+
+// A body being put somewhere (a rest, a put back): kinematic there until
+// physics has run (TandemPropSync.PlaceTime), then given back as it was.
+// The engine queues a body's changes and runs them at its next physics
+// step, a later one of a kind overwriting the first: kinematic on, put,
+// kinematic off in one tick ran as kinematic off, then put, and the body
+// stayed where it was (props-latecomer 2026-12-05: 2.03 m from the rest
+// told).
+public class TandemPropPlacing {
+  public let entity: EntityID;
+  public let part: Int32;
+  public let body: ref<PhysicalBodyInterface>;
+  public let wasKinematic: Bool;
+  public let at: Float;
+  // Logged once it is there.
+  public let line: String;
 }
 
 public class TandemPropSync extends ScriptableSystem {
@@ -84,6 +102,7 @@ public class TandemPropSync extends ScriptableSystem {
   private let m_moving: array<ref<TandemPropMotion>>;
   private let m_held: array<ref<TandemPropHeld>>;
   private let m_kicks: array<ref<TandemPropKick>>;
+  private let m_placing: array<ref<TandemPropPlacing>>;
   // Entities a break just fractured (ours or another game's, replayed
   // here), and when: their freed parts are looked for a second.
   private let m_brokenIds: array<EntityID>;
@@ -126,6 +145,8 @@ public class TandemPropSync extends ScriptableSystem {
   public static func Reach() -> Float { return 120.0; }
   // A body this far from its rest is put there.
   public static func Off() -> Float { return 0.05; }
+  // A body put somewhere is held there this long (physics steps between).
+  public static func PlaceTime() -> Float { return 0.1; }
   // A push's speed when nobody says (props push).
   public static func PushSpeed() -> Float { return 4.0; }
   // A prop's nominal mass where its body's own velocity setter is missing.
@@ -149,6 +170,8 @@ public class TandemPropSync extends ScriptableSystem {
 
   public func Update(you: Uint32, now: Float) -> Void {
     let touches = TandemStreaming.TakePoints(TandemPointKind.PropTouch());
+    // In a session or not (a test reset's put back).
+    this.Settle(now);
     if this.m_you != you {
       // A new session, or its end: what we held goes back to our physics.
       this.ReleaseAll();
@@ -310,7 +333,7 @@ public class TandemPropSync extends ScriptableSystem {
     // counted after the filters, a prop moving by our push (followed) gave
     // none, and props-host's check could not pass.
     this.m_touched += 1;
-    if this.Following(point.entity, part) || TandemObjects.PropTheirs(point.entity, part) {
+    if this.Following(point.entity, part) || TandemObjects.PropTheirs(point.entity, part) || this.PlacingIndex(point.entity, part) >= 0 {
       return;
     }
     let body = TandemPropSync.Body(entity, part);
@@ -331,11 +354,12 @@ public class TandemPropSync extends ScriptableSystem {
     this.Kick(point.entity, part, body, byUs, now);
   }
 
-  // A world node's body physics moves (no entity, no collision event: the
-  // plugin finds it moving): ours to follow, or a touch the owner is told of.
+  // A world node's body physics moves, or its engine woke (no entity, no
+  // collision event: the plugin finds it): ours to follow, or a touch the
+  // owner is told of.
   private func NodeTouched(touch: TandemPropEvent, owns: Bool, now: Float) -> Void {
     this.m_nodeTouched += 1;
-    if this.Following(touch.entity, touch.part) || this.HeldIndex(touch.entity, touch.part) >= 0 || TandemObjects.PropTheirs(touch.entity, touch.part) || this.Kicked(touch.entity, touch.part) {
+    if this.Following(touch.entity, touch.part) || this.HeldIndex(touch.entity, touch.part) >= 0 || TandemObjects.PropTheirs(touch.entity, touch.part) || this.Kicked(touch.entity, touch.part) || this.PlacingIndex(touch.entity, touch.part) >= 0 {
       return;
     }
     let body = TandemObjects.NodeBody(touch.entity, touch.part) as PhysicalBodyInterface;
@@ -401,7 +425,7 @@ public class TandemPropSync extends ScriptableSystem {
               let body = mesh.CreatePhysicalBodyInterface();
               // Simulated and not kinematic: a part physics moves (one held
               // kinematic stands where it stood: nothing to follow).
-              if IsDefined(body) && body.IsSimulated() && !body.IsKinematic() && !this.BrokenFollowed(id, part) && !this.Following(id, part) && this.HeldIndex(id, part) < 0 && !TandemObjects.PropTheirs(id, part) {
+              if IsDefined(body) && body.IsSimulated() && !body.IsKinematic() && !this.BrokenFollowed(id, part) && !this.Following(id, part) && this.HeldIndex(id, part) < 0 && !TandemObjects.PropTheirs(id, part) && this.PlacingIndex(id, part) < 0 {
                 ArrayPush(this.m_brokenParts, id);
                 ArrayPush(this.m_brokenPart, part);
                 this.Start(id, part, body, now);
@@ -508,28 +532,100 @@ public class TandemPropSync extends ScriptableSystem {
     origin.entity = entity;
     origin.part = part;
     origin.from = body.GetTransform();
+    origin.kinematic = this.KinematicOf(entity, part, body);
     ArrayPush(this.m_origins, origin);
   }
 
   // (test reset) every prop moved since the last reset back where it first
-  // stood, at rest; answers how many.
+  // stood, at rest (once physics has run: Place); answers how many.
   public func PutBackForTest() -> Int32 {
     this.ReleaseAll();
+    let now = this.Now();
     let n = 0;
     for origin in this.m_origins {
       let body = this.BodyOf(origin.entity, origin.part);
       if IsDefined(body) {
-        let kinematic = body.IsKinematic();
-        TandemObjects.NodeHold(origin.entity, origin.part, true);
-        body.SetIsKinematic(true);
-        body.SetTransform(origin.from);
-        body.SetIsKinematic(kinematic);
-        TandemObjects.NodeHold(origin.entity, origin.part, false);
+        this.Place(origin.entity, origin.part, body, origin.from, origin.kinematic, now, "");
         n += 1;
       }
     }
     ArrayClear(this.m_origins);
     return n;
+  }
+
+  // ---- put somewhere ----
+
+  private func Now() -> Float {
+    return EngineTime.ToFloat(GameInstance.GetEngineTime(this.GetGameInstance()));
+  }
+
+  private func PlacingIndex(entity: EntityID, part: Int32) -> Int32 {
+    let i = 0;
+    while i < ArraySize(this.m_placing) {
+      if this.m_placing[i].entity == entity && this.m_placing[i].part == part {
+        return i;
+      }
+      i += 1;
+    }
+    return -1;
+  }
+
+  // Its own kinematic state: the one it had before we put it somewhere.
+  private func KinematicOf(entity: EntityID, part: Int32, body: ref<PhysicalBodyInterface>) -> Bool {
+    let i = this.PlacingIndex(entity, part);
+    return i >= 0 ? this.m_placing[i].wasKinematic : body.IsKinematic();
+  }
+
+  // Puts a body at `where`: a world node's instance woken as the engine
+  // wakes one before it moves (its draw is its body's from then), the body
+  // touching nothing, kinematic there; once physics has run, given back
+  // `wasKinematic`, its own collisions, asleep (Settle), and `line` logged.
+  private func Place(entity: EntityID, part: Int32, body: ref<PhysicalBodyInterface>, where: Transform, wasKinematic: Bool, now: Float, line: String) -> Void {
+    let i = this.PlacingIndex(entity, part);
+    let placing: ref<TandemPropPlacing>;
+    if i >= 0 {
+      placing = this.m_placing[i];
+    } else {
+      TandemObjects.NodeWake(entity, part, false);
+      placing = new TandemPropPlacing();
+      placing.entity = entity;
+      placing.part = part;
+      ArrayPush(this.m_placing, placing);
+    }
+    placing.body = body;
+    placing.wasKinematic = wasKinematic;
+    placing.at = now;
+    placing.line = line;
+    TandemObjects.NodeHold(entity, part, true);
+    body.SetIsKinematic(true);
+    body.SetTransform(where);
+  }
+
+  private func Settle(now: Float) -> Void {
+    if ArraySize(this.m_placing) == 0 {
+      return;
+    }
+    let still: array<ref<TandemPropPlacing>>;
+    for placing in this.m_placing {
+      if now - placing.at >= TandemPropSync.PlaceTime() || now < placing.at {
+        placing.body.SetIsKinematic(placing.wasKinematic);
+        TandemObjects.NodeHold(placing.entity, placing.part, false);
+        if StrLen(placing.line) > 0 {
+          this.LogSome(placing.line);
+        }
+      } else {
+        ArrayPush(still, placing);
+      }
+    }
+    this.m_placing = still;
+  }
+
+  // Ours now (another game's word holds it): no more put anywhere.
+  private func StopPlacing(entity: EntityID, part: Int32) -> Void {
+    let i = this.PlacingIndex(entity, part);
+    if i >= 0 {
+      ArrayErase(this.m_placing, i);
+    }
   }
 
   // ---- ours, moving ----
@@ -611,9 +707,13 @@ public class TandemPropSync extends ScriptableSystem {
     held.part = event.part;
     held.owner = event.player;
     held.body = body;
-    held.wasKinematic = body.IsKinematic();
-    // A world node's body touches nothing while held (it would shove and
-    // break its neighbours, and itself: props-guest 2026-12-05).
+    held.wasKinematic = this.KinematicOf(event.entity, event.part, body);
+    this.StopPlacing(event.entity, event.part);
+    // A world node's instance woken as the engine wakes one before it moves
+    // (its draw its body's from then); its body touches nothing while held
+    // (it would shove and break its neighbours, and itself: props-guest
+    // 2026-12-05).
+    TandemObjects.NodeWake(event.entity, event.part, false);
     TandemObjects.NodeHold(event.entity, event.part, true);
     body.SetIsKinematic(true);
     ArrayPush(this.m_held, held);
@@ -675,7 +775,7 @@ public class TandemPropSync extends ScriptableSystem {
       ArrayErase(this.m_held, index);
     } else {
       body = this.BodyOf(event.entity, event.part);
-      wasKinematic = IsDefined(body) && body.IsKinematic();
+      wasKinematic = IsDefined(body) && this.KinematicOf(event.entity, event.part, body);
     }
     this.StopFollowing(event.entity, event.part);
     this.Answered(event.entity, event.part);
@@ -683,13 +783,9 @@ public class TandemPropSync extends ScriptableSystem {
       // Not in our world: put there when it is (Check).
       return;
     }
-    TandemObjects.NodeHold(event.entity, event.part, true);
-    body.SetIsKinematic(true);
-    body.SetTransform(rest);
-    body.SetIsKinematic(wasKinematic);
-    TandemObjects.NodeHold(event.entity, event.part, false);
     this.m_placed += 1;
-    this.LogSome(s"props: player \(event.player)'s \(TandemNative.EntityHex(event.entity)) part \(event.part) at rest at (\(event.x) \(event.y) \(event.z)): put there");
+    // Said once it is there (Settle).
+    this.Place(event.entity, event.part, body, rest, wasKinematic, this.Now(), s"props: player \(event.player)'s \(TandemNative.EntityHex(event.entity)) part \(event.part) at rest at (\(event.x) \(event.y) \(event.z)): put there");
   }
 
   // Another V pushed a prop our game runs: ours gives it that speed.
@@ -703,6 +799,8 @@ public class TandemPropSync extends ScriptableSystem {
       return;
     }
     let velocity = new Vector4(event.vx, event.vy, event.vz, 0.0);
+    this.StopPlacing(event.entity, event.part);
+    TandemObjects.NodeWake(event.entity, event.part, false);
     body.SetIsKinematic(false);
     if !TandemObjects.SetBodyVelocity(body, velocity) {
       TandemDegraded.State("prop velocity", "a body's velocity setter is not there: pushes are given as an impulse of a nominal mass");
@@ -733,11 +831,7 @@ public class TandemPropSync extends ScriptableSystem {
         this.LogSome(s"props: \(kick.ours ? "our V pushed" : "a touch on") \(TandemNative.EntityHex(kick.entity)) part \(kick.part), \(Vector4.Length(velocity)) m/s: asked its owner");
       }
       if now - kick.at >= TandemPropSync.AnswerTime() {
-        TandemObjects.NodeHold(kick.entity, kick.part, true);
-        kick.body.SetIsKinematic(true);
-        kick.body.SetTransform(kick.from);
-        kick.body.SetIsKinematic(false);
-        TandemObjects.NodeHold(kick.entity, kick.part, false);
+        this.Place(kick.entity, kick.part, kick.body, kick.from, false, now, "");
         this.m_putBack += 1;
         TandemDegraded.Fallback("prop put back", s"prop \(TandemNative.EntityHex(kick.entity)) part \(kick.part): the game that runs our area said nothing of it in 2 s: put back where it stood");
       } else {
@@ -751,7 +845,7 @@ public class TandemPropSync extends ScriptableSystem {
   // the prop elsewhere (a late joiner, a prop moved before we came).
   private func Check(here: Vector4) -> Void {
     for rest in TandemObjects.PropsAround(here, TandemPropSync.Reach()) {
-      let busy = this.Following(rest.entity, rest.part) || this.HeldIndex(rest.entity, rest.part) >= 0 || TandemObjects.PropTheirs(rest.entity, rest.part);
+      let busy = this.Following(rest.entity, rest.part) || this.HeldIndex(rest.entity, rest.part) >= 0 || TandemObjects.PropTheirs(rest.entity, rest.part) || this.PlacingIndex(rest.entity, rest.part) >= 0;
       let body = busy ? null : this.BodyOf(rest.entity, rest.part);
       if IsDefined(body) {
         let pose = body.GetTransform();
@@ -896,10 +990,11 @@ public class TandemPropSync extends ScriptableSystem {
   }
 
   // (test) `props look` and `props push` on a world node's body: a push
-  // as a touch's, its speed given (a node body kinematic until an impulse,
-  // turnDynamicOnImpulse, is woken as the impulse would); ours to follow
-  // once the plugin finds it moving (as any touch of a node), else a push
-  // to the owner.
+  // as a touch's, its instance woken by its hit listener as a touch's first
+  // hit wakes it (a node body kinematic until an impulse,
+  // turnDynamicOnImpulse, turns dynamic), its speed given; ours to follow
+  // once the plugin finds it woken or moving (as any touch of a node), else
+  // a push to the owner.
   private func NodeCommand(verb: String, id: EntityID, part: Int32, body: ref<PhysicalBodyInterface>, speed: Float, ours: ref<PlayerPuppet>) -> Void {
     let pose = body.GetTransform();
     let name = s"\(TandemNative.EntityHex(id))/\(part)";
@@ -925,9 +1020,15 @@ public class TandemPropSync extends ScriptableSystem {
     let velocity = new Vector4(way.X * speed, way.Y * speed, 1.0, 0.0);
     let now = EngineTime.ToFloat(GameInstance.GetEngineTime(this.GetGameInstance()));
     let theirs = !TandemArea.Owns() && this.m_you != 0u;
+    // Where it stood (the test reset puts it back there).
+    this.NoteOrigin(id, part, body);
     if theirs {
       this.Kick(id, part, body, true, now);
     }
+    // Woken as our V's touch wakes it (its hit listener): the scan finds
+    // that wake, however briefly it moves (a bag pushed into the box beside
+    // it stopped before the scan came round, props-host 2026-12-05).
+    TandemObjects.NodeWake(id, part, true);
     body.SetIsKinematic(false);
     if !TandemObjects.SetBodyVelocity(body, velocity) {
       body.AddLinearImpulse(velocity * TandemPropSync.Mass(), true);

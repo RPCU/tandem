@@ -125,8 +125,8 @@ public native class TandemObjects extends IScriptable {
   // The body of instance `part` of the world node named `node` here (null:
   // not streamed in, or `node props` off).
   public static native func NodeBody(node: EntityID, part: Int32) -> ref<IScriptable>
-  // The node bodies physics moves within `radius` of `position` (a share of
-  // the streamed nodes each call).
+  // The node bodies physics moves, or its engine woke, within `radius` of
+  // `position` (a share of the streamed nodes each call).
   public static native func NodeTouches(position: Vector4, radius: Float) -> array<TandemPropEvent>
   // (test) the node bodies within `radius` of `position`, the nearest 16.
   public static native func NodeBodies(position: Vector4, radius: Float) -> array<TandemPropEvent>
@@ -144,6 +144,13 @@ public native class TandemObjects extends IScriptable {
   // (true), or has its node's own collisions again, asleep (false). False:
   // no world node's body by that name.
   public static native func NodeHold(node: EntityID, part: Int32, held: Bool) -> Bool
+  // Wake a world node's instance the engine's way before ours moves it
+  // (touch: as our V's touch, which NodeTouches then finds; else for another
+  // game's word). False: no such world node's body with a hit listener.
+  public static native func NodeWake(node: EntityID, part: Int32, touch: Bool) -> Bool
+  // The engine's fracture notice at this place is a world node's instance
+  // waking where its sector puts it, not a break.
+  public static native func NodeAt(position: Vector4) -> Bool
   // The instance a break's component names (-1: a destruction component's).
   public static native func NodePartOf(component: CName) -> Int32
   // A placed entity's id from its hex (EntityHex's): the tests' commands.

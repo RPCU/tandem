@@ -148,16 +148,26 @@ TEST_CASE("a world node's broken instance is told as a break, its instance tagge
 }
 
 TEST_CASE("a node body is a new touch when physics moves it fast enough near our V") {
-  CHECK(props::NodeTouched(true, false, 1.f, 10.f));
-  CHECK(props::NodeTouched(true, false, props::kNodeTouchSpeed, props::kShareRange));
+  CHECK(props::NodeTouched(true, false, 1.f, 10.f, false));
+  CHECK(props::NodeTouched(true, false, props::kNodeTouchSpeed, props::kShareRange, false));
   // Settling, or at rest.
-  CHECK_FALSE(props::NodeTouched(true, false, 0.2f, 10.f));
+  CHECK_FALSE(props::NodeTouched(true, false, 0.2f, 10.f, false));
   // Static, or held kinematic (to another game's word, or by design).
-  CHECK_FALSE(props::NodeTouched(false, false, 3.f, 10.f));
-  CHECK_FALSE(props::NodeTouched(true, true, 3.f, 10.f));
+  CHECK_FALSE(props::NodeTouched(false, false, 3.f, 10.f, false));
+  CHECK_FALSE(props::NodeTouched(true, true, 3.f, 10.f, false));
   // Too far from our V to share.
-  CHECK_FALSE(props::NodeTouched(true, false, 3.f, props::kShareRange + 1.f));
-  CHECK_FALSE(props::NodeTouched(true, false, std::nanf(""), 10.f));
+  CHECK_FALSE(props::NodeTouched(true, false, 3.f, props::kShareRange + 1.f, false));
+  CHECK_FALSE(props::NodeTouched(true, false, std::nanf(""), 10.f, false));
+}
+
+TEST_CASE("a node body its engine woke since the last read is a touch, however still it is now") {
+  // Pushed into the box beside it, at rest before the read came round.
+  CHECK(props::NodeTouched(true, false, 0.f, 10.f, true));
+  CHECK(props::NodeTouched(true, false, std::nanf(""), 10.f, true));
+  // Woke but held kinematic (no impulse turns it dynamic), static, or far.
+  CHECK_FALSE(props::NodeTouched(true, true, 0.f, 10.f, true));
+  CHECK_FALSE(props::NodeTouched(false, false, 0.f, 10.f, true));
+  CHECK_FALSE(props::NodeTouched(true, false, 0.f, props::kShareRange + 1.f, true));
 }
 
 TEST_CASE("one game speaks for a moving prop: the first word, until 2 s after its last") {
