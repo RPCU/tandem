@@ -377,6 +377,7 @@
 {0x263c7dae58ull, "BaseStatusEffect.SandevistanPlayerBuff"},
 {0x26546768caull, "player.stealth.crouchVisibilityZOffset"},
 {0x2674884be0ull, "BaseStatusEffect.QuickhackExpHarvested"},
+{0x269265c78dull, "Vehicle.v_standard2_thorton_colby_poor"},
 {0x26b906025eull, "Condition.CheckChosenExposureMethodAll"},
 {0x26c8996667ull, "MinigameAction.ICEBrokenMinigameMedium"},
 {0x26d783190full, "GameplayRestriction.BodyCarryingNoDrop"},

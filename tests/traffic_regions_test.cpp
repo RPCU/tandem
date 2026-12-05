@@ -482,6 +482,30 @@ TEST_CASE("an owner whose world is rebuilt leaves its vehicles to who stays") {
   CHECK(s->ga.proxies.contains(car));
 }
 
+TEST_CASE("a time skip or a frozen game keeps its vehicles: its traffic still drives them") {
+  auto s = Start();
+  Place(*s->host, 0);
+  Place(*s->a, 70);
+  REQUIRE(s->Until([&] { return s->a->Linked().size() == 1 && s->a->OwnsArea(); }));
+  s->ga.Announce(1, {10.f, 0.f, 0.f});
+  s->h.Announce(1, {60.f, 0.f, 0.f});
+  const auto theirs = MakeTrafficId(s->a->You(), 1), ours = MakeTrafficId(1, 1);
+  REQUIRE(s->Until([&] { return s->h.proxies.contains(theirs) && s->ga.proxies.contains(ours); }));
+  // Both worlds rebuilt by the skip (pair-world 2026-12-05), then a's frozen.
+  s->host->BumpEpoch(proto::kEpochTimeSkip);
+  s->a->BumpEpoch(proto::kEpochTimeSkip);
+  s->a->BumpEpoch(proto::kEpochFrozen);
+  s->For(1s);
+  CHECK(s->host->TrafficOwnerOf(theirs) == s->a->You());
+  CHECK(s->host->TrafficOwnerOf(ours) == 1u);
+  CHECK(s->a->TrafficOwnerOf(ours) == 1u);
+  CHECK(s->ga.lost == 0);
+  CHECK(s->h.lost == 0);
+  CHECK(s->host->TrafficInherited() == 0);
+  CHECK(s->h.proxies.contains(theirs));
+  CHECK(s->ga.proxies.contains(ours));
+}
+
 TEST_CASE("the host's record of a guest's vehicles is healed when a spawn was lost") {
   auto s = Start();
   Place(*s->host, 0);

@@ -549,8 +549,9 @@ void Endpoint::BumpEpoch(std::uint8_t reason) {
     // A check soon after the world settles.
     m_nextDigestUs = std::min(m_nextDigestUs, net::NowUs() + Us(m_timing.digest) / 2);
     // Our NPCs are not in our world any more: the players we leave behind
-    // inherit the ones near them (regions), the rest go.
-    if (reason != proto::kEpochJoin)
+    // inherit the ones near them (regions), the rest go. Our vehicles only
+    // when our V left them (traffic::LeftOnRebuild).
+    if (traffic::LeftOnRebuild(reason))
       InheritTrafficOf(m_you, false, m_pending);
     if (reason != proto::kEpochJoin)
       InheritNpcsOf(m_you, false, m_pending);
@@ -998,8 +999,10 @@ void Endpoint::OnHostEvent(const net::Event &event, std::vector<SessionEvent> &o
               Broadcast(relayed, event.peer);
               if (relayed.reason != proto::kEpochJoin) {
                 // Its world was rebuilt: its NPCs are not in it any
-                // more (regions: heirs, or gone).
-                InheritTrafficOf(player, false, out);
+                // more (regions: heirs, or gone); its vehicles only when its
+                // V left them (traffic::LeftOnRebuild).
+                if (traffic::LeftOnRebuild(relayed.reason))
+                  InheritTrafficOf(player, false, out);
                 InheritNpcsOf(player, false, out);
                 out.push_back(events::EpochChanged{relayed});
                 // Its world was rebuilt: check it soon.
