@@ -325,7 +325,7 @@ public class TandemPilot {
       line += s" tid=\(EntityID.GetHash(this.m_target.GetEntityID()) % 1000000u + 1u)";
       line += s" tx=\(TandemPilot.F(aim.X)) ty=\(TandemPilot.F(aim.Y)) tz=\(TandemPilot.F(aim.Z))";
       line += s" td=\(TandemPilot.F(Vector4.Distance(at, this.m_target.GetWorldPosition()))) thp=\(TandemPilot.F(targetHealth))";
-      line += s" tdead=\(TandemPilot.B(IsDefined(puppet) && (puppet.IsDead() || ScriptedPuppet.IsDefeated(puppet))))";
+      line += s" tdead=\(TandemPilot.B(IsDefined(puppet) && (puppet.IsDead() || ScriptedPuppet.IsDefeated(puppet) || ScriptedPuppet.IsUnconscious(puppet))))";
     } else {
       line += " tid=0";
     }

@@ -198,7 +198,10 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   first with no death from the owner 1.5 s on, whatever its health says
   meanwhile (an immortal at its floor sends none), is undone: the proxy is
   spawned again where it fell. Scenario `npcs-protected`; not yet run in
-  game.
+  game. A non-lethal last blow (gorilla arms, a bleed tick) on an NPC that
+  can be defeated is no kill but a knock-out (`combat::LastBlowOf`,
+  research §13.201): never shown ahead, the owner's `NpcGone` 3 follows; a
+  kill shown first that the owner calls a knock-out leaves the body down.
 - **What a proxy cannot do, its owner does** (`WeakSpotHit`, `HackTraced`,
   protocol 11; combat path, to the NPC's owner as `NpcStrike`, one-shots): a
   proxy's brain, senses and squad are off, so what the game runs on them

@@ -379,9 +379,15 @@ public abstract class TandemCombat {
       let xp = TandemCombat.AwardDamageExperience(game, hitEvent, damage);
       TandemNative.LogDebug(s"combat: hit on proxy \(npc) for \(damage), for the host (skill XP for \(xp)% of its health queued)");
       // It takes the last of the health the host gave this proxy: a kill, now,
-      // as our own game would have it (Npcs.reds PredictKill).
-      if damage >= TandemCombat.Health(game, hitEvent.target) - 0.01 {
+      // as our own game would have it (Npcs.reds PredictKill); a non-lethal
+      // one on an NPC that can be defeated knocks it out on the host, whose
+      // word follows (combat::LastBlowOf).
+      let body = hitEvent.target as NPCPuppet;
+      let blow = TandemCombatRules.LastBlow(damage, TandemCombat.Health(game, hitEvent.target), hitEvent.attackData.HasFlag(hitFlag.Nonlethal), IsDefined(body) && body.IsDefeatMechanicActive());
+      if blow == 1 {
         TandemCombat.System(game).PredictKill(npc);
+      } else if blow == 2 {
+        TandemNative.LogDebug(s"combat: our non-lethal hit takes the last of proxy \(npc)'s health: a knock-out, the host's word awaited");
       }
     }
     // The feedback the game gives for a hit (damage numbers, hit marker),

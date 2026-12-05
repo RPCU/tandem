@@ -33,7 +33,9 @@ arm_pair() {
   pgame pilot run tools/pilot/routines/arms.pilot >"$out/pilot-partner-$name.log" 2>&1 || note "partner pilot ($name): $(tail -2 "$out/pilot-partner-$name.log" | tr '\n' ' ')"
   expect "outcomes: npc [0-9]+ took player [0-9]+'s strike \([A-Za-z_]+\.[A-Za-z_0-9]+\): [0-9.]+ health, with $record \($type\)" 10
   expect_partner 'outcomes: strike on proxy [0-9]+: [0-9.]+ health, [0-9.]+ poise, flags [0-9]+, zone [0-9]+, part -?[0-9]+, attack [A-Za-z_]+\.[A-Za-z_0-9]+' 5
-  expect 'npcs: [0-9]+ died \(killer: player ([2-9]|[1-9][0-9]+)\)' 30
+  # Down by the partner: a kill, or a knock-out when its last blow is
+  # non-lethal (a gorilla arm's, a bleed tick's: NPCPuppet.OnPotentialDeath).
+  expect 'npcs: [0-9]+ (died \(killer: player ([2-9]|[1-9][0-9]+)\)|knocked out \(by player ([2-9]|[1-9][0-9]+)\))' 30
   note "$name: $(psince | grep -cE 'combat: status effect [A-Za-z_.]+ on proxy [0-9]+ sent to its owner') status effect(s) sent, $(since | grep -cE "a guest's one-punch slow motion kept off our V") one-punch slow motion(s) kept off our V"
 }
 mkdir -p "$out"
