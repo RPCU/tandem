@@ -638,6 +638,13 @@ Source: `final.reds (2.50)`; pair-device-distract (b32,
   comes: b32's 4 NPCs 12 m from a powered vending machine stood at a mean
   12.04 m on both games, the hacker's own included. [2.5-verified] for the
   run; the cause [inferred]
+- The hover's area effect reaches only NPCs within the action's stimulus
+  range (`Device.GetAreaEffectStimRangeByAction`): a vending machine's
+  distraction reaches 12 m, and with the hover sent first the same 4 NPCs
+  at 12.04 m were listed by neither game (0 willing investigators, 0 of
+  ours; pair-device-distract on 64e5d19e, 2026-12-05). So b30/b32's crowd
+  stood out of range too: the missing hover is not shown to be the cause.
+  [2.5-verified] for the range and the empty list
 - Used: core `devices::PrimeSeconds`, `Devices.reds` `RunHack`,
   `RunPrimed`, `Investigators` (the hover sent, the action 0.3 s later, the
   list and the stimulus range logged); `devices.md`, "Who comes to look".

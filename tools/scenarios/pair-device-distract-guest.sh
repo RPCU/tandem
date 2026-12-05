@@ -22,11 +22,12 @@ pnear vending "$device"
 # Only the crowds' NPCs are measured (the street's own stand still).
 crowd=Character.kab_tyger_claws_biker1_ranged1_saratoga_ma
 # The partner's crowd first, our V away (as pair-device-distract: a guest's
-# new NPC within 100 m of the host's V is held back).
+# new NPC within 100 m of the host's V is held back), 8 m out: within the
+# machine's 12 m stimulus.
 query here position
 read -r hx hy hz _ <<<"$here"
 at test-field
-pcmd device crowd 2 "$device" 12
+pcmd device crowd 2 "$device" 8
 partner_crowd "$place" "$crowd"
 at "$hx $hy $hz"
 # Powered and on: an unpowered machine glitches for nobody (52 NPCs within
@@ -34,7 +35,7 @@ at "$hx $hy $hz"
 # ForceON), told to the partner.
 cmd device on vending
 await_value ours '~' '^on, ' 10 device "$device" state
-cmd device crowd 2 "$device" 12
+cmd device crowd 2 "$device" 8
 # Both crowds there on both games (each game's two and the other's two
 # proxies): asked again until they are, 10 s at most.
 crowd_from=$SECONDS
@@ -58,8 +59,8 @@ expect_partner "devices: $device [A-Za-z]+ hacked by our V \\(distraction, [0-9.
 expect "devices: $device [A-Za-z]+ plays player [0-9]+'s distraction \\([0-9.]+ s of [0-9.]+\\), from its puppet" 10
 # Who comes to look: the NPCs each game lists for it (the wheel's hover,
 # ours played by the partner's command and the copy here).
-expect "devices: $device [A-Za-z]+ lists [0-9]+ willing investigator\\(s\\), [0-9]+ of our game's" 10
-expect_partner "devices: $device [A-Za-z]+ lists [0-9]+ willing investigator\\(s\\), [0-9]+ of our game's" 10
+expect "devices: $device [A-Za-z]+ lists [0-9]+ willing investigator\\(s\\), [1-9][0-9]* of our game's" 10
+expect_partner "devices: $device [A-Za-z]+ lists [0-9]+ willing investigator\\(s\\), [1-9][0-9]* of our game's" 10
 expect "devices: $device [A-Za-z]+ after player [0-9]+'s request: [a-z]+, [a-z+]*glitching" 10
 pause 2 # settle: the partner's own lines of its hack (its copy's settle) before its mark; no line says it settled
 # From here the partner asks nothing of the machine: its glitch's end is
@@ -75,7 +76,7 @@ expect_value "$marked" != 0
 pquery pmarked device "$device" mark
 expect_value "$pmarked" = 0
 shotpair pair-device-distract-guest
-# (Asked again until both crowds are 1.5 m nearer, 6 s at most.)
+# (Asked again until both crowds are 1.5 m nearer, 10 s at most.)
 walk_from=$SECONDS
 while :; do
   npcs_near after ours "$place" 30 "$crowd"
@@ -83,7 +84,7 @@ while :; do
   read -r _ mean2 <<<"$after"
   read -r _ pmean2 <<<"$pafter"
   if awk -v a="$mean2" -v b="$pmean2" -v m="$mean" -v p="$pmean" 'BEGIN { exit !(a < m - 1.5 && b < p - 1.5) }'; then break; fi
-  ((SECONDS - walk_from < 6)) || break
+  ((SECONDS - walk_from < 10)) || break
   sleep 0.5
 done
 expect_value "$mean2" '<' "$(awk -v m="$mean" 'BEGIN { print m - 1.5 }')"
