@@ -1532,3 +1532,54 @@ false`), which `DrainStatPool` asks; an empty health pool then took V
   left) and a 1 % minimum health; an instant kill of it is refused.
   [2.5-verified] the sequence and the HUD readings; [2.5-untested]
   `HasGodMode` false for the override's Immortal, the death event
+
+### 13.218 The shooting pause's two gates at a puppet: the right arm's aim on the host's screen, and the view traces (2026-12-05, the b35 boss-placide and boss-pl-droid logs of main ebf4ce61, the 2.50 exe read, instance a's memory read; not run)
+
+Source: boss-placide (23:36), boss-pl-droid (23:35), soak-host and
+soak-guest (15:49 to 21:54) logs; `final.reds (2.50)`; the 2.50 exe
+(`tools/re/decompile`); instance a's memory (`tools/re/live.py`), 23:0x
+to 23:35.
+
+- **What holds Placide and the droid: the arm, on screen.** Both probes
+  (§13.207) read the same parts true: `Condition.ShootingPauseCondition_inline0`
+  (`Condition.IsInCameraFrustrum` of the owner, radius 0.75, height 2,
+  and `Condition.NotRightArmLookAtActive`), the view parts within reach
+  (chest and hip traces 0 m: seen) and the player tests (the mark works).
+  The right arm's aim read 1 (`rightArmLookAtLimitReached`): the value
+  `AIActionLookat`'s caller writes when it adds the action's `RightHand`
+  look-at (`:300315`), never moved to 2 (`Active`) by the animation's
+  `rightArmLookAtStatus` (`OnAnimParamsEvent`, `:111897`). The boss stood
+  on the host's camera frustum (the host's V 30 m back, facing it behind a
+  wall: occlusion is not read), so the pause held for the whole fight.
+  The default and hip shoot actions' look-at is
+  `LookatPreset.Gang_Rifle_Arms_LootAt` (soft limit 150°, hard 360°, no
+  distance limit) at the combat target's `Chest` slot by its shared belief
+  position, the slot itself while the tracker sees it (`failIfVisible`).
+  A puppet resolves `Chest` (`Item_Attachment_Slot`, bone `Spine3`; the
+  engine takes the first slot component naming the slot, `0x140200BAC`).
+  A ganger's arm reached 2 at a puppet (pair-blade-deflect, 22:38); why
+  the bosses' never do: open (the probe now says the tracker's belief and
+  the NPC's facing). [2.5-verified] the readings and records
+- **The view traces.** `GetDistToTraceEndFromPosToMainTrackedObject`
+  (`0x1410E5F04` → `0x1405C8B54`) reads the senses' sensor object
+  (`senseComponent+0x120`): its main tracked object (`+0xD0`, the combat
+  target: `SetCombatTarget` calls `SetMainTrackedObject`, `:461520`), a
+  cache per trace type (`+0xE8`, FLT_MAX until traced: seen) refreshed
+  once a frame when the target's `gameObject+0x1FC` bit 0 is set (the
+  player 0x05, NPCs 0x01). The trace (`0x1405C9948`, `0x1405C969C`) runs
+  from the owner's root plus the type's height (`+0xF4`, set by no script)
+  to the world position of the target's first enabled visible object in
+  the senses system's list (`+0xA8`, its component's, `0x1405CAEDC`),
+  ignoring one physics proxy of the owner and of the target, a sphere of
+  the entry's radius (0.1) when the system sweeps; the answer is the hit's
+  distance to that end, 0 with no hit (`0x14061803C`). [2.5-static]
+- **A body that does not follow.** Live, a mock player's puppet in soak
+  (entity 0x9d2e08) had its root, meshes and `Collider` at its body
+  (-915.0, 1877.5) while its grafted `VisibleObject`, `Senses` and
+  `HitPhysicalQueryMesh`, its `NameplateCollider`, `npcTraceObstacle` and
+  stub proxy stayed 278 m away where it was spawned: the soak runs' holds
+  read the view traces 3.4 to 9.0 m from their end. The pair puppets of
+  b35 (0x9d16f7, 0x9d174a, 0x9d179a: transform component an
+  `entPlaceholderComponent`) had every component at the body. What
+  leaves a mock's behind (its first placement, a snap): open.
+  [2.5-verified] the positions
