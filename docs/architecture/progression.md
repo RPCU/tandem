@@ -23,7 +23,7 @@ tandem does, with the scenario that checks it in game.
 | --- | --- | --- | --- | --- |
 | Character level, attributes, perks, respec | each player's own, as in solo | that player's game and save | `PlayerDevelopmentSystem` keeps one entry per attached **player**; a puppet is an NPC entity and gets none, earns nothing, answers no perk test (§13.38.3) | nothing needed; nothing leaks (below, "Leaks") |
 | Enemy level | scaled to the **mean of the players' levels** (decided 2026-11-18), by the game's own curve for each NPC | host | a content assignment's curve maps a player level to the content's; the game's own debug scaling adds one additive `PowerLevel` modifier to NPCs that have one; `AddModifier` is not saved (§13.38.1) | `PlayerLevel` → `SessionLevel` → a modifier on each NPC the host shares (`Levels.reds`, `core/include/tandem/progress.hpp`); scenario `levels-host` |
-| A proxy's level | its owner's NPC's, exactly (the host's, or a guest's own: regions.md) | the NPC's owner says, the games that show it apply | a hit is computed against the target's stats, which follow `PowerLevel`; skill XP is worth the target's level (§13.38.1, §13.38.2) | `NpcLevel` per NPC, the same modifier on the proxy; scenario `levels-guest` |
+| A proxy's level | its owner's NPC's, exactly (the host's, or a guest's own: regions.md) | the NPC's owner says, the games that show it apply | a hit is computed against the target's stats, which follow `PowerLevel`; skill XP is worth the target's level (§13.38.1, §13.38.2) | `NpcLevel` per NPC, the same modifier on the proxy, and the owner's maximum health matched by one multiplier (a body's rarity is its own, §13.223; below, 5); scenario `levels-guest` |
 | Damage between a V and an NPC | each side by its own game's rules, on equal NPC stats | attacker's game, target's game | `ProcessLevelDifference` has no caller in 2.50: the levels act only through the stats (§13.38.1) | was (Combat.reds, Outcomes.reds); parity now holds for mixed levels |
 | Skill XP for damage | each player for the share of health their own hits took | that player's game | queued per hit by the target's level, paid when the body is neutralized (§13.38.2) | was for guests; **done: the host's assist is paid too** (it stayed queued in the host's save) |
 | Kill XP, street cred, bounty | the killer's; nobody else's | the killer's game | `RewardKiller` pays only a `PlayerPuppet` killer: on the host a guest's kill pays nobody; on the guest `Kill(V)` on the proxy pays it (§13.38.2) | was; **done: a guest's own knock-out pays the defeat's reward** (it paid skill XP only) |
@@ -77,6 +77,21 @@ tandem does, with the scenario that checks it in game.
    one modifier for the difference from what its own game gave the body),
    before the owner's health is applied to it (`Outcomes.reds`: any NPC it
    does not run, the host's game included).
+5. **A proxy's health.** The level is not all of a maximum: the engine gives
+   each body a rarity of its own, whose modifiers scale health (Trash
+   ×0.615, Rare ×1.5, Boss ×9.5), and a proxy's is not its owner's NPC's
+   (research engine/combat.md §13.223: a HomelessMan of 78 there, 47.97 on
+   its proxy). So `NpcLevel` also carries the owner's NPC's maximum health
+   before enemy scaling (protocol 38), and each proxy carries one Health
+   multiplier, `progress::ProxyHealthFit` (the owner's ÷ its own, enemy
+   scaling's and its own multiplier divided out; within 1/16..16), its share
+   of health kept. Owner and proxies read both again every second
+   (`Levels.Say`, `TandemNpcs.RefitProxies`): what the engine sets on a body
+   after it spawns is said and followed too. The proxy's armour by rarity
+   (`HitShapeArmor`) stays its own body's. Logged at debug (`levels: npc N …
+said at level L, health H (rarity R)`, `levels: proxy N health xF (H here,
+rarity R; its owner's O)`); doctest "a proxy takes its owner's NPC's
+   maximum health…".
 
 Alone, or with everyone at the host's level, nothing is touched. Guests are
 told once ("Co-op: enemies are scaled to level N").

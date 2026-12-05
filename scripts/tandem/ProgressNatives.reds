@@ -22,14 +22,18 @@ public native struct TandemCarPaint {
 public native class TandemProgress extends IScriptable {
   // Our V's level (1..100), when it changes: the host keeps everyone's.
   public static native func SendOwnLevel(level: Int32)
-  // Host: one of our NPCs' power level, scaling included.
-  public static native func SendNpcLevel(npc: Uint32, level: Float)
+  // Owner: one of our NPCs' power level, scaling included, and its maximum
+  // health before enemy scaling (0: none read).
+  public static native func SendNpcLevel(npc: Uint32, level: Float, health: Float)
   // Host: the PowerLevel modifier one of our NPCs should carry (0: none).
   // curveAtHost, curveAtSession: its content assignment's curve at the two
   // levels (< 0: none read); fixed: a constant content assignment.
   public static native func NpcLevelShift(level: Float, applied: Float, hostLevel: Float, sessionLevel: Float, curveAtHost: Float, curveAtSession: Float, fixed: Bool, maxLevel: Float) -> Float
   // Guest: the modifier a proxy should carry to be at the host's NPC's level.
   public static native func ProxyLevelShift(level: Float, applied: Float, hostNpcLevel: Float) -> Float
+  // Guest: the Health multiplier a proxy should carry to have its owner's
+  // NPC's maximum health (1: none).
+  public static native func ProxyHealthFit(ownerHealth: Float, health: Float, scaled: Float, fit: Float) -> Float
   // Enemy scaling (Scaling.reds, core tandem/scaling.hpp). The session's rule
   // as this game knows it: on, and the health added per extra player.
   public static native func EnemyScaling() -> Bool

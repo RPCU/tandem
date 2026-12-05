@@ -43,6 +43,18 @@ float ProxyShift(float level, float applied, float hostNpcLevel) {
   return std::fabs(shift) < 0.01f ? 0.f : shift;
 }
 
+float ProxyHealthFit(float ownerHealth, float health, float scaled, float fit) {
+  if (!(ownerHealth > 0.f) || !(health > 0.f) || !(scaled > 0.f) || !(fit > 0.f) ||
+      !std::isfinite(ownerHealth) || !std::isfinite(health))
+    return 1.f; // not said, or nothing to read: as our game made it
+  const float own = health / (scaled * fit);
+  const float wanted = std::clamp(ownerHealth / own, 1.f / 16.f, 16.f);
+  // Within 0.5 % of what it carries (or of none): no change.
+  if (std::fabs(wanted - fit) <= 0.005f * fit)
+    return fit;
+  return std::fabs(wanted - 1.f) <= 0.005f ? 1.f : wanted;
+}
+
 std::string LeftNames(std::uint32_t left) {
   constexpr const char *names[] = {"story", "difficulty", "bodies", "levels",
                                    "holds", "world",      "down",   "session state"};

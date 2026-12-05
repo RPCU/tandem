@@ -31,6 +31,8 @@ public class TandemScaled {
   public let players: Int32;
   public let health: Float;
   public let mods: array<ref<gameStatModifierData>>;
+  // The Health multiplier those modifiers put on it (1 or 0: none).
+  public let multiplier: Float;
   // Owner: hostile to a V once (only those are scaled), and the count last said.
   public let hostile: Bool;
   public let sent: Int32;
@@ -69,6 +71,7 @@ public class TandemScaling {
           entry.id = id;
           entry.players = 1;
           ArrayClear(entry.mods);
+          entry.multiplier = 1.0;
         }
         return entry;
       }
@@ -150,6 +153,14 @@ public class TandemScaling {
       TandemProgress.SendNpcScale(id, players);
       this.Word(id, players);
     }
+  }
+
+  // The Health multiplier our modifiers put on that NPC's body now (1:
+  // none, or another body): its owner says its health without it, a proxy
+  // matches it without it (Levels.reds).
+  public func HealthFactor(npc: Uint32, id: EntityID) -> Float {
+    let entry = this.Find(npc);
+    return IsDefined(entry) && Equals(entry.id, id) && entry.multiplier > 0.0 ? entry.multiplier : 1.0;
   }
 
   // ---- the proxies' side ----
@@ -246,6 +257,7 @@ public class TandemScaling {
       pools.RequestSettingStatPoolValue(id, gamedataStatPoolType.Poise, poiseShare, null, true);
     }
     let was = entry.players;
+    entry.multiplier = wanted > 1 ? multiplier : 1.0;
     entry.players = wanted;
     entry.health = health;
     this.m_changes += 1;
