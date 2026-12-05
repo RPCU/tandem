@@ -9,6 +9,7 @@
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>
 
+#include "engine/nodeprops.hpp"
 #include "log.hpp"
 #include "runtime.hpp"
 
@@ -55,16 +56,29 @@ static_assert(alignof(TandemObjectEvent) <= 8, "the script VM aligns struct loca
 struct TandemPropEvent {
   // 1 another game's prop starts to move (its first state of a motion),
   // 2 a prop came to rest (another game's word, or the record round our V),
-  // 3 another V pushed a prop our game runs
+  // 3 another V pushed a prop our game runs, 4 a world node's body physics
+  // moves here (NodeTouches), 5 a world node's body (NodeBodies)
   std::int32_t kind{};
   std::uint32_t player{}; // 1, 2: whose game; 3: whose V
-  Red::EntityID entity;
-  std::int32_t part{};             // its body's index among the entity's physical components
-  float x{}, y{}, z{};             // 2: where it rests; 3: where the pusher's instance stood
+  Red::EntityID entity;   // or a world node's name (props::NodeId)
+  std::int32_t part{}; // its body's index among the entity's physical components, or its instance's
+  float x{}, y{}, z{}; // 2: where it rests; 3: where the pusher's instance stood; 4, 5: where it is
   float qi{}, qj{}, qk{}, qr{1.f}; // 2: its pose
-  float vx{}, vy{}, vz{};          // 3: the velocity the push gave it
+  float vx{}, vy{}, vz{};          // 3: the velocity the push gave it; 4: vx its speed
 };
 static_assert(alignof(TandemPropEvent) <= 8, "the script VM aligns struct locals to 8");
+
+namespace {
+TandemPropEvent NodeEvent(std::int32_t kind, const engine::NodeBodyRead &body) {
+  return {.kind = kind,
+          .entity = Red::EntityID(body.node),
+          .part = body.instance,
+          .x = body.position.X,
+          .y = body.position.Y,
+          .z = body.position.Z,
+          .vx = body.speed};
+}
+} // namespace
 
 // Where another game's moving prop is drawn now.
 struct TandemPropPose {
@@ -444,6 +458,37 @@ struct TandemObjects : Red::IScriptable {
     return true;
   }
 
+  // ---- world node props (props.md, "World nodes") ----
+
+  // The body of instance `part` of the world node named `node` (its
+  // props::NodeId) in our world; null when it is not streamed in (or `node
+  // props` is off).
+  static Red::Handle<Red::IScriptable> NodeBody(Red::EntityID node, std::int32_t part) {
+    if (node.hash == 0 || part < 0)
+      return {};
+    return engine::NodeBody(node.hash, static_cast<std::uint32_t>(part));
+  }
+
+  // The node bodies physics moves within `radius` of `position` (a share of
+  // the streamed nodes each call: all within a few tenths of a second).
+  static Red::DynArray<TandemPropEvent> NodeTouches(Red::Vector4 position, float radius) {
+    Red::DynArray<TandemPropEvent> out;
+    for (const auto &body : engine::NodeTouches(position, radius))
+      out.EmplaceBack(NodeEvent(4, body));
+    return out;
+  }
+
+  // (test: props nodes) the node bodies within `radius` of `position`, the
+  // nearest 16.
+  static Red::DynArray<TandemPropEvent> NodeBodies(Red::Vector4 position, float radius) {
+    Red::DynArray<TandemPropEvent> out;
+    for (const auto &body : engine::NodeBodiesAround(position, radius, 16))
+      out.EmplaceBack(NodeEvent(5, body));
+    return out;
+  }
+
+  static Red::CString NodePropsReport() { return Red::CString(engine::NodePropsReport().c_str()); }
+
   // A placed entity's id from its hex (as EntityHex writes it): the tests'
   // commands (props at HEX, test query prop HEX). None: not hex.
   static Red::EntityID EntityFromHex(Red::CString text) {
@@ -565,6 +610,10 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemObjects, "TandemObjects", {
   RTTI_METHOD(PropTheirs);
   RTTI_METHOD(PropsAround);
   RTTI_METHOD(SetBodyVelocity);
+  RTTI_METHOD(NodeBody);
+  RTTI_METHOD(NodeTouches);
+  RTTI_METHOD(NodeBodies);
+  RTTI_METHOD(NodePropsReport);
   RTTI_METHOD(EntityFromHex);
   RTTI_METHOD(PropsReport);
 });

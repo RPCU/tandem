@@ -70,6 +70,7 @@ add_library(tandem SHARED
   src/engine/hooks.cpp
   src/engine/guards.cpp
   src/engine/crowd.cpp
+  src/engine/nodeprops.cpp
   src/engine/look.cpp
   src/engine/trace.cpp
   src/engine/boundary.cpp

@@ -1,0 +1,484 @@
+// World node props (nodeprops.hpp; research devices.md §13.212, measured on
+// the 2.50 exe with tools/re, read-only; RHT's world inspector, MIT, hooks
+// the same two functions by the same hashes).
+//
+// worldINodeInstance (0x90): its setup's position at +0x30 and orientation
+// at +0x40 (copied verbatim by Initialize), its node's handle at +0x60, its
+// state byte at +0x8C (attached: 0x20). worldInstancedDestructibleMeshNodeInstance
+// (0x230): its physics proxy id at +0x160 (u32), read by its attach (vtable
+// slot 0x168), which walks the node's instanceTransforms (the array's size
+// at node +0xC4) and reads the proxy's actor i for instance i.
+// entPhysicalBodyInterface (0x48): the proxy id at +0x40, the actor at +0x44:
+// all its natives read.
+
+// The SDK's headers need its main header first (own group: keep it first).
+#include <RED4ext/RED4ext.hpp>
+
+#include "../log.hpp"
+#include "access.hpp"
+#include "nodeprops.hpp"
+
+#include "tandem/props.hpp"
+
+#include <RED4ext/Scripting/Natives/Generated/Quaternion.hpp>
+#include <RED4ext/Scripting/Natives/Generated/Transform.hpp>
+#include <RED4ext/Scripting/Natives/Generated/Vector4.hpp>
+
+#include <windows.h>
+
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <cstring>
+#include <format>
+#include <mutex>
+#include <string_view>
+#include <unordered_map>
+
+namespace tandem::plugin::engine {
+namespace {
+constexpr std::string_view kFeature = feature::kNodeProps;
+constexpr const char *kInstanceClass = "worldInstancedDestructibleMeshNodeInstance";
+constexpr const char *kNodeClass = "worldInstancedDestructibleMeshNode";
+constexpr const char *kBodyClass = "entPhysicalBodyInterface";
+
+constexpr std::size_t kPosition = 0x30;    // worldINodeInstance: Vector4
+constexpr std::size_t kOrientation = 0x40; // Quaternion
+constexpr std::size_t kNode = 0x60;        // handle: the node
+constexpr std::size_t kState = 0x8C;       // byte
+constexpr std::uint8_t kAttached = 0x20;
+constexpr std::size_t kProxy = 0x160;        // u32, the instanced node's
+constexpr std::size_t kInstanceCount = 0xC4; // u32, the node's instanceTransforms' size
+constexpr std::size_t kBodyProxy = 0x40;     // entPhysicalBodyInterface
+constexpr std::size_t kBodyActor = 0x44;
+constexpr std::size_t kAttachSlot = 0x168 / 8; // the instance's own attach
+// Nodes read per NodeTouches call: those near V (a few hundred, research
+// §13.171) within a few tenths of a second at 60 frames.
+constexpr std::size_t kPerCall = 32;
+// A node farther than this past the radius holds no body within it.
+constexpr float kNodeReach = 10.f;
+
+// Address-library hashes (2.50).
+constexpr std::uint32_t kAttachHash = 3515291207;       // WorldNodeInstance_Attach
+constexpr std::uint32_t kDetachHash = 3473806907;       // WorldNodeInstance_Detach
+constexpr std::uint32_t kOnAttachHash = 3963887076;     // the instanced node's attach (slot 0x168)
+constexpr std::uint32_t kInitializeHash = 624308217;    // WorldNodeInstance_Initialize
+constexpr std::uint32_t kGetTransformHash = 2774868580; // entPhysicalBodyInterface.GetTransform
+
+struct Code {
+  const char *what;
+  std::uint32_t hash;
+  std::size_t size;
+  std::uint64_t digest;
+};
+constexpr Code kAttach{"a node's attach", kAttachHash, 0x2F, 0xb5f4bdbf2f78c1ce};
+constexpr Code kDetach{"a node's detach", kDetachHash, 0x38, 0xedca4050f598a26c};
+constexpr Code kGetTransform{"a body's GetTransform", kGetTransformHash, 0x73, 0x99c8d0cfb6baf19a};
+
+// Stretches of code (no relative operands) as measured.
+struct Bytes {
+  const char *what;
+  std::uint32_t hash;
+  std::size_t offset;
+  const char *hex;
+};
+constexpr Bytes kBytes[] = {
+    // mov ecx,[rdi+0x160]: the instanced node's proxy.
+    {"the instanced node's attach (its proxy)", kOnAttachHash, 0xB9, "8b8f60010000"},
+    // mov esi,[rax+0xC4]: its node's instance count.
+    {"the instanced node's attach (its instances)", kOnAttachHash, 0xD1, "8bb0c4000000"},
+    // movups xmm0,[rdx]; mov rsi,rcx; movups [rcx+30],xmm0; mov rdi,r8;
+    // movups xmm1,[rdx+10]; movups [rcx+40],xmm1: the setup's pose, verbatim.
+    {"a node's initialize (its pose)", kInitializeHash, 0x1E,
+     "0f1002488bf10f114130498bf80f104a100f114940"},
+    // lea rcx,[rsi+0x60]: its node's handle.
+    {"a node's initialize (its node)", kInitializeHash, 0x5D, "488d4e60"},
+};
+
+using HookFn = std::uintptr_t (*)(void *, void *);
+
+// Set at load (the hooks), then at the first frame (the rest).
+void *g_attachTarget = nullptr, *g_detachTarget = nullptr;
+HookFn g_attachOriginal = nullptr, g_detachOriginal = nullptr;
+std::string g_why = "not installed";
+std::uintptr_t g_onAttach = 0;
+// The hooks note instances once the first frame's check passed.
+std::atomic_bool g_on{false};
+std::atomic<RED4ext::CClass *> g_instanceClass{nullptr};
+RED4ext::CClass *g_bodyClass = nullptr;
+
+// The instances streamed in, by node name and by address (the hooks, any
+// thread; nothing but these maps under the lock).
+struct Noted {
+  RED4ext::WeakHandle<RED4ext::ISerializable> weak;
+  void *instance{};
+  RED4ext::Vector4 at{}; // where its node stands (its setup's place)
+};
+std::mutex g_lock;
+std::unordered_map<std::uint64_t, Noted> g_byName;
+std::unordered_map<void *, std::uint64_t> g_byInstance;
+std::atomic<std::uint64_t> g_noted{0}, g_twins{0};
+// Game thread.
+std::uint64_t g_touches = 0, g_read = 0;
+
+std::uintptr_t Base() { return reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr)); }
+
+std::uintptr_t Follow(std::uintptr_t entry) {
+  // A library address may be a jump to the function (`jmp rel32`).
+  if (entry && *reinterpret_cast<const std::uint8_t *>(entry) == 0xE9) {
+    std::int32_t rel = 0;
+    std::memcpy(&rel, reinterpret_cast<const void *>(entry + 1), sizeof rel);
+    return entry + 5 + static_cast<std::uintptr_t>(static_cast<std::intptr_t>(rel));
+  }
+  return entry;
+}
+
+std::uint64_t Digest(std::uintptr_t at, std::size_t size) {
+  std::uint64_t h = 0xCBF29CE484222325ull;
+  for (std::size_t i = 0; i < size; ++i)
+    h = (h ^ reinterpret_cast<const std::uint8_t *>(at)[i]) * 0x100000001B3ull;
+  return h;
+}
+
+// The function of `code` in this game, 0 if it is not 2.50's (said once).
+std::uintptr_t Measured(const Code &code) {
+  const auto at = Follow(FindAddress(kFeature, code.what, code.hash));
+  if (!at)
+    return 0;
+  if (!InGameImage(at) || !InGameImage(at + code.size - 1)) {
+    log::Error("node props: {} is outside the game's image (0x{:X})", code.what, at);
+    return 0;
+  }
+  if (const auto seen = Digest(at, code.size); seen != code.digest) {
+    log::Error("node props: {} differs from 2.50 (exe+0x{:X}, digest {:016x})", code.what,
+               at - Base(), seen);
+    return 0;
+  }
+  return at;
+}
+
+int Nibble(char c) {
+  if (c >= '0' && c <= '9')
+    return c - '0';
+  if (c >= 'a' && c <= 'f')
+    return c - 'a' + 10;
+  return -1;
+}
+
+bool Same(const Bytes &bytes) {
+  const auto base = Follow(FindAddress(kFeature, bytes.what, bytes.hash));
+  if (!base)
+    return false;
+  const auto *at = reinterpret_cast<const std::uint8_t *>(base + bytes.offset);
+  const std::size_t n = std::strlen(bytes.hex) / 2;
+  if (!InGameImage(base + bytes.offset + n - 1))
+    return false;
+  for (std::size_t i = 0; i < n; ++i) {
+    const int high = Nibble(bytes.hex[2 * i]), low = Nibble(bytes.hex[2 * i + 1]);
+    if (high < 0 || low < 0 || at[i] != static_cast<std::uint8_t>(high << 4 | low)) {
+      log::Error("node props: {} differs from 2.50 at +0x{:X}", bytes.what, bytes.offset + i);
+      return false;
+    }
+  }
+  return true;
+}
+
+template <class T> T Read(const void *base, std::size_t offset) {
+  T value{};
+  std::memcpy(&value, static_cast<const std::uint8_t *>(base) + offset, sizeof value);
+  return value;
+}
+
+float Distance(const RED4ext::Vector4 &a, const RED4ext::Vector4 &b) {
+  return std::hypot(a.X - b.X, a.Y - b.Y, a.Z - b.Z);
+}
+
+// The name of an instance being attached: its setup's pose (any thread:
+// the instance is its attach's to change, not another's).
+std::uint64_t NameOf(const void *instance) {
+  const auto p = Read<RED4ext::Vector4>(instance, kPosition);
+  const auto q = Read<RED4ext::Quaternion>(instance, kOrientation);
+  return props::NodeId({p.X, p.Y, p.Z}, {q.i, q.j, q.k, q.r});
+}
+
+bool IsInstanced(void *instance) {
+  auto *cls = g_instanceClass.load(std::memory_order_relaxed);
+  if (!cls || !instance)
+    return false;
+  return static_cast<RED4ext::ISerializable *>(instance)->GetType() == cls;
+}
+
+// On whatever thread streams the world: the engine's attach, then the
+// instance noted. No engine call under our lock; no log.
+std::uintptr_t AttachDetour(void *instance, void *context) {
+  const auto result = g_attachOriginal(instance, context);
+  if (g_on.load(std::memory_order_relaxed) && IsInstanced(instance) &&
+      (Read<std::uint8_t>(instance, kState) & kAttached)) {
+    const auto name = NameOf(instance);
+    const auto at = Read<RED4ext::Vector4>(instance, kPosition);
+    // Its weak handle (the instance's own, made with it): taken and, when
+    // not kept, let go outside our lock.
+    RED4ext::WeakHandle<RED4ext::ISerializable> weak =
+        static_cast<RED4ext::ISerializable *>(instance)->ref;
+    std::lock_guard _(g_lock);
+    if (g_byName.contains(name)) {
+      // Two nodes posed alike (a node in two sectors' levels at once): the
+      // first one streamed in is the prop.
+      g_twins.fetch_add(1, std::memory_order_relaxed);
+    } else {
+      g_byName.emplace(name, Noted{std::move(weak), instance, at});
+      g_byInstance[instance] = name;
+      g_noted.fetch_add(1, std::memory_order_relaxed);
+    }
+  }
+  return result;
+}
+
+std::uintptr_t DetachDetour(void *instance, void *context) {
+  RED4ext::WeakHandle<RED4ext::ISerializable> dropped;
+  {
+    std::lock_guard _(g_lock);
+    if (const auto it = g_byInstance.find(instance); it != g_byInstance.end()) {
+      if (const auto named = g_byName.find(it->second);
+          named != g_byName.end() && named->second.instance == instance) {
+        dropped = std::move(named->second.weak);
+        g_byName.erase(named);
+      }
+      g_byInstance.erase(it);
+    }
+  }
+  return g_detachOriginal(instance, context);
+}
+
+// A streamed instance, held while we read it: attached, our class's own
+// attach (its proxy at +0x160), its node and its bodies' count.
+struct Held {
+  RED4ext::Handle<RED4ext::ISerializable> strong;
+  const std::uint8_t *instance{};
+  std::uint32_t proxy{}, bodies{};
+};
+
+bool Hold(const RED4ext::WeakHandle<RED4ext::ISerializable> &weak, Held &out) {
+  out.strong = weak.Lock();
+  if (!out.strong)
+    return false;
+  const auto *instance = reinterpret_cast<const std::uint8_t *>(out.strong.GetPtr());
+  if (!(instance[kState] & kAttached))
+    return false;
+  const auto vtable = Read<std::uintptr_t>(instance, 0);
+  if (!InGameImage(vtable) ||
+      Follow(reinterpret_cast<const std::uintptr_t *>(vtable)[kAttachSlot]) != g_onAttach)
+    return false;
+  const auto *node = Read<const std::uint8_t *>(instance, kNode);
+  if (!node)
+    return false;
+  out.instance = instance;
+  out.proxy = Read<std::uint32_t>(instance, kProxy);
+  out.bodies = std::min<std::uint32_t>(Read<std::uint32_t>(node, kInstanceCount),
+                                       static_cast<std::uint32_t>(props::kMaxNodeBodies));
+  return true;
+}
+
+RED4ext::Handle<RED4ext::IScriptable> MakeBody(std::uint32_t proxy, std::uint32_t actor) {
+  if (!g_bodyClass)
+    return {};
+  auto *instance = static_cast<RED4ext::IScriptable *>(g_bodyClass->CreateInstance(true));
+  if (!instance)
+    return {};
+  RED4ext::Handle<RED4ext::IScriptable> body(instance);
+  auto *bytes = reinterpret_cast<std::uint8_t *>(instance);
+  std::memcpy(bytes + kBodyProxy, &proxy, sizeof proxy);
+  std::memcpy(bytes + kBodyActor, &actor, sizeof actor);
+  return body;
+}
+
+// One reused interface for the scans (the game thread only).
+RED4ext::Handle<RED4ext::IScriptable> &Scratch() {
+  static RED4ext::Handle<RED4ext::IScriptable> s_body = MakeBody(0, 0);
+  return s_body;
+}
+
+bool ReadBody(RED4ext::IScriptable *body, std::uint32_t proxy, std::uint32_t actor,
+              NodeBodyRead &out, bool always) {
+  auto *bytes = reinterpret_cast<std::uint8_t *>(body);
+  std::memcpy(bytes + kBodyProxy, &proxy, sizeof proxy);
+  std::memcpy(bytes + kBodyActor, &actor, sizeof actor);
+  RED4ext::Vector4 velocity{};
+  if (!Red::CallVirtual(body, "GetLinearVelocity", velocity))
+    return false;
+  ++g_read;
+  out.speed = std::hypot(velocity.X, velocity.Y, velocity.Z);
+  // At rest (asleep): no further read, unless all of it is asked for.
+  if (!always && !(out.speed >= props::kNodeTouchSpeed))
+    return true;
+  RED4ext::Transform pose{};
+  Red::CallVirtual(body, "IsSimulated", out.simulated);
+  Red::CallVirtual(body, "IsKinematic", out.kinematic);
+  Red::CallVirtual(body, "GetTransform", pose);
+  out.position = pose.position;
+  return true;
+}
+
+// The streamed nodes standing within `reach` of `at`.
+std::vector<std::pair<std::uint64_t, RED4ext::WeakHandle<RED4ext::ISerializable>>>
+Snapshot(const RED4ext::Vector4 &at, float reach) {
+  std::vector<std::pair<std::uint64_t, RED4ext::WeakHandle<RED4ext::ISerializable>>> out;
+  std::lock_guard _(g_lock);
+  for (const auto &[name, noted] : g_byName)
+    if (Distance(noted.at, at) <= reach)
+      out.emplace_back(name, noted.weak);
+  return out;
+}
+} // namespace
+
+std::string InstallNodePropHooks(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle) {
+  const auto attach = Measured(kAttach), detach = Measured(kDetach);
+  if (!attach || !detach) {
+    g_why = "a node's attach or detach differs from 2.50";
+    return "off (code differs from 2.50)";
+  }
+  g_attachTarget = reinterpret_cast<void *>(attach);
+  g_detachTarget = reinterpret_cast<void *>(detach);
+  if (!sdk->hooking->Attach(handle, g_attachTarget, reinterpret_cast<void *>(&AttachDetour),
+                            reinterpret_cast<void **>(&g_attachOriginal))) {
+    g_attachTarget = g_detachTarget = nullptr;
+    g_why = "could not hook a node's attach";
+    return "off (hook refused)";
+  }
+  if (!sdk->hooking->Attach(handle, g_detachTarget, reinterpret_cast<void *>(&DetachDetour),
+                            reinterpret_cast<void **>(&g_detachOriginal))) {
+    sdk->hooking->Detach(handle, g_attachTarget);
+    g_attachTarget = g_detachTarget = nullptr;
+    g_why = "could not hook a node's detach";
+    return "off (hook refused)";
+  }
+  g_why.clear();
+  return "hooked (instanced destructible nodes noted as they stream)";
+}
+
+void RemoveNodePropHooks(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle) {
+  g_on = false;
+  if (g_attachTarget)
+    sdk->hooking->Detach(handle, g_attachTarget);
+  if (g_detachTarget)
+    sdk->hooking->Detach(handle, g_detachTarget);
+  g_attachTarget = g_detachTarget = nullptr;
+  std::unordered_map<std::uint64_t, Noted> dropped;
+  std::lock_guard _(g_lock);
+  dropped.swap(g_byName);
+  g_byInstance.clear();
+}
+
+void CheckNodeProps() {
+  const auto f = kFeature;
+  if (!g_attachTarget || !g_detachTarget) {
+    FeatureOff(f, g_why);
+    return;
+  }
+  bool ok = ClassSizeIs(f, kInstanceClass, 0x230);
+  ok = ClassSizeIs(f, "worldINodeInstance", 0x90) && ok;
+  ok = ClassSizeIs(f, kBodyClass, 0x48) && ok;
+  ok = PropertyAt(f, kNodeClass, "instanceTransforms", 0xB8) && ok;
+  for (const auto &bytes : kBytes)
+    ok = Same(bytes) && ok; // every mismatch named at once
+  ok = Measured(kGetTransform) != 0 && ok;
+  g_onAttach = Follow(FindAddress(f, "the instanced node's attach", kOnAttachHash));
+  auto *rtti = RED4ext::CRTTISystem::Get();
+  auto *instanceClass = rtti->GetClass(kInstanceClass);
+  g_bodyClass = rtti->GetClass(kBodyClass);
+  if (!ok || !g_onAttach || !instanceClass || !g_bodyClass) {
+    FeatureOff(f, "the instanced nodes' layout or code differs from 2.50");
+    return;
+  }
+  g_instanceClass = instanceClass;
+  g_on = true;
+  FeatureOn(f);
+  log::Info("node props: on (2.50 layout: a node's proxy at +0x160, a body's actor its "
+            "instance)");
+}
+
+Red::Handle<Red::IScriptable> NodeBody(std::uint64_t node, std::uint32_t instance) {
+  if (!g_on.load(std::memory_order_relaxed) || instance >= props::kMaxNodeBodies)
+    return {};
+  RED4ext::WeakHandle<RED4ext::ISerializable> weak;
+  {
+    std::lock_guard _(g_lock);
+    const auto it = g_byName.find(node);
+    if (it == g_byName.end())
+      return {};
+    weak = it->second.weak;
+  }
+  Held held;
+  if (!Hold(weak, held) || instance >= held.bodies)
+    return {};
+  return MakeBody(held.proxy, instance);
+}
+
+std::vector<NodeBodyRead> NodeTouches(const Red::Vector4 &at, float radius) {
+  std::vector<NodeBodyRead> out;
+  if (!g_on.load(std::memory_order_relaxed) || !Scratch())
+    return out;
+  static std::vector<std::pair<std::uint64_t, RED4ext::WeakHandle<RED4ext::ISerializable>>> s_list;
+  static std::size_t s_next = 0;
+  if (s_next >= s_list.size()) {
+    s_list = Snapshot(at, radius + kNodeReach);
+    s_next = 0;
+  }
+  for (std::size_t n = 0; n < kPerCall && s_next < s_list.size(); ++n, ++s_next) {
+    const auto &[name, weak] = s_list[s_next];
+    Held held;
+    if (!Hold(weak, held))
+      continue;
+    if (Distance(Read<RED4ext::Vector4>(held.instance, kPosition), at) > radius + kNodeReach)
+      continue;
+    for (std::uint32_t i = 0; i < held.bodies; ++i) {
+      NodeBodyRead body{.node = name, .instance = static_cast<std::uint8_t>(i)};
+      if (!ReadBody(Scratch().GetPtr(), held.proxy, i, body, false))
+        break;
+      if (props::NodeTouched(body.simulated, body.kinematic, body.speed,
+                             Distance(body.position, at))) {
+        ++g_touches;
+        out.push_back(body);
+      }
+    }
+  }
+  return out;
+}
+
+std::vector<NodeBodyRead> NodeBodiesAround(const Red::Vector4 &at, float radius, std::size_t most) {
+  std::vector<NodeBodyRead> out;
+  if (!g_on.load(std::memory_order_relaxed) || !Scratch())
+    return out;
+  for (const auto &[name, weak] : Snapshot(at, radius + kNodeReach)) {
+    Held held;
+    if (!Hold(weak, held) ||
+        Distance(Read<RED4ext::Vector4>(held.instance, kPosition), at) > radius + kNodeReach)
+      continue;
+    for (std::uint32_t i = 0; i < held.bodies; ++i) {
+      NodeBodyRead body{.node = name, .instance = static_cast<std::uint8_t>(i)};
+      if (ReadBody(Scratch().GetPtr(), held.proxy, i, body, true) &&
+          Distance(body.position, at) <= radius)
+        out.push_back(body);
+    }
+  }
+  std::sort(out.begin(), out.end(), [&](const NodeBodyRead &a, const NodeBodyRead &b) {
+    return Distance(a.position, at) < Distance(b.position, at);
+  });
+  if (out.size() > most)
+    out.resize(most);
+  return out;
+}
+
+std::string NodePropsReport() {
+  std::size_t streamed = 0;
+  {
+    std::lock_guard _(g_lock);
+    streamed = g_byName.size();
+  }
+  if (!g_on.load())
+    return std::format("node props: off ({})", g_why.empty() ? "the layout check" : g_why);
+  return std::format("node props: on, {} node(s) streamed in ({} noted, {} posed alike), {} "
+                     "touch(es) found, {} body read(s)",
+                     streamed, g_noted.load(), g_twins.load(), g_touches, g_read);
+}
+} // namespace tandem::plugin::engine
