@@ -186,6 +186,7 @@ found through this table, each number once.
 | 13.196 | What puts a follower in combat: the player's combat or a combat command (`CommandCombatTarget`), never a threat alone; when it is asked again | `npcs.md` |
 | 13.197 | An NPC's shot at a point (no target: Placide, the Defender droid) and whom it is at; melee NPCs that stand and taunt at a puppet, what the logs show and the navigation probe | `combat.md` |
 | 13.198 | A movement controller's `component` field (+0x10) is the engine's after Detach: nulled by us, the partner crashed as its puppets went at a session's end | `puppets.md` |
+| 13.202 | Whom an NPC fights among two Vs: vanilla's threat sum keeps its first target (hysteresis) until damage, distance or sight change; a turret's `RecognizeTarget` gates; Woodman is rarity Normal, no boss | `combat.md` |
 
 ## Top traps (one line each)
 

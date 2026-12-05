@@ -986,3 +986,37 @@ instance a, partner c).
   a point that is at nobody now say why once (`shots: a shot of ours at a
 point is at nobody`: no combat target, no point, or how far).
   [2.5-untested]
+
+### 13.202 Whom an NPC fights among two Vs; a turret's take; Woodman (2026-12-05, 2.50 scripts and the b32 two-game logs read, not run)
+
+Source: `final.reds (2.50)`; the b32 logs of pair-aggro, pair-turret,
+boss-woodman (host instance a, partner c).
+
+- **The threat sum.** `AIActionTarget.RegularThreatCalculation` adds, for
+  every threat, the same terms after its base (1.0 a player, 0.01 an NPC;
+  a puppet gets the player's, `Threats.reds`): height floors
+  (`GetThreatZDiffModifier`, 1.5 down to 0 over five 3.7 m floors), the
+  distance curve, the hysteresis curve (only for the current target:
+  `GetThreatHisteresisModifier`), the damage it dealt lately (doubled for
+  melee, gone past 20 m, `GetThreatDamageModifier`), a bonus for the squad
+  member nearest a threat several attack (`GetThreatAttackersModifier`; its
+  curve is read with a count left 0), the last time it was seen, cover.
+  Nothing spreads a squad between two Vs: two Vs that stand still keep the
+  first target taken. In pair-aggro three hostiles held the partner's
+  puppet (6.99 against our V's 6.85, the hysteresis) for 48 reports of 48;
+  `npc hostile` injects the puppets (`InjectThreat`), not our V, so the
+  puppet is always first. Only a V's fire (the damage term), moving closer
+  or out of sight turns them. [2.5-verified] the terms and the b32 values
+- **A turret's take.** `SensorDevice.RecognizeTarget` (`:135342`) returns
+  before following anyone when the device cannot detect intruders, is in
+  the player's hands, the target has no attitude agent, its health is
+  ≤ 1, it is defeated, or the device is in follow mode with no forced
+  target followed; a quest-forced target is added interesting and followed
+  as `GetFirstInterestingTargetObject`. The partner's copy of sentry
+  17d93f9464117cb6 refused its V (`follows a target false`, security SAFE,
+  sensor IDLE, detects intruders) in b29 and b32 and took it in b28 and
+  b30; `turret provoke` now names each gate (`gates: …`). [2.5-untested]
+- **Woodman is no boss.** `Character.sq026_woodman` is rarity Normal
+  (`scaling: npc … rarity 3`; `gamedataNPCRarity` Normal = 3, Boss = 0) and
+  `ScriptedPuppet.IsBoss` is rarity Boss: vanilla gives him no boss bar, and
+  co-op shares him as any NPC. [2.5-verified]
