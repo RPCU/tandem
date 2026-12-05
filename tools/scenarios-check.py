@@ -166,10 +166,239 @@ def check_grep_q(paths) -> int:
     return problems
 
 
+def flags_in(text):
+    """The --flags of a piece of text (a usage text, a scenario's line)."""
+    return set(re.findall(r"(?<![\w-])(--[a-z0-9][a-z0-9-]*)", re.sub(r"\$\{\w+:-", " ", text)))
+
+
+def function_body(text, start_pattern):
+    """The text of the function whose header matches start_pattern (C++: to
+    the first closing brace at column 0; shell: the same)."""
+    m = re.search(start_pattern, text, re.M)
+    if not m:
+        return ""
+    end = text.find("\n}\n", m.start())
+    return text[m.start():end if end >= 0 else len(text)]
+
+
+def mode_flags():
+    """Each tandem-peer mode's options, from its own usage text: host and
+    join tandem-peer's (Usage()), sim and sim-fuzz the simulator's
+    (SimUsage()), shape its own (Shape()'s usage line)."""
+    main_cpp = (ROOT / "peer/src/main.cpp").read_text(errors="replace")
+    main = flags_in("".join(re.findall(r'"([^"]*)"', function_body(main_cpp, r"void Usage\("))))
+    sim_cpp = (ROOT / "peer/sim/src/game.cpp").read_text(errors="replace")
+    sim = set(re.findall(r'"  (--[a-z0-9][a-z0-9-]*)', function_body(sim_cpp, r"^int SimUsage\(")))
+    sim |= flags_in("".join(re.findall(r'"(\s*tandem-peer sim[^"]*)"', function_body(sim_cpp, r"^int SimUsage\("))))
+    shape = set()
+    for usage in re.findall(r'Usage\("(shape [^)]*)\)', main_cpp, re.S):
+        shape |= flags_in(usage)
+    return {"host": main, "join": main, "sim": sim, "sim-fuzz": sim, "shape": shape}
+
+
+def harness_flags():
+    """The flags the harness adds to a mock player's own (tools/game.sh's
+    peer, tools/scenario.sh's peer2): its golden trace, its port."""
+    added = set()
+    game = (ROOT / "tools/game.sh").read_text()
+    harness = (ROOT / "tools/scenario.sh").read_text()
+    for body in (function_body(game, r"^peer\(\) \{"), function_body(game, r"^on_port\(\) \{"),
+                 function_body(harness, r"^peer2\(\) \{")):
+        added |= set(re.findall(r"args\+=\(\s*(--[a-z0-9][a-z0-9-]*)", body))
+        added |= set(re.findall(r"printf '%s\\n' (--[a-z0-9][a-z0-9-]*)", body))
+    return added
+
+
+# A mock player started by a scenario: its mode (the first word after),
+# through the harness (which adds its own flags) or as a program.
+HARNESS_MODES = {"peer": None, "peer2": None, "host_world": "host", "play": "join"}
+
+
+def mode_problems(where_lines, modes, added, assigned):
+    """Every flag a mock player is given is one its mode takes: `sim` took
+    the harness's `--trace FILE` before it had one (soak-host, soak-guest,
+    b29). assigned: a scenario variable's assigned texts (its flags count
+    where it is expanded)."""
+    problems = []
+    for where, line in where_lines:
+        plain = re.sub(r"'[^']*'|\"[^\"]*\"", lambda m: " " if "--" not in m.group(0) else m.group(0)[1:-1], line)
+        words = plain.split()
+        if not words:
+            continue
+        mode, rest, harnessed = None, "", False
+        if words[0] in HARNESS_MODES:
+            mode = HARNESS_MODES[words[0]] or (words[1] if len(words) > 1 else None)
+            rest, harnessed = " ".join(words[1 if HARNESS_MODES[words[0]] else 2:]), True
+        elif m := re.search(r"(?:^|[\s/])tandem-peer\s+([a-z][a-z-]*)(.*)", plain):
+            mode, rest = m.group(1), m.group(2)
+        if mode not in modes:
+            continue
+        given = flags_in(rest)
+        for name in re.findall(r"\$\{?(\w+)", rest):
+            for text in assigned.get(name, ()):
+                given |= flags_in(text)
+        for flag in sorted(given - modes[mode]):
+            problems.append(f"{where}: tandem-peer {mode} takes no {flag} (its usage text)")
+        if harnessed:
+            for flag in sorted(added - modes[mode]):
+                problems.append(f"{where}: the harness adds {flag} to every mock player, which tandem-peer {mode} does not take (its usage text)")
+    return problems
+
+
+def harness_functions(text):
+    """{name: body} of the harness's shell functions."""
+    out, name, body = {}, None, []
+    for line in text.splitlines():
+        if name:
+            if line == "}":
+                out[name], name = "\n".join(body), None
+            else:
+                body.append(line)
+            continue
+        if m := re.match(r"(\w+)\(\) \{(.*)$", line):
+            if m.group(2).rstrip().endswith("}"):  # on one line
+                out[m.group(1)] = m.group(2)
+            else:
+                name, body = m.group(1), [m.group(2)]
+    return out
+
+
+def rewriters(functions):
+    """The harness's functions that rewrite the Steam game's port (27450)
+    into this game's in what they are given, and per function the
+    variables it hands to one of them."""
+    rewriting = {name for name, body in functions.items() if re.search(r"27450/", body)} | {"peer"}
+    handed = {}
+    for name, body in functions.items():
+        for line in body.splitlines():
+            words = line.split()
+            if words and words[0] in rewriting:
+                handed.setdefault(name, set()).update(re.findall(r"\$\{?([A-Z][A-Z0-9_]*)", line))
+    return rewriting, handed
+
+
+def port_problems(where_lines, rewriting, handed):
+    """A port of a program the scenario runs itself (tandem-peer shape's
+    LISTEN), written 27450, given to a helper that rewrites 27450 into the
+    game's port: proof-loss-cover's shaper listened on 27450 and the
+    partner, told it through pcmd, joined 27550 (b29)."""
+    problems, values, ports = [], {}, set()
+    for where, line in where_lines:
+        for name, value in re.findall(r"(?:^|[\s;])(\w+)=(\S+)", line):
+            values.setdefault(name, []).append(value)
+        if m := re.search(r"tandem-peer\s+shape\s+\"?\$\{?(\w+)", line):
+            ports.add(m.group(1))
+    ports = {p for p in ports if any("27450" in v for v in values.get(p, ()))}
+    # (and what is made of one: an address)
+    grew = True
+    while grew:
+        grew = False
+        for name, vals in values.items():
+            if name not in ports and any(re.search(r"\$\{?(" + "|".join(ports) + r")\b", v) for v in vals if ports):
+                ports.add(name)
+                grew = True
+    if not ports:
+        return problems
+    for where, line in where_lines:
+        words = line.split()
+        if not words:
+            continue
+        used = set(re.findall(r"\$\{?(\w+)", line)) & ports
+        if words[0] in rewriting and used:
+            problems.append(f"{where}: ${sorted(used)[0]} holds 27450 for a program of the scenario's own, which {words[0]} rewrites into the game's port: give it another way (pgame cmd, as partner_join)")
+        if words[0] in handed:
+            for name in sorted(handed[words[0]] & ports):
+                problems.append(f"{where}: {words[0]} hands ${name} (27450 for a program of the scenario's own) to a helper that rewrites 27450 into the game's port")
+    return problems
+
+
+# A value read from a log since the mark: `$(since | grep … 'RE')`.
+SINCE_READ = re.compile(r"\$\((p?)since\s*\|\s*grep\s+(?:-\w+\s+)*'([^']+)'")
+MARKS = {"mark": "", "pmark": "p"}
+# What awaits a line one of its commands writes, on our game's log (""), or
+# the partner's ("p"): await_report SECS 'RE' COMMAND... (tools/scenario.sh).
+REPORTS = {"await_report": "", "await_preport": "p"}
+COMMANDS = {"cmd": "", "pcmd": "p"}
+
+
+def literal_lead(regex):
+    """The literal text a regex starts with."""
+    out = []
+    i = 0
+    while i < len(regex):
+        c = regex[i]
+        if c == "\\" and i + 1 < len(regex) and not regex[i + 1].isalnum():
+            out.append(regex[i + 1])
+            i += 2
+            continue
+        if c in ".[]()*+?{}|^$\\":
+            if c in "*+?{" and out:
+                out.pop()
+            break
+        out.append(c)
+        i += 1
+    return "".join(out)
+
+
+def mark_problems(where_lines):
+    """A value read from the log since a mark whose line a command's report
+    wrote before that mark, the command not sent again after it: the line
+    is behind the mark, and the read finds nothing (pair-phone-choices read
+    the partner's name after its mark: "Ask  to join you", b29)."""
+    problems = []
+    awaited = {"": [], "p": []}  # [where, lead, command, renewed since the mark]
+    for where, line in where_lines:
+        try:
+            words = shlex.split(line, comments=True)
+        except ValueError:
+            continue
+        if not words:
+            continue
+        if words[0] in MARKS and len(words) == 1:
+            for entry in awaited[MARKS[words[0]]]:
+                entry[3] = False
+            continue
+        for m in SINCE_READ.finditer(line):
+            side, lead = m.group(1), literal_lead(m.group(2))
+            if len(lead) < 12:
+                continue
+            alike = [e for e in awaited[side] if len(e[1]) >= 12 and (e[1].startswith(lead) or lead.startswith(e[1]))]
+            if alike and not any(e[3] for e in alike):
+                problems.append(f"{where}: reads '{m.group(2)}' since the mark, a line `{alike[-1][2]}` wrote before it ({alike[-1][0]}) and not sent since: read it before the mark")
+        sent = None
+        if words[0] in COMMANDS and len(words) > 1:
+            side, sent = COMMANDS[words[0]], " ".join(words[1:])
+        elif words[0] in REPORTS and len(words) > 3:
+            side, sent = REPORTS[words[0]], " ".join(words[3:])
+            awaited[side].append([where, literal_lead(words[2]), sent, True])
+        if sent:
+            for entry in awaited[side]:
+                if sent.startswith(entry[2]):
+                    entry[3] = True
+    return problems
+
+
 def self_check():
     """The mistakes these checks were written for are still found."""
     assert GREP_Q.search("since | grep -qE 'x'") and GREP_Q.search("$log | grep -qF y")
     assert not GREP_Q.search("since | has -E 'x'")
+    # soak-host: sim had no --trace FILE when the harness gave it one.
+    modes = {"sim": {"--role", "--persona", "--trace-dir"}, "join": {"--mode", "--trace"}}
+    soak = [("soak-host.sh:5", 'peer sim --role join "$ip:27450" --persona chaos')]
+    assert mode_problems(soak, modes, {"--trace"}, {}) and not mode_problems(soak, modes, set(), {})
+    assert mode_problems([("x:1", "peer sim --role join --trace f")], modes, set(), {})
+    # proof-loss-cover: the shaper's 27450 told to the partner through pcmd.
+    old = "partner_join() {\n  pcmd coop join \"${PARTNER_JOIN_ADDRESS:-127.0.0.1:$game_port}\"\n}\npcmd() {\n  text=${text//27450/$game_port}\n}\n"
+    new = "partner_join() {\n  pgame cmd \"coop join $PARTNER_JOIN_ADDRESS\"\n}\npcmd() {\n  text=${text//27450/$game_port}\n}\n"
+    cover = [("c:1", "shape_port=${SHAPE_PORT:-27450}"),
+             ("c:2", 'nohup build/linux/peer/tandem-peer shape "$shape_port" "$ip:$game_port" &'),
+             ("c:3", 'PARTNER_JOIN_ADDRESS="$here_ip:$shape_port"'), ("c:4", "partner_join")]
+    assert port_problems(cover, *rewriters(harness_functions(old)))
+    assert not port_problems(cover, *rewriters(harness_functions(new)))
+    # pair-phone-choices: the name read after the mark.
+    phone = [("p:1", "await_report 7 'holocall: choices with .+: Trade \\| Join' comms callhub"), ("p:2", "mark"),
+             ("p:3", "name=$(since | grep -oE 'holocall: choices with .+: Trade' | tail -1)")]
+    assert mark_problems(phone) and not mark_problems([phone[0], phone[2], phone[1]])
 
 
 def main() -> int:
@@ -239,6 +468,21 @@ def main() -> int:
                     problems += 1
     problems += check_peer_flags()
     problems += check_grep_q([ROOT / p for p in PIPEFAIL_SCRIPTS] + sorted((ROOT / "tools/scenarios").glob("*.sh")))
+    modes, added = mode_flags(), harness_flags()
+    rewriting, handed = rewriters(harness_functions(harness))
+    found = []
+    for path in sorted((ROOT / "tools/scenarios").glob("*.sh")):
+        lines = [(f"{path.relative_to(ROOT)}:{number}", line) for number, line in code_lines(path)]
+        assigned = {}
+        for _, line in lines:
+            for name, value in re.findall(r"(?:^|[\s;])(\w+)=(\S.*)$", line):
+                assigned.setdefault(name, []).append(value)
+        found += mode_problems(lines, modes, added, assigned)
+        found += port_problems(lines, rewriting, handed)
+        found += mark_problems(lines)
+    for problem in found:
+        print(problem, file=sys.stderr)
+    problems += len(found)
     if problems:
         print(f"scenarios-check: {problems} problem(s)", file=sys.stderr)
         return 1
