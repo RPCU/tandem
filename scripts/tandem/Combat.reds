@@ -439,6 +439,32 @@ public abstract class TandemCombat {
     }
   }
 
+  // A hit the proxy's own immortality or invulnerability (DamageSystem's
+  // InvulnerabilityCheck: DealNoDamage) left without damage, and nothing
+  // else: not dodged, blocked, deflected, an instant kill, on a dead body.
+  public static func NulledByGodMode(hitEvent: ref<gameHitEvent>) -> Bool {
+    let data = hitEvent.attackData;
+    let body = hitEvent.target as ScriptedPuppet;
+    if !IsDefined(body) || body.IsDead() || !data.HasFlag(hitFlag.DealNoDamage) || data.HasFlag(hitFlag.Kill) {
+      return false;
+    }
+    let avoided = data.HasFlag(hitFlag.WasDodged) || data.HasFlag(hitFlag.WasEvaded) || data.HasFlag(hitFlag.WasBlocked) || data.HasFlag(hitFlag.WasDeflected);
+    return !avoided && TandemNpcs.Protected(body);
+  }
+
+  // The proxy's own god mode (a boss spawned immortal or invulnerable, as
+  // its owner's) left nothing to measure: its owner's game judges the hit,
+  // as it does every other, so what the hit would take goes to it
+  // (boss-cerberus, boss-late-join, research §13.218).
+  public static func ForOwnerToJudge(npc: Uint32, hitEvent: ref<gameHitEvent>, damage: Float) -> Float {
+    if damage > 0.0 || !TandemCombat.NulledByGodMode(hitEvent) {
+      return damage;
+    }
+    let would = hitEvent.attackComputed.GetTotalAttackValue(gamedataStatPoolType.Health);
+    TandemNative.LogDebug(s"combat: hit on proxy \(npc) nulled by its own god mode: \(would) to its owner, whose game judges it");
+    return would;
+  }
+
   // A hit on a proxy: what it would take, measured, not applied; sent to
   // the NPC's owner when it is our V's; the game's feedback for it.
   public static func DealOnProxy(game: GameInstance, npc: Uint32, hitEvent: ref<gameHitEvent>) -> Void {
@@ -450,6 +476,7 @@ public abstract class TandemCombat {
         damage += dealt.value;
       }
     }
+    damage = TandemCombat.ForOwnerToJudge(npc, hitEvent, damage);
     let instigator = hitEvent.attackData.GetInstigator();
     let outcomes = TandemOutcomes.Of(game);
     // A device's blast our V set off: the host's copy of it does the damage

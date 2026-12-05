@@ -1570,9 +1570,33 @@ to 23:35.
   position, the slot itself while the tracker sees it (`failIfVisible`).
   A puppet resolves `Chest` (`Item_Attachment_Slot`, bone `Spine3`; the
   engine takes the first slot component naming the slot, `0x140200BAC`).
-  A ganger's arm reached 2 at a puppet (pair-blade-deflect, 22:38); why
-  the bosses' never do: open (the probe now says the tracker's belief and
-  the NPC's facing). [2.5-verified] the readings and records
+  A ganger's arm reached 2 at a puppet once (pair-blade-deflect, 22:38,
+  our V down); the holds of pair-arms and the soaks read 1. [2.5-verified]
+  the readings and records
+- **Not the facing, not the tracker (b36, main ae40ed10, 00:44 and
+  00:45).** With the probe's new readings: Placide faced the puppet's
+  `Chest` slot 25.3° off, the droid 3.1° off; both trackers saw the puppet
+  (`visible`), belief and shared belief 1.35 m from the slot (its root,
+  accuracy 1); the arm's aim still 1. The look-at's target is valid and
+  in front; why the animation never reports `Active` for a puppet: open.
+  `tweaks/tandem/threats.tweak` now makes the on-screen part wait for the
+  arm only when the combat target is not a player's puppet
+  (`Condition.TandemTargetNotPlayersPuppet`, an inverted `AIActionOR` of
+  the puppet mark: with no target it reads as vanilla's). [2.5-verified]
+  the readings; [2.5-untested] the tweak
+- **A guest's strike on a protected boss.** boss-cerberus and
+  boss-late-join (b35, b36) failed on `outcomes: N struck by player 2`:
+  the partner's three blows on the proxy logged `sent nothing … no damage
+true` (DamageSystem's `InvulnerabilityCheck`, `:175783`; Cerberus's also
+  `ImmortalTarget`, its record tagged `Immortal`) while the host's boss
+  said `cannot die now (immortal or invulnerable)`. `DealOnProxy` measured
+  0 and sent nothing, so the owner never judged the hit. A hit the proxy's
+  own god mode nulled (not dodged, blocked, deflected, an instant kill) now
+  goes to the owner with what it would take (`TandemCombat.ForOwnerToJudge`);
+  the owner's pipeline applies its own immortality (floor) or
+  invulnerability (`deals no damage here`). Whether these bosses are
+  invulnerable on their own game without their quest: what the next run
+  says. [2.5-verified] the readings; [2.5-untested] the forward
 - **The view traces.** `GetDistToTraceEndFromPosToMainTrackedObject`
   (`0x1410E5F04` → `0x1405C8B54`) reads the senses' sensor object
   (`senseComponent+0x120`): its main tracked object (`+0xD0`, the combat
