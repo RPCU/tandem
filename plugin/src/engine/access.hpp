@@ -49,6 +49,7 @@ inline constexpr std::string_view kRagdoll = "ragdoll state";
 inline constexpr std::string_view kActivityMarks = "activity marks";
 inline constexpr std::string_view kPoseData = "pose data";
 inline constexpr std::string_view kSceneTest = "scene test";
+inline constexpr std::string_view kScenePrivacy = "scene privacy";
 inline constexpr std::string_view kVehicleTeleportGuard = "vehicle teleport guard";
 } // namespace feature
 

@@ -18,6 +18,7 @@
 #include "prefabs.hpp"
 #include "quests.hpp"
 #include "ragdoll.hpp"
+#include "scenes.hpp"
 #include "scenetest.hpp"
 #include "slots.hpp"
 #include "vehiclemove.hpp"
@@ -48,31 +49,19 @@ std::atomic_bool g_checked{false};
 
 // The summary's order (a feature not listed here comes after these).
 constexpr std::string_view kOrder[] = {
-    feature::kMovement,
-    feature::kClipLengths,
-    feature::kLooks,
-    feature::kLookKeys,
-    feature::kThirdPerson,
-    feature::kPoseStream,
-    feature::kQuestNodes,
-    feature::kQuestFreeze,
-    feature::kPrefabs,
-    feature::kWorldNodes,
-    feature::kWorkspots,
-    feature::kPhysics,
-    feature::kTransformGuard,
-    feature::kDismembermentGuard,
-    feature::kSlideGuard,
-    feature::kDisposeGate,
-    feature::kTrace,
-    feature::kVehicleMove,
-    feature::kBodySlots,
-    feature::kCrowdSpawners,
-    feature::kRagdoll,
-    feature::kActivityMarks,
-    feature::kPoseData,
-    feature::kSceneTest,
-    feature::kVehicleTeleportGuard,
+    feature::kMovement,       feature::kClipLengths,
+    feature::kLooks,          feature::kLookKeys,
+    feature::kThirdPerson,    feature::kPoseStream,
+    feature::kQuestNodes,     feature::kQuestFreeze,
+    feature::kPrefabs,        feature::kWorldNodes,
+    feature::kWorkspots,      feature::kPhysics,
+    feature::kTransformGuard, feature::kDismembermentGuard,
+    feature::kSlideGuard,     feature::kDisposeGate,
+    feature::kTrace,          feature::kVehicleMove,
+    feature::kBodySlots,      feature::kCrowdSpawners,
+    feature::kRagdoll,        feature::kActivityMarks,
+    feature::kPoseData,       feature::kSceneTest,
+    feature::kScenePrivacy,   feature::kVehicleTeleportGuard,
 };
 
 // Under g_lock: the entries in the summary's order.
@@ -257,6 +246,7 @@ void CheckAccess() {
   CheckActivityMarks();
   CheckPoseData();
   CheckSceneTest();
+  CheckScenePrivacy();
   g_checked = true;
   const auto summary = AccessSummary();
   if (FeaturesOff().empty())

@@ -63,24 +63,18 @@ Heard Hears(float metres) {
 
 // ---- the owner ----
 
-std::vector<proto::ListenScene> Stage::Update(const Sample &sample, std::uint64_t hostNowUs) {
-  std::vector<proto::ListenScene> out;
-  if (On() && sample.scene != m_state.scene) {
-    out.push_back({.play = m_play});
-    m_state = {};
-    m_lines.clear();
-  }
-  if (sample.scene == 0)
-    return out;
-
-  proto::ListenScene next{.play = On() ? m_play : m_play + 1,
+proto::ListenScene Stage::Staged(const Sample &sample, std::uint32_t play) const {
+  proto::ListenScene next{.play = play,
                           .scene = sample.scene,
                           .flags = sample.held ? proto::kListenHeld : std::uint8_t{0}};
+  const auto of = [&](const scene::ActorSample &actor) {
+    const float metres = Distance(actor.position, sample.own);
+    return metres <= kActorMetres || (m_speakers.contains(actor.npc) && metres <= kSpeakerMetres);
+  };
   proto::Vec3 sum = sample.own;
   float count = 1.f;
   for (const auto &actor : sample.actors) {
-    if (actor.npc == 0 || next.actors.size() >= proto::kMaxListenActors ||
-        Distance(actor.position, sample.own) > kActorMetres ||
+    if (actor.npc == 0 || next.actors.size() >= proto::kMaxListenActors || !of(actor) ||
         std::ranges::any_of(next.actors, [&](const auto &a) { return a.npc == actor.npc; }))
       continue;
     next.actors.push_back({.npc = actor.npc, .flags = actor.flags});
@@ -96,7 +90,23 @@ std::vector<proto::ListenScene> Stage::Update(const Sample &sample, std::uint64_
       radius = std::max(radius, Distance(actor.position, next.anchor));
   next.radius = std::min(radius, proto::kMaxListenRadius);
   next.flags |= proto::kListenStaged;
+  return next;
+}
 
+std::vector<proto::ListenScene> Stage::Update(const Sample &sample, std::uint64_t hostNowUs) {
+  std::vector<proto::ListenScene> out;
+  if (On() && sample.scene != m_state.scene) {
+    out.push_back({.play = m_play});
+    m_state = {};
+    m_lines.clear();
+    m_speakers.clear();
+    m_recast.reset();
+  }
+  m_sample = sample;
+  if (sample.scene == 0)
+    return out;
+
+  auto next = Staged(sample, On() ? m_play : m_play + 1);
   if (!On()) {
     m_play = next.play;
     m_state = next;
@@ -128,8 +138,25 @@ std::optional<proto::ListenLine> Stage::Line(std::uint64_t line, proto::NpcId sp
   // A conversation's lines are its speakers': an actor of it, or our V.
   if (!On() || line == 0 || type > 12 || !std::isfinite(duration))
     return std::nullopt;
-  if (speaker != 0 ? !Casts(speaker) : speakerPlayer == proto::kNoPlayer)
+  if (speaker == 0 && speakerPlayer == proto::kNoPlayer)
     return std::nullopt;
+  if (speaker != 0 && !Casts(speaker)) {
+    // An NPC in a scene near our V speaks: it is of the conversation, though
+    // further than kActorMetres (a shopkeeper at her door). It joins the
+    // cast, said again before its line.
+    const auto sampled = std::ranges::find_if(
+        m_sample.actors, [&](const scene::ActorSample &actor) { return actor.npc == speaker; });
+    if (sampled == m_sample.actors.end() ||
+        Distance(sampled->position, m_sample.own) > kSpeakerMetres)
+      return std::nullopt;
+    m_speakers.insert(speaker);
+    auto next = Staged(m_sample, m_play);
+    if (!std::ranges::any_of(next.actors, [&](const auto &a) { return a.npc == speaker; }))
+      return std::nullopt; // no room in the cast
+    m_state = next;
+    m_saidUs = hostNowUs;
+    m_recast = next;
+  }
   // Our V speaks: the pick waiting for its line was a spoken one.
   if (speaker == 0 && m_pick && hostNowUs >= m_pick->startUs &&
       hostNowUs - m_pick->startUs < kPickWaitUs) {

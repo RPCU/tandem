@@ -53,11 +53,18 @@ public abstract class TandemSceneTest {
     let line = s"scene play: state: our V \(scenes.IsEntityInScene(player.GetEntityID()) ? "in a scene" : "in none")";
     let cast = TandemStory.SceneCastEntities();
     let count = ArraySize(cast);
+    let system = TandemSystem.Of(game);
+    let npcs = IsDefined(system) ? system.Npcs() : null;
+    let at = player.GetWorldPosition();
     let i = 0;
     while i < count {
       let id = EntityID.FromHash(cast[i]);
       let entity = GameInstance.FindEntityByID(game, id);
       line += s"; actor \(cast[i]) \(IsDefined(entity) ? "here" : "gone") \(scenes.IsEntityInScene(id) ? "in a scene" : "in none")";
+      // Where it stands and which NPC of ours it is (listen-in casts those near our V).
+      if IsDefined(entity) && NotEquals(id, player.GetEntityID()) {
+        line += s" \(Vector4.Distance(entity.GetWorldPosition(), at)) m, npc \(IsDefined(npcs) ? npcs.NpcOfEntity(id) : 0u)";
+      }
       i += 1;
     }
     TandemNative.Log(s"\(line); \(count) cast");

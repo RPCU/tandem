@@ -328,6 +328,14 @@ For private scenes (`plugin/src/engine/scenes.cpp`,
   0xC86F39B7 = `res::ResourceLoader::TryAcquireResourceToken_NoLock` at
   0x14027d834 on 2.50; the SDK takes the loader's token lock around it).
   Game thread only. [2.5-verified offline]
+- A playing scene's resource is not always findable so: a real scene at
+  Viktor's clinic (path 0xdc84f496178163ff) held V at tier 2 four times
+  and its class never came, nor did any `story scene play` scene's before
+  that command asked for its resource itself (b29-b32). tandem now asks the
+  loader for it by path (`ResourceLoader_IssueLoadingRequestByPath`,
+  1250309504, as `scenetest.cpp`), holds the token until it is read, and
+  caches the class. [2.5-verified in game for the miss, 2026-12-05 instance
+  a's log; the load for a real scene 2.5-untested]
 - Hiding a puppet with a fade:
   `GameObject.ToggleForcedVisibilityInAnimSystemEvent(owner, source,
 visible, transitionTime)` (final.reds:14006, a

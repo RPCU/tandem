@@ -47,8 +47,12 @@ inline constexpr std::uint64_t kResayUs = 2'000'000;
 // What the actors' bodies of a listen-in scene may take of the owner's link,
 // bytes a second (32 kbit/s of the 256 a link has; netcode.md, Budget).
 inline constexpr std::uint32_t kPoseBytesPerSecond = 4000;
-// An actor further than this from the owner's V is not of the conversation.
+// An actor further than this from the owner's V is not of the conversation,
+// unless it speaks: an NPC in a scene within kSpeakerMetres whose line our
+// board shows joins the cast (a vendor behind a counter, a shopkeeper who
+// calls V over from her door) and stays in it while within that.
 inline constexpr float kActorMetres = 12.f;
+inline constexpr float kSpeakerMetres = kVoiceMetres;
 // A pick of the owner's hub waits this long for its V's line: a spoken
 // option is said as that line, a silent one (no line came) as its text.
 inline constexpr std::uint64_t kPickWaitUs = 1'500'000;
@@ -94,7 +98,8 @@ public:
   // every kResayUs, the end. Another scene is another play.
   std::vector<proto::ListenScene> Update(const Sample &sample, std::uint64_t hostNowUs);
   // A voiced line of ours shows: its ListenLine, while a scene is on and
-  // its speaker is our V (speakerPlayer) or an actor of the cast.
+  // its speaker is our V (speakerPlayer), an actor of the cast, or an NPC
+  // of the last sample within kSpeakerMetres (it joins the cast: TakeRecast).
   std::optional<proto::ListenLine> Line(std::uint64_t line, proto::NpcId speaker,
                                         proto::PlayerId speakerPlayer, float duration,
                                         std::uint8_t type, std::string speakerName,
@@ -111,13 +116,22 @@ public:
   std::optional<proto::ListenLine> Due(std::uint64_t hostNowUs);
   // A pick was spoken since the last call (our V's line came in its wait).
   bool TakePickSpoken() { return std::exchange(m_pickSpoken, false); }
+  // A speaker joined the cast since the last call: the scene to say before
+  // its line (the host passes on only the lines of a cast it was told).
+  std::optional<proto::ListenScene> TakeRecast() { return std::exchange(m_recast, std::nullopt); }
   bool On() const { return m_state.scene != 0; }
   std::uint32_t Play() const { return m_play; }
   const proto::ListenScene &State() const { return m_state; }
   bool Casts(proto::NpcId npc) const;
 
 private:
+  // The scene this sample stages for play `play` (its cast, anchor, radius).
+  proto::ListenScene Staged(const Sample &sample, std::uint32_t play) const;
+
   proto::ListenScene m_state;
+  Sample m_sample;                   // the last one
+  std::set<proto::NpcId> m_speakers; // of this play: kept in its cast
+  std::optional<proto::ListenScene> m_recast;
   std::uint32_t m_play{};
   std::uint64_t m_saidUs{};
   std::map<std::uint64_t, proto::ListenLine> m_lines; // spoken now

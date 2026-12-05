@@ -35,6 +35,7 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -1570,13 +1571,36 @@ struct TandemStory : Red::IScriptable {
   static bool ListenLine(std::uint64_t line, std::uint32_t speakerNpc, std::uint32_t speakerPlayer,
                          float duration, std::int32_t type, const Red::CString &name,
                          const Red::CString &text) {
-    auto spoken =
-        Story::Get().ListenStage().Line(line, speakerNpc, speakerPlayer, duration, Byte(type),
-                                        name.c_str(), text.c_str(), Runtime::Get().HostNowUs());
-    if (Story::Get().ListenStage().TakePickSpoken())
+    auto &stage = Story::Get().ListenStage();
+    auto spoken = stage.Line(line, speakerNpc, speakerPlayer, duration, Byte(type), name.c_str(),
+                             text.c_str(), Runtime::Get().HostNowUs());
+    if (stage.TakePickSpoken())
       log::Info("listen: our pick was spoken: it goes as our V's line");
-    if (spoken)
+    // A speaker that joined the cast: the scene first (the host passes on
+    // only the lines of a cast it was told).
+    if (auto recast = stage.TakeRecast()) {
+      log::Info("listen: npc {} speaks: of our conversation ({} actor(s))", speakerNpc,
+                recast->actors.size());
+      Story::Get().Send(std::move(*recast));
+    }
+    if (spoken) {
       Story::Get().Send(*spoken);
+    } else if (stage.On()) {
+      // Once a play and speaker: why a line of ours went to nobody.
+      static std::uint32_t s_play = 0;
+      static std::set<std::pair<std::uint32_t, std::uint32_t>> s_told;
+      if (s_play != stage.Play()) {
+        s_play = stage.Play();
+        s_told.clear();
+      }
+      if (s_told.insert({speakerNpc, speakerPlayer}).second)
+        log::Info("listen: a line (type {}) of {} not said for the players near: {}", type,
+                  speakerNpc != 0 ? std::format("npc {}", speakerNpc)
+                                  : std::format("player {}", speakerPlayer),
+                  speakerNpc == 0 && speakerPlayer == proto::kNoPlayer
+                      ? "its speaker is no NPC we share and not our V"
+                      : "its speaker is in no scene within reach of our V");
+    }
     return spoken.has_value();
   }
   // Our V picked option `index` of our hub `hub` (`text`: the option as

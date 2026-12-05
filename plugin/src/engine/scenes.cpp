@@ -8,10 +8,15 @@
 // of scene it is: `sceneCategoryTag` (scnSceneCategoryTag: mainQuests,
 // sideQuests, minorQuests, dialoguesQuests, chatsOpenWorld, holocalls…) and
 // who plays in it (`actors`, each with an `actorName` and a character
-// record; `playerActors`). The scene system has it loaded while it plays:
-// the resource loader's token for its path holds it
-// (ResourceLoader::FindToken, address hash 0xC86F39B7 =
-// TryAcquireResourceToken_NoLock, under the loader's token lock).
+// record; `playerActors`). The scene system has it loaded while it plays,
+// but the resource loader's token for its path (ResourceLoader::FindToken,
+// address hash 0xC86F39B7 = TryAcquireResourceToken_NoLock, under the
+// loader's token lock) is not always there: a real scene at Viktor's clinic
+// (0xdc84f496178163ff, 2026-12-05) held V at tier 2 for its whole play and
+// was never found, as no scene `story scene play` started was (b29-b32). So
+// a scene not found is asked for by path (ResourceLoader
+// IssueLoadingRequestByPath, 1250309504, as scenetest.cpp does), held until
+// it is read, then let go: its class is cached by path.
 //
 // Field offsets come from the RTTI by name (properties' value offsets), not
 // by hand; a missing class or property turns classification off (every
@@ -20,9 +25,9 @@
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>
 
-#include "../degradations.hpp"
 #include "../log.hpp"
 #include "../observer.hpp"
+#include "access.hpp"
 #include "scenes.hpp"
 
 #include "tandem/session.hpp"
@@ -75,6 +80,16 @@ ScenePrivacy g_privacy;                         // set at load
 std::vector<std::uint64_t> g_private, g_public; // their path hashes
 std::map<std::uint64_t, SceneClass> g_cache;    // game thread
 
+// The loader's load by path (scenetest.cpp measured it): a scene's resource
+// not findable by its token is asked for and held here until read. Game thread.
+constexpr std::uint32_t kLoadByPath = 1250309504; // ResourceLoader_IssueLoadingRequestByPath
+using LoadFn = std::uintptr_t (*)(RED4ext::ResourceLoader *,
+                                  RED4ext::SharedPtr<RED4ext::ResourceToken<>> &,
+                                  RED4ext::ResourcePath);
+LoadFn g_load = nullptr;
+RED4ext::SharedPtr<RED4ext::ResourceToken<>> g_asked;
+std::uint64_t g_askedPath = 0;
+
 std::string Lower(std::string text) {
   std::ranges::transform(text, text.begin(), [](unsigned char c) { return std::tolower(c); });
   return text;
@@ -105,11 +120,9 @@ bool LayoutOk() {
           "scenes: sceneFile +{:#x}, category +{:#x}, actors +{:#x} (each {:#x}, name +{:#x})",
           sceneFile, g_category, g_actors, g_actorSize, g_actorName);
     } else {
-      log::Error("scenes: questSceneNodeDefinition, scnSceneResource or scnActorDef differ "
-                 "from 2.50: every scene counts as important (none private)");
-      Degradations::Get().Start("scene privacy",
-                                "the scene classes differ from 2.50: every scene counts as "
-                                "important (none private)");
+      FeatureOff(feature::kScenePrivacy, "questSceneNodeDefinition, scnSceneResource or "
+                                         "scnActorDef differ from 2.50: every scene counts as "
+                                         "important (none private)");
     }
   }
   return g_layoutOk;
@@ -250,6 +263,14 @@ SceneClass Classify(const SceneFacts &facts, std::string &why) {
 }
 } // namespace
 
+bool CheckScenePrivacy() {
+  g_load = Find<LoadFn>(feature::kScenePrivacy, "the resource loader's load by path", kLoadByPath);
+  const bool ok = LayoutOk() && g_load;
+  if (ok)
+    FeatureOn(feature::kScenePrivacy);
+  return ok;
+}
+
 void SetScenePrivacy(const ScenePrivacy &privacy) {
   g_privacy = privacy;
   for (auto &actor : g_privacy.actors)
@@ -316,19 +337,45 @@ SceneClass ClassifyRecentScene(std::uint32_t maxAgeMs, std::string &why) {
   auto *loader = RED4ext::ResourceLoader::Get();
   if (!loader)
     return SceneClass::None;
+  RED4ext::CResource *resource = nullptr;
   auto token = loader->FindToken<RED4ext::CResource>(RED4ext::ResourcePath(path));
-  if (!token || !token->IsLoaded() || !token->resource)
+  if (token && token->IsLoaded() && token->resource) {
+    resource = token->resource.GetPtr();
+  } else if (g_load) {
+    // Not findable: asked for by path, held until read (one at a time: the
+    // scene that holds our V now).
+    if (g_askedPath != path || !g_asked) {
+      if (g_askedPath != path)
+        log::Info("scenes: {:#x} has no token: its resource asked for by path", path);
+      g_asked = {};
+      g_load(loader, g_asked, RED4ext::ResourcePath(path));
+      g_askedPath = path;
+    }
+    if (g_asked && g_asked->IsFailed()) {
+      g_asked = {};
+      g_cache[path] = SceneClass::Important;
+      log::Warn("scenes: {:#x} did not load: important (nothing private by mistake)", path);
+      return SceneClass::Important;
+    }
+    if (g_asked && g_asked->IsLoaded() && g_asked->resource)
+      resource = g_asked->resource.GetPtr();
+  }
+  if (!resource)
     return SceneClass::None; // not loaded yet: asked again next time
-  auto *resource = token->resource.GetPtr();
   static auto *sceneClass = RED4ext::CRTTISystem::Get()->GetClass("scnSceneResource");
-  if (!resource || !sceneClass || resource->GetType() != sceneClass)
-    return SceneClass::None;
+  if (!sceneClass || resource->GetType() != sceneClass) {
+    g_asked = {};
+    g_cache[path] = SceneClass::Important;
+    log::Warn("scenes: {:#x} is no scene resource: important (nothing private by mistake)", path);
+    return SceneClass::Important;
+  }
   SceneFacts facts;
   SceneClass result = SceneClass::Important;
   if (ReadScene(reinterpret_cast<const std::uint8_t *>(resource), facts))
     result = Classify(facts, why);
   else
     why = "unreadable";
+  g_asked = {}; // read: let go (its class is cached)
   g_cache[path] = result;
   const char *kind = result == SceneClass::Romance ? "private (romance)"
                      : result == SceneClass::Minor ? "listened in (minor)"
