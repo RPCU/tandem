@@ -489,3 +489,26 @@ private final func SetCombatTarget(context: ScriptExecutionContext, target: ref<
   }
   wrappedMethod(context, target);
 }
+
+// (probe) Melee NPCs and bosses taunt at a puppet they can reach and see
+// (pair-combat-target's knife gangers, Sasquatch, the animals' boss: §13.197,
+// §13.199): whether their behaviour asks "is the target the player"
+// (IsTargetObjectPlayer, a behaviour-tree condition) about a puppet, which
+// vanilla answers no. Said once per condition node; the answer is vanilla's.
+@addField(IsTargetObjectPlayer)
+public let m_tandemSaid: Bool;
+
+// job thread safe: it writes only the wrapped condition's own field; the log is a native.
+@wrapMethod(IsTargetObjectPlayer)
+protected func Check(context: ScriptExecutionContext) -> AIbehaviorConditionOutcomes {
+  let outcome = wrappedMethod(context);
+  if !this.m_tandemSaid && TandemNative.IsStarted() {
+    let target = FromVariant<wref<GameObject>>(ScriptExecutionContext.GetMappingValue(context, this.m_targetObject));
+    if TandemThreats.IsPuppet(target) {
+      this.m_tandemSaid = true;
+      let owner = ScriptExecutionContext.GetOwner(context);
+      TandemNative.Log(s"threats: npc \(IsDefined(owner) ? EntityID.ToDebugStringDecimal(owner.GetEntityID()) : "none")'s behaviour asks whether its target is the player: puppet \(EntityID.ToDebugStringDecimal(target.GetEntityID())), answered \(Equals(outcome, AIbehaviorConditionOutcomes.True)) (vanilla's)");
+    }
+  }
+  return outcome;
+}
