@@ -217,6 +217,11 @@ public class TandemNpcs {
   private let m_hiddenIds: array<EntityID>;
   // Our own NPCs to hold back, since when our game saw each (SuppressSoon).
   private let m_freshIds: array<EntityID>;
+  // Seated in the vehicles of ours we share (RefreshSeated): who, when read,
+  // and how many the NPCs around our V lacked.
+  private let m_seatedRiders: array<ref<NPCPuppet>>;
+  private let m_seatedAt: Float;
+  private let m_seatedMissing: Int32;
   // (test: npc seats off) proxies are not seated in shared vehicles.
   private let m_noStreetSeats: Bool;
   // When our V was last seen mounted (FollowSeat waits 5 s after it).
@@ -1292,7 +1297,47 @@ public class TandemNpcs {
     for npc in later {
       ArrayPush(around, npc);
     }
+    // And whoever sits in a vehicle of ours we share, seat by seat, that
+    // the NPCs around our V lack (once each).
+    if !TandemElsewhere.AwayFromBody(this.m_game) {
+      this.RefreshSeated(here, found);
+      for rider in this.m_seatedRiders {
+        if IsDefined(rider) && !ArrayContains(found, rider) {
+          ArrayPush(around, rider);
+        }
+      }
+    }
     return around;
+  }
+
+  // The NPCs seated in the vehicles of ours we share within kLose of our V,
+  // read seat by seat twice a second (Traffic.reds OurRiders). The NPCs
+  // around our V did not list them all: the drivers of six cars of ours,
+  // parked 13 to 35 m from our V, were never shared, their copies empty on
+  // the partner's game (proof-seated, 2026-12-05). How many it lists that
+  // the NPCs around us lack is said when it changes.
+  private func RefreshSeated(here: Vector4, found: array<ref<NPCPuppet>>) -> Void {
+    if this.m_now - this.m_seatedAt < 0.5 {
+      return;
+    }
+    this.m_seatedAt = this.m_now;
+    ArrayClear(this.m_seatedRiders);
+    let traffic = TandemTraffic.Of(this.m_game);
+    if !IsDefined(traffic) {
+      return;
+    }
+    // (only the ones the NPCs around us lack: Around adds them each round)
+    let riders = traffic.OurRiders(here, TandemRegionRules.Lose());
+    for rider in riders {
+      if !ArrayContains(found, rider) {
+        ArrayPush(this.m_seatedRiders, rider);
+      }
+    }
+    let missing = ArraySize(this.m_seatedRiders);
+    if missing != this.m_seatedMissing {
+      this.m_seatedMissing = missing;
+      TandemNative.LogDebug(s"npcs: \(ArraySize(riders)) seated in our shared vehicles, \(missing) of them not among the NPCs around our V");
+    }
   }
 
   // The same dead stay dead: our own copy of a placed NPC that died in the

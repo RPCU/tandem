@@ -278,7 +278,7 @@ Appended to the protocol (`protocol.hpp`); no existing message changed.
   not share) is not announced, and one shared leaves after
   `npcs::kRideWait` (2 s), a candidate again once its vehicle is shared
   (`npcs: N … sits in a vehicle we hold back|not shared: out of the shared
-  world with it`). A guest's driver who walked to its own crowd car held
+world with it`). A guest's driver who walked to its own crowd car held
   back inside the host's region was shared, the car not: its copy stood
   in the street (`workspot unread`, pair-crowd-crossings 2026-12-05). A
   quest NPC, a police unit, one in a fight, down or taken over stays
@@ -301,6 +301,12 @@ Appended to the protocol (`protocol.hpp`); no existing message changed.
   `CheckSeated`: "was out of its seat … seated again"). Two riders seated in
   a street car's copy were out of its seats 4 s on with nothing said, the
   copy empty while its owner's car had both (proof-seated, 2026-12-05).
+  The owner looks for riders seat by seat too: twice a second the NPCs
+  seated in its shared vehicles within 130 m (`TandemTraffic.OurRiders`,
+  `Npcs.reds` `RefreshSeated`) join the NPCs around its V
+  (`GetNPCsAroundObject`), which had left out the drivers of six parked
+  cars 13 to 35 m from it: never shared, their copies empty (proof-seated,
+  2026-12-05; a debug line says how many it lacked).
 - **Headlights** are the owner's (flag 32 of the state: a light mode, and
   the car on; a parked crowd car has the mode and is off): a copy gets the
   mode and is turned on, and is checked against its owner's every 2 s (the
@@ -538,7 +544,7 @@ from that moment: `NpcSeat` out, then its states as for any NPC.
 | a proxy that had an occupant must go                                            | a crash (engine-knowledge §13.6)                                               | never deleted: kept out of range and reused for the next vehicle of its record                                                                                                                                                                  |
 | a guest owner's spawn or removal lost                                           | a car missing for its linked players, or a ghost                               | its vehicles are hashed into the `OwnedDigest` with its NPCs; twice different, it sends its whole set (`TrafficSet` from the guest, its spawns, statuses)                                                                                       |
 | a hand-over step lost                                                           | a car nobody runs, or run twice                                                | one owner at every moment (the host moves it when the giver's state arrives); each step retried 3 times; a repeated state is answered with the same `Done`                                                                                      |
-| the receiver cannot run it, or leaves mid hand-over | a frozen car, or one handed and refused in a loop | back to its giver, left alone 5 s; with no giver to take it back it goes for everyone (`TrafficGone` away); a receiver that vanished is an owner that vanished |
+| the receiver cannot run it, or leaves mid hand-over                             | a frozen car, or one handed and refused in a loop                              | back to its giver, left alone 5 s; with no giver to take it back it goes for everyone (`TrafficGone` away); a receiver that vanished is an owner that vanished                                                                                  |
 | a request aimed at the old owner                                                | a hit or a claim lost                                                          | routed by the session's owner map at the host: the new owner gets it                                                                                                                                                                            |
 | a guest's word about a vehicle it does not run                                  | a car moved or wrecked by two games                                            | the host drops it (and the referee flags it: `authority.not-owner`)                                                                                                                                                                             |
 
