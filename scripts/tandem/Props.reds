@@ -190,7 +190,10 @@ public class TandemPropSync extends ScriptableSystem {
 
   // ---- bodies ----
 
-  // A prop's body: the part-th physical mesh of its entity, simulated.
+  // A prop's body: the part-th physical mesh of its entity; past its
+  // meshes (an entity with none: from part 0), its colliders'
+  // (ColliderComponent, the other component a script reaches a body by,
+  // devices.md §13.169).
   public static func Body(entity: ref<Entity>, part: Int32) -> ref<PhysicalBodyInterface> {
     if !IsDefined(entity) {
       return null;
@@ -205,10 +208,21 @@ public class TandemPropSync extends ScriptableSystem {
         index += 1;
       }
     }
+    for component in entity.GetComponents() {
+      let collider = component as ColliderComponent;
+      if IsDefined(collider) {
+        if index == part {
+          return collider.CreatePhysicalBodyInterface();
+        }
+        index += 1;
+      }
+    }
     return null;
   }
 
-  // The index of the physical mesh named `name` among its entity's (-1: none).
+  // The part named `name` among its entity's (-1: none): its physical
+  // mesh; a touch that named no mesh of its own (its collider), its first
+  // mesh; an entity with no mesh, its collider so named, else its first.
   public static func PartOf(entity: ref<Entity>, name: CName) -> Int32 {
     if !IsDefined(entity) {
       return -1;
@@ -227,7 +241,21 @@ public class TandemPropSync extends ScriptableSystem {
         index += 1;
       }
     }
-    // A touch that named no mesh of its own (its collider): its first.
+    if first >= 0 {
+      return first;
+    }
+    for component in entity.GetComponents() {
+      let collider = component as ColliderComponent;
+      if IsDefined(collider) {
+        if Equals(collider.GetName(), name) {
+          return index;
+        }
+        if first < 0 {
+          first = index;
+        }
+        index += 1;
+      }
+    }
     return first;
   }
 
@@ -783,6 +811,33 @@ public class TandemPropSync extends ScriptableSystem {
     return s"\(FloatToStringPrec(pose.position.X, 2)) \(FloatToStringPrec(pose.position.Y, 2)) \(FloatToStringPrec(pose.position.Z, 2)) \(how) kinematic \(body.IsKinematic()) entity \(FloatToStringPrec(at.X, 2)) \(FloatToStringPrec(at.Y, 2)) \(FloatToStringPrec(at.Z, 2))";
   }
 
+  // (test) An entity's first physical mesh (none: its parts are colliders).
+  public static func FirstMesh(entity: ref<Entity>) -> ref<PhysicalMeshComponent> {
+    for component in entity.GetComponents() {
+      let mesh = component as PhysicalMeshComponent;
+      if IsDefined(mesh) {
+        return mesh;
+      }
+    }
+    return null;
+  }
+
+  // (test) Its first part physics moves (-1: none), of its first eight.
+  public static func MovingPart(entity: ref<Entity>) -> Int32 {
+    let part = 0;
+    while part < 8 {
+      let body = TandemPropSync.Body(entity, part);
+      if !IsDefined(body) {
+        return -1;
+      }
+      if body.IsSimulated() && !body.IsKinematic() {
+        return part;
+      }
+      part += 1;
+    }
+    return -1;
+  }
+
   // (test) How far a body lies from its entity's place (0: no body).
   public static func FromEntity(entity: ref<Entity>, body: ref<PhysicalBodyInterface>) -> Float {
     if !IsDefined(entity) || !IsDefined(body) {
@@ -794,14 +849,15 @@ public class TandemPropSync extends ScriptableSystem {
 
   // (test) The physics props within `radius` m of our V (props find [M];
   // find_prop, tools/scenario.sh): placed game objects (a static id, the
-  // touch hook's) whose first physical mesh physics moves, simulated and
-  // not kinematic, as `props look` and `props push` take them, its body
-  // within FindPlaced() of its entity (in the physics world). A car or a
-  // puppet is not a prop (each has its own sync). Entity queries, no ray (a
-  // ray cast down crashed the game at the command, 5cca1232): the game's
-  // entity list (PlayerDevelopmentData.ScaleNPCsToPlayerLevel walks it)
-  // and the targeting system's (GetEntitiesAroundObject, as `parity`).
-  // Logs each found, then the counts and the nearest.
+  // touch hook's) whose part 0 (a physical mesh, else a collider: Body)
+  // physics moves, simulated and not kinematic, as `props look` and
+  // `props push` take them, its body within FindPlaced() of its entity (in
+  // the physics world). A car or a puppet is not a prop (each has its own
+  // sync). Entity queries, no ray (a ray cast down crashed the game at the
+  // command, 5cca1232): the game's entity list
+  // (PlayerDevelopmentData.ScaleNPCsToPlayerLevel walks it) and the
+  // targeting system's (GetEntitiesAroundObject, as `parity`). Logs each
+  // found, then why the others were passed over and the nearest.
   // script logic: a test command's search, engine queries only.
   public static func FindAround(game: GameInstance, ours: ref<PlayerPuppet>, radius: Float) -> Void {
     let here = ours.GetWorldPosition();
@@ -812,10 +868,7 @@ public class TandemPropSync extends ScriptableSystem {
       ArrayPush(all, entity);
     }
     let seen: array<Uint64>;
-    let bodies = 0;
-    let fixed = 0;
-    let others = 0;
-    let away = 0;
+    let tally = new TandemPropTally();
     let found = 0;
     let nearest = "none";
     let nearestAt = radius + 1.0;
@@ -827,23 +880,9 @@ public class TandemPropSync extends ScriptableSystem {
       if IsDefined(entity) && EntityID.IsStatic(id) && distance <= radius && !ArrayContains(seen, hash) {
         ArrayPush(seen, hash);
         let body = TandemPropSync.Body(entity, 0);
-        let object = entity as GameObject;
-        let moves = IsDefined(body) && body.IsSimulated() && !body.IsKinematic();
-        if IsDefined(body) {
-          bodies += 1;
-        }
-        if IsDefined(body) && !moves {
-          fixed += 1;
-        } else if moves && TandemPropSync.FromEntity(entity, body) > TandemPropSync.FindPlaced() {
-          // Its body is not where its entity stands: no body in the physics
-          // world (a SurveillanceCamera's read 2,500 m off, axes swapped, and
-          // a push moved nothing, props-host 2026-12-05).
-          away += 1;
-        } else if moves && (!IsDefined(object) || IsDefined(entity as VehicleObject) || IsDefined(entity as ScriptedPuppet)) {
-          // A body physics moves that tandem does not follow as a prop.
-          others += 1;
-        } else if moves {
+        if tally.Passed(entity, body) {
           found += 1;
+          let object = entity as GameObject;
           let hex = TandemNative.EntityHex(id);
           if found <= TandemPropSync.FindShown() {
             let pose = body.GetTransform();
@@ -856,7 +895,90 @@ public class TandemPropSync extends ScriptableSystem {
         }
       }
     }
-    TandemNative.Log(s"props: find within \(radius) m: \(ArraySize(listed)) listed, \(ArraySize(targeted)) targeted, \(bodies) placed with a physical mesh, \(fixed) static or kinematic, \(away) away from their entity, \(others) moving but no prop (a car, a puppet, no game object), \(found) physics prop(s), nearest \(nearest)");
+    TandemNative.Log(s"props: find within \(radius) m: \(ArraySize(listed)) listed, \(ArraySize(targeted)) targeted; \(ArraySize(seen)) placed, \(tally.Report()); \(found) physics prop(s), nearest \(nearest)");
+  }
+}
+
+// (test) Why `props find` passed over each placed entity round V: no body,
+// a static one, a kinematic one (by class), one away from its entity, one
+// that moves on no prop (a car, a puppet, no game object); and, among
+// those, what else moves (a part past 0) or breaks (a destruction
+// component), for a search that finds none to say what the place has.
+public class TandemPropTally {
+  public let bodies: Int32;
+  public let colliders: Int32;
+  public let still: Int32;
+  public let kinematic: Int32;
+  public let away: Int32;
+  public let others: Int32;
+  public let deeper: Int32;
+  public let breaking: Int32;
+  public let classes: array<CName>;
+  public let counts: array<Int32>;
+
+  // script logic: a test command's sorting of what it read, each test an
+  // engine read of the entity or its body.
+  public func Passed(entity: ref<Entity>, body: ref<PhysicalBodyInterface>) -> Bool {
+    for component in entity.GetComponents() {
+      if IsDefined(component as PhysicalDestructionComponent) {
+        this.breaking += 1;
+        break;
+      }
+    }
+    if !IsDefined(body) {
+      return false;
+    }
+    this.bodies += 1;
+    if !IsDefined(TandemPropSync.FirstMesh(entity)) {
+      this.colliders += 1;
+    }
+    if !body.IsSimulated() || body.IsKinematic() {
+      if body.IsSimulated() {
+        this.kinematic += 1;
+        this.Count(entity.GetClassName());
+      } else {
+        this.still += 1;
+      }
+      if TandemPropSync.MovingPart(entity) > 0 {
+        this.deeper += 1;
+      }
+      return false;
+    }
+    if TandemPropSync.FromEntity(entity, body) > TandemPropSync.FindPlaced() {
+      // Its body is not where its entity stands: no body in the physics
+      // world (a SurveillanceCamera's read 2,500 m off, axes swapped, and a
+      // push moved nothing, props-host 2026-12-05).
+      this.away += 1;
+      return false;
+    }
+    if !IsDefined(entity as GameObject) || IsDefined(entity as VehicleObject) || IsDefined(entity as ScriptedPuppet) {
+      this.others += 1;
+      return false;
+    }
+    return true;
+  }
+
+  private func Count(name: CName) -> Void {
+    let i = 0;
+    while i < ArraySize(this.classes) {
+      if Equals(this.classes[i], name) {
+        this.counts[i] += 1;
+        return;
+      }
+      i += 1;
+    }
+    ArrayPush(this.classes, name);
+    ArrayPush(this.counts, 1);
+  }
+
+  public func Report() -> String {
+    let names = "";
+    let i = 0;
+    while i < ArraySize(this.classes) && i < 8 {
+      names += s"\(i > 0 ? ", " : "")\(NameToString(this.classes[i])) \(this.counts[i])";
+      i += 1;
+    }
+    return s"\(this.bodies) with a body (\(this.colliders) by a collider only), \(this.still) static, \(this.kinematic) kinematic (\(names)), \(this.away) away from their entity, \(this.others) moving but no prop (a car, a puppet, no game object), \(this.deeper) moving past part 0, \(this.breaking) with a destruction component";
   }
 }
 
