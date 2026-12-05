@@ -76,6 +76,23 @@ public class TandemTestReset {
     if IsDefined(phone) {
       phone.TandemTestQuiet();
     }
+    // Our V's god mode off and its health full, as a session's reset has
+    // them: a partner game kept an earlier scenario's 0 health points (its
+    // "god on" kept it standing), so pair-combat-target's and
+    // pair-blade-deflect's hits could take nothing off (0 -> 0, b32).
+    let player = GetPlayer(system.GetGameInstance());
+    if IsDefined(player) && !player.IsDead() {
+      let gods = GameInstance.GetGodModeSystem(system.GetGameInstance());
+      gods.RemoveGodMode(player.GetEntityID(), gameGodModeType.Invulnerable, n"Default");
+      gods.RemoveGodMode(player.GetEntityID(), gameGodModeType.Immortal, n"Default");
+      let pools = GameInstance.GetStatPoolsSystem(system.GetGameInstance());
+      let health = pools.GetStatPoolValue(Cast<StatsObjectID>(player.GetEntityID()), gamedataStatPoolType.Health, true);
+      let points = pools.GetStatPoolValue(Cast<StatsObjectID>(player.GetEntityID()), gamedataStatPoolType.Health, false);
+      if health < 99.0 || points <= 0.0 {
+        pools.RequestSettingStatPoolValue(Cast<StatsObjectID>(player.GetEntityID()), gamedataStatPoolType.Health, 100.0, null, true);
+        TandemNative.Log(s"test reset: our V healed (solo, at \(RoundF(health)) %, \(points) points)");
+      }
+    }
     if !TandemNative.IsStarted() && !TandemNative.IsConfigured() {
       TandemNative.ResetChoice();
       if TandemNative.IsConfigured() {
