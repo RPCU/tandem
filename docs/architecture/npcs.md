@@ -459,7 +459,12 @@ same|differs, on its first tick: same`, debug) and every 2 s within
   wears (`TandemThreats.KeepPlayerMark`, off under `npc threats npc`;
   research §13.208). Cerberus's turn, sprint and navmesh test at
   `AIActionTarget.Player` (the local V) point at its combat target there
-  too (§13.209).
+  too (§13.209). The shooting pause's on-screen part (the shooter in our
+  camera with its right arm's look-at not yet `Active`) waits for the arm
+  only when the target is not a puppet (`Condition.TandemTargetNotPlayersPuppet`):
+  that look-at never reports `Active` at a puppet, and Placide and the
+  Defender droid never fired (§13.218); the shot is the remote V's to see,
+  where the proxy plays the owner's aim.
 
   The other readers of the flag (§13.123), not given to puppets: security
   areas (`SecurityAreaControllerPS.AreaEntered`/`AreaExited`: one
