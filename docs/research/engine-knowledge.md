@@ -188,6 +188,7 @@ found through this table, each number once.
 | 13.198 | A movement controller's `component` field (+0x10) is the engine's after Detach: nulled by us, the partner crashed as its puppets went at a session's end | `puppets.md` |
 | 13.199 | Bosses against a puppet (b32): Placide's and the droid's shots name a target that is no puppet, Chimera's all aimed to miss, Sasquatch's grab repeated without a hit; the AI action target `Player` and `IsTargetObjectPlayer`; the probes | `combat.md` |
 | 13.200 | A forwarded area attack (a grenade's `PlayerHit`) reaches the damage pipeline's first script step with no damage; an NPC on the open ground under a landing cannot shoot a V on it | `combat.md` |
+| 13.201 | A non-lethal last blow (a bleed tick, gorilla arms) knocks out an NPC that can be defeated, never kills it; the deflected bullet's attack; gorilla arms' charged blows that send no strike | `combat.md` |
 | 13.202 | Whom an NPC fights among two Vs: vanilla's threat sum keeps its first target (hysteresis) until damage, distance or sight change; a turret's `RecognizeTarget` gates; Woodman is rarity Normal, no boss | `combat.md` |
 
 ## Top traps (one line each)
