@@ -146,10 +146,12 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
 - **NPCs** (`scripts/tandem/Npcs.reds`, milestone 5): once the world
   plays, the host lists the NPCs within 60 m of its V ten times a second
   (`GetNPCsAroundObject`, skipping our own puppets, copies and the dead;
-  with the NPCs that came into its world within 60 m that the targeting
-  system does not list, looked at once a second: `RefreshUnlisted`, from
-  `TandemAttitudes.TakeAttached`; Misty at her counter was never shared,
-  and a guest held its own back, 2026-12-05), announces each new one (`NpcSpawn`: a session id, record, appearance,
+  with the NPCs that came into its world that the targeting system does
+  not list, looked at once a second: `RefreshUnlisted`, from
+  `TandemAttitudes.TakeAttached`, one it runs within 60 m or a candidate
+  not crowd within 12 m, `npcs::Unlisted`; Misty at her counter was never
+  shared, and a guest held its own back, 2026-12-05; all within 60 m took
+  every puppet slot, pair-glass 2026-12-06), announces each new one (`NpcSpawn`: a session id, record, appearance,
   transform), sends where all of them are (`NpcStates`) and which left
   (`NpcGone`). Its game changing one's look (Adam Smasher's stage, a look
   its behaviour sets) announces it again with the new look (`SayLook`):

@@ -106,6 +106,20 @@ TEST_CASE(
   CHECK_FALSE(npcs::Candidate(0, false, false, false, false, false, false, 100.01f));
 }
 
+TEST_CASE("npcs: an unlisted NPC is looked at when ours in the region, or a near candidate") {
+  // unlisted(ours, candidate, crowd, distance)
+  CHECK(npcs::Unlisted(true, false, false, 60.0f));
+  CHECK(npcs::Unlisted(true, false, true, 30.0f));
+  CHECK_FALSE(npcs::Unlisted(true, false, false, 60.01f));
+  CHECK(npcs::Unlisted(false, true, false, 2.5f));
+  CHECK(npcs::Unlisted(false, true, false, 12.0f));
+  CHECK_FALSE(npcs::Unlisted(false, true, false, 12.01f));
+  CHECK_FALSE(npcs::Unlisted(false, true, false, 31.0f));
+  // Crowd, or not a candidate (hidden, a proxy, a body, dead, no room).
+  CHECK_FALSE(npcs::Unlisted(false, true, true, 2.5f));
+  CHECK_FALSE(npcs::Unlisted(false, false, false, 2.5f));
+}
+
 TEST_CASE("npcs: a candidate is announced unless a cover, a buried vendor or its twin holds it") {
   // admit(unplaced, assume, covered, rides, engaged, buried, hides, twin)
   CHECK(npcs::AdmitNew(false, false, false, false, false, false, true, false) == Admit::Announce);

@@ -78,6 +78,16 @@ bool MayBury(bool dead, bool unconscious, bool defeated, bool known, bool inComb
 // ledger's or one we hold back, and within the share (regions::kShare).
 bool Candidate(std::int32_t count, bool riding, bool dead, bool puppet, bool proxy, bool body,
                bool hidden, float distance);
+// An NPC that came into our world and the targeting system does not list
+// (Npcs.reds RefreshUnlisted) is looked at by the rounds: one we run while
+// within our region (regions::kRadius); otherwise a Candidate (`candidate`)
+// that is not crowd, within kUnlistedReach of our V. A scene's actor (Misty
+// at her counter, held by her dialogue: never listed) talks within a few
+// metres; the street's crowd, held-back copies and bodies the list also
+// lacked (105 on a guest, 80 on its host) took every puppet slot (pair-glass,
+// 2026-12-06).
+inline constexpr float kUnlistedReach = 12.0f;
+bool Unlisted(bool ours, bool candidate, bool crowd, float distance);
 
 enum class Admit : std::uint8_t {
   Wait = 0,       // a player that may cover it is unplaced: not this round

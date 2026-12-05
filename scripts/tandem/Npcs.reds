@@ -1367,7 +1367,9 @@ public class TandemNpcs {
   // never shared by the host, hidden on the guest (2026-12-05). So the NPCs
   // that came into our world within our region (regions::kRadius) are
   // looked at too, once a second, those the list lacks kept for the rounds
-  // between (one not listed in a round is gone: Sweep).
+  // between (one not listed in a round is gone: Sweep): only one we run, or
+  // a candidate near our V that is not crowd (npcs::Unlisted; the rest, the
+  // street's held-back copies and crowd, took every puppet slot).
   private func RefreshUnlisted(here: Vector4, found: array<ref<NPCPuppet>>) -> Void {
     let system = TandemSystem.Of(this.m_game);
     let attitudes = IsDefined(system) ? system.Attitudes() : null;
@@ -1384,20 +1386,24 @@ public class TandemNpcs {
     this.m_unlistedAt = this.m_now;
     ArrayClear(this.m_unlisted);
     let kept: array<EntityID>;
+    let riding = this.OnMetro();
+    let count = ArraySize(this.m_shareIds);
     for id in this.m_attachedIds {
       let npc = GameInstance.FindEntityByID(this.m_game, id) as NPCPuppet;
       if IsDefined(npc) {
         ArrayPush(kept, id);
-        if Vector4.Distance(npc.GetWorldPosition(), here) <= TandemRegionRules.Radius() && !ArrayContains(found, npc) {
+        let distance = Vector4.Distance(npc.GetWorldPosition(), here);
+        let candidate = TandemNpcRules.Candidate(count, riding, npc.IsDead(), this.IsPuppet(id), this.IsProxyEntity(id), TandemLedger.IsBody(id), ArrayContains(this.m_hiddenIds, id), distance);
+        if TandemNpcRules.Unlisted(IsDefined(this.Find(id)), candidate, npc.IsCrowd(), distance) && !ArrayContains(found, npc) {
           ArrayPush(this.m_unlisted, npc);
         }
       }
     }
     this.m_attachedIds = kept;
-    let count = ArraySize(this.m_unlisted);
-    if count != this.m_unlistedLogged {
-      this.m_unlistedLogged = count;
-      TandemNative.LogDebug(s"npcs: \(count) NPC(s) in our region the targeting system does not list, looked at all the same");
+    let unlisted = ArraySize(this.m_unlisted);
+    if unlisted != this.m_unlistedLogged {
+      this.m_unlistedLogged = unlisted;
+      TandemNative.LogDebug(s"npcs: \(unlisted) NPC(s) near us the targeting system does not list, looked at all the same");
     }
   }
 
