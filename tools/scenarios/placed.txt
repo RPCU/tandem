@@ -25,3 +25,23 @@ nest 0 60 -1902.84 -2285.49 345.26
 # with no leading zero (the game's logs write ids without them).
 nodeprop 42f1bed22723ba1c/0 -927.73 1874.13 36.47
 nodeprop c26c560a4a90783d/0 -927.82 1874.31 36.63
+# nodebreak ID/PART X Y Z: a destructible world node's body (isDestructible,
+# exterior_-15_29_0_0) for props-node-break*: a break lasts (the game keeps
+# it), so each run takes the first one still whole.
+nodebreak c9f9b08cbb2b18d1/0 -915.63 1875.58 36.29
+nodebreak 6fa67e7fb84ac4bd/0 -916.17 1875.69 36.27
+nodebreak 7eb619ab95871aad/0 -929.02 1869.24 36.26
+nodebreak 7eb619ab95871aad/1 -929.02 1869.24 36.26
+nodebreak fe70cca834daf10d/0 -930.15 1867.88 36.13
+nodebreak fe70cca834daf10d/1 -930.15 1867.88 36.13
+nodebreak 7aae93074a061c9f/0 -929.15 1865.85 36.13
+nodebreak 7aae93074a061c9f/1 -929.15 1865.85 36.13
+nodebreak 63cc307be1463edc/0 -930.08 1865.48 36.13
+nodebreak df91dca6032805b7/0 -936.46 1888.84 36.16
+nodebreak 344c0c3e40c00522/0 -936.68 1888.82 36.16
+nodebreak 2ae27889389abc8c/0 -937.49 1887.25 36.29
+# dynprop ID/PART X Y Z: a body of the other world nodes (research
+# §13.213): a physical destruction node's piece 0 (a drum, 24 m from the
+# reset), a dynamic mesh node (a coffee machine, 71 m east: V goes there).
+dynprop e4b7b829cf011a69/0 -937.95 1885.91 36.16
+dynprop 7be99935b65ea24d/0 -845.61 1864.87 35.67
