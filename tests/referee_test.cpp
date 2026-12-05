@@ -830,7 +830,7 @@ TEST_CASE("referee: a weak spot's share and a trace's end go to the NPC's owner,
   guest.Received(1, proto::NpcHealth{.npc = 1, .health = 0.5f, .flags = proto::kNpcProtected},
                  kSecond);
   CHECK(Rules(guest).empty());
-  guest.Received(1, proto::NpcHealth{.npc = 1, .health = 0.5f, .flags = 2}, kSecond);
+  guest.Received(1, proto::NpcHealth{.npc = 1, .health = 0.5f, .flags = 4}, kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"value.range"});
 }
 
@@ -1462,6 +1462,18 @@ TEST_CASE("referee: the death ledger is stamped by the host, reported by an NPC'
   auto moved = first;
   moved.order = 2;
   guest.Received(1, moved, 3 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"ledger.changed"});
+  // A knock-out becomes a death once, stamped anew; never back.
+  const proto::NpcDeath down{
+      .entity = 0xD, .flags = proto::kDeathKnockedOut, .by = 3, .order = 4, .timeUs = 5};
+  auto killed = down;
+  killed.flags = 0;
+  killed.order = 5;
+  guest.Received(1, down, kSecond);
+  guest.Received(1, killed, kSecond);
+  guest.Received(1, killed, kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Received(1, down, kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"ledger.changed"});
   // Never an unstamped report passed on. One by a player that left before
   // we joined is fine.
