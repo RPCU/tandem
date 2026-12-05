@@ -119,8 +119,19 @@ public final static func Fire(
   // fires for real): the endpoint leaves it out. A shot at a point (no
   // target: a boss's burst, a shotgun's) is at the NPC's combat target
   // when the point is at it (TandemShots.AimOf).
+  // A proxy's own brain firing (it fires the host's shots through
+  // AI_ShootAt, Shots.reds): dropped while its brain is on.
+  if IsDefined(weaponOwner) && TandemNative.IsStarted() && TandemOwn.IsProxy(weaponOwner.GetGame(), weaponOwner.GetEntityID()) {
+    let proxyShots = TandemShots.Of(weaponOwner.GetGame());
+    if IsDefined(proxyShots) && proxyShots.ProxyFires(weaponOwner, target) {
+      return;
+    }
+  }
   if IsDefined(weaponOwner) && TandemNative.IsStarted() && TandemOwn.Entity(weaponOwner.GetGame(), weaponOwner.GetEntityID()) {
     let shots = TandemShots.Of(weaponOwner.GetGame());
+    if IsDefined(shots) {
+      shots.Fired(weaponOwner.GetEntityID());
+    }
     let aimed = IsDefined(shots) ? shots.AimOf(weaponOwner, target, targetPosition) : null;
     if IsDefined(aimed) {
       shots.Announce(weaponOwner, weapon, aimed, tbhCoefficient, requestedTriggerMode, rangedAttack, shouldTrackTarget);
@@ -153,6 +164,21 @@ public final static func Fire(
     }
     TandemNpcAnims.Shot(weaponOwner, weapon.IsSilenced() ? 17 : 16, at);
   }
+}
+
+// (probe) Host: an NPC's shooting action, each update. One of ours that
+// shoots at a puppet and fires nothing for 3 s says which of the action's
+// early returns holds (TandemShots.Shooting, §13.207).
+@wrapMethod(AISubActionShootWithWeapon_Record_Implementation)
+public final static func Update(context: ScriptExecutionContext, record: wref<AISubActionShootWithWeapon_Record>, const duration: Float) -> AIbehaviorUpdateOutcome {
+  if TandemNative.IsStarted() {
+    let owner = ScriptExecutionContext.GetOwner(context);
+    let shots = IsDefined(owner) ? TandemShots.Of(owner.GetGame()) : null;
+    if IsDefined(shots) {
+      shots.Shooting(context, record, duration);
+    }
+  }
+  return wrappedMethod(context, record, duration);
 }
 
 // A guest: the host's states on a proxy, as NPCStatesComponent applies its

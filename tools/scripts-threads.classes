@@ -10,6 +10,7 @@ AIHitReactionTask < AIbehaviortaskScript < AIBehaviorScriptBase < IScriptable
 AISubActionApplyTimeDilation_Record_Implementation < IScriptable
 AISubActionAttackWithWeapon_Record_Implementation < IScriptable
 AISubActionConditionalFailure_Record_Implementation < IScriptable
+AISubActionShootWithWeapon_Record_Implementation < IScriptable
 AIWeapon < IScriptable
 BackpackMainGameController < gameuiMenuGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 BaseBullet < BaseProjectile < ItemObject < TimeDilatable < GameObject < GameEntity < Entity < IScriptable

@@ -55,6 +55,15 @@ public class TandemShots {
   // hits on our V are ours to apply (IsSimulatedHit), whatever flight time.
   private let m_recentBy: array<EntityID>;
   private let m_recentAt: array<Float>;
+  // (probe) Host: our NPCs whose shooting action runs at a puppet with no
+  // shot fired yet (since, last seen), and those said.
+  private let m_holdBy: array<EntityID>;
+  private let m_holdSince: array<Float>;
+  private let m_holdSeen: array<Float>;
+  private let m_holdSaid: array<EntityID>;
+  // Guest: proxies whose own brain fired a shot, to put off again on the
+  // tick (never from inside their behaviour's update).
+  private let m_awake: array<EntityID>;
 
   public func Start(game: GameInstance) -> Void {
     this.m_game = game;
@@ -77,6 +86,7 @@ public class TandemShots {
   // it, the session keeps the list).
   public func ResayForTests() -> Void {
     ArrayClear(this.m_logged);
+    ArrayClear(this.m_holdSaid);
   }
 
   private func Once(key: CName, text: String) -> Void {
@@ -94,6 +104,7 @@ public class TandemShots {
     this.ShowReports();
     this.FireIncoming(now);
     this.FinishCatchUps(now);
+    this.PutOffAwake();
   }
 
   // ---- host ----
@@ -237,6 +248,151 @@ public class TandemShots {
     let at = combat.GetWorldPosition();
     let from = Vector4.IsZero(point) ? "no point" : s"its point \(Vector4.Distance(point, at)) m from the puppet";
     this.Once(ours ? n"namedOurV" : n"namedOther", s"shots: a shot of ours names \(whom), \(Vector4.Distance(target.GetWorldPosition(), at)) m from player \(player)'s puppet, its combat target (\(from)): not announced (said once)");
+  }
+
+  // (probe) Host: AISubActionShootWithWeapon.Update ran for an NPC (the
+  // wrap below). Placide and the Defender droid held their upper body in
+  // Shoot at the partner's puppet for 40 s and never reached AIWeapon.Fire
+  // (no `shots:` line, NpcShot nor NpcShotAt sent, b33, §13.207): after 3 s
+  // of one such action with no shot, which of its own early returns holds,
+  // once per NPC.
+  // script logic: (probe) bookkeeping of a log line, no rule of play
+  public func Shooting(context: ScriptExecutionContext, record: wref<AISubActionShootWithWeapon_Record>, duration: Float) -> Void {
+    let npc = ScriptExecutionContext.GetOwner(context) as ScriptedPuppet;
+    if !IsDefined(npc) || !IsDefined(record) {
+      return;
+    }
+    let id = npc.GetEntityID();
+    if ArrayContains(this.m_holdSaid, id) {
+      return;
+    }
+    let now = this.Now();
+    let i = ArrayFindFirst(this.m_holdBy, id);
+    if i < 0 {
+      let ai = npc.GetAIControllerComponent();
+      let combat = IsDefined(ai) ? FromVariant<wref<GameObject>>(ai.GetBehaviorArgument(n"CombatTarget")) : null;
+      if TandemThreats.IsPuppet(combat) && TandemOwn.Entity(this.m_game, id) {
+        if ArraySize(this.m_holdBy) >= 32 {
+          this.Fired(this.m_holdBy[0]);
+        }
+        ArrayPush(this.m_holdBy, id);
+        ArrayPush(this.m_holdSince, now);
+        ArrayPush(this.m_holdSeen, now);
+      }
+      return;
+    }
+    // Not seen for a second: another shooting action, counted afresh.
+    if now - this.m_holdSeen[i] > 1.0 || now < this.m_holdSeen[i] {
+      this.m_holdSince[i] = now;
+    }
+    this.m_holdSeen[i] = now;
+    if now - this.m_holdSince[i] < 3.0 {
+      return;
+    }
+    ArrayPush(this.m_holdSaid, id);
+    let system = this.System();
+    let npcId = IsDefined(system) ? system.SharedNpcOf(id) : 0u;
+    TandemNative.Log(s"shots: npc \(npcId) (\(TandemNames.Of(npc.GetRecordID()))) shoots at a puppet for \(now - this.m_holdSince[i]) s with no shot fired: \(this.HoldOf(context, record, duration)) (said once)");
+  }
+
+  // One of our NPCs fired (AIWeapon.Fire): not held.
+  public func Fired(id: EntityID) -> Void {
+    let i = ArrayFindFirst(this.m_holdBy, id);
+    if i >= 0 {
+      ArrayErase(this.m_holdBy, i);
+      ArrayErase(this.m_holdSince, i);
+      ArrayErase(this.m_holdSeen, i);
+    }
+  }
+
+  // script logic: (probe) vanilla's own early returns of
+  // AISubActionShootWithWeapon.Update (final.reds:417618-417686), in its
+  // order, read to name the one that holds
+  private func HoldOf(context: ScriptExecutionContext, record: wref<AISubActionShootWithWeapon_Record>, duration: Float) -> String {
+    let owner = ScriptExecutionContext.GetOwner(context);
+    let weapon: wref<WeaponObject>;
+    let slot = 0;
+    while slot < record.GetWeaponSlotsCount() && !IsDefined(weapon) {
+      weapon = GameInstance.GetTransactionSystem(this.m_game).GetItemInSlot(owner, record.GetWeaponSlotsItem(slot).GetID()) as WeaponObject;
+      slot += 1;
+    }
+    if !IsDefined(weapon) {
+      return s"no weapon in its action's \(record.GetWeaponSlotsCount()) slot(s)";
+    }
+    if record.Delay() > 0.0 && duration < record.Delay() {
+      return s"its action's delay (\(record.Delay()) s, at \(duration) s)";
+    }
+    let count = record.GetPauseConditionCount();
+    let c = 0;
+    while c < count {
+      let condition = record.GetPauseConditionItem(c);
+      if IsDefined(condition) && AICondition.CheckActionCondition(context, condition) {
+        return s"its pause condition \(TandemNames.Of(condition.GetID())) (\(c + 1) of \(count)) holds";
+      }
+      c += 1;
+    }
+    let held = TandemNames.Of(ItemID.GetTDBID(weapon.GetItemID()));
+    if !weapon.IsAttached() {
+      return s"its \(held) not attached";
+    }
+    if AIWeapon.HasExceededDesiredNumberOfShots(weapon) {
+      return s"its \(held)'s shots for this action done";
+    }
+    let next = AIWeapon.GetNextShotTimeStamp(weapon);
+    if duration < next {
+      return s"its \(held)'s next shot due at \(next) s, the action at \(duration) s";
+    }
+    if Equals(AIActionHelper.GetLastRequestedTriggerMode(weapon), gamedataTriggerMode.Charge) {
+      return s"its \(held) charging";
+    }
+    // None: then whom the action's target record names (AIWeapon.Fire's).
+    let target: wref<GameObject>;
+    let at = new Vector4(0.0, 0.0, 0.0, 0.0);
+    AIActionTarget.Get(context, record.Target(), false, target, at);
+    let whom = !IsDefined(target) ? "nobody" : TandemThreats.IsPuppet(target) ? "a puppet" : target.IsPlayer() ? "our V" : NameToString(target.GetClassName());
+    return s"none of its early returns (its \(held), its action's target \(whom), point \(Vector4.IsZero(at) ? "none" : s"\(Vector4.Distance(at, owner.GetWorldPosition())) m from it"))";
+  }
+
+  // ---- (guest) a proxy's own brain ----
+
+  // AIWeapon.Fire with a proxy as the shooter (NpcAnims.reds' wrap). The
+  // proxy fires the host's shots at our V through AI_ShootAt (Fire below),
+  // never through AIWeapon.Fire: this is the proxy's own behaviour. Placide's
+  // and the Defender droid's proxies fired at our V by the hundred, dropped
+  // as their own hits, while the host's NPC fired none (b33, §13.207). Its
+  // brain on: the shot is dropped and the brain put off again on the tick.
+  // True: dropped.
+  public func ProxyFires(owner: wref<GameObject>, target: ref<GameObject>) -> Bool {
+    let npc = owner as ScriptedPuppet;
+    if !IsDefined(npc) {
+      return false;
+    }
+    let system = this.System();
+    let proxy = IsDefined(system) ? system.NpcOfProxy(npc.GetEntityID()) : 0u;
+    let whom = !IsDefined(target) ? "a point" : target == GetPlayer(this.m_game) ? "our V" : NameToString(target.GetClassName());
+    if !TandemProxies.Awake(npc) {
+      this.Once(n"proxyFiresAsleep", s"shots: proxy \(proxy) fires at \(whom) through AIWeapon.Fire with its brain off: left to fire (said once)");
+      return false;
+    }
+    if !ArrayContains(this.m_awake, npc.GetEntityID()) {
+      ArrayPush(this.m_awake, npc.GetEntityID());
+    }
+    this.Once(n"proxyFiresAwake", s"shots: proxy \(proxy)'s own brain is on and fires at \(whom): its shot dropped, its brain put off again (said once)");
+    return true;
+  }
+
+  // The proxies whose own brain fired: off again, on the game thread.
+  private func PutOffAwake() -> Void {
+    if ArraySize(this.m_awake) == 0 {
+      return;
+    }
+    for id in this.m_awake {
+      let npc = GameInstance.FindEntityByID(this.m_game, id) as ScriptedPuppet;
+      if IsDefined(npc) && TandemOwn.IsProxy(this.m_game, id) {
+        TandemProxies.Pacify(npc);
+      }
+    }
+    ArrayClear(this.m_awake);
   }
 
   // The time between hits' base coefficient of a target (TBHsBaseCoefficient).
@@ -657,6 +813,11 @@ public class TandemShots {
     ArrayClear(this.m_boostFactor);
     ArrayClear(this.m_recentBy);
     ArrayClear(this.m_recentAt);
+    ArrayClear(this.m_holdBy);
+    ArrayClear(this.m_holdSince);
+    ArrayClear(this.m_holdSeen);
+    ArrayClear(this.m_holdSaid);
+    ArrayClear(this.m_awake);
     ArrayClear(this.m_givenTo);
     ArrayClear(this.m_givenAt);
   }
