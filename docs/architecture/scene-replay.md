@@ -816,7 +816,8 @@ pick … said for the players near (a silent option)` / `was spoken` on the
   (a listener's voice and subtitle by distance, a silent pick read and not
   voiced, the hub's fallback, the end). In game:
   `pair-listen-vendor`, `pair-listen-host`, `pair-listen-romance`,
-  `pair-listen-far` ([`coverage.md`](coverage.md)); `test query subtitles`
+  `pair-listen-far`, `pair-listen-npc` (a real scene: Viktor's clinic
+  dialogue, an NPC's line) ([`coverage.md`](coverage.md)); `test query subtitles`
   reads the board (each line's id, own or stand-in, type, name, text),
   `cmd story listen` the stage, the board and the pose stream's writes.
   At Viktor's clinic neither scene speaks by itself (2026-12-05: Misty's
@@ -824,7 +825,7 @@ pick … said for the players near (a silent option)` / `was spoken` on the
   shares there; Viktor's dialogue, now classified and listened in as V
   arrives, waits for V's choice): after 15 s with no line, the scenarios
   show one of the owner's V's on its own board (`story line`), the path a
-  spoken pick takes.
+  spoken pick takes; `pair-listen-npc` takes none but an NPC's.
 - **Known limits**: a scene played outside its quest (`story scene play`)
   is classified from its resource (`engine::NoteTestScene`), not proven to
   hold V at tier 2 as a real vendor's does. The loader's token for a
