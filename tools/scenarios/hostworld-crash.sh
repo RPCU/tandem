@@ -7,6 +7,14 @@
 # next load of that V. Unattended: every check is read from the log.
 fresh_vrecord
 ensure join host_world=on
+# Our V as our save has it: a test game never saves, so gains an earlier
+# scenario gave live only in memory, the record's baseline would be taken
+# after them, and the save loaded after the crash would not match it: held
+# (b32, after a hostworld-leave that failed before its own reload).
+mark
+cmd test reload
+expect 'campaign: a world loaded' 120
+expect 'playing' 60
 # An entry of our story whose people stand near us waits until they stream out.
 allow_fallback "host entry"
 mark
