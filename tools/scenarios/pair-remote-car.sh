@@ -8,9 +8,10 @@
 ensure host
 partner_join
 # The partner takes the nearest car (the take control quickhack's own
-# event): a shared vehicle our game runs.
-pcmd remote car
-expect_partner 'remote: our V takes control of vehicle [0-9a-f]+ \(shared vehicle [0-9]+\)' 10
+# event): a shared vehicle our game runs. Asked again until one stands near:
+# a guest just joined spawns its proxies' bodies two a second, and the
+# nearest car then was its own crowd's (no hand-over: 2026-12-05).
+await_preport 30 'remote: our V takes control of vehicle [0-9a-f]+ \(shared vehicle [0-9]+\)' remote car theirs
 car=$(psince | grep -oE 'takes control of vehicle [0-9a-f]+ \(shared vehicle [0-9]+\)' | tail -1 | grep -oE '[0-9]+\)$' | tr -d ')')
 note "the shared vehicle: $car"
 [ -n "$car" ] && [ "$car" != 0 ] || fail "the partner took a car that is not shared (a player's car?)"

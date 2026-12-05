@@ -27,7 +27,8 @@
 // takes the nearest camera, as its control gives it) | remote turret (the
 // nearest turret not the police's) |
 // remote nest (a sniper nest) | remote car (the take control quickhack's
-// own event on the nearest vehicle another game runs, else the nearest) | remote own (our summoned car) | remote push SPEED (our remote car pushed ahead, m/s) | remote
+// own event on the nearest vehicle another game runs, else the nearest) |
+// remote car theirs (only one another game runs, else none) | remote own (our summoned car) | remote push SPEED (our remote car pushed ahead, m/s) | remote
 // off (back to our V).
 
 // Our V's remote view as read now.
@@ -319,13 +320,16 @@ public class TandemRemoteView {
       let traffic = TandemTraffic.Of(game);
       // One another game runs first, the quickhack's case worth testing (the
       // nearest was the partner's own traffic: pair-remote-car, 2026-12-01).
+      // "theirs": no other (a guest just joined has its proxies' bodies yet
+      // to come, two a second, and took its own crowd car: 2026-12-05).
+      let theirs = ArraySize(words) > 2 && Equals(words[2], "theirs");
       let car = IsDefined(traffic) ? traffic.NearestProxyBody(player.GetWorldPosition(), 40.0) : null;
-      if !IsDefined(car) && IsDefined(traffic) {
+      if !IsDefined(car) && IsDefined(traffic) && !theirs {
         car = traffic.NearestBody(player.GetWorldPosition(), 40.0);
       }
       let ps = IsDefined(car) ? car.GetVehiclePS() : null;
       if !IsDefined(ps) {
-        TandemNative.Log("remote: no vehicle within 40 m");
+        TandemNative.Log(theirs ? "remote: no vehicle another game runs within 40 m" : "remote: no vehicle within 40 m");
         return;
       }
       // The quickhack's own action, to the car's state (its takeover hook
