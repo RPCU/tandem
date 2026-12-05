@@ -44,7 +44,16 @@ expect 'scene play: state: ' 5
 since | grep -F 'scene play: state: ' | tail -1 | has -F 'our V in a scene' ||
   fail "the scene gives V no part ($(since | grep -F 'scene play: state: ' | tail -1 | sed 's/.*state: //' | cut -c1-200)): listen-in needs one that holds V (SCENE, ENTRY, HAND)"
 expect 'listen: our conversation 0x[0-9a-f]+ plays for the players near' 15
-expect 'listen: our line said for the players near' 30
+# A line of it. Misty's live_in waits for V at her door (31 m from the
+# clinic, and not an NPC our game shares there: npc 0, 2026-12-05), and
+# Viktor's dialogue waits for V's choice: no line of the scene's own may
+# come. Then one of our V's, shown on our own subtitle board (story line),
+# as a spoken pick is: the same path to the players near.
+if ! await 'listen: our line said for the players near' 15 >/dev/null; then
+  note "no line of the scene's own in 15 s: our V's (story line)"
+  cmd story line A listen-in test line
+  expect 'listen: our line said for the players near \(npc 0, player [0-9]+' 10
+fi
 pause 3 # settle: nothing of our conversation may reach the partner in this window (the checks below)
 # Beyond reach: nothing of it on the partner's game.
 pcmd story listen

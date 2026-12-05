@@ -79,6 +79,14 @@ enum class Tag : std::int8_t {
 ScenePrivacy g_privacy;                         // set at load
 std::vector<std::uint64_t> g_private, g_public; // their path hashes
 std::map<std::uint64_t, SceneClass> g_cache;    // game thread
+std::uint64_t g_lastSaid = 0;                   // the class last logged (game thread)
+
+const char *KindText(SceneClass kind) {
+  return kind == SceneClass::Romance  ? "private (romance)"
+         : kind == SceneClass::Minor  ? "listened in (minor)"
+         : kind == SceneClass::Marked ? "private (listed)"
+                                      : "important";
+}
 
 // The loader's load by path (scenetest.cpp measured it): a scene's resource
 // not findable by its token is asked for and held here until read. Game thread.
@@ -332,6 +340,12 @@ SceneClass ClassifyRecentScene(std::uint32_t maxAgeMs, std::string &why) {
   }
   if (const auto it = g_cache.find(path); it != g_cache.end()) {
     why = "known";
+    // Said again when another scene came between (a scene played twice in
+    // a game's run: each play's log, and the tests', name its class).
+    if (g_lastSaid != path) {
+      g_lastSaid = path;
+      log::Info("scenes: {:#x} is {} (known)", path, KindText(it->second));
+    }
     return it->second;
   }
   auto *loader = RED4ext::ResourceLoader::Get();
@@ -377,9 +391,8 @@ SceneClass ClassifyRecentScene(std::uint32_t maxAgeMs, std::string &why) {
     why = "unreadable";
   g_asked = {}; // read: let go (its class is cached)
   g_cache[path] = result;
-  const char *kind = result == SceneClass::Romance ? "private (romance)"
-                     : result == SceneClass::Minor ? "listened in (minor)"
-                                                   : "important";
+  const char *kind = KindText(result);
+  g_lastSaid = path;
   log::Info("scenes: {:#x} is {} ({})", path, kind, why);
   if (Observer::On()) {
     std::string actors;

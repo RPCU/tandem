@@ -59,7 +59,24 @@ expect 'listen: .+.s conversation [0-9]+ begins \(play [0-9]+, .* s in\): we lis
 expect 'listen: npc [0-9]+ acts in .+.s conversation' 10
 expect 'listen: npc [0-9]+ follows .+.s conversation' 10
 # A line: said on the partner's game, voiced and shown on ours.
-expect_partner 'listen: our line said for the players near' 30
+# A line of it. Misty's live_in waits for V at her door (31 m from the
+# clinic, and not an NPC our game shares there: npc 0, 2026-12-05), and
+# Viktor's dialogue waits for V's choice: no line of the scene's own may
+# come. Then one of the partner's V's, shown on its own subtitle board (story line),
+# as a spoken pick is: the same path to the players near.
+said=''
+for _ in $(seq 1 15); do
+  if psince | has 'listen: our line said for the players near'; then
+    said=1
+    break
+  fi
+  pause 1 # settle: a line of the scene's own, read once a second (15 s at most)
+done
+if [ -z "$said" ]; then
+  note "no line of the scene's own in 15 s: the partner's V's (story line)"
+  pcmd story line A listen-in test line
+  expect_partner 'listen: our line said for the players near \(npc 0, player [0-9]+' 10
+fi
 expect 'listen: .+.s line [0-9]+ \(npc [0-9]+.*\): voiced, subtitle shown' 10
 cmd test query subtitles
 expect 'test query: subtitles = [0-9]+ (own|stand-in) [0-9]+ ' 5
