@@ -96,6 +96,16 @@ taken)`, and no NPC was within 60 m of V when the command ran (the
     (for two names in the table), then updates agents. It is what quests
     use, and it is saved with the game.
     Read from the decompiled code, not run. [2.5-untested]
+- **A per-agent attitude is set both ways** (Ghidra on the 2.50 exe,
+  `tools/re/decompile`, 2026-12-06): `AttitudeAgent.SetAttitudeTowards`
+  (native 0x142b4a948) calls the attitude manager (agent +0xB8) at vtable
+  slot +0x228 (0x14048b73c, `gameCAttitudeManager` vtable 0x143136860):
+  for two different agents it writes the per-pair map at manager +0x190
+  as map[a][b] and map[b][a] (0x14048ac70), then sends each agent its
+  change event. `GetAttitudeTowards` (0x1401993c4 → slot +0x230,
+  0x1402694dc) reads that map first, else the group relation. So one call
+  on a proxy's agent towards our V also sets our V's towards the proxy.
+  Read from the decompiled code, not run. [2.5-untested]
 - Since then: a puppet is put in its group first, then gets
   `SetAttitudeRelation` from it to every group seen (reaching the agents
   around), and every 2 s each NPC within 60 m of V or a puppet gets its
