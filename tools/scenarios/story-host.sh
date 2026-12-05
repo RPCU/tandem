@@ -25,6 +25,7 @@ cmd story hub
 expect 'choice: our hub 4242 sent \(2 options\)' 10
 expect_peer "hub: 4242 'Test' with 2 options" 10
 expect 'choice: player [0-9]+ suggests 1 \(marked on the hub\)' 10
+# patterns: the marks' key is "hub N: NAME on I" (Dialogue.reds), a value with a colon, which the collector takes for none
 expect 'choice: marks on hub 4242: tandem-peer on 1 \(suggests\)' 5
 cmd story hub close
 expect_peer 'hub: 4242 closed' 10

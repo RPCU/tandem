@@ -1023,16 +1023,16 @@ trace-replay`): a change to core that alters what a recorded session
    threads, `refs:check` our names and records. Of the 134 record literals
    the scripts name, 113 are named by the game's own scripts too and ours
    are in `tweaks/tandem`; 8 are known only to the game's TweakDB, which a
-   check can read once `r6/cache/tweakdb.bin` is cached from the game
-   machine (a record id is its name's CRC-32 and length).
+   check can read once `r6/cache/tweakdb_ep1.bin` is cached from the game
+   machine (a record id is its name's CRC-32 and length): `record-names.py
+   tweakdb` does for the mock's, the simulator's and the scenarios'.
 
 ### What the game runs caught
 
 The in-game sweeps b29 to b33 and the test loop of 2026-12-05 (PRs #382 to
-#434): about 100 distinct failure causes. 10 were mistakes a check can
+#434): about 100 distinct failure causes. 20 were mistakes a check can
 see without the game, now refused (`task scenarios:check`,
-`names:check`, `clocks:check`, all in CI); 10 more could be, with a check
-not written yet; the rest needed the game.
+`names:check`, `clocks:check`, all in CI); the rest needed the game.
 
 <!-- prettier-ignore -->
 | What failed | Failures | Caught now by |
@@ -1043,21 +1043,19 @@ not written yet; the rest needed the game.
 | `\| grep -q` under pipefail (SIGPIPE on an early match) | travel, three-players, proof-wreck; 2 more in `scenario.sh` fixed | `scenarios-check.py`: no `\| grep -q` outside quotes in the scenarios and the pipefail tools; `\| has` |
 | a time on engine time compared with one on sim time | strand-dogtown | `scripts-clocks.py` (`task clocks:check`) |
 | a mock flag without a test value (`tests/peer_flags.sh`), seen only by CI's built peer | main's core tests after #416 | `scenarios-check.py`: the usage's flags against the table and the parser |
+| a number the line prints otherwise: `0 s` for a script Float (`0.000000 s`), `shared vehicle 0` from a ternary that prints it only when not 0, `2.00` from `FloatToStringPrec` (`2`) | pair-device-steam, pair-remote-own-car, hostworld-leave | `scenarios-patterns.py`: a local typed by its own values, the ternary's condition, `FloatToStringPrec`; a number matched only inside another topic's notice texts; `expect_value V '~' RE` against the line that builds the value |
+| a variable of one word given a class name too (`at camera $camera: `) | pair-remote-camera | `scenarios-patterns.py`: a variable set by `cut -d' ' -fN` (or `grep -oE '[…]+'`, `awk`) is that class, the line read with each `Class.Func(...)` its own class's |
+| a flag the mock's mode does not take (the harness's `--trace FILE` to `sim`) | soak-host, soak-guest | `scenarios-check.py`: every flag of `peer`, `peer2`, `host_world`, `play` and `tandem-peer MODE` (and of the variables they expand), and each flag the harness adds, against that mode's usage text (`Usage()`, `SimUsage()`, `shape`'s) |
+| a record 2.50's TweakDB lacks in the mock or the simulator (`BaseStatusEffect.OpticalCamoPlayerBuff`, a car of 2.50's mods); 6 more in the simulator fixed | soak-host, soak-guest | `record-names.py`: every record `peer/` and the scenarios name is in `tools/records-2.50.txt` (`record-names.py tweakdb [FILE]` writes it from `r6/cache/tweakdb_ep1.bin`; with the file cached, `TANDEM_TWEAKDB`, checked current) |
+| a search by name (`name:woodman`) that finds no record of our names table, or none of the kind asked (Woodman: rarity Normal) | boss-woodman, boss-catalogue | `record-names.py`: each `name:PART` finds a boss record (rarity Boss, a Chimera, a Cerberus) of the table, as `tools/records-2.50.txt` reads it |
+| the game's port 27450 of a program of the scenario's own rewritten into the game's (`pcmd` moved proof-loss-cover's shaper port) | proof-loss-cover | `scenarios-check.py`: a `tandem-peer shape` port written 27450, or what is made of it, given to a helper that rewrites 27450 (the harness's, read from `tools/scenario.sh`), or to one that hands it to such a helper |
+| a value read since a mark from a line a command wrote before it | pair-phone-choices | `scenarios-check.py`: `$(since \| grep 'RE')` after `mark` whose line an `await_report` command wrote before it, the command not sent since |
+| a line said once per game run awaited after a mark (the host said the keys' line at its start) | pair-hostworld-nodes | `scenarios-patterns.py`: a line under `if !this.m_x { this.m_x = true; … }`, the field never false again; `HostWorld.reds` says that line each session now |
 
-Each check runs a self-check of the mistake it was written for first.
-Offline-possible, not checked yet: a pattern against a value whose type
-the collector does not know (a struct field's Float, `0 s` for
-`0.000000 s`: pair-device-steam; a class name between two words:
-pair-remote-camera; a suffix the line leaves out: pair-remote-own-car;
-`2.00` for an Int: hostworld-leave), a flag passed to a mode that lacks it
-(`sim --trace FILE`: soak-host, soak-guest), a record 2.50's TweakDB lacks
-in the mock or the sim (soak-host, soak-guest; needs `tweakdb.bin`
-cached), a rewrite in the harness (`pcmd` moved proof-loss-cover's shaper
-port), a value read after its mark (pair-phone-choices), a record found
-by name (`name:woodman`) the names table lacks, the joining game's line
-awaited in the host's (pair-hostworld-nodes: both are games; needs each
-line's role). A scenario deleted while a rerun list names it stops at once
-(`no scenario NAME`).
+Each check runs a self-check of the mistake it was written for first. A
+pattern the collector cannot follow (a value with a colon, a native's
+own report) says so under `# patterns: WHY`. A scenario deleted while a
+rerun list names it stops at once (`no scenario NAME`).
 
 **Game-only** (about 80): the engine's behaviour behind a feature (shots
 aimed at a point, melee NPCs taunting a puppet, a grab's blows, boss
