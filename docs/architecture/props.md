@@ -190,26 +190,35 @@ Each ends in the scenario runner's `PASS` or `FAILED` line; the verdict is
 the bodies' places read on the game (`test query prop`) against the mock
 player's word.
 
-- **props-host**: the game hosts, the mock guest beside our V; our V
-  breaks a breakable and a part it frees falls (`break_prop`, below): our
-  game follows it (the break's freed parts, `FollowBroken`), then
-  `props push` on it. Checks, each time: the mock hears the part move and
-  its rest, and the rest it heard is where the game's body lies (within
-  0.25 m); the game is not held by anyone; the touches the engine told
-  are noted (Open). Look for: the part tumbling as alone.
-- **props-guest**: our break first, out of any session (as the host's
-  break replayed here frees it in play), then the game joins a mock host
-  at the freed part; the mock moves it 2 m east (`--prop E/P`). Checks: our instance held to the host's word,
-  then at rest within 0.25 m of the host's rest, given back to our physics
-  (not kinematic). Then `props push`: the mock hears our push, moves it,
-  and our body lies at its new rest. Look for: no stutter while held, no
-  hop at the rest.
-- **props-latecomer**: our break first, as props-guest; the mock host
-  moved the freed part before we joined (our
-  game out of any session until its rest: `coop leave`, then `coop join`);
-  our body is put at the record's rest within 0.25 m.
-- All three need a body physics moves, made as a player makes one, no
-  spot found by hand: no placed entity's body is dynamic before something
+- **props-host**: the game hosts, the mock guest beside our V; a world
+  node's body by the test field (`node_prop`, below) pushed by
+  `props push ID/PART` as a touch: our game finds it moving and follows
+  it. Checks: the mock hears it move and rest, the rest it heard is where
+  the game's body lies (within 0.25 m); the game is not held by anyone;
+  node touches were found. Look for: the bag tumbling as alone.
+- **props-guest**: the game joins a mock host beside the node's body; the
+  mock moves it 2 m east (`--prop E/P`). Checks: our instance held to the
+  host's word, then at rest within 0.25 m of the host's rest, given back
+  to our physics (not kinematic). Then `props push`: the mock hears our
+  push, moves it, and our body lies at its new rest. Look for: no stutter
+  while held, no hop at the rest.
+- **props-latecomer**: the mock host moved the node's body before we
+  joined (our game out of any session until its rest: `coop leave`, then
+  `coop join`); our body is put at the record's rest within 0.25 m.
+- **props-late-guest**: the game hosts alone, pushes the node's body, it
+  rests (ours to say: the record); a mock guest joining afterwards hears
+  that rest, within 0.25 m of our body.
+- `node_prop` (`tools/scenario.sh`) takes the first `nodeprop ID/PART X Y
+  Z` of `tools/scenarios/placed.txt` our game has in its world (`test
+  query prop ID/PART`): a rolled camping bag and a postal box 14 m from
+  where the test reset leaves V, from `task re:sectors -- props` (2.50
+  sectors). No search, no break.
+- **props-break-host** (an entity's body, as props-host was before
+  2026-12-05): our V breaks a breakable and a part it frees falls
+  (`break_prop`, below): our game follows it (the break's freed parts,
+  `FollowBroken`), then `props push` on it; the same checks.
+- An entity's body physics moves, made as a player makes one, no spot
+  found by hand (props-break-host): no placed entity's body is dynamic before something
   hits it (none says `simulated true kinematic false` before). `break_prop` (`tools/scenario.sh`) stands V by breakables
   with a body (`props breakables [M]`: a destruction component whole and a
   body, a lamp post, a road sign; one with none, as the three

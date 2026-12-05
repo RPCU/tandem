@@ -810,6 +810,26 @@ break_prop() {
   done
   fail "no break freed a part physics moves within $radius m of the last spot found, any fixture or the ${PROPS_PINS:-64} nearest activity pins (${#searched[@]} places searched, $tries broken)"
 }
+# node_prop: a world node's body (props.md, "World nodes") by the test
+# field, as the game's sectors place it (tools/scenarios/placed.txt:
+# nodeprop ID/PART X Y Z, from `task re:sectors -- props`): the first one
+# our game has in its world (test query prop). No search, no break: the
+# test reset leaves V 14 m from them. Sets $prop (the node's name, hex),
+# $prop_part, $prop_from (where its sector puts it) and $prop_at (where our
+# game has it).
+node_prop() {
+  local name x y z body bx by bz how kin
+  while read -r name x y z; do
+    query body prop "$name"
+    [ "$body" != none ] || continue
+    read -r bx by bz how _ kin _ <<<"$body"
+    prop=${name%/*} prop_part=${name#*/} prop_from="$x $y $z" prop_at="$bx $by $bz"
+    note "a world node's body: $name, placed at $x $y $z, here at $prop_at ($how, kinematic $kin)"
+    return 0
+  done < <(awk '$1 == "nodeprop" { print $2, $3, $4, $5 }' tools/scenarios/placed.txt)
+  cmd props nodes 30
+  fail "no world node body of tools/scenarios/placed.txt in our world (props nodes 30: what the game has round V)"
+}
 # find_glass: our V stands within GLASS_RADIUS m (30) of something
 # breakable, a placed entity with a destruction part not broken yet (a
 # Window, a DisplayGlass, a road sign), found by the game itself: `glass
