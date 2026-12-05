@@ -1058,7 +1058,13 @@ pair-blade-deflect (b32, host instance a, partner c; arms-guest also b30).
   `DefeatedWithRecover`), else `Defeated`; `CanDieCondition` (`:172829`)
   keeps such a hit from killing. The guest now predicts a kill only for a
   lethal last blow (`combat::LastBlowOf`), and a knock-out the owner says
-  of a kill shown first leaves the body down. [2.5-untested]
+  of a kill shown first gets a new body lying unconscious (npcs.md,
+  "Outcomes"). With `UnconsciousImmunity` above 0 a non-lethal last blow
+  gives `Defeated`, not `Unconscious` (`OnPotentialDeath`, `:109543`):
+  alive, its proxies lie limp (`NpcHealth` `kNpcDefeated`). Applying
+  `Defeated` sends `DefeatedEvent` (`HandleDefeated`: the killer's reward,
+  `OnIncapacitated`); `Unconscious` and `DefeatedWithRecover` only mark
+  the puppet (`OnStatusEffectApplied`). [2.5-untested]
 - **The blade's deflected bullet is named.** The deflect's strike reaches
   the host's NPC with `Attacks.Reflexes_Right_Milestone_2_Deflect`
   (`ParryDeflect` after a parry, `:177891`): logged as
