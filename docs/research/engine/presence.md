@@ -97,6 +97,13 @@ this, sfx.Name())` when the effect is applied and stops them when it is
   `npcMovementDirection`, `stance`, `animVariation`, `hitSource` as Int32;
   `useInitialRotation`, `hitDirectionWs: Vector4`, `angleToAttack`,
   `initialRotationDuration`). [2.5-untested]
+- `EvaluateHit` counts every hit it takes first (`IncrementHitCountData`,
+  `GetHitCountDataArrayCurrent()`, `:185039`); an NPC mounted in a vehicle
+  or grappled then gets a twitch (`StoreHitData`,
+  `SendTwitchDataToAnimationGraph`) and returns without stamping
+  `m_previousHitTime` (`GetLastHitTimeStamp()` unchanged, `:184642`).
+  Seen on a seated puppet in soak-host, 2026-12-05 (tandem's
+  `hit shown by twitch` fallback, fixed). [2.5-untested]
 - **Only a twitch is the component's own**:
   `SendTwitchDataToAnimationGraph()` (`:187759`) applies the feature under
   `n"hit"` and pushes the event `n"hit"`. Every other reaction is the
