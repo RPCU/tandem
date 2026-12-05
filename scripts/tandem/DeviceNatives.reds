@@ -34,6 +34,9 @@ public native class TandemDeviceNative extends IScriptable {
   // moment after the hack it played ended (endedAgo seconds ago, < 0: none),
   // while the session's word (known, wanted) glitches or says nothing.
   public static native func SeenFlags(flags: Int32, known: Bool, wanted: Int32, endedAgo: Float) -> Int32
+  // The flags a guest tells the host of its copy's change: without the
+  // glitch of a hack its copy played that ended (endedAgo, as SeenFlags).
+  public static native func ToldFlags(flags: Int32, endedAgo: Float) -> Int32
   // Whether our copy's flags are the session's word (wanted); with every
   // device exposed by default, the exposed bit is not compared.
   public static native func Matches(flags: Int32, wanted: Int32, exposedByDefault: Bool) -> Bool
@@ -41,9 +44,10 @@ public native class TandemDeviceNative extends IScriptable {
   // (kind: HackKindOf, -1 none; byOurV: its executor is our V).
   public static native func TellsHack(kind: Int32, started: Bool, byOurV: Bool) -> Bool
   // Another player's hack marked "Hacked by NAME": while a hack of theirs
-  // our copy plays holds (playing) or it glitches, on any device; a turn or
-  // a shutdown on an enemy's.
-  public static native func Marked(status: Int32, flags: Int32, enemy: Bool, playing: Bool) -> Bool
+  // our copy plays holds (playing) or it glitches, on any device (unless
+  // kind, that hack's, lures nobody: a trap's glitch once set off; -1 none
+  // known); a turn or a shutdown on an enemy's.
+  public static native func Marked(status: Int32, flags: Int32, enemy: Bool, playing: Bool, kind: Int32) -> Bool
   // How long a hack of theirs is marked at least (one at once: a trap).
   public static native func HackMarkLeast() -> Float
   // How long a hack's action waits for the device's willing investigators

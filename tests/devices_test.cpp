@@ -976,19 +976,43 @@ TEST_CASE("device hacks: our V's start of one is told, not its end, nor anyone e
 TEST_CASE("device hacks: a distraction is marked on any device, a turn or a shutdown on an "
           "enemy's") {
   constexpr auto G = proto::kDeviceGlitching;
-  CHECK(devices::Marked(proto::kDeviceOn, G, false, false));
-  CHECK(devices::Marked(proto::kDeviceOn, G, true, false));
-  CHECK(devices::Marked(proto::kDeviceOn, proto::kDeviceFriendly, true, false));
-  CHECK_FALSE(devices::Marked(proto::kDeviceOn, proto::kDeviceFriendly, false, false));
-  CHECK(devices::Marked(proto::kDeviceOff, proto::kDeviceHacked, true, false));
-  CHECK_FALSE(devices::Marked(proto::kDeviceOff, proto::kDeviceHacked, false, false));
-  CHECK_FALSE(devices::Marked(proto::kDeviceOn, proto::kDeviceHacked, true, false));
-  CHECK_FALSE(devices::Marked(proto::kDeviceDisabled, proto::kDeviceHacked, true, false));
-  CHECK_FALSE(devices::Marked(proto::kDeviceOff, 0, true, false));
+  CHECK(devices::Marked(proto::kDeviceOn, G, false, false, -1));
+  CHECK(devices::Marked(proto::kDeviceOn, G, true, false, -1));
+  CHECK(devices::Marked(proto::kDeviceOn, proto::kDeviceFriendly, true, false, -1));
+  CHECK_FALSE(devices::Marked(proto::kDeviceOn, proto::kDeviceFriendly, false, false, -1));
+  CHECK(devices::Marked(proto::kDeviceOff, proto::kDeviceHacked, true, false, -1));
+  CHECK_FALSE(devices::Marked(proto::kDeviceOff, proto::kDeviceHacked, false, false, -1));
+  CHECK_FALSE(devices::Marked(proto::kDeviceOn, proto::kDeviceHacked, true, false, -1));
+  CHECK_FALSE(devices::Marked(proto::kDeviceDisabled, proto::kDeviceHacked, true, false, -1));
+  CHECK_FALSE(devices::Marked(proto::kDeviceOff, 0, true, false, -1));
   // A hack of theirs our copy plays (an overload that disabled it, a trap
   // set off at once): marked while it holds, on any device.
-  CHECK(devices::Marked(proto::kDeviceDisabled, proto::kDeviceHacked, false, true));
-  CHECK(devices::Marked(proto::kDeviceOn, 0, false, true));
+  CHECK(devices::Marked(proto::kDeviceDisabled, proto::kDeviceHacked, false, true, -1));
+  CHECK(devices::Marked(proto::kDeviceOn, 0, false, true, -1));
+  // Glitching after a hack of theirs that lures (a distraction): marked; a
+  // trap set off, spent and glitching for good: not once it has played.
+  using K = proto::DeviceHackKind;
+  CHECK(devices::Marked(proto::kDeviceOn, G, false, false,
+                        static_cast<std::int32_t>(K::Distraction)));
+  CHECK(devices::Marked(proto::kDeviceOn, G, false, false,
+                        static_cast<std::int32_t>(K::GlitchScreen)));
+  CHECK_FALSE(
+      devices::Marked(proto::kDeviceOff, G, false, false, static_cast<std::int32_t>(K::Activate)));
+  CHECK_FALSE(
+      devices::Marked(proto::kDeviceOn, G, true, false, static_cast<std::int32_t>(K::Overload)));
+  CHECK(devices::Marked(proto::kDeviceOff, G, false, true, static_cast<std::int32_t>(K::Activate)));
+}
+
+TEST_CASE("device hacks: a guest never tells the glitch of a hack that ended") {
+  constexpr auto G = proto::kDeviceGlitching;
+  constexpr auto H = proto::kDeviceHacked;
+  // The game sets the hacked bit as the glitch ends: told without the glitch.
+  CHECK(devices::ToldFlags(H | G, 0.05f) == H);
+  CHECK(devices::ToldFlags(G, 0.f) == 0); // an activation's, at once
+  // While the hack plays, or long after: as it is.
+  CHECK(devices::ToldFlags(H | G, -3.f) == (H | G));
+  CHECK(devices::ToldFlags(G, devices::kGlitchHoldS) == G);
+  CHECK(devices::ToldFlags(proto::kDeviceOpen, 1.f) == proto::kDeviceOpen);
 }
 
 TEST_CASE("a device's quickhack plays on every other game, once, in its hacker's name") {
