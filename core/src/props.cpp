@@ -56,9 +56,9 @@ std::uint64_t NodeId(const proto::Vec3 &position, const proto::Quat &orientation
   return hash;
 }
 
-bool NodeTouched(bool simulated, bool kinematic, float speed, float fromV) {
-  return simulated && !kinematic && std::isfinite(speed) && speed >= kNodeTouchSpeed &&
-         fromV <= kShareRange;
+bool NodeTouched(bool simulated, bool kinematic, float speed, float fromV, bool woke) {
+  const bool moving = std::isfinite(speed) && speed >= kNodeTouchSpeed;
+  return simulated && !kinematic && (moving || woke) && fromV <= kShareRange;
 }
 
 std::uint64_t NodePart(std::uint8_t instance) { return kNodePartTag | instance; }

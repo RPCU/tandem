@@ -53,9 +53,13 @@ constexpr std::size_t kOrientation = 0x40; // Quaternion
 constexpr std::size_t kNode = 0x60;        // handle: the node
 constexpr std::size_t kState = 0x8C;       // byte
 constexpr std::uint8_t kAttached = 0x20;
-constexpr std::size_t kInstanceCount = 0xC4;    // u32, the node's instanceTransforms' size
-constexpr std::size_t kListener = 0x100;        // the instanced node's hit listener
-constexpr std::size_t kController = 0x168;      // its destruction controller (none: whole for good)
+constexpr std::size_t kInstanceCount = 0xC4; // u32, the node's instanceTransforms' size
+constexpr std::size_t kInstanceData = 0xB8;  // the node's instanceTransforms' data (0x20 each)
+constexpr std::size_t kListener = 0x100;     // the instanced node's hit listener
+constexpr std::size_t kController = 0x168;   // its destruction controller (none: whole for good)
+// Its woke bits (4 x u64): set by its hit listener (listener +0xD8, in the
+// code kHit's digest covers), the engine's first touch of that instance.
+constexpr std::size_t kWoke = 0x1D8;
 constexpr std::size_t kPresent = 0x1F8;         // its present bits (4 x u64)
 constexpr std::size_t kImpulseToDamage = 0x118; // floats, in the controller
 constexpr std::size_t kDamageThreshold = 0x11C;
@@ -173,6 +177,10 @@ std::uint64_t g_touches = 0, g_read = 0, g_breaks = 0, g_broke = 0;
 // The present bits of each destructible node as last read (game thread):
 // a bit that clears between two reads is a break.
 std::unordered_map<std::uint64_t, std::array<std::uint64_t, 4>> g_present;
+// The woke bits of each instanced node as last read (game thread): a bit
+// set between two reads is a touch.
+std::unordered_map<std::uint64_t, std::array<std::uint64_t, 4>> g_woke;
+std::uint64_t g_wakes = 0;
 
 std::uintptr_t Base() { return reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr)); }
 
@@ -358,6 +366,45 @@ std::array<std::uint64_t, 4> Present(const Held &held) {
   std::array<std::uint64_t, 4> bits{};
   std::memcpy(bits.data(), held.instance + kPresent, sizeof bits);
   return bits;
+}
+
+// An instanced node's woke bits (none for the other nodes: no listener).
+std::array<std::uint64_t, 4> Woke(const Held &held) {
+  std::array<std::uint64_t, 4> bits{};
+  if (held.kind == Kind::Instanced)
+    std::memcpy(bits.data(), held.instance + kWoke, sizeof bits);
+  return bits;
+}
+
+// The instanced node's hit listener, if it is the one measured (kHit).
+std::uint8_t *Listener(const Held &held) {
+  if (held.kind != Kind::Instanced || !g_hit)
+    return nullptr;
+  auto *listener = held.instance + kListener;
+  const auto vtable = Read<std::uintptr_t>(listener, 0);
+  if (!InGameImage(vtable) || Follow(reinterpret_cast<const std::uintptr_t *>(vtable)[2]) !=
+                                  reinterpret_cast<std::uintptr_t>(g_hit))
+    return nullptr;
+  return listener;
+}
+
+// Where an instanced node's instance `i` stands as its sector puts it: its
+// node's pose applied to its instanceTransforms entry.
+RED4ext::Vector4 PlaceOf(const Held &held, std::uint32_t i) {
+  const auto p = Read<RED4ext::Vector4>(held.instance, kPosition);
+  const auto q = Read<RED4ext::Quaternion>(held.instance, kOrientation);
+  const auto *node = Read<const std::uint8_t *>(held.instance, kNode);
+  const auto *data = node ? Read<const std::uint8_t *>(node, kInstanceData) : nullptr;
+  if (!data)
+    return p;
+  const auto v = Read<RED4ext::Vector4>(data, static_cast<std::size_t>(i) * 0x20);
+  // v + 2w(u x v) + 2u x (u x v), u = (i j k), w = r.
+  const float tx = 2.f * (q.j * v.Z - q.k * v.Y);
+  const float ty = 2.f * (q.k * v.X - q.i * v.Z);
+  const float tz = 2.f * (q.i * v.Y - q.j * v.X);
+  return {p.X + v.X + q.r * tx + (q.j * tz - q.k * ty),
+          p.Y + v.Y + q.r * ty + (q.k * tx - q.i * tz),
+          p.Z + v.Z + q.r * tz + (q.i * ty - q.j * tx), 1.f};
 }
 
 bool IsSet(const std::array<std::uint64_t, 4> &bits, std::uint32_t i) {
@@ -579,10 +626,8 @@ bool NodeBreak(std::uint64_t node, std::uint32_t instance, const Red::Vector4 &a
   if (!(perImpulse > 0.f) || !std::isfinite(threshold) || !(scale > 0.f))
     return false;
   // The listener is this class's: its vtable's slot 2 is the hit measured.
-  auto *listener = held.instance + kListener;
-  const auto vtable = Read<std::uintptr_t>(listener, 0);
-  if (!InGameImage(vtable) || Follow(reinterpret_cast<const std::uintptr_t *>(vtable)[2]) !=
-                                  reinterpret_cast<std::uintptr_t>(g_hit))
+  auto *listener = Listener(held);
+  if (!listener)
     return false;
   // An impulse past the threshold and past the instance's health: the break
   // path, which returns before any impulse (and `apply` -1 keeps any off).
@@ -599,6 +644,44 @@ bool NodeBreak(std::uint64_t node, std::uint32_t instance, const Red::Vector4 &a
       it->second = Present(held);
   }
   return broke;
+}
+
+bool NodeWake(std::uint64_t node, std::uint32_t instance, bool touch) {
+  Held held;
+  if (!g_on.load(std::memory_order_relaxed) || !Find(node, held) || instance >= held.bodies)
+    return false;
+  if (Controller(held) && !IsSet(Present(held), instance))
+    return false;
+  auto *listener = Listener(held);
+  if (!listener)
+    return false;
+  if (IsSet(Woke(held), instance))
+    return true;
+  // No impulse (no damage: 0 never passes the threshold) and +0x1C -1 (none
+  // applied): the hit's wake alone (research §13.213).
+  const auto place = PlaceOf(held, instance);
+  const Hit hit{.at = {place.X, place.Y, place.Z}, .impulse = {}, .unused = 0.f, .apply = -1.f};
+  g_hit(listener, &hit, instance);
+  ++g_wakes;
+  // Not a touch: no wake for the scan to find (it was noted woken already).
+  if (!touch)
+    if (auto it = g_woke.find(node); it != g_woke.end())
+      it->second = Woke(held);
+  return true;
+}
+
+bool NodeInstanceAt(const Red::Vector4 &at, float within) {
+  if (!g_on.load(std::memory_order_relaxed))
+    return false;
+  for (const auto &seen : Snapshot(at, kNodeReach)) {
+    Held held;
+    if (!Hold(seen.weak, seen.kind, held) || held.kind != Kind::Instanced)
+      continue;
+    for (std::uint32_t i = 0; i < held.bodies; ++i)
+      if (Distance(PlaceOf(held, i), at) <= within)
+        return true;
+  }
+  return false;
 }
 
 std::vector<NodeBodyRead> NodeTouches(const Red::Vector4 &at, float radius) {
@@ -635,14 +718,21 @@ std::vector<NodeBodyRead> NodeTouches(const Red::Vector4 &at, float radius) {
         }
       it->second = present;
     }
+    // An instance woken since our last read: touched (the first read only
+    // notes them; a node streamed in again keeps its bits).
+    const auto woke = Woke(held);
+    const auto [was, firstWoke] = g_woke.try_emplace(name, woke);
+    const auto before = was->second;
+    was->second = woke;
     for (std::uint32_t i = 0; i < held.bodies; ++i) {
       if (Controller(held) && !IsSet(Present(held), i))
         continue;
+      const bool woken = !firstWoke && !IsSet(before, i) && IsSet(woke, i);
       NodeBodyRead body{.node = name, .instance = static_cast<std::uint8_t>(i)};
-      if (!ReadBody(Scratch().GetPtr(), held.proxy, i, body, false))
+      if (!ReadBody(Scratch().GetPtr(), held.proxy, i, body, woken))
         break;
       if (props::NodeTouched(body.simulated, body.kinematic, body.speed,
-                             Distance(body.position, at))) {
+                             Distance(body.position, at), woken)) {
         ++g_touches;
         out.push_back(body);
       }
@@ -687,8 +777,9 @@ std::string NodePropsReport() {
   if (!g_on.load())
     return std::format("node props: off ({})", g_why.empty() ? "the layout check" : g_why);
   return std::format("node props: on, {} node(s) streamed in ({} noted, {} posed alike), {} "
-                     "touch(es) found, {} break(s) seen, {} broken here, {} body read(s)",
+                     "touch(es) found, {} break(s) seen, {} broken here, {} woken here, {} body "
+                     "read(s)",
                      streamed, g_noted.load(), g_twins.load(), g_touches, g_broke, g_breaks,
-                     g_read);
+                     g_wakes, g_read);
 }
 } // namespace tandem::plugin::engine

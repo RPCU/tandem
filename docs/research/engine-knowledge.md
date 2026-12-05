@@ -202,6 +202,7 @@ found through this table, each number once.
 | 13.212 | A world node prop's body (the instance's physics proxy at +0x160, actor = instance index; a body interface reaches it), its name in every game (no global id: a hash of its setup's pose), its instances (attach/detach) | `devices.md` |
 | 13.213 | A world node prop's break (its controller's health bytes, its hit listener at +0x100, the engine's own break of one instance); the dynamic mesh (+0x108) and physical destruction (+0x1E8, pieces as actors) nodes' bodies | `devices.md` |
 | 13.214 | A proxy's stopped shots came after our V was down (the probe's ray at a downed V's head slot under the floor); the blocks reached the blade; pair-blade-deflect failed on its V going down under `god immortal` | `combat.md` |
+| 13.215 | A world node instance's wake (its woke bit, a hit with no impulse); a body's changes queued, a later one of a kind overwriting the first; the fracture notice at a wake; the bag and postal box by the test field | `devices.md` |
 
 ## Top traps (one line each)
 

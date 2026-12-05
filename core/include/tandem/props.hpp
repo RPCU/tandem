@@ -59,8 +59,12 @@ inline constexpr std::size_t kMaxNodeBodies = 256;
 inline constexpr float kNodeTouchSpeed = 0.5f;
 // Whether a node body as its game reads it is a new touch to follow: physics
 // moves it (simulated, not kinematic: one held to another game's word is
-// kinematic), fast enough, within kShareRange of our V.
-bool NodeTouched(bool simulated, bool kinematic, float speed, float fromV);
+// kinematic), within kShareRange of our V, and either fast enough or woken
+// since the last read (`woke`: its node's hit listener woke that instance,
+// the engine's own first touch; research §13.213), which a read finds at
+// any time after, however briefly the body moved (props-host 2026-12-05: a
+// bag pushed into the box beside it stopped before the scan came round).
+bool NodeTouched(bool simulated, bool kinematic, float speed, float fromV, bool woke);
 // A world node's instance that broke is told as any break (proto::Fracture,
 // devices.md "Glass and breakable scenery": each game breaks its own, its
 // debris its own): the node's name as the entity, the instance tagged as
