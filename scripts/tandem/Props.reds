@@ -67,6 +67,7 @@ public class TandemPropKick {
   public let at: Float;
   public let ours: Bool;
   public let told: Bool;
+  public let toldAt: Float;
 }
 
 // (test) Where a prop the session moved first stood: the test reset puts
@@ -139,12 +140,8 @@ public class TandemPropSync extends ScriptableSystem {
   public static func RestTime() -> Float { return 0.5; }
   // Ten rounds a second (props::kStatesEveryUs).
   public static func RoundTime() -> Float { return 0.1; }
-  // A touch of ours on another game's prop that game never answered.
-  public static func AnswerTime() -> Float { return 2.0; }
   // The record's rests within this of our V are checked once a second.
   public static func Reach() -> Float { return 120.0; }
-  // A body this far from its rest is put there.
-  public static func Off() -> Float { return 0.05; }
   // A body put somewhere is held there this long (physics steps between).
   public static func PlaceTime() -> Float { return 0.1; }
   // A push's speed when nobody says (props push).
@@ -784,8 +781,9 @@ public class TandemPropSync extends ScriptableSystem {
       return;
     }
     this.m_placed += 1;
-    // Said once it is there (Settle).
+    // Said once it is there (Settle); put once (Check).
     this.Place(event.entity, event.part, body, rest, wasKinematic, this.Now(), s"props: player \(event.player)'s \(TandemNative.EntityHex(event.entity)) part \(event.part) at rest at (\(event.x) \(event.y) \(event.z)): put there");
+    TandemObjects.PropPut(event.entity, event.part, rest.position, false);
   }
 
   // Another V pushed a prop our game runs: ours gives it that speed.
@@ -811,30 +809,34 @@ public class TandemPropSync extends ScriptableSystem {
     this.LogSome(s"props: player \(event.player) pushed \(TandemNative.EntityHex(event.entity)) part \(event.part): given here");
   }
 
-  // Our touches on others' props: our V's push told (its speed the tick
-  // after), and put back where it stood if the owner said nothing.
+  // Our touches on others' props: told once the prop moved (its speed
+  // since the touch), put back where it stood if the owner said nothing,
+  // dropped if it never moved (props::KickStep).
   private func Answer(now: Float) -> Void {
     if ArraySize(this.m_kicks) == 0 {
       return;
     }
     let still: array<ref<TandemPropKick>>;
     for kick in this.m_kicks {
-      // Every touch on our instance is told, our V's or not: the owner's
-      // game may not have seen its cause (soak-guest 2026-12-05: a touch
-      // in a fight, never told, put back 2 s later).
-      if !kick.told && now > kick.at {
-        let pose = kick.body.GetTransform();
+      // Every touch on our instance that moved it is told, our V's or not:
+      // the owner's game may not have seen its cause (soak-guest
+      // 2026-12-05: a touch in a fight, never told, put back 2 s later).
+      let pose = kick.body.GetTransform();
+      let moved = Vector4.Distance(pose.position, kick.from.position);
+      let step = TandemObjects.KickStep(kick.told, moved, kick.told ? now - kick.toldAt : now - kick.at);
+      if step == 1 && now > kick.at {
         let velocity = (pose.position - kick.from.position) / (now - kick.at);
         TandemObjects.PropPushed(kick.entity, kick.part, kick.from.position, velocity);
         kick.told = true;
+        kick.toldAt = now;
         this.m_kicked += 1;
         this.LogSome(s"props: \(kick.ours ? "our V pushed" : "a touch on") \(TandemNative.EntityHex(kick.entity)) part \(kick.part), \(Vector4.Length(velocity)) m/s: asked its owner");
       }
-      if now - kick.at >= TandemPropSync.AnswerTime() {
+      if step == 2 {
         this.Place(kick.entity, kick.part, kick.body, kick.from, false, now, "");
         this.m_putBack += 1;
         TandemDegraded.Fallback("prop put back", s"prop \(TandemNative.EntityHex(kick.entity)) part \(kick.part): the game that runs our area said nothing of it in 2 s: put back where it stood");
-      } else {
+      } else if step != 3 {
         ArrayPush(still, kick);
       }
     }
@@ -842,17 +844,19 @@ public class TandemPropSync extends ScriptableSystem {
   }
 
   // Once a second: the record's rests round our V, where our world put
-  // the prop elsewhere (a late joiner, a prop moved before we came).
+  // the prop elsewhere (a late joiner, a prop moved before we came), each
+  // put once (props::Placed: a body that will not stay is left alone).
   private func Check(here: Vector4) -> Void {
     for rest in TandemObjects.PropsAround(here, TandemPropSync.Reach()) {
       let busy = this.Following(rest.entity, rest.part) || this.HeldIndex(rest.entity, rest.part) >= 0 || TandemObjects.PropTheirs(rest.entity, rest.part) || this.PlacingIndex(rest.entity, rest.part) >= 0;
       let body = busy ? null : this.BodyOf(rest.entity, rest.part);
       if IsDefined(body) {
         let pose = body.GetTransform();
-        let at = new Vector4(rest.x, rest.y, rest.z, 1.0);
-        if Vector4.Distance(pose.position, at) > TandemPropSync.Off() {
+        if TandemObjects.PropDue(rest.entity, rest.part, pose.position) {
           this.Rest(rest);
         }
+      } else if !busy {
+        TandemObjects.PropPut(rest.entity, rest.part, here, true);
       }
     }
   }
@@ -1001,8 +1005,8 @@ public class TandemPropSync extends ScriptableSystem {
     if Equals(verb, "break") {
       // (test) As a hit past its threshold would: broken here, then told.
       if TandemObjects.NodeBreak(id, part, pose.position) {
-        TandemObjects.NodeBroke(id, part, pose.position);
-        TandemNative.Log(s"props: broke node \(name) here: told");
+        let told = TandemObjects.NodeBroke(id, part, pose.position);
+        TandemNative.Log(s"props: broke node \(name) here: \(told ? "told" : "not told")");
       } else {
         TandemNative.Log(s"props: node \(name) does not break (state \(TandemObjects.NodeState(id, part)))");
       }

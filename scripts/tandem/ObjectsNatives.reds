@@ -117,8 +117,18 @@ public native class TandemObjects extends IScriptable {
   public static native func PropDrawn(entity: EntityID, part: Int32) -> TandemPropPose
   // Another game moves this prop now.
   public static native func PropTheirs(entity: EntityID, part: Int32) -> Bool
-  // The record's rests within `radius` of `position` (at most 32).
+  // The record's rests within `radius` of `position` (at most 32); those
+  // put farther are forgotten.
   public static native func PropsAround(position: Vector4, radius: Float) -> array<TandemPropEvent>
+  // A touch on our instance of a prop another game runs, this tick: 0 wait,
+  // 1 tell its owner, 2 put it back, 3 drop it (props::KickStep). `since`:
+  // seconds since the tell when told, else since the touch.
+  public static native func KickStep(told: Bool, moved: Float, since: Float) -> Int32
+  // Whether the record's rest of this prop is to be put on our body now at
+  // `pose` (once, never in a loop: props::Placed).
+  public static native func PropDue(entity: EntityID, part: Int32, pose: Vector4) -> Bool
+  // A rest put on our body at `rest`, or (`gone`) its body not in our world.
+  public static native func PropPut(entity: EntityID, part: Int32, rest: Vector4, gone: Bool) -> Void
   // The body's own velocity, by its RTTI setter. False: not there.
   public static native func SetBodyVelocity(body: ref<IScriptable>, velocity: Vector4) -> Bool
   // ---- world node props (Props.reds) ----

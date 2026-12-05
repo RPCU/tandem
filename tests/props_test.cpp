@@ -226,6 +226,51 @@ TEST_CASE("the record of rests: the newest rest of each prop, bounded, its diges
   CHECK(full.Note({.entity = 100, .position = {-5.f, 0.f, 0.f}}));
 }
 
+TEST_CASE("a touch on a prop another game runs: told once it moved, put back unanswered, dropped "
+          "if it never moved") {
+  using props::Kick;
+  // Not moved yet: wait; moved a centimetre: told.
+  CHECK(props::KickStep(false, 0.f, 0) == Kick::Wait);
+  CHECK(props::KickStep(false, 0.004f, 1'000'000) == Kick::Wait);
+  CHECK(props::KickStep(false, props::kRestMove, 16'000) == Kick::Tell);
+  // Told: the owner has 2 s from the tell, then ours goes back.
+  CHECK(props::KickStep(true, 0.5f, 1'999'999) == Kick::Wait);
+  CHECK(props::KickStep(true, 0.5f, props::kPushAnswerUs) == Kick::PutBack);
+  // A hit in a fight that moved nothing: neither told nor put back.
+  CHECK(props::KickStep(false, 0.f, props::kPushAnswerUs) == Kick::Drop);
+  // It moved on the last tick: told, not dropped.
+  CHECK(props::KickStep(false, 0.2f, props::kPushAnswerUs + 1) == Kick::Tell);
+}
+
+TEST_CASE("a rest of the record is put on our body once, not in a loop on one that will not stay") {
+  props::Placed placed;
+  const props::Key lamp{kBin, 0};
+  const proto::Vec3 rest{-859.98f, 1836.17f, 36.10f};
+  const proto::Vec3 fallen{-859.f, 1837.f, 35.2f};
+  // There already: nothing to put.
+  CHECK_FALSE(placed.Due(lamp, rest, {-859.98f, 1836.17f, 36.12f}));
+  // Elsewhere: put there, once.
+  CHECK(placed.Due(lamp, rest, fallen));
+  placed.Put(lamp, rest);
+  // Back where it lay a second later (its entity holds it, it fell): left alone.
+  CHECK_FALSE(placed.Due(lamp, rest, fallen));
+  // Another rest of it: put.
+  const proto::Vec3 moved{-858.f, 1836.17f, 35.2f};
+  CHECK(placed.Due(lamp, moved, fallen));
+  placed.Put(lamp, moved);
+  CHECK_FALSE(placed.Due(lamp, moved, fallen));
+  // Streamed out (gone, or out of the check's reach), in again: put once more.
+  placed.Gone(lamp);
+  CHECK(placed.Due(lamp, moved, fallen));
+  placed.Put(lamp, moved);
+  placed.Keep({0.f, 0.f, 0.f}, 120.f);
+  CHECK(placed.Size() == 0);
+  CHECK(placed.Due(lamp, moved, fallen));
+  placed.Put(lamp, moved);
+  placed.Keep(moved, 120.f);
+  CHECK(placed.Size() == 1);
+}
+
 TEST_CASE("another game's prop is drawn between its states, carried on a little, then held") {
   props::Track track;
   CHECK(track.Add(1'000'000, {.entity = kBin, .position = {0.f, 0.f, 0.f}}));

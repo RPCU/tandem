@@ -112,6 +112,7 @@ struct PropStore {
   };
   std::map<props::Key, Moving> theirs;
   props::Record record;
+  props::Placed placed; // the record's rests put on our bodies (Props.reds Check)
   std::vector<TandemPropEvent> events;
   std::vector<props::Prop> ours;
   props::Budget budget;
@@ -197,6 +198,16 @@ void TakeProp(const proto::Message &message) {
     ++store.pushes;
   }
 }
+// Game thread: whether another game's broken part is a world node's
+// instance that stands whole in our world now (mended since an earlier
+// break: theirs to replay again).
+bool StandsWhole(const proto::Fracture &fracture) {
+  const auto instance = props::NodePartOf(fracture.component);
+  if (fracture.entity == 0 || !instance)
+    return false;
+  const auto state = engine::NodeStateOf(fracture.entity, *instance);
+  return state == engine::NodeState::Whole || state == engine::NodeState::Breakable;
+}
 } // namespace
 
 struct TandemObjects : Red::IScriptable {
@@ -280,7 +291,7 @@ struct TandemObjects : Red::IScriptable {
         // Physics props: kept for Props.reds (TakeProps, PropDrawn).
         TakeProp(message);
       } else if (const auto *fracture = std::get_if<proto::Fracture>(&message)) {
-        if (!Glass().Theirs(*fracture, net::NowUs()))
+        if (!Glass().Theirs(*fracture, net::NowUs(), StandsWhole(*fracture)))
           continue;
         out.EmplaceBack(TandemObjectEvent{.kind = 1,
                                           .player = fracture->player,
@@ -438,12 +449,41 @@ struct TandemObjects : Red::IScriptable {
   }
 
   // The record's rests within `radius` of `position` (at most 32): a prop
-  // that streamed in where its sector puts it is put where it rests.
+  // that streamed in where its sector puts it is put where it rests. The
+  // rests put farther than `radius` are forgotten (props::Placed).
   static Red::DynArray<TandemPropEvent> PropsAround(Red::Vector4 position, float radius) {
     Red::DynArray<TandemPropEvent> out;
-    for (const auto &rest : Props().record.Around(VecOf(position), radius, 32))
+    auto &store = Props();
+    store.placed.Keep(VecOf(position), radius);
+    for (const auto &rest : store.record.Around(VecOf(position), radius, 32))
       out.EmplaceBack(RestEvent(rest));
     return out;
+  }
+
+  // A touch on our instance of a prop another game runs, this tick
+  // (props::KickStep): 0 wait, 1 tell its owner, 2 put it back, 3 drop it.
+  // `since`: seconds since the tell when told, else since the touch.
+  static std::int32_t KickStep(bool told, float moved, float since) {
+    const auto us = static_cast<std::uint64_t>(std::clamp(since, 0.f, 3600.f) * 1e6f);
+    return static_cast<std::int32_t>(props::KickStep(told, moved, us));
+  }
+
+  // Whether the record's rest of this prop is to be put on our body, now at
+  // `pose` (props::Placed: once, never in a loop).
+  static bool PropDue(Red::EntityID entity, std::int32_t part, Red::Vector4 pose) {
+    const auto key = KeyOf(entity, part);
+    const auto *rest = Props().record.Find(key);
+    return rest && Props().placed.Due(key, rest->position, VecOf(pose));
+  }
+
+  // A rest put on our body (`rest`: where), or (`gone`) its body not in our
+  // world.
+  static void PropPut(Red::EntityID entity, std::int32_t part, Red::Vector4 rest, bool gone) {
+    const auto key = KeyOf(entity, part);
+    if (gone)
+      Props().placed.Gone(key);
+    else
+      Props().placed.Put(key, VecOf(rest));
   }
 
   // The body's own velocity, set the engine's way (its native setter, which
@@ -502,14 +542,16 @@ struct TandemObjects : Red::IScriptable {
 
   // A world node's instance broke in our game: told as any break (a
   // Fracture of its instance, props::NodePart). True: the others are told
-  // (not the echo of a break we replayed, not one told already).
+  // (not the echo of a break we replayed, not one told already). It stood
+  // whole right before (the scan saw it go, or `props break` broke it
+  // whole): one the engine mended since an earlier break broke anew.
   static bool NodeBroke(Red::EntityID node, std::int32_t part, Red::Vector4 position) {
     if (node.hash == 0 || part < 0 || part >= static_cast<std::int32_t>(props::kMaxNodeBodies))
       return false;
     const proto::Fracture fracture{.entity = node.hash,
                                    .component = props::NodePart(static_cast<std::uint8_t>(part)),
                                    .at = {position.X, position.Y, position.Z}};
-    if (!Glass().Ours(fracture, net::NowUs()))
+    if (!Glass().Ours(fracture, net::NowUs(), true))
       return false;
     Runtime::Get().SubmitObject(fracture);
     return true;
@@ -664,6 +706,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemObjects, "TandemObjects", {
   RTTI_METHOD(PropDrawn);
   RTTI_METHOD(PropTheirs);
   RTTI_METHOD(PropsAround);
+  RTTI_METHOD(PropDue);
+  RTTI_METHOD(KickStep);
+  RTTI_METHOD(PropPut);
   RTTI_METHOD(SetBodyVelocity);
   RTTI_METHOD(NodeBody);
   RTTI_METHOD(NodeTouches);

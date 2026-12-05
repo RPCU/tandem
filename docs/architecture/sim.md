@@ -240,7 +240,9 @@ breaks a node's body: a `Fracture` of its instance, `props::NodePart`, and
 every game's copy is broken): a kick moves ours when our game runs the
 area and nobody else speaks for it (`PropStates` ten times a second,
 `PropRest` once still for 0.5 s), else it goes to the prop's speaker or
-the area's owner (`PropPush`), whose game moves its own and says it;
+the area's owner (`PropPush`), whose game moves its own and says it (a
+push on a prop it never met, a real game's street prop, finds it where the
+pusher's stood, as a real game's body);
 another game's word holds ours (2 s, then our own physics again). A
 scripted kill sends our V where its owner's game sent our puppet, and the
 fall is out (up again beside the partner 10 s on). It hears its partner's

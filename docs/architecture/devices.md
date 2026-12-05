@@ -634,7 +634,9 @@ file. Code: `scripts/tandem/Objects.reds` (`TandemObjectSync`),
   debris with: no attack, no hit). A break more than 200 m from our V is
   dropped (not in our world).
 - **Echoes.** Replaying a break makes our game see one: a named part is
-  told once per session whoever broke it; a nameless piece is not told
+  told once per session whoever broke it, unless our world showed it whole
+  again right before (a world node's instance the engine mended: `props.md`,
+  "World nodes"); a nameless piece is not told
   within 1.5 m and 2 s of a replay, nor again within 0.75 m and 1.5 s of
   one of ours (a pane goes in several pieces). A game says 24 then 12 a
   second at most.

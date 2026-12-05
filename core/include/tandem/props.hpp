@@ -74,6 +74,17 @@ std::uint64_t NodePart(std::uint8_t instance);
 // The instance a Fracture's component names, if it is a node's.
 std::optional<std::uint8_t> NodePartOf(std::uint64_t component);
 
+// A touch on our instance of a prop another game runs, step by step (the
+// scripts' Answer, each tick): told to its owner (PropPush) once the prop
+// moved kRestMove from where it stood; put back there when its owner said
+// nothing kPushAnswerUs after the tell; dropped when it never moved within
+// kPushAnswerUs of the touch: nothing diverged, nothing to tell or put back
+// (soak-guest 2026-12-05: a hit in a fight that moved nothing was told at
+// 0 m/s, put back as a fallback, and the put back was a touch again).
+// `sinceUs`: since the tell when told, else since the touch.
+enum class Kick : std::uint8_t { Wait = 0, Tell = 1, PutBack = 2, Drop = 3 };
+Kick KickStep(bool told, float moved, std::uint64_t sinceUs);
+
 // A prop as its owner's game has it now.
 struct Prop {
   std::uint64_t entity{};
@@ -139,6 +150,32 @@ private:
   std::map<Key, proto::PropRest> m_rests;
   std::vector<Key> m_order;
   std::uint64_t m_refused{};
+};
+
+// A rest of the record put on our body, by the owner's word or by the
+// scripts' check of what streamed in (once a second, Props.reds Check): put
+// once. Again only for another rest of it, or once the check saw it gone
+// or out of its reach (streamed out: in again where its sector puts it). A
+// body that does not stay where it is put (a part its whole entity holds, a
+// body put in mid-air that falls) is left alone after, never put in a loop
+// (props-node-break 2026-12-05: a lamp's part put there once a second).
+inline constexpr float kPutOff = 0.05f; // a body this far from its rest is put there
+class Placed {
+public:
+  // Whether the rest `rest` of `key` is to be put on our body now at `pose`.
+  bool Due(const Key &key, const proto::Vec3 &rest, const proto::Vec3 &pose) const;
+  // That rest put on its body.
+  void Put(const Key &key, const proto::Vec3 &rest) { m_put.insert_or_assign(key, rest); }
+  // Its body is not in our world (not streamed in).
+  void Gone(const Key &key) { m_put.erase(key); }
+  // Those farther than `radius` from `at` are forgotten (out of the
+  // check's reach).
+  void Keep(const proto::Vec3 &at, float radius);
+  void Clear() { m_put.clear(); }
+  std::size_t Size() const { return m_put.size(); }
+
+private:
+  std::map<Key, proto::Vec3> m_put;
 };
 
 // One prop another game runs, as its states arrived: drawn kDrawDelayUs in
