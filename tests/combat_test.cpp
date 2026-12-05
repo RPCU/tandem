@@ -138,6 +138,22 @@ TEST_CASE("a forwarded hit with no weapon is scaled down to the one-shot cap") {
   CHECK(combat::CapForwarded(V{20.f}, V{20.f}, false, 1.f, 50.f) == V{20.f});
 }
 
+TEST_CASE("a forwarded hit our engine left no damage starts with the sender's") {
+  using V = std::vector<float>;
+  // npcs-blast-guest (b32): the mock's grenade, 30 physical, 0 at the
+  // pipeline's first step: the sender's 30 again.
+  CHECK(combat::StartForwarded(V{0.f, 0.f, 0.f, 0.f}, V{0.f, 0.f, 0.f, 30.f}) ==
+        V{0.f, 0.f, 0.f, 30.f});
+  // Some damage left: ours as it is (CapForwarded caps it later).
+  CHECK(combat::StartForwarded(V{0.f, 12.f}, V{0.f, 30.f}) == V{0.f, 12.f});
+  // The sender's had none either: nothing to restore.
+  CHECK(combat::StartForwarded(V{0.f, 0.f}, V{0.f, 0.f}) == V{0.f, 0.f});
+  CHECK(combat::StartForwarded(V{0.f}, V{}) == V{0.f});
+  // Shorter on either side: the longer length, missing types 0.
+  CHECK(combat::StartForwarded(V{0.f, 0.f, 0.f}, V{5.f}) == V{5.f, 0.f, 0.f});
+  CHECK(combat::StartForwarded(V{}, V{0.f, 5.f}) == V{0.f, 5.f});
+}
+
 TEST_CASE(
     "another V's fire on a weak spot: the one at its index, else the first of its record whole") {
   CHECK(combat::PickSpot(1, {true, true}, {false, false}) == 1);

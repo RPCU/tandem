@@ -29,6 +29,16 @@ struct TandemCombatRules : Red::IScriptable {
       out.EmplaceBack(value);
     return out;
   }
+  // The damage a forwarded hit on our V starts with (combat::StartForwarded).
+  static Red::DynArray<float> StartForwarded(Red::DynArray<float> values,
+                                             Red::DynArray<float> sent) {
+    const std::vector<float> v(values.begin(), values.end());
+    const std::vector<float> s(sent.begin(), sent.end());
+    Red::DynArray<float> out;
+    for (const float value : combat::StartForwarded(v, s))
+      out.EmplaceBack(value);
+    return out;
+  }
   // Another V's fire on a weak spot of our NPC (combat::PickSpot).
   static std::int32_t PickSpot(std::int32_t index, Red::DynArray<bool> matches,
                                Red::DynArray<bool> dead) {
@@ -49,6 +59,7 @@ struct TandemCombatRules : Red::IScriptable {
 RTTI_DEFINE_CLASS(tandem::plugin::TandemCombatRules, "TandemCombatRules", {
   RTTI_METHOD(Allowance);
   RTTI_METHOD(CapForwarded);
+  RTTI_METHOD(StartForwarded);
   RTTI_METHOD(PickSpot);
   RTTI_METHOD(ShotAim);
 });

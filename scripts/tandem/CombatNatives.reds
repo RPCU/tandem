@@ -127,6 +127,9 @@ public native class TandemCombatRules extends IScriptable {
   // cap (> 0) when over it.
   public static native func Allowance(prevention: Float, recordMultiplier: Float) -> Float
   public static native func CapForwarded(values: array<Float>, sent: array<Float>, standIn: Bool, allowance: Float, oneShotCap: Float) -> array<Float>
+  // Guest: the damage a forwarded hit starts our pipeline with: the
+  // sender's when our engine left it none and the sender's had some.
+  public static native func StartForwarded(values: array<Float>, sent: array<Float>) -> array<Float>
   // The NPC's owner: which weak spot another V's fire took: the one at
   // `index` when of the hit's record, else the first of it not dead (-1).
   public static native func PickSpot(index: Int32, matches: array<Bool>, dead: array<Bool>) -> Int32

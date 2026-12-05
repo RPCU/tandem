@@ -311,6 +311,28 @@ public abstract class TandemCombat {
     }
   }
 
+  // A forwarded hit's damage as our pipeline starts (ConvertDPSToHitDamage):
+  // the attacker's side is the sender's. An area attack queued from a script
+  // (Attacks.FragGrenade from the host's NPC) came to that step with none,
+  // before any script stage ran, so ModifyHitData flagged it no_valid_damage
+  // (npcs-blast-guest, b32; §13.200): it gets the sender's values back, and
+  // our game's rules for a V as target go on from there (the grenade's
+  // per-difficulty share of our health, ProcessGrenadeExplosionDamageToPlayer).
+  public static func StartForwarded(game: GameInstance, hitEvent: ref<gameHitEvent>) -> Void {
+    let system = TandemCombat.System(game);
+    let sent: array<Float>;
+    if !IsDefined(system) || !system.ForwardedSent(hitEvent, sent) {
+      return;
+    }
+    let had = hitEvent.attackComputed.GetTotalAttackValue(gamedataStatPoolType.Health);
+    let values = TandemCombatRules.StartForwarded(hitEvent.attackComputed.GetAttackValues(), sent);
+    hitEvent.attackComputed.SetAttackValues(values);
+    let now = hitEvent.attackComputed.GetTotalAttackValue(gamedataStatPoolType.Health);
+    if now > had + 0.01 {
+      TandemNative.LogDebug(s"combat: a forwarded hit on our V had no damage as its pipeline started (type \(EnumInt(hitEvent.attackData.GetAttackType())), attack position \(Vector4.Distance(hitEvent.attackData.GetAttackPosition(), hitEvent.target.GetWorldPosition())) m from our V): the sender's \(now) given back");
+    }
+  }
+
   // Guest: a proxy's own hit, dropped (DealDamages). What it hit and how: a
   // proxy's shot at our V that lands is ours (Shots.IsSimulatedHit), never
   // dropped (boss-animals' HMG, 2026-11-29: 283 shots to land, none on our
@@ -1059,12 +1081,8 @@ private final func ProcessBlockAndDeflect(hitEvent: ref<gameHitEvent>) {
 private final func ConvertDPSToHitDamage(hitEvent: ref<gameHitEvent>) {
   let outcomes = TandemOutcomes.Of(GetGameInstance());
   if TandemCombat.IsForwarded(GetGameInstance(), hitEvent) {
-    // (probe) npcs-blast-guest's grenade came to ModifyHitData with no
-    // damage (no_valid_damage, b30): already none here, at PreProcess's
-    // first step, is the stage callbacks' doing, before any script stage.
-    if hitEvent.attackComputed.GetTotalAttackValue(gamedataStatPoolType.Health) <= 0.0 {
-      TandemNative.LogDebug(s"combat: a forwarded hit on our V has no damage as its pipeline starts (type \(EnumInt(hitEvent.attackData.GetAttackType())), attack position \(Vector4.Distance(hitEvent.attackData.GetAttackPosition(), hitEvent.target.GetWorldPosition())) m from our V)");
-    }
+    // The sender's damage, should our engine have left it none (§13.200).
+    TandemCombat.StartForwarded(GetGameInstance(), hitEvent);
     return;
   }
   if IsDefined(outcomes) && outcomes.IsStrike(hitEvent) {
