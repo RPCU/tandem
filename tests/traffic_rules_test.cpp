@@ -156,6 +156,13 @@ TEST_CASE("traffic rules: hand-overs, retiring a proxy, what a vehicle says, our
   CHECK(traffic::CarGiveRefused(true, false, false, true, false, false));
   CHECK(traffic::CarGiveRefused(true, false, false, false, true, false));
   CHECK(traffic::CarGiveRefused(true, false, false, false, false, true));
+  // StaysInOurTraffic(crowd, managed, takerDrivesIt): our traffic's own car
+  // stays ours; a body tandem spawned (a proxy become ours) or a car that is
+  // not the crowd's goes; so does ours when the taker drives it remotely.
+  CHECK(traffic::StaysInOurTraffic(true, false, false));
+  CHECK_FALSE(traffic::StaysInOurTraffic(true, true, false));
+  CHECK_FALSE(traffic::StaysInOurTraffic(false, false, false));
+  CHECK_FALSE(traffic::StaysInOurTraffic(true, false, true));
   CHECK(traffic::DrivesOn(0, false));
   CHECK(traffic::DrivesOn(2 | 16, false));
   CHECK_FALSE(traffic::DrivesOn(1, false));

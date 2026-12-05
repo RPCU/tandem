@@ -189,6 +189,7 @@ public native class TandemTrafficRules extends IScriptable {
   // Hand-overs; a proxy retired (0 leave, 1 keep for reuse, 2 delete); a
   // vehicle's flags; our hit's flags by its gamedataAttackType's name.
   public static native func CarGiveRefused(mine: Bool, claimed: Bool, boarded: Bool, remote: Bool, taken: Bool, away: Bool) -> Bool
+  public static native func StaysInOurTraffic(crowd: Bool, managed: Bool, takerDrivesIt: Bool) -> Bool
   public static native func DrivesOn(flags: Int32, remote: Bool) -> Bool
   public static native func RetireStep(own: Bool, defined: Bool, managed: Bool, seated: Bool, claimed: Bool, mounted: Bool) -> Int32
   public static native func CarFlags(driver: Bool, remote: Bool, prevention: Bool, destroyed: Bool, siren: Bool, lit: Bool, panic: Bool, abandoned: Bool) -> Int32

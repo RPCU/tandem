@@ -94,9 +94,22 @@ same rules and the same thresholds:
   seated in the vehicle and owned by the giver is moved to the receiver in
   the same pass, still seated (no hand-over asks for a seated NPC), its
   chase's target as its target.
+- **A crowd car stays with the traffic that drives it.** The giver refuses
+  one of its own crowd cars (`IsCrowdVehicle`, not a body tandem spawned:
+  `traffic::StaysInOurTraffic`): its traffic system keeps the car in its
+  lane (the physics state's traffic bit, engine facts §13.155) whatever
+  moves it, so as a proxy it could not follow its new owner: held in its
+  lane (`stop`) and kinematic, it stalled 2 to 5 m from its place and was
+  teleported (`vehicle teleported`, pair-crowd-crossings and
+  pair-device-shortcircuit, 2026-12-01/02). So the giver's traffic drives
+  it and the others mirror it; the host asks again after 5 s; when the
+  giver's traffic despawns it, it goes (`TrafficGone` away). `street list`
+  counts the refusals. Only a taker that drives it remotely gets it (that
+  game must run it): our body then follows by teleports, registered.
 - **No pop, no duplicate.** Both games already have a body: the giver's real
-  car becomes its proxy (stopped in its lane: `TandemHold`, the crowd's own
-  `stop` pattern, then moved by the new owner's states); the receiver's proxy
+  car becomes its proxy (a crowd car, given only for a remote drive, is
+  stopped in its lane: `TandemHold`, the crowd's own `stop` pattern, then
+  moved by the new owner's states); the receiver's proxy
   becomes the real car, put where the giver left it with its health, woken
   up with the giver's velocity and sent back into traffic the way a cab goes
   free (`TandemDriveOn`: an impulse, then `AIVehicleJoinTrafficCommand`,
@@ -422,7 +435,11 @@ the frame it takes the car (`Drive`), keeps it where it drives it when it
 is handed over (no teleport, no traffic drive on), and counts it driven
 (`FlagsOf`: remote controlled is not parked, so its states stream). Its
 giver refuses nothing for it (`OnGive` refuses only a car its own V drives
-remotely). Out of the car, the usual rules. Tested in
+remotely). A crowd car of the giver's traffic is given too (the one case
+`traffic::StaysInOurTraffic` lets go): the giver's body, held in its lane,
+does not follow the driver's moves and is teleported after 15 frames (the
+`vehicle teleported` fallback; no script call takes a car out of traffic).
+Out of the car, the usual rules. Tested in
 `tests/traffic_regions_test.cpp`.
 
 ## Drivers and passengers

@@ -490,6 +490,9 @@ struct TandemTrafficRules : Red::IScriptable {
                              bool away) {
     return traffic::CarGiveRefused(mine, claimed, boarded, remote, taken, away);
   }
+  static bool StaysInOurTraffic(bool crowd, bool managed, bool takerDrivesIt) {
+    return traffic::StaysInOurTraffic(crowd, managed, takerDrivesIt);
+  }
   static bool DrivesOn(std::int32_t flags, bool remote) { return traffic::DrivesOn(flags, remote); }
   static std::int32_t RetireStep(bool own, bool defined, bool managed, bool seated, bool claimed,
                                  bool mounted) {
@@ -637,6 +640,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemTrafficRules, "TandemTrafficRules", {
   RTTI_METHOD(LampsSay);
   RTTI_METHOD(LampsCheck);
   RTTI_METHOD(CarGiveRefused);
+  RTTI_METHOD(StaysInOurTraffic);
   RTTI_METHOD(DrivesOn);
   RTTI_METHOD(RetireStep);
   RTTI_METHOD(CarFlags);

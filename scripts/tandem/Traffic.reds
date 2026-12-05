@@ -143,6 +143,9 @@ public class TandemTraffic {
   private let m_popIn: Int32;
   private let m_popOut: Int32;
   private let m_popWaited: Int32;
+  // (street list) hand-overs refused because our traffic drives the car
+  // (OnGive, traffic::StaysInOurTraffic).
+  private let m_keptInTraffic: Int32;
   // Our own removed this round (Remove: a few a round).
   private let m_removedAt: Float;
   private let m_removedNow: Int32;
@@ -493,6 +496,18 @@ public class TandemTraffic {
       i += 1;
     }
     return EntityID.FromHash(0ul);
+  }
+
+  // That player's V drives this shared vehicle remotely (its remote view,
+  // RemoteView.reds: kind 9, the vehicle it drives).
+  public static func DrivesRemotely(player: Uint32, id: Uint32) -> Bool {
+    let others = TandemActivity.Others();
+    for busy in others {
+      if busy.player == player && busy.kind == 9 && busy.traffic == id {
+        return true;
+      }
+    }
+    return false;
   }
 
   // A vehicle's body, whoever made it: a copy of ours, or the world's.
@@ -980,6 +995,16 @@ public class TandemTraffic {
     if !IsDefined(car) || !IsDefined(body) || TandemTrafficRules.CarGiveRefused(car.mine, car.claimed, boarded, remote, ArrayContains(this.m_taken, car.body), TandemElsewhere.AwayFromBody(this.m_game)) {
       TandemStreet.Answer(event.id, false);
       TandemNative.Log(s"street: handover of vehicle \(event.id) to player \(event.player) refused");
+      return;
+    }
+    // A crowd car our traffic system drives stays ours: it keeps it in its
+    // lane whatever moves it, so our body could not follow its new owner
+    // (traffic::StaysInOurTraffic). The host asks again later; the taker
+    // shows it meanwhile. Given only when the taker drives it remotely.
+    if TandemTrafficRules.StaysInOurTraffic(body.IsCrowdVehicle(), GameInstance.GetDynamicEntitySystem().IsManaged(car.body), TandemTraffic.DrivesRemotely(event.player, car.id)) {
+      TandemStreet.Answer(event.id, false);
+      this.m_keptInTraffic += 1;
+      TandemNative.LogDebug(s"street: vehicle \(event.id) stays ours: our traffic drives it (player \(event.player) shows it)");
       return;
     }
     let pools = GameInstance.GetStatPoolsSystem(this.m_game);
@@ -1736,7 +1761,7 @@ public class TandemTraffic {
         }
       }
     }
-    TandemNative.Log(s"street list: \(ArraySize(this.m_cars)) vehicle(s), \(bodies) with a body, \(unshared) of our own unshared within \(TandemTraffic.DropRange()) m, \(burnt) proxies wrecked here only; in sight within 50 m since the start: \(this.m_popIn) came, \(this.m_popOut) went, \(this.m_popWaited) removal round(s) of ours waited for it");
+    TandemNative.Log(s"street list: \(ArraySize(this.m_cars)) vehicle(s), \(bodies) with a body, \(unshared) of our own unshared within \(TandemTraffic.DropRange()) m, \(burnt) proxies wrecked here only; in sight within 50 m since the start: \(this.m_popIn) came, \(this.m_popOut) went, \(this.m_popWaited) removal round(s) of ours waited for it; \(this.m_keptInTraffic) hand-over(s) refused, our traffic driving the car");
   }
 
   // (test: `street lanes`) the cars we run that someone drives, nearest
