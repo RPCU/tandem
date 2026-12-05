@@ -474,6 +474,9 @@ struct TandemPuppetRules : Red::IScriptable {
     return puppets::ControllerDue(mirror, controlled, wants);
   }
   static bool ArrivalDue(float arrivalAt, float now) { return puppets::ArrivalDue(arrivalAt, now); }
+  static bool ColliderOff(bool off, float flat, float rise) {
+    return puppets::ColliderOff(off, flat, rise);
+  }
 
   RTTI_IMPL_TYPEINFO(TandemPuppetRules);
   RTTI_IMPL_ALLOCATOR();
@@ -696,4 +699,5 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemPuppetRules, "TandemPuppetRules", {
   RTTI_METHOD(ReattachDue);
   RTTI_METHOD(ControllerDue);
   RTTI_METHOD(ArrivalDue);
+  RTTI_METHOD(ColliderOff);
 });

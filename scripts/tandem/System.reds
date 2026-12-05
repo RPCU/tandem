@@ -71,6 +71,10 @@ public class TandemPuppet {
   // An arrival from afar (a fast travel, a join, a respawn) is not a pop:
   // hidden as it jumps, faded in at its new place from this time (0: none).
   public let arrivalAt: Float;
+  // Its collider off while our V touches it (PuppetDriving.reds
+  // DriveContact), on the body it was turned off on.
+  public let colliderOff: Bool;
+  public let colliderBody: EntityID;
   // Consistency (CheckPuppets): since when its player is not in the session.
   public let orphanSince: Float;
 }

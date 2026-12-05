@@ -183,6 +183,24 @@ query held [puppet | player N]`; the mock player's `--hold-left`,
     tritanopia (9). Blue was the obvious pick and the worst: it is
     violet's twin for a protanope (ΔE 0.3).
 
+## Two Vs on one spot
+
+Two players in one place (a teleport, a fast travel to one point, a respawn
+side by side, out of one car door) must not shove each other. Each game
+draws the other V a few frames late, so two Vs that touch each see the
+other's copy behind them, walking into them: each copy pushes its game's V
+forward, that V's new place is sent, and the pair ran 104 m down a street
+in 26 s (pair-glass, 2026-12-01; research §13.204). Each tick
+(`PuppetDriving.reds` `DriveContact`) a copy's collider goes off while our
+V is within 1.5 m of it on the flat (2.2 m up or down) and back on once our
+V is 2.5 m away (core `puppets::ColliderOff`): vanilla's switch for a body
+that must not push (`NPCPuppet.DisableCollision`, a carried body's),
+so a downed or ragdolled copy keeps vanilla's say. The Vs then pass
+through each other while they touch; NPCs, cars and shots still meet the
+copy as before. The line `player N: its collider off|on again (our V D m
+away)` says each change. Scenario `pair-same-spot` (both Vs on one spot,
+neither moving 1 m in 10 s). Not yet run in game.
+
 ## Open problems
 
 - **Players linking up.** Written (2026-11-19, to test in game):
