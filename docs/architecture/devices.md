@@ -394,7 +394,21 @@ game**. Engine facts: [`../research/engine/devices.md`](../research/engine/devic
 investigator(s), M of our game's (its stimulus reaches R m, K NPC(s)
 within it)` says who will come; a proxy listed comes on its owner's game,
   where that game's copy lists it. The scenarios' crowds stand 8 m off
-  (at 12.04 m they were out of range: b30, b32, 64e5d19e).
+  (at 12.04 m they were out of range: b30, b32, 64e5d19e). 8 s after the
+  action ran (`LookersReport`), `devices: E CLASS 8 s on: T of our N
+investigator(s) on it, the nearest D m off; investigated B, a free
+investigation spot F (of S)` says who took it up (reaction
+  `DeviceInvestigate`), and the debug log each one's reaction, high-level
+  state and distance: where a walk that never starts stops.
+- **One glitch**: a copy told to glitch (a guest's request on the host,
+  the host's word on a guest) while it plays another player's lure leaves
+  the glitch to that hack's action (core `devices::GlitchIsTheHacks`; the
+  hacks are taken before the words each tick): before, `QuestStartGlitch`
+  played the look 0.3 s before the action (a vending machine's junk
+  dropped twice), and on the host the guest's distraction called its 2
+  NPCs (both voiced their investigation) and neither walked, where the
+  host's own, with no quest glitch, sent one over (pair-device-distract,
+  pair-device-distract-guest, 2026-12-05; research §13.205).
 - **Lesser paths** (`degradations.md`): `device hack not played` (no
   action of that kind here: the state follows, no look, no stimulus),
   `device hack unattributed` (no puppet of the hacker here: played from

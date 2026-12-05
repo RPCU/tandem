@@ -815,10 +815,40 @@ Source: `final.reds (2.50)`; pair-device-distract (b32,
   once when `m_activeEffectIndex` already names the effect, and turns an
   active one off and returns when it names another; that field has no
   initializer (0). [2.5-verified] for the empty list; the cause [inferred]
-- Used: core `devices::PrimeSeconds`, `Devices.reds` `RunHack`,
-  `RunPrimed`, `ListInvestigators` (the living NPCs within the stimulus
-  range added to the device's list, the action 0.3 s later, the list, the
-  range and the NPCs in it logged); `devices.md`, "Who comes to look".
+- Listed (ours, `ListInvestigators`), 4 NPCs 8 m from a powered vending
+  machine (each game's 2 gangers, the other's 2 proxies): the host's own
+  distraction (executor its V) made both its NPCs voice `stlh_curious`
+  within 2 s, then `stlh_investigate`, and one walked to the machine's
+  side (8 m to 2.7 m in 6 s, from 6 s after the hack); a guest's, replayed
+  on the host (executor the guest's puppet, `QuestStartGlitch` played
+  0.34 s before it on the guest's request), the same two voices from both
+  of the host's NPCs and neither moved in 20 s. The guest's own NPCs voiced
+  only `stlh_curious`, its own hack or the host's replayed (b on 85eb1d12,
+  `.cache/scenarios/pair-device-distract-223946-on-a`, `…-guest-224936-on-a`,
+  and the instance logs of a and c). [2.5-verified] for the runs (one each)
+- One investigator per device spot: the first NPC whose investigation task
+  starts (`SetDeviceInvestigationData.Activate`, 472824) sends the device
+  `ResetInvestigators` (its willing list cleared) and sets its blackboard's
+  `IsInvestigated`; a squad's ticket for it is capped by the device's
+  `DeviceInvestigation` workspots (`CheckNumberOfTickets`,
+  `ScaleNumberOfTicketsFromWorkspots`, 114866). So one of a squad walks,
+  the rest turn and look. [2.5-untested]
+- `QuestStartGlitch` (33702) sets the state glitching
+  (`m_distractExecuted`), and the entity plays its glitch
+  (`StartGlitching`: a vending machine's `HackedEffect` drops its junk);
+  it triggers no stimulus (`CanTriggerStim` false). The distraction after
+  it plays that look again. Which of the two differences (the quest glitch
+  first, the puppet as `attackInstigator`) kept the host's NPCs still is
+  not shown: no script path of the reaction reads the instigator for a
+  `Distract` but `ShouldIgnoreCombatStim` (a player's is delayed 0.25 s)
+  and the help-ally checks (source: the device). The copies now play the
+  hack's own glitch only (`devices::GlitchIsTheHacks`), and
+  `LookersReport` logs, 8 s on, each listed NPC's reaction. [inferred]
+- Used: core `devices::PrimeSeconds`, `GlitchIsTheHacks`, `Devices.reds`
+  `RunHack`, `RunPrimed`, `ListInvestigators` (the living NPCs within the
+  stimulus range added to the device's list, the action 0.3 s later, the
+  list, the range and the NPCs in it logged), `LookersReport`;
+  `devices.md`, "Who comes to look", "One glitch".
 
 ### 13.210 Where the world places traps (mines) and sniper nests: Dogtown's sectors, exact (2026-12-05, read in the 2.50 archives: quest phases, then the streaming sectors with `tools/archive/sectors.py`)
 

@@ -122,6 +122,9 @@ public class TandemPrimedHack {
   public let at: Float;
   public let until: Float;
   public let said: String;
+  // Once run: our game's NPCs it listed, looked at again at `at`
+  // (LookersReport).
+  public let listed: array<EntityID>;
 }
 
 public class TandemDevices extends ScriptableSystem {
@@ -147,6 +150,8 @@ public class TandemDevices extends ScriptableSystem {
   private let m_marksAt: Float;
   // Hacks waiting for their investigators (RunHack), and the last tick's time.
   private let m_primed: array<ref<TandemPrimedHack>>;
+  // The same once run, until their investigators are looked at again.
+  private let m_looking: array<ref<TandemPrimedHack>>;
   private let m_now: Float;
 
   public static func Get(game: GameInstance) -> ref<TandemDevices> {
@@ -604,6 +609,7 @@ public class TandemDevices extends ScriptableSystem {
   public func Tick(now: Float, you: Uint32) -> Void {
     if you == 0u {
       ArrayClear(this.m_primed);
+      ArrayClear(this.m_looking);
       return;
     }
     this.m_now = now;
@@ -613,9 +619,13 @@ public class TandemDevices extends ScriptableSystem {
       let role = this.m_host ? "host" : "guest";
       TandemNative.Log(s"devices: following \(ArraySize(this.m_devices)) around us (\(role))");
     }
-    this.HandleEvents(now);
+    // The hacks first: a lure another player's game told with the word of
+    // the glitch it makes (a guest's request, the host's state) is the
+    // glitch our copy plays (Apply).
     this.Hacks(now);
+    this.HandleEvents(now);
     this.RunPrimed(now);
+    this.LookersReport(now);
     // What an action just touched, then a share of the ones around us.
     if this.m_dirty {
       this.m_dirty = false;
@@ -1105,12 +1115,65 @@ public class TandemDevices extends ScriptableSystem {
         for id in willing {
           if !TandemPresence.IsNpcProxy(id) {
             ours += 1;
+            ArrayPush(primed.listed, id);
           }
         }
         if StrLen(primed.said) > 0 {
           this.LogSome(primed.said);
         }
         TandemNative.Log(s"devices: \(primed.name) lists \(ArraySize(willing)) willing investigator(s), \(ours) of our game's (its stimulus reaches \(range) m, \(near) NPC(s) within it)");
+        if ours > 0 {
+          primed.at = now + TandemDevices.LookersAfter();
+          ArrayPush(this.m_looking, primed);
+        }
+      }
+    }
+  }
+
+  // Seconds after a lure's action ran that its investigators are looked at
+  // again: the NPCs it called turn and look within 2 s, set off within 6
+  // (pair-device-distract, 2026-12-05).
+  public static func LookersAfter() -> Float { return 8.0; }
+
+  // A lure's investigators of our game, LookersAfter its action ran: how
+  // many took it up (their reaction DeviceInvestigate) and how near they
+  // came; each one's reaction, its high-level state and its distance in
+  // the debug log. Whether the device's investigation spot was free and
+  // whether an NPC holds it (IsInvestigated): where a walk that never
+  // starts stopped (pair-device-distract-guest: the host's 2 NPCs voiced
+  // their investigation and stood, 2026-12-05).
+  private func LookersReport(now: Float) -> Void {
+    let game = this.GetGameInstance();
+    let i = 0;
+    while i < ArraySize(this.m_looking) {
+      let looking = this.m_looking[i];
+      if now < looking.at {
+        i += 1;
+      } else {
+        ArrayErase(this.m_looking, i);
+        let body = GameInstance.FindEntityByID(game, looking.entity) as Device;
+        if IsDefined(body) {
+          let at = body.GetWorldPosition();
+          let taken = 0;
+          let near = 0.0;
+          for id in looking.listed {
+            let npc = GameInstance.FindEntityByID(game, id) as ScriptedPuppet;
+            let react = IsDefined(npc) ? npc.GetStimReactionComponent() : null;
+            if IsDefined(react) {
+              let active = react.GetActiveReactionData();
+              let desired = react.GetDesiredReactionData();
+              let doing = IsDefined(active) ? EnumValueToString("gamedataOutput", Cast<Int64>(EnumInt(active.reactionBehaviorName))) : "none";
+              let wants = IsDefined(desired) ? EnumValueToString("gamedataOutput", Cast<Int64>(EnumInt(desired.reactionBehaviorName))) : "none";
+              let far = Vector4.Distance(npc.GetWorldPosition(), at);
+              if npc.IsInvestigating() {
+                taken += 1;
+              }
+              near = near == 0.0 ? far : MinF(near, far);
+              TandemNative.LogDebug(s"devices: \(looking.name) investigator \(EntityID.ToDebugStringDecimal(id)): reaction \(doing) (wanted \(wants)), \(EnumValueToString("gamedataNPCHighLevelState", Cast<Int64>(EnumInt(npc.GetHighLevelStateFromBlackboard())))), \(far) m off");
+            }
+          }
+          TandemNative.Log(s"devices: \(looking.name) \(TandemDevices.LookersAfter()) s on: \(taken) of our \(ArraySize(looking.listed)) investigator(s) on it, the nearest \(near) m off; investigated \(body.IsInvestigated()), a free investigation spot \(body.HasFreeWorkspotForInvestigation()) (of \(body.GetNumberOfWorkpotsForAIAction(gamedataWorkspotActionType.DeviceInvestigation)))");
+        }
       }
     }
   }
@@ -1313,9 +1376,11 @@ public class TandemDevices extends ScriptableSystem {
     TandemCommsNative.PartnerDevice(event.entity, event.player, device.flags, event.flags);
     // The game handles the actions on its next frames: answered then. An
     // explosion takes its time to go off (its fuse, its chain).
+    // A hack of theirs our copy just took to play (PlayHack) is answered
+    // once it runs.
     let blast = TandemDevices.Has(event.flags, TandemDevices.BitExploded()) && !TandemDevices.Has(device.flags, TandemDevices.BitExploded());
-    device.answerAt = now + (blast ? 1.5 : 0.25);
-    device.settleUntil = device.answerAt;
+    device.answerAt = MaxF(device.answerAt, now + (blast ? 1.5 : 0.25));
+    device.settleUntil = MaxF(device.settleUntil, device.answerAt);
     this.Apply(device, ps, event.status, event.flags, event.value, false, event.player);
   }
 
@@ -1460,9 +1525,15 @@ public class TandemDevices extends ScriptableSystem {
     }
     if TandemDevices.Differ(flags, has, TandemDevices.BitGlitching()) {
       // Its look; a player's quickhack is played whole (its length, its
-      // stimulus, its hacker) by its DeviceHack (PlayHack), before or after.
+      // stimulus, its hacker) by its DeviceHack (PlayHack). A lure of
+      // another player's that our copy plays (taken before the word, Tick)
+      // glitches it itself, once, as in vanilla: no quest glitch before it.
+      let other = this.ReplayBy(device, this.m_now) != 0u;
+      let left = other ? device.hackUntil - this.m_now : 0.0;
       if !TandemDevices.Has(flags, TandemDevices.BitGlitching()) {
         this.Quest(ps, n"QuestStopGlitch");
+      } else if TandemDeviceNative.GlitchIsTheHacks(device.hackKind, left) {
+        TandemNative.LogDebug(s"devices: \(TandemDevices.Name(device)) glitches by player \(device.hackBy)'s \(TandemDevices.HackName(device.hackKind)) it plays, not the word's");
       } else {
         this.Quest(ps, n"QuestStartGlitch");
       }

@@ -55,4 +55,7 @@ public native class TandemDeviceNative extends IScriptable {
   public static native func PrimeSeconds(kind: Int32, left: Float) -> Float
   // The least of a hack a copy plays (seconds).
   public static native func HackLeast() -> Float
+  // Whether our copy, told to glitch, leaves it to another player's hack of
+  // that kind it plays (playingLeft: seconds left of it): one that lures.
+  public static native func GlitchIsTheHacks(kind: Int32, playingLeft: Float) -> Bool
 }
