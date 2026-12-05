@@ -115,6 +115,9 @@ public class TandemNpcProxy {
   public let defeated: Bool;
   public let limp: Bool;
   public let downHereAt: Float;
+  // A new body laid down unconscious (LayDown): when last, how many times.
+  public let laidAt: Float;
+  public let layTries: Int32;
   // Regions: its body is the game's own entity (an NPC of ours we handed
   // over): never deleted, hidden when its proxy goes, woken up when the
   // session ends.
@@ -1973,14 +1976,12 @@ public class TandemNpcs {
       this.m_scaling.Proxy(proxy.npc, npc);
       this.ApplyHealth(proxy);
       this.ApplyPoise(proxy);
-      // A new body for one knocked out on its owner's game (Rebody): laid
-      // down as KnockOut lays one, no controller of ours on it.
-      if proxy.down {
-        StatusEffectHelper.ApplyStatusEffect(npc, t"BaseStatusEffect.Unconscious");
-        npc.QueueEvent(CreateForceRagdollEvent(n"tandem_knocked_out"));
-        proxy.ready = true;
-        return;
-      }
+    }
+    // A new body for one knocked out on its owner's game (Rebody): laid
+    // down as KnockOut lays one, no controller of ours on it.
+    if IsDefined(npc) && proxy.down {
+      this.LayDown(proxy, npc, now);
+      return;
     }
     // The controller once its body has had two seconds to load.
     if IsDefined(npc) && TandemNpcRules.ControllerDue(proxy.seenAt, now) {
@@ -2971,6 +2972,30 @@ public class TandemNpcs {
     }
   }
 
+  // A new body knocked out on its owner's game, unconscious once it has had
+  // half a second (as the ledger's bodies, Ledger.reds Lay): the status put
+  // on it the tick it existed did not take, and it stood (outcomes-kill-
+  // knockout, 2026-12-05). Again each second while it does not, 5 times.
+  private func LayDown(proxy: ref<TandemNpcProxy>, npc: ref<ScriptedPuppet>, now: Float) -> Void {
+    if ScriptedPuppet.IsUnconscious(npc) {
+      proxy.ready = true;
+      TandemNative.Log(s"npcs: proxy \(proxy.npc)'s new body lies unconscious (\(proxy.layTries) tries)");
+      return;
+    }
+    if now - proxy.seenAt < 0.5 || now - proxy.laidAt < 1.0 {
+      return;
+    }
+    if proxy.layTries >= 5 {
+      proxy.ready = true;
+      TandemNative.Log(s"npcs: proxy \(proxy.npc)'s new body is not unconscious after 5 tries: left as it lies");
+      return;
+    }
+    proxy.layTries += 1;
+    proxy.laidAt = now;
+    StatusEffectHelper.ApplyStatusEffect(npc, t"BaseStatusEffect.Unconscious");
+    npc.QueueEvent(CreateForceRagdollEvent(n"tandem_knocked_out"));
+  }
+
   // A new body for a proxy whose own cannot show its owner's outcome (a kill
   // we showed first that its owner did not make, or made a knock-out; a
   // body down here that stands there): spawned where the old one lay,
@@ -3002,6 +3027,8 @@ public class TandemNpcs {
     proxy.down = down;
     proxy.limp = false;
     proxy.downHereAt = 0.0;
+    proxy.laidAt = 0.0;
+    proxy.layTries = 0;
     // A new body: our level modifier went with the old one.
     proxy.levelMod = null;
     proxy.levelShift = 0.0;
