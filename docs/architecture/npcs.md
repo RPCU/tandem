@@ -147,7 +147,11 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   (`GetNPCsAroundObject`, skipping our own puppets, copies and the dead),
   announces each new one (`NpcSpawn`: a session id, record, appearance,
   transform), sends where all of them are (`NpcStates`) and which left
-  (`NpcGone`). A guest spawns a proxy of each with the dynamic entity
+  (`NpcGone`). Its game changing one's look (Adam Smasher's stage, a look
+  its behaviour sets) announces it again with the new look (`SayLook`):
+  the endpoints keep it for later joiners and links, and a proxy shown
+  already changes to it (`Relook`); the same record in another look is
+  the same NPC (the referee's `ids.reused`). A guest spawns a proxy of each with the dynamic entity
   system, switches its brain off at once (`TandemProxies.Pacify`), and two
   seconds later, once its rig has loaded, hands it to tandem's movement
   controller as puppet `0x10000 + id`, drawn like a remote player.

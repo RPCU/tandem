@@ -32,6 +32,8 @@ struct Game {
   std::map<proto::NpcId, proto::NpcHandoverState> took;
   std::map<proto::NpcId, proto::Vec3> where;   // the NPCs we run
   std::map<proto::NpcId, proto::Vec3> shownAt; // where each proxy was spawned
+  std::map<proto::NpcId, std::uint64_t> looks; // each proxy's look, as last said
+  int relooks{};                               // a proxy's new look said
   std::map<proto::NpcId, std::uint8_t> scales; // NpcScale heard (enemy scaling)
   int scaleWords{};
   std::vector<proto::NpcId> asked;
@@ -67,8 +69,16 @@ struct Game {
   void See(const std::vector<SessionEvent> &events) {
     for (const auto &event : events) {
       if (const auto *spawn = std::get_if<events::HostNpcSpawn>(&event)) {
-        duplicateSpawns += proxies.insert(spawn->spawn.npc).second ? 0 : 1;
-        shownAt[spawn->spawn.npc] = spawn->spawn.position;
+        const auto &said = spawn->spawn;
+        const auto look = looks.find(said.npc);
+        // One shown already, in a new look: its owner's game changed it.
+        if (proxies.contains(said.npc) && look != looks.end() && look->second != said.appearance)
+          ++relooks;
+        else {
+          duplicateSpawns += proxies.insert(said.npc).second ? 0 : 1;
+          shownAt[said.npc] = said.position;
+        }
+        looks[said.npc] = said.appearance;
       } else if (const auto *gone = std::get_if<events::HostNpcGone>(&event)) {
         gones[gone->gone.npc].push_back(gone->gone.reason);
         strayGones += proxies.erase(gone->gone.npc) > 0 ? 0 : 1;
@@ -255,6 +265,31 @@ TEST_CASE("a guest runs NPCs of its own: the host and the other guest show them 
   s->a->SendNpcGone({.npc = one, .reason = proto::kGoneDead, .killer = s->b->You()});
   REQUIRE(s->Until([&] { return !s->h.proxies.contains(one) && !s->gb.proxies.contains(one); }));
   CHECK(s->host->NpcOwner(one) == proto::kNoPlayer);
+  CHECK(s->h.duplicateSpawns + s->ga.duplicateSpawns + s->gb.duplicateSpawns == 0);
+}
+
+TEST_CASE("an owner's new look for its NPC reaches the games that show it, once") {
+  auto s = Start(true);
+  s->ga.Announce(1);
+  s->h.Announce(1);
+  const auto theirs = MakeNpcId(s->a->You(), 1), hosts = MakeNpcId(s->host->You(), 1);
+  REQUIRE(s->Until([&] {
+    return s->h.proxies.contains(theirs) && s->gb.proxies.size() == 2 &&
+           s->ga.proxies.contains(hosts);
+  }));
+  // Their games changed the looks (a boss's stage): each said twice.
+  for (int i = 0; i < 2; ++i) {
+    s->a->SendNpcSpawn({.npc = theirs, .record = 101, .appearance = 0xB0});
+    s->host->SendNpcSpawn({.npc = hosts, .record = 101, .appearance = 0xC0});
+  }
+  REQUIRE(s->Until([&] { return s->h.relooks == 1 && s->gb.relooks == 2 && s->ga.relooks == 1; }));
+  s->For(400ms); // digests and resyncs: no repeat
+  CHECK(s->h.relooks + s->ga.relooks + s->gb.relooks == 4);
+  CHECK(s->gb.looks[theirs] == 0xB0);
+  CHECK(s->ga.looks[hosts] == 0xC0);
+  // Kept for whoever shows them later.
+  CHECK(s->host->ProxiedNpcs().at(theirs).appearance == 0xB0);
+  CHECK(s->b->ProxiedNpcs().at(hosts).appearance == 0xC0);
   CHECK(s->h.duplicateSpawns + s->ga.duplicateSpawns + s->gb.duplicateSpawns == 0);
 }
 

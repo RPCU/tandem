@@ -2150,9 +2150,9 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
           const auto known = m_npcs.find(m.npc);
           if (known == m_npcs.end())
             return;
-          const bool same =
-              known->second.record == m.record && known->second.appearance == m.appearance;
-          if (!same)
+          // (A new look is the same NPC: its owner's game changed it, a
+          // boss's stage, and says it again for those who see it later.)
+          if (known->second.record != m.record)
             Add("ids.reused", std::format("npc {} announced again as another NPC: ids are never "
                                           "reused in a session",
                                           m.npc));

@@ -856,6 +856,8 @@ TEST_CASE("referee: ids nobody announced, ids used twice") {
     referee.Received(1, proto::NpcSpawn{.npc = 5, .record = 10}, kSecond);
     referee.Received(1, proto::NpcSpawn{.npc = 5, .record = 10}, kSecond); // a resync
     referee.Received(1, proto::NpcHealth{.npc = 5, .health = 0.5f}, kSecond);
+    // Its new look (a boss's stage) is the same NPC.
+    referee.Received(1, proto::NpcSpawn{.npc = 5, .record = 10, .appearance = 0x5A}, kSecond);
     CHECK(Rules(referee).empty());
     referee.Received(1, proto::NpcSpawn{.npc = 5, .record = 11}, kSecond);
     CHECK(Broke(referee, "ids.reused"));

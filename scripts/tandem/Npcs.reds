@@ -1474,6 +1474,20 @@ public class TandemNpcs {
     this.ShareSeat(known, npc, carrier);
     this.SayPoise(npc, known, pools);
     this.KnockedOut(npc, known, player);
+    this.SayLook(npc, known);
+  }
+
+  // Its look, said again when our game changes it (Adam Smasher's stage
+  // from his health and effects): the copies wear it, and a player who
+  // joins later spawns its copy in it, not in the look it was announced
+  // with (boss-late-join, 2026-12-05: asked for _stage_00, a mod's look).
+  private func SayLook(npc: ref<NPCPuppet>, known: ref<TandemNpcKnown>) -> Void {
+    let look = npc.GetCurrentAppearanceName();
+    if IsNameValid(look) && NotEquals(look, known.appearance) {
+      TandemNative.Log(s"npcs: our npc \(known.npc) now wears \(NameToString(look)) (was \(NameToString(known.appearance))): said again");
+      known.appearance = look;
+      TandemNative.SendNpcSpawn(known.npc, npc.GetRecordID(), look, npc.GetWorldPosition(), npc.GetWorldOrientation(), TandemMods.NpcHint(npc));
+    }
   }
 
   // Its health, said again on a change (npcs::HealthSay), whether our game
@@ -2081,7 +2095,7 @@ public class TandemNpcs {
     // where we are): the checks spawn it if it is still ours to show.
     let spawn = TandemNpcRules.SpawnFor(IsDefined(this.FindProxy(event.npc)), IsDefined(this.FindNpc(event.npc)), IsDefined(player), distance);
     if spawn == 0 {
-      TandemNative.Log(s"consistency: spawn of npc \(event.npc) ignored, its proxy exists");
+      this.Relook(this.FindProxy(event.npc), event.appearance);
     } else if spawn == 3 {
       // Its owner as the session has it; until it says, the game that
       // announced it (the top bits of its id).
@@ -2097,6 +2111,23 @@ public class TandemNpcs {
         ArrayPush(this.m_twins, pending);
       }
       this.SpawnProxy(event.npc, event.record, event.appearance, at, new Quaternion(event.i, event.j, event.k, event.r));
+    }
+  }
+
+  // A spawn of one we show already: its owner's game gave it a new look (a
+  // boss's stage; a look its behaviour set, which a proxy's brain, off,
+  // never does): our copy changes to it, unless it wears it already (the
+  // same component changed it here). Otherwise a resync: nothing to do.
+  private func Relook(proxy: ref<TandemNpcProxy>, look: CName) -> Void {
+    if !IsDefined(proxy) || !IsNameValid(look) || Equals(proxy.appearance, look) {
+      TandemNative.LogDebug(s"consistency: a spawn of an NPC we show ignored");
+      return;
+    }
+    let body = this.ProxyBody(proxy.id);
+    TandemNative.Log(s"npcs: proxy \(proxy.npc) now wears \(NameToString(look)) (was \(NameToString(proxy.appearance))), as its owner says");
+    proxy.appearance = look;
+    if IsDefined(body) && NotEquals(body.GetCurrentAppearanceName(), look) {
+      body.ScheduleAppearanceChange(look);
     }
   }
 
