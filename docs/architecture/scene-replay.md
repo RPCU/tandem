@@ -631,7 +631,8 @@ scene report`: `face tracks on (R reads, W writes)`, R > 0 on the host,
 
 - **Lipsync from the line's own animation** (`m_/f_<string id>` in the
   language's lipsync sets) stays out of reach: nothing reflected plays it
-  outside a scene (research file §4). The face's bones and float tracks are
+  outside a scene, and the game's own barks are scenes (research file §4,
+  `engine/story.md` §13.184). The face's bones and float tracks are
   copied instead (§5).
 - **A held prop's exact grip**: a held prop sits in the hand's attachment
   slot, not on the scene's own slot and offset

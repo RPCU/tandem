@@ -176,7 +176,7 @@ found through this table, each number once.
 | 13.181 | Bosses' own scripts: phases as status effects moved by health listeners and tags, weak spots, the boss bar's triggers, what reads the local player, boss takedowns | `npcs.md` |
 | 13.182 | Remote views: what takes the player's camera off V's body | `devices.md` |
 | 13.183 | V's poses with no third-person animation: two rigs, what scenes and workspots author for each body (no scene's player set on a base rig, most scene workspots first person), V's lipsync sets, no face in first person | `story.md` |
-| 13.184 | Where a scene attaches lipsync to an actor: the lipmap lookup by scene and voicetag, the per-performer anim-set requests (eight kinds), the face component a lipsync request needs | `story.md` |
+| 13.184 | Where a scene attaches lipsync to an actor: the lipmap lookup by scene and voicetag, the per-performer anim-set requests (eight kinds), the face component a lipsync request needs; outside a scene none: NPCs' barks are voiceset scenes | `story.md` |
 | 13.188 | A device's quickhack: its action by class, its state's start and end (`IsInvestigated`), the entity's look, its `Distract` stimulus and instigator, what the hacker pays | `devices.md` |
 | 13.191 | What sets the world a quest leaves (its nodes, not its facts), the 372 world-visible facts a frozen guest's open world reads (the Watson lockdown is `watson_prolog_lock`), the story's own community entries, nodes and variants | `story.md` |
 | 13.192 | A crowd manager switched off keeps its agents: the crowd's walk writes through a freed entity; the managers' spawn, cleanup, drop mark and released-stubs listener | `vehicles.md` |

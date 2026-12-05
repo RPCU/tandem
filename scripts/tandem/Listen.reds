@@ -521,7 +521,7 @@ public class TandemListen {
     // A V's line in the recording of that V's body, not of ours.
     if byOwner {
       TandemStory.VoiceGender(voice, this.BodyKind(event.player));
-      TandemDegraded.Fallback("v lipsync", s"player \(event.player)'s line \(event.line): its puppet's mouth follows only if the line's own event moves it");
+      TandemDegraded.Fallback("v lipsync", s"player \(event.player)'s line \(event.line): its puppet's mouth does not follow it (a line's lipsync plays only inside its own scene)");
     }
     speaker.QueueEvent(voice);
     let spoken = new TandemListenVoice();

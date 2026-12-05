@@ -15,8 +15,8 @@
 scene=${SCENE:-base\\quest\\tertiary_characters\\default_dialogues\\misty_default.scene}
 entry=${ENTRY-live_in}
 # A listen-in scene's hub is its owner's to choose (we read it); a body's
-# face stays its own (no face rig is streamed for it); the V's mouth moves
-# only if its line's own event moves it; a workspot the scene puts the V
+# face stays its own (no face rig is streamed for it); the V's mouth does
+# not follow its line (an engine limit: fpp-poses.md, "V's face"); a workspot the scene puts the V
 # in is a puppet's own fallback (activities.md).
 allow_fallback "listen hub"
 allow_fallback "listen face"
