@@ -349,8 +349,8 @@ std::optional<float> HackLeft(float seconds, std::uint64_t startUs, std::uint64_
 // (ReactionManagerComponent.ShouldStimBeProcessed drops the Distract
 // stimulus for anyone else), a list the quickhack wheel's hover fills (the
 // device's area effect run over its stim range). A hack played without that
-// hover (another player's on our copy, a test's) has it filled first, the
-// wheel's event sent, and its action runs kPrimeS later: a distraction, a
+// hover (another player's on our copy, a test's) has it filled first (the
+// NPCs within its stimulus range), and its action runs kPrimeS later: a distraction, a
 // screen's glitch, a radio's noise, when at least kHackLeastS of it is left
 // after the wait. The rest bring nobody to look, or happen at once.
 inline constexpr float kPrimeS = 0.3f;
@@ -361,6 +361,16 @@ float PrimeSeconds(std::int32_t kind, float leftS);
 // glitch is what it left (a trap set off stays glitching, spent:
 // ActivatedDeviceTransfromAnim.OnActivateDevice, ShouldGlitchOnActivation).
 bool Lures(std::int32_t kind);
+
+// Whether our copy, told to glitch (the session's word, a guest's
+// request), leaves that glitch to another player's hack it plays: one that
+// lures, with time left (`playingLeftS`), glitches the device itself when
+// its action runs (kPrimeS later), its look, sound and stimulus at once, as
+// the hacker's quickhack does in vanilla. The quest's glitch on top
+// (QuestStartGlitch) started the look before it, a second time (a vending
+// machine dropped its junk twice), and the NPCs it called stood still
+// (pair-device-distract-guest, 2026-12-05).
+bool GlitchIsTheHacks(std::int32_t kind, float playingLeftS);
 
 // Whether our copy plays a hack heard of another game: only a copy in our
 // world (else its state follows the session's word as it comes), and not

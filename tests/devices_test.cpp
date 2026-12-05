@@ -928,6 +928,22 @@ TEST_CASE("device hacks: a distraction played without the wheel waits for its in
   CHECK(devices::PrimeSeconds(-1, 12.f) == 0.f);
 }
 
+TEST_CASE("device hacks: a copy told to glitch by a lure it plays leaves the glitch to it") {
+  using K = proto::DeviceHackKind;
+  const auto kind = [](K k) { return static_cast<std::int32_t>(k); };
+  // Another player's lure playing on our copy: its action glitches it.
+  CHECK(devices::GlitchIsTheHacks(kind(K::Distraction), 12.f));
+  CHECK(devices::GlitchIsTheHacks(kind(K::GlitchScreen), 0.1f));
+  CHECK(devices::GlitchIsTheHacks(kind(K::HighPitchNoise), 5.f));
+  // Over, or none: the word's glitch is played (a late joiner, a stream-in).
+  CHECK_FALSE(devices::GlitchIsTheHacks(kind(K::Distraction), 0.f));
+  CHECK_FALSE(devices::GlitchIsTheHacks(kind(K::Distraction), -1.f));
+  CHECK_FALSE(devices::GlitchIsTheHacks(-1, 12.f));
+  // A kind that lures nobody: its glitch is what it left (a trap set off).
+  CHECK_FALSE(devices::GlitchIsTheHacks(kind(K::Activate), 12.f));
+  CHECK_FALSE(devices::GlitchIsTheHacks(kind(K::Overload), 12.f));
+}
+
 TEST_CASE("devices: with every device exposed by default, the exposed bit is not compared") {
   constexpr auto E = proto::kDeviceExposed;
   constexpr auto B = proto::kDeviceBreached;

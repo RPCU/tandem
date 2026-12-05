@@ -394,6 +394,10 @@ bool Lures(std::int32_t kind) {
          kind == static_cast<std::int32_t>(proto::DeviceHackKind::HighPitchNoise);
 }
 
+bool GlitchIsTheHacks(std::int32_t kind, float playingLeftS) {
+  return playingLeftS > 0.f && Lures(kind);
+}
+
 float PrimeSeconds(std::int32_t kind, float leftS) {
   return Lures(kind) && leftS >= kPrimeS + kHackLeastS ? kPrimeS : 0.f;
 }
