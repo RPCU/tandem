@@ -140,7 +140,7 @@ yet run in game**).
     Songbird's holocall) is not tried.
     To see in game: scenarios `coop-new-host`, `coop-new-guest` (by hand: the
     character creation), `coop-arrive`, `coop-arrive-load`, `coop-code`
-    (needs a relay: `RELAY=HOST:PORT`).
+    (through the harness's own relay: testing.md, `relay_here`).
 - **Level gap**: a level-1 guest beside a veteran host: progression.md,
   "Levels" (`level_gap`).
 
@@ -221,8 +221,8 @@ convert.
   ("their game is not open to you now (invite only, or full): ask them for
   a code", `Reason-HostNotOpen`; "they are not online now",
   `Reason-HostOffline`) and gives up at once. An address host has no
-  badge unless it also hosts on a relay. Scenario `coop-host-id` (needs
-  `RELAY=HOST:PORT`, `task relay:run`; the mock player's `--host-key`,
+  badge unless it also hosts on a relay. Scenario `coop-host-id` (the harness's
+  own relay, `relay_here`; the mock player's `--host-key`,
   `--host-invite`).
 - **How the menu knows a save's playthrough**: the game names one only in
   its saves' list (`SaveMetadataInfo.playthroughID`). The main menu reads
@@ -272,7 +272,7 @@ convert.
   campaign hosts alone, a join a while later; `closed` plays alone),
   `coop-remembered-v` (a join notes our V; the next V page offers it first;
   the save offer on leaving), `coop-join-errors` (no host at an address,
-  a code without a relay, with `RELAY=HOST:PORT` a code nobody has);
+  a code without a relay, through the harness's relay a code nobody has);
   `coop-new-host` and `coop-new-guest` (by hand: character creation) check
   the campaign mark and the V noted. `coop campaign next` loads the next
   world as one whose save says co-op campaign, `coop campaign

@@ -1,8 +1,8 @@
-# Start a new co-op game (main menu): the game's own New Game, then hosting once the new V's world loads, its join code on screen, and the mock player joins by it. Needs RELAY=HOST:PORT (task relay:run) and the game's relay set to it
+# Start a new co-op game (main menu): the game's own New Game, then hosting once the new V's world loads, its join code on screen, and the mock player joins by it. Through the harness's own relay on this machine (relay_here; RELAY=HOST:PORT another)
 # by hand: a person in game does what its notes say (tools/sweep.sh leaves it out)
 # shellcheck shell=bash disable=SC2317,SC2154
 ensure host
-[[ -n ${RELAY:-} ]] || fail "RELAY=HOST:PORT: a relay the game and the mock player reach (task relay:run)"
+relay_here
 ini="$dir/red4ext/plugins/tandem/tandem.ini"
 old=$(remote "sed -n 's/^relay *= *//p' '$ini'" | head -1)
 cmd coop set relay "$RELAY"

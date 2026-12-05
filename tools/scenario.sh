@@ -22,6 +22,13 @@
 #   peer2 ARGS...          a second mock player beside the first (more than
 #                          two players; its log .cache/peer2.log; an
 #                          instance's .cache/instances/NAME/peer2.log)
+#   relay_here             a relay of the harness's own (tandem-relay serve,
+#                          open to any host) on this machine, at its address
+#                          on the route to the game machine, the game's port
+#                          + 10: $RELAY (HOST:PORT), stopped with the
+#                          scenario. RELAY given names another relay to use
+#                          as it is (relay.rpcu.io: release.md); one naming
+#                          this machine where nothing listens gets ours there
 #   play NAME ARGS...      the mock player joins and replays a real V's play,
 #                          recordings/play/NAME.tplay (tools/game.sh
 #                          fetch-play), our V first teleported beside where it
@@ -381,6 +388,52 @@ peer() {
     $game peer "$@" | sed 's/^/  /'
   fi
   peer_mark=0 referee_from=0
+}
+# The relay scenarios' relay (relay_here, above): built here from relay/
+# (go build: the Go cache makes it a second's work), its log
+# $out/relay.log. Nothing outside the harness to start first: a RELAY
+# naming this machine where none ran (b29-b32) failed coop-code and
+# coop-host-id on every sweep.
+relay_pid=''
+relay_here() {
+  local anya_ip here_ip relay_port bin=build/linux/relay/tandem-relay i
+  anya_ip=$(getent ahostsv4 "$host" | awk 'NR == 1 { print $1 }')
+  here_ip=$(ip -4 -o route get "$anya_ip" | awk '{ for (i = 1; i < NF; i++) if ($i == "src") print $(i + 1) }')
+  [ -n "$here_ip" ] || fail "no address of this machine on the route to $host"
+  if [[ -n ${RELAY:-} ]]; then
+    case ${RELAY%:*} in
+    "$here_ip" | 127.0.0.1 | localhost) ;;
+    *)
+      note "relay: $RELAY (RELAY, not the harness's own)"
+      return 0
+      ;;
+    esac
+    relay_port=${RELAY##*:}
+    if ss -Huln "sport = :$relay_port" | grep -q .; then
+      note "relay: $RELAY (RELAY, already running here)"
+      return 0
+    fi
+  else
+    relay_port=$((game_port + 10))
+  fi
+  command -v go >/dev/null || fail "no go here to build the harness's relay (devenv shell: task scenario)"
+  mkdir -p "$(dirname "$bin")" "$out"
+  (cd relay && go build -o "../$bin" ./cmd/tandem-relay) || fail "the relay did not build (go build ./cmd/tandem-relay)"
+  nohup "$bin" serve --udp ":$relay_port" --http 127.0.0.1:0 --readers 1 --host-tokens= \
+    --allow-any-host --expect-public-clients=false --drain-timeout 0s >"$out/relay.log" 2>&1 &
+  relay_pid=$!
+  for i in $(seq 1 50); do
+    grep -q '"msg":"relay up"' "$out/relay.log" && break
+    kill -0 "$relay_pid" 2>/dev/null || fail "the harness's relay did not start: $(tail -1 "$out/relay.log")"
+    sleep 0.1
+  done
+  grep -q '"msg":"relay up"' "$out/relay.log" || fail "the harness's relay did not say it was up within 5 s"
+  RELAY=$here_ip:$relay_port
+  echo "  relay: the harness's own on $RELAY ($out/relay.log)"
+}
+relay_stop() {
+  [ -z "$relay_pid" ] || kill "$relay_pid" 2>/dev/null || true
+  relay_pid=''
 }
 peer2() {
   local args=("$@") i
@@ -1726,7 +1779,7 @@ run() {
   set +e
   (
     set -e
-    trap mirrors_stop EXIT
+    trap 'mirrors_stop; relay_stop' EXIT
     # The last scenario's player leaves, its session ends in the game, what
     # it left is repaired, and the game comes to its test state.
     local had_peer=''
