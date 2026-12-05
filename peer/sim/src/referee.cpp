@@ -423,6 +423,11 @@ constexpr std::uint64_t kTurretQuietUs = 500'000;
 // is 60 s on 2.50 (60.01 s from the hack to its end in game, past a 60 s
 // window: hacks-trace-squad 2026-12-01), plus the link both ways.
 constexpr std::uint64_t kTraceEndUs = 90'000'000;
+// Two owners' twins of one placed entity, linked: the lower-ranked one's
+// gives way within this (merged 0.3 s after its proxy came, 0.34 s after the
+// link in game: soak-guest 2026-12-02; the proxy's spawn and the NpcGone
+// back on the link's way).
+constexpr std::uint64_t kTwinMergeUs = 3'000'000;
 
 // A car driven remotely is its driver's own (Seat's slot tandemRemote).
 bool RemoteSeatOfAnother(const p::Seat &seat) {
@@ -2396,7 +2401,10 @@ void Referee::Note(const p::Message &message, bool sent) {
   std::visit(
       [&](const auto &m) {
         using M = std::decay_t<decltype(m)>;
-        if constexpr (std::is_same_v<M, p::Roster>) {
+        if constexpr (std::is_same_v<M, p::Regions>) {
+          if (hostsWord)
+            m_regionLinks.Set(m);
+        } else if constexpr (std::is_same_v<M, p::Roster>) {
           if (!hostsWord)
             return;
           std::set<p::PlayerId> next;
@@ -2567,13 +2575,23 @@ void Referee::Note(const p::Message &message, bool sent) {
           if (sent && m.from == m_self)
             m_offers = std::max(m_offers, m.offer);
         } else if constexpr (std::is_same_v<M, p::NpcPlaced>) {
-          // One entity of the world is one person: never two living NPCs.
+          // One entity of the world is one person: never two living NPCs of
+          // one owner; of two, only while they are apart (Tick: twins).
           const auto [it, fresh] = m_placed.try_emplace(m.entity, m.npc);
           if (!fresh && it->second != m.npc) {
             const auto other = m_npcs.find(it->second);
-            if (other != m_npcs.end() && other->second.live)
-              Add("ids.reused", std::format("placed entity {:#x} is npc {} and npc {} at once",
-                                            m.entity, it->second, m.npc));
+            if (other != m_npcs.end() && other->second.live) {
+              if (OwnerOf(it->second) == OwnerOf(m.npc))
+                Add("ids.reused", std::format("placed entity {:#x} is npc {} and npc {} at once",
+                                              m.entity, it->second, m.npc));
+              else {
+                const Twin twin{.a = std::min(it->second, m.npc), .b = std::max(it->second, m.npc)};
+                const auto known = m_twins.find(m.entity);
+                if (known == m_twins.end() || known->second.a != twin.a ||
+                    known->second.b != twin.b)
+                  m_twins[m.entity] = twin;
+              }
+            }
             it->second = m.npc;
           }
         } else if constexpr (std::is_same_v<M, p::Throw>) {
@@ -2604,6 +2622,34 @@ void Referee::Tick(std::uint64_t nowUs) {
                                        early.first.first, early.first.second));
     return true;
   });
+  // Twins of one placed entity (NpcPlaced): the lower-ranked owner's gives
+  // way once their owners are linked (regions.md, section 3).
+  for (auto it = m_twins.begin(); it != m_twins.end();) {
+    auto &twin = it->second;
+    const auto a = m_npcs.find(twin.a), b = m_npcs.find(twin.b);
+    if (a == m_npcs.end() || b == m_npcs.end() || !a->second.live || !b->second.live) {
+      it = m_twins.erase(it);
+      continue;
+    }
+    const auto ownerA = OwnerOf(twin.a), ownerB = OwnerOf(twin.b);
+    if (ownerA != ownerB && !m_regionLinks.Linked(ownerA, ownerB)) {
+      twin.linkedUs = 0;
+      ++it;
+      continue;
+    }
+    if (!twin.linkedUs)
+      twin.linkedUs = nowUs;
+    if (ownerA != ownerB && nowUs - twin.linkedUs <= kTwinMergeUs) {
+      ++it;
+      continue;
+    }
+    Add("ids.reused",
+        std::format("placed entity {:#x} is npc {} (player {}) and npc {} (player {}) at once, "
+                    "{:.1f} s after their owners were linked: the twin never gave way",
+                    it->first, twin.a, ownerA, twin.b, ownerB,
+                    static_cast<double>(nowUs - twin.linkedUs) / 1e6));
+    it = m_twins.erase(it);
+  }
   const auto &limits = m_options.limits;
   const auto seconds = [&](std::uint64_t sinceUs) {
     return static_cast<double>(nowUs - sinceUs) / 1e6;
