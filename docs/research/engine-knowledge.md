@@ -191,6 +191,8 @@ found through this table, each number once.
 | 13.201 | A non-lethal last blow (a bleed tick, gorilla arms) knocks out an NPC that can be defeated, never kills it; the deflected bullet's attack; gorilla arms' charged blows that send no strike | `combat.md` |
 | 13.202 | Whom an NPC fights among two Vs: vanilla's threat sum keeps its first target (hysteresis) until damage, distance or sight change; a turret's `RecognizeTarget` gates; Woodman is rarity Normal, no boss | `combat.md` |
 | 13.203 | When a forced ragdoll gets its physics body: only from a pose the animation system made (a body on screen within 50 m, or forced visible); a request otherwise waits | `presence.md` |
+| 13.204 | Two Vs on one spot shove each other down the street (each copy drawn behind its V walks into ours); vanilla's collider switch for a body that must not push | `puppets.md` |
+| 13.205 | Who comes to look at a distraction: the device's willing investigators, filled by the quickhack wheel's hover, none for a hack run without it | `devices.md` |
 
 ## Top traps (one line each)
 

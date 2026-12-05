@@ -60,6 +60,10 @@ cmd device hack distract "$device"
 expect "devices: hack distract $device [A-Za-z]+ at [0-9.]+ m: [0-9.]+ s, by our V" 10
 expect "devices: $device [A-Za-z]+ hacked by our V \\(distraction, [0-9.]+ s\\): told" 10
 expect_partner "devices: $device [A-Za-z]+ plays player [0-9]+'s distraction \\([0-9.]+ s of [0-9.]+\\), from its puppet" 10
+# Who comes to look: the NPCs each game lists for it (the wheel's hover,
+# played by our command and by the partner's copy).
+expect "devices: $device [A-Za-z]+ lists [0-9]+ willing investigator\\(s\\), [0-9]+ of our game's" 10
+expect_partner "devices: $device [A-Za-z]+ lists [0-9]+ willing investigator\\(s\\), [0-9]+ of our game's" 10
 await_value ours '~' 'glitching' 12 device "$device" state
 pquery theirs device "$device" state
 expect_value "$theirs" '~' 'glitching'

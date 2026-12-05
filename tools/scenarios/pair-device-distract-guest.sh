@@ -56,6 +56,10 @@ pmark
 pcmd device hack distract "$device"
 expect_partner "devices: $device [A-Za-z]+ hacked by our V \\(distraction, [0-9.]+ s\\): told" 10
 expect "devices: $device [A-Za-z]+ plays player [0-9]+'s distraction \\([0-9.]+ s of [0-9.]+\\), from its puppet" 10
+# Who comes to look: the NPCs each game lists for it (the wheel's hover,
+# ours played by the partner's command and the copy here).
+expect "devices: $device [A-Za-z]+ lists [0-9]+ willing investigator\\(s\\), [0-9]+ of our game's" 10
+expect_partner "devices: $device [A-Za-z]+ lists [0-9]+ willing investigator\\(s\\), [0-9]+ of our game's" 10
 expect "devices: $device [A-Za-z]+ after player [0-9]+'s request: [a-z]+, [a-z+]*glitching" 10
 pause 2 # settle: the partner's own lines of its hack (its copy's settle) before its mark; no line says it settled
 # From here the partner asks nothing of the machine: its glitch's end is

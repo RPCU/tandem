@@ -167,6 +167,10 @@ struct TandemDeviceNative : Red::IScriptable {
                            enemy, playing);
   }
   static float HackMarkLeast() { return devices::kHackMarkLeastS; }
+  static float PrimeSeconds(std::int32_t kind, float left) {
+    return devices::PrimeSeconds(kind, left);
+  }
+  static float HackLeast() { return devices::kHackLeastS; }
 
   RTTI_IMPL_TYPEINFO(TandemDeviceNative);
   RTTI_IMPL_ALLOCATOR();
@@ -195,4 +199,6 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemDeviceNative, "TandemDeviceNative", {
   RTTI_METHOD(TellsHack);
   RTTI_METHOD(Marked);
   RTTI_METHOD(HackMarkLeast);
+  RTTI_METHOD(PrimeSeconds);
+  RTTI_METHOD(HackLeast);
 });

@@ -107,6 +107,19 @@ public class TandemDevice {
   public let markUntil: Float;
 }
 
+// A hack's action waiting for the device's willing investigators (core
+// devices::PrimeSeconds; TandemDevices.RunHack): run at `at`, its end at
+// `until` (engine time), `said` once run.
+public class TandemPrimedHack {
+  public let entity: EntityID;
+  public let name: String;
+  public let ps: ref<ScriptableDeviceComponentPS>;
+  public let action: ref<ScriptableDeviceAction>;
+  public let at: Float;
+  public let until: Float;
+  public let said: String;
+}
+
 public class TandemDevices extends ScriptableSystem {
   private let m_devices: array<ref<TandemDevice>>;
   // The same devices by their entity's (32-bit) hash: a drive through the
@@ -128,6 +141,9 @@ public class TandemDevices extends ScriptableSystem {
   private let m_loggedSince: Float;
   // When the partners' hacks were last marked (UpdateMarks).
   private let m_marksAt: Float;
+  // Hacks waiting for their investigators (RunHack), and the last tick's time.
+  private let m_primed: array<ref<TandemPrimedHack>>;
+  private let m_now: Float;
 
   public static func Get(game: GameInstance) -> ref<TandemDevices> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"TandemDevices") as TandemDevices;
@@ -581,8 +597,10 @@ public class TandemDevices extends ScriptableSystem {
   // 0 while the world loads.
   public func Tick(now: Float, you: Uint32) -> Void {
     if you == 0u {
+      ArrayClear(this.m_primed);
       return;
     }
+    this.m_now = now;
     if this.m_you != you {
       this.m_you = you;
       this.m_host = TandemNative.IsHost();
@@ -591,6 +609,7 @@ public class TandemDevices extends ScriptableSystem {
     }
     this.HandleEvents(now);
     this.Hacks(now);
+    this.RunPrimed(now);
     // What an action just touched, then a share of the ones around us.
     if this.m_dirty {
       this.m_dirty = false;
@@ -1023,8 +1042,86 @@ public class TandemDevices extends ScriptableSystem {
       device.by = hack.player;
       device.answerAt = device.settleUntil;
     }
-    ps.ExecutePSAction(action, ps);
-    this.LogSome(s"devices: \(TandemDevices.Name(device)) plays \(what) (\(hack.left) s of \(hack.seconds)), from \(IsDefined(puppet) ? "its puppet" : "nobody")");
+    let said = s"devices: \(TandemDevices.Name(device)) plays \(what) (\(hack.left) s of \(hack.seconds)), from \(IsDefined(puppet) ? "its puppet" : "nobody")";
+    this.RunHack(device, ps, action, hack.kind, now, now + hack.left, said);
+  }
+
+  // A hack's action on our copy (another player's, or a test's of ours),
+  // played without the quickhack wheel's hover: when its kind brings NPCs
+  // to look (core devices::PrimeSeconds), the device's willing
+  // investigators are listed first, as that hover lists them, and the
+  // action runs a moment later (RunPrimed). Vanilla's NPCs walk to a
+  // distraction only if the device lists them (ShouldStimBeProcessed): none
+  // of the 4 NPCs by a vending machine moved, on either game (b30, b32).
+  private func RunHack(device: ref<TandemDevice>, ps: ref<ScriptableDeviceComponentPS>, action: ref<ScriptableDeviceAction>, kind: Int32, now: Float, until: Float, said: String) -> Void {
+    let wait = this.m_you != 0u ? TandemDeviceNative.PrimeSeconds(kind, until - now) : 0.0;
+    if wait <= 0.0 {
+      ps.ExecutePSAction(action, ps);
+      if StrLen(said) > 0 {
+        this.LogSome(said);
+      }
+      return;
+    }
+    this.Investigators(device.entity, action, true);
+    let primed = new TandemPrimedHack();
+    primed.entity = device.entity;
+    primed.name = TandemDevices.Name(device);
+    primed.ps = ps;
+    primed.action = action;
+    primed.at = now + wait;
+    primed.until = until;
+    primed.said = said;
+    ArrayPush(this.m_primed, primed);
+  }
+
+  // The hacks whose investigators are listed by now: the wheel's hover
+  // ended, the action run for what is left of it, and who will come said
+  // (willing investigators; a proxy among them comes on its owner's game).
+  private func RunPrimed(now: Float) -> Void {
+    let i = 0;
+    while i < ArraySize(this.m_primed) {
+      let primed = this.m_primed[i];
+      if now < primed.at {
+        i += 1;
+      } else {
+        ArrayErase(this.m_primed, i);
+        this.Investigators(primed.entity, primed.action, false);
+        primed.action.SetDurationValue(MaxF(primed.until - now, TandemDeviceNative.HackLeast()));
+        primed.ps.ExecutePSAction(primed.action, primed.ps);
+        let willing = primed.ps.GetWillingInvestigators();
+        let ours = 0;
+        for id in willing {
+          if !TandemPresence.IsNpcProxy(id) {
+            ours += 1;
+          }
+        }
+        if StrLen(primed.said) > 0 {
+          this.LogSome(primed.said);
+        }
+        let body = GameInstance.FindEntityByID(this.GetGameInstance(), primed.entity) as Device;
+        let range = IsDefined(body) ? body.GetAreaEffectStimRangeByAction(primed.action) : -1.0;
+        TandemNative.Log(s"devices: \(primed.name) lists \(ArraySize(willing)) willing investigator(s), \(ours) of our game's (its stimulus reaches \(range) m)");
+      }
+    }
+  }
+
+  // The quickhack wheel's hover on a device, on or off, as vanilla's wheel
+  // sends it (QuickhackWheelGameController.ApplyQuickhackSelection,
+  // final.reds (2.50):163426): the device's area effect for that action
+  // runs over its range (AreaEffectVisualizationComponent
+  // .StartHighlightingTargets, :208106) and lists each NPC it reaches as a
+  // willing investigator (UpdateWillingInvestigators, :497529). Off, the
+  // highlight ends; the list stays.
+  private func Investigators(entity: EntityID, action: ref<ScriptableDeviceAction>, on: Bool) -> Void {
+    let evt = new QHackWheelItemChangedEvent();
+    evt.currentEmpty = !on;
+    if on {
+      let data = new QuickhackData();
+      data.m_actionOwner = entity;
+      data.m_action = action;
+      evt.commandData = data;
+    }
+    GameInstance.GetPersistencySystem(this.GetGameInstance()).QueueEntityEvent(entity, evt);
   }
 
   // The game's own action of a hack, on a state, for `left` seconds (0: at
@@ -2025,8 +2122,9 @@ public class TandemDevices extends ScriptableSystem {
     }
     action.SetDurationValue(seconds);
     action.SetExecutor(player);
-    ps.ExecutePSAction(action, ps);
     TandemNative.Log(s"devices: hack \(hack) \(TandemDevices.Name(device)) at \(distance) m: \(seconds) s, by our V");
+    // As the wheel would have it: its investigators listed first (RunHack).
+    this.RunHack(device, ps, action, code, this.m_now, this.m_now + seconds, "");
   }
 
   public func Command(command: String) -> Void {

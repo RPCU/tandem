@@ -909,6 +909,25 @@ TEST_CASE("device hacks: what is left to play, and whether our copy plays it") {
   CHECK(devices::ReplayOf(false, 0.f) == devices::Replay::NotHere);
 }
 
+TEST_CASE("device hacks: a distraction played without the wheel waits for its investigators") {
+  using K = proto::DeviceHackKind;
+  const auto kind = [](K k) { return static_cast<std::int32_t>(k); };
+  // Kinds that bring NPCs to look: listed first, run kPrimeS later.
+  CHECK(devices::PrimeSeconds(kind(K::Distraction), 12.f) == doctest::Approx(devices::kPrimeS));
+  CHECK(devices::PrimeSeconds(kind(K::GlitchScreen), 8.f) == doctest::Approx(devices::kPrimeS));
+  CHECK(devices::PrimeSeconds(kind(K::HighPitchNoise), 5.f) == doctest::Approx(devices::kPrimeS));
+  // Just long enough to wait, or not: at once.
+  CHECK(devices::PrimeSeconds(kind(K::Distraction), devices::kPrimeS + devices::kHackLeastS) ==
+        doctest::Approx(devices::kPrimeS));
+  CHECK(devices::PrimeSeconds(kind(K::Distraction),
+                              devices::kPrimeS + devices::kHackLeastS - 0.01f) == 0.f);
+  // The others bring nobody to look, or happen at once.
+  CHECK(devices::PrimeSeconds(kind(K::Overload), 12.f) == 0.f);
+  CHECK(devices::PrimeSeconds(kind(K::Activate), 12.f) == 0.f);
+  CHECK(devices::PrimeSeconds(kind(K::AoeDamage), 0.f) == 0.f);
+  CHECK(devices::PrimeSeconds(-1, 12.f) == 0.f);
+}
+
 TEST_CASE("devices: with every device exposed by default, the exposed bit is not compared") {
   constexpr auto E = proto::kDeviceExposed;
   constexpr auto B = proto::kDeviceBreached;
