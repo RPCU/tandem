@@ -427,7 +427,9 @@ same|differs, on its first tick: same`, debug) and every 2 s within
   each list that named it at `Condition.TandemTargetIsPlayer` (it, or a
   target wearing `BaseStatusEffect.TandemPlayerPuppet`), which every puppet
   wears (`TandemThreats.KeepPlayerMark`, off under `npc threats npc`;
-  research §13.208).
+  research §13.208). Cerberus's turn, sprint and navmesh test at
+  `AIActionTarget.Player` (the local V) point at its combat target there
+  too (§13.209).
 
   The other readers of the flag (§13.123), not given to puppets: security
   areas (`SecurityAreaControllerPS.AreaEntered`/`AreaExited`: one
