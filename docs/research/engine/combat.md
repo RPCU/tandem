@@ -1157,8 +1157,52 @@ from its owner's NPC`) gives its movement controller back and the engine
   carries a fraction, so each game's own maximum gives the points. The
   guest no longer acts on its own last blow (npcs.md, "A guest's last
   blow"); `npcs: proxy N takes our lethal hit of D at H of M health here
-(its owner's at P %)` now gives both sides of the next case; why the
-  maxima differ is not known yet. [2.5-verified] the numbers
+(its owner's at P %)` now gives both sides of the next case. Why the
+  maxima differ: each body's own rarity (§13.221). [2.5-verified] the
+  numbers
+
+### 13.221 A body's own rarity scales its health; a proxy's is not its owner's NPC's (2026-12-06, TweakDB, curves, exe and the b32 logs read, not run)
+
+Source: 2.50's `r6/cache/tweakdb_ep1.bin` with CET's names
+(`tweakdbstr.kark`), `base\gameplay\curves\statcurves\puppet\*.curveset`
+and `base\gameplay\curves\difficulty_curves_mapping.csv`
+(`basegame_1_engine.archive`), the exe; pair-arms (2026-12-05 12:23 and
+23:41, ebf4ce61, host instance a, partner c) and the b32 `scaling:` lines.
+
+- **A maximum is its level's and its rarity's.** `Character.HomelessMan`
+  (record rarity `NPCRarity.Trash`, `isCrowd`, no content assignment) has
+  one group, `Character.Crowd_Primary_Stat_ModGroup`: Health is curve
+  `puppet_powerLevelToHealth`, column `puppet_powerLevelToHealth_base`, of
+  its PowerLevel (130 up to level 1, 160 at 6, 301 at 25, 419 at 30, 839 at
+  60), then ×0.6 (a Multiplier). The rarity's own `statModifiers` add a
+  Health Multiplier by PowerLevel (`puppet_powerLevelToRarityHealthMultiplier_*`:
+  Trash 0.615 down to 0.575 at 50, Weak 0.846 to 0.75, Rare 1.5, Elite 3,
+  Boss 9.5; Normal none), `HitShapeArmor` (Armor ×1.0 Trash, ×1.1 Normal),
+  DPS, accuracy and loot level. A difficulty reads its own health curve
+  (`difficulty_curves_mapping.csv`: `_easy`, the plain one for Hard, `_hard`
+  for Very Hard, `_story`). [2.5-verified] the data
+- **The rarity is the body's, not the record's.** `gamePuppet.GetNPCRarity`
+  (`0x140d5e2a4`) returns `+0x588` (`gamedataNPCRarity`; the constructor
+  sets 9, `Invalid`), `GetNPCRarityRecord` the handle at `+0x268`. One
+  record logs several: `Character.kab_tyger_claws_biker1_ranged1_saratoga_ma`
+  (record Normal) at rarity 3, 5 (Rare) and 9 on different bodies (one of 9
+  at level 20 had 259.2, the bare curve), `Character.main_boss_oda` (record
+  Boss) at 0 on one body, 9 on another (not `IsBoss` there). Who sets it at
+  a spawn is not read. [2.5-verified] the field and the values; its writer
+  [open]
+- **So a proxy's maximum was not its owner's.** In both pair-arms runs the
+  owner's `Character.HomelessMan` had 78 = 130 × 0.6 (no rarity multiplier)
+  and its proxy 47.97 = 130 × 0.6 × 0.615 (Trash), at the same level (≤ 1:
+  no level change logged on either game): the partner's mantis combo
+  measured 47.97 there, all of the proxy's health, 61.5 % of the owner's.
+  [2.5-verified] the numbers; the owner's body's rarity (Normal or Invalid)
+  [inferred]
+- **What tandem does.** The owner says its NPC's maximum health before
+  enemy scaling with its level (`NpcLevel.health`, protocol 37), both read
+  again every second; each proxy carries one Health Multiplier
+  (`progress::ProxyHealthFit`), its share kept (progression.md, "A proxy's
+  health"). A proxy's armour by rarity and its `IsBoss` stay its own body's.
+  [2.5-untested]
 
 ### 13.202 Whom an NPC fights among two Vs; a turret's take; Woodman (2026-12-05, 2.50 scripts and the b32 two-game logs read, not run)
 

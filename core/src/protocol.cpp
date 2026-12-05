@@ -614,7 +614,8 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
       level && (level->level == 0 || level->level > kMaxLevel || level->players == 0))
     return std::nullopt;
   if (const auto *level = std::get_if<NpcLevel>(&message);
-      level && !(level->level >= 0.f && level->level <= 2.f * kMaxLevel))
+      level && !(level->level >= 0.f && level->level <= 2.f * kMaxLevel && level->health >= 0.f &&
+                 level->health <= kMaxNpcHealth))
     return std::nullopt;
   if (const auto *trade = std::get_if<Trade>(&message);
       trade && (trade->verb > TradeVerb::Applied || trade->reason > TradeReason::Off))

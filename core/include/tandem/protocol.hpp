@@ -85,7 +85,9 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // 34 refuses more than 16).
 // 36: ListenRig, ListenTracks appended (a listen-in scene's faces,
 // scene-replay.md §14; a game of 35 cannot read them).
-inline constexpr std::uint16_t kProtocolVersion = 36;
+// 37: NpcLevel.health (the owner's NPC's maximum health: its proxies carry
+// the same, progression.md "A proxy's health"; a game of 36 cannot read it).
+inline constexpr std::uint16_t kProtocolVersion = 37;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are
@@ -2102,12 +2104,19 @@ struct SessionLevel { // Event channel
 // health, armour and damage. The owner (the host, or a guest for an NPC of
 // its own: regions.md) to the games that show it, through the host, when it
 // is first known and when it changes; kept for late joiners until the NPC
-// is gone.
+// is gone. `health`: its maximum health there before enemy scaling (0: not
+// said): the puppet's own rarity, which the engine gives each body, is in
+// it, so a proxy matches it with one multiplier (progression.md, "A proxy's
+// health").
 struct NpcLevel { // Event channel
   NpcId npc{};
   float level{};
+  float health{};
   friend bool operator==(const NpcLevel &, const NpcLevel &) = default;
 };
+// The most health an NpcLevel says (a boss at level 60 on the hardest
+// difficulty, scaled, is under 10^5).
+inline constexpr float kMaxNpcHealth = 1e7f;
 
 // ---- Vendors (docs/architecture/progression.md, "Vendors") ----
 // A shared NPC is a vendor placed in the world (a shop, a ripperdoc, a

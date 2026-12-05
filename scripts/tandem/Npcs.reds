@@ -55,12 +55,15 @@ public class TandemNpcKnown {
   // (TandemStreet.SeatOwner).
   public let seatOwner: Uint32;
   // Its level (Levels.reds): the round it was last worked out in, our
-  // modifier on it, and its level as last told to the guests.
+  // modifier on it, its level and maximum health as last told to the
+  // guests, and when they were last read.
   public let levelGen: Int32;
   public let levelSeen: Bool;
   public let levelMod: ref<gameStatModifierData>;
   public let levelShift: Float;
   public let levelSent: Float;
+  public let healthSent: Float;
+  public let levelAt: Float;
 }
 
 public class TandemNpcProxy {
@@ -130,6 +133,10 @@ public class TandemNpcProxy {
   // Our modifier on it for the host's NPC's level (Levels.reds).
   public let levelMod: ref<gameStatModifierData>;
   public let levelShift: Float;
+  // Our Health multiplier for its owner's NPC's maximum health (Levels.reds;
+  // 0 or 1: none).
+  public let healthMod: ref<gameStatModifierData>;
+  public let healthFit: Float;
   // Since when its body has been far from its owner's NPC (Check; 0: not).
   public let strayAt: Float;
   // When our controller was last given back to it (KeepController; 0: never).
@@ -292,6 +299,7 @@ public class TandemNpcs {
   // Guest: the consistency checks (Check): when they last ran, and the
   // NPCs the host shares that we do not show, since when.
   private let m_lastCheck: Float;
+  private let m_lastRefit: Float;
   private let m_missingIds: array<Uint32>;
   private let m_missingSince: array<Float>;
   // The last proxies that went, how and when: a respawn from the record
@@ -344,17 +352,35 @@ public class TandemNpcs {
     }
   }
 
-  // An NPC's level as its owner says (the host, or a guest for an NPC of its
-  // own, regions.md), on our proxy of it if it is there.
-  public func SetLevel(npc: Uint32, level: Float) -> Void {
-    this.m_levels.OnNpc(npc, level);
+  // An NPC's level and maximum health as its owner says (the host, or a
+  // guest for an NPC of its own, regions.md), on our proxy of it if it is
+  // there.
+  public func SetLevel(npc: Uint32, level: Float, health: Float) -> Void {
+    this.m_levels.OnNpc(npc, level, health);
     let proxy = this.FindProxy(npc);
     if IsDefined(proxy) && proxy.seenAt > 0.0 {
       // (A body handed over in place is the game's own: ProxyBody.)
       let body = this.ProxyBody(proxy.id) as ScriptedPuppet;
       if IsDefined(body) {
-        this.m_levels.Proxy(proxy, body);
+        this.m_levels.Proxy(proxy, body, this.m_scaling.HealthFactor(npc, body.GetEntityID()));
         this.ApplyHealth(proxy);
+      }
+    }
+  }
+
+  // Each living proxy once a second: its owner's level and maximum health
+  // again (what the engine set on its body after it spawned).
+  private func RefitProxies(now: Float) -> Void {
+    if now - this.m_lastRefit < 1.0 {
+      return;
+    }
+    this.m_lastRefit = now;
+    for proxy in this.m_proxies {
+      if !proxy.dead && proxy.seenAt > 0.0 {
+        let body = this.ProxyBody(proxy.id) as ScriptedPuppet;
+        if IsDefined(body) && !body.IsDead() && this.m_levels.Proxy(proxy, body, this.m_scaling.HealthFactor(proxy.npc, body.GetEntityID())) {
+          this.ApplyHealth(proxy);
+        }
       }
     }
   }
@@ -436,6 +462,7 @@ public class TandemNpcs {
     // The proxies' side: the NPCs the players linked with us run.
     this.Follow(now);
     this.m_scaling.Proxies(this, now);
+    this.RefitProxies(now);
     this.m_bosses.Tick(this, now, you);
     this.m_ledger.Tick(now, you);
     this.TakePlayerHits();
@@ -1551,7 +1578,7 @@ public class TandemNpcs {
     }
     this.SayHealth(npc, known, pools);
     // Scaled to the session's level, and its level told (Levels.reds).
-    this.m_levels.Host(known, npc);
+    this.m_levels.Host(known, npc, this.m_scaling.HealthFactor(known.npc, npc.GetEntityID()), this.m_now);
     // Tougher for each extra player near it, said to all (Scaling.reds).
     if scaling {
       this.m_scaling.Own(npc, known.npc, watched, this.m_you, known.lastHitBy, known.lastHitAt, known.lastOwnHitAt, this.m_now);
@@ -2230,7 +2257,7 @@ public class TandemNpcs {
       TandemProxies.Pacify(npc);
       // The host's NPC's level and scale first: its health is a share
       // of the maximum they give.
-      this.m_levels.Proxy(proxy, npc);
+      this.m_levels.Proxy(proxy, npc, this.m_scaling.HealthFactor(proxy.npc, npc.GetEntityID()));
       this.m_scaling.Proxy(proxy.npc, npc);
       this.ApplyHealth(proxy);
       this.ApplyPoise(proxy);
@@ -3390,9 +3417,11 @@ public class TandemNpcs {
     proxy.downHereAt = 0.0;
     proxy.laidAt = 0.0;
     proxy.layTries = 0;
-    // A new body: our level modifier went with the old one.
+    // A new body: our level and health modifiers went with the old one.
     proxy.levelMod = null;
     proxy.levelShift = 0.0;
+    proxy.healthMod = null;
+    proxy.healthFit = 1.0;
     TandemNative.Log(s"npcs: proxy \(proxy.npc) \(why): a new body, \(down ? "lying unconscious" : "standing")");
   }
 

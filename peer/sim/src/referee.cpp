@@ -1178,8 +1178,9 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
         } else if constexpr (std::is_same_v<M, p::SessionLevel>) {
           inRange = m.level >= 1 && m.level <= p::kMaxLevel && m.players >= 1;
         } else if constexpr (std::is_same_v<M, p::NpcLevel>) {
-          finite = std::isfinite(m.level);
-          inRange = !finite || (m.level >= 1.f && m.level <= p::kMaxLevel);
+          finite = std::isfinite(m.level) && std::isfinite(m.health);
+          inRange = !finite || (m.level >= 1.f && m.level <= p::kMaxLevel && m.health >= 0.f &&
+                                m.health <= p::kMaxNpcHealth);
         } else if constexpr (std::is_same_v<M, p::NpcScale>) {
           inRange = m.players >= 1;
         } else if constexpr (std::is_same_v<M, p::Rules>) {

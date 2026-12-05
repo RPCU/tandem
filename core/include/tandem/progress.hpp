@@ -62,6 +62,16 @@ float NpcShift(const NpcScale &npc);
 // host's NPC's (`hostNpcLevel`), given its level now and our modifier on it.
 float ProxyShift(float level, float applied, float hostNpcLevel);
 
+// Guest: the Health multiplier a proxy should carry so that its maximum
+// health is its owner's NPC's (`ownerHealth`, before enemy scaling: 0 not
+// said). `health`: the proxy's Health now, every multiplier of ours in it:
+// enemy scaling's (`scaled`, 1 none) and this one (`fit`, 1 none). Each game
+// gives each body its own rarity, whose modifiers scale health (Trash
+// x0.615, Rare x1.5, Boss x9.5: research engine/combat.md §13.221), so a
+// proxy's own maximum can be another than its owner's at the same level.
+// 1: none (not said, nothing to read, within 0.5 %); kept within 1/16..16.
+float ProxyHealthFit(float ownerHealth, float health, float scaled, float fit);
+
 // ---- saves ----
 
 // tandem.ini `leave`: what a guest's game does once it is out of a session

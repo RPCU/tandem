@@ -2016,6 +2016,7 @@ TEST_CASE("levels survive encoding, are small reliable state, and refuse what is
   RoundTrips(PlayerLevel{.player = 2, .level = 37});
   RoundTrips(SessionLevel{.level = 30, .players = 2});
   RoundTrips(NpcLevel{.npc = 7, .level = 28.5f});
+  RoundTrips(NpcLevel{.npc = 7, .level = 1.f, .health = 78.f});
   for (const Message message :
        {Message(PlayerLevel{.level = 1}), Message(SessionLevel{.level = 1, .players = 1}),
         Message(NpcLevel{})}) {
@@ -2043,6 +2044,16 @@ TEST_CASE("levels survive encoding, are small reliable state, and refuse what is
   CHECK_FALSE(Decode(Encode(NpcLevel{.npc = 1, .level = 1000.f})).has_value());
   CHECK_FALSE(Decode(Encode(NpcLevel{.npc = 1, .level = std::numeric_limits<float>::quiet_NaN()}))
                   .has_value());
+  // Its maximum health (protocol 37): none (0) or a real one, never below 0.
+  CHECK(Decode(Encode(NpcLevel{.npc = 1, .level = 1.f, .health = 78.f})).has_value());
+  CHECK_FALSE(Decode(Encode(NpcLevel{.npc = 1, .level = 1.f, .health = -1.f})).has_value());
+  CHECK_FALSE(
+      Decode(Encode(NpcLevel{.npc = 1, .level = 1.f, .health = kMaxNpcHealth * 2.f})).has_value());
+  CHECK_FALSE(
+      Decode(Encode(NpcLevel{
+                 .npc = 1, .level = 1.f, .health = std::numeric_limits<float>::quiet_NaN()}))
+          .has_value());
+  CHECK(Encode(NpcLevel{.npc = 0xFFFFFFFF, .level = 60.f, .health = 9e6f}).size() < 16);
 }
 
 TEST_CASE("comms: pings, tags, links and waypoints survive encoding, small, reliable") {

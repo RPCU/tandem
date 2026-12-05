@@ -15,7 +15,13 @@
 //
 // The host then says each NPC's level (NpcLevel) and every guest gives the
 // proxy the same, so a hit is computed against the same health and armour on
-// both games and an NPC's skill XP is worth the same to everyone. A guest
+// both games and an NPC's skill XP is worth the same to everyone. The level
+// is not all of an NPC's health: the engine gives each body a rarity of its
+// own (a proxy's is not its owner's NPC's), whose modifiers scale it (research
+// engine/combat.md §13.221). So the owner also says its NPC's maximum health
+// before enemy scaling, and the proxy carries one Health multiplier that
+// makes its own the same (progress::ProxyHealthFit). Both are read again
+// every second: what the engine changes on a body later is said too. A guest
 // that owns NPCs (regions.md) does the same for them: its own NPCs are
 // scaled from its V's level to the session's, their levels said, and every
 // game linked with it gives its proxies the same (the owner's word, wherever
@@ -40,9 +46,11 @@ public class TandemLevels {
   private let m_scaled: Int32;
   private let m_fixed: Int32;
   private let m_unassigned: Int32;
-  // Each shown NPC's level as its owner said (kept for a proxy not there yet).
+  // Each shown NPC's level and maximum health (0: not said) as its owner
+  // said (kept for a proxy not there yet).
   private let m_npcs: array<Uint32>;
   private let m_npcLevels: array<Float>;
+  private let m_npcHealths: array<Float>;
 
   public func Start(game: GameInstance) -> Void {
     this.m_game = game;
@@ -112,11 +120,21 @@ public class TandemLevels {
   // One of our NPCs, each round it is shared: scaled to the session's level,
   // and its level told to the games that show it when it is first known or
   // changes.
-  public func Host(known: ref<TandemNpcKnown>, npc: ref<ScriptedPuppet>) -> Void {
-    if known.levelGen == this.m_gen {
-      return;
+  // scaled: enemy scaling's Health multiplier on it now (Scaling.reds).
+  public func Host(known: ref<TandemNpcKnown>, npc: ref<ScriptedPuppet>, scaled: Float, now: Float) -> Void {
+    if known.levelGen != this.m_gen {
+      known.levelGen = this.m_gen;
+      this.Scale(known, npc);
     }
-    known.levelGen = this.m_gen;
+    if now - known.levelAt >= 1.0 || known.levelAt <= 0.0 {
+      known.levelAt = now;
+      this.Say(known, npc, scaled);
+    }
+  }
+
+  // Its level as the session's moves it (Host, once a round of the
+  // session's level).
+  private func Scale(known: ref<TandemNpcKnown>, npc: ref<ScriptedPuppet>) -> Void {
     let stats = GameInstance.GetStatsSystem(this.m_game);
     let id = Cast<StatsObjectID>(npc.GetEntityID());
     let level = stats.GetStatValue(id, gamedataStatType.PowerLevel);
@@ -181,11 +199,23 @@ public class TandemLevels {
       }
       TandemNative.Log(s"levels: npc \(known.npc) \(TandemNames.Of(npc.GetRecordID())) level \(own) -> \(own + known.levelShift) (session \(this.m_session), ours \(this.m_own), curve \(atHost) -> \(atSession))");
     }
-    let now = own + known.levelShift;
-    if AbsF(now - known.levelSent) >= 0.01 {
-      known.levelSent = now;
-      TandemProgress.SendNpcLevel(known.npc, now);
+  }
+
+  // Its level and maximum health before enemy scaling, as its body has them
+  // now, told when either changes (the engine sets a body's after it spawns
+  // too).
+  private func Say(known: ref<TandemNpcKnown>, npc: ref<ScriptedPuppet>, scaled: Float) -> Void {
+    let stats = GameInstance.GetStatsSystem(this.m_game);
+    let id = Cast<StatsObjectID>(npc.GetEntityID());
+    let level = stats.GetStatValue(id, gamedataStatType.PowerLevel);
+    let health = stats.GetStatValue(id, gamedataStatType.Health) / MaxF(scaled, 0.01);
+    if AbsF(level - known.levelSent) < 0.01 && AbsF(health - known.healthSent) <= 0.005 * MaxF(health, 1.0) {
+      return;
     }
+    known.levelSent = level;
+    known.healthSent = health;
+    TandemProgress.SendNpcLevel(known.npc, level, health);
+    TandemNative.LogDebug(s"levels: npc \(known.npc) \(TandemNames.Of(npc.GetRecordID())) said at level \(level), health \(health) (rarity \(EnumInt(npc.GetNPCRarity())))");
   }
 
   // Our modifier off an NPC (it is no longer shared, or the session is over).
@@ -212,7 +242,9 @@ public class TandemLevels {
     known.levelShift = 0.0;
   }
 
+  // (Its health multiplier comes off: ours now, it has its own again.)
   public func FromProxy(proxy: ref<TandemNpcProxy>, known: ref<TandemNpcKnown>) -> Void {
+    this.Unfit(proxy, known.id);
     if IsDefined(proxy.levelMod) {
       this.m_on += 1;
     }
@@ -230,22 +262,37 @@ public class TandemLevels {
     }
     proxy.levelMod = null;
     proxy.levelShift = 0.0;
+    this.Unfit(proxy, id);
   }
 
   // ---- our proxies ----
 
-  // Its owner's level for one of its NPCs (TandemFightEvent kind 11).
-  public func OnNpc(npc: Uint32, level: Float) -> Void {
+  // Its owner's level and maximum health for one of its NPCs
+  // (TandemFightEvent kind 11).
+  public func OnNpc(npc: Uint32, level: Float, health: Float) -> Void {
     let i = 0;
     while i < ArraySize(this.m_npcs) {
       if this.m_npcs[i] == npc {
         this.m_npcLevels[i] = level;
+        this.m_npcHealths[i] = health;
         return;
       }
       i += 1;
     }
     ArrayPush(this.m_npcs, npc);
     ArrayPush(this.m_npcLevels, level);
+    ArrayPush(this.m_npcHealths, health);
+  }
+
+  public func HostHealthOf(npc: Uint32) -> Float {
+    let i = 0;
+    while i < ArraySize(this.m_npcs) {
+      if this.m_npcs[i] == npc {
+        return this.m_npcHealths[i];
+      }
+      i += 1;
+    }
+    return 0.0;
   }
 
   public func HostLevelOf(npc: Uint32) -> Float {
@@ -265,25 +312,34 @@ public class TandemLevels {
       if this.m_npcs[i] == npc {
         ArrayErase(this.m_npcs, i);
         ArrayErase(this.m_npcLevels, i);
+        ArrayErase(this.m_npcHealths, i);
         return;
       }
       i += 1;
     }
   }
 
-  // A proxy, once its body exists and whenever its owner's level for it
-  // changes: the same power level as the owner's NPC.
-  public func Proxy(proxy: ref<TandemNpcProxy>, body: ref<ScriptedPuppet>) -> Void {
+  // A proxy, once its body exists, whenever its owner's word on it changes
+  // and every second: the same power level as the owner's NPC, then the
+  // same maximum health. scaled: enemy scaling's Health multiplier on it
+  // now. True when it changed something (its health share is put back).
+  public func Proxy(proxy: ref<TandemNpcProxy>, body: ref<ScriptedPuppet>, scaled: Float) -> Bool {
     let wanted = this.HostLevelOf(proxy.npc);
     if wanted <= 0.0 || proxy.dead {
-      return;
+      return false;
     }
+    let moved = this.ProxyLevel(proxy, body, wanted);
+    let fitted = this.FitHealth(proxy, body, scaled);
+    return moved || fitted;
+  }
+
+  private func ProxyLevel(proxy: ref<TandemNpcProxy>, body: ref<ScriptedPuppet>, wanted: Float) -> Bool {
     let stats = GameInstance.GetStatsSystem(this.m_game);
     let id = Cast<StatsObjectID>(body.GetEntityID());
     let level = stats.GetStatValue(id, gamedataStatType.PowerLevel);
     let shift = TandemProgress.ProxyLevelShift(level, proxy.levelShift, wanted);
     if AbsF(shift - proxy.levelShift) < 0.01 {
-      return;
+      return false;
     }
     if IsDefined(proxy.levelMod) {
       stats.RemoveModifier(id, proxy.levelMod);
@@ -299,6 +355,53 @@ public class TandemLevels {
       }
     }
     TandemNative.Log(s"levels: proxy \(proxy.npc) level \(own) -> \(own + proxy.levelShift) (its owner's \(wanted))");
+    return true;
+  }
+
+  // Its owner's NPC's maximum health on the proxy: one Health multiplier for
+  // what its own body's rarity (or anything else of this game's) made
+  // different at the same level.
+  private func FitHealth(proxy: ref<TandemNpcProxy>, body: ref<ScriptedPuppet>, scaled: Float) -> Bool {
+    let owner = this.HostHealthOf(proxy.npc);
+    let stats = GameInstance.GetStatsSystem(this.m_game);
+    let id = Cast<StatsObjectID>(body.GetEntityID());
+    let fit = proxy.healthFit > 0.0 ? proxy.healthFit : 1.0;
+    let health = stats.GetStatValue(id, gamedataStatType.Health);
+    let wanted = TandemProgress.ProxyHealthFit(owner, health, MaxF(scaled, 0.01), fit);
+    if AbsF(wanted - fit) < 0.0001 {
+      return false;
+    }
+    let pools = GameInstance.GetStatPoolsSystem(this.m_game);
+    let share = pools.GetStatPoolValue(id, gamedataStatPoolType.Health, true);
+    this.Unfit(proxy, body.GetEntityID());
+    if AbsF(wanted - 1.0) >= 0.0001 {
+      let modifier = RPGManager.CreateStatModifier(gamedataStatType.Health, gameStatModifierType.Multiplier, wanted);
+      if stats.AddModifier(id, modifier) {
+        proxy.healthMod = modifier;
+        proxy.healthFit = wanted;
+      }
+    }
+    if share > 0.0 {
+      pools.RequestSettingStatPoolValue(id, gamedataStatPoolType.Health, share, null, true);
+    }
+    TandemNative.LogDebug(s"levels: proxy \(proxy.npc) health x\(proxy.healthFit) (\(health / (MaxF(scaled, 0.01) * fit)) here, rarity \(EnumInt(body.GetNPCRarity())); its owner's \(owner))");
+    return true;
+  }
+
+  // Our health multiplier off a proxy's body (the body is ours now, or the
+  // session is over), its share of health kept.
+  public func Unfit(proxy: ref<TandemNpcProxy>, id: EntityID) -> Void {
+    if IsDefined(proxy.healthMod) {
+      let stats = Cast<StatsObjectID>(id);
+      let pools = GameInstance.GetStatPoolsSystem(this.m_game);
+      let share = pools.GetStatPoolValue(stats, gamedataStatPoolType.Health, true);
+      GameInstance.GetStatsSystem(this.m_game).RemoveModifier(stats, proxy.healthMod);
+      if share > 0.0 {
+        pools.RequestSettingStatPoolValue(stats, gamedataStatPoolType.Health, share, null, true);
+      }
+    }
+    proxy.healthMod = null;
+    proxy.healthFit = 1.0;
   }
 
   // ---- both ----
@@ -312,6 +415,7 @@ public class TandemLevels {
     this.m_gen += 1;
     ArrayClear(this.m_npcs);
     ArrayClear(this.m_npcLevels);
+    ArrayClear(this.m_npcHealths);
   }
 
   // Modifiers on our own NPCs now (0 once a session is over).

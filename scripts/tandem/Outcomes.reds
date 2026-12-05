@@ -157,10 +157,10 @@ public class TandemOutcomes {
           npcs.Levels().OnSession(event.level, Cast<Int32>(event.player));
           break;
         case 11:
-          // Its owner's word on its level (any game, regions.md): on our
-          // proxy of it; one we run has ours already.
+          // Its owner's word on its level and maximum health (any game,
+          // regions.md): on our proxy of it; one we run has ours already.
           if !npcs.Owns(event.npc) {
-            npcs.SetLevel(event.npc, event.damage);
+            npcs.SetLevel(event.npc, event.damage, event.poise);
           }
           break;
         case 12:

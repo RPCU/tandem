@@ -144,8 +144,13 @@ public abstract class VmStubsNpcShare {
     TandemVmSetStr("poise", TandemVmGetStr("poise") + s"\(npc) \(poise);");
   }
 
-  public static func TandemProgress_SendNpcLevel(npc: Uint32, level: Float) -> Void {
+  public static func TandemProgress_SendNpcLevel(npc: Uint32, level: Float, health: Float) -> Void {
     TandemVmSetStr("level", TandemVmGetStr("level") + s"\(npc) \(level);");
+  }
+
+  // progress::ProxyHealthFit: the one it carries (no owner's word in these tests).
+  public static func TandemProgress_ProxyHealthFit(ownerHealth: Float, health: Float, scaled: Float, fit: Float) -> Float {
+    return fit;
   }
 
   public static func TandemNative_SendNpcAwareness(npcs: array<Uint32>, players: array<Uint32>, levels: array<Float>) -> Void {
