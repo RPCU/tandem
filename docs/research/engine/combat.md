@@ -1281,6 +1281,26 @@ for … s with no shot fired: …`). This corrects §13.197 and §13.199: the
   proxy's brain was back on (`AIControllerComponent.IsEnabled`) is now said
   once; on, its shot is dropped and it is pacified again on the tick.
   [2.5-verified] the readings, [2.5-untested] the cause
+- **The droid's shot is held by its pause (b34, main 6855c0cf, 16:41,
+  with #428's puppet mark loaded).** The probe said `its pause condition
+ShootActions.SubActionShootWithWeaponFromHip_inline0 (1 of 1) holds`
+  3 s into the fight. That record (CET's TweakDB names) is
+  `Condition.ShootingPauseCondition` (on the host's screen with the right
+  arm's aim not on, friendly fire, a `DontShootAtMe` or `NoCombat`
+  target, an aim command) or `Condition.NotValidVisibilityToTargetDistanceFromHip`
+  (no view: from the chest within 3 m for a player or a target in cover,
+  or from the hip within 1.5 m; #428 made the player test take a marked
+  puppet). The default action's pause is the same with the chest view.
+  How the view is read (`AICondition.Check` of `AITargetCond_Record`,
+  `:114475`): a humanoid's from its chest or hip to its senses' main
+  tracked object (`GetDistToTraceEndFromPosToMainTrackedObject`), any
+  other's to the target (`GetVisibilityTraceEndToAgentDist`); 1e9 or more
+  counts as seen. The right arm's aim is the shooting blackboard's
+  `rightArmLookAtLimitReached`, 2 when the anim's look-at is active
+  (`OnAnimParamsEvent`, `:111897`). Which part holds is now said with the
+  probe's line, each part wrapped as an action condition
+  (`tweaks/tandem/shots.tweak`), with those readings. [2.5-verified] the
+  records, the part open
 
 ### 13.208 The AI's player-only conditions in TweakDB: the boss grab's mark, `Condition.TargetIsPlayer` (2026-12-05, 2.50 `tweakdb_ep1.bin` read offline with CET's `tweakdbstr.kark` names, and the 2.50 scripts; not run)
 
