@@ -523,8 +523,11 @@ n"entRagdollComponent")`, `final.reds:106800`). [2.5-verified] (RTTI)
   vanilla's distraction devices and pinged NPCs); and a body leaves its
   workspot first (`StopNpcInWorkspot`, as vanilla before a grapple).
   `TandemCorpses.Ragdoll` does both before `CreateForceRagdollEvent`, asked
-  again each second, and lets the visibility go once the body is read, laid
-  or given up. [2.5-untested]
+  again each second, and lets the visibility go once the body is read or
+  given up, a copy's once laid twice and measured. [2.5-untested] First run
+  (corpse-rest, instance c 2026-12-05): copies laid 1 s after the request;
+  with the visibility let go right after that first lay, the next lay 1 s
+  later never took (its reason not logged then). [2.5-verified] (logs)
 - The light crowd's bodies never get one even made to ragdoll
   (`regions.md`, "Corpses"): still the `corpse pose` fallback.
   [2.5-untested]

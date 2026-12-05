@@ -371,7 +371,10 @@ public class TandemCorpses {
   // A copy laid when it comes (or comes again), tried each second until its
   // ragdoll takes it (10 s at most), laid once more 1 s after (its own fall
   // may still have been moving it), then let sleep; 1 s after that, how far
-  // it lies from its owner's is measured once.
+  // it lies from its owner's is measured once. A copy made to ragdoll stays
+  // animated until then: let go after its first lay, it was never laid
+  // again nor measured (corpse-rest, instance c 2026-12-05; research
+  // engine/presence.md §13.203).
   private func Show(shown: ref<TandemCorpseShown>, body: ref<ScriptedPuppet>, id: EntityID, now: Float) -> Void {
     if id != shown.id {
       this.LetGo(shown);
@@ -389,8 +392,9 @@ public class TandemCorpses {
       shown.triedAt = now;
       let why = this.Lay(shown, body, now);
       if Equals(why, "") {
-        this.LetGo(shown);
-      } else if now - shown.firstTry >= 10.0 {
+        return;
+      }
+      if now - shown.firstTry >= 10.0 {
         // Not laid: left as its own fall left it, for good.
         TandemDegraded.Fallback("corpse pose", s"npc \(shown.npc): its copy could not be laid as its owner's body in 10 s (\(why); \(TandemCorpses.RagdollState(body))); it lies as its own fall left it");
         this.LetGo(shown);
@@ -409,11 +413,22 @@ public class TandemCorpses {
       return;
     }
     if shown.lays == 1 && now - shown.laidAt >= 1.0 {
-      this.Lay(shown, body, now);
+      let again = this.Lay(shown, body, now);
+      if NotEquals(again, "") {
+        // Once, not retried: it lies as first laid, measured below.
+        TandemNative.LogDebug(s"corpse: proxy \(shown.npc) not laid again (\(again); \(TandemCorpses.RagdollState(body))): it lies as first laid");
+        shown.lays = 2;
+        shown.laidAt = now;
+      }
       body.QueueEvent(new RagdollPutToSleepEvent());
     } else if !shown.measured && shown.lays >= 2 && now - shown.laidAt >= 1.0 {
       shown.measured = true;
       let apart = TandemPresence.CorpseApart(shown.npc, body);
+      this.LetGo(shown);
+      if apart < 0.0 {
+        TandemNative.Log(s"corpse: proxy \(shown.npc) laid, not measured: its ragdoll is unreadable now (\(TandemCorpses.RagdollState(body)))");
+        return;
+      }
       if apart > this.m_worst {
         this.m_worst = apart;
       }

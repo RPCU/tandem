@@ -365,8 +365,12 @@ and apply, research `engine/presence.md` §13.162).
 - **Every other game**: its copy's ragdoll's bodies are set where the
   owner's lie, at rest (`LayCorpse`), when the copy is there (or comes
   again), once more 1 s after (its own fall may still move it), then it
-  sleeps (`RagdollPutToSleepEvent`). A copy whose ragdoll has other bodies
-  (another rig) or none keeps its own fall's (`corpse pose`). No cap: a lay
+  sleeps (`RagdollPutToSleepEvent`) and is measured 1 s later; a copy made
+  to ragdoll stays animated until then (let go after its first lay, one was
+  never laid again nor measured: corpse-rest, instance c 2026-12-05). A
+  second lay that fails is said once; the copy lies as first laid. A copy
+  whose ragdoll has other bodies (another rig) or none keeps its own fall's
+  (`corpse pose`). No cap: a lay
   is a one-off write, nothing is held per frame. `test query corpses`
   reads every copy's bodies back against its owner's (`CorpseApart`).
 - **Measured** (2026-11-28, `pair-corpse-pose`, three gangers thrown, five
