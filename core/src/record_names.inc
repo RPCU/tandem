@@ -233,6 +233,7 @@
 {0x1cd14d3983ull, "Items.FormalSkirt_02_rich_03"},
 {0x1cd8deca2cull, "Items.Preset_Kenshin_Default"},
 {0x1cd9b897ceull, "BaseStatusEffect.Unconscious"},
+{0x1cdb65a03dull, "WorkspotStatus.SyncAnimation"},
 {0x1ce65ef872ull, "timeSystem.radialMenu.reason"},
 {0x1d0c812d34ull, "Items.Preset_Lexington_Wilson"},
 {0x1d1ddc5dc4ull, "Attitudes.Group_TandemPlayer2"},

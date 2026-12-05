@@ -2468,7 +2468,12 @@ public class TandemNpcs {
   private func CheckStray(npc: TandemSyncNpc, far: ref<TandemNpcProxy>, farBody: ref<GameObject>, now: Float) -> Void {
     let told = new Vector4(npc.x, npc.y, npc.z, 1.0);
     let off = Vector4.Distance(farBody.GetWorldPosition(), told);
-    let stray = TandemNpcRules.Stray(off, this.m_anims.OwnerInWorkspot(npc.npc), far.strayAt, now);
+    // A copy playing a pair with our V (a boss's finisher grab on our V:
+    // research §13.209) stays in it, wherever its owner is.
+    let v = GetPlayer(this.m_game);
+    let spots = GameInstance.GetWorkspotSystem(this.m_game);
+    let paired = IsDefined(v) && TandemNpcRules.PairedWithOurV(spots.IsActorInWorkspot(v), spots.IsActorInWorkspot(farBody), StatusEffectSystem.ObjectHasStatusEffect(farBody, t"WorkspotStatus.SyncAnimation"));
+    let stray = TandemNpcRules.Stray(off, this.m_anims.OwnerInWorkspot(npc.npc), paired, far.strayAt, now);
     far.strayAt = stray.since;
     if stray.due && TandemNpcRules.PutBack(TandemSight.Seen(this.m_game, farBody, 1.8, 0.5), off, far.strayAt, now) {
       // A copy still in a workspot its owner left (or held for one)

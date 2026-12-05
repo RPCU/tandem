@@ -1403,3 +1403,20 @@ Source: `ep1\gameplay\ai\behaviors\combat\ep1_cerberus_combat.behavior`
   `ForcePreventResurrect`; with `TakedownsUnequipWeapons`, which only
   Cerberus's two grabs apply. Whether a grab that reaches a puppet hits it
   (and its V's game gets the hit) with no half to play: open. [native]
+- **With the turn fixed** (boss-cerberus, main 19b9df33, 16:32): the
+  owner's back grab started at the puppet 3.0 m off, 0 degrees off its
+  facing, then its front grab 1.96 m off, 20 degrees off (`threats: …
+  starts at puppet`): both missed (the front sweep is 0.25 m either side);
+  once the partner cloaked, the boss took another target. On the partner,
+  the proxy's own grab caught the partner's V at 16:33:04: its V entered
+  the finisher's victim workspot (0x8055a033756aed9, the 6-rig one above,
+  which the puppet then played on the host from its V's stream), but the
+  hit's effects (`CerberusGrabAttackEffect01`) were dropped as a proxy's
+  own hit (no `Grab` workspot tag: the finisher's is `cerberus_grab_01`),
+  and 4 s in the proxy, 13 m from its owner, was put back out of its
+  workspot. The grab's hit (its attack named `NPCGrabAttack`) and that
+  proxy's blows while its effect holds our V are the pair's
+  (`combat::InPairedGrab`, §13.208), and a copy in one sync animation with
+  our V (`npcs::PairedWithOurV`, vanilla's own pair test, `:72529`) is no
+  stray (`npcs::Stray`). [2.5-verified] the readings, [2.5-untested] the
+  fix

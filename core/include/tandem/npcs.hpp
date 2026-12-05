@@ -283,14 +283,19 @@ bool Movable(bool ready, bool dead, bool down, bool seatWaits, bool seated);
 // its own out). Nothing streams ours out.
 bool OwnBody(bool gameBody, bool placed, bool movable, bool seen);
 // Over kStrayFar at once; over kStrayNear for kStrayHold when its owner sits
-// in no workspot. `due`: put it back if out of sight, or in sight past
-// kStraySeenFar (far) or kStraySeenNear.
+// in no workspot and it plays no pair with our V (PairedWithOurV: a
+// boss's finisher on our V takes the copy with it, research §13.209). `due`: put it back if out of
+// sight, or in sight past kStraySeenFar (far) or kStraySeenNear.
 inline constexpr float kStrayFar = 20.0f;
 inline constexpr float kStrayNear = 3.0f;
 inline constexpr float kStrayHold = 2.0f;
 inline constexpr float kStraySeenFar = 20.0f;
 inline constexpr float kStraySeenNear = 10.0f;
-Since Stray(float off, bool ownerInWorkspot, float strayAt, float now);
+Since Stray(float off, bool ownerInWorkspot, bool pairedWithOurV, float strayAt, float now);
+// A copy plays one sync animation with our V: both in a workspot, the copy
+// under WorkspotStatus.SyncAnimation (vanilla's own pair test,
+// ReactionManagerComponent's bump, final.reds 72529).
+bool PairedWithOurV(bool ourVInWorkspot, bool copyInWorkspot, bool copySynced);
 bool PutBack(bool seen, float off, float strayAt, float now);
 // A proxy seated here stays in its seat of the body its vehicle has here now
 // (looked at every kSeatCheck). Out of it (`inSeat` false: the mount undone
