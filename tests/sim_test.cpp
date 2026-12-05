@@ -218,6 +218,49 @@ TEST_CASE("sim: the story waits for a guest's answer") {
   CHECK(coverage.Hits("story.call-answered") == 1);
 }
 
+// A helper holding a revive calls it off when hit or downed, as the game's
+// hold does (soak-guest 2026-12-05: downed mid-revive, it said nothing and
+// the referee saw a revive held 30 s).
+TEST_CASE("sim: a reviver that is hit or goes down calls its revive off") {
+  const auto *persona = sim::PersonaNamed("companion");
+  REQUIRE(persona);
+  REQUIRE(persona->helps);
+  sim::Motion motion;
+  const sim::SimV::Config config{.host = true};
+  sim::SimV v(*persona, config, sim::Random(1), nullptr, &motion);
+  sim::Scene scene;
+  scene.self = scene.host = 1;
+  scene.players[2] = {.id = 2,
+                      .heard = true,
+                      .position = config.start + proto::Vec3{1.f, 0.f, 0.f},
+                      .life = proto::Life::Down};
+  const auto steps = [](const sim::Outbox &out) {
+    std::vector<proto::ReviveStep> found;
+    for (const auto &outgoing : out)
+      if (const auto *revive = std::get_if<proto::Revive>(&outgoing.message)) {
+        CHECK(revive->target == 2);
+        found.push_back(revive->step);
+      }
+    return found;
+  };
+  using Steps = std::vector<proto::ReviveStep>;
+  sim::Outbox out;
+  v.Tick(kSecond, scene, out);
+  REQUIRE(steps(out) == Steps{proto::ReviveStep::Start});
+  // Hit: let go.
+  out.clear();
+  v.HitBy({.player = 1, .physical = 10.f}, kSecond + 100'000, scene, out);
+  CHECK(steps(out) == Steps{proto::ReviveStep::Cancel});
+  // Pressed again, then downed (out: nobody else is up): let go first.
+  out.clear();
+  v.Tick(kSecond + 200'000, scene, out);
+  REQUIRE(steps(out) == Steps{proto::ReviveStep::Start});
+  out.clear();
+  v.HitBy({.player = 1, .physical = 500.f}, kSecond + 300'000, scene, out);
+  CHECK(steps(out) == Steps{proto::ReviveStep::Cancel});
+  CHECK(v.Self().life == proto::Life::Out);
+}
+
 // Simulated games against each other, refereed both ways: no rule broken,
 // the world and its record in step.
 TEST_CASE("sim: simulated games against each other break no rule") {

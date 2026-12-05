@@ -215,7 +215,7 @@ drive its own car remotely. It answers the session as its game would: hits hurt;
 shots fired at it land by the AI's odds (`ShotHit`); at 0 health it goes
 down when another V is up and out otherwise, down alone for 3 s is out, out
 for 10 s respawns beside its partner; a helper revives a downed partner
-(10 s within 2 m), answers the host's calls and suggests at hubs, picks up
+(10 s within 2 m; hit or downed, it calls the revive off), answers the host's calls and suggests at hubs, picks up
 what others drop, accepts regroup offers. As host, its requests on NPCs go
 to its own world, with no message, as a host's V hits its own NPCs.
 
