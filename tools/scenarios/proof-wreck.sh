@@ -1,13 +1,16 @@
 # Two games: a car of ours blown up is a wreck on both games where it burned, and still one, in its place, for a partner that joins after
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
-# The test field's parked cars are ours (the host's world).
+# The host's cars round the test field are ours (the host's world). The only
+# parked one within 40 m is Judy's van, a quest's: the command takes an
+# ordinary car of ours within 100 m (inside the 120 m sharing range), one
+# standing first.
 ensure host
 partner_join
 pause 5 # settle: the test field's parked cars shared with the partner before one blows (no line says so)
 mark
 pmark
-cmd street blow 40
+cmd street blow 100
 expect 'street blow: car [0-9]+ ' 5
 car=$(since | grep -oE 'street blow: car [0-9]+' | tail -1 | awk '{ print $4 }')
 read -r x y z < <(since | grep -oE 'street blow: car [0-9]+ \S+ at \S+ \S+ \S+' | tail -1 | awk '{ print $7, $8, $9 }' | tr -d ,)

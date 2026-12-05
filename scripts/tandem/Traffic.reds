@@ -790,36 +790,77 @@ public class TandemTraffic {
   // found taken (traffic-host, 2026-11-21). Players' Vs and
   // puppets stay, and an NPC another game runs (our proxy of it) is its
   // owner's to move.
-  // (test, street blow) the nearest car we run within `within` m of our
-  // V, its health set to none: the game burns it and blows it up its own
-  // way (proof-wreck).
+  // (test, street blow) the car a player would blow up near our V: an
+  // ordinary car we run (BlowRefusal), within `within` m, one standing
+  // before one driving (a driving one may leave the 120 m range before it
+  // blows), the nearest first. Its health set to none: the game burns it
+  // and blows it up its own way (proof-wreck). None: why, car by car
+  // (the test field's only parked car near V is Judy's van, a quest's: a
+  // car of ours within 40 m was passing traffic's luck, 2026-12-05).
   public func BlowNearest(within: Float) -> Void {
     let player = GetPlayer(this.m_game);
     if !IsDefined(player) {
+      TandemNative.Log("street blow: no V of ours");
       return;
     }
     let here = player.GetWorldPosition();
     let best: ref<VehicleObject>;
     let bestId = 0u;
-    let bestDistance = within;
+    let bestScore = 0.0;
+    let bestDistance = 0.0;
+    let bestSpeed = 0.0;
+    // Cars passed over, by BlowRefusal's answer (0: none of those).
+    let refused: array<Int32> = [0, 0, 0, 0, 0, 0];
+    let nearest = -1.0;
     for car in this.m_cars {
       let body = TandemTraffic.Body(this.m_game, car.body);
-      if car.mine && IsDefined(body) && !body.IsDestroyed() && this.TestCar(body) {
+      let refusal = this.BlowRefusal(car, body);
+      refused[refusal] += 1;
+      if refusal == 0 {
         let d = Vector4.Distance(body.GetWorldPosition(), here);
-        if d < bestDistance {
-          bestDistance = d;
+        let velocity = body.GetLinearVelocity();
+        let speed = Vector4.Length(velocity);
+        // Any standing car in range before any driving one.
+        let score = d + (speed > 1.0 ? within : 0.0);
+        if nearest < 0.0 || d < nearest {
+          nearest = d;
+        }
+        if d < within && (!IsDefined(best) || score < bestScore) {
           best = body;
           bestId = car.id;
+          bestScore = score;
+          bestDistance = d;
+          bestSpeed = speed;
         }
       }
     }
     if !IsDefined(best) {
-      TandemNative.Log(s"street blow: no car of ours within \(within) m");
+      TandemNative.Log(s"street blow: no car to blow up within \(within) m of our V (\(ArraySize(this.m_cars)) shared: \(refused[0]) ordinary of ours, the nearest \(nearest) m off; \(refused[1]) another game's, \(refused[2]) without a body, \(refused[3]) wrecks, \(refused[4]) police or a player's, \(refused[5]) a quest's or immortal)");
       return;
     }
     GameInstance.GetStatPoolsSystem(this.m_game).RequestSettingStatPoolValue(Cast<StatsObjectID>(best.GetEntityID()), gamedataStatPoolType.Health, 0.0, null);
     let at = best.GetWorldPosition();
-    TandemNative.Log(s"street blow: car \(bestId) \(TandemNames.Of(best.GetRecordID())) at \(at.X) \(at.Y) \(at.Z), \(bestDistance) m off: no health left");
+    TandemNative.Log(s"street blow: car \(bestId) \(TandemNames.Of(best.GetRecordID())) at \(at.X) \(at.Y) \(at.Z), \(bestDistance) m off, \(bestSpeed) m/s: no health left");
+  }
+
+  // (test, street blow) why a shared car is not one to blow up: 0 it is
+  // (an ordinary car we run), 1 another game runs it, 2 no body here, 3 a
+  // wreck, 4 a police car or one a V is getting into, 5 a quest's or one the
+  // game keeps from dying (TestCar).
+  private func BlowRefusal(car: ref<TandemCar>, body: ref<VehicleObject>) -> Int32 {
+    if !car.mine {
+      return 1;
+    }
+    if !IsDefined(body) {
+      return 2;
+    }
+    if body.IsDestroyed() {
+      return 3;
+    }
+    if (car.flags & 2) != 0 || car.claimed {
+      return 4;
+    }
+    return this.TestCar(body) ? 0 : 5;
   }
 
   // (test, street list) how many seats of this body hold an NPC or a V.
