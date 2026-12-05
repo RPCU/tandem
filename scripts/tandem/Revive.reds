@@ -110,6 +110,9 @@ public class TandemRevive {
   private let m_testDepth: Float;
   // (test) "revive out": the next fall is out.
   private let m_testOut: Bool;
+  // (test) "god immortal": our V stays up at the floor, never down (a
+  // fight's hits taken without ending it).
+  private let m_testImmortal: Bool;
   // A respawn into a partner's car: the car, the seat, whose, when (0: once
   // up); the seat it gave us last (for "revive unseat").
   private let m_seatCar: EntityID;
@@ -276,7 +279,7 @@ public class TandemRevive {
       return false;
     }
     let revive = TandemRevive.Of(owner.GetGame());
-    if !IsDefined(revive) || !revive.m_protected || revive.m_life != 0 || revive.m_release {
+    if !IsDefined(revive) || !revive.m_protected || revive.m_life != 0 || revive.m_release || revive.m_testImmortal {
       return false;
     }
     let id = owner.GetEntityID();
@@ -1990,6 +1993,12 @@ public class TandemRevive {
   }
 
   // ---- tests (tools/game.sh cmd revive …) ----
+
+  // (test) "god immortal" (on), "god on" or "god off" and a test reset
+  // (off): our V at the floor stays up, as a solo V in Immortal god mode.
+  public func TestImmortal(on: Bool) -> Void {
+    this.m_testImmortal = on;
+  }
 
   public func Command(command: String) -> Void {
     let player = GetPlayer(this.m_game);
