@@ -183,6 +183,7 @@ constexpr std::uint32_t kVehicleSize = 0xBC0;
 constexpr std::size_t kVehicleState = 0x260;
 constexpr std::size_t kVehiclePhysics = 0x2D0;
 constexpr std::size_t kPhysicsPart = 0x68;
+constexpr std::size_t kVehicleRigidBody = 0x2D8;
 constexpr std::uint32_t kAsleep = 0x10, kStill = 0x20;
 // The teleport's start on 2.50, its two calls of the setter included
 // (relative: independent of where the game is loaded).
@@ -219,16 +220,19 @@ void *g_teleportTarget = nullptr;
 std::atomic_bool g_teleportArmed{false};
 std::atomic<std::uint64_t> g_teleportSkipped{0};
 
-// On the teleportation facility's job thread: three reads, one count. No
+// On the teleportation facility's job thread: four reads, one count. No
 // lock, no allocation, no log. Skipped only when the original would read
-// the missing +0x68: a setter call that changes the state.
+// through null: the missing +0x68 in a setter call that changes the state,
+// or no rigid body (+0x2D8), which the setter zeroes unchecked when it sets
+// the still bit.
 void TeleportDetour(void *vehicle, void *request) {
   if (g_teleportArmed.load(std::memory_order_relaxed) && vehicle) {
     const auto *bytes = static_cast<const std::uint8_t *>(vehicle);
     const auto *physics = *reinterpret_cast<const std::uint8_t *const *>(bytes + kVehiclePhysics);
     const auto state = *reinterpret_cast<const std::uint32_t *>(bytes + kVehicleState);
-    if (physics && !*reinterpret_cast<void *const *>(physics + kPhysicsPart) &&
-        ((state & kAsleep) != 0 || (state & kStill) == 0)) {
+    const bool changes = (state & kAsleep) != 0 || (state & kStill) == 0;
+    if (changes && (!*reinterpret_cast<void *const *>(bytes + kVehicleRigidBody) ||
+                    (physics && !*reinterpret_cast<void *const *>(physics + kPhysicsPart)))) {
       g_teleportSkipped.fetch_add(1, std::memory_order_relaxed);
       return;
     }

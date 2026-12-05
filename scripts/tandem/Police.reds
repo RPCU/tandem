@@ -59,6 +59,11 @@ public class TandemPoliceCar {
   public let stoodDownAt: Float;
   // When it was last told to chase the puppet.
   public let chasedAt: Float;
+  // Where it goes out of the V's sight, once its physics are ready for a
+  // teleport (TandemVehicles.Teleport): placed on a later tick.
+  public let placePending: Bool;
+  public let placeAt: Vector4;
+  public let placeTurn: EulerAngles;
 }
 
 public class TandemPolice {
@@ -489,6 +494,10 @@ public class TandemPolice {
       } else if body.IsDestroyed() {
         TandemNative.Log(s"police: \(TandemPolice.KindOf(car)) for player \(car.player) destroyed");
       } else if car.stoodDownAt == 0.0 || this.m_now - car.stoodDownAt < 20.0 {
+        if car.placePending && TandemVehicles.Teleport(this.m_game, body, car.placeAt, car.placeTurn) {
+          car.placePending = false;
+          TandemNative.Log(s"police: \(TandemPolice.KindOf(car)) placed out of player \(car.player)'s sight once its physics were ready");
+        }
         ArrayPush(cars, car);
       } else {
         GameInstance.GetPreventionSpawnSystem(this.m_game).RequestDespawnVehicleAndPassengers(body);
@@ -956,8 +965,13 @@ public class TandemPolice {
       let target = puppet.GetWorldPosition();
       if !Vector4.IsXYZZero(point) {
         let at = new Vector4(point.X, point.Y, point.Z + 0.3, 1.0);
-        GameInstance.GetTeleportationFacility(this.m_game).Teleport(vehicle, at, Vector4.ToRotation(Vector4.Normalize2D(target - at)));
-        TandemNative.Log(s"police: car placed out of player \(player)'s sight, \(Vector4.Distance(at, target)) m away");
+        let turn = Vector4.ToRotation(Vector4.Normalize2D(target - at));
+        if !TandemVehicles.Teleport(this.m_game, vehicle, at, turn) {
+          car.placePending = true;
+          car.placeAt = at;
+          car.placeTurn = turn;
+        }
+        TandemNative.Log(s"police: car placed out of player \(player)'s sight, \(Vector4.Distance(at, target)) m away\(car.placePending ? " (once its physics are ready)" : "")");
       }
       TandemPolice.Chase(vehicle, puppet, 10.0);
       car.chasedAt = this.m_now;

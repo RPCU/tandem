@@ -282,6 +282,13 @@ public class TandemVehicleMoves {
       moved.at = now;
       return;
     }
+    // A body whose physics are not ready yet (a copy just spawned): left
+    // where it spawned until they are, neither held, moved nor teleported;
+    // the engine's setter and its teleport read them unchecked
+    // (engine/puppets.md §13.198).
+    if !TandemWheels.PhysicsReady(car) {
+      return;
+    }
     // The kinematic path: the body is held in the engine's kinematic state
     // from its first placement (no fall or bounce on our ground, nothing of
     // our world pushes it); TickHeld gives its physics back once nothing
@@ -292,9 +299,7 @@ public class TandemVehicleMoves {
         ArrayPush(this.m_held, moved);
       }
     }
-    // (A body not held yet, its physics not ready: teleported this frame,
-    // held on a later one; the engine's setter dies on a body still being
-    // attached, engine/vehicles.md §13.155.)
+    // (A body not held yet: teleported this frame, held on a later one.)
     if TandemMoveRules.MovesKinematic(this.m_moveKinematic, this.m_moveHold, moved.held, moved.teleportOnly, first, gap) {
       if TandemWheels.Move(car, to, orientation, TandemMoveRules.MoveStep(step)) {
         this.m_movedKinematic += 1;
@@ -330,8 +335,10 @@ public class TandemVehicleMoves {
       this.m_snapJump += 1;
       TandemNative.LogDebug(s"vehicles: body \(EntityID.ToDebugStringDecimal(id)) \(gap) m from its place: teleported");
     }
+    if !TandemVehicles.Teleport(this.system.GetGameInstance(), car, to, Quaternion.ToEulerAngles(orientation)) {
+      return;
+    }
     this.m_movedTeleport += 1;
-    GameInstance.GetTeleportationFacility(this.system.GetGameInstance()).Teleport(car, to, Quaternion.ToEulerAngles(orientation));
     moved.kinematic = false;
     moved.rested = same;
     this.Moved(moved, to, orientation, now);

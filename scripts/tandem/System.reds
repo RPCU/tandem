@@ -3385,8 +3385,8 @@ public class TandemSystem extends ScriptableSystem {
     TandemNative.Log(s"player \(puppet.player): leaving (seated \(EntityID.IsDefined(puppet.seatedIn)), car \(EntityID.IsDefined(puppet.car)))");
   }
 
-  // TandemEntities.Delete of a body that does not exist yet: kept until it
-  // does (Entities.reds).
+  // TandemEntities.Delete of a body that does not exist yet, or has a
+  // teleport of ours queued: kept until it does, or it has run (Entities.reds).
   public func DeleteLater(id: EntityID) -> Void {
     for waiting in this.m_deleting {
       if waiting.id == id {
@@ -3399,9 +3399,9 @@ public class TandemSystem extends ScriptableSystem {
     ArrayPush(this.m_deleting, deleting);
     if !this.m_deletingSaid {
       this.m_deletingSaid = true;
-      TandemNative.Log(s"entities: body \(EntityID.ToDebugString(id)) deleted before it exists: deleted when it does (said once; the others in debug)");
+      TandemNative.Log(s"entities: body \(EntityID.ToDebugString(id)) deleted before it exists or with a teleport of ours queued: deleted when it can (said once; the others in debug)");
     } else {
-      TandemNative.LogDebug(s"entities: body \(EntityID.ToDebugString(id)) deleted before it exists: deleted when it does");
+      TandemNative.LogDebug(s"entities: body \(EntityID.ToDebugString(id)) deleted before it exists or with a teleport of ours queued: deleted when it can");
     }
   }
 
@@ -3449,7 +3449,7 @@ public class TandemSystem extends ScriptableSystem {
     for deleting in this.m_deleting {
       if !entities.IsManaged(deleting.id) {
         TandemNative.LogDebug(s"entities: body \(EntityID.ToDebugString(deleting.id)) never came (no stub)");
-      } else if entities.IsSpawned(deleting.id) || now - deleting.since > TandemEntities.WaitLimit() {
+      } else if (entities.IsSpawned(deleting.id) && !TandemWheels.TeleportPending(deleting.id)) || (!entities.IsSpawned(deleting.id) && now - deleting.since > TandemEntities.WaitLimit()) {
         TandemNative.LogDebug(s"entities: body \(EntityID.ToDebugString(deleting.id)) deleted \(now - deleting.since) s after it was asked");
         entities.DeleteEntity(deleting.id);
       } else {

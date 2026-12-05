@@ -540,8 +540,10 @@ that was text (`rcx` `0x6544203043394605`, "4E9C0 De" as the pointer).
 - **tandem deletes a body only once it exists** (`TandemEntities.Delete`,
   `scripts/tandem/Entities.reds`): at once when
   `DynamicEntitySystem.IsSpawned`, else at the first tick it is (or after
-  10 s: its stub is long there). The first held deletion of a game is
-  logged at `info` (`entities: body … deleted before it exists`).
+  10 s: its stub is long there), and not while a teleport of ours is
+  queued on it (`TandemWheels.TeleportPending`, puppets.md §13.198). The
+  first held deletion of a game is logged at `info` (`entities: body …
+deleted before it exists or with a teleport of ours queued`).
   `tools/game.sh bt` names this crash site. [2.5-untested]
 
 ### 13.141 A teleport of the player's mount every frame stops every spawn; the vehicle's kinematic move (2026-11-22, game 2.50, two instances and exe read)

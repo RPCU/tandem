@@ -113,6 +113,14 @@ struct TandemWheels : Red::IScriptable {
   static bool Held(Red::Handle<Red::ent::Entity> vehicle) {
     return engine::VehicleHeld(vehicle.instance);
   }
+  // Our teleports of a vehicle (Vehicles.reds TandemVehicles.Teleport,
+  // puppets.md §13.198): only once its physics are ready, noted so that its
+  // deletion waits for the facility to run it.
+  static bool PhysicsReady(Red::Handle<Red::ent::Entity> vehicle) {
+    return vehicle && engine::VehiclePhysicsReady(vehicle.instance);
+  }
+  static void NoteTeleport(Red::EntityID id) { engine::NoteTeleport(id.hash); }
+  static bool TeleportPending(Red::EntityID id) { return engine::TeleportPending(id.hash); }
   // The engine's own removal of an entity from the world (entEntity.Dispose,
   // a native the scripts do not declare): our own crowd's vehicles and their
   // riders where another game runs the street (Traffic.reds Remove).
@@ -530,6 +538,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWheels, "TandemWheels", {
   RTTI_METHOD(CanHold);
   RTTI_METHOD(Hold);
   RTTI_METHOD(Held);
+  RTTI_METHOD(PhysicsReady);
+  RTTI_METHOD(NoteTeleport);
+  RTTI_METHOD(TeleportPending);
   RTTI_METHOD(Dispose);
   RTTI_METHOD(DisposeBySystem);
   RTTI_METHOD(HideForGood);
@@ -655,7 +666,8 @@ void RunDisposals() {
       takeSystemOnly(entity);
       continue;
     }
-    if (!DisposeAllowed(entity.instance)) {
+    // A teleport of ours still queued on it (puppets.md §13.198): after it.
+    if (!DisposeAllowed(entity.instance) || TeleportPending(entity.instance->entityID.hash)) {
       later.push_back(entity);
       continue;
     }

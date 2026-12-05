@@ -287,12 +287,23 @@ decompiled (`tools/re`).
 teleport guard`) hooks the teleport (2250642713) behind a check of its
   first 0x31 bytes, its two calls landing on the setter and the setter's
   three reads; armed once `vehicleBaseObject` is 0xBC0 bytes. It skips
-  exactly a teleport that would fault (three reads on the job thread, a
-  count said by `vehicle teleport guard: N teleports of a vehicle without
-its physics skipped`); the scripts' next teleport or move places the
-  body. Exercised by the scenario `vehicle-churn` (spawn, teleport and
-  delete cars in the same ticks, then `coop leave`). [unverified] until a
-  sweep runs it
+  exactly a teleport that would fault (a state change with the physics
+  object's +0x68 or the rigid body, +0x2D8, missing; reads only, on the job
+  thread, a count said by `vehicle teleport guard: N teleports of a vehicle
+without its physics skipped`). A safety net for what is not ours.
+  [unverified] until a sweep runs it
+- **Our own cause, removed**: every vehicle teleport of ours goes through
+  `TandemVehicles.Teleport` (`Vehicles.reds`), which asks
+  `TandemWheels.PhysicsReady` (the rigid body, and the physics object's
+  +0x60, +0x68, +0xD0 when it has one) and notes the teleport
+  (`TandemWheels.NoteTeleport`); `MoveBody` leaves a body whose physics are
+  not ready where it spawned (neither held, moved nor teleported), `Reuse`
+  takes no such retired body, a police car is placed once ready. A body
+  with a teleport of ours noted less than 0.5 s ago is not deleted
+  (`TandemEntities.Delete` → `DeleteLater`, `TickDeleting`) nor disposed
+  (`RunDisposals`) until it has run, at a leave too. Scenario
+  `vehicle-churn` (spawn, teleport every tick, delete in the tick of a
+  teleport, then `coop leave`) refuses any guard skip. [unverified]
 - Where the b32 two struck (main fa57d25d, #396 in): `…-154506-312-316`
   (thread 316, mid-session, 0.2 s after the partner rebuilt a puppet,
   `puppet N: clips …`; pair-device-distract-guest) and `…-155101-308-420`

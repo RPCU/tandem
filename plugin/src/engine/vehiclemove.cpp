@@ -29,11 +29,14 @@
 #include <RED4ext/Scripting/Natives/Generated/WorldTransform.hpp>
 #include <RED4ext/Scripting/Natives/Generated/ent/Entity.hpp>
 
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <mutex>
 #include <string>
+#include <unordered_map>
 
 namespace tandem::plugin::engine {
 namespace {
@@ -185,6 +188,55 @@ bool MoveVehicle(RED4ext::ent::Entity *entity, float x, float y, float z, float 
     return false;
   move(entity, to, seconds);
   return true;
+}
+
+bool VehiclePhysicsReady(RED4ext::ent::Entity *entity) {
+  auto *cls = VehicleClass();
+  if (!cls || !entity || !entity->GetType() || !entity->GetType()->IsA(cls))
+    return true; // not a vehicle we can read: nothing to wait for
+  const auto *base = reinterpret_cast<const std::uint8_t *>(entity);
+  if (!*reinterpret_cast<void *const *>(base + kRigidBody))
+    return false;
+  if (const auto *physics = *reinterpret_cast<const std::uint8_t *const *>(base + kPhysicsObject))
+    for (const auto at : kPhysicsObjectNeeds)
+      if (!*reinterpret_cast<void *const *>(physics + at))
+        return false;
+  return true;
+}
+
+namespace {
+// Long enough for the facility's next update at any frame rate we play at.
+constexpr std::uint64_t kPendingUs = 500'000;
+std::mutex g_pendingLock;
+std::unordered_map<std::uint64_t, std::uint64_t> g_pending; // id hash -> noted at
+
+std::uint64_t NowUs() {
+  return static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(
+                                        std::chrono::steady_clock::now().time_since_epoch())
+                                        .count());
+}
+} // namespace
+
+void NoteTeleport(std::uint64_t entityHash) {
+  if (!entityHash)
+    return;
+  const auto now = NowUs();
+  std::scoped_lock lock(g_pendingLock);
+  if (g_pending.size() >= 256)
+    std::erase_if(g_pending, [&](const auto &entry) { return now - entry.second >= kPendingUs; });
+  g_pending[entityHash] = now;
+}
+
+bool TeleportPending(std::uint64_t entityHash) {
+  const auto now = NowUs();
+  std::scoped_lock lock(g_pendingLock);
+  const auto it = g_pending.find(entityHash);
+  if (it == g_pending.end())
+    return false;
+  if (now - it->second < kPendingUs)
+    return true;
+  g_pending.erase(it);
+  return false;
 }
 
 // Only the kinematic path holds anything: on the others nothing is looked
