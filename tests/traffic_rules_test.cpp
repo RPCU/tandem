@@ -170,6 +170,16 @@ TEST_CASE("traffic rules: hand-overs, retiring a proxy, what a vehicle says, our
   CHECK_FALSE(traffic::LeftOnRebuild(proto::kEpochJoin));
   CHECK_FALSE(traffic::LeftOnRebuild(proto::kEpochTimeSkip));
   CHECK_FALSE(traffic::LeftOnRebuild(proto::kEpochFrozen));
+  // ShownLongEnough(since, now): a taker shown a vehicle this long has its
+  // body; sooner, or a clock that went back, it is not offered yet.
+  CHECK(traffic::ShownLongEnough(1'000'000, 1'000'000 + traffic::kShownBeforeHandoverUs));
+  CHECK_FALSE(traffic::ShownLongEnough(1'000'000, 1'000'000 + traffic::kShownBeforeHandoverUs - 1));
+  CHECK_FALSE(traffic::ShownLongEnough(1'000'000, 0));
+  // GoesBackToGiver(inherited, giverHere): a refused give goes back to its
+  // giver; an inheritance or a way back refused, or a giver gone: it goes.
+  CHECK(traffic::GoesBackToGiver(false, true));
+  CHECK_FALSE(traffic::GoesBackToGiver(true, true));
+  CHECK_FALSE(traffic::GoesBackToGiver(false, false));
   CHECK(traffic::DrivesOn(0, false));
   CHECK(traffic::DrivesOn(2 | 16, false));
   CHECK_FALSE(traffic::DrivesOn(1, false));

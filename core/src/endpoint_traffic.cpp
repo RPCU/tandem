@@ -213,6 +213,8 @@ void Endpoint::ForgetTraffic(proto::TrafficId id) {
   m_trafficOwner.erase(id);
   m_trafficHandoffs.erase(id);
   m_trafficRefusedUntilUs.erase(id);
+  m_trafficShownUs.erase(m_trafficShownUs.lower_bound({id, proto::PlayerId{}}),
+                         m_trafficShownUs.upper_bound({id, ~proto::PlayerId{}}));
   m_trafficGiven.erase(id);
   m_trafficTook.erase(id);
   ForgetStreetVehicle(id);
@@ -389,6 +391,23 @@ void Endpoint::ArbitrateTraffic(std::uint64_t now, std::vector<SessionEvent> &ou
     ++it;
   }
 
+  // Since when each game shows each vehicle: a vehicle goes only to a game
+  // that has had its proxy a while (traffic::ShownLongEnough), not to one
+  // whose body is still spawning.
+  {
+    std::map<std::pair<proto::TrafficId, proto::PlayerId>, std::uint64_t> shown;
+    for (const auto &[id, spawn] : m_traffic) {
+      const auto owner = TrafficOwnerOf(id);
+      for (const auto &[player, info] : m_players) {
+        if (!Sees(player, owner))
+          continue;
+        const auto it = m_trafficShownUs.find({id, player});
+        shown[{id, player}] = it != m_trafficShownUs.end() ? it->second : now;
+      }
+    }
+    m_trafficShownUs = std::move(shown);
+  }
+
   // Shared vehicles driven remotely (the take control quickhack: a game
   // drives one from where its V stands, regions.md "Remote views"): run by
   // the driver's game, and handed to nobody else while it drives. A driver
@@ -440,6 +459,10 @@ void Endpoint::ArbitrateTraffic(std::uint64_t now, std::vector<SessionEvent> &ou
     // on a later pass, once it has driven clear.
     if (taker == proto::kNoPlayer || !regions::ClearOf(spawn.position, taker, m_places))
       continue;
+    // Not before the taker's game has its body: it would refuse it.
+    if (const auto shown = m_trafficShownUs.find({id, taker});
+        shown == m_trafficShownUs.end() || !traffic::ShownLongEnough(shown->second, now))
+      continue;
     m_trafficHandoffs[id] = {.from = owner, .to = taker, .state = std::nullopt, .sentUs = now};
     ++asked;
     if (owner == m_you)
@@ -486,10 +509,38 @@ void Endpoint::OnTrafficDone(proto::PlayerId from, const proto::TrafficHandoverD
   }
   if (from != handoff.to)
     return;
+  const auto giver = handoff.from;
+  auto state = *handoff.state;
   m_trafficHandoffs.erase(it);
-  // The new owner cannot run it: it goes, never left with nobody.
-  if (!done.accepted)
+  if (done.accepted)
+    return;
+  // The new owner cannot run it (no body there): back to its giver, whose
+  // body is still its proxy, and left alone a while. Never left with
+  // nobody: with no giver to take it back, it goes.
+  if (!traffic::GoesBackToGiver((state.handover & proto::kHandoverInherited) != 0,
+                                giver != from && m_players.contains(giver))) {
     DropTraffic(done.id, out);
+    return;
+  }
+  HandTrafficBack(done.id, from, giver, std::move(state), out);
+}
+
+void Endpoint::HandTrafficBack(proto::TrafficId id, proto::PlayerId refuser, proto::PlayerId giver,
+                               proto::TrafficHandoverState state, std::vector<SessionEvent> &out) {
+  // Its way back is inherited: the giver's body stands where it gave it (no
+  // teleport), and a refusal of it lets it go.
+  state.from = refuser;
+  state.to = giver;
+  state.handover = proto::kHandoverInherited;
+  MoveTraffic(id, giver, std::move(state), out);
+  m_trafficRefusedUntilUs[id] = net::NowUs() + kRefusedUs;
+  // The refuser let go of it: it shows it again, as any vehicle of the giver's.
+  if (!Sees(refuser, giver))
+    return;
+  if (refuser == m_you)
+    ShowTrafficHere(id, out);
+  else if (const auto peer = PeerOf(refuser))
+    ShowTrafficTo(*peer, id);
 }
 
 void Endpoint::MoveTraffic(proto::TrafficId id, proto::PlayerId now,

@@ -1881,6 +1881,10 @@ private:
     return it != m_trafficHandoffs.end() && (it->second.from == player || it->second.to == player);
   }
   std::map<proto::TrafficId, std::uint64_t> m_trafficRefusedUntilUs;
+  // Host: since when each player's game shows each vehicle (its proxy's
+  // body), as each arbitration found it: none is handed to a game sooner
+  // (traffic::ShownLongEnough).
+  std::map<std::pair<proto::TrafficId, proto::PlayerId>, std::uint64_t> m_trafficShownUs;
   std::uint64_t m_trafficHandoversDone{}, m_trafficInherited{};
   // Giver: what we gave, until we hear who runs it. Receiver: what we took.
   std::map<proto::TrafficId, proto::TrafficHandoverState> m_trafficGiven;
@@ -1914,6 +1918,9 @@ private:
                      std::vector<SessionEvent> &out);
   void MoveTraffic(proto::TrafficId id, proto::PlayerId now, proto::TrafficHandoverState state,
                    std::vector<SessionEvent> &out);
+  // `refuser` could not run what `giver` gave it: back to the giver.
+  void HandTrafficBack(proto::TrafficId id, proto::PlayerId refuser, proto::PlayerId giver,
+                       proto::TrafficHandoverState state, std::vector<SessionEvent> &out);
   void DropTraffic(proto::TrafficId id, std::vector<SessionEvent> &out);
   void InheritTrafficOf(proto::PlayerId owner, bool gone, std::vector<SessionEvent> &out);
   // Guest: our whole set of vehicles again (the host's record differed).

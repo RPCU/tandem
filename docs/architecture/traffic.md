@@ -91,8 +91,16 @@ same rules and the same thresholds:
   hand-over's, one message each (`TrafficHandover` to the giver,
   `TrafficHandoverState` giver → host → receiver, `TrafficHandoverDone`
   back, `TrafficOwnership` to everyone who sees it), retried 3 times after
-  1 s, a refusal left alone 5 s, a receiver that cannot run it lets it go
-  for everyone (`TrafficGone` away). **The riders go with it**: every NPC
+  1 s, a refusal left alone 5 s. Offered only to a taker whose game has
+  shown it 1.5 s (`traffic::ShownLongEnough`: its proxy's body spawns over
+  frames). A receiver that cannot run it (no body there) gives it back: the
+  giver takes it again where its body stands (inherited), the receiver
+  shows it again, and it is left alone 5 s; it goes for everyone
+  (`TrafficGone` away) only with no giver to take it back
+  (`traffic::GoesBackToGiver`: inherited, a way back refused, the giver
+  left). Offered sooner and dropped on refusal, the host's parked cars were
+  announced anew, handed and refused four times a second
+  (pair-crowd-crossings 2026-12-05). **The riders go with it**: every NPC
   seated in the vehicle and owned by the giver is moved to the receiver in
   the same pass, still seated (no hand-over asks for a seated NPC), its
   chase's target as its target.
@@ -530,7 +538,7 @@ from that moment: `NpcSeat` out, then its states as for any NPC.
 | a proxy that had an occupant must go                                            | a crash (engine-knowledge §13.6)                                               | never deleted: kept out of range and reused for the next vehicle of its record                                                                                                                                                                  |
 | a guest owner's spawn or removal lost                                           | a car missing for its linked players, or a ghost                               | its vehicles are hashed into the `OwnedDigest` with its NPCs; twice different, it sends its whole set (`TrafficSet` from the guest, its spawns, statuses)                                                                                       |
 | a hand-over step lost                                                           | a car nobody runs, or run twice                                                | one owner at every moment (the host moves it when the giver's state arrives); each step retried 3 times; a repeated state is answered with the same `Done`                                                                                      |
-| the receiver cannot run it, or leaves mid hand-over                             | a frozen car                                                                   | it goes for everyone (`TrafficGone` away); a receiver that vanished is an owner that vanished                                                                                                                                                   |
+| the receiver cannot run it, or leaves mid hand-over | a frozen car, or one handed and refused in a loop | back to its giver, left alone 5 s; with no giver to take it back it goes for everyone (`TrafficGone` away); a receiver that vanished is an owner that vanished |
 | a request aimed at the old owner                                                | a hit or a claim lost                                                          | routed by the session's owner map at the host: the new owner gets it                                                                                                                                                                            |
 | a guest's word about a vehicle it does not run                                  | a car moved or wrecked by two games                                            | the host drops it (and the referee flags it: `authority.not-owner`)                                                                                                                                                                             |
 
