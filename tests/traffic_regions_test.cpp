@@ -422,7 +422,25 @@ TEST_CASE("a vehicle handed to a third player: the others show it from its new o
   CHECK(s->ga.duplicateSpawns == 0);
 }
 
-TEST_CASE("an owner may refuse; a receiver that cannot run it lets it go for everyone") {
+TEST_CASE("a vehicle is handed only to a game that has shown it a while (its body)") {
+  auto s = Start();
+  Place(*s->host, 0);
+  Place(*s->a, 70);
+  REQUIRE(s->Until([&] { return s->a->Linked().size() == 1 && s->a->OwnsArea(); }));
+  // a announces a car 100 m from its V and 30 m from the host's: the host's
+  // by the distance rule, but its game has no body for it yet.
+  s->ga.Announce(1, {-30.f, 0.f, 0.f});
+  const auto car = MakeTrafficId(s->a->You(), 1);
+  REQUIRE(s->Until([&] { return s->h.proxies.contains(car); }));
+  s->For(800ms);
+  CHECK(s->ga.asked.empty());
+  CHECK(s->a->OwnsTraffic(car));
+  // Shown long enough: handed over, and taken.
+  REQUIRE(s->Until([&] { return s->h.running.contains(car) && s->host->OwnsTraffic(car); }, 5s));
+  CHECK(s->ga.asked.size() == 1);
+}
+
+TEST_CASE("an owner may refuse; a receiver that cannot run it gives it back to its giver") {
   auto s = Start();
   Place(*s->host, 0);
   Place(*s->a, 70);
@@ -433,16 +451,32 @@ TEST_CASE("an owner may refuse; a receiver that cannot run it lets it go for eve
   // a refuses (its V is getting in): asked again only after a while.
   s->ga.refuse = true;
   Place(*s->a, 140);
-  REQUIRE(s->Until([&] { return !s->ga.asked.empty(); }));
+  REQUIRE(s->Until([&] { return !s->ga.asked.empty(); }, 5s));
   s->For(1500ms);
   CHECK(s->ga.asked.size() == 1);
   CHECK(s->a->OwnsTraffic(car));
-  // a gives it, the host cannot run it: it goes.
+  // a gives it, the host cannot run it (no body there): back to a, which
+  // runs it again where it stands; the host shows it again. Never dropped,
+  // never announced anew (pair-crowd-crossings 2026-12-05).
   s->ga.refuse = false;
   s->h.fail = true;
-  REQUIRE(s->Until([&] { return !s->host->SharedTraffic().contains(car); }, 8s));
-  REQUIRE(s->Until([&] { return !s->a->SharedTraffic().contains(car); }));
-  CHECK(s->h.proxies.empty());
+  REQUIRE(s->Until([&] { return s->ga.asked.size() == 2; }, 8s));
+  REQUIRE(s->Until([&] {
+    return s->ga.running.contains(car) && s->a->OwnsTraffic(car) &&
+           s->host->TrafficOwnerOf(car) == s->a->You() && s->h.proxies.contains(car);
+  }));
+  CHECK(s->host->SharedTraffic().contains(car));
+  CHECK((s->ga.took.at(car).handover & proto::kHandoverInherited) != 0);
+  CHECK(s->ga.left.empty());
+  // Left alone a while: not offered again at once.
+  s->For(1500ms);
+  CHECK(s->ga.asked.size() == 2);
+  // Then given again, and taken.
+  s->h.fail = false;
+  REQUIRE(s->Until([&] { return s->h.running.contains(car) && s->host->OwnsTraffic(car); }, 8s));
+  CHECK(s->ga.asked.size() == 3);
+  CHECK(s->h.duplicateSpawns + s->ga.duplicateSpawns == 0);
+  CHECK(s->h.strayGones + s->ga.strayGones == 0);
 }
 
 TEST_CASE("an owner that vanishes: its vehicles go to the player near them, the rest go") {

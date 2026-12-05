@@ -185,6 +185,12 @@ bool LeftOnRebuild(std::uint8_t reason) {
   return reason == proto::kEpochLoading || reason == proto::kEpochFastTravel;
 }
 
+bool ShownLongEnough(std::uint64_t shownSinceUs, std::uint64_t nowUs) {
+  return nowUs >= shownSinceUs && nowUs - shownSinceUs >= kShownBeforeHandoverUs;
+}
+
+bool GoesBackToGiver(bool inherited, bool giverHere) { return !inherited && giverHere; }
+
 bool DrivesOn(std::int32_t flags, bool remote) { return (flags & 5) == 0 && !remote; }
 
 Retire RetireStep(bool own, bool defined, bool managed, bool seated, bool claimed, bool mounted) {

@@ -255,6 +255,19 @@ bool StaysInOurTraffic(bool crowd, bool managed, bool takerDrivesIt);
 // the heir's moves and teleported (pair-world 2026-12-05: the host's
 // Vehicle.v_standard2_thorton_colby_poor after the 3 h skip).
 bool LeftOnRebuild(std::uint8_t reason);
+// The host hands a vehicle to a taker only once the taker's game has shown
+// it kShownBeforeHandoverUs (its proxy's body spawns over a few frames).
+// Given sooner, the taker had no body to wake and refused it, the car went
+// for everyone and its giver announced it again under a new id, handed and
+// refused four times a second (pair-crowd-crossings 2026-12-05).
+inline constexpr std::uint64_t kShownBeforeHandoverUs = 1'500'000;
+bool ShownLongEnough(std::uint64_t shownSinceUs, std::uint64_t nowUs);
+// A taker that refuses what it was given (no body here): the vehicle goes
+// back to its giver, whose body is still there as its proxy, and is left
+// alone a while; it goes for everyone only when there is no giver to take
+// it back (inherited from an owner gone or rebuilt, or this was already
+// its way back: both kHandoverInherited) or the giver left.
+bool GoesBackToGiver(bool inherited, bool giverHere);
 // Taken: one on the move with a driver keeps the giver's speed.
 bool DrivesOn(std::int32_t flags, bool remote);
 // A proxy no longer shown: a body of our world, or not ours to delete, is

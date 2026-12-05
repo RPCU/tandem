@@ -1100,8 +1100,9 @@ public class TandemTraffic {
     let car = this.Find(event.id);
     let body = IsDefined(car) ? TandemTraffic.Body(this.m_game, car.body) : null;
     if !IsDefined(car) || !IsDefined(body) || TandemElsewhere.AwayFromBody(this.m_game) {
-      // Nothing here to run: it goes for everyone rather than stay with an
-      // owner that does not run it.
+      // Nothing here to run: its giver takes it back (traffic::GoesBackToGiver)
+      // and the host shows it here again, or it goes for everyone rather
+      // than stay with an owner that does not run it.
       if IsDefined(car) {
         this.Forget(car.id);
         this.Retire(car);
