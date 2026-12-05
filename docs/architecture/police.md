@@ -183,10 +183,12 @@ it does not (a proxy that does not count as a civilian there, research §13.34 q
    (`TandemPolice.Answering`: one wanted in its area or within 10 s after,
    or units or cars still out) and its own V has no star, a first star
    needs that V to have done something (`PreventionSystem.TandemNotOurs`):
-   an input vanilla attributes by the hit's instigator (damage, a kill, an
-   officer hit, a car it blew up), a `Crime` from the area's owner, or
+   an input vanilla attributes by the hit's instigator (damage, a kill, a
+   car it blew up), a `Crime` from the area's owner, or
    damage it dealt in the last 10 s
-   (`PlayerPuppet.GetLastDamageInflictedTime`). The three handlers above
+   (`PlayerPuppet.GetLastDamageInflictedTime`: an officer our V hit counts
+   by it; `OnCombatStartedRequest` also comes from an officer that made our
+   V its combat target, no act of ours: police-host-cars, b32). The three handlers above
    drop the input otherwise, and `ChangeHeatStage`, the one place the
    level changes, refuses whatever came another way ("police: heat refused
    for our V (REASON)"). A quest's level (`SetWantedLevel`, `police heat`)
