@@ -33,7 +33,8 @@
 // parts HEX (each part of an entity, how it stands) | props find [M] (the
 // physics props within M m of our V) | props breakables [M] (what a break
 // could free a body of) | props nodes [M] (the world node bodies within M
-// m of our V); test query prop HEX[/PART]
+// m of our V) | props break HEX/PART (a world node's instance, as a hard
+// hit would); test query prop HEX[/PART] ("broken": a node's instance)
 // (TestQuery.reds).
 
 public class TandemPropMotion {
@@ -168,7 +169,11 @@ public class TandemPropSync extends ScriptableSystem {
       this.Touched(point, ours, here, owns, now);
     }
     for touch in TandemObjects.NodeTouches(here, TandemPropSync.Range()) {
-      this.NodeTouched(touch, owns, now);
+      if touch.kind == 6 {
+        this.NodeBroke(touch);
+      } else {
+        this.NodeTouched(touch, owns, now);
+      }
     }
     this.FollowBroken(owns, now);
     for event in TandemObjects.TakeProps() {
@@ -343,6 +348,18 @@ public class TandemPropSync extends ScriptableSystem {
       // Moving already: where it stood a moment ago is unknown, so its
       // place now (put back there if its owner says nothing).
       this.Kick(touch.entity, touch.part, body, false, now);
+    }
+  }
+
+  // A world node's instance broke here (whatever broke it): told as any
+  // break, every game breaks its own (Objects.reds); nothing of it to
+  // follow or hold any more.
+  private func NodeBroke(touch: TandemPropEvent) -> Void {
+    this.StopFollowing(touch.entity, touch.part);
+    this.Answered(touch.entity, touch.part);
+    let at = new Vector4(touch.x, touch.y, touch.z, 1.0);
+    if TandemObjects.NodeBroke(touch.entity, touch.part, at) {
+      this.LogSome(s"props: node \(TandemNative.EntityHex(touch.entity))/\(touch.part) broke here: told");
     }
   }
 
@@ -863,7 +880,7 @@ public class TandemPropSync extends ScriptableSystem {
         TandemNative.Log(s"props: pushed \(TandemNative.EntityHex(id)) at \(speed) m/s: another game runs our area");
       }
     } else {
-      TandemNative.Log(s"props: unknown command: \(command) (props, props look [HEX[/PART]], props push [M/S] [HEX[/PART]], props at HEX[/PART], props parts HEX, props find [M], props breakables [M], props nodes [M])");
+      TandemNative.Log(s"props: unknown command: \(command) (props, props look [HEX[/PART]], props push [M/S] [HEX[/PART]], props at HEX[/PART], props parts HEX, props find [M], props breakables [M], props nodes [M], props break HEX/PART)");
     }
   }
 
@@ -875,6 +892,16 @@ public class TandemPropSync extends ScriptableSystem {
   private func NodeCommand(verb: String, id: EntityID, part: Int32, body: ref<PhysicalBodyInterface>, speed: Float, ours: ref<PlayerPuppet>) -> Void {
     let pose = body.GetTransform();
     let name = s"\(TandemNative.EntityHex(id))/\(part)";
+    if Equals(verb, "break") {
+      // (test) As a hit past its threshold would: broken here, then told.
+      if TandemObjects.NodeBreak(id, part, pose.position) {
+        TandemObjects.NodeBroke(id, part, pose.position);
+        TandemNative.Log(s"props: broke node \(name) here: told");
+      } else {
+        TandemNative.Log(s"props: node \(name) does not break (state \(TandemObjects.NodeState(id, part)))");
+      }
+      return;
+    }
     if Equals(verb, "look") {
       TandemNative.Log(s"props: looks at node \(name) at \(pose.position.X) \(pose.position.Y) \(pose.position.Z) simulated \(body.IsSimulated()) kinematic \(body.IsKinematic())");
       return;
@@ -945,6 +972,9 @@ public class TandemPropSync extends ScriptableSystem {
   public static func Where(game: GameInstance, id: EntityID, part: Int32) -> String {
     let sync = TandemPropSync.Get(game);
     let entity = GameInstance.FindEntityByID(game, id);
+    if TandemObjects.NodeState(id, part) == 3 {
+      return "broken";
+    }
     let body = TandemPropSync.BodyIn(game, id, part);
     if !IsDefined(body) {
       return "none";

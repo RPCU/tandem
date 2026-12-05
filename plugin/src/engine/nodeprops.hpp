@@ -34,8 +34,22 @@ void CheckNodeProps();
 
 // Game thread. The body of instance `instance` of the node `node` in our
 // world: an entPhysicalBodyInterface (null: not streamed in, no such
-// instance, the feature off).
+// instance, broken, the feature off). A dynamic mesh node has one body, a
+// physical destruction node one per piece (its proxy's actors).
 Red::Handle<Red::IScriptable> NodeBody(std::uint64_t node, std::uint32_t instance);
+
+// Game thread. How an instance of a node stands here.
+enum class NodeState : std::int32_t {
+  Absent = 0,    // not in our world (not streamed in, no such instance, off)
+  Whole = 1,     // there, and never breaks (no destruction)
+  Breakable = 2, // there, whole, destructible
+  Broken = 3,
+};
+NodeState NodeStateOf(std::uint64_t node, std::uint32_t instance);
+// Game thread: break that instance the engine's way (its own hit listener,
+// with an impulse past its threshold and health: its fracture effect at
+// `at`, its body let go, nothing pushed). True: it broke now.
+bool NodeBreak(std::uint64_t node, std::uint32_t instance, const Red::Vector4 &at);
 
 // A node body as the game thread read it.
 struct NodeBodyRead {
@@ -44,9 +58,11 @@ struct NodeBodyRead {
   Red::Vector4 position{};
   float speed{};
   bool simulated{}, kinematic{};
+  bool broke{}; // NodeTouches: it broke here since the last read (position: its node's)
 };
 // Game thread, each call a share of the streamed nodes (all within a few
-// tenths of a second): the bodies physics moves near `at` (props::NodeTouched).
+// tenths of a second): the bodies physics moves near `at` (props::NodeTouched),
+// and the instances that broke since the last read.
 std::vector<NodeBodyRead> NodeTouches(const Red::Vector4 &at, float radius);
 // (test: props nodes) every body of the nodes within `radius` of `at`, the
 // nearest `most`.

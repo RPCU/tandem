@@ -41,9 +41,11 @@ compile checks); nothing here has run in Cyberpunk yet. Engine facts:
   meshes (`worldInstancedDestructibleMeshNode`, 1,238 movable bodies
   around V in Kabuki against about 150 entity bodies, §13.171; 391 within
   25 m of the test field: bins' lids, bags, boxes, cans, newspapers). They
-  follow the same rule, through the same messages ("World nodes", below).
-  `worldPhysicalDestructionNode` and `worldDynamicMeshNode` (no live
-  instance counted) are not reached (Open).
+  follow the same rule, through the same messages ("World nodes", below),
+  as do `worldDynamicMeshNode` bodies (a desk lamp, a coffee machine) and
+  `worldPhysicalDestructionNode` pieces (drums, buckets, fences: 172 within
+  100 m of the test field); a node instance that breaks breaks in every
+  game.
 
 ## The rule
 
@@ -101,9 +103,22 @@ runs unchanged on them; only the name, the instances and the touch differ.
   body physics moves at 0.5 m/s or more (`props::NodeTouched`, simulated,
   not kinematic) is touched, and followed as any prop. Another game finds
   its own instance moving the same way: a push to the owner.
-- **Broken**: a node instance that breaks (its fracture, `isDestructible`)
-  is hidden by its game and its pieces are effects, no body: not shared
-  (Open).
+- **Other nodes** (§13.213): a `worldDynamicMeshNode` is one body (its
+  proxy at +0x108, part 0); a `worldPhysicalDestructionNode`'s pieces are
+  its proxy's actors (+0x1E8, part = the piece, as many as the proxy says),
+  each a body as above.
+- **Broken** (§13.213): an instanced node's instance that breaks (its
+  `isDestructible` health spent: its fracture effect, its body let go, its
+  draw gone) is told as any break, by whichever game sees it break (a
+  `Fracture` whose entity is the node's name and whose component is the
+  instance tagged, `props::NodePart`: the shared-cause rule of
+  `devices.md`, "Glass and breakable scenery", its record and late
+  joiners). Every other game breaks its own instance the engine's way: its
+  hit listener handed a hit past the instance's threshold and health,
+  which plays its fracture and lets its body go, pushing nothing
+  (`NodeBreak`); one not in its world yet waits until it is. Its game
+  finds a break as it finds a touch: an instance present at its last read
+  and gone now. Its debris are effects, each game's own.
 - Off (`node props`, `engine-access.md`: code or layout not 2.50's): no
   node body is found or held; each game moves its own.
 
@@ -209,8 +224,16 @@ player's word.
 - **props-late-guest**: the game hosts alone, pushes the node's body, it
   rests (ours to say: the record); a mock guest joining afterwards hears
   that rest, within 0.25 m of our body.
-- `node_prop` (`tools/scenario.sh`) takes the first `nodeprop ID/PART X Y
-  Z` of `tools/scenarios/placed.txt` our game has in its world (`test
+- **props-node-break**: the game hosts, a mock guest; `props break
+  ID/PART` breaks a destructible node's instance here as a hard hit would:
+  told, the mock hears the break of that instance, and it is broken here
+  (`test query prop`: `broken`).
+- **props-node-break-guest**: the mock host's break of that instance
+  (`--fracture ID:0x4e4f4445000000PP:X,Y,Z`) breaks ours.
+- **props-dynamic-node**: as props-host on a physical destruction node's
+  piece (a drum) or a dynamic mesh node (a coffee machine, V goes there).
+- `node_prop [KIND]` (`tools/scenario.sh`) takes the first `KIND ID/PART
+  X Y Z` (`nodeprop ID/PART X Y Z`, `nodebreak`, `dynprop`) of `tools/scenarios/placed.txt` our game has in its world (`test
   query prop ID/PART`): a rolled camping bag and a postal box 14 m from
   where the test reset leaves V, from `task re:sectors -- props` (2.50
   sectors). No search, no break.
@@ -290,12 +313,11 @@ player's word.
 ## Open
 
 - World nodes, not run yet: whether a node's body reads as the static
-  reading says (§13.212, `props nodes` tells), how fast the touch is found
-  in a busy street, whether a held body's game breaks it (a held body is
-  kinematic: its own physics gives it no damage). A node instance that
-  breaks on its owner stands whole on the others (its bitset at +0x1D8);
-  `worldPhysicalDestructionNode` (172 within 100 m of the test field) and
-  `worldDynamicMeshNode` (5) are not reached.
+  reading says (§13.212, §13.213; `props nodes` tells), how fast the touch
+  and the break are found in a busy street, whether calling the hit
+  listener from the game thread is safe (the physics calls it), whether a
+  physical destruction node's piece 0 is the whole before it breaks and
+  whether its pieces' draw follows their bodies.
 - Whether `PhysicalCollisionEvent` reaches every placed physics entity
   (§13.169, unverified): `props-host` tells (no touch: no share).
 - Rotation speed is not sent: a tumbling prop is drawn between poses.

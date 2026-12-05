@@ -337,7 +337,7 @@ def props(nodes: list[Node], args):
                 cx, cy, r = args.near
                 if (x + dx - cx) ** 2 + (y + dy - cy) ** 2 > r * r:
                     continue
-            flags = " impulse" if p.get("turnDynamicOnImpulse") else ""
+            flags = (" impulse" if p.get("turnDynamicOnImpulse") else "") + (" destructible" if p.get("isDestructible") else "")
             print(f"{node.id:016x}/{part}\t{x + dx:.2f} {y + dy:.2f} {z + dz:.2f}\t{sim}{flags}{kind}\t{node.template}")
             shown += 1
     print(f"sectors: {shown} body(ies)", file=sys.stderr)
