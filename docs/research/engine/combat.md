@@ -1312,6 +1312,17 @@ then the record, flat and query names); `final.reds (2.50)`.
   on its own game (boss-animals, 11:59:29). The fix: a V's mark is worn
   by its puppet (`combat::WornForReal`: no stats, pools, items, gameplay
   effectors or AI data). [2.5-verified] the records, [2.5-untested] the fix
+- **The grab's own hit was dropped (boss-animals, 2026-12-05 16:31, main
+  19b9df33).** On the owner `NPCAttacks.SpecialGrabAttackNetwatcher`
+  started at the puppet every 1.4 s (1.25 m, facing it, reach 5, the
+  `AttackWithWeapon` probe) and never hit it; on the partner the proxy's
+  grab hit (type 2) had its status effects dropped as a proxy's own
+  (`RunsProxyHitStage`: our V was not yet in the `Grab` workspot), so the
+  partner's V got no `NetwatcherGeneral`, its puppet no mark, and the grab
+  looped. A hit whose attack is named `NPCGrabAttack`, and later hits of
+  that proxy while our V wears an effect with gameplay its grab put on it,
+  are now the pair's (`combat::InPairedGrab`). [2.5-verified] the
+  readings, [2.5-untested] the fix
 - **Cerberus's grab** (`NPCAttacks.CerberusGrabSelector`:
   `SpecialGrabCerberus`, `CerberusGrabAttack01`, effect tag
   `cerberus_grab_01`, puts `CerberusGrabAttackEffect01`, which deals

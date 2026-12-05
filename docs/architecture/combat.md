@@ -95,7 +95,9 @@
   effects, explosions, collisions, computed there already) is dropped
   before its pipeline; on a guest, a proxy's own hit on our V (a death
   explosion) is dropped (the host's NPC attacks, as `PlayerHit`), but for
-  a paired grab's blows while our V is held in a workspot tagged `Grab`
+  a paired grab's hits on our V (`combat::InPairedGrab`: a workspot tagged
+  `Grab`, the grab attack itself, an effect with gameplay its grab put on
+  our V)
   (`TandemCombat.PairedBlow`, `combat::KeepsProxyHit`: the owner's game
   holds no pair with the puppet, research §13.206); such a dropped hit
   puts no status effect nor returned damage on anything (`PostProcess`)

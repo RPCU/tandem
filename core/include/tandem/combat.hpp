@@ -145,6 +145,17 @@ bool PuppetSeen(std::int32_t stealthFlags, bool spectating);
 // then only ever dealt here: kept, as vanilla deals them to its V.
 bool KeepsProxyHit(bool onOurV, bool ourVGrabbed);
 
+// Whether our V is in that proxy's paired grab for one of its hits: our V's
+// workspot is tagged `Grab`; or the hit is the grab itself (its attack
+// named `NPCGrabAttack`: the effects it puts on our V, the Knockdown, the
+// mark `NetwatcherGeneral` the boss reads and `SasquatchGrabAttackEffect`,
+// start the pair, and dropped as a proxy's own they left the boss
+// grabbing again: boss-animals, 2026-12-05 16:31); or our V still wears an
+// effect with gameplay that this proxy's grab put on it (the continuous
+// attacks of `SasquatchGrabAttackEffect` are the pair's blows; research
+// §13.208).
+bool InPairedGrab(bool grabTag, bool grabAttack, bool heldByItsGrab);
+
 // The stages of our damage pipeline (final.reds 175300 ProcessPipeline) a
 // proxy's own hit runs past its defence: the block, parry or dodge is our
 // game's to decide (PreProcess), told to the owner

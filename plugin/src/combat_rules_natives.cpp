@@ -63,6 +63,10 @@ struct TandemCombatRules : Red::IScriptable {
   static bool KeepsProxyHit(bool onOurV, bool ourVGrabbed) {
     return combat::KeepsProxyHit(onOurV, ourVGrabbed);
   }
+  // Our V in a proxy's paired grab for one of its hits (combat::InPairedGrab).
+  static bool InPairedGrab(bool grabTag, bool grabAttack, bool heldByItsGrab) {
+    return combat::InPairedGrab(grabTag, grabAttack, heldByItsGrab);
+  }
   // A stage of a proxy's own hit run here (combat::RunsProxyHitStage): 0
   // damage, 1 hit reaction, 2 status effects and returned damage.
   static bool RunsProxyHitStage(std::int32_t stage, bool onOurV, bool ourVGrabbed, bool defended) {
@@ -90,6 +94,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemCombatRules, "TandemCombatRules", {
   RTTI_METHOD(LastBlow);
   RTTI_METHOD(PuppetSeen);
   RTTI_METHOD(KeepsProxyHit);
+  RTTI_METHOD(InPairedGrab);
   RTTI_METHOD(RunsProxyHitStage);
   RTTI_METHOD(WornForReal);
 });
