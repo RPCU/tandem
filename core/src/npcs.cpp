@@ -68,6 +68,18 @@ Admit AdmitNew(bool unplaced, bool assumeTogether, bool covered, bool ridesUnsha
   return Admit::Announce;
 }
 
+Ride RideOf(bool mounted, bool shared, bool held, bool keep, bool known, float waited) {
+  if (!mounted || shared)
+    return Ride::Free;
+  if (held)
+    return Ride::Rider;
+  if (keep)
+    return Ride::Free;
+  if (known && waited >= kRideWait)
+    return Ride::Withdraw;
+  return Ride::Wait;
+}
+
 std::int32_t Listed(bool ours, std::int32_t count, bool riding, bool dead) {
   if (!ours || riding || dead)
     return 0;

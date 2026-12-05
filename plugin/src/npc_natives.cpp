@@ -79,6 +79,11 @@ struct TandemNpcRules : Red::IScriptable {
     return static_cast<std::int32_t>(npcs::AdmitNew(
         unplaced, assumeTogether, covered, ridesUnshared, engaged, vendorBuried, hides, twin));
   }
+  // 0 free, 1 rider, 2 waits for its vehicle, 3 leaves the shared world.
+  static std::int32_t RideOf(bool mounted, bool shared, bool held, bool keep, bool known,
+                             float waited) {
+    return static_cast<std::int32_t>(npcs::RideOf(mounted, shared, held, keep, known, waited));
+  }
   // 1 seen, 2 in this round's states.
   static std::int32_t Listed(bool ours, std::int32_t count, bool riding, bool dead) {
     return npcs::Listed(ours, count, riding, dead);
@@ -249,6 +254,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcRules, "TandemNpcRules", {
   RTTI_METHOD(MayBury);
   RTTI_METHOD(Candidate);
   RTTI_METHOD(AdmitNew);
+  RTTI_METHOD(RideOf);
   RTTI_METHOD(Listed);
   RTTI_METHOD(WakeDue);
   RTTI_METHOD(HealthSay);

@@ -263,7 +263,19 @@ Appended to the protocol (`protocol.hpp`); no existing message changed.
   a kinematic body by default, teleports with `vehicle_move = teleport`);
   one at rest is left alone.
 - **Occupants** are NPCs of the owner, shared by the NPC range (100 m,
-  `regions::kShare`), seated with `NpcSeat`: one proxy a second at most,
+  `regions::kShare`) together with their vehicle (`npcs::RideOf`,
+  `Npcs.reds` `RideOf`): one in a vehicle we hold back is never shared
+  (a rider) and one shared that gets into it leaves the shared world at
+  once; one in a vehicle not shared (the share full, one the street does
+  not share) is not announced, and one shared leaves after
+  `npcs::kRideWait` (2 s), a candidate again once its vehicle is shared
+  (`npcs: N … sits in a vehicle we hold back|not shared: out of the shared
+  world with it`). A guest's driver who walked to its own crowd car held
+  back inside the host's region was shared, the car not: its copy stood
+  in the street (`workspot unread`, pair-crowd-crossings 2026-12-05). A
+  quest NPC, a police unit, one in a fight, down or taken over stays
+  shared whatever it rides: its copies stand (`workspot unread`). Seated
+  with `NpcSeat`: one proxy a second at most,
   into a street car's body shown for 2 s or more, our V riding or not.
   Seating one took the game down (`engine/npcs.md` §13.154, on foot too,
   2026-11-23) until the **slide guard** (`engine/guards.cpp`): with it, 20
