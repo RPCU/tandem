@@ -987,6 +987,57 @@ instance a, partner c).
 point is at nobody`: no combat target, no point, or how far).
   [2.5-untested]
 
+### 13.199 Bosses against a puppet, read off the b32 logs (2026-12-05, 2.50 scripts and the b32 two-game logs read, not run)
+
+Source: `final.reds (2.50)`; boss-placide, boss-pl-droid, boss-chimera,
+boss-sasquatch, boss-animals and pair-combat-target of b32 (main
+fa57d25d, host instance a, partner c).
+
+- **Placide's and the droid's shots name a target that is no puppet.**
+  The host's NPC fires (its cosmetic `NpcShot` reached the partner: the
+  proxy's pellets, 3 to 5 type-10 hits every ~6 s, dropped there), so
+  `AIWeapon.Fire` ran on the host and `TandemShots.AimOf` with it; yet
+  neither `announce`, `not announced` nor `at nobody` was said. The one
+  silent path: `target` set (`combat::AimOf` Named) to an object that
+  `PlayerOfPuppet` does not know. The AI fills `target` natively
+  (`AISubActionShootWithWeapon.Update`, `:417686`, `AIActionTarget.Get` →
+  `TweakActionSystem.EvaluateActionTargetAll`); one of its target kinds is
+  `gamedataAIActionTarget.Player` (26, `:5154`), the local V. Which object
+  it was is now said once (`shots: a shot of ours names …`, our V or the
+  object's class and id, its distance from the puppet).
+  [2.5-untested]
+- **Chimera's every shot at the partner aimed to miss.** 3 shots fired
+  from the proxy, `0 let land`, the host's decision tbh 1 each time; the
+  host's senses read the puppet at detection 100 but `visible false`.
+  `TargetShootComponent.GetVisibilityCoefficient` (`:158474`) is 0
+  without continuous line of sight (`GetContinuousLineOfSightToTarget`,
+  native), and `TandemShouldHitAsPlayer` then refuses every hit, as
+  vanilla does for an unseen V. The gate that refused is now said once
+  (`shots: npc N's shots at player P aimed to miss by …`). [2.5-untested]
+- **Sasquatch repeats its grab without one landing.** On the host its
+  upper body goes Normal → Taunt every 1.4 s with the voice `Grab` and
+  `BaseStatusEffect.Invulnerable` for 1 s (its grab wind-up), 1.27 m from
+  the puppet, detection 100, visible, for 40 s; one scene cast took it in
+  for 10 s (`scene: play 14 has 2 actor(s)`: the host's V's own
+  background scene, the host sample counts only our V's play), and the
+  partner saw no hit at all, not even the proxy's own. The animals' boss
+  taunts (6 ↔ 10 every ~1 s) while its proxy's type-12 blows land on the
+  partner's V and are dropped. [2.5-untested]
+- **What may hold such attacks back.** Behaviour-tree conditions read the
+  target's class: `IsTargetObjectPlayer` (`:463435`) answers
+  `targetObject.IsPlayer()`, false for a puppet (an `NPCPuppet`); the
+  sense component starts detecting a non-player target unless it is the
+  player's companion (`SenseComponent.ShouldStartDetecting`,
+  `ShouldIgnoreIfPlayerCompanion`, `:139271`, `:139478`: a puppet is no
+  follower). Whether the taunting NPCs' trees ask `IsTargetObjectPlayer`
+  about the puppet is now said once per condition node (`threats: npc N's
+behaviour asks whether its target is the player`). [2.5-untested]
+- **pair-combat-target's b32 failure was the partner's health.** The
+  partner's V read 0 health points before the guns phase (and in
+  pair-blade-deflect), standing: an earlier `god on` kept it up at 0, and
+  a partner's test reset is solo, which healed nothing. The solo reset now
+  takes the god mode off and heals. [2.5-verified] for the readings
+
 ### 13.202 Whom an NPC fights among two Vs; a turret's take; Woodman (2026-12-05, 2.50 scripts and the b32 two-game logs read, not run)
 
 Source: `final.reds (2.50)`; the b32 logs of pair-aggro, pair-turret,

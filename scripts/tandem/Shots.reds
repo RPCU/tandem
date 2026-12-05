@@ -139,8 +139,14 @@ public class TandemShots {
     if IsDefined(component) && IsDefined(host) {
       let group = 1.0;
       let cover = 1.0;
-      if component.TandemShouldHitAsPlayer(owner, weapon, tbh, host, group, cover) {
+      let why = 0;
+      if component.TandemShouldHitAsPlayer(owner, weapon, tbh, host, group, cover, why) {
         decided = 0.0;
+      } else if why >= 1 && why <= 3 {
+        // (probe) boss-chimera: every shot at the partner aimed to miss
+        // ("0 let land", b32), the puppet read not visible: which gate.
+        let gate = why == 1 ? "a tech weapon's wall" : why == 2 ? "no line of sight to it (its visibility coefficient 0)" : "its accuracy or the distance coefficient 0";
+        this.Once(n"missGate", s"shots: npc \(npc)'s shots at player \(guest) aimed to miss by \(gate) (said once)");
       }
       this.Once(n"asPlayer", s"shots: shots at guests land by a V's time between hits (base \(TandemShots.Base(host)) for the puppet's \(TandemShots.Base(target)), with the group and cover coefficients)");
       if group != 1.0 || cover != 1.0 {
@@ -183,6 +189,9 @@ public class TandemShots {
     }
     let aim = TandemCombatRules.ShotAim(IsDefined(target), IsDefined(combat), !Vector4.IsZero(point), distance);
     if aim == 1 {
+      if IsDefined(npc) && !TandemThreats.IsPuppet(target) {
+        this.SayNamedOther(npc, target, point);
+      }
       return target;
     }
     if aim == 2 {
@@ -207,6 +216,27 @@ public class TandemShots {
     let reason = !IsDefined(combat) ? n"aimNoCombat" : Vector4.IsZero(point) ? n"aimNoPoint" : n"aimFar";
     let whom = !IsDefined(combat) ? "none" : player != 0u ? s"player \(player)'s puppet" : EntityID.ToDebugStringDecimal(combat.GetEntityID());
     this.Once(reason, s"shots: a shot of ours at a point is at nobody (said once): combat target \(whom), point \(Vector4.IsZero(point) ? "none" : s"\(distance) m from it")");
+  }
+
+  // (probe) Placide's and the Defender droid's shots fired (the partner's
+  // proxy drew them) but neither announced nor at nobody (no line at all,
+  // b32): AIWeapon.Fire named a target that is no puppet while the NPC's
+  // combat target is one. Which object, once per session: our V (an AI
+  // action target of type Player, the local V), or another.
+  private func SayNamedOther(npc: ref<ScriptedPuppet>, target: ref<GameObject>, point: Vector4) -> Void {
+    let ai = npc.GetAIControllerComponent();
+    let combat = IsDefined(ai) ? FromVariant<wref<GameObject>>(ai.GetBehaviorArgument(n"CombatTarget")) : null;
+    if !IsDefined(combat) || !TandemThreats.IsPuppet(combat) {
+      return;
+    }
+    let system = this.System();
+    let player = IsDefined(system) ? system.PlayerOfPuppet(combat.GetEntityID()) : 0u;
+    let host = GetPlayer(this.m_game);
+    let ours = IsDefined(host) && target.GetEntityID() == host.GetEntityID();
+    let whom = ours ? "our V" : s"\(NameToString(target.GetClassName())) \(EntityID.ToDebugStringDecimal(target.GetEntityID()))";
+    let at = combat.GetWorldPosition();
+    let from = Vector4.IsZero(point) ? "no point" : s"its point \(Vector4.Distance(point, at)) m from the puppet";
+    this.Once(ours ? n"namedOurV" : n"namedOther", s"shots: a shot of ours names \(whom), \(Vector4.Distance(target.GetWorldPosition(), at)) m from player \(player)'s puppet, its combat target (\(from)): not announced (said once)");
   }
 
   // The time between hits' base coefficient of a target (TBHsBaseCoefficient).
@@ -650,13 +680,16 @@ public class TandemShots {
 public let m_tandemLastHit: Float;
 
 @addMethod(TargetShootComponent)
-public final func TandemShouldHitAsPlayer(weaponOwner: ref<GameObject>, weapon: ref<WeaponObject>, coefficient: Float, player: ref<GameObject>, out group: Float, out cover: Float) -> Bool {
+// `why`: 0 it may land or the time between hits has not passed, 1 a tech
+// weapon's wall, 2 no line of sight (visibility 0), 3 accuracy or distance 0.
+public final func TandemShouldHitAsPlayer(weaponOwner: ref<GameObject>, weapon: ref<WeaponObject>, coefficient: Float, player: ref<GameObject>, out group: Float, out cover: Float, out why: Int32) -> Bool {
   let target = this.GetGameObject();
   let game = target.GetGame();
   let stats = GameInstance.GetStatsSystem(game);
   let source = weaponOwner.GetSourceShootComponent();
   group = 1.0;
   cover = 1.0;
+  why = 0;
   if !IsDefined(source) {
     return true;
   }
@@ -669,16 +702,19 @@ public final func TandemShouldHitAsPlayer(weaponOwner: ref<GameObject>, weapon: 
   if IsDefined(puppet) && RPGManager.IsTechPierceEnabled(game, weaponOwner, weapon.GetItemID()) {
     let blocked = puppet.GetSenses().GetVisibilityTraceEndToAgentDist(target);
     if blocked > 0.0 && blocked < 1000000000.0 {
+      why = 1;
       return false;
     }
   }
   let visibility = this.GetVisibilityCoefficient(weaponOwner, weapon, target, coefficient);
   if coefficient > 0.0 && visibility <= 0.0 {
+    why = 2;
     return false;
   }
   let accuracy = stats.GetStatValue(Cast<StatsObjectID>(weaponOwner.GetEntityID()), gamedataStatType.Accuracy);
   let distance = this.GetDistanceCoefficient(weapon, target.GetWorldPosition());
   if accuracy == 0.0 || distance == 0.0 {
+    why = 3;
     return false;
   }
   let own = player.GetTargetShootComponent();
