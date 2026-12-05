@@ -18,6 +18,7 @@
 
 #include "tandem/endpoint.hpp"
 #include "tandem/protocol.hpp"
+#include "tandem/regions.hpp"
 
 #include <array>
 #include <cstdint>
@@ -332,6 +333,16 @@ private:
   std::map<proto::PlayerId, std::pair<proto::Link, std::uint64_t>> m_links;
   // Placed NPCs by their entity: one entity is one living NPC at a time.
   std::map<std::uint64_t, proto::NpcId> m_placed;
+  // Two living NPCs of one placed entity, of two owners: legal while the
+  // owners are apart (each world its own: regions.md, section 7, a late
+  // joiner), merged within kTwinMergeUs of their link (section 3, Twins).
+  struct Twin {
+    proto::NpcId a{}, b{};
+    std::uint64_t linkedUs{};
+  };
+  std::map<std::uint64_t, Twin> m_twins;
+  // The links, as the host's last Regions says them.
+  regions::Links m_regionLinks;
 };
 
 // "PlayerState", "NpcStrike"... for a Message index.

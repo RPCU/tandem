@@ -2064,6 +2064,39 @@ TEST_CASE("referee: an NPC's records name an NPC we know, a placed entity is one
   CHECK(Rules(guest).empty());
 }
 
+TEST_CASE(
+    "referee: two owners' twins of a placed NPC while apart, the lower one gives way linked") {
+  // Players 1 and 3 apart (3 just joined: its own world), 2 linked with both.
+  auto guest = Guest();
+  guest.Received(1, proto::Regions{.revision = 1, .pairs = {1, 1, 2, 2, 3, 3, 1, 2, 2, 3}},
+                 kSecond);
+  constexpr proto::NpcId kHosts = 5, kThirds = (2u << 24) | 5u;
+  guest.Received(1, proto::NpcSpawn{.npc = kHosts, .record = 1}, kSecond);
+  guest.Received(1, proto::NpcPlaced{.npc = kHosts, .entity = 0xE2}, kSecond);
+  guest.Received(1, proto::NpcSpawn{.npc = kThirds, .record = 1}, kSecond);
+  guest.Received(1, proto::NpcPlaced{.npc = kThirds, .entity = 0xE2}, kSecond);
+  guest.Tick(10 * kSecond);
+  CHECK(Rules(guest).empty());
+  // Linked: player 3's copy gives way within the merge's time.
+  guest.Received(1, proto::Regions{.revision = 2, .pairs = {1, 1, 2, 2, 3, 3, 1, 2, 1, 3, 2, 3}},
+                 11 * kSecond);
+  guest.Tick(12 * kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Received(1, proto::NpcGone{.npc = kThirds, .reason = proto::kGoneAway}, 12 * kSecond);
+  guest.Tick(20 * kSecond);
+  CHECK(Rules(guest).empty());
+  // Twins of two linked owners that never merge.
+  constexpr proto::NpcId kHosts2 = 6, kThirds2 = (2u << 24) | 6u;
+  guest.Received(1, proto::NpcSpawn{.npc = kHosts2, .record = 1}, 21 * kSecond);
+  guest.Received(1, proto::NpcPlaced{.npc = kHosts2, .entity = 0xE3}, 21 * kSecond);
+  guest.Received(1, proto::NpcSpawn{.npc = kThirds2, .record = 1}, 21 * kSecond);
+  guest.Received(1, proto::NpcPlaced{.npc = kThirds2, .entity = 0xE3}, 21 * kSecond);
+  guest.Tick(22 * kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Tick(26 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"ids.reused"});
+}
+
 TEST_CASE("referee: levels, rules, visuals and links carry values their versions know") {
   auto host = Host();
   host.Received(2, proto::PlayerLevel{.level = 20}, kSecond);
