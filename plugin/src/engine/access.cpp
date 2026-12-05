@@ -12,6 +12,7 @@
 #include "hooks.hpp"
 #include "look.hpp"
 #include "mappins.hpp"
+#include "nodeprops.hpp"
 #include "physics.hpp"
 #include "poses.hpp"
 #include "posestream.hpp"
@@ -242,6 +243,7 @@ void CheckAccess() {
   CheckDisposeGate();
   CheckBodySlots();
   CheckCrowdSpawners();
+  CheckNodeProps();
   CheckRagdoll();
   CheckActivityMarks();
   CheckPoseData();

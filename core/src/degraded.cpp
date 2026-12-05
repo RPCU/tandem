@@ -43,6 +43,9 @@ constexpr Info kCatalogue[] = {
     {"crowd agents", Degraded, State,
      "where another game runs the street, our own crowd's cars and passers-by already there "
      "stay: removed behind the crowd's back, the game crashes"},
+    {"node props", Degraded, State,
+     "props that are world nodes (most of a street's clutter) are not shared: each game moves "
+     "its own"},
     {"ragdoll state", Degraded, State,
      "bodies are neither read nor laid as their owner's lie: each copy lies as its own fall left "
      "it"},

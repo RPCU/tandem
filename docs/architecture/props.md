@@ -5,7 +5,8 @@ before this, each game's physics pushed its own copy, and the bin knocked
 over on one screen stood on the other (`parity.md` row 4). **Built and
 tested without the game** (core, loopback tests, the mock player, script
 compile checks); nothing here has run in Cyberpunk yet. Engine facts:
-[`../research/engine/devices.md`](../research/engine/devices.md) §13.169.
+[`../research/engine/devices.md`](../research/engine/devices.md) §13.169,
+§13.212 (world nodes).
 
 ## Which ones (decided 2026-11-28)
 
@@ -13,8 +14,9 @@ compile checks); nothing here has run in Cyberpunk yet. Engine facts:
 
 - **Placed props only**, named by their entity's static id (sector data:
   the same in every game) and `part`, the index of the moved body among the
-  entity's physical meshes. Every game already has its own instance, so
-  sharing one spawns nothing and deletes nothing.
+  entity's physical meshes; a world node's body by its node's name and its
+  instance (below). Every game already has its own instance, so sharing
+  one spawns nothing and deletes nothing.
 - **Only moved ones.** A prop at rest stands where its sector puts it, the
   same in every game: only a moved one differs. Sharing every prop would
   cost a message per bin on every street for nothing, and its state would
@@ -22,7 +24,7 @@ compile checks); nothing here has run in Cyberpunk yet. Engine facts:
 - **Whatever moved it counts**: a V on foot, a car, a shot, a blast, an
   NPC. The first touch makes it differ, so the first touch starts the
   share (a touch the engine tells: `PhysicalCollisionEvent`, an impulse of
-  1 or more).
+  1 or more; a world node's body: its game finds it moving).
 - **Near a V**: within 100 m of the V of the game that runs it
   (`regions::kShare`, as NPCs).
 - **Debris that has no name in every game is not shared**: a wrecked car's
@@ -33,22 +35,15 @@ compile checks); nothing here has run in Cyberpunk yet. Engine facts:
   destruction, a dismemberment, a break: `traffic.md`, `combat.md`,
   `devices.md`), so it falls at the same moment, in each game's own way.
   By design, not a degradation.
-- **Props that are world nodes are not shared (known limit, decided
-  2026-11-28).** About 9 in 10 of the bodies a V or a car knocks over in
-  a street are no entity: instanced destructible meshes
-  (`worldInstancedDestructibleMeshNode`, 1,238 movable bodies around V
-  in Kabuki against about 150 entity bodies; `worldDynamicMeshNode`
-  is rare), measured live, §13.171. They have no script surface and no
-  RTTI function; their bodies are reached only through raw layouts not
-  yet measured, so sharing them would cost raw-layout work against little
-  that shows: each game moves its own copies from causes that are shared
-  already (a car copy pushes them as it drives, `vehicles.md`; shots and
-  blasts are shared), so they scatter on both screens and differ only in
-  where each comes to rest (which meshes they are was not read: their
-  paths are hashes). Whether a
-  V's puppet on foot kicks them in the other game is not known
-  (`players.md`, the collision capsule). The entity props above are
-  shared.
+- **World nodes are shared too (decided 2026-12-05, for 0.2.0; a known
+  limit from 2026-11-28 until then).** About 9 in 10 of the bodies a V or
+  a car knocks over in a street are no entity: instanced destructible
+  meshes (`worldInstancedDestructibleMeshNode`, 1,238 movable bodies
+  around V in Kabuki against about 150 entity bodies, §13.171; 391 within
+  25 m of the test field: bins' lids, bags, boxes, cans, newspapers). They
+  follow the same rule, through the same messages ("World nodes", below).
+  `worldPhysicalDestructionNode` and `worldDynamicMeshNode` (no live
+  instance counted) are not reached (Open).
 
 ## The rule
 
@@ -56,13 +51,15 @@ compile checks); nothing here has run in Cyberpunk yet. Engine facts:
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | a moving placed prop                       | the game that runs the area round it (`AreaOwner`); while one game speaks for it, no other (first word first, until 2 s after its last) | their own instance held to its word: kinematic, put where its states say, drawn 200 ms in the past          |
 | where a moved prop came to rest            | the session's record (the host's), from its owner                                                                                       | their own instance put there, given back to its physics; one far from our V is put there when it streams in |
-| a touch of a V on a prop another game runs | that V's game asks (`PropPush`)                                                                                                         | the owner gives its real prop the same speed, unless it moves already (its puppet of that V pushed it)      |
+| a touch on a prop another game runs        | the touched game asks (`PropPush`)                                                                                                      | the owner gives its real prop the same speed, unless it moves already (its puppet of that V pushed it)      |
 
 A game that does not run its area never simulates a competing copy: a
-touch on its own instance by its own V (or its car) moves it at once, for
-feel, and is a push to the owner, whose word then holds it; any touch the
-owner does not answer within 2 s is put back where it stood (fallback
-`prop put back`). Two linked games that both run their areas (neither V
+touch on its own instance (by its own V, its car, or anything else on its
+screen) moves it at once, for feel, and is a push to the owner, whose word
+then holds it (the owner's game may not have seen the cause: soak-guest,
+2026-12-05, put back a prop touched in a fight and told no one); any
+touch the owner does not answer within 2 s is put back where it stood
+(fallback `prop put back`). Two linked games that both run their areas (neither V
 deep in the other's region) may both move one prop between them: the
 first word wins at the host, the second game hears it and holds its
 instance to it from then.
@@ -74,6 +71,41 @@ after the break, once each, as a touched prop. A touch waiting for an
 owner's word is dropped once the prop is ours to follow (the area came to
 us since). Both seen in pair-police-area, 2026-12-01: the pole put back
 where it stood on the partner.
+
+## World nodes
+
+A world node's bodies are a physics proxy's actors, as an entity's are
+(§13.212): the node instance holds the proxy, its body `i` is actor `i`,
+and a script's `PhysicalBodyInterface` made on that proxy and actor
+(`TandemObjects.NodeBody`) is that body's for every native the props sync
+already uses (place, pose, speed, kinematic, velocity). So the sync above
+runs unchanged on them; only the name, the instances and the touch differ.
+
+- **Name**: these nodes have no global id (0: no node ref). A node's name
+  is the FNV-1a 64 of its setup's position and orientation as stored
+  (`props::NodeId`), which every game loads from the same sector and the
+  instance copies verbatim; a body is that name (`entity` in the messages)
+  and its instance's index (`part`, at most 256 a node). `task re:sectors
+  -- props` writes the same names offline (`ID/PART`). Two nodes posed
+  alike (a node in two sectors' levels at once) are one: the first
+  streamed in (counted, `posed alike`).
+- **Instances**: every node's attach and detach are hooked
+  (`engine/nodeprops.cpp`; RHT hooks the same, MIT), a pass-through but
+  for instanced destructible nodes, which are noted by name (a weak handle
+  each); the game thread holds one only while it reads it, attached and of
+  the class whose attach reads the proxy.
+- **Touch**: nobody tells a node's touch (no entity, no
+  `PhysicalCollisionEvent`). The game that runs the area reads the bodies
+  of the nodes within 110 m of its V, 32 nodes a tick (all of them within
+  a few tenths of a second; one read each, three for a body that moves): a
+  body physics moves at 0.5 m/s or more (`props::NodeTouched`, simulated,
+  not kinematic) is touched, and followed as any prop. Another game finds
+  its own instance moving the same way: a push to the owner.
+- **Broken**: a node instance that breaks (its fracture, `isDestructible`)
+  is hidden by its game and its pieces are effects, no body: not shared
+  (Open).
+- Off (`node props`, `engine-access.md`: code or layout not 2.50's): no
+  node body is found or held; each game moves its own.
 
 ## What travels
 
@@ -122,24 +154,31 @@ checked once a second (32 entries at most).
   prop), `Record` (the rests, its digest), `Track` (drawing in the past),
   `Budget`, packing; `NodeId` (a world node's name: its setup's pose
   hashed, research §13.212) and `NodeTouched` (a node body physics moves,
-  near our V), for the world node props to come.
+  near our V): "World nodes" above.
   `core/src/endpoint_props.cpp`: the session.
 - `plugin/src/objects_natives.cpp` (`TandemObjects.Prop*`): ours to the
   net thread by rounds, theirs into tracks and the record on the game
   thread, a body's velocity set by its RTTI setter
   (`SetBodyVelocity`; missing: state `prop velocity`, an impulse of a
   nominal 10 kg).
+- `plugin/src/engine/nodeprops.cpp`: world nodes (the hooks, the names,
+  `NodeBody`, `NodeTouches`); `TandemObjects.NodeBody`, `NodeTouches`,
+  `NodeBodies`.
 - `scripts/tandem/Props.reds` (`TandemPropSync`, ticked by
   `TandemObjectSync`): touches, ours followed until at rest (under 1 cm in
   0.5 s), theirs held and put at rest, pushes asked and given, the record
   checked; the hook `GameObject.OnPhysicalCollisionEvent` (added: the
-  game's scripts handle it only on `ActivatedDeviceTrap`).
+  game's scripts handle it only on `ActivatedDeviceTrap`); a body by its
+  name (`BodyIn`: an entity's part, else a node's instance).
 - Commands: `tools/game.sh cmd props` (counts), `props look [HEX]`,
   `props push [M/S] [HEX]` (the prop named, else the one V looks at, as
   our V's touch: ours, or a push to the owner), `props at HEX`,
   `props parts HEX` (each body of an entity, how it stands),
   `props find [M]` (the physics props round V); `test query prop HEX` (the body's place, how it
-  stands, the entity's place). A prop past part 0 is named `HEX/PART`.
+  stands, the entity's place). A prop past part 0 is named `HEX/PART`;
+  a world node's body too (`props look`, `push`, `at` take it; `props
+  nodes [M]`: the node bodies round V, how each stands; a node's push is
+  a touch's, followed once found moving).
 - Mock player: `--prop E:X,Y,Z[@S]` (its game moves the prop: 2 m east in
   1.5 s, then at rest; `E/P`: its part P), `--push-prop E:X,Y,Z[@S]`; a push it hears moves
   the prop along it, the same part, half a metre per m/s of the push (2 m
@@ -240,11 +279,13 @@ player's word.
 
 ## Open
 
-- World-node props (§13.171, a known limit above): what reaching them
-  would take is a name (the instance's global node id and the body's
-  index), the instances (a registry fed by the engine's node attach and
-  detach, as RHT's world inspector does, MIT) and the per-instance bodies
-  (the array at +0x150 of the node instance, its elements not yet known).
+- World nodes, not run yet: whether a node's body reads as the static
+  reading says (§13.212, `props nodes` tells), how fast the touch is found
+  in a busy street, whether a held body's game breaks it (a held body is
+  kinematic: its own physics gives it no damage). A node instance that
+  breaks on its owner stands whole on the others (its bitset at +0x1D8);
+  `worldPhysicalDestructionNode` (172 within 100 m of the test field) and
+  `worldDynamicMeshNode` (5) are not reached.
 - Whether `PhysicalCollisionEvent` reaches every placed physics entity
   (§13.169, unverified): `props-host` tells (no touch: no share).
 - Rotation speed is not sent: a tumbling prop is drawn between poses.

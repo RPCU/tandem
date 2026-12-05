@@ -34,15 +34,17 @@ public native struct TandemObjectEvent {
 public native struct TandemPropEvent {
   // 1 another game's prop starts to move, 2 a prop came to rest (another
   // game's word, or the record round our V), 3 another V pushed a prop our
-  // game runs
+  // game runs, 4 a world node's body physics moves here (NodeTouches), 5 a
+  // world node's body (NodeBodies)
   native let kind: Int32;
   // 1, 2: whose game; 3: whose V
   native let player: Uint32;
+  // or a world node's name (props::NodeId)
   native let entity: EntityID;
-  // its body's index among the entity's physical components
+  // its body's index among the entity's physical components, or its instance's
   native let part: Int32;
-  // 2: where it rests; 3: where the pusher's instance stood (plain floats:
-  // the script VM aligns struct locals to 8)
+  // 2: where it rests; 3: where the pusher's instance stood; 4, 5: where it
+  // is (plain floats: the script VM aligns struct locals to 8)
   native let x: Float;
   native let y: Float;
   native let z: Float;
@@ -51,7 +53,7 @@ public native struct TandemPropEvent {
   native let qj: Float;
   native let qk: Float;
   native let qr: Float;
-  // 3: the velocity the push gave it
+  // 3: the velocity the push gave it; 4: vx its speed
   native let vx: Float;
   native let vy: Float;
   native let vz: Float;
@@ -118,6 +120,16 @@ public native class TandemObjects extends IScriptable {
   public static native func PropsAround(position: Vector4, radius: Float) -> array<TandemPropEvent>
   // The body's own velocity, by its RTTI setter. False: not there.
   public static native func SetBodyVelocity(body: ref<IScriptable>, velocity: Vector4) -> Bool
+  // ---- world node props (Props.reds) ----
+  // The body of instance `part` of the world node named `node` here (null:
+  // not streamed in, or `node props` off).
+  public static native func NodeBody(node: EntityID, part: Int32) -> ref<IScriptable>
+  // The node bodies physics moves within `radius` of `position` (a share of
+  // the streamed nodes each call).
+  public static native func NodeTouches(position: Vector4, radius: Float) -> array<TandemPropEvent>
+  // (test) the node bodies within `radius` of `position`, the nearest 16.
+  public static native func NodeBodies(position: Vector4, radius: Float) -> array<TandemPropEvent>
+  public static native func NodePropsReport() -> String
   // A placed entity's id from its hex (EntityHex's): the tests' commands.
   public static native func EntityFromHex(text: String) -> EntityID
   public static native func PropsReport() -> String
