@@ -170,6 +170,26 @@ bool RestoreTime(bool valid, float remaining);
 // Hostile to that player (bit player - 1 of the mask).
 bool HostileTo(std::int32_t mask, std::uint32_t player);
 
+// ---- Attitudes (npcs.md, "Attitudes") ----
+// Our NPC's attitude to each V (index i: player i + 1, eight at most;
+// EAIAttitude: 0 friendly, 1 neutral, 2 hostile; anything else: no such V
+// here) as its owner's word: two bits per player, 3 unknown
+// (proto::NpcAttitude::towards).
+std::int32_t AttitudeMask(const std::vector<std::int32_t> &attitudes);
+// The attitude to that player a word gives (-1: unknown, no player, no word).
+std::int32_t AttitudeOf(std::int32_t mask, std::uint32_t player);
+// A proxy: the attitude to give it towards that player's V (ours, or a
+// puppet) from its owner's word `said`, when that word changed since the
+// one last applied (`applied`, -1: none yet) and the proxy is not there
+// already (`current`); -1: leave it (what our game changed since the
+// owner's last word stays, a shot at us before its word).
+std::int32_t MirrorAttitude(std::int32_t said, std::int32_t applied, std::uint32_t player,
+                            std::int32_t current);
+// The word applied after a round: the owner's for the players whose V was
+// there (`present`, bit player - 1), the one applied before for the others
+// (a puppet that comes later still gets its owner's word).
+std::int32_t MirrorApplied(std::int32_t said, std::int32_t applied, std::int32_t present);
+
 // A status effect another player's hit put on our NPC: dropped when its
 // body is dead (but for the Relic's marks), it is a guest's own XP marker,
 // or our game lacks it. One waiting for its player's puppet waits this long.

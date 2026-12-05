@@ -1823,6 +1823,24 @@ TEST_CASE("listening in: a scene, a line with its subtitle and a body, appended 
   CHECK_FALSE(Decode(Encode(bad)).has_value());
 }
 
+TEST_CASE("an NPC's attitudes are its owner's reliable word, appended, two bits per V") {
+  // Player 1 neutral, 2 and 3 hostile, the rest unknown.
+  const NpcAttitude attitude{.npc = 0x01000007, .towards = 0xFFE9};
+  RoundTrips(attitude);
+  CHECK(ChannelOf(attitude) == Channel::Event);
+  CHECK(IsReliable(attitude));
+  CHECK(IsCombat(attitude));
+  CHECK_FALSE(IsStory(attitude));
+  CHECK_FALSE(tandem::consistency::IsOneShot(attitude));
+  CHECK(std::string_view(NameOf(attitude)) == "NpcAttitude");
+  CHECK(Message(attitude).index() == Message(ListenTracks{}).index() + 1); // appended
+  CHECK(kProtocolVersion >= 37);
+  CHECK(NpcAttitude{}.towards == kAttitudesUnknown);
+  CHECK(Encode(attitude).size() < 16);
+  // No NPC: refused.
+  CHECK_FALSE(Decode(Encode(NpcAttitude{.towards = 0})).has_value());
+}
+
 TEST_CASE("an NPC's voice line is a small reliable one-shot with a known context") {
   const NpcVoice line{
       .npc = 12, .context = 0x1234'5678'9abc'def0ULL, .delayMs = 500, .flags = kVoiceInVehicle};

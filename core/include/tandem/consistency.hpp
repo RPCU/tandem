@@ -47,7 +47,8 @@ std::uint32_t WorldDigest(const std::optional<proto::World> &world,
 // players each NPC is scaled for (NpcScale: the armour a proxy computes a
 // hit against); one never said counts as alone. `bosses`: each boss's
 // scripted state (BossState: its effects and weak spots; its health is
-// NpcHealth's to say).
+// NpcHealth's to say). `attitudes`: each NPC's attitude to each V
+// (NpcAttitude), as its owner said it.
 using NpcFilter = std::function<bool(proto::NpcId, proto::PlayerId)>;
 std::uint32_t NpcDigest(const std::map<proto::NpcId, proto::NpcSpawn> &npcs,
                         const std::map<proto::NpcId, proto::NpcHealth> &health,
@@ -55,7 +56,8 @@ std::uint32_t NpcDigest(const std::map<proto::NpcId, proto::NpcSpawn> &npcs,
                         const std::map<proto::NpcId, proto::PlayerId> &owners = {},
                         const NpcFilter &only = {}, std::uint16_t *count = nullptr,
                         const std::map<proto::NpcId, proto::NpcScale> *scales = nullptr,
-                        const std::map<proto::NpcId, proto::BossState> *bosses = nullptr);
+                        const std::map<proto::NpcId, proto::BossState> *bosses = nullptr,
+                        const std::map<proto::NpcId, proto::NpcAttitude> *attitudes = nullptr);
 // The shared world vehicles and how each stands (part of the NPC domain: a
 // difference is resynced with it).
 // `owners` and `only` as for NpcDigest (the owner of a vehicle with none
