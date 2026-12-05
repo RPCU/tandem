@@ -83,6 +83,9 @@ pmark
 cmd npc threats spawn puppets side Character.rcr_sixthstreet_hooligan_melee1_knife_wa
 expect "npc hostile: combat target player [0-9]+'s puppet" 20
 pgame pilot run tools/pilot/routines/block-tap.pilot >"$out/pilot-partner-tap.log" 2>&1 || true
+# What the guest's defence read of each blow (its proxy's facing against our
+# V's, block and parry states; research §13.219): said before the verdict.
+note "knife blows on the partner: $(psince | grep -cE "melee hit lands on our V") landed; the first: $(psince | grep -m2 -oE "blocking [^,]*, parrying [^,]*, facing [0-9.]+ degrees.*m off" | tr '\n' ';')"
 expect "outcomes: player [0-9]+ (blocked|parried) [0-9]+'s attack: it gets the recoil" 10
 note "knife: $(since | grep -cE 'outcomes: player [0-9]+ parried') parried, $(since | grep -cE 'outcomes: player [0-9]+ blocked') blocked"
 cmd npc hostile clear
