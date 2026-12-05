@@ -44,11 +44,20 @@ constexpr float kTurretReach = 1.2f; // and takes a turret this close
 std::vector<FieldObject> FieldProps(const p::Vec3 &start) {
   // Bins and crates of the field: their placed entities' static ids.
   constexpr std::uint64_t kBase = 0x0A11'0000'0000'0000ull;
+  // A pile of trash, a world node of three bodies (no entity: named by its
+  // setup's pose, as every game names it), and a lone bag.
+  const auto pile = start + p::Vec3{-7.f, 3.f, 0.f}, bag = start + p::Vec3{4.f, -9.f, 0.f};
+  const auto pileId = props::NodeId(pile, {0.f, 0.f, 0.f, 1.f});
+  const auto bagId = props::NodeId(bag, {0.f, 0.f, 0.38268343f, 0.9238795f});
   return {{kBase + 1, start + p::Vec3{6.f, 4.f, 0.f}},
           {kBase + 2, start + p::Vec3{-5.f, 9.f, 0.f}},
           {kBase + 3, start + p::Vec3{10.f, -6.f, 0.f}},
           {kBase + 4, start + p::Vec3{-8.f, -7.f, 0.f}},
-          {kBase + 5, start + p::Vec3{2.f, 14.f, 0.f}}};
+          {kBase + 5, start + p::Vec3{2.f, 14.f, 0.f}},
+          {pileId, pile, 0},
+          {pileId, pile + p::Vec3{0.4f, 0.1f, 0.f}, 1},
+          {pileId, pile + p::Vec3{-0.3f, 0.3f, 0.f}, 2},
+          {bagId, bag, 0}};
 }
 
 std::vector<p::Vec3> FieldTurrets(const p::Vec3 &start) {
@@ -65,7 +74,7 @@ SimV::SimV(const Persona &persona, Config config, Random random, Coverage *cover
   m_self.heard = true;
   m_self.position = m_body.position;
   for (const auto &prop : FieldProps(m_config.start))
-    m_props[prop.entity] = {.position = prop.position};
+    m_props[{prop.entity, prop.part}] = {.position = prop.position};
   if (m_coverage) {
     for (std::size_t goal = 0; goal < static_cast<std::size_t>(Goal::Count); ++goal)
       if (m_persona.weights[goal] > 0.f)
@@ -186,7 +195,7 @@ void SimV::Rejoined(std::uint64_t nowUs) {
   m_traces.clear();
   m_turret = 0;
   m_turretRefused = false;
-  for (auto &[entity, prop] : m_props)
+  for (auto &[key, prop] : m_props)
     prop.speaker = 0; // nobody else's word holds it in a new session
   m_crouch = m_paused = false;
   m_reviving.reset();
@@ -300,14 +309,14 @@ void SimV::GetIn(Outbox &out) {
         {p::VehicleRadio{.on = true, .station = static_cast<std::int8_t>(m_random.Index(14))}});
 }
 
-std::optional<std::uint64_t> SimV::NearProp() const {
-  std::optional<std::uint64_t> best;
+std::optional<props::Key> SimV::NearProp() const {
+  std::optional<props::Key> best;
   float bestDistance = 40.f;
-  for (const auto &[entity, prop] : m_props) {
+  for (const auto &[key, prop] : m_props) {
     const float distance = Distance(prop.position, m_body.position);
     if (distance < bestDistance) {
       bestDistance = distance;
-      best = entity;
+      best = key;
     }
   }
   return best;
@@ -676,10 +685,13 @@ void SimV::Begin(Goal goal, std::uint64_t nowUs, const Scene &scene, Outbox &out
     m_gait = Gait::Run;
     break;
   }
-  case Goal::PushProp:
+  case Goal::PushProp: {
     lasts(6.f, 10.f);
-    m_task.entity = NearProp().value_or(0);
+    const auto prop = NearProp().value_or(props::Key{});
+    m_task.entity = prop.first;
+    m_task.part = prop.second;
     break;
+  }
   case Goal::RemoteView: {
     // A hacked camera's view: our body stands where it is.
     lasts(5.f, 9.f);
@@ -1124,7 +1136,7 @@ void SimV::Work(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
     Hands(nowUs, scene, out);
     break;
   case Goal::PushProp: {
-    const auto it = m_props.find(task.entity);
+    const auto it = m_props.find({task.entity, task.part});
     if (it == m_props.end() || task.step > 0) {
       if (task.step == 0)
         end();
@@ -1135,7 +1147,7 @@ void SimV::Work(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
     if (Distance(it->second.position, m_body.position) > kPropReach)
       return;
     task.step = 1;
-    Push(task.entity, scene, out);
+    Push({task.entity, task.part}, scene, out);
     task.untilUs = std::min(task.untilUs, nowUs + Seconds(1.f, 2.f));
     break;
   }
@@ -1294,8 +1306,8 @@ void SimV::Hands(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
   out.push_back({p::TurretHands{.entity = m_turret, .at = at, .flags = flags}});
 }
 
-void SimV::Push(std::uint64_t entity, const Scene &scene, Outbox &out) {
-  auto &prop = m_props[entity];
+void SimV::Push(const props::Key &key, const Scene &scene, Outbox &out) {
+  auto &prop = m_props[key];
   const auto velocity =
       Forward(YawTo(m_body.position, prop.position)) * m_random.Between(2.5f, 4.5f);
   // Our game runs the area and nobody else speaks for it: ours to simulate.
@@ -1308,14 +1320,15 @@ void SimV::Push(std::uint64_t entity, const Scene &scene, Outbox &out) {
     Hit("v.prop-simulated");
     return;
   }
-  out.push_back({p::PropPush{.entity = entity, .position = prop.position, .velocity = velocity}});
+  out.push_back({p::PropPush{
+      .entity = key.first, .part = key.second, .position = prop.position, .velocity = velocity}});
   prop.velocity = velocity;
   Hit("v.prop-pushed-to-owner");
 }
 
 void SimV::Props(std::uint64_t nowUs, float dt, Outbox &out) {
   p::PropStates states;
-  for (auto &[entity, prop] : m_props) {
+  for (auto &[key, prop] : m_props) {
     // Another game's word stopped: ours to run again (props::kHoldUs).
     if (prop.speaker != 0 && nowUs - prop.speakerUs > props::kHoldUs)
       prop.speaker = 0;
@@ -1335,13 +1348,16 @@ void SimV::Props(std::uint64_t nowUs, float dt, Outbox &out) {
     } else if (nowUs - prop.stillSinceUs >= props::kRestUs) {
       // At rest: where it lies is the session's record.
       prop.ours = false;
-      out.push_back({p::PropRest{
-          .entity = entity, .position = prop.position, .orientation = QuatOfYaw(prop.yaw)}});
+      out.push_back({p::PropRest{.entity = key.first,
+                                 .part = key.second,
+                                 .position = prop.position,
+                                 .orientation = QuatOfYaw(prop.yaw)}});
       Hit("v.prop-rest");
       continue;
     }
     if (states.props.size() < p::kMaxPropsPerState)
-      states.props.push_back(props::Pack({.entity = entity,
+      states.props.push_back(props::Pack({.entity = key.first,
+                                          .part = key.second,
                                           .position = prop.position,
                                           .orientation = QuatOfYaw(prop.yaw),
                                           .velocity = prop.velocity}));
@@ -1769,7 +1785,7 @@ void SimV::On(const SessionEvent &event, std::uint64_t nowUs, const Scene &scene
         } else if constexpr (std::is_same_v<E, events::PropsMoved>) {
           // Another game's moving props: our instances held to its word.
           for (const auto &entry : e.states.props) {
-            const auto it = m_props.find(entry.entity);
+            const auto it = m_props.find({entry.entity, entry.part});
             if (it == m_props.end())
               continue;
             const auto moved = props::Unpack(entry);
@@ -1783,7 +1799,7 @@ void SimV::On(const SessionEvent &event, std::uint64_t nowUs, const Scene &scene
             Hit("v.prop-held");
           }
         } else if constexpr (std::is_same_v<E, events::PropRested>) {
-          if (const auto it = m_props.find(e.rest.entity); it != m_props.end()) {
+          if (const auto it = m_props.find({e.rest.entity, e.rest.part}); it != m_props.end()) {
             it->second.position = e.rest.position;
             it->second.velocity = {};
             it->second.yaw = YawOf(e.rest.orientation);
@@ -1793,7 +1809,7 @@ void SimV::On(const SessionEvent &event, std::uint64_t nowUs, const Scene &scene
         } else if constexpr (std::is_same_v<E, events::PropPushed>) {
           // Another V pushed a prop our game runs: ours gets the same push,
           // unless it moves already (that V's puppet pushed it here).
-          if (const auto it = m_props.find(e.push.entity); it != m_props.end()) {
+          if (const auto it = m_props.find({e.push.entity, e.push.part}); it != m_props.end()) {
             auto &prop = it->second;
             if (!(prop.ours && Length(prop.velocity) > 0.f)) {
               prop.velocity = e.push.velocity;

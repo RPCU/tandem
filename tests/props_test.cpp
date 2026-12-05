@@ -13,8 +13,10 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <functional>
+#include <limits>
 
 using namespace std::chrono_literals;
 using namespace tandem;
@@ -118,6 +120,34 @@ TEST_CASE("a moving prop packs into 33 bytes, its pose within a hundredth of a d
   CHECK(back.velocity.x == doctest::Approx(3.25f).epsilon(1e-3));
   const auto bytes = proto::Encode(proto::PropStates{.owner = 1, .props = {entry}});
   CHECK(bytes.size() < 64);
+}
+
+TEST_CASE("a world node's name is its setup's pose hashed, as the sectors tool writes it") {
+  // The rolled camping bag by the test field (exterior_-15_29_0_0, 2.50):
+  // its setup's floats as stored, and the name `task re:sectors -- props`
+  // gives it (research devices.md §13.212).
+  const auto f = [](std::uint32_t bits) { return std::bit_cast<float>(bits); };
+  const proto::Vec3 at{f(0xc467eece), f(0x44ea4426), f(0x4211df3e)};
+  const proto::Quat pose{f(0xbd8f429b), f(0xbc99f244), f(0x3e847d28), f(0x3f769599)};
+  CHECK(props::NodeId(at, pose) == 0x42f1bed22723ba1cULL);
+  // Any bit of the pose is another node.
+  CHECK(props::NodeId({at.x, at.y, std::nextafter(at.z, 100.f)}, pose) != 0x42f1bed22723ba1cULL);
+  CHECK(props::NodeId(at, {pose.i, pose.j, pose.k, -pose.r}) != 0x42f1bed22723ba1cULL);
+  // A key holds every body of a node.
+  CHECK(props::kMaxNodeBodies - 1 == std::numeric_limits<std::uint8_t>::max());
+}
+
+TEST_CASE("a node body is a new touch when physics moves it fast enough near our V") {
+  CHECK(props::NodeTouched(true, false, 1.f, 10.f));
+  CHECK(props::NodeTouched(true, false, props::kNodeTouchSpeed, props::kShareRange));
+  // Settling, or at rest.
+  CHECK_FALSE(props::NodeTouched(true, false, 0.2f, 10.f));
+  // Static, or held kinematic (to another game's word, or by design).
+  CHECK_FALSE(props::NodeTouched(false, false, 3.f, 10.f));
+  CHECK_FALSE(props::NodeTouched(true, true, 3.f, 10.f));
+  // Too far from our V to share.
+  CHECK_FALSE(props::NodeTouched(true, false, 3.f, props::kShareRange + 1.f));
+  CHECK_FALSE(props::NodeTouched(true, false, std::nanf(""), 10.f));
 }
 
 TEST_CASE("one game speaks for a moving prop: the first word, until 2 s after its last") {

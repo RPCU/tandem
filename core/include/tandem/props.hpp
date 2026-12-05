@@ -39,8 +39,28 @@ inline constexpr std::uint64_t kExtrapolateUs = 250'000;
 // Its owner's states: ten a second while any moves.
 inline constexpr std::uint64_t kStatesEveryUs = 100'000;
 
-// A prop's name in every game: its placed entity and its body's index.
+// A prop's name in every game: its placed entity and its body's index, or a
+// world node's name (NodeId) and the body's instance index.
 using Key = std::pair<std::uint64_t, std::uint8_t>;
+
+// World node props (props.md, "World nodes"; research devices.md §13.212):
+// the street's clutter is mostly bodies of instanced destructible mesh
+// nodes, which have no entity and no global id. A node's name in every game
+// is the FNV-1a 64 of its setup's position (x y z) and orientation (i j k
+// r), the 28 bytes as stored (little-endian floats), which every game loads
+// from the same sector and copies verbatim (tools/archive/sectors.py
+// prop_id writes the same). A body is that name and its instance's index.
+std::uint64_t NodeId(const proto::Vec3 &position, const proto::Quat &orientation);
+// A node holds at most this many bodies (its broken-instance bitset).
+inline constexpr std::size_t kMaxNodeBodies = 256;
+// A node body physics moves this fast (m/s) has been touched: nobody tells
+// a node's touch (no entity, no PhysicalCollisionEvent), so its game finds
+// it moving. Slower is a body settling, or at rest.
+inline constexpr float kNodeTouchSpeed = 0.5f;
+// Whether a node body as its game reads it is a new touch to follow: physics
+// moves it (simulated, not kinematic: one held to another game's word is
+// kinematic), fast enough, within kShareRange of our V.
+bool NodeTouched(bool simulated, bool kinematic, float speed, float fromV);
 
 // A prop as its owner's game has it now.
 struct Prop {

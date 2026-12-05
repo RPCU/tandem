@@ -4,7 +4,9 @@
 #include "tandem/traffic.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
+#include <cstdint>
 #include <limits>
 
 namespace tandem::props {
@@ -36,9 +38,28 @@ proto::Quat Nlerp(const proto::Quat &a, proto::Quat b, float t) {
   return {q.i / length, q.j / length, q.k / length, q.r / length};
 }
 
+void Fnv(std::uint64_t &hash, float value) {
+  const auto bits = std::bit_cast<std::uint32_t>(value);
+  for (int shift = 0; shift < 32; shift += 8)
+    hash = (hash ^ ((bits >> shift) & 0xFFu)) * 0x100000001B3ull;
+}
+
 std::int64_t Centi(float value) { return std::llround(static_cast<double>(value) * 100.0); }
 std::int64_t Milli(float value) { return std::llround(static_cast<double>(value) * 1000.0); }
 } // namespace
+
+std::uint64_t NodeId(const proto::Vec3 &position, const proto::Quat &orientation) {
+  std::uint64_t hash = 0xCBF29CE484222325ull;
+  for (const float value : {position.x, position.y, position.z, orientation.i, orientation.j,
+                            orientation.k, orientation.r})
+    Fnv(hash, value);
+  return hash;
+}
+
+bool NodeTouched(bool simulated, bool kinematic, float speed, float fromV) {
+  return simulated && !kinematic && std::isfinite(speed) && speed >= kNodeTouchSpeed &&
+         fromV <= kShareRange;
+}
 
 proto::PropEntry Pack(const Prop &prop) {
   return {.entity = prop.entity,

@@ -233,8 +233,9 @@ every 8 m), the car's stream while our body stands. A camera's view is an
 are spawned: `devices::PlaceKey`), our view its own (sort Turret), our
 hands on it five times a second (`TurretHands` `kHandsByPlace`, firing at
 the NPC we fight), let go at the end; refused (`TurretBusy`), we let go
-at once (chaos claims one another holds). The field's five props are its
-placed entities (`FieldProps`): a kick moves ours when our game runs the
+at once (chaos claims one another holds). The field's props are five
+placed entities and four bodies of two world nodes (`FieldProps`: a node
+named by `props::NodeId`, a body by its instance): a kick moves ours when our game runs the
 area and nobody else speaks for it (`PropStates` ten times a second,
 `PropRest` once still for 0.5 s), else it goes to the prop's speaker or
 the area's owner (`PropPush`), whose game moves its own and says it;

@@ -1025,11 +1025,13 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     placed entity its id in hex and its destruction component's\n"
          "                     name; SECONDS into the session (5). The breaks it hears are\n"
          "                     logged\n"
-         "  --prop E:X,Y,Z[@S] our game moves the prop E (a placed entity's id in hex) S seconds\n"
-         "                     into the session (5): it rolls 2 m east from X,Y,Z in 1.5 s and\n"
-         "                     comes to rest, said as its area's owner (props.md). A push on a\n"
-         "                     prop our game runs moves it the same way, along the push.\n"
-         "                     E/P: its body P (a part a break freed; 0 by default)\n"
+         "  --prop E:X,Y,Z[@S] our game moves the prop E (a placed entity's id in hex, or a\n"
+         "                     world node's: task re:sectors -- props) S seconds into the\n"
+         "                     session (5): it rolls 2 m east from X,Y,Z in 1.5 s and comes to\n"
+         "                     rest, said as its area's owner (props.md). A push on a prop our\n"
+         "                     game runs moves it along the push, half a metre per m/s (2 m at\n"
+         "                     most). E/P: its body P (a part a break freed, a node's instance;\n"
+         "                     0 by default)\n"
          "  --push-prop E:X,Y,Z[@S] our V kicks the prop E at X,Y,Z S seconds into the session\n"
          "                     (5): a push to the game that runs our area. The props it\n"
          "                     hears move, rest and are pushed are logged\n"
@@ -5541,6 +5543,7 @@ int main(int argc, char **argv) {
     std::uint64_t entity{};
     std::uint8_t part{};
     tandem::proto::Vec3 from, way;
+    float length{2.f}; // how far it rolls (m)
     std::chrono::steady_clock::time_point start;
     std::chrono::steady_clock::time_point said{};
   };
@@ -6707,10 +6710,15 @@ int main(int argc, char **argv) {
                   length > 0.01f
                       ? tandem::proto::Vec3{push.velocity.x / length, push.velocity.y / length, 0.f}
                       : tandem::proto::Vec3{1.f, 0.f, 0.f};
+              // As far as the push carries it: a touch a game told that
+              // barely moved its own instance (soak-guest, 2026-12-05) moves
+              // ours a little, not 2 m.
+              const float speed = std::hypot(push.velocity.x, push.velocity.y, push.velocity.z);
               propMotions.push_back({.entity = push.entity,
                                      .part = push.part,
                                      .from = push.position,
                                      .way = way,
+                                     .length = std::clamp(0.5f * speed, 0.1f, 2.f),
                                      .start = std::chrono::steady_clock::now()});
             } else if constexpr (std::is_same_v<E, tandem::events::Fractured>) {
               const auto &f = e.fracture;
@@ -7999,8 +8007,8 @@ int main(int argc, char **argv) {
       std::erase_if(propMotions, [&](PropMotion &motion) {
         const float t =
             std::min(1.f, std::chrono::duration<float>(now - motion.start).count() / 1.5f);
-        const tandem::proto::Vec3 at{motion.from.x + 2.f * t * motion.way.x,
-                                     motion.from.y + 2.f * t * motion.way.y,
+        const tandem::proto::Vec3 at{motion.from.x + motion.length * t * motion.way.x,
+                                     motion.from.y + motion.length * t * motion.way.y,
                                      motion.from.z + 0.5f * std::sin(3.14159f * t)};
         const float yaw = 0.5f * 3.14159f * t;
         const tandem::proto::Quat pose{0.f, 0.f, std::sin(yaw / 2.f), std::cos(yaw / 2.f)};
@@ -8018,12 +8026,13 @@ int main(int argc, char **argv) {
         }
         if (now - motion.said >= 100ms) {
           motion.said = now;
-          states.props.push_back(tandem::props::Pack(
-              {.entity = motion.entity,
-               .part = motion.part,
-               .position = at,
-               .orientation = pose,
-               .velocity = {2.f / 1.5f * motion.way.x, 2.f / 1.5f * motion.way.y, 0.f}}));
+          states.props.push_back(
+              tandem::props::Pack({.entity = motion.entity,
+                                   .part = motion.part,
+                                   .position = at,
+                                   .orientation = pose,
+                                   .velocity = {motion.length / 1.5f * motion.way.x,
+                                                motion.length / 1.5f * motion.way.y, 0.f}}));
         }
         return false;
       });
