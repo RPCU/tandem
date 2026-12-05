@@ -327,7 +327,7 @@ public class TandemShots {
     while c < count {
       let condition = record.GetPauseConditionItem(c);
       if IsDefined(condition) && AICondition.CheckActionCondition(context, condition) {
-        return s"its pause condition \(TandemNames.Of(condition.GetID())) (\(c + 1) of \(count)) holds";
+        return s"its pause condition \(TandemNames.Of(condition.GetID())) (\(c + 1) of \(count)) holds; of vanilla's shooting pause, \(this.PauseParts(context))";
       }
       c += 1;
     }
@@ -351,6 +351,49 @@ public class TandemShots {
     AIActionTarget.Get(context, record.Target(), false, target, at);
     let whom = !IsDefined(target) ? "nobody" : TandemThreats.IsPuppet(target) ? "a puppet" : target.IsPlayer() ? "our V" : NameToString(target.GetClassName());
     return s"none of its early returns (its \(held), its action's target \(whom), point \(Vector4.IsZero(at) ? "none" : s"\(Vector4.Distance(at, owner.GetWorldPosition())) m from it"))";
+  }
+
+  // (probe) The parts of vanilla's shooting pause that hold, each wrapped
+  // as an action condition (tweaks/tandem/shots.tweak): the droid's pause
+  // (ShootActions.SubActionShootWithWeaponFromHip_inline0) held at a puppet
+  // after #428 marked puppets as players (b34, §13.207).
+  private func PauseParts(context: ScriptExecutionContext) -> String {
+    let parts: array<TweakDBID>;
+    ArrayPush(parts, t"Tandem.ShootPause_OnScreenArmNotAimed");
+    ArrayPush(parts, t"Tandem.ShootPause_FriendlyFire");
+    ArrayPush(parts, t"Tandem.ShootPause_DontShootTarget");
+    ArrayPush(parts, t"Tandem.ShootPause_AimCommand");
+    ArrayPush(parts, t"Tandem.ShootPause_NoHipView");
+    ArrayPush(parts, t"Tandem.ShootPause_NoChestView");
+    ArrayPush(parts, t"Tandem.ShootPause_ChestViewWithin3m");
+    ArrayPush(parts, t"Tandem.ShootPause_HipViewWithin1dot5m");
+    ArrayPush(parts, t"Tandem.ShootPause_TargetPlayerOrPuppet");
+    ArrayPush(parts, t"Tandem.ShootPause_TargetMarkedPuppet");
+    let held = "";
+    let read = 0;
+    for id in parts {
+      let record = TweakDBInterface.GetAIActionConditionRecord(id);
+      if IsDefined(record) {
+        read += 1;
+        if AICondition.CheckActionCondition(context, record) {
+          held += s" \(TandemNames.Of(id))";
+        }
+      }
+    }
+    // What those parts read (AICondition.Check of AITargetCond_Record and
+    // AILookAtCond_Record, final.reds:114475, :113750): a humanoid's view
+    // from its chest and hip is to its senses' main tracked object, any
+    // other's to the target; the right arm's aim (2: on).
+    let npc = ScriptExecutionContext.GetOwner(context) as ScriptedPuppet;
+    let ai = IsDefined(npc) ? npc.GetAIControllerComponent() : null;
+    let combat = IsDefined(ai) ? FromVariant<wref<GameObject>>(ai.GetBehaviorArgument(n"CombatTarget")) : null;
+    let senses = IsDefined(npc) ? npc.GetSensesComponent() : null;
+    let board = IsDefined(ai) ? ai.GetShootingBlackboard() : null;
+    let readings = "";
+    if IsDefined(npc) && IsDefined(senses) && IsDefined(combat) {
+      readings = s"; humanoid \(npc.IsHumanoid()), view ends from the chest \(npc.GetDistToTraceEndFromPosToMainTrackedObject(AdditionalTraceType.Chest)) m, from the hip \(npc.GetDistToTraceEndFromPosToMainTrackedObject(AdditionalTraceType.Hip)) m, to the target \(senses.GetVisibilityTraceEndToAgentDist(combat)) m, right arm's aim \(IsDefined(board) ? board.GetInt(GetAllBlackboardDefs().AIShooting.rightArmLookAtLimitReached) : -1)";
+    }
+    return s"\(read) part(s) read, true:\(StrLen(held) > 0 ? held : " none")\(readings)";
   }
 
   // ---- (guest) a proxy's own brain ----

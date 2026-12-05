@@ -1,0 +1,48 @@
+// (probe) The parts of vanilla's shooting pause, each wrapped as an action
+// condition the owner's probe evaluates (TandemShots.PauseParts, research
+// §13.207): ShootActions.SubActionShootWithWeaponFromHip's pause (the
+// Defender droid's) held at a puppet. Vanilla's pause is
+// Condition.ShootingPauseCondition (on screen with the right arm's aim off,
+// friendly fire, a DontShootAtMe or NoCombat target, an aim command) or no
+// view of the target (from the chest within 3 m for a player or a target
+// in cover, from the hip within 1.5 m). Read only by the probe.
+
+Tandem.ShootPause_OnScreenArmNotAimed : ShootActions.SubActionShootWithWeaponFromHip_inline0 {
+  condition = "Condition.ShootingPauseCondition_inline0";
+}
+
+Tandem.ShootPause_FriendlyFire : ShootActions.SubActionShootWithWeaponFromHip_inline0 {
+  condition = "Condition.FriendlyFire";
+}
+
+Tandem.ShootPause_DontShootTarget : ShootActions.SubActionShootWithWeaponFromHip_inline0 {
+  condition = "Condition.DontShootCombatTarget";
+}
+
+Tandem.ShootPause_AimCommand : ShootActions.SubActionShootWithWeaponFromHip_inline0 {
+  condition = "Condition.AIAimAtTargetCommand";
+}
+
+Tandem.ShootPause_NoHipView : ShootActions.SubActionShootWithWeaponFromHip_inline0 {
+  condition = "Condition.NotValidVisibilityToTargetDistanceFromHip";
+}
+
+Tandem.ShootPause_NoChestView : ShootActions.SubActionShootWithWeaponFromHip_inline0 {
+  condition = "Condition.NotValidVisibilityToTargetDistanceFromChest";
+}
+
+Tandem.ShootPause_ChestViewWithin3m : ShootActions.SubActionShootWithWeaponFromHip_inline0 {
+  condition = "Condition.MaxVisibilityToTargetDistanceChest3m";
+}
+
+Tandem.ShootPause_HipViewWithin1dot5m : ShootActions.SubActionShootWithWeaponFromHip_inline0 {
+  condition = "Condition.MaxVisibilityToTargetDistanceChest1dot5m";
+}
+
+Tandem.ShootPause_TargetPlayerOrPuppet : ShootActions.SubActionShootWithWeaponFromHip_inline0 {
+  condition = "Condition.TandemTargetIsPlayer";
+}
+
+Tandem.ShootPause_TargetMarkedPuppet : ShootActions.SubActionShootWithWeaponFromHip_inline0 {
+  condition = "Condition.TandemTargetIsPlayersPuppet";
+}
