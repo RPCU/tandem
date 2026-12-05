@@ -13,21 +13,28 @@
 #include <RED4ext/Scripting/Natives/entIPlacedComponent.hpp>
 
 #include <atomic>
+#include <cstring>
 
 namespace tandem::plugin::engine {
 namespace {
 // IdleController::SetAnimation(controller, AnimationData&): called by the
 // engine for every NPC's idle movement controller, on the animation thread.
 constexpr std::uint32_t kIdleSetAnimation = 2268141838;
-// AttachController(move::Component*, controller*): pushes a controller onto a
-// move component's stack.
+// AttachController(move::Component*, controller*): stores a controller in the
+// move component's one slot (+0xA8), unless the current one's priority (its
+// dword at +0xC) holds (0x14022ED40, research §13.211).
 constexpr std::uint32_t kAttachController = 4018412273;
+constexpr std::size_t kMoveControllerSlot = 0xA8;
+constexpr std::size_t kControllerPriority = 0xC;
 
 using SetAnimation = void (*)(void *controller, AnimationData &data);
 SetAnimation g_originalSetAnimation = nullptr;
 void *g_setAnimationTarget = nullptr;
-using AttachFn = float (*)(RED4ext::move::Component *, PuppetController *);
+using AttachFn = void (*)(RED4ext::move::Component *, void *);
 AttachFn g_attach = nullptr;
+AttachFn g_originalAttach = nullptr;
+void *g_attachTarget = nullptr;
+std::atomic<std::uint32_t> g_refused{0};
 // Set by CheckMovement once the layouts below are the running game's: until
 // then, and for good on a mismatch, the detour reads nothing and only calls
 // the engine's function.
@@ -73,6 +80,44 @@ void DetourSetAnimation(void *controller, AnimationData &data) {
   }
   g_originalSetAnimation(controller, data);
 }
+
+// A controller of the game's for a body ours moves: refused, as the engine
+// refuses one of a lower priority (its caller keeps it), while our
+// controller keeps that NPC proxy (Runtime::RefusesController). Its own
+// behaviour tree runs with its brain off: a combat move took the slot and
+// walked the copy 6.5 to 7 m off its owner's NPC, which hit our V from there
+// (research §13.219). Only a controller of no priority (its dword at +0xC:
+// what ours, at 0, could never refuse by the engine's rule); one with a
+// priority (a synced animation's, a workspot's, if they carry one) still
+// takes the slot, said. Any thread: reads the slot, our controller and the
+// puppet slots, takes no lock across the engine's call, logs after.
+void DetourAttach(RED4ext::move::Component *move, void *incoming) {
+  if (g_movementOn.load(std::memory_order_relaxed) && move && incoming) {
+    const auto *current = *reinterpret_cast<ControllerHead *const *>(
+        reinterpret_cast<const std::uint8_t *>(move) + kMoveControllerSlot);
+    const auto *next = static_cast<const ControllerHead *>(incoming);
+    if (current && current->type == PuppetController::kType &&
+        next->type != PuppetController::kType) {
+      const auto *ours = reinterpret_cast<const PuppetController *>(current);
+      std::uint32_t priority = 0;
+      std::memcpy(&priority, static_cast<const std::uint8_t *>(incoming) + kControllerPriority,
+                  sizeof priority);
+      if (ours->canary == PuppetController::kCanary &&
+          Runtime::Get().RefusesController(ours->player)) {
+        const auto seen = g_refused.fetch_add(1, std::memory_order_relaxed) + 1;
+        if (seen <= 20 || seen % 500 == 0)
+          log::Debug("puppet {}: the game's controller (type {}, priority {}) {} ({} so far)",
+                     ours->player, next->type, priority,
+                     priority == 0 ? "refused: ours keeps the body"
+                                   : "takes the body by its priority",
+                     seen);
+        if (priority == 0)
+          return;
+      }
+    }
+  }
+  g_originalAttach(move, incoming);
+}
 } // namespace
 
 bool InstallHooks(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle) {
@@ -88,6 +133,16 @@ bool InstallHooks(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle)
     g_setAnimationTarget = nullptr;
     return false;
   }
+  g_attachTarget = Find<void *>(feature::kMovement, "AttachController", kAttachController);
+  if (!g_attachTarget)
+    return false;
+  if (!sdk->hooking->Attach(handle, g_attachTarget, reinterpret_cast<void *>(&DetourAttach),
+                            reinterpret_cast<void **>(&g_originalAttach))) {
+    FeatureOff(feature::kMovement,
+               "could not hook AttachController: NPC proxies' own behaviour would move them");
+    g_attachTarget = nullptr;
+    return false;
+  }
   return true;
 }
 
@@ -95,6 +150,8 @@ void RemoveHooks(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle) 
   g_movementOn = false;
   if (g_setAnimationTarget)
     sdk->hooking->Detach(handle, g_setAnimationTarget);
+  if (g_attachTarget)
+    sdk->hooking->Detach(handle, g_attachTarget);
 }
 
 bool CheckMovement() {
@@ -112,7 +169,9 @@ bool CheckMovement() {
   ok = PropertyAt(f, "entIComponent", "id", 0x60) && ok;
   ok = PropertyAt(f, "entEntity", "customCameraTarget", 0x154) && ok;
   ok = PropertyAt(f, "entIPlacedComponent", "worldTransform", 0xE0) && ok;
-  g_attach = Find<AttachFn>(f, "AttachController", kAttachController);
+  // Through the hook's trampoline once hooked (ours always passes it).
+  g_attach = g_originalAttach ? g_originalAttach
+                              : Find<AttachFn>(f, "AttachController", kAttachController);
   ok = g_attach && ok;
   ok = AnimationDriver::Available() && ok;
   if (ok)

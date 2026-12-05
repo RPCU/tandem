@@ -1741,6 +1741,11 @@ struct TandemNative : Red::IScriptable {
   static void HoldPuppet(std::uint32_t player, bool hold) {
     Runtime::Get().HoldPuppet(player, hold);
   }
+  // Our controller keeps this NPC proxy's body against the game's own
+  // controllers (npcs::KeepsController; the AttachController hook).
+  static void KeepPuppetController(std::uint32_t player, bool keep) {
+    Runtime::Get().KeepPuppetController(player, keep);
+  }
   // Loot: our V dropped a bag of stacks from its inventory (a shared world
   // item: the host numbers it, `token` is ours), or picked up a stack of one
   // (a claim: the first one to reach the host keeps it).
@@ -2585,6 +2590,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(TakeNpcAnims);
   RTTI_METHOD(TakeNpcShots);
   RTTI_METHOD(HoldPuppet);
+  RTTI_METHOD(KeepPuppetController);
   RTTI_METHOD(SetResourcePath);
   RTTI_METHOD(SendVehicleRadio);
   RTTI_METHOD(RemoteRadioChanges);

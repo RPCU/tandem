@@ -885,6 +885,12 @@ public:
   // The animation thread saw a puppet whose movement needs our controller.
   void RequestController(std::uint64_t entityHash);
   bool TakeControllerRequest(proto::PlayerId player);
+  // Game thread: our controller keeps this NPC proxy's body against the
+  // game's own controllers (npcs::KeepsController). Any thread (the
+  // AttachController hook): whether one of the game's is refused for it now:
+  // kept, and neither held, seated nor riding (what places it then may).
+  void KeepPuppetController(proto::PlayerId player, bool keep);
+  bool RefusesController(proto::PlayerId player) const;
   // Animation thread -> game thread: the controller could not bring this
   // puppet's body to its target (a ledge, a refused move): teleport it there.
   void RequestSnap(proto::PlayerId player);
@@ -895,6 +901,7 @@ private:
     std::atomic<std::uint64_t> entity{0};
     std::atomic<proto::PlayerId> player{0};
     std::atomic<bool> wantsController{false};
+    std::atomic<bool> keepsController{false};
   };
 
   mutable std::mutex m_lock; // session lifecycle, local outbox, events

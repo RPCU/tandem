@@ -206,6 +206,7 @@ found through this table, each number once.
 | 13.216 | How a vendor's default dialogue waits for V: its talk choice's reach (Misty: 2.8 m, 82°, the scene's interaction shape); where Misty and Viktor stand (sectors); the targeting system did not list Misty, never shared by the host | `story.md` |
 | 13.217 | A crowd car's riders: spawned by its occupant spawner only with the car's full appearance (17.3 m gate), kept mounted but detached while far from the camera: not found, not shareable | `traffic-police.md` |
 | 13.218 | The shooting pause's two gates at a puppet: Placide and the droid hold on the host's screen with the right arm's look-at never `Active`; how the senses' chest and hip view traces run (exe); a mock's puppet whose grafted senses stayed where it spawned | `combat.md` |
+| 13.219 | A guest's block met a knife from a proxy its own behaviour had walked 6.5 to 7 m off its owner's NPC: vanilla's `ProcessDefensiveState` defends only from more than 135 degrees of the attacker's (the proxy's) facing; the `AttachController` hook refuses the game's controllers while ours keeps a standing proxy | `puppets.md` |
 
 ## Top traps (one line each)
 

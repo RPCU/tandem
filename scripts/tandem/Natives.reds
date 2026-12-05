@@ -526,6 +526,7 @@ public native class TandemNative extends IScriptable {
   public static native func SendNpcCue(npc: Uint32, player: Uint32, cue: Int32)
   public static native func TakeNpcActions() -> array<TandemNpcAction>
   public static native func HoldPuppet(player: Uint32, hold: Bool)
+  public static native func KeepPuppetController(player: Uint32, keep: Bool)
   public static native func IsHost() -> Bool
   public static native func SendWorld(gameTimeSeconds: Int32, weather: CName, paused: Bool)
   public static native func HostWorldChanges() -> Int32

@@ -67,6 +67,9 @@ public class TandemNpcProxy {
   public let npc: Uint32;
   public let id: EntityID;
   public let ready: Bool;
+  // Our controller keeps its body against its own behaviour tree, as last
+  // told to the plugin (HoldBody).
+  public let keepsController: Bool;
   // When the entity first existed: the controller waits for its rig to load.
   public let seenAt: Float;
   // The host's NPC died: the proxy is a corpse, no longer moved or hit.
@@ -542,7 +545,27 @@ public class TandemNpcs {
 
   private func RunPlayerHit(damage: ref<DamageSystem>, event: ref<gameHitEvent>, pierce: Float) -> Void {
     this.Forward(event, pierce);
+    this.NoteMeleeLanding(event);
     damage.QueueHitEvent(event, event.target);
+  }
+
+  // A melee hit as it lands on our V: what vanilla's defence reads of it
+  // (DamageManager.ProcessDefensiveState, final.reds (2.50):178173): our
+  // block and parry states, and its attacker's facing against ours (blocked
+  // or parried only from more than 135 degrees,
+  // IsValidDirectionToDefendMeleeAttack :178131), the attacker being the
+  // NPC's proxy (research §13.219).
+  private func NoteMeleeLanding(event: ref<gameHitEvent>) -> Void {
+    let v = event.target;
+    let attacker = event.attackData.GetInstigator();
+    if !IsDefined(v) || !IsDefined(attacker) || !AttackData.IsMelee(event.attackData.GetAttackType()) {
+      return;
+    }
+    let stats = GameInstance.GetStatsSystem(this.m_game);
+    let id = Cast<StatsObjectID>(v.GetEntityID());
+    let angle = Vector4.GetAngleBetween(attacker.GetWorldForward(), v.GetWorldForward());
+    let away = Vector4.Distance(attacker.GetWorldPosition(), v.GetWorldPosition());
+    TandemNative.LogDebug(s"npcs: npc \(TandemCombat.ProxyNpc(this.m_game, attacker))'s melee hit lands on our V: blocking \(stats.GetStatValue(id, gamedataStatType.IsBlocking)), parrying \(stats.GetStatValue(id, gamedataStatType.IsDeflecting)), facing \(angle) degrees from its proxy's (defended above 135), the proxy \(away) m off");
   }
 
   public func IsForwarded(hit: ref<gameHitEvent>) -> Bool {
@@ -2091,6 +2114,7 @@ public class TandemNpcs {
         this.FollowSeat(proxy, now);
         this.KeepController(proxy, now);
       }
+      this.HoldBody(proxy);
     }
     this.ProcessLeaving(now);
     this.m_anims.Follow(now, this.m_you);
@@ -2239,6 +2263,7 @@ public class TandemNpcs {
       }
       let puppet = TandemNative.NpcPuppetId(proxy.npc);
       TandemNative.RegisterPuppet(puppet, proxy.id);
+      proxy.keepsController = false;
       proxy.ready = TandemNative.AttachController(puppet, npc);
     }
   }
@@ -2297,6 +2322,33 @@ public class TandemNpcs {
       proxy.controllerAt = now;
       TandemNative.AttachController(puppet, body);
       TandemNative.LogDebug(s"npcs: proxy \(proxy.npc) had the engine's idle controller: ours back");
+    }
+  }
+
+  // Our controller keeps the body against the game's own controllers (the
+  // plugin's AttachController hook refuses them): the proxy's behaviour tree
+  // runs with its brain off, and its combat moves walked a knife fighter's
+  // copy 6.5 to 7 m off its owner's NPC, put back and taken again within
+  // 70 ms, so our V's block met a swing from a body elsewhere, facing
+  // elsewhere (pair-blade-deflect 2026-12-05, research §13.219). A hold, a
+  // seat or a ride lets the game's in at once (the plugin reads them).
+  // (npcs::KeepsController.)
+  private func HoldBody(proxy: ref<TandemNpcProxy>) -> Void {
+    let keep = false;
+    let body: ref<ScriptedPuppet>;
+    if proxy.ready && !proxy.dead {
+      body = this.ProxyBody(proxy.id) as ScriptedPuppet;
+    }
+    if IsDefined(body) {
+      let movable = TandemNpcRules.Movable(proxy.ready, proxy.dead, proxy.down, proxy.seatWaits, EntityID.IsDefined(proxy.seatedIn));
+      let mounted = GameInstance.GetMountingFacility(this.m_game).IsMountedToAnything(proxy.id);
+      let inSpot = GameInstance.GetWorkspotSystem(this.m_game).IsActorInWorkspot(body);
+      keep = TandemNpcRules.KeepsController(movable, mounted, inSpot);
+    }
+    if NotEquals(keep, proxy.keepsController) {
+      proxy.keepsController = keep;
+      TandemNative.KeepPuppetController(TandemNative.NpcPuppetId(proxy.npc), keep);
+      TandemNative.LogDebug(s"npcs: proxy \(proxy.npc)'s body \(keep ? "kept by our controller" : "free for the game's controllers")");
     }
   }
 

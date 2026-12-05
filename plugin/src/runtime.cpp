@@ -2507,6 +2507,7 @@ void Runtime::RegisterPuppet(proto::PlayerId player, std::uint64_t entityHash) {
     if (slot.entity.compare_exchange_strong(empty, entityHash)) {
       slot.player.store(player);
       slot.wantsController.store(false);
+      slot.keepsController.store(false);
       return;
     }
   }
@@ -2520,6 +2521,7 @@ void Runtime::UnregisterPuppet(proto::PlayerId player) {
       slot.player.store(0);
       slot.entity.store(0);
       slot.wantsController.store(false);
+      slot.keepsController.store(false);
     }
   }
 }
@@ -2547,6 +2549,28 @@ bool Runtime::TakeControllerRequest(proto::PlayerId player) {
       return slot.wantsController.exchange(false);
   }
   return false;
+}
+
+void Runtime::KeepPuppetController(proto::PlayerId player, bool keep) {
+  for (auto &slot : m_puppets) {
+    if (slot.player.load() == player && slot.entity.load() != 0)
+      slot.keepsController.store(keep);
+  }
+}
+
+bool Runtime::RefusesController(proto::PlayerId player) const {
+  bool keeps = false;
+  for (const auto &slot : m_puppets) {
+    if (slot.player.load(std::memory_order_acquire) == player &&
+        slot.entity.load(std::memory_order_acquire) != 0) {
+      keeps = slot.keepsController.load(std::memory_order_acquire);
+      break;
+    }
+  }
+  if (!keeps)
+    return false;
+  const auto placement = PlacementOf(player);
+  return !placement.held && !placement.seated && !placement.riding;
 }
 
 void Runtime::RequestSnap(proto::PlayerId player) {
