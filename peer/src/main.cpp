@@ -529,6 +529,7 @@ struct Options {
   // game's area (--push-prop).
   struct PropOrder {
     std::uint64_t entity{};
+    std::uint8_t part{}; // its body's index (ENTITY/PART: a part a break freed)
     tandem::proto::Vec3 at;
     int atSeconds{5};
     bool push{};
@@ -1027,7 +1028,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "  --prop E:X,Y,Z[@S] our game moves the prop E (a placed entity's id in hex) S seconds\n"
          "                     into the session (5): it rolls 2 m east from X,Y,Z in 1.5 s and\n"
          "                     comes to rest, said as its area's owner (props.md). A push on a\n"
-         "                     prop our game runs moves it the same way, along the push\n"
+         "                     prop our game runs moves it the same way, along the push.\n"
+         "                     E/P: its body P (a part a break freed; 0 by default)\n"
          "  --push-prop E:X,Y,Z[@S] our V kicks the prop E at X,Y,Z S seconds into the session\n"
          "                     (5): a push to the game that runs our area. The props it\n"
          "                     hears move, rest and are pushed are logged\n"
@@ -1334,7 +1336,7 @@ Options::FractureOrder FractureOrderOf(std::string_view spec) {
   return order;
 }
 
-// --prop / --push-prop ENTITY:X,Y,Z[@SECONDS]
+// --prop / --push-prop ENTITY[/PART]:X,Y,Z[@SECONDS]
 Options::PropOrder PropOrderOf(std::string_view flag, std::string_view spec, bool push) {
   Options::PropOrder order{.push = push};
   if (const auto at = spec.find('@'); at != std::string_view::npos) {
@@ -1343,8 +1345,12 @@ Options::PropOrder PropOrderOf(std::string_view flag, std::string_view spec, boo
   }
   const auto colon = spec.find(':');
   if (colon == std::string_view::npos)
-    Usage(std::format("{} is ENTITY:X,Y,Z[@SECONDS]", flag));
+    Usage(std::format("{} is ENTITY[/PART]:X,Y,Z[@SECONDS]", flag));
   auto entity = spec.substr(0, colon);
+  if (const auto slash = entity.find('/'); slash != std::string_view::npos) {
+    order.part = Number<std::uint8_t>(entity.substr(slash + 1));
+    entity = entity.substr(0, slash);
+  }
   if (entity.starts_with("0x"))
     entity.remove_prefix(2);
   if (std::from_chars(entity.data(), entity.data() + entity.size(), order.entity, 16).ptr !=
@@ -5533,6 +5539,7 @@ int main(int argc, char **argv) {
   // along `way` in 1.5 s, said ten times a second, then comes to rest.
   struct PropMotion {
     std::uint64_t entity{};
+    std::uint8_t part{};
     tandem::proto::Vec3 from, way;
     std::chrono::steady_clock::time_point start;
     std::chrono::steady_clock::time_point said{};
@@ -6701,6 +6708,7 @@ int main(int argc, char **argv) {
                       ? tandem::proto::Vec3{push.velocity.x / length, push.velocity.y / length, 0.f}
                       : tandem::proto::Vec3{1.f, 0.f, 0.f};
               propMotions.push_back({.entity = push.entity,
+                                     .part = push.part,
                                      .from = push.position,
                                      .way = way,
                                      .start = std::chrono::steady_clock::now()});
@@ -7969,13 +7977,18 @@ int main(int argc, char **argv) {
         continue;
       order.done = true;
       if (order.push) {
-        endpoint->SendPropPush(
-            {.entity = order.entity, .position = order.at, .velocity = {0.f, 3.f, 1.f}});
+        endpoint->SendPropPush({.entity = order.entity,
+                                .part = order.part,
+                                .position = order.at,
+                                .velocity = {0.f, 3.f, 1.f}});
         Log("prop {:x}: our V kicks it at ({:.1f} {:.1f} {:.1f}) (--push-prop)", order.entity,
             order.at.x, order.at.y, order.at.z);
       } else {
-        propMotions.push_back(
-            {.entity = order.entity, .from = order.at, .way = {1.f, 0.f, 0.f}, .start = now});
+        propMotions.push_back({.entity = order.entity,
+                               .part = order.part,
+                               .from = order.at,
+                               .way = {1.f, 0.f, 0.f},
+                               .start = now});
         Log("prop {:x}: our game moves it from ({:.1f} {:.1f} {:.1f}) (--prop)", order.entity,
             order.at.x, order.at.y, order.at.z);
       }
@@ -7992,8 +8005,10 @@ int main(int argc, char **argv) {
         const float yaw = 0.5f * 3.14159f * t;
         const tandem::proto::Quat pose{0.f, 0.f, std::sin(yaw / 2.f), std::cos(yaw / 2.f)};
         if (t >= 1.f) {
-          if (endpoint->SendPropRest(
-                  {.entity = motion.entity, .position = at, .orientation = pose}))
+          if (endpoint->SendPropRest({.entity = motion.entity,
+                                      .part = motion.part,
+                                      .position = at,
+                                      .orientation = pose}))
             Log("prop {:x}: at rest at ({:.1f} {:.1f} {:.1f}), told", motion.entity, at.x, at.y,
                 at.z);
           else
@@ -8005,6 +8020,7 @@ int main(int argc, char **argv) {
           motion.said = now;
           states.props.push_back(tandem::props::Pack(
               {.entity = motion.entity,
+               .part = motion.part,
                .position = at,
                .orientation = pose,
                .velocity = {2.f / 1.5f * motion.way.x, 2.f / 1.5f * motion.way.y, 0.f}}));

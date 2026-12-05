@@ -697,97 +697,55 @@ await() {
   done
   return 1
 }
-# find_prop: our V stands within PROPS_RADIUS m (50) of a physics prop, a
-# placed one physics moves (simulated true kinematic false: a bin, a
-# crate, a chair; a vending machine is kinematic by design, a lamp post
-# static, and neither moves in any game), found by the game itself:
-# `props find` walks the entities round V (the game's entity list and the
-# targeting system's; no ray: one cast down crashed the game, 5cca1232).
-# Tried in turn: PROPS_AT, the spot found last ($cache/spots.txt: prop X Y
-# Z), every fixture, then the PROPS_PINS (64) activity pins of every sort
-# nearest the test field (`fixture pins N any`: 16 of one sort found none,
-# 2026-12-05); a place within PROPS_RADIUS m of one searched this run is
-# skipped, and a spot with none (noprops X Y Z there) next time, until
-# every one is. PROPS_SEARCH s at most (720: a sweep stops a scenario at
-# 900). The mark is left at the `props look HEX`
-# of the nearest found (its `props: looks at` line is the last since).
-find_prop() {
-  local file=$cache/spots.txt saved place px py pz line hex start=$SECONDS
-  local budget=${PROPS_SEARCH:-720} radius=${PROPS_RADIUS:-50} unmarked=0
-  local -a places=() searched=()
-  if [ -n "${PROPS_AT:-}" ]; then
-    places+=("$(spot "$PROPS_AT")") || fail "no fixture '$PROPS_AT' in $fixture_file"
-  fi
-  saved=$(awk '$1 == "prop" { print $2, $3, $4 }' "$file" 2>/dev/null | tail -1)
-  [ -z "$saved" ] || places+=("$saved")
-  while read -r place; do places+=("$(spot "$place")"); done < <(fixtures)
-  mark
-  cmd fixture pins "${PROPS_PINS:-64}" any
-  if await 'fixture: pins done' 10 >/dev/null; then
-    while read -r place; do places+=("$place"); done < <(since | sed -n 's/.*fixture: pin [A-Za-z0-9_]* at [0-9.]* m (\([-0-9.]*\) \([-0-9.]*\) \([-0-9.]*\)).*/\1 \2 \3/p')
-  fi
-  mkdir -p "$cache"
-  touch "$file"
-  # (noprop lines: the search by sight's; propless: part 0 meshes only
-  # within 40 m, 2026-12-05: dropped.)
-  { grep -Ev '^(noprop|propless) ' "$file" || true; } >"$file.new" && mv "$file.new" "$file"
-  # Every spot marked by earlier runs: the marks are stale (a prop pushed
-  # off, a sector streamed in late), all are searched again.
-  for place in "${places[@]}"; do
-    read -r px py pz _ <<<"$place"
-    grep -qxF "noprops $px $py $pz" "$file" || unmarked=$((unmarked + 1))
-  done
-  if [ "$unmarked" = 0 ]; then
-    echo "  find_prop: every spot is marked noprops by an earlier run: all searched again"
-    { grep -v '^noprops ' "$file" || true; } >"$file.new" && mv "$file.new" "$file"
-  fi
-  # Invulnerable while it searches (gangers at a pin: find_spot); off
-  # again once found: a scenario may read our V's health.
-  cmd god on
-  for place in "${places[@]}"; do
-    read -r px py pz _ <<<"$place"
-    # A spot searched before with no physics prop (not PROPS_AT): skipped.
-    if [ "$place" != "$(spot "${PROPS_AT:-none}" 2>/dev/null)" ] &&
-      grep -qxF "noprops $px $py $pz" "$file"; then
-      continue
-    fi
-    # Within the radius of a place searched this run: searched already.
-    if printf '%s\n' "${searched[@]}" | awk -v x="$px" -v y="$py" -v r="$radius" \
-      'NF >= 2 && (($1 - x) ^ 2 + ($2 - y) ^ 2) < r ^ 2 { near = 1 } END { exit !near }'; then
-      continue
-    fi
-    ((SECONDS - start < budget)) ||
-      fail "no physics prop within $radius m of any spot searched in ${budget} s (spots searched are kept in $file; the next run goes on from them)"
-    echo "  find_prop: searching within $radius m of $place"
-    at "$place" try || continue
-    searched+=("$px $py")
+# break_prop: a prop physics moves, made as a player makes one. No placed
+# entity's body is dynamic before something hits it (34 places, fixtures
+# and 64 pins: every one static or kinematic, props-host 2026-12-05): a
+# breakable (find_glass) is broken by its own destruction components
+# (`glass part HEX`: TriggerDestruction, what a shot or a car sets off),
+# and a part the break frees falls (a lamp post's pole). Each breakable
+# found is tried, nearest first, PROPS_BREAKS (8) at most, one with no
+# body skipped: its parts read (`props parts HEX`), broken, read again 3 s
+# later; the first part simulated, not kinematic and 0.2 m or more from
+# where it stood is the prop (a part physics did not move is none). Sets
+# $prop (HEX), $prop_part, $prop_from and $prop_at ("X Y Z", before and
+# now). The mark is left before its break: in a session whose area our
+# game runs, it follows the part as it falls (`… moves here: ours to say`).
+prop='' prop_part='' prop_from='' prop_at=''
+prop_parts() { since | sed -n "s/.*props: part \([0-9]*\) of $1 at \([-0-9.]*\) \([-0-9.]*\) \([-0-9.]*\) simulated \([a-z]*\) kinematic \([a-z]*\).*/\1 \2 \3 \4 \5 \6/p"; }
+break_prop() {
+  local hex tries=0 before p x y z sim kin bx by bz moved
+  find_glass
+  for hex in "${glass_found[@]}"; do
+    ((tries < ${PROPS_BREAKS:-8})) || break
     mark
-    cmd props find "$radius"
-    if ! line=$(await 'props: find within ' 15); then
-      echo "  find_prop: no answer to props find at $place"
+    cmd props parts "$hex"
+    await "props: parts of $hex" 5 >/dev/null || continue
+    before=$(prop_parts "$hex")
+    if [ -z "$before" ]; then
+      echo "  break_prop: $hex has no body to free"
       continue
     fi
-    echo "  ${line#*props: }"
-    if [[ $line =~ nearest\ ([0-9a-f]{16}) ]]; then
-      hex=${BASH_REMATCH[1]}
-      # Read again by name: the line the scenarios take the prop from.
-      mark
-      cmd props look "$hex"
-      expect 'props: (looks at [0-9a-f]+|V looks at no placed entity)' 5
-      if since | has -E "props: looks at $hex .* simulated true kinematic false"; then
-        {
-          grep -v '^prop ' "$file" || true
-          echo "prop $px $py $pz"
-        } >"$file.new" && mv "$file.new" "$file"
-        note "a physics prop within $radius m of $px $py $pz: $(since | grep -oE 'props: looks at [0-9a-f]+ \([A-Za-z]+\)' | tail -1) (kept in $file)"
-        cmd god off
+    tries=$((tries + 1))
+    mark
+    cmd glass part "$hex"
+    pause 3 # what the break freed falls
+    cmd props parts "$hex"
+    await "props: parts of $hex" 5 >/dev/null || continue
+    while read -r p x y z sim kin; do
+      [ "$sim $kin" = "true false" ] || continue
+      bx='' by='' bz=''
+      read -r bx by bz < <(awk -v p="$p" '$1 == p { print $2, $3, $4 }' <<<"$before") || true
+      [ -n "$bz" ] || continue
+      moved=$(awk -v a="$x" -v b="$y" -v c="$z" -v d="$bx" -v e="$by" -v f="$bz" 'BEGIN { printf "%.2f", sqrt((a - d) ^ 2 + (b - e) ^ 2 + (c - f) ^ 2) }')
+      if awk -v m="$moved" 'BEGIN { exit !(m >= 0.2) }'; then
+        prop=$hex prop_part=$p prop_from="$bx $by $bz" prop_at="$x $y $z"
+        note "a prop made by a break: part $p of $hex fell $moved m, from $prop_from to $prop_at"
         return 0
       fi
-      echo "  find_prop: $hex is no physics prop at a second look"
-    fi
-    echo "noprops $px $py $pz" >>"$file"
+    done < <(prop_parts "$hex")
+    echo "  break_prop: $hex broke; no part of it moved by physics: $(prop_parts "$hex" | tr '\n' ';')"
   done
-  fail "no physics prop (props find: simulated true kinematic false) within $radius m of PROPS_AT, the last spot found, any fixture or the ${PROPS_PINS:-64} nearest activity pins (${#searched[@]} places searched, each one's counts above)"
+  fail "no breakable within ${GLASS_RADIUS:-30} m of $glass_spot freed a part physics moves (${tries} broken, ${#glass_found[@]} found)"
 }
 # find_glass: our V stands within GLASS_RADIUS m (30) of something
 # breakable, a placed entity with a destruction part not broken yet (a

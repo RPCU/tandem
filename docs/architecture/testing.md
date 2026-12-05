@@ -223,10 +223,10 @@ from the nearest within 1000 m (no fixture or pin had a mine within
 `pair-devices-mine`, `devices-barrel`, `devices-barrel-record` (barrel or
 mine, 10 to 40 m), `pair-turret` (sentry, 10 to 40 m), `turret-host`,
 `turret-guest` (sentry, within 200 m), `pair-devices-autodoor`
-(automatic door, 12 to 40 m). Not yet run in game. `find_glass` (`pair-glass`) and `find_prop`
-(`props-*`) search the same places for something breakable (`glass
-find`) or a physics prop (`props find`): devices.md, "Glass and
-breakable scenery"; props.md.
+(automatic door, 12 to 40 m). Not yet run in game. `find_glass` (`pair-glass`) searches the same places for something
+breakable (`glass find`), and `break_prop` (`props-*`) breaks what it
+finds until a part physics moves falls (`props parts`): devices.md,
+"Glass and breakable scenery"; props.md.
 
 <!-- prettier-ignore -->
 | Fixture | X Y Z yaw | Source | Expected there | Scenarios |

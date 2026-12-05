@@ -321,7 +321,7 @@ public class TandemTestQuery {
         value = hud.PlateQuery(Cast<Uint32>(StringToInt(whose, 0)), part);
       }
     } else if Equals(what, "prop") && count > 3 {
-      value = TandemPropSync.Where(game, TandemObjects.EntityFromHex(arg));
+      value = TandemPropSync.Where(game, TandemObjects.EntityFromHex(TandemPropSync.HexOf(arg)), TandemPropSync.PartIn(arg));
     } else if Equals(what, "boss") {
       // Bosses.reds: bar, effects, spots, target, targets, phase, hits, health, state.
       let npcs = system.Npcs();
