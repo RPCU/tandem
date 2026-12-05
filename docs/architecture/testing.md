@@ -1343,6 +1343,11 @@ off: …` line (`cmd engine` asked of a running game first) and fails when
   `task peer -- join --code K7Q-2M9 --relay 127.0.0.1`. `task test` does the
   same (`relay-loopback`, `tests/relay_loopback.sh`: it builds the relay
   with Go and runs the `relay` suite of `tandem-tests` against it).
+  The relay scenarios (`coop-code`, `coop-host-id`, `coop-join-errors`,
+  `coop-new-host`) start their own (`relay_here` in `tools/scenario.sh`:
+  built from `relay/`, open to any host, on this machine's address on the
+  route to the game machine, the game's port + 10, its log `relay.log`
+  with the evidence); `RELAY=HOST:PORT` names another relay instead.
 
 ## CI
 

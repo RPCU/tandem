@@ -1,7 +1,7 @@
-# Hosting through a relay: the join code is said on screen as soon as the relay registers it, stays in the pause menu's Invite (the code alone, no address), and the mock player joins by it. Needs RELAY=HOST:PORT, a relay both reach (task relay:run on this machine)
+# Hosting through a relay: the join code is said on screen as soon as the relay registers it, stays in the pause menu's Invite (the code alone, no address), and the mock player joins by it. Through the harness's own relay on this machine (relay_here; RELAY=HOST:PORT another)
 # shellcheck shell=bash disable=SC2317,SC2154
 ensure host
-[[ -n ${RELAY:-} ]] || fail "RELAY=HOST:PORT: a relay the game and the mock player reach (task relay:run)"
+relay_here
 ini="$dir/red4ext/plugins/tandem/tandem.ini"
 old=$(remote "sed -n 's/^relay *= *//p' '$ini'" | head -1)
 cmd coop leave
