@@ -343,6 +343,19 @@ private:
 inline constexpr float kHackLeastS = 0.25f, kHackLateS = 3.f;
 std::optional<float> HackLeft(float seconds, std::uint64_t startUs, std::uint64_t hostNowUs);
 
+// How long a hack's action waits for its investigators (devices.md, "Who
+// comes to look"): 0, run at once. An NPC walks to a distracting device
+// only if the device lists it as a willing investigator
+// (ReactionManagerComponent.ShouldStimBeProcessed drops the Distract
+// stimulus for anyone else), a list the quickhack wheel's hover fills (the
+// device's area effect run over its stim range). A hack played without that
+// hover (another player's on our copy, a test's) has it filled first, the
+// wheel's event sent, and its action runs kPrimeS later: a distraction, a
+// screen's glitch, a radio's noise, when at least kHackLeastS of it is left
+// after the wait. The rest bring nobody to look, or happen at once.
+inline constexpr float kPrimeS = 0.3f;
+float PrimeSeconds(std::int32_t kind, float leftS);
+
 // Whether our copy plays a hack heard of another game: only a copy in our
 // world (else its state follows the session's word as it comes), and not
 // one that plays a hack still (ours or another's: it glitches once).

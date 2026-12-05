@@ -375,6 +375,19 @@ game**. Engine facts: [`../research/engine/devices.md`](../research/engine/devic
   nothing of it. An overload's kill of the NPC in its device's workspot
   is the owner's game's (`Device.KillNPCWorkspotUser` wrapped: a proxy is
   not killed there; its owner's replay kills the NPC).
+- **Who comes to look**: vanilla's NPCs walk to a distraction only if
+  the device lists them as willing investigators, a list its quickhack
+  wheel's hover fills (research §13.205); a hack run without that hover
+  brought nobody (b30, b32: 4 NPCs 12 m off stood still on both games,
+  the hacker's own too). So a replay, and our test command's hack, sends
+  the device the wheel's hover first (`Investigators`: the action's area
+  effect lists the NPCs that game runs in range) and runs the action
+  0.3 s later (core `devices::PrimeSeconds`: a distraction, a screen's
+  glitch, a radio's noise; `RunHack`, `RunPrimed`), the hover then ended.
+  The line `devices: E CLASS lists N willing investigator(s), M of our
+game's (its stimulus reaches R m)` says who will come; a proxy listed
+  comes on its owner's game, where that game's copy lists it. Not yet run
+  in game.
 - **Lesser paths** (`degradations.md`): `device hack not played` (no
   action of that kind here: the state follows, no look, no stimulus),
   `device hack unattributed` (no puppet of the hacker here: played from

@@ -611,3 +611,33 @@ ModeCommand`, 295164); photo mode, braindances and Johnny (Activity,
 - Used: `Devices.reds` (`PlayHack`, the capture in the `Notify` wrap), the
   core rules (`devices::HackLeft`, `SeenFlags`); `devices.md`, "A
   device's quickhack, on every copy".
+
+### 13.205 Who comes to look at a distraction: the device's willing investigators (2026-12-05, 2.50 scripts and the b30/b32 logs read, not run)
+
+Source: `final.reds (2.50)`; pair-device-distract (b32,
+`.cache/scenarios/pair-device-distract-154256-on-a`).
+
+- `ReactionManagerComponent.ShouldStimBeProcessed` (68943) drops a
+  `Distract` stimulus for an NPC its device does not list as a willing
+  investigator (`GetWillingInvestigators`, 34873): it only looks at the
+  device (when someone else is listed), else nothing ("no further
+  investigation required"). [2.5-untested]
+- The list is filled by the quickhack wheel's hover: the wheel sends the
+  device `QHackWheelItemChangedEvent` (`ApplyQuickhackSelection`, 163426;
+  `currentEmpty` true on its reset), its `AreaEffectVisualizationComponent`
+  (`OnQHackWheelItemChanged`, 208187) runs the action's area effect
+  (`StartHighlightingTargets`, 208106: the game effect
+  `forceVisionAppearanceOnNPC`/`inRange` over its `stimRange`, path at most
+  1.5 times that), and `EffectExecutor_PuppetForceVisionAppearance`
+  queues `UpdateWillingInvestigators` to the device for each NPC it
+  reaches (497529); its `Init` clears the list first
+  (`ResetInvestigators`, 77714). Turned off, the highlight ends; the list
+  stays until the device detaches or another hover. [2.5-untested]
+- So an action executed on a state with no hover before it (a copy's
+  replay, a test command) glitches and broadcasts its stimulus, and no NPC
+  comes: b32's 4 NPCs 12 m from a powered vending machine stood at a mean
+  12.04 m on both games, the hacker's own included. [2.5-verified] for the
+  run; the cause [inferred]
+- Used: core `devices::PrimeSeconds`, `Devices.reds` `RunHack`,
+  `RunPrimed`, `Investigators` (the hover sent, the action 0.3 s later, the
+  list and the stimulus range logged); `devices.md`, "Who comes to look".

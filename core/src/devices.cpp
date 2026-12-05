@@ -388,6 +388,13 @@ std::optional<float> HackLeft(float seconds, std::uint64_t startUs, std::uint64_
   return left >= kHackLeastS ? std::optional<float>(left) : std::nullopt;
 }
 
+float PrimeSeconds(std::int32_t kind, float leftS) {
+  const bool looked = kind == static_cast<std::int32_t>(proto::DeviceHackKind::Distraction) ||
+                      kind == static_cast<std::int32_t>(proto::DeviceHackKind::GlitchScreen) ||
+                      kind == static_cast<std::int32_t>(proto::DeviceHackKind::HighPitchNoise);
+  return looked && leftS >= kPrimeS + kHackLeastS ? kPrimeS : 0.f;
+}
+
 Replay ReplayOf(bool loaded, float playingLeftS) {
   if (!loaded)
     return Replay::NotHere;

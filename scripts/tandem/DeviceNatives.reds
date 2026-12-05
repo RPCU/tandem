@@ -46,4 +46,9 @@ public native class TandemDeviceNative extends IScriptable {
   public static native func Marked(status: Int32, flags: Int32, enemy: Bool, playing: Bool) -> Bool
   // How long a hack of theirs is marked at least (one at once: a trap).
   public static native func HackMarkLeast() -> Float
+  // How long a hack's action waits for the device's willing investigators
+  // to be listed (left: seconds of it left; 0: run at once).
+  public static native func PrimeSeconds(kind: Int32, left: Float) -> Float
+  // The least of a hack a copy plays (seconds).
+  public static native func HackLeast() -> Float
 }
