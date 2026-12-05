@@ -358,6 +358,11 @@ game**. Engine facts: [`../research/engine/devices.md`](../research/engine/devic
   does), a late joiner's the same from the record. A player's quickhack
   on a device is a copy's own glitch request no more: the host's copy of
   a guest's distraction plays its `DeviceHack`, not one of its own length.
+  A guest that asked the host for what its copy became waits 2 s for the
+  answer before putting its copy back to the session's word, and never
+  puts back what its own V's hack does while it plays (2 s past its end):
+  its own screen glitch and trap were undone at its next look, before the
+  host's answer came (pair-device-glitch, pair-device-steam, b32).
 - **The game side** (`Devices.reds`): the state's `Notify` wrap (any
   thread) queues our V's start of one of those actions
   (`TandemDevices.QueueHack`: core `devices::TellsHack`; its executor our
