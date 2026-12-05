@@ -198,6 +198,7 @@ found through this table, each number once.
 | 13.208 | The AI's player-only conditions in TweakDB: the Sasquatch archetype grabs until its target wears the grab's mark (`NetwatcherGeneral`); `Condition.TargetIsPlayer` (19 lists: the shooting pause, accuracy, hacks, grenades) is false for a puppet; Cerberus's grab in its behaviour tree | `combat.md` |
 | 13.209 | Cerberus's behaviour tree: it turns and sprints to the local V (`AIActionTarget.Player`) but grabs its combat target along its own facing, so at a puppet it swept past every second; its grab is a finisher pair with no half for an NPC rig | `combat.md` |
 | 13.210 | Where the world places traps (mines): minor activities' device prefabs (Dogtown's `loc_ma_ij_02`, the Badlands' `ma_bls_ina_se1_08`), read from quest phases | `devices.md` |
+| 13.211 | A move component holds one controller (`AttachController` replaces ours unless the current one's priority at `+0xC` holds); a proxy's own behaviour tree, in combat with its tracker on again, took it and walked the body off; tracker off and ours back once the idle controller runs | `puppets.md` |
 
 ## Top traps (one line each)
 

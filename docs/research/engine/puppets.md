@@ -353,3 +353,43 @@ both games' logs), `final.reds (2.50)`.
   directly, and the line names what was. [2.5-verified] for the run
 - Used: core `puppets::ColliderOff`, `PuppetDriving.reds` `DriveContact`;
   `players.md`, "Two Vs on one spot"; scenario `pair-same-spot`.
+
+### 13.211 A move component holds one controller: a proxy's own behaviour takes it from ours (2026-12-05, the arms-guest logs of bd65121a on instance c and the 2.50 exe read, not run)
+
+Source: `tandem-2026-12-05-19-05-01.log` (instance c), the exe at
+`AttachController` (hash 4018412273, `0x14022ED40`).
+
+- **One slot, not a stack.** `AttachController(move, controller)`
+  (`0x14022ED40`) reads the current controller at `move+0xA8` (null: the
+  component's own idle controller at `+0xB0`) and calls `0x14022EDC4`, which
+  refuses the new one only when the current one's dword at `+0xC` is
+  non-zero and the new one's is not above it; otherwise it detaches the
+  current one (`0x14022FE9C`, its `Detach`, slot 17), stores the new one,
+  calls its `Attach` (slot 16), writes `+0x20 = 1` (the "engine wrote
+  +0x20=01" line) and gives it the mount parent (slot 15). Ours leaves
+  `+0xC` at 0, so any controller of the game's replaces it, and when that
+  one goes the slot falls back to the idle controller: ours never comes
+  back by itself. [2.5-static]
+- **What took it.** Our V's first blow on proxy 127 (19:07:18.015, the
+  mantis blades) put our V in combat (`stealth: combat state 1`, 18.051);
+  the three proxies of that recording lost their controller one after the
+  other (127 at 18.090, 126 at 18.888, 125 at 19.923), 126 then fired at
+  our V through `AIWeapon.Fire` "with its brain off", and the proxies'
+  ranged hits on our V (type 10) came every few hundred ms. Put back
+  (`consistency: proxy 126 was 4.1 m from its owner's NPC`, 25.517), 126
+  lost the controller again 66 ms later, and walked away from our V as the
+  pilot came at it (5.17, 3.03, 3.08 m when the gorilla arms' blows
+  spawned; 8.35 m from its owner at 38.516); 125, put back at 28.517,
+  kept it (0.00 m for 20 s). The behaviour tree runs actions with the AI
+  component off (§13.154: a slide's controller added through
+  `0x14022ED40`), and Pacify had only cleared the trackers once: a threat
+  learnt again (our V's hit on their squad mate) took them into combat,
+  where a ranged NPC backs off from a melee attacker. [2.5-verified] the
+  sequence; the cause [inferred]
+- **Fix** (`TandemProxies.Pacify`, `TandemNpcs.KeepController`): the
+  target tracker cleared and switched off, vanilla's own pair for an
+  aggressive crowd NPC it quiets (`NPCPuppet.UnregisterAggressiveNPC`,
+  `final.reds (2.50)` 110770; `Wake` switches it on); and ours back on any
+  ready, standing, unseated proxy outside a workspot whose idle controller
+  runs again (the idle hook's request, as for a player's puppet:
+  `npcs::ControllerBack`, every 0.5 s at most). [2.5-untested]
