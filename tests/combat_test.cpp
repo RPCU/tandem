@@ -195,3 +195,23 @@ TEST_CASE(
   CHECK(combat::LastBlowOf(30.f, 40.f, false, true) == OwnBlow::NotLast);
   CHECK(combat::LastBlowOf(0.f, 0.f, false, true) == OwnBlow::NotLast);
 }
+
+TEST_CASE("a puppet is seen by our NPCs unless its V is cloaked or watches the host's moment") {
+  CHECK(combat::PuppetSeen(0, false));
+  // Crouched (bit 4) is still seen; camo (1) and the blocking camo (3) not.
+  CHECK(combat::PuppetSeen(4, false));
+  CHECK_FALSE(combat::PuppetSeen(1, false));
+  CHECK_FALSE(combat::PuppetSeen(3, false));
+  // A spectator is parked out of sight.
+  CHECK_FALSE(combat::PuppetSeen(0, true));
+}
+
+TEST_CASE("a proxy's own hit on our V is kept only during a paired grab") {
+  // The boss's grab blows while our V is held in its workspot (boss-animals).
+  CHECK(combat::KeepsProxyHit(true, true));
+  // Any other proxy hit: the owner's game hits the puppet and sends it.
+  CHECK_FALSE(combat::KeepsProxyHit(true, false));
+  // On something else than our V (another proxy, a prop): never.
+  CHECK_FALSE(combat::KeepsProxyHit(false, true));
+  CHECK_FALSE(combat::KeepsProxyHit(false, false));
+}

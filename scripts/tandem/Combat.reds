@@ -338,8 +338,25 @@ public abstract class TandemCombat {
   // dropped (boss-animals' HMG, 2026-11-29: 283 shots to land, none on our
   // V, 18 hits dropped).
   public static func DropProxyOwn(game: GameInstance, hitEvent: ref<gameHitEvent>) -> Void {
-    let ourV = hitEvent.target == GetPlayer(game);
-    TandemNative.LogDebug(s"combat: a proxy's own hit dropped (the host's NPC is the one that attacks): on \(ourV ? "our V" : EntityID.ToDebugStringDecimal(hitEvent.target.GetEntityID())), type \(EnumInt(hitEvent.attackData.GetAttackType()))");
+    let player = GetPlayer(game);
+    let ourV = hitEvent.target == player;
+    let held = ourV && GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(player);
+    TandemNative.LogDebug(s"combat: a proxy's own hit dropped (the host's NPC is the one that attacks): on \(ourV ? "our V" : EntityID.ToDebugStringDecimal(hitEvent.target.GetEntityID())), type \(EnumInt(hitEvent.attackData.GetAttackType()))\(held ? ", our V in a workspot not tagged Grab" : "")");
+  }
+
+  // Guest: a proxy's own hit on our V while our V is held in a paired grab
+  // (a workspot tagged Grab: vanilla's mark, TemporaryUnequipDecisions,
+  // final.reds 545452). A boss's grab pairs it with its victim; the owner's
+  // game cannot pair it with our puppet (nothing of the grab reached the
+  // puppet there: boss-animals, boss-sasquatch), so the pair plays on our
+  // game alone, our V and the proxy, and its blows are dealt here, as
+  // vanilla deals them to its V (combat::KeepsProxyHit, research §13.206).
+  public static func PairedBlow(game: GameInstance, hitEvent: ref<gameHitEvent>) -> Bool {
+    let player = GetPlayer(game);
+    if !IsDefined(player) {
+      return false;
+    }
+    return TandemCombatRules.KeepsProxyHit(hitEvent.target == player, player.HasWorkspotTag(n"Grab"));
   }
 
   // The proxy whose weak spot a player's fire hit (0: none).
@@ -838,8 +855,17 @@ private final func DealDamages(hitEvent: ref<gameHitEvent>) {
     this.TandemDealOnPuppet(game, victim, hitEvent);
     return;
   }
-  // Guest: a proxy attacks nobody (the host's NPC does, as PlayerHit).
+  // Guest: a proxy attacks nobody (the host's NPC does, as PlayerHit), but
+  // for the blows of a paired grab that holds our V, which only our game
+  // plays (TandemCombat.PairedBlow).
   if TandemOutcomes.IsProxyComputed(game, hitEvent) {
+    if TandemCombat.PairedBlow(game, hitEvent) {
+      let had = TandemCombat.Health(game, hitEvent.target);
+      wrappedMethod(hitEvent);
+      let left = TandemCombat.Health(game, hitEvent.target);
+      TandemNative.LogDebug(s"combat: npc hit applied to our V: \(hitEvent.attackComputed.GetTotalAttackValue(gamedataStatPoolType.Health)) damage, health \(had) -> \(left) (a paired grab's blow, type \(EnumInt(hitEvent.attackData.GetAttackType())), dealt by its proxy here: the owner's game holds no pair with our puppet)");
+      return;
+    }
     TandemCombat.DropProxyOwn(game, hitEvent);
     return;
   }

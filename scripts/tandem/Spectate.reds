@@ -913,6 +913,11 @@ public class TandemSpectate {
     }
   }
 
+  // That player watches the host's moment (its puppet parked, unseen).
+  public func IsSpectator(player: Uint32) -> Bool {
+    return ArrayContains(this.m_spectators, player);
+  }
+
   // Every second or so: a puppet built again is unseen again.
   public func KeepSpectatorsHidden() -> Void {
     for player in this.m_spectators {

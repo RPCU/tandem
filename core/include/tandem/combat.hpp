@@ -120,6 +120,31 @@ ShotAim AimOf(bool named, bool combatTarget, bool point, float distance);
 enum class OwnBlow : std::uint8_t { NotLast = 0, Kill = 1, KnockOut = 2 };
 OwnBlow LastBlowOf(float damage, float health, bool nonlethal, bool defeatMechanic);
 
+// ---- Every game: whether our NPCs see a remote V's puppet (Stealth.reds KeepSeen) ----
+
+// NPC senses see a puppet through its grafted visible object (Body.reds).
+// Vanilla switches an NPCPuppet's off when its body is built
+// (NPCPuppet.OnPostInitialize, final.reds 106825: a living NPC is seen as an
+// agent, its visible object is for its corpse) and its downed-body tasks
+// switch it on and off again; a puppet left so read detection 0 to every
+// NPC, and melee NPCs only taunted at it (pair-combat-target, 2026-12-02;
+// research §13.206). Seen unless its V's camo is on (`stealthFlags` bit 1,
+// what Stealth.reds' Apply hides it for) or its V watches the host's
+// moment (Spectate.reds).
+bool PuppetSeen(std::int32_t stealthFlags, bool spectating);
+
+// ---- Guest: a proxy's own hit on our V (Combat.reds DealDamages) ----
+
+// A proxy attacks nobody: the NPC's owner hits the puppet and sends the hit
+// (PlayerHit). Except a paired grab: the boss's grab pairs it with its
+// victim in one workspot, and the owner's game cannot pair it with a puppet
+// (nothing of the grab reaches the puppet there: boss-animals,
+// boss-sasquatch, 2026-12-01 to 12-05), while our game plays the pair with
+// our V and the proxy (our V in a workspot tagged `Grab`, vanilla's own
+// mark, TemporaryUnequipDecisions, final.reds 545452). The pair's blows are
+// then only ever dealt here: kept, as vanilla deals them to its V.
+bool KeepsProxyHit(bool onOurV, bool ourVGrabbed);
+
 // The session's rules (proto::Rules).
 inline bool FriendlyFire(const proto::Rules &rules) {
   return (rules.flags & proto::kRuleFriendlyFire) != 0;

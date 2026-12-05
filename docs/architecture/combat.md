@@ -94,7 +94,10 @@
   a guest's puppet or a guest's car copy and is not a strike (the guest's
   effects, explosions, collisions, computed there already) is dropped
   before its pipeline; on a guest, a proxy's own hit on our V (a death
-  explosion) is dropped (the host's NPC attacks, as `PlayerHit`); on every
+  explosion) is dropped (the host's NPC attacks, as `PlayerHit`), but for
+  a paired grab's blows while our V is held in a workspot tagged `Grab`
+  (`TandemCombat.PairedBlow`, `combat::KeepsProxyHit`: the owner's game
+  holds no pair with the puppet, research §13.206); on every
   game, a remote V's puppet deals no damage but through a strike or an
   `AreaHit` (`TandemOutcomes.IsRemoteComputed`: the copies of its thrown
   objects too), and on a guest a proxy deals none but the shots the host

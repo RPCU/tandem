@@ -140,4 +140,12 @@ public native class TandemCombatRules extends IScriptable {
   // Guest: our hit on a proxy: 0 not the last of its health, 1 a kill, 2 a
   // knock-out (non-lethal, its defeat mechanic on: its owner's word follows).
   public static native func LastBlow(damage: Float, health: Float, nonlethal: Bool, defeatMechanic: Bool) -> Int32
+  // Every game: whether our NPCs see a remote V's puppet (its grafted
+  // visible object on): unless its V's camo is on (stealth flags bit 1) or
+  // it watches the host's moment.
+  public static native func PuppetSeen(stealthFlags: Int32, spectating: Bool) -> Bool
+  // Guest: a proxy's own hit kept: on our V while our V is held in a paired
+  // grab (a workspot tagged Grab), which the owner's game cannot play with
+  // our puppet.
+  public static native func KeepsProxyHit(onOurV: Bool, ourVGrabbed: Bool) -> Bool
 }
