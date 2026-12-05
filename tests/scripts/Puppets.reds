@@ -103,6 +103,14 @@ public abstract class VmStubsPuppets {
   }
 }
 
+// The switch itself is the game's (its components, its AI, vanilla's
+// incapacitated state): recorded here, what DriveContact asks of it tested.
+@replaceMethod(TandemPuppetDriving)
+public static func SetCollider(body: ref<NPCPuppet>, on: Bool) -> String {
+  TandemVmSetStr("collider", on ? "on" : "off");
+  return " AI collider";
+}
+
 @addMethod(TandemSystem)
 public func VmTestPuppet(player: Uint32, body: ref<Entity>) -> ref<TandemPuppet> {
   let puppet = new TandemPuppet();
@@ -160,6 +168,7 @@ public class TandemVmTestPuppets {
     TandemVmSetTime(1.0);
     system.VmTestDrive();
     TandemVmAssert(puppet.colliderOff, "touching: off");
+    TandemVmEqualStr(TandemVmGetStr("collider"), "off", "switched off");
     TandemVmAssert(StrBeginsWith(TandemVmGetStr("log"), "player 7: its collider off (our V 0.5"), "said");
     TandemVmSetStr("log", "");
     TandemVmPlace(ours, EntityID.FromHash(9104ul), new Vector4(0.0, 3.0, 0.0, 1.0), 0.0);
@@ -169,6 +178,7 @@ public class TandemVmTestPuppets {
     TandemVmPlace(ours, EntityID.FromHash(9104ul), new Vector4(0.0, 0.0, 0.0, 1.0), 0.0);
     system.VmTestDrive();
     TandemVmAssert(!puppet.colliderOff, "5 m apart: on again");
+    TandemVmEqualStr(TandemVmGetStr("collider"), "on", "switched on");
     TandemVmAssert(StrBeginsWith(TandemVmGetStr("log"), "player 7: its collider on again (our V 5"), "said");
   }
 

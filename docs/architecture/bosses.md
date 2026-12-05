@@ -274,7 +274,7 @@ master)`; `workDynamicSyncBindCommandData`, `workSyncAnimClip` in RTTI).
    target. Its grab is a finisher pair whose victim half only V's
    first-person body has: whether it lands on a puppet is open; the
    owner's probes (`threats: npc N's attack … starts at puppet`, `… action
-   fails on its condition`) say what its AI tries. Out of reach, it still
+fails on its condition`) say what its AI tries. Out of reach, it still
    walks around the local V (`FindNavmeshPointAroundThePlayer`).
 2. **A quest's own target**: quest nodes that aim an attack at "the
    player" (`questUseWeapon_ChimeraMetalstorm_NodeType`) aim at the host's

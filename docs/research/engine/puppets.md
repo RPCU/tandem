@@ -343,5 +343,13 @@ both games' logs), `final.reds (2.50)`.
   turns it off for an animated action while the NPC keeps moving.
   Shots still hit such a body (a grappled shield is shot). [2.5-untested]
   for a puppet's controller with the collider off
+- The flag alone does not stop it: pair-same-spot on main 073c6377
+  (2026-12-05 15:06, instances a and c) logged `its collider off` on both
+  games, and the two Vs still ran 28 m in 8 s at 5 m/s (the host's copy
+  of the partner from (-1158.8, 2012.2) to (-1185.5, 2001.8)). Either the
+  puppet resolves no `npcCollision` (then `UpdateCollisionState` does
+  nothing) or that collider is not what pushes. Now the AI component's
+  `DisableCollider` and every `SimpleColliderComponent` are switched
+  directly, and the line names what was. [2.5-verified] for the run
 - Used: core `puppets::ColliderOff`, `PuppetDriving.reds` `DriveContact`;
   `players.md`, "Two Vs on one spot"; scenario `pair-same-spot`.
