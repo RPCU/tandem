@@ -348,8 +348,8 @@ public class TandemOutcomes {
   }
 
   // (probe) Our V's hit on a proxy that ended with nothing for the host:
-  // why. Gorilla arms' charged blows sent no strike at all (arms-guest b30,
-  // b32: only light ones landed; a corpse in the way, blocked, or no damage).
+  // why. Gorilla arms' charged blows never came here (arms-guest b30, b32,
+  // 2026-12-05): swung out of their reach (combat.md §13.201).
   private func SayUnmeasured(hitEvent: ref<gameHitEvent>) -> Void {
     let data = hitEvent.attackData;
     let player = GetPlayer(this.m_game);

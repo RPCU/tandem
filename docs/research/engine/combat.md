@@ -1081,14 +1081,34 @@ pair-blade-deflect (b32, host instance a, partner c; arms-guest also b30).
   charged leap lands (type 12). A previous arm's kill lay 2 m from the
   target. Our V's hit on a proxy that ends with no strike now says why
   (`outcomes: our hit on proxy N sent nothing: type, attack, damage left,
-dead, blocked, deflected, dodged, no damage, immortal`). Cause open.
-  [2.5-untested] On 2026-12-05 (arms-guest, instance c) the three charged
-  blows ran (the host heard each swing, weapon event 200; 1.64 to 1.77 m
-  off, facing within 4°) and that line never came: no hit reached the
-  proxy's pipeline, so the blow misses before our code. Light swings
+dead, blocked, deflected, dodged, no damage, immortal`). On 2026-12-05
+  (arms-guest, instance c) the three charged blows ran (the host heard
+  each swing, weapon event 200; 1.64 to 1.77 m off, facing within 4°) and
+  that line never came: no hit reached the proxy's pipeline. Light swings
   landed (2 of 6, `Items.StrongArms_inline24` by CET's names, type 7).
-  arms-guest notes the gorilla arms' charged strikes, not asserts them.
   [2.5-verified]
+- **Why: out of reach, on any NPC.** The gorilla arms' `Range` is 1.5
+  (`Items.Strong_Arms_Handling_Stats`; mantis blades 2.0, monowire 10).
+  Their charged attack (`StrongArmsAttacks.StrongArmsStrongAttack1`-`3`,
+  StrongMelee, effect `melee`/`impact`) is a sideways sweep (start
+  (0.5, 0, 0), end (-0.5, 0, 0)), so `CreateMeleeAttack` (`:287560`) moves
+  it `Range / 2` ahead of the camera with a box `Range` deep: it ends at
+  1.5 m. The light jab is a thrust (`isThrust`, its end at `Range`, its
+  0.25 m box beyond). Nothing brings V closer: `enableAdjustingPlayerPositionToTarget`
+  is true only on mounted attacks (the move-to-target in
+  `MeleeAttackGenericEvents.OnEnter`), and `AddAttackImpulse` gives no
+  step when `GetTargetObject` finds a target within 5 m (the 4 m/s
+  `cameraSpaceImpulse` needs forward input too). Only the Relic's charged
+  one-punch slides V to its target (`LeapToTarget`, its hit queued when V
+  is within 1.25 m). The mantis blades' charged attack lands from a leap.
+  So from 1.64-1.78 m (b30, b32, 2026-12-05: twelve blows) the sweep
+  falls short of any NPC, proxy or not; light jabs landed up to 1.76 m and
+  missed from 1.70 m. The proxy is not the cause: arms.pilot now charges
+  from 1.2 m and arms-guest asserts the gorilla arms' strong melee again.
+  The first blow of 2026-12-05 was also cut short: a proxy's own quick
+  melee on our V (dropped at `DealDamages`) still put
+  `BaseStatusEffect.QuickMeleeStun` on it (3 times in that run).
+  [2.5-untested]
 
 ### 13.202 Whom an NPC fights among two Vs; a turret's take; Woodman (2026-12-05, 2.50 scripts and the b32 two-game logs read, not run)
 

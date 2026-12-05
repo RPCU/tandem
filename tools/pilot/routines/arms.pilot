@@ -27,10 +27,13 @@ walk target within 1.8 timeout 20
 # at our feet: facing it within 8° then is slow and not needed (pair-arms
 # 2026-11-29: 33° off after 4 s, the routine stopped). Each approach is
 # optional: a target that staggers away ends no routine (pair-arms b30:
-# 4.9 m off after 10 s).
+# 4.9 m off after 10 s). A charged blow comes from 1.2 m: the gorilla
+# arms' strong attack sweeps sideways no farther than their range (1.5 m
+# from the camera) and never steps in, so from 1.64-1.78 m it missed every
+# NPC (arms-guest b30, b32, 2026-12-05; combat.md §13.201).
 repeat 3
   if tdead == 0
-    optional walk target within 1.8 timeout 10
+    optional walk target within 1.2 timeout 10
     optional act look target 1
     optional face target tolerance 8 timeout 4
     trigger rt 1 1.4
