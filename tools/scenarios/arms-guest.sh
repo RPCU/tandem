@@ -1,4 +1,4 @@
-# As a guest, our V's arm cyberware on the host's NPCs: mantis blades, gorilla arms and monowire installed and drawn, swung and charged at a proxy by the pilot, each hit a melee strike naming its attack record, the charged ones strong melee, the status effects they put on the proxy sent to its owner
+# As a guest, our V's arm cyberware on the host's NPCs: mantis blades, gorilla arms and monowire installed and drawn, swung and charged at a proxy by the pilot, each hit a melee strike naming its attack record, the charged ones strong melee, the status effects they put on the proxy sent to its owner, none of the proxy's own swings stunning our V
 # shellcheck shell=bash disable=SC2317,SC2153 # (SC2153: $RECORD is tools/scenario.sh's)
 # combat-coverage.md, "Arm cyberware". The swings are the game's own (the
 # pilot's pad: light taps, then the trigger held for the charged attack).
@@ -27,6 +27,10 @@ arm_run() {
   # m every one missed, as on any NPC: combat.md §13.201).
   expect_peer 'npc [0-9]+ struck by player [0-9]+: .*, type 12, attack 0x[0-9a-f]{6,}' 5
   note "$record: $(since | grep -cE "combat: status effect $RECORD on proxy [0-9]+ sent to its owner") status effect(s) of our hits sent to the host"
+  # The proxy's own swings at our V act on nothing by themselves (the idle
+  # host sends no hit): no stun cuts our blows short (combat.md §13.201).
+  note "$record: $(since | grep -cE "combat: a proxy's own hit's status effects dropped: on our V") proxy swing(s) at our V without their status effects"
+  reject 'status: our V shows [1-9].*BaseStatusEffect\.QuickMeleeStun'
 }
 arm_run Items.MantisBlades Cyb_MantisBlades
 arm_run Items.StrongArms Cyb_StrongArms

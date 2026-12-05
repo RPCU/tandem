@@ -1151,6 +1151,14 @@ private final func PostProcess(hitEvent: ref<gameHitEvent>) {
   if TandemHitsTaken.IsShown(GetGameInstance(), hitEvent) {
     return;
   }
+  // Guest: a proxy's own hit puts no status effect on its target (a quick
+  // melee's BaseStatusEffect.QuickMeleeStun on our V, arms-guest
+  // 2026-12-05), nor returned damage on itself: the owner's hit and
+  // NpcEffect do (combat::RunsProxyHitStage). A paired grab's blow keeps
+  // them.
+  if TandemOutcomes.IsProxyComputed(GetGameInstance(), hitEvent) && !TandemCombat.RunsProxyStage(GetGameInstance(), hitEvent, 2) {
+    return;
+  }
   wrappedMethod(hitEvent);
 }
 

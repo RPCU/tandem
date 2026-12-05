@@ -148,6 +148,10 @@ public native class TandemCombatRules extends IScriptable {
   // grab (a workspot tagged Grab), which the owner's game cannot play with
   // our puppet.
   public static native func KeepsProxyHit(onOurV: Bool, ourVGrabbed: Bool) -> Bool
+  // Guest: a stage of a proxy's own hit run here (0 damage, 1 hit reaction,
+  // 2 status effects and returned damage): all for a paired grab's blow;
+  // else no damage nor effects, and on our V a reaction only once defended.
+  public static native func RunsProxyHitStage(stage: Int32, onOurV: Bool, ourVGrabbed: Bool, defended: Bool) -> Bool
   // Every game: a remote V's status effect worn for real by its puppet, a
   // mark with no gameplay (no stats, stat pools, items, non-visual
   // effectors or AI data): what NPCs read on their target (a boss's grab).

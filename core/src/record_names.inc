@@ -292,6 +292,7 @@
 {0x1f55b8fa26ull, "BaseStatusEffect.SystemCollapse"},
 {0x1f5b21e321ull, "Condition.NotIsUsingOffMeshLink"},
 {0x1f668e7484ull, "BaseStatusEffect.GagOpportunity"},
+{0x1f6bfb45b8ull, "BaseStatusEffect.QuickMeleeStun"},
 {0x1f7678ebc7ull, "GameplayRestriction.FastForward"},
 {0x1f7b89b550ull, "MinigameAction.NetworkLootMoney"},
 {0x1f82a84d01ull, "Condition.AbilityHasSandevistan"},
