@@ -797,7 +797,7 @@ public class TandemTurrets extends ScriptableSystem {
     } else if Equals(verb, "provoke") {
       // Our copy takes our own V as a target (as the host's takes a puppet):
       // a spot's turret is not always hostile to V, or has it in sight.
-      TandemNative.Log(s"turrets: \(hex) takes our V as a target: \(turret.TandemTake(ours)) (followed \(TandemTurrets.Follows(turret)), the police's \(turret.GetDevicePS().IsPartOfPrevention())); \(turret.TandemSenses())");
+      TandemNative.Log(s"turrets: \(hex) takes our V as a target: \(turret.TandemTake(ours)) (followed \(TandemTurrets.Follows(turret)), the police's \(turret.GetDevicePS().IsPartOfPrevention())); \(turret.TandemSenses()); \(turret.TandemTakeGates(ours))");
     } else if Equals(verb, "engage") {
       let system = TandemSystem.Of(game);
       let players = IsDefined(system) ? system.PuppetPlayers() : [];
@@ -989,6 +989,21 @@ public func TandemSenses() -> String {
   let state = EnumValueToString("ESensorDeviceStates", Cast<Int64>(EnumInt(this.GetSensorDeviceState())));
   let detects = IsDefined(ps) && ps.GetBehaviourCanDetectIntruders();
   return s"security system \(alarm), sensor \(state), follows a target \(IsDefined(this.GetCurrentlyFollowedTarget())), detects intruders \(detects)\(this.TandemFireState())";
+}
+
+// (probe) What TandemEngage and the game's RecognizeTarget (final.reds
+// (2.50):135342) check before a target is followed: pair-turret's copy
+// took the partner's V in b28 and b30 and refused it in b29 and b32
+// (`follows a target false`), with nothing saying which gate.
+@addMethod(SensorDevice)
+public func TandemTakeGates(target: ref<GameObject>) -> String {
+  let ps = this.GetDevicePS();
+  if !IsDefined(ps) || !IsDefined(target) {
+    return "gates: no device state or no target";
+  }
+  let health = GameInstance.GetStatPoolsSystem(this.GetGame()).GetStatPoolValue(Cast<StatsObjectID>(target.GetEntityID()), gamedataStatPoolType.Health, true);
+  let forced = EntityID.IsDefined(ps.GetForcedTargetID());
+  return s"gates: on \(ps.IsON()), turned \(ps.IsAttitudeChanged()), controlled \(ps.IsControlledByPlayer()), in hands \(this.TandemInHands()), target's agent \(IsDefined(target.GetAttitudeAgent())), its health \(health) %, defeated \(ScriptedPuppet.IsDefeated(target)), follow mode \(ps.IsInFollowMode()), a forced target \(forced), attitude to it \(EnumInt(GameObject.GetAttitudeTowards(this, target)))";
 }
 
 // For the log (turret-host, turret-guest: a lock that never fired, a take

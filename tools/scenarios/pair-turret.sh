@@ -23,7 +23,14 @@ mark
 pmark
 # The partner's copy takes the partner's V: said, the host's turret takes
 # its puppet and fires; the partner's copy fires those shots at its V.
-pcmd turret provoke
+# Asked again while refused: the partner's copy, streamed in by its V's
+# teleport a second before, refused it in b29 and b32 (`follows a target
+# false`) and took it in b28 and b30; the line now says which gate held.
+for _ in 1 2 3 4; do
+  pcmd turret provoke
+  psince | has -E "turrets: $turret takes our V as a target: true" && break
+  pause 3 # settle: the copy's own first ticks before it is asked again; its refusal line says why
+done
 expect_partner "turrets: our copy of $turret has our V: said to the host" 15
 expect "turrets: player [0-9]+'s copy of $turret has its V: our turret takes its puppet \\(true\\)" 10
 expect "turrets: our turret $turret fires at [0-9a-f]+: told to the guests" 20
