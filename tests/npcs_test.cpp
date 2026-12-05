@@ -404,3 +404,19 @@ TEST_CASE("npcs: a stray proxy is put back: far at once, near after 2 s, out of 
   CHECK_FALSE(npcs::PutBack(true, 25.0f, 10.0f, 30.0f));
   CHECK(npcs::PutBack(true, 25.0f, 10.0f, 30.1f));
 }
+
+TEST_CASE("npcs: a proxy out of its seat for 1 s is seated again, 5 times in a row at most") {
+  // In its seat, dead or knocked out: no timer.
+  CHECK(npcs::SeatLost(true, true, 0, 10.0f, 12.0f).since == 0.0f);
+  CHECK_FALSE(npcs::SeatLost(false, false, 0, 10.0f, 12.0f).due);
+  // Out of it: from now, due 1 s on.
+  auto s = npcs::SeatLost(true, false, 0, 0.0f, 10.0f);
+  CHECK(s.since == 10.0f);
+  CHECK_FALSE(s.due);
+  CHECK_FALSE(npcs::SeatLost(true, false, 0, 10.0f, 10.9f).due);
+  s = npcs::SeatLost(true, false, 4, 10.0f, 11.0f);
+  CHECK(s.due);
+  CHECK(s.since == 10.0f);
+  // After five tries in a row it is left there.
+  CHECK_FALSE(npcs::SeatLost(true, false, 5, 10.0f, 20.0f).due);
+}

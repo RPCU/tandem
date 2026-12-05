@@ -87,6 +87,12 @@ public class TandemNpcProxy {
   public let seatRetryAt: Float;
   public let seatedIn: EntityID;
   public let seatedSlot: CName;
+  // Seated, whether it still is (CheckSeated): when to look next, since when
+  // it is out of its seat (0: not), and how often it was seated again since
+  // it was last found in it.
+  public let seatCheckAt: Float;
+  public let seatLostAt: Float;
+  public let seatTries: Int32;
   // Since when its body is here (0: not seen yet): seated a second later.
   public let bodySince: Float;
   // Kept out of its seat and out of sight while our own V rides.
@@ -1488,6 +1494,7 @@ public class TandemNpcs {
         known.seat = slot;
         known.seatOwner = TandemStreet.SeatOwner(car);
         TandemNative.SendNpcSeat(known.npc, known.seatOwner, slot);
+        TandemNative.LogDebug(s"npcs: \(known.npc) sits in \(NameToString(slot)) of shared vehicle \(car)");
       }
     }
   }
@@ -2003,6 +2010,7 @@ public class TandemNpcs {
       }
       proxy.reattachAt = 0.0;
     }
+    this.CheckSeated(proxy, now);
     if TandemNpcRules.SeatIdle(proxy.seatChanged, proxy.seatRetryAt, now) {
       return;
     }
@@ -2042,6 +2050,46 @@ public class TandemNpcs {
       return;
     }
     this.SeatIn(proxy, npc, now);
+  }
+
+  // A proxy seated here still sits in its seat of the body its vehicle has
+  // here now. The seat is a mount request we never hear back from: two
+  // riders seated in a street car's copy were out of its seats 4 s on with
+  // nothing said, and the copy stayed empty while its owner's car had both
+  // (proof-seated, 2026-12-05). Out of it a second (the mount undone or never
+  // taken, the copy's body replaced): seated again as a seat its owner just
+  // said, through the same gates (npcs::SeatLost, five times in a row at most).
+  private func CheckSeated(proxy: ref<TandemNpcProxy>, now: Float) -> Void {
+    if !EntityID.IsDefined(proxy.seatedIn) || proxy.seatChanged || now < proxy.seatCheckAt {
+      return;
+    }
+    proxy.seatCheckAt = now + TandemNpcRules.SeatCheck();
+    let car = TandemTraffic.Body(this.m_game, proxy.seatedIn);
+    let mounted = IsDefined(car) && VehicleComponent.IsMountedToProvidedVehicle(this.m_game, proxy.id, car);
+    let inSeat = mounted && this.SeatBody(proxy.seatOwner) == proxy.seatedIn;
+    if inSeat {
+      proxy.seatTries = 0;
+    }
+    let lost = TandemNpcRules.SeatLost(!proxy.dead && !proxy.down, inSeat, proxy.seatTries, proxy.seatLostAt, now);
+    proxy.seatLostAt = lost.since;
+    if lost.due {
+      proxy.seatLostAt = 0.0;
+      proxy.seatTries += 1;
+      proxy.seatChanged = true;
+      proxy.seatRetryAt = 0.0;
+      TandemNative.Log(s"consistency: proxy \(proxy.npc) was out of its seat \(NameToString(proxy.seatedSlot)) of player \(proxy.seatOwner)'s vehicle (\(mounted ? "its body there replaced" : "not mounted")): seated again (\(proxy.seatTries))");
+    }
+  }
+
+  // The body of the vehicle a seat's owner names here: a player's car copy,
+  // or a shared street car's body (Traffic.reds).
+  private func SeatBody(owner: Uint32) -> EntityID {
+    let traffic = TandemTraffic.Of(this.m_game);
+    if TandemStreet.IsStreetSeat(owner) && IsDefined(traffic) {
+      return traffic.BodyOf(TandemStreet.CarOfSeat(owner));
+    }
+    let system = GameInstance.GetScriptableSystemsContainer(this.m_game).Get(n"TandemSystem") as TandemSystem;
+    return IsDefined(system) ? system.CarOf(owner) : EntityID.FromHash(0ul);
   }
 
   // Whether a proxy waits out of sight for its seat (true: not seated now).
@@ -2112,15 +2160,10 @@ public class TandemNpcs {
   // a free seat, one seat a second.
   private func SeatIn(proxy: ref<TandemNpcProxy>, npc: ref<GameObject>, now: Float) -> Void {
     let game = this.m_game;
-    let none = EntityID.FromHash(0ul);
-    let system = GameInstance.GetScriptableSystemsContainer(game).Get(n"TandemSystem") as TandemSystem;
-    let carId = IsDefined(system) ? system.CarOf(proxy.seatOwner) : none;
-    // A seat in a shared world vehicle: its proxy here (Traffic.reds).
+    // Its owner's car copy, or a shared world vehicle's proxy here.
+    let carId = this.SeatBody(proxy.seatOwner);
     let traffic = TandemTraffic.Of(game);
     let street = TandemStreet.IsStreetSeat(proxy.seatOwner) && IsDefined(traffic);
-    if street {
-      carId = traffic.BodyOf(TandemStreet.CarOfSeat(proxy.seatOwner));
-    }
     let car = TandemTraffic.Body(game, carId);
     let slot = TandemVehicles.FreeSlot(game, car, proxy.seatSlot, proxy.id);
     if !IsDefined(car) || !IsNameValid(slot) {
@@ -2152,6 +2195,8 @@ public class TandemNpcs {
     proxy.seatedSlot = slot;
     proxy.seatChanged = false;
     proxy.reattachAt = 0.0;
+    proxy.seatCheckAt = now + TandemNpcRules.SeatCheck();
+    proxy.seatLostAt = 0.0;
     // The seat places its body: its controller keeps still (a mounted
     // body's own transform reads as nonsense, (-16351, -14557, -16348), and
     // the controller walked it towards its target from there, 27 km away
@@ -2804,6 +2849,8 @@ public class TandemNpcs {
           this.Dispose(proxy);
         } else if EntityID.IsDefined(proxy.seatedIn) && IsDefined(body) {
           // Out of its seat first, deleted once off it (ProcessLeaving).
+          // (Said: its car's copy has one rider fewer from now on.)
+          TandemNative.LogDebug(s"npcs: proxy \(npc) leaves its seat \(NameToString(proxy.seatedSlot)) of player \(proxy.seatOwner)'s vehicle: no longer shared");
           TandemVehicles.Unseat(this.m_game, body, proxy.seatedIn, proxy.seatedSlot);
           TandemNative.HoldPuppet(TandemNative.NpcPuppetId(npc), false);
           let leaving = new TandemNpcLeaving();

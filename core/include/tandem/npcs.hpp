@@ -285,4 +285,15 @@ inline constexpr float kStraySeenFar = 20.0f;
 inline constexpr float kStraySeenNear = 10.0f;
 Since Stray(float off, bool ownerInWorkspot, float strayAt, float now);
 bool PutBack(bool seen, float off, float strayAt, float now);
+// A proxy seated here stays in its seat of the body its vehicle has here now
+// (looked at every kSeatCheck). Out of it (`inSeat` false: the mount undone
+// or never taken, or that body replaced) for kSeatLost: seated again, as a
+// seat its owner just said, kSeatTries times in a row at most. A dead or
+// knocked-out one is the engine's to lay out of its seat. (proof-seated
+// 2026-12-05: two riders seated in a street car's copy were out of its seats
+// 4 s on, nothing said, the copy empty while its owner's car had both.)
+inline constexpr float kSeatCheck = 0.5f;
+inline constexpr float kSeatLost = 1.0f;
+inline constexpr std::int32_t kSeatTries = 5;
+Since SeatLost(bool alive, bool inSeat, std::int32_t tries, float since, float now);
 } // namespace tandem::npcs
