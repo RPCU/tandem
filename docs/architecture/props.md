@@ -134,11 +134,12 @@ checked once a second (32 entries at most).
 - Commands: `tools/game.sh cmd props` (counts), `props look [HEX]`,
   `props push [M/S] [HEX]` (the prop named, else the one V looks at, as
   our V's touch: ours, or a push to the owner), `props at HEX`,
+  `props parts HEX` (each body of an entity, how it stands),
   `props find [M]` (the physics props round V); `test query prop HEX` (the body's place, how it
-  stands, the entity's place).
+  stands, the entity's place). A prop past part 0 is named `HEX/PART`.
 - Mock player: `--prop E:X,Y,Z[@S]` (its game moves the prop: 2 m east in
-  1.5 s, then at rest), `--push-prop E:X,Y,Z[@S]`; a push it hears moves
-  the prop along it; the props it hears are logged.
+  1.5 s, then at rest; `E/P`: its part P), `--push-prop E:X,Y,Z[@S]`; a push it hears moves
+  the prop along it, the same part; the props it hears are logged.
 
 ## Scenarios to run in game
 
@@ -146,22 +147,35 @@ Each ends in the scenario runner's `PASS` or `FAILED` line; the verdict is
 the bodies' places read on the game (`test query prop`) against the mock
 player's word.
 
-- **props-host**: the game hosts; V near a physics prop (`PROPS_AT`, else found: below); the mock
-  guest stands beside it; `props push`. Checks: the mock hears the prop
-  move and its rest, and the rest it heard is where the game's body lies
-  (within 0.25 m); the game is not held by anyone. Look for: the prop
-  tumbling as alone.
-- **props-guest**: the game joins a mock host at the prop; the mock moves
-  it 2 m east (`--prop`). Checks: our instance held to the host's word,
+- **props-host**: the game hosts, the mock guest beside our V; our V
+  breaks a breakable and a part it frees falls (`break_prop`, below): our
+  game follows it (the break's freed parts, `FollowBroken`), then
+  `props push` on it. Checks, each time: the mock hears the part move and
+  its rest, and the rest it heard is where the game's body lies (within
+  0.25 m); the game is not held by anyone; the touches the engine told
+  are noted (Open). Look for: the part tumbling as alone.
+- **props-guest**: our break first, out of any session (as the host's
+  break replayed here frees it in play), then the game joins a mock host
+  at the freed part; the mock moves it 2 m east (`--prop E/P`). Checks: our instance held to the host's word,
   then at rest within 0.25 m of the host's rest, given back to our physics
   (not kinematic). Then `props push`: the mock hears our push, moves it,
   and our body lies at its new rest. Look for: no stutter while held, no
   hop at the rest.
-- **props-latecomer**: the mock host moved the prop before we joined (our
+- **props-latecomer**: our break first, as props-guest; the mock host
+  moved the freed part before we joined (our
   game out of any session until its rest: `coop leave`, then `coop join`);
   our body is put at the record's rest within 0.25 m.
-- All three need a physics prop: `props look` must say `simulated true
-kinematic false`, and the game finds it itself, no spot found by hand.
+- All three need a body physics moves, made as a player makes one, no
+  spot found by hand: no placed entity's body is dynamic before something
+  hits it (none says `simulated true kinematic false` before). `break_prop` (`tools/scenario.sh`) stands V by breakables
+  (`find_glass`), and breaks them nearest first by their own destruction
+  components (`glass part HEX`: `TriggerDestruction`, what a shot or a car
+  sets off), `PROPS_BREAKS` (8) at most, one with no body skipped; it reads
+  each body before and 3 s after (`props parts HEX`), and the prop is the
+  first part simulated, not kinematic and 0.2 m or more from where it
+  stood: a part physics did not move is none. The props sync follows a
+  break's freed parts only when simulated and not kinematic.
+  Before 2026-12-05 they searched for a body dynamic already:
   `props find [M]` (`TandemPropSync.FindAround`) walks the entities within
   M m of our V (50 by default): the game's own entity list
   (`GameInstance.GetEntityList`, which `PlayerDevelopmentData.ScaleNPCsToPlayerLevel`
@@ -184,8 +198,13 @@ kinematic false`, and the game finds it itself, no spot found by hand.
   of five spots); all static or kinematic but 3 at -1390.79 1963.74 -25.02,
   and those 3 away from their entity. A second run (props-latecomer,
   2026-12-05) found none at 18 spots (fixtures and the 16 gang pins): 4 to
-  104 placed bodies each, every one static or kinematic.
-  `find_prop` (`tools/scenario.sh`) asks it at `PROPS_AT`, the spot found
+  104 placed bodies each, every one static or kinematic. A third
+  (props-host, 34 places, colliders' bodies too): none either; the
+  kinematic ones by class mostly FakeDoor, VendingMachine, Door,
+  ElectricLight, LootContainerObjectAnimatedByTransform, TV, CrossingLight,
+  TrafficLight, plain `gameObject` (5 to 24 at some places),
+  DestructibleRoadSign; 0 moving past part 0.
+  `find_prop` (`tools/scenario.sh`, removed) asked it at `PROPS_AT`, the spot found
   last (`prop X Y Z` in `.cache/spots.txt`, an instance's under `.cache/instances/NAME/`), every fixture,
   then the 64 activity pins of every sort nearest the test field
   (`fixture pins 64 any`, `PROPS_PINS`), within `PROPS_RADIUS` m (50), a
@@ -193,8 +212,8 @@ kinematic false`, and the game finds it itself, no spot found by hand.
   at most (720; 480 until 2026-12-05); a spot with none is marked `noprops` there and skipped
   until every one is (the older `noprop` and `propless` marks are
   dropped). The
-  nearest is read again by name (`props look HEX`): the line the
-  scenarios take the prop from. (Before 2026-12-05: eight headings of
+  nearest was read again by name (`props look HEX`): the line the
+  scenarios took the prop from. (Before 2026-12-05: eight headings of
   `props look` at each fixture, and a known prop, `PROP_KNOWN` "SPOT HEX".)
   A body kinematic by design (the vending machine V faces at
   `kabuki-market`, 2026-11-28) or static (`simulated false`: the
@@ -204,10 +223,10 @@ kinematic false`, and the game finds it itself, no spot found by hand.
   told; pushed on 2026-12-05 it rested where it stood, 0 touches) moves by
   no physics in any game: `props find` passes over it, `props push`
   refuses it, and a held instance is given back the kinematic state it
-  had, not forced off. How many entity props physics moves stand near the
-  fixtures is not known yet (§13.171: about 9 in 10 of the street's are
-  world nodes; of 1,963 entity bodies counted in Kabuki, 4 Dynamic and 144
-  left to their mesh).
+  had, not forced off. Entity props physics moves before a hit: none
+  measured near the fixtures (above; §13.171: about 9 in 10 of the
+  street's are world nodes; of 1,963 entity bodies counted in Kabuki, 4
+  Dynamic and 144 left to their mesh).
 
 ## Open
 

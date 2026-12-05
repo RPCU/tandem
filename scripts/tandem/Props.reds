@@ -24,10 +24,12 @@
 //   put it (a late joiner, a prop moved before our V came) is put there
 //   once its entity is in our world, checked once a second within 120 m.
 //
-// tools/game.sh cmd props (counts) | props look [HEX] (that prop, else the one V looks at) |
-// props push [M/S] [HEX] (pushes it, as our V's touch would) | props at HEX
-// (where a prop is here) | props find [M] (the physics props within M m of
-// our V); test query prop HEX (TestQuery.reds).
+// tools/game.sh cmd props (counts) | props look [HEX[/PART]] (that prop,
+// else the one V looks at) | props push [M/S] [HEX[/PART]] (pushes it, as
+// our V's touch would) | props at HEX[/PART] (where a prop is here) | props
+// parts HEX (each part of an entity, how it stands) | props find [M] (the
+// physics props within M m of our V); test query prop HEX[/PART]
+// (TestQuery.reds).
 
 public class TandemPropMotion {
   public let entity: EntityID;
@@ -337,7 +339,9 @@ public class TandemPropSync extends ScriptableSystem {
             let mesh = component as PhysicalMeshComponent;
             if IsDefined(mesh) {
               let body = mesh.CreatePhysicalBodyInterface();
-              if IsDefined(body) && body.IsSimulated() && !this.BrokenFollowed(id, part) && !this.Following(id, part) && this.HeldIndex(id, part) < 0 && !TandemObjects.PropTheirs(id, part) {
+              // Simulated and not kinematic: a part physics moves (one held
+              // kinematic stands where it stood: nothing to follow).
+              if IsDefined(body) && body.IsSimulated() && !body.IsKinematic() && !this.BrokenFollowed(id, part) && !this.Following(id, part) && this.HeldIndex(id, part) < 0 && !TandemObjects.PropTheirs(id, part) {
                 ArrayPush(this.m_brokenParts, id);
                 ArrayPush(this.m_brokenPart, part);
                 this.Start(id, part, body, now);
@@ -711,8 +715,13 @@ public class TandemPropSync extends ScriptableSystem {
       return;
     }
     if Equals(verb, "at") {
-      let hex = ArraySize(words) > 2 ? words[2] : "";
-      TandemNative.Log(s"props: \(hex) \(TandemPropSync.Where(game, TandemObjects.EntityFromHex(hex)))");
+      let word = ArraySize(words) > 2 ? words[2] : "";
+      TandemNative.Log(s"props: \(word) \(TandemPropSync.Where(game, TandemObjects.EntityFromHex(TandemPropSync.HexOf(word)), TandemPropSync.PartIn(word)))");
+      return;
+    }
+    if Equals(verb, "parts") {
+      let word = ArraySize(words) > 2 ? words[2] : "";
+      TandemPropSync.LogParts(GameInstance.FindEntityByID(game, TandemObjects.EntityFromHex(TandemPropSync.HexOf(word))), word);
       return;
     }
     if Equals(verb, "find") {
@@ -720,17 +729,20 @@ public class TandemPropSync extends ScriptableSystem {
       TandemPropSync.FindAround(game, ours, radius > 0.0 ? radius : TandemPropSync.FindRadius());
       return;
     }
-    // The prop named (a word of 16 hex digits: a known prop, found by its
-    // entity, streamed in near V), else the one V looks at. A test's
+    // The prop named (a word of 16 hex digits, HEX/PART for a part past 0:
+    // a known prop, found by its entity, streamed in near V), else the one
+    // V looks at. A test's
     // teleport leaves V looking level, over the low props (b30); rays cast
     // down instead crashed the game at the command (5cca1232, reverted).
     let hex = "";
+    let part = 0;
     let speed = TandemPropSync.PushSpeed();
     let w = 2;
     while w < ArraySize(words) {
       let word = words[w];
-      if StrLen(word) == 16 {
-        hex = word;
+      if StrLen(word) >= 16 {
+        hex = TandemPropSync.HexOf(word);
+        part = TandemPropSync.PartIn(word);
       } else {
         speed = StringToFloat(word);
       }
@@ -742,7 +754,7 @@ public class TandemPropSync extends ScriptableSystem {
     } else {
       object = GameInstance.GetTargetingSystem(game).GetLookAtObject(ours, true, true);
     }
-    let body = IsDefined(object) ? TandemPropSync.Body(object, 0) : null;
+    let body = IsDefined(object) ? TandemPropSync.Body(object, part) : null;
     if !IsDefined(body) || !EntityID.IsStatic(object.GetEntityID()) {
       // Which case it was, and how V looks (the sine of its view's pitch):
       // props-host saw none at any spot from 2026-11-29 on.
@@ -757,7 +769,7 @@ public class TandemPropSync extends ScriptableSystem {
     let id = object.GetEntityID();
     if Equals(verb, "look") {
       let pose = body.GetTransform();
-      TandemNative.Log(s"props: looks at \(TandemNative.EntityHex(id)) (\(NameToString(object.GetClassName()))) part 0 at \(pose.position.X) \(pose.position.Y) \(pose.position.Z) simulated \(body.IsSimulated()) kinematic \(body.IsKinematic()), \(FloatToStringPrec(TandemPropSync.FromEntity(object, body), 1)) m from its entity");
+      TandemNative.Log(s"props: looks at \(TandemNative.EntityHex(id)) (\(NameToString(object.GetClassName()))) part \(part) at \(pose.position.X) \(pose.position.Y) \(pose.position.Z) simulated \(body.IsSimulated()) kinematic \(body.IsKinematic()), \(FloatToStringPrec(TandemPropSync.FromEntity(object, body), 1)) m from its entity");
     } else if Equals(verb, "push") && (body.IsKinematic() || !body.IsSimulated()) {
       // Kinematic by design (a vending machine), or static (not simulated:
       // niwaki-plaza's ElectricLight, whose push moved nothing and told no
@@ -775,11 +787,11 @@ public class TandemPropSync extends ScriptableSystem {
           body.AddLinearImpulse(velocity * TandemPropSync.Mass(), true);
         }
         if this.m_you != 0u {
-          this.Start(id, 0, body, now);
+          this.Start(id, part, body, now);
         }
         TandemNative.Log(s"props: pushed \(TandemNative.EntityHex(id)) at \(speed) m/s: ours");
       } else {
-        this.Kick(id, 0, body, true, now);
+        this.Kick(id, part, body, true, now);
         body.SetIsKinematic(false);
         if !TandemObjects.SetBodyVelocity(body, velocity) {
           body.AddLinearImpulse(velocity * TandemPropSync.Mass(), true);
@@ -787,24 +799,52 @@ public class TandemPropSync extends ScriptableSystem {
         TandemNative.Log(s"props: pushed \(TandemNative.EntityHex(id)) at \(speed) m/s: another game runs our area");
       }
     } else {
-      TandemNative.Log(s"props: unknown command: \(command) (props, props look [HEX], props push [M/S] [HEX], props at HEX, props find [M])");
+      TandemNative.Log(s"props: unknown command: \(command) (props, props look [HEX[/PART]], props push [M/S] [HEX[/PART]], props at HEX[/PART], props parts HEX, props find [M])");
     }
   }
 
-  // Where a prop is in our world: its body's place, its entity's, how it
-  // stands (test query prop HEX; props at HEX).
-  public static func Where(game: GameInstance, id: EntityID) -> String {
+  // (test) A word naming a prop's part: HEX (part 0) or HEX/PART.
+  public static func HexOf(word: String) -> String {
+    return StrLen(word) > 16 ? StrLeft(word, 16) : word;
+  }
+  public static func PartIn(word: String) -> Int32 {
+    return StrLen(word) > 17 ? StringToInt(StrRight(word, StrLen(word) - 17)) : 0;
+  }
+
+  // (test) Each part of an entity, how it stands (props parts HEX): a
+  // break frees some (break_prop, tools/scenario.sh, reads them before and
+  // after it).
+  public static func LogParts(entity: ref<Entity>, word: String) -> Void {
+    if !IsDefined(entity) {
+      TandemNative.Log(s"props: parts of \(word): not in our world");
+      return;
+    }
+    let hex = TandemNative.EntityHex(entity.GetEntityID());
+    let part = 0;
+    let body = TandemPropSync.Body(entity, part);
+    while IsDefined(body) && part < 16 {
+      let pose = body.GetTransform();
+      TandemNative.Log(s"props: part \(part) of \(hex) at \(FloatToStringPrec(pose.position.X, 2)) \(FloatToStringPrec(pose.position.Y, 2)) \(FloatToStringPrec(pose.position.Z, 2)) simulated \(body.IsSimulated()) kinematic \(body.IsKinematic())");
+      part += 1;
+      body = TandemPropSync.Body(entity, part);
+    }
+    TandemNative.Log(s"props: parts of \(hex) (\(NameToString(entity.GetClassName()))): \(part)");
+  }
+
+  // Where a prop's part is in our world: its body's place, its entity's,
+  // how it stands (test query prop HEX[/PART]; props at HEX[/PART]).
+  public static func Where(game: GameInstance, id: EntityID, part: Int32) -> String {
     let sync = TandemPropSync.Get(game);
     let entity = GameInstance.FindEntityByID(game, id);
-    let body = TandemPropSync.Body(entity, 0);
+    let body = TandemPropSync.Body(entity, part);
     if !IsDefined(body) {
       return "none";
     }
     let pose = body.GetTransform();
     let how = "still";
-    if TandemObjects.PropTheirs(id, 0) {
+    if TandemObjects.PropTheirs(id, part) {
       how = "held";
-    } else if IsDefined(sync) && sync.Following(id, 0) {
+    } else if IsDefined(sync) && sync.Following(id, part) {
       how = "moving";
     }
     let at = entity.GetWorldPosition();
