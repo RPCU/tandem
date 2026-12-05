@@ -148,6 +148,10 @@ public native class TandemCombatRules extends IScriptable {
   // grab (a workspot tagged Grab), which the owner's game cannot play with
   // our puppet.
   public static native func KeepsProxyHit(onOurV: Bool, ourVGrabbed: Bool) -> Bool
+  // Guest: our V in a proxy's paired grab for one of its hits: its workspot
+  // tagged Grab, the grab attack itself, or an effect with gameplay that
+  // proxy's grab put on it still worn.
+  public static native func InPairedGrab(grabTag: Bool, grabAttack: Bool, heldByItsGrab: Bool) -> Bool
   // Guest: a stage of a proxy's own hit run here (0 damage, 1 hit reaction,
   // 2 status effects and returned damage): all for a paired grab's blow;
   // else no damage nor effects, and on our V a reaction only once defended.

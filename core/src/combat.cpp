@@ -130,6 +130,10 @@ bool PuppetSeen(std::int32_t stealthFlags, bool spectating) {
 
 bool KeepsProxyHit(bool onOurV, bool ourVGrabbed) { return onOurV && ourVGrabbed; }
 
+bool InPairedGrab(bool grabTag, bool grabAttack, bool heldByItsGrab) {
+  return grabTag || grabAttack || heldByItsGrab;
+}
+
 bool RunsProxyHitStage(ProxyHitStage stage, bool onOurV, bool ourVGrabbed, bool defended) {
   if (KeepsProxyHit(onOurV, ourVGrabbed))
     return true;

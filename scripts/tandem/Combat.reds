@@ -356,7 +356,54 @@ public abstract class TandemCombat {
     if !IsDefined(player) {
       return false;
     }
-    return TandemCombatRules.KeepsProxyHit(hitEvent.target == player, player.HasWorkspotTag(n"Grab"));
+    let onOurV = hitEvent.target == player;
+    return TandemCombatRules.KeepsProxyHit(onOurV, onOurV && TandemCombat.HeldInGrab(player, hitEvent));
+  }
+
+  // Guest: our V is in a proxy's paired grab for this hit of it
+  // (combat::InPairedGrab): our V's workspot is tagged Grab, or the hit is
+  // the grab itself (its attack named NPCGrabAttack: the Sasquatch
+  // archetype's SpecialGrabAttackNetwatcher, Cerberus's grabs; the effects
+  // it puts on our V start the pair), or our V still wears an effect with
+  // gameplay that this proxy's grab put on it (SasquatchGrabAttackEffect,
+  // whose continuous attacks are the pair's blows: research §13.208). The
+  // grab's effects were dropped as a proxy's own (boss-animals,
+  // 2026-12-05 16:31), so the boss never saw its mark and grabbed again.
+  public static func HeldInGrab(player: ref<PlayerPuppet>, hitEvent: ref<gameHitEvent>) -> Bool {
+    let grabAttack = TandemCombat.IsGrabAttack(hitEvent);
+    let by = TandemCombat.InstigatorOf(hitEvent);
+    if grabAttack {
+      player.tandemGrabbedBy = by;
+    }
+    let held = EntityID.IsDefined(by) && by == player.tandemGrabbedBy && TandemCombat.WearsEffectOf(player, by);
+    return TandemCombatRules.InPairedGrab(player.HasWorkspotTag(n"Grab"), grabAttack, held);
+  }
+
+  // The hit is a grab (its attack named NPCGrabAttack).
+  private static func IsGrabAttack(hitEvent: ref<gameHitEvent>) -> Bool {
+    let definition = hitEvent.attackData.GetAttackDefinition();
+    let record = IsDefined(definition) ? definition.GetRecord() : null;
+    return IsDefined(record) && Equals(record.AttackName(), n"NPCGrabAttack");
+  }
+
+  private static func InstigatorOf(hitEvent: ref<gameHitEvent>) -> EntityID {
+    let instigator = hitEvent.attackData.GetInstigator();
+    return IsDefined(instigator) ? instigator.GetEntityID() : EntityID.FromHash(0ul);
+  }
+
+  // Our V wears an effect with gameplay (no mark) that `by` put on it.
+  private static func WearsEffectOf(player: ref<PlayerPuppet>, by: EntityID) -> Bool {
+    let visuals = TandemStatusVisuals.Of(player.GetGame());
+    for effect in StatusEffectHelper.GetAppliedEffects(player) {
+      let worn = IsDefined(effect) ? effect.GetRecord() : null;
+      if IsDefined(worn) && effect.GetInstigatorEntityID() == by {
+        let look = IsDefined(visuals) ? visuals.Look(worn.GetID()) : null;
+        if !IsDefined(look) || !look.mark {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   // Guest: whether a stage of a proxy's own hit (IsProxyComputed) runs
@@ -366,7 +413,7 @@ public abstract class TandemCombat {
   public static func RunsProxyStage(game: GameInstance, hitEvent: ref<gameHitEvent>, stage: Int32) -> Bool {
     let player = GetPlayer(game);
     let onOurV = IsDefined(player) && hitEvent.target == player;
-    let grabbed = onOurV && player.HasWorkspotTag(n"Grab");
+    let grabbed = onOurV && TandemCombat.HeldInGrab(player, hitEvent);
     let data = hitEvent.attackData;
     let defended = IsDefined(data) && (data.WasBlocked() || data.WasDeflectedAny());
     if TandemCombatRules.RunsProxyHitStage(stage, onOurV, grabbed, defended) {
@@ -873,6 +920,10 @@ private final func ProcessHitReaction(hitEvent: ref<gameHitEvent>) {
   }
   wrappedMethod(hitEvent);
 }
+
+// Guest: the proxy whose grab last held our V (TandemCombat.HeldInGrab).
+@addField(PlayerPuppet)
+public let tandemGrabbedBy: EntityID;
 
 @wrapMethod(DamageSystem)
 private final func DealDamages(hitEvent: ref<gameHitEvent>) {

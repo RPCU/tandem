@@ -220,6 +220,16 @@ TEST_CASE("a V's status effect is worn for real by its puppet only when it is a 
   CHECK_FALSE(combat::WornForReal(true, 0, 0, 0, 0, true));
 }
 
+TEST_CASE("our V is in a proxy's paired grab by its workspot, the grab's own hit, or its effects") {
+  CHECK(combat::InPairedGrab(true, false, false));
+  // The grab attack itself (NPCGrabAttack), before any workspot: its effects
+  // start the pair (boss-animals, 2026-12-05 16:31).
+  CHECK(combat::InPairedGrab(false, true, false));
+  // SasquatchGrabAttackEffect's continuous blows while our V wears it.
+  CHECK(combat::InPairedGrab(false, false, true));
+  CHECK_FALSE(combat::InPairedGrab(false, false, false));
+}
+
 TEST_CASE("a proxy's own hit on our V is kept only during a paired grab") {
   // The boss's grab blows while our V is held in its workspot (boss-animals).
   CHECK(combat::KeepsProxyHit(true, true));
