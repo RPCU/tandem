@@ -490,6 +490,12 @@ struct NetThread::Impl {
             log::Info("watchdog: game thread held for 5 s (the game's time skip: its world "
                       "rebuilt, the engine's frames stopped behind it, {:.1f} s ago)",
                       static_cast<double>(now - runtime.SkipSignUs()) / 1e6);
+          else if (framesRun && lastVitals && lastVitals->life == proto::Life::Out)
+            // The death menu pauses the game as the pause menu does: a lost
+            // session's death screen waits for its player (soak-host's 78 to
+            // 315 s, 2026-12-05, read as a hang).
+            log::Info("watchdog: game thread paused for 5 s (our V is out: its death screen, "
+                      "or a pause menu; the engine's frames run)");
           else if (framesRun)
             log::Info("watchdog: game thread paused for 5 s (a pause menu or a loading screen: "
                       "the engine's frames run)");

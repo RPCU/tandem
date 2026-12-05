@@ -84,7 +84,9 @@ registry's summary, the recorder's state.
   update; `Runtime::EngineFramesRun` until 2026-11-27, now
   `Runtime::HeldNotStalled`) while the script tick waits; the watchdog's row says `paused`
   (six pause menus, up to 47 s, were ranked the worst moments as crashes,
-  2026-11-23).
+  2026-11-23). With our V out, the plugin's `paused` line names its death
+  screen, which pauses as the pause menu does and waits for its player
+  (soak-host's 78 to 315 s, read as a hang, 2026-12-05).
 - **The game's loading screen** (`scripts/tandem/Loading.reds`): its three
   controllers (the save's, the fallback, the fast travel's) give a sign
   (`TandemNative.LoadingSign`, `Runtime::NoteLoadingSign`, an atomic) when
