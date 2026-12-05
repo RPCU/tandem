@@ -67,6 +67,10 @@ public class TandemBossBody {
   // Both: its bar on our HUD (BossCombatNotifier said), and whom it fought:
   // seconds of its combat target per player (owner), hits our V took near it.
   public let barSaid: Bool;
+  // Our HUD's bar held it at its last sample alive (asked by us or not):
+  // vanilla drops a dead boss from its bar before our death notice reads
+  // it (boss-late-join 2026-12-05: its bar never let go).
+  public let barHeld: Bool;
   public let targetPlayers: array<Uint32>;
   public let targetSeconds: array<Float>;
   public let hitsOnUs: Int32;
@@ -336,11 +340,11 @@ public class TandemBosses {
       if changed {
         TandemNative.Log(s"bosses: our boss \(body.npc) now \(ArraySize(mirrored)) effect(s) \(TandemBosses.Names(mirrored)), weak spots \(TandemBosses.Ints(spots))");
       }
-      // BossState carries 24 effects and 16 weak spots (protocol.hpp
+      // BossState carries 24 effects and 32 weak spots (protocol.hpp
       // kMaxBossEffects, kMaxBossSpots): the rest would be off its proxies.
-      if (ArraySize(mirrored) > 24 || ArraySize(spots) > 16) && !body.cut {
+      if (ArraySize(mirrored) > 24 || ArraySize(spots) > 32) && !body.cut {
         body.cut = true;
-        TandemDegraded.Fallback("boss state", s"npc \(body.npc): \(ArraySize(mirrored)) effects, \(ArraySize(spots)) weak spots, more than a BossState carries (24, 16): its proxies miss the rest");
+        TandemDegraded.Fallback("boss state", s"npc \(body.npc): \(ArraySize(mirrored)) effects, \(ArraySize(spots)) weak spots, more than a BossState carries (24, 32): its proxies miss the rest");
       }
       body.sentEffects = mirrored;
       body.sentSpots = spots;
@@ -565,6 +569,7 @@ public class TandemBosses {
     // AddBoss takes rarity Boss or MaxTac only: a barless Cerberus record
     // asked again every 0.5 s, never shown, boss-cerberus 2026-12-01).
     let hidden = StatusEffectSystem.ObjectHasStatusEffect(npc, t"Chimera.HideBossHealthBar") || !TandemBosses.Barred(npc);
+    body.barHeld = TandemBosses.BarHolds(npc);
     let word = TandemBossRules.BarFor(body.barSaid, false, true, fighting, distance, hostile, hidden);
     this.Notify(body, npc, player, word, "out of the fight");
     this.KeepBar(body, npc, player, word == 0 && body.barSaid && !hidden);
@@ -589,13 +594,15 @@ public class TandemBosses {
   // A boss dead or gone from our lists: the bar we asked for it ends, as
   // vanilla ends it on a boss's death (NPCPuppet.OnIncapacitated, OnDetach:
   // the notifier with combatEnded on the local player), on every game; so
-  // does one our HUD holds for it that we did not ask (vanilla's own: our
-  // V's damage on it asks it).
+  // does one our HUD holds for it, or held at its last sample alive, that
+  // we did not ask (vanilla's own: our V's damage on it asks it; a
+  // combatEnded notifier on a live hostile boss leaves it up).
   private func EndBar(body: ref<TandemBossBody>, npc: ref<NPCPuppet>, why: String) -> Void {
     let player = GetPlayer(this.m_game);
     if IsDefined(player) {
-      let held = IsDefined(npc) && TandemBosses.BarHolds(npc);
+      let held = body.barHeld || IsDefined(npc) && TandemBosses.BarHolds(npc);
       this.Notify(body, npc, player, TandemBossRules.BarFor(body.barSaid, held, false, false, 0.0, false, false), why);
+      body.barHeld = false;
     }
   }
 

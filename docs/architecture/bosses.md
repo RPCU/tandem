@@ -98,7 +98,10 @@ of the boss's own machinery from that word.
   `combatEnded` on the local player), on the owner's game and on each
   proxy's, and so does a bar our HUD holds for it that we did not ask
   (vanilla's own, which our V's damage on it asks: the proxy's bar stayed
-  up after its death, boss-oda 2026-12-01). Its dividers are the record's, its health the pool's
+  up after its death, boss-oda 2026-12-01), or held at its last sample
+  alive (vanilla drops a dead boss from its bar before our death notice
+  reads it, and a `combatEnded` notifier leaves a live hostile boss on it:
+  boss-late-join 2026-12-05). Its dividers are the record's, its health the pool's
   share (which scaling keeps), `Chimera.HideBossHealthBar` (mirrored)
   hides it on both. A boss the game gives no bar (vanilla's `AddBoss` takes
   rarity Boss or MaxTac only) gets none asked (`no boss bar in the game`):
@@ -153,7 +156,8 @@ of the boss's own machinery from that word.
   camo record (Stealth.reds puts it on the puppet).
 - **`BossState`** (protocol 27, `core/include/tandem/protocol.hpp`): the
   boss's health at the change, the status effects its scripts read
-  (sorted, at most 24) and each weak spot's health (percent, at most 16,
+  (sorted, at most 24) and each weak spot's health (percent, at most 32
+  since protocol 35, the Chimera having 17,
   255 unread), as the cut multiplayer replicated a `gameWeakspotComponent`
   (§13.174). Its owner's word, once per change (the endpoint drops a
   repeat), kept for late joiners and in the NPC digest, gone with the NPC.
@@ -199,7 +203,7 @@ of the boss's own machinery from that word.
 - **Degradation** `boss state` (fallback, per boss): a proxy whose weak
   spots are not its owner's count, or an owner's effect record our game
   lacks: it shows its own for what differs; an owner's boss wearing more
-  than a `BossState` carries (24 effects, 16 weak spots): its proxies miss
+  than a `BossState` carries (24 effects, 32 weak spots): its proxies miss
   the rest.
 - **Tests**: `tests/bosses_test.cpp` (the rules), `tests/protocol_test.cpp`, `tests/referee_test.cpp` (the
   referee's rules for `BossState`: an NPC shown, values in range, never

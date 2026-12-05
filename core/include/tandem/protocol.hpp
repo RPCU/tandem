@@ -81,7 +81,9 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // the catalogue's hash covers them.
 // 34: NpcHealth.flags kNpcDefeated (the owner's NPC lies defeated, alive:
 // npcs.md, "Outcomes"; a game of 33 refuses it).
-inline constexpr std::uint16_t kProtocolVersion = 34;
+// 35: BossState carries up to 32 weak spots (the Chimera has 17; a game of
+// 34 refuses more than 16).
+inline constexpr std::uint16_t kProtocolVersion = 35;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are
@@ -3671,8 +3673,10 @@ struct HostCard {
 // and its weak spots go no higher than the owner's (a broken one breaks).
 // The health is the boss's at this change: the receiver applies it first,
 // so a phase its own health listener crosses is the owner's. State, not a
-// one-shot: a repeat changes nothing. Sent on change; the whole set.
-inline constexpr std::size_t kMaxBossEffects = 24, kMaxBossSpots = 16;
+// one-shot: a repeat changes nothing. Sent on change; the whole set. Weak
+// spots: the Chimera has 17 (boss-chimera 2026-12-05), the others measured
+// fewer; 32 since protocol 35.
+inline constexpr std::size_t kMaxBossEffects = 24, kMaxBossSpots = 32;
 inline constexpr std::uint8_t kSpotBroken = 0, kSpotUnknown = 255;
 struct BossState {
   NpcId npc{};
