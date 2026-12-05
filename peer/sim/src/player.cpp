@@ -54,10 +54,10 @@ std::vector<FieldObject> FieldProps(const p::Vec3 &start) {
           {kBase + 3, start + p::Vec3{10.f, -6.f, 0.f}},
           {kBase + 4, start + p::Vec3{-8.f, -7.f, 0.f}},
           {kBase + 5, start + p::Vec3{2.f, 14.f, 0.f}},
-          {pileId, pile, 0},
-          {pileId, pile + p::Vec3{0.4f, 0.1f, 0.f}, 1},
-          {pileId, pile + p::Vec3{-0.3f, 0.3f, 0.f}, 2},
-          {bagId, bag, 0}};
+          {pileId, pile, 0, true},
+          {pileId, pile + p::Vec3{0.4f, 0.1f, 0.f}, 1, true},
+          {pileId, pile + p::Vec3{-0.3f, 0.3f, 0.f}, 2, true},
+          {bagId, bag, 0, true}};
 }
 
 std::vector<p::Vec3> FieldTurrets(const p::Vec3 &start) {
@@ -74,7 +74,7 @@ SimV::SimV(const Persona &persona, Config config, Random random, Coverage *cover
   m_self.heard = true;
   m_self.position = m_body.position;
   for (const auto &prop : FieldProps(m_config.start))
-    m_props[{prop.entity, prop.part}] = {.position = prop.position};
+    m_props[{prop.entity, prop.part}] = {.position = prop.position, .node = prop.node};
   if (m_coverage) {
     for (std::size_t goal = 0; goal < static_cast<std::size_t>(Goal::Count); ++goal)
       if (m_persona.weights[goal] > 0.f)
@@ -122,6 +122,7 @@ SimV::SimV(const Persona &persona, Config config, Random random, Coverage *cover
                                 "v.prop-push-taken",
                                 "v.prop-rest",
                                 "v.prop-held",
+                                "v.prop-broke",
                                 "v.turret-held",
                                 "v.turret-seen",
                                 "v.heard-voice",
@@ -313,6 +314,8 @@ std::optional<props::Key> SimV::NearProp() const {
   std::optional<props::Key> best;
   float bestDistance = 40.f;
   for (const auto &[key, prop] : m_props) {
+    if (prop.broken)
+      continue;
     const float distance = Distance(prop.position, m_body.position);
     if (distance < bestDistance) {
       bestDistance = distance;
@@ -1310,6 +1313,16 @@ void SimV::Push(const props::Key &key, const Scene &scene, Outbox &out) {
   auto &prop = m_props[key];
   const auto velocity =
       Forward(YawTo(m_body.position, prop.position)) * m_random.Between(2.5f, 4.5f);
+  // A world node's body kicked hard breaks in our game, whoever runs the
+  // area: told as any break (props::NodePart), each game breaks its own.
+  if (prop.node && !prop.broken && Length(velocity) > 4.f) {
+    prop.broken = true;
+    prop.velocity = {};
+    out.push_back({p::Fracture{
+        .entity = key.first, .component = props::NodePart(key.second), .at = prop.position}});
+    Hit("v.prop-broke");
+    return;
+  }
   // Our game runs the area and nobody else speaks for it: ours to simulate.
   // Else the push goes to its speaker, or to the game that runs our area,
   // and our own instance moves at once, for feel, until that game's word.
@@ -1806,6 +1819,14 @@ void SimV::On(const SessionEvent &event, std::uint64_t nowUs, const Scene &scene
             it->second.speaker = 0;
             it->second.ours = false;
           }
+        } else if constexpr (std::is_same_v<E, events::Fractured>) {
+          // Another game's world node body broke: ours breaks too.
+          if (const auto part = props::NodePartOf(e.fracture.component))
+            if (const auto it = m_props.find({e.fracture.entity, *part}); it != m_props.end()) {
+              it->second.broken = true;
+              it->second.velocity = {};
+              it->second.ours = false;
+            }
         } else if constexpr (std::is_same_v<E, events::PropPushed>) {
           // Another V pushed a prop our game runs: ours gets the same push,
           // unless it moves already (that V's puppet pushed it here).

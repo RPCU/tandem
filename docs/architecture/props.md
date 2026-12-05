@@ -154,7 +154,8 @@ checked once a second (32 entries at most).
   prop), `Record` (the rests, its digest), `Track` (drawing in the past),
   `Budget`, packing; `NodeId` (a world node's name: its setup's pose
   hashed, research §13.212) and `NodeTouched` (a node body physics moves,
-  near our V): "World nodes" above.
+  near our V), `NodePart` (a broken instance told as a break):
+"World nodes" above.
   `core/src/endpoint_props.cpp`: the session.
 - `plugin/src/objects_natives.cpp` (`TandemObjects.Prop*`): ours to the
   net thread by rounds, theirs into tracks and the record on the game

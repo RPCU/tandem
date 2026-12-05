@@ -468,8 +468,8 @@ originInCOM, opt offset)`, `SetIsQueryable`. The game's own devices wake a
   walks its node's `instanceTransforms` (count: the array's size at node
   +0xC4, `mov esi,[rax+0xC4]` at +0xD1) and reads actor `i` of the proxy
   for instance `i`: **actor index = instance index**. Its per-instance
-  bitset at +0x1D8 (4 × 64 bits: at most 256 instances) marks the broken
-  ones, kept by the destruction system at its detach (`0x1405c72d4`).
+  bitset at +0x1D8 (4 × 64 bits: at most 256 instances) marks the woken
+  ones (§13.213), kept by the destruction system at its detach (`0x1405c72d4`).
   [unverified]
 - **A script body reaches it unchanged**: `entPhysicalBodyInterface`
   (0x48 bytes) is a proxy id at +0x40 and an actor index at +0x44, and
@@ -512,6 +512,51 @@ originInCOM, opt offset)`, `SetIsQueryable`. The game's own devices wake a
 - Not reached: `worldPhysicalDestructionNodeInstance` (0x240; its proxy
   not measured) and `worldDynamicMeshNodeInstance` (0x1B0), both without
   a live instance in §13.171's count.
+
+### 13.213 A world node prop's break; the dynamic mesh and physical destruction nodes' bodies (2026-12-05, Ghidra and disassembly of the 2.50 exe, the 2.50 sectors; not run)
+
+- **Two bitsets, not one** (correcting §13.212): an instanced destructible
+  node instance's +0x1D8 marks the instances that **woke** (moved once:
+  their static instanced draw hidden, their idle effect stopped, kept by
+  the destruction system at detach), +0x1F8 those still **present** (a
+  clear bit: broken, drawn as nothing). [unverified]
+- **Its destruction**: a node with `isDestructible` (node +0xB0) gets a
+  controller at instance +0x168 when its proxy is made
+  (`0x1403d2580`): a health byte per instance at +0 (255 each, the count
+  at +0x100), `impulseToDamage` +0x118, `damageThreshold` +0x11C,
+  `damageEndurance` +0x120, 255 / endurance +0x124 (FLT_MAX for none),
+  `accumulateDamage` +0x128; the fracture effect at +0x108 and at
+  instance +0x110. [unverified]
+- **Its hit**: the instance's physics listener at +0x100 (its vtable's
+  slot 2, `0x1430621b0`) is `0x140bb89f8` (hash 1292248277)
+  `(listener, hit, instance)`, the hit 32 bytes: a place (x y z), an
+  impulse (x y z), two floats (+0x1C: an impulse is applied when it is 0
+  or more). It wakes the instance; on a destructible one still present
+  whose impulse × impulseToDamage passes the threshold, damage =
+  min(that × 255 / endurance, 255): when the instance's health is no
+  more, it **breaks**: present bit cleared, health 0, its draw updated,
+  the fracture effect played at the hit's place, its actor let go
+  (`0x140bb9e08`), its idle effect stopped, and it returns before any
+  impulse; else the damage accumulates (`accumulateDamage`) and the
+  impulse is applied. Called with an impulse past both bounds and +0x1C
+  -1, it is the engine's own break of that instance, with nothing pushed.
+  [unverified]
+- **`worldDynamicMeshNodeInstance`** (0x1B0, vtable `0x1431e55b8`, its
+  attach slot 0x168 `0x140a768e4`, hash 1233000486): one body, its proxy
+  at +0x108 (`mov ecx,[rbx+0x108]` at +0x64; its scene at +0x10C), actor 0.
+  Near the test field: none within 40 m; a coffee machine
+  `7be99935b65ea24d/0` (-845.61 1864.87 35.67) and makeup, a lighter, a
+  rag 68 to 71 m east. [unverified]
+- **`worldPhysicalDestructionNodeInstance`** (0x240, vtable `0x14309a290`,
+  attach `0x14055e47c`, hash 1000610741): its proxy at +0x1E8
+  (`mov edx,[rsi+0x1e8]` at +0x157; scene +0x1EC); its pieces are the
+  proxy's actors, how many `PhysicsProxy_GetNumActors` (hash 1627852665,
+  `0x14072507c`, RHT's name) says. Its `destructionParams`: Kinematic,
+  `turnDynamicOnImpulse`, debris timing out after 3 to 5 s. Near the test
+  field: 20 within 30 m (drums, buckets, fences), e.g. a drum
+  `e4b7b829cf011a69/0` (-937.95 1885.91 36.16). Whether actor 0 is the
+  whole before the break, and whether the pieces' draw follows their
+  actors, is not known. [unverified]
 
 ### 13.173 An explosive's exploded look without its blast (2026-11-28, read in final.reds, not run)
 

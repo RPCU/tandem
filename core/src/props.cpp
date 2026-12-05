@@ -61,6 +61,14 @@ bool NodeTouched(bool simulated, bool kinematic, float speed, float fromV) {
          fromV <= kShareRange;
 }
 
+std::uint64_t NodePart(std::uint8_t instance) { return kNodePartTag | instance; }
+
+std::optional<std::uint8_t> NodePartOf(std::uint64_t component) {
+  if ((component & ~std::uint64_t{0xFF}) != kNodePartTag)
+    return std::nullopt;
+  return static_cast<std::uint8_t>(component & 0xFF);
+}
+
 proto::PropEntry Pack(const Prop &prop) {
   return {.entity = prop.entity,
           .part = prop.part,

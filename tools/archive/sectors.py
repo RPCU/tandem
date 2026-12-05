@@ -16,8 +16,9 @@ entity class is C. `stand` names, for each such node, a place to stand MIN
 to MAX m from it: a spot the game's own NPCs stand on (an AI spot node of
 the same sectors, within 2 m of its height), the one nearest the middle of
 the range: "X Y Z" for a scenario's spot list. `props` lists each body of
-the instanced destructible mesh nodes (the street's physics clutter,
-research §13.171): its prop name in every game (ID/PART: the node's
+the world node props (instanced destructible meshes, the street's
+physics clutter, research §13.171; physical destruction and dynamic mesh
+nodes, §13.213): its prop name in every game (ID/PART: the node's
 prop_id, the body's index in its instanceTransforms), where it stands, its
 simulation type, its mesh.
 
@@ -308,16 +309,27 @@ def stands(world: World, args, targets: list[Node]) -> list[tuple[Node, Node | N
     return out
 
 
+PROP_NODES = ["worldInstancedDestructibleMeshNode", "worldPhysicalDestructionNode", "worldDynamicMeshNode"]
+
+
 def props(nodes: list[Node], args):
-    """Each body of each instanced destructible node: ID/PART, where it
-    stands, its simulation type (and turnDynamicOnImpulse), its mesh."""
+    """Each body of each world node prop: ID/PART, where it stands, its
+    simulation type (and turnDynamicOnImpulse), its mesh. An instanced
+    destructible node's bodies are its instances; a dynamic mesh node has
+    one; a physical destruction node's are its pieces (how many is known
+    only in game: part 0 is listed, at the node)."""
     shown = 0
     for node in nodes:
         p = node.props or {}
+        if node.node_cls == "worldPhysicalDestructionNode":
+            p = dict(p.get("destructionParams") or {}, instanceTransforms=[{}])
+        elif node.node_cls == "worldDynamicMeshNode":
+            p = dict(p, simulationType="Dynamic", instanceTransforms=[{}])
         sim = p.get("simulationType", "") or "default"
         if args.sim and sim != args.sim:
             continue
         x, y, z, *q = node.pose
+        kind = {"worldPhysicalDestructionNode": " pieces", "worldDynamicMeshNode": " dynamic mesh"}.get(node.node_cls, "")
         for part, body in enumerate((p.get("instanceTransforms") or [])[:256]):
             at = body.get("position", {})
             dx, dy, dz = rotate(tuple(q), (at.get("X", 0.0), at.get("Y", 0.0), at.get("Z", 0.0)))
@@ -326,7 +338,7 @@ def props(nodes: list[Node], args):
                 if (x + dx - cx) ** 2 + (y + dy - cy) ** 2 > r * r:
                     continue
             flags = " impulse" if p.get("turnDynamicOnImpulse") else ""
-            print(f"{node.id:016x}/{part}\t{x + dx:.2f} {y + dy:.2f} {z + dz:.2f}\t{sim}{flags}\t{node.template}")
+            print(f"{node.id:016x}/{part}\t{x + dx:.2f} {y + dy:.2f} {z + dz:.2f}\t{sim}{flags}{kind}\t{node.template}")
             shown += 1
     print(f"sectors: {shown} body(ies)", file=sys.stderr)
 
@@ -349,7 +361,7 @@ def main():
         parser.error("--near X Y R or --sector PATH")
     world = World(args.host or None)
     if args.what == "props":
-        args.cls = ["worldInstancedDestructibleMeshNode"]
+        args.cls = PROP_NODES
     nodes = sorted(gather(world, args), key=lambda n: (n.cls, n.x, n.y))
     if args.what == "props":
         props(nodes, args)
