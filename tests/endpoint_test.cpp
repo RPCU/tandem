@@ -316,6 +316,42 @@ TEST_CASE("a guest's hit reaches the host, stamped; health reaches guests, late 
   CHECK_FALSE(lateGotHealth);
 }
 
+TEST_CASE("an NPC's new look reaches its copies once, and late joiners spawn it in that look") {
+  const auto port = NextPort();
+  std::string error;
+  auto host = Endpoint::Host({"host"}, port, error);
+  REQUIRE_MESSAGE(host, error);
+  auto guest = Endpoint::Join({"guest"}, "127.0.0.1", port, error);
+  REQUIRE_MESSAGE(guest, error);
+  host->SendNpcSpawn({.npc = 7, .record = 1, .appearance = 0xA0});
+  std::vector<std::uint64_t> looks; // the guest's spawns of NPC 7
+  const auto spawns = [](const std::vector<SessionEvent> &events, std::vector<std::uint64_t> &out) {
+    for (const auto &event : events)
+      if (const auto *spawn = std::get_if<events::HostNpcSpawn>(&event))
+        out.push_back(spawn->spawn.appearance);
+  };
+  REQUIRE(Pump({host.get(), guest.get()}, [&](std::size_t i, const auto &events) {
+    if (i == 1)
+      spawns(events, looks);
+    return !looks.empty();
+  }));
+  // Its game changed its look (a boss's stage): said again, and again.
+  host->SendNpcSpawn({.npc = 7, .record = 1, .appearance = 0xA3});
+  host->SendNpcSpawn({.npc = 7, .record = 1, .appearance = 0xA3});
+  auto late = Endpoint::Join({"late"}, "127.0.0.1", port, error);
+  REQUIRE_MESSAGE(late, error);
+  std::vector<std::uint64_t> lateLooks;
+  Pump({host.get(), guest.get(), late.get()}, [&](std::size_t i, const auto &events) {
+    if (i == 1)
+      spawns(events, looks);
+    if (i == 2)
+      spawns(events, lateLooks);
+    return false; // the full two seconds: no repeat may arrive
+  });
+  CHECK(looks == std::vector<std::uint64_t>{0xA0, 0xA3});
+  CHECK(lateLooks == std::vector<std::uint64_t>{0xA3});
+}
+
 TEST_CASE("quickhacks: uploads to the host, states to all, NPC hacks and car hacks to one V") {
   const auto port = NextPort();
   std::string error;

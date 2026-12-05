@@ -1981,11 +1981,17 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
           },
           [&](const proto::NpcSpawn &spawn) {
             // Our copy of what the host shares: a spawn we have already
-            // (a resync) changes nothing in the game.
-            const bool known = m_npcs.contains(spawn.npc);
+            // (a resync) changes nothing in the game, unless it says a new
+            // look (its owner's game changed it: a boss's stage): our
+            // copy wears it too.
+            const auto kept = m_npcs.find(spawn.npc);
+            const bool known = kept != m_npcs.end();
             if (known && OwnsNpc(spawn.npc))
               return; // ours: our game is its source
+            const bool relook = known && kept->second.appearance != spawn.appearance;
             m_npcs[spawn.npc] = spawn;
+            if (relook)
+              out.push_back(events::HostNpcSpawn{spawn});
             if (known)
               return;
             m_corpses.erase(spawn.npc);

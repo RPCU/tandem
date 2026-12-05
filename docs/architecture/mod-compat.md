@@ -327,7 +327,9 @@ with tandem; 20 overlaps with tandem's wraps, all chains:
    template lists is never noted: Adam Smasher's proxy, spawned as
    `boss__adam_smasher_mb_bossfight_stage_00`, wore `_stage_03` two seconds
    later (its AdamSmasherComponent, from its health), and was noted as a
-   mod's look (boss-late-join, 2026-12-05).
+   mod's look (boss-late-join, 2026-12-05): the host's announcement kept
+   its look at spawn; an owner now says a new look again (npcs.md), so a
+   late joiner spawns the copy in the stage it wears.
 7. The vanilla stand-ins named in §2 all exist (each is checked, but one
    missing falls through to the next).
 8. WeatherSwitcher on a guest: the host's weather comes back, the notice;

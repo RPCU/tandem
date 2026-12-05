@@ -786,8 +786,20 @@ bool Endpoint::OnOwnerMessage(net::PeerId peer, proto::PlayerId player,
       Overloaded{
           // ---- the owner's word on its NPCs ----
           [&](const proto::NpcSpawn &spawn) {
-            // A new NPC of its own range only; one we have is not said twice.
-            if (m_npcs.contains(spawn.npc) || regions::Announcer(spawn.npc) != player)
+            // A new NPC of its own range only; one we have is not said
+            // twice, unless its owner says a new look (its game changed it:
+            // a boss's stage), kept for whoever sees it later.
+            if (const auto kept = m_npcs.find(spawn.npc); kept != m_npcs.end()) {
+              if (!owns(spawn.npc) || kept->second.record != spawn.record ||
+                  kept->second.appearance == spawn.appearance)
+                return true;
+              kept->second.appearance = spawn.appearance;
+              ShareNpc(spawn, player, peer);
+              if (here)
+                out.push_back(events::HostNpcSpawn{spawn});
+              return true;
+            }
+            if (regions::Announcer(spawn.npc) != player)
               return true;
             m_corpseOwner.erase(spawn.npc);
             m_corpseWitnesses.erase(spawn.npc);
