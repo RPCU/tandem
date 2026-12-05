@@ -35,7 +35,10 @@ the `revive-*` scenarios pass.
   effect also starts the cyberware's cooldown is unknown. [2.5-untested]
 - No `gameDeathEvent` while Immortal, so none of `PlayerPuppet.OnDeath`
   (45314: `BlockAllMenu`, autosaves invalidated) happens to a downed V.
-  [2.5-untested]
+  [2.5-untested] Doubt: a V under that override, the floor's way into the
+  death state turned off for a test (only `GetIsDead` let in), still went
+  down while rifle hits kept coming (pair-arms, 2026-12-05); a test's
+  `god on` now makes the override Invulnerable (`Revive.reds` `Override`).
 - Vanilla multiplayer's downed player: `PlayerPuppet.OnIncapacitated`
   (45051) enables the `Revive` interaction layer (on the player entity:
   our NPC-template puppet has none) and makes it a `Deadbody` to senses;
