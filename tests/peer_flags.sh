@@ -55,7 +55,7 @@ declare -A value=(
   ["--region-far"]=1000 ["--region-npcs"]=3 ["--region-record"]=Character.x ["--region-walk-at"]=10
   ["--region-leave-at"]=20 ["--region-leave-linked"]=3 ["--region-speed"]=25 ["--region-cars"]=2
   ["--region-driver"]=--check ["--region-chase"]=--check
-  ["--region-at"]="1,2,3"
+  ["--region-at"]="1,2,3" ["--region-defeat-at"]=10 ["--region-up-at"]=20 ["--region-knockout"]=--check
   ["--traffic"]=4 ["--traffic-at"]=30 ["--traffic-vehicle"]=Vehicle.x ["--wreck-at"]=10 ["--ram-traffic"]=3 ["--steal-at"]=12 ["--steal-driven"]=--check
   ["--heat"]=3 ["--heat-at"]=5 ["--heat-for"]=20 ["--crime-at"]=8
   ["--hurt"]=4 ["--hurt-hit"]=npc ["--melee"]=5 ["--menu-at"]=10 ["--react-npcs"]=3 ["--voice-npcs"]=3 ["--corpse-npcs"]=8 ["--voice-trigger"]=tandem_test
