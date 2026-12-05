@@ -50,7 +50,8 @@ others stay on what was decided, and what happens when they do not.
   is, a proxy whose body is gone (streamed out, a fast travel) is spawned
   again (no `proxy respawned` fallback within 60 s of a long move of our V,
   a gap in the checks, a clock skip or any rebuild of our world,
-  `TandemSync.Rebuilds`); a second spawn of an NPC that has a proxy is ignored. Puppets
+  `TandemSync.Rebuilds`; a body of the game's own handed over in place is
+  replaced by one of ours first, `regions.md` §4); a second spawn of an NPC that has a proxy is ignored. Puppets
   against the roster: a puppet of a player no longer in the session goes, a
   player with no puppet gets one.
 - **Stale time-sensitive events.** Kept with their arrival time and dropped

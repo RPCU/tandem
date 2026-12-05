@@ -1026,7 +1026,7 @@ trace-replay`): a change to core that alters what a recorded session
    are in `tweaks/tandem`; 8 are known only to the game's TweakDB, which a
    check can read once `r6/cache/tweakdb_ep1.bin` is cached from the game
    machine (a record id is its name's CRC-32 and length): `record-names.py
-   tweakdb` does for the mock's, the simulator's and the scenarios'.
+tweakdb` does for the mock's, the simulator's and the scenarios'.
 
 ### What the game runs caught
 

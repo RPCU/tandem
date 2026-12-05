@@ -245,7 +245,13 @@ host                 giver O                         receiver P
 - _Give_: `TandemProxies.Pacify` on the real NPC, tandem's controller
   attached, the entry moves from `m_known` to `m_proxies` with `native` set
   (the body is the game's own entity, not one of ours: it is never deleted,
-  only hidden or woken up again).
+  only hidden or woken up again). The game takes such a body back once our
+  V is gone, which is why it was handed over (a crowd manager despawns its
+  agents out of its area, `vehicles.md` §13.192: a passer-by 10 s after,
+  soak-host 2026-12-05): a live one with a dynamic id gets a body of ours
+  where it stands at the next check out of sight (`npcs::OwnBody`,
+  `KeepBody`, `Rebody`), the old one hidden for good; a placed NPC keeps
+  its own.
 - _Take_: `TandemProxies.Wake` (the reverse of `Pacify`), controller
   detached, health, poise and effects applied, threat injected for the
   target (the way tandem's test ganger is set on a puppet), the entry moves

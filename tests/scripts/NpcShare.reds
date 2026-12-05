@@ -422,6 +422,10 @@ public abstract class VmStubsNpcCheck {
     return ready && !dead && !down && !seatWaits && !seated;
   }
 
+  public static func TandemNpcRules_OwnBody(gameBody: Bool, placed: Bool, movable: Bool, seen: Bool) -> Bool {
+    return gameBody && !placed && movable && !seen;
+  }
+
   public static func TandemNative_UnregisterPuppet(player: Uint32) -> Void {
     TandemVmSetStr("unregistered", TandemVmGetStr("unregistered") + s"\(player);");
   }
