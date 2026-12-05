@@ -137,4 +137,7 @@ public native class TandemCombatRules extends IScriptable {
   // nobody, 1 the target it names, 2 its combat target (a point within 3 m
   // of it, given with no target).
   public static native func ShotAim(named: Bool, combatTarget: Bool, point: Bool, distance: Float) -> Int32
+  // Guest: our hit on a proxy: 0 not the last of its health, 1 a kill, 2 a
+  // knock-out (non-lethal, its defeat mechanic on: its owner's word follows).
+  public static native func LastBlow(damage: Float, health: Float, nonlethal: Bool, defeatMechanic: Bool) -> Int32
 }

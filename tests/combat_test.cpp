@@ -181,3 +181,17 @@ TEST_CASE("an NPC's shot: at the target it names, else at its combat target near
   CHECK(combat::AimOf(false, true, false, 0.f) == ShotAim::Nobody);
   CHECK(combat::AimOf(false, true, true, -1.f) == ShotAim::Nobody);
 }
+
+TEST_CASE(
+    "our last blow on a proxy: a kill, or a knock-out when non-lethal and it can be defeated") {
+  using combat::OwnBlow;
+  CHECK(combat::LastBlowOf(50.f, 40.f, false, true) == OwnBlow::Kill);
+  CHECK(combat::LastBlowOf(39.995f, 40.f, false, false) == OwnBlow::Kill);
+  // A bleed tick's last 9.8 points on a ganger (pair-arms, 2026-12-02).
+  CHECK(combat::LastBlowOf(9.8f, 9.8f, true, true) == OwnBlow::KnockOut);
+  // Non-lethal on one whose record disables the defeated state: it dies.
+  CHECK(combat::LastBlowOf(9.8f, 9.8f, true, false) == OwnBlow::Kill);
+  // Not the last of its health, or nothing dealt.
+  CHECK(combat::LastBlowOf(30.f, 40.f, false, true) == OwnBlow::NotLast);
+  CHECK(combat::LastBlowOf(0.f, 0.f, false, true) == OwnBlow::NotLast);
+}

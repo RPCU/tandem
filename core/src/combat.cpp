@@ -117,4 +117,10 @@ ShotAim AimOf(bool named, bool combatTarget, bool point, float distance) {
     return ShotAim::Nobody;
   return ShotAim::CombatTarget;
 }
+
+OwnBlow LastBlowOf(float damage, float health, bool nonlethal, bool defeatMechanic) {
+  if (!(damage > 0.f) || damage < health - 0.01f)
+    return OwnBlow::NotLast;
+  return nonlethal && defeatMechanic ? OwnBlow::KnockOut : OwnBlow::Kill;
+}
 } // namespace tandem::combat

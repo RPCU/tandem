@@ -107,6 +107,19 @@ enum class ShotAim : std::uint8_t { Nobody = 0, Named = 1, CombatTarget = 2 };
 // to the combat target.
 ShotAim AimOf(bool named, bool combatTarget, bool point, float distance);
 
+// ---- Guest: our own hit takes the last of a proxy's health (Combat.reds DealOnProxy) ----
+
+// What the NPC's own game makes of it (NPCPuppet.OnPotentialDeath, final.reds
+// 109543): with its defeat mechanic on (its record's DisableDefeatedState
+// off), a non-lethal blow (gorilla arms', a bleed tick's
+// Attacks.PhysicalDamageOverTime) knocks it out instead of killing it. A
+// kill is shown at once (Npcs.reds PredictKill); a knock-out waits for the
+// owner's word (NpcGone 3): a kill shown for it was taken back and the body
+// stood up again (pair-arms, 2026-12-02). `damage`, `health`: the hit's and
+// the proxy's health points (within 0.01 is the last of it).
+enum class OwnBlow : std::uint8_t { NotLast = 0, Kill = 1, KnockOut = 2 };
+OwnBlow LastBlowOf(float damage, float health, bool nonlethal, bool defeatMechanic);
+
 // The session's rules (proto::Rules).
 inline bool FriendlyFire(const proto::Rules &rules) {
   return (rules.flags & proto::kRuleFriendlyFire) != 0;

@@ -2433,6 +2433,16 @@ public class TandemNpcs {
   // queued, as for a kill; everyone else their assist.
   private func KnockOut(npc: Uint32, by: Uint32) -> Void {
     let proxy = this.FindProxy(npc);
+    // A kill of ours shown first (PredictKill, an earlier non-lethal hit in
+    // its history: OnPotentialDeath): the host says knocked out. Its body
+    // stays down, never brought back standing (Reconcile).
+    if IsDefined(proxy) && proxy.predictedAt > 0.0 {
+      proxy.predictedAt = 0.0;
+      proxy.doubtAt = 0.0;
+      proxy.down = true;
+      TandemNative.Log(s"npcs: proxy \(npc) knocked out on the host (our kill shown first): its body stays down");
+      return;
+    }
     if !IsDefined(proxy) || proxy.dead || proxy.down {
       return;
     }

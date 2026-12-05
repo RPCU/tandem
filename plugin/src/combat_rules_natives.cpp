@@ -50,6 +50,11 @@ struct TandemCombatRules : Red::IScriptable {
   static std::int32_t ShotAim(bool named, bool combatTarget, bool point, float distance) {
     return static_cast<std::int32_t>(combat::AimOf(named, combatTarget, point, distance));
   }
+  // Our hit on a proxy (combat::LastBlowOf): 0 not its last, 1 a kill, 2 a
+  // knock-out.
+  static std::int32_t LastBlow(float damage, float health, bool nonlethal, bool defeatMechanic) {
+    return static_cast<std::int32_t>(combat::LastBlowOf(damage, health, nonlethal, defeatMechanic));
+  }
 
   RTTI_IMPL_TYPEINFO(TandemCombatRules);
   RTTI_IMPL_ALLOCATOR();
@@ -62,4 +67,5 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemCombatRules, "TandemCombatRules", {
   RTTI_METHOD(StartForwarded);
   RTTI_METHOD(PickSpot);
   RTTI_METHOD(ShotAim);
+  RTTI_METHOD(LastBlow);
 });
