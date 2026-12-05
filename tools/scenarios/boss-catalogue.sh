@@ -6,7 +6,7 @@ ensure host
 cmd boss catalogue
 expect 'bosses: catalogue: [1-9][0-9]* boss record\(s\)' 60
 note "$(since | grep -cE 'bosses: catalogue [A-Za-z]' || true) boss records"
-for kind in kind:chimera kind:cerberus name:kurt name:woodman name:placide; do
+for kind in kind:chimera kind:cerberus name:kurt name:placide; do
   cmd boss find "$kind"
   expect "bosses: catalogue $kind: " 30
 done

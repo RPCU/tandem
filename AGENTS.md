@@ -51,7 +51,7 @@ addresses, 192.0.2.x / 198.51.100.x / 203.0.113.x, and fake names).
 | `task scripts:test`      | our scripts run in redscript-vm on tests/scripts, no game    |
 | `task logic:check`       | no new script function full of decisions: rules go in core   |
 | `task refs:check`        | script calls of ours and our TweakDB records exist           |
-| `task names:check`       | record names from our table; no debug name read or compared  |
+| `task names:check`       | record names table, none compared; mock/sim records 2.50's   |
 | `task scenarios:check`   | scenarios name real peer flags, commands, helpers, log lines |
 | `task degraded:check`    | degradation ids: catalogue, texts EN + FR, doc rows, uses    |
 | `task coverage:check`    | coverage map: rows name real scenarios, regression marks     |

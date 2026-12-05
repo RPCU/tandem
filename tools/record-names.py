@@ -13,22 +13,39 @@ the scenarios name, hash to name, generated here from the sources.
   check       (default) the table is current; ToStringDEBUG only in
               TandemNames (scripts/tandem/Names.reds); a name from
               TandemNames.Of (or a helper returning one) never compared;
-              every record a scenario names is in the table
+              every record a scenario names is in the table; the 2.50
+              checks below
   scenarios   that last part alone (task scenarios:check)
+  tweakdb [FILE]  regenerate tools/records-2.50.txt from the game's
+              TweakDB (r6/cache/tweakdb_ep1.bin; default TANDEM_TWEAKDB or
+              ~/.cache/tandem/tweakdb/tweakdb_ep1.bin): refused while the
+              sources name a record 2.50 lacks
+
+2.50's records, without the game's files (tools/records-2.50.txt, written
+by `tweakdb`): every record the mock player, the simulator (peer/) and the
+scenarios name is one of 2.50's TweakDB (the simulated guest's camo,
+BaseStatusEffect.OpticalCamoPlayerBuff, and a car of 2.50's mods' were
+none: soak-host, soak-guest, b32), and a scenario's `name:PART` finds a
+boss record of our table (`boss spawn`'s search: Woodman's record is
+rarity Normal, b32). With the TweakDB cached, the list is checked current.
 
 A line that must compare a name (a test command's search by name) says why
 in a comment starting `// names:` on it or the line above.
 
-Usage: tools/record-names.py [write|check|scenarios]   (exit 1 on a finding)
+Usage: tools/record-names.py [write|check|scenarios|tweakdb [FILE]]   (exit 1 on a finding)
 """
 
+import os
 import re
+import struct
 import sys
 import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TABLE = ROOT / "core/src/record_names.inc"
+RECORDS_250 = ROOT / "tools/records-2.50.txt"
+TWEAKDB = Path(os.environ.get("TANDEM_TWEAKDB", Path.home() / ".cache/tandem/tweakdb/tweakdb_ep1.bin"))
 SCRIPTS = ROOT / "scripts/tandem"
 NAMES_REDS = SCRIPTS / "Names.reds"
 SCENARIOS = ROOT / "tools/scenarios"
@@ -284,8 +301,186 @@ def check_scenarios(have):
     return problems
 
 
+# ---------------------------------------------------------------- 2.50's TweakDB
+def fnv64(text):
+    h = 0xCBF29CE484222325
+    for c in text.encode():
+        h = ((h ^ c) * 0x100000001B3) & 0xFFFFFFFFFFFFFFFF
+    return h
+
+
+class TweakDB:
+    """The game's r6/cache/tweakdb_ep1.bin: its records' ids, and its
+    TweakDBID flats (a record's field that names another)."""
+
+    def __init__(self, path):
+        data = path.read_bytes()
+        _, _, _, _, flats, records = struct.unpack_from("<6I", data, 0)
+        count = struct.unpack_from("<I", data, records)[0]
+        self.records = {struct.unpack_from("<Q", data, records + 4 + 12 * i)[0] & 0xFFFFFFFFFF for i in range(count)}
+        self.ids = {}
+        groups = struct.unpack_from("<I", data, flats)[0]
+        for g in range(groups):
+            kind, _, _, at = struct.unpack_from("<QIII", data, flats + 4 + 20 * g)
+            if kind != fnv64("TweakDBID"):
+                continue
+            n = struct.unpack_from("<I", data, at)[0]
+            values = struct.unpack_from(f"<{n}Q", data, at + 4)
+            at += 4 + 8 * n
+            keys = struct.unpack_from("<I", data, at)[0]
+            for k in range(keys):
+                key, index = struct.unpack_from("<QI", data, at + 4 + 12 * k)
+                self.ids[key & 0xFFFFFFFFFF] = values[index] & 0xFFFFFFFFFF
+
+    def has(self, name):
+        return record_id(name) in self.records
+
+    def kind(self, name):
+        """A Character record's kind as boss spawn's search reads it."""
+        rarity = self.ids.get(record_id(name + ".rarity"))
+        npc = self.ids.get(record_id(name + ".characterType"))
+        for kind, wanted in (("chimera", npc == record_id("NPCType.Chimera")),
+                             ("cerberus", npc == record_id("NPCType.Cerberus")),
+                             ("boss", rarity == record_id("NPCRarity.Boss"))):
+            if wanted:
+                return kind
+        return "-"
+
+
+# A record literal of C++ ("Ns.name", TweakDBID("Ns.name")).
+CPP_RECORD = re.compile(r'"([A-Za-z][A-Za-z0-9_]*\.[A-Za-z0-9_.]+)"')
+# A scenario's search by name: `boss spawn|find name:PART`.
+NAME_LOOKUP = re.compile(r"(?<![\w:])name:([A-Za-z0-9_]+)")
+
+
+def used_250(spaces):
+    """{name: where} of every record the mock player, the simulator and the
+    scenarios name (their code, not their comments). Ours and stand-ins for
+    a mod's (Tandem…), a prefix (Character.LightCrowd_) and a prefix cut
+    (${item#Items.Grenade}) are none of 2.50's on purpose."""
+    out = {}
+    for path in files("peer/**/*.cpp", "peer/**/*.hpp"):
+        for number, line in enumerate(path.read_text(errors="replace").splitlines(), 1):
+            for name in CPP_RECORD.findall(line.split("//", 1)[0]):
+                if name.split(".")[0] in spaces and name.split(".")[-1] not in EXTENSIONS:
+                    out.setdefault(name, f"{path.relative_to(ROOT)}:{number}")
+    for path in files("tools/scenarios/*.sh"):
+        for number, line in enumerate(path.read_text(errors="replace").splitlines(), 1):
+            if line.lstrip().startswith("#"):
+                continue
+            for name in tokens(line + " " + " ".join(expand_groups(line)), spaces):
+                if re.search(r"[#%]" + re.escape(name).replace(r"\.", r"\\?\."), line):
+                    continue
+                out.setdefault(name, f"{path.relative_to(ROOT)}:{number}")
+    return {n: w for n, w in out.items() if "tandem" not in n.lower() and not n.endswith("_")}
+
+
+def lookups():
+    """{PART: where} of each scenario's `name:PART`."""
+    out = {}
+    for path in files("tools/scenarios/*.sh"):
+        for number, line in enumerate(path.read_text(errors="replace").splitlines(), 1):
+            if not line.lstrip().startswith("#"):
+                for part in NAME_LOOKUP.findall(line):
+                    out.setdefault(part.lower(), f"{path.relative_to(ROOT)}:{number}")
+    return out
+
+
+def found_by(part, have):
+    """The Character records of our table a `name:PART` search holds."""
+    return sorted(n for n in have if n.startswith("Character.") and part in n.lower())
+
+
+def read_250():
+    """{name: kind} of tools/records-2.50.txt."""
+    out = {}
+    if RECORDS_250.exists():
+        for line in RECORDS_250.read_text().splitlines():
+            if line and not line.startswith("#"):
+                name, _, kind = line.partition(" ")
+                out[name] = kind or ""
+    return out
+
+
+def render_250(used, have, db):
+    """tools/records-2.50.txt from the TweakDB, and what 2.50 lacks."""
+    names = {n for n in used if db.has(n)}
+    for part in lookups():
+        names |= {n for n in found_by(part, have) if db.has(n)}
+    lines = [
+        "# Generated by tools/record-names.py tweakdb (task names:check): the records",
+        "# the mock player, the simulator and the scenarios name that 2.50's TweakDB",
+        "# holds (r6/cache/tweakdb_ep1.bin), and each Character record a scenario's",
+        "# name:PART finds, with its kind (boss, chimera, cerberus; - for none).",
+        "# Do not edit: run `python3 tools/record-names.py tweakdb [FILE]`.",
+    ]
+    for name in sorted(names):
+        lines.append(f"{name} {db.kind(name)}" if name.startswith("Character.") else name)
+    return "\n".join(lines) + "\n", sorted(n for n in used if not db.has(n))
+
+
+def problems_250(used, listed, parts, have):
+    """Every record used is one of 2.50's (as last read); each name:PART
+    finds a boss record of our table."""
+    problems = []
+    for name, where in sorted(used.items(), key=lambda kv: kv[1]):
+        if name not in listed:
+            problems.append(f"{where}: {name} is no record of 2.50's TweakDB as tools/records-2.50.txt last read it: name one of 2.50's, or, the game's TweakDB cached, run python3 tools/record-names.py tweakdb")
+    for part, where in sorted(parts.items(), key=lambda kv: kv[1]):
+        found = found_by(part, have)
+        if not found:
+            problems.append(f"{where}: name:{part} finds no Character record of our names table (core/src/record_names.inc): name its record in a scenario, or use it")
+        elif not any(listed.get(n, "-") not in ("-", "") for n in found):
+            unread = [n for n in found if n not in listed]
+            why = f"{', '.join(unread)} not read yet: run python3 tools/record-names.py tweakdb" if unread else f"{', '.join(found)}: no boss in 2.50 (rarity, type)"
+            problems.append(f"{where}: name:{part} finds no boss record ({why}); boss spawn's search then takes any Character record")
+    return problems
+
+
+def self_check_250():
+    """The 2.50 mistakes of b32 are still found: the simulated camo, a
+    street car 2.50 lacks, and name:woodman (rarity Normal)."""
+    used = used_250({"BaseStatusEffect", "Vehicle", "Character"} | VANILLA_NS)
+    assert all(not n.lower().startswith("tandem") for n in used)
+    listed = read_250()
+    for name in ("BaseStatusEffect.OpticalCamoPlayerBuff", "Vehicle.v_standard25_mizutani_hozuki"):
+        assert name not in listed and problems_250({name: "peer/sim/src/player.cpp:571"}, listed, {}, set())
+    assert CPP_RECORD.findall('.camo = TweakDBID("BaseStatusEffect.OpticalCamoPlayerBuff")}')
+    have = {"Character.sq026_woodman"}
+    assert problems_250({}, {"Character.sq026_woodman": "-"}, {"woodman": "x.sh:1"}, have)
+    assert problems_250({}, {}, {"woodman": "x.sh:1"}, set())
+    assert not problems_250({}, {"Character.sq026_woodman": "boss"}, {"woodman": "x.sh:1"}, have)
+
+
+def check_250(have, spaces):
+    self_check_250()
+    used, listed = used_250(spaces), read_250()
+    problems = problems_250(used, listed, lookups(), have)
+    if TWEAKDB.exists():
+        text, lacking = render_250(used, have, TweakDB(TWEAKDB))
+        if text != (RECORDS_250.read_text() if RECORDS_250.exists() else "") and not lacking:
+            problems.append(f"tools/records-2.50.txt is not current with {TWEAKDB}: run python3 tools/record-names.py tweakdb")
+    return problems
+
+
 def main(argv):
     mode = argv[1] if len(argv) > 1 else "check"
+    if mode == "tweakdb":
+        path = Path(argv[2]) if len(argv) > 2 else TWEAKDB
+        if not path.exists():
+            print(f"record-names: no TweakDB at {path} (the game's r6/cache/tweakdb_ep1.bin; TANDEM_TWEAKDB)", file=sys.stderr)
+            return 2
+        _, spaces = collect()
+        used = used_250(spaces)
+        text, lacking = render_250(used, table_names(), TweakDB(path))
+        for name in lacking:
+            print(f"{used[name]}: {name} is no record of 2.50's TweakDB ({path})")
+        if lacking:
+            print(f"record-names: {len(lacking)} record(s) 2.50 lacks: tools/records-2.50.txt not written")
+            return 1
+        RECORDS_250.write_text(text)
+        print(f"record-names: {len(text.splitlines()) - 5} records written to {RECORDS_250.relative_to(ROOT)}")
+        return 0
     if mode == "write":
         names, _ = collect()
         TABLE.write_text(render(names))
@@ -293,14 +488,14 @@ def main(argv):
         return 0
     have = table_names()
     if mode == "scenarios":
-        problems = check_scenarios(have)
+        problems = check_scenarios(have) + check_250(have, collect()[1])
     elif mode == "check":
-        names, _ = collect()
+        names, spaces = collect()
         problems = []
         if not TABLE.exists() or TABLE.read_text() != render(names):
             missing = sorted(names - have)[:5]
             problems.append(f"core/src/record_names.inc is not current ({len(names - have)} name(s) missing{': ' + ', '.join(missing) if missing else ''}; {len(have - names)} gone): run python3 tools/record-names.py write")
-        problems += check_scenarios(have) + lint()
+        problems += check_scenarios(have) + lint() + check_250(have, spaces)
     else:
         print(__doc__, file=sys.stderr)
         return 2

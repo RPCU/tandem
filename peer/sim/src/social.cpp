@@ -705,7 +705,7 @@ void Social::Saw(const Outbox &written, std::uint64_t nowUs, const Scene &scene,
                     .nextPathUs = nowUs + 250'000};
       out.push_back({p::Throw{.id = flight.id,
                               .kind = flight.kind,
-                              .item = TweakDBID("Items.Preset_Throwing_Knife_Default"),
+                              .item = TweakDBID("Items.Preset_Knife_Default"),
                               .origin = flight.from,
                               .velocity = (flight.to - flight.from) * 2.f,
                               .npc = id}});
