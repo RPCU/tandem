@@ -7,6 +7,7 @@ their buffers are Kraken.
     task re:sectors -- nodes --near X Y R [--block ep1] [--class C]... [--grep TEXT] [--json]
     task re:sectors -- nodes --sector PATH... [--class C]...
     task re:sectors -- stand --near X Y R --class C --range MIN MAX [--count N]
+    task re:sectors -- props --near X Y R [--sim Dynamic] [--grep TEXT]
 
 `nodes` lists the nodes of every sector whose streaming box comes within R
 m (on the ground plane) of X Y, then within R of it; `--class` keeps a node
@@ -14,7 +15,11 @@ whose node class (worldEntityNode, worldInstancedDestructibleMeshNode…) or
 entity class is C. `stand` names, for each such node, a place to stand MIN
 to MAX m from it: a spot the game's own NPCs stand on (an AI spot node of
 the same sectors, within 2 m of its height), the one nearest the middle of
-the range: "X Y Z" for a scenario's spot list.
+the range: "X Y Z" for a scenario's spot list. `props` lists each body of
+the instanced destructible mesh nodes (the street's physics clutter,
+research §13.171): its prop name in every game (ID/PART: the node's
+prop_id, the body's index in its instanceTransforms), where it stands, its
+simulation type, its mesh.
 
 A sector (CR2W, root worldStreamingSector) keeps its nodes after its
 properties: a u32 (0x44), the size of the rest, the node data buffer's
@@ -22,8 +27,11 @@ reference, a packed count and that many u32 handles to the node exports, a
 packed count of node refs (packed-length strings), the variant ranges. The
 node data buffer is the in-memory array of worldCompiledNodeInstanceSetupInfo
 (144 bytes each, RTTI size): position (Vector4) at 0, orientation
-(Quaternion i j k r) at 0x10, scale at 0x20, the node's global id (u64) at
-0x50, the FNV-1a 64 of its node ref at 0x58, the node's index at 0x70 (u16).
+(Quaternion i j k r) at 0x10, scale at 0x20, the node's pointer at 0x50 (a
+stale one, as cooked), its global node id at 0x58 (the FNV-1a 64 of its
+node ref; 0 for a node with none, most of them), the node's index at 0x70
+(u16). A node instance copies the position and orientation verbatim
+(worldINodeInstance +0x30, +0x40) and the global id (+0x80).
 An entity template's class is its compiled package's first chunk (the
 package: header, CRUIDs, name pool, chunk table). Read from 2.50's files
 (2026-12-05); research §13.210.
@@ -85,8 +93,10 @@ class Node:
     name: str
     template: str  # an entity's template, or a mesh node's mesh
     ref: str
-    id: int
+    id: int  # prop_id: the same in every game (a node with no ref has no global id)
     sector: str
+    pose: tuple = ()  # x y z, i j k r: as the setup has them
+    props: dict | None = None  # the node's own properties
 
     def row(self) -> str:
         return "\t".join(
@@ -100,6 +110,24 @@ class Node:
                 self.sector.rsplit("\\", 1)[-1],
             ]
         )
+
+
+def prop_id(setup: bytes, at: int = 0) -> int:
+    """A placed node's name in every game: the FNV-1a 64 of its setup's
+    position (x y z) and orientation (i j k r) as stored, 28 bytes: what a
+    node instance copies at +0x30 and +0x40 (core's props::NodeId)."""
+    h = 0xCBF29CE484222325
+    for byte in setup[at : at + 12] + setup[at + 0x10 : at + 0x20]:
+        h = ((h ^ byte) * 0x100000001B3) & 0xFFFFFFFFFFFFFFFF
+    return h
+
+
+def rotate(q: tuple, v: tuple) -> tuple:
+    """v turned by the quaternion q (i j k r)."""
+    i, j, k, r = q
+    x, y, z = v
+    tx, ty, tz = 2 * (j * z - k * y), 2 * (k * x - i * z), 2 * (i * y - j * x)
+    return (x + r * tx + (j * tz - k * ty), y + r * ty + (k * tx - i * tz), z + r * tz + (i * ty - j * tx))
 
 
 def yaw_of(i: float, j: float, k: float, r: float) -> float:
@@ -200,7 +228,7 @@ class World:
             at = k * SETUP_SIZE
             x, y, z = struct.unpack_from("<3f", setup, at)
             i, j, kk, r = struct.unpack_from("<4f", setup, at + 0x10)
-            node_id, ref_hash = struct.unpack_from("<QQ", setup, at + 0x50)
+            (ref_hash,) = struct.unpack_from("<Q", setup, at + 0x58)
             (index,) = struct.unpack_from("<H", setup, at + 0x70)
             if index >= len(handles) or not 0 < handles[index] <= len(file.exports):
                 continue
@@ -222,8 +250,10 @@ class World:
                     name if isinstance(name, str) else "",
                     template,
                     refs.get(ref_hash, ""),
-                    node_id,
+                    prop_id(setup, at),
                     path,
+                    (x, y, z, i, j, kk, r),
+                    node.props,
                 )
             )
         return out
@@ -278,9 +308,32 @@ def stands(world: World, args, targets: list[Node]) -> list[tuple[Node, Node | N
     return out
 
 
+def props(nodes: list[Node], args):
+    """Each body of each instanced destructible node: ID/PART, where it
+    stands, its simulation type (and turnDynamicOnImpulse), its mesh."""
+    shown = 0
+    for node in nodes:
+        p = node.props or {}
+        sim = p.get("simulationType", "") or "default"
+        if args.sim and sim != args.sim:
+            continue
+        x, y, z, *q = node.pose
+        for part, body in enumerate((p.get("instanceTransforms") or [])[:256]):
+            at = body.get("position", {})
+            dx, dy, dz = rotate(tuple(q), (at.get("X", 0.0), at.get("Y", 0.0), at.get("Z", 0.0)))
+            if args.near:
+                cx, cy, r = args.near
+                if (x + dx - cx) ** 2 + (y + dy - cy) ** 2 > r * r:
+                    continue
+            flags = " impulse" if p.get("turnDynamicOnImpulse") else ""
+            print(f"{node.id:016x}/{part}\t{x + dx:.2f} {y + dy:.2f} {z + dz:.2f}\t{sim}{flags}\t{node.template}")
+            shown += 1
+    print(f"sectors: {shown} body(ies)", file=sys.stderr)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("what", choices=["nodes", "stand"])
+    parser.add_argument("what", choices=["nodes", "stand", "props"])
     parser.add_argument("--host", default="anya", help="the game machine ('' reads TANDEM_ARCHIVE_ROOT here)")
     parser.add_argument("--near", nargs=3, type=float, metavar=("X", "Y", "R"))
     parser.add_argument("--sector", action="append", help="a sector's depot path")
@@ -289,15 +342,21 @@ def main():
     parser.add_argument("--grep", default="", help="text in the name, template or node ref")
     parser.add_argument("--range", nargs=2, type=float, metavar=("MIN", "MAX"), default=(10.0, 40.0))
     parser.add_argument("--count", type=int, default=0, help="stand: at most N places")
+    parser.add_argument("--sim", default="", help="props: only this simulationType (Dynamic, Kinematic, Static; 'default': unset)")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
     if not args.near and not args.sector:
         parser.error("--near X Y R or --sector PATH")
     world = World(args.host or None)
+    if args.what == "props":
+        args.cls = ["worldInstancedDestructibleMeshNode"]
     nodes = sorted(gather(world, args), key=lambda n: (n.cls, n.x, n.y))
+    if args.what == "props":
+        props(nodes, args)
+        return
     if args.what == "nodes":
         if args.json:
-            print(json.dumps([n.__dict__ for n in nodes], indent=1))
+            print(json.dumps([{k: v for k, v in n.__dict__.items() if k != "props"} for n in nodes], indent=1))
         else:
             for node in nodes:
                 print(node.row())

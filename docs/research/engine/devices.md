@@ -447,7 +447,8 @@ originInCOM, opt offset)`, `SetIsQueryable`. The game's own devices wake a
   is that id and its index in `instanceTransforms`. RHT reaches the
   instances by hooking `WorldNodeInstance_Initialize`, `_Attach`,
   `_Detach` (address-library hashes) into a registry. [2.5-verified for
-  +0x60; unverified for the rest]
+  +0x60; unverified for the rest] Since: that id is 0 for these nodes
+  (they have no ref); their name and bodies, §13.212.
 - **Their bodies**: the instance's visibility override (vtable slot
   0xF8, `0x14299d388`, decompiled) walks an array of per-instance
   objects at +0x150 (count +0x15C) and a bitset at +0x1D8, one bit per
@@ -456,6 +457,61 @@ originInCOM, opt offset)`, `SetIsQueryable`. The game's own devices wake a
   body's pose and speed or hold it kinematic, is not known: no script
   surface, no RTTI function on the node, its instance or
   `worldRuntimeSystemDestruction`. [unverified]
+
+### 13.212 A world node prop's body, its name in every game, its instances (2026-12-05, Ghidra and disassembly of the 2.50 exe, the 2.50 sectors read with `tools/archive/sectors.py`; RHT's world inspector, MIT; not run)
+
+- **The body is a physics proxy's actor**, as an entity's is. A
+  `worldInstancedDestructibleMeshNodeInstance` (0x230 bytes, vtable
+  `0x1430621b8`) holds one physics proxy id (u32) at **+0x160** for all
+  its bodies: its attach (vtable slot 0x168, `0x1405c497c`, hash
+  3963887076: `mov ecx,[rdi+0x160]` at +0xB9) checks that proxy, then
+  walks its node's `instanceTransforms` (count: the array's size at node
+  +0xC4, `mov esi,[rax+0xC4]` at +0xD1) and reads actor `i` of the proxy
+  for instance `i`: **actor index = instance index**. Its per-instance
+  bitset at +0x1D8 (4 × 64 bits: at most 256 instances) marks the broken
+  ones, kept by the destruction system at its detach (`0x1405c72d4`).
+  [unverified]
+- **A script body reaches it unchanged**: `entPhysicalBodyInterface`
+  (0x48 bytes) is a proxy id at +0x40 and an actor index at +0x44, and
+  nothing else its natives read (`GetTransform` `0x1429983e0`, hash
+  2774868580: `mov edx,[rcx+0x40]`, `mov r8d,[rdi+0x44]`, then
+  `PhysicsProxy_GetActorWorldTransform`, hash 391385890, RHT's name;
+  `IsSimulated`, `IsKinematic`, `GetLinearVelocity`, `SetTransform`,
+  `SetLinearVelocity`, `SetIsKinematic`, `SetIsSleeping` the same two
+  fields). An interface made with +0x40 = the node instance's proxy and
+  +0x44 = the instance's index is that body's, for every native the
+  scripts use on an entity's. [unverified]
+- **No global id**: a node instance's `+0x80` is its setup's global node
+  id (setup +0x58, copied by `Initialize`, hash 624308217), the FNV-1a 64
+  of its node ref, **0 for a node with no ref**: every instanced
+  destructible near the test field (3,576 setups of
+  `exterior_-17_26_0_0`). The engine's registry
+  (`worldNodeInstanceRegistry`, `FindNode` at vtable slot 0x190,
+  `0x1402fc61c`: buckets by the id's low 16 bits) keys those ids only.
+  Setup +0x50 is the node's pointer (a stale one in the file, so the
+  sectors tool's "global id at 0x50" was none). [unverified]
+- **A name the same in every game**: `Initialize` copies the setup's
+  position and orientation verbatim to the instance (+0x30, +0x40: `movups`
+  at +0x1E; the node's handle to +0x60 at +0x5D), from the sector data
+  every game loads: the FNV-1a 64 of those 28 bytes (x y z, i j k r) is
+  the node's name (core's `props::NodeId`, `sectors.py prop_id`); a body
+  is that name and its instance index. A node met in two sectors (its
+  levels) has one name. [unverified]
+- **The instances, as they stream**: `WorldNodeInstance_Attach` (hash
+  3515291207, `0x140470d70`, 0x2F bytes: sets +0x8C |= 0x84, calls slot
+  0x168, then attached = bit 0x20) and `_Detach` (3473806907,
+  `0x140471624`: slot 0x170 while bit 0x20 is set) wrap every node's
+  attach and detach (RHT hooks the same, with these hashes). [unverified]
+- **Around the test field** (-915 1879.5, `task re:sectors -- props`):
+  391 bodies of instanced destructible nodes within 25 m; 222 leave
+  `simulationType` unset (the class default: Dynamic, as the live count
+  of §13.171 matches), 145 Kinematic with `turnDynamicOnImpulse`, 24
+  Kinematic. The nearest: newspapers and a garbage bag pile 3.5 to 4 m
+  south (Kinematic, impulse), a foam box `3f910e95869ee72a/0` at -913.09
+  1867.98 36.82 (Dynamic). [unverified]
+- Not reached: `worldPhysicalDestructionNodeInstance` (0x240; its proxy
+  not measured) and `worldDynamicMeshNodeInstance` (0x1B0), both without
+  a live instance in §13.171's count.
 
 ### 13.173 An explosive's exploded look without its blast (2026-11-28, read in final.reds, not run)
 
