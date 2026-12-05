@@ -165,6 +165,7 @@ The owner simulates; everyone else displays.
 | the session's rules (friendly fire, enemy scaling) | host (`tandem.ini`) | followed |
 | an NPC's scaling for the players near it (health, poise, armour) | the NPC's owner, by the host's rule | proxies carry the same modifiers (`NpcScale`; `architecture/npcs.md`) |
 | a boss's scripted state: its phase effects, invulnerable windows, weak spots | the boss's game (pinned: the host for the story's) | every proxy wears the same effects and weak spots, its own copy of the boss's component reacting to them; the game's own boss bar on every HUD near the fight (`BossState`; `architecture/bosses.md`) |
+| an NPC's attitude to each V (hostile, neutral, friendly) | the NPC's owner (its AI: provoked, a gang's, police, calmed) | every proxy takes the same towards every V, both ways, when the owner's word changes (`NpcAttitude`; `architecture/npcs.md`, "Attitudes") |
 | loot: corpses and containers | each player's game | rolled per player: each loots their own copy |
 | items a V drops on purpose | host | lie in every game; the first pickup keeps it |
 | a V's pings, tags, link consent, waypoint | that player's game | shown; tags only to players linked with it (`architecture/comms.md`) |

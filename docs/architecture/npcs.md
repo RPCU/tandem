@@ -491,6 +491,38 @@ same|differs, on its first tick: same`, debug) and every 2 s within
   find their own copy by it (twins), and its death goes into the session's
   ledger: dead in every game until the session ends.
 
+## Attitudes
+
+An NPC's attitude to each V is its owner's: a proxy takes the same towards
+every V of its game, so crosshair colour, smart weapons, auto-aim,
+quickhack hostility and the combat state read on a guest what they read on
+the owner (`scripts/tandem/Attitudes.reds`, `proto::NpcAttitude`,
+protocol 37).
+
+- **The owner** reads each NPC it shares, four times a second at most
+  (`TandemAttitudes.Say`, from `ShareListed`): `GetAttitudeTowards` to its
+  own V and to each puppet (index i: player i + 1), packed two bits per
+  player, 3 for a V not there (`npcs::AttitudeMask`), told when the word
+  changes. Whatever turned it (a provoked civilian, a gang on whoever hit
+  its member, police, a fight's end, a quest) is the owner's AI's.
+- **The endpoint** keeps it like `BossState`: once per change, through the
+  host to the games that show the NPC, kept for late joiners, in the NPC
+  digest and records, gone with the NPC; one said before its spawn left
+  the game is said right after it.
+- **Every other game** (`TandemAttitudes.Mirror`, four times a second)
+  gives each proxy the owner's word towards each V there, its own and the
+  puppets, when that word changed since the one it applied
+  (`npcs::MirrorAttitude`, `MirrorApplied`: a puppet that comes later still
+  gets it). One `SetAttitudeTowards` sets the pair both ways, so the V's
+  side follows (research `engine/npcs.md` §13.17). What the game changed
+  since the owner's last word stays: a proxy that shoots at our V or
+  targets it is hostile at once (`Shots.reds`, `NpcAnims.HostileIfTargetsUs`),
+  before the word comes. The 2 s copy of V's attitudes onto the puppets
+  (`CopyAgents`) skips proxies.
+- Test: `npc attitude hostile|neutral [N]` (ours, towards the first
+  puppet, the game's own provoke), `npc attitude report` (each proxy
+  within 30 m); scenario `pair-npc-attitude`.
+
 ## Voices
 
 `scripts/tandem/NpcVoices.reds`, `proto::NpcVoice` (protocol 23; voice
