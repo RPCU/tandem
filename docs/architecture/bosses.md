@@ -219,7 +219,8 @@ NAME`, `boss scripted-kill`, `boss camo`, `boss cloak` (a V camo record its loco
 
 `tools/scenario.sh`'s `boss_fight RECORD NAME` (two games, `TANDEM_PARTNER`,
 `two-instances.md`): our game hosts and spawns the boss hostile 15 m
-ahead, the partner 3 m from it, our V 30 m back, god mode on both; checks
+ahead, the partner 3 m from it (`BOSS_NEAR`: 12 m from the Chimera,
+whose body threw a V sent 3 m from its middle 13 m off), our V 30 m back, god mode on both; checks
 the proxy on the partner, the same phase on both, the game's boss bar on
 both HUDs, the boss targeting the partner and its hits reaching the
 partner's V, the partner's hits struck on the host's boss, a weak spot the

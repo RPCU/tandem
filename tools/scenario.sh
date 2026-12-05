@@ -1630,8 +1630,9 @@ compare() {
 }
 # A boss fight on two games (bosses.md, "Scenarios"). Our game hosts and
 # runs the boss (a boss is pinned to its game); the partner fights it from
-# 3 m, our V 30 m back so the boss's own pick is free to fall on the
-# partner. God mode on both: the fight's end must not end a V (revive.md).
+# 3 m (BOSS_NEAR m: a boss as wide as the Chimera), our V 30 m back so the
+# boss's own pick is free to fall on the partner. God mode on both: the
+# fight's end must not end a V (revive.md).
 # BOSS_LATE=1: the partner joins once the boss is at 45 % (a guest who joins
 # mid-fight: its proxy must start in the host's phase).
 # BOSS_AI_EVENT=NAME: the boss's behaviour sends its components that AI
@@ -1641,7 +1642,7 @@ compare() {
 # scripted kill of the partner's puppet (Cerberus's) is done to the
 # partner's V on its own game.
 boss_fight() {
-  local record=$1 name=$2 me bx by bz spots phase pphase health after bar pbar targets peffects pspots state
+  local record=$1 name=$2 me bx by bz bid spots phase pphase health after bar pbar targets peffects pspots state
   ensure host
   if [ -z "${BOSS_LATE:-}" ]; then
     partner_join
@@ -1663,6 +1664,7 @@ boss_fight() {
   expect 'npc hostile: now hostile' 20
   expect 'bosses: our boss [0-9]+ [^ ]+ \([a-z]+, type [0-9]+, [0-9]+ weak spots\) shared' 15
   spots=$(since | grep -oE 'bosses: our boss [0-9]+ [^ ]+ \([a-z]+, type [0-9]+, [0-9]+ weak spots\) shared' | tail -1 | grep -oE '[0-9]+ weak spots' | cut -d' ' -f1)
+  bid=$(since | grep -oE 'bosses: our boss [0-9]+ [^ ]+ \([a-z]+, type [0-9]+, [0-9]+ weak spots\) shared' | tail -1 | awk '{ print $4 }')
   if [ -n "${BOSS_LATE:-}" ]; then
     # Alone with our V, Smasher's scripted takedown flatlined it through
     # god mode 15 m off (2026-12-01), and 80 m off took it 2 km away, the
@@ -1679,8 +1681,11 @@ boss_fight() {
   fi
   [ -n "$me" ] || fail "the partner's player number was not in its log"
   note "the partner is player $me"
-  # The partner 3 m from it, our V 30 m back.
-  pat "$(awk -v x="$bx" 'BEGIN { print x + 3.0 }') $by $bz"
+  # The partner 3 m from it, our V 30 m back. The Chimera's body is wider:
+  # sent 3 m from its middle, the partner's V was thrown out of it into the
+  # air and landed 13 m off (boss-chimera, 2026-12-05: the host saw its
+  # copy's air placement, then its landing), so it stands BOSS_NEAR m off.
+  pat "$(awk -v x="$bx" -v d="${BOSS_NEAR:-3.0}" 'BEGIN { print x + d }') $by $bz"
   at "$bx $(awk -v y="$by" 'BEGIN { print y - 30.0 }') $bz"
   expect_partner 'bosses: proxy [0-9]+ [^ ]+ \([a-z]+, type [0-9]+, [0-9]+ weak spots\) here' 20
   # The same phase on both (its PhaseN effect: the ones its scripts read).
@@ -1733,10 +1738,12 @@ boss_fight() {
   note "whom the boss attacked (player:seconds): $targets"
   # The partner's hits on its proxy are the host boss's.
   query health boss health
-  pcmd npc punch 40
-  pcmd npc punch 40
-  pcmd npc punch 40
-  expect "outcomes: [0-9]+ struck by player $me: " 15
+  # (On the boss by its id: from BOSS_NEAR m, a passer-by's proxy may be
+  # nearer to the partner than the boss.)
+  pcmd npc punch 40 npc "$bid"
+  pcmd npc punch 40 npc "$bid"
+  pcmd npc punch 40 npc "$bid"
+  expect "outcomes: $bid struck by player $me: " 15
   pause 2 # settle: the three punches landed before its health is noted; no line counts them
   query after boss health
   note "its health before the partner's hits: $health%, after: $after%"
