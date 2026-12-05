@@ -201,7 +201,42 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   game. A non-lethal last blow (gorilla arms, a bleed tick) on an NPC that
   can be defeated is no kill but a knock-out (`combat::LastBlowOf`,
   research §13.201): never shown ahead, the owner's `NpcGone` 3 follows; a
-  kill shown first that the owner calls a knock-out leaves the body down.
+  kill shown first that the owner calls a knock-out gets a new body, lying
+  unconscious where it fell (Outcomes, below).
+- **Outcomes** (`npcs::Outcome`, `BodyTakes`, `ShowOutcome`, `DownHere`;
+  `Npcs.reds` `KnockedOut`, `Died`, `SayHealth`, `FollowDefeat`, `Rebody`):
+  an NPC is up, down alive (knocked out, or defeated) or dead, and its
+  owner's game alone decides which, by its engine's own state
+  (`IsUnconscious`, `IsDefeated`, `IsDead`), whatever put it there: every
+  way of fighting a guest's game computes reaches the owner as a strike,
+  effect, hack or action (`combat.md`, `combat-coverage.md`), and the owner
+  says the result, never the cause. A knock-out is `NpcGone` 3 (the body
+  stays, a target), a death `NpcGone` 1, a disposal `NpcGone` 2; a body's
+  later word moves it on and never back (knocked out, then killed where it
+  lies, then disposed of or gone), said once: the owner's endpoint drops a
+  repeat or a knock-out after a death, every other keeps each body's
+  reason and takes only what moves it on (`npcs::BodyTakes`; until
+  protocol 34 a game that showed the knock-out dropped the death after it,
+  and a dead body's disposal). A defeat that is no knock-out (a non-lethal
+  blow on an NPC with `UnconsciousImmunity`, a fist fight's
+  `DefeatedWithRecover`, a quest's) is `NpcHealth` `kNpcDefeated`
+  (protocol 34): state, in the digests and a late joiner's records; each
+  proxy lies limp with it (a ragdoll, no status of the game's own: a
+  `Defeated` status rewards its killer, `HandleDefeated`) and stands again
+  as a new body when it gets up. A proxy only converges to its owner's
+  outcome: one its own game put further down (a kill shown first that its
+  owner did not make or made a knock-out, an effect or takedown that ran
+  here with no word from the owner within `kDownAlone`, 5 s, unless our
+  takedown still holds it) gets a new body where it lay (`Rebody`: a dead
+  or limp body cannot get up), down or standing as its owner says. A
+  placed NPC's knock-out in the death ledger becomes its death when it is
+  killed where it lay (`ledger::Deaths::Takes`; a body shown for it dies),
+  never back. Dismemberment (`NpcWound`), the body's rest (`CorpsePose`),
+  its hold (`NpcHold`: carried, dropped, thrown) and disposal are the
+  owner's word too (`combat.md`, `stealth.md`). `PairCheck` (`sim.md`)
+  holds each NPC's outcome on the game that shows it to its owner's, and
+  the referee refuses a knock-out after a death (`authority.outcome-back`)
+  or twice. Scenario `outcomes-knockout-kill`; not yet run in game.
 - **What a proxy cannot do, its owner does** (`WeakSpotHit`, `HackTraced`,
   protocol 11; combat path, to the NPC's owner as `NpcStrike`, one-shots): a
   proxy's brain, senses and squad are off, so what the game runs on them
