@@ -1,9 +1,16 @@
 # A V never loses a limb or limps: every way to cut or cripple the guest's puppet (request, event, explosion, crippled leg) is refused, and an area hit on our V cuts nothing
-# shellcheck shell=bash disable=SC2317
+# shellcheck shell=bash disable=SC2317,SC2154
 # regression: passed in game 2026-11-22 (sweep)
 # Friendly fire on: the guest's grenade reaches our V (off, the default, it never does).
 ensure host friendly_fire=on
-peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body female --area-hit 3
+# The stand-in body (Character.TandemStandInWa, Panam's NPC body): it has a
+# DismembermentComponent, so the event and the explosion reach our wraps. A
+# real V body has none (the male one, the mock's when only male.keys is
+# saved, said neither, b32), so the mock's look keys come from an empty
+# folder: no body keys, a stand-in (testing.md, "A mock's body").
+nolooks=$cache/no-looks
+rm -rf "$nolooks" && mkdir -p "$nolooks"
+peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body female --look-keys "$nolooks" --area-hit 3
 expect 'player [0-9]+: puppet in the tandem_player' 60
 expect 'puppet [0-9]+: controller handed to the engine' 30
 await_puppet
