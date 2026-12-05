@@ -387,6 +387,7 @@
 {0x2d8c5f37cbull, "BaseStatusEffect.SecondChancePerkTimeDilation"},
 {0x2d9a7dcc57ull, "AIQuickHackStatusEffect.HackRevealInterrupted"},
 {0x2db167f3a8ull, "BaseStatusEffect.DriverCombatRevolverVFXScale"},
+{0x2de760339eull, "MantisBladesAttacks.MantisBladesStrongAttack1"},
 {0x2e99bcec06ull, "BaseStatusEffect.UtilityGrenadeRewardHarvested"},
 {0x2ea6b9a7c4ull, "GameplayRestriction.BodyCarryingWoundedSoldier"},
 {0x2ef3f80ccbull, "BaseStatusEffect.SoMi_Q306_BlackwallHackUpload"},

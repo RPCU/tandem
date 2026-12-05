@@ -1069,6 +1069,11 @@ pair-blade-deflect (b32, host instance a, partner c; arms-guest also b30).
   the host's NPC with `Attacks.Reflexes_Right_Milestone_2_Deflect`
   (`ParryDeflect` after a parry, `:177891`): logged as
   `<TDBID:B9A3B53E:2A>` until our names table had it. [2.5-verified]
+- **The mantis blades' charged swing is named.** Its strike carries
+  `MantisBladesAttacks.MantisBladesStrongAttack1` (the partner, with CET's
+  names, logged it; its CRC-32 and length are the host's
+  `<TDBID:E760339E:2D>`, pair-arms 2026-12-05), now in our table.
+  pair-arms takes any record there (`$RECORD`). [2.5-verified]
 - **Gorilla arms' charged blows send nothing.** Three charged swings (the
   trigger held 1.4 s, 1.65 m from the proxy, facing it) gave no strike in
   arms-guest b30 and b32; only light swings landed (2 of 6), each
