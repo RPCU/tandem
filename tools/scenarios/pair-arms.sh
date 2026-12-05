@@ -13,6 +13,20 @@ partner_join
 pat "$(spot test-field | awk '{ print $1 + 4, $2, $3, $4 }')"
 arm_pair() {
   local name=$1 record=$2 type=$3
+  # The partner's V up and whole before its next arm: the ganger it fought
+  # shoots back, and in a session the pilot's "god on" does not hold (the
+  # revive's Immortal override replaces it, Revive.reds Protect): after the
+  # mantis round the partner lay down and the gorilla arms, installed, were
+  # never drawn (b 8b2b44e0, 2026-12-05).
+  cmd npc hostile clear
+  pmark
+  pcmd revive fresh
+  pcmd god heal
+  expect_partner 'revive fresh: no recent revive' 5
+  if psince | has 'revive fresh: our V was down: it stands up'; then
+    expect_partner 'revive: our V is up, nothing of being down left' 20
+    pause 2 # settle: the state machine past its death state (Revive.reds CheckUp's 2 s) before the arm is drawn; no line shows it
+  fi
   mark
   pmark
   pcmd test arms "$record"
