@@ -935,8 +935,12 @@ command_file() {
     [ -e "$file" ] || break
     sleep 0.25
   done
-  printf '%s\n' "$*" | write "$file"
+  # Written aside and renamed, as tools/game.sh cmd does: tandem polls the
+  # file and took one created but not yet written as an empty command
+  # (world-compare's `parity` on the partner, twice in a row: pair-world b32).
+  printf '%s\n' "$*" | write "$file.new"
   [ "$dry" = 0 ] || return 0
+  mv -f "$file.new" "$file"
   for _ in $(seq 1 120); do
     [ -e "$file" ] || {
       echo "sent to $name: $*"
