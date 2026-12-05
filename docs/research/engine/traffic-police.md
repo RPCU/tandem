@@ -452,6 +452,48 @@ distantOnly)`) and enable (`0x142BD257C`, hash 2891845843, `(crowd, key)`)
   request list: it deletes parked cars in sight and goes into the save.
   [unverified]
 
+## 13.217 A crowd car's riders: spawned with its full appearance, kept detached while far (2026-12-05, game 2.50, exe read, live reads)
+
+- **Each crowd car has a `gameSimpleOccupantSlotSpawner`** (an
+  `entIComponent`, size 0x158, vtable `0x14307E608`). Its handlers:
+  `gameSpawnOccupantsEvent` (`0x1408168C8`, hash 3780124944: rolls the
+  occupants once, `0x140816D70`: each a seat, a character record and an
+  appearance at `+0x78 + 0x20·i`, their count `+0x118`; `+0x14C` set),
+  `entAppearanceStatusEvent` (`0x1407D933C`, hash 3542819803: status 2
+  `Appearance` sets `+0x14E`, `None`/`Proxy` clear it; enum
+  `entAppearanceStatus { None, Proxy, Appearance }`) and
+  `vehicleStartedMountingEvent` (`0x14128C1F0`). The gate (`0x140816D3C`,
+  hash 3669497595) spawns when `+0x151` (an occupant the community system
+  holds important) or `+0x14E` and (not `+0x14F`, or the handler's byte
+  `+0x38`); `+0x14F` is "farther than 17.3 m from the camera" (squared
+  300.0 at `0x1437BA2B8`, `0x1408167A4`). The spawn (`0x1407D939C`, hash
+  3339523767; `+0x14D` set by `0x1407D97C0`) asks the dynamic spawner
+  (callback `SpawnerCallback_OccupantSlotSpawner`) for every occupant into
+  its spawn set `+0x120`. The community system's handler (crowd `+0x678`,
+  its spawners at `+0x0`, count `+0xC`, camera point `+0x14`) walks them 8
+  at a time (`0x1408166C8`, job `CommunitySystem/CrowdVehicleOccupantsHandler/UpdateBucket`).
+  [2.5-static]
+- **Live** (instance a, 2026-12-05, `tools/re/run` over `live.py`): the
+  handler's `+0x38` set; of 20 crowd cars 2 had spawned riders (`+0x14D`,
+  `+0x14E`), the rest held rolled occupants unspawned; cars 34 to 178 m
+  from V had none spawned (`+0x14E` clear: proxies). A car that spawned
+  its riders and turned proxy kept them mounted, their bodies **detached**
+  (entity status `+0x156` 2, not 4), and so did one in full appearance (two
+  riders, status 2). [2.5-verified]
+- **So** a crowd car's riders are in the world only near the camera of the
+  game that runs the car; farther, its seats still name them (the mounting
+  facility) while `FindEntityByID` and `GetNPCsAroundObject` do not find
+  them: nobody sees them, and their owner cannot share them. proof-seated
+  (2026-12-05, both Vs 3 m apart): every car whose owner's seats named a
+  rider its copy lacked had a rider the owner's own search did not find
+  (`npcs: N seated in our shared vehicles` counted 3 while the street list
+  counted 7 seats taken within 130 m); each found later as its car came
+  within about 17 m (`npcs: 1101 sits in … 16777854`, seated on the copy
+  3 s on). `street list` says them apart (`detached N seats N`). A car
+  near a partner far from its owner's camera has no rider on either game:
+  spawning them for the partner would take the spawn above (`0x1407D939C`)
+  and keeping its bodies attached, a lever not found. [2.5-verified]
+
 ## 13.34 Traffic and police: open questions (need the game)
 
 1. Does `ChangeDensityModifier(0.0)` remove the crowd's **parked** cars,

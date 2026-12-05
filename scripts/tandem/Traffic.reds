@@ -913,8 +913,12 @@ public class TandemTraffic {
     return riders;
   }
 
-  // (test, street list) how many seats of this body hold an NPC or a V.
-  private func Seated(body: ref<VehicleObject>) -> Int32 {
+  // (test, street list) how many seats of this body hold an NPC or a V in
+  // the world (`inWorld`), or one mounted there whose body is not in it: a
+  // crowd car's rider the engine keeps detached while the car is far from
+  // our camera, shown by nobody (FindEntityByID does not find it; the
+  // owner cannot share it; engine/traffic-police.md §13.217).
+  private func Seated(body: ref<VehicleObject>, inWorld: Bool) -> Int32 {
     let seats: array<wref<VehicleSeat_Record>>;
     VehicleComponent.GetSeats(this.m_game, body, seats);
     let mounting = GameInstance.GetMountingFacility(this.m_game);
@@ -923,7 +927,7 @@ public class TandemTraffic {
       let slotId: MountingSlotId;
       slotId.id = seat.SeatName();
       let info = mounting.GetMountingInfoSingleWithIds(EntityID.FromHash(0ul), body.GetEntityID(), slotId);
-      if EntityID.IsDefined(info.childId) {
+      if EntityID.IsDefined(info.childId) && Equals(IsDefined(GameInstance.FindEntityByID(this.m_game, info.childId)), inWorld) {
         taken += 1;
       }
     }
@@ -1837,9 +1841,11 @@ public class TandemTraffic {
         }
         let velocity = body.GetLinearVelocity();
         // Who sits in it, as this game shows it (proof-seated: the same
-        // count on both games), read seat by seat as Evict reads them.
-        let seated = this.Seated(body);
-        TandemNative.Log(s"street list: \(car.id) \(car.mine ? "ours" : "proxy") \(TandemNames.Of(car.record)) \(NameToString(body.GetCurrentAppearanceName())) at \(at.X) \(at.Y) \(at.Z) yaw \(body.GetWorldYaw()) flags \(car.flags) off \(off) v \(velocity.X) \(velocity.Y) lamps \((!this.m_lampsOff && TandemTraffic.HeadlightsOn(body)) ? 1 : 0) wreck \(body.IsDestroyed() ? 1 : 0) seats \(seated)");
+        // count on both games), read seat by seat as Evict reads them;
+        // `detached`: riders mounted whose bodies are out of the world.
+        let seated = this.Seated(body, true);
+        let detached = this.Seated(body, false);
+        TandemNative.Log(s"street list: \(car.id) \(car.mine ? "ours" : "proxy") \(TandemNames.Of(car.record)) \(NameToString(body.GetCurrentAppearanceName())) at \(at.X) \(at.Y) \(at.Z) yaw \(body.GetWorldYaw()) flags \(car.flags) off \(off) v \(velocity.X) \(velocity.Y) lamps \((!this.m_lampsOff && TandemTraffic.HeadlightsOn(body)) ? 1 : 0) wreck \(body.IsDestroyed() ? 1 : 0) detached \(detached) seats \(seated)");
       } else {
         TandemNative.Log(s"street list: \(car.id) \(car.mine ? "ours" : "proxy") \(TandemNames.Of(car.record)) no body");
       }

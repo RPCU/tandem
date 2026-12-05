@@ -306,7 +306,14 @@ world with it`). A guest's driver who walked to its own crowd car held
   `Npcs.reds` `RefreshSeated`) join the NPCs around its V
   (`GetNPCsAroundObject`), which had left out the drivers of six parked
   cars 13 to 35 m from it: never shared, their copies empty (proof-seated,
-  2026-12-05; a debug line says how many it lacked).
+  2026-12-05; a debug line says how many it lacked). A crowd car's riders
+  are in the owner's world only near its camera: farther, the engine keeps
+  them mounted with their bodies detached (engine `traffic-police.md`
+  §13.217): shown by nobody and found by no search, so not shared, their
+  copy's seats empty as the owner's car looks. `street list` counts the
+  riders in the world (`seats N`), the detached apart (`detached N`):
+  proof-seated compares the first. Not yet: a car near a partner far from
+  its owner's camera has nobody at the wheel on either game.
 - **Headlights** are the owner's (flag 32 of the state: a light mode, and
   the car on; a parked crowd car has the mode and is off): a copy gets the
   mode and is turned on, and is checked against its owner's every 2 s (the

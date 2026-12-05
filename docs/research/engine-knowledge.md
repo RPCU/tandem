@@ -204,6 +204,7 @@ found through this table, each number once.
 | 13.214 | A proxy's stopped shots came after our V was down (the probe's ray at a downed V's head slot under the floor); the blocks reached the blade; pair-blade-deflect failed on its V going down under `god immortal` | `combat.md` |
 | 13.215 | A world node instance's wake (its woke bit, a hit with no impulse); a body's changes queued, a later one of a kind overwriting the first; the fracture notice at a wake; the bag and postal box by the test field | `devices.md` |
 | 13.216 | How a vendor's default dialogue waits for V: its talk choice's reach (Misty: 2.8 m, 82°, the scene's interaction shape); where Misty and Viktor stand (sectors); the targeting system did not list Misty, never shared by the host | `story.md` |
+| 13.217 | A crowd car's riders: spawned by its occupant spawner only with the car's full appearance (17.3 m gate), kept mounted but detached while far from the camera: not found, not shareable | `traffic-police.md` |
 
 ## Top traps (one line each)
 

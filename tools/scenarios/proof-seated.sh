@@ -6,6 +6,9 @@
 # within 90 m of its owner's V: its owner shares its NPCs, riders too,
 # within 100 m of its V (regions::kShare; traffic.md, "Occupants"), its
 # cars farther (b32: a hearse 142 m away, its driver its owner's alone).
+# Riders are the ones in each game's world (`seats N`): a crowd car far
+# from its owner's camera keeps its riders mounted but out of the world,
+# shown by nobody (`detached N`; engine traffic-police.md §13.217).
 ensure host
 partner_join
 at "${SEATED_AT:-kabuki-market}"
