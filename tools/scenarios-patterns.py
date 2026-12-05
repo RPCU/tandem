@@ -1239,14 +1239,19 @@ def unique(formats):
 SCRIPT = re.escape("[script] ")
 
 
+_own_grams = {}
+
+
 def own_grams(f):
     """The trigrams of a format's literal text, without the "[script] " a
     script line starts with."""
-    regex = f.regex[len(SCRIPT):] if f.regex.startswith(SCRIPT) else f.regex
-    found = set()
-    for piece in literal_pieces(regex):
-        found |= grams(piece)
-    return found
+    if f.regex not in _own_grams:
+        regex = f.regex[len(SCRIPT):] if f.regex.startswith(SCRIPT) else f.regex
+        found = set()
+        for piece in literal_pieces(regex):
+            found |= grams(piece)
+        _own_grams[f.regex] = found
+    return _own_grams[f.regex]
 
 
 class Checker:
@@ -1254,10 +1259,12 @@ class Checker:
 
     def __init__(self, formats, alphabet):
         self.formats, self.alphabet = formats, alphabet
-        self.index, self.done = {}, {}
+        self.index, self.done, self.shown, self.loosened = {}, {}, {}, {}
         for n, f in enumerate(formats):
             for g in f.grams:
                 self.index.setdefault(g, []).append(n)
+            for g in f.shown:
+                self.shown.setdefault(g, []).append(n)
 
     def check(self, regex):
         """(the format that matches, or None and the nearest ones); None
@@ -1265,6 +1272,19 @@ class Checker:
         if regex not in self.done:
             self.done[regex] = self.search(regex)
         return self.done[regex]
+
+    def closest(self, regex, only=None):
+        """[(letters in common, piece, format)], the most first: the longest
+        piece of the pattern's literal text (records' names out) found whole
+        in a format's own text (only: the indexes of the formats to look at)."""
+        runs = words_of(regex)
+        if not runs:
+            return []
+        score = Counter()
+        for g in set().union(*(grams(run) for run in runs)):
+            score.update(n for n in self.shown.get(g, ()) if only is None or n in only)
+        out = [common(runs, self.formats[n].text) + (self.formats[n],) for n, _ in score.most_common(60)]
+        return sorted(out, key=lambda c: -c[0])
 
     def search(self, regex):
         runs = [r for r in required_runs(regex) if len(r) >= 3 and VAR not in r]
@@ -1299,8 +1319,153 @@ class Checker:
                 return f, []
         return None, nearest(regex, formats, score)
 
+    def loose(self, f):
+        """f with each untyped value any words (colons too)."""
+        if f.regex not in self.loosened:
+            regex = f.regex.replace(GENERIC, "(.*)").replace(TAIL, "(.*)")
+            self.loosened[f.regex] = Format(Val(regex, f.text), f.where)
+        return self.loosened[f.regex]
+
+    def matches(self, regex, f):
+        """Can format f produce a line the pattern finds a match in?"""
+        runs = [r for r in required_runs(regex) if len(r) >= 3 and VAR not in r]
+        alphabet = self.alphabet
+        pat = compile_regex(regex, alphabet, True)
+        first_word = 0 if any(": " in run for run in runs) else alphabet.all & ~alphabet.bit(" ")
+        if f.nfa is None:
+            f.nfa = compile_regex(f.regex, alphabet, False)
+        return intersect(f.nfa, pat, first_word)
+
+
+_lines = {}
+
+
+def excused(path, line):
+    """A pattern under a `# patterns: WHY` comment (in the comments right
+    above it): matched only through a value the collector cannot follow,
+    said so (the plain match still holds)."""
+    if path not in _lines:
+        _lines[path] = path.read_text().splitlines()
+    k = line - 2
+    while k >= 0 and _lines[path][k].lstrip().startswith("#"):
+        if _lines[path][k].lstrip().startswith("# patterns:"):
+            return True
+        k -= 1
+    return False
+
+
+def other_line(branch, hit, closest, own, other, only):
+    """The other log's line, when it reads much more like the pattern than
+    any of ours: a mock's line awaited in the game's log, or the game's in
+    the mock's (coop-host-id waited in the mock's log for the game's
+    "joined (player", 2026-12-05). Its words, not a record's name; most of
+    that line's own text; no raw text of Text.reds (its notices are formats
+    of their own). Not when a line of ours with the pattern's topic gives
+    it: what that line holds may be a value."""
+    best = closest[0][0] if closest else 0
+    theirs = [(c, f) for c, piece, f in other.closest(branch, only)
+              if " " in piece.strip() and not f.where.startswith("scripts/tandem/Text.reds:")
+              and 2 * c >= len(f.text.replace("…", "").replace("[script] ", ""))]
+    if not theirs or theirs[0][0] < 12 or theirs[0][0] < best + 6:
+        return None
+    head = lead(branch)
+    topic = head[:head.index(": ") + 2] if ": " in head else None
+    if topic and any(f.text.replace("[script] ", "", 1).startswith(topic) and own.matches(branch, own.loose(f))
+                     for f in ([hit] if hit else []) + [f for _, _, f in closest[:5]]):
+        return None
+    return theirs[0][1]
+
+
+def self_check():
+    """The mistakes of 2026-12-05 these checks were written for are found:
+    each alternative alone; the game's "joined (player" awaited in the
+    mock's log (whose line is "+ player N (name)")."""
+    assert alternatives(r"in the session|joined \(player") == ["in the session", r"joined \(player"]
+    assert alternatives(r"(a|b)c") == [r"(a|b)c"] and alternatives(r"(?:a|b)") == ["a", "b"]
+    game = [Format(concat([WILD, Val.lit(" joined (player "), WILD, Val.lit(", body "), WILD, Val.lit(")")]), "game")]
+    peer = [Format(concat([Val.lit("+ player "), typed(INT), Val.lit(" ("), WILD, Val.lit(")")]), "peer"),
+            Format(concat([Val.lit("sim: player "), WILD, Val.lit(" ("), WILD, Val.lit(") joined")]), "sim")]
+    chars = set("".join(f.text for f in game + peer)) | set("joined (player")
+    alphabet = Alphabet(chars)
+    g, p = Checker(game, alphabet), Checker(peer, alphabet)
+    for pattern, flagged in ((r"joined \(player", True), (r"\+ player [0-9]+ \(", False)):
+        hit, _ = p.check(pattern)
+        found = other_line(pattern, hit, p.closest(pattern), p, g, set(range(len(game))))
+        assert bool(found) == flagged, (pattern, found)
+
+
+def alternatives(regex):
+    """A pattern's top-level alternatives, or the pattern alone; a pattern
+    that is one group of alternatives is split inside it."""
+
+    def split(s):
+        out, depth, in_class, start, i = [], 0, False, 0, 0
+        while i < len(s):
+            c = s[i]
+            if c == "\\":
+                i += 2
+                continue
+            if in_class:
+                in_class = c != "]"
+            elif c == "[":
+                in_class = True
+                i += 1 + (s[i + 1:i + 2] == "^")
+                continue  # (a ] right after [ or [^ is a character)
+            elif c == "(":
+                depth += 1
+            elif c == ")":
+                depth -= 1
+            elif c == "|" and depth == 0:
+                out.append(s[start:i])
+                start = i + 1
+            i += 1
+        out.append(s[start:])
+        return out
+
+    parts = split(regex)
+    if len(parts) == 1 and regex.startswith("(") and regex.endswith(")") and not regex.startswith("(?:.*)"):
+        inner = regex[3:-1] if regex.startswith("(?:") else regex[1:-1]
+        if split("(" + inner + ")") == ["(" + inner + ")"] and _balanced(inner):
+            parts = split(inner)
+    return parts
+
+
+def _balanced(s):
+    depth, i = 0, 0
+    while i < len(s):
+        if s[i] == "\\":
+            i += 2
+            continue
+        depth += {"(": 1, ")": -1}.get(s[i], 0)
+        if depth < 0:
+            return False
+        i += 1
+    return depth == 0
+
+
+def common(runs, text):
+    """The longest piece of any run found whole in text: (length, piece)."""
+    best, piece = 0, ""
+    for run in runs:
+        for i in range(len(run) - best):
+            while i + best < len(run) and run[i:i + best + 1] in text:
+                best += 1
+                piece = run[i:i + best]
+    return best, piece
+
+
+# A record's name, which a value can hold whole (not the line's own words).
+RECORDISH = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\.[A-Za-z0-9_.]+")
+
+
+def words_of(regex):
+    """The pattern's literal runs, records' names out."""
+    regex = re.sub(r"[A-Za-z_][A-Za-z0-9_]*(?:\\?\.[A-Za-z0-9_]+)+", "(?:.*)", regex)
+    return [p for r in required_runs(regex) for p in RECORDISH.split(r) if len(p) >= 3]
+
 
 def main(argv):
+    self_check()
     verbose = "-v" in argv
     names = [a for a in argv if not a.startswith("-")]
     paths = [Path(a).resolve() for a in names] if names else sorted((ROOT / "tools/scenarios").glob("*.sh"))
@@ -1313,30 +1478,76 @@ def main(argv):
         chars.update(pattern)
     alphabet = Alphabet(chars)
     checkers = {"game": Checker(game, alphabet), "peer": Checker(peer, alphabet)}
+    # The formats only the other side writes (core's lines are both sides').
+    regexes = {side: {f.regex for f in c.formats} for side, c in checkers.items()}
+    only = {side: {n for n, f in enumerate(c.formats) if f.regex not in regexes[other]}
+            for (side, c), other in zip(checkers.items(), ("peer", "game"))}
+    logs = {"game": "the game's log", "peer": "the mock player's log"}
     problems = checked = skipped = 0
     for path, line, side, pattern in found:
         where = f"{path.relative_to(ROOT)}:{line}"
-        shown = pattern.replace(VAR, "$…")
         regex, why = ere_to_python(pattern)
         if why:
-            print(f"{where}: '{shown}' {why}", file=sys.stderr)
+            print(f"{where}: '{pattern.replace(VAR, '$…')}' {why}", file=sys.stderr)
             problems += 1
             continue
-        result = checkers[side].check(regex)
-        if result is None:
-            skipped += 1
-            continue
-        checked += 1
-        hit, near = result
-        if hit:
-            if verbose:
-                print(f"{where}: '{shown}' <- {hit.where}: {hit.text[:160]}")
-            continue
-        problems += 1
-        log = "the game's log" if side == "game" else "the mock player's log"
-        print(f"{where}: no line of {log} matches '{shown}'", file=sys.stderr)
-        for f in near:
-            print(f"    nearest: {f.where}: {f.text[:200]}", file=sys.stderr)
+        other = "peer" if side == "game" else "game"
+        # Each alternative on its own: one that matches nothing is a wording
+        # gone (or never there), even when another still matches.
+        branches = alternatives(regex)
+        for branch in branches:
+            shown = (branch if len(branches) > 1 else pattern).replace("(?:.*)", "$…").replace(VAR, "$…")
+            what = f"'{shown}'" + (f" (an alternative of '{pattern.replace(VAR, '$…')}')" if len(branches) > 1 else "")
+            result = checkers[side].check(branch)
+            if result is None:
+                skipped += 1
+                continue
+            checked += 1
+            hit, near = result
+            if excused(path, line):
+                if verbose and hit:
+                    print(f"{where}: {what} <- {hit.where}: {hit.text[:160]} (excused)")
+                if hit:
+                    continue
+            else:
+                closest = checkers[side].closest(branch)
+                best = closest[0][0] if closest else 0
+                head = lead(branch)
+                topic = head[:head.index(": ") + 2] if ": " in head else None
+                theirs = other_line(branch, hit, closest, checkers[side], checkers[other], only[other])
+                if theirs:
+                    problems += 1
+                    print(f"{where}: {what} reads as {logs[other]}'s line, not {logs[side]}'s: {theirs.where}: {theirs.text[:160]}", file=sys.stderr)
+                    continue
+                if hit:
+                    # Matched only through another line's values, while the
+                    # line it reads like cannot give it (pair-device-steam's
+                    # "(activation, 0 s)": a Float reads 0.000000, 2026-12-01).
+                    # Not when that line is a notice's (its text is a value of
+                    # other lines too).
+                    near_hit = next((c for c, _, f in closest if f is hit), None)
+                    if near_hit is None:
+                        near_hit = common(words_of(branch), hit.text)[0]
+                    # The lines alike: of the pattern's topic ("devices: "),
+                    # read with values of any words (what the collector does
+                    # not follow); typed ones (a Float's digits) as typed.
+                    alike = [f for c, _, f in closest if c >= best - 4
+                             and f.text.replace("[script] ", "", 1).startswith(topic or "\0")]
+                    # (A line of the pattern's own topic matched through its
+                    # values is what the collector cannot follow: trusted.)
+                    off_topic = not hit.text.replace("[script] ", "", 1).startswith(topic or "\0")
+                    if best >= 16 and near_hit + 8 <= best and alike and off_topic and not any("Text.reds" in f.where for f in alike):
+                        if not any(checkers[side].matches(branch, checkers[side].loose(f)) for f in alike):
+                            problems += 1
+                            print(f"{where}: {what} matches {hit.where} only through its values ({hit.text[:100]}); the line it reads like does not give it: {alike[0].where}: {alike[0].text[:160]}", file=sys.stderr)
+                            continue
+                    if verbose:
+                        print(f"{where}: {what} <- {hit.where}: {hit.text[:160]}")
+                    continue
+            problems += 1
+            print(f"{where}: no line of {logs[side]} matches {what}", file=sys.stderr)
+            for f in near:
+                print(f"    nearest: {f.where}: {f.text[:200]}", file=sys.stderr)
     if verbose:
         print(f"{len(game)} game formats, {len(peer)} mock-player formats; {checked} patterns checked, {skipped} with no literal to check")
     if problems:

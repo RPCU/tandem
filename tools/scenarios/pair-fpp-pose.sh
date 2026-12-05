@@ -29,6 +29,7 @@ shot pair-fpp-wheelchair-host
 shot_file=$(pgame shot pair-fpp-wheelchair-partner) || fail "no screenshot of the partner"
 mkdir -p "$out"
 cp "$shot_file" "$out/"
+# patterns: the label "activities: puppet N" reaches NpcAnims.reds' line through TandemSpot.Step, deeper than the collector follows
 reject_partner 'activities: puppet [0-9]+ (has no workspot component|could not take workspot)'
 # The floor: authored for the base rigs.
 cmd busy workspot 2989155388837911441
