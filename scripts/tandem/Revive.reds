@@ -113,6 +113,9 @@ public class TandemRevive {
   // (test) "god immortal": our V stays up at the floor, never down (a
   // fight's hits taken without ending it).
   private let m_testImmortal: Bool;
+  // (test) "god on": our override is Invulnerable, not Immortal (our V
+  // takes no damage, as a solo V in god mode).
+  private let m_testInvulnerable: Bool;
   // A respawn into a partner's car: the car, the seat, whose, when (0: once
   // up); the seat it gave us last (for "revive unseat").
   private let m_seatCar: EntityID;
@@ -431,12 +434,30 @@ public class TandemRevive {
 
   private func Protect(player: ref<PlayerPuppet>, want: Bool) -> Void {
     if want && !this.m_protected {
-      GameInstance.GetGodModeSystem(this.m_game).EnableOverride(player.GetEntityID(), gameGodModeType.Immortal, n"tandem_revive");
+      this.Override(player);
       this.m_protected = true;
       TandemNative.Log("revive: another player is here: our V goes down instead of dying");
     } else if !want && this.m_protected {
       this.Unprotect(player);
       TandemNative.Log("revive: nobody else here: our V is no longer kept from dying (it is up)");
+    }
+  }
+
+  // Our override's god mode: Immortal, V's health stops at the floor; under
+  // a test's "god on", Invulnerable. An override hides V's own god modes
+  // ("god on" read "has false"), and at the Immortal floor a V kept up still
+  // went down, every bullet taken (pair-arms, 2026-12-05: down 8 s into its
+  // routine, then unable to walk to or face its target).
+  private func Override(player: ref<PlayerPuppet>) -> Void {
+    let gods = GameInstance.GetGodModeSystem(this.m_game);
+    let id = player.GetEntityID();
+    if this.m_protected {
+      gods.DisableOverride(id, n"tandem_revive");
+    }
+    if this.m_testInvulnerable {
+      gods.EnableOverride(id, gameGodModeType.Invulnerable, n"tandem_revive");
+    } else {
+      gods.EnableOverride(id, gameGodModeType.Immortal, n"tandem_revive");
     }
   }
 
@@ -2005,9 +2026,18 @@ public class TandemRevive {
   // ---- tests (tools/game.sh cmd revive …) ----
 
   // (test) "god immortal" (on), "god on" or "god off" and a test reset
-  // (off): our V at the floor stays up, as a solo V in Immortal god mode.
-  public func TestImmortal(on: Bool) -> Void {
+  // (off): our V at the floor stays up, as a solo V in Immortal god mode;
+  // "god on" (invulnerable) also takes no damage, our override switched now.
+  public func TestImmortal(on: Bool, invulnerable: Bool) -> Void {
     this.m_testImmortal = on;
+    if NotEquals(this.m_testInvulnerable, invulnerable) {
+      this.m_testInvulnerable = invulnerable;
+      let player = GetPlayer(this.m_game);
+      if this.m_protected && IsDefined(player) {
+        this.Override(player);
+        TandemNative.Log(s"revive: (test) our V's override \(invulnerable ? "invulnerable" : "immortal")");
+      }
+    }
   }
 
   public func Command(command: String) -> Void {
