@@ -553,12 +553,14 @@ void HostWorld::Tick(std::uint64_t nowUs, const Scene &scene, const SeenPlayer &
     if (!npc)
       continue;
     Free(*npc, out);
-    if (ending.part >= 0)
+    if (ending.part >= 0) {
+      npc->wounded = true;
       out.push_back({p::NpcWound{.npc = npc->id,
                                  .player = ending.by,
                                  .part = static_cast<std::uint8_t>(ending.part),
                                  .wound = 0,
                                  .position = npc->position}});
+    }
     if (ending.by != p::kNoPlayer)
       Fall(*npc, ending.dead, ending.by, nowUs, out);
     else if (npc->Alive())
@@ -596,8 +598,11 @@ void HostWorld::Tick(std::uint64_t nowUs, const Scene &scene, const SeenPlayer &
     if (npc.restAtUs != 0 && nowUs >= npc.restAtUs && npc.body && npc.holder == p::kNoPlayer) {
       npc.restAtUs = 0;
       // Its ragdoll's bodies as a real one of its rig settled (RestOf); a
-      // rig never measured says none, as a real owner whose read failed.
-      auto bodies = RestOf(npc.spec.record);
+      // rig never measured says none, as a real owner whose read failed. So
+      // does a body that lost a part: its copy's ragdoll may have lost a body
+      // with it (a head off: 22 told, the copy's had others, soak-guest
+      // 2026-12-05), and a real owner's read has that count, ours not.
+      auto bodies = npc.wounded ? std::vector<p::RagdollBody>{} : RestOf(npc.spec.record);
       if (bodies.empty())
         continue;
       out.push_back({p::CorpsePose{
@@ -1049,6 +1054,7 @@ void HostWorld::OnStrike(const p::NpcStrike &strike, std::uint64_t nowUs, Outbox
   // A blade, or a hit the attacker's game marked: the limb it landed on.
   if (strike.part >= 0 && strike.part <= 5) {
     const bool clean = strike.flags & p::kStrikeMelee;
+    npc->wounded = true;
     out.push_back({p::NpcWound{.npc = npc->id,
                                .player = strike.player,
                                .part = static_cast<std::uint8_t>(strike.part),
