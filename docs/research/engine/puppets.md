@@ -244,31 +244,61 @@ and `scripts/tandem/Movement.reds`.
   would be held back: the controller then teleports the body
   (`TeleportationFacility.Teleport`, 192802) and logs `teleport #N`.
 
-### 13.198 A movement controller's `component` field is the engine's after Detach (2026-12-01, b30 crash reports read, not run)
+### 13.198 The crash at exe+0x53A742 is a vehicle teleported while its physics are not ready, not a controller's Detach (2026-12-05, b30 and b32 crash dumps and the exe read, not run)
 
-Source: the partner's REDEngine crash reports of b30
-(`ReportQueue/Cyberpunk2077-20261201-210853-312-420` and `…-215133-308-400`,
-instance c), its log.
+Source: the partner's four REDEngine crash dumps on instance c
+(`ReportQueue/Cyberpunk2077-20261201-210853-312-420`, `…-215133-308-400`,
+b30 at `coop leave`; `…-20261202-154506-312-316`, `…-155101-308-420`, b32), each crashing thread's
+context and stack read from the `.dmp`; the 2.50 exe disassembled and
+decompiled (`tools/re`).
 
-- Both times, within 30 ms of `coop leave`, right after the last `puppet N:
-controller detached` (our `PuppetController::Detach`, on a job thread):
-  EXCEPTION_ACCESS_VIOLATION reading 0x20 at exe+0x53a742 (function hash
-  3526693378, `movss xmm2,[rcx+0x20]` with `rcx` null, a float clamped
-  against +0x10), under an array element-destructor loop (hash 1825441722,
-  from 1636899834): the move component's controllers torn down with the
-  puppets. [2.5-verified] for the crash and its place
-- Our Detach nulled the controller's `component` (+0x10), the engine-visible
-  field the engine set at attach; the engine reading through it after the
-  Detach call fits a null `this` read at +0x20. Detach now leaves the field
-  as the engine keeps it, and our own reads go by a flag of ours
-  (`m_onComponent`). [inferred] until a session's end runs clean
-- Not the cause, or not the only one (b32, main fa57d25d, with that
-  change): the same read of 0x20 at exe+0x53a742 on the partner (instance
-  c) twice, `…-20261202-154506-312-316` (thread 316, mid-session: the
-  host's V had just left by a teleport and the partner rebuilt its puppet,
-  `puppet N: clips …` 0.2 s before; pair-device-distract-guest) and
-  `…-155101-308-420` (thread 420, at the end of
-  pair-device-distract-streamed). Return addresses on both stacks:
-  exe+0x1082d88, +0x6e4f17, +0x15459a1, +0x2b973b1, +0x1fc6ab, +0x323be58,
-  +0x7e4ecc, +0x2e03c8, +0x2f02c0, +0x21adabe (read from the minidumps'
-  stack memory, not unwound). [2.5-verified] for the crash; its cause open
+- All four: EXCEPTION_ACCESS_VIOLATION reading 0x20 at exe+0x53A742 (hash
+  3526693378, `0x14053a738`: `movss xmm2,[rcx+0x20]`, `rcx` null), on a
+  job thread, the same call chain each time: the teleportation facility's
+  update (3386721022, `0x1402f01d4`) → its queued request
+  (1200757766, `0x1407e4e08`, the weak handle locked, a virtual call
+  `+0x220`) → the vehicle's teleport handler (3847493374, `0x142b97338`) →
+  the vehicle's teleport (2250642713, `0x141545970`) → the physics state's
+  setter (2592348558, `0x1406e4e80`, §13.155: clear `0x10`, then set
+  `0x20`) → `0x14053a738` with the physics object's (`+0x2D0`) `+0x68`,
+  null. The teleports' targets, on the stack, are street spots: two of
+  four where the partner's logs show street vehicle copies spawning
+  (`(-1448.3, 1272.7, 57.7)`, a parking spot copies spawn at in b32 and
+  b30; `(-995.3, 1898.7, 50.3)`). [2.5-verified] for the crash, its stack
+  and targets
+- The b30 reading of this section (exe+0x53a742 under an array destructor
+  1825441722 from 1636899834, the move component's controllers torn down,
+  our `PuppetController::Detach` nulling the controller's `component`) was
+  wrong: no controller is on the stack; the `controller detached` lines
+  before it were puppets going at the same time. #396 (Detach leaves
+  `component` to the engine, our reads go by `m_onComponent`) stays:
+  harmless, and the engine's field. [2.5-verified]
+- The setter reads the physics object's `+0x68` unchecked whenever the
+  state changes, so a teleport faults when the vehicle has a physics
+  object without its `+0x68` and the state has `0x10` set or `0x20` clear.
+  A copy just spawned is in that state for a few frames (the same read
+  killed both games on 2026-11-22 through our own setter call, now gated by
+  `vehiclemove.cpp`'s readiness); tandem's first-placement and "not held
+  yet" teleports (`VehicleMoves.reds` `MoveBody`), a reused retired proxy
+  (`Traffic.reds` `Reuse`) and copies deleted at a leave with a teleport
+  still queued (the request holds a weak handle and runs later on the
+  facility's job) all reach it. [2.5-static]
+- The **vehicle teleport guard** (`engine/guards.cpp`, feature `vehicle
+teleport guard`) hooks the teleport (2250642713) behind a check of its
+  first 0x31 bytes, its two calls landing on the setter and the setter's
+  three reads; armed once `vehicleBaseObject` is 0xBC0 bytes. It skips
+  exactly a teleport that would fault (three reads on the job thread, a
+  count said by `vehicle teleport guard: N teleports of a vehicle without
+its physics skipped`); the scripts' next teleport or move places the
+  body. Exercised by the scenario `vehicle-churn` (spawn, teleport and
+  delete cars in the same ticks, then `coop leave`). [unverified] until a
+  sweep runs it
+- Where the b32 two struck (main fa57d25d, #396 in): `…-154506-312-316`
+  (thread 316, mid-session, 0.2 s after the partner rebuilt a puppet,
+  `puppet N: clips …`; pair-device-distract-guest) and `…-155101-308-420`
+  (thread 420, at the end of pair-device-distract-streamed). Return
+  addresses read from the stacks (not unwound), the same in all four:
+  exe+0x1082d88, +0x6e4f17 (in the setter, after its call), +0x15459a1
+  (the teleport), +0x2b973b1 (its handler), +0x1fc6ab (stale), +0x323be58,
+  +0x7e4ecc (the facility's request), +0x2e03c8, +0x2f02c0 (the facility's
+  update), +0x21adabe. [2.5-verified]

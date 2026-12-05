@@ -260,11 +260,9 @@ void PuppetController::Attach(RED4ext::move::Component &aComponent) {
 
 void PuppetController::Detach(RED4ext::move::Component &) {
   m_driver.Detach();
-  // Ours only: the engine's `component` (+0x10) is its own to clear. Nulled
-  // here, the engine read through it right after Detach as the puppets went
-  // at a session's end: an access violation reading 0x20 on a job thread,
-  // exe+0x53a742 (hash 3526693378, under the array teardown 1825441722),
-  // the partner frozen at coop leave twice in b30.
+  // Ours only: the engine's `component` (+0x10) is its own to clear. (The
+  // crash at exe+0x53a742 once blamed on nulling it was a vehicle's teleport:
+  // puppets.md §13.198, engine/guards.cpp.)
   m_onComponent = false;
   if (player >= kNpcPuppetBase)
     log::Debug("puppet {}: controller detached", player);

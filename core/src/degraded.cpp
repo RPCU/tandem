@@ -175,6 +175,10 @@ constexpr Info kCatalogue[] = {
     {"host world node", Degraded, Fallback,
      "one of the host's story world nodes or prefab variants is not set in a guest's world: it "
      "stands as the guest's own story has it, for now or for good"},
+    // An engine guard (engine/guards.cpp), off when its code is not 2.50's.
+    {"vehicle teleport guard", Degraded, State,
+     "the engine's crash on a vehicle teleported while its physics are not ready (a car just "
+     "spawned or being removed) is not guarded"},
 };
 
 std::size_t OrderOf(std::string_view id) {

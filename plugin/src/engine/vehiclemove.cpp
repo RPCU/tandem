@@ -55,7 +55,9 @@ constexpr std::size_t kPhysicsState = 0x260;
 // detached has the object without them: in game 2026-11-22 the setter read
 // +0x68 null and both games died (0xC0000005, +0x53A742). Such a body is
 // not moved by the engine this frame (the caller teleports it, and tries
-// again on the next).
+// again on the next). The engine's own teleport calls the same setter: the
+// vehicle teleport guard (guards.cpp, puppets.md §13.198) skips one that
+// would fault.
 constexpr std::size_t kPhysicsObject = 0x2D0;
 constexpr std::size_t kPhysicsObjectNeeds[] = {0x60, 0x68, 0xD0};
 constexpr std::uint32_t kDrivenKinematically = 0x100;

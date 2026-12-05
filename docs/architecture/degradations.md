@@ -161,6 +161,7 @@ names of `engine-access.md`.
 | `transform guard` | degraded | state | `engine/guards.cpp` (Wine) | the engine's own crash on an expired entity is not guarded |
 | `dismemberment guard` | degraded | state | `engine/guards.cpp` | the engine's own crash on an NPC detached in the middle of an action is not guarded (`../research/engine/re.md` §13.142) |
 | `slide guard` | degraded | state | `engine/guards.cpp` | the engine's own crash on an NPC proxy seated in a vehicle is not guarded (`../research/engine/npcs.md` §13.154) |
+| `vehicle teleport guard` | degraded | state | `engine/guards.cpp` | the engine's own crash on a vehicle teleported while its physics are not ready (a car just spawned or being removed) is not guarded (`../research/engine/puppets.md` §13.198) |
 | `dispose gate` | degraded | state | `engine/guards.cpp` | the engine's own crash on a car removed while the world detaches is not guarded (`../research/engine/vehicles.md` §13.157) |
 | `anim trace` | degraded | state | `engine/trace.cpp` (asked for and off) | no animation trace, no mirror |
 | `vehicle move` | degraded | state | `engine/vehiclemove.cpp` (layout, hash); `System.reds` `MovePath` (5 bodies and none followed); when asked for (`vehicle_move = kinematic`, the default, or `velocity`) | the engine's move asked for, unavailable: vehicles are teleported every frame |

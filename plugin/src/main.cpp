@@ -292,6 +292,10 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     // Every platform: a slide handed an entity that is not a puppet (an NPC
     // proxy mounted in a vehicle copy, engine/npcs.md §13.154).
     const auto slide = engine::InstallSlideGuard(sdk, handle);
+    // Every platform: a vehicle teleported while its physics object lacks
+    // the part the engine reads (a copy just spawned, a body being detached:
+    // engine/puppets.md §13.198).
+    const auto vehicleTeleport = engine::InstallVehicleTeleportGuard(sdk, handle);
     // Every platform: the crowd managers' spawn, held while another game
     // runs our street (engine/vehicles.md §13.192). A pass-through until then.
     const auto crowdSpawn = engine::InstallCrowdSpawnHook(sdk, handle);
@@ -351,12 +355,13 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
       if (runtime.config.trace || runtime.config.mirror)
         hooks += ", anim trace";
       log::Info("tandem: {} (hooks idle: {}; script wraps gated on a session); recorder {}; "
-                "transform guard {}; dismemberment guard {}; slide guard {}; crowd spawn {}",
+                "transform guard {}; dismemberment guard {}; slide guard {}; vehicle teleport "
+                "guard {}; crowd spawn {}",
                 runtime.config.role == Config::Role::Off
                     ? std::string("solo, passive")
                     : std::format("co-op at load as {}", NameOf(runtime.config.role)),
                 hooks, runtime.config.recorder ? "on" : "off", guard, dismemberment, slide,
-                crowdSpawn);
+                vehicleTeleport, crowdSpawn);
     }
     // The session starts when scripts report a loaded game (TandemNative.Start).
     break;

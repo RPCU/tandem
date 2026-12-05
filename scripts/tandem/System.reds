@@ -128,6 +128,7 @@ public class TandemSystem extends ScriptableSystem {
   private let m_rebuild: array<Uint32>;
   public let m_gates: ref<TandemGates>;
   public let m_vehicleProbe: ref<TandemVehicleProbe>;
+  public let m_vehicleChurn: ref<TandemVehicleChurn>;
   // (test) a ride measured every frame (RideWatch.reds).
   public let m_rideWatch: ref<TandemRideWatch>;
   // Bodies asked for that are not here yet (TandemEntities.Create).
@@ -1474,6 +1475,9 @@ public class TandemSystem extends ScriptableSystem {
     if IsDefined(this.m_vehicleProbe) {
       this.m_vehicleProbe.Tick();
     }
+    if IsDefined(this.m_vehicleChurn) {
+      this.m_vehicleChurn.Tick();
+    }
     TandemNative.PerfMark(-1);
     this.Schedule(0.0);
   }
@@ -1897,6 +1901,9 @@ public class TandemSystem extends ScriptableSystem {
     }
     if IsDefined(this.m_vehicleProbe) {
       this.RunCommand("vehicle probe stop");
+    }
+    if IsDefined(this.m_vehicleChurn) {
+      this.RunCommand("vehicle churn stop");
     }
     for id in this.m_testNpcs {
       TandemEntities.Delete(id);

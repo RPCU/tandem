@@ -132,3 +132,114 @@ public class TandemVehicleProbe {
     }
   }
 }
+
+// (test) Cars spawned, teleported from the tick they exist and deleted in
+// the tick of their last teleport (its request still queued), round after
+// round: the two cases of the vehicle teleport guard, a body just spawned and
+// one going (engine/puppets.md §13.198, engine/guards.cpp).
+// tools/game.sh cmd vehicle churn [ROUNDS] | vehicle churn stop
+public class TandemVehicleChurn {
+  private let m_game: GameInstance;
+  private let m_ids: array<EntityID>;
+  private let m_round: Int32;
+  private let m_rounds: Int32;
+  private let m_ticks: Int32;
+  private let m_teleports: Int32;
+  private let m_deleted: Int32;
+  private let m_done: Bool;
+
+  public static func Cars() -> Int32 {
+    return 4;
+  }
+
+  // Ticks a round lasts once asked for: its cars teleported every tick they
+  // exist, then deleted.
+  public static func RoundTicks() -> Int32 {
+    return 45;
+  }
+
+  public func Start(game: GameInstance, rounds: Int32) -> Void {
+    this.m_game = game;
+    this.m_rounds = Max(rounds, 1);
+    TandemNative.Log(s"vehicle churn: \(this.m_rounds) rounds of \(TandemVehicleChurn.Cars()) cars");
+    this.Spawn();
+  }
+
+  public func Done() -> Bool {
+    return this.m_done;
+  }
+
+  private func Spawn() -> Void {
+    let player = GetPlayer(this.m_game);
+    let forward = player.GetWorldForward();
+    let center = player.GetWorldPosition();
+    let i = 0;
+    while i < TandemVehicleChurn.Cars() {
+      let ahead = 12.0 + 6.0 * Cast<Float>(i);
+      let spec = new DynamicEntitySpec();
+      spec.recordID = TDBID.Create("Vehicle.v_standard2_archer_hella_player");
+      spec.position = new Vector4(center.X + forward.X * ahead, center.Y + forward.Y * ahead, center.Z, 1.0);
+      spec.alwaysSpawned = true;
+      spec.persistState = false;
+      spec.persistSpawn = false;
+      spec.spawnInView = true;
+      spec.active = true;
+      ArrayPush(spec.tags, n"Tandem.Probe");
+      ArrayPush(this.m_ids, TandemEntities.Create(spec));
+      i += 1;
+    }
+    this.m_round += 1;
+    this.m_ticks = 0;
+  }
+
+  // Every car that exists, a little aside from where it is.
+  private func TeleportAll() -> Int32 {
+    let teleported = 0;
+    let side = this.m_ticks % 2 == 0 ? 0.3 : -0.3;
+    for id in this.m_ids {
+      let car = GameInstance.GetDynamicEntitySystem().GetEntity(id) as VehicleObject;
+      if IsDefined(car) {
+        let at = car.GetWorldPosition();
+        at.X += side;
+        at.W = 1.0;
+        GameInstance.GetTeleportationFacility(this.m_game).Teleport(car, at, TandemYawAngles(car.GetWorldYaw()));
+        teleported += 1;
+      }
+    }
+    this.m_teleports += teleported;
+    return teleported;
+  }
+
+  public func Tick() -> Void {
+    if this.m_done {
+      return;
+    }
+    this.m_ticks += 1;
+    let present = this.TeleportAll();
+    if this.m_ticks < TandemVehicleChurn.RoundTicks() {
+      return;
+    }
+    // Deleted in the tick of their last teleport.
+    for id in this.m_ids {
+      TandemEntities.Delete(id);
+    }
+    this.m_deleted += present;
+    ArrayClear(this.m_ids);
+    TandemNative.Log(s"vehicle churn: round \(this.m_round): \(present) of \(TandemVehicleChurn.Cars()) cars there, deleted with a teleport queued; \(this.m_teleports) teleports so far");
+    if this.m_round >= this.m_rounds {
+      this.m_done = true;
+      TandemNative.Log(s"vehicle churn: done, \(this.m_round) rounds, \(this.m_teleports) teleports, \(this.m_deleted) cars deleted with a teleport queued");
+      return;
+    }
+    this.Spawn();
+  }
+
+  public func Stop() -> Void {
+    for id in this.m_ids {
+      TandemEntities.Delete(id);
+    }
+    ArrayClear(this.m_ids);
+    this.m_done = true;
+    TandemNative.Log("vehicle churn: stopped");
+  }
+}
