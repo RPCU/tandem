@@ -1,0 +1,64 @@
+# Two games, the partner 80 m from our V on a street with traffic: each of our cars near the partner shows the same riders on both games, drivers included
+# shellcheck shell=bash disable=SC2317,SC2154
+# needs two games
+# A crowd car's riders exist only near its game's camera and V (engine
+# traffic-police.md §13.217, §13.218): a car of ours near the partner had
+# nobody at its wheel on either game. The host now appends the partner's
+# place to the population system's forced places and asks its cars within
+# 20 m of the partner for their riders (traffic.md, "Occupants"). Compared:
+# each car the host runs within 20 m of the partner's V and within 90 m of
+# the host's (its NPCs are shared within 100 m of its V, regions::kShare).
+# RIDERS_AT names another street, RIDERS_DX/RIDERS_DY the partner's offset.
+ensure host
+partner_join
+at "${RIDERS_AT:-kabuki-market}"
+pat "$(spot "${RIDERS_AT:-kabuki-market}" | awk -v dx="${RIDERS_DX:-80}" -v dy="${RIDERS_DY:-0}" '{ print $1 + dx, $2 + dy, $3, $4 }')"
+pause 25 # settle: the street fills around both Vs and is shared (no line says it is full)
+# "id ours|proxy seats metres-from-this-game's-V", a line per car.
+# shellcheck disable=SC2016 # awk's own fields
+rows() {
+  local program
+  program='{ sub(/\r$/, "") } match($0, /street list: our V at /) { split(substr($0, RSTART + RLENGTH), v, " "); next }'
+  program+=' match($0, /street list: [0-9]+ (ours|proxy) .* seats [0-9]+$/) { k = split(substr($0, RSTART + 13), w, " ");'
+  program+=' for (i = 3; i < k; i++) if (w[i] == "at") { x = w[i + 1]; y = w[i + 2]; z = w[i + 3]; break }'
+  program+=' printf "%s %s %s %d\n", w[1], w[2], w[k], sqrt((x - v[1]) ^ 2 + (y - v[2]) ^ 2 + (z - v[3]) ^ 2) }'
+  awk "$program"
+}
+reach=20 share=90
+drivers=0 both=" " same=" " seen="" far=0
+for _ in 1 2 3; do
+  mark
+  pmark
+  cmd street list
+  pcmd street list
+  pause 3 # settle: a loop: both lists logged (a line per car, no last line) before they are read
+  ours=$(since | rows)
+  theirs=$(psince | rows)
+  # Each copy within $reach m of the partner, against the host's car.
+  while read -r id kind n metres; do
+    [ "$kind" = proxy ] && [ "$metres" -le "$reach" ] || continue
+    read -r owner hostMetres < <(awk -v id="$id" '$1 == id && $2 == "ours" { print $3, $4; exit }' <<<"$ours")
+    [ -n "$owner" ] || continue
+    if [ "$hostMetres" -gt "$share" ]; then
+      far=$((far + 1))
+      continue
+    fi
+    both+="$id "
+    seen+="$id $owner/$n ${hostMetres}m/${metres}m; "
+    [ "$owner" -gt 0 ] && [ "$n" -gt 0 ] && drivers=$((drivers + 1))
+    [ "$owner" = "$n" ] && same+="$id "
+  done <<<"$theirs"
+  pause 5 # settle: a loop: paces the three samples apart
+done
+matched=0 differ=0
+for id in $(tr ' ' '\n' <<<"$both" | sed '/^$/d' | sort -u); do
+  if [[ $same == *" $id "* ]]; then matched=$((matched + 1)); else differ=$((differ + 1)); fi
+done
+note "partner riders: $matched of our cars near the partner with the same riders on both games, $differ never; $drivers sightings with riders on both; $far past $share m of our V left out"
+note "partner riders: each sighting (car, riders here/on the partner, from our V/the partner): $seen"
+[ $((matched + differ)) -gt 0 ] || fail "no car of ours within $reach m of the partner (RIDERS_AT, RIDERS_DX)"
+[ "$differ" -eq 0 ] || fail "$differ car(s) of ours near the partner never showed the same riders on both games"
+[ "$drivers" -ge "${RIDERS_MIN:-2}" ] || fail "only $drivers sighting(s) of a car of ours near the partner with riders (want ${RIDERS_MIN:-2})"
+shotpair pair-partner-riders
+reject 'watchdog: game thread silent'
+reject_partner 'watchdog: game thread silent'

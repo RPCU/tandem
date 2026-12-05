@@ -10,6 +10,7 @@
 #include "degradations.hpp"
 #include "engine/crowd.hpp"
 #include "engine/guards.hpp"
+#include "engine/riders.hpp"
 #include "engine/vehiclemove.hpp"
 #include "runtime.hpp"
 
@@ -161,6 +162,29 @@ struct TandemWheels : Red::IScriptable {
     if (g_hides.size() < 512)
       g_hides.push_back({entity, 0});
     return true;
+  }
+
+  // The riders of our crowd cars near another V (engine/riders.hpp,
+  // Traffic.reds Riders): the other Vs' places, kept by the population
+  // system (three at most; none lets them go), and a car of ours whose
+  // occupant spawner spawns its riders on the game thread's frame. False:
+  // not asked (the feature is off).
+  static void SetPartnerPlaces(Red::DynArray<Red::Vector4> places) {
+    float xy[6]{};
+    std::uint32_t n = 0;
+    for (const auto &place : places) {
+      if (n == 3)
+        break;
+      if (!Finite(place))
+        continue;
+      xy[2 * n] = place.X;
+      xy[2 * n + 1] = place.Y;
+      ++n;
+    }
+    engine::SetPartnerPlaces(xy, n);
+  }
+  static bool SpawnRiders(Red::Handle<Red::ent::Entity> vehicle) {
+    return engine::AskRiders(vehicle);
   }
 
   // A vehicle named across games: a player's car, a shared world vehicle.
@@ -544,6 +568,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWheels, "TandemWheels", {
   RTTI_METHOD(Dispose);
   RTTI_METHOD(DisposeBySystem);
   RTTI_METHOD(HideForGood);
+  RTTI_METHOD(SetPartnerPlaces);
+  RTTI_METHOD(SpawnRiders);
   RTTI_METHOD(CarOf);
   RTTI_METHOD(StreetOf);
   RTTI_METHOD(IsStreet);

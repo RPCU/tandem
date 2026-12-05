@@ -133,6 +133,15 @@ bool Swaps(float waitingNear, float farNear);
 // Share, once a round. A partner's V on foot here (in no vehicle, not
 // hidden): our traffic stops for it.
 bool Afoot(bool mounted, bool hidden);
+// The riders of a crowd car of ours near another V, far from our camera
+// (engine facts traffic-police.md §13.218): its occupant spawner is asked to
+// spawn them within kRiderReach of the nearest other V, and the population
+// system keeps every body within kRiderKeep of each other V in our world
+// (one of its forced places). Both twice a second.
+inline constexpr float kRiderReach = 20.f;
+inline constexpr float kRiderKeep = 25.f;
+inline constexpr float kRiderInterval = 0.5f;
+bool WantsRiders(bool mine, float nearestOther);
 // One of ours standing where another game runs our area goes from both
 // worlds (if OneSided and Remove agree): its body here, our V in the city,
 // nobody of ours seated in it or taking it, nobody at its wheel (flags & 1).

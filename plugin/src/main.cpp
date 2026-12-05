@@ -13,6 +13,7 @@
 #include "engine/pose.hpp"
 #include "engine/posestream.hpp"
 #include "engine/quests.hpp"
+#include "engine/riders.hpp"
 #include "engine/scenes.hpp"
 #include "engine/scenetest.hpp"
 #include "engine/trace.hpp"
@@ -115,6 +116,8 @@ bool OnRunningUpdate(RED4ext::CGameApplication *) {
   tandem::plugin::engine::RunDisposals();
   // Our crowd's spawners, off where another game runs the street.
   tandem::plugin::engine::RunCrowdSpawners();
+  // The riders of our crowd cars near another V (Traffic.reds Riders).
+  tandem::plugin::engine::RunRiderSpawns();
   // Once, at the first frame: what of the engine this game lets us use
   // (engine/access.hpp). A blocked plugin touches nothing and checks nothing.
   if (!tandem::plugin::engine::AccessChecked() && !tandem::plugin::Runtime::Get().Blocked())
@@ -304,6 +307,11 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     // instanced destructible ones (the street's physics props: props.md,
     // "World nodes"). A pass-through for any other node.
     const auto nodeProps = engine::InstallNodePropHooks(sdk, handle);
+    // Every platform: the population system's reference update, whose
+    // forced places get the other Vs' (engine/riders.cpp, traffic-police.md
+    // §13.218). A pass-through until the first frame's check, and with no
+    // other V.
+    const auto partnerRiders = engine::InstallPartnerRiders(sdk, handle);
     sdk->gameStates->Add(handle, RED4ext::EGameStateType::Running, &g_running);
     engine::AskVehicleMove(runtime.config.vehicleMove);
     if (runtime.config.pose)
@@ -361,12 +369,12 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
         hooks += ", anim trace";
       log::Info("tandem: {} (hooks idle: {}; script wraps gated on a session); recorder {}; "
                 "transform guard {}; dismemberment guard {}; slide guard {}; vehicle teleport "
-                "guard {}; crowd spawn {}; node props {}",
+                "guard {}; crowd spawn {}; node props {}; partner riders {}",
                 runtime.config.role == Config::Role::Off
                     ? std::string("solo, passive")
                     : std::format("co-op at load as {}", NameOf(runtime.config.role)),
                 hooks, runtime.config.recorder ? "on" : "off", guard, dismemberment, slide,
-                vehicleTeleport, crowdSpawn, nodeProps);
+                vehicleTeleport, crowdSpawn, nodeProps, partnerRiders);
     }
     // The session starts when scripts report a loaded game (TandemNative.Start).
     break;

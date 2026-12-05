@@ -312,8 +312,19 @@ world with it`). A guest's driver who walked to its own crowd car held
   §13.217): shown by nobody and found by no search, so not shared, their
   copy's seats empty as the owner's car looks. `street list` counts the
   riders in the world (`seats N`), the detached apart (`detached N`):
-  proof-seated compares the first. Not yet: a car near a partner far from
-  its owner's camera has nobody at the wheel on either game.
+  proof-seated compares the first. **Near a partner** (§13.218): the
+  engine spawns riders with the car's full appearance (our camera's, about
+  17 m) and keeps population bodies in our world near our V or within one
+  of the population system's forced places. Twice a second
+  (`traffic::kRiderInterval`, `Traffic.reds` `Riders`) the owner gives the
+  other Vs' places to the plugin, which appends each (radius
+  `traffic::kRiderKeep`, 25 m) to those places after each of the
+  population system's reference updates, and asks the occupant spawner of
+  each car of ours within `traffic::kRiderReach` (20 m) of another V for
+  its own spawn (`TandemWheels.SetPartnerPlaces`, `SpawnRiders`;
+  `engine/riders.cpp`); the riders are then read and shared seat by seat
+  as above. Off (degraded `partner riders`): such a car has nobody at its
+  wheel on either game. pair-partner-riders checks it.
 - **Headlights** are the owner's (flag 32 of the state: a light mode, and
   the car on; a parked crowd car has the mode and is off): a copy gets the
   mode and is turned on, and is checked against its owner's every 2 s (the

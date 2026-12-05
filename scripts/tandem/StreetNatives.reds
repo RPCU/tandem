@@ -144,6 +144,10 @@ public native class TandemTrafficRules extends IScriptable {
   // A round's share. OursStep: 0 dropped, 1 shared, 2 shared and near a V.
   // PlaceStep: 0 out of reach, 1 announced, 2 waiting for a place.
   public static native func Afoot(mounted: Bool, hidden: Bool) -> Bool
+  // The riders of a crowd car of ours within reach of another V, asked twice
+  // a second (RiderInterval).
+  public static native func WantsRiders(mine: Bool, nearestOther: Float) -> Bool
+  public static native func RiderInterval() -> Float
   public static native func LeavesOneSided(body: Bool, away: Bool, owns: Bool, seated: Bool, taken: Bool, flags: Int32) -> Bool
   public static native func OursStep(body: Bool, away: Bool, taken: Bool, nearest: Float, reach: Float) -> Int32
   public static native func HoldAsked(away: Bool, known: Bool, remote: Bool) -> Bool
