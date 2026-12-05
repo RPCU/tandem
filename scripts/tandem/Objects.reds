@@ -174,7 +174,7 @@ public class TandemObjectSync extends ScriptableSystem {
           if waited {
             TandemObjects.Replaying(entity, name, at);
           }
-          part.TriggerDestruction(TandemObjectSync.BreakVelocity());
+          TandemObjectSync.Trigger(part);
           TandemPropSync.Broken(game, entity);
           this.m_parts += 1;
           this.LogSome(s"glass: player \(player) broke part \(NameToString(name)) of \(TandemNative.EntityHex(entity))\(when): triggered here");
@@ -221,6 +221,26 @@ public class TandemObjectSync extends ScriptableSystem {
 
   // How hard a replayed part is struck (TriggerDestruction's velocity).
   public static func BreakVelocity() -> Float { return 20.0; }
+  // The fracture field type TriggerDestruction's event is (2.50:
+  // physicsFractureFieldType.FF_TriggerDestructionEvent).
+  public static func TriggerField() -> Int32 { return 4; }
+
+  // A destruction component broken by its own TriggerDestruction. The
+  // engine's handler of that event acts only on a component whose
+  // destructionParams.fractureFieldMask takes FF_TriggerDestructionEvent,
+  // and the world's take FF_Default alone (a lamp post's pole, a pane, a
+  // frame: research devices.md §13.90): ours takes it first (Codeware's
+  // destructionParams), or the call does nothing at all. Nothing else sends
+  // that event, so the bit left set changes nothing else.
+  public static func Trigger(part: ref<PhysicalDestructionComponent>) -> Void {
+    let params = part.destructionParams;
+    let mask = Cast<Int32>(params.fractureFieldMask);
+    if (mask & TandemObjectSync.TriggerField()) == 0 {
+      params.fractureFieldMask = Cast<Uint16>(mask | TandemObjectSync.TriggerField());
+      part.destructionParams = params;
+    }
+    part.TriggerDestruction(TandemObjectSync.BreakVelocity());
+  }
   // How far around the place the impulse reaches.
   public static func PulseRadius() -> Float { return 1.0; }
 
@@ -287,7 +307,7 @@ public class TandemObjectSync extends ScriptableSystem {
       }
       for part in parts {
         TandemNative.Log(s"glass: part \(NameToString(part.GetName())) of \(TandemNative.EntityHex(object.GetEntityID())) (fractured \(part.IsFractured())): triggered");
-        part.TriggerDestruction(TandemObjectSync.BreakVelocity());
+        TandemObjectSync.Trigger(part);
       }
     } else {
       TandemNative.Log(s"glass: unknown command: \(command) (glass, glass find [M], glass at HEX, glass break [HEX], glass part [HEX])");

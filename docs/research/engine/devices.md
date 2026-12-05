@@ -274,8 +274,27 @@ Tags as in §13.30. Line numbers: the 2.50 `final.reds`.
   and `_TriggerDestruction` (in effect resources, not reachable by name
   from script), the quest node `questEntityManagerSetDestructionState`.
   [2.5-static]
+- `TriggerDestruction(velocity)` (native 0x142997cd8, hash 3675007000)
+  only queues `enteventsTriggerDestructionEvent` (velocity at +0x40, the
+  component's proxy at +0x44) to the entity. Its handler (0x142997aac, hash
+  2885494345, registered by 0x1412ee37c) acts only when the component's
+  `destructionParams.fractureFieldMask` (+0x228) has
+  `FF_TriggerDestructionEvent` (4); then 0x140db378c (hash 3163363979)
+  queues a fracture field of that velocity over the component's bounds
+  (+0x100..+0x118) to the physics system. Every
+  `entPhysicalDestructionComponent` live by the kabuki-market test field
+  (`desctructible_pole`, `destructible_glass`, `destructible_frame`,
+  `PhysicalDestruction*`, 22 read on instance a 2026-12-05) has mask 1
+  (`FF_Default`) alone: the call does nothing on them (pair-glass: three
+  `DestructibleMasterDevice` poles triggered, none broke, no
+  `PhysicalDestructionEvent`). Codeware exposes `destructionParams`
+  (`fractureFieldMask: Uint16`) to scripts: the mask is writable before the
+  call. Poles: `impulseToDamage` 0.075, `contactToDamage` 25,
+  `damageThreshold` 1, `damageEndurance` 1, kinematic; glass and frames 1,
+  10, 1, 1. [2.5-static; mask read live]
 - To verify in game (`tools/game.sh cmd glass …`):
-  1. `glass part` on a `DisplayGlass`, a `Window`, a road sign:
+  1. `glass part` on a `DisplayGlass`, a `Window`, a road sign, a lamp
+     post (its mask opened first, `TandemObjectSync.Trigger`):
      `TriggerDestruction(20)` breaks it, with its sound; no hit event.
   2. `glass break` looking at a shop front's pane and at a bus shelter:
      whether the impulse (1 m) shatters world glass; if not, the radius or
