@@ -798,7 +798,10 @@ map and comes by an hour later. Built and tested without the game.
   the dead ones) go by the same id when they have one, else by their
   vendor id and stall (`TandemVendors.IdOf`, `progression.md`: the crowd's
   vendors, never in the ledger). A knock-out counts (`kDeathKnockedOut`: such an NPC
-  never gets up); a later death of the same NPC is not a second entry.
+  never gets up); a later death of the same NPC, killed where it lay,
+  turns that entry into a death once (stamped anew, its body shown dies;
+  `Deaths::Takes`, the owner's endpoint keeping the knock-out's record:
+  `m_downPlaced`), never back.
 - **Who records.** The owner's endpoint, when its game reports the NPC dead
   or knocked out (`SendNpcGone`): `NoteDeath` builds an `NpcDeath` from the
   NPC's records (entity, record, appearance, where it last stood) and
@@ -810,7 +813,8 @@ map and comes by an hour later. Built and tested without the game.
   goes, the same in every game) and tells **everyone**, linked or not, its
   own game and the reporter included. A late joiner is sent the whole
   ledger with the world; the world digest covers it (a lost word comes back
-  with a world resync). One entry per entity: a repeat is applied nowhere.
+  with a world resync). One entry per entity: a repeat is applied nowhere
+  (the referee's `ledger.changed`, but for a knock-out's death).
 - **Applied** by each game's scripts (`Npcs.reds` `Share`, `Ledger.reds`):
   ten times a second, an NPC of our own world within 90 m whose placed id
   the ledger names is taken out of the shared world if we had announced it

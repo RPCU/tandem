@@ -1853,12 +1853,19 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
           // The ledger: one death per placed NPC, the host's order for it
           // never changing (a resync says the same again), never more than
           // the cap in play. (By whom: maybe a player that left before we
-          // joined.)
-          const auto [known, fresh] = m_deaths.emplace(m.entity, m.order);
-          if (!fresh && known->second != m.order)
+          // joined.) A knock-out becomes a death once, stamped anew, never
+          // back (npcs.md, "Outcomes").
+          const auto [known, fresh] = m_deaths.try_emplace(m.entity, m.order, m.flags);
+          const auto [order, flags] = known->second;
+          const bool killed = (flags & p::kDeathKnockedOut) != 0 &&
+                              (m.flags & p::kDeathKnockedOut) == 0 && m.order > order;
+          if (!fresh && killed)
+            known->second = {m.order, m.flags};
+          else if (!fresh && (order != m.order || flags != m.flags))
             Add("ledger.changed",
-                std::format("the death of placed npc {:x} was number {} and is now number {}",
-                            m.entity, known->second, m.order));
+                std::format("the death of placed npc {:x} was number {} (flags {}) and is now "
+                            "number {} (flags {})",
+                            m.entity, order, flags, m.order, m.flags));
           if (fresh && m_deaths.size() > 2 * p::kMaxDeaths)
             Add("ledger.unbounded", std::format("the host told us {} deaths: its ledger keeps {}",
                                                 m_deaths.size(), p::kMaxDeaths));
