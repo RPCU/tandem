@@ -222,6 +222,13 @@ public class TandemNpcs {
   private let m_seatedRiders: array<ref<NPCPuppet>>;
   private let m_seatedAt: Float;
   private let m_seatedMissing: Int32;
+  // The NPCs that came into our world (TandemAttitudes.TakeAttached), and
+  // those of them within our region the NPCs around our V lacked
+  // (RefreshUnlisted): when read, how many.
+  private let m_attachedIds: array<EntityID>;
+  private let m_unlisted: array<ref<NPCPuppet>>;
+  private let m_unlistedAt: Float;
+  private let m_unlistedLogged: Int32;
   // (test: npc seats off) proxies are not seated in shared vehicles.
   private let m_noStreetSeats: Bool;
   // When our V was last seen mounted (FollowSeat waits 5 s after it).
@@ -1306,6 +1313,13 @@ public class TandemNpcs {
           ArrayPush(around, rider);
         }
       }
+      // And those in our region the targeting system does not list.
+      this.RefreshUnlisted(here, found);
+      for npc in this.m_unlisted {
+        if IsDefined(npc) && !ArrayContains(around, npc) {
+          ArrayPush(around, npc);
+        }
+      }
     }
     return around;
   }
@@ -1316,6 +1330,47 @@ public class TandemNpcs {
   // parked 13 to 35 m from our V, were never shared, their copies empty on
   // the partner's game (proof-seated, 2026-12-05). How many it lists that
   // the NPCs around us lack is said when it changes.
+  // The NPCs around our V are the targeting system's: an NPC it does not
+  // list is in nobody's shared world, and a guest near holds its own back
+  // behind a proxy that never comes. Misty at her counter, held by her
+  // dialogue: in our world from the first tick at Viktor's clinic (31 m),
+  // never shared by the host, hidden on the guest (2026-12-05). So the NPCs
+  // that came into our world within our region (regions::kRadius) are
+  // looked at too, once a second, those the list lacks kept for the rounds
+  // between (one not listed in a round is gone: Sweep).
+  private func RefreshUnlisted(here: Vector4, found: array<ref<NPCPuppet>>) -> Void {
+    let system = TandemSystem.Of(this.m_game);
+    let attitudes = IsDefined(system) ? system.Attitudes() : null;
+    if IsDefined(attitudes) {
+      for id in attitudes.TakeAttached() {
+        if !ArrayContains(this.m_attachedIds, id) && ArraySize(this.m_attachedIds) < 1024 {
+          ArrayPush(this.m_attachedIds, id);
+        }
+      }
+    }
+    if this.m_now - this.m_unlistedAt < 1.0 && this.m_now >= this.m_unlistedAt {
+      return;
+    }
+    this.m_unlistedAt = this.m_now;
+    ArrayClear(this.m_unlisted);
+    let kept: array<EntityID>;
+    for id in this.m_attachedIds {
+      let npc = GameInstance.FindEntityByID(this.m_game, id) as NPCPuppet;
+      if IsDefined(npc) {
+        ArrayPush(kept, id);
+        if Vector4.Distance(npc.GetWorldPosition(), here) <= TandemRegionRules.Radius() && !ArrayContains(found, npc) {
+          ArrayPush(this.m_unlisted, npc);
+        }
+      }
+    }
+    this.m_attachedIds = kept;
+    let count = ArraySize(this.m_unlisted);
+    if count != this.m_unlistedLogged {
+      this.m_unlistedLogged = count;
+      TandemNative.LogDebug(s"npcs: \(count) NPC(s) in our region the targeting system does not list, looked at all the same");
+    }
+  }
+
   private func RefreshSeated(here: Vector4, found: array<ref<NPCPuppet>>) -> Void {
     if this.m_now - this.m_seatedAt < 0.5 {
       return;
@@ -3037,6 +3092,26 @@ public class TandemNpcs {
     }
     let proxy = this.FindProxy(npc);
     return IsDefined(proxy) && !proxy.dead ? proxy.id : EntityID();
+  }
+
+  // Our own NPC held back behind the proxy of the same placed NPC (a twin:
+  // MergeTwins, AdmitNew's HoldTwin): the NPC that proxy stands for (0:
+  // none). A scene of ours plays our own copy of its actor, hidden there
+  // (Listen.reds: a guest talking to a vendor the host runs).
+  public func NpcOfTwin(id: EntityID) -> Uint32 {
+    if !ArrayContains(this.m_hiddenIds, id) {
+      return 0u;
+    }
+    let placed = TandemPlaced.IdOf(GameInstance.FindEntityByID(this.m_game, id) as ScriptedPuppet);
+    if !EntityID.IsDefined(placed) {
+      return 0u;
+    }
+    for proxy in this.m_proxies {
+      if !proxy.native && !proxy.dead && TandemRegions.PlacedOf(proxy.npc) == placed {
+        return proxy.npc;
+      }
+    }
+    return 0u;
   }
 
   public func NpcOfEntity(id: EntityID) -> Uint32 {

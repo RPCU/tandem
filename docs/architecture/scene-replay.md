@@ -727,7 +727,10 @@ meredith, joytoy`, alone with V in a side, minor or other quest's scene,
 
 - **The owner** (`Listen.reds`, four times a second): the NPCs the scene
   system holds (ours and the proxies of the others' NPCs alike: whoever
-  runs the vendor, our scene plays the body our game has), handed to
+  runs the vendor, our scene plays the body our game has; and our own copy
+  of an NPC another game runs, held back behind its proxy, which our scene
+  casts as its performer: under that proxy's NPC, `TandemNpcs.NpcOfTwin`,
+  its lines too), handed to
   `listen::Stage`, which keeps those within 12 m of our V
   (`listen::kActorMetres`), stages it and says what changed. Each line our
   own subtitle board shows while it is on (types 1, 4, 8, 9), by our V or
@@ -820,12 +823,14 @@ pick … said for the players near (a silent option)` / `was spoken` on the
   dialogue, an NPC's line) ([`coverage.md`](coverage.md)); `test query subtitles`
   reads the board (each line's id, own or stand-in, type, name, text),
   `cmd story listen` the stage, the board and the pose stream's writes.
-  At Viktor's clinic neither scene speaks by itself (2026-12-05: Misty's
-  `live_in` waits for V at her door, 31 m off, and she is no NPC our game
-  shares there; Viktor's dialogue, now classified and listened in as V
-  arrives, waits for V's choice): after 15 s with no line, the scenarios
-  show one of the owner's V's on its own board (`story line`), the path a
-  spoken pick takes; `pair-listen-npc` takes none but an NPC's.
+  Misty's dialogue offers its talk choice only within 2.8 m of her, facing
+  her (research `engine/story.md` §13.216): from Viktor's clinic, 31 m off,
+  she never spoke, was no actor, and the host never shared her (the
+  targeting system did not list her: `npcs.md`, `RefreshUnlisted`). The
+  owner's V stands at her counter (`misty-counter`), the other 2.5 m
+  behind, and takes the choice with the game's key: the line checked is
+  hers (an NPC's), never one of a V's; `pair-listen-npc` does the same with
+  Viktor's.
 - **Known limits**: a scene played outside its quest (`story scene play`)
   is classified from its resource (`engine::NoteTestScene`), not proven to
   hold V at tier 2 as a real vendor's does. The loader's token for a

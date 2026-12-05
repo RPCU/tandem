@@ -71,6 +71,9 @@ public class TandemAttitudes {
   // one (NpcAnims.reds: its states, weapon, workspot), kept for TakeChanged.
   private let m_came: array<TandemStreamed>;
   private let m_changed: array<TandemStreamed>;
+  // The NPCs that came, for TandemNpcs (TakeAttached): those the targeting
+  // system does not list are shared all the same.
+  private let m_attached: array<EntityID>;
 
   // One per puppet at a time (3 guests at most, core endpoint.hpp kMaxGuests).
   public static func Groups() -> array<CName> {
@@ -100,6 +103,7 @@ public class TandemAttitudes {
     TandemStreaming.TakeStreamed(TandemStreamKind.Npc());
     ArrayClear(this.m_came);
     ArrayClear(this.m_changed);
+    ArrayClear(this.m_attached);
     this.Befriend(TandemAttitudes.Shared());
     TandemNative.Log(this.Declared());
   }
@@ -194,6 +198,14 @@ public class TandemAttitudes {
     return s"\(this.m_freshSame) same \(this.m_freshDiffer) differ";
   }
 
+  // The NPCs that came into the world since the last call (TandemNpcs).
+  public func TakeAttached() -> array<EntityID> {
+    this.Drain();
+    let taken = this.m_attached;
+    ArrayClear(this.m_attached);
+    return taken;
+  }
+
   public func LastFresh() -> EntityID {
     return this.m_lastFresh;
   }
@@ -204,6 +216,9 @@ public class TandemAttitudes {
     for event in streamed {
       if event.attached {
         ArrayPush(this.m_came, event);
+        if ArraySize(this.m_attached) < 1024 {
+          ArrayPush(this.m_attached, event.entity);
+        }
       } else {
         ArrayPush(this.m_changed, event);
       }

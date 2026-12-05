@@ -144,8 +144,11 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
 
 - **NPCs** (`scripts/tandem/Npcs.reds`, milestone 5): once the world
   plays, the host lists the NPCs within 60 m of its V ten times a second
-  (`GetNPCsAroundObject`, skipping our own puppets, copies and the dead),
-  announces each new one (`NpcSpawn`: a session id, record, appearance,
+  (`GetNPCsAroundObject`, skipping our own puppets, copies and the dead;
+  with the NPCs that came into its world within 60 m that the targeting
+  system does not list, looked at once a second: `RefreshUnlisted`, from
+  `TandemAttitudes.TakeAttached`; Misty at her counter was never shared,
+  and a guest held its own back, 2026-12-05), announces each new one (`NpcSpawn`: a session id, record, appearance,
   transform), sends where all of them are (`NpcStates`) and which left
   (`NpcGone`). A guest spawns a proxy of each with the dynamic entity
   system, switches its brain off at once (`TandemProxies.Pacify`), and two

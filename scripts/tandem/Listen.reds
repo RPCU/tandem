@@ -165,7 +165,7 @@ public class TandemListen {
 
   // The NPCs our game has, ours and the proxies of the others' alike:
   // whoever runs the vendor, our scene plays the body our game has.
-  private func Candidates(npcs: ref<TandemNpcs>, out ids: array<EntityID>, out numbers: array<Uint32>) -> Void {
+  private func Candidates(npcs: ref<TandemNpcs>, scenes: ref<SceneSystemInterface>, out ids: array<EntityID>, out numbers: array<Uint32>) -> Void {
     for known in npcs.Known() {
       if !known.dead {
         ArrayPush(ids, known.id);
@@ -176,6 +176,16 @@ public class TandemListen {
       if !proxy.dead && proxy.ready {
         ArrayPush(ids, proxy.id);
         ArrayPush(numbers, proxy.npc);
+      }
+    }
+    // Our own copy of an NPC another game runs, held back behind its proxy:
+    // our scene casts it (its performer is our world's own), under the NPC
+    // the proxy stands for. A guest talking to a vendor the host runs.
+    for id in npcs.HiddenIds() {
+      let npc = scenes.IsEntityInScene(id) ? npcs.NpcOfTwin(id) : 0u;
+      if npc != 0u {
+        ArrayPush(ids, id);
+        ArrayPush(numbers, npc);
       }
     }
   }
@@ -190,11 +200,11 @@ public class TandemListen {
     }
     let ids: array<EntityID>;
     let numbers: array<Uint32>;
-    this.Candidates(npcs, ids, numbers);
+    this.Candidates(npcs, scenes, ids, numbers);
     let i = 0;
     while i < ArraySize(ids) && ArraySize(actors) < 16 {
       let body = GameInstance.FindEntityByID(this.m_game, ids[i]) as GameObject;
-      if IsDefined(body) && scenes.IsEntityInScene(ids[i]) {
+      if IsDefined(body) && scenes.IsEntityInScene(ids[i]) && !ArrayContains(actors, numbers[i]) {
         let where = body.GetWorldPosition();
         TandemStory.ListenActor(numbers[i], where.X, where.Y, where.Z, this.m_mode == 2 ? 4 : 0);
         ArrayPush(actors, numbers[i]);
@@ -290,6 +300,10 @@ public class TandemListen {
           speakerPlayer = this.m_story.You();
         } else if IsDefined(line.speaker) && IsDefined(npcs) {
           npc = npcs.NpcOfEntity(line.speaker.GetEntityID());
+          if npc == 0u {
+            // Our hidden copy of an NPC another game runs (Candidates).
+            npc = npcs.NpcOfTwin(line.speaker.GetEntityID());
+          }
         }
         if TandemStory.ListenLine(TandemStory.LineValue(line.id), npc, speakerPlayer, line.duration, kind, line.speakerName, line.text) {
           TandemNative.Log(s"listen: our line said for the players near (npc \(npc), player \(speakerPlayer), type \(kind))");
