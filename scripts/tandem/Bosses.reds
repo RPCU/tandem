@@ -1215,6 +1215,35 @@ protected func Activate(context: ScriptExecutionContext) -> Void {
   TandemFight.QueueBossKill(owner.GetEntityID(), target.GetEntityID(), new Vector4(-2174.81, -2376.33, -192.68, 1.0));
 }
 
+// Cerberus out of reach of its combat target walks to a navmesh point
+// around "the player" (FindNavmeshPointAroundThePlayer: the local V,
+// research §13.209). A remote V's puppet as its combat target: the same
+// point around the puppet, as vanilla finds it around its V.
+// job thread safe: it reads the bodies and the navmesh and writes only its own task's output argument, as the wrapped method does.
+@wrapMethod(FindNavmeshPointAroundThePlayer)
+protected func Activate(context: ScriptExecutionContext) -> Void {
+  let target = ScriptExecutionContext.GetArgumentObject(context, n"CombatTarget");
+  let owner = AIBehaviorScriptBase.GetPuppet(context);
+  if !TandemNative.IsStarted() || !IsDefined(owner) || !TandemThreats.IsPuppet(target) {
+    wrappedMethod(context);
+    return;
+  }
+  let at = target.GetWorldPosition();
+  let navigation = GameInstance.GetAINavigationSystem(owner.GetGame());
+  let tolerance = Equals(owner.GetNPCType(), gamedataNPCType.Cerberus) ? new Vector4(3.00, 3.00, 5.00, 1.00) : new Vector4(0.50, 0.50, 0.50, 1.00);
+  let point = at;
+  if !navigation.IsPointOnNavmesh(owner, at, 0.20) {
+    let found = navigation.FindPointInBoxForCharacter(at, tolerance, owner);
+    let around = new Vector4(0.0, 0.0, 0.0, 0.0);
+    if Equals(found.status, worldNavigationRequestStatus.OK) {
+      point = found.point;
+    } else if navigation.TryToFindNavmeshPointAroundPoint(owner, at, target.GetWorldOrientation(), tolerance, 5, 3.00, around, true) {
+      point = around;
+    }
+  }
+  ScriptExecutionContext.SetMappingValue(context, this.m_outPositionArgument, ToVariant(point));
+}
+
 // Cerberus reacts to the local player cloaked and detected
 // (CerberusDetectionOpticalCamo): a remote V's puppet wears its V's camo
 // record (Stealth.reds), so one cloaked and detected counts the same.

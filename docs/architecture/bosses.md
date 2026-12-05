@@ -279,8 +279,8 @@ master)`; `workDynamicSyncBindCommandData`, `workSyncAnimClip` in RTTI).
    (`combat::InPairedGrab`) and leaves the proxy in it
    (`npcs::PairedWithOurV`, `npcs::Stray`). The owner's probes (`threats: npc N's
    attack … starts at puppet`, `… action fails on its condition`) say what
-   its AI tries. Out of reach, it still walks around the local V
-   (`FindNavmeshPointAroundThePlayer`).
+   its AI tries. Out of reach, it walks around its combat
+   target (`FindNavmeshPointAroundThePlayer`, a wrap in `Bosses.reds`).
 2. **A quest's own target**: quest nodes that aim an attack at "the
    player" (`questUseWeapon_ChimeraMetalstorm_NodeType`) aim at the host's
    V, the quest's player; both games see it.
