@@ -39,6 +39,10 @@ the `revive-*` scenarios pass.
   death state turned off for a test (only `GetIsDead` let in), still went
   down while rifle hits kept coming (pair-arms, 2026-12-05); a test's
   `god on` now makes the override Invulnerable (`Revive.reds` `Override`).
+  Under `god immortal` its health went under the 1 % floor and the hit
+  that emptied it put V down (combat.md §13.214): the override seems not
+  to count for `HasGodMode` (nor for `DrainStatPool`'s floor), and an
+  empty pool to kill V even so.
 - Vanilla multiplayer's downed player: `PlayerPuppet.OnIncapacitated`
   (45051) enables the `Revive` interaction layer (on the player entity:
   our NPC-template puppet has none) and makes it a `Deadbody` to senses;

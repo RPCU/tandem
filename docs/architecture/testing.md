@@ -91,7 +91,8 @@ missing`, test worlds
 (Elsewhere), the test dilation and `god on` or `god immortal` (in a
 session: `god immortal`, a V kept up at the revive's health floor instead
 of going down, vanilla's Second Heart rule too: the death state only for a
-V dead for real; `god on`, the revive's god-mode override Invulnerable
+V dead for real, and its hits stop at 1 % of its health, an instant kill
+refused; `god on`, the revive's god-mode override Invulnerable
 instead of Immortal, no damage taken);
 resets revive (`revive
 fresh`: up, no cooldown); heals V and removes bleeding, burning,

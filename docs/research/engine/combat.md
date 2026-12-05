@@ -1518,6 +1518,17 @@ immortal` (`immortal true` at 22:32:55, our Immortal override on since
   ended, its stamina refilled while it lay (100 at 22:33:20, its health
   0), and the scenario read 100 → 100. `TandemRevive.TestKeepsUp`
   (f643d625) lets `DeathDecisions` in only on `GetIsDead`; vanilla's
-  Immortal floor is 1 % of health (`DamageSystem`, `:179301`). What
-  entered the death state is not read. [2.5-verified] the sequence;
-  [2.5-untested] its cause
+  Immortal floor is 1 % of health (`DamageSystem`, `:179301`). The floor
+  did not hold: the host's HUD showed the partner at 25 % (22:33:04.6),
+  12 % (05.5), then 0 % standing from 22:33:06.27 to the down (a 1 %
+  floor reads 1 %: presence code 3 of 255), so the hits took it under
+  1 %; the 22:33:10.903 hit, the next to take health, emptied it (a
+  killing blow, `ApplyDamageSingle` `:179171`) and V was down 33 ms later.
+  Our override hides V's god modes from `HasGodMode` (`god on` read `has
+false`), which `DrainStatPool` asks; an empty health pool then took V
+  into the death state, likely by `GetIsDead` (a `gameDeathEvent`) since
+  `TestKeepsUp` lets only that in. Fixed in `Revive.reds`: under a test's
+  god mode a hit on our V carries `CannotKillPlayer` (`:179156`: a point
+  left) and a 1 % minimum health; an instant kill of it is refused.
+  [2.5-verified] the sequence and the HUD readings; [2.5-untested]
+  `HasGodMode` false for the override's Immortal, the death event
