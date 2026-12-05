@@ -780,6 +780,76 @@ find_prop() {
   done
   fail "no physics prop (props find: simulated true kinematic false) within $radius m of PROPS_AT, the last spot found, any fixture or the ${SPOT_TRIES:-16} nearest activity pins"
 }
+# find_glass: our V stands within GLASS_RADIUS m (30) of something
+# breakable, a placed entity with a destruction part not broken yet (a
+# Window, a DisplayGlass, a road sign), found by the game itself: `glass
+# find` walks the entities round V (as `props find`, no ray). Tried in
+# turn: GLASS_AT, the spot found last ($cache/spots.txt: glass X Y Z),
+# every fixture, then the SPOT_TRIES (16) activity pins nearest the test
+# field; a spot with none (glassless X Y Z) is skipped next time, until
+# every one is. GLASS_SEARCH s at most (480). Sets $glass_spot ("X Y Z")
+# and $glass_found (the entities found, nearest first).
+glass_spot='' glass_found=()
+find_glass() {
+  local file=$cache/spots.txt saved place px py pz line start=$SECONDS
+  local budget=${GLASS_SEARCH:-480} radius=${GLASS_RADIUS:-30} unmarked=0 given=''
+  local -a places=()
+  if [ -n "${GLASS_AT:-}" ]; then
+    given=$(spot "$GLASS_AT") || fail "no fixture '$GLASS_AT' in $fixture_file"
+    places+=("$given")
+  fi
+  saved=$(awk '$1 == "glass" { print $2, $3, $4 }' "$file" 2>/dev/null | tail -1)
+  [ -z "$saved" ] || places+=("$saved")
+  while read -r place; do places+=("$(spot "$place")"); done < <(fixtures)
+  mark
+  cmd fixture pins "${SPOT_TRIES:-16}"
+  if await 'fixture: pins done' 10 >/dev/null; then
+    while read -r place; do places+=("$place"); done < <(since | sed -n 's/.*fixture: pin [A-Za-z0-9_]* at [0-9.]* m (\([-0-9.]*\) \([-0-9.]*\) \([-0-9.]*\)).*/\1 \2 \3/p')
+  fi
+  mkdir -p "$cache"
+  touch "$file"
+  for place in "${places[@]}"; do
+    read -r px py pz _ <<<"$place"
+    grep -qxF "glassless $px $py $pz" "$file" || unmarked=$((unmarked + 1))
+  done
+  if [ "$unmarked" = 0 ]; then
+    echo "  find_glass: every spot is marked glassless by an earlier run: all searched again"
+    { grep -v '^glassless ' "$file" || true; } >"$file.new" && mv "$file.new" "$file"
+  fi
+  # Invulnerable while it searches (gangers at a pin: find_spot).
+  cmd god on
+  for place in "${places[@]}"; do
+    read -r px py pz _ <<<"$place"
+    if [ "$place" != "$given" ] && grep -qxF "glassless $px $py $pz" "$file"; then
+      continue
+    fi
+    ((SECONDS - start < budget)) ||
+      fail "nothing breakable within $radius m of any spot searched in ${budget} s (spots searched are kept in $file; the next run goes on from them)"
+    echo "  find_glass: searching within $radius m of $place"
+    at "$place" try || continue
+    mark
+    cmd glass find "$radius"
+    if ! line=$(await 'glass: find within ' 15); then
+      echo "  find_glass: no answer to glass find at $place"
+      continue
+    fi
+    echo "  ${line#*glass: }"
+    # Nearest first: a pane by V is in both games' world.
+    mapfile -t glass_found < <(since | sed -n 's/.*glass: found \([0-9a-f]\{16\}\) .*, \([0-9.]*\) m: .*/\2 \1/p' | sort -n | awk '{ print $2 }')
+    if [ "${#glass_found[@]}" -gt 0 ]; then
+      glass_spot="$px $py $pz"
+      {
+        grep -v '^glass ' "$file" || true
+        echo "glass $px $py $pz"
+      } >"$file.new" && mv "$file.new" "$file"
+      note "${#glass_found[@]} breakable within $radius m of $glass_spot, nearest $(grep -oE 'nearest .*' <<<"$line") (kept in $file)"
+      cmd god off
+      return 0
+    fi
+    echo "glassless $px $py $pz" >>"$file"
+  done
+  fail "nothing breakable (glass find: a placed entity with a part whole) within $radius m of GLASS_AT, the last spot found, any fixture or the ${SPOT_TRIES:-16} nearest activity pins"
+}
 # far_here KIND: the game's entity list has a device of KIND within 1000 m
 # of our V (`device find`, followed here or not): where it stands, $far_at.
 far_at=''
@@ -1391,6 +1461,19 @@ expect_partner() {
     nap "$pdir/$pmark_file"
   done
   fail "no '$pattern' in the partner's log within $timeout s"
+}
+# pawait REGEX SECS: as await, in the partner's log since its mark.
+pawait() {
+  local start=$SECONDS line
+  while ((SECONDS - start < $2)); do
+    line=$(psince | grep -E "$1" | tail -1 || true)
+    if [ -n "$line" ]; then
+      echo "${line%$'\r'}"
+      return 0
+    fi
+    nap "$pdir/$pmark_file"
+  done
+  return 1
 }
 reject_partner() {
   local lines

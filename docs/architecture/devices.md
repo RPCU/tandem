@@ -645,11 +645,23 @@ file. Code: `scripts/tandem/Objects.reds` (`TandemObjectSync`),
 - Tests: `tests/devices_test.cpp` ("fractures: …", "glass: …"),
   `tests/peer_devices.sh`; the mock player's `--fracture
 [ENTITY:COMPONENT:]X,Y,Z[@S]`; in game `tools/game.sh cmd glass`,
-  `glass break` (the impulse at what V looks at), `glass part` (the
-  trigger on the entity V looks at); scenarios `glass-guest`,
+  `glass break [HEX]` (the impulse at what V looks at, or at the entity
+  named), `glass part [HEX]` (the trigger on the entity V looks at, or
+  on the one named), `glass find [M]` (`TandemObjectSync.FindAround`:
+  the placed game objects within M m, 30 by default, with a destruction
+  part not fractured, from the game's entity list and the targeting
+  system's, as `props find`; no ray), `glass at HEX` (its parts, how
+  many fractured here); scenarios `glass-guest`,
   `glass-latecomer` (the game joins a mock host that broke a pane where V
   stands and one 300 m away: the first at the join, the second when V gets
-  there).
+  there), `pair-glass` (`find_glass`, `tools/scenario.sh`: `GLASS_AT`,
+  then the spot found last, kept as `glass X Y Z` in the spots file, each
+  fixture and the activity pins, until `glass find` names something; the
+  partner breaks the first one whole on its game too, its part's trigger
+  else an impulse at it, and the break must be told by its hook, replayed
+  on ours, and its part fractured on both. Was: the partner turned
+  through eight headings with `glass break` at what it looked at, and
+  nothing broke, 2026-12-05).
 
 ## Persistence: whose world it is afterwards
 

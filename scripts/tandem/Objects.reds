@@ -17,10 +17,12 @@
 // - The hooks run on whatever thread the engine breaks things on: they only
 //   queue (StreamingNatives.reds); all of this runs on the tick.
 //
-// tools/game.sh cmd glass (counts) | glass break (replays a break at what V
-// looks at, as if another game had said it: the levers alone, no session
-// needed) | glass part (the same on the destruction component of the
-// entity V looks at)
+// tools/game.sh cmd glass (counts) | glass break [HEX] (replays a break at
+// what V looks at, or at the entity named, as if another game had said it:
+// the levers alone, no session needed) | glass part [HEX] (the same on the
+// destruction components of the entity V looks at, or of the one named) |
+// glass find [M] (the placed entities round V with a part not broken yet)
+// | glass at HEX (an entity's parts, how many broken here)
 
 public class TandemObjectSync extends ScriptableSystem {
   private let m_you: Uint32;
@@ -221,8 +223,25 @@ public class TandemObjectSync extends ScriptableSystem {
     if !IsDefined(ours) {
       return;
     }
+    if Equals(verb, "find") {
+      let radius = ArraySize(words) > 2 ? StringToFloat(words[2]) : 0.0;
+      TandemObjectSync.FindAround(game, ours, radius > 0.0 ? radius : TandemObjectSync.FindRadius());
+      return;
+    }
+    // The entity named (16 hex digits: one `glass find` listed), else what
+    // V looks at.
+    let hex = ArraySize(words) > 2 ? words[2] : "";
+    let named = StrLen(hex) == 16 ? GameInstance.FindEntityByID(game, TandemObjects.EntityFromHex(hex)) as GameObject : null;
+    if StrLen(hex) == 16 && !IsDefined(named) {
+      TandemNative.Log(s"glass: \(hex) is not in our world");
+      return;
+    }
+    if Equals(verb, "at") {
+      TandemNative.Log(s"glass: \(hex) \(TandemObjectSync.Parts(named))");
+      return;
+    }
     let targeting = GameInstance.GetTargetingSystem(game);
-    let at = targeting.GetLookAtPosition(ours, true, true);
+    let at = IsDefined(named) ? named.GetWorldPosition() : targeting.GetLookAtPosition(ours, true, true);
     if Equals(verb, "break") {
       if Vector4.IsZero(at) {
         TandemNative.Log("glass: V looks at nothing");
@@ -231,7 +250,7 @@ public class TandemObjectSync extends ScriptableSystem {
       TandemNative.Log(s"glass: an impulse of \(TandemObjectSync.PulseRadius()) m at (\(at.X) \(at.Y) \(at.Z)), as for another game's break");
       this.Pulse(ours, at);
     } else if Equals(verb, "part") {
-      let object = targeting.GetLookAtObject(ours, true, true);
+      let object = IsDefined(named) ? named : targeting.GetLookAtObject(ours, true, true);
       let parts = IsDefined(object) ? object.TandemDestructionParts() : [];
       if ArraySize(parts) == 0 {
         TandemNative.Log("glass: V looks at no entity with a destruction component");
@@ -242,8 +261,89 @@ public class TandemObjectSync extends ScriptableSystem {
         part.TriggerDestruction(TandemObjectSync.BreakVelocity());
       }
     } else {
-      TandemNative.Log(s"glass: unknown command: \(command)");
+      TandemNative.Log(s"glass: unknown command: \(command) (glass, glass find [M], glass at HEX, glass break [HEX], glass part [HEX])");
     }
+  }
+
+  // (test) How far round our V `glass find` looks when nobody says, and
+  // the candidates it names at most.
+  public static func FindRadius() -> Float { return 30.0; }
+  public static func FindShown() -> Int32 { return 16; }
+
+  // (test) An entity's destruction parts, and how many are broken here
+  // (glass at HEX).
+  public static func Parts(object: ref<GameObject>) -> String {
+    if !IsDefined(object) {
+      return "none";
+    }
+    let parts = object.TandemDestructionParts();
+    let broken = 0;
+    for part in parts {
+      if part.IsFractured() {
+        broken += 1;
+      }
+    }
+    let at = object.GetWorldPosition();
+    return s"(\(NameToString(object.GetClassName()))) at \(at.X) \(at.Y) \(at.Z): \(ArraySize(parts)) part(s), \(broken) fractured";
+  }
+
+  // (test) Breakable things within `radius` m of our V (glass find [M];
+  // find_glass, tools/scenario.sh): placed game objects (a static id: the
+  // same entity and part in every game, as a break is told) with a
+  // destruction component not fractured yet (a Window, a DisplayGlass, a
+  // road sign). World glass has no entity and is not listed. Entity
+  // queries, no ray (a ray cast down crashed the game, 5cca1232): the
+  // game's entity list and the targeting system's, as `props find`. Logs
+  // each found, then the counts and the nearest.
+  // script logic: a test command's search, engine queries only.
+  public static func FindAround(game: GameInstance, ours: ref<PlayerPuppet>, radius: Float) -> Void {
+    let here = ours.GetWorldPosition();
+    let listed = GameInstance.GetEntityList(game);
+    let targeted = ours.GetEntitiesAroundObject(radius);
+    let all = listed;
+    for entity in targeted {
+      ArrayPush(all, entity);
+    }
+    let seen: array<Uint64>;
+    let breakable = 0;
+    let broken = 0;
+    let found = 0;
+    let nearest = "none";
+    let nearestAt = radius + 1.0;
+    for entity in all {
+      let object = entity as GameObject;
+      let id = IsDefined(object) ? object.GetEntityID() : EntityID.FromHash(0ul);
+      let hash = EntityID.ToHash(id);
+      let at = IsDefined(object) ? object.GetWorldPosition() : here;
+      let distance = Vector4.Distance(here, at);
+      if IsDefined(object) && EntityID.IsStatic(id) && distance <= radius && !ArrayContains(seen, hash) {
+        ArrayPush(seen, hash);
+        let parts = object.TandemDestructionParts();
+        let whole = 0;
+        for part in parts {
+          if !part.IsFractured() {
+            whole += 1;
+          }
+        }
+        if ArraySize(parts) > 0 {
+          breakable += 1;
+        }
+        if ArraySize(parts) > 0 && whole == 0 {
+          broken += 1;
+        } else if whole > 0 {
+          found += 1;
+          let hex = TandemNative.EntityHex(id);
+          if found <= TandemObjectSync.FindShown() {
+            TandemNative.Log(s"glass: found \(hex) (\(NameToString(object.GetClassName()))) at \(at.X) \(at.Y) \(at.Z), \(FloatToStringPrec(distance, 1)) m: \(whole) part(s) whole");
+          }
+          if distance < nearestAt {
+            nearestAt = distance;
+            nearest = s"\(hex) (\(NameToString(object.GetClassName()))) at \(FloatToStringPrec(distance, 1)) m";
+          }
+        }
+      }
+    }
+    TandemNative.Log(s"glass: find within \(radius) m: \(ArraySize(listed)) listed, \(ArraySize(targeted)) targeted, \(breakable) with a destruction part, \(broken) broken already, \(found) whole, nearest \(nearest)");
   }
 }
 
