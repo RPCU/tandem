@@ -7,7 +7,7 @@ expect 'in the session as player' 30
 query before health
 expect_value "$before" '>' 0
 # In the shooter's line of fire (npcs-shoot-guest says why).
-at "-912.86 1868.53 38.36"
+at test-field
 expect 'puppet 6[0-9]{4}: controller handed to the engine' 30
 expect_peer 'npc [0-9]+ fires at player [0-9]+ \(guided\)' 15
 # The proxy holds the smart gun and fires a guided round at one of our V's
