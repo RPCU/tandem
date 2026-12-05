@@ -24,6 +24,9 @@ public class TandemQueuedHit {
   // The component's own pacing would let this hit pass (its hit timer
   // closed when it was queued): no reaction, as for any NPC hit so soon.
   public let paced: Bool;
+  // The component's count of hits it evaluated (IncrementHitCountData),
+  // before ours was queued.
+  public let evaluated: Int32;
 }
 
 // Whether the hit reaction component would react to a hit now: its own
@@ -338,6 +341,7 @@ public class TandemHitsTaken {
     queued.due = this.m_now + 0.15;
     queued.stamp = IsDefined(component) ? component.GetLastHitTimeStamp() : -1.0;
     queued.paced = IsDefined(component) && !component.TandemHitTimerOpen();
+    queued.evaluated = IsDefined(component) ? component.GetHitCountDataArrayCurrent() : -1;
     queued.direction = direction;
     queued.intensity = intensity;
     queued.part = part;
@@ -355,7 +359,8 @@ public class TandemHitsTaken {
   // The hit reaction component stamps the hits it reacted to; a reaction
   // other than a twitch is a task of the AI a puppet does not run, and one
   // the component let pass (its own pacing of hits) plays nothing: the
-  // body's own twitch then, with the direction and part the game chose.
+  // body's own twitch then, with the direction and part the game chose. A
+  // seated body's twitch is the game's though it is not stamped.
   private func Played(queued: ref<TandemQueuedHit>, system: ref<TandemSystem>) -> Void {
     let body = system.PuppetOf(queued.player) as ScriptedPuppet;
     let component = IsDefined(body) ? body.GetHitReactionComponent() : null;
@@ -375,6 +380,15 @@ public class TandemHitsTaken {
       this.m_byTwitch += 1;
       TandemNative.LogDebug(s"hit taken: player \(queued.player)'s puppet twitches (direction \(data.hitDirection), part \(data.hitBodyPart)): the game's pipeline chose reaction \(data.hitType), an AI task a puppet does not run; by \(queued.by)");
       TandemDegraded.Fallback("hit shown by twitch", s"player \(queued.player)'s puppet: the game's pipeline chose reaction \(data.hitType), an AI task a puppet does not run");
+      return;
+    }
+    // A body seated in a car (or grappled): the component twitches it and
+    // returns before it stamps the hit (EvaluateHit's mounted and grappled
+    // branches), as it does any NPC in a car: the game's own reaction.
+    let seated = VehicleComponent.IsMountedToVehicle(this.m_game, body) || ScriptedPuppet.IsBeingGrappled(body);
+    if seated && component.GetHitCountDataArrayCurrent() != queued.evaluated {
+      this.m_byPipeline += 1;
+      TandemNative.LogDebug(s"hit taken: player \(queued.player)'s puppet reacts by the game's pipeline (twitch of a seated body, direction \(queued.direction), part \(queued.part)): by \(queued.by)");
       return;
     }
     if queued.paced {

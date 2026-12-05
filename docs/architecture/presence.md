@@ -123,7 +123,10 @@ authority table): this is presentation.
   it played is the game's (`hit taken: … reacts by the game's pipeline`);
   a reaction it chose that is a task of the AI (impact, stagger: a puppet
   runs none) or a hit it let pass (its own pacing) gets the body's own
-  twitch with the direction and part chosen (`… twitches (…)`). A stagger
+  twitch with the direction and part chosen (`… twitches (…)`). A puppet
+  seated in a car (or grappled) is twitched by the component with no
+  stamp: a hit it evaluated (`GetHitCountDataArrayCurrent` moved) is the
+  game's (`twitch of a seated body`). A stagger
   or a knockdown itself is V's body's, in the pose stream.
 - _No source_: a hit by nobody both games know cannot enter the pipeline
   (`CheckForQuickExit` wants a source): the body's twitch, its direction
