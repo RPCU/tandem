@@ -760,7 +760,9 @@ public class TandemDevices extends ScriptableSystem {
     if !changed {
       // Guest: still not what the host says (the game refused, an action
       // was lost): again, a few times, then it stays as it is.
-      if !this.m_host && device.known && now >= device.settleUntil && now >= device.nextTry && device.tries < 3 && !this.IsWanted(device, status, flags, value) {
+      // Not while our own hack plays on it (its glitch is ours: the host's
+      // copy plays it too, and its word says so).
+      if !this.m_host && device.known && now >= device.settleUntil && now >= device.nextTry && device.tries < 3 && !this.OurHackHolds(device, now) && !this.IsWanted(device, status, flags, value) {
         device.tries += 1;
         device.nextTry = now + 2.0;
         if device.tries == 3 {
@@ -818,6 +820,10 @@ public class TandemDevices extends ScriptableSystem {
     // hears what it is here now, and answers for everyone.
     device.hackedBy = this.m_you;
     TandemNative.UseDevice(device.entity, device.cls, status, flags, value);
+    // The host's answer first (0.25 s, 1.5 s for a blast): our copy is not
+    // put back to its last word meanwhile (a guest's own screen glitch was,
+    // at the next look: pair-device-glitch, pair-device-steam, b32).
+    device.nextTry = now + 2.0;
     this.LogSome(s"devices: \(TandemDevices.Name(device)) changed here (\(TandemDevices.Describe(status, flags, value))): asked of the host");
   }
 
@@ -865,6 +871,11 @@ public class TandemDevices extends ScriptableSystem {
       return flags;
     }
     return TandemDeviceNative.SeenFlags(flags, device.known, device.wantFlags, now - device.hackUntil);
+  }
+
+  // Our own V's hack plays on our copy (for a moment after its end too).
+  private func OurHackHolds(device: ref<TandemDevice>, now: Float) -> Bool {
+    return device.hackBy == this.m_you && device.hackUntil > 0.0 && now <= device.hackUntil + 2.0;
   }
 
   // The other player whose hack our copy plays, for a moment after its end
@@ -1385,10 +1396,17 @@ public class TandemDevices extends ScriptableSystem {
   // doors, its own ride); set quietly, or streamed out, it is just there.
   private func ApplyLift(lift: ref<LiftControllerPS>, floor: Int32, ride: Bool) -> Void {
     if floor < 0 || lift.GetActiveFloor() == floor {
+      if floor >= 0 && ride {
+        TandemNative.Log(s"devices: lift \(TandemNative.EntityHex(PersistentID.ExtractEntityID(lift.GetID()))) is at floor \(floor) already");
+      }
       return;
     }
     if lift.IsMoving() {
-      return; // on its way somewhere: looked at again when it arrives
+      // On its way somewhere: looked at again when it arrives.
+      if ride {
+        TandemNative.Log(s"devices: lift \(TandemNative.EntityHex(PersistentID.ExtractEntityID(lift.GetID()))) is moving: floor \(floor) not asked now");
+      }
+      return;
     }
     let game = this.GetGameInstance();
     if ride {
