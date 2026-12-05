@@ -185,7 +185,7 @@ found through this table, each number once.
 | 13.195 | The arm Projectile Launch System: its item, its rounds (parts), how a round is fired, and why a copy's action is the local player's | `combat.md` |
 | 13.196 | What puts a follower in combat: the player's combat or a combat command (`CommandCombatTarget`), never a threat alone; when it is asked again | `npcs.md` |
 | 13.197 | An NPC's shot at a point (no target: Placide, the Defender droid) and whom it is at; melee NPCs that stand and taunt at a puppet, what the logs show and the navigation probe | `combat.md` |
-| 13.198 | A movement controller's `component` field (+0x10) is the engine's after Detach: nulled by us, the partner crashed as its puppets went at a session's end | `puppets.md` |
+| 13.198 | A movement controller's `component` field (+0x10) is the engine's after Detach: nulled by us, the partner crashed as its puppets went at a session's end; the same crash again with it kept (b32, mid-session too) | `puppets.md` |
 | 13.199 | Bosses against a puppet (b32): Placide's and the droid's shots name a target that is no puppet, Chimera's all aimed to miss, Sasquatch's grab repeated without a hit; the AI action target `Player` and `IsTargetObjectPlayer`; the probes | `combat.md` |
 | 13.200 | A forwarded area attack (a grenade's `PlayerHit`) reaches the damage pipeline's first script step with no damage; an NPC on the open ground under a landing cannot shoot a V on it | `combat.md` |
 | 13.201 | A non-lethal last blow (a bleed tick, gorilla arms) knocks out an NPC that can be defeated, never kills it; the deflected bullet's attack; gorilla arms' charged blows that send no strike | `combat.md` |
