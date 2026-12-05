@@ -93,11 +93,13 @@ crippling and other lasting effects (and heals it again at the end when
 it stood up from a revive at its revive's health); wipes the memory of
 the NPCs hunting V, as Emergency Cloaking does (`MemoryWipeExitCombat`,
 again at the end if V is still in combat: soak-guest left V in combat
-and the next join found it flatlined, b30); asks the police to stand down;
-ends a quest's call that is up and keeps the next ones off for the game's
-life (`Phone.reds` `TandemTestQuiet`: instance a's save has Panam's
-"Riders on the Storm" call pending, which rang at the test field, b29;
-`story call CONTACT`, a partner's and the host's mirrored call ring);
+and the next join found it flatlined, b30); asks the police to stand down.
+A quest's call is never kept off or ended by the reset: its quest runs
+the call's scene with or without the phone's picture, so a call hidden
+(f7046d89, instance a's pending Panam call) stayed up unseen, its choice
+waiting and the save locked by its quest for the game's life (exit-owed,
+saves-checkpoint, b32); the reset's dialogue skip (`skip_choices`) answers
+it instead;
 deletes the tests' NPCs (`Tandem.Test`, `npc hostile`, `proxy test`, the NPCs taken over from a mock player,
 `ride npc`) and the car copies nobody drives (parked, or an earlier
 player's; once nobody sits in them); zeroes the summoned cars' counters

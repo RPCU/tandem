@@ -277,11 +277,6 @@ public class TandemPhone {
   public func Command(command: String) -> Void {
     let ending = StrBeginsWith(command, "story call end ");
     let contact = StringToName(ending ? StrAfterFirst(command, "story call end ") : StrAfterFirst(command, "story call "));
-    // (A test game's phone rings it: asked by the test, not a quest's.)
-    let phone = TandemPhone.Phone(this.m_game);
-    if IsDefined(phone) && !ArrayContains(phone.m_tandemTestAsked, contact) {
-      ArrayPush(phone.m_tandemTestAsked, contact);
-    }
     let request = new questTriggerCallRequest();
     request.caller = contact;
     request.addressee = n"Player";
@@ -371,49 +366,6 @@ public final func TandemOwnCallUp() -> Bool {
       || Equals(this.m_LastCallInformation.callPhase, questPhoneCallPhase.StartCall));
 }
 
-// A test game (a test reset ran, TestReset.reds): a quest's call to our V
-// does not ring. Instance a's save has Panam's "Riders on the Storm" call
-// pending: it rang at the test field, and our V was busy on it for the
-// partner's call (pair-phone-call, pair-listen-romance, b29). The save is
-// the player's to change, not ours: the reset ends a call that is up and
-// keeps the next ones off. A call a test asks for (story call CONTACT), a
-// partner's and the host's mirrored one ring as before.
-@addField(PhoneSystem)
-public let m_tandemTestQuiet: Bool;
-
-@addField(PhoneSystem)
-public let m_tandemTestAsked: array<CName>;
-
-@addMethod(PhoneSystem)
-public final func TandemTestQuiet() -> Void {
-  this.m_tandemTestQuiet = true;
-  ArrayClear(this.m_tandemTestAsked);
-  let info = this.m_LastCallInformation;
-  if !this.TandemOwnCallUp() || TandemHolocall.IsPartner(info.contactName) {
-    return;
-  }
-  let request = new questTriggerCallRequest();
-  request.caller = info.contactName;
-  request.addressee = n"Player";
-  request.callPhase = questPhoneCallPhase.EndCall;
-  request.callMode = info.callMode;
-  request.visuals = info.visuals;
-  GameInstance.QueueScriptableSystemRequest(this.GetGameInstance(), n"PhoneSystem", request);
-  TandemNative.Log(s"test reset: our call with \(NameToString(info.contactName)) ended");
-}
-
-// A quest's call that a test game keeps off (above): ringing or started,
-// to our V, from a contact no test asked for.
-// script logic: the test harness's own switch (test games only), no co-op rule
-@addMethod(PhoneSystem)
-private final func TandemTestHeld(request: ref<questTriggerCallRequest>) -> Bool {
-  if !this.m_tandemTestQuiet || this.m_tandemMirror || ArrayContains(this.m_tandemTestAsked, request.caller) {
-    return false;
-  }
-  let ringing = Equals(request.callPhase, questPhoneCallPhase.IncomingCall) || Equals(request.callPhase, questPhoneCallPhase.StartCall);
-  return ringing && IsNameValid(request.caller) && NotEquals(request.caller, n"Player") && NotEquals(request.caller, n"player");
-}
-
 // Host: every phase of our call goes to the guests.
 // Guest apart from the host (Story.reds SetApart): a call of our own that
 // starts while the host's is on our phone waits five seconds and tries
@@ -423,10 +375,6 @@ private final func OnTriggerCall(request: ref<questTriggerCallRequest>) {
   // A partner's call (Holocall.reds): no story call, nothing sent.
   if TandemHolocall.IsPartner(request.caller) || TandemHolocall.IsPartner(request.addressee) {
     wrappedMethod(request);
-    return;
-  }
-  if this.TandemTestHeld(request) {
-    TandemNative.Log(s"phone: a quest's call from \(NameToString(request.caller)) kept off (phase \(EnumInt(request.callPhase)), a test game)");
     return;
   }
   if this.m_tandemMirror && Equals(request.callPhase, questPhoneCallPhase.IncomingCall) {
