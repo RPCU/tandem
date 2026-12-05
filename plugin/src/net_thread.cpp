@@ -466,6 +466,8 @@ struct NetThread::Impl {
     // Our game announced or removed NPCs of its own: the owners the scripts
     // read change with them.
     bool announced = false;
+    // Who runs the world round each V, as the scripts last read it.
+    std::map<proto::PlayerId, proto::PlayerId> areasSaid;
     std::uint32_t reportedRequests = 0;
 
     while (!stop.stop_requested() && !ended) {
@@ -1450,7 +1452,15 @@ struct NetThread::Impl {
         Regions::Get().SetOwners(std::move(owners));
         Regions::Get().SetLinked(endpoint->Linked());
         Regions::Get().SetGroup(endpoint->RegionLeader(), endpoint->RegionHolders());
-        Regions::Get().SetAreas(endpoint->AreaOwners());
+      }
+      // Who runs each area changes with where the Vs stand (UpdateAreas, each
+      // arbitration), not only with what sets `shared`: read at the links'
+      // change, before the next arbitration, a guest kept its own area while
+      // it stood 2 m from the host's V, and ran its own traffic lights
+      // (pair-traffic-lights, b32).
+      if (!ended && endpoint->AreaOwners() != areasSaid) {
+        areasSaid = endpoint->AreaOwners();
+        Regions::Get().SetAreas(areasSaid);
       }
       for (auto &npcs : runtime.TakeNpcStates())
         endpoint->SendNpcStates(std::move(npcs.states), npcs.partial);
