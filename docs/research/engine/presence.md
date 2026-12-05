@@ -528,6 +528,11 @@ n"entRagdollComponent")`, `final.reds:106800`). [2.5-verified] (RTTI)
   (corpse-rest, instance c 2026-12-05): copies laid 1 s after the request;
   with the visibility let go right after that first lay, the next lay 1 s
   later never took (its reason not logged then). [2.5-verified] (logs)
+  Second run (instance a, 2026-12-05), the visibility held: 1 s after the
+  first lay the copy's ragdoll id named a physics object that is no ragdoll
+  any more, `IsRagdolling` false, 93.5 m from V: the engine ended the laid
+  ragdoll (why: open; what pose the body keeps after: not looked at).
+  [2.5-verified] (logs)
 - The light crowd's bodies never get one even made to ragdoll
   (`regions.md`, "Corpses"): still the `corpse pose` fallback.
   [2.5-untested]

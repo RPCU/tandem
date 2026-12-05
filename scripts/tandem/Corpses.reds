@@ -43,6 +43,12 @@ public class TandemCorpseShown {
   // Its fall was a death animation, no ragdoll: the game's own ragdoll
   // asked for once (CreateForceRagdollEvent), then laid.
   public let forced: Bool;
+  // Its laid ragdoll read back (each tick from 0.2 s after a lay): the
+  // last distance read (-1: none) and when; a ragdoll the engine ended
+  // (gone or no longer one) is read no more.
+  public let lastApart: Float;
+  public let lastReadAt: Float;
+  public let ended: Bool;
 }
 
 public class TandemCorpses {
@@ -374,7 +380,9 @@ public class TandemCorpses {
   // it lies from its owner's is measured once. A copy made to ragdoll stays
   // animated until then: let go after its first lay, it was never laid
   // again nor measured (corpse-rest, instance c 2026-12-05; research
-  // engine/presence.md §13.203).
+  // engine/presence.md §13.203). Its ragdoll is read back each tick: one the
+  // engine ends before (a forced copy 93.5 m from V, within 1 s of its lay:
+  // corpse-rest, instance a 2026-12-05) is measured by its last read.
   private func Show(shown: ref<TandemCorpseShown>, body: ref<ScriptedPuppet>, id: EntityID, now: Float) -> Void {
     if id != shown.id {
       this.LetGo(shown);
@@ -384,6 +392,8 @@ public class TandemCorpses {
       shown.firstTry = now;
       shown.triedAt = -1.0;
       shown.forced = false;
+      shown.lastApart = -1.0;
+      shown.ended = false;
     }
     if shown.lays == 0 {
       if shown.triedAt >= 0.0 && now - shown.triedAt < 1.0 && now >= shown.triedAt {
@@ -412,32 +422,58 @@ public class TandemCorpses {
       }
       return;
     }
-    if shown.lays == 1 && now - shown.laidAt >= 1.0 {
-      let again = this.Lay(shown, body, now);
+    if shown.measured {
+      return;
+    }
+    this.ReadBack(shown, body, now);
+    if shown.lays == 1 && (shown.ended || now - shown.laidAt >= 1.0) {
+      let again = "its ragdoll ended";
+      if !shown.ended {
+        again = this.Lay(shown, body, now);
+      }
       if NotEquals(again, "") {
         // Once, not retried: it lies as first laid, measured below.
         TandemNative.LogDebug(s"corpse: proxy \(shown.npc) not laid again (\(again); \(TandemCorpses.RagdollState(body))): it lies as first laid");
         shown.lays = 2;
-        shown.laidAt = now;
-      }
-      body.QueueEvent(new RagdollPutToSleepEvent());
-    } else if !shown.measured && shown.lays >= 2 && now - shown.laidAt >= 1.0 {
-      shown.measured = true;
-      let apart = TandemPresence.CorpseApart(shown.npc, body);
-      this.LetGo(shown);
-      if apart < 0.0 {
-        TandemNative.Log(s"corpse: proxy \(shown.npc) laid, not measured: its ragdoll is unreadable now (\(TandemCorpses.RagdollState(body)))");
-        return;
-      }
-      if apart > this.m_worst {
-        this.m_worst = apart;
-      }
-      let line = s"corpse: proxy \(shown.npc) lies as its owner's: its bodies within \(FloatToStringPrec(apart, 2)) m of the owner's";
-      if this.m_laid == 1 {
-        TandemNative.Log(line + " (the first body)");
       } else {
-        TandemNative.LogDebug(line);
+        body.QueueEvent(new RagdollPutToSleepEvent());
       }
+    } else if shown.lays >= 2 && (shown.ended || now - shown.laidAt >= 1.0) {
+      shown.measured = true;
+      this.LetGo(shown);
+      this.Measured(shown, body);
+    }
+  }
+
+  // Its laid ragdoll read back, 0.2 s after its last lay at least (a read
+  // the same tick is the lay itself); unreadable after a read: ended.
+  private func ReadBack(shown: ref<TandemCorpseShown>, body: ref<ScriptedPuppet>, now: Float) -> Void {
+    if shown.ended || now - shown.laidAt < 0.2 {
+      return;
+    }
+    let apart = TandemPresence.CorpseApart(shown.npc, body);
+    if apart >= 0.0 {
+      shown.lastApart = apart;
+      shown.lastReadAt = now;
+    } else {
+      shown.ended = true;
+    }
+  }
+
+  private func Measured(shown: ref<TandemCorpseShown>, body: ref<ScriptedPuppet>) -> Void {
+    if shown.lastApart < 0.0 {
+      TandemNative.Log(s"corpse: proxy \(shown.npc) laid, not measured: its ragdoll was never read back (\(TandemCorpses.RagdollState(body)))");
+      return;
+    }
+    if shown.lastApart > this.m_worst {
+      this.m_worst = shown.lastApart;
+    }
+    let when = shown.ended ? s" (read \(FloatToStringPrec(shown.lastReadAt - shown.laidAt, 1)) s after its last lay, its ragdoll ended since: \(TandemCorpses.RagdollState(body)))" : "";
+    let line = s"corpse: proxy \(shown.npc) lies as its owner's: its bodies within \(FloatToStringPrec(shown.lastApart, 2)) m of the owner's\(when)";
+    if this.m_laid == 1 {
+      TandemNative.Log(line + " (the first body)");
+    } else {
+      TandemNative.LogDebug(line);
     }
   }
 
@@ -473,8 +509,14 @@ public class TandemCorpses {
     for shown in this.m_shown {
       let id = npcs.ProxyEntity(shown.npc);
       let body = GameInstance.FindEntityByID(this.m_game, id) as ScriptedPuppet;
-      if IsDefined(body) {
-        TandemNative.Log(s"corpse: proxy \(shown.npc) now \(FloatToStringPrec(TandemPresence.CorpseApart(shown.npc, body), 2)) m from its owner's body (laid \(shown.lays) times)");
+      let apart = IsDefined(body) ? TandemPresence.CorpseApart(shown.npc, body) : -1.0;
+      if apart >= 0.0 {
+        TandemNative.Log(s"corpse: proxy \(shown.npc) now \(FloatToStringPrec(apart, 2)) m from its owner's body (laid \(shown.lays) times)");
+      } else if IsDefined(body) && shown.lastApart >= 0.0 {
+        // Its ragdoll ended: its last read stands.
+        TandemNative.Log(s"corpse: proxy \(shown.npc) last read \(FloatToStringPrec(shown.lastApart, 2)) m from its owner's body, its ragdoll ended since (laid \(shown.lays) times)");
+      } else if IsDefined(body) {
+        TandemNative.Log(s"corpse: proxy \(shown.npc) not readable (laid \(shown.lays) times)");
       } else {
         TandemNative.Log(s"corpse: proxy \(shown.npc) has no copy here");
       }
