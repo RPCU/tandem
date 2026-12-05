@@ -1163,7 +1163,7 @@ Source: `final.reds (2.50)`; boss-animals and boss-cerberus (main
   (`:106819`) switches off the component it resolves as `VisibleObject`
   (`OnRequestComponents`, `:106795`): a living NPC is seen as an agent, its
   visible object is for its body (`ReactionManagerComponent
-  .SetDownedBodyVisibleComponent`, `:72078`, from the unconscious and dead
+.SetDownedBodyVisibleComponent`, `:72078`, from the unconscious and dead
   body tasks, `:467133`, `:468196`). A puppet is an `NPCPuppet`, its
   visible object grafted (Body.reds); only a stealth change of its V
   turned it on again (Stealth.reds `Apply`), so a body built after it, or
@@ -1204,3 +1204,39 @@ Source: `final.reds (2.50)`; boss-animals and boss-cerberus (main
   action failed on its condition at one (the conditions' records). The
   target kind `Player` (`gamedataAIActionTarget.Player`) is the local V
   (`AIActionTarget.GetObjectLegacy`, `:116469`). [native]
+
+### 13.207 Placide and the Defender droid at a puppet: the owner never fires, the proxy does (2026-12-05, 2.50 scripts and the b33 two-game logs read, not run)
+
+Source: `final.reds (2.50)`; boss-pl-droid and boss-placide (main
+5c6c4550, 2026-12-05 12:07 and 12:11, host instance a, partner c, both
+`log = debug`), their whole logs on anya.
+
+- **The owner fires nothing.** On the host neither boss reached
+  `AIWeapon.Fire`: no `shots:` line of any kind (named, at a point, at
+  nobody, announced), and the 60 s traffic table over the fight lists
+  neither `NpcShot` nor `NpcShotAt` (every shot of a shared NPC sends one
+  of the two). Placide's upper body went to Shoot (9) at 12:11:49.5 and
+  stayed there 41 s, to the fight's end; the droid's from 12:10:23.8 on.
+  Detection 100, visible, 4.3 to 4.9 m from the puppet. The shooting
+  sub action (`AISubActionShootWithWeapon` `Update`, `:417618`) returns
+  `IN_PROGRESS` before its shot on: no weapon in its slots, its delay,
+  a pause condition (TweakDB `AIActionCondition` records, evaluated
+  natively), the weapon not attached, its shots done, the next shot not
+  due, a charge. Which one holds is now said once per NPC after 3 s of
+  shooting at a puppet with no shot (`shots: npc N (…) shoots at a puppet
+for … s with no shot fired: …`). This corrects §13.197 and §13.199: the
+  shot was neither at a point nor at another target. [2.5-verified] the
+  readings
+- **The proxy fires its own rounds.** On the partner the proxy's type-10
+  (Ranged) hits on the partner's V, instigator the proxy, came every 0.4 s
+  (the droid, 112) and in pellet groups of 3 to 5 every second
+  (Placide, 46), from 0.9 s after the owner's Shoot state reached the
+  partner; they broke glass and a pole beside the partner's V. With no
+  `NpcShot` sent, these are not the cosmetic shot: a guest fires the
+  host's shots only through `AI_ShootAt` (`Shots.reds`), never
+  `AIWeapon.Fire`, so a proxy's `AIWeapon.Fire` is its own behaviour. Only
+  these two bosses' proxies did so among the b33 runs (the type-10 own
+  hits of the other boss and pair scenarios: 3 in all). Whether the
+  proxy's brain was back on (`AIControllerComponent.IsEnabled`) is now said
+  once; on, its shot is dropped and it is pacified again on the tick.
+  [2.5-verified] the readings, [2.5-untested] the cause

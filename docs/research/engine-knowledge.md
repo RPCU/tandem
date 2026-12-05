@@ -194,6 +194,7 @@ found through this table, each number once.
 | 13.204 | Two Vs on one spot shove each other down the street (each copy drawn behind its V walks into ours); vanilla's collider switch for a body that must not push | `puppets.md` |
 | 13.205 | Who comes to look at a distraction: the device's willing investigators, filled by the quickhack wheel's hover, none for a hack run without it | `devices.md` |
 | 13.206 | Melee NPCs against a puppet: `NPCPuppet.OnPostInitialize` switches its visible object off (detection 0, taunts); a boss's grab at a puppet loops on the owner while only the victim's game plays the pair; the AI's sub actions a script sees | `combat.md` |
+| 13.207 | Placide and the Defender droid at a puppet: the owner's shooting action holds in Shoot and never reaches `AIWeapon.Fire` (no `NpcShot`), while the partner's proxy fires its own rounds; the probes | `combat.md` |
 
 ## Top traps (one line each)
 

@@ -102,7 +102,9 @@
   `AreaHit` (`TandemOutcomes.IsRemoteComputed`: the copies of its thrown
   objects too), and on a guest a proxy deals none but the shots the host
   asked it to fire at our V (`IsProxyComputed`, `TandemShots.IsSimulatedHit`;
-  until 2026-11-19 those were dropped too). Our V's
+  until 2026-11-19 those were dropped too); a proxy's own `AIWeapon.Fire`
+  (those go through `AI_ShootAt`) with its brain back on is dropped and
+  the proxy pacified again (research §13.207). Our V's
   explosion or pressure wave on another V's puppet (on any game) runs the
   attacker's side only and goes as `AreaHit`, through the host, to that
   V's game, which runs it on its V from our puppet by its own rules; so do
