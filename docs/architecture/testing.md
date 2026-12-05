@@ -20,6 +20,7 @@
 | scripts outside the game | `tests/scripts/*.reds` run in redscript-vm over the game's bundle with ours: script classes, stubbed natives, faked game classes (below) | `task scripts:test` |
 | logic | no new script function full of decisions: a rule of 6 decisions or more, or one mixed with game calls of 10, fails unless it says why (`tools/scripts-logic.py`; `.known`: the older ones, only shrinking; `-- --report`: the measurement) | `task logic:check` |
 | threads | every script hook that may run on a job thread (per-entity, component and persistent-state wraps, `cb func`s, lifecycle methods, `Entity/*` callbacks) and all it calls: reads, the wrapped method, natives; no write to a system's state (`tools/scripts-threads.py`; `.known`: 82 hooks older than the check, unproven, each with the thread probe's call) | `task threads:check` |
+| clocks | no script time read on real time (`GetEngineTime`, `TandemClock.Real`) compared with, or subtracted from, one on world time (`GetSimTime`, `TandemClock.World`): each Float field, local and parameter gets the clock of what sets it, followed through calls and returns (`tools/scripts-clocks.py`, also in CI and `scripts:check`; a `// clocks: WHY` comment excuses a line) | `task clocks:check` |
 | references | every `TandemX.Name(…)` call names a declared function, every record of ours the scripts name is in `tweaks/tandem`, every user setting they read is the game's (`docs/research/data/settings-2.50.tsv`: a missing group ends the game) (`tools/scripts-refs.py`: what scc and the game would say, in CI); every scenario's `--flags` exist in the mock player, its `cmd` words in the scripts, its helpers in `tools/scenario.sh`, its queries in `TestQuery.reds` (`tools/scenarios-check.py`); every log pattern a scenario waits for, can match a line the game or the mock player writes (`tools/scenarios-patterns.py`, below) | `task refs:check`, `task scenarios:check` |
 | degradations | every id the scripts, the plugin and the scenarios name is in the catalogue as what it is said as (a state, a fallback), with its text in English and French and its row in `degradations.md`; none that nothing registers (`tools/degraded.py lint`, in CI) | `task degraded:check` |
 | other mods | every method another mod's redscript or CET Lua wraps, replaces or observes, against the ones tandem wraps: conflicts, order-sensitive, harmless chains (`tools/mods-check.py`, on any game folder or copy) | `task mods:check DIR=…` |
@@ -289,7 +290,9 @@ regression`): every scenario marked `# regression` (passed in game,
   `since | has ARGS` (`grep -q ARGS` that reads to the end), never
   `| grep -q`: under `pipefail`, a first match more than 64 KiB before the
   end kills the writer (SIGPIPE, status 141) and the check read it as no
-  match (travel, three-players, proof-wreck, 2026-12-01).
+  match (travel, three-players, proof-wreck, 2026-12-01). `task
+  scenarios:check` refuses `| grep -q` outside quotes in the scenarios,
+  `scenario.sh`, `game.sh`, `sweep.sh` and `instance.sh`.
 - **Waits on events, not times** (2026-11-29; savings estimated from the
   sweeps of 2026-11-29, `.cache/sweeps/`, and the scenarios' own steps,
   **not yet measured**): each removed wait, old and new.
@@ -395,7 +398,7 @@ COMMAND…` (`await_preport`) for `pause; cmd REPORT; expect` when the
   all), `unexpected` (a `reject`), `command` (a `cmd` not taken), `other`.
 
 **Log patterns** (`tools/scenarios-patterns.py`, in `task scenarios:check`
-and CI, about 20 s): a reworded log line leaves its scenarios waiting for a
+and CI, about 90 s): a reworded log line leaves its scenarios waiting for a
 line that never comes. Each `expect`, `reject`, `at_most` and `since | grep` (`has`)
 pattern (and each `query`'s answer) must be able to match a line of the game's log (a partner
 game's `expect_partner`, `reject_partner` and `pquery` too), each `expect_peer`,
@@ -413,7 +416,17 @@ with. Pattern and format become automata and their product is searched.
 A finding names the formats nearest to the pattern; `-v` shows which format
 answers each pattern. It catches the rewordings and the Float formatting
 that failed scenarios in game, not a changed order of events (`0 -> 3`
-logged as `0 -> 1 -> 3`).
+logged as `0 -> 1 -> 3`). Each alternative of a pattern (`a|b`, or one
+group of them) is checked alone. A pattern that reads as the other
+program's line (the longest piece of its words, records' names out, found
+whole in a line only the other side writes, 6 letters more than in any of
+its own side's and most of that line's text) is refused unless a line of
+its own side with its topic (`devices: `) gives it: coop-host-id awaited
+the game's `joined (player` in the mock's log. A pattern matched only by a
+line of another topic, while the closest line of its own topic cannot give
+it even with every untyped value any words, is refused too. `# patterns:
+WHY` in the comments right above a pattern excuses both (a value the
+collector does not follow).
 
 **Queries** (`scripts/tandem/TestQuery.reds`, solo or in a session): a
 line our code logs says it did something, not that the game's state
@@ -465,9 +478,11 @@ in a game's log line is its name from our own table (`TandemNames.Of`,
 mod-compat.md, "Record names"), the same with or without CET:
 `task scenarios:check` (`tools/record-names.py scenarios`) refuses a
 record a scenario names that the table lacks (`python3
-tools/record-names.py write` adds it) and a wildcard record
-(`Vehicle\.[A-Za-z0-9_]+`), which an unnamed car's id
-(`<TDBID:XXXXXXXX:XX>`) would not match: `$VEHICLE` takes either. The
+tools/record-names.py write` adds it; a group, `_2_(Parry)?Deflect`, names
+each spelling) and a wildcard record (`Vehicle\.[A-Za-z0-9_]+`, or any
+namespace: `[A-Za-z_]+\.[A-Za-z_0-9]+`, `[A-Za-z0-9_.]+`), which an unnamed
+record's id (`<TDBID:XXXXXXXX:XX>`) would not match: `$VEHICLE` and
+`$RECORD` take either. The
 scenarios that assert effects so: `npcs-shoot-guest`,
 `combat-friendly-fire(-off)` (health), `npcs-hurt-guest`,
 `combat-melee-guest` (`health` before the host's first hit, then `health
@@ -1007,6 +1022,54 @@ trace-replay`): a change to core that alters what a recorded session
    are in `tweaks/tandem`; 8 are known only to the game's TweakDB, which a
    check can read once `r6/cache/tweakdb.bin` is cached from the game
    machine (a record id is its name's CRC-32 and length).
+
+### What the game runs caught
+
+The in-game sweeps b29 to b33 and the test loop of 2026-12-05 (PRs #382 to
+#434): about 100 distinct failure causes. 10 were mistakes a check can
+see without the game, now refused (`task scenarios:check`,
+`names:check`, `clocks:check`, all in CI); 10 more could be, with a check
+not written yet; the rest needed the game.
+
+<!-- prettier-ignore -->
+| What failed | Failures | Caught now by |
+| --- | --- | --- |
+| a line awaited in the other program's log (the game's wording in the mock's), its pattern an alternation (no literal every match holds: never checked) | coop-host-id | `scenarios-patterns.py`: each alternative alone; one that reads as the other log's line (Log patterns, below) |
+| a record by wildcard (`[A-Za-z_]+\.[A-Za-z_0-9]+`, `[A-Za-z0-9_.]+`), logged `<TDBID:…>` | traffic-host, arms-guest, pair-arms; 7 more lines fixed | `record-names.py scenarios`: any record wildcard; `$RECORD` takes both |
+| a record inside a regex group (`…_2_(Parry)?Deflect`), missing from the names table | pair-blade-deflect | `record-names.py scenarios`: each spelling the group gives |
+| `\| grep -q` under pipefail (SIGPIPE on an early match) | travel, three-players, proof-wreck; 2 more in `scenario.sh` fixed | `scenarios-check.py`: no `\| grep -q` outside quotes in the scenarios and the pipefail tools; `\| has` |
+| a time on engine time compared with one on sim time | strand-dogtown | `scripts-clocks.py` (`task clocks:check`) |
+| a mock flag without a test value (`tests/peer_flags.sh`), seen only by CI's built peer | main's core tests after #416 | `scenarios-check.py`: the usage's flags against the table and the parser |
+
+Each check runs a self-check of the mistake it was written for first.
+Offline-possible, not checked yet: a pattern against a value whose type
+the collector does not know (a struct field's Float, `0 s` for
+`0.000000 s`: pair-device-steam; a class name between two words:
+pair-remote-camera; a suffix the line leaves out: pair-remote-own-car;
+`2.00` for an Int: hostworld-leave), a flag passed to a mode that lacks it
+(`sim --trace FILE`: soak-host, soak-guest), a record 2.50's TweakDB lacks
+in the mock or the sim (soak-host, soak-guest; needs `tweakdb.bin`
+cached), a rewrite in the harness (`pcmd` moved proof-loss-cover's shaper
+port), a value read after its mark (pair-phone-choices), a record found
+by name (`name:woodman`) the names table lacks, the joining game's line
+awaited in the host's (pair-hostworld-nodes: both are games; needs each
+line's role). A scenario deleted while a rerun list names it stops at once
+(`no scenario NAME`).
+
+**Game-only** (about 80): the engine's behaviour behind a feature (shots
+aimed at a point, melee NPCs taunting a puppet, a grab's blows, boss
+bars, a ragdoll off screen, a vehicle teleport's crash, traffic held in
+its lane, seated proxies, device marks; about 35, each fixed with a core
+rule and its doctest where it had one); the world's data (a spot, a
+fixture, a powered machine, a mine, a nest, a scene that gives V no part:
+about 15); state a scenario or the save carried over (a quest's call, a
+flatlined V, a session left solo: about 6); the test driving the game
+wrongly (a test command or pilot step that silently did nothing or the
+wrong thing, the mock's pick of an NPC, a query that raced the answer:
+about 18); a test that passed by accident or tested nothing (a static
+prop "pushed", listen-in never classified); the environment (no relay,
+a start-up crash) and the harness's races (a command file read half
+written).
 
 ### Running the scripts outside the game
 
