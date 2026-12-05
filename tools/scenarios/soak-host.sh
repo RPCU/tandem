@@ -9,11 +9,16 @@ allow_fallback 'v lipsync'
 # read, not its options, an engine limit (the game's one choice widget:
 # scene-replay.md §14).
 allow_fallback 'listen hub'
+# Our V takes its hits but never goes down: unattended, it went down with
+# the guest's and the lost session's death screen paused this world for
+# the rest of the soak (2026-12-05; the death screen: revive-lost).
+cmd god immortal
 game_ip=$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')
 peer sim --role join "$game_ip:27450" --persona "${PERSONA:-chaos}" --seed "${SEED:-1}" --minutes "${MINUTES:-10}"
 expect_peer 'sim: in the session as player [0-9]+' 30
 expect 'joined \(player [0-9]+' 30
 pause $((${MINUTES:-10} * 60 - 30))
+cmd god off
 reject 'watchdog: game thread silent'
 reject 'consistency: puppet of player'
 reject_peer 'sim-check: '

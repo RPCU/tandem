@@ -17,6 +17,12 @@ public class TandemPause {
   private let m_menuOpen: Bool;
   // We asked for a pause for the others, not given back yet.
   private let m_holding: Bool;
+  // The world was paused already when we held it, by a menu of our own
+  // player's (our V's death screen, a vendor): that pause is the menu's, our
+  // release leaves it. Unpaused under the death screen, the host's world ran
+  // on with its V dead after a guest's pause menu (soak-host, 2026-12-05:
+  // the death screen 78 to 315 s, then a guest's pause and resume).
+  private let m_borrowed: Bool;
   // The plugin's per-frame call has reached us (logged once).
   private let m_framesSeen: Bool;
   // The system's tick count last seen here, and the frames since it moved:
@@ -182,12 +188,16 @@ public class TandemPause {
     }
     let wanted = ArraySize(this.m_paused) > 0;
     if wanted && !this.m_holding {
+      this.m_borrowed = handler.IsGamePaused();
       handler.PauseGame();
       this.m_holding = true;
-      TandemNative.Log(s"pause: world paused (\(ArraySize(this.m_paused)) player(s) in the pause menu)");
+      let how = this.m_borrowed ? ", already paused by a menu of ours: left to it" : "";
+      TandemNative.Log(s"pause: world paused (\(ArraySize(this.m_paused)) player(s) in the pause menu\(how))");
     } else if wanted && !handler.IsGamePaused() {
-      // Our own pause menu closed and unpaused it: hold it again.
+      // Our own pause menu (or the menu we borrowed the pause from) closed
+      // and unpaused it: hold it again, ours now.
       handler.PauseGame();
+      this.m_borrowed = false;
     } else if !wanted && this.m_holding && !this.m_menuOpen {
       // With our menu open, its close gives the world back instead.
       this.Release();
@@ -233,7 +243,7 @@ public class TandemPause {
       return;
     }
     this.m_lifting = 0;
-    let again = (this.m_holding && ArraySize(this.m_paused) > 0) || this.m_menuOpen;
+    let again = (this.m_holding && ArraySize(this.m_paused) > 0) || this.m_menuOpen || this.m_borrowed;
     if again && !handler.IsGamePaused() {
       handler.PauseGame();
     }
@@ -256,9 +266,12 @@ public class TandemPause {
       return;
     }
     this.m_holding = false;
+    let borrowed = this.m_borrowed;
+    this.m_borrowed = false;
     let handler = this.Handler();
-    // Only if still paused: our menu's close may have unpaused it already.
-    if IsDefined(handler) && handler.IsGamePaused() {
+    // Only if still paused (our menu's close may have unpaused it already),
+    // and only our own pause: a borrowed one stays with its menu.
+    if IsDefined(handler) && handler.IsGamePaused() && !borrowed {
       handler.UnpauseGame();
     }
   }

@@ -12,7 +12,11 @@
   menu does (the system requests handler's `PauseGame`, Codeware's
   `GameInstance.GetSystemRequestsHandler`) without opening its own menu,
   shows "NAME paused the game" (the HUD's `UI_Notifications.WarningMessage`)
-  and resumes when nobody is paused. Scripts' delayed tick stands still
+  and resumes when nobody is paused. A world already paused by a menu of
+  its own player's (V's death screen, a vendor) is left paused at the
+  resume: the pause is that menu's (a guest's pause and resume unpaused a
+  host's death screen, its world running on with V dead: soak-host,
+  2026-12-05). Scripts' delayed tick stands still
   while paused, so the plugin calls `TandemPause.Frame` every frame from
   RED4ext's running game state (`plugin/src/main.cpp`). Not yet verified in
   game (scenario `pause`). A co-op pause has no time limit; while it lasts
