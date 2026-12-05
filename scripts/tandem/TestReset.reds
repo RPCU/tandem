@@ -185,7 +185,12 @@ public class TandemTestReset {
       TakeOverControlSystem.ReleaseControl(this.m_game);
       TandemNative.Log(s"test reset: out of our V's remote view (\(TandemRemoteView.SortName(remote.sort)))");
     }
-    // Our V's own god mode from "god on" (Revive.reds keeps its own).
+    // Our V's own god mode from "god on" (Revive.reds keeps its own), and
+    // "god immortal"'s V kept up at the floor.
+    let revive = TandemRevive.Of(this.m_game);
+    if IsDefined(revive) {
+      revive.TestImmortal(false);
+    }
     let gods = GameInstance.GetGodModeSystem(this.m_game);
     gods.RemoveGodMode(player.GetEntityID(), gameGodModeType.Invulnerable, n"Default");
     gods.RemoveGodMode(player.GetEntityID(), gameGodModeType.Immortal, n"Default");

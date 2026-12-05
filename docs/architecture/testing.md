@@ -88,7 +88,9 @@ before the reset unless the game was launched for it); takes V out of any vehicl
 workspot, and out of a remote view (a camera, a turret, a car driven
 remotely); ends the test private scene and quest freeze, `story spectate
 missing`, test worlds
-(Elsewhere), the test dilation and `god on`; resets revive (`revive
+(Elsewhere), the test dilation and `god on` or `god immortal` (in a
+session, a V kept up at the revive's health floor instead of going down);
+resets revive (`revive
 fresh`: up, no cooldown); heals V and removes bleeding, burning,
 crippling and other lasting effects (and heals it again at the end when
 it stood up from a revive at its revive's health); wipes the memory of

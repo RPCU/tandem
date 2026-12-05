@@ -1597,6 +1597,11 @@ public class TandemSystem extends ScriptableSystem {
       // "god immortal": it takes its hits, its health drops, but not to death.
       let player = GetPlayer(this.GetGameInstance());
       let gods = GameInstance.GetGodModeSystem(this.GetGameInstance());
+      // In a session our V is Immortal already (Revive.reds) and goes down
+      // at the floor: "god immortal" keeps it up there.
+      if IsDefined(this.m_revive) {
+        this.m_revive.TestImmortal(Equals(command, "god immortal"));
+      }
       if Equals(command, "god immortal") {
         gods.RemoveGodMode(player.GetEntityID(), gameGodModeType.Invulnerable, n"Default");
         let c = gods.AddGodMode(player.GetEntityID(), gameGodModeType.Immortal, n"Default");
