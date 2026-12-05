@@ -145,6 +145,25 @@ bool PuppetSeen(std::int32_t stealthFlags, bool spectating);
 // then only ever dealt here: kept, as vanilla deals them to its V.
 bool KeepsProxyHit(bool onOurV, bool ourVGrabbed);
 
+// The stages of our damage pipeline (final.reds 175300 ProcessPipeline) a
+// proxy's own hit runs past its defence: the block, parry or dodge is our
+// game's to decide (PreProcess), told to the owner
+// (TandemOutcomes.ReportDefence). A kept one (KeepsProxyHit) runs them all,
+// as vanilla's hit on its V. Any other acts on nothing by itself; what the
+// owner sends (PlayerHit, NpcEffect) does instead:
+// - Damage (DealDamages): never.
+// - Effects (PostProcess: the attack's status effects, returned damage):
+//   never. A proxy's quick melee put BaseStatusEffect.QuickMeleeStun on
+//   our V past its dropped damage (arms-guest, 2026-12-05: a charged blow
+//   cut short).
+// - Reaction (ProcessHitReaction): on our V only once our V defended it
+//   (the block or parry it plays is ours); an undefended one would shake,
+//   rumble, let go of a camera or a remote-controlled car
+//   (PlayerPuppet.OnHitAnimation) for a hit the owner may not send. On
+//   another target (a proxy hit by a proxy) its reaction stays, a look.
+enum class ProxyHitStage : std::int32_t { Damage = 0, Reaction = 1, Effects = 2 };
+bool RunsProxyHitStage(ProxyHitStage stage, bool onOurV, bool ourVGrabbed, bool defended);
+
 // ---- Every game: a remote V's status effect worn for real by its puppet (StatusVisuals.reds) ----
 
 // A V's status effects show on its puppet as their look only: a real copy

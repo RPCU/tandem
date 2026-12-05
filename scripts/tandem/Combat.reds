@@ -359,6 +359,23 @@ public abstract class TandemCombat {
     return TandemCombatRules.KeepsProxyHit(hitEvent.target == player, player.HasWorkspotTag(n"Grab"));
   }
 
+  // Guest: whether a stage of a proxy's own hit (IsProxyComputed) runs
+  // here: 1 its hit reaction, 2 its status effects and returned damage
+  // (combat::RunsProxyHitStage). Its defence (block, parry) is ours; the
+  // rest is the owner's word (PlayerHit, NpcEffect).
+  public static func RunsProxyStage(game: GameInstance, hitEvent: ref<gameHitEvent>, stage: Int32) -> Bool {
+    let player = GetPlayer(game);
+    let onOurV = IsDefined(player) && hitEvent.target == player;
+    let grabbed = onOurV && player.HasWorkspotTag(n"Grab");
+    let data = hitEvent.attackData;
+    let defended = IsDefined(data) && (data.WasBlocked() || data.WasDeflectedAny());
+    if TandemCombatRules.RunsProxyHitStage(stage, onOurV, grabbed, defended) {
+      return true;
+    }
+    TandemNative.LogDebug(s"combat: a proxy's own hit's \(stage == 1 ? "reaction" : "status effects") dropped: on \(onOurV ? "our V" : EntityID.ToDebugStringDecimal(hitEvent.target.GetEntityID())), type \(EnumInt(data.GetAttackType()))");
+    return false;
+  }
+
   // The proxy whose weak spot a player's fire hit (0: none).
   public static func SpotNpc(game: GameInstance, spot: ref<WeakspotObject>, hitEvent: ref<gameHitEvent>) -> Uint32 {
     let spotNpc = IsDefined(spot) ? TandemCombat.ProxyNpc(game, spot.GetOwner()) : 0u;
@@ -842,6 +859,19 @@ public abstract class TandemWeakSpots {
     GameInstance.GetDamageSystem(game).QueueHitEvent(hit, target);
     TandemNative.Log(s"npc weakspot: \(EntityID.ToDebugStringDecimal(target.GetEntityID())) of \(EntityID.ToDebugStringDecimal(proxy.GetEntityID())), \(TandemWeakSpots.Health(game, target))% whole");
   }
+}
+
+// Guest: a proxy's own hit on our V plays no hit reaction there (a shake,
+// a rumble, a camera or a remote-controlled car let go) but our V's own
+// block or parry of it, nor its status effects (Outcomes.reds PostProcess):
+// the owner's hit, when it sends one, plays them (combat::RunsProxyHitStage).
+@wrapMethod(DamageSystem)
+private final func ProcessHitReaction(hitEvent: ref<gameHitEvent>) {
+  let game = GetGameInstance();
+  if TandemOutcomes.IsProxyComputed(game, hitEvent) && !TandemCombat.RunsProxyStage(game, hitEvent, 1) {
+    return;
+  }
+  wrappedMethod(hitEvent);
 }
 
 @wrapMethod(DamageSystem)

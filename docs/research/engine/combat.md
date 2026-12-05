@@ -1107,8 +1107,18 @@ dead, blocked, deflected, dodged, no damage, immortal`). On 2026-12-05
   from 1.2 m and arms-guest asserts the gorilla arms' strong melee again.
   The first blow of 2026-12-05 was also cut short: a proxy's own quick
   melee on our V (dropped at `DealDamages`) still put
-  `BaseStatusEffect.QuickMeleeStun` on it (3 times in that run).
-  [2.5-untested]
+  `BaseStatusEffect.QuickMeleeStun` on it (3 times in that run, each
+  right after a dropped type 9 hit). [2.5-verified]
+- **Why: the pipeline goes on past `DealDamages`.** `ProcessPipeline`
+  (`:175300`) runs `Process` (whose last step is `DealDamages`),
+  `ProcessHitReaction` (`ReactToHitProcess`: on V `OnHitAnimation`'s
+  shake, rumble, `TakeOverControlSystem.ReleaseControlOnHit`, a
+  remote-controlled car let go; skipped while invulnerable), then
+  `PostProcess` (`:176600`): `ProcessStatusEffects` (`:176640`) applies
+  the attack's instant effects and its record's `StatusEffects`, unless
+  blocked or deflected. So a proxy's own hit now skips both
+  (`combat::RunsProxyHitStage`), but for a paired grab's blow and, on
+  our V, the reaction to our V's own block or parry. [2.5-untested]
 
 ### 13.202 Whom an NPC fights among two Vs; a turret's take; Woodman (2026-12-05, 2.50 scripts and the b32 two-game logs read, not run)
 

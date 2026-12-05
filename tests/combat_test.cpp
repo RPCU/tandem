@@ -229,3 +229,31 @@ TEST_CASE("a proxy's own hit on our V is kept only during a paired grab") {
   CHECK_FALSE(combat::KeepsProxyHit(false, true));
   CHECK_FALSE(combat::KeepsProxyHit(false, false));
 }
+
+TEST_CASE("a proxy's own hit acts on nothing by itself, but for a paired grab's blow") {
+  using combat::ProxyHitStage;
+  using combat::RunsProxyHitStage;
+  const ProxyHitStage all[] = {ProxyHitStage::Damage, ProxyHitStage::Reaction,
+                               ProxyHitStage::Effects};
+  // The boss's grab blows while our V is held: every stage, as vanilla's.
+  for (auto stage : all) {
+    CHECK(RunsProxyHitStage(stage, true, true, false));
+    CHECK(RunsProxyHitStage(stage, true, true, true));
+  }
+  // A quick melee on our V (arms-guest, 2026-12-05): no damage, and no
+  // status effect (its QuickMeleeStun), defended or not.
+  for (bool defended : {false, true}) {
+    CHECK_FALSE(RunsProxyHitStage(ProxyHitStage::Damage, true, false, defended));
+    CHECK_FALSE(RunsProxyHitStage(ProxyHitStage::Effects, true, false, defended));
+  }
+  // Its reaction on our V: only the block or parry our V played.
+  CHECK_FALSE(RunsProxyHitStage(ProxyHitStage::Reaction, true, false, false));
+  CHECK(RunsProxyHitStage(ProxyHitStage::Reaction, true, false, true));
+  // On another target (a proxy hit by a proxy): no damage, no effects, the
+  // reaction a look.
+  for (bool grabbed : {false, true}) {
+    CHECK_FALSE(RunsProxyHitStage(ProxyHitStage::Damage, false, grabbed, false));
+    CHECK_FALSE(RunsProxyHitStage(ProxyHitStage::Effects, false, grabbed, false));
+    CHECK(RunsProxyHitStage(ProxyHitStage::Reaction, false, grabbed, false));
+  }
+}
