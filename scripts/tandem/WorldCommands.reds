@@ -281,7 +281,7 @@ public abstract class TandemWorldCommands {
       // replay of a break at what V looks at.
       TandemObjectSync.Get(system.GetGameInstance()).Command(command);
     } else if StrBeginsWith(command, "props") {
-      // (test, Props.reds) "props": counts; "props look|push [M/S]|at HEX".
+      // (test, Props.reds) "props": counts; "props look [HEX]|push [M/S] [HEX]|at HEX".
       TandemPropSync.Get(system.GetGameInstance()).Command(command);
     } else if StrBeginsWith(command, "takedown") {
       TandemTakedowns.Get(system.GetGameInstance()).Command(command);
