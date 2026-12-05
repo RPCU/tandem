@@ -51,7 +51,8 @@ std::uint32_t NpcDigest(const std::map<proto::NpcId, proto::NpcSpawn> &npcs,
                         const std::map<proto::NpcId, proto::PlayerId> &owners,
                         const NpcFilter &only, std::uint16_t *count,
                         const std::map<proto::NpcId, proto::NpcScale> *scales,
-                        const std::map<proto::NpcId, proto::BossState> *bosses) {
+                        const std::map<proto::NpcId, proto::BossState> *bosses,
+                        const std::map<proto::NpcId, proto::NpcAttitude> *attitudes) {
   Hasher hash;
   std::size_t counted = 0;
   for (const auto &[id, spawn] : npcs) {
@@ -91,6 +92,10 @@ std::uint32_t NpcDigest(const std::map<proto::NpcId, proto::NpcSpawn> &npcs,
         for (const auto spot : it->second.spots)
           hash.Add(std::uint64_t{spot});
       }
+    // Its attitude to each V, as its owner said it.
+    if (attitudes)
+      if (const auto it = attitudes->find(id); it != attitudes->end())
+        hash.Add(std::uint64_t{0xE6}).Add(std::uint64_t{it->second.towards});
   }
   if (count)
     *count = static_cast<std::uint16_t>(std::min<std::size_t>(counted, 0xFFFF));

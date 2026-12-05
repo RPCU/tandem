@@ -85,7 +85,9 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // 34 refuses more than 16).
 // 36: ListenRig, ListenTracks appended (a listen-in scene's faces,
 // scene-replay.md §14; a game of 35 cannot read them).
-inline constexpr std::uint16_t kProtocolVersion = 36;
+// 37: NpcAttitude appended (an owner's NPC's attitude to each V, mirrored on
+// its proxies: npcs.md, "Attitudes"; a game of 36 cannot read it).
+inline constexpr std::uint16_t kProtocolVersion = 37;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are
@@ -3888,6 +3890,23 @@ struct HostWorldNodes {
 // a percent or kSpotUnknown.
 bool Fits(const BossState &boss);
 
+// ---- Attitudes (appended, protocol 37; docs/architecture/npcs.md, "Attitudes") ----
+// A shared NPC's attitude to each V as the game that runs it has it
+// (AttitudeAgent.GetAttitudeTowards: to its own V, or to a remote V's
+// puppet), two bits per player (bits 2 (player - 1) and up): 0 friendly,
+// 1 neutral, 2 hostile, 3 unknown (no such V there). Every proxy of it takes
+// the same to each V, when its owner's word changes (one call sets a pair of
+// agents both ways: research engine/npcs.md §13.17). Event channel, an
+// IsCombat message: its owner's word, through the host, to the games that
+// show it, once per change; kept for late joiners and in the NPC digest
+// until it goes. State, not a one-shot: a repeat changes nothing.
+inline constexpr std::uint16_t kAttitudesUnknown = 0xFFFF;
+struct NpcAttitude {
+  NpcId npc{};
+  std::uint16_t towards{kAttitudesUnknown};
+  friend bool operator==(const NpcAttitude &, const NpcAttitude &) = default;
+};
+
 // The alternatives, in id order. Code uses Message (below).
 using MessageVariant = std::variant<
     Hello, Welcome, Refused, Ping, Pong, Roster, PlayerState, Bye, PoseState, Appearance, Held,
@@ -3912,7 +3931,8 @@ using MessageVariant = std::variant<
     ScenePlace, LinkDecline, WorldPrefabs, StoryGates, WeakSpotHit, HackTraced, TurretBusy,
     TrafficHack, CarPaint, HitTaken, Degraded, TrafficLights, NpcVoice, CorpsePose, OwnCar,
     OpenWorldDone, PropStates, PropRest, PropPush, HostCard, BossState, ScriptedKill, DeviceHack,
-    ListenScene, ListenLine, ListenPose, HostWorld, HostWorldNodes, ListenRig, ListenTracks>;
+    ListenScene, ListenLine, ListenPose, HostWorld, HostWorldNodes, ListenRig, ListenTracks,
+    NpcAttitude>;
 
 // A message: MessageVariant, its copies, moves and conversions compiled in
 // message.cpp only (tandem/closed_variant.hpp). std::visit, std::get_if,
@@ -3933,7 +3953,7 @@ bool IsStory(const Message &message);
 // death of the ledger (NpcDeath), a street race (Race), what a proxy
 // cannot do (WeakSpotHit, HackTraced), a body's rest (CorpsePose), or a
 // boss's scripted state (BossState), an NPC's scripted kill of a V
-// (ScriptedKill): one path in endpoint.hpp too.
+// (ScriptedKill), an NPC's attitudes (NpcAttitude): one path in endpoint.hpp too.
 bool IsCombat(const Message &message);
 // A trade message (Trade, TradeOffer, TradeCommit): one path as well.
 bool IsTrade(const Message &message);

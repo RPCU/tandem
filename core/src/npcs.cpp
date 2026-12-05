@@ -150,6 +150,38 @@ bool HostileTo(std::int32_t mask, std::uint32_t player) {
   return (mask & (1 << (player - 1))) != 0;
 }
 
+std::int32_t AttitudeMask(const std::vector<std::int32_t> &attitudes) {
+  std::int32_t mask = proto::kAttitudesUnknown;
+  for (std::size_t i = 0; i < attitudes.size() && i < 8; ++i)
+    if (attitudes[i] >= 0 && attitudes[i] <= 2)
+      mask &= ~((3 - attitudes[i]) << (2 * i));
+  return mask;
+}
+
+std::int32_t AttitudeOf(std::int32_t mask, std::uint32_t player) {
+  if (mask < 0 || player == 0 || player > 8)
+    return -1;
+  const auto attitude = (mask >> (2 * (player - 1))) & 3;
+  return attitude == 3 ? -1 : attitude;
+}
+
+std::int32_t MirrorAttitude(std::int32_t said, std::int32_t applied, std::uint32_t player,
+                            std::int32_t current) {
+  const auto want = AttitudeOf(said, player);
+  if (want < 0 || AttitudeOf(applied, player) == want || current == want)
+    return -1;
+  return want;
+}
+
+std::int32_t MirrorApplied(std::int32_t said, std::int32_t applied, std::int32_t present) {
+  const std::int32_t before = applied < 0 ? proto::kAttitudesUnknown : applied;
+  const std::int32_t now = said < 0 ? proto::kAttitudesUnknown : said;
+  std::int32_t mask = 0;
+  for (int i = 0; i < 8; ++i)
+    mask |= (((present >> i) & 1) != 0 ? now : before) & (3 << (2 * i));
+  return mask;
+}
+
 bool EffectDropped(bool dead, bool relicMark, bool ownMarker, bool valid) {
   return (dead && !relicMark) || ownMarker || !valid;
 }

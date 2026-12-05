@@ -1828,6 +1828,19 @@ TEST_CASE("referee: a scripted kill is of our V, by an NPC we were told of, some
   CHECK(Rules(guest) == std::vector<std::string>{"value.not-finite"});
 }
 
+TEST_CASE("referee: an NPC's attitudes are of an NPC we are shown, never ours back") {
+  auto guest = Guest();
+  guest.Received(1, proto::NpcSpawn{.npc = 7, .record = 1}, kSecond);
+  guest.Received(1, proto::NpcAttitude{.npc = 7, .towards = 0xFFF9}, kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Received(1, proto::NpcAttitude{.npc = 8, .towards = 0xFFF9}, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"ids.unknown-npc"});
+  const auto ours = regions::MakeNpcId(2, 1);
+  guest.Sent(1, proto::NpcSpawn{.npc = ours, .record = 2}, kSecond);
+  guest.Received(1, proto::NpcAttitude{.npc = ours, .towards = 0xFFF9}, kSecond);
+  CHECK_FALSE(Rules(guest).empty());
+}
+
 TEST_CASE("referee: what a game runs without is its own word, passed on, never back") {
   auto guest = Guest();
   guest.Received(

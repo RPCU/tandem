@@ -646,6 +646,8 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
     return std::nullopt;
   if (const auto *boss = std::get_if<BossState>(&message); boss && !Fits(*boss))
     return std::nullopt;
+  if (const auto *attitude = std::get_if<NpcAttitude>(&message); attitude && attitude->npc == 0)
+    return std::nullopt;
   if (const auto *kill = std::get_if<ScriptedKill>(&message); kill && !Fits(*kill))
     return std::nullopt;
   if (const auto *hack = std::get_if<DeviceHack>(&message); hack && !Fits(*hack))
@@ -876,6 +878,7 @@ bool IsCombat(const Message &message) {
          std::holds_alternative<TrafficLights>(message) ||
          std::holds_alternative<CorpsePose>(message) ||
          std::holds_alternative<BossState>(message) ||
+         std::holds_alternative<NpcAttitude>(message) ||
          std::holds_alternative<ScriptedKill>(message);
 }
 
@@ -1082,7 +1085,8 @@ const char *NameOfKind(std::size_t kind) {
                                    "HostWorld",
                                    "HostWorldNodes",
                                    "ListenRig",
-                                   "ListenTracks"};
+                                   "ListenTracks",
+                                   "NpcAttitude"};
   static_assert(std::size(names) == std::variant_size_v<Message>);
   return kind < std::size(names) ? names[kind] : "?";
 }

@@ -879,8 +879,10 @@ public:
   // tells everyone and keeps them for the session). Race: our word on a street race, in our name,
   // to every other game (the host stamps a guest's and relays it). BossState: an owner's word on
   // a boss it runs (bosses.md), to everyone who sees it, once per change, kept for late joiners
-  // and in the NPC digest until it goes. False when nothing was sent (not ours to say, nobody to
-  // send to, refused by the rules).
+  // and in the NPC digest until it goes. NpcAttitude: an owner's word on its NPC's attitude to
+  // each V (npcs.md, "Attitudes"), the same way (one whose spawn is still on its way is said right
+  // after it). False when nothing was sent (not ours to say, nobody to send to, refused by the
+  // rules).
   bool SendCombat(proto::Message message);
   // The session's rules as this game knows them (the host's own; a guest's,
   // what the host said; none yet: every flag off).
@@ -916,6 +918,8 @@ public:
   const std::map<proto::NpcId, proto::NpcHealth> &NpcHealths() const { return m_npcHealth; }
   // Each boss's scripted state we know of, as its owner said (BossState).
   const std::map<proto::NpcId, proto::BossState> &BossStates() const { return m_bossStates; }
+  // Each NPC's attitude to each V we know of, as its owner said (NpcAttitude).
+  const std::map<proto::NpcId, proto::NpcAttitude> &NpcAttitudes() const { return m_npcAttitudes; }
   // Who may drive each player's cars, as they said (a guest's own is not
   // kept here; the host's is).
   const std::map<proto::PlayerId, proto::CarLend> &CarLends() const { return m_lends; }
@@ -2065,6 +2069,10 @@ private:
   std::map<proto::NpcId, proto::NpcScale> m_npcScaleEarly;
   // Each boss's scripted state (BossState: its owner's word), as this game knows it.
   std::map<proto::NpcId, proto::BossState> m_bossStates;
+  // Each NPC's attitude to each V (NpcAttitude: its owner's word), as this
+  // game knows it; and ours said before their spawn reached us.
+  std::map<proto::NpcId, proto::NpcAttitude> m_npcAttitudes;
+  std::map<proto::NpcId, proto::NpcAttitude> m_npcAttitudesEarly;
   std::map<proto::NpcId, proto::NpcPoise> m_npcPoiseEarly; // ours, said before its spawn
   // The NPCs of our range we announced (a poise before the first spawn
   // waits for it; after a removal it is dropped), at most kNpcsSaid.

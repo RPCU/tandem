@@ -442,7 +442,7 @@ proto::Digest Endpoint::DigestFor(proto::PlayerId self) const {
       [&](proto::NpcId, proto::PlayerId owner) {
         return owner != self && (!host || m_links.Linked(owner, self));
       },
-      &count, &m_npcScale, &m_bossStates);
+      &count, &m_npcScale, &m_bossStates, &m_npcAttitudes);
   return {
       .epoch = host ? m_epoch : m_hostEpoch,
       .seq = m_digestSeq,
@@ -1761,6 +1761,15 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
         return;
       m_bossStates[boss->npc] = *boss;
     }
+    if (const auto *attitude = std::get_if<proto::NpcAttitude>(&message)) {
+      // The same of an NPC's attitudes.
+      if (!m_npcs.contains(attitude->npc) || OwnsNpc(attitude->npc))
+        return;
+      if (const auto it = m_npcAttitudes.find(attitude->npc);
+          it != m_npcAttitudes.end() && it->second == *attitude)
+        return;
+      m_npcAttitudes[attitude->npc] = *attitude;
+    }
     if (const auto *level = std::get_if<proto::NpcLevel>(&message)) {
       if (!m_npcs.contains(level->npc))
         return; // of an NPC that is gone
@@ -2070,6 +2079,7 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
               m_npcLevels.erase(gone.npc);
               m_npcScale.erase(gone.npc);
               m_bossStates.erase(gone.npc);
+              m_npcAttitudes.erase(gone.npc);
               // A body (dead, or knocked out) stays until its owner's goes.
               if (gone.reason == proto::kGoneDead || gone.reason == proto::kGoneKnockedOut)
                 m_corpses[gone.npc] = gone.reason;
@@ -2107,6 +2117,7 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
               m_npcLevels.erase(it->first);
               m_npcScale.erase(it->first);
               m_bossStates.erase(it->first);
+              m_npcAttitudes.erase(it->first);
               m_npcVendors.erase(it->first);
               m_npcPlaced.erase(it->first);
               m_npcHolds.erase(it->first);
@@ -2614,6 +2625,11 @@ void Endpoint::SendNpcSpawn(const proto::NpcSpawn &spawn) {
     m_npcPoise[spawn.npc] = early.mapped();
     SayNpc(early.mapped());
   }
+  // Its attitudes, the same way.
+  if (const auto early = m_npcAttitudesEarly.extract(spawn.npc)) {
+    m_npcAttitudes[spawn.npc] = early.mapped();
+    SayNpc(early.mapped());
+  }
   // Its scale, the same way (ours to say: we run it).
   if (const auto early = m_npcScaleEarly.extract(spawn.npc)) {
     m_npcScale[spawn.npc] = early.mapped();
@@ -2861,6 +2877,7 @@ void Endpoint::SendNpcGone(const proto::NpcGone &gone) {
   m_npcLevels.erase(gone.npc);
   m_npcLevelsEarly.erase(gone.npc);
   m_npcScaleEarly.erase(gone.npc);
+  m_npcAttitudesEarly.erase(gone.npc);
   m_npcPoiseEarly.erase(gone.npc);
   m_npcVendorsEarly.erase(gone.npc);
   if (gone.reason == proto::kGoneAway) {
@@ -4701,6 +4718,18 @@ void Endpoint::OnGuestCombat(proto::PlayerId player, const proto::Message &messa
       out.push_back(events::Combat{message});
     else if (const auto peer = PeerOf(kill->player))
       Send(*peer, message);
+  } else if (const auto *attitude = std::get_if<proto::NpcAttitude>(&message)) {
+    // An NPC it runs, its attitudes: for who sees it, once per change.
+    if (!m_npcs.contains(attitude->npc) || NpcOwner(attitude->npc) != player)
+      return;
+    if (const auto it = m_npcAttitudes.find(attitude->npc);
+        it != m_npcAttitudes.end() && it->second == *attitude)
+      return;
+    m_npcAttitudes[attitude->npc] = *attitude;
+    if (const auto peer = PeerOf(player))
+      ShareNpc(message, player, *peer);
+    if (Sees(m_you, player))
+      out.push_back(events::Combat{message});
   } else if (const auto *boss = std::get_if<proto::BossState>(&message)) {
     // A boss it runs: for who sees it, once per change.
     if (!m_npcs.contains(boss->npc) || NpcOwner(boss->npc) != player)
@@ -5203,6 +5232,29 @@ bool Endpoint::SendCombat(proto::Message message) {
     if (peer)
       Send(*peer, message);
     return peer.has_value();
+  }
+  // ...and an NPC's attitudes (npcs.md, "Attitudes"): once per change; one
+  // we are about to share (its spawn is on its way from the game by another
+  // queue) kept, and said right after the spawn.
+  if (const auto *attitude = std::get_if<proto::NpcAttitude>(&message)) {
+    if (m_you == proto::kNoPlayer || attitude->npc == 0)
+      return false;
+    if (!m_npcs.contains(attitude->npc)) {
+      if (regions::Announcer(attitude->npc) != m_you || m_npcOwner.contains(attitude->npc))
+        return false;
+      if (m_npcAttitudesEarly.size() >= 256)
+        m_npcAttitudesEarly.clear();
+      m_npcAttitudesEarly[attitude->npc] = *attitude;
+      return false;
+    }
+    if (!OwnsNpc(attitude->npc))
+      return false;
+    if (const auto it = m_npcAttitudes.find(attitude->npc);
+        it != m_npcAttitudes.end() && it->second == *attitude)
+      return true; // said already
+    m_npcAttitudes[attitude->npc] = *attitude;
+    SayNpc(message);
+    return true;
   }
   // ...and a boss's scripted state (bosses.md): once per change.
   if (const auto *boss = std::get_if<proto::BossState>(&message)) {

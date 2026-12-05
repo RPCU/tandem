@@ -208,6 +208,38 @@ TEST_CASE("npcs: a hand-over out is refused for what must stay, and says whom it
   CHECK(npcs::HostileMask({}) == 0);
   CHECK(npcs::HostileMask({true, false, true}) == 5);
   CHECK(npcs::HostileMask(std::vector<bool>(8, true)) == 255);
+  // Attitudes (npcs.md, "Attitudes"): two bits per V, 3 unknown.
+  CHECK(npcs::AttitudeMask({}) == 0xFFFF);
+  CHECK(npcs::AttitudeMask({1, 2}) == 0xFFF9);
+  CHECK(npcs::AttitudeMask({0, -1, 2}) == 0xFFEC);
+  CHECK(npcs::AttitudeMask(std::vector<std::int32_t>(8, 2)) == 0xAAAA);
+  CHECK(npcs::AttitudeMask(std::vector<std::int32_t>(9, 0)) == 0); // eight at most
+  CHECK(npcs::AttitudeMask({7, 1}) == 0xFFF7);                     // no such attitude: unknown
+  CHECK(npcs::AttitudeOf(0xFFF9, 1) == 1);
+  CHECK(npcs::AttitudeOf(0xFFF9, 2) == 2);
+  CHECK(npcs::AttitudeOf(0xFFF9, 3) == -1);
+  CHECK(npcs::AttitudeOf(0xFFF9, 0) == -1);
+  CHECK(npcs::AttitudeOf(0xAAAA, 9) == -1);
+  CHECK(npcs::AttitudeOf(-1, 1) == -1);
+  CHECK(npcs::AttitudeOf(0, 8) == 0);
+  // A proxy takes its owner's new word, once: our V (player 2) turned on.
+  CHECK(npcs::MirrorAttitude(0xFFF9, -1, 2, 1) == 2);
+  CHECK(npcs::MirrorAttitude(0xFFF9, 0xFFF5, 2, 1) == 2);
+  // Already there, or the same word as applied (our game changed it since:
+  // it stays), or no word on that V: left.
+  CHECK(npcs::MirrorAttitude(0xFFF9, -1, 2, 2) == -1);
+  CHECK(npcs::MirrorAttitude(0xFFF9, 0xFFF9, 2, 1) == -1);
+  CHECK(npcs::MirrorAttitude(0xFFF9, -1, 3, 1) == -1);
+  CHECK(npcs::MirrorAttitude(0xFFFF, 0xFFF9, 2, 2) == -1);
+  // It calms down: back to neutral, even after our game made it hostile.
+  CHECK(npcs::MirrorAttitude(0xFFF5, 0xFFF9, 2, 2) == 1);
+  // Applied: the owner's word for the Vs there, the old one for the rest.
+  CHECK(npcs::MirrorApplied(0xFFF9, -1, 0b11) == 0xFFF9);
+  CHECK(npcs::MirrorApplied(0xFFF9, -1, 0b01) == 0xFFFD);
+  CHECK(npcs::MirrorApplied(0xFFE9, 0xFFFD, 0b10) == 0xFFF9);
+  CHECK(npcs::MirrorApplied(-1, 0xFFF9, 0b11) == 0xFFFF);
+  // A puppet that came later: its owner's word is new to it.
+  CHECK(npcs::MirrorAttitude(0xFFF9, npcs::MirrorApplied(0xFFF9, -1, 0b01), 2, 1) == 2);
   // Effects with time left, eight at most.
   CHECK(npcs::CarriesEffect(0.2f, 0));
   CHECK_FALSE(npcs::CarriesEffect(0.1f, 0));

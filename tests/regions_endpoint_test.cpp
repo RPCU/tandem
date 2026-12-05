@@ -401,6 +401,34 @@ TEST_CASE("hits, effects, hacks, actions and shots reach the NPC's owner, whoeve
   CHECK(s->gb.noises == 0);
 }
 
+TEST_CASE("an NPC's attitudes are its owner's word, through the host to who shows it") {
+  auto s = Start(true);
+  s->h.Announce(5);
+  s->ga.Announce(1);
+  const auto guests = MakeNpcId(s->a->You(), 1);
+  REQUIRE(s->Until([&] { return s->gb.proxies.size() == 2 && s->h.proxies.size() == 1; }));
+  // a's NPC: neutral to player 1, hostile to 2 and 3; the host's neutral to all three.
+  const proto::NpcAttitude provoked{.npc = guests, .towards = 0xFFE9};
+  CHECK(s->a->SendCombat(provoked));
+  CHECK(s->host->SendCombat(proto::NpcAttitude{.npc = 5, .towards = 0xFFD5}));
+  REQUIRE(s->Until([&] {
+    return s->host->NpcAttitudes().contains(guests) && s->b->NpcAttitudes().contains(guests) &&
+           s->a->NpcAttitudes().contains(5) && s->b->NpcAttitudes().contains(5);
+  }));
+  CHECK(s->b->NpcAttitudes().at(guests) == provoked);
+  CHECK(s->a->NpcAttitudes().at(5).towards == 0xFFD5);
+  // Nobody else speaks for it, nor for the host's.
+  CHECK_FALSE(s->b->SendCombat(proto::NpcAttitude{.npc = guests, .towards = 0}));
+  CHECK_FALSE(s->b->SendCombat(proto::NpcAttitude{.npc = 5, .towards = 0}));
+  CHECK_FALSE(s->host->SendCombat(proto::NpcAttitude{.npc = guests, .towards = 0}));
+  // It calms down: the change reaches every game that shows it.
+  CHECK(s->a->SendCombat(proto::NpcAttitude{.npc = guests, .towards = 0xFFD5}));
+  REQUIRE(s->Until([&] {
+    return s->b->NpcAttitudes().at(guests).towards == 0xFFD5 &&
+           s->host->NpcAttitudes().at(guests).towards == 0xFFD5;
+  }));
+}
+
 TEST_CASE("an NPC's level is its owner's word; a V's block of its attack goes to the owner") {
   auto s = Start(true);
   s->h.Announce(5);
