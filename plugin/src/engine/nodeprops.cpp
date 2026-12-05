@@ -28,6 +28,7 @@
 #include <RED4ext/Scripting/Natives/Generated/Quaternion.hpp>
 #include <RED4ext/Scripting/Natives/Generated/Transform.hpp>
 #include <RED4ext/Scripting/Natives/Generated/Vector4.hpp>
+#include <RED4ext/Scripting/Natives/Generated/physics/SimulationFilter.hpp>
 
 #include <windows.h>
 
@@ -518,6 +519,41 @@ Red::Handle<Red::IScriptable> NodeBody(std::uint64_t node, std::uint32_t instanc
   if (Controller(held) && !IsSet(Present(held), instance))
     return {};
   return MakeBody(held.proxy, instance);
+}
+
+// The simulation filter its node gives its bodies (its `filterData`, RTTI:
+// the node's own, as the sector has it). False: none to read.
+bool OwnFilter(const Held &held, RED4ext::physics::SimulationFilter &out) {
+  auto *node = Read<RED4ext::ISerializable *>(held.instance, kNode);
+  auto *type = node ? node->GetType() : nullptr;
+  auto *property = type ? type->GetProperty("filterData") : nullptr;
+  if (!property)
+    return false;
+  const auto *data = property->GetValuePtr<RED4ext::Handle<RED4ext::ISerializable>>(node);
+  if (!data || !*data)
+    return false;
+  auto *dataType = data->GetPtr()->GetType();
+  auto *filter = dataType ? dataType->GetProperty("simulationFilter") : nullptr;
+  if (!filter)
+    return false;
+  out = *filter->GetValuePtr<RED4ext::physics::SimulationFilter>(data->GetPtr());
+  return true;
+}
+
+bool NodeHold(std::uint64_t node, std::uint32_t instance, bool held) {
+  Held found;
+  if (!g_on.load(std::memory_order_relaxed) || !Find(node, found) || instance >= found.bodies)
+    return false;
+  RED4ext::physics::SimulationFilter filter{}; // ZERO: it touches nothing
+  if (!held && !OwnFilter(found, filter))
+    return false;
+  auto body = MakeBody(found.proxy, instance);
+  if (!body || !Red::CallVirtual(body.GetPtr(), "SetSimulationFilter", filter))
+    return false;
+  // Given back asleep where it was put: no shove from what it lies on.
+  if (!held)
+    Red::CallVirtual(body.GetPtr(), "SetIsSleeping", true);
+  return true;
 }
 
 NodeState NodeStateOf(std::uint64_t node, std::uint32_t instance) {

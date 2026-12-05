@@ -522,6 +522,15 @@ struct TandemObjects : Red::IScriptable {
     return true;
   }
 
+  // A world node's body held to another game's word touches nothing (true),
+  // or is given back its node's own collisions, asleep (false). False: no
+  // world node's body by that name (an entity's: nothing to do).
+  static bool NodeHold(Red::EntityID node, std::int32_t part, bool held) {
+    if (node.hash == 0 || part < 0 || part >= static_cast<std::int32_t>(props::kMaxNodeBodies))
+      return false;
+    return engine::NodeHold(node.hash, static_cast<std::uint32_t>(part), held);
+  }
+
   // The instance a break's component names, if it is a world node's (-1:
   // a destruction component's name).
   static std::int32_t NodePartOf(Red::CName component) {
@@ -658,6 +667,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemObjects, "TandemObjects", {
   RTTI_METHOD(NodeBreak);
   RTTI_METHOD(NodeBroke);
   RTTI_METHOD(NodePartOf);
+  RTTI_METHOD(NodeHold);
   RTTI_METHOD(EntityFromHex);
   RTTI_METHOD(PropsReport);
 });

@@ -46,6 +46,12 @@ enum class NodeState : std::int32_t {
   Broken = 3,
 };
 NodeState NodeStateOf(std::uint64_t node, std::uint32_t instance);
+// Game thread: a node body held to another game's word touches nothing
+// (its simulation filter zero), so that held kinematic and put in place it
+// shoves and breaks nothing, itself included (props-guest 2026-12-05: a
+// held bag broke the box beside it, then itself at its rest); let go, it
+// has its node's own filter again and sleeps. False: no such node body.
+bool NodeHold(std::uint64_t node, std::uint32_t instance, bool held);
 // Game thread: break that instance the engine's way (its own hit listener,
 // with an impulse past its threshold and health: its fracture effect at
 // `at`, its body let go, nothing pushed). True: it broke now.
