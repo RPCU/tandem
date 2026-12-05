@@ -1645,6 +1645,8 @@ TEST_CASE("a boss's scripted state is its owner's reliable word: effects in orde
   boss.spots.assign(kMaxBossSpots, 50);
   RoundTrips(boss);
   CHECK(Encode(boss).size() < 260);
+  // The Chimera's 17 weak spots (boss-chimera 2026-12-05: 16 cut one off).
+  static_assert(kMaxBossSpots >= 17);
   // No NPC, a health that is no number or out of 0..1, effects out of order,
   // twice, or 0, too many of either, a spot above 100 that is not unknown.
   CHECK_FALSE(Decode(Encode(BossState{})).has_value());
