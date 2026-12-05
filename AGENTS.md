@@ -47,6 +47,7 @@ addresses, 192.0.2.x / 198.51.100.x / 203.0.113.x, and fake names).
 | `task strings:check`     | player-facing texts only from `Text.reds`, English + French  |
 | `task menu:check`        | co-op menu: settings rows aligned, texts EN + FR, no dupes   |
 | `task threads:check`     | script hooks that may run on job threads only read and queue |
+| `task clocks:check`      | no script time on real time compared with one on world time  |
 | `task scripts:test`      | our scripts run in redscript-vm on tests/scripts, no game    |
 | `task logic:check`       | no new script function full of decisions: rules go in core   |
 | `task refs:check`        | script calls of ours and our TweakDB records exist           |
@@ -76,7 +77,7 @@ of memory); push the branch and read the run (Git, below). Locally, the
 cheap ones: `task relay:test` for `relay/`, `task pilot:test` for
 `tools/pilot/`, `task k8s:check` for `deploy/`,
 `task natives:check`, `task strings:check`, `task menu:check`,
-`task threads:check`, `task logic:check`, `task refs:check`, `task names:check`, `task scenarios:check`,
+`task threads:check`, `task clocks:check`, `task logic:check`, `task refs:check`, `task names:check`, `task scenarios:check`,
 `task degraded:check`, `task coverage:check` and `task docs:check`;
 `task scripts:check` for `scripts/` needs the game machine, or its cached base
 (`GAME_HOST=offline.invalid`), as does `task scripts:test`.
