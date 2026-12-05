@@ -1429,11 +1429,12 @@ _own_grams = {}
 
 def own_grams(f):
     """The trigrams of a format's literal text, without the "[script] " a
-    script line starts with."""
+    script line starts with, nor the texts its values may be (a value's
+    "none" kept "story: … off", TandemNames.Of's, from ever being one)."""
     if f.regex not in _own_grams:
-        regex = f.regex[len(SCRIPT):] if f.regex.startswith(SCRIPT) else f.regex
+        text = f.text[len("[script] "):] if f.text.startswith("[script] ") else f.text
         found = set()
-        for piece in literal_pieces(regex):
+        for piece in text.split("…"):
             found |= grams(piece)
         _own_grams[f.regex] = found
     return _own_grams[f.regex]
