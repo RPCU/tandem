@@ -931,7 +931,7 @@ void SimV::Work(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
       if (npc->boss && !npc->ours) {
         out.push_back({p::WeakSpotHit{.npc = npc->id,
                                       .record = TweakDBID("Weakspots.Oda_Mask_Weakspot"),
-                                      .index = static_cast<std::uint8_t>(m_random.Index(2)),
+                                      .index = 0, // its one weak spot, the mask
                                       .drain = std::min(strike.damage * 1.5f, 100.f)}});
         Hit("v.weak-spot");
       }
