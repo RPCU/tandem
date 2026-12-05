@@ -449,8 +449,12 @@ TEST_CASE("quickhacks: an upload starts only for the game that asked it, not its
   PumpFor({host.get()}, kFast.takeover + 100ms);
   auto back = Endpoint::Join({"a"}, "127.0.0.1", port, error, kFast);
   REQUIRE(back);
+  // Until its new game has the host's welcome too: the host says it returned
+  // first, and You() is 0 until the welcome lands (CI, 5ba08fb0).
+  bool returned = false;
   REQUIRE(Pump({host.get(), back.get()}, [&](std::size_t i, const auto &events) {
-    return i == 0 && Has<events::PlayerReturned>(events);
+    returned |= i == 0 && Has<events::PlayerReturned>(events);
+    return back->IsJoined() && returned;
   }));
   REQUIRE(back->You() == id);
   host->SendNpcHackState(started);
