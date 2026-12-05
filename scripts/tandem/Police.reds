@@ -1627,14 +1627,17 @@ private final func OnVehicleExplosion() -> Void {
   wrappedMethod();
 }
 
-// An officer our V hit (sent by the hit's instigator), or a prevention
-// turret opening on its target: the turret names nobody.
+// An officer our V hit (NPCPuppet.OnDamageReceived), an officer that made
+// our V its combat target (SetTopThreatToCombatTarget, final.reds 461515),
+// or a prevention turret opening on its target: none names what our V did.
+// A hit of our V's counts through its damage time (TandemNotOurs); a unit
+// sent for another player that turned on our V is not our act
+// (police-host-cars, b32: 'our own act 0 s ago' from that request, a first
+// star for our V 0.6 s after it was kept off it).
 @wrapMethod(PreventionSystem)
 protected final func OnCombatStartedRequest(request: ref<PreventionCombatStartedRequest>) -> Void {
-  if !IsDefined(request.requester as SensorDevice) {
-    this.TandemOwnAct();
-  } else if this.TandemNotOurs("EnterCombat") {
-    TandemNative.Log("police: a turret's fight not counted against our V: it did nothing, the police here are after another player");
+  if this.TandemNotOurs("EnterCombat") {
+    TandemNative.Log(s"police: \(IsDefined(request.requester as SensorDevice) ? "a turret's" : "an officer's") fight not counted against our V: it did nothing, the police here are after another player");
     return;
   }
   wrappedMethod(request);
