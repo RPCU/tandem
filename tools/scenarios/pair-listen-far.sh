@@ -19,13 +19,18 @@ ensure host scene_test=on
 # Viktor's clinic, next to her shop.
 scene_at=${SCENE_AT:-vik-clinic}
 PARTNER_KEYS=scene_test=on
-at "$scene_at"
+# The partner far off before our V goes there: Viktor's clinic is a tier-2
+# place (our restrictions for the guests, a moment), and a partner that
+# shared it there, then went off, was taken back to watch it (spectating's
+# reach, b32). Far: the h10 fixture, 160 m from the clinic (FAR_AT).
 partner_join
-# Far: the h10 fixture, 160 m from Viktor's clinic (another spot: FAR_AT).
 pat "${FAR_AT:-h10}"
+at "$scene_at"
 pause 2 # settle: our game has the partner's V far off before the scene picks its audience; no line shows it
 mark
 pmark
+# Its resource loaded first: the classifier reads it (scene_info).
+scene_info "$scene"
 [ -z "${HAND:-}" ] || cmd story scene play hand "$HAND"
 cmd story scene play cast on
 # shellcheck disable=SC2086 # (no entry: none passed)

@@ -806,7 +806,16 @@ pick … said for the players near (a silent option)` / `was spoken` on the
   `cmd story listen` the stage, the board and the pose stream's writes.
 - **Known limits**: a scene played outside its quest (`story scene play`)
   is classified from its resource (`engine::NoteTestScene`), not proven to
-  hold V at tier 2 as a real vendor's does; the hub's options are not shown
+  hold V at tier 2 as a real vendor's does. The classifier finds a
+  resource only through the loader's token for its path: a scene the
+  scene system's own entry played left none (b29-b32: never classified),
+  so `story scene play` asks for it and holds it (as `info` does,
+  `scenetest.cpp`); that a real quest's scene leaves one is unproven (no
+  real scene classified in the logs kept). A conversation listened in is
+  no spectating moment (`Story.reds` passes it as private to
+  `Spectate.HostTick`): a listener who walks off is not taken back to
+  watch it; a tier-2 place itself (Viktor's clinic: the host's
+  restrictions for the guests) still is one. The hub's options are not shown
   to listeners (its picks are); a pick's text is the option's as the hub
   shows it (a skill check's attribute tag, a caption part, is not in it);
   no faces; an NPC owned by the listener is posed over its own

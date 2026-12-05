@@ -36,6 +36,8 @@ pcmd prompts face
 expect_partner "prompts face: our V [0-9.]+ m from player [0-9]+'s puppet, facing it" 12
 mark
 pmark
+# Its resource loaded first: the classifier reads it (scene_info).
+scene_info partner "$scene"
 [ -z "${HAND:-}" ] || pcmd story scene play hand "$HAND"
 pcmd story scene play cast on
 # shellcheck disable=SC2086 # (no entry: none passed)
