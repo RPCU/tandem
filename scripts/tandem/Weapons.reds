@@ -69,6 +69,29 @@ public func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateG
   }
 }
 
+// (probe) Our V's strong melee in a session: what the game spawned for it
+// and where the proxy it aims at stands. The gorilla arms' charged blows
+// never reach a proxy's hit pipeline, from 0.7 m too (arms-guest
+// 2026-12-05 16:44, combat.md §13.201): the attack record, its number, the
+// Relic's charged state and the box against the proxy's place.
+@wrapMethod(MeleeAttackGenericEvents)
+protected final func SpawnAttackGameEffect(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>, startPosition: Vector4, middlePosition: Vector4, endPosition: Vector4, time: Float, colliderBox: Vector4, attackData: ref<MeleeAttackData>) -> Bool {
+  let spawned = wrappedMethod(stateContext, scriptInterface, startPosition, middlePosition, endPosition, time, colliderBox, attackData);
+  if TandemNative.IsStarted() && NotEquals(this.GetAttackType(), EMeleeAttackType.Combo) && IsDefined(scriptInterface.executionOwner as PlayerPuppet) {
+    TandemNative.LogDebug(s"weapons: our V's melee attack \(EnumInt(this.GetAttackType())) spawned \(spawned): \(TandemWeapons.AttackText(scriptInterface, stateContext, colliderBox))");
+  }
+  return spawned;
+}
+
+// (probe) The Relic's charged one-punch or grand finale: its target.
+@wrapMethod(MeleeStrongAttackEvents)
+public final func ApplyRelicMeleewareDamageToTarget(scriptInterface: ref<StateGameScriptInterface>, playerPuppet: wref<GameObject>, target: ref<NPCPuppet>) -> Void {
+  wrappedMethod(scriptInterface, playerPuppet, target);
+  if TandemNative.IsStarted() && IsDefined(target) && IsDefined(playerPuppet) {
+    TandemNative.LogDebug(s"weapons: our V's Relic charged hit queued on \(EntityID.ToDebugStringDecimal(target.GetEntityID())) (proxy \(TandemCombat.ProxyNpc(target.GetGame(), target))), \(Vector4.Distance(target.GetWorldPosition(), playerPuppet.GetWorldPosition())) m off");
+  }
+}
+
 // Quick melee with a ranged weapon (pistol whip, rifle butt): a state of
 // its own in the weapon state machine, not a melee attack state. Effect 201.
 @wrapMethod(QuickMeleeEvents)
@@ -80,6 +103,25 @@ protected final func OnEnter(stateContext: ref<StateContext>, scriptInterface: r
 }
 
 public abstract class TandemWeapons {
+  // (probe) A melee attack just spawned: its record, number, charge, and
+  // the target in the crosshair (a proxy's number and distance) or none.
+  public static func AttackText(scriptInterface: ref<StateGameScriptInterface>, stateContext: ref<StateContext>, box: Vector4) -> String {
+    let player = scriptInterface.executionOwner;
+    let weapon = scriptInterface.owner as WeaponObject;
+    let attack = IsDefined(weapon) ? weapon.GetCurrentAttack() : null;
+    let record = IsDefined(attack) ? attack.GetRecord() : null;
+    let name = IsDefined(record) ? TandemNames.Of(record.GetID()) : "none";
+    let charged = IsDefined(weapon) && weapon.IsCharged();
+    let relic = RPGManager.HasStatFlag(player, gamedataStatType.CanUseNewMeleewareAttackSpyTree);
+    let target = DefaultTransition.GetTargetObject(scriptInterface);
+    let aimed = "no target";
+    if IsDefined(target) {
+      aimed = s"target \(EntityID.ToDebugStringDecimal(target.GetEntityID())) (proxy \(TandemCombat.ProxyNpc(player.GetGame(), target))) \(Vector4.Distance(target.GetWorldPosition(), player.GetWorldPosition())) m off";
+    }
+    let number = stateContext.GetIntParameter(n"meleeAttackNumber", true);
+    return s"attack \(name), number \(number), charged \(charged), relic perk \(relic), box \(box.X) \(box.Y) \(box.Z), \(aimed)";
+  }
+
   public static func Held(owner: ref<GameObject>, slot: TweakDBID) -> TweakDBID {
     let item = GameInstance.GetTransactionSystem(owner.GetGame()).GetItemInSlot(owner, slot);
     return IsDefined(item) ? ItemID.GetTDBID(item.GetItemID()) : TDBID.None();

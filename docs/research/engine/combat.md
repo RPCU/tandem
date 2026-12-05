@@ -1103,8 +1103,19 @@ dead, blocked, deflected, dodged, no damage, immortal`). On 2026-12-05
   is within 1.25 m). The mantis blades' charged attack lands from a leap.
   So from 1.64-1.78 m (b30, b32, 2026-12-05: twelve blows) the sweep
   falls short of any NPC, proxy or not; light jabs landed up to 1.76 m and
-  missed from 1.70 m. The proxy is not the cause: arms.pilot now charges
-  from 1.2 m and arms-guest asserts the gorilla arms' strong melee again.
+  missed from 1.70 m. arms.pilot now charges from 1.2 m and arms-guest
+  asserts the gorilla arms' strong melee again. **Reach is not all of it:**
+  on main 6855c0cf (2026-12-05 16:44, instance c) the three charged blows
+  came from 1.15, 0.70 and 1.15 m, facing within 7°, and none reached the
+  pipeline either; a light jab from 1.73 m landed. The same `melee`/
+  `impact` effect as the jab, so what differs is the strong state:
+  `meleeCleave` set (`SpawnAttackGameEffect`), the sideways box, or the
+  Relic's one-punch (attack number `specialAttackNumber` 8, its hit only
+  the queued `OnePunchAttackTargetDamage`). The mantis blades' charged
+  attack uses `strongmelee`/`swing_MantisBlades`. A probe names, for each
+  strong attack of our V, the record, number, charge, Relic flag, box and
+  aimed proxy (`weapons: our V's melee attack …`, `… Relic charged hit
+  queued on …`). Cause open.
   The first blow of 2026-12-05 was also cut short: a proxy's own quick
   melee on our V (dropped at `DealDamages`) still put
   `BaseStatusEffect.QuickMeleeStun` on it (3 times in that run, each
