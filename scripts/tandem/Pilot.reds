@@ -44,6 +44,7 @@ public class TandemPilot {
   // not listed for 2 s after it.
   private let m_simLast: Float;
   private let m_worldSince: Float;
+  private let m_simMovedAt: Float;
   // The NPCs around, counted four times a second.
   private let m_scanAt: Float;
   private let m_npcs: Int32;
@@ -121,6 +122,7 @@ public class TandemPilot {
     this.m_on = true;
     this.m_worldSince = EngineTime.ToFloat(GameInstance.GetSimTime(this.m_game));
     this.m_simLast = this.m_worldSince;
+    this.m_simMovedAt = this.Clock();
     TandemNative.Log("pilot: on (saving locked)");
     this.WriteState(now);
   }
@@ -156,8 +158,13 @@ public class TandemPilot {
     }
     // A loading screen stops the world's clock; a loaded save forgets the
     // save lock (it is not persistent): asked again every 5 s.
+    // Stood still for half a second of real time, not a tick that saw the
+    // same sim time (a guest's game ticks twice in some frames: its scan of
+    // the NPCs around never ran, pair-shot-shape 2026-12-05).
     let sim = EngineTime.ToFloat(GameInstance.GetSimTime(this.m_game));
-    if sim <= this.m_simLast {
+    if sim > this.m_simLast {
+      this.m_simMovedAt = now;
+    } else if now - this.m_simMovedAt > 0.5 {
       this.m_worldSince = sim;
     }
     this.m_simLast = sim;
