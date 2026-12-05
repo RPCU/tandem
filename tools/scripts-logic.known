@@ -70,7 +70,7 @@ Holocall.reds TandemHolocall.Tick
 Interact.reds TandemInteract.Judge
 Interact.reds TandemInteract.OnDeviceAction
 Interact.reds TandemInteract.Verdict
-Levels.reds TandemLevels.Host
+Levels.reds TandemLevels.Scale
 Lights.reds TandemLights.Tick
 Loot.reds TandemLoot.Appeared
 Loot.reds TandemLoot.OurImportant

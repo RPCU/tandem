@@ -100,10 +100,14 @@ struct TandemProgress : Red::IScriptable {
     if (level >= 1 && level <= proto::kMaxLevel)
       Combat::Get().Send(proto::PlayerLevel{.level = static_cast<std::uint8_t>(level)});
   }
-  // Host: one of our NPCs' power level, scaling included.
-  static void SendNpcLevel(std::uint32_t npc, float level) {
+  // Owner: one of our NPCs' power level, scaling included, and its maximum
+  // health before enemy scaling (0: none read).
+  static void SendNpcLevel(std::uint32_t npc, float level, float health) {
     if (std::isfinite(level) && level >= 0.f)
-      Combat::Get().Send(proto::NpcLevel{.npc = npc, .level = level});
+      Combat::Get().Send(proto::NpcLevel{
+          .npc = npc,
+          .level = level,
+          .health = std::isfinite(health) ? std::clamp(health, 0.f, proto::kMaxNpcHealth) : 0.f});
   }
   // Host: the PowerLevel modifier one of our NPCs should carry (0: none).
   // curveAtHost, curveAtSession: its content assignment's curve at the two
@@ -122,6 +126,11 @@ struct TandemProgress : Red::IScriptable {
   // Guest: the modifier a proxy should carry to be at the host's NPC's level.
   static float ProxyLevelShift(float level, float applied, float hostNpcLevel) {
     return progress::ProxyShift(level, applied, hostNpcLevel);
+  }
+  // Guest: the Health multiplier a proxy should carry to have its owner's
+  // NPC's maximum health (1: none).
+  static float ProxyHealthFit(float ownerHealth, float health, float scaled, float fit) {
+    return progress::ProxyHealthFit(ownerHealth, health, scaled, fit);
   }
 
   // ---- enemy scaling (docs/architecture/npcs.md, "Enemy scaling") ----
@@ -479,6 +488,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemProgress, "TandemProgress", {
   RTTI_METHOD(SendNpcLevel);
   RTTI_METHOD(NpcLevelShift);
   RTTI_METHOD(ProxyLevelShift);
+  RTTI_METHOD(ProxyHealthFit);
   RTTI_METHOD(EnemyScaling);
   RTTI_METHOD(EnemyScalingHealth);
   RTTI_METHOD(ScaleCount);

@@ -144,7 +144,7 @@ TandemFightEvent EventOf(const proto::Message &message) {
   } else if (const auto *s = std::get_if<proto::SessionLevel>(&message)) {
     out = {.kind = kSessionLevel, .player = s->players, .level = s->level};
   } else if (const auto *n = std::get_if<proto::NpcLevel>(&message)) {
-    out = {.kind = kNpcLevel, .npc = n->npc, .damage = n->level};
+    out = {.kind = kNpcLevel, .npc = n->npc, .damage = n->level, .poise = n->health};
   } else if (const auto *c = std::get_if<proto::NpcScale>(&message)) {
     out = {.kind = kNpcScale, .npc = c->npc, .player = c->players};
   } else if (const auto *path = std::get_if<proto::ThrowPath>(&message)) {
