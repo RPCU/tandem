@@ -873,6 +873,31 @@ public class TandemTraffic {
     return this.TestCar(body) ? 0 : 5;
   }
 
+  // The NPCs seated in the vehicles of ours we share within `range` of
+  // `here`, each seat read as Seated reads it (Npcs.reds shares them with
+  // their vehicle: RefreshSeated). Reads only.
+  public func OurRiders(here: Vector4, range: Float) -> array<ref<NPCPuppet>> {
+    let riders: array<ref<NPCPuppet>>;
+    let mounting = GameInstance.GetMountingFacility(this.m_game);
+    for car in this.m_cars {
+      let body = car.mine ? TandemTraffic.Body(this.m_game, car.body) : null;
+      if IsDefined(body) && Vector4.Distance(body.GetWorldPosition(), here) <= range {
+        let seats: array<wref<VehicleSeat_Record>>;
+        VehicleComponent.GetSeats(this.m_game, body, seats);
+        for seat in seats {
+          let slotId: MountingSlotId;
+          slotId.id = seat.SeatName();
+          let info = mounting.GetMountingInfoSingleWithIds(EntityID.FromHash(0ul), body.GetEntityID(), slotId);
+          let npc = EntityID.IsDefined(info.childId) ? GameInstance.FindEntityByID(this.m_game, info.childId) as NPCPuppet : null;
+          if IsDefined(npc) {
+            ArrayPush(riders, npc);
+          }
+        }
+      }
+    }
+    return riders;
+  }
+
   // (test, street list) how many seats of this body hold an NPC or a V.
   private func Seated(body: ref<VehicleObject>) -> Int32 {
     let seats: array<wref<VehicleSeat_Record>>;
