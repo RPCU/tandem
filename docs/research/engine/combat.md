@@ -1038,6 +1038,41 @@ behaviour asks whether its target is the player`). [2.5-untested]
   a partner's test reset is solo, which healed nothing. The solo reset now
   takes the god mode off and heals. [2.5-verified] for the readings
 
+### 13.201 A non-lethal last blow is a knock-out; arm strikes on proxies (2026-12-02, 2.50 scripts and the b32 logs read, not run)
+
+Source: `final.reds (2.50)`; the logs of pair-arms, arms-guest and
+pair-blade-deflect (b32, host instance a, partner c; arms-guest also b30).
+
+- **The bleed tick is non-lethal.** The mantis blades' bleed ticks on a
+  proxy (`Attacks.PhysicalDamageOverTime`, type 2, zone 255) carry
+  `hitFlag.Nonlethal` on the striker's own game (strike flags 16). Its
+  last one took a ganger's last 9.8 points: the partner's game showed a
+  kill (`died by our hit (ahead of the host)`), the host's NPC went
+  unconscious (`knocked out (by player 5)`), and the partner, holding the
+  proxy for dead, brought it back standing 1.5 s on. [2.5-verified]
+- **Why: the defeat mechanic.** `NPCPuppet.OnPotentialDeath` (`:109543`):
+  with `IsDefeatMechanicActive` (`:107145`, off when the record's
+  `DisableDefeatedState`), an NPC not `IsAboutToDie` gets
+  `BaseStatusEffect.Unconscious` when any hit in its damage history is
+  non-lethal (`SearchForNonlethalFlag`, `:109599`; a fist fight gives
+  `DefeatedWithRecover`), else `Defeated`; `CanDieCondition` (`:172829`)
+  keeps such a hit from killing. The guest now predicts a kill only for a
+  lethal last blow (`combat::LastBlowOf`), and a knock-out the owner says
+  of a kill shown first leaves the body down. [2.5-untested]
+- **The blade's deflected bullet is named.** The deflect's strike reaches
+  the host's NPC with `Attacks.Reflexes_Right_Milestone_2_Deflect`
+  (`ParryDeflect` after a parry, `:177891`): logged as
+  `<TDBID:B9A3B53E:2A>` until our names table had it. [2.5-verified]
+- **Gorilla arms' charged blows send nothing.** Three charged swings (the
+  trigger held 1.4 s, 1.65 m from the proxy, facing it) gave no strike in
+  arms-guest b30 and b32; only light swings landed (2 of 6), each
+  `Attacks` record `0x1932cc33fc`, type 7, non-lethal. The mantis blades'
+  charged leap lands (type 12). A previous arm's kill lay 2 m from the
+  target. Our V's hit on a proxy that ends with no strike now says why
+  (`outcomes: our hit on proxy N sent nothing: type, attack, damage left,
+dead, blocked, deflected, dodged, no damage, immortal`). Cause open.
+  [2.5-untested]
+
 ### 13.202 Whom an NPC fights among two Vs; a turret's take; Woodman (2026-12-05, 2.50 scripts and the b32 two-game logs read, not run)
 
 Source: `final.reds (2.50)`; the b32 logs of pair-aggro, pair-turret,

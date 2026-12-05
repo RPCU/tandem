@@ -334,13 +334,31 @@ public class TandemOutcomes {
   // Its pipeline ended: the poise it took, and off it goes.
   public func Ended(hitEvent: ref<gameHitEvent>, poiseBefore: Float) -> Void {
     let i = ArrayFindFirst(this.m_hits, hitEvent);
-    if i < 0 || this.m_strikes[i].player != 0u {
+    if i < 0 {
+      this.SayUnmeasured(hitEvent);
       return;
     }
-    let after = GameInstance.GetStatPoolsSystem(this.m_game).GetStatPoolValue(Cast<StatsObjectID>(hitEvent.target.GetEntityID()), gamedataStatPoolType.Poise, false);
+    if this.m_strikes[i].player != 0u {
+      return;
+    }
+    let after =GameInstance.GetStatPoolsSystem(this.m_game).GetStatPoolValue(Cast<StatsObjectID>(hitEvent.target.GetEntityID()), gamedataStatPoolType.Poise, false);
     this.SendStrike(this.m_strikes[i], MaxF(poiseBefore - after, 0.0));
     ArrayErase(this.m_hits, i);
     ArrayErase(this.m_strikes, i);
+  }
+
+  // (probe) Our V's hit on a proxy that ended with nothing for the host:
+  // why. Gorilla arms' charged blows sent no strike at all (arms-guest b30,
+  // b32: only light ones landed; a corpse in the way, blocked, or no damage).
+  private func SayUnmeasured(hitEvent: ref<gameHitEvent>) -> Void {
+    let data = hitEvent.attackData;
+    let player = GetPlayer(this.m_game);
+    if !IsDefined(data) || !IsDefined(player) || data.GetInstigator() != player {
+      return;
+    }
+    let body = hitEvent.target as ScriptedPuppet;
+    let record = data.GetAttackDefinition().GetRecord();
+    TandemNative.LogDebug(s"outcomes: our hit on proxy \(TandemCombat.ProxyNpc(this.m_game, hitEvent.target)) sent nothing: type \(EnumInt(data.GetAttackType())), attack \(IsDefined(record) ? TandemNames.Of(record.GetID()) : "none"), \(hitEvent.attackComputed.GetTotalAttackValue(gamedataStatPoolType.Health)) damage left, dead \(IsDefined(body) && body.IsDead()), blocked \(data.HasFlag(hitFlag.WasBlocked)), deflected \(data.HasFlag(hitFlag.WasDeflected)), dodged \(data.HasFlag(hitFlag.WasDodged) || data.HasFlag(hitFlag.WasEvaded)), no damage \(data.HasFlag(hitFlag.DealNoDamage)), immortal \(data.HasFlag(hitFlag.ImmortalTarget))");
   }
 
   private func SendStrike(strike: ref<TandemStrike>, poise: Float) -> Void {
