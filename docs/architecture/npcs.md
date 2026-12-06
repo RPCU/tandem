@@ -183,7 +183,13 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   crowd density is 0 (`CommunitySystem.ChangeDensityModifier`) and what
   still spawns within 60 m (encounters, communities) has its brain off and
   is hidden for good (`TandemWheels.HideForGood`: on the game thread, a
-  crowd passer-by by its own manager, `vehicles.md` §13.194). When the session ends the
+  crowd passer-by by its own manager, `vehicles.md` §13.194); one a scene
+  holds that is no crowd and no stall's vendor (`npcs::Lendable`: a side
+  character in its default dialogue, its talk choice on that body) is
+  faded instead, and lent to our V within 6 m (`npcs::Lend`, `LendNear`:
+  shown, brain on, the proxy of the same record within 3 m faded out, its
+  lines under that proxy's NPC), given back beyond 10 m unless a scene
+  holds our V (scene-replay.md §14). When the session ends the
   proxies are deleted and the density reset. Verified 2026-11-18: 9–12 own
   NPCs hidden, 9–13 proxies shown, all proxies gone when the host left.
   **Per-player regions replace the host-only half of this**

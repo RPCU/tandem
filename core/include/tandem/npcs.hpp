@@ -228,6 +228,19 @@ bool WatchTwin(bool outranks, std::int32_t pending);
 bool TwinDue(float since, float now);
 // One of ours may be a twin: alive, not knocked out, not a body we took over.
 bool TwinCandidate(bool dead, bool down, bool managed);
+// One of ours held back (behind another game's proxy, or covered by its
+// region) that a scene holds, no crowd and no stall's vendor (a side
+// character in its default dialogue: its talk choice is on our body) is
+// lendable: hidden by the fade, which can be undone, never for good.
+bool Lendable(bool inScene, bool crowd, bool vendor);
+// A lendable one is lent to our V near it: shown, its brain on, the proxy
+// that stands in for it out of sight, so our V talks to it as its owner's V
+// does (scene-replay.md §14, "A guest talks to an NPC another game runs").
+// 1: lend it (a scene holds it, within kLendMetres); 2: give it back
+// (beyond kLendBackMetres, or its body gone: `metres` negative), never
+// while a scene holds our V (a conversation under way); 0: as it is.
+inline constexpr float kLendMetres = 6.f, kLendBackMetres = 10.f;
+std::int32_t Lend(bool lent, bool inScene, float metres, bool ourVHeld);
 // Its controller once its body has had kRigLoad to load.
 inline constexpr float kRigLoad = 2.0f;
 bool ControllerDue(float seenAt, float now);

@@ -734,7 +734,7 @@ meredith, joytoy`, alone with V in a side, minor or other quest's scene,
   runs the vendor, our scene plays the body our game has; and our own copy
   of an NPC another game runs, held back behind its proxy, which our scene
   casts as its performer: under that proxy's NPC, `TandemNpcs.NpcOfTwin`,
-  its lines too), handed to
+  its lines too, read before the proxies), handed to
   `listen::Stage`, which keeps those within 12 m of our V
   (`listen::kActorMetres`), stages it and says what changed. Each line our
   own subtitle board shows while it is on (types 1, 4, 8, 9), by our V or
@@ -809,6 +809,15 @@ pick … said for the players near (a silent option)` / `was spoken` on the
   (`events::Story`, written by `engine/posestream.cpp`). `scene_rigs = off`
   on the listener: the copy's face is its own, `listen face` once an
   actor. A V's mouth: `v lipsync`, as in §5.
+- **A guest talks to an NPC another game runs** as that game's V does:
+  its own copy, held back (Misty, whom the host runs: a proxy stood at her
+  counter and the guest's own Misty, hidden for good with its brain off,
+  carried her dialogue's talk choice, which never came up, pair-listen-vendor
+  2026-12-06), is faded rather than hidden when a scene holds it
+  (`npcs::Lendable`) and lent to our V within 6 m (`npcs::Lend`): shown,
+  brain on, the proxy faded out; its lines go under that proxy's NPC.
+  Given back beyond 10 m unless a scene holds our V (`npcs.md`). Not run
+  in game.
 - **Barks and chatter** (`npcs.md`, "Voices") are not a listen-in scene's:
   each proxy says the owner's line with its own voice, and the game shows
   that line's subtitle itself, where its overheard-conversations setting

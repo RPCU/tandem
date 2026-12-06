@@ -315,6 +315,24 @@ TEST_CASE("npcs: a spawn is shown unless its proxy exists, we run it, or it is b
   CHECK_FALSE(npcs::TwinCandidate(true, false, false));
   CHECK_FALSE(npcs::TwinCandidate(false, true, false));
   CHECK_FALSE(npcs::TwinCandidate(false, false, true));
+  // A side character in its dialogue, held back: lendable; crowd and a
+  // stall's vendor are not.
+  CHECK(npcs::Lendable(true, false, false));
+  CHECK_FALSE(npcs::Lendable(false, false, false));
+  CHECK_FALSE(npcs::Lendable(true, true, false));
+  CHECK_FALSE(npcs::Lendable(true, false, true));
+  // Lent to our V within 6 m while a scene holds it; given back beyond 10 m
+  // or gone, never mid-conversation.
+  CHECK(npcs::Lend(false, true, 5.f, false) == 1);
+  CHECK(npcs::Lend(false, true, 5.f, true) == 1);
+  CHECK(npcs::Lend(false, false, 5.f, false) == 0);
+  CHECK(npcs::Lend(false, true, 7.f, false) == 0);
+  CHECK(npcs::Lend(false, true, -1.f, false) == 0);
+  CHECK(npcs::Lend(true, true, 8.f, false) == 0);
+  CHECK(npcs::Lend(true, false, 8.f, false) == 0);
+  CHECK(npcs::Lend(true, true, 11.f, false) == 2);
+  CHECK(npcs::Lend(true, true, 11.f, true) == 0);
+  CHECK(npcs::Lend(true, true, -1.f, true) == 2);
   CHECK(npcs::ControllerDue(1.0f, 3.0f));
   CHECK_FALSE(npcs::ControllerDue(1.0f, 2.9f));
   CHECK_FALSE(npcs::ControllerDue(0.0f, 9.0f));
