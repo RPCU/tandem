@@ -94,6 +94,11 @@ public class TandemBosses {
   // records come with the spawn), and the health each was said at.
   private let m_early: array<Uint32>;
   private let m_earlyHealth: array<Float>;
+  // (test) The boss "boss kill" killed, followed until its death holds
+  // (KillHolds), and the kills given since.
+  private let m_killing: EntityID;
+  private let m_killAt: Float;
+  private let m_killTries: Int32;
 
   public func Start(game: GameInstance) -> Void {
     this.m_game = game;
@@ -183,6 +188,41 @@ public class TandemBosses {
       this.m_lastSample = now;
       this.Sample();
     }
+    this.KillHolds();
+  }
+
+  // (test) "boss kill" holds: a boss its own phase scripts stand up again is
+  // killed again, its phase effects off, up to 3 times. Chimera killed in
+  // Phase1 dies, then its ChimeraHealthChangeListener (0 health in Phase1)
+  // puts it in Phase2 at 70 % 0.1 s later; its death was seen only when a
+  // listing fell inside those 0.1 s (boss-chimera 2026-12-06: not seen,
+  // the boss stood again). Without its phase effects no listener moves it on.
+  private func KillHolds() -> Void {
+    if !EntityID.IsDefined(this.m_killing) || this.m_now - this.m_killAt < 0.5 {
+      return;
+    }
+    let npc = GameInstance.FindEntityByID(this.m_game, this.m_killing) as NPCPuppet;
+    if !IsDefined(npc) || npc.IsDead() || this.m_killTries >= 3 {
+      this.m_killing = EntityID.FromHash(0ul);
+      return;
+    }
+    this.m_killTries += 1;
+    this.m_killAt = this.m_now;
+    let stripped = 0;
+    let applied = StatusEffectHelper.GetAppliedEffects(npc);
+    for effect in applied {
+      let record = effect.GetRecord();
+      if IsDefined(record) {
+        let ids: array<TweakDBID>;
+        ArrayPush(ids, record.GetID());
+        if TandemBossRules.PhaseOf(ids) > 0 {
+          StatusEffectHelper.RemoveStatusEffect(npc, record.GetID());
+          stripped += 1;
+        }
+      }
+    }
+    npc.Kill(GetPlayer(this.m_game), false, false);
+    TandemNative.Log(s"bosses: our boss \(TandemNames.Of(npc.GetRecordID())) stood up again after the test's kill: \(stripped) phase effect(s) off, killed again (\(this.m_killTries))");
   }
 
   // The bosses our game runs and the proxies it shows, once a second. A dead
@@ -1016,6 +1056,9 @@ public class TandemBosses {
       }
       if Equals(verb, "kill") {
         npc.Kill(GetPlayer(this.m_game), false, false);
+        this.m_killing = npc.GetEntityID();
+        this.m_killAt = this.m_now;
+        this.m_killTries = 0;
         TandemNative.Log(s"bosses: our boss \(body.npc) killed (test)");
       } else if Equals(verb, "ai") {
         // As its behaviour sends one: to the entity, its components hear it.
