@@ -582,6 +582,15 @@ Backstop::Verdict Backstop::Judge(bool moment, const SceneActor &npc, GuestAct a
 }
 bool Every(float now, float last, float every) { return now - last >= every; }
 
+bool PrivateDue(float now, float last, std::int32_t tier, std::int32_t lookedTier, float tierAt,
+                bool known) {
+  if (tier != lookedTier)
+    return true;
+  if (tier >= 2 && !known && now - tierAt < kClassWait)
+    return true;
+  return Every(now, last, kPrivateEvery);
+}
+
 bool AutosaveDue(float now, float last) { return now - last > kAutosaveDropEvery; }
 
 bool Playing(bool playing, float now, float attachedAt) {

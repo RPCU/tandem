@@ -58,6 +58,7 @@ public class TandemListen {
   private let m_sources: array<Uint32>;
   private let m_faces: array<Uint32>;
   private let m_lastSample: Float;
+  private let m_sampledListened: Bool;
   private let m_listening: Bool;
   private let m_cbShow: ref<CallbackHandle>;
   private let m_cbHide: ref<CallbackHandle>;
@@ -141,13 +142,16 @@ public class TandemListen {
     TandemStory.ListenPick(hub, choice.choiceIdx, text, this.m_story.NameOf(this.m_story.You()));
   }
 
-  // A few times a second. `listened`: our V's scene is a minor one the
-  // others listen in on (Story.reds, TandemStory.ListenShare).
+  // A few times a second, and at once when our V's scene becomes or stops
+  // being listened in (`listened`: a minor one the others listen in on,
+  // Story.reds, TandemStory.ListenShare): the stage is on before its first
+  // line.
   public func OwnerTick(now: Float, listened: Bool) -> Void {
-    if this.m_mode == 0 || now - this.m_lastSample < 0.25 {
+    if this.m_mode == 0 || !TandemStory.ListenSampleDue(now, this.m_lastSample, listened, this.m_sampledListened) {
       return;
     }
     this.m_lastSample = now;
+    this.m_sampledListened = listened;
     let player = GetPlayer(this.m_game);
     if !IsDefined(player) {
       return;
@@ -286,8 +290,6 @@ public class TandemListen {
       return false;
     }
     let lines = FromVariant<array<scnDialogLineData>>(value);
-    let player = GetPlayer(this.m_game);
-    let npcs = this.Npcs();
     let dialogue = this.m_story.Dialogue();
     for line in lines {
       let kind: Int32 = EnumInt(line.type);
@@ -296,20 +298,49 @@ public class TandemListen {
       if ours && (kind == 1 || kind == 4 || kind == 8 || kind == 9) {
         let speakerPlayer = 0u;
         let npc = 0u;
-        if IsDefined(line.speaker) && IsDefined(player) && line.speaker.GetEntityID() == player.GetEntityID() {
-          speakerPlayer = this.m_story.You();
-        } else if IsDefined(line.speaker) && IsDefined(npcs) {
-          npc = npcs.NpcOfEntity(line.speaker.GetEntityID());
-          if npc == 0u {
-            // Our hidden copy of an NPC another game runs (Candidates).
-            npc = npcs.NpcOfTwin(line.speaker.GetEntityID());
-          }
-        }
+        this.WhoSays(line, npc, speakerPlayer);
         if TandemStory.ListenLine(TandemStory.LineValue(line.id), npc, speakerPlayer, line.duration, kind, line.speakerName, line.text) {
           TandemNative.Log(s"listen: our line said for the players near (npc \(npc), player \(speakerPlayer), type \(kind))");
         }
       }
     }
+  }
+
+  // Who says a line our game shows: our V (`speakerPlayer`), an NPC we
+  // share (`npc`, or our hidden copy of one another game runs:
+  // Candidates), or neither (both 0). Only reads.
+  private func WhoSays(line: scnDialogLineData, out npc: Uint32, out speakerPlayer: Uint32) -> Void {
+    let player = GetPlayer(this.m_game);
+    let npcs = this.Npcs();
+    if IsDefined(line.speaker) && IsDefined(player) && line.speaker.GetEntityID() == player.GetEntityID() {
+      speakerPlayer = this.m_story.You();
+    } else if IsDefined(line.speaker) && IsDefined(npcs) {
+      npc = npcs.NpcOfEntity(line.speaker.GetEntityID());
+      if npc == 0u {
+        npc = npcs.NpcOfTwin(line.speaker.GetEntityID());
+      }
+    }
+  }
+
+  // A line our game shows is our conversation's (listen::Stage::Takes: our
+  // V's, an actor's, or an NPC's we do not share held by a scene near our
+  // V): Dialogue.reds does not also send it as the story's. Another NPC's
+  // (a bark during the conversation) keeps its sharing. Only reads and
+  // calls natives.
+  public func Takes(line: scnDialogLineData) -> Bool {
+    let npc = 0u;
+    let speakerPlayer = 0u;
+    this.WhoSays(line, npc, speakerPlayer);
+    let inScene = false;
+    let metres = -1.0;
+    let player = GetPlayer(this.m_game);
+    let speaker = line.speaker;
+    if npc == 0u && speakerPlayer == 0u && IsDefined(speaker) && IsDefined(player) {
+      let scenes = GameInstance.GetSceneSystem(this.m_game).GetScriptInterface();
+      inScene = IsDefined(scenes) && scenes.IsEntityInScene(speaker.GetEntityID());
+      metres = Vector4.Distance(speaker.GetWorldPosition(), player.GetWorldPosition());
+    }
+    return TandemStory.ListenTakes(npc, speakerPlayer, inScene, metres);
   }
 
   protected cb func OnHide(value: Variant) -> Bool {

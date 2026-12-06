@@ -255,6 +255,48 @@ TEST_CASE("an NPC in a scene near our V that speaks joins the cast, said before 
   CHECK_FALSE(stage.Casts(4));
 }
 
+TEST_CASE("the owner samples its conversation four times a second, at once when it turns on") {
+  CHECK(listen::kSampleEvery == 0.25f);
+  CHECK_FALSE(listen::SampleDue(10.1f, 10.0f, false, false));
+  CHECK(listen::SampleDue(10.25f, 10.0f, false, false));
+  CHECK(listen::SampleDue(10.1f, 10.0f, true, false));
+  CHECK(listen::SampleDue(10.1f, 10.0f, false, true));
+  CHECK_FALSE(listen::SampleDue(10.1f, 10.0f, true, true));
+}
+
+TEST_CASE("only the conversation's lines go the listen way; another NPC's keeps its sharing") {
+  listen::Stage stage;
+  // No scene: nobody's line is the conversation's.
+  CHECK_FALSE(stage.Takes(0, 2, false, -1.f));
+  CHECK_FALSE(stage.Takes(7, proto::kNoPlayer, true, 1.f));
+  // Our V at Misty's: Misty (npc 4) 20 m off at her door, a passer-by in a
+  // scene 45 m off (npc 5), the vendor at the counter (npc 7, cast).
+  listen::Sample sample{.scene = kChat,
+                        .own = {0.f, 0.f, 0.f},
+                        .actors = {{.npc = 7, .position = {1.5f, 0.f, 0.f}},
+                                   {.npc = 4, .position = {0.f, 20.f, 0.f}},
+                                   {.npc = 5, .position = {45.f, 0.f, 0.f}}}};
+  stage.Update(sample, kT0);
+  REQUIRE(stage.Casts(7));
+  CHECK(stage.Takes(0, 2, false, -1.f)); // our V
+  CHECK(stage.Takes(7, proto::kNoPlayer, false, -1.f));
+  // Misty would join the cast by speaking: hers, and asking casts nobody.
+  CHECK(stage.Takes(4, proto::kNoPlayer, false, -1.f));
+  CHECK_FALSE(stage.Casts(4));
+  CHECK_FALSE(stage.TakeRecast());
+  // The passer-by beyond 40 m, a barking NPC in no scene: not of it.
+  CHECK_FALSE(stage.Takes(5, proto::kNoPlayer, false, -1.f));
+  CHECK_FALSE(stage.Takes(8, proto::kNoPlayer, false, -1.f));
+  // An NPC we do not share: the conversation's when a scene holds it near.
+  CHECK(stage.Takes(0, proto::kNoPlayer, true, 3.f));
+  CHECK_FALSE(stage.Takes(0, proto::kNoPlayer, true, 45.f));
+  CHECK_FALSE(stage.Takes(0, proto::kNoPlayer, false, 3.f));
+  CHECK_FALSE(stage.Takes(0, proto::kNoPlayer, true, -1.f));
+  // As Line says: what Takes takes, Line says.
+  CHECK(stage.Line(701, 4, proto::kNoPlayer, 2.f, 1, "Misty", "Hey, V.", kT0 + 10));
+  CHECK_FALSE(stage.Line(702, 8, proto::kNoPlayer, 2.f, 4, "Ganger", "Move it.", kT0 + 20));
+}
+
 TEST_CASE("the owner's pick: a silent one said as its V's line, a spoken one as that line only") {
   listen::Stage stage;
   // No scene: no pick.

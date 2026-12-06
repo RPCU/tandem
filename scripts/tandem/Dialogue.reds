@@ -183,15 +183,17 @@ public class TandemDialogue {
     let lines = FromVariant<array<scnDialogLineData>>(value);
     let player = GetPlayer(this.m_game);
     // Our conversation's lines go to the players near as its own
-    // (Listen.reds, scene-replay.md §14), not as the story's.
+    // (Listen.reds, scene-replay.md §14), not as the story's; another NPC's
+    // line meanwhile (a bark) is shared as ever.
     let listened = TandemStory.ListenOwns();
+    let listen = this.m_story.ListenIn();
     for line in lines {
       let kind: Int32 = EnumInt(line.type);
       // Radio and TV are each game's own; scene comments and invisible
       // lines are not for players; a line we show for another player's
       // conversation is theirs.
       let shared = !(kind == 3 || kind == 5 || kind == 6 || kind == 7 || kind == 11)
-        && !(listened && (kind == 1 || kind == 4 || kind == 8 || kind == 9))
+        && !(listened && (kind == 1 || kind == 4 || kind == 8 || kind == 9) && IsDefined(listen) && listen.Takes(line))
         && !this.IsStandIn(TandemStory.LineValue(line.id));
       let speaker = 0u;
       if shared {

@@ -409,6 +409,16 @@ inline constexpr float kFlagsEvery = 0.5f;
 inline constexpr float kPrivateEvery = 0.5f;
 inline constexpr float kCompanionsEvery = 2.0f;
 bool Every(float now, float last, float every);
+// Our private scene and listen-in share are looked at every kPrivateEvery,
+// and at once when our V's scene tier is not the one last looked at with
+// (a scene took or let go of our V: its first line goes the right way, as
+// a listen-in line or the story's), and at each look for kClassWait after
+// that while a scene holds our V (tier 2 and up) whose class is not known
+// yet (`known`; its resource still loading). `tierAt`: when the tier last
+// looked at changed.
+inline constexpr float kClassWait = 2.0f;
+bool PrivateDue(float now, float last, std::int32_t tier, std::int32_t lookedTier, float tierAt,
+                bool known);
 // A guest drops an autosave queued meanwhile, strictly past this.
 inline constexpr float kAutosaveDropEvery = 5.0f;
 bool AutosaveDue(float now, float last);
