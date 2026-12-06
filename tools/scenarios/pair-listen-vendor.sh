@@ -91,7 +91,7 @@ for pick in 0 1 2; do
   [ -z "$said" ] || break
   note "pick $pick: no line of Misty's yet"
 done
-[ -n "$said" ] || fail "no line of Misty's said for the players near on the partner: $(psince | grep -E 'listen: (a line|our line|our pick)|test choice: ' | tail -4 | sed 's/.*\] //' | tr '\n' '|' | cut -c1-300)"
+[ -n "$said" ] || fail "no line of Misty's said for the players near on the partner: $(psince | grep -E "listen: (a line|our line|our pick|our conversation's hub)|test choice: |lent to our V" | tail -5 | sed 's/.*\] //' | tr '\n' '|' | cut -c1-400)"
 expect 'listen: .+.s line [0-9]+ \(npc [1-9][0-9]*.*\): voiced, subtitle shown' 10
 cmd test query subtitles
 expect 'test query: subtitles = [0-9]+ (own|stand-in) [0-9]+ ' 5
