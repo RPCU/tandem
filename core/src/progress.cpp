@@ -400,4 +400,32 @@ bool CheckpointDue(std::int32_t minutes, bool underway, LeaveStep step, bool gue
     return false;
   return !(now - at < static_cast<float>(minutes) * 60.0f);
 }
+
+bool SaveIsOurs(std::uint32_t you, bool host) { return you != 0 && !host; }
+
+GuestSave GuestSaveOf(bool guest, bool overlay, HomeStep home, bool underway, bool rejoinable,
+                      bool blocked) {
+  if (!guest)
+    return GuestSave::Game;
+  if (underway)
+    return GuestSave::Underway;
+  // The host's world is in memory only: the record is our V's save, and the
+  // join's save stays our world's.
+  if (overlay)
+    return GuestSave::Character;
+  // The overlay waits for that save's word: it is our world's save already.
+  if (home == HomeStep::JoinSaving)
+    return GuestSave::JoinSaving;
+  if (!rejoinable)
+    return GuestSave::NoRejoin;
+  if (blocked)
+    return GuestSave::Blocked;
+  return GuestSave::Checkpoint;
+}
+
+const char *NameOf(GuestSave save) {
+  constexpr const char *names[] = {"game",     "character", "checkpoint", "join saving",
+                                   "underway", "no rejoin", "blocked"};
+  return names[static_cast<std::size_t>(save)];
+}
 } // namespace tandem::progress

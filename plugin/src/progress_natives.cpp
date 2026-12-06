@@ -47,6 +47,11 @@ progress::Leave &TheLeave() {
 // desktop.
 std::atomic<std::int32_t> g_exit{0};
 
+// A save the player asked for as a guest in a session (the quick save key,
+// the pause menu's Save or Quick save: Coop.reds), held the same way for
+// Saves.reds' tick (progression.md, "A guest's save in a session").
+std::atomic<bool> g_save{false};
+
 // The session a checkpoint left, to join again after its save (game thread
 // only: Saves.reds on the tick).
 std::optional<SessionChoice> &TheRejoin() {
@@ -380,6 +385,7 @@ struct TandemProgress : Red::IScriptable {
     TheLeave().Reset();
     TheRejoin().reset();
     g_exit.store(0);
+    g_save.store(false);
   }
   // A session ended in this world and no save of ours was written since.
   static bool LeaveOwed() { return TheLeave().Owed(); }
@@ -388,6 +394,21 @@ struct TandemProgress : Red::IScriptable {
   static void AskExit(std::int32_t action) { g_exit.store(std::clamp(action, 0, 2)); }
   // Game thread: the held Exit, once (0: none).
   static std::int32_t TakeExit() { return g_exit.exchange(0); }
+  // From any thread: a save the player asked for (the game's save keys'
+  // wraps). True: ours (a guest in a session), held for the tick; false:
+  // the game's own save, under its own locks.
+  static bool AskSave() {
+    auto &runtime = Runtime::Get();
+    if (!progress::SaveIsOurs(runtime.You(), runtime.ChosenRole() == Config::Role::Host))
+      return false;
+    g_save.store(true);
+    return true;
+  }
+  // Game thread: the held save, once.
+  static bool TakeSave() { return g_save.exchange(false); }
+  // The session was joined by a choice we can make again (what KeepRejoin
+  // would keep). Reads only.
+  static bool CanRejoin() { return Runtime::Get().ChosenRole() == Config::Role::Join; }
   // tandem.ini `checkpoint`: minutes between a guest's checkpoints (0: off).
   static std::int32_t CheckpointMinutes() {
     return static_cast<std::int32_t>(Runtime::Get().config.checkpointMinutes);
@@ -485,6 +506,22 @@ struct TandemSaveRules : Red::IScriptable {
     return progress::CheckpointDue(minutes, underway, static_cast<progress::LeaveStep>(step), guest,
                                    now, at);
   }
+  // A guest's save in a session (progress::GuestSave: 0 the game's, 1 our
+  // V's record, 2 a checkpoint, 3 the join's save on its way, 4 an exit or a
+  // checkpoint under way, 5 no rejoin, 6 blocked); `home` progress::HomeStep.
+  static std::int32_t GuestSaveOf(bool guest, bool overlay, std::int32_t home, bool underway,
+                                  bool rejoinable, bool blocked) {
+    const auto step = home >= 0 && home <= static_cast<std::int32_t>(progress::HomeStep::Held)
+                          ? static_cast<progress::HomeStep>(home)
+                          : progress::HomeStep::Idle;
+    return static_cast<std::int32_t>(
+        progress::GuestSaveOf(guest, overlay, step, underway, rejoinable, blocked));
+  }
+  static Red::CString GuestSaveName(std::int32_t save) {
+    if (save < 0 || save > static_cast<std::int32_t>(progress::GuestSave::Blocked))
+      return Red::CString("?");
+    return Red::CString(progress::NameOf(static_cast<progress::GuestSave>(save)));
+  }
 
   RTTI_IMPL_TYPEINFO(TandemSaveRules);
   RTTI_IMPL_ALLOCATOR();
@@ -543,6 +580,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemProgress, "TandemProgress", {
   RTTI_METHOD(LeaveOwed);
   RTTI_METHOD(AskExit);
   RTTI_METHOD(TakeExit);
+  RTTI_METHOD(AskSave);
+  RTTI_METHOD(TakeSave);
+  RTTI_METHOD(CanRejoin);
   RTTI_METHOD(CheckpointMinutes);
   RTTI_METHOD(KeepRejoin);
   RTTI_METHOD(Rejoin);
@@ -562,4 +602,6 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemSaveRules, "TandemSaveRules", {
   RTTI_METHOD(OffersSave);
   RTTI_METHOD(NoticeOf);
   RTTI_METHOD(CheckpointDue);
+  RTTI_METHOD(GuestSaveOf);
+  RTTI_METHOD(GuestSaveName);
 });
