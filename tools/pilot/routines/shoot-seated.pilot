@@ -1,0 +1,24 @@
+# Our V seated in a car, at the wheel or a passenger, its gun drawn from
+# the seat (tools/game.sh cmd wheels draw): bursts of the game's own forced
+# shot at the nearest NPC hostile to us, the view on it, until it is down
+# (pair-car-gunfight: driver combat and a passenger leaning out).
+limit 90
+needs veh == 1
+sim car 0 0 seated
+sim npc hostile 0 12
+until hostile > 0 timeout 20
+act target hostile 40
+check tid != 0
+if weapon == 0
+  act equip weapon
+end
+until weapon == 1 timeout 8
+repeat 12
+  if tdead == 0
+    optional act look target 1
+    wait 0.4
+    act fire 0.6
+    wait 0.9
+  end
+end
+until tdead == 1 timeout 5
