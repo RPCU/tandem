@@ -9,7 +9,9 @@ namespace {
 //             then [host 32]
 //   2  paid:  [tag | quest 32], then the reward record
 //   3  vehicle: [tag | owned 1 | kept 1 | quest 32], then the vehicle record
-constexpr std::uint64_t kEntry = 1, kPaid = 2, kVehicle = 3;
+//   4  own:   [tag | gig 1 | quest done 1 | applied 1 | key 32], then 0
+//             (its rewards are paid records under its key)
+constexpr std::uint64_t kEntry = 1, kPaid = 2, kVehicle = 3, kOwn = 4;
 constexpr int kTagShift = 56;
 } // namespace
 
@@ -96,6 +98,43 @@ std::vector<Vehicle> Ledger::Vehicles() const {
   return out;
 }
 
+void Ledger::NoteOwn(std::uint32_t key, bool gig, bool questDone) {
+  if (key == 0)
+    return;
+  const auto [it, fresh] = m_own.try_emplace(key, Own{.key = key, .gig = gig});
+  it->second.questDone |= questDone || (fresh && gig);
+}
+
+void Ledger::NoteOwnReward(std::uint32_t key, std::uint64_t reward) {
+  if (key != 0 && reward != 0 && m_own.contains(key))
+    m_paid.insert({key, reward});
+}
+
+void Ledger::OwnApplied(std::uint32_t key) {
+  if (const auto it = m_own.find(key); it != m_own.end())
+    it->second.applied = true;
+}
+
+const Own *Ledger::FindOwn(std::uint32_t key) const {
+  const auto it = m_own.find(key);
+  return it == m_own.end() ? nullptr : &it->second;
+}
+
+std::vector<Own> Ledger::Owns() const {
+  std::vector<Own> out;
+  for (const auto &[key, own] : m_own)
+    out.push_back(own);
+  return out;
+}
+
+std::vector<std::uint32_t> Ledger::OwnPaidFor(std::uint64_t reward) const {
+  std::vector<std::uint32_t> out;
+  for (const auto &[key, paid] : m_paid)
+    if (paid == reward && m_own.contains(key))
+      out.push_back(key);
+  return out;
+}
+
 const Entry *Ledger::Find(std::uint32_t quest) const {
   const auto it = m_entries.find(quest);
   return it == m_entries.end() ? nullptr : &it->second;
@@ -135,6 +174,11 @@ std::vector<std::uint64_t> Ledger::Pack() const {
                     std::uint64_t{v.kept} << 40 | v.quest);
     words.push_back(record);
   }
+  for (const auto &[key, own] : m_own) {
+    words.push_back(kOwn << kTagShift | std::uint64_t{own.gig} << 42 |
+                    std::uint64_t{own.questDone} << 41 | std::uint64_t{own.applied} << 40 | key);
+    words.push_back(0);
+  }
   return words;
 }
 
@@ -170,6 +214,20 @@ void Ledger::Unpack(std::span<const std::uint64_t> words) {
       const auto [it, fresh] = m_vehicles.try_emplace(tail, vehicle);
       if (!fresh) // merged: kept on either side is kept
         it->second.kept |= vehicle.kept;
+      break;
+    }
+    case kOwn: {
+      if (quest == 0)
+        break;
+      const Own own{.key = quest,
+                    .gig = ((head >> 42) & 1) != 0,
+                    .questDone = ((head >> 41) & 1) != 0,
+                    .applied = ((head >> 40) & 1) != 0};
+      const auto [it, fresh] = m_own.try_emplace(quest, own);
+      if (!fresh) { // merged: what either side knows
+        it->second.questDone |= own.questDone;
+        it->second.applied |= own.applied;
+      }
       break;
     }
     default:

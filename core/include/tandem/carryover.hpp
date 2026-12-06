@@ -76,6 +76,20 @@ struct Vehicle {
   friend bool operator==(const Vehicle &, const Vehicle &) = default;
 };
 
+// Content the guest finished itself in a session, in its own world apart
+// from the host (an NCPD or Dogtown activity by its pin's journal path hash,
+// a gig by its journal quest's hash: core/owncontent.hpp). Its rewards stay
+// the V's (tier 1); its completion is made to stand at home after the trip
+// home loads the join's save (quest-carryover.md, "A guest's own content at
+// home"), once.
+struct Own {
+  std::uint32_t key{};
+  bool gig{};
+  bool questDone{}; // its journal quest was Succeeded in our world (a gig: always)
+  bool applied{};   // made to stand in a world of ours since (its save keeps it)
+  friend bool operator==(const Own &, const Own &) = default;
+};
+
 // Why a reward is, or is not, paid to the guest.
 enum class Pay : std::uint8_t {
   Yes,
@@ -117,6 +131,18 @@ public:
   const Vehicle *FindVehicle(std::uint64_t record) const;
   std::vector<Vehicle> Vehicles() const;
 
+  // Our own content done apart in a session (the first note stands; a quest
+  // seen done later is added). Its rewards, paid by our own world, are noted
+  // as paid for it (NoteOwnReward), so that none is paid again at home.
+  void NoteOwn(std::uint32_t key, bool gig, bool questDone);
+  void NoteOwnReward(std::uint32_t key, std::uint64_t reward);
+  // It stands in our world now.
+  void OwnApplied(std::uint32_t key);
+  const Own *FindOwn(std::uint32_t key) const;
+  std::vector<Own> Owns() const;
+  // The own content whose rewards include this one.
+  std::vector<std::uint32_t> OwnPaidFor(std::uint64_t reward) const;
+
   const Entry *Find(std::uint32_t quest) const;
   std::vector<Entry> Entries() const;
   // Open-world content finished in co-op that the guest's own world has not
@@ -130,14 +156,16 @@ public:
   std::vector<std::uint64_t> Pack() const;
   void Unpack(std::span<const std::uint64_t> words);
   friend bool operator==(const Ledger &a, const Ledger &b) {
-    return a.m_entries == b.m_entries && a.m_paid == b.m_paid && a.m_vehicles == b.m_vehicles;
+    return a.m_entries == b.m_entries && a.m_paid == b.m_paid && a.m_vehicles == b.m_vehicles &&
+           a.m_own == b.m_own;
   }
 
 private:
   std::map<std::uint32_t, Entry> m_entries;
-  std::set<std::pair<std::uint32_t, std::uint64_t>> m_paid; // quest, reward
+  std::set<std::pair<std::uint32_t, std::uint64_t>> m_paid; // quest (or own key), reward
   std::map<std::uint64_t, std::int32_t> m_sessionItems;
   std::map<std::uint64_t, Vehicle> m_vehicles;
+  std::map<std::uint32_t, Own> m_own;
 };
 
 // The host's name as an entry keeps it (FNV-1a, 32 bits): "done with NAME"
