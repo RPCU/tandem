@@ -596,7 +596,20 @@ past_loading() {
     nap "$dir/$mark_file"
   done
   echo "  (a loading screen on the way: the log marked after it)"
-  mark
+  # Right after its last "back" line, not at the log's end: what the game
+  # said once its ticks came back is the scenario's to read (the test
+  # reset's "levels: our V is level N", said again a second after, was
+  # marked away and levels-host failed, 2026-12-06).
+  local back_at
+  back_at=$({ mirrored "$dir/$mark_file" "$mark_line" ||
+    remote "cd '$dir'; tail -n +$((mark_line + 1)) '$mark_file'"; } |
+    grep -anE 'watchdog: game thread back' | tail -1 | cut -d: -f1 || true)
+  if [ -n "$back_at" ]; then
+    mark_line=$((mark_line + back_at))
+    peer_mark=$(wc -l <"$peer_log" 2>/dev/null || echo 0)
+  else
+    mark
+  fi
 }
 # The game's "teleport: settled at X Y Z after N s" lines (TestReset.reds):
 # our V stood still 1 s over 4 ticks or more with no gap after a move. How many
