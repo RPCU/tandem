@@ -540,6 +540,13 @@ bool RunsFrozen(FreezePhase phase, FrozenNode node, bool grouped, bool activitie
 // after the session, it would start where its character may be gone; the
 // game starts it again as our V comes back (its distance conditions).
 bool HeldFrozen(FreezePhase phase, FrozenNode node);
+// What a phase node (questPhaseNodeDefinition: it starts a phase) is to the
+// freeze: `own`, its phase's class, unless that is the story's; then
+// `started`, the class of the phase it starts (Story when that one is in no
+// list). Phantom Liberty's ep1_open_world is in no list and starts Dogtown's
+// community and gate behind Dogtown's unfreezing trigger: refused as the
+// story's, they never ran on a guest (openworld-dogtown, 2026-12-06).
+FreezePhase StartedPhase(FreezePhase own, FreezePhase started);
 
 // Text replies need no arbiter here: the host applies them in the order
 // they arrive, on its game thread, and a reply whose choice entry is no

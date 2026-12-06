@@ -1483,6 +1483,25 @@ mr_hands_fixers_loop`), `dynamic_events`, `combat_zone_convoy`,
   `ep1\quest\ep1_bugfixing`. None was in the freeze's lists before
   2026-12-06: every one was a story phase on a frozen guest.
   [2.5-verified offline]
+- **What starts them** (2026-12-06, `ep1_open_world.questphase` read with
+  `tools/archive` `cr2w`): `ep1.questphase` starts `ep1_open_world` from
+  its `Base` input, unconditionally. In `ep1_open_world`'s graph, its
+  input starts at once `combat_zone_gate`, `ep1_community` (both phase
+  nodes with `unfreezingTriggerNodeRef` `#combat_zone_content_tr`,
+  Dogtown's area), `q306_spaceport` and `mr_hands_new_scenes_activators`;
+  behind a pause on `ep1_installed`: `ep1_vendors`, `ep1_world_encounters`,
+  the world and mini world stories; then on `ep1_active >= 1` the vehicle
+  metaquest, and on `ep1_side_content >= 1` (Dogtown open) the street
+  stories, `ep1_sandbox_activities`, `ep1_dynamic_events` (Dogtown's
+  trigger too), the convoys and drones. So the communities and the gate
+  run whatever the story's progress; the gigs and activities wait for the
+  gate's fact. [2.5-verified offline: archives] On a frozen guest of the
+  test save (Dogtown shut), teleported into Dogtown: one line
+  `freezing story phase` for `ep1_open_world` (depth 4) during the loading
+  screen, then about 189 refused repeats a second (13,635 in 72 s, none
+  before Dogtown): read as its trigger-gated phase nodes run again each
+  frame while refused. [inferred from one run's counts, openworld-dogtown
+  2026-12-06; the freeze's lines now name the node]
 
 ### 13.183 V's poses with no third-person animation: what the scenes and workspots author for each body (2026-11-28, read in the 2.50 archives with `tools/archive`; not run)
 

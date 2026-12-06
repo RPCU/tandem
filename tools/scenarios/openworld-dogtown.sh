@@ -5,6 +5,12 @@
 # taken into Dogtown (as strand-dogtown does) while grouped with the mock
 # host; the freeze names each Dogtown root it meets by its resource hash:
 # none may be frozen as the story's. Unattended: every check is read from the log.
+# The test save's Dogtown is shut (ep1_side_content 0) and is left so: its
+# community and gate start whatever the story's progress, behind Dogtown's
+# unfreezing trigger, from ep1_open_world (in no list; research story.md
+# §13.168); its gigs and activities wait for the gate's fact, grouped or not.
+# Entering Dogtown, ep1_open_world's phase nodes for them run: each is the
+# phase it starts (story::StartedPhase), so it runs and its phase is met.
 # Their resource hashes (FNV-1a 64 of the lower-case path, as
 # tools/archive/rdar.py fnv1a64): ep1_community, ep1_vendors,
 # mr_hands_fixers_loop, combat_zone_gate; ep1_sandbox_activities,
@@ -43,7 +49,13 @@ for _ in $(seq 12); do
   fi
   pause 5
 done
-[ -n "$met" ] || fail "no Dogtown open-world root (community, vendors, Mr. Hands' calls, gate) met as running within 60 s"
+if [ -z "$met" ]; then
+  # ep1_open_world's node starting the community or the gate, classed by it.
+  if whole | has -aE "quest: story phase 0x[0-9a-f]+ \\(resource 0x27f60c3155d87712\\) node [0-9]+ starts an open-world phase \\(resource 0x($world)\\)"; then
+    fail "ep1_open_world started Dogtown's community or gate, yet no Dogtown open-world root met as running within 60 s"
+  fi
+  fail "no Dogtown open-world root (community, vendors, Mr. Hands' calls, gate) met as running within 60 s, nor ep1_open_world starting one"
+fi
 ! whole | has -aE "quest: freezing story phase 0x[0-9a-f]+ \\(resource 0x($world|$activity)," ||
   fail "a Dogtown open-world root frozen as the story's"
 if whole | has -aE "quest: open-world activity phase 0x[0-9a-f]+ \\(resource 0x($activity)\\)"; then

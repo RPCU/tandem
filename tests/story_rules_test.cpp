@@ -195,6 +195,24 @@ TEST_CASE("story rules: what a frozen guest gives back") {
   CHECK_FALSE(story::HeldFrozen(P::Characters, N::OwnConversation));
 }
 
+TEST_CASE("story rules: a phase node is the phase it starts, under the story") {
+  using P = story::FreezePhase;
+  // ep1_open_world (in no list) starting Dogtown's community, its sandbox
+  // activities, Mr. Hands' gigs: each the class of what it starts.
+  CHECK(story::StartedPhase(P::Story, P::World) == P::World);
+  CHECK(story::StartedPhase(P::Story, P::Activity) == P::Activity);
+  CHECK(story::StartedPhase(P::Story, P::Gig) == P::Gig);
+  CHECK(story::StartedPhase(P::Story, P::Characters) == P::Characters);
+  // Starting a phase in no list (Dogtown's dynamic events): the story's.
+  CHECK(story::StartedPhase(P::Story, P::Story) == P::Story);
+  // A listed phase's own nodes keep its class, whatever they start: the
+  // open world's children run, an activity's wait with it.
+  CHECK(story::StartedPhase(P::World, P::Story) == P::World);
+  CHECK(story::StartedPhase(P::World, P::Activity) == P::World);
+  CHECK(story::StartedPhase(P::Activity, P::World) == P::Activity);
+  CHECK(story::StartedPhase(P::Gig, P::Story) == P::Gig);
+}
+
 TEST_CASE("conversations: a side character's talk with a guest's V, by what it writes") {
   using conversations::Kind;
   // 2.50's default_dialogs.questphase: 61 scenes (71 scene nodes), each once.

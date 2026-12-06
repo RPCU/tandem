@@ -150,6 +150,13 @@ constexpr const char *kStoryWriters[] = {
 constexpr const char *kConversations[] = {
     "questSceneNodeDefinition",
 };
+// A phase node: of a story phase, it is the phase it starts when that one is
+// listed (story::StartedPhase). ep1_open_world, in no list, starts Dogtown's
+// community and gate behind Dogtown's unfreezing trigger
+// (`unfreezingTriggerNodeRef`; research story.md §13.168): entering Dogtown,
+// the freeze refused about 3 of its nodes a frame (13,635 repeats in 72 s,
+// openworld-dogtown 2026-12-06) and neither started on a guest.
+constexpr const char *kPhaseNode = "questPhaseNodeDefinition";
 
 using ExecuteNodeFn = std::uint8_t (*)(void *phase, void *node, void *context, const void *socket,
                                        void *outputs);
@@ -183,6 +190,9 @@ std::atomic<std::uint64_t> g_togglesPassed{0};
 // the freeze can start; all of them or the freeze is off.
 std::array<RED4ext::CClass *, std::size(kStoryWriters)> g_storyWriters{};
 std::array<RED4ext::CClass *, std::size(kConversations)> g_conversations{};
+// kPhaseNode and its `phaseResource` (raRef: a ResourcePath, u64), the same.
+RED4ext::CClass *g_phaseNode = nullptr;
+std::uint32_t g_phaseNodeResource = 0;
 // Ownership (docs/architecture/quest-carryover.md, "Whose gig is it"): a
 // phase this game does not own waits. Story phases are the host's for the
 // whole session; a gig's phase is ours while we are apart from the host and
@@ -229,6 +239,8 @@ std::set<std::uint32_t> g_frozenPhases;
 // (pair-listen-vendor, 2026-12-06 20:37).
 std::set<std::tuple<std::uint32_t, std::uint16_t, std::uint8_t>> g_quietScenes;
 std::set<std::pair<std::uint32_t, std::uint16_t>> g_ownScenes; // started, each logged once
+// A story phase's phase nodes classed by the phase they start, each logged once.
+std::set<std::pair<std::uint32_t, std::uint16_t>> g_startNodes;
 
 // ---- guarded reads (no C++ objects with destructors in __try functions) ----
 
@@ -406,6 +418,32 @@ bool IsWorldToggle(void *node) {
   }
 }
 
+// The phase a phase node starts, by its resource path (guarded; 0: not a
+// phase node, an inline phase, or unreadable).
+std::uint64_t StartedResourceOf(void *node) {
+  if (!g_phaseNode || !g_phaseNodeResource)
+    return 0;
+  __try {
+    auto *type = static_cast<RED4ext::ISerializable *>(node)->GetType();
+    if (!type || !type->IsA(g_phaseNode))
+      return 0;
+    return *reinterpret_cast<const std::uint64_t *>(static_cast<const std::uint8_t *>(node) +
+                                                    g_phaseNodeResource);
+  } __except (EXCEPTION_EXECUTE_HANDLER) {
+    return 0;
+  }
+}
+
+// Under g_lock. What a phase of that resource is by the lists alone
+// (Story: in none).
+Owner ListedOwner(std::uint64_t resource) {
+  return g_allowed.contains(resource)           ? Owner::World
+         : g_activityPhases.contains(resource)  ? Owner::Activity
+         : g_gigs.contains(resource)            ? Owner::Gig
+         : g_characterPhases.contains(resource) ? Owner::Characters
+                                                : Owner::Story;
+}
+
 // A side characters' node by its class: kStoryWriters, kConversations or
 // neither (guarded; unreadable: said to write, so held). A conversation's
 // scene path in `scene` (0: unreadable, a quest's then).
@@ -576,9 +614,26 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
   // is a file write (and the logger's own lock).
   Owner owner = Owner::Story;
   std::vector<std::string> lines;
+  // A story phase's phase node: the class of the phase it starts.
+  const auto started = StartedResourceOf(node);
+  bool byStart = false;
   {
     std::lock_guard _(g_lock);
     owner = OwnerOf(phaseAddress, path, reinterpret_cast<std::uintptr_t>(context), lines);
+    if (started) {
+      const auto own = owner;
+      owner = story::StartedPhase(own, ListedOwner(started));
+      byStart = owner != own;
+      if (byStart && g_startNodes.insert({HashOf(path), nodeId}).second)
+        lines.push_back(std::format("quest: story phase {:#x} (resource {:#x}) node {} starts "
+                                    "{} phase (resource {:#x}): it is that phase's",
+                                    HashOf(path), ResourceOf(phaseAddress), nodeId,
+                                    owner == Owner::World      ? "an open-world"
+                                    : owner == Owner::Activity ? "an open-world activity"
+                                    : owner == Owner::Gig      ? "a gig"
+                                                               : "the side characters'",
+                                    started));
+    }
   }
   for (const auto &line : lines)
     log::Debug("{}", line);
@@ -623,7 +678,8 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
   {
     std::lock_guard _(g_lock);
     ++g_refused;
-    firstOfPhase = held && g_frozenPhases.insert(hash).second;
+    // (A node classed by the phase it starts said so as it was met.)
+    firstOfPhase = held && !byStart && g_frozenPhases.insert(hash).second;
     // Kept once per signal: the engine wakes some nodes (scenes, phones)
     // again and again while they wait.
     auto key = std::make_tuple(path, nodeId, socketName);
@@ -640,12 +696,12 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
     }
   }
   if (firstOfPhase)
-    log::Debug("quest: freezing {} phase {:#x} (resource {:#x}, depth {})",
+    log::Debug("quest: freezing {} phase {:#x} (resource {:#x}, depth {}, node {})",
                gig                          ? "gig"
                : activity                   ? "open-world activity"
                : owner == Owner::Characters ? "side characters' story in a"
                                             : "story",
-               hash, ResourceOf(phaseAddress), depth);
+               hash, ResourceOf(phaseAddress), depth, nodeId);
   if (firstQuiet)
     log::Info("quest: a side character's conversation is not started for our V (phase {:#x} "
               "node {}, scene {:#x} {}): {}",
@@ -851,11 +907,16 @@ bool CheckQuests() {
     if (!g_conversations[i])
       missing += std::format("{}{}", missing.empty() ? "" : ", ", kConversations[i]);
   }
+  g_phaseNode = rtti->GetClass(kPhaseNode);
+  const auto *started = g_phaseNode ? g_phaseNode->GetProperty("phaseResource") : nullptr;
+  g_phaseNodeResource = started ? started->valueOffset : 0;
+  if (!g_phaseNodeResource)
+    missing += std::format("{}{}.phaseResource", missing.empty() ? "" : ", ", kPhaseNode);
   if (!nodes)
     FeatureOff(f, "the quest node hook's layouts differ from 2.50");
   else if (!missing.empty())
     FeatureOff(f, std::format("no RTTI class {}: a frozen guest's side characters would write "
-                              "its story or talk to its V",
+                              "its story or talk to its V, or Dogtown's open world wait",
                               missing));
   else if (replay)
     FeatureOn(f);
@@ -890,6 +951,7 @@ bool SetQuestFreeze(bool on) {
     g_frozenPhases.clear();
     g_quietScenes.clear();
     g_ownScenes.clear();
+    g_startNodes.clear();
   }
   ReopenConversations();
   const int given = GiveBack(held);
@@ -912,6 +974,7 @@ int DropQuestFreeze() {
     g_frozenPhases.clear();
     g_quietScenes.clear();
     g_ownScenes.clear();
+    g_startNodes.clear();
   }
   ReopenConversations();
   log::Info("quest: own quests' freeze ends, {} held signals dropped (our own save loads next)",
