@@ -230,15 +230,20 @@ perk`, `test stamina full`, `test blade report`, `BladeTest.reds`; arm
   brake, accelerate and explode hacks on the copy of a car another V
   drives (`VehicleComponentPS.OnVehicleOverride…`) are not applied to the
   copy but sent (`VehicleHack`, through the host) to the driver's game,
-  which applies them to its car (`ForceBrakesUntilStoppedOrFor`,
-  `ActivateNetrunnerQuickhack`); taking control of such a car (or of one
+  which applies them to its car as the police netrunner's hack on V's car
+  (brakes: `ForceBrakesUntilStoppedOrFor` for the hack's length) or as the
+  quickhack itself (accelerate: `ActivateNetrunnerQuickhack`, which the
+  engine ends after its length, research §13.238); the wheel is the
+  driver's again when it lets go (`hacks: the car we drive is ours
+again`, with how long it held; one still on 15 s past its length is
+  said too); taking control of such a car (or of one
   another V drives remotely, or of a partner's own car) is refused, the
   hacker told who drives it; a shared one is handed to the hacker's game
   while it drives it ([`remote-views.md`](remote-views.md)). One on a shared
   vehicle no V drives goes to every game (`TrafficHack`): its owner applies
   it, the others mark it (`devices.md`, "A partner's hack, marked"). Not
   yet verified in game (scenarios `hacks-upload`, `hacks-guest`,
-  `hacks-car`, `traffic-hack`).
+  `hacks-car`, `pair-car-hack`, `traffic-hack`).
   **Breach Protocol** (`scripts/tandem/Breach.reds`, devices.md "Breach
   Protocol"; built as planned, `Breach{access point, programs}` to the
   host, not yet run in game): the minigame is the breacher's, with its

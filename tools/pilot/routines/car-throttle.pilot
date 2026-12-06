@@ -1,0 +1,7 @@
+# Our V at the wheel holds the throttle straight ahead, then brakes and
+# stays at the wheel (pair-car-hack: a partner's brakes quickhack lands on
+# the moving car, the wheel ours again after it).
+limit 40
+stick left 0 1 12
+stick left 0 -1 2
+optional until speed < 1 timeout 10
