@@ -328,9 +328,9 @@ Not built, in the order I would do them:
 ## Scenarios to run in game
 
 `tools/scenario.sh wheels-guest wheels-bike wheels-host gunner-turret
-passenger-combat wheels-guest-area` (`wheels-host` from the driver's seat of
-a car on a street with people around, `gunner-turret` from the driver's seat
-of an armed vehicle).
+passenger-combat wheels-guest-area` (`wheels-host` puts our V at the wheel
+of its own car itself, `take_car`; `gunner-turret` from the driver's seat of
+an armed vehicle, by hand).
 
 - **wheels-guest**: the game joins a mock host that drives round V. Our
   shot (`wheels shoot`) and our V on its gun (`wheels gun`) go to it; its
