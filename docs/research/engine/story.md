@@ -2285,3 +2285,55 @@ home". Read with `tools/archive/owncontent.py` (and its catalogue,
   graph waits where its save left it whatever facts, journal or pin say;
   an activity's community activated at its phase's input stays.
   [2.5-untested]
+
+### 13.250 Whose content a quest phase or a conversation is, by the game's data alone: what the journal and the graphs say, and what they do not (2026-12-06, the 2.50 quest phases and journals read with `tools/archive/ownership.py`; not run)
+
+For removing the hand lists (core `openworld::kWorldPhases`,
+`kActivityPhases`, `kGigPhases`, `conversations.inc`; the user,
+2026-12-06: nothing hardcoded).
+
+- **The journal types every quest**: `base` and `ep1`
+  `journal\cooked_journal.journal` (the second rooted at `ep1/`), 409
+  `gameJournalQuest`s: MainQuest 92, StreetStory 90, MinorQuest 85,
+  Contract 48, SideQuest 47, VehicleQuest 36, CyberPsycho 17, couriers 3.
+  The NCPD activities that have a quest are Contract
+  (`quests/minor_activities/*`), Regina's cyberpsychos CyberPsycho beside
+  MinorQuest in `quests/minor_quest`; one car-dealer quest is MinorQuest
+  (`quests/vehicle_metaquest/archer_bandit`), the game-version trackers and
+  `quests/meta` MainQuest. A journal path names its quest by its prefix.
+  [2.5-static]
+- **A quest phase names no owner of its own**: `questQuestPhaseResource`
+  is its graph alone; a `questPhaseNodeDefinition` its `phaseResource`
+  and an inline `phaseGraph`. What it writes is what tells: its
+  `questJournal*_NodeType`s' paths (a quest's entries, a pin's phase), its
+  facts (`questSetVar_NodeType`, untyped names), its calls, scenes,
+  spawns. 3529 phase files, 206 MB uncompressed (median 26 KB): reading a
+  subtree at run time means loading it (`ResourceLoader`), its children
+  being references. [2.5-static]
+- **The rule tried** (`ownership.py`'s docstring: a file's own kind by the
+  types of the quests its journal nodes write; from the root down, the
+  outermost phase whose subtree writes no story quest takes its subtree's
+  kind, a mixed one is a router) **agrees with today's verdicts on 2590 of
+  the 3413 phases reached and differs on 823**: combat and dynamic events
+  (no journal: Activity today, World by the rule, 254), the holocalls (135)
+  and the quests' bugfixing phases (134: no journal, only calls and facts:
+  the story today, World by the rule), Dogtown's dynamic events,
+  mini world stories, convoys and drones (the story today, started by
+  `ep1_open_world`: World by the rule), Regina's `open_world_cyberpsychos`
+  and two hustles that start a vehicle minor quest (mq043, mq046, mq047:
+  activities today, the story by type), `sts_ep1_08`'s cleanup (a minor
+  quest), the car dealers (`archer_bandit` makes them the story unless the
+  majority of their quests decides); the 83 street-story phases reached
+  through `open_world_bugfixing` first are the walk's, not the rule's.
+  What decides World against Activity (an encounter that follows the
+  region's leader against what every game runs) and the story against the
+  world for a phase that writes no journal is in no type: in node classes
+  at best (calls, combat, rewards), in fact names at worst. [inferred]
+- **Conversations**: with a journal write counted as the story when its
+  entry belongs to a `gameJournalQuest` (a point-of-interest pin never),
+  `conversations.py`'s 61 verdicts and closed options are unchanged (0
+  differ); facts still by name. Counting a fact as the story when a phase
+  whose own kind is the story reads it instead changes 18 (the holocall
+  flags `holo_v_calls_*_done` count, `sq024_intro_dialogues_done` and
+  `q105_04c_shop_visited` do not): a fact's owner is not in the data.
+  [2.5-static]
