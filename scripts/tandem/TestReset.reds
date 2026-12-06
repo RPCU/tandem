@@ -351,6 +351,16 @@ public class TandemTestReset {
         ArrayPush(this.m_left, "not alive");
       }
     }
+    // A seat's restrictions on a V no seat holds (Vehicles.reds
+    // LiftLeftSeatRestrictions): a V put out of a wreck while down kept the
+    // seat's DriverCombatFirearms through every reset, and arms-guest drew
+    // nothing (revive-wreck, 2026-12-06).
+    if onFoot {
+      let lifted = TandemVehicles.LiftLeftSeatRestrictions(player);
+      if StrLen(lifted) > 0 {
+        TandemNative.Log(s"test reset: a seat's restrictions taken off our V on foot (\(lifted))");
+      }
+    }
     let police = GameInstance.GetScriptableSystemsContainer(this.m_game).Get(n"PreventionSystem") as PreventionSystem;
     if IsDefined(police) && police.IsChasingPlayer() {
       ArrayPush(this.m_left, s"police heat \(police.GetHeatStageAsInt())");

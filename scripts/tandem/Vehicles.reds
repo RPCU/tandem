@@ -42,8 +42,19 @@ public abstract class TandemVehicles {
   // The game's own forced way out of a seat: an instant unmount naming only
   // the one getting out, as the vehicle state machine does for a V killed
   // on a bike or thrown out (ImmediateExitWithForceEvents.Unmount,
-  // final.reds 550633). The state machine then leaves its vehicle states.
-  public static func PutOut(game: GameInstance, child: ref<GameObject>) -> Void {
+  // final.reds 550633). A living V's state machine then leaves its vehicle
+  // states by their forced exit (VehicleEventsTransition.OnForcedExit,
+  // final.reds 286285: out of the seat's workspot, the seat's restrictions
+  // off). A V that is down (in its death state, Revive.reds) never ran that
+  // exit: put out beside a wreck, it went on playing the seat's workspot and
+  // kept the seat's GameplayRestriction.DriverCombatFirearms on foot, so no
+  // arm cyberware or melee weapon could be drawn until another car's exit
+  // took it off (revive-wreck, then arms-guest, 2026-12-06). So both are
+  // done here as that exit does them. Returns what was taken off, for the
+  // log ("" for nothing).
+  public static func PutOut(game: GameInstance, child: ref<GameObject>) -> String {
+    let car: wref<VehicleObject>;
+    let seated = VehicleComponent.GetVehicle(game, child, car) && IsDefined(car);
     let info: MountingInfo;
     info.childId = child.GetEntityID();
     let request = new UnmountingRequest();
@@ -51,6 +62,57 @@ public abstract class TandemVehicles {
     request.mountData = new MountEventData();
     request.mountData.isInstant = true;
     GameInstance.GetMountingFacility(game).Unmount(request);
+    if !seated {
+      return "";
+    }
+    GameInstance.GetWorkspotSystem(game).UnmountFromVehicle(car, child, true);
+    return TandemVehicles.LiftSeatRestrictions(child, car);
+  }
+
+  // What a seat puts on its rider, taken off as its exit takes it off
+  // (VehicleTransition.SetVehicleStatusEffects, final.reds 281704): driver
+  // combat's weapons only where the car allows combat with firearms (a
+  // bike's own record on a bike), else no weapons (one stack: a quest's may
+  // be under it). Returns the record taken off ("" for nothing).
+  public static func LiftSeatRestrictions(rider: ref<GameObject>, car: ref<VehicleObject>) -> String {
+    let firearms = false;
+    let record = TweakDBInterface.GetVehicleRecord(car.GetRecordID());
+    if VehicleComponent.GetVehicleAllowsCombat(rider.GetGame(), car) && IsDefined(record) && IsDefined(record.VehDataPackage()) {
+      let kind = record.VehDataPackage().DriverCombat().Type();
+      firearms = Equals(kind, gamedataDriverCombatType.Doors) || Equals(kind, gamedataDriverCombatType.Standard);
+    }
+    if !firearms {
+      if !StatusEffectSystem.ObjectHasStatusEffect(rider, t"GameplayRestriction.NoWeapons") {
+        return "";
+      }
+      StatusEffectHelper.RemoveStatusEffect(rider, t"GameplayRestriction.NoWeapons", 1u);
+      return "GameplayRestriction.NoWeapons";
+    }
+    let bike = IsDefined(car as BikeObject);
+    let effect = bike ? t"GameplayRestriction.DriverCombatBikeWeapons" : t"GameplayRestriction.DriverCombatFirearms";
+    if !StatusEffectSystem.ObjectHasStatusEffect(rider, effect) {
+      return "";
+    }
+    StatusEffectHelper.RemoveStatusEffect(rider, effect);
+    return bike ? "GameplayRestriction.DriverCombatBikeWeapons" : "GameplayRestriction.DriverCombatFirearms";
+  }
+
+  // A seat's restrictions left on a rider no seat holds any more (driver
+  // combat's weapons, no weapons): what the test reset takes off a V on foot
+  // (TestReset.reds), all stacks. Returns the records taken off, joined.
+  public static func LiftLeftSeatRestrictions(rider: ref<GameObject>) -> String {
+    let lifted = "";
+    let effects = [t"GameplayRestriction.DriverCombatFirearms", t"GameplayRestriction.DriverCombatBikeWeapons", t"GameplayRestriction.NoWeapons"];
+    let names = ["GameplayRestriction.DriverCombatFirearms", "GameplayRestriction.DriverCombatBikeWeapons", "GameplayRestriction.NoWeapons"];
+    let i = 0;
+    while i < ArraySize(effects) {
+      if StatusEffectSystem.ObjectHasStatusEffect(rider, effects[i]) {
+        StatusEffectHelper.RemoveStatusEffect(rider, effects[i]);
+        lifted += (StrLen(lifted) > 0 ? ", " : "") + names[i];
+      }
+      i += 1;
+    }
+    return lifted;
   }
 
   // Where `child` would stand getting out of `vehicle`: the game's own exit
