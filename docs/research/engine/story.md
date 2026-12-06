@@ -736,6 +736,14 @@ layer)` and `InteractionSetChoicesEvent` do. [2.5-verified]
   - `GenericTalk` deactivates ~1.2 s after it activates and activates again
     a second later, our V still and looking at the body (the crowd talk's
     own logic, not ours); `ReturnTalk` stays active. [2.5-verified]
+  - With a dialogue's choices on our screen (`UIInteractions.DialogChoiceHubs`
+    not empty, our V at tier 2), the `ReturnTalk` layer of a vendor's proxy
+    (Viktor's, our choice on it) never activated, our V 1.3 m in front of
+    it looking at it for 2 s: 7 runs on 2026-12-06 (pair-listen-vendor,
+    pair-listen-guest, a guest on instance c; the hub its own Viktor's
+    dialogue's or mq033's mural's). No run has had that layer on a vendor's
+    proxy with no dialogue up: whether the hub, the scene holding V or the
+    proxy keeps it off is not separated. [2.5-verified]
 - **A dump that crashed the game**: reading `HotSpotLayerDefinition`'s
   Codeware fields (`group`, `priorityMultiplier`, `areaFilterDefinition`,
   `gameLogicFilterDefinition` and the prereqs' class names) in a loop over

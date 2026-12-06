@@ -331,6 +331,7 @@ public class TandemPrompts {
     }
     let hub: InteractionChoiceHubData;
     let read = false;
+    let talking = false;
     let i = ArraySize(this.m_bodies) - 1;
     while i >= 0 {
       let b = this.m_bodies[i];
@@ -341,9 +342,10 @@ public class TandemPrompts {
         if b.offerTick == tick && IsDefined(player) {
           if !read {
             hub = this.Hub();
+            talking = TandemPrompts.Talking(this.m_game, player);
             read = true;
           }
-          this.Carry(player, b, hub);
+          this.Carry(player, b, hub, talking);
         } else if b.kind != 0 {
           this.Withdraw(b, "no longer offered");
         }
@@ -496,7 +498,9 @@ public class TandemPrompts {
   }
 
   // This tick's offer, on the game's interaction.
-  private func Carry(player: ref<PlayerPuppet>, b: ref<TandemPromptBody>, hub: InteractionChoiceHubData) -> Void {
+  // `talking`: a conversation holds our V (Talking): no body is judged
+  // meanwhile, and the layer gets its 2 s (1.5 s active) again after it.
+  private func Carry(player: ref<PlayerPuppet>, b: ref<TandemPromptBody>, hub: InteractionChoiceHubData, talking: Bool) -> Void {
     let now = this.m_now;
     let changed = b.kind != b.offerKind || b.id != b.offerId || NotEquals(b.text, b.offerText);
     if changed {
@@ -528,6 +532,10 @@ public class TandemPrompts {
       b.layerOn = true;
       b.layerSince = now;
     }
+    if talking {
+      b.layerSince = now;
+      b.activeSince = now;
+    }
     let active = this.ActiveFor(player, b);
     if active && !b.active {
       b.active = true;
@@ -550,7 +558,7 @@ public class TandemPrompts {
       // Our V right in front of it, looking at it, the layer on for 2 s,
       // and the game never once activated it: not a layer of this body,
       // or not a body the scanner sees.
-      if b.activations == 0 && now - b.layerSince >= 2.0 && this.Faces(player, b) {
+      if !talking && b.activations == 0 && now - b.layerSince >= 2.0 && this.Faces(player, b) {
         if b.facedSince < 0.0 {
           b.facedSince = now;
         } else if now - b.facedSince >= 2.0 {
@@ -584,7 +592,7 @@ public class TandemPrompts {
     // ours on, while no prompt we draw is up, goes back to drawn prompts:
     // when it is the game's own look-at target and the game's prompt holds
     // something else,
-    let judged = b.shows == 0 && !(hub.active && TandemPrompts.IsDrawn(hub.id));
+    let judged = !talking && b.shows == 0 && !(hub.active && TandemPrompts.IsDrawn(hub.id));
     if judged && GameInstance.GetInteractionManager(this.m_game).IsInteractionLookAtTarget(player, b.body) {
       this.Fallback(b, s"it is the game's interaction target, our choice is set and the game shows \(TandemPrompts.HubWords(hub))");
       return;
@@ -716,6 +724,25 @@ public class TandemPrompts {
     let to = Vector4.Normalize(aim - eye);
     let view = Vector4.Normalize(GameInstance.GetCameraSystem(this.m_game).GetActiveCameraForward());
     return Vector4.Dot(view, to) >= 0.94;
+  }
+
+  // A conversation holds our V: a dialogue's choices on screen (the UI's
+  // dialogue hubs), or a scene holds it at tier 2 and up. Its choices own
+  // the interaction key, and the game activated no layer of a vendor's
+  // proxy meanwhile (research story.md §13.153): no prompt is judged then.
+  public static func Talking(game: GameInstance, player: ref<PlayerPuppet>) -> Bool {
+    if !IsDefined(player) {
+      return false;
+    }
+    if PlayerPuppet.GetSceneTier(player) >= 2 {
+      return true;
+    }
+    let board = GameInstance.GetBlackboardSystem(game).Get(GetAllBlackboardDefs().UIInteractions);
+    if !IsDefined(board) {
+      return false;
+    }
+    let dialogs = FromVariant<DialogChoiceHubs>(board.GetVariant(GetAllBlackboardDefs().UIInteractions.DialogChoiceHubs));
+    return ArraySize(dialogs.choiceHubs) > 0;
   }
 
   // The game's interaction prompt, as its UI is told.

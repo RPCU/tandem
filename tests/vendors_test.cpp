@@ -53,9 +53,16 @@ TEST_CASE("a shop opens on our own world's vendor, and says why when it does not
   ask.distance = vendors::kReach;
   CHECK(Decide(ask) == Shop::Open);
   for (const auto shop : {Shop::NotVendor, Shop::Unknown, Shop::Far})
-    CHECK_FALSE(vendors::Prompts(shop));
+    CHECK_FALSE(vendors::Prompts(shop, false));
   for (const auto shop : {Shop::Open, Shop::Dead, Shop::Busy, Shop::NotHere, Shop::Locked})
-    CHECK(vendors::Prompts(shop));
+    CHECK(vendors::Prompts(shop, false));
+  // A conversation holds our V (Viktor's own dialogue on a guest, its shop's
+  // option in it): its choices own the key, no prompt of any answer; the
+  // shop itself still opens (`vendor open` asks Decide alone).
+  for (const auto shop : {Shop::Open, Shop::NotVendor, Shop::Unknown, Shop::Far, Shop::Dead,
+                          Shop::Busy, Shop::NotHere, Shop::Locked})
+    CHECK_FALSE(vendors::Prompts(shop, true));
+  CHECK(Decide(Beside()) == Shop::Open);
 
   // Dead: the owner's NPC, the session's word, or our own world's copy.
   ask = Beside();
