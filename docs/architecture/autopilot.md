@@ -46,7 +46,7 @@ names it relies on are tagged in
 | walk, sprint, crouch, jump, dodge, slide | pad (`walk`, `press`, `stick`)                  |
 | look, aim                                | script (`act look`), else pad (`face`)          |
 | draw, holster                            | script (`act equip`)                            |
-| fire                                     | pad's trigger; script (`act fire`) once proven  |
+| fire                                     | pad's trigger (`act fire` fires nothing)        |
 | reload, melee, grenade                   | pad                                             |
 | quickhack                                | script (`act hack`)                             |
 | grab, takedown                           | script (`act takedown`)                         |

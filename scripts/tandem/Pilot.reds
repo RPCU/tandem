@@ -564,8 +564,10 @@ public class TandemPilot {
   }
 
   // fire [SECONDS] | fire stop: the trigger of the weapon in V's hands held
-  // for SECONDS (0.4), the way quests make V shoot (QuestForceShoot): the
-  // weapon's own state machine fires, with its ammo, recoil and sound.
+  // for SECONDS (0.4), the way quests make V shoot (QuestForceShoot). It
+  // fired nothing from a car seat (pair-car-gunfight, 2026-12-06): 2.50's
+  // shoot decisions also want the RangedAttack input (autopilot.md
+  // §14.1.4); routines fire with the pad's trigger.
   private func Fire(player: ref<PlayerPuppet>, arg: String, now: Float) -> String {
     if Equals(arg, "stop") {
       this.StopFire();

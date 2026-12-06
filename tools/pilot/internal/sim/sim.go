@@ -249,6 +249,9 @@ func (s *Sim) step(dt float64) {
 	}
 	left, right := s.sticks[pad.LeftStick], s.sticks[pad.RightStick]
 	gas, brake := s.triggers[pad.RT], s.triggers[pad.LT]
+	if s.weapon {
+		gas = 0
+	}
 	if !s.reads() || s.down {
 		left, right, gas, brake = [2]float64{}, [2]float64{}, 0, 0
 	}
@@ -299,7 +302,7 @@ func (s *Sim) step(dt float64) {
 	s.fire()
 }
 
-// fire: the forced shot (act fire), a shot every 0.15 s, a hit when the
+// fire: the trigger held or the forced shot (act fire), a shot every 0.15 s, a hit when the
 // view is on the target.
 func (s *Sim) fire() {
 	if s.fireTo.After(s.now) && s.weapon {
@@ -404,7 +407,9 @@ func (s *Sim) Trigger(t pad.Trigger, value float64) error {
 	if value > 0 {
 		s.used()
 	}
-	if t == pad.RT && !s.inCar && s.reads() && value > 0.5 && s.weapon {
+	// A gun drawn in a seat (driver combat, a passenger leaning out) fires
+	// on the trigger as on foot; it is no throttle then.
+	if t == pad.RT && s.reads() && value > 0.5 && s.weapon {
 		s.fireTo = s.now.Add(200 * time.Millisecond)
 	}
 	// A melee swing (fists, a blade, arm cyberware): a hit on the target

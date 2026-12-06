@@ -1,7 +1,9 @@
 # Our V seated in a car, at the wheel or a passenger, its gun drawn from
-# the seat (tools/game.sh cmd wheels draw): bursts of the game's own forced
-# shot at the nearest NPC hostile to us, the view on it, until it is down
-# (pair-car-gunfight: driver combat and a passenger leaning out).
+# the seat (tools/game.sh cmd wheels draw): the pad's trigger (left mouse,
+# the seat's fire as on foot) pulled at the nearest NPC hostile to us, the
+# view on it, until it is down (pair-car-gunfight: driver combat and a
+# passenger leaning out). Not `act fire`: QuestForceShoot fired nothing
+# from a seat (autopilot.md §14.1.4).
 limit 90
 needs veh == 1
 sim car 0 0 seated
@@ -13,12 +15,12 @@ if weapon == 0
   act equip weapon
 end
 until weapon == 1 timeout 8
-repeat 12
+repeat 20
   if tdead == 0
     optional act look target 1
-    wait 0.4
-    act fire 0.6
-    wait 0.9
+    optional face target tolerance 4 timeout 2
+    trigger rt 1 0.25
+    wait 0.5
   end
 end
 until tdead == 1 timeout 5
