@@ -1834,7 +1834,11 @@ boss_fight() {
   if [ -z "${BOSS_LATE:-}" ]; then
     partner_join
     me=$(psince | grep -oE 'in the session as player [0-9]+' | tail -1 | awk '{ print $NF }')
-    pcmd god on
+    # The partner's V takes the boss's hits (checked below), never down:
+    # "god immortal". Under "god on" (Invulnerable, GodMode.reds) the
+    # engine ends every hit on it before DealDamages, where the hit lines
+    # are said (InvulnerabilityCheck: no damage, final.reds 2.50:175783).
+    pcmd god immortal
   fi
   cmd god on
   mark
@@ -1864,7 +1868,7 @@ boss_fight() {
     pause 3 # settle: its phase moves on here alone before anyone joins; no line shows it
     partner_join
     me=$(psince | grep -oE 'in the session as player [0-9]+' | tail -1 | awk '{ print $NF }')
-    pcmd god on
+    pcmd god immortal
   fi
   [ -n "$me" ] || fail "the partner's player number was not in its log"
   note "the partner is player $me"
