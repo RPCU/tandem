@@ -1,19 +1,16 @@
 // The riders of our crowd cars near another V (riders.hpp; engine facts
-// docs/research/engine/traffic-police.md §13.217, §13.221, §13.231).
+// docs/research/engine/traffic-police.md §13.217, §13.221).
 //
 // A crowd car's gameSimpleOccupantSlotSpawner spawns its rolled riders when
 // the car turns to its full appearance (entAppearanceStatusEvent), which the
 // entity visual controller system decides from our camera alone (about 17 m);
-// the riders are population entities of kind 2, which the population system
-// attaches only near or in sight of our camera and otherwise keeps detached
-// in its pool, even within its spheres around our V. Its forced places (x,
-// y, radius: up to six, its GPS route's among them, cleared and refilled at
-// each reference update) attach what lies in them, but only kinds 0 and 1.
-// A car near another V and far from ours: no rider spawned, or one spawned
-// earlier kept detached. So, for each other V: its place is appended to the
-// forced places after each reference update (the engine's own append), the
-// places' read also counts a kind 2 entity within one of ours (hooked: the
-// engine's own read first, every other entity and place as it says), and the
+// the riders are population entities, which the population system keeps in
+// our world within its reference spheres around our V, or within one of its
+// forced places (x, y, radius: up to six, its GPS route's among them, cleared
+// and refilled at each reference update). A car near another V and far from
+// ours: no rider spawned, or one spawned earlier kept out of the world
+// (detached). So, for each other V: its place is appended to the forced
+// places after each reference update (the engine's own append), and the
 // cars of ours near it get their spawner's own spawn.
 //
 // Behind a check of the measured code (2.50): the append (whole), the forced
@@ -55,16 +52,11 @@ constexpr std::uint32_t kReferenceUpdate = 4031648472;
 // The forced places' append (0x1421DA910): (list, {x, y, radius}) -> false
 // when full (six).
 constexpr std::uint32_t kAddPlace = 1282348787;
-// Their read (0x1403C3BDC; hooked): an entity of kind 0 or 1 within one of
-// them is in range whatever its sphere and attached at once, not pooled (the
-// pooling's update, 0x1403C2E0C).
+// Their read (0x1403C3BDC): an entity of kind 0 or 1 within one of them is in
+// range whatever its sphere (the pooling's update, 0x1403C2E0C). Never give it
+// a C++ detour: its caller keeps rdx across the call (§13.231; every game
+// crashed loading a save).
 constexpr std::uint32_t kInPlaces = 3607762575;
-// A population entity's record (the pooling update's map +0xF8): its x, y,
-// and its kind (+0x4D & 0xF); a car's riders are kind 2 (§13.231).
-constexpr std::size_t kRecordX = 0x40;
-constexpr std::size_t kRecordY = 0x44;
-constexpr std::size_t kRecordKind = 0x4D;
-constexpr std::uint8_t kRiderKind = 2;
 // The occupant spawner's spawn (0x1407D939C) and its appearance handler
 // (0x1407D933C), which calls it when the car turns to its full appearance.
 constexpr std::uint32_t kSpawn = 3339523767;
@@ -77,8 +69,6 @@ constexpr std::uint32_t kSpawnerSize = 0x158;
 // The population system's forced places (12 bytes each), their count at
 // +0x48 of the list.
 constexpr std::size_t kPlaces = 0x1C80;
-constexpr std::size_t kPlaceCount = 0x48;
-constexpr std::uint32_t kPlacesMax = 6;
 // The occupant spawner: its riders rolled (count), rolled at all, spawned,
 // and a player getting in (the riders' spawn cancelled).
 constexpr std::size_t kRolledCount = 0x118;
@@ -127,21 +117,13 @@ constexpr std::array<std::uint8_t, 6> kHandlerRolled{0x44, 0x38, 0x89, 0x4C, 0x0
 
 using UpdateFn = void (*)(void *population);
 using AddFn = bool (*)(void *list, const float *place);
-using InPlacesFn = bool (*)(void *population, const std::uint8_t *record);
 using SpawnFn = void (*)(void *spawner);
 
 UpdateFn g_original = nullptr;
 void *g_target = nullptr;
 AddFn g_add = nullptr;
-InPlacesFn g_inPlaces = nullptr;
-void *g_inPlacesTarget = nullptr;
 SpawnFn g_spawn = nullptr;
 std::atomic<bool> g_armed{false};
-// The first of the forced places that are ours (the engine's come first), as
-// the last reference update left them.
-std::atomic<std::uint32_t> g_firstOurs{kPlacesMax};
-// Riders' checks our places answered in range (job threads; read for the log).
-std::atomic<std::uint64_t> g_kept{0};
 const RED4ext::CClass *g_spawnerClass = nullptr;
 
 std::mutex g_lock;
@@ -180,9 +162,6 @@ void Detour(void *population) {
     }
   }
   auto *list = reinterpret_cast<std::uint8_t *>(population) + kPlaces;
-  std::uint32_t first = 0;
-  std::memcpy(&first, list + kPlaceCount, sizeof first);
-  g_firstOurs.store(count ? first : kPlacesMax, std::memory_order_relaxed);
   for (std::uint32_t i = 0; i < count; ++i) {
     const float place[3]{places[2 * i], places[2 * i + 1], traffic::kRiderKeep};
     if (!g_add(list, place)) {
@@ -191,35 +170,6 @@ void Detour(void *population) {
       break;
     }
   }
-}
-
-// Any thread (the pooling update's job, for each entity it weighs): the
-// engine's read, then a car's rider within one of our places, as the engine
-// reads a place (x, y within its radius).
-bool InPlacesDetour(void *population, const std::uint8_t *record) {
-  if (g_inPlaces(population, record))
-    return true;
-  if (!g_armed.load(std::memory_order_relaxed) || !population || !record ||
-      (record[kRecordKind] & 0xF) != kRiderKind)
-    return false;
-  const auto *list = reinterpret_cast<const std::uint8_t *>(population) + kPlaces;
-  std::uint32_t count = 0;
-  std::memcpy(&count, list + kPlaceCount, sizeof count);
-  if (count > kPlacesMax)
-    count = kPlacesMax;
-  float x = 0, y = 0;
-  std::memcpy(&x, record + kRecordX, sizeof x);
-  std::memcpy(&y, record + kRecordY, sizeof y);
-  for (auto i = g_firstOurs.load(std::memory_order_relaxed); i < count; ++i) {
-    float place[3]{};
-    std::memcpy(place, list + 12 * i, sizeof place);
-    const float dx = place[0] - x, dy = place[1] - y;
-    if (dx * dx + dy * dy < place[2] * place[2]) {
-      g_kept.fetch_add(1, std::memory_order_relaxed);
-      return true;
-    }
-  }
-  return false;
 }
 
 void *SpawnerOf(RED4ext::ent::Entity *vehicle) {
@@ -263,15 +213,6 @@ std::string InstallPartnerRiders(const RED4ext::v1::Sdk *sdk, RED4ext::v1::Plugi
                             reinterpret_cast<void **>(&g_original))) {
     FeatureOff(f, "could not hook the population system's reference update");
     g_target = nullptr;
-    return "off (hook refused)";
-  }
-  g_inPlacesTarget = reinterpret_cast<void *>(in);
-  if (!sdk->hooking->Attach(handle, g_inPlacesTarget, reinterpret_cast<void *>(&InPlacesDetour),
-                            reinterpret_cast<void **>(&g_inPlaces))) {
-    FeatureOff(f, "could not hook the population system's forced places' read");
-    sdk->hooking->Detach(handle, g_target);
-    g_target = nullptr;
-    g_inPlacesTarget = nullptr;
     return "off (hook refused)";
   }
   return "hooked (armed by the first frame's check)";
@@ -341,9 +282,8 @@ void RunRiderSpawns() {
   if (spawned) {
     g_spawnedTotal += spawned;
     log::Debug("partner riders: {} car(s) of ours near another V spawned their riders ({} in "
-               "all; forced places refused full: {}; riders our places held in range: {} "
-               "checks)",
-               spawned, g_spawnedTotal, refused, g_kept.load(std::memory_order_relaxed));
+               "all; forced places refused full: {})",
+               spawned, g_spawnedTotal, refused);
   }
 }
 } // namespace tandem::plugin::engine

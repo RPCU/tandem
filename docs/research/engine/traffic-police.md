@@ -567,9 +567,20 @@ distantOnly)`) and enable (`0x142BD257C`, hash 2891845843, `(crowd, key)`)
 - **So** a rider the camera does not see is in no game's world, near V or
   not; the partner's forced place (§13.221) held none: pair-partner-riders
   (2026-12-06 04:35), 7 riders spawned near the partner, every one
-  detached. tandem's read (`0x1403C3BDC`, hooked after the engine's own)
-  also counts a kind 2 entity within one of the places it appended
-  (`engine/riders.cpp`). [2.5-untested]
+  detached. [2.5-verified]
+- **The read cannot take a C++ detour**: its caller in the pooling update
+  passes the record in `rdx` (`0x1403C2F6B`), calls the read
+  (`0x1403C2F71`), then the kind's sub-list getter `0x1403C3B84`
+  (`test byte [rdx+0x4D], 0xF`) without reloading `rdx`: the compiler knew
+  the leaf read (it writes only `rax`, `rcx`, `r8`, `xmm0`-`xmm2`) keeps it.
+  tandem's detour (main aca82bc4, PR #552: the engine's read, then a kind 2
+  entity within one of ours) clobbered `rdx` (6, the places' maximum): every
+  game crashed reading `0x53` at `0x1403C3B84` on a job thread while a save
+  loaded or soon after (instances a and c, 2026-12-06 05:45, 05:49, 05:52;
+  three minidumps, the same registers, no tandem frame on the stack).
+  Reverted; a hook there needs a thunk keeping every register the read
+  keeps (`rdx`, `r9`-`r11`, `xmm3`-`xmm5`), and so does any hook on a leaf
+  function whose callers are all in the exe. [2.5-verified] the dumps
 
 ## 13.34 Traffic and police: open questions (need the game)
 
