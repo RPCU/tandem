@@ -5,6 +5,13 @@
 // The rules as core/src/puppet_rules.cpp answers them; the session's word
 // on the puppet's player ("seatChanges", "mirror", "snap").
 public abstract class VmStubsPuppets {
+  // The plugin's AttachController refusal (hooks.cpp): nothing to keep here.
+  public static func TandemNative_KeepPuppetController(player: Uint32, keep: Bool) -> Void {}
+
+  public static func TandemPuppetRules_KeepsBody(mirror: Bool, controlled: Bool, mounted: Bool, inWorkspot: Bool, busy: Bool) -> Bool {
+    return !mirror && controlled && !mounted && !inWorkspot && !busy;
+  }
+
   public static func TandemPuppetRules_LookStep(dressed: Bool, lookChanged: Bool, bodyOn: Bool, lookRetryAt: Float, now: Float) -> Int32 {
     if !dressed {
       return 1;
