@@ -1,9 +1,10 @@
-# Our real gun at the nearest NPC, whatever its attitude, three times, the
+# Our real gun at the nearest standing proxy (a crowd one only when no other
+# stands: Pilot.reds), whatever its attitude, three times, the
 # view on it each time (pair-aggro: a guest that attacks first).
 limit 60
 needs veh == 0
 sim npc neutral 0 10
-act target nearest 25
+act target proxy
 check tid != 0
 act equip weapon
 until weapon == 1 timeout 6
