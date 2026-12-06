@@ -1272,21 +1272,39 @@ public class TandemNpcs {
   private func LendOut(body: ref<ScriptedPuppet>) -> Void {
     let proxy = this.StandIn(body);
     let npc = IsDefined(proxy) ? proxy.npc : 0u;
+    let shown: ref<GameObject> = null;
+    if IsDefined(proxy) {
+      shown = this.ProxyBody(proxy.id) as GameObject;
+    }
+    // Ours where the proxy stands: held back on its first tick, ours never
+    // walked to its spot (Misty stayed 3.9 m from her counter's customer
+    // side, her talk choice's reach 2.8 m: no choice, 2026-12-06; research
+    // story.md §13.216); the proxy is its owner's NPC at it. One in a
+    // workspot is at its spot already. The proxy's collision off while ours
+    // stands in it (vanilla's switch, a carried body's).
+    let moved = -1.0;
+    if IsDefined(shown) {
+      if !GameInstance.GetWorkspotSystem(this.m_game).IsActorInWorkspot(body) {
+        moved = Vector4.Distance(shown.GetWorldPosition(), body.GetWorldPosition());
+        GameInstance.GetTeleportationFacility(this.m_game).Teleport(body, shown.GetWorldPosition(), TandemYawAngles(shown.GetWorldYaw()));
+      }
+      let blocker = shown as NPCPuppet;
+      if IsDefined(blocker) {
+        blocker.DisableCollision();
+      }
+    }
     TandemProxies.Wake(body);
     let reactions = body.GetStimReactionComponent();
     if IsDefined(reactions) {
       reactions.Toggle(true);
     }
     TandemVisibility.Fade(this.m_game, body, true, 0.4);
-    if IsDefined(proxy) {
-      let shown = this.ProxyBody(proxy.id) as GameObject;
-      if IsDefined(shown) {
-        TandemVisibility.Fade(this.m_game, shown, false, 0.4);
-      }
+    if IsDefined(shown) {
+      TandemVisibility.Fade(this.m_game, shown, false, 0.4);
     }
     ArrayPush(this.m_lentIds, body.GetEntityID());
     ArrayPush(this.m_lentProxies, npc);
-    TandemNative.Log(s"npcs: our own \(EntityID.ToDebugString(body.GetEntityID())) \(TandemNames.Of(body.GetRecordID())) lent to our V near it (proxy \(npc) out of sight): we talk to it as its owner does");
+    TandemNative.Log(s"npcs: our own \(EntityID.ToDebugString(body.GetEntityID())) \(TandemNames.Of(body.GetRecordID())) lent to our V near it (proxy \(npc) out of sight; ours moved \(moved) m to its place, -1: not moved): we talk to it as its owner does");
   }
 
   private func TakeBack(id: EntityID, body: ref<ScriptedPuppet>) -> Void {
@@ -1310,6 +1328,10 @@ public class TandemNpcs {
       let shown = this.ProxyBody(proxy.id) as GameObject;
       if IsDefined(shown) {
         TandemVisibility.Fade(this.m_game, shown, true, 0.4);
+        let blocker = shown as NPCPuppet;
+        if IsDefined(blocker) {
+          blocker.EnableCollision();
+        }
       }
     }
     TandemNative.Log(s"npcs: our own \(EntityID.ToDebugString(id)) given back: held back again (proxy \(npc) shown)");

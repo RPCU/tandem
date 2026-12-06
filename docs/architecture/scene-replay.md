@@ -814,10 +814,13 @@ pick … said for the players near (a silent option)` / `was spoken` on the
   counter and the guest's own Misty, hidden for good with its brain off,
   carried her dialogue's talk choice, which never came up, pair-listen-vendor
   2026-12-06), is faded rather than hidden when a scene holds it
-  (`npcs::Lendable`) and lent to our V within 6 m (`npcs::Lend`): shown,
-  brain on, the proxy faded out; its lines go under that proxy's NPC.
-  Given back beyond 10 m unless a scene holds our V (`npcs.md`). Not run
-  in game.
+  (`npcs::Lendable`) and lent to our V within 6 m (`npcs::Lend`): put
+  where the proxy stands, shown, brain on, the proxy faded out; its lines
+  go under that proxy's NPC. Lent but not moved, Misty stood 3.9 m from
+  the counter fixture (held back on her first tick, she never walked to
+  her spot; the choice's reach is 2.8 m, research story.md §13.216): no
+  choice, 2026-12-06. Given back beyond 10 m unless a scene holds our V
+  (`npcs.md`).
 - **Barks and chatter** (`npcs.md`, "Voices") are not a listen-in scene's:
   each proxy says the owner's line with its own voice, and the game shows
   that line's subtitle itself, where its overheard-conversations setting
