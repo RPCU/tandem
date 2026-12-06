@@ -845,8 +845,9 @@ pick … said for the players near (a silent option)` / `was spoken` on the
   guest's V beside the host's (#627; §13.247; not yet run in game). A
   guest hears the host's conversations with them (`pair-listen-host`); a
   conversation of the guest's own, with an NPC of its world that is no
-  side character, is heard by the host (`pair-listen-guest`, which plays
-  Viktor's by the scene system's entry).
+  side character, is heard by the host (`pair-listen-guest`: Viktor's, which the
+  guest's game starts at his stool 9 m from the host, its quest options
+  closed; the scene system's entry plays it only when it does not).
 - **Barks and chatter** (`npcs.md`, "Voices") are not a listen-in scene's:
   each proxy says the owner's line with its own voice, and the game shows
   that line's subtitle itself, where its overheard-conversations setting

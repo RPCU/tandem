@@ -1,10 +1,11 @@
-# Two games, listening in (scene-replay.md §14) on a guest's conversation: the partner (a guest) plays a conversation with an NPC of its own world (Viktor's dialogue, by the scene system's entry) 9 m from our V (the host); our game hears the NPC's and the partner's V's lines from their bodies, shows each subtitle once on its own board, and draws the NPC in the partner's scene's pose; the partner's pick of its hub is read on ours as its V's line; screenshot pairs
+# Two games, listening in (scene-replay.md §14) on a guest's conversation: the partner (a guest) plays a conversation with an NPC of its own world (Viktor's dialogue, which its own game starts at his stool, 9 m from our V, the host); our game hears the NPC's and the partner's V's lines from their bodies, shows each subtitle once on its own board, and draws the NPC in the partner's scene's pose; the partner's pick of its hub is read on ours as its V's line; screenshot pairs
 # shellcheck shell=bash disable=SC2317,SC2154,SC2034
 # needs two games
 # SCENE (a minor .scene, vendorsOpenWorld or chatsOpenWorld) and ENTRY pick
-# the conversation; it is started by the scene system's own entry on the
-# partner (story scene play, §13.180; scene_test on both). HAND (an entity
-# hash in decimal) gives the scene that NPC as its first actor found.
+# the conversation; one the partner's game does not start itself is started
+# by the scene system's own entry there (story scene play, §13.180;
+# scene_test on both). HAND (an entity hash in decimal) gives the scene that
+# NPC as its first actor found.
 # Checked on both games' own state: the partner's classifier and stage, our
 # subtitle board (`test query subtitles`: the line's id and text, ours or
 # the game's own: the game's own under the real id means its voice played
@@ -38,10 +39,13 @@ ensure host scene_test=on
 # (default_dialogs.questphase) runs on a frozen guest: it spawns Viktor as
 # its V comes within 25 m (frozen with the story, it never did, and the
 # partner's scene had no Viktor: 2026-12-06 16:03, 17:44, `0 actor(s)`;
-# research story.md §13.245). It never starts his dialogue for the
-# partner's V (pair-listen-vendor, §13.247): the scene system's entry plays
-# it here, as a guest's conversation with an NPC of its own world (not a
-# side character) would play.
+# research story.md §13.245). Apart from our V (its world leads there), the
+# partner's game starts his dialogue for its V itself, his quest options
+# closed (§13.249; 2026-12-06 22:31, 0.4 s after its V reached the stool):
+# that is the conversation heard. Played again by the scene system's entry
+# it ran twice, one hub of both plays' options (9, each twice but one).
+# Another SCENE, which nothing starts, is played by that entry (story scene
+# play, §13.180) when no conversation of the partner's began within 8 s.
 scene_at=${SCENE_AT:-vik-stool}
 PARTNER_KEYS=scene_test=on
 at "${HOST_AT:-vik-garage}"
@@ -49,14 +53,19 @@ partner_join
 mark
 pmark
 pat "$scene_at"
-# Its resource loaded first: the classifier reads it (scene_info).
-scene_info partner "$scene"
-[ -z "${HAND:-}" ] || pcmd story scene play hand "$HAND"
-pcmd story scene play cast on
-# shellcheck disable=SC2086 # (no entry: none passed)
-pcmd story scene play "$scene" $entry
-expect_partner 'scene play: (playing|refused)' 15
-psince | has -E 'scene play: playing' || fail "the partner's scene did not start: $(psince | grep -E 'scene play: refused' | tail -1 | sed 's/.*scene play: //')"
+played=''
+if [ -n "${SCENE:-}" ] || ! pawait 'listen: our conversation is heard by the players near \(play [0-9]+\)' 8 >/dev/null; then
+  # Its resource loaded first: the classifier reads it (scene_info).
+  scene_info partner "$scene"
+  [ -z "${HAND:-}" ] || pcmd story scene play hand "$HAND"
+  pcmd story scene play cast on
+  # shellcheck disable=SC2086 # (no entry: none passed)
+  pcmd story scene play "$scene" $entry
+  expect_partner 'scene play: (playing|refused)' 15
+  psince | has -E 'scene play: playing' || fail "the partner's scene did not start: $(psince | grep -E 'scene play: refused' | tail -1 | sed 's/.*scene play: //')"
+  played=1
+fi
+note "the partner's conversation: $([ -n "$played" ] && echo "by the scene system's entry" || echo "its own game's")"
 # Listen-in is for a conversation that holds V (tier 2 and up,
 # listen::ShareOf): one that gives V no part fails here, saying so.
 pause 3 # settle: the scene casts its actors and takes V (no line says when)
@@ -74,30 +83,45 @@ expect_partner 'listen: our conversation is heard by the players near \(play [0-
 expect_partner 'listen: our conversation 0x[0-9a-f]+ plays for the players near \(play [0-9]+, [0-9]+ actor\(s\)\)' 10
 # Ours: it begins here, its actor is ours to draw.
 expect 'listen: .+.s conversation [0-9]+ begins \(play [0-9]+, .* s in\): we listen in' 10
-expect 'listen: npc [0-9]+ acts in .+.s conversation' 10
+# Its NPC acts 15 s after the play began here (2026-12-06 22:31).
+expect 'listen: npc [0-9]+ acts in .+.s conversation' 25
 expect 'listen: npc [0-9]+ follows .+.s conversation' 10
-# A line: said on the partner's game, voiced and shown on ours. Viktor's
-# own: his dialogue waits for the partner's V to take its talk choice,
-# taken with the game's choice key, as a player does (up to two picks).
+# Its hub: Viktor's dialogue opens on it, no line of his before the
+# partner's V takes an option (2026-12-06 21:52, 22:31). The partner picks
+# with the game's choice key, as a player does: an option its game offers
+# (a quest's is closed, never offered: `test choice` lists them). We read
+# the pick as its V's line, once: a silent option ([Leave], a skill check)
+# is its text under its name; a spoken one its V's own line. Picked at its
+# first hub: the option the scenario once took to reach Viktor's line was
+# the hub's only one for the next 40 s (the mural's small talk), and the
+# pick read later waited for a hub that never came (22:32).
+expect_partner "listen: our conversation's hub up" 15
+expect 'listen: .+ chooses: their options are theirs' 15
+pmark
+pcmd test choice
+expect_partner 'test choice: [1-9][0-9]* hub\(s\) up' 5
+note "the partner's options$(psince | grep -F 'test choice: ' | tail -1 | sed 's/.*hub(s) up, [a-z ]*//' | cut -c1-300)"
+pgame key 33 >/dev/null || true
+expect_partner 'listen: our pick [0-9]+ of hub -?[0-9]+ noted' 10
+expect_partner 'listen: our pick (".*" said for the players near \(a silent option\)|was spoken: it goes as our V.s line)' 10
+if psince | has -E 'listen: our pick ".*" said for the players near'; then
+  picked=$(psince | grep -oE 'listen: our pick ".*" said' | tail -1 | sed -E 's/listen: our pick "(.*)" said/\1/')
+  expect 'listen: .+ picked ".+" \(.* m\), subtitle shown' 10
+  cmd test query subtitles
+  expect 'test query: subtitles = .*stand-in 1 .+: ' 5
+  since | grep -F 'test query: subtitles = ' | tail -1 | has -F "$picked" || fail "our board does not show the partner's pick \"$picked\""
+  # Once: the pick is not voiced, nor shown a second time.
+  [ "$(since | grep -cE 'listen: .+ picked ')" = 1 ] || fail "the partner's pick was shown more than once"
+else
+  expect 'listen: .+.s line [0-9]+ \(npc 0, their V, .* m\): voiced, subtitle shown' 10
+  reject 'listen: .+ picked '
+fi
+pause 1 # settle: the screenshots show the pick's subtitle
+shotpair pair-listen-guest-pick
+# A line of Viktor's after the pick: said on the partner's game, voiced and
+# shown on ours.
 npc_line='listen: our line said for the players near \(npc [1-9][0-9]*,'
-said=''
-for pick in 0 1 2; do
-  if [ "$pick" != 0 ]; then
-    pcmd test choice
-    expect_partner 'test choice: ' 5
-    pgame key 33 >/dev/null || true
-  fi
-  for _ in $(seq 1 15); do
-    if psince | has -E "$npc_line"; then
-      said=1
-      break
-    fi
-    pause 1 # settle: a line of Viktor's, read once a second (15 s at most)
-  done
-  [ -z "$said" ] || break
-  note "pick $pick: no line of Viktor's yet"
-done
-[ -n "$said" ] || fail "no line of Viktor's said for the players near on the partner: $(psince | grep -E "listen: (a line|our line|our pick|our conversation's hub)|test choice: |lent to our V" | tail -5 | sed 's/.*\] //' | tr '\n' '|' | cut -c1-400)"
+pawait "$npc_line" 20 >/dev/null || fail "no line of Viktor's said for the players near on the partner after its pick: $(psince | grep -E "listen: (a line|our line|our pick|our conversation's hub)|lent to our V" | tail -5 | sed 's/.*\] //' | tr '\n' '|' | cut -c1-400)"
 expect 'listen: .+.s line [0-9]+ \(npc [1-9][0-9]*.*\): voiced, subtitle shown' 10
 cmd test query subtitles
 expect 'test query: subtitles = [0-9]+ (own|stand-in) [0-9]+ ' 5
@@ -120,28 +144,6 @@ pcmd story listen
 expect_partner 'listen: our play [0-9]+ \(on, [0-9]+ actor\(s\)\)' 5
 pause 3 # settle: the screenshots show the vendor in the partner's scene's pose
 shotpair pair-listen-guest-2
-# The partner picks an option of its hub (its choice key, the game's own
-# pick): we read it as its V's line, once. A silent option ([Leave], a
-# skill check) is its text under its name; a spoken one its V's own line.
-pmark
-expect 'listen: .+ chooses: their options are theirs' 30
-pgame key 33 >/dev/null || true
-expect_partner 'listen: our pick [0-9]+ of hub -?[0-9]+ noted' 10
-expect_partner 'listen: our pick (".*" said for the players near \(a silent option\)|was spoken: it goes as our V.s line)' 10
-if psince | has -E 'listen: our pick ".*" said for the players near'; then
-  picked=$(psince | grep -oE 'listen: our pick ".*" said' | tail -1 | sed -E 's/listen: our pick "(.*)" said/\1/')
-  expect 'listen: .+ picked ".+" \(.* m\), subtitle shown' 10
-  cmd test query subtitles
-  expect 'test query: subtitles = .*stand-in 1 .+: ' 5
-  since | grep -F 'test query: subtitles = ' | tail -1 | has -F "$picked" || fail "our board does not show the partner's pick \"$picked\""
-  # Once: the pick is not voiced, nor shown a second time.
-  [ "$(since | grep -cE 'listen: .+ picked ')" = 1 ] || fail "the partner's pick was shown more than once"
-else
-  expect 'listen: .+.s line [0-9]+ \(npc 0, their V, .* m\): voiced, subtitle shown' 10
-  reject 'listen: .+ picked '
-fi
-pause 1 # settle: the screenshots show the pick's subtitle
-shotpair pair-listen-guest-pick
 
 # Nothing of it touches our story: no journal, hold or restriction of it.
 reject 'story: weapons lowered'
@@ -151,7 +153,7 @@ reject 'story: private scene'
 mark
 at "${FAR_AT:-h10}"
 expect 'listen: .+.s conversation is over here' 15
-pcmd story scene play stop
-pcmd story scene play cast off
+[ -z "$played" ] || pcmd story scene play stop
+[ -z "$played" ] || pcmd story scene play cast off
 reject 'watchdog: game thread silent'
 reject_partner 'watchdog: game thread silent'
