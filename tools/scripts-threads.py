@@ -16,10 +16,14 @@ Checked, as a hook that may run on a job thread:
   reaches Entity, IComponent or PersistentState), of a `cb func` of any
   class, or of a lifecycle method (OnGameAttached, OnDetach, OnRestored...);
 - a @wrapMethod or @replaceMethod of an AI class (its name starts with AI:
-  AIWeapon, an AISubAction..._Record_Implementation, an AI...Task): each
-  NPC's behaviour runs them on the AI's job threads, several NPCs at once
-  (two NPCs' AIWeapon.Fire erasing from one script array crashed a guest,
-  2026-12-06);
+  AIWeapon, an AISubAction..._Record_Implementation, an AI...Task; or its
+  ancestry reaches AIBehaviorScriptBase: a behaviour tree's script task or
+  condition): each NPC's behaviour runs them on the AI's job threads,
+  several NPCs at once (two NPCs' AIWeapon.Fire erasing from one script
+  array crashed a guest, 2026-12-06);
+- a @wrapMethod or @replaceMethod of DamageSystem: the engine runs the hit
+  queue's pipelines (ProcessPipeline and every stage it calls) in a
+  parallel job, several hits at once (research engine/combat.md §13.227);
 - a `cb func` of our own classes (a blackboard or input listener, a
   Codeware callback: RegisterCallback(n"Entity/Attach", this, n"Method")).
 
@@ -36,6 +40,11 @@ the hook:
 
     // game thread only: <how it was proven>
     // job thread safe: <why what it changes cannot be reached from two threads>
+
+A function that is not a hook may say the same of its own writes
+(`// job thread safe: <why>` above it: a scalar two threads may both write,
+a log line's counter, one element of fixed slots never resized): they are
+not counted, what it calls still is.
 
 tools/scripts-threads.known lists the hooks that changed state when this
 check was written and are neither proven nor reworked yet: reported by
@@ -78,6 +87,12 @@ PROBE_FIRST = re.compile(r'\{\s*TandemNative\.HookRan\(n"([^"]*)"\);')
 PER_ENTITY_ROOTS = {"Entity": "an entity", "IComponent": "a component", "PersistentState": "a persistent state"}
 # Run inside each NPC's behaviour (AI actions, tasks, helpers): job threads.
 AI_CLASS = re.compile(r"^AI[A-Za-z]")
+# A behaviour tree's script tasks and conditions (by ancestry): AI too.
+AI_ROOT = "AIBehaviorScriptBase"
+# Systems whose script methods the engine runs from a parallel job.
+JOB_CLASSES = {
+    "DamageSystem": "the hit queue's pipelines run in a parallel job, several hits at once",
+}
 LIFECYCLE = re.compile(
     r"^(On\w*(Attach|Attached|Detach|Detached|Deattach)\w*|OnRestored|OnPersitentStateInitialized|"
     r"OnPersistentStateInitialized|OnPreUninitialize|OnLogicReady|OnRequestComponents|OnTakeControl)$"
@@ -161,6 +176,13 @@ class Func:
     reason: list = None  # why it changes state: [(Func, line, what)...]
     probes: list = field(default_factory=list)  # the names its HookRan calls say
     probe: str = ""  # the name its first statement, a HookRan call, says
+
+    @property
+    def own_writes_safe(self) -> bool:
+        """A function (not a hook) that says why its own writes are safe from
+        any thread: they are not counted; what it calls still is."""
+        opt = OPT_OUT.search(self.comment)
+        return not self.hook and opt is not None and opt.group(1) == "job thread safe"
 
     @property
     def label(self):
@@ -330,6 +352,8 @@ class Analysis:
         # caller holds (writes to its own fields are then nobody else's).
         self.reason = {}
         for f in funcs:
+            if f.own_writes_safe:
+                continue
             for line, what, own in f.writes:
                 self.reason.setdefault((id(f), False), [(f, line, what)])
                 if not own or f.hook:
@@ -356,7 +380,8 @@ class Analysis:
         seen, out, todo = {(id(f), False)}, [], [(f, False)]
         while todo:
             g, owned = todo.pop()
-            out += [(g, line, what) for line, what, own in g.writes if not (owned and own and not g.hook)]
+            if not g.own_writes_safe:
+                out += [(g, line, what) for line, what, own in g.writes if not (owned and own and not g.hook)]
             for _, targets, _, held in g.calls:
                 mode = held == "owned" or (held == "own" and owned)
                 for h in targets:
@@ -829,8 +854,10 @@ def main() -> int:
                 targets.append((f, "a cb func, called by the engine"))
             elif LIFECYCLE.match(f.name):
                 targets.append((f, "a lifecycle method"))
-            elif AI_CLASS.match(f.owner):
+            elif AI_CLASS.match(f.owner) or AI_ROOT in chain:
                 targets.append((f, f"{f.owner} runs in each NPC's behaviour"))
+            elif f.owner in JOB_CLASSES:
+                targets.append((f, JOB_CLASSES[f.owner]))
         elif f.cb and f.owner and not f.hook:
             targets.append((f, "a cb func, called by the engine"))
 

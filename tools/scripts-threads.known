@@ -38,8 +38,6 @@ Throws.reds ProjectileLauncherRound.OnShoot
 Throws.reds ProjectileLauncherRound.OnShootTarget
 Throws.reds ProjectileLauncherRound.ExecuteGameEffect
 Throws.reds ProjectileLauncherRound.Release
-Time.reds BaseBullet.OnProjectileInitialize
-Time.reds BaseProjectile.OnProjectileInitialize
 Traffic.reds VehicleObject.OnVehicleBumpEvent
 Wheels.reds VehicleObject.DamagePipelineFinalized
 Wheels.reds VehicleObject.OnVehicleBumpEvent
