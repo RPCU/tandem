@@ -118,6 +118,11 @@ public class TandemStorySystem extends ScriptableSystem {
   private let m_privateKind: Int32;
   private let m_forcedPrivate: Bool;
   private let m_lastPrivateCheck: Float;
+  // Our V's scene tier at the last look, since when, and whether the class
+  // of the scene that holds our V was known then (TandemStory.PrivateDue).
+  private let m_lookedTier: Int32;
+  private let m_tierAt: Float;
+  private let m_classKnown: Bool;
   private let m_hiddenPuppets: array<Uint32>;
   private let m_busy: array<Uint32>;
   private let m_lastCompanionScan: Float;
@@ -160,6 +165,11 @@ public class TandemStorySystem extends ScriptableSystem {
   // The dialogue's choice hubs (a call's choices: Holocall.reds).
   public func Dialogue() -> ref<TandemDialogue> {
     return this.m_dialogue;
+  }
+
+  // Our listen-in conversation and theirs (Dialogue.reds asks whose a line is).
+  public func ListenIn() -> ref<TandemListen> {
+    return this.m_listen;
   }
 
   public static func Get(game: GameInstance) -> ref<TandemStorySystem> {
@@ -1579,18 +1589,23 @@ public class TandemStorySystem extends ScriptableSystem {
   // Our V's scene: private when its resource says so (engine/scenes.cpp:
   // chats, open-world and minor one-to-one scenes, a romance partner alone)
   // and it holds our V (tier 2 and up). It stays private until the scene
-  // lets go of our V.
+  // lets go of our V. Looked at on the tick that sees the scene take our V
+  // (its tier: PlayerPuppet.OnSceneTierChange), and each tick until its
+  // class is known, so a conversation's first line already goes the listen
+  // way (scene-replay.md §14); then every 0.5 s.
   private func UpdatePrivate() -> Void {
-    if !TandemStory.PrivateDue(this.Now(), this.m_lastPrivateCheck) {
-      return;
-    }
-    this.m_lastPrivateCheck = this.Now();
     let player = GetPlayer(this.GetGameInstance());
     if !IsDefined(player) {
       return;
     }
     let tier = PlayerPuppet.GetSceneTier(player);
+    if !TandemStory.PrivateDue(this.Now(), this.m_lastPrivateCheck, tier, this.m_lookedTier, this.m_tierAt, this.m_classKnown) {
+      return;
+    }
+    this.m_lastPrivateCheck = this.Now();
+    this.LookedAt(tier);
     let kind = tier >= 2 ? TandemStory.SceneClass() : 0;
+    this.m_classKnown = kind != 0;
     let want = TandemStory.PrivateScene(this.m_forcedPrivate, tier, kind, this.m_inPrivate);
     // A minor conversation is listened in by the players near
     // (scene-replay.md §14); romance and listed ones stay private.
@@ -1620,6 +1635,14 @@ public class TandemStorySystem extends ScriptableSystem {
     // No other V intrudes: their puppets near us fade out while it lasts.
     if this.m_inPrivate {
       this.HidePuppets(player);
+    }
+  }
+
+  // The tier our private scene was looked at with, since when it is that.
+  private func LookedAt(tier: Int32) -> Void {
+    if tier != this.m_lookedTier {
+      this.m_lookedTier = tier;
+      this.m_tierAt = this.Now();
     }
   }
 

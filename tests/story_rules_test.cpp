@@ -40,6 +40,17 @@ TEST_CASE("story rules: clocks") {
   CHECK(story::Every(10.5f, 10.0f, story::kFlagsEvery));
   CHECK_FALSE(story::Every(10.4f, 10.0f, story::kFlagsEvery));
   CHECK(story::kPrivateEvery == 0.5f);
+  // Our private scene: every 0.5 s; at once when a scene takes or lets go
+  // of our V; each look for 2 s after while its class is not known yet.
+  CHECK_FALSE(story::PrivateDue(10.1f, 10.0f, 0, 0, 0.0f, false));
+  CHECK(story::PrivateDue(10.5f, 10.0f, 0, 0, 0.0f, false));
+  CHECK(story::PrivateDue(10.1f, 10.0f, 2, 0, 0.0f, false));
+  CHECK(story::PrivateDue(10.1f, 10.0f, 0, 2, 5.0f, true));
+  CHECK(story::PrivateDue(10.2f, 10.1f, 2, 2, 10.1f, false));
+  CHECK(story::PrivateDue(12.0f, 11.9f, 2, 2, 10.1f, false));
+  CHECK_FALSE(story::PrivateDue(12.2f, 12.1f, 2, 2, 10.1f, false));
+  CHECK_FALSE(story::PrivateDue(10.2f, 10.1f, 2, 2, 10.1f, true));
+  CHECK_FALSE(story::PrivateDue(10.2f, 10.1f, 1, 1, 10.1f, false));
   CHECK(story::Every(12.0f, 10.0f, story::kCompanionsEvery));
   CHECK_FALSE(story::Every(11.9f, 10.0f, story::kCompanionsEvery));
   // An autosave queued meanwhile is dropped every 5 s (strictly past).

@@ -296,6 +296,8 @@ public native class TandemStory extends IScriptable {
   public static native func ListenHide(line: Uint64) -> Bool;
   public static native func ListenPick(hub: Int32, index: Int32, text: String, name: String) -> Bool;
   public static native func ListenOwns() -> Bool;
+  public static native func ListenTakes(speakerNpc: Uint32, speakerPlayer: Uint32, inScene: Bool, metres: Float) -> Bool;
+  public static native func ListenSampleDue(now: Float, last: Float, on: Bool, wasOn: Bool) -> Bool;
   public static native func ListenCasts(npc: Uint32) -> Bool;
   public static native func ListenReport() -> String;
   // (tests) The scene story scene play started is over for the classifier.
@@ -325,7 +327,7 @@ public native class TandemStory extends IScriptable {
   // Our flags (0.5 s), our private scene (0.5 s), Johnny and Songbird (2 s)
   // looked at; a queued autosave dropped (past 5 s).
   public static native func FlagsDue(now: Float, last: Float) -> Bool;
-  public static native func PrivateDue(now: Float, last: Float) -> Bool;
+  public static native func PrivateDue(now: Float, last: Float, tier: Int32, lookedTier: Int32, tierAt: Float, known: Bool) -> Bool;
   public static native func CompanionsDue(now: Float, last: Float) -> Bool;
   public static native func AutosaveDue(now: Float, last: Float) -> Bool;
   // The world plays 2 s after the load; out of a session or in one then.

@@ -1622,6 +1622,16 @@ struct TandemStory : Red::IScriptable {
   }
   // Our conversation is on (lines of it go to the players near).
   static bool ListenOwns() { return Story::Get().ListenStage().On(); }
+  // A line our game shows is our conversation's (listen::Stage::Takes): not
+  // also the story's subtitle.
+  static bool ListenTakes(std::uint32_t speakerNpc, std::uint32_t speakerPlayer, bool inScene,
+                          float metres) {
+    return Story::Get().ListenStage().Takes(speakerNpc, speakerPlayer, inScene, metres);
+  }
+  // Our conversation is sampled now (listen::SampleDue).
+  static bool ListenSampleDue(float now, float last, bool on, bool wasOn) {
+    return listen::SampleDue(now, last, on, wasOn);
+  }
   // `npc` is of our conversation (its body is read for the players near).
   static bool ListenCasts(std::uint32_t npc) { return Story::Get().ListenStage().Casts(npc); }
   // (tests) What we say and hear, and what the pose stream writes.
@@ -1851,8 +1861,9 @@ struct TandemStory : Red::IScriptable {
   static bool FlagsDue(float now, float last) {
     return story::Every(now, last, story::kFlagsEvery);
   }
-  static bool PrivateDue(float now, float last) {
-    return story::Every(now, last, story::kPrivateEvery);
+  static bool PrivateDue(float now, float last, std::int32_t tier, std::int32_t lookedTier,
+                         float tierAt, bool known) {
+    return story::PrivateDue(now, last, tier, lookedTier, tierAt, known);
   }
   static bool CompanionsDue(float now, float last) {
     return story::Every(now, last, story::kCompanionsEvery);
@@ -2125,6 +2136,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(ListenLine);
   RTTI_METHOD(ListenHide);
   RTTI_METHOD(ListenOwns);
+  RTTI_METHOD(ListenTakes);
+  RTTI_METHOD(ListenSampleDue);
   RTTI_METHOD(ListenCasts);
   RTTI_METHOD(ListenPick);
   RTTI_METHOD(ListenReport);

@@ -63,13 +63,19 @@ Heard Hears(float metres) {
 
 // ---- the owner ----
 
-proto::ListenScene Stage::Staged(const Sample &sample, std::uint32_t play) const {
+bool SampleDue(float now, float last, bool on, bool wasOn) {
+  return on != wasOn || now - last >= kSampleEvery;
+}
+
+proto::ListenScene Stage::Staged(const Sample &sample, std::uint32_t play,
+                                 proto::NpcId speaking) const {
   proto::ListenScene next{.play = play,
                           .scene = sample.scene,
                           .flags = sample.held ? proto::kListenHeld : std::uint8_t{0}};
   const auto of = [&](const scene::ActorSample &actor) {
     const float metres = Distance(actor.position, sample.own);
-    return metres <= kActorMetres || (m_speakers.contains(actor.npc) && metres <= kSpeakerMetres);
+    const bool spoke = m_speakers.contains(actor.npc) || (speaking != 0 && actor.npc == speaking);
+    return metres <= kActorMetres || (spoke && metres <= kSpeakerMetres);
   };
   proto::Vec3 sum = sample.own;
   float count = 1.f;
@@ -129,6 +135,25 @@ std::vector<proto::ListenScene> Stage::Update(const Sample &sample, std::uint64_
 bool Stage::Casts(proto::NpcId npc) const {
   return On() &&
          std::ranges::any_of(m_state.actors, [&](const auto &actor) { return actor.npc == npc; });
+}
+
+bool Stage::Takes(proto::NpcId speaker, proto::PlayerId speakerPlayer, bool inScene,
+                  float metres) const {
+  if (!On())
+    return false;
+  if (speaker == 0)
+    return speakerPlayer != proto::kNoPlayer ||
+           (inScene && metres >= 0.f && metres <= kSpeakerMetres);
+  if (Casts(speaker))
+    return true;
+  // As Line would cast it.
+  const auto sampled = std::ranges::find_if(
+      m_sample.actors, [&](const scene::ActorSample &actor) { return actor.npc == speaker; });
+  if (sampled == m_sample.actors.end() ||
+      Distance(sampled->position, m_sample.own) > kSpeakerMetres)
+    return false;
+  const auto next = Staged(m_sample, m_play, speaker);
+  return std::ranges::any_of(next.actors, [&](const auto &a) { return a.npc == speaker; });
 }
 
 std::optional<proto::ListenLine> Stage::Line(std::uint64_t line, proto::NpcId speaker,

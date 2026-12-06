@@ -85,6 +85,12 @@ Heard Hears(float metres);
 
 // ---- the owner ----
 
+// The owner samples its conversation every kSampleEvery seconds, and at
+// once when its V's scene starts or stops being listened in (`on`, `wasOn`
+// at the last sample): the stage is on before the scene's first line.
+inline constexpr float kSampleEvery = 0.25f;
+bool SampleDue(float now, float last, bool on, bool wasOn);
+
 struct Sample {
   std::uint64_t scene{}; // its resource path hash (0: no listen-in scene now)
   bool held{};           // a choice hub holds it
@@ -123,10 +129,21 @@ public:
   std::uint32_t Play() const { return m_play; }
   const proto::ListenScene &State() const { return m_state; }
   bool Casts(proto::NpcId npc) const;
+  // A line our game shows while a scene is on is the conversation's (said
+  // the listen way, never also as the story's subtitle): its speaker is our
+  // V, an actor of the cast or one Line would cast (an NPC of the last
+  // sample within kSpeakerMetres, room in the cast); or an NPC we do not
+  // share (speaker 0, no player) held by a scene (`inScene`) within
+  // kSpeakerMetres of our V (`metres`, negative: not known): the
+  // conversation's own, voiced by nobody else. Any other NPC's line (a
+  // bark, a passer-by's) keeps its own sharing.
+  bool Takes(proto::NpcId speaker, proto::PlayerId speakerPlayer, bool inScene, float metres) const;
 
 private:
-  // The scene this sample stages for play `play` (its cast, anchor, radius).
-  proto::ListenScene Staged(const Sample &sample, std::uint32_t play) const;
+  // The scene this sample stages for play `play` (its cast, anchor, radius),
+  // `speaking` counted as one who spoke (0: none more).
+  proto::ListenScene Staged(const Sample &sample, std::uint32_t play,
+                            proto::NpcId speaking = 0) const;
 
   proto::ListenScene m_state;
   Sample m_sample;                   // the last one

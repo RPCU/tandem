@@ -725,7 +725,11 @@ meredith, joytoy`, alone with V in a side, minor or other quest's scene,
 | `ListenPose` | State | an actor's body, paced on the owner's link (`listen::kPoseBytesPerSecond`, 4000 B/s), only while another V is within 50 m | owner, the NPC, its pose as an `ActorFrame`'s (`PoseFrame`, a key every 2 s) |
 | `ListenRig`, `ListenTracks` | State | an actor's face (its bones; its float tracks), on the same budget and terms (a face weighs 2) | owner, a `RigPose`, a `RigTracks` (§5, "Faces") |
 
-- **The owner** (`Listen.reds`, four times a second): the NPCs the scene
+- **The owner** (`Listen.reds`, four times a second, and at once when its
+  V's scene becomes listened in: `listen::SampleDue`; `Story.reds` looks at
+  the scene on the tick that sees it take our V, and each tick until its
+  class is known, `story::PrivateDue`, so a first line that comes at once
+  already goes this way): the NPCs the scene
   system holds (ours and the proxies of the others' NPCs alike: whoever
   runs the vendor, our scene plays the body our game has; and our own copy
   of an NPC another game runs, held back behind its proxy, which our scene
@@ -743,7 +747,10 @@ meredith, joytoy`, alone with V in a side, minor or other quest's scene,
 line … not said for the players near: why`). The actors' bodies are read by the pose stream's actor
   sources and sent as `ListenPose` (`Endpoint::SendActorPose` routes an
   actor of our listen-in scene there). On the host, the conversation's
-  lines are not also sent as the story's `Subtitle` (`Dialogue.reds`).
+  lines (`listen::Stage::Takes`: our V's, an actor's or one that joins, an
+  NPC we do not share held by a scene within 40 m) are not also sent as the
+  story's `Subtitle` (`Dialogue.reds`); another NPC's line meanwhile (a
+  bark) is.
 - **The host passes it on** (`listen::Audience`, `endpoint_listen.cpp`):
   to the games linked with the owner (regions' links) whose V is within
   40 m of the scene's middle plus its radius (`kReachMetres`; kept until
