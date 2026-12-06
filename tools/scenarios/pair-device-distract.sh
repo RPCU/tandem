@@ -22,7 +22,9 @@ pat "$(awk -v x="$x" 'BEGIN { print x + 4.0 }') $y $z"
 pnear vending "$device"
 # Only the crowds' NPCs are measured (the street's own stand still).
 crowd=Character.kab_tyger_claws_biker1_ranged1_saratoga_ma
-# A crowd of each game's own, 8 m out on each V's side: ours and the
+# A crowd of each game's own, 8 m out on each V's side, or the nearest side
+# from which it can walk to the machine (the partner's side of DEVICES_AT's
+# is V's apartment in H10, behind its wall: research §13.205): ours and the
 # partner's NPCs (each run by the game that spawned it, a proxy on the other).
 # Within the machine's stimulus (12 m): only an NPC its area effect reaches
 # is listed and comes (research §13.205; at 12 m they stood at 12.04 m, none
