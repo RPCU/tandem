@@ -23,7 +23,11 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cache=${XDG_CACHE_HOME:-$HOME/.cache}/tandem
 mkdir -p "$cache/redscript-test"
 # The game's data and what is compiled from it stay in the cache.
-bundle=$cache/redscript-test/final.redscripts.modded
+# One bundle per work tree: a shared one, compiled by another worktree's run
+# between this one's compile and its VM start, runs the tests over that
+# branch's scripts (suspected: a Traffic test failed on main in #628's
+# run, never since).
+bundle=$cache/redscript-test/final-$(printf %s "$root" | sha256sum | cut -c1-12).redscripts.modded
 
 # The VM: built once per nix file and patch, kept as a GC root in the cache.
 key=$(cat "$root/nix/redscript-vm.nix" "$root/nix/redscript-vm.patch" | sha256sum | cut -c1-12)
