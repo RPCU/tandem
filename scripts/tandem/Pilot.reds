@@ -361,7 +361,7 @@ public class TandemPilot {
     let arg2 = ArraySize(words) > 4 ? words[4] : "";
     switch action {
       case "target":
-        return this.Target(player, arg, arg2);
+        return this.Target(player, arg, arg2, ArraySize(words) > 5 ? words[5] : "");
       case "look":
         return this.LookCommand(player, words, now);
       case "equip":
@@ -403,11 +403,12 @@ public class TandemPilot {
     }
   }
 
-  // target nearest [RANGE] | hostile [RANGE] | proxy | view | none: the
-  // nearest living NPC (or hostile one) within RANGE m (30), the nearest
+  // target nearest [RANGE [RECORD]] | hostile [RANGE [RECORD]] | proxy |
+  // view | none: the nearest living NPC (or hostile one; of that character
+  // record only, when given) within RANGE m (30), the nearest
   // shared NPC of the session standing (not dead, not knocked out; a
   // civilian last), what V looks at, or nothing.
-  private func Target(player: ref<PlayerPuppet>, kind: String, rangeText: String) -> String {
+  private func Target(player: ref<PlayerPuppet>, kind: String, rangeText: String, recordText: String) -> String {
     this.m_target = null;
     if Equals(kind, "none") {
       return "ok";
@@ -421,6 +422,11 @@ public class TandemPilot {
     } else if Equals(kind, "nearest") || Equals(kind, "hostile") {
       let range = StringToFloat(rangeText, 30.0);
       let best = range + 1.0;
+      // "hostile RANGE RECORD": only that character, the test's own ganger
+      // (its proxy on the other game): the nearest hostile at 4 m, not the
+      // ganger 8 m off, took a seated V's shots (pair-car-gunfight-guest,
+      // 2026-12-06).
+      let record = StrLen(recordText) > 0 ? TDBID.Create(recordText) : TDBID.None();
       let at = player.GetWorldPosition();
       // (Not another V's puppet, an NPCPuppet too: pair-aggro's partner
       // shot the host's puppet 7 m off, never the hooligan, b30.)
@@ -429,7 +435,8 @@ public class TandemPilot {
         if IsDefined(npc) && !puppet && !npc.IsDead() && !ScriptedPuppet.IsDefeated(npc) {
           let hostile = Equals(GameObject.GetAttitudeTowards(npc, player), EAIAttitude.AIA_Hostile);
           let distance = Vector4.Distance(at, npc.GetWorldPosition());
-          if distance < best && (hostile || Equals(kind, "nearest")) {
+          let wanted = !TDBID.IsValid(record) || npc.GetRecordID() == record;
+          if distance < best && wanted && (hostile || Equals(kind, "nearest")) {
             best = distance;
             this.m_target = npc;
           }
@@ -723,25 +730,27 @@ public class TandemPilot {
     return "ok:asked";
   }
 
-  // The vehicle an action is about: the one V looks at, else the car V
-  // called, within 15 m.
+  // The vehicle an action is about: the car V called (the summoned car on
+  // the blackboard, V's active car) when it is within 15 m, else the one V
+  // looks at (a vehicle not V's own). Looked at first, a crowd car with its
+  // driver in front of V was taken for V's own, parked 3.5 m away
+  // (pair-car-gunfight, 2026-12-06: fail:seat_taken). The log says which.
   private func VehicleNear(player: ref<PlayerPuppet>) -> ref<VehicleObject> {
-    let seen = GameInstance.GetTargetingSystem(this.m_game).GetLookAtObject(player, false, false) as VehicleObject;
-    if IsDefined(seen) {
-      return seen;
-    }
     let defs = GetAllBlackboardDefs();
     let called = GameInstance.GetBlackboardSystem(this.m_game).Get(defs.VehicleSummonData).GetEntityID(defs.VehicleSummonData.SummonedVehicleEntityID);
     let car = GameInstance.FindEntityByID(this.m_game, called) as VehicleObject;
-    if IsDefined(car) && Vector4.Distance(player.GetWorldPosition(), car.GetWorldPosition()) <= 15.0 {
+    let gap = IsDefined(car) ? Vector4.Distance(player.GetWorldPosition(), car.GetWorldPosition()) : -1.0;
+    if IsDefined(car) && gap <= 15.0 {
+      TandemNative.Log(s"pilot: vehicle: our called car \(TandemNames.Of(car.GetRecordID())), \(gap) m away");
       return car;
     }
-    if IsDefined(car) {
-      let at = car.GetWorldPosition();
-      TandemNative.Log(s"pilot: the called car is at (\(at.X), \(at.Y), \(at.Z)), over 15 m away");
-    } else {
-      TandemNative.Log(s"pilot: no called car in the world (\(EntityID.IsDefined(called) ? "not streamed in" : "none called"))");
+    let ours = IsDefined(car) ? s"our called car \(gap) m away, over 15 m" : s"no called car in the world (\(EntityID.IsDefined(called) ? "not streamed in" : "none called"))";
+    let seen = GameInstance.GetTargetingSystem(this.m_game).GetLookAtObject(player, false, false) as VehicleObject;
+    if IsDefined(seen) {
+      TandemNative.Log(s"pilot: vehicle: the one our V looks at, \(TandemNames.Of(seen.GetRecordID())) (\(ours))");
+      return seen;
     }
+    TandemNative.Log(s"pilot: vehicle: none (\(ours), none looked at)");
     return null;
   }
 
@@ -784,8 +793,8 @@ public class TandemPilot {
     return "fail:no_vehicle_to_call";
   }
 
-  // mount [SLOT]: V into the vehicle it looks at (or its called car), the
-  // driver's seat by default, with the entry animation (a mounting request
+  // mount [SLOT]: V into its called car within 15 m, else the vehicle it
+  // looks at (VehicleNear), the driver's seat by default, with the entry animation (a mounting request
   // that is not instant: V's vehicle state machine plays it).
   private func Mount(player: ref<PlayerPuppet>, slotText: String) -> String {
     if GameInstance.GetMountingFacility(this.m_game).IsMountedToAnything(player.GetEntityID()) {
