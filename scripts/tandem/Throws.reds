@@ -688,9 +688,13 @@ public class TandemThrows {
           }
           keep = false;
         } else if now - copy.launchedAt > 2.0 {
-          // (One seen, stuck, then taken away by the world is no news.)
           if !copy.bound {
             this.Once(n"unbound", s"throws: player \(copy.player)'s throw \(copy.id) launched, its copy never seen");
+          } else if copy.ended && copy.endHow == 1 {
+            // Stuck, kept for its owner's pickup, and taken away by the
+            // engine before it (combat-throw-knife on instance c,
+            // 2026-12-06: no release of ours or vanilla's script ran).
+            TandemNative.Log(s"throws: player \(copy.player)'s throw \(copy.id): its stuck copy went before its owner's pickup, \(now - copy.endedAt) s after it stuck");
           }
           keep = false;
         }
