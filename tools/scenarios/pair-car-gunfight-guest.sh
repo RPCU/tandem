@@ -6,6 +6,10 @@
 # ours (the host's) both times: our V's shots on them are ours to decide,
 # the partner's its game's, applied by ours.
 # The car stands parked; the gangers' fire may dent it.
+# Each ganger 12 m off where nothing static stands between the car and
+# it (`in sight`), and in the open (`npc hostile open`): straight ahead,
+# behind the container the car had parked against, the seat's shots all
+# ended on the container (2026-12-06).
 # To look at: pair-car-gunfight-guest-passenger and -driver (both screens
 # at once): the seated V shooting out of the car, its puppet in the same
 # seat with the same gun on the other game.
@@ -38,8 +42,12 @@ expect "wheels: draw in seat_[a-z_]+ of vehicle [0-9]+ \(copy of player $pid\): 
 expect 'wheels: our weapons in vehicle [0-9]+: mode 2 ' 10
 expect_partner "wheels: player 1's weapons in vehicle [0-9]+: mode 2 " 10
 # A ganger hostile to our V: ours to run, our V's shots ours to decide.
-cmd npc hostile
+cmd npc hostile in sight
+expect 'npc hostile: in sight at ' 5
 expect 'npc hostile: .* spawning \(true\)' 10
+pause 2 # settle: the ganger spawned before its stats are changed
+cmd npc hostile open
+expect 'npc hostile open: [1-9][0-9]* of [1-9][0-9]* test NPC\(s\) use no cover' 5
 expect 'npc hostile: combat target ' 30
 $game pilot run tools/pilot/routines/shoot-seated.pilot >"$out/pilot-ours.log" 2>&1 &
 shooter=$!
@@ -66,8 +74,12 @@ expect_partner 'wheels: our weapons in vehicle [0-9]+: mode 1 ' 10
 expect "wheels: player $pid's weapons in vehicle [0-9]+: mode 1 " 10
 # A ganger hostile to the puppets: on the partner's game its copy fights
 # the partner's own V, the one its pilot shoots at.
-cmd npc hostile puppets
+cmd npc hostile puppets in sight
+expect 'npc hostile: in sight at ' 5
 expect 'npc hostile: .* spawning \(true\)' 10
+pause 2 # settle: the ganger spawned before its stats are changed
+cmd npc hostile open
+expect 'npc hostile open: [1-9][0-9]* of [1-9][0-9]* test NPC\(s\) use no cover' 5
 expect "npc hostile: combat target player [0-9]+'s puppet" 30
 pgame pilot run tools/pilot/routines/shoot-seated.pilot >"$out/pilot-partner.log" 2>&1 &
 shooter=$!
