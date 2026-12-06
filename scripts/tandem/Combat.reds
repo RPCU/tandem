@@ -461,25 +461,45 @@ public abstract class TandemCombat {
     return true;
   }
 
+  // A protected proxy (god mode or IsInvulnerable, as its owner's NPC) that
+  // took nothing measurable: Cerberus's body has no health at all (its
+  // Health stat 0 on both games), and ApplyDamageSingle takes only from a
+  // pool above 0, so the hit measured 0 and was never sent (boss-cerberus,
+  // research §13.218). What the hit would take goes to the owner, whose
+  // game applies its own floor or invulnerability.
+  public static func ForOwnerToJudge(npc: Uint32, hitEvent: ref<gameHitEvent>, measured: Float) -> Float {
+    let body = hitEvent.target as ScriptedPuppet;
+    if measured > 0.0 || !IsDefined(body) || body.IsDead() || !TandemNpcs.Protected(body) {
+      return measured;
+    }
+    let would = hitEvent.attackComputed.GetTotalAttackValue(gamedataStatPoolType.Health);
+    TandemNative.LogDebug(s"combat: our hit on protected proxy \(npc) measured nothing here: \(would) to its owner, whose game judges it");
+    return MaxF(would, 0.0);
+  }
+
   // A hit on a proxy: what it would take, measured, not applied; sent to
   // the NPC's owner when it is our V's; the game's feedback for it.
   public static func DealOnProxy(game: GameInstance, npc: Uint32, hitEvent: ref<gameHitEvent>) -> Void {
     let lost: array<SDamageDealt>;
     StatPoolsManager.ApplyDamage(hitEvent, false, lost);
-    let damage = 0.0;
+    let measured = 0.0;
     for dealt in lost {
       if Equals(dealt.affectedStatPool, gamedataStatPoolType.Health) {
-        damage += dealt.value;
+        measured += dealt.value;
       }
     }
     let instigator = hitEvent.attackData.GetInstigator();
     let outcomes = TandemOutcomes.Of(game);
     // A device's blast our V set off: the host's copy of it does the damage
     // to the real NPC (Devices.reds), ours shows it only.
-    if damage > 0.0 && IsDefined(instigator) && instigator.IsPlayer() && IsDefined(outcomes) && !TandemDevices.IsDeviceHit(hitEvent) {
+    let ours = IsDefined(instigator) && instigator.IsPlayer() && IsDefined(outcomes) && !TandemDevices.IsDeviceHit(hitEvent);
+    // What goes to the owner; the rest (XP, last blow, feedback) is what
+    // this proxy took here.
+    let damage = ours ? TandemCombat.ForOwnerToJudge(npc, hitEvent, measured) : measured;
+    if damage > 0.0 && ours {
       // Sent when its pipeline ends, with the poise it took (Outcomes.reds).
       outcomes.Measured(hitEvent, npc, damage, TandemOutcomes.StrikeFlags(hitEvent, damage, TandemCombat.Health(game, hitEvent.target)));
-      let xp = TandemCombat.AwardDamageExperience(game, hitEvent, damage);
+      let xp = TandemCombat.AwardDamageExperience(game, hitEvent, measured);
       TandemNative.LogDebug(s"combat: hit on proxy \(npc) for \(damage), for the host (skill XP for \(xp)% of its health queued)");
       // It takes the last of the health this proxy has here: a kill, or a
       // knock-out for a non-lethal one on an NPC that can be defeated
@@ -488,9 +508,9 @@ public abstract class TandemCombat {
       // (Npcs.reds LastOfHealth).
       let health = TandemCombat.Health(game, hitEvent.target);
       let body = hitEvent.target as NPCPuppet;
-      let blow = TandemCombatRules.LastBlow(damage, health, hitEvent.attackData.HasFlag(hitFlag.Nonlethal), IsDefined(body) && body.IsDefeatMechanicActive());
+      let blow = TandemCombatRules.LastBlow(measured, health, hitEvent.attackData.HasFlag(hitFlag.Nonlethal), IsDefined(body) && body.IsDefeatMechanicActive());
       if blow != 0 {
-        TandemCombat.System(game).LastOfHealth(npc, damage, health, blow == 2);
+        TandemCombat.System(game).LastOfHealth(npc, measured, health, blow == 2);
       }
     }
     // The feedback the game gives for a hit (damage numbers, hit marker),
@@ -501,7 +521,7 @@ public abstract class TandemCombat {
     dealtEvent.hitPosition = hitEvent.hitPosition;
     dealtEvent.hitDirection = hitEvent.hitDirection;
     dealtEvent.hitRepresentationResult = hitEvent.hitRepresentationResult;
-    dealtEvent.damage = damage;
+    dealtEvent.damage = measured;
     if IsDefined(instigator) {
       instigator.QueueEvent(dealtEvent);
     }

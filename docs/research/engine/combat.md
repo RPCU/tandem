@@ -1684,7 +1684,30 @@ true` (DamageSystem's `InvulnerabilityCheck`, `:175783`; Cerberus's also
   never applied, it goes to the owner, whose pipeline applies its own
   immortality (floor) or invulnerability (`deals no damage here`).
   `sent nothing` names the source of `DealNoDamage`. [2.5-verified] the
-  readings; [2.5-untested] the skip
+  readings; [2.5-verified] the skip (boss-cerberus 2026-12-06: the
+  partner's blows reached `DealDamages`, no `DealNoDamage`)
+- **A body with no health.** Past the skip, boss-cerberus (main 85bb1377)
+  still logged `sent nothing … no damage false … immortal true` and no
+  `hit on proxy` line: Cerberus's `Health` stat is 0 on both games (the
+  host's `levels: … health 0.000000`, `scaling: … max 0.000000`; its pool
+  reads 100 %). `StatPoolsManager.ApplyDamage` with `forReal` false takes
+  only from a health pool above 0 (`ApplyDamageSingle`, final.reds
+  219085): the proxy measured 0, and `DealOnProxy` sends only a damage
+  above 0. `ImmortalTarget` stops nothing on that path. Our V's hit on a
+  protected proxy that measured nothing now sends what the hit would take
+  (`TandemCombat.ForOwnerToJudge`: the attack's health total after
+  `ApplyDamage`'s per-hit ceiling); XP, the last-blow note and the damage
+  number keep the measured 0. The owner's `ApplyPools` takes nothing from
+  a 0 pool (`struck by player N: 0 of 0 health`). [2.5-verified] the
+  readings; [2.5-untested] the send
+- **Cerberus's AI events.** Its behaviour sends `stop_eye_flare_yellow`,
+  `eye_flare_red` and `CerberusStopScan` to its components together every
+  ~130 ms while it does not scan (boss-cerberus host: 158 of each in
+  25 s, one `CerberusScan`): the owner's own repeats, each forwarded once
+  (`TandemFight.TakeBossAiEvents`). `NpcAnim` carries one AI event and is
+  coalesced per tick, so the proxy heard only the burst's last
+  (`CerberusStopScan`, its sequence up by 3 each time: 140 of it, 3
+  `eye_flare_red`, 5 `stop_eye_flare_yellow`). [2.5-verified] the counts
 - **The view traces.** `GetDistToTraceEndFromPosToMainTrackedObject`
   (`0x1410E5F04` → `0x1405C8B54`) reads the senses' sensor object
   (`senseComponent+0x120`): its main tracked object (`+0xD0`, the combat
