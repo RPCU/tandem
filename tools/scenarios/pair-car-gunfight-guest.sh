@@ -44,6 +44,7 @@ cmd vehicle ride
 expect "vehicle ride: in player $pid's car, seat seat_(front_right|back_left|back_right)" 10
 await_pvalue pseated '~' ' seat_(front_right|back_left|back_right) ' 15 mounted player 1
 # ---- our V leans out ----
+pause 2 # settle: the seat's entry animation ends before the draw (at 0.7 s the draw left no combat mode, 2026-12-06); no line says it
 cmd wheels draw
 expect "wheels: draw in seat_[a-z_]+ of vehicle [0-9]+ \(copy of player $pid\): no weapons false, no combat false" 5
 expect 'wheels: our weapons in vehicle [0-9]+: mode 2 ' 10
