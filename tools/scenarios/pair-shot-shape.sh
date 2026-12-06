@@ -23,6 +23,11 @@ expect 'npc hostile: .* spawning \(true\)' 10
 pause 2 # settle: the ganger spawned before it is made immortal (its report line comes only every 5 s, later than this)
 cmd npc hostile immortal
 expect 'npc hostile immortal: [1-9]' 5
+# In the open: no cover for it to take. Behind a container 14.7 m off it
+# was out of the partner's sight, its shots ended on the cover and none
+# paired (02:23 and 07:00 2026-12-06); it still strafes and fires.
+cmd npc hostile open
+expect 'npc hostile open: [1-9][0-9]* of [1-9][0-9]* test NPC\(s\) use no cover' 5
 expect "npc hostile: combat target player [0-9]+'s puppet" 30
 # A gun in the partner's V's hands, the one the pilot's `equip weapon` draws
 # again (the last used): its save's last was its fists, fifteen punches 14 m
@@ -70,12 +75,12 @@ PY
 )
 note "shot shape: $summary"
 echo "$summary" >"$out/shape-summary.txt"
-# The ganger may take cover out of the partner's sight (a container 14.7 m
-# off, 02:23 and 07:00 2026-12-06): the partner's shots then end on the
-# cover, drawn here on no NPC, and its own aim to miss (no line of sight).
+# Out of the partner's sight all the same (it strafed behind something):
+# the partner's shots end on that, drawn here on no NPC, and its own aim
+# to miss (no line of sight).
 case $summary in 0\ pairs*)
   since | has -E "npc [0-9]+'s shots at player [0-9]+ aimed to miss by no line of sight" &&
-    fail "no shot of the partner paired: the ganger was out of its sight, in cover ($summary)"
+    fail "no shot of the partner paired: the ganger was out of its sight ($summary)"
   fail "no shot of the partner paired with its drawing here ($summary)"
   ;;
 esac
