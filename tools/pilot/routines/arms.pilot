@@ -3,7 +3,7 @@
 # Items.MantisBlades"): light swings, then a charged one (the trigger held:
 # the mantis leap's or gorilla arms' strong attack), until it is down.
 # As a guest: a proxy of the host's NPCs; as host or alone: a ganger spawned.
-limit 120
+limit 180
 needs veh == 0
 sim npc hostile 0 3
 sim arms
@@ -39,9 +39,10 @@ repeat 3
     wait 1
   end
 end
-# Light swings, until it is down (16: gorilla arms took a ganger of 307
-# health to 83 in nine, 2026-12-06; the loop stops once it is down).
-repeat 16
+# Light swings, until it is down (30: gorilla arms took a ganger of 249
+# health to 49 in sixteen, a blow landing every 5 s, 2026-12-06; the loop
+# stops once it is down).
+repeat 30
   if tdead == 0
     optional walk target within 1.8 timeout 10
     optional act look target 1
