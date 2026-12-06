@@ -76,7 +76,7 @@ struct PointQueue {
 };
 std::array<PointQueue, kPointKinds> g_points;
 // The object queues (StreamingNatives.reds TandemObjectKind), as the others.
-constexpr std::size_t kObjectKinds = 1;
+constexpr std::size_t kObjectKinds = 3;
 constexpr std::size_t kMaxObjects = 4096;
 struct ObjectQueue {
   std::vector<TandemQueuedObject> events;

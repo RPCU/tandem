@@ -110,4 +110,11 @@ public abstract class TandemObjectKind {
   // (object: the bullet; a: when it ends; b: its own speed after;
   // Shots.reds SetUp, from its OnProjectileInitialize).
   public static func CatchUp() -> Int32 { return 0; }
+  // What our projectiles' hooks and our V's weapon state machine saw: a
+  // throw, its end, a smart round (object: a TandemThrowNews; Throws.reds).
+  public static func Throw() -> Int32 { return 1; }
+  // Our V's side of a takedown, a grapple or a carried body, seen by its
+  // state machines and the devices' events (object: a TandemTakedownNews;
+  // Takedowns.reds).
+  public static func Takedown() -> Int32 { return 2; }
 }
