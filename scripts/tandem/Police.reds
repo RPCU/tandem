@@ -150,6 +150,15 @@ public class TandemPolice {
     return GameInstance.GetScriptableSystemsContainer(this.m_game).Get(n"PreventionSystem") as PreventionSystem;
   }
 
+  // (test) "police off|on": our lock source on the prevention system, the
+  // way quests switch it (the prevention system's OnTogglePreventionSystem).
+  public static func Switch(police: ref<PreventionSystem>, on: Bool) -> Void {
+    let request = new TogglePreventionSystem();
+    request.sourceName = n"TandemTest";
+    request.isActive = on;
+    police.QueueRequest(request);
+  }
+
   public func Tick(now: Float, you: Uint32, system: ref<TandemSystem>) -> Void {
     this.m_now = now;
     this.m_you = you;
@@ -219,6 +228,14 @@ public class TandemPolice {
       calm.telemetryInfo = "tandem test";
       police.QueueRequest(calm);
       TandemNative.Log("police: asked to stand down");
+    } else if Equals(command, "police off") || Equals(command, "police on") {
+      // The quests' own switch (TogglePreventionSystem, a lock source
+      // of ours: the police stay away while any source holds it): a
+      // street gunfight's shots drew NCPD into a test's fight
+      // (pair-car-gunfight-guest, 2026-12-06). The lock is saved with the
+      // game: test reset lifts ours (TestReset.reds).
+      TandemPolice.Switch(police, Equals(command, "police on"));
+      TandemNative.Log(s"police: \(Equals(command, "police on") ? "on again" : "off") for the test (enabled before: \(police.IsSystemEnabled()))");
     } else {
       let others = "";
       for player in system.PuppetPlayers() {

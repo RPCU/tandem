@@ -22,6 +22,13 @@ pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
 note "the partner is player $pid"
 cmd god on
 pcmd god on
+# The police kept away on both games (the quests' switch): the street
+# shooting drew NCPD into the fight, its officers by the car, the ganger
+# not our V's kill (pair-car-gunfight-guest, 2026-12-06).
+cmd police off
+expect 'police: off for the test' 5
+pcmd police off
+expect_partner 'police: off for the test' 5
 # A pistol in each V's hands before the seats: the seat's draw takes the
 # last used weapon (a save's melee weapon draws nothing in a car).
 cmd test give Items.Preset_Lexington_Default
@@ -106,5 +113,7 @@ pcmd vehicle unride
 expect_partner 'vehicle ride: out' 10
 cmd god off
 pcmd god off
+cmd police on
+pcmd police on
 reject 'watchdog: game thread silent'
 reject_partner 'watchdog: game thread silent'

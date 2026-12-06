@@ -321,6 +321,11 @@ Not built:
 - Security areas and their own alarm (a guest trespassing in a host's
   restricted area) are not looked at here.
 
+`police off|on` (test): a lock source of ours (`TandemTest`) on the
+prevention system, the quests' switch (`TogglePreventionSystem`); test
+reset lifts it. A test fight in the street without NCPD: the shots of
+pair-car-gunfight-guest drew officers into it (2026-12-06).
+
 ## Scenarios to run in game
 
 - **police-guest**: the game joins a mock host. The host reports a
