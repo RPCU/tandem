@@ -231,6 +231,10 @@ public native class TandemStory extends IScriptable {
   // its quest options closed on our game (engine/conversations.cpp), every
   // few seconds until each is; how many scenes are (-1: unavailable).
   public static native func KeepConversations() -> Int32;
+  // A journal root (gameJournalRootFolderEntry): every quest under it, its
+  // path and type, read once for the conversations' verdicts; how many
+  // quests are known in all (-1: unavailable).
+  public static native func JournalRoot(root: ref<JournalEntry>) -> Int32;
   public static native func ActivitiesSend(markers: array<Uint32>, phases: array<Int32>) -> Int32;
   public static native func ActivitiesSteps(grouped: Bool, markers: array<Uint32>, phases: array<Int32>, tracked: array<Bool>) -> array<TandemActivityStep>;
   public static native func ActivitiesLift() -> array<TandemActivityStep>;

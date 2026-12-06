@@ -43,6 +43,7 @@ public class TandemOpenWorld {
   private let m_shown: Int32;
   private let m_hostDone: Int32;
   private let m_waiting: Bool;
+  private let m_journalQuests: Int32; // quests the plugin read from the journal's roots
   private let m_toldWaiting: Bool;
   // Pins the engine would not set, or track again, said once each.
   private let m_refused: array<Uint32>;
@@ -75,6 +76,34 @@ public class TandemOpenWorld {
   }
 
   // Every three seconds while in a session and the world plays.
+  // The journal's roots, once a game: each quest's root folder, from every
+  // quest the journal answers (any state), handed to the plugin, which reads
+  // every quest under it (TandemStory.JournalRoot).
+  private func ReadJournal() -> Void {
+    if this.m_journalQuests > 0 {
+      return;
+    }
+    let journal = GameInstance.GetJournalManager(this.m_game);
+    let context = new JournalRequestContext();
+    context.stateFilter.inactive = true;
+    context.stateFilter.active = true;
+    context.stateFilter.succeeded = true;
+    context.stateFilter.failed = true;
+    let quests: array<wref<JournalEntry>>; // assigned on every path
+    journal.GetQuests(context, quests);
+    for quest in quests {
+      let root: wref<JournalEntry> = quest;
+      let parent = journal.GetParentEntry(root);
+      while IsDefined(parent) {
+        root = parent;
+        parent = journal.GetParentEntry(root);
+      }
+      if IsDefined(root) {
+        this.m_journalQuests = TandemStory.JournalRoot(root);
+      }
+    }
+  }
+
   public func Tick(now: Float, isHost: Bool, grouped: Bool) -> Void {
     if now - this.m_lastCheck < 3.0 {
       return;
@@ -101,8 +130,11 @@ public class TandemOpenWorld {
     // leader alone: `grouped` is our gigs' own state, which this sets.
     let ours = TandemStory.ActivitiesLead(true, leader, this.m_story.You(), this.m_story.HostPlayer()) == 0;
     this.m_story.FollowLead(ours);
-    // A side character's mixed conversation: its quest options closed on
-    // our game while our quests are frozen (core conversations.hpp).
+    // A side character's conversation, classed from its scene and the
+    // journal (core conversations.hpp): the journal's quests first, then the
+    // mixed ones' quest options closed on our game while our quests are
+    // frozen.
+    this.ReadJournal();
     TandemStory.KeepConversations();
     if NotEquals(waiting, this.m_waiting) || !this.m_toldWaiting {
       this.m_waiting = waiting;

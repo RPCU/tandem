@@ -2232,8 +2232,8 @@ conversation is not started for our V (phase …, node N, …): <why>` once a no
   `wat_sm_lch_gunsmith_01` (static marker) -1445.17 1311.96 119.07, his
   `Wat_lch_gunsmith_01_mp` -1449.99 1317.98 119.13, 65 m from `h10`.
   [2.5-static]
-- **Built** (core `conversations::KindOf`, `MayRun`, the table
-  `conversations.inc`; `story::RunsFrozen` `OwnConversation`; plugin
+- **Built** (superseded by §13.250's run-time rule; then core
+  `conversations::KindOf`, `MayRun`, the table `conversations.inc`; `story::RunsFrozen` `OwnConversation`; plugin
   `engine/conversations.cpp`, feature `conversation options`; core
   `openworld::kGigPhases`, the lists): a repeatable conversation starts for
   a frozen guest's V where its world leads, a mixed one once its options
@@ -2332,10 +2332,28 @@ For removing the hand lists (core `openworld::kWorldPhases`,
 - **Conversations**: with a journal write counted as the story when its
   entry belongs to a `gameJournalQuest` (a point-of-interest pin never),
   `conversations.py`'s 61 verdicts and closed options are unchanged (0
-  differ); facts still by name. Counting a fact as the story when a phase
+  differ) with facts by name. Counting a fact as the story when a phase
   whose own kind is the story reads it instead changes 18 (the holocall
   flags `holo_v_calls_*_done` count, `sq024_intro_dialogues_done` and
-  `q105_04c_shop_visited` do not): a fact's owner is not in the data.
+  `q105_04c_shop_visited` do not): a fact's owner is not in the data. The
+  run-time rule (core `conversations::Journal::StoryFactSet`): a fact is a
+  story quest's when its first word is the first word of a main, side or
+  minor quest's id (the journal's: 418 quests), but a flag cleared (set to
+  exactly 0: `mq033_vic_dialogue_off` at Viktor's goodbye); the
+  `FAKE_FACT_DONT_TOUCH_THIS` options are not told apart (closing one
+  changes nothing). It changes 12 of 61, each kept: the four romances'
+  apartment interactions repeatable (`dlc6_slept_with_*` names no quest:
+  a sleep in V's home is the player's own; a session never saves), Judy's
+  mixed (her `judy_default_ep1_romance_greet_furious` named no quest: her
+  quest options closed, the rest runs), Nix's "Can you teach me
+  something?" open (`nix_old_school_expert`), Viktor's debt open
+  (`victor_debt_paid_full`: a guest's own V pays its own debt in a world
+  its trip home reloads) and his "Who's winning?" closed, Joss's refused
+  whole (`sq021_joss_default_table_activated`: sq021's), Tiny Mike's drink
+  closed (`sts_tiny_mike_drinking`: an ep1 minor quest's first word,
+  `sts`), Wilson's, the netrunner's and the Little China melee vendor's
+  closed lists (still a quest's). 2.50 by the rule: 12 a quest's, 6
+  mixed, 43 repeatable (`tests/data/conversations-2.50.txt`, the golden).
   [2.5-static]
 
 ### 13.251 Why a frozen guest was offered Fool on the Hill's talk with Viktor: a quest's scene loaded with the save waits at his clinic, out of the freeze's reach; where the scene system keeps its scenes; mq033 nested in the side characters' phase (2026-12-06, pair-listen-vendor 21:27 both games' logs; the 2.50 archives with `tools/archive/cr2w.py`; two 2.50 games read live with `tools/re/mem.py`)
