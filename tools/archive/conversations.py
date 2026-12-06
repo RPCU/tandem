@@ -9,6 +9,12 @@ is read from the archive cache (~/.cache/tandem/archive/files, cr2w.py):
 - each talk choice option's writes: from its socket up to the next choice
   node (an option leading only to choice nodes whose every live option is
   closed is closed too, so no hub is left empty);
+- a story topic's way in: an option the story opened (its condition reads a
+  fact of a main, side or minor quest, q###_, sq###_, mq###_…) that leads
+  to a hub of its own (not the scene's first hubs) with a closed option is
+  closed too (Viktor's "Let's talk Johnny and the chip.", behind q101's
+  q101_ask_victor_ab_chip, leads to hub 9 and its q101 write; Misty's
+  "Think I found all the Minor Arcana." to mq033's reward);
 
 a write being a quest node the scene runs itself (scnQuestNode: they never
 reach the freeze's hook, §13.240). A write is the story's (the host's
@@ -138,8 +144,22 @@ class Scene:
         _, t = props(self.c, p.get("type"))
         return t.get("factName") == "FAKE_FACT_DONT_TOUCH_THIS"
 
+    def facts(self, handle) -> list[str]:
+        """The facts a condition reads (through logical conditions)."""
+        kind, p = props(self.c, handle)
+        if kind == "questLogicalCondition":
+            return [f for h in p.get("conditions", []) for f in self.facts(h)]
+        if kind == "questFactsDBCondition":
+            return [str(props(self.c, p.get("type"))[1].get("factName", ""))]
+        return []
+
+    def opened_by_story(self, option: dict) -> bool:
+        """An option behind a quest's fact: the story opened it."""
+        return any(QUEST_FACT.match(f) for f in self.facts(option.get("questCondition")))
+
     def classify(self):
-        scene = self.walk(self.entries)
+        first: set = set()
+        scene = self.walk(self.entries, first)
         for c in self.choices:
             for socket in self.nodes[c].props.get("outputSockets", []):
                 if socket.get("stamp", {}).get("name", 0) != 0:
@@ -151,6 +171,16 @@ class Scene:
                 writes = self.walk(self.after(c, (0, k)), hubs)
                 options.append((c, k, self.caption(option), self.never(option), writes, hubs))
         closed = {(o[0], o[1]) for o in options if not o[3] and o[4]}
+        # A story topic's way in: opened by the story, leading to a hub of its
+        # own where an option writes the story.
+        written = {o[0] for o in options if (o[0], o[1]) in closed}
+        closed |= {
+            (c, k)
+            for c, k, _, never, _, hubs in options
+            if not never
+            and self.opened_by_story(self.nodes[c].props["options"][k])
+            and (hubs - first - {c}) & written
+        }
         while True:
             dead = set()
             for c in self.choices:

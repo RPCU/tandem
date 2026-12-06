@@ -6,9 +6,9 @@ constexpr Option kDlc6ApartRiverTrailerInteractions[] = {{6, 0}, {1516, 0}};
 constexpr Option kTakemuraDefault[] = {{6, 0}, {6, 3}, {25, 0}, {25, 1}};
 constexpr Option kDlc6ApartJudyApartmentInteractions[] = {{6, 0}, {1672, 0}};
 constexpr Option kDlc6ApartKerryVillaInteractions[] = {{6, 0}, {1689, 0}};
-constexpr Option kMistyDefault[] = {{4, 10}, {3407, 0}, {3407, 1}, {3407, 2}, {3407, 3}};
+constexpr Option kMistyDefault[] = {{4, 10}, {3345, 0}, {3407, 0}, {3407, 1}, {3407, 2}, {3407, 3}};
 constexpr Option kNixDefault[] = {{6, 0}, {6, 3}, {387, 0}, {387, 1}, {389, 0}, {389, 1}, {391, 0}, {391, 1}};
-constexpr Option kVictorVectorDefault[] = {{9, 0}, {351, 1}, {840, 1}};
+constexpr Option kVictorVectorDefault[] = {{9, 0}, {351, 1}, {840, 0}, {840, 1}};
 constexpr Scene kScenes[] = {
     {0x05c5982d3d085d85ull, Kind::Quest, "delamain_default", {}},
     {0x7175bcd39a887051ull, Kind::Quest, "evelyn_default", {}},
