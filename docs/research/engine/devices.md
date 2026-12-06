@@ -547,10 +547,10 @@ originInCOM, opt offset)`, `SetIsQueryable`. The game's own devices wake a
   `accumulateDamage` +0x128; the fracture effect at +0x108 and at
   instance +0x110. [unverified]
 - **Its hit**: the instance's physics listener at +0x100 (its vtable's
-  slot 2, `0x1430621b0`) is `0x140bb89f8` (hash 1292248277)
-  `(listener, hit, instance)`, the hit 32 bytes: a place (x y z), an
-  impulse (x y z), two floats (+0x1C: an impulse is applied when it is 0
-  or more). It wakes the instance; on a destructible one still present
+  slot 2, `0x1430621b0`) is `0x140bb89f8` (hash 1292248277), the hit 32
+  bytes: a place (x y z), an impulse (x y z), two floats (+0x1C: an
+  impulse is applied when it is 0 or more; +0x18 read only then, copied
+  into the impulse's command). It wakes the instance; on a destructible one still present
   whose impulse × impulseToDamage passes the threshold, damage =
   min(that × 255 / endurance, 255): when the instance's health is no
   more, it **breaks**: present bit cleared, health 0, its draw updated,
@@ -560,6 +560,22 @@ originInCOM, opt offset)`, `SetIsQueryable`. The game's own devices wake a
   impulse is applied. Called with an impulse past both bounds and +0x1C
   -1, it is the engine's own break of that instance, with nothing pushed.
   [unverified]
+- **The hit listener's signature** (not `(listener, hit, instance)`: a
+  fourth argument): void, taking the listener, the hit, then two u32,
+  `actor` and `second`, the second index most likely the body's shape
+  (the callers take actor and it from one `{proxy, actor, second}`
+  record, `0x142994ecc`). Hits are queued (`0x140bb9a24`, hash
+  2917012843: proxy, hit, actor, second; at most 0x80, 0x2C bytes each,
+  at the proxy manager `[0x143bfcdd0]` +0x32DC0, count +0x343C0) and
+  dispatched by `0x140bb8970` (hash 2140738945): a live proxy's listener
+  (manager +0x222018 + 8 × low 16 bits of its id), `call [vtable+0x10]`
+  with rcx, rdx, r8d, r9d and nothing on the stack, rax unread. The
+  interface's own slot 2 is a bare `ret` (`0x1401ff2b0`, base vtable
+  `0x1435da7a0`); the physical destruction node's listener (`0x140bb8f78`)
+  reads r9d, as does `0x140b08e78`. The instanced node's reads
+  rcx, rdx, r8d (32 bits, the instance index), clears r9d before any read
+  (+0x99), reads no stack argument and no xmm register before writing it,
+  and returns a callee's leftover rax. [2.5-verified for the code]
 - **`worldDynamicMeshNodeInstance`** (0x1B0, vtable `0x1431e55b8`, its
   attach slot 0x168 `0x140a768e4`, hash 1233000486): one body, its proxy
   at +0x108 (`mov ecx,[rbx+0x108]` at +0x64; its scene at +0x10C), actor 0.

@@ -139,16 +139,18 @@ constexpr Bytes kBytes[] = {
 
 using HookFn = std::uintptr_t (*)(void *, void *);
 // The instanced node's hit: a place, an impulse, two floats (+0x1C: an
-// impulse is applied when 0 or more).
+// impulse is applied when 0 or more; +0x18 read only then, with it).
 struct Hit {
   float at[3];
   float impulse[3];
-  float unused;
+  float extra;
   float apply;
 };
 static_assert(sizeof(Hit) == 0x20);
-// Its result, if any, passed through untouched by the hook.
-using HitFn = std::uintptr_t (*)(void *, const Hit *, std::uint32_t);
+// The physics listener's slot 2 (research §13.213): the body's actor, then a
+// second index (its shape, likely); no result. The instanced node's own
+// zeroes r9 before any read: passed on as given, 0 from our own calls.
+using HitFn = void (*)(void *, const Hit *, std::uint32_t actor, std::uint32_t shape);
 using NumActorsFn = std::uint32_t (*)(std::uint32_t);
 
 // Set at load (the hooks), then at the first frame (the rest).
@@ -346,7 +348,7 @@ std::uintptr_t DetachDetour(void *instance, void *context) {
 // a shielded instance's hit is handed on as a wake alone (no impulse, none
 // applied: no damage, research §13.215), any other untouched. No engine
 // call under our lock; no log.
-std::uintptr_t HitDetour(void *listener, const Hit *hit, std::uint32_t index) {
+void HitDetour(void *listener, const Hit *hit, std::uint32_t index, std::uint32_t shape) {
   if (hit && listener && g_shieldCount.load(std::memory_order_relaxed) > 0) {
     void *instance = static_cast<std::uint8_t *>(listener) - kListener;
     const auto now = Clock();
@@ -362,12 +364,13 @@ std::uintptr_t HitDetour(void *listener, const Hit *hit, std::uint32_t index) {
       g_shieldedHits.fetch_add(1, std::memory_order_relaxed);
       const Hit wake{.at = {hit->at[0], hit->at[1], hit->at[2]},
                      .impulse = {},
-                     .unused = hit->unused,
+                     .extra = hit->extra,
                      .apply = -1.f};
-      return g_hitOriginal(listener, &wake, index);
+      g_hitOriginal(listener, &wake, index, shape);
+      return;
     }
   }
-  return g_hitOriginal(listener, hit, index);
+  g_hitOriginal(listener, hit, index, shape);
 }
 
 // A streamed instance, held while we read it: attached, its class's own
@@ -794,8 +797,8 @@ bool NodeBreak(std::uint64_t node, std::uint32_t instance, const Red::Vector4 &a
   const float damage = std::max(threshold, static_cast<float>(health) / scale) + 1.f;
   const float impulse = 2.f * damage / perImpulse;
   const Hit hit{
-      .at = {at.X, at.Y, at.Z}, .impulse = {0.f, 0.f, impulse}, .unused = 0.f, .apply = -1.f};
-  g_hitOriginal(listener, &hit, instance);
+      .at = {at.X, at.Y, at.Z}, .impulse = {0.f, 0.f, impulse}, .extra = 0.f, .apply = -1.f};
+  g_hitOriginal(listener, &hit, instance, 0);
   const bool broke = !IsSet(Present(held), instance);
   if (broke) {
     ++g_breaks;
@@ -820,8 +823,8 @@ bool NodeWake(std::uint64_t node, std::uint32_t instance, bool touch) {
   // No impulse (no damage: 0 never passes the threshold) and +0x1C -1 (none
   // applied): the hit's wake alone (research §13.213).
   const auto place = PlaceOf(held, instance);
-  const Hit hit{.at = {place.X, place.Y, place.Z}, .impulse = {}, .unused = 0.f, .apply = -1.f};
-  g_hitOriginal(listener, &hit, instance);
+  const Hit hit{.at = {place.X, place.Y, place.Z}, .impulse = {}, .extra = 0.f, .apply = -1.f};
+  g_hitOriginal(listener, &hit, instance, 0);
   ++g_wakes;
   // Not a touch: no wake for the scan to find (it was noted woken already).
   if (!touch)
