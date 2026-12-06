@@ -78,6 +78,12 @@ bool Fits(const BossState &boss) {
                              [](std::uint8_t spot) { return spot <= 100 || spot == kSpotUnknown; });
 }
 
+bool Fits(const NpcRarity &rarity) {
+  const auto within = [](float v) { return std::isfinite(v) && std::fabs(v) <= kMaxRarityStat; };
+  return rarity.npc != 0 && rarity.rarity <= kRarityNone && rarity.rarity != 8 &&
+         within(rarity.hitShapeArmor) && within(rarity.blastReduction);
+}
+
 bool Fits(const ScriptedKill &kill) {
   return kill.player != kNoPlayer && kill.player <= kMaxPlayerId && kill.npc != 0 &&
          std::isfinite(kill.position.x) && std::isfinite(kill.position.y) &&
@@ -649,6 +655,8 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
     return std::nullopt;
   if (const auto *attitude = std::get_if<NpcAttitude>(&message); attitude && attitude->npc == 0)
     return std::nullopt;
+  if (const auto *rarity = std::get_if<NpcRarity>(&message); rarity && !Fits(*rarity))
+    return std::nullopt;
   if (const auto *kill = std::get_if<ScriptedKill>(&message); kill && !Fits(*kill))
     return std::nullopt;
   if (const auto *hack = std::get_if<DeviceHack>(&message); hack && !Fits(*hack))
@@ -880,6 +888,7 @@ bool IsCombat(const Message &message) {
          std::holds_alternative<CorpsePose>(message) ||
          std::holds_alternative<BossState>(message) ||
          std::holds_alternative<NpcAttitude>(message) ||
+         std::holds_alternative<NpcRarity>(message) ||
          std::holds_alternative<ScriptedKill>(message);
 }
 
@@ -1087,7 +1096,8 @@ const char *NameOfKind(std::size_t kind) {
                                    "HostWorldNodes",
                                    "ListenRig",
                                    "ListenTracks",
-                                   "NpcAttitude"};
+                                   "NpcAttitude",
+                                   "NpcRarity"};
   static_assert(std::size(names) == std::variant_size_v<Message>);
   return kind < std::size(names) ? names[kind] : "?";
 }

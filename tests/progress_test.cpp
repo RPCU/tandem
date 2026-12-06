@@ -112,6 +112,28 @@ TEST_CASE("a proxy takes its owner's NPC's maximum health, whatever rarity its b
   CHECK(ProxyHealthFit(1.f, 1e6f, 1.f, 1.f) == 1.f / 16.f);
 }
 
+TEST_CASE("a proxy's defences are its owner's NPC's, whatever rarity its own body got") {
+  // HitShapeArmor over Armor: a Normal owner (1.1) and a Trash proxy (1.0).
+  CHECK(ProxyStatFit(1.1f, 1.f, 0.f) == doctest::Approx(0.1f));
+  // Carried already: kept, also within 0.005 of it.
+  CHECK(ProxyStatFit(1.1f, 1.1f, 0.1f) == doctest::Approx(0.1f));
+  CHECK(ProxyStatFit(1.1f, 1.103f, 0.1f) == doctest::Approx(0.1f));
+  // An owner of no rarity (0) and a Trash proxy: taken off.
+  CHECK(ProxyStatFit(0.f, 1.f, 0.f) == doctest::Approx(-1.f));
+  // Two rarities' worth on a body (its own and the owner's applied): the
+  // blast reduction an Elite and a Boss both give, once.
+  CHECK(ProxyStatFit(0.35f, 0.7f, 0.f) == doctest::Approx(-0.35f));
+  // The owner's changed: from the proxy's own value again.
+  CHECK(ProxyStatFit(1.25f, 1.1f, 0.1f) == doctest::Approx(0.25f));
+  // The same alone: none; within 0.005 of none: none.
+  CHECK(ProxyStatFit(1.f, 1.1f, 0.1f) == 0.f);
+  CHECK(ProxyStatFit(1.003f, 1.f, 0.f) == 0.f);
+  // Nothing to read: as it is.
+  const float nan = std::numeric_limits<float>::quiet_NaN();
+  CHECK(ProxyStatFit(nan, 1.f, 0.2f) == 0.2f);
+  CHECK(ProxyStatFit(1.1f, nan, 0.2f) == 0.2f);
+}
+
 namespace {
 // The machine driven like the game drives it: one call a tick.
 struct Leaving {

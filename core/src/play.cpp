@@ -509,6 +509,7 @@ std::optional<proto::Message> AdaptSession(proto::Message message, const Session
                              std::is_same_v<M, proto::NpcScale> ||
                              std::is_same_v<M, proto::BossState> ||
                              std::is_same_v<M, proto::NpcAttitude> ||
+                             std::is_same_v<M, proto::NpcRarity> ||
                              std::is_same_v<M, proto::Difficulty> ||
                              std::is_same_v<M, proto::Rules> || std::is_same_v<M, proto::Journal> ||
                              std::is_same_v<M, proto::Tracked> ||

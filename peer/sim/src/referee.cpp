@@ -239,6 +239,8 @@ TANDEM_SAID_BY(Either, PropPush)
 TANDEM_SAID_BY(Either, BossState)
 // An NPC's attitude to each V: its owner's word (OwnedBy), never ours back.
 TANDEM_SAID_BY(Either, NpcAttitude)
+// An NPC's rarity: its owner's word (OwnedBy), never ours back.
+TANDEM_SAID_BY(Either, NpcRarity)
 // An NPC's scripted kill of a V: its owner's word, to that V (OwnedBy).
 TANDEM_SAID_BY(Either, ScriptedKill)
 // Listen in (scene-replay.md §14): any game's minor conversation, its
@@ -277,7 +279,8 @@ std::vector<p::NpcId> OwnedBy(const p::Message &m) {
                       std::is_same_v<M, p::NpcReaction> || std::is_same_v<M, p::NpcVoice> ||
                       std::is_same_v<M, p::NpcScale> || std::is_same_v<M, p::NpcLevel> ||
                       std::is_same_v<M, p::NpcPlaced> || std::is_same_v<M, p::BossState> ||
-                      std::is_same_v<M, p::ScriptedKill> || std::is_same_v<M, p::NpcAttitude>)
+                      std::is_same_v<M, p::ScriptedKill> || std::is_same_v<M, p::NpcAttitude> ||
+                      std::is_same_v<M, p::NpcRarity>)
           return {x.npc};
         else if constexpr (std::is_same_v<M, p::NpcDeath>)
           // Its owner's report names its NPC; the host's word names none.
@@ -1185,6 +1188,9 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
                                 m.health <= p::kMaxNpcHealth);
         } else if constexpr (std::is_same_v<M, p::NpcScale>) {
           inRange = m.players >= 1;
+        } else if constexpr (std::is_same_v<M, p::NpcRarity>) {
+          finite = std::isfinite(m.hitShapeArmor) && std::isfinite(m.blastReduction);
+          inRange = !finite || p::Fits(m);
         } else if constexpr (std::is_same_v<M, p::Rules>) {
           inRange = (m.flags & ~p::kRuleFlags) == 0 && m.enemyHealth <= p::kMaxEnemyHealth &&
                     m.levelGap <= p::kMaxLevelGap;
@@ -2259,6 +2265,13 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
           if (OwnerOf(m.npc) == m_self)
             Add("authority.own-state-back",
                 std::format("the host sent us npc {}'s attitudes, which our game runs", m.npc));
+        } else if constexpr (std::is_same_v<M, p::NpcRarity>) {
+          // The same of its rarity.
+          NeedNpc(m.npc, name);
+          NeedShown(m.npc, name);
+          if (OwnerOf(m.npc) == m_self)
+            Add("authority.own-state-back",
+                std::format("the host sent us npc {}'s rarity, which our game runs", m.npc));
         } else if constexpr (std::is_same_v<M, p::Activity>) {
           // Another's; a player who left is free again for everyone.
           if (m.kind != p::ActivityKind::None)

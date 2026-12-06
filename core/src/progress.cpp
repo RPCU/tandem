@@ -55,6 +55,15 @@ float ProxyHealthFit(float ownerHealth, float health, float scaled, float fit) {
   return std::fabs(wanted - 1.f) <= 0.005f ? 1.f : wanted;
 }
 
+float ProxyStatFit(float owner, float total, float applied) {
+  if (!std::isfinite(owner) || !std::isfinite(total) || !std::isfinite(applied))
+    return applied; // nothing to read: as it is
+  const float wanted = owner - (total - applied);
+  if (std::fabs(wanted - applied) <= 0.005f)
+    return applied;
+  return std::fabs(wanted) <= 0.005f ? 0.f : wanted;
+}
+
 std::string LeftNames(std::uint32_t left) {
   constexpr const char *names[] = {"story", "difficulty", "bodies", "levels",
                                    "holds", "world",      "down",   "session state"};

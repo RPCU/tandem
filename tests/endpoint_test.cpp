@@ -3022,6 +3022,60 @@ TEST_CASE("an NPC's attitudes are its owner's word, once per change, kept for a 
   CHECK_FALSE(host->NpcAttitudes().contains(7));
 }
 
+TEST_CASE("an NPC's rarity is its owner's word, once per change, kept for a late joiner") {
+  const auto port = NextPort();
+  std::string error;
+  auto host = Endpoint::Host({"host"}, port, error);
+  REQUIRE_MESSAGE(host, error);
+  host->SendNpcSpawn({.npc = 7, .record = 1});
+  const proto::NpcRarity normal{.npc = 7, .rarity = 3, .hitShapeArmor = 1.1f};
+  // Before anyone joined: kept for whoever comes; one whose spawn is still on
+  // its way: said right after it; no rarity: refused.
+  CHECK(host->SendCombat(normal));
+  CHECK_FALSE(host->SendCombat(proto::NpcRarity{.npc = 8, .rarity = 0}));
+  CHECK_FALSE(host->SendCombat(proto::NpcRarity{.npc = 7, .rarity = 8}));
+  host->SendNpcSpawn({.npc = 8, .record = 1});
+  CHECK(host->NpcRarities().at(8).rarity == 0);
+  auto guest = Endpoint::Join({"guest"}, "127.0.0.1", port, error);
+  REQUIRE_MESSAGE(guest, error);
+  std::vector<proto::NpcRarity> heard;
+  bool sent = false, hostHeard = false;
+  const Seen watch = [&](std::size_t i, const auto &events) {
+    for (const auto &event : events)
+      if (const auto *combat = std::get_if<events::Combat>(&event))
+        if (const auto *rarity = std::get_if<proto::NpcRarity>(&combat->message)) {
+          if (i == 0)
+            hostHeard = true;
+          else if (rarity->npc == 7)
+            heard.push_back(*rarity);
+        }
+    if (heard.size() == 1 && !sent) {
+      sent = true;
+      // A repeat is said already; the guest speaks for no NPC of the host's.
+      CHECK(host->SendCombat(normal));
+      CHECK_FALSE(guest->SendCombat(proto::NpcRarity{.npc = 7, .rarity = 6}));
+      // Its body's rarity changed (the engine set it after its spawn).
+      CHECK(host->SendCombat(proto::NpcRarity{.npc = 7, .rarity = 5, .hitShapeArmor = 1.15f}));
+    }
+  };
+  REQUIRE(Pump({host.get(), guest.get()}, [&](std::size_t i, const auto &events) {
+    watch(i, events);
+    return heard.size() >= 2;
+  }));
+  PumpFor({host.get(), guest.get()}, 200ms, watch);
+  REQUIRE(heard.size() == 2);
+  CHECK(heard[0] == normal);
+  CHECK(heard[1].rarity == 5);
+  CHECK(guest->NpcRarities().at(7) == heard[1]);
+  CHECK(guest->NpcRarities().at(8).rarity == 0);
+  CHECK_FALSE(hostHeard);
+  // Gone with its NPC.
+  host->SendNpcGone({.npc = 7, .reason = proto::kGoneDead});
+  REQUIRE(Pump({host.get(), guest.get()},
+               [&](std::size_t, const auto &) { return !guest->NpcRarities().contains(7); }));
+  CHECK_FALSE(host->NpcRarities().contains(7));
+}
+
 TEST_CASE("an NPC's scripted kill of a V goes to that V's game alone") {
   const auto port = NextPort();
   std::string error;

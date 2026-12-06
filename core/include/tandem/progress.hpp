@@ -72,6 +72,16 @@ float ProxyShift(float level, float applied, float hostNpcLevel);
 // 1: none (not said, nothing to read, within 0.5 %); kept within 1/16..16.
 float ProxyHealthFit(float ownerHealth, float health, float scaled, float fit);
 
+// Guest: the amount a proxy's own modifier should add to one of its
+// defences so that it is its owner's NPC's (`owner`), given the value it
+// has now (`total`, our modifier's `applied` in it): its HitShapeArmor over
+// its Armor, or its DamageReductionExplosion. Each body's own rarity scales
+// them (HitShapeArmor x1.0 Trash, x1.1 Normal, x1.25 Boss; 0.35 of a blast
+// off an Elite: research engine/combat.md §13.223). `applied` kept when
+// within 0.005 of what is wanted; 0 when that is within 0.005 of none; a
+// value not finite: `applied`.
+float ProxyStatFit(float owner, float total, float applied);
+
 // ---- saves ----
 
 // tandem.ini `leave`: what a guest's game does once it is out of a session

@@ -881,8 +881,8 @@ public:
   // a boss it runs (bosses.md), to everyone who sees it, once per change, kept for late joiners
   // and in the NPC digest until it goes. NpcAttitude: an owner's word on its NPC's attitude to
   // each V (npcs.md, "Attitudes"), the same way (one whose spawn is still on its way is said right
-  // after it). False when nothing was sent (not ours to say, nobody to send to, refused by the
-  // rules).
+  // after it); NpcRarity, its rarity (progression.md, "A proxy's rarity"), the same way. False
+  // when nothing was sent (not ours to say, nobody to send to, refused by the rules).
   bool SendCombat(proto::Message message);
   // The session's rules as this game knows them (the host's own; a guest's,
   // what the host said; none yet: every flag off).
@@ -920,6 +920,8 @@ public:
   const std::map<proto::NpcId, proto::BossState> &BossStates() const { return m_bossStates; }
   // Each NPC's attitude to each V we know of, as its owner said (NpcAttitude).
   const std::map<proto::NpcId, proto::NpcAttitude> &NpcAttitudes() const { return m_npcAttitudes; }
+  // Each NPC's rarity we know of, as its owner said (NpcRarity).
+  const std::map<proto::NpcId, proto::NpcRarity> &NpcRarities() const { return m_npcRarities; }
   // Who may drive each player's cars, as they said (a guest's own is not
   // kept here; the host's is).
   const std::map<proto::PlayerId, proto::CarLend> &CarLends() const { return m_lends; }
@@ -2073,6 +2075,9 @@ private:
   // game knows it; and ours said before their spawn reached us.
   std::map<proto::NpcId, proto::NpcAttitude> m_npcAttitudes;
   std::map<proto::NpcId, proto::NpcAttitude> m_npcAttitudesEarly;
+  // Each NPC's rarity (NpcRarity: its owner's word), the same way.
+  std::map<proto::NpcId, proto::NpcRarity> m_npcRarities;
+  std::map<proto::NpcId, proto::NpcRarity> m_npcRaritiesEarly;
   std::map<proto::NpcId, proto::NpcPoise> m_npcPoiseEarly; // ours, said before its spawn
   // The NPCs of our range we announced (a poise before the first spawn
   // waits for it; after a removal it is dropped), at most kNpcsSaid.
