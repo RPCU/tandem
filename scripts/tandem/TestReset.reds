@@ -340,6 +340,10 @@ public class TandemTestReset {
     }
     // Police: the game's own de-escalation (as the mask cyberware asks it).
     let police = GameInstance.GetScriptableSystemsContainer(this.m_game).Get(n"PreventionSystem") as PreventionSystem;
+    if IsDefined(police) {
+      // A test's "police off" lifted (a no-op when none holds it).
+      TandemPolice.Switch(police, true);
+    }
     if IsDefined(police) && police.IsChasingPlayer() {
       let calm = new PreventionForceDeescalateRequest();
       calm.fakeBlinkingDuration = 0.5;
