@@ -71,13 +71,13 @@ instance to it from then.
 
 **A push refused.** The game a push goes to answers it always: it gives it
 (its states answer), or it cannot and says why (`PropRefused`), and the
-pusher's game honours that answer, no fallback. *Broken*: that body is
+pusher's game honours that answer, no fallback. _Broken_: that body is
 broken in the owner's world (a node's instance that broke before its scan's
 first read of the node, never told: pair-listen-far 2026-12-06, the host's
 instance 1 of a node broken at its V's arrival, the guest's whole and
 moved by a replayed break beside it; its push dropped on the host, put
 back on the guest 2 s later): the pusher's game breaks its own
-(`NodeBreak`). *Absent*: the owner's world has no such body (not streamed
+(`NodeBreak`). _Absent_: the owner's world has no such body (not streamed
 in, no part of that index): the pusher's game speaks for it from then, its
 area or not (the host notes it as its speaker when it passes the answer
 on; the pusher's endpoint lets its states and rest pass), and its rest
@@ -207,12 +207,12 @@ push`, another V's push given, held to another game's word, put at a
 
 Appended, protocol 27 (`protocol.hpp`, `props.hpp`, `endpoint_props.cpp`).
 
-| Message      | Channel                      | From → to                                                        | What                                                                                           |
-| ------------ | ---------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `PropStates` | State, 10 Hz while any moves | owner → the players linked with it, through the host             | up to 16 props of 33 bytes: entity, part, place, pose (6 bytes), velocity (cm/s)               |
-| `PropRest`   | Event, kept                  | owner → everyone (the record)                                    | entity, part, place, pose                                                                      |
-| `PropPush`   | Event, one-shot              | a V's game → the prop's speaker, else the owner of that V's area | entity, part, where our instance stood, the speed the push gave it, when (dropped after 0.5 s) |
-| `PropRefused` | Event (protocol 40)         | the game a push went to → the pusher, through the host          | entity, part, why: broken in its world, or no such body there                                  |
+| Message       | Channel                      | From → to                                                        | What                                                                                           |
+| ------------- | ---------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `PropStates`  | State, 10 Hz while any moves | owner → the players linked with it, through the host             | up to 16 props of 33 bytes: entity, part, place, pose (6 bytes), velocity (cm/s)               |
+| `PropRest`    | Event, kept                  | owner → everyone (the record)                                    | entity, part, place, pose                                                                      |
+| `PropPush`    | Event, one-shot              | a V's game → the prop's speaker, else the owner of that V's area | entity, part, where our instance stood, the speed the push gave it, when (dropped after 0.5 s) |
+| `PropRefused` | Event (protocol 40)          | the game a push went to → the pusher, through the host           | entity, part, why: broken in its world, or no such body there                                  |
 
 The host stamps each with its sender, passes on a word only from the game
 that speaks for the prop or may start to (it runs its area), and counts
