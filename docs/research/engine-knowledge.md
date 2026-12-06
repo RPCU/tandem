@@ -228,6 +228,7 @@ found through this table, each number once.
 | 13.238 | How a vehicle quickhack ends: `ActivateNetrunnerQuickhack` sets its flag (+0x6F0 brakes, +0x6F1 accelerate) and queues a delayed event whose handler (`0x142B95930`) clears it, whoever drives; the police hack on V's car is `ForceBrakesUntilStoppedOrFor` alone, its end heard by its callback | `combat.md` |
 | 13.239 | A held crowd car stays on its lane: physics state bit `0x1` runs the traffic object's lane drive (`0x1401f83d0`), which places the car each frame whatever else holds it; every stalled body since 12-01 was such a car; 2725384453 takes a car out of the crowd; tandem clears the bit on a held car | `vehicles.md` |
 | 13.240 | Why the guest never took Misty's talk choice: its hub came up as its scene began and was gone 27 s on (its own Misty held back, then lent, between); the host's hub at her counter is mq033's (its story); a scene's own quest nodes never reach the freeze's hook; `default_dialogs.questphase` is frozen on a guest; Misty meditates 3.9 m from her counter | `story.md` |
+| 13.241 | Vanilla Cerberus: a hunt with no ordinary attack (its grab ends in `ForceKill`, q305 kills a grabbed V; the ranged kill where it cannot reach), nothing hurts it (record: immortal, `IsInvulnerable`, no health; `Invulnerable` at each grab), it sees through a cloak until it sees one; in co-op its grab puts the partner's V out on its game | `combat.md` |
 
 ## Top traps (one line each)
 

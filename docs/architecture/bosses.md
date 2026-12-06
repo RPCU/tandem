@@ -37,7 +37,7 @@ owner (`WeakSpotHit`), its proxy's health and death the owner's.
 | An exo boss of a side job (mq062) | `mq062_boss_darius` (Human, a Royce takedown) | not read | its health | | yes | ✓ the bar on both |
 | Cyberpsychos (open world) | `ma_*_cyberpsycho*` and the rest (Human) | none; a Royce takedown for two of them | their health | MaxTac at some (`q305_maxtac`: the bar, MaxTac counts) | yes | ✓ the bar on both |
 | The Chimera (q302) | `kind:chimera` (Chimera) | `ChimeraComponent`; heat sinks and plates (blocked while `ChimeraWeakSpotToggle`) | Immortal; health 70 % phase 2 (repair, healing), 40 % gas cloud, 1 % phase 3 (`InvulnerablePhase3`, weak spots broken); quest and AI tags (`ChimeraArenaMode`, `ChimeraForcePhase2/3`, `ChimeraSuicide`); `chimera_defeated` | Metalstorm (a shot at its combat target); `questUseWeapon_ChimeraMetalstorm_NodeType` (the quest's own target); stomps (camera shake on the V near); C at its phases | yes; hidden while `Chimera.HideBossHealthBar` | ✓ phase effects and blocked weak spots on the proxy; ✓ bar on both, hidden on both |
-| Cerberus, Somewhat Damaged (q305) | `kind:cerberus` (Cerberus) | `CerberusComponent`, `ScannerControlComponent` | its detection of the player (`CerberusDetectionCombat`); scans and eye flares by AI events | the chase: R (own), its scripted kill (`CerberusRangedKillTask`: its target teleported away) | if rarity Boss | ✓ combat on any V's full detection; ✓ its scripted kill on the guest's game; ✓ a cloaked guest; ✓ its scans and eye flares |
+| Cerberus, Somewhat Damaged (q305) | `kind:cerberus` (Cerberus, `Character.Cerberus_NPC_Base`: immortal, `IsInvulnerable`, no health: nothing hurts it, on every game) | `CerberusComponent`, `ScannerControlComponent` | its detection of the player (`CerberusDetectionCombat`); scans and eye flares by AI events | a stealth hunt, no ordinary attack (§13.241): its grab, a finisher that kills (`ForceKill`; q305 is lost), out of reach its scripted kill (`CerberusRangedKillTask`: its target teleported to a killroom); the chase: R (own); it is escaped, never killed | if rarity Boss | ✓ combat on any V's full detection; ✓ its grab of a guest on the guest's game (out, up beside the host); ✓ its scripted kill on the guest's game; ✓ a cloaked guest; ✓ its scans and eye flares; ✓ unhurt on both |
 | Kurt Hansen, Firestarter (Kurt's stronghold) | `name:kurt` (not read; `kurt_replacer` is a replacer, not him) | `KurtzBossComponent` | `BossNoTakeDownInfinite`; knife and pistol looks by AI events | the stronghold assault; C in its cutscenes | yes | ✓ the looks the AI events switch |
 | Phantom Liberty's exo mini-boss (world encounter) | `we_ep1_01_mini_boss_2nd_phase` (a Royce takedown) | not read | its health | | yes | ✓ the bar on both |
 | Phantom Liberty's droid mini-boss (`sts_ep1_12`) | `sts_ep1_12_droid_miniboss` | not read | its health; a quickhack only while its scene is cinematic | | yes | ✓ the bar on both |
@@ -241,7 +241,14 @@ and `-partner`). `BOSS_RECORD` overrides each scenario's record;
 `BOSS_AI_EVENT` (Oda, Kurt, Cerberus) checks an AI event heard by the
 partner's proxy, `BOSS_CAMO` (Cerberus) a cloaked partner seen cloaked,
 `BOSS_SCRIPTED_KILL` (Cerberus) its scripted kill done to the partner's V
-on its own game. In this order:
+on its own game. Cerberus is not fought (§13.241): `BOSS_GRAB` replaces
+the ordinary hits with its grab, whose blow lands on the partner's game
+and puts that V out and up (read from the fight's start: it grabs in the
+first seconds), before the AI event and the cloak; `BOSS_CAMO` also waits
+for the cloaked puppet seen (`a cloaked V seen true`); `BOSS_INVULNERABLE`
+expects the partner's hits to leave its health unchanged on both games.
+Its death is the scenario's cleanup: q305 is escaped, never won. In this
+order:
 
 1. `boss-catalogue` (one game): the game's boss records, and those of the
    Chimera, Cerberus, Kurt, Woodman and Placide; fills the rows above.
