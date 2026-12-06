@@ -197,6 +197,11 @@ public native class TandemStory extends IScriptable {
   // tracked again the engine's way (the MappinSystem, the pin's
   // NewMappinID value); a line for the logs.
   public static native func ActivitiesGrouped(grouped: Bool) -> Void;
+  // A side character's conversation whose talk choices mix the repeatable
+  // and a quest's (core conversations.hpp): while our quests are frozen,
+  // its quest options closed on our game (engine/conversations.cpp), every
+  // few seconds until each is; how many scenes are (-1: unavailable).
+  public static native func KeepConversations() -> Int32;
   public static native func ActivitiesSend(markers: array<Uint32>, phases: array<Int32>) -> Int32;
   public static native func ActivitiesSteps(grouped: Bool, markers: array<Uint32>, phases: array<Int32>, tracked: array<Bool>) -> array<TandemActivityStep>;
   public static native func ActivitiesLift() -> array<TandemActivityStep>;

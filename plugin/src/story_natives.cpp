@@ -10,6 +10,7 @@
 #include "degradations.hpp"
 #include "engine/access.hpp"
 #include "engine/casts.hpp"
+#include "engine/conversations.hpp"
 #include "engine/mappins.hpp"
 #include "engine/posestream.hpp"
 #include "engine/prefabs.hpp"
@@ -545,6 +546,9 @@ struct TandemStory : Red::IScriptable {
   // Our open-world activities: the host's world leads where we stand
   // (they wait) or ours does (they run).
   static void ActivitiesGrouped(bool grouped) { engine::SetActivitiesGrouped(grouped); }
+  // A side character's conversation with its quest options closed on a
+  // frozen guest (engine/conversations.hpp): how many scenes are.
+  static std::int32_t KeepConversations() { return engine::KeepConversations(); }
   // Spike C2: log phases and their journal nodes.
   static void QuestTrace(bool on) { engine::SetQuestTrace(on); }
   static Red::CString FreezeReport() { return Red::CString(engine::QuestFreezeReport().c_str()); }
@@ -2090,6 +2094,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(PrefabsLift);
   RTTI_METHOD(PrefabsReport);
   RTTI_METHOD(ActivitiesGrouped);
+  RTTI_METHOD(KeepConversations);
   RTTI_METHOD(ActivitiesSend);
   RTTI_METHOD(ActivitiesSteps);
   RTTI_METHOD(ActivitiesLift);

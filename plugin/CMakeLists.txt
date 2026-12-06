@@ -80,6 +80,7 @@ add_library(tandem SHARED
   src/engine/posescan.cpp
   src/engine/posestream.cpp
   src/engine/quests.cpp
+  src/engine/conversations.cpp
   src/engine/prefabs.cpp
   src/engine/worldstate.cpp
   src/engine/poses.cpp

@@ -39,10 +39,14 @@
 // (by node path prefix, as Codeware's IsRelatedQuestNodePath). A phase is
 // recognised as open-world from its own resource or from an ancestor in
 // the context's phase stack (ExecuteGraph pushes each phase it runs). The
-// side characters' phase (kCharacters) runs too, but for its nodes that
-// write the story and its conversations with our V (story::RunsFrozen):
-// its spawn sets put a guest's own Viktor at his clinic (research story.md
-// §13.245), who takes the guest's V for a passer-by.
+// fixers' gigs (core's openworld::kGigPhases, the street stories, plus
+// tandem.ini quest_freeze_gigs) run apart from the host. The side
+// characters' phase (kCharacters) runs too, but for its nodes that write the
+// story and the conversations with our V that are a quest's
+// (story::RunsFrozen; core tandem/conversations.hpp): its spawn sets put a
+// guest's own Viktor at his clinic (research story.md §13.245), whose
+// repeatable talk (his ripperdoc's shop) starts for our V where our world
+// leads, his quest options closed (engine/conversations.cpp, §13.249).
 //
 // The hook may run on a job thread: it only reads engine memory (guarded)
 // and touches its own state under a mutex, and logs after releasing it.
@@ -54,8 +58,10 @@
 #include "../log.hpp"
 #include "../observer.hpp"
 #include "access.hpp"
+#include "conversations.hpp"
 #include "quests.hpp"
 #include "scenes.hpp"
+#include "tandem/conversations.hpp"
 #include "tandem/openworld.hpp"
 #include "tandem/story.hpp"
 
@@ -76,6 +82,7 @@
 #include <mutex>
 #include <set>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -120,7 +127,8 @@ constexpr std::uint8_t kRefused = 1; // the engine's own "nothing here" (see abo
 // set as V comes near and starts its default dialogue nearer still
 // (research story.md §13.240, §13.245). A frozen guest runs them as its own
 // surroundings, but for the nodes that write the story (kStoryWriters) and
-// their conversations with its V (kConversations).
+// the conversations with its V that are a quest's (kConversations, by the
+// scene they play: core conversations::KindOf).
 constexpr const char *kCharacters[] = {
     R"(base\quest\default_dialogs.questphase)",
 };
@@ -133,10 +141,12 @@ constexpr const char *kStoryWriters[] = {
 };
 // And the scenes they play with V (71 in 2.50's file: each character's
 // default dialogue with its greeting and talk choices, its holocall, a
-// romance's interactions, a named vendor's; research story.md §13.247):
-// refused and dropped, never given back (story::HeldFrozen). A talk choice
-// is the scene's own node, out of the hook's reach (§13.240): the scene's
-// start is the one place to stop it.
+// romance's interactions, a named vendor's; research story.md §13.247,
+// §13.249): one that is a quest's (or mixed, its quest options not closed
+// here) is refused and dropped, never given back (story::HeldFrozen); a
+// repeatable one starts where our world leads. A talk choice is the scene's
+// own node, out of the hook's reach (§13.240): the scene's start, and its
+// options' conditions (engine/conversations.cpp), are the places to stop it.
 constexpr const char *kConversations[] = {
     "questSceneNodeDefinition",
 };
@@ -215,6 +225,7 @@ bool g_overflow = false;
 std::uint64_t g_refused = 0, g_passed = 0, g_repeats = 0, g_dropped = 0;
 std::set<std::uint32_t> g_frozenPhases;
 std::set<std::pair<std::uint32_t, std::uint16_t>> g_quietScenes; // dropped, each logged once
+std::set<std::pair<std::uint32_t, std::uint16_t>> g_ownScenes;   // started, each logged once
 
 // ---- guarded reads (no C++ objects with destructors in __try functions) ----
 
@@ -393,8 +404,9 @@ bool IsWorldToggle(void *node) {
 }
 
 // A side characters' node by its class: kStoryWriters, kConversations or
-// neither (guarded; unreadable: said to write, so held).
-story::FrozenNode CharacterNodeOf(void *node) {
+// neither (guarded; unreadable: said to write, so held). A conversation's
+// scene path in `scene` (0: unreadable, a quest's then).
+story::FrozenNode CharacterClassOf(void *node) {
   __try {
     auto *type = static_cast<RED4ext::ISerializable *>(node)->GetType();
     if (!type)
@@ -409,6 +421,21 @@ story::FrozenNode CharacterNodeOf(void *node) {
   } __except (EXCEPTION_EXECUTE_HANDLER) {
     return story::FrozenNode::WritesStory;
   }
+}
+// A conversation's scene by its file name, for the logs.
+std::string_view SceneName(std::uint64_t scene) {
+  const auto *known = conversations::Find(scene);
+  return known ? known->name : std::string_view("(not one of the side characters')");
+}
+story::FrozenNode CharacterNodeOf(void *node, std::uint64_t &scene) {
+  const auto kind = CharacterClassOf(node);
+  if (kind != story::FrozenNode::Conversation)
+    return kind;
+  // Ours to have: repeatable, or its quest options closed here.
+  scene = SceneFileOf(node);
+  return conversations::MayRun(conversations::KindOf(scene), ConversationClosed(scene))
+             ? story::FrozenNode::OwnConversation
+             : story::FrozenNode::Conversation;
 }
 
 void Trace(std::uintptr_t phase, const Path &path, void *node, std::uint16_t nodeId,
@@ -546,15 +573,27 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
   const bool activity = owner == Owner::Activity;
   // Ours to run: the open world, our gigs while we are apart, our open-world
   // activities while our world leads where we stand, and the side
-  // characters but for their story and their conversations with our V
-  // (read only for theirs: a class test).
-  const auto kind = owner == Owner::Characters ? CharacterNodeOf(node) : story::FrozenNode::Plain;
-  const bool allowed = story::RunsFrozen(owner, kind, g_grouped.load(std::memory_order_relaxed),
-                                         g_activitiesGrouped.load(std::memory_order_relaxed));
+  // characters but for their story and the conversations with our V that
+  // are a quest's (read only for theirs: a class test, a scene's path).
+  std::uint64_t scene = 0;
+  const auto kind =
+      owner == Owner::Characters ? CharacterNodeOf(node, scene) : story::FrozenNode::Plain;
+  const bool leads = !g_activitiesGrouped.load(std::memory_order_relaxed);
+  const bool allowed =
+      story::RunsFrozen(owner, kind, g_grouped.load(std::memory_order_relaxed), !leads);
   if (allowed) {
+    bool firstOwn = false;
     {
       std::lock_guard _(g_lock);
       ++g_passed;
+      if (kind == story::FrozenNode::OwnConversation)
+        firstOwn = g_ownScenes.insert({HashOf(path), nodeId}).second;
+    }
+    if (firstOwn) {
+      const auto conversation = conversations::KindOf(scene);
+      log::Info("quest: a side character's conversation starts for our V (scene {:#x} {}, {}{})",
+                scene, SceneName(scene), conversations::Name(conversation),
+                conversation == conversations::Kind::Mixed ? ", its quest options closed" : "");
     }
     return g_original(phase, node, context, socket, outputs);
   }
@@ -588,10 +627,17 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
                : owner == Owner::Characters ? "side characters' story in a"
                                             : "story",
                hash, ResourceOf(phaseAddress), depth);
-  if (firstQuiet)
+  if (firstQuiet) {
+    const auto conversation = conversations::KindOf(scene);
     log::Info("quest: a side character's conversation is not started for our V (phase {:#x} "
-              "node {}, resource {:#x}): our V is a passer-by to them",
-              hash, nodeId, ResourceOf(phaseAddress));
+              "node {}, scene {:#x} {}): {}",
+              hash, nodeId, scene, SceneName(scene),
+              kind == story::FrozenNode::OwnConversation
+                  ? "the host's world leads here (the character is the host's)"
+              : conversation == conversations::Kind::Quest
+                  ? "a quest's"
+                  : "its quest options are not closed here");
+  }
   if (overflowed) {
     log::Error("quest: more than {} signals held: the guest's own story lost some, its leave "
                "must reload its last save",
@@ -722,6 +768,8 @@ bool InstallQuestFreeze(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle h
       g_allowed.insert(RED4ext::ResourcePath(path).hash);
     for (const auto &path : allow)
       g_allowed.insert(RED4ext::ResourcePath(path.c_str()).hash);
+    for (const auto *path : tandem::openworld::kGigPhases)
+      g_gigs.insert(RED4ext::ResourcePath(path).hash);
     for (const auto &path : gigs)
       g_gigs.insert(RED4ext::ResourcePath(path.c_str()).hash);
     for (const auto *path : tandem::openworld::kActivityPhases)
@@ -826,7 +874,9 @@ bool SetQuestFreeze(bool on) {
     overflow = std::exchange(g_overflow, false);
     g_frozenPhases.clear();
     g_quietScenes.clear();
+    g_ownScenes.clear();
   }
+  ReopenConversations();
   const int given = GiveBack(held);
   if (given < 0)
     return false;
@@ -846,7 +896,9 @@ int DropQuestFreeze() {
     g_overflow = false;
     g_frozenPhases.clear();
     g_quietScenes.clear();
+    g_ownScenes.clear();
   }
+  ReopenConversations();
   log::Info("quest: own quests' freeze ends, {} held signals dropped (our own save loads next)",
             dropped);
   return static_cast<int>(dropped);
@@ -985,11 +1037,12 @@ std::string QuestFreezeReport() {
   return std::format(
       "quest freeze {} ({}): {} nodes refused ({} repeats, {} of characters' conversations, "
       "dropped), {} "
-      "passed, {} signals held, {} phases frozen, {} open-world phases met, {} open-world "
-      "activity phases ({}), {} side characters' phases{}",
+      "passed ({} characters' conversations started), {} signals held, {} phases frozen, {} "
+      "open-world phases met, {} gig phases, {} open-world "
+      "activity phases ({}), {} side characters' phases{}; {}",
       g_active ? "on" : "off", g_grouped ? "grouped" : "apart", g_refused, g_repeats, g_dropped,
-      g_passed, g_held.size(), g_frozenPhases.size(), g_openPrefixes.size(),
-      g_activityPrefixes.size(), g_activitiesGrouped ? "waiting" : "running",
-      g_characterPrefixes.size(), g_overflow ? ", OVERFLOW" : "");
+      g_passed, g_ownScenes.size(), g_held.size(), g_frozenPhases.size(), g_openPrefixes.size(),
+      g_gigPrefixes.size(), g_activityPrefixes.size(), g_activitiesGrouped ? "waiting" : "running",
+      g_characterPrefixes.size(), g_overflow ? ", OVERFLOW" : "", ConversationsReport());
 }
 } // namespace tandem::plugin::engine

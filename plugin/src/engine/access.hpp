@@ -51,6 +51,7 @@ inline constexpr std::string_view kActivityMarks = "activity marks";
 inline constexpr std::string_view kPoseData = "pose data";
 inline constexpr std::string_view kSceneTest = "scene test";
 inline constexpr std::string_view kScenePrivacy = "scene privacy";
+inline constexpr std::string_view kConversationOptions = "conversation options";
 inline constexpr std::string_view kVehicleTeleportGuard = "vehicle teleport guard";
 inline constexpr std::string_view kPartnerRiders = "partner riders";
 inline constexpr std::string_view kNpcRarity = "npc rarity";

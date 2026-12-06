@@ -7,6 +7,7 @@
 #include "../log.hpp"
 #include "access.hpp"
 #include "animation.hpp"
+#include "conversations.hpp"
 #include "crowd.hpp"
 #include "guards.hpp"
 #include "hooks.hpp"
@@ -77,6 +78,7 @@ constexpr std::string_view kOrder[] = {
     feature::kPoseData,
     feature::kSceneTest,
     feature::kScenePrivacy,
+    feature::kConversationOptions,
     feature::kVehicleTeleportGuard,
     feature::kPartnerRiders,
     feature::kNpcRarity,
@@ -269,6 +271,7 @@ void CheckAccess() {
   CheckPoseData();
   CheckSceneTest();
   CheckScenePrivacy();
+  CheckConversations();
   g_checked = true;
   const auto summary = AccessSummary();
   if (FeaturesOff().empty())
