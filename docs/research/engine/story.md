@@ -1875,7 +1875,9 @@ index compared). [2.5-ida] (exe, decompiled)
   `mq033_ep1_misty_stands` the same); `q001_ws_jackie_at_misty_counter`
   -1544.43 1197.09 15.86, 1.35 m in front of her (the `misty-counter`
   fixture, facing her: yaw -54); `ws_victor_vector_default` -1542.59
-  1230.24 11.52 (his stool, 3.6 m from the `vik-clinic` fixture). [2.5-static]
+  1230.24 11.52 (his stool; 5.03 m from the `vik-clinic` fixture, not 3.6:
+  `scene play state` read 5.026 m, 2026-12-06, and his talk choice never
+  came up there; `vik-stool` is 1.3 m from it). [2.5-static]
 - Misty's entity (`dynamic: '9002148'`, `Character.Misty`) came into the
   host's world on its first tick at the clinic (the attitudes' fresh-NPC
   line), yet `GetNPCsAroundObject` (the targeting system's
