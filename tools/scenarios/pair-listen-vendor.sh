@@ -30,7 +30,8 @@ ensure host scene_test=on
 # story.md §13.216); from Viktor's clinic, 31 m off, she never spoke and was
 # no actor (2026-12-05). Our V stands 2.5 m behind it (BEHIND). Misty is
 # ours to run (our region): the partner's scene plays its own copy, held
-# back behind our Misty's proxy, under our NPC's number.
+# back behind our Misty's proxy and lent to its V near her (Npcs.reds
+# LendNear: shown, its talk choice the partner's), under our NPC's number.
 scene_at=${SCENE_AT:-misty-counter}
 PARTNER_KEYS=scene_test=on
 at "$(spot "$scene_at" | awk -v d="${BEHIND:-2.5}" '{ r = $4 * 3.14159265 / 180; print $1 + d * sin(r), $2 - d * cos(r), $3, $4 }')"

@@ -172,20 +172,22 @@ public class TandemListen {
         ArrayPush(numbers, known.npc);
       }
     }
-    for proxy in npcs.Proxies() {
-      if !proxy.dead && proxy.ready {
-        ArrayPush(ids, proxy.id);
-        ArrayPush(numbers, proxy.npc);
-      }
-    }
-    // Our own copy of an NPC another game runs, held back behind its proxy:
-    // our scene casts it (its performer is our world's own), under the NPC
-    // the proxy stands for. A guest talking to a vendor the host runs.
+    // Our own copy of an NPC another game runs, held back behind its proxy
+    // or lent to our V (Npcs.reds LendNear): our scene casts it (its
+    // performer is our world's own), under the NPC the proxy stands for. A
+    // guest talking to a vendor the host runs. Before the proxies: the body
+    // our scene moves is the one read for that NPC (Gather keeps the first).
     for id in npcs.HiddenIds() {
       let npc = scenes.IsEntityInScene(id) ? npcs.NpcOfTwin(id) : 0u;
       if npc != 0u {
         ArrayPush(ids, id);
         ArrayPush(numbers, npc);
+      }
+    }
+    for proxy in npcs.Proxies() {
+      if !proxy.dead && proxy.ready {
+        ArrayPush(ids, proxy.id);
+        ArrayPush(numbers, proxy.npc);
       }
     }
   }

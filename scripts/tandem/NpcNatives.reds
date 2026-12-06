@@ -85,6 +85,10 @@ public native class TandemNpcRules extends IScriptable {
   public static native func WatchTwin(outranks: Bool, pending: Int32) -> Bool
   public static native func TwinDue(since: Float, now: Float) -> Bool
   public static native func TwinCandidate(dead: Bool, down: Bool, managed: Bool) -> Bool
+  // One of ours held back that our V may talk to: lendable (faded, not
+  // hidden for good); Lend: 1 lend it to our V near, 2 give it back, 0 as it is.
+  public static native func Lendable(inScene: Bool, crowd: Bool, vendor: Bool) -> Bool
+  public static native func Lend(lent: Bool, inScene: Bool, metres: Float, ourVHeld: Bool) -> Int32
   public static native func ControllerDue(seenAt: Float, now: Float) -> Bool
   // An NPC's outcome (0 up, 1 down alive, 2 dead): 0 keep, 1 down, 2 kill,
   // 3 a new body.

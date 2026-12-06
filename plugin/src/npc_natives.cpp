@@ -163,6 +163,12 @@ struct TandemNpcRules : Red::IScriptable {
   static bool TwinCandidate(bool dead, bool down, bool managed) {
     return npcs::TwinCandidate(dead, down, managed);
   }
+  static bool Lendable(bool inScene, bool crowd, bool vendor) {
+    return npcs::Lendable(inScene, crowd, vendor);
+  }
+  static std::int32_t Lend(bool lent, bool inScene, float metres, bool ourVHeld) {
+    return npcs::Lend(lent, inScene, metres, ourVHeld);
+  }
   static bool ControllerDue(float seenAt, float now) { return npcs::ControllerDue(seenAt, now); }
   // An NPC's outcome (0 up, 1 down alive, 2 dead): 0 keep, 1 down, 2 kill,
   // 3 a new body.
@@ -301,6 +307,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcRules, "TandemNpcRules", {
   RTTI_METHOD(WatchTwin);
   RTTI_METHOD(TwinDue);
   RTTI_METHOD(TwinCandidate);
+  RTTI_METHOD(Lendable);
+  RTTI_METHOD(Lend);
   RTTI_METHOD(ControllerDue);
   RTTI_METHOD(ShowOutcome);
   RTTI_METHOD(ReattachDue);

@@ -214,6 +214,16 @@ bool TwinDue(float since, float now) { return now - since >= kTwinWait; }
 
 bool TwinCandidate(bool dead, bool down, bool managed) { return !dead && !down && !managed; }
 
+bool Lendable(bool inScene, bool crowd, bool vendor) { return inScene && !crowd && !vendor; }
+
+std::int32_t Lend(bool lent, bool inScene, float metres, bool ourVHeld) {
+  if (!lent)
+    return inScene && metres >= 0.f && metres <= kLendMetres ? 1 : 0;
+  if (ourVHeld && metres >= 0.f)
+    return 0;
+  return metres < 0.f || metres > kLendBackMetres ? 2 : 0;
+}
+
 bool ControllerDue(float seenAt, float now) { return seenAt > 0.0f && now - seenAt >= kRigLoad; }
 
 bool BodyTakes(std::uint8_t was, std::uint8_t reason) {

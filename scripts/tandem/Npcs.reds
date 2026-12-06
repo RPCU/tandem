@@ -242,6 +242,14 @@ public class TandemNpcs {
   private let m_riders: Int32;
   private let m_hidden: Int32;
   private let m_hiddenIds: array<EntityID>;
+  // Of those, the ones our V may talk to (a side character in its dialogue,
+  // faded rather than hidden for good: Suppress), those lent to our V near
+  // them now and the proxy that stood in for each (0: none), when last
+  // looked at (LendNear).
+  private let m_lendable: array<EntityID>;
+  private let m_lentIds: array<EntityID>;
+  private let m_lentProxies: array<Uint32>;
+  private let m_lendAt: Float;
   // Our own NPCs to hold back, since when our game saw each (SuppressSoon).
   private let m_freshIds: array<EntityID>;
   // Seated in the vehicles of ours we share (RefreshSeated): who, when read,
@@ -504,6 +512,10 @@ public class TandemNpcs {
       this.m_lastCheck = now;
       this.Check(now);
     }
+    if now - this.m_lendAt >= 0.5 || now < this.m_lendAt {
+      this.m_lendAt = now;
+      this.LendNear();
+    }
     let outcomes = TandemOutcomes.Of(this.m_game);
     if IsDefined(outcomes) {
       outcomes.Tick(now, you, this);
@@ -761,6 +773,9 @@ public class TandemNpcs {
     this.m_levels.End();
     this.m_scaling.End();
     ArrayClear(this.m_hiddenIds);
+    ArrayClear(this.m_lendable);
+    ArrayClear(this.m_lentIds);
+    ArrayClear(this.m_lentProxies);
     if this.m_kept {
       this.m_kept = false;
       TandemDegraded.Over("own crowd kept");
@@ -1088,6 +1103,9 @@ public class TandemNpcs {
       this.m_popOut += 1;
     }
     TandemProxies.Pacify(npc);
+    // A side character a scene holds (its talk choice is on this body): our
+    // V may talk to it later (LendNear), so it is faded, never hidden for good.
+    let lendable = this.NoteLendable(npc);
     // Nor does it react to anything: its reactions off, as vanilla turns a
     // dead NPC's (ReactionManagerComponent.OnHighLevelStateDataEvent). With
     // its brain off it still took a lure's stimulus and could take its
@@ -1113,7 +1131,7 @@ public class TandemNpcs {
       let transactions = GameInstance.GetTransactionSystem(this.m_game);
       let right = transactions.GetItemInSlot(npc, t"AttachmentSlots.WeaponRight");
       let left = transactions.GetItemInSlot(npc, t"AttachmentSlots.WeaponLeft");
-      if IsDefined(right) || IsDefined(left) || this.m_fadeAll {
+      if IsDefined(right) || IsDefined(left) || this.m_fadeAll || lendable {
         TandemVisibility.Fade(this.m_game, npc, false, 0.0);
         this.m_faded += 1;
       } else {
@@ -1198,6 +1216,114 @@ public class TandemNpcs {
       }
       i += 1;
     }
+  }
+
+  // A guest talks to an NPC another game runs (scene-replay.md §14): our
+  // own copy of a side character, held back (a vendor's default dialogue
+  // casts it, and its talk choice is on its body), is lent to our V near it
+  // (npcs::Lend): shown with its brain on, the proxy that stands in for it
+  // out of sight; given back (held back again, the proxy shown) once our V
+  // is beyond 10 m and no scene holds our V. Twice a second.
+  private func LendNear() -> Void {
+    let player = GetPlayer(this.m_game);
+    if !IsDefined(player) || ArraySize(this.m_lendable) == 0 {
+      return;
+    }
+    let scenes = GameInstance.GetSceneSystem(this.m_game).GetScriptInterface();
+    let held = PlayerPuppet.GetSceneTier(player) >= 2;
+    let kept: array<EntityID>;
+    for id in this.m_lendable {
+      let body = GameInstance.FindEntityByID(this.m_game, id) as ScriptedPuppet;
+      let metres = IsDefined(body) && !body.IsDead() ? Vector4.Distance(body.GetWorldPosition(), player.GetWorldPosition()) : -1.0;
+      let inScene = IsDefined(scenes) && scenes.IsEntityInScene(id);
+      let verdict = TandemNpcRules.Lend(ArrayContains(this.m_lentIds, id), inScene, metres, held);
+      if verdict == 1 {
+        this.LendOut(body);
+      } else if verdict == 2 {
+        this.TakeBack(id, body);
+      }
+      if IsDefined(body) {
+        ArrayPush(kept, id);
+      }
+    }
+    this.m_lendable = kept;
+  }
+
+  // One we hold back now: lendable (npcs::Lendable), kept for LendNear.
+  private func NoteLendable(npc: ref<ScriptedPuppet>) -> Bool {
+    let id = npc.GetEntityID();
+    let scenes = GameInstance.GetSceneSystem(this.m_game).GetScriptInterface();
+    let vendorIds = TandemVendors.IdsOf(npc);
+    let lendable = TandemNpcRules.Lendable(IsDefined(scenes) && scenes.IsEntityInScene(id), npc.IsCrowd(), ArraySize(vendorIds) > 0);
+    if lendable && !ArrayContains(this.m_lendable, id) {
+      ArrayPush(this.m_lendable, id);
+    }
+    return lendable;
+  }
+
+  private func LendOut(body: ref<ScriptedPuppet>) -> Void {
+    let proxy = this.StandIn(body);
+    let npc = IsDefined(proxy) ? proxy.npc : 0u;
+    TandemProxies.Wake(body);
+    let reactions = body.GetStimReactionComponent();
+    if IsDefined(reactions) {
+      reactions.Toggle(true);
+    }
+    TandemVisibility.Fade(this.m_game, body, true, 0.4);
+    if IsDefined(proxy) {
+      let shown = this.ProxyBody(proxy.id) as GameObject;
+      if IsDefined(shown) {
+        TandemVisibility.Fade(this.m_game, shown, false, 0.4);
+      }
+    }
+    ArrayPush(this.m_lentIds, body.GetEntityID());
+    ArrayPush(this.m_lentProxies, npc);
+    TandemNative.Log(s"npcs: our own \(EntityID.ToDebugString(body.GetEntityID())) \(TandemNames.Of(body.GetRecordID())) lent to our V near it (proxy \(npc) out of sight): we talk to it as its owner does");
+  }
+
+  private func TakeBack(id: EntityID, body: ref<ScriptedPuppet>) -> Void {
+    let i = ArrayFindFirst(this.m_lentIds, id);
+    if i < 0 {
+      return;
+    }
+    let npc = this.m_lentProxies[i];
+    ArrayErase(this.m_lentIds, i);
+    ArrayErase(this.m_lentProxies, i);
+    if IsDefined(body) {
+      TandemProxies.Pacify(body);
+      let reactions = body.GetStimReactionComponent();
+      if IsDefined(reactions) {
+        reactions.Toggle(false);
+      }
+      TandemVisibility.Fade(this.m_game, body, false, 0.4);
+    }
+    let proxy = this.FindProxy(npc);
+    if IsDefined(proxy) {
+      let shown = this.ProxyBody(proxy.id) as GameObject;
+      if IsDefined(shown) {
+        TandemVisibility.Fade(this.m_game, shown, true, 0.4);
+      }
+    }
+    TandemNative.Log(s"npcs: our own \(EntityID.ToDebugString(id)) given back: held back again (proxy \(npc) shown)");
+  }
+
+  // The proxy that stands in for one of ours: the same record within 3 m.
+  private func StandIn(body: ref<ScriptedPuppet>) -> ref<TandemNpcProxy> {
+    let best: ref<TandemNpcProxy> = null;
+    let bestMetres = 3.0;
+    let record = body.GetRecordID();
+    let at = body.GetWorldPosition();
+    for proxy in this.m_proxies {
+      let shown = this.ProxyBody(proxy.id) as GameObject;
+      if !proxy.native && !proxy.dead && proxy.record == record && IsDefined(shown) {
+        let metres = Vector4.Distance(shown.GetWorldPosition(), at);
+        if metres < bestMetres {
+          best = proxy;
+          bestMetres = metres;
+        }
+      }
+    }
+    return best;
   }
 
   // A new NPC of ours that another game already runs: the placed NPC of
@@ -3242,6 +3368,11 @@ public class TandemNpcs {
   public func NpcOfTwin(id: EntityID) -> Uint32 {
     if !ArrayContains(this.m_hiddenIds, id) {
       return 0u;
+    }
+    // Lent to our V: under the NPC of the proxy that stood in for it.
+    let lent = ArrayFindFirst(this.m_lentIds, id);
+    if lent >= 0 {
+      return this.m_lentProxies[lent];
     }
     let placed = TandemPlaced.IdOf(GameInstance.FindEntityByID(this.m_game, id) as ScriptedPuppet);
     if !EntityID.IsDefined(placed) {
