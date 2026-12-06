@@ -153,9 +153,12 @@ public class TandemStorySystem extends ScriptableSystem {
   // them (persistent for that).
   private persistent let m_sessionItems: array<TweakDBID>;
   private persistent let m_sessionCounts: array<Int32>;
-  // (regions, later) apart from the host: our own gigs run and their journal
-  // entries stay ours. Always grouped until the regions work says otherwise.
+  // Apart from the host: our own gigs run and their journal entries stay
+  // ours. The regions' leader says it (OpenWorld.reds FollowLead), unless a
+  // test command set it by hand (`quest apart`, `quest grouped`: kept for
+  // the session).
   private let m_apart: Bool;
+  private let m_apartByHand: Bool;
 
   // The quest whose journal moved last, and when (a reward in our own story
   // belongs to it: the host's rule, core/story.hpp).
@@ -1248,6 +1251,7 @@ public class TandemStorySystem extends ScriptableSystem {
     // Back to the default before the journal is put back (our own gig
     // entries given back meanwhile are no longer in the touched list).
     this.m_apart = false;
+    this.m_apartByHand = false;
     TandemStory.Grouped(true);
     this.m_hostFlags = 0;
     this.m_hostTier = 0;
@@ -1770,6 +1774,14 @@ public class TandemStorySystem extends ScriptableSystem {
   // TandemRegions.Leader() == You() (quest-carryover.md, "Whose gig is it");
   // until then only the test command does, so we are always grouped and
   // nothing changes. Guest only; leaving sets it back.
+  // The regions' word (OpenWorld.reds, every 3 s): our world leads where we
+  // stand, or not. A test's hand switch wins.
+  public func FollowLead(ours: Bool) -> Void {
+    if !this.m_apartByHand {
+      this.SetApart(ours);
+    }
+  }
+
   public func SetApart(apart: Bool) -> Void {
     if Equals(apart, this.m_apart) || (apart && !this.IsGuest()) {
       return;
@@ -2110,7 +2122,9 @@ public class TandemStorySystem extends ScriptableSystem {
       // Spike C2: phases and their journal nodes, in the log.
       TandemStory.QuestTrace(Equals(command, "quest trace on"));
     } else if Equals(command, "quest apart") || Equals(command, "quest grouped") {
-      // (test, until regions) as if we were apart from the host, or back.
+      // (test) as if we were apart from the host, or back, whatever the
+      // regions say (FollowLead) for the rest of the session.
+      this.m_apartByHand = true;
       this.SetApart(Equals(command, "quest apart"));
     } else if Equals(command, "story prefabs") || Equals(command, "story gates") {
       if IsDefined(this.m_world) {

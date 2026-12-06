@@ -96,9 +96,11 @@ public class TandemOpenWorld {
     let waiting = lead > 0;
     TandemStory.ActivitiesGrouped(waiting);
     // Our gigs too (quest-carryover.md, "Whose gig is it", rule (a)): ours
-    // run where our world leads, the host's while it does (their journal
-    // entries change hands: Story.reds SetApart).
-    this.m_story.SetApart(!waiting);
+    // run where the regions make our world lead, the host's while it does
+    // (their journal entries change hands: Story.reds SetApart). By the
+    // leader alone: `grouped` is our gigs' own state, which this sets.
+    let ours = TandemStory.ActivitiesLead(true, leader, this.m_story.You(), this.m_story.HostPlayer()) == 0;
+    this.m_story.FollowLead(ours);
     // A side character's mixed conversation: its quest options closed on
     // our game while our quests are frozen (core conversations.hpp).
     TandemStory.KeepConversations();

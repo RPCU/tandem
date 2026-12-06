@@ -224,10 +224,10 @@ public class VmStory extends TandemStorySystem {
     return this.vmDistance;
   }
 
-  // Our gigs' owner (Story.reds SetApart): the journal's side of it is
-  // Story.reds' own.
-  public func SetApart(apart: Bool) -> Void {
-    TandemVmSetStr("apart", s"\(apart)");
+  // Our gigs' owner (Story.reds FollowLead, SetApart): the journal's side
+  // of it is Story.reds' own.
+  public func FollowLead(ours: Bool) -> Void {
+    TandemVmSetStr("apart", s"\(ours)");
   }
 
   public func NoteActivity(marker: Uint32, own: Int32) -> Void {
