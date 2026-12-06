@@ -13,7 +13,9 @@
 #include <format>
 #include <fstream>
 #include <iostream>
+#include <map>
 #include <random>
+#include <set>
 #include <sstream>
 
 using namespace std::chrono_literals;
@@ -216,6 +218,74 @@ TEST_CASE("sim: the story waits for a guest's answer") {
   story.Tick(5 * kSecond, scene, self, out);
   CHECK(out.size() == 2);
   CHECK(coverage.Hits("story.call-answered") == 1);
+}
+
+// The mock host answers every push as the real game's script does
+// (props::AnswerPush, props::Budget): soak-guest 2026-12-06, 41 pieces of
+// fractured entities pushed in 5 s, the mock said the 16 first by key each
+// round and nothing of the rest, and the guest put 13 back for want of a
+// word.
+TEST_CASE("sim: every push on the mock's props is answered: given and said, or refused") {
+  const auto *persona = sim::PersonaNamed("companion");
+  REQUIRE(persona);
+  sim::Motion motion;
+  const sim::SimV::Config config{.host = true};
+  sim::SimV v(*persona, config, sim::Random(1), nullptr, &motion);
+  sim::Scene scene;
+  scene.self = scene.host = 1;
+  scene.players[2] = {.id = 2, .heard = true, .position = config.start};
+  constexpr std::uint64_t kPieces = 0xA0000000u;
+  constexpr std::size_t kPushed = props::kMaxFollowed + 8;
+  std::set<props::Key> said;
+  std::map<props::Key, proto::PropRefusal> refused;
+  const auto read = [&](const sim::Outbox &out) {
+    for (const auto &outgoing : out)
+      if (const auto *states = std::get_if<proto::PropStates>(&outgoing.message)) {
+        CHECK(states->props.size() <= proto::kMaxPropsPerState);
+        for (const auto &prop : states->props)
+          said.insert({prop.entity, prop.part});
+      } else if (const auto *no = std::get_if<proto::PropRefused>(&outgoing.message)) {
+        CHECK(no->player == 2);
+        refused[{no->entity, no->part}] = no->reason;
+      }
+  };
+  sim::Outbox out;
+  for (std::size_t i = 0; i < kPushed; ++i) {
+    const auto x = static_cast<float>(i);
+    v.On(events::PropPushed{proto::PropPush{.player = 2,
+                                            .entity = kPieces + i / 8,
+                                            .part = static_cast<std::uint8_t>(i % 8),
+                                            .position = config.start + proto::Vec3{x, 2.f, 0.f},
+                                            .velocity = {0.f, 3.f, 0.f}}},
+         0, scene, out);
+  }
+  read(out);
+  // The first kMaxFollowed given; the rest refused as no body ours can
+  // follow (their pusher's to say).
+  CHECK(refused.size() == kPushed - props::kMaxFollowed);
+  for (const auto &[key, reason] : refused)
+    CHECK(reason == proto::PropRefusal::Absent);
+  // Every given one said within a few rounds, never only the first 16.
+  for (std::uint64_t t = 33'000; t < 500'000; t += 33'000) {
+    out.clear();
+    v.Tick(t, scene, out);
+    read(out);
+  }
+  for (std::size_t i = 0; i < props::kMaxFollowed; ++i) {
+    CAPTURE(i);
+    CHECK(said.contains({kPieces + i / 8, static_cast<std::uint8_t>(i % 8)}));
+  }
+  // One broken in the mock's world is refused as broken.
+  out.clear();
+  v.On(events::Fractured{proto::Fracture{.entity = kPieces, .component = props::NodePart(0)}},
+       500'000, scene, out);
+  v.On(events::PropPushed{proto::PropPush{
+           .player = 2, .entity = kPieces, .part = 0, .velocity = {0.f, 3.f, 0.f}}},
+       500'000, scene, out);
+  refused.clear();
+  read(out);
+  REQUIRE(refused.contains({kPieces, 0}));
+  CHECK(refused.at({kPieces, 0}) == proto::PropRefusal::Broken);
 }
 
 // A helper holding a revive calls it off when hit or downed, as the game's
