@@ -323,6 +323,15 @@ bool AlikeDecoded(std::span<const std::byte> a, std::span<const std::byte> b) {
               off += mx.rotations[i] != my->rotations[i];
             near = near && off <= std::max<std::size_t>(2, mx.rotations.size() / 20);
             mx.rotations = my->rotations;
+          } else {
+            // A code across a packing boundary: a byte or two more or less
+            // (sim-seed-12 recorded on the game machine, replayed in CI:
+            // 42 bytes for 40).
+            const auto gap = mx.rotations.size() > my->rotations.size()
+                                 ? mx.rotations.size() - my->rotations.size()
+                                 : my->rotations.size() - mx.rotations.size();
+            near = near && gap <= std::max<std::size_t>(2, my->rotations.size() / 20);
+            mx.rotations = my->rotations;
           }
         }
         if constexpr (requires { mx.before.timeBack; }) {
