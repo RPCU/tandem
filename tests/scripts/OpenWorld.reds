@@ -47,6 +47,12 @@ public abstract class VmStubsOpenWorld {
     TandemVmSetStr("grouped", s"\(waiting)");
   }
 
+  // engine/conversations.cpp: the mixed scenes' quest options closed.
+  public static func TandemStory_KeepConversations() -> Int32 {
+    TandemVmSetInt("conversations", TandemVmGetInt("conversations") + 1);
+    return 0;
+  }
+
   public static func TandemStory_ActivitiesSteps(mirrored: Bool, markers: array<Uint32>, phases: array<Int32>, tracked: array<Bool>) -> array<TandemActivityStep> {
     let world = VmOpenWorld.Get();
     TandemVmSetStr("steps", s"\(mirrored) \(VmOpenWorld.Pairs(markers, phases)) tracked \(ArraySize(tracked))");
@@ -218,6 +224,12 @@ public class VmStory extends TandemStorySystem {
     return this.vmDistance;
   }
 
+  // Our gigs' owner (Story.reds SetApart): the journal's side of it is
+  // Story.reds' own.
+  public func SetApart(apart: Bool) -> Void {
+    TandemVmSetStr("apart", s"\(apart)");
+  }
+
   public func NoteActivity(marker: Uint32, own: Int32) -> Void {
     ArrayPush(this.vmNoted, s"\(marker):\(own)");
   }
@@ -265,6 +277,8 @@ public class TandemVmTestOpenWorld {
     world.Tick(10.0, false, true);
     TandemVmEqualStr(TandemVmGetStr("lead"), "true 1 2 1", "grouped, the host leads");
     TandemVmEqualStr(TandemVmGetStr("grouped"), "true", "our activities wait");
+    TandemVmEqualStr(TandemVmGetStr("apart"), "false", "and our gigs");
+    TandemVmEqualInt(TandemVmGetInt("conversations"), 1, "the side characters' quest options kept closed");
     TandemVmEqualStr(TandemVmGetStr("steps"), "true 11:0 12:1 tracked 2", "the Mirror asked with the host's lead, our pins' phases and tracks");
     TandemVmEqualStr(TandemVmGetStr("log"), "openworld: our NCPD activities wait: the host's world leads here (leader 1)", "said");
 
@@ -276,6 +290,7 @@ public class TandemVmTestOpenWorld {
     TandemVmSetInt("leader", 2);
     world.Tick(16.0, false, true);
     TandemVmEqualStr(TandemVmGetStr("grouped"), "false", "we lead: ours run");
+    TandemVmEqualStr(TandemVmGetStr("apart"), "true", "our gigs too (quest-carryover.md, rule (a))");
     TandemVmEqualStr(TandemVmGetStr("log"), "openworld: our NCPD activities run: ours lead here (leader 2)", "said on the change");
     world.Tick(17.0, false, true);
     TandemVmEqualStr(TandemVmGetStr("lead"), "true 2 2 1", "within 3 s: no check");
