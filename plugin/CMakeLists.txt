@@ -87,6 +87,7 @@ add_library(tandem SHARED
   src/engine/mappins.cpp
   src/engine/physics.cpp
   src/engine/ragdoll.cpp
+  src/engine/rarity.cpp
   src/engine/scenetest.cpp
   src/engine/vehiclemove.cpp
   src/engine/casts.cpp

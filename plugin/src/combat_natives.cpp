@@ -77,7 +77,8 @@ enum Kind : std::int32_t {
   kWeakSpot = 14,
   kTraced = 15,
   kBoss = 16,
-  kScriptedKill = 17
+  kScriptedKill = 17,
+  kNpcRarity = 18
 };
 
 proto::Vec3 Vec(const Red::Vector4 &v) { return {v.X, v.Y, v.Z}; }
@@ -145,6 +146,12 @@ TandemFightEvent EventOf(const proto::Message &message) {
     out = {.kind = kSessionLevel, .player = s->players, .level = s->level};
   } else if (const auto *n = std::get_if<proto::NpcLevel>(&message)) {
     out = {.kind = kNpcLevel, .npc = n->npc, .damage = n->level, .poise = n->health};
+  } else if (const auto *r = std::get_if<proto::NpcRarity>(&message)) {
+    out = {.kind = kNpcRarity,
+           .npc = r->npc,
+           .damage = r->hitShapeArmor,
+           .poise = r->blastReduction,
+           .level = r->rarity};
   } else if (const auto *c = std::get_if<proto::NpcScale>(&message)) {
     out = {.kind = kNpcScale, .npc = c->npc, .player = c->players};
   } else if (const auto *path = std::get_if<proto::ThrowPath>(&message)) {

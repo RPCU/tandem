@@ -186,6 +186,10 @@ constexpr Info kCatalogue[] = {
     {"partner riders", Degraded, State,
      "a crowd car of ours near another V and far from ours shows nobody at its wheel, on "
      "either game"},
+    // An NPC body's rarity (engine/rarity.cpp).
+    {"npc rarity", Degraded, State,
+     "an NPC's copy keeps the rarity its own body got: boss bars, boss rules and the damage a "
+     "rarity scales can differ from the game that runs it"},
 };
 
 std::size_t OrderOf(std::string_view id) {

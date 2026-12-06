@@ -19,6 +19,7 @@
 #include "prefabs.hpp"
 #include "quests.hpp"
 #include "ragdoll.hpp"
+#include "rarity.hpp"
 #include "riders.hpp"
 #include "scenes.hpp"
 #include "scenetest.hpp"
@@ -64,7 +65,7 @@ constexpr std::string_view kOrder[] = {
     feature::kRagdoll,        feature::kActivityMarks,
     feature::kPoseData,       feature::kSceneTest,
     feature::kScenePrivacy,   feature::kVehicleTeleportGuard,
-    feature::kPartnerRiders,
+    feature::kPartnerRiders,  feature::kNpcRarity,
 };
 
 // Under g_lock: the entries in the summary's order.
@@ -248,6 +249,7 @@ void CheckAccess() {
   CheckCrowdSpawners();
   CheckNodeProps();
   CheckRagdoll();
+  CheckRarity();
   CheckActivityMarks();
   CheckPoseData();
   CheckSceneTest();

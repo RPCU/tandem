@@ -431,6 +431,10 @@ public native class TandemNative extends IScriptable {
   public static native func EngineOff() -> String
   public static native func EngineReport() -> String
   public static native func MarkThirdPerson(entity: ref<Entity>) -> Bool
+  // A proxy's body given its owner's NPC's rarity (gamedataNPCRarity, 9
+  // none; plugin/src/engine/rarity.hpp): -1 not done, 0 it had it, 1 set,
+  // 2 set and that rarity's modifiers put on it (its body had none).
+  public static native func SetNpcRarity(entity: ref<Entity>, rarity: Int32) -> Int32
   public static native func IsMirror() -> Bool
   public static native func MirrorPlayerTo(entity: ref<Entity>)
   public static native func ClearMirrors()

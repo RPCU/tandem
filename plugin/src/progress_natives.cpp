@@ -109,6 +109,20 @@ struct TandemProgress : Red::IScriptable {
           .level = level,
           .health = std::isfinite(health) ? std::clamp(health, 0.f, proto::kMaxNpcHealth) : 0.f});
   }
+  // Owner: one of our NPCs' rarity (gamedataNPCRarity, 9 none), its
+  // HitShapeArmor over its Armor and its DamageReductionExplosion.
+  static void SendNpcRarity(std::uint32_t npc, std::int32_t rarity, float hitShapeArmor,
+                            float blastReduction) {
+    const auto clean = [](float v) {
+      return std::isfinite(v) ? std::clamp(v, -proto::kMaxRarityStat, proto::kMaxRarityStat) : 0.f;
+    };
+    if (rarity < 0 || rarity > proto::kRarityNone || rarity == 8)
+      return;
+    Combat::Get().Send(proto::NpcRarity{.npc = npc,
+                                        .rarity = static_cast<std::uint8_t>(rarity),
+                                        .hitShapeArmor = clean(hitShapeArmor),
+                                        .blastReduction = clean(blastReduction)});
+  }
   // Host: the PowerLevel modifier one of our NPCs should carry (0: none).
   // curveAtHost, curveAtSession: its content assignment's curve at the two
   // levels (< 0: none read); fixed: a constant content assignment.
@@ -131,6 +145,11 @@ struct TandemProgress : Red::IScriptable {
   // NPC's maximum health (1: none).
   static float ProxyHealthFit(float ownerHealth, float health, float scaled, float fit) {
     return progress::ProxyHealthFit(ownerHealth, health, scaled, fit);
+  }
+  // Guest: what a proxy's own modifier should add to one of its defences to
+  // make it its owner's NPC's (progress::ProxyStatFit).
+  static float ProxyStatFit(float owner, float total, float applied) {
+    return progress::ProxyStatFit(owner, total, applied);
   }
 
   // ---- enemy scaling (docs/architecture/npcs.md, "Enemy scaling") ----
@@ -486,9 +505,11 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemCarPaint, "TandemCarPaint", {
 RTTI_DEFINE_CLASS(tandem::plugin::TandemProgress, "TandemProgress", {
   RTTI_METHOD(SendOwnLevel);
   RTTI_METHOD(SendNpcLevel);
+  RTTI_METHOD(SendNpcRarity);
   RTTI_METHOD(NpcLevelShift);
   RTTI_METHOD(ProxyLevelShift);
   RTTI_METHOD(ProxyHealthFit);
+  RTTI_METHOD(ProxyStatFit);
   RTTI_METHOD(EnemyScaling);
   RTTI_METHOD(EnemyScalingHealth);
   RTTI_METHOD(ScaleCount);

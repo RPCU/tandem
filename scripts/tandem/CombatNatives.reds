@@ -30,6 +30,9 @@ public native struct TandemFightEvent {
   // changed (npc; damage: its health then, fraction; level: how many
   // effects; BossEffects and BossSpots hold them: Bosses.reds). 17 the
   // NPC npc's scripted kill of our V (player; x y z: where it sends it).
+  // 18 an owner's NPC's rarity (npc; level: gamedataNPCRarity, 9 none;
+  // damage: its HitShapeArmor over its Armor; poise: its
+  // DamageReductionExplosion; Levels.reds).
   native let kind: Int32;
   native let npc: Uint32;
   native let player: Uint32;
