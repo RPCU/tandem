@@ -314,12 +314,15 @@ world with it`). A guest's driver who walked to its own crowd car held
   riders in the world (`seats N`), the detached apart (`detached N`):
   proof-seated compares the first. **Near a partner** (§13.221): the
   engine spawns riders with the car's full appearance (our camera's, about
-  17 m) and keeps population bodies in our world near our V or within one
-  of the population system's forced places. Twice a second
+  17 m), and the population system attaches them (kind 2) only in its
+  camera's sight, near V or not, keeping the rest detached in its pool; its
+  forced places attach whatever lies in them, but only kinds 0 and 1
+  (§13.231). Twice a second
   (`traffic::kRiderInterval`, `Traffic.reds` `Riders`) the owner gives the
   other Vs' places to the plugin, which appends each (radius
   `traffic::kRiderKeep`, 25 m) to those places after each of the
-  population system's reference updates, and asks the occupant spawner of
+  population system's reference updates, has the places' read (hooked)
+  count a kind 2 body within one of ours, and asks the occupant spawner of
   each car of ours within `traffic::kRiderReach` (20 m) of another V for
   its own spawn (`TandemWheels.SetPartnerPlaces`, `SpawnRiders`;
   `engine/riders.cpp`); the riders are then read and shared seat by seat
