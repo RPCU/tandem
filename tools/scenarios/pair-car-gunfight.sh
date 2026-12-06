@@ -46,6 +46,7 @@ pcmd vehicle ride
 expect_partner "vehicle ride: in player 1's car, seat seat_(front_right|back_left|back_right)" 10
 await_value seated '~' ' seat_(front_right|back_left|back_right) ' 15 mounted player "$pid"
 # ---- the passenger leans out ----
+pause 2 # settle: the seat's entry animation ends before the draw (at 0.7 s the draw left no combat mode, 2026-12-06); no line says it
 pcmd wheels draw
 expect_partner 'wheels: draw in seat_[a-z_]+ of vehicle [0-9]+ \(copy of player 1\): no weapons false, no combat false' 5
 expect_partner 'wheels: our weapons in vehicle [0-9]+: mode 2 ' 10
