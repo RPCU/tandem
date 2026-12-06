@@ -37,24 +37,18 @@
     held as the story's, and the conversations that are a quest's
     (`story::RunsFrozen`, `HeldFrozen`; scene-replay.md §14). The story
     and its quests are the host's, what is repeatable is anyone's (the
-    user, 2026-12-06): each scene is classed the first time the freeze
-    meets it, on the game thread, from its own graph as the engine loads
-    it and the game's journal (core `conversations::Classify`,
-    `engine/conversations.cpp`; no scene, fact or entry named; research
-    `engine/story.md` §13.249, §13.250): a write is a story quest's fact
-    (its first word a main, side or minor quest's id's, a flag cleared to
-    0 not), a journal entry of a quest or any but a point of interest's
-    pin, a call, a map pin, a reward, an item given or taken. A quest's (a
-    write outside its talk choices: Wilson's, Delamain's, Joss's…, 12 on
-    2.50) is refused and dropped; a repeatable one (greeting, small talk, a
-    shop, the romances' apartments: 43) starts for the guest's V where its world leads (apart from
-    the host, or leading); a mixed one (6: Viktor's, Misty's, Nix's,
-    Takemura's, Judy's, Tiny Mike's) starts there too with its quest
+    user, 2026-12-06): each of the file's 61 scenes is classed by what it
+    writes (core `conversations::KindOf`, `tools/archive/conversations.py`,
+    research `engine/story.md` §13.249; a run-time classifier was tried
+    and taken back, §13.250): a quest's (a quest's or a
+    romance's facts, a journal entry, a call, a map pin, a reward or an
+    item outside its talk choices: Wilson's, Judy's, Delamain's, Claire's…, 12) is refused and dropped; a repeatable one (greeting, small talk, a
+    shop: 41) starts for the guest's V where its world leads (apart from
+    the host, or leading); a mixed one (8: Viktor's, Misty's, Nix's,
+    Takemura's, the romances' apartments) starts there too with its quest
     options closed, their conditions set to never on the guest's game
-    (feature `conversation options`: off, refused whole). A scene not read
-    yet is refused that once. The quests come from the journal's roots,
-    which the scripts hand over once a game (`TandemStory.JournalRoot`,
-    `OpenWorld.reds`). Near the host the character is the host's: its
+    (`engine/conversations.cpp`, feature `conversation options`: off,
+    refused whole). Near the host the character is the host's: its
     conversation with the guest's V does not start, the guest hears the
     host's, and trades with a vendor through the host's proxy
     (`progression.md`, Vendors). A quest's scene already under way on the
@@ -508,7 +502,7 @@ test watch|play|off`.
       game does it as solo. Characters are not asked about at all: a talk
       is a scene's choice (the host's hub, `Dialogue.reds`, the host picks;
       a side character's conversation with a guest is its own: one that
-      is a quest's never starts, `conversations::Classify`),
+      is a quest's never starts, `conversations::KindOf`),
       a takedown the combat path's.
     - _The question_ (`QuestInteract`, appended, a story message; guest to
       host, the answer to that guest alone, never relayed): the object's

@@ -576,11 +576,6 @@ struct TandemStory : Red::IScriptable {
     engine::KeepStoryChoices();
     return engine::KeepConversations();
   }
-  // A journal root entry: every quest under it, by path and type, read for
-  // the conversations' verdicts (engine/conversations.hpp).
-  static std::int32_t JournalRoot(Red::Handle<Red::IScriptable> root) {
-    return engine::AddJournalRoot(root.GetPtr());
-  }
   // Spike C2: log phases and their journal nodes.
   static void QuestTrace(bool on) { engine::SetQuestTrace(on); }
   static Red::CString FreezeReport() { return Red::CString(engine::QuestFreezeReport().c_str()); }
@@ -2293,7 +2288,6 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(PrefabsReport);
   RTTI_METHOD(ActivitiesGrouped);
   RTTI_METHOD(KeepConversations);
-  RTTI_METHOD(JournalRoot);
   RTTI_METHOD(ActivitiesSend);
   RTTI_METHOD(ActivitiesSteps);
   RTTI_METHOD(ActivitiesLift);

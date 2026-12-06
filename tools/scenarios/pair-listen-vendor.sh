@@ -7,12 +7,11 @@
 # story.md §13.243). Our V at HOST_AT (vik-garage, 9 m off) is beyond those
 # 8 m: no conversation of ours for the partner to hear (pair-listen-host
 # has one). A frozen guest runs default_dialogs.questphase (story::RunsFrozen,
-# §13.247): its scenes by what they write, read from each scene as it is met
-# (core conversations::Classify, §13.249, §13.250): Viktor's is mixed (the
-# chip's talk closed, the rest runs), Wilson's a quest's (sq_q001_wilson's
-# journal: refused whole).
+# §13.247): its scenes by what they write (core conversations::KindOf,
+# §13.249): Viktor's is mixed (his debt and the chip's talk closed, the rest
+# runs), Wilson's a quest's (sq_q001_wilson's journal: refused whole).
 scene_at=${SCENE_AT:-vik-stool}
-viktor='scene 0xdc84f496178163ff'
+viktor='scene 0xdc84f496178163ff victor_vector_default'
 at "${HOST_AT:-vik-garage}"
 partner_join
 # From before the partner's join: its game reaches Viktor's dialogue as its
@@ -20,9 +19,8 @@ partner_join
 # start needs no distance, §13.247), before pat returns.
 join_file=$pmark_file join_line=$pmark_line
 pat "$scene_at"
-# Its quest options closed once our quests are frozen and his scene was met
-# (read on the next check, every 3 s, OpenWorld.reds).
-expect_partner_from "$join_file" "$join_line" "conversations: 0xdc84f496178163ff \(mixed\): [0-9]+ quest option\(s\) closed to our V" 30
+# Its quest options closed once our quests are frozen (every 3 s, OpenWorld.reds).
+expect_partner_from "$join_file" "$join_line" "conversations: 0xdc84f496178163ff \(victor_vector_default\): 3 quest option\(s\) closed to our V" 30
 # The host's world leads where the partner's V stands (OpenWorld.reds' tick).
 expect_partner_from "$join_file" "$join_line" "openworld: our NCPD activities wait: the host's world leads here" 20
 # Near the host, Viktor is the host's (its proxy): the partner's own does not
@@ -78,8 +76,7 @@ if ! pawait "quest: a side character's conversation starts for our V \($viktor, 
 fi
 expect_partner_from "$apart_file" "$apart_line" "quest: a side character's conversation starts for our V \($viktor, mixed, its quest options closed\)" 30
 # His hub, on the partner's own choice widget: the shop's option there, the
-# quest's closed ones not. His debt is no story quest's fact by the journal
-# (victor_debt_paid_full): offered to a V that owes him (§13.250).
+# quest's closed ones not (the debt shows only to a V that owes him).
 hub=''
 for _ in $(seq 1 15); do
   pcmd test choice
@@ -90,6 +87,7 @@ done
 [ -n "$hub" ] || fail "no hub of Viktor's on the partner: $(psince | grep -E 'test choice: |listen: our conversation' | tail -3 | sed 's/.*\] //' | tr '\n' '|' | cut -c1-300)"
 note "partner's hub: ${hub#*test choice: }"
 has -F 'Need to think on replacing my implants.' <<<"$hub" || fail "Viktor's ripperdoc option is not offered to the partner: ${hub#*test choice: }"
+! has -F 'Want to pay off my debt.' <<<"$hub" || fail "Viktor's debt (a quest's option) is offered to the partner"
 ! has -F 'Why am I seeing his memories?' <<<"$hub" || fail "the chip's talk (a quest's option) is offered to the partner"
 shotpair pair-listen-vendor-own
 # Wilson's conversation is a quest's (sq_q001_wilson's journal, the
@@ -97,7 +95,7 @@ shotpair pair-listen-vendor-own
 # H10's mall (6 m from him: the 2.50 sectors' wat_sm_lch_gunsmith_01).
 pmark
 pat "${WILSON_AT:-wilson-counter}"
-expect_partner "quest: a side character's conversation is not started for our V \(phase 0x[0-9a-f]+ node [0-9]+, scene 0x369c717539b03d4a\): a quest's" 40
+expect_partner "quest: a side character's conversation is not started for our V \(phase 0x[0-9a-f]+ node [0-9]+, scene 0x369c717539b03d4a wat_lch_gunsmith_01\): a quest's" 40
 pause 3 # settle: within his dialogue's reach
 reject_partner 'quest: a side character.s conversation starts for our V \(scene 0x369c717539b03d4a'
 shotpair pair-listen-vendor-wilson

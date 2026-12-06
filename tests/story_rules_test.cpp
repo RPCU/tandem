@@ -11,10 +11,7 @@
 
 #include <algorithm>
 #include <cstdint>
-#include <fstream>
 #include <initializer_list>
-#include <sstream>
-#include <string>
 #include <string_view>
 #include <vector>
 
@@ -313,225 +310,45 @@ TEST_CASE("story rules: the scenes whose talk choices a frozen guest never gets"
     CHECK_FALSE(story::StoryScene(category));
 }
 
-TEST_CASE("conversations: a scene's verdict from its own graph") {
+TEST_CASE("conversations: a side character's talk with a guest's V, by what it writes") {
   using conversations::Kind;
-  using N = conversations::Node;
-  using S = conversations::Socket;
-  // Entry 1 -> hub 2: option 0 -> 3 (writes) -> hub 2; option 1 -> 4 (a
-  // shop: nothing) -> hub 2; its exit (name 1) -> 5 (end).
-  conversations::Graph graph{
-      .entries = {1},
-      .nodes = {N{.id = 1, .outputs = {S{.to = {2}}}},
-                N{.id = 2,
-                  .choice = true,
-                  .options = 2,
-                  .outputs = {S{.name = 0, .ordinal = 0, .to = {3}},
-                              S{.name = 0, .ordinal = 1, .to = {4}},
-                              S{.name = 1, .ordinal = 0, .to = {5}}}},
-                N{.id = 3, .writes = true, .outputs = {S{.to = {2}}}},
-                N{.id = 4, .outputs = {S{.to = {2}}}}, N{.id = 5}},
-  };
-  auto verdict = conversations::Classify(graph);
-  CHECK(verdict.kind == Kind::Mixed);
-  REQUIRE(verdict.closed.size() == 1);
-  CHECK(verdict.closed[0] == conversations::Option{2, 0});
-  // Nothing writes: repeatable.
-  graph.nodes[2].writes = false;
-  verdict = conversations::Classify(graph);
-  CHECK(verdict.kind == Kind::Repeatable);
-  CHECK(verdict.closed.empty());
-  // A write before the first hub, or after its exit: a quest's.
-  graph.nodes[4].writes = true;
-  CHECK(conversations::Classify(graph).kind == Kind::Quest);
-  graph.nodes[4].writes = false;
-  graph.nodes[0].writes = true;
-  CHECK(conversations::Classify(graph).kind == Kind::Quest);
-  graph.nodes[0].writes = false;
-  // An option leading only to a hub whose every option is closed is closed.
-  graph.nodes.push_back(
-      N{.id = 6, .choice = true, .options = 1, .outputs = {S{.name = 0, .ordinal = 0, .to = {7}}}});
-  graph.nodes.push_back(N{.id = 7, .writes = true});
-  graph.nodes[3].outputs = {S{.to = {6}}}; // option 1 (the shop) leads to hub 6
-  verdict = conversations::Classify(graph);
-  CHECK(verdict.kind == Kind::Mixed);
-  CHECK(verdict.closed == std::vector<conversations::Option>{conversations::Option{2, 1},
-                                                             conversations::Option{6, 0}});
-}
-
-TEST_CASE("conversations: what a scene's quest node writes, by the journal") {
-  using Q = conversations::QuestNode;
-  conversations::Journal journal;
-  journal.Add("quests/minor_quest/mq033_tarot", 2);
-  journal.Add("quests/side_quest/sq025_delamain", 1);
-  journal.Add("quests/street_stories/watson/kabuki/sts_wat_kab_02", 3);
-  journal.Add("ep1/quests/main_quest/q301_finding_myers", 0);
-  CHECK(journal.Quests() == 4);
-  // A path under a quest: its type; anything else: none.
-  CHECK(journal.QuestTypeOf("quests/minor_quest/mq033_tarot/mq033_tarot/01_talk_to_misty") == 2);
-  CHECK(journal.QuestTypeOf("EP1/Quests/Main_Quest/q301_finding_myers") == 0);
-  CHECK(journal.QuestTypeOf("points_of_interest/service_points/wat_lch_medicstore_01") == -1);
-  CHECK(journal.QuestTypeOf("contacts/victor_vector") == -1);
-  // A fact is a story quest's by its first word (a gig's is not).
-  CHECK(journal.StoryFact("mq033_vic_talked"));
-  CHECK(journal.StoryFact("SQ025_delamain_done"));
-  CHECK(journal.StoryFact("q301_done"));
-  CHECK_FALSE(journal.StoryFact("sts_wat_kab_02_done"));
-  CHECK_FALSE(journal.StoryFact("victor_default_pose_active"));
-  CHECK(journal.StoryFact("mq033"));
-  CHECK_FALSE(journal.StoryFact(""));
-  // A story quest's flag cleared is no write.
-  CHECK(journal.StoryFactSet("mq033_vic_dialogue_off", true, 1));
-  CHECK(journal.StoryFactSet("mq033_vic_dialogue_off", false, 0));
-  CHECK_FALSE(journal.StoryFactSet("mq033_vic_dialogue_off", true, 0));
-  // The node classes.
-  CHECK(conversations::Writes(Q::Fact, true, false, false));
-  CHECK_FALSE(conversations::Writes(Q::Fact, false, false, false));
-  CHECK(conversations::Writes(Q::Journal, false, true, true));        // a quest's pin
-  CHECK_FALSE(conversations::Writes(Q::Journal, false, false, true)); // a shop's pin
-  CHECK(conversations::Writes(Q::Journal, false, false, false));      // a message, a codex entry
-  CHECK(conversations::Writes(Q::Call, false, false, false));
-  CHECK_FALSE(conversations::Writes(Q::Contact, false, false, false));
-  CHECK(conversations::Writes(Q::ItemChange, false, false, false));
-  CHECK_FALSE(conversations::Writes(Q::Item, false, false, false));
-  CHECK(conversations::Writes(Q::Mappin, false, false, false));
-  CHECK(conversations::Writes(Q::Reward, false, false, false));
-  CHECK_FALSE(conversations::Writes(Q::Other, true, true, false));
-}
-
-namespace {
-// tests/data/conversations-2.50.txt (tools/archive/ownership.py fixture):
-// each scene as the plugin reads it, and its verdict.
-struct GoldenScene {
-  std::uint64_t path{};
-  conversations::Kind kind{};
-  std::vector<conversations::Option> closed;
-  std::string name;
-  conversations::Graph graph;
-};
-std::vector<GoldenScene> GoldenScenes(conversations::Journal &journal) {
-  std::ifstream in(std::string(TANDEM_TEST_DATA) + "/conversations-2.50.txt");
-  std::vector<GoldenScene> out;
-  struct Pending {
-    std::uint32_t id;
-    int code;
-    std::string arg;
-  };
-  std::vector<std::vector<Pending>> quests;
-  std::string line;
-  while (std::getline(in, line)) {
-    std::istringstream row(line);
-    std::string tag;
-    row >> tag;
-    if (tag == "J") {
-      int type = 0;
-      std::string path;
-      row >> type >> path;
-      journal.Add(path, type);
-    } else if (tag == "S") {
-      GoldenScene scene;
-      std::string hash, kind, closed;
-      row >> hash >> kind >> closed >> scene.name;
-      scene.path = std::stoull(hash, nullptr, 16);
-      scene.kind = kind == "Quest"   ? conversations::Kind::Quest
-                   : kind == "Mixed" ? conversations::Kind::Mixed
-                                     : conversations::Kind::Repeatable;
-      for (std::istringstream items(closed == "-" ? "" : closed); std::getline(items, tag, ',');) {
-        const auto dot = tag.find('.');
-        scene.closed.push_back({static_cast<std::uint32_t>(std::stoul(tag.substr(0, dot))),
-                                static_cast<std::uint16_t>(std::stoul(tag.substr(dot + 1)))});
-      }
-      out.push_back(std::move(scene));
-      quests.emplace_back();
-    } else if (tag == "E") {
-      for (std::uint32_t id = 0; row >> id;)
-        out.back().graph.entries.push_back(id);
-    } else if (tag == "N") {
-      conversations::Node node;
-      std::string kind;
-      row >> node.id >> kind;
-      if (kind == "c") {
-        node.choice = true;
-        row >> node.options;
-      } else if (kind == "q") {
-        Pending quest{node.id, 0, {}};
-        row >> quest.code;
-        std::getline(row >> std::ws, quest.arg); // a fact's name may hold spaces
-        quests.back().push_back(quest);
-      }
-      out.back().graph.nodes.push_back(node);
-    } else if (tag == "O") {
-      std::uint32_t id = 0;
-      conversations::Socket socket;
-      row >> id >> socket.name >> socket.ordinal;
-      for (std::uint32_t to = 0; row >> to;)
-        socket.to.push_back(to);
-      auto &nodes = out.back().graph.nodes;
-      if (const auto it = std::ranges::find(nodes, id, &conversations::Node::id); it != nodes.end())
-        it->outputs.push_back(std::move(socket));
-    }
-  }
-  // Each quest node's write, by the journal read whole (as the plugin does).
-  for (std::size_t i = 0; i < out.size(); ++i)
-    for (const auto &quest : quests[i]) {
-      const auto bar = quest.arg.find('|');
-      const auto arg = quest.arg.substr(0, bar);
-      const auto more = bar == std::string::npos ? std::string() : quest.arg.substr(bar + 1);
-      bool story = false, entry = false, pin = false;
-      if (quest.code == 1) {
-        const auto comma = more.find(',');
-        story = journal.StoryFactSet(
-            arg, more.substr(0, comma) == "1",
-            comma == std::string::npos ? 1 : std::stoi(more.substr(comma + 1)));
-      } else if (quest.code == 2) {
-        entry = journal.QuestTypeOf(arg) >= 0;
-        pin = more == "gameJournalPointOfInterestMappin";
-      }
-      auto &nodes = out[i].graph.nodes;
-      std::ranges::find(nodes, quest.id, &conversations::Node::id)->writes = conversations::Writes(
-          static_cast<conversations::QuestNode>(quest.code), story, entry, pin);
-    }
-  return out;
-}
-} // namespace
-
-TEST_CASE("conversations: 2.50's side characters, classed from their scenes and the journal") {
-  using conversations::Kind;
-  conversations::Journal journal;
-  const auto scenes = GoldenScenes(journal);
-  CHECK(journal.Quests() > 400);
-  REQUIRE(scenes.size() == 61);
-  int quest = 0, mixed = 0, repeatable = 0;
-  for (const auto &scene : scenes) {
-    CAPTURE(scene.name);
-    const auto verdict = conversations::Classify(scene.graph);
-    CHECK(verdict.kind == scene.kind);
-    CHECK(verdict.closed == scene.closed);
-    quest += verdict.kind == Kind::Quest;
-    mixed += verdict.kind == Kind::Mixed;
-    repeatable += verdict.kind == Kind::Repeatable;
-  }
-  // Research story.md §13.249, §13.250: 12 a quest's (Joss's now, Judy's
-  // mixed), 8 mixed, 41 repeatable before; the run-time rule's 12
-  // differences are listed there.
-  CHECK(quest + mixed + repeatable == 61);
-  const auto find = [&](std::uint64_t path) {
-    return *std::ranges::find(scenes, path, &GoldenScene::path);
-  };
-  // Viktor's: the chip's talk closed, his shop and small talk run.
-  const auto viktor = find(0xdc84f496178163ffull);
-  CHECK(viktor.kind == Kind::Mixed);
-  CHECK(std::ranges::find(viktor.closed, conversations::Option{9, 0}) != viktor.closed.end());
-  CHECK(std::ranges::find(viktor.closed, conversations::Option{840, 0}) != viktor.closed.end());
-  // Wilson's (sq_q001_wilson's journal) a quest's; Fingers' shop and the
-  // Northside ripperdoc's, Kerry's talk repeatable.
-  CHECK(find(0x369c717539b03d4aull).kind == Kind::Quest);
-  CHECK(find(0x16164cf8f5b011ccull).kind == Kind::Repeatable);
-  CHECK(find(0x89143d0f6340cff8ull).kind == Kind::Repeatable);
-  CHECK(find(0x4b45a1b362363bcfull).kind == Kind::Repeatable);
-}
-
-TEST_CASE("conversations: which may start") {
-  using conversations::Kind;
+  // 2.50's default_dialogs.questphase: 61 scenes (71 scene nodes), each once.
+  const auto scenes = conversations::Scenes();
+  CHECK(scenes.size() == 61);
+  for (std::size_t i = 0; i < scenes.size(); ++i)
+    for (std::size_t j = i + 1; j < scenes.size(); ++j)
+      CHECK(scenes[i].path != scenes[j].path);
+  // Viktor's (victor_vector_default.scene, research story.md §13.249): his
+  // ripperdoc's shop, his small talk and his mirror run; his debt (fact
+  // victor_debt_paid_full) and the chip's talk (q101_delamain_on_silverhand)
+  // are closed: choice 840 option 1, 351 option 1, 9 option 0.
+  constexpr std::uint64_t kViktor = 0xdc84f496178163ffull;
+  CHECK(conversations::KindOf(kViktor) == Kind::Mixed);
+  const auto closed = conversations::ClosedOptions(kViktor);
+  REQUIRE(closed.size() == 3);
+  CHECK(closed[0].node == 9);
+  CHECK(closed[0].index == 0);
+  CHECK(closed[1].node == 351);
+  CHECK(closed[1].index == 1);
+  CHECK(closed[2].node == 840);
+  CHECK(closed[2].index == 1);
+  // A quest's, refused whole: Wilson's (sq_q001_wilson's journal), Judy's
+  // (a romance's facts), Evelyn's (a call), the guitar shop (q204).
+  CHECK(conversations::KindOf(0x369c717539b03d4aull) == Kind::Quest);
+  CHECK(conversations::KindOf(0x1c97e7f182a50996ull) == Kind::Quest);
+  CHECK(conversations::KindOf(0x7175bcd39a887051ull) == Kind::Quest);
+  CHECK(conversations::KindOf(0x0d2f109d4a31a54cull) == Kind::Quest);
+  CHECK(conversations::ClosedOptions(0x369c717539b03d4aull).empty());
+  // Repeatable: Fingers' and the Northside ripperdoc's shops, Kerry's talk.
+  CHECK(conversations::KindOf(0x16164cf8f5b011ccull) == Kind::Repeatable);
+  CHECK(conversations::KindOf(0x89143d0f6340cff8ull) == Kind::Repeatable);
+  CHECK(conversations::KindOf(0x4b45a1b362363bcfull) == Kind::Repeatable);
+  // A scene the table lacks (another quest's, a mod's) is a quest's.
+  CHECK(conversations::KindOf(0x1234ull) == Kind::Quest);
+  CHECK(conversations::Find(0x1234ull) == nullptr);
+  // Every mixed scene closes something; no other kind does.
+  for (const auto &scene : scenes)
+    CHECK((scene.kind == Kind::Mixed) == !scene.closed.empty());
   // Which may start: a repeatable one; a mixed one once closed here.
   CHECK(conversations::MayRun(Kind::Repeatable, false));
   CHECK(conversations::MayRun(Kind::Mixed, true));
