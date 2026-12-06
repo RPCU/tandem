@@ -102,7 +102,10 @@ refused as _Absent_ (_Broken_ if broken), and so is one given whose body
 went before a state of it was told, or one ours cannot follow (32 ours
 moving already): `props::AnswerPush` (pair-arms 2026-12-06: the host's
 body of an entity read 0 0 0, each push given and dropped as gone in the
-same tick, nothing told, the guest's put back 2 s later, three times).
+same tick, nothing told, the guest's put back 2 s later, three times;
+pair-same-spot 2026-12-06: 13 pieces of fractured entities, past part 0,
+read 0 0 0 on the host). A rest the record has for a body gone here is put
+once one is here (`Check`), never on the gone one.
 
 A part a break freed (a lamp post's pole: `glass`, played on every game)
 falls by the fracture, with no touch the engine tells: the game that runs
