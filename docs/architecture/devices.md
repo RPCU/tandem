@@ -405,9 +405,10 @@ investigation spot F (of S)` says who took it up (reaction
   state, distance and walk to the investigation spot (its navmesh path's
   length, -1 for none): where a walk that never starts stops. A remote
   V's puppet is listed by neither (`ListInvestigators`), and a squad of
-  ours holds only NPCs we run (`TandemSquads`, `Proxies.reds`): vanilla
-  sends the squad member nearest the device, and a proxy or a puppet
-  there, which never walks, kept ours standing (research §13.205).
+  ours holds no proxy (`TandemSquads`, `Proxies.reds`): vanilla sends the
+  squad member nearest the device, and a proxy there, which never walks,
+  kept ours standing. A puppet stays in the squad the engine puts it in:
+  out of it, no NPC of ours saw it (research §13.205).
 - **One glitch**: a copy told to glitch (a guest's request on the host,
   the host's word on a guest) while it plays another player's lure leaves
   the glitch to that hack's action (core `devices::GlitchIsTheHacks`; the
