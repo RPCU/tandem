@@ -1293,7 +1293,9 @@ public class TandemDevices extends ScriptableSystem {
     let npcs = player.GetNPCsAroundObject(Vector4.Distance(player.GetWorldPosition(), at) + range);
     let near = 0;
     for npc in npcs {
-      if IsDefined(npc) && !npc.IsDead() && Vector4.Distance(npc.GetWorldPosition(), at) <= range {
+      // A remote V's puppet is no investigator (it was listed, 4 m off,
+      // pair-device-distract 2026-12-06).
+      if IsDefined(npc) && !npc.IsDead() && Vector4.Distance(npc.GetWorldPosition(), at) <= range && TandemCombat.PuppetPlayer(this.GetGameInstance(), npc) == 0u {
         ps.AddWillingInvestigator(npc.GetEntityID());
         near += 1;
       }

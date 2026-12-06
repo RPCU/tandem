@@ -2319,6 +2319,8 @@ public class TandemNpcs {
       TandemNative.RegisterPuppet(puppet, proxy.id);
       proxy.keepsController = false;
       proxy.ready = TandemNative.AttachController(puppet, npc);
+      // Out of a squad the engine put it in since Pacify (TandemSquads).
+      TandemSquads.LeaveCombat(npc);
     }
   }
 
