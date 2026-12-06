@@ -31,7 +31,10 @@
     Codeware's list, plus `quest_freeze_allow`) and phases under them keep
     running, so a guest away from the host runs its own surroundings
     (`research/coop-regions.md`); the NCPD scanner's activities run only
-    where the guest's world leads ("Open-world activities"). **On by default** since
+    where the guest's world leads ("Open-world activities"); the side
+    characters' phase (`default_dialogs.questphase`: their spawn sets and
+    default dialogues) runs but for its journal, phone and map pin nodes,
+    held as the story's (`story::RunsFrozen`; scene-replay.md §14). **On by default** since
     2026-11-21 (the 11 `story-*` and `quest-trace` scenarios passed in game
     against the mock player; the two-game pass is next); `quest_freeze = off`
     gives a guest calls, lines, hubs and rewards but not the journal or texts.

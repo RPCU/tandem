@@ -1933,7 +1933,7 @@ theirs` 44 ms after the guest's play began (10:25:00.679). `test choice`
   nodes (contacts mostly, q003's entry), 15 phone nodes, 16 map pin nodes,
   72 spawn managers, 158 fact sets, 339 pause conditions. It is no
   open-world phase (§13.15): on a frozen guest no default dialogue starts
-  by itself; `story scene play` starts the scene outside it. [2.5-static]
+  by itself (until §13.245's change); `story scene play` starts the scene outside it. [2.5-static]
 - **Where Misty stands**: at `mq033_misty_meditation` (-1540.68 1197.05
   15.89, yaw -56: her back to the counter), not at `ws_misty_default`. The
   host's Misty's proxy stood on the guest at (-1540.7, 1197.0, 15.9)
@@ -1986,3 +1986,38 @@ our hub 8 sent (6 options)` at 13.634, `choice: our hub closed` at
 - **Built**: pair-listen-vendor, -host and -far play Viktor's dialogue at
   `vik-stool` (the vendor's host at `vik-garage`), not Misty's at her
   counter. [unverified]
+
+### 13.245 Why a frozen guest has no Viktor of its own: his spawn set is activated by `default_dialogs.questphase`, behind a 25 m condition the freeze refused (2026-12-06, pair-listen-vendor 16:03 and 17:44, both games' logs; the 2.50 archives with `tools/archive/cr2w.py`)
+
+- **The guest's scene cast no Viktor**: `victor_vector_default.scene`'s
+  actors 0 `Victor_Vector` and 1 `Victor_holocall` are acquired by
+  spawnSet (plan 5); on the partner (instance c, a guest at `vik-stool`,
+  the host 9 m off) both cast `not yet` at the play's start (17:44:13.754),
+  where Misty's runs cast her `acquired`. The guest's log (17:41 to the
+  end) names no `Character.Victor_Vector`: no own copy spawned, held back
+  or lent, while the host ran Viktor (its npc 230, a proxy on the guest).
+  So `Listen.reds` `Gather` found no actor in the scene (no own copy in
+  it, the proxy in none): `listen: our conversation … (play 1, 0
+actor(s))`, and the host never heard `npc N acts`. [2.5-verified]
+- **Who spawns Viktor**: `base\quest\default_dialogs.questphase` (9191
+  exports): phase node id 3 (prefab `#victor_vector_default_prefab`) runs
+  In1 → pause condition 41 (V within 25 m of
+  `#loading_conditions_ent_wat_lch_ripperdoc_01`) → cut control 48 →
+  subphase 40, whose In1 starts spawn manager 2
+  (`questSpawnSet_NodeType` Activate `#victor_vector` entry `ripperdoc`
+  phase `default`) and pause condition 22 (V within 8 m of
+  `#victor_vector`) → the scene's `victor_vector_default_start`; spawn
+  manager 10 deactivates the entry. The file activates 61 spawn sets this
+  way (Panam, Judy, Kerry, Misty, Mitch, Jackie, Wilson, named vendors…),
+  beside 43 journal nodes (contacts, service points, q003, sq018,
+  sq_q001_wilson, q105, sq006), 15 phone nodes (13 contacts added or
+  removed, 2 calls) and 16 map pin nodes. [2.5-static]
+- **Why the guest's never ran**: the freeze counted the file as the story
+  (§13.240) and refused pause condition 41; its spawn set entry was never
+  activated on the guest. Misty's is in a save's state already (her
+  mq033 meditation). [inferred]
+- **Built** (`quests.cpp` `kCharacters`, `story::RunsFrozen`): on a frozen
+  guest the file runs as its surroundings, but for its
+  `questJournalNodeDefinition`, `questPhoneManagerNodeDefinition` and
+  `questMappinManagerNodeDefinition` nodes, held as the story's.
+  [unverified]

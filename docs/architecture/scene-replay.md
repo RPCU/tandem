@@ -825,8 +825,15 @@ pick … said for the players near (a silent option)` / `was spoken` on the
   hub, up as its scene began, was gone 27 s on, after she was held back
   and lent (2026-12-06, research §13.240; not yet run in game).
   `listen: our conversation's hub up|gone` logs the owner's hub. A
-  frozen guest's own default dialogues (`default_dialogs.questphase`) do
-  not start by themselves: the freeze counts them as its story.
+  frozen guest runs the side characters' phase
+  (`default_dialogs.questphase`) as its own surroundings, but for its
+  journal, phone and map pin nodes (`story::RunsFrozen`, `story.md`): its
+  spawn sets put the guest's own copy there (Viktor, spawned only as V
+  comes within 25 m of his clinic) and its default dialogues start for
+  the guest's V by themselves. Frozen with the story, a guest had no
+  Viktor of its own: its scene cast none, and its conversation went out
+  with 0 actors (pair-listen-vendor 2026-12-06; research
+  `engine/story.md` §13.245; not yet run in game).
 - **Barks and chatter** (`npcs.md`, "Voices") are not a listen-in scene's:
   each proxy says the owner's line with its own voice, and the game shows
   that line's subtitle itself, where its overheard-conversations setting
