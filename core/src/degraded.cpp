@@ -190,10 +190,10 @@ constexpr Info kCatalogue[] = {
     {"npc rarity", Degraded, State,
      "an NPC's copy keeps the rarity its own body got: boss bars, boss rules and the damage a "
      "rarity scales can differ from the game that runs it"},
-    // A guest's rounds fired from proxies (Shots.reds, SayRounds).
+    // A proxy's own shots reaching a guest's V (Shots.reds, SayRounds).
     {"shot rounds", Degraded, State,
-     "an NPC proxy's own rounds at our V are not told from the shots its owner handed us: "
-     "within 3 s of one, they hurt our V too"},
+     "an NPC proxy's own shots reach our V by another path than the one dropped at its shot: "
+     "within 3 s of a shot its owner handed us, they hurt our V too"},
 };
 
 std::size_t OrderOf(std::string_view id) {

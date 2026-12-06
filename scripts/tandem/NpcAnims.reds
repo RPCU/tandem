@@ -120,8 +120,8 @@ public final static func Fire(
   // fires for real): the endpoint leaves it out. A shot at a point (no
   // target: a boss's burst, a shotgun's) is at the NPC's combat target
   // when the point is at it (TandemShots.AimOf).
-  // A proxy's own brain firing (it fires the host's shots through
-  // AI_ShootAt, Shots.reds): dropped while its brain is on.
+  // A proxy's own shot (it fires the host's shots through AI_ShootAt,
+  // Shots.reds): dropped, its brain on or off.
   if IsDefined(weaponOwner) && TandemNative.IsStarted() && TandemOwn.IsProxy(weaponOwner.GetGame(), weaponOwner.GetEntityID()) {
     let proxyShots = TandemShots.Of(weaponOwner.GetGame());
     if IsDefined(proxyShots) && proxyShots.ProxyFires(weaponOwner, target) {

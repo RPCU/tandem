@@ -1916,7 +1916,7 @@ Source: instance a's memory (`tools/re/live.py`, `mem.py`), 02:05 to
   the puppet on the owner) was one of them is what its next run says.
   [2.5-untested]
 
-### 13.230 A proxy's own rounds against the shots handed to it: a hit names no round; the shot event carries the weapon params (2026-12-06, boss-placide's logs of main 97d51c85 and `final.reds (2.50)`; not run)
+### 13.230 A proxy's own shots against the shots handed to it: a hit names no shot, an NPC gun's shot is hitscan (2026-12-06, boss-placide's logs of main 97d51c85, the pair runs of d84e2489 and 7187afb5, and `final.reds (2.50)`; not run)
 
 - **Both kinds land inside the 3 s window.** On the partner (boss-placide,
   03:29:46-03:30:24) the proxy fired 20 of the host's shots through
@@ -1946,16 +1946,32 @@ dropped`) only because no handed shot was younger than 3 s.
   effect, run with the hit instances), so a collision skipped there deals
   nothing. Vanilla's `AIWeapon.Fire` never sets
   `smartGunSpreadOnHitPlane` (`:173136-173330`). [2.5-static]
-- **Used by `Shots.reds`:** `Fire` sets that spread's Z to a mark
-  (`TandemShots.RoundMark`, 0.12 mm); a wrap of `BaseBullet.OnShoot` and
-  `OnShootTarget` keeps on each round (an added field, set at every shot of
-  a pooled round) whether a proxy shot it marked (a handed shot) or not
-  (its own); `OnCollision` of a proxy's own round that reaches our V is
-  skipped, once a marked round has been seen that session. Whether the
-  params reach the event whole is untested: our shots and the proxies'
-  rounds seen with none marked register the state `shot rounds`, and the
-  window alone decides as before. Rounds of another class than
-  `BaseBullet` are not told apart. [2.5-untested]
+- **An NPC gun's shot has no round: it is hitscan.** `AIWeapon.Fire`
+  calls `AIWeapon.SetAttackBasedOnTimeDilation` before `AI_ShootAt`
+  (`final.reds (2.50):157878`); that sets the weapon's attack to its
+  ranged attack's `NPCAttack()` (hitscan), and to `NPCTimeDilated()` (a
+  projectile) only while `TimeSystem.IsTimeDilationActive()`
+  (`:157936-157979`; `time.md`). `Shots.reds`' `Fire` takes the same path
+  (Time.reds switches a slowed handed shot to the projectile). So at
+  normal speed neither a handed shot nor a proxy's own spawns a
+  `BaseBullet`, and no round event (`OnShoot`, `OnShootTarget`,
+  `OnCollision`) runs for either. [2.5-static]; the runs agree: #546's
+  guard (`Fire` marked its rounds' `smartGunSpreadOnHitPlane.Z`,
+  `TandemShots.RoundMark`; wraps of `BaseBullet.OnShoot`, `OnShootTarget`
+  and `OnCollision` read it, `TandemShots.RoundShot`) never saw a round in
+  pair-shot-shape, pair-aggro, pair-combat-target and pair-blade-deflect
+  at main d84e2489 and 7187afb5 (every `fired from its proxy` line: `0
+marked, 0 a proxy's own, 0 of those stopped`), and is gone.
+  [2.5-verified]
+- **Used by `Shots.reds`:** the shot is the only place a proxy's own is
+  told from a handed one: every `AIWeapon.Fire` of a proxy is dropped at
+  its call (`TandemShots.ProxyFires`, from NpcAnims.reds' wrap), its brain
+  on or off; the handed shots never go through it (`AI_ShootAt` from
+  `Fire`), and the owner's shots at others are drawn from `NpcShot`, not by
+  the proxy's AI. A proxy's own ranged hit on our V outside the window
+  then came by another path: 3 of them register the state `shot rounds`
+  (`SayRounds`; within the window such hits count as a handed shot's).
+  Untested in game. [2.5-untested]
 
 ### 13.232 Which targets an NPC's senses trace: every one only near the local V, the local V alone farther (2026-12-06, Ghidra and disassembly of the 2.50 exe, `senses_tracing.csv` read from the archives; the pair-blade-deflect, pair-combat-target and pair-aggro logs of 2026-12-04 to 12-06 read, not run)
 

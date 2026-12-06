@@ -81,14 +81,13 @@ public class TandemShots {
   // Guest: proxies whose own brain fired a shot, to put off again on the
   // tick (never from inside their behaviour's update). Slots (AwakeSlots()).
   private let m_awake: array<EntityID>;
-  // Guest: the rounds proxies shot (BaseBullet.OnShoot, job threads:
-  // scalars, a count lost to a race is harmless): ours (Fire's mark), a
-  // proxy's own (none), and of those, the ones stopped at our V. Whether
-  // the `shot rounds` state is registered (SayRounds, the tick).
-  private let m_roundsOurs: Int32;
-  private let m_roundsOwn: Int32;
-  private let m_roundsStopped: Int32;
-  private let m_unmarked: Bool;
+  // Guest: the proxies' own shots dropped at AIWeapon.Fire, and their own
+  // ranged hits that still reached our V (job threads: scalars, a count
+  // lost to a race is harmless). Whether the `shot rounds` state is
+  // registered (SayRounds, the tick).
+  private let m_ownShots: Int32;
+  private let m_ownHits: Int32;
+  private let m_unseen: Bool;
 
   public static func AnnouncedSlots() -> Int32 {
     return 128;
@@ -565,22 +564,26 @@ public class TandemShots {
 
   // AIWeapon.Fire with a proxy as the shooter (NpcAnims.reds' wrap). The
   // proxy fires the host's shots at our V through AI_ShootAt (Fire below),
-  // never through AIWeapon.Fire: this is the proxy's own behaviour. Placide's
-  // and the Defender droid's proxies fired at our V by the hundred, dropped
-  // as their own hits, while the host's NPC fired none (b33, §13.207). Its
-  // brain on: the shot is dropped and the brain put off again on the tick.
-  // True: dropped.
+  // never through AIWeapon.Fire: this is the proxy's own behaviour, and
+  // dropped, brain on or off. Placide's and the Defender droid's proxies
+  // fired at our V by the hundred while the host's NPC fired none (b33,
+  // §13.207); with its brain off Placide's still did, and its own hits within
+  // 3 s of a shot handed to us hurt our V as that shot's (§13.230): a hit
+  // names no shot, so its shot is where it is stopped. Its brain on: put
+  // off again on the tick. True: dropped.
+  // job thread safe: it writes a counter (a scalar), one fixed slot and Once's fixed slots
   public func ProxyFires(owner: wref<GameObject>, target: ref<GameObject>) -> Bool {
+    this.m_ownShots += 1;
     let npc = owner as ScriptedPuppet;
     if !IsDefined(npc) {
-      return false;
+      return true;
     }
     let system = this.System();
     let proxy = IsDefined(system) ? system.NpcOfProxy(npc.GetEntityID()) : 0u;
     let whom = !IsDefined(target) ? "a point" : target == GetPlayer(this.m_game) ? "our V" : NameToString(target.GetClassName());
     if !TandemProxies.Awake(npc) {
-      this.Once(n"proxyFiresAsleep", s"shots: proxy \(proxy) fires at \(whom) through AIWeapon.Fire with its brain off: left to fire (said once)");
-      return false;
+      this.Once(n"proxyFiresAsleep", s"shots: proxy \(proxy) fires at \(whom) through AIWeapon.Fire with its brain off: its shot dropped (said once)");
+      return true;
     }
     // A free slot; none: a later shot of it takes one, its brain on until.
     let id = npc.GetEntityID();
@@ -838,9 +841,8 @@ public class TandemShots {
     params.hitPlaneOffset = offset;
     params.shootingOffset = stats.GetStatValue(weaponStats, gamedataStatType.ShootingOffsetAI);
     // A native struct local is not cleared by the script VM: the smart
-    // fields are set on both paths. The spread's Z is our mark (RoundMark):
-    // the rounds of this shot are told from the proxy's own (RoundShot).
-    params.smartGunSpreadOnHitPlane = new Vector3(0.0, 0.0, TandemShots.RoundMark());
+    // fields are set on both paths.
+    params.smartGunSpreadOnHitPlane = new Vector3(0.0, 0.0, 0.0);
     params.smartGunAccuracy = guided ? 1.0 : 0.0;
     params.smartGunIsProjectileGuided = guided;
     params.trackedTargetComponent = component;
@@ -885,7 +887,7 @@ public class TandemShots {
     this.m_fired += 1;
     // The first five of each session, then every tenth.
     if this.m_fired <= 5 || this.m_fired % 10 == 0 {
-      TandemNative.LogDebug(s"shots: npc \(shot.npc)'s shot at us fired from its proxy (\(this.m_fired) so far, \(this.m_guided) guided, \(this.m_decidedHits) let land by the time between hits, tbh \(shot.tbh); speed \(shot.factor), catching up x\(shot.boost) for \(shot.boostSeconds) s; rounds: \(this.m_roundsOurs) marked, \(this.m_roundsOwn) a proxy's own, \(this.m_roundsStopped) of those stopped at our V)");
+      TandemNative.LogDebug(s"shots: npc \(shot.npc)'s shot at us fired from its proxy (\(this.m_fired) so far, \(this.m_guided) guided, \(this.m_decidedHits) let land by the time between hits, tbh \(shot.tbh); speed \(shot.factor), catching up x\(shot.boost) for \(shot.boostSeconds) s; the proxies' own: \(this.m_ownShots) shots dropped, \(this.m_ownHits) hits on our V by another path)");
     }
     return true;
   }
@@ -989,8 +991,8 @@ public class TandemShots {
   // proxy that fired at us in the last 3 s: a slowed bullet flies long):
   // ours to apply, not a proxy's own hit to drop (TandemOutcomes
   // .IsProxyComputed). The damage pipeline: it only reads. A hit names no
-  // round, so a proxy's own round (its AIWeapon.Fire with its brain off)
-  // is stopped before, at its collision with our V (StopsOwnRound).
+  // shot, so a proxy's own shot (its AIWeapon.Fire, brain on or off) is
+  // dropped before it is fired (ProxyFires).
   public func IsSimulatedHit(hitEvent: ref<gameHitEvent>) -> Bool {
     if !IsDefined(hitEvent) || !IsDefined(hitEvent.attackData) {
       return false;
@@ -1031,102 +1033,44 @@ public class TandemShots {
     this.m_recentBy[slot] = id;
   }
 
-  // ---- (guest) the rounds a proxy shoots ----
+  // ---- (guest) a proxy's own shots that still reach our V ----
 
-  // A hit's data names the shooter, never its round, so the shots the
-  // owner handed us (Fire) and the proxy's own (its AIWeapon.Fire, left to
-  // fire with its brain off, or any other) are told apart per round, at
-  // its shot: Fire marks its rounds' parameters, which reach each round's
-  // shot event (gameprojectileShootEvent.params); a proxy's own round that
-  // reaches our V is stopped at its collision (BaseBullet.OnCollision,
-  // below), before it deals anything (combat.md §13.230). The mark: the
-  // smart spread on the hit plane's Z, 0.12 mm (nothing a round flies by;
-  // vanilla's AIWeapon.Fire never sets it).
-  public static func RoundMark() -> Float {
-    return 0.0001220703125;
+  // Every proxy's AIWeapon.Fire is dropped at its shot (ProxyFires): a
+  // proxy fires only the shots its owner hands us (Fire, AI_ShootAt). An NPC
+  // gun's shot is hitscan, no round (a projectile only under a global time
+  // dilation, AIWeapon.SetAttackBasedOnTimeDilation; research §13.230), and
+  // a hit names its shooter, never its shot: the shot is the only place
+  // the two are told apart. A proxy's own ranged hit on our V more than 3 s
+  // after any shot handed to us (IsSimulatedHit false) therefore came by a
+  // path that drop does not see; within 3 s such a hit counts as the handed
+  // shot's (the `shot rounds` state, SayRounds).
+  public static func OwnHitsUnseen() -> Int32 {
+    return 3;
   }
 
-  // A round shot: 0 not a proxy's, 1 one of the shots handed to us (marked),
-  // 2 the proxy's own.
-  public static func RoundKind(byProxy: Bool, spreadZ: Float) -> Int32 {
-    if !byProxy {
-      return 0;
+  // The state holds: that many own ranged hits reached our V.
+  public static func OwnHitsUnseenBy(ownHits: Int32) -> Bool {
+    return ownHits >= TandemShots.OwnHitsUnseen();
+  }
+
+  // A proxy's own hit dropped on our V (TandemCombat.DropProxyOwn, the
+  // damage pipeline).
+  // job thread safe: it writes a counter (a scalar, a count lost to a race is harmless) and Once's fixed slots
+  public func OwnHit(hitEvent: ref<gameHitEvent>) -> Void {
+    if !IsDefined(hitEvent) || !IsDefined(hitEvent.attackData) || !AttackData.IsRangedOrDirect(hitEvent.attackData.GetAttackType()) {
+      return;
     }
-    return spreadZ == TandemShots.RoundMark() ? 1 : 2;
+    this.m_ownHits += 1;
+    this.Once(n"ownHitUnseen", s"shots: a proxy's own ranged hit reached our V though its AIWeapon.Fire is dropped (type \(EnumInt(hitEvent.attackData.GetAttackType())), \(this.m_ownShots) of the proxies' own shots dropped so far): another path (said once)");
   }
 
-  // A round's collision is stopped: a proxy's own round at our V, once a
-  // marked round has been seen this session (none yet: the mark may not
-  // reach the rounds, and nothing is stopped; the 3 s window of
-  // IsSimulatedHit decides alone, the `shot rounds` state, SayRounds).
-  public static func StopsRound(kind: Int32, marked: Int32, onOurV: Bool) -> Bool {
-    return kind == 2 && marked > 0 && onOurV;
-  }
-
-  // A round's shot (BaseBullet.OnShoot, OnShootTarget: job threads).
-  public static func RoundOf(shot: ref<gameprojectileShootEvent>) -> Int32 {
-    let owner = shot.owner;
-    if !IsDefined(owner) || !TandemNative.IsStarted() {
-      return 0;
-    }
-    let shots = TandemShots.Of(owner.GetGame());
-    return IsDefined(shots) ? shots.RoundShot(owner, shot) : 0;
-  }
-
-  // job thread safe: it writes two counters (scalars, a count lost to a race is harmless) and Once's fixed slots
-  public func RoundShot(owner: wref<GameObject>, shot: ref<gameprojectileShootEvent>) -> Int32 {
-    let params = shot.params;
-    let spread = params.smartGunSpreadOnHitPlane;
-    let kind = TandemShots.RoundKind(TandemOwn.IsProxy(this.m_game, owner.GetEntityID()), spread.Z);
-    if kind == 1 {
-      this.m_roundsOurs += 1;
-      this.Once(n"roundMarked", "shots: the rounds of the shots handed to us are told from a proxy's own (marked): its own rounds at our V are stopped (said once)");
-    } else if kind == 2 {
-      this.m_roundsOwn += 1;
-    }
-    return kind;
-  }
-
-  // A proxy's own round collides (BaseBullet.OnCollision, job threads):
-  // true, stopped (it deals nothing there and flies on).
-  public static func Stops(game: GameInstance, hit: ref<gameprojectileHitEvent>) -> Bool {
-    let shots = TandemShots.Of(game);
-    return IsDefined(shots) && shots.StopsOwnRound(hit);
-  }
-
-  // job thread safe: it writes a counter (a scalar) and Once's fixed slots
-  public func StopsOwnRound(hit: ref<gameprojectileHitEvent>) -> Bool {
-    let player = GetPlayer(this.m_game);
-    let onOurV = false;
-    if IsDefined(player) {
-      let instances = hit.hitInstances;
-      for instance in instances {
-        let object = instance.hitObject;
-        if IsDefined(object) && object.GetEntityID() == player.GetEntityID() {
-          onOurV = true;
-        }
-      }
-    }
-    if !TandemShots.StopsRound(2, this.m_roundsOurs, onOurV) {
-      return false;
-    }
-    this.m_roundsStopped += 1;
-    this.Once(n"roundStopped", "shots: a proxy's own round (no shot handed to us) stopped at our V: it deals nothing (said once)");
-    return true;
-  }
-
-  // Our shots fired and the proxies' rounds seen, none marked: the mark
-  // does not reach the rounds, and a proxy's own rounds at our V within 3 s
-  // of a shot handed to us count as that shot's.
-  // script logic: a degradation entry kept from three counters, no rule of play
+  // script logic: a degradation entry kept from a counter, no rule of play
   private func SayRounds() -> Void {
-    let unmarked = this.m_fired >= 5 && this.m_roundsOwn >= 5 && this.m_roundsOurs == 0;
-    if unmarked && !this.m_unmarked {
-      TandemDegraded.State("shot rounds", s"\(this.m_fired) shots fired from proxies at our V, \(this.m_roundsOwn) of the proxies' rounds seen, none marked");
-    } else if !unmarked && this.m_unmarked {
-      TandemDegraded.Over("shot rounds");
+    let unseen = TandemShots.OwnHitsUnseenBy(this.m_ownHits);
+    if unseen && !this.m_unseen {
+      TandemDegraded.State("shot rounds", s"\(this.m_ownHits) of the proxies' own ranged hits reached our V by no AIWeapon.Fire (\(this.m_ownShots) of those dropped at their shot, \(this.m_fired) shots handed to us)");
     }
-    this.m_unmarked = unmarked;
+    this.m_unseen = unseen;
   }
 
   // A hit on our V from a proxy's shot (DealDamages, Combat.reds): our
@@ -1151,11 +1095,10 @@ public class TandemShots {
     this.m_handed = false;
     this.m_fired = 0;
     this.m_guided = 0;
-    this.m_roundsOurs = 0;
-    this.m_roundsOwn = 0;
-    this.m_roundsStopped = 0;
-    if this.m_unmarked {
-      this.m_unmarked = false;
+    this.m_ownShots = 0;
+    this.m_ownHits = 0;
+    if this.m_unseen {
+      this.m_unseen = false;
       TandemDegraded.Over("shot rounds");
     }
     ArrayClear(this.m_waiting);
@@ -1264,31 +1207,4 @@ public final func TandemShouldHitAsPlayer(weaponOwner: ref<GameObject>, weapon: 
   this.m_tandemLastHit = now;
   this.InsertRecentHitter(weaponOwner);
   return true;
-}
-
-// A guest's rounds from a proxy (TandemShots.RoundShot): what each one is,
-// set at its shot (a pooled round is shot again: set every time), read at
-// its collision, where a proxy's own round at our V is stopped. Job
-// threads: they write only the round's own field.
-@addField(BaseBullet)
-public let m_tandemRound: Int32;
-
-@wrapMethod(BaseBullet)
-protected cb func OnShoot(eventData: ref<gameprojectileShootEvent>) -> Bool {
-  this.m_tandemRound = TandemShots.RoundOf(eventData);
-  return wrappedMethod(eventData);
-}
-
-@wrapMethod(BaseBullet)
-protected cb func OnShootTarget(eventData: ref<gameprojectileShootTargetEvent>) -> Bool {
-  this.m_tandemRound = TandemShots.RoundOf(eventData);
-  return wrappedMethod(eventData);
-}
-
-@wrapMethod(BaseBullet)
-protected cb func OnCollision(eventData: ref<gameprojectileHitEvent>) -> Bool {
-  if this.m_tandemRound == 2 && TandemShots.Stops(this.GetGame(), eventData) {
-    return true;
-  }
-  return wrappedMethod(eventData);
 }
