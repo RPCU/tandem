@@ -172,7 +172,11 @@ its `back` line, said as the ticks come back, before the settling (three
 spots surveyed empty, each shot the loading screen, 2026-11-21; the
 watchdog's state outlives a session, so a guest whose join times out
 during the loading screen still says `back`). `pat` waits for the
-partner's own settle line (60 s). `moved COMMAND…` is `cmd` for a game
+partner's own settle line (60 s). The first settle line after `at`'s or
+`pat`'s teleport decides: one elsewhere fails at once (`at SPOT try`
+skips), the teleport did not hold (a spot under the pavement or in a
+wall: V falls and the game puts it back where it stood; 12 such first
+lines in the evidence, none followed by one at the spot, 2026-12-06). `moved COMMAND…` is `cmd` for a game
 command that teleports our V itself (`ledger goto`, `vendor goto`), then
 `test query settle` (a goto that does not move our V makes no jump) and
 the same wait and mark (`ledger goto` went
@@ -247,6 +251,7 @@ finds with a body (`props breakables`) until a part physics moves falls (`props 
 | `h10` | -1397.31 1278.07 123.08 0 | fast-travel point `wat_lch_dataterm_10` (dataterm tracker, 2.50 sectors); the save's own start (body held there, `police-host-cars`, 2026-11-21) | H10's floor; its lift terminal 70 m (journal `#q101_mp_elevator_terminal_mb`, -1434.85 1314.51 120.81) | `devices-lift` |
 | `v-door` | -1389.66 1271.12 123.08 0 | journal `#q101_mp_leave_v_room` ("Leave the apartment"; the pin's z 124.59, the floor h10's) | V's door; V's computer 3.6 m (`#q101_mp_v_room_computer`); the scenarios `device goto door` | `interact-guest-pickup`, `interact-guest-hostonly`, `interact-apart-own-gig` |
 | `kabuki-market` | -1158.78 2014.22 12.06 0 | `wat_kab_dataterm_01` (tracker) | market stalls: vendors, NPCs at stalls (a workspot); shop panes a guess (no data). 46 NPCs within 200 m, none with a static id, no vendor (2026-11-21) | `ledger-guest` (then `vik-clinic`, `h11-basement`: the first with a placed NPC), `npcs-anims-host`, `glass-guest`, `glass-latecomer` |
+| `kabuki-east-road` | -1082.18 2031.48 13.18 90 | the 2.50 sectors (`task re:sectors -- nodes`): AI spot `wat_kab_ws_wk_05_street_013`, on the pavement of the avenue east of the market (its road mesh `r_roadsplinenode_018`, z 13.0 to 13.4); kabuki-market's spot 80 m east at z 12.06 was under that pavement (the partner fell to -100, 2026-12-06) | 78 m from `kabuki-market`; the avenue 6 m west, crowd traffic both ways (cars there at 8 to 15 m/s in the street lists of earlier runs), café chairs (`crowd_ws_chair`) beside it | `pair-partner-riders` (the partner) |
 | `vik-clinic` | -1546.73 1227.39 11.52 0 | §13.110 (Viktor's clinic, revive.md) | Viktor, a vendor (ripperdoc), and a food stall's seller 37 m off (`Character.Packed_Food`, the crowd's: a vendor by its vendor id and stall, `TandemVendors.IdOf`). Viktor is gone since a session hid him (`ledger-guest` took him for its placed NPC, `vendor-guest`'s own end; 2026-11-21): on no list of 35 to 40 NPCs within 200 m an hour later, after going away and back and after the game was started again (why: `engine/regions.md`, the hidden community NPC). `vendor-guest` takes the nearest vendor here, else at `VENDOR_AWAY` (kabuki-market), else here again | `vendor-guest`, `ledger-guest` (first) |
 | `misty-counter` | -1544.43 1197.09 15.86 -54 | the 2.50 sectors (`task re:sectors -- nodes`): `q001_ws_jackie_at_misty_counter`, facing `ws_misty_default` (-1543.33 1197.88 15.88, 1.35 m) | Misty at her counter, her default dialogue's talk choice within reach (research story.md §13.216) | `pair-listen-host`, `pair-listen-vendor`, `pair-listen-far` |
 | `h11-basement` | -1390.79 1963.74 -25.02 0 | journal `#lch_01_tr_main_computer_room_001` (gig "Catch a Tyger's Toe"); walkthroughs (Fandom, Fextralife, GameClubz) | Tyger Claws server room, floor -05: 2–4 cameras, a laptop with network access, the lift; hostile unless the gig is done | `breach-guest`, `breach-host`, `comms-network`, `devices-camera`, `devices-camera-friendly` |

@@ -598,9 +598,15 @@ past_loading() {
 # The game's "teleport: settled at X Y Z after N s" lines (TestReset.reds):
 # our V stood still 1 s over 4 ticks or more with no gap after a move. How many
 # there are since the mark (caught up first), and await_settled ours|partner
-# FROM X Y Z SECS: the first after the FROM-th within 4 m of X Y on the
-# ground below or above Z, within 40 m (any, with X empty), printed; status
-# 1 when none came within SECS. (Was 4 m in 3-D: a spot derived from a
+# FROM X Y Z SECS [first]: the first after the FROM-th within 4 m of X Y on
+# the ground below or above Z, within 40 m (any, with X empty), printed;
+# status 1 when none came within SECS. With `first` (at, pat: right after
+# their own teleport) the first line after the FROM-th decides: status 3
+# (that line printed) when it came elsewhere, the teleport did not hold (a
+# spot under the pavement or in a wall: our V fell, the game put it back
+# where it stood, and it never came after: 12 first lines elsewhere in the
+# scenarios' evidence, none followed by one at the spot, 2026-12-06; was
+# the whole 45 or 60 s waited). (Was 4 m in 3-D: a spot derived from a
 # fixture, x+600 at its z, lands on lower ground, 28 m down, b29.)
 settled_lines() {
   synced
@@ -611,15 +617,17 @@ psettled_lines() {
   psince | grep -cF 'teleport: settled at ' || true
 }
 await_settled() {
-  local who=$1 from=$2 x=$3 y=$4 z=$5 secs=$6 start=$SECONDS line path=$dir/$mark_file
+  local who=$1 from=$2 x=$3 y=$4 z=$5 secs=$6 first=${7:-} start=$SECONDS line path=$dir/$mark_file
   [ "$who" = ours ] || path=$pdir/$pmark_file
   while ((SECONDS - start < secs)); do
     if [ "$who" = ours ]; then line=$(since); else line=$(psince); fi
-    line=$(grep -F 'teleport: settled at ' <<<"$line" | tail -n +$((from + 1)) | awk -v x="$x" -v y="$y" -v z="$z" '{
+    line=$(grep -F 'teleport: settled at ' <<<"$line" | tail -n +$((from + 1)) | awk -v x="$x" -v y="$y" -v z="$z" -v first="$first" '{
       for (i = 1; i < NF; i++) if ($i == "at") { dx = $(i + 1) - x; dy = $(i + 2) - y; dz = $(i + 3) - z; break }
-      if (x == "" || (dx * dx + dy * dy < 16 && dz * dz < 1600)) { print; exit } }')
+      if (x == "" || (dx * dx + dy * dy < 16 && dz * dz < 1600)) { print "there " $0; exit }
+      if (first != "") { print "elsewhere " $0; exit } }')
     if [ -n "$line" ]; then
-      echo "${line%$'\r'}"
+      echo "${line#* }" | tr -d '\r'
+      [ "${line%% *}" = there ] || return 3
       return 0
     fi
     # (Status 2: the game thread silent; the caller fails, out of this
@@ -665,13 +673,20 @@ at() {
   # a fixed 3 s for the streaming.)
   while ((SECONDS - start < limit)); do
     status=0
-    line=$(await_settled ours "$from" "$x" "$y" "$z" $((limit - (SECONDS - start)))) || status=$?
+    line=$(await_settled ours "$from" "$x" "$y" "$z" $((limit - (SECONDS - start))) first) || status=$?
     if [ "$status" = 0 ]; then
       echo "  at $1 ($where) in $((SECONDS - start)) s"
       past_loading "$silent" "$back"
       return 0
     fi
     [ "$status" != 2 ] || fail "game thread silent after the teleport to $1"
+    if [ "$status" = 3 ]; then
+      [ "${2:-}" != try ] || {
+        echo "  not at $1 ($where): settled at ${line##*settled at } instead: skipped"
+        return 1
+      }
+      fail "our V did not come to $1 ($where): the teleport did not hold, settled at ${line##*settled at } instead (under the ground or in a wall there: a bad spot)"
+    fi
     [ "$(watchdog_lines 'silent|paused')" = "$silent" ] || limit=90
   done
   line=$(since | grep -F 'teleport: settled at ' | tail -n +$((from + 1)) | tail -1 || true)
@@ -1762,17 +1777,20 @@ partner_crowd() {
 }
 # The partner's V at a spot (as `at`: within 4 m, then the world streams in).
 pat() {
-  local where x y z start=$SECONDS line from
+  local where x y z start=$SECONDS line from status=0
   where=$(spot "$1") || fail "no fixture '$1' in $fixture_file"
   read -r x y z _ <<<"$where"
   from=$(psettled_lines)
   pcmd teleport "$where"
-  # As at: the partner's own "teleport: settled" line there, 60 s at most.
-  # (Was: its position asked every 1.5 s, then a fixed 5 s.)
-  if line=$(await_settled partner "$from" "$x" "$y" "$z" 60); then
+  # As at: the partner's own "teleport: settled" line there, 60 s at most;
+  # its first one elsewhere fails at once. (Was: its position asked every
+  # 1.5 s, then a fixed 5 s.)
+  line=$(await_settled partner "$from" "$x" "$y" "$z" 60 first) || status=$?
+  if [ "$status" = 0 ]; then
     echo "  partner at $1 ($where) in $((SECONDS - start)) s"
     return 0
   fi
+  [ "$status" != 3 ] || fail "the partner's V did not come to $1 ($where): the teleport did not hold, settled at ${line##*settled at } instead (under the ground or in a wall there: a bad spot)"
   line=$(psince | grep -F 'teleport: settled at ' | tail -n +$((from + 1)) | tail -1 || true)
   fail "the partner's V did not come to $1 ($where) within 60 s (last: ${line:-not settled})"
 }
