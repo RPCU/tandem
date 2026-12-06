@@ -138,6 +138,9 @@ public class TandemTime {
   private let m_cueNoticed: Bool;
   // Host: NPCs answering a V's Sandevistan with their own right now (the
   // AI's sandevistanVersusSandevistan sub-action): out of every bubble.
+  // Written by that sub-action (a job thread, several NPCs at once): fixed
+  // slots (CounterSlots(), sized in Start; an empty one holds no entity),
+  // never resized after, as Shots.reds' (research engine/combat.md §13.226).
   private let m_counters: array<EntityID>;
   private let m_bulletLogged: Bool;
   // NPC shots at a guest's V (Shots.reds).
@@ -170,10 +173,23 @@ public class TandemTime {
   private let m_menuUntil: Float;
   private let m_menuName: String;
 
+  public static func CounterSlots() -> Int32 {
+    return 16;
+  }
+
   public func Start(game: GameInstance) -> Void {
     this.m_game = game;
-    this.m_shots = new TandemShots();
-    this.m_shots.Start(game);
+    ArrayResize(this.m_counters, TandemTime.CounterSlots());
+    let none = EntityID.FromHash(0ul);
+    let i = 0;
+    while i < ArraySize(this.m_counters) {
+      this.m_counters[i] = none;
+      i += 1;
+    }
+    // Its slots sized before job threads can reach it (Shots()).
+    let shots = new TandemShots();
+    shots.Start(game);
+    this.m_shots = shots;
     this.m_neutral = 1.0;
     this.m_sentScale = 1.0;
     this.m_fx = TandemTime.PuppetFx();
@@ -843,7 +859,9 @@ public class TandemTime {
       while i < ArraySize(shared) {
         // An enemy answering with its own Sandevistan is not slowed by a
         // bubble while it does (Counter).
-        let factor = ArrayContains(this.m_counters, entities[i]) ? 1.0 : TandemNative.TimeFactorOf(shared[i]);
+        let entity = entities[i];
+        let counters = EntityID.IsDefined(entity) && ArrayContains(this.m_counters, entity);
+        let factor = counters ? 1.0 : TandemNative.TimeFactorOf(shared[i]);
         this.Want(entities[i], factor, exempt, shared[i]);
         i += 1;
       }
@@ -940,11 +958,23 @@ public class TandemTime {
       return;
     }
     let id = npc.GetEntityID();
-    if on && !ArrayContains(this.m_counters, id) {
-      ArrayPush(this.m_counters, id);
-      TandemNative.Log(s"time: an NPC answers with its own sandevistan (\(ArraySize(this.m_counters)) now)");
-    } else if !on {
-      ArrayRemove(this.m_counters, id);
+    let none = EntityID.FromHash(0ul);
+    let i = ArrayFindFirst(this.m_counters, id);
+    if on && i < 0 {
+      // No free slot (16 at once): it stays in the bubbles.
+      let free = ArrayFindFirst(this.m_counters, none);
+      if free >= 0 {
+        this.m_counters[free] = id;
+        let count = 0;
+        for counter in this.m_counters {
+          if EntityID.IsDefined(counter) {
+            count += 1;
+          }
+        }
+        TandemNative.Log(s"time: an NPC answers with its own sandevistan (\(count) now)");
+      }
+    } else if !on && i >= 0 {
+      this.m_counters[i] = none;
     }
   }
 
@@ -1250,6 +1280,7 @@ protected func ActionOn(owner: ref<GameObject>) -> Void {
 
 // An enemy's answer to a Sandevistan (AISubActionApplyTimeDilation with the
 // reason sandevistanVersusSandevistan): seen here, not changed.
+// job thread safe: it writes one element of TandemTime's fixed counter slots, never resized (m_counters)
 @wrapMethod(AISubActionApplyTimeDilation_Record_Implementation)
 public final static func Activate(context: ScriptExecutionContext, record: wref<AISubActionApplyTimeDilation_Record>) -> Void {
   wrappedMethod(context, record);
@@ -1262,6 +1293,7 @@ public final static func Activate(context: ScriptExecutionContext, record: wref<
   }
 }
 
+// job thread safe: it empties one element of TandemTime's fixed counter slots, never resized (m_counters)
 @wrapMethod(AISubActionApplyTimeDilation_Record_Implementation)
 public final static func Deactivate(context: ScriptExecutionContext, record: wref<AISubActionApplyTimeDilation_Record>, const duration: Float, interrupted: Bool) -> Void {
   wrappedMethod(context, record, duration, interrupted);

@@ -299,6 +299,7 @@ protected final func SendTwitchDataToAnimationGraph() -> Void {
 // Impact, stagger, pain, knockdown, guard break, block, parry, bump: the
 // AI's reaction task fills the feature and launches the action
 // (final.reds:459725).
+// job thread safe: it sends through a native that only enqueues; its one write is a log line's counter (sync.m_sent), where two NPCs at once lose a count at most
 @wrapMethod(AIHitReactionTask)
 private final func SendDataToAnimationGraph(context: ScriptExecutionContext) -> Void {
   wrappedMethod(context);
@@ -314,6 +315,7 @@ private final func SendDataToAnimationGraph(context: ScriptExecutionContext) -> 
 
 // The death animation (final.reds:458028); a death that ragdolls instead
 // comes through the ragdoll below.
+// job thread safe: as SendDataToAnimationGraph above (an enqueue and a log line's counter)
 @wrapMethod(AIDeathReactionsTask)
 protected func PlayHitReactionAction(context: ScriptExecutionContext) -> Bool {
   let played = wrappedMethod(context);
