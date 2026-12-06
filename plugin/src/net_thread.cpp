@@ -1084,6 +1084,8 @@ struct NetThread::Impl {
                           e.refused.reason == proto::PropRefusal::Broken ? "broken in its world"
                           : e.refused.reason == proto::PropRefusal::Late
                               ? "its world took no word of it in time, ours to say"
+                          : e.refused.reason == proto::PropRefusal::Yours
+                              ? "our game speaks for it already, ours to say"
                               : "no such body in its world, ours to say");
                 runtime.PushObject(e.refused);
               } else if constexpr (std::is_same_v<E, events::DeviceFired>) {

@@ -94,6 +94,14 @@ in, no part of that index): the pusher's game speaks for it from then, its
 area or not (the host notes it as its speaker when it passes the answer
 on; the pusher's endpoint lets its states and rest pass), and its rest
 goes to the record, which the owner's game puts there when it streams in.
+The host answers, never drops, a push no other game is to give
+(`Endpoint::OnPropPush`, `AnswerPush`): one past 0.5 s old as _Late_, and
+one on a prop the pusher's own game speaks for (its word heard within
+`kHoldUs`, or it runs the pusher's area) as _Yours_ (protocol 43), both as
+_Absent_ for the pusher (pair-combat-target 2026-12-06: a guest's piece it
+followed, then gone there with no rest told, touched and pushed 0.9 s
+after its last word; the host, hearing the guest as its speaker, dropped
+the push, the guest put its part back 2 s later).
 A body that is gone while followed (its node's instance broken here, a
 body that reads the origin) is followed no more and no rest is told for it
 (the host told a broken bag at rest at 0 0 0, 2026-12-06); a touch on one
@@ -245,12 +253,12 @@ push`, another V's push given, held to another game's word, put at a
 
 Appended, protocol 27 (`protocol.hpp`, `props.hpp`, `endpoint_props.cpp`).
 
-| Message       | Channel                      | From → to                                                        | What                                                                                           |
-| ------------- | ---------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `PropStates`  | State, 10 Hz while any moves | owner → the players linked with it, through the host             | up to 16 props of 33 bytes: entity, part, place, pose (6 bytes), velocity (cm/s)               |
-| `PropRest`    | Event, kept                  | owner → everyone (the record)                                    | entity, part, place, pose                                                                      |
-| `PropPush`    | Event, one-shot              | a V's game → the prop's speaker, else the owner of that V's area | entity, part, where our instance stood, the speed the push gave it, when (dropped after 0.5 s) |
-| `PropRefused` | Event (protocol 40)          | the game a push went to → the pusher, through the host           | entity, part, why: broken in its world, no such body there, or no word of it in time (41)      |
+| Message       | Channel                      | From → to                                                            | What                                                                                                          |
+| ------------- | ---------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `PropStates`  | State, 10 Hz while any moves | owner → the players linked with it, through the host                 | up to 16 props of 33 bytes: entity, part, place, pose (6 bytes), velocity (cm/s)                              |
+| `PropRest`    | Event, kept                  | owner → everyone (the record)                                        | entity, part, place, pose                                                                                     |
+| `PropPush`    | Event, one-shot              | a V's game → the prop's speaker, else the owner of that V's area     | entity, part, where our instance stood, the speed the push gave it, when (dropped after 0.5 s)                |
+| `PropRefused` | Event (protocol 40)          | the game a push went to (or the host) → the pusher, through the host | entity, part, why: broken in its world, no such body there, no word of it in time (41), the pusher's own (43) |
 
 The host stamps each with its sender, passes on a word only from the game
 that speaks for the prop or may start to (it runs its area), and counts
@@ -283,7 +291,8 @@ checked once a second (32 entries at most).
 | a push the owner's game cannot give (broken there, no body)   | our bag whole and moved, theirs broken      | answered (`PropRefused`): ours breaks, or ours to say (the record)                                                                                                                        |
 | a push the owner's world never takes (stands still: a menu)   | our bin put back every 2 s                  | its plugin answers it after 0.3 s (`Late`): ours to say; the owner's game puts it at the record's rest once its world runs                                                                |
 | our put back that moves again (falls, shoved)                 | a part put back every 2 s                   | within 3 s of our put back only our V's touch is told (`props::TouchAfterPutBack`)                                                                                                        |
-| a push late (a stall)                                         | a kick seconds after it                     | dropped after 0.5 s at the host and at the owner (`consistency::DropStale`)                                                                                                               |
+| a push late (a stall)                                         | a kick seconds after it                     | not given after 0.5 s, at the host and at the owner (`consistency::DropStale`): answered `Late`, ours to say                                                                              |
+| our push on a prop our own game still speaks for              | our part put back 2 s later                 | the host answers it at once (`Yours`): ours to say                                                                                                                                        |
 | the record full (1024 props)                                  | a bin moved later stands for a newcomer     | the host keeps no new one (a guest's could not follow); told (`prop not recorded`)                                                                                                        |
 | no such body here (another mod, another entity)               | the owner's bin moves, ours not             | told (`prop not held`)                                                                                                                                                                    |
 

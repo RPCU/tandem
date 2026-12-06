@@ -61,9 +61,10 @@ struct TandemPropEvent {
   // node's instance broke here (NodeTouches), 7 our push on another game's
   // prop refused there: broken in its world, 8 the same: no such body in its
   // world (ours to say from now; proto::PropRefused), 9 the same: its world
-  // took no word of it in time (stood still; ours to say from now)
+  // took no word of it in time (stood still; ours to say from now), 10 the
+  // host's answer: our game speaks for it already (ours to say)
   std::int32_t kind{};
-  std::uint32_t player{}; // 1, 2: whose game; 3: whose V; 7 to 9: whose game refused
+  std::uint32_t player{}; // 1, 2: whose game; 3: whose V; 7 to 10: whose game refused
   Red::EntityID entity;   // or a world node's name (props::NodeId)
   std::int32_t part{}; // its body's index among the entity's physical components, or its instance's
   float x{}, y{}, z{}; // 2: where it rests; 3: where the pusher's instance stood; 4, 5: where it is
@@ -183,9 +184,10 @@ void TakeProp(const proto::Message &message) {
       ++store.rests;
     }
   } else if (const auto *refused = std::get_if<proto::PropRefused>(&message)) {
-    store.events.push_back({.kind = refused->reason == proto::PropRefusal::Broken ? 7
-                                    : refused->reason == proto::PropRefusal::Late ? 9
-                                                                                  : 8,
+    store.events.push_back({.kind = refused->reason == proto::PropRefusal::Broken  ? 7
+                                    : refused->reason == proto::PropRefusal::Late  ? 9
+                                    : refused->reason == proto::PropRefusal::Yours ? 10
+                                                                                   : 8,
                             .player = refused->owner,
                             .entity = Red::EntityID(refused->entity),
                             .part = refused->part});

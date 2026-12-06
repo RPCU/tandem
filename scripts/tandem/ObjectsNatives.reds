@@ -38,9 +38,10 @@ public native struct TandemPropEvent {
   // world node's body (NodeBodies), 6 a world node's instance broke here
   // (NodeTouches), 7 our push on another game's prop refused there: broken
   // in its world, 8 the same: no such body in its world (ours to say from
-  // now; proto::PropRefused)
+  // now; proto::PropRefused), 9 the same: its world took no word of it in
+  // time, 10 the host's answer: our game speaks for it already
   native let kind: Int32;
-  // 1, 2: whose game; 3: whose V; 7, 8: whose game refused
+  // 1, 2: whose game; 3: whose V; 7 to 10: whose game refused
   native let player: Uint32;
   // or a world node's name (props::NodeId)
   native let entity: EntityID;

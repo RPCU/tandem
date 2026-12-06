@@ -2249,6 +2249,10 @@ private:
                     std::vector<SessionEvent> *out);
   void OnPropRest(proto::PropRest rest, std::vector<SessionEvent> *out);
   void OnPropPush(proto::PropPush push, std::vector<SessionEvent> *out);
+  // Host: a push no other game is to give, answered to its pusher (to our
+  // own game through `out`, else at the next update): never dropped silently.
+  void AnswerPush(const proto::PropPush &push, proto::PropRefusal reason,
+                  std::vector<SessionEvent> *out);
   void OnPropRefused(proto::PropRefused refused, std::vector<SessionEvent> *out);
   // Host: a guest's prop messages (false: not one of those). Guest: the
   // host's (false: the same).

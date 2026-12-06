@@ -545,13 +545,54 @@ TEST_CASE("a push the prop's game took no word of in time is answered late: the 
   CHECK(s->host->Props().Find({kCone, 0})->owner == s->a->You());
 }
 
-TEST_CASE("a push on a prop the pusher's own game runs is nobody's to give") {
+TEST_CASE("a push on a prop the pusher's own game runs is nobody's to give, and answered so") {
   auto s = Start();
   Place(*s->host, 0);
   Place(*s->a, 3);
   REQUIRE(s->Until([&] { return s->a->AreaOwner(s->a->You()) == s->host->You(); }));
   const auto refused = s->host->PropsRefused();
   s->host->SendPropPush({.entity = kBin, .velocity = {1.f, 0.f, 0.f}});
-  // The host's own push on a prop its own game runs: nobody else's to give.
+  // The host's own push on a prop its own game runs: nobody else's to give,
+  // and its own game hears so at its next update (never waits 2 s).
   CHECK(s->host->PropsRefused() == refused + 1);
+  REQUIRE(s->Until([&] { return s->h.refused.size() == 1; }, 200ms));
+  CHECK(s->h.refused[0].owner == s->host->You());
+  CHECK(s->h.refused[0].player == s->host->You());
+  CHECK(s->h.refused[0].reason == proto::PropRefusal::Yours);
+  CHECK(s->ga.refused.empty());
+  CHECK(s->a->PropSpeaker(kBin, 0) == std::nullopt);
+}
+
+TEST_CASE("a guest's push on a prop its own game speaks for is answered at once: its own to say") {
+  auto s = Start();
+  Place(*s->host, 0);
+  Place(*s->a, 3);
+  REQUIRE(s->Until([&] { return s->a->AreaOwner(s->a->You()) == s->host->You(); }));
+  // The cone is a's to say (a push the host's game had no body for)...
+  s->a->SendPropPush({.entity = kCone, .velocity = {0.f, 1.f, 0.f}});
+  REQUIRE(s->Until([&] { return s->h.pushed.size() == 1; }));
+  s->host->SendPropRefused(
+      {.player = s->a->You(), .entity = kCone, .reason = proto::PropRefusal::Absent});
+  REQUIRE(s->Until([&] { return s->ga.refused.size() == 1; }));
+  CHECK(s->a->SendPropStates({.props = {Entry(kCone, 3.f)}}));
+  REQUIRE(s->Until([&] { return !s->h.moved.empty(); }));
+  CHECK(s->host->PropSpeaker(kCone, 0) == std::optional<proto::PlayerId>{s->a->You()});
+  // ...a's game lost it (gone there: no rest told), then its V touched it
+  // and asked the area's owner. The host hears a as its speaker for kHoldUs
+  // yet: no other game is to give it, and a's game is told so at once, well
+  // within the pusher's put back (pair-combat-target 2026-12-06: dropped at
+  // the host, the guest's part put back 2 s later).
+  const auto sent = std::chrono::steady_clock::now();
+  s->a->SendPropPush({.entity = kCone, .velocity = {0.f, 2.f, 0.f}});
+  REQUIRE(s->Until([&] { return s->ga.refused.size() == 2; }));
+  CHECK(std::chrono::steady_clock::now() - sent < std::chrono::microseconds(props::kPushAnswerUs));
+  CHECK(s->ga.refused[1].owner == s->host->You());
+  CHECK(s->ga.refused[1].reason == proto::PropRefusal::Yours);
+  CHECK(s->h.pushed.size() == 1);
+  // Still a's to say: its motion passes, its area or not.
+  CHECK_FALSE(s->a->OwnsArea());
+  CHECK(s->a->SendPropStates({.props = {Entry(kCone, 3.5f)}}));
+  CHECK(s->a->SendPropRest({.entity = kCone, .position = {3.5f, 0.f, 0.f}}));
+  REQUIRE(s->Until([&] { return s->host->Props().Knows({kCone, 0}); }));
+  CHECK(s->host->Props().Find({kCone, 0})->owner == s->a->You());
 }

@@ -159,7 +159,9 @@ void Endpoint::OnPropRest(proto::PropRest rest, std::vector<SessionEvent> *out) 
 void Endpoint::OnPropPush(proto::PropPush push, std::vector<SessionEvent> *out) {
   const auto now = HostNowUs();
   if (now > push.timeUs && now - push.timeUs > proto::kPropPushMaxAgeUs) {
+    // A kick a stall held back is wrong late: not passed on, answered.
     ++m_propsRefused;
+    AnswerPush(push, proto::PropRefusal::Late, out);
     return;
   }
   // Its speaker, while one speaks; else the game that runs the pusher's area.
@@ -167,12 +169,33 @@ void Endpoint::OnPropPush(proto::PropPush push, std::vector<SessionEvent> *out) 
   if (const auto speaker = m_propSpeakers.Of({push.entity, push.part}, net::NowUs()))
     to = *speaker;
   if (to == push.player) {
-    // Its own to simulate: nobody else's to give.
+    // Its own to simulate: nobody else's to give, and its game is told so,
+    // never left to wait for a word no game will say (pair-combat-target
+    // 2026-12-06: a guest's piece it followed, then gone there, touched and
+    // pushed within kHoldUs of its last word; dropped here, put back there).
     ++m_propsRefused;
+    AnswerPush(push, proto::PropRefusal::Yours, out);
     return;
   }
   if (RouteToPlayer(to, push, push.player) && out)
     out->push_back(events::PropPushed{push});
+}
+
+void Endpoint::AnswerPush(const proto::PropPush &push, proto::PropRefusal reason,
+                          std::vector<SessionEvent> *out) {
+  const proto::PropRefused refused{.owner = m_you,
+                                   .player = push.player,
+                                   .entity = push.entity,
+                                   .part = push.part,
+                                   .reason = reason};
+  // The pusher's game speaks for it from now, its area or not.
+  m_propSpeakers.Heard({push.entity, push.part}, push.player, net::NowUs());
+  if (push.player != m_you) {
+    RouteToPlayer(push.player, refused, m_you);
+    return;
+  }
+  // Our own push (SendPropPush): our game hears the answer at its next update.
+  (out ? *out : m_pending).push_back(events::PropPushRefused{refused});
 }
 
 void Endpoint::OnPropRefused(proto::PropRefused refused, std::vector<SessionEvent> *out) {

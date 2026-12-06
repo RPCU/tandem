@@ -1913,6 +1913,19 @@ TEST_CASE("referee: a refused push is the answer to our own push, by another gam
                      .owner = 3, .player = 2, .entity = 0xB1B1, .reason = proto::PropRefusal::Late},
                  kSecond);
   CHECK(Rules(guest).empty());
+  // The host's own answer: our game speaks for it already (protocol 43).
+  guest.Received(
+      1,
+      proto::PropRefused{
+          .owner = 1, .player = 2, .entity = 0xB1B1, .reason = proto::PropRefusal::Yours},
+      kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Received(
+      1,
+      proto::PropRefused{
+          .owner = 1, .player = 2, .entity = 0xB1B1, .reason = static_cast<proto::PropRefusal>(4)},
+      kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"value.range"});
   // Another V's answer is not ours; our own refusal is never ours back.
   guest.Received(1, proto::PropRefused{.owner = 3, .player = 4, .entity = 0xB1B1}, kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"authority.misdelivered"});
