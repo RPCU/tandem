@@ -101,6 +101,12 @@ The fallbacks (`TandemPrompts.Carry`, `Tick`):
 - Revive only: a choice event came and our listener never saw the key (a
   hold could not be followed to its release).
 
+The three judgments of a layer (never activated, the look-at target, no
+prompt) wait while a conversation holds our V (`TandemPrompts.Talking`: a
+dialogue's choices on screen, or a scene at tier 2 and up), their clocks
+starting again after it: no layer of a vendor's proxy ever activated then
+(research `story.md` §13.153).
+
 ## Each prompt
 
 - **Trade**: on every player here who is up; `TakePress` asks
@@ -120,7 +126,10 @@ The fallbacks (`TandemPrompts.Carry`, `Tick`):
   is still held.
 - **Vendor**: on the proxy the scan found (`Nearest`: in reach, in front;
   `VendorPrompts`), offered every tick between scans; `TakePress` opens
-  (`TandemVendors.Open`, which says why a shop stays shut).
+  (`TandemVendors.Open`, which says why a shop stays shut). None, the
+  game's or ours, while a conversation holds our V (`vendors::Prompts`,
+  `TandemPrompts.Talking`): its choices own the key, and a vendor's own
+  dialogue carries its shop (Viktor's on a guest, pair-listen-guest).
 
 ## Tests
 

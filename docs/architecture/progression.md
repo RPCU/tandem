@@ -230,7 +230,9 @@ decided: a guest keeps its own vendors; `scripts/tandem/Vendors.reds`,
    ([`prompts.md`](prompts.md); its key opens the shop the same way), or,
    on a body that does not take it or with `native_prompts = off`, the
    prompt we draw says "Trade" under the vendor's name; a
-   partner's revive and a trade prompt come first. A press opens **our
+   partner's revive and a trade prompt come first; none while a
+   conversation holds our V (its choices own the key: Viktor's own
+   dialogue offers his shop). A press opens **our
    own game's vendor of that entity**: `UISystem.RequestVendorMenu` (as
    the drop point does) with our hidden copy's entity, so the screen finds
    our copy, our save's stock, prices and sold items, our money, our

@@ -84,10 +84,11 @@ public native class TandemProgress extends IScriptable {
   public static native func VendorsReset()
   // May our V trade with that vendor now (core/vendors.hpp)? 0 open, 1 not
   // a vendor, 2 no placed vendor, 3 out of reach, 4 dead, 5 not now, 6 not
-  // in our world, 7 locked for us. Whether that answer shows the prompt;
-  // its name, for the log; how close our V stands to trade.
+  // in our world, 7 locked for us. Whether that answer shows the prompt
+  // (talking: a conversation holds our V, its choices own the key); its
+  // name, for the log; how close our V stands to trade.
   public static native func VendorShop(vendorRecord: Bool, entity: EntityID, distance: Float, proxyDead: Bool, sessionDead: Bool, free: Bool, ownFound: Bool, ownVendor: Bool, ownAlive: Bool, accessible: Bool) -> Int32
-  public static native func VendorPrompts(shop: Int32) -> Bool
+  public static native func VendorPrompts(shop: Int32, talking: Bool) -> Bool
   public static native func VendorShopName(shop: Int32) -> String
   public static native func VendorReach() -> Float
   // tandem.ini `leave`: 0 stay, 1 save, 2 reload.

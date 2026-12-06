@@ -50,6 +50,8 @@ public class TandemVendors {
   private let m_target: Uint32;
   private let m_body: wref<ScriptedPuppet>;
   private let m_shop: Int32;
+  // The vendor beside us while a conversation held our V (0: none), said once.
+  private let m_talking: Uint32;
   private let m_savedVisualizers: VisualizersInfo;
   private let m_listening: Bool;
   private let m_lastScan: Float;
@@ -503,7 +505,14 @@ public class TandemVendors {
     let npc = 0u;
     let body = this.Yields() ? null : this.Nearest(player, TandemProgress.VendorReach(), npc);
     let shop = IsDefined(body) ? this.Decide(player, npc, body) : 3;
-    if !IsDefined(body) || !TandemProgress.VendorPrompts(shop) {
+    // A conversation holding our V owns the key (a vendor's own dialogue
+    // carries its shop's option): no prompt beside it, the game's or ours.
+    let talking = IsDefined(body) && TandemPrompts.Talking(this.m_game, player);
+    if talking && npc != this.m_talking {
+      TandemNative.Log(s"vendor: beside \(TandemVendors.NameOf(body)) (npc \(npc)): no trade prompt while a conversation holds our V (its choices own the key)");
+    }
+    this.m_talking = talking ? npc : 0u;
+    if !IsDefined(body) || !TandemProgress.VendorPrompts(shop, talking) {
       this.m_offerNpc = 0u;
       this.m_offerBody = null;
       this.HidePrompt();

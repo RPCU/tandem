@@ -24,8 +24,8 @@ Shop Decide(const Ask &ask) {
   return Shop::Open;
 }
 
-bool Prompts(Shop shop) {
-  return shop != Shop::NotVendor && shop != Shop::Unknown && shop != Shop::Far;
+bool Prompts(Shop shop, bool talking) {
+  return !talking && shop != Shop::NotVendor && shop != Shop::Unknown && shop != Shop::Far;
 }
 
 const char *NameOf(Shop shop) {

@@ -54,7 +54,13 @@ struct Ask {
 
 Shop Decide(const Ask &ask);
 // The prompt shows (the answer is worth a press: Open, or a reason to say).
-bool Prompts(Shop shop);
+// `talking`: a conversation holds our V (a dialogue's choices on screen, or
+// its scene at tier 2 and up): its choices own the interaction key, as they
+// do in single player (a vendor's own dialogue carries its shop's option),
+// and the game activated no layer of a vendor's proxy meanwhile (7 runs,
+// 2026-12-06, research story.md §13.153): no prompt then, ours or the
+// game's.
+bool Prompts(Shop shop, bool talking);
 const char *NameOf(Shop shop);
 
 // The session's vendors, as one game hears them (the plugin's copy of what
