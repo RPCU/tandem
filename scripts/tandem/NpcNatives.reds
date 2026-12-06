@@ -128,7 +128,8 @@ public native class TandemNpcRules extends IScriptable {
   public static native func Orphan(dead: Bool, down: Bool, shared: Bool, since: Float, now: Float) -> TandemNpcSince
   public static native func BodyGone(kept: Bool, seenAt: Float, body: Bool, since: Float, now: Float) -> TandemNpcSince
   public static native func DownHere(ready: Bool, dead: Bool, down: Bool, limp: Bool, here: Int32, held: Bool, since: Float, now: Float) -> TandemNpcSince
-  public static native func SpawnMissing(lost: Bool, first: Float, now: Float) -> Bool
+  // MissingFor: 0 wait, 1 far (waits), 2 spawn it, 3 spawn it, a fallback.
+  public static native func MissingFor(lost: Bool, placed: Bool, distance: Float, first: Float, now: Float) -> Int32
   public static native func Movable(ready: Bool, dead: Bool, down: Bool, seatWaits: Bool, seated: Bool) -> Bool
   public static native func OwnBody(gameBody: Bool, placed: Bool, movable: Bool, seen: Bool) -> Bool
   public static native func Stray(off: Float, ownerInWorkspot: Bool, pairedWithOurV: Bool, strayAt: Float, now: Float) -> TandemNpcSince

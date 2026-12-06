@@ -266,8 +266,8 @@ struct TandemNpcRules : Red::IScriptable {
   static TandemNpcSince BodyGone(bool kept, float seenAt, bool body, float since, float now) {
     return Of(npcs::BodyGone(kept, seenAt, body, since, now));
   }
-  static bool SpawnMissing(bool lost, float first, float now) {
-    return npcs::SpawnMissing(lost, first, now);
+  static std::int32_t MissingFor(bool lost, bool placed, float distance, float first, float now) {
+    return static_cast<std::int32_t>(npcs::MissingFor(lost, placed, distance, first, now));
   }
   static bool Movable(bool ready, bool dead, bool down, bool seatWaits, bool seated) {
     return npcs::Movable(ready, dead, down, seatWaits, seated);
@@ -385,7 +385,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcRules, "TandemNpcRules", {
   RTTI_METHOD(Orphan);
   RTTI_METHOD(BodyGone);
   RTTI_METHOD(DownHere);
-  RTTI_METHOD(SpawnMissing);
+  RTTI_METHOD(MissingFor);
   RTTI_METHOD(Movable);
   RTTI_METHOD(OwnBody);
   RTTI_METHOD(Stray);

@@ -415,10 +415,17 @@ Since Orphan(bool dead, bool down, bool shared, float since, float now);
 // A proxy whose body is gone (it existed once) is spawned again after kGone.
 inline constexpr float kGone = 3.0f;
 Since BodyGone(bool kept, float seenAt, bool body, float since, float now);
-// What the session shares and we lack is spawned after kMissing (at once
-// when its body was just lost).
+// What the session shares and we lack (`first`: missing since then;
+// negative once it waited beyond kSpawnRange of our V). One just lost is
+// spawned at once. One beyond kSpawnRange of our V waits (Far): its spawn
+// was put off (SpawnFor Far) or it is as far as one we would not show;
+// within it again, it is spawned at once, as its spawn would have been. Any
+// other is spawned after kMissing: a fallback (pair-car-hack 2026-12-06: six
+// NPCs the host's V drove past, announced 253-257 m off, were respawned as
+// fallbacks).
 inline constexpr float kMissing = 2.0f;
-bool SpawnMissing(bool lost, float first, float now);
+enum class Missing : std::uint8_t { Wait = 0, Far = 1, Spawn = 2, Fallback = 3 };
+Missing MissingFor(bool lost, bool placed, float distance, float first, float now);
 
 // A proxy far from where its owner says is put back: moved by our
 // controller (ready, alive, standing, not seated nor waiting for a seat).

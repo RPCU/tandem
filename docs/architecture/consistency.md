@@ -47,7 +47,8 @@ others stay on what was decided, and what happens when they do not.
   that fixes things may arrive first). A guest's proxies against the
   session's record (`TandemSync.SharedNpcs`): a proxy whose NPC the host no
   longer shares goes, a shared NPC with no proxy is spawned where its track
-  is, a proxy whose body is gone (streamed out, a fast travel) is spawned
+  is (one beyond 250 m of our V waits until within, no fallback:
+  `npcs::MissingFor`), a proxy whose body is gone (streamed out, a fast travel) is spawned
   again (no `proxy respawned` fallback within 60 s of a long move of our V,
   a gap in the checks, a clock skip or any rebuild of our world,
   `TandemSync.Rebuilds`; a body of the game's own handed over in place is

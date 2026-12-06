@@ -608,8 +608,19 @@ public abstract class VmStubsNpcCheck {
     return answer;
   }
 
-  public static func TandemNpcRules_SpawnMissing(lost: Bool, first: Float, now: Float) -> Bool {
-    return lost || now - first >= 2.0;
+  // npcs::MissingFor (kSpawnRange 250 m, kMissing 2 s): 0 wait, 1 far,
+  // 2 spawn, 3 spawn as a fallback.
+  public static func TandemNpcRules_MissingFor(lost: Bool, placed: Bool, distance: Float, first: Float, now: Float) -> Int32 {
+    if lost {
+      return 2;
+    }
+    if placed && distance > 250.0 {
+      return 1;
+    }
+    if first < 0.0 {
+      return 2;
+    }
+    return now - first >= 2.0 ? 3 : 0;
   }
 
   public static func TandemNpcRules_Movable(ready: Bool, dead: Bool, down: Bool, seatWaits: Bool, seated: Bool) -> Bool {
@@ -672,6 +683,26 @@ public class TandemVmTestNpcCheck {
     TandemVmEqualStr(npcs.VmTestCounts(), "known 0 proxies 1", "a proxy now");
     npcs.VmTestCheck(4.0);
     TandemVmEqualStr(TandemVmGetStr("created"), "Character.Test at 12;", "once");
+  }
+
+  // One beyond 250 m of our V waits, unshown and no fallback, however long
+  // (pair-car-hack 2026-12-06: six at 253-257 m respawned as fallbacks);
+  // our V within range of it, it is spawned at once, still no fallback.
+  public static func TestMissingFar() -> Void {
+    VmScene.Reset();
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    VmShared.Add(9u, 256.5);
+    npcs.VmTestCheck(1.0);
+    npcs.VmTestCheck(3.0);
+    npcs.VmTestCheck(10.0);
+    TandemVmEqualStr(TandemVmGetStr("created"), "", "far: waits");
+    TandemVmEqualStr(TandemVmGetStr("fallback"), "", "far: no fallback");
+    VmScene.Player(1ul, new Vector4(20.0, 0.0, 0.0, 1.0));
+    npcs.VmTestCheck(11.0);
+    TandemVmEqualStr(TandemVmGetStr("created"), "Character.Test at 256.5;", "within range: at once");
+    TandemVmEqualStr(TandemVmGetStr("fallback"), "", "within range: no fallback");
   }
 }
 
@@ -746,6 +777,21 @@ public class TandemVmTestNpcFollow {
     npcs.VmTestEvent(1, 9u, 12.0, 0.0, 0, 1.1);
     TandemVmEqualStr(TandemVmGetStr("log"), "consistency: spawn of npc 9 ignored, its proxy exists", "said");
     TandemVmEqualStr(npcs.VmTestCounts(), "known 0 proxies 1", "one proxy");
+  }
+
+  // A spawn said beyond 250 m of our V is put off; within range by the
+  // next check (it walked closer), it is spawned at once, no fallback.
+  public static func TestSpawnPutOff() -> Void {
+    VmScene.Reset();
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    npcs.VmTestEvent(1, 9u, 260.0, 0.0, 0, 1.0);
+    TandemVmEqualStr(TandemVmGetStr("created"), "", "put off");
+    VmShared.Add(9u, 240.0);
+    npcs.VmTestCheck(1.2);
+    TandemVmEqualStr(TandemVmGetStr("created"), "Character.Test at 240;", "spawned at once where the record says");
+    TandemVmEqualStr(TandemVmGetStr("fallback"), "", "no fallback");
   }
 
   // Its owner's health on the proxy, and whether its owner's game may kill

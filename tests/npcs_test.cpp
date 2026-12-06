@@ -623,10 +623,22 @@ TEST_CASE("npcs: an orphan goes after 2 s, a lost body comes back after 3, a mis
   CHECK(npcs::BodyGone(true, 1.0f, true, 10.0f, 13.0f).since == 0.0f);   // its body is here
   CHECK(npcs::BodyGone(true, 0.0f, false, 10.0f, 13.0f).since == 0.0f);  // never seen yet
   CHECK(npcs::BodyGone(false, 1.0f, false, 10.0f, 13.0f).since == 0.0f); // removed already
+}
 
-  CHECK(npcs::SpawnMissing(true, 10.0f, 10.0f));
-  CHECK(npcs::SpawnMissing(false, 10.0f, 12.0f));
-  CHECK_FALSE(npcs::SpawnMissing(false, 10.0f, 11.9f));
+TEST_CASE("npcs: a shared NPC with no proxy waits while far, is a fallback only when lost near") {
+  using npcs::Missing;
+  // Its body just lost: at once, wherever it is.
+  CHECK(npcs::MissingFor(true, true, 900.0f, 10.0f, 10.0f) == Missing::Spawn);
+  // Near and missing: after kMissing, a fallback.
+  CHECK(npcs::MissingFor(false, true, 100.0f, 10.0f, 12.0f) == Missing::Fallback);
+  CHECK(npcs::MissingFor(false, true, 100.0f, 10.0f, 11.9f) == Missing::Wait);
+  CHECK(npcs::MissingFor(false, false, -1.0f, 10.0f, 12.0f) == Missing::Fallback); // no V yet
+  // Beyond kSpawnRange (pair-car-hack: 253-257 m off): it waits, however long.
+  CHECK(npcs::MissingFor(false, true, 256.5f, 10.0f, 60.0f) == Missing::Far);
+  CHECK(npcs::MissingFor(false, true, 250.1f, -1.0f, 60.0f) == Missing::Far);
+  // Within again after waiting far (or its spawn put off as Far): at once, no fallback.
+  CHECK(npcs::MissingFor(false, true, 250.0f, -1.0f, 60.0f) == Missing::Spawn);
+  CHECK(npcs::MissingFor(false, true, 10.0f, -1.0f, 0.5f) == Missing::Spawn);
 }
 
 TEST_CASE("npcs: a body of the game's own kept as a proxy becomes ours, out of sight") {
