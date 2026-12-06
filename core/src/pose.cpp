@@ -143,9 +143,16 @@ proto::Quat Slerp(const proto::Quat &a, const proto::Quat &bIn, float t) {
       {wa * a.i + wb * b.i, wa * a.j + wb * b.j, wa * a.k + wb * b.k, wa * a.r + wb * b.r});
 }
 
+// The codec's transcendentals (Angle, TurnOf, Turned) in double, rounded
+// once to float: libm's float functions differ in their last bit between
+// versions and CPUs (glibc 2.39's acosf and atan2f against 2.41's correctly
+// rounded ones), which put a bone on the other side of a threshold or a
+// step, and a golden trace replayed on another machine sent other bytes.
+// The double's own error never reaches a float's last bit but on a value
+// within 2^-29 of a rounding boundary.
 float Angle(const proto::Quat &a, const proto::Quat &b) {
   const float d = std::abs(a.i * b.i + a.j * b.j + a.k * b.k + a.r * b.r);
-  return 2.f * std::acos(std::min(d, 1.f));
+  return static_cast<float>(2.0 * std::acos(static_cast<double>(std::min(d, 1.f))));
 }
 
 Pose FromModel(std::span<const proto::Quat, kBones> model, proto::Vec3 hipsPosition,
@@ -270,7 +277,11 @@ bool TurnOf(const proto::Quat &from, const proto::Quat &to, std::int8_t *out) {
   if (d.r < 0.f)
     d = {-d.i, -d.j, -d.k, -d.r};
   const float s = std::sqrt(d.i * d.i + d.j * d.j + d.k * d.k);
-  const float scale = s < 1e-7f ? 2.f : 2.f * std::atan2(s, d.r) / s;
+  const float scale =
+      s < 1e-7f
+          ? 2.f
+          : static_cast<float>(2.0 * std::atan2(static_cast<double>(s), static_cast<double>(d.r)) /
+                               static_cast<double>(s));
   const float v[3] = {d.i * scale, d.j * scale, d.k * scale};
   for (int axis = 0; axis < 3; ++axis) {
     const float steps = std::round(v[axis] / proto::kPoseTurnStep);
@@ -287,8 +298,10 @@ proto::Quat Turned(const proto::Quat &from, const std::int8_t *turn) {
   const float angle = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
   if (angle < 1e-9f)
     return from;
-  const float s = std::sin(angle / 2.f) / angle;
-  return Normalized(Multiply(from, {v[0] * s, v[1] * s, v[2] * s, std::cos(angle / 2.f)}));
+  const double half = static_cast<double>(angle / 2.f);
+  const float s = static_cast<float>(std::sin(half) / static_cast<double>(angle));
+  const float c = static_cast<float>(std::cos(half));
+  return Normalized(Multiply(from, {v[0] * s, v[1] * s, v[2] * s, c}));
 }
 
 namespace {
