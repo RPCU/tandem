@@ -223,6 +223,7 @@ found through this table, each number once.
 | 13.233 | PhysX's solver faulted after a held proxy blew up: `ScBeforeSolverTask`'s `BodySim::updateForces` read the static touch count of an island `-1` (an active dynamic body in no island); a car about to blow up leaves the kinematic hold first | `vehicles.md` |
 | 13.234 | What PhysX lets a body be: §13.233's fault is a force on an active kinematic (no island by design); the game's PhysX is a release build, no API check; the body natives' commands as applied (sleep has no kinematic test); a read sees queued writes; tandem's props now freeze kinematic first, give back the filter while kinematic, sleep only dynamic bodies | `vehicles.md` |
 | 13.235 | A boss's grab finds the Player collision layer alone (`melee.es` tags `grab`, `cerberus_grab_*`, `kurt_takedown_*`), which no puppet is on: its owner hands it at a puppet to that V's game (`NpcShotAt` `kShotAtMelee`), whose proxy makes it with the AI's own sub action | `combat.md` |
+| 13.236 | An engine crash in the targeting system's look-at tick (`TargetingSystem::Tick_UsersLookAt`: a user's +0x38 object null, `0x14021C480`), no tandem frame; a minidump unwound with the exe's `.pdata` | `re.md` |
 
 ## Top traps (one line each)
 

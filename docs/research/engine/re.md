@@ -433,3 +433,29 @@ it was an NPC.
   probe agrees: hundreds of calls of each per-entity hook over two sessions,
   every one between ticks, none beside one (anya's instance logs,
   2026-12-06). [2.5-static]
+
+### 13.236 An engine crash in the targeting system's look-at tick, no tandem frame (2026-12-06, instance c on main 1b0f5184, its minidump read offline; the 2.50 exe read)
+
+- **The fault**: an access violation reading `0x0` at `0x14021C480`
+  (`mov rax, [r12]`, r12 = 0) on a job thread, 19 s after a solo load
+  (`tandem: solo, passive`, no session, no command yet); the instance's
+  `ReportQueue` `Cyberpunk2077-20261206-074941-308-416`. [2.5-verified]
+- **The stack**, unwound with the exe's `.pdata` (every frame the exe's,
+  down to `kernel32`): `0x14021C3E8`+0x98 ← `0x14021BB28`+0xFB ←
+  `0x1402F2430`+0x12E ← `0x1402F238C` ← `0x1402DF910` (the job, per
+  targeting user: `[[sys+0x478]][i] + 0x30CE0`) ← the job system. The job
+  is created by `0x14019BD60` under the static `0x144E2F020` named
+  `TargetingSystem::Tick_UsersLookAt`. The scan's other code addresses
+  (`0x1403C5…`, near the forced places' read of §13.231) are stale slots,
+  not frames. [2.5-verified]
+- **What is null**: `0x14021BB28` walks the user's 32 look-at entries
+  (0x60 bytes each, the count at +0xC00) and, for one holding an entity,
+  calls `0x14021C3E8` with the user's `+0x38` object, whose vtable slot
+  `+0x1C0` (an entity by id) it calls unguarded; that object was null.
+  [2.5-static]
+- **Not tandem's**: no tandem frame and no thread in tandem.dll; the same
+  build ran 12 minutes on that instance with sessions, and the next build
+  (all of 1b0f5184's changes) passed the same scenario (pair-listen-host)
+  on the same instance at 08:03; the only exe patch new in 1b0f5184 (the
+  riders thunk, §13.231) answers the engine's own false in solo. One dump
+  of 120 on anya's instances has this address. [2.5-verified]
