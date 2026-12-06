@@ -70,7 +70,15 @@ PY
 )
 note "shot shape: $summary"
 echo "$summary" >"$out/shape-summary.txt"
-case $summary in 0\ pairs*) fail "no shot of the partner paired with its drawing here ($summary)" ;; esac
+# The ganger may take cover out of the partner's sight (a container 14.7 m
+# off, 02:23 and 07:00 2026-12-06): the partner's shots then end on the
+# cover, drawn here on no NPC, and its own aim to miss (no line of sight).
+case $summary in 0\ pairs*)
+  since | has -E "npc [0-9]+'s shots at player [0-9]+ aimed to miss by no line of sight" &&
+    fail "no shot of the partner paired: the ganger was out of its sight, in cover ($summary)"
+  fail "no shot of the partner paired with its drawing here ($summary)"
+  ;;
+esac
 cmd npc hostile clear
 pcmd revive fresh
 cmd god off
