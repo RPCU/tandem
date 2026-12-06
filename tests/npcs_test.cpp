@@ -230,6 +230,16 @@ TEST_CASE("npcs: the seat goes to the proxy whose vehicle is nearest our V") {
   CHECK_FALSE(npcs::SeatsFirst(10.f, 10.f)); // a tie: the first asked
 }
 
+TEST_CASE("npcs: a seat is said again when its vehicle is shared under another id") {
+  CHECK_FALSE(npcs::SeatSaidAgain(true, 7u, 7u));
+  CHECK(npcs::SeatSaidAgain(false, 7u, 7u)); // another seat of the same car
+  // The crowd gave the car's entity to another car, shared under a new id.
+  CHECK(npcs::SeatSaidAgain(true, 7u, 9u));
+  // Its vehicle not shared under any id here (a player's car): as sent.
+  CHECK_FALSE(npcs::SeatSaidAgain(true, 7u, 0u));
+  CHECK(npcs::SeatSaidAgain(false, 7u, 0u));
+}
+
 TEST_CASE("npcs: a round's kinds: a candidate, ours, ours kept whatever the budget") {
   using K = npcs::ShareKind;
   CHECK(npcs::KindOf(true, false, false, false) == K::Candidate);

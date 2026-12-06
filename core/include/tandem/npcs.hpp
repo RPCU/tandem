@@ -361,6 +361,14 @@ float SeatGate(bool streetCar, float shownFor, float gateAt, float now);
 // In arrival order, a car passing 10 m from our V had its riders seated 6 s
 // after they came, behind six others' (pair-partner-riders, 2026-12-06).
 bool SeatsFirst(float metres, float best);
+// The owner's side: one seated in a vehicle its seat was said in is said
+// again when its seat changed (`sameSlot` false) or that vehicle is shared
+// under another id now (`current`: the seat owner it has today; 0: none
+// known, as sent). The crowd gives a car's entity to another car, shared
+// under a new id: a rider seated in it while our traffic still named the
+// old car was said in that one and kept it, its proxy standing in the
+// street beside the car's copy for good (proof-seated, 2026-12-06).
+bool SeatSaidAgain(bool sameSlot, std::uint32_t sent, std::uint32_t current);
 
 // ---- A proxy against the session's record (Check; consistency.md) ----
 
