@@ -323,20 +323,22 @@ world with it`). A guest's driver who walked to its own crowd car held
   (§13.231). Twice a second
   (`traffic::kRiderInterval`, `Traffic.reds` `Riders`) the owner gives the
   other Vs' places to the plugin, which appends each (radius
-  `traffic::kRiderKeep`, 25 m) to those places after each of the
+  `traffic::kRiderKeep`, 50 m) to those places after each of the
   population system's reference updates, has the places' read count a
   rider (kind 2) within one of ours (an assembly thunk that gives back
   every register: its callers keep them, and a C++ detour crashed every
   game, §13.231; `tests/riders_thunk_test.cpp`), and asks the occupant spawner of
-  each car of ours within `traffic::kRiderReach` (20 m) of another V for
+  each car of ours within `traffic::kRiderReach` (45 m) of another V for
   its own spawn (`TandemWheels.SetPartnerPlaces`, `SpawnRiders`;
   `engine/riders.cpp`); the riders of the cars asked are read every NPC
   round (`TandemTraffic.AskedRiders`, `Npcs.reds` `AddAsked`), the rest
-  seat by seat as above. From a car entering 20 m of the partner to its
+  seat by seat as above. From a car entering 45 m of the partner to its
   riders seated there: their spawn, at most 0.1 s to be shared, their
   bodies' 2 s before our controller (`npcs::kRigLoad`), 1 s more
-  (`kBodySettle`) and the seat gate, 3.5 s at best; a car passing at 8 m/s
-  is 5 s within 20 m. Off (degraded `partner riders`): such a car has nobody at its
+  (`kBodySettle`) and the seat gate, 3.5 s at best: a car at 8 m/s covers
+  the 25 m to 20 m of the partner in about 3 s, so its riders sit there
+  as it comes close (at 20 m and 25 m of keep, 2026-12-06, a passing car
+  reached the partner empty and left before they sat). Off (degraded `partner riders`): such a car has nobody at its
   wheel on either game. pair-partner-riders checks it.
 - **Headlights** are the owner's (flag 32 of the state: a light mode, and
   the car on; a parked crowd car has the mode and is off): a copy gets the

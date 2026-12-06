@@ -138,8 +138,8 @@ bool Afoot(bool mounted, bool hidden);
 // spawn them within kRiderReach of the nearest other V, and the population
 // system keeps every body within kRiderKeep of each other V in our world
 // (one of its forced places). Both twice a second.
-inline constexpr float kRiderReach = 20.f;
-inline constexpr float kRiderKeep = 25.f;
+inline constexpr float kRiderReach = 45.f;
+inline constexpr float kRiderKeep = 50.f;
 inline constexpr float kRiderInterval = 0.5f;
 bool WantsRiders(bool mine, float nearestOther);
 // One of ours standing where another game runs our area goes from both
