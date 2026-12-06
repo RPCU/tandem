@@ -94,8 +94,11 @@ of the boss's own machinery from that word.
 - **One boss bar, the game's own, on both games.** Vanilla shows it for a
   boss whose threats hold the local player; each game queues the game's
   own `BossCombatNotifier` on its V for a boss in combat within 100 m of
-  it and hostile to it, whoever it fights, and lets it go when the boss is
-  out of the fight. A boss that dies, or leaves our lists (handed over,
+  it and hostile to a V of the session (its own, or a partner's puppet:
+  the party's fight; vanilla drops only a boss friendly to the player),
+  whoever it fights, and lets it go when the boss is out of the fight (a
+  boss fighting only the partner's V, neutral to the host's, asked no bar
+  on the host: boss-late-join 2026-12-06). A boss that dies, or leaves our lists (handed over,
   out of range), ends the bar we asked as vanilla ends it on a boss's
   death (`NPCPuppet.OnIncapacitated`, `OnDetach`: the same notifier with
   `combatEnded` on the local player), on the owner's game and on each
@@ -181,7 +184,7 @@ of the boss's own machinery from that word.
   the owner says (`SayState`: on change, every 2 s), when a proxy wears
   (`WearReady`: within 0.015 of the word's health, or 0.5 s on), each weak
   spot (`SpotFor`: broken, lowered past half a point, kept), the bar
-  (`BarWanted`: fighting within 100 m, hostile, not hidden; `BarFor`: ask
+  (`BarWanted`: fighting within 100 m, hostile to a V, not hidden; `BarFor`: ask
   it, keep it or end it, also for a boss dead or gone; kept, it is asked
   again when the game took it down, `KeepBar`: vanilla's bar goes when the
   boss leaves our V's threats, a boss fighting the other V, 2026-11-29),

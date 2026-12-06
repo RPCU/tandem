@@ -81,7 +81,8 @@ enum class Spot : std::uint8_t {
 Spot SpotFor(std::int32_t said, float here, bool dead);
 
 // The game's boss bar on our HUD: a boss in combat near our V (within
-// kBarRange), hostile to it, whoever it fights, unless it hides its bar
+// kBarRange), hostile to a V of the session (ours or a partner's puppet:
+// the party's fight), whoever it fights, unless it hides its bar
 // (Chimera.HideBossHealthBar).
 inline constexpr float kBarRange = 100.0f;
 bool BarWanted(bool fighting, float distance, bool hostile, bool hidden);
