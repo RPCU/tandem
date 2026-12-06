@@ -15,7 +15,10 @@ expect 'in the session as player' 30
 expect "props: player [0-9]+ moves $prop part $prop_part: held to its word" 50
 expect "props: player [0-9]+'s $prop part $prop_part at rest at \\(" 10
 # Its rest as the host told it, and our body there.
-rest_of() { tail -n +$((peer_mark + 1)) "$peer_log" | grep -oE "prop $prop: at rest at \([-0-9. ]+\), told" | sed -n "${1}p" | sed 's/.*(//; s/).*//'; }
+# Our part's only: the pile's other pieces settle once ours moves, each a
+# touch our game asks the host to give (props.md, The rule), and the mock
+# tells their rests too (2026-12-06: part 2's taken for part 1's, 3.1 m off).
+rest_of() { tail -n +$((peer_mark + 1)) "$peer_log" | grep -oE "prop $prop part $prop_part: at rest at \([-0-9. ]+\), told" | sed -n "${1}p" | sed 's/.*(//; s/).*//'; }
 check_rest() {
   local rx ry rz bx by bz how kin apart
   read -r rx ry rz < <(rest_of "$1")
@@ -34,8 +37,8 @@ shot props-guest-rest
 cmd props push 2 toward "$prop/$prop_part"
 expect "props: pushed node $prop/$prop_part at [0-9.]+ m/s: another game runs our area" 5
 expect "props: our V pushed $prop part $prop_part, [0-9.]+ m/s: asked its owner" 5
-expect_peer "player [0-9]+ pushed prop $prop at \\(" 10
-expect_peer "prop $prop: at rest at \\(.*\\), told" 10
+expect_peer "player [0-9]+ pushed prop $prop part $prop_part at \\(" 10
+expect_peer "prop $prop part $prop_part: at rest at \\(.*\\), told" 10
 pause 2 # settle: our body put at the host's second rest (its line here is the first's too)
 check_rest 2
 shot props-guest-push
