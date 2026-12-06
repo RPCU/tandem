@@ -707,17 +707,31 @@ openworld.hpp`, `engine/mappins.cpp`, the freeze's activity class in
       (`ep1_world_encounters`). Waiting, as the city's street stories,
       street events and story: Mr. Hands' gigs (`ep1_street_stories`), its
       dynamic events, convoys and drones, mini and world stories. Their
-      root, `ep1_open_world`, is a story phase's child and is in no list
-      (it would run its activities as the open world); its phase nodes are
-      the phase they start (`story::StartedPhase`, the node's
-      `phaseResource`): it starts the community and the gate behind
-      Dogtown's unfreezing trigger, and as V entered Dogtown the freeze
-      refused those nodes as the story's: neither ran on a guest
-      (`openworld-dogtown`, 2026-12-06; research `engine/story.md`
-      §13.168). Its street stories, sandbox activities, dynamic events,
-      convoys and drones wait on `ep1_side_content` in its own graph: on a
-      guest whose own Dogtown is shut they do not start (the host's world
-      fact does not reach that frozen node). Before, every
+      root, `ep1_open_world`, is a story phase's child and a **router**
+      (`openworld::kRouterPhases`; as the open world it would run its
+      activities as the open world): its graph writes nothing of the
+      story, its own nodes run on a guest (its pauses on world facts, hubs,
+      its world toggles and inline phases: the stadium's crowds, the data
+      terminals, the boundaries), and each phase node starting a phase
+      resource is that phase's class (`story::RouterNode`, as
+      `story::StartedPhase` makes a story phase's; no list: the story's,
+      it waits). It starts the community and the gate at once,
+      behind Dogtown's unfreezing trigger; the vendors, world encounters,
+      sandbox activities (and its mini and world stories, the vehicle
+      metaquest) on `ep1_active >= 1`; Mr. Hands' gigs (with his loop),
+      the sandbox activities, dynamic events, convoys and drones on
+      `ep1_side_content >= 1` (research `engine/story.md` §13.168). Both
+      facts are the host's world's on a guest (the catalogue, "The host's
+      world"; `ep1_active` added to it by the tool's `ROUTER_GATES`), so a
+      guest whose own Dogtown is shut, in the host's world whose Dogtown is
+      open, has the gates open as the host has them: its vendors run, its
+      gigs and activities start where its world leads (grouped under the
+      host, they wait and the host's game runs them; apart, ours). Without
+      the host's world (`host_world = off`, or no host's word yet) its own
+      facts decide, as vanilla. Before (2026-12-06), the router's nodes
+      were refused as the story's: as V entered Dogtown its community and
+      gate never ran (`openworld-dogtown`), then nothing behind the gates
+      did (`openworld-dogtown-host`). Before that, every
       Dogtown phase was a story phase on a guest: all of Dogtown's open
       world waited for the whole session, apart too. Its pins: a world
       encounter's (`Zzz12_WorldEncounterVariant`) and every pin of the
@@ -822,7 +836,9 @@ openworld.hpp`, `engine/mappins.cpp`, the freeze's activity class in
       `activities`; scenarios `openworld-guest`, `openworld-host`,
       `openworld-track` (a tracked pin untracked while it shows done,
       tracked again apart and at the leave), `openworld-dogtown` (Dogtown's
-      roots met by a frozen guest as classed, its pins counted, not run);
+      roots met by a frozen guest as classed, its pins counted, not run),
+      `openworld-dogtown-host` (its gates opened by the host's world: Mr.
+      Hands' gigs and the sandbox wait grouped, run apart; not run);
       `tools/game.sh cmd story
 activities`, `cmd story activity open|done|MARKER|track
 MARKER|untrack`.
@@ -833,7 +849,7 @@ MARKER|untrack`.
     `spectate-missing`, `interact-guest-pickup`, `interact-guest-hostonly`, `interact-apart-own-gig`,
     `prefabs-guest`, `prefabs-host`, `gates-guest`, `dialogue-marks-host`,
     `dialogue-marks-guest`, `openworld-guest`, `openworld-host`,
-    `openworld-dogtown`.
+    `openworld-dogtown`, `openworld-dogtown-host`.
 
 ## Story probes
 
@@ -887,15 +903,20 @@ story phase`). The signals the freeze holds are never given back on the
   story (a guest's `quest: freezing story phase` lines in the scenarios'
   logs name `santo_domingo_metro`, the street stories' and the city's
   combat events' resources), so
-  the facts they read change nothing there. 372 such facts are the
+  the facts they read change nothing there. 373 such facts are the
   **world-visible facts**, classified from the game data
   (`tools/archive/worldstate.py`, its catalogue
   `core/src/host_world_catalog.inc`): written by a story phase, read by a
   running one, written by none (test phases aside), and none of a V's
   (lifepath, body, Johnny, police heat, phone, codex, romance), an
-  install's or a save's. The Watson lockdown is one (`watson_prolog_lock`,
-  the roadblock variants and the metro), Dogtown's gate is three
-  (`ep1_side_content`, `q304_block_dogtown_gate`, `q304_done`).
+  install's or a save's; plus a router's gates the running set's
+  over-count would drop (`ROUTER_GATES`: `ep1_active`, whose only
+  "running" writer, `mq303`, is a story phase on a guest). The Watson
+  lockdown is one (`watson_prolog_lock`, the roadblock variants and the
+  metro), Dogtown's gate is three (`ep1_side_content`,
+  `q304_block_dogtown_gate`, `q304_done`), its open world's two
+  (`ep1_active`, `ep1_side_content`: "Open-world activities", Dogtown).
+  `ep1_installed` is the install's own: every game has Phantom Liberty.
 - **The story's own people**: 4,296 community entries that only story
   phases switch (Jackie at Misty's, a quest's crowd). On a guest they stay
   as its own story last set them, in its save.
