@@ -1888,7 +1888,9 @@ boss_fight() {
   pcmd npc punch 40 npc "$bid"
   pcmd npc punch 40 npc "$bid"
   pcmd npc punch 40 npc "$bid"
-  expect "outcomes: $bid struck by player $me: " 15
+  # Its owner judges them: a protected boss's floor holds, or its
+  # invulnerability leaves them none (TandemCombat.OwnerJudgesProtection).
+  expect "outcomes: ($bid struck by player $me: |player $me's strike on $bid deals no damage here)" 15
   pause 2 # settle: the three punches landed before its health is noted; no line counts them
   query after boss health
   note "its health before the partner's hits: $health%, after: $after%"

@@ -1590,13 +1590,19 @@ to 23:35.
 true` (DamageSystem's `InvulnerabilityCheck`, `:175783`; Cerberus's also
   `ImmortalTarget`, its record tagged `Immortal`) while the host's boss
   said `cannot die now (immortal or invulnerable)`. `DealOnProxy` measured
-  0 and sent nothing, so the owner never judged the hit. A hit the proxy's
-  own god mode nulled (not dodged, blocked, deflected, an instant kill) now
-  goes to the owner with what it would take (`TandemCombat.ForOwnerToJudge`);
-  the owner's pipeline applies its own immortality (floor) or
-  invulnerability (`deals no damage here`). Whether these bosses are
-  invulnerable on their own game without their quest: what the next run
-  says. [2.5-verified] the readings; [2.5-untested] the forward
+  0 and sent nothing, so the owner never judged the hit. Wrong: it never
+  ran. `InvulnerabilityCheck` flags `DealNoDamage` in `PreProcess`, and
+  `Process` returns at once on that flag, before `DealDamages` (vanilla
+  `final.reds` 84914): the first fix (main 845083e5,
+  `TandemCombat.ForOwnerToJudge`, a zero measure sent with what it would
+  take) was never reached (boss-cerberus on it: the same three lines).
+  Cerberus's both flags: immortal god mode and the `IsInvulnerable` stat
+  (the check's second branch). Our V's hit on a proxy now skips the proxy's
+  invulnerability check (`TandemCombat.OwnerJudgesProtection`): measured,
+  never applied, it goes to the owner, whose pipeline applies its own
+  immortality (floor) or invulnerability (`deals no damage here`).
+  `sent nothing` names the source of `DealNoDamage`. [2.5-verified] the
+  readings; [2.5-untested] the skip
 - **The view traces.** `GetDistToTraceEndFromPosToMainTrackedObject`
   (`0x1410E5F04` → `0x1405C8B54`) reads the senses' sensor object
   (`senseComponent+0x120`): its main tracked object (`+0xD0`, the combat
