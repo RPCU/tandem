@@ -7,8 +7,8 @@
 # none may be frozen as the story's. Unattended: every check is read from the log.
 # The test save's Dogtown is shut (ep1_side_content 0) and is left so: its
 # community and gate start whatever the story's progress, behind Dogtown's
-# unfreezing trigger, from ep1_open_world (a router: openworld::
-# kRouterPhases; research story.md §13.168); its gigs and activities wait
+# unfreezing trigger, from ep1_open_world (a router by its graph:
+# story::Router; research story.md §13.168); its gigs and activities wait
 # for the gate's fact (the host's world opening it: openworld-dogtown-host).
 # Entering Dogtown, ep1_open_world's phase nodes for them run: each is the
 # phase it starts (story::RouterNode), so it runs and its phase is met.

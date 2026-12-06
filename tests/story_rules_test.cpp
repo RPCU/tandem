@@ -9,7 +9,9 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <cstdint>
+#include <string_view>
 #include <vector>
 
 using namespace tandem;
@@ -213,33 +215,84 @@ TEST_CASE("story rules: a phase node is the phase it starts, under the story") {
   CHECK(story::StartedPhase(P::Gig, P::Story) == P::Gig);
 }
 
+TEST_CASE("story rules: a router, by its graph") {
+  using P = story::FreezePhase;
+  using N = story::GraphNode;
+  const N flow{.gating = true};
+  const auto starts = [](P started) {
+    return N{.gating = true, .startsResource = true, .started = started};
+  };
+  const N inlinePhase{.gating = true}; // a phase node with its graph inside
+  // ep1_open_world's root graph (2.50, research story.md §13.168): input,
+  // hubs, pauses on ep1_active and ep1_side_content, deletion markers, a
+  // world toggle, inline phases, and phase nodes starting Dogtown's
+  // community (the open world), sandbox (an activity), street stories (a
+  // gig), dynamic events (the story's).
+  const std::vector<N> openWorld{
+      flow,       flow, starts(P::World), starts(P::Activity), starts(P::Gig), starts(P::Story),
+      inlinePhase};
+  CHECK(story::Router(openWorld, false));
+  // One node that writes or acts (a journal entry, a scene, a fact, a
+  // spawner): the story's, whatever else it holds.
+  auto writes = openWorld;
+  writes.push_back(N{.gating = false});
+  CHECK_FALSE(story::Router(writes, false));
+  // Gating only but starting nothing of the open world (a quest's own
+  // structure: its phases are the story's): not one.
+  CHECK_FALSE(story::Router(std::vector<N>{flow, starts(P::Story), inlinePhase}, false));
+  CHECK_FALSE(story::Router(std::vector<N>{flow, flow}, false));
+  // A router's inline phase is the router's own: gating only is enough (the
+  // boundaries' variant toggles); one with a fast-travel event waits.
+  CHECK(story::Router(std::vector<N>{flow, flow}, true));
+  CHECK_FALSE(story::Router(std::vector<N>{flow, N{.gating = false}}, true));
+  // Empty or unread: not one.
+  CHECK_FALSE(story::Router({}, false));
+  CHECK_FALSE(story::Router({}, true));
+  // The classes it may hold: flow, phase starts and world toggles; none
+  // that writes (the side characters' story writers, a scene, a spawner).
+  for (const auto *name : {"questPauseConditionNodeDefinition", "questPhaseNodeDefinition",
+                           "questLogicalHubNodeDefinition", "questWorldDataManagerNodeDefinition"})
+    CHECK(std::ranges::find(story::kGatingNodes, std::string_view{name}) !=
+          story::kGatingNodes.end());
+  for (const auto *name : {"questJournalNodeDefinition", "questPhoneManagerNodeDefinition",
+                           "questMappinManagerNodeDefinition", "questSceneNodeDefinition",
+                           "questFactsDBManagerNodeDefinition", "questSpawnManagerNodeDefinition",
+                           "questEventManagerNodeDefinition", "questGameManagerNodeDefinition"})
+    CHECK(std::ranges::find(story::kGatingNodes, std::string_view{name}) ==
+          story::kGatingNodes.end());
+}
+
 TEST_CASE("story rules: a router's own nodes run, each phase it starts is its own") {
   using P = story::FreezePhase;
   // ep1_open_world's pauses on ep1_active and ep1_side_content, its hubs,
   // deletion markers, world toggles and inline phases (the stadium's
   // crowds, the data terminals, the boundaries): the open world's.
-  CHECK(story::RouterNode(false, P::Story) == P::World);
+  CHECK(story::RouterNode(true, false, P::Story) == P::World);
   // What it starts behind them: the vendors run, the sandbox activities and
   // world encounters follow the leader, Mr. Hands' gigs (the street
   // stories) are a gig's, the dynamic events, convoys and drones (in no
   // list) wait as the story's.
-  CHECK(story::RouterNode(true, P::World) == P::World);
-  CHECK(story::RouterNode(true, P::Activity) == P::Activity);
-  CHECK(story::RouterNode(true, P::Gig) == P::Gig);
-  CHECK(story::RouterNode(true, P::Story) == P::Story);
+  CHECK(story::RouterNode(true, true, P::World) == P::World);
+  CHECK(story::RouterNode(true, true, P::Activity) == P::Activity);
+  CHECK(story::RouterNode(true, true, P::Gig) == P::Gig);
+  CHECK(story::RouterNode(true, true, P::Story) == P::Story);
   // So, on a guest grouped with the host (its gigs and activities the
   // host's): the gate's node runs, the street stories and sandbox wait for
   // the guest's world to lead; apart they run as its own.
   const auto runs = [](P phase, bool grouped) {
     return story::RunsFrozen(phase, story::FrozenNode::Plain, grouped, grouped);
   };
-  CHECK(runs(story::RouterNode(false, P::Story), true));
-  CHECK(runs(story::RouterNode(true, P::World), true));
-  CHECK_FALSE(runs(story::RouterNode(true, P::Gig), true));
-  CHECK_FALSE(runs(story::RouterNode(true, P::Activity), true));
-  CHECK(runs(story::RouterNode(true, P::Gig), false));
-  CHECK(runs(story::RouterNode(true, P::Activity), false));
-  CHECK_FALSE(runs(story::RouterNode(true, P::Story), false));
+  CHECK(runs(story::RouterNode(true, false, P::Story), true));
+  CHECK(runs(story::RouterNode(true, true, P::World), true));
+  CHECK_FALSE(runs(story::RouterNode(true, true, P::Gig), true));
+  CHECK_FALSE(runs(story::RouterNode(true, true, P::Activity), true));
+  CHECK(runs(story::RouterNode(true, true, P::Gig), false));
+  CHECK(runs(story::RouterNode(true, true, P::Activity), false));
+  CHECK_FALSE(runs(story::RouterNode(true, true, P::Story), false));
+  // A node of another class in a phase taken for a router (an inline
+  // phase read through its parent's graph): the story's, whatever it is.
+  CHECK(story::RouterNode(false, false, P::World) == P::Story);
+  CHECK(story::RouterNode(false, true, P::World) == P::Story);
 }
 
 TEST_CASE("conversations: a side character's talk with a guest's V, by what it writes") {

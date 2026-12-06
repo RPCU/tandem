@@ -1,7 +1,7 @@
 # As a guest whose own Dogtown is shut, grouped with a host whose Dogtown is open: ep1_open_world's gates read the host's facts and open Mr. Hands' gigs and the sandbox activities, which wait while the host leads and start as ours apart
 # shellcheck shell=bash disable=SC2317,SC2154
 # docs/architecture/story.md, "Open-world activities" (Dogtown) and "The
-# host's world"; core openworld::kRouterPhases, story::RouterNode
+# host's world"; core story::Router (a router by its graph), RouterNode
 # (tests/story_rules_test.cpp), the catalogue's ep1_active and
 # ep1_side_content (tests/hostworld_test.cpp); research story.md §13.168.
 # ep1_open_world is a router: its own nodes (its pauses on ep1_active and

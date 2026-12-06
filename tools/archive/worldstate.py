@@ -72,6 +72,63 @@ def read_phases(depot):
             yield names.get(h, f"{h:016x}"), file
 
 
+# The node classes of a router's graph, mirrored from core story::kGatingNodes
+# (story.hpp): a phase whose root graph holds only these runs its own nodes
+# on a frozen guest (story::Router).
+GATING_NODES = (
+    "questInputNodeDefinition",
+    "questOutputNodeDefinition",
+    "questPhaseNodeDefinition",
+    "questPauseConditionNodeDefinition",
+    "questConditionNodeDefinition",
+    "questLogicalHubNodeDefinition",
+    "questLogicalAndNodeDefinition",
+    "questLogicalXorNodeDefinition",
+    "questDeletionMarkerNodeDefinition",
+    "questWorldDataManagerNodeDefinition",
+)
+
+
+def router_of(file):
+    """The phases a phase file starts from its root graph when that graph's
+    nodes are all of GATING_NODES (None: not so; a router when one of them
+    is the open world's: classify), and the facts its root graph's
+    conditions read (its gates)."""
+    X = file.exports
+    if not X or X[0].cls != "questQuestPhaseResource":
+        return None, set()
+    graph = X[0].props.get("graph")
+    if not isinstance(graph, int) or not 0 <= graph < len(X):
+        return None, set()
+    nodes = [n for n in X[graph].props.get("nodes", []) or [] if isinstance(n, int) and 0 <= n < len(X)]
+    if not nodes or any(X[n].cls not in GATING_NODES for n in nodes):
+        return None, set()
+    starts = sorted(
+        str(X[n].props["phaseResource"]).lower()
+        for n in nodes
+        if X[n].cls == "questPhaseNodeDefinition" and X[n].props.get("phaseResource")
+    )
+    gates, seen = set(), set()
+    todo = [X[n].props.get("condition") for n in nodes]
+    while todo:
+        h = todo.pop()
+        if isinstance(h, list):
+            todo.extend(h)
+            continue
+        if isinstance(h, dict):
+            todo.extend(h.values())
+            continue
+        if not isinstance(h, cr2w.Handle) or h in seen or not 0 <= h < len(X):
+            continue
+        seen.add(h)
+        p = X[h].props
+        for k in ("factName", "factName1", "factName2"):
+            if X[h].cls.endswith("Comparison_ConditionType") and isinstance(p.get(k), str) and p[k]:
+                gates.add(p[k])
+        todo.extend(p.values())
+    return starts, gates
+
+
 def scan(depot):
     phases = {}
     for path, file in read_phases(depot):
@@ -121,13 +178,18 @@ def scan(depot):
                     for state in item.get("variantStates", []) or []:
                         if isinstance(state, dict) and isinstance(ref, str):
                             info["variants"].add((ref, str(state.get("name", "None"))))
+        info["router"], info["gates"] = router_of(file)
         phases[path.lower()] = info
     return phases
 
 
-def running_set(phases):
+def running_set(phases, quests=True, prefixes=True):
+    """`quests` False: no .quest under the prefixes seeds it (a game start's
+    root, whose imports are a whole story); `prefixes` False: the roots
+    alone (the freeze's own open-world phases)."""
     todo = [p.lower() for p in RUNNING_ROOTS]
-    todo += [p for p in phases if p.startswith(RUNNING_PREFIXES)]
+    if prefixes:
+        todo += [p for p in phases if p.startswith(RUNNING_PREFIXES) and (quests or p.endswith(".questphase"))]
     seen = set()
     while todo:
         p = todo.pop()
@@ -155,20 +217,8 @@ CAMEL = re.compile(r"^[A-Z][a-z]+[A-Z]")  # the save's own migration flags (Icon
 TEST_PHASE = re.compile(r"\\test\\|debug|cheat|profiling", re.I)
 
 
-# Facts a router's gates read (core openworld::kRouterPhases: ep1_open_world
-# opens Dogtown's vendors, encounters and sandbox activities on
-# `ep1_active >= 1`), world-visible though the running set counts a writer:
-# ep1_open_world.quest (a test start's root under ep1\openworld\) imports
-# Phantom Liberty's minor quests, so mq303's writes count as running; on a
-# frozen guest mq303 is under ep1_minor_quests, a story phase, and waits.
-# ep1_side_content, the other gate, is classified world-visible as it is;
-# ep1_installed, the third, is the install's own (NOT_WORLD: ep1.quest sets
-# it on every game with Phantom Liberty, which every game needs).
-ROUTER_GATES = ("ep1_active",)
-
-
 def world_facts(result) -> list[str]:
-    return sorted(set(result["facts_world"]) | set(ROUTER_GATES))
+    return sorted(set(result["facts_world"]) | set(result.get("router_gates", [])))
 
 
 def not_world(name: str) -> bool:
@@ -204,7 +254,32 @@ def classify(phases):
     # running phase also writes (two writers would fight), nor one that is
     # a V's, an install's or a save's (NOT_WORLD).
     world = sorted(f for f in (write_story & read_running) - write_running_phase if not not_world(f))
+    # A router's gates (a phase whose root graph only gates, GATING_NODES,
+    # and starts an open-world phase; the facts its own conditions read)
+    # that the story writes are the host's world's too, unless an open-world
+    # phase writes them: a phase of the running set but those it holds only
+    # through a .quest's imports (a game start's root, as
+    # ep1\openworld\ep1_open_world.quest, imports a whole story: its phases
+    # wait on a guest). So ep1_open_world's ep1_active, which mq303 also
+    # writes, a minor quest reached only that way.
+    strict = running_set(phases, quests=False)
+    story_writes, open_writes = set(), set()
+    for path, info in phases.items():
+        if TEST_PHASE.search(path):
+            continue
+        if path not in running:
+            story_writes |= info["writes"]
+        if path in strict and path.endswith(".questphase"):
+            open_writes |= info["writes"]
+    # (A phase of the freeze's own open world runs whole: no router.)
+    listed = running_set(phases, prefixes=False)
+    gates = set()
+    for path, info in phases.items():
+        if path not in listed and any(s in strict for s in info.get("router") or ()):
+            gates |= info.get("gates", set())
+    router_gates = sorted(f for f in (gates & story_writes) - open_writes if not not_world(f))
     return {
+        "router_gates": router_gates,
         "running": sorted(running),
         "facts_world": world,
         "facts_story_only": sorted((write_story | read_story) - read_running - write_running),
@@ -252,7 +327,8 @@ def table(result) -> str:
     out = [
         "// Generated by tools/archive/worldstate.py from the 2.50 game data (base game",
         "// and Phantom Liberty): do not edit. docs/architecture/story.md, \"The host's world\".",
-        "// Facts: the host's story writes them, the open world a frozen guest runs reads them.",
+        "// Facts: the host's story writes them, the open world a frozen guest runs reads them",
+        "// (and a router's gates: story::Router).",
     ]
     for name in world_facts(result):
         out.append(f'TANDEM_WORLD_FACT("{name}")')

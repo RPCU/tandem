@@ -707,22 +707,33 @@ openworld.hpp`, `engine/mappins.cpp`, the freeze's activity class in
       (`ep1_world_encounters`). Waiting, as the city's street stories,
       street events and story: Mr. Hands' gigs (`ep1_street_stories`), its
       dynamic events, convoys and drones, mini and world stories. Their
-      root, `ep1_open_world`, is a story phase's child and a **router**
-      (`openworld::kRouterPhases`; as the open world it would run its
-      activities as the open world): its graph writes nothing of the
-      story, its own nodes run on a guest (its pauses on world facts, hubs,
-      its world toggles and inline phases: the stadium's crowds, the data
-      terminals, the boundaries), and each phase node starting a phase
-      resource is that phase's class (`story::RouterNode`, as
-      `story::StartedPhase` makes a story phase's; no list: the story's,
-      it waits). It starts the community and the gate at once,
+      root, `ep1_open_world`, is a story phase's child (as the open world
+      it would run its activities as the open world) and a **router**,
+      found by rule, no phase named (the user, 2026-12-06: an expansion's
+      are found the same way; it replaced the list `openworld::kRouterPhases`
+      and the tool's `ROUTER_GATES`, #647): a phase otherwise the story's whose root
+      graph, read through RTTI as the freeze first meets it
+      (`graphGraphResource.graph`, `graphGraphDefinition.nodes`), holds
+      only gating nodes (`story::kGatingNodes`: flow, conditions and pauses,
+      hubs, phase starts, world toggles; no journal, phone, pin, fact,
+      scene, spawner, event or manager) and starts a phase that is not the
+      story's (`story::Router`). Its own gating nodes run on a guest (its
+      pauses on world facts, hubs, its world toggles, and the inline
+      phases whose graph also only gates: the boundaries; the stadium's
+      crowds and the data terminals, a spawner and an event, wait), and
+      each phase node starting a phase resource is that phase's class
+      (`story::RouterNode`, as `story::StartedPhase` makes a story phase's;
+      no list: the story's, it waits). The same rule finds others in the
+      2.50 data (`open_world_content`, the bugfixing roots, Dogtown's quest
+      community): their gating runs and their listed children start. It
+      starts the community and the gate at once,
       behind Dogtown's unfreezing trigger; the vendors, world encounters,
       sandbox activities (and its mini and world stories, the vehicle
       metaquest) on `ep1_active >= 1`; Mr. Hands' gigs (with his loop),
       the sandbox activities, dynamic events, convoys and drones on
       `ep1_side_content >= 1` (research `engine/story.md` §13.168). Both
       facts are the host's world's on a guest (the catalogue, "The host's
-      world"; `ep1_active` added to it by the tool's `ROUTER_GATES`), so a
+      world"; `ep1_active` added by the tool's router-gate rule), so a
       guest whose own Dogtown is shut, in the host's world whose Dogtown is
       open, has the gates open as the host has them: its vendors run, its
       gigs and activities start where its world leads (grouped under the
@@ -903,15 +914,22 @@ story phase`). The signals the freeze holds are never given back on the
   story (a guest's `quest: freezing story phase` lines in the scenarios'
   logs name `santo_domingo_metro`, the street stories' and the city's
   combat events' resources), so
-  the facts they read change nothing there. 373 such facts are the
+  the facts they read change nothing there. 376 such facts are the
   **world-visible facts**, classified from the game data
   (`tools/archive/worldstate.py`, its catalogue
   `core/src/host_world_catalog.inc`): written by a story phase, read by a
   running one, written by none (test phases aside), and none of a V's
   (lifepath, body, Johnny, police heat, phone, codex, romance), an
-  install's or a save's; plus a router's gates the running set's
-  over-count would drop (`ROUTER_GATES`: `ep1_active`, whose only
-  "running" writer, `mq303`, is a story phase on a guest). The Watson
+  install's or a save's; plus the **router gates**: the facts a router's
+  own conditions read (the tool's `router_of`, its `GATING_NODES`
+  mirroring `story::kGatingNodes`; a router outside the freeze's own
+  open-world phases that starts one under them), written by a story
+  phase and by no open-world phase but those the running set holds only
+  through a `.quest`'s imports (`ep1\openworld\ep1_open_world.quest`, a
+  game start's root, imports Phantom Liberty's whole story: so
+  `ep1_active`, which `mq303` also writes, a story phase on a guest). On
+  2.50 they add four: `ep1_active`, `air_traffic_off`, `q302_done`,
+  `sts_loop_start`. The Watson
   lockdown is one (`watson_prolog_lock`, the roadblock variants and the
   metro), Dogtown's gate is three (`ep1_side_content`,
   `q304_block_dogtown_gate`, `q304_done`), its open world's two
