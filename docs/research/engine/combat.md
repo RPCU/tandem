@@ -2063,6 +2063,38 @@ host logs).
   `tandem_player_N` relations did not take: `engine alone: differs`) is
   open. [2.5-verified] the readings; [2.5-static] the trace;
   [2.5-untested] the test's fix
+- **The pair's attitude is the agents' own, not the groups'.** The
+  context `0x14026837C` calls through `+0x210` is the
+  `gameIAttitudeManager` system (`0x140FF87D0` asks the game instance for
+  the type at `0x143BC49B0`, which held `0x144D4EFF8`, that class's type,
+  in instance a, read live 2026-12-06). Its slot `+0x210` of
+  `gameCAttitudeManager`'s vtable (`0x143136860`) is `0x140268F64`: both
+  entities' agents from its map at `+0x158`, then `0x1402694B8` (agent
+  `+0xB8` → the manager's slot `+0x230`, `0x1402694DC`): the pair's
+  per-agent attitude (map at `+0x190`) when set, else the groups' relation
+  (`0x140269584`); neutral when either entity has no agent there. The
+  native `AttitudeAgent.GetAttitudeTowards` (`0x1401993C4`) calls the same
+  `0x1402694B8`: the senses read what `GetAttitudeTowards` answers, so
+  `SetAttitudeTowards`/`ChangeAttitudeToHostile` on a puppet do reach the
+  trace priority. In pair-combat-target 13:29 the partner's gangers read
+  the puppet at attitude 2 (hostile, High) every report while blind, and
+  the group relations had taken (259 of 270; `engine alone: differs` is
+  a group the save changed at run time, or a proxy, which the per-agent
+  copy covers on the first tick): the attitude is not why they were
+  blind. Those gangers did not see the partner's own V either (12 m, in
+  front, neutral, `V … visible false`), which a sensor at work does
+  (053341): the sensor itself did not run. [2.5-verified] the system's
+  type and the readings; [2.5-static] the calls
+- **Live, instance c (2026-12-06, `senseComponent` instances).** The
+  component's sensor is at `+0x120` (`IsAgentVisible` and
+  `SetTickDistanceOverride` answer false without one); the sensor's own
+  tick distance `+0x140` read 30.27 m on enabled NPCs, 150.08 m on one
+  alerted, and 0 on every NPC whose component was off (`+0x8B`; held back
+  or proxies, `TandemProxies.Pacify`); the override `+0x144` -1 or ours
+  (50, 75: set on such NPCs too). The `npc hostile` report now says
+  whether the NPC's senses are on and the `senses:` line whether the
+  override reached a sensor, to settle the gangers' case on the next run.
+  [2.5-verified] the readings
 
 ### 13.235 A boss's grab finds the Player collision layer alone: no puppet is on it (2026-12-06, `base\gameplay\game_effects\melee.es` read offline with `tools/archive/cr2w.py` from the archive cache, the boss-sasquatch logs of main d84e2489 and earlier, `final.reds (2.50)`; not run)
 
