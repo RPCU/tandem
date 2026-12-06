@@ -114,6 +114,10 @@ struct TandemWheels : Red::IScriptable {
   static bool Held(Red::Handle<Red::ent::Entity> vehicle) {
     return engine::VehicleHeld(vehicle.instance);
   }
+  // Its whole physics state (engine/vehiclemove.hpp), -1 not readable.
+  static std::int32_t PhysicsState(Red::Handle<Red::ent::Entity> vehicle) {
+    return engine::VehiclePhysicsState(vehicle.instance);
+  }
   // Our teleports of a vehicle (Vehicles.reds TandemVehicles.Teleport,
   // puppets.md §13.198): only once its physics are ready, noted so that its
   // deletion waits for the facility to run it.
@@ -451,9 +455,8 @@ struct TandemMoveRules : Red::IScriptable {
   static bool StaysAtRest(bool same, bool rested, float gap) {
     return moves::StaysAtRest(same, rested, gap);
   }
-  static bool MayHold(bool hold, bool held, bool teleportOnly) {
-    return moves::MayHold(hold, held, teleportOnly);
-  }
+  static bool MayHold(bool hold, bool teleportOnly) { return moves::MayHold(hold, teleportOnly); }
+  static bool HoldLost(bool held, std::int32_t state) { return moves::HoldLost(held, state); }
   static bool MovesKinematic(bool kinematic, bool hold, bool held, bool teleportOnly, bool first,
                              float gap) {
     return moves::MovesKinematic(kinematic, hold, held, teleportOnly, first, gap);
@@ -565,6 +568,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWheels, "TandemWheels", {
   RTTI_METHOD(CanHold);
   RTTI_METHOD(Hold);
   RTTI_METHOD(Held);
+  RTTI_METHOD(PhysicsState);
   RTTI_METHOD(PhysicsReady);
   RTTI_METHOD(NoteTeleport);
   RTTI_METHOD(TeleportPending);
@@ -722,6 +726,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemMoveRules, "TandemMoveRules", {
   RTTI_METHOD(SameTransform);
   RTTI_METHOD(StaysAtRest);
   RTTI_METHOD(MayHold);
+  RTTI_METHOD(HoldLost);
   RTTI_METHOD(MovesKinematic);
   RTTI_METHOD(MoveStep);
   RTTI_METHOD(SnapReason);

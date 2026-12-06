@@ -128,6 +128,11 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     setter, at its hold and at any move that finds it back: the lane drive
     would place it on its lane every frame (§13.239,
     `moves::LeavesTraffic`); it is never put back (its lane spot is stale).
+    The hold is asked again at every move (`moves::MayHold`): the engine
+    may clear it and put the car back in traffic (a crowd car re-adopted
+    after its hand-over); `moves::HoldLost` says it once per body
+    (`lost its kinematic hold (physics state N, …): held again`), the move
+    report counts them, the stall line gives the raw `physics state`.
     A body comes out of that state (its physics its own)
     once nothing moved it for half a second of world time (a car taken,
     handed over, lent back, a session over: `TandemVehicleMoves.TickHeld`), at

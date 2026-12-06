@@ -76,6 +76,8 @@ public native class TandemWheels extends IScriptable {
   public static native func CanHold() -> Bool
   public static native func Hold(vehicle: ref<Entity>, on: Bool) -> Bool
   public static native func Held(vehicle: ref<Entity>) -> Bool
+  // Its whole physics state (0x1 traffic, 0x100 our hold…), -1 not readable.
+  public static native func PhysicsState(vehicle: ref<Entity>) -> Int32
   // Our teleports of a vehicle (TandemVehicles.Teleport): its physics ready
   // for the engine's teleport, a teleport noted, and one still queued (its
   // deletion waits).
@@ -155,7 +157,10 @@ public native class TandemMoveRules extends IScriptable {
   public static native func ErrorWindow(errorAt: Float, now: Float) -> Bool
   public static native func SameTransform(first: Bool, dx: Float, dy: Float, dz: Float, dot: Float) -> Bool
   public static native func StaysAtRest(same: Bool, rested: Bool, gap: Float) -> Bool
-  public static native func MayHold(hold: Bool, held: Bool, teleportOnly: Bool) -> Bool
+  // Held from its first placement, asked again at every move; a hold the
+  // engine took away (state -1: not readable).
+  public static native func MayHold(hold: Bool, teleportOnly: Bool) -> Bool
+  public static native func HoldLost(held: Bool, state: Int32) -> Bool
   public static native func MovesKinematic(kinematic: Bool, hold: Bool, held: Bool, teleportOnly: Bool, first: Bool, gap: Float) -> Bool
   public static native func MoveStep(step: Float) -> Float
   // Why it is teleported: 0 first, 1 the path off, 2 it does not follow, 3

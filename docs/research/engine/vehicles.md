@@ -1220,3 +1220,30 @@ on kinematic bodies dropped`, at most every 600 frames). Every platform,
   `LeaveTraffic`, at the hold and at each move that finds the bit back),
   the crowd keeping its agent (and its despawn); never put back. The stall
   line says `in traffic`. [2.5-untested]
+- **The hold taken away** (pair-partner-riders at main 6d0b2c1f,
+  2026-12-06 12:56, host instance a's log): body 10295945, a parked crowd
+  car of ours (hand-over flags 32: no driver) handed to the partner with
+  its two riders, was held at 12:56:28.5 without bit `0x1` (no `left the
+crowd's traffic state` line, which the one hand-over of a moving crowd
+  car at 12:53 logged, `0x101 -> 0x100`, and which followed); 1.6 s later
+  it stalled 4.4 m off with a driver, `a crowd vehicle true`, in traffic
+  (`IsInTrafficPhysicsState`, `0x14081c4c8`: bit `0x1` while its globals
+  `0x143917058` = 1 and `0x143917090` = 0, read live on instance a). Every
+  move in between found `0x1` without `0x100`: the hold bit was cleared
+  and the traffic bit set after the hold, by an engine path. Candidates:
+  2793083181 (`0x142b94c98`, clears every bit) from the vehicle AI
+  commands' `0x142fd3630` (places the car at a `WorldPosition`, then clears
+  all; its caller `0x142fd2dc4` is in a vtable at `0x1437b7dc8`),
+  `0x142c76420` (questForcePhysicsWakeUp's area) and DriveToPoint; the
+  bit set again by 3560837705 (`0x14081fdc0`, a traffic object adopting
+  its vehicle: setter `0x1`, then `0x40` cleared, reached through a vtable
+  at `0x143075550`). Which ran is not known. [2.5-verified: the log, the
+  live read] for the state, [2.5-static] for the candidates
+- **tandem since**: the hold is asked again at every move
+  (`moves::MayHold(hold, teleportOnly)`), which sets `0x100` back and
+  takes the car out of traffic again; a hold found gone is said once per
+  body (`moves::HoldLost`, `lost its kinematic hold (physics state N,
+…)`) and counted in the move report; the stall line gives the raw
+  `physics state` (`TandemWheels.PhysicsState`). If the state then shows
+  `0x1` re-set at every frame, the engine's take-out (2725384453) is the
+  next step, the crowd's despawn of the car to be kept. [2.5-untested]

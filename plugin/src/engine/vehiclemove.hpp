@@ -41,6 +41,11 @@ bool CanHoldVehicles();
 bool HoldVehicle(RED4ext::ent::Entity *entity, bool on);
 // The state bit is set now.
 bool VehicleHeld(RED4ext::ent::Entity *entity);
+// The whole physics state (vehicleBaseObject +0x260: 0x1 traffic, 0x10
+// asleep, 0x100 our hold…, §13.155), -1 when not a vehicle of the measured
+// class with a body: what the stall line says (VehicleMoves.reds), and
+// whether a hold was taken away (moves::HoldLost). Game thread.
+std::int32_t VehiclePhysicsState(RED4ext::ent::Entity *entity);
 
 // Whether the engine's teleport may run on this entity now (puppets.md
 // §13.198): anything but a vehicle of the measured class, or a vehicle

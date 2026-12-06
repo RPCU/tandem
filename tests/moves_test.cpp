@@ -75,10 +75,10 @@ TEST_CASE("moves: a body at rest where its owner says is left alone; when it is 
   CHECK(moves::Paused(false, 0.0f));
   CHECK_FALSE(moves::Paused(true, 0.0f));
   CHECK_FALSE(moves::Paused(false, 0.01f));
-  CHECK(moves::MayHold(true, false, false));
-  CHECK_FALSE(moves::MayHold(false, false, false));
-  CHECK_FALSE(moves::MayHold(true, true, false));
-  CHECK_FALSE(moves::MayHold(true, false, true));
+  // mayHold(hold, teleportOnly): asked again every frame, held or not.
+  CHECK(moves::MayHold(true, false));
+  CHECK_FALSE(moves::MayHold(false, false));
+  CHECK_FALSE(moves::MayHold(true, true));
   // movesKinematic(kinematic, hold, held, teleportOnly, first, gap)
   CHECK(moves::MovesKinematic(true, false, false, false, false, 8.0f));
   CHECK(moves::MovesKinematic(true, true, true, false, false, 1.0f));
@@ -121,4 +121,22 @@ TEST_CASE("moves: a held vehicle leaves the crowd's lane drive; nothing else doe
   CHECK_FALSE(moves::LeavesTraffic(kDrivenKinematically));
   CHECK_FALSE(moves::LeavesTraffic(kDrivenKinematically | 0x10));
   CHECK_FALSE(moves::LeavesTraffic(0));
+}
+
+TEST_CASE("moves: a hold the engine took away is said, and asked again") {
+  using moves::kDrivenKinematically, moves::kTrafficPhysics;
+  constexpr auto held = static_cast<std::int32_t>(kDrivenKinematically);
+  constexpr auto traffic = static_cast<std::int32_t>(kTrafficPhysics);
+  // pair-partner-riders 2026-12-06: held, then the traffic bit alone.
+  CHECK(moves::HoldLost(true, traffic));
+  CHECK(moves::HoldLost(true, 0));
+  CHECK(moves::HoldLost(true, 0x10));
+  // Still held (in traffic too: LeavesTraffic takes it out).
+  CHECK_FALSE(moves::HoldLost(true, held));
+  CHECK_FALSE(moves::HoldLost(true, held | traffic));
+  // Not ours to hold yet, or the state not readable.
+  CHECK_FALSE(moves::HoldLost(false, traffic));
+  CHECK_FALSE(moves::HoldLost(true, -1));
+  // Asked again, the hold comes back whatever took it.
+  CHECK(moves::MayHold(true, false));
 }
