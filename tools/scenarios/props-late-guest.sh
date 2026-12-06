@@ -8,14 +8,14 @@ ensure host
 node_prop
 mark
 # Alone in our session: ours to follow, the record ours.
-cmd props push "$prop/$prop_part"
+cmd props push 2 toward "$prop/$prop_part"
 expect "props: pushed node $prop/$prop_part at [0-9.]+ m/s: ours" 5
 expect "props: $prop part $prop_part moves here: ours to say" 5
 expect "props: $prop part $prop_part at rest at \\(.*\\): told" 20
 query body prop "$prop/$prop_part"
 read -r bx by bz how _ <<<"$body"
 expect_value "$how" = still
-# The guest comes after: the record is all it hears of the bag.
+# The guest comes after: the record is all it hears of the piece.
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body male
 expect 'joined \(player [0-9]+' 30
 expect_peer "prop $prop at rest at \\(" 15

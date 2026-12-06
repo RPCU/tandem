@@ -74,6 +74,24 @@ std::uint64_t NodePart(std::uint8_t instance);
 // The instance a Fracture's component names, if it is a node's.
 std::optional<std::uint8_t> NodePartOf(std::uint64_t component);
 
+// A break is the game's that runs the prop (or a V's real hit's), never our
+// placing's: our instance of a world node held to another game's word, or
+// put somewhere by us (a rest, a put back), takes no damage while so, nor
+// kShieldUs after it is given back to our physics. A rest put where our
+// world has something else (another prop, a pose that sinks it into the
+// ground) shoves it once its collisions are back, and the destructible bag
+// broke on the guest 0.4 s after its rest was put, told as a break no game
+// decided (props-guest 2026-12-06). Its hits still wake it; another game's
+// break is still replayed (NodeBreak passes by the shield).
+inline constexpr std::uint64_t kShieldUs = 1'000'000;
+inline constexpr std::uint64_t kShieldHeld = ~std::uint64_t{0};
+// Until when a node instance is shielded: while `held` (held or being put),
+// until it is let go (kShieldHeld); given back at `nowUs`, kShieldUs more.
+std::uint64_t ShieldUntil(bool held, std::uint64_t nowUs);
+// Whether a hit at `nowUs` on an instance shielded until `untilUs` is
+// damage-free.
+bool Shielded(std::uint64_t untilUs, std::uint64_t nowUs);
+
 // A touch on our instance of a prop another game runs, step by step (the
 // scripts' Answer, each tick): told to its owner (PropPush) once the prop
 // moved kRestMove from where it stood; put back there when its owner said

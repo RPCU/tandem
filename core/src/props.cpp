@@ -64,6 +64,14 @@ Kick KickStep(bool told, float moved, std::uint64_t sinceUs) {
   return sinceUs >= kPushAnswerUs ? Kick::Drop : Kick::Wait;
 }
 
+std::uint64_t ShieldUntil(bool held, std::uint64_t nowUs) {
+  if (held || nowUs > kShieldHeld - kShieldUs)
+    return kShieldHeld;
+  return nowUs + kShieldUs;
+}
+
+bool Shielded(std::uint64_t untilUs, std::uint64_t nowUs) { return nowUs < untilUs; }
+
 bool NodeTouched(bool simulated, bool kinematic, float speed, float fromV, bool woke) {
   const bool moving = std::isfinite(speed) && speed >= kNodeTouchSpeed;
   return simulated && !kinematic && (moving || woke) && fromV <= kShareRange;

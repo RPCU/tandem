@@ -618,6 +618,13 @@ OnNotifyAboutFracture` came, 31 ms after a test push of the bag
   endurance 50 (255 / 50 = 5.1 per unit); the box: 2 instances, 1, 1, 21.
   Each instance's `instanceTransforms` entry 0 lies at its node's place.
   530 such instances streamed in round the test field. [2.5-verified]
+- **A real push breaks the bag** (2026-12-06, props-host and props-guest
+  on instances c and a, the body natives called since c42ba7e6): pushed at
+  4 m/s (1 m/s up) into the postal box, the bag broke on the game that ran
+  it, the box woke and came to rest whole; on the guest, the bag put at
+  the mock host's rest (2 m east, the mock's own pose) broke 0.44 s after
+  it got its collisions back, told as a break. Its endurance 50 makes
+  about 50 N·s of impulse its whole health. [2.5-verified]
 
 ### 13.173 An explosive's exploded look without its blast (2026-11-28, read in final.reds, not run)
 

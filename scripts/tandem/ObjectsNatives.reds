@@ -154,6 +154,11 @@ public native class TandemObjects extends IScriptable {
   // (true), or has its node's own collisions again, asleep (false). False:
   // no world node's body by that name.
   public static native func NodeHold(node: EntityID, part: Int32, held: Bool) -> Bool
+  // A world node's instance takes no damage while held to another game's
+  // word or put somewhere by us (true), nor a second after it is let go
+  // (false): its break is its owner's, never our placing's. False: no
+  // destructible world node's body by that name.
+  public static native func NodeShield(node: EntityID, part: Int32, held: Bool) -> Bool
   // Wake a world node's instance the engine's way before ours moves it
   // (touch: as our V's touch, which NodeTouches then finds; else for another
   // game's word). False: no such world node's body with a hit listener.

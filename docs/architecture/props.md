@@ -131,6 +131,17 @@ push`, another V's push given, held to another game's word, put at a
   collisions on, a bag broke the box beside it, then itself once put at
   its rest, and read 2,090 m off (its body gone: 0 0 0), props-guest
   2026-12-05.
+- **Shielded** (`NodeShield`, `props::ShieldUntil`): a break is decided by
+  the game that runs the prop (or a V's real hit), never by our placing.
+  Our destructible instance held to another game's word, or put somewhere
+  by us (a rest, a put back, the test reset), takes no damage meanwhile,
+  nor 1 s (`props::kShieldUs`) after it is given back: the instanced node's
+  hit listener is hooked, and a shielded instance's hit reaches it as a
+  wake alone (no impulse, none applied: §13.215). Unshielded, the
+  destructible bag broke 0.4 s after its rest was put (given back touching
+  something), and that break was told (props-guest 2026-12-06). Another
+  game's break is still replayed (`NodeBreak` calls the listener past the
+  hook).
 - **Put somewhere** (a rest, a put back, the test reset; any prop; §13.215): the
   engine queues a body's changes for its next physics step, a later one
   of a kind overwriting the first, so kinematic on, put, kinematic off in
@@ -216,7 +227,8 @@ checked once a second (32 entries at most).
   prop), `Record` (the rests, its digest), `Track` (drawing in the past),
   `Budget`, packing; `NodeId` (a world node's name: its setup's pose
   hashed, research §13.212) and `NodeTouched` (a node body physics moves,
-  near our V), `NodePart` (a broken instance told as a break), `Placed`
+  near our V), `NodePart` (a broken instance told as a break),
+  `ShieldUntil` (no damage while held or put), `Placed`
   (a rest put once):
   "World nodes" above.
   `core/src/endpoint_props.cpp`: the session.
@@ -235,8 +247,9 @@ checked once a second (32 entries at most).
   game's scripts handle it only on `ActivatedDeviceTrap`); a body by its
   name (`BodyIn`: an entity's part, else a node's instance).
 - Commands: `tools/game.sh cmd props` (counts), `props look [HEX]`,
-  `props push [M/S] [HEX]` (the prop named, else the one V looks at, as
-  our V's touch: ours, or a push to the owner), `props at HEX`,
+  `props push [M/S] [toward] [HEX]` (the prop named, else the one V looks
+  at, as our V's touch: ours, or a push to the owner; away from V, or
+  toward it), `props at HEX`,
   `props parts HEX` (each body of an entity, how it stands),
   `props find [M]` (the physics props round V); `test query prop HEX` (the body's place, how it
   stands, the entity's place). A prop past part 0 is named `HEX/PART`;
@@ -256,10 +269,10 @@ player's word.
 
 - **props-host**: the game hosts, the mock guest beside our V; a world
   node's body by the test field (`node_prop`, below) pushed by
-  `props push ID/PART` as a touch: our game finds it moving and follows
-  it. Checks: the mock hears it move and rest, the rest it heard is where
-  the game's body lies (within 0.25 m); the game is not held by anyone;
-  node touches were found. Look for: the bag tumbling as alone.
+  `props push 2 toward ID/PART` as a touch: our game finds it moving and
+  follows it. Checks: the mock hears it move and rest, the rest it heard is
+  where the game's body lies (within 0.25 m); the game is not held by
+  anyone; node touches were found. Look for: the piece tumbling as alone.
 - **props-guest**: the game joins a mock host beside the node's body; the
   mock moves it 2 m east (`--prop E/P`). Checks: our instance held to the
   host's word, then at rest within 0.25 m of the host's rest, given back
@@ -282,9 +295,13 @@ ID/PART` breaks a destructible node's instance here as a hard hit would:
   piece (a drum) or a dynamic mesh node (a coffee machine, V goes there).
 - `node_prop [KIND]` (`tools/scenario.sh`) takes the first `KIND ID/PART
 X Y Z` (`nodeprop ID/PART X Y Z`, `nodebreak`, `dynprop`) of `tools/scenarios/placed.txt` our game has in its world (`test
-query prop ID/PART`): a rolled camping bag and a postal box 14 m from
-  where the test reset leaves V, from `task re:sectors -- props` (2.50
-  sectors). No search, no break.
+query prop ID/PART`): two pieces of a cardboard pile 16 m from where the
+  test reset leaves V, from `task re:sectors -- props` (2.50 sectors), not
+  destructible: a run never leaves the next one a broken prop (the rolled
+  camping bag before them, destructible, broke on the postal box beside
+  it at a 4 m/s push and stayed broken for the runs after, 2026-12-06:
+  only a stream-in again mends it, not the test reset). No search, no
+  break.
 - **props-break-host** (an entity's body, as props-host was before
   2026-12-05): our V breaks a breakable and a part it frees falls
   (`break_prop`, below): our game follows it (the break's freed parts,

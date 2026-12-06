@@ -1,4 +1,4 @@
-# As a host: our V pushes a world node's body (a bag by the test field, no entity), our game finds it moving and follows it, and it comes to rest in the mock guest's view where it lies here
+# As a host: our V pushes a world node's body (a cardboard piece by the test field, no entity), our game finds it moving and follows it, and it comes to rest in the mock guest's view where it lies here
 # shellcheck shell=bash disable=SC2317,SC2154
 # regression: passed in game 2026-11-29 (sweep; an entity prop then)
 # Where: the sectors' data (node_prop: tools/scenarios/placed.txt), 14 m
@@ -6,7 +6,7 @@
 # Verdict: our game finds the pushed body moving (ours: we run the area)
 # and follows it; the rest the mock guest heard is where our body lies
 # (within 0.25 m, test query prop), nothing holds it here.
-# To look at: the bag tumbling as alone.
+# To look at: the cardboard piece tumbling as alone.
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body male
 expect 'joined \(player [0-9]+' 30
@@ -15,7 +15,7 @@ node_prop
 mark
 # Our V's push, as a touch: the body flies; no touch is told of a node, so
 # our game must find it moving.
-cmd props push "$prop/$prop_part"
+cmd props push 2 toward "$prop/$prop_part"
 expect "props: pushed node $prop/$prop_part at [0-9.]+ m/s: ours" 5
 expect "props: $prop part $prop_part moves here: ours to say" 5
 expect_peer "prop $prop moves at \\(" 10

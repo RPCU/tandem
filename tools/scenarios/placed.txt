@@ -18,13 +18,17 @@ mine 10 40 -2288.29 -2934.09 122.72
 nest 0 60 -1902.84 -2285.49 345.26
 # nodeprop ID/PART X Y Z: a world node's body (props.md, "World nodes"),
 # its name in every game and where its sector puts it, from
-#   task re:sectors -- props --near -915 1879.5 25
-# (2.50 sectors, read 2026-12-05; research §13.212). By the test field,
-# 14 m west of where the test reset leaves V: a rolled camping bag and a
-# postal box, simulationType unset (Dynamic), exterior_-15_29_0_0. Names
-# with no leading zero (the game's logs write ids without them).
-nodeprop 42f1bed22723ba1c/0 -927.73 1874.13 36.47
-nodeprop c26c560a4a90783d/0 -927.82 1874.31 36.63
+#   task re:sectors -- props --near -927 1874 12
+# (2.50 sectors, read 2026-12-06; research §13.212). By the test field,
+# 16 m west of where the test reset leaves V: a cardboard pile's pieces,
+# simulationType unset (Dynamic), not destructible: a push never breaks
+# one, so a run leaves the next one a whole prop (the rolled camping bag
+# 42f1bed22723ba1c/0, destructible, broke on the postal box 20 cm beside
+# it and stayed broken for every later run, 2026-12-06). Pushed toward V
+# (`props push 2 toward`): clear of the garbage bags 0.8 m west of them.
+# Names with no leading zero (the game's logs write ids without them).
+nodeprop ea9ee5726dec7865/1 -927.79 1869.61 36.13
+nodeprop ea9ee5726dec7865/3 -927.80 1868.50 36.13
 # nodebreak ID/PART X Y Z: a destructible world node's body (isDestructible,
 # exterior_-15_29_0_0) for props-node-break*: a break lasts (the game keeps
 # it), so each run takes the first one still whole.
