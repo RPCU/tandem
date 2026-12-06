@@ -73,25 +73,38 @@ pcmd takedown kill
 expect_partner 'takedowns: host accepted our takedown on [0-9]+' 10
 # (c) A MaxTac trooper's mantis blades against the partner: its hit is ours
 # to compute, the partner's game runs it on its V when its proxy's swing
-# lands there, and the partner's blades block it.
+# lands there, and the partner's blades block it. The partner's V immortal
+# and its block held from the first swing on: the trooper strikes within
+# 3 s of its spawn, four blows of 27 % a second apart, and a block begun
+# after them found the V down, nothing more landing (2026-12-06: each blow
+# landed unblocked, our V 98 degrees off the proxy's facing, before the
+# pilot ran).
 cmd npc hostile clear
 pcmd revive fresh
 pcmd test stamina full
 pcmd god heal
+pcmd god immortal
 pcmd test arms Items.MantisBlades
 expect_partner 'test arms: Items.MantisBlades \(Cyb_MantisBlades\) installed and drawn' 13
 mark
 pmark
 cmd npc threats spawn puppets side Character.maxtac_av_mantis_wa
 expect "npc hostile: combat target player [0-9]+'s puppet" 30
+pgame pilot run tools/pilot/routines/block-hold.pilot >"$out/pilot-partner-block.log" 2>&1 &
+blocking=$!
 expect_partner "npcs: hit by npc [0-9]+: [0-9.]+ physical, .*, type (7|12), attack $RECORD" 45
 expect_partner "npcs: npc [0-9]+'s melee hit on our V held [0-9.]+ ms" 5
+pause 4 # settle: the screenshot shows the partner blocking (its pilot holds the block meanwhile)
 pshot pair-arms-maxtac-partner
-pgame pilot run tools/pilot/routines/block-hold.pilot >"$out/pilot-partner-block.log" 2>&1 || note "partner pilot (block): $(tail -2 "$out/pilot-partner-block.log" | tr '\n' ' ')"
+wait "$blocking" || note "partner pilot (block): $(tail -2 "$out/pilot-partner-block.log" | tr '\n' ' ')"
+# What the partner's defence read of each blow (its proxy's facing against
+# its V's, block and parry states; research §13.219): said before the verdict.
+note "maxtac blows on the partner: $(psince | grep -cE "melee hit lands on our V") landed, $(psince | grep -cE "melee hit lands on our V: (blocking 1|blocking [0-9.]+, parrying 1)") blocking or parrying; the last: $(psince | grep -oE "blocking [^,]*, parrying [^,]*, facing [0-9.]+ degrees.*m off" | tail -1)"
 expect "outcomes: player [0-9]+ (blocked|parried) [0-9]+'s attack: it gets the recoil" 10
 cmd npc hostile clear
 pcmd revive fresh
 pcmd god heal
+pcmd god off
 pcmd test arms holster
 reject 'watchdog: game thread silent'
 reject_partner 'watchdog: game thread silent'
