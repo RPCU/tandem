@@ -1,4 +1,4 @@
-# Two games, the partner 80 m from our V on a street with traffic: each of our cars near the partner shows the same riders on both games, drivers included
+# Two games, the partner 78 m from our V on a street with traffic: each of our cars near the partner shows the same riders on both games, drivers included
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
 # A crowd car's riders exist only near its game's camera and V (engine
@@ -8,11 +8,14 @@
 # 20 m of the partner for their riders (traffic.md, "Occupants"). Compared:
 # each car the host runs within 20 m of the partner's V and within 90 m of
 # the host's (its NPCs are shared within 100 m of its V, regions::kShare).
-# RIDERS_AT names another street, RIDERS_DX/RIDERS_DY the partner's offset.
+# RIDERS_AT: our V's spot; RIDERS_PARTNER: the partner's, 70 to 90 m off on
+# a street with traffic (fixtures or "X Y Z [YAW]"; default kabuki-market
+# and kabuki-east-road, 78 m apart: kabuki-market's spot 80 m east, at its
+# height, was under the pavement there: the partner fell through, 2026-12-06).
 ensure host
 partner_join
 at "${RIDERS_AT:-kabuki-market}"
-pat "$(spot "${RIDERS_AT:-kabuki-market}" | awk -v dx="${RIDERS_DX:-80}" -v dy="${RIDERS_DY:-0}" '{ print $1 + dx, $2 + dy, $3, $4 }')"
+pat "${RIDERS_PARTNER:-kabuki-east-road}"
 pause 25 # settle: the street fills around both Vs and is shared (no line says it is full)
 # "id ours|proxy seats metres-from-this-game's-V", a line per car.
 # shellcheck disable=SC2016 # awk's own fields
