@@ -80,6 +80,7 @@ public class TandemTestReset {
       let gods = GameInstance.GetGodModeSystem(system.GetGameInstance());
       gods.RemoveGodMode(player.GetEntityID(), gameGodModeType.Invulnerable, n"Default");
       gods.RemoveGodMode(player.GetEntityID(), gameGodModeType.Immortal, n"Default");
+      TandemGodMode.Set(system.GetGameInstance(), player, 0);
       let pools = GameInstance.GetStatPoolsSystem(system.GetGameInstance());
       let health = pools.GetStatPoolValue(Cast<StatsObjectID>(player.GetEntityID()), gamedataStatPoolType.Health, true);
       let points = pools.GetStatPoolValue(Cast<StatsObjectID>(player.GetEntityID()), gamedataStatPoolType.Health, false);
@@ -185,16 +186,16 @@ public class TandemTestReset {
       TakeOverControlSystem.ReleaseControl(this.m_game);
       TandemNative.Log(s"test reset: out of our V's remote view (\(TandemRemoteView.SortName(remote.sort)))");
     }
-    // Our V's own god mode from "god on" (Revive.reds keeps its own), and
-    // "god immortal"'s V kept up at the floor, "god on"'s Invulnerable
-    // override back to Immortal.
+    // Our V's own god mode from "god on" or "god immortal" (GodMode.reds),
+    // and the revive's V kept up by it.
     let revive = TandemRevive.Of(this.m_game);
     if IsDefined(revive) {
-      revive.TestImmortal(false, false);
+      revive.TestImmortal(false);
     }
     let gods = GameInstance.GetGodModeSystem(this.m_game);
     gods.RemoveGodMode(player.GetEntityID(), gameGodModeType.Invulnerable, n"Default");
     gods.RemoveGodMode(player.GetEntityID(), gameGodModeType.Immortal, n"Default");
+    TandemGodMode.Set(this.m_game, player, 0);
     // Healed, and what keeps hurting or slowing it gone.
     GameInstance.GetStatPoolsSystem(this.m_game).RequestSettingStatPoolValue(Cast<StatsObjectID>(player.GetEntityID()), gamedataStatPoolType.Health, 100.0, null, true);
     StatusEffectHelper.RemoveAllStatusEffectsByType(player, gamedataStatusEffectType.Bleeding);

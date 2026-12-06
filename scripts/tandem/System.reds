@@ -1598,24 +1598,28 @@ public class TandemSystem extends ScriptableSystem {
       // "god immortal": it takes its hits, its health drops, but not to death.
       let player = GetPlayer(this.GetGameInstance());
       let gods = GameInstance.GetGodModeSystem(this.GetGameInstance());
-      // In a session our V is Immortal already (Revive.reds) and goes down
-      // at the floor: "god immortal" keeps it up there, "god on" makes the
-      // revive's override Invulnerable (it hides V's own: "has false", and
-      // V went down: pair-arms, 2026-12-05).
+      // In a session our V would go down at the end of its health: "god
+      // immortal" and "god on" keep it up (Revive.reds).
       if IsDefined(this.m_revive) {
-        this.m_revive.TestImmortal(!Equals(command, "god off"), Equals(command, "god on"));
+        this.m_revive.TestImmortal(!Equals(command, "god off"));
       }
+      // V's own god modes, and the override that counts over a quest's
+      // (GodMode.reds).
       if Equals(command, "god immortal") {
         gods.RemoveGodMode(player.GetEntityID(), gameGodModeType.Invulnerable, n"Default");
         let c = gods.AddGodMode(player.GetEntityID(), gameGodModeType.Immortal, n"Default");
+        TandemGodMode.Set(this.GetGameInstance(), player, 1);
         TandemNative.Log(s"god immortal: immortal \(c)");
       } else if Equals(command, "god on") {
         let a = gods.AddGodMode(player.GetEntityID(), gameGodModeType.Invulnerable, n"Default");
         let b = gods.AddGodMode(player.GetEntityID(), gameGodModeType.Immortal, n"Default");
-        TandemNative.Log(s"god on: invulnerable \(a), immortal \(b), has \(gods.HasGodMode(player.GetEntityID(), gameGodModeType.Invulnerable))");
+        TandemGodMode.Set(this.GetGameInstance(), player, 2);
+        let has = gods.HasGodMode(player.GetEntityID(), gameGodModeType.Invulnerable);
+        TandemNative.Log(s"god on: invulnerable \(a), immortal \(b), has \(has)");
       } else {
         gods.RemoveGodMode(player.GetEntityID(), gameGodModeType.Invulnerable, n"Default");
         gods.RemoveGodMode(player.GetEntityID(), gameGodModeType.Immortal, n"Default");
+        TandemGodMode.Set(this.GetGameInstance(), player, 0);
       }
       TandemNative.Log(s"\(command)");
     } else if Equals(command, "test reset") {
