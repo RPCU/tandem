@@ -1812,8 +1812,8 @@ element(i))`, then sets the size to one less (`0x1407BB740`). The element
   So every stage `ProcessPipeline` calls (`PreProcess`, `Process` and its
   `DealDamages`, `ProcessHitReaction`, `PostProcess`, and each wrap of
   them) runs on a job worker, two hits of one frame on two threads at
-  once. Whether those jobs can overlap our script tick (a `DelaySystem`
-  callback) is not read: the fix holds either way. [2.5-static]
+  once. They never overlap our script tick (a `DelaySystem` callback):
+  §13.229. [2.5-static]
 - **What follows.** A wrap of a DamageSystem method may change only the
   hit it runs (each hit is one job's) and queue the rest for the tick: the
   strike, forwarded hit and shown hit of ours are fields added to
