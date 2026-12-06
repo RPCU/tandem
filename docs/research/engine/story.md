@@ -1509,7 +1509,7 @@ mr_hands_fixers_loop`), `dynamic_events`, `combat_zone_convoy`,
   an inline phase (the data terminals' variants and fast-travel point),
   `ep1_dynamic_events` (Dogtown's trigger too), the convoys and drones.
   No node of this graph writes a fact, a journal entry, a call or a pin:
-  open-world gating only (tandem's router, `openworld::kRouterPhases`).
+  open-world gating only (a router by tandem's rule, `story::Router`).
   `ep1_active` is set by `ep1.questphase` as Phantom Liberty's story
   opens (also `q110b`, `mq303`, `bugfixing.questphase`); `ep1_installed`
   by `ep1.quest` on every game with Phantom Liberty. So the communities

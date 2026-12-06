@@ -14,6 +14,8 @@
 #include <map>
 #include <optional>
 #include <set>
+#include <span>
+#include <string_view>
 #include <vector>
 
 namespace tandem::story {
@@ -547,17 +549,48 @@ bool HeldFrozen(FreezePhase phase, FrozenNode node);
 // community and gate behind Dogtown's unfreezing trigger: refused as the
 // story's, they never ran on a guest (openworld-dogtown, 2026-12-06).
 FreezePhase StartedPhase(FreezePhase own, FreezePhase started);
-// What a node of a router (openworld::kRouterPhases, and its inline phases)
-// is to the freeze, when its phase is otherwise the story's: a phase node
-// starting a phase resource (`startsResource`) is the class of that phase
-// (`started`; Story when it is in no list: it waits); any other node (a
+// A router: a phase otherwise the story's whose graph only gates the open
+// world, read from the game's data as it runs (no phase named, so an
+// expansion's are found as Phantom Liberty's ep1_open_world is): its own
+// nodes run on a frozen guest, each phase it starts is classed by itself.
+// The node classes (RTTI names) a router's graph may hold: flow (input,
+// output, pauses and conditions on facts or triggers, hubs, logic gates,
+// deletion markers), phase starts, and the world nodes and prefab variants
+// the open world sets from facts. None that writes the story, acts on a V
+// or switches a community (journal, phone, pins, facts, scenes, rewards,
+// items, events, the game's managers, spawners). Mirrored by
+// tools/archive/worldstate.py GATING_NODES (the host's world's router gates).
+inline constexpr std::array<std::string_view, 10> kGatingNodes{
+    "questInputNodeDefinition",          "questOutputNodeDefinition",
+    "questPhaseNodeDefinition",          "questPauseConditionNodeDefinition",
+    "questConditionNodeDefinition",      "questLogicalHubNodeDefinition",
+    "questLogicalAndNodeDefinition",     "questLogicalXorNodeDefinition",
+    "questDeletionMarkerNodeDefinition", "questWorldDataManagerNodeDefinition",
+};
+// One node of a phase's graph, as the plugin reads it: of a kGatingNodes
+// class; a phase node starting a phase resource, and that phase's class.
+struct GraphNode {
+  bool gating{};
+  bool startsResource{};
+  FreezePhase started{FreezePhase::Story};
+};
+// Whether a phase is a router by its graph's nodes: every one of a gating
+// class, and (a resource's phase) one starting a phase that is not the
+// story's; an inline phase a router's node starts needs only the first
+// (it is the router's own). Empty or unreadable: not one.
+bool Router(std::span<const GraphNode> nodes, bool inlinePhase);
+// What a node of a router is to the freeze: a phase node starting a phase
+// resource (`startsResource`) is the class of that phase (`started`; Story
+// when it is in no list: it waits); any other node of a gating class (a
 // condition on a world fact, a hub, a world toggle, a phase node with an
-// inline graph) is the open world's and runs. ep1_open_world's pauses on
-// `ep1_active` and `ep1_side_content`, refused as the story's, kept
-// Dogtown's vendors, encounters, sandbox activities and Mr. Hands' gigs
-// from ever starting on a guest whose own Dogtown was shut, grouped with a
-// host whose was open (2026-12-06).
-FreezePhase RouterNode(bool startsResource, FreezePhase started);
+// inline graph that is a router) is the open world's and runs; one of
+// another class (`gating` false: a phase misread as a router) the story's.
+// ep1_open_world's pauses on `ep1_active` and
+// `ep1_side_content`, refused as the story's, kept Dogtown's vendors,
+// encounters, sandbox activities and Mr. Hands' gigs from ever starting on
+// a guest whose own Dogtown was shut, grouped with a host whose was open
+// (2026-12-06).
+FreezePhase RouterNode(bool gating, bool startsResource, FreezePhase started);
 
 // Text replies need no arbiter here: the host applies them in the order
 // they arrive, on its game thread, and a reply whose choice entry is no

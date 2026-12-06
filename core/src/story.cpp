@@ -715,7 +715,21 @@ FreezePhase StartedPhase(FreezePhase own, FreezePhase started) {
   return own == FreezePhase::Story ? started : own;
 }
 
-FreezePhase RouterNode(bool startsResource, FreezePhase started) {
+bool Router(std::span<const GraphNode> nodes, bool inlinePhase) {
+  if (nodes.empty())
+    return false;
+  bool opens = inlinePhase;
+  for (const auto &node : nodes) {
+    if (!node.gating)
+      return false;
+    opens = opens || (node.startsResource && node.started != FreezePhase::Story);
+  }
+  return opens;
+}
+
+FreezePhase RouterNode(bool gating, bool startsResource, FreezePhase started) {
+  if (!gating)
+    return FreezePhase::Story;
   return startsResource ? started : FreezePhase::World;
 }
 
