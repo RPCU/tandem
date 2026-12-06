@@ -58,6 +58,13 @@ struct NpcScale {
 // 1..maxLevel.
 float NpcShift(const NpcScale &npc);
 
+// Owner: whether an NPC's level is said (NpcLevel): its body's power level
+// within 1..proto::kMaxLevel. A body whose stats are gone (despawning, its
+// stats object released) reads level 0 and health 0: nothing to say, and a
+// 0 would read as "not told" on its proxies (ProxyShift), dropping the level
+// they carry.
+bool SaysNpcLevel(float level);
+
 // Guest: the modifier a proxy should carry so that its power level is the
 // host's NPC's (`hostNpcLevel`), given its level now and our modifier on it.
 float ProxyShift(float level, float applied, float hostNpcLevel);

@@ -80,6 +80,18 @@ TEST_CASE("a moved NPC stays within the game's levels") {
   CHECK(NpcShift({.level = 75.f, .hostLevel = 30.f, .sessionLevel = 40.f}) == 0.f);
 }
 
+TEST_CASE("an owner says a level its NPC's body has") {
+  CHECK(SaysNpcLevel(1.f));
+  CHECK(SaysNpcLevel(27.f));
+  CHECK(SaysNpcLevel(float{proto::kMaxLevel}));
+  // props-break-host (2026-12-06): bodies taken away by a teleport read
+  // level 0, health 0, and their proxies were told "not told".
+  CHECK_FALSE(SaysNpcLevel(0.f));
+  CHECK_FALSE(SaysNpcLevel(0.5f));
+  CHECK_FALSE(SaysNpcLevel(float{proto::kMaxLevel} + 1.f));
+  CHECK_FALSE(SaysNpcLevel(std::numeric_limits<float>::quiet_NaN()));
+}
+
 TEST_CASE("a proxy takes the host's NPC's level, whatever our game gave it") {
   CHECK(ProxyShift(10.f, 0.f, 30.f) == 20.f);
   CHECK(ProxyShift(30.f, 20.f, 30.f) == 20.f); // already there: the same modifier

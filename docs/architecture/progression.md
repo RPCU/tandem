@@ -70,7 +70,8 @@ tandem does, with the scenario that checks it in game.
      show it its level (`NpcLevel`, the owner's word: a guest owner's goes
      through the host, which checks the sender owns the NPC; kept for late
      joiners until the NPC goes; `tests/regions_endpoint_test.cpp`, "an
-     NPC's level is its owner's word");
+     NPC's level is its owner's word"); a body whose stats are gone reads
+     level 0 and says nothing (`progress::SaysNpcLevel`: 1..`kMaxLevel`);
    - takes the modifier off when the NPC is no longer shared and when the
      session ends. It is a plain `AddModifier`: never saved.
 4. Every game gives each proxy its owner's level (`progress::ProxyShift`:

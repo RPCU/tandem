@@ -36,6 +36,10 @@ float NpcShift(const NpcScale &npc) {
   return std::fabs(shift) < 0.01f ? 0.f : shift;
 }
 
+bool SaysNpcLevel(float level) {
+  return std::isfinite(level) && level >= 1.f && level <= float{proto::kMaxLevel};
+}
+
 float ProxyShift(float level, float applied, float hostNpcLevel) {
   if (hostNpcLevel <= 0.f)
     return 0.f; // not told yet: as our game made it
