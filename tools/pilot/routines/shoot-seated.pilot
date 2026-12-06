@@ -1,15 +1,16 @@
 # Our V seated in a car, at the wheel or a passenger, its gun drawn from
 # the seat (tools/game.sh cmd wheels draw): the pad's trigger (left mouse,
-# the seat's fire as on foot) pulled at the nearest NPC hostile to us, the
-# view on it, until it is down (pair-car-gunfight: driver combat and a
-# passenger leaning out). Not `act fire`: QuestForceShoot fired nothing
+# the seat's fire as on foot) pulled at the test ganger ("npc hostile": the
+# nearest hostile NPC of its record, not any hostile around), the view on
+# it, until it is down (pair-car-gunfight: driver combat and a passenger
+# leaning out). Not `act fire`: QuestForceShoot fired nothing
 # from a seat (autopilot.md §14.1.4).
 limit 90
 needs veh == 1
 sim car 0 0 seated
 sim npc hostile 0 12
 until hostile > 0 timeout 20
-act target hostile 40
+act target hostile 40 Character.kab_tyger_claws_biker1_ranged1_saratoga_ma
 check tid != 0
 if weapon == 0
   act equip weapon

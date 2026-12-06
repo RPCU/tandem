@@ -93,7 +93,8 @@ then a rename) at 20 Hz.
 | `pad`                                               | the game's last input came from a pad (`PlayerLastUsedPad`)                                      |
 
 **The actions** (`pilot N ACTION ARGS`, answered by `ack=N`):
-`target nearest|hostile [RANGE] | proxy | view | none`, `look target [S] |
+`target nearest|hostile [RANGE] | proxy | view | none` (RANGE then a
+character RECORD: that record only, a test's ganger), `look target [S] |
 X Y Z [S] | stop`, `equip weapon|slot1..slot4|fists|holster`,
 `fire [S] | stop`, `reload`, `ability [sandevistan|off]`, `heal`,
 `hurt PERCENT|all`, `hack [RECORD]`, `takedown grab|kill|nonlethal`,
@@ -103,7 +104,10 @@ X Y Z [S] | stop`, `equip weapon|slot1..slot4|fists|holster`,
 dead nor knocked out, a civilian only when no other stands; `summon`:
 V's active car, the call-vehicle button's way, `pilot: summon: our
 active car …`; only with none active the first car V owns, made the
-active one, `… no active car; our first car …`). `pilot probe` logs what could replace the pad one day
+active one, `… no active car; our first car …`; `mount`: V's called car
+within 15 m, else the vehicle V looks at, `pilot: vehicle: …` says
+which: looked at first, a crowd car with its driver was taken for V's
+own, `fail:seat_taken`, pair-car-gunfight 2026-12-06). `pilot probe` logs what could replace the pad one day
 (the game's own functional-test input system) without calling it.
 
 ## The pilot (`tools/pilot`, Go, standard library only)
