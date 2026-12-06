@@ -32,8 +32,12 @@ ensure host scene_test=on
 # stands at HOST_AT (vik-garage, 9 m off, facing the stool): beyond the 8 m
 # within which our own game starts Viktor's dialogue for our V. Viktor is
 # ours to run (our region): the partner's scene plays its own copy, held
-# back behind our Viktor's proxy and lent to its V near him (Npcs.reds
-# LendNear: shown, its talk choice the partner's), under our NPC's number.
+# back behind our Viktor's proxy, under our NPC's number (Npcs.reds
+# NpcOfTwin). Its own copy is there because the side characters' phase
+# (default_dialogs.questphase) runs on a frozen guest: it spawns Viktor as
+# its V comes within 25 m and starts his dialogue within 8 m; frozen with
+# the story, it never did, and the partner's scene had no Viktor
+# (2026-12-06 16:03, 17:44: `0 actor(s)`; research story.md §13.245).
 scene_at=${SCENE_AT:-vik-stool}
 PARTNER_KEYS=scene_test=on
 at "${HOST_AT:-vik-garage}"
@@ -48,10 +52,24 @@ pat "$scene_at"
 scene_info partner "$scene"
 [ -z "${HAND:-}" ] || pcmd story scene play hand "$HAND"
 pcmd story scene play cast on
-# shellcheck disable=SC2086 # (no entry: none passed)
-pcmd story scene play "$scene" $entry
-expect_partner 'scene play: (playing|refused)' 15
-psince | has -E 'scene play: playing' || fail "the partner's scene did not start: $(psince | grep -E 'scene play: refused' | tail -1 | sed 's/.*scene play: //')"
+# Its own Viktor dialogue may have taken its V already (within 8 m, as
+# ours does): then that one is listened in, and none is started beside it.
+own=''
+for _ in $(seq 1 5); do
+  if psince | has -E 'listen: our conversation 0x[0-9a-f]+ plays for the players near'; then
+    own=1
+    break
+  fi
+  pause 1 # settle: the partner's own dialogue taking its V, read once a second (5 s at most)
+done
+if [ -n "$own" ]; then
+  note "the partner's own Viktor dialogue took its V: listened in as it is"
+else
+  # shellcheck disable=SC2086 # (no entry: none passed)
+  pcmd story scene play "$scene" $entry
+  expect_partner 'scene play: (playing|refused)' 15
+  psince | has -E 'scene play: playing' || fail "the partner's scene did not start: $(psince | grep -E 'scene play: refused' | tail -1 | sed 's/.*scene play: //')"
+fi
 # Listen-in is for a conversation that holds V (tier 2 and up,
 # listen::ShareOf): one that gives V no part fails here, saying so.
 pause 3 # settle: the scene casts its actors and takes V (no line says when)

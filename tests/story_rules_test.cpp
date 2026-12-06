@@ -142,6 +142,28 @@ TEST_CASE("story rules: a private scene") {
   CHECK_FALSE(story::PrivateScene(false, 2, 1, true));
 }
 
+TEST_CASE("story rules: what runs on a frozen guest") {
+  using P = story::FreezePhase;
+  // The open world always; the story never, whatever the node.
+  CHECK(story::RunsFrozen(P::World, false, true, true));
+  CHECK(story::RunsFrozen(P::World, true, true, true));
+  CHECK_FALSE(story::RunsFrozen(P::Story, false, false, false));
+  CHECK_FALSE(story::RunsFrozen(P::Story, true, false, false));
+  // A gig apart from the host; an activity where our world leads.
+  CHECK_FALSE(story::RunsFrozen(P::Gig, false, true, false));
+  CHECK(story::RunsFrozen(P::Gig, false, false, true));
+  CHECK_FALSE(story::RunsFrozen(P::Activity, false, false, true));
+  CHECK(story::RunsFrozen(P::Activity, false, true, false));
+  // The side characters (pair-listen-vendor, 2026-12-06): their spawn sets
+  // and default dialogues run, grouped or not, so a guest's own Viktor
+  // stands at his clinic; a journal entry, a contact or call, a map pin of
+  // theirs waits as the story's.
+  CHECK(story::RunsFrozen(P::Characters, false, true, true));
+  CHECK(story::RunsFrozen(P::Characters, false, false, false));
+  CHECK_FALSE(story::RunsFrozen(P::Characters, true, true, true));
+  CHECK_FALSE(story::RunsFrozen(P::Characters, true, false, false));
+}
+
 TEST_CASE("story rules: the journal put back") {
   CHECK(story::SameState(0, 1));
   CHECK(story::SameState(1, 0));

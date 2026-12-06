@@ -37,7 +37,10 @@
 // open-world one
 // (by node path prefix, as Codeware's IsRelatedQuestNodePath). A phase is
 // recognised as open-world from its own resource or from an ancestor in
-// the context's phase stack (ExecuteGraph pushes each phase it runs).
+// the context's phase stack (ExecuteGraph pushes each phase it runs). The
+// side characters' default dialogues (kCharacters) run too, but for their
+// nodes that write the story (story::RunsFrozen): their spawn sets put a
+// guest's own Viktor at his clinic (research story.md §13.245).
 //
 // The hook may run on a job thread: it only reads engine memory (guarded)
 // and touches its own state under a mutex, and logs after releasing it.
@@ -51,6 +54,7 @@
 #include "access.hpp"
 #include "quests.hpp"
 #include "scenes.hpp"
+#include "tandem/story.hpp"
 
 #include <RED4ext/DynArray.hpp>
 #include <RED4ext/GameEngine.hpp>
@@ -133,6 +137,22 @@ constexpr const char *kPersonal[] = {
     R"(dlc\dlc6_apart\phases\dlc6_apart_judy_apartment.questphase)",
 };
 
+// The side characters where they live (Viktor, Misty, Judy, Kerry, the
+// named vendors…): one subphase each, which activates the character's spawn
+// set as V comes near and starts its default dialogue nearer still
+// (research story.md §13.240, §13.245). A frozen guest runs them as its own
+// surroundings, but for the nodes that write the story (kStoryWriters).
+constexpr const char *kCharacters[] = {
+    R"(base\quest\default_dialogs.questphase)",
+};
+// Those nodes (by RTTI class): a journal entry, a phone contact or call, a
+// map pin. Held as the story's are.
+constexpr const char *kStoryWriters[] = {
+    "questJournalNodeDefinition",
+    "questPhoneManagerNodeDefinition",
+    "questMappinManagerNodeDefinition",
+};
+
 using ExecuteNodeFn = std::uint8_t (*)(void *phase, void *node, void *context, const void *socket,
                                        void *outputs);
 using CreateContextFn = void *(*)(void *system, void *context, std::int32_t, std::int8_t,
@@ -161,6 +181,9 @@ struct WorldToggleTypes {
 };
 WorldToggleTypes g_toggleTypes; // set once, on the game thread, before the first pass
 std::atomic<std::uint64_t> g_togglesPassed{0};
+// kStoryWriters by RTTI, set once on the game thread (CheckQuests) before
+// the freeze can start; all of them or the freeze is off.
+std::array<RED4ext::CClass *, std::size(kStoryWriters)> g_storyWriters{};
 // Ownership (docs/architecture/quest-carryover.md, "Whose gig is it"): a
 // phase this game does not own waits. Story phases are the host's for the
 // whole session; a gig's phase is ours while we are apart from the host and
@@ -182,18 +205,20 @@ struct Held {
   auto Key() const { return std::tie(phase, node, socket); }
 };
 
-// What a phase is to the freeze.
-enum class Owner : std::uint8_t { World, Gig, Activity, Story }; // World: always runs
+// What a phase is to the freeze (story::RunsFrozen says what of it runs).
+using Owner = story::FreezePhase;
 
-std::mutex g_lock;                        // everything below
-std::set<std::uint64_t> g_allowed;        // open-world resource path hashes
-std::set<std::uint64_t> g_gigs;           // gig resource path hashes (tandem.ini)
-std::set<std::uint64_t> g_activityPhases; // open-world activity resource path hashes
-std::vector<Path> g_openPrefixes;         // node paths of open-world phases met
-std::vector<Path> g_gigPrefixes;          // and of gig phases
-std::vector<Path> g_activityPrefixes;     // and of open-world activity phases
-std::map<std::uint32_t, Owner> g_byPhase; // NodePathHash -> what it is (cache)
-std::set<std::uint32_t> g_tracedPhases;   // spike C2: lines already logged
+std::mutex g_lock;                         // everything below
+std::set<std::uint64_t> g_allowed;         // open-world resource path hashes
+std::set<std::uint64_t> g_gigs;            // gig resource path hashes (tandem.ini)
+std::set<std::uint64_t> g_activityPhases;  // open-world activity resource path hashes
+std::set<std::uint64_t> g_characterPhases; // the side characters' resource path hashes
+std::vector<Path> g_openPrefixes;          // node paths of open-world phases met
+std::vector<Path> g_gigPrefixes;           // and of gig phases
+std::vector<Path> g_activityPrefixes;      // and of open-world activity phases
+std::vector<Path> g_characterPrefixes;     // and of the side characters' phases
+std::map<std::uint32_t, Owner> g_byPhase;  // NodePathHash -> what it is (cache)
+std::set<std::uint32_t> g_tracedPhases;    // spike C2: lines already logged
 std::set<std::pair<std::uint32_t, std::uint16_t>> g_tracedNodes;
 std::vector<Held> g_held;
 std::set<std::tuple<Path, std::uint16_t, std::uint64_t>> g_heldKeys;
@@ -268,25 +293,31 @@ Owner OwnerOf(std::uintptr_t phase, const Path &path, std::uintptr_t context,
   if (const auto it = g_byPhase.find(hash); it != g_byPhase.end())
     return it->second;
 
-  bool open = false, gig = false, activity = false;
+  bool open = false, gig = false, activity = false, characters = false;
   const auto learn = [&](std::uintptr_t candidate, const Path &candidatePath) {
     const auto resource = ResourceOf(candidate);
     const bool isOpen = g_allowed.contains(resource);
     const bool isActivity = !isOpen && g_activityPhases.contains(resource);
     const bool isGig = !isOpen && !isActivity && g_gigs.contains(resource);
-    if (!isOpen && !isActivity && !isGig)
+    const bool isCharacters =
+        !isOpen && !isActivity && !isGig && g_characterPhases.contains(resource);
+    if (!isOpen && !isActivity && !isGig && !isCharacters)
       return;
-    auto &prefixes = isOpen ? g_openPrefixes : isActivity ? g_activityPrefixes : g_gigPrefixes;
+    auto &prefixes = isOpen       ? g_openPrefixes
+                     : isActivity ? g_activityPrefixes
+                     : isGig      ? g_gigPrefixes
+                                  : g_characterPrefixes;
     if (std::ranges::find(prefixes, candidatePath) == prefixes.end()) {
       prefixes.push_back(candidatePath);
       g_byPhase.clear(); // earlier verdicts may have been its children
       lines.push_back(std::format("quest: {} phase {:#x} (resource {:#x})",
                                   isOpen       ? "open-world phase keeps running:"
                                   : isActivity ? "open-world activity"
-                                               : "gig",
+                                  : isGig      ? "gig"
+                                               : "side characters' phase runs but its story:",
                                   HashOf(candidatePath), resource));
     }
-    (isOpen ? open : isActivity ? activity : gig) = true;
+    (isOpen ? open : isActivity ? activity : isGig ? gig : characters) = true;
   };
   learn(phase, path);
   ArrayHead stack{};
@@ -304,10 +335,13 @@ Owner OwnerOf(std::uintptr_t phase, const Path &path, std::uintptr_t context,
     activity = activity || IsPrefix(prefix, path);
   for (const auto &prefix : g_gigPrefixes)
     gig = gig || IsPrefix(prefix, path);
-  const auto owner = open       ? Owner::World
-                     : activity ? Owner::Activity
-                     : gig      ? Owner::Gig
-                                : Owner::Story;
+  for (const auto &prefix : g_characterPrefixes)
+    characters = characters || IsPrefix(prefix, path);
+  const auto owner = open         ? Owner::World
+                     : activity   ? Owner::Activity
+                     : gig        ? Owner::Gig
+                     : characters ? Owner::Characters
+                                  : Owner::Story;
   g_byPhase[hash] = owner;
   return owner;
 }
@@ -364,6 +398,21 @@ bool IsWorldToggle(void *node) {
     return innerType == g_toggleTypes.show || innerType == g_toggleTypes.variant;
   } __except (EXCEPTION_EXECUTE_HANDLER) {
     return false;
+  }
+}
+
+// A node of kStoryWriters (guarded; unreadable: said to write, so held).
+bool WritesStory(void *node) {
+  __try {
+    auto *type = static_cast<RED4ext::ISerializable *>(node)->GetType();
+    if (!type)
+      return true;
+    for (auto *writer : g_storyWriters)
+      if (!writer || type->IsA(writer))
+        return true;
+    return false;
+  } __except (EXCEPTION_EXECUTE_HANDLER) {
+    return true;
   }
 }
 
@@ -490,25 +539,29 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
   // come back here on the same thread. Nothing is logged under the lock
   // either: every quest node of every thread waits on it, and a log line
   // is a file write (and the logger's own lock).
-  bool allowed = false, gig = false, activity = false;
+  Owner owner = Owner::Story;
   std::vector<std::string> lines;
   {
     std::lock_guard _(g_lock);
-    const auto owner =
-        OwnerOf(phaseAddress, path, reinterpret_cast<std::uintptr_t>(context), lines);
-    gig = owner == Owner::Gig;
-    activity = owner == Owner::Activity;
-    // Ours to run: the open world, our gigs while we are apart, and our
-    // open-world activities while our world leads where we stand.
-    allowed = owner == Owner::World || (gig && !g_grouped.load(std::memory_order_relaxed)) ||
-              (activity && !g_activitiesGrouped.load(std::memory_order_relaxed));
-    if (allowed)
-      ++g_passed;
+    owner = OwnerOf(phaseAddress, path, reinterpret_cast<std::uintptr_t>(context), lines);
   }
   for (const auto &line : lines)
     log::Debug("{}", line);
-  if (allowed)
+  const bool gig = owner == Owner::Gig;
+  const bool activity = owner == Owner::Activity;
+  // Ours to run: the open world, our gigs while we are apart, our open-world
+  // activities while our world leads where we stand, and the side
+  // characters but for their story (read only for theirs: a class test).
+  const bool allowed = story::RunsFrozen(owner, owner == Owner::Characters && WritesStory(node),
+                                         g_grouped.load(std::memory_order_relaxed),
+                                         g_activitiesGrouped.load(std::memory_order_relaxed));
+  if (allowed) {
+    {
+      std::lock_guard _(g_lock);
+      ++g_passed;
+    }
     return g_original(phase, node, context, socket, outputs);
+  }
   const auto hash = HashOf(path);
   const auto depth = path.size();
   bool firstOfPhase = false, overflowed = false;
@@ -530,9 +583,10 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
   }
   if (firstOfPhase)
     log::Debug("quest: freezing {} phase {:#x} (resource {:#x}, depth {})",
-               gig        ? "gig"
-               : activity ? "open-world activity"
-                          : "story",
+               gig                          ? "gig"
+               : activity                   ? "open-world activity"
+               : owner == Owner::Characters ? "side characters' story in a"
+                                            : "story",
                hash, ResourceOf(phaseAddress), depth);
   if (overflowed) {
     log::Error("quest: more than {} signals held: the guest's own story lost some, its leave "
@@ -670,6 +724,8 @@ bool InstallQuestFreeze(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle h
       g_gigs.insert(RED4ext::ResourcePath(path.c_str()).hash);
     for (const auto *path : kActivities)
       g_activityPhases.insert(RED4ext::ResourcePath(path).hash);
+    for (const auto *path : kCharacters)
+      g_characterPhases.insert(RED4ext::ResourcePath(path).hash);
   }
   g_target = Find<void *>(feature::kQuestNodes, "the quest phase's ExecuteNode", kExecuteNode);
   if (!g_target) {
@@ -715,11 +771,24 @@ bool CheckQuests() {
   g_rootExecutePath = FindAddress(f, "the root phase's ExecutePath", kRootExecutePath);
   g_phaseExecutePath = FindAddress(f, "the quest phase's ExecutePath", kPhaseExecutePath);
   const bool replay = g_createContext && g_rootExecutePath && g_phaseExecutePath;
+  // The side characters' nodes that write the story, told by class: without
+  // them their journal, phone and map pins would run on a frozen guest.
+  auto *rtti = RED4ext::CRTTISystem::Get();
+  std::string missing;
+  for (std::size_t i = 0; i < std::size(kStoryWriters); ++i) {
+    g_storyWriters[i] = rtti->GetClass(kStoryWriters[i]);
+    if (!g_storyWriters[i])
+      missing += std::format("{}{}", missing.empty() ? "" : ", ", kStoryWriters[i]);
+  }
   if (!nodes)
     FeatureOff(f, "the quest node hook's layouts differ from 2.50");
+  else if (!missing.empty())
+    FeatureOff(f, std::format("no RTTI class {}: a frozen guest's side characters would write "
+                              "its story",
+                              missing));
   else if (replay)
     FeatureOn(f);
-  g_replayOk = nodes && replay;
+  g_replayOk = nodes && replay && missing.empty();
   return g_replayOk;
 }
 
@@ -905,9 +974,11 @@ std::string QuestFreezeReport() {
   std::lock_guard _(g_lock);
   return std::format(
       "quest freeze {} ({}): {} nodes refused ({} repeats), {} passed, {} signals held, "
-      "{} phases frozen, {} open-world phases met, {} open-world activity phases ({}){}",
+      "{} phases frozen, {} open-world phases met, {} open-world activity phases ({}), {} side "
+      "characters' phases{}",
       g_active ? "on" : "off", g_grouped ? "grouped" : "apart", g_refused, g_repeats, g_passed,
       g_held.size(), g_frozenPhases.size(), g_openPrefixes.size(), g_activityPrefixes.size(),
-      g_activitiesGrouped ? "waiting" : "running", g_overflow ? ", OVERFLOW" : "");
+      g_activitiesGrouped ? "waiting" : "running", g_characterPrefixes.size(),
+      g_overflow ? ", OVERFLOW" : "");
 }
 } // namespace tandem::plugin::engine

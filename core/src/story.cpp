@@ -690,6 +690,22 @@ bool PrivateScene(bool forced, std::int32_t tier, std::int32_t kind, bool inPriv
   return forced || (tier >= 2 && (kind >= 3 || (inPrivate && kind == 0)));
 }
 
+bool RunsFrozen(FreezePhase phase, bool writesStory, bool grouped, bool activitiesGrouped) {
+  switch (phase) {
+  case FreezePhase::World:
+    return true;
+  case FreezePhase::Gig:
+    return !grouped;
+  case FreezePhase::Activity:
+    return !activitiesGrouped;
+  case FreezePhase::Characters:
+    return !writesStory;
+  case FreezePhase::Story:
+    break;
+  }
+  return false;
+}
+
 bool SameState(std::int32_t now, std::int32_t before) {
   return now <= 1 ? before <= 1 : now == before;
 }

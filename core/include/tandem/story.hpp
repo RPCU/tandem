@@ -495,6 +495,28 @@ bool Recent(float now, float at);
 // (solo is vanilla), not in it, the quest that moved last known and recent.
 bool OwnRewardKnown(bool storyOn, bool inSession, std::uint32_t lastQuest, float now, float at);
 
+// The guest's quest freeze (plugin engine/quests.cpp, story.md "A guest's
+// own story waits"): what a phase is to it. World: the open world, V's
+// homes, tandem.ini quest_freeze_allow; Gig: tandem.ini quest_freeze_gigs;
+// Activity: the NCPD scanner's activities; Characters: the side characters'
+// presence and default dialogues (base\quest\default_dialogs.questphase:
+// their spawn sets, their conversations with our V); Story: the rest.
+enum class FreezePhase : std::uint8_t {
+  World = 0,
+  Gig = 1,
+  Activity = 2,
+  Characters = 3,
+  Story = 4
+};
+// Whether a node of such a phase runs on a frozen guest. `writesStory`: a
+// node that writes what the host's story keeps for a guest (a journal
+// entry, a phone contact or call, a map pin), held as the story's are;
+// `grouped` / `activitiesGrouped`: the gigs' and the activities' world is
+// another's where we stand. A guest's characters run as its own
+// surroundings do: Viktor at his clinic is spawned there (research
+// story.md §13.245).
+bool RunsFrozen(FreezePhase phase, bool writesStory, bool grouped, bool activitiesGrouped);
+
 // Text replies need no arbiter here: the host applies them in the order
 // they arrive, on its game thread, and a reply whose choice entry is no
 // longer Active (another reply won) is dropped there (Story.reds).
