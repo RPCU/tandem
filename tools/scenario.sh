@@ -1794,6 +1794,40 @@ pat() {
   line=$(psince | grep -F 'teleport: settled at ' | tail -n +$((from + 1)) | tail -1 || true)
   fail "the partner's V did not come to $1 ($where) within 60 s (last: ${line:-not settled})"
 }
+# take_car [partner]: our V (the partner's) at the wheel of its own car. The
+# pilot calls it (summon-car.pilot: the save's first car when none is
+# active); once it is said parked, where it arrived or where it stuck on its
+# way (the summon never ending: 41 m off, 2026-11-28; pair-car-gunfight,
+# 2026-12-06), a V over 6 m from it is put 3.5 m from it on its own side,
+# facing it, then gets in at the wheel by the door (mount-car.pilot).
+take_car() {
+  local who=${1:-ours} run=$game ask=query to=at report=await_report name='our V' log=pilot
+  local car='' here='' gap tx ty tz yaw
+  if [ "$who" = partner ]; then
+    run=pgame ask=pquery to=pat report=await_preport name="the partner's V" log=pilot-partner
+  fi
+  mkdir -p "$out"
+  $run pilot run tools/pilot/routines/summon-car.pilot >"$out/$log-summon.log" 2>&1 ||
+    fail "$name did not call its car: $(tail -2 "$out/$log-summon.log" | tr '\n' ' ')"
+  $report 60 'garage cars: ours [^ ]+ .* said parked' garage cars
+  $ask car summons ours
+  [ "$car" != none ] || fail "$name's car is not in its world"
+  $ask here position
+  read -r gap tx ty tz yaw < <(awk -v c="$car" -v h="$here" 'BEGIN {
+    split(c, p, " "); split(h, q, " ")
+    dx = q[1] - p[1]; dy = q[2] - p[2]; d = sqrt(dx * dx + dy * dy)
+    if (d < 0.1) { dx = 1; dy = 0; d = 1 }
+    x = p[1] + dx / d * 3.5; y = p[2] + dy / d * 3.5
+    # The yaw that faces the car (forward is +Y turned by the yaw).
+    printf "%.1f %.2f %.2f %.2f %.1f\n", d, x, y, p[3] + 0.3, atan2(-(p[1] - x), p[2] - y) * 45 / atan2(1, 1)
+  }')
+  note "$name's car parked $gap m off"
+  if awk -v d="$gap" 'BEGIN { exit !(d > 6) }'; then
+    $to "$tx $ty $tz $yaw"
+  fi
+  $run pilot run tools/pilot/routines/mount-car.pilot >"$out/$log-mount.log" 2>&1 ||
+    fail "$name did not take its car: $(tail -2 "$out/$log-mount.log" | tr '\n' ' ')"
+}
 # Both games' parity dumps at one moment, compared: no difference in this
 # category (devices: only ENTITY's, when given).
 compare() {

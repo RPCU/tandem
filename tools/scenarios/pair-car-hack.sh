@@ -15,9 +15,7 @@ note "the partner is player $pid"
 cmd god on
 pcmd god on
 # Our V at the wheel of its own car; the partner sees it there.
-mkdir -p "$out"
-$game pilot run tools/pilot/routines/mount-car.pilot >"$out/pilot-mount.log" 2>&1 ||
-  fail "our V did not take its car: $(tail -2 "$out/pilot-mount.log" | tr '\n' ' ')"
+take_car
 await_pvalue pdriver '~' ' seat_front_left ' 30 mounted player 1
 # ---- take control: refused, our car ----
 mark

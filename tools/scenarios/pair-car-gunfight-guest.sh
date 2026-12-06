@@ -23,9 +23,7 @@ expect 'test give: Items.Preset_Lexington_Default given \(.*\), drawn' 10
 pcmd test give Items.Preset_Lexington_Default
 expect_partner 'test give: Items.Preset_Lexington_Default given \(.*\), drawn' 10
 # The partner at the wheel of its own car; we see it there.
-mkdir -p "$out"
-pgame pilot run tools/pilot/routines/mount-car.pilot >"$out/pilot-mount.log" 2>&1 ||
-  fail "the partner did not take its car: $(tail -2 "$out/pilot-mount.log" | tr '\n' ' ')"
+take_car partner
 await_value driver '~' ' seat_front_left ' 30 mounted player "$pid"
 # Our V into a passenger seat of our copy of its car; its game seats our
 # puppet in its real car.
