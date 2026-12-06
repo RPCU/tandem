@@ -211,6 +211,7 @@ found through this table, each number once.
 | 13.221 | Why a crowd car's riders exist only near its game's camera and V: full appearance from the camera alone (16.0 scaled, about 17 m); riders are population entities, attached near V or within the population system's forced places (`+0x1C80`, six, the GPS route's among them): a partner's place appended there | `traffic-police.md` |
 | 13.222 | An entity's breakable part (a lamp post's `desctructible_pole`, an `entPhysicalDestructionComponent`, no mesh component): its body by its RTTI-only `CreatePhysicalBodyInterface` (proxy +0x310, the actor index); its proxy's actors are the whole, then each piece after the fracture (+0x388, +0x164); vanilla breaks it by its proxy's contact and impulse damage | `devices.md` |
 | 13.223 | A body's own rarity scales its health: an NPC's maximum is its level's curve times its rarity's multiplier (Trash x0.615 … Boss x9.5), the rarity each body's own (`gamePuppet` +0x588), so a proxy's differed from its owner's NPC's (78 against 47.97); the owner's maximum is now matched on the proxy | `combat.md` |
+| 13.224 | V's god modes: a quest's Mortal overrides hide them (`HasGodMode` reads any override first; the test saves' V carries three, from The Heist); a script's `EnableOverride` takes only the source `SecondHeart` (the revive's never applied); stat pool changes land after the hit (two hits in a frame read the same health) | `combat.md` |
 
 ## Top traps (one line each)
 

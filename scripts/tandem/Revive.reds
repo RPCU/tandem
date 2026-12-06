@@ -1,11 +1,12 @@
 // Down, revive, respawn (docs/architecture/revive.md "Down and out", milestone 8).
 //
 // Each game owns its own V's life. In a session with another player our V
-// cannot die the engine's way: it is Immortal through a god-mode override of
-// our own, exactly as vanilla keeps a V with Second Heart alive
-// (SecondHeartStatListener, final.reds 243476, EnableOverride; a plain
-// AddGodMode on V did not protect it, engine-knowledge §13.11), so its
-// health stops at the floor. There the player state machine
+// cannot die the engine's way. It asks for an Immortal god-mode override of
+// our own, as vanilla keeps a V with Second Heart alive
+// (SecondHeartStatListener, final.reds 243476, EnableOverride), but the
+// engine takes an override only under the source SecondHeart: ours is
+// refused, and V's health runs to its minimum (engine-knowledge §13.224).
+// At the floor or the minimum the player state machine
 // enters its death state as it does for Second Heart (DeathDecisions, 528038:
 // health <= 1.1 %): V collapses with the game's own death animation, camera
 // and sounds, its weapons go away (StartDeathEffects, 283766).
@@ -110,12 +111,9 @@ public class TandemRevive {
   private let m_testDepth: Float;
   // (test) "revive out": the next fall is out.
   private let m_testOut: Bool;
-  // (test) "god immortal": our V stays up at the floor, never down (a
-  // fight's hits taken without ending it).
+  // (test) "god immortal" or "god on": our V stays up, never down (a
+  // fight's hits taken without ending it; GodMode.reds).
   private let m_testImmortal: Bool;
-  // (test) "god on": our override is Invulnerable, not Immortal (our V
-  // takes no damage, as a solo V in god mode).
-  private let m_testInvulnerable: Bool;
   // A respawn into a partner's car: the car, the seat, whose, when (0: once
   // up); the seat it gave us last (for "revive unseat").
   private let m_seatCar: EntityID;
@@ -316,12 +314,6 @@ public class TandemRevive {
     return target == GetPlayer(target.GetGame()) && TandemRevive.TestKeepsUp(target);
   }
 
-  // (test) The health floor (percent) a kept V's hits stop at: vanilla's
-  // for an Immortal target (DrainStatPool, final.reds 2.50:179303).
-  public static func TestFloor() -> Float {
-    return 1.0;
-  }
-
   // Our V is dying and Second Heart does not save it: true if co-op keeps
   // it down (or out) instead of the death screen.
   public static func TakeDeath(owner: wref<GameObject>, forceKilled: Bool) -> Bool {
@@ -459,22 +451,11 @@ public class TandemRevive {
     }
   }
 
-  // Our override's god mode: Immortal, V's health stops at the floor; under
-  // a test's "god on", Invulnerable. An override hides V's own god modes
-  // ("god on" read "has false"), and at the Immortal floor a V kept up still
-  // went down, every bullet taken (pair-arms, 2026-12-05: down 8 s into its
-  // routine, then unable to walk to or face its target).
+  // Our override's god mode: Immortal. The engine refuses it (an override
+  // only under the source SecondHeart, engine-knowledge §13.224), so it
+  // changes nothing; a test's god mode is GodMode.reds'.
   private func Override(player: ref<PlayerPuppet>) -> Void {
-    let gods = GameInstance.GetGodModeSystem(this.m_game);
-    let id = player.GetEntityID();
-    if this.m_protected {
-      gods.DisableOverride(id, n"tandem_revive");
-    }
-    if this.m_testInvulnerable {
-      gods.EnableOverride(id, gameGodModeType.Invulnerable, n"tandem_revive");
-    } else {
-      gods.EnableOverride(id, gameGodModeType.Immortal, n"tandem_revive");
-    }
+    GameInstance.GetGodModeSystem(this.m_game).EnableOverride(player.GetEntityID(), gameGodModeType.Immortal, n"tandem_revive");
   }
 
   private func Unprotect(player: ref<PlayerPuppet>) -> Void {
@@ -2041,19 +2022,11 @@ public class TandemRevive {
 
   // ---- tests (tools/game.sh cmd revive …) ----
 
-  // (test) "god immortal" (on), "god on" or "god off" and a test reset
-  // (off): our V at the floor stays up, as a solo V in Immortal god mode;
-  // "god on" (invulnerable) also takes no damage, our override switched now.
-  public func TestImmortal(on: Bool, invulnerable: Bool) -> Void {
+  // (test) "god immortal" or "god on" (on), "god off" and a test reset
+  // (off): our V stays up, as a solo V in god mode (the god mode itself:
+  // GodMode.reds).
+  public func TestImmortal(on: Bool) -> Void {
     this.m_testImmortal = on;
-    if NotEquals(this.m_testInvulnerable, invulnerable) {
-      this.m_testInvulnerable = invulnerable;
-      let player = GetPlayer(this.m_game);
-      if this.m_protected && IsDefined(player) {
-        this.Override(player);
-        TandemNative.Log(s"revive: (test) our V's override \(invulnerable ? "invulnerable" : "immortal")");
-      }
-    }
   }
 
   public func Command(command: String) -> Void {
@@ -2162,8 +2135,8 @@ public class TandemRevive {
 protected const final func EnterCondition(const stateContext: ref<StateContext>, const scriptInterface: ref<StateGameScriptInterface>) -> Bool {
   // A test's god mode in a session: only a V dead for real. Vanilla's own
   // Second Heart rule (health <= 1.1 % unless Invulnerable) took the
-  // partner's V down at our floor under "god on", whose Invulnerable our
-  // override hides ("has false"; pair-shot-shape, 2026-12-05).
+  // partner's V down at our floor under "god on", whose Invulnerable a
+  // quest's override hid ("has false"; pair-shot-shape, 2026-12-05).
   if TandemRevive.TestKeepsUp(scriptInterface.executionOwner) {
     let player = scriptInterface.executionOwner as PlayerPuppet;
     return IsDefined(player) && player.GetPuppetPS().GetIsDead();
@@ -2175,8 +2148,9 @@ protected const final func EnterCondition(const stateContext: ref<StateContext>,
 }
 
 // (test) "god immortal" in a session: a hit never empties our V's health.
-// Our override hides V's own god modes from HasGodMode, so the Immortal
-// floor DrainStatPool keeps (1 %, final.reds 2.50:179301) never held: the
+// A quest's Mortal overrides hid V's own god modes from HasGodMode, so the
+// Immortal floor DrainStatPool keeps (1 %, final.reds 2.50:179301) never
+// held (GodMode.reds now adds an override that counts): the
 // partner's V stood under 1 % (0 % on the host's HUD) and the hit that
 // emptied it put it down (pair-blade-deflect, 2026-12-05). The hit keeps
 // that floor, and no killing blow (ApplyDamageSingle, :179156, leaves a
@@ -2185,16 +2159,17 @@ protected const final func EnterCondition(const stateContext: ref<StateContext>,
 private final func DealDamages(hitEvent: ref<gameHitEvent>) {
   if TandemRevive.TestKeepsHit(hitEvent) {
     hitEvent.attackData.AddFlag(hitFlag.CannotKillPlayer, n"tandem_test");
-    hitEvent.attackData.SetMinimumHealthPercent(MaxF(hitEvent.attackData.GetMinimumHealthPercent(), TandemRevive.TestFloor()));
+    hitEvent.attackData.SetMinimumHealthPercent(MaxF(hitEvent.attackData.GetMinimumHealthPercent(), TandemGodMode.Floor()));
   }
   wrappedMethod(hitEvent);
 }
 
 // (test) The same for an instant kill (a finisher, the Kill flag), which
-// sets the health to its minimum without DealDamages: none on our V.
+// sets the health to its minimum without DealDamages: none on our V. Every
+// hit passes here; only one with the flag is refused (and said).
 @wrapMethod(DamageSystem)
 private final func ProcessInstantKill(hitEvent: ref<gameHitEvent>) {
-  if TandemRevive.TestKeepsHit(hitEvent) {
+  if TandemRevive.TestKeepsHit(hitEvent) && hitEvent.attackData.HasFlag(hitFlag.Kill) {
     TandemNative.Log("revive: (test) an instant kill of our V refused: god mode");
     return;
   }

@@ -11,8 +11,9 @@ the `revive-*` scenarios pass.
   `SecondHeartStatListener.OnStatChanged` (243476) calls
   `GodModeSystem.EnableOverride(V, Immortal, n"SecondHeart")` /
   `DisableOverride(V, n"SecondHeart")` (natives at 87686-87688). A plain
-  `AddGodMode` on V did not protect it (§13.11): tandem uses its own
-  override source. [2.5-untested]
+  `AddGodMode` on V did not protect it (§13.11: a quest's overrides hid
+  it, §13.224). An override under any other source is refused (§13.224):
+  tandem's own (`tandem_revive`) never applied. [2.5-verified]
 - With that health floor, `DeathDecisions.EnterCondition` (528038) enters
   the death state when `HasSecondHeart` and health <= 1.1 % (and V is not
   Invulnerable); otherwise only at the minimum or `GetIsDead`. Wrapping it

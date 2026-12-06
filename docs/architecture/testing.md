@@ -92,8 +92,10 @@ missing`, test worlds
 session: `god immortal`, a V kept up at the revive's health floor instead
 of going down, vanilla's Second Heart rule too: the death state only for a
 V dead for real, and its hits stop at 1 % of its health, an instant kill
-refused; `god on`, the revive's god-mode override Invulnerable
-instead of Immortal, no damage taken);
+refused; `god on`, no damage taken. Both are a god-mode override under
+the source `SecondHeart`, the only one the engine takes, which counts over
+the quest overrides the test saves' V carries, and a 1 % floor on V's
+health pool (`GodMode.reds`; research §13.224));
 resets revive (`revive
 fresh`: up, no cooldown); heals V and removes bleeding, burning,
 crippling and other lasting effects (and heals it again at the end when

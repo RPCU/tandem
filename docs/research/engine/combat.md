@@ -153,8 +153,8 @@ puppets' attitude group. With the mock player in front mode:
   hits of type 10, 29.6 physical each. [2.5-verified]
 - `GodModeSystem.AddGodMode(V, Invulnerable|Immortal, n"Default")`
   returns true but `HasGodMode` is false right after and V still died:
-  script god mode does not protect V this way. Tests that fight must not
-  depend on it. [2.5-verified]
+  script god mode does not protect V this way: the test saves' V carries
+  quest `Mortal` overrides, which hide it (§13.224). [2.5-verified]
 - V's death screen ("Flatlined") stops the game thread: the watchdog
   reports it as silent (no crash frames in `tools/game.sh bt`). [2.5-verified]
 - **Fixed: the puppet is seen.** A puppet built from V's TPP cutscene
@@ -1581,14 +1581,16 @@ immortal` (`immortal true` at 22:32:55, our Immortal override on since
   floor reads 1 %: presence code 3 of 255), so the hits took it under
   1 %; the 22:33:10.903 hit, the next to take health, emptied it (a
   killing blow, `ApplyDamageSingle` `:179171`) and V was down 33 ms later.
-  Our override hides V's god modes from `HasGodMode` (`god on` read `has
-false`), which `DrainStatPool` asks; an empty health pool then took V
+  A quest's `Mortal` overrides hide V's god modes from `HasGodMode`
+  (`god on` read `has false`; §13.224), which `DrainStatPool` asks; an
+  empty health pool then took V
   into the death state, likely by `GetIsDead` (a `gameDeathEvent`) since
   `TestKeepsUp` lets only that in. Fixed in `Revive.reds`: under a test's
   god mode a hit on our V carries `CannotKillPlayer` (`:179156`: a point
   left) and a 1 % minimum health; an instant kill of it is refused.
-  [2.5-verified] the sequence and the HUD readings; [2.5-untested]
-  `HasGodMode` false for the override's Immortal, the death event
+  Not enough: two hits in a frame each reckon their floor from the same
+  health (§13.224, pair-arms 2026-12-06). [2.5-verified] the sequence and
+  the HUD readings; [2.5-untested] the death event
 
 ### 13.218 The shooting pause's two gates at a puppet: the right arm's aim on the host's screen, and the view traces (2026-12-05, the b35 boss-placide and boss-pl-droid logs of main ebf4ce61, the 2.50 exe read, instance a's memory read; not run)
 
@@ -1670,3 +1672,46 @@ true` (DamageSystem's `InvulnerabilityCheck`, `:175783`; Cerberus's also
   `entPlaceholderComponent`) had every component at the body. What
   leaves a mock's behind (its first placement, a snap): open.
   [2.5-verified] the positions
+
+### 13.224 V's god modes: a quest's Mortal overrides hide them; a script's override only as SecondHeart (2026-12-06, Ghidra and disassembly of the 2.50 exe, live reads of instances a and c with `tools/re`, read-only; the pair-arms logs of main 27768759)
+
+Source: `tools/re/decompile` of the `gameGodModeSystem` natives (their
+handlers in `../coop-npcs-combat.md`), `tools/re/live.py instances
+gameGodModeSystem` and its map read on instances a and c (02:1x); the
+pair-arms run of 02:04 (guest on c).
+
+- **Overrides hide god modes.** Per entity (map at system `+0x58`, nodes of
+  0x30: `+0x08` the `EntityID`, `+0x10` the overrides, `+0x20` the god
+  modes, both arrays of 16-byte `{type, source CName}`), `HasGodMode`
+  (`0x140990a5c`) answers from the overrides when there is any (true if
+  one has the type), from the god modes only when there is none.
+  `AddGodMode` (`0x1409a4138`) adds to the god modes. [2.5-verified]
+- **V in the test saves carries three `Mortal` overrides**, on instances
+  a and c alike: sources `q005_escape_konpeki_garage`, `Quest node set
+mortality (no source given)` and an unnamed one (`0xdef9909ff7290c42`),
+  left by The Heist's quest. So `HasGodMode(V, Invulnerable | Immortal)`
+  is false whatever `AddGodMode` added (`god on` read `has false`, V
+  took every hit; §13.11's death under script god mode, likely the same).
+  Other entities: quest overrides (`q105`, `mq050`, `sq018_storage`…),
+  native ones with source `None` (all three types). [2.5-verified]
+- **`EnableOverride` / `DisableOverride` act only under the source
+  `SecondHeart`** (the natives compare it with the name
+  `0x142b1cd70` registers): any other source is refused (false), so the
+  revive's `tandem_revive` override never applied (Revive.reds); V's down
+  comes from its health at the floor or the minimum. An enabled override
+  replaces the type of one of the same source, else is appended; the
+  effective type is the lowest present (Invulnerable 0, Immortal 1,
+  Mortal 2; `0x1409a5174`). Tandem's test god mode (`GodMode.reds`) is
+  that override; `god off` puts back vanilla's Immortal for a V with
+  Second Heart. [2.5-verified] the natives; [2.5-untested] in game
+- **Stat pool changes land after the hit**: a forwarded hit's `health
+before -> after` around `DealDamages` read the same value (pair-arms,
+  252.2 -> 252.2), and two shots 1 ms apart at 10 % health took V from up
+  to down (each hit's floor, `DrainStatPool`'s and `CannotKillPlayer`'s,
+  reckoned from the health before the other). The health pool's custom
+  limit (`RequestSettingStatPoolValueCustomLimit`, NPCs' defeat floor,
+  Bloodswell's on V) is the floor `GodMode.reds` sets at 1 %.
+  [2.5-verified] the readings; [2.5-untested] the custom limit holding
+  two hits in a frame
+- `ProcessInstantKill` runs for every hit (`ModifyHitData`); it acts only
+  on `hitFlag.Kill`. [2.5-verified]

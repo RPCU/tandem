@@ -22,10 +22,12 @@
   the rules are under Open problems, "Down and out"). Each game owns its
   own V's life and sends it as `Vitals` (up, down, out, and whether it
   fights; reliable, stamped and kept by the host for late joiners). In a
-  session with another player our V is Immortal through a god-mode
-  override of our own, the way vanilla keeps a V with Second Heart alive
-  (`SecondHeartStatListener`, `EnableOverride`), so its health stops at the
-  floor and the player state machine enters its death state there
+  session with another player our V asks for an Immortal god-mode
+  override of its own, the way vanilla keeps a V with Second Heart alive
+  (`SecondHeartStatListener`, `EnableOverride`); the engine takes one only
+  under the source `SecondHeart` (research §13.224), so V's health runs to
+  the floor or its minimum, and the player state machine enters its death
+  state there
   (`DeathDecisions.EnterCondition` wrap, as for Second Heart at 1.1 %): V
   collapses with the game's own death animation, camera and sounds, its
   weapons away. Where vanilla picks resurrection or the death screen
