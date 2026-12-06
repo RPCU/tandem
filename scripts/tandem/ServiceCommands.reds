@@ -108,7 +108,7 @@ public abstract class TandemServiceCommands {
       }
       return true;
     }
-    if StrBeginsWith(command, "exit ") || StrBeginsWith(command, "checkpoint") {
+    if StrBeginsWith(command, "exit ") || StrBeginsWith(command, "checkpoint") || Equals(command, "save") || Equals(command, "save dry") {
       system.SavesCommand(command);
       return true;
     }

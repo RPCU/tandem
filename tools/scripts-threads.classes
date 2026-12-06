@@ -136,6 +136,7 @@ WorldMapMenuGameController < MappinsContainerController < inkProjectedHUDGameCon
 WorldMappinsContainerController < MappinsContainerController < inkProjectedHUDGameController < inkHUDGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 dialogWidgetGameController < InteractionUIBase < inkHUDGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 gameDestructibleSpotsSystem < worldIDestructibleSpotsSystem < IGameSystem < IScriptable
+gameuiInGameMenuGameController < gameuiBaseMenuGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 gameuiInventoryGameController < gameuiMenuGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 gameuiVehicleShopGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 hudCarRaceController < inkHUDGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable

@@ -175,6 +175,10 @@ public class TandemSaves {
     if asked != 0 {
       this.BeginExit(asked, false);
     }
+    // A save the player asked for as a guest (the save keys, Coop.reds).
+    if TandemProgress.TakeSave() {
+      this.GuestSave(false);
+    }
     this.CheckpointTick(now);
     let guest = this.m_system.You() != 0u && !TandemNative.IsHost();
     if TandemSaveRules.OfferEnds(this.m_offering, guest, now, this.m_offerUntil) {
@@ -272,6 +276,73 @@ public class TandemSaves {
     } else if notice == 3 {
       TandemCoop.Notice(this.m_game, "Saves-NotRestored");
     }
+  }
+
+  // A save the player asked for as a guest in a session (the quick save
+  // key, the pause menu's Save or Quick save; `cmd save [dry]`), never of the
+  // host's world (progression.md, "A guest's save in a session";
+  // progress::GuestSaveOf decides): in the host's world, our V's record
+  // written whole now (the join's save stays our world's and is given this V
+  // at its next load: home, a crash, a later start); in our own world, a
+  // checkpoint (the leave puts it back, the save, the same session again).
+  // script logic: the game's reads core asks about, and the dispatch of its
+  // answer (one call or notice per case, tests/saving_test.cpp).
+  public func GuestSave(dry: Bool) -> Void {
+    if !IsDefined(this.m_system) {
+      return;
+    }
+    let guest = this.m_system.You() != 0u && !TandemNative.IsHost();
+    let overlay = TandemWorldOverlay.Overlay();
+    let why = guest && !overlay ? this.GuestBlocker() : "";
+    let underway = this.m_exit != 0 || this.m_checkpoint;
+    let save = TandemSaveRules.GuestSaveOf(guest, overlay, TandemWorldOverlay.HomeStep(), underway, TandemProgress.CanRejoin(), StrLen(why) > 0);
+    TandemNative.Log(s"save: asked as a guest: \(TandemSaveRules.GuestSaveName(save))\(StrLen(why) > 0 ? s" (\(TandemText.English(why)))" : "")");
+    switch save {
+      case 1:
+        this.SaveCharacter();
+        break;
+      case 2:
+        if !this.BeginCheckpoint(dry) {
+          TandemCoop.Notice(this.m_game, "Saves-GuestNoRejoin");
+        }
+        break;
+      case 3:
+        TandemCoop.Notice(this.m_game, "Saves-GuestJoinSaving");
+        break;
+      case 5:
+        TandemCoop.Notice(this.m_game, "Saves-GuestNoRejoin");
+        break;
+      case 6:
+        TandemCoop.Notice(this.m_game, "Saves-GuestBlocked", TandemText.Get(why));
+        break;
+      default:
+        break;
+    }
+  }
+
+  // Our V's record, whole, as its save (VRecord.reds SaveNow).
+  private func SaveCharacter() -> Void {
+    let story = GameInstance.GetScriptableSystemsContainer(this.m_game).Get(n"TandemStorySystem") as TandemStorySystem;
+    let world = IsDefined(story) ? story.HostWorld() : null;
+    let record = IsDefined(world) ? world.Record() : null;
+    if !IsDefined(record) || !record.SaveNow() {
+      TandemNative.Log("save: guest: our V's record could not be written");
+      TandemCoop.Notice(this.m_game, "Saves-GuestFailed");
+      return;
+    }
+    let player = GetPlayer(this.m_game);
+    let money = IsDefined(player) ? GameInstance.GetTransactionSystem(this.m_game).GetItemQuantity(player, MarketSystem.Money()) : -1;
+    TandemNative.Log(s"save: guest: our V is saved (its record written whole, money \(money)); the host's world is not, the join's save stays our world's");
+    TandemText.NoticeAs(this.m_game, SimpleMessageType.Neutral, 8.0, "Saves-GuestCharacter");
+  }
+
+  // Why a checkpoint cannot leave now, as a key of Text.reds ("": it can).
+  private func GuestBlocker() -> String {
+    let player = GetPlayer(this.m_game);
+    if IsDefined(player) && VehicleComponent.IsMountedToVehicle(this.m_game, player) {
+      return "Saves-Why-Vehicle";
+    }
+    return this.m_system.SaveBlocker();
   }
 
   // Every `checkpoint` minutes in a session, at a safe moment

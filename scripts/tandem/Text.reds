@@ -205,7 +205,9 @@ public class TandemText {
       "Interact-HostOnly", "Interact-Taken", "Interact-TooFar",
       "Interact-Missing", "Interact-Busy", "Trade-NotNow", "Phone-Unreachable", "Turrets-Busy",
       "Saves-Offer", "Saves-OfferAlone", "Session-HostFailed", "Session-JoinGaveUp",
-      "Turrets-BusyCamera", "Remote-CarBusy", "Remote-CarTheirs", "HostWorld-Held", "HostWorld-SaveNow"
+      "Turrets-BusyCamera", "Remote-CarBusy", "Remote-CarTheirs", "HostWorld-Held", "HostWorld-SaveNow",
+      "Saves-GuestCharacter", "Saves-GuestFailed", "Saves-GuestJoinSaving", "Saves-GuestNoRejoin",
+      "Saves-GuestBlocked"
     ];
     if ArrayContains(asks, key) {
       return 2;
@@ -889,6 +891,12 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Saves-Offer", "Back in your own world. Your V keeps all it earned in {1}'s game: save to keep it for good");
     this.Text("Tandem-Saves-OfferAlone", "Back in your own world. Your V keeps all it earned in co-op: save to keep it for good");
     this.Text("Tandem-Saves-OfferHint", "Save your V");
+    this.Text("Tandem-Saves-GuestCharacter", "Your V is saved: level, skills, perks, items and money. The host's world is not: your own world comes back as you left it, with this V");
+    this.Text("Tandem-Saves-GuestFailed", "Co-op: your V could not be saved (its record beside tandem.ini could not be written)");
+    this.Text("Tandem-Saves-GuestJoinSaving", "Co-op: your own world is still being saved before the session: save again in a moment");
+    this.Text("Tandem-Saves-GuestNoRejoin", "Co-op: in your own world your V is saved when you leave this session (it cannot be joined again on its own)");
+    this.Text("Tandem-Saves-GuestBlocked", "Co-op: your V cannot be saved right now ({1})");
+    this.Text("Tandem-Saves-Why-Vehicle", "you are in a vehicle");
     this.Text("Tandem-Settings-Campaign", "Co-op campaign");
     this.Text("Tandem-Settings-Campaign-Open", "open to friends");
     this.Text("Tandem-Settings-Campaign-Invite", "invite only");
@@ -1493,6 +1501,12 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Saves-Offer", "De retour dans votre monde. Votre V garde tout ce qu'il a gagné dans la partie de {1} : sauvegardez pour le garder pour de bon");
     this.Text("Tandem-Saves-OfferAlone", "De retour dans votre monde. Votre V garde tout ce qu'il a gagné en coop : sauvegardez pour le garder pour de bon");
     this.Text("Tandem-Saves-OfferHint", "Sauvegarder votre V");
+    this.Text("Tandem-Saves-GuestCharacter", "Votre V est sauvegardé : niveau, compétences, atouts, objets et argent. Le monde de l'hôte ne l'est pas : votre propre monde revient tel que vous l'avez laissé, avec ce V");
+    this.Text("Tandem-Saves-GuestFailed", "Coop : votre V n'a pas pu être sauvegardé (son relevé à côté de tandem.ini n'a pas pu être écrit)");
+    this.Text("Tandem-Saves-GuestJoinSaving", "Coop : votre propre monde est encore en cours de sauvegarde avant la session : sauvegardez à nouveau dans un instant");
+    this.Text("Tandem-Saves-GuestNoRejoin", "Coop : dans votre propre monde, votre V est sauvegardé quand vous quittez cette session (elle ne peut pas être rejointe d'elle-même)");
+    this.Text("Tandem-Saves-GuestBlocked", "Coop : votre V ne peut pas être sauvegardé pour l'instant ({1})");
+    this.Text("Tandem-Saves-Why-Vehicle", "vous êtes dans un véhicule");
     this.Text("Tandem-Settings-Campaign", "Campagne coop");
     this.Text("Tandem-Settings-Campaign-Open", "ouverte aux amis");
     this.Text("Tandem-Settings-Campaign-Invite", "sur invitation");

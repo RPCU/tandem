@@ -161,6 +161,31 @@ public class TandemVRecord {
     }
   }
 
+  // A guest's save in the host's world (Saves.reds GuestSave; progression.md,
+  // "A guest's save in a session"): our V's record, whole and now (every
+  // unique item's own state read at once, not a few a tick), written beside
+  // tandem.ini. It is our V's save: the join's save stays our world's, and
+  // the record is given to it at its next load. False: not written (not in
+  // the host's world, or the file could not be written).
+  public func SaveNow() -> Bool {
+    if !TandemWorldOverlay.Overlay() {
+      return false;
+    }
+    this.Snapshot(1);
+    let count = ArraySize(this.m_dataItems);
+    let i = 0;
+    while i < count {
+      let item = this.m_dataItems[i];
+      if IsDefined(item) {
+        TandemVRecord.ReadData(1, item);
+      }
+      i += 1;
+    }
+    this.m_dataNext = count;
+    this.m_lastWrite = this.Now();
+    return TandemWorldOverlay.RecordWrite();
+  }
+
   // The stats the game keeps on a unique item as saved modifiers (what its
   // own scripts write: RPGManager's tiers, the crafting system's upgrades
   // and levels, the loot's rolls), in the order they are set back: each
