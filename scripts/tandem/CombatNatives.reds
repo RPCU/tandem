@@ -113,7 +113,7 @@ public native class TandemFight extends IScriptable {
   public static native func NpcAttitudes(npc: Uint32) -> Int32
   public static native func ForgetBoss(npc: Uint32)
   // Any thread: a boss's AI event or scripted kill, queued for the tick.
-  public static native func QueueBossAiEvent(entity: EntityID, name: CName)
+  public static native func QueueBossAiEvent(entity: EntityID, component: CName, name: CName)
   public static native func QueueBossKill(npc: EntityID, target: EntityID, position: Vector4)
   public static native func TakeBossAiEvents() -> array<TandemBossAiEvent>
   public static native func TakeBossKills() -> array<TandemBossKill>

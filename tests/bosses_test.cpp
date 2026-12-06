@@ -9,6 +9,7 @@
 
 #include <array>
 #include <cstdint>
+#include <span>
 #include <string_view>
 #include <vector>
 
@@ -183,4 +184,37 @@ TEST_CASE("bosses: what the bosses' own AI asks of the player, asked of a remote
   CHECK(bosses::CloakedSeen(true, 1.0f));
   CHECK_FALSE(bosses::CloakedSeen(true, 0.9f));
   CHECK_FALSE(bosses::CloakedSeen(false, 100.0f));
+}
+
+TEST_CASE("A boss's AI events: each one once, however many components heard it; repeats kept") {
+  using bosses::AiHeard;
+  constexpr std::uint64_t kBoss = 1, kOther = 2, kCerberus = 10, kScanner = 11;
+  constexpr std::uint64_t kFlare = 100, kStop = 101;
+  // Hears them in order, keeps the new ones: what Combat queues in a tick.
+  const auto queued = [](const std::vector<AiHeard> &heard) {
+    std::vector<std::uint64_t> out;
+    for (std::size_t i = 0; i < heard.size(); ++i)
+      if (bosses::NewAiEvent(std::span(heard).first(i), heard[i]))
+        out.push_back(heard[i].name);
+    return out;
+  };
+  // One event, both components: once.
+  CHECK(queued({{kBoss, kCerberus, kFlare}, {kBoss, kScanner, kFlare}}) ==
+        std::vector<std::uint64_t>{kFlare});
+  // Cerberus's burst, each heard by both components, in either order: each once, in order.
+  CHECK(queued({{kBoss, kCerberus, kFlare},
+                {kBoss, kCerberus, kStop},
+                {kBoss, kScanner, kFlare},
+                {kBoss, kScanner, kStop}}) == std::vector<std::uint64_t>{kFlare, kStop});
+  // The behaviour repeated it within the tick: both times (one component
+  // heard it twice), however the copies interleave.
+  CHECK(queued({{kBoss, kCerberus, kFlare},
+                {kBoss, kScanner, kFlare},
+                {kBoss, kCerberus, kFlare},
+                {kBoss, kScanner, kFlare}}) == std::vector<std::uint64_t>{kFlare, kFlare});
+  CHECK(queued({{kBoss, kCerberus, kFlare}, {kBoss, kCerberus, kFlare}}) ==
+        std::vector<std::uint64_t>{kFlare, kFlare});
+  // Another boss's event of the same name is its own.
+  CHECK(queued({{kBoss, kCerberus, kFlare}, {kOther, kCerberus, kFlare}}) ==
+        std::vector<std::uint64_t>{kFlare, kFlare});
 }

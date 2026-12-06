@@ -374,8 +374,11 @@ struct TandemFight : Red::IScriptable {
   static void ForgetBoss(std::uint32_t npc) { Combat::Get().ForgetBoss(npc); }
   // Any thread (a boss component's OnAIEvent, a behaviour task): queued
   // for Bosses.reds' tick, nothing else (bosses.md).
-  static void QueueBossAiEvent(Red::EntityID entity, Red::CName name) {
-    Combat::Get().QueueBossAiEvent({.entity = entity.hash, .name = name.hash});
+  // `component`: the class of the component that heard it (one event
+  // reaches each of the boss's components).
+  static void QueueBossAiEvent(Red::EntityID entity, Red::CName component, Red::CName name) {
+    Combat::Get().QueueBossAiEvent(
+        {.entity = entity.hash, .component = component.hash, .name = name.hash});
   }
   static void QueueBossKill(Red::EntityID npc, Red::EntityID target, Red::Vector4 position) {
     Combat::Get().QueueBossKill(

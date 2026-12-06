@@ -664,6 +664,43 @@ TEST_CASE("NPC animation states reach guests and late joiners; shots too; guests
   CHECK(lateHeard.contains(7));
 }
 
+TEST_CASE("A boss's AI events of one tick each reach its proxies, in order, repeats too") {
+  // Cerberus's behaviour sends three together every ~130 ms (research
+  // §13.218): each its own count, none merged into the tick's last.
+  const auto port = NextPort();
+  std::string error;
+  auto host = Endpoint::Host({"host"}, port, error);
+  REQUIRE_MESSAGE(host, error);
+  host->SendNpcSpawn({.npc = 7, .record = 1});
+  auto guest = Endpoint::Join({"guest"}, "127.0.0.1", port, error);
+  REQUIRE_MESSAGE(guest, error);
+  REQUIRE(Pump({host.get(), guest.get()},
+               [&](std::size_t, const auto &) { return guest->IsJoined(); }));
+
+  constexpr std::uint64_t kStopYellow = 11, kFlareRed = 12, kStopScan = 13;
+  proto::NpcAnims tick;
+  std::uint8_t seq = 0;
+  for (int burst = 0; burst < 2; ++burst)
+    for (const auto event : {kStopYellow, kFlareRed, kStopScan})
+      tick.npcs.push_back({.npc = 7, .highLevel = 2, .aiEvent = event, .aiSeq = ++seq});
+  host->SendNpcAnims(tick);
+
+  std::vector<std::pair<std::uint64_t, std::uint8_t>> heard;
+  REQUIRE(Pump({host.get(), guest.get()}, [&](std::size_t i, const auto &events) {
+    for (const auto &event : events)
+      if (const auto *a = std::get_if<events::HostNpcAnims>(&event); a && i == 1)
+        for (const auto &anim : a->anims.npcs)
+          heard.emplace_back(anim.aiEvent, anim.aiSeq);
+    return heard.size() >= 6;
+  }));
+  CHECK(heard == std::vector<std::pair<std::uint64_t, std::uint8_t>>{{kStopYellow, 1},
+                                                                     {kFlareRed, 2},
+                                                                     {kStopScan, 3},
+                                                                     {kStopYellow, 4},
+                                                                     {kFlareRed, 5},
+                                                                     {kStopScan, 6}});
+}
+
 namespace {
 // The pause changes an endpoint reported, in order.
 void CollectPauses(const std::vector<SessionEvent> &events, std::vector<proto::Pause> &into) {

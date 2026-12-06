@@ -132,4 +132,20 @@ bool InSmasherView(float angleDegrees) { return std::fabs(angleDegrees) < kSmash
 bool CerberusDetects(float detection) { return detection > 99.90f; }
 
 bool CloakedSeen(bool cloaked, float detection) { return cloaked && detection >= 1.00f; }
+
+bool NewAiEvent(std::span<const AiHeard> before, const AiHeard &heard) {
+  const auto same = [&](const AiHeard &a) {
+    return a.entity == heard.entity && a.name == heard.name;
+  };
+  const auto countOf = [&](std::uint64_t component) {
+    return std::count_if(before.begin(), before.end(),
+                         [&](const AiHeard &a) { return same(a) && a.component == component; });
+  };
+  // The events of that name already counted: the most any component heard.
+  std::ptrdiff_t counted = 0;
+  for (const auto &a : before)
+    if (same(a))
+      counted = std::max(counted, countOf(a.component));
+  return countOf(heard.component) + 1 > counted;
+}
 } // namespace tandem::bosses
