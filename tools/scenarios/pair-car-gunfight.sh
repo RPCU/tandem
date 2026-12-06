@@ -73,8 +73,8 @@ query seat_now mounted player "$pid"
 expect_value "$seat_now" '~' ' seat_(front_right|back_left|back_right) '
 # Its end, dead or defeated as vanilla takes it (a ganger may go down
 # defeated, 2026-12-06): the partner's on both games.
-expect "npcs: [0-9]+ (died \(killer|lies defeated \(by) player $pid\)" 40
-end=$(since | grep -oE "npcs: [0-9]+ (died \(killer|lies defeated \(by) player $pid\)" | tail -1)
+expect "npcs: [0-9]+ (died \(killer:|lies defeated \(by) player $pid\)" 40
+end=$(since | grep -oE "npcs: [0-9]+ (died \(killer:|lies defeated \(by) player $pid\)" | tail -1)
 npc=$(echo "$end" | grep -oE '^npcs: [0-9]+' | grep -oE '[0-9]+$')
 note "the passenger's ganger: $end"
 if [[ $end == *died* ]]; then
@@ -109,8 +109,8 @@ pquery pstill mounted player 1
 expect_value "$pstill" '~' ' seat_front_left '
 # Its end, dead or defeated as vanilla takes it (a ganger may go down
 # defeated, 2026-12-06): our V's on both games.
-expect 'npcs: [0-9]+ (died \(killer|lies defeated \(by) player 1\)' 40
-end=$(since | grep -oE 'npcs: [0-9]+ (died \(killer|lies defeated \(by) player 1\)' | tail -1)
+expect 'npcs: [0-9]+ (died \(killer:|lies defeated \(by) player 1\)' 40
+end=$(since | grep -oE 'npcs: [0-9]+ (died \(killer:|lies defeated \(by) player 1\)' | tail -1)
 npc=$(echo "$end" | grep -oE '^npcs: [0-9]+' | grep -oE '[0-9]+$')
 note "the driver's ganger: $end"
 if [[ $end == *died* ]]; then
