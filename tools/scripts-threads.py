@@ -24,6 +24,11 @@ Checked, as a hook that may run on a job thread:
 - a @wrapMethod or @replaceMethod of DamageSystem: the engine runs the hit
   queue's pipelines (ProcessPipeline and every stage it calls) in a
   parallel job, several hits at once (research engine/combat.md §13.227);
+- a @wrapMethod or @replaceMethod of a state of a player state machine (its
+  ancestry reaches StateFunctor: our V's locomotion, weapon, vehicle,
+  carried body...): the frame's update runs them in the puppets' update
+  jobs, on job threads, beside other entities' jobs (research
+  engine/re.md §13.229);
 - a `cb func` of our own classes (a blackboard or input listener, a
   Codeware callback: RegisterCallback(n"Entity/Attach", this, n"Method")).
 
@@ -89,6 +94,8 @@ PER_ENTITY_ROOTS = {"Entity": "an entity", "IComponent": "a component", "Persist
 AI_CLASS = re.compile(r"^AI[A-Za-z]")
 # A behaviour tree's script tasks and conditions (by ancestry): AI too.
 AI_ROOT = "AIBehaviorScriptBase"
+# A player state machine's states (by ancestry): the puppets' update jobs.
+PSM_ROOT = "StateFunctor"
 # Systems whose script methods the engine runs from a parallel job.
 JOB_CLASSES = {
     "DamageSystem": "the hit queue's pipelines run in a parallel job, several hits at once",
@@ -858,6 +865,8 @@ def main() -> int:
                 targets.append((f, f"{f.owner} runs in each NPC's behaviour"))
             elif f.owner in JOB_CLASSES:
                 targets.append((f, JOB_CLASSES[f.owner]))
+            elif PSM_ROOT in chain:
+                targets.append((f, f"{f.owner} is a player state machine's state (the puppets' update jobs)"))
         elif f.cb and f.owner and not f.hook:
             targets.append((f, "a cb func, called by the engine"))
 

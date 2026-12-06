@@ -219,8 +219,11 @@ build slots) and copies the DLL, `.pdb` and `tandem-peer` back; then
   (`AIWeapon`, `AISubAction…`, `AI…Task`, a behaviour tree's script task:
   each NPC's behaviour, several at once), a wrap of `DamageSystem` (the hit
   queue's pipelines: a parallel job, several hits at once; research
-  `combat.md` §13.227). Wraps that pushed into a system's array there
-  corrupted the heap while a save loaded (2026-11-20); two NPCs'
+  `combat.md` §13.227), a wrap of a player state machine's state
+  (`StateFunctor`: the puppets' update jobs). None of these runs beside the
+  script tick (`re.md` §13.229), but two of them may run at once. Wraps
+  that pushed into a system's array there corrupted the heap while a save
+  loaded (2026-11-20); two NPCs'
   `AIWeapon.Fire` erasing from one array crashed a guest (2026-12-06): what
   such a hook must keep goes in fixed slots, never resized (`Shots.reds`),
   on the hit it runs (`gameHitEvent`'s `tandem…` fields) or through a

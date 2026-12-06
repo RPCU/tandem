@@ -1277,6 +1277,9 @@ protected cb func OnWeaponShootEvent(evt: ref<VehicleMountedWeaponShootEvent>) -
 }
 
 // Our V jumps out of a car on the move.
+// job thread safe: our V's vehicle state machine, one at a time in V's update job; the
+// tick, the only other writer of what it changes, never runs beside it (research
+// engine/re.md §13.229)
 @wrapMethod(SpeedExitingEvents)
 protected func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
   let wheels = TandemWheelsSync.Of(scriptInterface.GetGame());
@@ -1288,6 +1291,9 @@ protected func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<Sta
 
 // Our V is thrown out by a crash, knocked off a bike, dies in the seat, or
 // is blown out (CollisionExitingEvents and DeathExitingEvents run this too).
+// job thread safe: our V's vehicle state machine, one at a time in V's update job; the
+// tick, the only other writer of what it changes, never runs beside it (research
+// engine/re.md §13.229)
 @wrapMethod(ImmediateExitWithForceEvents)
 protected func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
   let wheels = TandemWheelsSync.Of(scriptInterface.GetGame());
@@ -1333,6 +1339,9 @@ protected func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<Sta
 }
 
 // Our V on a vehicle's gun.
+// job thread safe: our V's vehicle state machine, one at a time in V's update job; the
+// tick, the only other writer of what it changes, never runs beside it (research
+// engine/re.md §13.229)
 @wrapMethod(GunnerEvents)
 protected func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
   wrappedMethod(stateContext, scriptInterface);
@@ -1342,6 +1351,9 @@ protected func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<Sta
   }
 }
 
+// job thread safe: our V's vehicle state machine, one at a time in V's update job; the
+// tick, the only other writer of what it changes, never runs beside it (research
+// engine/re.md §13.229)
 @wrapMethod(GunnerEvents)
 public final func OnExit(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
   let wheels = TandemWheelsSync.Of(scriptInterface.GetGame());

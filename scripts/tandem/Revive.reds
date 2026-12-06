@@ -2178,6 +2178,9 @@ private final func ProcessInstantKill(hitEvent: ref<gameHitEvent>) {
 
 // Second Heart first, by its own rules; then co-op keeps V down (or out)
 // with its resurrection held, instead of the death screen.
+// job thread safe: our V's high-level state machine, in V's update job; what OnDeath
+// changes is otherwise the tick's, which never runs beside it (research engine/re.md
+// §13.229). Its answer is the state machine's, now: no queue.
 @wrapMethod(HighLevelTransition)
 protected final func SetIsResurrectionAllowedBasedOnState(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
   let owner = scriptInterface.executionOwner;
