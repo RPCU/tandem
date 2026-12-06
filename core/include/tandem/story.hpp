@@ -592,6 +592,25 @@ bool Router(std::span<const GraphNode> nodes, bool inlinePhase);
 // (2026-12-06).
 FreezePhase RouterNode(bool gating, bool startsResource, FreezePhase started);
 
+// A scene's category as the game files it (scnSceneCategoryTag, the scene
+// resource's `sceneCategoryTag`; 2.50 RTTI values): voiceset 0, mainQuests
+// 1, sideQuests 2, minorQuests 3, otherQuests 4, dialoguesQuests 5, the
+// open world's 6 to 11 (street stories, vendors, dancefloors, city, chats,
+// other), holocalls 12, other 13.
+inline constexpr std::int8_t kMainQuestScene = 1;
+inline constexpr std::int8_t kOtherQuestScene = 4;
+inline constexpr std::int8_t kHolocallScene = 12;
+// Whether a scene of that category is the story's to a frozen guest: a
+// main, side, minor or other quest's, or a holocall. Its talk choices are
+// closed on the guest while the freeze lasts, wherever it was started
+// (plugin engine/storychoices.cpp): a quest's scene waits in the world from
+// the guest's own save (Fool on the Hill's talk with Viktor, loaded with the
+// save, offered at his clinic: pair-listen-vendor, 2026-12-06), before any
+// freeze could refuse its start. A side character's default dialogue
+// (dialoguesQuests: tandem/conversations.hpp), the open world's, a gig's
+// (the street stories') and the rest are not the story's.
+bool StoryScene(std::int8_t category);
+
 // Text replies need no arbiter here: the host applies them in the order
 // they arrive, on its game thread, and a reply whose choice entry is no
 // longer Active (another reply won) is dropped there (Story.reds).
