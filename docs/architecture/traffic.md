@@ -321,8 +321,8 @@ world with it`). A guest's driver who walked to its own crowd car held
   (`traffic::kRiderInterval`, `Traffic.reds` `Riders`) the owner gives the
   other Vs' places to the plugin, which appends each (radius
   `traffic::kRiderKeep`, 25 m) to those places after each of the
-  population system's reference updates, has the places' read (hooked)
-  count a kind 2 body within one of ours, and asks the occupant spawner of
+  population system's reference updates (they hold no rider; their read
+  cannot take a C++ detour, §13.231), and asks the occupant spawner of
   each car of ours within `traffic::kRiderReach` (20 m) of another V for
   its own spawn (`TandemWheels.SetPartnerPlaces`, `SpawnRiders`;
   `engine/riders.cpp`); the riders are then read and shared seat by seat
