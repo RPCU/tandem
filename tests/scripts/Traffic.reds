@@ -5,6 +5,22 @@
 
 // The rules as core/src/traffic_rules.cpp answers them (kShownMin 0.02).
 public abstract class VmStubsTraffic {
+  // Riders for the cars near another V (kRiderReach 20 m, kRiderInterval 0.5 s).
+  public static func TandemTrafficRules_WantsRiders(mine: Bool, nearestOther: Float) -> Bool {
+    return mine && nearestOther <= 20.0;
+  }
+
+  public static func TandemTrafficRules_RiderInterval() -> Float {
+    return 0.5;
+  }
+
+  // The plugin's partner riders (riders.cpp): nothing to place or spawn here.
+  public static func TandemWheels_SetPartnerPlaces(places: array<Vector4>) -> Void {}
+
+  public static func TandemWheels_SpawnRiders(vehicle: ref<Entity>) -> Bool {
+    return false;
+  }
+
   public static func TandemTrafficRules_TakesLook(joining: Bool, own: Bool, said: Bool, differs: Bool) -> Bool {
     return joining && said && differs && own;
   }
