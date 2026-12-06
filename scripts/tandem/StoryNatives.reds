@@ -180,6 +180,35 @@ public native class TandemStory extends IScriptable {
   public static native func CarryOwnPays(questHash: Uint32, reward: TweakDBID) -> Bool;
   public static native func CarryWith(questHash: Uint32, host: String) -> Bool;
   public static native func CarryReport() -> String;
+  // Our own content done apart in a session, and made to stand at home
+  // (OwnContent.reds; core/owncontent.hpp): the activity pins our own game
+  // just completed; a journal change that is our own gig done; the reward
+  // and journal hooks' queue (any thread); the journal changes queued; a
+  // reward the host's game sent us (not our world's); our content done; its
+  // rewards matched (how many noted); the session over; the ledger's own
+  // content (state bits: 1 noted, 2 gig, 4 quest done, 8 stands at home),
+  // it stands now, the content a reward was paid for, one piece's step at
+  // home (0 wait, 1 stands, 2 make it stand), whether a reward is held back
+  // at home; the catalogue by a pin's journal id.
+  public static native func OwnWatch(ours: Bool, markers: array<Uint32>, phases: array<Int32>) -> array<Uint32>;
+  public static native func OwnGigDone(kind: Int32, state: Int32, apart: Bool) -> Bool;
+  public static native func OwnRewardSeen(reward: TweakDBID) -> Void;
+  public static native func OwnJournalSeen(hash: Uint32) -> Void;
+  public static native func OwnJournalTake() -> array<Uint32>;
+  public static native func OwnHostGave(reward: TweakDBID, now: Float) -> Void;
+  public static native func OwnDone(key: Uint32, gig: Bool, questDone: Bool, now: Float) -> Void;
+  public static native func OwnTick(now: Float) -> Int32;
+  public static native func OwnClear() -> Void;
+  public static native func OwnKeys() -> array<Uint32>;
+  public static native func OwnStateOf(key: Uint32) -> Int32;
+  public static native func OwnApplied(key: Uint32) -> Void;
+  public static native func OwnPaidFor(reward: TweakDBID) -> array<Uint32>;
+  public static native func OwnHomeStep(applied: Bool, pinFound: Bool, tries: Int32) -> Int32;
+  public static native func OwnHomeHolds(sinceApplied: Float, distance: Float) -> Bool;
+  public static native func OwnKnown(id: String) -> Bool;
+  public static native func OwnFacts(id: String) -> array<String>;
+  public static native func OwnPinPath(id: String) -> String;
+  public static native func OwnQuestPath(id: String) -> String;
   public static native func SendEffect(effect: TweakDBID, applied: Bool) -> Void;
   public static native func SendRestrictions(effects: array<TweakDBID>) -> Bool;
   // Quest prefabs (docs/architecture/story.md, "Quest prefabs"), once a

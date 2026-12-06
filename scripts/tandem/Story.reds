@@ -41,6 +41,9 @@ public class TandemStorySystem extends ScriptableSystem {
   private let m_world: ref<TandemStoryWorld>;
   // The host's open-world activities on our map (OpenWorld.reds).
   private let m_openWorld: ref<TandemOpenWorld>;
+  // Our own content done apart in a session, and made to stand at home
+  // (OwnContent.reds).
+  private let m_own: ref<TandemOwnContent>;
   private let m_hostWorld: ref<TandemHostWorld>;
   private let m_curtain: ref<TandemCurtain>;
 
@@ -236,6 +239,8 @@ public class TandemStorySystem extends ScriptableSystem {
     this.m_world.Start(this.GetGameInstance(), this);
     this.m_openWorld = new TandemOpenWorld();
     this.m_openWorld.Start(this.GetGameInstance(), this);
+    this.m_own = new TandemOwnContent();
+    this.m_own.Start(this.GetGameInstance(), this);
     this.m_hostWorld = new TandemHostWorld();
     this.m_hostWorld.Start(this.GetGameInstance(), this);
     this.m_curtain = new TandemCurtain();
@@ -354,6 +359,11 @@ public class TandemStorySystem extends ScriptableSystem {
     if solo && IsDefined(this.m_openWorld) {
       this.m_openWorld.AfterLeave(this.Now());
     }
+    // Our own content of a session: noted in it (a guest), made to stand
+    // at home (OwnContent.reds).
+    if IsDefined(this.m_own) {
+      this.m_own.StoryTick(this.Now(), solo, this.IsGuest() && this.m_playing, this.m_apart);
+    }
     // Session items out of a session: a leave that found no V, or a save
     // that held them (Begin).
     if solo && ArraySize(this.m_sessionItems) > 0 {
@@ -401,6 +411,27 @@ public class TandemStorySystem extends ScriptableSystem {
   public func LedgerFromRecord(words: array<Uint64>) -> Void {
     TandemStory.CarryLoad(words);
     this.m_ledger = TandemStory.CarryWords();
+    // Our own content of the session, to stand in this world.
+    if IsDefined(this.m_own) {
+      this.m_own.Again();
+    }
+  }
+
+  // Our own content (OpenWorld.reds' check); null before the load.
+  public func Own() -> ref<TandemOwnContent> {
+    return this.m_own;
+  }
+
+  // The ledger changed elsewhere (OwnContent.reds).
+  public func PersistLedger() -> Void {
+    this.Persist();
+  }
+
+  // A gig entry the apart switch gave back as our own journal had it,
+  // Succeeded: done before the session, not apart (OwnContent.reds).
+  public func GivenBackDone(hash: Uint32) -> Bool {
+    let i = ArrayFindFirst(this.m_given, hash);
+    return i >= 0 && i < ArraySize(this.m_givenStates) && this.m_givenStates[i] == 3;
   }
 
   public func HostWorld() -> ref<TandemHostWorld> {
@@ -832,6 +863,11 @@ public class TandemStorySystem extends ScriptableSystem {
       return false;
     }
     if !this.IsHostInSession() {
+      // A guest apart: our own gigs run, one may be done (OwnContent.reds,
+      // on the tick: queued).
+      if this.IsGuest() && this.m_apart {
+        TandemStory.OwnJournalSeen(hash);
+      }
       // Our own story (not a guest's mirror): which quest moved last.
       if !this.InSession() {
         let own = this.QuestOf(entry);
@@ -1237,6 +1273,10 @@ public class TandemStorySystem extends ScriptableSystem {
     TandemNative.Log("story: leaving the host's story");
     // The host's quest props first: our own quests test our inventory.
     this.RemoveSessionItems();
+    // Our own content's rewards still waiting, matched now.
+    if IsDefined(this.m_own) {
+      this.m_own.Leave(this.Now());
+    }
     this.m_phone.Close();
     this.m_dialogue.Close();
     this.m_scenes.Leave();
@@ -1922,6 +1962,15 @@ public class TandemStorySystem extends ScriptableSystem {
 
   // ---- rewards (design §4) ----
 
+  // A guest in a session: our V got a reward (the hook, any thread: only
+  // queued). Our own world's, unless the host's game sent it
+  // (OwnContent.reds matches it to our own content on the tick).
+  public func OnOwnWorldReward(reward: TweakDBID) -> Void {
+    if this.IsGuest() {
+      TandemStory.OwnRewardSeen(reward);
+    }
+  }
+
   // Host: our V got a reward (PlayerPuppet.OnRewardEvent, final.reds:43468).
   public func OnOurReward(reward: TweakDBID) -> Void {
     if !this.IsHostInSession() || this.PaidForRace(reward) {
@@ -1965,6 +2014,8 @@ public class TandemStorySystem extends ScriptableSystem {
       return;
     }
     this.Persist();
+    // Its RewardEvent is the host's, not our own world's (OwnContent.reds).
+    TandemStory.OwnHostGave(reward, this.Now());
     // By our own rules: our level, our perks, our toasts (final.reds:37406).
     RPGManager.GiveReward(this.GetGameInstance(), reward);
     TandemNative.Log(s"reward: given \(TandemNames.Of(reward)) (quest \(questHash))");
@@ -1986,6 +2037,7 @@ public class TandemStorySystem extends ScriptableSystem {
     }
     ArrayPush(this.m_raceRewards, reward);
     this.m_raceRewardsAt = this.Now();
+    TandemStory.OwnHostGave(reward, this.Now());
     RPGManager.GiveReward(this.GetGameInstance(), reward);
     TandemNative.Log(s"races: reward given \(TandemNames.Of(reward)) (race \(key))");
     return 0;
@@ -2001,6 +2053,11 @@ public class TandemStorySystem extends ScriptableSystem {
   // Only for a quest we know (the host's quest hash is 0 when no quest
   // moved in the 10 s before its reward: then nothing is blocked later).
   public func AlreadyRewarded(reward: TweakDBID) -> Bool {
+    // Our own content of a session, made to stand here: paid there already
+    // (OwnContent.reds).
+    if !this.InSession() && IsDefined(this.m_own) && this.m_own.Holds(reward, this.Now()) {
+      return true;
+    }
     // Solo is vanilla: the co-op ledger only holds back rewards while a
     // session is chosen.
     if !TandemStory.OwnRewardKnown(TandemStory.StoryOn(), this.InSession(), this.m_lastQuest, this.Now(), this.m_lastQuestAt) {
@@ -2150,6 +2207,11 @@ public class TandemStorySystem extends ScriptableSystem {
       if IsDefined(this.m_openWorld) {
         this.m_openWorld.Report(Equals(command, "story activities") ? "" : StrAfterFirst(command, "story activity "));
       }
+    } else if Equals(command, "story own") || StrBeginsWith(command, "story own ") {
+      // Our own content of a session (OwnContent.reds).
+      if IsDefined(this.m_own) {
+        this.m_own.Command(StrAfterFirst(command, "story own"));
+      }
     } else if Equals(command, "story items") {
       TandemNative.Log(s"story: \(ArraySize(this.m_sessionItems)) session item record(s) held");
     } else if StrBeginsWith(command, "story item ") {
@@ -2259,9 +2321,13 @@ protected cb func OnRewardEvent(evt: ref<RewardEvent>) -> Bool {
   if IsDefined(story) {
     story.OnOurReward(evt.rewardName);
   }
-  // A street race's reward on its starter's V (Races.reds): queued.
+  // A street race's reward on its starter's V (Races.reds): queued. A
+  // guest's reward of its own world: queued too (OwnContent.reds).
   if IsDefined(GetPlayer(this.GetGame())) && this.GetEntityID() == GetPlayer(this.GetGame()).GetEntityID() {
     TandemActivity.QueueRaceReward(evt.rewardName);
+    if IsDefined(story) {
+      story.OnOwnWorldReward(evt.rewardName);
+    }
   }
   return result;
 }

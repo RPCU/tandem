@@ -25,6 +25,7 @@
 #include "tandem/carryover.hpp"
 #include "tandem/interact.hpp"
 #include "tandem/moments.hpp"
+#include "tandem/owncontent.hpp"
 #include "tandem/story.hpp"
 
 #include <RED4ext/ResourcePath.hpp>
@@ -36,6 +37,7 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <mutex>
 #include <set>
 #include <string>
 #include <string_view>
@@ -192,6 +194,25 @@ enum Kind : std::int32_t {
 carry::Ledger &TheLedger() {
   static carry::Ledger ledger;
   return ledger;
+}
+
+// A guest's own content done apart (tandem/owncontent.hpp). The watch, the
+// tally and the host's rewards are the game thread's (the story's tick);
+// what the reward and journal hooks see, which may run beside it, is queued
+// under the lock.
+struct OwnContent {
+  own::Watch watch;
+  own::Tally tally;
+  // Rewards the host's game sent us, or a partner's race, about to be given
+  // (their RewardEvent is not our own world's), with when.
+  std::vector<std::pair<std::uint64_t, float>> hostGave;
+  std::mutex lock;
+  std::vector<std::uint64_t> rewards; // under the lock
+  std::vector<std::uint32_t> journal; // under the lock
+};
+OwnContent &TheOwn() {
+  static OwnContent own;
+  return own;
 }
 
 // Scene replay: a guest's cue, as StoryNatives.reds lists it.
@@ -772,6 +793,153 @@ struct TandemStory : Red::IScriptable {
         ledger.Entries().size(), completed, rewards, ledger.Pending().size(),
         ledger.Vehicles().size());
     return Red::CString(line.c_str());
+  }
+
+  // ---- our own content done apart (docs/architecture/quest-carryover.md,
+  // "A guest's own content at home"; tandem/owncontent.hpp) ----
+
+  // Guest, at each open-world check: the activity pins our own game just
+  // completed (`ours`: our world leads here), never one the mirror set.
+  static Red::DynArray<std::uint32_t> OwnWatch(bool ours, Red::DynArray<std::uint32_t> markers,
+                                               Red::DynArray<std::int32_t> phases) {
+    Red::DynArray<std::uint32_t> out;
+    for (const auto marker :
+         TheOwn().watch.Check(ours, Pins(markers, phases), Story::Get().OpenWorld().Ours()))
+      out.EmplaceBack(marker);
+    return out;
+  }
+  // A change of our journal is our own gig done (gameJournalQuestType,
+  // gameJournalEntryState of the quest entry, apart from the host).
+  static bool OwnGigDone(std::int32_t kind, std::int32_t state, bool apart) {
+    return own::GigDone(kind, state, apart);
+  }
+  // Any thread (the reward and journal hooks): queued for the tick.
+  static void OwnRewardSeen(Red::TweakDBID reward) {
+    auto &own = TheOwn();
+    const std::lock_guard guard(own.lock);
+    if (own.rewards.size() < 256)
+      own.rewards.push_back(reward.value);
+  }
+  static void OwnJournalSeen(std::uint32_t hash) {
+    auto &own = TheOwn();
+    const std::lock_guard guard(own.lock);
+    if (own.journal.size() < 256)
+      own.journal.push_back(hash);
+  }
+  // Game thread: the journal changes queued since the last call.
+  static Red::DynArray<std::uint32_t> OwnJournalTake() {
+    auto &own = TheOwn();
+    std::vector<std::uint32_t> taken;
+    {
+      const std::lock_guard guard(own.lock);
+      taken.swap(own.journal);
+    }
+    Red::DynArray<std::uint32_t> out;
+    for (const auto hash : taken)
+      out.EmplaceBack(hash);
+    return out;
+  }
+  // Game thread: a reward the host's game sent us (or a partner's race) is
+  // about to be given: its RewardEvent is not our own world's.
+  static void OwnHostGave(Red::TweakDBID reward, float now) {
+    TheOwn().hostGave.emplace_back(reward.value, now);
+  }
+  // Guest in a session: our own content done (an activity by its pin's
+  // journal path hash, a gig by its quest's hash; `questDone`: its journal
+  // quest Succeeded), noted in the ledger and for its rewards.
+  static void OwnDone(std::uint32_t key, bool gig, bool questDone, float now) {
+    TheLedger().NoteOwn(key, gig, questDone);
+    TheOwn().tally.Done(key, now);
+  }
+  // Guest in a session, each tick: the rewards our own world paid matched to
+  // our own content (the ledger's, never paid again at home); answers how
+  // many were noted.
+  static std::int32_t OwnTick(float now) {
+    auto &own = TheOwn();
+    std::vector<std::uint64_t> seen;
+    {
+      const std::lock_guard guard(own.lock);
+      seen.swap(own.rewards);
+    }
+    std::erase_if(own.hostGave, [now](const auto &gave) {
+      return now - gave.second > story::kRewardWindow || now < gave.second;
+    });
+    for (const auto reward : seen) {
+      const auto host = std::ranges::find_if(
+          own.hostGave, [reward](const auto &gave) { return gave.first == reward; });
+      if (host != own.hostGave.end()) {
+        own.hostGave.erase(host);
+        continue;
+      }
+      own.tally.Reward(reward, now);
+    }
+    std::int32_t noted = 0;
+    for (const auto &[key, reward] : own.tally.Settle(now)) {
+      TheLedger().NoteOwnReward(key, reward);
+      log::Info("own: reward {} of our own content {} noted (never paid again at home)", reward,
+                key);
+      ++noted;
+    }
+    return noted;
+  }
+  // The session is over: nothing of it is matched any more.
+  static void OwnClear() {
+    auto &own = TheOwn();
+    own.watch.Reset();
+    own.tally.Clear();
+    own.hostGave.clear();
+    const std::lock_guard guard(own.lock);
+    own.rewards.clear();
+    own.journal.clear();
+  }
+  // The ledger's own content: every key; one's state (bits: 1 noted, 2 a
+  // gig, 4 its quest done, 8 made to stand at home); it stands now.
+  static Red::DynArray<std::uint32_t> OwnKeys() {
+    Red::DynArray<std::uint32_t> out;
+    for (const auto &own : TheLedger().Owns())
+      out.EmplaceBack(own.key);
+    return out;
+  }
+  static std::int32_t OwnStateOf(std::uint32_t key) {
+    const auto *own = TheLedger().FindOwn(key);
+    if (!own)
+      return 0;
+    return 1 | (own->gig ? 2 : 0) | (own->questDone ? 4 : 0) | (own->applied ? 8 : 0);
+  }
+  static void OwnApplied(std::uint32_t key) { TheLedger().OwnApplied(key); }
+  // At home: the own content this reward was paid for in a session.
+  static Red::DynArray<std::uint32_t> OwnPaidFor(Red::TweakDBID reward) {
+    Red::DynArray<std::uint32_t> out;
+    for (const auto key : TheLedger().OwnPaidFor(reward.value))
+      out.EmplaceBack(key);
+    return out;
+  }
+  // At home, one noted piece at a pass (own::StepAtHome): 0 wait for its
+  // pin, 1 it stands, 2 make it stand now.
+  static std::int32_t OwnHomeStep(bool applied, bool pinFound, std::int32_t tries) {
+    return static_cast<std::int32_t>(own::StepAtHome(applied, pinFound, tries));
+  }
+  // At home: whether that reward is held back (own::HomeHolds).
+  static bool OwnHomeHolds(float sinceApplied, float distance) {
+    return own::HomeHolds(sinceApplied, distance);
+  }
+  // The catalogue, by a pin's journal id (JournalEntry.GetId): known, its
+  // facts, its pin's and its journal quest's paths ("" none).
+  static bool OwnKnown(Red::CString id) { return own::Find(id.c_str()) != nullptr; }
+  static Red::DynArray<Red::CString> OwnFacts(Red::CString id) {
+    Red::DynArray<Red::CString> out;
+    if (const auto *content = own::Find(id.c_str()))
+      for (const auto fact : own::FactsOf(*content))
+        out.EmplaceBack(Red::CString(std::string(fact).c_str()));
+    return out;
+  }
+  static Red::CString OwnPinPath(Red::CString id) {
+    const auto *content = own::Find(id.c_str());
+    return Red::CString(content ? std::string(content->pin).c_str() : "");
+  }
+  static Red::CString OwnQuestPath(Red::CString id) {
+    const auto *content = own::Find(id.c_str());
+    return Red::CString(content ? std::string(content->quest).c_str() : "");
   }
 
   // Host: a story status effect came onto our V (applied) or went.
@@ -2088,6 +2256,25 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(CarryOwnPays);
   RTTI_METHOD(CarryWith);
   RTTI_METHOD(CarryReport);
+  RTTI_METHOD(OwnWatch);
+  RTTI_METHOD(OwnGigDone);
+  RTTI_METHOD(OwnRewardSeen);
+  RTTI_METHOD(OwnJournalSeen);
+  RTTI_METHOD(OwnJournalTake);
+  RTTI_METHOD(OwnHostGave);
+  RTTI_METHOD(OwnDone);
+  RTTI_METHOD(OwnTick);
+  RTTI_METHOD(OwnClear);
+  RTTI_METHOD(OwnKeys);
+  RTTI_METHOD(OwnStateOf);
+  RTTI_METHOD(OwnApplied);
+  RTTI_METHOD(OwnPaidFor);
+  RTTI_METHOD(OwnHomeStep);
+  RTTI_METHOD(OwnHomeHolds);
+  RTTI_METHOD(OwnKnown);
+  RTTI_METHOD(OwnFacts);
+  RTTI_METHOD(OwnPinPath);
+  RTTI_METHOD(OwnQuestPath);
   RTTI_METHOD(SendEffect);
   RTTI_METHOD(SendRestrictions);
   RTTI_METHOD(PrefabsTick);
