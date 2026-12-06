@@ -1,22 +1,27 @@
 // The riders of our crowd cars near another V (riders.hpp; engine facts
-// docs/research/engine/traffic-police.md §13.217, §13.221).
+// docs/research/engine/traffic-police.md §13.217, §13.221, §13.231).
 //
 // A crowd car's gameSimpleOccupantSlotSpawner spawns its rolled riders when
 // the car turns to its full appearance (entAppearanceStatusEvent), which the
 // entity visual controller system decides from our camera alone (about 17 m);
-// the riders are population entities, which the population system keeps in
-// our world within its reference spheres around our V, or within one of its
-// forced places (x, y, radius: up to six, its GPS route's among them, cleared
-// and refilled at each reference update). A car near another V and far from
-// ours: no rider spawned, or one spawned earlier kept out of the world
-// (detached). So, for each other V: its place is appended to the forced
-// places after each reference update (the engine's own append), and the
-// cars of ours near it get their spawner's own spawn.
+// the riders are population entities of kind 2, which the population system
+// attaches only near or in sight of our camera and otherwise keeps detached
+// in its pool, even within its spheres around our V. Its forced places (x,
+// y, radius: up to six, its GPS route's among them, cleared and refilled at
+// each reference update) attach what lies in them, but only kinds 0 and 1.
+// A car near another V and far from ours: no rider spawned, or one spawned
+// earlier kept detached. So, for each other V: its place is appended to the
+// forced places after each reference update (the engine's own append), the
+// places' read also counts a kind 2 entity within one of ours (hooked by an
+// assembly thunk that keeps every register: riders_thunk.hpp), and the cars
+// of ours near it get their spawner's own spawn.
 //
 // Behind a check of the measured code (2.50): the append (whole), the forced
-// places' read (whole), the reference update's clear and its list, the spawn's
-// guards and the appearance handler's gate; and the classes' sizes. Any
-// difference leaves the feature off (`partner riders`), logged once.
+// places' read (whole) and each of its seven calls in the exe, the reference
+// update's clear and its list, the spawn's guards and the appearance
+// handler's gate; and the classes' sizes. After the read's hook, its bytes
+// past the five the hook took are checked unchanged. Any difference leaves
+// the feature off (`partner riders`), logged once.
 
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>
@@ -24,6 +29,7 @@
 #include "../log.hpp"
 #include "access.hpp"
 #include "riders.hpp"
+#include "riders_thunk.hpp"
 
 #include "tandem/traffic.hpp"
 
@@ -53,9 +59,10 @@ constexpr std::uint32_t kReferenceUpdate = 4031648472;
 // when full (six).
 constexpr std::uint32_t kAddPlace = 1282348787;
 // Their read (0x1403C3BDC): an entity of kind 0 or 1 within one of them is in
-// range whatever its sphere (the pooling's update, 0x1403C2E0C). Never give it
-// a C++ detour: its caller keeps rdx across the call (§13.231; every game
-// crashed loading a save).
+// range whatever its sphere, and attached at once, not pooled (the pooling's
+// update, 0x1403C2E0C). Hooked by the assembly thunk of riders_thunk.hpp,
+// never by C++: its callers keep volatile registers across the call
+// (§13.231; a C++ detour crashed every game loading a save).
 constexpr std::uint32_t kInPlaces = 3607762575;
 // The occupant spawner's spawn (0x1407D939C) and its appearance handler
 // (0x1407D933C), which calls it when the car turns to its full appearance.
@@ -68,7 +75,8 @@ constexpr const char *kSpawnerClass = "gameSimpleOccupantSlotSpawner";
 constexpr std::uint32_t kSpawnerSize = 0x158;
 // The population system's forced places (12 bytes each), their count at
 // +0x48 of the list.
-constexpr std::size_t kPlaces = 0x1C80;
+constexpr std::size_t kPlaces = riders::kPlaces;
+constexpr std::size_t kPlaceCount = riders::kPlaceCount - riders::kPlaces;
 // The occupant spawner: its riders rolled (count), rolled at all, spawned,
 // and a player getting in (the riders' spawn cancelled).
 constexpr std::size_t kRolledCount = 0x118;
@@ -84,15 +92,6 @@ constexpr std::array<std::uint8_t, 0x35> kAddCode{
     0xFF, 0xC0, 0x89, 0x41, 0x48, 0xF3, 0x0F, 0x10, 0x42, 0x04, 0x48, 0x8D, 0x0C, 0x40,
     0x8B, 0x02, 0x41, 0x89, 0x44, 0x88, 0xF4, 0xF3, 0x41, 0x0F, 0x11, 0x44, 0x88, 0xF8,
     0x8B, 0x42, 0x08, 0x41, 0x89, 0x44, 0x88, 0xFC, 0xB0, 0x01, 0xC3};
-// The read, whole (0x59 bytes): kind (+0x4D & 0xF) at most 1, then each
-// place's x, y against the entity's (+0x40, +0x44) within its radius.
-constexpr std::array<std::uint8_t, 0x59> kInPlacesCode{
-    0x8A, 0x42, 0x4D, 0x24, 0x0F, 0x3C, 0x01, 0x77, 0x17, 0x48, 0x8D, 0x81, 0x80, 0x1C, 0x00,
-    0x00, 0x8B, 0x48, 0x48, 0x4C, 0x8D, 0x04, 0x49, 0x4A, 0x8D, 0x0C, 0x80, 0x48, 0x3B, 0xC1,
-    0x75, 0x03, 0x32, 0xC0, 0xC3, 0xF3, 0x0F, 0x10, 0x10, 0xF3, 0x0F, 0x5C, 0x52, 0x40, 0xF3,
-    0x0F, 0x10, 0x40, 0x04, 0xF3, 0x0F, 0x5C, 0x42, 0x44, 0xF3, 0x0F, 0x10, 0x48, 0x08, 0xF3,
-    0x0F, 0x59, 0xC9, 0xF3, 0x0F, 0x59, 0xD2, 0xF3, 0x0F, 0x59, 0xC0, 0xF3, 0x0F, 0x58, 0xD0,
-    0x0F, 0x2F, 0xD1, 0x72, 0x06, 0x48, 0x83, 0xC0, 0x0C, 0xEB, 0xC5, 0xB0, 0x01, 0xC3};
 // The reference update's start (hooked), its clear of the places' count
 // (+0x674) and its list (+0x68C).
 constexpr std::array<std::uint8_t, 13> kUpdateStart{0x48, 0x8B, 0xC4, 0x55, 0x53, 0x56, 0x57,
@@ -115,6 +114,66 @@ constexpr std::array<std::uint8_t, 7> kHandlerAppearance{0x44, 0x88, 0x81, 0x4E,
 constexpr std::size_t kHandlerGateAt = 0x2D;
 constexpr std::array<std::uint8_t, 6> kHandlerRolled{0x44, 0x38, 0x89, 0x4C, 0x01, 0x00};
 
+// Every caller of the read in the exe (seven calls, no other reference to it:
+// §13.231), each call and what takes its answer: what a kind 2 entity in one
+// of our places changes is known for each. The thunk keeps every register
+// whoever calls; these say the callers are the ones read.
+struct CallSite {
+  const char *what;
+  std::uint32_t function; // address-library hash
+  std::size_t at;         // the call, from the function's start
+  std::array<std::uint8_t, 14> bytes;
+  std::size_t size;
+};
+constexpr std::array<CallSite, 6> kCallSites{{
+    // The pooling update (0x1403C2E0C): in place, the entity is filed to be
+    // attached (+0x190).
+    {"the pooling update's call",
+     770118628,
+     0x165,
+     {0xE8, 0x66, 0x0C, 0x00, 0x00, 0x48, 0x8B, 0xCF, 0x88, 0x85, 0x78, 0x04, 0x00, 0x00},
+     14},
+    // Two spawn requests' priorities (0x1404F75B4, 0x1404F7638): one of
+    // their inputs.
+    {"a spawn priority's call",
+     4174257692,
+     0x55,
+     {0xE8, 0xCE, 0xC5, 0xEC, 0xFF, 0x49, 0x8B, 0xCA, 0x88, 0x44, 0x24, 0x36},
+     12},
+    {"another spawn priority's call",
+     3528596192,
+     0x8B,
+     {0xE8, 0x14, 0xC5, 0xEC, 0xFF, 0x48, 0x8B, 0xCB, 0x44, 0x8A, 0xD0},
+     11},
+    // A spawn request's class (0x1404F7D80): 3 in place.
+    {"a spawn request's class call",
+     326636206,
+     0x34D,
+     {0xE8, 0x0A, 0xBB, 0xEC, 0xFF, 0x84, 0xC0, 0x75, 0x1E},
+     9},
+    // The cancelling (0x1404F8394): an entity of state 2 or 3 in place is
+    // not cancelled.
+    {"the cancelling's first call",
+     3044219385,
+     0x1E,
+     {0xE8, 0x25, 0xB8, 0xEC, 0xFF, 0x34, 0x01, 0x48, 0x83, 0xC4, 0x28, 0xC3},
+     12},
+    {"the cancelling's second call",
+     3044219385,
+     0x40,
+     {0xE8, 0x03, 0xB8, 0xEC, 0xFF, 0x84, 0xC0, 0x75, 0x03, 0x41, 0xB1, 0x01},
+     12},
+}};
+// The seventh, in a cold part (0x14248BC2A) of the pool's lookup
+// (0x140537D4C), reached by its jump at +0x83: in place, the body is taken
+// from the pool.
+constexpr std::uint32_t kPoolLookup = 2217678090;
+constexpr std::size_t kPoolJumpAt = 0x7C;
+constexpr std::array<std::uint8_t, 13> kPoolJump{0x0F, 0x2F, 0x87, 0xBC, 0x1E, 0x00, 0x00,
+                                                 0x0F, 0x82, 0x55, 0x3E, 0xF5, 0x01};
+constexpr std::array<std::uint8_t, 13> kPoolCall{0xE8, 0xAD, 0x7F, 0xF3, 0xFD, 0x84, 0xC0,
+                                                 0x0F, 0x85, 0x9E, 0xC1, 0x0A, 0xFE};
+
 using UpdateFn = void (*)(void *population);
 using AddFn = bool (*)(void *list, const float *place);
 using SpawnFn = void (*)(void *spawner);
@@ -134,16 +193,53 @@ std::vector<RED4ext::Handle<RED4ext::ent::Entity>> g_asked; // under g_lock
 std::uint64_t g_spawnedTotal = 0;                           // game thread
 std::uint64_t g_addRefused = 0;                             // under g_lock
 
+template <std::size_t N> std::string Hex(std::uintptr_t at) {
+  std::string seen;
+  for (std::size_t i = 0; i < N; ++i)
+    seen += std::format("{:02x}", reinterpret_cast<const std::uint8_t *>(at)[i]);
+  return seen;
+}
+
 template <std::size_t N>
 bool Same(const char *what, std::uintptr_t at, const std::array<std::uint8_t, N> &expected) {
   if (std::memcmp(reinterpret_cast<const void *>(at), expected.data(), N) == 0)
     return true;
-  std::string seen;
-  for (std::size_t i = 0; i < N; ++i)
-    seen += std::format("{:02x}", reinterpret_cast<const std::uint8_t *>(at)[i]);
   log::Error("partner riders: {} differs from 2.50 (exe+0x{:X}: {})", what,
-             at - reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr)), seen);
+             at - reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr)), Hex<N>(at));
   return false;
+}
+
+// Where a `call rel32` (E8) or a `jcc rel32` (0F 8x) at `at`, `size` bytes,
+// goes.
+std::uintptr_t Rel32Target(std::uintptr_t at, std::size_t size) {
+  std::int32_t rel = 0;
+  std::memcpy(&rel, reinterpret_cast<const void *>(at + size - 4), sizeof rel);
+  return at + size + static_cast<std::uintptr_t>(static_cast<std::intptr_t>(rel));
+}
+
+// Each of the read's seven calls in the exe as measured, each a call of `in`.
+bool CallersSame(std::uintptr_t in) {
+  bool ok = true;
+  for (const auto &site : kCallSites) {
+    const auto function = FindAddress(kFeature, site.what, site.function);
+    if (!function) {
+      ok = false;
+      continue;
+    }
+    const auto at = function + site.at;
+    if (std::memcmp(reinterpret_cast<const void *>(at), site.bytes.data(), site.size) != 0 ||
+        Rel32Target(at, 5) != in) {
+      log::Error("partner riders: {} differs from 2.50 (exe+0x{:X}: {})", site.what,
+                 at - reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr)),
+                 Hex<14>(at).substr(0, 2 * site.size));
+      ok = false;
+    }
+  }
+  const auto lookup = FindAddress(kFeature, "the pool's lookup", kPoolLookup);
+  if (!lookup || !Same("the pool's lookup's jump", lookup + kPoolJumpAt, kPoolJump))
+    return false;
+  const auto cold = Rel32Target(lookup + kPoolJumpAt + 7, 6);
+  return Same("the pool's lookup's call", cold, kPoolCall) && Rel32Target(cold, 5) == in && ok;
 }
 
 // Any thread (the population's update runs on a job): the engine's append,
@@ -162,6 +258,10 @@ void Detour(void *population) {
     }
   }
   auto *list = reinterpret_cast<std::uint8_t *>(population) + kPlaces;
+  // The engine's places come first: ours from here (none without a partner).
+  std::uint32_t first = 0;
+  std::memcpy(&first, list + kPlaceCount, sizeof first);
+  tandem_riders_first.store(count ? first : riders::kPlacesMax, std::memory_order_relaxed);
   for (std::uint32_t i = 0; i < count; ++i) {
     const float place[3]{places[2 * i], places[2 * i + 1], traffic::kRiderKeep};
     if (!g_add(list, place)) {
@@ -181,7 +281,16 @@ void *SpawnerOf(RED4ext::ent::Entity *vehicle) {
   return nullptr;
 }
 } // namespace
+} // namespace tandem::plugin::engine
 
+// The thunk's globals (riders_thunk.hpp).
+extern "C" {
+void *tandem_riders_resume = nullptr;
+std::atomic<std::uint32_t> tandem_riders_first{tandem::plugin::engine::riders::kPlacesMax};
+std::atomic<std::uint64_t> tandem_riders_kept{0};
+}
+
+namespace tandem::plugin::engine {
 std::string InstallPartnerRiders(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle) {
   const auto f = kFeature;
   const auto update = FindAddress(f, "the population system's reference update", kReferenceUpdate);
@@ -196,7 +305,8 @@ std::string InstallPartnerRiders(const RED4ext::v1::Sdk *sdk, RED4ext::v1::Plugi
   ok = Same("the reference update's clear", update + kUpdateClearAt, kUpdateClear) && ok;
   ok = Same("the reference update's places", update + kUpdateListAt, kUpdateList) && ok;
   ok = Same("the forced places' append", add, kAddCode) && ok;
-  ok = Same("the forced places' read", in, kInPlacesCode) && ok;
+  ok = Same("the forced places' read", in, riders::kInPlacesCode) && ok;
+  ok = CallersSame(in) && ok;
   ok = Same("the spawn's spawned guard", spawn + kSpawnedAt, kSpawnSpawned) && ok;
   ok = Same("the spawn's rolled guard", spawn + kSpawnRolledAt, kSpawnRolled) && ok;
   ok =
@@ -214,6 +324,34 @@ std::string InstallPartnerRiders(const RED4ext::v1::Sdk *sdk, RED4ext::v1::Plugi
     FeatureOff(f, "could not hook the population system's reference update");
     g_target = nullptr;
     return "off (hook refused)";
+  }
+  // The read: the thunk runs its first five bytes and goes on at the sixth,
+  // set before the hook can send anything there.
+  tandem_riders_resume = reinterpret_cast<void *>(in + riders::kResumeAt);
+  // No trampoline asked: the thunk never calls one.
+  void *inTarget = reinterpret_cast<void *>(in);
+  if (!sdk->hooking->Attach(handle, inTarget, reinterpret_cast<void *>(&tandem_riders_in_places),
+                            nullptr)) {
+    FeatureOff(f, "could not hook the population system's forced places' read");
+    sdk->hooking->Detach(handle, g_target);
+    g_target = nullptr;
+    return "off (hook refused)";
+  }
+  // The hook took the five bytes the thunk runs (a `jmp rel32`) and nothing
+  // past them, where the thunk goes on.
+  constexpr auto kRest = riders::kInPlacesCode.size() - riders::kResumeAt;
+  const auto *code = reinterpret_cast<const std::uint8_t *>(in);
+  if (code[0] != 0xE9 ||
+      std::memcmp(code + riders::kResumeAt, riders::kInPlacesCode.data() + riders::kResumeAt,
+                  kRest) != 0) {
+    log::Error("partner riders: the forced places' read once hooked: exe+0x{:X}: {}",
+               in - reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr)),
+               Hex<riders::kInPlacesCode.size()>(in));
+    FeatureOff(f, "the hook on the population system's forced places' read took other bytes");
+    sdk->hooking->Detach(handle, inTarget);
+    sdk->hooking->Detach(handle, g_target);
+    g_target = nullptr;
+    return "off (hook took other bytes)";
   }
   return "hooked (armed by the first frame's check)";
 }
@@ -282,8 +420,10 @@ void RunRiderSpawns() {
   if (spawned) {
     g_spawnedTotal += spawned;
     log::Debug("partner riders: {} car(s) of ours near another V spawned their riders ({} in "
-               "all; forced places refused full: {})",
-               spawned, g_spawnedTotal, refused);
+               "all; forced places refused full: {}; riders our places held in range: {} "
+               "checks)",
+               spawned, g_spawnedTotal, refused,
+               tandem_riders_kept.load(std::memory_order_relaxed));
   }
 }
 } // namespace tandem::plugin::engine

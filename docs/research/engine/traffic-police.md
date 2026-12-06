@@ -536,7 +536,9 @@ distantOnly)`) and enable (`0x142BD257C`, hash 2891845843, `(crowd, key)`)
   update and asks the spawn of the cars of ours within 20 m of another V
   (`engine/riders.cpp`, feature `partner riders`; `traffic.md`,
   "Occupants"). [2.5-untested] Not enough: the riders are kind 2, which
-  the forced places do not hold (§13.231). [2.5-verified]
+  the forced places do not hold (§13.231). [2.5-verified] The places' read
+  now counts a kind 2 within ours (an assembly thunk, §13.231).
+  [2.5-untested]
 
 ## 13.231 A crowd car's riders are population kind 2: pooled out of the camera's sight, never held by a forced place (2026-12-06, game 2.50, exe read, live reads)
 
@@ -581,6 +583,31 @@ distantOnly)`) and enable (`0x142BD257C`, hash 2891845843, `(crowd, key)`)
   Reverted; a hook there needs a thunk keeping every register the read
   keeps (`rdx`, `r9`-`r11`, `xmm3`-`xmm5`), and so does any hook on a leaf
   function whose callers are all in the exe. [2.5-verified] the dumps
+- **The read's callers** (exe scan: seven `call rel32`, no other reference,
+  no 64-bit or RVA pointer to it): the pooling update (+0x165; keeps `rdx`,
+  `rsi`), two spawn priorities (`0x1404F75B4` +0x55 keeps `r10`, `r11`;
+  `0x1404F7638` +0x8B keeps `r11`), a spawn request's class (`0x1404F7D80`
+  +0x34D, keeps `rdx`; 3 in place), the cancelling (`0x1404F8394` +0x1E and
+  +0x40, keeps `r9`), and a cold part (`0x14248BC2A`) of the pool's lookup
+  `0x140537D4C` (hash 2217678090, its `jb` at +0x83; keeps `rdx`; in
+  place, the body leaves the pool). Each passes the population system in
+  `rcx`, the record in `rdx`. [2.5-verified] the exe's bytes, checked
+  at each start
+- **The thunk** (`plugin/src/engine/riders_thunk.hpp`, assembly; the
+  hook's 5-byte `jmp` takes exactly `mov al, [rdx+0x4D]; and al, 0xF`):
+  it runs those two, and any kind but 2 jumps to the read + 5 (`cmp al,
+  1`) with every register as the read had it there; kind 2 (the engine's
+  answer false, writing only `al` and the flags) saves `rax`, `rcx`, `r8`,
+  `xmm0`-`xmm2` in a 0x48-byte frame (unwind data), answers `al` = 1 when
+  the record's x, y lies within a forced place from our first
+  (`tandem_riders_first`, set by the reference update's hook) to the count
+  (at most 6), and gives every register back but `al`. Startup checks: the
+  read whole, the seven calls with what takes their answer, and after the
+  hook `E9` at +0 and the bytes from +5 unchanged; any difference: feature
+  off. `tests/riders_thunk_test.cpp` runs it against the read's own bytes
+  with every register and xmm set (20 000 random cases): identical for
+  every kind but 2, identical but `al` for kind 2. [2.5-verified] the test;
+  in game [2.5-untested]
 
 ## 13.34 Traffic and police: open questions (need the game)
 

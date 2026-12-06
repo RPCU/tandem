@@ -7,7 +7,8 @@
 // car's occupant spawner is asked to spawn them (its own spawn), and each
 // other V's place is one of the population system's forced places, the
 // engine's own list (its GPS route's points are there too), refilled at each
-// of its reference updates (a hook appends ours).
+// of its reference updates (a hook appends ours), whose read also holds a
+// car's riders within ours (an assembly thunk, riders_thunk.hpp, §13.231).
 
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>
@@ -19,8 +20,8 @@
 #include <string>
 
 namespace tandem::plugin::engine {
-// At plugin load: the population system's reference update, hooked (a
-// pass-through until CheckPartnerRiders).
+// At plugin load: the population system's reference update and its forced
+// places' read, hooked (the engine's own until CheckPartnerRiders).
 std::string InstallPartnerRiders(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle);
 // At the first frame (access.cpp): the classes measured; arms the hook.
 void CheckPartnerRiders();
