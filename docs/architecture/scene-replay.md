@@ -827,13 +827,19 @@ pick … said for the players near (a silent option)` / `was spoken` on the
   `listen: our conversation's hub up|gone` logs the owner's hub. A
   frozen guest runs the side characters' phase
   (`default_dialogs.questphase`) as its own surroundings, but for its
-  journal, phone and map pin nodes (`story::RunsFrozen`, `story.md`): its
-  spawn sets put the guest's own copy there (Viktor, spawned only as V
-  comes within 25 m of his clinic) and its default dialogues start for
-  the guest's V by themselves. Frozen with the story, a guest had no
-  Viktor of its own: its scene cast none, and its conversation went out
-  with 0 actors (pair-listen-vendor 2026-12-06; research
-  `engine/story.md` §13.245; not yet run in game).
+  journal, phone and map pin nodes and its scenes (`story::RunsFrozen`,
+  `story.md`): its spawn sets put the guest's own copy there (Viktor,
+  spawned only as V comes within 25 m of his clinic), and no default
+  dialogue, greeting, talk choice or holocall of theirs starts for the
+  guest's V: to them it is a passer-by (the user, 2026-12-06). Frozen with
+  the story, a guest had no Viktor of its own: its scene cast none, and
+  its conversation went out with 0 actors (2026-12-06; research
+  `engine/story.md` §13.245); running whole, his dialogue started for the
+  guest's V beside the host's (#627; §13.247; not yet run in game). A
+  guest hears the host's conversations with them (`pair-listen-host`); a
+  conversation of the guest's own, with an NPC of its world that is no
+  side character, is heard by the host (`pair-listen-guest`, which plays
+  Viktor's by the scene system's entry).
 - **Barks and chatter** (`npcs.md`, "Voices") are not a listen-in scene's:
   each proxy says the owner's line with its own voice, and the game shows
   that line's subtitle itself, where its overheard-conversations setting
@@ -850,7 +856,7 @@ pick … said for the players near (a silent option)` / `was spoken` on the
   `listen.not-cast`, a pick naming no V of its owner's); `tests/scripts/Listen.reds`
   (a listener's voice and subtitle by distance, a silent pick read and not
   voiced, the hub's fallback, the end). In game:
-  `pair-listen-vendor`, `pair-listen-host`, `pair-listen-romance`,
+  `pair-listen-guest`, `pair-listen-host`, `pair-listen-romance`,
   `pair-listen-far`, `pair-listen-npc` (a real scene: Viktor's clinic
   dialogue, an NPC's line) ([`coverage.md`](coverage.md)); `test query subtitles`
   reads the board (each line's id, own or stand-in, type, name, text),
@@ -862,8 +868,10 @@ pick … said for the players near (a silent option)` / `was spoken` on the
   round. The scenarios play Viktor's: the owner's V at his stool
   (`vik-stool`), takes the choice with the game's key: the line checked is
   his (an NPC's), never one of a V's. A host's game starts his dialogue
-  itself for its V within 8 m: `pair-listen-vendor`'s host listens from
-  `vik-garage`, 9 m off.
+  itself for its V within 8 m: `pair-listen-guest`'s host listens from
+  `vik-garage`, 9 m off; a guest's game never does (`pair-listen-vendor`:
+  none for the guest at his stool, its shop opened through the host's
+  proxy).
 - **Known limits**: a scene played outside its quest (`story scene play`)
   is classified from its resource (`engine::NoteTestScene`), not proven to
   hold V at tier 2 as a real vendor's does. The loader's token for a
