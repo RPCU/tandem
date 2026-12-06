@@ -50,7 +50,13 @@
     refused whole). Near the host the character is the host's: its
     conversation with the guest's V does not start, the guest hears the
     host's, and trades with a vendor through the host's proxy
-    (`progression.md`, Vendors). The city's open-world content that is no
+    (`progression.md`, Vendors). A quest's scene already under way on the
+    guest (one that waits in the world from its own save: Fool on the
+    Hill's talk with Viktor, offered at his clinic) is out of the hook's
+    reach: every scene its scene system holds whose own category is a
+    quest's or a holocall (`story::StoryScene`) has its talk choices
+    closed the same way while the freeze lasts (`engine/storychoices.cpp`,
+    feature `story choices`, research `engine/story.md` §13.251). The city's open-world content that is no
     quest (the metro, the radio, Watson's roadblocks, the taxis, the car
     dealers…: `openworld::kWorldPhases`) runs, its combat and dynamic
     events follow the leader as activities do, and the fixers' gigs (the

@@ -64,6 +64,7 @@
 #include "conversations.hpp"
 #include "quests.hpp"
 #include "scenes.hpp"
+#include "storychoices.hpp"
 #include "tandem/conversations.hpp"
 #include "tandem/openworld.hpp"
 #include "tandem/story.hpp"
@@ -1141,6 +1142,7 @@ bool SetQuestFreeze(bool on) {
     g_startNodes.clear();
   }
   ReopenConversations();
+  ReopenStoryChoices();
   const int given = GiveBack(held);
   if (given < 0)
     return false;
@@ -1164,6 +1166,7 @@ int DropQuestFreeze() {
     g_startNodes.clear();
   }
   ReopenConversations();
+  ReopenStoryChoices();
   log::Info("quest: own quests' freeze ends, {} held signals dropped (our own save loads next)",
             dropped);
   return static_cast<int>(dropped);
@@ -1308,6 +1311,7 @@ std::string QuestFreezeReport() {
       g_active ? "on" : "off", g_grouped ? "grouped" : "apart", g_refused, g_repeats, g_dropped,
       g_passed, g_ownScenes.size(), g_held.size(), g_frozenPhases.size(), g_openPrefixes.size(),
       g_gigPrefixes.size(), g_activityPrefixes.size(), g_activitiesGrouped ? "waiting" : "running",
-      g_characterPrefixes.size(), g_overflow ? ", OVERFLOW" : "", ConversationsReport());
+      g_characterPrefixes.size(), g_overflow ? ", OVERFLOW" : "",
+      ConversationsReport() + "; " + StoryChoicesReport());
 }
 } // namespace tandem::plugin::engine

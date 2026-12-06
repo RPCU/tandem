@@ -17,6 +17,7 @@
 #include "engine/quests.hpp"
 #include "engine/scenes.hpp"
 #include "engine/scenetest.hpp"
+#include "engine/storychoices.hpp"
 #include "log.hpp"
 #include "mods.hpp"
 #include "runtime.hpp"
@@ -568,8 +569,13 @@ struct TandemStory : Red::IScriptable {
   // (they wait) or ours does (they run).
   static void ActivitiesGrouped(bool grouped) { engine::SetActivitiesGrouped(grouped); }
   // A side character's conversation with its quest options closed on a
-  // frozen guest (engine/conversations.hpp): how many scenes are.
-  static std::int32_t KeepConversations() { return engine::KeepConversations(); }
+  // frozen guest (engine/conversations.hpp): how many scenes are. The
+  // story's scenes under way get their talk choices closed on the same tick
+  // (engine/storychoices.hpp).
+  static std::int32_t KeepConversations() {
+    engine::KeepStoryChoices();
+    return engine::KeepConversations();
+  }
   // Spike C2: log phases and their journal nodes.
   static void QuestTrace(bool on) { engine::SetQuestTrace(on); }
   static Red::CString FreezeReport() { return Red::CString(engine::QuestFreezeReport().c_str()); }

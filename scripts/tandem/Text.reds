@@ -408,6 +408,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-attitude-relations", "declared faction relations (copied NPC by NPC instead)");
     this.Text("Tandem-Degraded-Id-scene-privacy", "private scenes (every scene counts as important)");
     this.Text("Tandem-Degraded-Id-conversation-options", "a side character's talk with a guest when one of its choices is a quest's (refused whole)");
+    this.Text("Tandem-Degraded-Id-story-choices", "the choices of a quest's scene already under way on a guest (it keeps them)");
     this.Text("Tandem-Degraded-Id-interaction-casts", "the reading of who an interaction involves");
     this.Text("Tandem-Degraded-Id-scene-voice", "V's own voice in replayed scenes");
     this.Text("Tandem-Degraded-Id-nameplate-projection", "name plates placed by the game's engine (tandem places them itself)");
@@ -1034,6 +1035,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-attitude-relations", "les relations de faction déclarées (copiées PNJ par PNJ à la place)");
     this.Text("Tandem-Degraded-Id-scene-privacy", "les scènes privées (toute scène compte comme importante)");
     this.Text("Tandem-Degraded-Id-conversation-options", "la discussion d'un personnage avec un invité quand l'un de ses choix est celui d'une quête (refusée entière)");
+    this.Text("Tandem-Degraded-Id-story-choices", "les choix d'une scène de quête déjà en cours chez un invité (il les garde)");
     this.Text("Tandem-Degraded-Id-interaction-casts", "la lecture de qui participe à une interaction");
     this.Text("Tandem-Degraded-Id-scene-voice", "la voix de V dans les scènes rejouées");
     this.Text("Tandem-Degraded-Id-nameplate-projection", "les plaques de nom placées par le moteur du jeu (tandem les place lui-même)");

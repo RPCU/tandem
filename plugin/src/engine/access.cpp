@@ -25,6 +25,7 @@
 #include "scenes.hpp"
 #include "scenetest.hpp"
 #include "slots.hpp"
+#include "storychoices.hpp"
 #include "vehiclemove.hpp"
 #include "workspots.hpp"
 #include "worldstate.hpp"
@@ -272,6 +273,7 @@ void CheckAccess() {
   CheckSceneTest();
   CheckScenePrivacy();
   CheckConversations();
+  CheckStoryChoices();
   g_checked = true;
   const auto summary = AccessSummary();
   if (FeaturesOff().empty())
