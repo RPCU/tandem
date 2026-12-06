@@ -1,4 +1,4 @@
-# Two games, a side character takes the partner (a guest) for a passer-by (story.md, "A guest's own story waits"): the partner at Viktor's stool, our V (the host) 9 m off; the partner's game has its own Viktor (his spawn set runs) but starts no dialogue of his for its V (no conversation, no talk choice: its scene refused), and the partner trades with him through our Viktor's proxy (progression.md); screenshot pairs
+# Two games, a side character's conversations with a guest (story.md, "A guest's own story waits"): near the host (our V 9 m off) the partner's own Viktor does not start his dialogue for its V (the host's world leads there) and it trades with him through our Viktor's proxy; apart (our V far off), its own Viktor talks to it, his repeatable talk choices up (his ripperdoc's shop) and his quest ones closed, and Wilson's conversation (a quest's) is refused; screenshot pairs
 # shellcheck shell=bash disable=SC2317,SC2154,SC2034
 # needs two games
 # SCENE_AT (a fixture or "X Y Z [YAW]") is where the partner's V stands, by
@@ -6,10 +6,12 @@
 # that start his dialogue, his talk choices in reach all round (research
 # story.md §13.243). Our V at HOST_AT (vik-garage, 9 m off) is beyond those
 # 8 m: no conversation of ours for the partner to hear (pair-listen-host
-# has one). A frozen guest runs default_dialogs.questphase but for its
-# scenes (story::RunsFrozen, §13.247): since #627 Viktor greeted the
-# partner's V and offered it his talk choices from its own game.
+# has one). A frozen guest runs default_dialogs.questphase (story::RunsFrozen,
+# §13.247): its scenes by what they write (core conversations::KindOf,
+# §13.249): Viktor's is mixed (his debt and the chip's talk closed, the rest
+# runs), Wilson's a quest's (sq_q001_wilson's journal: refused whole).
 scene_at=${SCENE_AT:-vik-stool}
+viktor='scene 0xdc84f496178163ff victor_vector_default'
 at "${HOST_AT:-vik-garage}"
 partner_join
 # From before the partner's join: its game reaches Viktor's dialogue as its
@@ -17,9 +19,11 @@ partner_join
 # start needs no distance, §13.247), before pat returns.
 join_file=$pmark_file join_line=$pmark_line
 pat "$scene_at"
-expect_partner_from "$join_file" "$join_line" "quest: a side character's conversation is not started for our V \(phase 0x[0-9a-f]+ node [0-9]+, resource 0x[0-9a-f]+\)" 20
+# Its quest options closed once our quests are frozen (every 3 s, OpenWorld.reds).
+expect_partner_from "$join_file" "$join_line" "conversations: 0xdc84f496178163ff \(victor_vector_default\): 3 quest option\(s\) closed to our V" 30
+# Near the host, Viktor is the host's (its proxy): the partner's own does not talk to it.
+expect_partner_from "$join_file" "$join_line" "quest: a side character's conversation is not started for our V \(phase 0x[0-9a-f]+ node [0-9]+, $viktor\): the host's world leads here" 20
 pause 5 # settle: within 8 m of Viktor, where his dialogue would take the partner's V; no line says it did not
-# No conversation of the partner's own, no hub of it, no talk choice up.
 reject_partner "listen: our conversation (is heard by|.s hub up)"
 pcmd test choice
 expect_partner 'test choice: 0 hub\(s\) up' 5
@@ -41,5 +45,45 @@ pause 2 # settle: the screenshots show the shop's screen
 shotpair pair-listen-vendor-shop
 pcmd vendor close
 expect_partner 'vendor: shop closed' 10
+
+# Apart: our V goes far off (FAR_AT, kabuki-market by default: 880 m, past
+# the 190 m that ends a group), the partner's world leads where it stands.
+pmark
+apart_file=$pmark_file apart_line=$pmark_line
+at "${FAR_AT:-kabuki-market}"
+expect_partner 'openworld: our NCPD activities run: ours lead here' 40
+# Viktor's dialogue starts for the partner's V from its own game: as it
+# stands there (its time start) or as it comes back within 8 m (past the
+# 25 m that cut his subphase: Misty's counter, 32 m off).
+if ! pawait "quest: a side character's conversation starts for our V \($viktor, mixed, its quest options closed\)" 10 >/dev/null; then
+  pat "${AWAY_AT:-misty-counter}"
+  pause 5 # settle: Viktor's subphase cut as the partner's V goes
+  pat "$scene_at"
+fi
+expect_partner_from "$apart_file" "$apart_line" "quest: a side character's conversation starts for our V \($viktor, mixed, its quest options closed\)" 30
+# His hub, on the partner's own choice widget: the shop's option there, the
+# quest's closed ones not (the debt shows only to a V that owes him).
+hub=''
+for _ in $(seq 1 15); do
+  pcmd test choice
+  hub=$(pawait 'test choice: [1-9][0-9]* hub\(s\) up' 2 || true)
+  [ -z "$hub" ] || break
+  pause 1 # settle: his greeting before his talk choice (no line says when)
+done
+[ -n "$hub" ] || fail "no hub of Viktor's on the partner: $(psince | grep -E 'test choice: |listen: our conversation' | tail -3 | sed 's/.*\] //' | tr '\n' '|' | cut -c1-300)"
+note "partner's hub: ${hub#*test choice: }"
+has -F 'Need to think on replacing my implants.' <<<"$hub" || fail "Viktor's ripperdoc option is not offered to the partner: ${hub#*test choice: }"
+! has -F 'Want to pay off my debt.' <<<"$hub" || fail "Viktor's debt (a quest's option) is offered to the partner"
+! has -F 'Why am I seeing his memories?' <<<"$hub" || fail "the chip's talk (a quest's option) is offered to the partner"
+shotpair pair-listen-vendor-own
+# Wilson's conversation is a quest's (sq_q001_wilson's journal, the
+# prologue's): refused on the partner, apart too. WILSON_AT, his counter in
+# H10's mall (6 m from him: the 2.50 sectors' wat_sm_lch_gunsmith_01).
+pmark
+pat "${WILSON_AT:-wilson-counter}"
+expect_partner "quest: a side character's conversation is not started for our V \(phase 0x[0-9a-f]+ node [0-9]+, scene 0x369c717539b03d4a wat_lch_gunsmith_01\): a quest's" 40
+pause 3 # settle: within his dialogue's reach
+reject_partner 'quest: a side character.s conversation starts for our V \(scene 0x369c717539b03d4a'
+shotpair pair-listen-vendor-wilson
 reject 'watchdog: game thread silent'
 reject_partner 'watchdog: game thread silent'

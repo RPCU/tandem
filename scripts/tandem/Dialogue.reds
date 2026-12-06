@@ -974,6 +974,44 @@ public class TandemDialogue {
 
   // ---- test commands (story-host.sh): our own vanilla paths fire ----
 
+  // (test) "test choice": the dialogue hubs on our board and a call up (its
+  // quest holds the save until it ends: tools/game.sh test-reset presses
+  // ChoiceApply until none), each hub's options as the game shows them (a
+  // scenario reads whether an option is offered: pair-listen-vendor).
+  public static func TestChoice(game: GameInstance) -> String {
+    let count = 0;
+    let texts = "";
+    let board = GameInstance.GetBlackboardSystem(game).Get(GetAllBlackboardDefs().UIInteractions);
+    if IsDefined(board) {
+      let value = board.GetVariant(GetAllBlackboardDefs().UIInteractions.DialogChoiceHubs);
+      if IsDefined(value) {
+        let hubs = FromVariant<DialogChoiceHubs>(value);
+        count = ArraySize(hubs.choiceHubs);
+        let i = 0;
+        while i < count {
+          let hub = hubs.choiceHubs[i];
+          let j = 0;
+          while j < ArraySize(hub.choices) {
+            let choice = hub.choices[j];
+            texts += s"\(StrLen(texts) > 0 ? " | " : ": ")\"\(choice.localizedName)\"";
+            j += 1;
+          }
+          i += 1;
+        }
+      }
+    }
+    let call = false;
+    let phone = GameInstance.GetBlackboardSystem(game).Get(GetAllBlackboardDefs().UI_ComDevice);
+    if IsDefined(phone) {
+      let info = phone.GetVariant(GetAllBlackboardDefs().UI_ComDevice.PhoneCallInformation);
+      if IsDefined(info) {
+        let phase = FromVariant<PhoneCallInformation>(info);
+        call = Equals(phase.callPhase, questPhoneCallPhase.IncomingCall) || Equals(phase.callPhase, questPhoneCallPhase.StartCall);
+      }
+    }
+    return s"test choice: \(count) hub(s) up, \(call ? "a call up" : "no call")\(texts)";
+  }
+
   public func Command(command: String) -> Void {
     let player = GetPlayer(this.m_game);
     if StrBeginsWith(command, "story line") {

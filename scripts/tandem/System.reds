@@ -1571,29 +1571,8 @@ public class TandemSystem extends ScriptableSystem {
     if StrBeginsWith(command, "coop") {
       this.CoopCommand(command);
     } else if Equals(command, "test choice") {
-      // (test) a dialogue's choices on screen: tools/game.sh test-reset
-      // presses ChoiceApply until none (the save may load on a call that
-      // waits for one, its quest holding the save).
-      let count = 0;
-      let board = GameInstance.GetBlackboardSystem(this.GetGameInstance()).Get(GetAllBlackboardDefs().UIInteractions);
-      if IsDefined(board) {
-        let value = board.GetVariant(GetAllBlackboardDefs().UIInteractions.DialogChoiceHubs);
-        if IsDefined(value) {
-          let hubs = FromVariant<DialogChoiceHubs>(value);
-          count = ArraySize(hubs.choiceHubs);
-        }
-      }
-      // And a call still up (its quest holds the save until it ends).
-      let call = false;
-      let phone = GameInstance.GetBlackboardSystem(this.GetGameInstance()).Get(GetAllBlackboardDefs().UI_ComDevice);
-      if IsDefined(phone) {
-        let info = phone.GetVariant(GetAllBlackboardDefs().UI_ComDevice.PhoneCallInformation);
-        if IsDefined(info) {
-          let phase = FromVariant<PhoneCallInformation>(info);
-          call = Equals(phase.callPhase, questPhoneCallPhase.IncomingCall) || Equals(phase.callPhase, questPhoneCallPhase.StartCall);
-        }
-      }
-      TandemNative.Log(s"test choice: \(count) hub(s) up, \(call ? "a call up" : "no call")");
+      // (test) a dialogue's choices on screen, a call up (Dialogue.reds).
+      TandemNative.Log(TandemDialogue.TestChoice(this.GetGameInstance()));
     } else if StrBeginsWith(command, "test query") || StrBeginsWith(command, "parity") {
       // (test) the game's own state for a scenario's checks, solo too
       // (TestQuery.reds); "parity [M]": all of it around every V, for
