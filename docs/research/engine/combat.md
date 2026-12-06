@@ -1792,3 +1792,35 @@ element(i))`, then sets the size to one less (`0x1407BB740`). The element
   from its `rsp` for addresses inside the exe and tandem.dll (the module
   list) gives the return addresses; `tools/re/asm.py` names the functions.
   [2.5-verified]
+
+### 13.227 The hit queue's pipelines run in a parallel job, several hits at once (2026-12-06, the 2.50 exe read; not run)
+
+- **Where DamageSystem runs.** Its `OnRegisterUpdates` (`0x140DABC88`)
+  registers `[U]/DamageSystem` (tick group `FrameBegin`),
+  `DamageSystem/ProcessHitEventQueue` (bucket mask `Character`, stage
+  `PhysicsFlushBufferedState`), `DamageSystem/ProcessHitEventQueueFinish`
+  (`Character`, `PhysicsExecuteAsyncQueries`) and
+  `[U]/DamageSystem/CallbackUpdate` (`PostBuckets`): the registrar's
+  arguments as RED4ext.SDK's `UpdateRegistrar` names them. [2.5-static]
+- **The queue's job.** `0x14098C838` (the queue's update) swaps the queued
+  hits out under a lock and hands them to a parallel for
+  (`0x142195020`, its job named `DamageSystem/ProcessHitEventQueueJob`;
+  `0x140274208`: as many jobs as the workers plus one, at most one per
+  hit): each job (`0x142195C40`) runs its range of hits, one
+  `0x14098BEC0` per hit, which calls the script `ProcessPipeline`
+  (`0x14098B09C`, the name `ProcessPipeline;gameHitEventCacheData`) and
+  then appends the hit's result to an array under a spin lock of its own.
+  So every stage `ProcessPipeline` calls (`PreProcess`, `Process` and its
+  `DealDamages`, `ProcessHitReaction`, `PostProcess`, and each wrap of
+  them) runs on a job worker, two hits of one frame on two threads at
+  once. Whether those jobs can overlap our script tick (a `DelaySystem`
+  callback) is not read: the fix holds either way. [2.5-static]
+- **What follows.** A wrap of a DamageSystem method may change only the
+  hit it runs (each hit is one job's) and queue the rest for the tick: the
+  strike, forwarded hit and shown hit of ours are fields added to
+  `gameHitEvent` (`tandemStrike`, `tandemForwarded`, `tandemShown`), set by
+  the tick before it queues a hit (the queue's lock publishes them) or in
+  the hit's own pipeline; what the tick must learn goes through
+  `TandemStreaming`'s queues (a native hit on a puppet, a dropped fist
+  fight hit's notice). `tools/scripts-threads.py` checks every DamageSystem
+  wrap as a job-thread hook. [2.5-static]

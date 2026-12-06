@@ -214,6 +214,7 @@ found through this table, each number once.
 | 13.224 | V's god modes: a quest's Mortal overrides hide them (`HasGodMode` reads any override first; the test saves' V carries three, from The Heist); a script's `EnableOverride` takes only the source `SecondHeart` (the revive's never applied); stat pool changes land after the hit (two hits in a frame read the same health) | `combat.md` |
 | 13.225 | The host's copy of a guest's V lost our controller to an NPC's knife blows and never got it back: pushed 7 m off its V, the NPC and its proxy with it, the proxy facing the copy, so no blow could be blocked; the `AttachController` hook keeps a remote V's puppet as a proxy | `puppets.md` |
 | 13.226 | A script array erased from two threads at once: the access violation at `0x1407BB8A0` (an `entEntityID` element's `Assign`, its source null past the shrunk size); `AIWeapon.Fire` and the AI's sub-actions run on job threads, several NPCs at once; reading a minidump's stacks | `combat.md` |
+| 13.227 | The hit queue's pipelines run in a parallel job: `DamageSystem/ProcessHitEventQueue` (bucket stage `PhysicsFlushBufferedState`) hands the frame's hits to a parallel for, each job running script `ProcessPipeline` per hit, two hits on two threads at once; what our wraps keep per hit is on the hit (`tandemStrike`, `tandemForwarded`, `tandemShown`) | `combat.md` |
 
 ## Top traps (one line each)
 
