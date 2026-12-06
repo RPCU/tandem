@@ -20,15 +20,22 @@ wildcards.
 - Mock player: peer/ (with its simulator) and core/ C++, the same way.
 A value is followed where it is plain to see: a ternary between texts is one
 of them; a local or field one of the texts assigned to it in its file (`+=`
-and ArrayPush repeated); a parameter one of what its callers give it; a call
-to one of our functions one of the texts it returns; an index into a list of
-texts one of them; a Text.reds key's text one of the English texts; a {} of
-std::format its argument. The scripts print a Float as 60.000000, an Int as
-digits, a Bool as true or false (types from the declarations); C++'s {:.1f}
-is digits with one decimal, {:x} hexadecimal.
+and ArrayPush repeated); a parameter one of what its callers give it (in a
+call followed, what that call gives it); a call to one of our functions one
+of the texts it returns (Class.Func: that class's), to a native the texts
+its C++ returns; an index into a list of texts one of them; TandemText's
+text of a key the English text of that key (of any, the key not plain); a
+C++ struct's text field, declared by one struct alone, what its brace inits
+and assignments give it; a {} of std::format its argument. The scripts
+print a Float as 60.000000, an Int as digits, a Bool as true or false
+(types from the declarations); C++'s {:.1f} is digits with one decimal, {:x}
+hexadecimal.
 Any other value is a wildcard of at most three words, none ending with a
 colon (a name, a number, a record, not a sentence of the pattern); a line's
-last one any number of words (a reason, a text).
+last one any number of words (a reason, a text). A value whose regex would
+pass LONGEST gives up its longest alternatives, each a value too long to
+follow: a match that needs its words is unproven, reported as such; so is a
+match only by a line of another topic whose values can make any text.
 
 A pattern passes when some format can produce a line in which it finds a
 match: both become automata (the pattern through Python's regex parser, read
@@ -100,7 +107,14 @@ NONZERO = r"-?[1-9][0-9]*"
 # hostworld-leave waited for "upgraded 2.00", 2026-11-30).
 PREC = r"-?[0-9]+(?:\.[0-9]*[1-9])?"
 NUMBERS = {INT: "an Int", FLOAT: "a Float (six decimals)", NONZERO: "an Int, not 0", PREC: "FloatToStringPrec's (no trailing zeros)"}
-LONGEST = 40000  # a value's regex beyond this is a plain wildcard
+LONGEST = 40000  # a value's regex beyond this gives up its longest alternatives (LOST)
+# A value too long to follow (LONGEST): a wildcard spelt apart, so that a
+# match that needs its words is told from one that does not (unproven).
+LWORD = r"[^\n ]*[^\n :]"
+LOSSY = r"((?:" + LWORD + r"(?: " + LWORD + r"){0,2})?)"
+LOSSY_TAIL = r"((?:" + LWORD + r"(?: " + LWORD + r")*)?)"
+# Words no line holds, for a format whose values can be any text (Checker).
+UNIVERSAL = ("qzxjv", "kqwzx", "zvqjk", "wqzkx", "jvqzx", "xkzqw")
 INT_TYPES = {"Int8", "Int16", "Int32", "Int64", "Uint8", "Uint16", "Uint32", "Uint64"}
 # Vanilla and Codeware functions whose result is a number.
 NUMERIC = {
@@ -116,25 +130,28 @@ CPP_INTS = {"int", "unsigned", "uint8_t", "uint16_t", "uint32_t", "uint64_t", "i
 C_FORMATS = {"Log", "Info", "Warn", "Debug", "Always", "Error", "format", "println"}
 R_LOGS = re.compile(r"Log\w*|Once")
 TEXTS = ""  # the regex of every TandemText text (collect)
-QUALIFIED = False
 NOT_FUNCS = {"if", "for", "while", "switch", "catch", "return", "sizeof", "decltype", "else", "do"}
 
 
 class Val:
     """A string value: its regex and how it reads (… for what varies)."""
 
-    __slots__ = ("regex", "text", "plain", "letters")
+    __slots__ = ("regex", "text", "plain", "letters", "alts", "options", "last")
 
-    def __init__(self, regex, text, plain=False, letters=0):
+    def __init__(self, regex, text, plain=False, letters=0, alts=None, options=None, last=None):
         self.regex, self.text, self.plain = regex, text, plain
         self.letters = letters  # of its own text, whatever it is
+        self.alts = alts  # the texts it can be, when each is plain
+        self.options = options  # the values it is one of (either)
+        self.last = last  # the value it ends with (concat)
 
     @staticmethod
     def lit(text):
-        return Val(re.escape(text), text, True, sum(c.isalpha() for c in text))
+        return Val(re.escape(text), text, True, sum(c.isalpha() for c in text), (text,))
 
 
 WILD = Val(GENERIC, "…")
+LOST = Val(LOSSY, "…")  # a value too long to follow
 
 
 def typed(regex):
@@ -143,23 +160,48 @@ def typed(regex):
 
 def concat(vals):
     vals = list(vals)
-    return Val("".join(v.regex for v in vals), "".join(v.text for v in vals), all(v.plain for v in vals),
-               sum(v.letters for v in vals))
+    plain = all(v.plain for v in vals)
+    ends = [v.last or v for v in vals if v.regex]
+    return Val("".join(v.regex for v in vals), "".join(v.text for v in vals), plain,
+               sum(v.letters for v in vals), ("".join(v.text for v in vals),) if plain else None,
+               last=ends[-1] if ends else None)
+
+
+def within_wild(v):
+    """Does a plain wildcard give all v can be, v holding no text of its
+    own? (A number, a Bool, another wildcard; a text stays, its words are
+    the format's, 2026-12-06.)"""
+    if v.regex in (GENERIC, LOSSY, INT, FLOAT, BOOL, NONZERO, PREC, HEX):
+        return True
+    return bool(v.options) and all(within_wild(o) for o in v.options)
 
 
 def either(vals):
     seen, out = set(), []
     for v in vals:
-        if v.regex not in seen:
-            seen.add(v.regex)
-            out.append(v)
+        for one in v.options or (v,):  # (one of one of: one of)
+            if one.regex not in seen:
+                seen.add(one.regex)
+                out.append(one)
+    # Beside a wildcard, a number or another wildcard is said by it (once,
+    # values nested ten deep were each "… or a number", 35000 characters).
+    if GENERIC in seen and len(out) > 1:
+        out = [WILD] + [v for v in out if not within_wild(v)]
     if len(out) <= 1:
         return out[0] if out else WILD
     regex = "(?:" + "|".join(v.regex for v in out) + ")"
+    # Too long: the longest values give way, one by one, each to a value too
+    # long to follow; the others are kept (a name beside a long list of
+    # labels stays a name: "comms: showing ping … of tandem-peer").
     if len(regex) > LONGEST:
-        return WILD
+        longest = max(out, key=lambda v: len(v.regex))
+        if longest is LOST:
+            return LOST
+        return either([LOST if v is longest else v for v in out])
     short = all(v.plain and len(v.text) <= 30 for v in out) and len(out) <= 4
-    return Val(regex, "(" + "|".join(v.text for v in out) + ")" if short else "…", False, min(v.letters for v in out))
+    alts = tuple(a for v in out for a in v.alts) if all(v.alts for v in out) else None
+    return Val(regex, "(" + "|".join(v.text for v in out) + ")" if short else "…", False, min(v.letters for v in out), alts,
+               tuple(out))
 
 
 # ---------------------------------------------------------------- sources
@@ -334,7 +376,35 @@ class World:
         self.names, self.funcs, self.fields = {}, {}, {}
         self.returns = {}  # (scripts?, function name) -> [(source, tokens)]
         self.calls = {}  # (scripts?, function name) -> [(source, arguments)]
-        self.texts = WILD
+        self.natives = set()  # the scripts' native functions that give a String
+        self.texts = WILD  # any TandemText text
+        self.keyed = {}  # a Text.reds key -> its English text
+        # C++ structs: name -> [its fields, (name, holds text?)] per
+        # definition; their brace inits (source, struct, arguments); what
+        # x.field = ... gives a field (source, expression); per field, the
+        # values it is given (member).
+        self.structs, self.inits, self.assigned, self.members = {}, [], {}, {}
+        self.busy = set()  # the fields being followed
+
+    def member(self, field):
+        """What a C++ struct's text field is given (`events::JoinRefused{
+        hello.name, compat::RefusalForHost(...)}` read in `e.notice`), when
+        a single struct of one definition declares a field of that name."""
+        if field in self.members:
+            return self.members[field]
+        self.members[field] = None  # (while it is being found)
+        owners = [(name, defs[0]) for name, defs in self.structs.items() if any(f == field for d in defs for f, _ in d)]
+        found = None
+        if len(owners) == 1 and len(self.structs[owners[0][0]]) == 1:
+            struct, fields = owners[0]
+            index = [f for f, _ in fields].index(field)
+            if fields[index][1]:
+                found = list(self.assigned.get(field, ()))
+                for source, name, args in self.inits:
+                    if name == struct and index < len(args) and not any(a and a[0][1] == "." for a in args):
+                        found.append((source, args[index]))
+        self.members[field] = found
+        return found
 
     def declare(self, text, names=None):
         """The types text declares (into names, else the world's)."""
@@ -350,6 +420,7 @@ class World:
             self.fields.setdefault(name, set()).add(kind)
         for name, kind in re.findall(r"\bfunc\s+(\w+)\s*\([^)]*\)\s*->\s*(\w+)", text, re.S):
             self.funcs.setdefault(name, set()).add(kind)
+        self.natives.update(re.findall(r"\bnative\s+func\s+(\w+)\s*\([^)]*\)\s*->\s*String\b", text, re.S))
 
     @staticmethod
     def regex(kind):
@@ -380,6 +451,7 @@ class Source:
         self.vars = {}  # name -> [(op, tokens)]
         self.params = {}  # name -> {(function, index)}
         self.memo, self.busy = {}, set()
+        self.frames = []  # per call followed: its parameters' values there
         self.names = {}
         self.nonzero = None  # an Int a ternary's condition says is not 0
         self.latched = {}  # token index -> the field a once-only block is latched by
@@ -387,7 +459,41 @@ class Source:
             self.latches()
         if reds:
             world.declare(text, self.names)
+        else:
+            self.structs()
         self.scan()
+
+    def structs(self):
+        """The C++ structs this file defines: their fields in order."""
+        toks = self.toks
+        for k in range(len(toks) - 2):
+            if toks[k][1] not in ("struct", "class") or toks[k + 1][0] != "word":
+                continue
+            j = k + 2
+            while j < len(toks) and toks[j][1] not in ("{", ";", "(", ")"):
+                j += 1  # (final, : base)
+            if j >= len(toks) or toks[j][1] != "{":
+                continue
+            close = matching(toks, j)
+            fields, decl, depth = [], [], 0
+            for tok in toks[j + 1:close]:
+                if tok[1] in ("{", "(", "["):
+                    depth += 1
+                elif tok[1] in ("}", ")", "]"):
+                    depth -= 1
+                    if depth == 0 and tok[1] == "}" and any(t[1] == "(" for t in decl):
+                        decl = []  # a function's body
+                        continue
+                if depth == 0 and tok[1] == ";":
+                    head = decl[:next((n for n, t in enumerate(decl) if t[1] in ("=", "{")), len(decl))]
+                    words = [t[1] for t in head if t[0] == "word"]
+                    if words and not any(t[1] in ("(", ":") for t in head) and words[0] not in ("using", "static", "friend", "typedef", "enum", "struct", "class"):
+                        texts = {"string", "string_view"} & set(words) or ("char" in words and any(t[1] == "*" for t in head))
+                        fields.append((words[-1], bool(texts)))
+                    decl = []
+                    continue
+                decl.append(tok)
+            self.world.structs.setdefault(toks[k + 1][1], []).append(fields)
 
     def where(self, line):
         return f"{self.path}:{line}"
@@ -416,8 +522,16 @@ class Source:
                     self.world.calls.setdefault((self.reds, value), []).append((self, args))
                     if self.reds and value == "ArrayPush" and len(args) == 2 and len(args[0]) == 1:
                         self.vars.setdefault(args[0][0][1], []).append(("push", args[1]))
+                if not self.reds and toks[k + 1][1] == "{" and not (k and toks[k - 1][1] in ("struct", "class", "enum", "namespace", "union")):
+                    close = matching(toks, k + 1)
+                    self.world.inits.append((self, value, split_top(toks[k + 2:close], [","])))
                 if not self.reds and k and toks[k - 1][1] in (".", "->"):
-                    continue  # a member, or a designated initializer
+                    # A member (x.f = v), or a designated initializer ({.f = v, ...})
+                    if toks[k + 1][1] == "=":
+                        designated = k >= 2 and toks[k - 1][1] == "." and toks[k - 2][1] in ("{", ",")
+                        end = expression_end(toks, k + 2, (";", ",") if designated else (";",))
+                        self.world.assigned.setdefault(value, []).append((self, toks[k + 2:end]))
+                    continue
                 self.assignment(k)
 
     def class_at(self, k):
@@ -544,10 +658,23 @@ class Source:
             name = last[1]
             # A local, a parameter or this.field; another object's field: by type.
             plain = len(toks) == 1 or (self.reds and toks[0][1] == "this" and len(toks) == 3)
+            if len(toks) == 1 and self.frames and name in self.frames[-1]:
+                return self.frames[-1][name]
             if plain and (name in self.vars or name in self.params):
                 return self.var(name, depth)
             if self.reds and (r := self.world.typed_name(name, local=self.names, field=len(toks) > 1)):
                 return typed(r)
+            if not self.reds and len(toks) >= 3 and toks[-2][1] in (".", "->") and name not in self.world.busy \
+                    and (given := self.world.member(name)):
+                # (a field is a step of no depth, said once on the way)
+                vals = [WILD]  # (and what the collector does not see: a copy)
+                self.world.busy.add(name)
+                for source, expr in given[:30]:
+                    source.frames.append({})
+                    vals.append(source.value(expr, depth))
+                    source.frames.pop()
+                self.world.busy.discard(name)
+                return either(vals)
         return WILD
 
     def ternary(self, toks):
@@ -586,7 +713,7 @@ class Source:
             kinds = declared if declared in ({INT}, {FLOAT}, {BOOL}) else set()
         else:
             kinds = {v.regex for v in vals if v.regex in (INT, FLOAT, BOOL)}
-            if len(kinds) != 1 or not all(v.regex in kinds or v is WILD for v in vals):
+            if len(kinds) != 1 or not all(v.regex in kinds or v is WILD or v is LOST for v in vals):
                 return None
             if declared and declared != kinds:
                 return None
@@ -625,7 +752,7 @@ class Source:
         args = [a for a in split_top(toks[at + 1:-1], [","]) if a]
         if self.reds:
             if name in TEXT_CALLS and at >= 3 and toks[at - 3][1] == "TandemText":
-                return self.world.texts
+                return self.text_of(name, args, depth)
             if name == ">" and at >= 2:  # Cast<Float>(x)
                 return typed(self.world.regex(toks[at - 2][1]) or GENERIC)
             if name in NUMERIC:
@@ -635,8 +762,10 @@ class Source:
         else:
             if name == "format" and args:
                 return self.format_call(args, depth)
-            if name in ("string", "string_view") and len(args) == 1:
+            if name in ("string", "string_view", "CString") and len(args) == 1:
                 return self.value(args[0], depth + 1)
+            if name in ("c_str", "data") and not args and at >= 3 and toks[at - 2][1] == ".":
+                return self.value(toks[:at - 2], depth + 1)
             if name in ("to_string", "size", "count", "ssize"):
                 return typed(INT)
             if name == ">" and at >= 2 and toks[at - 2][1] in CPP_INTS:  # static_cast<int>(x)
@@ -644,9 +773,16 @@ class Source:
         returns = self.world.returns.get((self.reds, name))
         # Class.Func(...): that class's function, not every class's of that
         # name (TandemDevices.Name gave the devices' lines every notice's
-        # text: pair-remote-camera's "at camera $camera: " matched, b29).
-        if self.reds and QUALIFIED and at >= 3 and toks[at - 2][1] == "." and toks[at - 3][0] == "word":
+        # text: pair-remote-camera's "at camera $camera: " matched, b29;
+        # TandemLights.Name, every Name's texts: too long to follow,
+        # 2026-12-06).
+        if self.reds and at >= 3 and toks[at - 2][1] == "." and toks[at - 3][0] == "word":
             returns = self.world.returns.get((True, toks[at - 3][1] + "." + name), returns)
+        # A native that gives a String: what its C++ returns
+        # (TandemWorldOverlay.StateReport(): "world state: … world nodes set
+        # by quests, …", pair-hostworld-nodes).
+        if self.reds and not returns and name in self.world.natives:
+            returns = self.world.returns.get((False, name))
         if returns and depth < 6:
             vals = []
             for source, ret in returns[:24]:
@@ -655,7 +791,15 @@ class Source:
                     vals.append(WILD)
                     continue
                 source.busy.add(key)
+                # Its parameters, what this call gives them (Text(x)'s text: x).
+                given = {}
+                for param, uses in source.params.items():
+                    for function, index in uses:
+                        if function == name and index < len(args):
+                            given[param] = self.value(args[index], depth + 1)
+                source.frames.append(given)
                 vals.append(source.value(ret, depth + 2))
+                source.frames.pop()
                 source.busy.discard(key)
             if len(returns) > 24:
                 vals.append(WILD)
@@ -665,6 +809,19 @@ class Source:
             return typed(r)
         return WILD
 
+    def text_of(self, name, args, depth):
+        """TandemText's text of a key: that key's, when the key is one of
+        texts the collector sees ("Phone-Invite": "Ask … to join you",
+        pair-phone-choices), else any key's."""
+        index = 1 if name in ("T", "FE") else 0
+        if index >= len(args):
+            return self.world.texts
+        key = self.value(args[index], depth + 1)
+        keys = key.alts or ()
+        if not keys or any(k not in self.world.keyed for k in keys):
+            return self.world.texts
+        return either([self.world.keyed[k] for k in keys])
+
     def var(self, name, depth):
         """What a local or field can be: one of its texts, then its += ones."""
         if name in self.memo:
@@ -672,6 +829,7 @@ class Source:
         if name in self.busy or depth > 6:
             return WILD
         self.busy.add(name)
+        self.frames.append({})  # (any call's: its value is kept)
         said, self.nonzero = self.nonzero, None
         first, more = [], []
         for op, expr in self.vars.get(name, ()):
@@ -681,14 +839,18 @@ class Source:
         if first and not more and (one := self.one_type(first, name)) and one.regex == FLOAT:
             self.nonzero = said
             self.busy.discard(name)
+            self.frames.pop()
             return self.memo.setdefault(name, one)
         for function, index in sorted(self.params.get(name, ())):
             calls = self.world.calls.get((self.reds, function), [])
             for source, args in calls[:30]:
                 if index < len(args) and args[index]:
+                    source.frames.append({})  # (a caller's own names)
                     first.append(source.value(args[index], depth + 2))
+                    source.frames.pop()
         self.nonzero = said
         self.busy.discard(name)
+        self.frames.pop()
         numbers = {INT, FLOAT}
         if first + more and all(v.regex in numbers for v in first + more):
             return self.memo.setdefault(name, self.numeric(first + more))
@@ -699,13 +861,14 @@ class Source:
         # (A C++ name's declarations without "=": a parameter, a binding.)
         if name in self.params or not first or not self.reds:
             first.append(WILD)
-        val = either(first)
-        if texts:
-            val = Val(val.regex + "(?:" + either(texts).regex + ")*", val.text + "…")
-        if values:
-            val = Val(val.regex + "(?:" + either(values).regex + ")*", val.text + "…")
-        if len(val.regex) > LONGEST:
-            val = WILD
+        pieces = [either(first)] + [either(repeated) for repeated in (texts, values) if repeated]
+        # (too long: the longest piece gives way first)
+        while sum(len(p.regex) for p in pieces) > LONGEST and any(p is not LOST for p in pieces):
+            longest = max(pieces, key=lambda p: len(p.regex))
+            pieces = [LOST if p is longest else p for p in pieces]
+        val = pieces[0]
+        for repeated in pieces[1:]:
+            val = Val(val.regex + "(?:" + repeated.regex + ")*", val.text + "…")
         self.memo[name] = val
         return val
 
@@ -799,7 +962,7 @@ class Source:
 
 def placeholder(spec, arg):
     """A std::format {:spec} given arg."""
-    if arg is not WILD:
+    if arg is not WILD and arg is not LOST:
         return arg
     if f := re.search(r"\.([0-9]+)[fFeg]?$", spec):
         digits = int(f.group(1))
@@ -808,7 +971,7 @@ def placeholder(spec, arg):
         return typed(" *" + HEX)
     if spec.endswith("d"):
         return typed(" *" + INT)
-    return WILD
+    return arg
 
 
 def worth(val):
@@ -817,14 +980,24 @@ def worth(val):
 
 
 class Format:
-    __slots__ = ("regex", "text", "where", "grams", "shown", "nfa", "once", "texts")
+    __slots__ = ("regex", "text", "where", "grams", "shown", "nfa", "once", "texts", "lossy", "bare", "universal")
 
     def __init__(self, val, where, once=None):
         self.regex, self.text, self.where = val.regex, val.text, where
         self.once = once  # said once per game run: the field that latches it
         self.texts = bool(TEXTS) and TEXTS in val.regex  # holds TandemText's texts
+        last = val.last or val
         if self.regex.endswith(GENERIC):
             self.regex = self.regex[: -len(GENERIC)] + TAIL
+        elif self.regex.endswith(LOSSY):
+            self.regex = self.regex[: -len(LOSSY)] + LOSSY_TAIL
+        elif last.options and last.options[0] is WILD and self.regex.endswith(last.regex):
+            # (one of texts or a value: that value, the line's last, too)
+            self.regex = self.regex[: -len(last.regex)] + last.regex.replace("(?:" + GENERIC + "|", "(?:" + TAIL + "|", 1)
+        # A value too long to follow, which a match must not need: the
+        # format with each such value empty (checked when a match is found).
+        self.lossy = LOSSY in self.regex or LOSSY_TAIL in self.regex
+        self.bare = self.universal = None
         # Trigrams of all its literal text, and of the text it shows.
         self.grams, self.shown = set(), set()
         for piece in literal_pieces(self.regex):
@@ -876,6 +1049,7 @@ def collect():
         pieces = [WILD if piece in ("{1}", "{2}") else Val.lit(piece) for piece in re.split(r"(\{[12]\})", body) if piece]
         texts.append((key, concat(pieces)))
     world.texts = Val("(?:" + "|".join(v.regex for _, v in texts) + ")", "…")
+    world.keyed = dict(texts)
     global TEXTS
     TEXTS = world.texts.regex
     game, peer = [], []
@@ -1446,6 +1620,8 @@ class Checker:
     def __init__(self, formats, alphabet):
         self.formats, self.alphabet = formats, alphabet
         self.index, self.done, self.shown, self.loosened = {}, {}, {}, {}
+        self.lost = {}  # pattern -> (the format it matches only unproven, how)
+        self.canary = None
         for n, f in enumerate(formats):
             for g in f.grams:
                 self.index.setdefault(g, []).append(n)
@@ -1484,6 +1660,8 @@ class Checker:
             score.update(self.index.get(g, ()))
         pat = compile_regex(regex, alphabet, True)
         first_word = 0 if any(": " in run for run in runs) else alphabet.all & ~alphabet.bit(" ")
+        head = lead(regex)
+        topic = head[:head.index(": ") + 2] if ": " in head else None
         # The likeliest first: most of the pattern's trigrams shown, then the
         # plainest. One with less than a quarter of them would have to make
         # the rest of the pattern out of its values.
@@ -1498,20 +1676,54 @@ class Checker:
             or score[n] >= 5 and own_grams(formats[n]) <= trigrams
         ]
         visible = {n: len(trigrams & formats[n].shown) for n in candidates}
-        for n in sorted(candidates, key=lambda n: (-visible[n], -score[n], len(formats[n].regex))):
+        lost = None
+        # (a line of the pattern's topic first: the one said to answer it)
+        for n in sorted(candidates, key=lambda n: (topic is not None and topic_of(formats[n].text) != topic,
+                                                   -visible[n], -score[n], len(formats[n].regex))):
             f = formats[n]
             if skip and skip(f):
                 continue
             if f.nfa is None:
                 f.nfa = compile_regex(f.regex, alphabet, False)
             if intersect(f.nfa, pat, first_word):
-                return f, []
+                # A line of another topic whose values can be any text
+                # (words and ": " over and over) gives every pattern: no
+                # proof (mods.cpp's "mods: unknown … from …" gave "npcs: npc
+                # N's melee hit on our V held N ms", 2026-12-06). One of the
+                # pattern's own topic is trusted, as below (main).
+                if (topic is None or topic_of(f.text) != topic) and self.universal(f):
+                    lost = lost or (f, "another topic's line, through values that can be any text")
+                    continue
+                if not f.lossy:
+                    return f, []
+                # Through a value too long to follow: only when the match
+                # does not need its words (else unproven, said as such).
+                if f.bare is None:
+                    f.bare = compile_regex(f.regex.replace(LOSSY_TAIL, "()").replace(LOSSY, "()"), alphabet, False)
+                if intersect(f.bare, pat, first_word):
+                    return f, []
+                lost = lost or (f, f"through the words of a value too long to follow (over {LONGEST} characters)")
+        if lost and not skip:
+            self.lost[regex] = lost
         return None, nearest(regex, formats, score)
+
+    def universal(self, f):
+        """Can f's values make any text: words no line holds, run on with
+        ": " five times over?"""
+        if f.universal is None:
+            if self.canary is None:
+                self.canary = compile_regex(".*" + ": ".join(UNIVERSAL), self.alphabet, True)
+            if f.nfa is None:
+                f.nfa = compile_regex(f.regex, self.alphabet, False)
+            f.universal = intersect(f.nfa, self.canary, self.alphabet.all & ~self.alphabet.bit(" "))
+        return f.universal
 
     def loose(self, f):
         """f with each untyped value any words (colons too)."""
         if f.regex not in self.loosened:
-            regex = f.regex.replace(GENERIC, "(.*)").replace(TAIL, "(.*)")
+            regex = f.regex
+            for wild in (GENERIC, TAIL, LOSSY, LOSSY_TAIL):
+                regex = regex.replace(wild, "(.*)")
             self.loosened[f.regex] = Format(Val(regex, f.text), f.where)
         return self.loosened[f.regex]
 
@@ -1566,18 +1778,6 @@ def other_line(branch, hit, closest, own, other, only):
 
 
 ONE_WORD_RE = "(?:)"  # before a one-word variable in a pattern (ere_to_python)
-
-
-def qualified_checkers(alphabet):
-    """The checkers of the formats collected again, each Class.Func(...)
-    read as that class's own."""
-    global QUALIFIED
-    QUALIFIED = True
-    try:
-        game, peer = (unique(side) for side in collect())
-    finally:
-        QUALIFIED = False
-    return {"game": Checker(game, alphabet), "peer": Checker(peer, alphabet)}
 
 
 # What waits for a line to come (not what counts or refuses one).
@@ -1653,15 +1853,59 @@ def self_check():
         found = other_line(pattern, hit, p.closest(pattern), p, g, set(range(len(game))))
         assert bool(found) == flagged, (pattern, found)
     self_check_shapes()
+    self_check_values()
 
 
-def lines_of_source(text):
-    """{format's text: (regex, once)} of a script snippet."""
+def lines_of_source(text, cpp="", keyed=None):
+    """{format's text: (regex, once)} of a script snippet (beside a C++
+    one, and Text.reds texts {key: text})."""
     world = World()
     world.declare(text)
+    for key, english in (keyed or {}).items():
+        world.keyed[key] = Val.lit(english)
+    script = Source(Path("t.reds"), text, True, world)
     found = []
-    Source(Path("t.reds"), text, True, world).formats(found)
+    Source(Path("t.cpp"), cpp, False, world).formats([])
+    script.formats(found)
     return {v.text: (v.regex, once) for v, _, once in found}
+
+
+def self_check_values():
+    """The values of 2026-12-06 are followed, and a match through a value
+    the collector gave up on is unproven: a long value keeps its short
+    alternatives (a name beside every Name's texts); a TandemText key's own
+    text (pair-phone-choices' "Ask … to join you"); a native's C++ report
+    (pair-hostworld-nodes' "world state: "); a struct's text field
+    (release-protocol-host's refusal in `e.notice`); a pattern that needs
+    the words of a value too long to follow, or another topic's line whose
+    values make any text (mods.cpp's gave "npcs: npc N's melee hit")."""
+    long = Val("(?:" + "|".join(re.escape(f"text{n} ") * 20 for n in range(400)) + ")", "…")
+    kept = either([long, Val.lit("tandem-peer")])
+    assert LOSSY in kept.regex and re.escape("tandem-peer") in kept.regex
+    phone = lines_of_source('func F() { TandemNative.Log(s"holocall: \\(TandemText.F("Phone-Invite", name)) chosen"); }',
+                            keyed={"Phone-Invite": "Ask {1} to join you"})
+    assert re.fullmatch(next(r for t, (r, _) in phone.items() if "holocall" in t), "holocall: Ask {1} to join you chosen")
+    world = lines_of_source(
+        'class O { public static native func StateReport() -> String }\n'
+        'func F() { TandemNative.Log(s"world: \\(O.StateReport()); keys"); }',
+        'struct R { static Red::CString StateReport() { return Text(Report()); } };\n'
+        'Red::CString Text(std::string_view text) { return Red::CString(std::string(text).c_str()); }\n'
+        'std::string Report() { return std::format("world state: {} nodes set", n); }\n')
+    assert re.fullmatch(next(r for t, (r, _) in world.items() if "world:" in t), "world: world state: 5 nodes set; keys")
+    world = World()
+    cpp = Source(Path("t.cpp"), 'struct JoinRefused {\n  std::string name;\n  std::string notice;\n};\n'
+                 'void A(std::vector<E> &out) { out.push_back(JoinRefused{who, std::format("{} could not join: x", who)}); }\n'
+                 'void B(const JoinRefused &e) { log::Info("notice: {}", e.notice); }\n', False, world)
+    found = []
+    cpp.formats(found)
+    notice = next(v for v, _, _ in found if v.text.startswith("notice: "))
+    assert re.fullmatch(notice.regex, "notice: tandem-peer could not join: x")
+    lost = Format(concat([Val.lit("comms: declined the request of "), LOST]), "lost")
+    anything = Format(concat([Val.lit("mods: unknown "), WILD, Val("(?:" + GENERIC + "|: )*", "…")]), "anything")
+    checker = Checker([lost, anything], Alphabet(set(lost.text + anything.text) | set("tandem-peer npcs: 5 held")))
+    assert checker.search("comms: declined the request of tandem-peer")[0] is None and checker.lost
+    assert checker.search("comms: declined the request of")[0] is lost
+    assert checker.search("npcs: npc 5 held")[0] is None and checker.universal(anything)
 
 
 def self_check_shapes():
@@ -1684,15 +1928,10 @@ def self_check_shapes():
     assert number_shapes(r"upgraded 2\.00 .* parts", checker) and not number_shapes(r"upgraded 2 .* parts", checker)
     camera = "camera=$(since | grep -oE 'nearest camera [0-9a-f]+' | tail -1 | cut -d' ' -f3)\n"
     assert one_word_vars(camera) == {"camera": "[0-9a-f]+"} and not one_word_vars(camera + "query camera device\n")
-    global QUALIFIED
-    QUALIFIED = True
-    try:
-        named = lines_of_source(
-            'class TandemDevices { public static func Name(d: Int32) -> String { return s"\\(TandemNative.EntityHex(d)) \\(NameToString(c))"; } }\n'
-            'class Other { public func Name() -> String { return "x"; } }\n'
-            'class D { func F() { TandemNative.Log(s"devices: at camera \\(TandemDevices.Name(device)): here"); } }')
-    finally:
-        QUALIFIED = False
+    named = lines_of_source(
+        'class TandemDevices { public static func Name(d: Int32) -> String { return s"\\(TandemNative.EntityHex(d)) \\(NameToString(c))"; } }\n'
+        'class Other { public func Name() -> String { return "x"; } }\n'
+        'class D { func F() { TandemNative.Log(s"devices: at camera \\(TandemDevices.Name(device)): here"); } }')
     regex = next(r for t, (r, _) in named.items() if t.startswith("devices:"))
     assert re.fullmatch(regex, "devices: at camera ab12 Cls: here") and not re.fullmatch(regex, "devices: at camera x: here")
     held = Format(Val(re.escape("[script] phone: actions: ") + "(?:Join|devices: hack at 1 m: 0 s, by our V)", "[script] phone: actions: …"), "phone")
@@ -1799,7 +2038,6 @@ def main(argv):
     only = {side: {n for n, f in enumerate(c.formats) if f.regex not in regexes[other]}
             for (side, c), other in zip(checkers.items(), ("peer", "game"))}
     logs = {"game": "the game's log", "peer": "the mock player's log"}
-    qualified = {}
     problems = checked = skipped = 0
     for path, line, side, pattern in found:
         where = f"{path.relative_to(ROOT)}:{line}"
@@ -1823,6 +2061,13 @@ def main(argv):
             checked += 1
             hit, near = result
             if excused(path, line):
+                # (none matches: a line of the pattern's topic, its values
+                # any words; the host's refusal, in a guest's lines, came
+                # over the wire)
+                head = lead(branch)
+                topic = head[:head.index(": ") + 2] if ": " in head else None
+                hit = hit or next((f for f in checkers[side].formats if topic and topic_of(f.text) == topic
+                                   and checkers[side].matches(branch, checkers[side].loose(f))), None)
                 if verbose and hit:
                     print(f"{where}: {what} <- {hit.where}: {hit.text[:160]} (excused)")
                 if hit:
@@ -1841,25 +2086,23 @@ def main(argv):
                     problems += 1
                     print(f"{where}: {what} {why}", file=sys.stderr)
                     continue
-                # A variable that holds one word, against the lines with
-                # each Class.Func(...) that class's own (another class's
-                # function of that name gave TandemDevices.Name every
-                # notice's text): pair-remote-camera's "at camera $camera: "
-                # left the class name out, b29.
+                # A variable that holds one word (each Class.Func(...) is
+                # that class's own: another class's function of that name
+                # gave TandemDevices.Name every notice's text):
+                # pair-remote-camera's "at camera $camera: " left the class
+                # name out, b29.
                 if hit and ONE_WORD_RE in branch:
-                    if side not in qualified:
-                        qualified.update(qualified_checkers(alphabet))
-                    other, near = qualified[side].search(branch)
+                    other, near = checkers[side].search(branch)
                     # (and through the line it reads most like, when another
                     # gives it only through its values: "devices: … …: …")
-                    close = qualified[side].closest(branch)
+                    close = checkers[side].closest(branch)
                     alike = [f for c, _, f in close if c == close[0][0] >= 12 and topic and topic_of(f.text) == topic] if close else []
                     words = set(re.findall(r"[A-Za-z]{2,}", " ".join(words_of(branch))))
                     lacking = other is not None and any(
                         w not in re.findall(r"[A-Za-z]{2,}", other.text) and all(w in re.findall(r"[A-Za-z]{2,}", f.text) for f in alike)
                         for w in words)
                     if lacking and alike and other not in alike and not any(
-                            qualified[side].matches(branch, f) for f in alike):
+                            checkers[side].matches(branch, f) for f in alike):
                         other, near = None, alike
                     if other is None:
                         problems += 1
@@ -1892,6 +2135,10 @@ def main(argv):
                         print(f"{where}: {what} <- {hit.where}: {hit.text[:160]}")
                     continue
             problems += 1
+            if lost := checkers[side].lost.get(branch):
+                print(f"{where}: {what} is unproven: it matches only {lost[0].where} ({lost[0].text[:120]}) {lost[1]}: "
+                      f"name what that value can be in a form the collector reads", file=sys.stderr)
+                continue
             print(f"{where}: no line of {logs[side]} matches {what}", file=sys.stderr)
             for f in near:
                 print(f"    nearest: {f.where}: {f.text[:200]}", file=sys.stderr)

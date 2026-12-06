@@ -412,7 +412,7 @@ COMMAND…` (`await_preport`) for `pause; cmd REPORT; expect` when the
   all), `unexpected` (a `reject`), `command` (a `cmd` not taken), `other`.
 
 **Log patterns** (`tools/scenarios-patterns.py`, in `task scenarios:check`
-and CI, about 90 s): a reworded log line leaves its scenarios waiting for a
+and CI, about 80 s): a reworded log line leaves its scenarios waiting for a
 line that never comes. Each `expect`, `reject`, `at_most` and `since | grep` (`has`)
 pattern (and each `query`'s answer) must be able to match a line of the game's log (a partner
 game's `expect_partner`, `reject_partner` and `pquery` too), each `expect_peer`,
@@ -422,11 +422,19 @@ formats collected from the sources: the scripts' string expressions (behind
 and literal of `plugin/src`, `core/` and `peer/`, the co-op notices
 (`coop notice: <English text> [<key>]`). Values are followed where they are
 plain (ternaries, locals and fields with their `+=`, parameters from their
-callers, our functions' returns, Text.reds texts, `{}` arguments) and typed
-as printed: a script Float is `60.000000`, `{:.0f}` digits. Any other value
-stands for at most three words, none ending with a colon (a line's last
-one, any number): a value never holds the `subsystem: ` a pattern begins
-with. Pattern and format become automata and their product is searched.
+callers, our functions' returns (`Class.Func(...)`: that class's; a
+parameter: what this call gives it), a native's C++ returns, the Text.reds
+text of the key a `TandemText` call names (any key's when the key is not
+plain), a C++ struct's text field declared by one struct only, `{}`
+arguments) and typed as printed: a script Float is `60.000000`, `{:.0f}`
+digits. Any other value stands for at most three words, none ending with a
+colon (a line's last one, any number): a value never holds the `subsystem: `
+a pattern begins with. A value whose regex would pass 40000 characters
+gives up its longest alternatives first, each a value too long to follow: a
+pattern that needs that value's words is unproven, said as such, as is one
+matched only by a line of another topic whose values can be any text
+(words and `: ` run on: `nothing after …:` answered release-protocol's
+refusals). Pattern and format become automata and their product is searched.
 A finding names the formats nearest to the pattern; `-v` shows which format
 answers each pattern. It catches the rewordings and the Float formatting
 that failed scenarios in game, not a changed order of events (`0 -> 3`
@@ -440,7 +448,9 @@ the game's `joined (player` in the mock's log. A pattern matched only by a
 line of another topic, while the closest line of its own topic cannot give
 it even with every untyped value any words, is refused too. `# patterns:
 WHY` in the comments right above a pattern excuses both (a value the
-collector does not follow).
+collector does not follow), and, when no line gives it, takes a line of its
+topic with every value any words (a guest's refusal, the host's words come
+over the wire).
 
 **Queries** (`scripts/tandem/TestQuery.reds`, solo or in a session): a
 line our code logs says it did something, not that the game's state
@@ -1062,11 +1072,12 @@ see without the game, now refused (`task scenarios:check`,
 | a search by name (`name:woodman`) that finds no record of our names table, or none of the kind asked (Woodman: rarity Normal) | boss-woodman, boss-catalogue | `record-names.py`: each `name:PART` finds a boss record (rarity Boss, a Chimera, a Cerberus) of the table, as `tools/records-2.50.txt` reads it |
 | the game's port 27450 of a program of the scenario's own rewritten into the game's (`pcmd` moved proof-loss-cover's shaper port) | proof-loss-cover | `scenarios-check.py`: a `tandem-peer shape` port written 27450, or what is made of it, given to a helper that rewrites 27450 (the harness's, read from `tools/scenario.sh`), or to one that hands it to such a helper |
 | a value read since a mark from a line a command wrote before it | pair-phone-choices | `scenarios-check.py`: `$(since \| grep 'RE')` after `mark` whose line an `await_report` command wrote before it, the command not sent since |
-| a line said once per game run awaited after a mark (the host said the keys' line at its start) | pair-hostworld-nodes | `scenarios-patterns.py`: a line under `if !this.m_x { this.m_x = true; … }`, the field never false again; `HostWorld.reds` says that line each session now |
+| a line said once per game run awaited after a mark (the host said the keys' line at its start) | pair-hostworld-nodes | `scenarios-patterns.py`: a line under `if !this.m_x { this.m_x = true; … }`, the field never false again; `HostWorld.reds` says that line each session now; `Npcs.reds`' held melee hit, each hit (combat-melee-guest, pair-arms) |
+| a pattern matched only through a value too long to follow (its regex past 40000 characters, a wildcard), or by another topic's line whose values can be any text (`nothing after …:` gave release-protocol's refusals; seven patterns failed once the value shrank, 2026-12-06) | release-protocol-host, dialogue-marks-host, pair-phone-choices, pair-hostworld-nodes | `scenarios-patterns.py`: such a match is unproven; the longest alternatives of a value give way first, the rest kept; Text.reds texts by key, natives' C++ returns, C++ struct fields followed |
 
 Each check runs a self-check of the mistake it was written for first. A
-pattern the collector cannot follow (a value with a colon, a native's
-own report) says so under `# patterns: WHY`. A scenario deleted while a
+pattern the collector cannot follow (words come over the wire) says so
+under `# patterns: WHY`. A scenario deleted while a
 rerun list names it stops at once (`no scenario NAME`).
 
 **Game-only** (about 80): the engine's behaviour behind a feature (shots

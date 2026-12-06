@@ -22,8 +22,6 @@ expect_partner 'host world: the host.s world nodes and variants here: [0-9]+ swi
 # A pass over the catalogue takes about 5 s, each switch 0.1 s at most.
 pause 40
 pcmd story world nodes
-# patterns: the line begins with the native's own report (worldstate.cpp's std::format, read
-# by HostWorld.reds' line), which the collector does not follow across
 expect_partner 'world: world state: [0-9]+ world nodes set by quests.*the host.s word usable true; [0-9]+ switched, [0-9]+ differ from the host.s now \([0-9]+ near us, [0-9]+ not in our world: switchable left 0\)' 10
 shotpair pair-hostworld-nodes
 # Near the partner's V a node waits until it is farther; one its own story
