@@ -204,8 +204,6 @@ public class TandemSystem extends ScriptableSystem {
   // ("puppet group NAME"; "puppet group" alone: their own again).
   public let m_puppetGroup: CName;
   public let m_attitudes: ref<TandemAttitudes>;
-  // When the puppets were last taken out of the NPCs' squads (TickAttitudes).
-  private let m_squadsAt: Float;
   // (test) "npc hostile": its attitude to our V (hostile unless "npc hostile puppets").
   public let m_hostileToV: Bool;
   public let m_hostileReports: Int32;
@@ -2825,21 +2823,12 @@ public class TandemSystem extends ScriptableSystem {
       return;
     }
     let bodies: array<ref<GameObject>>;
-    // Every 2 s, each puppet out of any NPC squad it was put in (the engine
-    // put the partner's in the squad of the gangers spawned near it:
-    // TandemSquads).
-    let squads = this.Now() - this.m_squadsAt >= 2.0;
-    if squads {
-      this.m_squadsAt = this.Now();
-    }
+    // A puppet stays in the squad the engine puts it in: taken out (every
+    // 2 s), no NPC of ours ever saw it again (TandemSquads, research §13.205).
     for puppet in this.m_puppets {
       let body = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as GameObject;
       if IsDefined(body) {
         ArrayPush(bodies, body);
-        let left = squads ? TandemSquads.LeaveAll(body) : "";
-        if StrLen(left) > 0 {
-          TandemNative.Log(s"player \(puppet.player): puppet taken out of the NPCs' squad(s)\(left) (a player is in none)");
-        }
       }
     }
     // The NPCs that came since the last tick (taken off their queue with or

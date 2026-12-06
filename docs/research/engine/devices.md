@@ -959,9 +959,30 @@ Source: `final.reds (2.50)`; pair-device-distract (b32,
   `AIScriptSquad.GetBaseSquadRecord`, 152272). [inferred] So
   `TandemProxies.Pacify` takes a proxy (and a held-back NPC) out of its
   combat squad, `Wake` puts it back, a proxy is taken out again once its
-  controller is on, and each remote V's puppet leaves every squad (every
-  2 s, logged `puppet taken out of the NPCs' squad(s)`) and is no
-  investigator (`TandemSquads`, `Proxies.reds`).
+  controller is on, and a remote V's puppet is no investigator
+  (`TandemSquads`, `Proxies.reds`).
+- **A puppet out of the squads is seen by no NPC.** From ffaf9d4e to
+  this note each remote V's puppet also left every squad
+  (`AISquadScriptInterface.Leave` on each of `MySquads()`, every 2 s,
+  logged `puppet taken out of the NPCs' squad(s)`). Every check found it
+  in `Squad_Basic.Combat` again (17 in 34 s of pair-blade-deflect's knife
+  part, 32 in 64 s of pair-listen-npc), and from then on no NPC of the
+  host's read it above detection 0 or `IsAgentVisible`: 22 NPC lines of
+  the guns and knife parts' reports (main ec6c21c6, 05:35-05:36,
+  `.cache/scenarios/pair-blade-deflect-053341-on-a` and instance a's log),
+  where every earlier run had one ganger of the two at 100 and visible
+  (that one struck, the other taunted: 234255, 020820, 040216, and
+  pair-combat-target 041130's knife gangers); the knife gangers stood
+  10 m off and taunted, no blow. The NPCs hostile to our V too (pair-aggro 052847) read the puppet at 100 all the same. The engine's `Leave`
+  (`0x140258cac`: the member out of the squad's list, its orders revoked
+  by the member's `0x140257fb8`, a queue entry on the squad and its
+  manager) and `Join` (`0x1412d0c84`) touch no sense; the senses' trace
+  choice (`0x14026837c`, `0x140268234`) reads the sensor's and the
+  visible object's types (`gamedataSenseObjectType`), their attitude
+  (the attitude manager's, entity overrides included) and the forced
+  tracings (`SetForcedSensesTracing`), no squad. Which read of the squad
+  made one ganger see the puppet is open; the puppet stays in the squad
+  the engine puts it in. [2.5-verified] for the runs; the link [inferred]
 - `LookersReport`'s `CustomWorldPosition` (the walk's end it names) read
   1895.6 m from the machine, the world's origin, on both games, also for
   the NPCs that walked: `SetDeviceInvestigationData` sets it from

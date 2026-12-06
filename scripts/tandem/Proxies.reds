@@ -88,18 +88,21 @@ public abstract class TandemProxies {
   }
 }
 
-// A body this game does not run (a proxy, a held-back NPC, a remote V's
-// puppet) is in no NPC squad of ours. A squad gives its choices to its
-// nearest member (who reacts first, ReactionManagerComponent
-// .FirstSquadMemberReaction; who takes a ticket such as Investigate, its
-// condition SquadClosestToStimTarget) and tells allies by squad
-// (IsTargetSquadAlly): the host's two gangers a lure called looked from
-// where they stood while the partner's two, proxies here and nearer the
-// vending machine, shared their squad with the partner's puppet
-// (pair-device-distract, 2026-12-06). Vanilla takes an NPC whose brain
-// stops out of its combat squad the same way and puts it back when it
-// wakes (ScriptedPuppet.SquadUpdate: a defeat, an android turned off).
-// Research §13.205.
+// A body this game does not run (a proxy, a held-back NPC) is in no NPC
+// squad of ours. A squad gives its choices to its nearest member (who
+// reacts first, ReactionManagerComponent.FirstSquadMemberReaction; who
+// takes a ticket such as Investigate, its condition
+// SquadClosestToStimTarget) and tells allies by squad (IsTargetSquadAlly):
+// the host's two gangers a lure called looked from where they stood while
+// the partner's two, proxies here and nearer the vending machine, shared
+// their squad (pair-device-distract, 2026-12-06). Vanilla takes an NPC
+// whose brain stops out of its combat squad the same way and puts it back
+// when it wakes (ScriptedPuppet.SquadUpdate: a defeat, an android turned
+// off). A remote V's puppet stays in the squad the engine puts it in:
+// taken out of every squad every 2 s, no NPC of ours read it above
+// detection 0 or visible in a whole run, and the knife gangers only
+// taunted (pair-blade-deflect, 2026-12-06); it is no investigator
+// (Devices.reds ListInvestigators). Research §13.205.
 public abstract class TandemSquads {
   // Out of its combat squad: the squad's name, or none when it had none.
   public static func LeaveCombat(body: ref<GameObject>) -> CName {
@@ -114,24 +117,6 @@ public abstract class TandemSquads {
     let name = squad.GetName();
     squad.Leave(body);
     return name;
-  }
-
-  // Out of every squad (a remote V's puppet: a player is in none of the
-  // NPCs'): the names it left, "" for none.
-  public static func LeaveAll(body: ref<GameObject>) -> String {
-    let members = IsDefined(body) ? body.GetSquadMemberComponent() : null;
-    if !IsDefined(members) {
-      return "";
-    }
-    let left = "";
-    let squads = members.MySquads();
-    for squad in squads {
-      if IsDefined(squad) {
-        left += s" \(NameToString(squad.GetName()))";
-        squad.Leave(body);
-      }
-    }
-    return left;
   }
 
   // Back into the combat squad it was last in, as vanilla's SquadUpdate
