@@ -117,6 +117,11 @@ TEST_CASE("trace: a simulated session replays clean through the core that record
   const auto result = sim::ReplayGolden(traces);
   INFO(Lines(result));
   CHECK(result.diffs == 0);
+  // Each Update read the clock as often as it did recorded: every decision
+  // on time (a digest's round, a ping) met the reading it made, whatever
+  // the machine's timing was (a reading handed to the next read sent a
+  // digest an Update late, now and then, on CI).
+  CHECK(result.clockOff == 0);
   CHECK(result.violations == 0);
   CHECK(result.pairFindings == 0);
   // Something happened: NPCs, states, digests both ways.
@@ -169,6 +174,7 @@ TEST_CASE("trace: scrubbed, the names are gone and the replay is the same") {
   const auto result = sim::ReplayGolden(traces);
   INFO(Lines(result));
   CHECK(result.diffs == 0);
+  CHECK(result.clockOff == 0);
 }
 
 // The golden set: real sessions' traces (tests/data/traces/NAME/*.ttrace,

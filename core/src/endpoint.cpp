@@ -301,7 +301,9 @@ bool Endpoint::Deliver(const M &message, proto::PlayerId to, net::PeerId except)
 std::vector<SessionEvent> Endpoint::Update(std::chrono::milliseconds wait) {
   if (!m_tracer)
     return UpdateNow(wait);
-  m_tracer->UpdateBegin(net::NowUs());
+  // A watcher's reading (no clock reading taken): a recording keeps the
+  // readings from here on, and a replay hands them back from here on.
+  m_tracer->UpdateBegin(net::PeekNowUs());
   auto out = UpdateNow(wait);
   m_tracer->UpdateEnd(out);
   return out;

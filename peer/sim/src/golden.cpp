@@ -193,6 +193,7 @@ GoldenResult ReplayGolden(const std::vector<trace::Trace> &traces) {
   for (auto &r : replays) {
     const auto &trace_ = r.replayer->Result();
     result.diffs += trace_.diffCount;
+    result.clockOff += trace_.clockOff;
     result.violations += r.findings.size();
     result.lines.push_back(std::format("{}: {}; {} referee violation(s)",
                                        r.replayer->Wire().IsHost() ? "host" : "guest",

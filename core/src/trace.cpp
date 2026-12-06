@@ -917,10 +917,12 @@ std::string Diff::Line() const {
 }
 
 std::string Report::Summary() const {
-  return std::format("{} steps ({} updates, {} calls), {} sent as recorded {}, {} diff(s){}{}",
+  return std::format("{} steps ({} updates, {} calls), {} sent as recorded {}, {} diff(s){}{}{}",
                      steps, updates, calls, replayedOut, recordedOut, diffCount,
                      unapplied ? std::format(", {} call(s) not replayable", unapplied) : "",
-                     undecodable ? std::format(", {} message(s) undecodable", undecodable) : "");
+                     undecodable ? std::format(", {} message(s) undecodable", undecodable) : "",
+                     clockOff ? std::format(", {} update(s) read the clock otherwise", clockOff)
+                              : "");
 }
 
 // What the replayed endpoint does in a step, and the clock its handlers read.
@@ -995,6 +997,7 @@ public:
   explicit Clock(Replayer &replayer) : m_replayer(replayer) {}
   std::uint64_t Now() override {
     auto &r = m_replayer;
+    ++r.m_reads;
     if (r.m_readings && r.m_readAt < r.m_readings->size())
       r.m_now = (*r.m_readings)[r.m_readAt++];
     return r.m_now;
@@ -1035,6 +1038,13 @@ std::optional<proto::Message> Replayer::RecordedFor(const proto::Message &sent) 
   if (!Alike(rec.bytes, proto::Encode(sent)))
     return std::nullopt;
   return rec.Decoded();
+}
+
+// An Update read the clock as often as the recording's did: each reading
+// went to the read that made it (a trace without readings: nothing to say).
+void Replayer::CountReads() {
+  if (m_readings && !m_readings->empty() && m_reads != m_readings->size())
+    ++m_report.clockOff;
 }
 
 void Replayer::AddDiff(std::string what) {
@@ -1118,7 +1128,9 @@ bool Replayer::Step() {
     m_stepRecorded.clear();
     m_stepOutAt = 0;
     m_readings = &head.readings;
+    m_reads = 0;
     m_endpoint->Update();
+    CountReads();
     m_readings = nullptr;
     Compare("update", {}, {});
   } else if (head.kind == Kind::Update) {
@@ -1164,7 +1176,9 @@ bool Replayer::Step() {
     m_stepRecorded = outs;
     m_stepOutAt = 0;
     m_readings = readings;
+    m_reads = 0;
     m_endpoint->Update();
+    CountReads();
     m_readings = nullptr;
     Compare("update", outs, events);
   } else {

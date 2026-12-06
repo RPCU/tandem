@@ -175,6 +175,11 @@ struct Report {
   std::size_t undecodable{}; // recorded messages today's build does not read
   std::size_t recordedOut{}, replayedOut{};
   std::size_t diffCount{};
+  // Updates whose replay read the clock more or fewer times than the
+  // recording did: its readings handed to the wrong reads. Not a diff (a
+  // golden trace replayed through a core that reads once more), but none
+  // in a replay through the core that recorded it.
+  std::size_t clockOff{};
   std::vector<Diff> diffs; // the first ones (Options::maxDiffs)
   bool Clean() const { return diffCount == 0; }
   std::string Summary() const;
@@ -235,6 +240,7 @@ private:
   void Compare(const std::string &step, const std::vector<const Entry *> &recordedOut,
                const std::string &recordedEvents);
   void AddDiff(std::string what);
+  void CountReads();
 
   const Trace &m_trace;
   Options m_options;
@@ -242,6 +248,7 @@ private:
   std::unique_ptr<Clock> m_clock;
   const std::vector<std::uint64_t> *m_readings{}; // this Update's, handed out in order
   std::size_t m_readAt{};
+  std::size_t m_reads{};                  // the clock reads this Update made
   std::vector<std::uint64_t> m_callClock; // a call step's: its Clock entries' and the next ones'
   std::size_t m_next{};
   std::unique_ptr<Capture> m_capture;

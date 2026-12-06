@@ -23,6 +23,7 @@ std::vector<std::pair<std::string, bool>> EndpointRecords(const Endpoint &host,
 struct GoldenResult {
   std::vector<std::string> lines; // what to print: each trace's summary, then its findings
   std::size_t diffs{}, violations{}, pairFindings{}, traces{};
+  std::size_t clockOff{}; // trace::Report::clockOff, every trace's
   bool Clean() const { return diffs == 0 && violations == 0 && pairFindings == 0; }
 };
 
