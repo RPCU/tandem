@@ -45,6 +45,14 @@ struct TandemStreamedPoint {
 };
 static_assert(alignof(TandemStreamedPoint) <= 8, "the script VM aligns struct locals to 8");
 
+// An object a hook hands to the tick (a bullet whose catch-up ends later),
+// with two numbers. Held until taken: a frame at most.
+struct TandemQueuedObject {
+  Red::Handle<Red::IScriptable> object;
+  float a{}, b{};
+};
+static_assert(alignof(TandemQueuedObject) <= 8, "the script VM aligns struct locals to 8");
+
 namespace {
 // Kinds (scripts/tandem/StreamingNatives.reds TandemStreaming.Kind*).
 constexpr std::size_t kKinds = 10;
@@ -60,13 +68,21 @@ struct Queue {
 std::mutex g_lock;
 std::array<Queue, kKinds> g_queues;
 // The point queues (StreamingNatives.reds TandemPointKind), as the others.
-constexpr std::size_t kPointKinds = 6;
+constexpr std::size_t kPointKinds = 9;
 constexpr std::size_t kMaxPoints = 4096;
 struct PointQueue {
   std::vector<TandemStreamedPoint> events;
   std::uint64_t dropped{};
 };
 std::array<PointQueue, kPointKinds> g_points;
+// The object queues (StreamingNatives.reds TandemObjectKind), as the others.
+constexpr std::size_t kObjectKinds = 1;
+constexpr std::size_t kMaxObjects = 4096;
+struct ObjectQueue {
+  std::vector<TandemQueuedObject> events;
+  std::uint64_t dropped{};
+};
+std::array<ObjectQueue, kObjectKinds> g_objects;
 // The entity whose wrapped callback the game thread is calling itself right
 // now (0: none): its wrap lets that call through instead of queueing it.
 std::atomic<std::uint64_t> g_passing{0};
@@ -150,6 +166,44 @@ struct TandemStreaming : Red::IScriptable {
     return out;
   }
 
+  // From any thread: append an object to `kind`'s object queue. The handle
+  // is copied under the lock (an atomic count, no engine call); one past
+  // the cap is released by the caller's copy, outside it.
+  static void QueueObject(std::int32_t kind, Red::Handle<Red::IScriptable> object, float a,
+                          float b) {
+    if (kind < 0 || static_cast<std::size_t>(kind) >= kObjectKinds || !object)
+      return;
+    std::lock_guard lock(g_lock);
+    auto &queue = g_objects[static_cast<std::size_t>(kind)];
+    if (queue.events.size() >= kMaxObjects) {
+      ++queue.dropped;
+      return;
+    }
+    queue.events.push_back(TandemQueuedObject{.object = object, .a = a, .b = b});
+  }
+
+  // Game thread: everything queued of `kind` since the last call, in order.
+  static Red::DynArray<TandemQueuedObject> TakeObjects(std::int32_t kind) {
+    Red::DynArray<TandemQueuedObject> out;
+    if (kind < 0 || static_cast<std::size_t>(kind) >= kObjectKinds)
+      return out;
+    std::vector<TandemQueuedObject> taken;
+    std::uint64_t dropped = 0;
+    {
+      std::lock_guard lock(g_lock);
+      auto &queue = g_objects[static_cast<std::size_t>(kind)];
+      taken.swap(queue.events);
+      dropped = queue.dropped;
+      queue.dropped = 0;
+    }
+    if (dropped > 0)
+      log::Warn("streaming: object kind {} overflowed, {} event(s) dropped", kind, dropped);
+    out.Reserve(static_cast<std::uint32_t>(taken.size()));
+    for (const auto &event : taken)
+      out.EmplaceBack(event);
+    return out;
+  }
+
   // Game thread: we call `entity`'s wrapped callback ourselves until
   // SetPassing(none). From any thread: is that call the one running?
   static void SetPassing(Red::EntityID entity) { g_passing.store(entity.hash); }
@@ -178,11 +232,19 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStreamedPoint, "TandemStreamedPoint", {
   RTTI_PROPERTY(value);
 });
 
+RTTI_DEFINE_CLASS(tandem::plugin::TandemQueuedObject, "TandemQueuedObject", {
+  RTTI_PROPERTY(object);
+  RTTI_PROPERTY(a);
+  RTTI_PROPERTY(b);
+});
+
 RTTI_DEFINE_CLASS(tandem::plugin::TandemStreaming, "TandemStreaming", {
   RTTI_METHOD(QueueStreamed);
   RTTI_METHOD(TakeStreamed);
   RTTI_METHOD(QueuePoint);
   RTTI_METHOD(TakePoints);
+  RTTI_METHOD(QueueObject);
+  RTTI_METHOD(TakeObjects);
   RTTI_METHOD(SetPassing);
   RTTI_METHOD(IsPassing);
 });
