@@ -173,6 +173,19 @@ public abstract class VmStubsNpcShare {
     return fit;
   }
 
+  public static func TandemProgress_SendNpcRarity(npc: Uint32, rarity: Int32, hitShapeArmor: Float, blastReduction: Float) -> Void {
+    TandemVmSetStr("rarity", TandemVmGetStr("rarity") + s"\(npc) \(rarity);");
+  }
+
+  // progress::ProxyStatFit: the one it carries (no owner's word in these tests).
+  public static func TandemProgress_ProxyStatFit(owner: Float, total: Float, applied: Float) -> Float {
+    return applied;
+  }
+
+  public static func TandemNative_SetNpcRarity(entity: ref<Entity>, rarity: Int32) -> Int32 {
+    return 0;
+  }
+
   public static func TandemNative_SendNpcAwareness(npcs: array<Uint32>, players: array<Uint32>, levels: array<Float>) -> Void {
     TandemVmSetInt("awareness", TandemVmGetInt("awareness") + 1);
   }
@@ -207,6 +220,7 @@ public class TandemVmTestNpcShare {
     TandemVmEqualStr(TandemVmGetStr("gone"), "", "still here");
     TandemVmEqualStr(StrBeforeFirst(TandemVmGetStr("attitude"), " "), "1", "its attitudes said");
     TandemVmEqualStr(StrAfterFirst(TandemVmGetStr("attitude"), ";"), "", "its attitudes said once");
+    TandemVmEqualStr(TandemVmGetStr("rarity"), "1 0;", "its rarity said, once");
   }
 
   // A corpse of ours near us: reported dead once (kind 1, its killer), kept

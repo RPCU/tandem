@@ -20,8 +20,15 @@
 // own (a proxy's is not its owner's NPC's), whose modifiers scale it (research
 // engine/combat.md §13.223). So the owner also says its NPC's maximum health
 // before enemy scaling, and the proxy carries one Health multiplier that
-// makes its own the same (progress::ProxyHealthFit). Both are read again
-// every second: what the engine changes on a body later is said too. A guest
+// makes its own the same (progress::ProxyHealthFit). The rarity itself is
+// read by the damage a V's hit computes (a boss's or an elite's bonus, the
+// share of health some attacks take) and by IsBoss: the owner says it
+// (NpcRarity) with the two defences it scales that a hit reads, HitShapeArmor
+// over Armor and DamageReductionExplosion; the proxy's body is given the
+// rarity (TandemNative.SetNpcRarity: the engine's own modifiers when the body
+// had none) and one modifier for each defence (progress::ProxyStatFit). All
+// are read again every second: what the engine changes on a body later is
+// said too (progression.md, "A proxy's rarity"). A guest
 // that owns NPCs (regions.md) does the same for them: its own NPCs are
 // scaled from its V's level to the session's, their levels said, and every
 // game linked with it gives its proxies the same (the owner's word, wherever
@@ -51,6 +58,11 @@ public class TandemLevels {
   private let m_npcs: array<Uint32>;
   private let m_npcLevels: array<Float>;
   private let m_npcHealths: array<Float>;
+  // ...and its rarity (-1: not said), HitShapeArmor over Armor and
+  // DamageReductionExplosion.
+  private let m_npcRarities: array<Int32>;
+  private let m_npcArmorShares: array<Float>;
+  private let m_npcBlasts: array<Float>;
 
   public func Start(game: GameInstance) -> Void {
     this.m_game = game;
@@ -129,6 +141,7 @@ public class TandemLevels {
     if now - known.levelAt >= 1.0 || known.levelAt <= 0.0 {
       known.levelAt = now;
       this.Say(known, npc, scaled);
+      this.SayRarity(known, npc);
     }
   }
 
@@ -218,6 +231,25 @@ public class TandemLevels {
     TandemNative.LogDebug(s"levels: npc \(known.npc) \(TandemNames.Of(npc.GetRecordID())) said at level \(level), health \(health) (rarity \(EnumInt(npc.GetNPCRarity())))");
   }
 
+  // Its rarity and the two defences it scales that a hit reads, as its body
+  // has them now, told when any changes (Say's round).
+  private func SayRarity(known: ref<TandemNpcKnown>, npc: ref<ScriptedPuppet>) -> Void {
+    let stats = GameInstance.GetStatsSystem(this.m_game);
+    let id = Cast<StatsObjectID>(npc.GetEntityID());
+    let rarity = EnumInt(npc.GetNPCRarity());
+    let armor = stats.GetStatValue(id, gamedataStatType.Armor);
+    let share = armor > 0.0 ? stats.GetStatValue(id, gamedataStatType.HitShapeArmor) / armor : 0.0;
+    let blast = stats.GetStatValue(id, gamedataStatType.DamageReductionExplosion);
+    if rarity + 1 == known.raritySent && AbsF(share - known.armorShareSent) < 0.001 && AbsF(blast - known.blastSent) < 0.001 {
+      return;
+    }
+    known.raritySent = rarity + 1;
+    known.armorShareSent = share;
+    known.blastSent = blast;
+    TandemProgress.SendNpcRarity(known.npc, rarity, share, blast);
+    TandemNative.LogDebug(s"levels: npc \(known.npc) \(TandemNames.Of(npc.GetRecordID())) said of rarity \(rarity), hit-shape armour x\(share), blast reduction \(blast)");
+  }
+
   // Our modifier off an NPC (it is no longer shared, or the session is over).
   public func Release(known: ref<TandemNpcKnown>, id: EntityID) -> Void {
     if IsDefined(known.levelMod) {
@@ -279,9 +311,44 @@ public class TandemLevels {
       }
       i += 1;
     }
+    this.Add(npc);
+    let last = ArraySize(this.m_npcs) - 1;
+    this.m_npcLevels[last] = level;
+    this.m_npcHealths[last] = health;
+  }
+
+  // Its owner's rarity and defences for one of its NPCs (TandemFightEvent
+  // kind 18): kept beside its level.
+  public func OnRarity(npc: Uint32, rarity: Int32, armorShare: Float, blast: Float) -> Void {
+    let i = this.IndexOf(npc);
+    if i < 0 {
+      this.Add(npc);
+      i = ArraySize(this.m_npcs) - 1;
+    }
+    this.m_npcRarities[i] = rarity;
+    this.m_npcArmorShares[i] = armorShare;
+    this.m_npcBlasts[i] = blast;
+  }
+
+  // A row for an NPC: nothing said yet.
+  private func Add(npc: Uint32) -> Void {
     ArrayPush(this.m_npcs, npc);
-    ArrayPush(this.m_npcLevels, level);
-    ArrayPush(this.m_npcHealths, health);
+    ArrayPush(this.m_npcLevels, 0.0);
+    ArrayPush(this.m_npcHealths, 0.0);
+    ArrayPush(this.m_npcRarities, -1);
+    ArrayPush(this.m_npcArmorShares, 0.0);
+    ArrayPush(this.m_npcBlasts, 0.0);
+  }
+
+  private func IndexOf(npc: Uint32) -> Int32 {
+    let i = 0;
+    while i < ArraySize(this.m_npcs) {
+      if this.m_npcs[i] == npc {
+        return i;
+      }
+      i += 1;
+    }
+    return -1;
   }
 
   public func HostHealthOf(npc: Uint32) -> Float {
@@ -313,6 +380,9 @@ public class TandemLevels {
         ArrayErase(this.m_npcs, i);
         ArrayErase(this.m_npcLevels, i);
         ArrayErase(this.m_npcHealths, i);
+        ArrayErase(this.m_npcRarities, i);
+        ArrayErase(this.m_npcArmorShares, i);
+        ArrayErase(this.m_npcBlasts, i);
         return;
       }
       i += 1;
@@ -320,17 +390,89 @@ public class TandemLevels {
   }
 
   // A proxy, once its body exists, whenever its owner's word on it changes
-  // and every second: the same power level as the owner's NPC, then the
-  // same maximum health. scaled: enemy scaling's Health multiplier on it
-  // now. True when it changed something (its health share is put back).
+  // and every second: the owner's NPC's rarity and the defences it scales,
+  // then the same power level, then the same maximum health. scaled: enemy
+  // scaling's Health multiplier on it now. True when it changed something
+  // (its health share is put back).
   public func Proxy(proxy: ref<TandemNpcProxy>, body: ref<ScriptedPuppet>, scaled: Float) -> Bool {
-    let wanted = this.HostLevelOf(proxy.npc);
-    if wanted <= 0.0 || proxy.dead {
+    if proxy.dead {
       return false;
+    }
+    let rarity = this.ProxyRarity(proxy, body);
+    let wanted = this.HostLevelOf(proxy.npc);
+    if wanted <= 0.0 {
+      return rarity;
     }
     let moved = this.ProxyLevel(proxy, body, wanted);
     let fitted = this.FitHealth(proxy, body, scaled);
-    return moved || fitted;
+    return rarity || moved || fitted;
+  }
+
+  // Its owner's NPC's rarity on the proxy's body, then its two defences.
+  private func ProxyRarity(proxy: ref<TandemNpcProxy>, body: ref<ScriptedPuppet>) -> Bool {
+    let i = this.IndexOf(proxy.npc);
+    if i < 0 || this.m_npcRarities[i] < 0 {
+      return false;
+    }
+    let was = EnumInt(body.GetNPCRarity());
+    let done = TandemNative.SetNpcRarity(body, this.m_npcRarities[i]);
+    if done > 0 {
+      TandemNative.LogDebug(s"levels: proxy \(proxy.npc) rarity \(was) -> \(this.m_npcRarities[i]) (its owner's)\(done == 2 ? ", its modifiers put on" : "")");
+    }
+    let armor = this.FitArmor(proxy, body, this.m_npcArmorShares[i]);
+    let blast = this.FitBlast(proxy, body, this.m_npcBlasts[i]);
+    return done > 0 || armor || blast;
+  }
+
+  // HitShapeArmor over Armor as its owner's NPC's: one combined modifier
+  // (HitShapeArmor + Armor x fit), as the rarities' own.
+  private func FitArmor(proxy: ref<TandemNpcProxy>, body: ref<ScriptedPuppet>, owner: Float) -> Bool {
+    let stats = GameInstance.GetStatsSystem(this.m_game);
+    let id = Cast<StatsObjectID>(body.GetEntityID());
+    let armor = stats.GetStatValue(id, gamedataStatType.Armor);
+    if armor <= 0.0 {
+      return false; // nothing scales: none to fit
+    }
+    let total = stats.GetStatValue(id, gamedataStatType.HitShapeArmor) / armor;
+    let wanted = TandemProgress.ProxyStatFit(owner, total, proxy.armorFit);
+    if AbsF(wanted - proxy.armorFit) < 0.0001 {
+      return false;
+    }
+    if IsDefined(proxy.armorMod) {
+      stats.RemoveModifier(id, proxy.armorMod);
+    }
+    proxy.armorMod = null;
+    proxy.armorFit = 0.0;
+    let modifier = RPGManager.CreateCombinedStatModifier(gamedataStatType.HitShapeArmor, gameStatModifierType.Additive, gamedataStatType.Armor, gameCombinedStatOperation.Multiplication, wanted, gameStatObjectsRelation.Self);
+    if AbsF(wanted) >= 0.0001 && stats.AddModifier(id, modifier) {
+      proxy.armorMod = modifier;
+      proxy.armorFit = wanted;
+    }
+    TandemNative.LogDebug(s"levels: proxy \(proxy.npc) hit-shape armour x\(total) here, +\(proxy.armorFit) (its owner's x\(owner))");
+    return true;
+  }
+
+  // DamageReductionExplosion as its owner's NPC's: one additive modifier.
+  private func FitBlast(proxy: ref<TandemNpcProxy>, body: ref<ScriptedPuppet>, owner: Float) -> Bool {
+    let stats = GameInstance.GetStatsSystem(this.m_game);
+    let id = Cast<StatsObjectID>(body.GetEntityID());
+    let total = stats.GetStatValue(id, gamedataStatType.DamageReductionExplosion);
+    let wanted = TandemProgress.ProxyStatFit(owner, total, proxy.blastFit);
+    if AbsF(wanted - proxy.blastFit) < 0.0001 {
+      return false;
+    }
+    if IsDefined(proxy.blastMod) {
+      stats.RemoveModifier(id, proxy.blastMod);
+    }
+    proxy.blastMod = null;
+    proxy.blastFit = 0.0;
+    let modifier = RPGManager.CreateStatModifier(gamedataStatType.DamageReductionExplosion, gameStatModifierType.Additive, wanted);
+    if AbsF(wanted) >= 0.0001 && stats.AddModifier(id, modifier) {
+      proxy.blastMod = modifier;
+      proxy.blastFit = wanted;
+    }
+    TandemNative.LogDebug(s"levels: proxy \(proxy.npc) blast reduction \(total) here, +\(proxy.blastFit) (its owner's \(owner))");
+    return true;
   }
 
   private func ProxyLevel(proxy: ref<TandemNpcProxy>, body: ref<ScriptedPuppet>, wanted: Float) -> Bool {
@@ -373,7 +515,7 @@ public class TandemLevels {
     }
     let pools = GameInstance.GetStatPoolsSystem(this.m_game);
     let share = pools.GetStatPoolValue(id, gamedataStatPoolType.Health, true);
-    this.Unfit(proxy, body.GetEntityID());
+    this.UnfitHealth(proxy, body.GetEntityID());
     if AbsF(wanted - 1.0) >= 0.0001 {
       let modifier = RPGManager.CreateStatModifier(gamedataStatType.Health, gameStatModifierType.Multiplier, wanted);
       if stats.AddModifier(id, modifier) {
@@ -388,9 +530,15 @@ public class TandemLevels {
     return true;
   }
 
-  // Our health multiplier off a proxy's body (the body is ours now, or the
-  // session is over), its share of health kept.
+  // Our health and defence modifiers off a proxy's body (the body is ours
+  // now, or the session is over), its share of health kept.
   public func Unfit(proxy: ref<TandemNpcProxy>, id: EntityID) -> Void {
+    this.UnfitHealth(proxy, id);
+    this.UnfitDefences(proxy, id);
+  }
+
+  // Our health multiplier alone (FitHealth swaps it).
+  private func UnfitHealth(proxy: ref<TandemNpcProxy>, id: EntityID) -> Void {
     if IsDefined(proxy.healthMod) {
       let stats = Cast<StatsObjectID>(id);
       let pools = GameInstance.GetStatPoolsSystem(this.m_game);
@@ -402,6 +550,21 @@ public class TandemLevels {
     }
     proxy.healthMod = null;
     proxy.healthFit = 1.0;
+  }
+
+  // Our defence modifiers off a proxy's body (Unfit's cases).
+  private func UnfitDefences(proxy: ref<TandemNpcProxy>, id: EntityID) -> Void {
+    let stats = GameInstance.GetStatsSystem(this.m_game);
+    if IsDefined(proxy.armorMod) {
+      stats.RemoveModifier(Cast<StatsObjectID>(id), proxy.armorMod);
+    }
+    if IsDefined(proxy.blastMod) {
+      stats.RemoveModifier(Cast<StatsObjectID>(id), proxy.blastMod);
+    }
+    proxy.armorMod = null;
+    proxy.armorFit = 0.0;
+    proxy.blastMod = null;
+    proxy.blastFit = 0.0;
   }
 
   // ---- both ----
@@ -416,6 +579,9 @@ public class TandemLevels {
     ArrayClear(this.m_npcs);
     ArrayClear(this.m_npcLevels);
     ArrayClear(this.m_npcHealths);
+    ArrayClear(this.m_npcRarities);
+    ArrayClear(this.m_npcArmorShares);
+    ArrayClear(this.m_npcBlasts);
   }
 
   // Modifiers on our own NPCs now (0 once a session is over).

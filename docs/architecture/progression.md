@@ -87,11 +87,33 @@ tandem does, with the scenario that checks it in game.
    scaling's and its own multiplier divided out; within 1/16..16), its share
    of health kept. Owner and proxies read both again every second
    (`Levels.Say`, `TandemNpcs.RefitProxies`): what the engine sets on a body
-   after it spawns is said and followed too. The proxy's armour by rarity
-   (`HitShapeArmor`) stays its own body's. Logged at debug (`levels: npc N …
+   after it spawns is said and followed too. Logged at debug (`levels: npc N …
 said at level L, health H (rarity R)`, `levels: proxy N health xF (H here,
 rarity R; its owner's O)`); doctest "a proxy takes its owner's NPC's
    maximum health…".
+6. **A proxy's rarity.** The rarity is read by the hit itself: a V's
+   bonus against bosses, elites and rares, the share of health some
+   attacks take by rarity, `ScalePlayerDamage`'s base health, `IsBoss` (the
+   boss bar, a boss's rules), and it scales two defences a hit reads:
+   `HitShapeArmor` (Armor ×1.0 Trash … ×1.25 Boss, none without a rarity)
+   and `DamageReductionExplosion` (0.35 an Elite or a Boss, 0.6 MaxTac).
+   The owner says its NPC's rarity with `HitShapeArmor` ÷ `Armor` and
+   `DamageReductionExplosion` (`NpcRarity`, protocol 39; `Levels.SayRarity`,
+   each second, on a change). The proxy's body is given the rarity and its
+   record as the engine sets them (`TandemNative.SetNpcRarity`,
+   `engine/rarity.cpp`: gamePuppet +0x588, +0x58C), and, when the body had
+   no rarity of its own (no modifiers on it), the engine's own function
+   puts that rarity's modifiers on it (a boss's immunities and armour
+   too); otherwise the body keeps its own rarity's modifiers and the
+   health fit above corrects its health. Each defence then carries one
+   modifier, `progress::ProxyStatFit` (the owner's − its own; a combined
+   `HitShapeArmor` + Armor × fit, an additive blast reduction). Again each
+   second (the puppet updater sets a body's rarity again from its own
+   stats: research engine/combat.md §13.223). Off when the engine's code
+   is not 2.50's (`npc rarity`, degradations.md). Logged at debug
+   (`levels: npc N … said of rarity R…`, `levels: proxy N rarity A -> B
+(its owner's)`, `… hit-shape armour …`, `… blast reduction …`);
+   doctest "a proxy's defences are its owner's NPC's…".
 
 Alone, or with everyone at the host's level, nothing is touched. Guests are
 told once ("Co-op: enemies are scaled to level N").

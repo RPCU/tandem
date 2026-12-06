@@ -1187,9 +1187,41 @@ and `base\gameplay\curves\difficulty_curves_mapping.csv`
   record logs several: `Character.kab_tyger_claws_biker1_ranged1_saratoga_ma`
   (record Normal) at rarity 3, 5 (Rare) and 9 on different bodies (one of 9
   at level 20 had 259.2, the bare curve), `Character.main_boss_oda` (record
-  Boss) at 0 on one body, 9 on another (not `IsBoss` there). Who sets it at
-  a spawn is not read. [2.5-verified] the field and the values; its writer
-  [open]
+  Boss) at 0 on one body, 9 on another (not `IsBoss` there). [2.5-verified]
+  the field and the values
+- **Who sets it (the exe, read 2026-12-06 with tools/re, not run).**
+  `gamePuppet` (0x618): +0x568 the stats system's handle, +0x578 a DynArray
+  of the rarity modifiers put on the body (size +0x584), +0x588 the rarity,
+  +0x58C its `NPCRarity` record's TweakDBID (the record read, hash
+  3567983931, `0x14078d464`, checks +0x58C and its length +0x590). The
+  rarity is worked out by `0x14078d6a8` (hash 23989545) from the body's
+  `NPCRarity` stat (type 1040) and its record's rarity's `rarityValue`
+  (`0x14078da58`: the stats data's table of {threshold, rarity}, the first
+  threshold under the stat; the record's own rarity when its value lies
+  between that threshold and the stat), its record found by type (+0x78)
+  among the NPCRarity records. Its modifiers (`NPCRarity.X.statModifiers`)
+  go on by `0x14078d4e8` (hash 1543507853): each by its record through the
+  stats system, listed at +0x578. Callers: the attach (gamePuppet vtable
+  slot 0x2C, `0x1407c6a1c`) both, only for a dynamic entity id whose
+  population entry (`gamePopulationSystem` slot +0x218, its byte +0x4D
+  > > 4) is 2; once per entity on first sight (`0x142ae4a70`, when it is
+  > > still 9) both; the puppet updater (`gamePuppetUpdaterSystem` slot 0x30,
+  > > `0x142ae50a0`) the rarity alone, no modifiers. Nothing removes them. So a
+  > > crowd body keeps 9 and no modifiers, and a body spawned by Codeware's
+  > > DynamicEntitySystem gets its record's. [2.5-untested] the code; the
+  > > population entry's meaning and the updater's timing [open]
+- **The damage a hit computes reads it.** `ScalePlayerDamage`
+  (`final.reds (2.50):177992`: base health × `GetRarityMultiplier` but for
+  a boss), `CalculateTargetModifiers`' bonus against bosses, elites, rares
+  (`:178276`), the share of health a tiered blast takes by rarity
+  (`:176111`), quickhacks' `NonEliteDamageBonus` (`:176327`), `IsBoss`
+  (`:21186`). The defences a rarity scales that a hit reads:
+  `HitShapeArmor` (Armor × 1.0 Trash, 1.05 Weak, 1.1 Normal, 1.15 Rare and
+  Officer, 1.2 Elite, 1.25 Boss and MaxTac; `ProcessArmor` takes the larger
+  of Armor and it on an armoured hit shape, `:177304`) and
+  `DamageReductionExplosion` (0.35 Elite and Boss, 0.6 MaxTac); Elite and
+  above also add HackingResistance, knockdown and wound immunities (Boss:
+  no dismemberment). [2.5-verified] the data; [2.5-untested] the reads
 - **So a proxy's maximum was not its owner's.** In both pair-arms runs the
   owner's `Character.HomelessMan` had 78 = 130 × 0.6 (no rarity multiplier)
   and its proxy 47.97 = 130 × 0.6 × 0.615 (Trash), at the same level (≤ 1:
@@ -1201,8 +1233,13 @@ and `base\gameplay\curves\difficulty_curves_mapping.csv`
   enemy scaling with its level (`NpcLevel.health`, protocol 38), both read
   again every second; each proxy carries one Health Multiplier
   (`progress::ProxyHealthFit`), its share kept (progression.md, "A proxy's
-  health"). A proxy's armour by rarity and its `IsBoss` stay its own body's.
-  [2.5-untested]
+  health"). The owner says its rarity, HitShapeArmor ÷ Armor and
+  DamageReductionExplosion (`NpcRarity`, protocol 39); the proxy's body is
+  given the rarity and record (+0x588, +0x58C) and, when it had none, the
+  rarity's modifiers by the engine's own apply; one modifier per defence
+  fits the rest (`progress::ProxyStatFit`), every second again
+  (progression.md, "A proxy's rarity"). A boss proxy whose body got 9 is a
+  boss (`IsBoss`, its immunities). [2.5-untested]
 
 ### 13.202 Whom an NPC fights among two Vs; a turret's take; Woodman (2026-12-05, 2.50 scripts and the b32 two-game logs read, not run)
 
