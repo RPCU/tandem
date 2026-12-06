@@ -68,6 +68,7 @@ add_library(tandem SHARED
   src/engine/animation.cpp
   src/engine/controller.cpp
   src/engine/hooks.cpp
+  src/engine/forceguard.cpp
   src/engine/guards.cpp
   src/engine/crowd.cpp
   src/engine/riders.cpp

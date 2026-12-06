@@ -182,6 +182,10 @@ constexpr Info kCatalogue[] = {
     {"vehicle teleport guard", Degraded, State,
      "the engine's crash on a vehicle teleported while its physics are not ready (a car just "
      "spawned or being removed) is not guarded"},
+    // PhysX's check of a force on a kinematic body (engine/forceguard.cpp).
+    {"kinematic force guard", Degraded, State,
+     "a force on a body held kinematic (another game's car, a prop another game moves) is not "
+     "stopped: the physics step can crash"},
     // The riders of our crowd cars near another V (engine/riders.cpp).
     {"partner riders", Degraded, State,
      "a crowd car of ours near another V and far from ours shows nobody at its wheel, on "
