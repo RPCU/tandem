@@ -38,6 +38,20 @@ public class TandemHeldNpc {
   public let checked: Bool;
 }
 
+// Our V's takedown action (TandemTakedowns.OurAction), or a refused grab
+// to forget, queued by a wrap for the tick (TandemObjectKind.Takedown).
+public class TandemTakedownNews {
+  public let actor: ref<GameObject>;
+  public let target: ref<GameObject>;
+  public let kind: Int32;
+  public let name: CName;
+  public let record: TweakDBID;
+  public let entity: EntityID;
+  public let amount: Float;
+  public let direction: Vector4;
+  public let clearRefused: Bool;
+}
+
 public class TandemTakedowns extends ScriptableSystem {
   private let m_you: Uint32;
   private let m_now: Float;
@@ -153,9 +167,48 @@ public class TandemTakedowns extends ScriptableSystem {
     return TandemTakedownRules.KindName(kind);
   }
 
-  // Our V's side of a takedown on a shared NPC, seen by the wraps below. A
-  // guest asks the host; the host, which owns the NPC, tells everyone.
-  public func OurAction(actor: wref<GameObject>, target: wref<GameObject>, kind: Int32, name: CName, record: TweakDBID, entity: EntityID, amount: Float, direction: Vector4) -> Void {
+  // Our V's side of a takedown on a shared NPC, seen by the wraps below:
+  // our V's state machines (V's update job) and the devices' events (job
+  // threads). Queued for the tick, which acts on it (Act; research
+  // engine/re.md §13.229); the actor and the target are held until then.
+  public func OurAction(actor: ref<GameObject>, target: ref<GameObject>, kind: Int32, name: CName, record: TweakDBID, entity: EntityID, amount: Float, direction: Vector4) -> Void {
+    let news = new TandemTakedownNews();
+    news.actor = actor;
+    news.target = target;
+    news.kind = kind;
+    news.name = name;
+    news.record = record;
+    news.entity = entity;
+    news.amount = amount;
+    news.direction = direction;
+    TandemStreaming.QueueObject(TandemObjectKind.Takedown(), news, 0.0, 0.0);
+  }
+
+  // The break-free of a grab the host refused (GrappleBreakFreeEvents):
+  // the refusal is forgotten on the tick.
+  public func QueueClearRefused(target: ref<GameObject>) -> Void {
+    let news = new TandemTakedownNews();
+    news.target = target;
+    news.clearRefused = true;
+    TandemStreaming.QueueObject(TandemObjectKind.Takedown(), news, 0.0, 0.0);
+  }
+
+  // The tick: what OurAction and QueueClearRefused queued, in order.
+  private func Drain(news: array<TandemQueuedObject>) -> Void {
+    for queued in news {
+      let one = queued.object as TandemTakedownNews;
+      if IsDefined(one) {
+        if one.clearRefused {
+          this.ClearRefused(one.target);
+        } else {
+          this.Act(one.actor, one.target, one.kind, one.name, one.record, one.entity, one.amount, one.direction);
+        }
+      }
+    }
+  }
+
+  // A guest asks the host; the host, which owns the NPC, tells everyone.
+  public func Act(actor: wref<GameObject>, target: wref<GameObject>, kind: Int32, name: CName, record: TweakDBID, entity: EntityID, amount: Float, direction: Vector4) -> Void {
     let player = GetPlayer(this.GetGameInstance());
     if !IsDefined(actor) || !IsDefined(player) || actor != player {
       return;
@@ -244,6 +297,8 @@ public class TandemTakedowns extends ScriptableSystem {
 
   public func Tick(now: Float, you: Uint32) -> Void {
     this.m_now = now;
+    // Out of a session, what the wraps queued is nobody's business.
+    let news = TandemStreaming.TakeObjects(TandemObjectKind.Takedown());
     if you == 0u {
       if this.m_you != 0u {
         this.EndSession();
@@ -251,6 +306,7 @@ public class TandemTakedowns extends ScriptableSystem {
       return;
     }
     this.m_you = you;
+    this.Drain(news);
     for event in TandemNative.TakeNpcActions() {
       if event.kind == 1 {
         this.OnRequest(event);
@@ -1149,7 +1205,7 @@ public class TandemTakedowns extends ScriptableSystem {
     let noEntity = EntityID.FromHash(0ul);
     let forward = player.GetWorldForward();
     let health = GameInstance.GetStatPoolsSystem(this.GetGameInstance()).GetStatPoolValue(Cast<StatsObjectID>(target.GetEntityID()), gamedataStatPoolType.Health, true) / 100.0;
-    this.OurAction(player, target, kind, name, none, noEntity, health, new Vector4(forward.X * 100.0, forward.Y * 100.0, 20.0, 0.0));
+    this.Act(player, target, kind, name, none, noEntity, health, new Vector4(forward.X * 100.0, forward.Y * 100.0, 20.0, 0.0));
   }
 }
 
@@ -1198,7 +1254,9 @@ protected const final func EnterCondition(const stateContext: ref<StateContext>,
 public func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
   wrappedMethod(stateContext, scriptInterface);
   let takedowns = TandemTakedowns.Get(scriptInterface.GetGame());
-  if !takedowns.ClearRefused(this.stateMachineInitData.target) {
+  if takedowns.Refused(this.stateMachineInitData.target) {
+    takedowns.QueueClearRefused(this.stateMachineInitData.target);
+  } else {
     let none = TDBID.None();
     let noEntity = EntityID.FromHash(0ul);
     takedowns.OurAction(scriptInterface.executionOwner, this.stateMachineInitData.target, 2, n"BreakFree", none, noEntity, 0.0, new Vector4(0.0, 0.0, 0.0, 0.0));
@@ -1237,7 +1295,6 @@ public final func PlayFinisherGameEffect(const targetPuppet: ref<GameObject>, in
 // The blunt "hold" finisher kills on the spot (final.reds 22433).
 @wrapMethod(ScriptedPuppet)
 private final func TriggerNewPerkFinisherBluntHold(playerPuppet: ref<PlayerPuppet>, npcPuppet: ref<NPCPuppet>) -> Void {
-  TandemNative.HookRan(n"Takedowns.ScriptedPuppet.TriggerNewPerkFinisherBluntHold");
   wrappedMethod(playerPuppet, npcPuppet);
   let none = TDBID.None();
   let noEntity = EntityID.FromHash(0ul);
@@ -1314,7 +1371,6 @@ protected func OnExit(stateContext: ref<StateContext>, scriptInterface: ref<Stat
 // is the host's; the body goes into it on every game.
 @wrapMethod(DisposalDevice)
 protected cb func OnDisposeBody(evt: ref<DisposeBody>) -> Bool {
-  TandemNative.HookRan(n"Takedowns.DisposalDevice.OnDisposeBody");
   let result = wrappedMethod(evt);
   TandemDisposal.Sent(this, this.m_npcBody, n"None");
   return result;
@@ -1322,7 +1378,6 @@ protected cb func OnDisposeBody(evt: ref<DisposeBody>) -> Bool {
 
 @wrapMethod(DisposalDevice)
 protected cb func OnTakedownAndDisposeBody(evt: ref<TakedownAndDisposeBody>) -> Bool {
-  TandemNative.HookRan(n"Takedowns.DisposalDevice.OnTakedownAndDisposeBody");
   let result = wrappedMethod(evt);
   TandemDisposal.Sent(this, this.m_npcBody, n"kill");
   return result;
@@ -1330,7 +1385,6 @@ protected cb func OnTakedownAndDisposeBody(evt: ref<TakedownAndDisposeBody>) -> 
 
 @wrapMethod(DisposalDevice)
 protected cb func OnNonlethalTakedownAndDisposeBody(evt: ref<NonlethalTakedownAndDisposeBody>) -> Bool {
-  TandemNative.HookRan(n"Takedowns.DisposalDevice.OnNonlethalTakedownAndDisposeBody");
   let result = wrappedMethod(evt);
   TandemDisposal.Sent(this, this.m_npcBody, n"setUnconscious");
   return result;
