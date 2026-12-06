@@ -596,7 +596,7 @@ distantOnly)`) and enable (`0x142BD257C`, hash 2891845843, `(crowd, key)`)
 - **The thunk** (`plugin/src/engine/riders_thunk.hpp`, assembly; the
   hook's 5-byte `jmp` takes exactly `mov al, [rdx+0x4D]; and al, 0xF`):
   it runs those two, and any kind but 2 jumps to the read + 5 (`cmp al,
-  1`) with every register as the read had it there; kind 2 (the engine's
+1`) with every register as the read had it there; kind 2 (the engine's
   answer false, writing only `al` and the flags) saves `rax`, `rcx`, `r8`,
   `xmm0`-`xmm2` in a 0x48-byte frame (unwind data), answers `al` = 1 when
   the record's x, y lies within a forced place from our first
