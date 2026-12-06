@@ -924,6 +924,51 @@ Source: `final.reds (2.50)`; pair-device-distract (b32,
   the straight line and 1 m (`NavigationSystem.CalculatePathOnlyHumanNavmesh`),
   its V's side first, then turned 30° at a time; `LookersReport` logs each
   listed NPC's walk to that spot (-1: no path).
+- With each crowd where it can walk (main 1737b21f,
+  `.cache/scenarios/pair-device-distract-035713-on-a`,
+  `…-guest-035500-on-a`, also
+  `…-023528-on-a`, `…-guest-023309-on-a`): the host's 2 NPCs voiced
+  `stlh_curious` 1 s after the action, `stlh_investigate` 5.1 s later
+  where they stood (0.1 m in 20 s) and `stlh_patrol_back` 11 s after
+  that, in both scenarios; the guest's 2, on its own hack, walked (7.8
+  to 4.5 m in 8 s) and voiced `stlh_investigate` 16 s after it, at the
+  machine. Each game's crowd shared one combat squad, `Squad_Basic.Combat`,
+  with the other game's crowd (proxies there) and the partner's puppet:
+  5 members (2 proxies) on the host, 9 (6 proxies) on the guest; the
+  puppet, 4 m from the machine, was listed as a willing investigator
+  (`ListInvestigators`). The host's crowd stood 7.95 m from the machine,
+  the guest's 7.78 m, on both games: the squad's members nearest the
+  machine were the guest's NPCs on the guest and their proxies on the
+  host. [2.5-verified] for the runs, the squads and the places
+- Vanilla's squad choices go to the member nearest the stimulus, and
+  count members that never react: `FirstSquadMemberReaction` (69543:
+  a member with no desired reaction is a candidate), the ticket's
+  `SquadClosestToStimTarget` (`CheckDistanceRelationToTarget`, 181567),
+  and `FilterAICondition` (181624) returns with the list unfiltered when
+  one member has no script context; `IsTargetSquadAlly` (71863) makes a
+  squad's members allies. A proxy (brain off, no stimulus of its game)
+  or a puppet nearer the device than our NPCs kept ours to the in-place
+  look: the side whose own NPCs were nearest walked. [inferred] Vanilla
+  takes an NPC whose brain stops out of its combat squad and puts it back
+  when it wakes (`ScriptedPuppet.SquadUpdate`, 22095: `HandleDefeated`,
+  20186; `AndroidTurnOff`/`On`, 21840: back by
+  `MySquadNameCurrentOrRecent`). [2.5-untested] No script of ours joins a
+  squad: the engine put the puppet and the proxies, all spawned through
+  `DynamicEntitySystem`, in the crowd's squad; its name suggests the base
+  squad parameters (`AIGeneralSettings.baseSquadParamsID`,
+  `AIScriptSquad.GetBaseSquadRecord`, 152272). [inferred] So
+  `TandemProxies.Pacify` takes a proxy (and a held-back NPC) out of its
+  combat squad, `Wake` puts it back, a proxy is taken out again once its
+  controller is on, and each remote V's puppet leaves every squad (every
+  2 s, logged `puppet taken out of the NPCs' squad(s)`) and is no
+  investigator (`TandemSquads`, `Proxies.reds`).
+- `LookersReport`'s `CustomWorldPosition` (the walk's end it names) read
+  1895.6 m from the machine, the world's origin, on both games, also for
+  the NPCs that walked: `SetDeviceInvestigationData` sets it from
+  `distrationPoint`, which `GetDistractionPointPosition` (76735) never
+  leaves at the origin (the device's slot, else the device), so the
+  context `AIHumanComponent.GetScriptContext` gives is not the
+  reaction's; the walk does not go by that read. [inferred]
 - Used: core `devices::PrimeSeconds`, `GlitchIsTheHacks`, `Devices.reds`
   `RunHack`, `RunPrimed`, `ListInvestigators` (the living NPCs within the
   stimulus range added to the device's list, the action 0.3 s later, the

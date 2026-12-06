@@ -272,7 +272,9 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   body each game shows: `test query npc N outcome`); not yet run in game.
 - **What a proxy cannot do, its owner does** (`WeakSpotHit`, `HackTraced`,
   protocol 11; combat path, to the NPC's owner as `NpcStrike`, one-shots): a
-  proxy's brain, senses and squad are off, so what the game runs on them
+  proxy's brain, senses and squad are off (`TandemProxies.Pacify` takes it
+  out of its combat squad as vanilla does a defeated NPC, `Wake` puts it
+  back; a remote V's puppet leaves every squad: `TandemSquads`), so what the game runs on them
   happens on the owner's game. A boss's weak spot (`WeakspotObject`) a
   guest's fire damages breaks on its screen as alone, and the share of its
   health each hit took drains the owner's real one (`TandemWeakSpots`:
