@@ -635,6 +635,10 @@ struct TandemNative : Red::IScriptable {
       Runtime::Get().HoldPuppet(player, false);
   }
 
+  // Puppet slots free now (Npcs.reds SlotFor: a proxy's body without one
+  // waits, or takes an idle proxy's).
+  static std::int32_t PuppetRoom() { return Runtime::Get().PuppetRoom(); }
+
   // The engine offered this puppet a movement controller since the last ask.
   static bool WantsController(std::uint32_t player) {
     return Runtime::Get().TakeControllerRequest(player);
@@ -661,6 +665,8 @@ struct TandemNative : Red::IScriptable {
   }
 
   static float RemoteYaw(std::uint32_t player) { return Runtime::Get().ViewOf(player).yaw; }
+  // How fast it is drawn moving over the ground (m/s, smoothed).
+  static float RemoteSpeed(std::uint32_t player) { return Runtime::Get().ViewOf(player).speed; }
 
   // The remote player's gamePSMLocomotionStates value, as of the drawn moment.
   static std::int32_t RemoteStance(std::uint32_t player) {
@@ -2508,10 +2514,12 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(TakeEvents);
   RTTI_METHOD(RegisterPuppet);
   RTTI_METHOD(UnregisterPuppet);
+  RTTI_METHOD(PuppetRoom);
   RTTI_METHOD(WantsController);
   RTTI_METHOD(AttachController);
   RTTI_METHOD(RemotePosition);
   RTTI_METHOD(RemoteYaw);
+  RTTI_METHOD(RemoteSpeed);
   RTTI_METHOD(RemoteStance);
   RTTI_METHOD(TakeSnap);
   RTTI_METHOD(RemotePlacement);

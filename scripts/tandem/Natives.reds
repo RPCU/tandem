@@ -412,10 +412,12 @@ public native class TandemNative extends IScriptable {
   public static native func TakeEvents() -> array<TandemEvent>
   public static native func RegisterPuppet(player: Uint32, id: EntityID)
   public static native func UnregisterPuppet(player: Uint32)
+  public static native func PuppetRoom() -> Int32
   public static native func WantsController(player: Uint32) -> Bool
   public static native func AttachController(player: Uint32, entity: ref<Entity>) -> Bool
   public static native func RemotePosition(player: Uint32) -> Vector4
   public static native func RemoteYaw(player: Uint32) -> Float
+  public static native func RemoteSpeed(player: Uint32) -> Float
   public static native func RemoteStance(player: Uint32) -> Int32
   public static native func TakeSnap(player: Uint32) -> Bool
   public static native func RemotePlacement(player: Uint32) -> Int32

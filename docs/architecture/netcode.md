@@ -135,9 +135,10 @@ events, taps and recordings above it see `PlayerState`, `PoseState`,
   Each state carries when its game read it (`Runtime`), and its velocity
   from the owner's own samples (`netcode::NpcVelocities`): the receiver's
   track carries a late state on instead of holding it, and draws a near
-  NPC about 75 ms behind instead of 170. Up to 160 NPCs are shared
-  (`kMaxNpcsShared`, 64 before: a market had 26 to 31 of its NPCs within
-  100 m on one screen only), cut into messages of 48 moves or 32 whole
+  NPC about 75 ms behind instead of 170. Up to 160 NPCs a round's states
+  carry (`kMaxNpcsShared`, 64 before: a market had 26 to 31 of its NPCs
+  within 100 m on one screen only; an owner shares 125 at once, what a
+  receiver's puppet slots hold: `npcs.md`, "The budget"), cut into messages of 48 moves or 32 whole
   states (`netcode::Split`, a datagram each), each numbered.
 - **`PlayerMotion`**, **`VehicleMotion`**: a V's orientation is its yaw
   (16 bits), velocities in cm/s, a car's orientation in 5 bytes, the

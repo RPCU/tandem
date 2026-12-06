@@ -219,6 +219,25 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   119 to 121 of 120 to 121 (504 of 506), for 2.7 to 3.4 ms of script tick
   in `npcs` (1.7 before) and 13 to 27 ticks a second on the guest instance
   (22 to 29 before; two games on one machine, capped at 30).
+- **The budget** (`npcs::Shares`, `Npcs.reds` `Budget`): a proxy's body
+  holds one of the receiver's 128 puppet slots (`npcs::kPuppetSlots`,
+  `Runtime::kMaxPuppets`), the other Vs' puppets among them, so an owner
+  shares at most `npcs::kMaxShared` (125) at once: the kept ones
+  (`KeepsShared`: a quest NPC, a police unit, one in a fight, a proxy
+  taken over; a candidate such as these comes in whatever the budget),
+  then the nearest, one already shared counted `kStickMetres` (10 m)
+  nearer. Past it a candidate waits and one shared leaves the shared world
+  (`NpcGone` 0), on its owner's screen only, said when the counts change
+  (`npcs: the budget of 125 …`). Sharing up to 160 at the Kabuki market
+  took every slot of a guest: its last proxies stood without our
+  controller (`no room`, proof-seated 2026-12-06). A receiver with no
+  free slot (owners of a session of more than two, together past it) takes
+  the farthest idle proxy's (`npcs::SlotFrom`: not seated, in a workspot
+  or standing), which waits for one in turn; a newcomer farther than every
+  idle one waits (`SlotFor`, `FreeSlot`, asked again each second); only
+  with none idle does `RegisterPuppet` say `no room`. A session's stop
+  frees every proxy's slot (`Runtime::ForgetNpcPuppets`: a world that goes
+  away freed none).
 - **A guest's last blow, and NPCs that cannot die** (`Npcs.reds`
   `LastOfHealth`): a guest's hit that takes the last of a proxy's health
   here kills nothing there. The proxy stands, as an immortal NPC at its

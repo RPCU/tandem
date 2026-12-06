@@ -76,6 +76,28 @@ struct TandemNpcRules : Red::IScriptable {
   static bool Unlisted(bool ours, bool candidate, bool crowd, float distance) {
     return npcs::Unlisted(ours, candidate, crowd, distance);
   }
+  // The budget (npcs::KindOf: 0 not counted, 1 candidate, 2 shared, 3 kept,
+  // 4 a candidate shared whatever;
+  // Shares, per NPC: 0 stays, 1 admit, 2 waits, 3 cut; CountOf: how many
+  // of a verdict).
+  static std::int32_t ShareKind(bool candidate, bool ours, bool dead, bool keeps) {
+    return static_cast<std::int32_t>(npcs::KindOf(candidate, ours, dead, keeps));
+  }
+  static Red::DynArray<std::int32_t>
+  Shares(Red::DynArray<float> distances, Red::DynArray<std::int32_t> kinds, std::int32_t budget) {
+    const std::vector<float> d(distances.begin(), distances.end());
+    std::vector<npcs::ShareKind> k;
+    for (const auto kind : kinds)
+      k.push_back(kind >= 0 && kind <= 4 ? static_cast<npcs::ShareKind>(kind)
+                                         : npcs::ShareKind::Other);
+    Red::DynArray<std::int32_t> out;
+    for (const auto verdict : npcs::Shares(d, k, budget))
+      out.EmplaceBack(static_cast<std::int32_t>(verdict));
+    return out;
+  }
+  static std::int32_t CountOf(Red::DynArray<std::int32_t> values, std::int32_t value) {
+    return static_cast<std::int32_t>(std::count(values.begin(), values.end(), value));
+  }
   // 0 wait, 1 rider, 2 hold, 3 hold (buried vendor), 4 hold (twin), 5 announce.
   static std::int32_t AdmitNew(bool unplaced, bool assumeTogether, bool covered, bool ridesUnshared,
                                bool engaged, bool vendorBuried, bool hides, bool twin) {
@@ -170,6 +192,22 @@ struct TandemNpcRules : Red::IScriptable {
     return npcs::Lend(lent, inScene, metres, ourVHeld);
   }
   static bool ControllerDue(float seenAt, float now) { return npcs::ControllerDue(seenAt, now); }
+  // No puppet slot free (npcs::HoldsSlot, SlotDue, SlotIdle, SlotFrom: an
+  // index, -1 the new one waits, -2 none idle).
+  static bool HoldsSlot(bool ready, bool dead, bool down) {
+    return npcs::HoldsSlot(ready, dead, down);
+  }
+  static bool SlotDue(bool waits, float since, float now) {
+    return npcs::SlotDue(waits, since, now);
+  }
+  static bool SlotIdle(bool seated, bool keptByUs, float speed) {
+    return npcs::SlotIdle(seated, keptByUs, speed);
+  }
+  static std::int32_t SlotFrom(Red::DynArray<float> distances, Red::DynArray<bool> idle,
+                               float newcomer) {
+    const std::vector<float> d(distances.begin(), distances.end());
+    return npcs::SlotFrom(d, Bools(idle), newcomer);
+  }
   // An NPC's outcome (0 up, 1 down alive, 2 dead): 0 keep, 1 down, 2 kill,
   // 3 a new body.
   static std::int32_t ShowOutcome(std::int32_t ours, std::int32_t owner) {
@@ -278,6 +316,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcRules, "TandemNpcRules", {
   RTTI_METHOD(MayBury);
   RTTI_METHOD(Candidate);
   RTTI_METHOD(Unlisted);
+  RTTI_METHOD(ShareKind);
+  RTTI_METHOD(Shares);
+  RTTI_METHOD(CountOf);
   RTTI_METHOD(AdmitNew);
   RTTI_METHOD(RideOf);
   RTTI_METHOD(Listed);
@@ -310,6 +351,10 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcRules, "TandemNpcRules", {
   RTTI_METHOD(Lendable);
   RTTI_METHOD(Lend);
   RTTI_METHOD(ControllerDue);
+  RTTI_METHOD(HoldsSlot);
+  RTTI_METHOD(SlotDue);
+  RTTI_METHOD(SlotIdle);
+  RTTI_METHOD(SlotFrom);
   RTTI_METHOD(ShowOutcome);
   RTTI_METHOD(ReattachDue);
   RTTI_METHOD(SeatIdle);

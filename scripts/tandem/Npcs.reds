@@ -86,6 +86,10 @@ public class TandemNpcProxy {
   // Our controller keeps its body against its own behaviour tree, as last
   // told to the plugin (HoldBody).
   public let keepsController: Bool;
+  // No puppet slot for its body (SlotFor): it waits, asked again after
+  // npcs::kSlotRetry (since slotAt); an idle one far off gave its own up.
+  public let slotWaits: Bool;
+  public let slotAt: Float;
   // When the entity first existed: the controller waits for its rig to load.
   public let seenAt: Float;
   // The host's NPC died: the proxy is a corpse, no longer moved or hit.
@@ -277,6 +281,13 @@ public class TandemNpcs {
   private let m_unlisted: array<ref<NPCPuppet>>;
   private let m_unlistedAt: Float;
   private let m_unlistedLogged: Int32;
+  // The budget a receiver holds (npcs::Shares): how many we share it cut
+  // and how many candidates it kept waiting, as last said.
+  private let m_budgetCut: Int32;
+  private let m_budgetWait: Int32;
+  private let m_budgetKnown: array<ref<TandemNpcKnown>>;
+  // Riders the round's candidates were (Admit).
+  private let m_roundRiders: Int32;
   // (test: npc seats off) proxies are not seated in shared vehicles.
   private let m_noStreetSeats: Bool;
   // When our V was last seen mounted (FollowSeat waits 5 s after it).
@@ -1446,31 +1457,35 @@ public class TandemNpcs {
     let hides = !riding && !TandemElsewhere.Inside(this.m_game);
     // The session's dead near us, if any (Ledger.reds).
     let riders = 0;
+    this.m_roundRiders = 0;
     let ledger = TandemNpcRules.LedgerOn(hides, this.m_you, this.m_ledger.On(), TandemRegions.DeathsNear(here.X, here.Y, here.Z, 2000.0));
+    // No more than a receiver's puppet slots hold, the nearest first.
+    let verdicts = this.Budget(around, here, riding);
+    let knowns = this.m_budgetKnown;
+    let i = 0;
     for npc in around {
       let id = npc.GetEntityID();
-      let known = this.Buried(npc, id, this.Find(id), ledger);
+      let known = this.Buried(npc, id, knowns[i], ledger);
       // New to us: ours to add to the shared world when it is in our region
       // (the radius), is not a remote player's puppet, a proxy or one we
-      // hold back, and no higher-ranked linked player's region covers it
-      // (npcs::Candidate, AdmitNew).
+      // hold back, no higher-ranked linked player's region covers it
+      // (npcs::Candidate, AdmitNew), and the budget has room (Budget: 1).
       let ours = IsDefined(known);
-      if !ours && TandemNpcRules.Candidate(ArraySize(this.m_shareIds), riding, npc.IsDead(), this.IsPuppet(id), this.IsProxyEntity(id), TandemLedger.IsBody(id), ArrayContains(this.m_hiddenIds, id), Vector4.Distance(npc.GetWorldPosition(), here)) {
-        let admit = this.AdmitOf(npc, hides, carrier);
-        if admit == 1 {
-          // A driver or a passenger follows its vehicle (Traffic.reds holds
-          // the car back, and shares it once it is out of the cover): never
-          // hidden at the wheel, not announced while in there.
-          riders += 1;
-        }
-        known = this.Admitted(npc, id, admit);
+      let verdict = verdicts[i];
+      i += 1;
+      if verdict == 1 && !IsDefined(known) {
+        known = this.Admit(npc, id, hides, carrier);
         ours = IsDefined(known);
       } else if this.Withdrawn(npc, known, carrier) {
         // Not listed: gone from the shared world (Sweep), a candidate again.
         ours = false;
         riders += 1;
+      } else if verdict == 3 {
+        // Past the budget, the farthest: gone from the shared world (Sweep),
+        // a candidate again.
+        ours = false;
       }
-      // One we run stays ours past what one message carries (MaxShared): it is
+      // One we run stays ours past what one round carries (npcs::kMaxListed): it is
       // left out of this round's states, not dropped. The dead are handled
       // below (npcs::Listed).
       let listed = TandemNpcRules.Listed(ours, ArraySize(this.m_shareIds), riding, npc.IsDead());
@@ -1483,15 +1498,65 @@ public class TandemNpcs {
       this.m_focus.Note(npc, ours, this.m_you);
     }
     this.m_focus.Round();
+    this.SayBudget(verdicts);
     // Not listed: dead (a corpse stays known, reported dead once, until it
     // goes), or gone.
     this.Sweep(player);
-    this.m_riders = riders;
+    this.m_riders = riders + this.m_roundRiders;
     TandemNative.SendNpcStates(this.m_shareIds, this.m_sharePositions, this.m_shareOrientations, this.m_shareDetected);
     this.m_rounds += 1;
     if this.m_rounds % 2 == 0 {
       TandemNative.SendNpcAwareness(this.m_awareNpcs, this.m_awarePlayers, this.m_awareLevels);
     }
+  }
+
+  // Which of the NPCs a round looks at are shared (npcs::Shares): every
+  // proxy of ours must have a puppet slot on the others' games
+  // (npcs::kMaxShared); the kept ones (KeepsShared) first, then the
+  // nearest. Per NPC (npcs::Budgeted): 0 as it is, 1 a candidate
+  // (npcs::Candidate) looked at, 2 one waiting, 3 one we share cut; and in
+  // m_budgetKnown, what we know of it (null: none).
+  private func Budget(around: array<ref<NPCPuppet>>, here: Vector4, riding: Bool) -> array<Int32> {
+    ArrayClear(this.m_budgetKnown);
+    let distances: array<Float>;
+    let kinds: array<Int32>;
+    for npc in around {
+      let id = npc.GetEntityID();
+      let known = this.Find(id);
+      let distance = Vector4.Distance(npc.GetWorldPosition(), here);
+      let candidate = !IsDefined(known) && TandemNpcRules.Candidate(0, riding, npc.IsDead(), this.IsPuppet(id), this.IsProxyEntity(id), TandemLedger.IsBody(id), ArrayContains(this.m_hiddenIds, id), distance);
+      let dead = IsDefined(known) && (known.dead || known.down || npc.IsDead());
+      let keeps = (candidate || IsDefined(known)) && this.KeepsShared(npc, known);
+      ArrayPush(this.m_budgetKnown, known);
+      ArrayPush(distances, distance);
+      ArrayPush(kinds, TandemNpcRules.ShareKind(candidate, IsDefined(known), dead, keeps));
+    }
+    return TandemNpcRules.Shares(distances, kinds, TandemNpcRules.MaxShared());
+  }
+
+  // A candidate the budget lets in, its verdict (AdmitOf) acted on. A
+  // driver or a passenger follows its vehicle (Traffic.reds holds the car
+  // back, and shares it once it is out of the cover): never hidden at the
+  // wheel, not announced while in there, counted among the round's riders.
+  private func Admit(npc: ref<NPCPuppet>, id: EntityID, hides: Bool, carrier: ref<VehicleObject>) -> ref<TandemNpcKnown> {
+    let admit = this.AdmitOf(npc, hides, carrier);
+    if admit == 1 {
+      this.m_roundRiders += 1;
+    }
+    return this.Admitted(npc, id, admit);
+  }
+
+  // What the budget cut, said when it changes (never silent: the farthest
+  // NPCs of a dense street are on our screen only).
+  private func SayBudget(verdicts: array<Int32>) -> Void {
+    let cut = TandemNpcRules.CountOf(verdicts, 3);
+    let waiting = TandemNpcRules.CountOf(verdicts, 2);
+    if cut == this.m_budgetCut && waiting == this.m_budgetWait {
+      return;
+    }
+    this.m_budgetCut = cut;
+    this.m_budgetWait = waiting;
+    TandemNative.Log(s"npcs: the budget of \(TandemNpcRules.MaxShared()) a game can show: \(cut) we shared went, \(waiting) farther wait (on our screen only)");
   }
 
   // The NPCs a round looks at: the ones we run first, then the nearest. With
@@ -2472,13 +2537,78 @@ public class TandemNpcs {
         proxy.lookToken = GameInstance.GetResourceDepot().LoadResource(npc.GetTemplatePath());
         proxy.appearance = npc.GetCurrentAppearanceName();
       }
-      let puppet = TandemNative.NpcPuppetId(proxy.npc);
-      TandemNative.RegisterPuppet(puppet, proxy.id);
-      proxy.keepsController = false;
-      proxy.ready = TandemNative.AttachController(puppet, npc);
-      // Out of a squad the engine put it in since Pacify (TandemSquads).
-      TandemSquads.LeaveCombat(npc);
+      this.Attach(proxy, npc, now);
     }
+  }
+
+  // Our controller on a proxy's body, once it has a puppet slot (SlotFor).
+  private func Attach(proxy: ref<TandemNpcProxy>, npc: ref<ScriptedPuppet>, now: Float) -> Void {
+    if !this.SlotFor(proxy, npc, now) {
+      return;
+    }
+    let puppet = TandemNative.NpcPuppetId(proxy.npc);
+    TandemNative.RegisterPuppet(puppet, proxy.id);
+    proxy.keepsController = false;
+    proxy.ready = TandemNative.AttachController(puppet, npc);
+    // Out of a squad the engine put it in since Pacify (TandemSquads).
+    TandemSquads.LeaveCombat(npc);
+  }
+
+  // A puppet slot for a proxy's body: one free, or an idle one's (FreeSlot);
+  // one waiting asks again after npcs::kSlotRetry.
+  private func SlotFor(proxy: ref<TandemNpcProxy>, body: ref<ScriptedPuppet>, now: Float) -> Bool {
+    if TandemNative.PuppetRoom() > 0 {
+      if proxy.slotWaits {
+        TandemNative.Log(s"npcs: proxy \(proxy.npc) has a puppet slot again");
+      }
+      proxy.slotWaits = false;
+      return true;
+    }
+    if !TandemNpcRules.SlotDue(proxy.slotWaits, proxy.slotAt, now) {
+      return false;
+    }
+    proxy.slotAt = now;
+    return this.FreeSlot(proxy, body, now);
+  }
+
+  // None free (the owners of a session of more than two past
+  // npcs::kMaxShared together): the farthest idle proxy farther than this
+  // one gives its slot up and waits for one in turn, its body placed by its
+  // workspot or standing (npcs::SlotFrom); else this one waits. None idle:
+  // RegisterPuppet says "no room", a true failure.
+  private func FreeSlot(proxy: ref<TandemNpcProxy>, body: ref<ScriptedPuppet>, now: Float) -> Bool {
+    let here = GetPlayer(this.m_game).GetWorldPosition();
+    let holders: array<ref<TandemNpcProxy>>;
+    let distances: array<Float>;
+    let idle: array<Bool>;
+    for other in this.m_proxies {
+      let held: ref<ScriptedPuppet>;
+      if TandemNpcRules.HoldsSlot(other.ready, other.dead, other.down) {
+        held = this.ProxyBody(other.id) as ScriptedPuppet;
+      }
+      if IsDefined(held) {
+        ArrayPush(holders, other);
+        ArrayPush(distances, Vector4.Distance(held.GetWorldPosition(), here));
+        ArrayPush(idle, TandemNpcRules.SlotIdle(EntityID.IsDefined(other.seatedIn), other.keepsController, TandemNative.RemoteSpeed(TandemNative.NpcPuppetId(other.npc))));
+      }
+    }
+    let metres = Vector4.Distance(body.GetWorldPosition(), here);
+    let pick = TandemNpcRules.SlotFrom(distances, idle, metres);
+    if pick >= 0 {
+      let victim = holders[pick];
+      TandemNative.UnregisterPuppet(TandemNative.NpcPuppetId(victim.npc));
+      victim.ready = false;
+      victim.keepsController = false;
+      victim.slotWaits = true;
+      victim.slotAt = now;
+      TandemNative.Log(s"npcs: no puppet slot free: proxy \(victim.npc), idle \(FloatToStringPrec(distances[pick], 1)) m away, gives its own to proxy \(proxy.npc) (\(FloatToStringPrec(metres, 1)) m)");
+      return true;
+    }
+    if pick == -1 && !proxy.slotWaits {
+      TandemNative.Log(s"npcs: no puppet slot free: proxy \(proxy.npc) (\(FloatToStringPrec(metres, 1)) m) waits, every idle one is nearer");
+    }
+    proxy.slotWaits = (pick == -1);
+    return (pick != -1);
   }
 
   // A look asked and not worn (Ready), once its body's template is loaded:

@@ -49,7 +49,7 @@ bool MayBury(bool dead, bool unconscious, bool defeated, bool known, bool inComb
 
 bool Candidate(std::int32_t count, bool riding, bool dead, bool puppet, bool proxy, bool body,
                bool hidden, float distance) {
-  return count < kMaxShared && !riding && !dead && !puppet && !proxy && !body && !hidden &&
+  return count < kMaxListed && !riding && !dead && !puppet && !proxy && !body && !hidden &&
          distance <= regions::kShare;
 }
 
@@ -57,6 +57,44 @@ bool Unlisted(bool ours, bool candidate, bool crowd, float distance) {
   if (ours)
     return distance <= regions::kRadius;
   return candidate && !crowd && distance <= kUnlistedReach;
+}
+
+ShareKind KindOf(bool candidate, bool ours, bool dead, bool keeps) {
+  if (candidate)
+    return keeps ? ShareKind::Urgent : ShareKind::Candidate;
+  if (!ours || dead)
+    return ShareKind::Other;
+  return keeps ? ShareKind::Kept : ShareKind::Shared;
+}
+
+std::vector<Budgeted> Shares(std::span<const float> distances, std::span<const ShareKind> kinds,
+                             std::int32_t budget) {
+  const auto n = std::min(distances.size(), kinds.size());
+  std::vector<Budgeted> out(kinds.size(), Budgeted::Stays);
+  std::int32_t room = budget;
+  std::vector<std::size_t> order;
+  for (std::size_t i = 0; i < n; ++i) {
+    if (kinds[i] == ShareKind::Kept || kinds[i] == ShareKind::Urgent)
+      --room;
+    if (kinds[i] == ShareKind::Urgent)
+      out[i] = Budgeted::Admit;
+    else if (kinds[i] == ShareKind::Candidate || kinds[i] == ShareKind::Shared)
+      order.push_back(i);
+  }
+  const auto key = [&](std::size_t i) {
+    return kinds[i] == ShareKind::Shared ? distances[i] - kStickMetres : distances[i];
+  };
+  std::stable_sort(order.begin(), order.end(),
+                   [&](std::size_t a, std::size_t b) { return key(a) < key(b); });
+  for (std::size_t k = 0; k < order.size(); ++k) {
+    const auto i = order[k];
+    const bool in = static_cast<std::int64_t>(k) < room;
+    if (kinds[i] == ShareKind::Candidate)
+      out[i] = in ? Budgeted::Admit : Budgeted::Waits;
+    else if (!in)
+      out[i] = Budgeted::Cut;
+  }
+  return out;
 }
 
 Admit AdmitNew(bool unplaced, bool assumeTogether, bool covered, bool ridesUnshared, bool engaged,
@@ -89,7 +127,29 @@ Ride RideOf(bool mounted, bool shared, bool held, bool keep, bool known, float w
 std::int32_t Listed(bool ours, std::int32_t count, bool riding, bool dead) {
   if (!ours || riding || dead)
     return 0;
-  return kListedSeen | (count < kMaxShared ? kListedShared : 0);
+  return kListedSeen | (count < kMaxListed ? kListedShared : 0);
+}
+
+bool HoldsSlot(bool ready, bool dead, bool down) { return ready && !dead && !down; }
+
+bool SlotDue(bool waits, float since, float now) {
+  return !waits || now - since >= kSlotRetry || now < since;
+}
+
+bool SlotIdle(bool seated, bool keptByUs, float speed) {
+  return !seated && (!keptByUs || speed < kIdleSpeed);
+}
+
+std::int32_t SlotFrom(std::span<const float> distances, const std::vector<bool> &idle,
+                      float newcomer) {
+  const auto n = std::min(distances.size(), idle.size());
+  std::int32_t best = kSlotNone;
+  for (std::size_t i = 0; i < n; ++i)
+    if (idle[i] && (best < 0 || distances[i] > distances[static_cast<std::size_t>(best)]))
+      best = static_cast<std::int32_t>(i);
+  if (best < 0)
+    return kSlotNone;
+  return distances[static_cast<std::size_t>(best)] > newcomer ? best : kSlotWait;
 }
 
 bool WakeDue(float wokeAt, float now) { return wokeAt > 0.0f && now - wokeAt >= kWakeCheck; }
