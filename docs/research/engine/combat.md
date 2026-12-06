@@ -1887,3 +1887,44 @@ Source: instance a's memory (`tools/re/live.py`, `mem.py`), 02:05 to
   Sasquatch's grab (§13.199, its `Attack_GameEffect` box never meeting
   the puppet on the owner) was one of them is what its next run says.
   [2.5-untested]
+
+### 13.230 A proxy's own rounds against the shots handed to it: a hit names no round; the shot event carries the weapon params (2026-12-06, boss-placide's logs of main 97d51c85 and `final.reds (2.50)`; not run)
+
+- **Both kinds land inside the 3 s window.** On the partner (boss-placide,
+  03:29:46-03:30:24) the proxy fired 20 of the host's shots through
+  `AI_ShootAt` (`TandemShots.Fire`), and also its own, through
+  `AIWeapon.Fire` with its brain off (`left to fire`, said at 03:29:46):
+  11 of those own type-10 hits on the partner's V were dropped as a
+  proxy's own (`combat: a proxy's own hit's reaction/status effects
+dropped`) only because no handed shot was younger than 3 s.
+  `IsSimulatedHit` keys on the shooter and the time alone, so an own hit
+  inside the window counts as a handed shot's: damage the owner never
+  decided. [2.5-verified] the log readings; [2.5-static] the window's flaw
+- **A hit names no round.** `gameHitEvent` holds `attackData`, `target`,
+  the hit's position, component and computed values (`final.reds:53942`);
+  `AttackData`'s `instigator` and `source` are the shooter for a bullet
+  (the hit reaction reads `ScriptedPuppet.GetWeaponRight(source)`,
+  `:184051`; `source` is the projectile only for grenades and launcher
+  rounds, `:37103`). `attackTime` is no shot identity: the effect's
+  pre-action `EffectPreAction_PreAttack` sets it to the sim time when the
+  hit is processed (`:464368`). [2.5-static]
+- **The round knows its shot's params.** `BaseBullet` (`:281758`) gets
+  `OnShoot(gameprojectileShootEvent)` or `OnShootTarget` (its subclass)
+  per shot, before any `OnCollision`; the event extends
+  `gameprojectileSetUpEvent` (`owner`, `weapon`) with
+  `params: gameprojectileWeaponParams` (`:177605`), the struct a caller
+  hands `AI_ShootAt`. `OnCollision(gameprojectileHitEvent)` deals the
+  round's damage through `DealDamage` (the projectile component's game
+  effect, run with the hit instances), so a collision skipped there deals
+  nothing. Vanilla's `AIWeapon.Fire` never sets
+  `smartGunSpreadOnHitPlane` (`:173136-173330`). [2.5-static]
+- **Used by `Shots.reds`:** `Fire` sets that spread's Z to a mark
+  (`TandemShots.RoundMark`, 0.12 mm); a wrap of `BaseBullet.OnShoot` and
+  `OnShootTarget` keeps on each round (an added field, set at every shot of
+  a pooled round) whether a proxy shot it marked (a handed shot) or not
+  (its own); `OnCollision` of a proxy's own round that reaches our V is
+  skipped, once a marked round has been seen that session. Whether the
+  params reach the event whole is untested: our shots and the proxies'
+  rounds seen with none marked register the state `shot rounds`, and the
+  window alone decides as before. Rounds of another class than
+  `BaseBullet` are not told apart. [2.5-untested]

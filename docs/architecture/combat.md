@@ -110,7 +110,11 @@
   asked it to fire at our V (`IsProxyComputed`, `TandemShots.IsSimulatedHit`;
   until 2026-11-19 those were dropped too); a proxy's own `AIWeapon.Fire`
   (those go through `AI_ShootAt`) with its brain back on is dropped and
-  the proxy pacified again (research §13.207). Our V's
+  the proxy pacified again (research §13.207); with its brain off it
+  fires, and each of its rounds at our V is stopped at the round's
+  collision, told from the host's shots by `Fire`'s mark on their rounds
+  (`TandemShots.RoundShot`, research §13.230; the mark never seen:
+  degradation `shot rounds`). Our V's
   explosion or pressure wave on another V's puppet (on any game) runs the
   attacker's side only and goes as `AreaHit`, through the host, to that
   V's game, which runs it on its V from our puppet by its own rules; so do
