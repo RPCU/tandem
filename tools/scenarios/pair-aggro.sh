@@ -35,8 +35,19 @@ await_report 18 'threats: npc [0-9]+ top player [0-9]+ ' npc threats
 since | grep -E 'threats: npc [0-9]+ top our V' && fail "the ganger the guest shot fights our V"
 note "$(since | grep -E 'threats: npc ' | tail -2 | sed 's/.*threats: //' | tr '\n' '|')"
 cmd npc hostile clear
+# The hooligan gone too ("npc hostile clear" leaves "npc spawn" bodies):
+# fighting on 5.9 m from our V, it was our pilot's nearest hostile, struck
+# instead of the hostiles 12 m off, and no hostile ever had our V as a
+# threat (8f153088, 2026-12-06).
+cmd npc spawn clear
+expect 'npc spawn clear: [0-9]+ test body\(ies\) deleted' 5
 pcmd revive fresh
-pause 3 # settle: the hooligan cleared and the partner up before the hostiles; no line shows the clear
+# A gun in our V's hands, the one the pilot's `equip weapon` draws again
+# (the last used): the save's last weapon was a melee one, its swings
+# 5 m short of the hooligan (8f153088, 2026-12-06).
+cmd test give Items.Preset_Lexington_Default
+expect 'test give: Items.Preset_Lexington_Default given \(.*\), drawn' 10
+pause 5 # settle: the hooligan cleared, the partner up and our gun's long first equip played before the hostiles (a draw's first shot 3.5 to 4.5 s after the give, as the partner's above)
 # ---- both Vs present: the targets shared ----
 # Vanilla's threat (its regular threat calculation, research
 # §13.202) is the same sum for each V: distance, height, the current
