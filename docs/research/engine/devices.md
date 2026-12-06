@@ -990,11 +990,45 @@ Source: `final.reds (2.50)`; pair-device-distract (b32,
   leaves at the origin (the device's slot, else the device), so the
   context `AIHumanComponent.GetScriptContext` gives is not the
   reaction's; the walk does not go by that read. [inferred]
+- Not who hacked: on main b7205a32 (2026-12-06 06:29-06:33, instances a
+  host, c guest; `.cache/scenarios/pair-device-distract-guest-063210-on-a`,
+  the instances' logs) the host's lure sent one NPC of each game (3.73 and
+  6.13 m nearer) and the guest's none (0.10 and 0.18 m). The host's 2
+  (the guest's lure played from its puppet) voiced `stlh_curious` 1.5 s
+  after the action and `stlh_investigate` together 6.6 s after it where
+  they stood, `DeviceInvestigate` 8 s on, `IsInvestigated` true; the
+  guest's 2 (its own lure, its V the executor) voiced nothing, stood
+  still for 20 s, and 8 s on had no reaction but their behaviour's
+  `StimTarget` the machine (the reaction began and ended), `IsInvestigated`
+  false. Over the 8 runs kept since 020025 the host's crowd always took
+  `DeviceInvestigate` and one walked in 4, whichever game hacked; the
+  guest's took it in 2 (035500, its own lure; 062959, the host's replayed)
+  and both walked. So a replay from a puppet reaches the same reaction as
+  the hacker's own (no `Distract` check reads the instigator as a
+  player), and each game's walk is lost on its own. The walker set off
+  about 5 s after the action, when the others looked from where they
+  stood (062959: 293 7.78 to 6.20 m between 4 and 6 s, 292's look at
+  6.8 s), the `Investigate` ticket's 5 s timeout. [2.5-verified] for the
+  runs; the timing's link to the ticket [inferred]
+- The squads still hold proxies: `Squad_Basic.Combat` of 6 (3 proxies)
+  and 8 (5) at 062959, 7 (4) and 9 (4) at 063210, host and guest, though
+  `Pacify` takes each proxy out (`TandemSquads.LeaveCombat`, again when its
+  controller is on): the engine puts it back, as it does a puppet.
+  [2.5-verified] Whether a proxy or a puppet is the member the ticket
+  picks is not shown (proxies take no stimulus, `ShouldEventBeProcessed`;
+  puppets have `ReactionPresets.NoReaction`). Done: the ticket's choice
+  of the member nearest its stim target
+  (`AITicketCondition.CheckDistanceRelationToTarget`, 181567) is made
+  without bodies our game does not run (`TandemPresence.IsPuppet`:
+  `Runtime::PuppetPlayer` non-zero), and `LookersReport` looks 3 s after
+  the action too, naming each squad member as that choice reads it.
+  [2.5-untested]
 - Used: core `devices::PrimeSeconds`, `GlitchIsTheHacks`, `Devices.reds`
   `RunHack`, `RunPrimed`, `ListInvestigators` (the living NPCs within the
   stimulus range added to the device's list, the action 0.3 s later, the
-  list, the range and the NPCs in it logged), `LookersReport`;
-  `devices.md`, "Who comes to look", "One glitch".
+  list, the range and the NPCs in it logged), `LookersReport`,
+  `SquadMember`; `Proxies.reds` (the ticket's choice); `devices.md`, "Who
+  comes to look", "One glitch".
 
 ### 13.210 Where the world places traps (mines) and sniper nests: Dogtown's sectors, exact (2026-12-05, read in the 2.50 archives: quest phases, then the streaming sectors with `tools/archive/sectors.py`)
 

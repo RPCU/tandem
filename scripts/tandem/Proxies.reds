@@ -135,3 +135,29 @@ public abstract class TandemSquads {
     return name;
   }
 }
+
+// The engine puts a proxy back in the squad Pacify took it out of, as it
+// does a puppet: the squads of a lure's investigators held 2 to 6 proxies
+// on both games (pair-device-distract, -guest, 2026-12-06; research
+// §13.205). A squad's choice of its member nearest a target (the
+// Investigate ticket's SquadClosestToStimTarget: who walks to a lure, the
+// rest look from where they stand) is made among the bodies this game runs:
+// a remote V's puppet or a proxy (never moved by our AI) is no candidate.
+// job thread safe: it reads (a lock-free native) and passes a list of its own to the wrapped method
+@wrapMethod(AITicketCondition)
+public final static func CheckDistanceRelationToTarget(entity: wref<Entity>, interface: wref<PuppetSquadInterface>, condition: wref<AISquadDistanceRelationToTargetCheck_Record>, closest: Bool, squadMembers: script_ref<array<wref<Entity>>>) -> Bool {
+  if !TandemNative.IsStarted() {
+    return wrappedMethod(entity, interface, condition, closest, squadMembers);
+  }
+  let members = Deref(squadMembers);
+  let ours: array<wref<Entity>>;
+  for member in members {
+    if !IsDefined(member) || !TandemPresence.IsPuppet(member.GetEntityID()) {
+      ArrayPush(ours, member);
+    }
+  }
+  if ArraySize(ours) == ArraySize(members) {
+    return wrappedMethod(entity, interface, condition, closest, squadMembers);
+  }
+  return wrappedMethod(entity, interface, condition, closest, ours);
+}
