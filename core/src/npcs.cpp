@@ -155,6 +155,10 @@ std::int32_t SlotFrom(std::span<const float> distances, const std::vector<bool> 
   return distances[static_cast<std::size_t>(best)] > newcomer ? best : kSlotWait;
 }
 
+bool Reborn(bool sameRecord, float jumped, bool fixed) {
+  return !sameRecord || (!fixed && jumped > kRebornJump);
+}
+
 bool WakeDue(float wokeAt, float now) { return wokeAt > 0.0f && now - wokeAt >= kWakeCheck; }
 
 bool HealthSay(float health, float sent, std::int32_t protect, std::int32_t sentProtect) {
