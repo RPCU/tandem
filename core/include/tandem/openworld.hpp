@@ -2,17 +2,20 @@
 
 // The host's open-world activities on a guest's map (docs/architecture/story.md,
 // "Open-world activities"): the NCPD scanner activities (hustles, reported
-// crimes, gang watches, outposts, hidden stashes), each by its point-of-
+// crimes, gang watches, outposts, hidden stashes) and Dogtown's (its world
+// encounters, its sandbox activities' bounties), each by its point-of-
 // interest mappin's journal path hash, done when that mappin's phase is
 // CompletedPhase. Rules only: the scripts read the pins, the plugin sets a
 // pin's phase the engine's way.
 
 #include "tandem/protocol.hpp"
 
+#include <array>
 #include <cstdint>
 #include <map>
 #include <set>
 #include <span>
+#include <string_view>
 #include <vector>
 
 namespace tandem::openworld {
@@ -22,6 +25,75 @@ inline constexpr std::uint8_t kDefault = 1;
 inline constexpr std::uint8_t kDiscovered = 2;
 inline constexpr std::uint8_t kUndiscovered = 3;
 inline constexpr std::uint8_t kPhases = 4;
+
+// What a quest phase is to a frozen guest (the freeze, plugin
+// engine/quests.cpp; docs/architecture/story.md, "Open-world activities"),
+// by its resource path, or an ancestor's on the phase stack: the open
+// world's always runs, an activity's follows the group's leader (LeadOf),
+// everything else (the story, gigs, street events) waits. Night City and
+// Phantom Liberty's Dogtown by the same rule: each Dogtown root is the twin
+// of a city one (read from the 2.50 archives with tools/archive, engine
+// facts §13.168). Never a parent of another root here: ep1_open_world
+// itself is not one (its activities would run as the open world).
+enum class PhaseClass : std::uint8_t { Story = 0, World = 1, Activity = 2 };
+inline constexpr std::array kWorldPhases{
+    // Codeware's open-world phases (QuestPhaseRegistry.cpp:12-20), but its
+    // minor activities.
+    R"(base\open_world\city_scenes\open_world_city_scenes.questphase)",
+    R"(base\open_world\community\global_phase\open_world_global_commuinity_phase.questphase)",
+    R"(base\open_world\fixers\open_world_fixers.questphase)",
+    R"(base\open_world\phases\city_entities\city_entities.questphase)",
+    R"(base\open_world\vendors\open_world_vendors.questphase)",
+    R"(base\quest\bugfixing\open_world_bugfixing.questphase)",
+    // Dogtown's twins: its communities (ep1_community and its children,
+    // the city's global community), its vendors, Mr. Hands' gig calls and
+    // scenes (the city's fixers), its open world's fixes, and its gate
+    // (read by the host's world facts, story.md "The host's world").
+    R"(ep1\openworld\community\ep1_community.questphase)",
+    R"(ep1\openworld\vendors\ep1_vendors.questphase)",
+    R"(ep1\openworld\fixers\mr_hands\phases\mr_hands_fixers_loop.questphase)",
+    R"(base\open_world\fixers\mr_hands\scenes\mr_hands_new_scenes_activators.questphase)",
+    R"(ep1\openworld\bugfixing\ep1_openworld_bugfixing.questphase)",
+    R"(ep1\openworld\combat_zone_gate\combat_zone_gate.questphase)",
+    // V's homes: each player's own apartment interactions (the shower, the
+    // bed, the coffee, the cat, the decorations; activities.md,
+    // "Apartments", engine-knowledge §13.85). The four bought apartments'
+    // phases are not named in the resource list: `quest trace on` logs
+    // them, quest_freeze_allow adds them.
+    R"(base\quest\minor_quests\mq000\phases\mq000_vs_apartment_interactions.questphase)",
+    R"(base\quest\minor_quests\mq000\phases\mq000_vs_apartment_decorations.questphase)",
+    R"(dlc\dlc6_apart\phases\dlc6_apart_judy_apartment.questphase)",
+};
+inline constexpr std::array kActivityPhases{
+    // The NCPD scanner's (hustles, reported crimes, gang watches, outposts,
+    // hidden stashes: one child phase each, Codeware's
+    // QuestPhaseRegistry.cpp:10).
+    R"(base\open_world\minor_activities\open_world_minor_activities.questphase)",
+    // Dogtown's: its sandbox activities (the airdrops, El Capitan's car
+    // deliveries, its bounties and gang watches) and its world encounters.
+    R"(ep1\openworld\sandbox_activities\ep1_sandbox_activities.questphase)",
+    R"(ep1\openworld\world_encounters\ep1_world_encounters.questphase)",
+};
+// A resource path's class (any case, `\` or `/`): by the lists alone.
+PhaseClass ClassOf(std::string_view resource);
+
+// gamedataMappinVariant (final.reds (2.50):1178).
+inline constexpr std::int32_t kBountyHuntVariant = 13;
+inline constexpr std::int32_t kGangWatchVariant = 56;
+inline constexpr std::int32_t kHiddenStashVariant = 64;
+inline constexpr std::int32_t kMinorActivityVariant = 75;
+inline constexpr std::int32_t kOutpostVariant = 85;
+inline constexpr std::int32_t kNcpdGigVariant = 126;
+inline constexpr std::int32_t kCourierSandboxVariant = 129;
+inline constexpr std::int32_t kWorldEncounterVariant = 133;
+// Whether a point-of-interest pin is an open-world activity's (the pins the
+// host's done set names and a guest's map mirrors): the NCPD scanner's, as
+// the game's minimap tells them apart (MinimapPOIMappinController
+// .IsNcpdScanner, final.reds (2.50):434330), Dogtown's world encounters,
+// and every pin of Dogtown's sandbox activities (`folder`: the id of the
+// journal folder its entry is in) but the repeating airdrops' and car
+// deliveries' (their variant has no phase: never done, §13.168).
+bool IsActivityPin(std::int32_t variant, std::string_view folder);
 
 // One of our own activity pins as our game shows it now.
 struct Seen {

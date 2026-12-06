@@ -75,6 +75,65 @@ TEST_CASE("open world: the host's done set is its completed pins, one way") {
   CHECK(Wanted(false, kUndiscovered) == kUndiscovered);
 }
 
+TEST_CASE("open world: Dogtown's quest phases follow the city's rules on a frozen guest") {
+  // The city's: its open world runs, the NCPD scanner's activities follow
+  // the leader, its street stories (gigs) and the rest wait.
+  CHECK(
+      ClassOf(
+          R"(base\open_world\community\global_phase\open_world_global_commuinity_phase.questphase)") ==
+      PhaseClass::World);
+  CHECK(ClassOf(R"(base\open_world\fixers\open_world_fixers.questphase)") == PhaseClass::World);
+  CHECK(ClassOf(R"(base\open_world\minor_activities\open_world_minor_activities.questphase)") ==
+        PhaseClass::Activity);
+  CHECK(ClassOf(R"(base\open_world\street_stories\street_stories.questphase)") ==
+        PhaseClass::Story);
+  CHECK(ClassOf(R"(base\open_world\phases\open_world_content.questphase)") == PhaseClass::Story);
+  // Dogtown's twins: its communities, vendors, Mr. Hands' calls, its fixes
+  // and its gate run; its sandbox activities (the airdrops, the car
+  // deliveries) and world encounters follow the leader; Mr. Hands' gigs
+  // wait as the city's street stories do.
+  CHECK(ClassOf(R"(ep1\openworld\community\ep1_community.questphase)") == PhaseClass::World);
+  CHECK(ClassOf(R"(ep1\openworld\vendors\ep1_vendors.questphase)") == PhaseClass::World);
+  CHECK(ClassOf(R"(ep1\openworld\fixers\mr_hands\phases\mr_hands_fixers_loop.questphase)") ==
+        PhaseClass::World);
+  CHECK(ClassOf(R"(ep1\openworld\combat_zone_gate\combat_zone_gate.questphase)") ==
+        PhaseClass::World);
+  CHECK(ClassOf(R"(ep1\openworld\sandbox_activities\ep1_sandbox_activities.questphase)") ==
+        PhaseClass::Activity);
+  CHECK(ClassOf(R"(ep1\openworld\world_encounters\ep1_world_encounters.questphase)") ==
+        PhaseClass::Activity);
+  CHECK(ClassOf(R"(ep1\openworld\street_stories\ep1_street_stories.questphase)") ==
+        PhaseClass::Story);
+  // The parent of every Dogtown root is the story's: listed, it would run
+  // the activities as the open world (a phase under an open-world one is).
+  CHECK(ClassOf(R"(ep1\openworld\ep1_open_world.questphase)") == PhaseClass::Story);
+  CHECK(ClassOf(R"(ep1\quest\ep1.questphase)") == PhaseClass::Story);
+  CHECK(ClassOf(R"(ep1\quest\main_quests\q301\q301.quest)") == PhaseClass::Story);
+  // Any case, either slash.
+  CHECK(ClassOf("EP1/OpenWorld/Sandbox_Activities/ep1_sandbox_activities.questphase") ==
+        PhaseClass::Activity);
+  // One class each.
+  for (const std::string_view world : kWorldPhases)
+    CHECK(std::ranges::find(kActivityPhases, world) == kActivityPhases.end());
+}
+
+TEST_CASE("open world: Dogtown's activity pins are mirrored as the NCPD scanner's are") {
+  // The minimap's NCPD scanner variants, wherever their entry is.
+  for (const auto variant : {kMinorActivityVariant, kNcpdGigVariant, kGangWatchVariant,
+                             kOutpostVariant, kHiddenStashVariant})
+    CHECK(IsActivityPin(variant, "minor_activities"));
+  // Dogtown's world encounters (ep1's minor_activities folder).
+  CHECK(IsActivityPin(kWorldEncounterVariant, "minor_activities"));
+  CHECK(IsActivityPin(kWorldEncounterVariant, ""));
+  // Its sandbox activities with a phase (bounties, gang watches)...
+  CHECK(IsActivityPin(kBountyHuntVariant, "sandbox_activities"));
+  // ...but not the repeating airdrops and car deliveries (no done phase).
+  CHECK_FALSE(IsActivityPin(kCourierSandboxVariant, "sandbox_activities"));
+  // A gig's pin (a street story's bounty) is not an activity's.
+  CHECK_FALSE(IsActivityPin(kBountyHuntVariant, "street_stories"));
+  CHECK_FALSE(IsActivityPin(kBountyHuntVariant, ""));
+}
+
 TEST_CASE("open world: whose world leads where a guest stands, and what is credited") {
   constexpr std::uint32_t you = 2, host = 1, third = 3;
   // Apart, or leading the group: ours run.
