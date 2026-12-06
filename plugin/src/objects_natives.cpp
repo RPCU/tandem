@@ -676,9 +676,9 @@ struct TandemObjects : Red::IScriptable {
     return engine::NodeWake(node.hash, static_cast<std::uint32_t>(part), touch);
   }
 
-  // The engine's fracture notice at this place is a world node's instance
-  // waking where its sector puts it (within 5 cm), not a break.
-  static bool NodeAt(Red::Vector4 position) { return engine::NodeInstanceAt(position, 0.05f); }
+  // The engine's fracture notice at this place is an instanced world node's
+  // (its wake or its break, told by its name), not a piece of the world.
+  static bool NodeAt(Red::Vector4 position) { return engine::NodeNoticeAt(position); }
 
   // The instance a break's component names, if it is a world node's (-1:
   // a destruction component's name).

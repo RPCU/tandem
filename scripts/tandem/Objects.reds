@@ -132,12 +132,12 @@ public class TandemObjectSync extends ScriptableSystem {
     let named = EntityID.IsDefined(point.entity) && EntityID.IsStatic(point.entity) && IsNameValid(point.name);
     let entity = named ? point.entity : EntityID.FromHash(0ul);
     let name = named ? point.name : n"None";
-    // A world node's instance woke where its sector puts it (its first
-    // touch, props.md "World nodes"): not a break; told, it was an impulse
-    // at the place in every other game. A node's break is told by its name
-    // (Props.reds, NodeBroke).
+    // An instanced world node's own notice, sent once when an instance
+    // wakes or breaks (props.md "World nodes"): not a piece of the world;
+    // told, it was an impulse at the place in every other game. A node's
+    // break is told by its name (Props.reds, NodeBroke).
     if !named && TandemObjects.NodeAt(at) {
-      TandemNative.LogDebug(s"glass: a world node woke at (\(at.X) \(at.Y) \(at.Z)): not a break");
+      TandemNative.LogDebug(s"glass: a world node's notice at (\(at.X) \(at.Y) \(at.Z)): not a piece of the world");
       return;
     }
     if named {

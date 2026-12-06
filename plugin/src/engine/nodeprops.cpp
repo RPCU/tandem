@@ -67,7 +67,11 @@ constexpr std::size_t kController = 0x168;   // its destruction controller (none
 // Its woke bits (4 x u64): set by its hit listener (listener +0xD8, in the
 // code kHit's digest covers), the engine's first touch of that instance.
 constexpr std::size_t kWoke = 0x1D8;
-constexpr std::size_t kPresent = 0x1F8;         // its present bits (4 x u64)
+constexpr std::size_t kPresent = 0x1F8; // its present bits (4 x u64)
+// Its copy of its node's systemsToNotifyFlags (node +0xB6, u16): the notices
+// still to send; the engine clears a bit as it sends it (research §13.242).
+constexpr std::size_t kNotifyLeft = 0x222;
+constexpr std::size_t kNotifyAsked = 0xB6;      // the node's systemsToNotifyFlags
 constexpr std::size_t kImpulseToDamage = 0x118; // floats, in the controller
 constexpr std::size_t kDamageThreshold = 0x11C;
 constexpr std::size_t kDamageScale = 0x124; // 255 / damageEndurance
@@ -130,6 +134,9 @@ constexpr Bytes kBytes[] = {
     {"the instanced node's attach (its proxy)", kOnAttachHash, 0xB9, "8b8f60010000"},
     // mov esi,[rax+0xC4]: its node's instance count.
     {"the instanced node's attach (its instances)", kOnAttachHash, 0xD1, "8bb0c4000000"},
+    // movzx r8d,word [rdi+0x222]: the notices it still sends, passed to the
+    // destructible spots system.
+    {"the instanced node's attach (its notices)", kOnAttachHash, 0x158, "440fb78722020000"},
     // movups xmm0,[rdx]; mov rsi,rcx; movups [rcx+30],xmm0; mov rdi,r8;
     // movups xmm1,[rdx+10]; movups [rcx+40],xmm1: the setup's pose, verbatim.
     {"a node's initialize (its pose)", kInitializeHash, 0x1E,
@@ -666,6 +673,7 @@ void CheckNodeProps() {
   ok = ClassSizeIs(f, kBodyClass, 0x48) && ok;
   ok = ClassSizeIs(f, kDestructionClass, 0x340) && ok;
   ok = PropertyAt(f, kNodeClass, "instanceTransforms", 0xB8) && ok;
+  ok = PropertyAt(f, kNodeClass, "systemsToNotifyFlags", kNotifyAsked) && ok;
   for (const auto &bytes : kBytes)
     ok = Same(bytes) && ok; // every mismatch named at once
   ok = Measured(kGetTransform) != 0 && ok;
@@ -868,16 +876,23 @@ bool NodeWake(std::uint64_t node, std::uint32_t instance, bool touch) {
   return true;
 }
 
-bool NodeInstanceAt(const Red::Vector4 &at, float within) {
+bool NodeNoticeAt(const Red::Vector4 &at) {
   if (!g_on.load(std::memory_order_relaxed))
     return false;
   for (const auto &seen : Snapshot(at, kNodeReach)) {
     Held held;
     if (!Hold(seen.weak, seen.kind, held) || held.kind != Kind::Instanced)
       continue;
+    const auto *node = Read<const std::uint8_t *>(held.instance, kNode);
+    if (!node)
+      continue;
+    // The node's own place, else the nearest of its instances'.
+    float distance = Distance(Read<RED4ext::Vector4>(held.instance, kPosition), at);
     for (std::uint32_t i = 0; i < held.bodies; ++i)
-      if (Distance(PlaceOf(held, i), at) <= within)
-        return true;
+      distance = std::min(distance, Distance(PlaceOf(held, i), at));
+    if (props::NodesNotice(distance, Read<std::uint16_t>(node, kNotifyAsked),
+                           Read<std::uint16_t>(held.instance, kNotifyLeft)))
+      return true;
   }
   return false;
 }

@@ -150,6 +150,20 @@ TEST_CASE("a world node's broken instance is told as a break, its instance tagge
   CHECK_FALSE(props::NodePartOf(props::kNodePartTag | 0x100).has_value());
 }
 
+TEST_CASE("a fracture notice an instanced node sent is not a piece of the world that broke") {
+  // The cardboard pile (flags 14) held to another game's word: its notice
+  // at its node's place, the bit gone from its instance's copy.
+  CHECK(props::NodesNotice(0.f, 14, 0));
+  CHECK(props::NodesNotice(props::kNoticeReach, 15, 7));
+  // Not sent yet (a break of something else there), or never asked for.
+  CHECK_FALSE(props::NodesNotice(0.f, 14, 14));
+  CHECK_FALSE(props::NodesNotice(0.f, 0, 0));
+  CHECK_FALSE(props::NodesNotice(0.f, 6, 0));
+  // Elsewhere.
+  CHECK_FALSE(props::NodesNotice(0.1f, 14, 0));
+  CHECK_FALSE(props::NodesNotice(std::nanf(""), 14, 0));
+}
+
 TEST_CASE("a node body is a new touch when physics moves it fast enough near our V") {
   CHECK(props::NodeTouched(true, false, 1.f, 10.f, false));
   CHECK(props::NodeTouched(true, false, props::kNodeTouchSpeed, props::kShareRange, false));

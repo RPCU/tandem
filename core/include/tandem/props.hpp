@@ -73,6 +73,21 @@ inline constexpr std::uint64_t kNodePartTag = 0x4E4F'4445'0000'0000ull; // "NODE
 std::uint64_t NodePart(std::uint8_t instance);
 // The instance a Fracture's component names, if it is a node's.
 std::optional<std::uint8_t> NodePartOf(std::uint64_t component);
+// The engine's fracture notice (gameDestructibleSpotsSystem.OnNotifyAboutFracture,
+// which our game tells as a piece of the world that broke) comes from an
+// instanced node too: once, when an instance wakes or breaks, at the node's
+// own place (or an instance's), for a node whose systemsToNotifyFlags has
+// kNotifyFracture; the engine clears that bit from its instance's copy as it
+// sends it (research §13.242). Such a notice is not told: a node's break is
+// told by its name (NodePart), a wake is no break (props-guest 2026-12-06: a
+// cardboard pile held to another game's word, told as a break at its node).
+inline constexpr std::uint16_t kNotifyFracture = 0x8;
+// How near the node's place (or an instance's) the notice lands.
+inline constexpr float kNoticeReach = 0.05f;
+// Whether a fracture notice `distance` m from an instanced node's place (or
+// an instance's) is that node's: its node asks for it (`asked`, the node's
+// flags) and its instance has sent it (`left`, the instance's copy).
+bool NodesNotice(float distance, std::uint16_t asked, std::uint16_t left);
 
 // A break is the game's that runs the prop (or a V's real hit's), never our
 // placing's: our instance of a world node held to another game's word, or

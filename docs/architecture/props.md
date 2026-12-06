@@ -183,12 +183,16 @@ push`, another V's push given, held to another game's word, put at a
   turns so on an impulse; no damage, nothing pushed. A test push leaves the
   wake for the scan to find (as our V's touch); the others are noted as
   read (no touch of ours).
-- **The engine's fracture notice is a wake** (§13.215): `OnNotifyAboutFracture`
-  comes at an instance's place, as its sector puts it, when it wakes (the
-  postal box the pushed bag touched stayed whole). Told as a piece of the
-  world, it was an impulse at that place in every other game: a notice
-  within 5 cm of a streamed instance's place is not told
-  (`TandemObjects.NodeAt`); a node's break is told by its name (above).
+- **An instanced node's fracture notice is not told** (§13.215, §13.242):
+  `OnNotifyAboutFracture` comes once from such a node, when an instance
+  wakes or breaks, at its node's place (most often) or an instance's, if
+  its `systemsToNotifyFlags` has bit `0x8`; the engine clears that bit from
+  its instance's copy (+0x222) as it sends it. Told as a piece of the
+  world, it was an impulse at that place in every other game (a cardboard
+  pile held to another game's word, props-guest 2026-12-06): a notice
+  within 5 cm of a streamed node's place or an instance's, whose instance
+  has sent it, is not told (`TandemObjects.NodeAt`, core
+  `props::NodesNotice`); a node's break is told by its name (above).
 - **Held**: a node body held to another game's word, or put at its
   rest, touches nothing meanwhile (its simulation filter zero, the
   engine's `SetSimulationFilter`), then gets its node's own filter
