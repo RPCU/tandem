@@ -14,6 +14,9 @@ expect 'revive: revived by tandem-peer' 20
 expect 'revive: our V is up at 40 %' 15
 # Up for good (the state machine too) before the next fall.
 expect 'revive: up: the state machine is past its death state' 15
+# The second fall's lines only: the first revive's "up at 40 %" and "taken
+# off" answered for the respawn, the query ran before it (2026-12-06).
+mark
 cmd revive down
 expect 'revive: our V is out \(down again [0-9]+ s after a revive\)' 10
 expect_peer 'player 1 is out' 5

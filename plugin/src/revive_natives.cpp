@@ -63,6 +63,7 @@ struct TandemReviveRules : Red::IScriptable {
   static std::int32_t PhoneViewBack(bool seen, std::int32_t before, std::int32_t now) {
     return revive::PhoneViewBack(seen, before, now);
   }
+  static bool RecordsDeath(bool held) { return revive::RecordsDeath(held); }
   // What our V's death becomes (revive::Fall): 0 not ours, 1 the host dies,
   // 2 out alone, 3 out (test), 4 out (killed outright), 5 out (again), 6 down.
   static std::int32_t Fall(bool protect, std::int32_t life, std::int32_t upOthers, bool host,
@@ -230,6 +231,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemReviveRules, "TandemReviveRules", {
   RTTI_METHOD(UpHealth);
   RTTI_METHOD(StacksOff);
   RTTI_METHOD(PhoneViewBack);
+  RTTI_METHOD(RecordsDeath);
   RTTI_METHOD(Fall);
   RTTI_METHOD(LifeAfter);
   RTTI_METHOD(DownNotice);

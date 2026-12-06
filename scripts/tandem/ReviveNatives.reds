@@ -47,6 +47,8 @@ public native class TandemReviveRules extends IScriptable {
   // the phone's visibility to put back (-1: leave it).
   public static native func StacksOff(seen: Bool, before: Uint32, now: Uint32) -> Uint32
   public static native func PhoneViewBack(seen: Bool, before: Int32, now: Int32) -> Int32
+  // A death notes what V held before it, unless one noted is not given back yet.
+  public static native func RecordsDeath(held: Bool) -> Bool
   // What our V's death becomes: 0 not ours, 1 the host dies, 2 out alone, 3
   // out (test), 4 out (killed outright), 5 out (again), 6 down.
   public static native func Fall(protect: Bool, life: Int32, upOthers: Int32, host: Bool, testOut: Bool, forceKilled: Bool, now: Float, revivedAt: Float) -> Int32

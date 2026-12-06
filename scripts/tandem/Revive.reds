@@ -2333,8 +2333,8 @@ public let m_tandemDeathPhoneView: Int32;
 
 @wrapMethod(PlayerPuppet)
 protected cb func OnDeath(evt: ref<gameDeathEvent>) -> Bool {
-  // A second death while down: what it held before the first stays noted.
-  if !this.m_tandemDeathSeen {
+  // A second death before getting up: what it held before the first stays noted.
+  if TandemReviveRules.RecordsDeath(this.m_tandemDeathSeen) {
     this.m_tandemDeathMenus = TandemRevive.Stacks(this, t"GameplayRestriction.BlockAllMenu");
     this.m_tandemDeathPhones = TandemRevive.Stacks(this, t"GameplayRestriction.NoPhone");
     this.m_tandemDeathPhoneView = TandemRevive.PhoneView(this.GetGame());
@@ -2348,6 +2348,9 @@ protected func OnResurrected() -> Void {
   TandemNative.HookRan(n"Revive.PlayerPuppet.OnResurrected");
   wrappedMethod();
   TandemRevive.Resurrected(this);
+  // Up: a record getting up did not give back (no revive system, out of a
+  // session) must not stand for the next death.
+  this.m_tandemDeathSeen = false;
 }
 
 // Our fast travel's first lock that a quest put (n"None": none): the locks
