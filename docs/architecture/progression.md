@@ -278,6 +278,14 @@ Edge cases:
 
 - **A vendor the guest's story has not unlocked**: its own world decides
   (above, 4): shut, with a notice.
+- **A vendor whose shop is a side character's conversation** (Viktor's
+  ripperdoc, the named gunsmiths, food shops and ripperdocs of
+  `default_dialogs.questphase`): apart from the host, the guest opens it
+  through the conversation itself, a repeatable one or one with its
+  quest options closed (`story.md`, "A guest's own story waits"); one
+  that is a quest's (Wilson's, Zane's, Lizzie's barman, the Little China
+  melee vendor, `wat_kab_netrunner_01`, `wbr_jpn_junk_01`) has no talk
+  choice for the guest apart; near the host, its proxy's Trade.
 - **The host's vendor dies**: its proxy is a corpse (no prompt); the guest's
   copy is hidden for the rest of the session (above, 5).
 - **A vendor handed over** (regions): the receiver's body is the proxy it
@@ -448,11 +456,11 @@ itself). What is kept today, and what is not:
 | completion: the gig's journal and `*_done` facts, the fixer's counters (reputation, calls, reward car), the hustle's map pin | kept: its own quest graph ran it in its own world, and the leave leaves its gig entries as they were apart (`quest-carryover.md`, rule (a)) | **not kept**: the trip home loads the join's save; the gig or hustle is open again at home |
 | not paid twice at home | yes (done in its own save) | **no**: the ledger credits only what the host's world finished (`NoteActivity`); an own hustle replayed at home pays again |
 
-Where it stands: a guest's own gigs never start in a session yet (every
-gig phase is held grouped; `SetApart` is called by the test commands
-alone until regions drives it), but NCPD hustles and other open-world
-activities run on a guest (the open-world list) and meet the right
-column. To close it, in order: (1) the record notes each of the guest's
+Where it stands: a guest's own gigs run apart from the host (the street
+stories are gig phases, core `openworld::kGigPhases`, and `SetApart`
+follows the same lead as the NCPD activities, `OpenWorld.reds`; not yet
+run in game), as NCPD hustles and other open-world activities do, and
+meet the right column. To close it, in order: (1) the record notes each of the guest's
 own completions in the session (a hustle by its pin's journal path hash,
 a gig by its journal quest) and the trip home credits them in the ledger
 as done in its own world, so nothing pays twice (safe: the ledger only);

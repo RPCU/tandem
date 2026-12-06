@@ -2105,4 +2105,98 @@ actor(s))`, and the host never heard `npc N acts`. [2.5-verified]
 conversation is not started for our V (phase …, node N, …)` once a node
   a freeze; the freeze report counts them. A scene already playing when
   the freeze starts (a guest joining at Viktor's stool) is not stopped.
+  Since §13.249 only a quest's scene is (or one met where the host's
+  world leads). [unverified]
+
+### 13.249 Which side characters' conversations a guest may have: the 61 scenes of `default_dialogs.questphase` by what they write (41 repeatable, 8 mixed, 12 a quest's); a talk choice's condition is the game's way to close it; the city's open-world content that is no quest; the gig roots (2026-12-06, the 2.50 archives with `tools/archive/cr2w.py`, `tools/archive/conversations.py`, `task re:sectors`, the RTTI dump)
+
+- **What a scene writes is its own `scnQuestNode`s** (they run outside the
+  freeze's hook, §13.240): fact sets (`questFactsDBManagerNodeDefinition`,
+  `questSetVar_NodeType.factName`), journal, phone, map pin, reward, item,
+  checkpoint, UI (`questVendorPanel_NodeType`: a shop;
+  `questSwitchToScenario_NodeType`: the mirror), time shift (Viktor's
+  install: 3 to 5 hours), devices, gameplay restrictions. Read per scene
+  from its entry points up to its first `scnChoiceNode`, from each choice's
+  non-option sockets (stamp name 1 to 6) up to the next, and per option
+  (socket stamp name 0, ordinal = the option's index) up to the next choice
+  node. After a scene, the phase itself runs only call and scene control
+  facts (`holo_v_calls_*`, `*_dd_*`), but Judy's (`dlc6_slept_with_judy`)
+  and Kerry's (`dlc6_kerry_sleep_hack_done`). [2.5-static]
+- **The rule** (`conversations.py`'s docstring): a story write is a journal
+  entry (not a vendor's `points_of_interest/service_points/` one), a call or
+  phone status (not a contact added), a map pin, a reward, an item given to
+  or taken from V, or a fact of a main, side or minor quest or a romance by
+  name (`q###_`, `sq###_`, `sq_`, `mq###_`, `dlc#_`, `ep1_`; `romance`,
+  `slept_with`, `debt_paid`, `codex_`, `_discount`, `_expert`, `_refused`)
+  that is no scene control flag (`_dd_`, `_holo`, `_active`, `_talking`,
+  `_pose`, `_default`, `_dialogue_off`…); a checkpoint is none (a guest in
+  a session never saves). A scene-level story write: a quest's; only some
+  options: mixed, those options closed (and an option leading only to hubs
+  whose live options are all closed); else repeatable. The verdicts are by
+  name and by node class, not by what each fact does later. [inferred]
+- **A quest's (12)**: Delamain's (sq025's contact entries and facts),
+  Evelyn's (a call, phone status), Judy's (`judy_default_ep1_romance_greet_furious`),
+  Claire's (`sq024_intro_dialogues_done`), Zane's `cct_dtn_cloth_01`
+  (mq030's), q204's guitar shop, mq022's diner, Lizzie's bar barman
+  `wat_kab_foodshop_02` (q004), `wat_kab_netrunner_01` (q305), the Little
+  China melee vendor `wat_lch_melee_01` (mq025), Wilson's
+  `wat_lch_gunsmith_01` (`sq_q001_wilson` entries, `q001_*` facts),
+  `wbr_jpn_junk_01` (`q105_04c_shop_visited`). [2.5-static]
+- **Mixed (8)**, with their closed options: Viktor's (`victor_vector_default`,
+  `0xdc84f496178163ff`): 840.1 and 351.1 "Want to pay off my debt."
+  (`victor_debt_paid_full`), 9.0 "Why am I seeing his memories?"
+  (`q101_delamain_on_silverhand`); his implants (the ripperdoc's shop
+  `Vendors.wat_lch_medicstore_01`), his mirror, his small talk and the
+  rest run. Misty's: 4.10 "Are Minor Arcana a thing?" (mq033's journal),
+  3407.0-3 the graffiti reward. Nix's: 6.0 "Can you teach me something?"
+  (`nix_old_school_expert`), 6.3 "Might have a gig for you…" and its hubs
+  387, 389, 391 (q305). Takemura's: 6.3 and hub 25 (`q112_wakako_drive_talked`),
+  6.0 leading only there. The four romances' apartment interactions: "[Go
+  to sleep]" (`dlc6_slept_with_*`) and its "[Stand]". [2.5-static]
+- **Repeatable (41)**: Johnny, Panam, River (`sobchak`), Dex, Jackie,
+  Rogue, Saul, Bob, Carol, Cassidy, Dum Dum, Peralez, Kerry, Mama Welles,
+  Mitch, Placide, Royce, Teddy, the Voodoo Queen, Joss, Yawen Packard,
+  Gloria, Zuleikha, the Totentanz bouncer, Lucy Thackery, Aaron McCarlson,
+  Benedict McAdams, Robert Tanner, Max Jones, Tiny Mike, and the vendors
+  `bls_ina_se5_gunsmith_01`, `bls_ina_se1_foodshop_01`, El Coyote's barman,
+  `hey_rey_junkshop_01`, `std_arr_foodshop_03`, `wat_nid_foodshop_02`,
+  `wat_lch_foodshop_03`, Fingers (`wbr_jpn_ripdoc_02`), `wbr_jpn_junk_02`,
+  `wbr_jpn_tech_01`, `wat_nid_ripperdoc_01`. [2.5-static]
+- **A talk choice is closed by its condition**: `scnChoiceNodeOption`
+  (0xA8 bytes) `.questCondition` (Handle<questIBaseCondition>, +0x28);
+  CDPR closes options the same way (Viktor's 351.0, 434.0-4: a
+  `questFactsDBCondition` on `FAKE_FACT_DONT_TOUCH_THIS` ≥ or > 999).
+  `questVarComparison_ConditionType` (0x60): `factName` String +0x38,
+  `value` +0x58, `comparisonType` +0x5C (`EComparisonType`: Greater 0,
+  GreaterOrEqual 1, Equal 2, NotEqual 3, Less 4, LessOrEqual 5; Greater by
+  default). [2.5-static] Whether the scene system reads the option's
+  condition from the resource each time the hub comes up, and plays the
+  resource a held token keeps (the loader's one per path), is not read.
+  [inferred]
+- **The city's open-world content** (`open_world_content.questphase`, 40
+  children, by the journal paths their subtrees name): no quest's entry in
+  the metro (`night_city_metro_nge`, `ue_metro_main`, 12 stations'
+  communities), the radio, the chats, Watson's three prologue roadblocks,
+  fast travel, autodrive, the passenger seat, Delamain's taxis (contacts),
+  the vehicle metaquest's two phases (`quests/vehicle_metaquest`, contacts),
+  the autofixers' spots, the glamdocs, the cats; combat events and dynamic
+  events none either; the mini world stories name 39 minor quests'
+  entries; `street_stories.questphase` (267 phases) 4561 street stories'.
+  [2.5-static]
+- **The gig roots**: `base\open_world\street_stories\street_stories.questphase`
+  and `ep1\openworld\street_stories\ep1_street_stories.questphase`, under
+  `open_world_content` (and Dogtown's open world), in no list until now: a
+  frozen guest held every gig. [2.5-static]
+- **Wilson's counter** is in H10's mall, not in Little China's street:
+  `wat_sm_lch_gunsmith_01` (static marker) -1445.17 1311.96 119.07, his
+  `Wat_lch_gunsmith_01_mp` -1449.99 1317.98 119.13, 65 m from `h10`.
+  [2.5-static]
+- **Built** (core `conversations::KindOf`, `MayRun`, the table
+  `conversations.inc`; `story::RunsFrozen` `OwnConversation`; plugin
+  `engine/conversations.cpp`, feature `conversation options`; core
+  `openworld::kGigPhases`, the lists): a repeatable conversation starts for
+  a frozen guest's V where its world leads, a mixed one once its options
+  are closed (each loaded by path at the freeze's start, held, given back
+  at its end), a quest's never; the gigs run apart; the content above runs
+  (combat and dynamic events follow the leader). `pair-listen-vendor`.
   [unverified]

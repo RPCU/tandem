@@ -153,13 +153,15 @@ Liberty) is credited but never applied.
 ## Whose gig is it
 
 **Decided by the user 2026-11-19: rule (a), and the helper's copy stays
-playable at home.** Built so far, behind "always grouped" (so today's
-behaviour is unchanged): the freeze by ownership, the journal and phone
-rules below, and the spike's tooling. The one switch is
+playable at home**; again 2026-12-06: a guest may do gigs on its own,
+apart from the host. Built: the freeze by ownership, the journal and
+phone rules below, and the spike's tooling. The one switch is
 `TandemStorySystem.SetApart(apart)` (script, guest only; leaving sets it
 back): `TandemStory.Grouped(!apart)` for the freeze, and the gig journal
-entries change hands. Only the test commands `quest apart` and
-`quest grouped` call it today.
+entries change hands. `OpenWorld.reds` calls it every 3 s with the NCPD
+activities' lead (`openworld::LeadOf`: apart when our world leads where
+we stand); the test commands `quest apart` and `quest grouped` too. Not
+yet run in game.
 
 **Interface for `regions`** (that branch's `regions.md`, "Gigs: grouped
 or apart, and holding a region", read on 2026-11-19): it gives
@@ -254,6 +256,9 @@ What must change:
      a list of gig resource paths in `tandem.ini`
      (`quest_freeze_allow` exists). Needs a spike (C2): log, for ten
      known gigs, the phase chain and its journal nodes. **Built:** the
+     gig roots, core `openworld::kGigPhases` (the street stories, Night
+     City's and Dogtown's: every gig phase hangs under one, research
+     `engine/story.md` §13.249), and the
      override list, `quest_freeze_gigs` (a phase under one of these
      resources, by its own resource, an ancestor's on the phase stack or
      a known gig phase's node path, is a gig phase; the open-world list

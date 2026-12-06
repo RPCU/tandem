@@ -188,8 +188,9 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   crowd passer-by by its own manager, `vehicles.md` §13.194); one a scene
   holds that is no crowd and no stall's vendor (`npcs::Lendable`: an NPC
   in a conversation of our V's own, its talk choice on that body; a side
-  character's default dialogue never starts for a frozen guest's V, which
-  is a passer-by to them: `story::RunsFrozen`, `story.md`) is
+  character's conversation starts for a frozen guest's V only apart from
+  the host and when it is no quest's: `story::RunsFrozen`,
+  `conversations::KindOf`, `story.md`) is
   faded instead, and lent to our V within 6 m (`npcs::Lend`, `LendNear`:
   moved to where the proxy of the same record within 3 m stands unless in
   a workspot, shown, brain on, that proxy faded out and its collision off,

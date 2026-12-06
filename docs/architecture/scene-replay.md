@@ -827,11 +827,14 @@ pick … said for the players near (a silent option)` / `was spoken` on the
   `listen: our conversation's hub up|gone` logs the owner's hub. A
   frozen guest runs the side characters' phase
   (`default_dialogs.questphase`) as its own surroundings, but for its
-  journal, phone and map pin nodes and its scenes (`story::RunsFrozen`,
-  `story.md`): its spawn sets put the guest's own copy there (Viktor,
-  spawned only as V comes within 25 m of his clinic), and no default
-  dialogue, greeting, talk choice or holocall of theirs starts for the
-  guest's V: to them it is a passer-by (the user, 2026-12-06). Frozen with
+  journal, phone and map pin nodes and the conversations that are a
+  quest's (`story::RunsFrozen`, `story.md`): its spawn sets put the
+  guest's own copy there (Viktor, spawned only as V comes within 25 m of
+  his clinic); a repeatable conversation of theirs (or a mixed one, its
+  quest options closed: research `engine/story.md` §13.249) starts for the
+  guest's V where its world leads, apart from the host, and is heard by
+  the players near as any conversation of the guest's own; near the host
+  none does (the character is the host's). Frozen with
   the story, a guest had no Viktor of its own: its scene cast none, and
   its conversation went out with 0 actors (2026-12-06; research
   `engine/story.md` §13.245); running whole, his dialogue started for the
@@ -869,9 +872,11 @@ pick … said for the players near (a silent option)` / `was spoken` on the
   (`vik-stool`), takes the choice with the game's key: the line checked is
   his (an NPC's), never one of a V's. A host's game starts his dialogue
   itself for its V within 8 m: `pair-listen-guest`'s host listens from
-  `vik-garage`, 9 m off; a guest's game never does (`pair-listen-vendor`:
-  none for the guest at his stool, its shop opened through the host's
-  proxy).
+  `vik-garage`, 9 m off; a guest's game does only apart from the host
+  (`pair-listen-vendor`: none for the guest at his stool beside the host,
+  its shop opened through the host's proxy; with the host far off, his
+  dialogue for the guest's V, his ripperdoc offered, his debt and the
+  chip's talk closed; Wilson's, a quest's, refused).
 - **Known limits**: a scene played outside its quest (`story scene play`)
   is classified from its resource (`engine::NoteTestScene`), not proven to
   hold V at tier 2 as a real vendor's does. The loader's token for a
