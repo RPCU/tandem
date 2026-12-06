@@ -17,12 +17,19 @@
 // 0x1406e4e80: (vehicle, bit, clear)), which a quest's DriveToPoint
 // (3713079867) sets before moving a car with the move above every frame.
 // Any bit but 0x1 and 0x10 makes the physics proxy kinematic.
+//
+// Bit 0x1 is the crowd's traffic state: while it is set the vehicle's update
+// runs the lane drive, which places the car on its lane every frame (§13.239),
+// whatever else moved it. A held car leaves that state (moves::LeavesTraffic)
+// through the same setter, as a vehicle AI command takes a crowd car out of
+// its lane (2725384453), and is never put back in: its lane spot is stale.
 
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>
 
 #include "../log.hpp"
 #include "access.hpp"
+#include "tandem/moves.hpp"
 #include "vehiclemove.hpp"
 
 #include <RED4ext/RTTISystem.hpp>
@@ -63,7 +70,7 @@ constexpr std::size_t kPhysicsState = 0x260;
 // would fault.
 constexpr std::size_t kPhysicsObject = 0x2D0;
 constexpr std::size_t kPhysicsObjectNeeds[] = {0x60, 0x68, 0xD0};
-constexpr std::uint32_t kDrivenKinematically = 0x100;
+constexpr std::uint32_t kDrivenKinematically = moves::kDrivenKinematically;
 // The setter's own read of the state, 0x1D bytes in on 2.50
 // (`mov r15d, [rcx+0x260]`): the offset above is the one it uses.
 constexpr std::size_t kSetterReadAt = 0x1D;
@@ -132,6 +139,21 @@ std::uint8_t *BodyOf(RED4ext::ent::Entity *entity) {
         return nullptr;
   return base;
 }
+
+// A held vehicle still in the crowd's traffic state (a crowd car of ours
+// handed to another game, or put back in its lane by the crowd since) leaves
+// it, by the engine's own setter.
+void LeaveTraffic(RED4ext::ent::Entity *entity, const std::uint8_t *base) {
+  const auto set = SetPhysicsState();
+  if (g_mode != Mode::Kinematic || !set)
+    return;
+  const auto state = *reinterpret_cast<const std::uint32_t *>(base + kPhysicsState);
+  if (!moves::LeavesTraffic(state))
+    return;
+  set(entity, moves::kTrafficPhysics, true);
+  log::Debug("vehicle move: a held vehicle left the crowd's traffic state (0x{:X} -> 0x{:X})",
+             state, *reinterpret_cast<const std::uint32_t *>(base + kPhysicsState));
+}
 } // namespace
 
 void AskVehicleMove(std::string_view mode) {
@@ -167,7 +189,8 @@ bool CanHoldVehicles() { return CanMoveVehicles() && SetPhysicsState() != nullpt
 
 bool MoveVehicle(RED4ext::ent::Entity *entity, float x, float y, float z, float i, float j, float k,
                  float r, float seconds) {
-  if (!BodyOf(entity))
+  const auto *base = BodyOf(entity);
+  if (!base)
     return false;
   if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z) || !std::isfinite(i) ||
       !std::isfinite(j) || !std::isfinite(k) || !std::isfinite(r) || !std::isfinite(seconds))
@@ -186,6 +209,7 @@ bool MoveVehicle(RED4ext::ent::Entity *entity, float x, float y, float z, float 
   const MoveToFn move = MoveTo();
   if (!move)
     return false;
+  LeaveTraffic(entity, base);
   move(entity, to, seconds);
   return true;
 }
@@ -254,10 +278,13 @@ bool HoldVehicle(RED4ext::ent::Entity *entity, bool on) {
   if (g_mode != Mode::Kinematic)
     return !on;
   const auto set = SetPhysicsState();
-  if (!set || !BodyOf(entity))
+  const auto *base = BodyOf(entity);
+  if (!set || !base)
     return false;
   if (VehicleHeld(entity) != on)
     set(entity, kDrivenKinematically, !on);
+  if (on)
+    LeaveTraffic(entity, base);
   return VehicleHeld(entity) == on;
 }
 } // namespace tandem::plugin::engine

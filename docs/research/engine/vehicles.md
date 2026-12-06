@@ -1187,3 +1187,36 @@ false)` turns its kinematic data (target, and the mass, inertia and
 on kinematic bodies dropped`, at most every 600 frames). Every platform,
   solo too: vanilla's kinematic bodies (a quest's car) are guarded alike.
   [2.5-untested]
+
+### 13.239 A held crowd car stays on its lane: the traffic state's lane drive runs whatever else holds the car (2026-12-06, the 2.50 exe decompiled, instance c read live, the scenario logs of 2026-12-01 to 12-06)
+
+- **The stalls**: every body that did not follow the kinematic move in the
+  kept scenario logs (9 bodies in 8 runs of pair-world,
+  pair-crowd-crossings, pair-device-shortcircuit, pair-listen-far,
+  proof-pose-distance, pair-remote-car, 2026-12-01 to 12-06) was a crowd
+  car of ours handed to another game (held and woken where the line says
+  so), 0.6 to 5.4 m behind after 15 frames; all but the last came before
+  the kinematic force guard (§13.237). [2.5-verified: the logs]
+- **The lane drive**: the vehicle's update (`0x1401bcf0c`) runs its
+  traffic object's step (`[vehicle+0x3A8]+0x10`, `0x1401f83d0` while its
+  `+0x8B` is set) whenever physics state bit `0x1` is set, whatever the
+  other bits; the step (`0x14020d084`) evaluates the agent's lane
+  (`0x14022dd84`) and writes the result to the entity's placement
+  (`0x1404042c4`): the car is put back on its lane spot each frame, which a
+  held car in pattern `stop` never leaves. [2.5-static]
+- **Who has the bit**: read live on instance c, the cars driving the
+  street by the test field had `0x1` (moving or stopped in their lane);
+  parked or asleep ones `0x10`, `0x20`, `0x40`. [2.5-verified: live read]
+- **How the engine takes a car out**: 2725384453 (`0x1415b5e24`): the
+  community system's crowd (`+0xD0`, its slot `+8`, `0x1415b5f3c`) forgets
+  the entity's agent, then the setter clears `0x1` (clear = 1), then the
+  physics object's `+0x78`. Vehicle AI commands call it (`0x142fdc2e8`,
+  `0x14081fb50`, `0x142fd403c`). The bit is set by `0x14081fdc0`
+  (3560837705: setter with clear = 0, then `0x40` cleared) and
+  `0x142fd41e8`; cleared by 3806859907 and 1613763817 (two commands'
+  starts) too. [2.5-static]
+- **tandem since**: a held vehicle in the traffic state leaves it by the
+  setter alone (`moves::LeavesTraffic`, `engine/vehiclemove.cpp`
+  `LeaveTraffic`, at the hold and at each move that finds the bit back),
+  the crowd keeping its agent (and its despawn); never put back. The stall
+  line says `in traffic`. [2.5-untested]
