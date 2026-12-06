@@ -675,7 +675,31 @@ openworld.hpp`, `engine/mappins.cpp`, the freeze's activity class in
     One owner, as the quests: the host's game runs the activity, its scene
     and its NPCs (shared as proxies, `regions.md`), and decides when it is
     done; a grouped guest's game neither starts nor finishes one.
-    - _The host's word_: every 3 s the host reads its NCPD pins (all of
+    - _Dogtown_ (decided by the user 2026-12-06: Phantom Liberty's open
+      world follows the city's rules; engine facts §13.168): its quest
+      phases are classed as the city's twins (`openworld::ClassOf`, the
+      lists `kWorldPhases`, `kActivityPhases` the freeze reads). Running on
+      a frozen guest, as the city's communities, vendors and fixers: its
+      communities (`ep1_community`), vendors (`ep1_vendors`), Mr. Hands'
+      calls and scenes (`mr_hands_fixers_loop`,
+      `mr_hands_new_scenes_activators`), its open world's fixes and its gate
+      (`combat_zone_gate`, which the host's world facts open). Following
+      the leader, as the NCPD scanner's: its sandbox activities (the
+      airdrops, El Capitan's car deliveries, its bounties and gang watches:
+      `ep1_sandbox_activities`) and its world encounters
+      (`ep1_world_encounters`). Waiting, as the city's street stories,
+      street events and story: Mr. Hands' gigs (`ep1_street_stories`), its
+      dynamic events, convoys and drones, mini and world stories. Their
+      root, `ep1_open_world`, is a story phase's child and is in no list
+      (it would run its activities as the open world). Before, every
+      Dogtown phase was a story phase on a guest: all of Dogtown's open
+      world waited for the whole session, apart too. Its pins: a world
+      encounter's (`Zzz12_WorldEncounterVariant`) and every pin of the
+      journal's `sandbox_activities` folder but the repeating drops' and
+      deliveries' are activity pins (`openworld::IsActivityPin`, the folder
+      read the game's way, `JournalManager.GetEntry` of the pin's hash and
+      `GetParentEntry`), in the host's done set and mirrored as below.
+    - _The host's word_: every 3 s the host reads its activity pins (all of
       them every 30 s, `MappinSystem.GetAllMappins`) and sends the ones in
       `CompletedPhase` by their journal path hash (static, the same in
       every game) as `OpenWorldDone` (appended, protocol 27; the whole set
@@ -741,11 +765,15 @@ openworld.hpp`, `engine/mappins.cpp`, the freeze's activity class in
         them, not exposed) and a deactivation that writes the save's
         community state, with no faithful way back at the leave:
         costlier and riskier than the fight.
-      - Phantom Liberty's Dogtown activities (airdrops) are not in this
-        class: their pins are not points of interest (§13.168), each a
-        repeating drop run by its own quest phases; mirroring one needs
-        that quest's own state (whose drop it is), not found offline.
-        Each game keeps its own drops.
+      - Dogtown's airdrops and El Capitan's car deliveries repeat: their
+        pins (`Zzz09_CourierSandboxActivityVariant`, no phase of their own,
+        §13.168) are never done, so no done set names them. Grouped, the
+        host's game runs the drop (its NPCs and vehicles shared as any of
+        its NPCs, its reward by the reward rule) while the guest's own
+        drops wait; the guest's map does not show where the host's drop
+        is (the active drop's journal entry, `sandbox_activities/sa_ep1_3*`,
+        is not mirrored), and whether the host's crate shows and opens on
+        the guest is not known (its quest's prefab and loot).
       - A third player holding its region leads a world that sends no
         word: a guest grouped under it keeps its own pins. Two-player
         sessions never meet it, and with three it lasts only while that
@@ -759,7 +787,9 @@ openworld.hpp`, `engine/mappins.cpp`, the freeze's activity class in
       `--activities-then SET --activities-then-at S`) and the story verb
       `activities`; scenarios `openworld-guest`, `openworld-host`,
       `openworld-track` (a tracked pin untracked while it shows done,
-      tracked again apart and at the leave); `tools/game.sh cmd story
+      tracked again apart and at the leave), `openworld-dogtown` (Dogtown's
+      roots met by a frozen guest as classed, its pins counted, not run);
+      `tools/game.sh cmd story
 activities`, `cmd story activity open|done|MARKER|track
 MARKER|untrack`.
   - Not yet verified in game: scenarios `story-guest`, `story-join`, `story-host`, `story-johnny`,
@@ -768,7 +798,8 @@ MARKER|untrack`.
     `spectate-guest`, `spectate-leave`, `spectate-host`, `spectate-ride`,
     `spectate-missing`, `interact-guest-pickup`, `interact-guest-hostonly`, `interact-apart-own-gig`,
     `prefabs-guest`, `prefabs-host`, `gates-guest`, `dialogue-marks-host`,
-    `dialogue-marks-guest`, `openworld-guest`, `openworld-host`.
+    `dialogue-marks-guest`, `openworld-guest`, `openworld-host`,
+    `openworld-dogtown`.
 
 ## Story probes
 
@@ -812,9 +843,17 @@ story phase`). The signals the freeze holds are never given back on the
   way home: the leave drops them (`TandemStory.FreezeDrop`, its count
   logged) before our own save loads, so none runs on the host's facts.
 - **The open world reads the story's progress.** The phases a frozen
-  guest keeps running (the city's communities, vendors, metro, radio, the
-  roadblocks, Dogtown's gate and districts, the street stories) read facts
-  the story writes and build the city from them. 372 such facts are the
+  guest keeps running (`openworld::kWorldPhases`: the city's and Dogtown's
+  communities, vendors and fixers, Dogtown's gate; "Open-world
+  activities") read facts the story writes and build the city from them.
+  The catalogue counts every phase under `base\open_world\` and
+  `ep1\openworld\` as running, more than the freeze keeps: the metro, the
+  radio, Watson's roadblocks and the street stories are under
+  `open_world_content`, which is in no list, and wait on a guest like the
+  story (a guest's `quest: freezing story phase` lines in the scenarios'
+  logs name `santo_domingo_metro`, the street stories' and the city's
+  combat events' resources), so
+  the facts they read change nothing there. 372 such facts are the
   **world-visible facts**, classified from the game data
   (`tools/archive/worldstate.py`, its catalogue
   `core/src/host_world_catalog.inc`): written by a story phase, read by a

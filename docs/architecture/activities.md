@@ -62,7 +62,7 @@ of it: the same bed and shower where its own save has that apartment (H10:
 always), none where it does not (the door is the host's device, the
 interactions are the guest's own quest). Under the quest freeze
 (`quest_freeze = on`) the apartment phases keep running on a guest, as its
-surroundings do (`plugin/src/engine/quests.cpp` `kPersonal`; the bought
+surroundings do (`core/include/tandem/openworld.hpp` `kWorldPhases`, once the plugin's `kPersonal`; the bought
 apartments' phases are not named yet: add them with `quest_freeze_allow`).
 
 **The audit** (read from the 2.50 scripts and the game's resource list, not
@@ -506,7 +506,7 @@ is built now.
   its slots, the apartment scene's class (private or not), the buff
   records' names (`HousingStatusEffect.Rested`, `Refreshed`, `Energized`:
   community names), the bed's durations, the four bought apartments'
-  phases (for `kPersonal`) and Northside's scene. Open: the music of quest
+  phases (for `kWorldPhases`) and Northside's scene. Open: the music of quest
   props is heard only in the game that plays it; a guest with its own cat
   sees two in H10; nothing claims a bed or a shower, so two players can
   use the same one, each game showing its own V in it.

@@ -40,7 +40,7 @@ minute; last: only side by side).
 | 17 | Lightning and thunder; rain's build-up and puddles | partly | the weather state is the host's (`world.md`); a guest blends to it over 10 s while the host's own cycle took its own time; strikes are each game's random | a flash and thunder on one screen; puddles drying at another pace after a change | world (rain, puddles, moisture) |
 | 18 | Time of day, sun, shadows | same | the host's clock; a guest set back only when more than 60 game seconds off (`World.reds`) | nothing; timetables (city lights, shop shutters) switch up to ~7 s apart | world (time, lights) |
 | 19 | Weather, fog, rain | same | the host's weather state by name, kept against other mods (`World.reds`) | nothing once blended | world |
-| 20 | NCPD scanner crimes, hustles, open-world activities | same while grouped (not run in game) | the world of the group's leader: the host's while grouped (its game runs the activity, its done set `OpenWorldDone`), a guest's own apart; a grouped guest's own activity phases wait, its pins show the host's state the engine's way for the session only, a finish seen with the host is credited in its ledger (`story.md`, "Open-world activities"); the NPCs on site follow row 10; PL's Dogtown activities and gigs are not in it | — once run; an activity community already active in a guest's save still spawns its people (shown per row 10) | not readable (quest state); the pins: `cmd story activity MARKER` on each game |
+| 20 | NCPD scanner crimes, hustles, open-world activities, Dogtown's too | same while grouped (not run in game) | the world of the group's leader: the host's while grouped (its game runs the activity, its done set `OpenWorldDone`), a guest's own apart; a grouped guest's own activity phases wait, its pins show the host's state the engine's way for the session only, a finish seen with the host is credited in its ledger (`story.md`, "Open-world activities"); the NPCs on site follow row 10; Dogtown's by the same rules (its sandbox activities and world encounters as the NCPD scanner's, its open world running on a guest as the city's, Mr. Hands' gigs as the city's gigs; its airdrops' and car deliveries' pins are never done, so not mirrored) | — once run; an activity community already active in a guest's save still spawns its people (shown per row 10) | not readable (quest state); the pins: `cmd story activity MARKER` on each game |
 | 21 | Radio in a car; music | partly | the driver's station (`vehicles.md`, Radio); no playback position, the song asked for best effort; combat music each game's own by its own detection | the same station, another moment of the song | spawned (radio) |
 | 22 | Billboards, holograms, ad screens | partly | on, off, broken: host's word like any device; what they show and when they cycle: each game's | another ad on the same screen | devices (status) |
 | 23 | Screens, TVs, radios in rooms | same (not run in game) | host's station (`devices.md`, `MediaDeviceControllerPS`) | — | devices (value: station) |
@@ -87,8 +87,9 @@ view, time bubbles (`time.md`), a V's own body (`players.md`).
 8. **Open-world activities** (row 20): built (`OpenWorldDone`, protocol
    28, not run in game): the leader's world decides, a grouped guest's
    pins show it and its own activities wait; nothing reaches its save.
-   Left: running `openworld-guest` and `openworld-host`, and PL's Dogtown
-   activities.
+   Dogtown's (2026-12-06) by the same classes as the city's. Left: running
+   `openworld-guest`, `openworld-host` and `openworld-dogtown`; where the
+   host's airdrop is, on a guest's map.
 9. **The host's world** (rows 10, 26b): built (`HostWorld`, protocol 31;
    `HostWorldNodes`, protocol 33; not run in game): the world-visible facts,
    the story's community entries, world nodes and prefab variants,

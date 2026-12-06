@@ -160,7 +160,7 @@ found through this table, each number once.
 | 13.165 | The summoned car: its states and events, one body per garage vehicle | `vehicles.md` |
 | 13.166 | The garage's sweep: a summoned car it no longer needs goes far and out of view | `vehicles.md` |
 | 13.167 | An NCPD activity's pin by its journal path, its phase read and set from outside | `story.md` |
-| 13.168 | A map pin tracked again from outside (the system's own tracker); Dogtown's open-world pins are not points of interest | `story.md` |
+| 13.168 | A map pin tracked again from outside (the system's own tracker); Dogtown's open-world pins are points of interest; Dogtown's quest phases | `story.md` |
 | 13.169 | Physics props: what a script reaches of a prop's body, and which props have no entity | `devices.md` |
 | 13.170 | The prevention system's stars follow its agent registry, not its viewers; what a viewer does | `traffic-police.md` |
 | 13.171 | How many of the city's physics props are world nodes: about 9 in 10 near V; their name, what is known of their bodies | `devices.md` |
