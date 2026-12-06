@@ -61,7 +61,16 @@ pquery stamina_after stamina
 # nearest), and its shots hit our V through the block (2026-12-05: npc 10's
 # hit, npc 11's parried); which shots a held block lets through is open.
 expect_partner "shots: npc [0-9]+'s shot at us (blocked|deflected|parried) by our V" 5
-expect_changed "$stamina_before" "$stamina_after" down
+# Stamina spent: its lowest while blocking, the pool's value each block line
+# reads, or the value after. Read after the hold alone, it can be full again:
+# exhausted, the block drops and the pool refills in about 5 s (vanilla;
+# 2026-12-06: 1.2 % at the last block 7 s into the hold, 100 after it).
+stamina_low=$stamina_after
+for s in $(psince | grep -oE "shot at us (blocked|deflected|parried) by our V \(stamina [0-9.]+" | grep -oE "[0-9.]+$"); do
+  if awk -v a="$s" -v b="$stamina_low" 'BEGIN { exit !(a + 0 < b + 0) }'; then stamina_low=$s; fi
+done
+note "partner's stamina $stamina_before -> $stamina_after after the hold, $stamina_low at its lowest"
+expect_changed "$stamina_before" "$stamina_low" down
 note "partner's health $health_before -> $health_after while blocking: $(psince | grep -cE "shots: npc [0-9]+'s shot hit our V") shot(s) hit, $(psince | grep -cE "shots: npc [0-9]+'s shot at us (blocked|deflected|parried)") blocked, deflected or parried"
 # (b) Deflected, back into the shooter's copy: the strike reaches our real
 # NPC, which recoils here (the Defended path). Its attack is
