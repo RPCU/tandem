@@ -26,6 +26,11 @@ ensure host scene_test=on
 # pair-listen-npc does).
 scene_at=${SCENE_AT:-vik-stool}
 PARTNER_KEYS=scene_test=on
+# The class is said once a scene is first checked: at vik-garage (9 m) the
+# game may already start Viktor's talk (16:10, 2026-12-06), so it is read
+# from before our V comes there.
+mark
+class_file=$mark_file class_line=$mark_line
 at "${START_AT:-vik-garage}"
 partner_join
 pat "$(spot "$scene_at" | awk -v d="${BEHIND:-1.8}" '{ r = $4 * 3.14159265 / 180; print $1 + d * sin(r), $2 - d * cos(r), $3, $4 }')"
@@ -54,7 +59,7 @@ cmd story scene play state
 expect 'scene play: state: ' 5
 since | grep -F 'scene play: state: ' | tail -1 | has -F 'our V in a scene' ||
   fail "the scene gives V no part ($(since | grep -F 'scene play: state: ' | tail -1 | sed 's/.*state: //' | cut -c1-200)): listen-in needs one that holds V (SCENE, ENTRY, HAND)"
-expect_from "$arrived_file" "$arrived_line" 'scenes: 0x[0-9a-f]+ is listened in \(minor\)' 15
+expect_from "$class_file" "$class_line" 'scenes: 0x[0-9a-f]+ is listened in \(minor\)' 15
 # Its play heard by the players near (Listen.reds, one line a play): the
 # story's "our conversation (tier N) is heard" comes once a run of minor
 # scenes, and Viktor's clinic dialogue, listened in as V walks in, already
