@@ -6,7 +6,6 @@
 # partner's own values (before the join) are then different from ours, and
 # the overlay shows on both screens. Unattended: read from both logs.
 PARTNER_KEYS="host_world=on"
-fresh_vrecord
 ensure host host_world=on
 world_fact lock watson_prolog_lock
 world_fact dogtown ep1_side_content

@@ -12,7 +12,6 @@
 # top), eddies, a perk and an attribute
 # (VRecordTest.reds): back home each reads as the session left it (the
 # record's items, exactly). Unattended: every check is read from the log.
-fresh_vrecord
 ensure join host_world=on
 # An entry of our story whose people stand near us waits until they stream out.
 allow_fallback "host entry"
