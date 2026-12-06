@@ -27,6 +27,12 @@
 // unchecked; a vehicle whose physics object is there without it (a copy just
 // spawned, a body being detached) made it read through null. The guard skips
 // exactly that teleport.
+//
+// A fifth, on every platform (re.md §13.244): V's spawn, on a job thread,
+// tells the targeting system that the player took control, which hands the
+// player to a helper the system makes only in its world attach, on another
+// thread; a spawn that ran first read through null. The guard keeps that
+// call until the attach has run, then makes it.
 
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>
@@ -42,6 +48,7 @@
 #include <cstdint>
 #include <cstring>
 #include <format>
+#include <mutex>
 
 namespace tandem::plugin::engine {
 namespace {
@@ -238,6 +245,164 @@ void TeleportDetour(void *vehicle, void *request) {
     }
   }
   g_teleportOriginal(vehicle, request);
+}
+
+// gametargetingTargetingSystem (re.md §13.244): its slot +0x1C0 (0x14091527C
+// on 2.50), "the player took control of this entity", called by the player
+// system's set control (§13.121) from V's spawn on a job thread, passes its
+// +0x310 (a helper of 0x248 bytes) unchecked to the helper's player setter
+// (0x140AFA434), which reads its +0x58. Only the system's world attach, slot
+// +0x110 (0x14096D2E0), makes that helper; a spawn that ran before it faulted
+// at +0xAFA460 (three dumps, 2026-12-06, at a load or the boot world).
+constexpr std::uint32_t kTargetingControl = 2188581991;
+constexpr std::uint32_t kTargetingAttach = 2475498772;
+constexpr std::uint32_t kHelperPlayer = 2235769325;
+constexpr std::size_t kTargetingHelper = 0x310;
+// The control's start on 2.50, up to its call of the helper's setter (+0x75,
+// relative: independent of where the game is loaded), +0x310 read at +0x4C.
+constexpr std::array<std::uint8_t, 0x7A> kControlStart{
+    0x48, 0x89, 0x5C, 0x24, 0x10,             // mov [rsp+0x10], rbx
+    0x57,                                     // push rdi
+    0x48, 0x83, 0xEC, 0x40,                   // sub rsp, 0x40
+    0x48, 0x83, 0x79, 0x40, 0x00,             // cmp qword [rcx+0x40], 0
+    0x48, 0x8B, 0xFA,                         // mov rdi, rdx (the entity)
+    0x48, 0x8B, 0xD9,                         // mov rbx, rcx
+    0x74, 0x77,                               // je the end
+    0x48, 0x8B, 0x42, 0x48,                   // mov rax, [rdx+0x48] (its id)
+    0x48, 0x83, 0xC1, 0x58,                   // add rcx, 0x58
+    0x48, 0x8D, 0x54, 0x24, 0x50,             // lea rdx, [rsp+0x50]
+    0x48, 0x89, 0x44, 0x24, 0x50,             // mov [rsp+0x50], rax
+    0xE8, 0xC2, 0x3B, 0x1E, 0x00,             // call (the system's entry)
+    0x48, 0x8B, 0x08,                         // mov rcx, [rax]
+    0xE8, 0x6E, 0x7C, 0xA5, 0x00,             // call
+    0x48, 0x8B, 0x87, 0xB8, 0x00, 0x00, 0x00, // mov rax, [rdi+0xB8]
+    0x48, 0x8B, 0x50, 0x10,                   // mov rdx, [rax+0x10]
+    0x8A, 0x42, 0x41,                         // mov al, [rdx+0x41]
+    0x38, 0x87, 0x55, 0x01, 0x00, 0x00,       // cmp [rdi+0x155], al
+    0x75, 0x42,                               // jne the end
+    0x48, 0x8B, 0x9B, 0x10, 0x03, 0x00, 0x00, // mov rbx, [rbx+0x310]: unchecked
+    0x48, 0x8D, 0x54, 0x24, 0x30,             // lea rdx, [rsp+0x30]
+    0x48, 0x8B, 0xCF,                         // mov rcx, rdi
+    0xE8, 0x78, 0xB1, 0x87, 0xFF,             // call (the entity's handle)
+    0x48, 0x8B, 0xD0,                         // mov rdx, rax
+    0x48, 0x8D, 0x4C, 0x24, 0x20,             // lea rcx, [rsp+0x20]
+    0xE8, 0x77, 0x44, 0x87, 0xFF,             // call (made weak)
+    0x48, 0x8D, 0x54, 0x24, 0x20,             // lea rdx, [rsp+0x20]
+    0x48, 0x8B, 0xCB,                         // mov rcx, rbx
+    0xE8, 0x3E, 0x51, 0x1E, 0x00,             // call the helper's player setter
+};
+constexpr std::size_t kControlSetterCall = 0x75;
+// The attach's start on 2.50: the helper's allocation (0x248), its
+// constructor, then the handle at +0x310 it is stored in.
+constexpr std::array<std::uint8_t, 0x41> kAttachStart{
+    0x48, 0x89, 0x5C, 0x24, 0x08,             // mov [rsp+8], rbx
+    0x48, 0x89, 0x74, 0x24, 0x10,             // mov [rsp+0x10], rsi
+    0x48, 0x89, 0x7C, 0x24, 0x18,             // mov [rsp+0x18], rdi
+    0x41, 0x56,                               // push r14
+    0x48, 0x83, 0xEC, 0x40,                   // sub rsp, 0x40
+    0x48, 0x8B, 0xF1,                         // mov rsi, rcx
+    0x48, 0x8B, 0xFA,                         // mov rdi, rdx
+    0xB9, 0x48, 0x02, 0x00, 0x00,             // mov ecx, 0x248
+    0xE8, 0x53, 0x88, 0xC3, 0x00,             // call (allocate)
+    0x48, 0x8B, 0xC8,                         // mov rcx, rax
+    0xE8, 0xD7, 0x22, 0x29, 0x00,             // call (construct)
+    0x48, 0x8B, 0xD0,                         // mov rdx, rax
+    0x48, 0x8D, 0x4C, 0x24, 0x20,             // lea rcx, [rsp+0x20]
+    0xE8, 0x8A, 0x4C, 0x90, 0xFF,             // call (a handle of it)
+    0x4C, 0x8D, 0xB6, 0x10, 0x03, 0x00, 0x00, // lea r14, [rsi+0x310]
+};
+
+using TargetingControl = void (*)(void *, void *);
+using TargetingAttach = void (*)(void *, void *);
+TargetingControl g_controlOriginal = nullptr;
+TargetingAttach g_attachOriginal = nullptr;
+void *g_controlTarget = nullptr;
+void *g_attachTarget = nullptr;
+// A control kept for the attach: the system and the entity (weak: it may be
+// gone by then). V's spawn makes one; a few slots spare.
+struct KeptControl {
+  void *system = nullptr;
+  RED4ext::WeakHandle<RED4ext::ISerializable> entity;
+};
+constexpr std::size_t kKeptControls = 4;
+// Guards the kept controls and the system being attached; never held across
+// an engine call.
+std::mutex g_targetingLock;
+std::array<KeptControl, kKeptControls> g_kept;
+void *g_attaching = nullptr;
+std::atomic<std::uint64_t> g_controlsKept{0};
+std::atomic<std::uint64_t> g_controlsMade{0};
+std::atomic<std::uint64_t> g_controlsLost{0};
+
+void *TargetingHelper(void *system) {
+  return __atomic_load_n(
+      reinterpret_cast<void **>(static_cast<std::uint8_t *>(system) + kTargetingHelper),
+      __ATOMIC_ACQUIRE);
+}
+
+// The slot for an entity: its own if kept already, else a free one (its
+// handle empty: filling it lets nothing go). Under g_targetingLock.
+KeptControl *KeptSlot(void *entity) {
+  for (auto &kept : g_kept)
+    if (kept.system && kept.entity.instance == entity)
+      return &kept;
+  for (auto &kept : g_kept)
+    if (!kept.system)
+      return &kept;
+  return nullptr;
+}
+
+// On V's spawn's job thread: one read under our lock, a weak reference kept
+// (an atomic increment). No allocation, no log, no engine call under it.
+void TargetingControlDetour(void *system, void *entity) {
+  if (system && entity) {
+    std::lock_guard lock(g_targetingLock);
+    if (g_attaching == system || !TargetingHelper(system)) {
+      // No slot left: dropped, as the original would read through null.
+      auto *kept = KeptSlot(entity);
+      if (!kept) {
+        g_controlsLost.fetch_add(1, std::memory_order_relaxed);
+        return;
+      }
+      if (!kept->system)
+        kept->entity = static_cast<RED4ext::ISerializable *>(entity)->ref;
+      kept->system = system;
+      g_controlsKept.fetch_add(1, std::memory_order_relaxed);
+      return;
+    }
+  }
+  g_controlOriginal(system, entity);
+}
+
+// On the thread that attaches the game's systems to a world: the original,
+// then the controls kept for this system, made in order. Those of another
+// system (a world gone) are dropped.
+void TargetingAttachDetour(void *system, void *world) {
+  {
+    std::lock_guard lock(g_targetingLock);
+    g_attaching = system;
+  }
+  g_attachOriginal(system, world);
+  std::array<KeptControl, kKeptControls> taken;
+  {
+    std::lock_guard lock(g_targetingLock);
+    g_attaching = nullptr;
+    for (std::size_t i = 0; i < kKeptControls; ++i)
+      if (g_kept[i].system) {
+        taken[i] = std::move(g_kept[i]);
+        g_kept[i].system = nullptr;
+      }
+  }
+  // Outside the lock: the original, and the weak references let go.
+  for (auto &kept : taken) {
+    if (kept.system != system)
+      continue;
+    const auto entity = kept.entity.Lock();
+    if (!entity || !TargetingHelper(system))
+      continue;
+    g_controlOriginal(system, entity.instance);
+    g_controlsMade.fetch_add(1, std::memory_order_relaxed);
+  }
 }
 
 // The dispose gate (engine/vehicles.md §13.157): the entity scene's request
@@ -515,6 +680,55 @@ void CheckVehicleTeleportGuard() {
             "lacks +0x68");
 }
 
+std::string InstallTargetingGuard(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle) {
+  const auto f = feature::kTargetingGuard;
+  const auto control = FindAddress(f, "the targeting system's player control", kTargetingControl);
+  const auto attach = FindAddress(f, "the targeting system's world attach", kTargetingAttach);
+  const auto setter = FindAddress(f, "the targeting helper's player setter", kHelperPlayer);
+  if (!control || !attach || !setter)
+    return "off (not found)";
+  constexpr const char *guard = "targeting guard";
+  bool ok = Matches(guard, "the control's start", control, kControlStart);
+  ok = Matches(guard, "the attach's start", attach, kAttachStart) && ok;
+  if (ok) {
+    std::int32_t rel = 0;
+    std::memcpy(&rel, reinterpret_cast<const void *>(control + kControlSetterCall + 1), sizeof rel);
+    if (control + kControlSetterCall + 5 +
+            static_cast<std::uintptr_t>(static_cast<std::intptr_t>(rel)) !=
+        setter) {
+      log::Error("targeting guard: the control's call goes elsewhere than the helper's setter");
+      ok = false;
+    }
+  }
+  if (!ok) {
+    FeatureOff(f, "the targeting system's control or world attach differ from 2.50");
+    return "off (code differs from 2.50)";
+  }
+  g_controlTarget = reinterpret_cast<void *>(control);
+  if (!sdk->hooking->Attach(handle, g_controlTarget,
+                            reinterpret_cast<void *>(&TargetingControlDetour),
+                            reinterpret_cast<void **>(&g_controlOriginal))) {
+    FeatureOff(f, "could not hook the targeting system's player control");
+    g_controlTarget = nullptr;
+    return "off (hook refused)";
+  }
+  g_attachTarget = reinterpret_cast<void *>(attach);
+  if (!sdk->hooking->Attach(handle, g_attachTarget,
+                            reinterpret_cast<void *>(&TargetingAttachDetour),
+                            reinterpret_cast<void **>(&g_attachOriginal))) {
+    // Both or neither: a control kept for an attach not hooked would be lost.
+    sdk->hooking->Detach(handle, g_controlTarget);
+    g_controlTarget = nullptr;
+    g_attachTarget = nullptr;
+    FeatureOff(f, "could not hook the targeting system's world attach");
+    return "off (hook refused)";
+  }
+  FeatureOn(f);
+  log::Info("targeting guard: on: the player's control reaching the targeting system before its "
+            "world attach is made after it");
+  return "on";
+}
+
 void CheckDisposeGate() {
   const auto f = feature::kDisposeGate;
   const auto request = FindAddress(f, "the entity scene's request", kSceneRequest);
@@ -636,6 +850,19 @@ void ReportCrashGuards() {
         "{} removed by the population system",
         waited, g_stubRemoved.load(std::memory_order_relaxed));
   }
+  // Rare (a spawn before the attach, at a load): said when it changed.
+  static std::uint64_t s_keptSaid = 0, s_madeSaid = 0, s_lostSaid = 0;
+  const auto kept = g_controlsKept.load(std::memory_order_relaxed);
+  const auto made = g_controlsMade.load(std::memory_order_relaxed);
+  const auto lost = g_controlsLost.load(std::memory_order_relaxed);
+  if (kept != s_keptSaid || made != s_madeSaid || lost != s_lostSaid) {
+    s_keptSaid = kept;
+    s_madeSaid = made;
+    s_lostSaid = lost;
+    log::Warn("targeting guard: {} player controls kept for the targeting system's world attach, "
+              "{} made after it, {} lost (no slot left)",
+              kept, made, lost);
+  }
   static std::uint64_t s_teleportSaid = 0;
   const auto n = g_notifySkipped.load(std::memory_order_relaxed);
   const auto slides = g_slideSkipped.load(std::memory_order_relaxed);
@@ -657,6 +884,12 @@ void ReportCrashGuards() {
 }
 
 void RemoveCrashGuards(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle) {
+  if (g_controlTarget) {
+    sdk->hooking->Detach(handle, g_controlTarget);
+    sdk->hooking->Detach(handle, g_attachTarget);
+    g_controlTarget = nullptr;
+    g_attachTarget = nullptr;
+  }
   if (g_teleportTarget) {
     g_teleportArmed.store(false, std::memory_order_relaxed);
     sdk->hooking->Detach(handle, g_teleportTarget);

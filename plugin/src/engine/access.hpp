@@ -57,6 +57,7 @@ inline constexpr std::string_view kVehicleTeleportGuard = "vehicle teleport guar
 inline constexpr std::string_view kPartnerRiders = "partner riders";
 inline constexpr std::string_view kNpcRarity = "npc rarity";
 inline constexpr std::string_view kKinematicForceGuard = "kinematic force guard";
+inline constexpr std::string_view kTargetingGuard = "targeting guard";
 } // namespace feature
 
 // The address of an address-library hash in this game, 0 when its library

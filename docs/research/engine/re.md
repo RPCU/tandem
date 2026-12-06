@@ -478,10 +478,26 @@ it was an NPC.
   hook (`cyber_engine_tweaks.asi`+0x1503A1) ← the job system. [2.5-verified]
 - **What is null**: the targeting system's `+0x310` handle, made (an
   object of 0x248 bytes) by its `OnWorldAttached` (slot `0x110`,
-  `0x14096D2E0`) and released by `OnAfterWorldDetach` (`0x128`); `0x1C0`
-  is the only reader that does not test it (`0x1C8` does). V's spawn ended
-  before the targeting system's world attach. [2.5-static]
+  `0x14096D2E0`) and released by `OnAfterWorldDetach` (`0x128`). Neither
+  `0x1C0` nor `0x1C8` (`0x140AF94A0`, control lost: the setter given an
+  empty handle) tests it; the setter `0x140AFA434` has no other caller.
+  V's spawn ended before the targeting system's world attach. [2.5-static]
 - **Not tandem's**: no tandem frame on any thread (tandem.dll's only
   stack, its stall watchdog asleep, `stall.cpp`); tandem hooks nothing in
   this chain and calls the targeting system only from its tick. 2 of the 33
   exception dumps on anya's instances since 2026-11-21. [2.5-verified]
+- **A third** (instance a, main bf7508b1, role join, 2026-12-06 22:57,
+  `…-225711-308-424`): the same fault and frames, without CET (not
+  installed there: `OnPlayerMainObjectSpawned` called by the job system
+  itself, so CET is not a factor); 0.3 s after the run's **first**
+  `[script] system attached`, the boot world before the intro screen (a
+  good start logs `main menu world: not a game` 2.5 s after it), not a
+  save's load. The thread that ran the scripts' `OnAttach` was idle at the
+  fault; only tandem's stall watchdog on tandem.dll's stack. Load Begone
+  (Nexus 8144, `Checkpoints: bypass`) was loaded in all three.
+  [2.5-verified]
+- **The targeting guard** (`engine/guards.cpp`, feature `targeting
+  guard`) hooks `0x1C0` and `0x110` behind their bytes: a control that
+  finds `+0x310` null, or the attach running, is kept (a weak handle of the
+  entity) and made, by the original `0x1C0`, right after the attach.
+  [2.5-static, not seen in game yet]

@@ -193,6 +193,10 @@ constexpr Info kCatalogue[] = {
     {"kinematic force guard", Degraded, State,
      "a force on a body held kinematic (another game's car, a prop another game moves) is not "
      "stopped: the physics step can crash"},
+    // An engine guard (engine/guards.cpp), off when its code is not 2.50's.
+    {"targeting guard", Degraded, State,
+     "the engine's crash on V taking control before the targeting system is attached to the "
+     "world (at a load) is not guarded"},
     // The riders of our crowd cars near another V (engine/riders.cpp).
     {"partner riders", Degraded, State,
      "a crowd car of ours near another V and far from ours shows nobody at its wheel, on "
