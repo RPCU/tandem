@@ -176,6 +176,22 @@ TEST_CASE("npcs: one we run is seen whatever the room, shared while there is som
   CHECK(npcs::Listed(true, 0, false, true) == 0);
 }
 
+TEST_CASE("npcs: one we run whose entity is another NPC now is gone, a candidate again") {
+  // The same body: kept, wherever it walked in a round.
+  CHECK_FALSE(npcs::Reborn(true, -1.0f, false));
+  CHECK_FALSE(npcs::Reborn(true, 8.0f, false));
+  CHECK_FALSE(npcs::Reborn(true, npcs::kRebornJump, false));
+  // Its id on another record (pair-crowd-crossings: CreoleWoman, then
+  // LowlifeMaleBig 510 m off), even one whose identity is fixed.
+  CHECK(npcs::Reborn(false, -1.0f, false));
+  CHECK(npcs::Reborn(false, 0.0f, true));
+  // The same record far off in one round: another crowd body.
+  CHECK(npcs::Reborn(true, 510.0f, false));
+  // A placed, pinned or spawned one moved by the game (a quest's teleport)
+  // stays itself.
+  CHECK_FALSE(npcs::Reborn(true, 510.0f, true));
+}
+
 TEST_CASE("npcs: an owner shares no more than a receiver's puppet slots hold") {
   // Every other V's puppet and every proxy of one owner fit one game.
   static_assert(npcs::kOtherVs + 1 == static_cast<std::int32_t>(kMaxPlayers));

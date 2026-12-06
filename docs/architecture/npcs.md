@@ -242,6 +242,16 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   with none idle does `RegisterPuppet` say `no room`. A session's stop
   frees every proxy's slot (`Runtime::ForgetNpcPuppets`: a world that goes
   away freed none).
+- **An id on another body** (`npcs::Reborn`, `Npcs.reds` `DropReborn`):
+  the engine gives an entity id to another body, so one we run whose
+  body's record changed, or that moved more than `npcs::kRebornJump`
+  (200 m) in a round with no placed id, pin or body of ours to fix it,
+  leaves the shared world (`NpcGone` 0) and is a candidate again. After
+  the partner's teleport back from 510 m off, two crowd NPCs at the Kabuki
+  market wore the ids of two it had announced at the far end (other
+  records and looks); the host's copies, asked 500 m off (`npcs::SpawnFor`
+  Far), never came and its checks spawned them as a fallback
+  (pair-crowd-crossings, 2026-12-06).
 - **A guest's last blow, and NPCs that cannot die** (`Npcs.reds`
   `LastOfHealth`): a guest's hit that takes the last of a proxy's health
   here kills nothing there. The proxy stands, as an immortal NPC at its

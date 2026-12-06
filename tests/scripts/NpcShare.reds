@@ -59,6 +59,11 @@ public abstract class VmStubsNpcShare {
     return 1 + (count < 160 ? 2 : 0);
   }
 
+  // npcs::Reborn (kRebornJump 200).
+  public static func TandemNpcRules_Reborn(sameRecord: Bool, jumped: Float, fixed: Bool) -> Bool {
+    return !sameRecord || (!fixed && jumped > 200.0);
+  }
+
   // The budget (kMaxShared 125, kStickMetres 10): TandemVmSetInt("budget",
   // N) sets another.
   public static func TandemNpcRules_MaxShared() -> Int32 {
@@ -395,6 +400,33 @@ public class TandemVmTestNpcShare {
     TandemVmSetInt("covered", 0);
     npcs.VmTestShare(1.1);
     TandemVmEqualStr(TandemVmGetStr("spawn"), "1 Character.Test at 5 0 0;", "uncovered: the near one, not the one 110 m away");
+  }
+
+  // Our NPC's entity id on another body (npcs::Reborn): gone, and the body
+  // a candidate again, announced under a new id. Another record; then the
+  // same record 300 m off in one round (pair-crowd-crossings).
+  public static func TestReborn() -> Void {
+    VmScene.Reset();
+    TandemVmSetInt("host", 1);
+    TandemVmSetInt("you", 1);
+    let player = VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let npc = VmScene.Npc(9107ul, t"Character.Test", new Vector4(5.0, 0.0, 0.0, 1.0));
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    npcs.VmTestShare(1.0);
+    TandemVmEqualStr(TandemVmGetStr("spawn"), "1 Character.Test at 5 0 0;", "announced");
+    VmScene.Character(t"Character.Other");
+    npc.vmRecord = t"Character.Other";
+    npcs.VmTestShare(1.1);
+    TandemVmEqualStr(TandemVmGetStr("gone"), "1 0 by 0;", "another record: gone");
+    TandemVmEqualStr(TandemVmGetStr("spawn"), "1 Character.Test at 5 0 0;2 Character.Other at 5 0 0;", "announced again as another");
+    TandemVmPlace(player, EntityID.FromHash(1ul), new Vector4(300.0, 0.0, 0.0, 1.0), 0.0);
+    TandemVmPlace(npc, EntityID.FromHash(9107ul), new Vector4(305.0, 0.0, 0.0, 1.0), 0.0);
+    npcs.VmTestShare(1.2);
+    TandemVmEqualStr(TandemVmGetStr("gone"), "1 0 by 0;2 0 by 0;", "300 m in a round: gone");
+    TandemVmEqualStr(TandemVmGetStr("spawn"), "1 Character.Test at 5 0 0;2 Character.Other at 5 0 0;3 Character.Other at 305 0 0;", "announced again");
+    npcs.VmTestShare(1.3);
+    TandemVmEqualStr(TandemVmGetStr("gone"), "1 0 by 0;2 0 by 0;", "kept once it stays");
   }
 
   // No more than a receiver's puppet slots hold (npcs::Shares): the farther

@@ -53,6 +53,8 @@ public native class TandemNpcRules extends IScriptable {
   public static native func RideOf(mounted: Bool, shared: Bool, held: Bool, keep: Bool, known: Bool, waited: Float) -> Int32
   // One we run this round: 1 seen, 2 in this round's states.
   public static native func Listed(ours: Bool, count: Int32, riding: Bool, dead: Bool) -> Int32
+  // One we run whose entity is another NPC now (npcs::Reborn): gone.
+  public static native func Reborn(sameRecord: Bool, jumped: Float, fixed: Bool) -> Bool
   public static native func WakeDue(wokeAt: Float, now: Float) -> Bool
   public static native func HealthSay(health: Float, sent: Float, protect: Int32, sentProtect: Int32) -> Bool
   public static native func PoiseSay(poise: Float, sent: Float) -> Bool

@@ -165,6 +165,17 @@ Ride RideOf(bool mounted, bool shared, bool held, bool keep, bool known, float w
 inline constexpr std::int32_t kListedSeen = 1, kListedShared = 2;
 std::int32_t Listed(bool ours, std::int32_t count, bool riding, bool dead);
 
+// One we run whose entity is another NPC now: the engine gave its entity id
+// to another body (a crowd NPC 510 m off, after our V's teleport, came back
+// under the id of one we announced there, in another record and look; its
+// receiver never showed it: pair-crowd-crossings 2026-12-06). Its record
+// changed (`sameRecord` false), or it moved more than kRebornJump since the
+// last round (`jumped`; below 0: no place yet) while nothing fixes who it is
+// (`fixed`: a placed id, a pin, a body we spawned): gone from the shared
+// world, a candidate again.
+inline constexpr float kRebornJump = 200.0f; // a car at 300 km/h covers 8 m a round
+bool Reborn(bool sameRecord, float jumped, bool fixed);
+
 // Taken over this long ago: did its brain come back (wokeAt 0: checked)?
 inline constexpr float kWakeCheck = 1.5f;
 bool WakeDue(float wokeAt, float now);

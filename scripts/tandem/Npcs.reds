@@ -59,6 +59,9 @@ public class TandemNpcKnown {
   public let pendingUntil: Float;
   public let record: TweakDBID;
   public let appearance: CName;
+  // Where its body stood at the last round (DropReborn), once read.
+  public let at: Vector4;
+  public let atSet: Bool;
   // Whose vehicle that is, as sent: a player, or a shared world vehicle
   // (TandemStreet.SeatOwner).
   public let seatOwner: Uint32;
@@ -1453,6 +1456,7 @@ public class TandemNpcs {
       return;
     }
     let pools = GameInstance.GetStatPoolsSystem(this.m_game);
+    this.DropReborn();
     for known in this.m_known {
       known.seen = false;
     }
@@ -1534,6 +1538,38 @@ public class TandemNpcs {
     if this.m_rounds % 2 == 0 {
       TandemNative.SendNpcAwareness(this.m_awareNpcs, this.m_awarePlayers, this.m_awareLevels);
     }
+  }
+
+  // One we run whose entity is another NPC now (npcs::Reborn): the engine
+  // gave its id to another body (pair-crowd-crossings, 2026-12-06: after the
+  // partner's teleport back from 510 m off, two crowd NPCs there wore the
+  // ids of two it had announced at the far end, in other records and looks;
+  // the host's copies of them, asked at the far end, never came, and its
+  // checks spawned them as a fallback). Gone from the shared world as Sweep
+  // lets one go; the body is a candidate again this round (held back when a
+  // higher-ranked player's region covers it).
+  private func DropReborn() -> Void {
+    let kept: array<ref<TandemNpcKnown>>;
+    for known in this.m_known {
+      let body = GameInstance.FindEntityByID(this.m_game, known.id) as NPCPuppet;
+      if IsDefined(body) && !known.dead {
+        let at = body.GetWorldPosition();
+        let record = body.GetRecordID();
+        let jumped = known.atSet ? Vector4.Distance(at, known.at) : -1.0;
+        let fixed = EntityID.IsDefined(known.placed) || known.managed || TandemRegionRules.Pinned(body);
+        if TandemNpcRules.Reborn(record == known.record, jumped, fixed) {
+          TandemNative.Log(s"npcs: our npc \(known.npc)'s entity is another NPC now (\(TandemNames.Of(known.record)) then \(TandemNames.Of(record)), \(FloatToStringPrec(jumped, 1)) m from its last place): gone, a candidate again");
+          this.Gone(known);
+        } else {
+          known.at = at;
+          known.atSet = true;
+          ArrayPush(kept, known);
+        }
+      } else {
+        ArrayPush(kept, known);
+      }
+    }
+    this.m_known = kept;
   }
 
   // Which of the NPCs a round looks at are shared (npcs::Shares): every
@@ -1807,6 +1843,8 @@ public class TandemNpcs {
       known.poise = -1.0;
       known.record = npc.GetRecordID();
       known.appearance = npc.GetCurrentAppearanceName();
+      known.at = npc.GetWorldPosition();
+      known.atSet = true;
       ArrayPush(this.m_known, known);
       TandemNative.SendNpcSpawn(known.npc, npc.GetRecordID(), npc.GetCurrentAppearanceName(), npc.GetWorldPosition(), npc.GetWorldOrientation(), TandemMods.NpcHint(npc));
       // A vendor placed in the world says its entity: a partner whose
@@ -4112,6 +4150,13 @@ public class TandemNpcs {
     known.wokeAt = this.m_now;
     known.record = proxy.record;
     known.appearance = proxy.appearance;
+    // Its body's own record (DropReborn compares it each round).
+    let taken = this.ProxyBody(proxy.id) as NPCPuppet;
+    if IsDefined(taken) {
+      known.record = taken.GetRecordID();
+      known.at = taken.GetWorldPosition();
+      known.atSet = true;
+    }
     // The modifier its last owner's level put on the body is ours to move
     // now: never a second shift on top of it.
     this.m_levels.FromProxy(proxy, known);
