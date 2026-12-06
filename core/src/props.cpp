@@ -112,6 +112,10 @@ std::optional<std::uint8_t> NodePartOf(std::uint64_t component) {
   return static_cast<std::uint8_t>(component & 0xFF);
 }
 
+bool NodesNotice(float distance, std::uint16_t asked, std::uint16_t left) {
+  return distance <= kNoticeReach && (asked & kNotifyFracture) && !(left & kNotifyFracture);
+}
+
 proto::PropEntry Pack(const Prop &prop) {
   return {.entity = prop.entity,
           .part = prop.part,

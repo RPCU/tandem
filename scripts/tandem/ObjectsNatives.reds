@@ -193,8 +193,8 @@ public native class TandemObjects extends IScriptable {
   // (touch: as our V's touch, which NodeTouches then finds; else for another
   // game's word). False: no such world node's body with a hit listener.
   public static native func NodeWake(node: EntityID, part: Int32, touch: Bool) -> Bool
-  // The engine's fracture notice at this place is a world node's instance
-  // waking where its sector puts it, not a break.
+  // The engine's fracture notice at this place is an instanced world node's
+  // (its wake or its break, told by its name), not a piece of the world.
   public static native func NodeAt(position: Vector4) -> Bool
   // The instance a break's component names (-1: a destruction component's).
   public static native func NodePartOf(component: CName) -> Int32

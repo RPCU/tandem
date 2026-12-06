@@ -93,13 +93,14 @@ bool NodeBreak(std::uint64_t node, std::uint32_t instance, const Red::Vector4 &a
 // scan then finds (NodeTouches); else for another game's word, not a touch
 // of ours. False: no such instance (or no listener: another node class).
 bool NodeWake(std::uint64_t node, std::uint32_t instance, bool touch);
-// Game thread: whether an instanced node's instance stands within `within`
-// of `at` where its sector puts it. The engine's fracture notice
-// (gameDestructibleSpotsSystem.OnNotifyAboutFracture) comes at that place
-// when an instance wakes, its first touch (props-host 2026-12-05: a pushed
-// bag woke the postal box beside it, which stayed whole), not a break of
-// the world's geometry.
-bool NodeInstanceAt(const Red::Vector4 &at, float within);
+// Game thread: whether the engine's fracture notice at `at`
+// (gameDestructibleSpotsSystem.OnNotifyAboutFracture) is an instanced
+// node's: within props::kNoticeReach of its node's place (or an instance's,
+// as its sector puts them), and sent by it (props::NodesNotice: the bit gone
+// from its instance's notify flags). Such a notice comes once, when an
+// instance wakes or breaks (research §13.242), not a break of the world's
+// geometry: a node's break is told by its name.
+bool NodeNoticeAt(const Red::Vector4 &at);
 
 // A node body as the game thread read it.
 struct NodeBodyRead {

@@ -261,7 +261,7 @@ Tags as in §13.30. Line numbers: the 2.50 `final.reds`.
 - World geometry: the native `gameDestructibleSpotsSystem` calls its one
   script function `OnNotifyAboutFracture(localPlayerObj, fracturePos)`
   (315523; vanilla: a crowd stim when V is in a vehicle within 10 m).
-  Which nodes notify is their `systemsToNotifyFlags` _(inferred)_.
+  Which nodes notify is their `systemsToNotifyFlags` (bit `0x8`; §13.242).
   [2.5-untested]
 - A physics impulse with no attack: `CombatGadgetHelper.SpawnPhysicalImpulse`
   (208535): the game effect `physicalImpulseSphere` with `radius` and
@@ -627,7 +627,9 @@ OnNotifyAboutFracture` came, 31 ms after a test push of the bag
   box `c26c560a4a90783d`'s place as its sector puts it; that box read
   woken and present afterwards (woke 0x3, present 0x3, health 255 each),
   and no break of it was found. In props-guest, one came at the held bag's
-  own sector place when it was put at its rest. [2.5-verified]
+  own sector place when it was put at its rest. [2.5-verified] Its place is
+  the node's, not the instance's (§13.242): both nodes' instance 0 lies at
+  their node's place.
 - **The two nodes** (live, instance c, after a push): both
   `worldInstancedDestructibleMeshNodeInstance` with a destruction
   controller. The bag: 1 instance, `impulseToDamage` 1, threshold 1,
@@ -641,6 +643,48 @@ OnNotifyAboutFracture` came, 31 ms after a test push of the bag
   the mock host's rest (2 m east, the mock's own pose) broke 0.44 s after
   it got its collisions back, told as a break. Its endurance 50 makes
   about 50 N·s of impulse its whole health. [2.5-verified]
+
+### 13.242 An instanced node's fracture notice: once per instance, at its node's place, its flags the engine's record (2026-12-06, Ghidra and disassembly of the 2.50 exe; instance c read live with `tools/re`, read-only; the 2.50 sectors; every scenario log of 2026-12-05 to 12-06 read, not run)
+
+- **Who sends it**: `gameDestructibleSpotsSystem` (vtable `0x1433d4868`)
+  slot 0x1B0 (`0x140703ea4`: a place as `WorldPosition`, a u16 of flags;
+  returns 0) acts on each bit: `0x1` (+0x48, slot 0x278), `0x2` (+0x58,
+  `0x140703de4`), `0x4` (+0x60, slot 0x208), `0x8` the script's
+  `OnNotifyAboutFracture` with the local player (`0x140705060`). Slot 0x1B8
+  (`0x140e350e4`: a place, the one before, flags) sends `0x8` at once and
+  the others only past a distance moved. [2.5-verified for the code]
+- **The instanced destructible node** keeps the system at instance +0x1A0
+  (`0x1405c3c74`, slot 0x160) and its node's `systemsToNotifyFlags`
+  (node +0xB6, u16) as its copy at instance +0x222, which every call
+  replaces with the result: **sent once**. Its two calls: its attach
+  (`0x1405c497c`, hash 3963887076, `movzx r8d,[rdi+0x222]` at +0x158), for
+  each instance whose woke bit is set (§13.213), and its hit listener's
+  break (`0x140bb89f8`, the listener's +0x122). The place: entry i (0x40
+  bytes) of the proxy's record (`0x1409330b8`, `0x14260c314`), not the
+  instance's sector place. [2.5-verified for the code]
+- **Where it lands**: the cardboard pile `ea9ee5726dec7865` (4 instances,
+  not destructible, node at -927.98 1868.91 36.38): held to another game's
+  word (its instance 1 woken by our hit with no impulse), its notice came
+  33 ms later at the node's place, 0.47 to 0.81 m from every instance
+  (props-guest and props-latecomer 2026-12-06). Over every log of
+  2026-12-05 to 12-06 within 65 m of the test field: 330 notices at an
+  instanced node's place (168 of them at no instance's place: garbage
+  bags, newspapers, cardboard), 1 at an instance's place only
+  (`0c355fdfd47949f7/0`, 0.42 m from its node), 41 at a physical
+  destruction or dynamic mesh node's body (the physical destruction node
+  sends its own, `0x140b02b40`, on its first fracture: its +0x220, +0x238,
+  +0x23A), 37 at none (glass, entities). Which path sent the pile's
+  (no break; the hit's wake path calls neither) is not known. [2.5-verified
+  for the places]
+- **The flags live** (instance c, 1076 attached instances, 2026-12-06):
+  node 14 / instance 14 (455 destructible, 185 not), 0 / 0 (410), 15 / 15
+  (20); every woken one whose node asks read 14 / 0 (5 of 6): a node asks
+  for `0x2 | 0x4 | 0x8` (or all four) or nothing, and an instance that sent
+  its notice has 0. [2.5-verified]
+- **Used**: `props::NodesNotice`, `engine::NodeNoticeAt` (props.md "World
+  nodes"): a notice within 5 cm of a node's place or an instance's whose
+  instance has sent it (bit `0x8` asked by the node, gone from its copy)
+  is not told as a piece of the world.
 
 ### 13.173 An explosive's exploded look without its blast (2026-11-28, read in final.reds, not run)
 
