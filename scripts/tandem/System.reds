@@ -1249,9 +1249,10 @@ public class TandemSystem extends ScriptableSystem {
       this.HandleCommand();
       // (test) The settle watch solo too (TestReset.reds): a teleport after
       // a coop leave, or the partner's, waited for its line in vain
-      // (devices-barrel-record, 2026-11-29).
+      // (devices-barrel-record, 2026-11-29); and the solo reset's way out
+      // of a seat (StartSolo).
       if IsDefined(this.m_testReset) {
-        this.m_testReset.Settle(this.Now());
+        this.m_testReset.Tick(this.Now());
       }
       // A breach held for a host that is no longer there is the game's own.
       TandemBreach.Tick(this.GetGameInstance(), this.Now(), 0u);
@@ -1587,7 +1588,10 @@ public class TandemSystem extends ScriptableSystem {
       TandemFixtures.Command(this.GetGameInstance(), command);
     } else if Equals(command, "test reset") && !this.m_inGame {
       // Solo (tools/scenario.sh asks): TestReset.reds.
-      TandemTestReset.Solo(this);
+      if !IsDefined(this.m_testReset) {
+        this.m_testReset = new TandemTestReset();
+      }
+      this.m_testReset.StartSolo(this.GetGameInstance(), this, this.Now());
     } else if !this.m_inGame && !TandemSystem.SoloCommand(command) {
       TandemNative.Log(s"not in a session: \(command)");
     } else if TandemProbeCommands.Command(this, command) || TandemWorldCommands.Command(this, command) {
