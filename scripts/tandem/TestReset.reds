@@ -43,11 +43,14 @@ public class TandemTestReset {
   private let m_watchTicks: Int32;
   // At the field already when the reset's teleport came: nothing to stream.
   private let m_wasNear: Bool;
+  // A game with no session: step 1 only, then Solo (StartSolo).
+  private let m_solo: Bool;
 
   public func Start(game: GameInstance, system: ref<TandemSystem>, now: Float) -> Void {
     this.m_game = game;
     this.m_system = system;
     this.m_step = 1;
+    this.m_solo = false;
     this.m_since = now;
     this.m_tries = 0;
     ArrayClear(this.m_left);
@@ -60,13 +63,40 @@ public class TandemTestReset {
     this.Clear(now);
   }
 
-  // The reset of a game with no session (TandemSystem.RunCommand): nothing
+  // The reset of a game with no session (TandemSystem.RunCommand): our V
+  // out of any vehicle and workspot first, as the session's reset gets it
+  // (Tick's step 1, the same unmounts), then Solo. A partner game kept the
+  // seat an earlier scenario left it in, its car then kept as occupied: the
+  // next join's arrival waited for it in vain (pair-car-hack after
+  // pair-car-gunfight-guest, 2026-12-06 12:42, "arrival: waiting (in a
+  // vehicle)"). On foot already: Solo at once.
+  public func StartSolo(game: GameInstance, system: ref<TandemSystem>, now: Float) -> Void {
+    this.m_game = game;
+    this.m_system = system;
+    this.m_solo = true;
+    this.m_since = now;
+    this.m_tries = 0;
+    ArrayClear(this.m_left);
+    let player = GetPlayer(game);
+    let seated = IsDefined(player) && GameInstance.GetMountingFacility(game).IsMountedToAnything(player.GetEntityID());
+    let working = IsDefined(player) && GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(player);
+    if seated || working {
+      this.m_step = 1;
+      TandemNative.Log(s"test reset: start (solo, our V \(seated ? "in a vehicle" : "in a workspot"))");
+      return;
+    }
+    this.m_step = 0;
+    TandemTestReset.Solo(system, "");
+  }
+
+  // The rest of a game with no session's reset, our V out of its seat
+  // (StartSolo): `stuck` says what it could not leave ("" when on foot).
   // of ours to put back, but a session chosen in game that ended (a dry
   // exit's leave, the trip home) left it solo, and a game started with
   // tandem.ini's join would never join the next scenario's host
   // (exit-owed after exit-guest, 2026-12-01): tandem.ini's choice again and
   // its session begun, as a new start has it.
-  public static func Solo(system: ref<TandemSystem>) -> Void {
+  public static func Solo(system: ref<TandemSystem>, stuck: String) -> Void {
     // The fallbacks the scenario answers for start here too: a partner game
     // (two-game scenarios) is solo at its reset, and kept an earlier
     // scenario's fallback for every later one (2026-11-28).
@@ -109,6 +139,10 @@ public class TandemTestReset {
       }
     }
     let still = kept > 0 ? s", \(kept) car(s) of ours kept: occupied" : "";
+    if NotEquals(stuck, "") {
+      TandemNative.Log(s"test reset: failed (solo: \(stuck)\(still))");
+      return;
+    }
     TandemNative.Log(s"test reset: ready (solo: nothing to reset\(still))");
   }
 
@@ -372,6 +406,11 @@ public class TandemTestReset {
       if free || now - this.m_since > 5.0 {
         if !free {
           ArrayPush(this.m_left, mounted ? "still mounted" : "still in a workspot");
+        }
+        if this.m_solo {
+          this.m_step = 0;
+          TandemTestReset.Solo(this.m_system, free ? "" : (mounted ? "still mounted" : "still in a workspot"));
+          return;
         }
         // Cars are deleted once nobody sits in them (deleting a car with a
         // body in it froze the game, System.reds ProcessLeaving), our own
