@@ -3,7 +3,7 @@
 // it is (in a car, mid-mission, wanted, indoors, downed) and each scenario
 // leaves state for the next (revive cooldown, test worlds, holds, cars):
 // this puts our V on foot, up, healed, at the test field, with the tests'
-// leftovers gone, and logs "test reset: ready (...)" with whatever it could
+// leftovers gone (our own summoned cars sent away), and logs "test reset: ready (...)" with whatever it could
 // not clear, or "test reset: failed (...)" when V is not on foot at the
 // field (the scenario then fails).
 //
@@ -100,6 +100,7 @@ public class TandemTestReset {
     if left > 0 {
       TandemNative.Log(s"test reset: \(left) NPC(s) earlier scenarios left deleted (solo)");
     }
+    let kept = TandemTestReset.SendOwnCarsAway(system.GetGameInstance(), "solo");
     if !TandemNative.IsStarted() && !TandemNative.IsConfigured() {
       TandemNative.ResetChoice();
       if TandemNative.IsConfigured() {
@@ -107,7 +108,8 @@ public class TandemTestReset {
         system.BeginSession();
       }
     }
-    TandemNative.Log("test reset: ready (solo: nothing to reset)");
+    let still = kept > 0 ? s", \(kept) car(s) of ours kept: occupied" : "";
+    TandemNative.Log(s"test reset: ready (solo: nothing to reset\(still))");
   }
 
   // (solo) Every body of ours tagged by a test (Tandem.Test: `device
@@ -126,6 +128,50 @@ public class TandemTestReset {
       }
     }
     return deleted;
+  }
+
+  // Our V's own vehicles out in the world (the car it summoned, one called
+  // before it: the garage keeps both), sent away the garage's own way
+  // (DespawnPlayerVehicle by the garage's id, as `garage dismiss`): one a
+  // scenario left at the summon spot stood in the next one's way
+  // (pair-car-gunfight-guest's quadra, the next summoned archer pushed into
+  // it, 2026-12-06). One somebody sits in stays (deleting a car with a body
+  // in it froze the game, System.reds ProcessLeaving): how many stayed.
+  // Our copies of partners' cars (spawned by us, managed) are not the
+  // garage's: ClearTestCars and DeleteLeftovers take those.
+  // script logic: the reset's sweep of the game's entities, engine calls only.
+  public static func SendOwnCarsAway(game: GameInstance, how: String) -> Int32 {
+    let system = GameInstance.GetVehicleSystem(game);
+    let managed = GameInstance.GetDynamicEntitySystem();
+    let all = GameInstance.GetEntityList(game);
+    let summoned = TandemSummons.OurCar(game);
+    if IsDefined(summoned) {
+      ArrayPush(all, summoned);
+    }
+    let seen: array<Uint64>;
+    let sent = 0;
+    let kept = 0;
+    let names = "";
+    for entity in all {
+      let car = entity as VehicleObject;
+      let id = IsDefined(car) ? car.GetEntityID() : EntityID.FromHash(0ul);
+      let hash = EntityID.ToHash(id);
+      let ours = IsDefined(car) && car.IsPlayerVehicle() && !managed.IsManaged(id) && system.IsVehiclePlayerUnlocked(car.GetRecordID());
+      if ours && !ArrayContains(seen, hash) {
+        ArrayPush(seen, hash);
+        if VehicleComponent.IsVehicleOccupied(game, car) {
+          kept += 1;
+        } else {
+          system.DespawnPlayerVehicle(TandemGarage.IdOf(game, car.GetRecordID()));
+          names += (sent > 0 ? ", " : "") + TandemNames.Of(car.GetRecordID());
+          sent += 1;
+        }
+      }
+    }
+    if sent > 0 || kept > 0 {
+      TandemNative.Log(s"test reset: \(sent) car(s) of ours sent away (\(names)), \(kept) kept: occupied (\(how))");
+    }
+    return kept;
   }
 
   // The settle watch from now (tools/scenario.sh waits for its line).
@@ -328,9 +374,14 @@ public class TandemTestReset {
           ArrayPush(this.m_left, mounted ? "still mounted" : "still in a workspot");
         }
         // Cars are deleted once nobody sits in them (deleting a car with a
-        // body in it froze the game, System.reds ProcessLeaving).
+        // body in it froze the game, System.reds ProcessLeaving), our own
+        // sent away.
         if IsDefined(this.m_system) {
           this.m_system.ClearTestCars();
+        }
+        let kept = TandemTestReset.SendOwnCarsAway(this.m_game, "session");
+        if kept > 0 {
+          ArrayPush(this.m_left, s"\(kept) car(s) of ours kept: occupied");
         }
         TandemTravel.ExpectMove(this.m_game);
         this.m_wasNear = Vector4.Distance(player.GetWorldPosition(), TandemTestReset.Field()) < 3.0;
