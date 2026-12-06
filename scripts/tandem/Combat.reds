@@ -392,13 +392,14 @@ public abstract class TandemCombat {
   }
 
   // Our V wears an effect with gameplay (no mark) that `by` put on it.
+  // From the hit queue's job: the record read as a look would be, never the
+  // looks' cache (TandemStatusVisuals.IsMark).
   private static func WearsEffectOf(player: ref<PlayerPuppet>, by: EntityID) -> Bool {
     let visuals = TandemStatusVisuals.Of(player.GetGame());
     for effect in StatusEffectHelper.GetAppliedEffects(player) {
       let worn = IsDefined(effect) ? effect.GetRecord() : null;
       if IsDefined(worn) && effect.GetInstigatorEntityID() == by {
-        let look = IsDefined(visuals) ? visuals.Look(worn.GetID()) : null;
-        if !IsDefined(look) || !look.mark {
+        if !IsDefined(visuals) || !TandemStatusVisuals.IsMark(worn.GetID()) {
           return true;
         }
       }
@@ -1132,6 +1133,7 @@ private final func ProcessPipeline(hitEvent: ref<gameHitEvent>, cache: ref<Cache
     outcomes.Ended(hitEvent, poise);
   }
   if IsDefined(outcomes) {
+    outcomes.Unended(hitEvent);
     outcomes.Forget(hitEvent);
   }
   // A proxy's attack on our V we blocked or parried: the NPC recoils in its

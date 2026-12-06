@@ -141,6 +141,31 @@ public class TandemStatusVisuals {
     }
     let packages: array<wref<GameplayLogicPackage_Record>>;
     record.Packages(packages);
+    for package in packages {
+      let effectors: array<wref<Effector_Record>>;
+      if IsDefined(package) {
+        package.Effectors(effectors);
+      }
+      for effector in effectors {
+        if IsDefined(effector) {
+          TandemStatusVisuals.ReadEffector(look, effector);
+        }
+      }
+    }
+    look.mark = TandemStatusVisuals.IsMark(id);
+    return look;
+  }
+
+  // A mark with no gameplay (combat::WornForReal), from the record's
+  // TweakDB data alone: its look's `mark`, without building the look (the
+  // hit queue's job asks it: Combat.reds WearsEffectOf).
+  public static func IsMark(id: TweakDBID) -> Bool {
+    let record = TweakDBInterface.GetStatusEffectRecord(id);
+    if !IsDefined(record) {
+      return false;
+    }
+    let packages: array<wref<GameplayLogicPackage_Record>>;
+    record.Packages(packages);
     let stats = 0;
     let pools = 0;
     let items = 0;
@@ -154,16 +179,12 @@ public class TandemStatusVisuals {
         items += package.GetItemsCount();
       }
       for effector in effectors {
-        if IsDefined(effector) {
-          TandemStatusVisuals.ReadEffector(look, effector);
-          if !TandemStatusVisuals.IsVisualEffector(effector.EffectorClassName()) {
-            others += 1;
-          }
+        if IsDefined(effector) && !TandemStatusVisuals.IsVisualEffector(effector.EffectorClassName()) {
+          others += 1;
         }
       }
     }
-    look.mark = TandemCombatRules.WornForReal(look.known, stats, pools, items, others, IsDefined(record.AIData()));
-    return look;
+    return TandemCombatRules.WornForReal(true, stats, pools, items, others, IsDefined(record.AIData()));
   }
 
   // The effectors that only change how their owner looks.

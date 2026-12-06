@@ -185,9 +185,19 @@ public class TandemTwinPending {
 // What another game computed for a hit it forwarded to our V, per damage
 // type (gameAttackComputed's order): our game's rules may lower it, never
 // raise it (Combat.reds CapForwarded).
+// A hit another game computed, queued on our V (Forward): the damage the
+// sender computed, and the armour penetration it sent.
 public class TandemSentDamage {
   public let values: array<Float>;
+  public let pierce: Float;
 }
+
+// Kept on the hit itself, set by the tick before the hit is queued: the
+// hit queue's pipelines run in a parallel job, several hits at once on as
+// many threads, each hit on one (research engine/combat.md §13.227), so
+// what they ask of a hit is never in an array two of them change.
+@addField(gameHitEvent)
+public let tandemForwarded: ref<TandemSentDamage>;
 
 public class TandemNpcs {
   private let m_game: GameInstance;
@@ -291,12 +301,6 @@ public class TandemNpcs {
   // Our player id in the session, and the game time (Tick).
   private let m_you: Uint32;
   private let m_now: Float;
-  // Guest: the host's NPCs' hits on our V queued in our damage system, with
-  // the armour penetration and the damage the host sent for each
-  // (Combat.reds).
-  private let m_forwarded: array<ref<gameHitEvent>>;
-  private let m_forwardedPierce: array<Float>;
-  private let m_forwardedSent: array<ref<TandemSentDamage>>;
   // The attack records other games named that ours lacks, each logged once
   // a session (Combat.reds AttackRecord).
   private let m_standIns: array<TweakDBID>;
@@ -624,21 +628,21 @@ public class TandemNpcs {
     TandemNative.LogDebug(s"npcs: npc \(TandemCombat.ProxyNpc(this.m_game, attacker))'s melee hit lands on our V: blocking \(stats.GetStatValue(id, gamedataStatType.IsBlocking)), parrying \(stats.GetStatValue(id, gamedataStatType.IsDeflecting)), facing \(angle) degrees from its proxy's (defended above 135), the proxy \(away) m off");
   }
 
+  // Guest: the host's NPCs' hits on our V queued in our damage system
+  // (Combat.reds), until their pipeline ends: what the sender computed is
+  // on the hit (tandemForwarded).
   public func IsForwarded(hit: ref<gameHitEvent>) -> Bool {
-    return ArrayContains(this.m_forwarded, hit);
+    return IsDefined(hit) && IsDefined(hit.tandemForwarded);
   }
 
   // The damage the sender computed, as the hit was queued here.
   public func ForwardedSent(hit: ref<gameHitEvent>, out sent: array<Float>) -> Bool {
-    let i = 0;
-    while i < ArraySize(this.m_forwarded) {
-      if this.m_forwarded[i] == hit {
-        sent = this.m_forwardedSent[i].values;
-        return true;
-      }
-      i += 1;
+    let forwarded = IsDefined(hit) ? hit.tandemForwarded : null;
+    if !IsDefined(forwarded) {
+      return false;
     }
-    return false;
+    sent = forwarded.values;
+    return true;
   }
 
   public func NoteStandIn(attack: TweakDBID, standIn: TweakDBID) -> Void {
@@ -655,43 +659,28 @@ public class TandemNpcs {
   }
 
   public func ForwardedPierce(hit: ref<gameHitEvent>, out pierce: Float) -> Bool {
-    let i = 0;
-    while i < ArraySize(this.m_forwarded) {
-      if this.m_forwarded[i] == hit {
-        pierce = this.m_forwardedPierce[i];
-        return true;
-      }
-      i += 1;
+    let forwarded = IsDefined(hit) ? hit.tandemForwarded : null;
+    if !IsDefined(forwarded) {
+      return false;
     }
-    return false;
+    pierce = forwarded.pierce;
+    return true;
   }
 
   // A hit another game computed, about to be queued on our V: the host's
-  // NPC's, another V's area effect (Outcomes.reds). The newest few: an entry
-  // leaves when its pipeline ends.
+  // NPC's, another V's area effect (Outcomes.reds). The tick, before the
+  // hit is queued (the queue publishes it to the pipeline's job).
   public func Forward(hit: ref<gameHitEvent>, pierce: Float) -> Void {
-    while ArraySize(this.m_forwarded) >= 16 {
-      ArrayErase(this.m_forwarded, 0);
-      ArrayErase(this.m_forwardedPierce, 0);
-      ArrayErase(this.m_forwardedSent, 0);
-    }
     let sent = new TandemSentDamage();
     sent.values = hit.attackComputed.GetAttackValues();
-    ArrayPush(this.m_forwarded, hit);
-    ArrayPush(this.m_forwardedPierce, pierce);
-    ArrayPush(this.m_forwardedSent, sent);
+    sent.pierce = pierce;
+    hit.tandemForwarded = sent;
   }
 
+  // Its pipeline ended (the hit's own job: only the hit is changed).
   public func Forget(hit: ref<gameHitEvent>) -> Void {
-    let i = 0;
-    while i < ArraySize(this.m_forwarded) {
-      if this.m_forwarded[i] == hit {
-        ArrayErase(this.m_forwarded, i);
-        ArrayErase(this.m_forwardedPierce, i);
-        ArrayErase(this.m_forwardedSent, i);
-        return;
-      }
-      i += 1;
+    if IsDefined(hit) {
+      hit.tandemForwarded = null;
     }
   }
 
@@ -3001,6 +2990,7 @@ public class TandemNpcs {
   }
 
   // Host: our own V hit one of our shared NPCs (Combat.reds).
+  // job thread safe: from the hit queue's job, it writes two times, scalars (the NPC's record's and its body's own), the latest hit's wins
   public func NoteOwnHit(id: EntityID) -> Void {
     let known = this.Find(id);
     if IsDefined(known) {

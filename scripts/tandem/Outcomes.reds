@@ -42,17 +42,19 @@ public class TandemStrike {
   public let poiseBefore: Float;
   // Host: the guest's puppet, whose hit this is.
   public let instigator: wref<GameObject>;
-  // Guest: seen by a frame tick already.
-  public let stale: Bool;
 }
+
+// A hit's strike, kept on the hit itself: ours on a proxy, measured in its
+// pipeline until the pipeline ends (player 0); another player's on an NPC
+// we run, set by the tick before it queues the hit (the queue publishes it
+// to the pipeline). The hit queue's pipelines run in a parallel job,
+// several hits at once on as many threads, each hit on one (research
+// engine/combat.md §13.227): no array two of them change.
+@addField(gameHitEvent)
+public let tandemStrike: ref<TandemStrike>;
 
 public class TandemOutcomes {
   private let m_game: GameInstance;
-  // Our strikes on proxies waiting for their pipeline to end (player 0),
-  // and the hits made of other players' strikes on the NPCs we run, in our
-  // damage system now (player: whose).
-  private let m_hits: array<ref<gameHitEvent>>;
-  private let m_strikes: array<ref<TandemStrike>>;
   // Host: the difficulty last sent (-1 none), when we last looked.
   private let m_sentLevel: Int32;
   private let m_lastLevelCheck: Float;
@@ -106,21 +108,6 @@ public class TandemOutcomes {
           TandemFight.SendRules(rules);
           TandemNative.Log(s"outcomes: the session's rules: friendly fire \((rules & 1) != 0 ? "on" : "off"), enemy scaling \(TandemOutcomes.ScalingText(rules & 2, (rules / 256) % 256)), level gap \((rules / 65536) % 256)");
         }
-      }
-    }
-    // A strike of ours on a proxy whose pipeline has not ended by the next
-    // frame (it should not happen): sent as it is.
-    let i = 0;
-    while i < ArraySize(this.m_strikes) {
-      if this.m_strikes[i].player != 0u {
-        i += 1;
-      } else if this.m_strikes[i].stale {
-        this.SendStrike(this.m_strikes[i], 0.0);
-        ArrayErase(this.m_strikes, i);
-        ArrayErase(this.m_hits, i);
-      } else {
-        this.m_strikes[i].stale = true;
-        i += 1;
       }
     }
     this.Throws().Tick();
@@ -228,8 +215,6 @@ public class TandemOutcomes {
     }
     this.m_sentLevel = -1;
     this.m_sentRules = -1;
-    ArrayClear(this.m_hits);
-    ArrayClear(this.m_strikes);
     if IsDefined(this.m_throws) {
       this.m_throws.End();
     }
@@ -320,16 +305,13 @@ public class TandemOutcomes {
     strike.position = hitEvent.hitPosition;
     strike.direction = hitEvent.hitDirection;
     strike.poiseBefore = -1.0;
-    let i = ArrayFindFirst(this.m_hits, hitEvent);
-    if i >= 0 {
+    let had = hitEvent.tandemStrike;
+    if IsDefined(had) {
       // Measured twice (an instant kill after its damage): one strike.
-      strike.poiseBefore = this.m_strikes[i].poiseBefore;
-      strike.flags = strike.flags | this.m_strikes[i].flags;
-      this.m_strikes[i] = strike;
-      return;
+      strike.poiseBefore = had.poiseBefore;
+      strike.flags = strike.flags | had.flags;
     }
-    ArrayPush(this.m_hits, hitEvent);
-    ArrayPush(this.m_strikes, strike);
+    hitEvent.tandemStrike = strike;
   }
 
   // A hit on a proxy enters its pipeline: its poise now.
@@ -339,18 +321,29 @@ public class TandemOutcomes {
 
   // Its pipeline ended: the poise it took, and off it goes.
   public func Ended(hitEvent: ref<gameHitEvent>, poiseBefore: Float) -> Void {
-    let i = ArrayFindFirst(this.m_hits, hitEvent);
-    if i < 0 {
+    let strike = hitEvent.tandemStrike;
+    if !IsDefined(strike) {
       this.SayUnmeasured(hitEvent);
       return;
     }
-    if this.m_strikes[i].player != 0u {
+    if strike.player != 0u {
       return;
     }
     let after =GameInstance.GetStatPoolsSystem(this.m_game).GetStatPoolValue(Cast<StatsObjectID>(hitEvent.target.GetEntityID()), gamedataStatPoolType.Poise, false);
-    this.SendStrike(this.m_strikes[i], MaxF(poiseBefore - after, 0.0));
-    ArrayErase(this.m_hits, i);
-    ArrayErase(this.m_strikes, i);
+    this.SendStrike(strike, MaxF(poiseBefore - after, 0.0));
+    hitEvent.tandemStrike = null;
+  }
+
+  // A pipeline ended on a hit that was no proxy's as it began (its proxy
+  // came while it ran), with a strike of ours measured in it: sent as it
+  // is, with no poise, as the next frames' sweep of strikes left behind
+  // did when strikes were kept in arrays.
+  public func Unended(hitEvent: ref<gameHitEvent>) -> Void {
+    let strike = hitEvent.tandemStrike;
+    if IsDefined(strike) && strike.player == 0u {
+      this.SendStrike(strike, 0.0);
+      hitEvent.tandemStrike = null;
+    }
   }
 
   // (probe) Our V's hit on a proxy that ended with nothing for the host:
@@ -376,15 +369,14 @@ public class TandemOutcomes {
 
   // Another player's strike on an NPC we run (not one of ours on a proxy).
   public func IsStrike(hitEvent: ref<gameHitEvent>) -> Bool {
-    let i = ArrayFindFirst(this.m_hits, hitEvent);
-    return i >= 0 && this.m_strikes[i].player != 0u;
+    let strike = IsDefined(hitEvent) ? hitEvent.tandemStrike : null;
+    return IsDefined(strike) && strike.player != 0u;
   }
 
+  // Its pipeline ended (the hit's own job: only the hit is changed).
   public func Forget(hitEvent: ref<gameHitEvent>) -> Void {
-    let i = ArrayFindFirst(this.m_hits, hitEvent);
-    if i >= 0 && this.m_strikes[i].player != 0u {
-      ArrayErase(this.m_hits, i);
-      ArrayErase(this.m_strikes, i);
+    if this.IsStrike(hitEvent) {
+      hitEvent.tandemStrike = null;
     }
   }
 
@@ -430,8 +422,7 @@ public class TandemOutcomes {
       return;
     }
     let hit = this.StrikeHit(body, strike);
-    ArrayPush(this.m_hits, hit);
-    ArrayPush(this.m_strikes, strike);
+    hit.tandemStrike = strike;
     GameInstance.GetDamageSystem(this.m_game).QueueHitEvent(hit, body);
     // A hostile NPC turns on whoever hit it (Reactions.reds).
     TandemReactions.OnGuestHit(body, strike.instigator);
@@ -544,8 +535,8 @@ public class TandemOutcomes {
   // sends after its own damage follow (damage history: the killer, the
   // non-lethal knock-out; hit reaction strength).
   public func ApplyStrike(hitEvent: ref<gameHitEvent>) -> Void {
-    let i = ArrayFindFirst(this.m_hits, hitEvent);
-    if i < 0 {
+    let strike = hitEvent.tandemStrike;
+    if !IsDefined(strike) {
       return;
     }
     let body = hitEvent.target as ScriptedPuppet;
@@ -553,13 +544,13 @@ public class TandemOutcomes {
       let godMode = GameInstance.GetGodModeSystem(this.m_game);
       let alive = IsDefined(body) && !body.IsDead();
       let invulnerable = IsDefined(body) && godMode.HasGodMode(body.GetEntityID(), gameGodModeType.Invulnerable);
-      TandemNative.LogDebug(s"outcomes: player \(this.m_strikes[i].player)'s strike on \(this.m_strikes[i].npc) deals no damage here (alive \(alive), invulnerable \(invulnerable), friendly fire ignored \(hitEvent.attackData.HasFlag(hitFlag.FriendlyFireIgnored)))");
+      TandemNative.LogDebug(s"outcomes: player \(strike.player)'s strike on \(strike.npc) deals no damage here (alive \(alive), invulnerable \(invulnerable), friendly fire ignored \(hitEvent.attackData.HasFlag(hitFlag.FriendlyFireIgnored)))");
       return;
     }
-    let loss = this.ApplyPools(body, this.m_strikes[i], hitEvent.attackData.GetInstigator());
+    let loss = this.ApplyPools(body, strike, hitEvent.attackData.GetInstigator());
     // The weapon its puppet struck with, here: an arm's cyberware (mantis
     // blades, gorilla arms, monowire) is held as one (combat-coverage.md).
-    TandemNative.LogDebug(s"outcomes: npc \(this.m_strikes[i].npc) took player \(this.m_strikes[i].player)'s strike (\(TandemNames.Of(this.m_strikes[i].attack))): \(FloatToStringPrec(loss, 1)) health, with \(TandemOutcomes.WeaponText(hitEvent.attackData.GetWeapon()))");
+    TandemNative.LogDebug(s"outcomes: npc \(strike.npc) took player \(strike.player)'s strike (\(TandemNames.Of(strike.attack))): \(FloatToStringPrec(loss, 1)) health, with \(TandemOutcomes.WeaponText(hitEvent.attackData.GetWeapon()))");
     hitEvent.attackData.AddFlag(hitFlag.SuccessfulAttack, n"tandem_strike");
     if loss > 0.0 {
       let received = new gameDamageReceivedEvent();
