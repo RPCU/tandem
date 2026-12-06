@@ -184,7 +184,12 @@ push`, another V's push given, held to another game's word, put at a
 - **Held**: a node body held to another game's word, or put at its
   rest, touches nothing meanwhile (its simulation filter zero, the
   engine's `SetSimulationFilter`), then gets its node's own filter
-  (`filterData`) back and sleeps (`NodeHold`): held kinematic with its
+  (`filterData`) back and sleeps (`NodeHold`, `NodeSleep`). PhysX's
+  order (research §13.234): made kinematic before the filter is zeroed
+  (`Freeze`); given back, the filter while still kinematic, its own
+  kinematic state, then asleep only if dynamic (`Release`: the game's
+  PhysX checks nothing, and a sleep on a kinematic is taken); a placing
+  stopped by a push gives the filter back first. Held kinematic with its
   collisions on, a bag broke the box beside it, then itself once put at
   its rest, and read 2,090 m off (its body gone: 0 0 0), props-guest
   2026-12-05.

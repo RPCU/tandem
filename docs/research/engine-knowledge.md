@@ -221,6 +221,7 @@ found through this table, each number once.
 | 13.231 | A crowd car's riders are population kind 2: pooled out of the camera's sight even near V (the pooling update's lists, its pool of 50), never held by a forced place (kinds 0 and 1 only); the records' layout (`+0xF8`); the places' read cannot take a C++ detour (its callers keep `rdx`, `r9`-`r11`: every game crashed): its seven callers, the assembly thunk that keeps every register but `al` | `traffic-police.md` |
 | 13.232 | Which targets an NPC's senses trace: every one only while the NPC is within its tick distance of the local V, farther only `Player`-typed bodies (the local V); `senses_tracing.csv` (who traces whom by type and attitude); a visible object's type, `IsAgentVisible`, the senses' LOD switch; why the ganger farther from the host's V never saw the puppet | `combat.md` |
 | 13.233 | PhysX's solver faulted after a held proxy blew up: `ScBeforeSolverTask`'s `BodySim::updateForces` read the static touch count of an island `-1` (an active dynamic body in no island); a car about to blow up leaves the kinematic hold first | `vehicles.md` |
+| 13.234 | What PhysX lets a body be: §13.233's fault is a force on an active kinematic (no island by design); the game's PhysX is a release build, no API check; the body natives' commands as applied (sleep has no kinematic test); a read sees queued writes; tandem's props now freeze kinematic first, give back the filter while kinematic, sleep only dynamic bodies | `vehicles.md` |
 
 ## Top traps (one line each)
 
