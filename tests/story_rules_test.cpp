@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <initializer_list>
 #include <string_view>
 #include <vector>
 
@@ -293,6 +294,20 @@ TEST_CASE("story rules: a router's own nodes run, each phase it starts is its ow
   // phase read through its parent's graph): the story's, whatever it is.
   CHECK(story::RouterNode(false, false, P::World) == P::Story);
   CHECK(story::RouterNode(false, true, P::World) == P::Story);
+}
+
+TEST_CASE("story rules: the scenes whose talk choices a frozen guest never gets") {
+  // A quest's scene, by the game's own category: main, side, minor, other,
+  // and the holocalls (Fool on the Hill's talk with Viktor is minorQuests:
+  // pair-listen-vendor, 2026-12-06).
+  for (const auto category : std::initializer_list<std::int8_t>{1, 2, 3, 4, 12})
+    CHECK(story::StoryScene(category));
+  // Not the story's: voicesets, the side characters' default dialogues
+  // (dialoguesQuests: their own rules), the open world's (street stories,
+  // vendors, dancefloors, city, chats, other), `other`, and no category.
+  for (const auto category :
+       std::initializer_list<std::int8_t>{0, 5, 6, 7, 8, 9, 10, 11, 13, -1, 14})
+    CHECK_FALSE(story::StoryScene(category));
 }
 
 TEST_CASE("conversations: a side character's talk with a guest's V, by what it writes") {

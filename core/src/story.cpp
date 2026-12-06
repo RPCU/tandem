@@ -733,6 +733,11 @@ FreezePhase RouterNode(bool gating, bool startsResource, FreezePhase started) {
   return startsResource ? started : FreezePhase::World;
 }
 
+bool StoryScene(std::int8_t category) {
+  return (category >= kMainQuestScene && category <= kOtherQuestScene) ||
+         category == kHolocallScene;
+}
+
 bool SameState(std::int32_t now, std::int32_t before) {
   return now <= 1 ? before <= 1 : now == before;
 }
