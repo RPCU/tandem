@@ -245,6 +245,32 @@ TEST_CASE("a touch on a prop another game runs: told once it moved, put back una
   CHECK(props::KickStep(false, 0.2f, props::kPushAnswerUs + 1) == Kick::Tell);
 }
 
+TEST_CASE("another game's piece of a fracture waits for ours, then is the same body") {
+  using props::PartHere;
+  // A lamp post: one mesh, one collider, its pole a destruction component.
+  // Its meshes and collider are bodies whatever its pole is.
+  CHECK(props::PartHereOf(0, 2, 0, true, 0) == PartHere::Here);
+  CHECK(props::PartHereOf(1, 2, 0, true, 5'000'000) == PartHere::Here);
+  // Its game fractured the pole and told piece 7 (part 9) in the tick its
+  // break was replayed here: our pole is whole yet, the piece waits.
+  CHECK(props::PartHereOf(9, 2, 0, true, 0) == PartHere::Wait);
+  CHECK(props::PartHereOf(2, 2, 0, true, props::kFractureWaitUs - 1) == PartHere::Wait);
+  // Our fracture came (48 pieces): parts 2 to 49 are its pieces.
+  CHECK(props::PartHereOf(9, 2, 48, false, 100'000) == PartHere::Here);
+  CHECK(props::PartHereOf(49, 2, 48, false, 0) == PartHere::Here);
+  // A part past every piece of ours: none here, at once.
+  CHECK(props::PartHereOf(50, 2, 48, false, 0) == PartHere::Absent);
+  // Never fractured here within the wait: the lesser path.
+  CHECK(props::PartHereOf(9, 2, 0, true, props::kFractureWaitUs) == PartHere::Absent);
+  // An entity with no destruction component: nothing to wait for.
+  CHECK(props::PartHereOf(3, 3, 0, false, 0) == PartHere::Absent);
+  // Two components, the first fractured here (5 pieces), the second whole:
+  // the second's pieces wait.
+  CHECK(props::PartHereOf(5, 1, 5, true, 0) == PartHere::Here);
+  CHECK(props::PartHereOf(6, 1, 5, true, 0) == PartHere::Wait);
+  CHECK(props::PartHereOf(-1, 1, 5, true, 0) == PartHere::Absent);
+}
+
 TEST_CASE("our instance of another game's prop takes no damage while held or put, nor a second "
           "after it is given back") {
   // Held to another game's word, or being put at its rest: shielded until

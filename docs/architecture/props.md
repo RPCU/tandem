@@ -96,7 +96,20 @@ the pole is no mesh but an `entPhysicalDestructionComponent`, whose
 proxy's actors are the whole before the fracture and each piece after
 (`TandemObjects.Pieces`, `PieceBody`; research devices.md §13.222); a
 piece is named by its entity and that index, the same in every game the
-break was replayed in. A touch waiting for an
+break was replayed in. A whole component names no part: the owner follows
+pieces only (`TandemPropSync.PartStep`), so a part past an entity's meshes
+and colliders is always a piece of its game's fracture. Another game's word
+on a piece ours has not freed yet (the break is told beside its pieces'
+motion, and the engine fractures a frame or more after
+`TriggerDestruction`) waits for our fracture, 2 s at most from the first
+such word on that entity (`props::PartHereOf`, `kFractureWaitUs`): held
+from the owner's next round once it came, a rest put by the record's check;
+past the wait, or past our pieces, it is the `prop not held` fallback
+(boss-sasquatch 2026-12-06: 16 pieces of a pole told in the tick its break
+was replayed on the partner, each "no physical body of that index here").
+The index layout matches between games when an entity's destruction
+components before a piece's are fractured on both (one per entity, a
+lamp post's, in what was measured). A touch waiting for an
 owner's word is dropped once the prop is ours to follow (the area came to
 us since). Both seen in pair-police-area, 2026-12-01: the pole put back
 where it stood on the partner.

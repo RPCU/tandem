@@ -64,6 +64,15 @@ Kick KickStep(bool told, float moved, std::uint64_t sinceUs) {
   return sinceUs >= kPushAnswerUs ? Kick::Drop : Kick::Wait;
 }
 
+PartHere PartHereOf(std::int32_t part, std::int32_t solid, std::int32_t pieces, bool whole,
+                    std::uint64_t sinceUs) {
+  if (part < 0)
+    return PartHere::Absent;
+  if (part < std::max(solid, 0) + std::max(pieces, 0))
+    return PartHere::Here;
+  return whole && sinceUs < kFractureWaitUs ? PartHere::Wait : PartHere::Absent;
+}
+
 std::uint64_t ShieldUntil(bool held, std::uint64_t nowUs) {
   if (held || nowUs > kShieldHeld - kShieldUs)
     return kShieldHeld;
