@@ -342,6 +342,12 @@ public abstract class TandemCombat {
     let ourV = hitEvent.target == player;
     let held = ourV && GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(player);
     TandemNative.LogDebug(s"combat: a proxy's own hit dropped (the host's NPC is the one that attacks): on \(ourV ? "our V" : EntityID.ToDebugStringDecimal(hitEvent.target.GetEntityID())), type \(EnumInt(hitEvent.attackData.GetAttackType()))\(held ? ", our V in a workspot not tagged Grab" : "")");
+    // A shot of its own on our V: its AIWeapon.Fire is dropped, so it came
+    // another way (the `shot rounds` state, Shots.reds).
+    let shots = ourV ? TandemShots.Of(game) : null;
+    if IsDefined(shots) {
+      shots.OwnHit(hitEvent);
+    }
   }
 
   // Guest: a proxy's own hit on our V while our V is held in a paired grab
