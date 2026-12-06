@@ -1103,6 +1103,11 @@ public class TandemTraffic {
       TandemNative.Log(s"street: vehicle \(car.id) is a wreck");
     } else if wreck == 2 {
       car.wrecked = true;
+      // Out of our kinematic hold first (TandemVehicleMoves.Unhold).
+      let system = TandemSystem.Of(this.m_game);
+      if IsDefined(system) {
+        system.Moves().Unhold(car.move, body.GetEntityID());
+      }
       // The game's own end of a vehicle: explosion, fire, sound, wreck.
       pools.RequestSettingStatPoolMinValue(id, gamedataStatPoolType.Health, null);
       TandemNative.Log(s"street: vehicle \(car.id) blows up");

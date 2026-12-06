@@ -220,6 +220,7 @@ found through this table, each number once.
 | 13.230 | A proxy's own rounds against the shots handed to it: a hit names no round (`source` is the shooter, `attackTime` the hit's processing); `BaseBullet.OnShoot`'s event carries the `AI_ShootAt` params, so `Fire` marks its rounds (`smartGunSpreadOnHitPlane.Z`) and a proxy's own round at our V is skipped at `OnCollision` | `combat.md` |
 | 13.231 | A crowd car's riders are population kind 2: pooled out of the camera's sight even near V (the pooling update's lists, its pool of 50), never held by a forced place (kinds 0 and 1 only); the records' layout (`+0xF8`); the places' read cannot take a C++ detour (its caller keeps `rdx`: every game crashed) | `traffic-police.md` |
 | 13.232 | Which targets an NPC's senses trace: every one only while the NPC is within its tick distance of the local V, farther only `Player`-typed bodies (the local V); `senses_tracing.csv` (who traces whom by type and attitude); a visible object's type, `IsAgentVisible`, the senses' LOD switch; why the ganger farther from the host's V never saw the puppet | `combat.md` |
+| 13.233 | PhysX's solver faulted after a held proxy blew up: `ScBeforeSolverTask`'s `BodySim::updateForces` read the static touch count of an island `-1` (an active dynamic body in no island); a car about to blow up leaves the kinematic hold first | `vehicles.md` |
 
 ## Top traps (one line each)
 

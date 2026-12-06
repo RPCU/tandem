@@ -1045,3 +1045,34 @@ The partner of pair-crowd-crossings (instance c, main 47708dc5, with
   no dangling agent in any poll, no `body not hidden`. [2.5-verified]
   While it was proven, a guest kept its own crowd by default (`own_crowd =
 keep`, `regions.md` §6); `suppress` is the default again since.
+
+### 13.233 PhysX's solver faulted a fraction of a second after a held proxy blew up (2026-12-06, the pair-partner-riders crash of main b7205a32 on instance c, the partner: its minidump in the instance's `ReportQueue`, `PhysX3_x64.dll` of 2.50 read; not run)
+
+- **The fault**: `EXCEPTION_ACCESS_VIOLATION` reading `0x9CB7295EC` at
+  `PhysX3_x64.dll+0x12CA9F` on a job thread, no frame of tandem's on any
+  stack, the game thread idle. The task is PhysX 3.4's `ScBeforeSolverTask`
+  (`+0x1125A0`, its vtable `+0x2157B0`: up to 256 node indices at `+0x28`,
+  their count `+0x428`, dt `+0x42C`, the adaptive-force flag `+0x440`):
+  each body active in the accurate island graph gets `BodySim::updateForces`
+  (`+0x12C910`). Its adaptive-force branch, taken for a body with an
+  acceleration (a force) applied that frame, reads the body's island's
+  static touch count: the island id (`[[scene+0x748]+0x1A0][node>>6]`) was
+  `0xFFFFFFFF`, a node the graph lists as an active dynamic body with no
+  island, and `[ids+0x118][-1]` faulted. [2.5-static]
+- **What preceded it** (the partner's log): its proxy of the host's car
+  16777826, held kinematic by the vehicle move (§13.155, bit `0x100`), blew
+  up at the owner's word (`street: vehicle … blows up`, the health pool's
+  minimum: the game's own explosion) 13 ms after its two proxy riders died
+  in it, at least 0.17 s before the fault, beside 48 pieces of a broken
+  prop that the props sync had put there. The last rider spawn of
+  `partner riders` on that game was 29 s before: not involved.
+  [2.5-verified: the log]
+- **The likeliest cause** (the body is not in the dump: no heap): the
+  game's explosion and destruction on a kinematic vehicle, which vanilla
+  never blows up (a traffic car's state bit `0x1` keeps it simulated), the
+  body's physics state changing under it with forces pending. Five earlier
+  proxy blow-ups (2026-11-29 to 12-01) did not crash. [2.5-unverified]
+- **tandem since**: a proxy or car copy about to blow up leaves the
+  kinematic hold first and is never held again
+  (`TandemVehicleMoves.Unhold`): the explosion acts on a simulated car,
+  teleported to its owner's wreck from then on. [2.5-unverified]
