@@ -1795,8 +1795,8 @@ pat() {
   fail "the partner's V did not come to $1 ($where) within 60 s (last: ${line:-not settled})"
 }
 # take_car [partner]: our V (the partner's) at the wheel of its own car. The
-# pilot calls it (summon-car.pilot: the save's first car when none is
-# active); once it is said parked, where it arrived or where it stuck on its
+# pilot calls it (summon-car.pilot: V's active car, the save's first car
+# only when none is active; the test reset sent the last one away); once it is said parked, where it arrived or where it stuck on its
 # way (the summon never ending: 41 m off, 2026-11-28; pair-car-gunfight,
 # 2026-12-06), a V over 6 m from it is put 3.5 m from it on its own side,
 # facing it, then gets in at the wheel by the door (mount-car.pilot).
