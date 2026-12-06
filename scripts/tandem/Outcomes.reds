@@ -358,7 +358,7 @@ public class TandemOutcomes {
     }
     let body = hitEvent.target as ScriptedPuppet;
     let record = data.GetAttackDefinition().GetRecord();
-    TandemNative.LogDebug(s"outcomes: our hit on proxy \(TandemCombat.ProxyNpc(this.m_game, hitEvent.target)) sent nothing: type \(EnumInt(data.GetAttackType())), attack \(IsDefined(record) ? TandemNames.Of(record.GetID()) : "none"), \(hitEvent.attackComputed.GetTotalAttackValue(gamedataStatPoolType.Health)) damage left, dead \(IsDefined(body) && body.IsDead()), blocked \(data.HasFlag(hitFlag.WasBlocked)), deflected \(data.HasFlag(hitFlag.WasDeflected)), dodged \(data.HasFlag(hitFlag.WasDodged) || data.HasFlag(hitFlag.WasEvaded)), no damage \(data.HasFlag(hitFlag.DealNoDamage)), immortal \(data.HasFlag(hitFlag.ImmortalTarget))");
+    TandemNative.LogDebug(s"outcomes: our hit on proxy \(TandemCombat.ProxyNpc(this.m_game, hitEvent.target)) sent nothing: type \(EnumInt(data.GetAttackType())), attack \(IsDefined(record) ? TandemNames.Of(record.GetID()) : "none"), \(hitEvent.attackComputed.GetTotalAttackValue(gamedataStatPoolType.Health)) damage left, dead \(IsDefined(body) && body.IsDead()), blocked \(data.HasFlag(hitFlag.WasBlocked)), deflected \(data.HasFlag(hitFlag.WasDeflected)), dodged \(data.HasFlag(hitFlag.WasDodged) || data.HasFlag(hitFlag.WasEvaded)), no damage \(data.HasFlag(hitFlag.DealNoDamage)) (by \(TandemCombat.FlagSource(data, hitFlag.DealNoDamage))), immortal \(data.HasFlag(hitFlag.ImmortalTarget))");
   }
 
   private func SendStrike(strike: ref<TandemStrike>, poise: Float) -> Void {

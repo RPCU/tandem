@@ -439,30 +439,25 @@ public abstract class TandemCombat {
     }
   }
 
-  // A hit the proxy's own immortality or invulnerability (DamageSystem's
-  // InvulnerabilityCheck: DealNoDamage) left without damage, and nothing
-  // else: not dodged, blocked, deflected, an instant kill, on a dead body.
-  public static func NulledByGodMode(hitEvent: ref<gameHitEvent>) -> Bool {
-    let data = hitEvent.attackData;
-    let body = hitEvent.target as ScriptedPuppet;
-    if !IsDefined(body) || body.IsDead() || !data.HasFlag(hitFlag.DealNoDamage) || data.HasFlag(hitFlag.Kill) {
+  // Guest: our V's hit on a proxy skips the proxy's own invulnerability
+  // check (its god mode or IsInvulnerable stat: a boss spawned protected,
+  // as its owner's). Flagged DealNoDamage there, the hit ended before
+  // DealDamages (DamageSystem.Process returns at once on that flag),
+  // unmeasured and unsent: its owner never judged it (boss-cerberus,
+  // boss-late-join, research §13.218). Measured and never applied here
+  // (DealOnProxy), it goes to the owner, whose pipeline applies its own
+  // immortality floor or invulnerability.
+  public static func OwnerJudgesProtection(game: GameInstance, hitEvent: ref<gameHitEvent>) -> Bool {
+    let npc = TandemCombat.ProxyNpc(game, hitEvent.target);
+    let player = GetPlayer(game);
+    if npc == 0u || hitEvent.projectionPipeline || !IsDefined(player) || hitEvent.attackData.GetInstigator() != player {
       return false;
     }
-    let avoided = data.HasFlag(hitFlag.WasDodged) || data.HasFlag(hitFlag.WasEvaded) || data.HasFlag(hitFlag.WasBlocked) || data.HasFlag(hitFlag.WasDeflected);
-    return !avoided && TandemNpcs.Protected(body);
-  }
-
-  // The proxy's own god mode (a boss spawned immortal or invulnerable, as
-  // its owner's) left nothing to measure: its owner's game judges the hit,
-  // as it does every other, so what the hit would take goes to it
-  // (boss-cerberus, boss-late-join, research §13.218).
-  public static func ForOwnerToJudge(npc: Uint32, hitEvent: ref<gameHitEvent>, damage: Float) -> Float {
-    if damage > 0.0 || !TandemCombat.NulledByGodMode(hitEvent) {
-      return damage;
+    let body = hitEvent.target as ScriptedPuppet;
+    if IsDefined(body) && TandemNpcs.Protected(body) {
+      TandemNative.LogDebug(s"combat: our hit on proxy \(npc) skips its own god mode: its owner's game judges it");
     }
-    let would = hitEvent.attackComputed.GetTotalAttackValue(gamedataStatPoolType.Health);
-    TandemNative.LogDebug(s"combat: hit on proxy \(npc) nulled by its own god mode: \(would) to its owner, whose game judges it");
-    return would;
+    return true;
   }
 
   // A hit on a proxy: what it would take, measured, not applied; sent to
@@ -476,7 +471,6 @@ public abstract class TandemCombat {
         damage += dealt.value;
       }
     }
-    damage = TandemCombat.ForOwnerToJudge(npc, hitEvent, damage);
     let instigator = hitEvent.attackData.GetInstigator();
     let outcomes = TandemOutcomes.Of(game);
     // A device's blast our V set off: the host's copy of it does the damage
@@ -1098,9 +1092,12 @@ protected cb func OnStatusEffectApplied(evt: ref<ApplyStatusEffectEvent>) -> Boo
 // Host: a remote player's puppet is invulnerable here (its record's), so
 // the game would end each hit on it now, as "no damage". Its hits must go
 // on to DealDamages, where they are sent to that player's game (above).
+// Guest: so must our V's hits on a proxy, whose protection is its owner's
+// to apply (TandemCombat.OwnerJudgesProtection).
 @wrapMethod(DamageSystem)
 private final func InvulnerabilityCheck(hitEvent: ref<gameHitEvent>, cache: ref<CacheData>) {
-  if TandemCombat.PuppetPlayer(GetGameInstance(), hitEvent.target) != 0u {
+  let game = GetGameInstance();
+  if TandemCombat.PuppetPlayer(game, hitEvent.target) != 0u || TandemCombat.OwnerJudgesProtection(game, hitEvent) {
     return;
   }
   wrappedMethod(hitEvent, cache);
