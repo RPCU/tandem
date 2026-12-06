@@ -126,6 +126,9 @@ public native class TandemObjects extends IScriptable {
   public static native func PropDrawn(entity: EntityID, part: Int32) -> TandemPropPose
   // Another game moves this prop now.
   public static native func PropTheirs(entity: EntityID, part: Int32) -> Bool
+  // Another game's motion of this prop not taken here (a piece waiting for
+  // our fracture): its next state is heard as a new motion.
+  public static native func PropHearAgain(entity: EntityID, part: Int32) -> Void
   // The record's rests within `radius` of `position` (at most 32); those
   // put farther are forgotten.
   public static native func PropsAround(position: Vector4, radius: Float) -> array<TandemPropEvent>
@@ -141,12 +144,15 @@ public native class TandemObjects extends IScriptable {
   // before a state of it was told: 0 give it, 1 followed already, 2 refuse
   // it as broken here, 3 refuse it as no body here (props::AnswerPush).
   public static native func PushAnswer(body: Bool, broken: Bool, gone: Bool, following: Bool, full: Bool) -> Int32
-  // Another game's part `part` of an entity, ours having `solid` meshes and
+  // Another game's part `part` of `entity`, ours having `solid` meshes and
   // colliders, `pieces` freed by our fractured destruction components before
-  // the first still whole (`whole`): 0 a body here, 1 wait for our fracture,
-  // 2 none here (props::PartHereOf). `since`: seconds since the first word
-  // that waited.
-  public static native func PartHere(part: Int32, solid: Int32, pieces: Int32, whole: Bool, since: Float) -> Int32
+  // `next`, the first not counted (0 none, 1 whole, 2 fractured, its pieces
+  // not freed): 0 a body here, 1 wait for our fracture, 2 none here, 3 gone
+  // here (our break of it long since), 4 break ours again (the session's
+  // break, mended here) (props::PartHereOf, with when our game last saw it
+  // break). `since`: seconds since the first word that waited; `rebroke`:
+  // ours broke it again already.
+  public static native func PartHere(entity: EntityID, part: Int32, solid: Int32, pieces: Int32, next: Int32, since: Float, rebroke: Bool) -> Int32
   // Whether the record's rest of this prop is to be put on our body now at
   // `pose` (once, never in a loop: props::Placed).
   public static native func PropDue(entity: EntityID, part: Int32, pose: Vector4) -> Bool

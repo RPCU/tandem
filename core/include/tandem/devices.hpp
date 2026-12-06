@@ -250,6 +250,9 @@ public:
   void Replaying(const proto::Fracture &fracture, std::uint64_t nowUs) {
     Note(fracture, nowUs, false);
   }
+  // When our game last saw a named part of this entity break this session
+  // (told, or another game's replayed here); none: never.
+  std::optional<std::uint64_t> BrokeAt(std::uint64_t entity) const;
   // A new session: nothing is remembered.
   void Clear();
   std::uint64_t Told() const { return m_told; }

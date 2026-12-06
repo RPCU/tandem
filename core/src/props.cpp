@@ -82,13 +82,27 @@ PushAnswer AnswerPush(bool body, bool broken, bool gone, bool following, bool fu
   return full ? PushAnswer::Absent : PushAnswer::Give;
 }
 
-PartHere PartHereOf(std::int32_t part, std::int32_t solid, std::int32_t pieces, bool whole,
-                    std::uint64_t sinceUs) {
+PartHere PartHereOf(std::int32_t part, std::int32_t solid, std::int32_t pieces, Uncounted next,
+                    std::uint64_t sinceUs, std::uint64_t brokeUs, bool rebroke) {
   if (part < 0)
     return PartHere::Absent;
   if (part < std::max(solid, 0) + std::max(pieces, 0))
     return PartHere::Here;
-  return whole && sinceUs < kFractureWaitUs ? PartHere::Wait : PartHere::Absent;
+  const bool broke = brokeUs != kNeverBroke;
+  const bool lately = broke && brokeUs < kFractureWaitUs;
+  switch (next) {
+  case Uncounted::Whole:
+    if (lately)
+      return PartHere::Wait;
+    if (broke && !rebroke)
+      return PartHere::Break;
+    return sinceUs < kFractureWaitUs ? PartHere::Wait : PartHere::Absent;
+  case Uncounted::Unfreed:
+    return lately || (!broke && sinceUs < kFractureWaitUs) ? PartHere::Wait : PartHere::Gone;
+  case Uncounted::None:
+    break;
+  }
+  return broke && pieces <= 0 ? PartHere::Gone : PartHere::Absent;
 }
 
 std::uint64_t ShieldUntil(bool held, std::uint64_t nowUs) {

@@ -472,6 +472,30 @@ TEST_CASE("fractures: a named part breaks once, whoever says it") {
   CHECK(glass.Ours(beside, 61'000'000));
 }
 
+TEST_CASE("fractures: when our game last saw an entity's named part break") {
+  devices::Fractures glass;
+  const proto::Fracture pole{
+      .entity = 0x3453E0A3F5B80EFF, .component = 0x11, .at = {1.f, 2.f, 3.f}};
+  auto lamp = pole; // another part of the same entity
+  lamp.component = 0x12;
+  auto other = pole; // the next lamp post
+  other.entity = 0x3453E0A3F5B80F00;
+  CHECK_FALSE(glass.BrokeAt(pole.entity).has_value());
+  // A late joiner's replay of the record, then our own break of another part.
+  CHECK(glass.Theirs(pole, 1'000'000));
+  CHECK(glass.BrokeAt(pole.entity) == 1'000'000u);
+  CHECK(glass.Ours(lamp, 5'000'000));
+  CHECK(glass.BrokeAt(pole.entity) == 5'000'000u);
+  CHECK_FALSE(glass.BrokeAt(other.entity).has_value());
+  // A replay that waited for our V: when it broke here.
+  glass.Replaying(other, 9'000'000);
+  CHECK(glass.BrokeAt(other.entity) == 9'000'000u);
+  // A nameless piece names no entity.
+  CHECK_FALSE(glass.BrokeAt(0).has_value());
+  glass.Clear();
+  CHECK_FALSE(glass.BrokeAt(pole.entity).has_value());
+}
+
 TEST_CASE("fractures: a world node's instance mended here breaks anew") {
   devices::Fractures glass;
   const proto::Fracture bag{

@@ -160,17 +160,34 @@ PushAnswer AnswerPush(bool body, bool broken, bool gone, bool following, bool fu
 // names no part: no game tells one (the owner follows pieces only), so a
 // part means the same body on every game once both fractured it. Another
 // game's word on `part`, ours having `solid` bodies and `pieces` freed by
-// the fractured components before the first still whole here (`whole`):
-// a body here (Here); past those while one of ours is whole, its piece of
-// a fracture not played here yet (the break is told beside its pieces'
-// motion, the engine fractures a frame or more after TriggerDestruction:
-// boss-sasquatch 2026-12-06, 16 pieces of a pole told in the tick its break
-// was replayed), Wait for it up to kFractureWaitUs after the first word
-// that waited; else none here (Absent: the lesser path).
+// the fractured components before `next`, the first destruction component
+// of ours not counted (None: no other), is a body here (Here); past those:
+// - `next` Whole (not fractured here): its piece of a fracture not played
+//   here yet (the break is told beside its pieces' motion, the engine
+//   fractures a frame or more after TriggerDestruction: boss-sasquatch
+//   2026-12-06, 16 pieces of a pole told in the tick its break was
+//   replayed): Wait for it up to kFractureWaitUs after the first word that
+//   waited, then none here (Absent: the lesser path). But one our game
+//   broke this session (`brokeUs` ago, by our hand or a replay; kNeverBroke:
+//   never) and shows whole again (our world mended it: streamed in again,
+//   a reload) is the session's break: Break ours again (its own trigger),
+//   once (`rebroke`: ours did already), and Wait for its pieces.
+// - Unfreed (fractured here, its pieces not freed): Wait within
+//   kFractureWaitUs of our break (of the first word when ours is not
+//   known), then Gone: they went (a pole's debris times out after 20 to
+//   50 s, research devices.md §13.222).
+// - None: Gone when no piece of ours is left of a break our game played
+//   (its destruction component went with its debris: proof-seated
+//   2026-12-06, the partner's pole replayed 54 s before the host's, mended
+//   by its reload, broke anew; 45 of the host's pieces "no physical body of
+//   that index here"), else Absent.
+// Gone is no lesser path: each game's debris is its own (props.md).
 inline constexpr std::uint64_t kFractureWaitUs = 2'000'000;
-enum class PartHere : std::uint8_t { Here = 0, Wait = 1, Absent = 2 };
-PartHere PartHereOf(std::int32_t part, std::int32_t solid, std::int32_t pieces, bool whole,
-                    std::uint64_t sinceUs);
+inline constexpr std::uint64_t kNeverBroke = UINT64_MAX;
+enum class PartHere : std::uint8_t { Here = 0, Wait = 1, Absent = 2, Gone = 3, Break = 4 };
+enum class Uncounted : std::uint8_t { None = 0, Whole = 1, Unfreed = 2 };
+PartHere PartHereOf(std::int32_t part, std::int32_t solid, std::int32_t pieces, Uncounted next,
+                    std::uint64_t sinceUs, std::uint64_t brokeUs, bool rebroke);
 
 // A prop as its owner's game has it now.
 struct Prop {

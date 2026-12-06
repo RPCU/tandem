@@ -311,28 +311,64 @@ TEST_CASE("every push on a prop ours runs is answered: given, followed, or refus
 
 TEST_CASE("another game's piece of a fracture waits for ours, then is the same body") {
   using props::PartHere;
+  using props::Uncounted;
+  constexpr auto never = props::kNeverBroke;
+  constexpr auto wait = props::kFractureWaitUs;
   // A lamp post: one mesh, one collider, its pole a destruction component.
   // Its meshes and collider are bodies whatever its pole is.
-  CHECK(props::PartHereOf(0, 2, 0, true, 0) == PartHere::Here);
-  CHECK(props::PartHereOf(1, 2, 0, true, 5'000'000) == PartHere::Here);
+  CHECK(props::PartHereOf(0, 2, 0, Uncounted::Whole, 0, never, false) == PartHere::Here);
+  CHECK(props::PartHereOf(1, 2, 0, Uncounted::Whole, 5'000'000, never, false) == PartHere::Here);
   // Its game fractured the pole and told piece 7 (part 9) in the tick its
   // break was replayed here: our pole is whole yet, the piece waits.
-  CHECK(props::PartHereOf(9, 2, 0, true, 0) == PartHere::Wait);
-  CHECK(props::PartHereOf(2, 2, 0, true, props::kFractureWaitUs - 1) == PartHere::Wait);
+  CHECK(props::PartHereOf(9, 2, 0, Uncounted::Whole, 0, never, false) == PartHere::Wait);
+  CHECK(props::PartHereOf(2, 2, 0, Uncounted::Whole, wait - 1, never, false) == PartHere::Wait);
+  // Our replay just triggered it: fractured, its pieces not freed yet.
+  CHECK(props::PartHereOf(9, 2, 0, Uncounted::Unfreed, 0, 50'000, false) == PartHere::Wait);
+  CHECK(props::PartHereOf(9, 2, 0, Uncounted::Whole, 0, 50'000, false) == PartHere::Wait);
   // Our fracture came (48 pieces): parts 2 to 49 are its pieces.
-  CHECK(props::PartHereOf(9, 2, 48, false, 100'000) == PartHere::Here);
-  CHECK(props::PartHereOf(49, 2, 48, false, 0) == PartHere::Here);
+  CHECK(props::PartHereOf(9, 2, 48, Uncounted::None, 100'000, 100'000, false) == PartHere::Here);
+  CHECK(props::PartHereOf(49, 2, 48, Uncounted::None, 0, never, false) == PartHere::Here);
   // A part past every piece of ours: none here, at once.
-  CHECK(props::PartHereOf(50, 2, 48, false, 0) == PartHere::Absent);
-  // Never fractured here within the wait: the lesser path.
-  CHECK(props::PartHereOf(9, 2, 0, true, props::kFractureWaitUs) == PartHere::Absent);
+  CHECK(props::PartHereOf(50, 2, 48, Uncounted::None, 0, never, false) == PartHere::Absent);
+  CHECK(props::PartHereOf(50, 2, 48, Uncounted::None, 0, 60'000'000, false) == PartHere::Absent);
+  // Never fractured here within the wait, nor by any break of ours: the
+  // lesser path.
+  CHECK(props::PartHereOf(9, 2, 0, Uncounted::Whole, wait, never, false) == PartHere::Absent);
   // An entity with no destruction component: nothing to wait for.
-  CHECK(props::PartHereOf(3, 3, 0, false, 0) == PartHere::Absent);
+  CHECK(props::PartHereOf(3, 3, 0, Uncounted::None, 0, never, false) == PartHere::Absent);
   // Two components, the first fractured here (5 pieces), the second whole:
   // the second's pieces wait.
-  CHECK(props::PartHereOf(5, 1, 5, true, 0) == PartHere::Here);
-  CHECK(props::PartHereOf(6, 1, 5, true, 0) == PartHere::Wait);
-  CHECK(props::PartHereOf(-1, 1, 5, true, 0) == PartHere::Absent);
+  CHECK(props::PartHereOf(5, 1, 5, Uncounted::Whole, 0, never, false) == PartHere::Here);
+  CHECK(props::PartHereOf(6, 1, 5, Uncounted::Whole, 0, never, false) == PartHere::Wait);
+  CHECK(props::PartHereOf(-1, 1, 5, Uncounted::Whole, 0, never, false) == PartHere::Absent);
+}
+
+TEST_CASE("another game's piece of a pole ours broke long since is gone here, not missing") {
+  using props::PartHere;
+  using props::Uncounted;
+  constexpr auto never = props::kNeverBroke;
+  constexpr auto wait = props::kFractureWaitUs;
+  // proof-seated 2026-12-06: the partner replayed the host's pole at its
+  // join; 54 s later the host's pole (whole again after its reload) broke
+  // anew and the host told its pieces. The partner's pole had no
+  // destruction component left (its debris timed out): gone, at once.
+  for (const std::int32_t part : {2, 29, 41})
+    CHECK(props::PartHereOf(part, 2, 0, Uncounted::None, 0, 54'000'000, false) == PartHere::Gone);
+  // Fractured here, its pieces never freed past the wait: gone too, our
+  // break known or not (the engine's own word: fractured).
+  CHECK(props::PartHereOf(9, 2, 0, Uncounted::Unfreed, 0, 54'000'000, false) == PartHere::Gone);
+  CHECK(props::PartHereOf(9, 2, 0, Uncounted::Unfreed, wait, never, false) == PartHere::Gone);
+  CHECK(props::PartHereOf(9, 2, 0, Uncounted::Unfreed, wait - 1, never, false) == PartHere::Wait);
+  // Our world mended a pole the session broke (our replay played 54 s ago):
+  // broken again by its own trigger, once, then waited for.
+  CHECK(props::PartHereOf(9, 2, 0, Uncounted::Whole, 0, 54'000'000, false) == PartHere::Break);
+  CHECK(props::PartHereOf(9, 2, 0, Uncounted::Whole, 0, 100'000, true) == PartHere::Wait);
+  // Our trigger did nothing: past the wait, the lesser path.
+  CHECK(props::PartHereOf(9, 2, 0, Uncounted::Whole, wait, wait, true) == PartHere::Absent);
+  CHECK(props::PartHereOf(9, 2, 0, Uncounted::Whole, wait - 1, wait, true) == PartHere::Wait);
+  // No destruction component and no break of ours to explain it: a part
+  // past the meshes names nothing here, a true mismatch.
+  CHECK(props::PartHereOf(3, 3, 0, Uncounted::None, 0, never, false) == PartHere::Absent);
 }
 
 TEST_CASE("our instance of another game's prop takes no damage while held or put, nor a second "
