@@ -11,6 +11,9 @@
 //   health low            the lowest our V's health went since the last
 //                         "health", read every tick: a hit's dip that
 //                         regeneration fills again within a second
+//   restrictions          what blocks our V's menus and phone: "BlockAllMenu
+//                         N, NoPhone N, phone view V" (stacks; the phone's
+//                         worlduiEntryVisibility, 2 forced hidden)
 //   stamina               our V's stamina, percent (2 decimals)
 //   dilation              yes: time dilation is on in our game (a
 //                         Sandevistan, a deflect's bullet time), else no
@@ -177,6 +180,8 @@ public class TandemTestQuery {
         value = FloatToStringPrec(percent, 2);
         system.StartHealthWatch(percent);
       }
+    } else if Equals(what, "restrictions") {
+      value = TandemRevive.Restrictions(game);
     } else if Equals(what, "stamina") {
       if IsDefined(player) {
         value = FloatToStringPrec(GameInstance.GetStatPoolsSystem(game).GetStatPoolValue(Cast<StatsObjectID>(player.GetEntityID()), gamedataStatPoolType.Stamina, true), 2);
@@ -337,7 +342,7 @@ public class TandemTestQuery {
       value = "unknown";
     }
     if Equals(value, "unknown") {
-      TandemNative.Log(s"test query: unknown: \(asked) (health [points], health low, item RECORD, money, fact NAME, journal PATH, position, mounted [player N | puppet], held [player N | puppet], npc ID health, threat puppet, device KIND attitude|puppet|target|alarm|mark, car marks, paint [puppet], attitude group NAME | npc ID|fresh|nearest | fresh, wanted, players, upload, prompt [player N | npc N], nameplate [path|apart] [player N], prop HEX, boss bar|effects|spots|target|targets|phase|hits|health|state)");
+      TandemNative.Log(s"test query: unknown: \(asked) (health [points], health low, restrictions, item RECORD, money, fact NAME, journal PATH, position, mounted [player N | puppet], held [player N | puppet], npc ID health, threat puppet, device KIND attitude|puppet|target|alarm|mark, car marks, paint [puppet], attitude group NAME | npc ID|fresh|nearest | fresh, wanted, players, upload, prompt [player N | npc N], nameplate [path|apart] [player N], prop HEX, boss bar|effects|spots|target|targets|phase|hits|health|state)");
       return;
     }
     TandemNative.Log(s"test query: \(asked) = \(value)");

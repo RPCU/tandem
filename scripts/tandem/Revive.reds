@@ -1549,10 +1549,71 @@ public class TandemRevive {
     // The death state's own effect (DeathEvents, final.reds 527775): its
     // exit stops it, but never twice is harmless.
     GameObjectEffectHelper.BreakEffectLoopEvent(player, n"dying");
+    this.TakeOffDeath(player);
     this.SendOurs(player);
     if was {
       TandemNative.Log(s"revive: our V is up, nothing of being down left (\(why))");
     }
+  }
+
+  // What the game's death put on our V (PlayerPuppet.OnDeath's wrap at the
+  // end of this file), off again: the menus and the phone as they were when
+  // it went down, a stack the save or a quest held before kept.
+  private func TakeOffDeath(player: ref<PlayerPuppet>) -> Void {
+    let seen = player.m_tandemDeathSeen;
+    if !seen {
+      return;
+    }
+    player.m_tandemDeathSeen = false;
+    let menusNow = TandemRevive.Stacks(player, t"GameplayRestriction.BlockAllMenu");
+    let phonesNow = TandemRevive.Stacks(player, t"GameplayRestriction.NoPhone");
+    let menus = TandemReviveRules.StacksOff(seen, player.m_tandemDeathMenus, menusNow);
+    let phones = TandemReviveRules.StacksOff(seen, player.m_tandemDeathPhones, phonesNow);
+    let effects = GameInstance.GetStatusEffectSystem(this.m_game);
+    if menus > 0u {
+      effects.RemoveStatusEffect(player.GetEntityID(), t"GameplayRestriction.BlockAllMenu", menus);
+    }
+    if phones > 0u {
+      effects.RemoveStatusEffect(player.GetEntityID(), t"GameplayRestriction.NoPhone", phones);
+    }
+    let view = TandemReviveRules.PhoneViewBack(seen, player.m_tandemDeathPhoneView, TandemRevive.PhoneView(this.m_game));
+    if view >= 0 {
+      TandemRevive.SetPhoneView(this.m_game, view);
+    }
+    TandemNative.Log(s"revive: what our death put on taken off: BlockAllMenu \(menus) of \(menusNow) (\(player.m_tandemDeathMenus) before), NoPhone \(phones) of \(phonesNow) (\(player.m_tandemDeathPhones) before), the phone \(view >= 0 ? "no longer hidden" : "left as it was")");
+  }
+
+  // Stacks of a status effect on our V (0: none).
+  public static func Stacks(player: ref<PlayerPuppet>, effect: TweakDBID) -> Uint32 {
+    let applied = StatusEffectHelper.GetStatusEffectByID(player, effect);
+    return IsDefined(applied) ? applied.GetStackCount() : 0u;
+  }
+
+  // The phone's visibility (worlduiEntryVisibility: 0 by tier, 1 forced
+  // shown, 2 forced hidden), as PlayerPuppet.ForceClosePhone writes it
+  // (final.reds 2.50:49570) and the phone system reads it (:230480).
+  public static func PhoneView(game: GameInstance) -> Int32 {
+    let board = GameInstance.GetBlackboardSystem(game).Get(GetAllBlackboardDefs().UI_ComDevice);
+    if !IsDefined(board) {
+      return 0;
+    }
+    return EnumInt(FromVariant<worlduiEntryVisibility>(board.GetVariant(GetAllBlackboardDefs().UI_ComDevice.PhoneVisibility)));
+  }
+
+  public static func SetPhoneView(game: GameInstance, view: Int32) -> Void {
+    let board = GameInstance.GetBlackboardSystem(game).Get(GetAllBlackboardDefs().UI_ComDevice);
+    if IsDefined(board) {
+      board.SetVariant(GetAllBlackboardDefs().UI_ComDevice.PhoneVisibility, ToVariant(IntEnum<worlduiEntryVisibility>(view)), true);
+    }
+  }
+
+  // (test) "test query restrictions": what blocks our V's menus and phone.
+  public static func Restrictions(game: GameInstance) -> String {
+    let player = GetPlayer(game);
+    if !IsDefined(player) {
+      return "none";
+    }
+    return s"BlockAllMenu \(TandemRevive.Stacks(player, t"GameplayRestriction.BlockAllMenu")), NoPhone \(TandemRevive.Stacks(player, t"GameplayRestriction.NoPhone")), phone view \(TandemRevive.PhoneView(game))";
   }
 
   // Two seconds after getting up the player state machine must be past its
@@ -2236,6 +2297,38 @@ protected const final func ToDeath(const stateContext: ref<StateContext>, const 
     return true;
   }
   return TandemRevive.AtFloor(scriptInterface.executionOwner);
+}
+
+// The game's death (final.reds 2.50:49555) blocks V's menus
+// (GameplayRestriction.BlockAllMenu) and phone (NoPhone, the phone forced
+// hidden), for the death screen; nothing of the game's takes them off again
+// (OnResurrected, :49488), and our downed V dies so (the Immortal override
+// is refused, engine/revive.md §13.20): a revived V kept them for the rest
+// of the session. What V held before the death is noted on it, and
+// TandemRevive.ClearDown takes off the rest on getting up. Only the
+// puppet's own fields are written.
+@addField(PlayerPuppet)
+public let m_tandemDeathSeen: Bool;
+
+@addField(PlayerPuppet)
+public let m_tandemDeathMenus: Uint32;
+
+@addField(PlayerPuppet)
+public let m_tandemDeathPhones: Uint32;
+
+@addField(PlayerPuppet)
+public let m_tandemDeathPhoneView: Int32;
+
+@wrapMethod(PlayerPuppet)
+protected cb func OnDeath(evt: ref<gameDeathEvent>) -> Bool {
+  // A second death while down: what it held before the first stays noted.
+  if !this.m_tandemDeathSeen {
+    this.m_tandemDeathMenus = TandemRevive.Stacks(this, t"GameplayRestriction.BlockAllMenu");
+    this.m_tandemDeathPhones = TandemRevive.Stacks(this, t"GameplayRestriction.NoPhone");
+    this.m_tandemDeathPhoneView = TandemRevive.PhoneView(this.GetGame());
+    this.m_tandemDeathSeen = true;
+  }
+  return wrappedMethod(evt);
 }
 
 @wrapMethod(PlayerPuppet)

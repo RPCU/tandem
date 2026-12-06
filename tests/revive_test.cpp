@@ -63,6 +63,24 @@ TEST_CASE("revive: our V's protection and its holds") {
   CHECK_FALSE(revive::SeatsWhenUp(true, revive::kUp, true));
 }
 
+TEST_CASE("revive: up again, what the death put on taken off, the rest kept") {
+  // The death added one stack to none, or one to the save's own.
+  CHECK(revive::StacksOff(true, 0, 1) == 1);
+  CHECK(revive::StacksOff(true, 1, 2) == 1);
+  // Not stackable: the save's own stack refreshed, none added; or gone since.
+  CHECK(revive::StacksOff(true, 1, 1) == 0);
+  CHECK(revive::StacksOff(true, 2, 1) == 0);
+  // No death seen (Second Heart, a test's god mode): nothing is ours.
+  CHECK(revive::StacksOff(false, 0, 1) == 0);
+  // The phone forced hidden by the death: back as it was.
+  CHECK(revive::PhoneViewBack(true, 0, revive::kPhoneForceHide) == 0);
+  CHECK(revive::PhoneViewBack(true, 1, revive::kPhoneForceHide) == 1);
+  // Hidden before the death, changed since, or no death seen: left.
+  CHECK(revive::PhoneViewBack(true, revive::kPhoneForceHide, revive::kPhoneForceHide) == -1);
+  CHECK(revive::PhoneViewBack(true, 0, 1) == -1);
+  CHECK(revive::PhoneViewBack(false, 0, revive::kPhoneForceHide) == -1);
+}
+
 TEST_CASE("revive: up again, at 40 % ours, 20 % Second Heart's, a grace of 3 s") {
   CHECK(revive::UpHealth(true, true) == 40.0f);
   CHECK(revive::UpHealth(true, false) == 40.0f);

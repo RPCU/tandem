@@ -72,6 +72,16 @@ bool GraceOver(bool invulnerable, std::int32_t life, float graceUntil, float now
 inline constexpr float kUpHealth = 40.0f;
 inline constexpr float kSecondHeartHealth = 20.0f;
 float UpHealth(bool ours, bool protect);
+// What the game's death (PlayerPuppet.OnDeath) put on our V, taken off on
+// getting up: the stacks of a restriction (BlockAllMenu, NoPhone) beyond
+// those it held when it died (`seen`: our V's death was seen); the ones it
+// held before stay.
+std::uint32_t StacksOff(bool seen, std::uint32_t before, std::uint32_t now);
+// The phone's visibility (UI_ComDevice.PhoneVisibility, worlduiEntryVisibility:
+// 0 by tier, 1 forced shown, 2 forced hidden) to put back on getting up, -1
+// to leave it: the death forced it hidden, and nothing since changed it.
+inline constexpr std::int32_t kPhoneForceHide = 2;
+std::int32_t PhoneViewBack(bool seen, std::int32_t before, std::int32_t now);
 
 // What our V's death becomes.
 enum class Fall : std::uint8_t {
