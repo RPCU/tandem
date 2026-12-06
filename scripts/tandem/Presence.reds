@@ -1098,8 +1098,11 @@ public class TandemPresenceSync {
       return false;
     }
     // Not the hits tandem builds itself: a report shown on a puppet, a hit
-    // another game computed, a proxy's real shot at our V (Shots.reds).
-    if hitEvent.attackData.HasFlag(hitFlag.DealNoDamage) {
+    // another game computed, a proxy's real shot at our V (Shots.reds),
+    // and a guest's strike on our NPC, which its puppet makes, a ranged one
+    // just after its drawn bullet (Outcomes.reds StrikeHit: every shot of
+    // a guest's on our NPCs was dropped here, pair-car-gunfight 2026-12-06).
+    if hitEvent.attackData.HasFlag(hitFlag.DealNoDamage) || IsDefined(hitEvent.tandemStrike) {
       return false;
     }
     let system = GameInstance.GetScriptableSystemsContainer(this.m_game).Get(n"TandemSystem") as TandemSystem;
