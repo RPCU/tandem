@@ -2400,8 +2400,9 @@ public class TandemNpcs {
     if tick == known.sightTick || !IsDefined(senses) {
       return;
     }
-    senses.SetTickDistanceOverride(tick > 0.0 ? tick : -1.0);
-    TandemNative.LogDebug(s"senses: our npc \(known.npc) \(TandemNames.Of(npc.GetRecordID())) traces every target to \(tick) m from our V (was \(known.sightTick); hostile to a puppet \(hostile), nearest puppet \(nearest) m)");
+    // False: the component has no sensor (research §13.232, +0x120).
+    let took = senses.SetTickDistanceOverride(tick > 0.0 ? tick : -1.0);
+    TandemNative.LogDebug(s"senses: our npc \(known.npc) \(TandemNames.Of(npc.GetRecordID())) traces every target to \(tick) m from our V (was \(known.sightTick); hostile to a puppet \(hostile), nearest puppet \(nearest) m; sensor \(took), senses on \(senses.IsEnabled()))");
     known.sightTick = tick;
   }
 
