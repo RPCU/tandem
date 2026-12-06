@@ -1187,7 +1187,7 @@ public class TandemDevices extends ScriptableSystem {
                 taken += 1;
               }
               near = near == 0.0 ? far : MinF(near, far);
-              TandemNative.LogDebug(s"devices: \(looking.name) \(after) s on, investigator \(EntityID.ToDebugStringDecimal(id)): reaction \(doing) (wanted \(wants)), \(EnumValueToString("gamedataNPCHighLevelState", Cast<Int64>(EnumInt(npc.GetHighLevelStateFromBlackboard())))), \(far) m off, a walk of \(TandemDevices.WalkLength(game, npc.GetWorldPosition(), spot)) m to its spot (-1: none); \(TandemDevices.LookerReport(npc, at))");
+              TandemNative.LogDebug(s"devices: \(looking.name) \(after) s on, investigator \(EntityID.ToDebugStringDecimal(id)): reaction \(doing) (wanted \(wants)), \(EnumValueToString("gamedataNPCHighLevelState", Cast<Int64>(EnumInt(npc.GetHighLevelStateFromBlackboard())))), \(far) m off, a walk of \(TandemDevices.WalkLength(game, npc.GetWorldPosition(), spot)) m to its spot (-1: none); \(TandemDevices.StimSourceReport(npc, at, IsDefined(active) ? active : desired)); \(TandemDevices.LookerReport(npc, at))");
             }
           }
           if last {
@@ -1271,6 +1271,26 @@ public class TandemDevices extends ScriptableSystem {
     }
     let spots = body.GetNodePosition();
     return ArraySize(spots) > 0 ? spots[0] : body.GetWorldPosition();
+  }
+
+  // Where a reaction sends its NPC: its stimSource (the behaviour's
+  // StimSource, ReactionManagerTask.UpdateArguments, final.reds (2.50):471190;
+  // the tree's MoveToStimSourceInvestigate walks there, tolerance 0),
+  // which GetStimSource (69313) took as the stimulus's movePositions point
+  // nearest the NPC with a CalculatePathForCharacter path, else the
+  // stimulus's own position: how far it is from the NPC and the device, the
+  // walk to it as that call finds it now (-1: none), and how many
+  // investigation spots the stimulus carried (research §13.205).
+  public static func StimSourceReport(npc: ref<ScriptedPuppet>, at: Vector4, data: ref<AIReactionData>) -> String {
+    if !IsDefined(data) {
+      return "no reaction data";
+    }
+    let here = npc.GetWorldPosition();
+    let source = data.stimSource;
+    let path = GameInstance.GetAINavigationSystem(npc.GetGame()).CalculatePathForCharacter(here, source, 0.0, npc);
+    let walk = IsDefined(path) ? path.CalculateLength() : -1.0;
+    let spots = data.stimInvestigateData.investigationSpots;
+    return s"stim source \(Vector4.Distance(source, here)) m from it, \(Vector4.Distance(source, at)) m from the device (\(source.X) \(source.Y) \(source.Z)), its walk \(walk) m, \(ArraySize(spots)) spot(s) in the stimulus";
   }
 
   // An NPC's walk to `to` on the human navmesh: its length, or -1 for none.
@@ -2623,7 +2643,9 @@ protected cb func OnReactionBehaviorStatus(evt: ref<ReactionBehaviorStatus>) -> 
   let active = this.m_activeReaction;
   if TandemNative.IsStarted() && IsDefined(evt) && NotEquals(evt.status, AIbehaviorUpdateOutcome.IN_PROGRESS) && IsDefined(active) && Equals(active.reactionBehaviorName, gamedataOutput.DeviceInvestigate) {
     let flag = this.GetPuppetReactionBlackboard().GetBool(GetAllBlackboardDefs().PuppetReaction.exitReactionFlag);
-    TandemNative.LogDebug(s"devices: npc \(EntityID.ToDebugStringDecimal(this.GetOwner().GetEntityID())) ends its DeviceInvestigate: status \(EnumInt(evt.status)), its data \(IsDefined(evt.reactionData)), a reaction desired \(IsDefined(this.m_desiredReaction)), pending \(IsDefined(this.m_pendingReaction)), exit flag \(flag), \(EnumValueToString("gamedataNPCHighLevelState", Cast<Int64>(EnumInt(this.m_highLevelState))))");
+    let here = this.GetOwner().GetWorldPosition();
+    let source = active.stimSource;
+    TandemNative.LogDebug(s"devices: npc \(EntityID.ToDebugStringDecimal(this.GetOwner().GetEntityID())) ends its DeviceInvestigate: status \(EnumInt(evt.status)), its data \(IsDefined(evt.reactionData)), a reaction desired \(IsDefined(this.m_desiredReaction)), pending \(IsDefined(this.m_pendingReaction)), exit flag \(flag), \(EnumValueToString("gamedataNPCHighLevelState", Cast<Int64>(EnumInt(this.m_highLevelState)))), its stim source \(Vector4.Distance(source, here)) m off (\(source.X) \(source.Y) \(source.Z))");
   }
   return wrappedMethod(evt);
 }
