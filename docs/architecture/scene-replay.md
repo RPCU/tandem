@@ -824,7 +824,11 @@ pick … said for the players near (a silent option)` / `was spoken` on the
   back is lent at once, never pacified or faded first: the guest's Misty
   hub, up as its scene began, was gone 27 s on, after she was held back
   and lent (2026-12-06, research §13.240; not yet run in game).
-  `listen: our conversation's hub up|gone` logs the owner's hub. A
+  `listen: our conversation's hub up|gone` logs the owner's hub. The
+  scene playing is the one whose node the quest hook let run: a node the
+  freeze refuses is none (a guest near the host, Viktor's refused
+  dialogue said to be its conversation, 0 actors: pair-listen-guest and
+  pair-listen-host, 2026-12-06). A
   frozen guest runs the side characters' phase
   (`default_dialogs.questphase`) as its own surroundings, but for its
   journal, phone and map pin nodes and the conversations that are a

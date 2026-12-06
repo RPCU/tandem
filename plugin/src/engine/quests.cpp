@@ -527,21 +527,31 @@ void TellObserver(std::uintptr_t phase) {
   Observer::Get().Phase(ResourceOf(phase));
 }
 
-std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, void *outputs) {
-  // Scene privacy (scenes.cpp): which scene runs, on every game.
+// A node let through: run. Scene privacy and listening in (scenes.cpp) hear
+// of a scene node only here, as it runs: a refused one (a guest's side
+// character's conversation near the host) took the scene playing for one
+// its V was not in, and its V's conversation was said to be that one
+// (pair-listen-guest and pair-listen-host, 2026-12-06: "our conversation
+// 0xdc84f496178163ff plays … 0 actor(s)" on a guest no dialogue of Viktor's
+// had started for).
+std::uint8_t Run(void *phase, void *node, void *context, const void *socket, void *outputs) {
   ObserveSceneNode(node);
+  return g_original(phase, node, context, socket, outputs);
+}
+
+std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, void *outputs) {
   if (Observer::On())
     TellObserver(reinterpret_cast<std::uintptr_t>(phase));
   if (g_phaseNotes.load(std::memory_order_relaxed))
     NotePhase(reinterpret_cast<std::uintptr_t>(phase), reinterpret_cast<std::uintptr_t>(context));
   const bool tracing = g_trace.load(std::memory_order_relaxed);
   if ((!g_active.load(std::memory_order_relaxed) && !tracing) || t_replaying)
-    return g_original(phase, node, context, socket, outputs);
+    return Run(phase, node, context, socket, outputs);
   // The host's world nodes and variants, set by us on this thread: those two
   // node types run; anything else they lead to is frozen as before.
   if (t_worldToggles && IsWorldToggle(node)) {
     g_togglesPassed.fetch_add(1, std::memory_order_relaxed);
-    return g_original(phase, node, context, socket, outputs);
+    return Run(phase, node, context, socket, outputs);
   }
 
   const auto phaseAddress = reinterpret_cast<std::uintptr_t>(phase);
@@ -551,11 +561,11 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
   if (!ReadPath(phaseAddress, path) ||
       !ReadAt(reinterpret_cast<std::uintptr_t>(node) + kNodeId, nodeId) ||
       !ReadAt(reinterpret_cast<std::uintptr_t>(socket), socketName))
-    return g_original(phase, node, context, socket, outputs); // unreadable: never guess
+    return Run(phase, node, context, socket, outputs); // unreadable: never guess
   if (tracing)
     Trace(phaseAddress, path, node, nodeId, reinterpret_cast<std::uintptr_t>(context));
   if (!g_active.load(std::memory_order_relaxed))
-    return g_original(phase, node, context, socket, outputs);
+    return Run(phase, node, context, socket, outputs);
 
   // Decided under the lock, run outside it: nodes run nested graphs, which
   // come back here on the same thread. Nothing is logged under the lock
@@ -595,7 +605,7 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
                 scene, SceneName(scene), conversations::Name(conversation),
                 conversation == conversations::Kind::Mixed ? ", its quest options closed" : "");
     }
-    return g_original(phase, node, context, socket, outputs);
+    return Run(phase, node, context, socket, outputs);
   }
   const auto hash = HashOf(path);
   const auto depth = path.size();
