@@ -2095,6 +2095,24 @@ host logs).
   whether the NPC's senses are on and the `senses:` line whether the
   override reached a sensor, to settle the gangers' case on the next run.
   [2.5-verified] the readings
+- **Senses off on an NPC we run is vanilla's (pair-car-gunfight-guest
+  15:19 and boss-cerberus 15:17, instance a, main 3c490b35).** The test
+  ganger read `its senses on true`, our V and the puppet at 100, visible,
+  its combat target one then the other, from 2 s after its spawn until
+  it lay defeated (15:20:40: `npcs: 92 lies defeated`); from then on
+  `senses on false`, 0 threats. Cerberus read `senses on true` until
+  `boss kill`, then `false`, `dead true`. Vanilla switches the component
+  off on a death and a defeat (`SenseComponent.OnDeath`/`OnDefeated`,
+  `ToggleComponent(false)`, `final.reds:155860`), on an incapacitated
+  puppet (`ScriptedPuppet.OnIncapacitated`, `:21818`) and on a crowd NPC
+  (`UnregisterAggressiveNPC`, `:130178`; on only while it is aggressive,
+  `TriggerAggressiveCrowdBehavior`, `:146386`): the ambient NPCs' lines
+  `senses: our npc … senses on false` (records our table does not name)
+  are those. Nothing of ours turns an NPC's senses off but
+  `TandemProxies.Pacify` (proxies, held-back NPCs), and an override of 0
+  in that line means none (`SetTickDistanceOverride(-1)`). The report
+  now adds `defeated`, the `senses:` line `crowd`. [2.5-verified] the
+  readings; [2.5-static] the vanilla calls
 
 ### 13.235 A boss's grab finds the Player collision layer alone: no puppet is on it (2026-12-06, `base\gameplay\game_effects\melee.es` read offline with `tools/archive/cr2w.py` from the archive cache, the boss-sasquatch logs of main d84e2489 and earlier, `final.reds (2.50)`; not run)
 
