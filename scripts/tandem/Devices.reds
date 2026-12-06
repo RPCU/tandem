@@ -2610,6 +2610,24 @@ protected func Notify(notifier: ref<ActionNotifier>, action: ref<ScriptableDevic
   TandemDevices.QueueHack(this, action);
 }
 
+// A lure's investigation ending, in the debug log: how (its behaviour's
+// status: 1 success, the subtree left; 2 failure, ReactionManagerTask had
+// no reaction to start or the exit flag was raised, final.reds (2.50):471158),
+// whether a reaction waits (desired) and the NPC's state. The guest's own
+// NPCs called by its own lure voiced stlh_curious (the startup of the
+// look, its HearDeviceNoise actions) and had no reaction 3 s after it,
+// where the host's looked for 5.6 s and one walked (research §13.205).
+// job thread safe: it reads and writes a log line, no state of ours
+@wrapMethod(ReactionManagerComponent)
+protected cb func OnReactionBehaviorStatus(evt: ref<ReactionBehaviorStatus>) -> Bool {
+  let active = this.m_activeReaction;
+  if TandemNative.IsStarted() && IsDefined(evt) && NotEquals(evt.status, AIbehaviorUpdateOutcome.IN_PROGRESS) && IsDefined(active) && Equals(active.reactionBehaviorName, gamedataOutput.DeviceInvestigate) {
+    let flag = this.GetPuppetReactionBlackboard().GetBool(GetAllBlackboardDefs().PuppetReaction.exitReactionFlag);
+    TandemNative.LogDebug(s"devices: npc \(EntityID.ToDebugStringDecimal(this.GetOwner().GetEntityID())) ends its DeviceInvestigate: status \(EnumInt(evt.status)), its data \(IsDefined(evt.reactionData)), a reaction desired \(IsDefined(this.m_desiredReaction)), pending \(IsDefined(this.m_pendingReaction)), exit flag \(flag), \(EnumValueToString("gamedataNPCHighLevelState", Cast<Int64>(EnumInt(this.m_highLevelState))))");
+  }
+  return wrappedMethod(evt);
+}
+
 // A guest's barrel, set off on the host's copy from its puppet: what
 // ExplosiveDevice.OnForceDetonate does (final.reds:120801), with the V's
 // puppet as the instigator of its death and its blast instead of the

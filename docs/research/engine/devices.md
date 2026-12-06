@@ -1023,6 +1023,41 @@ Source: `final.reds (2.50)`; pair-device-distract (b32,
   `Runtime::PuppetPlayer` non-zero), and `LookersReport` looks 3 s after
   the action too, naming each squad member as that choice reads it.
   [2.5-untested]
+- **The tree has no ticket.** `base\gameplay\ai\behaviors\reactions\device_investigate.behavior`
+  (read offline, `tools/archive/cr2w.py`; records named by CET's
+  `tweakdbstr.kark`, flats read from `tweakdb_ep1.bin`), gated by the
+  signal `DeviceInvestigate` under `ReactionManagerTask` (471154: no
+  desired reaction at its start, or the exit flag, fails it): a sequence
+  of `IncrimentStimThreshold`, `ReactionsActions.HearDeviceNoiseSelector`
+  (turn and look: startup 0.77 s voicing `stlh_curious` at 0.3 s and
+  sending `npcDistracted`, which takes the device's `Distract` stimulus
+  off, loop 3.3 s, recovery 1.57 s; `ReactionsActions.Success` last), then
+  `SetDeviceInvestigationData` over `ReactionsActions.MoveToStimSourceInvestigate`
+  (activation `Condition.CalculatePathToStimSource`, walk to
+  `StimSource`, no ticket), `ReactionsActions.RotateToDistractionSource`,
+  `ReactionsActions.DeviceInvestigationSelector` (`stlh_investigate`),
+  under the look `ReactionsActions.DeviceInvestigationLookat`. Only
+  `ReactionsActions.InvestigateTicket` names `Tickets.Investigate`, and
+  no tree read here runs it: the walkers' 5 s is the look's 5.6 s, not
+  the ticket's timeout. [2.5-verified] the files; that the ticket plays
+  no part [inferred]
+- **Leftovers on the partner.** At main b02708b0 pair-device-distract
+  (09:07, `.cache/scenarios/pair-device-distract-090711-on-a`, instance
+  c's log) failed on a fight: the partner's two gangers of
+  pair-device-distract-guest (08:51), still there, hostile to both Vs by
+  then, saw the partner's V by the machine 3 s after the host's lure
+  (detection 100, `start_combat`), and every crowd NPC of both games
+  followed into combat. A partner game is solo at its test reset, which
+  kept every earlier scenario's NPCs; 08:51's crowd squad held a ganger an
+  08:46 scenario left (`10294067`, held back since 08:49), in 09:07's too,
+  where the partner's crowd took `DeviceInvestigate` all the same. The
+  solo reset now deletes them (`TandemTestReset.DeleteLeftovers`).
+  Pair-device-distract-guest (08:51) is not explained by it: the
+  partner's 2, called by its own lure, voiced `stlh_curious` once (2.2 s
+  after the action, the host's at 1.1 and 1.4 s) and had no reaction 3 s
+  on, their `StimTarget` the machine, Relaxed; how each investigation
+  ends is now logged (`devices: npc N ends its DeviceInvestigate: status
+…`). [2.5-verified] the runs; the fight's cause [2.5-verified]
 - Used: core `devices::PrimeSeconds`, `GlitchIsTheHacks`, `Devices.reds`
   `RunHack`, `RunPrimed`, `ListInvestigators` (the living NPCs within the
   stimulus range added to the device's list, the action 0.3 s later, the

@@ -119,7 +119,12 @@ foot, at the test field, …)` listing what it could not clear (a scene
 of tier 2 and up, a background scene the scene system counts V in at
 tier 1, combat, a grapple, a body carried, police heat, a menu or the phone open,
 time dilated, health), or `test reset: failed (…)`, which fails the
-scenario. Ready, `test-reset` asks `test choice` and, while a dialogue's
+scenario. A game with no session (a two-game scenario's partner, which
+leaves before its reset) takes god mode off, heals V and deletes the
+tests' NPCs and the bodies a session left in its world (`Tandem.Test`,
+`Tandem.Proxy`, `Tandem.Adopted`): the partner kept every earlier
+scenario's crowd, whose gangers, hostile by then, fought its V in
+pair-device-distract (2026-12-06); it logs `test reset: ready (solo: …)`. Ready, `test-reset` asks `test choice` and, while a dialogue's
 choices are up (the save may load on a call waiting for one, its quest
 holding the save), presses ChoiceApply (F) and waits for the call to end,
 60 s at most: the first option, in memory only (the tests write no save). A scenario that needs
