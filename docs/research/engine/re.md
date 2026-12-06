@@ -459,3 +459,29 @@ it was an NPC.
   on the same instance at 08:03; the only exe patch new in 1b0f5184 (the
   riders thunk, §13.231) answers the engine's own false in solo. One dump
   of 120 on anya's instances has this address. [2.5-verified]
+
+### 13.244 An engine crash as the player takes control of V at a load: the targeting system's player helper not made yet, no tandem frame (2026-12-06, instance c on main b25be38a, two minidumps read offline; the 2.50 exe read)
+
+- **The fault**: an access violation reading `0x58` at `0x140AFA460`
+  (`cmp [rdi], rax`, rdi = rcx + 0x58, rcx = 0) on a job thread while a
+  save loaded as join, 0.2 s after `[script] system attached`; the
+  instance's `ReportQueue` `Cyberpunk2077-20261206-164954-308-392`, and the
+  same stack at 10:10 (`…-101010-308-400`). [2.5-verified]
+- **The stack**, unwound with the exe's `.pdata`: `0x140AFA434`+0x2C
+  (hash 2235769325) ← `0x14091527C`+0x7A (2188581991,
+  `gametargetingTargetingSystem` vtable slot `0x1C0`: the player's object
+  taken, given `[sys+0x310]` unchecked) ← `0x140915C64`+0x1BE (2338984095,
+  the entity's slot `0x1E0`: it gets the targeting system from the game
+  instance and calls its `0x1C0`) ← `0x1409144C0`+0x29 (507647710) ←
+  the player system's set control `0x140AF8258` (§13.121) ←
+  `cp::PlayerSystem::OnPlayerMainObjectSpawned` (`0x140AF807C`) ← CET's
+  hook (`cyber_engine_tweaks.asi`+0x1503A1) ← the job system. [2.5-verified]
+- **What is null**: the targeting system's `+0x310` handle, made (an
+  object of 0x248 bytes) by its `OnWorldAttached` (slot `0x110`,
+  `0x14096D2E0`) and released by `OnAfterWorldDetach` (`0x128`); `0x1C0`
+  is the only reader that does not test it (`0x1C8` does). V's spawn ended
+  before the targeting system's world attach. [2.5-static]
+- **Not tandem's**: no tandem frame on any thread (tandem.dll's only
+  stack, its stall watchdog asleep, `stall.cpp`); tandem hooks nothing in
+  this chain and calls the targeting system only from its tick. 2 of the 33
+  exception dumps on anya's instances since 2026-11-21. [2.5-verified]
