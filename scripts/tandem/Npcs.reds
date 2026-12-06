@@ -1998,7 +1998,11 @@ public class TandemNpcs {
         TandemNative.Log(s"npcs: \(known.npc) \((protect & 1) == 1 ? "cannot die now (immortal or invulnerable)" : "can die again")");
       }
       if (protect & 2) != (known.protect & 2) {
-        TandemNative.Log(s"npcs: \(known.npc) \(defeated ? "lies defeated" : "is no longer defeated")");
+        if defeated {
+          TandemNative.Log(s"npcs: \(known.npc) lies defeated (by player \(this.DefeatedBy(known)))");
+        } else {
+          TandemNative.Log(s"npcs: \(known.npc) is no longer defeated");
+        }
       }
       known.health = health;
       known.protect = protect;
@@ -2461,6 +2465,16 @@ public class TandemNpcs {
       }
     }
     return known.lastHitBy != 0u && this.m_now - known.lastHitAt < 8.0 ? known.lastHitBy : 0u;
+  }
+
+  // The player whose hit left it defeated (vanilla names a killer only on a
+  // death, NPCPuppet.OnDeath): the latest hit of the last 8 s, a guest's
+  // or our V's, as KillerOf; 0 when none (a car, a fall).
+  private func DefeatedBy(known: ref<TandemNpcKnown>) -> Uint32 {
+    if known.lastHitBy != 0u && this.m_now - known.lastHitAt < 8.0 && known.lastHitAt > known.lastOwnHitAt {
+      return known.lastHitBy;
+    }
+    return known.lastOwnHitAt > 0.0 && this.m_now - known.lastOwnHitAt < 8.0 ? this.m_you : 0u;
   }
 
   // Status effects other players' hits put on our NPCs (new ones come with
@@ -3892,6 +3906,8 @@ public class TandemNpcs {
   // status of the game's own: a Defeated status would reward its killer
   // here, HandleDefeated), or a new body stands where it lay (one laid limp
   // cannot get up: npcs::ShowOutcome).
+  // script logic: the rule is core's ShowOutcome; the rest guards the body's
+  // calls and says which outcome was shown
   private func FollowDefeat(proxy: ref<TandemNpcProxy>, defeated: Bool) -> Void {
     let was = proxy.defeated;
     proxy.defeated = defeated;
@@ -3909,6 +3925,11 @@ public class TandemNpcs {
         body.QueueEvent(CreateForceRagdollEvent(n"tandem_defeated"));
       }
       TandemNative.Log(s"npcs: proxy \(proxy.npc) lies defeated, as on its owner's game");
+    } else if shown == 0 && defeated {
+      // Down here already (defeated, unconscious or limp before its
+      // owner's word): the same outcome, said all the same
+      // (pair-car-gunfight-guest 15:19 read no line for it, 2026-12-06).
+      TandemNative.Log(s"npcs: proxy \(proxy.npc) lies defeated, as on its owner's game (down here already)");
     } else if shown == 3 {
       this.Rebody(proxy, false, "got up on its owner's game");
     }
