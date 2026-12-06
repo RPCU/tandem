@@ -17,6 +17,7 @@
 #include "engine/riders.hpp"
 #include "engine/scenes.hpp"
 #include "engine/scenetest.hpp"
+#include "engine/storychoices.hpp"
 #include "engine/trace.hpp"
 #include "engine/vehiclemove.hpp"
 #include "installed.hpp"
@@ -333,6 +334,9 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
                                runtime.config.publicScenes});
       engine::InstallQuestFreeze(sdk, handle, runtime.config.questFreezeAllow,
                                  runtime.config.questFreezeGigs, runtime.config.questFreeze);
+      // The talk choices a frozen guest's V is not offered (engine/storychoices.cpp).
+      if (runtime.config.questFreeze)
+        engine::InstallStoryChoices(sdk, handle);
     } else {
       const char *why = "tandem.ini quest_freeze, scene_privacy and scene_replay off";
       engine::FeatureNotAsked(engine::feature::kQuestNodes, why);
@@ -400,6 +404,7 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     engine::RemoveTrace(g_sdk, handle);
     engine::RemoveBoundary(g_sdk, handle);
     engine::RemoveQuestFreeze(g_sdk, handle);
+    engine::RemoveStoryChoices(g_sdk, handle);
     engine::RemoveSceneTest(g_sdk, handle);
     engine::RemovePoseHook();
     log::Info("tandem unloaded");

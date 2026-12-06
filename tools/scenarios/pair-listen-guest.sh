@@ -89,7 +89,8 @@ expect 'listen: npc [0-9]+ follows .+.s conversation' 10
 # Its hub: Viktor's dialogue opens on it, no line of his before the
 # partner's V takes an option (2026-12-06 21:52, 22:31). The partner picks
 # with the game's choice key, as a player does: an option its game offers
-# (a quest's is closed, never offered: `test choice` lists them). We read
+# (a quest's is closed, never offered: `test choice` lists them, checked
+# below). We read
 # the pick as its V's line, once: a silent option ([Leave], a skill check)
 # is its text under its name; a spoken one its V's own line. Picked at its
 # first hub: the option the scenario once took to reach Viktor's line was
@@ -100,7 +101,16 @@ expect 'listen: .+ chooses: their options are theirs' 15
 pmark
 pcmd test choice
 expect_partner 'test choice: [1-9][0-9]* hub\(s\) up' 5
-note "the partner's options$(psince | grep -F 'test choice: ' | tail -1 | sed 's/.*hub(s) up, [a-z ]*//' | cut -c1-300)"
+options=$(psince | grep -F 'test choice: ' | tail -1)
+note "the partner's options${options#*hub(s) up, }"
+# A guest holds Viktor's repeatable talk, never the story's (research
+# story.md §13.252): Fool on the Hill's mural (mq033's scene, waiting at his
+# clinic since the partner's save loaded: its running choice node's options
+# left out) and the way into the chip's talk (q101's, closed by his table)
+# are not offered; his small talk is (2026-12-06 22:31 offered all three).
+! has -F 'saw a weird mural on the wall.' <<<"$options" || fail "Fool on the Hill's talk (mq033, a quest's scene) is offered to the partner"
+! has -F "Let's talk Johnny and the chip." <<<"$options" || fail "the chip's talk (q101's) is offered to the partner"
+has -F "How's biz?" <<<"$options" || fail "Viktor's small talk is not offered to the partner: ${options#*hub(s) up, }"
 pgame key 33 >/dev/null || true
 expect_partner 'listen: our pick [0-9]+ of hub -?[0-9]+ noted' 10
 expect_partner 'listen: our pick (".*" said for the players near \(a silent option\)|was spoken: it goes as our V.s line)' 10

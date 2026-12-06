@@ -9,7 +9,9 @@
 # has one). A frozen guest runs default_dialogs.questphase (story::RunsFrozen,
 # §13.247): its scenes by what they write (core conversations::KindOf,
 # §13.249): Viktor's is mixed (his debt and the chip's talk closed, the rest
-# runs), Wilson's a quest's (sq_q001_wilson's journal: refused whole).
+# runs), Wilson's a quest's (sq_q001_wilson's journal: refused whole). A
+# quest's scene waiting at his clinic from the partner's own save (Fool on the
+# Hill's mural, mq033) offers nothing either (§13.252).
 scene_at=${SCENE_AT:-vik-stool}
 viktor='scene 0xdc84f496178163ff victor_vector_default'
 at "${HOST_AT:-vik-garage}"
@@ -20,7 +22,7 @@ partner_join
 join_file=$pmark_file join_line=$pmark_line
 pat "$scene_at"
 # Its quest options closed once our quests are frozen (every 3 s, OpenWorld.reds).
-expect_partner_from "$join_file" "$join_line" "conversations: 0xdc84f496178163ff \(victor_vector_default\): 3 quest option\(s\) closed to our V" 30
+expect_partner_from "$join_file" "$join_line" "conversations: 0xdc84f496178163ff \(victor_vector_default\): 4 quest option\(s\) closed to our V" 30
 # The host's world leads where the partner's V stands (OpenWorld.reds' tick).
 expect_partner_from "$join_file" "$join_line" "openworld: our NCPD activities wait: the host's world leads here" 20
 # Near the host, Viktor is the host's (its proxy): the partner's own does not
@@ -89,6 +91,12 @@ note "partner's hub: ${hub#*test choice: }"
 has -F 'Need to think on replacing my implants.' <<<"$hub" || fail "Viktor's ripperdoc option is not offered to the partner: ${hub#*test choice: }"
 ! has -F 'Want to pay off my debt.' <<<"$hub" || fail "Viktor's debt (a quest's option) is offered to the partner"
 ! has -F 'Why am I seeing his memories?' <<<"$hub" || fail "the chip's talk (a quest's option) is offered to the partner"
+! has -F "Let's talk Johnny and the chip." <<<"$hub" || fail "the way into the chip's talk (q101's) is offered to the partner"
+! has -F 'saw a weird mural on the wall.' <<<"$hub" || fail "Fool on the Hill's talk (mq033, a quest's scene) is offered to the partner"
+has -F "How's biz?" <<<"$hub" || fail "Viktor's small talk is not offered to the partner: ${hub#*test choice: }"
+# The closures that took, each running choice node's (the scenes held vary
+# with the partner's save: noted, not required).
+note "$(psince | grep -cF 'story choices: ') story choices line(s): $(psince | grep -E 'story choices: .* choice node [0-9]+: [0-9]+ talk choice' | sed 's/.*story choices: //' | tr '\n' '|' | cut -c1-300)"
 shotpair pair-listen-vendor-own
 # Wilson's conversation is a quest's (sq_q001_wilson's journal, the
 # prologue's): refused on the partner, apart too. WILSON_AT, his counter in

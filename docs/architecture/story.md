@@ -54,10 +54,15 @@
     (`progression.md`, Vendors). A quest's scene already under way on the
     guest (one that waits in the world from its own save: Fool on the
     Hill's talk with Viktor, offered at his clinic) is out of the hook's
-    reach: every scene its scene system holds whose own category is a
-    quest's or a holocall (`story::StoryScene`) has its talk choices
-    closed the same way while the freeze lasts (`engine/storychoices.cpp`,
-    feature `story choices`, research `engine/story.md` §13.251). The city's open-world content that is no
+    reach, and a choice node already running never reads its definition
+    again: the running nodes' options pass is hooked, and while the freeze
+    lasts it offers none of a scene of the story's (its own category a
+    quest's or a holocall: `story::StoryScene`) and none of a side
+    character's closed options (`conversations::OfferedChoices`;
+    `engine/storychoices.cpp`, feature `story choices`, research
+    `engine/story.md` §13.251, §13.252). A story topic's way in (an option
+    behind a quest's fact that leads to a hub with a closed option:
+    Viktor's "Let's talk Johnny and the chip.") is closed with it. The city's open-world content that is no
     quest (the metro, the radio, Watson's roadblocks, the taxis, the car
     dealers…: `openworld::kWorldPhases`) runs, its combat and dynamic
     events follow the leader as activities do, and the fixers' gigs (the

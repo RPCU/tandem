@@ -36,6 +36,18 @@ bool MayRun(Kind kind, bool closedHere) {
   return false;
 }
 
+std::uint32_t OfferedChoices(std::uint32_t options, bool frozen, bool storyScene,
+                             std::uint64_t path, std::uint32_t node) {
+  if (!frozen)
+    return options;
+  if (storyScene)
+    return 0;
+  for (const auto &option : ClosedOptions(path))
+    if (option.node == node && option.index < 32)
+      options &= ~(std::uint32_t{1} << option.index);
+  return options;
+}
+
 std::string_view Name(Kind kind) {
   switch (kind) {
   case Kind::Repeatable:
