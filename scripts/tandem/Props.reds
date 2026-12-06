@@ -112,6 +112,10 @@ public class TandemPropSync extends ScriptableSystem {
   // second is not followed again).
   private let m_brokenParts: array<EntityID>;
   private let m_brokenPart: array<Int32>;
+  // Entities another game told a piece of before our fracture freed it,
+  // and since when (PartHere: it waits a while).
+  private let m_waitIds: array<EntityID>;
+  private let m_waitAt: array<Float>;
   private let m_roundAt: Float;
   private let m_checkAt: Float;
   private let m_logged: Int32;
@@ -147,6 +151,9 @@ public class TandemPropSync extends ScriptableSystem {
   public static func Reach() -> Float { return 120.0; }
   // A body put somewhere is held there this long (physics steps between).
   public static func PlaceTime() -> Float { return 0.1; }
+  // A piece's wait for our fracture is timed anew this long after it began
+  // (props::kFractureWaitUs is the wait).
+  public static func WaitForgotten() -> Float { return 10.0; }
   // A push's speed when nobody says (props push).
   public static func PushSpeed() -> Float { return 4.0; }
   // A prop's nominal mass where its body's own velocity setter is missing.
@@ -242,7 +249,8 @@ public class TandemPropSync extends ScriptableSystem {
   // (ColliderComponent, the other component a script reaches a body by,
   // devices.md §13.169); past those, its destruction components' pieces
   // (the whole before the fracture, each piece after: a lamp post's pole
-  // falls as such a piece, devices.md §13.222).
+  // falls as such a piece, devices.md §13.222). Another game names only
+  // pieces (PartStep).
   public static func Body(entity: ref<Entity>, part: Int32) -> ref<PhysicalBodyInterface> {
     if !IsDefined(entity) {
       return null;
@@ -277,6 +285,66 @@ public class TandemPropSync extends ScriptableSystem {
       }
     }
     return null;
+  }
+
+  // Whether part `part` of an entity is the same body here as in a game
+  // that fractured it (props::PartHereOf): 0 a body here (a mesh, a
+  // collider, a piece our fracture freed), 1 a piece of a fracture not
+  // played here yet, 2 none here. A destruction component still whole
+  // names no part: no game tells it (FollowBroken follows pieces only).
+  // `since`: seconds since another game's first word on it waited.
+  public static func PartStep(entity: ref<Entity>, part: Int32, since: Float) -> Int32 {
+    if !IsDefined(entity) {
+      return 2;
+    }
+    let solid = 0;
+    let pieces = 0;
+    let whole = false;
+    for component in entity.GetComponents() {
+      if IsDefined(component as PhysicalMeshComponent) || IsDefined(component as ColliderComponent) {
+        solid += 1;
+      }
+      let destruction = component as PhysicalDestructionComponent;
+      if IsDefined(destruction) && !whole {
+        // Fractured, its pieces freed (the engine frees them a frame or
+        // more after the fracture: one actor yet is the whole).
+        let freed = destruction.IsFractured() ? TandemObjects.Pieces(destruction) : 0;
+        if freed > 1 {
+          pieces += freed;
+        } else {
+          whole = true;
+        }
+      }
+    }
+    return TandemObjects.PartHere(part, solid, pieces, whole, since);
+  }
+
+  // Another game's word on part `part` of `id` (PartStep): an entity not
+  // in our world (a world node's, or not streamed in) is BodyOf's to find
+  // (0). A piece waiting for our fracture is timed from the first word on
+  // its entity that waited (a wait older than WaitForgotten: a new one).
+  private func PartHere(id: EntityID, part: Int32) -> Int32 {
+    let entity = this.Find(id);
+    if !IsDefined(entity) {
+      return 0;
+    }
+    let now = this.Now();
+    let i = ArrayFindFirst(this.m_waitIds, id);
+    if i >= 0 && (now - this.m_waitAt[i] >= TandemPropSync.WaitForgotten() || now < this.m_waitAt[i]) {
+      ArrayErase(this.m_waitIds, i);
+      ArrayErase(this.m_waitAt, i);
+      i = -1;
+    }
+    let step = TandemPropSync.PartStep(entity, part, i >= 0 ? now - this.m_waitAt[i] : 0.0);
+    if step == 1 && i < 0 {
+      if ArraySize(this.m_waitIds) >= TandemPropSync.MaxMoving() {
+        ArrayErase(this.m_waitIds, 0);
+        ArrayErase(this.m_waitAt, 0);
+      }
+      ArrayPush(this.m_waitIds, id);
+      ArrayPush(this.m_waitAt, now);
+    }
+    return step;
   }
 
   // The part named `name` among its entity's (-1: none): its physical
@@ -443,9 +511,10 @@ public class TandemPropSync extends ScriptableSystem {
         let part = 0;
         let body = TandemPropSync.Body(entity, part);
         while IsDefined(body) && part < TandemPropSync.MostParts() {
-          // Simulated and not kinematic: a part physics moves (one held
-          // kinematic stands where it stood: nothing to follow).
-          if body.IsSimulated() && !body.IsKinematic() && !this.BrokenFollowed(id, part) && !this.Following(id, part) && this.HeldIndex(id, part) < 0 && !TandemObjects.PropTheirs(id, part) && this.PlacingIndex(id, part) < 0 {
+          // A body every game names alike (a destruction component still
+          // whole is none: PartStep), simulated and not kinematic: a part
+          // physics moves (one held kinematic stands where it stood).
+          if TandemPropSync.PartStep(entity, part, 0.0) == 0 && body.IsSimulated() && !body.IsKinematic() && !this.BrokenFollowed(id, part) && !this.Following(id, part) && this.HeldIndex(id, part) < 0 && !TandemObjects.PropTheirs(id, part) && this.PlacingIndex(id, part) < 0 {
             ArrayPush(this.m_brokenParts, id);
             ArrayPush(this.m_brokenPart, part);
             this.Start(id, part, body, now);
@@ -728,7 +797,13 @@ public class TandemPropSync extends ScriptableSystem {
   // Another game moves a prop: our instance is held to its word.
   private func Hold(event: TandemPropEvent) -> Void {
     let entity = this.Find(event.entity);
-    let body = this.BodyOf(event.entity, event.part);
+    // A piece of a fracture ours has not played yet: held from the owner's
+    // next round once it has (PartHere).
+    let here = this.PartHere(event.entity, event.part);
+    if here == 1 {
+      return;
+    }
+    let body = here == 0 ? this.BodyOf(event.entity, event.part) : null;
     if !IsDefined(body) {
       // Not in our world (far, not streamed in): its rest comes with the record.
       if IsDefined(entity) {
@@ -822,7 +897,10 @@ public class TandemPropSync extends ScriptableSystem {
       wasKinematic = this.m_held[index].wasKinematic;
       ArrayErase(this.m_held, index);
     } else {
-      body = this.BodyOf(event.entity, event.part);
+      // A piece of a fracture not played here yet: the record's rest is put
+      // once it has (Check).
+      let here = this.PartHere(event.entity, event.part);
+      body = here == 0 ? this.BodyOf(event.entity, event.part) : null;
       wasKinematic = IsDefined(body) && this.KinematicOf(event.entity, event.part, body);
     }
     this.StopFollowing(event.entity, event.part);
@@ -936,7 +1014,10 @@ public class TandemPropSync extends ScriptableSystem {
   private func Check(here: Vector4) -> Void {
     for rest in TandemObjects.PropsAround(here, TandemPropSync.Reach()) {
       let busy = this.Following(rest.entity, rest.part) || this.HeldIndex(rest.entity, rest.part) >= 0 || TandemObjects.PropTheirs(rest.entity, rest.part) || this.PlacingIndex(rest.entity, rest.part) >= 0;
-      let body = busy ? null : this.BodyOf(rest.entity, rest.part);
+      // A piece of a fracture not played here yet: looked at next second.
+      let step = busy ? 0 : this.PartHere(rest.entity, rest.part);
+      busy = busy || step == 1;
+      let body = busy || step == 2 ? null : this.BodyOf(rest.entity, rest.part);
       if IsDefined(body) {
         let pose = body.GetTransform();
         if TandemObjects.PropDue(rest.entity, rest.part, pose.position) {

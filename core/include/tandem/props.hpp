@@ -103,6 +103,24 @@ bool Shielded(std::uint64_t untilUs, std::uint64_t nowUs);
 enum class Kick : std::uint8_t { Wait = 0, Tell = 1, PutBack = 2, Drop = 3 };
 Kick KickStep(bool told, float moved, std::uint64_t sinceUs);
 
+// An entity's parts (a Key's index) in every game: its physical meshes,
+// then its colliders (`solid` of them), then the pieces its destruction
+// components' fractures freed, component by component. A whole component
+// names no part: no game tells one (the owner follows pieces only), so a
+// part means the same body on every game once both fractured it. Another
+// game's word on `part`, ours having `solid` bodies and `pieces` freed by
+// the fractured components before the first still whole here (`whole`):
+// a body here (Here); past those while one of ours is whole, its piece of
+// a fracture not played here yet (the break is told beside its pieces'
+// motion, the engine fractures a frame or more after TriggerDestruction:
+// boss-sasquatch 2026-12-06, 16 pieces of a pole told in the tick its break
+// was replayed), Wait for it up to kFractureWaitUs after the first word
+// that waited; else none here (Absent: the lesser path).
+inline constexpr std::uint64_t kFractureWaitUs = 2'000'000;
+enum class PartHere : std::uint8_t { Here = 0, Wait = 1, Absent = 2 };
+PartHere PartHereOf(std::int32_t part, std::int32_t solid, std::int32_t pieces, bool whole,
+                    std::uint64_t sinceUs);
+
 // A prop as its owner's game has it now.
 struct Prop {
   std::uint64_t entity{};

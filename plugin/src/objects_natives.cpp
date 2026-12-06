@@ -493,6 +493,14 @@ struct TandemObjects : Red::IScriptable {
     return static_cast<std::int32_t>(props::KickStep(told, moved, us));
   }
 
+  // Another game's part of an entity as ours has it (props::PartHereOf): 0 a
+  // body here, 1 wait for our fracture, 2 none here.
+  static std::int32_t PartHere(std::int32_t part, std::int32_t solid, std::int32_t pieces,
+                               bool whole, float since) {
+    const auto us = static_cast<std::uint64_t>(std::clamp(since, 0.f, 3600.f) * 1e6f);
+    return static_cast<std::int32_t>(props::PartHereOf(part, solid, pieces, whole, us));
+  }
+
   // Whether the record's rest of this prop is to be put on our body, now at
   // `pose` (props::Placed: once, never in a loop).
   static bool PropDue(Red::EntityID entity, std::int32_t part, Red::Vector4 pose) {
@@ -762,6 +770,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemObjects, "TandemObjects", {
   RTTI_METHOD(PropsAround);
   RTTI_METHOD(PropDue);
   RTTI_METHOD(KickStep);
+  RTTI_METHOD(PartHere);
   RTTI_METHOD(PropPut);
   RTTI_METHOD(SetBodyVelocity);
   RTTI_METHOD(PieceBody);
