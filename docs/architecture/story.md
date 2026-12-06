@@ -464,7 +464,10 @@ test watch|play|off`.
     come back as last heard and every own gig entry is hidden again: the
     log counts those given back, hidden again, new while apart and
     cleared meanwhile by the guest's game, which `story-gigs-apart`
-    checks). Apart, one phone, one call: the host's call waits while the
+    checks). A gig's quest our journal sees succeed apart (not one given
+    back as it was) is our own gig done: noted in the ledger and set done
+    at home (`OwnContent.reds`; `quest-carryover.md`, "A guest's own
+    content at home"). Apart, one phone, one call: the host's call waits while the
     guest's own is up, and the guest's own waits (retried every 5 s)
     while the host's is on its phone. Grouped, as before.
     `tools/game.sh cmd quest trace on` logs every phase met (its chain of
@@ -766,6 +769,14 @@ openworld.hpp`, `engine/mappins.cpp`, the freeze's activity class in
       put-back. Its own copy
       of an activity done with the host stays playable at home and is
       credited, never paid twice.
+    - _The guest's own_ (the user, 2026-12-06; `quest-carryover.md`, "A
+      guest's own content at home"; built, not run in game): an activity
+      pin our own game completes while our world leads (apart, or leading
+      our group) is noted in the ledger (`OwnContent.reds`, from this
+      check, before the mirror's steps; never a pin the mirror set), with
+      the rewards our own world paid for it; at home, after the trip home,
+      it is set done the game's own way (its facts, its pin) and pays
+      nothing again.
     - _Known limits_ (weighed 2026-11-28 by what a player notices against
       the cost; each game's own there):
       - An activity community already active in the guest's save spawns

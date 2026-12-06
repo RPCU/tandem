@@ -1195,7 +1195,10 @@ withdrawn, links off; linked, broken, gone while we called; the call view
 unanswered after 20 s, a refusal shown 2 s, a clock gone back),
 `Degraded.reds` (a batch's notice by its first entry, a core feature of
 ours gone off leaving the session, a fallback or another player's not), `Story.reds` (the host's story flags said
-once each, what of the host's story is left in our game), `Puppets.reds`
+once each, what of the host's story is left in our game), `OwnContent.reds`
+(a guest's own completion noted only while its world leads, its rewards'
+note persisted, the leave settling them, a reward held back at home a
+moment after its piece stands or at its pin), `Puppets.reds`
 (PuppetDriving.reds' DrivePuppets: a controller back on foot, a snap asked of a
 controlled body only, an arrival faded in, a seat changed to none),
 `Lights.reds` (the session's end lets every followed light go),

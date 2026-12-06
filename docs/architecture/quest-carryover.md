@@ -38,9 +38,8 @@ so co-op stays out of the guest's own story. Stages B, C1 and C below are
 dropped; tier 2 and 3 stay recorded and credited (never paid twice).
 **Reopened by the user 2026-12-06 for the guest's own content**: a gig or
 activity the guest did itself, apart, is kept in its save with its
-completion (`progression.md`, "A guest's save in a session": kept with
-`host_world = off`; with the host's world on, not yet, and the two steps
-that close it).
+completion (`progression.md`, "A guest's save in a session"; with the
+host's world on: "A guest's own content at home", below).
 
 <!-- prettier-ignore -->
 | Tier | What | In the guest's own save | Risk |
@@ -394,6 +393,96 @@ As proposed before it was built, the calls were `CarryQuest(quest, kind, own, ho
 `CarryOwnPays(quest, reward) -> Bool`: the parameters are named `questHash`
 now (`quest` is a redscript keyword).
 
+## A guest's own content at home
+
+**Built 2026-12-06, not run in game** (the user's decision of 2026-12-06:
+a guest may do gigs, NCPD hustles and open-world activities on its own,
+apart from the host, and its save keeps what it did itself; only the
+story stays the host's). With the host's world on, the trip home loads the
+join's save (`progression.md`, "The trip home"): what the guest finished
+itself in the session would be open again at home, and pay again. Two
+steps close it. Rules: `core/include/tandem/owncontent.hpp` (`own::`),
+the ledger's `Own` records (`carryover.hpp`), tested in
+`tests/owncontent_test.cpp`; script `scripts/tandem/OwnContent.reds`
+(`tests/scripts/OwnContent.reds`).
+
+**1. Noted in the session, credited at home.** A guest's own completion:
+
+- _an activity_ (the open world's pins: NCPD, Dogtown): a pin our own game
+  sets `CompletedPhase` while our world leads where we stand
+  (`own::Watch`, asked by `OpenWorld.reds`' 3 s check before the mirror's
+  steps: seen open at the check before while ours led, done now while ours
+  still lead, never a pin the mirror set; the host's world, a put-back or
+  a first sight never count). Keyed by its pin's journal path hash; its
+  own journal quest (some activities have one, the catalogue's) noted
+  done when ours has it Succeeded;
+- _a gig_ (street story, cyberpsycho, contract, courier): its journal
+  quest entry Succeeded in our journal while we are apart
+  (`own::GigDone`; the journal hook only queues, `OwnJournalSeen`; an
+  entry the apart switch gave back as Succeeded is not one,
+  `GivenBackDone`). Keyed by the quest's hash (`SetApart` follows the
+  same lead as the activities, `OpenWorld.reds`).
+
+Each is a `carry::Own` record (`NoteOwn`, tag 4 of the packed words), with
+the rewards our own world paid for it: the reward hook queues every
+reward of a guest's V (`OwnRewardSeen`, any thread), the host's and a
+partner's race's are told apart (`OwnHostGave`, before their
+`GiveReward`), and `own::Tally` gives each to the completion seen within
+10 s after it (a hustle's reward runs just before its pin is seen done),
+else the latest within 120 s before it (a fixer's loop pays a gig's
+threshold after it). Noted as paid under the content's key
+(`NoteOwnReward`). The ledger's words reach the V record every 5 s, and
+home with it (`LedgerFromRecord`); the leave settles what waits
+(`Leave`).
+
+**2. Made to stand at home, the game's own way.** Out of a session, the
+world playing (a load, the trip home, a restart that gives the record),
+every 5 s until each noted piece stands (`Home`, `Stand`;
+`own::StepAtHome`): its pin on our map is waited for 12 passes (a
+minute), then it is set with or without it, once (`Own.applied`, saved):
+
+- **its facts**, each at 1 at least (the value its own phase adds once):
+  the facts its own phases set when it is done that the rest of the game
+  reads. For an NCPD activity, the one the game's own bugfixing pairs with
+  its pin (`open_world_bugfixing.questphase`: that fact at 0 puts the pin
+  back to discovered) and its district's community phase waits on (the
+  scene after the activity); for a gig, the one its fixer's loop counts
+  (`street_stories_new_fixer_loop.questphase`: each gig's `*_finished`
+  raises the district counter, and the fixer's tiers and reward follow,
+  run by the game). Engine facts: `../research/engine/story.md` §13.248;
+- **its journal quest** Succeeded (`ChangeEntryStateByHash`, no
+  notification): a gig's, an activity's own when it had one done;
+- **its pin** `CompletedPhase`, the engine's own setter (§13.167: the
+  system's saved state, the save keeps it), read back.
+
+Not set: the district achievement's count (its guard fact,
+`*_achievement_finished`, is left for the game's own bugfixing, which
+reads the journal: unverified), and **the quest graph's position** (no
+script call moves a phase: E§13.29). So the activity's or gig's scene
+still waits where the join's save left it: its people may stand at its
+spot, and finishing it again there runs its graph. **It pays nothing
+again**: a reward the session's own world paid for a piece is held back
+at home (`AlreadyRewarded`, `Holds`; `own::HomeHolds`) within 120 s of the
+piece being made to stand (the game's loops answering its facts: a
+fixer's threshold) and whenever our V is within 150 m of its pin (its
+scene played again). A gig's rewards are its quest's paid rewards too
+(`PayInOwnStory`, when its journal moves). A piece not in the catalogue,
+or whose pin will not take done, is the fallback `own content partly done`
+(`degradations.md`).
+
+**The catalogue** (`core/src/own_catalog.inc`, from the 2.50 game data by
+`tools/archive/owncontent.py`, run on a machine that reads the game:
+`python3 -I tools/archive/owncontent.py`): 241 pieces (77 gigs) by their
+pin's journal id (`JournalEntry.GetId`), each with its pin's and journal
+quest's paths and its facts; 48 have no fact of their own (their pin is
+their state). The 87 pin-fact pairs of the game's own bugfixing agree with
+it (checked when it was generated).
+
+Only the guest's own content, done apart: what the host's world finished
+with the guest is credited as before (`NoteActivity`) and never applied.
+With `host_world = off` the guest's own world was its save's all along:
+the pass finds each piece done there and only marks it.
+
 ## Edge cases, ruled
 
 <!-- prettier-ignore -->
@@ -447,7 +536,7 @@ now (`quest` is a redscript keyword).
 | A1 | natives and script: the ledger in the save, pay rules through it (`Story.reds`, the natives above); session items removed on leave (script, persistent list) | **built** (in game: scenarios `story-session-items`, `garage-guest`); the co-op menu's "done with NAME" list is not |
 | A2 | join notes: the host's story mark in the handshake or a story message, the spoiler and ending notices (Phantom Liberty itself is required at join: the release work, protocol 7) | a story message for the mark |
 | C2 | spike on a solo game: gig phases by their journal nodes. Tooling done: `tools/game.sh cmd quest trace on` logs each phase's chain and journal nodes. The freeze by ownership (gig phases run apart, wait grouped), the journal and phone rules for owned gigs: built behind "always grouped", so nothing changes until `regions` calls `TandemStorySystem.SetApart`; scenarios `quest-trace` (the spike's log), `story-gigs-apart` (the switch by hand) | the game machine for the spike; `regions` for grouped or apart |
-| C1 | dropped (tier 1 only, 2026-11-21): spikes to mark a hustle or a gig done from outside | — |
+| C1 | dropped (tier 1 only, 2026-11-21) for the host's content; for the guest's own (2026-12-06): built by the game data instead of a spike ("A guest's own content at home"), not run in game; scenario `own-hustle-home` | the game machine |
 | B | dropped (tier 1 only, 2026-11-21): applying `Pending()` in the guest's world | — |
 | C | dropped (tier 1 only, 2026-11-21): skip offers | — |
 
