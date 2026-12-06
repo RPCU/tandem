@@ -85,13 +85,26 @@ TEST_CASE("open world: Dogtown's quest phases follow the city's rules on a froze
   CHECK(ClassOf(R"(base\open_world\fixers\open_world_fixers.questphase)") == PhaseClass::World);
   CHECK(ClassOf(R"(base\open_world\minor_activities\open_world_minor_activities.questphase)") ==
         PhaseClass::Activity);
-  CHECK(ClassOf(R"(base\open_world\street_stories\street_stories.questphase)") ==
-        PhaseClass::Story);
+  CHECK(ClassOf(R"(base\open_world\street_stories\street_stories.questphase)") == PhaseClass::Gig);
   CHECK(ClassOf(R"(base\open_world\phases\open_world_content.questphase)") == PhaseClass::Story);
+  // Its content that is no quest runs (research story.md §13.249): the
+  // metro, the radio, Watson's roadblocks; its combat and dynamic events
+  // follow the leader; its mini world stories (minor quests' entries) wait.
+  CHECK(ClassOf(R"(base\open_world\metro\night_city_metro_nge.questphase)") == PhaseClass::World);
+  CHECK(ClassOf(R"(base\open_world\phases\radio\open_world_radio.questphase)") ==
+        PhaseClass::World);
+  CHECK(ClassOf(R"(base\open_world\phases\prolog_roadblocks\kab_prolog_roadblocks.questphase)") ==
+        PhaseClass::World);
+  CHECK(ClassOf(R"(base\open_world\combat_events\open_world_combat_events.questphase)") ==
+        PhaseClass::Activity);
+  CHECK(ClassOf(R"(base\open_world\dynamic_events\open_world_dynamic_events.questphase)") ==
+        PhaseClass::Activity);
+  CHECK(ClassOf(R"(base\open_world\mini_world_stories\ow_mini_world_stories.questphase)") ==
+        PhaseClass::Story);
   // Dogtown's twins: its communities, vendors, Mr. Hands' calls, its fixes
   // and its gate run; its sandbox activities (the airdrops, the car
   // deliveries) and world encounters follow the leader; Mr. Hands' gigs
-  // wait as the city's street stories do.
+  // are gigs as the city's street stories are.
   CHECK(ClassOf(R"(ep1\openworld\community\ep1_community.questphase)") == PhaseClass::World);
   CHECK(ClassOf(R"(ep1\openworld\vendors\ep1_vendors.questphase)") == PhaseClass::World);
   CHECK(ClassOf(R"(ep1\openworld\fixers\mr_hands\phases\mr_hands_fixers_loop.questphase)") ==
@@ -103,7 +116,7 @@ TEST_CASE("open world: Dogtown's quest phases follow the city's rules on a froze
   CHECK(ClassOf(R"(ep1\openworld\world_encounters\ep1_world_encounters.questphase)") ==
         PhaseClass::Activity);
   CHECK(ClassOf(R"(ep1\openworld\street_stories\ep1_street_stories.questphase)") ==
-        PhaseClass::Story);
+        PhaseClass::Gig);
   // The parent of every Dogtown root is the story's: listed, it would run
   // the activities as the open world (a phase under an open-world one is).
   CHECK(ClassOf(R"(ep1\openworld\ep1_open_world.questphase)") == PhaseClass::Story);
@@ -113,8 +126,12 @@ TEST_CASE("open world: Dogtown's quest phases follow the city's rules on a froze
   CHECK(ClassOf("EP1/OpenWorld/Sandbox_Activities/ep1_sandbox_activities.questphase") ==
         PhaseClass::Activity);
   // One class each.
-  for (const std::string_view world : kWorldPhases)
+  for (const std::string_view world : kWorldPhases) {
     CHECK(std::ranges::find(kActivityPhases, world) == kActivityPhases.end());
+    CHECK(std::ranges::find(kGigPhases, world) == kGigPhases.end());
+  }
+  for (const std::string_view activity : kActivityPhases)
+    CHECK(std::ranges::find(kGigPhases, activity) == kGigPhases.end());
 }
 
 TEST_CASE("open world: Dogtown's activity pins are mirrored as the NCPD scanner's are") {

@@ -29,13 +29,16 @@ inline constexpr std::uint8_t kPhases = 4;
 // What a quest phase is to a frozen guest (the freeze, plugin
 // engine/quests.cpp; docs/architecture/story.md, "Open-world activities"),
 // by its resource path, or an ancestor's on the phase stack: the open
-// world's always runs, an activity's follows the group's leader (LeadOf),
-// everything else (the story, gigs, street events) waits. Night City and
+// world's always runs, an activity's follows the group's leader (LeadOf), a
+// gig's runs apart from the host (story::RunsFrozen; quest-carryover.md,
+// "Whose gig is it"), everything else (the story, the quests) waits: the
+// story and the quests are the host's, what is repeatable or open-world is
+// anyone's (the user, 2026-12-06). Night City and
 // Phantom Liberty's Dogtown by the same rule: each Dogtown root is the twin
 // of a city one (read from the 2.50 archives with tools/archive, engine
 // facts §13.168). Never a parent of another root here: ep1_open_world
 // itself is not one (its activities would run as the open world).
-enum class PhaseClass : std::uint8_t { Story = 0, World = 1, Activity = 2 };
+enum class PhaseClass : std::uint8_t { Story = 0, World = 1, Activity = 2, Gig = 3 };
 inline constexpr std::array kWorldPhases{
     // Codeware's open-world phases (QuestPhaseRegistry.cpp:12-20), but its
     // minor activities.
@@ -63,6 +66,41 @@ inline constexpr std::array kWorldPhases{
     R"(base\quest\minor_quests\mq000\phases\mq000_vs_apartment_interactions.questphase)",
     R"(base\quest\minor_quests\mq000\phases\mq000_vs_apartment_decorations.questphase)",
     R"(dlc\dlc6_apart\phases\dlc6_apart_judy_apartment.questphase)",
+    // The city's open-world content that is no quest (open_world_content's
+    // children naming no main, side or minor quest's journal entry, read
+    // from the 2.50 archives: research story.md §13.249): Watson's prologue
+    // roadblocks, the metro and its stations' communities, the radio, the
+    // chats, fast travel, autodrive, the passenger seat, Delamain's taxis,
+    // the car dealers (the vehicle metaquest), the autofixers' spots, the
+    // glamdocs, the cats.
+    R"(base\open_world\phases\prolog_roadblocks\lch_prolog_roadblocks.questphase)",
+    R"(base\open_world\phases\prolog_roadblocks\kab_prolog_roadblocks.questphase)",
+    R"(base\open_world\phases\prolog_roadblocks\nid_prolog_roadblocks.questphase)",
+    R"(base\open_world\metro\night_city_metro_nge.questphase)",
+    R"(base\open_world\metro\ue_metro\ue_metro_main.questphase)",
+    R"(base\open_world\community\city_centre\corpo_plaza\community\ultimate_edition_metro_community\arasaka_tower_metro.questphase)",
+    R"(base\open_world\community\city_centre\downtown\community\ultimate_edition_metro_community\downtown_metro.questphase)",
+    R"(base\open_world\community\heywood\glen\community\ultimate_edition_metro_community\glen_metro.questphase)",
+    R"(base\open_world\community\heywood\vista_del_rey\community\ultimate_edition_metro_community\vista_del_rey_metro.questphase)",
+    R"(base\open_world\community\heywood\wellsprings\community\ultimate_edition_metro_community\well_springs_metro.questphase)",
+    R"(base\open_world\community\pacifica\coastview\community\ultimate_edition_metro_community\pacifica_metro.questphase)",
+    R"(base\open_world\community\santo_domingo\arroyo\community\ultimate_edition_metro_community\arroyo_metro.questphase)",
+    R"(base\open_world\community\santo_domingo\rancho_coronado\community\ultimate_edition_metro_community\rancho_corronado_metro.questphase)",
+    R"(base\open_world\community\watson\arasaka_waterfront\community\ultimate_edition_metro_community\arasaka_waterfront_metro.questphase)",
+    R"(base\open_world\community\watson\little_china\little_china_community\ultimate_edition_metro_community\little_china_metro.questphase)",
+    R"(base\open_world\community\westbrook\charter_hill\ultimate_edition_metro_community\charter_hill_metro.questphase)",
+    R"(base\open_world\community\westbrook\japan_town\communities\ultimate_edition_metro_community\japan_town_metro.questphase)",
+    R"(base\open_world\phases\radio\open_world_radio.questphase)",
+    R"(base\open_world\phases\chats\open_world_chats.questphase)",
+    R"(base\open_world\fast_travel\open_world_fast_travel.questphase)",
+    R"(base\open_world\autodrive\autodrive.questphase)",
+    R"(base\open_world\passenger\phases\thepassenger.questphase)",
+    R"(base\open_world\delamain_taxi\phases\delamain_taxi.questphase)",
+    R"(base\open_world\vendors\vehicles_metaquest\phases\vehicles_metaquest.questphase)",
+    R"(base\open_world\vendors\vehicles_metaquest\phases\vehicles_metaquest_new.questphase)",
+    R"(base\open_world\phases\autofixer_spots\autofixer_spots_poi.questphase)",
+    R"(base\open_world\vendors\glamdocs.questphase)",
+    R"(base\open_world\scenes\ue_cats\wst_ue_cats.questphase)",
 };
 inline constexpr std::array kActivityPhases{
     // The NCPD scanner's (hustles, reported crimes, gang watches, outposts,
@@ -73,6 +111,20 @@ inline constexpr std::array kActivityPhases{
     // deliveries, its bounties and gang watches) and its world encounters.
     R"(ep1\openworld\sandbox_activities\ep1_sandbox_activities.questphase)",
     R"(ep1\openworld\world_encounters\ep1_world_encounters.questphase)",
+    // The city's combat and dynamic events (gangs at it in the street, the
+    // living city's passes): the twins of Dogtown's world encounters.
+    R"(base\open_world\combat_events\open_world_combat_events.questphase)",
+    R"(base\open_world\combat_events\ce_living_city_pass.questphase)",
+    R"(base\open_world\dynamic_events\open_world_dynamic_events.questphase)",
+};
+inline constexpr std::array kGigPhases{
+    // The fixers' gigs, Night City's and Dogtown's (Mr. Hands'): the street
+    // stories, one child phase each (their journal quests are street
+    // stories and contracts). A gig belongs to the world of the player who
+    // plays it (quest-carryover.md, "Whose gig is it", rule (a)): ours apart
+    // from the host, the host's while grouped with it.
+    R"(base\open_world\street_stories\street_stories.questphase)",
+    R"(ep1\openworld\street_stories\ep1_street_stories.questphase)",
 };
 // A resource path's class (any case, `\` or `/`): by the lists alone.
 PhaseClass ClassOf(std::string_view resource);
