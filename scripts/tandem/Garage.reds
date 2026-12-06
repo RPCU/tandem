@@ -27,6 +27,9 @@ public class TandemGarage {
   // The car we summoned, as last logged.
   private let m_summoned: EntityID;
   private let m_now: Float;
+  // (test) The armed car `garage armed` unlocked for this game run (none:
+  // TDBID.None()): locked again by the next test reset, never shared.
+  private let m_lent: TweakDBID;
 
   public func Start(game: GameInstance) -> Void {
     this.m_game = game;
@@ -100,7 +103,9 @@ public class TandemGarage {
     if this.m_seen {
       for vehicle in now_ {
         if !ArrayContains(this.m_known, vehicle) {
-          if now - this.m_boughtAt < 30.0 {
+          if vehicle == this.m_lent {
+            TandemNative.Log(s"garage: \(TandemNames.Of(vehicle)) is new in our garage: lent for a test, not shared");
+          } else if now - this.m_boughtAt < 30.0 {
             TandemNative.Log(s"garage: \(TandemNames.Of(vehicle)) is new in our garage: bought, not shared");
           } else {
             let at = player.GetWorldPosition();
@@ -227,13 +232,23 @@ public class TandemGarage {
 
   // (test) garage armed: an armed car of our garage (its record lists
   // vehicle weapons) made the active vehicle, as the vehicle wheel does, so
-  // the next summon calls it (gunner-turret, through take_car).
+  // the next summon calls it (gunner-turret, through take_car). A test
+  // save with none unlocked gets the first locked one for this game run, by
+  // the garage's own unlock (Codeware's by-record EnablePlayerVehicle, the
+  // call a quest's questEnablePlayerVehicle node makes): locked again by
+  // the next test reset (ReturnLent), saves refused meanwhile
+  // (TandemStorySystem.IsSavingLocked), so no save keeps it.
   // script logic: a test command's pick of a car to call, no co-op rule
   private func ChooseArmed(system: ref<VehicleSystem>, player: ref<PlayerPuppet>) -> Void {
     let slots = IsDefined(player) ? player.GetQuickSlotsManager() : null;
+    if !IsDefined(slots) {
+      TandemNative.Log("garage: no armed car made active: no quick slots (no V)");
+      return;
+    }
     let vehicles: array<PlayerVehicle>; // assigned on every path
     system.GetPlayerVehicles(vehicles);
     let picked = -1;
+    let first = -1;
     let locked = 0;
     let i = 0;
     while i < ArraySize(vehicles) && picked < 0 {
@@ -243,18 +258,66 @@ public class TandemGarage {
         if v.isUnlocked {
           picked = i;
         } else {
+          first = first < 0 ? i : first;
           locked += 1;
         }
       }
       i += 1;
     }
-    if picked < 0 || !IsDefined(slots) {
+    if picked < 0 && first >= 0 {
+      let lent = vehicles[first].recordID;
+      if !system.EnablePlayerVehicleID(lent, true, false) {
+        TandemNative.Log(s"garage: our armed car \(TandemNames.Of(lent)) could not be unlocked for the test (\(locked) armed ones locked)");
+        return;
+      }
+      this.m_lent = lent;
+      TandemNative.Log(s"garage: our armed car \(TandemNames.Of(lent)) unlocked for the test (was locked)");
+      // Read again: the wheel makes active the garage's entry as it is now.
+      ArrayClear(vehicles);
+      system.GetPlayerVehicles(vehicles);
+      i = 0;
+      while i < ArraySize(vehicles) && picked < 0 {
+        if vehicles[i].recordID == lent {
+          picked = i;
+        }
+        i += 1;
+      }
+    }
+    if picked < 0 {
       TandemNative.Log(s"garage: no armed car in our garage (\(ArraySize(vehicles)) vehicles, \(locked) armed ones locked)");
       return;
     }
     let chosen = vehicles[picked];
     slots.SetActiveVehicle(chosen);
     TandemNative.Log(s"garage: our armed car \(TandemNames.Of(chosen.recordID)) is the active vehicle");
+  }
+
+  // (test) A car `garage armed` unlocked is still unlocked: saves wait.
+  public func Lent() -> Bool {
+    return TDBID.IsValid(this.m_lent);
+  }
+
+  // (test reset) The car `garage armed` unlocked, locked again once it is
+  // no longer out in the world (the reset sent it away first; one still
+  // out waits for the next reset): the garage as the save has it.
+  public func ReturnLent() -> Void {
+    if !TDBID.IsValid(this.m_lent) {
+      return;
+    }
+    let name = TandemNames.Of(this.m_lent);
+    let all = GameInstance.GetEntityList(this.m_game);
+    for entity in all {
+      let car = entity as VehicleObject;
+      if IsDefined(car) && car.GetRecordID() == this.m_lent && car.IsPlayerVehicle() {
+        TandemNative.Log(s"garage: our armed car \(name) kept unlocked for now: still out");
+        return;
+      }
+    }
+    let ok = GameInstance.GetVehicleSystem(this.m_game).EnablePlayerVehicleID(this.m_lent, false, false);
+    TandemNative.Log(s"garage: our armed car \(name) locked again after the test (\(ok))");
+    if ok {
+      this.m_lent = TDBID.None();
+    }
   }
 }
 

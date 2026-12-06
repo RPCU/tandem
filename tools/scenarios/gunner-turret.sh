@@ -2,10 +2,12 @@
 # shellcheck shell=bash disable=SC2317
 # Our V calls an armed car of its garage and takes the wheel (garage armed,
 # then take_car: the pilot's summon-car and mount-car). A test save with no
-# armed car unlocked fails here, saying so.
+# armed car unlocked gets one for this run ("unlocked for the test (was
+# locked)"), locked again by the next test reset, saves refused meanwhile.
 ensure host
 cmd garage armed
 expect 'garage: our armed car [^ ]+ is the active vehicle' 5
+note "armed car: $(since | grep -oE 'garage: our armed car [^ ]+ (unlocked for the test|is the active)' | head -1)"
 take_car
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode ghost --body female \
   --gunner 5
