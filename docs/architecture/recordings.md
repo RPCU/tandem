@@ -183,14 +183,19 @@ sim|sim-fuzz --trace-dir DIR` (`sim.ttrace`; `seed-N/host.ttrace` and
   the recording's (`net::SetThreadClock`): each step at its recorded time,
   each clock reading the endpoint made in an Update handed back in order
   (the recorder keeps them, `net::SetThreadReadings`; watchers read
-  `net::PeekNowUs`, so a referee takes none), what the network handed the
+  `net::PeekNowUs`, so a referee takes none, nor the tracer's
+  `UpdateBegin`; an Update that read the clock more or fewer times than
+  recorded is counted, `Report::clockOff`, none in a replay through the
+  core that recorded it), what the network handed the
   game injected, each call made again. What it sends is
   compared with what the game sent, step by step: the same encoding, but
   for clock readings within 2 ms (an 8-byte stamp near the replay's clock
   or the host's; a message's `timeUs`, a pose frame's low bits, a state's
   step back; a pose frame's hips a step, a few rotation bytes off, up to 4
   bones coded otherwise and their bytes a few more or fewer, libm's last
-  bit differing between CPUs); and the events by name. A difference is a diff line (`12.345
+  bit differing between CPUs: traces recorded before the pose codec
+  computed its `acos`, `atan2`, `sin` and `cos` in double, rounded once to
+  float, 2026-12-06); and the events by name. A difference is a diff line (`12.345
 s: update: sent X to player 2 where the recording has Y`). A call the
   game made inside another is the outer one's (the replay makes it again).
 - **Checked** (`sim::ReplayGolden`, `sim/golden.hpp`; `tandem-peer
@@ -221,8 +226,10 @@ trace-replay FILE…`, exit 1 when not clean): every trace of a session
   game for a real one); else a bug.
 - **Not yet run in game** (2026-11-29): 12 simulated pairs of every
   persona pairing, 20 s at pace 4 each: 11 replayed clean, one a traffic
-  hand-over an Update late (2 ms) at 16 s: a reading still unaccounted for.
-  A call's readings are kept too (`Clock` entries, handed out across a call
+  hand-over an Update late (2 ms) at 16 s: the replay's `UpdateBegin` took
+  a reading the recorder did not keep, so each Update's readings went one
+  read late (a digest an Update late on CI now and then, 2026-12-06:
+  fixed, and `clockOff` says so). A call's readings are kept too (`Clock` entries, handed out across a call
   inside it).
 - **The engine side** (what the engine answered our scripts, `.tbound`,
   re-run in the redscript VM) and the sweep's skip: testing.md,
