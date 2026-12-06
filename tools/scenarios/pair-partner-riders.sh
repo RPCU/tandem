@@ -29,7 +29,7 @@ rows() {
 }
 reach=20 share=90
 drivers=0 both=" " same=" " seen="" far=0
-for _ in 1 2 3; do
+for i in 1 2 3 4 5 6 7 8 9 10; do
   mark
   pmark
   cmd street list
@@ -53,7 +53,12 @@ for _ in 1 2 3; do
     [ "$owner" -gt 0 ] && [ "$n" -gt 0 ] && drivers=$((drivers + 1))
     [ "$owner" = "$n" ] && same+="$id "
   done <<<"$theirs"
-  pause 5 # settle: a loop: paces the three samples apart
+  # Enough after three samples once riders were seen on both games and every car seen near the partner matched;
+  # passing cars are rare: up to ten samples (about 80 s) to see some.
+  settled=1
+  for id in $both; do [[ $same == *" $id "* ]] || settled=0; done
+  [ "$i" -ge 3 ] && [ "$drivers" -ge "${RIDERS_MIN:-2}" ] && [ "$settled" = 1 ] && break
+  pause 5 # settle: a loop: paces the samples apart
 done
 matched=0 differ=0
 for id in $(tr ' ' '\n' <<<"$both" | sed '/^$/d' | sort -u); do
