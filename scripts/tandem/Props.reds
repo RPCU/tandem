@@ -45,6 +45,10 @@ public class TandemPropMotion {
   public let still: Vector4;
   public let stillAt: Float;
   public let readAt: Float;
+  // Another V's push given it, no state of it told since: its pusher waits
+  // for our word (a refusal if it goes first: props::AnswerPush).
+  public let pusher: Uint32;
+  public let waiting: Bool;
 }
 
 public class TandemPropHeld {
@@ -779,6 +783,13 @@ public class TandemPropSync extends ScriptableSystem {
         // no rest to tell (pair-listen-far 2026-12-06: a node instance that
         // broke while followed was told at rest at 0 0 0).
         this.LogSome(s"props: \(TandemNative.EntityHex(motion.entity)) part \(motion.part) is gone here: no rest told");
+        if motion.waiting {
+          // A push it was given waits for our word: answered (pair-arms
+          // 2026-12-06: the guest's put back 2 s later, three times).
+          let broken = TandemObjects.NodeState(motion.entity, motion.part) == 3;
+          let answer = TandemObjects.PushAnswer(true, broken, true, true, false);
+          this.Refuse(motion.entity, motion.part, motion.pusher, answer == 2, "pushed (gone since)");
+        }
       } else if this.FollowOne(motion, pose, now, round) {
         ArrayPush(still, motion);
       }
@@ -819,6 +830,7 @@ public class TandemPropSync extends ScriptableSystem {
     }
     if round {
       TandemObjects.PropMoving(motion.entity, motion.part, pose.position, pose.orientation, velocity);
+      motion.waiting = false;
     }
     return true;
   }
@@ -957,22 +969,26 @@ public class TandemPropSync extends ScriptableSystem {
     TandemObjects.PropPut(event.entity, event.part, rest.position, false);
   }
 
-  // Another V pushed a prop our game runs: ours gives it that speed.
+  // Another V pushed a prop our game runs: ours gives it that speed, or
+  // answers why not (props::AnswerPush): never left to wait.
   private func Give(event: TandemPropEvent) -> Void {
     let body = this.BodyOf(event.entity, event.part);
-    if !IsDefined(body) {
-      // Not ours to give: answered, never left to wait (pair-listen-far
-      // 2026-12-06: a node's instance broken here before our scan's first
-      // read of it, whole on the guest; its push was dropped here and the
-      // guest put its instance back 2 s later). Broken here: theirs breaks;
-      // no such body here: theirs is its game's to say.
-      let broken = TandemObjects.NodeState(event.entity, event.part) == 3;
-      TandemObjects.PropRefuse(event.entity, event.part, event.player, broken);
-      this.LogSome(s"props: player \(event.player) pushed \(TandemNative.EntityHex(event.entity)) part \(event.part), \(broken ? "broken here" : "not in our world"): refused");
+    let gone = IsDefined(body) && TandemPropSync.Gone(event.entity, event.part, body.GetTransform());
+    let broken = TandemObjects.NodeState(event.entity, event.part) == 3;
+    let following = this.Following(event.entity, event.part);
+    let answer = TandemObjects.PushAnswer(IsDefined(body), broken, gone, following, ArraySize(this.m_moving) >= TandemPropSync.MaxMoving());
+    if answer >= 2 {
+      // Not ours to give (pair-listen-far 2026-12-06: a node's instance
+      // broken here, whole on the guest; pair-arms 2026-12-06: a body that
+      // read 0 0 0 here, given and dropped as gone in one tick). Broken
+      // here: theirs breaks; no body here: theirs is its game's to say.
+      this.Refuse(event.entity, event.part, event.player, answer == 2, "pushed");
       return;
     }
-    // Moving already: our puppet of that V pushed it here.
-    if this.Following(event.entity, event.part) {
+    if answer == 1 {
+      // Moving already (our puppet of that V pushed it here): our states
+      // answer it, or our refusal if it goes before one is told.
+      this.Waits(event.entity, event.part, event.player);
       return;
     }
     let velocity = new Vector4(event.vx, event.vy, event.vz, 0.0);
@@ -985,7 +1001,25 @@ public class TandemPropSync extends ScriptableSystem {
     }
     this.m_given += 1;
     this.Start(event.entity, event.part, body, EngineTime.ToFloat(GameInstance.GetEngineTime(this.GetGameInstance())));
+    this.Waits(event.entity, event.part, event.player);
     this.LogSome(s"props: player \(event.player) pushed \(TandemNative.EntityHex(event.entity)) part \(event.part): given here");
+  }
+
+  // A push on one of ours waits for our word: our next state of it, else
+  // our refusal if it goes before (Follow).
+  private func Waits(entity: EntityID, part: Int32, player: Uint32) -> Void {
+    for motion in this.m_moving {
+      if motion.entity == entity && motion.part == part {
+        motion.pusher = player;
+        motion.waiting = true;
+      }
+    }
+  }
+
+  // Another V's push ours cannot give, answered (proto::PropRefused).
+  private func Refuse(entity: EntityID, part: Int32, player: Uint32, broken: Bool, what: String) -> Void {
+    TandemObjects.PropRefuse(entity, part, player, broken);
+    this.LogSome(s"props: player \(player) \(what) \(TandemNative.EntityHex(entity)) part \(part), \(broken ? "broken here" : "no body here"): refused");
   }
 
   // The game our push went to cannot give it (proto::PropRefused): broken in

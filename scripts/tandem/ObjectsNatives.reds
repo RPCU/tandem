@@ -133,6 +133,10 @@ public native class TandemObjects extends IScriptable {
   // after our put back of it: true, told; false, its settling after our put
   // back (props::TouchAfterPutBack: our V's own touch is always told).
   public static native func TouchAfterPutBack(byUs: Bool, since: Float) -> Bool
+  // Another game's push on a prop ours runs, or one given whose body went
+  // before a state of it was told: 0 give it, 1 followed already, 2 refuse
+  // it as broken here, 3 refuse it as no body here (props::AnswerPush).
+  public static native func PushAnswer(body: Bool, broken: Bool, gone: Bool, following: Bool, full: Bool) -> Int32
   // Another game's part `part` of an entity, ours having `solid` meshes and
   // colliders, `pieces` freed by our fractured destruction components before
   // the first still whole (`whole`): 0 a body here, 1 wait for our fracture,
