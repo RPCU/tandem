@@ -227,6 +227,7 @@ found through this table, each number once.
 | 13.237 | What pushes a held body: only NpRigidDynamic's addForce, addTorque, clearForce, clearTorque (vtable RVA 0x20B2E8 of the 2.50 DLL); on a kinematic any of them breaks it (the solver fault, or its mass lost); the game's pushers found; the kinematic force guard drops them as the checked build does | `vehicles.md` |
 | 13.238 | How a vehicle quickhack ends: `ActivateNetrunnerQuickhack` sets its flag (+0x6F0 brakes, +0x6F1 accelerate) and queues a delayed event whose handler (`0x142B95930`) clears it, whoever drives; the police hack on V's car is `ForceBrakesUntilStoppedOrFor` alone, its end heard by its callback | `combat.md` |
 | 13.239 | A held crowd car stays on its lane: physics state bit `0x1` runs the traffic object's lane drive (`0x1401f83d0`), which places the car each frame whatever else holds it; every stalled body since 12-01 was such a car; 2725384453 takes a car out of the crowd; tandem clears the bit on a held car | `vehicles.md` |
+| 13.240 | Why the guest never took Misty's talk choice: its hub came up as its scene began and was gone 27 s on (its own Misty held back, then lent, between); the host's hub at her counter is mq033's (its story); a scene's own quest nodes never reach the freeze's hook; `default_dialogs.questphase` is frozen on a guest; Misty meditates 3.9 m from her counter | `story.md` |
 
 ## Top traps (one line each)
 

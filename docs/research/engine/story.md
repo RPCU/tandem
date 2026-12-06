@@ -1311,7 +1311,9 @@ scenario `story-scene-play`, the scene
   (q101 "Playing for Time" objectives) and asked a time skip (both
   mirrored to the guest); **on a frozen guest the freeze refuses them**:
   the same scene there added 4 refused nodes, 3 held signals and a frozen
-  phase to the freeze's counts. [2.5-verified]
+  phase to the freeze's counts. [2.5-verified] Not so: a scene's own quest
+  nodes never reach the freeze's hook, and a frozen guest's count rises
+  every second from its story's own repeats (§13.240). [2.5-static]
 - Test 3: **the dispatcher hook sees every actor**: plans 1 (the player:
   entity `0x1`, our V, for both player actors), 3 (Johnny and the two
   third-person Vs: spawned), 5 (Misty: an EntityID found), 6 (the
@@ -1885,3 +1887,62 @@ index compared). [2.5-ida] (exe, decompiled)
   shared her (npc 0 at 31 m, 4 s on) while a guest there listed her 25 s
   after arriving and held its own back (covered, not engaged). Why the
   targeting system leaves her out is not read. [inferred]
+- Misty is not at `ws_misty_default` when V comes in: she meditates at
+  `mq033_misty_meditation` (§13.240), 3.9 m from the `misty-counter`
+  fixture. [2.5-verified]
+
+### 13.240 Why the guest never took Misty's talk choice (pair-listen-vendor): its hub came up, then went; the host's hub at her counter is mq033's; a scene's own quest nodes never reach the freeze; where Misty stands (2026-12-06, pair-listen-vendor's 6 failed runs and both games' logs, the 2.50 archives with `tools/archive/cr2w.py`, the 2.50 exe with `tools/re` decompile)
+
+- **The guest's own hub was up as its scene began**: `Listen.reds`
+  `HubUp` (a hub on its `UIInteractions.DialogChoiceHubs` board) was true
+  at its first sample: the host logged `Alan chooses: their options are
+theirs` 44 ms after the guest's play began (10:25:00.679). `test choice`
+  read 0 hubs 27 s and 43 s on. Between, 11 s in, the guest held its own
+  Misty back (the twin of the host's npc 4: `TandemProxies.Pacify` (AI,
+  senses and their map pin, bump, threat tracker, squad), reactions off,
+  faded) and lent her 0.16 s later (`Wake`, faded in). The scenario's
+  first 15 s wait for a line without a pick. Which step took the choice,
+  or whether it went before, is not read. [inferred]
+- **The host's Misty hub is its story's**: the hub up on the host at its
+  counter with no test scene playing (1 option, "Saw a weird image in
+  town", 10:24:57, mirrored to the guest as hub 7700008 with the co-op
+  marks) belongs to `mq033_1_first_grafitti.scene` (path hash
+  `0x1258af3d5ae68c44`, minorQuests: important; Fool on the Hill), classed
+  a second later. Whether pair-listen-host's pick takes it rather than
+  `misty_default`'s is not read (at 02:46 a hub of 6 options came up on the
+  host as its test scene began, gone 0.26 s later, none up 8 s on).
+  [inferred]
+- **A scene's own quest nodes never reach `QuestPhaseInstance::ExecuteNode`**
+  (`0x1402b3aa0`, hash 3227858325, the freeze's hook; its one caller
+  `0x1402b393c`, under ExecuteGraph `0x1403528a4`, hash 779107884):
+  `scnQuestNode`'s slot +0x148 (`0x1402b3ccc`) calls the embedded quest
+  node's vfunc +0x168 directly: a manager node's (`0x1401d2844`,
+  `0x1401d26d0`) runs its type's +0xF8, a condition node's (`0x14037af2c`)
+  its condition, a signal-stopping node's (`0x14037ac14`) queues its
+  outputs in the scene's work list (0x1F0 bytes each) and its wait in the
+  node's instance data. So the freeze holds none of a scene's own nodes,
+  whoever started the scene; §13.180 test 2's rising count is no proof (a
+  frozen guest refuses its story's nodes again and again: 4758 repeats in
+  86 s, 2026-12-06). [2.5-static]
+- **Who starts a character's default dialogue**:
+  `base\quest\default_dialogs.questphase` (path hash `0xb46b9f11076c8524`),
+  one `questSceneNodeDefinition` per character and case (71: Misty, Judy,
+  Panam, River, Kerry, Jackie, Mama Welles, Dex, Rogue, Saul…), Misty's
+  `misty_default.scene` at `sceneLocation` `#misty_sm_default` (a static
+  marker, -1542.58 1197.59 15.87, yaw -59). Beside the scenes: 43 journal
+  nodes (contacts mostly, q003's entry), 15 phone nodes, 16 map pin nodes,
+  72 spawn managers, 158 fact sets, 339 pause conditions. It is no
+  open-world phase (§13.15): on a frozen guest no default dialogue starts
+  by itself; `story scene play` starts the scene outside it. [2.5-static]
+- **Where Misty stands**: at `mq033_misty_meditation` (-1540.68 1197.05
+  15.89, yaw -56: her back to the counter), not at `ws_misty_default`. The
+  host's Misty's proxy stood on the guest at (-1540.7, 1197.0, 15.9)
+  (2026-12-06 10:24:53); `scene play state` read 3.883 m (host) and 3.889 m
+  (guest, 5 runs) from the `misty-counter` fixture; the guest's own Misty,
+  lent, was in a workspot (not moved). The guest's hub came up from there
+  all the same (the choice's reach, 2.8 m, §13.216, is not from her
+  meditation spot's root as read). [2.5-verified]
+- **Built** (`Npcs.reds` `Suppress`): our own copy of an NPC another game
+  runs that a scene holds within 6 m of our V (`npcs::Lend` now) is lent at
+  once, never pacified or faded first; `listen: our conversation's hub
+up|gone` logs the owner's hub. [unverified]

@@ -190,7 +190,9 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   moved to where the proxy of the same record within 3 m stands unless in
   a workspot, shown, brain on, that proxy faded out and its collision off,
   its lines under that proxy's NPC), given back beyond 10 m unless a scene
-  holds our V (scene-replay.md §14). When the session ends the
+  holds our V (scene-replay.md §14); one within 6 m already is lent at once,
+  its brain, reactions and body untouched (`Suppress`: held back first, the
+  talk choice on Misty went, research §13.240). When the session ends the
   proxies are deleted and the density reset. Verified 2026-11-18: 9–12 own
   NPCs hidden, 9–13 proxies shown, all proxies gone when the host left.
   **Per-player regions replace the host-only half of this**

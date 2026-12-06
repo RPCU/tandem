@@ -1112,15 +1112,33 @@ public class TandemNpcs {
     if IsDefined(vendors) {
       vendors.Keep(npc);
     }
+    // A side character a scene holds (its talk choice is on this body): our
+    // V may talk to it later (LendNear), so it is faded, never hidden for good.
+    let lendable = this.NoteLendable(npc);
+    // One our V's own conversation holds near it now is lent at once, never
+    // held back first: pacified and faded for the moment before LendNear
+    // lent her, Misty's talk choice, up on our board as the scene began,
+    // was gone 27 s on (pair-listen-vendor, 2026-12-06; research story.md
+    // §13.240).
+    if lendable && this.LendsNow(npc) {
+      ArrayPush(this.m_hiddenIds, id);
+      this.m_hidden += 1;
+      this.LendOut(npc, false);
+    } else {
+      this.HoldBack(npc, lendable);
+    }
+  }
+
+  // One of ours another game's proxy stands in for, out of the way: its
+  // brain and reactions off, faded or hidden for good.
+  private func HoldBack(npc: ref<ScriptedPuppet>, lendable: Bool) -> Void {
+    let id = npc.GetEntityID();
     TandemNative.LogDebug(s"npcs: holding back our own \(EntityID.ToDebugString(id)) \(TandemNames.Of(npc.GetRecordID()))");
     let seen = TandemSight.Seen(this.m_game, npc, 1.8, 0.5);
     if seen {
       this.m_popOut += 1;
     }
     TandemProxies.Pacify(npc);
-    // A side character a scene holds (its talk choice is on this body): our
-    // V may talk to it later (LendNear), so it is faded, never hidden for good.
-    let lendable = this.NoteLendable(npc);
     // Nor does it react to anything: its reactions off, as vanilla turns a
     // dead NPC's (ReactionManagerComponent.OnHighLevelStateDataEvent). With
     // its brain off it still took a lure's stimulus and could take its
@@ -1253,7 +1271,7 @@ public class TandemNpcs {
       let inScene = IsDefined(scenes) && scenes.IsEntityInScene(id);
       let verdict = TandemNpcRules.Lend(ArrayContains(this.m_lentIds, id), inScene, metres, held);
       if verdict == 1 {
-        this.LendOut(body);
+        this.LendOut(body, true);
       } else if verdict == 2 {
         this.TakeBack(id, body);
       }
@@ -1276,22 +1294,25 @@ public class TandemNpcs {
     return lendable;
   }
 
-  private func LendOut(body: ref<ScriptedPuppet>) -> Void {
+  // One our scene holds near our V: lent (LendNear), or lent at once
+  // without being held back first (Suppress: `held` false, its brain, its
+  // reactions and its body as they were).
+  private func LendOut(body: ref<ScriptedPuppet>, held: Bool) -> Void {
     let proxy = this.StandIn(body);
     let npc = IsDefined(proxy) ? proxy.npc : 0u;
     let shown: ref<GameObject> = null;
     if IsDefined(proxy) {
       shown = this.ProxyBody(proxy.id) as GameObject;
     }
-    // Ours where the proxy stands: held back on its first tick, ours never
-    // walked to its spot (Misty stayed 3.9 m from her counter's customer
-    // side, her talk choice's reach 2.8 m: no choice, 2026-12-06; research
-    // story.md §13.216); the proxy is its owner's NPC at it. One in a
-    // workspot is at its spot already. The proxy's collision off while ours
-    // stands in it (vanilla's switch, a carried body's).
+    // Ours where the proxy stands, should ours have stopped short of its
+    // spot while held back; the proxy is its owner's NPC at it. One in a
+    // workspot is at its spot already (Misty meditating 3.9 m from her
+    // counter on both games: research story.md §13.240). The proxy's
+    // collision off while ours stands in it (vanilla's switch, a carried
+    // body's).
     let moved = -1.0;
     if IsDefined(shown) {
-      if !GameInstance.GetWorkspotSystem(this.m_game).IsActorInWorkspot(body) {
+      if held && !GameInstance.GetWorkspotSystem(this.m_game).IsActorInWorkspot(body) {
         moved = Vector4.Distance(shown.GetWorldPosition(), body.GetWorldPosition());
         GameInstance.GetTeleportationFacility(this.m_game).Teleport(body, shown.GetWorldPosition(), TandemYawAngles(shown.GetWorldYaw()));
       }
@@ -1300,18 +1321,33 @@ public class TandemNpcs {
         blocker.DisableCollision();
       }
     }
-    TandemProxies.Wake(body);
-    let reactions = body.GetStimReactionComponent();
-    if IsDefined(reactions) {
-      reactions.Toggle(true);
+    if held {
+      TandemProxies.Wake(body);
+      let reactions = body.GetStimReactionComponent();
+      if IsDefined(reactions) {
+        reactions.Toggle(true);
+      }
+      TandemVisibility.Fade(this.m_game, body, true, 0.4);
     }
-    TandemVisibility.Fade(this.m_game, body, true, 0.4);
     if IsDefined(shown) {
       TandemVisibility.Fade(this.m_game, shown, false, 0.4);
     }
     ArrayPush(this.m_lentIds, body.GetEntityID());
     ArrayPush(this.m_lentProxies, npc);
-    TandemNative.Log(s"npcs: our own \(EntityID.ToDebugString(body.GetEntityID())) \(TandemNames.Of(body.GetRecordID())) lent to our V near it (proxy \(npc) out of sight; ours moved \(moved) m to its place, -1: not moved): we talk to it as its owner does");
+    TandemNative.Log(s"npcs: our own \(EntityID.ToDebugString(body.GetEntityID())) \(TandemNames.Of(body.GetRecordID())) lent to our V near it (\(held ? "held back before" : "never held back"); proxy \(npc) out of sight; ours moved \(moved) m to its place, -1: not moved): we talk to it as its owner does");
+  }
+
+  // One our V's own scene holds within reach now (npcs::Lend, as LendNear
+  // would answer at its next pass).
+  private func LendsNow(body: ref<ScriptedPuppet>) -> Bool {
+    let player = GetPlayer(this.m_game);
+    if !IsDefined(player) {
+      return false;
+    }
+    let scenes = GameInstance.GetSceneSystem(this.m_game).GetScriptInterface();
+    let inScene = IsDefined(scenes) && scenes.IsEntityInScene(body.GetEntityID());
+    let metres = Vector4.Distance(body.GetWorldPosition(), player.GetWorldPosition());
+    return TandemNpcRules.Lend(false, inScene, metres, PlayerPuppet.GetSceneTier(player) >= 2) == 1;
   }
 
   private func TakeBack(id: EntityID, body: ref<ScriptedPuppet>) -> Void {

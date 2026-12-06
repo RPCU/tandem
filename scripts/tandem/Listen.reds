@@ -59,6 +59,8 @@ public class TandemListen {
   private let m_faces: array<Uint32>;
   private let m_lastSample: Float;
   private let m_sampledListened: Bool;
+  // Our conversation's hub up at the last sample (logged when it changes).
+  private let m_hubWasUp: Bool;
   private let m_listening: Bool;
   private let m_cbShow: ref<CallbackHandle>;
   private let m_cbHide: ref<CallbackHandle>;
@@ -162,7 +164,12 @@ public class TandemListen {
     if listened {
       this.Gather(actors, bodies);
     }
-    let play = TandemStory.ListenSample(listened, listened && this.HubUp(), at.X, at.Y, at.Z);
+    let hubUp = listened && this.HubUp();
+    if NotEquals(hubUp, this.m_hubWasUp) {
+      this.m_hubWasUp = hubUp;
+      TandemNative.Log(s"listen: our conversation's hub \(hubUp ? "up" : "gone") (\(ArraySize(this.m_hubTexts)) option(s) last read)");
+    }
+    let play = TandemStory.ListenSample(listened, hubUp, at.X, at.Y, at.Z);
     this.Said(play);
     this.Read(play, actors, bodies);
   }
