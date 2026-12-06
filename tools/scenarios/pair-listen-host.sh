@@ -1,7 +1,7 @@
 # Two games, listening in (scene-replay.md §14), the other way: our V (the host) talks to a vendor (Viktor), the partner (a guest) 1.8 m behind hears the vendor's and our V's lines from their bodies, sees each subtitle once and the vendor in our scene's pose; nothing of it touches the partner's story; screenshot pairs
 # shellcheck shell=bash disable=SC2317,SC2154,SC2034
 # needs two games
-# SCENE, ENTRY, HAND as pair-listen-vendor (here on our game). The host's
+# SCENE, ENTRY, HAND as pair-listen-guest (here on our game). The host's
 # own subtitles of the conversation go as its lines, not as the story's
 # (Dialogue.reds: no "subtitle: sent" for them).
 # A minor conversation that holds V (tier 4 events; dialoguesQuests: Minor,
@@ -70,6 +70,9 @@ expect_from "$arrived_file" "$arrived_line" 'listen: our conversation 0x[0-9a-f]
 expect_partner 'listen: .+.s conversation [0-9]+ begins \(play [0-9]+, .* s in\): we listen in' 10
 expect_partner 'listen: npc [0-9]+ acts in .+.s conversation' 10
 expect_partner 'listen: npc [0-9]+ follows .+.s conversation' 10
+# The partner, 1.8 m from Viktor, has none of its own with him: its game
+# takes its V for a passer-by (story::RunsFrozen, pair-listen-vendor).
+reject_partner "listen: our conversation (is heard by|.s hub up)"
 # A line of Viktor's own: his dialogue waits for our V to take its talk
 # choice; taken with the game's choice key, as a player does (up to two
 # picks).
