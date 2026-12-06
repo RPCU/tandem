@@ -21,10 +21,24 @@ join_file=$pmark_file join_line=$pmark_line
 pat "$scene_at"
 # Its quest options closed once our quests are frozen (every 3 s, OpenWorld.reds).
 expect_partner_from "$join_file" "$join_line" "conversations: 0xdc84f496178163ff \(victor_vector_default\): 3 quest option\(s\) closed to our V" 30
-# Near the host, Viktor is the host's (its proxy): the partner's own does not talk to it.
-expect_partner_from "$join_file" "$join_line" "quest: a side character's conversation is not started for our V \(phase 0x[0-9a-f]+ node [0-9]+, $viktor\): the host's world leads here" 20
+# The host's world leads where the partner's V stands (OpenWorld.reds' tick).
+expect_partner_from "$join_file" "$join_line" "openworld: our NCPD activities wait: the host's world leads here" 20
+# Near the host, Viktor is the host's (its proxy): the partner's own does not
+# talk to it. His dialogue's node is reached as the partner's V comes within
+# 8 m; at the join too (its time start), its V still at its own save's spot
+# and its options not closed yet (they load as the freeze starts): refused
+# then for that, a line of its own (2026-12-06 20:37). Not reached again: its
+# V steps out past the 25 m that cut his subphase (AWAY_AT) and back.
+viktor_near="quest: a side character's conversation is not started for our V \(phase 0x[0-9a-f]+ node [0-9]+, $viktor\): the host's world leads here"
+if ! pawait_from "$join_file" "$join_line" "$viktor_near" 10 >/dev/null; then
+  pat "${AWAY_AT:-misty-counter}"
+  pause 5 # settle: Viktor's subphase cut as the partner's V goes
+  pat "$scene_at"
+fi
+expect_partner_from "$join_file" "$join_line" "$viktor_near" 20
 pause 5 # settle: within 8 m of Viktor, where his dialogue would take the partner's V; no line says it did not
 reject_partner "listen: our conversation (is heard by|.s hub up)"
+reject_partner "quest: a side character.s conversation starts for our V \($viktor"
 pcmd test choice
 expect_partner 'test choice: 0 hub\(s\) up' 5
 # Nothing of Viktor's touches either story: no hold or restriction.
