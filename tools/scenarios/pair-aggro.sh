@@ -28,6 +28,7 @@ since | has -E 'threats: npc [0-9]+ top ' && fail "the hooligan fights before an
 # from the hooligan that never provoked it (2026-12-01).
 pcmd test give Items.Preset_Lexington_Default
 expect_partner 'test give: Items.Preset_Lexington_Default given \(.*\), drawn' 10
+pause 5 # settle: a weapon's first draw plays its long equip animation, no shot fires in it (the first shot 3.5 to 4.5 s after the give; three triggers within 4.2 s of it fired none, 04:39 and 06:50 2026-12-06)
 mkdir -p "$out"
 pgame pilot run tools/pilot/routines/shoot-nearest.pilot >"$out/pilot-partner.log" 2>&1 || note "partner pilot: $(tail -2 "$out/pilot-partner.log" | tr '\n' ' ')"
 await_report 18 'threats: npc [0-9]+ top player [0-9]+ ' npc threats
