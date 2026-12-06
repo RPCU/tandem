@@ -15,6 +15,11 @@ Checked, as a hook that may run on a job thread:
   component or persistent state (its ancestry in tools/scripts-threads.classes
   reaches Entity, IComponent or PersistentState), of a `cb func` of any
   class, or of a lifecycle method (OnGameAttached, OnDetach, OnRestored...);
+- a @wrapMethod or @replaceMethod of an AI class (its name starts with AI:
+  AIWeapon, an AISubAction..._Record_Implementation, an AI...Task): each
+  NPC's behaviour runs them on the AI's job threads, several NPCs at once
+  (two NPCs' AIWeapon.Fire erasing from one script array crashed a guest,
+  2026-12-06);
 - a `cb func` of our own classes (a blackboard or input listener, a
   Codeware callback: RegisterCallback(n"Entity/Attach", this, n"Method")).
 
@@ -71,6 +76,8 @@ PROBE_FIRST = re.compile(r'\{\s*TandemNative\.HookRan\(n"([^"]*)"\);')
 
 # One instance per entity, component or persistent state.
 PER_ENTITY_ROOTS = {"Entity": "an entity", "IComponent": "a component", "PersistentState": "a persistent state"}
+# Run inside each NPC's behaviour (AI actions, tasks, helpers): job threads.
+AI_CLASS = re.compile(r"^AI[A-Za-z]")
 LIFECYCLE = re.compile(
     r"^(On\w*(Attach|Attached|Detach|Detached|Deattach)\w*|OnRestored|OnPersitentStateInitialized|"
     r"OnPersistentStateInitialized|OnPreUninitialize|OnLogicReady|OnRequestComponents|OnTakeControl)$"
@@ -822,6 +829,8 @@ def main() -> int:
                 targets.append((f, "a cb func, called by the engine"))
             elif LIFECYCLE.match(f.name):
                 targets.append((f, "a lifecycle method"))
+            elif AI_CLASS.match(f.owner):
+                targets.append((f, f"{f.owner} runs in each NPC's behaviour"))
         elif f.cb and f.owner and not f.hook:
             targets.append((f, "a cb func, called by the engine"))
 

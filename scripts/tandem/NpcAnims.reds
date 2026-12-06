@@ -95,6 +95,7 @@ protected cb func OnWorkspotFinishedEvent(evt: ref<WorkspotFinishedEvent>) -> Bo
 
 // Host: one shot of an NPC's weapon (every NPC shot goes through
 // AIWeapon.Fire: AI behaviours and devices alike).
+// job thread safe: what it keeps in TandemShots is fixed slots, sized before any job thread can reach them and never resized (one element written, no push, no erase: Shots.reds' header)
 @wrapMethod(AIWeapon)
 public final static func Fire(
   weaponOwner: wref<GameObject>,
@@ -169,6 +170,7 @@ public final static func Fire(
 // (probe) Host: an NPC's shooting action, each update. One of ours that
 // shoots at a puppet and fires nothing for 3 s says which of the action's
 // early returns holds (TandemShots.Shooting, §13.207).
+// job thread safe: it writes only TandemShots' fixed slots, never resized (Shots.reds' header)
 @wrapMethod(AISubActionShootWithWeapon_Record_Implementation)
 public final static func Update(context: ScriptExecutionContext, record: wref<AISubActionShootWithWeapon_Record>, const duration: Float) -> AIbehaviorUpdateOutcome {
   if TandemNative.IsStarted() {

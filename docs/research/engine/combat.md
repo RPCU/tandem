@@ -1715,3 +1715,43 @@ before -> after` around `DealDamages` read the same value (pair-arms,
   two hits in a frame
 - `ProcessInstantKill` runs for every hit (`ModifyHitData`); it acts only
   on `hitFlag.Kill`. [2.5-verified]
+
+### 13.226 A script array erased from two threads at once; AIWeapon.Fire and the AI's sub-actions run on job threads (2026-12-06, the soak-guest crash of main 27768759 on instance a: its minidump in the instance's `ReportQueue`, read offline; the 2.50 exe read; not run)
+
+- **The crash.** `EXCEPTION_ACCESS_VIOLATION` reading `0x0` at
+  `0x1407BB8A0`: `mov rax, [r8]; mov [rdx], rax`, the `Assign` of
+  `entEntityID`'s type (`rcx` `0x144C4AEE8`), its source null. The caller
+  `0x1407BB664` (an array's erase at an index, under the script opcode
+  handler `0x1407BB560`: the array, then an `Int32` index, bounds checked,
+  so `ArrayErase`) shifts each element down: for `i` from the index + 1
+  while `i < size` (re-read at `+0xC` each pass), `Assign(element(i - 1),
+element(i))`, then sets the size to one less (`0x1407BB740`). The element
+  getter `0x14027C530` returns null for `i >= size`. A null source there
+  means the array shrank between the loop's test and the getter: another
+  thread erased or cleared it. A push cannot do it (it only grows the size;
+  its new buffer is still read through the header). [2.5-static]
+- **Where.** The faulting thread was a job worker (thread proc
+  `0x140AE31CC`) deep in the script VM (interpreter frames `0x1402789A2`,
+  `0x140278F82`, `0x1401B8FDF` about a dozen times over), with no tandem.dll
+  frame; the heap is not in the dump, so the script function's name is
+  not readable. Last lines: our NPCs 6 and 9 had the partner's puppet as
+  combat target ("npc 6's shots at player 1 are fired and decided on their
+  game") and both had just entered Shoot (`upper 6 -> 9`).
+  [2.5-verified] the dump and log
+- **The suspect it fits.** `TandemShots.Fired` (from the `AIWeapon.Fire`
+  wrap) erased an NPC from `m_holdBy` (`array<EntityID>`) and
+  `TandemShots.Shooting` (the `AISubActionShootWithWeapon.Update` wrap)
+  pushed and erased there. Both run inside each NPC's behaviour, on the
+  AI's job threads, several NPCs at once: two of our NPCs shooting at a
+  puppet erase from one array at once. The thread check
+  (`tools/scripts-threads.py`) looked only at per-entity classes and
+  `cb func`s; a static of `AIWeapon` or an `AISubAction..._Record_Implementation`
+  passed it. Now every AI class's wrap is checked, and what they keep is in
+  fixed slots never resized (Shots.reds, Time.reds' `m_counters`).
+  [2.5-static]
+- **Reading such a dump.** The minidump (`Cyberpunk2077.dmp`, about 300 KB)
+  holds the stacks and contexts only: the exception stream's context gives
+  the faulting `rip`, `rsp` and registers; scanning that thread's stack
+  from its `rsp` for addresses inside the exe and tandem.dll (the module
+  list) gives the return addresses; `tools/re/asm.py` names the functions.
+  [2.5-verified]

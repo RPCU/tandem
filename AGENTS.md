@@ -215,8 +215,12 @@ build slots) and copies the DLL, `.pdb` and `tandem-peer` back; then
   that only enqueues); its system acts on the tick. Such hooks: a wrap of a
   class that exists per entity, component or persistent state, any
   `cb func` (wrapped or ours), lifecycle methods (`OnGameAttached`,
-  `OnDetach`…), Codeware `Entity/*` callbacks. Wraps that pushed into a
-  system's array there corrupted the heap while a save loaded (2026-11-20).
+  `OnDetach`…), Codeware `Entity/*` callbacks, a wrap of an AI class
+  (`AIWeapon`, `AISubAction…`, `AI…Task`: each NPC's behaviour, several at
+  once). Wraps that pushed into a system's array there corrupted the heap
+  while a save loaded (2026-11-20); two NPCs' `AIWeapon.Fire` erasing from
+  one array crashed a guest (2026-12-06): what such a hook must keep goes
+  in fixed slots, never resized (`Shots.reds`).
   `tools/scripts-threads.py` (`task threads:check`, run by `scripts:check`
   and CI) follows every call a hook makes and refuses a write to a script
   object that is not the hook's own; `-- --list` shows each hook. A hook

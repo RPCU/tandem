@@ -213,6 +213,7 @@ found through this table, each number once.
 | 13.223 | A body's own rarity scales its health: an NPC's maximum is its level's curve times its rarity's multiplier (Trash x0.615 … Boss x9.5), the rarity each body's own (`gamePuppet` +0x588), so a proxy's differed from its owner's NPC's (78 against 47.97); the owner's maximum is now matched on the proxy | `combat.md` |
 | 13.224 | V's god modes: a quest's Mortal overrides hide them (`HasGodMode` reads any override first; the test saves' V carries three, from The Heist); a script's `EnableOverride` takes only the source `SecondHeart` (the revive's never applied); stat pool changes land after the hit (two hits in a frame read the same health) | `combat.md` |
 | 13.225 | The host's copy of a guest's V lost our controller to an NPC's knife blows and never got it back: pushed 7 m off its V, the NPC and its proxy with it, the proxy facing the copy, so no blow could be blocked; the `AttachController` hook keeps a remote V's puppet as a proxy | `puppets.md` |
+| 13.226 | A script array erased from two threads at once: the access violation at `0x1407BB8A0` (an `entEntityID` element's `Assign`, its source null past the shrunk size); `AIWeapon.Fire` and the AI's sub-actions run on job threads, several NPCs at once; reading a minidump's stacks | `combat.md` |
 
 ## Top traps (one line each)
 

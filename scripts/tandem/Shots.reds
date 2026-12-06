@@ -14,13 +14,24 @@
 // the host's, sent as PlayerHit (Combat.reds). Cheating is out of scope:
 // players trust each other's game in co-op among friends.
 
+// AIWeapon.Fire and the shooting action's update run inside each NPC's
+// behaviour, on the AI's job threads, several NPCs at once, beside the
+// tick: what they keep here is in fixed slots (Start sizes them once, an
+// empty slot holds no entity, nothing resizes them after), never pushed or
+// erased. Two NPCs' shots erasing from one array at once crashed a guest
+// (soak-guest 2026-12-06: the erase shifted past the array the other had
+// shrunk; research engine/combat.md §13.226). Two writers on one slot lose
+// or mix a record: a probe line, one announced shot, one proxy's brain put
+// off a tick later.
 public class TandemShots {
   private let m_game: GameInstance;
   // Host: the shots announced to guests, so their hits on the puppet are
-  // left to that guest (shooter, guest, when).
+  // left to that guest (shooter, guest, when): a ring of AnnouncedSlots(),
+  // written by AIWeapon.Fire (job threads), read by the damage pipeline.
   private let m_announcedBy: array<EntityID>;
   private let m_announcedAt: array<Uint32>;
   private let m_announcedTime: array<Float>;
+  private let m_announcedNext: Int32;
   // Guest: shots waiting for their proxy's weapon to be in its hand.
   private let m_waiting: array<TandemShotAt>;
   private let m_waitingSince: array<Float>;
@@ -35,7 +46,9 @@ public class TandemShots {
   private let m_boosted: array<wref<ItemObject>>;
   private let m_boostUntil: array<Float>;
   private let m_boostFactor: array<Float>;
+  // The once-only lines said (Once): slots (LoggedSlots()), a ring.
   private let m_logged: array<CName>;
+  private let m_loggedNext: Int32;
   private let m_handed: Bool;
   // The proxies given the shot's weapon, and when: each given once, then
   // its spawn is waited for (giving again every frame removed the one still
@@ -52,21 +65,91 @@ public class TandemShots {
   // are aimed to miss).
   private let m_decidedHits: Int32;
   // Guest: the proxies that fired at us lately, and when: their bullets'
-  // hits on our V are ours to apply (IsSimulatedHit), whatever flight time.
+  // hits on our V are ours to apply (IsSimulatedHit, the damage pipeline),
+  // whatever flight time. Slots (RecentSlots()), written on the tick only.
   private let m_recentBy: array<EntityID>;
   private let m_recentAt: array<Float>;
+  private let m_recentNext: Int32;
   // (probe) Host: our NPCs whose shooting action runs at a puppet with no
-  // shot fired yet (since, last seen), and those said.
+  // shot fired yet (since, last seen), and those said (a ring). Slots
+  // (HoldSlots()), written by the shooting action and AIWeapon.Fire.
   private let m_holdBy: array<EntityID>;
   private let m_holdSince: array<Float>;
   private let m_holdSeen: array<Float>;
   private let m_holdSaid: array<EntityID>;
+  private let m_holdSaidNext: Int32;
   // Guest: proxies whose own brain fired a shot, to put off again on the
-  // tick (never from inside their behaviour's update).
+  // tick (never from inside their behaviour's update). Slots (AwakeSlots()).
   private let m_awake: array<EntityID>;
 
+  public static func AnnouncedSlots() -> Int32 {
+    return 128;
+  }
+
+  public static func RecentSlots() -> Int32 {
+    return 16;
+  }
+
+  public static func HoldSlots() -> Int32 {
+    return 32;
+  }
+
+  public static func AwakeSlots() -> Int32 {
+    return 16;
+  }
+
+  public static func LoggedSlots() -> Int32 {
+    return 64;
+  }
+
+  // Before TandemTime publishes this object (Shots()): the slots exist
+  // before any job thread can reach them.
   public func Start(game: GameInstance) -> Void {
     this.m_game = game;
+    ArrayResize(this.m_announcedBy, TandemShots.AnnouncedSlots());
+    ArrayResize(this.m_announcedAt, TandemShots.AnnouncedSlots());
+    ArrayResize(this.m_announcedTime, TandemShots.AnnouncedSlots());
+    ArrayResize(this.m_recentBy, TandemShots.RecentSlots());
+    ArrayResize(this.m_recentAt, TandemShots.RecentSlots());
+    ArrayResize(this.m_holdBy, TandemShots.HoldSlots());
+    ArrayResize(this.m_holdSince, TandemShots.HoldSlots());
+    ArrayResize(this.m_holdSeen, TandemShots.HoldSlots());
+    ArrayResize(this.m_holdSaid, TandemShots.HoldSlots());
+    ArrayResize(this.m_awake, TandemShots.AwakeSlots());
+    ArrayResize(this.m_logged, TandemShots.LoggedSlots());
+    this.EmptySlots();
+    this.EmptyLogged();
+  }
+
+  // Every slot empty, sizes kept (the tick, a session's end, a test reset).
+  private func EmptySlots() -> Void {
+    let none = EntityID.FromHash(0ul);
+    let i = 0;
+    while i < ArraySize(this.m_announcedBy) {
+      this.m_announcedBy[i] = none;
+      this.m_announcedAt[i] = 0u;
+      this.m_announcedTime[i] = 0.0;
+      i += 1;
+    }
+    i = 0;
+    while i < ArraySize(this.m_recentBy) {
+      this.m_recentBy[i] = none;
+      this.m_recentAt[i] = 0.0;
+      i += 1;
+    }
+    i = 0;
+    while i < ArraySize(this.m_holdBy) {
+      this.m_holdBy[i] = none;
+      this.m_holdSince[i] = 0.0;
+      this.m_holdSeen[i] = 0.0;
+      this.m_holdSaid[i] = none;
+      i += 1;
+    }
+    i = 0;
+    while i < ArraySize(this.m_awake) {
+      this.m_awake[i] = none;
+      i += 1;
+    }
   }
 
   public static func Of(game: GameInstance) -> ref<TandemShots> {
@@ -85,22 +168,47 @@ public class TandemShots {
   // test reset: each once-only line may be said again (a scenario reads
   // it, the session keeps the list).
   public func ResayForTests() -> Void {
-    ArrayClear(this.m_logged);
-    ArrayClear(this.m_holdSaid);
+    this.EmptyLogged();
+    let none = EntityID.FromHash(0ul);
+    let i = 0;
+    while i < ArraySize(this.m_holdSaid) {
+      this.m_holdSaid[i] = none;
+      i += 1;
+    }
   }
 
-  private func Once(key: CName, text: String) -> Void {
-    if !ArrayContains(this.m_logged, key) {
-      ArrayPush(this.m_logged, key);
-      TandemNative.Log(text);
+  private func EmptyLogged() -> Void {
+    let i = 0;
+    while i < ArraySize(this.m_logged) {
+      this.m_logged[i] = n"None";
+      i += 1;
     }
+  }
+
+  // Said once per key (and session): slots too, as AIWeapon.Fire's paths say
+  // their firsts from job threads; past LoggedSlots() keys, the oldest is
+  // said again.
+  private func Once(key: CName, text: String) -> Void {
+    if ArrayContains(this.m_logged, key) {
+      return;
+    }
+    let size = ArraySize(this.m_logged);
+    if size > 0 {
+      let k = this.m_loggedNext;
+      if k < 0 || k >= size {
+        k = 0;
+      }
+      this.m_loggedNext = (k + 1) % size;
+      this.m_logged[k] = key;
+    }
+    TandemNative.Log(text);
   }
 
   // Every frame of the session (TandemTime.Update).
   public func Tick() -> Void {
     let now = this.Now();
-    // The NPCs we run fire at other Vs; the proxies we show fire at ours.
-    this.Prune(now);
+    // The NPCs we run fire at other Vs (their announcements expire by
+    // their time, Announced); the proxies we show fire at ours.
     this.ShowReports();
     this.FireIncoming(now);
     this.FinishCatchUps(now);
@@ -176,9 +284,17 @@ public class TandemShots {
       this.Once(n"announceGuided", s"shots: npc \(npc)'s smart rounds at player \(guest) are guided on their game (the host's AI tracks the target)");
     }
     TandemNative.SendShotAt(guest, npc, attack, ItemID.GetTDBID(weapon.GetItemID()), decided, EnumInt(trigger), factor, flags);
-    ArrayPush(this.m_announcedBy, owner.GetEntityID());
-    ArrayPush(this.m_announcedAt, guest);
-    ArrayPush(this.m_announcedTime, this.Now());
+    let size = ArraySize(this.m_announcedBy);
+    if size > 0 {
+      let k = this.m_announcedNext;
+      if k < 0 || k >= size {
+        k = 0;
+      }
+      this.m_announcedNext = (k + 1) % size;
+      this.m_announcedTime[k] = this.Now();
+      this.m_announcedAt[k] = guest;
+      this.m_announcedBy[k] = owner.GetEntityID();
+    }
     this.Once(n"announce", s"shots: npc \(npc)'s shots at player \(guest) are fired and decided on their game (first at speed \(factor))");
   }
 
@@ -255,7 +371,7 @@ public class TandemShots {
   // Shoot at the partner's puppet for 40 s and never reached AIWeapon.Fire
   // (no `shots:` line, NpcShot nor NpcShotAt sent, b33, §13.207): after 3 s
   // of one such action with no shot, which of its own early returns holds,
-  // once per NPC.
+  // once per NPC. A job thread, several NPCs at once: slots only (above).
   // script logic: (probe) bookkeeping of a log line, no rule of play
   public func Shooting(context: ScriptExecutionContext, record: wref<AISubActionShootWithWeapon_Record>, duration: Float) -> Void {
     let npc = ScriptExecutionContext.GetOwner(context) as ScriptedPuppet;
@@ -272,12 +388,17 @@ public class TandemShots {
       let ai = npc.GetAIControllerComponent();
       let combat = IsDefined(ai) ? FromVariant<wref<GameObject>>(ai.GetBehaviorArgument(n"CombatTarget")) : null;
       if TandemThreats.IsPuppet(combat) && TandemOwn.Entity(this.m_game, id) {
-        if ArraySize(this.m_holdBy) >= 32 {
-          this.Fired(this.m_holdBy[0]);
+        // A free slot, else the first one's NPC is forgotten.
+        let none = EntityID.FromHash(0ul);
+        let free = ArrayFindFirst(this.m_holdBy, none);
+        if free < 0 {
+          free = 0;
         }
-        ArrayPush(this.m_holdBy, id);
-        ArrayPush(this.m_holdSince, now);
-        ArrayPush(this.m_holdSeen, now);
+        if free < ArraySize(this.m_holdBy) {
+          this.m_holdSince[free] = now;
+          this.m_holdSeen[free] = now;
+          this.m_holdBy[free] = id;
+        }
       }
       return;
     }
@@ -289,19 +410,26 @@ public class TandemShots {
     if now - this.m_holdSince[i] < 3.0 {
       return;
     }
-    ArrayPush(this.m_holdSaid, id);
+    let size = ArraySize(this.m_holdSaid);
+    if size > 0 {
+      let k = this.m_holdSaidNext;
+      if k < 0 || k >= size {
+        k = 0;
+      }
+      this.m_holdSaidNext = (k + 1) % size;
+      this.m_holdSaid[k] = id;
+    }
     let system = this.System();
     let npcId = IsDefined(system) ? system.SharedNpcOf(id) : 0u;
     TandemNative.Log(s"shots: npc \(npcId) (\(TandemNames.Of(npc.GetRecordID()))) shoots at a puppet for \(now - this.m_holdSince[i]) s with no shot fired: \(this.HoldOf(context, record, duration)) (said once)");
   }
 
-  // One of our NPCs fired (AIWeapon.Fire): not held.
+  // One of our NPCs fired (AIWeapon.Fire, a job thread): not held, its slot
+  // emptied.
   public func Fired(id: EntityID) -> Void {
     let i = ArrayFindFirst(this.m_holdBy, id);
     if i >= 0 {
-      ArrayErase(this.m_holdBy, i);
-      ArrayErase(this.m_holdSince, i);
-      ArrayErase(this.m_holdSeen, i);
+      this.m_holdBy[i] = EntityID.FromHash(0ul);
     }
   }
 
@@ -444,25 +572,35 @@ public class TandemShots {
       this.Once(n"proxyFiresAsleep", s"shots: proxy \(proxy) fires at \(whom) through AIWeapon.Fire with its brain off: left to fire (said once)");
       return false;
     }
-    if !ArrayContains(this.m_awake, npc.GetEntityID()) {
-      ArrayPush(this.m_awake, npc.GetEntityID());
+    // A free slot; none: a later shot of it takes one, its brain on until.
+    let id = npc.GetEntityID();
+    if !ArrayContains(this.m_awake, id) {
+      let none = EntityID.FromHash(0ul);
+      let free = ArrayFindFirst(this.m_awake, none);
+      if free >= 0 {
+        this.m_awake[free] = id;
+      }
     }
     this.Once(n"proxyFiresAwake", s"shots: proxy \(proxy)'s own brain is on and fires at \(whom): its shot dropped, its brain put off again (said once)");
     return true;
   }
 
-  // The proxies whose own brain fired: off again, on the game thread.
+  // The proxies whose own brain fired: off again, on the tick, each slot
+  // emptied before (a shot meanwhile takes it again).
   private func PutOffAwake() -> Void {
-    if ArraySize(this.m_awake) == 0 {
-      return;
-    }
-    for id in this.m_awake {
-      let npc = GameInstance.FindEntityByID(this.m_game, id) as ScriptedPuppet;
-      if IsDefined(npc) && TandemOwn.IsProxy(this.m_game, id) {
-        TandemProxies.Pacify(npc);
+    let none = EntityID.FromHash(0ul);
+    let i = 0;
+    while i < ArraySize(this.m_awake) {
+      let id = this.m_awake[i];
+      if EntityID.IsDefined(id) {
+        this.m_awake[i] = none;
+        let npc = GameInstance.FindEntityByID(this.m_game, id) as ScriptedPuppet;
+        if IsDefined(npc) && TandemOwn.IsProxy(this.m_game, id) {
+          TandemProxies.Pacify(npc);
+        }
       }
+      i += 1;
     }
-    ArrayClear(this.m_awake);
   }
 
   // The time between hits' base coefficient of a target (TBHsBaseCoefficient).
@@ -490,9 +628,10 @@ public class TandemShots {
       return false;
     }
     let id = from.GetEntityID();
+    let now = this.Now();
     let i = 0;
     while i < ArraySize(this.m_announcedBy) {
-      if this.m_announcedBy[i] == id && this.m_announcedAt[i] == guest {
+      if this.m_announcedBy[i] == id && this.m_announcedAt[i] == guest && TandemShots.Announced(now, this.m_announcedTime[i]) {
         this.Once(n"dropped", s"shots: the host's own hit of a shot at player \(guest) is left to their game");
         return true;
       }
@@ -501,14 +640,10 @@ public class TandemShots {
     return false;
   }
 
-  // Announcements older than any shot's flight (3 s at a bubble's speed
-  // covers 150 m at 0.25 for the slowest NPC projectiles).
-  private func Prune(now: Float) -> Void {
-    while ArraySize(this.m_announcedTime) > 0 && (now - this.m_announcedTime[0] > 3.0 || ArraySize(this.m_announcedTime) > 128) {
-      ArrayErase(this.m_announcedBy, 0);
-      ArrayErase(this.m_announcedAt, 0);
-      ArrayErase(this.m_announcedTime, 0);
-    }
+  // An announcement still stands: younger than any shot's flight (3 s at a
+  // bubble's speed covers 150 m at 0.25 for the slowest NPC projectiles).
+  private static func Announced(now: Float, at: Float) -> Bool {
+    return now >= at && now - at <= 3.0;
   }
 
   // The guests' reports: the game's own hit reaction on the puppet, from
@@ -719,13 +854,7 @@ public class TandemShots {
     ArrayPush(this.m_firedBoost, shot.boost);
     ArrayPush(this.m_firedBoostSeconds, shot.boostSeconds);
     ArrayPush(this.m_firedTime, now);
-    let recent = ArrayFindFirst(this.m_recentBy, proxy.GetEntityID());
-    if recent >= 0 {
-      this.m_recentAt[recent] = now;
-    } else {
-      ArrayPush(this.m_recentBy, proxy.GetEntityID());
-      ArrayPush(this.m_recentAt, now);
-    }
+    this.NoteRecent(proxy.GetEntityID(), now);
     // The attack it fires: the host's, as a slowed one is (Time.reds).
     AIWeapon.SetAttackBasedOnTimeDilation(proxy, weapon, shot.attack);
     if guided {
@@ -840,7 +969,7 @@ public class TandemShots {
   // A hit on our V from a shot this game fired from a proxy (any shot of a
   // proxy that fired at us in the last 3 s: a slowed bullet flies long):
   // ours to apply, not a proxy's own hit to drop (TandemOutcomes
-  // .IsProxyComputed).
+  // .IsProxyComputed). The damage pipeline: it only reads.
   public func IsSimulatedHit(hitEvent: ref<gameHitEvent>) -> Bool {
     if !IsDefined(hitEvent) || !IsDefined(hitEvent.attackData) {
       return false;
@@ -852,19 +981,33 @@ public class TandemShots {
     if !IsDefined(from) {
       return false;
     }
+    let id = from.GetEntityID();
     let now = this.Now();
     let i = 0;
     while i < ArraySize(this.m_recentBy) {
-      if now - this.m_recentAt[i] > 3.0 {
-        ArrayErase(this.m_recentBy, i);
-        ArrayErase(this.m_recentAt, i);
-      } else if this.m_recentBy[i] == from.GetEntityID() {
+      if this.m_recentBy[i] == id && TandemShots.Announced(now, this.m_recentAt[i]) {
         return true;
-      } else {
-        i += 1;
       }
+      i += 1;
     }
     return false;
+  }
+
+  // A proxy fired at us now (the tick): its slot's time, else the ring's
+  // next slot (more than RecentSlots() proxies firing at us within 3 s: the
+  // first one's later hits read as its own).
+  private func NoteRecent(id: EntityID, now: Float) -> Void {
+    let size = ArraySize(this.m_recentBy);
+    if size == 0 {
+      return;
+    }
+    let slot = ArrayFindFirst(this.m_recentBy, id);
+    if slot < 0 {
+      slot = this.m_recentNext % size;
+      this.m_recentNext = (slot + 1) % size;
+    }
+    this.m_recentAt[slot] = now;
+    this.m_recentBy[slot] = id;
   }
 
   // A hit on our V from a proxy's shot (DealDamages, Combat.reds): our
@@ -883,14 +1026,12 @@ public class TandemShots {
   }
 
   public func End() -> Void {
-    // A new session logs its firsts again.
-    ArrayClear(this.m_logged);
+    // A new session logs its firsts again. The slots stay, emptied.
+    this.EmptyLogged();
+    this.EmptySlots();
     this.m_handed = false;
     this.m_fired = 0;
     this.m_guided = 0;
-    ArrayClear(this.m_announcedBy);
-    ArrayClear(this.m_announcedAt);
-    ArrayClear(this.m_announcedTime);
     ArrayClear(this.m_waiting);
     ArrayClear(this.m_waitingSince);
     ArrayClear(this.m_firedBy);
@@ -901,13 +1042,6 @@ public class TandemShots {
     ArrayClear(this.m_boosted);
     ArrayClear(this.m_boostUntil);
     ArrayClear(this.m_boostFactor);
-    ArrayClear(this.m_recentBy);
-    ArrayClear(this.m_recentAt);
-    ArrayClear(this.m_holdBy);
-    ArrayClear(this.m_holdSince);
-    ArrayClear(this.m_holdSeen);
-    ArrayClear(this.m_holdSaid);
-    ArrayClear(this.m_awake);
     ArrayClear(this.m_givenTo);
     ArrayClear(this.m_givenAt);
   }
