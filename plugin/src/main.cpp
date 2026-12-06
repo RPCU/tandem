@@ -7,6 +7,7 @@
 #include "engine/access.hpp"
 #include "engine/boundary.hpp"
 #include "engine/crowd.hpp"
+#include "engine/forceguard.hpp"
 #include "engine/guards.hpp"
 #include "engine/hooks.hpp"
 #include "engine/nodeprops.hpp"
@@ -112,6 +113,7 @@ bool OnRunningUpdate(RED4ext::CGameApplication *) {
   tandem::plugin::Runtime::Get().NoteEngineFrame();
   // What the crash guards skipped on job threads (engine/guards.cpp).
   tandem::plugin::engine::ReportCrashGuards();
+  tandem::plugin::engine::ReportForceGuard();
   // The disposals the scripts asked for (Traffic.reds Remove), here.
   tandem::plugin::engine::RunDisposals();
   // Our crowd's spawners, off where another game runs the street.
@@ -300,6 +302,10 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     // the part the engine reads (a copy just spawned, a body being detached:
     // engine/puppets.md §13.198).
     const auto vehicleTeleport = engine::InstallVehicleTeleportGuard(sdk, handle);
+    // Every platform: a force on a kinematic PhysX body, which the game's
+    // release PhysX takes and its solver then faults on (engine/vehicles.md
+    // §13.237): our held cars and props are kinematic for long.
+    const auto forceGuard = engine::InstallForceGuard(sdk, handle);
     // Every platform: the crowd managers' spawn, held while another game
     // runs our street (engine/vehicles.md §13.192). A pass-through until then.
     const auto crowdSpawn = engine::InstallCrowdSpawnHook(sdk, handle);
@@ -369,12 +375,13 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
         hooks += ", anim trace";
       log::Info("tandem: {} (hooks idle: {}; script wraps gated on a session); recorder {}; "
                 "transform guard {}; dismemberment guard {}; slide guard {}; vehicle teleport "
-                "guard {}; crowd spawn {}; node props {}; partner riders {}",
+                "guard {}; kinematic force guard {}; crowd spawn {}; node props {}; partner "
+                "riders {}",
                 runtime.config.role == Config::Role::Off
                     ? std::string("solo, passive")
                     : std::format("co-op at load as {}", NameOf(runtime.config.role)),
                 hooks, runtime.config.recorder ? "on" : "off", guard, dismemberment, slide,
-                vehicleTeleport, crowdSpawn, nodeProps, partnerRiders);
+                vehicleTeleport, forceGuard, crowdSpawn, nodeProps, partnerRiders);
     }
     // The session starts when scripts report a loaded game (TandemNative.Start).
     break;
@@ -386,6 +393,7 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     Recording::Get().Shutdown();
     engine::RemoveHooks(g_sdk, handle);
     engine::RemoveCrashGuards(g_sdk, handle);
+    engine::RemoveForceGuard(g_sdk, handle);
     engine::RemoveCrowdSpawnHook(g_sdk, handle);
     engine::RemoveNodePropHooks(g_sdk, handle);
     engine::RemovePoseStream(g_sdk, handle);

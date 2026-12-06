@@ -1141,3 +1141,49 @@ be non-kinematic`) is in it. As unchecked: `setLinearVelocity`,
   kinematic, its own kinematic state, then asleep only if dynamic
   (`TandemPropSync.Release`, `TandemObjects.NodeSleep`); a placing
   stopped gives the filter back (`StopPlacing`). [2.5-untested]
+
+### 13.237 What pushes a held body, and PhysX's kinematic check put back (2026-12-06, `PhysX3_x64.dll` of 2.50 (timestamp `0x64C978B4`) and the exe read, PhysX 3.4's source; not run)
+
+- **Every push goes through four methods**: in PhysX 3.4 only
+  `NpRigidDynamic::addForce`, `addTorque` (through `addSpatialForce`) and
+  `clearForce`, `clearTorque` (through `clearSpatialForce`) reach
+  `Sc::BodyCore::addSpatialAcceleration`, `addSpatialVelocity` and their
+  clears; the exe and the other PhysX DLLs call them through the vtable
+  (`PxRigidBodyExt`'s at-position forces too). In the DLL: NpRigidDynamic's
+  vtable RVA `0x20B2E8` (stored by its constructor `0x4C590` after its
+  bases', concrete type 6), addForce `0x4BF60` (+0x148), addTorque
+  `0x4BFF0` (+0x150), clearForce `0x4BFD0` (+0x158), clearTorque `0x4C070`
+  (+0x160), each referenced by that vtable only; getRigidBodyFlags `0x4DED0`
+  (+0x178: the buffered flags while the scene simulates, `+0x17C` bit
+  `0x4000`, else `+0xAC`). [2.5-static]
+- **On a kinematic body any of them breaks it**: `setupSimStateData(…,
+false)` turns its kinematic data (target, and the mass, inertia and
+  damping kept for its return to dynamic) into a velocity change; with a
+  force, an acceleration or their clear (`VMF_ACC_DIRTY`) the next step
+  reads its island: §13.233's `[-1]`. An impulse or velocity change
+  (`VMF_VEL_DIRTY`) does not fault the step, but the body later given back
+  dynamic restores its mass and damping from that velocity change. A force
+  queued while dynamic, then the body made kinematic, is harmless
+  (`getSimStateData(false)` is null for kinematic data). Gravity, contacts
+  and a vehicle's own physics (off while a state bit holds it, §13.155;
+  proxy commands 4, 5 test the flag, §13.234) add no force to it.
+  [2.5-static]
+- **The game's pushers**: the destruction proxy's pieces
+  (`0x14072D3DC`: `eIMPULSE` force and torque unless the piece has flag
+  `0x40`, no kinematic test); a rigid body proxy's queued impulses
+  (`0x140D27360`, +0x58 linear, +0x64 angular: tests eKINEMATIC first); a
+  release with a pop (`0x140C37DEC`: clears eKINEMATIC, then `eIMPULSE`
+  up and a torque); `PxRigidBodyExt`'s at-position core (`0x141A0BD50`,
+  its four wrappers `0x141A08850`… with no direct caller). Some 270 other
+  call sites of slots +0x148 and +0x150 in the exe are not sorted between
+  PhysX and other classes; the caller of §13.233's force is not known.
+  [2.5-static]
+- **tandem since**: the kinematic force guard (`engine/forceguard.cpp`,
+  feature `kinematic force guard`) hooks the four methods at plugin load,
+  after checking the vtable's five slots, their starts and the calls landing
+  on `addSpatialForce` (`0x4D100`) and `clearSpatialForce` (`0x4D4A0`); a
+  call on a body whose flags have eKINEMATIC is dropped, as PhysX's checked
+  build does, and counted (`kinematic force guard: N forces and M impulses
+on kinematic bodies dropped`, at most every 600 frames). Every platform,
+  solo too: vanilla's kinematic bodies (a quest's car) are guarded alike.
+  [2.5-untested]

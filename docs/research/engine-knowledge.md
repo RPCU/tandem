@@ -224,6 +224,7 @@ found through this table, each number once.
 | 13.234 | What PhysX lets a body be: §13.233's fault is a force on an active kinematic (no island by design); the game's PhysX is a release build, no API check; the body natives' commands as applied (sleep has no kinematic test); a read sees queued writes; tandem's props now freeze kinematic first, give back the filter while kinematic, sleep only dynamic bodies | `vehicles.md` |
 | 13.235 | A boss's grab finds the Player collision layer alone (`melee.es` tags `grab`, `cerberus_grab_*`, `kurt_takedown_*`), which no puppet is on: its owner hands it at a puppet to that V's game (`NpcShotAt` `kShotAtMelee`), whose proxy makes it with the AI's own sub action | `combat.md` |
 | 13.236 | An engine crash in the targeting system's look-at tick (`TargetingSystem::Tick_UsersLookAt`: a user's +0x38 object null, `0x14021C480`), no tandem frame; a minidump unwound with the exe's `.pdata` | `re.md` |
+| 13.237 | What pushes a held body: only NpRigidDynamic's addForce, addTorque, clearForce, clearTorque (vtable RVA 0x20B2E8 of the 2.50 DLL); on a kinematic any of them breaks it (the solver fault, or its mass lost); the game's pushers found; the kinematic force guard drops them as the checked build does | `vehicles.md` |
 
 ## Top traps (one line each)
 
