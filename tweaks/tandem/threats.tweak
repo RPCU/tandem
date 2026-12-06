@@ -31,22 +31,9 @@ Condition.TandemTargetIsPlayer : Condition.ShootingPauseCondition {
 
 // The shooting pause's on-screen part (Condition.ShootingPauseCondition_inline0:
 // the shooter in the local camera's frustum, its right arm's look-at not yet
-// Active) waits for the arm to aim, so that the local player never sees an
-// NPC fire with its gun elsewhere. At a remote V's puppet that look-at never
-// reports Active (rightArmLookAtLimitReached stays 1 with the boss facing it
-// 3 to 25 degrees off and its tracker seeing it: research §13.218), and
-// Placide and the Defender droid held their fire for a whole fight. That
-// shot is the remote V's to see, on its own game, where the proxy plays the
-// owner's aim: the part waits for the arm only when the target is not a
-// player's puppet. With no puppet as target it reads as vanilla's.
-Condition.TandemTargetNotPlayersPuppet : Condition.ShootingPauseCondition {
-  OR = [ "Condition.TandemTargetIsPlayersPuppet" ];
-  invert = true;
-}
-
-Condition.ShootingPauseCondition_inline0 {
-  AND = [ "Condition.IsInCameraFrustrum", "Condition.NotRightArmLookAtActive", "Condition.TandemTargetNotPlayersPuppet" ];
-}
+// Active) is vanilla's: an NPC fighting a puppet out of our sight animates as
+// one our V sees (AnimFocus.reds), so its arm reports Active as at our V
+// (research §13.218, §13.228).
 
 // Every list that names Condition.TargetIsPlayer in 2.50's TweakDB
 // (tweakdb_ep1.bin), the same list with it replaced.
