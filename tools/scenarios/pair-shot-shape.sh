@@ -24,6 +24,11 @@ pause 2 # settle: the ganger spawned before it is made immortal (its report line
 cmd npc hostile immortal
 expect 'npc hostile immortal: [1-9]' 5
 expect "npc hostile: combat target player [0-9]+'s puppet" 30
+# A gun in the partner's V's hands, the one the pilot's `equip weapon` draws
+# again (the last used): its save's last was its fists, fifteen punches 14 m
+# from the ganger and no shot to pair (2026-12-06).
+pcmd test give Items.Preset_Lexington_Default
+expect_partner 'test give: Items.Preset_Lexington_Default given \(.*\), drawn' 10
 # The partner's pad and view: its real weapon, at the ganger's copy.
 mkdir -p "$out"
 pgame pilot run tools/pilot/routines/shoot-hostile.pilot >"$out/pilot-partner.log" 2>&1 || note "the partner's pilot: $(grep -E 'FAIL|WARN' "$out/pilot-partner.log" | tail -2 | tr '\n' ' ')"
