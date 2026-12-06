@@ -125,6 +125,20 @@ bool TouchAfterPutBack(bool byOurV, std::uint64_t sincePutBackUs);
 inline constexpr std::uint64_t kPushUnheardUs = 300'000;
 bool PushUnheard(std::uint64_t receivedUs, std::uint64_t nowUs);
 
+// What ours answers another game's push on a prop ours runs (the scripts'
+// Give), or a push given whose body went before a state of it was told
+// (Follow): every push gets one, never silence. Give: ours gives it the
+// speed and follows it (its states answer). Moving: ours follows it already
+// (its states answer). Broken (proto::PropRefusal::Broken): broken in our
+// world. Absent (proto::PropRefusal::Absent): no such body here, a body that
+// is gone (it reads the origin), or none ours could follow (`full`): its
+// pusher's game speaks for it. A body that went was given and dropped in
+// the same tick, nothing told (pair-arms 2026-12-06: the host's body of an
+// entity read 0 0 0, each push "given here" then "gone here", the guest's
+// put back 2 s later, three times).
+enum class PushAnswer : std::uint8_t { Give = 0, Moving = 1, Broken = 2, Absent = 3 };
+PushAnswer AnswerPush(bool body, bool broken, bool gone, bool following, bool full);
+
 // An entity's parts (a Key's index) in every game: its physical meshes,
 // then its colliders (`solid` of them), then the pieces its destruction
 // components' fractures freed, component by component. A whole component

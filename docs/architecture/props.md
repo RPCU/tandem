@@ -97,7 +97,12 @@ goes to the record, which the owner's game puts there when it streams in.
 A body that is gone while followed (its node's instance broken here, a
 body that reads the origin) is followed no more and no rest is told for it
 (the host told a broken bag at rest at 0 0 0, 2026-12-06); a touch on one
-of ours that broke since waits for nothing.
+of ours that broke since waits for nothing. A push on a body gone here is
+refused as _Absent_ (_Broken_ if broken), and so is one given whose body
+went before a state of it was told, or one ours cannot follow (32 ours
+moving already): `props::AnswerPush` (pair-arms 2026-12-06: the host's
+body of an entity read 0 0 0, each push given and dropped as gone in the
+same tick, nothing told, the guest's put back 2 s later, three times).
 
 A part a break freed (a lamp post's pole: `glass`, played on every game)
 falls by the fracture, with no touch the engine tells: the game that runs
@@ -283,7 +288,8 @@ checked once a second (32 entries at most).
   near our V), `NodePart` (a broken instance told as a break),
   `ShieldUntil` (no damage while held or put), `Placed`
   (a rest put once), `KickStep`, `TouchAfterPutBack` (our touches),
-  `PushUnheard` (another's push our world did not take):
+  `PushUnheard` (another's push our world did not take), `AnswerPush`
+  (what every push gets):
   "World nodes" above.
   `core/src/endpoint_props.cpp`: the session.
 - `plugin/src/objects_natives.cpp` (`TandemObjects.Prop*`): ours to the

@@ -274,6 +274,27 @@ TEST_CASE("a push our world took no word of in time is answered, before our scri
   CHECK(props::kPushUnheardUs + proto::kPropPushMaxAgeUs < props::kPushAnswerUs);
 }
 
+TEST_CASE("every push on a prop ours runs is answered: given, followed, or refused") {
+  using props::PushAnswer;
+  // A body here, whole, not moving: given (its states answer).
+  CHECK(props::AnswerPush(true, false, false, false, false) == PushAnswer::Give);
+  // Moving already (our puppet of that V pushed it): its states answer.
+  CHECK(props::AnswerPush(true, false, false, true, false) == PushAnswer::Moving);
+  // pair-arms 2026-12-06: the host's body read 0 0 0; given, then dropped as
+  // gone in the same tick, nothing told, the guest's put back 2 s later.
+  CHECK(props::AnswerPush(true, false, true, false, false) == PushAnswer::Absent);
+  // The same once followed: a push given whose body went before a state
+  // was told is refused, not left to wait.
+  CHECK(props::AnswerPush(true, false, true, true, false) == PushAnswer::Absent);
+  // No such body here; broken here, found or not.
+  CHECK(props::AnswerPush(false, false, false, false, false) == PushAnswer::Absent);
+  CHECK(props::AnswerPush(false, true, false, false, false) == PushAnswer::Broken);
+  CHECK(props::AnswerPush(true, true, true, false, false) == PushAnswer::Broken);
+  // Ours follows as many as it can: one more is its pusher's to say.
+  CHECK(props::AnswerPush(true, false, false, false, true) == PushAnswer::Absent);
+  CHECK(props::AnswerPush(true, false, false, true, true) == PushAnswer::Moving);
+}
+
 TEST_CASE("another game's piece of a fracture waits for ours, then is the same body") {
   using props::PartHere;
   // A lamp post: one mesh, one collider, its pole a destruction component.

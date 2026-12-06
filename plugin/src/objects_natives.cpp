@@ -515,6 +515,13 @@ struct TandemObjects : Red::IScriptable {
     return props::TouchAfterPutBack(byUs, us);
   }
 
+  // Another game's push on a prop ours runs, or one given whose body went
+  // before a state of it was told (props::AnswerPush): 0 give it, 1 followed
+  // already, 2 refuse it as broken here, 3 refuse it as no body here.
+  static std::int32_t PushAnswer(bool body, bool broken, bool gone, bool following, bool full) {
+    return static_cast<std::int32_t>(props::AnswerPush(body, broken, gone, following, full));
+  }
+
   // Another game's part of an entity as ours has it (props::PartHereOf): 0 a
   // body here, 1 wait for our fracture, 2 none here.
   static std::int32_t PartHere(std::int32_t part, std::int32_t solid, std::int32_t pieces,
@@ -793,6 +800,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemObjects, "TandemObjects", {
   RTTI_METHOD(PropDue);
   RTTI_METHOD(KickStep);
   RTTI_METHOD(TouchAfterPutBack);
+  RTTI_METHOD(PushAnswer);
   RTTI_METHOD(PartHere);
   RTTI_METHOD(PropPut);
   RTTI_METHOD(SetBodyVelocity);

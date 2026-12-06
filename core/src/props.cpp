@@ -72,6 +72,16 @@ bool PushUnheard(std::uint64_t receivedUs, std::uint64_t nowUs) {
   return nowUs >= receivedUs && nowUs - receivedUs >= kPushUnheardUs;
 }
 
+PushAnswer AnswerPush(bool body, bool broken, bool gone, bool following, bool full) {
+  if (broken)
+    return PushAnswer::Broken;
+  if (!body || gone)
+    return PushAnswer::Absent;
+  if (following)
+    return PushAnswer::Moving;
+  return full ? PushAnswer::Absent : PushAnswer::Give;
+}
+
 PartHere PartHereOf(std::int32_t part, std::int32_t solid, std::int32_t pieces, bool whole,
                     std::uint64_t sinceUs) {
   if (part < 0)
