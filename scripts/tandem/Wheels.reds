@@ -1155,6 +1155,12 @@ public class TandemWheelsSync {
     }
   }
 
+  // Another V's weapons in a vehicle (VehicleCombat), said on each change:
+  // what its puppet in that seat does (pair-car-gunfight reads it).
+  private func OnCombat(event: TandemWheelsEvent) -> Void {
+    TandemNative.Log(s"wheels: player \(event.player)'s weapons in vehicle \(event.vehicle): mode \(event.a) (\(TandemNames.Of(event.item)))");
+  }
+
   // ---- events ----
 
   private func TakeEvents(system: ref<TandemSystem>) -> Void {
@@ -1168,6 +1174,9 @@ public class TandemWheelsSync {
           break;
         case 3:
           this.OnExit(event, system);
+          break;
+        case 4:
+          this.OnCombat(event);
           break;
         case 5:
           this.OnFire(event, system);
