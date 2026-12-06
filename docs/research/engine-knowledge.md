@@ -231,6 +231,7 @@ found through this table, each number once.
 | 13.241 | Vanilla Cerberus: a hunt with no ordinary attack (its grab ends in `ForceKill`, q305 kills a grabbed V; the ranged kill where it cannot reach), nothing hurts it (record: immortal, `IsInvulnerable`, no health; `Invulnerable` at each grab), it sees through a cloak until it sees one; in co-op its grab puts the partner's V out on its game | `combat.md` |
 | 13.242 | An instanced node's fracture notice: the destructible spots system's slot 0x1B0 acts on `systemsToNotifyFlags` bits (`0x8`: the script's `OnNotifyAboutFracture`); the node sends it once (its copy at +0x222 cleared), from its attach for woken instances or its break, at its node's place most often, not its instance's; flags live 14 / 0 once sent | `devices.md` |
 | 13.243 | What takes a default dialogue's hub 0.3 s after it comes up: its talk choice is a pie on the actor's front (2.8 m, 82° for Misty's), and V stood behind meditating Misty (the host loses its own the same way); Viktor's (360°) is in reach from `vik-stool`; his dialogue starts within 8 m | `story.md` |
+| 13.244 | An engine crash as the player takes control of V at a load (`0x140AFA460`): the targeting system's slot 0x1C0 reads its `+0x310` helper, made only by its `OnWorldAttached`, before that ran; no tandem frame | `re.md` |
 
 ## Top traps (one line each)
 
