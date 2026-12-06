@@ -2186,10 +2186,12 @@ conversation is not started for our V (phase …, node N, …): <why>` once a no
 - **Mixed (8)**, with their closed options: Viktor's (`victor_vector_default`,
   `0xdc84f496178163ff`): 840.1 and 351.1 "Want to pay off my debt."
   (`victor_debt_paid_full`), 9.0 "Why am I seeing his memories?"
-  (`q101_delamain_on_silverhand`); his implants (the ripperdoc's shop
+  (`q101_delamain_on_silverhand`), and since §13.252 840.0 "Let's talk
+  Johnny and the chip." (its way in); his implants (the ripperdoc's shop
   `Vendors.wat_lch_medicstore_01`), his mirror, his small talk and the
   rest run. Misty's: 4.10 "Are Minor Arcana a thing?" (mq033's journal),
-  3407.0-3 the graffiti reward. Nix's: 6.0 "Can you teach me something?"
+  3407.0-3 the graffiti reward, since §13.252 3345.0 "Think I found all
+  the Minor Arcana." (its way in). Nix's: 6.0 "Can you teach me something?"
   (`nix_old_school_expert`), 6.3 "Might have a gig for you…" and its hubs
   387, 389, 391 (q305). Takemura's: 6.3 and hub 25 (`q112_wakako_drive_talked`),
   6.0 leading only there. The four romances' apartment interactions: "[Go
@@ -2392,15 +2394,66 @@ the wall."`: `mq033_1_first_grafitti.scene` (`0x1258af3d5ae68c44`,
   well. Under the side characters' phase the freeze takes its nodes as the
   characters' (`OwnerOf`, by node path prefix): they run on a frozen guest
   but for journal, phone, map pin nodes and its scenes. [2.5-static]
-- **Built** (`engine/storychoices.cpp`, `story::StoryScene`): on a frozen
-  guest every scene the list holds whose category is a quest's (main, side,
-  minor, other) or a holocall has its talk choices' conditions set to
-  never, by the list's handle, until the freeze ends. Whether a choice node
-  already waiting reads its options' conditions again when V comes into
-  its reach is not read. [unverified]
+- **Built, then replaced** (§13.252): every scene the list holds whose
+  category is a quest's (main, side, minor, other) or a holocall had its
+  talk choices' conditions set to never, by the list's handle. A choice
+  node already waiting never reads them again: the mural was still offered
+  (pair-listen-guest 2026-12-06 22:31, `27 talk choice(s) closed` for
+  `0x1258af3d5ae68c44`). [2.5-verified]
 - **Viktor's dialogue for a V near him**: pause condition 5
   (`q001_left_clinic_first_time` > 0) → cut control 6 → pause condition 7
   (200 ms) → scene node 3: on any game past the prologue it starts 200 ms
   after V enters his subphase (25 m), not at 8 m (pause condition 22 is the
   prologue's). A host at `vik-garage` (9 m) plays its own (21:48, its
   `scene: 0x1 plays (play 1, tier 2)`, then `0xdc84f496178163ff`). [2.5-static]
+
+### 13.252 A running choice node: its own copy of the options, its conditions registered from that copy, its options pass at every update; a story topic's way in (2026-12-06, the 2.50 exe with `tools/re/decompile`; two 2.50 games read live with `tools/re/mem.py`, mq033's node 18 waiting at Viktor's; the 2.50 archives with `tools/archive/conversations.py`)
+
+- **The node at run time** is an object of its own (no RTTI; vtable
+  `0x14313e4a8`), made as the scene reaches the node: +0x68 its node id,
+  +0x90 a copy of the definition's options (DynArray, 0xA8 each: the
+  condition handles copied, not shared: a scan found one copy of mq033's
+  option 18.0 beside the definition's), +0xC0 their set (u32 bit mask, bit
+  k option k; 32 at most), +0xC4 those shown, +0xCC the bluelined, +0xF0
+  its condition manager, +0x1C8 a copy of `forceAttachToScreenCondition`,
+  +0x200 flags (2 attached to its actor, 4 actor changed, 8 conditions
+  registered). The manager: +0x08 the scene's resource path hash, +0x30 the
+  node (back pointer), +0x60 its condition slots (0x20 each: the
+  definition's condition, its instance). Read on games c (22:58, 23:10):
+  mq033's node 18 mask 1. [2.5-verified]
+- **Its update** (vtable slot 4, `sub_1401efd94`): registers its options'
+  conditions from its copy (`sub_140ca68ec`: each option's
+  `questCondition`, `triggerCondition`, `bluelineCondition`,
+  `emphasisCondition`, `iconCondition` gets an instance, a facts listener,
+  through the condition's vfunc +0xE8) once attached, again when the
+  actor changes (flag 4: unregister by the copy, then register), and drops
+  them when detached; then the options pass (`sub_140d701c0`, address
+  library 0xD34E2E8C, its only caller): for each option of the mask, shown
+  when its copy's condition is null or its registered instance is true
+  (looked up by the condition's address, `sub_140f07200`: a condition the
+  manager lacks is read past its slots), the shown set and its change to
+  the hub. So a definition changed after the node is made is never read
+  (§13.251's closing), and a copy changed while registered breaks the
+  lookup. [2.5-static]
+- **Built** (`engine/storychoices.cpp`, core
+  `conversations::OfferedChoices`): the pass is hooked; on a frozen guest
+  it runs with the mask holding only the options our V may take (none in a
+  scene of the story, by its own category from the scene system's list,
+  §13.251; a side character's scene without its table's closed options),
+  the mask put back after. Nothing registered changes; the first pass
+  after the freeze shows them all. Checked: the pass's two mask reads at
+  +0x22 and +0x4C of its code, at each pass the manager's back pointer.
+  `story choices: <path> (<scene>) choice node N: M talk choice(s) closed
+to our V while our quests wait`. [unverified]
+- **A story topic's way in**: Viktor's 840.0 "Let's talk Johnny and the
+  chip." writes nothing itself; its condition is `q101_ask_victor_ab_chip`
+  ≥ 1 (set by `q101_p2_meet_takemura.questphase`) and it leads to hub 9,
+  whose 9.0 writes `q101_delamain_on_silverhand`. The rule
+  (`conversations.py`): an option the story opened (its condition reads a
+  fact of a main, side or minor quest by name) that leads to a hub of its
+  own (not one of the scene's first hubs) where an option is closed is
+  closed too. Over the 61 scenes it closes those two and Misty's 3345.0
+  (mq033's reward hub), and in the quests' scenes (refused whole anyway)
+  `wat_kab_foodshop_02` 21.1 and `wat_kab_netrunner_01` 779.2; an option
+  behind a quest's fact leading back to a first hub (Panam's "No problems
+  with Kang Tao?", Takemura's 91.x) stays. [2.5-static]

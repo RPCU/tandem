@@ -321,17 +321,38 @@ TEST_CASE("conversations: a side character's talk with a guest's V, by what it w
   // Viktor's (victor_vector_default.scene, research story.md §13.249): his
   // ripperdoc's shop, his small talk and his mirror run; his debt (fact
   // victor_debt_paid_full) and the chip's talk (q101_delamain_on_silverhand)
-  // are closed: choice 840 option 1, 351 option 1, 9 option 0.
+  // are closed: choice 840 option 1, 351 option 1, 9 option 0; and the way
+  // into the chip's talk, "Let's talk Johnny and the chip." (840 option 0,
+  // opened by q101's q101_ask_victor_ab_chip, leading to hub 9: a story
+  // topic's way in, research story.md §13.252).
   constexpr std::uint64_t kViktor = 0xdc84f496178163ffull;
   CHECK(conversations::KindOf(kViktor) == Kind::Mixed);
   const auto closed = conversations::ClosedOptions(kViktor);
-  REQUIRE(closed.size() == 3);
+  REQUIRE(closed.size() == 4);
   CHECK(closed[0].node == 9);
   CHECK(closed[0].index == 0);
   CHECK(closed[1].node == 351);
   CHECK(closed[1].index == 1);
   CHECK(closed[2].node == 840);
-  CHECK(closed[2].index == 1);
+  CHECK(closed[2].index == 0);
+  CHECK(closed[3].node == 840);
+  CHECK(closed[3].index == 1);
+  // A running choice node (story.md §13.252): Viktor's hub 840 (9 options)
+  // without its options 0 and 1 on a frozen guest; a story scene's none; as
+  // it is when not frozen, and for another node or scene.
+  CHECK(conversations::OfferedChoices(0x1ff, true, false, kViktor, 840) == 0x1fc);
+  CHECK(conversations::OfferedChoices(0x1ff, false, false, kViktor, 840) == 0x1ff);
+  CHECK(conversations::OfferedChoices(0x3, true, false, kViktor, 9) == 0x2);
+  CHECK(conversations::OfferedChoices(0x7f, true, false, kViktor, 434) == 0x7f);
+  CHECK(conversations::OfferedChoices(0x1, true, true, 0x1258af3d5ae68c44ull, 18) == 0);
+  CHECK(conversations::OfferedChoices(0x1, false, true, 0x1258af3d5ae68c44ull, 18) == 0x1);
+  CHECK(conversations::OfferedChoices(0xff, true, false, 0x16164cf8f5b011ccull, 4) == 0xff);
+  // Misty's: mq033's Minor Arcana, its reward hub (3407) and the way in
+  // ("Think I found all the Minor Arcana.", 3345 option 0).
+  const auto misty = conversations::ClosedOptions(0x42197435e11a4428ull);
+  REQUIRE(misty.size() == 6);
+  CHECK(misty[1].node == 3345);
+  CHECK(misty[1].index == 0);
   // A quest's, refused whole: Wilson's (sq_q001_wilson's journal), Judy's
   // (a romance's facts), Evelyn's (a call), the guitar shop (q204).
   CHECK(conversations::KindOf(0x369c717539b03d4aull) == Kind::Quest);

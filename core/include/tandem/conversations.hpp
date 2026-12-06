@@ -47,4 +47,14 @@ std::span<const Option> ClosedOptions(std::uint64_t path);
 bool MayRun(Kind kind, bool closedHere);
 // What it is to the freeze's report and logs ("repeatable", "mixed", "a quest's").
 std::string_view Name(Kind kind);
+
+// The talk choices a frozen guest's V is offered by a choice node already
+// running (plugin engine/storychoices.cpp; research story.md §13.252): its
+// options' set `options` (bit k: option k, the node's own copy), none of them
+// in a scene of the story (`storyScene`: a quest's or a holocall by its own
+// category); in a side character's scene, all but the options its table
+// closes on that node (`node`, ClosedOptions of its path); unchanged when
+// not frozen.
+std::uint32_t OfferedChoices(std::uint32_t options, bool frozen, bool storyScene,
+                             std::uint64_t path, std::uint32_t node);
 } // namespace tandem::conversations

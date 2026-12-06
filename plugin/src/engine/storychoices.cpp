@@ -1,26 +1,31 @@
-// The story's talk choices closed on a frozen guest (storychoices.hpp;
-// research docs/research/engine/story.md §13.251).
+// The talk choices a frozen guest's V is not offered (storychoices.hpp;
+// research docs/research/engine/story.md §13.251, §13.252).
 //
-// The scene system keeps the scene resources its scenes play: scnSceneSystem
-// (RTTI size 0x10D0 on 2.50) +0x118, a DynArray (entries, u32 capacity, u32
-// size) of 0x30-byte entries: +0x00 the resource's path hash, +0x18
-// Handle<scnSceneResource>. Measured on two 2.50 games, 2026-12-06 (23
-// entries each, every one a scnSceneResource whose own path, CResource
-// +0x30, is its key; Fool on the Hill's mq033_1_first_grafitti.scene among
-// them right after the save loaded). Each entry is checked before use (the
-// array's size and capacity, the handle's class and path); a list that is
-// not laid out so turns the feature off.
+// A scene's choice node, once the scene reaches it, runs as its own object
+// (no RTTI; its vtable 0x14313e4a8 on 2.50): a copy of the definition's
+// options (+0x90, 0xA8 each), their set as a bit mask (+0xC0, bit k: option
+// k), its node id (+0x68) and its condition manager (+0xF0), which knows the
+// scene's resource path (+0x08) and points back at the node (+0x30). Its
+// conditions are registered from the copy when it attaches to its actor and
+// read at every update by the options pass (address library 0xD34E2E8C,
+// `sub_140d701c0`), which walks the mask's options alone and publishes the
+// hub's change. A definition changed later is never read again by a node
+// already running (Fool on the Hill's mural option at Viktor's, waiting
+// since the save's load, 2026-12-06 22:31): so the pass is hooked, and on a
+// frozen guest it runs with the options our V may not take left out of the
+// mask (core conversations::OfferedChoices), the mask put back right after.
+// Nothing registered changes; the first pass after the freeze shows them all
+// again. The node and its manager are checked at each pass (the manager's
+// back pointer, the vtable in the game's image); the pass's code at the
+// startup (the two mask reads, measured on 2.50).
 //
-// A scene's talk choices are its scnChoiceNode options; each is closed as
-// conversations.cpp closes a side character's quest options, its condition
-// (scnChoiceNodeOption.questCondition) set to one never true. Here the scene
-// may be playing: the handle is written field by field, its reference count
-// pointer first and its instance last (given back: the instance first),
-// with no reference counted for the slot, so a copy the scene system makes
-// meanwhile holds one of two objects that both outlive it (our never
-// condition, kept for the game's life; the slot's own, still the slot's)
-// and counts on the reference count it read. The resource itself is held
-// until the freeze ends, so no slot of ours is freed under it. Game thread.
+// Which scenes are the story's: the scene system's list of its scene
+// resources, scnSceneSystem (RTTI size 0x10D0) +0x118, a DynArray (entries,
+// u32 capacity, u32 size) of 0x30-byte entries: +0x00 the resource's path
+// hash, +0x18 Handle<scnSceneResource> (measured on two 2.50 games, §13.251),
+// each one's own category (core story::StoryScene), read on the game thread
+// every few seconds of a freeze; the side characters' scenes by their table
+// (core conversations).
 
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>
@@ -30,19 +35,22 @@
 #include "quests.hpp"
 #include "storychoices.hpp"
 
+#include "tandem/conversations.hpp"
 #include "tandem/story.hpp"
 
-#include <RED4ext/CString.hpp>
 #include <RED4ext/GameEngine.hpp>
-#include <RED4ext/Handle.hpp>
+#include <RED4ext/ISerializable.hpp>
 #include <RED4ext/RTTISystem.hpp>
 
 #include <windows.h>
 
 #include <array>
 #include <atomic>
+#include <bit>
 #include <cstring>
 #include <format>
+#include <map>
+#include <mutex>
 #include <set>
 #include <utility>
 #include <vector>
@@ -50,43 +58,46 @@
 namespace tandem::plugin::engine {
 namespace {
 constexpr auto kFeature = feature::kStoryChoices;
+constexpr std::uint32_t kOptionsPass = 0xD34E2E8C; // sub_140d701c0 on 2.50
 constexpr std::uint32_t kSystemSize = 0x10D0;
 constexpr std::uintptr_t kListAt = 0x118, kEntrySize = 0x30, kEntryHandle = 0x18;
 constexpr std::uint32_t kMaxEntries = 4096;
 constexpr std::uintptr_t kResourcePath = 0x30; // CResource.path (CResource is 0x40)
-constexpr std::size_t kMaxScenes = 64;
-constexpr std::uint32_t kBatch = 512; // entries read per pass
+constexpr std::uint32_t kBatch = 512;          // entries read per pass
+// The running choice node and its condition manager (§13.252).
+constexpr std::uintptr_t kNodeId = 0x68, kNodeMask = 0xC0, kNodeManager = 0xF0;
+constexpr std::uintptr_t kManagerPath = 0x08, kManagerNode = 0x30;
+// The pass's own reads of the mask and of the shown set, at these offsets
+// of its code on 2.50: mov ebx, [rcx+0xC4]; mov eax, [rcx+0xC0].
+constexpr std::array<std::uint8_t, 6> kReadShown{0x8B, 0x99, 0xC4, 0x00, 0x00, 0x00};
+constexpr std::array<std::uint8_t, 6> kReadMask{0x8B, 0x81, 0xC0, 0x00, 0x00, 0x00};
+constexpr std::uintptr_t kReadShownAt = 0x22, kReadMaskAt = 0x4C;
 
-using AnyHandle = RED4ext::Handle<RED4ext::ISerializable>;
-struct RawHandle {
-  void *instance;
-  void *refCount;
-};
-static_assert(sizeof(AnyHandle) == sizeof(RawHandle));
+using PassFn = void *(*)(std::uint8_t *node, void *out, void *update, void *context);
+PassFn g_original = nullptr;
+void *g_target = nullptr;
+bool g_installed = false;
 
-struct Layout {
-  RED4ext::CClass *system = nullptr, *scene = nullptr, *graph = nullptr, *choice = nullptr;
-  RED4ext::CClass *factsCondition = nullptr, *comparison = nullptr;
-  std::uint32_t category = 0, sceneGraph = 0, graphNodes = 0, options = 0, optionSize = 0;
-  std::uint32_t optionCondition = 0, conditionType = 0;
-};
-Layout g_layout;
-bool g_ok = false;
-AnyHandle g_never; // made once, never let go: closed slots point at it
+RED4ext::CClass *g_systemType = nullptr, *g_sceneType = nullptr;
+std::uint32_t g_category = 0; // scnSceneResource.sceneCategoryTag
+std::atomic<bool> g_ok{false};
+std::atomic<bool> g_frozen{false}; // the pass leaves options out
+std::atomic<int> g_mismatch{0};    // nodes not laid out as measured (the pass's thread)
 
-struct Slot {
-  RawHandle *at = nullptr;
-  RawHandle original{};
-};
-struct Closed {
+// Shared with the pass (any thread): the story's scenes by path, and the
+// nodes met. No engine call under the lock.
+std::mutex g_lock;
+std::map<std::uint64_t, std::int8_t> g_story; // path -> category
+struct Met {
   std::uint64_t path = 0;
-  std::int8_t category = -1;
-  AnyHandle resource; // held while its slots are ours
-  std::vector<Slot> slots;
+  std::uint32_t node = 0;
+  std::uint32_t closed = 0; // options left out
+  bool logged = false;
 };
-std::vector<Closed> g_closed;                             // game thread
-std::set<std::pair<std::uint64_t, std::uintptr_t>> g_met; // (path, resource) decided this freeze
-bool g_full = false;
+std::vector<Met> g_met;
+constexpr std::size_t kMaxMet = 256;
+
+std::set<std::uint64_t> g_decided; // game thread: paths whose category is read
 
 struct ArrayHead {
   std::uint8_t *entries;
@@ -96,7 +107,6 @@ struct ArrayHead {
 
 struct Entry {
   std::uint64_t path = 0;
-  std::uintptr_t handle = 0; // the entry's Handle<scnSceneResource>
   std::uintptr_t resource = 0;
 };
 
@@ -122,10 +132,9 @@ const char *CategoryName(std::int8_t category) {
 
 // ---- guarded reads (no C++ objects with destructors in __try functions) ----
 
-// The scene system, if it is one (its class by RTTI).
 bool IsSceneSystem(void *system) {
   __try {
-    return static_cast<RED4ext::ISerializable *>(system)->GetType() == g_layout.system;
+    return static_cast<RED4ext::ISerializable *>(system)->GetType() == g_systemType;
   } __except (EXCEPTION_EXECUTE_HANDLER) {
     return false;
   }
@@ -146,7 +155,6 @@ bool ReadList(std::uintptr_t system, Entry *out, std::uint32_t max, std::uint32_
     for (std::uint32_t i = 0; i < count; ++i) {
       const auto at = entries + i * kEntrySize;
       out[i].path = *reinterpret_cast<const std::uint64_t *>(at);
-      out[i].handle = at + kEntryHandle;
       out[i].resource = *reinterpret_cast<const std::uintptr_t *>(at + kEntryHandle);
     }
     return true;
@@ -161,132 +169,126 @@ bool SceneOf(const Entry &entry, std::int8_t &category) {
   __try {
     if (!entry.resource ||
         static_cast<RED4ext::ISerializable *>(reinterpret_cast<void *>(entry.resource))
-                ->GetType() != g_layout.scene ||
+                ->GetType() != g_sceneType ||
         *reinterpret_cast<const std::uint64_t *>(entry.resource + kResourcePath) != entry.path)
       return false;
-    category = *reinterpret_cast<const std::int8_t *>(entry.resource + g_layout.category);
+    category = *reinterpret_cast<const std::int8_t *>(entry.resource + g_category);
     return true;
   } __except (EXCEPTION_EXECUTE_HANDLER) {
     return false;
   }
 }
 
-// ---- the closing ----
-
-AnyHandle &HandleAt(void *object, std::uint32_t offset) {
-  return *reinterpret_cast<AnyHandle *>(static_cast<std::uint8_t *>(object) + offset);
-}
-
-// questFactsDBCondition { type = questVarComparison_ConditionType {
-// factName "tandem_guest_never" } }: never true (a fact nobody sets, > 0).
-AnyHandle MakeNever() {
-  auto *condition =
-      static_cast<RED4ext::ISerializable *>(g_layout.factsCondition->CreateInstance(true));
-  auto *comparison =
-      static_cast<RED4ext::ISerializable *>(g_layout.comparison->CreateInstance(true));
-  if (!condition || !comparison)
-    return {};
-  AnyHandle out(condition);
-  g_layout.comparison->GetProperty("factName")
-      ->SetValue<RED4ext::CString>(comparison, RED4ext::CString("tandem_guest_never"));
-  HandleAt(condition, g_layout.conditionType) = AnyHandle(comparison);
-  return out;
-}
-
-RawHandle RawOf(const AnyHandle &handle) {
-  RawHandle raw{};
-  std::memcpy(&raw, &handle, sizeof raw);
-  return raw;
-}
-
-// A slot written field by field (see the top of this file).
-void Store(RawHandle *at, const RawHandle &value, bool instanceLast) {
-  auto *fields = reinterpret_cast<void *volatile *>(at);
-  if (instanceLast) {
-    fields[1] = value.refCount;
-    std::atomic_signal_fence(std::memory_order_seq_cst);
-    fields[0] = value.instance;
-  } else {
-    fields[0] = value.instance;
-    std::atomic_signal_fence(std::memory_order_seq_cst);
-    fields[1] = value.refCount;
+// The running node's scene, id and options' set; false when it is not laid
+// out as measured (its manager not yet made: no pass runs before it is).
+bool NodeOf(const std::uint8_t *node, std::uint64_t &path, std::uint32_t &id, std::uint32_t &mask) {
+  __try {
+    const auto vtable = *reinterpret_cast<const std::uintptr_t *>(node);
+    const auto manager = *reinterpret_cast<const std::uintptr_t *>(node + kNodeManager);
+    if (!InGameImage(vtable) || manager < 0x10000 ||
+        *reinterpret_cast<const std::uintptr_t *>(manager + kManagerNode) !=
+            reinterpret_cast<std::uintptr_t>(node))
+      return false;
+    path = *reinterpret_cast<const std::uint64_t *>(manager + kManagerPath);
+    id = *reinterpret_cast<const std::uint32_t *>(node + kNodeId);
+    mask = *reinterpret_cast<const std::uint32_t *>(node + kNodeMask);
+    return true;
+  } __except (EXCEPTION_EXECUTE_HANDLER) {
+    return false;
   }
 }
 
-// Every talk choice's condition slot in the scene (none: not laid out so).
-std::vector<RawHandle *> SlotsOf(RED4ext::ISerializable *resource) {
-  std::vector<RawHandle *> slots;
-  auto *graph = HandleAt(resource, g_layout.sceneGraph).GetPtr();
-  if (!graph || !graph->GetType()->IsA(g_layout.graph))
-    return slots;
-  const auto &nodes = *reinterpret_cast<const ArrayHead *>(reinterpret_cast<std::uint8_t *>(graph) +
-                                                           g_layout.graphNodes);
-  for (std::uint32_t i = 0; i < nodes.size; ++i) {
-    auto *node = reinterpret_cast<AnyHandle *>(nodes.entries)[i].GetPtr();
-    if (!node || !node->GetType()->IsA(g_layout.choice))
-      continue;
-    const auto &options = *reinterpret_cast<const ArrayHead *>(
-        reinterpret_cast<std::uint8_t *>(node) + g_layout.options);
-    for (std::uint32_t k = 0; k < options.size; ++k)
-      slots.push_back(reinterpret_cast<RawHandle *>(options.entries + k * g_layout.optionSize +
-                                                    g_layout.optionCondition));
+bool CodeIs(std::uintptr_t at, const std::array<std::uint8_t, 6> &expected) {
+  __try {
+    return std::memcmp(reinterpret_cast<const void *>(at), expected.data(), expected.size()) == 0;
+  } __except (EXCEPTION_EXECUTE_HANDLER) {
+    return false;
   }
-  return slots;
 }
 
-void Close(const Entry &entry, std::int8_t category) {
-  Closed closed{.path = entry.path, .category = category};
-  closed.resource = *reinterpret_cast<const AnyHandle *>(entry.handle); // held from here
-  if (reinterpret_cast<std::uintptr_t>(closed.resource.GetPtr()) != entry.resource)
-    return; // changed under us: met again next time
-  const auto never = RawOf(g_never);
-  for (auto *slot : SlotsOf(closed.resource.GetPtr())) {
-    closed.slots.push_back({slot, *slot});
-    Store(slot, never, true);
+// ---- the pass (the scene system's thread) ----
+
+void Note(std::uint64_t path, std::uint32_t id, std::uint32_t closed) {
+  std::lock_guard _(g_lock);
+  for (auto &met : g_met)
+    if (met.path == path && met.node == id) {
+      met.closed = closed;
+      return;
+    }
+  if (g_met.size() < kMaxMet)
+    g_met.push_back({path, id, closed, false});
+}
+
+void *Pass(std::uint8_t *node, void *out, void *update, void *context) {
+  if (!g_frozen.load(std::memory_order_acquire) || !node)
+    return g_original(node, out, update, context);
+  std::uint64_t path = 0;
+  std::uint32_t id = 0, mask = 0;
+  if (!NodeOf(node, path, id, mask)) {
+    g_mismatch.fetch_add(1, std::memory_order_relaxed);
+    return g_original(node, out, update, context);
   }
-  log::Info("story choices: {:#x} ({}): {} talk choice(s) closed to our V while our quests wait",
-            entry.path, CategoryName(category), closed.slots.size());
-  g_met.insert({entry.path, entry.resource});
-  if (closed.slots.empty())
-    return; // nothing to give back: let it go
-  g_closed.push_back(std::move(closed));
+  bool story = false;
+  {
+    std::lock_guard _(g_lock);
+    story = g_story.contains(path);
+  }
+  const auto offered = conversations::OfferedChoices(mask, true, story, path, id);
+  if (offered == mask)
+    return g_original(node, out, update, context);
+  auto *field = reinterpret_cast<volatile std::uint32_t *>(node + kNodeMask);
+  *field = offered;
+  auto *result = g_original(node, out, update, context);
+  *field = mask;
+  Note(path, id, static_cast<std::uint32_t>(std::popcount(mask & ~offered)));
+  return result;
 }
 } // namespace
 
-bool CheckStoryChoices() {
-  auto *rtti = RED4ext::CRTTISystem::Get();
-  const auto offset = [](RED4ext::CClass *type, const char *name) -> std::uint32_t {
-    const auto *property = type ? type->GetProperty(name) : nullptr;
-    return property ? property->valueOffset : 0;
-  };
-  Layout l;
-  l.system = rtti->GetClass("scnSceneSystem");
-  l.scene = rtti->GetClass("scnSceneResource");
-  l.graph = rtti->GetClass("scnSceneGraph");
-  l.choice = rtti->GetClass("scnChoiceNode");
-  l.factsCondition = rtti->GetClass("questFactsDBCondition");
-  l.comparison = rtti->GetClass("questVarComparison_ConditionType");
-  auto *option = rtti->GetClass("scnChoiceNodeOption");
-  l.category = offset(l.scene, "sceneCategoryTag");
-  l.sceneGraph = offset(l.scene, "sceneGraph");
-  l.graphNodes = offset(l.graph, "graph");
-  l.options = offset(l.choice, "options");
-  l.optionSize = option ? option->GetSize() : 0;
-  l.optionCondition = offset(option, "questCondition");
-  l.conditionType = offset(l.factsCondition, "type");
-  const bool sizes = ClassSizeIs(kFeature, "scnSceneSystem", kSystemSize) &&
-                     ClassSizeIs(kFeature, "CResource", 0x40);
-  const bool layout = sizes && l.system && l.scene && l.graph && l.choice && l.factsCondition &&
-                      l.comparison && l.category && l.sceneGraph && l.graphNodes && l.options &&
-                      l.optionCondition && l.optionSize >= l.optionCondition + sizeof(RawHandle) &&
-                      l.conditionType && offset(l.comparison, "factName");
-  if (!layout) {
-    FeatureOff(kFeature, "scnSceneSystem, scnSceneResource, scnSceneGraph, scnChoiceNode(Option) "
-                         "or the conditions differ from 2.50: a quest's scene under way on a "
-                         "guest keeps its talk choices");
+bool InstallStoryChoices(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle) {
+  g_target = Find<void *>(kFeature, "the choice node's options pass", kOptionsPass);
+  if (!g_target)
+    return false;
+  if (!sdk->hooking->Attach(handle, g_target, reinterpret_cast<void *>(&Pass),
+                            reinterpret_cast<void **>(&g_original))) {
+    FeatureOff(kFeature, "could not hook the choice node's options pass");
+    g_target = nullptr;
     return false;
   }
-  g_layout = l;
+  g_installed = true;
+  return true;
+}
+
+void RemoveStoryChoices(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle) {
+  g_frozen = false;
+  if (g_target)
+    sdk->hooking->Detach(handle, g_target);
+  g_target = nullptr;
+}
+
+bool CheckStoryChoices() {
+  if (!g_installed) {
+    if (!FeatureIsOff(kFeature))
+      FeatureSwitchedOff(kFeature, "tandem.ini quest_freeze = off");
+    return false;
+  }
+  auto *rtti = RED4ext::CRTTISystem::Get();
+  g_systemType = rtti->GetClass("scnSceneSystem");
+  g_sceneType = rtti->GetClass("scnSceneResource");
+  const auto *category = g_sceneType ? g_sceneType->GetProperty("sceneCategoryTag") : nullptr;
+  g_category = category ? category->valueOffset : 0;
+  const auto target = reinterpret_cast<std::uintptr_t>(g_target);
+  const bool code =
+      CodeIs(target + kReadShownAt, kReadShown) && CodeIs(target + kReadMaskAt, kReadMask);
+  const bool sizes = ClassSizeIs(kFeature, "scnSceneSystem", kSystemSize) &&
+                     ClassSizeIs(kFeature, "CResource", 0x40);
+  if (!code || !sizes || !g_systemType || !g_sceneType || !g_category) {
+    FeatureOff(kFeature, code ? "scnSceneSystem or scnSceneResource differ from 2.50: a quest's "
+                                "scene under way on a guest keeps its talk choices"
+                              : "the choice node's options pass is not the one measured on 2.50: "
+                                "a quest's scene under way on a guest keeps its talk choices");
+    return false;
+  }
   g_ok = true;
   FeatureOn(kFeature);
   return true;
@@ -299,80 +301,96 @@ int KeepStoryChoices() {
     ReopenStoryChoices();
     return 0;
   }
-  if (!g_never) {
-    g_never = MakeNever();
-    if (!g_never) {
-      FeatureOff(kFeature, "the never condition could not be made");
-      g_ok = false;
-      return -1;
-    }
-  }
-  auto *engine = RED4ext::CGameEngine::Get();
-  auto *type = RED4ext::CRTTISystem::Get()->GetClass("scnISceneSystem");
-  if (!engine || !engine->framework || !engine->framework->gameInstance || !type)
-    return static_cast<int>(g_closed.size());
-  auto *system = engine->framework->gameInstance->GetSystem(type);
-  if (!system || !IsSceneSystem(system))
-    return static_cast<int>(g_closed.size());
-  static std::array<Entry, kBatch> entries; // game thread
-  std::uint32_t count = 0;
-  if (!ReadList(reinterpret_cast<std::uintptr_t>(system), entries.data(), kBatch, count)) {
-    FeatureOff(kFeature, std::format("the scene system's scene list (+{:#x}) is not laid out as "
-                                     "on 2.50: a quest's scene under way on a guest keeps its "
-                                     "talk choices",
-                                     kListAt));
+  if (const auto bad = g_mismatch.exchange(0); bad > 0) {
+    FeatureOff(kFeature, std::format("{} running choice node(s) not laid out as on 2.50 (their "
+                                     "manager's back pointer): a quest's scene under way on a "
+                                     "guest keeps its talk choices",
+                                     bad));
     ReopenStoryChoices();
     g_ok = false;
     return -1;
   }
-  for (std::uint32_t i = 0; i < count; ++i) {
-    const auto &entry = entries[i];
-    if (g_met.contains({entry.path, entry.resource}))
-      continue;
-    std::int8_t category = -1;
-    if (!SceneOf(entry, category))
-      continue; // not one (yet): asked again next time
-    if (!story::StoryScene(category)) {
-      g_met.insert({entry.path, entry.resource});
-      continue;
+  auto *engine = RED4ext::CGameEngine::Get();
+  auto *type = RED4ext::CRTTISystem::Get()->GetClass("scnISceneSystem");
+  std::size_t scenes = 0;
+  if (engine && engine->framework && engine->framework->gameInstance && type) {
+    auto *system = engine->framework->gameInstance->GetSystem(type);
+    if (system && IsSceneSystem(system)) {
+      static std::array<Entry, kBatch> entries; // game thread
+      std::uint32_t count = 0;
+      if (!ReadList(reinterpret_cast<std::uintptr_t>(system), entries.data(), kBatch, count)) {
+        FeatureOff(kFeature,
+                   std::format("the scene system's scene list (+{:#x}) is not laid out as on "
+                               "2.50: a quest's scene under way on a guest keeps its talk choices",
+                               kListAt));
+        ReopenStoryChoices();
+        g_ok = false;
+        return -1;
+      }
+      for (std::uint32_t i = 0; i < count; ++i) {
+        const auto &entry = entries[i];
+        if (g_decided.contains(entry.path))
+          continue;
+        std::int8_t category = -1;
+        if (!SceneOf(entry, category))
+          continue; // not one (yet): asked again next time
+        g_decided.insert(entry.path);
+        if (!story::StoryScene(category))
+          continue;
+        {
+          std::lock_guard _(g_lock);
+          g_story.emplace(entry.path, category);
+        }
+        log::Info("story choices: {:#x} ({}): its talk choices closed to our V while our quests "
+                  "wait",
+                  entry.path, CategoryName(category));
+      }
     }
-    if (g_closed.size() >= kMaxScenes) {
-      if (!std::exchange(g_full, true))
-        log::Warn("story choices: more than {} of the story's scenes held: the rest keep their "
-                  "talk choices",
-                  kMaxScenes);
-      continue;
-    }
-    Close(entry, category);
   }
-  return static_cast<int>(g_closed.size());
+  g_frozen.store(true, std::memory_order_release);
+  // The nodes the pass met since: one line each (outside the lock).
+  std::vector<Met> fresh;
+  {
+    std::lock_guard _(g_lock);
+    scenes = g_story.size();
+    for (auto &met : g_met)
+      if (!met.logged) {
+        met.logged = true;
+        fresh.push_back(met);
+      }
+  }
+  for (const auto &met : fresh) {
+    const auto *side = conversations::Find(met.path);
+    log::Info("story choices: {:#x} ({}) choice node {}: {} talk choice(s) closed to our V while "
+              "our quests wait",
+              met.path, side ? side->name : std::string_view("the story's"), met.node, met.closed);
+  }
+  return static_cast<int>(scenes);
 }
 
 void ReopenStoryChoices() {
-  g_met.clear();
-  g_full = false;
-  if (g_closed.empty())
-    return;
-  std::size_t given = 0;
-  for (auto &closed : g_closed) {
-    for (const auto &slot : closed.slots) {
-      Store(slot.at, slot.original, false);
-      ++given;
-    }
-    closed.slots.clear();
-    closed.resource = {};
+  g_frozen.store(false, std::memory_order_release);
+  g_decided.clear();
+  std::size_t scenes = 0, nodes = 0;
+  {
+    std::lock_guard _(g_lock);
+    scenes = g_story.size();
+    nodes = g_met.size();
+    g_story.clear();
+    g_met.clear();
   }
-  const auto scenes = g_closed.size();
-  g_closed.clear();
-  log::Info("story choices: {} talk choice(s) of {} scene(s) given back", given, scenes);
+  if (scenes || nodes)
+    log::Info("story choices: the talk choices of {} scene(s) ({} choice node(s) met) given back",
+              scenes, nodes);
 }
 
 std::string StoryChoicesReport() {
-  std::size_t slots = 0;
-  for (const auto &closed : g_closed)
-    slots += closed.slots.size();
-  return std::format("story choices: {} of the story's scene(s) with their {} talk choice(s) "
-                     "closed{}",
-                     g_closed.size(), slots, g_ok ? "" : " (feature off)");
+  std::lock_guard _(g_lock);
+  std::uint32_t closed = 0;
+  for (const auto &met : g_met)
+    closed += met.closed;
+  return std::format("story choices: {} of the story's scene(s), {} choice node(s) met, {} talk "
+                     "choice(s) closed{}",
+                     g_story.size(), g_met.size(), closed, g_ok ? "" : " (feature off)");
 }
 } // namespace tandem::plugin::engine
