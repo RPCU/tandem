@@ -453,21 +453,18 @@ itself). What is kept today, and what is not:
 | What the guest did itself | `host_world = off` (a checkpoint) | the host's world (the record) |
 | --- | --- | --- |
 | rewards: XP, street cred, money, items, iconics | kept (its own world, saved) | kept (the record) |
-| completion: the gig's journal and `*_done` facts, the fixer's counters (reputation, calls, reward car), the hustle's map pin | kept: its own quest graph ran it in its own world, and the leave leaves its gig entries as they were apart (`quest-carryover.md`, rule (a)) | **not kept**: the trip home loads the join's save; the gig or hustle is open again at home |
-| not paid twice at home | yes (done in its own save) | **no**: the ledger credits only what the host's world finished (`NoteActivity`); an own hustle replayed at home pays again |
+| completion: the gig's journal and `*_done` facts, the fixer's counters (reputation, calls, reward car), the hustle's map pin | kept: its own quest graph ran it in its own world, and the leave leaves its gig entries as they were apart (`quest-carryover.md`, rule (a)) | **noted** in the record (its ledger) and **set at home** after the trip home the game's own way: its facts the rest of the game reads (the fixer's loop counts them), its journal quest, its pin; not its quest graph's position (no API): its scene can play again at its spot |
+| not paid twice at home | yes (done in its own save) | yes: the rewards our own world paid for it are in the ledger, held back at home a moment after it is set and at its pin |
 
-Where it stands: a guest's own gigs run apart from the host (the street
-stories are gig phases, core `openworld::kGigPhases`, and `SetApart`
-follows the same lead as the NCPD activities, `OpenWorld.reds`; not yet
-run in game), as NCPD hustles and other open-world activities do, and
-meet the right column. To close it, in order: (1) the record notes each of the guest's
-own completions in the session (a hustle by its pin's journal path hash,
-a gig by its journal quest) and the trip home credits them in the ledger
-as done in its own world, so nothing pays twice (safe: the ledger only);
-(2) completion itself at home, by the game's own graph (spikes C1a for
-hustles, C1b for gigs, `quest-carryover.md`), which the user's "tier 1
-only" of 2026-11-21 had dropped and this decision reopens for the guest's
-own content. Neither is built.
+Built 2026-12-06, not run in game (`quest-carryover.md`, "A guest's own
+content at home"): the record notes each of the guest's own completions
+(an activity by its pin's journal path hash, a gig by its journal quest)
+with the rewards its own world paid for it, and the trip home, or a later
+load that gives the record, makes each stand in the join's save's world
+(`OwnContent.reds`). A guest's own gigs run apart from the host (the
+street stories are gig phases, core `openworld::kGigPhases`, and
+`SetApart` follows the same lead as the NCPD activities, `OpenWorld.reds`;
+not yet run in game), as NCPD hustles and other open-world activities do.
 
 ### Leaving: from the session back to a guest's own saves
 

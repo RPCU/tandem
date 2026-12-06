@@ -2200,3 +2200,47 @@ conversation is not started for our V (phase …, node N, …)` once a node
   at its end), a quest's never; the gigs run apart; the content above runs
   (combat and dynamic events follow the leader). `pair-listen-vendor`.
   [unverified]
+
+### 13.248 What makes an NCPD activity or a gig done, by the game data: its facts, who reads them (2026-12-06, the 2.50 quest phases read with tools/archive; not run)
+
+For `docs/architecture/quest-carryover.md`, "A guest's own content at
+home". Read with `tools/archive/owncontent.py` (and its catalogue,
+`core/src/own_catalog.inc`).
+
+- **An NCPD hustle's phase** (one per activity, a child of its district's
+  `*_minor_activities.questphase`, e.g. `ma_bls_ina_se1_01_phase`): its
+  community is activated at the phase's input (no condition), the
+  player's entering its trigger area starts it (`*_start` fact), its
+  gangers' deaths and the loot's interaction (or the shard in the
+  inventory, or its onscreen journal entry Active: a logical XOR) end it:
+  `ma_token` +1, its pin `CompletedPhase` (`questJournalChangeMappinPhase`
+  on the pin's `gameJournalPointOfInterestMappin` path), `questGiveReward`
+  (one reward record per activity: 189 distinct records over 202 phases,
+  7 shared by two), and its own `*_finished` fact +1 on the loot; then, 3
+  game hours later and the player away, its community off. [2.5-untested]
+- **The game reconciles the pin with that fact**:
+  `base\quest\bugfixing\open_world_bugfixing.questphase` holds 87
+  conditions "fact at 0: that pin `DiscoveredPhase`" (a completed pin
+  without its fact is put back); the district's community phase waits on
+  the same fact (`bad_ina_phase`: 3 hours later, away, the place's next
+  state, a rave party's audio for `ma_bls_ina_se1_01`), and a district's
+  bugfixing counts the facts for its achievement (`std_achievement`,
+  guarded by `*_achievement_added`). So the fact is the activity's done
+  state for the rest of the game; the pin is what the map reads.
+  [2.5-untested]
+- **A gig** (a street story's folder of phases, e.g.
+  `sts_wbr_jpn_05\phases\*`): its `*_openworld` phase sets its journal
+  quest's entries, its pin `CompletedPhase`, its district's achievement
+  counter (`wbr_achievement` +1, guarded by `jpn_05_achievement_finished`,
+  which the gig's bugfixing phase sets from its quest Succeeded),
+  `jpn_05_finished` +1 and its reward. **The fixer's loop counts the gig
+  from that fact**: `street_stories_new_fixer_loop.questphase` waits on
+  each gig's `*_finished` and raises the district's counter
+  (`wbr_sts_counter`), whose thresholds give the fixer's calls and reward
+  (`fixer_reward_delay`); Wakako's phase reads the same facts for her
+  pins. A district's street-stories phase (`sts_wbr_japantown`) sets some
+  gigs' facts too. [2.5-untested]
+- **Nothing moves a phase's position from outside** (E§13.29): a quest
+  graph waits where its save left it whatever facts, journal or pin say;
+  an activity's community activated at its phase's input stays.
+  [2.5-untested]
