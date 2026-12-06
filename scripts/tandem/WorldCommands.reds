@@ -176,6 +176,21 @@ public abstract class TandemWorldCommands {
         gods.AddGodMode(id, gameGodModeType.Immortal, n"TandemTest");
       }
       TandemNative.Log(s"npc hostile immortal: \(ArraySize(system.m_testNpcs)) test NPC(s)");
+    } else if Equals(command, "npc hostile open") {
+      // (test) every test NPC fights in the open: its CanUseCovers stat
+      // at 0, the stat the AI's cover ability is gated on (vanilla's
+      // PassiveCoverSelectionConditions listens to it). Its cover behind a
+      // container hid the ganger from the partner's shots (pair-shot-shape).
+      let stats = GameInstance.GetStatsSystem(system.GetGameInstance());
+      let open = 0;
+      for id in system.m_testNpcs {
+        let statsId = Cast<StatsObjectID>(id);
+        stats.AddModifier(statsId, RPGManager.CreateStatModifier(gamedataStatType.CanUseCovers, gameStatModifierType.Multiplier, 0.0));
+        if stats.GetStatValue(statsId, gamedataStatType.CanUseCovers) == 0.0 {
+          open += 1;
+        }
+      }
+      TandemNative.Log(s"npc hostile open: \(open) of \(ArraySize(system.m_testNpcs)) test NPC(s) use no cover");
     } else if StrBeginsWith(command, "npc hostile") && !Equals(command, "npc hostile clear") {
       // (test) a hostile ganger 12 m ahead, brain on: does it see, target
       // and shoot a remote player's puppet? (milestone 5) "npc hostile
