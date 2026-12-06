@@ -3,7 +3,7 @@
 # docs/architecture/story.md, "The host's world" ("Why a crash cannot touch
 # the save"); progression.md, "The trip home", step 5. A crash writes
 # nothing: in a session the guest never saves, so the save on disk is its
-# own world. The record (vrecord.txt beside tandem.ini) is applied at the
+# own world. The record (vrecord-<stamp>.txt beside tandem.ini) is applied at the
 # next load of that V. Unattended: every check is read from the log.
 ensure join host_world=on
 # Our V as our save has it: a test game never saves, so gains an earlier

@@ -3,7 +3,7 @@
 # docs/architecture/story.md, "The host's world" ("Why a crash cannot touch
 # the save"); progression.md, "The trip home", step 5. A crash writes
 # nothing: in a session the guest never saves, so the save on disk is its
-# own world. The record (vrecord.txt beside tandem.ini) is applied at the
+# own world. The record (vrecord-<stamp>.txt beside tandem.ini) is applied at the
 # next load of that V. The overlay's crash (story.md, "The host's world":
 # a read of 0xD1 at exe+0x22ca442 on a job thread, 2 of 5 runs on
 # 2026-11-29) came while entries were switched off: this run sets the

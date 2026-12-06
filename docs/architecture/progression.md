@@ -363,8 +363,8 @@ and `VRecord.reds`:
    (`OnSavingComplete(success)`); no word in 30 s, or a failure: no
    overlay for the session (`host world`, a notice).
 2. **The session**: the game's saves locked as before. The V's record
-   (baseline and now) is written to `vrecord.txt` beside `tandem.ini` every
-   5 s, at a save the player asks for (whole: "A guest's save in a
+   (baseline and now) is written to its own file beside `tandem.ini`
+   (`vrecord-<stamp>.txt`: "The records waiting", below) every 5 s, at a save the player asks for (whole: "A guest's save in a
    session") and on the way out.
 3. **Out** (leave, the host's goodbye, the host lost for 5 s, the pause
    menu's Exit, a checkpoint): the record written, the session ended, then
@@ -404,6 +404,27 @@ record failed`, with its count. The V now's unique items' own state is
    and the last record (at most 5 s old). The next load of that V runs
    step 4. A record whose baseline is not the loaded V waits (`v record
 held`, a notice once per load) until that V is loaded.
+
+#### The records waiting
+
+A record held is never written over (the gap found 2026-12-06: one
+`vrecord.txt`, written over by the next session's join, so a guest whose
+game crashed in a session, who loaded another save and joined again, lost
+the first session's gains for good). Each session's record is **a file of
+its own**, `vrecord-<stamp>.txt` (the stamp: the session's start, wall-clock
+milliseconds, moved on past any file there: `vrecord::FileFor`); an older
+build's `vrecord.txt` reads as the oldest. At each load every record is
+read (`TandemWorldOverlay.RecordLoad`; an applied one, given and saved or
+the player told to save, is removed). The loaded V takes **only the record
+taken from it**: of those waiting whose baseline it is (`vrecord::Matches`),
+the newest (`vrecord::Pick`); none is this V's: each waits on (`v record
+held`, the newest's differences and how many wait: `vrecord::Held`). A
+session begun with records waiting for another V tells the player
+(`HostWorld-Waiting`: the earlier gains are kept and wait for the save that
+session was joined from). Rules: `tests/vrecord_test.cpp` ("v records: …");
+in game: `hostworld-held-kept`. Not handled: a record whose save is gone
+waits for ever (held at each load); two records from the same save give
+only the newest (the other was another future of that V).
 
 The old steps (`leave = stay|save|reload`, below) are the path with
 `host_world = off`: the guest's world was never the host's, so it is put

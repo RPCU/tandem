@@ -395,4 +395,83 @@ std::optional<Record> Read(std::string_view text) {
     return std::nullopt;
   return record;
 }
+
+namespace {
+constexpr std::string_view kFileOld = "vrecord.txt";
+constexpr std::string_view kFilePrefix = "vrecord-";
+constexpr std::string_view kFileSuffix = ".txt";
+
+std::uint64_t StampAt(const Shelved &shelved) { return StampOf(shelved.file).value_or(0); }
+
+// The newest record waiting, or none.
+const Shelved *Newest(const std::vector<Shelved> &shelf) {
+  const Shelved *newest = nullptr;
+  for (const auto &shelved : shelf)
+    if (!shelved.record.applied && (!newest || StampAt(shelved) > StampAt(*newest)))
+      newest = &shelved;
+  return newest;
+}
+} // namespace
+
+std::optional<std::uint64_t> StampOf(std::string_view file) {
+  if (file == kFileOld)
+    return 0;
+  if (!file.starts_with(kFilePrefix) || !file.ends_with(kFileSuffix))
+    return std::nullopt;
+  file.remove_prefix(kFilePrefix.size());
+  file.remove_suffix(kFileSuffix.size());
+  std::uint64_t stamp{};
+  if (file.empty() || !std::ranges::all_of(file, [](char c) { return c >= '0' && c <= '9'; }) ||
+      !Number(file, stamp))
+    return std::nullopt;
+  return stamp;
+}
+
+std::string FileFor(std::uint64_t stamp, const std::vector<std::string> &taken) {
+  for (;; ++stamp) {
+    auto file = std::format("{}{}{}", kFilePrefix, stamp, kFileSuffix);
+    if (std::ranges::find(taken, file) == taken.end())
+      return file;
+  }
+}
+
+std::optional<std::size_t> Pick(const std::vector<Shelved> &shelf, const Snapshot &loaded) {
+  std::optional<std::size_t> pick;
+  for (std::size_t i = 0; i < shelf.size(); ++i) {
+    if (shelf[i].record.applied || !Matches(loaded, shelf[i].record.baseline))
+      continue;
+    if (!pick || StampAt(shelf[i]) > StampAt(shelf[*pick]))
+      pick = i;
+  }
+  return pick;
+}
+
+std::size_t Waiting(const std::vector<Shelved> &shelf, std::string_view except) {
+  return static_cast<std::size_t>(std::ranges::count_if(shelf, [&](const Shelved &shelved) {
+    return !shelved.record.applied && (except.empty() || shelved.file != except);
+  }));
+}
+
+std::string Held(const std::vector<Shelved> &shelf, const Snapshot &loaded) {
+  const auto *newest = Newest(shelf);
+  if (!newest)
+    return {};
+  auto why = Mismatch(loaded, newest->record.baseline);
+  const auto count = Waiting(shelf);
+  return count == 1 ? why : std::format("{} records wait; the newest: {}", count, why);
+}
+
+void Put(std::vector<Shelved> &shelf, std::string_view file, const Record &record) {
+  const auto at =
+      std::ranges::find_if(shelf, [&](const Shelved &shelved) { return shelved.file == file; });
+  if (record.applied) {
+    if (at != shelf.end())
+      shelf.erase(at);
+    return;
+  }
+  if (at != shelf.end())
+    at->record = record;
+  else
+    shelf.push_back({std::string(file), record});
+}
 } // namespace tandem::vrecord

@@ -21,6 +21,7 @@
 #include <RedLib.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -29,6 +30,7 @@
 #include <string>
 #include <system_error>
 #include <utility>
+#include <vector>
 
 namespace tandem::plugin {
 namespace {
@@ -90,6 +92,19 @@ const std::map<std::string, std::int32_t> *DevList(std::int32_t list) {
   default:
     return nullptr;
   }
+}
+
+// The names of the record files beside tandem.ini (vrecord::StampOf).
+std::vector<std::string> RecordFiles() {
+  std::vector<std::string> files;
+  std::error_code ec;
+  for (const auto &entry :
+       std::filesystem::directory_iterator(Runtime::Get().config.vrecordDir, ec)) {
+    auto name = entry.path().filename().string();
+    if (entry.is_regular_file(ec) && vrecord::StampOf(name))
+      files.push_back(std::move(name));
+  }
+  return files;
 }
 } // namespace
 
@@ -321,14 +336,24 @@ struct TandemWorldOverlay : Red::IScriptable {
         home.Tick({.now = now,
                    .session = session,
                    .loadedForJoin = loadedForJoin,
-                   .pending = story.VRecordPending(),
-                   .matches = vrecord::Matches(story.VLoaded(), story.VRecord().baseline),
+                   .pending = vrecord::Waiting(story.VShelf()) > 0,
+                   .matches = vrecord::Pick(story.VShelf(), story.VLoaded()).has_value(),
                    .playing = playing,
                    .blocked = blocked,
                    .saved = static_cast<std::int8_t>(std::clamp(saved, -1, 1)),
                    .given = given});
     if (action == progress::HomeAction::Overlay)
       story.HostWorldUsed() = true;
+    // The loaded V's own record in hand for the giving (Give reads it).
+    if (action == progress::HomeAction::Give) {
+      if (const auto pick = vrecord::Pick(story.VShelf(), story.VLoaded())) {
+        const auto &shelved = story.VShelf()[*pick];
+        story.VRecord() = shelved.record;
+        story.VRecordFile() = shelved.file;
+        log::Info("home: the loaded V's record is {} ({} other(s) wait)", shelved.file,
+                  vrecord::Waiting(story.VShelf(), shelved.file));
+      }
+    }
     if (home.Step() != before)
       log::Info("home: {} -> {}", progress::NameOf(before), progress::NameOf(home.Step()));
     return static_cast<std::int32_t>(action);
@@ -409,13 +434,28 @@ struct TandemWorldOverlay : Red::IScriptable {
       s->attributes[name.c_str()] = points;
   }
   // A session began: its number (host clock), our record starts from the
-  // baseline (SnapClear(0) and Snap…(0, …) before), the V now the same.
+  // baseline (SnapClear(0) and Snap…(0, …) before), the V now the same, in
+  // a file of its own: a record waiting on disk is never written over.
   static void RecordBegin(std::uint64_t session) {
-    auto &record = Story::Get().VRecord();
+    auto &story = Story::Get();
+    auto &record = story.VRecord();
     record.session = session;
     record.now = record.baseline;
     record.ledger.clear();
     record.applied = false;
+    const auto stamp =
+        static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                                       std::chrono::system_clock::now().time_since_epoch())
+                                       .count());
+    story.VRecordFile() = vrecord::FileFor(stamp, RecordFiles());
+    log::Info("home: this session's record is {} ({} earlier one(s) wait for their V)",
+              story.VRecordFile(), vrecord::Waiting(story.VShelf(), story.VRecordFile()));
+  }
+  // The records waiting for another V than this session's (the player is
+  // told at the session's start).
+  static std::int32_t RecordsWaiting() {
+    auto &story = Story::Get();
+    return static_cast<std::int32_t>(vrecord::Waiting(story.VShelf(), story.VRecordFile()));
   }
   static void RecordLedgerClear() { Story::Get().VRecord().ledger.clear(); }
   static void RecordLedger(Red::CString line) {
@@ -429,35 +469,45 @@ struct TandemWorldOverlay : Red::IScriptable {
     return InRange(index, ledger.size()) ? Text(ledger[index]) : Text("");
   }
   static bool RecordWrite() { return WriteVRecordFile(); }
-  // Read at a load: a record not applied waits for its V.
+  // Read at a load: every record not applied waits for its V; an applied
+  // one (given, and saved or the player told to save) is removed.
   static bool RecordLoad() {
     auto &story = Story::Get();
-    const auto &path = Runtime::Get().config.vrecordFile;
-    std::ifstream in(path, std::ios::binary);
-    if (!in) {
-      story.VRecordPending() = false;
-      return false;
+    story.VShelf().clear();
+    story.VRecordFile().clear();
+    const auto &dir = Runtime::Get().config.vrecordDir;
+    for (const auto &file : RecordFiles()) {
+      const auto path = dir / file;
+      std::ifstream in(path, std::ios::binary);
+      if (!in)
+        continue;
+      std::stringstream text;
+      text << in.rdbuf();
+      in.close();
+      const auto record = vrecord::Read(text.str());
+      if (!record) {
+        log::Warn("home: {} is not a record of ours: left as it is", path.string());
+        continue;
+      }
+      if (record->applied) {
+        std::error_code ec;
+        std::filesystem::remove(path, ec);
+        continue;
+      }
+      story.VShelf().push_back({file, *record});
     }
-    std::stringstream text;
-    text << in.rdbuf();
-    const auto record = vrecord::Read(text.str());
-    if (!record) {
-      log::Warn("home: {} is not a record of ours: left as it is", path.string());
-      story.VRecordPending() = false;
-      return false;
-    }
-    story.VRecord() = *record;
-    story.VRecordPending() = !record->applied;
-    return story.VRecordPending();
+    if (story.VShelf().size() > 1)
+      log::Info("home: {} co-op records wait on disk, each for its own V", story.VShelf().size());
+    return !story.VShelf().empty();
   }
-  static bool RecordPending() { return Story::Get().VRecordPending(); }
+  static bool RecordPending() { return vrecord::Waiting(Story::Get().VShelf()) > 0; }
   static bool RecordMatches() {
     auto &story = Story::Get();
-    return vrecord::Matches(story.VLoaded(), story.VRecord().baseline);
+    return vrecord::Pick(story.VShelf(), story.VLoaded()).has_value();
   }
   static Red::CString RecordMismatch() {
     auto &story = Story::Get();
-    return Text(vrecord::Mismatch(story.VLoaded(), story.VRecord().baseline));
+    return Text(vrecord::Held(story.VShelf(), story.VLoaded()));
   }
   // Given: marked applied on disk at once (the running game holds them now).
   static bool RecordApplied() {
@@ -623,11 +673,14 @@ struct TandemWorldOverlay : Red::IScriptable {
   RTTI_IMPL_ALLOCATOR();
 };
 // Written beside tandem.ini (a pending record: applied false).
+// The record in hand, to its own file (none: no session's record and none
+// being given, nothing to write).
 bool WriteVRecordFile() {
   auto &story = Story::Get();
-  const auto &path = Runtime::Get().config.vrecordFile;
-  if (path.empty())
+  const auto &dir = Runtime::Get().config.vrecordDir;
+  if (dir.empty() || story.VRecordFile().empty())
     return false;
+  const auto path = dir / story.VRecordFile();
   const auto tmp = std::filesystem::path(path).concat(".new");
   {
     std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
@@ -639,7 +692,7 @@ bool WriteVRecordFile() {
   std::filesystem::rename(tmp, path, ec);
   if (ec)
     return false;
-  story.VRecordPending() = !story.VRecord().applied;
+  vrecord::Put(story.VShelf(), story.VRecordFile(), story.VRecord());
   return true;
 }
 } // namespace tandem::plugin
@@ -707,6 +760,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWorldOverlay, "TandemWorldOverlay", {
   RTTI_METHOD(SnapPerk);
   RTTI_METHOD(SnapAttribute);
   RTTI_METHOD(RecordBegin);
+  RTTI_METHOD(RecordsWaiting);
   RTTI_METHOD(RecordLedgerClear);
   RTTI_METHOD(RecordLedger);
   RTTI_METHOD(RecordLedgerCount);

@@ -101,17 +101,22 @@ public native class TandemWorldOverlay extends IScriptable {
   public static native func SnapSlot(which: Int32, slot: String, record: TweakDBID, seed: Uint32) -> Void
   public static native func SnapPerk(which: Int32, name: String, level: Int32) -> Void
   public static native func SnapAttribute(which: Int32, name: String, points: Int32) -> Void
+  // In a file of its own (vrecord-<stamp>.txt): a record waiting is never
+  // written over.
   public static native func RecordBegin(session: Uint64) -> Void
+  // The records waiting for another V than this session's.
+  public static native func RecordsWaiting() -> Int32
   public static native func RecordLedgerClear() -> Void
   public static native func RecordLedger(line: String) -> Void
   public static native func RecordLedgerCount() -> Int32
   public static native func RecordLedgerLine(index: Int32) -> String
-  // Beside tandem.ini (vrecord.txt); read at a load (true: one waits).
+  // Beside tandem.ini; every one read at a load (true: one waits).
   public static native func RecordWrite() -> Bool
   public static native func RecordLoad() -> Bool
   public static native func RecordPending() -> Bool
+  // The loaded V is the baseline of a record waiting (vrecord::Pick).
   public static native func RecordMatches() -> Bool
-  // What keeps the loaded V from the record's (vrecord::Mismatch).
+  // What keeps the loaded V from the records waiting (vrecord::Held).
   public static native func RecordMismatch() -> String
   public static native func RecordApplied() -> Bool
   // The gains, worked out once before the giving, then read one by one.

@@ -151,7 +151,7 @@ the partner kept every earlier
 scenario's crowd, whose gangers, hostile by then, fought its V in
 pair-device-distract (2026-12-06); it logs `test reset: ready (solo: …)`
 (no teleport: the join arrives beside the host). Before every scenario
-the harness removes our V's co-op record (`vrecord.txt`, ours and the
+the harness removes our V's co-op records (`vrecord*.txt`, ours and the
 partner's: `fresh_vrecord`, after the last session's end), and either
 reset reads it again from disk out of the host's world
 (`TandemTestReset.RecordAgain`): a record left by a guest scenario that
