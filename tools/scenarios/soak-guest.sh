@@ -9,6 +9,11 @@ allow_fallback 'v lipsync'
 # read, not its options, an engine limit (the game's one choice widget:
 # scene-replay.md §14).
 allow_fallback 'listen hub'
+# A hit on a puppet whose pipeline picks an AI reaction (a stagger) a
+# puppet does not run: its body twitches here, the V's own game plays the
+# real reaction and its pose follows (degradations.md, as pair-arms,
+# pair-aggro, pair-combat-target allow it).
+allow_fallback 'hit shown by twitch'
 peer sim --role host --persona "${PERSONA:-companion}" --seed "${SEED:-1}" --minutes "${MINUTES:-10}"
 expect 'in the session as player' 30
 expect_peer 'sim: player [0-9]+ \(.*\) joined' 30
