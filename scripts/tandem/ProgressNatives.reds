@@ -25,6 +25,9 @@ public native class TandemProgress extends IScriptable {
   // Owner: one of our NPCs' power level, scaling included, and its maximum
   // health before enemy scaling (0: none read).
   public static native func SendNpcLevel(npc: Uint32, level: Float, health: Float)
+  // Owner: one of our NPCs' rarity (gamedataNPCRarity, 9 none), its
+  // HitShapeArmor over its Armor and its DamageReductionExplosion.
+  public static native func SendNpcRarity(npc: Uint32, rarity: Int32, hitShapeArmor: Float, blastReduction: Float)
   // Host: the PowerLevel modifier one of our NPCs should carry (0: none).
   // curveAtHost, curveAtSession: its content assignment's curve at the two
   // levels (< 0: none read); fixed: a constant content assignment.
@@ -34,6 +37,9 @@ public native class TandemProgress extends IScriptable {
   // Guest: the Health multiplier a proxy should carry to have its owner's
   // NPC's maximum health (1: none).
   public static native func ProxyHealthFit(ownerHealth: Float, health: Float, scaled: Float, fit: Float) -> Float
+  // Guest: what a proxy's own modifier should add to one of its defences to
+  // make it its owner's NPC's (progress::ProxyStatFit).
+  public static native func ProxyStatFit(owner: Float, total: Float, applied: Float) -> Float
   // Enemy scaling (Scaling.reds, core tandem/scaling.hpp). The session's rule
   // as this game knows it: on, and the health added per extra player.
   public static native func EnemyScaling() -> Bool

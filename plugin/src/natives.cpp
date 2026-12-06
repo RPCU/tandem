@@ -17,6 +17,7 @@
 #include "engine/pose.hpp"
 #include "engine/posescan.hpp"
 #include "engine/posestream.hpp"
+#include "engine/rarity.hpp"
 #include "engine/trace.hpp"
 #include "log.hpp"
 #include "mods.hpp"
@@ -758,6 +759,17 @@ struct TandemNative : Red::IScriptable {
     }
     reinterpret_cast<std::uint8_t *>(state.GetPtr())[0x72] = 1;
     return true;
+  }
+
+  // A proxy's body given its owner's NPC's rarity (engine/rarity.hpp;
+  // gamedataNPCRarity, 9 none): -1 not done (debug line), 0 it had
+  // it, 1 set, 2 set and that rarity's modifiers put on it. Game thread.
+  static std::int32_t SetNpcRarity(Red::Handle<Red::ent::Entity> entity, std::int32_t rarity) {
+    std::string why;
+    const auto done = engine::SetRarity(entity.GetPtr(), rarity, why);
+    if (done < 0 && engine::FeatureIsOn(engine::feature::kNpcRarity))
+      log::Debug("npc rarity: {} not given: {}", rarity, why);
+    return done;
   }
 
   static bool IsMirror() { return Runtime::Get().config.mirror; }
@@ -2512,6 +2524,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(EngineOff);
   RTTI_METHOD(EngineReport);
   RTTI_METHOD(MarkThirdPerson);
+  RTTI_METHOD(SetNpcRarity);
   RTTI_METHOD(IsMirror);
   RTTI_METHOD(MirrorPlayerTo);
   RTTI_METHOD(ClearMirrors);

@@ -53,6 +53,7 @@ inline constexpr std::string_view kSceneTest = "scene test";
 inline constexpr std::string_view kScenePrivacy = "scene privacy";
 inline constexpr std::string_view kVehicleTeleportGuard = "vehicle teleport guard";
 inline constexpr std::string_view kPartnerRiders = "partner riders";
+inline constexpr std::string_view kNpcRarity = "npc rarity";
 } // namespace feature
 
 // The address of an address-library hash in this game, 0 when its library
