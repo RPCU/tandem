@@ -8,7 +8,9 @@
 # tried in turn, each given 15 s for an NPC's line: the scene's own
 # (nothing), the dialogue's start played again (story scene play, its
 # entry: the greeting), then our V's choice key on its hub (up to two
-# picks, the game's own key).
+# picks, the game's own key). Our V stands at Viktor's stool (TALK_AT,
+# vik-stool: his talk choice within reach; from vik-clinic, 5 m off, no hub
+# ever came up, 2026-12-06), the partner 4 m off the clinic's spot.
 viktor=${SCENE:-base\\quest\\tertiary_characters\\default_dialogues\\victor_vector_default.scene}
 entry=${ENTRY-victor_vector_default_start}
 allow_fallback "listen hub"
@@ -17,6 +19,7 @@ allow_fallback "v lipsync"
 allow_fallback "workspot not entered"
 ensure host scene_test=on
 scene_at=${SCENE_AT:-vik-clinic}
+talk_at=${TALK_AT:-vik-stool}
 PARTNER_KEYS=scene_test=on
 partner_join
 pmark
@@ -24,7 +27,7 @@ pmark
 # arrives, before at returns.
 log_file=$(remote "cd '$dir'; ls -t red4ext/logs/tandem-*.log | head -1")
 log_from=$(remote "wc -l < '$dir/$log_file'")
-at "$scene_at"
+at "$talk_at"
 pat "$(spot "$scene_at" | awk '{ print $1 + 4, $2, $3, $4 }')"
 mark
 ours_since() { remote "tail -n +$((log_from + 1)) '$dir/$log_file'"; }
