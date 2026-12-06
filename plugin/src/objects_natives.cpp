@@ -60,9 +60,10 @@ struct TandemPropEvent {
   // moves here (NodeTouches), 5 a world node's body (NodeBodies), 6 a world
   // node's instance broke here (NodeTouches), 7 our push on another game's
   // prop refused there: broken in its world, 8 the same: no such body in its
-  // world (ours to say from now; proto::PropRefused)
+  // world (ours to say from now; proto::PropRefused), 9 the same: its world
+  // took no word of it in time (stood still; ours to say from now)
   std::int32_t kind{};
-  std::uint32_t player{}; // 1, 2: whose game; 3: whose V; 7, 8: whose game refused
+  std::uint32_t player{}; // 1, 2: whose game; 3: whose V; 7 to 9: whose game refused
   Red::EntityID entity;   // or a world node's name (props::NodeId)
   std::int32_t part{}; // its body's index among the entity's physical components, or its instance's
   float x{}, y{}, z{}; // 2: where it rests; 3: where the pusher's instance stood; 4, 5: where it is
@@ -181,32 +182,43 @@ void TakeProp(const proto::Message &message) {
       store.events.push_back(RestEvent(*rest));
       ++store.rests;
     }
-  } else if (const auto *push = std::get_if<proto::PropPush>(&message)) {
-    // A kick a stall held back is wrong late (consistency::DropStale).
-    std::vector<consistency::Timed<proto::PropPush>> one{{*push, push->timeUs}};
-    if (consistency::DropStale(one, Runtime::Get().HostNowUs(), proto::kPropPushMaxAgeUs) > 0) {
-      ++store.stalePushes;
-      return;
-    }
-    store.events.push_back({.kind = 3,
-                            .player = push->player,
-                            .entity = Red::EntityID(push->entity),
-                            .part = push->part,
-                            .x = push->position.x,
-                            .y = push->position.y,
-                            .z = push->position.z,
-                            .vx = push->velocity.x,
-                            .vy = push->velocity.y,
-                            .vz = push->velocity.z});
-    ++store.pushes;
   } else if (const auto *refused = std::get_if<proto::PropRefused>(&message)) {
-    store.events.push_back({.kind = refused->reason == proto::PropRefusal::Broken ? 7 : 8,
+    store.events.push_back({.kind = refused->reason == proto::PropRefusal::Broken ? 7
+                                    : refused->reason == proto::PropRefusal::Late ? 9
+                                                                                  : 8,
                             .player = refused->owner,
                             .entity = Red::EntityID(refused->entity),
                             .part = refused->part});
     ++store.refusals;
   }
 }
+// Another V's push on a prop our game runs, for Props.reds to give.
+void TakePush(const proto::PropPush &push) {
+  auto &store = Props();
+  // A kick a stall held back is wrong late (consistency::DropStale): not
+  // given, but answered (its pusher's game speaks for it, never waits).
+  std::vector<consistency::Timed<proto::PropPush>> one{{push, push.timeUs}};
+  if (consistency::DropStale(one, Runtime::Get().HostNowUs(), proto::kPropPushMaxAgeUs) > 0) {
+    ++store.stalePushes;
+    Runtime::Get().SubmitObject(proto::PropRefused{.player = push.player,
+                                                   .entity = push.entity,
+                                                   .part = push.part,
+                                                   .reason = proto::PropRefusal::Late});
+    return;
+  }
+  store.events.push_back({.kind = 3,
+                          .player = push.player,
+                          .entity = Red::EntityID(push.entity),
+                          .part = push.part,
+                          .x = push.position.x,
+                          .y = push.position.y,
+                          .z = push.position.z,
+                          .vx = push.velocity.x,
+                          .vy = push.velocity.y,
+                          .vz = push.velocity.z});
+  ++store.pushes;
+}
+
 // Game thread: whether another game's broken part is a world node's
 // instance that stands whole in our world now (mended since an earlier
 // break: theirs to replay again).
@@ -293,10 +305,12 @@ struct TandemObjects : Red::IScriptable {
   // replay (those not broken here already), a device's fire.
   static Red::DynArray<TandemObjectEvent> TakeEvents() {
     Red::DynArray<TandemObjectEvent> out;
+    // Pushes come apart, with when they came (Runtime::TakeUnheardPushes).
+    for (const auto &push : Runtime::Get().TakePropPushes())
+      TakePush(push);
     for (const auto &message : Runtime::Get().TakeObjects()) {
       if (std::holds_alternative<proto::PropStates>(message) ||
           std::holds_alternative<proto::PropRest>(message) ||
-          std::holds_alternative<proto::PropPush>(message) ||
           std::holds_alternative<proto::PropRefused>(message)) {
         // Physics props: kept for Props.reds (TakeProps, PropDrawn).
         TakeProp(message);
@@ -491,6 +505,14 @@ struct TandemObjects : Red::IScriptable {
   static std::int32_t KickStep(bool told, float moved, float since) {
     const auto us = static_cast<std::uint64_t>(std::clamp(since, 0.f, 3600.f) * 1e6f);
     return static_cast<std::int32_t>(props::KickStep(told, moved, us));
+  }
+
+  // A touch on our instance of a prop another game runs, `since` seconds
+  // after our put back of it (props::TouchAfterPutBack): true, told; false,
+  // its settling after our put back (our V's own touch is always told).
+  static bool TouchAfterPutBack(bool byUs, float since) {
+    const auto us = static_cast<std::uint64_t>(std::clamp(since, 0.f, 3600.f) * 1e6f);
+    return props::TouchAfterPutBack(byUs, us);
   }
 
   // Another game's part of an entity as ours has it (props::PartHereOf): 0 a
@@ -770,6 +792,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemObjects, "TandemObjects", {
   RTTI_METHOD(PropsAround);
   RTTI_METHOD(PropDue);
   RTTI_METHOD(KickStep);
+  RTTI_METHOD(TouchAfterPutBack);
   RTTI_METHOD(PartHere);
   RTTI_METHOD(PropPut);
   RTTI_METHOD(SetBodyVelocity);

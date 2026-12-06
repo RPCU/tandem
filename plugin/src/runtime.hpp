@@ -756,6 +756,13 @@ public:
   std::vector<proto::Message> TakeObjectOutbox();
   void PushObject(proto::Message message);
   std::vector<proto::Message> TakeObjects();
+  // Another V's push on a prop our game runs (net -> game, beside the
+  // objects): when it reached us. The net thread answers one our script did
+  // not take in time (props::PushUnheard: our world stands still), so the
+  // pusher's game never waits for a word that will not come.
+  void PushPropPush(const proto::PropPush &push);
+  std::vector<proto::PropPush> TakePropPushes();
+  std::vector<proto::PropPush> TakeUnheardPushes(std::uint64_t nowUs);
   // The session's record of what broke (devices::FractureRecord: the host's
   // and a guest's match), as the net thread last read it: its size in the
   // high half, its digest in the low (test: the parity dump).
@@ -979,12 +986,13 @@ private:
   std::vector<std::pair<proto::PlayerId, proto::NpcActionReply>> m_npcReplies; // m_lock
   std::vector<ActionEvent> m_actionEvents;                                     // m_lock
   mutable std::mutex m_heldLock;
-  std::set<proto::PlayerId> m_heldPuppets;                   // m_heldLock
-  std::vector<proto::Message> m_lootOutbox, m_lootInbox;     // m_lock
-  std::vector<proto::Message> m_deviceOutbox, m_deviceInbox; // m_lock
-  std::vector<proto::Breach> m_breachOutbox;                 // m_lock
-  std::vector<proto::Message> m_breachInbox;                 // m_lock
-  std::vector<proto::Message> m_objectOutbox, m_objectInbox; // m_lock
+  std::set<proto::PlayerId> m_heldPuppets;                            // m_heldLock
+  std::vector<proto::Message> m_lootOutbox, m_lootInbox;              // m_lock
+  std::vector<proto::Message> m_deviceOutbox, m_deviceInbox;          // m_lock
+  std::vector<proto::Breach> m_breachOutbox;                          // m_lock
+  std::vector<proto::Message> m_breachInbox;                          // m_lock
+  std::vector<proto::Message> m_objectOutbox, m_objectInbox;          // m_lock
+  std::vector<std::pair<proto::PropPush, std::uint64_t>> m_pushInbox; // m_lock: when it came
   std::atomic<proto::PlayerId> m_you{0};
   std::atomic<std::uint64_t> m_fractureRecord{0};
   std::vector<proto::NpcAnim> m_npcAnimsIn;                                             // m_lock

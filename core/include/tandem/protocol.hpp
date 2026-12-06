@@ -94,7 +94,9 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // cannot read it).
 // 40: PropRefused appended (the answer of a prop's owner to a push it cannot
 // give, props.md "A push refused"; a game of 39 cannot read it).
-inline constexpr std::uint16_t kProtocolVersion = 40;
+// 41: PropRefusal::Late (a push the owner's world took no word of in time:
+// stood still, or came late; a game of 40 refuses the reason).
+inline constexpr std::uint16_t kProtocolVersion = 41;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are
@@ -3673,10 +3675,15 @@ struct PropPush {
 // world (an instance its scan never saw break: before its first read): the
 // pusher's game breaks its own. `Absent`: the owner's world has no such body
 // (not streamed in, no part of that index): the pusher's game speaks for it
-// from then, its area or not (the host notes it so). Event channel, to the
-// pusher through the host; idempotent (a repeat finds no touch waiting).
-enum class PropRefusal : std::uint8_t { Broken = 0, Absent = 1 };
-inline constexpr std::uint8_t kPropRefusalMax = 1;
+// from then, its area or not (the host notes it so). `Late` (protocol 41):
+// the owner's world took no word of it in time (it stands still: a menu, its
+// V's death screen, a loading screen; or the push came past
+// kPropPushMaxAgeUs, props::PushUnheard): as Absent, the pusher's game
+// speaks for it, and the owner's puts it at its rest once it runs. Event
+// channel, to the pusher through the host; idempotent (a repeat finds no
+// touch waiting).
+enum class PropRefusal : std::uint8_t { Broken = 0, Absent = 1, Late = 2 };
+inline constexpr std::uint8_t kPropRefusalMax = 2;
 struct PropRefused {
   PlayerId owner{};  // whose game refuses: set by the host from the connection
   PlayerId player{}; // whose push it answers

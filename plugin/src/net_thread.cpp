@@ -1077,12 +1077,13 @@ struct NetThread::Impl {
               } else if constexpr (std::is_same_v<E, events::PropRested>) {
                 runtime.PushObject(e.rest);
               } else if constexpr (std::is_same_v<E, events::PropPushed>) {
-                runtime.PushObject(e.push);
+                runtime.PushPropPush(e.push);
               } else if constexpr (std::is_same_v<E, events::PropPushRefused>) {
                 log::Info("props: player {} cannot give our push on {:x} part {}: {}",
                           e.refused.owner, e.refused.entity, e.refused.part,
-                          e.refused.reason == proto::PropRefusal::Broken
-                              ? "broken in its world"
+                          e.refused.reason == proto::PropRefusal::Broken ? "broken in its world"
+                          : e.refused.reason == proto::PropRefusal::Late
+                              ? "its world took no word of it in time, ours to say"
                               : "no such body in its world, ours to say");
                 runtime.PushObject(e.refused);
               } else if constexpr (std::is_same_v<E, events::DeviceFired>) {
@@ -1617,6 +1618,18 @@ struct NetThread::Impl {
           endpoint->SendPropPush(*push);
         else if (const auto *refused = std::get_if<proto::PropRefused>(&message))
           endpoint->SendPropRefused(*refused);
+      }
+      // Another V's pushes our script took no word of in time (our world
+      // stands still: a menu, our V's death screen, a loading screen):
+      // answered, theirs to say, never left to wait (props::PushUnheard).
+      for (const auto &push : runtime.TakeUnheardPushes(net::NowUs())) {
+        log::Info("props: player {}'s push on {:x} part {}: our world took no word of it in "
+                  "{} ms: answered, theirs to say",
+                  push.player, push.entity, push.part, props::kPushUnheardUs / 1000);
+        endpoint->SendPropRefused({.player = push.player,
+                                   .entity = push.entity,
+                                   .part = push.part,
+                                   .reason = proto::PropRefusal::Late});
       }
       // Past the session's full record: a player who comes later sees such a
       // prop where its sector puts it (props.md), a lesser path, told.

@@ -245,6 +245,35 @@ TEST_CASE("a touch on a prop another game runs: told once it moved, put back una
   CHECK(props::KickStep(false, 0.2f, props::kPushAnswerUs + 1) == Kick::Tell);
 }
 
+TEST_CASE("a prop settling after our put back is no new touch; our V's touch always is") {
+  // pair-aggro 2026-12-06: a part put back where it was found moving fell
+  // again, was found moving 0.27 s later, told and put back: 28 times.
+  CHECK_FALSE(props::TouchAfterPutBack(false, 0));
+  CHECK_FALSE(props::TouchAfterPutBack(false, 270'000));
+  CHECK_FALSE(props::TouchAfterPutBack(false, props::kPutBackSettleUs - 1));
+  CHECK(props::TouchAfterPutBack(false, props::kPutBackSettleUs));
+  // Our own V kicks it again at once: told.
+  CHECK(props::TouchAfterPutBack(true, 0));
+  // Never put back (the script's hour): told.
+  CHECK(props::TouchAfterPutBack(false, 3'600'000'000ULL));
+  // Settled longer than the owner's answer takes: the loop cannot come back.
+  CHECK(props::kPutBackSettleUs > props::kPushAnswerUs / 2);
+}
+
+TEST_CASE("a push our world took no word of in time is answered, before our script drops it") {
+  // Our script takes pushes every tick; one waiting this long means our
+  // world stands still (the host on its death screen, pair-aggro 2026-12-06).
+  CHECK_FALSE(props::PushUnheard(1'000'000, 1'000'000));
+  CHECK_FALSE(props::PushUnheard(1'000'000, 1'000'000 + props::kPushUnheardUs - 1));
+  CHECK(props::PushUnheard(1'000'000, 1'000'000 + props::kPushUnheardUs));
+  // A clock read before it came: not yet.
+  CHECK_FALSE(props::PushUnheard(1'000'000, 999'999));
+  // Answered before our script would drop it as late, and well before the
+  // pusher puts its instance back.
+  CHECK(props::kPushUnheardUs < proto::kPropPushMaxAgeUs);
+  CHECK(props::kPushUnheardUs + proto::kPropPushMaxAgeUs < props::kPushAnswerUs);
+}
+
 TEST_CASE("another game's piece of a fracture waits for ours, then is the same body") {
   using props::PartHere;
   // A lamp post: one mesh, one collider, its pole a destruction component.
@@ -468,6 +497,31 @@ TEST_CASE("a push the prop's game cannot give is answered: broken there, or not 
   s->For(100ms);
   CHECK(s->h.refused.empty());
   CHECK(s->ga.refused.size() == 2);
+}
+
+TEST_CASE("a push the prop's game took no word of in time is answered late: the pusher's to say") {
+  auto s = Start();
+  Place(*s->host, 0);
+  Place(*s->a, 3);
+  REQUIRE(s->Until([&] { return s->a->AreaOwner(s->a->You()) == s->host->You(); }));
+  // The host's V on its death screen: its world stands still, its script
+  // takes no word (pair-aggro 2026-12-06: a's pushes never answered, each
+  // part put back 2 s later); its plugin answers for it.
+  s->a->SendPropPush({.entity = kCone, .velocity = {0.f, 1.f, 0.f}});
+  REQUIRE(s->Until([&] { return s->h.pushed.size() == 1; }));
+  s->host->SendPropRefused(
+      {.player = s->a->You(), .entity = kCone, .reason = proto::PropRefusal::Late});
+  REQUIRE(s->Until([&] { return s->ga.refused.size() == 1; }));
+  CHECK(s->ga.refused[0].reason == proto::PropRefusal::Late);
+  // a's game follows the cone as its own: its motion and rest pass, and the
+  // host's game puts it there once its world runs again (the record).
+  CHECK_FALSE(s->a->OwnsArea());
+  CHECK(s->a->SendPropStates({.props = {Entry(kCone, 3.f)}}));
+  REQUIRE(s->Until([&] { return !s->h.moved.empty(); }));
+  CHECK(s->h.moved.front().owner == s->a->You());
+  CHECK(s->a->SendPropRest({.entity = kCone, .position = {3.5f, 0.f, 0.f}}));
+  REQUIRE(s->Until([&] { return s->host->Props().Knows({kCone, 0}); }));
+  CHECK(s->host->Props().Find({kCone, 0})->owner == s->a->You());
 }
 
 TEST_CASE("a push on a prop the pusher's own game runs is nobody's to give") {

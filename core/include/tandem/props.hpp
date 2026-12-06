@@ -102,6 +102,28 @@ bool Shielded(std::uint64_t untilUs, std::uint64_t nowUs);
 // `sinceUs`: since the tell when told, else since the touch.
 enum class Kick : std::uint8_t { Wait = 0, Tell = 1, PutBack = 2, Drop = 3 };
 Kick KickStep(bool told, float moved, std::uint64_t sinceUs);
+// After our put back the body settles by its own physics (put where it was
+// found moving: it falls; given its collisions back where it overlaps
+// something: it is shoved), and its game finds it moving or touched again:
+// that is not a new touch. Within kPutBackSettleUs of our put back only our
+// own V's touch (or its car's) is told; any other is the settling, left to
+// our physics (pair-aggro 2026-12-06: one part put back 28 times, each put
+// back found moving 0.27 s later and told again, its owner silent).
+// `sincePutBackUs`: since our last put back of that body (none: the most).
+inline constexpr std::uint64_t kPutBackSettleUs = 3'000'000;
+bool TouchAfterPutBack(bool byOurV, std::uint64_t sincePutBackUs);
+
+// Another game's push on a prop ours runs waits for our script to give it.
+// Not taken kPushUnheardUs after it reached us (our world stands still: a
+// menu, our V's death screen, a loading screen; or our script dropped it as
+// late, past proto::kPropPushMaxAgeUs) it is answered, never left to wait
+// (proto::PropRefusal::Late): its pusher's game speaks for the prop, and
+// ours puts it at that game's rest once our world runs again (pair-aggro
+// 2026-12-06: the host on its death screen, a guest's pushes never answered,
+// each part put back 2 s later). Under kPropPushMaxAgeUs, past which our
+// script drops a push as late.
+inline constexpr std::uint64_t kPushUnheardUs = 300'000;
+bool PushUnheard(std::uint64_t receivedUs, std::uint64_t nowUs);
 
 // An entity's parts (a Key's index) in every game: its physical meshes,
 // then its colliders (`solid` of them), then the pieces its destruction
