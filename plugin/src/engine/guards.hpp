@@ -37,6 +37,11 @@ void CheckSlideGuard();
 std::string InstallVehicleTeleportGuard(const RED4ext::v1::Sdk *sdk,
                                         RED4ext::v1::PluginHandle handle);
 void CheckVehicleTeleportGuard();
+// At plugin load, on every platform: the guard of the player's control
+// reaching the targeting system before its world attach made the helper it
+// hands the player to (re.md §13.244): kept, then made after the attach.
+// On at once. For the startup line: "on" or "off (why)".
+std::string InstallTargetingGuard(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle);
 // The first frame: whether the entity scene's request is 2.50's (engine/
 // vehicles.md §13.157); then DisposeAllowed: false while the scene runs its
 // async detach phase or the entity is not attached with nothing pending

@@ -307,6 +307,10 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     // release PhysX takes and its solver then faults on (engine/vehicles.md
     // §13.237): our held cars and props are kinematic for long.
     const auto forceGuard = engine::InstallForceGuard(sdk, handle);
+    // Every platform: V's spawn telling the targeting system it took control
+    // before that system's world attach (an engine race at a load: re.md
+    // §13.244). Whatever the role: solo loads too.
+    const auto targeting = engine::InstallTargetingGuard(sdk, handle);
     // Every platform: the crowd managers' spawn, held while another game
     // runs our street (engine/vehicles.md §13.192). A pass-through until then.
     const auto crowdSpawn = engine::InstallCrowdSpawnHook(sdk, handle);
@@ -377,15 +381,16 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
         hooks += ", quest node observer (freeze off)";
       if (runtime.config.trace || runtime.config.mirror)
         hooks += ", anim trace";
-      log::Info("tandem: {} (hooks idle: {}; script wraps gated on a session); recorder {}; "
-                "transform guard {}; dismemberment guard {}; slide guard {}; vehicle teleport "
-                "guard {}; kinematic force guard {}; crowd spawn {}; node props {}; partner "
-                "riders {}",
-                runtime.config.role == Config::Role::Off
-                    ? std::string("solo, passive")
-                    : std::format("co-op at load as {}", NameOf(runtime.config.role)),
-                hooks, runtime.config.recorder ? "on" : "off", guard, dismemberment, slide,
-                vehicleTeleport, forceGuard, crowdSpawn, nodeProps, partnerRiders);
+      log::Info(
+          "tandem: {} (hooks idle: {}; script wraps gated on a session); recorder {}; "
+          "transform guard {}; dismemberment guard {}; slide guard {}; vehicle teleport "
+          "guard {}; kinematic force guard {}; targeting guard {}; crowd spawn {}; node props {}; "
+          "partner riders {}",
+          runtime.config.role == Config::Role::Off
+              ? std::string("solo, passive")
+              : std::format("co-op at load as {}", NameOf(runtime.config.role)),
+          hooks, runtime.config.recorder ? "on" : "off", guard, dismemberment, slide,
+          vehicleTeleport, forceGuard, targeting, crowdSpawn, nodeProps, partnerRiders);
     }
     // The session starts when scripts report a loaded game (TandemNative.Start).
     break;

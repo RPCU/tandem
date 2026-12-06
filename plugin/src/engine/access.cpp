@@ -84,6 +84,7 @@ constexpr std::string_view kOrder[] = {
     feature::kPartnerRiders,
     feature::kNpcRarity,
     feature::kKinematicForceGuard,
+    feature::kTargetingGuard,
 };
 
 // Under g_lock: the entries in the summary's order.
