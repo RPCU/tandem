@@ -1076,3 +1076,68 @@ keep`, `regions.md` §6); `suppress` is the default again since.
   kinematic hold first and is never held again
   (`TandemVehicleMoves.Unhold`): the explosion acts on a simulated car,
   teleported to its owner's wreck from then on. [2.5-unverified]
+
+### 13.234 What PhysX lets a body be: a kinematic has no island, the game's build checks nothing; the body natives' commands; a read sees queued writes (2026-12-06, PhysX 3.4's source read (BSD-3, NVIDIAGameWorks/PhysX-3.4), Ghidra and disassembly of the 2.50 exe, `PhysX3_x64.dll` of 2.50 read; not run)
+
+- **§13.233's fault is a force on an active kinematic body**:
+  `Sc::Scene::beforeSolver` hands `ScBeforeSolverTask` every body of the
+  scene's velocity-modify map (a force or velocity change added that
+  step); each one the accurate island graph holds active
+  (`getActiveNodeIndex` valid: active dynamic, active kinematic or
+  activating) and of the rigid body node type (a kinematic's too) gets
+  `BodySim::updateForces`. With an acceleration (`PxForceMode::eFORCE` or
+  `eACCELERATION`: `VMF_ACC_DIRTY`) and the scene's `eADAPTIVE_FORCE` (the
+  task's +0x440, set in the dump) it reads `getIslandStaticTouchCount`.
+  A kinematic node has no island by design (`IslandSim::setKinematic`
+  sets `IG_INVALID_ISLAND`; `wakeIslands` asserts an island-less node is
+  kinematic): the read is `[-1]`. The body was most likely kinematic and
+  moving, not a dynamic one out of its island as §13.233 read it. An
+  impulse (`eIMPULSE`, `eVELOCITY_CHANGE`: `VMF_VEL_DIRTY`) changes
+  velocities only: no island read. [2.5-static]
+- **Nothing stops it**: `NpRigidDynamic::addForce` refuses a kinematic
+  only under `PX_CHECKED`, and `Sc::BodyCore::addSpatialAcceleration`
+  then replaces the kinematic's sim state by a velocity mod. The game's
+  `PhysX3_x64.dll` is a release build: no API check's message (`Body must
+be non-kinematic`) is in it. As unchecked: `setLinearVelocity`,
+  `wakeUp`, `putToSleep` on a kinematic, an awake body's filter changed.
+  [2.5-verified for the build; the rest 2.5-static]
+- **The body natives' commands as applied** (`0x140613a80`, per actor;
+  PhysX 3.4's `PxRigidDynamic` vtable): 3 → `setKinematicTarget`
+  (+0x1B0) on a kinematic, else `setGlobalPose` (+0xA8); 4, 5 →
+  `setLinearVelocity`, `setAngularVelocity` (+0x130, +0x140) only when
+  `getRigidBodyFlags` (+0x178) has no `eKINEMATIC`; 0xD → `wakeUp`
+  (+0x240), or `putToSleep` (+0x248) unless `isSleeping` (+0x1F0), **no
+  kinematic test**; 0x15 → `setRigidBodyFlag(eKINEMATIC, v)` (+0x168);
+  0x20 → each shape's `setSimulationFilterData` (shape +0xA0; shapes by
+  +0xC8, +0xD0); 7, 8 damping; 0x10 mass; 0x11 inertia; 0x26 mass pose.
+  `AddLinearImpulse` (`0x140bb9774`) is command 0xC, taken by the proxy
+  itself (slot 0x58; the destruction proxy's `0x140725d14` →
+  `0x140bb9030`), which pushes its pieces with `addForce(…, eIMPULSE)`
+  (`0x14072d45f`). A command goes straight to the proxy (`[vtable+0x58]`)
+  unless the proxy manager queues it (`0x140612f90`; §13.215).
+  [2.5-static]
+- **A read sees queued writes**: an actor query (`0x14027d19c`;
+  `GetTransform` asks kind 3 with 0 0 0 and the identity as its default)
+  first looks in the proxy's pending block (manager +0x122018) for a
+  command of that kind for that actor (`0x1406134a0`) and answers its
+  value, else asks the proxy (slot 0x50). 0 0 0: no live proxy, or one
+  that does not answer for that actor (a destruction proxy's piece past
+  its count, or let go: its actor slot null). [2.5-static]
+- **tandem's props against those rules** (`nodeprops.cpp`, `Props.reds`
+  of main dee6be7c): never a force (a push is `SetLinearVelocity`, which
+  the engine guards; its fallback the impulse command). But a body given
+  back kinematic was put to sleep (`NodeHold` false slept every body); a
+  body put somewhere then pushed within its 0.1 s (`StopPlacing`, then
+  dynamic) kept a zero filter, dynamic and awake; the filter was zeroed
+  before the kinematic flag and given back after it. A held prop is what
+  vanilla never makes of one: kinematic and active (its target moved
+  every tick) while another game moves it, as the held car was; a force
+  from a system that does not test the flag then faults the step. The 48
+  pieces near §13.233's car lay at rest, put and given back (asleep,
+  inactive: never in the task). Which system added the force is not
+  known. [2.5-static]
+- **tandem since**: kinematic first, then the filter zeroed
+  (`TandemPropSync.Freeze`); given back: the filter while still
+  kinematic, its own kinematic state, then asleep only if dynamic
+  (`TandemPropSync.Release`, `TandemObjects.NodeSleep`); a placing
+  stopped gives the filter back (`StopPlacing`). [2.5-untested]

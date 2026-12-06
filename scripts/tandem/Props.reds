@@ -746,9 +746,27 @@ public class TandemPropSync extends ScriptableSystem {
     // it touching something shoves it once its collisions are back, and the
     // bag broke there (props-guest 2026-12-06); its break is its owner's.
     TandemObjects.NodeShield(entity, part, true);
-    TandemObjects.NodeHold(entity, part, true);
-    body.SetIsKinematic(true);
+    TandemPropSync.Freeze(entity, part, body);
     body.SetTransform(where);
+  }
+
+  // Held kinematic, touching nothing: kinematic first, then its filter
+  // zeroed (PhysX: a dynamic body's filter changes while it is in its
+  // island; research vehicles.md §13.234).
+  private static func Freeze(entity: EntityID, part: Int32, body: ref<PhysicalBodyInterface>) -> Void {
+    body.SetIsKinematic(true);
+    TandemObjects.NodeHold(entity, part, true);
+  }
+
+  // Given back: its node's own collisions while still kinematic, its own
+  // kinematic state, then asleep if dynamic (PhysX sleeps dynamic bodies
+  // only; its release build does not check, §13.234).
+  private static func Release(entity: EntityID, part: Int32, body: ref<PhysicalBodyInterface>, wasKinematic: Bool) -> Void {
+    TandemObjects.NodeHold(entity, part, false);
+    body.SetIsKinematic(wasKinematic);
+    if !wasKinematic {
+      TandemObjects.NodeSleep(entity, part);
+    }
   }
 
   private func Settle(now: Float) -> Void {
@@ -758,8 +776,7 @@ public class TandemPropSync extends ScriptableSystem {
     let still: array<ref<TandemPropPlacing>>;
     for placing in this.m_placing {
       if now - placing.at >= TandemPropSync.PlaceTime() || now < placing.at {
-        placing.body.SetIsKinematic(placing.wasKinematic);
-        TandemObjects.NodeHold(placing.entity, placing.part, false);
+        TandemPropSync.Release(placing.entity, placing.part, placing.body, placing.wasKinematic);
         TandemObjects.NodeShield(placing.entity, placing.part, false);
         if StrLen(placing.line) > 0 {
           this.LogSome(placing.line);
@@ -771,11 +788,15 @@ public class TandemPropSync extends ScriptableSystem {
     this.m_placing = still;
   }
 
-  // Ours now (another game's word holds it): no more put anywhere.
+  // Ours now (another game's word holds it, or a push given here): no more
+  // put anywhere. Its collisions back while still kinematic: a body given
+  // a push next, dynamic, must not keep a zero filter (it would fall
+  // through everything).
   private func StopPlacing(entity: EntityID, part: Int32) -> Void {
     let i = this.PlacingIndex(entity, part);
     if i >= 0 {
       ArrayErase(this.m_placing, i);
+      TandemObjects.NodeHold(entity, part, false);
       TandemObjects.NodeShield(entity, part, false);
     }
   }
@@ -902,8 +923,7 @@ public class TandemPropSync extends ScriptableSystem {
     // Nor takes damage here: its break is that game's (NodeShield).
     TandemObjects.NodeWake(event.entity, event.part, false);
     TandemObjects.NodeShield(event.entity, event.part, true);
-    TandemObjects.NodeHold(event.entity, event.part, true);
-    body.SetIsKinematic(true);
+    TandemPropSync.Freeze(event.entity, event.part, body);
     ArrayPush(this.m_held, held);
     this.m_heldCount += 1;
     this.LogSome(s"props: player \(event.player) moves \(TandemNative.EntityHex(event.entity)) part \(event.part): held to its word");
@@ -943,8 +963,7 @@ public class TandemPropSync extends ScriptableSystem {
         ArrayPush(still, held);
       } else {
         // Its game went quiet with no rest (it left): ours again.
-        held.body.SetIsKinematic(held.wasKinematic);
-        TandemObjects.NodeHold(held.entity, held.part, false);
+        TandemPropSync.Release(held.entity, held.part, held.body, held.wasKinematic);
         TandemObjects.NodeShield(held.entity, held.part, false);
         this.LogSome(s"props: \(TandemNative.EntityHex(held.entity)) part \(held.part): player \(held.owner) said nothing more: back to our physics");
       }
@@ -1122,8 +1141,7 @@ public class TandemPropSync extends ScriptableSystem {
 
   private func ReleaseAll() -> Void {
     for held in this.m_held {
-      held.body.SetIsKinematic(held.wasKinematic);
-      TandemObjects.NodeHold(held.entity, held.part, false);
+      TandemPropSync.Release(held.entity, held.part, held.body, held.wasKinematic);
       TandemObjects.NodeShield(held.entity, held.part, false);
     }
     ArrayClear(this.m_held);

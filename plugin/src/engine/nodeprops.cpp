@@ -740,14 +740,16 @@ bool NodeHold(std::uint64_t node, std::uint32_t instance, bool held) {
   if (!held && !OwnFilter(found, filter))
     return false;
   auto body = MakeBody(found.proxy, instance);
-  if (!body || !CallNative(body.GetPtr(), "SetSimulationFilter", kNoResult, {ArgOf(filter)}))
+  return body && CallNative(body.GetPtr(), "SetSimulationFilter", kNoResult, {ArgOf(filter)});
+}
+
+bool NodeSleep(std::uint64_t node, std::uint32_t instance) {
+  Held found;
+  if (!g_on.load(std::memory_order_relaxed) || !Find(node, found) || instance >= found.bodies)
     return false;
-  // Given back asleep where it was put: no shove from what it lies on.
-  if (!held) {
-    bool asleep = true;
-    CallNative(body.GetPtr(), "SetIsSleeping", kNoResult, {ArgOf(asleep)});
-  }
-  return true;
+  auto body = MakeBody(found.proxy, instance);
+  bool asleep = true;
+  return body && CallNative(body.GetPtr(), "SetIsSleeping", kNoResult, {ArgOf(asleep)});
 }
 
 bool NodeShield(std::uint64_t node, std::uint32_t instance, bool held) {

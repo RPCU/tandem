@@ -61,8 +61,15 @@ NodeState NodeStateOf(std::uint64_t node, std::uint32_t instance);
 // (its simulation filter zero), so that held kinematic and put in place it
 // shoves and breaks nothing, itself included (props-guest 2026-12-05: a
 // held bag broke the box beside it, then itself at its rest); let go, it
-// has its node's own filter again and sleeps. False: no such node body.
+// has its node's own filter again. Held: call it once the body is
+// kinematic; let go: while it still is (research vehicles.md §13.234).
+// False: no such node body.
 bool NodeHold(std::uint64_t node, std::uint32_t instance, bool held);
+// Game thread: a node body given back dynamic sleeps where it was put (no
+// shove from what it lies on). Never on a kinematic body: PhysX sleeps and
+// wakes dynamic bodies only, and its release build does not check
+// (§13.234). False: no such node body.
+bool NodeSleep(std::uint64_t node, std::uint32_t instance);
 // Game thread: that instance takes no damage from its hits while `held`
 // (held to another game's word, or being put somewhere by us), nor
 // props::kShieldUs after it is let go (`held` false): its hits reach its

@@ -638,12 +638,22 @@ struct TandemObjects : Red::IScriptable {
   }
 
   // A world node's body held to another game's word touches nothing (true),
-  // or is given back its node's own collisions, asleep (false). False: no
-  // world node's body by that name (an entity's: nothing to do).
+  // or is given back its node's own collisions (false): made kinematic
+  // before, made dynamic after. False: no world node's body by that name
+  // (an entity's: nothing to do).
   static bool NodeHold(Red::EntityID node, std::int32_t part, bool held) {
     if (node.hash == 0 || part < 0 || part >= static_cast<std::int32_t>(props::kMaxNodeBodies))
       return false;
     return engine::NodeHold(node.hash, static_cast<std::uint32_t>(part), held);
+  }
+
+  // A world node's body given back dynamic sleeps where it was put; never a
+  // kinematic one (PhysX sleeps dynamic bodies only). False: no world
+  // node's body by that name.
+  static bool NodeSleep(Red::EntityID node, std::int32_t part) {
+    if (node.hash == 0 || part < 0 || part >= static_cast<std::int32_t>(props::kMaxNodeBodies))
+      return false;
+    return engine::NodeSleep(node.hash, static_cast<std::uint32_t>(part));
   }
 
   // A world node's instance takes no damage while held to another game's
@@ -815,6 +825,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemObjects, "TandemObjects", {
   RTTI_METHOD(NodeBroke);
   RTTI_METHOD(NodePartOf);
   RTTI_METHOD(NodeHold);
+  RTTI_METHOD(NodeSleep);
   RTTI_METHOD(NodeShield);
   RTTI_METHOD(NodeWake);
   RTTI_METHOD(NodeAt);
