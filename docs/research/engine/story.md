@@ -1933,7 +1933,7 @@ theirs` 44 ms after the guest's play began (10:25:00.679). `test choice`
   nodes (contacts mostly, q003's entry), 15 phone nodes, 16 map pin nodes,
   72 spawn managers, 158 fact sets, 339 pause conditions. It is no
   open-world phase (§13.15): on a frozen guest no default dialogue starts
-  by itself (until §13.245's change); `story scene play` starts the scene outside it. [2.5-static]
+  by itself (§13.245 ran it, §13.247 holds its scenes again); `story scene play` starts the scene outside it. [2.5-static]
 - **Where Misty stands**: at `mq033_misty_meditation` (-1540.68 1197.05
   15.89, yaw -56: her back to the counter), not at `ws_misty_default`. The
   host's Misty's proxy stood on the guest at (-1540.7, 1197.0, 15.9)
@@ -2019,5 +2019,59 @@ actor(s))`, and the host never heard `npc N acts`. [2.5-verified]
 - **Built** (`quests.cpp` `kCharacters`, `story::RunsFrozen`): on a frozen
   guest the file runs as its surroundings, but for its
   `questJournalNodeDefinition`, `questPhoneManagerNodeDefinition` and
-  `questMappinManagerNodeDefinition` nodes, held as the story's.
+  `questMappinManagerNodeDefinition` nodes, held as the story's; its
+  scenes since §13.247. [unverified]
+
+### 13.247 What in `default_dialogs.questphase` starts a character's conversation with V: its 71 `questSceneNodeDefinition`s, nothing else; Viktor's has a start with no distance; the named vendors' start at 30-50 m (2026-12-06, the 2.50 archive with `tools/archive/cr2w.py`)
+
+- **The file's node classes** (9191 exports): 339 pause conditions (108
+  distance conditions), 158 fact sets, 135 phase nodes, 72 spawn managers
+  (61 spawn sets), 71 scene nodes, 65 deletion markers, 49 conditions, 47
+  logical hubs, 43 cut controls, 43 journal, 16 map pin, 15 phone nodes, 9
+  character managers (visuals, mortality, attitudes, one kill), 4 event
+  managers (`PreventionSystem`), 2 device managers (Judy's windows,
+  sq026), 2 `questUseWorkspotNodeDefinition` (`cassious_assistant`), 1
+  scene manager (`questToggleEventExecutionTag_NodeType` `holo` on
+  `kerry_default.scene`), 1 world data manager, 1 crowd manager. No
+  interaction node: a talk choice is a scene's own choice node, which never
+  reaches the quest node hook (§13.240). [2.5-static]
+- **The scenes** (`sceneFile`): each character's
+  `<name>_default.scene` (Delamain, Evelyn, Johnny, Panam, Sobchak,
+  Takemura, Dex, Jackie, Judy, Rogue, Saul, Bob, Carol, Cassidy, Dum Dum,
+  Peralez, Kerry, Mama Welles, Misty, Mitch, Placide, Royce, Teddy, the
+  Voodoo Queen, Nix, Joss, Yawen Packard, Gloria, Zuleikha, Claire, the
+  Totentanz bouncer, Lucy Thackery, Aaron McCarlson, Benedict McAdams,
+  Robert Tanner, Max Jones, Tiny Mike, Viktor), some with a
+  second entry for a holocall (`holocall_in`, `holo_in`) or a hug; the
+  four romances' `dlc6_apart_*_interactions.scene` (Panam's camp, River's
+  trailer, Judy's apartment, Kerry's villa: `in_bed`); and named vendors'
+  (`bls_ina_se5_gunsmith_01`, `bls_ina_se1_foodshop_01`,
+  `cct_dtn_cloth_01`, `q204_05_buying_guitar`, El Coyote's barman,
+  `hey_rey_junkshop_01`, `std_arr_foodshop_03`, `mq022_01_diner`,
+  `wat_kab_foodshop_02`, `wat_kab_netrunner_01`, `wat_lch_melee_01`,
+  `wat_lch_gunsmith_01` (Wilson), `wat_lch_foodshop_03`, `wbr_jpn_ripdoc_02`
+  (Fingers), `wbr_jpn_junk_01`/`02`, `wbr_jpn_tech_01`,
+  `wat_nid_ripperdoc_01`). [2.5-static]
+- **What starts them**: a pause condition on V's distance to the
+  character (Viktor 8 m, El Coyote's barman 6 m, `wat_nid_ripperdoc_01`
+  4 m, Claire 10 m; the named vendors 12-50 m: 30 m mostly, Fingers and
+  `wat_lch_melee_01` 50 m), a fact, a time condition, a spawn manager's
+  output, or the subphase's input itself (no condition: the subphase is
+  entered as V comes near, behind the phase node's own distance
+  condition, §13.245). Viktor's subphase starts `victor_vector_default_start`
+  from pause condition 22 (within 8 m of `#victor_vector`) or, once fact
+  `q001_left_clinic_first_time` is set, through cut control 6 and pause
+  condition 7 (a time condition), with no distance; `holocall_in` from the
+  subphase's input 11. [2.5-static]
+- **A scene that never starts is started again** as V comes back: the
+  scene node's inputs are reached anew each time the subphase is entered,
+  and the subphase is cut as V goes (cut controls 6, 48). Not read for
+  every character. [inferred]
+- **Built** (`quests.cpp` `kConversations`, `story::RunsFrozen`,
+  `HeldFrozen`): on a frozen guest a `questSceneNodeDefinition` of the
+  file is refused and its signal dropped, never given back; the spawn
+  sets, facts, conditions and the rest run. `quest: a side character's
+conversation is not started for our V (phase …, node N, …)` once a node
+  a freeze; the freeze report counts them. A scene already playing when
+  the freeze starts (a guest joining at Viktor's stool) is not stopped.
   [unverified]

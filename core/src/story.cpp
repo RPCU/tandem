@@ -690,7 +690,7 @@ bool PrivateScene(bool forced, std::int32_t tier, std::int32_t kind, bool inPriv
   return forced || (tier >= 2 && (kind >= 3 || (inPrivate && kind == 0)));
 }
 
-bool RunsFrozen(FreezePhase phase, bool writesStory, bool grouped, bool activitiesGrouped) {
+bool RunsFrozen(FreezePhase phase, FrozenNode node, bool grouped, bool activitiesGrouped) {
   switch (phase) {
   case FreezePhase::World:
     return true;
@@ -699,11 +699,15 @@ bool RunsFrozen(FreezePhase phase, bool writesStory, bool grouped, bool activiti
   case FreezePhase::Activity:
     return !activitiesGrouped;
   case FreezePhase::Characters:
-    return !writesStory;
+    return node == FrozenNode::Plain;
   case FreezePhase::Story:
     break;
   }
   return false;
+}
+
+bool HeldFrozen(FreezePhase phase, FrozenNode node) {
+  return !(phase == FreezePhase::Characters && node == FrozenNode::Conversation);
 }
 
 bool SameState(std::int32_t now, std::int32_t before) {

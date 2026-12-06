@@ -34,7 +34,15 @@
     where the guest's world leads ("Open-world activities"); the side
     characters' phase (`default_dialogs.questphase`: their spawn sets and
     default dialogues) runs but for its journal, phone and map pin nodes,
-    held as the story's (`story::RunsFrozen`; scene-replay.md §14). **On by default** since
+    held as the story's, and its scenes, dropped (`story::RunsFrozen`,
+    `HeldFrozen`; scene-replay.md §14): Viktor, Misty, Judy… stand where
+    the host's do, and take the guest's V for a passer-by: no greeting,
+    default dialogue, talk choice or holocall of theirs starts for it,
+    grouped or apart (the user, 2026-12-06; research `engine/story.md`
+    §13.247). Near the host, a guest trades with such a vendor through the
+    host's proxy (`progression.md`, Vendors); apart, a shop that is a side
+    character's dialogue (Viktor's, the file's named gunsmiths, food shops
+    and ripperdocs) has no talk choice for it. **On by default** since
     2026-11-21 (the 11 `story-*` and `quest-trace` scenarios passed in game
     against the mock player; the two-game pass is next); `quest_freeze = off`
     gives a guest calls, lines, hubs and rewards but not the journal or texts.
@@ -469,7 +477,8 @@ test watch|play|off`.
       is the guest's own: its spawned things, and **everything while apart**
       (its own gigs, `quest-carryover.md` decision 6): nothing is asked, its
       game does it as solo. Characters are not asked about at all: a talk
-      is a scene's choice (the host's hub, `Dialogue.reds`, the host picks),
+      is a scene's choice (the host's hub, `Dialogue.reds`, the host picks;
+      a side character's own default dialogue never starts on a guest),
       a takedown the combat path's.
     - _The question_ (`QuestInteract`, appended, a story message; guest to
       host, the answer to that guest alone, never relayed): the object's

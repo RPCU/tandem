@@ -508,14 +508,25 @@ enum class FreezePhase : std::uint8_t {
   Characters = 3,
   Story = 4
 };
-// Whether a node of such a phase runs on a frozen guest. `writesStory`: a
-// node that writes what the host's story keeps for a guest (a journal
-// entry, a phone contact or call, a map pin), held as the story's are;
-// `grouped` / `activitiesGrouped`: the gigs' and the activities' world is
-// another's where we stand. A guest's characters run as its own
-// surroundings do: Viktor at his clinic is spawned there (research
-// story.md §13.245).
-bool RunsFrozen(FreezePhase phase, bool writesStory, bool grouped, bool activitiesGrouped);
+// What a node is to the freeze, by its engine class (read only in the
+// side characters' phase). WritesStory: what the host's story keeps for a
+// guest (a journal entry, a phone contact or call, a map pin);
+// Conversation: a scene the character plays with our V (its default
+// dialogue: greeting, talk choices; a holocall; a romance's interactions:
+// questSceneNodeDefinition).
+enum class FrozenNode : std::uint8_t { Plain = 0, WritesStory = 1, Conversation = 2 };
+// Whether a node of such a phase runs on a frozen guest. `grouped` /
+// `activitiesGrouped`: the gigs' and the activities' world is another's
+// where we stand. A guest's characters stand as its own surroundings do
+// (their spawn sets: Viktor at his clinic, research story.md §13.245) but
+// take its V for a passer-by: no dialogue of theirs starts for it, grouped
+// or apart (the user, 2026-12-06); their story writes wait as the story's.
+bool RunsFrozen(FreezePhase phase, FrozenNode node, bool grouped, bool activitiesGrouped);
+// Whether a refused node's signal is held, to be given back as the freeze
+// ends (false: dropped). A character's conversation is not given back: run
+// after the session, it would start where its character may be gone; the
+// game starts it again as our V comes back (its distance conditions).
+bool HeldFrozen(FreezePhase phase, FrozenNode node);
 
 // Text replies need no arbiter here: the host applies them in the order
 // they arrive, on its game thread, and a reply whose choice entry is no
