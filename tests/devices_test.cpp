@@ -539,17 +539,24 @@ TEST_CASE("glass: what breaks in one game breaks in the others, in its player's 
   s.a->SendFracture({.entity = 0x77, .component = 0x9, .at = {1.f, 2.f, 3.f}, .level = 2});
   REQUIRE(
       heard.Run(s.All(), [&] { return heard.broke[0].size() == 1 && heard.broke[2].size() == 1; }));
+  // Stamped when it broke (the host clock), no later than the host's now.
+  CHECK(heard.broke[0][0].timeUs != 0);
+  CHECK(heard.broke[0][0].timeUs <= s.host->HostNowUs());
   CHECK(heard.broke[0][0] == proto::Fracture{.player = s.a->You(),
                                              .entity = 0x77,
                                              .component = 0x9,
                                              .at = {1.f, 2.f, 3.f},
-                                             .level = 2});
+                                             .level = 2,
+                                             .timeUs = heard.broke[0][0].timeUs});
   CHECK(heard.broke[2][0] == heard.broke[0][0]);
   // The host's own, a piece of the world with no name: to every guest.
   s.host->SendFracture({.at = {5.f, 6.f, 7.f}});
   REQUIRE(
       heard.Run(s.All(), [&] { return heard.broke[1].size() == 1 && heard.broke[2].size() == 2; }));
-  CHECK(heard.broke[1][0] == proto::Fracture{.player = s.host->You(), .at = {5.f, 6.f, 7.f}});
+  CHECK(heard.broke[1][0].timeUs != 0);
+  CHECK(heard.broke[1][0] == proto::Fracture{.player = s.host->You(),
+                                             .at = {5.f, 6.f, 7.f},
+                                             .timeUs = heard.broke[1][0].timeUs});
   // Nobody hears its own again.
   heard.Run(s.All(), [] { return false; }, 100ms);
   CHECK(heard.broke[0].size() == 1);
@@ -568,6 +575,25 @@ TEST_CASE("glass: the host holds a guest's fractures to a rate") {
   }));
   CHECK(heard.broke[0].size() >= static_cast<std::size_t>(devices::kHostFractureBurst));
   CHECK(s.host->FracturesDropped() > 0);
+}
+
+TEST_CASE("glass: a break heard as it happens has its pieces followed; one of the session's past "
+          "does not") {
+  using devices::FreshBreak;
+  using devices::kBreakFreshUs;
+  constexpr std::uint64_t at = 50'000'000;
+  // Heard on its way (a ping, a tick), or stamped a little ahead of our
+  // guess of the host clock.
+  CHECK(FreshBreak(at, at));
+  CHECK(FreshBreak(at, at + kBreakFreshUs));
+  CHECK(FreshBreak(at + 300'000, at));
+  // A late joiner's replay of the record (pair-crowd-crossings 2026-12-06:
+  // a pole broken 52 s before), a break that waited for our V.
+  CHECK_FALSE(FreshBreak(at, at + kBreakFreshUs + 1));
+  CHECK_FALSE(FreshBreak(at, at + 52'000'000));
+  // Unstamped: not as it happens.
+  CHECK_FALSE(FreshBreak(0, at));
+  CHECK_FALSE(FreshBreak(0, 0));
 }
 
 TEST_CASE("the fracture record keeps a piece once, by its name or its metre, in any order") {
@@ -626,6 +652,9 @@ TEST_CASE("glass: what broke before a player joined is broken for it, and every 
   CHECK(part.entity == 0x77);
   CHECK(pane.player == s.host->You());
   CHECK(pane.entity == 0);
+  // Each when it broke, not when b heard it: of the session's past for b.
+  CHECK(part.timeUs == heard.broke[0][0].timeUs);
+  CHECK(pane.timeUs == heard.broke[1][0].timeUs);
   heard.Run(s.All(), [] { return false; }, 400ms);
   CHECK(heard.broke[2].size() == 2);
   CHECK(s.a->Fractures().Digest() == s.host->Fractures().Digest());

@@ -496,19 +496,28 @@ TEST_CASE("referee: a device's fire is the host's turret's, what a copy sees a g
   // A guest says its copy of a turret has its own V, and what broke in its game.
   host.Received(2, proto::DeviceFire{.entity = 7, .kind = Kind::Seen, .player = 2}, kSecond);
   host.Received(2, proto::DeviceFire{.entity = 7, .kind = Kind::Lost}, kSecond);
-  host.Received(2, proto::Fracture{.player = 2, .at = {1.f, 2.f, 3.f}}, kSecond);
+  host.Received(2, proto::Fracture{.player = 2, .at = {1.f, 2.f, 3.f}, .timeUs = kSecond}, kSecond);
   CHECK(Rules(host).empty());
   // Never what the turret shoots at, nor in another player's name.
   host.Received(2, proto::DeviceFire{.entity = 7, .kind = Kind::Shot, .timeUs = 1}, kSecond);
   host.Received(2, proto::DeviceFire{.entity = 7, .kind = Kind::Aim}, kSecond);
   host.Received(2, proto::DeviceFire{.entity = 7, .kind = Kind::Seen, .player = 3}, kSecond);
-  host.Received(2, proto::Fracture{.player = 3}, kSecond);
+  host.Received(2, proto::Fracture{.player = 3, .timeUs = kSecond}, kSecond);
   CHECK(Rules(host) == std::vector<std::string>{"authority.host-only", "authority.host-only",
                                                 "authority.not-yours", "authority.not-yours"});
-  host.Received(
-      2, proto::Fracture{.player = 2, .at = {std::numeric_limits<float>::quiet_NaN(), 0.f, 0.f}},
-      kSecond);
+  host.Received(2,
+                proto::Fracture{.player = 2,
+                                .at = {std::numeric_limits<float>::quiet_NaN(), 0.f, 0.f},
+                                .timeUs = kSecond},
+                kSecond);
   CHECK(Rules(host) == std::vector<std::string>{"value.not-finite"});
+  // A break says when it was, on the host clock: never unsaid, never ahead
+  // of it; a record's is long past.
+  host.Received(2, proto::Fracture{.player = 2}, kSecond, 100 * kSecond);
+  host.Received(2, proto::Fracture{.player = 2, .timeUs = 110 * kSecond}, kSecond, 100 * kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"value.range", "value.range"});
+  host.Received(2, proto::Fracture{.player = 2, .timeUs = 1}, kSecond, 100 * kSecond);
+  CHECK(Rules(host).empty());
 
   auto guest = Guest();
   const proto::TargetRef us{proto::TargetKind::Player, 2};
@@ -517,7 +526,7 @@ TEST_CASE("referee: a device's fire is the host's turret's, what a copy sees a g
       1, proto::DeviceFire{.entity = 7, .kind = Kind::Shot, .target = us, .timeUs = kSecond},
       kSecond);
   guest.Received(1, proto::DeviceFire{.entity = 7, .kind = Kind::Idle}, kSecond);
-  guest.Received(1, proto::Fracture{.player = 3}, kSecond);
+  guest.Received(1, proto::Fracture{.player = 3, .timeUs = kSecond}, kSecond);
   CHECK(Rules(guest).empty());
   // The host never passes on what a copy sees, a turret is named, a shot
   // stamped, its target a player of the session. Our own break comes back
@@ -529,7 +538,7 @@ TEST_CASE("referee: a device's fire is the host's turret's, what a copy sees a g
       1,
       proto::DeviceFire{.entity = 7, .kind = Kind::Aim, .target = {proto::TargetKind::Player, 6}},
       kSecond);
-  guest.Received(1, proto::Fracture{.player = 2}, kSecond);
+  guest.Received(1, proto::Fracture{.player = 2, .timeUs = kSecond}, kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"authority.guest-only", "value.range",
                                                  "value.range", "ids.unknown-player"});
 }

@@ -100,7 +100,10 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // puppet, made by the target's proxy; a game of 41 refuses the flag).
 // 43: PropRefusal::Yours (a push on a prop the pusher's own game speaks
 // for, answered by the host; a game of 42 refuses the reason).
-inline constexpr std::uint16_t kProtocolVersion = 43;
+// 44: Fracture.timeUs (when it broke, the host clock: a replay of the
+// session's record is told from a break as it happens, props.md; a game of
+// 43 cannot read it).
+inline constexpr std::uint16_t kProtocolVersion = 44;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are
@@ -3042,6 +3045,10 @@ struct Fracture {
   std::uint64_t component{}; // its destruction component's name (CName; 0: none)
   Vec3 at;                   // where it broke
   std::uint8_t level{};      // the entity's level of destruction (0: not said)
+  // When it broke, on the host clock: stamped by its teller's endpoint, kept
+  // by the host no later than its own clock, and kept in the record as it
+  // came (a late joiner's replay is of a break that long happened).
+  std::uint64_t timeUs{};
   friend bool operator==(const Fracture &, const Fracture &) = default;
 };
 

@@ -945,9 +945,11 @@ void Endpoint::OnHostEvent(const net::Event &event, std::vector<SessionEvent> &o
             [&](const proto::DeviceUse &use) { OnDeviceUse(event.peer, player, use, out); },
             [&](const proto::Breach &breach) { OnBreach(event.peer, player, breach, out); },
             [&](const proto::Fracture &fracture) {
-              // A guest only speaks for what broke in its own game.
+              // A guest only speaks for what broke in its own game, and of
+              // a break no later than now (its clock is the host's guess).
               auto relayed = fracture;
               relayed.player = player;
+              relayed.timeUs = std::min(relayed.timeUs, HostNowUs());
               auto &rate = m_fractureRate
                                .try_emplace(player, devices::kHostFractureBurst,
                                             devices::kHostFracturesPerSecond)
@@ -4405,6 +4407,7 @@ void Endpoint::SendFracture(proto::Fracture fracture) {
   if (!IsJoined() || m_ended)
     return;
   fracture.player = m_you;
+  fracture.timeUs = HostNowUs();
   if (IsHost())
     RelayFracture(fracture, 0, nullptr);
   else

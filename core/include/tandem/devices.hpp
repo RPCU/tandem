@@ -218,6 +218,19 @@ inline constexpr float kFractureEcho = 1.5f;
 inline constexpr std::uint64_t kFractureEchoUs = 2'000'000;
 inline constexpr std::size_t kMaxFractureSpots = 256, kMaxFracturedParts = 4096;
 
+// Another game's break as it happens: heard within kBreakFreshUs of its
+// time (proto::Fracture::timeUs, the host clock; one stamped ahead of ours,
+// two guesses of one clock, too). Its pieces fall now, and the game that
+// runs the area follows them (props.md). An older one (a late joiner's
+// replay of the session's record, one that waited for our V) broke long
+// ago where it was told: its pieces lie where the record has them, and our
+// replay's falling pieces are followed by nobody (pair-crowd-crossings
+// 2026-12-06: a joiner replayed a pole the host broke 52 s before, ran its
+// area at its join, and told 28 pieces moving that the host had at rest or
+// let go: "prop not held" there). Unstamped (0): not as it happens.
+inline constexpr std::uint64_t kBreakFreshUs = 2'000'000;
+bool FreshBreak(std::uint64_t brokeUs, std::uint64_t hostNowUs);
+
 class Fractures {
 public:
   // Our game saw something break. True: to tell the others (not the echo of
