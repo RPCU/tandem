@@ -131,7 +131,13 @@ VehicleNoInteraction`); it lets go past 3 m. **While the car moves**
   `IsVehicleUpsideDown`, water over the car), once below 2 m/s: the
   downed V is put out the game's way (the forced exit's instant unmount,
   `TandemVehicles.PutOut`) and placed where the game would set it down
-  (`CanUnmount`; else the navmesh beside the car), lying there.
+  (`CanUnmount`; else the navmesh beside the car), lying there. A V in its
+  death state never runs the vehicle states' forced exit
+  (`VehicleEventsTransition.OnForcedExit`), so `PutOut` does its part:
+  out of the seat's workspot (`UnmountFromVehicle`) and the seat's
+  restriction off (`GameplayRestriction.DriverCombatFirearms`, the bike's,
+  or one stack of `NoWeapons`; it outlived revive-wreck and no arm
+  cyberware could be drawn on foot, 2026-12-06).
   Not on the NCART, nor carried along (`transit.md`).
 - **Down in deep water** (2026-11-21; the user's call the same day: no
   lift to a shore or the surface). A V whose head is under water, or whose

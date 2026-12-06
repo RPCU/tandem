@@ -955,11 +955,17 @@ public class TandemRevive {
     this.m_placeYaw = yawDegrees;
     this.m_placeRelease = release;
     if VehicleComponent.IsMountedToVehicle(this.m_game, player) {
-      TandemVehicles.PutOut(this.m_game, player);
+      this.SeatLeft(TandemVehicles.PutOut(this.m_game, player));
       this.m_placeAt = this.m_now + TandemReviveRules.Unmount();
       return;
     }
     this.Place(player);
+  }
+
+  // Put out of its seat down: the seat's workspot left and its restriction
+  // taken off, as the forced exit a down V never runs (TandemVehicles.PutOut).
+  private func SeatLeft(lifted: String) -> Void {
+    TandemNative.Log(s"revive: out of the seat's workspot, \(StrLen(lifted) > 0 ? lifted + " taken off" : "no seat restriction on")");
   }
 
   private func Place(player: ref<PlayerPuppet>) -> Void {
@@ -1327,7 +1333,7 @@ public class TandemRevive {
     this.m_farStage = 1;
     this.m_farAt = this.m_now;
     if VehicleComponent.IsMountedToVehicle(this.m_game, player) {
-      TandemVehicles.PutOut(this.m_game, player);
+      this.SeatLeft(TandemVehicles.PutOut(this.m_game, player));
       this.m_farAt = this.m_now + TandemReviveRules.Unmount();
     }
     return true;
