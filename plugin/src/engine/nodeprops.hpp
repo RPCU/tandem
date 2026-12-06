@@ -39,6 +39,16 @@ void CheckNodeProps();
 // physical destruction node one per piece (its proxy's actors).
 Red::Handle<Red::IScriptable> NodeBody(std::uint64_t node, std::uint32_t instance);
 
+// Game thread. Piece `piece` of an entity's entPhysicalDestructionComponent
+// (`component`): its proxy's actor, the whole before its fracture, each
+// piece the fracture made after (a lamp post's pole: research §13.222); an
+// entPhysicalBodyInterface (null: no such piece, not that class, the
+// feature off).
+Red::Handle<Red::IScriptable> PieceBody(RED4ext::IScriptable *component, std::uint32_t piece);
+// Game thread. How many pieces it has now (its proxy's actors: 1, the
+// whole, before its fracture; 0: none, not that class, the feature off).
+std::uint32_t Pieces(RED4ext::IScriptable *component);
+
 // Game thread. How an instance of a node stands here.
 enum class NodeState : std::int32_t {
   Absent = 0,    // not in our world (not streamed in, no such instance, off)

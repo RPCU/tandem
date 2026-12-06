@@ -131,6 +131,12 @@ public native class TandemObjects extends IScriptable {
   public static native func PropPut(entity: EntityID, part: Int32, rest: Vector4, gone: Bool) -> Void
   // The body's own velocity, by its RTTI setter. False: not there.
   public static native func SetBodyVelocity(body: ref<IScriptable>, velocity: Vector4) -> Bool
+  // Piece `piece` of a destruction component (the whole before its
+  // fracture, its pieces after; null: no such piece, or `node props` off).
+  public static native func PieceBody(component: ref<IScriptable>, piece: Int32) -> ref<IScriptable>
+  // How many pieces it has now (1, the whole, before its fracture; 0: none,
+  // or `node props` off).
+  public static native func Pieces(component: ref<IScriptable>) -> Int32
   // ---- world node props (Props.reds) ----
   // The body of instance `part` of the world node named `node` here (null:
   // not streamed in, or `node props` off).

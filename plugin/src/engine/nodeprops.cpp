@@ -14,7 +14,10 @@
 // the actors of its proxy at +0x1E8 (research §13.213). An instanced node's
 // break: its destruction controller at +0x168 (a health byte per instance,
 // its damage factors at +0x118 to +0x124), its present bits at +0x1F8, its
-// hit listener at +0x100 (slot 2 of its vtable).
+// hit listener at +0x100 (slot 2 of its vtable). An entity's
+// entPhysicalDestructionComponent (0x340): its proxy id at +0x310, read by
+// its own CreatePhysicalBodyInterface; its actors are the whole before its
+// fracture, its pieces after (research §13.222).
 
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>
@@ -49,6 +52,8 @@ namespace {
 constexpr std::string_view kFeature = feature::kNodeProps;
 constexpr const char *kNodeClass = "worldInstancedDestructibleMeshNode";
 constexpr const char *kBodyClass = "entPhysicalBodyInterface";
+constexpr const char *kDestructionClass = "entPhysicalDestructionComponent";
+constexpr std::size_t kDestructionProxy = 0x310; // u32, its physics proxy
 
 constexpr std::size_t kPosition = 0x30;    // worldINodeInstance: Vector4
 constexpr std::size_t kOrientation = 0x40; // Quaternion
@@ -135,6 +140,9 @@ constexpr Bytes kBytes[] = {
     {"a dynamic mesh node's attach (its proxy)", 1233000486, 0x64, "8b8b08010000"},
     // mov edx,[rsi+0x1e8]: a physical destruction node's proxy.
     {"a physical destruction node's attach (its proxy)", 1000610741, 0x157, "8b96e8010000"},
+    // lea rdx,[rdi+0x310]: a destruction component's proxy, as its own
+    // CreatePhysicalBodyInterface reads it.
+    {"a destruction component's body (its proxy)", 1392061280, 0x54, "488d9710030000"},
 };
 
 using HookFn = std::uintptr_t (*)(void *, void *);
@@ -167,6 +175,7 @@ NumActorsFn g_numActors = nullptr;
 std::atomic_bool g_on{false};
 std::array<std::atomic<RED4ext::CClass *>, kClassCount> g_classes{};
 RED4ext::CClass *g_bodyClass = nullptr;
+RED4ext::CClass *g_destructionClass = nullptr;
 
 // The instances streamed in, by node name and by address (the hooks, any
 // thread; nothing but these maps under the lock).
@@ -655,6 +664,7 @@ void CheckNodeProps() {
   for (const auto &cls : kClasses)
     ok = ClassSizeIs(f, cls.name, cls.size) && ok;
   ok = ClassSizeIs(f, kBodyClass, 0x48) && ok;
+  ok = ClassSizeIs(f, kDestructionClass, 0x340) && ok;
   ok = PropertyAt(f, kNodeClass, "instanceTransforms", 0xB8) && ok;
   for (const auto &bytes : kBytes)
     ok = Same(bytes) && ok; // every mismatch named at once
@@ -671,6 +681,7 @@ void CheckNodeProps() {
     ok = g_onAttach[k] && classes[k] && ok;
   }
   g_bodyClass = rtti->GetClass(kBodyClass);
+  g_destructionClass = rtti->GetClass(kDestructionClass);
   for (const auto *name : kBodyNatives) {
     auto *native = g_bodyClass ? Red::GetMemberFunction(g_bodyClass, name) : nullptr;
     if (!native || !native->flags.isNative) {
@@ -678,7 +689,7 @@ void CheckNodeProps() {
       ok = false;
     }
   }
-  if (!ok || !g_bodyClass) {
+  if (!ok || !g_bodyClass || !g_destructionClass) {
     FeatureOff(f, "the world nodes' layout or code differs from 2.50");
     return;
   }
@@ -760,6 +771,28 @@ bool NodeShield(std::uint64_t node, std::uint32_t instance, bool held) {
     kept = false;
   g_shieldCount.store(g_shields.size(), std::memory_order_relaxed);
   return kept;
+}
+
+namespace {
+// A destruction component's proxy (0: none, not that class, the feature off).
+std::uint32_t DestructionProxy(RED4ext::IScriptable *component) {
+  if (!g_on.load(std::memory_order_relaxed) || !component || !g_destructionClass ||
+      !component->GetType()->IsA(g_destructionClass))
+    return 0;
+  return Read<std::uint32_t>(component, kDestructionProxy);
+}
+} // namespace
+
+std::uint32_t Pieces(RED4ext::IScriptable *component) {
+  const auto proxy = DestructionProxy(component);
+  return proxy ? g_numActors(proxy) : 0;
+}
+
+Red::Handle<Red::IScriptable> PieceBody(RED4ext::IScriptable *component, std::uint32_t piece) {
+  const auto proxy = DestructionProxy(component);
+  if (proxy == 0 || piece >= g_numActors(proxy))
+    return {};
+  return MakeBody(proxy, piece);
 }
 
 bool SetBodyVelocity(RED4ext::IScriptable *body, Red::Vector4 velocity) {

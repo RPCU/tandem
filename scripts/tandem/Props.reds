@@ -135,6 +135,9 @@ public class TandemPropSync extends ScriptableSystem {
   public static func Range() -> Float { return 100.0; }
   // Ours followed at once, others' held at once, at most.
   public static func MaxMoving() -> Int32 { return 32; }
+  // An entity's parts read at most (a part is a byte on the wire; a lamp
+  // post's pole has room for 48 pieces, devices.md §13.222).
+  public static func MostParts() -> Int32 { return 64; }
   // Under 1 cm in half a second: at rest (props::kRestMove, kRestUs).
   public static func RestMove() -> Float { return 0.01; }
   public static func RestTime() -> Float { return 0.5; }
@@ -229,7 +232,9 @@ public class TandemPropSync extends ScriptableSystem {
   // A prop's body: the part-th physical mesh of its entity; past its
   // meshes (an entity with none: from part 0), its colliders'
   // (ColliderComponent, the other component a script reaches a body by,
-  // devices.md §13.169).
+  // devices.md §13.169); past those, its destruction components' pieces
+  // (the whole before the fracture, each piece after: a lamp post's pole
+  // falls as such a piece, devices.md §13.222).
   public static func Body(entity: ref<Entity>, part: Int32) -> ref<PhysicalBodyInterface> {
     if !IsDefined(entity) {
       return null;
@@ -251,6 +256,16 @@ public class TandemPropSync extends ScriptableSystem {
           return collider.CreatePhysicalBodyInterface();
         }
         index += 1;
+      }
+    }
+    for component in entity.GetComponents() {
+      let destruction = component as PhysicalDestructionComponent;
+      if IsDefined(destruction) {
+        let pieces = TandemObjects.Pieces(destruction);
+        if part < index + pieces {
+          return TandemObjects.PieceBody(destruction, part - index) as PhysicalBodyInterface;
+        }
+        index += pieces;
       }
     }
     return null;
@@ -414,22 +429,21 @@ public class TandemPropSync extends ScriptableSystem {
       let at = this.m_brokenAt[i] < 0.0 ? now : this.m_brokenAt[i];
       if owns {
         let entity = this.Find(id);
+        // Every part, its destruction pieces with them (a lamp post's pole
+        // falls as a piece of its destruction component, not as a mesh:
+        // devices.md §13.222).
         let part = 0;
-        if IsDefined(entity) {
-          for component in entity.GetComponents() {
-            let mesh = component as PhysicalMeshComponent;
-            if IsDefined(mesh) {
-              let body = mesh.CreatePhysicalBodyInterface();
-              // Simulated and not kinematic: a part physics moves (one held
-              // kinematic stands where it stood: nothing to follow).
-              if IsDefined(body) && body.IsSimulated() && !body.IsKinematic() && !this.BrokenFollowed(id, part) && !this.Following(id, part) && this.HeldIndex(id, part) < 0 && !TandemObjects.PropTheirs(id, part) && this.PlacingIndex(id, part) < 0 {
-                ArrayPush(this.m_brokenParts, id);
-                ArrayPush(this.m_brokenPart, part);
-                this.Start(id, part, body, now);
-              }
-              part += 1;
-            }
+        let body = TandemPropSync.Body(entity, part);
+        while IsDefined(body) && part < TandemPropSync.MostParts() {
+          // Simulated and not kinematic: a part physics moves (one held
+          // kinematic stands where it stood: nothing to follow).
+          if body.IsSimulated() && !body.IsKinematic() && !this.BrokenFollowed(id, part) && !this.Following(id, part) && this.HeldIndex(id, part) < 0 && !TandemObjects.PropTheirs(id, part) && this.PlacingIndex(id, part) < 0 {
+            ArrayPush(this.m_brokenParts, id);
+            ArrayPush(this.m_brokenPart, part);
+            this.Start(id, part, body, now);
           }
+          part += 1;
+          body = TandemPropSync.Body(entity, part);
         }
       }
       if now - at < 1.0 && now >= at {
@@ -1091,7 +1105,7 @@ public class TandemPropSync extends ScriptableSystem {
     let hex = TandemNative.EntityHex(entity.GetEntityID());
     let part = 0;
     let body = TandemPropSync.Body(entity, part);
-    while IsDefined(body) && part < 16 {
+    while IsDefined(body) && part < TandemPropSync.MostParts() {
       let pose = body.GetTransform();
       TandemNative.Log(s"props: part \(part) of \(hex) at \(FloatToStringPrec(pose.position.X, 2)) \(FloatToStringPrec(pose.position.Y, 2)) \(FloatToStringPrec(pose.position.Z, 2)) simulated \(body.IsSimulated()) kinematic \(body.IsKinematic())");
       part += 1;
@@ -1247,7 +1261,7 @@ public class TandemPropSync extends ScriptableSystem {
           }
         }
         let bodies = 0;
-        while bodies < 16 && IsDefined(TandemPropSync.Body(object, bodies)) {
+        while bodies < TandemPropSync.MostParts() && IsDefined(TandemPropSync.Body(object, bodies)) {
           bodies += 1;
         }
         if ArraySize(parts) > 0 && whole == 0 {
