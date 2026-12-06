@@ -26,6 +26,13 @@ public native struct TandemStreamedPoint {
   native let value: Int32;
 }
 
+// An object a hook hands to the tick, with two numbers (TandemObjectKind).
+public native struct TandemQueuedObject {
+  native let object: ref<IScriptable>;
+  native let a: Float;
+  native let b: Float;
+}
+
 public native class TandemStreaming extends IScriptable {
   // From any thread: append to `kind`'s queue (TandemStreamKind).
   public static native func QueueStreamed(kind: Int32, entity: EntityID, cls: CName, attached: Bool)
@@ -34,6 +41,9 @@ public native class TandemStreaming extends IScriptable {
   // The same for what happened at a place (TandemPointKind).
   public static native func QueuePoint(kind: Int32, entity: EntityID, other: EntityID, name: CName, position: Vector4, value: Int32)
   public static native func TakePoints(kind: Int32) -> array<TandemStreamedPoint>
+  // The same for objects (TandemObjectKind), held until taken.
+  public static native func QueueObject(kind: Int32, object: ref<IScriptable>, a: Float, b: Float)
+  public static native func TakeObjects(kind: Int32) -> array<TandemQueuedObject>
   // Game thread: we call `entity`'s wrapped callback ourselves until
   // SetPassing(no entity); its wrap asks IsPassing and lets that call through.
   public static native func SetPassing(entity: EntityID)
@@ -81,4 +91,23 @@ public abstract class TandemPointKind {
   // Our V's takeover of a car was refused (entity: the car; value: the
   // player who drives it, remotely or at its wheel; RemoteView.reds).
   public static func RemoteRefused() -> Int32 { return 5; }
+  // The damage pipeline's job (DamageSystem, Combat.reds; research
+  // engine/combat.md §13.227) to the tick. A hit our game ran on a player's
+  // puppet (entity: its attacker; x: when, HitsTaken's clock; value: the
+  // player; HitsTaken.reds).
+  public static func NativeHit() -> Int32 { return 6; }
+  // A hit on a fist fight's opponent dropped (value: the npc; x: the
+  // player whose hit it was; Contests.reds).
+  public static func ContestDropped() -> Int32 { return 7; }
+  // An NPC's behaviour (job threads): a vehicle's driver chases a target,
+  // or none (entity: the driver; other: the target; Wheels.reds Chases).
+  public static func Chase() -> Int32 { return 8; }
+}
+
+// The object queues (kObjectKinds in the .cpp).
+public abstract class TandemObjectKind {
+  // A proxy's bullet sped up to catch up with the host's timeline
+  // (object: the bullet; a: when it ends; b: its own speed after;
+  // Shots.reds SetUp, from its OnProjectileInitialize).
+  public static func CatchUp() -> Int32 { return 0; }
 }
