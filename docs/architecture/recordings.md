@@ -188,8 +188,9 @@ sim|sim-fuzz --trace-dir DIR` (`sim.ttrace`; `seed-N/host.ttrace` and
   compared with what the game sent, step by step: the same encoding, but
   for clock readings within 2 ms (an 8-byte stamp near the replay's clock
   or the host's; a message's `timeUs`, a pose frame's low bits, a state's
-  step back; a pose frame's hips a step and a few rotation bytes off, libm's
-  last bit differing between CPUs); and the events by name. A difference is a diff line (`12.345
+  step back; a pose frame's hips a step and a few rotation bytes off or
+  packed a byte or two shorter or longer, libm's last bit differing between
+  CPUs); and the events by name. A difference is a diff line (`12.345
 s: update: sent X to player 2 where the recording has Y`). A call the
   game made inside another is the outer one's (the replay makes it again).
 - **Checked** (`sim::ReplayGolden`, `sim/golden.hpp`; `tandem-peer
