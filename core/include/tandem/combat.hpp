@@ -133,6 +133,25 @@ OwnBlow LastBlowOf(float damage, float health, bool nonlethal, bool defeatMechan
 // moment (Spectate.reds).
 bool PuppetSeen(std::int32_t stealthFlags, bool spectating);
 
+// ---- Every game: how far our NPC's senses trace every target (Npcs.reds KeepSight) ----
+
+// The senses trace all of a sensor's targets only while its NPC is within
+// its tick distance of the local V; farther, only the type-Player visible
+// objects (our V), and none while it neither tracks nor detects our V
+// (research §13.232). A remote V's puppet is an NPC body to them: the knife
+// ganger 9.8 m from the host's V never saw the puppet 4.5 m in front of it
+// while its twin 6.4 m off struck (pair-blade-deflect, 2026-12-05). Vanilla
+// raises the distance for a camera that must see NPCs
+// (`SetTickDistanceOverride(100)`, `SetForcedSensesTracing`). Ours get it
+// while alive and hostile to a puppet or within kPuppetSightRange of one:
+// our V's distance plus a step, rounded up to the step (set again only when
+// that changes). 0: no override (the script sets vanilla's -1).
+inline constexpr float kPuppetSightRange = 50.f; // m, an NPC to the nearest puppet
+inline constexpr float kPuppetSightStep = 25.f;  // m
+// `puppetMetres`: to the nearest remote V's puppet (none: any value over the
+// range); `ourVMetres`: to our V.
+float PuppetSightTick(bool alive, bool hostileToPuppet, float puppetMetres, float ourVMetres);
+
 // ---- Guest: a proxy's own hit on our V (Combat.reds DealDamages) ----
 
 // A proxy attacks nobody: the NPC's owner hits the puppet and sends the hit

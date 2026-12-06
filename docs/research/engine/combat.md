@@ -1956,3 +1956,70 @@ dropped`) only because no handed shot was younger than 3 s.
   rounds seen with none marked register the state `shot rounds`, and the
   window alone decides as before. Rounds of another class than
   `BaseBullet` are not told apart. [2.5-untested]
+
+### 13.232 Which targets an NPC's senses trace: every one only near the local V, the local V alone farther (2026-12-06, Ghidra and disassembly of the 2.50 exe, `senses_tracing.csv` read from the archives; the pair-blade-deflect, pair-combat-target and pair-aggro logs of 2026-12-04 to 12-06 read, not run)
+
+Source: `tools/re/decompile` of `0x1401F9C78` (the sense manager's
+update), `0x140281CA0`, `0x1402819BC`, `0x14026837C`, `0x140268234`,
+`0x140267AAC` (a sensor's traces), `0x14071D884` (`IsAgentVisible`),
+`0x1409B47A0` (`senseVisibleObject`'s constructor), `0x140F06660`; the
+archive file `base\gameplay\ai\senses_tracing.csv` (`tools/archive`);
+`.cache/scenarios/pair-blade-deflect-{234255,020820,040216,053341}-on-a`,
+`pair-combat-target-041130-on-a`, `pair-aggro-052847-on-a` (instance a's
+host logs).
+
+- **The ganger farther from the host's V is the blind one.** The two
+  gangers spawn 4.47 m from the puppet, mirrored, facing the same way
+  (`TandemThreats.SpawnByPuppet`): the one 6.4 m from the host's V read
+  the puppet at 100, visible, even while neutral (020820), and struck;
+  the one 9.8 to 15 m off read 0, not visible, for the whole fight in
+  every run, and taunted. In 040216 the near one saw the puppet only once
+  it stood 2.9 m from our V. NPCs hostile to our V too (pair-aggro) saw
+  it at once. [2.5-verified]
+- **The update (`0x1401F9C78`), every frame.** It lists the visible
+  objects whose type is not `Undefined` (6), and apart the indices of
+  those typed `Player` (4) and enabled. Per sensor (not `Undefined`): its
+  NPC is near when its distance to the local player is within
+  `max(sensor+0x144, sensor+0x140)` (the tick distance override that
+  `SetTickDistanceOverride` writes, `0x14190FFF4`, default -1; and the
+  sensor's own). Near, or its main tracked object is the player
+  (`gameObject+0x1FC` bit 2, §13.218), it runs in full (flags bit 0);
+  else it runs with flag 4 when it tracks or detects the player, or
+  else not at all. With flag 4 the sensor's trace loop (`0x140281CA0`)
+  goes through the `Player` indices alone. [2.5-static]
+- **Which pairs are traced (`0x1402819BC` → `0x14026837C`).** A sensor
+  traces a target by `senses_tracing.csv` (source type, target type,
+  attitude: Never … Highest): Npc → Player hostile High, neutral Low,
+  friendly Lowest; Npc → Npc any attitude Lowest, hostile High; Npc →
+  Follower hostile High, neutral Low; Camera → Npc no row (vanilla's
+  camera forces it, `SetForcedSensesTracing(Npc, …)`, and raises its tick
+  distance to 100, `final.reds:148040`). A forced pair gets Lowest. The
+  attitude is the attitude system's between the two (default neutral).
+  Each sensor traces at most a budget of pairs an update. A new pair is
+  traced only within the sensor's tick distance of the target, unless
+  the sensor runs with flag 4. [2.5-static]
+- **A visible object's type** is `Undefined` until a script sets it
+  (`0x1409B47A0`; Panam's template sets none): `NPCPuppet.OnGameAttached`
+  types an NPC's senses and visible object `Npc` (`:106870`), `Follower`
+  by role (`:111367`); V is `Player` (`:45118`). A puppet's grafted
+  `Senses` and `VisibleObject` keep their names, so the puppet is typed
+  `Npc` like any NPC (the neutral NPCs that saw it, §13.154). Typed
+  `Player`, it would join the `Player` indices, but the engine reads a
+  `Player` target as the local player in places (`playerInPerception`, a
+  `PlayerPuppet` handle). [2.5-static]
+- **`IsAgentVisible(target)`** (`0x14071D884`) looks the target's entity
+  up in the sensor's map (`+0x200`) and answers true if one of its
+  visible objects is marked seen and is enabled (`+0x60` bits 0 and 1).
+  [2.5-static]
+- **LOD.** The senses component's slot `0x198` (`0x140F06660`) switches
+  the component off on a LOD change carrying 0x10 unless
+  `IgnoreLODChange(true)` was set (`+0x192`): vanilla sets it on a crowd
+  NPC that turns aggressive (`:70008`). Not what the gangers met: the
+  blind ganger saw our V at 14.7 m (053341). [2.5-static]
+- **So:** an NPC farther than its tick distance from the host's V never
+  traces a remote V's puppet, whatever its attitude, its squad (§13.205)
+  or the puppet's visible object (§13.206). Our NPCs that are hostile to a
+  puppet or within 50 m of one get the tick distance override past our
+  V's distance (`combat::PuppetSightTick`, `Npcs.reds` `KeepSight`; a
+  debug line `senses: our npc N … traces every target to D m`).
+  [2.5-static] the mechanism; [2.5-untested] the fix
