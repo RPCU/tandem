@@ -59,6 +59,11 @@ struct TandemCombatRules : Red::IScriptable {
   static bool PuppetSeen(std::int32_t stealthFlags, bool spectating) {
     return combat::PuppetSeen(stealthFlags, spectating);
   }
+  // How far from our V our NPC's senses trace every target (combat::PuppetSightTick).
+  static float PuppetSightTick(bool alive, bool hostileToPuppet, float puppetMetres,
+                               float ourVMetres) {
+    return combat::PuppetSightTick(alive, hostileToPuppet, puppetMetres, ourVMetres);
+  }
   // A proxy's own hit on our V kept: a paired grab's blow (combat::KeepsProxyHit).
   static bool KeepsProxyHit(bool onOurV, bool ourVGrabbed) {
     return combat::KeepsProxyHit(onOurV, ourVGrabbed);
@@ -93,6 +98,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemCombatRules, "TandemCombatRules", {
   RTTI_METHOD(ShotAim);
   RTTI_METHOD(LastBlow);
   RTTI_METHOD(PuppetSeen);
+  RTTI_METHOD(PuppetSightTick);
   RTTI_METHOD(KeepsProxyHit);
   RTTI_METHOD(InPairedGrab);
   RTTI_METHOD(RunsProxyHitStage);

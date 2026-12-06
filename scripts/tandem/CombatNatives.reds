@@ -152,6 +152,11 @@ public native class TandemCombatRules extends IScriptable {
   // visible object on): unless its V's camo is on (stealth flags bit 1) or
   // it watches the host's moment.
   public static native func PuppetSeen(stealthFlags: Int32, spectating: Bool) -> Bool
+  // Every game: how far from our V our NPC's senses trace every target, a
+  // puppet too (their tick distance override; 0: none, vanilla's -1): our
+  // V's distance and a margin while it is alive and hostile to a puppet or
+  // within 50 m of one; farther than that the engine traces our V alone.
+  public static native func PuppetSightTick(alive: Bool, hostileToPuppet: Bool, puppetMetres: Float, ourVMetres: Float) -> Float
   // Guest: a proxy's own hit kept: on our V while our V is held in a paired
   // grab (a workspot tagged Grab), which the owner's game cannot play with
   // our puppet.

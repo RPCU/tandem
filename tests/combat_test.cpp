@@ -206,6 +206,25 @@ TEST_CASE("a puppet is seen by our NPCs unless its V is cloaked or watches the h
   CHECK_FALSE(combat::PuppetSeen(0, true));
 }
 
+TEST_CASE("our NPC's senses trace a puppet as far from our V as it fights or is near one") {
+  // Neither hostile to a puppet nor near one: the preset's own (no override).
+  CHECK(combat::PuppetSightTick(true, false, 80.f, 9.8f) == 0.f);
+  CHECK(combat::PuppetSightTick(true, false, 1e9f, 9.8f) == 0.f);
+  // Dead: none.
+  CHECK(combat::PuppetSightTick(false, true, 4.5f, 9.8f) == 0.f);
+  // The knife ganger 9.8 m from the host's V, hostile to the puppet: past
+  // our V by a step, rounded up to the step.
+  CHECK(combat::PuppetSightTick(true, true, 4.5f, 9.8f) == 50.f);
+  CHECK(combat::PuppetSightTick(true, true, 300.f, 0.f) == 25.f);
+  CHECK(combat::PuppetSightTick(true, true, 4.5f, 25.f) == 50.f);
+  CHECK(combat::PuppetSightTick(true, true, 4.5f, 25.1f) == 75.f);
+  // Near a puppet (stealth: a guard watching the partner), not hostile.
+  CHECK(combat::PuppetSightTick(true, false, 50.f, 120.f) == 150.f);
+  // A distance it cannot read is no distance.
+  CHECK(combat::PuppetSightTick(true, true, 4.5f, -1.f) == 25.f);
+  CHECK(combat::PuppetSightTick(true, false, std::numeric_limits<float>::quiet_NaN(), 9.8f) == 0.f);
+}
+
 TEST_CASE("a V's status effect is worn for real by its puppet only when it is a mark") {
   // BaseStatusEffect.NetwatcherGeneral: VFX effectors only (a boss's grab mark).
   CHECK(combat::WornForReal(true, 0, 0, 0, 0, false));

@@ -128,6 +128,13 @@ bool PuppetSeen(std::int32_t stealthFlags, bool spectating) {
   return (stealthFlags & 1) == 0 && !spectating;
 }
 
+float PuppetSightTick(bool alive, bool hostileToPuppet, float puppetMetres, float ourVMetres) {
+  if (!alive || (!hostileToPuppet && !(puppetMetres <= kPuppetSightRange)))
+    return 0.f;
+  const float from = ourVMetres >= 0.f ? std::min(ourVMetres, 100000.f) : 0.f;
+  return std::ceil((from + kPuppetSightStep) / kPuppetSightStep) * kPuppetSightStep;
+}
+
 bool KeepsProxyHit(bool onOurV, bool ourVGrabbed) { return onOurV && ourVGrabbed; }
 
 bool InPairedGrab(bool grabTag, bool grabAttack, bool heldByItsGrab) {

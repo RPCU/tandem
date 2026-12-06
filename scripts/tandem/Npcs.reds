@@ -34,6 +34,9 @@ public class TandemNpcKnown {
   public let lastHitAt: Float;
   // Which Vs it has detected, as last said (Detected's mask).
   public let detects: Int32;
+  // How far from our V its senses trace every target, as last set
+  // (KeepSight; 0: never set, the preset's own).
+  public let sightTick: Float;
   // Its attitude to each V as last said (TandemAttitudes.Say), once said,
   // and when it was last read.
   public let attitudes: Int32;
@@ -1734,6 +1737,7 @@ public class TandemNpcs {
       known.detects = mask;
     }
     this.Notice(known.npc, npc, watched, mask);
+    this.KeepSight(npc, known, watched, player);
     TandemAttitudes.Say(this.m_now, npc, known, watched);
     if sampling {
       this.m_anims.Sample(npc, known.npc, this.m_you, EntityID.IsDefined(known.seatVehicle));
@@ -2128,6 +2132,33 @@ public class TandemNpcs {
       p += 1u;
     }
     return out;
+  }
+
+  // Its senses trace every target, a remote V's puppet too, as far from our
+  // V as it fights a puppet or stands near one (combat::PuppetSightTick):
+  // farther than their tick distance from the local V the engine traces
+  // the local V alone (research §13.232). Vanilla's own lever, a camera's
+  // that must see NPCs (SurveillanceCamera, SetTickDistanceOverride).
+  private func KeepSight(npc: ref<NPCPuppet>, known: ref<TandemNpcKnown>, watched: array<ref<GameObject>>, player: ref<PlayerPuppet>) -> Void {
+    let at = npc.GetWorldPosition();
+    let hostile = false;
+    let nearest = 100000.0;
+    let p = 1u;
+    for v in watched {
+      if p != this.m_you && IsDefined(v) {
+        hostile = hostile || Equals(GameObject.GetAttitudeTowards(npc, v), EAIAttitude.AIA_Hostile);
+        nearest = MinF(nearest, Vector4.Distance(at, v.GetWorldPosition()));
+      }
+      p += 1u;
+    }
+    let tick = TandemCombatRules.PuppetSightTick(!npc.IsDead(), hostile, nearest, Vector4.Distance(at, player.GetWorldPosition()));
+    let senses = npc.GetSensesComponent();
+    if tick == known.sightTick || !IsDefined(senses) {
+      return;
+    }
+    senses.SetTickDistanceOverride(tick > 0.0 ? tick : -1.0);
+    TandemNative.LogDebug(s"senses: our npc \(known.npc) \(TandemNames.Of(npc.GetRecordID())) traces every target to \(tick) m from our V (was \(known.sightTick); hostile to a puppet \(hostile), nearest puppet \(nearest) m)");
+    known.sightTick = tick;
   }
 
   // Which Vs this NPC has detected (bit player - 1): each player is seen,

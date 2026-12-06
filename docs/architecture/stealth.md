@@ -157,7 +157,12 @@ to player N's FootStepSprint` (debug). Scenario `stealth-footsteps`;
   camo and spectating say (`TandemStealth.KeepSeen`,
   `combat::PuppetSeen`): vanilla switches an `NPCPuppet`'s off when the
   body is built and in its downed-body tasks, and a puppet left so was
-  never detected (research §13.206). A V's noises (every
+  never detected (research §13.206). The engine's senses trace every
+  target only for NPCs within their tick distance of the local V, the
+  local V alone farther (research §13.232): an NPC we run that is hostile
+  to a puppet or within 50 m of one gets a tick distance override past our
+  V (`TandemNpcs.KeepSight`, `combat::PuppetSightTick`), as vanilla does
+  for a camera that must see NPCs. A V's noises (every
   stimulus its V broadcasts: gunshots, silenced shots, its movement) go to
   the games linked with it as `Noise` and are broadcast again from its
   puppet, for the NPCs each runs ("Movement noise" below). Grenade and other

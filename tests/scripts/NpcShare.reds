@@ -7,6 +7,15 @@ public abstract class VmStubsNpcShare {
     return hides && you != 0u && on && deathsNear > 0;
   }
 
+  // core/src/combat.cpp as is (kPuppetSightRange 50 m, kPuppetSightStep 25 m).
+  public static func TandemCombatRules_PuppetSightTick(alive: Bool, hostileToPuppet: Bool, puppetMetres: Float, ourVMetres: Float) -> Float {
+    if !alive || (!hostileToPuppet && !(puppetMetres <= 50.0)) {
+      return 0.0;
+    }
+    let from = ourVMetres >= 0.0 ? MinF(ourVMetres, 100000.0) : 0.0;
+    return Cast<Float>(CeilF((from + 25.0) / 25.0)) * 25.0;
+  }
+
   public static func TandemNpcRules_Candidate(count: Int32, riding: Bool, dead: Bool, puppet: Bool, proxy: Bool, body: Bool, hidden: Bool, distance: Float) -> Bool {
     return count < 160 && !riding && !dead && !puppet && !proxy && !body && !hidden && distance <= 100.0;
   }
