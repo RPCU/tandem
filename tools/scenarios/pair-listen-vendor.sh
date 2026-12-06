@@ -38,9 +38,12 @@ scene_at=${SCENE_AT:-vik-stool}
 PARTNER_KEYS=scene_test=on
 at "${HOST_AT:-vik-garage}"
 partner_join
-pat "$scene_at"
+# Both logs from the partner's arrival on: its game may start Viktor's
+# dialogue for its V as it comes within 8 m, before pat returns (as ours
+# does: pair-listen-far, 2026-12-06 15:55).
 mark
 pmark
+pat "$scene_at"
 # Its resource loaded first: the classifier reads it (scene_info).
 scene_info partner "$scene"
 [ -z "${HAND:-}" ] || pcmd story scene play hand "$HAND"

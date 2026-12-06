@@ -37,8 +37,11 @@ scene_info "$scene"
 cmd story scene play cast on
 # Our conversation's lines from our V's arrival on (its dialogue may take
 # it as it comes): an NPC's bark before it is the story's, sent as such
-# (Misty's, 2026-12-06 02:46, 2.4 s before the play).
+# (Misty's, 2026-12-06 02:46, 2.4 s before the play). Its first lines are
+# read from here (expect_from) should a loading screen on the way re-mark
+# the log (pair-listen-far, 2026-12-06 15:55).
 mark
+arrived_file=$mark_file arrived_line=$mark_line
 at "$scene_at"
 # shellcheck disable=SC2086 # (no entry: none passed)
 cmd story scene play "$scene" $entry
@@ -51,13 +54,13 @@ cmd story scene play state
 expect 'scene play: state: ' 5
 since | grep -F 'scene play: state: ' | tail -1 | has -F 'our V in a scene' ||
   fail "the scene gives V no part ($(since | grep -F 'scene play: state: ' | tail -1 | sed 's/.*state: //' | cut -c1-200)): listen-in needs one that holds V (SCENE, ENTRY, HAND)"
-expect 'scenes: 0x[0-9a-f]+ is listened in \(minor\)' 15
+expect_from "$arrived_file" "$arrived_line" 'scenes: 0x[0-9a-f]+ is listened in \(minor\)' 15
 # Its play heard by the players near (Listen.reds, one line a play): the
 # story's "our conversation (tier N) is heard" comes once a run of minor
 # scenes, and Viktor's clinic dialogue, listened in as V walks in, already
 # said it (2026-12-05 21:32).
-expect 'listen: our conversation is heard by the players near \(play [0-9]+\)' 15
-expect 'listen: our conversation 0x[0-9a-f]+ plays for the players near \(play [0-9]+, [0-9]+ actor\(s\)\)' 10
+expect_from "$arrived_file" "$arrived_line" 'listen: our conversation is heard by the players near \(play [0-9]+\)' 15
+expect_from "$arrived_file" "$arrived_line" 'listen: our conversation 0x[0-9a-f]+ plays for the players near \(play [0-9]+, [0-9]+ actor\(s\)\)' 10
 # The partner hears it, and is not held by it (not the story's scene).
 expect_partner 'listen: .+.s conversation [0-9]+ begins \(play [0-9]+, .* s in\): we listen in' 10
 expect_partner 'listen: npc [0-9]+ acts in .+.s conversation' 10

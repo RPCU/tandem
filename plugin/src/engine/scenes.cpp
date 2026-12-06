@@ -80,6 +80,11 @@ ScenePrivacy g_privacy;                         // set at load
 std::vector<std::uint64_t> g_private, g_public; // their path hashes
 std::map<std::uint64_t, SceneClass> g_cache;    // game thread
 std::uint64_t g_lastSaid = 0;                   // the class last logged (game thread)
+std::uint64_t g_lastAskedUs = 0;                // when a class was last asked for (game thread)
+// Asked at least every 0.5 s while a scene holds our V (Story.reds
+// UpdatePrivate, kPrivateEvery), and only then: a longer gap is a scene
+// that took our V anew.
+constexpr std::uint64_t kNewStayUs = 2'000'000;
 
 const char *KindText(SceneClass kind) {
   return kind == SceneClass::Romance  ? "private (romance)"
@@ -327,6 +332,9 @@ SceneClass ClassifyRecentScene(std::uint32_t maxAgeMs, std::string &why) {
   // The layout check also arms the observer (it needs the node class).
   if (!LayoutOk())
     return SceneClass::None;
+  const auto now = net::NowUs();
+  const bool anew = now - g_lastAskedUs > kNewStayUs;
+  g_lastAskedUs = now;
   const auto path = Recent(maxAgeMs);
   if (path == 0)
     return SceneClass::None;
@@ -340,9 +348,11 @@ SceneClass ClassifyRecentScene(std::uint32_t maxAgeMs, std::string &why) {
   }
   if (const auto it = g_cache.find(path); it != g_cache.end()) {
     why = "known";
-    // Said again when another scene came between (a scene played twice in
-    // a game's run: each play's log, and the tests', name its class).
-    if (g_lastSaid != path) {
+    // Said again when another scene came between, or this one took our V
+    // anew (a scene played twice in a game's run: each play's log, and the
+    // tests', name its class; Viktor's dialogue in one scenario after
+    // another, 2026-12-06).
+    if (g_lastSaid != path || anew) {
       g_lastSaid = path;
       log::Info("scenes: {:#x} is {} (known)", path, KindText(it->second));
     }

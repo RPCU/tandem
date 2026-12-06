@@ -57,6 +57,9 @@
 #   expect REGEX [SECS]    a game log line since the scenario began (default
 #                          30 s); fails at once if the watchdog reports a
 #                          silent game thread
+#   expect_from FILE LINE REGEX [SECS]  the same since an earlier mark
+#                          ($mark_file $mark_line saved then): a line said
+#                          before at re-marked past a loading screen
 #   expect_peer REGEX [SECS]  the same in the mock player's log
 #   expect_peer2 REGEX [SECS] the same in the second mock player's log
 #   reject REGEX           no such game log line so far
@@ -1103,6 +1106,13 @@ expect() {
     nap "$dir/$mark_file"
   done
   fail "no '$pattern' in the game log within $timeout s"
+}
+# expect_from FILE LINE REGEX [SECS]: as expect, in the game log since an
+# earlier mark (its mark_file and mark_line then): a line said as our V
+# arrived, before a loading screen on the way re-marked the log (past_loading).
+expect_from() {
+  local mark_file=$1 mark_line=$2
+  expect "$3" "${4:-30}"
 }
 expect_peer() {
   local pattern=$1 timeout=${2:-30} start=$SECONDS log=${3:-$peer_log} from=${4:-$peer_mark}
