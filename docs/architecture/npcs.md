@@ -465,11 +465,15 @@ same|differs, on its first tick: same`, debug) and every 2 s within
   research §13.208). Cerberus's turn, sprint and navmesh test at
   `AIActionTarget.Player` (the local V) point at its combat target there
   too (§13.209). The shooting pause's on-screen part (the shooter in our
-  camera with its right arm's look-at not yet `Active`) waits for the arm
-  only when the target is not a puppet (`Condition.TandemTargetNotPlayersPuppet`):
-  that look-at never reports `Active` at a puppet, and Placide and the
-  Defender droid never fired (§13.218); the shot is the remote V's to see,
-  where the proxy plays the owner's aim.
+  camera's frustum with its right arm's look-at not yet `Active`) is
+  vanilla's. The engine animates an NPC only while our camera sees it: one
+  fighting a puppet behind a wall from our V kept its arm's status frozen
+  and held its fire (Placide, the Defender droid: §13.218, §13.228). So an
+  NPC we run whose combat target is a puppet is animated as seen
+  (`scripts/tandem/AnimFocus.reds`: the game's own forced visibility in the
+  animation system, source `tandem_puppet_target`, checked each sharing
+  round, released when it turns away, dies or leaves us). Not yet run in
+  game.
 
   The other readers of the flag (§13.123), not given to puppets: security
   areas (`SecurityAreaControllerPS.AreaEntered`/`AreaExited`: one

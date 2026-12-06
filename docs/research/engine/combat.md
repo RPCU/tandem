@@ -1661,12 +1661,11 @@ to 23:35.
   `Chest` slot 25.3° off, the droid 3.1° off; both trackers saw the puppet
   (`visible`), belief and shared belief 1.35 m from the slot (its root,
   accuracy 1); the arm's aim still 1. The look-at's target is valid and
-  in front; why the animation never reports `Active` for a puppet: open.
-  `tweaks/tandem/threats.tweak` now makes the on-screen part wait for the
-  arm only when the combat target is not a player's puppet
-  (`Condition.TandemTargetNotPlayersPuppet`, an inverted `AIActionOR` of
-  the puppet mark: with no target it reads as vanilla's). [2.5-verified]
-  the readings; [2.5-untested] the tweak
+  in front; why the animation never reports `Active`: its graph out of
+  the host's sight does not run (§13.228). #519's
+  `Condition.TandemTargetNotPlayersPuppet` (an inverted `AIActionOR` of
+  the puppet mark, the arm wait skipped at a puppet) is gone with that
+  fix: the pause is vanilla's again. [2.5-verified] the readings
 - **A guest's strike on a protected boss.** boss-cerberus and
   boss-late-join (b35, b36) failed on `outcomes: N struck by player 2`:
   the partner's three blows on the proxy logged `sent nothing … no damage
@@ -1824,3 +1823,67 @@ element(i))`, then sets the size to one less (`0x1407BB740`). The element
   `TandemStreaming`'s queues (a native hit on a puppet, a dropped fist
   fight hit's notice). `tools/scripts-threads.py` checks every DamageSystem
   wrap as a job-thread hook. [2.5-static]
+
+### 13.228 An NPC's animation graph runs only while the local camera sees it: the right arm's look-at at a puppet out of sight (2026-12-06, live reads of instance a with `tools/re` during main 97d51c85's pair-arms, boss-placide and boss-pl-droid, read-only; the 2.50 exe read)
+
+Source: instance a's memory (`tools/re/live.py`, `mem.py`), 02:05 to
+03:32; the 2.50 exe (`tools/re/decompile`); `final.reds (2.50)`.
+
+- **How the arm's status reaches the script.** `rightArmLookAtStatus` is
+  a float variable of the NPC's animation graph (no such name in the exe).
+  The root `entAnimatedComponent` keeps a watch list of graph variables
+  (`animParameters`, +0x278: 0x30 each, the name at +0, the last value at
+  +0x14, FLT_MAX until first read); `0x14053C978` reads each one after the
+  graph runs and queues one `AnimParamsEvent` to the entity with every
+  value, only when one changed (by more than an epsilon). The value is
+  `animLookAtStatus` bits: `Active` 2, `LimitReached` 4,
+  `TransitionInProgress` 8 (RTTI; the decompiled script's 0, 1, 2 are the
+  declaration order). `GetLookAtStatus` is `(int)value & status`
+  (`0x140E734D8`); `OnAnimParamsEvent` writes the shooting blackboard 0 on
+  `LimitReached`, else 1 on `TransitionInProgress`, else 2 on `Active`,
+  else 0. So the blackboard's 1, which `AIActionLookat`'s caller writes
+  when it adds the `RightHand` look-at, stays while the graph's value does
+  not move. [2.5-verified] the layout and the values read; [2.5-static]
+  the functions
+- **The look-at requests.** `LookAtAddEvent` is handled by the entity's
+  `AnimationControllerComponent` (`0x140F05E10`, registered with that
+  class): its look-at manager at +0x120 keeps the requests at +0x130
+  (count +0x13C, 0x28 each: id, body part, the position provider's handle
+  at +0x10, priority at +0x20; `0x1403A50D8` adds one) and sends every
+  provider's position to the graph each frame (`0x14053D5E8`, vtable slot
+  0x108). The shoot actions' `AIThreatSharedBeliefPositionProvider` (target
+  at +0x50, tracker +0x60, offset +0x40) answers its fail-safe provider
+  (+0x88) while the tracker sees the target: an `entSlotPositionProvider`
+  on the puppet's `Item_Attachment_Slot` `Chest` (bone `Spine3`), its last
+  answer at +0x90. Read live on pair-arms' gangers: 1.34 m above the
+  puppet's root when it stood, 5 cm when the partner's V lay down. The
+  target is right. [2.5-verified]
+- **The graph out of sight does not run.** The root graph instance's
+  update count (+0x2540): an idle game's crowd, 0 updates in 5 s for
+  every NPC out of the camera's view; a puppet and a pair-arms ganger in
+  view, about 3000 since they spawned. The Defender droid fighting the
+  partner's puppet 3 m away, our V 30 m back behind a wall: 72 updates in
+  the whole fight, its arm's value held at 10 (`Active` and
+  `TransitionInProgress`) for 20 s, with and without a `RightHand` request
+  (sampled every 0.1 s); Placide's read 0. Neither moves, so no
+  `AnimParamsEvent` comes and the blackboard keeps its 1, while
+  `Condition.IsInCameraFrustrum` (the frustum alone, no occlusion) is true:
+  vanilla's pause held their fire for whole fights. The pair-arms gangers,
+  seen, read 2 at 4 to 5 m. Our V never meets this: an NPC its camera does
+  not see does not see V either. [2.5-verified]
+- **The fix: the game's own forced visibility.** `GameObject.ToggleForcedVisibilityInAnimSystemEvent`
+  (`:14229`) asks the `AnimationSystemForcedVisibilityManager` (`:127293`)
+  to have `AnimationSystem.SetForcedVisible` animate the entity as seen,
+  per source name; vanilla does it for an NPC's continuous attack
+  (`:411952`) and a body clears its own when detached (`:11999`). An NPC
+  we run whose combat target is a puppet is forced so, source
+  `tandem_puppet_target` (`scripts/tandem/AnimFocus.reds`, each sharing
+  round), and released when it turns away, dies, is no longer ours or the
+  session ends; `tweaks/tandem/threats.tweak` no longer touches the pause.
+  [2.5-untested]
+- **What else a frozen graph held.** Anim events, the muzzle's and the
+  weapon's slots, a melee box placed at bones: every behaviour of an NPC
+  that reads its animation, out of the host's sight, at a puppet. Whether
+  Sasquatch's grab (§13.199, its `Attack_GameEffect` box never meeting
+  the puppet on the owner) was one of them is what its next run says.
+  [2.5-untested]

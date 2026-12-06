@@ -342,6 +342,8 @@ public class TandemNpcs {
   private let m_twins: array<ref<TandemTwinPending>>;
   // The bosses we run and show (Bosses.reds).
   private let m_bosses: ref<TandemBosses>;
+  // Ours fighting a puppet animate as seen (AnimFocus.reds).
+  private let m_focus: ref<TandemAnimFocus>;
 
   public func Ledger() -> ref<TandemLedger> {
     return this.m_ledger;
@@ -462,6 +464,8 @@ public class TandemNpcs {
     this.m_ledger.Start(game);
     this.m_bosses = new TandemBosses();
     this.m_bosses.Start(game);
+    this.m_focus = new TandemAnimFocus();
+    this.m_focus.Start(game);
     this.m_share = 1.0;
   }
 
@@ -715,6 +719,7 @@ public class TandemNpcs {
     this.m_scaling.End();
     this.m_ledger.End();
     this.m_bosses.End();
+    this.m_focus.End();
     ArrayClear(this.m_twins);
     ArrayClear(this.m_known);
     this.m_anims.Clear();
@@ -1346,7 +1351,9 @@ public class TandemNpcs {
       if (listed & 2) != 0 {
         this.ShareListed(npc, known, player, watched, vs, pools, sampling, scaling, carrier);
       }
+      this.m_focus.Note(npc, ours, this.m_you);
     }
+    this.m_focus.Round();
     // Not listed: dead (a corpse stays known, reported dead once, until it
     // goes), or gone.
     this.Sweep(player);
