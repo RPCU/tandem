@@ -1127,7 +1127,7 @@ written).
 
 `tools/scripts-test.sh` (`task scripts:test`): `scripts:check` compiles
 the bundle the game would (`TANDEM_BUNDLE_OUT` keeps it, in
-`~/.cache/tandem/redscript-test`: the game's data, never committed), then
+`~/.cache/tandem/redscript-test`, one per work tree: the game's data, never committed), then
 redscript-vm (`nix/redscript-vm.nix`: jekky's interpreter, MIT, at
 bf53798, with `nix/redscript-vm.patch`) loads it (279,877 definitions,
 0.7 s), compiles `tests/scripts` over it and runs each `TandemVmTest*`
