@@ -31,6 +31,9 @@ inline constexpr std::uint64_t kRestUs = 500'000;
 inline constexpr float kShareRange = 100.f;
 // The session's record of rests: the most a late joiner is sent.
 inline constexpr std::size_t kMaxRecord = 1024;
+// The most moving props a game follows as its own (the script's
+// TandemPropSync.MaxMoving): a push past them is refused (AnswerPush `full`).
+inline constexpr std::size_t kMaxFollowed = 32;
 // A moving prop is drawn this far in the past (two of its owner's rounds:
 // smooth on a lost packet), extrapolated at most kExtrapolateUs past its
 // last state, then held.

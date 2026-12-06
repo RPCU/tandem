@@ -124,7 +124,7 @@ private:
   void SayCar(std::uint8_t flags, Outbox &out);
   void CarGone(Outbox &out);
   void GetIn(Outbox &out);
-  void Props(std::uint64_t nowUs, float dt, Outbox &out);
+  void Props(std::uint64_t nowUs, float dt, const Scene &scene, Outbox &out);
   void Push(const props::Key &key, const Scene &scene, Outbox &out);
   void Hands(std::uint64_t nowUs, const Scene &scene, Outbox &out);
   std::optional<props::Key> NearProp() const;
@@ -174,6 +174,7 @@ private:
   // The field's props, a turret in our hands (its key; refused by the host).
   std::map<props::Key, Prop> m_props;
   std::uint64_t m_nextPropsUs{};
+  props::Budget m_propBudget; // which of ours each round says
   std::uint64_t m_turret{}, m_nextHandsUs{};
   bool m_turretRefused{};
   bool m_heardOpenWorld{}; // the host's first word on its open world came

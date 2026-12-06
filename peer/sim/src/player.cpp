@@ -120,6 +120,7 @@ SimV::SimV(const Persona &persona, Config config, Random random, Coverage *cover
                                 "v.prop-simulated",
                                 "v.prop-pushed-to-owner",
                                 "v.prop-push-taken",
+                                "v.prop-push-refused",
                                 "v.prop-rest",
                                 "v.prop-held",
                                 "v.prop-broke",
@@ -1339,8 +1340,8 @@ void SimV::Push(const props::Key &key, const Scene &scene, Outbox &out) {
   Hit("v.prop-pushed-to-owner");
 }
 
-void SimV::Props(std::uint64_t nowUs, float dt, Outbox &out) {
-  p::PropStates states;
+void SimV::Props(std::uint64_t nowUs, float dt, const Scene &scene, Outbox &out) {
+  std::vector<props::Prop> moving;
   for (auto &[key, prop] : m_props) {
     // Another game's word stopped: ours to run again (props::kHoldUs).
     if (prop.speaker != 0 && nowUs - prop.speakerUs > props::kHoldUs)
@@ -1368,17 +1369,25 @@ void SimV::Props(std::uint64_t nowUs, float dt, Outbox &out) {
       Hit("v.prop-rest");
       continue;
     }
-    if (states.props.size() < p::kMaxPropsPerState)
-      states.props.push_back(props::Pack({.entity = key.first,
-                                          .part = key.second,
-                                          .position = prop.position,
-                                          .orientation = QuatOfYaw(prop.yaw),
-                                          .velocity = prop.velocity}));
+    moving.push_back({.entity = key.first,
+                      .part = key.second,
+                      .position = prop.position,
+                      .orientation = QuatOfYaw(prop.yaw),
+                      .velocity = prop.velocity});
   }
-  if (!states.props.empty() && nowUs >= m_nextPropsUs) {
-    m_nextPropsUs = nowUs + props::kStatesEveryUs;
-    out.push_back({std::move(states)});
-  }
+  if (moving.empty() || nowUs < m_nextPropsUs)
+    return;
+  m_nextPropsUs = nowUs + props::kStatesEveryUs;
+  // The nearest a V first, those left out first next round (props::Budget,
+  // as the real game): never the same ones starved (soak-guest 2026-12-06:
+  // 41 pieces moving, the 16 first by key said, the rest put back on the
+  // guest for want of a word).
+  std::vector<p::Vec3> viewers{m_body.position};
+  for (const auto &[id, player] : scene.players)
+    viewers.push_back(player.position);
+  p::PropStates states;
+  states.props = m_propBudget.Pick(moving, viewers);
+  out.push_back({std::move(states)});
 }
 
 void SimV::Move(float dt, const Scene &scene) {
@@ -1622,7 +1631,7 @@ void SimV::Tick(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
   }
   Move(dt, scene);
   Vehicles(nowUs, scene, out);
-  Props(nowUs, dt, out);
+  Props(nowUs, dt, scene, out);
   if (nowUs >= m_nextStateUs) {
     m_nextStateUs = nowUs + 33'000;
     Send(nowUs, out);
@@ -1833,15 +1842,31 @@ void SimV::On(const SessionEvent &event, std::uint64_t nowUs, const Scene &scene
           // we had not met (a prop of the real game's street, soak-guest
           // 2026-12-05) stood where the pusher's did, as a real game's
           // body would: it answers the same, a motion and its rest.
+          // Answered as the real game's script answers (props::AnswerPush):
+          // given, followed already (our states answer), or refused, never
+          // left to wait (soak-guest 2026-12-06: a broken one and pieces
+          // past our state budget went unanswered, put back on the guest).
           auto [it, fresh] = m_props.try_emplace({e.push.entity, e.push.part});
           if (fresh)
             it->second.position = e.push.position;
           auto &prop = it->second;
-          if (!prop.broken && !(prop.ours && Length(prop.velocity) > 0.f)) {
+          const auto following = static_cast<std::size_t>(
+              std::ranges::count_if(m_props, [](const auto &entry) { return entry.second.ours; }));
+          const auto answer = props::AnswerPush(true, prop.broken, false, prop.ours,
+                                                following >= props::kMaxFollowed);
+          if (answer == props::PushAnswer::Give) {
             prop.velocity = e.push.velocity;
             prop.ours = true;
             prop.speaker = 0;
             prop.stillSinceUs = 0;
+          } else if (answer != props::PushAnswer::Moving) {
+            out.push_back({p::PropRefused{.player = e.push.player,
+                                          .entity = e.push.entity,
+                                          .part = e.push.part,
+                                          .reason = answer == props::PushAnswer::Broken
+                                                        ? p::PropRefusal::Broken
+                                                        : p::PropRefusal::Absent}});
+            Hit("v.prop-push-refused");
           }
           Hit("v.prop-push-taken");
         } else if constexpr (std::is_same_v<E, events::HostNpcVoice>) {

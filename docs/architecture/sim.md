@@ -242,7 +242,11 @@ area and nobody else speaks for it (`PropStates` ten times a second,
 `PropRest` once still for 0.5 s), else it goes to the prop's speaker or
 the area's owner (`PropPush`), whose game moves its own and says it (a
 push on a prop it never met, a real game's street prop, finds it where the
-pusher's stood, as a real game's body);
+pusher's stood, as a real game's body), or refuses it as the script does
+(`props::AnswerPush`: broken here, or `props::kMaxFollowed` of ours moving
+already); its states say the 16 nearest a V, those left out first next
+round (`props::Budget`; soak-guest 2026-12-06: 41 pieces moving, the 16
+first by key said, 13 put back on the guest);
 another game's word holds ours (2 s, then our own physics again). A
 scripted kill sends our V where its owner's game sent our puppet, and the
 fall is out (up again beside the partner 10 s on). It hears its partner's
