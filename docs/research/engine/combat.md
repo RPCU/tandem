@@ -2244,3 +2244,45 @@ blow`), which put it out (`killed outright`, god mode or not) and up
   boss-cerberus now checks the grab and the out from the fight's start
   (`BOSS_GRAB`), its health unchanged on both games (`BOSS_INVULNERABLE`)
   and the cloak seen (`a cloaked V seen true`). [2.5-verified] the logs
+
+### 13.246 What takes a thrown blade's copy: only a release to the projectile pool; vanilla's releases ask before the tick binds the copy (2026-12-06, the 2.50 exe decompiled with `tools/re/decompile`, `final.reds (2.50)`, combat-throw-knife's logs of 16:37 and 18:24 on instance c; not run)
+
+- **The pool destroys only what is free.** A projectile entity comes from
+  `gameObjectPoolSystem` (vtable `0x1431A6E80`). Its update (`0x140F38308`,
+  registered by slot 0x108 `0x140DAB38C`) walks each template's entry: a
+  reservation count (+0x14), a linger timer (+0x4C, reset to +0x50 while
+  reserved), the in-use list (+0x30, count +0x3C). It removes an entry, or
+  shrinks its free list on a timer (+0x40), only while the in-use count is 0. `Release` (script native `0x1406416AC` → slot 0x1D0 `0x14064175C`)
+  moves an entity from the in-use list to the free list (+0x20). So an
+  in-use projectile is never destroyed by the pool: it leaves the world
+  only once something released it. [native]
+- **A spawner's detach.** `gameprojectileSpawnComponent` (vtable
+  `0x14308BF98`) reserves 3 of each of its `projectileTemplates` at attach
+  (slot 48 `0x140E463AC` → pool slot 0x1B0) and at detach (slot 50
+  `0x140A84618`) releases the projectile attached to it (its handle at
+  +0x180, a `SpawnerAttachEvent`'s) and drops its reservations (pool slot
+  0x1B8 `0x140642060`: the count only, nothing destroyed). A launched
+  projectile is not the spawner's: its weapon going does not take it.
+  [native]
+- **Who releases a thrown blade.** `MeleeProjectile` releases only through
+  `TryToReleaseProjectile` (`final.reds (2.50):520968`): its touch pickup
+  (`OnInteractionActivationEvent`, any activation, no layer check), its
+  lifetime (`OnMaxLifetimeReached`), and its weapon's `ThrowRecovery` pool
+  reaching its maximum (`ThrowingMeleeReloadListener`, registered in
+  `OnProjectileInitialize` on the thrower's weapon and never unregistered:
+  a pooled blade reused later still hears the earlier weapon's refill).
+  [2.5-untested]
+- **combat-throw-knife on instance c.** The host's copy of a guest's stuck
+  knife was gone 1.6 s after its stuck end at most (18:27:17.556, found
+  at the tick's 2 s check, 19.122; at 16:39 both throws' copies were gone
+  before the pickup), no prompt mark on it in the screenshot; on instance a
+  (09:09, 10:15) it stayed. Our wrap refused a copy's release only once
+  the tick had bound it (`TandemThrows.Bind`, entity id in `m_copyIds`), a
+  frame after its shot since the hooks only queue (main 42f7ab39); a
+  release asked by one of the three above in between went through, and
+  the pool later destroyed the freed knife. Which of the three asked was
+  not read. [unverified] Tandem now knows a copy at its set-up (its owner
+  a puppet: `MeleeProjectile.m_tandemCopy`, cleared with
+  `m_tandemRelease` for a reused projectile) and refuses all three until
+  its owner's word (`combat::BladeGoes`; combat-coverage.md, "Throws").
+  [2.5-untested]

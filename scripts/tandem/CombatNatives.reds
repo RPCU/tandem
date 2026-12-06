@@ -98,6 +98,9 @@ public native class TandemFight extends IScriptable {
   // nothing, 1 lie there, 2 fly on from there.
   public static native func SendThrowPath(id: Uint32, position: Vector4, velocity: Vector4)
   public static native func PathFix(copy: Vector4, position: Vector4, velocity: Vector4) -> Int32
+  // Whether a thrown blade asked to go goes: a copy of another V's only at
+  // its owner's word (combat::BladeGoes). Any thread.
+  public static native func BladeGoes(copy: Bool, ownersWord: Bool) -> Bool
   // ConfiguredRules' word: proto::kRule* in the low byte, the health percent
   // per extra player (enemy scaling) in the next, the level gap in the third.
   public static native func SendRules(rules: Int32)

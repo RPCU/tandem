@@ -233,6 +233,7 @@ found through this table, each number once.
 | 13.243 | What takes a default dialogue's hub 0.3 s after it comes up: its talk choice is a pie on the actor's front (2.8 m, 82° for Misty's), and V stood behind meditating Misty (the host loses its own the same way); Viktor's (360°) is in reach from `vik-stool`; his dialogue starts within 8 m | `story.md` |
 | 13.244 | An engine crash as the player takes control of V at a load (`0x140AFA460`): the targeting system's slot 0x1C0 reads its `+0x310` helper, made only by its `OnWorldAttached`, before that ran; no tandem frame | `re.md` |
 | 13.245 | Why a frozen guest has no Viktor of its own: `default_dialogs.questphase` activates his spawn set (`#victor_vector` `ripperdoc`) once V is within 25 m of his clinic, and the freeze refused it as the story; his scene's spawnSet actors cast `not yet`, the listen-in went out with 0 actors; the file's 61 spawn sets, 43 journal, 15 phone, 16 map pin nodes | `story.md` |
+| 13.246 | What takes a thrown blade's copy: the projectile pool destroys only entities released to it (its update at `0x140F38308` keeps any template with one in use); a spawner's detach releases only its attached projectile; `MeleeProjectile` releases through `TryToReleaseProjectile` alone (touch pickup, lifetime, its weapon's `ThrowRecovery` refill, a listener never unregistered); combat-throw-knife's copy released before the tick bound it | `combat.md` |
 
 ## Top traps (one line each)
 

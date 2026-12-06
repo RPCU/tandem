@@ -101,6 +101,18 @@ TEST_CASE("a copy of a thrown object is put on the real one's path only when it 
         PathFix::None);
 }
 
+TEST_CASE("a copy of another V's thrown blade goes at its owner's word alone") {
+  using combat::BladeGoes;
+  // Ours or an NPC's: vanilla's pickup, recovery and lifetime take it.
+  CHECK(BladeGoes(false, false));
+  CHECK(BladeGoes(false, true));
+  // A copy: nothing of ours takes it (no pickup here, the puppet's weapon
+  // recovering, an earlier throw's listener) until its owner picks the
+  // real one up.
+  CHECK_FALSE(BladeGoes(true, false));
+  CHECK(BladeGoes(true, true));
+}
+
 TEST_CASE("a forwarded hit's allowance: the police's and the record's multipliers, never under 1") {
   CHECK(combat::Allowance(0.5f, 0.2f) == 1.f);
   CHECK(combat::Allowance(1.5f, 1.f) == 1.5f);
