@@ -1266,7 +1266,8 @@ TEST_CASE("the world's objects: fractures and a device's fire survive encoding, 
                       .entity = 0x1122334455667788ULL,
                       .component = 0x99AABBCCDDEEFF00ULL,
                       .at = {1.5f, -2.f, 30.f},
-                      .level = 2});
+                      .level = 2,
+                      .timeUs = 123456789});
   RoundTrips(Fracture{.at = {4.f, 5.f, 6.f}});
   RoundTrips(DeviceFire{.entity = 7,
                         .kind = DeviceFireKind::Shot,
@@ -1290,7 +1291,7 @@ TEST_CASE("the world's objects: fractures and a device's fire survive encoding, 
        {DeviceFireKind::Idle, DeviceFireKind::Aim, DeviceFireKind::Seen, DeviceFireKind::Lost})
     CHECK(ChannelOf(DeviceFire{.kind = kind}) == Channel::Event);
   // A turret's burst is ten of these a second.
-  CHECK(Encode(Fracture{}).size() <= 36);
+  CHECK(Encode(Fracture{}).size() <= 44);
   CHECK(Encode(DeviceFire{}).size() <= 48);
   CHECK_FALSE(Decode(Encode(DeviceFire{.kind = static_cast<DeviceFireKind>(5)})).has_value());
   CHECK_FALSE(Decode(Encode(DeviceFire{.target = {static_cast<TargetKind>(4), 1}})).has_value());

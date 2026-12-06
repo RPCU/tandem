@@ -183,9 +183,15 @@ public class TandemObjectSync extends ScriptableSystem {
             TandemObjects.Replaying(entity, name, at);
           }
           TandemObjectSync.Trigger(part);
-          TandemPropSync.Broken(game, entity);
+          // Its pieces followed only as it happens: one of the session's
+          // past (a late joiner's replay, one that waited for our V) lies
+          // where the record has it (devices::FreshBreak).
+          let past = waited || !event.fresh;
+          if !past {
+            TandemPropSync.Broken(game, entity);
+          }
           this.m_parts += 1;
-          this.LogSome(s"glass: player \(player) broke part \(NameToString(name)) of \(TandemNative.EntityHex(entity))\(when): triggered here");
+          this.LogSome(s"glass: player \(player) broke part \(NameToString(name)) of \(TandemNative.EntityHex(entity))\(when)\(past && !waited ? ", long since" : ""): triggered here");
         }
         return true;
       }

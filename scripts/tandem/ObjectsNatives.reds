@@ -28,6 +28,9 @@ public native struct TandemObjectEvent {
   native let target: Uint32;
   // 2: the placed entity
   native let targetEntity: EntityID;
+  // 1: as it happens (devices::FreshBreak): its pieces fall now; else a
+  // break of the session's past (the record's, a late joiner's replay)
+  native let fresh: Bool;
 }
 
 // A physics prop for our game to show (Props.reds; docs/architecture/props.md).

@@ -1154,6 +1154,10 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
           inRange = m.kind <= p::WaypointKind::Objective;
         } else if constexpr (std::is_same_v<M, p::Fracture>) {
           finite = Finite(m.at);
+          // When it broke, the host clock: never unsaid, never ahead of it
+          // (a record's is long past: no skew check).
+          inRange =
+              m.timeUs != 0 && (hostUs == 0 || m.timeUs <= hostUs + m_options.limits.clockSkewUs);
         } else if constexpr (std::is_same_v<M, p::DeviceFire>) {
           finite = Finite(m.at);
           timeUs = m.timeUs;

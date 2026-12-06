@@ -118,7 +118,15 @@ once one is here (`Check`), never on the gone one.
 A part a break freed (a lamp post's pole: `glass`, played on every game)
 falls by the fracture, with no touch the engine tells: the game that runs
 the area follows each simulated part of the broken entity for a second
-after the break, once each, as a touched prop. An entity's parts are its
+after the break, once each, as a touched prop. Only a break heard as it
+happens is (`devices::FreshBreak`: within 2 s of when it broke, the host
+clock's `Fracture.timeUs`, protocol 44): one of the session's past (a late
+joiner's replay of the record, one that waited for our V) broke long ago
+where it was told, its pieces lie where the record has them, and our
+replay's falling pieces are nobody's to tell (pair-crowd-crossings
+2026-12-06: a joiner replayed a pole the host broke 52 s before, ran its
+area at its join, and told 28 pieces moving that the host had at rest or
+let go: `prop not held` there, 16 times). An entity's parts are its
 physical meshes, its colliders, then its destruction components' pieces:
 the pole is no mesh but an `entPhysicalDestructionComponent`, whose
 proxy's actors are the whole before the fracture and each piece after

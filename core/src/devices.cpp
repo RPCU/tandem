@@ -235,6 +235,10 @@ void TurretHolds::Forget(proto::PlayerId player) {
   std::erase_if(m_refusedUs, [&](const auto &refused) { return refused.first.first == player; });
 }
 
+bool FreshBreak(std::uint64_t brokeUs, std::uint64_t hostNowUs) {
+  return brokeUs != 0 && (hostNowUs <= brokeUs || hostNowUs - brokeUs <= kBreakFreshUs);
+}
+
 namespace {
 float Distance(const proto::Vec3 &a, const proto::Vec3 &b) {
   return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) +

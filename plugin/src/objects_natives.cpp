@@ -48,6 +48,9 @@ struct TandemObjectEvent {
   std::int32_t targetKind{};  // 2: proto::TargetKind
   std::uint32_t target{};     // 2: the NPC, or the player
   Red::EntityID targetEntity; // 2: the placed entity
+  // 1: as it happens (devices::FreshBreak): its pieces fall now; else a
+  // break of the session's past (the record's, a late joiner's replay)
+  bool fresh{};
 };
 static_assert(alignof(TandemObjectEvent) <= 8, "the script VM aligns struct locals to 8");
 
@@ -319,14 +322,16 @@ struct TandemObjects : Red::IScriptable {
       } else if (const auto *fracture = std::get_if<proto::Fracture>(&message)) {
         if (!Glass().Theirs(*fracture, net::NowUs(), StandsWhole(*fracture)))
           continue;
-        out.EmplaceBack(TandemObjectEvent{.kind = 1,
-                                          .player = fracture->player,
-                                          .entity = Red::EntityID(fracture->entity),
-                                          .name = Red::CName(fracture->component),
-                                          .x = fracture->at.x,
-                                          .y = fracture->at.y,
-                                          .z = fracture->at.z,
-                                          .value = fracture->level});
+        out.EmplaceBack(TandemObjectEvent{
+            .kind = 1,
+            .player = fracture->player,
+            .entity = Red::EntityID(fracture->entity),
+            .name = Red::CName(fracture->component),
+            .x = fracture->at.x,
+            .y = fracture->at.y,
+            .z = fracture->at.z,
+            .value = fracture->level,
+            .fresh = devices::FreshBreak(fracture->timeUs, Runtime::Get().HostNowUs())});
       } else if (const auto *hands = std::get_if<proto::TurretHands>(&message)) {
         out.EmplaceBack(TandemObjectEvent{.kind = 3,
                                           .player = hands->player,
@@ -758,6 +763,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemObjectEvent, "TandemObjectEvent", {
   RTTI_PROPERTY(targetKind);
   RTTI_PROPERTY(target);
   RTTI_PROPERTY(targetEntity);
+  RTTI_PROPERTY(fresh);
 });
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemPropEvent, "TandemPropEvent", {

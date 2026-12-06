@@ -86,7 +86,7 @@ file: the same in every game) and the class name of its state; its
 | `DeviceFire` | guest → host | "my copy of that turret has locked my V", "…lost it" (kept by the host: a repeat tells nothing, a vanished guest is let go) |
 | `TurretHands` | the controller's game → host → the linked | a turret in a player's hands: where it points, whether it fires (5 a second while held), let go. State channel, at most 32 bytes ("A turret in a player's hands") |
 | `TurretBusy` | host → the refused player | its claim on a turret another player holds is refused: who holds it. One-shot, at most once a second per claim ("A turret in a player's hands") |
-| `Fracture` | any game → host → everyone (a piece new to the record) or the linked (another piece of a known one) | something broke: where, and the placed entity's destruction component when it is one. About 34 bytes; the host holds each guest to 48 then 24 a second. The record's entries again to a late joiner and in a world resync |
+| `Fracture` | any game → host → everyone (a piece new to the record) or the linked (another piece of a known one) | something broke: where, when (the host clock, protocol 44), and the placed entity's destruction component when it is one. About 42 bytes; the host holds each guest to 48 then 24 a second. The record's entries again to a late joiner and in a world resync |
 | `DeviceHack` (protocol 28) | the hacker's game → host → every other player | a V's quickhack on a placed device that plays for a while: the device, the game's action it is (`DeviceHackKind`), its record and program, how long, when it began (host clock). One-shot, at most 56 bytes ("A device's quickhack, on every copy") |
 
 Sending the _state the device should be in_, not the action that was
@@ -665,6 +665,9 @@ file. Code: `scripts/tandem/Objects.reds` (`TandemObjectSync`),
   part by entity and component, a nameless one by the metre cell it broke
   in; 2048 at most, then a new piece is neither kept nor relayed (counted in
   `FracturesDropped`), so a guest's record never holds one the host's lacks.
+  Each keeps when it broke (`timeUs`, stamped by its teller's endpoint, no
+  later than the host's clock): a replay of it later is of the session's
+  past, its pieces not followed anew (`devices::FreshBreak`, props.md).
   A late joiner gets it whole at its join (world domain); it is in the world
   digest (count and an order-free sum), and a world resync sends it again.
   The session's only: it ends with the session. It comes with the welcome,
