@@ -317,4 +317,31 @@ LeaveNotice NoticeOf(LeaveAction action, bool wanted, std::uint32_t left);
 // game's own blockers are asked after (TandemSystem.CheckpointBlocker).
 bool CheckpointDue(std::int32_t minutes, bool underway, LeaveStep step, bool guest, float now,
                    float at);
+
+// ---- A guest's own save in a session (progression.md, "A guest's save in a
+// session"): the quick save key, the pause menu's Save and Quick save ----
+
+// The wraps of those keys (any thread) take the save for our tick when it
+// is ours: a guest in a session (`you` its player id, 0 none). Anyone else
+// saves the game's own way, under the game's own locks.
+bool SaveIsOurs(std::uint32_t you, bool host);
+
+// What a save the player asked for in a session does (Saves.reds, on the
+// tick). It never writes the host's world into the guest's save.
+enum class GuestSave : std::uint8_t {
+  Game = 0,       // no longer a guest in a session: nothing of ours
+  Character = 1,  // the host's world: our V's record written whole now, the world never
+  Checkpoint = 2, // our own world (host_world off, or no join's save): leave, save, join again
+  JoinSaving = 3, // the join's save of our own world is on its way: said, nothing done
+  Underway = 4,   // an exit or a checkpoint is under way: it saves already
+  NoRejoin = 5,   // our own world, a session we cannot join again by itself: said
+  Blocked = 6,    // our own world, no leave now (a car, combat, a scene): said why
+};
+// guest: in a session, not its host; overlay: the host's world applies
+// (Home::Overlay); home: the trip home's step; underway: an exit or a
+// checkpoint; rejoinable: the session was joined by a choice we can make
+// again; blocked: a checkpoint cannot begin now (TandemSystem.CheckpointBlocker).
+GuestSave GuestSaveOf(bool guest, bool overlay, HomeStep home, bool underway, bool rejoinable,
+                      bool blocked);
+const char *NameOf(GuestSave save);
 } // namespace tandem::progress

@@ -142,3 +142,40 @@ TEST_CASE("saves' tick: the offer after clean, each action's notice, the checkpo
   CHECK(progress::CheckpointDue(5, false, LeaveStep::Session, true, 300.f, 0.f));
   CHECK(progress::CheckpointDue(5, false, LeaveStep::Session, true, 400.f, 50.f));
 }
+
+TEST_CASE("a guest's save in a session: only a guest's is ours; the host and a player alone save "
+          "the game's way") {
+  CHECK(progress::SaveIsOurs(2, false));
+  CHECK_FALSE(progress::SaveIsOurs(1, true));  // the host
+  CHECK_FALSE(progress::SaveIsOurs(0, false)); // alone, or out of the session (the leave's locks)
+  CHECK_FALSE(progress::SaveIsOurs(0, true));
+}
+
+TEST_CASE("a guest's save in a session: its V alone in the host's world, a checkpoint in its own, "
+          "never the host's world") {
+  using progress::GuestSave;
+  using progress::GuestSaveOf;
+  using progress::HomeStep;
+  // guest, overlay, home, underway, rejoinable, blocked
+  CHECK(GuestSaveOf(false, true, HomeStep::Session, false, true, false) == GuestSave::Game);
+  // The host's world: the record, whatever else holds (combat, a car, no
+  // rejoin): nothing leaves, nothing of the world is written.
+  CHECK(GuestSaveOf(true, true, HomeStep::Session, false, true, false) == GuestSave::Character);
+  CHECK(GuestSaveOf(true, true, HomeStep::Session, false, false, true) == GuestSave::Character);
+  // An exit or a checkpoint saves already: before anything else.
+  CHECK(GuestSaveOf(true, true, HomeStep::Session, true, true, false) == GuestSave::Underway);
+  CHECK(GuestSaveOf(true, false, HomeStep::Idle, true, true, false) == GuestSave::Underway);
+  // The join's save on its way: our world goes to disk now, nothing more.
+  CHECK(GuestSaveOf(true, false, HomeStep::JoinSaving, false, true, false) ==
+        GuestSave::JoinSaving);
+  // Our own world (host_world off, or the join's save failed): the leave
+  // puts it back, the save, the join again; only when that join can be made
+  // and the leave can begin.
+  CHECK(GuestSaveOf(true, false, HomeStep::Idle, false, true, false) == GuestSave::Checkpoint);
+  CHECK(GuestSaveOf(true, false, HomeStep::Session, false, true, false) == GuestSave::Checkpoint);
+  CHECK(GuestSaveOf(true, false, HomeStep::Idle, false, false, false) == GuestSave::NoRejoin);
+  CHECK(GuestSaveOf(true, false, HomeStep::Idle, false, false, true) == GuestSave::NoRejoin);
+  CHECK(GuestSaveOf(true, false, HomeStep::Idle, false, true, true) == GuestSave::Blocked);
+  CHECK(std::string_view(progress::NameOf(GuestSave::Character)) == "character");
+  CHECK(std::string_view(progress::NameOf(GuestSave::Blocked)) == "blocked");
+}

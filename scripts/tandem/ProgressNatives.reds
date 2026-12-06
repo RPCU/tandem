@@ -112,6 +112,14 @@ public native class TandemProgress extends IScriptable {
   public static native func AskExit(action: Int32)
   // Game thread: the held Exit, once (0: none).
   public static native func TakeExit() -> Int32
+  // From any thread: a save the player asked for (the game's save keys'
+  // wraps, Coop.reds). True: ours (a guest in a session), held for the
+  // tick; false: the game's own save.
+  public static native func AskSave() -> Bool
+  // Game thread: the held save, once.
+  public static native func TakeSave() -> Bool
+  // The session was joined by a choice we can make again. Reads only.
+  public static native func CanRejoin() -> Bool
   // tandem.ini `checkpoint`: minutes between a guest's checkpoints (0: off).
   public static native func CheckpointMinutes() -> Int32
   // Game thread, before a checkpoint leaves: keep the session's choice to
@@ -145,4 +153,9 @@ public native class TandemSaveRules extends IScriptable {
   // 3 Saves-NotRestored.
   public static native func NoticeOf(action: Int32, wanted: Bool, left: Int32) -> Int32
   public static native func CheckpointDue(minutes: Int32, underway: Bool, step: Int32, guest: Bool, now: Float, at: Float) -> Bool
+  // A guest's save in a session: 0 the game's, 1 our V's record, 2 a
+  // checkpoint, 3 the join's save on its way, 4 an exit or a checkpoint
+  // under way, 5 no rejoin, 6 blocked; `home` as TandemWorldOverlay.HomeStep.
+  public static native func GuestSaveOf(guest: Bool, overlay: Bool, home: Int32, underway: Bool, rejoinable: Bool, blocked: Bool) -> Int32
+  public static native func GuestSaveName(save: Int32) -> String
 }
