@@ -197,9 +197,18 @@ grenades and every V's thrown object unseen on the other game) and the
   and is picked up there as in solo (`Cool_Right_Perk_3_1` with it). A copy
   refuses every interaction (`OnInteractionActivationEvent`) and hides its
   prompt, and goes when the owner picks the real one up: a stuck copy is
-  kept until that end (`ThrowEnd` Gone; 2 min without it, released
-  quietly). Until 2026-11-29 the copy was dropped at its stuck end, so the
-  pickup found nothing and the copy stayed in the world.
+  kept until that end (`ThrowEnd` Gone; 2 min without it, or the session's
+  end, released quietly). A copy is known from its set-up
+  (`MeleeProjectile.OnProjectileInitialize`: its owner is a puppet), before
+  any of vanilla's releases can ask (its weapon's `ThrowRecovery` refill, a
+  pickup on touch, its lifetime, a listener an earlier throw of the pooled
+  projectile left), and every one of them is refused until its owner's
+  word (`combat::BladeGoes`): the pool destroys only what was released to
+  it (research engine/combat.md §13.246). Until 2026-11-29 the copy was
+  dropped at its stuck end, so the pickup found nothing and the copy
+  stayed in the world; until 2026-12-06 it was known only once the tick
+  had bound it, a frame after its shot, and a release asked before that
+  took it.
 - **Smart rounds** (`ThrowKind::Smart`, State channel, one per shot): our V's
   smart weapon fired (`ShootEvents.OnEnter`) with a lock (the HUD's
   `UI_ActiveWeaponData.SmartGunParams`, the locked target first): the

@@ -280,12 +280,6 @@ public class TandemThrows {
           this.SendSmart(news);
         } else if this.IsOurObject(news.object) {
           this.OnOurEnd(news.object, news.end, news.position);
-        } else if news.end == 1 && this.IsCopy(news.object) {
-          // A copy stuck before it was bound (its hook saw no copy yet):
-          // not ours to pick up, no prompt.
-          let off = new InteractionSetEnableEvent();
-          off.enable = false;
-          news.object.QueueEvent(off);
         }
       }
     }
@@ -691,9 +685,11 @@ public class TandemThrows {
           if !copy.bound {
             this.Once(n"unbound", s"throws: player \(copy.player)'s throw \(copy.id) launched, its copy never seen");
           } else if copy.ended && copy.endHow == 1 {
-            // Stuck, kept for its owner's pickup, and taken away by the
-            // engine before it (combat-throw-knife on instance c,
-            // 2026-12-06: no release of ours or vanilla's script ran).
+            // Stuck, kept for its owner's pickup, and gone before it: the
+            // projectile pool destroys only what was released to it
+            // (research engine/combat.md §13.246), so something released
+            // it (combat-throw-knife on instance c, 2026-12-06: vanilla,
+            // before the tick bound the copy; now refused from its set-up).
             TandemNative.Log(s"throws: player \(copy.player)'s throw \(copy.id): its stuck copy went before its owner's pickup, \(now - copy.endedAt) s after it stuck");
           }
           keep = false;
@@ -1017,6 +1013,18 @@ public class TandemThrows {
     // What the hooks queued in the session's last frame: no session to say
     // it in.
     TandemStreaming.TakeObjects(TandemObjectKind.Throw());
+    // A copy still here (stuck, or with its fuse held) waits for its
+    // owner's word, which no longer comes: it goes with the session.
+    for copy in this.m_copies {
+      if IsDefined(copy.object) {
+        if !copy.ended {
+          this.Finish(copy, 2);
+        } else if copy.endHow == 1 {
+          copy.endHow = 2;
+          this.Finish(copy);
+        }
+      }
+    }
     ArrayClear(this.m_ours);
     ArrayClear(this.m_ourIds);
     ArrayClear(this.m_ourStuck);
@@ -1132,6 +1140,25 @@ public func TandemEnd(how: Int32, at: Vector4) -> Void {
   }
 }
 
+// A copy of another V's blade is known from its set-up (its owner a
+// puppet), before any of vanilla's ways of taking it can ask: its weapon's
+// ThrowRecovery listener, registered right here; a pickup on touch; its
+// lifetime. The tick binds the copy (TandemThrows.Bind) a frame after its
+// shot, too late for a release asked in between: on instance c
+// (combat-throw-knife, 2026-12-06) the copy went back to the projectile pool
+// unbound and the pool destroyed it (research engine/combat.md §13.246).
+// The projectile is pooled: a reused one starts over (its owner may be our
+// V now).
+@addField(MeleeProjectile)
+public let m_tandemCopy: Bool;
+
+@wrapMethod(MeleeProjectile)
+protected cb func OnProjectileInitialize(eventData: ref<gameprojectileSetUpEvent>) -> Bool {
+  this.m_tandemCopy = TandemCombat.PuppetPlayer(this.GetGame(), eventData.owner) != 0u;
+  this.m_tandemRelease = false;
+  return wrappedMethod(eventData);
+}
+
 // A thrown knife or axe leaves the hand, straight or at a target (queued:
 // TandemThrows.OnProjectileShot).
 @wrapMethod(MeleeProjectile)
@@ -1153,9 +1180,8 @@ protected cb func OnShootTarget(eventData: ref<gameprojectileShootTargetEvent>) 
 @wrapMethod(MeleeProjectile)
 protected cb func OnCollision(eventData: ref<gameprojectileHitEvent>) -> Bool {
   let result = wrappedMethod(eventData);
-  let throws = TandemThrows.Of(this.GetGame());
-  if IsDefined(throws) {
-    if throws.IsCopy(this) {
+  if IsDefined(TandemThrows.Of(this.GetGame())) {
+    if this.m_tandemCopy {
       // Not ours to pick up: no prompt.
       let off = new InteractionSetEnableEvent();
       off.enable = false;
@@ -1168,8 +1194,8 @@ protected cb func OnCollision(eventData: ref<gameprojectileHitEvent>) -> Bool {
 }
 
 // The owner picks it up (or its time is up): the copies go. A copy goes at
-// its owner's word alone (TandemEnd 2): vanilla released it when the
-// puppet's weapon's ThrowRecovery pool filled, 4 s after it stuck, and the
+// its owner's word alone (TandemEnd 2, TandemFight.BladeGoes): vanilla
+// releases it when the puppet's weapon's ThrowRecovery pool fills, and the
 // owner's pickup found nothing to take away (combat-throw-knife,
 // 2026-11-29).
 @addField(MeleeProjectile)
@@ -1177,12 +1203,11 @@ public let m_tandemRelease: Bool;
 
 @wrapMethod(MeleeProjectile)
 public final func TryToReleaseProjectile() {
-  let throws = TandemThrows.Of(this.GetGame());
-  if IsDefined(throws) && !this.m_tandemRelease && throws.IsCopy(this) {
+  if !TandemFight.BladeGoes(this.m_tandemCopy, this.m_tandemRelease) {
     return;
   }
   // Ours gone (queued: the tick says it, TandemThrows.Drain).
-  if IsDefined(throws) && !this.m_wasPicked {
+  if !this.m_tandemCopy && !this.m_wasPicked && IsDefined(TandemThrows.Of(this.GetGame())) {
     TandemThrows.QueueEnd(this, 2);
   }
   wrappedMethod();
@@ -1191,8 +1216,7 @@ public final func TryToReleaseProjectile() {
 // A copy is never picked up: the real one is its owner's, in their world.
 @wrapMethod(MeleeProjectile)
 protected cb func OnInteractionActivationEvent(evt: ref<InteractionActivationEvent>) -> Bool {
-  let throws = TandemThrows.Of(this.GetGame());
-  if IsDefined(throws) && throws.IsCopy(this) {
+  if !TandemFight.BladeGoes(this.m_tandemCopy, false) {
     return false;
   }
   return wrappedMethod(evt);

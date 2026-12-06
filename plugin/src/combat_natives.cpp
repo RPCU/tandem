@@ -281,6 +281,9 @@ struct TandemFight : Red::IScriptable {
     return static_cast<std::int32_t>(combat::FollowPath(
         Vec(copy), proto::ThrowPath{.position = Vec(position), .velocity = Vec(velocity)}));
   }
+  // Whether a thrown blade asked to go goes (combat::BladeGoes): a copy of
+  // another V's only at its owner's word. Any thread (a projectile's hooks).
+  static bool BladeGoes(bool copy, bool ownersWord) { return combat::BladeGoes(copy, ownersWord); }
   // Host: the session's rules, sent when they change: ConfiguredRules' word
   // (proto::kRule* in the low byte, enemyHealth in the next, levelGap in the
   // third).
@@ -565,6 +568,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemFight, "TandemFight", {
   RTTI_METHOD(SendThrowEnd);
   RTTI_METHOD(SendThrowPath);
   RTTI_METHOD(PathFix);
+  RTTI_METHOD(BladeGoes);
   RTTI_METHOD(SendRules);
   RTTI_METHOD(ConfiguredRules);
   RTTI_METHOD(FriendlyFire);

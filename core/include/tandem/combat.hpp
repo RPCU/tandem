@@ -60,6 +60,16 @@ PathFix FollowPath(const proto::Vec3 &copy, const proto::ThrowPath &real);
 // the throw's end, says where it is.
 inline constexpr std::uint64_t kThrowPathStaleUs = 300'000;
 
+// A thrown blade (knife, axe) asked to go: vanilla's pickup on touch, its
+// weapon's ThrowRecovery pool refilled, its lifetime out, or a listener an
+// earlier throw of the same pooled projectile left on its weapon. Ours, or
+// an NPC's, goes as in solo. A copy of another V's blade (`copy`: its
+// owner is a puppet, known from its set-up, before any of those can ask)
+// goes only at its owner's word (`ownersWord`: ThrowEnd Gone, or the 2 min
+// cap): the real one still lies in the owner's world (research
+// engine/combat.md §13.246).
+constexpr bool BladeGoes(bool copy, bool ownersWord) { return !copy || ownersWord; }
+
 // ---- Guest: a hit another game computed, on our V (Combat.reds CapForwarded) ----
 
 // What our game's own rules may raise a forwarded hit by, as for a V as
