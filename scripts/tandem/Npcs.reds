@@ -283,11 +283,10 @@ public class TandemNpcs {
   private let m_standIns: array<TweakDBID>;
   // Guest: the host's NPCs' melee hits on our V waiting for their proxy to
   // be drawn landing them (TandemFight.MeleeHold): the hit, its armour
-  // penetration, when it runs. And whether the first was logged.
+  // penetration, when it runs.
   private let m_held: array<ref<gameHitEvent>>;
   private let m_heldPierce: array<Float>;
   private let m_heldUntil: array<Float>;
-  private let m_heldLogged: Bool;
   // Host: how far each NPC is in noticing each guest, gathered by Share and
   // sent every other round (5 Hz; Stealth.reds shows it on the guest).
   private let m_awareNpcs: array<Uint32>;
@@ -525,10 +524,9 @@ public class TandemNpcs {
           ArrayPush(this.m_held, event);
           ArrayPush(this.m_heldPierce, hit.pierce);
           ArrayPush(this.m_heldUntil, this.m_now + hold);
-          if !this.m_heldLogged {
-            this.m_heldLogged = true;
-            TandemNative.Log(s"npcs: npc \(hit.npc)'s melee hit on our V held \(hold * 1000.0) ms, until its proxy lands it");
-          }
+          // (each hit: a scenario awaits one after its mark; once per game
+          // run, an earlier one hid it, 2026-12-06)
+          TandemNative.LogDebug(s"npcs: npc \(hit.npc)'s melee hit on our V held \(hold * 1000.0) ms, until its proxy lands it");
         } else {
           this.RunPlayerHit(damage, event, hit.pierce);
         }

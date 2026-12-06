@@ -63,7 +63,8 @@
   any time), `coop menu PAGE`, `coop pick TEXT` (drive an open menu),
   `coop menu shown` (what the open page draws, read back from its
   widgets: "shows page P as built: N rows", else each row that draws
-  other than built; each status line drawn: `TandemCoopMenu.LogShown`),
+  other than built; each status line drawn, "status: TEXT", else
+  "status N draws …, built …": `TandemCoopMenu.LogShown`),
   `coop name [reset]`, `coop name answer TEXT`, `coop name cancel` (the name
   prompt; scenario `names-prompt`).
   `tandem.ini`'s role stays the default (and the harness's): it is chosen
