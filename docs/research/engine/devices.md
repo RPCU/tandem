@@ -1058,6 +1058,40 @@ Source: `final.reds (2.50)`; pair-device-distract (b32,
   on, their `StimTarget` the machine, Relaxed; how each investigation
   ends is now logged (`devices: npc N ends its DeviceInvestigate: status
 …`). [2.5-verified] the runs; the fight's cause [2.5-verified]
+- **No investigation is dropped: the walk takes no time.** Main 8f153088
+  (11:20 pair-device-distract-guest, 11:22 pair-device-distract,
+  `.cache/scenarios/pair-device-distract-guest-111415-on-a`,
+  `…-112111-on-a`): in both the host's crowd stood (0.10 m) and the
+  guest's walked (5.43, 5.49 m), whichever game hacked. The `ends its
+DeviceInvestigate` lines are the host's two NPCs (instance a): status 1
+  (success), no exit flag, none desired, Relaxed, 19.5 to 19.9 s after
+  the action, after `stlh_curious` (1.1 to 1.5 s), `stlh_investigate`
+  (5.5 to 6.6 s, where they stood) and `stlh_patrol_back` (17 to 18 s): the
+  whole tree ran. Its device branch is a sequence whose first node is
+  `MoveToStimSourceInvestigate` behind its own activation
+  (`Condition.CalculatePathToStimSource`: target `AIActionTarget.StimSource`,
+  no dynamic obstacle check); failed, the sequence and the investigation
+  fail with no look and no `stlh_patrol_back`. So the condition passed and
+  the walk (move policy: `Walk` to `StimSource`, tolerance 0, distance 0,
+  spot reservation on; `completeWithFailure` false) ended at once. The
+  tree's FSM also leaves for `ReactionsActions.UpdateStimSource` on the
+  event `updateSource` (`UpdateActiveReaction`, never for a
+  `DeviceInvestigate`) and starts over. [2.5-verified] the runs and the
+  records; the walk's instant end [inferred]
+- Over the 12 runs since 020014, each game's crowd walks about half the
+  time, independently of the other's (one side 8 times, both once, neither
+  3 times); on the host at most one of its two (the one at about
+  (-1401.4, 1274.8)), on the guest both. Neither the squad's nearest
+  member (023516 and 035700: the host's own nearest, still; 062637: a proxy
+  nearest by 0.01 m, walked) nor the host's pose stream reads (020025 read
+  and walked) tells the two apart. The walk's end is the reaction's
+  `stimSource` (`GetStimSource`, 69313: the stimulus's `movePositions`
+  point nearest the NPC with a `CalculatePathForCharacter` path at
+  tolerance 0, else the stimulus's position), set when the reaction
+  starts; `LookersReport` (3 and 8 s on) now logs it per investigator
+  (`StimSourceReport`: from the NPC, from the device, the walk to it, the
+  stimulus's investigation spots) and the investigation's end its distance.
+  [2.5-verified] the runs; which value it takes [2.5-untested]
 - Used: core `devices::PrimeSeconds`, `GlitchIsTheHacks`, `Devices.reds`
   `RunHack`, `RunPrimed`, `ListInvestigators` (the living NPCs within the
   stimulus range added to the device's list, the action 0.3 s later, the
