@@ -115,7 +115,12 @@ player's; once nobody sits in them); sends V's own garage cars out in
 the world away the garage's way (`DespawnPlayerVehicle`, as `garage
 dismiss`; `test reset: N car(s) of ours sent away (…)`; one occupied
 stays, listed in the ready line): pair-car-gunfight-guest's quadra left
-at the summon spot took the next scenario's archer (2026-12-06); zeroes the summoned cars' counters
+at the summon spot took the next scenario's archer (2026-12-06); locks
+again the armed car `garage armed` unlocked for a test save with none
+(gunner-turret; Codeware's `EnablePlayerVehicleID`, the garage's own
+unlock; `garage: our armed car X unlocked for the test (was locked)`,
+then `… locked again after the test`, at the ready line, the car gone;
+saves are refused while it is lent, so no save keeps it); zeroes the summoned cars' counters
 (`test query summons`); then teleports V to the test field
 (-915.0 1879.5 36.19) and waits until it has stood still there for 1.5 s
 (3 s at least: the world streams in); takes a seat's restrictions off a

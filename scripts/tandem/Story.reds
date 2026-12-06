@@ -184,9 +184,17 @@ public class TandemStorySystem extends ScriptableSystem {
 
   // Vanilla asks every scriptable system (ScriptableSystem.IsSavingLocked,
   // final.reds:48411; SaveLocksManager's :195157): a guest in a session
-  // never saves (its world is the host's story on top of its own).
+  // never saves (its world is the host's story on top of its own). A test's
+  // car lent by `garage armed` waits for the next test reset unsaved.
   private func IsSavingLocked() -> Bool {
-    return this.m_saveLocked;
+    return this.m_saveLocked || (IsDefined(this.m_garage) && this.m_garage.Lent());
+  }
+
+  // (test reset) The car `garage armed` lent, locked again (Garage.reds).
+  public func ReturnLentCar() -> Void {
+    if IsDefined(this.m_garage) {
+      this.m_garage.ReturnLent();
+    }
   }
 
   private final func OnPlayerAttach(request: ref<PlayerAttachRequest>) -> Void {

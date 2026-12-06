@@ -139,6 +139,7 @@ public class TandemTestReset {
       TandemNative.Log(s"test reset: \(left) NPC(s) earlier scenarios left deleted (solo)");
     }
     let kept = TandemTestReset.SendOwnCarsAway(system.GetGameInstance(), "solo");
+    TandemStorySystem.Get(system.GetGameInstance()).ReturnLentCar();
     if !TandemNative.IsStarted() && !TandemNative.IsConfigured() {
       TandemNative.ResetChoice();
       if TandemNative.IsConfigured() {
@@ -567,6 +568,9 @@ public class TandemTestReset {
     if health < 99.0 {
       ArrayPush(this.m_left, s"health \(RoundF(health)) %");
     }
+    // A car `garage armed` lent, locked again: sent away when V left its
+    // seat, gone since (Garage.reds ReturnLent).
+    TandemStorySystem.Get(this.m_game).ReturnLentCar();
     let leftover = "";
     for item in this.m_left {
       leftover += ", " + item;
