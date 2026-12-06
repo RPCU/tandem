@@ -272,6 +272,7 @@ func (s *Sim) step(dt float64) {
 		s.carPos[0] += hx * s.carSpeed * dt
 		s.carPos[1] += hy * s.carSpeed * dt
 		s.Pos = s.carPos
+		s.fire() // from the seat (driver combat, a passenger leaning out)
 		return
 	}
 	// On foot.
@@ -295,7 +296,12 @@ func (s *Sim) step(dt float64) {
 			s.Pos[0], s.Pos[1] = nx, ny
 		}
 	}
-	// Firing: a shot every 0.15 s, a hit when the view is on the target.
+	s.fire()
+}
+
+// fire: the forced shot (act fire), a shot every 0.15 s, a hit when the
+// view is on the target.
+func (s *Sim) fire() {
 	if s.fireTo.After(s.now) && s.weapon {
 		if s.now.Sub(s.shotAt) >= 150*time.Millisecond {
 			s.shotAt = s.now
