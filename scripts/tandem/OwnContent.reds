@@ -296,7 +296,7 @@ public class TandemOwnContent {
     if StrBeginsWith(what, " finish ") {
       this.Finish(Cast<Uint32>(StringToUint64(StrAfterFirst(what, " finish "))));
     } else if Equals(what, " reward") {
-      RPGManager.GiveReward(this.m_game, t"QuestRewards.MinigameMoney");
+      this.GiveTestReward();
       TandemNative.Log("own: test: the test's reward given again");
     } else {
       let keys = TandemStory.OwnKeys();
@@ -316,7 +316,7 @@ public class TandemOwnContent {
     let id = this.IdOf(marker);
     let took = IsDefined(mappin) && TandemStory.SetPoiPhase(mappin, 0) && EnumInt(mappin.GetPhase()) == 0;
     let facts = this.SetFacts(id);
-    RPGManager.GiveReward(this.m_game, t"QuestRewards.MinigameMoney");
+    this.GiveTestReward();
     let names = "";
     for fact in TandemStory.OwnFacts(id) {
       names += StrLen(names) > 0 ? s"|\(fact)" : fact;
@@ -324,6 +324,22 @@ public class TandemOwnContent {
     TandemNative.Log(s"own: test: activity \(marker) (\(this.NameOf(id, marker))) finished: pin \(took), \(facts) fact(s) set, facts \(StrLen(names) > 0 ? names : "none")");
     ArrayClear(this.m_pins);
     ArrayClear(this.m_markers);
+  }
+
+  // The test's reward, the way a quest's questGiveReward node gives one: a
+  // RewardEvent on our V (PlayerPuppet.OnRewardEvent, which our reward hook
+  // wraps, then pays it with RPGManager.GiveReward). RPGManager.GiveReward
+  // alone pays without that event: the hook never heard of it, and no
+  // reward was matched to our own content (own-hustle-home, 2026-12-06
+  // 21:54).
+  private func GiveTestReward() -> Void {
+    let player = GetPlayer(this.m_game);
+    if !IsDefined(player) {
+      return;
+    }
+    let evt = new RewardEvent();
+    evt.rewardName = t"QuestRewards.MinigameMoney";
+    player.QueueEvent(evt);
   }
 
   // The reward hook (read only): a reward our own world paid in a session
