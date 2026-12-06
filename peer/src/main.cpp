@@ -6038,7 +6038,17 @@ int main(int argc, char **argv) {
               if (const auto *strike = std::get_if<proto::NpcStrike>(&e.message);
                   strike && options.host && !deadNpcs.contains(strike->npc)) {
                 auto &health = npcHealth.try_emplace(strike->npc, 1.f).first->second;
-                health -= tandem::combat::StrikeLoss(*strike, health * 100.f, 100.f, false) / 100.f;
+                // Lethal as the host's game decides it (Outcomes.reds
+                // ApplyPools): the Kill flag, or a loss of all it has. The
+                // loss in points scaled back to a fraction can leave a
+                // float's residue (6e-8: alive at "0%").
+                const float loss =
+                    tandem::combat::StrikeLoss(*strike, health * 100.f, 100.f, false);
+                if ((strike->flags & proto::kStrikeInstantKill) ||
+                    (loss > 0.f && loss >= health * 100.f - 0.001f))
+                  health = 0.f;
+                else
+                  health -= loss / 100.f;
                 if (strike->poise > 0.f) {
                   auto &poise = npcPoise.try_emplace(strike->npc, 1.f).first->second;
                   poise = std::max(poise - strike->poise / 100.f, 0.f);
