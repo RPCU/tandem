@@ -1516,7 +1516,7 @@ public class TandemNpcs {
     let sampling = this.m_anims.Due(this.m_now);
     // Enemy scaling, twice a second, in a session only (not the recorder's).
     let scaling = this.m_you != 0u && this.m_scaling.Due(this.m_now);
-    let around = this.Around(player);
+    let around = this.Around(player, this.OtherVs(watched));
     let here = player.GetWorldPosition();
     // Inside another world (cyberspace, a braindance) the NPCs are that
     // world's: none is hidden, as before.
@@ -1690,7 +1690,8 @@ public class TandemNpcs {
   // The NPCs a round looks at: the ones we run first, then the nearest. With
   // more than one message carries, the farthest new ones wait (the region's
   // 60 m before the rest of the share's 100 m).
-  private func Around(player: ref<PlayerPuppet>) -> array<ref<NPCPuppet>> {
+  // `others`: where the other Vs are (OtherVs), for the unlisted ones near them.
+  private func Around(player: ref<PlayerPuppet>, others: array<Vector4>) -> array<ref<NPCPuppet>> {
     // Our V away from its body in another world (Elsewhere.reds): the NPCs
     // around it are that world's, none is shared, and the shared ones go.
     // Out to where an NPC leaves the shared world: one we run stays ours
@@ -1723,7 +1724,7 @@ public class TandemNpcs {
         }
       }
       // And those in our region the targeting system does not list.
-      this.RefreshUnlisted(here, found);
+      this.RefreshUnlisted(here, found, others);
       for npc in this.m_unlisted {
         if IsDefined(npc) && !ArrayContains(around, npc) {
           ArrayPush(around, npc);
@@ -1747,9 +1748,13 @@ public class TandemNpcs {
   // that came into our world within our region (regions::kRadius) are
   // looked at too, once a second, those the list lacks kept for the rounds
   // between (one not listed in a round is gone: Sweep): only one we run, or
-  // a candidate near our V that is not crowd (npcs::Unlisted; the rest, the
+  // a candidate near a V that is not crowd (npcs::Unlisted; the rest, the
   // street's held-back copies and crowd, took every puppet slot).
-  private func RefreshUnlisted(here: Vector4, found: array<ref<NPCPuppet>>) -> Void {
+  // A candidate near another V counts as one near ours: a MaxTac trooper
+  // the host spawned 4 m from the partner's V, 31 m from its own, was never
+  // listed nor shared, its blows on the partner from no proxy (pair-arms,
+  // 2026-12-06).
+  private func RefreshUnlisted(here: Vector4, found: array<ref<NPCPuppet>>, others: array<Vector4>) -> Void {
     let system = TandemSystem.Of(this.m_game);
     let attitudes = IsDefined(system) ? system.Attitudes() : null;
     if IsDefined(attitudes) {
@@ -1771,9 +1776,10 @@ public class TandemNpcs {
       let npc = GameInstance.FindEntityByID(this.m_game, id) as NPCPuppet;
       if IsDefined(npc) {
         ArrayPush(kept, id);
-        let distance = Vector4.Distance(npc.GetWorldPosition(), here);
+        let at = npc.GetWorldPosition();
+        let distance = Vector4.Distance(at, here);
         let candidate = TandemNpcRules.Candidate(count, riding, npc.IsDead(), this.IsPuppet(id), this.IsProxyEntity(id), TandemLedger.IsBody(id), ArrayContains(this.m_hiddenIds, id), distance);
-        if TandemNpcRules.Unlisted(IsDefined(this.Find(id)), candidate, npc.IsCrowd(), distance) && !ArrayContains(found, npc) {
+        if TandemNpcRules.Unlisted(IsDefined(this.Find(id)), candidate, npc.IsCrowd(), distance, TandemNpcs.NearestV(at, others)) && !ArrayContains(found, npc) {
           ArrayPush(this.m_unlisted, npc);
         }
       }

@@ -149,9 +149,11 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   with the NPCs that came into its world that the targeting system does
   not list, looked at once a second: `RefreshUnlisted`, from
   `TandemAttitudes.TakeAttached`, one it runs within 60 m or a candidate
-  not crowd within 12 m, `npcs::Unlisted`; Misty at her counter was never
+  not crowd within 12 m of any V, `npcs::Unlisted`; Misty at her counter was never
   shared, and a guest held its own back, 2026-12-05; all within 60 m took
-  every puppet slot, pair-glass 2026-12-06), announces each new one (`NpcSpawn`: a session id, record, appearance,
+  every puppet slot, pair-glass 2026-12-06; a MaxTac trooper 4 m from the
+  partner's V and 31 m from the host's was never listed, its blows on the
+  partner from no proxy, pair-arms 2026-12-06), announces each new one (`NpcSpawn`: a session id, record, appearance,
   transform), sends where all of them are (`NpcStates`) and which left
   (`NpcGone`). Its game changing one's look (Adam Smasher's stage, a look
   its behaviour sets) announces it again with the new look (`SayLook`):

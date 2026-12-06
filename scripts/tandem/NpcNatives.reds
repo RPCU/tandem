@@ -40,7 +40,7 @@ public native class TandemNpcRules extends IScriptable {
   // twin runs elsewhere), 5 announced.
   public static native func Candidate(count: Int32, riding: Bool, dead: Bool, puppet: Bool, proxy: Bool, body: Bool, hidden: Bool, distance: Float) -> Bool
   // An NPC the targeting system does not list is looked at (npcs::Unlisted).
-  public static native func Unlisted(ours: Bool, candidate: Bool, crowd: Bool, distance: Float) -> Bool
+  public static native func Unlisted(ours: Bool, candidate: Bool, crowd: Bool, distance: Float, nearestOther: Float) -> Bool
   // The budget a receiver holds (npcs::KindOf: 0 not counted, 1 candidate,
   // 2 shared, 3 kept, 4 a candidate shared whatever; Shares, per NPC: 0 stays, 1 admit, 2 waits, 3 cut,
   // `others` from the nearest other V, -1 none; CountOf: how many of a verdict).

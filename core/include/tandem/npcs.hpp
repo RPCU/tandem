@@ -91,13 +91,16 @@ bool Candidate(std::int32_t count, bool riding, bool dead, bool puppet, bool pro
 // An NPC that came into our world and the targeting system does not list
 // (Npcs.reds RefreshUnlisted) is looked at by the rounds: one we run while
 // within our region (regions::kRadius); otherwise a Candidate (`candidate`)
-// that is not crowd, within kUnlistedReach of our V. A scene's actor (Misty
-// at her counter, held by her dialogue: never listed) talks within a few
-// metres; the street's crowd, held-back copies and bodies the list also
-// lacked (105 on a guest, 80 on its host) took every puppet slot (pair-glass,
-// 2026-12-06).
+// that is not crowd, within kUnlistedReach of our V or of the nearest other
+// V (`nearestOther`, negative: none). A scene's actor (Misty at her counter,
+// held by her dialogue: never listed) talks within a few metres; the
+// street's crowd, held-back copies and bodies the list also lacked (105 on
+// a guest, 80 on its host) took every puppet slot (pair-glass, 2026-12-06).
+// A MaxTac trooper the host spawned 4 m from the partner's V, 31 m from its
+// own, was never listed: never shared, its blows reached the partner from
+// no proxy (pair-arms, 2026-12-06).
 inline constexpr float kUnlistedReach = 12.0f;
-bool Unlisted(bool ours, bool candidate, bool crowd, float distance);
+bool Unlisted(bool ours, bool candidate, bool crowd, float distance, float nearestOther);
 
 // The budget: which of the NPCs a round looks at are shared, so that a
 // receiver holds every proxy of ours (kMaxShared). Each NPC's kind
