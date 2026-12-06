@@ -82,6 +82,11 @@ std::uint32_t StacksOff(bool seen, std::uint32_t before, std::uint32_t now);
 // to leave it: the death forced it hidden, and nothing since changed it.
 inline constexpr std::int32_t kPhoneForceHide = 2;
 std::int32_t PhoneViewBack(bool seen, std::int32_t before, std::int32_t now);
+// The record of what V held before its death (`held`: one not yet given back
+// on getting up): a death takes a new one, a second death before getting up
+// (down again while down or being stood up) keeps the first. Getting up gives
+// it back (StacksOff, PhoneViewBack), any resurrection drops what is left.
+bool RecordsDeath(bool held);
 
 // What our V's death becomes.
 enum class Fall : std::uint8_t {

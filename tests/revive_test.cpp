@@ -81,6 +81,57 @@ TEST_CASE("revive: up again, what the death put on taken off, the rest kept") {
   CHECK(revive::PhoneViewBack(false, 0, revive::kPhoneForceHide) == -1);
 }
 
+TEST_CASE("revive: every death's record given back, a second death before getting up kept") {
+  // The script's record (PlayerPuppet.OnDeath's wrap, TandemRevive.TakeOffDeath)
+  // over a save that holds one BlockAllMenu stack: each death adds one of
+  // each restriction and forces the phone hidden.
+  struct V {
+    std::uint32_t menus = 1, phones = 0;
+    std::int32_t view = 0;
+    bool held = false;
+    std::uint32_t heldMenus = 0, heldPhones = 0;
+    std::int32_t heldView = 0;
+    void Dies() {
+      if (revive::RecordsDeath(held)) {
+        held = true;
+        heldMenus = menus;
+        heldPhones = phones;
+        heldView = view;
+      }
+      ++menus;
+      ++phones;
+      view = revive::kPhoneForceHide;
+    }
+    void GetsUp() {
+      const bool seen = held;
+      held = false;
+      menus -= revive::StacksOff(seen, heldMenus, menus);
+      phones -= revive::StacksOff(seen, heldPhones, phones);
+      if (const auto back = revive::PhoneViewBack(seen, heldView, view); back >= 0)
+        view = back;
+    }
+  };
+  V v;
+  // Down, revived; down again right after (out), respawned: as before both.
+  v.Dies();
+  v.GetsUp();
+  CHECK((v.menus == 1 && v.phones == 0 && v.view == 0));
+  v.Dies();
+  CHECK(v.heldMenus == 1);
+  v.GetsUp();
+  CHECK((v.menus == 1 && v.phones == 0 && v.view == 0 && !v.held));
+  // A second death before getting up keeps the first record: both taken off.
+  v.Dies();
+  v.Dies();
+  CHECK((v.heldMenus == 1 && v.heldPhones == 0));
+  v.GetsUp();
+  CHECK((v.menus == 1 && v.phones == 0 && v.view == 0));
+  // A record not given back (no session: the game's own stand-up) is
+  // dropped by the resurrection, so the next death records anew.
+  CHECK(revive::RecordsDeath(false));
+  CHECK_FALSE(revive::RecordsDeath(true));
+}
+
 TEST_CASE("revive: up again, at 40 % ours, 20 % Second Heart's, a grace of 3 s") {
   CHECK(revive::UpHealth(true, true) == 40.0f);
   CHECK(revive::UpHealth(true, false) == 40.0f);

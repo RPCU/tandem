@@ -81,7 +81,9 @@
   `dying` screen effect, and what the game's death put on V
   (`PlayerPuppet.OnDeath`, wrapped: `BlockAllMenu`, `NoPhone`, the phone
   forced hidden; the stacks V held before the death are noted and kept,
-  `revive::StacksOff`, `PhoneViewBack`); 2 s later the state machine must be past its
+  `revive::StacksOff`, `PhoneViewBack`; each death notes anew, one before
+  getting up keeps the first note, `revive::RecordsDeath`, and any
+  resurrection drops a note left); 2 s later the state machine must be past its
   death state (`Vitals` 0), else its death effects are ended by hand. The
   leave-while-down death looks at the state at that moment and does
   nothing for a V that is up or being stood up; the god-mode floor stays
