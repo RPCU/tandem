@@ -2,8 +2,8 @@
 // `TandemPresence` static functions and its structs. Declared on the script
 // side in scripts/tandem/PresenceNatives.reds: keep the two in sync
 // (tools/check-natives.py reads both). All of these run on the game thread,
-// but QueueNpcVoice, QueueNpcTriggerVoice and IsNpcProxy (any thread: they
-// only queue and read).
+// but QueueNpcVoice, QueueNpcTriggerVoice, IsNpcProxy and IsPuppet (any
+// thread: they only queue and read).
 
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>
@@ -343,6 +343,11 @@ struct TandemPresence : Red::IScriptable {
   static bool IsNpcProxy(Red::EntityID entity) {
     return Runtime::Get().PuppetPlayer(entity.hash) >= kNpcPuppetBase;
   }
+  // Any thread, lock-free: a body our controller moves for another game (a
+  // remote V's puppet or a proxy of another game's NPC): no AI of ours.
+  static bool IsPuppet(Red::EntityID entity) {
+    return Runtime::Get().PuppetPlayer(entity.hash) != 0;
+  }
   // Game thread: the lines queued since the last ask (a second old: dropped).
   static Red::DynArray<TandemLocalVoice> TakeLocalNpcVoices() {
     Red::DynArray<TandemLocalVoice> out;
@@ -668,6 +673,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemPresence, "TandemPresence", {
   RTTI_METHOD(QueueNpcVoice);
   RTTI_METHOD(QueueNpcTriggerVoice);
   RTTI_METHOD(IsNpcProxy);
+  RTTI_METHOD(IsPuppet);
   RTTI_METHOD(TakeLocalNpcVoices);
   RTTI_METHOD(SendNpcVoice);
   RTTI_METHOD(SendNpcTriggerVoice);

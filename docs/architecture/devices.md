@@ -403,12 +403,18 @@ investigator(s) on it, the nearest D m off; investigated B, a free
 investigation spot F (of S)` says who took it up (reaction
   `DeviceInvestigate`), and the debug log each one's reaction, high-level
   state, distance and walk to the investigation spot (its navmesh path's
-  length, -1 for none): where a walk that never starts stops. A remote
-  V's puppet is listed by neither (`ListInvestigators`), and a squad of
-  ours holds no proxy (`TandemSquads`, `Proxies.reds`): vanilla sends the
-  squad member nearest the device, and a proxy there, which never walks,
-  kept ours standing. A puppet stays in the squad the engine puts it in:
-  out of it, no NPC of ours saw it (research §13.205).
+  length, -1 for none), also 3 s after it (`LookersEarly`, while the
+  squad's ticket is decided), with each member of its squad as that
+  ticket's choice reads it (ours, proxy or puppet; its `StimTarget` and
+  distance to it; its reaction; the `Investigate` order). A remote V's
+  puppet is listed by neither (`ListInvestigators`). Vanilla sends the
+  squad member nearest its stim target (`Tickets.Investigate`); the engine
+  keeps proxies and puppets in our squads (`TandemSquads.LeaveCombat` does
+  not hold: 2 to 6 proxies a squad, 2026-12-06), so that choice ignores a
+  body our game does not run (`AITicketCondition.CheckDistanceRelationToTarget`
+  wrapped, `TandemPresence.IsPuppet`; `Proxies.reds`). A puppet stays in
+  the squad the engine puts it in: out of it, no NPC of ours saw it
+  (research §13.205).
 - **One glitch**: a copy told to glitch (a guest's request on the host,
   the host's word on a guest) while it plays another player's lure leaves
   the glitch to that hack's action (core `devices::GlitchIsTheHacks`; the

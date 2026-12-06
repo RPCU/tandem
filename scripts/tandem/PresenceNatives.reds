@@ -137,11 +137,12 @@ public native class TandemPresence extends IScriptable {
   public static native func SendNpcReaction(npc: Uint32, by: Uint32, type: Int32, direction: Int32, intensity: Int32, bodyPart: Int32, variation: Int32, source: Int32, stance: Int32, moveSpeed: Int32, moveDirection: Int32, turns: Bool, angle: Float, way: Vector4) -> Void;
   public static native func TakeNpcReactions() -> array<TandemNpcReaction>;
   // NPC voices (NpcVoices.reds). Any thread: QueueNpcVoice and
-  // QueueNpcTriggerVoice only queue, IsNpcProxy only reads; the others on
-  // the game thread.
+  // QueueNpcTriggerVoice only queue, IsNpcProxy and IsPuppet (a remote V's
+  // puppet or an NPC proxy) only read; the others on the game thread.
   public static native func QueueNpcVoice(entity: EntityID, context: CName, delay: Float, inVehicle: Bool) -> Void;
   public static native func QueueNpcTriggerVoice(entity: EntityID, trigger: CName, variation: Uint32, variations: Uint32, voContext: Int32) -> Void;
   public static native func IsNpcProxy(entity: EntityID) -> Bool;
+  public static native func IsPuppet(entity: EntityID) -> Bool;
   public static native func TakeLocalNpcVoices() -> array<TandemLocalVoice>;
   public static native func SendNpcVoice(npc: Uint32, context: CName, delay: Float, inVehicle: Bool) -> Void;
   public static native func SendNpcTriggerVoice(npc: Uint32, trigger: CName, variation: Uint32, variations: Uint32, voContext: Int32) -> Void;
