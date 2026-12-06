@@ -107,18 +107,28 @@ TEST_CASE(
   CHECK_FALSE(npcs::Candidate(0, false, false, false, false, false, false, 100.01f));
 }
 
-TEST_CASE("npcs: an unlisted NPC is looked at when ours in the region, or a near candidate") {
-  // unlisted(ours, candidate, crowd, distance)
-  CHECK(npcs::Unlisted(true, false, false, 60.0f));
-  CHECK(npcs::Unlisted(true, false, true, 30.0f));
-  CHECK_FALSE(npcs::Unlisted(true, false, false, 60.01f));
-  CHECK(npcs::Unlisted(false, true, false, 2.5f));
-  CHECK(npcs::Unlisted(false, true, false, 12.0f));
-  CHECK_FALSE(npcs::Unlisted(false, true, false, 12.01f));
-  CHECK_FALSE(npcs::Unlisted(false, true, false, 31.0f));
-  // Crowd, or not a candidate (hidden, a proxy, a body, dead, no room).
-  CHECK_FALSE(npcs::Unlisted(false, true, true, 2.5f));
-  CHECK_FALSE(npcs::Unlisted(false, false, false, 2.5f));
+TEST_CASE("npcs: an unlisted NPC is looked at when ours in the region, or a candidate near a V") {
+  // unlisted(ours, candidate, crowd, distance, nearestOther)
+  CHECK(npcs::Unlisted(true, false, false, 60.0f, -1.0f));
+  CHECK(npcs::Unlisted(true, false, true, 30.0f, -1.0f));
+  CHECK_FALSE(npcs::Unlisted(true, false, false, 60.01f, -1.0f));
+  // Ours past the region stays out, however near another V.
+  CHECK_FALSE(npcs::Unlisted(true, false, false, 60.01f, 2.0f));
+  CHECK(npcs::Unlisted(false, true, false, 2.5f, -1.0f));
+  CHECK(npcs::Unlisted(false, true, false, 12.0f, -1.0f));
+  CHECK_FALSE(npcs::Unlisted(false, true, false, 12.01f, -1.0f));
+  CHECK_FALSE(npcs::Unlisted(false, true, false, 31.0f, -1.0f));
+  // Near the partner's V, far from ours: the MaxTac trooper 4 m from the
+  // partner, 31 m from the host's V (pair-arms, 2026-12-06).
+  CHECK(npcs::Unlisted(false, true, false, 31.0f, 4.0f));
+  CHECK(npcs::Unlisted(false, true, false, 31.0f, 12.0f));
+  CHECK_FALSE(npcs::Unlisted(false, true, false, 31.0f, 12.01f));
+  // Crowd, or not a candidate (hidden, a proxy, a body, dead, no room),
+  // near either V.
+  CHECK_FALSE(npcs::Unlisted(false, true, true, 2.5f, -1.0f));
+  CHECK_FALSE(npcs::Unlisted(false, true, true, 31.0f, 4.0f));
+  CHECK_FALSE(npcs::Unlisted(false, false, false, 2.5f, -1.0f));
+  CHECK_FALSE(npcs::Unlisted(false, false, false, 31.0f, 4.0f));
 }
 
 TEST_CASE("npcs: a candidate is announced unless a cover, a buried vendor or its twin holds it") {
