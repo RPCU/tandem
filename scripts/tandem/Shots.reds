@@ -188,6 +188,7 @@ public class TandemShots {
   // Said once per key (and session): slots too, as AIWeapon.Fire's paths say
   // their firsts from job threads; past LoggedSlots() keys, the oldest is
   // said again.
+  // job thread safe: it writes one element of fixed slots never resized, and the ring's next index (a scalar)
   private func Once(key: CName, text: String) -> Void {
     if ArrayContains(this.m_logged, key) {
       return;
@@ -923,7 +924,9 @@ public class TandemShots {
   }
 
   // A projectile from a proxy's shot is set up: at the shot's speed, faster
-  // for a moment so it flies where the host's timeline has it.
+  // for a moment so it flies where the host's timeline has it. From its
+  // OnProjectileInitialize (job threads, many projectiles at once): the
+  // end of its catch-up is queued for the tick (TakeCatchUps).
   public func SetUp(bullet: ref<ItemObject>, shooter: wref<GameObject>) -> Bool {
     if !IsDefined(bullet) || !IsDefined(shooter) {
       return false;
@@ -942,14 +945,20 @@ public class TandemShots {
     }
     bullet.SetIndividualTimeDilation(n"tandemTime", factor * boost, 30.0, n"None", n"None", true, false);
     if boost > 1.0 {
-      ArrayPush(this.m_boosted, bullet);
-      ArrayPush(this.m_boostUntil, this.Now() + this.m_firedBoostSeconds[i]);
-      ArrayPush(this.m_boostFactor, factor);
+      TandemStreaming.QueueObject(TandemObjectKind.CatchUp(), bullet, this.Now() + this.m_firedBoostSeconds[i], factor);
     }
     return true;
   }
 
   private func FinishCatchUps(now: Float) -> Void {
+    for queued in TandemStreaming.TakeObjects(TandemObjectKind.CatchUp()) {
+      let bullet = queued.object as ItemObject;
+      if IsDefined(bullet) {
+        ArrayPush(this.m_boosted, bullet);
+        ArrayPush(this.m_boostUntil, queued.a);
+        ArrayPush(this.m_boostFactor, queued.b);
+      }
+    }
     let i = 0;
     while i < ArraySize(this.m_boosted) {
       if now >= this.m_boostUntil[i] {

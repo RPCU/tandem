@@ -37,12 +37,17 @@ public final func TandemHitTimerOpen() -> Bool {
   return this.GetHitTimerAvailability();
 }
 
+// A hit we queued on a puppet (Queue), until its pipeline has ended
+// (DamageSystem's stages know it by this: Combat.reds, Outcomes.reds). Kept
+// on the hit itself: the hit queue's pipelines run in a parallel job,
+// several hits at once on as many threads, each hit on one (research
+// engine/combat.md §13.227).
+@addField(gameHitEvent)
+public let tandemShown: Bool;
+
 public class TandemHitsTaken {
   private let m_game: GameInstance;
   private let m_now: Float;
-  // Hits we queued, until their pipeline has ended (DamageSystem's stages
-  // know them by it: Combat.reds, Outcomes.reds).
-  private let m_shown: array<ref<gameHitEvent>>;
   private let m_queued: array<ref<TandemQueuedHit>>;
   // Hits our own game ran on a puppet: by whom, on whose, when.
   private let m_nativeBy: array<EntityID>;
@@ -60,6 +65,9 @@ public class TandemHitsTaken {
   private let m_byTwitch: Int32;
   private let m_leftToOurs: Int32;
   private let m_logged: array<CName>;
+  // Said once: the first of ours told (Tell, from the pipeline's job: a
+  // flag, never the array above).
+  private let m_toldSaid: Bool;
 
   public static func Of(game: GameInstance) -> ref<TandemHitsTaken> {
     let presence = TandemPresenceSync.Of(game);
@@ -71,7 +79,8 @@ public class TandemHitsTaken {
   }
 
   public func End() -> Void {
-    ArrayClear(this.m_shown);
+    // Native hits queued by the pipeline: this session's, gone with it.
+    TandemStreaming.TakePoints(TandemPointKind.NativeHit());
     ArrayClear(this.m_queued);
     ArrayClear(this.m_nativeBy);
     ArrayClear(this.m_nativeOn);
@@ -79,6 +88,7 @@ public class TandemHitsTaken {
     ArrayClear(this.m_shownOn);
     ArrayClear(this.m_shownAt);
     ArrayClear(this.m_logged);
+    this.m_toldSaid = false;
     this.m_toldAt = 0.0;
   }
 
@@ -92,7 +102,8 @@ public class TandemHitsTaken {
   // ---- our V's side ----
 
   // The damage pipeline of a hit ended (DamageSystem.ProcessPipeline,
-  // Combat.reds): one that took health of our V is told to the others.
+  // Combat.reds, the hit queue's job): one that took health of our V is
+  // told to the others.
   public static func Ours(game: GameInstance, hitEvent: ref<gameHitEvent>) -> Void {
     let hits = TandemHitsTaken.Of(game);
     if IsDefined(hits) {
@@ -100,6 +111,7 @@ public class TandemHitsTaken {
     }
   }
 
+  // job thread safe: it sends through a native that only enqueues; its writes are the pacing's time and log counters and flag (scalars: two hits at once may both be told, a count may be lost)
   private func Tell(hitEvent: ref<gameHitEvent>) -> Void {
     let player = GetPlayer(this.m_game);
     let system = TandemCombat.System(this.m_game);
@@ -174,7 +186,10 @@ public class TandemHitsTaken {
     TandemPresence.SendHitTaken(by, attacker, attack, EnumInt(type), flags, zone, shape, share, offset, hitEvent.hitDirection);
     this.m_told += 1;
     let who = TandemHitsTaken.Who(by, attacker);
-    this.Once(n"told", s"hit taken: our V's first, by \(who), told to the others (said once; cmd presence report counts them)");
+    if !this.m_toldSaid {
+      this.m_toldSaid = true;
+      TandemNative.Log(s"hit taken: our V's first, by \(who), told to the others (said once; cmd presence report counts them)");
+    }
     TandemNative.LogDebug(s"hit taken: our V's, by \(who) (attack \(TandemNames.Of(attack)), type \(EnumInt(type)), zone \(zone), \(Cast<Int32>(share * 100.0)) % of its health, flags \(flags)): told to the others");
   }
 
@@ -195,29 +210,40 @@ public class TandemHitsTaken {
   // effect of the attack is applied).
   public static func IsShown(game: GameInstance, hitEvent: ref<gameHitEvent>) -> Bool {
     let hits = TandemHitsTaken.Of(game);
-    return IsDefined(hits) && ArrayContains(hits.m_shown, hitEvent);
+    return IsDefined(hits) && IsDefined(hitEvent) && hitEvent.tandemShown;
   }
 
+  // Its pipeline ended (the hit's own job: only the hit is changed).
   public static func Forget(game: GameInstance, hitEvent: ref<gameHitEvent>) -> Void {
     let hits = TandemHitsTaken.Of(game);
-    if IsDefined(hits) {
-      ArrayRemove(hits.m_shown, hitEvent);
+    if IsDefined(hits) && IsDefined(hitEvent) {
+      hitEvent.tandemShown = false;
     }
   }
 
   // A hit of our own game's on a player's puppet enters the pipeline: its
   // reaction is the game's own, here and now. That V's game will tell the
-  // same hit: not shown again.
+  // same hit: not shown again. From the pipeline's job: queued, with our
+  // clock's time now, for the tick (TakeNative).
   public static func Native(game: GameInstance, victim: Uint32, hitEvent: ref<gameHitEvent>) -> Void {
     let hits = TandemHitsTaken.Of(game);
     let from = IsDefined(hitEvent.attackData) ? hitEvent.attackData.GetInstigator() : null;
     if !IsDefined(hits) || !IsDefined(from) || hitEvent.attackData.HasFlag(hitFlag.DealNoDamage) {
       return;
     }
-    ArrayPush(hits.m_nativeBy, from.GetEntityID());
-    ArrayPush(hits.m_nativeOn, victim);
-    ArrayPush(hits.m_nativeAt, hits.m_now);
-    hits.NoteShown(victim);
+    TandemStreaming.QueuePoint(TandemPointKind.NativeHit(), from.GetEntityID(), EntityID.FromHash(0ul), n"None", new Vector4(hits.m_now, 0.0, 0.0, 0.0), Cast<Int32>(victim));
+  }
+
+  // The tick: the native hits the pipeline queued, kept as Native kept
+  // them, before anything here reads them.
+  private func TakeNative() -> Void {
+    for native in TandemStreaming.TakePoints(TandemPointKind.NativeHit()) {
+      let victim = Cast<Uint32>(native.value);
+      ArrayPush(this.m_nativeBy, native.entity);
+      ArrayPush(this.m_nativeOn, victim);
+      ArrayPush(this.m_nativeAt, native.x);
+      this.ShownAt(victim, native.x);
+    }
   }
 
   private func WasNative(player: Uint32, by: EntityID) -> Bool {
@@ -236,21 +262,27 @@ public class TandemHitsTaken {
 
   // A hit was shown on this player's puppet just now (Shots.reds too).
   public func NoteShown(player: Uint32) -> Void {
+    this.TakeNative();
+    this.ShownAt(player, this.m_now);
+  }
+
+  private func ShownAt(player: Uint32, at: Float) -> Void {
     let i = 0;
     while i < ArraySize(this.m_shownOn) {
       if this.m_shownOn[i] == player {
-        this.m_shownAt[i] = this.m_now;
+        this.m_shownAt[i] = at;
         return;
       }
       i += 1;
     }
     ArrayPush(this.m_shownOn, player);
-    ArrayPush(this.m_shownAt, this.m_now);
+    ArrayPush(this.m_shownAt, at);
   }
 
   // A hit was shown on this player's puppet since `since` (Presence.reds:
   // the fall of its health is then that hit's, not one more flinch).
   public func ShownSince(player: Uint32, since: Float) -> Bool {
+    this.TakeNative();
     let i = 0;
     while i < ArraySize(this.m_shownOn) {
       if this.m_shownOn[i] == player {
@@ -264,6 +296,7 @@ public class TandemHitsTaken {
   // ---- the others' side: every tick ----
 
   public func Tick(now: Float, system: ref<TandemSystem>) -> Void {
+    this.TakeNative();
     this.m_now = now;
     for hit in TandemPresence.TakeHitsTaken() {
       this.Show(hit, system);
@@ -450,7 +483,7 @@ public class TandemHitsTaken {
     let shapes: HitRepresentationQueryResult;
     ArrayPush(shapes.hitShapes, shape);
     hit.hitRepresentationResult = shapes;
-    ArrayPush(this.m_shown, hit);
+    hit.tandemShown = true;
     GameInstance.GetDamageSystem(this.m_game).QueueHitEvent(hit, body);
   }
 

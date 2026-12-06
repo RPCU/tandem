@@ -139,6 +139,12 @@ public class TandemContests {
   // Once a second: the NPCs we run that wear the fist fight's mark, said
   // for the games that show their proxies (and unsaid when it comes off).
   public func Tick(now: Float, you: Uint32) -> Void {
+    // The notices the hit queue's job left for the tick (DroppedInPipeline).
+    for dropped in TandemStreaming.TakePoints(TandemPointKind.ContestDropped()) {
+      if you != 0u {
+        this.Notice("Contest-WatchOnly", this.Dueller(Cast<Uint32>(dropped.value)));
+      }
+    }
     if IsDefined(this.m_races) {
       this.m_races.Tick(now, you);
     }
@@ -310,19 +316,37 @@ public class TandemContests {
     if !contests.Refuses(hitEvent.target, npc, by, system.You()) {
       return false;
     }
-    contests.Dropped(npc, by, system.You());
+    contests.DroppedInPipeline(npc, by, system.You());
     return true;
   }
 
   public func Dropped(npc: Uint32, by: Uint32, you: Uint32) -> Void {
+    if this.Counted(npc, by, you) {
+      this.Notice("Contest-WatchOnly", this.Dueller(npc));
+    }
+  }
+
+  // The same from the hit queue's job (Watched): its notice, a HUD change,
+  // is the tick's (Tick).
+  public func DroppedInPipeline(npc: Uint32, by: Uint32, you: Uint32) -> Void {
+    if this.Counted(npc, by, you) {
+      TandemStreaming.QueuePoint(TandemPointKind.ContestDropped(), EntityID.FromHash(0ul), EntityID.FromHash(0ul), n"None", new Vector4(0.0, 0.0, 0.0, 0.0), Cast<Int32>(npc));
+    }
+  }
+
+  // A dropped hit counted and logged; true: our V's, to be noticed (once
+  // in 5 s).
+  // job thread safe: its writes are a log line's counter and the notices' pacing time (scalars: two hits at once may both be noticed)
+  private func Counted(npc: Uint32, by: Uint32, you: Uint32) -> Bool {
     this.m_dropped += 1;
     TandemNative.LogDebug(s"contests: player \(by)'s hit on npc \(npc) dropped: a fist fight's opponent, and they are not in it");
     let now = EngineTime.ToFloat(GameInstance.GetEngineTime(this.m_game));
     if by == you && (now - this.m_lastNotice > 5.0 || now < this.m_lastNotice) {
       this.m_lastNotice = now;
       TandemNative.Log(s"contests: our hit on npc \(npc) dropped: player \(this.Dueller(npc))'s fist fight, we watch");
-      this.Notice("Contest-WatchOnly", this.Dueller(npc));
+      return true;
     }
+    return false;
   }
 
   // ---- helpers ----

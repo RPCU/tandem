@@ -113,6 +113,10 @@ public class TandemPresenceSync {
   private let m_cosmeticAt: array<Float>;
   private let m_dropped: Int32;
   private let m_logged: array<CName>;
+  // Said once from the hit queue's job (Cosmetic, SayRicochet): flags,
+  // never the array above, which only the tick changes.
+  private let m_saidCosmetic: Bool;
+  private let m_saidRicochet: Bool;
   // Footsteps of ours: 0 only where the body's own are silent, 1 always,
   // 2 never (tools/game.sh cmd presence steps auto|on|off).
   private let m_stepsMode: Int32;
@@ -256,6 +260,8 @@ public class TandemPresenceSync {
   // it, the session keeps the list).
   public func ResayForTests() -> Void {
     ArrayClear(this.m_logged);
+    this.m_saidCosmetic = false;
+    this.m_saidRicochet = false;
   }
 
   private func Once(key: CName, text: String) -> Void {
@@ -418,6 +424,7 @@ public class TandemPresenceSync {
 
   // `left`: the bullet was the left hand's weapon's (its leg goes on from
   // that hand's last shot).
+  // job thread safe: it sends through a native that only enqueues; its writes are its pacing's second and count and a log flag (scalars: two hits at once may both be said)
   private func SayRicochet(at: Vector4, character: Bool, left: Bool) -> Void {
     let now = EngineTime.ToFloat(GameInstance.GetEngineTime(this.m_game));
     if now - this.m_ricochetSecond >= 1.0 || now < this.m_ricochetSecond {
@@ -429,7 +436,10 @@ public class TandemPresenceSync {
     }
     this.m_ricochetsSaid += 1;
     TandemPresence.SendCue(3, (character ? 2 : 0) + (left ? 1 : 0), at);
-    this.Once(n"ricochetSaid", s"bullet: our ricochet said, to (\(at.X) \(at.Y) \(at.Z))");
+    if !this.m_saidRicochet {
+      this.m_saidRicochet = true;
+      TandemNative.Log(s"bullet: our ricochet said, to (\(at.X) \(at.Y) \(at.Z))");
+    }
   }
 
   // A tech weapon's charge, for the others' puppet of our V: each change,
@@ -1071,6 +1081,7 @@ public class TandemPresenceSync {
 
   // A hit of a bullet drawn for someone else's shot (DamageSystem.
   // ProcessPipeline, Combat.reds): the shooter's game decided what it hit.
+  // job thread safe: its writes are a log line's counter and flag (scalars: two hits at once may lose a count)
   public func Cosmetic(hitEvent: ref<gameHitEvent>) -> Bool {
     if !IsDefined(hitEvent) || !IsDefined(hitEvent.attackData) || ArraySize(this.m_cosmeticBy) == 0 {
       return false;
@@ -1096,7 +1107,10 @@ public class TandemPresenceSync {
       return false;
     }
     this.m_dropped += 1;
-    this.Once(n"cosmetic", "bullet: a drawn bullet's hit is left to the shooter's game (said once)");
+    if !this.m_saidCosmetic {
+      this.m_saidCosmetic = true;
+      TandemNative.Log("bullet: a drawn bullet's hit is left to the shooter's game (said once)");
+    }
     return true;
   }
 

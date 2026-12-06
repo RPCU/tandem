@@ -150,8 +150,13 @@ public class TandemWheelsSync {
       this.m_sent = false;
       this.m_sentMode = 0;
     }
+    // The chases the NPCs' behaviour queued (InVehicleCombatDecorator).
+    let chases = TandemStreaming.TakePoints(TandemPointKind.Chase());
     if you == 0u {
       return;
+    }
+    for chase in chases {
+      this.TakeChase(chase);
     }
     this.TakeEvents(system);
     this.Pushes();
@@ -650,6 +655,7 @@ public class TandemWheelsSync {
     return IsDefined(by) && system.PlayerOfPuppet(by.GetEntityID()) != 0u && TandemCombat.PuppetPlayer(game, hit.target) == 0u && VehicleComponent.IsMountedToVehicle(game, by);
   }
 
+  // job thread safe: a log line's counter (the hit queue's job: two hits at once may lose a count)
   public func Dropped() -> Void {
     this.m_dropped += 1;
   }
@@ -1078,6 +1084,30 @@ public class TandemWheelsSync {
 
   // The vehicle's owner: one of our NPCs drives a vehicle we run after `target`
   // (InVehicleCombatDecorator.ChaseNewTarget), or stopped (null).
+  // From an NPC's behaviour (job threads): its chase, for the tick
+  // (TakeChase). `target` null: it chases nobody any more.
+  public static func QueueChase(driver: ref<GameObject>, target: ref<GameObject>) -> Void {
+    if !IsDefined(driver) {
+      return;
+    }
+    let none = EntityID.FromHash(0ul);
+    TandemStreaming.QueuePoint(TandemPointKind.Chase(), driver.GetEntityID(), IsDefined(target) ? target.GetEntityID() : none, IsDefined(target) ? n"target" : n"None", new Vector4(0.0, 0.0, 0.0, 0.0), 0);
+  }
+
+  // The tick: a queued chase, on the bodies as they are now (one gone since
+  // is no chase: a target gone is no "nobody").
+  private func TakeChase(chase: TandemStreamedPoint) -> Void {
+    let driver = GameInstance.FindEntityByID(this.m_game, chase.entity) as GameObject;
+    let target: ref<GameObject>;
+    if IsNameValid(chase.name) {
+      target = GameInstance.FindEntityByID(this.m_game, chase.other) as GameObject;
+      if !IsDefined(target) {
+        return;
+      }
+    }
+    this.Chases(driver, target);
+  }
+
   public func Chases(driver: ref<GameObject>, target: ref<GameObject>) -> Void {
     let system = TandemSystem.Of(this.m_game);
     if this.m_you == 0u || !IsDefined(driver) || !IsDefined(system) {
@@ -1326,20 +1356,20 @@ public final func OnExit(stateContext: ref<StateContext>, scriptInterface: ref<S
 protected final func ChaseNewTarget(context: ScriptExecutionContext, newTarget: wref<GameObject>) -> Void {
   wrappedMethod(context, newTarget);
   let owner = ScriptExecutionContext.GetOwner(context);
-  let wheels = IsDefined(owner) ? TandemWheelsSync.Of(owner.GetGame()) : null;
+  let wheels: ref<TandemWheelsSync> = IsDefined(owner) ? TandemWheelsSync.Of(owner.GetGame()) : null;
   if IsDefined(wheels) && wheels.InSession() && IsDefined(this.m_targetToChase) {
-    wheels.Chases(owner, this.m_targetToChase);
+    TandemWheelsSync.QueueChase(owner, this.m_targetToChase);
   }
 }
 
 @wrapMethod(InVehicleCombatDecorator)
 protected func Deactivate(context: ScriptExecutionContext) -> Void {
   let owner = ScriptExecutionContext.GetOwner(context);
-  let wheels = IsDefined(owner) ? TandemWheelsSync.Of(owner.GetGame()) : null;
+  let wheels: ref<TandemWheelsSync> = IsDefined(owner) ? TandemWheelsSync.Of(owner.GetGame()) : null;
   let chasing = IsDefined(this.m_targetToChase);
   wrappedMethod(context);
   if IsDefined(wheels) && wheels.InSession() && chasing {
-    wheels.Chases(owner, null);
+    TandemWheelsSync.QueueChase(owner, null);
   }
 }
 

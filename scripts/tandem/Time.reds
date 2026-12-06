@@ -989,6 +989,7 @@ public class TandemTime {
   // global factor slows every projectile entity; here the bullet, an
   // ItemObject and so a TimeDilatable like its shooter, gets the bubble's
   // factor of its own).
+  // job thread safe: from a projectile's OnProjectileInitialize, its one write is a log line's flag (a scalar); the bullet's speed is its own entity's
   public func SlowBullet(bullet: ref<ItemObject>, shooter: wref<GameObject>) -> Void {
     if !IsDefined(bullet) || !IsDefined(shooter) {
       return;
@@ -1343,7 +1344,6 @@ public final static func SetAttackBasedOnTimeDilation(owner: wref<GameObject>, w
 
 @wrapMethod(BaseBullet)
 protected cb func OnProjectileInitialize(eventData: ref<gameprojectileSetUpEvent>) -> Bool {
-  TandemNative.HookRan(n"Time.BaseBullet.OnProjectileInitialize");
   let result = wrappedMethod(eventData);
   let time = TandemTime.Of(this.GetGame());
   if IsDefined(time) {
@@ -1354,7 +1354,6 @@ protected cb func OnProjectileInitialize(eventData: ref<gameprojectileSetUpEvent
 
 @wrapMethod(BaseProjectile)
 protected cb func OnProjectileInitialize(eventData: ref<gameprojectileSetUpEvent>) -> Bool {
-  TandemNative.HookRan(n"Time.BaseProjectile.OnProjectileInitialize");
   let result = wrappedMethod(eventData);
   let time = TandemTime.Of(this.GetGame());
   if IsDefined(time) {
