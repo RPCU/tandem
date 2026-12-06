@@ -35,6 +35,16 @@ if ssh "$host" 'pgrep -af "[C]yberpunk2077.exe" | grep -v tandem-instances | gre
   exit 1
 fi
 
+# One synced tree per worktree, 3-4 GB each with its build: a tree no build
+# touched for 2 days goes (its worktree merged or gone), unless a process
+# still works in it. 30 of them filled anya's system disk (2026-12-06).
+# shellcheck disable=SC2029 # $remote and $name expand here, on purpose
+ssh "$host" "mkdir -p .cache/tandem/src && touch -c '$remote'; cd .cache/tandem/src &&
+  busy=\$(for p in /proc/[0-9]*; do readlink \$p/cwd 2>/dev/null; done | sed -n 's|.*/.cache/tandem/src/\\([^/]*\\).*|\\1|p' | sort -u);
+  find . -mindepth 1 -maxdepth 1 -type d -mtime +2 | while read -r d; do d=\${d#./};
+    [ '$name' = \"\$d\" ] && continue; printf '%s\\n' \"\$busy\" | grep -qx \"\$d\" && continue;
+    echo \"remote: pruning \$d (no build for 2 days)\" >&2; rm -rf -- \"\$d\"; done" || true
+
 if ! ssh "$host" test -d .cache/tandem/xwin/crt; then
   echo "remote: copying the Windows sysroot to $host (once)" >&2
   ssh "$host" mkdir -p .cache/tandem
