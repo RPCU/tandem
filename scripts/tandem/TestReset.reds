@@ -89,6 +89,17 @@ public class TandemTestReset {
         TandemNative.Log(s"test reset: our V healed (solo, at \(RoundF(health)) %, \(points) points)");
       }
     }
+    // The tests' NPCs, and the bodies a session left in our world (proxies
+    // of another game's NPCs, ours once it ended): a partner game kept every
+    // earlier scenario's. pair-device-distract (2026-12-06 09:08) found the
+    // partner's crowd of the scenario before still there, hostile to both
+    // Vs: it fought the partner's V by the vending machine and took every
+    // crowd NPC of both games into combat; that scenario's crowd had shared
+    // its squad with a ganger an 08:46 scenario left, held back since.
+    let left = TandemTestReset.DeleteLeftovers();
+    if left > 0 {
+      TandemNative.Log(s"test reset: \(left) NPC(s) earlier scenarios left deleted (solo)");
+    }
     if !TandemNative.IsStarted() && !TandemNative.IsConfigured() {
       TandemNative.ResetChoice();
       if TandemNative.IsConfigured() {
@@ -97,6 +108,24 @@ public class TandemTestReset {
       }
     }
     TandemNative.Log("test reset: ready (solo: nothing to reset)");
+  }
+
+  // (solo) Every body of ours tagged by a test (Tandem.Test: `device
+  // crowd`, `npc spawn`, `npc hostile`) or by a session (Tandem.Proxy,
+  // Tandem.Adopted: with no session running, none is a proxy any more):
+  // how many were asked to go.
+  public static func DeleteLeftovers() -> Int32 {
+    let entities = GameInstance.GetDynamicEntitySystem();
+    let deleted = 0;
+    let tags: array<CName> = [n"Tandem.Test", n"Tandem.Proxy", n"Tandem.Adopted"];
+    for tag in tags {
+      let ids = entities.GetTaggedIDs(tag);
+      for id in ids {
+        TandemEntities.Delete(id);
+        deleted += 1;
+      }
+    }
+    return deleted;
   }
 
   // The settle watch from now (tools/scenario.sh waits for its line).
