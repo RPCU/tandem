@@ -243,6 +243,9 @@ struct TandemNpcRules : Red::IScriptable {
     return npcs::SeatGate(streetCar, shownFor, gateAt, now);
   }
   static bool SeatsFirst(float metres, float best) { return npcs::SeatsFirst(metres, best); }
+  static bool SeatSaidAgain(bool sameSlot, std::uint32_t sent, std::uint32_t current) {
+    return npcs::SeatSaidAgain(sameSlot, sent, current);
+  }
   static float SeatEvery() { return npcs::kSeatEvery; }
 
   // The consistency checks.
@@ -373,6 +376,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcRules, "TandemNpcRules", {
   RTTI_METHOD(BodySettle);
   RTTI_METHOD(SeatGate);
   RTTI_METHOD(SeatsFirst);
+  RTTI_METHOD(SeatSaidAgain);
   RTTI_METHOD(SeatEvery);
   RTTI_METHOD(Jumped);
   RTTI_METHOD(Streamed);

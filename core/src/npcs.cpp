@@ -341,6 +341,10 @@ float SeatGate(bool streetCar, float shownFor, float gateAt, float now) {
 
 bool SeatsFirst(float metres, float best) { return best < 0.0f || metres < best; }
 
+bool SeatSaidAgain(bool sameSlot, std::uint32_t sent, std::uint32_t current) {
+  return !sameSlot || (current != 0 && current != sent);
+}
+
 bool Jumped(float checkedAt, float now, bool rebuilt, bool placed, float moved, float clockAt,
             float clock) {
   if (checkedAt > 0.0f && now - checkedAt > kCheckGap)

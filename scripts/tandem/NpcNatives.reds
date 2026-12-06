@@ -108,7 +108,8 @@ public native class TandemNpcRules extends IScriptable {
   // 3 a new body.
   public static native func ShowOutcome(ours: Int32, owner: Int32) -> Int32
   // Seats. BodySettle, SeatGate: when to look again (-1: go on); SeatsFirst:
-  // the vehicle nearest our V seats first.
+  // the vehicle nearest our V seats first; SeatSaidAgain: the owner says a
+  // seat again (its slot changed, or its vehicle's seat owner now, 0 none).
   public static native func ReattachDue(reattachAt: Float, now: Float) -> Bool
   public static native func SeatIdle(changed: Bool, retryAt: Float, now: Float) -> Bool
   public static native func Riding(mounted: Bool, rodeAt: Float, now: Float) -> Bool
@@ -119,6 +120,7 @@ public native class TandemNpcRules extends IScriptable {
   public static native func BodySettle(bodySince: Float, now: Float) -> Float
   public static native func SeatGate(streetCar: Bool, shownFor: Float, gateAt: Float, now: Float) -> Float
   public static native func SeatsFirst(metres: Float, best: Float) -> Bool
+  public static native func SeatSaidAgain(sameSlot: Bool, sent: Uint32, current: Uint32) -> Bool
   public static native func SeatEvery() -> Float
   // The consistency checks.
   public static native func Jumped(checkedAt: Float, now: Float, rebuilt: Bool, placed: Bool, moved: Float, clockAt: Float, clock: Float) -> Bool

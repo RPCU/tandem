@@ -2071,14 +2071,7 @@ public class TandemNpcs {
     let none = EntityID.FromHash(0ul);
     let slot = n"None";
     if EntityID.IsDefined(known.seatVehicle) {
-      let was = GameInstance.FindEntityByID(this.m_game, known.seatVehicle) as VehicleObject;
-      if IsDefined(was) && VehicleComponent.IsMountedToProvidedVehicle(this.m_game, known.id, was) {
-        VehicleComponent.GetMountedSlotName(this.m_game, npc, slot);
-        if !Equals(slot, known.seat) {
-          known.seat = slot;
-          TandemNative.SendNpcSeat(known.npc, known.seatOwner, slot);
-          TandemNative.LogDebug(s"npcs: \(known.npc) moved to \(NameToString(slot))");
-        }
+      if this.StillSeated(known, npc) {
         return;
       }
       known.seatVehicle = none;
@@ -2110,6 +2103,40 @@ public class TandemNpcs {
         TandemNative.LogDebug(s"npcs: \(known.npc) sits in \(NameToString(slot)) of shared vehicle \(car)");
       }
     }
+  }
+
+  // Still in the vehicle its seat was said in: said again when its seat
+  // changed, or when the street car's shared id did (the crowd gave the
+  // car's entity to another car: npcs::SeatSaidAgain).
+  private func StillSeated(known: ref<TandemNpcKnown>, npc: ref<ScriptedPuppet>) -> Bool {
+    let was = GameInstance.FindEntityByID(this.m_game, known.seatVehicle) as VehicleObject;
+    if !IsDefined(was) || !VehicleComponent.IsMountedToProvidedVehicle(this.m_game, known.id, was) {
+      return false;
+    }
+    let slot = n"None";
+    VehicleComponent.GetMountedSlotName(this.m_game, npc, slot);
+    let current = this.StreetSeatOwner(known.seatOwner, known.seatVehicle);
+    if TandemNpcRules.SeatSaidAgain(Equals(slot, known.seat), known.seatOwner, current) {
+      if current != 0u && current != known.seatOwner {
+        TandemNative.Log(s"npcs: \(known.npc)'s vehicle is shared as \(TandemStreet.CarOfSeat(current)) now (was \(TandemStreet.CarOfSeat(known.seatOwner))): its seat said again");
+        known.seatOwner = current;
+      }
+      known.seat = slot;
+      TandemNative.SendNpcSeat(known.npc, known.seatOwner, slot);
+      TandemNative.LogDebug(s"npcs: \(known.npc) moved to \(NameToString(slot))");
+    }
+    return true;
+  }
+
+  // The seat owner a street car's body is shared as now (`sent`: a street
+  // seat; 0: not a street seat, or the body not shared under any id).
+  private func StreetSeatOwner(sent: Uint32, body: EntityID) -> Uint32 {
+    let traffic = TandemTraffic.Of(this.m_game);
+    if !TandemStreet.IsStreetSeat(sent) || !IsDefined(traffic) {
+      return 0u;
+    }
+    let car = traffic.IdOfBody(body);
+    return car != 0u ? TandemStreet.SeatOwner(car) : 0u;
   }
 
   // How far this NPC is in noticing each guest's V (its detection meter,

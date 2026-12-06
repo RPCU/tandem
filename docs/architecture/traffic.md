@@ -358,7 +358,10 @@ world with it`). A guest's driver who walked to its own crowd car held
   our own instance of a placed car, a wreck), the wreck's too (an
   overturned wreck was yellow on one screen and red on its owner's,
   2026-11-23). A vehicle whose record changes under the same entity (the
-  crowd reusing a body) is gone and announced again. `street-compare`
+  crowd reusing a body) is gone and announced again; whoever sits in it
+  has its seat said again under the new id (`npcs::SeatSaidAgain`: a
+  rider seated while our traffic still named the old car kept that car's
+  id, its proxy standing beside the copy, proof-seated 2026-12-06). `street-compare`
   compares record and appearance of every vehicle on both games.
 - **The share's cap** is 96 vehicles of ours (`TandemTraffic.MaxShared`,
   48 before: a Kabuki crossing had 71 of ours within the range, most of
