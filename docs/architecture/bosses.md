@@ -220,7 +220,9 @@ of the boss's own machinery from that word.
   gone with the NPC). Commands (`tools/game.sh cmd`): `boss catalogue`,
   `boss find kind:K|name:S`, `boss spawn RECORD|kind:K|name:S [puppets]` (`puppets`: hostile
   to the puppets only, for `BOSS_LATE`), `boss
-kill`, `boss health P`, `boss effect RECORD`, `boss spot N`, `boss ai
+kill` (followed 0.5 s on: a boss its phase scripts stood up again, Chimera
+  from Phase1 to Phase2 at 70 %, is killed again without its phase effects,
+  up to 3 times), `boss health P`, `boss effect RECORD`, `boss spot N`, `boss ai
 NAME`, `boss scripted-kill`, `boss camo`, `boss cloak` (a V camo record its locomotion keeps:
   not `OpticalCamoCoolPerkShort`, which a standing V loses at once), `boss report`; queries `boss bar|effects|spots|target|targets|phase|hits|health|state`.
 
