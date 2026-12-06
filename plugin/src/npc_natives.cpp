@@ -237,8 +237,10 @@ struct TandemNpcRules : Red::IScriptable {
   static bool SeatWaits(bool hold, bool riding, bool guardOff, bool noStreetSeats, bool street) {
     return npcs::SeatWaits(hold, riding, guardOff, noStreetSeats, street);
   }
-  static float BodySince(float bodySince, float now) { return npcs::BodySince(bodySince, now); }
-  static float BodySettle(float bodySince, float now) { return npcs::BodySettle(bodySince, now); }
+  static bool FollowsSeat(bool ready, bool dead, bool down, bool seen) {
+    return npcs::FollowsSeat(ready, dead, down, seen);
+  }
+  static float BodySettle(float bodyAt, float now) { return npcs::BodySettle(bodyAt, now); }
   static float SeatGate(bool streetCar, float shownFor, float gateAt, float now) {
     return npcs::SeatGate(streetCar, shownFor, gateAt, now);
   }
@@ -372,7 +374,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcRules, "TandemNpcRules", {
   RTTI_METHOD(GuardDue);
   RTTI_METHOD(GuardOff);
   RTTI_METHOD(SeatWaits);
-  RTTI_METHOD(BodySince);
+  RTTI_METHOD(FollowsSeat);
   RTTI_METHOD(BodySettle);
   RTTI_METHOD(SeatGate);
   RTTI_METHOD(SeatsFirst);

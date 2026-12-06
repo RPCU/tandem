@@ -387,8 +387,8 @@ struct TandemTrafficRules : Red::IScriptable {
   // A round's share (OursStep: 0 dropped, 1 shared, 2 shared and near;
   // PlaceStep: 0 out of reach, 1 announced, 2 waiting for a place).
   static bool Afoot(bool mounted, bool hidden) { return traffic::Afoot(mounted, hidden); }
-  static bool WantsRiders(bool mine, float nearestOther) {
-    return traffic::WantsRiders(mine, nearestOther);
+  static bool AsksRiders(bool mine, float nearestOther, bool due, bool asked) {
+    return traffic::AsksRiders(mine, nearestOther, due, asked);
   }
   static float RiderInterval() { return traffic::kRiderInterval; }
   static bool LeavesOneSided(bool body, bool away, bool owns, bool seated, bool taken,
@@ -611,7 +611,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemTrafficRules, "TandemTrafficRules", {
   RTTI_METHOD(Waits);
   RTTI_METHOD(Swaps);
   RTTI_METHOD(Afoot);
-  RTTI_METHOD(WantsRiders);
+  RTTI_METHOD(AsksRiders);
   RTTI_METHOD(RiderInterval);
   RTTI_METHOD(LeavesOneSided);
   RTTI_METHOD(OursStep);

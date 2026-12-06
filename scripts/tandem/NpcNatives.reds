@@ -116,8 +116,8 @@ public native class TandemNpcRules extends IScriptable {
   public static native func GuardDue(guardAt: Float, now: Float) -> Bool
   public static native func GuardOff(id: String, over: Bool, player: Uint32, you: Uint32) -> Bool
   public static native func SeatWaits(hold: Bool, riding: Bool, guardOff: Bool, noStreetSeats: Bool, street: Bool) -> Bool
-  public static native func BodySince(bodySince: Float, now: Float) -> Float
-  public static native func BodySettle(bodySince: Float, now: Float) -> Float
+  public static native func FollowsSeat(ready: Bool, dead: Bool, down: Bool, seen: Bool) -> Bool
+  public static native func BodySettle(bodyAt: Float, now: Float) -> Float
   public static native func SeatGate(streetCar: Bool, shownFor: Float, gateAt: Float, now: Float) -> Float
   public static native func SeatsFirst(metres: Float, best: Float) -> Bool
   public static native func SeatSaidAgain(sameSlot: Bool, sent: Uint32, current: Uint32) -> Bool

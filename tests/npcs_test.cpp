@@ -562,8 +562,18 @@ TEST_CASE("npcs: a proxy's seat waits for our V on foot, the guard, its body, on
   CHECK_FALSE(npcs::SeatWaits(false, true, false, false, false));
   CHECK(npcs::SeatWaits(false, false, false, true, true));
   CHECK_FALSE(npcs::SeatWaits(false, false, false, true, false));
-  CHECK(npcs::BodySince(0.0f, 4.0f) == 4.0f);
-  CHECK(npcs::BodySince(3.0f, 4.0f) == 3.0f);
+  // Its seat followed from its body's coming, before our controller; never
+  // dead, nor laid down before it is ready.
+  CHECK(npcs::FollowsSeat(true, false, false, true));
+  CHECK(npcs::FollowsSeat(true, false, true, true));
+  CHECK(npcs::FollowsSeat(false, false, false, true));
+  CHECK_FALSE(npcs::FollowsSeat(false, false, false, false));
+  CHECK_FALSE(npcs::FollowsSeat(false, false, true, true));
+  CHECK_FALSE(npcs::FollowsSeat(true, true, false, true));
+  CHECK_FALSE(npcs::FollowsSeat(false, true, false, true));
+  // kBodySettle from its body's coming: a body here 1 s sits at once, before
+  // kRigLoad (2 s) puts our controller on.
+  CHECK(npcs::kBodySettle < npcs::kRigLoad);
   CHECK(npcs::BodySettle(4.0f, 4.5f) == 4.75f);
   CHECK(npcs::BodySettle(4.0f, 5.0f) == -1.0f);
   // A fresh street car: half a second; the game-wide gate: its time.

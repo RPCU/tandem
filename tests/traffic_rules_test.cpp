@@ -217,6 +217,12 @@ TEST_CASE("traffic rules: a round's share: ours kept or dropped, new ones held, 
   CHECK_FALSE(traffic::WantsRiders(true, traffic::kRiderReach + 0.1f));
   CHECK_FALSE(traffic::WantsRiders(false, 5.f));
   CHECK(traffic::kRiderReach < traffic::kRiderKeep);
+  // Asked twice a second, and a car just come within reach on its round.
+  CHECK(traffic::AsksRiders(true, 10.f, true, true));
+  CHECK(traffic::AsksRiders(true, 10.f, false, false));
+  CHECK_FALSE(traffic::AsksRiders(true, 10.f, false, true));
+  CHECK_FALSE(traffic::AsksRiders(true, traffic::kRiderReach + 0.1f, true, false));
+  CHECK_FALSE(traffic::AsksRiders(false, 10.f, true, false));
   // One of ours where another game runs our area, nobody at its wheel.
   CHECK(traffic::LeavesOneSided(true, false, false, false, false, 1));
   CHECK(traffic::LeavesOneSided(true, false, false, false, false, 1 | 4 | 32));

@@ -330,15 +330,25 @@ world with it`). A guest's driver who walked to its own crowd car held
   game, §13.231; `tests/riders_thunk_test.cpp`), and asks the occupant spawner of
   each car of ours within `traffic::kRiderReach` (45 m) of another V for
   its own spawn (`TandemWheels.SetPartnerPlaces`, `SpawnRiders`;
-  `engine/riders.cpp`); the riders of the cars asked are read every NPC
+  `engine/riders.cpp`), a car just come within reach on the round it comes
+  (`traffic::AsksRiders`: one the crowd spawned 29 m from the partner had
+  waited 0.54 s); the riders of the cars asked are read every NPC
   round (`TandemTraffic.AskedRiders`, `Npcs.reds` `AddAsked`), the rest
-  seat by seat as above. From a car entering 45 m of the partner to its
-  riders seated there: their spawn, at most 0.1 s to be shared, their
-  bodies' 2 s before our controller (`npcs::kRigLoad`), 1 s more
-  (`kBodySettle`) and the seat gate, 3.5 s at best: a car at 8 m/s covers
-  the 25 m to 20 m of the partner in about 3 s, so its riders sit there
-  as it comes close (at 20 m and 25 m of keep, 2026-12-06, a passing car
-  reached the partner empty and left before they sat). Off (degraded `partner riders`): such a car has nobody at its
+  seat by seat as above. A proxy's seat is followed from its body's coming,
+  before our controller (`npcs::FollowsSeat`): seated `kBodySettle` (1 s)
+  after its body came, which our controller's `npcs::kRigLoad` (2 s) had
+  pushed to 3 s; one seated before then keeps the seat's controller, ours
+  going on once it is out of the seat (`Attach`). From a car entering 45 m
+  of the partner to its riders seated there: their spawn, at most 0.1 s to
+  be shared, 1 s, and the seat gate (one a second; a car's copy here 2 s,
+  `npcs::kFreshCar`), 1.5 s at best: a car at 8 m/s covers the 25 m to
+  20 m of the partner in about 3 s. Timeline of a car the crowd spawned
+  29 m from the partner (pair-partner-riders, 2026-12-06 11:55): its copy
+  there at 29.39, its riders asked at 29.93, shared at 30.13, their bodies
+  at 30.22, our controller at 32.21, seated at 33.28 and 34.28 (the gate);
+  it had passed 14 m from the partner at 31.16 and stopped 50 m off. Its
+  copy's 2 s (`kFreshCar`) alone puts a seat at 31.4: a car born that near
+  the partner is still empty there for its first 2 s. Off (degraded `partner riders`): such a car has nobody at its
   wheel on either game. pair-partner-riders checks it.
 - **Headlights** are the owner's (flag 32 of the state: a light mode, and
   the car on; a parked crowd car has the mode and is off): a copy gets the

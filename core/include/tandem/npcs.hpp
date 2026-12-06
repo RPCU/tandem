@@ -347,12 +347,19 @@ bool GuardOff(std::string_view id, bool over, std::uint32_t player, std::uint32_
 // It waits out of sight rather than sit: held (a test, or the guard off),
 // our V riding with the guard off, or a street seat with street seats off.
 bool SeatWaits(bool hold, bool riding, bool guardOff, bool noStreetSeats, bool street);
+// Its seat is followed once its body is here (`seen`), before our controller
+// (kRigLoad): a seat said is taken kBodySettle after the body came, not
+// kRigLoad + kBodySettle (the riders of a car passing 14 m from the
+// partner sat 3 and 4 s after their bodies came, the car gone by:
+// pair-partner-riders, 2026-12-06); never a body laid down (down) before
+// it is ready, nor a dead one.
+bool FollowsSeat(bool ready, bool dead, bool down, bool seen);
 // Not in the frames its body comes: seated kBodySettle after it came
-// (bodySince 0: not seen yet, from now), looked at again kBodyRetry later.
+// (`bodyAt`, when its body was first seen here), looked at again kBodyRetry
+// later.
 inline constexpr float kBodySettle = 1.0f;
 inline constexpr float kBodyRetry = 0.25f;
-float BodySince(float bodySince, float now);
-float BodySettle(float bodySince, float now); // when to look again, -1: settled
+float BodySettle(float bodyAt, float now); // when to look again, -1: settled
 // One seat a second, game-wide (kSeatEvery), and none into a street car's
 // body that came less than kFreshCar ago: when to look again, -1: seat it.
 inline constexpr float kSeatEvery = 1.0f;

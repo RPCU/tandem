@@ -326,21 +326,22 @@ public class TandemTraffic {
   // (the viewers past the first, our V) go to the population system, which
   // keeps the bodies near them in our world, and each car of ours near one
   // of them has its occupant spawner spawn its riders; the seats are then
-  // read and shared as near our V (OurRiders, Npcs.reds RefreshSeated).
+  // read and shared as near our V (OurRiders, Npcs.reds RefreshSeated). A
+  // car just come within reach is asked on its round, not up to half a
+  // second later (traffic::AsksRiders).
   private func Riders(viewers: array<Vector4>) -> Void {
-    if this.m_now - this.m_ridersAt < TandemTrafficRules.RiderInterval() && this.m_now >= this.m_ridersAt {
-      return;
-    }
-    this.m_ridersAt = this.m_now;
+    let due = !(this.m_now - this.m_ridersAt < TandemTrafficRules.RiderInterval() && this.m_now >= this.m_ridersAt);
     let others: array<Vector4>;
     let i = 1;
     while i < ArraySize(viewers) {
       ArrayPush(others, viewers[i]);
       i += 1;
     }
-    TandemWheels.SetPartnerPlaces(others);
-    ArrayClear(this.m_askedBodies);
-    let asked = 0;
+    if due {
+      this.m_ridersAt = this.m_now;
+      TandemWheels.SetPartnerPlaces(others);
+      ArrayClear(this.m_askedBodies);
+    }
     for car in this.m_cars {
       let body = car.mine && ArraySize(others) > 0 ? TandemTraffic.Body(this.m_game, car.body) : null;
       if IsDefined(body) {
@@ -349,12 +350,13 @@ public class TandemTraffic {
         for other in others {
           nearest = MinF(nearest, Vector4.Distance(here, other));
         }
-        if TandemTrafficRules.WantsRiders(car.mine, nearest) && TandemWheels.SpawnRiders(body) {
-          asked += 1;
-          ArrayPush(this.m_askedBodies, body.GetEntityID());
+        let id = body.GetEntityID();
+        if TandemTrafficRules.AsksRiders(car.mine, nearest, due, ArrayContains(this.m_askedBodies, id)) && TandemWheels.SpawnRiders(body) {
+          ArrayPush(this.m_askedBodies, id);
         }
       }
     }
+    let asked = ArraySize(this.m_askedBodies);
     if asked != this.m_ridersAsked {
       this.m_ridersAsked = asked;
       TandemNative.LogDebug(s"street: \(asked) car(s) of ours near another V asked for their riders");
