@@ -75,6 +75,10 @@ public class TandemPuppet {
   // DriveContact), on the body it was turned off on.
   public let colliderOff: Bool;
   public let colliderBody: EntityID;
+  // Its body kept by our controller against the game's own (PuppetDriving
+  // .reds DriveBody), on the body it was told for.
+  public let keepsBody: Bool;
+  public let keptBody: EntityID;
   // Consistency (CheckPuppets): since when its player is not in the session.
   public let orphanSince: Float;
 }

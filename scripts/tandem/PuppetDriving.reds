@@ -86,6 +86,7 @@ public abstract class TandemPuppetDriving {
         puppet.controlled = TandemNative.AttachController(puppet.player, entity);
       }
     }
+    TandemPuppetDriving.KeepBody(system, puppet, entities, mirror);
     // (TakeSnap takes the snap: asked only of a controlled body.)
     if puppet.controlled && TandemNative.TakeSnap(puppet.player) {
       TandemPuppetDriving.SnapPuppet(system, puppet);
@@ -95,6 +96,32 @@ public abstract class TandemPuppetDriving {
       TandemVisibility.Show(system.GetGameInstance(), puppet.player, n"arrival", TandemPuppetDriving.ArrivalFade());
       TandemNative.Log(s"player \(puppet.player): arrived, faded in");
     }
+  }
+
+  // Its body kept by our controller against the game's own controllers
+  // (core puppets::KeepsBody; the plugin's AttachController hook refuses
+  // one of no priority, and lets one in while the puppet is seated, riding
+  // or held): an NPC's knife hits on the guest's copy took the slot from
+  // ours on the host and kept it, the copy pushed 7 m off the guest's V,
+  // and the guest's block met swings from a proxy that faced that copy
+  // instead (pair-blade-deflect 2026-12-06, research §13.219). Told on a
+  // change, and again on a new body (the plugin's slot starts unkept).
+  public static func KeepBody(system: ref<TandemSystem>, puppet: ref<TandemPuppet>, entities: ref<DynamicEntitySystem>, mirror: Bool) -> Void {
+    let body = entities.GetEntity(puppet.id) as ScriptedPuppet;
+    let keep = false;
+    if IsDefined(body) {
+      let mounted = GameInstance.GetMountingFacility(system.GetGameInstance()).IsMountedToAnything(puppet.id);
+      let inSpot = GameInstance.GetWorkspotSystem(system.GetGameInstance()).IsActorInWorkspot(body);
+      let busy = IsDefined(system.m_activities) && system.m_activities.Busy(puppet.player);
+      keep = TandemPuppetRules.KeepsBody(mirror, puppet.controlled, mounted, inSpot, busy);
+    }
+    if Equals(keep, puppet.keepsBody) && puppet.id == puppet.keptBody {
+      return;
+    }
+    puppet.keepsBody = keep;
+    puppet.keptBody = puppet.id;
+    TandemNative.KeepPuppetController(puppet.player, keep);
+    TandemNative.LogDebug(s"player \(puppet.player): its body \(keep ? "kept by our controller" : "free for the game's controllers")");
   }
 
   // Its collider against our V (core puppets::ColliderOff): off while our V

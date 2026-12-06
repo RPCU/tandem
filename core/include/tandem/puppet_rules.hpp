@@ -37,6 +37,15 @@ bool Posed(bool dressed, bool mirror);
 // (a seat detached it); attached when its player wants one.
 bool ReattachDue(bool controlled, float reattachAt, float now);
 bool ControllerDue(bool mirror, bool controlled, bool wants);
+// Its body kept by our controller against the game's own (the plugin's
+// AttachController hook refuses one of no priority; a seat, a ride or a
+// hold lets it in at once): its player's stream places it, and an NPC's hit
+// on it took the slot from ours on the host, which never came back, so the
+// knife fighter pushed the copy 7 m off the guest's V and swung at it there
+// (pair-blade-deflect 2026-12-06, research §13.219). Not in the mirror
+// experiment, not before ours is on it, nor while mounted, in a workspot or
+// busy in an activity (what places it then).
+bool KeepsBody(bool mirror, bool controlled, bool mounted, bool inWorkspot, bool busy);
 // Faded in once its arrival's jump is done.
 bool ArrivalDue(float arrivalAt, float now);
 // Its collider against our V (players.md, "Two Vs on one spot"). Each game

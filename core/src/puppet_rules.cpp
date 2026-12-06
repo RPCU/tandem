@@ -43,6 +43,10 @@ bool ControllerDue(bool mirror, bool controlled, bool wants) {
   return !mirror && !controlled && wants;
 }
 
+bool KeepsBody(bool mirror, bool controlled, bool mounted, bool inWorkspot, bool busy) {
+  return !mirror && controlled && !mounted && !inWorkspot && !busy;
+}
+
 bool ArrivalDue(float arrivalAt, float now) { return arrivalAt > 0.0f && now >= arrivalAt; }
 
 bool ColliderOff(bool off, float flat, float rise) {

@@ -885,8 +885,9 @@ public:
   // The animation thread saw a puppet whose movement needs our controller.
   void RequestController(std::uint64_t entityHash);
   bool TakeControllerRequest(proto::PlayerId player);
-  // Game thread: our controller keeps this NPC proxy's body against the
-  // game's own controllers (npcs::KeepsController). Any thread (the
+  // Game thread: our controller keeps this puppet's body against the
+  // game's own controllers (an NPC proxy's, npcs::KeepsController; a remote
+  // V's, puppets::KeepsBody). Any thread (the
   // AttachController hook): whether one of the game's is refused for it now:
   // kept, and neither held, seated nor riding (what places it then may).
   void KeepPuppetController(proto::PlayerId player, bool keep);

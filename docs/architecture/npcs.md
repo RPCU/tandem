@@ -173,7 +173,10 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   the plugin's `AttachController` hook refuses the game's controllers of
   no priority for it (`npcs::KeepsController`, `TandemNpcs.HoldBody`): its behaviour's
   combat moves had walked a knife fighter's copy 7 m off, so a guest's
-  block met a swing from elsewhere (§13.219).
+  block met a swing from elsewhere (§13.219). A remote V's puppet is kept
+  the same way (`puppets::KeepsBody`, `TandemPuppetDriving.KeepBody`): the
+  host's copy of a guest's V, its controller taken at a knife's first
+  blow, was pushed 7 m off its V, the NPC and its proxy with it (§13.225).
   Verified 2026-11-18 with the game as a guest of a replayed recording: 10
   proxies, 0.00–0.03 m from their tracks, walking when the host's NPC
   walks. A guest's own NPCs are never the world's: in a session its

@@ -83,14 +83,15 @@ void DetourSetAnimation(void *controller, AnimationData &data) {
 
 // A controller of the game's for a body ours moves: refused, as the engine
 // refuses one of a lower priority (its caller keeps it), while our
-// controller keeps that NPC proxy (Runtime::RefusesController). Its own
-// behaviour tree runs with its brain off: a combat move took the slot and
-// walked the copy 6.5 to 7 m off its owner's NPC, which hit our V from there
-// (research §13.219). Only a controller of no priority (its dword at +0xC:
-// what ours, at 0, could never refuse by the engine's rule); one with a
-// priority (a synced animation's, a workspot's, if they carry one) still
-// takes the slot, said. Any thread: reads the slot, our controller and the
-// puppet slots, takes no lock across the engine's call, logs after.
+// controller keeps that body (Runtime::RefusesController): an NPC proxy's,
+// whose behaviour tree runs with its brain off (a combat move took the slot
+// and walked the copy 6.5 to 7 m off its owner's NPC, which hit our V from
+// there), or a remote V's (an NPC's knife hits took the slot from ours on
+// the host, and the copy was pushed 7 m off its V; research §13.219). Only a controller of no
+// priority (its dword at +0xC: what ours, at 0, could never refuse by the engine's rule); one with
+// a priority (a synced animation's, a workspot's, if they carry one) still takes the slot, said.
+// Any thread: reads the slot, our controller and the puppet slots, takes no lock across the
+// engine's call, logs after.
 void DetourAttach(RED4ext::move::Component *move, void *incoming) {
   if (g_movementOn.load(std::memory_order_relaxed) && move && incoming) {
     const auto *current = *reinterpret_cast<ControllerHead *const *>(

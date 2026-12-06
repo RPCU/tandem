@@ -57,6 +57,12 @@ TEST_CASE("puppets: posed, its controller back on foot or when wanted, its arriv
   CHECK_FALSE(puppets::ControllerDue(true, false, true));
   CHECK_FALSE(puppets::ControllerDue(false, true, true));
   CHECK_FALSE(puppets::ControllerDue(false, false, false));
+  CHECK(puppets::KeepsBody(false, true, false, false, false));
+  CHECK_FALSE(puppets::KeepsBody(true, true, false, false, false));
+  CHECK_FALSE(puppets::KeepsBody(false, false, false, false, false));
+  CHECK_FALSE(puppets::KeepsBody(false, true, true, false, false));
+  CHECK_FALSE(puppets::KeepsBody(false, true, false, true, false));
+  CHECK_FALSE(puppets::KeepsBody(false, true, false, false, true));
   CHECK(puppets::ArrivalDue(1.0f, 1.0f));
   CHECK_FALSE(puppets::ArrivalDue(1.0f, 0.9f));
   CHECK_FALSE(puppets::ArrivalDue(0.0f, 5.0f));
