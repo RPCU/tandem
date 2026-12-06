@@ -43,7 +43,7 @@ order to verify it in; update the tags here as each line is proven.
 | Teleport                             | yes            | `TeleportationFacility.Teleport`                                                 | `cmd teleport` (existing) |
 | Look / aim at a point                | yes            | `TargetingSystem.LookAt(player, AimRequest)`                                     | `act look`                |
 | Draw, holster, pick a weapon slot    | yes            | `EquipmentSystemWeaponManipulationRequest`                                       | `act equip`               |
-| Fire the weapon in hand              | likely         | `QuestForceShoot` blackboard bool + per-frame `questForceShoot` PSM parameter    | `act fire`                |
+| Fire the weapon in hand              | **no**         | `QuestForceShoot` arms the shoot decisions; they still want the input (§14.1.4)  | the pad (`act fire` kept) |
 | Reload                               | shortcut only  | `WeaponObject.StartReload` (no animation; the real one is input)                 | `act reload`              |
 | Melee attack, grenade throw          | **no**         | read from the input system by the state machine                                  | the pad                   |
 | Sandevistan and other activated OS   | yes            | `ItemActionsHelper.UseItem`, or the `requestSandevistanActivation` PSM parameter | `act ability`             |
@@ -130,10 +130,14 @@ order to verify it in; update the tags here as each line is proven.
   shot being possible. No vanilla script writes either (quests do,
   natively). `Pilot.reds` sets the bool and queues a
   `PSMPostponedParameterBool{id = n"questForceShoot", value = true}` on V
-  every frame while firing. It is the player's own weapon state machine,
-  so ammo, recoil, sound and our `Shots.reds` hooks apply. **The least
-  certain action here**; the pad's right trigger is the fallback the
-  routines use. `[2.5-untested]`
+  every frame while firing. It fires nothing: both enter conditions
+  (final.reds (2.50):551099, 551319) first require
+  `m_forcedShoot || m_inputValue > 0.00`, the `RangedAttack` input or a
+  Valentinos frenzy shoot state, before the parameter is read. In game,
+  twelve `act fire 0.6` from a car seat with the gun drawn (VehicleCombat
+  mode 2) shot nothing on either game (pair-car-gunfight, 2026-12-06).
+  Routines fire with the pad's right trigger (left mouse), seated too.
+  `[broken-on-2.5]`
 - Reload: `WeaponObject.StartReload(opt duration)` (`:54046`) refills
   without the state machine (vanilla: an instant reload perk, `:524833`).
   The animated reload reads the input buffer. `[2.5-untested]`
