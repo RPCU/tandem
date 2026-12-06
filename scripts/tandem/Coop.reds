@@ -1906,6 +1906,42 @@ protected cb func OnMenuItemActivated(index: Int32, target: ref<ListItemControll
   return true;
 }
 
+// A guest's save in a session (progression.md, "A guest's save in a
+// session"): the game's save keys save our V alone, never the host's world.
+// Each wrap only asks TandemProgress.AskSave (an atomic, any thread), which
+// holds the save for Saves.reds' tick when it is ours; anyone else's is the
+// game's own, locks and all. The pause menu's Save would open the save list
+// (a save of the world as it is): ours closes the menu instead, since the
+// pause menu pauses our tick.
+@wrapMethod(PauseMenuGameController)
+private final func HandlePressToSaveGame(target: wref<inkWidget>) -> Void {
+  if TandemProgress.AskSave() {
+    this.PlaySound(n"Button", n"OnPress");
+    this.m_menuEventDispatcher.SpawnEvent(n"OnClosePauseMenu");
+    return;
+  }
+  wrappedMethod(target);
+}
+
+@wrapMethod(PauseMenuGameController)
+private final func HandlePressToQuickSaveGame() -> Void {
+  if TandemProgress.AskSave() {
+    this.PlaySound(n"Button", n"OnPress");
+    this.m_menuEventDispatcher.SpawnEvent(n"OnClosePauseMenu");
+    return;
+  }
+  wrappedMethod();
+}
+
+// The quick save key in play (the HUD's menu controller).
+@wrapMethod(gameuiInGameMenuGameController)
+private final func HandleQuickSave() -> Void {
+  if TandemProgress.AskSave() {
+    return;
+  }
+  wrappedMethod();
+}
+
 // Esc in the pause menu is not the controller's input: the menu scenario
 // takes it (MenuScenario_PauseMenu.OnBack, GoBack), which closes the whole
 // pause menu from pause_menu, whatever the page. The scenario asks the

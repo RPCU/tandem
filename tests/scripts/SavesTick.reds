@@ -80,6 +80,42 @@ public abstract class VmStubsSavesTick {
     return 0;
   }
 
+  // The save keys' ask (AskSave), held for the tick: taken once.
+  public static func TandemProgress_TakeSave() -> Bool {
+    let asked = TandemVmGetInt("saveAsked") != 0;
+    TandemVmSetInt("saveAsked", 0);
+    return asked;
+  }
+
+  public static func TandemProgress_CanRejoin() -> Bool {
+    return TandemVmGetInt("keepRejoin") != 0;
+  }
+
+  // As core/src/progress.cpp GuestSaveOf (HomeStep 1: the join's save).
+  public static func TandemSaveRules_GuestSaveOf(guest: Bool, overlay: Bool, home: Int32, underway: Bool, rejoinable: Bool, blocked: Bool) -> Int32 {
+    if !guest {
+      return 0;
+    }
+    if underway {
+      return 4;
+    }
+    if overlay {
+      return 1;
+    }
+    if home == 1 {
+      return 3;
+    }
+    if !rejoinable {
+      return 5;
+    }
+    return blocked ? 6 : 2;
+  }
+
+  public static func TandemSaveRules_GuestSaveName(save: Int32) -> String {
+    let names = ["game", "character", "checkpoint", "join saving", "underway", "no rejoin", "blocked"];
+    return save >= 0 && save < 7 ? names[save] : "?";
+  }
+
   public static func TandemProgress_CheckpointMinutes() -> Int32 {
     return TandemVmGetInt("checkpointMinutes");
   }
@@ -110,6 +146,10 @@ public class VmSavesSystem extends TandemSystem {
   }
 
   public func CheckpointBlocker() -> String {
+    return this.vmBlocker;
+  }
+
+  public func SaveBlocker() -> String {
     return this.vmBlocker;
   }
 
@@ -299,6 +339,56 @@ public class TandemVmTestSavesTick {
     TandemVmSetInt("checkpointMinutes", 5);
     TandemVmTestSavesTick.Tick(host, 1000.0);
     TandemVmEqualInt(ArraySize(hostSystem.vmAsked), 0, "the host makes none");
+  }
+
+  // A guest's save (the save keys, held for the tick): in its own world a
+  // checkpoint, said when it cannot leave or join again; in the host's
+  // world its V's record (none in the VM: said as not written); the host's
+  // is not ours.
+  public static func TestGuestSave() -> Void {
+    let saves = TandemVmTestSavesTick.Saves(2u);
+    let system = TandemVmGet("vmSavesSystem") as VmSavesSystem;
+    TandemVmSetInt("leaveStep", 1);
+    TandemVmSetInt("hwOverlay", 0);
+    TandemVmSetInt("keepRejoin", 1);
+    TandemVmTestSavesTick.Tick(saves, 1.0);
+    TandemVmEqualInt(ArraySize(system.vmAsked), 0, "nothing asked: nothing done");
+    TandemVmSetInt("saveAsked", 1);
+    TandemVmTestSavesTick.Tick(saves, 2.0);
+    TandemVmAssert(StrContains(TandemVmGetStr("logAll"), "save: asked as a guest: checkpoint"), "our own world: a checkpoint");
+    TandemVmEqualInt(ArraySize(system.vmAsked), 1, "it leaves");
+    TandemVmEqualStr(system.vmAsked[0], "leave Checkpoint-Saving", "to save and join again");
+    TandemVmEqualStr(saves.VmTestUnderway(), "exit 0 checkpoint true offering false", "under way");
+    // Asked again while it is under way: it saves already.
+    TandemVmSetInt("saveAsked", 1);
+    TandemVmTestSavesTick.Tick(saves, 3.0);
+    TandemVmAssert(StrContains(TandemVmGetStr("logAll"), "save: asked as a guest: underway"), "under way");
+    TandemVmEqualInt(ArraySize(system.vmAsked), 1, "no second leave");
+    // In combat: said why, no leave.
+    let blocked = TandemVmTestSavesTick.Saves(2u);
+    let blockedSystem = TandemVmGet("vmSavesSystem") as VmSavesSystem;
+    blockedSystem.vmBlocker = "Exit-Why-Combat";
+    TandemVmSetInt("saveAsked", 1);
+    TandemVmTestSavesTick.Tick(blocked, 10.0);
+    TandemVmEqualStr(TandemVmGetStr("notice"), "Saves-GuestBlocked: Co-op: your V cannot be saved right now (you are in combat)", "why, said");
+    TandemVmEqualInt(ArraySize(blockedSystem.vmAsked), 0, "no leave");
+    // A session it cannot join again by itself: said.
+    let alone = TandemVmTestSavesTick.Saves(2u);
+    TandemVmSetInt("keepRejoin", 0);
+    TandemVmSetInt("saveAsked", 1);
+    TandemVmTestSavesTick.Tick(alone, 20.0);
+    TandemVmAssert(StrBeginsWith(TandemVmGetStr("notice"), "Saves-GuestNoRejoin: "), "no rejoin, said");
+    // The host's world: the record (no story system in the VM: not written, said).
+    let character = TandemVmTestSavesTick.Saves(2u);
+    let characterSystem = TandemVmGet("vmSavesSystem") as VmSavesSystem;
+    TandemVmSetInt("hwOverlay", 1);
+    TandemVmSetInt("keepRejoin", 1);
+    TandemVmSetInt("saveAsked", 1);
+    TandemVmTestSavesTick.Tick(character, 30.0);
+    TandemVmAssert(StrContains(TandemVmGetStr("logAll"), "save: asked as a guest: character"), "the host's world: our V alone");
+    TandemVmAssert(StrBeginsWith(TandemVmGetStr("notice"), "Saves-GuestFailed: "), "not written in the VM: said");
+    TandemVmEqualInt(ArraySize(characterSystem.vmAsked), 0, "never a leave");
+    TandemVmSetInt("hwOverlay", 0);
   }
 
   // The pause menu's Exit saves first while a session owes our V.

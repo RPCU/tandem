@@ -949,6 +949,17 @@ public class TandemSystem extends ScriptableSystem {
     }
     let dry = StrEndsWith(command, " dry");
     let anyway = StrContains(command, " anyway");
+    if Equals(command, "save") || Equals(command, "save dry") {
+      // As the quick save key: held for the tick when ours (a guest in a
+      // session), else the game's own save, which a command never makes.
+      if !TandemProgress.AskSave() {
+        TandemNative.Log("save: not a guest in a session: the game's own save (not made by a command)");
+      } else if dry {
+        TandemProgress.TakeSave();
+        this.m_saves.GuestSave(true);
+      }
+      return;
+    }
     if StrBeginsWith(command, "checkpoint") {
       let why = this.CheckpointBlocker();
       if StrLen(why) > 0 {
