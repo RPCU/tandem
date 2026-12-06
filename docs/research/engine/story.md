@@ -1940,9 +1940,49 @@ theirs` 44 ms after the guest's play began (10:25:00.679). `test choice`
   (2026-12-06 10:24:53); `scene play state` read 3.883 m (host) and 3.889 m
   (guest, 5 runs) from the `misty-counter` fixture; the guest's own Misty,
   lent, was in a workspot (not moved). The guest's hub came up from there
-  all the same (the choice's reach, 2.8 m, §13.216, is not from her
-  meditation spot's root as read). [2.5-verified]
+  for 0.34 s only: out of the choice's reach (§13.243). [2.5-verified]
 - **Built** (`Npcs.reds` `Suppress`): our own copy of an NPC another game
   runs that a scene holds within 6 m of our V (`npcs::Lend` now) is lent at
   once, never pacified or faded first; `listen: our conversation's hub
 up|gone` logs the owner's hub. [unverified]
+
+### 13.243 What takes a default dialogue's hub 0.3 s after it comes up: its talk choice is a pie in front of the actor, and V stood behind Misty (pair-listen-vendor, pair-listen-host); Viktor's dialogue starts within 8 m (2026-12-06, both games' logs of pair-listen-vendor 14:44 and pair-listen-host 02:46, the 2.50 archives with `tools/archive/cr2w.py` and `task re:sectors`, the RTTI dump)
+
+- **The hub goes on the host too, with nothing of co-op on it**:
+  pair-listen-host 2026-12-06 02:46, the host's own `misty_default`
+  (`live_in`) at the `misty-counter` fixture, Misty 3.883 m off: `choice:
+our hub 8 sent (6 options)` at 13.634, `choice: our hub closed` at
+  13.895 (+0.26 s), `test choice` 0 hubs 8 s on; no quest freeze, no lent
+  twin, no replayed scene on that game. On the guest (pair-listen-vendor
+  14:44, 3.889 m) `listen: our conversation's hub up` at 53.099, `gone` at
+  53.442 (+0.34 s), 10 s before its Misty was lent, with no hub write of
+  ours between (`Dialogue.reds` logs each: no `choice: hub closed|shown`).
+  The freeze of story phase `0x1361aa1a` 0.16 s later came after; the host's
+  replayed mq033 scene began 2.7 s before the guest's play. [2.5-verified]
+- **`misty_default`'s talk choice is a pie on Misty's front**: choice node
+  4 (`misty_default_choicehub`) is `attachToActor` actor 0 (Misty), its
+  `scnInteractionShapeParams` preset `small`, ranges 2.8 m, yaw limit 82°;
+  the shape params' fields are those of `gameinteractionsPieDefinition`
+  (`center` ← `offset`, `radius` ← range, `angle` ← yaw limit,
+  `baseLength`, `halfExtentZ` ← height): a sector set in the actor's frame
+  (`scnChoiceNodeNsSizePreset` has `Dialogue` and `Dialogue360`). Misty
+  meditates at `mq033_misty_meditation` facing her altar (statue, candles,
+  a shard case 0.76 m in front at 1.2 m up): V at her counter is 3.9 m
+  off and behind her, out of both; nowhere in front of her within 2.8 m is
+  floor. mq033's own talk choice there (`mq033_1_first_grafitti.scene` node
+  4, default preset, 360°) stays up on the host at her counter (hub 8,
+  1 option, 14:44:49 on). [2.5-static]
+- **Why it shows first** (0.26-0.34 s): the choice node publishes its hub
+  before the interaction system's first test of the pie. [inferred]
+- **Viktor's**: `victor_vector_default.scene`'s talk choices are
+  `attachToActor` Viktor, default preset, 360° (mq033's shape): from
+  `vik-stool`, 1.3 m off, in reach whatever way V faces (pair-listen-npc
+  ran there 2026-12-06 08:22 and 10:32: screenshots kept, no failure
+  evidence). `default_dialogs.questphase`
+  starts it (`victor_vector_default_start`) from pause condition 22:
+  the player within 8 m of `#victor_vector`. A host V nearer than that has
+  its own Viktor dialogue; `vik-garage` (`q101_ws_gar_sob_start`, 9.0 m
+  from his stool) is beyond. [2.5-static]
+- **Built**: pair-listen-vendor, -host and -far play Viktor's dialogue at
+  `vik-stool` (the vendor's host at `vik-garage`), not Misty's at her
+  counter. [unverified]
