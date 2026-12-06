@@ -235,6 +235,9 @@ TANDEM_SAID_BY(Either, CorpsePose)
 TANDEM_SAID_BY(Either, PropStates)
 TANDEM_SAID_BY(Either, PropRest)
 TANDEM_SAID_BY(Either, PropPush)
+// A push the prop's game cannot give: its answer, to the pusher (stamped:
+// owner).
+TANDEM_SAID_BY(Either, PropRefused)
 // A boss's scripted state: its owner's word (OwnedBy), never ours back.
 TANDEM_SAID_BY(Either, BossState)
 // An NPC's attitude to each V: its owner's word (OwnedBy), never ours back.
@@ -356,7 +359,8 @@ p::PlayerId *SenderOf(p::Message &message) {
                       std::is_same_v<M, p::TimeSkipVote> || std::is_same_v<M, p::Trade>)
           return &m.from;
         else if constexpr (std::is_same_v<M, p::TrafficLights> ||
-                           std::is_same_v<M, p::PropStates> || std::is_same_v<M, p::PropRest>)
+                           std::is_same_v<M, p::PropStates> || std::is_same_v<M, p::PropRest> ||
+                           std::is_same_v<M, p::PropRefused>)
           return &m.owner;
         else if constexpr (std::is_same_v<M, p::PropPush>)
           return &m.player;
@@ -1106,6 +1110,8 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
           finite = Finite(m.position) && Finite(m.velocity);
           timeUs = m.timeUs;
           inRange = m.entity != 0;
+        } else if constexpr (std::is_same_v<M, p::PropRefused>) {
+          inRange = m.entity != 0 && static_cast<std::uint8_t>(m.reason) <= p::kPropRefusalMax;
         } else if constexpr (std::is_same_v<M, p::TrafficSpawn>) {
           finite = Finite(m.position) && Finite(m.orientation);
         } else if constexpr (std::is_same_v<M, p::Crime>) {
@@ -2138,6 +2144,10 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
         } else if constexpr (std::is_same_v<M, p::PropPush>) {
           // Another V's push on a prop our game runs; never ours back.
           notOurs(m.player);
+        } else if constexpr (std::is_same_v<M, p::PropRefused>) {
+          // The answer to our own push, by another game; never ours back.
+          forUs(m.player);
+          notOurs(m.owner);
         } else if constexpr (std::is_same_v<M, p::Revive>) {
           forUs(m.target);
           NeedPlayer(m.player, name);

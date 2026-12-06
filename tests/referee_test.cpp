@@ -1890,6 +1890,30 @@ TEST_CASE("referee: what a game runs without is its own word, passed on, never b
   CHECK(Rules(host).empty());
 }
 
+TEST_CASE("referee: a refused push is the answer to our own push, by another game") {
+  auto guest = Guest();
+  // Player 3's game cannot give our push on a node's broken instance.
+  guest.Received(1,
+                 proto::PropRefused{.owner = 3,
+                                    .player = 2,
+                                    .entity = 0x1c363955d8d86cfeULL,
+                                    .part = 1,
+                                    .reason = proto::PropRefusal::Broken},
+                 kSecond);
+  CHECK(Rules(guest).empty());
+  // Another V's answer is not ours; our own refusal is never ours back.
+  guest.Received(1, proto::PropRefused{.owner = 3, .player = 4, .entity = 0xB1B1}, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"authority.misdelivered"});
+  guest.Received(1, proto::PropRefused{.owner = 2, .player = 2, .entity = 0xB1B1}, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"authority.own-state-back"});
+  // A guest refuses in its own name.
+  auto host = Host();
+  host.Received(2, proto::PropRefused{.owner = 2, .player = 1, .entity = 0xB1B1}, kSecond);
+  CHECK(Rules(host).empty());
+  host.Received(2, proto::PropRefused{.owner = 3, .player = 1, .entity = 0xB1B1}, kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"authority.not-yours"});
+}
+
 TEST_CASE("referee: a prop's motion and push are another game's word, in its own name") {
   auto guest = Guest();
   const proto::PropEntry bin{.entity = 0xB1B1, .position = {1.f, 2.f, 3.f}};

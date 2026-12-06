@@ -293,6 +293,8 @@ bool Deliver(Endpoint &endpoint, const Outgoing &outgoing) {
           endpoint.SendPropRest(m);
         else if constexpr (std::is_same_v<M, p::PropPush>)
           endpoint.SendPropPush(m);
+        else if constexpr (std::is_same_v<M, p::PropRefused>)
+          endpoint.SendPropRefused(m);
         // What our V shows besides its body (social.hpp).
         else if constexpr (std::is_same_v<M, p::Presence>)
           endpoint.SetLocalPresence(m);

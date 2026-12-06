@@ -841,6 +841,8 @@ bool ApplyCall(Endpoint &endpoint, const proto::Message &message, proto::PlayerI
           endpoint.SendPropRest(m);
         else if constexpr (std::is_same_v<M, proto::PropPush>)
           endpoint.SendPropPush(m);
+        else if constexpr (std::is_same_v<M, proto::PropRefused>)
+          endpoint.SendPropRefused(m);
         else if constexpr (std::is_same_v<M, proto::NpcReaction>)
           endpoint.SendNpcReaction(m);
         else if constexpr (std::is_same_v<M, proto::NpcRam>)

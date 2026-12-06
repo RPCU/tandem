@@ -39,6 +39,7 @@ struct Game {
   std::vector<proto::PropStates> moved;
   std::vector<proto::PropRest> rested;
   std::vector<proto::PropPush> pushed;
+  std::vector<proto::PropRefused> refused;
 
   void See(const std::vector<SessionEvent> &events) {
     for (const auto &event : events) {
@@ -48,6 +49,8 @@ struct Game {
         rested.push_back(r->rest);
       else if (const auto *p = std::get_if<events::PropPushed>(&event))
         pushed.push_back(p->push);
+      else if (const auto *f = std::get_if<events::PropPushRefused>(&event))
+        refused.push_back(f->refused);
     }
   }
 };
@@ -399,6 +402,46 @@ TEST_CASE("props apart: no motion to who is not linked, every rest to everyone, 
   CHECK(s->a->Props().Digest() == s->host->Props().Digest());
   s->For(300ms);
   CHECK(s->gb.rested.size() == 2);
+}
+
+TEST_CASE("a push the prop's game cannot give is answered: broken there, or not in its world and "
+          "the pusher's to say") {
+  auto s = Start();
+  Place(*s->host, 0);
+  Place(*s->a, 3);
+  REQUIRE(s->Until([&] { return s->a->AreaOwner(s->a->You()) == s->host->You(); }));
+  // a's V kicked the bin and the cone; the host's game has neither to give
+  // (pair-listen-far 2026-12-06: a node's instance broken on the host, whole
+  // on the guest; the push was dropped and the guest put its instance back).
+  s->a->SendPropPush({.entity = kBin, .velocity = {1.f, 0.f, 0.f}});
+  s->a->SendPropPush({.entity = kCone, .velocity = {0.f, 1.f, 0.f}});
+  REQUIRE(s->Until([&] { return s->h.pushed.size() == 2; }));
+  s->host->SendPropRefused(
+      {.player = s->a->You(), .entity = kBin, .reason = proto::PropRefusal::Broken});
+  s->host->SendPropRefused(
+      {.player = s->a->You(), .entity = kCone, .reason = proto::PropRefusal::Absent});
+  REQUIRE(s->Until([&] { return s->ga.refused.size() == 2; }));
+  CHECK(s->ga.refused[0].owner == s->host->You());
+  CHECK(s->ga.refused[0].reason == proto::PropRefusal::Broken);
+  CHECK(s->ga.refused[1].reason == proto::PropRefusal::Absent);
+  // The cone is a's to say now, its area or not; the bin is not (it breaks).
+  CHECK_FALSE(s->a->OwnsArea());
+  CHECK_FALSE(s->a->SendPropStates({.props = {Entry(kBin, 3.f)}}));
+  CHECK(s->a->SendPropStates({.props = {Entry(kCone, 3.f)}}));
+  REQUIRE(s->Until([&] { return !s->h.moved.empty(); }));
+  CHECK(s->h.moved.front().owner == s->a->You());
+  CHECK(s->a->SendPropRest({.entity = kCone, .position = {3.5f, 0.f, 0.f}}));
+  REQUIRE(s->Until([&] { return s->host->Props().Knows({kCone, 0}); }));
+  CHECK(s->host->Props().Find({kCone, 0})->owner == s->a->You());
+  // Only the game the push went to answers it: a's game runs nothing of the
+  // host's; the host never answers its own push.
+  const auto refused = s->host->PropsRefused();
+  s->a->SendPropRefused({.player = s->host->You(), .entity = kBin});
+  REQUIRE(s->Until([&] { return s->host->PropsRefused() == refused + 1; }));
+  s->host->SendPropRefused({.player = s->host->You(), .entity = kBin});
+  s->For(100ms);
+  CHECK(s->h.refused.empty());
+  CHECK(s->ga.refused.size() == 2);
 }
 
 TEST_CASE("a push on a prop the pusher's own game runs is nobody's to give") {

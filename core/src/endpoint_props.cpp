@@ -6,7 +6,7 @@
 // first (props::Speakers, the host's). The host keeps where moved props came
 // to rest (the session's record: late joiners, players who come later, the
 // world digest) and routes a push one game's V gave a prop to the game that
-// runs it.
+// runs it, and that game's refusal back (PropRefused).
 
 #include "tandem/endpoint.hpp"
 
@@ -35,12 +35,16 @@ bool Endpoint::SendPropStates(proto::PropStates states) {
   // The host's own word goes through its arbitration as a guest's does.
   if (IsHost())
     return OnPropStates(std::move(states), std::nullopt, nullptr);
-  if (!OwnsArea())
-    return false;
-  // A prop another game speaks for is that game's to say.
+  // A prop another game speaks for is that game's to say; without our area,
+  // only one its owner's world has no body of (a refused push, OnHostProps)
+  // is ours to say.
   const auto now = net::NowUs();
+  const bool area = OwnsArea();
   std::erase_if(states.props, [&](const proto::PropEntry &prop) {
-    const auto speaker = m_propSpeakers.Of({prop.entity, prop.part}, now);
+    const props::Key key{prop.entity, prop.part};
+    if (!area && !m_propsGiven.contains(key))
+      return true;
+    const auto speaker = m_propSpeakers.Of(key, now);
     return speaker && *speaker != m_you;
   });
   if (states.props.empty())
@@ -88,6 +92,20 @@ void Endpoint::SendPropPush(proto::PropPush push) {
     OnPropPush(push, nullptr);
   else
     Send(m_hostPeer, push);
+}
+
+void Endpoint::SendPropRefused(proto::PropRefused refused) {
+  if (m_tracer)
+    m_tracer->Call(proto::Message(refused));
+  if (!IsJoined() || m_ended || refused.entity == 0 ||
+      static_cast<std::uint8_t>(refused.reason) > proto::kPropRefusalMax ||
+      refused.player == m_you || refused.player == proto::kNoPlayer)
+    return;
+  refused.owner = m_you;
+  if (IsHost())
+    OnPropRefused(refused, nullptr);
+  else
+    Send(m_hostPeer, refused);
 }
 
 std::optional<proto::PlayerId> Endpoint::PropSpeaker(std::uint64_t entity,
@@ -157,6 +175,25 @@ void Endpoint::OnPropPush(proto::PropPush push, std::vector<SessionEvent> *out) 
     out->push_back(events::PropPushed{push});
 }
 
+void Endpoint::OnPropRefused(proto::PropRefused refused, std::vector<SessionEvent> *out) {
+  // Only from the game the push went to (OnPropPush): its speaker, else the
+  // game that runs the pusher's area.
+  const props::Key key{refused.entity, refused.part};
+  auto to = AreaOwner(refused.player);
+  if (const auto speaker = m_propSpeakers.Of(key, net::NowUs()))
+    to = *speaker;
+  if (refused.entity == 0 || refused.owner != to || refused.owner == refused.player) {
+    ++m_propsRefused;
+    return;
+  }
+  // No such body in the owner's world: the pusher's game speaks for it now
+  // (its states and rest pass while it speaks, its area or not).
+  if (refused.reason == proto::PropRefusal::Absent)
+    m_propSpeakers.Heard(key, refused.player, net::NowUs());
+  if (RouteToPlayer(refused.player, refused, refused.owner) && out)
+    out->push_back(events::PropPushRefused{refused});
+}
+
 bool Endpoint::OnGuestProps(net::PeerId peer, proto::PlayerId player, const proto::Message &message,
                             std::vector<SessionEvent> &out) {
   if (const auto *states = std::get_if<proto::PropStates>(&message)) {
@@ -176,6 +213,12 @@ bool Endpoint::OnGuestProps(net::PeerId peer, proto::PlayerId player, const prot
     auto mine = *push;
     mine.player = player;
     OnPropPush(mine, &out);
+    return true;
+  }
+  if (const auto *refused = std::get_if<proto::PropRefused>(&message)) {
+    auto mine = *refused;
+    mine.owner = player;
+    OnPropRefused(mine, &out);
     return true;
   }
   return false;
@@ -207,6 +250,17 @@ bool Endpoint::OnHostProps(const proto::Message &message, std::vector<SessionEve
   if (const auto *push = std::get_if<proto::PropPush>(&message)) {
     if (push->player != m_you)
       out.push_back(events::PropPushed{*push});
+    return true;
+  }
+  if (const auto *refused = std::get_if<proto::PropRefused>(&message)) {
+    // The answer to our own push only; no such body there: ours to say.
+    if (refused->player != m_you || refused->owner == m_you)
+      return true;
+    if (refused->reason == proto::PropRefusal::Absent) {
+      m_propSpeakers.Heard({refused->entity, refused->part}, m_you, now);
+      m_propsGiven.insert({refused->entity, refused->part});
+    }
+    out.push_back(events::PropPushRefused{*refused});
     return true;
   }
   return false;

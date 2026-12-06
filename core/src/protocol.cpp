@@ -648,6 +648,10 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
     return std::nullopt;
   if (const auto *push = std::get_if<PropPush>(&message); push && push->entity == 0)
     return std::nullopt;
+  if (const auto *refused = std::get_if<PropRefused>(&message);
+      refused &&
+      (refused->entity == 0 || static_cast<std::uint8_t>(refused->reason) > kPropRefusalMax))
+    return std::nullopt;
   if (const auto *card = std::get_if<HostCard>(&message);
       card && std::ranges::all_of(card->id, [](std::uint8_t b) { return b == 0; }))
     return std::nullopt;
@@ -1097,7 +1101,8 @@ const char *NameOfKind(std::size_t kind) {
                                    "ListenRig",
                                    "ListenTracks",
                                    "NpcAttitude",
-                                   "NpcRarity"};
+                                   "NpcRarity",
+                                   "PropRefused"};
   static_assert(std::size(names) == std::variant_size_v<Message>);
   return kind < std::size(names) ? names[kind] : "?";
 }

@@ -2329,3 +2329,23 @@ TEST_CASE("physics props: motion on the state channel, rests and pushes reliable
   CHECK_FALSE(Decode(Encode(PropRest{})).has_value());
   CHECK_FALSE(Decode(Encode(PropPush{})).has_value());
 }
+
+TEST_CASE("a refused push: the prop's game answers the pusher, reliable, appended") {
+  const PropRefused refused{.owner = 1,
+                            .player = 2,
+                            .entity = 0x1c363955d8d86cfeULL,
+                            .part = 1,
+                            .reason = PropRefusal::Absent};
+  RoundTrips(refused);
+  RoundTrips(PropRefused{.owner = 2, .player = 1, .entity = 7, .reason = PropRefusal::Broken});
+  CHECK(Message(refused).index() == Message(NpcRarity{}).index() + 1); // appended
+  CHECK(std::string_view(NameOf(refused)) == "PropRefused");
+  CHECK(ChannelOf(refused) == Channel::Event);
+  CHECK(IsReliable(refused));
+  // An answer, not a count: a repeat finds no touch waiting.
+  CHECK_FALSE(tandem::consistency::IsOneShot(refused));
+  // No prop, or a reason this version does not know: refused.
+  CHECK_FALSE(Decode(Encode(PropRefused{.owner = 1, .player = 2})).has_value());
+  CHECK_FALSE(
+      Decode(Encode(PropRefused{.entity = 7, .reason = static_cast<PropRefusal>(2)})).has_value());
+}

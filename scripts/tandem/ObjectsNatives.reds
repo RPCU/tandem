@@ -36,9 +36,11 @@ public native struct TandemPropEvent {
   // game's word, or the record round our V), 3 another V pushed a prop our
   // game runs, 4 a world node's body physics moves here (NodeTouches), 5 a
   // world node's body (NodeBodies), 6 a world node's instance broke here
-  // (NodeTouches)
+  // (NodeTouches), 7 our push on another game's prop refused there: broken
+  // in its world, 8 the same: no such body in its world (ours to say from
+  // now; proto::PropRefused)
   native let kind: Int32;
-  // 1, 2: whose game; 3: whose V
+  // 1, 2: whose game; 3: whose V; 7, 8: whose game refused
   native let player: Uint32;
   // or a world node's name (props::NodeId)
   native let entity: EntityID;
@@ -111,6 +113,9 @@ public native class TandemObjects extends IScriptable {
   public static native func PropRested(entity: EntityID, part: Int32, position: Vector4, orientation: Quaternion)
   // Our V pushed our instance of a prop another game runs.
   public static native func PropPushed(entity: EntityID, part: Int32, position: Vector4, velocity: Vector4)
+  // Another V's push on a prop our game runs that ours cannot give: the
+  // answer to its game. `broken`: broken in our world (else no such body here).
+  public static native func PropRefuse(entity: EntityID, part: Int32, player: Uint32, broken: Bool)
   // What the others said of props since the last call.
   public static native func TakeProps() -> array<TandemPropEvent>
   // Where another game's moving prop is drawn now (not found: let it go).
