@@ -34,6 +34,10 @@ pmark
 scene_info "$scene"
 [ -z "${HAND:-}" ] || cmd story scene play hand "$HAND"
 cmd story scene play cast on
+# Our conversation's lines from its start on: Misty's own bark before it
+# (an overhead line as our V stands at her counter, no scene holding V) is
+# the story's, sent as such (2026-12-06 02:46, 2.4 s before the play).
+mark
 # shellcheck disable=SC2086 # (no entry: none passed)
 cmd story scene play "$scene" $entry
 expect 'scene play: (playing|refused)' 15
