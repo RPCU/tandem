@@ -85,7 +85,11 @@ def journal() -> dict[str, list]:
             path = f"{prefix}/{e.props.get('id', '')}" if prefix else e.props.get("id", "")
             if e.cls == "gameJournalQuest":
                 quest = [path, e.props.get("type", "MainQuest")]
-            out.setdefault(path, [e.cls] + (quest or [None, None]))
+            # A point of interest pin: whether its variant has a phase (it
+            # can be done) and whether it names a quest.
+            variant = (e.props.get("mappinData") or {}).get("typedVariant") if e.cls == "gameJournalPointOfInterestMappin" else None
+            phased = isinstance(variant, int) and X[variant].cls == "gamemappinsPhaseVariant"
+            out.setdefault(path, [e.cls] + (quest or [None, None]) + [phased, bool(e.props.get("questPath"))])
             for child in e.props.get("entries", []) or []:
                 if isinstance(child, int):
                     walk(child, path, quest)
@@ -125,7 +129,9 @@ def scan():
         # phase resource a phase node starts ("" an inline phase).
         graph = X[c.root().props["graph"]].props.get("nodes", []) if "graph" in c.root().props else []
         top = [[X[n].cls, str(X[n].props.get("phaseResource", "") or "").lower()] for n in graph if isinstance(n, int)]
-        phases[path.lower()] = {"writes": writes, "refs": refs, "reads": sorted(reads), "top": top}
+        nodes = Counter(x.cls for x in X if x.cls.endswith(("NodeDefinition", "_NodeType")))
+        sets = sorted({x.props["factName"] for x in X if x.cls == "questSetVar_NodeType" and isinstance(x.props.get("factName"), str)})
+        phases[path.lower()] = {"writes": writes, "refs": refs, "reads": sorted(reads), "top": top, "nodes": nodes, "sets": sets}
     SCAN.write_text(json.dumps({"journal": journal(), "phases": phases}))
     print(f"{SCAN}: {len(phases)} phases")
 
@@ -228,12 +234,181 @@ def generic(phase, inherited):
     return ("Story", None) if own_kind(phase) == "Story" else ("Router", None)
 
 
+KIND2 = dict(KIND, MinorQuest="Minor")
+OPEN = ("Gig", "Activity", "World")
+
+
+@lru_cache(None)
+def signal(phase: str) -> str | None:
+    """A file's own kind by its own nodes (the rule of story.md §13.250)."""
+    info = data()["phases"].get(phase)
+    if not info:
+        return None
+    quests, pin, other = {}, False, False
+    for cls, path, _, phase_ in info["writes"]:
+        quest, kind = quest_of(path)
+        entry = data()["journal"].get(path or "")
+        if quest:
+            quests[quest] = KIND2.get(kind, "Story")
+        elif cls == "questJournalChangeMappinPhase_NodeType" and phase_ == "CompletedPhase":
+            pin = True
+        elif entry and len(entry) > 3 and entry[3]:
+            pin = True  # a pin that can be done, of no quest: an activity's
+        else:
+            other = True
+    if quests:
+        count = Counter(quests.values())
+        best = max(count.values())
+        return next(k for k in ("Story", "Minor") + OPEN if count.get(k) == best)
+    return "Activity" if pin else None
+
+
+@lru_cache(None)
+def weak(phase: str) -> str | None:
+    """A journal-less file's kind by its node classes: a call the story's
+    (a quest's holocall), a fight an activity (an encounter)."""
+    info = data()["phases"][phase]
+    nodes = info["nodes"]
+    calls = nodes.get("questPhoneManagerNodeDefinition", 0) - nodes.get("questAddRemoveContact_NodeType", 0)
+    if calls > 0 and not info["writes"]:
+        return "Story"
+    if nodes.get("questCombatNodeDefinition", 0):
+        return "Activity"
+    return None
+
+
+@lru_cache(None)
+def kinds2(phase: str, stack: tuple = ()) -> Counter:
+    """Kinds of the files under a phase (itself included), by count."""
+    info = data()["phases"].get(phase)
+    out = Counter()
+    if not info or phase in stack:
+        return out
+    if signal(phase):
+        out[signal(phase)] += 1
+    for child in info["refs"]:
+        out.update(kinds2(child, stack + (phase,)))
+    return out
+
+
+@lru_cache(None)
+def fact_kinds() -> dict:
+    """fact -> Counter of the signals of the files that set or read it."""
+    out: dict = {}
+    for phase, info in data()["phases"].items():
+        s = signal(phase)
+        if s:
+            for fact in set(info["reads"]) | set(info.get("sets", [])):
+                out.setdefault(fact, Counter())[s] += 1
+    return out
+
+
+def by_facts(phase: str) -> str | None:
+    info = data()["phases"][phase]
+    count = Counter()
+    for fact in set(info["reads"]) | set(info.get("sets", [])):
+        count.update(fact_kinds().get(fact, {}))
+    if not count:
+        return None
+    best = max(count.values())
+    return next(k for k in ("Story", "Minor") + OPEN if count.get(k) == best)
+
+
+def pure(kinds: Counter) -> str | None:
+    """A subtree's kind when it holds no story: Minor absorbed by an open-world kind."""
+    if kinds.get("Story"):
+        return None
+    # A minor quest under the activities alone is theirs (Regina's
+    # cyberpsychos, a hustle's vehicle quest); among others, the story's.
+    if kinds.get("Minor") and [k for k in OPEN if kinds.get(k)] != ["Activity"]:
+        return None
+    return next((k for k in OPEN if kinds.get(k)), None)
+
+
+@lru_cache(None)
+def weak_count(phase: str, stack: tuple = ()) -> Counter:
+    """Its files by their weak kind ("" none)."""
+    info = data()["phases"].get(phase)
+    if not info or phase in stack:
+        return Counter()
+    out = Counter([weak(phase) or ""])
+    for child in info["refs"]:
+        out.update(weak_count(child, stack + (phase,)))
+    return out
+
+
+def weak_kind(phase: str) -> str:
+    """A journal-less subtree's kind: the story's when one of its files
+    calls, an activity's when at least half of them fight, else the world's."""
+    count = weak_count(phase)
+    if count.get("Story"):
+        return "Story"
+    return "Activity" if 2 * count.get("Activity", 0) >= sum(count.values()) else "World"
+
+
+def generic2(phase, inherited, flavor):
+    """(its class, what it passes down) under the nearest router's flavor."""
+    if inherited:
+        return inherited, inherited
+    if phase == CHARACTERS:
+        return "Characters", "Characters"
+    kinds = kinds2(phase)
+    own = signal(phase)
+    if not kinds:
+        # No journal under it: in the open world, a call the story's, a
+        # fight an activity, else the world; elsewhere the story's.
+        if flavor != "open":
+            return "Story", "Story"
+        kind = weak_kind(phase)
+        return kind, kind
+    p = pure(kinds)
+    if p:
+        kind = own if own in OPEN else p
+        return kind, kind
+    if not any(kinds.get(k) for k in OPEN):
+        return "Story", "Story"
+    return ("Story", None) if own in ("Story", "Minor") else ("Router", None)
+
+
+@lru_cache(None)
+def quests_under(phase: str, stack: tuple = ()) -> frozenset:
+    info = data()["phases"].get(phase)
+    if not info or phase in stack:
+        return frozenset()
+    out = {q for q in (quest_of(path) for _, path, _, _ in info["writes"]) if q[0]}
+    for child in info["refs"]:
+        out |= quests_under(child, stack + (phase,))
+    return frozenset(out)
+
+
+def flavor_of(phase: str) -> str:
+    """A router's: the open world's when most quests under it are."""
+    kinds = Counter(KIND2.get(t, "Story") for _, t in quests_under(phase))
+    story = kinds.get("Story", 0) + kinds.get("Minor", 0)
+    return "open" if sum(kinds.get(k, 0) for k in OPEN) > story else "story"
+
+
+def walk2() -> dict[str, str]:
+    phases = data()["phases"]
+    out: dict[str, str] = {}
+    todo = [(root, None, "story") for root in ROOTS]
+    while todo:
+        phase, inherited, flavor = todo.pop(0)
+        if phase in out or phase not in phases:
+            continue
+        out[phase], down = generic2(phase, inherited, flavor)
+        if out[phase] == "Router":
+            flavor = flavor_of(phase)
+        todo += [(child, down, flavor) for child in phases[phase]["refs"] if child not in out]
+    return out
+
+
 def walk(rule) -> dict[str, str]:
     phases = data()["phases"]
     out: dict[str, str] = {}
     todo = [(root, None) for root in ROOTS]
     while todo:
-        phase, inherited = todo.pop()
+        phase, inherited = todo.pop(0)
         if phase in out or phase not in phases:
             continue
         out[phase], down = rule(phase, inherited)
@@ -243,7 +418,7 @@ def walk(rule) -> dict[str, str]:
 
 def report_phases(depth: int):
     sys.setrecursionlimit(20000)
-    a, b = walk(today(today_lists())), walk(generic)
+    a, b = walk(today(today_lists())), walk2()
     same = sum(a[p] == b.get(p) for p in a)
     print(f"{len(a)} phases reached: {same} agree, {len(a) - same} differ")
     for pair, n in sorted(Counter((a[p], b.get(p)) for p in a if a[p] != b.get(p)).items(), key=lambda x: -x[1]):
@@ -284,17 +459,112 @@ def report_conversations():
             return f"fact {fact}" if story else None
         return journal_by_quest(c, node)
 
-    for name, rule in (("journal by its quest, facts by name", journal_by_quest), ("journal by its quest, facts by their readers", facts_by_readers)):
+    never = C.Scene.never
+    for name, rule in (
+        ("journal by its quest, facts by name", journal_by_quest),
+        ("journal by its quest, facts by their readers", facts_by_readers),
+        ("the run-time rule (journal by its quest, facts by a story quest's first word)", runtime_write),
+    ):
         C.story_write = rule
+        if rule is runtime_write:
+            C.Scene.never = lambda self, option: False
         differ = 0
         for path in C.scenes():
             kind, _, _, closed = C.Scene(path).classify()
             was, _, _, was_closed = before[path]
             if (kind, closed) != (was, was_closed):
                 differ += 1
-                print(f"  {was:10} -> {kind:10} {path.split(chr(92))[-1]}")
+                print(f"  {was:10} -> {kind:10} {path.split(chr(92))[-1]} closed {was_closed} -> {closed}")
         print(f"{name}: {differ} of {len(before)} scenes differ")
     C.story_write = by_name
+    C.Scene.never = never
+
+
+@lru_cache(None)
+def story_words() -> frozenset:
+    """The first word of every main, side and minor quest's id (core
+    conversations::Journal::StoryFact)."""
+    out = set()
+    for _, quest, kind, *_ in data()["journal"].values():
+        if quest and KIND2.get(kind) in ("Story", "Minor"):
+            out.add(quest.rsplit("/", 1)[-1].split("_")[0].lower())
+    return frozenset(out)
+
+
+def quest_node(c, node):
+    """(core conversations::QuestNode code, its fact or journal path, its journal class)."""
+    import conversations as C  # noqa: PLC0415
+
+    cls, p = C.props(c, node)
+    kind, t = C.props(c, p.get("type"))
+    if cls == "questFactsDBManagerNodeDefinition":
+        # A set to an exact 0 (a flag cleared) and the value, as "exact,value".
+        return 1, str(t.get("factName", "")), f"{int(bool(t.get('setExactValue', False)))},{t.get('value', 1)}"
+    if cls == "questJournalNodeDefinition":
+        _, path = C.props(c, t.get("path"))
+        return 2, str(path.get("realPath", "")), str(path.get("className", ""))
+    if cls == "questPhoneManagerNodeDefinition":
+        return (4 if kind == "questAddRemoveContact_NodeType" else 3), "", ""
+    if cls == "questItemManagerNodeDefinition":
+        return (5 if kind == "questAddRemoveItem_NodeType" else 6), "", ""
+    if cls == "questMappinManagerNodeDefinition":
+        return 7, "", ""
+    if cls == "questRewardManagerNodeDefinition":
+        return 8, "", ""
+    return 0, "", ""
+
+
+def runtime_write(c, node):
+    code, arg, jcls = quest_node(c, node)
+    if code == 1:
+        # A story quest's fact (its first word a main, side or minor quest's
+        # id's), but a flag cleared (set to exactly 0).
+        word = arg.split("_")[0].lower()
+        cleared = jcls == "1,0"
+        return f"fact {arg}" if word and word in story_words() and not cleared else None
+    if code == 2:
+        quest = quest_of(arg)[0]
+        return f"journal {arg}" if quest or jcls != "gameJournalPointOfInterestMappin" else None
+    return f"node {code}" if code in (3, 5, 7, 8) else None
+
+
+def write_fixture(out: Path):
+    """tests/data/conversations-2.50.txt: the journal's quests and every
+    scene default_dialogs starts, with the run-time rule's verdict (the
+    golden of tests/story_rules_test.cpp)."""
+    import conversations as C  # noqa: PLC0415
+
+    lines = [
+        "# Generated by tools/archive/ownership.py fixture from 2.50's journals and",
+        "# base\\quest\\default_dialogs.questphase's scenes: do not edit.",
+        "# J type path | S hash kind closed(node.index,…|-) name | E entries | N id c(hoice)|q(uest)|o options code arg|class | O id name ordinal to…",
+    ]
+    quests = sorted({(e[1], e[2]) for e in data()["journal"].values() if e[1]})
+    types = {t: i for i, t in enumerate(("MainQuest", "SideQuest", "MinorQuest", "StreetStory", "CyberPsycho", "Contract", "VehicleQuest", "ApartmentQuest", "CourierQuest", "CourierSideQuest"))}
+    lines += [f"J {types[t]} {q}" for q, t in quests]
+    C.story_write = runtime_write
+    C.Scene.never = lambda self, option: False
+    for path in C.scenes():
+        scene = C.Scene(path)
+        kind, _, _, closed = scene.classify()
+        text = ",".join(f"{n}.{k}" for n, k in closed) if kind == "Mixed" else "-"
+        lines.append(f"S {rdar.fnv1a64(path):016x} {kind} {text} {path.split(chr(92))[-1]}")
+        lines.append("E " + " ".join(str(e) for e in scene.entries))
+        for nid, e in sorted(scene.nodes.items()):
+            if e.cls == "scnChoiceNode":
+                lines.append(f"N {nid} c {len(e.props.get('options', []))}")
+            elif e.cls == "scnQuestNode":
+                code, arg, jcls = quest_node(scene.c, e.props.get("questNode"))
+                lines.append(f"N {nid} q {code} {arg or '-'}|{jcls or '-'}")
+            else:
+                lines.append(f"N {nid} o")
+            for socket in e.props.get("outputSockets", []):
+                s = socket.get("stamp", {})
+                to = [str(d["nodeId"]["id"]) for d in socket.get("destinations", [])]
+                if to:
+                    lines.append(f"O {nid} {s.get('name', 0)} {s.get('ordinal', 0)} " + " ".join(to))
+    out.write_text("\n".join(lines) + "\n")
+    print(f"{out}: {len(quests)} quests, {len(C.scenes())} scenes")
 
 
 if __name__ == "__main__":
@@ -305,5 +575,7 @@ if __name__ == "__main__":
         report_phases(int(sys.argv[2]) if len(sys.argv) > 2 else 4)
     elif what == "conversations":
         report_conversations()
+    elif what == "fixture":
+        write_fixture(REPO / "tests" / "data" / "conversations-2.50.txt")
     else:
         raise SystemExit(__doc__)
