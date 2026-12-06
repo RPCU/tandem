@@ -729,8 +729,9 @@ struct TandemStory : Red::IScriptable {
     ledger = {};
     const std::vector<std::uint64_t> saved(words.begin(), words.end());
     ledger.Unpack(saved);
-    log::Info("ledger: {} words from the save: {} quests, {} vehicles", saved.size(),
-              ledger.Entries().size(), ledger.Vehicles().size());
+    log::Info("ledger: {} words from the save: {} quests, {} vehicles, {} own content",
+              saved.size(), ledger.Entries().size(), ledger.Vehicles().size(),
+              ledger.Owns().size());
   }
   static Red::DynArray<std::uint64_t> CarryWords() {
     Red::DynArray<std::uint64_t> out;
