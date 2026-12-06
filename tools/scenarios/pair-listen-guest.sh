@@ -29,8 +29,9 @@ ensure host scene_test=on
 # meditating for mq033 she has her back to it, 3.9 m off, and her talk
 # choice is a 2.8 m pie on her front: its hub came up and went 0.34 s later
 # on the partner, as on the host in pair-listen-host (2026-12-06). Our V
-# stands at HOST_AT (vik-garage, 9 m off, facing the stool): beyond the 8 m
-# within which our own game starts Viktor's dialogue for our V. Viktor is
+# stands at HOST_AT (vik-garage, 9 m off, facing the stool), in earshot;
+# our own game plays Viktor's dialogue there too (past the prologue it
+# starts 200 ms into his 25 m subphase: research story.md §13.251). Viktor is
 # ours to run (our region): the partner's scene plays its own copy, held
 # back behind our Viktor's proxy, under our NPC's number (Npcs.reds
 # NpcOfTwin). Its own copy is there because the side characters' phase
@@ -108,7 +109,12 @@ pause 3 # settle: the line's time on screen, the window the counts below are of
 note "$(since | grep -cF 'subtitle: the game shows it itself: ours hidden') line(s) the game showed itself, $(since | grep -cF 'subtitle: shown (listening in)') shown by us"
 # The vendor's body as the partner's scene poses it: the pose stream writes it.
 cmd story listen
-expect 'listen: our play 0 \(off, 0 actor\(s\)\); hearing 1 conversation\(s\)' 5
+# Hearing the partner's conversation. Our own play may be on: Viktor's
+# dialogue starts for our V 200 ms into his subphase (25 m of his clinic)
+# on any game past the prologue, not at 8 m (research story.md §13.251;
+# 2026-12-06 21:52: `our play 2 (on, 1 actor(s))` at vik-garage, 9 m), and
+# a V within the 12 m that draws his body is inside it.
+expect 'listen: our play [0-9]+ \((on|off), [0-9]+ actor\(s\)\); hearing 1 conversation\(s\)' 5
 note "$(since | grep -E 'listen: our play ' | tail -1 | sed 's/.*listen: //' | cut -c1-200)"
 pcmd story listen
 expect_partner 'listen: our play [0-9]+ \(on, [0-9]+ actor\(s\)\)' 5
