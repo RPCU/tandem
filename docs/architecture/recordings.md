@@ -214,7 +214,7 @@ trace-replay FILE…`, exit 1 when not clean): every trace of a session
   `sim-seed-2` (chaos against chaos) and `sim-seed-12` (chaos host, partner
   guest), 7 s each, by `tandem-peer sim-fuzz --seeds 1 --first N --seconds 7`
   with `--trace-dir DIR`; recorded 2026-11-29, again 2026-12-06 for
-  protocol 37 (`NpcLevel` grew: the old ones no longer decode). Real games'
+  protocol 38 (`NpcLevel` grew: the old ones no longer decode). Real games'
   join them
   (`tools/golden.py collect NAME`, testing.md). A diff there is a change of
   what a recorded session does: intended, the trace is recorded again (in
