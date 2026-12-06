@@ -129,6 +129,12 @@ public class TandemPropSync extends ScriptableSystem {
   // and since when (PartHere: it waits a while).
   private let m_waitIds: array<EntityID>;
   private let m_waitAt: array<Float>;
+  // Entities the session broke that our world showed whole again, broken
+  // again by us this session (once each: PartHere).
+  private let m_rebrokeIds: array<EntityID>;
+  // Entities whose pieces another game told, gone here (our break of them
+  // long since): said once each.
+  private let m_goneIds: array<EntityID>;
   private let m_roundAt: Float;
   private let m_checkAt: Float;
   private let m_logged: Int32;
@@ -143,6 +149,7 @@ public class TandemPropSync extends ScriptableSystem {
   private let m_kicked: Int32;
   private let m_putBack: Int32;
   private let m_given: Int32;
+  private let m_gone: Int32;
 
   public static func Get(game: GameInstance) -> ref<TandemPropSync> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"TandemPropSync") as TandemPropSync;
@@ -197,6 +204,8 @@ public class TandemPropSync extends ScriptableSystem {
       this.ReleaseAll();
       this.m_you = you;
       this.m_logged = 0;
+      ArrayClear(this.m_rebrokeIds);
+      ArrayClear(this.m_goneIds);
     }
     if you == 0u {
       return;
@@ -303,39 +312,47 @@ public class TandemPropSync extends ScriptableSystem {
   // Whether part `part` of an entity is the same body here as in a game
   // that fractured it (props::PartHereOf): 0 a body here (a mesh, a
   // collider, a piece our fracture freed), 1 a piece of a fracture not
-  // played here yet, 2 none here. A destruction component still whole
-  // names no part: no game tells it (FollowBroken follows pieces only).
-  // `since`: seconds since another game's first word on it waited.
-  public static func PartStep(entity: ref<Entity>, part: Int32, since: Float) -> Int32 {
+  // played here yet, 2 none here, 3 gone here (our break of it long since),
+  // 4 the session's break, ours mended: to break again. A destruction
+  // component still whole names no part: no game tells it (FollowBroken
+  // follows pieces only). `since`: seconds since another game's first word
+  // on it waited; `rebroke`: ours broke it again already.
+  public static func PartStep(entity: ref<Entity>, part: Int32, since: Float, rebroke: Bool) -> Int32 {
     if !IsDefined(entity) {
       return 2;
     }
     let solid = 0;
     let pieces = 0;
-    let whole = false;
+    // The first destruction component not counted: 0 none, 1 whole, 2
+    // fractured with no pieces freed.
+    let next = 0;
     for component in entity.GetComponents() {
       if IsDefined(component as PhysicalMeshComponent) || IsDefined(component as ColliderComponent) {
         solid += 1;
       }
       let destruction = component as PhysicalDestructionComponent;
-      if IsDefined(destruction) && !whole {
+      if IsDefined(destruction) && next == 0 {
         // Fractured, its pieces freed (the engine frees them a frame or
-        // more after the fracture: one actor yet is the whole).
-        let freed = destruction.IsFractured() ? TandemObjects.Pieces(destruction) : 0;
+        // more after the fracture: one actor yet is the whole; none once
+        // they went).
+        let fractured = destruction.IsFractured();
+        let freed = fractured ? TandemObjects.Pieces(destruction) : 0;
         if freed > 1 {
           pieces += freed;
         } else {
-          whole = true;
+          next = fractured ? 2 : 1;
         }
       }
     }
-    return TandemObjects.PartHere(part, solid, pieces, whole, since);
+    return TandemObjects.PartHere(entity.GetEntityID(), part, solid, pieces, next, since, rebroke);
   }
 
   // Another game's word on part `part` of `id` (PartStep): an entity not
   // in our world (a world node's, or not streamed in) is BodyOf's to find
   // (0). A piece waiting for our fracture is timed from the first word on
   // its entity that waited (a wait older than WaitForgotten: a new one).
+  // The session's break our world mended is played again here (Rebreak),
+  // then waited for.
   private func PartHere(id: EntityID, part: Int32) -> Int32 {
     let entity = this.Find(id);
     if !IsDefined(entity) {
@@ -348,7 +365,11 @@ public class TandemPropSync extends ScriptableSystem {
       ArrayErase(this.m_waitAt, i);
       i = -1;
     }
-    let step = TandemPropSync.PartStep(entity, part, i >= 0 ? now - this.m_waitAt[i] : 0.0);
+    let step = TandemPropSync.PartStep(entity, part, i >= 0 ? now - this.m_waitAt[i] : 0.0, ArrayContains(this.m_rebrokeIds, id));
+    if step == 4 {
+      this.Rebreak(entity);
+      step = 1;
+    }
     if step == 1 && i < 0 {
       if ArraySize(this.m_waitIds) >= TandemPropSync.MaxMoving() {
         ArrayErase(this.m_waitIds, 0);
@@ -358,6 +379,41 @@ public class TandemPropSync extends ScriptableSystem {
       ArrayPush(this.m_waitAt, now);
     }
     return step;
+  }
+
+  // A break the session knows, whose entity our world shows whole again
+  // (streamed in again, a reload), while another game names its pieces:
+  // ours breaks again the way a replay does (its own trigger; its echo not
+  // told), once this session.
+  private func Rebreak(entity: ref<Entity>) -> Void {
+    let id = entity.GetEntityID();
+    if ArraySize(this.m_rebrokeIds) >= TandemPropSync.MaxMoving() {
+      ArrayErase(this.m_rebrokeIds, 0);
+    }
+    ArrayPush(this.m_rebrokeIds, id);
+    for component in entity.GetComponents() {
+      let destruction = component as PhysicalDestructionComponent;
+      if IsDefined(destruction) && !destruction.IsFractured() {
+        TandemObjects.Replaying(id, destruction.GetName(), entity.GetWorldPosition());
+        TandemObjectSync.Trigger(destruction);
+        this.LogSome(s"props: \(TandemNative.EntityHex(id)) part \(NameToString(destruction.GetName())) broke this session, whole here again: broken again");
+        return;
+      }
+    }
+  }
+
+  // Another game's piece of an entity ours broke long since, its pieces
+  // gone here: each game's debris is its own (props.md), said once.
+  private func GoneHere(id: EntityID, player: Uint32) -> Void {
+    this.m_gone += 1;
+    if ArrayContains(this.m_goneIds, id) {
+      return;
+    }
+    if ArraySize(this.m_goneIds) >= TandemPropSync.MaxMoving() {
+      ArrayErase(this.m_goneIds, 0);
+    }
+    ArrayPush(this.m_goneIds, id);
+    this.LogSome(s"props: player \(player) moves pieces of \(TandemNative.EntityHex(id)): ours broke long since, its pieces gone here");
   }
 
   // The part named `name` among its entity's (-1: none): its physical
@@ -546,7 +602,7 @@ public class TandemPropSync extends ScriptableSystem {
           // A body every game names alike (a destruction component still
           // whole is none: PartStep), simulated and not kinematic: a part
           // physics moves (one held kinematic stands where it stood).
-          if TandemPropSync.PartStep(entity, part, 0.0) == 0 && body.IsSimulated() && !body.IsKinematic() && !this.BrokenFollowed(id, part) && !this.Following(id, part) && this.HeldIndex(id, part) < 0 && !TandemObjects.PropTheirs(id, part) && this.PlacingIndex(id, part) < 0 {
+          if TandemPropSync.PartStep(entity, part, 0.0, true) == 0 && body.IsSimulated() && !body.IsKinematic() && !this.BrokenFollowed(id, part) && !this.Following(id, part) && this.HeldIndex(id, part) < 0 && !TandemObjects.PropTheirs(id, part) && this.PlacingIndex(id, part) < 0 {
             ArrayPush(this.m_brokenParts, id);
             ArrayPush(this.m_brokenPart, part);
             this.Start(id, part, body, now);
@@ -885,9 +941,15 @@ public class TandemPropSync extends ScriptableSystem {
   private func Hold(event: TandemPropEvent) -> Void {
     let entity = this.Find(event.entity);
     // A piece of a fracture ours has not played yet: held from the owner's
-    // next round once it has (PartHere).
+    // next round once it has (PartHere: heard again as a new motion).
     let here = this.PartHere(event.entity, event.part);
     if here == 1 {
+      TandemObjects.PropHearAgain(event.entity, event.part);
+      return;
+    }
+    // A piece of a break ours played long since, gone here: nothing to hold.
+    if here == 3 {
+      this.GoneHere(event.entity, event.player);
       return;
     }
     let body = here == 0 ? this.BodyOf(event.entity, event.part) : null;
@@ -1126,10 +1188,11 @@ public class TandemPropSync extends ScriptableSystem {
   private func Check(here: Vector4) -> Void {
     for rest in TandemObjects.PropsAround(here, TandemPropSync.Reach()) {
       let busy = this.Following(rest.entity, rest.part) || this.HeldIndex(rest.entity, rest.part) >= 0 || TandemObjects.PropTheirs(rest.entity, rest.part) || this.PlacingIndex(rest.entity, rest.part) >= 0;
-      // A piece of a fracture not played here yet: looked at next second.
+      // A piece of a fracture not played here yet: looked at next second;
+      // none here, or gone here (our break of it long since): none to put.
       let step = busy ? 0 : this.PartHere(rest.entity, rest.part);
       busy = busy || step == 1;
-      let body = busy || step == 2 ? null : this.LiveBodyOf(rest.entity, rest.part);
+      let body = busy || step >= 2 ? null : this.LiveBodyOf(rest.entity, rest.part);
       if IsDefined(body) {
         let pose = body.GetTransform();
         if TandemObjects.PropDue(rest.entity, rest.part, pose.position) {
@@ -1162,7 +1225,7 @@ public class TandemPropSync extends ScriptableSystem {
     if Equals(verb, "") {
       TandemNative.Log(TandemObjects.PropsReport());
       TandemNative.Log(TandemObjects.NodePropsReport());
-      TandemNative.Log(s"props: here: \(this.m_touched) touch(es), \(this.m_nodeTouched) node touch(es), \(this.m_followed) followed, \(this.m_rested) rest(s) told, \(this.m_heldCount) held, \(this.m_placed) put at rest, \(this.m_kicked) push(es) asked, \(this.m_given) given, \(this.m_putBack) put back, \(this.m_full) past the cap; now \(ArraySize(this.m_moving)) ours moving, \(ArraySize(this.m_held)) held");
+      TandemNative.Log(s"props: here: \(this.m_touched) touch(es), \(this.m_nodeTouched) node touch(es), \(this.m_followed) followed, \(this.m_rested) rest(s) told, \(this.m_heldCount) held, \(this.m_placed) put at rest, \(this.m_kicked) push(es) asked, \(this.m_given) given, \(this.m_putBack) put back, \(this.m_full) past the cap, \(this.m_gone) piece(s) gone here; now \(ArraySize(this.m_moving)) ours moving, \(ArraySize(this.m_held)) held");
       return;
     }
     if !IsDefined(ours) {

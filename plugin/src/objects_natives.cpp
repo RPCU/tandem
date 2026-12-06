@@ -116,6 +116,7 @@ struct PropStore {
   struct Moving {
     proto::PlayerId owner{};
     props::Track track;
+    bool again{}; // its next state heard as a new motion (PropHearAgain)
   };
   std::map<props::Key, Moving> theirs;
   props::Record record;
@@ -162,8 +163,10 @@ void TakeProp(const proto::Message &message) {
       // A new motion: its owner's first word, or one after a silence.
       const bool fresh = moving.track.Empty() || moving.owner != states->owner ||
                          states->timeUs > moving.track.LastUs() + props::kHoldUs;
-      if (fresh) {
+      if (fresh)
         moving = {.owner = states->owner};
+      if (fresh || moving.again) {
+        moving.again = false;
         store.events.push_back({.kind = 1,
                                 .player = states->owner,
                                 .entity = Red::EntityID(entry.entity),
@@ -494,6 +497,13 @@ struct TandemObjects : Red::IScriptable {
     return Props().theirs.contains(KeyOf(entity, part));
   }
 
+  // Another game's motion of this prop not taken here (a piece waiting for
+  // our fracture): its next state is heard as a new motion (TakeProp).
+  static void PropHearAgain(Red::EntityID entity, std::int32_t part) {
+    if (const auto it = Props().theirs.find(KeyOf(entity, part)); it != Props().theirs.end())
+      it->second.again = true;
+  }
+
   // The record's rests within `radius` of `position` (at most 32): a prop
   // that streamed in where its sector puts it is put where it rests. The
   // rests put farther than `radius` are forgotten (props::Placed).
@@ -529,12 +539,18 @@ struct TandemObjects : Red::IScriptable {
     return static_cast<std::int32_t>(props::AnswerPush(body, broken, gone, following, full));
   }
 
-  // Another game's part of an entity as ours has it (props::PartHereOf): 0 a
-  // body here, 1 wait for our fracture, 2 none here.
-  static std::int32_t PartHere(std::int32_t part, std::int32_t solid, std::int32_t pieces,
-                               bool whole, float since) {
+  // Another game's part of an entity as ours has it (props::PartHereOf, with
+  // when our game last saw it break this session): 0 a body here, 1 wait for
+  // our fracture, 2 none here, 3 gone here, 4 break ours again.
+  static std::int32_t PartHere(Red::EntityID entity, std::int32_t part, std::int32_t solid,
+                               std::int32_t pieces, std::int32_t next, float since, bool rebroke) {
     const auto us = static_cast<std::uint64_t>(std::clamp(since, 0.f, 3600.f) * 1e6f);
-    return static_cast<std::int32_t>(props::PartHereOf(part, solid, pieces, whole, us));
+    const auto now = net::NowUs();
+    const auto at = Glass().BrokeAt(entity.hash);
+    const auto broke = !at ? props::kNeverBroke : now > *at ? now - *at : 0;
+    const auto uncounted = static_cast<props::Uncounted>(std::clamp(next, 0, 2));
+    return static_cast<std::int32_t>(
+        props::PartHereOf(part, solid, pieces, uncounted, us, broke, rebroke));
   }
 
   // Whether the record's rest of this prop is to be put on our body, now at
@@ -814,6 +830,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemObjects, "TandemObjects", {
   RTTI_METHOD(TakeProps);
   RTTI_METHOD(PropDrawn);
   RTTI_METHOD(PropTheirs);
+  RTTI_METHOD(PropHearAgain);
   RTTI_METHOD(PropsAround);
   RTTI_METHOD(PropDue);
   RTTI_METHOD(KickStep);

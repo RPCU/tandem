@@ -318,6 +318,16 @@ bool Fractures::Theirs(const proto::Fracture &fracture, std::uint64_t nowUs, boo
   return true;
 }
 
+std::optional<std::uint64_t> Fractures::BrokeAt(std::uint64_t entity) const {
+  std::optional<std::uint64_t> at;
+  if (entity == 0)
+    return at;
+  for (auto it = m_parts.lower_bound({entity, 0}); it != m_parts.end() && it->first.first == entity;
+       ++it)
+    at = std::max(at.value_or(0), it->second.atUs);
+  return at;
+}
+
 void Fractures::Clear() {
   m_spots.clear();
   m_parts.clear();

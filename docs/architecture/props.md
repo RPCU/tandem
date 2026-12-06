@@ -139,10 +139,25 @@ on a piece ours has not freed yet (the break is told beside its pieces'
 motion, and the engine fractures a frame or more after
 `TriggerDestruction`) waits for our fracture, 2 s at most from the first
 such word on that entity (`props::PartHereOf`, `kFractureWaitUs`): held
-from the owner's next round once it came, a rest put by the record's check;
-past the wait, or past our pieces, it is the `prop not held` fallback
+from the owner's next round once it came (`PropHearAgain`: its next state
+is heard as a new motion), a rest put by the record's check; past the
+wait, or past our pieces, it is the `prop not held` fallback
 (boss-sasquatch 2026-12-06: 16 pieces of a pole told in the tick its break
 was replayed on the partner, each "no physical body of that index here").
+Two games' fractures of one entity need not be one break: a game's world
+mends a broken entity (streamed in again, a reload) and the session's
+break is not replayed on it again, so it may break anew long after the
+others' (proof-seated 2026-12-06: the host's pole, mended by its reload,
+broken by a car 54 s after the partner's join replayed it; its 45 pieces
+told, each "no physical body of that index here" on the partner). So, by
+when our game last saw that entity break this session (told or replayed,
+`devices::Fractures::BrokeAt`): ours fractured with no piece freed past
+2 s after our break, or with no destruction component left (its debris
+timed out, the component with it), is _gone here_: nothing held, said
+once per entity, no fallback (each game's debris is its own, as for the
+debris above); ours whole again although our game saw it break is the
+session's break mended here: broken again by its own trigger, once a
+session (`Rebreak`, its echo not told), then waited for as above.
 The index layout matches between games when an entity's destruction
 components before a piece's are fractured on both (one per entity, a
 lamp post's, in what was measured). A touch waiting for an
@@ -307,6 +322,7 @@ checked once a second (32 entries at most).
 | our push on a prop our own game still speaks for              | our part put back 2 s later                 | the host answers it at once (`Yours`): ours to say                                                                                                                                        |
 | the record full (1024 props)                                  | a bin moved later stands for a newcomer     | the host keeps no new one (a guest's could not follow); told (`prop not recorded`)                                                                                                        |
 | no such body here (another mod, another entity)               | the owner's bin moves, ours not             | told (`prop not held`)                                                                                                                                                                    |
+| an entity the session broke, mended in one world, broken anew | its pieces fall on one screen only          | ours broken long since: its pieces gone here, nothing held (no fallback); ours mended: broken again by its own trigger (`props::PartHereOf` `Gone`, `Break`)                              |
 
 ## Inside the plugin
 
