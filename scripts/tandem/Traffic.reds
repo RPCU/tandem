@@ -139,6 +139,9 @@ public class TandemTraffic {
   // cars were asked then (said when it changes).
   private let m_ridersAt: Float;
   private let m_ridersAsked: Int32;
+  // The bodies of the cars of ours whose riders were last asked for
+  // (Riders): their seats are read every NPC round (AskedRiders).
+  private let m_askedBodies: array<EntityID>;
   // TandemSync.Rebuilds() as Check last saw it, and when it moved.
   private let m_streetRebuilds: Int32;
   private let m_rebuiltAt: Float;
@@ -336,6 +339,7 @@ public class TandemTraffic {
       i += 1;
     }
     TandemWheels.SetPartnerPlaces(others);
+    ArrayClear(this.m_askedBodies);
     let asked = 0;
     for car in this.m_cars {
       let body = car.mine && ArraySize(others) > 0 ? TandemTraffic.Body(this.m_game, car.body) : null;
@@ -347,6 +351,7 @@ public class TandemTraffic {
         }
         if TandemTrafficRules.WantsRiders(car.mine, nearest) && TandemWheels.SpawnRiders(body) {
           asked += 1;
+          ArrayPush(this.m_askedBodies, body.GetEntityID());
         }
       }
     }
@@ -940,24 +945,45 @@ public class TandemTraffic {
   // their vehicle: RefreshSeated). Reads only.
   public func OurRiders(here: Vector4, range: Float) -> array<ref<NPCPuppet>> {
     let riders: array<ref<NPCPuppet>>;
-    let mounting = GameInstance.GetMountingFacility(this.m_game);
     for car in this.m_cars {
       let body = car.mine ? TandemTraffic.Body(this.m_game, car.body) : null;
       if IsDefined(body) && Vector4.Distance(body.GetWorldPosition(), here) <= range {
-        let seats: array<wref<VehicleSeat_Record>>;
-        VehicleComponent.GetSeats(this.m_game, body, seats);
-        for seat in seats {
-          let slotId: MountingSlotId;
-          slotId.id = seat.SeatName();
-          let info = mounting.GetMountingInfoSingleWithIds(EntityID.FromHash(0ul), body.GetEntityID(), slotId);
-          let npc = EntityID.IsDefined(info.childId) ? GameInstance.FindEntityByID(this.m_game, info.childId) as NPCPuppet : null;
-          if IsDefined(npc) {
-            ArrayPush(riders, npc);
-          }
-        }
+        this.RidersOf(body, riders);
       }
     }
     return riders;
+  }
+
+  // The NPCs seated in the cars of ours whose riders were last asked for
+  // near another V (Riders), read every NPC round rather than twice a
+  // second: they came for a partner a car passes, and a rider shared half
+  // a second late was seated on its game after the car had gone by
+  // (pair-partner-riders, 2026-12-06). Reads only.
+  public func AskedRiders() -> array<ref<NPCPuppet>> {
+    let riders: array<ref<NPCPuppet>>;
+    for id in this.m_askedBodies {
+      let body = TandemTraffic.Body(this.m_game, id);
+      if IsDefined(body) {
+        this.RidersOf(body, riders);
+      }
+    }
+    return riders;
+  }
+
+  // Each NPC in the world seated in `body`, seat by seat, into `riders`.
+  private func RidersOf(body: ref<VehicleObject>, out riders: array<ref<NPCPuppet>>) -> Void {
+    let mounting = GameInstance.GetMountingFacility(this.m_game);
+    let seats: array<wref<VehicleSeat_Record>>;
+    VehicleComponent.GetSeats(this.m_game, body, seats);
+    for seat in seats {
+      let slotId: MountingSlotId;
+      slotId.id = seat.SeatName();
+      let info = mounting.GetMountingInfoSingleWithIds(EntityID.FromHash(0ul), body.GetEntityID(), slotId);
+      let npc = EntityID.IsDefined(info.childId) ? GameInstance.FindEntityByID(this.m_game, info.childId) as NPCPuppet : null;
+      if IsDefined(npc) {
+        ArrayPush(riders, npc);
+      }
+    }
   }
 
   // (test, street list) how many seats of this body hold an NPC or a V in

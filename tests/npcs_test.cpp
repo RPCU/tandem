@@ -184,6 +184,36 @@ TEST_CASE("npcs: an owner shares no more than a receiver's puppet slots hold") {
   static_assert(npcs::kMaxShared <= npcs::kMaxListed);
 }
 
+TEST_CASE("npcs: the budget ranks by the nearest V, ours or another") {
+  using K = npcs::ShareKind;
+  using B = npcs::Budgeted;
+  // A rider 70 m from our V and 10 m from the partner's goes before one
+  // 40 m from ours and far from the partner (pair-partner-riders).
+  const std::vector<float> ours{40.f, 70.f};
+  const std::vector<K> kinds{K::Candidate, K::Candidate};
+  const std::vector<float> partner{90.f, 10.f};
+  CHECK(npcs::Shares(ours, kinds, 1, partner) == std::vector<B>{B::Waits, B::Admit});
+  // Without another V (negative, or none given): our V's distance alone.
+  CHECK(npcs::Shares(ours, kinds, 1, std::vector<float>{-1.f, -1.f}) ==
+        std::vector<B>{B::Admit, B::Waits});
+  CHECK(npcs::Shares(ours, kinds, 1) == std::vector<B>{B::Admit, B::Waits});
+  // One we share near the partner stays against a candidate near us that
+  // is not kStickMetres nearer.
+  const std::vector<K> held{K::Shared, K::Candidate};
+  CHECK(npcs::Shares(std::vector<float>{80.f, 15.f}, held, 1, std::vector<float>{20.f, 90.f}) ==
+        std::vector<B>{B::Stays, B::Waits});
+  // Fewer `others` than NPCs: the rest by our V's distance.
+  CHECK(npcs::Shares(std::vector<float>{50.f, 30.f}, kinds, 1, std::vector<float>{5.f}) ==
+        std::vector<B>{B::Admit, B::Waits});
+}
+
+TEST_CASE("npcs: the seat goes to the proxy whose vehicle is nearest our V") {
+  CHECK(npcs::SeatsFirst(80.f, -1.f));
+  CHECK(npcs::SeatsFirst(10.f, 80.f));
+  CHECK_FALSE(npcs::SeatsFirst(80.f, 10.f));
+  CHECK_FALSE(npcs::SeatsFirst(10.f, 10.f)); // a tie: the first asked
+}
+
 TEST_CASE("npcs: a round's kinds: a candidate, ours, ours kept whatever the budget") {
   using K = npcs::ShareKind;
   CHECK(npcs::KindOf(true, false, false, false) == K::Candidate);

@@ -226,7 +226,10 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   shares at most `npcs::kMaxShared` (125) at once: the kept ones
   (`KeepsShared`: a quest NPC, a police unit, one in a fight, a proxy
   taken over; a candidate such as these comes in whatever the budget),
-  then the nearest, one already shared counted `kStickMetres` (10 m)
+  then the nearest to any V (ours or the nearest other's, whichever is
+  nearer: riders 70 m from the host's V and 10 m from the partner's had
+  ranked with the street 70 m from its own, pair-partner-riders
+  2026-12-06), one already shared counted `kStickMetres` (10 m)
   nearer. Past it a candidate waits and one shared leaves the shared world
   (`NpcGone` 0), on its owner's screen only, said when the counts change
   (`npcs: the budget of 125 …`). Sharing up to 160 at the Kabuki market

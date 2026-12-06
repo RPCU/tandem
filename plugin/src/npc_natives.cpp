@@ -83,15 +83,17 @@ struct TandemNpcRules : Red::IScriptable {
   static std::int32_t ShareKind(bool candidate, bool ours, bool dead, bool keeps) {
     return static_cast<std::int32_t>(npcs::KindOf(candidate, ours, dead, keeps));
   }
-  static Red::DynArray<std::int32_t>
-  Shares(Red::DynArray<float> distances, Red::DynArray<std::int32_t> kinds, std::int32_t budget) {
+  static Red::DynArray<std::int32_t> Shares(Red::DynArray<float> distances,
+                                            Red::DynArray<std::int32_t> kinds, std::int32_t budget,
+                                            Red::DynArray<float> others) {
     const std::vector<float> d(distances.begin(), distances.end());
+    const std::vector<float> o(others.begin(), others.end());
     std::vector<npcs::ShareKind> k;
     for (const auto kind : kinds)
       k.push_back(kind >= 0 && kind <= 4 ? static_cast<npcs::ShareKind>(kind)
                                          : npcs::ShareKind::Other);
     Red::DynArray<std::int32_t> out;
-    for (const auto verdict : npcs::Shares(d, k, budget))
+    for (const auto verdict : npcs::Shares(d, k, budget, o))
       out.EmplaceBack(static_cast<std::int32_t>(verdict));
     return out;
   }
@@ -237,6 +239,7 @@ struct TandemNpcRules : Red::IScriptable {
   static float SeatGate(bool streetCar, float shownFor, float gateAt, float now) {
     return npcs::SeatGate(streetCar, shownFor, gateAt, now);
   }
+  static bool SeatsFirst(float metres, float best) { return npcs::SeatsFirst(metres, best); }
   static float SeatEvery() { return npcs::kSeatEvery; }
 
   // The consistency checks.
@@ -365,6 +368,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcRules, "TandemNpcRules", {
   RTTI_METHOD(BodySince);
   RTTI_METHOD(BodySettle);
   RTTI_METHOD(SeatGate);
+  RTTI_METHOD(SeatsFirst);
   RTTI_METHOD(SeatEvery);
   RTTI_METHOD(Jumped);
   RTTI_METHOD(Streamed);

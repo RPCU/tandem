@@ -68,7 +68,7 @@ ShareKind KindOf(bool candidate, bool ours, bool dead, bool keeps) {
 }
 
 std::vector<Budgeted> Shares(std::span<const float> distances, std::span<const ShareKind> kinds,
-                             std::int32_t budget) {
+                             std::int32_t budget, std::span<const float> others) {
   const auto n = std::min(distances.size(), kinds.size());
   std::vector<Budgeted> out(kinds.size(), Budgeted::Stays);
   std::int32_t room = budget;
@@ -82,7 +82,10 @@ std::vector<Budgeted> Shares(std::span<const float> distances, std::span<const S
       order.push_back(i);
   }
   const auto key = [&](std::size_t i) {
-    return kinds[i] == ShareKind::Shared ? distances[i] - kStickMetres : distances[i];
+    auto metres = distances[i];
+    if (i < others.size() && others[i] >= 0.0f)
+      metres = std::min(metres, others[i]);
+    return kinds[i] == ShareKind::Shared ? metres - kStickMetres : metres;
   };
   std::stable_sort(order.begin(), order.end(),
                    [&](std::size_t a, std::size_t b) { return key(a) < key(b); });
@@ -331,6 +334,8 @@ float SeatGate(bool streetCar, float shownFor, float gateAt, float now) {
     return gateAt;
   return -1.0f;
 }
+
+bool SeatsFirst(float metres, float best) { return best < 0.0f || metres < best; }
 
 bool Jumped(float checkedAt, float now, bool rebuilt, bool placed, float moved, float clockAt,
             float clock) {
