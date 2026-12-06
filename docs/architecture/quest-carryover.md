@@ -36,6 +36,11 @@ its V earned (tier 1) and the ledger's records; nothing of tiers 2 and 3
 is ever applied to the guest's world (no completed gigs, no skip offers),
 so co-op stays out of the guest's own story. Stages B, C1 and C below are
 dropped; tier 2 and 3 stay recorded and credited (never paid twice).
+**Reopened by the user 2026-12-06 for the guest's own content**: a gig or
+activity the guest did itself, apart, is kept in its save with its
+completion (`progression.md`, "A guest's save in a session": kept with
+`host_world = off`; with the host's world on, not yet, and the two steps
+that close it).
 
 <!-- prettier-ignore -->
 | Tier | What | In the guest's own save | Risk |

@@ -436,6 +436,31 @@ autosave** stays dropped in a session: the record's 5 s write is the V's
 autosave. The game's own "game saved" is not shown for the record (no game
 save is written); its own notice says what the save holds.
 
+**The guest's own gigs and activities** (the user, 2026-12-06: a guest may
+do gigs and open-world activities on its own, apart from the host; only
+the story and its quests stay the host's; its save keeps what it did
+itself). What is kept today, and what is not:
+
+<!-- prettier-ignore -->
+| What the guest did itself | `host_world = off` (a checkpoint) | the host's world (the record) |
+| --- | --- | --- |
+| rewards: XP, street cred, money, items, iconics | kept (its own world, saved) | kept (the record) |
+| completion: the gig's journal and `*_done` facts, the fixer's counters (reputation, calls, reward car), the hustle's map pin | kept: its own quest graph ran it in its own world, and the leave leaves its gig entries as they were apart (`quest-carryover.md`, rule (a)) | **not kept**: the trip home loads the join's save; the gig or hustle is open again at home |
+| not paid twice at home | yes (done in its own save) | **no**: the ledger credits only what the host's world finished (`NoteActivity`); an own hustle replayed at home pays again |
+
+Where it stands: a guest's own gigs never start in a session yet (every
+gig phase is held grouped; `SetApart` is called by the test commands
+alone until regions drives it), but NCPD hustles and other open-world
+activities run on a guest (the open-world list) and meet the right
+column. To close it, in order: (1) the record notes each of the guest's
+own completions in the session (a hustle by its pin's journal path hash,
+a gig by its journal quest) and the trip home credits them in the ledger
+as done in its own world, so nothing pays twice (safe: the ledger only);
+(2) completion itself at home, by the game's own graph (spikes C1a for
+hustles, C1b for gigs, `quest-carryover.md`), which the user's "tier 1
+only" of 2026-11-21 had dropped and this decision reopens for the guest's
+own content. Neither is built.
+
 ### Leaving: from the session back to a guest's own saves
 
 `scripts/tandem/Saves.reds`, driven by `progress::Leave`
