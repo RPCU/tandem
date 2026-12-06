@@ -101,9 +101,9 @@ struct TandemProgress : Red::IScriptable {
       Combat::Get().Send(proto::PlayerLevel{.level = static_cast<std::uint8_t>(level)});
   }
   // Owner: one of our NPCs' power level, scaling included, and its maximum
-  // health before enemy scaling (0: none read).
+  // health before enemy scaling (0: none read); not a body without stats.
   static void SendNpcLevel(std::uint32_t npc, float level, float health) {
-    if (std::isfinite(level) && level >= 0.f)
+    if (progress::SaysNpcLevel(level))
       Combat::Get().Send(proto::NpcLevel{
           .npc = npc,
           .level = level,
