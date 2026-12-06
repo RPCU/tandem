@@ -2344,6 +2344,8 @@ TEST_CASE("a refused push: the prop's game answers the pusher, reliable, appende
   RoundTrips(PropRefused{.owner = 2, .player = 1, .entity = 7, .reason = PropRefusal::Broken});
   // Protocol 41: none given in time (the owner's world stood still).
   RoundTrips(PropRefused{.owner = 1, .player = 2, .entity = 7, .reason = PropRefusal::Late});
+  // Protocol 43: the pusher's own game speaks for it (the host answers).
+  RoundTrips(PropRefused{.owner = 1, .player = 2, .entity = 7, .reason = PropRefusal::Yours});
   CHECK(Message(refused).index() == Message(NpcRarity{}).index() + 1); // appended
   CHECK(std::string_view(NameOf(refused)) == "PropRefused");
   CHECK(ChannelOf(refused) == Channel::Event);
@@ -2353,5 +2355,5 @@ TEST_CASE("a refused push: the prop's game answers the pusher, reliable, appende
   // No prop, or a reason this version does not know: refused.
   CHECK_FALSE(Decode(Encode(PropRefused{.owner = 1, .player = 2})).has_value());
   CHECK_FALSE(
-      Decode(Encode(PropRefused{.entity = 7, .reason = static_cast<PropRefusal>(3)})).has_value());
+      Decode(Encode(PropRefused{.entity = 7, .reason = static_cast<PropRefusal>(4)})).has_value());
 }

@@ -98,7 +98,9 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // stood still, or came late; a game of 40 refuses the reason).
 // 42: NpcShotAt's kShotAtMelee (a grab its owner's game cannot land on a
 // puppet, made by the target's proxy; a game of 41 refuses the flag).
-inline constexpr std::uint16_t kProtocolVersion = 42;
+// 43: PropRefusal::Yours (a push on a prop the pusher's own game speaks
+// for, answered by the host; a game of 42 refuses the reason).
+inline constexpr std::uint16_t kProtocolVersion = 43;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are
@@ -3687,11 +3689,18 @@ struct PropPush {
 // the owner's world took no word of it in time (it stands still: a menu, its
 // V's death screen, a loading screen; or the push came past
 // kPropPushMaxAgeUs, props::PushUnheard): as Absent, the pusher's game
-// speaks for it, and the owner's puts it at its rest once it runs. Event
-// channel, to the pusher through the host; idempotent (a repeat finds no
-// touch waiting).
-enum class PropRefusal : std::uint8_t { Broken = 0, Absent = 1, Late = 2 };
-inline constexpr std::uint8_t kPropRefusalMax = 2;
+// speaks for it, and the owner's puts it at its rest once it runs. The host
+// answers, never drops, a push no other game is to give (Endpoint::
+// OnPropPush): `Late` past kPropPushMaxAgeUs, `Yours` (protocol 43) when the
+// pusher's own game speaks for the prop (its word heard within
+// props::kHoldUs, or it runs the pusher's area): as Absent, the pusher's
+// game follows it as its own (pair-combat-target 2026-12-06: a guest's
+// piece, followed then gone there, touched again and pushed while the host
+// still heard the guest as its speaker; the push dropped, the guest's
+// instance put back 2 s later). Event channel, to the pusher through the
+// host; idempotent (a repeat finds no touch waiting).
+enum class PropRefusal : std::uint8_t { Broken = 0, Absent = 1, Late = 2, Yours = 3 };
+inline constexpr std::uint8_t kPropRefusalMax = 3;
 struct PropRefused {
   PlayerId owner{};  // whose game refuses: set by the host from the connection
   PlayerId player{}; // whose push it answers

@@ -240,7 +240,7 @@ public class TandemPropSync extends ScriptableSystem {
       this.Rest(event);
     } else if event.kind == 3 {
       this.Give(event);
-    } else if event.kind >= 7 && event.kind <= 9 {
+    } else if event.kind >= 7 && event.kind <= 10 {
       this.Refused(event, now);
     }
   }
@@ -1056,8 +1056,10 @@ public class TandemPropSync extends ScriptableSystem {
   // The game our push went to cannot give it (proto::PropRefused): broken in
   // its world, ours breaks as its did; no such body in its world, or its
   // world took no word of it in time (it stands still: a menu, its V's death
-  // screen), ours to say (our endpoint lets our word on it pass), followed
-  // as ours. Either way nothing waits for its word any more.
+  // screen), or our game speaks for it already (the host's answer: our
+  // word on it heard within 2 s), ours to say (our endpoint lets our word on
+  // it pass), followed as ours. Either way nothing waits for its word any
+  // more.
   private func Refused(event: TandemPropEvent, now: Float) -> Void {
     this.Answered(event.entity, event.part);
     let hex = TandemNative.EntityHex(event.entity);
@@ -1074,7 +1076,7 @@ public class TandemPropSync extends ScriptableSystem {
     if IsDefined(body) && !this.Following(event.entity, event.part) {
       this.Start(event.entity, event.part, body, now);
     }
-    let why = event.kind == 9 ? s"player \(event.player)'s world took no word of it in time" : s"it is not in player \(event.player)'s world";
+    let why = event.kind == 9 ? s"player \(event.player)'s world took no word of it in time" : event.kind == 10 ? "our game speaks for it already" : s"it is not in player \(event.player)'s world";
     this.LogSome(s"props: \(hex) part \(event.part): \(why): ours to say");
   }
 
