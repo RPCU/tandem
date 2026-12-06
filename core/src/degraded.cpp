@@ -198,6 +198,10 @@ constexpr Info kCatalogue[] = {
     {"shot rounds", Degraded, State,
      "an NPC proxy's own shots reach our V by another path than the one dropped at its shot: "
      "within 3 s of a shot its owner handed us, they hurt our V too"},
+    // A frozen guest's default dialogues (engine/quests.cpp, kDialogues).
+    {"default dialogues", Degraded, State,
+     "a frozen guest's characters' default dialogues wait with its story: it cannot talk to "
+     "Misty and the others"},
 };
 
 std::size_t OrderOf(std::string_view id) {

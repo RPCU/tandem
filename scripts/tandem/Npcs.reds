@@ -1283,11 +1283,10 @@ public class TandemNpcs {
     if IsDefined(proxy) {
       shown = this.ProxyBody(proxy.id) as GameObject;
     }
-    // Ours where the proxy stands: held back on its first tick, ours never
-    // walked to its spot (Misty stayed 3.9 m from her counter's customer
-    // side, her talk choice's reach 2.8 m: no choice, 2026-12-06; research
-    // story.md §13.216); the proxy is its owner's NPC at it. One in a
-    // workspot is at its spot already. The proxy's collision off while ours
+    // Ours where the proxy stands, should ours have stopped short of its
+    // spot; the proxy is its owner's NPC at it. One in a workspot is at its
+    // spot already (Misty meditating 3.9 m from her counter on both games:
+    // research story.md §13.240). The proxy's collision off while ours
     // stands in it (vanilla's switch, a carried body's).
     let moved = -1.0;
     if IsDefined(shown) {

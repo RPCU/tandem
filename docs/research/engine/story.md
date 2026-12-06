@@ -1311,7 +1311,9 @@ scenario `story-scene-play`, the scene
   (q101 "Playing for Time" objectives) and asked a time skip (both
   mirrored to the guest); **on a frozen guest the freeze refuses them**:
   the same scene there added 4 refused nodes, 3 held signals and a frozen
-  phase to the freeze's counts. [2.5-verified]
+  phase to the freeze's counts. [2.5-verified] Not so: a scene's own quest
+  nodes never reach the freeze's hook, and a frozen guest's count rises
+  every second from its story's own repeats (§13.240). [2.5-static]
 - Test 3: **the dispatcher hook sees every actor**: plans 1 (the player:
   entity `0x1`, our V, for both player actors), 3 (Johnny and the two
   third-person Vs: spawned), 5 (Misty: an EntityID found), 6 (the
@@ -1885,3 +1887,55 @@ index compared). [2.5-ida] (exe, decompiled)
   shared her (npc 0 at 31 m, 4 s on) while a guest there listed her 25 s
   after arriving and held its own back (covered, not engaged). Why the
   targeting system leaves her out is not read. [inferred]
+- Misty is not at `ws_misty_default` when V comes in: she meditates at
+  `mq033_misty_meditation` (§13.240), 3.9 m from the `misty-counter`
+  fixture. [2.5-verified]
+
+### 13.240 Why a frozen guest never offered Misty's talk choice: the default dialogues' phase was frozen; a scene's own quest nodes never reach the freeze; where Misty stands (2026-12-06, pair-listen-vendor's 6 failed runs and the host's logs, the 2.50 archives with `tools/archive/cr2w.py`, the 2.50 exe with `tools/re` decompile; the fix not run in game)
+
+- **Who starts a character's default dialogue**:
+  `base\quest\default_dialogs.questphase` (path hash `0xb46b9f11076c8524`),
+  one `questSceneNodeDefinition` per character and case (71: Misty, Judy,
+  Panam, River, Kerry, Jackie, Mama Welles, Dex, Rogue, Saul…), Misty's
+  `misty_default.scene` at `sceneLocation` `#misty_sm_default` (a static
+  marker, -1542.58 1197.59 15.87, yaw -59). Beside the scenes it holds 43
+  journal nodes (contacts mostly, and q003's entry), 15 phone nodes (contacts
+  added, calls), 16 map pin nodes, 72 spawn managers, 158 fact sets, 339
+  pause conditions. [2.5-static]
+- **It is no open-world phase** (Codeware's list, §13.15): the quest freeze
+  counted it as the story, so on a frozen guest no default dialogue ever
+  started. On the host it runs: with no test scene playing, the host's
+  own Misty hub (1 option, "Saw a weird image in town") came up at 10:24:57
+  as its V stood at the counter (mirrored to the guest as hub 7700008, the
+  co-op marks on it); the guest's own never did in 6 runs (no `choice: hub
+shown` of its own after its scene began; `test choice`: 0 hubs). Its
+  refusal is not logged by name (the freeze logs a phase once, by node
+  path: a story phase at depth 11, 1.8 s after the guest's V came to the
+  counter). [inferred]
+- **A scene's own quest nodes never reach `QuestPhaseInstance::ExecuteNode`**
+  (`0x1402b3aa0`, hash 3227858325, the freeze's hook; its one caller
+  `0x1402b393c`, under ExecuteGraph `0x1403528a4`, hash 779107884):
+  `scnQuestNode`'s slot +0x148 (`0x1402b3ccc`) calls the embedded quest
+  node's vfunc +0x168 directly: a manager node's (`0x1401d2844`,
+  `0x1401d26d0`) runs its type's +0xF8, a condition node's (`0x14037af2c`)
+  its condition, a signal-stopping node's (`0x14037ac14`) queues its outputs
+  in the scene's work list (0x1F0 bytes each) and its wait in the node's
+  instance data. So the freeze cannot hold a scene's own nodes, whoever
+  started the scene. §13.180 test 2's rising count is no proof: a frozen
+  guest refuses its story's nodes again and again (4758 repeats in 86 s,
+  2026-12-06). [2.5-static]
+- **Where Misty stands**: at `mq033_misty_meditation` (-1540.68 1197.05
+  15.89, yaw -56: her back to the counter), not at `ws_misty_default`. The
+  host's Misty's proxy stood on the guest at (-1540.7, 1197.0, 15.9)
+  (2026-12-06 10:24:53); `scene play state` read 3.883 m (host) and 3.889 m
+  (guest, 5 runs) from the `misty-counter` fixture; the guest's own Misty,
+  lent, was in a workspot (not moved). The host's talk choice came up all
+  the same, from the counter and from 2.5 m behind it. [2.5-verified]
+- **A scene the scene system's entry starts** (`story scene play`: owner
+  ours, no location): whether it offers its choice is not settled; on the
+  host a hub of 6 options came up as it started and closed 0.26 s later,
+  and none was up 8 s on (2026-12-06 02:46). [inferred]
+- **Built** (`engine/quests.cpp`, `kDialogues`): on a frozen guest this phase
+  runs, but its journal, phone, reward, map pin, checkpoint and achievement
+  nodes wait as the story's (held, given back when the freeze ends).
+  [unverified]

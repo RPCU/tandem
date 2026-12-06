@@ -6,7 +6,9 @@
 // freeze ends, so the guest's story resumes where it stopped. Open-world
 // phases (communities, vendors, NCPD hustles, city scenes, fixers) keep
 // running: a guest away from the host runs its own surroundings
-// (coop-regions.md §1.4 point 5).
+// (coop-regions.md §1.4 point 5). So do the characters' default dialogues
+// (a guest's own talk with Misty), but for their journal, phone, reward,
+// map pin and checkpoint nodes, which wait as the story's.
 
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>

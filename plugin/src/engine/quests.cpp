@@ -37,7 +37,11 @@
 // open-world one
 // (by node path prefix, as Codeware's IsRelatedQuestNodePath). A phase is
 // recognised as open-world from its own resource or from an ancestor in
-// the context's phase stack (ExecuteGraph pushes each phase it runs).
+// the context's phase stack (ExecuteGraph pushes each phase it runs). The
+// characters' default dialogues (kDialogues) are recognised the same way
+// and run, but for their story nodes (kDialogueWaits), which wait.
+// A scene's own quest nodes (scnQuestNode) never come here: the scene runs
+// them through the node's vfunc +0x168 (research story.md §13.240).
 //
 // The hook may run on a job thread: it only reads engine memory (guarded)
 // and touches its own state under a mutex, and logs after releasing it.
@@ -133,6 +137,23 @@ constexpr const char *kPersonal[] = {
     R"(dlc\dlc6_apart\phases\dlc6_apart_judy_apartment.questphase)",
 };
 
+// The characters' default dialogues (Misty, Judy, Jackie, Panam…: each one's
+// talk scene where V meets them, research story.md §13.240). A minor
+// conversation is the game's that plays it, host or guest
+// (docs/architecture/scene-replay.md §14): a frozen guest runs this phase,
+// so its own V can talk to Misty, but the nodes that write its story (the
+// journal, the phone, rewards, map pins, checkpoints) wait as the story's,
+// held and given back when the freeze ends.
+constexpr const char *kDialogues[] = {
+    R"(base\quest\default_dialogs.questphase)",
+};
+// Those node classes (and their subclasses), by RTTI name.
+constexpr const char *kDialogueWaits[] = {
+    "questJournalNodeDefinition",       "questPhoneManagerNodeDefinition",
+    "questRewardManagerNodeDefinition", "questMappinManagerNodeDefinition",
+    "questCheckpointNodeDefinition",    "questAchievementManagerNodeDefinition",
+};
+
 using ExecuteNodeFn = std::uint8_t (*)(void *phase, void *node, void *context, const void *socket,
                                        void *outputs);
 using CreateContextFn = void *(*)(void *system, void *context, std::int32_t, std::int8_t,
@@ -182,14 +203,22 @@ struct Held {
   auto Key() const { return std::tie(phase, node, socket); }
 };
 
-// What a phase is to the freeze.
-enum class Owner : std::uint8_t { World, Gig, Activity, Story }; // World: always runs
+// What a phase is to the freeze. World: always runs; Dialogue: runs but for
+// its story nodes (kDialogueWaits).
+enum class Owner : std::uint8_t { World, Dialogue, Gig, Activity, Story };
+
+// The node classes a default dialogue's phase holds back (RTTI, set once by
+// CheckQuests on the game thread before the freeze can be on).
+std::array<RED4ext::CClass *, std::size(kDialogueWaits)> g_dialogueWaits{};
+std::atomic_bool g_dialoguesOk{false}; // every one of them found
 
 std::mutex g_lock;                        // everything below
 std::set<std::uint64_t> g_allowed;        // open-world resource path hashes
+std::set<std::uint64_t> g_dialogues;      // default dialogue resource path hashes
 std::set<std::uint64_t> g_gigs;           // gig resource path hashes (tandem.ini)
 std::set<std::uint64_t> g_activityPhases; // open-world activity resource path hashes
 std::vector<Path> g_openPrefixes;         // node paths of open-world phases met
+std::vector<Path> g_dialoguePrefixes;     // and of default dialogue phases
 std::vector<Path> g_gigPrefixes;          // and of gig phases
 std::vector<Path> g_activityPrefixes;     // and of open-world activity phases
 std::map<std::uint32_t, Owner> g_byPhase; // NodePathHash -> what it is (cache)
@@ -198,7 +227,7 @@ std::set<std::pair<std::uint32_t, std::uint16_t>> g_tracedNodes;
 std::vector<Held> g_held;
 std::set<std::tuple<Path, std::uint16_t, std::uint64_t>> g_heldKeys;
 bool g_overflow = false;
-std::uint64_t g_refused = 0, g_passed = 0, g_repeats = 0;
+std::uint64_t g_refused = 0, g_passed = 0, g_repeats = 0, g_dialoguePassed = 0;
 std::set<std::uint32_t> g_frozenPhases;
 
 // ---- guarded reads (no C++ objects with destructors in __try functions) ----
@@ -268,30 +297,37 @@ Owner OwnerOf(std::uintptr_t phase, const Path &path, std::uintptr_t context,
   if (const auto it = g_byPhase.find(hash); it != g_byPhase.end())
     return it->second;
 
-  bool open = false, gig = false, activity = false;
+  bool open = false, dialogue = false, gig = false, activity = false;
   const auto learn = [&](std::uintptr_t candidate, const Path &candidatePath) {
     const auto resource = ResourceOf(candidate);
     const bool isOpen = g_allowed.contains(resource);
-    const bool isActivity = !isOpen && g_activityPhases.contains(resource);
-    const bool isGig = !isOpen && !isActivity && g_gigs.contains(resource);
-    if (!isOpen && !isActivity && !isGig)
+    const bool isDialogue = !isOpen && g_dialogues.contains(resource);
+    const bool isActivity = !isOpen && !isDialogue && g_activityPhases.contains(resource);
+    const bool isGig = !isOpen && !isDialogue && !isActivity && g_gigs.contains(resource);
+    if (!isOpen && !isDialogue && !isActivity && !isGig)
       return;
-    auto &prefixes = isOpen ? g_openPrefixes : isActivity ? g_activityPrefixes : g_gigPrefixes;
+    auto &prefixes = isOpen       ? g_openPrefixes
+                     : isDialogue ? g_dialoguePrefixes
+                     : isActivity ? g_activityPrefixes
+                                  : g_gigPrefixes;
     if (std::ranges::find(prefixes, candidatePath) == prefixes.end()) {
       prefixes.push_back(candidatePath);
       g_byPhase.clear(); // earlier verdicts may have been its children
       lines.push_back(std::format("quest: {} phase {:#x} (resource {:#x})",
-                                  isOpen       ? "open-world phase keeps running:"
+                                  isOpen ? "open-world phase keeps running:"
+                                  : isDialogue
+                                      ? "default dialogues keep running (their story nodes wait):"
                                   : isActivity ? "open-world activity"
                                                : "gig",
                                   HashOf(candidatePath), resource));
     }
-    (isOpen ? open : isActivity ? activity : gig) = true;
+    (isOpen ? open : isDialogue ? dialogue : isActivity ? activity : gig) = true;
   };
   learn(phase, path);
   ArrayHead stack{};
-  if (!open && !activity && ReadAt(context + kContextStack, stack) && stack.size <= kMaxStack)
-    for (std::uint32_t i = 0; i < stack.size && !open && !activity; ++i) {
+  if (!open && !dialogue && !activity && ReadAt(context + kContextStack, stack) &&
+      stack.size <= kMaxStack)
+    for (std::uint32_t i = 0; i < stack.size && !open && !dialogue && !activity; ++i) {
       std::uintptr_t ancestor = 0;
       Path ancestorPath;
       if (ReadAt(stack.entries + i * sizeof(void *), ancestor) && ancestor &&
@@ -300,11 +336,14 @@ Owner OwnerOf(std::uintptr_t phase, const Path &path, std::uintptr_t context,
     }
   for (const auto &prefix : g_openPrefixes)
     open = open || IsPrefix(prefix, path);
+  for (const auto &prefix : g_dialoguePrefixes)
+    dialogue = dialogue || IsPrefix(prefix, path);
   for (const auto &prefix : g_activityPrefixes)
     activity = activity || IsPrefix(prefix, path);
   for (const auto &prefix : g_gigPrefixes)
     gig = gig || IsPrefix(prefix, path);
   const auto owner = open       ? Owner::World
+                     : dialogue ? Owner::Dialogue
                      : activity ? Owner::Activity
                      : gig      ? Owner::Gig
                                 : Owner::Story;
@@ -364,6 +403,22 @@ bool IsWorldToggle(void *node) {
     return innerType == g_toggleTypes.show || innerType == g_toggleTypes.variant;
   } __except (EXCEPTION_EXECUTE_HANDLER) {
     return false;
+  }
+}
+
+// A node a default dialogue's phase holds back: one of kDialogueWaits, or
+// one whose class is unreadable (guarded; the story's way when in doubt).
+bool WaitsInDialogue(void *node) {
+  __try {
+    auto *type = static_cast<RED4ext::ISerializable *>(node)->GetType();
+    if (!type)
+      return true;
+    for (auto *wanted : g_dialogueWaits)
+      if (type->IsA(wanted))
+        return true;
+    return false;
+  } __except (EXCEPTION_EXECUTE_HANDLER) {
+    return true;
   }
 }
 
@@ -490,7 +545,7 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
   // come back here on the same thread. Nothing is logged under the lock
   // either: every quest node of every thread waits on it, and a log line
   // is a file write (and the logger's own lock).
-  bool allowed = false, gig = false, activity = false;
+  bool allowed = false, gig = false, activity = false, inDialogue = false;
   std::vector<std::string> lines;
   {
     std::lock_guard _(g_lock);
@@ -498,12 +553,19 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
         OwnerOf(phaseAddress, path, reinterpret_cast<std::uintptr_t>(context), lines);
     gig = owner == Owner::Gig;
     activity = owner == Owner::Activity;
-    // Ours to run: the open world, our gigs while we are apart, and our
-    // open-world activities while our world leads where we stand.
-    allowed = owner == Owner::World || (gig && !g_grouped.load(std::memory_order_relaxed)) ||
+    // (Without the classes it holds back, a default dialogue waits whole.)
+    inDialogue = owner == Owner::Dialogue && g_dialoguesOk.load(std::memory_order_relaxed);
+    // Ours to run: the open world, our default dialogues but for their story
+    // nodes, our gigs while we are apart, and our open-world activities while
+    // our world leads where we stand.
+    const bool dialogue = inDialogue && !WaitsInDialogue(node);
+    allowed = owner == Owner::World || dialogue ||
+              (gig && !g_grouped.load(std::memory_order_relaxed)) ||
               (activity && !g_activitiesGrouped.load(std::memory_order_relaxed));
     if (allowed)
       ++g_passed;
+    if (dialogue)
+      ++g_dialoguePassed;
   }
   for (const auto &line : lines)
     log::Debug("{}", line);
@@ -511,7 +573,7 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
     return g_original(phase, node, context, socket, outputs);
   const auto hash = HashOf(path);
   const auto depth = path.size();
-  bool firstOfPhase = false, overflowed = false;
+  bool firstOfPhase = false, overflowed = false, newDialogueWait = false;
   {
     std::lock_guard _(g_lock);
     ++g_refused;
@@ -526,9 +588,12 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
     } else {
       g_heldKeys.insert(key);
       g_held.push_back({std::move(path), nodeId, socketName, gig, activity});
+      newDialogueWait = inDialogue;
     }
   }
-  if (firstOfPhase)
+  if (newDialogueWait)
+    log::Debug("quest: a default dialogue's story node waits (phase {:#x}, node {})", hash, nodeId);
+  else if (firstOfPhase && !inDialogue)
     log::Debug("quest: freezing {} phase {:#x} (resource {:#x}, depth {})",
                gig        ? "gig"
                : activity ? "open-world activity"
@@ -664,6 +729,8 @@ bool InstallQuestFreeze(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle h
       g_allowed.insert(RED4ext::ResourcePath(path).hash);
     for (const auto *path : kPersonal)
       g_allowed.insert(RED4ext::ResourcePath(path).hash);
+    for (const auto *path : kDialogues)
+      g_dialogues.insert(RED4ext::ResourcePath(path).hash);
     for (const auto &path : allow)
       g_allowed.insert(RED4ext::ResourcePath(path.c_str()).hash);
     for (const auto &path : gigs)
@@ -707,6 +774,21 @@ bool CheckQuests() {
   if (!g_freezeAllowed) {
     FeatureSwitchedOff(feature::kQuestFreeze, "tandem.ini quest_freeze = off");
     return nodes;
+  }
+  // A default dialogue runs on a frozen guest but for these node classes:
+  // without all of them it waits whole, as the story does.
+  {
+    auto *rtti = RED4ext::CRTTISystem::Get();
+    bool found = true;
+    for (std::size_t i = 0; i < std::size(kDialogueWaits); ++i) {
+      g_dialogueWaits[i] = rtti->GetClass(kDialogueWaits[i]);
+      found = found && g_dialogueWaits[i];
+    }
+    g_dialoguesOk = found;
+    if (!found)
+      Degradations::Get().Start("default dialogues",
+                                "a story node class of theirs is not found by RTTI: they wait "
+                                "whole with a frozen guest's story");
   }
   // The freeze gives its held signals back through these: without them it
   // must not start.
@@ -904,10 +986,12 @@ bool QuestFreezeOverflowed() {
 std::string QuestFreezeReport() {
   std::lock_guard _(g_lock);
   return std::format(
-      "quest freeze {} ({}): {} nodes refused ({} repeats), {} passed, {} signals held, "
-      "{} phases frozen, {} open-world phases met, {} open-world activity phases ({}){}",
+      "quest freeze {} ({}): {} nodes refused ({} repeats), {} passed ({} of default "
+      "dialogues), {} signals held, {} phases frozen, {} open-world phases met, {} default "
+      "dialogue phases, {} open-world activity phases ({}){}",
       g_active ? "on" : "off", g_grouped ? "grouped" : "apart", g_refused, g_repeats, g_passed,
-      g_held.size(), g_frozenPhases.size(), g_openPrefixes.size(), g_activityPrefixes.size(),
+      g_dialoguePassed, g_held.size(), g_frozenPhases.size(), g_openPrefixes.size(),
+      g_dialoguePrefixes.size(), g_activityPrefixes.size(),
       g_activitiesGrouped ? "waiting" : "running", g_overflow ? ", OVERFLOW" : "");
 }
 } // namespace tandem::plugin::engine

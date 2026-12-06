@@ -31,7 +31,14 @@
     Codeware's list, plus `quest_freeze_allow`) and phases under them keep
     running, so a guest away from the host runs its own surroundings
     (`research/coop-regions.md`); the NCPD scanner's activities run only
-    where the guest's world leads ("Open-world activities"). **On by default** since
+    where the guest's world leads ("Open-world activities"). The
+    characters' default dialogues (`base\quest\default_dialogs.questphase`:
+    Misty's, Judy's, Jackie's… talk scenes) run too, minor conversations
+    being the guest's own ([`scene-replay.md`](scene-replay.md) §14), but
+    their journal, phone, reward, map pin, checkpoint and achievement nodes
+    wait as the story's (`kDialogues`, research `engine/story.md` §13.240;
+    frozen whole before 2026-12-06, a guest never talked to Misty). A
+    scene's own quest nodes never reach the hook. **On by default** since
     2026-11-21 (the 11 `story-*` and `quest-trace` scenarios passed in game
     against the mock player; the two-game pass is next); `quest_freeze = off`
     gives a guest calls, lines, hubs and rewards but not the journal or texts.
