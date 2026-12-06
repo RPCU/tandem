@@ -21,6 +21,7 @@ for kind in knife axe; do
   shot "combat-throw-$kind-stuck"
   # Its owner picks it up: the copy goes.
   expect_peer "our $kind [0-9]+ picked up again" 10
+  reject 'its stuck copy went before its owner.s pickup'
   expect "throws: player [0-9]+'s throw [0-9]+ ended here \\(2\\)" 10
   reject "throws: player [0-9]+'s throw [0-9]+ \\(Items\\.Base_[A-Za-z]+\\) not shown"
   reject 'throws: no projectile template'
