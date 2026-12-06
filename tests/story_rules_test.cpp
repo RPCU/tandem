@@ -4,6 +4,7 @@
 // offer to join from afar, our story flags, a private scene, the journal's
 // put-back, what is left over, the reward windows.
 
+#include "tandem/conversations.hpp"
 #include "tandem/story.hpp"
 
 #include <doctest/doctest.h>
@@ -161,14 +162,22 @@ TEST_CASE("story rules: what runs on a frozen guest") {
   // The side characters (pair-listen-vendor, 2026-12-06): their spawn sets
   // run, grouped or not, so a guest's own Viktor stands at his clinic; a
   // journal entry, a contact or call, a map pin of theirs waits as the
-  // story's; their conversations with our V never start, grouped or apart
-  // (the user, 2026-12-06: our V is a passer-by to them).
+  // story's; a conversation of theirs that is a quest's never starts, one
+  // that is ours to have (repeatable, its quest options closed) starts where
+  // our world leads (the user, 2026-12-06): near the host the character is
+  // the host's.
   CHECK(story::RunsFrozen(P::Characters, N::Plain, true, true));
   CHECK(story::RunsFrozen(P::Characters, N::Plain, false, false));
   CHECK_FALSE(story::RunsFrozen(P::Characters, N::WritesStory, true, true));
   CHECK_FALSE(story::RunsFrozen(P::Characters, N::WritesStory, false, false));
   CHECK_FALSE(story::RunsFrozen(P::Characters, N::Conversation, true, true));
   CHECK_FALSE(story::RunsFrozen(P::Characters, N::Conversation, false, false));
+  CHECK(story::RunsFrozen(P::Characters, N::OwnConversation, true, false));
+  CHECK(story::RunsFrozen(P::Characters, N::OwnConversation, false, false));
+  CHECK_FALSE(story::RunsFrozen(P::Characters, N::OwnConversation, false, true));
+  CHECK_FALSE(story::RunsFrozen(P::Characters, N::OwnConversation, true, true));
+  // Elsewhere a conversation is the phase's (the story's waits).
+  CHECK_FALSE(story::RunsFrozen(P::Story, N::OwnConversation, false, false));
 }
 
 TEST_CASE("story rules: what a frozen guest gives back") {
@@ -183,6 +192,54 @@ TEST_CASE("story rules: what a frozen guest gives back") {
   // dropped: the game starts it again as our V comes back.
   CHECK(story::HeldFrozen(P::Characters, N::WritesStory));
   CHECK_FALSE(story::HeldFrozen(P::Characters, N::Conversation));
+  CHECK_FALSE(story::HeldFrozen(P::Characters, N::OwnConversation));
+}
+
+TEST_CASE("conversations: a side character's talk with a guest's V, by what it writes") {
+  using conversations::Kind;
+  // 2.50's default_dialogs.questphase: 61 scenes (71 scene nodes), each once.
+  const auto scenes = conversations::Scenes();
+  CHECK(scenes.size() == 61);
+  for (std::size_t i = 0; i < scenes.size(); ++i)
+    for (std::size_t j = i + 1; j < scenes.size(); ++j)
+      CHECK(scenes[i].path != scenes[j].path);
+  // Viktor's (victor_vector_default.scene, research story.md §13.249): his
+  // ripperdoc's shop, his small talk and his mirror run; his debt (fact
+  // victor_debt_paid_full) and the chip's talk (q101_delamain_on_silverhand)
+  // are closed: choice 840 option 1, 351 option 1, 9 option 0.
+  constexpr std::uint64_t kViktor = 0xdc84f496178163ffull;
+  CHECK(conversations::KindOf(kViktor) == Kind::Mixed);
+  const auto closed = conversations::ClosedOptions(kViktor);
+  REQUIRE(closed.size() == 3);
+  CHECK(closed[0].node == 9);
+  CHECK(closed[0].index == 0);
+  CHECK(closed[1].node == 351);
+  CHECK(closed[1].index == 1);
+  CHECK(closed[2].node == 840);
+  CHECK(closed[2].index == 1);
+  // A quest's, refused whole: Wilson's (sq_q001_wilson's journal), Judy's
+  // (a romance's facts), Evelyn's (a call), the guitar shop (q204).
+  CHECK(conversations::KindOf(0x369c717539b03d4aull) == Kind::Quest);
+  CHECK(conversations::KindOf(0x1c97e7f182a50996ull) == Kind::Quest);
+  CHECK(conversations::KindOf(0x7175bcd39a887051ull) == Kind::Quest);
+  CHECK(conversations::KindOf(0x0d2f109d4a31a54cull) == Kind::Quest);
+  CHECK(conversations::ClosedOptions(0x369c717539b03d4aull).empty());
+  // Repeatable: Fingers' and the Northside ripperdoc's shops, Kerry's talk.
+  CHECK(conversations::KindOf(0x16164cf8f5b011ccull) == Kind::Repeatable);
+  CHECK(conversations::KindOf(0x89143d0f6340cff8ull) == Kind::Repeatable);
+  CHECK(conversations::KindOf(0x4b45a1b362363bcfull) == Kind::Repeatable);
+  // A scene the table lacks (another quest's, a mod's) is a quest's.
+  CHECK(conversations::KindOf(0x1234ull) == Kind::Quest);
+  CHECK(conversations::Find(0x1234ull) == nullptr);
+  // Every mixed scene closes something; no other kind does.
+  for (const auto &scene : scenes)
+    CHECK((scene.kind == Kind::Mixed) == !scene.closed.empty());
+  // Which may start: a repeatable one; a mixed one once closed here.
+  CHECK(conversations::MayRun(Kind::Repeatable, false));
+  CHECK(conversations::MayRun(Kind::Mixed, true));
+  CHECK_FALSE(conversations::MayRun(Kind::Mixed, false));
+  CHECK_FALSE(conversations::MayRun(Kind::Quest, true));
+  CHECK(conversations::Name(Kind::Quest) == "a quest's");
 }
 
 TEST_CASE("story rules: the journal put back") {

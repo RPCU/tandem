@@ -699,7 +699,7 @@ bool RunsFrozen(FreezePhase phase, FrozenNode node, bool grouped, bool activitie
   case FreezePhase::Activity:
     return !activitiesGrouped;
   case FreezePhase::Characters:
-    return node == FrozenNode::Plain;
+    return node == FrozenNode::Plain || (node == FrozenNode::OwnConversation && !activitiesGrouped);
   case FreezePhase::Story:
     break;
   }
@@ -707,7 +707,8 @@ bool RunsFrozen(FreezePhase phase, FrozenNode node, bool grouped, bool activitie
 }
 
 bool HeldFrozen(FreezePhase phase, FrozenNode node) {
-  return !(phase == FreezePhase::Characters && node == FrozenNode::Conversation);
+  return !(phase == FreezePhase::Characters &&
+           (node == FrozenNode::Conversation || node == FrozenNode::OwnConversation));
 }
 
 bool SameState(std::int32_t now, std::int32_t before) {
