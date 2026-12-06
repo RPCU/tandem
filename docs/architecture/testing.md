@@ -111,7 +111,11 @@ saves-checkpoint, b32); the reset's dialogue skip (`skip_choices`) answers
 it instead;
 deletes the tests' NPCs (`Tandem.Test`, `npc hostile`, `proxy test`, the NPCs taken over from a mock player,
 `ride npc`) and the car copies nobody drives (parked, or an earlier
-player's; once nobody sits in them); zeroes the summoned cars' counters
+player's; once nobody sits in them); sends V's own garage cars out in
+the world away the garage's way (`DespawnPlayerVehicle`, as `garage
+dismiss`; `test reset: N car(s) of ours sent away (…)`; one occupied
+stays, listed in the ready line): pair-car-gunfight-guest's quadra left
+at the summon spot took the next scenario's archer (2026-12-06); zeroes the summoned cars' counters
 (`test query summons`); then teleports V to the test field
 (-915.0 1879.5 36.19) and waits until it has stood still there for 1.5 s
 (3 s at least: the world streams in). It logs `test reset: ready (on
@@ -122,7 +126,8 @@ time dilated, health), or `test reset: failed (…)`, which fails the
 scenario. A game with no session (a two-game scenario's partner, which
 leaves before its reset) takes god mode off, heals V and deletes the
 tests' NPCs and the bodies a session left in its world (`Tandem.Test`,
-`Tandem.Proxy`, `Tandem.Adopted`): the partner kept every earlier
+`Tandem.Proxy`, `Tandem.Adopted`) and sends its own cars away as above:
+the partner kept every earlier
 scenario's crowd, whose gangers, hostile by then, fought its V in
 pair-device-distract (2026-12-06); it logs `test reset: ready (solo: …)`. Ready, `test-reset` asks `test choice` and, while a dialogue's
 choices are up (the save may load on a call waiting for one, its quest
