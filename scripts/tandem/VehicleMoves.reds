@@ -43,14 +43,16 @@ public class TandemVehicleMoves {
   private let m_moveErrorAt: Float;
 
   // What else may move a body that does not follow (the log's words): its
-  // crowd pattern ("stop": held out of its lane) and a driver at its wheel.
-  // The host's own crowd cars, proxies of a partner's traffic, stalled 5 to
-  // 7 m from their place in pair sessions (2026-11-29).
+  // crowd pattern ("stop": held out of its lane), a driver at its wheel, and
+  // the crowd's lane drive (the traffic state, which a held car leaves:
+  // moves::LeavesTraffic). The host's own crowd cars, proxies of a partner's
+  // traffic, stalled 5 to 7 m from their place in pair sessions (2026-11-29
+  // to 12-06: the lane drive, research §13.239).
   public static func WhoDrives(car: ref<VehicleObject>) -> String {
     if !IsDefined(car) {
       return "no vehicle";
     }
-    return s"crowd pattern \(NameToString(car.TandemTrafficPattern())), a driver \(VehicleComponent.HasActiveDriverMounted(car.GetGame(), car.GetEntityID()))";
+    return s"crowd pattern \(NameToString(car.TandemTrafficPattern())), a driver \(VehicleComponent.HasActiveDriverMounted(car.GetGame(), car.GetEntityID())), in traffic \(car.IsInTrafficPhysicsState())";
   }
 
   // Farther than this from where its owner says it is, a body is put there

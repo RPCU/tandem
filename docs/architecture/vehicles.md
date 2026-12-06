@@ -123,7 +123,12 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     interpolated transforms (`sync::VehicleTrack`: drawn with the driver's
     delay, a cubic through states and velocities, 500 ms of extrapolation,
     corrections faded, a snap over 5 m; traffic 200 ms behind,
-    `netcode.md`). A body comes out of that state (its physics its own)
+    `netcode.md`). A held car in the crowd's traffic state (bit `0x1`: a
+    crowd car of ours handed to another game) leaves it, by the same
+    setter, at its hold and at any move that finds it back: the lane drive
+    would place it on its lane every frame (§13.239,
+    `moves::LeavesTraffic`); it is never put back (its lane spot is stale).
+    A body comes out of that state (its physics its own)
     once nothing moved it for half a second of world time (a car taken,
     handed over, lent back, a session over: `TandemVehicleMoves.TickHeld`), at
     once when a proxy becomes our car (`TandemDriveOn`, `ReleaseBody`),
@@ -180,8 +185,9 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
   - **A body that does not follow** (asked 5 cm or more and not a fifth of
     the way there a frame later, while more than 0.3 m from its place:
     `moves::kStallGap`; nearer, it follows, a body 0.06 m off was given up
-    on, 2026-11-29; the log line says its crowd pattern and whether a
-    driver sits in it): its physics are woken at the third frame
+    on, 2026-11-29; the log line says its crowd pattern, whether a
+    driver sits in it and whether it is in the crowd's traffic state, the
+    cause of every stall seen 2026-11-29 to 12-06, §13.239): its physics are woken at the third frame
     (`PhysicsWakeUp`), and at the fifteenth it is teleported for good, with
     a log line (the first five). Five such bodies and none that followed:
     the whole path goes back to teleports, with a line.

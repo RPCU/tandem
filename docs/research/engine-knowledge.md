@@ -226,6 +226,7 @@ found through this table, each number once.
 | 13.236 | An engine crash in the targeting system's look-at tick (`TargetingSystem::Tick_UsersLookAt`: a user's +0x38 object null, `0x14021C480`), no tandem frame; a minidump unwound with the exe's `.pdata` | `re.md` |
 | 13.237 | What pushes a held body: only NpRigidDynamic's addForce, addTorque, clearForce, clearTorque (vtable RVA 0x20B2E8 of the 2.50 DLL); on a kinematic any of them breaks it (the solver fault, or its mass lost); the game's pushers found; the kinematic force guard drops them as the checked build does | `vehicles.md` |
 | 13.238 | How a vehicle quickhack ends: `ActivateNetrunnerQuickhack` sets its flag (+0x6F0 brakes, +0x6F1 accelerate) and queues a delayed event whose handler (`0x142B95930`) clears it, whoever drives; the police hack on V's car is `ForceBrakesUntilStoppedOrFor` alone, its end heard by its callback | `combat.md` |
+| 13.239 | A held crowd car stays on its lane: physics state bit `0x1` runs the traffic object's lane drive (`0x1401f83d0`), which places the car each frame whatever else holds it; every stalled body since 12-01 was such a car; 2725384453 takes a car out of the crowd; tandem clears the bit on a held car | `vehicles.md` |
 
 ## Top traps (one line each)
 

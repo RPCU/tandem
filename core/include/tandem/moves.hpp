@@ -82,6 +82,19 @@ float MoveStep(float step);
 // follow, 3 not held yet, 4 too far.
 std::int32_t SnapReason(bool first, bool kinematic, bool teleportOnly, bool hold, bool held);
 
+// A vehicle's physics state (vehicleBaseObject +0x260, engine/vehicles.md
+// §13.155): kTrafficPhysics, the crowd's lane drive, which places the car
+// on its lane every frame (§13.239); kDrivenKinematically, tandem's hold.
+// A held vehicle in the traffic state leaves it: the lane drive would put
+// it back where the crowd left it each frame, and the move never shows
+// (a crowd car of ours handed to another game stalled 5 m off, 2026-12-01
+// to 12-06). Never put back: the lane spot is stale once the car moved.
+inline constexpr std::uint32_t kTrafficPhysics = 0x1;
+inline constexpr std::uint32_t kDrivenKinematically = 0x100;
+inline constexpr bool LeavesTraffic(std::uint32_t state) {
+  return (state & kDrivenKinematically) != 0 && (state & kTrafficPhysics) != 0;
+}
+
 // A held body nothing moved for kHeldFor of world time gets its physics
 // back.
 inline constexpr float kHeldFor = 0.5f;

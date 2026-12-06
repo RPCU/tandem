@@ -108,3 +108,17 @@ TEST_CASE("moves: a held body gets its physics back after half a second unmoved;
   CHECK(moves::RideTeleports(false, 3, 3));
   CHECK_FALSE(moves::RideTeleports(false, 3, 2));
 }
+
+TEST_CASE("moves: a held vehicle leaves the crowd's lane drive; nothing else does") {
+  using moves::kDrivenKinematically, moves::kTrafficPhysics;
+  // Held and in traffic (a crowd car of ours handed to another game).
+  CHECK(moves::LeavesTraffic(kDrivenKinematically | kTrafficPhysics));
+  CHECK(moves::LeavesTraffic(kDrivenKinematically | kTrafficPhysics | 0x10));
+  // Not held: the crowd's own car, on its lane.
+  CHECK_FALSE(moves::LeavesTraffic(kTrafficPhysics));
+  CHECK_FALSE(moves::LeavesTraffic(kTrafficPhysics | 0x80));
+  // Held, out of traffic already (a parked car, a proxy we spawned).
+  CHECK_FALSE(moves::LeavesTraffic(kDrivenKinematically));
+  CHECK_FALSE(moves::LeavesTraffic(kDrivenKinematically | 0x10));
+  CHECK_FALSE(moves::LeavesTraffic(0));
+}
