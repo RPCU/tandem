@@ -385,7 +385,7 @@ public class TandemPilot {
       case "exit":
         return this.Exit(player);
       case "summon":
-        return this.Summon();
+        return this.Summon(player);
       case "autodrive":
         return this.Autodrive(player, arg);
       case "device":
@@ -743,19 +743,38 @@ public class TandemPilot {
     return null;
   }
 
-  // summon: V's active car called; when none is chosen (a save copied for
-  // an instance), the first car V owns becomes the active one.
-  private func Summon() -> String {
+  // summon: V's active car called, the "call vehicle" button's way
+  // (QuickSlotsManager.SummonActiveVehicle: the active vehicle of the
+  // active type), a car whatever the active type (the routines drive it).
+  // The call's answer is no verdict (false for a car already out, or false
+  // and summoned all the same: Garage.reds): the car's lines are. Asked
+  // with no type, the call meant the active bike (the enum's first value),
+  // and its false made the save's first car the active one, summoned in
+  // place of V's own (pair-remote-own-car, 2026-12-06). Only with no
+  // active car at all (a save copied for an instance) does the first car V
+  // owns become the active one.
+  private func Summon(player: ref<PlayerPuppet>) -> String {
     let system = GameInstance.GetVehicleSystem(this.m_game);
-    if system.SpawnActivePlayerVehicle() {
+    let car = gamedataVehicleType.Car;
+    let active = system.GetActivePlayerVehicle(car);
+    if TDBID.IsValid(active.recordID) {
+      let slots = player.GetQuickSlotsManager();
+      let cooldown = system.IsActivePlayerVehicleOnCooldown(car);
+      if IsDefined(slots) && Equals(slots.GetActiveVehicleType(), car) {
+        slots.SummonActiveVehicle(true);
+      } else {
+        system.SpawnActivePlayerVehicle(car);
+      }
+      TandemNative.Log(s"pilot: summon: our active car \(TandemNames.Of(active.recordID)) called (on cooldown \(cooldown))");
       return "ok:asked";
     }
     let owned: array<PlayerVehicle>;
     system.GetPlayerUnlockedVehicles(owned);
-    for car in owned {
-      if Equals(car.vehicleType, gamedataVehicleType.Car) {
-        system.TogglePlayerActiveVehicle(Cast<GarageVehicleID>(car.recordID), car.vehicleType, true);
-        system.SpawnPlayerVehicle(car.vehicleType);
+    for vehicle in owned {
+      if Equals(vehicle.vehicleType, car) {
+        system.TogglePlayerActiveVehicle(Cast<GarageVehicleID>(vehicle.recordID), vehicle.vehicleType, true);
+        system.SpawnPlayerVehicle(car);
+        TandemNative.Log(s"pilot: summon: no active car; our first car \(TandemNames.Of(vehicle.recordID)) made the active one and called");
         return "ok:chose";
       }
     }

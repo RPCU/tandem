@@ -100,7 +100,10 @@ X Y Z [S] | stop`, `equip weapon|slot1..slot4|fists|holster`,
 `summon`, `mount [SLOT]`, `exit`, `autodrive on|off|roam`,
 `device [ACTION]`, `lift FLOOR`, `call answer|reject`, `loot`,
 `vendor list|buy` (`target proxy`: the nearest proxy standing, not
-dead nor knocked out, a civilian only when no other stands). `pilot probe` logs what could replace the pad one day
+dead nor knocked out, a civilian only when no other stands; `summon`:
+V's active car, the call-vehicle button's way, `pilot: summon: our
+active car …`; only with none active the first car V owns, made the
+active one, `… no active car; our first car …`). `pilot probe` logs what could replace the pad one day
 (the game's own functional-test input system) without calling it.
 
 ## The pilot (`tools/pilot`, Go, standard library only)
