@@ -535,7 +535,41 @@ distantOnly)`) and enable (`0x142BD257C`, hash 2891845843, `(crowd, key)`)
   tandem appends each other V's place (radius 25 m) after each reference
   update and asks the spawn of the cars of ours within 20 m of another V
   (`engine/riders.cpp`, feature `partner riders`; `traffic.md`,
-  "Occupants"). [2.5-untested]
+  "Occupants"). [2.5-untested] Not enough: the riders are kind 2, which
+  the forced places do not hold (§13.231). [2.5-verified]
+
+## 13.231 A crowd car's riders are population kind 2: pooled out of the camera's sight, never held by a forced place (2026-12-06, game 2.50, exe read, live reads)
+
+- **The records**: `gamePopulationSystem +0xF8`, a hash map (entity id →
+  record; nodes of 0x60, the record at node +0x10): +0x20 the entity's
+  handle while attached (null when out of the world), +0x40 x, y, z,
+  `+0x4C & 7` a state, `(+0x4C >> 3) & 3` a sphere class, `+0x4D & 0xF`
+  the kind, +0x4E flags. The pooling update (`0x1403C2E0C`) weighs the ids
+  of the set at +0x128 (about 400 of 3900 records). [2.5-static]
+- **In range** (its kind's sphere, §13.221; a forced place, kinds 0 and 1
+  only; or the id at sphere +0x380) the update files an entity: seen by
+  the camera within 50 m (`0x140B54A54`) in a first list (+0x180), seen
+  (`0x14029A208`) or in a forced place in +0x190, else in +0x1A0. A kind 2
+  entity of +0x1A0 already in the pool (+0x1D8: detached bodies kept,
+  count +0x374, at most +0x378 = 50) stays there (`0x140537D4C` stops at
+  its pool lookup); from +0x180 or +0x190 the pool's body is attached
+  (`0x1405398F8`, within the attached budget +0x36C of +0x370: 99 of 400
+  live). The forced places' read is also asked by the spawn requests'
+  priority (`0x1404F75B4`) and their cancelling (`0x1404F8394`: a state 2
+  entity in a place is not cancelled). [2.5-static]
+- **Live** (instance a, V standing, 2026-12-06, `tools/re/run`): crowd
+  cars kind 3 (+0x4D 0x23, +0x4E 0x0C); the riders at a car that spawned
+  them kind 2 (+0x4D 0x12, state 2, +0x4E 0x05; every kind 2 record seen
+  was a rider). Riders 34 to 60 m from V (sphere +0x390, 85 m), in the
+  update's set, never attached while their car was (entity status 4); four
+  riders among the pool's 50 (priority 0.82, 0.83); two riders of another
+  car had no entity at all. [2.5-verified]
+- **So** a rider the camera does not see is in no game's world, near V or
+  not; the partner's forced place (§13.221) held none: pair-partner-riders
+  (2026-12-06 04:35), 7 riders spawned near the partner, every one
+  detached. tandem's read (`0x1403C3BDC`, hooked after the engine's own)
+  also counts a kind 2 entity within one of the places it appended
+  (`engine/riders.cpp`). [2.5-untested]
 
 ## 13.34 Traffic and police: open questions (need the game)
 
