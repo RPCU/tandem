@@ -397,7 +397,8 @@ within it)` says who will come; a proxy listed comes on its owner's game,
   (at 12.04 m they were out of range: b30, b32, 64e5d19e), where they can
   walk to the device's investigation spot (`device crowd`, `CrowdSpots`:
   a guest's crowd in V's apartment, behind the landing's wall, only
-  turned; research §13.205). 8 s after the
+  turned) and not past a lift door (a passenger stepping out holds the
+  lane and the walk ends at once: research §13.205). 8 s after the
   action ran (`LookersReport`), `devices: E CLASS 8 s on: T of our N
 investigator(s) on it, the nearest D m off; investigated B, a free
 investigation spot F (of S)` says who took it up (reaction

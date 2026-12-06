@@ -1175,8 +1175,49 @@ game runs: held back` (the guest runs NPCs of that street, the `mq010`
   destination calculated, pathfinding failed, idle, paused by a collision,
   held to a restricted area, line of sight failed, on an off-mesh link, its
   locomotion action; the distance left, its destination against the stim
-  source, and the NPC's top hostile threat. The next failed run names
-  which of them ends the walk. [2.5-untested]
+  source, and the NPC's top hostile threat. [2.5-verified] the lines
+- **The walk ends on a failed path query.** Main 555d2111 (13:48
+  pair-device-distract-guest, `.cache/scenarios/pair-device-distract-guest-134649-on-a`):
+  the host's 2 investigators' moves came up 5.2 to 5.8 s after the
+  action as `Walk`, evaluated, destination calculated (the stim source,
+  0 m from it), idle, locomotion `Undefined`, 0 m left, pathfinding failed
+  true (read again every 30 to 50 ms, true and false in turn), no
+  collision pause, no restricted area, no line of sight failure, no hostile
+  threat; at 5.8 to 6.1 s no move: `DestinationReached` read 0 m left. The
+  guest's 2, 10 m out on the north-east, pathfinding failed false, 10.2 and
+  11.4 m left, `Start` then `Move`. [2.5-verified]
+- The engine (2.50, Ghidra): `movePoliciesComponent.IsPathfindingFailed`
+  (`0x142c18834`) reads bit 2 of `+0x568`, set by `0x1408d92e8` when the
+  path request `0x1408d9740` answers 0 (the navmesh query `0x1405efce4`
+  found no path), 5 (the path-ratio curve) or 6 (longer than
+  `maxPathLength`). That request asks the query with exclude flag 8
+  (`query+0x22 |= 8`; `+0x20` the include flags); after a path is found,
+  `0x1408dd43c` frees the mover's earlier reservation (`0x140d98a64`) and,
+  behind a global switch, `0x1408dc4a8` sets flag 8 on its path's
+  polygons that carry `+0x39` bit 0, failing (answer 7, `+0x568` bit
+  `0x100`) when one is flagged already. So a mover holds its lane's
+  polygons until its next path, and another NPC's query routes round them,
+  or finds none. [2.5-verified] the code (a detour-style filter); the flag
+  as a lane reservation [inferred]
+- Who held it: in each of the 9 runs since 020014 where the host's crowd
+  stood, an NPC of the host's own street stepped out at (-1394.9, 1272.6)
+  5 to 7 s after the action and walked west across the landing between the
+  crowd (the landing by the lift, `device crowd`'s 30° turn) and the stim
+  source, by H10's lift door (`megabuilding_elevator_double_door`,
+  -1395.98 1273.37 123.05, 2.7 m from the stim source): at 134649 npc 213
+  left its workspot (the lift's ride, 8.3 m from the machine 2 s before)
+  at 13:48:15.170, 20 ms before the first failed path. In the 5 where the
+  host's crowd walked, one stepped out from the same spot only 10 to 16 s
+  on (none in 020025), after the walker set off. On the guest the host's
+  street is proxies (no AI, no path, no reservation), and its crowd comes
+  from the north-east. So the host's lost walk is vanilla's race between two movers for
+  one lane, not co-op's. [2.5-verified] the runs and places; that the
+  passenger's lane is what the query left out [inferred]
+- So `device crowd` stands a crowd where its walk to the investigation spot
+  passes no lift door within 2.5 m on its floor (`CrowdSpots`,
+  `PassesBy`, `LiftDoorsNear`), the earlier choice when every side does;
+  `WatchWalks` names, while a path fails, the other NPCs moving within 6 m
+  of the stim source (`MoversNear`). [2.5-untested]
 - Used: core `devices::PrimeSeconds`, `GlitchIsTheHacks`, `Devices.reds`
   `RunHack`, `RunPrimed`, `ListInvestigators` (the living NPCs within the
   stimulus range added to the device's list, the action 0.3 s later, the

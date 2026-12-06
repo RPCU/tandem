@@ -1264,6 +1264,9 @@ public class TandemDevices extends ScriptableSystem {
     if IsDefined(policies) {
       let to = policies.GetDestination();
       words += s", \(policies.GetDistanceToDestination()) m left, its destination \(Vector4.Distance(to, source)) m from the stim source and \(Vector4.Distance(to, here)) m from it";
+      if policies.IsPathfindingFailed() {
+        words += s", on the move within 6 m of the stim source:\(TandemDevices.MoversNear(npc, source))";
+      }
     }
     let tracker = npc.GetTargetTrackerComponent();
     let threat: TrackedLocation; // assigned on every path
@@ -1277,6 +1280,25 @@ public class TandemDevices extends ScriptableSystem {
       words += ", no hostile threat";
     }
     return words;
+  }
+
+  // The other NPCs within 6 m of `at` whose movement policies hold a move
+  // that is not idle: a mover's path holds its lane's navmesh polygons
+  // reserved, which another's path query leaves out (research §13.205).
+  public static func MoversNear(npc: ref<ScriptedPuppet>, at: Vector4) -> String {
+    let words = "";
+    let others = npc.GetNPCsAroundObject(15.0);
+    for other in others {
+      let policies = IsDefined(other) && other.GetEntityID() != npc.GetEntityID() ? other.GetMovePolicesComponent() : null;
+      let top = IsDefined(policies) ? policies.GetTopPolicies() : null;
+      if IsDefined(top) && !policies.IsInIdle() {
+        let far = Vector4.Distance(other.GetWorldPosition(), at);
+        if far < 6.0 {
+          words += s" \(EntityID.ToDebugStringDecimal(other.GetEntityID())) \(far) m off";
+        }
+      }
+    }
+    return StrLen(words) > 0 ? words : " none";
   }
 
   // One investigator's side of a walk to the device at `at`: its
@@ -1387,9 +1409,11 @@ public class TandemDevices extends ScriptableSystem {
   // A crowd's spots `far` m from the device along `way`, 2 m apart: each on
   // the navmesh, nobody within 1.5 m of it, and a walk from it to the
   // device's investigation spot `goal` hardly longer than the straight line
-  // (1.3 times it, and 1 m), not round a wall through a door (none when any
-  // spot fails).
-  public static func CrowdSpots(body: ref<GameObject>, way: Vector4, far: Float, count: Int32, goal: Vector4) -> array<Vector4> {
+  // (1.3 times it, and 1 m), not round a wall through a door, and not
+  // within 2.5 m of one of `doors` (a lift's: its passengers step out
+  // across that landing, and a mover's lane there drops the walk, research
+  // §13.205); none when any spot fails.
+  public static func CrowdSpots(body: ref<GameObject>, way: Vector4, far: Float, count: Int32, goal: Vector4, doors: array<Vector4>) -> array<Vector4> {
     let spots: array<Vector4>;
     let game = body.GetGame();
     let there = body.GetWorldPosition();
@@ -1401,7 +1425,7 @@ public class TandemDevices extends ScriptableSystem {
       let want = new Vector4(there.X + way.X * far + side.X * offset, there.Y + way.Y * far + side.Y * offset, there.Z, 1.0);
       let ground = GameInstance.GetNavigationSystem(game).FindPointInSphereOnlyHumanNavmesh(want, 1.0, NavGenAgentSize.Human, false);
       let walk = Equals(ground.status, worldNavigationRequestStatus.OK) ? TandemDevices.WalkLength(game, ground.point, goal) : -1.0;
-      if walk < 0.0 || walk > Vector4.Distance(ground.point, goal) * 1.3 + 1.0 || TandemDevices.Crowded(others, ground.point) {
+      if walk < 0.0 || walk > Vector4.Distance(ground.point, goal) * 1.3 + 1.0 || TandemDevices.Crowded(others, ground.point) || TandemDevices.PassesBy(game, ground.point, goal, doors, 2.5) {
         ArrayClear(spots);
         return spots;
       }
@@ -1409,6 +1433,44 @@ public class TandemDevices extends ScriptableSystem {
       n += 1;
     }
     return spots;
+  }
+
+  // A walk from `from` to `to` on the human navmesh that passes within
+  // `within` m of one of `marks` on its floor.
+  public static func PassesBy(game: GameInstance, from: Vector4, to: Vector4, marks: array<Vector4>, within: Float) -> Bool {
+    if ArraySize(marks) == 0 {
+      return false;
+    }
+    let path = GameInstance.GetNavigationSystem(game).CalculatePathOnlyHumanNavmesh(from, to, NavGenAgentSize.Human, 1.0);
+    if !IsDefined(path) {
+      return false;
+    }
+    let points = path.path;
+    let i = 1;
+    while i < ArraySize(points) {
+      for mark in marks {
+        if TandemDevices.SegmentNear(points[i - 1], points[i], mark, within) {
+          return true;
+        }
+      }
+      i += 1;
+    }
+    return false;
+  }
+
+  // The segment from `a` to `b` within `within` m of `p` on the ground
+  // plane, `p` on its floor (2 m up or down of an end).
+  public static func SegmentNear(a: Vector4, b: Vector4, p: Vector4, within: Float) -> Bool {
+    if AbsF(p.Z - a.Z) > 2.0 && AbsF(p.Z - b.Z) > 2.0 {
+      return false;
+    }
+    let dx = b.X - a.X;
+    let dy = b.Y - a.Y;
+    let length = dx * dx + dy * dy;
+    let t = length > 0.0 ? ClampF(((p.X - a.X) * dx + (p.Y - a.Y) * dy) / length, 0.0, 1.0) : 0.0;
+    let x = a.X + dx * t - p.X;
+    let y = a.Y + dy * t - p.Y;
+    return x * x + y * y <= within * within;
   }
 
   // Someone of `others` within 1.5 m of `at`.
@@ -2386,7 +2448,10 @@ public class TandemDevices extends ScriptableSystem {
   // investigator walks to the device's investigation spot; one behind a
   // wall only turns (pair-device-distract's guest crowd, 8 m from the
   // vending machine on the far side of V's apartment wall in H10, never
-  // came, 2026-12-06; research §13.205).
+  // came, 2026-12-06; research §13.205). Nor across a lift's landing: a
+  // passenger stepping out as the walk sets off holds that lane and the
+  // walk ends at once (the host's crowd by H10's lift, 2026-12-06); when
+  // every side passes a lift door, the first side as before.
   private func CrowdCommand(count: Int32, kind: String, far: Float, record: String) -> Void {
     let game = this.GetGameInstance();
     let distance = 200.0;
@@ -2405,14 +2470,13 @@ public class TandemDevices extends ScriptableSystem {
     out.Z = 0.0;
     out = Vector4.Length(out) > 0.1 ? Vector4.Normalize(out) : new Vector4(1.0, 0.0, 0.0, 0.0);
     let goal = TandemDevices.InvestigationSpot(body as Device);
-    let spots: array<Vector4>;
-    let turn = 0;
+    let doors = this.LiftDoorsNear(there, far + 6.0);
     let turned = 0.0;
-    while turn < 12 && ArraySize(spots) == 0 {
-      // 0°, then -30° and 30°, -60° and 60°… to -180°.
-      turned = Cast<Float>((turn + 1) / 2) * (turn % 2 == 0 ? 30.0 : -30.0);
-      spots = TandemDevices.CrowdSpots(body, Vector4.RotByAngleXY(out, turned), far, count, goal);
-      turn += 1;
+    let spots = TandemDevices.CrowdSide(body, out, far, count, goal, doors, turned);
+    if ArraySize(spots) == 0 && ArraySize(doors) > 0 {
+      TandemNative.Log(s"devices: every side of \(TandemDevices.Name(device)) \(far) m off walks past one of \(ArraySize(doors)) lift door(s): a crowd's walk past one");
+      ArrayClear(doors);
+      spots = TandemDevices.CrowdSide(body, out, far, count, goal, doors, turned);
     }
     if ArraySize(spots) == 0 {
       TandemNative.Log(s"devices: no side of \(TandemDevices.Name(device)) \(far) m off from which a crowd walks to it");
@@ -2436,7 +2500,39 @@ public class TandemDevices extends ScriptableSystem {
       TandemEntities.Create(spec);
       n += 1;
     }
-    TandemNative.Log(s"devices: a crowd of \(count) \(far) m from \(TandemDevices.Name(device)), \(turned)° from our V's side");
+    TandemNative.Log(s"devices: a crowd of \(count) \(far) m from \(TandemDevices.Name(device)), \(turned)° from our V's side, clear of \(ArraySize(doors)) lift door(s)");
+  }
+
+  // A crowd's spots on the first side, from `side` turned 0°, then -30° and
+  // 30°, -60° and 60°… to -180°, where CrowdSpots finds them; `turned` the
+  // turn (none: empty).
+  public static func CrowdSide(body: ref<GameObject>, side: Vector4, far: Float, count: Int32, goal: Vector4, doors: array<Vector4>, out turned: Float) -> array<Vector4> {
+    let spots: array<Vector4>;
+    let turn = 0;
+    while turn < 12 && ArraySize(spots) == 0 {
+      turned = Cast<Float>((turn + 1) / 2) * (turn % 2 == 0 ? 30.0 : -30.0);
+      spots = TandemDevices.CrowdSpots(body, Vector4.RotByAngleXY(side, turned), far, count, goal, doors);
+      turn += 1;
+    }
+    return spots;
+  }
+
+  // Where the lift doors of our world stand within `radius` m of `at`
+  // (every floor's): the street's lift passengers step out there.
+  private func LiftDoorsNear(at: Vector4, radius: Float) -> array<Vector4> {
+    let doors: array<Vector4>;
+    let game = this.GetGameInstance();
+    for device in this.m_devices {
+      let door = this.StateOf(device) as DoorControllerPS;
+      let body = device.attached && IsDefined(door) && door.IsLiftDoor() ? GameInstance.FindEntityByID(game, device.entity) : null;
+      if IsDefined(body) {
+        let where = body.GetWorldPosition();
+        if Vector4.Distance(where, at) < radius {
+          ArrayPush(doors, where);
+        }
+      }
+    }
+    return doors;
   }
 
   // (test) "device hack HACK [KIND]": our V's quickhack on the nearest
