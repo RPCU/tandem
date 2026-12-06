@@ -64,14 +64,26 @@ touch the owner does not answer within 2 s is put back where it stood
 (fallback `prop put back`). A touch is told once the prop moved 1 cm, and
 dropped when it never moved within 2 s (`props::KickStep`: a hit in a
 fight that moved nothing was told at 0 m/s and put back, soak-guest
-2026-12-05). Two linked games that both run their areas (neither V
+2026-12-05). What moves a body within 3 s of our put back
+(`props::TouchAfterPutBack`, `kPutBackSettleUs`) is its settling (a node
+put back where it was found moving falls; one given its collisions back
+where it overlaps something is shoved), not a touch: only our own V's is
+told (pair-aggro 2026-12-06: one part put back 28 times, each put back
+found moving 0.27 s later and told again). Two linked games that both run their areas (neither V
 deep in the other's region) may both move one prop between them: the
 first word wins at the host, the second game hears it and holds its
 instance to it from then.
 
 **A push refused.** The game a push goes to answers it always: it gives it
 (its states answer), or it cannot and says why (`PropRefused`), and the
-pusher's game honours that answer, no fallback. _Broken_: that body is
+pusher's game honours that answer, no fallback. _Late_ (protocol 41): its
+world took no word of the push in time, so its plugin answers for it: one
+its script has not taken 0.3 s after it came (`props::PushUnheard`,
+`kPushUnheardUs`: its world stands still, a menu, its V's death screen, a
+loading screen; the net thread's pass, `Runtime::TakeUnheardPushes`), or
+one its script drops as late (past 0.5 s); as _Absent_ below (pair-aggro
+2026-12-06: the host on its death screen 90 s, a guest's pushes never
+answered, each part put back 2 s later, one 28 times). _Broken_: that body is
 broken in the owner's world (a node's instance that broke before its scan's
 first read of the node, never told: pair-listen-far 2026-12-06, the host's
 instance 1 of a node broken at its V's arrival, the guest's whole and
@@ -225,7 +237,7 @@ Appended, protocol 27 (`protocol.hpp`, `props.hpp`, `endpoint_props.cpp`).
 | `PropStates`  | State, 10 Hz while any moves | owner → the players linked with it, through the host             | up to 16 props of 33 bytes: entity, part, place, pose (6 bytes), velocity (cm/s)               |
 | `PropRest`    | Event, kept                  | owner → everyone (the record)                                    | entity, part, place, pose                                                                      |
 | `PropPush`    | Event, one-shot              | a V's game → the prop's speaker, else the owner of that V's area | entity, part, where our instance stood, the speed the push gave it, when (dropped after 0.5 s) |
-| `PropRefused` | Event (protocol 40)          | the game a push went to → the pusher, through the host           | entity, part, why: broken in its world, or no such body there                                  |
+| `PropRefused` | Event (protocol 40)          | the game a push went to → the pusher, through the host           | entity, part, why: broken in its world, no such body there, or no word of it in time (41)      |
 
 The host stamps each with its sender, passes on a word only from the game
 that speaks for the prop or may start to (it runs its area), and counts
@@ -256,6 +268,8 @@ checked once a second (32 entries at most).
 | a body that will not stay at its rest                         | a part put back every second                | each rest put once (`props::Placed`); again only for another rest, or once its body was gone or out of reach                                                                              |
 | our own touch on a prop another game runs, never answered     | our bin moved, theirs not                   | put back after 2 s (`prop put back`)                                                                                                                                                      |
 | a push the owner's game cannot give (broken there, no body)   | our bag whole and moved, theirs broken      | answered (`PropRefused`): ours breaks, or ours to say (the record)                                                                                                                        |
+| a push the owner's world never takes (stands still: a menu)   | our bin put back every 2 s                  | its plugin answers it after 0.3 s (`Late`): ours to say; the owner's game puts it at the record's rest once its world runs                                                                |
+| our put back that moves again (falls, shoved)                 | a part put back every 2 s                   | within 3 s of our put back only our V's touch is told (`props::TouchAfterPutBack`)                                                                                                        |
 | a push late (a stall)                                         | a kick seconds after it                     | dropped after 0.5 s at the host and at the owner (`consistency::DropStale`)                                                                                                               |
 | the record full (1024 props)                                  | a bin moved later stands for a newcomer     | the host keeps no new one (a guest's could not follow); told (`prop not recorded`)                                                                                                        |
 | no such body here (another mod, another entity)               | the owner's bin moves, ours not             | told (`prop not held`)                                                                                                                                                                    |
@@ -268,7 +282,8 @@ checked once a second (32 entries at most).
   hashed, research §13.212) and `NodeTouched` (a node body physics moves,
   near our V), `NodePart` (a broken instance told as a break),
   `ShieldUntil` (no damage while held or put), `Placed`
-  (a rest put once):
+  (a rest put once), `KickStep`, `TouchAfterPutBack` (our touches),
+  `PushUnheard` (another's push our world did not take):
   "World nodes" above.
   `core/src/endpoint_props.cpp`: the session.
 - `plugin/src/objects_natives.cpp` (`TandemObjects.Prop*`): ours to the

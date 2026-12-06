@@ -64,6 +64,14 @@ Kick KickStep(bool told, float moved, std::uint64_t sinceUs) {
   return sinceUs >= kPushAnswerUs ? Kick::Drop : Kick::Wait;
 }
 
+bool TouchAfterPutBack(bool byOurV, std::uint64_t sincePutBackUs) {
+  return byOurV || sincePutBackUs >= kPutBackSettleUs;
+}
+
+bool PushUnheard(std::uint64_t receivedUs, std::uint64_t nowUs) {
+  return nowUs >= receivedUs && nowUs - receivedUs >= kPushUnheardUs;
+}
+
 PartHere PartHereOf(std::int32_t part, std::int32_t solid, std::int32_t pieces, bool whole,
                     std::uint64_t sinceUs) {
   if (part < 0)

@@ -1901,6 +1901,12 @@ TEST_CASE("referee: a refused push is the answer to our own push, by another gam
                                     .reason = proto::PropRefusal::Broken},
                  kSecond);
   CHECK(Rules(guest).empty());
+  // Its world took no word of our push in time (its V's death screen).
+  guest.Received(1,
+                 proto::PropRefused{
+                     .owner = 3, .player = 2, .entity = 0xB1B1, .reason = proto::PropRefusal::Late},
+                 kSecond);
+  CHECK(Rules(guest).empty());
   // Another V's answer is not ours; our own refusal is never ours back.
   guest.Received(1, proto::PropRefused{.owner = 3, .player = 4, .entity = 0xB1B1}, kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"authority.misdelivered"});

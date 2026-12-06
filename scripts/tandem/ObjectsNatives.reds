@@ -129,6 +129,10 @@ public native class TandemObjects extends IScriptable {
   // 1 tell its owner, 2 put it back, 3 drop it (props::KickStep). `since`:
   // seconds since the tell when told, else since the touch.
   public static native func KickStep(told: Bool, moved: Float, since: Float) -> Int32
+  // A touch on our instance of a prop another game runs, `since` seconds
+  // after our put back of it: true, told; false, its settling after our put
+  // back (props::TouchAfterPutBack: our V's own touch is always told).
+  public static native func TouchAfterPutBack(byUs: Bool, since: Float) -> Bool
   // Another game's part `part` of an entity, ours having `solid` meshes and
   // colliders, `pieces` freed by our fractured destruction components before
   // the first still whole (`whole`): 0 a body here, 1 wait for our fracture,

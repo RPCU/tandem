@@ -186,9 +186,10 @@ void Endpoint::OnPropRefused(proto::PropRefused refused, std::vector<SessionEven
     ++m_propsRefused;
     return;
   }
-  // No such body in the owner's world: the pusher's game speaks for it now
-  // (its states and rest pass while it speaks, its area or not).
-  if (refused.reason == proto::PropRefusal::Absent)
+  // No such body in the owner's world, or none it could give in time: the
+  // pusher's game speaks for it now (its states and rest pass while it
+  // speaks, its area or not).
+  if (refused.reason != proto::PropRefusal::Broken)
     m_propSpeakers.Heard(key, refused.player, net::NowUs());
   if (RouteToPlayer(refused.player, refused, refused.owner) && out)
     out->push_back(events::PropPushRefused{refused});
@@ -253,10 +254,11 @@ bool Endpoint::OnHostProps(const proto::Message &message, std::vector<SessionEve
     return true;
   }
   if (const auto *refused = std::get_if<proto::PropRefused>(&message)) {
-    // The answer to our own push only; no such body there: ours to say.
+    // The answer to our own push only; no such body there, or none given in
+    // time: ours to say.
     if (refused->player != m_you || refused->owner == m_you)
       return true;
-    if (refused->reason == proto::PropRefusal::Absent) {
+    if (refused->reason != proto::PropRefusal::Broken) {
       m_propSpeakers.Heard({refused->entity, refused->part}, m_you, now);
       m_propsGiven.insert({refused->entity, refused->part});
     }

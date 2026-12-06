@@ -70,6 +70,14 @@ public class TandemPropKick {
   public let toldAt: Float;
 }
 
+// Our put back of a prop another game runs, and when: what moves it soon
+// after is its settling, not a touch (props::TouchAfterPutBack).
+public class TandemPropPutBack {
+  public let entity: EntityID;
+  public let part: Int32;
+  public let at: Float;
+}
+
 // (test) Where a prop the session moved first stood: the test reset puts
 // it back, so the next scenario finds it where the last found it (a bin
 // pushed by props-host was gone from props-guest's view, 2026-11-29).
@@ -103,6 +111,7 @@ public class TandemPropSync extends ScriptableSystem {
   private let m_moving: array<ref<TandemPropMotion>>;
   private let m_held: array<ref<TandemPropHeld>>;
   private let m_kicks: array<ref<TandemPropKick>>;
+  private let m_putBacks: array<ref<TandemPropPutBack>>;
   private let m_placing: array<ref<TandemPropPlacing>>;
   // Entities a break just fractured (ours or another game's, replayed
   // here), and when: their freed parts are looked for a second.
@@ -227,7 +236,7 @@ public class TandemPropSync extends ScriptableSystem {
       this.Rest(event);
     } else if event.kind == 3 {
       this.Give(event);
-    } else if event.kind == 7 || event.kind == 8 {
+    } else if event.kind >= 7 && event.kind <= 9 {
       this.Refused(event, now);
     }
   }
@@ -439,6 +448,10 @@ public class TandemPropSync extends ScriptableSystem {
     }
     let car = GetMountedVehicle(ours);
     let byUs = point.other == ours.GetEntityID() || (IsDefined(car) && point.other == car.GetEntityID());
+    // Our put back settling (shoved out of what it overlaps): not a touch.
+    if !TandemObjects.TouchAfterPutBack(byUs, this.SincePutBack(point.entity, part, now)) {
+      return;
+    }
     this.Kick(point.entity, part, body, byUs, now);
   }
 
@@ -456,9 +469,12 @@ public class TandemPropSync extends ScriptableSystem {
     }
     if owns {
       this.Start(touch.entity, touch.part, body, now);
-    } else {
+    } else if TandemObjects.TouchAfterPutBack(false, this.SincePutBack(touch.entity, touch.part, now)) {
       // Moving already: where it stood a moment ago is unknown, so its
-      // place now (put back there if its owner says nothing).
+      // place now (put back there if its owner says nothing). Found moving
+      // soon after our put back: its settling (it falls from where it was
+      // found moving), not a touch (pair-aggro 2026-12-06: put back 28
+      // times, each found moving 0.27 s later).
       this.Kick(touch.entity, touch.part, body, false, now);
     }
   }
@@ -605,6 +621,32 @@ public class TandemPropSync extends ScriptableSystem {
     kick.at = now;
     kick.ours = ours;
     ArrayPush(this.m_kicks, kick);
+  }
+
+  // Seconds since our last put back of a body (none: an hour).
+  private func SincePutBack(entity: EntityID, part: Int32, now: Float) -> Float {
+    for putBack in this.m_putBacks {
+      if putBack.entity == entity && putBack.part == part && now >= putBack.at {
+        return now - putBack.at;
+      }
+    }
+    return 3600.0;
+  }
+
+  // Our put back of a body, the newest kept (MaxMoving at most).
+  private func NotePutBack(entity: EntityID, part: Int32, now: Float) -> Void {
+    let kept: array<ref<TandemPropPutBack>>;
+    let putBack = new TandemPropPutBack();
+    putBack.entity = entity;
+    putBack.part = part;
+    putBack.at = now;
+    ArrayPush(kept, putBack);
+    for old in this.m_putBacks {
+      if !(old.entity == entity && old.part == part) && ArraySize(kept) < TandemPropSync.MaxMoving() {
+        ArrayPush(kept, old);
+      }
+    }
+    this.m_putBacks = kept;
   }
 
   private func NoteOrigin(entity: EntityID, part: Int32, body: ref<PhysicalBodyInterface>) -> Void {
@@ -947,9 +989,10 @@ public class TandemPropSync extends ScriptableSystem {
   }
 
   // The game our push went to cannot give it (proto::PropRefused): broken in
-  // its world, ours breaks as its did; no such body in its world, ours to
-  // say (our endpoint lets our word on it pass), followed as ours. Either
-  // way nothing waits for its word any more.
+  // its world, ours breaks as its did; no such body in its world, or its
+  // world took no word of it in time (it stands still: a menu, its V's death
+  // screen), ours to say (our endpoint lets our word on it pass), followed
+  // as ours. Either way nothing waits for its word any more.
   private func Refused(event: TandemPropEvent, now: Float) -> Void {
     this.Answered(event.entity, event.part);
     let hex = TandemNative.EntityHex(event.entity);
@@ -966,7 +1009,8 @@ public class TandemPropSync extends ScriptableSystem {
     if IsDefined(body) && !this.Following(event.entity, event.part) {
       this.Start(event.entity, event.part, body, now);
     }
-    this.LogSome(s"props: \(hex) part \(event.part) is not in player \(event.player)'s world: ours to say");
+    let why = event.kind == 9 ? s"player \(event.player)'s world took no word of it in time" : s"it is not in player \(event.player)'s world";
+    this.LogSome(s"props: \(hex) part \(event.part): \(why): ours to say");
   }
 
   // Our touches on others' props: told once the prop moved (its speed
@@ -999,6 +1043,7 @@ public class TandemPropSync extends ScriptableSystem {
       }
       if step == 2 {
         this.Place(kick.entity, kick.part, kick.body, kick.from, false, now, "");
+        this.NotePutBack(kick.entity, kick.part, now);
         this.m_putBack += 1;
         TandemDegraded.Fallback("prop put back", s"prop \(TandemNative.EntityHex(kick.entity)) part \(kick.part): the game that runs our area said nothing of it in 2 s: put back where it stood");
       } else if step != 3 {
@@ -1038,6 +1083,7 @@ public class TandemPropSync extends ScriptableSystem {
     ArrayClear(this.m_held);
     ArrayClear(this.m_moving);
     ArrayClear(this.m_kicks);
+    ArrayClear(this.m_putBacks);
   }
 
   // ---- commands (tools/game.sh cmd props ...) ----

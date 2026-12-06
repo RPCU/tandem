@@ -17,6 +17,7 @@
 
 #include "tandem/names.hpp"
 #include "tandem/observer.hpp"
+#include "tandem/props.hpp"
 #include "tandem/report.hpp"
 #include "tandem/scaling.hpp"
 #include "tandem/session.hpp"
@@ -568,6 +569,7 @@ void Runtime::Stop() {
     m_breachInbox.clear();
     m_objectOutbox.clear();
     m_objectInbox.clear();
+    m_pushInbox.clear();
     m_npcAnimsIn.clear();
     m_npcShotsIn.clear();
     m_localPaused.reset();
@@ -1596,6 +1598,36 @@ std::vector<proto::Message> Runtime::TakeObjects() {
   return std::exchange(m_objectInbox, {});
 }
 
+void Runtime::PushPropPush(const proto::PropPush &push) {
+  std::lock_guard _(m_lock);
+  if (m_pushInbox.size() < 256)
+    m_pushInbox.emplace_back(push, net::NowUs());
+  else
+    ++m_overflows;
+}
+
+std::vector<proto::PropPush> Runtime::TakePropPushes() {
+  std::lock_guard _(m_lock);
+  std::vector<proto::PropPush> out;
+  out.reserve(m_pushInbox.size());
+  for (auto &[push, at] : m_pushInbox)
+    out.push_back(push);
+  m_pushInbox.clear();
+  return out;
+}
+
+std::vector<proto::PropPush> Runtime::TakeUnheardPushes(std::uint64_t nowUs) {
+  std::lock_guard _(m_lock);
+  std::vector<proto::PropPush> out;
+  std::erase_if(m_pushInbox, [&](const auto &entry) {
+    if (!props::PushUnheard(entry.second, nowUs))
+      return false;
+    out.push_back(entry.first);
+    return true;
+  });
+  return out;
+}
+
 void Runtime::PushNpcStates(const proto::NpcStates &states, proto::PlayerId you) {
   {
     // Each owner's states list every NPC it shares, ten times a second: an
@@ -1871,6 +1903,7 @@ void Runtime::ResetSession() {
     m_breachInbox.clear();
     m_objectOutbox.clear();
     m_objectInbox.clear();
+    m_pushInbox.clear();
     m_localRevives.clear();
     m_revives.clear();
     m_regroupOutbox.clear();
