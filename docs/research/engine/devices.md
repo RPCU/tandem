@@ -1136,10 +1136,51 @@ DeviceInvestigate` lines are the host's two NPCs (instance a): status 1
   (`StimSourceReport`: from the NPC, from the device, the walk to it, the
   stimulus's investigation spots) and the investigation's end its distance.
   [2.5-verified] the runs; which value it takes [2.5-untested]
+- **The stim source is right; the walk itself does not happen.** Main
+  6d0b2c1f (12:49 pair-device-distract-guest,
+  `.cache/scenarios/pair-device-distract-guest-124410-on-a`): every
+  investigator of both games had the same stim source, the stimulus's one
+  spot (-1394.65 1275.73 123.20), 2.50 m from the machine, with a path:
+  the host's 2 at 6.81 and 6.21 m (walks 9.12 and 7.82 m, round
+  something), the guest's at 10.02 and 10.14 m (walks 10.09 and 10.50 m).
+  The guest's 2 walked there from 5.8 s on (one onto it, the other 1 m
+  off: the spot reservation), `stlh_investigate` at 16 s; the host's stood
+  (0.15 m) and looked at 6.3 s, `DeviceInvestigate` ending with success at
+  19.4 s, their stim source 6.39 and 6.93 m off. So not the point the
+  reaction picks. [2.5-verified]
+- The walk's records (`tweakdb_ep1.bin` 2.50): `MoveToStimSourceInvestigate`'s
+  loop ends on `Condition.DestinationReached` (`DistanceToDestination0`:
+  0.1 m or less left; `NotIsMoving`; `DestinationCalculated` or
+  `MovementIsEvaluated`), checked every 0.5 s; its move policy: `Walk` to
+  `StimSource`, distance and tolerance 0, `maxPathLength` -1, no path ratio
+  curve, `ignoreRestrictedMovementArea` true, collision avoidance and spot
+  reservation on, `avoidThreatRange` 9 and cost 9 (a cost circle round the
+  NPC's top hostile threat whenever it has one, `AIActionMovePolicy`,
+  294400), `completeWithFailure` false. The movement condition reads only
+  the movement policies (113300). So the host's walk "reached" at its first
+  check: a distance of 0.1 m or less read with the NPC not moving, a move
+  evaluated whose path was not out, or none. [2.5-verified] the records;
+  the reading [inferred]
+- Since the host's crowd stands at (-1401.4, 1274.8) and (-1400.4, 1273.1)
+  (`device crowd`'s 30° turn, from 035713), it walked in 2 runs of 8
+  (085144 one, 090711 both part way); the far one of an earlier pair walked
+  in 3 of 4. A run in which the host's log repeats `is a placed NPC another
+game runs: held back` (the guest runs NPCs of that street, the `mq010`
+  police among them, 28 m off and a floor down) walked 1 of 8, one without
+  4 of 5. The pose stream's reads of the speakers do not tell them apart.
+  [2.5-verified] the counts; a link [2.5-untested]
+- `WatchWalks` (`Devices.reds`) now logs, every frame from 3 to 8 s after a
+  lure's action, each investigator's move when it changes: the reaction,
+  whether its move policies hold a move (`GetTopPolicies`), evaluated,
+  destination calculated, pathfinding failed, idle, paused by a collision,
+  held to a restricted area, line of sight failed, on an off-mesh link, its
+  locomotion action; the distance left, its destination against the stim
+  source, and the NPC's top hostile threat. The next failed run names
+  which of them ends the walk. [2.5-untested]
 - Used: core `devices::PrimeSeconds`, `GlitchIsTheHacks`, `Devices.reds`
   `RunHack`, `RunPrimed`, `ListInvestigators` (the living NPCs within the
   stimulus range added to the device's list, the action 0.3 s later, the
-  list, the range and the NPCs in it logged), `LookersReport`,
+  list, the range and the NPCs in it logged), `LookersReport`, `WatchWalks`,
   `SquadMember`; `Proxies.reds` (the ticket's choice); `devices.md`, "Who
   comes to look", "One glitch".
 

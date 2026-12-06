@@ -128,6 +128,9 @@ public class TandemPrimedHack {
   public let listed: array<EntityID>;
   public let looks: Int32;
   public let ran: Float;
+  // Between the two looks, each listed NPC's walk as last logged
+  // (WatchWalks), by its index in `listed`.
+  public let walks: array<String>;
 }
 
 public class TandemDevices extends ScriptableSystem {
@@ -1158,6 +1161,9 @@ public class TandemDevices extends ScriptableSystem {
       let looking = this.m_looking[i];
       let last = looking.looks > 0;
       if now < looking.at {
+        if last {
+          this.WatchWalks(looking, now);
+        }
         i += 1;
       } else {
         if last {
@@ -1196,6 +1202,81 @@ public class TandemDevices extends ScriptableSystem {
         }
       }
     }
+  }
+
+  // Every frame between a lure's two looks (LookersEarly to LookersAfter),
+  // each of our investigators' walk as its movement policies tell it, in
+  // the debug log when it changes: the walk the tree starts after its look
+  // (MoveToStimSourceInvestigate, about 5.6 s on) ends on DestinationReached
+  // (0.1 m or less left, not moving, its destination calculated or its
+  // move evaluated; checked every 0.5 s), and on the host it ended there at
+  // once though the stim source had a path (research §13.205): whether the
+  // move was up, its path found or failed, what held it.
+  private func WatchWalks(looking: ref<TandemPrimedHack>, now: Float) -> Void {
+    let game = this.GetGameInstance();
+    while ArraySize(looking.walks) < ArraySize(looking.listed) {
+      ArrayPush(looking.walks, "");
+    }
+    let k = 0;
+    while k < ArraySize(looking.listed) {
+      let id = looking.listed[k];
+      let npc = GameInstance.FindEntityByID(game, id) as ScriptedPuppet;
+      let state = IsDefined(npc) ? TandemDevices.WalkState(npc) : "";
+      let before = looking.walks[k];
+      if StrLen(state) > 0 && NotEquals(state, before) {
+        looking.walks[k] = state;
+        TandemNative.LogDebug(s"devices: \(looking.name) \(now - looking.ran) s on, investigator \(EntityID.ToDebugStringDecimal(id)) walks: \(state); \(TandemDevices.WalkNumbers(npc))");
+      }
+      k += 1;
+    }
+  }
+
+  // An NPC's move as its movement policies say (empty: no reaction).
+  public static func WalkState(npc: ref<ScriptedPuppet>) -> String {
+    let react = npc.GetStimReactionComponent();
+    let active = IsDefined(react) ? react.GetActiveReactionData() : null;
+    if !IsDefined(active) {
+      return "";
+    }
+    let doing = EnumValueToString("gamedataOutput", Cast<Int64>(EnumInt(active.reactionBehaviorName)));
+    let policies = npc.GetMovePolicesComponent();
+    if !IsDefined(policies) {
+      return s"\(doing), no movement policies";
+    }
+    let top = policies.GetTopPolicies();
+    if !IsDefined(top) {
+      return s"\(doing), no move";
+    }
+    let action = EnumValueToString("moveLocomotionAction", Cast<Int64>(EnumInt(policies.GetCurrentLocomotionAction())));
+    return s"\(doing), a move \(EnumValueToString("moveMovementType", Cast<Int64>(EnumInt(top.GetMovementType())))): evaluated \(policies.IsTopPolicyEvaluated()), destination calculated \(policies.IsDestinationCalculated()), pathfinding failed \(policies.IsPathfindingFailed()), idle \(policies.IsInIdle()), paused by a collision \(policies.IsPausedByDynamicCollision()), held to a restricted area \(policies.IsConstrainedByRestrictedArea()), line of sight failed \(policies.HasLineOfSightFailed()), on an off-mesh link \(policies.IsOnOffMeshLink()), locomotion \(action)";
+  }
+
+  // Where that move goes and from where: the distance left, its destination
+  // against the reaction's stim source and the NPC, and the NPC's top
+  // hostile threat (the move's cost circle, avoidThreatRange 9 m).
+  public static func WalkNumbers(npc: ref<ScriptedPuppet>) -> String {
+    let here = npc.GetWorldPosition();
+    let react = npc.GetStimReactionComponent();
+    let active = IsDefined(react) ? react.GetActiveReactionData() : null;
+    let source = IsDefined(active) ? active.stimSource : here;
+    let words = s"\(Vector4.Distance(source, here)) m from its stim source";
+    let policies = npc.GetMovePolicesComponent();
+    if IsDefined(policies) {
+      let to = policies.GetDestination();
+      words += s", \(policies.GetDistanceToDestination()) m left, its destination \(Vector4.Distance(to, source)) m from the stim source and \(Vector4.Distance(to, here)) m from it";
+    }
+    let tracker = npc.GetTargetTrackerComponent();
+    let threat: TrackedLocation; // assigned on every path
+    let entity: wref<Entity> = null;
+    if IsDefined(tracker) && tracker.GetTopHostileThreat(false, threat) {
+      entity = threat.entity;
+    }
+    if IsDefined(entity) {
+      words += s", its top hostile threat \(EntityID.ToDebugStringDecimal(entity.GetEntityID())) \(Vector4.Distance(entity.GetWorldPosition(), here)) m off";
+    } else {
+      words += ", no hostile threat";
+    }
+    return words;
   }
 
   // One investigator's side of a walk to the device at `at`: its
