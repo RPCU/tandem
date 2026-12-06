@@ -632,7 +632,9 @@ port`; ours + 100 if that is ours). After the scenario it leaves (`coop leave`),
   `expect_partner`/`reject_partner` (its log since its mark), `pquery VAR
 WHAT` (its test query), `pnear KIND ID` (it follows that device: its
   `device near KIND` asked every 3 s, 45 s at most, as its devices stream
-  in), `pshot NAME` (its screenshot, `NAME-partner.png`), `boss_fight
+  in), `pshot NAME` (its screenshot, `NAME-partner.png`), `take_car
+[partner]` (our V, or its, at the wheel of its own car: called, put
+  beside it where it parks, in by the door), `boss_fight
 RECORD NAME` (a whole boss fight on both games, `bosses.md`), and
   `compare CATEGORY [ENTITY]`: a parity dump
   of both games at one moment (`tools/world-compare.py --instances OURS

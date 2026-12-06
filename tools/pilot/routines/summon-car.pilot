@@ -1,0 +1,9 @@
+# Our car called, until it is in the world (take_car in tools/scenario.sh:
+# then our V is put beside it where it parks, and mount-car.pilot gets in).
+limit 30
+needs veh == 0
+sim car 30 40
+if car < 0
+  act summon
+end
+until car > 0 timeout 20
