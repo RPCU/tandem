@@ -38,6 +38,9 @@ mark
 pkill -x tandem-peer
 expect 'session ended' 60
 expect 'home: a co-op record of our V waits on disk' 120
+# The record's ledger gives the piece back (a key of 2^31 or more read as 0
+# lost it, 2026-12-06).
+expect 'ledger: [0-9]+ words from the save: .* [1-9][0-9]* own content' 60
 expect 'home: our V.s gains given' 60
 expect "own: activity .* stands at home: [0-9]+ fact\(s\) set, quest set done (true|false), pin set done true" 90
 cmd story activity "$marker"

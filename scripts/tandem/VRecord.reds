@@ -721,15 +721,19 @@ public class TandemVRecord {
     }
     // The items (their quantities, own state, parts, the loadout and the
     // specs): round by round once the requests above are made (FixRound).
-    // The ledger: what we did in co-op, as the session left it.
+    // The ledger: what we did in co-op, as the session left it. Each half
+    // of a word is read as a Uint64: StringToInt is an Int32, and a half of
+    // 2^31 or more (a journal hash, a reward record, one in two) read as 0,
+    // the noted own content and its reward lost on the way home
+    // (own-hustle-home, 2026-12-06 23:05).
     let words: array<Uint64>;
     i = 0;
     count = TandemWorldOverlay.RecordLedgerCount();
     while i < count {
       let parts = StrSplit(TandemWorldOverlay.RecordLedgerLine(i), " ");
       if ArraySize(parts) == 2 {
-        let high = Cast<Uint64>(Cast<Int64>(StringToInt(parts[0]))) % 4294967296ul;
-        let low = Cast<Uint64>(Cast<Int64>(StringToInt(parts[1]))) % 4294967296ul;
+        let high = StringToUint64(parts[0]) % 4294967296ul;
+        let low = StringToUint64(parts[1]) % 4294967296ul;
         ArrayPush(words, high * 4294967296ul + low);
       }
       i += 1;
