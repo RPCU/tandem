@@ -229,7 +229,8 @@ public native class TandemStory extends IScriptable {
   // A side character's conversation whose talk choices mix the repeatable
   // and a quest's (core conversations.hpp): while our quests are frozen,
   // its quest options closed on our game (engine/conversations.cpp), every
-  // few seconds until each is; how many scenes are (-1: unavailable).
+  // few seconds until each is; how many scenes are (-1: unavailable; -2:
+  // the journal's roots are wanted first, JournalRoot).
   public static native func KeepConversations() -> Int32;
   // A journal root (gameJournalRootFolderEntry): every quest under it, its
   // path and type, read once for the conversations' verdicts; how many
