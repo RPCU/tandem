@@ -442,7 +442,7 @@ proto::Digest Endpoint::DigestFor(proto::PlayerId self) const {
       [&](proto::NpcId, proto::PlayerId owner) {
         return owner != self && (!host || m_links.Linked(owner, self));
       },
-      &count, &m_npcScale, &m_bossStates, &m_npcAttitudes);
+      &count, &m_npcScale, &m_bossStates, &m_npcAttitudes, &m_npcRarities);
   return {
       .epoch = host ? m_epoch : m_hostEpoch,
       .seq = m_digestSeq,
@@ -1770,6 +1770,15 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
         return;
       m_npcAttitudes[attitude->npc] = *attitude;
     }
+    if (const auto *rarity = std::get_if<proto::NpcRarity>(&message)) {
+      // The same of an NPC's rarity.
+      if (!m_npcs.contains(rarity->npc) || OwnsNpc(rarity->npc))
+        return;
+      if (const auto it = m_npcRarities.find(rarity->npc);
+          it != m_npcRarities.end() && it->second == *rarity)
+        return;
+      m_npcRarities[rarity->npc] = *rarity;
+    }
     if (const auto *level = std::get_if<proto::NpcLevel>(&message)) {
       if (!m_npcs.contains(level->npc))
         return; // of an NPC that is gone
@@ -2080,6 +2089,7 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
               m_npcScale.erase(gone.npc);
               m_bossStates.erase(gone.npc);
               m_npcAttitudes.erase(gone.npc);
+              m_npcRarities.erase(gone.npc);
               // A body (dead, or knocked out) stays until its owner's goes.
               if (gone.reason == proto::kGoneDead || gone.reason == proto::kGoneKnockedOut)
                 m_corpses[gone.npc] = gone.reason;
@@ -2118,6 +2128,7 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
               m_npcScale.erase(it->first);
               m_bossStates.erase(it->first);
               m_npcAttitudes.erase(it->first);
+              m_npcRarities.erase(it->first);
               m_npcVendors.erase(it->first);
               m_npcPlaced.erase(it->first);
               m_npcHolds.erase(it->first);
@@ -2630,6 +2641,11 @@ void Endpoint::SendNpcSpawn(const proto::NpcSpawn &spawn) {
     m_npcAttitudes[spawn.npc] = early.mapped();
     SayNpc(early.mapped());
   }
+  // Its rarity, the same way.
+  if (const auto early = m_npcRaritiesEarly.extract(spawn.npc)) {
+    m_npcRarities[spawn.npc] = early.mapped();
+    SayNpc(early.mapped());
+  }
   // Its scale, the same way (ours to say: we run it).
   if (const auto early = m_npcScaleEarly.extract(spawn.npc)) {
     m_npcScale[spawn.npc] = early.mapped();
@@ -2878,6 +2894,7 @@ void Endpoint::SendNpcGone(const proto::NpcGone &gone) {
   m_npcLevelsEarly.erase(gone.npc);
   m_npcScaleEarly.erase(gone.npc);
   m_npcAttitudesEarly.erase(gone.npc);
+  m_npcRaritiesEarly.erase(gone.npc);
   m_npcPoiseEarly.erase(gone.npc);
   m_npcVendorsEarly.erase(gone.npc);
   if (gone.reason == proto::kGoneAway) {
@@ -4730,6 +4747,18 @@ void Endpoint::OnGuestCombat(proto::PlayerId player, const proto::Message &messa
       ShareNpc(message, player, *peer);
     if (Sees(m_you, player))
       out.push_back(events::Combat{message});
+  } else if (const auto *rarity = std::get_if<proto::NpcRarity>(&message)) {
+    // An NPC it runs, its rarity: for who sees it, once per change.
+    if (!m_npcs.contains(rarity->npc) || NpcOwner(rarity->npc) != player)
+      return;
+    if (const auto it = m_npcRarities.find(rarity->npc);
+        it != m_npcRarities.end() && it->second == *rarity)
+      return;
+    m_npcRarities[rarity->npc] = *rarity;
+    if (const auto peer = PeerOf(player))
+      ShareNpc(message, player, *peer);
+    if (Sees(m_you, player))
+      out.push_back(events::Combat{message});
   } else if (const auto *boss = std::get_if<proto::BossState>(&message)) {
     // A boss it runs: for who sees it, once per change.
     if (!m_npcs.contains(boss->npc) || NpcOwner(boss->npc) != player)
@@ -5253,6 +5282,27 @@ bool Endpoint::SendCombat(proto::Message message) {
         it != m_npcAttitudes.end() && it->second == *attitude)
       return true; // said already
     m_npcAttitudes[attitude->npc] = *attitude;
+    SayNpc(message);
+    return true;
+  }
+  // ...and an NPC's rarity (progression.md, "A proxy's rarity"): the same.
+  if (const auto *rarity = std::get_if<proto::NpcRarity>(&message)) {
+    if (m_you == proto::kNoPlayer || !proto::Fits(*rarity))
+      return false;
+    if (!m_npcs.contains(rarity->npc)) {
+      if (regions::Announcer(rarity->npc) != m_you || m_npcOwner.contains(rarity->npc))
+        return false;
+      if (m_npcRaritiesEarly.size() >= 256)
+        m_npcRaritiesEarly.clear();
+      m_npcRaritiesEarly[rarity->npc] = *rarity;
+      return false;
+    }
+    if (!OwnsNpc(rarity->npc))
+      return false;
+    if (const auto it = m_npcRarities.find(rarity->npc);
+        it != m_npcRarities.end() && it->second == *rarity)
+      return true; // said already
+    m_npcRarities[rarity->npc] = *rarity;
     SayNpc(message);
     return true;
   }

@@ -1841,6 +1841,31 @@ TEST_CASE("an NPC's attitudes are its owner's reliable word, appended, two bits 
   CHECK_FALSE(Decode(Encode(NpcAttitude{.towards = 0})).has_value());
 }
 
+TEST_CASE("an NPC's rarity is its owner's reliable word, appended, with the defences it scales") {
+  // A Normal NPC: HitShapeArmor 1.1 of its Armor, no blast reduction.
+  const NpcRarity rarity{.npc = 0x01000007, .rarity = 3, .hitShapeArmor = 1.1f};
+  RoundTrips(rarity);
+  CHECK(ChannelOf(rarity) == Channel::Event);
+  CHECK(IsReliable(rarity));
+  CHECK(IsCombat(rarity));
+  CHECK_FALSE(IsStory(rarity));
+  CHECK_FALSE(tandem::consistency::IsOneShot(rarity));
+  CHECK(std::string_view(NameOf(rarity)) == "NpcRarity");
+  CHECK(Message(rarity).index() == Message(NpcAttitude{}).index() + 1); // appended
+  CHECK(kProtocolVersion >= 39);
+  CHECK(NpcRarity{}.rarity == kRarityNone);
+  CHECK(Encode(rarity).size() < 20);
+  // None (Invalid) and a boss are rarities; Count (8) and beyond are not.
+  CHECK(Decode(Encode(NpcRarity{.npc = 7, .rarity = kRarityNone})).has_value());
+  CHECK(Decode(Encode(NpcRarity{.npc = 7, .rarity = 0, .blastReduction = 0.35f})).has_value());
+  CHECK_FALSE(Decode(Encode(NpcRarity{.npc = 7, .rarity = 8})).has_value());
+  CHECK_FALSE(Decode(Encode(NpcRarity{.npc = 7, .rarity = 10})).has_value());
+  // No NPC, a value not finite or out of bounds: refused.
+  CHECK_FALSE(Decode(Encode(NpcRarity{.rarity = 3})).has_value());
+  CHECK_FALSE(Decode(Encode(NpcRarity{.npc = 7, .hitShapeArmor = std::nanf("")})).has_value());
+  CHECK_FALSE(Decode(Encode(NpcRarity{.npc = 7, .blastReduction = 1e9f})).has_value());
+}
+
 TEST_CASE("an NPC's voice line is a small reliable one-shot with a known context") {
   const NpcVoice line{
       .npc = 12, .context = 0x1234'5678'9abc'def0ULL, .delayMs = 500, .flags = kVoiceInVehicle};

@@ -52,7 +52,8 @@ std::uint32_t NpcDigest(const std::map<proto::NpcId, proto::NpcSpawn> &npcs,
                         const NpcFilter &only, std::uint16_t *count,
                         const std::map<proto::NpcId, proto::NpcScale> *scales,
                         const std::map<proto::NpcId, proto::BossState> *bosses,
-                        const std::map<proto::NpcId, proto::NpcAttitude> *attitudes) {
+                        const std::map<proto::NpcId, proto::NpcAttitude> *attitudes,
+                        const std::map<proto::NpcId, proto::NpcRarity> *rarities) {
   Hasher hash;
   std::size_t counted = 0;
   for (const auto &[id, spawn] : npcs) {
@@ -96,6 +97,13 @@ std::uint32_t NpcDigest(const std::map<proto::NpcId, proto::NpcSpawn> &npcs,
     if (attitudes)
       if (const auto it = attitudes->find(id); it != attitudes->end())
         hash.Add(std::uint64_t{0xE6}).Add(std::uint64_t{it->second.towards});
+    // Its rarity and the defences it scales, as its owner said them.
+    if (rarities)
+      if (const auto it = rarities->find(id); it != rarities->end())
+        hash.Add(std::uint64_t{0xE7})
+            .Add(std::uint64_t{it->second.rarity})
+            .Add(it->second.hitShapeArmor)
+            .Add(it->second.blastReduction);
   }
   if (count)
     *count = static_cast<std::uint16_t>(std::min<std::size_t>(counted, 0xFFFF));

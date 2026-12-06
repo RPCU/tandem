@@ -89,7 +89,10 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // its proxies: npcs.md, "Attitudes"; a game of 36 cannot read it).
 // 38: NpcLevel.health (the owner's NPC's maximum health: its proxies carry
 // the same, progression.md "A proxy's health"; a game of 37 cannot read it).
-inline constexpr std::uint16_t kProtocolVersion = 38;
+// 39: NpcRarity appended (an owner's NPC's rarity and the defences it scales:
+// its proxies take the same, progression.md "A proxy's rarity"; a game of 38
+// cannot read it).
+inline constexpr std::uint16_t kProtocolVersion = 39;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are
@@ -3916,6 +3919,30 @@ struct NpcAttitude {
   friend bool operator==(const NpcAttitude &, const NpcAttitude &) = default;
 };
 
+// ---- Rarity (appended, protocol 39; docs/architecture/progression.md, "A proxy's rarity") ----
+// A shared NPC's rarity as the body its owner runs has it (gamedataNPCRarity:
+// 0 Boss … 7 Weak, 9 Invalid: none), with the defences the rarity scales that
+// enter a striker's damage computation: `hitShapeArmor`, its HitShapeArmor
+// over its Armor (the rarity's factor: 1.1 a Normal NPC, 0 none), and
+// `blastReduction`, its DamageReductionExplosion. The engine gives each body
+// its own rarity (research engine/combat.md §13.223): every proxy of it takes
+// the owner's, so a hit is computed the same on every game. Event channel, an
+// IsCombat message: its owner's word, through the host, to the games that
+// show it, once per change; kept for late joiners and in the NPC digest
+// until it goes. State, not a one-shot: a repeat changes nothing.
+inline constexpr std::uint8_t kRarityNone = 9; // gamedataNPCRarity.Invalid
+inline constexpr float kMaxRarityStat = 100.f; // a factor or a reduction: far above any
+struct NpcRarity {
+  NpcId npc{};
+  std::uint8_t rarity{kRarityNone};
+  float hitShapeArmor{};
+  float blastReduction{};
+  friend bool operator==(const NpcRarity &, const NpcRarity &) = default;
+};
+// An NPC, a rarity of gamedataNPCRarity but Count (8), both values finite
+// within ±kMaxRarityStat.
+bool Fits(const NpcRarity &rarity);
+
 // The alternatives, in id order. Code uses Message (below).
 using MessageVariant = std::variant<
     Hello, Welcome, Refused, Ping, Pong, Roster, PlayerState, Bye, PoseState, Appearance, Held,
@@ -3941,7 +3968,7 @@ using MessageVariant = std::variant<
     TrafficHack, CarPaint, HitTaken, Degraded, TrafficLights, NpcVoice, CorpsePose, OwnCar,
     OpenWorldDone, PropStates, PropRest, PropPush, HostCard, BossState, ScriptedKill, DeviceHack,
     ListenScene, ListenLine, ListenPose, HostWorld, HostWorldNodes, ListenRig, ListenTracks,
-    NpcAttitude>;
+    NpcAttitude, NpcRarity>;
 
 // A message: MessageVariant, its copies, moves and conversions compiled in
 // message.cpp only (tandem/closed_variant.hpp). std::visit, std::get_if,
@@ -3962,7 +3989,8 @@ bool IsStory(const Message &message);
 // death of the ledger (NpcDeath), a street race (Race), what a proxy
 // cannot do (WeakSpotHit, HackTraced), a body's rest (CorpsePose), or a
 // boss's scripted state (BossState), an NPC's scripted kill of a V
-// (ScriptedKill), an NPC's attitudes (NpcAttitude): one path in endpoint.hpp too.
+// (ScriptedKill), an NPC's attitudes (NpcAttitude) or rarity (NpcRarity): one
+// path in endpoint.hpp too.
 bool IsCombat(const Message &message);
 // A trade message (Trade, TradeOffer, TradeCommit): one path as well.
 bool IsTrade(const Message &message);

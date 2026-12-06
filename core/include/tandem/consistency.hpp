@@ -48,7 +48,8 @@ std::uint32_t WorldDigest(const std::optional<proto::World> &world,
 // hit against); one never said counts as alone. `bosses`: each boss's
 // scripted state (BossState: its effects and weak spots; its health is
 // NpcHealth's to say). `attitudes`: each NPC's attitude to each V
-// (NpcAttitude), as its owner said it.
+// (NpcAttitude), as its owner said it. `rarities`: each NPC's rarity and the
+// defences it scales (NpcRarity), the same.
 using NpcFilter = std::function<bool(proto::NpcId, proto::PlayerId)>;
 std::uint32_t NpcDigest(const std::map<proto::NpcId, proto::NpcSpawn> &npcs,
                         const std::map<proto::NpcId, proto::NpcHealth> &health,
@@ -57,7 +58,8 @@ std::uint32_t NpcDigest(const std::map<proto::NpcId, proto::NpcSpawn> &npcs,
                         const NpcFilter &only = {}, std::uint16_t *count = nullptr,
                         const std::map<proto::NpcId, proto::NpcScale> *scales = nullptr,
                         const std::map<proto::NpcId, proto::BossState> *bosses = nullptr,
-                        const std::map<proto::NpcId, proto::NpcAttitude> *attitudes = nullptr);
+                        const std::map<proto::NpcId, proto::NpcAttitude> *attitudes = nullptr,
+                        const std::map<proto::NpcId, proto::NpcRarity> *rarities = nullptr);
 // The shared world vehicles and how each stands (part of the NPC domain: a
 // difference is resynced with it).
 // `owners` and `only` as for NpcDigest (the owner of a vehicle with none

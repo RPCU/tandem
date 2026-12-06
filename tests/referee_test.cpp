@@ -1841,6 +1841,24 @@ TEST_CASE("referee: an NPC's attitudes are of an NPC we are shown, never ours ba
   CHECK_FALSE(Rules(guest).empty());
 }
 
+TEST_CASE("referee: an NPC's rarity is of an NPC we are shown, a rarity, never ours back") {
+  auto guest = Guest();
+  guest.Received(1, proto::NpcSpawn{.npc = 7, .record = 1}, kSecond);
+  guest.Received(1, proto::NpcRarity{.npc = 7, .rarity = 0, .hitShapeArmor = 1.25f}, kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Received(1, proto::NpcRarity{.npc = 8, .rarity = 3}, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"ids.unknown-npc"});
+  auto other = Guest();
+  other.Received(1, proto::NpcSpawn{.npc = 7, .record = 1}, kSecond);
+  other.Received(1, proto::NpcRarity{.npc = 7, .rarity = 8}, kSecond); // Count: no rarity
+  CHECK(Rules(other) == std::vector<std::string>{"value.range"});
+  auto third = Guest();
+  const auto ours = regions::MakeNpcId(2, 1);
+  third.Sent(1, proto::NpcSpawn{.npc = ours, .record = 2}, kSecond);
+  third.Received(1, proto::NpcRarity{.npc = ours, .rarity = 3}, kSecond);
+  CHECK_FALSE(Rules(third).empty());
+}
+
 TEST_CASE("referee: what a game runs without is its own word, passed on, never back") {
   auto guest = Guest();
   guest.Received(
