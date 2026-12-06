@@ -192,6 +192,8 @@ public class TandemGarage {
         let asked = system.SpawnActivePlayerVehicle(other.vehicleType);
         TandemNative.Log(s"garage: summon of our other car \(TandemNames.Of(other.recordID)) asked (\(asked)), on cooldown \(cooldown), our \(TandemNames.Of(current)) out before \(IsDefined(ours))");
       }
+    } else if Equals(command, "garage armed") {
+      this.ChooseArmed(system, player);
     } else if Equals(command, "garage dismiss") {
       // (test) our summoned car sent away, as the garage does when another
       // is called: a summon after it is a real one (garage-summon-host).
@@ -221,6 +223,38 @@ public class TandemGarage {
     }
     let unlocked = TandemGarage.Unlocked(this.m_game);
     TandemNative.Log(s"garage: \(ArraySize(unlocked)) vehicles in our garage, summon \(restricted ? "restricted" : "allowed"); earned in co-op \(ArraySize(earned)) (\(kept) kept in our garage; vehicle_rewards = \(TandemStory.VehicleRewardsKept() ? "keep" : "credit"))");
+  }
+
+  // (test) garage armed: an armed car of our garage (its record lists
+  // vehicle weapons) made the active vehicle, as the vehicle wheel does, so
+  // the next summon calls it (gunner-turret, through take_car).
+  // script logic: a test command's pick of a car to call, no co-op rule
+  private func ChooseArmed(system: ref<VehicleSystem>, player: ref<PlayerPuppet>) -> Void {
+    let slots = IsDefined(player) ? player.GetQuickSlotsManager() : null;
+    let vehicles: array<PlayerVehicle>; // assigned on every path
+    system.GetPlayerVehicles(vehicles);
+    let picked = -1;
+    let locked = 0;
+    let i = 0;
+    while i < ArraySize(vehicles) && picked < 0 {
+      let v = vehicles[i];
+      let record = TweakDBInterface.GetVehicleRecord(v.recordID);
+      if Equals(v.vehicleType, gamedataVehicleType.Car) && IsDefined(record) && record.CanBeActiveVehicle() && record.GetWeaponsCount() > 0 {
+        if v.isUnlocked {
+          picked = i;
+        } else {
+          locked += 1;
+        }
+      }
+      i += 1;
+    }
+    if picked < 0 || !IsDefined(slots) {
+      TandemNative.Log(s"garage: no armed car in our garage (\(ArraySize(vehicles)) vehicles, \(locked) armed ones locked)");
+      return;
+    }
+    let chosen = vehicles[picked];
+    slots.SetActiveVehicle(chosen);
+    TandemNative.Log(s"garage: our armed car \(TandemNames.Of(chosen.recordID)) is the active vehicle");
   }
 }
 

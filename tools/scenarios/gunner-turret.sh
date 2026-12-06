@@ -1,8 +1,12 @@
 # As host, at the wheel of an armed vehicle (a Basilisk, a car with mounted guns): a guest takes our vehicle's gun; where it aims and fires, our real vehicle fires (seen and heard here and by everyone), and what those shots hit is the guest's game's, never ours; then the turret look-at probe
-# by hand: a person in game does what its notes say (tools/sweep.sh leaves it out)
 # shellcheck shell=bash disable=SC2317
-# Needs our V at the wheel of an armed vehicle (no command puts it there).
+# Our V calls an armed car of its garage and takes the wheel (garage armed,
+# then take_car: the pilot's summon-car and mount-car). A test save with no
+# armed car unlocked fails here, saying so.
 ensure host
+cmd garage armed
+expect 'garage: our armed car [^ ]+ is the active vehicle' 5
+take_car
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode ghost --body female \
   --gunner 5
 expect 'joined \(player [0-9]+' 20
