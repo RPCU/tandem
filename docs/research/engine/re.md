@@ -360,3 +360,76 @@ it was an NPC.
   checked at startup. Stated exactly, no side effect skipped. From scripts
   there is no lever: nothing reads whether an action runs, and a proxy
   deleted a few seconds later is only less likely to be in one.
+
+### 13.229 The frame's update: groups and stages one after another; what can run beside our script tick (2026-12-06, the 2.50 exe read; not run)
+
+- **The frame is one job.** `0x1408ECFA4` (a job handler) builds a job
+  queue (`job::Builder`), runs tick groups 0 to 3 (`FrameBegin`,
+  `Multiplayer_UpdateStateSnapshots`, `EntityUpdateState`, `PreBuckets`:
+  `0x1408ED09C`), the `Buckets` group (`0x1408ED21C`), then groups 5 to 12
+  (`PostBuckets` … `Multiplayer_CaptureStateSnapshots`). Within a group,
+  each registered update is dispatched as a job into that queue
+  (`0x1408ED174`, its handler `0x1404BA568`: a `job::Builder` on the job's
+  own group, passed to the update as its `JobQueue&`), none waiting for
+  another; after the group, the queue's `SyncWait` (`0x14027316C`): the next
+  group's jobs wait for every job before it. The `Buckets` group walks the
+  buckets in turn (`Vehicle`, `Character`, `AttachedObject`), each through
+  its 12 stages (`Entities_PreTick` … `Entities_PostServiceEvents`), the
+  updates whose mask holds the bucket dispatched (`0x1408ED324`, handler
+  `0x1404BA494`) and a `SyncWait` after each stage. Group and stage indices
+  as RED4ext.SDK's `UpdateTickGroup` and `UpdateBucketStage` name them; the
+  stage names are the profiler's (`{P}…`, `0x1408ED3D0`). [2.5-static]
+- **A job an update dispatches belongs to its update.** The update's queue
+  is built on its job's group (RED4ext.SDK's `JobGroup`: a group completes
+  when all its queues do), so the stage's wait covers the jobs it started:
+  `DamageSystem/ProcessHitEventQueue` dispatches the hit queue's parallel
+  job into it (§13.227, `0x142194EF0` then the queue's sync), and
+  `ProcessHitEventQueueFinish` (next stage) also makes its own queue wait on
+  the handle the system keeps at +0x210 (`0x140E75920`, `0x140272E1C`).
+  [2.5-static]
+- **Where our script tick runs.** `gameDelaySystem`'s `OnRegisterUpdates`
+  (vtable slot +0x108, `0x140DAA470`) registers `[U]/DelaySystem/Tick` in
+  group 5, `PostBuckets` (`0x14217A500`, `mov dl, 5`); its update
+  (`0x14217A060`) runs the due delays and callbacks in place, on whatever
+  worker runs that job (the thread probe saw the tick change thread,
+  `testing.md`). So no update of another group, and no bucket stage, runs
+  beside it: not the hit queue's pipelines (`Character`, stages 4-5), the
+  entities' events (`Entities_ServiceEvents`, `…PostServiceEvents`), the
+  AI's updates (`AI/TargetTracking/Update`, stage 9; the behaviour trees),
+  `[U]/BlackboardSystem/FireCallbacks` (stage 9), `ScriptableSystems/Tick`
+  (stage 4), the puppets' update (`PuppetUpdaterSystem/PreTick`, all
+  buckets, `Entities_PreTick`: one `UpdateFirstPhase` job per puppet,
+  `0x1401F8470`, then `UpdateSecondPhase` and `UpdateRelease`). The player
+  state machines are no registered update of their own (no `[U]` name;
+  their definitions split them into `.stateMachineList_prePhysics` and
+  `_postPhysics`): read as run from each puppet's update, not traced to the
+  call. [2.5-static]
+- **What does run beside it**: the other updates of `PostBuckets`, found
+  by their registrations (`0x1420B5370`, `0x142142F70` with group 5):
+  `DamageSystem/CallbackUpdate` (its queued native listener calls,
+  `0x140FC9AE8`; no script listener of ours), `AINavigationSystem/Update`,
+  `CombatQueriesSystem/Tick`, `ContainerManager/Tick`,
+  `CooldownSystem/Tick`, `FootstepSystem/Tick`,
+  `InteractionManager::Tick`, `LightSystem/Tick`, `LootManager/Tick`,
+  `ObjectCarrySystem/Tick`, `PersistencySystem/UpdateCache`,
+  `PoliciesSystem/Update`, `QuestsContentSystem/Tick`,
+  `RuntimeSystemCamera/UpdateComponents`,
+  `SmartCoverManager/RegisterCoversToEntities`,
+  `TrafficSystemMovement_UpdatePedestrians`, `TransactionSystem/Tick`,
+  `Triggers/UpdateTriggers`, `WatchdogSystem/Log/FrameBegin`,
+  `WorkspotManager/PostBucketsTick`. A hook reached from one of these (an
+  interaction's or a trigger's callback, an inventory listener) may run
+  beside the tick; jobs queued outside the frame's queue
+  (`DelaySystem/ProcessScriptTasks`, `QueueTask`) too. Not read: whether
+  the next frame's job can start before this one's ends (the main loop).
+  [2.5-static]
+- **What follows.** A job-thread hook's reads of what the tick resizes
+  (Presence's arrays, the NPC lookups, the shots' and fights' lists) never
+  meet the resize: no snapshot is needed. Two hooks may still run at once
+  (two NPCs' behaviour, two hits, two entities' events, a device's event
+  beside V's state machine): what a hook changes goes through a
+  `TandemStreaming` queue (`Throws.reds`' `TandemThrowNews`,
+  `Takedowns.reds`' `TandemTakedownNews`), or is the hook's own. The thread
+  probe agrees: hundreds of calls of each per-entity hook over two sessions,
+  every one between ticks, none beside one (anya's instance logs,
+  2026-12-06). [2.5-static]
