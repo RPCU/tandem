@@ -16,6 +16,7 @@ add_library(tandem_core STATIC
   src/endpoint_regions.cpp
   src/story.cpp
   src/openworld.cpp
+  src/conversations.cpp
   src/hostworld.cpp
   src/summons.cpp
   src/vrecord.cpp

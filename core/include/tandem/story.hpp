@@ -496,11 +496,15 @@ bool Recent(float now, float at);
 bool OwnRewardKnown(bool storyOn, bool inSession, std::uint32_t lastQuest, float now, float at);
 
 // The guest's quest freeze (plugin engine/quests.cpp, story.md "A guest's
-// own story waits"): what a phase is to it. World: the open world, V's
-// homes, tandem.ini quest_freeze_allow; Gig: tandem.ini quest_freeze_gigs;
-// Activity: the NCPD scanner's activities; Characters: the side characters'
-// presence and default dialogues (base\quest\default_dialogs.questphase:
-// their spawn sets, their conversations with our V); Story: the rest.
+// own story waits"): what a phase is to it. The story and the quests are the
+// host's; what is repeatable or open-world is anyone's (the user,
+// 2026-12-06). World: the open world, V's homes, tandem.ini
+// quest_freeze_allow; Gig: the street stories (the fixers' gigs, Night City's
+// and Dogtown's: openworld::kGigPhases) and tandem.ini quest_freeze_gigs;
+// Activity: the NCPD scanner's activities, the combat and dynamic events;
+// Characters: the side characters' presence and default dialogues
+// (base\quest\default_dialogs.questphase: their spawn sets, their
+// conversations with our V); Story: the rest.
 enum class FreezePhase : std::uint8_t {
   World = 0,
   Gig = 1,
@@ -511,16 +515,25 @@ enum class FreezePhase : std::uint8_t {
 // What a node is to the freeze, by its engine class (read only in the
 // side characters' phase). WritesStory: what the host's story keeps for a
 // guest (a journal entry, a phone contact or call, a map pin);
-// Conversation: a scene the character plays with our V (its default
-// dialogue: greeting, talk choices; a holocall; a romance's interactions:
-// questSceneNodeDefinition).
-enum class FrozenNode : std::uint8_t { Plain = 0, WritesStory = 1, Conversation = 2 };
-// Whether a node of such a phase runs on a frozen guest. `grouped` /
-// `activitiesGrouped`: the gigs' and the activities' world is another's
-// where we stand. A guest's characters stand as its own surroundings do
-// (their spawn sets: Viktor at his clinic, research story.md §13.245) but
-// take its V for a passer-by: no dialogue of theirs starts for it, grouped
-// or apart (the user, 2026-12-06); their story writes wait as the story's.
+// Conversation: a scene the character would play with our V that is a
+// quest's (conversations::MayRun false: tandem/conversations.hpp);
+// OwnConversation: one our V may have (repeatable, or its quest options
+// closed on our game).
+enum class FrozenNode : std::uint8_t {
+  Plain = 0,
+  WritesStory = 1,
+  Conversation = 2,
+  OwnConversation = 3
+};
+// Whether a node of such a phase runs on a frozen guest. `grouped`: the
+// host's world leads our gigs (SetApart: grouped with it); `activitiesGrouped`:
+// the world that leads where we stand is another's (openworld::LeadOf). A
+// guest's characters stand as its own surroundings do (their spawn sets:
+// Viktor at his clinic, research story.md §13.245); their story writes wait
+// as the story's; a conversation of theirs that is ours to have starts where
+// our world leads (apart from the host, or leading: near it, the character is
+// the host's, a proxy, and a vendor's shop opens through its Trade prompt);
+// a quest's never (the user, 2026-12-06).
 bool RunsFrozen(FreezePhase phase, FrozenNode node, bool grouped, bool activitiesGrouped);
 // Whether a refused node's signal is held, to be given back as the freeze
 // ends (false: dropped). A character's conversation is not given back: run
