@@ -366,15 +366,21 @@ public class TandemStealth {
     }
     let flags = 0;
     let camo = TDBID.None();
+    let camoWorn = false;
     for effect in StatusEffectHelper.GetAppliedEffects(player) {
       let record = effect.GetRecord();
       if IsDefined(record) && record.GameplayTagsContains(n"CamoActiveOnPlayer") {
         camo = record.GetID();
         flags |= 1;
       }
+      camoWorn = camoWorn || IsDefined(record) && record.GameplayTagsContains(n"ActiveCamo");
     }
-    // The relic's fully blocking camo turns V's visible object off.
-    if IsDefined(player.GetVisibleObjectComponent()) && player.IsInvisible() {
+    // The relic's fully blocking camo turns V's visible object off while
+    // the camo is worn (PlayerPuppet.OnStatusEffectApplied, final.reds
+    // 48548). Off without a camo is no camo: a teleport switches it off
+    // for about 2 s (the host's 82 m test teleport, pair-combat-target
+    // 2026-12-06: the partner's gangers forgot the host's puppet).
+    if (camoWorn || (flags & 1) != 0) && IsDefined(player.GetVisibleObjectComponent()) && player.IsInvisible() {
       flags |= 3;
     }
     let psm = GameInstance.GetBlackboardSystem(this.m_game).GetLocalInstanced(player.GetEntityID(), GetAllBlackboardDefs().PlayerStateMachine);
