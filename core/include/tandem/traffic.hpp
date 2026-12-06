@@ -137,11 +137,16 @@ bool Afoot(bool mounted, bool hidden);
 // (engine facts traffic-police.md §13.221): its occupant spawner is asked to
 // spawn them within kRiderReach of the nearest other V, and the population
 // system keeps every body within kRiderKeep of each other V in our world
-// (one of its forced places). Both twice a second.
+// (one of its forced places). Both twice a second (`due`); a car within
+// reach not asked since the last of those (`asked` false) is asked on the
+// round it comes, not up to kRiderInterval later (a car the crowd spawned
+// 29 m from the partner had its riders asked 0.54 s after its copy came
+// there: pair-partner-riders, 2026-12-06).
 inline constexpr float kRiderReach = 45.f;
 inline constexpr float kRiderKeep = 50.f;
 inline constexpr float kRiderInterval = 0.5f;
 bool WantsRiders(bool mine, float nearestOther);
+bool AsksRiders(bool mine, float nearestOther, bool due, bool asked);
 // One of ours standing where another game runs our area goes from both
 // worlds (if OneSided and Remove agree): its body here, our V in the city,
 // nobody of ours seated in it or taking it, nobody at its wheel (flags & 1).

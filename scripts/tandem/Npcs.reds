@@ -125,8 +125,6 @@ public class TandemNpcProxy {
   public let seatCheckAt: Float;
   public let seatLostAt: Float;
   public let seatTries: Int32;
-  // Since when its body is here (0: not seen yet): seated a second later.
-  public let bodySince: Float;
   // Kept out of its seat and out of sight while our own V rides.
   public let seatWaits: Bool;
   // Out of a seat: our controller goes back on at this time.
@@ -2566,15 +2564,20 @@ public class TandemNpcs {
     this.MergeTwins(now);
     this.m_seatBid = null;
     this.m_seatBidMetres = -1.0;
-    // Brain off and our controller on, as soon as each proxy exists.
+    // Brain off and our controller on, as soon as each proxy exists; its
+    // seat from its body's coming, before our controller (npcs::FollowsSeat).
     for proxy in this.m_proxies {
       if IsDefined(proxy.lookToken) {
         this.CheckLook(proxy);
       }
-      if !proxy.ready {
+      let ready = proxy.ready;
+      if !ready {
         this.Ready(proxy, now);
-      } else if !proxy.dead {
+      }
+      if TandemNpcRules.FollowsSeat(ready, proxy.dead, proxy.down, proxy.seenAt > 0.0) {
         this.FollowSeat(proxy, now);
+      }
+      if ready && !proxy.dead {
         this.KeepController(proxy, now);
       }
       this.HoldBody(proxy);
@@ -2729,6 +2732,9 @@ public class TandemNpcs {
   }
 
   // Our controller on a proxy's body, once it has a puppet slot (SlotFor).
+  // One seated already (its seat taken before kRigLoad, FollowSeat) keeps
+  // the seat's: ours goes on once it is out of it (FollowSeat's reattach),
+  // as after any seat; never onto a mounted body, which the seat places.
   private func Attach(proxy: ref<TandemNpcProxy>, npc: ref<ScriptedPuppet>, now: Float) -> Void {
     if !this.SlotFor(proxy, npc, now) {
       return;
@@ -2736,6 +2742,14 @@ public class TandemNpcs {
     let puppet = TandemNative.NpcPuppetId(proxy.npc);
     TandemNative.RegisterPuppet(puppet, proxy.id);
     proxy.keepsController = false;
+    if EntityID.IsDefined(proxy.seatedIn) {
+      proxy.ready = true;
+      proxy.reattachAt = now;
+      TandemSquads.LeaveCombat(npc);
+      return;
+    }
+    // (a reattach asked while it was not ready is this one)
+    proxy.reattachAt = 0.0;
     proxy.ready = TandemNative.AttachController(puppet, npc);
     // Out of a squad the engine put it in since Pacify (TandemSquads).
     TandemSquads.LeaveCombat(npc);
@@ -2883,11 +2897,13 @@ public class TandemNpcs {
   }
 
   // A proxy into the seat the host says (in the copy of the vehicle
-  // carrying that player), or out of it, once it is ready (its controller
-  // on: mounting takes it off, getting out puts it back).
+  // carrying that player), or out of it, once its body is here: ready (our
+  // controller on: mounting takes it off, getting out puts it back) or not
+  // yet (Attach leaves ours off a seated body; out of its seat, ours goes on
+  // once it is ready).
   private func FollowSeat(proxy: ref<TandemNpcProxy>, now: Float) -> Void {
     let game = this.m_game;
-    if TandemNpcRules.ReattachDue(proxy.reattachAt, now) && !GameInstance.GetMountingFacility(game).IsMountedToAnything(proxy.id) {
+    if proxy.ready && TandemNpcRules.ReattachDue(proxy.reattachAt, now) && !GameInstance.GetMountingFacility(game).IsMountedToAnything(proxy.id) {
       let body = this.ProxyBody(proxy.id);
       if IsDefined(body) {
         TandemNative.AttachController(TandemNative.NpcPuppetId(proxy.npc), body);
@@ -2926,9 +2942,10 @@ public class TandemNpcs {
     // Not in the frames its body comes: a guest crashed twice within 0.3 s of
     // seating two proxies 33 ms after their bodies came (0xc0000005 at
     // +0x2AE4A10, a gameAction state handed a null owner on a job thread:
-    // 2026-11-22, engine/npcs.md §13.154).
-    proxy.bodySince = TandemNpcRules.BodySince(proxy.bodySince, now);
-    let settle = TandemNpcRules.BodySettle(proxy.bodySince, now);
+    // 2026-11-22, engine/npcs.md §13.154). Timed from its body's coming
+    // (seenAt), not from our controller's: those two seconds had added one
+    // more (pair-partner-riders, 2026-12-06).
+    let settle = TandemNpcRules.BodySettle(proxy.seenAt, now);
     if settle >= 0.0 {
       proxy.seatRetryAt = settle;
       return;

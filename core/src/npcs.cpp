@@ -327,10 +327,12 @@ bool SeatWaits(bool hold, bool riding, bool guardOff, bool noStreetSeats, bool s
   return hold || (riding && guardOff) || (noStreetSeats && street);
 }
 
-float BodySince(float bodySince, float now) { return bodySince == 0.0f ? now : bodySince; }
+bool FollowsSeat(bool ready, bool dead, bool down, bool seen) {
+  return !dead && (ready || (seen && !down));
+}
 
-float BodySettle(float bodySince, float now) {
-  return now - bodySince < kBodySettle ? now + kBodyRetry : -1.0f;
+float BodySettle(float bodyAt, float now) {
+  return now - bodyAt < kBodySettle ? now + kBodyRetry : -1.0f;
 }
 
 float SeatGate(bool streetCar, float shownFor, float gateAt, float now) {

@@ -32,6 +32,10 @@ bool Afoot(bool mounted, bool hidden) { return !mounted && !hidden; }
 
 bool WantsRiders(bool mine, float nearestOther) { return mine && nearestOther <= kRiderReach; }
 
+bool AsksRiders(bool mine, float nearestOther, bool due, bool asked) {
+  return WantsRiders(mine, nearestOther) && (due || !asked);
+}
+
 bool LeavesOneSided(bool body, bool away, bool owns, bool seated, bool taken, std::int32_t flags) {
   return !away && !owns && body && !seated && !taken && (flags & 1) != 0;
 }
