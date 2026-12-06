@@ -539,6 +539,8 @@ public class TandemCoopMenu {
   public let switching: Bool;
   public let panel: wref<inkVerticalPanel>;
   public let lines: array<ref<inkText>>;
+  // What Refresh set each status line to (LogShown checks the drawn text).
+  public let lineTexts: array<String>;
   public let clock: wref<inkCanvas>;
   public let later: wref<inkCanvas>;
   public let ticker: ref<inkAnimProxy>;
@@ -903,7 +905,7 @@ public class TandemCoopMenu {
   // What the page shows, read back from its widgets (coop menu shown: the
   // tests read the screen, not only our items): each row as its list item
   // draws it against the row we built ("as built", or each one that
-  // differs), then each status line drawn.
+  // differs), then each status line drawn, against the text we set.
   public func LogShown(list: wref<ListController>) -> Void {
     let which = this.inGame ? "pause" : "main";
     let page = TandemCoopMenu.PageName(this.page);
@@ -929,10 +931,19 @@ public class TandemCoopMenu {
     if differ == 0 {
       TandemNative.Log(s"coop: \(which) menu shows page \(page) as built: \(size) rows");
     }
-    for line in this.lines {
+    let k = 0;
+    while k < ArraySize(this.lines) {
+      let line = this.lines[k];
       if IsDefined(line) && line.IsVisible() {
-        TandemNative.Log(s"coop: \(which) menu status: \(line.GetText())");
+        let statusShown = line.GetText();
+        let statusLine = k < ArraySize(this.lineTexts) ? this.lineTexts[k] : "";
+        if Equals(statusShown, statusLine) {
+          TandemNative.Log(s"coop: \(which) menu status: \(statusLine)");
+        } else {
+          TandemNative.Log(s"coop: \(which) menu status \(k) draws \"\(statusShown)\", built \"\(statusLine)\"");
+        }
       }
+      k += 1;
     }
   }
 
@@ -1129,6 +1140,7 @@ public class TandemCoopMenu {
         ArrayPush(lines, TandemCoop.InviteText());
       }
     }
+    this.lineTexts = lines;
     let i = 0;
     while i < ArraySize(this.lines) {
       let text = this.lines[i];
