@@ -70,6 +70,8 @@ constexpr Info kCatalogue[] = {
     {"scene privacy", Degraded, State, "every scene counts as important: none is private"},
     {"conversation options", Degraded, State,
      "a side character's conversation with a quest's talk choice is refused whole on a guest"},
+    {"story choices", Degraded, State,
+     "a quest's scene already under way on a guest keeps its talk choices"},
     {"interaction casts", Degraded, State, "every interaction counts as casting its doer"},
     {"scene voice", Degraded, State, "V's voice in a replayed scene is the game's pick"},
     {"nameplate projection", Degraded, State,

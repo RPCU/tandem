@@ -2337,3 +2337,60 @@ For removing the hand lists (core `openworld::kWorldPhases`,
   flags `holo_v_calls_*_done` count, `sq024_intro_dialogues_done` and
   `q105_04c_shop_visited` do not): a fact's owner is not in the data.
   [2.5-static]
+
+### 13.251 Why a frozen guest was offered Fool on the Hill's talk with Viktor: a quest's scene loaded with the save waits at his clinic, out of the freeze's reach; where the scene system keeps its scenes; mq033 nested in the side characters' phase (2026-12-06, pair-listen-vendor 21:27 both games' logs; the 2.50 archives with `tools/archive/cr2w.py`; two 2.50 games read live with `tools/re/mem.py`)
+
+- **The hub**: on the partner (a frozen guest at `vik-stool`, the host 9 m
+  off) `test choice` read `1 hub(s) up, no call: "So – saw a weird mural on
+the wall."`: `mq033_1_first_grafitti.scene` (`0x1258af3d5ae68c44`,
+  `minorQuests`) choice node 18, `attachToActor` actor 1 (Viktor, spawnSet
+  `#victor_vector` `ripperdoc`), reached from entry point
+  `mq033_1_victor_about_grafitti_in` (node 16). No line of the freeze named
+  that scene: neither refused as a side character's (a scene the table
+  lacks is a quest's: logged) nor started in a session. [2.5-verified]
+- **What starts it**: `mq033_tarot.questphase` scene node 4 (entry
+  `victor_about`) behind subphase 7 (pause condition 6:
+  `mq033_vic_dialogue_off` < 1) behind subphase 41 (pause condition 40:
+  `victor_vector_default_on` ≥ 1, the fact Viktor's default subphase sets):
+  no distance of its own. The scene then waits at choice 18 until V comes
+  into its reach. [2.5-static]
+- **It is there from the save's load**: right after a load (instance c, solo,
+  before any session) the scene system held `0x1258af3d5ae68c44` among its
+  23 scene resources (`+0x10` 3), on two of its loads (21:42 and 21:5x).
+  A freeze that starts later never sees its start. [2.5-verified]
+- **Where the scene system keeps its scenes**: `scnSceneSystem` (RTTI size
+  0x10D0) +0x118, a DynArray (entries, u32 capacity, u32 size; empty: size
+  0 and no entries pointer) of 0x30-byte entries: +0x00 the resource's path
+  hash, +0x08 (9 mostly, 0 for two), +0x10 a count (1 to 0xD), +0x18
+  `Handle<scnSceneResource>` (its own path, `CResource` +0x30, the entry's
+  key, every entry), +0x28 1. The resource has no loader token while it
+  plays (`ResourceLoader` tokens' path +0x48, resource +0x28: none held
+  it): a load by path gives another copy, so closing a playing scene's
+  options goes through this list. Its `sceneCategoryTag` (+0x290) read
+  1 to 13 there. [2.5-verified]
+- **Categories by folder** (every cached 2.50 scene but `versions\`): main
+  quests `mainQuests`, side `sideQuests`, minor `minorQuests` (base and
+  ep1), `base\quest\holocalls` and `ep1\quest\holocalls` `holocalls`, the
+  characters' default dialogues `dialoguesQuests`, street stories
+  `streetOpenWorld`, vendors `vendorsOpenWorld`, NCPD activities and the
+  open world's conversations `otherOpenWorld`, chats `chatsOpenWorld`.
+  [2.5-static]
+- **mq033 runs inside the side characters' phase too**:
+  `default_dialogs.questphase` phase node 55 starts `mq033_tarot.questphase`
+  (beside `anna_hamill_default` and `prostitutes`); `minorquests.questphase`,
+  `bugfixing.questphase` and `ep1_minor_quests.questphase` start it as
+  well. Under the side characters' phase the freeze takes its nodes as the
+  characters' (`OwnerOf`, by node path prefix): they run on a frozen guest
+  but for journal, phone, map pin nodes and its scenes. [2.5-static]
+- **Built** (`engine/storychoices.cpp`, `story::StoryScene`): on a frozen
+  guest every scene the list holds whose category is a quest's (main, side,
+  minor, other) or a holocall has its talk choices' conditions set to
+  never, by the list's handle, until the freeze ends. Whether a choice node
+  already waiting reads its options' conditions again when V comes into
+  its reach is not read. [unverified]
+- **Viktor's dialogue for a V near him**: pause condition 5
+  (`q001_left_clinic_first_time` > 0) → cut control 6 → pause condition 7
+  (200 ms) → scene node 3: on any game past the prologue it starts 200 ms
+  after V enters his subphase (25 m), not at 8 m (pause condition 22 is the
+  prologue's). A host at `vik-garage` (9 m) plays its own (21:48, its
+  `scene: 0x1 plays (play 1, tier 2)`, then `0xdc84f496178163ff`). [2.5-static]
