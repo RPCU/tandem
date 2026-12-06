@@ -1488,14 +1488,34 @@ mr_hands_fixers_loop`), `dynamic_events`, `combat_zone_convoy`,
   its `Base` input, unconditionally. In `ep1_open_world`'s graph, its
   input starts at once `combat_zone_gate`, `ep1_community` (both phase
   nodes with `unfreezingTriggerNodeRef` `#combat_zone_content_tr`,
-  Dogtown's area), `q306_spaceport` and `mr_hands_new_scenes_activators`;
-  behind a pause on `ep1_installed`: `ep1_vendors`, `ep1_world_encounters`,
-  the world and mini world stories; then on `ep1_active >= 1` the vehicle
-  metaquest, and on `ep1_side_content >= 1` (Dogtown open) the street
-  stories, `ep1_sandbox_activities`, `ep1_dynamic_events` (Dogtown's
-  trigger too), the convoys and drones. So the communities and the gate
-  run whatever the story's progress; the gigs and activities wait for the
-  gate's fact. [2.5-verified offline: archives] On a frozen guest of the
+  Dogtown's area), `q306_spaceport` and `mr_hands_new_scenes_activators`.
+  Corrected 2026-12-06 (the graph's sockets followed node by node): a
+  deletion marker (node 41) feeds two pauses. On `ep1_installed` (node
+  38; a comparison with no `comparisonType` nor value written, read as
+  "set" [inferred: the inline stadium phase pauses on
+  `q304_stadium_escape_active` written the same way, then on `Less 1`, so
+  the default cannot be "is 0"]):
+  two inline phases toggling the world's boundary variants (the
+  spaceport's, `combat_zone_boundaries_new`, Coastview's, West Wind's).
+  On `ep1_active >= 1` (node 40): `ep1_vendors`, the mini world stories,
+  a hub (node 11) starting `ep1_world_encounters`, the world stories, the
+  billboard switcher and two inline phases (the stadium's chats with its
+  crowds on `q304_stadium_escape_active`; the container zone's vehicle
+  summon restriction), a variant toggle (`sts_ep1_07`'s fence), and a
+  deletion marker (node 34) starting `ep1_sandbox_activities`,
+  `vehicle_metaquest_ep1` and the pause on `ep1_side_content >= 1` (node
+  33, Dogtown open): the street stories (Mr. Hands' gigs; they start
+  `mr_hands_fixers_loop` at their input), `ep1_sandbox_activities` again,
+  an inline phase (the data terminals' variants and fast-travel point),
+  `ep1_dynamic_events` (Dogtown's trigger too), the convoys and drones.
+  No node of this graph writes a fact, a journal entry, a call or a pin:
+  open-world gating only (tandem's router, `openworld::kRouterPhases`).
+  `ep1_active` is set by `ep1.questphase` as Phantom Liberty's story
+  opens (also `q110b`, `mq303`, `bugfixing.questphase`); `ep1_installed`
+  by `ep1.quest` on every game with Phantom Liberty. So the communities
+  and the gate run whatever the story's progress; the vendors and world
+  encounters wait for Phantom Liberty's story to begin, the gigs and the
+  rest for the gate's fact. [2.5-verified offline: archives] On a frozen guest of the
   test save (Dogtown shut), teleported into Dogtown: one line
   `freezing story phase` for `ep1_open_world` (depth 4) during the loading
   screen, then about 189 refused repeats a second (13,635 in 72 s, none
