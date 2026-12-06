@@ -259,6 +259,15 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   records and looks); the host's copies, asked 500 m off (`npcs::SpawnFor`
   Far), never came and its checks spawned them as a fallback
   (pair-crowd-crossings, 2026-12-06).
+- **Far ones** (`npcs::SpawnFor` Far, `npcs::MissingFor`, `Npcs.reds`
+  `PutOff`, `Check`): a shared NPC beyond `npcs::kSpawnRange` (250 m) of
+  our V gets no proxy: its spawn is put off and the checks leave it
+  unshown however long; within range, it is spawned at once from the
+  session's record, no fallback. Only one missing within range for
+  `npcs::kMissing` (2 s) is the `proxy respawned` fallback. Before, the
+  checks spawned the put-off ones 2 s on, as fallbacks: six crowd NPCs the
+  host's V drove past, 253 to 257 m from the partner's V before the link
+  broke (pair-car-hack, 2026-12-06).
 - **A guest's last blow, and NPCs that cannot die** (`Npcs.reds`
   `LastOfHealth`): a guest's hit that takes the last of a proxy's health
   here kills nothing there. The proxy stands, as an immortal NPC at its

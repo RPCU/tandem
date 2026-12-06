@@ -2662,11 +2662,14 @@ public class TandemNpcs {
       distance = Vector4.Distance(player.GetWorldPosition(), at);
     }
     // 1: one we run (handed over to us before its announcement came). 2:
-    // too far to show (we just joined and the host does not know yet
-    // where we are): the checks spawn it if it is still ours to show.
+    // too far to show (beyond 250 m of our V: an NPC at the edge of a linked
+    // V's area, or we just joined): put off, the checks spawn it once it is
+    // within range, as no fallback.
     let spawn = TandemNpcRules.SpawnFor(IsDefined(this.FindProxy(event.npc)), IsDefined(this.FindNpc(event.npc)), IsDefined(player), distance);
     if spawn == 0 {
       this.Relook(event.npc, event.appearance);
+    } else if spawn == 2 {
+      this.PutOff(event.npc);
     } else if spawn == 3 {
       // Its owner as the session has it; until it says, the game that
       // announced it (the top bits of its id).
@@ -3234,21 +3237,26 @@ public class TandemNpcs {
       if IsDefined(farBody) {
         this.CheckStray(npc, far, farBody, now);
       }
+      // One beyond 250 m of our V waits there, unshown; within again, it
+      // is spawned as its put-off spawn would have been (npcs::MissingFor).
       if !IsDefined(this.FindProxy(npc.npc)) && !IsDefined(this.FindNpc(npc.npc)) {
         let first = this.MissingSince(npc.npc, now);
-        if TandemNpcRules.SpawnMissing(ArrayContains(lost, npc.npc), first, now) {
+        let v = GetPlayer(this.m_game);
+        let away = IsDefined(v) ? Vector4.Distance(v.GetWorldPosition(), new Vector4(npc.x, npc.y, npc.z, 1.0)) : -1.0;
+        let action = TandemNpcRules.MissingFor(ArrayContains(lost, npc.npc), IsDefined(v), away, first, now);
+        if action >= 2 {
           let half = npc.yaw * 0.5;
           this.SpawnProxy(npc.npc, npc.record, npc.appearance, new Vector4(npc.x, npc.y, npc.z, 1.0), new Quaternion(0.0, 0.0, SinF(half), CosF(half)));
-          if !ArrayContains(lost, npc.npc) {
-            let v = GetPlayer(this.m_game);
-            let away = IsDefined(v) ? Vector4.Distance(v.GetWorldPosition(), new Vector4(npc.x, npc.y, npc.z, 1.0)) : -1.0;
+          if action == 3 {
             let note = s"\(this.GoneNote(npc.npc, now)); our V \(FloatToStringPrec(away, 1)) m from it, our last jump \(FloatToStringPrec(now - this.m_vJumpedAt, 1)) s ago";
             TandemNative.Log(s"consistency: proxy \(npc.npc) was missing, spawned from the session's record (\(note))");
             TandemDegraded.Fallback("proxy respawned", s"proxy \(npc.npc) was missing: spawned from the session's record (\(note))");
+          } else if first < 0.0 {
+            TandemNative.LogDebug(s"npcs: proxy \(npc.npc) spawned, \(FloatToStringPrec(away, 1)) m from our V (put off while farther)");
           }
         } else {
           ArrayPush(missing, npc.npc);
-          ArrayPush(since, first);
+          ArrayPush(since, action == 1 ? -1.0 : first);
         }
       }
     }
@@ -3398,7 +3406,20 @@ public class TandemNpcs {
     }
   }
 
-  // Since when the host's NPC has had no proxy here (now: from now).
+  // A spawn put off while far (npcs::SpawnFor Far): the checks spawn it
+  // once it is within range, no fallback (npcs::MissingFor).
+  private func PutOff(npc: Uint32) -> Void {
+    let i = ArrayFindFirst(this.m_missingIds, npc);
+    if i >= 0 {
+      this.m_missingSince[i] = -1.0;
+    } else {
+      ArrayPush(this.m_missingIds, npc);
+      ArrayPush(this.m_missingSince, -1.0);
+    }
+  }
+
+  // Since when the host's NPC has had no proxy here (now: from now; -1:
+  // it waited farther than we show).
   private func MissingSince(npc: Uint32, now: Float) -> Float {
     let i = 0;
     while i < ArraySize(this.m_missingIds) {

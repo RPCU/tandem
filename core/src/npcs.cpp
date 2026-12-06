@@ -388,7 +388,15 @@ Since DownHere(bool ready, bool dead, bool down, bool limp, std::int32_t here, b
   return {.since = since, .due = !held && now - since >= kDownAlone};
 }
 
-bool SpawnMissing(bool lost, float first, float now) { return lost || now - first >= kMissing; }
+Missing MissingFor(bool lost, bool placed, float distance, float first, float now) {
+  if (lost)
+    return Missing::Spawn;
+  if (placed && distance > kSpawnRange)
+    return Missing::Far;
+  if (first < 0.0f)
+    return Missing::Spawn;
+  return now - first >= kMissing ? Missing::Fallback : Missing::Wait;
+}
 
 bool Movable(bool ready, bool dead, bool down, bool seatWaits, bool seated) {
   return ready && !dead && !down && !seatWaits && !seated;
