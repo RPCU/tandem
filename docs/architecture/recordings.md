@@ -210,9 +210,11 @@ trace-replay FILE…`, exit 1 when not clean): every trace of a session
   replayed clean through the core that recorded it (and the referee, the
   pair checks), a digest changed by hand seen as a diff, a scrubbed pair the
   same, and every session in `tests/data/traces/NAME/` replayed clean:
-  `sim-seed-2` (chaos against chaos: a leave and rejoin, faults) and
-  `sim-seed-12` (chaos host, partner guest: trades), 7 s each, recorded
-  2026-11-29 on the tree that added them. Real games' join them
+  `sim-seed-2` (chaos against chaos) and `sim-seed-12` (chaos host, partner
+  guest), 7 s each, by `tandem-peer sim-fuzz --seeds 1 --first N --seconds 7`
+  with `--trace-dir DIR`; recorded 2026-11-29, again 2026-12-06 for
+  protocol 37 (`NpcLevel` grew: the old ones no longer decode). Real games'
+  join them
   (`tools/golden.py collect NAME`, testing.md). A diff there is a change of
   what a recorded session does: intended, the trace is recorded again (in
   game for a real one); else a bug.
