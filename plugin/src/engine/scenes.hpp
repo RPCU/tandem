@@ -34,6 +34,9 @@ void SetScenePrivacy(const ScenePrivacy &privacy);
 bool CheckScenePrivacy();
 // Any thread (the quest hook): a node is about to run.
 void ObserveSceneNode(void *node);
+// Any thread (the quest hook): a scene node's scene, its resource path hash
+// (0: not a scene node, unreadable, or the layout is not known yet).
+std::uint64_t SceneFileOf(void *node);
 // Game thread: the scene whose node ran within the last `maxAgeMs`.
 SceneClass ClassifyRecentScene(std::uint32_t maxAgeMs, std::string &why);
 std::uint64_t RecentScenePath();

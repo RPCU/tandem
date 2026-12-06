@@ -306,6 +306,11 @@ void ObserveSceneNode(void *node) {
   g_lastUs.store(net::NowUs(), std::memory_order_relaxed);
 }
 
+std::uint64_t SceneFileOf(void *node) {
+  auto *wanted = g_nodeClass.load(std::memory_order_relaxed);
+  return wanted && node ? ScenePathOf(node, wanted, g_sceneFile.load()) : 0;
+}
+
 std::uint64_t RecentScenePath() { return g_lastPath.load(); }
 
 void NoteTestScene(std::uint64_t path) { g_testPath.store(path); }

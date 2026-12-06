@@ -182,6 +182,7 @@ names of `engine-access.md`.
 | `drawn prompts` | degraded | state | `Prompts.reds` (`prompts.tweak` not loaded; the test command `prompts off`); chosen: `native_prompts = off` | prompts on players and vendors drawn by tandem |
 | `attitude relations` | degraded | state | `Attitudes.reds` `Declared` (did NOT take; "in part" is the save's run-time changes, carried by the runtime copy) | attitudes copied agent by agent (`npcs.md`) |
 | `scene privacy` | degraded | state | `engine/scenes.cpp` | every scene counts as important |
+| `conversation options` | degraded | state | `engine/conversations.cpp` (layout, hash) | a side character's conversation with a quest's talk choice is refused whole on a guest (`story.md`, "A guest's own story waits") |
 | `interaction casts` | degraded | state | `engine/casts.cpp` | every interaction counts as casting its doer |
 | `scene voice` | degraded | state | `story_natives.cpp` | V's voice in a replayed scene is the game's pick |
 | `nameplate projection` | degraded | state | `PartyHud.reds` (no carrier on the HUD, no slot; `presence hud projection script`) | nameplates placed by our own projection, not the engine's (`presence.md`) |

@@ -68,6 +68,8 @@ constexpr Info kCatalogue[] = {
     {"attitude relations", Degraded, State,
      "the declared group relations did not take: attitudes are copied agent by agent"},
     {"scene privacy", Degraded, State, "every scene counts as important: none is private"},
+    {"conversation options", Degraded, State,
+     "a side character's conversation with a quest's talk choice is refused whole on a guest"},
     {"interaction casts", Degraded, State, "every interaction counts as casting its doer"},
     {"scene voice", Degraded, State, "V's voice in a replayed scene is the game's pick"},
     {"nameplate projection", Degraded, State,
