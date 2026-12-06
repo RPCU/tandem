@@ -417,6 +417,18 @@ public class TandemPropSync extends ScriptableSystem {
     return TandemPropSync.BodyIn(this.GetGameInstance(), id, part);
   }
 
+  // Its body, none when gone here (broken, or one that reads the origin: a
+  // piece of a fracture our world let go): a rest waits for one that is
+  // (pair-same-spot 2026-12-06: the host's pieces read 0 0 0, the guest's
+  // lay there, its pushes refused as Absent).
+  private func LiveBodyOf(id: EntityID, part: Int32) -> ref<PhysicalBodyInterface> {
+    let body = this.BodyOf(id, part);
+    if IsDefined(body) && TandemPropSync.Gone(id, part, body.GetTransform()) {
+      return null;
+    }
+    return body;
+  }
+
   // ---- touches ----
 
   private func Touched(point: TandemStreamedPoint, ours: ref<PlayerPuppet>, here: Vector4, owns: Bool, now: Float) -> Void {
@@ -1096,7 +1108,7 @@ public class TandemPropSync extends ScriptableSystem {
       // A piece of a fracture not played here yet: looked at next second.
       let step = busy ? 0 : this.PartHere(rest.entity, rest.part);
       busy = busy || step == 1;
-      let body = busy || step == 2 ? null : this.BodyOf(rest.entity, rest.part);
+      let body = busy || step == 2 ? null : this.LiveBodyOf(rest.entity, rest.part);
       if IsDefined(body) {
         let pose = body.GetTransform();
         if TandemObjects.PropDue(rest.entity, rest.part, pose.position) {
