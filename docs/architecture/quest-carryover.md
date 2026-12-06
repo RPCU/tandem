@@ -158,10 +158,12 @@ apart from the host. Built: the freeze by ownership, the journal and
 phone rules below, and the spike's tooling. The one switch is
 `TandemStorySystem.SetApart(apart)` (script, guest only; leaving sets it
 back): `TandemStory.Grouped(!apart)` for the freeze, and the gig journal
-entries change hands. `OpenWorld.reds` calls it every 3 s with the NCPD
-activities' lead (`openworld::LeadOf`: apart when our world leads where
-we stand); the test commands `quest apart` and `quest grouped` too. Not
-yet run in game.
+entries change hands. `OpenWorld.reds` calls it every 3 s
+(`TandemStorySystem.FollowLead`) with the regions' leader alone
+(`openworld::LeadOf` as if grouped: apart when our world leads where we
+stand; not with `Grouped()`, the state it sets); the test commands
+`quest apart` and `quest grouped` set it by hand, which wins for the
+rest of the session. Not yet run in game.
 
 **Interface for `regions`** (that branch's `regions.md`, "Gigs: grouped
 or apart, and holding a region", read on 2026-11-19): it gives
