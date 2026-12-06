@@ -527,8 +527,11 @@ protocol 37).
   before the word comes. The 2 s copy of V's attitudes onto the puppets
   (`CopyAgents`) skips proxies.
 - Test: `npc attitude hostile|neutral [N]` (ours, towards the first
-  puppet, the game's own provoke), `npc attitude report` (each proxy
-  within 30 m); scenario `pair-npc-attitude`.
+  puppet, the game's own provoke; no N: the test NPC we run nearest the
+  puppet, within 30 m, read from the NPCs we run: the targeting system
+  asked around a puppet lists none), `npc attitude target` (the one it
+  would pick), `npc attitude report` (each proxy within 30 m); scenario
+  `pair-npc-attitude`.
 
 ## Voices
 
