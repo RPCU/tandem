@@ -224,8 +224,11 @@ std::set<std::tuple<Path, std::uint16_t, std::uint64_t>> g_heldKeys;
 bool g_overflow = false;
 std::uint64_t g_refused = 0, g_passed = 0, g_repeats = 0, g_dropped = 0;
 std::set<std::uint32_t> g_frozenPhases;
-std::set<std::pair<std::uint32_t, std::uint16_t>> g_quietScenes; // dropped, each logged once
-std::set<std::pair<std::uint32_t, std::uint16_t>> g_ownScenes;   // started, each logged once
+// Dropped, each logged once per reason: a node refused at the join (its
+// options not closed yet) is refused again near the host for another
+// (pair-listen-vendor, 2026-12-06 20:37).
+std::set<std::tuple<std::uint32_t, std::uint16_t, std::uint8_t>> g_quietScenes;
+std::set<std::pair<std::uint32_t, std::uint16_t>> g_ownScenes; // started, each logged once
 
 // ---- guarded reads (no C++ objects with destructors in __try functions) ----
 
@@ -610,6 +613,12 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
   const auto hash = HashOf(path);
   const auto depth = path.size();
   const bool held = story::HeldFrozen(owner, kind);
+  // Why a conversation (dropped, not held) is refused: the host's world
+  // leads, a quest's, its options not closed (yet: they load as the freeze
+  // starts).
+  const std::uint8_t reason = held || kind == story::FrozenNode::OwnConversation           ? 0
+                              : conversations::KindOf(scene) == conversations::Kind::Quest ? 1
+                                                                                           : 2;
   bool firstOfPhase = false, overflowed = false, firstQuiet = false;
   {
     std::lock_guard _(g_lock);
@@ -620,7 +629,7 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
     auto key = std::make_tuple(path, nodeId, socketName);
     if (!held) {
       ++g_dropped;
-      firstQuiet = g_quietScenes.insert({hash, nodeId}).second;
+      firstQuiet = g_quietScenes.insert({hash, nodeId, reason}).second;
     } else if (g_heldKeys.contains(key)) {
       ++g_repeats;
     } else if (g_held.size() >= kMaxHeld) {
@@ -637,17 +646,13 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
                : owner == Owner::Characters ? "side characters' story in a"
                                             : "story",
                hash, ResourceOf(phaseAddress), depth);
-  if (firstQuiet) {
-    const auto conversation = conversations::KindOf(scene);
+  if (firstQuiet)
     log::Info("quest: a side character's conversation is not started for our V (phase {:#x} "
               "node {}, scene {:#x} {}): {}",
               hash, nodeId, scene, SceneName(scene),
-              kind == story::FrozenNode::OwnConversation
-                  ? "the host's world leads here (the character is the host's)"
-              : conversation == conversations::Kind::Quest
-                  ? "a quest's"
-                  : "its quest options are not closed here");
-  }
+              reason == 0   ? "the host's world leads here (the character is the host's)"
+              : reason == 1 ? "a quest's"
+                            : "its quest options are not closed here");
   if (overflowed) {
     log::Error("quest: more than {} signals held: the guest's own story lost some, its leave "
                "must reload its last save",

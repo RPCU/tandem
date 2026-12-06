@@ -1600,6 +1600,11 @@ expect_partner_from() {
   local pmark_file=$1 pmark_line=$2
   expect_partner "$3" "${4:-30}"
 }
+# pawait_from FILE LINE REGEX SECS: as pawait, since an earlier mark.
+pawait_from() {
+  local pmark_file=$1 pmark_line=$2
+  pawait "$3" "$4"
+}
 # pawait REGEX SECS: as await, in the partner's log since its mark.
 pawait() {
   local start=$SECONDS line

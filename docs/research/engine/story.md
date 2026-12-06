@@ -2102,8 +2102,10 @@ actor(s))`, and the host never heard `npc N acts`. [2.5-verified]
   `HeldFrozen`): on a frozen guest a `questSceneNodeDefinition` of the
   file is refused and its signal dropped, never given back; the spawn
   sets, facts, conditions and the rest run. `quest: a side character's
-conversation is not started for our V (phase …, node N, …)` once a node
-  a freeze; the freeze report counts them. A scene already playing when
+conversation is not started for our V (phase …, node N, …): <why>` once a node
+  and reason a freeze (Viktor's node 3 is reached at a guest's join, apart,
+  by his time start, its options not loaded yet, then within 8 m beside the
+  host: 2026-12-06 20:37); the freeze report counts them. A scene already playing when
   the freeze starts (a guest joining at Viktor's stool) is not stopped.
   Since §13.249 only a quest's scene is (or one met where the host's
   world leads). [unverified]
