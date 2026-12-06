@@ -39,8 +39,9 @@ repeat 3
     wait 1
   end
 end
-# Light swings, until it is down.
-repeat 9
+# Light swings, until it is down (16: gorilla arms took a ganger of 307
+# health to 83 in nine, 2026-12-06; the loop stops once it is down).
+repeat 16
   if tdead == 0
     optional walk target within 1.8 timeout 10
     optional act look target 1
