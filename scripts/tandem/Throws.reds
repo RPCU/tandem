@@ -55,6 +55,33 @@ public class TandemThrowCopy {
   public let endedAt: Float;
 }
 
+// What a projectile's hook (its entity's events, on job threads) or our V's
+// weapon state machine (V's update job) saw, handed to the tick
+// (TandemObjectKind.Throw; TandemThrows.Drain acts on it): the hooks only
+// read and queue (research engine/re.md §13.229).
+public class TandemThrowNews {
+  // The projectile (held by the queue until the tick takes it, a frame at
+  // most), or the smart weapon that fired.
+  public let object: ref<ItemObject>;
+  // -1: it left the hand; -2: a smart round fired; 0 exploded, 1 stuck,
+  // 2 gone: its end.
+  public let end: Int32;
+  public let kind: Int32;
+  public let flags: Int32;
+  public let item: TweakDBID;
+  public let origin: Vector4;
+  public let velocity: Vector4;
+  // Where the object was and when (engine time), as the hook ran.
+  public let position: Vector4;
+  public let since: Float;
+  public let owner: wref<GameObject>;
+  public let target: wref<GameObject>;
+  // A smart round's target: a shared NPC or a V.
+  public let npc: Uint32;
+  public let at: Uint32;
+  public let left: Bool;
+}
+
 // One of our real objects in flight, for its path (ThrowPath).
 public class TandemThrowTrack {
   // Whether its path is said at all (grenades: what bounces and rolls).
@@ -209,24 +236,95 @@ public class TandemThrows {
 
   // ---- ours: the real objects ----
 
+  // ---- the hooks' news (any thread) to the tick ----
+
+  // A projectile left a hand (its OnShoot or OnShootTarget, on whatever
+  // thread): queued with what the hook read, acted on by Drain.
+  public static func QueueShot(object: ref<ItemObject>, eventData: ref<gameprojectileShootEvent>, kind: Int32, flags: Int32, item: TweakDBID) -> Void {
+    let news = new TandemThrowNews();
+    news.object = object;
+    news.end = -1;
+    news.kind = kind;
+    news.flags = flags;
+    news.item = item;
+    news.origin = eventData.startPoint;
+    news.velocity = eventData.startVelocity;
+    news.position = object.GetWorldPosition();
+    news.since = EngineTime.ToFloat(GameInstance.GetEngineTime(object.GetGame()));
+    news.owner = eventData.owner;
+    if IsDefined(eventData.params.trackedTargetComponent) {
+      news.target = eventData.params.trackedTargetComponent.GetEntity() as GameObject;
+    }
+    TandemStreaming.QueueObject(TandemObjectKind.Throw(), news, 0.0, 0.0);
+  }
+
+  // A projectile ended (how: 0 exploded, 1 stuck, 2 gone), on whatever
+  // thread: Drain says it when it is one of ours.
+  public static func QueueEnd(object: ref<ItemObject>, how: Int32) -> Void {
+    let news = new TandemThrowNews();
+    news.object = object;
+    news.end = how;
+    news.position = object.GetWorldPosition();
+    TandemStreaming.QueueObject(TandemObjectKind.Throw(), news, 0.0, 0.0);
+  }
+
+  // Every frame of the session, first: what the hooks queued, in order (a
+  // throw before its end).
+  private func Drain() -> Void {
+    for queued in TandemStreaming.TakeObjects(TandemObjectKind.Throw()) {
+      let news = queued.object as TandemThrowNews;
+      if IsDefined(news) && IsDefined(news.object) {
+        if news.end == -1 {
+          this.Shot(news);
+        } else if news.end == -2 {
+          this.SendSmart(news);
+        } else if this.IsOurObject(news.object) {
+          this.OnOurEnd(news.object, news.end, news.position);
+        } else if news.end == 1 && this.IsCopy(news.object) {
+          // A copy stuck before it was bound (its hook saw no copy yet):
+          // not ours to pick up, no prompt.
+          let off = new InteractionSetEnableEvent();
+          off.enable = false;
+          news.object.QueueEvent(off);
+        }
+      }
+    }
+  }
+
+  // A projectile that left a hand: ours, our NPC's grenade (an NPC we run:
+  // the host's, or a guest's own, regions.md), or a puppet's copy to bind.
+  private func Shot(news: ref<TandemThrowNews>) -> Void {
+    if TandemThrows.IsOurs(this.m_game, news.owner) {
+      this.OnOurThrow(news);
+    } else if news.kind == TandemThrows.GrenadeKind() {
+      let npc = TandemThrows.NpcOf(this.m_game, news.owner);
+      if npc != 0u && TandemOwn.Npc(this.m_game, npc) {
+        this.OnNpcThrow(news, npc);
+      }
+    } else if TandemCombat.PuppetPlayer(this.m_game, news.owner) != 0u {
+      this.Bind(news.object, news.owner);
+    }
+  }
+
   // Our V's grenade, knife or launcher round left the hand (its OnShoot).
-  public func OnOurThrow(object: ref<ItemObject>, kind: Int32, flags: Int32, item: TweakDBID, origin: Vector4, velocity: Vector4, target: wref<GameObject>) -> Void {
+  private func OnOurThrow(news: ref<TandemThrowNews>) -> Void {
+    let object = news.object;
     let copy = new TandemThrowCopy();
     copy.id = this.m_next;
     this.m_next += 1u;
-    copy.kind = kind;
-    copy.flags = flags;
-    copy.item = item;
-    copy.origin = Vector4.IsZero(origin) ? object.GetWorldPosition() : origin;
-    copy.velocity = velocity;
-    copy.npc = TandemThrows.NpcOf(this.m_game, target);
-    copy.at = copy.npc == 0u ? TandemThrows.PlayerOf(this.m_game, target) : 0u;
-    copy.since = this.Now();
+    copy.kind = news.kind;
+    copy.flags = news.flags;
+    copy.item = news.item;
+    copy.origin = Vector4.IsZero(news.origin) ? news.position : news.origin;
+    copy.velocity = news.velocity;
+    copy.npc = TandemThrows.NpcOf(this.m_game, news.target);
+    copy.at = copy.npc == 0u ? TandemThrows.PlayerOf(this.m_game, news.target) : 0u;
+    copy.since = news.since;
     ArrayPush(this.m_ours, object);
     ArrayPush(this.m_ourIds, copy.id);
     ArrayPush(this.m_ourStuck, false);
-    ArrayPush(this.m_ourTracks, this.Track(object, copy.kind, copy.since));
-    if Vector4.Length(velocity) < 0.5 {
+    ArrayPush(this.m_ourTracks, this.Track(news.position, copy.kind, copy.since));
+    if Vector4.Length(news.velocity) < 0.5 {
       // The game gave no velocity: measured over the next frames.
       ArrayPush(this.m_measuring, copy);
       ArrayPush(this.m_measuringObject, object);
@@ -236,22 +334,23 @@ public class TandemThrows {
   }
 
   // The host's NPC threw a grenade: the guests launch it from its proxy.
-  public func OnNpcThrow(object: ref<ItemObject>, npc: Uint32, item: TweakDBID, origin: Vector4, velocity: Vector4, flags: Int32) -> Void {
+  private func OnNpcThrow(news: ref<TandemThrowNews>, npc: Uint32) -> Void {
+    let object = news.object;
     let copy = new TandemThrowCopy();
     copy.id = this.m_next;
     this.m_next += 1u;
     copy.kind = TandemThrows.GrenadeKind();
-    copy.flags = flags | TandemThrows.ByNpcFlag();
-    copy.item = item;
-    copy.origin = Vector4.IsZero(origin) ? object.GetWorldPosition() : origin;
-    copy.velocity = velocity;
+    copy.flags = news.flags | TandemThrows.ByNpcFlag();
+    copy.item = news.item;
+    copy.origin = Vector4.IsZero(news.origin) ? news.position : news.origin;
+    copy.velocity = news.velocity;
     copy.npc = npc;
-    copy.since = this.Now();
+    copy.since = news.since;
     ArrayPush(this.m_ours, object);
     ArrayPush(this.m_ourIds, copy.id);
     ArrayPush(this.m_ourStuck, false);
-    ArrayPush(this.m_ourTracks, this.Track(object, copy.kind, copy.since));
-    if Vector4.Length(velocity) < 0.5 {
+    ArrayPush(this.m_ourTracks, this.Track(news.position, copy.kind, copy.since));
+    if Vector4.Length(news.velocity) < 0.5 {
       ArrayPush(this.m_measuring, copy);
       ArrayPush(this.m_measuringObject, object);
       return;
@@ -259,10 +358,11 @@ public class TandemThrows {
     this.SendOurs(copy);
   }
 
-  private func Track(object: ref<ItemObject>, kind: Int32, now: Float) -> ref<TandemThrowTrack> {
+  // `at`: where the object was at `now`.
+  private func Track(at: Vector4, kind: Int32, now: Float) -> ref<TandemThrowTrack> {
     let track = new TandemThrowTrack();
     track.says = kind == TandemThrows.GrenadeKind();
-    track.lastPosition = object.GetWorldPosition();
+    track.lastPosition = at;
     track.lastAt = now;
     track.saidAt = now;
     return track;
@@ -373,6 +473,8 @@ public class TandemThrows {
   // lock the others know (nothing locked, or an NPC they do not share): the
   // round is drawn as a plain one, to where it was aimed (Presence.reds).
   // `left`: the weapon is the one in our V's left hand (dual wielding).
+  // Called by our V's weapon state machine (V's update job, a job thread):
+  // it only reads and queues; the tick numbers and sends it (SendSmart).
   public func OnOurSmartShot(weapon: ref<WeaponObject>, left: Bool) -> Bool {
     let player = GetPlayer(this.m_game);
     if !IsDefined(player) || !IsDefined(weapon) {
@@ -401,19 +503,33 @@ public class TandemThrows {
     if npc == 0u && at == 0u {
       return false; // nothing locked that the others know
     }
-    let forward = GameInstance.GetCameraSystem(this.m_game).GetActiveCameraForward();
-    let flags = TandemThrows.HomingFlag() + (left ? TandemThrows.LeftHandFlag() : 0);
-    TandemFight.SendThrow(this.m_next, TandemThrows.SmartKind(), flags, ItemID.GetTDBID(weapon.GetItemID()), weapon.GetWorldPosition(), forward, npc, at);
-    this.m_next += 1u;
-    this.Once(n"smart", s"throws: our smart round at npc \(npc) / player \(at) sent");
-    if left {
-      this.Once(n"smartLeft", s"throws: our left hand's smart round at npc \(npc) / player \(at) sent");
-    }
+    let news = new TandemThrowNews();
+    news.object = weapon;
+    news.end = -2;
+    news.kind = TandemThrows.SmartKind();
+    news.flags = TandemThrows.HomingFlag() + (left ? TandemThrows.LeftHandFlag() : 0);
+    news.item = ItemID.GetTDBID(weapon.GetItemID());
+    news.origin = weapon.GetWorldPosition();
+    news.velocity = GameInstance.GetCameraSystem(this.m_game).GetActiveCameraForward();
+    news.npc = npc;
+    news.at = at;
+    news.left = left;
+    TandemStreaming.QueueObject(TandemObjectKind.Throw(), news, 0.0, 0.0);
     return true;
   }
 
-  // Our real object ended (how: 0 exploded, 1 stuck, 2 gone).
-  public func OnOurEnd(object: ref<ItemObject>, how: Int32) -> Void {
+  // Our smart round (OnOurSmartShot), numbered and sent on the tick.
+  private func SendSmart(news: ref<TandemThrowNews>) -> Void {
+    TandemFight.SendThrow(this.m_next, news.kind, news.flags, news.item, news.origin, news.velocity, news.npc, news.at);
+    this.m_next += 1u;
+    this.Once(n"smart", s"throws: our smart round at npc \(news.npc) / player \(news.at) sent");
+    if news.left {
+      this.Once(n"smartLeft", s"throws: our left hand's smart round at npc \(news.npc) / player \(news.at) sent");
+    }
+  }
+
+  // Our real object ended (how: 0 exploded, 1 stuck, 2 gone), at `at`.
+  private func OnOurEnd(object: ref<ItemObject>, how: Int32, at: Vector4) -> Void {
     let i = ArrayFindFirst(this.m_ours, object);
     if i < 0 {
       return;
@@ -424,10 +540,10 @@ public class TandemThrows {
         return;
       }
       this.m_ourStuck[i] = true;
-      TandemFight.SendThrowEnd(this.m_ourIds[i], how, object.GetWorldPosition());
+      TandemFight.SendThrowEnd(this.m_ourIds[i], how, at);
       return;
     }
-    TandemFight.SendThrowEnd(this.m_ourIds[i], how, object.GetWorldPosition());
+    TandemFight.SendThrowEnd(this.m_ourIds[i], how, at);
     this.Once(n"ourEnd", s"throws: our throw \(this.m_ourIds[i]) ended (\(how)), sent");
     ArrayErase(this.m_ours, i);
     ArrayErase(this.m_ourIds, i);
@@ -547,6 +663,7 @@ public class TandemThrows {
   // Every frame of the session (TandemOutcomes.Tick).
   public func Tick() -> Void {
     let now = this.Now();
+    this.Drain();
     this.Measure(now);
     this.SayPaths(now);
     let i = 0;
@@ -863,35 +980,28 @@ public class TandemThrows {
     return IOrientationProvider.CreateStaticOrientationProvider(Quaternion.BuildFromDirectionVector(way));
   }
 
-  // A knife's or a round's projectile left its item: ours (the record the
-  // others spawn it from: the knife, with its projectile template; the
-  // launcher's round), or a puppet's copy to bind.
+  // A knife's or a round's projectile left its item (its hook, any thread):
+  // queued with the record the others spawn it from (the knife, with its
+  // projectile template; the launcher's round) for Drain, which tells ours
+  // from a puppet's copy to bind.
   public static func OnProjectileShot(object: ref<ItemObject>, eventData: ref<gameprojectileShootEvent>, kind: Int32) -> Void {
     let throws = TandemThrows.Of(object.GetGame());
     if !IsDefined(throws) {
       return;
     }
-    if TandemThrows.IsOurs(object.GetGame(), eventData.owner) {
-      let item = TDBID.None();
-      let flags = 0;
-      let round = object as ProjectileLauncherRound;
-      if IsDefined(round) {
-        item = round.TandemInstalledRound();
-        flags = round.TandemActionFlags();
-      } else {
-        let weapon = eventData.weapon as ItemObject;
-        if IsDefined(weapon) {
-          item = ItemID.GetTDBID(weapon.GetItemID());
-        }
+    let item = TDBID.None();
+    let flags = 0;
+    let round = object as ProjectileLauncherRound;
+    if IsDefined(round) {
+      item = round.TandemInstalledRound();
+      flags = round.TandemActionFlags();
+    } else {
+      let weapon = eventData.weapon as ItemObject;
+      if IsDefined(weapon) {
+        item = ItemID.GetTDBID(weapon.GetItemID());
       }
-      let target: wref<GameObject>;
-      if IsDefined(eventData.params.trackedTargetComponent) {
-        target = eventData.params.trackedTargetComponent.GetEntity() as GameObject;
-      }
-      throws.OnOurThrow(object, kind, flags, item, eventData.startPoint, eventData.startVelocity, target);
-    } else if TandemCombat.PuppetPlayer(object.GetGame(), eventData.owner) != 0u {
-      throws.Bind(object, eventData.owner);
     }
+    TandemThrows.QueueShot(object, eventData, kind, flags, item);
   }
 
   // test reset: each once-only line may be said again.
@@ -900,6 +1010,9 @@ public class TandemThrows {
   }
 
   public func End() -> Void {
+    // What the hooks queued in the session's last frame: no session to say
+    // it in.
+    TandemStreaming.TakeObjects(TandemObjectKind.Throw());
     ArrayClear(this.m_ours);
     ArrayClear(this.m_ourIds);
     ArrayClear(this.m_ourStuck);
@@ -914,11 +1027,11 @@ public class TandemThrows {
 
 // ---- the objects' own scripts: what each says and how a copy ends ----
 
-// A grenade leaves a hand (OnShootTarget calls this too): ours, our NPC's
-// (host), or a copy to bind.
+// A grenade leaves a hand (OnShootTarget calls this too), on whatever
+// thread: a copy's fuse is held at once; the rest (ours, our NPC's, the
+// host's) is queued for the tick (TandemThrows.Drain).
 @wrapMethod(BaseGrenade)
 protected cb func OnShoot(eventData: ref<gameprojectileShootEvent>) -> Bool {
-  TandemNative.HookRan(n"Throws.BaseGrenade.OnShoot");
   let result = wrappedMethod(eventData);
   let throws = TandemThrows.Of(this.GetGame());
   if !IsDefined(throws) {
@@ -936,20 +1049,7 @@ protected cb func OnShoot(eventData: ref<gameprojectileShootEvent>) -> Bool {
   if Equals(this.GetDeliveryMethod(), gamedataGrenadeDeliveryMethodType.Homing) {
     flags += TandemThrows.HomingFlag();
   }
-  let item = ItemID.GetTDBID(this.GetItemID());
-  if TandemThrows.IsOurs(this.GetGame(), eventData.owner) {
-    let target: wref<GameObject>;
-    if IsDefined(eventData.params.trackedTargetComponent) {
-      target = eventData.params.trackedTargetComponent.GetEntity() as GameObject;
-    }
-    throws.OnOurThrow(this, TandemThrows.GrenadeKind(), flags, item, eventData.startPoint, eventData.startVelocity, target);
-  } else {
-    // An NPC we run (the host's, or a guest's own: regions.md).
-    let npc = TandemThrows.NpcOf(this.GetGame(), eventData.owner);
-    if npc != 0u && TandemOwn.Npc(this.GetGame(), npc) {
-      throws.OnNpcThrow(this, npc, item, eventData.startPoint, eventData.startVelocity, flags);
-    }
-  }
+  TandemThrows.QueueShot(this, eventData, TandemThrows.GrenadeKind(), flags, ItemID.GetTDBID(this.GetItemID()));
   return result;
 }
 
@@ -970,22 +1070,20 @@ protected cb func OnCollision(eventData: ref<gameprojectileHitEvent>) -> Bool {
   return result;
 }
 
+// A grenade's end, on whatever thread: queued; the tick says it when the
+// grenade is one of ours (TandemThrows.Drain).
 @wrapMethod(BaseGrenade)
 protected func Detonate(opt hitNormal: Vector4) {
-  TandemNative.HookRan(n"Throws.BaseGrenade.Detonate");
-  let throws = TandemThrows.Of(this.GetGame());
-  if IsDefined(throws) && !this.m_hasExploded && throws.IsOurObject(this) {
-    throws.OnOurEnd(this, 0);
+  if IsDefined(TandemThrows.Of(this.GetGame())) && !this.m_hasExploded {
+    TandemThrows.QueueEnd(this, 0);
   }
   wrappedMethod(hitNormal);
 }
 
 @wrapMethod(BaseGrenade)
 protected final func Release(opt isInstant: Bool) {
-  TandemNative.HookRan(n"Throws.BaseGrenade.Release");
-  let throws = TandemThrows.Of(this.GetGame());
-  if IsDefined(throws) && this.m_isAlive && throws.IsOurObject(this) {
-    throws.OnOurEnd(this, 2);
+  if IsDefined(TandemThrows.Of(this.GetGame())) && this.m_isAlive {
+    TandemThrows.QueueEnd(this, 2);
   }
   wrappedMethod(isInstant);
 }
@@ -1030,10 +1128,10 @@ public func TandemEnd(how: Int32, at: Vector4) -> Void {
   }
 }
 
-// A thrown knife or axe leaves the hand, straight or at a target.
+// A thrown knife or axe leaves the hand, straight or at a target (queued:
+// TandemThrows.OnProjectileShot).
 @wrapMethod(MeleeProjectile)
 protected cb func OnShoot(eventData: ref<gameprojectileShootEvent>) -> Bool {
-  TandemNative.HookRan(n"Throws.MeleeProjectile.OnShoot");
   let result = wrappedMethod(eventData);
   TandemThrows.OnProjectileShot(this, eventData, TandemThrows.KnifeKind());
   return result;
@@ -1041,26 +1139,25 @@ protected cb func OnShoot(eventData: ref<gameprojectileShootEvent>) -> Bool {
 
 @wrapMethod(MeleeProjectile)
 protected cb func OnShootTarget(eventData: ref<gameprojectileShootTargetEvent>) -> Bool {
-  TandemNative.HookRan(n"Throws.MeleeProjectile.OnShootTarget");
   let result = wrappedMethod(eventData);
   TandemThrows.OnProjectileShot(this, eventData, TandemThrows.KnifeKind());
   return result;
 }
 
-// Stuck in a wall or a body: said once, where.
+// Stuck in a wall or a body: said once, where (queued: the tick says ours).
+// A copy's prompt goes at once.
 @wrapMethod(MeleeProjectile)
 protected cb func OnCollision(eventData: ref<gameprojectileHitEvent>) -> Bool {
-  TandemNative.HookRan(n"Throws.MeleeProjectile.OnCollision");
   let result = wrappedMethod(eventData);
   let throws = TandemThrows.Of(this.GetGame());
   if IsDefined(throws) {
-    if throws.IsOurObject(this) {
-      throws.OnOurEnd(this, 1);
-    } else if throws.IsCopy(this) {
+    if throws.IsCopy(this) {
       // Not ours to pick up: no prompt.
       let off = new InteractionSetEnableEvent();
       off.enable = false;
       this.QueueEvent(off);
+    } else {
+      TandemThrows.QueueEnd(this, 1);
     }
   }
   return result;
@@ -1076,13 +1173,13 @@ public let m_tandemRelease: Bool;
 
 @wrapMethod(MeleeProjectile)
 public final func TryToReleaseProjectile() {
-  TandemNative.HookRan(n"Throws.MeleeProjectile.TryToReleaseProjectile");
   let throws = TandemThrows.Of(this.GetGame());
-  if IsDefined(throws) && !this.m_wasPicked && throws.IsOurObject(this) {
-    throws.OnOurEnd(this, 2);
-  }
   if IsDefined(throws) && !this.m_tandemRelease && throws.IsCopy(this) {
     return;
+  }
+  // Ours gone (queued: the tick says it, TandemThrows.Drain).
+  if IsDefined(throws) && !this.m_wasPicked {
+    TandemThrows.QueueEnd(this, 2);
   }
   wrappedMethod();
 }
@@ -1112,7 +1209,6 @@ public func TandemEnd(how: Int32, at: Vector4) -> Void {
 // thrower's action first (TandemCopyAction).
 @wrapMethod(ProjectileLauncherRound)
 protected cb func OnShoot(eventData: ref<gameprojectileShootEvent>) -> Bool {
-  TandemNative.HookRan(n"Throws.ProjectileLauncherRound.OnShoot");
   this.TandemCopyAction(eventData.owner);
   let result = wrappedMethod(eventData);
   TandemThrows.OnProjectileShot(this, eventData, TandemThrows.LauncherKind());
@@ -1121,29 +1217,26 @@ protected cb func OnShoot(eventData: ref<gameprojectileShootEvent>) -> Bool {
 
 @wrapMethod(ProjectileLauncherRound)
 protected cb func OnShootTarget(eventData: ref<gameprojectileShootTargetEvent>) -> Bool {
-  TandemNative.HookRan(n"Throws.ProjectileLauncherRound.OnShootTarget");
   this.TandemCopyAction(eventData.owner);
   let result = wrappedMethod(eventData);
   TandemThrows.OnProjectileShot(this, eventData, TandemThrows.LauncherKind());
   return result;
 }
 
+// A round's end, on whatever thread: queued; the tick says it when the
+// round is one of ours (TandemThrows.Drain).
 @wrapMethod(ProjectileLauncherRound)
 protected final func ExecuteGameEffect(projectilePosition: Vector4) {
-  TandemNative.HookRan(n"Throws.ProjectileLauncherRound.ExecuteGameEffect");
-  let throws = TandemThrows.Of(this.GetGame());
-  if IsDefined(throws) && throws.IsOurObject(this) {
-    throws.OnOurEnd(this, 0);
+  if IsDefined(TandemThrows.Of(this.GetGame())) {
+    TandemThrows.QueueEnd(this, 0);
   }
   wrappedMethod(projectilePosition);
 }
 
 @wrapMethod(ProjectileLauncherRound)
 protected final func Release() {
-  TandemNative.HookRan(n"Throws.ProjectileLauncherRound.Release");
-  let throws = TandemThrows.Of(this.GetGame());
-  if IsDefined(throws) && this.m_isAlive && throws.IsOurObject(this) {
-    throws.OnOurEnd(this, 2);
+  if IsDefined(TandemThrows.Of(this.GetGame())) && this.m_isAlive {
+    TandemThrows.QueueEnd(this, 2);
   }
   wrappedMethod();
 }
