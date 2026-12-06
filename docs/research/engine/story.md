@@ -1441,17 +1441,48 @@ For `docs/architecture/story.md`, "Open-world activities". F is
   `SetMappinTrackingAlternative`, `GetManuallyTrackedMappinID`,
   `UntrackMappin` (F:51145-51151) and no track; the world map's needs its
   controller. [2.5-verified offline]
-- **Dogtown's open-world pins are not points of interest**: the 2.0 world
-  encounters (`Zzz12_WorldEncounterVariant`, drawn as `outpost`,
-  F:276540) get their own minimap widget only outside its
-  `IsExactlyA(n"gamemappinsPointOfInterestMappin")` branch (F:337908):
-  another mappin class, with no phase in the system's saved
-  point-of-interest table (§13.167) to mirror. No script system runs
-  Phantom Liberty's airdrops (no airdrop class in F; only their loot
-  status effects, F:41290): their quest phases do. [2.5-verified offline
-  for the scripts] [unverified: that the airdrops are world encounters,
-  their mappin class and their quest; that Dogtown has no NCPD scanner
-  pins]
+- **Dogtown's open-world pins are points of interest** (corrected
+  2026-12-06; the earlier reading, F:276540 and F:337908, had them outside
+  the minimap's point-of-interest branch): `MinimapPOIMappinController
+.CreateMappinUIProfile` gives `Zzz09_CourierSandboxActivityVariant` and
+  `Zzz12_WorldEncounterVariant` their widgets inside its
+  `IsExactlyA(n"gamemappinsPointOfInterestMappin")` branch (F:337488-337494),
+  and the world map counts both among its gig pins (F:353536). Phantom
+  Liberty's journal (`ep1\journal\cooked_journal.journal`, read with
+  `tools/archive` `cr2w`) holds them as `gameJournalPointOfInterestMappin`
+  entries: `ep1/points_of_interest/minor_activities/we_ep1_01`, `_05`,
+  `_17` (world encounters, a phase variant, `DiscoveredPhase`),
+  `ep1/points_of_interest/sandbox_activities/sa_ep1_*` (bounties
+  `BountyHuntVariant` with a phase: `sa_ep1_1`, `3`, `4`, `7`, `8`, `9`,
+  `104`; a gang watch `sa_ep1_15`; the rest, among them the airdrops
+  `sa_ep1_30`-`39` and `300`-`306` and El Capitan's car deliveries,
+  `Zzz09_CourierSandboxActivityVariant` as a `gamemappinsCommonVariant`:
+  no phase, a dynamic pin of radius 10,000), `street_stories/sts_ep1_*`
+  (Mr. Hands' gigs, the city's gig variants), `dogtown_gate/gate`. No
+  `sandbox_activities` folder in the base journal. A pin's entry is
+  `JournalManager.GetEntry(PointOfInterestMappin.GetJournalPathHash())`,
+  the world map's own way (F:355395). No script system runs the airdrops
+  (no airdrop class in F; only their loot status effects, F:41290): their
+  quest phases do. [2.5-verified offline: scripts and archives] [unverified
+  in game: a world encounter's pin reaching `CompletedPhase` when done]
+- **Dogtown's quest phases** (2.50 archives, `tools/archive`): the
+  Phantom Liberty root phase `ep1\quest\ep1.questphase` starts
+  `ep1\openworld\ep1_open_world.questphase`, whose children are the twins
+  of the city's `open_world_content`: `community\ep1_community`,
+  `vendors\ep1_vendors`, `combat_zone_gate\combat_zone_gate`,
+  `sandbox_activities\ep1_sandbox_activities` (the airdrops
+  `ep1_airdrop_activities`, the car deliveries `courier_sandbox_activity`
+  and `courier_spot`, `ep1_cyberjunkies`), `world_encounters\
+ep1_world_encounters`, `street_stories\ep1_street_stories` (Mr. Hands'
+  gigs `sts_ep1_*` and his gig calls `fixers\mr_hands\phases\
+mr_hands_fixers_loop`), `dynamic_events`, `combat_zone_convoy`,
+  `combat_zone_drones`, `mini_world_stories`, `world_stories`, the
+  stadium's chats, `vehicle_metaquest_ep1`, and the city's
+  `base\open_world\fixers\mr_hands\scenes\mr_hands_new_scenes_activators`.
+  `ep1\openworld\bugfixing\ep1_openworld_bugfixing` hangs from
+  `ep1\quest\ep1_bugfixing`. None was in the freeze's lists before
+  2026-12-06: every one was a story phase on a frozen guest.
+  [2.5-verified offline]
 
 ### 13.183 V's poses with no third-person animation: what the scenes and workspots author for each body (2026-11-28, read in the 2.50 archives with `tools/archive`; not run)
 
