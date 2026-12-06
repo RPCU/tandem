@@ -19,7 +19,9 @@ PhaseClass ClassOf(std::string_view resource) {
     return PhaseClass::World;
   if (in(kActivityPhases))
     return PhaseClass::Activity;
-  return in(kGigPhases) ? PhaseClass::Gig : PhaseClass::Story;
+  if (in(kGigPhases))
+    return PhaseClass::Gig;
+  return in(kRouterPhases) ? PhaseClass::Router : PhaseClass::Story;
 }
 
 bool IsActivityPin(std::int32_t variant, std::string_view folder) {

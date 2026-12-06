@@ -213,6 +213,35 @@ TEST_CASE("story rules: a phase node is the phase it starts, under the story") {
   CHECK(story::StartedPhase(P::Gig, P::Story) == P::Gig);
 }
 
+TEST_CASE("story rules: a router's own nodes run, each phase it starts is its own") {
+  using P = story::FreezePhase;
+  // ep1_open_world's pauses on ep1_active and ep1_side_content, its hubs,
+  // deletion markers, world toggles and inline phases (the stadium's
+  // crowds, the data terminals, the boundaries): the open world's.
+  CHECK(story::RouterNode(false, P::Story) == P::World);
+  // What it starts behind them: the vendors run, the sandbox activities and
+  // world encounters follow the leader, Mr. Hands' gigs (the street
+  // stories) are a gig's, the dynamic events, convoys and drones (in no
+  // list) wait as the story's.
+  CHECK(story::RouterNode(true, P::World) == P::World);
+  CHECK(story::RouterNode(true, P::Activity) == P::Activity);
+  CHECK(story::RouterNode(true, P::Gig) == P::Gig);
+  CHECK(story::RouterNode(true, P::Story) == P::Story);
+  // So, on a guest grouped with the host (its gigs and activities the
+  // host's): the gate's node runs, the street stories and sandbox wait for
+  // the guest's world to lead; apart they run as its own.
+  const auto runs = [](P phase, bool grouped) {
+    return story::RunsFrozen(phase, story::FrozenNode::Plain, grouped, grouped);
+  };
+  CHECK(runs(story::RouterNode(false, P::Story), true));
+  CHECK(runs(story::RouterNode(true, P::World), true));
+  CHECK_FALSE(runs(story::RouterNode(true, P::Gig), true));
+  CHECK_FALSE(runs(story::RouterNode(true, P::Activity), true));
+  CHECK(runs(story::RouterNode(true, P::Gig), false));
+  CHECK(runs(story::RouterNode(true, P::Activity), false));
+  CHECK_FALSE(runs(story::RouterNode(true, P::Story), false));
+}
+
 TEST_CASE("conversations: a side character's talk with a guest's V, by what it writes") {
   using conversations::Kind;
   // 2.50's default_dialogs.questphase: 61 scenes (71 scene nodes), each once.

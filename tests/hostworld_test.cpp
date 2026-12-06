@@ -72,9 +72,13 @@ std::uint16_t EntryWithPhases(bool phases) {
 } // namespace
 
 TEST_CASE("host world: the catalogue holds the gates and the city, not a V's own") {
-  // The Watson lockdown (the roadblocks' fact), Dogtown's gate, the acts.
+  // The Watson lockdown (the roadblocks' fact), Dogtown's gate, the acts;
+  // the gates of Dogtown's router, ep1_open_world (openworld::kRouterPhases):
+  // ep1_active (its vendors, encounters, sandbox activities) and
+  // ep1_side_content (Mr. Hands' gigs, the rest); ep1_installed, its third,
+  // is the install's own, below.
   for (const auto *name : {"watson_prolog_lock", "ep1_side_content", "q304_block_dogtown_gate",
-                           "q101_done", "q005_done"})
+                           "q101_done", "q005_done", "ep1_active"})
     CHECK_MESSAGE(FactIndex(name).has_value(), name);
   // Every catalogue fact passes the rule core keeps of the tool's.
   for (const auto fact : Facts())
