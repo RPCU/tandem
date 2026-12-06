@@ -23,8 +23,9 @@
 #include <vector>
 
 namespace tandem::plugin::engine {
-// At plugin load: the hooks on WorldNodeInstance_Attach and _Detach,
-// checked against 2.50's code first. For the startup line.
+// At plugin load: the hooks on WorldNodeInstance_Attach and _Detach and on
+// the instanced node's hit listener, checked against 2.50's code first. For
+// the startup line.
 std::string InstallNodePropHooks(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle);
 void RemoveNodePropHooks(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle);
 // The first frame (CheckAccess): the hooks, the RTTI sizes and offsets, the
@@ -52,6 +53,13 @@ NodeState NodeStateOf(std::uint64_t node, std::uint32_t instance);
 // held bag broke the box beside it, then itself at its rest); let go, it
 // has its node's own filter again and sleeps. False: no such node body.
 bool NodeHold(std::uint64_t node, std::uint32_t instance, bool held);
+// Game thread: that instance takes no damage from its hits while `held`
+// (held to another game's word, or being put somewhere by us), nor
+// props::kShieldUs after it is let go (`held` false): its hits reach its
+// listener as a wake alone (the hit listener is hooked). A break is the
+// owner's (NodeBreak passes by), never our placing's (props::ShieldUntil;
+// props-guest 2026-12-06). False: no such instance, or no destruction.
+bool NodeShield(std::uint64_t node, std::uint32_t instance, bool held);
 // Game thread: a body's velocity (an entity's or a node's
 // entPhysicalBodyInterface), set by its own native SetLinearVelocity, which
 // no game script declares (research devices.md §13.220). False: no such

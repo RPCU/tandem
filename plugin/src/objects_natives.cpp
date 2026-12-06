@@ -566,6 +566,15 @@ struct TandemObjects : Red::IScriptable {
     return engine::NodeHold(node.hash, static_cast<std::uint32_t>(part), held);
   }
 
+  // A world node's instance takes no damage while held to another game's
+  // word or put somewhere by us (true), nor props::kShieldUs after it is
+  // let go (false). False: no destructible world node's body by that name.
+  static bool NodeShield(Red::EntityID node, std::int32_t part, bool held) {
+    if (node.hash == 0 || part < 0 || part >= static_cast<std::int32_t>(props::kMaxNodeBodies))
+      return false;
+    return engine::NodeShield(node.hash, static_cast<std::uint32_t>(part), held);
+  }
+
   // Wake a world node's instance the engine's way before ours moves it (as
   // our V's touch, which the scan then finds, or for another game's word).
   // False: no world node's body by that name with a hit listener.
@@ -719,6 +728,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemObjects, "TandemObjects", {
   RTTI_METHOD(NodeBroke);
   RTTI_METHOD(NodePartOf);
   RTTI_METHOD(NodeHold);
+  RTTI_METHOD(NodeShield);
   RTTI_METHOD(NodeWake);
   RTTI_METHOD(NodeAt);
   RTTI_METHOD(EntityFromHex);

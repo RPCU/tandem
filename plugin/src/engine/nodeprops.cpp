@@ -35,6 +35,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <format>
@@ -146,12 +147,16 @@ struct Hit {
   float apply;
 };
 static_assert(sizeof(Hit) == 0x20);
-using HitFn = void (*)(void *, const Hit *, std::uint32_t);
+// Its result, if any, passed through untouched by the hook.
+using HitFn = std::uintptr_t (*)(void *, const Hit *, std::uint32_t);
 using NumActorsFn = std::uint32_t (*)(std::uint32_t);
 
 // Set at load (the hooks), then at the first frame (the rest).
-void *g_attachTarget = nullptr, *g_detachTarget = nullptr;
+void *g_attachTarget = nullptr, *g_detachTarget = nullptr, *g_hitTarget = nullptr;
 HookFn g_attachOriginal = nullptr, g_detachOriginal = nullptr;
+// The hit listener as the engine had it (our own wakes and breaks call it,
+// past the shield); g_hit is its address, which a listener's vtable names.
+HitFn g_hitOriginal = nullptr;
 std::string g_why = "not installed";
 std::array<std::uintptr_t, kClassCount> g_onAttach{};
 HitFn g_hit = nullptr;
@@ -173,6 +178,18 @@ std::mutex g_lock;
 std::unordered_map<std::uint64_t, Noted> g_byName;
 std::unordered_map<void *, std::uint64_t> g_byInstance;
 std::atomic<std::uint64_t> g_noted{0}, g_twins{0};
+// The instances shielded from damage (NodeShield; under g_lock: the hit
+// listener runs on whatever thread physics reports on), until when
+// (props::ShieldUntil, on Clock). Few: at most the props held and put.
+struct Shield {
+  void *instance{};
+  std::uint32_t index{};
+  std::uint64_t untilUs{};
+};
+constexpr std::size_t kMostShields = 128;
+std::vector<Shield> g_shields;
+std::atomic<std::size_t> g_shieldCount{0}; // g_shields' size: no lock when none
+std::atomic<std::uint64_t> g_shieldedHits{0};
 // Game thread.
 std::uint64_t g_touches = 0, g_read = 0, g_breaks = 0, g_broke = 0;
 // The present bits of each destructible node as last read (game thread):
@@ -184,6 +201,13 @@ std::unordered_map<std::uint64_t, std::array<std::uint64_t, 4>> g_woke;
 std::uint64_t g_wakes = 0;
 
 std::uintptr_t Base() { return reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr)); }
+
+// The shields' clock (any thread), in microseconds.
+std::uint64_t Clock() {
+  return static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(
+                                        std::chrono::steady_clock::now().time_since_epoch())
+                                        .count());
+}
 
 std::uintptr_t Follow(std::uintptr_t entry) {
   // A library address may be a jump to the function (`jmp rel32`).
@@ -312,8 +336,38 @@ std::uintptr_t DetachDetour(void *instance, void *context) {
       }
       g_byInstance.erase(it);
     }
+    if (std::erase_if(g_shields, [&](const Shield &s) { return s.instance == instance; }))
+      g_shieldCount.store(g_shields.size(), std::memory_order_relaxed);
   }
   return g_detachOriginal(instance, context);
+}
+
+// On whatever thread physics reports a hit on an instanced node's instance:
+// a shielded instance's hit is handed on as a wake alone (no impulse, none
+// applied: no damage, research §13.215), any other untouched. No engine
+// call under our lock; no log.
+std::uintptr_t HitDetour(void *listener, const Hit *hit, std::uint32_t index) {
+  if (hit && listener && g_shieldCount.load(std::memory_order_relaxed) > 0) {
+    void *instance = static_cast<std::uint8_t *>(listener) - kListener;
+    const auto now = Clock();
+    bool shielded = false;
+    {
+      std::lock_guard _(g_lock);
+      for (const auto &shield : g_shields)
+        if (shield.instance == instance && shield.index == index &&
+            props::Shielded(shield.untilUs, now))
+          shielded = true;
+    }
+    if (shielded) {
+      g_shieldedHits.fetch_add(1, std::memory_order_relaxed);
+      const Hit wake{.at = {hit->at[0], hit->at[1], hit->at[2]},
+                     .impulse = {},
+                     .unused = hit->unused,
+                     .apply = -1.f};
+      return g_hitOriginal(listener, &wake, index);
+    }
+  }
+  return g_hitOriginal(listener, hit, index);
 }
 
 // A streamed instance, held while we read it: attached, its class's own
@@ -383,8 +437,13 @@ std::uint8_t *Listener(const Held &held) {
     return nullptr;
   auto *listener = held.instance + kListener;
   const auto vtable = Read<std::uintptr_t>(listener, 0);
-  if (!InGameImage(vtable) || Follow(reinterpret_cast<const std::uintptr_t *>(vtable)[2]) !=
-                                  reinterpret_cast<std::uintptr_t>(g_hit))
+  if (!InGameImage(vtable))
+    return nullptr;
+  // The slot names the function itself (whose first bytes are our hook's
+  // jump now: not followed), or a jump to it.
+  const auto slot = reinterpret_cast<const std::uintptr_t *>(vtable)[2];
+  const auto hit = reinterpret_cast<std::uintptr_t>(g_hit);
+  if (slot != hit && Follow(slot) != hit)
     return nullptr;
   return listener;
 }
@@ -548,8 +607,22 @@ std::string InstallNodePropHooks(const RED4ext::v1::Sdk *sdk, RED4ext::v1::Plugi
     g_why = "could not hook a node's detach";
     return "off (hook refused)";
   }
+  // The hit listener: a shielded instance takes no damage (NodeShield).
+  const auto hit = Measured(kHit);
+  if (!hit || !sdk->hooking->Attach(handle, reinterpret_cast<void *>(hit),
+                                    reinterpret_cast<void *>(&HitDetour),
+                                    reinterpret_cast<void **>(&g_hitOriginal))) {
+    sdk->hooking->Detach(handle, g_attachTarget);
+    sdk->hooking->Detach(handle, g_detachTarget);
+    g_attachTarget = g_detachTarget = nullptr;
+    g_hitOriginal = nullptr;
+    g_why = hit ? "could not hook the instanced node's hit"
+                : "the instanced node's hit differs from 2.50";
+    return hit ? "off (hook refused)" : "off (code differs from 2.50)";
+  }
+  g_hitTarget = reinterpret_cast<void *>(hit);
   g_why.clear();
-  return "hooked (world node props noted as they stream)";
+  return "hooked (world node props noted as they stream; their hits shielded while placed)";
 }
 
 void RemoveNodePropHooks(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle) {
@@ -558,11 +631,15 @@ void RemoveNodePropHooks(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle 
     sdk->hooking->Detach(handle, g_attachTarget);
   if (g_detachTarget)
     sdk->hooking->Detach(handle, g_detachTarget);
-  g_attachTarget = g_detachTarget = nullptr;
+  if (g_hitTarget)
+    sdk->hooking->Detach(handle, g_hitTarget);
+  g_attachTarget = g_detachTarget = g_hitTarget = nullptr;
+  g_shieldCount = 0;
   std::unordered_map<std::uint64_t, Noted> dropped;
   std::lock_guard _(g_lock);
   dropped.swap(g_byName);
   g_byInstance.clear();
+  g_shields.clear();
 }
 
 void CheckNodeProps() {
@@ -579,9 +656,10 @@ void CheckNodeProps() {
   for (const auto &bytes : kBytes)
     ok = Same(bytes) && ok; // every mismatch named at once
   ok = Measured(kGetTransform) != 0 && ok;
-  g_hit = reinterpret_cast<HitFn>(Measured(kHit));
+  // Measured at load, before its hook (its first bytes are the hook's now).
+  g_hit = reinterpret_cast<HitFn>(g_hitTarget);
   g_numActors = reinterpret_cast<NumActorsFn>(Measured(kNumActors));
-  ok = g_hit && g_numActors && ok;
+  ok = g_hit && g_hitOriginal && g_numActors && ok;
   auto *rtti = RED4ext::CRTTISystem::Get();
   std::array<RED4ext::CClass *, kClassCount> classes{};
   for (std::size_t k = 0; k < kClassCount; ++k) {
@@ -658,6 +736,29 @@ bool NodeHold(std::uint64_t node, std::uint32_t instance, bool held) {
   return true;
 }
 
+bool NodeShield(std::uint64_t node, std::uint32_t instance, bool held) {
+  Held found;
+  if (!g_on.load(std::memory_order_relaxed) || !g_hitOriginal || !Find(node, found) ||
+      instance >= found.bodies || !Controller(found))
+    return false;
+  const auto now = Clock();
+  const auto until = props::ShieldUntil(held, now);
+  std::lock_guard _(g_lock);
+  std::erase_if(g_shields, [&](const Shield &s) { return !props::Shielded(s.untilUs, now); });
+  auto it = std::find_if(g_shields.begin(), g_shields.end(), [&](const Shield &s) {
+    return s.instance == found.instance && s.index == instance;
+  });
+  bool kept = true;
+  if (it != g_shields.end())
+    it->untilUs = until;
+  else if (g_shields.size() < kMostShields)
+    g_shields.push_back({found.instance, instance, until});
+  else
+    kept = false;
+  g_shieldCount.store(g_shields.size(), std::memory_order_relaxed);
+  return kept;
+}
+
 bool SetBodyVelocity(RED4ext::IScriptable *body, Red::Vector4 velocity) {
   return CallNative(body, "SetLinearVelocity", kNoResult, {ArgOf(velocity)});
 }
@@ -694,7 +795,7 @@ bool NodeBreak(std::uint64_t node, std::uint32_t instance, const Red::Vector4 &a
   const float impulse = 2.f * damage / perImpulse;
   const Hit hit{
       .at = {at.X, at.Y, at.Z}, .impulse = {0.f, 0.f, impulse}, .unused = 0.f, .apply = -1.f};
-  g_hit(listener, &hit, instance);
+  g_hitOriginal(listener, &hit, instance);
   const bool broke = !IsSet(Present(held), instance);
   if (broke) {
     ++g_breaks;
@@ -720,7 +821,7 @@ bool NodeWake(std::uint64_t node, std::uint32_t instance, bool touch) {
   // applied): the hit's wake alone (research §13.213).
   const auto place = PlaceOf(held, instance);
   const Hit hit{.at = {place.X, place.Y, place.Z}, .impulse = {}, .unused = 0.f, .apply = -1.f};
-  g_hit(listener, &hit, instance);
+  g_hitOriginal(listener, &hit, instance);
   ++g_wakes;
   // Not a touch: no wake for the scan to find (it was noted woken already).
   if (!touch)
@@ -837,8 +938,8 @@ std::string NodePropsReport() {
     return std::format("node props: off ({})", g_why.empty() ? "the layout check" : g_why);
   return std::format("node props: on, {} node(s) streamed in ({} noted, {} posed alike), {} "
                      "touch(es) found, {} break(s) seen, {} broken here, {} woken here, {} body "
-                     "read(s)",
+                     "read(s), {} hit(s) shielded ({} shield(s) now)",
                      streamed, g_noted.load(), g_twins.load(), g_touches, g_broke, g_breaks,
-                     g_wakes, g_read);
+                     g_wakes, g_read, g_shieldedHits.load(), g_shieldCount.load());
 }
 } // namespace tandem::plugin::engine

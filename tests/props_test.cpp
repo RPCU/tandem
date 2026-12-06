@@ -242,6 +242,26 @@ TEST_CASE("a touch on a prop another game runs: told once it moved, put back una
   CHECK(props::KickStep(false, 0.2f, props::kPushAnswerUs + 1) == Kick::Tell);
 }
 
+TEST_CASE("our instance of another game's prop takes no damage while held or put, nor a second "
+          "after it is given back") {
+  // Held to another game's word, or being put at its rest: shielded until
+  // let go, however long.
+  const auto held = props::ShieldUntil(true, 5'000'000);
+  CHECK(held == props::kShieldHeld);
+  CHECK(props::Shielded(held, 5'000'000));
+  CHECK(props::Shielded(held, 3'600'000'000));
+  // Given back to our physics: a second more (its collisions back, a rest
+  // that touches something shoves it), then a hit breaks it as any.
+  const auto given = props::ShieldUntil(false, 5'000'000);
+  CHECK(given == 5'000'000 + props::kShieldUs);
+  CHECK(props::Shielded(given, 5'999'999));
+  CHECK_FALSE(props::Shielded(given, 6'000'000));
+  // Never shielded: a hit always counts.
+  CHECK_FALSE(props::Shielded(0, 0));
+  // At the clock's end, no wrap to a past time.
+  CHECK(props::ShieldUntil(false, ~std::uint64_t{0} - 10) == props::kShieldHeld);
+}
+
 TEST_CASE("a rest of the record is put on our body once, not in a loop on one that will not stay") {
   props::Placed placed;
   const props::Key lamp{kBin, 0};

@@ -1,6 +1,6 @@
 # As a guest: the mock host moves a world node's body near V (held to its word, then at its rest), and our V's push on it is the host's to give
 # shellcheck shell=bash disable=SC2317,SC2154
-# Where: the sectors' data (node_prop, as props-host: a bag by the test
+# Where: the sectors' data (node_prop, as props-host: a cardboard piece by the test
 # field, a world node's body, no entity).
 # Verdict: our body is held while the host moves it, then lies at each rest
 # the host told (within 0.25 m, test query prop), given back to our physics
@@ -31,7 +31,7 @@ check_rest() {
 check_rest 1
 shot props-guest-rest
 # Our V's push: ours moves at once, the host gives its real one the same.
-cmd props push "$prop/$prop_part"
+cmd props push 2 toward "$prop/$prop_part"
 expect "props: pushed node $prop/$prop_part at [0-9.]+ m/s: another game runs our area" 5
 expect "props: our V pushed $prop part $prop_part, [0-9.]+ m/s: asked its owner" 5
 expect_peer "player [0-9]+ pushed prop $prop at \\(" 10
