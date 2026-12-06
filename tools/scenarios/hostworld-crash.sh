@@ -5,7 +5,6 @@
 # nothing: in a session the guest never saves, so the save on disk is its
 # own world. The record (vrecord.txt beside tandem.ini) is applied at the
 # next load of that V. Unattended: every check is read from the log.
-fresh_vrecord
 ensure join host_world=on
 # Our V as our save has it: a test game never saves, so gains an earlier
 # scenario gave live only in memory, the record's baseline would be taken

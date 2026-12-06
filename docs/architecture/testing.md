@@ -150,7 +150,14 @@ tests' NPCs and the bodies a session left in its world (`Tandem.Test`,
 the partner kept every earlier
 scenario's crowd, whose gangers, hostile by then, fought its V in
 pair-device-distract (2026-12-06); it logs `test reset: ready (solo: …)`
-(no teleport: the join arrives beside the host). Ready, `test-reset` asks `test choice` and, while a dialogue's
+(no teleport: the join arrives beside the host). Before every scenario
+the harness removes our V's co-op record (`vrecord.txt`, ours and the
+partner's: `fresh_vrecord`, after the last session's end), and either
+reset reads it again from disk out of the host's world
+(`TandemTestReset.RecordAgain`): a record left by a guest scenario that
+failed mid-session was held at the next start, an unrelated scenario's
+`v record held` (revive-peer after own-hustle-home, instance c,
+2026-12-06). Ready, `test-reset` asks `test choice` and, while a dialogue's
 choices are up (the save may load on a call waiting for one, its quest
 holding the save), presses ChoiceApply (F) and waits for the call to end,
 60 s at most: the first option, in memory only (the tests write no save). A scenario that needs

@@ -164,10 +164,17 @@ has() { grep -q "$@" && {
   return 0
 }; }
 # fresh_vrecord: no co-op record of our V on disk (vrecord.txt, the trip
-# home's): one a previous run left, its baseline taken after that run's
-# gains, meets test reset's save, which never had them, and is held
-# (hostworld-crash-facts' first run after hostworld-leave, 2026-11-30).
-fresh_vrecord() { remote "rm -f '$dir/red4ext/plugins/tandem/vrecord.txt'"; }
+# home's), on our game and the partner's; run removes it before every
+# scenario. One an earlier scenario left (a guest in the host's world
+# that failed mid-session, before its trip home), its baseline taken after
+# that game's gains, meets the next start's save, which never had them, and
+# is held: `v record held` in an unrelated scenario (revive-peer after
+# own-hustle-home failed, instance c, 2026-12-06). Test reset reads the
+# record again (TestReset.reds), so one a load already took waits no more.
+fresh_vrecord() {
+  remote "rm -f '$dir/red4ext/plugins/tandem/vrecord.txt'" || true
+  [ -z "$partner" ] || remote "rm -f '$pdir/red4ext/plugins/tandem/vrecord.txt'" || true
+}
 # (In the background: exec, so that $! is ssh itself and a kill stops it.)
 remote_exec() { exec ssh "${ssh_mux[@]}" "$host" "$@"; }
 
@@ -2303,6 +2310,9 @@ run() {
       if [ -n "$had_peer" ]; then teardown | sed 's/^/  /'; fi
       repair "$file"
     fi
+    # (After the last session's end: in the host's world a guest writes
+    # its record every 5 s.)
+    fresh_vrecord
     probe_file='' probe_line=0
     if $game healthy >/dev/null 2>&1; then
       mark

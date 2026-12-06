@@ -97,6 +97,16 @@ public class TandemTestReset {
     TandemTestReset.Solo(system, "");
   }
 
+  // Our V's co-op record read again from disk, out of the host's world:
+  // one an earlier scenario left, which tools/scenario.sh removed after a
+  // load had taken it, waits no more (held after the reset: an unrelated
+  // scenario's `v record held`, revive-peer, 2026-12-06).
+  public static func RecordAgain() -> Void {
+    if !TandemWorldOverlay.Overlay() {
+      TandemWorldOverlay.RecordLoad();
+    }
+  }
+
   // The rest of a game with no session's reset, our V out of its seat
   // (StartSolo): `stuck` says what it could not leave ("" when on foot).
   // of ours to put back, but a session chosen in game that ended (a dry
@@ -109,6 +119,7 @@ public class TandemTestReset {
     // (two-game scenarios) is solo at its reset, and kept an earlier
     // scenario's fallback for every later one (2026-11-28).
     TandemDegraded.ResetFallbacks();
+    TandemTestReset.RecordAgain();
     // Our V's god mode off and its health full, as a session's reset has
     // them: a partner game kept an earlier scenario's 0 health points (its
     // "god on" kept it standing), so pair-combat-target's and
@@ -325,6 +336,7 @@ public class TandemTestReset {
     TandemStorySystem.Get(this.m_game).Command("story private off");
     TandemStorySystem.Get(this.m_game).Command("story hub off");
     TandemStorySystem.Get(this.m_game).Command("quest freeze off");
+    TandemTestReset.RecordAgain();
     // No test of interiors we cannot load (story spectate missing on).
     let spectate = TandemStorySystem.Get(this.m_game).Spectate();
     if IsDefined(spectate) {
