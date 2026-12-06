@@ -27,9 +27,12 @@ PARTNER_KEYS=scene_test=on
 partner_join
 pat "${FAR_AT:-h10}"
 pause 2 # settle: our game has the partner's V far off before the scene picks its audience; no line shows it
-# Our log from our V's arrival on: its dialogue may take it as it comes.
+# Our log from our V's arrival on: its dialogue takes it as it comes, and
+# is listened in then (2026-12-06 15:55: 0.9 s before the teleport settled),
+# before at re-marks the log past the loading screen on the way from far.
 mark
 pmark
+arrived_file=$mark_file arrived_line=$mark_line
 at "$scene_at"
 # Its resource loaded first: the classifier reads it (scene_info).
 scene_info "$scene"
@@ -46,7 +49,8 @@ cmd story scene play state
 expect 'scene play: state: ' 5
 since | grep -F 'scene play: state: ' | tail -1 | has -F 'our V in a scene' ||
   fail "the scene gives V no part ($(since | grep -F 'scene play: state: ' | tail -1 | sed 's/.*state: //' | cut -c1-200)): listen-in needs one that holds V (SCENE, ENTRY, HAND)"
-expect 'listen: our conversation 0x[0-9a-f]+ plays for the players near' 15
+# Its play began as our V arrived; the start played again is the same play.
+expect_from "$arrived_file" "$arrived_line" 'listen: our conversation 0x[0-9a-f]+ plays for the players near' 15
 # A line of Viktor's own: his dialogue waits for our V to take its talk
 # choice; taken with the game's choice key, as a player does (up to two
 # picks).
