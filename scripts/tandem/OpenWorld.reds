@@ -124,6 +124,12 @@ public class TandemOpenWorld {
     // After the phase is ours again: the tracks put-backs give back.
     this.TrackLater();
     this.Credit(mirrored);
+    // Our own game's completions while ours lead (OwnContent.reds), asked
+    // while the mirror still says which pins it set.
+    let own = this.m_story.Own();
+    if IsDefined(own) {
+      own.Watch(now, lead == 0, this.m_markers, phases);
+    }
     let steps = TandemStory.ActivitiesSteps(mirrored, this.m_markers, phases, this.Tracked());
     if ArraySize(steps) > 0 {
       let set = this.Apply(steps);

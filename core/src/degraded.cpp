@@ -153,6 +153,9 @@ constexpr Info kCatalogue[] = {
      "some of a guest's co-op gains were not given back after the trip home, or not saved"},
     {"activity untracked", Degraded, Fallback,
      "an NCPD activity the player tracked, shown done during the session, is not tracked again"},
+    {"own content partly done", Degraded, Fallback,
+     "a gig or activity the guest finished apart from the host is done at home without all of "
+     "its state (not in the catalogue, or its pin would not take done)"},
     {"prop not held", Degraded, Fallback,
      "another game's moving prop has no such body here: ours stays where it is"},
     {"prop put back", Degraded, Fallback,
