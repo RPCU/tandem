@@ -1071,6 +1071,12 @@ TEST_CASE("referee: rates, sizes and values") {
                                   .flags = proto::kShotAtSmart | proto::kShotAtTracked},
                  kSecond, kSecond);
   CHECK(Rules(guest).empty());
+  // A grab handed to us (v42): a known flag too.
+  guest.Received(
+      1,
+      proto::NpcShotAt{.player = 2, .npc = 1, .timeUs = kSecond + 2, .flags = proto::kShotAtMelee},
+      kSecond, kSecond);
+  CHECK(Rules(guest).empty());
   guest.Received(1, proto::NpcShotAt{.player = 2, .npc = 1, .timeUs = kSecond + 1, .flags = 8},
                  kSecond, kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"value.range"});

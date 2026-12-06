@@ -102,6 +102,18 @@ public:
   std::vector<BossAiEvent> TakeBossAiEvents();
   void QueueBossKill(BossKill kill);
   std::vector<BossKill> TakeBossKills();
+  // Any thread (the AI's attack sub action, on a job thread): an attack an
+  // NPC of ours started at a puppet that only that V's game lands
+  // (combat::OnlyTargetsGameLands), queued for Shots.reds' tick, which
+  // hands it over (NpcShotAt, kShotAtMelee). `action`: the
+  // AISubActionAttackWithWeapon record.
+  struct HandedAttack {
+    std::uint64_t npc{};
+    std::uint64_t target{};
+    std::uint64_t action{};
+  };
+  void QueueHandedAttack(HandedAttack attack);
+  std::vector<HandedAttack> TakeHandedAttacks();
   // Net thread, at a session's end: its vendors, lends, paints and rules are not
   // the next one's (an NPC id or a player number it reuses is someone
   // else, and its host says its own rules).
@@ -117,6 +129,7 @@ private:
   std::vector<BossAiEvent> m_bossAiEvents;
   std::vector<bosses::AiHeard> m_bossAiHeard; // since the last take, every copy
   std::vector<BossKill> m_bossKills;
+  std::vector<HandedAttack> m_handedAttacks;
   struct Inbound {
     proto::Message message;
     std::uint64_t arrivalUs{};

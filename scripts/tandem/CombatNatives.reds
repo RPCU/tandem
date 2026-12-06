@@ -78,6 +78,14 @@ public native struct TandemBossKill {
   native let z: Float;
 }
 
+// An attack of an NPC of ours at a puppet that only that V's game lands
+// (Shots.reds hands it over): the AI's sub action that made it.
+public native struct TandemHandedAttack {
+  native let npc: EntityID;
+  native let target: EntityID;
+  native let action: TweakDBID;
+}
+
 public native class TandemFight extends IScriptable {
   public static native func SendStrike(npc: Uint32, damage: Float, poise: Float, minHealth: Float, flags: Int32, attackType: Int32, zone: Int32, part: Int32, shape: Int32, attack: TweakDBID, position: Vector4, direction: Vector4)
   public static native func SendWound(npc: Uint32, player: Uint32, part: Int32, wound: Int32, position: Vector4)
@@ -117,6 +125,10 @@ public native class TandemFight extends IScriptable {
   public static native func QueueBossKill(npc: EntityID, target: EntityID, position: Vector4)
   public static native func TakeBossAiEvents() -> array<TandemBossAiEvent>
   public static native func TakeBossKills() -> array<TandemBossKill>
+  // Any thread: an attack of ours at a puppet that only its V's game lands,
+  // queued for the tick (Shots.reds).
+  public static native func QueueHandedAttack(npc: EntityID, target: EntityID, action: TweakDBID)
+  public static native func TakeHandedAttacks() -> array<TandemHandedAttack>
   // Owner: our NPC's scripted kill of that player's V (ScriptedKill).
   public static native func SendScriptedKill(player: Uint32, npc: Uint32, position: Vector4)
   public static native func MeleeHold(npc: Uint32) -> Float
@@ -165,6 +177,10 @@ public native class TandemCombatRules extends IScriptable {
   // tagged Grab, the grab attack itself, or an effect with gameplay that
   // proxy's grab put on it still worn.
   public static native func InPairedGrab(grabTag: Bool, grabAttack: Bool, heldByItsGrab: Bool) -> Bool
+  // The NPC's owner: an attack of ours (its record's effect name and tag)
+  // that only its target's game lands: a grab whose sweep finds a player
+  // alone, never a puppet. Handed to that V's game (NpcShotAt, melee).
+  public static native func OnlyTargetsGameLands(effectName: CName, effectTag: CName) -> Bool
   // Guest: a stage of a proxy's own hit run here (0 damage, 1 hit reaction,
   // 2 status effects and returned damage): all for a paired grab's blow;
   // else no damage nor effects, and on our V a reaction only once defended.

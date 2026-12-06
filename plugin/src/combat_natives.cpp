@@ -58,6 +58,13 @@ struct TandemBossKill {
   Red::EntityID target;
   float x{}, y{}, z{};
 };
+// An attack of an NPC of ours at a puppet that only that V's game lands
+// (Shots.reds hands it over).
+struct TandemHandedAttack {
+  Red::EntityID npc;
+  Red::EntityID target;
+  Red::TweakDBID action; // the AISubActionAttackWithWeapon record
+};
 
 namespace {
 enum Kind : std::int32_t {
@@ -401,6 +408,19 @@ struct TandemFight : Red::IScriptable {
                     .z = kill.position.z});
     return out;
   }
+  // Any thread (the AI's attack sub action): queued for Shots.reds' tick.
+  static void QueueHandedAttack(Red::EntityID npc, Red::EntityID target, Red::TweakDBID action) {
+    Combat::Get().QueueHandedAttack(
+        {.npc = npc.hash, .target = target.hash, .action = action.value});
+  }
+  static Red::DynArray<TandemHandedAttack> TakeHandedAttacks() {
+    Red::DynArray<TandemHandedAttack> out;
+    for (const auto &attack : Combat::Get().TakeHandedAttacks())
+      out.PushBack({.npc = Red::EntityID(attack.npc),
+                    .target = Red::EntityID(attack.target),
+                    .action = Red::TweakDBID(attack.action)});
+    return out;
+  }
   // Owner: our NPC's scripted kill of `player`'s V (proto::ScriptedKill).
   static void SendScriptedKill(std::uint32_t player, std::uint32_t npc, Red::Vector4 position) {
     Combat::Get().Send(proto::ScriptedKill{
@@ -529,6 +549,12 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemBossKill, "TandemBossKill", {
   RTTI_PROPERTY(z);
 });
 
+RTTI_DEFINE_CLASS(tandem::plugin::TandemHandedAttack, "TandemHandedAttack", {
+  RTTI_PROPERTY(npc);
+  RTTI_PROPERTY(target);
+  RTTI_PROPERTY(action);
+});
+
 RTTI_DEFINE_CLASS(tandem::plugin::TandemFight, "TandemFight", {
   RTTI_METHOD(SendStrike);
   RTTI_METHOD(SendWound);
@@ -556,6 +582,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemFight, "TandemFight", {
   RTTI_METHOD(QueueBossKill);
   RTTI_METHOD(TakeBossAiEvents);
   RTTI_METHOD(TakeBossKills);
+  RTTI_METHOD(QueueHandedAttack);
+  RTTI_METHOD(TakeHandedAttacks);
   RTTI_METHOD(SendScriptedKill);
   RTTI_METHOD(MeleeHold);
   RTTI_METHOD(StaleThrows);

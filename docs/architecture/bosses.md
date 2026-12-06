@@ -288,7 +288,14 @@ master)`; `workDynamicSyncBindCommandData`, `workSyncAnimClip` in RTTI).
    (boss-cerberus 2026-12-05 16:32), while the victim's proxy played the
    pair with its V; that game keeps the pair's hits while its V is held
    (`combat::InPairedGrab`) and leaves the proxy in it
-   (`npcs::PairedWithOurV`, `npcs::Stray`). The owner's probes (`threats: npc N's
+   (`npcs::PairedWithOurV`, `npcs::Stray`). Why nothing reaches the
+   puppet: these grabs (`melee.es` tags `grab`, `cerberus_grab_*`,
+   `kurt_takedown_*`) sweep the Player collision layer alone, which only a
+   game's own V is on (§13.235). The owner hands each one it starts at a
+   puppet to that V's game (`combat::OnlyTargetsGameLands`; `NpcShotAt`
+   with `kShotAtMelee`, `Shots.reds` `HandAttacks`), whose proxy makes it
+   with the AI's own sub action (`Grab`): the hit, its mark and the pair
+   are that game's, as vanilla's at its V. The owner's probes (`threats: npc N's
 attack … starts at puppet`, `… action fails on its condition`) say what
    its AI tries. Out of reach, it walks around its combat
    target (`FindNavmeshPointAroundThePlayer`, a wrap in `Bosses.reds`).

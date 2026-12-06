@@ -249,6 +249,24 @@ TEST_CASE("our V is in a proxy's paired grab by its workspot, the grab's own hit
   CHECK_FALSE(combat::InPairedGrab(false, false, false));
 }
 
+TEST_CASE("the melee grabs that find a player alone land only on their target's game") {
+  // Sasquatch's SpecialGrabAttackNetwatcher: a Player-only sweep that never
+  // met the puppet on its owner (boss-sasquatch, 2026-12-06).
+  CHECK(combat::OnlyTargetsGameLands("melee", "grab"));
+  CHECK(combat::OnlyTargetsGameLands("melee", "cerberus_grab_01"));
+  CHECK(combat::OnlyTargetsGameLands("melee", "cerberus_grab_back"));
+  CHECK(combat::OnlyTargetsGameLands("melee", "kurt_takedown_01"));
+  CHECK(combat::OnlyTargetsGameLands("melee", "kurt_takedown_02"));
+  CHECK(combat::OnlyTargetsGameLands("melee", "kurt_takedown_far_02"));
+  // A swing, an impact, a stomp: their sweeps find NPC bodies (AI) too.
+  CHECK_FALSE(combat::OnlyTargetsGameLands("melee", "swing"));
+  CHECK_FALSE(combat::OnlyTargetsGameLands("melee", "impact"));
+  CHECK_FALSE(combat::OnlyTargetsGameLands("melee", "stomp"));
+  // Another effect set's tag of the same name is not this one's.
+  CHECK_FALSE(combat::OnlyTargetsGameLands("explosion", "grab"));
+  CHECK_FALSE(combat::OnlyTargetsGameLands("", ""));
+}
+
 TEST_CASE("a proxy's own hit on our V is kept only during a paired grab") {
   // The boss's grab blows while our V is held in its workspot (boss-animals).
   CHECK(combat::KeepsProxyHit(true, true));

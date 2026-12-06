@@ -72,6 +72,14 @@ struct TandemCombatRules : Red::IScriptable {
   static bool InPairedGrab(bool grabTag, bool grabAttack, bool heldByItsGrab) {
     return combat::InPairedGrab(grabTag, grabAttack, heldByItsGrab);
   }
+  // An attack of ours that only its target's game lands (a grab whose sweep
+  // finds a player alone): its record's effect name and tag
+  // (combat::OnlyTargetsGameLands).
+  static bool OnlyTargetsGameLands(Red::CName effectName, Red::CName effectTag) {
+    const char *name = effectName.ToString();
+    const char *tag = effectTag.ToString();
+    return combat::OnlyTargetsGameLands(name ? name : "", tag ? tag : "");
+  }
   // A stage of a proxy's own hit run here (combat::RunsProxyHitStage): 0
   // damage, 1 hit reaction, 2 status effects and returned damage.
   static bool RunsProxyHitStage(std::int32_t stage, bool onOurV, bool ourVGrabbed, bool defended) {
@@ -101,6 +109,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemCombatRules, "TandemCombatRules", {
   RTTI_METHOD(PuppetSightTick);
   RTTI_METHOD(KeepsProxyHit);
   RTTI_METHOD(InPairedGrab);
+  RTTI_METHOD(OnlyTargetsGameLands);
   RTTI_METHOD(RunsProxyHitStage);
   RTTI_METHOD(WornForReal);
 });

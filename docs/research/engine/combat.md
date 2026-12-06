@@ -2039,3 +2039,55 @@ host logs).
   V's distance (`combat::PuppetSightTick`, `Npcs.reds` `KeepSight`; a
   debug line `senses: our npc N … traces every target to D m`).
   [2.5-static] the mechanism; [2.5-untested] the fix
+
+### 13.235 A boss's grab finds the Player collision layer alone: no puppet is on it (2026-12-06, `base\gameplay\game_effects\melee.es` read offline with `tools/archive/cr2w.py` from the archive cache, the boss-sasquatch logs of main d84e2489 and earlier, `final.reds (2.50)`; not run)
+
+Source: `melee.es` (path hash `ecfcd0d6152cee6b`, root `gameEffectSet`);
+boss-sasquatch 07:25 (main d84e2489, host instance a, partner c) and
+04:47; `AISubActionAttackWithWeapon_Record_Implementation`
+(`final.reds:411882`, `:411961`, `:412058`), `AIHumanComponent.GetScriptContext`
+(`:111693`).
+
+- **The grabs' sweeps.** The effect set `melee` has twelve tags. `swing`,
+  `impact`, `forwardPush` and `stomp` query the collision layers Player,
+  AI, Static, Dynamic and more; `grab`, `cerberus_grab_01`,
+  `cerberus_grab_back`, `kurt_takedown_01`, `kurt_takedown_02` and
+  `kurt_takedown_far_02` each have one `gameEffectObjectProvider_SweepMelee_Box`
+  whose `physicsCustomFilterData.queryDetect` is `['Player']` (query
+  mask 1), the filters `NoInstigator`, `IsNotInstigatorWeakspotFilter`,
+  `OnlyNearestMelee` and `NoDuplicates`, and the executors
+  `gameEffectExecutor_HitReaction` and `gameEffectExecutor_Finisher`
+  (`gameRegular1v1FinisherScenario`: `grab` pairs
+  `takedowns\animal_boss_grab_enemy.workspot` with
+  `animal_boss_grab_player.workspot`, sync slot `ground_and_pound_sync_start`,
+  `AttackerStandsStill_TargetSlidesAndRotates`). A game's own V is the only
+  body on the Player layer; a remote V's puppet is an `NPCPuppet` (AI). So
+  on its owner a grab at a puppet finds nothing, whatever its aim, reach or
+  the puppet's animation (§13.228's forced visibility changed nothing:
+  26 grabs in 40 s at 1.27 m, 0.7 degrees off the boss's facing, none
+  entered the pipeline). The archive cache's other Player-only queries
+  are two `plasmaShot` rays, a smoke grenade's and a `minor_flash`; a
+  second melee set (with `swing_MantisBlades` and `bodyslam`, V's own) has
+  a `stomp` sphere of Player, Vehicle, Destructible and Debris.
+  [2.5-verified] the resource and the readings
+- **Where it lands.** On the victim's game the proxy's own grab, when its
+  replayed animation made one, swept that game's V: boss-sasquatch 04:47
+  (the partner's V in workspot `0x511d8ea2cd40c016` 12.8 s, its puppet
+  wearing `NetwatcherGeneral` on the host, which then went on to its
+  hammer and its blows landed on the puppet) and boss-animals (§13.208).
+  With the proxy held by our controller (07:25) it made none: the boss
+  grabbed for 40 s. [2.5-verified]
+- **The hand-over.** The owner's wrap of `AttackWithWeapon` queues an
+  attack it started at a puppet whose effect only finds a player
+  (`combat::OnlyTargetsGameLands`: effect `melee` and one of the six tags;
+  natives on the AI's job thread); its tick sends it to that V's game as an
+  `NpcShotAt` with `kShotAtMelee`, `attack` the
+  `AISubActionAttackWithWeapon` record (protocol 42). That game's proxy
+  makes it with vanilla's own `AttackWithWeapon` in its behaviour context
+  (`AIHumanComponent.GetScriptContext`): the weapon from the record's
+  slots, `PrepareAttack`, `FillEffectData` (an `Attack_Melee` record's box
+  along the proxy's facing), `StartAttack`. Its sweep meets that game's V;
+  the hit (`NPCGrabAttack`, kept as the pair's: `combat::InPairedGrab`)
+  puts the grab's effects on it and the finisher plays the pair. Logs:
+  `shots: npc N's … at player P handed to their game` (owner), `shots: npc
+N's … at us made by its proxy` (victim). [2.5-untested]

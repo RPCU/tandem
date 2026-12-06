@@ -8,6 +8,7 @@
 #include "tandem/protocol.hpp"
 
 #include <cstdint>
+#include <string_view>
 #include <vector>
 
 namespace tandem::combat {
@@ -174,6 +175,18 @@ bool KeepsProxyHit(bool onOurV, bool ourVGrabbed);
 // attacks of `SasquatchGrabAttackEffect` are the pair's blows; research
 // §13.208).
 bool InPairedGrab(bool grabTag, bool grabAttack, bool heldByItsGrab);
+
+// Whether an NPC's attack (its record's game effect `effectName` and tag)
+// lands only on its target's own game: its sweep queries the Player
+// collision layer alone, which a game's own V is on and a remote V's puppet
+// (an NPC body) is not. The grabs and takedowns of
+// `base\gameplay\game_effects\melee.es`: `grab` (the Sasquatch archetype's),
+// `cerberus_grab_01`, `cerberus_grab_back`, `kurt_takedown_01`,
+// `kurt_takedown_02`, `kurt_takedown_far_02`, each a hit reaction and a
+// finisher pair (research §13.234). Such an attack of an NPC we run at a
+// puppet is handed to that V's game (NpcShotAt, kShotAtMelee), whose proxy
+// makes it at its V as vanilla makes it at the player.
+bool OnlyTargetsGameLands(std::string_view effectName, std::string_view effectTag);
 
 // The stages of our damage pipeline (final.reds 175300 ProcessPipeline) a
 // proxy's own hit runs past its defence: the block, parry or dodge is our
