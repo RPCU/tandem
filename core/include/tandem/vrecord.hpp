@@ -132,4 +132,41 @@ struct Record {
 // (version 1, before the items' own state, is read too).
 std::string Write(const Record &record);
 std::optional<Record> Read(std::string_view text);
+
+// ---- The records on disk (progression.md, "The records waiting") ----
+// Each session's record is a file of its own beside tandem.ini,
+// "vrecord-<stamp>.txt" (the stamp: the session's start, wall-clock
+// milliseconds; an older build's "vrecord.txt" reads as stamp 0). A record
+// not applied waits for its V: a new session's record never takes its file,
+// and each loaded V takes only the record taken from it.
+struct Shelved {
+  std::string file; // its name beside tandem.ini
+  Record record;
+  friend bool operator==(const Shelved &, const Shelved &) = default;
+};
+
+// A record's file name: its stamp; any other name is not a record's.
+std::optional<std::uint64_t> StampOf(std::string_view file);
+
+// The file of a new session's record begun at `stamp`: "vrecord-<stamp>.txt",
+// the stamp moved on past every name in `taken` (the files there now).
+std::string FileFor(std::uint64_t stamp, const std::vector<std::string> &taken);
+
+// The record the loaded V takes: of those waiting (not applied) whose
+// baseline it is (Matches), the newest by its file's stamp; none: no record
+// is this V's (each waits on).
+std::optional<std::size_t> Pick(const std::vector<Shelved> &shelf, const Snapshot &loaded);
+
+// How many records wait (not applied), the one in `except` aside (the
+// session's own, being written).
+std::size_t Waiting(const std::vector<Shelved> &shelf, std::string_view except = {});
+
+// Why the loaded V takes none of the records waiting, for the log of a held
+// record: the newest's Mismatch, after their count when there are several
+// ("2 records wait; the newest: xp Level …"); empty when none waits.
+std::string Held(const std::vector<Shelved> &shelf, const Snapshot &loaded);
+
+// The shelf once `record` is written to `file`: a record waiting there is
+// replaced, an applied one leaves the shelf (given: its file is done with).
+void Put(std::vector<Shelved> &shelf, std::string_view file, const Record &record);
 } // namespace tandem::vrecord

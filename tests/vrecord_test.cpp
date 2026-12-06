@@ -119,6 +119,81 @@ TEST_CASE("v record: its file, written and read back; a cut one is none") {
   CHECK(Read(Write(record))->applied);
 }
 
+TEST_CASE("v records: each session's own file, never a waiting one's") {
+  CHECK(StampOf("vrecord-1733500000123.txt") == 1733500000123ull);
+  CHECK(StampOf("vrecord.txt") == 0ull); // an older build's: the oldest
+  CHECK_FALSE(StampOf("vrecord-.txt").has_value());
+  CHECK_FALSE(StampOf("vrecord-12a.txt").has_value());
+  CHECK_FALSE(StampOf("vrecord-12.txt.new").has_value()); // a write cut short
+  CHECK_FALSE(StampOf("tandem.ini").has_value());
+  CHECK(FileFor(42, {}) == "vrecord-42.txt");
+  // A file there already (two sessions begun in the same millisecond, a
+  // clock set back): never written over.
+  CHECK(FileFor(42, {"vrecord-42.txt", "vrecord-43.txt", "vrecord.txt"}) == "vrecord-44.txt");
+}
+
+TEST_CASE("v records: each loaded V takes its own; the others wait") {
+  // Session 1 from save A crashed; save B loaded (A's record held); a
+  // session joined from B: its record is a file of its own.
+  const auto a = Base();
+  auto b = Base();
+  b.money = 100;
+  b.xp["Level"] = 500;
+  Record one{.session = 1, .baseline = a, .now = a};
+  one.now.money += 900;
+  std::vector<Shelved> shelf;
+  Put(shelf, "vrecord-1000.txt", one);
+  CHECK(Waiting(shelf) == 1);
+  CHECK_FALSE(Pick(shelf, b).has_value()); // B is not A's V: held
+  CHECK(Held(shelf, b) == "xp Level 500 (the record's 12000); money 100 (the record's 5000)");
+  Record two{.session = 2, .baseline = b, .now = b};
+  two.now.xp["Level"] += 70;
+  const auto file = FileFor(2000, {"vrecord-1000.txt"});
+  CHECK(Waiting(shelf, file) == 1); // the player is told one waits
+  Put(shelf, file, two);
+  Put(shelf, file, two); // written again every 5 s: still one
+  REQUIRE(shelf.size() == 2);
+  CHECK(shelf[0].record == one); // A's record untouched
+  CHECK(Waiting(shelf) == 2);
+  CHECK(Waiting(shelf, file) == 1);
+  auto c = b; // B played on: neither
+  c.money = 7;
+  CHECK_FALSE(Pick(shelf, c).has_value());
+  CHECK(Held(shelf, c) == "2 records wait; the newest: money 7 (the record's 100)");
+  // B loaded (the trip home): B's record, never A's.
+  CHECK(Pick(shelf, b) == 1u);
+  two.applied = true;
+  Put(shelf, file, two); // applied: done with
+  REQUIRE(shelf.size() == 1);
+  CHECK_FALSE(Pick(shelf, b).has_value());
+  // A loaded at last: A's record, as it was.
+  REQUIRE(Pick(shelf, a) == 0u);
+  CHECK(shelf[0].record.now.money == a.money + 900);
+  one.applied = true;
+  Put(shelf, "vrecord-1000.txt", one);
+  CHECK(shelf.empty());
+  CHECK(Held(shelf, a).empty());
+}
+
+TEST_CASE("v records: two from the same save, the newest is given") {
+  const auto a = Base();
+  Record older{.session = 1, .baseline = a, .now = a};
+  older.now.money += 1;
+  Record newer{.session = 2, .baseline = a, .now = a};
+  newer.now.money += 2;
+  // Read from disk in any order: the stamp decides, not the order.
+  const std::vector<Shelved> shelf{{"vrecord-900.txt", newer}, {"vrecord.txt", older}};
+  CHECK(Pick(shelf, a) == 0u);
+  const std::vector<Shelved> reversed{{"vrecord.txt", older}, {"vrecord-900.txt", newer}};
+  CHECK(Pick(reversed, a) == 1u);
+  // An applied one is never given again.
+  auto applied = newer;
+  applied.applied = true;
+  const std::vector<Shelved> done{{"vrecord-900.txt", applied}, {"vrecord.txt", older}};
+  CHECK(Pick(done, a) == 1u);
+  CHECK(Waiting(done) == 1);
+}
+
 TEST_CASE("v record: an item's own state, written and read back exactly") {
   Record record{.session = 1, .baseline = Base(), .now = Base()};
   // Quality, an upgrade, a loot roll that needs every digit, a negative one.

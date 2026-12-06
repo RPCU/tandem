@@ -107,6 +107,13 @@ public class TandemVRecord {
         this.m_lastWrite = now;
         TandemNative.Log("home: in the host's world; our V's record begins (written beside tandem.ini)");
         TandemCoop.Notice(this.m_game, "HostWorld-In");
+        // An earlier session's record waits for its own save: kept, never
+        // this session's file (vrecord::FileFor).
+        let waiting = TandemWorldOverlay.RecordsWaiting();
+        if waiting > 0 {
+          TandemNative.Log(s"home: \(waiting) earlier co-op record(s) still wait for the save each came from");
+          TandemCoop.Notice(this.m_game, "HostWorld-Waiting");
+        }
         break;
       case 3:
         TandemNative.Log("home: the join's save failed: our own world this session");

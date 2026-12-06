@@ -4,7 +4,8 @@
 # a guest asks for in the host's world (the quick save key, the pause menu's
 # Save or Quick save; here `cmd save`, the same ask, TandemProgress.AskSave)
 # is its V's record, whole and now: the join's save stays its own world's,
-# never written over with the host's. Read back from vrecord.txt at once,
+# never written over with the host's. Read back from its file (the session's
+# own vrecord-<stamp>.txt, the only one: the harness removed the rest) at once,
 # then the game killed (as hostworld-crash): its save loads with every fact
 # as before the join, and the eddies and XP earned in the session before the
 # save are given to that V. Unattended: every check is read from the log.
@@ -49,7 +50,7 @@ cmd save
 expect 'save: asked as a guest: character' 10
 expect "save: guest: our V is saved \(its record written whole, money $money_in\)" 10
 expect 'coop notice: Your V is saved: .*\[Saves-GuestCharacter\]' 5
-saved=$(remote "grep '^now money ' '$dir/red4ext/plugins/tandem/vrecord.txt'" || true)
+saved=$(remote "cat '$dir/red4ext/plugins/tandem/'vrecord-*.txt | grep '^now money '" || true)
 expect_value "${saved%$'\r'}" = "now money $money_in"
 reject 'save: back from co-op: quick save asked'
 reject 'home: saving our V'

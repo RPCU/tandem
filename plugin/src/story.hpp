@@ -170,9 +170,13 @@ public:
   std::vector<hostworld::Shown> &VariantsNow() { return m_variantsNow; }
   std::optional<proto::HostWorldNodes> &NodesSent() { return m_nodesSent; }
   progress::Home &Home() { return m_home; }
+  // The record in hand: this session's, or the one a loaded V is given;
+  // its file beside tandem.ini ("": none yet).
   vrecord::Record &VRecord() { return m_vrecord; }
-  // A record not applied is on disk (read at a load, or written in a session).
-  bool &VRecordPending() { return m_vrecordPending; }
+  std::string &VRecordFile() { return m_vrecordFile; }
+  // The records not applied on disk, each its own file (read at a load,
+  // and as this session's is written): vrecord::Pick, Waiting.
+  std::vector<vrecord::Shelved> &VShelf() { return m_vshelf; }
   // The V as loaded (its snapshot, to match the record's baseline).
   vrecord::Snapshot &VLoaded() { return m_vloaded; }
   vrecord::Gains &VGains() { return m_vgains; }
@@ -239,7 +243,8 @@ private:
   std::optional<proto::HostWorldNodes> m_nodesSent;
   progress::Home m_home;
   vrecord::Record m_vrecord;
-  bool m_vrecordPending{};
+  std::string m_vrecordFile;
+  std::vector<vrecord::Shelved> m_vshelf;
   vrecord::Snapshot m_vloaded;
   vrecord::Gains m_vgains;
   vrecord::Snapshot m_vactual;

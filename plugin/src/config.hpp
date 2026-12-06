@@ -361,8 +361,9 @@ struct Config {
   bool hostWorld{true};
   // With it: the host's story community entries set too (off: its facts alone).
   bool hostEntries{true};
-  // The V's record of the trip home, beside tandem.ini.
-  std::filesystem::path vrecordFile;
+  // Where the V's records of the trip home are, one file a session
+  // (vrecord-<stamp>.txt): beside tandem.ini.
+  std::filesystem::path vrecordDir;
   // Not from the file: join: the host's ID (32 hex digits), joined by it
   // through the relay (a recent host, one click), else "".
   std::string hostId;

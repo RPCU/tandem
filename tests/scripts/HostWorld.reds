@@ -92,6 +92,10 @@ public abstract class VmStubsHostWorld {
     TandemVmSetInt("begins", TandemVmGetInt("begins") + 1);
   }
 
+  public static func TandemWorldOverlay_RecordsWaiting() -> Int32 {
+    return TandemVmGetInt("waiting");
+  }
+
   public static func TandemWorldOverlay_RecordWrite() -> Bool {
     TandemVmSetInt("writes", TandemVmGetInt("writes") + 1);
     return true;
@@ -366,5 +370,19 @@ public class TandemVmTestHostWorld {
     TandemVmEqualInt(TandemVmGetInt("writes"), 1, "written at once");
     TandemVmAssert(StrBeginsWith(TandemVmGetStr("log"), "home: in the host's world; our V's record begins"), "said");
     TandemVmEqualStr(TandemVmGetStr("home"), "true true true", "a test game (saves = off) needs no join's save");
+    TandemVmAssert(!StrContains(TandemVmGetStr("logAll"), "still wait"), "none waits: not said");
+  }
+
+  // An earlier session's record waits for its save: this session's is
+  // begun beside it, and the player is told the gains are kept.
+  public static func TestAnEarlierRecordWaits() -> Void {
+    TandemVmSetInt("homeAction", 2);
+    TandemVmSetInt("waiting", 1);
+    let world = new TandemHostWorld();
+    world.VmTestStart();
+    world.Tick(10.0, false, true, true);
+    TandemVmEqualInt(TandemVmGetInt("begins"), 1, "this session's record begins");
+    TandemVmEqualInt(TandemVmGetInt("writes"), 1, "written at once");
+    TandemVmAssert(StrContains(TandemVmGetStr("logAll"), "home: 1 earlier co-op record(s) still wait for the save each came from"), "said");
   }
 }

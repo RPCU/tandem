@@ -1064,8 +1064,8 @@ off`) never saves, its disk is its own world. The baseline of its V is
   read once the host's world may apply (`vrecord::Snapshot`);
 - **in the session**: no save of the game (the three locks); the V's
   record (`vrecord`: XP per proficiency, money, items gained and lost,
-  perks and attributes bought, the ledger) is written to `vrecord.txt`
-  beside `tandem.ini` every 5 s, whole when the player saves (its save
+  perks and attributes bought, the ledger) is written to its own file
+  beside `tandem.ini` (`vrecord-<stamp>.txt`) every 5 s, whole when the player saves (its save
   keys save the V alone: `progression.md`, "A guest's save in a session"),
   and by the leave itself;
 - **any way out**: the record written, then `LoadLastCheckpoint` (the
@@ -1080,7 +1080,8 @@ off`) never saves, its disk is its own world. The baseline of its V is
   its load's first frames held the record in 1 of 5 runs of
   `hostworld-crash-facts`, 2026-11-30); a V still
   unlike it after 10 s of play (`kHomeHeldAfter`) holds it, said with what
-  differs (`v record held`, `vrecord::Mismatch`). XP per proficiency is
+  differs (`v record held`, `vrecord::Held` over `vrecord::Mismatch`); a record held is never written
+  over (`progression.md`, "The records waiting"). XP per proficiency is
   the curve's XP of each level reached plus the XP into the current one
   (`TandemVRecord.XpOf`; the game's `GetTotalProfExperience` is the whole
   curve's, the same whatever V earned: no XP came home until 2026-11-30).
