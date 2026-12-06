@@ -155,6 +155,22 @@ CAMEL = re.compile(r"^[A-Z][a-z]+[A-Z]")  # the save's own migration flags (Icon
 TEST_PHASE = re.compile(r"\\test\\|debug|cheat|profiling", re.I)
 
 
+# Facts a router's gates read (core openworld::kRouterPhases: ep1_open_world
+# opens Dogtown's vendors, encounters and sandbox activities on
+# `ep1_active >= 1`), world-visible though the running set counts a writer:
+# ep1_open_world.quest (a test start's root under ep1\openworld\) imports
+# Phantom Liberty's minor quests, so mq303's writes count as running; on a
+# frozen guest mq303 is under ep1_minor_quests, a story phase, and waits.
+# ep1_side_content, the other gate, is classified world-visible as it is;
+# ep1_installed, the third, is the install's own (NOT_WORLD: ep1.quest sets
+# it on every game with Phantom Liberty, which every game needs).
+ROUTER_GATES = ("ep1_active",)
+
+
+def world_facts(result) -> list[str]:
+    return sorted(set(result["facts_world"]) | set(ROUTER_GATES))
+
+
 def not_world(name: str) -> bool:
     return bool(NOT_WORLD.search(name) or CAMEL.search(name))
 
@@ -238,7 +254,7 @@ def table(result) -> str:
         "// and Phantom Liberty): do not edit. docs/architecture/story.md, \"The host's world\".",
         "// Facts: the host's story writes them, the open world a frozen guest runs reads them.",
     ]
-    for name in result["facts_world"]:
+    for name in world_facts(result):
         out.append(f'TANDEM_WORLD_FACT("{name}")')
     out.append("// Community entries only story phases switch: {node ref, entry, its phases}.")
     for ref, entry, phases in story_entries(result):
@@ -270,7 +286,7 @@ def main():
     c = result["communities"]
     print(
         f"worldstate: {len(result['running'])} running phases;"
-        f" facts: {len(result['facts_world'])} world-visible, {len(result['facts_story_only'])} story-only;"
+        f" facts: {len(world_facts(result))} world-visible, {len(result['facts_story_only'])} story-only;"
         f" community entries: {sum(1 for v in c.values() if v['story'] and not v['running'])} story-only,"
         f" {sum(1 for v in c.values() if v['story'] and v['running'])} both,"
         f" {sum(1 for v in c.values() if not v['story'])} running-only;"

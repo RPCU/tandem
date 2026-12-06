@@ -40,7 +40,9 @@
 // recognised as open-world from its own resource or from an ancestor in
 // the context's phase stack (ExecuteGraph pushes each phase it runs). The
 // fixers' gigs (core's openworld::kGigPhases, the street stories, plus
-// tandem.ini quest_freeze_gigs) run apart from the host. The side
+// tandem.ini quest_freeze_gigs) run apart from the host. A router (core's
+// openworld::kRouterPhases) runs its own nodes; each phase it starts is
+// classed by itself. The side
 // characters' phase (kCharacters) runs too, but for its nodes that write the
 // story and the conversations with our V that are a quest's
 // (story::RunsFrozen; core tandem/conversations.hpp): its spawn sets put a
@@ -155,7 +157,11 @@ constexpr const char *kConversations[] = {
 // community and gate behind Dogtown's unfreezing trigger
 // (`unfreezingTriggerNodeRef`; research story.md §13.168): entering Dogtown,
 // the freeze refused about 3 of its nodes a frame (13,635 repeats in 72 s,
-// openworld-dogtown 2026-12-06) and neither started on a guest.
+// openworld-dogtown 2026-12-06) and neither started on a guest. Of a router
+// (openworld::kRouterPhases, ep1_open_world), every node runs but its phase
+// nodes starting a phase resource, each that phase's (story::RouterNode):
+// its pauses on ep1_active and ep1_side_content, refused, kept the rest of
+// Dogtown's open world from starting on a guest whose own was shut.
 constexpr const char *kPhaseNode = "questPhaseNodeDefinition";
 
 using ExecuteNodeFn = std::uint8_t (*)(void *phase, void *node, void *context, const void *socket,
@@ -227,7 +233,11 @@ std::vector<Path> g_gigPrefixes;           // and of gig phases
 std::vector<Path> g_activityPrefixes;      // and of open-world activity phases
 std::vector<Path> g_characterPrefixes;     // and of the side characters' phases
 std::map<std::uint32_t, Owner> g_byPhase;  // NodePathHash -> what it is (cache)
-std::set<std::uint32_t> g_tracedPhases;    // spike C2: lines already logged
+std::set<std::uint64_t> g_routers;         // router resource path hashes (kRouterPhases)
+// NodePathHash -> a router's own phase (its resource is one, or it is an
+// inline phase a router's node started): its own nodes run (cache).
+std::map<std::uint32_t, bool> g_routerPaths;
+std::set<std::uint32_t> g_tracedPhases; // spike C2: lines already logged
 std::set<std::pair<std::uint32_t, std::uint16_t>> g_tracedNodes;
 std::vector<Held> g_held;
 std::set<std::tuple<Path, std::uint16_t, std::uint64_t>> g_heldKeys;
@@ -418,20 +428,49 @@ bool IsWorldToggle(void *node) {
   }
 }
 
-// The phase a phase node starts, by its resource path (guarded; 0: not a
-// phase node, an inline phase, or unreadable).
-std::uint64_t StartedResourceOf(void *node) {
+// Whether a node is a phase node, and the phase it starts by its resource
+// path in `resource` (0: an inline phase, its graph in the node). Guarded;
+// unreadable: not one.
+bool PhaseNodeOf(void *node, std::uint64_t &resource) {
+  resource = 0;
   if (!g_phaseNode || !g_phaseNodeResource)
-    return 0;
+    return false;
   __try {
     auto *type = static_cast<RED4ext::ISerializable *>(node)->GetType();
     if (!type || !type->IsA(g_phaseNode))
-      return 0;
-    return *reinterpret_cast<const std::uint64_t *>(static_cast<const std::uint8_t *>(node) +
-                                                    g_phaseNodeResource);
+      return false;
+    resource = *reinterpret_cast<const std::uint64_t *>(static_cast<const std::uint8_t *>(node) +
+                                                        g_phaseNodeResource);
+    return true;
   } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return 0;
+    resource = 0;
+    return false;
   }
+}
+
+// Under g_lock. Whether the phase is a router's own (openworld::
+// kRouterPhases): its resource is one, or a router's node started it as an
+// inline phase (RouterInline). A router met for the first time adds its line.
+bool IsRouter(std::uintptr_t phase, const Path &path, std::vector<std::string> &lines) {
+  const auto hash = HashOf(path);
+  if (const auto it = g_routerPaths.find(hash); it != g_routerPaths.end())
+    return it->second;
+  const auto resource = ResourceOf(phase);
+  const bool router = g_routers.contains(resource);
+  g_routerPaths[hash] = router;
+  if (router)
+    lines.push_back(std::format("quest: open-world router phase {:#x} (resource {:#x}) runs its "
+                                "own nodes; each phase it starts is its own",
+                                hash, resource));
+  return router;
+}
+
+// Under g_lock. The inline phase a router's node `node` starts (its node
+// path: the router's and that node's id) is the router's own too.
+void RouterInline(const Path &path, std::uint16_t node) {
+  Path child = path;
+  child.push_back(node);
+  g_routerPaths[HashOf(child)] = true;
 }
 
 // Under g_lock. What a phase of that resource is by the lists alone
@@ -614,13 +653,33 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
   // is a file write (and the logger's own lock).
   Owner owner = Owner::Story;
   std::vector<std::string> lines;
-  // A story phase's phase node: the class of the phase it starts.
-  const auto started = StartedResourceOf(node);
+  // A story phase's phase node: the class of the phase it starts; a
+  // router's own node: the open world's (story::RouterNode).
+  std::uint64_t started = 0;
+  const bool phaseNode = PhaseNodeOf(node, started);
   bool byStart = false;
   {
     std::lock_guard _(g_lock);
     owner = OwnerOf(phaseAddress, path, reinterpret_cast<std::uintptr_t>(context), lines);
-    if (started) {
+    const bool router = owner == Owner::Story && IsRouter(phaseAddress, path, lines);
+    if (router) {
+      owner = story::RouterNode(started != 0, started ? ListedOwner(started) : Owner::Story);
+      byStart = true;
+      if (phaseNode && !started)
+        RouterInline(path, nodeId);
+      if (phaseNode && g_startNodes.insert({HashOf(path), nodeId}).second)
+        lines.push_back(std::format(
+            "quest: open-world router phase {:#x} (resource {:#x}) node {} starts {} (resource "
+            "{:#x})",
+            HashOf(path), ResourceOf(phaseAddress), nodeId,
+            !started                     ? "an inline phase of its own"
+            : owner == Owner::World      ? "an open-world phase"
+            : owner == Owner::Activity   ? "an open-world activity phase"
+            : owner == Owner::Gig        ? "a gig phase"
+            : owner == Owner::Characters ? "the side characters' phase"
+                                         : "a story phase, which waits",
+            started));
+    } else if (started) {
       const auto own = owner;
       owner = story::StartedPhase(own, ListedOwner(started));
       byStart = owner != own;
@@ -847,6 +906,8 @@ bool InstallQuestFreeze(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle h
       g_activityPhases.insert(RED4ext::ResourcePath(path).hash);
     for (const auto *path : kCharacters)
       g_characterPhases.insert(RED4ext::ResourcePath(path).hash);
+    for (const auto *path : tandem::openworld::kRouterPhases)
+      g_routers.insert(RED4ext::ResourcePath(path).hash);
   }
   g_target = Find<void *>(feature::kQuestNodes, "the quest phase's ExecuteNode", kExecuteNode);
   if (!g_target) {

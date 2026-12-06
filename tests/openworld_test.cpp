@@ -117,9 +117,10 @@ TEST_CASE("open world: Dogtown's quest phases follow the city's rules on a froze
         PhaseClass::Activity);
   CHECK(ClassOf(R"(ep1\openworld\street_stories\ep1_street_stories.questphase)") ==
         PhaseClass::Gig);
-  // The parent of every Dogtown root is the story's: listed, it would run
-  // the activities as the open world (a phase under an open-world one is).
-  CHECK(ClassOf(R"(ep1\openworld\ep1_open_world.questphase)") == PhaseClass::Story);
+  // The parent of every Dogtown root is a router, not the open world: as
+  // one, it would run the activities as the open world (a phase under an
+  // open-world one is); its own nodes run, what it starts is its own.
+  CHECK(ClassOf(R"(ep1\openworld\ep1_open_world.questphase)") == PhaseClass::Router);
   CHECK(ClassOf(R"(ep1\quest\ep1.questphase)") == PhaseClass::Story);
   CHECK(ClassOf(R"(ep1\quest\main_quests\q301\q301.quest)") == PhaseClass::Story);
   // Any case, either slash.
@@ -132,6 +133,8 @@ TEST_CASE("open world: Dogtown's quest phases follow the city's rules on a froze
   }
   for (const std::string_view activity : kActivityPhases)
     CHECK(std::ranges::find(kGigPhases, activity) == kGigPhases.end());
+  for (const std::string_view router : kRouterPhases)
+    CHECK(ClassOf(router) == PhaseClass::Router);
 }
 
 TEST_CASE("open world: Dogtown's activity pins are mirrored as the NCPD scanner's are") {

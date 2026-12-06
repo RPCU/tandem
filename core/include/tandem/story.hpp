@@ -547,6 +547,17 @@ bool HeldFrozen(FreezePhase phase, FrozenNode node);
 // community and gate behind Dogtown's unfreezing trigger: refused as the
 // story's, they never ran on a guest (openworld-dogtown, 2026-12-06).
 FreezePhase StartedPhase(FreezePhase own, FreezePhase started);
+// What a node of a router (openworld::kRouterPhases, and its inline phases)
+// is to the freeze, when its phase is otherwise the story's: a phase node
+// starting a phase resource (`startsResource`) is the class of that phase
+// (`started`; Story when it is in no list: it waits); any other node (a
+// condition on a world fact, a hub, a world toggle, a phase node with an
+// inline graph) is the open world's and runs. ep1_open_world's pauses on
+// `ep1_active` and `ep1_side_content`, refused as the story's, kept
+// Dogtown's vendors, encounters, sandbox activities and Mr. Hands' gigs
+// from ever starting on a guest whose own Dogtown was shut, grouped with a
+// host whose was open (2026-12-06).
+FreezePhase RouterNode(bool startsResource, FreezePhase started);
 
 // Text replies need no arbiter here: the host applies them in the order
 // they arrive, on its game thread, and a reply whose choice entry is no

@@ -715,6 +715,10 @@ FreezePhase StartedPhase(FreezePhase own, FreezePhase started) {
   return own == FreezePhase::Story ? started : own;
 }
 
+FreezePhase RouterNode(bool startsResource, FreezePhase started) {
+  return startsResource ? started : FreezePhase::World;
+}
+
 bool SameState(std::int32_t now, std::int32_t before) {
   return now <= 1 ? before <= 1 : now == before;
 }
