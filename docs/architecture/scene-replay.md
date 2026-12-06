@@ -848,14 +848,15 @@ pick … said for the players near (a silent option)` / `was spoken` on the
   dialogue, an NPC's line) ([`coverage.md`](coverage.md)); `test query subtitles`
   reads the board (each line's id, own or stand-in, type, name, text),
   `cmd story listen` the stage, the board and the pose stream's writes.
-  Misty's dialogue offers its talk choice only within 2.8 m of her, facing
-  her (research `engine/story.md` §13.216): from Viktor's clinic, 31 m off,
-  she never spoke, was no actor, and the host never shared her (the
-  targeting system did not list her: `npcs.md`, `RefreshUnlisted`). The
-  owner's V stands at her counter (`misty-counter`), the other 2.5 m
-  behind, and takes the choice with the game's key: the line checked is
-  hers (an NPC's), never one of a V's; `pair-listen-npc` does the same with
-  Viktor's.
+  A default dialogue's talk choice is a pie on its actor's front (research
+  `engine/story.md` §13.243): Misty's (2.8 m, 82°) is out of reach from
+  her counter while she meditates for mq033, her back to it (its hub gone
+  0.3 s after it came up, on the host as on a guest); Viktor's reaches all
+  round. The scenarios play Viktor's: the owner's V at his stool
+  (`vik-stool`), takes the choice with the game's key: the line checked is
+  his (an NPC's), never one of a V's. A host's game starts his dialogue
+  itself for its V within 8 m: `pair-listen-vendor`'s host listens from
+  `vik-garage`, 9 m off.
 - **Known limits**: a scene played outside its quest (`story scene play`)
   is classified from its resource (`engine::NoteTestScene`), not proven to
   hold V at tier 2 as a real vendor's does. The loader's token for a
