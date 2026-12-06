@@ -25,7 +25,8 @@ crowd=Character.kab_tyger_claws_biker1_ranged1_saratoga_ma
 # The partner's crowd first, our V away (as pair-device-distract: a guest's
 # new NPC within 100 m of the host's V is held back), 8 m out: within the
 # machine's 12 m stimulus. Each crowd stands where it can walk to the
-# machine (`device crowd`: its V's side, else turned): the partner's side of
+# machine past no lift door (`device crowd`: its V's side, else turned;
+# H10's lift passengers took the host's lane, §13.205): the partner's side of
 # the DEVICES_AT machine is V's apartment in H10, behind its wall, whence
 # the crowd only turned (research §13.205).
 query here position
