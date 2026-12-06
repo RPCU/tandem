@@ -1,4 +1,4 @@
-# Two games, a gunfight from a car: our V (the host) at the wheel of its car, the partner's V its passenger; the passenger leans out and shoots a hostile ganger dead, then the driver draws (driver combat) and shoots a second one dead; each game shows the other V's seated combat state and its shots from the seated puppet, each hit is decided by the shooter's game, and each death is the same on both games with the shooter as killer
+# Two games, a gunfight from a car: our V (the host) at the wheel of its car, the partner's V its passenger; the passenger leans out and shoots a hostile ganger down, then the driver draws (driver combat) and shoots a second one down; each game shows the other V's seated combat state and its shots from the seated puppet, each hit is decided by the shooter's game, and each ganger ends the same on both games, dead or defeated as vanilla takes it, with the shooter credited
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
 # vehicle-combat.md, "Shooting from vehicles": a seated V fights with its
@@ -71,11 +71,17 @@ expect_partner 'combat: hit on proxy [0-9]+ for [0-9.]+, for the host' 5
 expect "outcomes: npc [0-9]+ took player $pid's strike" 10
 query seat_now mounted player "$pid"
 expect_value "$seat_now" '~' ' seat_(front_right|back_left|back_right) '
-# Its death: the partner's kill on both games.
-expect "npcs: [0-9]+ died \(killer: player $pid\)" 40
-npc=$(since | grep -oE "npcs: [0-9]+ died \(killer: player $pid\)" | tail -1 | grep -oE '^npcs: [0-9]+' | grep -oE '[0-9]+$')
-note "the passenger's ganger: npc $npc"
-expect_partner "npcs: proxy $npc died(, our kill| on the host too \(killer: player $pid\))" 10
+# Its end, dead or defeated as vanilla takes it (a ganger may go down
+# defeated, 2026-12-06): the partner's on both games.
+expect "npcs: [0-9]+ (died \(killer|lies defeated \(by) player $pid\)" 40
+end=$(since | grep -oE "npcs: [0-9]+ (died \(killer|lies defeated \(by) player $pid\)" | tail -1)
+npc=$(echo "$end" | grep -oE '^npcs: [0-9]+' | grep -oE '[0-9]+$')
+note "the passenger's ganger: $end"
+if [[ $end == *died* ]]; then
+  expect_partner "npcs: proxy $npc died(, our kill| on the host too \(killer: player $pid\))" 10
+else
+  expect_partner "npcs: proxy $npc lies defeated, as on its owner.s game" 10
+fi
 cmd npc hostile clear
 # ---- the driver draws (driver combat) ----
 mark
@@ -101,12 +107,18 @@ wait "$shooter" || note "our pilot: $(grep -E 'FAIL|WARN' "$out/pilot-ours.log" 
 expect_partner "bullet: player 1's shot [0-9]+ drawn from its puppet's weapon" 10
 pquery pstill mounted player 1
 expect_value "$pstill" '~' ' seat_front_left '
-# Its death: our kill on both games.
-expect 'npcs: [0-9]+ died \(killer: player 1\)' 40
-npc=$(since | grep -oE 'npcs: [0-9]+ died \(killer: player 1\)' | tail -1 | grep -oE '^npcs: [0-9]+' | grep -oE '[0-9]+$')
-note "the driver's ganger: npc $npc"
-expect_partner "npcs: proxy $npc died" 10
-reject_partner "npcs: proxy $npc died, our kill"
+# Its end, dead or defeated as vanilla takes it (a ganger may go down
+# defeated, 2026-12-06): our V's on both games.
+expect 'npcs: [0-9]+ (died \(killer|lies defeated \(by) player 1\)' 40
+end=$(since | grep -oE 'npcs: [0-9]+ (died \(killer|lies defeated \(by) player 1\)' | tail -1)
+npc=$(echo "$end" | grep -oE '^npcs: [0-9]+' | grep -oE '[0-9]+$')
+note "the driver's ganger: $end"
+if [[ $end == *died* ]]; then
+  expect_partner "npcs: proxy $npc died" 10
+  reject_partner "npcs: proxy $npc died, our kill"
+else
+  expect_partner "npcs: proxy $npc lies defeated, as on its owner.s game" 10
+fi
 # Out: the partner off its seat, the gangers gone (our V leaves the wheel at
 # the next test reset).
 cmd npc hostile clear

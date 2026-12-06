@@ -2,10 +2,13 @@
 # the seat (tools/game.sh cmd wheels draw): the pad's trigger (left mouse,
 # the seat's fire as on foot) pulled at the test ganger ("npc hostile": the
 # nearest hostile NPC of its record, not any hostile around), the view on
-# it, until it is down (pair-car-gunfight: driver combat and a passenger
-# leaning out). Not `act fire`: QuestForceShoot fired nothing
-# from a seat (autopilot.md §14.1.4).
-limit 90
+# it, until it is down, dead or defeated (pair-car-gunfight: driver combat
+# and a passenger leaning out). Not `act fire`: QuestForceShoot fired
+# nothing from a seat (autopilot.md §14.1.4).
+# Up to 72 pulls, a reload between bursts of 12: two players' scaling
+# raised the ganger's health 325.9 -> 521.4, and it outlived 20 pulls
+# (pair-car-gunfight-guest 15:19, 2026-12-06).
+limit 150
 needs veh == 1
 sim car 0 0 seated
 sim npc hostile 0 12
@@ -16,12 +19,18 @@ if weapon == 0
   act equip weapon
 end
 until weapon == 1 timeout 8
-repeat 20
+repeat 6
+  repeat 12
+    if tdead == 0
+      optional act look target 1
+      optional face target tolerance 4 timeout 2
+      trigger rt 1 0.25
+      wait 0.5
+    end
+  end
   if tdead == 0
-    optional act look target 1
-    optional face target tolerance 4 timeout 2
-    trigger rt 1 0.25
-    wait 0.5
+    optional act reload
+    wait 1
   end
 end
-until tdead == 1 timeout 5
+until tdead == 1 timeout 10

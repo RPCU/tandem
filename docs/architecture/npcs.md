@@ -297,7 +297,10 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   (protocol 34): state, in the digests and a late joiner's records; each
   proxy lies limp with it (a ragdoll, no status of the game's own: a
   `Defeated` status rewards its killer, `HandleDefeated`) and stands again
-  as a new body when it gets up. A proxy only converges to its owner's
+  as a new body when it gets up. The owner logs the player whose hit of the
+  last 8 s left it defeated (`npcs: N lies defeated (by player P)`,
+  `DefeatedBy`: vanilla names a killer only on a death); a proxy already
+  down logs the defeat all the same (`… (down here already)`). A proxy only converges to its owner's
   outcome: one its own game put further down (an effect or takedown that
   ran here with no word from the owner within `kDownAlone`, 5 s, unless our
   takedown still holds it) gets a new body where it lay (`Rebody`: a dead
