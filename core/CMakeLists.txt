@@ -25,6 +25,7 @@ add_library(tandem_core STATIC
   src/poses.cpp
   src/remote_views.cpp
   src/carryover.cpp
+  src/owncontent.cpp
   src/scene.cpp
   src/listen.cpp
   src/rigpose.cpp
