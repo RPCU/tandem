@@ -1051,6 +1051,11 @@ public class TandemSystem extends ScriptableSystem {
     return this.m_pause;
   }
 
+  // (test) The running test reset, watched every frame too (TandemPause.Frame).
+  public func TestReset() -> ref<TandemTestReset> {
+    return this.m_testReset;
+  }
+
   public func Stealth() -> ref<TandemStealth> {
     return this.m_stealth;
   }

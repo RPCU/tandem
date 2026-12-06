@@ -125,7 +125,15 @@ foot, at the test field, …)` listing what it could not clear (a scene
 of tier 2 and up, a background scene the scene system counts V in at
 tier 1, combat, a grapple, a body carried, police heat, a menu or the phone open,
 time dilated, health), or `test reset: failed (…)`, which fails the
-scenario. A game with no session (a two-game scenario's partner, which
+scenario. Our V on its way to the death screen (the death state's
+`DisplayDeathMenu`, `TandemRevive.DeathScreen`) fails it at once,
+`test reset: failed (our V is dead: …)`, and the harness stops the game
+for the scenario's `ensure` to start (`harness: our V is dead…`):
+wheels-host's car blew up under V 1 s before gunner-turret's reset,
+which then waited under the death screen until the harness gave up
+(2026-12-06). The reset is watched every frame, the world paused too
+(`TandemPause.Frame`): our V dying, or our pause menu up 120 frames,
+fails it. A game with no session (a two-game scenario's partner, which
 leaves before its reset) first gets V out of any vehicle and workspot
 as above (`test reset: start (solo, …)`; still in one after 5 s:
 `test reset: failed (solo: still mounted)`): the partner's V kept
@@ -161,7 +169,8 @@ Before that reset, `tools/scenario.sh`'s `run`:
   Then the mark, so the reset's own lines (above) are still the scenario's.
 - **repairs** what the reset cannot undo (`repair`, each a `harness:`
   line): our V dead on the death screen
-  (`revive: our V dies: death screen` since the last `playing`), saving
+  (`revive: our V dies: death screen` since the last `playing`, logged
+  as the death state starts it or as its menu opens), saving
   locked after a story not put back (`save: stays locked`, no
   `save: unlocked` since) or the game in the main menu (`main menu world:
 not a game` since, `exit-host`'s end): the game is stopped and the

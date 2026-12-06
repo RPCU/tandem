@@ -338,6 +338,18 @@ public class TandemRevive {
     return IsDefined(revive) && TandemReviveRules.Held(revive.m_life, revive.m_release);
   }
 
+  // The game's death screen is coming (its 3 s delay) or up: the death
+  // state set DisplayDeathMenu (HighLevelTransition
+  // .SetIsResurrectionAllowedBasedOnState, final.reds 2.50:283401, or
+  // RealDeath here), which only a new load clears. Only reads.
+  public static func DeathScreen(owner: ref<GameObject>) -> Bool {
+    if !IsDefined(owner) {
+      return false;
+    }
+    let psm = GameInstance.GetBlackboardSystem(owner.GetGame()).GetLocalInstanced(owner.GetEntityID(), GetAllBlackboardDefs().PlayerStateMachine);
+    return IsDefined(psm) && psm.GetBool(GetAllBlackboardDefs().PlayerStateMachine.DisplayDeathMenu);
+  }
+
   // Our V lies down or out and is not dying for real: the game's death
   // screen is not coming, so its fade to black must not start either
   // (IsDeathMenuBlocked's wrap, at the end of this file). Only reads.
