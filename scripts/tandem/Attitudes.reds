@@ -641,11 +641,13 @@ public class TandemAttitudes {
   }
 
   // (test, pair-npc-attitude) "npc attitude hostile|neutral [N]": NPC N we
-  // run, else the one nearest the first puppet, turned on that player's V the game's own way
+  // run, else the test NPC NearestOurs picks, turned on the first puppet's
+  // player's V the game's own way
   // (AIActionHelper.TryChangingAttitudeToHostile: its whole agent group on
   // the target's), or calmed (GameObject.ChangeAttitudeToNeutral); "npc
-  // attitude report": each proxy within 30 m, its attitude to our V and its
-  // owner's word.
+  // attitude target": the NPC it would pick, untouched; "npc attitude
+  // report": each proxy within 30 m, its attitude to our V and its owner's
+  // word.
   public func Command(command: String, system: ref<TandemSystem>) -> Void {
     let player = GetPlayer(this.m_game);
     let npcs = system.NpcsSync();
@@ -673,7 +675,12 @@ public class TandemAttitudes {
     let body = IsDefined(puppet) ? GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as GameObject : null;
     let target = named != 0u && npcs.Owns(named) ? GameInstance.FindEntityByID(this.m_game, npcs.EntityOfNpc(named)) as NPCPuppet : this.NearestOurs(body, npcs);
     if !IsDefined(target) || !IsDefined(body) {
-      TandemNative.Log("npc attitude: no NPC of ours near a puppet");
+      let known = npcs.Known();
+      TandemNative.Log(s"npc attitude: no NPC of ours near a puppet (puppet \(IsDefined(body)), \(ArraySize(known)) NPC(s) we run, named \(named))");
+      return;
+    }
+    if Equals(command, "npc attitude target") {
+      TandemNative.Log(s"npc attitude: target npc \(npcs.NpcOfEntity(target.GetEntityID())) \(TandemNames.Of(target.GetRecordID())) \(Vector4.Distance(target.GetWorldPosition(), body.GetWorldPosition())) m from player \(puppet.player)'s puppet");
       return;
     }
     let how = "neutral";
@@ -686,17 +693,24 @@ public class TandemAttitudes {
     TandemNative.Log(s"npc attitude: our npc \(npcs.NpcOfEntity(target.GetEntityID())) \(TandemNames.Of(target.GetRecordID())) to player \(puppet.player): \(EnumInt(GameObject.GetAttitudeTowards(target, body))) (\(how)), to our V \(EnumInt(GameObject.GetAttitudeTowards(target, player)))");
   }
 
-  // The NPC we run nearest a puppet, alive, within 20 m.
+  // The test NPC ("npc spawn", "npc hostile") we run nearest a puppet,
+  // alive, within 30 m. Read from the NPCs we run, not the targeting
+  // system's: asked around a puppet (GetNPCsAroundObject) it listed none
+  // while our hooligan stood within 13 m of it, shared for 5 s
+  // (pair-npc-attitude, 2026-12-06).
   private func NearestOurs(body: ref<GameObject>, npcs: ref<TandemNpcs>) -> ref<NPCPuppet> {
     if !IsDefined(body) {
       return null;
     }
+    let tests = GameInstance.GetDynamicEntitySystem().GetTaggedIDs(n"Tandem.Test");
+    let here = body.GetWorldPosition();
     let best: ref<NPCPuppet>;
-    let bestDistance = 20.0;
-    let around = body.GetNPCsAroundObject(20.0);
-    for npc in around {
-      let distance = Vector4.Distance(npc.GetWorldPosition(), body.GetWorldPosition());
-      if !npc.IsDead() && npcs.NpcOfEntity(npc.GetEntityID()) != 0u && !TandemOwn.IsProxy(this.m_game, npc.GetEntityID()) && distance < bestDistance {
+    let bestDistance = 30.0;
+    let known = npcs.Known();
+    for one in known {
+      let npc = GameInstance.FindEntityByID(this.m_game, one.id) as NPCPuppet;
+      let distance = IsDefined(npc) ? Vector4.Distance(npc.GetWorldPosition(), here) : bestDistance;
+      if distance < bestDistance && !one.dead && !npc.IsDead() && ArrayContains(tests, one.id) {
         best = npc;
         bestDistance = distance;
       }
