@@ -424,7 +424,7 @@ int KeepConversations() {
   }
   // The journal first: a scene is classed by it.
   if (g_journal.Quests() == 0)
-    return 0;
+    return -2; // the scripts hand over the journal's roots (JournalRoot)
   std::vector<std::uint64_t> wanted;
   {
     std::lock_guard _(g_lock);

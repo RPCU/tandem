@@ -134,8 +134,9 @@ public class TandemOpenWorld {
     // journal (core conversations.hpp): the journal's quests first, then the
     // mixed ones' quest options closed on our game while our quests are
     // frozen.
-    this.ReadJournal();
-    TandemStory.KeepConversations();
+    if TandemStory.KeepConversations() == -2 {
+      this.ReadJournal();
+    }
     if NotEquals(waiting, this.m_waiting) || !this.m_toldWaiting {
       this.m_waiting = waiting;
       this.m_toldWaiting = true;

@@ -24,7 +24,8 @@ bool CheckConversations();
 // Game thread, every few seconds on a guest: while our quests are frozen,
 // the scenes the hook asked about are loaded and classed, the mixed ones'
 // quest options closed (each once); not frozen, given back. How many scenes
-// are classed now (-1: the feature is off).
+// are classed now (-1: the feature is off; -2: frozen, the journal not read
+// yet: the scripts hand over its roots, JournalRoot).
 int KeepConversations();
 // Game thread (the freeze's end): every closed option given back, the
 // scenes let go (their verdicts kept).
