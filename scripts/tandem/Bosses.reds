@@ -17,8 +17,9 @@
 //   spots no higher than the owner's (a broken one breaks, the game's own
 //   way: DestroyWeakspot and Kill, as the bosses' components break theirs).
 // - Both: the game's own boss bar on our HUD for a boss in combat near our
-//   V, hostile to it, whoever it fights (vanilla shows it only for a boss
-//   whose threats hold our V: BossHealthBarGameController, BossCombatNotifier).
+//   V, hostile to a V of the session (ours or a puppet), whoever it fights
+//   (vanilla shows it only for a boss whose threats hold our V:
+//   BossHealthBarGameController, BossCombatNotifier).
 // - The owner: what vanilla gives "the player" when a boss's scripts react
 //   (a quickhack, a weak spot broken), given to the V that did it
 //   (TryStartCombatWithTarget, as BossStealthComponent and SasquatchComponent
@@ -530,7 +531,7 @@ public class TandemBosses {
       } else {
         let fighting = this.Fighting(body, npc);
         let distance = Vector4.Distance(npc.GetWorldPosition(), player.GetWorldPosition());
-        this.Bar(body, npc, player, fighting, distance);
+        this.Bar(body, npc, player, fighting, distance, system);
         ArrayPush(seen, body);
         ArrayPush(fights, fighting);
         ArrayPush(distances, distance);
@@ -562,9 +563,11 @@ public class TandemBosses {
 
   // The game's own boss bar: the event vanilla queues on the player when a
   // boss's threats hold it (BossHealthBarGameController.ReevaluateBossHealthBar),
-  // queued for a boss fighting any V near ours and hostile to ours.
-  private func Bar(body: ref<TandemBossBody>, npc: ref<NPCPuppet>, player: ref<PlayerPuppet>, fighting: Bool, distance: Float) -> Void {
-    let hostile = Equals(GameObject.GetAttitudeBetween(npc, player), EAIAttitude.AIA_Hostile);
+  // queued for a boss fighting near our V and hostile to a V of the session:
+  // the party's fight is ours (one fighting only the partner's V, neutral to
+  // ours, asked no bar on the host: boss-late-join 2026-12-06).
+  private func Bar(body: ref<TandemBossBody>, npc: ref<NPCPuppet>, player: ref<PlayerPuppet>, fighting: Bool, distance: Float, system: ref<TandemSystem>) -> Void {
+    let hostile = TandemBosses.HostileToAV(npc, player, system);
     // Hidden: Chimera's effect, or a boss the game gives no bar (vanilla's
     // AddBoss takes rarity Boss or MaxTac only: a barless Cerberus record
     // asked again every 0.5 s, never shown, boss-cerberus 2026-12-01).
@@ -573,6 +576,25 @@ public class TandemBosses {
     let word = TandemBossRules.BarFor(body.barSaid, false, true, fighting, distance, hostile, hidden);
     this.Notify(body, npc, player, word, "out of the fight");
     this.KeepBar(body, npc, player, word == 0 && body.barSaid && !hidden);
+  }
+
+  // Hostile to our V or to a partner's V (its puppet here). Vanilla drops a
+  // bar only for a boss friendly to the player (ReevaluateBossArray).
+  public static func HostileToAV(npc: ref<NPCPuppet>, player: ref<PlayerPuppet>, system: ref<TandemSystem>) -> Bool {
+    if Equals(GameObject.GetAttitudeBetween(npc, player), EAIAttitude.AIA_Hostile) {
+      return true;
+    }
+    if !IsDefined(system) {
+      return false;
+    }
+    let players = system.PuppetPlayers();
+    for p in players {
+      let puppet = system.PuppetOf(p);
+      if IsDefined(puppet) && Equals(GameObject.GetAttitudeBetween(npc, puppet), EAIAttitude.AIA_Hostile) {
+        return true;
+      }
+    }
+    return false;
   }
 
   // Vanilla's bar takes itself down when the boss leaves our V's threats
