@@ -18,9 +18,9 @@ mark
 cmd props push 2 toward "$prop/$prop_part"
 expect "props: pushed node $prop/$prop_part at [0-9.]+ m/s: ours" 5
 expect "props: $prop part $prop_part moves here: ours to say" 5
-expect_peer "prop $prop moves at \\(" 10
-expect_peer "prop $prop at rest at \\(" 20
-read -r rx ry rz < <(tail -n +$((peer_mark + 1)) "$peer_log" | grep -oE "prop $prop at rest at \([-0-9. ]+\)" | tail -1 | sed 's/.*(//; s/)//')
+expect_peer "prop $prop moves at \\([-0-9. ]+\\), part $prop_part\$" 10
+expect_peer "prop $prop at rest at \\([-0-9. ]+\\), part $prop_part\$" 20
+read -r rx ry rz < <(tail -n +$((peer_mark + 1)) "$peer_log" | grep -oE "prop $prop at rest at \([-0-9. ]+\), part $prop_part\$" | tail -1 | sed 's/.*(//; s/).*//')
 query body prop "$prop/$prop_part"
 read -r bx by bz how _ <<<"$body"
 expect_value "$how" = still

@@ -18,8 +18,8 @@ expect_value "$how" = still
 # The guest comes after: the record is all it hears of the piece.
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body male
 expect 'joined \(player [0-9]+' 30
-expect_peer "prop $prop at rest at \\(" 15
-read -r rx ry rz < <(tail -n +$((peer_mark + 1)) "$peer_log" | grep -oE "prop $prop at rest at \([-0-9. ]+\)" | tail -1 | sed 's/.*(//; s/)//')
+expect_peer "prop $prop at rest at \\([-0-9. ]+\\), part $prop_part\$" 15
+read -r rx ry rz < <(tail -n +$((peer_mark + 1)) "$peer_log" | grep -oE "prop $prop at rest at \([-0-9. ]+\), part $prop_part\$" | tail -1 | sed 's/.*(//; s/).*//')
 apart=$(awk -v a="$bx" -v b="$by" -v c="$bz" -v x="$rx" -v y="$ry" -v z="$rz" 'BEGIN { printf "%.3f", sqrt((a - x) ^ 2 + (b - y) ^ 2 + (c - z) ^ 2) }')
 note "our body at $bx $by $bz, the late guest's rest at $rx $ry $rz: $apart m apart"
 expect_value "$apart" '<' 0.25
