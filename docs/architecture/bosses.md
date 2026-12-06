@@ -16,7 +16,10 @@ A boss is an NPC of rarity Boss (`ScriptedPuppet.IsBoss`; the boss bar,
 (Phantom Liberty's). Its phases are status effects its own component puts
 on it, from its health (a listener on the Health pool) and from tags of
 effects the quest, its AI or a hack apply; its weak spots are entities of
-their own (`ScriptedWeakspotObject`). **Tandem before 2026-11-28**: the
+their own (`ScriptedWeakspotObject`). The rarity is each body's own (a
+proxy's could be none while its owner's NPC is a boss): a proxy takes its
+owner's (`NpcRarity`; progression.md, "A proxy's rarity"), so a boss's
+proxy is a boss too. **Tandem before 2026-11-28**: the
 boss pinned to its game, scaled, its threat of a guest's puppet a
 player's (`Threats.reds`), a guest's fire on its weak spots taken by its
 owner (`WeakSpotHit`), its proxy's health and death the owner's.

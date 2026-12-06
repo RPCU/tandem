@@ -69,6 +69,11 @@ public class TandemNpcKnown {
   public let levelSent: Float;
   public let healthSent: Float;
   public let levelAt: Float;
+  // Its rarity (1 + gamedataNPCRarity; 0: never said), HitShapeArmor over
+  // Armor and DamageReductionExplosion as last told (Levels.reds).
+  public let raritySent: Int32;
+  public let armorShareSent: Float;
+  public let blastSent: Float;
 }
 
 public class TandemNpcProxy {
@@ -146,6 +151,13 @@ public class TandemNpcProxy {
   // 0 or 1: none).
   public let healthMod: ref<gameStatModifierData>;
   public let healthFit: Float;
+  // Our modifiers for its owner's NPC's defences its rarity scales
+  // (Levels.reds; 0: none): HitShapeArmor over Armor, and
+  // DamageReductionExplosion.
+  public let armorMod: ref<gameStatModifierData>;
+  public let armorFit: Float;
+  public let blastMod: ref<gameStatModifierData>;
+  public let blastFit: Float;
   // Since when its body has been far from its owner's NPC (Check; 0: not).
   public let strayAt: Float;
   // When our controller was last given back to it (KeepController; 0: never).
@@ -371,6 +383,20 @@ public class TandemNpcs {
       let body = this.ProxyBody(proxy.id) as ScriptedPuppet;
       if IsDefined(body) {
         this.m_levels.Proxy(proxy, body, this.m_scaling.HealthFactor(npc, body.GetEntityID()));
+        this.ApplyHealth(proxy);
+      }
+    }
+  }
+
+  // An NPC's rarity and the defences it scales as its owner says (the
+  // host, or a guest for an NPC of its own), on our proxy of it if it is
+  // there (Levels.reds).
+  public func SetRarity(npc: Uint32, rarity: Int32, armorShare: Float, blast: Float) -> Void {
+    this.m_levels.OnRarity(npc, rarity, armorShare, blast);
+    let proxy = this.FindProxy(npc);
+    if IsDefined(proxy) && proxy.seenAt > 0.0 {
+      let body = this.ProxyBody(proxy.id) as ScriptedPuppet;
+      if IsDefined(body) && this.m_levels.Proxy(proxy, body, this.m_scaling.HealthFactor(npc, body.GetEntityID())) {
         this.ApplyHealth(proxy);
       }
     }
@@ -3431,11 +3457,16 @@ public class TandemNpcs {
     proxy.downHereAt = 0.0;
     proxy.laidAt = 0.0;
     proxy.layTries = 0;
-    // A new body: our level and health modifiers went with the old one.
+    // A new body: our level, health and defence modifiers went with the old
+    // one.
     proxy.levelMod = null;
     proxy.levelShift = 0.0;
     proxy.healthMod = null;
     proxy.healthFit = 1.0;
+    proxy.armorMod = null;
+    proxy.armorFit = 0.0;
+    proxy.blastMod = null;
+    proxy.blastFit = 0.0;
     TandemNative.Log(s"npcs: proxy \(proxy.npc) \(why): a new body, \(down ? "lying unconscious" : "standing")");
   }
 

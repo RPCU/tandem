@@ -183,6 +183,12 @@ public class TandemOutcomes {
           // A proxy's NPC's scripted kill of our V (Bosses.reds).
           npcs.Bosses().Killed(event, npcs);
           break;
+        case 18:
+          // Its owner's word on its rarity (any game): on our proxy of it.
+          if !npcs.Owns(event.npc) {
+            npcs.SetRarity(event.npc, event.level, event.damage, event.poise);
+          }
+          break;
         default:
           break;
       }
