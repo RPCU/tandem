@@ -3110,12 +3110,26 @@ public class TandemSystem extends ScriptableSystem {
         this.m_hostileReports += 1;
         // As vanilla's "inject combat target" does: hostile, a threat, and
         // a persistent one (it would otherwise drop while out of sight).
+        // Its target is the body itself (AIActionHelper.SetCommandCombatTarget):
+        // the tracker is told where the puppet is now, each report. Injected
+        // while the puppet stood 80 m off unseen, the threat kept that spot
+        // (InjectThreat skips a known threat): when the puppet came beside
+        // them, the gangers ran back to it and every shot of theirs was
+        // aimed to miss (pair-combat-target 2026-12-06, research §13.232).
         let source = Cast<Uint32>(TweakDBInterface.GetAIThreatPersistenceSourceRecord(t"AIThreatPersistenceSource.CommandInjectCombatTarget").EnumValue());
         for puppet in this.m_puppets {
           let body = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as GameObject;
           if IsDefined(body) {
             GameObject.ChangeAttitudeToHostile(npc, body);
             TargetTrackingExtension.InjectThreat(npc, body);
+            if IsDefined(tracker) {
+              let known: TrackedLocation; // assigned on every path: read only after ThreatFromEntity fills it
+              let at = body.GetWorldPosition();
+              if tracker.ThreatFromEntity(body, known) && Vector4.Distance(known.location.position, at) > 5.0 {
+                TandemNative.Log(s"npc hostile: player \(puppet.player)'s puppet believed \(Vector4.Distance(known.location.position, at)) m from where it is (seen \(known.visible)): told");
+              }
+              tracker.AddThreat(body, true, at, 1.0, -1.0, false);
+            }
             TargetTrackingExtension.SetThreatPersistence(npc, body, true, source);
           }
         }

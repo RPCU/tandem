@@ -2039,6 +2039,30 @@ host logs).
   V's distance (`combat::PuppetSightTick`, `Npcs.reds` `KeepSight`; a
   debug line `senses: our npc N … traces every target to D m`).
   [2.5-static] the mechanism; [2.5-untested] the fix
+- **Still blind with the override, on a guest that owns the gangers**
+  (pair-combat-target 13:29 and 06:34, 08:46, 07:06; main 4d80d2dc,
+  partner c the owner). The override was set (50 m), the gangers 12 to
+  15 m from the puppet, one facing it 0° (08:46) or 19° (13:29): detection
+  0, not visible for 5 s to the whole 25 s (07:06: one saw it 11 s after
+  it came). Not a height: the puppet stood at its V's height on the
+  partner (z 36.2 both). Every shot read visibility 0 there
+  (`TandemShouldHitAsPlayer` why 2), so the partner sent each one aimed
+  to miss (`0 let land`), and our game's vanilla miss offset
+  (`HandleMissed`, the shooter in low cover: muzzle 1.02 m over its
+  feet) aimed 3.9 to 4.3 m under our V: the bullet struck the pavement
+  5 m from the muzzle. The test's threat, injected while the puppet stood
+  80 m off unseen, kept that spot (`InjectThreat` skips a known threat):
+  the gangers ran back toward it, 73 m off, and stopped firing. The test
+  NPCs' report now tells their tracker where each puppet is
+  (`AddThreat`, every 5 s). The pair's trace (`0x1402819BC` → `0x14026837C`
+  → `0x140268234`): a new pair within `max(+0x140, +0x144)` of the
+  target, at an interval interpolated by distance per priority, the
+  priority from the types and an attitude read through the context's
+  vtable `+0x210` between the two entities; whether that reads the
+  agents' overrides or the groups' relation (the puppet's
+  `tandem_player_N` relations did not take: `engine alone: differs`) is
+  open. [2.5-verified] the readings; [2.5-static] the trace;
+  [2.5-untested] the test's fix
 
 ### 13.235 A boss's grab finds the Player collision layer alone: no puppet is on it (2026-12-06, `base\gameplay\game_effects\melee.es` read offline with `tools/archive/cr2w.py` from the archive cache, the boss-sasquatch logs of main d84e2489 and earlier, `final.reds (2.50)`; not run)
 
