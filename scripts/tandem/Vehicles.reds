@@ -255,6 +255,8 @@ public class TandemMoved {
   public let stalls: Int32;
   public let woken: Bool;
   public let teleportOnly: Bool;
-  // Held in the engine's kinematic state by us (the kinematic path).
+  // Held in the engine's kinematic state by us (the kinematic path); the
+  // times the engine took that hold away (moves::HoldLost).
   public let held: Bool;
+  public let holdLost: Int32;
 }

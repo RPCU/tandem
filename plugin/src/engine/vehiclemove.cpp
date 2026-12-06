@@ -23,6 +23,10 @@
 // whatever else moved it. A held car leaves that state (moves::LeavesTraffic)
 // through the same setter, as a vehicle AI command takes a crowd car out of
 // its lane (2725384453), and is never put back in: its lane spot is stale.
+// The engine may also take the hold bit away and put the car back in
+// traffic (a crowd car re-adopted after its hand-over): the hold is asked
+// again at every move (moves::MayHold), which sets it back and takes the
+// car out of traffic again.
 
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>
@@ -272,6 +276,13 @@ bool VehicleHeld(RED4ext::ent::Entity *entity) {
   return base && SetPhysicsState() &&
          (*reinterpret_cast<const std::uint32_t *>(base + kPhysicsState) & kDrivenKinematically) !=
              0;
+}
+
+std::int32_t VehiclePhysicsState(RED4ext::ent::Entity *entity) {
+  const auto *base = BodyOf(entity);
+  return base ? static_cast<std::int32_t>(
+                    *reinterpret_cast<const std::uint32_t *>(base + kPhysicsState) & 0x7FFFFFFF)
+              : -1;
 }
 
 bool HoldVehicle(RED4ext::ent::Entity *entity, bool on) {

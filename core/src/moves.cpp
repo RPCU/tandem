@@ -44,7 +44,10 @@ bool Same(bool first, float dx, float dy, float dz, float dot) {
 
 bool StaysAtRest(bool same, bool rested, float gap) { return same && rested && gap < kRestGap; }
 
-bool MayHold(bool hold, bool held, bool teleportOnly) { return hold && !held && !teleportOnly; }
+bool MayHold(bool hold, bool teleportOnly) { return hold && !teleportOnly; }
+bool HoldLost(bool held, std::int32_t state) {
+  return held && state >= 0 && (static_cast<std::uint32_t>(state) & kDrivenKinematically) == 0;
+}
 
 bool MovesKinematic(bool kinematic, bool hold, bool held, bool teleportOnly, bool first,
                     float gap) {

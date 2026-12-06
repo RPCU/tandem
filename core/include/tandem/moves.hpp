@@ -69,8 +69,16 @@ bool StaysAtRest(bool same, bool rested, float gap);
 // No world time passed (a pause): nothing is moved, but a first placement.
 inline constexpr bool Paused(bool first, float step) { return !first && step <= 0.0f; }
 
-// Held kinematic from its first placement (the kinematic path).
-bool MayHold(bool hold, bool held, bool teleportOnly);
+// Held kinematic from its first placement (the kinematic path), and the
+// hold asked again at every frame it is moved: the engine may take it away
+// (a crowd car of ours handed to another game had its hold bit gone and the
+// traffic bit back 1.6 s after the hold, then sat on its lane: pair-partner-
+// riders 2026-12-06, research §13.239). Asked again, the hold costs a read
+// unless the state changed.
+bool MayHold(bool hold, bool teleportOnly);
+// We held it (`held`) and the engine's physics state (`state`, -1 not
+// readable) has no hold bit now: said once per body.
+bool HoldLost(bool held, std::int32_t state);
 // Moved by the engine: the path on, held when it holds, a body that follows,
 // not its first placement, within kSnap.
 bool MovesKinematic(bool kinematic, bool hold, bool held, bool teleportOnly, bool first, float gap);

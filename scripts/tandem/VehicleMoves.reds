@@ -36,6 +36,8 @@ public class TandemVehicleMoves {
   private let m_snapStalled: Int32;
   private let m_snapOff: Int32;
   private let m_moveRefused: Int32;
+  // Holds the engine took away, asked again (moves::HoldLost).
+  private let m_holdLost: Int32;
   private let m_moveFollowed: Int32;
   private let m_moveStalledBodies: Int32;
   private let m_moveError: Float;
@@ -47,12 +49,13 @@ public class TandemVehicleMoves {
   // the crowd's lane drive (the traffic state, which a held car leaves:
   // moves::LeavesTraffic). The host's own crowd cars, proxies of a partner's
   // traffic, stalled 5 to 7 m from their place in pair sessions (2026-11-29
-  // to 12-06: the lane drive, research §13.239).
+  // to 12-06: the lane drive, research §13.239). The physics state's bits
+  // (§13.155): 0x1 traffic, 0x10 asleep, 0x100 our hold.
   public static func WhoDrives(car: ref<VehicleObject>) -> String {
     if !IsDefined(car) {
       return "no vehicle";
     }
-    return s"crowd pattern \(NameToString(car.TandemTrafficPattern())), a driver \(VehicleComponent.HasActiveDriverMounted(car.GetGame(), car.GetEntityID())), in traffic \(car.IsInTrafficPhysicsState())";
+    return s"crowd pattern \(NameToString(car.TandemTrafficPattern())), a driver \(VehicleComponent.HasActiveDriverMounted(car.GetGame(), car.GetEntityID())), in traffic \(car.IsInTrafficPhysicsState()), physics state \(TandemWheels.PhysicsState(car))";
   }
 
   // Farther than this from where its owner says it is, a body is put there
@@ -234,6 +237,7 @@ public class TandemVehicleMoves {
       moved.stalls = 0;
       moved.woken = false;
       moved.teleportOnly = false;
+      moved.holdLost = 0;
     }
     let step = now - moved.at;
     if !first && step <= 0.0 {
@@ -308,10 +312,23 @@ public class TandemVehicleMoves {
     // from its first placement (no fall or bounce on our ground, nothing of
     // our world pushes it); TickHeld gives its physics back once nothing
     // moves it.
-    if TandemMoveRules.MayHold(this.m_moveHold, moved.held, moved.teleportOnly) && TandemWheels.Hold(car, true) {
-      moved.held = true;
-      if !ArrayContains(this.m_held, moved) {
-        ArrayPush(this.m_held, moved);
+    // The hold is asked again at every move: the engine may take it away
+    // and put a crowd car back on its lane (research §13.239), which the
+    // hold takes it out of again.
+    if TandemMoveRules.MayHold(this.m_moveHold, moved.teleportOnly) {
+      let state = TandemWheels.PhysicsState(car);
+      if TandemMoveRules.HoldLost(moved.held, state) {
+        moved.holdLost += 1;
+        this.m_holdLost += 1;
+        if moved.holdLost == 1 {
+          TandemNative.Log(s"vehicles: body \(EntityID.ToDebugStringDecimal(id)) lost its kinematic hold (physics state \(state), \(TandemVehicleMoves.WhoDrives(car as VehicleObject))): held again");
+        }
+      }
+      if TandemWheels.Hold(car, true) {
+        moved.held = true;
+        if !ArrayContains(this.m_held, moved) {
+          ArrayPush(this.m_held, moved);
+        }
       }
     }
     // (A body not held yet: teleported this frame, held on a later one.)
@@ -387,7 +404,7 @@ public class TandemVehicleMoves {
     this.MovePath();
     let error = MaxF(this.m_moveError, this.m_moveErrorBefore);
     let path = this.m_moveHold ? "kinematic" : this.m_moveKinematic ? "velocity" : "teleport";
-    return s"moves: path \(path), \(this.m_movedKinematic) moved by the engine, \(ArraySize(this.m_held)) held kinematic now, \(this.m_heldReleased) given their physics back, \(this.m_movedTeleport) teleports (\(this.m_snapFirst) first placements, \(this.m_snapJump) over \(TandemVehicleMoves.SnapDistance()) m, \(this.m_snapStalled) of bodies that do not follow, \(this.m_snapOff) with the path off, \(this.m_snapNotHeld) not held yet), \(this.m_moveStalledBodies) body(ies) that do not follow, \(this.m_moveRefused) refused, \(this.m_rideHeld) frame(s) our seat's car was not teleported, largest error \(error) m in the last 10 to 20 s";
+    return s"moves: path \(path), \(this.m_movedKinematic) moved by the engine, \(ArraySize(this.m_held)) held kinematic now, \(this.m_heldReleased) given their physics back, \(this.m_movedTeleport) teleports (\(this.m_snapFirst) first placements, \(this.m_snapJump) over \(TandemVehicleMoves.SnapDistance()) m, \(this.m_snapStalled) of bodies that do not follow, \(this.m_snapOff) with the path off, \(this.m_snapNotHeld) not held yet), \(this.m_moveStalledBodies) body(ies) that do not follow, \(this.m_moveRefused) refused, \(this.m_rideHeld) frame(s) our seat's car was not teleported, largest error \(error) m in the last 10 to 20 s, \(this.m_holdLost) hold(s) the engine took away";
   }
 
   // (test: "vehicle move PATH") this run's path, over tandem.ini's; the
