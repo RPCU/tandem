@@ -290,7 +290,12 @@ each guest is back in their own world.
 
 The world and the story are the host's save. As a guest:
 
-- **You cannot save during a session** (the game says saving is disabled).
+- **Saving during a session saves your V only** (quick save or the pause
+  menu's Save): its level, skills, perks, items and money, never the
+  host's world. Your own save stays the world you left when you joined;
+  your V comes home to it with what it earned, at the trip home or at
+  your next load after a crash. (With `host_world = off`, saving leaves
+  the session for a moment, saves your own world, and joins again.)
 - **Your V keeps everything it earned**: XP, level, street cred, skill
   progress, perk points, money, loot, crafting parts, ammo, quest rewards
   (iconics included), items traded with other players, achievements.

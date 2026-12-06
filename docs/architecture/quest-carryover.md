@@ -335,10 +335,14 @@ the host.
   the items gone. In the save, the ledger and the inventory it describes
   are written by the same save and lost by the same load. That is the
   transaction the request asks for, with no code.
-- **What commits when.** Nothing is saved in a session (the guest's save
-  lock). Everything the session earned sits in the running game and in the
-  ledger in memory. The first save after the guest's own world is back
-  writes both. A crash, a vanished host followed by a crash, or a load
+- **What commits when.** No save of the game is made in a session (the
+  guest's save lock). Everything the session earned sits in the running
+  game and in the ledger in memory. The first save after the guest's own
+  world is back writes both. With the host's world on, the V's record
+  carries both too (`progression.md`, "The trip home": every 5 s, and
+  whole when the guest saves, its save keys saving its V alone: "A guest's
+  save in a session"), given together at the next load of the join's
+  save. Without it, a crash, a vanished host followed by a crash, or a load
   before that save loses both, together.
 - **Idempotent.** Paying is keyed on (quest, reward): a resend, a rejoin
   or the same gig with another host pays once. Loading the words twice, or
