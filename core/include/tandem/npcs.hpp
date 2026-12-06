@@ -58,9 +58,19 @@ Density DensityStep(float share, float current);
 
 // ---- Sharing the NPCs we run (Share) ----
 
-// What one round shares at most (the nearest first; protocol.hpp
+// A game shows each NPC another game runs by a body in one of the plugin's
+// puppet slots (Runtime::kMaxPuppets), the other Vs' puppets among them.
+// An owner shares at most what a receiver can hold (kMaxShared, Shares):
+// sharing up to 160 at the Kabuki market (124 to 130 NPCs within 100 m,
+// riders and the unlisted near ones with them) took every slot of a guest,
+// whose last proxies stood without our controller ("no room", proof-seated
+// 2026-12-06).
+inline constexpr std::int32_t kPuppetSlots = 128;
+inline constexpr std::int32_t kOtherVs = 3; // kMaxPlayers - 1 (npcs_test)
+inline constexpr std::int32_t kMaxShared = kPuppetSlots - kOtherVs;
+// What one round's states carry at most (the nearest first; protocol.hpp
 // kMaxNpcsShared: a busy street had 78 within the 100 m share).
-inline constexpr std::int32_t kMaxShared = 160;
+inline constexpr std::int32_t kMaxListed = 160;
 // Within this of a V an NPC's place goes 30 times a second, not 10.
 inline constexpr float kNearRange = 35.0f;
 inline constexpr float kNearInterval = 0.03f;
@@ -88,6 +98,26 @@ bool Candidate(std::int32_t count, bool riding, bool dead, bool puppet, bool pro
 // 2026-12-06).
 inline constexpr float kUnlistedReach = 12.0f;
 bool Unlisted(bool ours, bool candidate, bool crowd, float distance);
+
+// The budget: which of the NPCs a round looks at are shared, so that a
+// receiver holds every proxy of ours (kMaxShared). Each NPC's kind
+// (ShareKind): not counted (neither ours nor a candidate, or ours dead or
+// knocked out: its proxy holds no slot), a candidate, one we share, or one
+// we share or a candidate that is shared whatever the budget (a quest NPC,
+// a police unit, one in a fight, a proxy taken over: Npcs.reds
+// KeepsShared). The kept ones
+// first, then the nearest; one we share counts kStickMetres nearer than it
+// is (a step's difference swaps nothing). Per NPC: Stays (as it is: one
+// we share kept, or not counted), Admit (a candidate looked at), Waits (a
+// candidate past the budget), Cut (one we share past it: it leaves the
+// shared world, a candidate again). The kept and those not counted are
+// never cut.
+enum class ShareKind : std::uint8_t { Other = 0, Candidate = 1, Shared = 2, Kept = 3, Urgent = 4 };
+ShareKind KindOf(bool candidate, bool ours, bool dead, bool keeps);
+inline constexpr float kStickMetres = 10.0f;
+enum class Budgeted : std::uint8_t { Stays = 0, Admit = 1, Waits = 2, Cut = 3 };
+std::vector<Budgeted> Shares(std::span<const float> distances, std::span<const ShareKind> kinds,
+                             std::int32_t budget);
 
 enum class Admit : std::uint8_t {
   Wait = 0,       // a player that may cover it is unplaced: not this round
@@ -244,6 +274,24 @@ std::int32_t Lend(bool lent, bool inScene, float metres, bool ourVHeld);
 // Its controller once its body has had kRigLoad to load.
 inline constexpr float kRigLoad = 2.0f;
 bool ControllerDue(float seenAt, float now);
+// A proxy's body needs a puppet slot and none is free (the owners of a
+// session of more than two together past kMaxShared): the farthest idle
+// proxy that holds one gives it up, if farther than the new one, and takes
+// one again once one is free. Idle: not seated, and in a workspot or
+// mounted (they place it: our controller is off it) or standing
+// (kIdleSpeed). The answer: its index; kSlotWait: the new one waits (every
+// idle one is nearer), asked again after kSlotRetry; kSlotNone: none idle,
+// a true "no room".
+inline constexpr float kIdleSpeed = 0.3f;
+inline constexpr float kSlotRetry = 1.0f;
+inline constexpr std::int32_t kSlotWait = -1, kSlotNone = -2;
+// A proxy holds a slot once ready (Npcs.reds Ready), until dead or down.
+bool HoldsSlot(bool ready, bool dead, bool down);
+// One waiting for a slot is asked again kSlotRetry on.
+bool SlotDue(bool waits, float since, float now);
+bool SlotIdle(bool seated, bool keptByUs, float speed);
+std::int32_t SlotFrom(std::span<const float> distances, const std::vector<bool> &idle,
+                      float newcomer);
 
 // ---- An NPC's outcome (npcs.md, "Outcomes") ----
 

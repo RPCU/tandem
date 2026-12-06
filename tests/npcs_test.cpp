@@ -4,6 +4,7 @@
 
 #include "tandem/npcs.hpp"
 
+#include "tandem/endpoint.hpp"
 #include "tandem/protocol.hpp"
 #include "tandem/regions.hpp"
 
@@ -173,6 +174,96 @@ TEST_CASE("npcs: one we run is seen whatever the room, shared while there is som
   CHECK(npcs::Listed(false, 0, false, false) == 0);
   CHECK(npcs::Listed(true, 0, true, false) == 0);
   CHECK(npcs::Listed(true, 0, false, true) == 0);
+}
+
+TEST_CASE("npcs: an owner shares no more than a receiver's puppet slots hold") {
+  // Every other V's puppet and every proxy of one owner fit one game.
+  static_assert(npcs::kOtherVs + 1 == static_cast<std::int32_t>(kMaxPlayers));
+  static_assert(npcs::kMaxShared + npcs::kOtherVs == npcs::kPuppetSlots);
+  static_assert(npcs::kMaxListed == static_cast<std::int32_t>(proto::kMaxNpcsShared));
+  static_assert(npcs::kMaxShared <= npcs::kMaxListed);
+}
+
+TEST_CASE("npcs: a round's kinds: a candidate, ours, ours kept whatever the budget") {
+  using K = npcs::ShareKind;
+  CHECK(npcs::KindOf(true, false, false, false) == K::Candidate);
+  CHECK(npcs::KindOf(true, false, false, true) == K::Urgent);
+  CHECK(npcs::KindOf(false, true, false, false) == K::Shared);
+  CHECK(npcs::KindOf(false, true, false, true) == K::Kept);
+  // Dead or knocked out: its proxy holds no slot.
+  CHECK(npcs::KindOf(false, true, true, true) == K::Other);
+  CHECK(npcs::KindOf(false, false, false, true) == K::Other);
+}
+
+TEST_CASE("npcs: over the budget the nearest are shared, the farthest wait or leave") {
+  using K = npcs::ShareKind;
+  using B = npcs::Budgeted;
+  const auto shares = [](std::vector<float> d, std::vector<K> k, std::int32_t budget) {
+    return npcs::Shares(d, k, budget);
+  };
+  // Room for all: nothing cut.
+  CHECK(shares({50.f, 10.f, 90.f}, {K::Candidate, K::Shared, K::Candidate}, 3) ==
+        std::vector<B>{B::Admit, B::Stays, B::Admit});
+  // Two places: the farthest candidate waits.
+  CHECK(shares({50.f, 10.f, 90.f}, {K::Candidate, K::Shared, K::Candidate}, 2) ==
+        std::vector<B>{B::Admit, B::Stays, B::Waits});
+  // One we share far off leaves for a candidate more than 10 m nearer...
+  CHECK(shares({80.f, 30.f}, {K::Shared, K::Candidate}, 1) == std::vector<B>{B::Cut, B::Admit});
+  // ...and stays for one a step nearer (no swap back and forth).
+  CHECK(shares({80.f, 75.f}, {K::Shared, K::Candidate}, 1) == std::vector<B>{B::Stays, B::Waits});
+  // The kept ones come first, even far, and even past the budget.
+  CHECK(shares({95.f, 5.f, 30.f}, {K::Kept, K::Candidate, K::Shared}, 2) ==
+        std::vector<B>{B::Stays, B::Admit, B::Cut});
+  CHECK(shares({95.f, 96.f, 5.f}, {K::Kept, K::Kept, K::Shared}, 1) ==
+        std::vector<B>{B::Stays, B::Stays, B::Cut});
+  // A quest NPC or one in a fight comes in whatever the budget.
+  CHECK(shares({90.f, 5.f}, {K::Urgent, K::Shared}, 1) == std::vector<B>{B::Admit, B::Cut});
+  // Those not counted are never cut, and take no room.
+  CHECK(shares({1.f, 2.f}, {K::Other, K::Candidate}, 1) == std::vector<B>{B::Stays, B::Admit});
+  // The Kabuki market: 130 within the share, the 5 farthest wait.
+  std::vector<float> d;
+  std::vector<K> k;
+  for (int i = 0; i < 130; ++i) {
+    d.push_back(static_cast<float>(130 - i));
+    k.push_back(i % 2 ? K::Shared : K::Candidate);
+  }
+  const auto out = npcs::Shares(d, k, npcs::kMaxShared);
+  int waits = 0, cut = 0;
+  for (const auto b : out) {
+    waits += b == B::Waits ? 1 : 0;
+    cut += b == B::Cut ? 1 : 0;
+  }
+  CHECK(waits == 5);
+  CHECK(cut == 0);
+  // The nearest (the last ones) all in.
+  for (std::size_t i = 10; i < out.size(); ++i)
+    CHECK((out[i] == B::Admit || out[i] == B::Stays));
+}
+
+TEST_CASE("npcs: no slot free: the farthest idle proxy gives its slot up, else the new one waits") {
+  // idle(seated, kept by our controller, speed)
+  CHECK(npcs::SlotIdle(false, false, 3.0f)); // a workspot places it
+  CHECK(npcs::SlotIdle(false, true, 0.1f));  // standing
+  CHECK_FALSE(npcs::SlotIdle(false, true, 1.2f));
+  CHECK_FALSE(npcs::SlotIdle(true, false, 0.0f));
+  // Who holds one: a ready proxy, alive and up.
+  CHECK(npcs::HoldsSlot(true, false, false));
+  CHECK_FALSE(npcs::HoldsSlot(false, false, false));
+  CHECK_FALSE(npcs::HoldsSlot(true, true, false));
+  CHECK_FALSE(npcs::HoldsSlot(true, false, true));
+  // One waiting asks again a second on.
+  CHECK(npcs::SlotDue(false, 10.0f, 10.0f));
+  CHECK_FALSE(npcs::SlotDue(true, 10.0f, 10.5f));
+  CHECK(npcs::SlotDue(true, 10.0f, 11.0f));
+  CHECK(npcs::SlotDue(true, 10.0f, 2.0f)); // a new game's clock
+  const std::vector<float> d{20.f, 80.f, 60.f, 90.f};
+  // The farthest idle one (90 m is walking).
+  CHECK(npcs::SlotFrom(d, {true, true, true, false}, 30.f) == 1);
+  // Every idle one nearer than the new one: it waits.
+  CHECK(npcs::SlotFrom(d, {true, true, true, false}, 85.f) == npcs::kSlotWait);
+  // None idle: a true "no room".
+  CHECK(npcs::SlotFrom(d, {false, false, false, false}, 5.f) == npcs::kSlotNone);
+  CHECK(npcs::SlotFrom({}, {}, 5.f) == npcs::kSlotNone);
 }
 
 TEST_CASE(

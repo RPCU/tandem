@@ -12,6 +12,7 @@
 #include "tandem/interact.hpp"
 #include "tandem/interpolation.hpp"
 #include "tandem/lagcomp.hpp"
+#include "tandem/npcs.hpp"
 #include "tandem/pose.hpp"
 #include "tandem/presence.hpp"
 #include "tandem/protocol.hpp"
@@ -883,11 +884,18 @@ public:
 
   // Puppets: which entity draws which player. Read lock-free on the animation
   // thread (by entity hash only), written on the game thread.
-  // 128: the other players and the NPC proxies of the 100 m share (64 an
-  // owner; 64 slots were full on a guest at a Kabuki crossing, 2026-11-23).
-  static constexpr std::size_t kMaxPuppets = 128;
+  // The other players and the NPC proxies of the 100 m share (64 slots were
+  // full on a guest at a Kabuki crossing, 2026-11-23): an owner shares no
+  // more than these hold (npcs::kPuppetSlots, kMaxShared).
+  static constexpr std::size_t kMaxPuppets = npcs::kPuppetSlots;
   void RegisterPuppet(proto::PlayerId player, std::uint64_t entityHash);
   void UnregisterPuppet(proto::PlayerId player);
+  // Slots free now (a proxy's body waits, or takes an idle one's: npcs::SlotFrom).
+  std::int32_t PuppetRoom() const;
+  // The NPC proxies' slots, when the session stops: a world that goes away
+  // takes its proxies with it, and Npcs.reds Stop freed none of their slots
+  // (stale entities, kept into the next session).
+  void ForgetNpcPuppets();
   proto::PlayerId PuppetPlayer(std::uint64_t entityHash) const;
   // The animation thread saw a puppet whose movement needs our controller.
   void RequestController(std::uint64_t entityHash);

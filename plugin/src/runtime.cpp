@@ -607,6 +607,7 @@ void Runtime::Stop() {
     Observer::Get().SessionEnded();
   }
   m_you.store(0);
+  ForgetNpcPuppets();
   {
     std::lock_guard _(m_heldLock);
     m_heldPuppets.clear();
@@ -2551,6 +2552,24 @@ void Runtime::RegisterPuppet(proto::PlayerId player, std::uint64_t entityHash) {
 void Runtime::UnregisterPuppet(proto::PlayerId player) {
   for (auto &slot : m_puppets) {
     if (slot.player.load() == player && slot.entity.load() != 0) {
+      slot.player.store(0);
+      slot.entity.store(0);
+      slot.wantsController.store(false);
+      slot.keepsController.store(false);
+    }
+  }
+}
+
+std::int32_t Runtime::PuppetRoom() const {
+  std::int32_t room = 0;
+  for (const auto &slot : m_puppets)
+    room += slot.entity.load(std::memory_order_acquire) == 0 ? 1 : 0;
+  return room;
+}
+
+void Runtime::ForgetNpcPuppets() {
+  for (auto &slot : m_puppets) {
+    if (slot.player.load() >= kNpcPuppetBase && slot.entity.load() != 0) {
       slot.player.store(0);
       slot.entity.store(0);
       slot.wantsController.store(false);

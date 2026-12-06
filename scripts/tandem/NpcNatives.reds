@@ -41,6 +41,12 @@ public native class TandemNpcRules extends IScriptable {
   public static native func Candidate(count: Int32, riding: Bool, dead: Bool, puppet: Bool, proxy: Bool, body: Bool, hidden: Bool, distance: Float) -> Bool
   // An NPC the targeting system does not list is looked at (npcs::Unlisted).
   public static native func Unlisted(ours: Bool, candidate: Bool, crowd: Bool, distance: Float) -> Bool
+  // The budget a receiver holds (npcs::KindOf: 0 not counted, 1 candidate,
+  // 2 shared, 3 kept, 4 a candidate shared whatever; Shares, per NPC: 0 stays, 1 admit, 2 waits, 3 cut;
+  // CountOf: how many of a verdict).
+  public static native func ShareKind(candidate: Bool, ours: Bool, dead: Bool, keeps: Bool) -> Int32
+  public static native func Shares(distances: array<Float>, kinds: array<Int32>, budget: Int32) -> array<Int32>
+  public static native func CountOf(values: array<Int32>, value: Int32) -> Int32
   public static native func AdmitNew(unplaced: Bool, assumeTogether: Bool, covered: Bool, ridesUnshared: Bool, engaged: Bool, vendorBuried: Bool, hides: Bool, twin: Bool) -> Int32
   // Seated in a vehicle (npcs::RideOf): 0 as any other, 1 a rider of one
   // we hold back, 2 waits for its vehicle, 3 leaves the shared world.
@@ -90,6 +96,12 @@ public native class TandemNpcRules extends IScriptable {
   public static native func Lendable(inScene: Bool, crowd: Bool, vendor: Bool) -> Bool
   public static native func Lend(lent: Bool, inScene: Bool, metres: Float, ourVHeld: Bool) -> Int32
   public static native func ControllerDue(seenAt: Float, now: Float) -> Bool
+  // No puppet slot free (npcs::HoldsSlot, SlotDue, SlotIdle, SlotFrom: an
+  // index, -1 the new one waits, -2 none idle).
+  public static native func HoldsSlot(ready: Bool, dead: Bool, down: Bool) -> Bool
+  public static native func SlotDue(waits: Bool, since: Float, now: Float) -> Bool
+  public static native func SlotIdle(seated: Bool, keptByUs: Bool, speed: Float) -> Bool
+  public static native func SlotFrom(distances: array<Float>, idle: array<Bool>, newcomer: Float) -> Int32
   // An NPC's outcome (0 up, 1 down alive, 2 dead): 0 keep, 1 down, 2 kill,
   // 3 a new body.
   public static native func ShowOutcome(ours: Int32, owner: Int32) -> Int32

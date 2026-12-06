@@ -59,6 +59,72 @@ public abstract class VmStubsNpcShare {
     return 1 + (count < 160 ? 2 : 0);
   }
 
+  // The budget (kMaxShared 125, kStickMetres 10): TandemVmSetInt("budget",
+  // N) sets another.
+  public static func TandemNpcRules_MaxShared() -> Int32 {
+    let budget = TandemVmGetInt("budget");
+    return budget > 0 ? budget : 125;
+  }
+
+  public static func TandemNpcRules_ShareKind(candidate: Bool, ours: Bool, dead: Bool, keeps: Bool) -> Int32 {
+    if candidate {
+      return keeps ? 4 : 1;
+    }
+    if !ours || dead {
+      return 0;
+    }
+    return keeps ? 3 : 2;
+  }
+
+  public static func TandemNpcRules_Shares(distances: array<Float>, kinds: array<Int32>, budget: Int32) -> array<Int32> {
+    let out: array<Int32>;
+    let room = budget;
+    let i = 0;
+    while i < ArraySize(kinds) {
+      ArrayPush(out, kinds[i] == 4 ? 1 : 0);
+      if kinds[i] == 3 || kinds[i] == 4 {
+        room -= 1;
+      }
+      i += 1;
+    }
+    // Each counted one's place among them, nearest first (stable).
+    i = 0;
+    while i < ArraySize(kinds) {
+      if kinds[i] == 1 || kinds[i] == 2 {
+        let key = kinds[i] == 2 ? distances[i] - 10.0 : distances[i];
+        let place = 0;
+        let j = 0;
+        while j < ArraySize(kinds) {
+          if kinds[j] == 1 || kinds[j] == 2 {
+            let other = kinds[j] == 2 ? distances[j] - 10.0 : distances[j];
+            if other < key || (other == key && j < i) {
+              place += 1;
+            }
+          }
+          j += 1;
+        }
+        let fits = place < room;
+        if kinds[i] == 1 {
+          out[i] = fits ? 1 : 2;
+        } else {
+          out[i] = fits ? 0 : 3;
+        }
+      }
+      i += 1;
+    }
+    return out;
+  }
+
+  public static func TandemNpcRules_CountOf(values: array<Int32>, value: Int32) -> Int32 {
+    let n = 0;
+    for v in values {
+      if v == value {
+        n += 1;
+      }
+    }
+    return n;
+  }
+
   public static func TandemNpcRules_WakeDue(wokeAt: Float, now: Float) -> Bool {
     return wokeAt > 0.0 && now - wokeAt >= 1.5;
   }
@@ -319,6 +385,29 @@ public class TandemVmTestNpcShare {
     TandemVmSetInt("covered", 0);
     npcs.VmTestShare(1.1);
     TandemVmEqualStr(TandemVmGetStr("spawn"), "1 Character.Test at 5 0 0;", "uncovered: the near one, not the one 110 m away");
+  }
+
+  // No more than a receiver's puppet slots hold (npcs::Shares): the farther
+  // one waits; a new one far nearer takes the place of the one we share.
+  public static func TestBudget() -> Void {
+    VmScene.Reset();
+    TandemVmSetInt("host", 1);
+    TandemVmSetInt("you", 1);
+    TandemVmSetInt("budget", 1);
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    VmScene.Npc(9111ul, t"Character.Test", new Vector4(50.0, 0.0, 0.0, 1.0));
+    VmScene.Npc(9112ul, t"Character.Test", new Vector4(80.0, 0.0, 0.0, 1.0));
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    npcs.VmTestShare(1.0);
+    TandemVmEqualStr(TandemVmGetStr("spawn"), "1 Character.Test at 50 0 0;", "the nearer one only");
+    TandemVmEqualStr(TandemVmGetStr("log"), "npcs: the budget of 1 a game can show: 0 we shared went, 1 farther wait (on our screen only)", "said");
+    VmScene.Npc(9113ul, t"Character.Test", new Vector4(5.0, 0.0, 0.0, 1.0));
+    npcs.VmTestShare(1.1);
+    TandemVmEqualStr(TandemVmGetStr("spawn"), "1 Character.Test at 50 0 0;2 Character.Test at 5 0 0;", "the near one in");
+    TandemVmEqualStr(TandemVmGetStr("gone"), "1 0 by 0;", "the one 50 m away out");
+    TandemVmEqualStr(npcs.VmTestCounts(), "known 1 proxies 0", "one shared");
+    TandemVmSetInt("budget", 0);
   }
 
   // Health said again on a change of a hundredth, poise on its own steps.
