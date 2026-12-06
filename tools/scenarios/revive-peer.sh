@@ -8,6 +8,8 @@ expect 'revive: another player is here: our V goes down instead of dying' 20
 # An earlier scenario's revive must not make this fall an "out" (300 s cooldown).
 cmd revive fresh
 expect 'revive fresh: no recent revive' 5
+# What blocks the menus and phone before the fall (the save may hold some).
+query before restrictions
 cmd revive down
 expect 'revive: our V is down \(revivable\)' 10
 expect 'our V: life 1' 5
@@ -23,6 +25,10 @@ expect 'revive: tandem-peer is reviving us' 5
 expect_peer 'revived player 1' 15
 expect 'revive: revived by tandem-peer' 5
 expect 'revive: our V is up at 40 %' 15
+# The death's menu and phone blocks taken off again, the save's own kept.
+expect 'revive: what our death put on taken off: ' 5
+query after restrictions
+expect_value "$after" = "$before"
 # Up from the health floor, as the game holds it.
 query up health
 expect_changed "$down" "$up" up

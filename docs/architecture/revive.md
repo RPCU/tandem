@@ -78,7 +78,10 @@
   being down, out or dying: the life sent to the others, the hold on the
   state machine, a pending death after leaving (`TandemSystem.LeftDown`,
   which also locks saving), the HUD bar, NPC senses, the death state's
-  `dying` screen effect; 2 s later the state machine must be past its
+  `dying` screen effect, and what the game's death put on V
+  (`PlayerPuppet.OnDeath`, wrapped: `BlockAllMenu`, `NoPhone`, the phone
+  forced hidden; the stacks V held before the death are noted and kept,
+  `revive::StacksOff`, `PhoneViewBack`); 2 s later the state machine must be past its
   death state (`Vitals` 0), else its death effects are ended by hand. The
   leave-while-down death looks at the state at that moment and does
   nothing for a V that is up or being stood up; the god-mode floor stays

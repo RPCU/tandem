@@ -34,9 +34,15 @@ the `revive-*` scenarios pass.
   45083, health 100 %, or 20 % `IsMultiplayer()`). `ResurrectDecisions`
   (528747) leaves when the `SecondHeart` effect has run out. Whether that
   effect also starts the cyberware's cooldown is unknown. [2.5-untested]
-- No `gameDeathEvent` while Immortal, so none of `PlayerPuppet.OnDeath`
-  (45314: `BlockAllMenu`, autosaves invalidated) happens to a downed V.
-  [2.5-untested] Doubt: a V under that override, the floor's way into the
+- `PlayerPuppet.OnDeath` (45314; final.reds 2.50:49555) closes the radial wheel
+  and the phone (`UI_ComDevice.PhoneVisibility` = `ForceHide`, which no
+  script sets back), applies `GameplayRestriction.BlockAllMenu` and
+  `NoPhone` (one stack each, no instigator), invalidates autosaves;
+  `OnResurrected` (:49488) takes none of it off. Our override being
+  refused (§13.224), a downed V dies so: the effects stayed on a revived V
+  (#628, 2026-12-06); `Revive.reds` notes the stacks before the death and
+  takes off the rest on getting up. [2.5-untested] Earlier belief, wrong
+  since the override is refused: no `gameDeathEvent` while Immortal. Doubt: a V under that override, the floor's way into the
   death state turned off for a test (only `GetIsDead` let in), still went
   down while rifle hits kept coming (pair-arms, 2026-12-05); a test's
   `god on` now makes the override Invulnerable (`Revive.reds` `Override`).

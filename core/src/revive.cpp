@@ -40,6 +40,14 @@ float UpHealth(bool ours, bool protect) {
   return protect ? kSecondHeartHealth : -1.0f;
 }
 
+std::uint32_t StacksOff(bool seen, std::uint32_t before, std::uint32_t now) {
+  return seen && now > before ? now - before : 0;
+}
+
+std::int32_t PhoneViewBack(bool seen, std::int32_t before, std::int32_t now) {
+  return seen && now == kPhoneForceHide && before != kPhoneForceHide ? before : -1;
+}
+
 Fall FallOf(bool protect, std::int32_t life, std::int32_t upOthers, bool host, bool testOut,
             bool forceKilled, float now, float revivedAt) {
   if (!protect || life != kUp)
