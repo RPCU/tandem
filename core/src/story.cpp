@@ -711,6 +711,10 @@ bool HeldFrozen(FreezePhase phase, FrozenNode node) {
            (node == FrozenNode::Conversation || node == FrozenNode::OwnConversation));
 }
 
+FreezePhase StartedPhase(FreezePhase own, FreezePhase started) {
+  return own == FreezePhase::Story ? started : own;
+}
+
 bool SameState(std::int32_t now, std::int32_t before) {
   return now <= 1 ? before <= 1 : now == before;
 }

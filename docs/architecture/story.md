@@ -708,7 +708,16 @@ openworld.hpp`, `engine/mappins.cpp`, the freeze's activity class in
       street events and story: Mr. Hands' gigs (`ep1_street_stories`), its
       dynamic events, convoys and drones, mini and world stories. Their
       root, `ep1_open_world`, is a story phase's child and is in no list
-      (it would run its activities as the open world). Before, every
+      (it would run its activities as the open world); its phase nodes are
+      the phase they start (`story::StartedPhase`, the node's
+      `phaseResource`): it starts the community and the gate behind
+      Dogtown's unfreezing trigger, and as V entered Dogtown the freeze
+      refused those nodes as the story's: neither ran on a guest
+      (`openworld-dogtown`, 2026-12-06; research `engine/story.md`
+      §13.168). Its street stories, sandbox activities, dynamic events,
+      convoys and drones wait on `ep1_side_content` in its own graph: on a
+      guest whose own Dogtown is shut they do not start (the host's world
+      fact does not reach that frozen node). Before, every
       Dogtown phase was a story phase on a guest: all of Dogtown's open
       world waited for the whole session, apart too. Its pins: a world
       encounter's (`Zzz12_WorldEncounterVariant`) and every pin of the
