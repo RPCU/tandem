@@ -426,15 +426,15 @@ callers, our functions' returns (`Class.Func(...)`: that class's; a
 parameter: what this call gives it), a native's C++ returns, the Text.reds
 text of the key a `TandemText` call names (any key's when the key is not
 plain), a C++ struct's text field declared by one struct only, `{}`
-arguments) and typed as printed: a script Float is `60.000000`, `{:.0f}`
+arguments (of a format passed in, each text it can be)) and typed as printed: a script Float is `60.000000`, `{:.0f}`
 digits. Any other value stands for at most three words, none ending with a
 colon (a line's last one, any number): a value never holds the `subsystem: `
 a pattern begins with. A value whose regex would pass 40000 characters
 gives up its longest alternatives first, each a value too long to follow: a
 pattern that needs that value's words is unproven, said as such, as is one
-matched only by a line of another topic whose values can be any text
-(words and `: ` run on: `nothing after …:` answered release-protocol's
-refusals). Pattern and format become automata and their product is searched.
+matched only by a line whose values can be any text (words and `: ` run
+on), its own text without the words the pattern's topic begins with
+(`nothing after …:` answered release-protocol's refusals). Pattern and format become automata and their product is searched.
 A finding names the formats nearest to the pattern; `-v` shows which format
 answers each pattern. It catches the rewordings and the Float formatting
 that failed scenarios in game, not a changed order of events (`0 -> 3`

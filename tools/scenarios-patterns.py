@@ -26,7 +26,8 @@ of the texts it returns (Class.Func: that class's), to a native the texts
 its C++ returns; an index into a list of texts one of them; TandemText's
 text of a key the English text of that key (of any, the key not plain); a
 C++ struct's text field, declared by one struct alone, what its brace inits
-and assignments give it; a {} of std::format its argument. The scripts
+and assignments give it; a {} of std::format its argument (a format
+passed in, a lambda's too: each text it can be). The scripts
 print a Float as 60.000000, an Int as digits, a Bool as true or false
 (types from the declarations); C++'s {:.1f} is digits with one decimal, {:x}
 hexadecimal.
@@ -35,7 +36,8 @@ colon (a name, a number, a record, not a sentence of the pattern); a line's
 last one any number of words (a reason, a text). A value whose regex would
 pass LONGEST gives up its longest alternatives, each a value too long to
 follow: a match that needs its words is unproven, reported as such; so is a
-match only by a line of another topic whose values can make any text.
+match only by a line whose values can make any text, its own text without
+the words the pattern's topic begins with.
 
 A pattern passes when some format can produce a line in which it finds a
 match: both become automata (the pattern through Python's regex parser, read
@@ -554,21 +556,36 @@ class Source:
         if j <= 0:
             return None
         start = j
-        before = toks[j - 1]
-        if before[1] == "]" and not self.reds:
-            return self.lambda_name(j - 1)
+        before = j - 1
+        if toks[before][1] == ">" and not self.reds:  # [n]<typename... A>(A... a) {
+            depth = 0
+            while before >= max(j - 40, 0) and not (toks[before][1] == "<" and depth == 1):
+                if toks[before][0] == "op":
+                    depth += {">": 1, "<": -1}.get(toks[before][1], 0)
+                before -= 1
+            before = before - 1 if before >= 1 and toks[before - 1][1] == "]" else j - 1
+        if toks[before][1] == "]" and not self.reds:
+            name = self.lambda_name(before)
+            if name:  # (its parameters: what its calls give them, config.cpp's Bad)
+                self.parameters(name, start)
+            return name
         if self.reds and not (j >= 2 and toks[j - 2][1] == "func"):
             return None  # if Equals(a, b) {
-        if before[0] == "word" and before[1] not in NOT_FUNCS:
-            follows = (":",) if self.reds else (",", ")", "=")
-            close = matching(toks, start)
-            header = [a for a in split_top(toks[start + 1:close], [","]) if a]
-            for index, arg in enumerate(header):
-                names = [t[1] for t, nxt in zip(arg, arg[1:] + [("op", ")", 0)]) if t[0] == "word" and nxt[1] in follows]
-                if names:
-                    self.params.setdefault(names[0], set()).add((before[1], index))
-            return before[1]
+        if toks[before][0] == "word" and toks[before][1] not in NOT_FUNCS:
+            self.parameters(toks[before][1], start)
+            return toks[before][1]
         return None
+
+    def parameters(self, function, start):
+        """The parameters of the function whose list opens at toks[start]."""
+        toks = self.toks
+        follows = (":",) if self.reds else (",", ")", "=")
+        close = matching(toks, start)
+        header = [a for a in split_top(toks[start + 1:close], [","]) if a]
+        for index, arg in enumerate(header):
+            names = [t[1] for t, nxt in zip(arg, arg[1:] + [("op", ")", 0)]) if t[0] == "word" and nxt[1] in follows]
+            if names:
+                self.params.setdefault(names[0], set()).add((function, index))
 
     def lambda_name(self, j):
         toks = self.toks
@@ -873,10 +890,21 @@ class Source:
         return val
 
     def format_call(self, args, depth):
-        """std::format(...)'s line: its {} filled with what it is given."""
+        """std::format(...)'s line: its {} filled with what it is given (a
+        format given to us, each of the texts it can be: config.cpp's
+        Bad("last_address is host or host:port, not {}", value) logs
+        "setting: " and std::format(what, args...))."""
         if not all(t[0] == "str" for t in args[0]):
-            return WILD
-        text = "".join(t[1][0] for t in args[0])
+            given = self.value(args[0], depth + 1)
+            options = given.options or (given,)
+            texts = [text for o in options for text in o.alts or ()]
+            if not texts or len(texts) > 64:
+                return WILD
+            return either([self.format_text(text, args, depth) for text in texts]
+                          + [WILD for o in options if not o.alts][:1])
+        return self.format_text("".join(t[1][0] for t in args[0]), args, depth)
+
+    def format_text(self, text, args, depth):
         vals, last, n = [], 0, 1
         for m in re.finditer(r"\{\{|\}\}|\{([0-9]*)(?::([^{}]*))?\}", text):
             vals.append(Val.lit(text[last:m.start()]))
@@ -1686,13 +1714,14 @@ class Checker:
             if f.nfa is None:
                 f.nfa = compile_regex(f.regex, alphabet, False)
             if intersect(f.nfa, pat, first_word):
-                # A line of another topic whose values can be any text
-                # (words and ": " over and over) gives every pattern: no
-                # proof (mods.cpp's "mods: unknown … from …" gave "npcs: npc
-                # N's melee hit on our V held N ms", 2026-12-06). One of the
-                # pattern's own topic is trusted, as below (main).
-                if (topic is None or topic_of(f.text) != topic) and self.universal(f):
-                    lost = lost or (f, "another topic's line, through values that can be any text")
+                # A line whose values can be any text (words and ": " over
+                # and over) gives every pattern: no proof unless its own
+                # text has the words the pattern's topic begins with
+                # ("stays shut: dead" in "vendor: … stays shut: …"; mods.cpp's
+                # "mods: unknown … from …" gave "npcs: npc N's melee hit on
+                # our V held N ms", 2026-12-06).
+                if (topic is None or topic[:-2] not in f.text) and self.universal(f):
+                    lost = lost or (f, "a line without the pattern's first words, through values that can be any text")
                     continue
                 if not f.lossy:
                     return f, []
@@ -1877,8 +1906,9 @@ def self_check_values():
     text (pair-phone-choices' "Ask … to join you"); a native's C++ report
     (pair-hostworld-nodes' "world state: "); a struct's text field
     (release-protocol-host's refusal in `e.notice`); a pattern that needs
-    the words of a value too long to follow, or another topic's line whose
-    values make any text (mods.cpp's gave "npcs: npc N's melee hit")."""
+    the words of a value too long to follow, or a line whose values make
+    any text, without the pattern's first words (mods.cpp's gave "npcs: npc
+    N's melee hit"); a format a lambda is given (config.cpp's Bad)."""
     long = Val("(?:" + "|".join(re.escape(f"text{n} ") * 20 for n in range(400)) + ")", "…")
     kept = either([long, Val.lit("tandem-peer")])
     assert LOSSY in kept.regex and re.escape("tandem-peer") in kept.regex
@@ -1900,6 +1930,13 @@ def self_check_values():
     cpp.formats(found)
     notice = next(v for v, _, _ in found if v.text.startswith("notice: "))
     assert re.fullmatch(notice.regex, "notice: tandem-peer could not join: x")
+    found = []
+    Source(Path("t.cpp"), 'bool A(int number) {\n  const auto Bad = [number]<typename... Args>(std::format_string<Args...> what, '
+           'Args &&...args) {\n    const auto text = std::format(what, std::forward<Args>(args)...);\n'
+           '    log::Warn("setting: {}", text);\n    return false;\n  };\n'
+           '  return Bad("last_address is host or host:port, not {}", value);\n}\n', False, World()).formats(found)
+    setting = next(v for v, _, _ in found if v.text.startswith("setting: "))
+    assert re.fullmatch(setting.regex, "setting: last_address is host or host:port, not x")
     lost = Format(concat([Val.lit("comms: declined the request of "), LOST]), "lost")
     anything = Format(concat([Val.lit("mods: unknown "), WILD, Val("(?:" + GENERIC + "|: )*", "…")]), "anything")
     checker = Checker([lost, anything], Alphabet(set(lost.text + anything.text) | set("tandem-peer npcs: 5 held")))
