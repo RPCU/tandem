@@ -314,7 +314,7 @@ GetPlayerID()` and the effect lacks the `Stealth` tag:
   `VehicleObject.ActivateNetrunnerQuickhack` (87829); the police hacker
   loop stops a player's car with `ForceBrakesUntilStoppedOrFor` (87873,
   194573). Whether `ActivateNetrunnerQuickhack(Accelerate)` acts on a car a
-  player drives is not known. [2.5-untested]
+  player drives is not known; how the engine ends it: §13.238. [2.5-untested]
 
 ### 13.24 A hit's whole outcome (2026-11-18, read in final.reds, not run)
 
@@ -2091,3 +2091,29 @@ boss-sasquatch 07:25 (main d84e2489, host instance a, partner c) and
   puts the grab's effects on it and the finisher plays the pair. Logs:
   `shots: npc N's … at player P handed to their game` (owner), `shots: npc
 N's … at us made by its proxy` (victim). [2.5-untested]
+
+### 13.238 How a vehicle quickhack ends (2026-12-06, the 2.50 exe disassembled and decompiled, `final.reds (2.50)`; not run)
+
+- `VehicleObject.ActivateNetrunnerQuickhack` (native `0x142B9828C`) sets
+  its flag on the vehicle (ForceBrakes: byte +0x6F0, read by
+  `IsVehicleForceBrakesQuickhackActive`; Accelerate: +0x6F1, read by
+  `IsVehicleAccelerateQuickhackActive` `0x1414B4DDC`), reads a duration
+  from a TweakDB flat and queues a delayed event of its own with the
+  type at +0x40. Its handler on the vehicle, `0x142B95930` (registered with
+  the vehicle's events at `0x140B4D13C`, its only reference), clears the
+  flag (type 0: +0x6F0, type 2: +0x6F1) and sends the quickhack event with
+  `active` false (`VehicleForceBrakesQuickhackEvent`,
+  `VehicleAccelerateQuickhackEvent`). So the engine ends each hack after
+  its length, whoever drives. A scan of `.text` for byte stores at +0x6F1
+  finds only these two.
+  [2.5-untested]
+- A V's car hacked by police netrunners is stopped by
+  `ForceBrakesUntilStoppedOrFor(HackLoopDurationInGoodSpot)` alone
+  (`PreventionSystemHackerLoop.StopVehicle`, final.reds (2.50):184704);
+  its end event only stops the `immobilized` effect: the wheel comes back
+  when the brakes let go. `ForceBrakesUntilStoppedOrFor`'s optional
+  `vehicleForceBrakesCallbackListener` hears that end
+  (`OnForceBrakeComplete(wasInterrupted)`, final.reds (2.50):215075).
+  Tandem applies a partner's brakes hack this way and logs the end
+  (`hacks: the car we drive is ours again`, scenario `pair-car-hack`).
+  [2.5-untested]

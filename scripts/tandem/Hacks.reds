@@ -60,6 +60,31 @@ public class TandemCarMark {
   public let until: Float;
 }
 
+// The engine's word that the brakes it forced on the car our V drives let go
+// (ForceBrakesUntilStoppedOrFor's callback): kept here, said on the tick.
+public class TandemCarBrakesOver extends vehicleForceBrakesCallbackListener {
+  public let over: Bool;
+  public let interrupted: Bool;
+
+  // job thread safe: it only sets its own fields; TandemHacks reads them on the tick.
+  protected cb func OnForceBrakeComplete(wasInterrupted: Bool) -> Bool {
+    this.interrupted = wasInterrupted;
+    this.over = true;
+    return true;
+  }
+}
+
+// A partner's hack on the car our V drives, while it holds (the driver).
+public class TandemCarHackHeld {
+  public let hack: Int32;
+  public let player: Uint32;
+  public let car: wref<VehicleObject>;
+  public let since: Float;
+  public let seconds: Float;
+  public let brakes: ref<TandemCarBrakesOver>;
+  public let late: Bool;
+}
+
 public class TandemHacks extends ScriptableSystem {
   // Host: guests' uploads on our NPCs, in arrival order. Guest: the other
   // players' uploads on host NPCs, shown on our proxies.
@@ -72,6 +97,7 @@ public class TandemHacks extends ScriptableSystem {
   private let m_now: Float;
   private let m_you: Uint32;
   private let m_carMarks: array<ref<TandemCarMark>>;
+  private let m_carHeld: ref<TandemCarHackHeld>;
 
   public static func Get(game: GameInstance) -> ref<TandemHacks> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"TandemHacks") as TandemHacks;
@@ -118,6 +144,7 @@ public class TandemHacks extends ScriptableSystem {
     }
     this.EndUploads(game);
     this.EndCarMarks(game, false);
+    this.WatchCarHack(game);
   }
 
   public func You() -> Uint32 {
@@ -140,6 +167,7 @@ public class TandemHacks extends ScriptableSystem {
 
   private func Reset() -> Void {
     this.EndCarMarks(GetGameInstance(), true);
+    this.m_carHeld = null;
     ArrayClear(this.m_uploads);
     ArrayClear(this.m_mirrored);
     ArrayClear(this.m_alertedNpcs);
@@ -755,20 +783,61 @@ public class TandemHacks extends ScriptableSystem {
       TandemNative.Log(s"hacks: player \(event.player)'s car hack \(event.state) dropped (we are not driving)");
       return;
     }
+    let held = new TandemCarHackHeld();
+    held.hack = event.state;
+    held.player = event.player;
+    held.car = car;
+    held.since = this.m_now;
+    held.seconds = MaxF(event.seconds, 1.0);
+    // Brakes: as the police netrunner's hack on V's car
+    // (PreventionSystemHackerLoop.StopVehicle), braked to a stop or for its
+    // length, then the wheel is V's again. Accelerate: the quickhack's own
+    // effect, which the engine ends after its length (research §13.23).
     if event.state == 0 {
-      car.ForceBrakesUntilStoppedOrFor(MaxF(event.seconds, 1.0));
+      held.brakes = new TandemCarBrakesOver();
+      car.ForceBrakesUntilStoppedOrFor(held.seconds, held.brakes);
     } else if event.state == 1 {
       car.ActivateNetrunnerQuickhack(VehicleNetrunnerQuickhackType.Explode);
+      held = null;
     } else if event.state == 2 {
       car.ActivateNetrunnerQuickhack(VehicleNetrunnerQuickhackType.Accelerate);
     } else {
       return;
     }
+    this.m_carHeld = held;
     TandemNative.Log(s"hacks: player \(event.player) hacked the car we drive: \(TandemHacks.CarHackName(event.state)) (\(event.seconds) s)");
+  }
+
+  // The driver, each tick: the hack on our car over (the brakes let go, the
+  // accelerate effect ended, the car gone), said once with how long it held
+  // and whether our V is still at the wheel; one still on well past its
+  // length is said too (a hack that never lets go: pair-car-hack).
+  // script logic: no co-op rule, only the engine's own end of the hack read
+  // (its callback, its flag) and said for the tests.
+  private func WatchCarHack(game: GameInstance) -> Void {
+    let held = this.m_carHeld;
+    if !IsDefined(held) {
+      return;
+    }
+    let car = held.car;
+    let lasted = this.m_now - held.since;
+    let over = !IsDefined(car) || (IsDefined(held.brakes) ? held.brakes.over : !car.IsVehicleAccelerateQuickhackActive());
+    if over {
+      let v = GetPlayer(game);
+      let ours: wref<VehicleObject>;
+      let seated = IsDefined(v) && IsDefined(car) && VehicleComponent.GetVehicle(game, v, ours) && ours == car && VehicleComponent.IsDriver(game, v);
+      let interrupted = IsDefined(held.brakes) && held.brakes.interrupted;
+      TandemNative.Log(s"hacks: the car we drive is ours again: player \(held.player)'s \(TandemHacks.CarHackName(held.hack)) over after \(lasted) s (length \(held.seconds) s), interrupted \(interrupted), our V at the wheel \(seated)");
+      this.m_carHeld = null;
+    } else if !held.late && lasted > held.seconds + 15.0 {
+      held.late = true;
+      TandemNative.Log(s"hacks: the car we drive still hacked after \(lasted) s: player \(held.player)'s \(TandemHacks.CarHackName(held.hack)) (length \(held.seconds) s)");
+    }
   }
 }
 
-// (test) tools/game.sh cmd "hack npc [RECORD]", "hack car" (System.reds).
+// (test) tools/game.sh cmd "hack npc [RECORD]", "hack car [brakes|accelerate|take]"
+// (WorldCommands.reds).
 public abstract class TandemHacksTest {
   public static func Run(game: GameInstance, command: String, proxy: ref<ScriptedPuppet>, car: ref<VehicleObject>) -> Void {
     if StrBeginsWith(command, "hack npc") {
@@ -787,9 +856,44 @@ public abstract class TandemHacksTest {
       if !IsDefined(car) || !TandemHacks.HackRemoteCar(game, car, 0, 3.0) {
         TandemNative.Log("hack car: no remote car");
       }
+    } else if StrBeginsWith(command, "hack car ") {
+      TandemHacksTest.Quickhack(game, StrAfterFirst(command, "hack car "), car);
     } else {
       TandemNative.Log(s"hack: unknown command \(command)");
     }
+  }
+
+  // "hack car brakes|accelerate|take": the vehicle quickhack's own action
+  // queued on the copy of a remote player's car, as the quickhack menu does
+  // (the VehicleComponentPS hooks below run: brakes and accelerate go to
+  // the driver's game, a takeover is refused).
+  public static func Quickhack(game: GameInstance, which: String, car: ref<VehicleObject>) -> Void {
+    let player = GetPlayer(game);
+    let ps = IsDefined(car) ? car.GetVehiclePS() : null;
+    if !IsDefined(ps) || !IsDefined(player) || TandemHacks.RemoteDriver(game, car) == 0u {
+      TandemNative.Log("hack car: no remote car");
+      return;
+    }
+    let action: ref<ActionBool>;
+    if Equals(which, "brakes") {
+      let brakes = new VehicleOverrideForceBrakes();
+      brakes.SetProperties(false, true);
+      action = brakes;
+    } else if Equals(which, "accelerate") {
+      let accelerate = new VehicleOverrideAccelerate();
+      accelerate.SetProperties(false, true);
+      action = accelerate;
+    } else if Equals(which, "take") {
+      let take = new ToggleTakeOverControl();
+      take.SetProperties(false, true);
+      action = take;
+    } else {
+      TandemNative.Log(s"hack car: unknown quickhack \(which)");
+      return;
+    }
+    action.SetExecutor(player);
+    GameInstance.GetPersistencySystem(game).QueuePSEvent(ps.GetID(), ps.GetClassName(), action);
+    TandemNative.Log(s"hack car: \(which) quickhack on player \(TandemHacks.RemoteDriver(game, car))'s car \(TandemNative.EntityHex(car.GetEntityID()))");
   }
 }
 
