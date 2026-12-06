@@ -79,8 +79,10 @@ if [ "${ONLY:-}" != 3 ]; then
   expect 'threats: 2 hostiles .*by player [0-9]+.s puppet' 10
   expect "npc hostile: combat target player [0-9]+'s puppet" 20
   # As they close in (two knife hits put a V down): both games, one moment;
-  # on ours they are hostile to our V's copy, as they are to its puppet there.
-  expect_partner 'npc anims: proxy [0-9]+ fights our V on its owner.s game: hostile to our V here too' 15
+  # on ours they are hostile to our V's copy, as they are to its puppet there:
+  # by the owner's word on its attitude (NpcAttitude, #517), or, before that
+  # word, when the proxy targets our V.
+  expect_partner '(attitudes: proxy [0-9]+ to our V 2 \(its owner.s word\)|npc anims: proxy [0-9]+ fights our V on its owner.s game: hostile to our V here too)' 15
   cmd npc threats facing
   pcmd npc threats facing
   expect 'threats: facing done, ' 12
