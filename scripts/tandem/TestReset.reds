@@ -45,6 +45,8 @@ public class TandemTestReset {
   private let m_wasNear: Bool;
   // A game with no session: step 1 only, then Solo (StartSolo).
   private let m_solo: Bool;
+  // Frames in a row our pause menu stood over a running reset (Frame).
+  private let m_menuFrames: Int32;
 
   public func Start(game: GameInstance, system: ref<TandemSystem>, now: Float) -> Void {
     this.m_game = game;
@@ -55,6 +57,9 @@ public class TandemTestReset {
     this.m_tries = 0;
     ArrayClear(this.m_left);
     TandemNative.Log("test reset: start");
+    if this.Dead() {
+      return;
+    }
     // No session running on a choice made in game (the trip home ends a
     // join, solo since): tandem.ini's role again, as a new start has it.
     if !TandemNative.IsStarted() {
@@ -77,6 +82,9 @@ public class TandemTestReset {
     this.m_since = now;
     this.m_tries = 0;
     ArrayClear(this.m_left);
+    if this.Dead() {
+      return;
+    }
     let player = GetPlayer(game);
     let seated = IsDefined(player) && GameInstance.GetMountingFacility(game).IsMountedToAnything(player.GetEntityID());
     let working = IsDefined(player) && GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(player);
@@ -254,6 +262,40 @@ public class TandemTestReset {
 
   public func Busy() -> Bool {
     return this.m_step != 0;
+  }
+
+  // Our V on its way to the death screen (TandemRevive.DeathScreen): no
+  // reset brings it back, only a new load (tools/scenario.sh stops the
+  // game, ensure starts it). Said at once: wheels-host's car blew up under
+  // V 1 s before gunner-turret's reset, which healed the dead V, put it at
+  // the field, and waited under the death screen (the tick stood still)
+  // until the harness gave up (2026-12-06).
+  private func Dead() -> Bool {
+    if !TandemRevive.DeathScreen(GetPlayer(this.m_game)) {
+      return false;
+    }
+    this.Fail("our V is dead: the death screen is coming or up");
+    return true;
+  }
+
+  private func Fail(why: String) -> Void {
+    this.m_step = 0;
+    this.m_menuFrames = 0;
+    TandemNative.Log(s"test reset: failed (\(why))");
+  }
+
+  // Every frame, the world paused or not (TandemPause.Frame): the tick that
+  // runs the reset stands still while a menu pauses the world, so a reset
+  // under one fails here instead of never answering: our V dying (its death
+  // screen opens 3 s later), or our pause menu up for 120 frames.
+  public func Frame(menuOpen: Bool) -> Void {
+    if this.m_step == 0 || this.Dead() {
+      return;
+    }
+    this.m_menuFrames = menuOpen ? this.m_menuFrames + 1 : 0;
+    if this.m_menuFrames >= 120 {
+      this.Fail("our pause menu is open over the world");
+    }
   }
 
   // Everything that needs no waiting: abilities, test worlds, holds, life,

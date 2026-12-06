@@ -485,6 +485,14 @@ reset() {
   back=$(watchdog_lines back)
   result=$($game test-reset 2>&1) || status=$?
   echo "  ${result:-test reset: no answer}"
+  # Our V dead (its car blew up under it as the last scenario ended,
+  # wheels-host, 2026-12-06): only a new load brings it back, as repair
+  # has it: the game is stopped, the scenario's ensure starts it again.
+  if [[ $result == *'test reset: failed (our V is dead'* ]]; then
+    echo "  harness: our V is dead on the death screen: the game is stopped, ensure starts it again"
+    $game stop >/dev/null 2>&1 || true
+    return 0
+  fi
   [ "$status" = 0 ] || fail "the game is not in its test state"
   # The reset's teleport to the test field from far away goes through a
   # loading screen (the watchdog's "silent" line, which scenarios reject):

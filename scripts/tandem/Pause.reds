@@ -87,7 +87,18 @@ public class TandemPause {
         TandemNative.Log("pause: following the other players' pause menus every frame");
       }
       pause.Update();
+      pause.WatchTestReset();
       pause.TakeCommandWhilePaused();
+    }
+  }
+
+  // (test) A running test reset sees every frame, the world paused too:
+  // a pause it cannot end (a death screen, our menu) fails it at once.
+  private func WatchTestReset() -> Void {
+    let system = GameInstance.GetScriptableSystemsContainer(GetGameInstance()).Get(n"TandemSystem") as TandemSystem;
+    let reset = IsDefined(system) ? system.TestReset() : null;
+    if IsDefined(reset) {
+      reset.Frame(this.m_menuOpen);
     }
   }
 
@@ -121,8 +132,19 @@ public class TandemPause {
 
   // The pause menu's background (it pauses the game) came up or went away.
   // The death menu uses the same background: a V's death pauses nobody else.
+  // IsDead says no for a V killed in its car (its wreck blew up under it:
+  // our pause "opened" for everyone, wheels-host, 2026-12-06): the death
+  // state's DisplayDeathMenu says it, and the log line tells
+  // tools/scenario.sh (repair) the game needs a new load.
   public static func MenuOpened(owner: ref<GameObject>) -> Void {
-    if !IsDefined(owner) || owner.IsDead() {
+    if !IsDefined(owner) {
+      return;
+    }
+    if TandemRevive.DeathScreen(owner) {
+      TandemNative.Log("revive: our V dies: death screen up (its menu opened)");
+      return;
+    }
+    if owner.IsDead() {
       return;
     }
     let pause = TandemPause.Of(owner.GetGame());
