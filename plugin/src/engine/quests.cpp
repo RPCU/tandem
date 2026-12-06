@@ -133,7 +133,7 @@ constexpr std::uint8_t kRefused = 1; // the engine's own "nothing here" (see abo
 // (research story.md §13.240, §13.245). A frozen guest runs them as its own
 // surroundings, but for the nodes that write the story (kStoryWriters) and
 // the conversations with its V that are a quest's (kConversations, by the
-// scene they play: core conversations::Classify, engine/conversations.cpp).
+// scene they play: core conversations::KindOf).
 constexpr const char *kCharacters[] = {
     R"(base\quest\default_dialogs.questphase)",
 };
@@ -574,19 +574,18 @@ story::FrozenNode CharacterClassOf(void *node) {
     return story::FrozenNode::WritesStory;
   }
 }
-// A conversation's scene: what it is to a frozen guest (read from its graph
-// on the game thread the first time it is met: engine/conversations.cpp).
-std::string_view SceneKindName(const ConversationVerdict &verdict) {
-  return verdict.known ? conversations::Name(verdict.kind) : std::string_view("not read yet");
+// A conversation's scene by its file name, for the logs.
+std::string_view SceneName(std::uint64_t scene) {
+  const auto *known = conversations::Find(scene);
+  return known ? known->name : std::string_view("(not one of the side characters')");
 }
-story::FrozenNode CharacterNodeOf(void *node, std::uint64_t &scene, ConversationVerdict &verdict) {
+story::FrozenNode CharacterNodeOf(void *node, std::uint64_t &scene) {
   const auto kind = CharacterClassOf(node);
   if (kind != story::FrozenNode::Conversation)
     return kind;
   // Ours to have: repeatable, or its quest options closed here.
   scene = SceneFileOf(node);
-  verdict = ConversationOf(scene);
-  return verdict.known && conversations::MayRun(verdict.kind, verdict.closed)
+  return conversations::MayRun(conversations::KindOf(scene), ConversationClosed(scene))
              ? story::FrozenNode::OwnConversation
              : story::FrozenNode::Conversation;
 }
@@ -817,9 +816,8 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
   // characters but for their story and the conversations with our V that
   // are a quest's (read only for theirs: a class test, a scene's path).
   std::uint64_t scene = 0;
-  ConversationVerdict conversation;
-  const auto kind = owner == Owner::Characters ? CharacterNodeOf(node, scene, conversation)
-                                               : story::FrozenNode::Plain;
+  const auto kind =
+      owner == Owner::Characters ? CharacterNodeOf(node, scene) : story::FrozenNode::Plain;
   const bool leads = !g_activitiesGrouped.load(std::memory_order_relaxed);
   const bool allowed =
       story::RunsFrozen(owner, kind, g_grouped.load(std::memory_order_relaxed), !leads);
@@ -831,11 +829,12 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
       if (kind == story::FrozenNode::OwnConversation)
         firstOwn = g_ownScenes.insert({HashOf(path), nodeId}).second;
     }
-    if (firstOwn)
-      log::Info("quest: a side character's conversation starts for our V (scene {:#x}, {}{})",
-                scene, SceneKindName(conversation),
-                conversation.kind == conversations::Kind::Mixed ? ", its quest options closed"
-                                                                : "");
+    if (firstOwn) {
+      const auto conversation = conversations::KindOf(scene);
+      log::Info("quest: a side character's conversation starts for our V (scene {:#x} {}, {}{})",
+                scene, SceneName(scene), conversations::Name(conversation),
+                conversation == conversations::Kind::Mixed ? ", its quest options closed" : "");
+    }
     return Run(phase, node, context, socket, outputs);
   }
   const auto hash = HashOf(path);
@@ -843,11 +842,10 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
   const bool held = story::HeldFrozen(owner, kind);
   // Why a conversation (dropped, not held) is refused: the host's world
   // leads, a quest's, its options not closed (yet: they load as the freeze
-  // starts), its scene not read yet (the game thread reads it next).
-  const std::uint8_t reason = held || kind == story::FrozenNode::OwnConversation ? 0
-                              : !conversation.known                              ? 3
-                              : conversation.kind == conversations::Kind::Quest  ? 1
-                                                                                 : 2;
+  // starts).
+  const std::uint8_t reason = held || kind == story::FrozenNode::OwnConversation           ? 0
+                              : conversations::KindOf(scene) == conversations::Kind::Quest ? 1
+                                                                                           : 2;
   bool firstOfPhase = false, overflowed = false, firstQuiet = false;
   {
     std::lock_guard _(g_lock);
@@ -878,11 +876,10 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
                hash, ResourceOf(phaseAddress), depth, nodeId);
   if (firstQuiet)
     log::Info("quest: a side character's conversation is not started for our V (phase {:#x} "
-              "node {}, scene {:#x}): {}",
-              hash, nodeId, scene,
+              "node {}, scene {:#x} {}): {}",
+              hash, nodeId, scene, SceneName(scene),
               reason == 0   ? "the host's world leads here (the character is the host's)"
               : reason == 1 ? "a quest's"
-              : reason == 3 ? "its scene is not read yet"
                             : "its quest options are not closed here");
   if (overflowed) {
     log::Error("quest: more than {} signals held: the guest's own story lost some, its leave "
