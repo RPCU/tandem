@@ -187,8 +187,9 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   holds that is no crowd and no stall's vendor (`npcs::Lendable`: a side
   character in its default dialogue, its talk choice on that body) is
   faded instead, and lent to our V within 6 m (`npcs::Lend`, `LendNear`:
-  shown, brain on, the proxy of the same record within 3 m faded out, its
-  lines under that proxy's NPC), given back beyond 10 m unless a scene
+  moved to where the proxy of the same record within 3 m stands unless in
+  a workspot, shown, brain on, that proxy faded out and its collision off,
+  its lines under that proxy's NPC), given back beyond 10 m unless a scene
   holds our V (scene-replay.md §14). When the session ends the
   proxies are deleted and the density reset. Verified 2026-11-18: 9–12 own
   NPCs hidden, 9–13 proxies shown, all proxies gone when the host left.
