@@ -307,7 +307,7 @@ public class TandemVmTestBosses {
 
   // A static native of ours (TandemNative.IsStarted), stubbed in script.
   public static func TestHeardNotStarted() -> Void {
-    TandemBosses.Heard(null, null);
+    TandemBosses.Heard(null, n"CerberusComponent", null);
     TandemVmAssert(!TandemNative.IsStarted(), "the stub says not started");
     TandemVmSetInt("started", 1);
     TandemVmAssert(TandemNative.IsStarted(), "the stub says started");

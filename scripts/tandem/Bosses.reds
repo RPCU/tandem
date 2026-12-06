@@ -654,7 +654,7 @@ public class TandemBosses {
   // The queues the hooks below fill (any thread), on our tick.
   private func TakeQueued(npcs: ref<TandemNpcs>) -> Void {
     // (Each once: the queue drops the copy a second component of the boss
-    // heard, Combat::QueueBossAiEvent.)
+    // heard, and keeps the behaviour's repeats, Combat::QueueBossAiEvent.)
     let heard = TandemFight.TakeBossAiEvents();
     for event in heard {
       let npc = TandemHacks.NpcOf(this.m_game, event.entity);
@@ -742,9 +742,11 @@ public class TandemBosses {
 
   // Any thread (the hooks below): an AI event a boss's own component
   // heard, queued for the tick (a native that only queues).
-  public static func Heard(owner: ref<GameObject>, event: ref<AIEvent>) -> Void {
+  // `component`: the hearing component's class (each event reaches every
+  // component: queued once, a repeat of the behaviour's queued again).
+  public static func Heard(owner: ref<GameObject>, component: CName, event: ref<AIEvent>) -> Void {
     if IsDefined(owner) && IsDefined(event) && TandemNative.IsStarted() {
-      TandemFight.QueueBossAiEvent(owner.GetEntityID(), event.name);
+      TandemFight.QueueBossAiEvent(owner.GetEntityID(), component, event.name);
     }
   }
 
@@ -1163,7 +1165,7 @@ private final func IsInPlayersFOV(context: ScriptExecutionContext, position: Vec
 @wrapMethod(OdaComponent)
 protected cb func OnAIEvent(aiEvent: ref<AIEvent>) -> Bool {
   let result = wrappedMethod(aiEvent);
-  TandemBosses.Heard(this.GetOwner(), aiEvent);
+  TandemBosses.Heard(this.GetOwner(), this.GetClassName(), aiEvent);
   return result;
 }
 
@@ -1171,7 +1173,7 @@ protected cb func OnAIEvent(aiEvent: ref<AIEvent>) -> Bool {
 @wrapMethod(KurtzBossComponent)
 protected cb func OnAIEvent(aiEvent: ref<AIEvent>) -> Bool {
   let result = wrappedMethod(aiEvent);
-  TandemBosses.Heard(this.GetOwner(), aiEvent);
+  TandemBosses.Heard(this.GetOwner(), this.GetClassName(), aiEvent);
   return result;
 }
 
@@ -1179,7 +1181,7 @@ protected cb func OnAIEvent(aiEvent: ref<AIEvent>) -> Bool {
 @wrapMethod(KurtzComponent)
 protected cb func OnAIEvent(aiEvent: ref<AIEvent>) -> Bool {
   let result = wrappedMethod(aiEvent);
-  TandemBosses.Heard(this.GetOwner(), aiEvent);
+  TandemBosses.Heard(this.GetOwner(), this.GetClassName(), aiEvent);
   return result;
 }
 
@@ -1187,7 +1189,7 @@ protected cb func OnAIEvent(aiEvent: ref<AIEvent>) -> Bool {
 @wrapMethod(CerberusComponent)
 protected cb func OnAIEvent(aiEvent: ref<AIEvent>) -> Bool {
   let result = wrappedMethod(aiEvent);
-  TandemBosses.Heard(this.GetOwner(), aiEvent);
+  TandemBosses.Heard(this.GetOwner(), this.GetClassName(), aiEvent);
   return result;
 }
 
@@ -1195,7 +1197,7 @@ protected cb func OnAIEvent(aiEvent: ref<AIEvent>) -> Bool {
 @wrapMethod(ScannerControlComponent)
 protected cb func OnAIEvent(aiEvent: ref<AIEvent>) -> Bool {
   let result = wrappedMethod(aiEvent);
-  TandemBosses.Heard(this.GetOwner(), aiEvent);
+  TandemBosses.Heard(this.GetOwner(), this.GetClassName(), aiEvent);
   return result;
 }
 

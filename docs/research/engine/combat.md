@@ -1707,7 +1707,12 @@ true` (DamageSystem's `InvulnerabilityCheck`, `:175783`; Cerberus's also
   (`TandemFight.TakeBossAiEvents`). `NpcAnim` carries one AI event and is
   coalesced per tick, so the proxy heard only the burst's last
   (`CerberusStopScan`, its sequence up by 3 each time: 140 of it, 3
-  `eye_flare_red`, 5 `stop_eye_flare_yellow`). [2.5-verified] the counts
+  `eye_flare_red`, 5 `stop_eye_flare_yellow`). Every count reached the
+  guest; its script kept the tick's last (`TandemNpcAnims.Follow`). The
+  proxy now keeps each new count and plays them all in order, and the
+  owner's queue keeps a repeat within a tick (`bosses::NewAiEvent`: a
+  component's n-th hearing is the n-th event). [2.5-verified] the counts;
+  [2.5-untested] the fix
 - **The view traces.** `GetDistToTraceEndFromPosToMainTrackedObject`
   (`0x1410E5F04` → `0x1405C8B54`) reads the senses' sensor object
   (`senseComponent+0x120`): its main tracked object (`+0xD0`, the combat

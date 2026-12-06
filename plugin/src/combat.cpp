@@ -151,20 +151,23 @@ std::uint16_t Combat::AttitudesOf(proto::NpcId npc) {
   return it == m_attitudes.end() ? proto::kAttitudesUnknown : it->second;
 }
 
-void Combat::QueueBossAiEvent(BossAiEvent event) {
+void Combat::QueueBossAiEvent(const bosses::AiHeard &heard) {
   std::lock_guard _(m_lock);
   // One event of a boss's behaviour reaches each of its components: two of
   // them wrapped (Cerberus's CerberusComponent and ScannerControlComponent)
-  // heard it twice. Its proxies play it once.
-  for (const auto &queued : m_bossAiEvents)
-    if (queued.entity == event.entity && queued.name == event.name)
-      return;
-  if (m_bossAiEvents.size() < 64)
-    m_bossAiEvents.push_back(event);
+  // hear it twice, and its proxies play it once. One the behaviour sent
+  // again is played again (Cerberus's eye flares, research §13.218).
+  if (m_bossAiHeard.size() >= 256)
+    return;
+  const bool fresh = bosses::NewAiEvent(m_bossAiHeard, heard);
+  m_bossAiHeard.push_back(heard);
+  if (fresh && m_bossAiEvents.size() < 64)
+    m_bossAiEvents.push_back({.entity = heard.entity, .name = heard.name});
 }
 
 std::vector<Combat::BossAiEvent> Combat::TakeBossAiEvents() {
   std::lock_guard _(m_lock);
+  m_bossAiHeard.clear();
   return std::exchange(m_bossAiEvents, {});
 }
 
@@ -186,6 +189,7 @@ void Combat::EndSession() {
     m_bosses.clear();
     m_attitudes.clear();
     m_bossAiEvents.clear();
+    m_bossAiHeard.clear();
     m_bossKills.clear();
     m_lends.clear();
     m_paints.clear();

@@ -142,11 +142,14 @@ of the boss's own machinery from that word.
   `ScannerOn`/`ScannerOff`, Cerberus's `CerberusScan`, eye flares, a
   scanner's `ScanShort`/`ScanLong`/`ScanDanger`/`StopScanning`) are heard on
   the owner (a wrap of each component's `OnAIEvent` queues the name:
-  `TandemFight.QueueBossAiEvent`), sent with the NPC's animation states
-  once however many of its components heard it, a count with each
-  (`TandemNpcAnims.AiEvent`), and queued as the same
-  `AIEvent` on the proxy, whose own components play it: once per count, the
-  last one for a latecomer.
+  `TandemFight.QueueBossAiEvent` with the component's class), sent with
+  the NPC's animation states once however many of its components heard it
+  and again each time the behaviour repeats it (`bosses::NewAiEvent`), a
+  count with each (`TandemNpcAnims.AiEvent`), and queued as the same
+  `AIEvent` on the proxy, whose own components play it: every count in
+  order, several in one tick included (the proxy keeps them until it
+  plays, the latest 32 while its body is not ready), the last one for a
+  latecomer.
 - **A scripted kill of a V** (`ScriptedKill`, protocol 27): Cerberus's
   `CerberusRangedKillTask` on a guest's puppet is not run on the puppet
   (its V's stream would put it back) but queued

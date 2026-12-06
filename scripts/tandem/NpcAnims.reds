@@ -251,6 +251,10 @@ public class TandemNpcAnimProxy {
   // pose, not the owner's stance or workspot.
   public let seated: Bool;
   public let seatCheckedAt: Float;
+  // The AI events its owner's behaviour sent (each new count), in order,
+  // not played yet: several in one tick each play (research §13.218).
+  public let aiEvents: array<CName>;
+  public let aiSeqs: array<Int32>;
 }
 
 // A workspot played on a body tandem moves (an NPC proxy, a player's
@@ -1187,6 +1191,18 @@ public class TandemNpcAnims {
         proxy.shown.stance = 3;
         ArrayPush(this.m_proxies, proxy);
       }
+      // A new count is one more AI event (Cerberus's eye flares and scan
+      // stop come three in a tick): kept for Apply, which plays each. A
+      // proxy not ready yet keeps the latest 32 (the body plays the latest
+      // state; older ones were before it was there).
+      if anim.aiSeq != 0 && anim.aiSeq != proxy.anim.aiSeq && IsNameValid(anim.aiEvent) {
+        if ArraySize(proxy.aiEvents) >= 32 {
+          ArrayErase(proxy.aiEvents, 0);
+          ArrayErase(proxy.aiSeqs, 0);
+        }
+        ArrayPush(proxy.aiEvents, anim.aiEvent);
+        ArrayPush(proxy.aiSeqs, anim.aiSeq);
+      }
       proxy.anim = anim;
       proxy.dirty = true;
     }
@@ -1292,15 +1308,20 @@ public class TandemNpcAnims {
     if anim.target != proxy.lookAt {
       this.LookAt(body, proxy, anim.target);
     }
-    // Its owner's behaviour sent its components an AI event (a boss's: Oda's
-    // blades, Kurt's knife, Cerberus's scans): the same event to the proxy's
-    // own components, which play it as the owner's did (bosses.md).
-    if anim.aiSeq != before.aiSeq && anim.aiSeq != 0 && IsNameValid(anim.aiEvent) {
+    // Its owner's behaviour sent its components AI events (a boss's: Oda's
+    // blades, Kurt's knife, Cerberus's scans and eye flares): each, in order,
+    // to the proxy's own components, which play them as the owner's did
+    // (bosses.md).
+    let i = 0;
+    while i < ArraySize(proxy.aiEvents) {
       let event = new AIEvent();
-      event.name = anim.aiEvent;
+      event.name = proxy.aiEvents[i];
       body.QueueEvent(event);
-      TandemNative.Log(s"bosses: proxy \(proxy.npc) hears its owner's AI event \(NameToString(anim.aiEvent)) (\(anim.aiSeq))");
+      TandemNative.Log(s"bosses: proxy \(proxy.npc) hears its owner's AI event \(NameToString(proxy.aiEvents[i])) (\(proxy.aiSeqs[i]))");
+      i += 1;
     }
+    ArrayClear(proxy.aiEvents);
+    ArrayClear(proxy.aiSeqs);
     // The host's NPC fights our V (its combat target is our V's puppet
     // there): its proxy is hostile to our V here too, as an NPC that
     // targets V in combat is (its marks, the crosshair). A shot does this

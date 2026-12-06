@@ -4,6 +4,7 @@
 // (scripts/tandem/Outcomes.reds through plugin/src/combat_natives.cpp). Kept
 // apart from Runtime, like the story: its own messages (proto::IsCombat).
 
+#include "tandem/bosses.hpp"
 #include "tandem/protocol.hpp"
 #include "tandem/vendors.hpp"
 
@@ -85,9 +86,9 @@ public:
   // Any thread (a boss's component's AI event handler, a behaviour task):
   // what a boss's behaviour did that its proxies must do too, queued for
   // Bosses.reds' tick. An AI event its components heard (entity, CName
-  // hash; one heard by two of its components before the tick is queued
-  // once); a scripted kill of a target (the NPC's entity, the target's,
-  // where it sends it).
+  // hash; each event its behaviour sent once, however many of its
+  // components heard it: bosses::NewAiEvent); a scripted kill of a target
+  // (the NPC's entity, the target's, where it sends it).
   struct BossAiEvent {
     std::uint64_t entity{};
     std::uint64_t name{};
@@ -97,7 +98,7 @@ public:
     std::uint64_t target{};
     proto::Vec3 position;
   };
-  void QueueBossAiEvent(BossAiEvent event);
+  void QueueBossAiEvent(const bosses::AiHeard &heard);
   std::vector<BossAiEvent> TakeBossAiEvents();
   void QueueBossKill(BossKill kill);
   std::vector<BossKill> TakeBossKills();
@@ -114,6 +115,7 @@ private:
   std::map<proto::NpcId, proto::BossState> m_bosses;
   std::map<proto::NpcId, std::uint16_t> m_attitudes;
   std::vector<BossAiEvent> m_bossAiEvents;
+  std::vector<bosses::AiHeard> m_bossAiHeard; // since the last take, every copy
   std::vector<BossKill> m_bossKills;
   struct Inbound {
     proto::Message message;

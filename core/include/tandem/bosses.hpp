@@ -136,4 +136,20 @@ bool InSmasherView(float angleDegrees);
 bool CerberusDetects(float detection);
 // Cerberus sees a cloaked V detected at all (CerberusDetectionOpticalCamo).
 bool CloakedSeen(bool cloaked, float detection);
+
+// An AI event a boss's behaviour sent, as one of its components heard it
+// (hashes: the entity, the component's class, the event's name). Each event
+// reaches every component, so Cerberus's CerberusComponent and
+// ScannerControlComponent both hear it; and the behaviour repeats some
+// (Cerberus's eye flares and scan stop every ~130 ms, research §13.218).
+struct AiHeard {
+  std::uint64_t entity{};
+  std::uint64_t component{};
+  std::uint64_t name{};
+};
+// Whether `heard` is an event of its own among those heard since the last
+// tick (`before`, in order): a component's n-th hearing of a name is the
+// n-th event of that name, new when no component had heard it n times. So
+// every repeat counts, and another component's copy does not.
+bool NewAiEvent(std::span<const AiHeard> before, const AiHeard &heard);
 } // namespace tandem::bosses
