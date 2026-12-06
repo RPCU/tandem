@@ -1563,6 +1563,12 @@ expect_partner() {
   done
   fail "no '$pattern' in the partner's log within $timeout s"
 }
+# expect_partner_from FILE LINE REGEX [SECS]: as expect_partner, in the
+# partner's log since an earlier mark (its pmark_file and pmark_line then).
+expect_partner_from() {
+  local pmark_file=$1 pmark_line=$2
+  expect_partner "$3" "${4:-30}"
+}
 # pawait REGEX SECS: as await, in the partner's log since its mark.
 pawait() {
   local start=$SECONDS line
@@ -1861,9 +1867,14 @@ compare() {
 # partner's proxy hears it too. BOSS_CAMO=1: the partner cloaks; the boss's
 # camo check sees its puppet cloaked. BOSS_SCRIPTED_KILL=1: the boss's
 # scripted kill of the partner's puppet (Cerberus's) is done to the
-# partner's V on its own game.
+# partner's V on its own game. BOSS_GRAB=1: its one attack is a grab that
+# kills (Cerberus's, research §13.209), no ordinary blow or shot: the
+# grab's blow lands on the partner's game, whose V goes out and gets up
+# (revive.md). BOSS_INVULNERABLE=1: it cannot be hurt (Cerberus's record:
+# immortal, IsInvulnerable, no health): the partner's hits leave its
+# health as it was on both games.
 boss_fight() {
-  local record=$1 name=$2 me bx by bz bid spots phase pphase health after bar pbar targets peffects pspots state
+  local record=$1 name=$2 me bx by bz bid spots phase pphase health after bar pbar targets peffects pspots state pfile pline phealth pafter
   ensure host
   if [ -z "${BOSS_LATE:-}" ]; then
     partner_join
@@ -1880,6 +1891,10 @@ boss_fight() {
   # soon as the boss is shared (a mark after it missed that line in every
   # boss scenario, 2026-11-29). A late partner's mark is partner_join's.
   [ -n "${BOSS_LATE:-}" ] || pmark
+  # The partner's log from the fight's start (BOSS_GRAB): the marks below
+  # cut what came before them, and Cerberus grabbed in its first 5 s
+  # (boss-cerberus 2026-12-06 11:28).
+  pfile=$pmark_file pline=$pmark_line
   # A late partner's boss is hostile to the puppets only: alone with our V
   # it took it out of the fight (boss-late-join, below).
   if [ -n "${BOSS_LATE:-}" ]; then cmd boss spawn "$record" puppets; else cmd boss spawn "$record"; fi
@@ -1902,6 +1917,7 @@ boss_fight() {
     pause 3 # settle: its phase moves on here alone before anyone joins; no line shows it
     partner_join
     me=$(psince | grep -oE 'in the session as player [0-9]+' | tail -1 | awk '{ print $NF }')
+    pfile=$pmark_file pline=$pmark_line
     pcmd god immortal
   fi
   [ -n "$me" ] || fail "the partner's player number was not in its log"
@@ -1934,6 +1950,25 @@ boss_fight() {
   # 20 s before her AI event's mark, none after: boss-oda 2026-11-29).
   local hit_re="combat: npc hit applied to our V|shots: npc [0-9]+'s shot hit our V" early=''
   if psince | has -E "$hit_re"; then early=1; fi
+  if [ -n "${BOSS_GRAB:-}" ]; then
+    # Whom it attacks: the partner, 3 m off, first (our V 30 m back: one it
+    # detects is hunted too, as vanilla hunts the player). Its attack, the
+    # grab, is a finisher pair that kills (CerberusGrabAttackEffect01 or
+    # Back, ForceKill: q305 is lost): it lands on the partner's game, the
+    # pair's blow on its V (the owner hands it its grab at the puppet:
+    # Shots.reds HandAttacks), which goes out, not dead, and gets up beside
+    # ours (revive.md). Before the AI event and the cloak: an out V holds
+    # no cloak.
+    expect "bosses: our boss [0-9]+ targets player $me" 30
+    expect_partner_from "$pfile" "$pline" "combat: npc hit applied to our V: .*a paired grab's blow" 40
+    expect_partner_from "$pfile" "$pline" 'revive: our V is (out|down)' 15
+    expect_partner_from "$pfile" "$pline" 'revive: our V is up' 30
+    if since | has -E "shots: npc [0-9]+'s [^ ]+ at player $me handed to their game"; then
+      note "its grab at the partner's puppet was handed to the partner's game"
+    fi
+    shot "$name-grab"
+    pshot "$name-grab-partner"
+  fi
   if [ -n "${BOSS_AI_EVENT:-}" ]; then
     pmark
     cmd boss ai "$BOSS_AI_EVENT"
@@ -1947,22 +1982,28 @@ boss_fight() {
     pcmd boss cloak
     expect_partner 'bosses: our V cloaked' 5
     await_report 12 'bosses: camo check: puppet [0-9]+ cloaked true' boss camo
+    # Seen cloaked (detected at 1 or more): CerberusDetectionOpticalCamo's
+    # answer for the puppet, as vanilla's for the player.
+    await_report 12 'bosses: camo check of our boss [0-9]+: a cloaked V seen true' boss camo
   fi
   # Whom it attacks: the partner, 3 m off, for a while; its attacks reach
   # the partner's V on the partner's game: a blow as the host's hit, a
   # shot as the partner's game decides it (Shots.reds: the host leaves a
   # shot's hit on a guest to the guest's game; the Animals' boss fires its
   # HMG).
-  expect "bosses: our boss [0-9]+ targets player $me" 30
-  if [ -n "$early" ]; then
-    echo "  ok (partner): $hit_re (before the marks)"
-  else
-    expect_partner "$hit_re" 40
+  if [ -z "${BOSS_GRAB:-}" ]; then
+    expect "bosses: our boss [0-9]+ targets player $me" 30
+    if [ -n "$early" ]; then
+      echo "  ok (partner): $hit_re (before the marks)"
+    else
+      expect_partner "$hit_re" 40
+    fi
   fi
   await_value targets '~' "(^|,)$me:" 15 boss targets
   note "whom the boss attacked (player:seconds): $targets"
   # The partner's hits on its proxy are the host boss's.
   query health boss health
+  [ -z "${BOSS_INVULNERABLE:-}" ] || pquery phealth boss health
   # (On the boss by its id: from BOSS_NEAR m, a passer-by's proxy may be
   # nearer to the partner than the boss.)
   pcmd npc punch 40 npc "$bid"
@@ -1970,10 +2011,20 @@ boss_fight() {
   pcmd npc punch 40 npc "$bid"
   # Its owner judges them: a protected boss's floor holds, or its
   # invulnerability leaves them none (TandemCombat.OwnerJudgesProtection).
-  expect "outcomes: ($bid struck by player $me: |player $me's strike on $bid deals no damage here)" 15
+  if [ -n "${BOSS_INVULNERABLE:-}" ]; then
+    expect "outcomes: ($bid struck by player $me: 0(\.0+)? of |player $me's strike on $bid deals no damage here)" 15
+  else
+    expect "outcomes: ($bid struck by player $me: |player $me's strike on $bid deals no damage here)" 15
+  fi
   pause 2 # settle: the three punches landed before its health is noted; no line counts them
   query after boss health
   note "its health before the partner's hits: $health%, after: $after%"
+  if [ -n "${BOSS_INVULNERABLE:-}" ]; then
+    # Unhurt on both games: the owner's boss and the partner's proxy.
+    expect_value "$after" = "$health"
+    pquery pafter boss health
+    expect_value "$pafter" = "$phealth"
+  fi
   # A weak spot broken on the host breaks on the partner's proxy too.
   local hspots=''
   [ "${spots:-0}" -gt 0 ] && query hspots boss spots

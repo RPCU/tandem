@@ -2117,3 +2117,56 @@ N's … at us made by its proxy` (victim). [2.5-untested]
   Tandem applies a partner's brakes hack this way and logs the end
   (`hacks: the car we drive is ours again`, scenario `pair-car-hack`).
   [2.5-untested]
+
+### 13.241 Vanilla Cerberus: a hunt with no ordinary attack, a body nothing hurts; what boss-cerberus checks (2026-12-06, `final.reds (2.50)`, q305's quest phases read offline with `tools/archive/rdar.py`, the boss-cerberus logs of 2026-12-06 00:13 to 11:28; not run)
+
+Source: `final.reds (2.50)`; `ep1\quest\main_quests\q305\phases\`
+`q305_06_outer_bunker.questphase`, `combat\q305_06_outer_bunker_combat.questphase`,
+`q305_06_ob_killrooms.questphase` (their name tables); boss-cerberus
+evidence 00:13, 00:23, 04:48, 09:40, 11:28 (host instance a, partner c);
+§13.209, §13.218.
+
+- **No ordinary attack.** Its behaviour (§13.209) holds only the grab
+  (front `CerberusGrabAttack01`, back) and, out of reach,
+  `CerberusRangedKillTask` (`:459761`: its `CombatTarget` teleported to
+  (−2174.81, −2376.33, −192.68)). The grab's effects
+  (`BaseStatusEffect.CerberusGrabAttackEffect01`, `…Back`) end in
+  `ForceKill`; `DeathEvents.OnEnter` (`:530848`) skips the `dying` effect
+  for a V wearing either. q305's outer bunker phases wait on those effects
+  on the player (`questCharacterStatusEffect_CondtionType`, the nodes
+  `cerberus_attacks`) and kill V (`questCharacterManagerCombat_Kill`); the
+  killrooms (`cerberus_cannot_reach`, `cerberus_instant_kill_from_behind`,
+  scene `q305_08h_outer_bunker_killroom`) are its kill where it cannot
+  reach. So a V it grabs is dead, never hurt. [2.5-verified] the scripts
+  and the phases' names
+- **Nothing hurts it.** The record (`Character.Cerberus_NPC_Base`, what
+  `kind:cerberus` spawns) gives immortal god mode, the `IsInvulnerable`
+  stat and a `Health` stat of 0 (§13.218; the host logs `cannot die now
+(immortal or invulnerable)` at its spawn), the same on every game: our
+  test spawn carries it, no quest adds it. Its behaviour adds
+  `BaseStatusEffect.Invulnerable` at a grab (11:28:34.51 `Grab`, the
+  effect 30 ms on, mirrored in its `BossState`). No knockdown and no
+  hit reaction (`:172242`, `:173261`), never tagged (`CanBeTagged`,
+  `:21563`), no highlight (`:253981`); a hit only skips its pre-alert
+  (`CerberusComponent.OnHit`, `:290251`). The partner's punches on its
+  proxy: `strike on N deals no damage here` on the host (09:40).
+  [2.5-verified]
+- **Its detection.** `CerberusDetectionCombat` (`:291259`) is true while
+  the local player's detection is at most 99.9 (not yet seen);
+  `CerberusDetectionOpticalCamo` (`:291958`) true once a cloaked player is
+  detected at 1 or more, which runs `CerberusOpticalCamoVisibilityChange`
+  (`:292161`: removes `Ability.CanSeeThroughOpticalCamos`): until then it
+  sees through a cloak. 11:28: both Vs at 100 within 4 s of the spawn, the
+  partner 3 m off, ours 30 m: it targeted the partner, then ours 13 s on
+  (no path to it). [2.5-verified]
+- **In co-op.** Every grab of the partner's V in these runs landed on the
+  partner's game (`npc hit applied to our V: 261538 … a paired grab's
+blow`), which put it out (`killed outright`, god mode or not) and up
+  beside the host's V 5 s later (revive.md): vanilla's death, the
+  session's out. The owner hands its grab at the puppet over
+  (§13.235, 09:40 and 11:28). Nothing breaks a vanilla mechanic; the
+  scenario's generic hit check failed only because its marks cut the grab
+  that came in the first 5 s (11:28), and it awaited ordinary blows.
+  boss-cerberus now checks the grab and the out from the fight's start
+  (`BOSS_GRAB`), its health unchanged on both games (`BOSS_INVULNERABLE`)
+  and the cloak seen (`a cloaked V seen true`). [2.5-verified] the logs
