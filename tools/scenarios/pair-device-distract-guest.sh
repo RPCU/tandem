@@ -24,7 +24,10 @@ pnear vending "$device"
 crowd=Character.kab_tyger_claws_biker1_ranged1_saratoga_ma
 # The partner's crowd first, our V away (as pair-device-distract: a guest's
 # new NPC within 100 m of the host's V is held back), 8 m out: within the
-# machine's 12 m stimulus.
+# machine's 12 m stimulus. Each crowd stands where it can walk to the
+# machine (`device crowd`: its V's side, else turned): the partner's side of
+# the DEVICES_AT machine is V's apartment in H10, behind its wall, whence
+# the crowd only turned (research §13.205).
 query here position
 read -r hx hy hz _ <<<"$here"
 at test-field

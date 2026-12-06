@@ -394,12 +394,16 @@ game**. Engine facts: [`../research/engine/devices.md`](../research/engine/devic
 investigator(s), M of our game's (its stimulus reaches R m, K NPC(s)
 within it)` says who will come; a proxy listed comes on its owner's game,
   where that game's copy lists it. The scenarios' crowds stand 8 m off
-  (at 12.04 m they were out of range: b30, b32, 64e5d19e). 8 s after the
+  (at 12.04 m they were out of range: b30, b32, 64e5d19e), where they can
+  walk to the device's investigation spot (`device crowd`, `CrowdSpots`:
+  a guest's crowd in V's apartment, behind the landing's wall, only
+  turned; research §13.205). 8 s after the
   action ran (`LookersReport`), `devices: E CLASS 8 s on: T of our N
 investigator(s) on it, the nearest D m off; investigated B, a free
 investigation spot F (of S)` says who took it up (reaction
   `DeviceInvestigate`), and the debug log each one's reaction, high-level
-  state and distance: where a walk that never starts stops.
+  state, distance and walk to the investigation spot (its navmesh path's
+  length, -1 for none): where a walk that never starts stops.
 - **One glitch**: a copy told to glitch (a guest's request on the host,
   the host's word on a guest) while it plays another player's lure leaves
   the glitch to that hack's action (core `devices::GlitchIsTheHacks`; the
@@ -431,7 +435,8 @@ investigation spot F (of S)` says who took it up (reaction
 distract|glitch|overload|activate|blast|noise [KIND|ENTITY]` (our V's
   quickhack as the device's own plays it, with no upload),
   `device crowd N KIND|ENTITY [M [RECORD]]` (gangers M m from it, facing
-  it), queries `device KIND|ENTITY where` (its place), `hack` (the hack
+  it, on our V's side or turned 30° at a time to the nearest side whence
+  they walk to it, the walk at most 1.3 times the straight line and 1 m), queries `device KIND|ENTITY where` (its place), `hack` (the hack
   our copy plays: player, time left), `ride` (a lift: `at floor N`,
   `moving to N`); the scenario helpers `npcs_near` (a crowd's count and
   mean distance), `npc_spots` (each NPC by its session id), `npc_came`,

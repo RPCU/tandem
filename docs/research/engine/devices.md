@@ -903,6 +903,27 @@ Source: `final.reds (2.50)`; pair-device-distract (b32,
   and the help-ally checks (source: the device). The copies now play the
   hack's own glitch only (`devices::GlitchIsTheHacks`), and
   `LookersReport` logs, 8 s on, each listed NPC's reaction. [inferred]
+- The guest's own NPCs never came because of where they stood, not which
+  game ran them: `device crowd` put each crowd 8 m out on its V's side, and
+  the partner stands 4 m east of the `DEVICES_AT` vending machine
+  (-1394.38 1278.22 123.06, H10's floor at z 123, Little China), so its
+  crowd stood at (-1386.4, 1277.2 to 1279.2): inside V's apartment, by
+  its bathroom (the sectors: `mq000_shower` at -1383.76 1278.03,
+  `smart_mirror` -1383.84 1276.34, the `mq055` gifts, the apartment's
+  `single_door` at -1388.56 1271.94 with its door terminal; the host's
+  crowd, west, on the landing by the lift's door, -1395.98 1273.37). Both
+  scenarios, every run: the host's crowd sent one NPC over (8 to 2.55 m),
+  the guest's voiced `stlh_curious`, never `stlh_investigate`, and 8 s on
+  had no reaction, the device's `IsInvestigated` false (main 27768759,
+  `.cache/scenarios/pair-device-distract-020025-on-a`,
+  `…-guest-015641-on-a`, instance c's log 2026-12-06 01:59 and 02:01).
+  [2.5-verified] for the places and the runs; that a walk with no short
+  path drops the reaction [inferred]. `device crowd` now stands a crowd
+  where each NPC is on the human navmesh with a walk to the device's
+  investigation spot (`Device.GetNodePosition`, 76656) at most 1.3 times
+  the straight line and 1 m (`NavigationSystem.CalculatePathOnlyHumanNavmesh`),
+  its V's side first, then turned 30° at a time; `LookersReport` logs each
+  listed NPC's walk to that spot (-1: no path).
 - Used: core `devices::PrimeSeconds`, `GlitchIsTheHacks`, `Devices.reds`
   `RunHack`, `RunPrimed`, `ListInvestigators` (the living NPCs within the
   stimulus range added to the device's list, the action 0.3 s later, the

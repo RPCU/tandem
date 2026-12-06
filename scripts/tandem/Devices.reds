@@ -1154,6 +1154,7 @@ public class TandemDevices extends ScriptableSystem {
         let body = GameInstance.FindEntityByID(game, looking.entity) as Device;
         if IsDefined(body) {
           let at = body.GetWorldPosition();
+          let spot = TandemDevices.InvestigationSpot(body);
           let taken = 0;
           let near = 0.0;
           for id in looking.listed {
@@ -1169,7 +1170,7 @@ public class TandemDevices extends ScriptableSystem {
                 taken += 1;
               }
               near = near == 0.0 ? far : MinF(near, far);
-              TandemNative.LogDebug(s"devices: \(looking.name) investigator \(EntityID.ToDebugStringDecimal(id)): reaction \(doing) (wanted \(wants)), \(EnumValueToString("gamedataNPCHighLevelState", Cast<Int64>(EnumInt(npc.GetHighLevelStateFromBlackboard())))), \(far) m off; \(TandemDevices.LookerReport(npc, at))");
+              TandemNative.LogDebug(s"devices: \(looking.name) investigator \(EntityID.ToDebugStringDecimal(id)): reaction \(doing) (wanted \(wants)), \(EnumValueToString("gamedataNPCHighLevelState", Cast<Int64>(EnumInt(npc.GetHighLevelStateFromBlackboard())))), \(far) m off, a walk of \(TandemDevices.WalkLength(game, npc.GetWorldPosition(), spot)) m to its spot (-1: none); \(TandemDevices.LookerReport(npc, at))");
             }
           }
           TandemNative.Log(s"devices: \(looking.name) \(TandemDevices.LookersAfter()) s on: \(taken) of our \(ArraySize(looking.listed)) investigator(s) on it, the nearest \(near) m off; investigated \(body.IsInvestigated()), a free investigation spot \(body.HasFreeWorkspotForInvestigation()) (of \(body.GetNumberOfWorkpotsForAIAction(gamedataWorkspotActionType.DeviceInvestigation)))");
@@ -1211,6 +1212,65 @@ public class TandemDevices extends ScriptableSystem {
     }
     let open = squad.IsSquadActionOpen(n"Investigate", npc);
     return s"\(words), squad \(NameToString(squad.GetName())) of \(ArraySize(members)) (\(proxies) proxies), Investigate open \(open), held by\(StrLen(holders) > 0 ? holders : " nobody")";
+  }
+
+  // Where a lure's investigator walks to: the device's first investigation
+  // spot (Device.GetNodePosition with no node: the navmesh points before
+  // its navQuery slots, the stimulus's investigationSpots,
+  // TriggerArreaEffectDistraction), else the device itself.
+  public static func InvestigationSpot(body: ref<Device>) -> Vector4 {
+    if !IsDefined(body) {
+      return new Vector4(0.0, 0.0, 0.0, 1.0);
+    }
+    let spots = body.GetNodePosition();
+    return ArraySize(spots) > 0 ? spots[0] : body.GetWorldPosition();
+  }
+
+  // An NPC's walk to `to` on the human navmesh: its length, or -1 for none.
+  public static func WalkLength(game: GameInstance, from: Vector4, to: Vector4) -> Float {
+    let path = GameInstance.GetNavigationSystem(game).CalculatePathOnlyHumanNavmesh(from, to, NavGenAgentSize.Human, 1.0);
+    if !IsDefined(path) {
+      return -1.0;
+    }
+    let points = path.path;
+    return ArraySize(points) > 0 ? path.CalculateLength() : -1.0;
+  }
+
+  // A crowd's spots `far` m from the device along `way`, 2 m apart: each on
+  // the navmesh, nobody within 1.5 m of it, and a walk from it to the
+  // device's investigation spot `goal` hardly longer than the straight line
+  // (1.3 times it, and 1 m), not round a wall through a door (none when any
+  // spot fails).
+  public static func CrowdSpots(body: ref<GameObject>, way: Vector4, far: Float, count: Int32, goal: Vector4) -> array<Vector4> {
+    let spots: array<Vector4>;
+    let game = body.GetGame();
+    let there = body.GetWorldPosition();
+    let side = new Vector4(-way.Y, way.X, 0.0, 0.0);
+    let others = body.GetNPCsAroundObject(far + 4.0);
+    let n = 0;
+    while n < count {
+      let offset = (Cast<Float>(n) - Cast<Float>(count - 1) * 0.5) * 2.0;
+      let want = new Vector4(there.X + way.X * far + side.X * offset, there.Y + way.Y * far + side.Y * offset, there.Z, 1.0);
+      let ground = GameInstance.GetNavigationSystem(game).FindPointInSphereOnlyHumanNavmesh(want, 1.0, NavGenAgentSize.Human, false);
+      let walk = Equals(ground.status, worldNavigationRequestStatus.OK) ? TandemDevices.WalkLength(game, ground.point, goal) : -1.0;
+      if walk < 0.0 || walk > Vector4.Distance(ground.point, goal) * 1.3 + 1.0 || TandemDevices.Crowded(others, ground.point) {
+        ArrayClear(spots);
+        return spots;
+      }
+      ArrayPush(spots, ground.point);
+      n += 1;
+    }
+    return spots;
+  }
+
+  // Someone of `others` within 1.5 m of `at`.
+  public static func Crowded(others: array<ref<NPCPuppet>>, at: Vector4) -> Bool {
+    for npc in others {
+      if IsDefined(npc) && Vector4.Distance(npc.GetWorldPosition(), at) < 1.5 {
+        return true;
+      }
+    }
+    return false;
   }
 
   // The device's willing investigators, as the quickhack wheel's hover lists
@@ -2169,8 +2229,14 @@ public class TandemDevices extends ScriptableSystem {
 
   // (test) "device crowd N KIND|ENTITY [M [RECORD]]": N gangers (3), brain
   // on, M m (12) from the nearest device of a kind within 200 m (or that
-  // entity), on our V's side, 2 m apart, facing it: NPCs our game runs for
-  // a distraction to pull over (tagged Tandem.Test: test reset clears them).
+  // entity), 2 m apart, facing it, on our V's side or, if they could not
+  // walk to the device from there, the nearest side they can (turned 30°
+  // at a time; CrowdSpots): NPCs our game runs for a distraction to pull
+  // over (tagged Tandem.Test: test reset clears them). A lure's
+  // investigator walks to the device's investigation spot; one behind a
+  // wall only turns (pair-device-distract's guest crowd, 8 m from the
+  // vending machine on the far side of V's apartment wall in H10, never
+  // came, 2026-12-06; research §13.205).
   private func CrowdCommand(count: Int32, kind: String, far: Float, record: String) -> Void {
     let game = this.GetGameInstance();
     let distance = 200.0;
@@ -2188,15 +2254,28 @@ public class TandemDevices extends ScriptableSystem {
     let out = player.GetWorldPosition() - there;
     out.Z = 0.0;
     out = Vector4.Length(out) > 0.1 ? Vector4.Normalize(out) : new Vector4(1.0, 0.0, 0.0, 0.0);
-    let side = new Vector4(-out.Y, out.X, 0.0, 0.0);
+    let goal = TandemDevices.InvestigationSpot(body as Device);
+    let spots: array<Vector4>;
+    let turn = 0;
+    let turned = 0.0;
+    while turn < 12 && ArraySize(spots) == 0 {
+      // 0°, then -30° and 30°, -60° and 60°… to -180°.
+      turned = Cast<Float>((turn + 1) / 2) * (turn % 2 == 0 ? 30.0 : -30.0);
+      spots = TandemDevices.CrowdSpots(body, Vector4.RotByAngleXY(out, turned), far, count, goal);
+      turn += 1;
+    }
+    if ArraySize(spots) == 0 {
+      TandemNative.Log(s"devices: no side of \(TandemDevices.Name(device)) \(far) m off from which a crowd walks to it");
+      return;
+    }
+    out = Vector4.RotByAngleXY(out, turned);
     let facing = Quaternion.BuildFromDirectionVector(new Vector4(-out.X, -out.Y, 0.0, 0.0), new Vector4(0.0, 0.0, 1.0, 0.0));
     let who = StrLen(record) > 0 ? TDBID.Create(record) : t"Character.kab_tyger_claws_biker1_ranged1_saratoga_ma";
     let n = 0;
     while n < count {
       let spec = new DynamicEntitySpec();
       spec.recordID = who;
-      let offset = (Cast<Float>(n) - Cast<Float>(count - 1) * 0.5) * 2.0;
-      spec.position = new Vector4(there.X + out.X * far + side.X * offset, there.Y + out.Y * far + side.Y * offset, there.Z, 1.0);
+      spec.position = spots[n];
       spec.orientation = facing;
       spec.alwaysSpawned = true;
       spec.persistState = false;
@@ -2207,7 +2286,7 @@ public class TandemDevices extends ScriptableSystem {
       TandemEntities.Create(spec);
       n += 1;
     }
-    TandemNative.Log(s"devices: a crowd of \(count) \(far) m from \(TandemDevices.Name(device))");
+    TandemNative.Log(s"devices: a crowd of \(count) \(far) m from \(TandemDevices.Name(device)), \(turned)° from our V's side");
   }
 
   // (test) "device hack HACK [KIND]": our V's quickhack on the nearest
