@@ -28,7 +28,7 @@
 // nearest turret not the police's) |
 // remote nest (a sniper nest) | remote car (the take control quickhack's
 // own event on the nearest vehicle another game runs, else the nearest) |
-// remote car theirs (only one another game runs, within 120 m, else none) | remote own (our summoned car) | remote push SPEED (our remote car pushed ahead, m/s) | remote
+// remote car theirs (only one another game runs, within 120 m, else none) | remote own (our summoned car) | remote push SPEED (our remote car pushed ahead, or back when something stands ahead and nothing behind, m/s) | remote
 // off (back to our V).
 
 // Our V's remote view as read now.
@@ -107,6 +107,26 @@ public class TandemRemoteView {
       return null;
     }
     return car;
+  }
+
+  // (test, remote push) What stands in a car's way, ahead (way 1) or behind
+  // (-1): a box 1.8 m wide from 3.2 to 7.8 m of its centre (past its own
+  // bumpers), 0.6 to 1.4 m up (over a kerb), overlapped as the game's own
+  // probes do (NPCBase.IsUnderneathVehicle): "a vehicle", "a wall", "nothing".
+  public static func InTheWay(game: GameInstance, car: ref<VehicleObject>, way: Float) -> String {
+    let queries = GameInstance.GetSpatialQueriesSystem(game);
+    let centre = car.GetWorldPosition() + car.GetWorldForward() * (5.5 * way);
+    centre.Z += 1.0;
+    let extents = new Vector4(0.9, 2.3, 0.4, 0.0);
+    let turn = Quaternion.ToEulerAngles(car.GetWorldOrientation());
+    let hit: TraceResult; // assigned on every path
+    if queries.Overlap(extents, centre, turn, n"Vehicle", hit) {
+      return "a vehicle";
+    }
+    if queries.Overlap(extents, centre, turn, n"Static", hit) {
+      return "a wall";
+    }
+    return "nothing";
   }
 
   // Where our V's time bubble is (Time.reds): its remote view while it has
@@ -366,8 +386,15 @@ public class TandemRemoteView {
         return;
       }
       let speed = ArraySize(words) > 2 ? StringToFloat(words[2]) : 8.0;
-      let forward = car.GetWorldForward();
       let at = car.GetWorldPosition();
+      // Pushed where it has room: ahead, else back when something stands
+      // ahead and nothing behind. The partner's car summoned beside another
+      // of its own an earlier scenario left at the summon spot was pushed
+      // 1.5 m into it and stopped (pair-remote-own-car, 2026-12-06 11:27).
+      let ahead = TandemRemoteView.InTheWay(game, car, 1.0);
+      let behind = TandemRemoteView.InTheWay(game, car, -1.0);
+      let back = !Equals(ahead, "nothing") && Equals(behind, "nothing");
+      let forward = car.GetWorldForward() * (back ? -1.0 : 1.0);
       let mass = car.GetTotalMass();
       car.PhysicsWakeUp();
       let impulse = new PhysicalImpulseEvent();
@@ -379,7 +406,7 @@ public class TandemRemoteView {
       impulse.worldImpulse.Y = forward.Y * speed * mass;
       impulse.worldImpulse.Z = 0.0;
       car.QueueEvent(impulse);
-      TandemNative.Log(s"remote: our remote car pushed ahead at \(speed) m/s from \(at.X) \(at.Y) \(at.Z)");
+      TandemNative.Log(s"remote: our remote car pushed \(back ? "back" : "ahead") at \(speed) m/s from \(at.X) \(at.Y) \(at.Z) (ahead: \(ahead), behind: \(behind))");
     } else if Equals(verb, "off") {
       TakeOverControlSystem.ReleaseControlOfRemoteControlledVehicle(game, player.GetEntityID());
       TakeOverControlSystem.ReleaseControl(game);
