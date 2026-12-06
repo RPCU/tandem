@@ -3,9 +3,37 @@
 #include "tandem/story.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <iterator>
+#include <string>
 
 namespace tandem::openworld {
+PhaseClass ClassOf(std::string_view resource) {
+  std::string path(resource);
+  for (auto &c : path)
+    c = c == '/' ? '\\' : static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+  const auto in = [&](const auto &list) {
+    return std::ranges::any_of(list, [&](std::string_view entry) { return entry == path; });
+  };
+  if (in(kWorldPhases))
+    return PhaseClass::World;
+  return in(kActivityPhases) ? PhaseClass::Activity : PhaseClass::Story;
+}
+
+bool IsActivityPin(std::int32_t variant, std::string_view folder) {
+  switch (variant) {
+  case kMinorActivityVariant:
+  case kNcpdGigVariant:
+  case kGangWatchVariant:
+  case kOutpostVariant:
+  case kHiddenStashVariant:
+  case kWorldEncounterVariant:
+    return true;
+  default:
+    return folder == "sandbox_activities" && variant != kCourierSandboxVariant;
+  }
+}
+
 Lead LeadOf(bool grouped, std::uint32_t leader, std::uint32_t you, std::uint32_t host) {
   if (!grouped || leader == you)
     return Lead::Run;

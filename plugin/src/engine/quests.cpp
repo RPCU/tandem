@@ -32,8 +32,9 @@
 //   questQuestsSystem (0x300): +0x60 SharedSpinLock, +0x68 Handle<root phase>
 //
 // Which phases freeze: every phase but the root and the open-world ones
-// (Codeware's list, src/App/Quest/QuestPhaseRegistry.cpp:12-20, V's homes'
-// interactions, plus tandem.ini quest_freeze_allow), and any phase under an
+// (Codeware's list, src/App/Quest/QuestPhaseRegistry.cpp:12-20, Dogtown's
+// twins of it, V's homes' interactions: core's openworld::kWorldPhases;
+// plus tandem.ini quest_freeze_allow), and any phase under an
 // open-world one
 // (by node path prefix, as Codeware's IsRelatedQuestNodePath). A phase is
 // recognised as open-world from its own resource or from an ancestor in
@@ -54,6 +55,7 @@
 #include "access.hpp"
 #include "quests.hpp"
 #include "scenes.hpp"
+#include "tandem/openworld.hpp"
 #include "tandem/story.hpp"
 
 #include <RED4ext/DynArray.hpp>
@@ -104,38 +106,13 @@ constexpr std::uint32_t kMaxPath = 64, kMaxStack = 32;
 constexpr std::size_t kMaxHeld = 4096;
 constexpr std::uint8_t kRefused = 1; // the engine's own "nothing here" (see above)
 
-// Codeware's open-world phases (QuestPhaseRegistry.cpp:12-20), but its
-// minor activities (below).
-constexpr const char *kOpenWorld[] = {
-    R"(base\open_world\city_scenes\open_world_city_scenes.questphase)",
-    R"(base\open_world\community\global_phase\open_world_global_commuinity_phase.questphase)",
-    R"(base\open_world\fixers\open_world_fixers.questphase)",
-    R"(base\open_world\phases\city_entities\city_entities.questphase)",
-    R"(base\open_world\vendors\open_world_vendors.questphase)",
-    R"(base\quest\bugfixing\open_world_bugfixing.questphase)",
-};
-
-// The NCPD scanner's activities (hustles, reported crimes, gang watches,
-// outposts, hidden stashes: one child phase each of this one, Codeware's
-// QuestPhaseRegistry.cpp:10). Whose world plays them where we stand is the
-// group's leader's (docs/architecture/story.md, "Open-world activities"):
-// ours apart or leading, the host's while grouped with it, when ours wait
-// as our gigs do, and their held signals are given back when we are apart.
-constexpr const char *kActivities[] = {
-    R"(base\open_world\minor_activities\open_world_minor_activities.questphase)",
-};
-
-// V's homes: each player's own apartment interactions (the shower, the bed,
-// the coffee, the cat, the decorations) keep running on a frozen guest, as
-// its own surroundings do (docs/architecture/activities.md, "Apartments";
-// engine-knowledge §13.85). The four bought apartments' phases are not named
-// in the resource list: `quest trace on` logs them, quest_freeze_allow adds
-// them.
-constexpr const char *kPersonal[] = {
-    R"(base\quest\minor_quests\mq000\phases\mq000_vs_apartment_interactions.questphase)",
-    R"(base\quest\minor_quests\mq000\phases\mq000_vs_apartment_decorations.questphase)",
-    R"(dlc\dlc6_apart\phases\dlc6_apart_judy_apartment.questphase)",
-};
+// The open world's phases (they always run), the open-world activities'
+// (whose world plays them where we stand is the group's leader's: ours
+// apart or leading, the host's while grouped with it, when ours wait as our
+// gigs do, and their held signals are given back when we are apart) and V's
+// homes, Night City's and Dogtown's alike: core's lists
+// (openworld::kWorldPhases, kActivityPhases; docs/architecture/story.md,
+// "Open-world activities").
 
 // The side characters where they live (Viktor, Misty, Judy, Kerry, the
 // named vendors…): one subphase each, which activates the character's spawn
@@ -714,15 +691,13 @@ bool InstallQuestFreeze(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle h
   g_freezeAllowed = freeze;
   {
     std::lock_guard _(g_lock);
-    for (const auto *path : kOpenWorld)
-      g_allowed.insert(RED4ext::ResourcePath(path).hash);
-    for (const auto *path : kPersonal)
+    for (const auto *path : tandem::openworld::kWorldPhases)
       g_allowed.insert(RED4ext::ResourcePath(path).hash);
     for (const auto &path : allow)
       g_allowed.insert(RED4ext::ResourcePath(path.c_str()).hash);
     for (const auto &path : gigs)
       g_gigs.insert(RED4ext::ResourcePath(path.c_str()).hash);
-    for (const auto *path : kActivities)
+    for (const auto *path : tandem::openworld::kActivityPhases)
       g_activityPhases.insert(RED4ext::ResourcePath(path).hash);
     for (const auto *path : kCharacters)
       g_characterPhases.insert(RED4ext::ResourcePath(path).hash);

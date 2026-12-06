@@ -28,8 +28,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cr2w  # noqa: E402
 import rdar  # noqa: E402
 
-# The phases a frozen guest keeps running (plugin/src/engine/quests.cpp:
-# kOpenWorld, kActivities, kPersonal), and every phase they include.
+# The phases a frozen guest keeps running (core/include/tandem/openworld.hpp:
+# kWorldPhases, kActivityPhases; Dogtown's twins are under the prefixes
+# below), and every phase they include.
 RUNNING_ROOTS = [
     "base\\open_world\\city_scenes\\open_world_city_scenes.questphase",
     "base\\open_world\\community\\global_phase\\open_world_global_commuinity_phase.questphase",
