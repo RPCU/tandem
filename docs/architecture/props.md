@@ -358,7 +358,14 @@ player's word.
   while held, no hop at the rest.
 - **props-latecomer**: the mock host moved the node's body before we
   joined (our game out of any session until its rest: `coop leave`, then
-  `coop join`); our body is put at the record's rest within 0.25 m.
+  `coop join`); our body is put at the record's rest within 0.25 m, never
+  held moving.
+- Both check our part only: the pile's other pieces settle once ours moves
+  (or is put 2 m off), each a touch our game asks the mock host to give,
+  which it gives and tells (2026-12-06: part 2's rest read as part 1's,
+  3.1 m off; part 2 held moving failed the latecomer). The mock's own prop
+  lines name the part (`prop HEX part N: at rest at (…), told`,
+  `player P pushed prop HEX part N at (…)`).
 - **props-late-guest**: the game hosts alone, pushes the node's body, it
   rests (ours to say: the record); a mock guest joining afterwards hears
   that rest, within 0.25 m of our body.

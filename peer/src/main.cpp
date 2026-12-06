@@ -6715,8 +6715,9 @@ int main(int argc, char **argv) {
             } else if constexpr (std::is_same_v<E, tandem::events::PropPushed>) {
               // Ours to give it: it rolls along the push, our word to all.
               const auto &push = e.push;
-              Log("player {} pushed prop {:x} at ({:.1f} {:.1f} {:.1f}), {:.1f} m/s", push.player,
-                  push.entity, push.position.x, push.position.y, push.position.z,
+              Log("player {} pushed prop {:x} part {} at ({:.1f} {:.1f} {:.1f}), {:.1f} m/s",
+                  push.player, push.entity, static_cast<int>(push.part), push.position.x,
+                  push.position.y, push.position.z,
                   std::hypot(push.velocity.x, push.velocity.y, push.velocity.z));
               const float length = std::hypot(push.velocity.x, push.velocity.y);
               const tandem::proto::Vec3 way =
@@ -8002,16 +8003,16 @@ int main(int argc, char **argv) {
                                 .part = order.part,
                                 .position = order.at,
                                 .velocity = {0.f, 3.f, 1.f}});
-        Log("prop {:x}: our V kicks it at ({:.1f} {:.1f} {:.1f}) (--push-prop)", order.entity,
-            order.at.x, order.at.y, order.at.z);
+        Log("prop {:x} part {}: our V kicks it at ({:.1f} {:.1f} {:.1f}) (--push-prop)",
+            order.entity, static_cast<int>(order.part), order.at.x, order.at.y, order.at.z);
       } else {
         propMotions.push_back({.entity = order.entity,
                                .part = order.part,
                                .from = order.at,
                                .way = {1.f, 0.f, 0.f},
                                .start = now});
-        Log("prop {:x}: our game moves it from ({:.1f} {:.1f} {:.1f}) (--prop)", order.entity,
-            order.at.x, order.at.y, order.at.z);
+        Log("prop {:x} part {}: our game moves it from ({:.1f} {:.1f} {:.1f}) (--prop)",
+            order.entity, static_cast<int>(order.part), order.at.x, order.at.y, order.at.z);
       }
     }
     // Our moving props: ten states a second, then their rest.
@@ -8030,11 +8031,12 @@ int main(int argc, char **argv) {
                                       .part = motion.part,
                                       .position = at,
                                       .orientation = pose}))
-            Log("prop {:x}: at rest at ({:.1f} {:.1f} {:.1f}), told", motion.entity, at.x, at.y,
-                at.z);
+            Log("prop {:x} part {}: at rest at ({:.1f} {:.1f} {:.1f}), told", motion.entity,
+                static_cast<int>(motion.part), at.x, at.y, at.z);
           else
-            Log("prop {:x}: not ours to say (another game runs our area, or speaks for it)",
-                motion.entity);
+            Log("prop {:x} part {}: not ours to say (another game runs our area, or speaks for "
+                "it)",
+                motion.entity, static_cast<int>(motion.part));
           return true;
         }
         if (now - motion.said >= 100ms) {
