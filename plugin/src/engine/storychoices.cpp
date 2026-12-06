@@ -267,9 +267,11 @@ void RemoveStoryChoices(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle h
 }
 
 bool CheckStoryChoices() {
+  // Without the freeze (tandem.ini quest_freeze = off) nothing is closed:
+  // the freeze's own entry says so.
   if (!g_installed) {
     if (!FeatureIsOff(kFeature))
-      FeatureSwitchedOff(kFeature, "tandem.ini quest_freeze = off");
+      FeatureNotAsked(kFeature, "tandem.ini quest_freeze = off");
     return false;
   }
   auto *rtti = RED4ext::CRTTISystem::Get();
