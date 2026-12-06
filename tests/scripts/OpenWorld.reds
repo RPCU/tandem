@@ -20,6 +20,17 @@ public abstract class VmStubsOpenWorld {
     return mirrored && distance >= 0.0 && distance <= 150.0;
   }
 
+  // openworld::IsActivityPin: the NCPD scanner's variants (MinorActivity 75,
+  // NCPD gig 126, gang watch 56, outpost 85, hidden stash 64), Dogtown's
+  // world encounters (133), its sandbox activities' pins but the repeating
+  // drops' (129).
+  public static func TandemStory_ActivityPin(variant: Int32, folder: String) -> Bool {
+    if variant == 75 || variant == 126 || variant == 56 || variant == 85 || variant == 64 || variant == 133 {
+      return true;
+    }
+    return Equals(folder, "sandbox_activities") && variant != 129;
+  }
+
   // 3 done in our world, else 1; the kept phase (VmOpenWorld.Kept) first.
   public static func TandemStory_ActivityOwnState(marker: Uint32, phase: Int32) -> Int32 {
     let kept = VmOpenWorld.Get().KeptOf(marker);

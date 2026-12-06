@@ -966,6 +966,13 @@ struct TandemStory : Red::IScriptable {
     return openworld::OwnState(ActivityOwnPhase(marker), phase);
   }
 
+  // Whether a point-of-interest pin is an open-world activity's, the NCPD
+  // scanner's or Dogtown's (openworld::IsActivityPin): its variant, the id
+  // of the journal folder its entry is in ("" none).
+  static bool ActivityPin(std::int32_t variant, Red::CString folder) {
+    return openworld::IsActivityPin(variant, folder.c_str());
+  }
+
   // A pin's phase, the engine's way (engine/mappins.hpp): false when the
   // feature is off or the pin is not a point of interest.
   static bool SetPoiPhase(Red::Handle<Red::game::mappins::IMappin> mappin, std::int32_t phase) {
@@ -2091,6 +2098,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(ActivitiesLead);
   RTTI_METHOD(ActivityCredited);
   RTTI_METHOD(ActivityOwnState);
+  RTTI_METHOD(ActivityPin);
   RTTI_METHOD(SetPoiPhase);
   RTTI_METHOD(TrackPin);
   RTTI_METHOD(ActivitiesReport);
