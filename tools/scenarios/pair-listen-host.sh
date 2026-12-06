@@ -70,8 +70,8 @@ expect_from "$arrived_file" "$arrived_line" 'listen: our conversation 0x[0-9a-f]
 expect_partner 'listen: .+.s conversation [0-9]+ begins \(play [0-9]+, .* s in\): we listen in' 10
 expect_partner 'listen: npc [0-9]+ acts in .+.s conversation' 10
 expect_partner 'listen: npc [0-9]+ follows .+.s conversation' 10
-# The partner, 1.8 m from Viktor, has none of its own with him: its game
-# takes its V for a passer-by (story::RunsFrozen, pair-listen-vendor).
+# The partner, 1.8 m from Viktor, has none of its own with him: near the
+# host the character is the host's (story::RunsFrozen, pair-listen-vendor).
 reject_partner "listen: our conversation (is heard by|.s hub up)"
 # A line of Viktor's own: his dialogue waits for our V to take its talk
 # choice; taken with the game's choice key, as a player does (up to two
