@@ -92,7 +92,9 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // 39: NpcRarity appended (an owner's NPC's rarity and the defences it scales:
 // its proxies take the same, progression.md "A proxy's rarity"; a game of 38
 // cannot read it).
-inline constexpr std::uint16_t kProtocolVersion = 39;
+// 40: PropRefused appended (the answer of a prop's owner to a push it cannot
+// give, props.md "A push refused"; a game of 39 cannot read it).
+inline constexpr std::uint16_t kProtocolVersion = 40;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are
@@ -3665,6 +3667,25 @@ struct PropPush {
   friend bool operator==(const PropPush &, const PropPush &) = default;
 };
 
+// The answer of the game a push went to when it cannot give it (appended,
+// protocol 40; props.md, "A push refused"): the pusher's game never waits for
+// a word that will not come. `Broken`: that body is broken in the owner's
+// world (an instance its scan never saw break: before its first read): the
+// pusher's game breaks its own. `Absent`: the owner's world has no such body
+// (not streamed in, no part of that index): the pusher's game speaks for it
+// from then, its area or not (the host notes it so). Event channel, to the
+// pusher through the host; idempotent (a repeat finds no touch waiting).
+enum class PropRefusal : std::uint8_t { Broken = 0, Absent = 1 };
+inline constexpr std::uint8_t kPropRefusalMax = 1;
+struct PropRefused {
+  PlayerId owner{};  // whose game refuses: set by the host from the connection
+  PlayerId player{}; // whose push it answers
+  std::uint64_t entity{};
+  std::uint8_t part{};
+  PropRefusal reason{};
+  friend bool operator==(const PropRefused &, const PropRefused &) = default;
+};
+
 // The host's card (appended, protocol 27; coop-menu.md, "Campaigns"): the
 // host game's host ID, the relay's name for its sessions
 // (relay/internal/relay/hostid.go). A guest keeps it with the host in its
@@ -3968,7 +3989,7 @@ using MessageVariant = std::variant<
     TrafficHack, CarPaint, HitTaken, Degraded, TrafficLights, NpcVoice, CorpsePose, OwnCar,
     OpenWorldDone, PropStates, PropRest, PropPush, HostCard, BossState, ScriptedKill, DeviceHack,
     ListenScene, ListenLine, ListenPose, HostWorld, HostWorldNodes, ListenRig, ListenTracks,
-    NpcAttitude, NpcRarity>;
+    NpcAttitude, NpcRarity, PropRefused>;
 
 // A message: MessageVariant, its copies, moves and conversions compiled in
 // message.cpp only (tandem/closed_variant.hpp). std::visit, std::get_if,

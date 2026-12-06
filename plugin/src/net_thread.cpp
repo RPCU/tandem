@@ -1078,6 +1078,13 @@ struct NetThread::Impl {
                 runtime.PushObject(e.rest);
               } else if constexpr (std::is_same_v<E, events::PropPushed>) {
                 runtime.PushObject(e.push);
+              } else if constexpr (std::is_same_v<E, events::PropPushRefused>) {
+                log::Info("props: player {} cannot give our push on {:x} part {}: {}",
+                          e.refused.owner, e.refused.entity, e.refused.part,
+                          e.refused.reason == proto::PropRefusal::Broken
+                              ? "broken in its world"
+                              : "no such body in its world, ours to say");
+                runtime.PushObject(e.refused);
               } else if constexpr (std::is_same_v<E, events::DeviceFired>) {
                 runtime.PushObject(e.fire);
               } else if constexpr (std::is_same_v<E, events::TurretHeld>) {
@@ -1608,6 +1615,8 @@ struct NetThread::Impl {
           endpoint->SendPropRest(*rest);
         else if (const auto *push = std::get_if<proto::PropPush>(&message))
           endpoint->SendPropPush(*push);
+        else if (const auto *refused = std::get_if<proto::PropRefused>(&message))
+          endpoint->SendPropRefused(*refused);
       }
       // Past the session's full record: a player who comes later sees such a
       // prop where its sector puts it (props.md), a lesser path, told.

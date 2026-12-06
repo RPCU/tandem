@@ -200,13 +200,7 @@ public class TandemPropSync extends ScriptableSystem {
     }
     this.FollowBroken(owns, now);
     for event in TandemObjects.TakeProps() {
-      if event.kind == 1 {
-        this.Hold(event);
-      } else if event.kind == 2 {
-        this.Rest(event);
-      } else if event.kind == 3 {
-        this.Give(event);
-      }
+      this.Heard(event, now);
     }
     this.Follow(here, now);
     this.Draw();
@@ -214,6 +208,20 @@ public class TandemPropSync extends ScriptableSystem {
     if now - this.m_checkAt >= 1.0 || now < this.m_checkAt {
       this.m_checkAt = now;
       this.Check(here);
+    }
+  }
+
+  // What another game said of a prop: its motion (held to it), its rest, a
+  // push for ours to give, its refusal of our push.
+  private func Heard(event: TandemPropEvent, now: Float) -> Void {
+    if event.kind == 1 {
+      this.Hold(event);
+    } else if event.kind == 2 {
+      this.Rest(event);
+    } else if event.kind == 3 {
+      this.Give(event);
+    } else if event.kind == 7 || event.kind == 8 {
+      this.Refused(event, now);
     }
   }
 
@@ -655,25 +663,12 @@ public class TandemPropSync extends ScriptableSystem {
     let still: array<ref<TandemPropMotion>>;
     for motion in this.m_moving {
       let pose = motion.body.GetTransform();
-      let dt = now - motion.readAt;
-      let velocity = new Vector4(0.0, 0.0, 0.0, 0.0);
-      if dt > 0.0 {
-        velocity = (pose.position - motion.last) / dt;
-      }
-      motion.last = pose.position;
-      motion.readAt = now;
-      if Vector4.Distance(pose.position, motion.still) > TandemPropSync.RestMove() {
-        motion.still = pose.position;
-        motion.stillAt = now;
-      }
-      if now - motion.stillAt >= TandemPropSync.RestTime() {
-        TandemObjects.PropRested(motion.entity, motion.part, pose.position, pose.orientation);
-        this.m_rested += 1;
-        this.LogSome(s"props: \(TandemNative.EntityHex(motion.entity)) part \(motion.part) at rest at (\(pose.position.X) \(pose.position.Y) \(pose.position.Z)): told");
-      } else {
-        if round {
-          TandemObjects.PropMoving(motion.entity, motion.part, pose.position, pose.orientation, velocity);
-        }
+      if TandemPropSync.Gone(motion.entity, motion.part, pose) {
+        // Broken here (its break is told: NodeBroke), or no body any more:
+        // no rest to tell (pair-listen-far 2026-12-06: a node instance that
+        // broke while followed was told at rest at 0 0 0).
+        this.LogSome(s"props: \(TandemNative.EntityHex(motion.entity)) part \(motion.part) is gone here: no rest told");
+      } else if this.FollowOne(motion, pose, now, round) {
         ArrayPush(still, motion);
       }
     }
@@ -682,6 +677,39 @@ public class TandemPropSync extends ScriptableSystem {
       this.m_roundAt = now;
       TandemObjects.PropsRound(here);
     }
+  }
+
+  // A body is gone: its world node's instance broken here, or a body that
+  // reads the origin (a destruction piece let go, its entity streamed out).
+  public static func Gone(entity: EntityID, part: Int32, pose: Transform) -> Bool {
+    let at = pose.position;
+    return TandemObjects.NodeState(entity, part) == 3 || (at.X == 0.0 && at.Y == 0.0 && at.Z == 0.0);
+  }
+
+  // One of ours, read this tick: told moving (on a round) or at rest. True:
+  // it still moves.
+  private func FollowOne(motion: ref<TandemPropMotion>, pose: Transform, now: Float, round: Bool) -> Bool {
+    let dt = now - motion.readAt;
+    let velocity = new Vector4(0.0, 0.0, 0.0, 0.0);
+    if dt > 0.0 {
+      velocity = (pose.position - motion.last) / dt;
+    }
+    motion.last = pose.position;
+    motion.readAt = now;
+    if Vector4.Distance(pose.position, motion.still) > TandemPropSync.RestMove() {
+      motion.still = pose.position;
+      motion.stillAt = now;
+    }
+    if now - motion.stillAt >= TandemPropSync.RestTime() {
+      TandemObjects.PropRested(motion.entity, motion.part, pose.position, pose.orientation);
+      this.m_rested += 1;
+      this.LogSome(s"props: \(TandemNative.EntityHex(motion.entity)) part \(motion.part) at rest at (\(pose.position.X) \(pose.position.Y) \(pose.position.Z)): told");
+      return false;
+    }
+    if round {
+      TandemObjects.PropMoving(motion.entity, motion.part, pose.position, pose.orientation, velocity);
+    }
+    return true;
   }
 
   // ---- theirs ----
@@ -813,6 +841,14 @@ public class TandemPropSync extends ScriptableSystem {
   private func Give(event: TandemPropEvent) -> Void {
     let body = this.BodyOf(event.entity, event.part);
     if !IsDefined(body) {
+      // Not ours to give: answered, never left to wait (pair-listen-far
+      // 2026-12-06: a node's instance broken here before our scan's first
+      // read of it, whole on the guest; its push was dropped here and the
+      // guest put its instance back 2 s later). Broken here: theirs breaks;
+      // no such body here: theirs is its game's to say.
+      let broken = TandemObjects.NodeState(event.entity, event.part) == 3;
+      TandemObjects.PropRefuse(event.entity, event.part, event.player, broken);
+      this.LogSome(s"props: player \(event.player) pushed \(TandemNative.EntityHex(event.entity)) part \(event.part), \(broken ? "broken here" : "not in our world"): refused");
       return;
     }
     // Moving already: our puppet of that V pushed it here.
@@ -832,6 +868,29 @@ public class TandemPropSync extends ScriptableSystem {
     this.LogSome(s"props: player \(event.player) pushed \(TandemNative.EntityHex(event.entity)) part \(event.part): given here");
   }
 
+  // The game our push went to cannot give it (proto::PropRefused): broken in
+  // its world, ours breaks as its did; no such body in its world, ours to
+  // say (our endpoint lets our word on it pass), followed as ours. Either
+  // way nothing waits for its word any more.
+  private func Refused(event: TandemPropEvent, now: Float) -> Void {
+    this.Answered(event.entity, event.part);
+    let hex = TandemNative.EntityHex(event.entity);
+    let body = this.BodyOf(event.entity, event.part);
+    if event.kind == 7 {
+      let broke = false;
+      if IsDefined(body) {
+        let pose = body.GetTransform();
+        broke = TandemObjects.NodeBreak(event.entity, event.part, pose.position);
+      }
+      this.LogSome(s"props: \(hex) part \(event.part) is broken in player \(event.player)'s world: \(broke ? "broken here too" : "none here to break")");
+      return;
+    }
+    if IsDefined(body) && !this.Following(event.entity, event.part) {
+      this.Start(event.entity, event.part, body, now);
+    }
+    this.LogSome(s"props: \(hex) part \(event.part) is not in player \(event.player)'s world: ours to say");
+  }
+
   // Our touches on others' props: told once the prop moved (its speed
   // since the touch), put back where it stood if the owner said nothing,
   // dropped if it never moved (props::KickStep).
@@ -847,6 +906,11 @@ public class TandemPropSync extends ScriptableSystem {
       let pose = kick.body.GetTransform();
       let moved = Vector4.Distance(pose.position, kick.from.position);
       let step = TandemObjects.KickStep(kick.told, moved, kick.told ? now - kick.toldAt : now - kick.at);
+      // Our instance broke since (here, or as its owner's: Refused): nothing
+      // to tell or put back.
+      if TandemPropSync.Gone(kick.entity, kick.part, pose) {
+        step = 3;
+      }
       if step == 1 && now > kick.at {
         let velocity = (pose.position - kick.from.position) / (now - kick.at);
         TandemObjects.PropPushed(kick.entity, kick.part, kick.from.position, velocity);

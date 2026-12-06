@@ -393,6 +393,12 @@ struct PropRested {
 struct PropPushed {
   proto::PropPush push;
 };
+// The answer of the game our V's push went to: it could not give it
+// (broken in its world, or no such body there). Ours to honour: break ours,
+// or speak for it ourselves.
+struct PropPushRefused {
+  proto::PropRefused refused;
+};
 // A device's fire. Guest: the host's turret turned to a target, shot at it,
 // or follows nobody any more; our copy shows it (a shot at our own V is
 // ours to fire for real). Host: a guest's copy of a turret locked that
@@ -697,7 +703,8 @@ using SessionEventVariant = std::variant<
     events::TrafficGive, events::TrafficTake, events::TrafficOwnerChanged, events::Fractured,
     events::DeviceFired, events::TurretHeld, events::LinkDeclined, events::TurretRefused,
     events::TrafficHacked, events::RemoteHitTaken, events::HostNpcVoice, events::PropsMoved,
-    events::PropRested, events::PropPushed, events::DeviceHacked, events::Listened>;
+    events::PropRested, events::PropPushed, events::DeviceHacked, events::Listened,
+    events::PropPushRefused>;
 // Its copies, moves and conversions compiled in session_event.cpp only, as
 // proto::Message's (tandem/closed_variant.hpp).
 using SessionEvent = ClosedVariant<SessionEventVariant>;
@@ -1159,6 +1166,10 @@ public:
   // Our V pushed our instance of a prop another game runs: to its speaker,
   // else the owner of our area (`player`, `timeUs` filled in).
   void SendPropPush(proto::PropPush push);
+  // A push another V gave a prop our game runs, which ours cannot give
+  // (proto::PropRefused): the answer, to that V's game (`owner` filled in).
+  // Never silent: a push left unanswered is put back as a fallback there.
+  void SendPropRefused(proto::PropRefused refused);
   // Who speaks for a moving prop now (host: its arbitration; guest: the
   // others' words heard), and where moved props came to rest.
   std::optional<proto::PlayerId> PropSpeaker(std::uint64_t entity, std::uint8_t part) const;
@@ -2230,11 +2241,15 @@ private:
   props::Speakers m_propSpeakers;
   props::Record m_propRecord;
   std::uint64_t m_propsRefused{};
+  // Guest: the props whose owner's world has no body of them (its refusal of
+  // our push): ours to say without our area.
+  std::set<props::Key> m_propsGiven;
   // Host: a player's word on props (ours: `peer` none), stamped.
   bool OnPropStates(proto::PropStates states, std::optional<net::PeerId> peer,
                     std::vector<SessionEvent> *out);
   void OnPropRest(proto::PropRest rest, std::vector<SessionEvent> *out);
   void OnPropPush(proto::PropPush push, std::vector<SessionEvent> *out);
+  void OnPropRefused(proto::PropRefused refused, std::vector<SessionEvent> *out);
   // Host: a guest's prop messages (false: not one of those). Guest: the
   // host's (false: the same).
   bool OnGuestProps(net::PeerId peer, proto::PlayerId player, const proto::Message &message,

@@ -58,9 +58,11 @@ struct TandemPropEvent {
   // 2 a prop came to rest (another game's word, or the record round our V),
   // 3 another V pushed a prop our game runs, 4 a world node's body physics
   // moves here (NodeTouches), 5 a world node's body (NodeBodies), 6 a world
-  // node's instance broke here (NodeTouches)
+  // node's instance broke here (NodeTouches), 7 our push on another game's
+  // prop refused there: broken in its world, 8 the same: no such body in its
+  // world (ours to say from now; proto::PropRefused)
   std::int32_t kind{};
-  std::uint32_t player{}; // 1, 2: whose game; 3: whose V
+  std::uint32_t player{}; // 1, 2: whose game; 3: whose V; 7, 8: whose game refused
   Red::EntityID entity;   // or a world node's name (props::NodeId)
   std::int32_t part{}; // its body's index among the entity's physical components, or its instance's
   float x{}, y{}, z{}; // 2: where it rests; 3: where the pusher's instance stood; 4, 5: where it is
@@ -116,7 +118,8 @@ struct PropStore {
   std::vector<TandemPropEvent> events;
   std::vector<props::Prop> ours;
   props::Budget budget;
-  std::uint64_t states{}, rests{}, pushes{}, told{}, restsTold{}, pushesTold{}, stalePushes{};
+  std::uint64_t states{}, rests{}, pushes{}, told{}, restsTold{}, pushesTold{}, stalePushes{},
+      refusals{}, refusalsTold{};
 };
 PropStore &Props() {
   static PropStore store;
@@ -196,6 +199,12 @@ void TakeProp(const proto::Message &message) {
                             .vy = push->velocity.y,
                             .vz = push->velocity.z});
     ++store.pushes;
+  } else if (const auto *refused = std::get_if<proto::PropRefused>(&message)) {
+    store.events.push_back({.kind = refused->reason == proto::PropRefusal::Broken ? 7 : 8,
+                            .player = refused->owner,
+                            .entity = Red::EntityID(refused->entity),
+                            .part = refused->part});
+    ++store.refusals;
   }
 }
 // Game thread: whether another game's broken part is a world node's
@@ -287,7 +296,8 @@ struct TandemObjects : Red::IScriptable {
     for (const auto &message : Runtime::Get().TakeObjects()) {
       if (std::holds_alternative<proto::PropStates>(message) ||
           std::holds_alternative<proto::PropRest>(message) ||
-          std::holds_alternative<proto::PropPush>(message)) {
+          std::holds_alternative<proto::PropPush>(message) ||
+          std::holds_alternative<proto::PropRefused>(message)) {
         // Physics props: kept for Props.reds (TakeProps, PropDrawn).
         TakeProp(message);
       } else if (const auto *fracture = std::get_if<proto::Fracture>(&message)) {
@@ -406,6 +416,21 @@ struct TandemObjects : Red::IScriptable {
                                                 .part = key.second,
                                                 .position = VecOf(position),
                                                 .velocity = VecOf(velocity)});
+  }
+
+  // Another V's push on a prop our game runs that ours cannot give: the
+  // answer to its game. `broken`: broken in our world (else no such body here).
+  static void PropRefuse(Red::EntityID entity, std::int32_t part, std::uint32_t player,
+                         bool broken) {
+    if (entity.hash == 0 || player == 0)
+      return;
+    const auto key = KeyOf(entity, part);
+    ++Props().refusalsTold;
+    Runtime::Get().SubmitObject(proto::PropRefused{.player = player,
+                                                   .entity = key.first,
+                                                   .part = key.second,
+                                                   .reason = broken ? proto::PropRefusal::Broken
+                                                                    : proto::PropRefusal::Absent});
   }
 
   // What the others said of props since the last call.
@@ -639,10 +664,11 @@ struct TandemObjects : Red::IScriptable {
     const auto &store = Props();
     return Red::CString(
         std::format("props: {} state(s) told, {} rest(s) told, {} push(es) told; heard {} "
-                    "state(s), {} rest(s), {} push(es) ({} stale); {} moving here by another "
-                    "game, {} in the record",
+                    "state(s), {} rest(s), {} push(es) ({} stale); {} push(es) refused here, "
+                    "{} of ours refused; {} moving here by another game, {} in the record",
                     store.told, store.restsTold, store.pushesTold, store.states, store.rests,
-                    store.pushes, store.stalePushes, store.theirs.size(), store.record.Size())
+                    store.pushes, store.stalePushes, store.refusalsTold, store.refusals,
+                    store.theirs.size(), store.record.Size())
             .c_str());
   }
 
@@ -729,6 +755,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemObjects, "TandemObjects", {
   RTTI_METHOD(PropsRound);
   RTTI_METHOD(PropRested);
   RTTI_METHOD(PropPushed);
+  RTTI_METHOD(PropRefuse);
   RTTI_METHOD(TakeProps);
   RTTI_METHOD(PropDrawn);
   RTTI_METHOD(PropTheirs);
