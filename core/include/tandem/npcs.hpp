@@ -106,8 +106,12 @@ bool Unlisted(bool ours, bool candidate, bool crowd, float distance);
 // we share or a candidate that is shared whatever the budget (a quest NPC,
 // a police unit, one in a fight, a proxy taken over: Npcs.reds
 // KeepsShared). The kept ones
-// first, then the nearest; one we share counts kStickMetres nearer than it
-// is (a step's difference swaps nothing). Per NPC: Stays (as it is: one
+// first, then the nearest to any V: `distances` from ours, `others` (if
+// given) from the nearest other V (negative: none), the nearer counts. A
+// car's riders 70 m from our V and 10 m from the partner's ranked with
+// what is 70 m from ours, behind the street around our V
+// (pair-partner-riders, 2026-12-06). One we share counts kStickMetres
+// nearer than it is (a step's difference swaps nothing). Per NPC: Stays (as it is: one
 // we share kept, or not counted), Admit (a candidate looked at), Waits (a
 // candidate past the budget), Cut (one we share past it: it leaves the
 // shared world, a candidate again). The kept and those not counted are
@@ -117,7 +121,7 @@ ShareKind KindOf(bool candidate, bool ours, bool dead, bool keeps);
 inline constexpr float kStickMetres = 10.0f;
 enum class Budgeted : std::uint8_t { Stays = 0, Admit = 1, Waits = 2, Cut = 3 };
 std::vector<Budgeted> Shares(std::span<const float> distances, std::span<const ShareKind> kinds,
-                             std::int32_t budget);
+                             std::int32_t budget, std::span<const float> others = {});
 
 enum class Admit : std::uint8_t {
   Wait = 0,       // a player that may cover it is unplaced: not this round
@@ -341,6 +345,11 @@ inline constexpr float kSeatEvery = 1.0f;
 inline constexpr float kFreshCar = 2.0f;
 inline constexpr float kSeatRetry = 0.5f;
 float SeatGate(bool streetCar, float shownFor, float gateAt, float now);
+// Several proxies past those gates in one tick: the one whose vehicle is
+// nearest our V takes the seat (`best`: the nearest so far, negative: none).
+// In arrival order, a car passing 10 m from our V had its riders seated 6 s
+// after they came, behind six others' (pair-partner-riders, 2026-12-06).
+bool SeatsFirst(float metres, float best);
 
 // ---- A proxy against the session's record (Check; consistency.md) ----
 

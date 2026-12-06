@@ -283,7 +283,10 @@ world with it`). A guest's driver who walked to its own crowd car held
   in the street (`workspot unread`, pair-crowd-crossings 2026-12-05). A
   quest NPC, a police unit, one in a fight, down or taken over stays
   shared whatever it rides: its copies stand (`workspot unread`). Seated
-  with `NpcSeat`: one proxy a second at most,
+  with `NpcSeat`: one proxy a second at most, the one whose vehicle is
+  nearest our V first (`npcs::SeatsFirst`; in arrival order, the riders of
+  a car passing 10 m from the partner waited 3 s behind six others' and
+  were seated after it had gone by, pair-partner-riders 2026-12-06),
   into a street car's body shown for 2 s or more, our V riding or not.
   Seating one took the game down (`engine/npcs.md` §13.154, on foot too,
   2026-11-23) until the **slide guard** (`engine/guards.cpp`): with it, 20
@@ -327,8 +330,13 @@ world with it`). A guest's driver who walked to its own crowd car held
   game, §13.231; `tests/riders_thunk_test.cpp`), and asks the occupant spawner of
   each car of ours within `traffic::kRiderReach` (20 m) of another V for
   its own spawn (`TandemWheels.SetPartnerPlaces`, `SpawnRiders`;
-  `engine/riders.cpp`); the riders are then read and shared seat by seat
-  as above. Off (degraded `partner riders`): such a car has nobody at its
+  `engine/riders.cpp`); the riders of the cars asked are read every NPC
+  round (`TandemTraffic.AskedRiders`, `Npcs.reds` `AddAsked`), the rest
+  seat by seat as above. From a car entering 20 m of the partner to its
+  riders seated there: their spawn, at most 0.1 s to be shared, their
+  bodies' 2 s before our controller (`npcs::kRigLoad`), 1 s more
+  (`kBodySettle`) and the seat gate, 3.5 s at best; a car passing at 8 m/s
+  is 5 s within 20 m. Off (degraded `partner riders`): such a car has nobody at its
   wheel on either game. pair-partner-riders checks it.
 - **Headlights** are the owner's (flag 32 of the state: a light mode, and
   the car on; a parked crowd car has the mode and is off): a copy gets the

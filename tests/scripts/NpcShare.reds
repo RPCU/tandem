@@ -76,7 +76,17 @@ public abstract class VmStubsNpcShare {
     return keeps ? 3 : 2;
   }
 
-  public static func TandemNpcRules_Shares(distances: array<Float>, kinds: array<Int32>, budget: Int32) -> array<Int32> {
+  // The nearer of our V's distance and the nearest other V's (negative:
+  // none), one we share kStickMetres nearer.
+  public static func BudgetKey(distances: array<Float>, kinds: array<Int32>, others: array<Float>, i: Int32) -> Float {
+    let metres = distances[i];
+    if i < ArraySize(others) && others[i] >= 0.0 && others[i] < metres {
+      metres = others[i];
+    }
+    return kinds[i] == 2 ? metres - 10.0 : metres;
+  }
+
+  public static func TandemNpcRules_Shares(distances: array<Float>, kinds: array<Int32>, budget: Int32, others: array<Float>) -> array<Int32> {
     let out: array<Int32>;
     let room = budget;
     let i = 0;
@@ -91,12 +101,12 @@ public abstract class VmStubsNpcShare {
     i = 0;
     while i < ArraySize(kinds) {
       if kinds[i] == 1 || kinds[i] == 2 {
-        let key = kinds[i] == 2 ? distances[i] - 10.0 : distances[i];
+        let key = VmStubsNpcShare.BudgetKey(distances, kinds, others, i);
         let place = 0;
         let j = 0;
         while j < ArraySize(kinds) {
           if kinds[j] == 1 || kinds[j] == 2 {
-            let other = kinds[j] == 2 ? distances[j] - 10.0 : distances[j];
+            let other = VmStubsNpcShare.BudgetKey(distances, kinds, others, j);
             if other < key || (other == key && j < i) {
               place += 1;
             }

@@ -42,10 +42,10 @@ public native class TandemNpcRules extends IScriptable {
   // An NPC the targeting system does not list is looked at (npcs::Unlisted).
   public static native func Unlisted(ours: Bool, candidate: Bool, crowd: Bool, distance: Float) -> Bool
   // The budget a receiver holds (npcs::KindOf: 0 not counted, 1 candidate,
-  // 2 shared, 3 kept, 4 a candidate shared whatever; Shares, per NPC: 0 stays, 1 admit, 2 waits, 3 cut;
-  // CountOf: how many of a verdict).
+  // 2 shared, 3 kept, 4 a candidate shared whatever; Shares, per NPC: 0 stays, 1 admit, 2 waits, 3 cut,
+  // `others` from the nearest other V, -1 none; CountOf: how many of a verdict).
   public static native func ShareKind(candidate: Bool, ours: Bool, dead: Bool, keeps: Bool) -> Int32
-  public static native func Shares(distances: array<Float>, kinds: array<Int32>, budget: Int32) -> array<Int32>
+  public static native func Shares(distances: array<Float>, kinds: array<Int32>, budget: Int32, others: array<Float>) -> array<Int32>
   public static native func CountOf(values: array<Int32>, value: Int32) -> Int32
   public static native func AdmitNew(unplaced: Bool, assumeTogether: Bool, covered: Bool, ridesUnshared: Bool, engaged: Bool, vendorBuried: Bool, hides: Bool, twin: Bool) -> Int32
   // Seated in a vehicle (npcs::RideOf): 0 as any other, 1 a rider of one
@@ -105,7 +105,8 @@ public native class TandemNpcRules extends IScriptable {
   // An NPC's outcome (0 up, 1 down alive, 2 dead): 0 keep, 1 down, 2 kill,
   // 3 a new body.
   public static native func ShowOutcome(ours: Int32, owner: Int32) -> Int32
-  // Seats. BodySettle, SeatGate: when to look again (-1: go on).
+  // Seats. BodySettle, SeatGate: when to look again (-1: go on); SeatsFirst:
+  // the vehicle nearest our V seats first.
   public static native func ReattachDue(reattachAt: Float, now: Float) -> Bool
   public static native func SeatIdle(changed: Bool, retryAt: Float, now: Float) -> Bool
   public static native func Riding(mounted: Bool, rodeAt: Float, now: Float) -> Bool
@@ -115,6 +116,7 @@ public native class TandemNpcRules extends IScriptable {
   public static native func BodySince(bodySince: Float, now: Float) -> Float
   public static native func BodySettle(bodySince: Float, now: Float) -> Float
   public static native func SeatGate(streetCar: Bool, shownFor: Float, gateAt: Float, now: Float) -> Float
+  public static native func SeatsFirst(metres: Float, best: Float) -> Bool
   public static native func SeatEvery() -> Float
   // The consistency checks.
   public static native func Jumped(checkedAt: Float, now: Float, rebuilt: Bool, placed: Bool, moved: Float, clockAt: Float, clock: Float) -> Bool

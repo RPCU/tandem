@@ -294,6 +294,10 @@ public class TandemNpcs {
   private let m_rodeAt: Float;
   // No proxy seated before this (one a second, game-wide: FollowSeat).
   private let m_seatGateAt: Float;
+  // The proxy past every seat gate this tick whose vehicle is nearest our V
+  // (SeatIn), seated after the tick's proxies (Follow); how near.
+  private let m_seatBid: ref<TandemNpcProxy>;
+  private let m_seatBidMetres: Float;
   private let m_noSeatHold: Bool;
   // (test: npc seats hold) every seated proxy waits out of sight instead of
   // being mounted (FollowSeat, §13.154); so it does when the slide guard is
@@ -1482,7 +1486,7 @@ public class TandemNpcs {
     this.m_roundRiders = 0;
     let ledger = TandemNpcRules.LedgerOn(hides, this.m_you, this.m_ledger.On(), TandemRegions.DeathsNear(here.X, here.Y, here.Z, 2000.0));
     // No more than a receiver's puppet slots hold, the nearest first.
-    let verdicts = this.Budget(around, here, riding);
+    let verdicts = this.Budget(around, here, riding, watched);
     let knowns = this.m_budgetKnown;
     let i = 0;
     for npc in around {
@@ -1535,17 +1539,22 @@ public class TandemNpcs {
   // Which of the NPCs a round looks at are shared (npcs::Shares): every
   // proxy of ours must have a puppet slot on the others' games
   // (npcs::kMaxShared); the kept ones (KeepsShared) first, then the
-  // nearest. Per NPC (npcs::Budgeted): 0 as it is, 1 a candidate
+  // nearest to any V (`watched`: what is near the partner's V counts as
+  // what is near ours). Per NPC (npcs::Budgeted): 0 as it is, 1 a candidate
   // (npcs::Candidate) looked at, 2 one waiting, 3 one we share cut; and in
   // m_budgetKnown, what we know of it (null: none).
-  private func Budget(around: array<ref<NPCPuppet>>, here: Vector4, riding: Bool) -> array<Int32> {
+  private func Budget(around: array<ref<NPCPuppet>>, here: Vector4, riding: Bool, watched: array<ref<GameObject>>) -> array<Int32> {
     ArrayClear(this.m_budgetKnown);
     let distances: array<Float>;
+    let others: array<Float>;
     let kinds: array<Int32>;
+    let vs = this.OtherVs(watched);
     for npc in around {
       let id = npc.GetEntityID();
       let known = this.Find(id);
-      let distance = Vector4.Distance(npc.GetWorldPosition(), here);
+      let at = npc.GetWorldPosition();
+      let distance = Vector4.Distance(at, here);
+      ArrayPush(others, TandemNpcs.NearestV(at, vs));
       let candidate = !IsDefined(known) && TandemNpcRules.Candidate(0, riding, npc.IsDead(), this.IsPuppet(id), this.IsProxyEntity(id), TandemLedger.IsBody(id), ArrayContains(this.m_hiddenIds, id), distance);
       let dead = IsDefined(known) && (known.dead || known.down || npc.IsDead());
       let keeps = (candidate || IsDefined(known)) && this.KeepsShared(npc, known);
@@ -1553,7 +1562,32 @@ public class TandemNpcs {
       ArrayPush(distances, distance);
       ArrayPush(kinds, TandemNpcRules.ShareKind(candidate, IsDefined(known), dead, keeps));
     }
-    return TandemNpcRules.Shares(distances, kinds, TandemNpcRules.MaxShared());
+    return TandemNpcRules.Shares(distances, kinds, TandemNpcRules.MaxShared(), others);
+  }
+
+  // Where the other Vs are (`watched`: by player, ours left out).
+  private func OtherVs(watched: array<ref<GameObject>>) -> array<Vector4> {
+    let vs: array<Vector4>;
+    let p = 1u;
+    for v in watched {
+      if p != this.m_you && IsDefined(v) {
+        ArrayPush(vs, v.GetWorldPosition());
+      }
+      p += 1u;
+    }
+    return vs;
+  }
+
+  // How far `at` is from the nearest of `vs` (-1: none).
+  public static func NearestV(at: Vector4, vs: array<Vector4>) -> Float {
+    let nearest = -1.0;
+    for v in vs {
+      let metres = Vector4.Distance(at, v);
+      if nearest < 0.0 || metres < nearest {
+        nearest = metres;
+      }
+    }
+    return nearest;
   }
 
   // A candidate the budget lets in, its verdict (AdmitOf) acted on. A
@@ -1610,6 +1644,7 @@ public class TandemNpcs {
     // the NPCs around our V lack (once each).
     if !TandemElsewhere.AwayFromBody(this.m_game) {
       this.RefreshSeated(here, found);
+      this.AddAsked(found);
       for rider in this.m_seatedRiders {
         if IsDefined(rider) && !ArrayContains(found, rider) {
           ArrayPush(around, rider);
@@ -1700,6 +1735,23 @@ public class TandemNpcs {
     if missing != this.m_seatedMissing {
       this.m_seatedMissing = missing;
       TandemNative.LogDebug(s"npcs: \(ArraySize(riders)) seated in our shared vehicles, \(missing) of them not among the NPCs around our V");
+    }
+  }
+
+  // Every round, the riders of the cars of ours near another V whose riders
+  // were just asked for (Traffic.reds AskedRiders): a car passing the
+  // partner is near it for a few seconds, and its riders, spawned for it,
+  // waited up to RefreshSeated's half second before they were shared.
+  private func AddAsked(found: array<ref<NPCPuppet>>) -> Void {
+    let traffic = TandemTraffic.Of(this.m_game);
+    if !IsDefined(traffic) {
+      return;
+    }
+    let riders = traffic.AskedRiders();
+    for rider in riders {
+      if !ArrayContains(found, rider) && !ArrayContains(this.m_seatedRiders, rider) {
+        ArrayPush(this.m_seatedRiders, rider);
+      }
     }
   }
 
@@ -2405,6 +2457,8 @@ public class TandemNpcs {
       this.FollowEvent(event, now);
     }
     this.MergeTwins(now);
+    this.m_seatBid = null;
+    this.m_seatBidMetres = -1.0;
     // Brain off and our controller on, as soon as each proxy exists.
     for proxy in this.m_proxies {
       if IsDefined(proxy.lookToken) {
@@ -2417,6 +2471,10 @@ public class TandemNpcs {
         this.KeepController(proxy, now);
       }
       this.HoldBody(proxy);
+    }
+    if IsDefined(this.m_seatBid) {
+      this.SeatNow(this.m_seatBid, now);
+      this.m_seatBid = null;
     }
     this.ProcessLeaving(now);
     this.m_anims.Follow(now, this.m_you);
@@ -2768,7 +2826,7 @@ public class TandemNpcs {
       proxy.seatRetryAt = settle;
       return;
     }
-    this.SeatIn(proxy, npc, now);
+    this.SeatIn(proxy, now);
   }
 
   // A proxy seated here still sits in its seat of the body its vehicle has
@@ -2876,8 +2934,8 @@ public class TandemNpcs {
   }
 
   // Into its owner's vehicle's copy here (or a shared street car's proxy),
-  // a free seat, one seat a second.
-  private func SeatIn(proxy: ref<TandemNpcProxy>, npc: ref<GameObject>, now: Float) -> Void {
+  // a free seat, one seat a second, the vehicle nearest our V first.
+  private func SeatIn(proxy: ref<TandemNpcProxy>, now: Float) -> Void {
     let game = this.m_game;
     // Its owner's car copy, or a shared world vehicle's proxy here.
     let carId = this.SeatBody(proxy.seatOwner);
@@ -2899,6 +2957,30 @@ public class TandemNpcs {
     let gate = TandemNpcRules.SeatGate(street, shown, this.m_seatGateAt, now);
     if gate >= 0.0 {
       proxy.seatRetryAt = gate;
+      return;
+    }
+    // Several past the gates this tick: the one whose vehicle is nearest our
+    // V takes the seat (npcs::SeatsFirst), after the tick's proxies
+    // (Follow); the others ask again next tick, the gate closed by then.
+    let own = GetPlayer(game);
+    let metres = IsDefined(own) ? Vector4.Distance(car.GetWorldPosition(), own.GetWorldPosition()) : 0.0;
+    if TandemNpcRules.SeatsFirst(metres, this.m_seatBidMetres) {
+      this.m_seatBid = proxy;
+      this.m_seatBidMetres = metres;
+    }
+  }
+
+  // The tick's seat (SeatIn chose it): into its vehicle's free seat, as
+  // SeatIn found them.
+  private func SeatNow(proxy: ref<TandemNpcProxy>, now: Float) -> Void {
+    let game = this.m_game;
+    let npc = this.ProxyBody(proxy.id) as GameObject;
+    let carId = this.SeatBody(proxy.seatOwner);
+    let traffic = TandemTraffic.Of(game);
+    let street = TandemStreet.IsStreetSeat(proxy.seatOwner) && IsDefined(traffic);
+    let car = TandemTraffic.Body(game, carId);
+    let slot = IsDefined(car) ? TandemVehicles.FreeSlot(game, car, proxy.seatSlot, proxy.id) : n"None";
+    if !IsDefined(npc) || !IsDefined(car) || !IsNameValid(slot) || proxy.dead || !proxy.seatChanged {
       return;
     }
     this.m_seatGateAt = now + TandemNpcRules.SeatEvery();
