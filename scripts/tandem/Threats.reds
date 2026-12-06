@@ -532,7 +532,10 @@ private final func SetCombatTarget(context: ScriptExecutionContext, target: ref<
 // (never started, or started and missed: research §13.206): each weapon
 // attack an action starts while its combat target is a puppet, its record,
 // how far and how far off its facing the puppet is, and the attack's reach.
-// job thread safe: it reads the action's context and the bodies and logs (a native); the wrapped method runs first, as is.
+// An attack whose sweep finds a player alone (a boss's grab: the Player
+// collision layer, which no puppet is on, research §13.234) is queued for
+// the tick, which hands it to that V's game (Shots.reds, HandIncoming).
+// job thread safe: it reads the action's context and the bodies, logs and queues (natives); the wrapped method runs first, as is.
 @wrapMethod(AISubActionAttackWithWeapon_Record_Implementation)
 public final static func AttackWithWeapon(context: ScriptExecutionContext, record: wref<AISubActionAttackWithWeapon_Record>) -> AIbehaviorUpdateOutcome {
   let outcome = wrappedMethod(context, record);
@@ -543,6 +546,10 @@ public final static func AttackWithWeapon(context: ScriptExecutionContext, recor
       let attack = IsDefined(record) ? record.Attack() : null;
       let reach = IsDefined(record) ? record.AttackRange() : -1.0;
       TandemNative.LogDebug(s"threats: npc \(EntityID.ToDebugStringDecimal(owner.GetEntityID()))'s attack \(IsDefined(attack) ? TandemNames.Of(attack.GetID()) : "none") starts at puppet \(EntityID.ToDebugStringDecimal(target.GetEntityID())) \(Vector4.Distance(owner.GetWorldPosition(), target.GetWorldPosition())) m off, \(TandemThreats.FacingOff(owner, target)) degrees off its facing, reach \(reach): \(EnumInt(outcome))");
+      let effect = attack as Attack_GameEffect_Record;
+      if Equals(outcome, AIbehaviorUpdateOutcome.SUCCESS) && IsDefined(effect) && TandemCombatRules.OnlyTargetsGameLands(effect.EffectName(), effect.EffectTag()) {
+        TandemFight.QueueHandedAttack(owner.GetEntityID(), target.GetEntityID(), record.GetID());
+      }
     }
   }
   return outcome;

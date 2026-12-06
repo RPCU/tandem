@@ -222,6 +222,7 @@ found through this table, each number once.
 | 13.232 | Which targets an NPC's senses trace: every one only while the NPC is within its tick distance of the local V, farther only `Player`-typed bodies (the local V); `senses_tracing.csv` (who traces whom by type and attitude); a visible object's type, `IsAgentVisible`, the senses' LOD switch; why the ganger farther from the host's V never saw the puppet | `combat.md` |
 | 13.233 | PhysX's solver faulted after a held proxy blew up: `ScBeforeSolverTask`'s `BodySim::updateForces` read the static touch count of an island `-1` (an active dynamic body in no island); a car about to blow up leaves the kinematic hold first | `vehicles.md` |
 | 13.234 | What PhysX lets a body be: §13.233's fault is a force on an active kinematic (no island by design); the game's PhysX is a release build, no API check; the body natives' commands as applied (sleep has no kinematic test); a read sees queued writes; tandem's props now freeze kinematic first, give back the filter while kinematic, sleep only dynamic bodies | `vehicles.md` |
+| 13.235 | A boss's grab finds the Player collision layer alone (`melee.es` tags `grab`, `cerberus_grab_*`, `kurt_takedown_*`), which no puppet is on: its owner hands it at a puppet to that V's game (`NpcShotAt` `kShotAtMelee`), whose proxy makes it with the AI's own sub action | `combat.md` |
 
 ## Top traps (one line each)
 

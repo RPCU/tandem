@@ -96,6 +96,10 @@ TEST_CASE("every message survives encoding") {
                        .weapon = 0x0abcdef012ULL,
                        .trigger = 4,
                        .flags = kShotAtSmart | kShotAtTracked});
+  // A grab its owner's game cannot land on a puppet: the target's proxy
+  // makes it with the AI's own sub action (v42).
+  RoundTrips(NpcShotAt{
+      .player = 2, .npc = 7, .timeUs = 10, .attack = 0x260e9c7bcdULL, .flags = kShotAtMelee});
   RoundTrips(ShotHit{.player = 2, .npc = 7, .position = {1, 2, 3}, .direction = {0, -1, 0}});
   CHECK(std::string(NameOf(NpcShotAt{})) == "NpcShotAt");
   CHECK(std::string(NameOf(ShotHit{})) == "ShotHit");

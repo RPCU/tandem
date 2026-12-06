@@ -1028,7 +1028,8 @@ bool Endpoint::OnOwnerMessage(net::PeerId peer, proto::PlayerId player,
           [&](const proto::NpcShotAt &shot) {
             if (!owns(shot.npc) || !SharedWith(shot.npc, shot.player))
               return true;
-            m_shotAt[shot.npc] = {shot.player, net::NowUs()};
+            if (!(shot.flags & proto::kShotAtMelee))
+              m_shotAt[shot.npc] = {shot.player, net::NowUs()};
             if (RouteToPlayer(shot.player, shot, player))
               out.push_back(events::ShotAtUs{shot});
             return true;

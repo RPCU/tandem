@@ -182,6 +182,17 @@ std::vector<Combat::BossKill> Combat::TakeBossKills() {
   return std::exchange(m_bossKills, {});
 }
 
+void Combat::QueueHandedAttack(HandedAttack attack) {
+  std::lock_guard _(m_lock);
+  if (m_handedAttacks.size() < 16)
+    m_handedAttacks.push_back(attack);
+}
+
+std::vector<Combat::HandedAttack> Combat::TakeHandedAttacks() {
+  std::lock_guard _(m_lock);
+  return std::exchange(m_handedAttacks, {});
+}
+
 void Combat::EndSession() {
   {
     std::lock_guard _(m_lock);

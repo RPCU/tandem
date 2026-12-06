@@ -218,6 +218,7 @@ public class TandemShots {
     // The NPCs we run fire at other Vs (their announcements expire by
     // their time, Announced); the proxies we show fire at ours.
     this.ShowReports();
+    this.HandAttacks();
     this.FireIncoming(now);
     this.FinishCatchUps(now);
     this.PutOffAwake();
@@ -305,6 +306,32 @@ public class TandemShots {
       this.m_announcedBy[k] = owner.GetEntityID();
     }
     this.Once(n"announce", s"shots: npc \(npc)'s shots at player \(guest) are fired and decided on their game (first at speed \(factor))");
+  }
+
+  // The attacks of NPCs we run at a puppet that only its V's game lands
+  // (Threats.reds queues them from the AI's job thread): a boss's grab,
+  // whose sweep finds the Player collision layer alone, never a puppet
+  // (research §13.234). Handed to that V's game as a shot is
+  // (NpcShotAt, kShotAtMelee 4), whose proxy makes it at its V with the
+  // AI's own sub action (Grab, below): the hit, its effects and the paired
+  // finisher are that game's, as vanilla's at its player.
+  private func HandAttacks() -> Void {
+    let attacks = TandemFight.TakeHandedAttacks();
+    if ArraySize(attacks) == 0 {
+      return;
+    }
+    let system = this.System();
+    if !IsDefined(system) {
+      return;
+    }
+    for attack in attacks {
+      let player = system.PlayerOfPuppet(attack.target);
+      let npc = TandemOwn.Entity(this.m_game, attack.npc) ? system.SharedNpcOf(attack.npc) : 0u;
+      if player != 0u && npc != 0u {
+        TandemNative.SendShotAt(player, npc, attack.action, TDBID.None(), 0.0, 0, 1.0, 4);
+        TandemNative.LogDebug(s"shots: npc \(npc)'s \(TandemNames.Of(attack.action)) at player \(player) handed to their game (its sweep finds a player alone, never a puppet)");
+      }
+    }
   }
 
   // Whom one of our NPC's shots is at: the target AIWeapon.Fire names, else
@@ -754,6 +781,9 @@ public class TandemShots {
       this.m_waitingFor = "no proxy";
       return false;
     }
+    if (shot.flags & 4) != 0 {
+      return this.Grab(shot, proxy, player);
+    }
     let slot = t"AttachmentSlots.WeaponRight";
     let weapon = GameInstance.GetTransactionSystem(this.m_game).GetItemInSlot(proxy, slot) as WeaponObject;
     // NPC anims (NpcAnims.reds) puts the host's weapon in the proxy's hand
@@ -889,6 +919,40 @@ public class TandemShots {
     if this.m_fired <= 5 || this.m_fired % 10 == 0 {
       TandemNative.LogDebug(s"shots: npc \(shot.npc)'s shot at us fired from its proxy (\(this.m_fired) so far, \(this.m_guided) guided, \(this.m_decidedHits) let land by the time between hits, tbh \(shot.tbh); speed \(shot.factor), catching up x\(shot.boost) for \(shot.boostSeconds) s; the proxies' own: \(this.m_ownShots) shots dropped, \(this.m_ownHits) hits on our V by another path)");
     }
+    return true;
+  }
+
+  // A grab handed to us (kShotAtMelee): the owner's NPC made it at our
+  // puppet, where its sweep finds nothing (research §13.234). Our proxy of
+  // that NPC makes it at our V with the AI's own sub action, vanilla's
+  // AttackWithWeapon in the proxy's behaviour context: its sweep meets our
+  // V, and the hit (its effects kept as the pair's: TandemCombat.HeldInGrab)
+  // and the finisher pair are our game's, as vanilla's at its player.
+  // False: not ready yet.
+  private func Grab(shot: TandemShotAt, proxy: ref<ScriptedPuppet>, player: ref<PlayerPuppet>) -> Bool {
+    let record = TweakDBInterface.GetAISubActionAttackWithWeaponRecord(shot.attack);
+    if !IsDefined(record) {
+      TandemNative.Log(s"shots: npc \(shot.npc)'s grab at us names no attack of the AI here (\(TandemNames.Of(shot.attack))): not made");
+      return true;
+    }
+    let context: ScriptExecutionContext; // assigned on every path
+    if !AIHumanComponent.GetScriptContext(proxy, context) {
+      this.m_waitingFor = "its proxy's behaviour context";
+      return false;
+    }
+    let weapon: wref<WeaponObject>;
+    if !AISubActionAttackWithWeapon_Record_Implementation.GetWeapon(context, record, weapon) {
+      this.m_waitingFor = "the weapon its grab is made with, in its proxy's slots";
+      return false;
+    }
+    // The owner's NPC grabs us: so does its proxy, whatever its group says
+    // (a friendly attacker's hits are dropped, CheckForQuickExit).
+    let agent = proxy.GetAttitudeAgent();
+    if IsDefined(agent) && IsDefined(player.GetAttitudeAgent()) && NotEquals(agent.GetAttitudeTowards(player.GetAttitudeAgent()), EAIAttitude.AIA_Hostile) {
+      agent.SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Hostile);
+    }
+    let outcome = AISubActionAttackWithWeapon_Record_Implementation.AttackWithWeapon(context, record);
+    TandemNative.LogDebug(s"shots: npc \(shot.npc)'s \(TandemNames.Of(shot.attack)) at us made by its proxy, \(Vector4.Distance(proxy.GetWorldPosition(), player.GetWorldPosition())) m from our V: \(EnumInt(outcome))");
     return true;
   }
 

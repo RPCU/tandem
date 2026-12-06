@@ -141,6 +141,17 @@ bool InPairedGrab(bool grabTag, bool grabAttack, bool heldByItsGrab) {
   return grabTag || grabAttack || heldByItsGrab;
 }
 
+bool OnlyTargetsGameLands(std::string_view effectName, std::string_view effectTag) {
+  if (effectName != "melee")
+    return false;
+  for (const std::string_view tag :
+       {"grab", "cerberus_grab_01", "cerberus_grab_back", "kurt_takedown_01", "kurt_takedown_02",
+        "kurt_takedown_far_02"})
+    if (effectTag == tag)
+      return true;
+  return false;
+}
+
 bool RunsProxyHitStage(ProxyHitStage stage, bool onOurV, bool ourVGrabbed, bool defended) {
   if (KeepsProxyHit(onOurV, ourVGrabbed))
     return true;

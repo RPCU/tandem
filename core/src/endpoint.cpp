@@ -3300,7 +3300,9 @@ bool Endpoint::SendNpcShotAt(proto::NpcShotAt shot) {
   }
   if (shot.timeUs == 0)
     shot.timeUs = HostNowUs();
-  m_shotAt[shot.npc] = {shot.player, net::NowUs()};
+  // A grab handed over (kShotAtMelee) has no cosmetic NpcShot to pair.
+  if (!(shot.flags & proto::kShotAtMelee))
+    m_shotAt[shot.npc] = {shot.player, net::NowUs()};
   Send(*peer, shot);
   return true;
 }

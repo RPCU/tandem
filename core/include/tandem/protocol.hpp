@@ -96,7 +96,9 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // give, props.md "A push refused"; a game of 39 cannot read it).
 // 41: PropRefusal::Late (a push the owner's world took no word of in time:
 // stood still, or came late; a game of 40 refuses the reason).
-inline constexpr std::uint16_t kProtocolVersion = 41;
+// 42: NpcShotAt's kShotAtMelee (a grab its owner's game cannot land on a
+// puppet, made by the target's proxy; a game of 41 refuses the flag).
+inline constexpr std::uint16_t kProtocolVersion = 42;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are
@@ -1280,12 +1282,18 @@ struct NpcSeat {
 inline constexpr std::uint8_t kShotAtSmart =
     1; // the weapon is a smart one (its record's evolution)
 inline constexpr std::uint8_t kShotAtTracked = 2; // the AI tracks its target: a guided round (v13)
-inline constexpr std::uint8_t kShotAtFlags = kShotAtSmart | kShotAtTracked;
+// No shot: a melee attack whose sweep finds a player alone, never a puppet
+// (a boss's grab, combat::OnlyTargetsGameLands; v42). The target's game
+// makes it from its proxy with the AI's own sub action, named by `attack`.
+inline constexpr std::uint8_t kShotAtMelee = 4;
+inline constexpr std::uint8_t kShotAtFlags = kShotAtSmart | kShotAtTracked | kShotAtMelee;
 struct NpcShotAt {
   PlayerId player{};      // the V shot at
   NpcId npc{};            // the shooter, as the host shares it
   std::uint64_t timeUs{}; // host clock when it fired
-  std::uint64_t attack{}; // TweakDB id of the ranged attack asked for (0: the weapon's)
+  // TweakDB id of the ranged attack asked for (0: the weapon's); with
+  // kShotAtMelee, of the AISubActionAttackWithWeapon that made the attack.
+  std::uint64_t attack{};
   std::uint64_t weapon{}; // TweakDB id of the shooter's weapon item
   // The AI's time-between-hits coefficient for this shot, 0 when the
   // host's game lets it land (its time between hits on the target's
