@@ -456,6 +456,11 @@ public class TandemWheelsSync {
         if !copy.wrecked {
           copy.wrecked = true;
           if destruction == 1 {
+            // Out of our kinematic hold first (TandemVehicleMoves.Unhold).
+            let system = TandemSystem.Of(this.m_game);
+            if IsDefined(system) {
+              system.Moves().Unhold(system.Moves().MoverOf(body.GetEntityID()), body.GetEntityID());
+            }
             // The game's own end of a vehicle: blast, fire, sound, wreck.
             pools.RequestSettingStatPoolMinValue(id, gamedataStatPoolType.Health, null);
             TandemNative.Log(s"wheels: vehicle \(vehicle) blows up");

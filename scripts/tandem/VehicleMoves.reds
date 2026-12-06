@@ -124,6 +124,19 @@ public class TandemVehicleMoves {
     this.m_held = kept;
   }
 
+  // A proxy the game is about to blow up: its physics back now and never
+  // held again (teleported to its owner's wreck from then on). The game's
+  // explosion acts on a simulated car, as vanilla's always does, never on a
+  // kinematic one (research vehicles.md §13.233: PhysX faulted in its solver
+  // a fraction of a second after a held proxy blew up).
+  public func Unhold(moved: ref<TandemMoved>, body: EntityID) -> Void {
+    this.ReleaseBody(body);
+    if IsDefined(moved) {
+      moved.teleportOnly = true;
+      moved.kinematic = false;
+    }
+  }
+
   public func Release(moved: ref<TandemMoved>) -> Void {
     if moved.held {
       moved.held = false;

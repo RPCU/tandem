@@ -126,8 +126,10 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     `netcode.md`). A body comes out of that state (its physics its own)
     once nothing moved it for half a second of world time (a car taken,
     handed over, lent back, a session over: `TandemVehicleMoves.TickHeld`), at
-    once when a proxy becomes our car (`TandemDriveOn`, `ReleaseBody`).
-    Teleports remain for a first placement and a jump over 8 m. Without
+    once when a proxy becomes our car (`TandemDriveOn`, `ReleaseBody`),
+    and before a copy or proxy blows up, never held again (`Unhold`: the
+    game's explosion on a simulated car; PhysX faulted after one on a held
+    proxy, research §13.233). Teleports remain for a first placement and a jump over 8 m. Without
     the setter or the layout (the setter's read of `+0x260` checked at
     startup): teleports, `vehicle move` degraded. Scenario
     `ride-kinematic`; `vehicle probe [RECORD] [teleport|kinematic|velocity|still]`
