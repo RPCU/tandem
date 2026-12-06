@@ -1,8 +1,10 @@
 // The host's open-world activities on a guest's map (docs/architecture/
-// story.md, "Open-world activities"; engine facts §13.167). The NCPD
-// scanner's activities (hustles, reported crimes, gang watches, outposts,
-// hidden stashes: the pins the game's own MinimapPOIMappinController
-// .IsNcpdScanner names, final.reds (2.50):434330) belong to the world whose
+// story.md, "Open-world activities"; engine facts §13.167, §13.168). The
+// NCPD scanner's activities (hustles, reported crimes, gang watches,
+// outposts, hidden stashes: the pins the game's own
+// MinimapPOIMappinController.IsNcpdScanner names, final.reds (2.50):434330)
+// and Dogtown's (its world encounters, its sandbox activities' bounties and
+// gang watches; core openworld::IsActivityPin) belong to the world whose
 // game leads where the players stand: the host's while a guest is grouped
 // with it, the guest's own apart or leading its group (regions.md §9). Every
 // three seconds, in a session, from Story.reds' tick (the game thread):
@@ -34,6 +36,8 @@ public class TandemOpenWorld {
   // the host's set changed): parallel arrays.
   private let m_pins: array<ref<IMappin>>;
   private let m_markers: array<Uint32>;
+  // How many of them are Phantom Liberty's (Dogtown's), for the report.
+  private let m_dogtown: Int32;
   // Guest: how many of ours show the host's state (last check), the size
   // of the host's set as heard, our activities' last word to the freeze.
   private let m_shown: Int32;
@@ -61,10 +65,13 @@ public class TandemOpenWorld {
     this.m_lastScan = -100.0;
   }
 
-  // The NCPD scanner's pins, as the game's minimap tells them apart
-  // (MinimapPOIMappinController.IsNcpdScanner, final.reds (2.50):434330).
-  public static func IsNcpd(variant: gamedataMappinVariant) -> Bool {
-    return Equals(variant, gamedataMappinVariant.MinorActivityVariant) || Equals(variant, gamedataMappinVariant.Zzz06_NCPDGigVariant) || Equals(variant, gamedataMappinVariant.GangWatchVariant) || Equals(variant, gamedataMappinVariant.OutpostVariant) || Equals(variant, gamedataMappinVariant.HiddenStashVariant);
+  // The id of the journal folder a pin's entry is in ("" none), found the
+  // game's own way from a pin to its entry (WorldMapMenuGameController
+  // .GetMappinJournalEntry, final.reds (2.50):355395): Dogtown's sandbox
+  // activities are told apart by it ("sandbox_activities", §13.168).
+  private static func FolderOf(journal: ref<JournalManager>, entry: wref<JournalEntry>) -> String {
+    let folder: wref<JournalEntry> = IsDefined(entry) ? journal.GetParentEntry(entry) : null;
+    return IsDefined(folder) ? folder.GetId() : "";
   }
 
   // Every three seconds while in a session and the world plays.
@@ -127,14 +134,23 @@ public class TandemOpenWorld {
     if !IsDefined(system) {
       return;
     }
+    let journal = GameInstance.GetJournalManager(this.m_game);
+    if !IsDefined(journal) {
+      return;
+    }
+    this.m_dogtown = 0;
     let all = system.GetAllMappins();
     for mappin in all {
       let poi = mappin as PointOfInterestMappin;
-      if IsDefined(poi) && TandemOpenWorld.IsNcpd(mappin.GetVariant()) {
+      if IsDefined(poi) {
         let marker = poi.GetJournalPathHash();
-        if marker != 0u && !ArrayContains(this.m_markers, marker) {
+        let entry: wref<JournalEntry> = marker != 0u ? journal.GetEntry(marker) : null;
+        if marker != 0u && !ArrayContains(this.m_markers, marker) && TandemStory.ActivityPin(EnumInt(mappin.GetVariant()), TandemOpenWorld.FolderOf(journal, entry)) {
           ArrayPush(this.m_pins, mappin);
           ArrayPush(this.m_markers, marker);
+          if IsDefined(entry) && journal.IsEp1Entry(entry) {
+            this.m_dogtown += 1;
+          }
         }
       }
     }
@@ -377,6 +393,7 @@ public class TandemOpenWorld {
         }
       }
       TandemNative.Log(s"openworld: \(ArraySize(this.m_pins)) NCPD activity pins here, \(done) shown done; \(TandemStory.ActivitiesReport())");
+      TandemNative.Log(s"openworld: \(this.m_dogtown) of them Dogtown's");
       return;
     }
     let player = GetPlayer(this.m_game);

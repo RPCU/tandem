@@ -209,6 +209,10 @@ public native class TandemStory extends IScriptable {
   public static native func ActivitiesLead(grouped: Bool, leader: Uint32, you: Uint32, host: Uint32) -> Int32;
   public static native func ActivityCredited(mirrored: Bool, distance: Float) -> Bool;
   public static native func ActivityOwnState(marker: Uint32, phase: Int32) -> Int32;
+  // Whether a point-of-interest pin is an open-world activity's (the NCPD
+  // scanner's, Dogtown's): its variant (gamedataMappinVariant), the id of
+  // its journal entry's folder ("" none).
+  public static native func ActivityPin(variant: Int32, folder: String) -> Bool;
   public static native func SetPoiPhase(mappin: ref<IMappin>, phase: Int32) -> Bool;
   public static native func TrackPin(system: ref<MappinSystem>, id: Uint64) -> Bool;
   public static native func ActivitiesReport() -> String;
