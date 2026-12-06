@@ -137,6 +137,21 @@ public abstract class TandemWorldCommands {
         system.Group(puppet);
       }
       TandemNative.Log(s"puppet group: \(IsNameValid(system.m_puppetGroup) ? NameToString(system.m_puppetGroup) : "their own")");
+    } else if Equals(command, "npc spawn clear") {
+      // (test) the "npc spawn" gangers gone ("npc hostile clear" leaves
+      // them): a ganger of an earlier step that fights on takes the next
+      // step's place (pair-aggro's hooligan, 5.9 m from our V, the target
+      // of its pilot instead of the hostiles 12 m off; pair-arms' takedown
+      // ganger shot the partner through its MaxTac round, 2026-12-06).
+      let ids = GameInstance.GetDynamicEntitySystem().GetTaggedIDs(n"Tandem.Test");
+      let gone = 0;
+      for id in ids {
+        if !ArrayContains(system.m_testNpcs, id) {
+          TandemEntities.Delete(id);
+          gone += 1;
+        }
+      }
+      TandemNative.Log(s"npc spawn clear: \(gone) test body(ies) deleted");
     } else if StrBeginsWith(command, "npc spawn") {
       // (test) "npc spawn [N]": N gangers (3) standing 6 m ahead, 2 m apart,
       // brain on, left as they are: NPCs to share when the street is empty

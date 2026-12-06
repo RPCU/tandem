@@ -80,6 +80,11 @@ expect_partner 'takedowns: host accepted our takedown on [0-9]+' 10
 # landed unblocked, our V 98 degrees off the proxy's facing, before the
 # pilot ran).
 cmd npc hostile clear
+# The "npc spawn" gangers gone too: one of the rounds above, up and armed,
+# shot the partner through the trooper's round (npc 190, a Tyger Claw,
+# 8f153088 2026-12-06).
+cmd npc spawn clear
+expect 'npc spawn clear: [0-9]+ test body\(ies\) deleted' 5
 pcmd revive fresh
 pcmd test stamina full
 pcmd god heal
