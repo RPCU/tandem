@@ -32,7 +32,8 @@ void SetScenePrivacy(const ScenePrivacy &privacy);
 // The first frame (CheckAccess, game thread): the scene classes' RTTI and
 // the loader's load by path (feature `scene privacy`).
 bool CheckScenePrivacy();
-// Any thread (the quest hook): a node is about to run.
+// Any thread (the quest hook): a node is about to run (never one the
+// freeze refuses: it is no scene our V is in).
 void ObserveSceneNode(void *node);
 // Any thread (the quest hook): a scene node's scene, its resource path hash
 // (0: not a scene node, unreadable, or the layout is not known yet).
