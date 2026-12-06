@@ -983,10 +983,12 @@ every way out loads its own save:
   join (the co-op menu's) is its own save already; a test game (`saves =
 off`) never saves, its disk is its own world. The baseline of its V is
   read once the host's world may apply (`vrecord::Snapshot`);
-- **in the session**: no save (the three locks); the V's record
-  (`vrecord`: XP per proficiency, money, items gained and lost, perks and
-  attributes bought, the ledger) is written to `vrecord.txt` beside
-  `tandem.ini` every 5 s, and by the leave itself;
+- **in the session**: no save of the game (the three locks); the V's
+  record (`vrecord`: XP per proficiency, money, items gained and lost,
+  perks and attributes bought, the ledger) is written to `vrecord.txt`
+  beside `tandem.ini` every 5 s, whole when the player saves (its save
+  keys save the V alone: `progression.md`, "A guest's save in a session"),
+  and by the leave itself;
 - **any way out**: the record written, then `LoadLastCheckpoint` (the
   join's save); once the world plays, the record's gains are given to the
   V the game's own way (`AddExperience`, items given or taken by their
@@ -1005,11 +1007,13 @@ off`) never saves, its disk is its own world. The baseline of its V is
   curve's, the same whatever V earned: no XP came home until 2026-11-30).
 
 **Why a crash cannot touch the save**: in a session the guest never saves
-(three locks, `progress::Leave`; its Home mode never saves and stays
-locked until a world loads, `tests/vrecord_test.cpp`); the disk holds the
-join's save, its own world. The overlay lives in the running game only.
-The scenario `hostworld-crash` kills the guest's game mid-session and
-reads, after the restart, the facts it wrote down before the join.
+its game (three locks, `progress::Leave`; its Home mode never saves and
+stays locked until a world loads, `tests/vrecord_test.cpp`; a save the
+player asks for writes the record alone, `progress::GuestSaveOf`); the
+disk holds the join's save, its own world. The overlay lives in the
+running game only. The scenario `hostworld-crash` kills the guest's game
+mid-session and reads, after the restart, the facts it wrote down before
+the join; `hostworld-save` the same after the player's save.
 
 ### What is not overlaid, and why
 
@@ -1061,7 +1065,8 @@ reads, after the restart, the facts it wrote down before the join.
   from ours: set, then after the host goes our own save loads and each
   fact reads as before the join), `hostworld-crash` (killed mid-session:
   the save loads as before the join, the record waiting on disk given),
-  `pair-hostworld-nodes` (two games: our world nodes and variants said,
+  `hostworld-save` (the player's save in the session: the record written
+  at once, no game save; killed, the same), `pair-hostworld-nodes` (two games: our world nodes and variants said,
   every one the partner can switch switched, home by its own save).
   Not checked by a scenario yet: a story NPC's place (no catalogue entry
   is known to differ between two test saves).

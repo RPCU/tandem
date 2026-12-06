@@ -317,9 +317,11 @@ not bought (each game's lock is its own door's persistent state otherwise,
   the host's game records them, in the host's saves, as in solo. The host
   saves and autosaves freely with guests present.
 - **A guest's save keeps its own story and its V.** In a session a guest
-  never saves. What its V earned there (XP, street cred, money, items,
-  traded items, the reward ledger) lives in the running game and reaches
-  its save with the first save made after the session.
+  never saves the world it plays in. Its own save keys save its V alone
+  (decided by the user 2026-12-06: "A guest's save in a session", below);
+  what its V earned (XP, street cred, money, items, traded items, the
+  reward ledger) reaches its save file at the trip home, or with the first
+  save made after the session.
 - **Nothing of co-op is ever saved**, on either side (the audit below).
 - **The host's quest progress never enters a guest's story.** The reward
   ledger is the one thing kept on purpose: a quest paid in co-op pays
@@ -352,9 +354,10 @@ and `VRecord.reds`:
    (`vrecord::Snapshot`). The overlay waits for the save's word
    (`OnSavingComplete(success)`); no word in 30 s, or a failure: no
    overlay for the session (`host world`, a notice).
-2. **The session**: saving locked as before. The V's record (baseline and
-   now) is written to `vrecord.txt` beside `tandem.ini` every 5 s and on the
-   way out.
+2. **The session**: the game's saves locked as before. The V's record
+   (baseline and now) is written to `vrecord.txt` beside `tandem.ini` every
+   5 s, at a save the player asks for (whole: "A guest's save in a
+   session") and on the way out.
 3. **Out** (leave, the host's goodbye, the host lost for 5 s, the pause
    menu's Exit, a checkpoint): the record written, the session ended, then
    `LoadLastCheckpoint` (no save between: the newest is the join's).
@@ -400,6 +403,39 @@ back in place (as is a session whose join's save failed). A `checkpoint`
 with the host's world on writes the record and joins again, nothing
 loaded: the record already bounds a crash's loss to 5 s.
 
+### A guest's save in a session
+
+Decided by the user 2026-12-06: **a guest can save in a session, but only
+its V, never the world** (the host's story, quest facts, world nodes and
+open-world progress stay the host's save's). Its save keys are the
+game's own: the quick save key (`gameuiInGameMenuGameController.HandleQuickSave`)
+and the pause menu's Save and Quick save (`PauseMenuGameController`'s
+`HandlePressToSaveGame`, `HandlePressToQuickSaveGame`), each wrapped in
+`Coop.reds`. The wrap only asks `TandemProgress.AskSave` (an atomic, any
+thread; `progress::SaveIsOurs`: a guest in a session), which holds the save
+for `Saves.reds`' tick (`TakeSave`); anyone else's save is the game's own,
+under the game's own locks. The pause menu closes on ours (it pauses our
+tick); its Save never opens the save list. What the tick does is
+`progress::GuestSaveOf` (`tests/saving_test.cpp`; glue
+`tests/scripts/SavesTick.reds`):
+
+<!-- prettier-ignore -->
+| The guest's world | The save | Its notice |
+| --- | --- | --- |
+| the host's (the overlay applies) | **its V's record**, written whole now (`TandemVRecord.SaveNow`: every unique item's own state read at once, the ledger, beside `tandem.ini`); no save of the game is written. The join's save stays its own world's and is given this V at its next load: the trip home, after a crash, or at a later start. Any moment (combat, a car, down): it writes a file, nothing leaves | `Saves-GuestCharacter` (what is kept, and that the host's world is not), `Saves-GuestFailed` when the file is not written |
+| its own (`host_world = off`, or no join's save) | **a checkpoint** (Leaving, below): the leave puts its world back, the game's quick save, the same session joined again | `Checkpoint-Saving` …; `Saves-GuestBlocked` with why (a car, combat, a scene, down: no leave now), `Saves-GuestNoRejoin` (a session it cannot join again on its own) |
+| the join's save on its way | nothing: that save is its world's | `Saves-GuestJoinSaving` |
+
+An exit or a checkpoint under way saves already: nothing more. **Where
+the saved V stands**: in its own world, as its own save has it (the join's
+save: where it joined from; a checkpoint: where the leave left it, after
+the strand rules of `story.md` "Stranded at the leave", whose move comes a
+second after the leave and the save two at the earliest: that order is not
+checked in game); never in the host's world. **The game's
+autosave** stays dropped in a session: the record's 5 s write is the V's
+autosave. The game's own "game saved" is not shown for the record (no game
+save is written); its own notice says what the save holds.
+
 ### Leaving: from the session back to a guest's own saves
 
 `scripts/tandem/Saves.reds`, driven by `progress::Leave`
@@ -408,7 +444,8 @@ the script's own tick asks core too (`TandemSaveRules`: `ExitOwes`,
 `SavesIdle`, `NoticeOf`, `CheckpointDue`…, `tests/saving_test.cpp`; its
 glue in `tests/scripts/SavesTick.reds`):
 
-1. **Session**: a guest in a session. Saving is locked (three locks, one
+1. **Session**: a guest in a session. The game's saving is locked (its
+   save keys save its V alone, above; three locks, one
    would do: `TandemSystem.IsSavingLocked`, the story's, the
    `SaveLocksManager` reason; queued autosaves are dropped).
 2. **Cleaning**: the session is over (we left, or the host is gone). Every
@@ -554,8 +591,10 @@ NPCs through it like any hitch.
 | The host exits (the pause menu) | Not a crash: its guests hear its goodbye at once (`Bye` "left the session", sent as its world detaches, `EndSession` then `TandemNative.Stop`, or at the latest as the plugin unloads on quit); a guest that hears nothing ends 5 s later all the same. Their leave steps run as for a lost host: their Vs keep what they earned in the running game, and their own Exit saves it first. Checked in the code, unchanged; scenario `exit-host`. |
 | Either, during a trade | Before the commit: nothing changed hands. After it: each game that heard the commit applied it once ([`trade.md`](trade.md)). |
 
-A guest saves its V mid-session only by the checkpoint (Leaving, above):
-it leaves, saves and joins again. An in-place checkpoint, without the
+A guest saves its V mid-session by its own save keys ("A guest's save in
+a session": the record in the host's world, a checkpoint in its own) or
+the timed checkpoint (Leaving, above): it leaves, saves and joins again.
+An in-place save of its own world, without the
 leave, would have to put the journal back, be sure no quest signal is held
 by the freeze (a save written with one held loses it on load), switch
 difficulty and weather back, save, and take it all again, under a fade:
@@ -619,6 +658,10 @@ Decided by the user 2026-11-19 (the recommendations, and `stay`):
    that most enemies have none, they should follow the mean by the plain
    difference instead (`progress::NpcShift` already does that when no curve
    is read): a one-line change after the first in-game count.
+9. **A guest saves in a session, its V only** (the user, 2026-12-06: "a
+   guest should be able to save but only his characters then (not the
+   world etc)"). Built 2026-12-06 ("A guest's save in a session"); not yet
+   run in game.
 
 ## Tests and tools
 
@@ -640,10 +683,15 @@ Decided by the user 2026-11-19 (the recommendations, and `stay`):
   `cmd exit menu|desktop [dry]` that Exit from the tick (no popup: a
   blocker is only logged; `exit menu anyway` answers its "exit anyway"); `cmd checkpoint [dry]` a checkpoint now (`dry`:
   the save counted as written and the exit only logged, so scenarios never
-  write the player's saves); `cmd vendor`
+  write the player's saves); `cmd save [dry]` the save keys' ask
+  (`AskSave`; `dry` taken at once, a checkpoint's save counted as written);
+  `cmd vendor`
   the vendors' proxies and their answer, `vendor near` / `goto` our own
   nearest vendor, `vendor open` / `close` the shop.
 - Scenarios (not run yet): `levels-host`, `levels-guest`, `saves-leave`,
   `exit-guest`, `exit-owed`, `exit-host` (a real exit to the main menu: the
   guest hears the host's goodbye), `saves-checkpoint`, `story-session-items`, `trade-peer`, `garage-guest`, `garage-lend`,
-  `vendor-guest`.
+  `vendor-guest`, `hostworld-save` (a guest's save in the host's world: the
+  record read back at once, then killed: its own save loads as before the
+  join with the V the save kept), `saves-guest-own` (in its own world: a
+  checkpoint, dry).

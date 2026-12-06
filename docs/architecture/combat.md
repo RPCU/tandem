@@ -140,7 +140,9 @@
   then, coop-perks.md §2.3; npcs.md, "A guest's last blow"). Open: the
   finisher offered to the host's V for a guard a guest broke
   (`NPCPoiseListener` reads the local player), NPCs beyond the guest's 60 m
-  out of its area effects, a guest's save made at the host's difficulty.
+  out of its area effects. A guest's save is never made at the host's
+  difficulty: its save keys write its V's record, or a checkpoint once the
+  leave gave its own back (progression.md, "A guest's save in a session").
   **NPCs hitting guests**: on the host, a hit of one of its NPCs (or a
   device, a car) on a guest's puppet runs the attacker's side only: the
   target's stages are skipped for puppets (`ProcessDamageReduction`, dodge,
