@@ -949,6 +949,10 @@ public class TandemPresenceSync {
                 TandemNative.Log(s"bullet: player \(cue.player)'s shot \(heard.traces) drawn from its puppet's weapon to (\(at.X) \(at.Y) \(at.Z)) (flags \(cue.arg); bullet \(drawn), trail \(trail))");
               }
             }
+          } else {
+            // Seated in a car, its gun drawn from the seat or not: a shot
+            // with no weapon on the puppet to draw it from is said.
+            this.Once(n"noShotWeapon", s"bullet: player \(cue.player)'s shot not drawn: its puppet holds no attached weapon (\(IsDefined(weapon)))");
           }
         } else if cue.kind == 3 {
           // A ricochet: on from that hand's last shot's end, if it is that
