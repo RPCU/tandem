@@ -5559,7 +5559,8 @@ int main(int argc, char **argv) {
     std::chrono::steady_clock::time_point said{};
   };
   std::vector<PropMotion> propMotions;
-  std::set<std::uint64_t> propsHeard;
+  // Each prop part heard moving (a break's pieces are parts of one entity).
+  std::set<std::pair<std::uint64_t, std::uint8_t>> propsHeard;
   // A device's fire: the bursts our "turrets" still owe (host), and where
   // --turret-seen stands (0 not yet, 1 said, 2 lost again).
   struct TurretBurst {
@@ -6702,14 +6703,15 @@ int main(int argc, char **argv) {
             } else if constexpr (std::is_same_v<E, tandem::events::PropsMoved>) {
               // Once a motion: its first state.
               for (const auto &prop : e.states.props)
-                if (propsHeard.insert(prop.entity).second)
-                  Log("player {}'s prop {:x} moves at ({:.1f} {:.1f} {:.1f})", e.states.owner,
-                      prop.entity, prop.position.x, prop.position.y, prop.position.z);
+                if (propsHeard.insert({prop.entity, prop.part}).second)
+                  Log("player {}'s prop {:x} moves at ({:.1f} {:.1f} {:.1f}), part {}",
+                      e.states.owner, prop.entity, prop.position.x, prop.position.y,
+                      prop.position.z, static_cast<int>(prop.part));
             } else if constexpr (std::is_same_v<E, tandem::events::PropRested>) {
               const auto &r = e.rest;
-              propsHeard.erase(r.entity);
-              Log("player {}'s prop {:x} at rest at ({:.1f} {:.1f} {:.1f})", r.owner, r.entity,
-                  r.position.x, r.position.y, r.position.z);
+              propsHeard.erase({r.entity, r.part});
+              Log("player {}'s prop {:x} at rest at ({:.1f} {:.1f} {:.1f}), part {}", r.owner,
+                  r.entity, r.position.x, r.position.y, r.position.z, static_cast<int>(r.part));
             } else if constexpr (std::is_same_v<E, tandem::events::PropPushed>) {
               // Ours to give it: it rolls along the push, our word to all.
               const auto &push = e.push;

@@ -492,6 +492,24 @@ struct TandemObjects : Red::IScriptable {
     return body && engine::SetBodyVelocity(body.instance, velocity);
   }
 
+  // Piece `piece` of a destruction component (an entity's breakable part:
+  // the whole before its fracture, its pieces after); null when it has no
+  // such piece (or `node props` is off).
+  static Red::Handle<Red::IScriptable> PieceBody(Red::Handle<Red::IScriptable> component,
+                                                 std::int32_t piece) {
+    if (!component || piece < 0 || piece >= static_cast<std::int32_t>(props::kMaxNodeBodies))
+      return {};
+    return engine::PieceBody(component.instance, static_cast<std::uint32_t>(piece));
+  }
+  // How many pieces a destruction component has now (1, the whole, before
+  // its fracture; 0: none, or `node props` off).
+  static std::int32_t Pieces(Red::Handle<Red::IScriptable> component) {
+    if (!component)
+      return 0;
+    return static_cast<std::int32_t>(
+        std::min<std::uint32_t>(engine::Pieces(component.instance), props::kMaxNodeBodies));
+  }
+
   // ---- world node props (props.md, "World nodes") ----
 
   // The body of instance `part` of the world node named `node` (its
@@ -719,6 +737,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemObjects, "TandemObjects", {
   RTTI_METHOD(KickStep);
   RTTI_METHOD(PropPut);
   RTTI_METHOD(SetBodyVelocity);
+  RTTI_METHOD(PieceBody);
+  RTTI_METHOD(Pieces);
   RTTI_METHOD(NodeBody);
   RTTI_METHOD(NodeTouches);
   RTTI_METHOD(NodeBodies);

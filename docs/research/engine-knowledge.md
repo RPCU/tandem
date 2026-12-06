@@ -209,6 +209,7 @@ found through this table, each number once.
 | 13.219 | A guest's block met a knife from a proxy its own behaviour had walked 6.5 to 7 m off its owner's NPC: vanilla's `ProcessDefensiveState` defends only from more than 135 degrees of the attacker's (the proxy's) facing; the `AttachController` hook refuses the game's controllers while ours keeps a standing proxy | `puppets.md` |
 | 13.220 | A native no script declares (`entPhysicalBodyInterface.SetLinearVelocity`, `GetLinearVelocity`, `SetIsSleeping`, `SetSimulationFilter`): no parameter or result in the RTTI, so `Red::CallVirtual` refuses it; its handler reads a frame of param opcodes | `devices.md` |
 | 13.221 | Why a crowd car's riders exist only near its game's camera and V: full appearance from the camera alone (16.0 scaled, about 17 m); riders are population entities, attached near V or within the population system's forced places (`+0x1C80`, six, the GPS route's among them): a partner's place appended there | `traffic-police.md` |
+| 13.222 | An entity's breakable part (a lamp post's `desctructible_pole`, an `entPhysicalDestructionComponent`, no mesh component): its body by its RTTI-only `CreatePhysicalBodyInterface` (proxy +0x310, the actor index); its proxy's actors are the whole, then each piece after the fracture (+0x388, +0x164); vanilla breaks it by its proxy's contact and impulse damage | `devices.md` |
 
 ## Top traps (one line each)
 

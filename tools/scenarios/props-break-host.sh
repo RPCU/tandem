@@ -15,8 +15,8 @@ break_prop
 expect "props: $prop part $prop_part moves here: ours to say" 5
 check_rest() {
   local rx ry rz bx by bz how apart
-  expect_peer "prop $prop at rest at \\(" 20
-  read -r rx ry rz < <(tail -n +$((peer_mark + 1)) "$peer_log" | grep -oE "prop $prop at rest at \([-0-9. ]+\)" | tail -1 | sed 's/.*(//; s/)//')
+  expect_peer "prop $prop at rest at \\([-0-9. ]+\\), part $prop_part\$" 20
+  read -r rx ry rz < <(tail -n +$((peer_mark + 1)) "$peer_log" | grep -oE "prop $prop at rest at \([-0-9. ]+\), part $prop_part\$" | tail -1 | sed 's/.*(//; s/).*//')
   query body prop "$prop/$prop_part"
   read -r bx by bz how _ <<<"$body"
   expect_value "$how" = still
@@ -24,7 +24,7 @@ check_rest() {
   note "our body at $bx $by $bz, the guest's rest at $rx $ry $rz: $apart m apart"
   expect_value "$apart" '<' 0.25
 }
-expect_peer "prop $prop moves at \\(" 10
+expect_peer "prop $prop moves at \\([-0-9. ]+\\), part $prop_part\$" 10
 check_rest
 shot props-host-fell
 # Our V's push on it, as a kick: ours to move.

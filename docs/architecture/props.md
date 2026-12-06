@@ -72,7 +72,13 @@ instance to it from then.
 A part a break freed (a lamp post's pole: `glass`, played on every game)
 falls by the fracture, with no touch the engine tells: the game that runs
 the area follows each simulated part of the broken entity for a second
-after the break, once each, as a touched prop. A touch waiting for an
+after the break, once each, as a touched prop. An entity's parts are its
+physical meshes, its colliders, then its destruction components' pieces:
+the pole is no mesh but an `entPhysicalDestructionComponent`, whose
+proxy's actors are the whole before the fracture and each piece after
+(`TandemObjects.Pieces`, `PieceBody`; research devices.md §13.222); a
+piece is named by its entity and that index, the same in every game the
+break was replayed in. A touch waiting for an
 owner's word is dropped once the prop is ours to follow (the area came to
 us since). Both seen in pair-police-area, 2026-12-01: the pole put back
 where it stood on the partner.
@@ -318,10 +324,14 @@ query prop ID/PART`): two pieces of a cardboard pile 16 m from where the
   `PROPS_SEARCH` 720 s), and breaks them nearest first by their own destruction
   components (`glass part HEX`: `TriggerDestruction`, what a shot or a car
   sets off), `PROPS_BREAKS` (8) at most in all; it reads
-  each body before and 3 s after (`props parts HEX`), and the prop is the
-  first part simulated, not kinematic and 0.2 m or more from where it
-  stood: a part physics did not move is none. The props sync follows a
-  break's freed parts only when simulated and not kinematic.
+  each body before, once it broke and 3 s after (`props parts HEX`: the
+  destruction pieces too), and the prop is the first part simulated, not
+  kinematic and 0.2 m or more from where it stood at the break (else
+  before it): a part physics did not move is none. The props sync follows a
+  break's freed parts only when simulated and not kinematic. Until
+  2026-12-06 neither read a destruction component's pieces: 8 lamp posts
+  broke and "none freed a part physics moves" (§13.222). The mock guest
+  names each part it hears (`prop HEX moves at (…), part N`).
   Before 2026-12-05 they searched for a body dynamic already:
   `props find [M]` (`TandemPropSync.FindAround`) walks the entities within
   M m of our V (50 by default): the game's own entity list

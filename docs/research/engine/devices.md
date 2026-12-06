@@ -1021,3 +1021,46 @@ sector's box from the two blocks' `all.streamingblock`).
   type and address) and the end opcode (38), as RedLib builds one, calls
   them with their real arguments: the plugin's `CallNative`
   (`plugin/src/engine/nodeprops.cpp`). [2.5-untested]
+
+### 13.222 An entity's breakable part: its pieces are its destruction component's actors; how a lamp post breaks (2026-12-06, Ghidra and disassembly of the 2.50 exe, live read of instance c with `tools/re`, read-only; the props-break-host logs)
+
+- **What `glass part` broke and nothing read**: a lamp post
+  (`ElectricLight`) near the test field has 1 to 3 bodies a script reaches
+  (its `PhysicalMeshComponent`s, kinematic, and a collider) and one
+  `entPhysicalDestructionComponent` named `desctructible_pole`, which is
+  no mesh component (`extends IVisualComponent`, `final.reds (2.50):288891`).
+  `TriggerDestruction(20)` on it (with `FF_TriggerDestructionEvent` in its
+  mask, §13.90) broke it: `PhysicalDestructionEvent` came, the light's
+  state went `broken` (`ElectricLight.OnPhysicalDestructionEvent` only
+  disables the device); its meshes and collider stayed where they stood,
+  kinematic (props-break-host 2026-12-06, 8 lamp posts). The pole is the
+  destruction component's own mesh. [2.5-verified]
+- **Its body**: the RTTI lists `CreatePhysicalBodyInterface()` on
+  `entPhysicalDestructionComponent` (`0x142997c00`, hash 1392061280; no
+  script declares it, no parameter in the RTTI, §13.220): its handler
+  reads one parameter (the actor index) off its frame and makes an
+  `entPhysicalBodyInterface` of the component's proxy id at **+0x310**
+  (`lea rdx,[rdi+0x310]` at +0x54) and that index (`0x142993fb0`: proxy at
+  +0x40, actor at +0x44). `IsFractured()` (`0x142997cc0`) is bit 1 of
+  +0x336; `TriggerDestruction` (`0x142997cd8`) queues an
+  `enteventsTriggerDestructionEvent` (proxy +0x40, velocity +0x44) to the
+  component. [2.5-untested]
+- **Its actors: the whole, then its pieces**: the proxy (vtable
+  `0x143099d10`) answers `PhysicsProxy_GetNumActors` (§13.213) by
+  `0x141932d9c`: 0 when +0x388 bit 3 is clear, 1 (the whole) while bit 2
+  is clear, else the count at +0x164. Read live round the test field
+  (instance c, 62 components, none fractured): +0x388 `0x4a148` or
+  `0x5a168` (bit 2 clear: one actor), +0x164 48 for a pole, 5 to 100 for
+  the others. So a script body of piece `i` after the fracture is that
+  proxy's actor `i`, through the same body natives as a mesh's.
+  [2.5-untested for the pieces' bodies]
+- **How vanilla breaks one**: no script; the proxy's own destruction
+  params, read live: a pole (and `PhysicalDestruction0282`) `simulationType`
+  Kinematic, `enableImpulseDamage` 1, `impulseToDamage` 0.075,
+  `contactToDamage` 25, `damageThreshold` 1, `damageEndurance` 1,
+  `turnDynamicOnImpulse` 0, debris timing out after 20 to 50 s,
+  `visualsRemain` 1, `fractureFieldMask` FF_Default; the other kind near
+  the test field (`PhysicalDestruction1450`) 1, 10, 1, 10, debris 3 to 4 s.
+  A car's contact (25 per unit) or an impulse of about 13 N·s breaks a
+  pole: its fracture frees pieces as the proxy's actors, the whole never
+  turning dynamic. [2.5-untested]

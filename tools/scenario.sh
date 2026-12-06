@@ -710,30 +710,54 @@ await() {
 # searched this run is skipped, one with none (nobreak X Y Z there) next
 # time, until every one is; PROPS_SEARCH s at most (720). At each, the
 # breakables nearest first, PROPS_BREAKS (8) broken at most in all: its
-# parts read (`props parts HEX`), broken, read again 3 s later; the first
-# part simulated, not kinematic and 0.2 m or more from where it stood is
-# the prop (a part physics did not move is none). Sets $prop (HEX),
-# $prop_part, $prop_from and $prop_at ("X Y Z", before and now). The mark
-# is left before its break: in a session whose area our game runs, it
-# follows the part as it falls (`… moves here: ours to say`).
+# parts read (`props parts HEX`: its meshes, colliders, then its
+# destruction components' pieces, the whole before the fracture and each
+# piece after, research devices.md §13.222), broken, read again once it
+# broke (where the pieces start) and 3 s later; the first part simulated,
+# not kinematic and 0.2 m or more from where it stood (at the break, else
+# before it) is the prop (a part physics did not move is none). Sets $prop
+# (HEX), $prop_part, $prop_from and $prop_at ("X Y Z", before and now).
+# The mark is left before its break: in a session whose area our game
+# runs, it follows the part as it falls (`… moves here: ours to say`).
 prop='' prop_part='' prop_from='' prop_at=''
-prop_parts() { since | sed -n "s/.*props: part \([0-9]*\) of $1 at \([-0-9.]*\) \([-0-9.]*\) \([-0-9.]*\) simulated \([a-z]*\) kinematic \([a-z]*\).*/\1 \2 \3 \4 \5 \6/p"; }
+# prop_parts HEX [K]: the parts of the K-th `props parts HEX` since the
+# mark (the last by default): "PART X Y Z SIMULATED KINEMATIC" each.
+prop_parts() {
+  since | grep -aE "props: (part [0-9]+ of $1 at |parts of $1 )" |
+    awk -v want="${2:-0}" '/props: parts of / { n++; if (want == 0 || n == want) out = cur; cur = ""; next } { cur = cur $0 "\n" } END { printf "%s", out }' |
+    sed -n "s/.*props: part \([0-9]*\) of $1 at \([-0-9.]*\) \([-0-9.]*\) \([-0-9.]*\) simulated \([a-z]*\) kinematic \([a-z]*\).*/\1 \2 \3 \4 \5 \6/p"
+}
+# parts_read HEX N: wait (5 s at most) for the N-th `props parts HEX` since
+# the mark; status 1 when it did not come.
+parts_read() {
+  local start=$SECONDS
+  while ((SECONDS - start < 5)); do
+    (($(since | grep -ac "props: parts of $1 ") >= $2)) && return 0
+    nap "$dir/$mark_file"
+  done
+  return 1
+}
 # break_here HEX: break it, and its first part physics moved is the prop.
 break_here() {
-  local hex=$1 before p x y z sim kin bx by bz moved
+  local hex=$1 before early p x y z sim kin bx by bz moved
   mark
   cmd props parts "$hex"
-  await "props: parts of $hex" 5 >/dev/null || return 1
+  parts_read "$hex" 1 || return 1
   before=$(prop_parts "$hex")
   mark
   cmd glass part "$hex"
+  await "glass: part .* of $hex .*broke here" 5 >/dev/null || true
+  cmd props parts "$hex"
+  parts_read "$hex" 1 || return 1
+  early=$(prop_parts "$hex" 1)
   pause 3 # what the break freed falls
   cmd props parts "$hex"
-  await "props: parts of $hex" 5 >/dev/null || return 1
+  parts_read "$hex" 2 || return 1
   while read -r p x y z sim kin; do
     [ "$sim $kin" = "true false" ] || continue
     bx='' by='' bz=''
-    read -r bx by bz < <(awk -v p="$p" '$1 == p { print $2, $3, $4 }' <<<"$before") || true
+    read -r bx by bz < <(awk -v p="$p" '$1 == p { print $2, $3, $4 }' <<<"$early") || true
+    [ -n "$bz" ] || read -r bx by bz < <(awk -v p="$p" '$1 == p { print $2, $3, $4 }' <<<"$before") || true
     [ -n "$bz" ] || continue
     moved=$(awk -v a="$x" -v b="$y" -v c="$z" -v d="$bx" -v e="$by" -v f="$bz" 'BEGIN { printf "%.2f", sqrt((a - d) ^ 2 + (b - e) ^ 2 + (c - f) ^ 2) }')
     if awk -v m="$moved" 'BEGIN { exit !(m >= 0.2) }'; then
