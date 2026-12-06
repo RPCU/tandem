@@ -212,6 +212,7 @@ found through this table, each number once.
 | 13.222 | An entity's breakable part (a lamp post's `desctructible_pole`, an `entPhysicalDestructionComponent`, no mesh component): its body by its RTTI-only `CreatePhysicalBodyInterface` (proxy +0x310, the actor index); its proxy's actors are the whole, then each piece after the fracture (+0x388, +0x164); vanilla breaks it by its proxy's contact and impulse damage | `devices.md` |
 | 13.223 | A body's own rarity scales its health: an NPC's maximum is its level's curve times its rarity's multiplier (Trash x0.615 … Boss x9.5), the rarity each body's own (`gamePuppet` +0x588), so a proxy's differed from its owner's NPC's (78 against 47.97); the owner's maximum is now matched on the proxy | `combat.md` |
 | 13.224 | V's god modes: a quest's Mortal overrides hide them (`HasGodMode` reads any override first; the test saves' V carries three, from The Heist); a script's `EnableOverride` takes only the source `SecondHeart` (the revive's never applied); stat pool changes land after the hit (two hits in a frame read the same health) | `combat.md` |
+| 13.225 | The host's copy of a guest's V lost our controller to an NPC's knife blows and never got it back: pushed 7 m off its V, the NPC and its proxy with it, the proxy facing the copy, so no blow could be blocked; the `AttachController` hook keeps a remote V's puppet as a proxy | `puppets.md` |
 
 ## Top traps (one line each)
 

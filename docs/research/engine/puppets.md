@@ -464,3 +464,35 @@ Source: `.cache/scenarios/pair-blade-deflect-234255-on-a` (`partner.log`,
   parry and facing). That the behaviour's moves carry no
   priority is [inferred]: put back, ours took the slot from them
   (51.244). [2.5-untested]
+
+### 13.225 The host's copy of a guest's V lost our controller to an NPC's knife and never got it back: the proxy faced the copy, not the V (2026-12-06, the pair-blade-deflect logs of 27768759 on instance a, not run)
+
+Source: `.cache/scenarios/pair-blade-deflect-020820-on-a` (`game.log`,
+`partner.log`, `pilot-partner-tap.log`).
+
+- **With §13.219's fix the proxy stayed on its owner's NPC** (`puppet
+66270: … 0.00 m from target`, every 5 s), and the host's knife hooligan
+  734 faced the guest's puppet at each blow (`threats: … starts at puppet
+… 1.0 m off, 0.0 degrees off its facing`, 19 blows). Yet on the guest
+  the proxy was 1.0, 0.1, 1.7, 2.7, then 4.3 to 7.7 m from our V, and
+  its facing 153, 155, 65, 34, then 8 to 39 degrees from our V's
+  (defended above 135): from the third blow on, none could be blocked or
+  parried, though 13 of 25 landed with our V parrying (`parrying 1`) or
+  blocking. [2.5-verified]
+- **The host's copy of the guest's V was elsewhere.** Its controller was
+  detached 230 ms after the first blow (`puppet 6: controller detached`,
+  02:12:15.101) and never came back in the 27 s that followed (no health
+  line of puppet 6 after 02:12:10; no idle-controller request): the
+  game's controller that took the slot was not the idle one, and each
+  StrongAttack moved the body, the NPC following it, away from where the
+  guest's V stood (-908.0, 1879.5); the proxy, on the NPC, went with it.
+  Which controller took it is [inferred] (a hit reaction's or the
+  puppet's behaviour's, as §13.211's proxies). [2.5-verified] the
+  detach and the drift
+- **Fix** (`puppets::KeepsBody`, `TandemPuppetDriving.KeepBody`): a
+  remote V's puppet's body is kept by our controller as a proxy's is
+  (§13.219: the `AttachController` hook refuses a controller of the
+  game's of no priority, and lets it in while seated, riding or held),
+  while ours is on it and it is not mounted, in a workspot or busy in an
+  activity. The first 20 refused are logged with the controller's type
+  and priority (debug). [2.5-untested]

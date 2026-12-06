@@ -962,6 +962,13 @@ public class TandemActivities {
     return this.m_system.PuppetOf(player) as ScriptedPuppet;
   }
 
+  // A remote V's puppet placed by its activity now (its anchor, its
+  // workspot): the game's controllers may take its body (PuppetDriving.reds
+  // KeepBody).
+  public func Busy(player: Uint32) -> Bool {
+    return IsDefined(this.Find(player));
+  }
+
   private func Find(player: Uint32) -> ref<TandemBusyPuppet> {
     for busy in this.m_puppets {
       if busy.player == player {

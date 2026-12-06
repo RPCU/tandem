@@ -1741,8 +1741,9 @@ struct TandemNative : Red::IScriptable {
   static void HoldPuppet(std::uint32_t player, bool hold) {
     Runtime::Get().HoldPuppet(player, hold);
   }
-  // Our controller keeps this NPC proxy's body against the game's own
-  // controllers (npcs::KeepsController; the AttachController hook).
+  // Our controller keeps this puppet's body (an NPC proxy's,
+  // npcs::KeepsController; a remote V's, puppets::KeepsBody) against the
+  // game's own controllers (the AttachController hook).
   static void KeepPuppetController(std::uint32_t player, bool keep) {
     Runtime::Get().KeepPuppetController(player, keep);
   }
