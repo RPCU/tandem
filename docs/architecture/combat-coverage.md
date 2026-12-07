@@ -168,7 +168,9 @@ grenades and every V's thrown object unseen on the other game) and the
   action set on the copy before its `OnShoot`). The
   copy's fuse is held (`m_detonationTimerActive` off); at `ThrowEnd` it is
   put where the real one ended and detonated, stuck or released there. No
-  end in 15 s (its thrower gone): released quietly. A throw that waited more
+  end in 15 s: released quietly; its thrower leaving releases it at once
+  (`TandemThrows.Left`: left in flight without it, a cutting grenade's own
+  homing ended its copy 8.6 s in, combat-throw-kinds 2026-12-07). A throw that waited more
   than 1 s in the queue (`combat::kThrowStaleUs`, a stall) is not launched.
 - **A grenade's copy follows the real one's path.** The thrower's game
   says where its grenade is and how it moves (`ThrowPath`, State channel:
@@ -197,8 +199,8 @@ grenades and every V's thrown object unseen on the other game) and the
   and is picked up there as in solo (`Cool_Right_Perk_3_1` with it). A copy
   refuses every interaction (`OnInteractionActivationEvent`) and hides its
   prompt, and goes when the owner picks the real one up: a stuck copy is
-  kept until that end (`ThrowEnd` Gone; 2 min without it, or the session's
-  end, released quietly). A copy is known from its set-up
+  kept until that end (`ThrowEnd` Gone; 2 min without it, its owner
+  leaving or the session's end, released quietly). A copy is known from its set-up
   (`MeleeProjectile.OnProjectileInitialize`: its owner is a puppet), before
   any of vanilla's releases can ask (its weapon's `ThrowRecovery` refill, a
   pickup on touch, its lifetime, a listener an earlier throw of the pooled

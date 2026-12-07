@@ -497,7 +497,7 @@ it was an NPC.
   (Nexus 8144, `Checkpoints: bypass`) was loaded in all three.
   [2.5-verified]
 - **The targeting guard** (`engine/guards.cpp`, feature `targeting
-  guard`) hooks `0x1C0` and `0x110` behind their bytes: a control that
+guard`) hooks `0x1C0` and `0x110` behind their bytes: a control that
   finds `+0x310` null, or the attach running, is kept (a weak handle of the
   entity) and made, by the original `0x1C0`, right after the attach.
   [2.5-static, not seen in game yet]
