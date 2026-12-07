@@ -658,7 +658,13 @@ else
         export INSTANCE_DISPLAY=${INSTANCE_DISPLAY:-headless}
       fi
       export TANDEM_GAME_PORT=$((port_base + 100 * k))
-      sweep_slice "$out/results-${games[k]}.txt" "${games[k]} " "${mine[@]}"
+      # The partner's own slice plays its single-game scenarios as itself:
+      # TANDEM_PARTNER names it only for the pairs after (scenario.sh refuses
+      # a game that is its own partner; the slice died at its first one).
+      (
+        [ "${TANDEM_PARTNER:-}" != "${games[k]}" ] || unset TANDEM_PARTNER
+        sweep_slice "$out/results-${games[k]}.txt" "${games[k]} " "${mine[@]}"
+      )
       # The partner's slice done: it comes up for the pairs while ours
       # finishes its own.
       if [ -n "$needs_partner" ] && [ ${#pairs[@]} -gt 0 ] && [ "${games[k]}" = "$TANDEM_PARTNER" ]; then
