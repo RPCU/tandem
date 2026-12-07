@@ -501,3 +501,44 @@ guard`) hooks `0x1C0` and `0x110` behind their bytes: a control that
   finds `+0x310` null, or the attach running, is kept (a weak handle of the
   entity) and made, by the original `0x1C0`, right after the attach.
   [2.5-static, not seen in game yet]
+
+### 13.253 An engine crash in the loot manager's tick: an item's TweakDB record object overwritten, no tandem frame (2026-12-07, instance c on main 8de9c35f, its minidump read offline; the 2.50 exe read)
+
+- **The fault**: an access violation reading `0xFFFFFFFFFFFFFFFF` at
+  `0x1401BF05C` (`call [rax]`, rax = 0x009A49E8FFFFFFFF, the vtable read
+  from the record object `0x5827508B0`) on a job thread, 1 s after a
+  `test reset` had teleported V from Megabuilding H10 (a scenario's fast
+  travel) back to the test field, where NPCs of the scenarios before had
+  died holding their guns; the instance's `ReportQueue`
+  `Cyberpunk2077-20261207-110156-312-420`. [2.5-verified]
+- **The stack**, unwound with the exe's `.pdata` (every frame the exe's,
+  down to `kernel32`): `0x1401BF034`+0x28 (hash 2967285867: the handle's
+  class check, `GetType` called when `+0x30` is null) ← `GetItemRecord`
+  `0x1401BEFB8`+0x32 (3236045910; TweakDB's lookup `0x1403EE50C` found the
+  id) ← `0x140B72D0C`+0x20 ← `0x140B72CC0`+0x3A (an entry's record: cached
+  at `+0x48`, else its first item's: the entry's `+0` array, `ItemID` at the
+  item's `+0x40`) ← `0x140B7278C`+0x50 (entry by index) ← `0x142486A80`
+  (a cold part of `0x1404FA588`: the entries at the manager's `+0x190`,
+  from the last, each within a range read from flats) ← `0x140EE2F68`+0x8C
+  (a timer at `+0x190`+0x90) ← the job system. `0x140EE2F68` is slot 0 of
+  the functor vtable `0x143952800`, made by `0x140DAB5C8` (3431538169),
+  slot `0x108` of `gameLootManager` (vtable `0x1430CE310`): the
+  `LootManager/Tick` that runs beside our script tick (§13.229).
+  [2.5-static]
+- **What is broken**: the id looked up (TweakDB's lookup's saved argument
+  on the stack) is `0x2218BFD6BF`, `Items.Preset_Saratoga_Arasaka_2077`, the
+  gun of an NPC the earlier `npc spawn 3` made (its `npc anims` line); its
+  record's handle in TweakDB's map is `{0x5827508B0, 0x199BDBB18}`, and the
+  object's first 8 bytes are no vtable (`0xFFFFFFFF`, then `0x009A49E8`, a
+  value in this session's range of entity ids). TweakDB keeps a strong
+  handle to every record, so the object was written over (a stray write,
+  or freed by a reference dropped once too often and reused); the dump
+  holds only the threads' stacks, so who wrote it cannot be read. [2.5-verified]
+- **Not tandem's frames**: no tandem frame on the faulting thread; tandem's
+  net thread in `enet_socket_wait`, its stall watchdog asleep (symbolised
+  with the build's `.pdb`); the game thread in the exe. Tandem's code takes
+  no handle of an item record natively (TweakDB ids only), changes records
+  only at TweakXL's load (`AttitudeTweak.reds`, Attitude records), and its
+  loot code logged nothing that session. The only dump with this address of
+  91 on anya's instances; watch for a second (a write over TweakDB's
+  records would crash wherever the record is read next). [2.5-verified]
