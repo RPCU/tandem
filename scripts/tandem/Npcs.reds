@@ -3634,9 +3634,10 @@ public class TandemNpcs {
     return this.NearestOf(at, false);
   }
 
-  // (pilot) The nearest proxy standing: not dead, not knocked out; a
-  // civilian only when no other stands (pair-arms 2026-12-05: a homeless
-  // man 4 m off, not the ganger the host spawned, its kill a police matter).
+  // (pilot, "npc punch ganger") The nearest proxy standing: not dead, not
+  // knocked out; a civilian only when no other stands (pair-arms
+  // 2026-12-05: a homeless man 4 m off, not the ganger the host spawned,
+  // its kill a police matter).
   public func NearestStandingProxy(at: Vector4) -> ref<ScriptedPuppet> {
     return this.NearestOf(at, true);
   }

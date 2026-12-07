@@ -4,11 +4,16 @@
 ensure join
 peer host --mode idle --body male --replay recordings/npcs.rec --remove-corpses 15
 expect 'puppet 6[0-9]{4}: clips walk' 60
-cmd npc punch
+# A ganger, not the nearest proxy: a crowd record rolls no loot
+# (LightCrowd, HomelessMan, TenantMale: 0 items), and npcs-host records
+# npcs.rec anew with whatever the street holds beside its 3 gangers
+# (2026-12-07: a crowd NPC nearest, its corpse empty, so already looted).
+cmd npc punch ganger
+expect "npc punch: [0-9]+ $RECORD" 5
 expect 'combat: instant kill on proxy [0-9]+, for the host' 10
 expect 'npcs: proxy [0-9]+ died, our kill' 10
 # Its death rolled its loot in our game, from its own record.
-expect "loot: proxy corpse $RECORD: [0-9]+ item\(s\), [0-9]+ important" 5
+expect "loot: proxy corpse $RECORD: [1-9][0-9]* item\(s\), [0-9]+ important" 5
 reject 'loot: proxy corpse .*rolled here'
 cmd loot corpse
 expect "loot corpse: $RECORD [0-9.]+ m away, loot rolled true, looted false" 10
