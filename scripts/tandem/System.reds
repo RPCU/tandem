@@ -2478,6 +2478,12 @@ public class TandemSystem extends ScriptableSystem {
           break;
         case 2:
           this.NoticeLeft(event.player);
+          // Their throws' copies first, while the puppet that threw them is
+          // still there.
+          let throws = TandemThrows.Of(this.GetGameInstance());
+          if IsDefined(throws) {
+            throws.Left(event.player);
+          }
           this.RemovePuppet(event.player);
           if IsDefined(this.m_elsewhere) {
             this.m_elsewhere.Forget(event.player);

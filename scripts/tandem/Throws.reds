@@ -1004,6 +1004,39 @@ public class TandemThrows {
     TandemThrows.QueueShot(object, eventData, kind, flags, item);
   }
 
+  // A player left (TandemSystem.HandleEvents): the ends of their throws
+  // never come, so their copies go at once, not at the 15 s or 2 min wait.
+  // Left to itself in flight, a copy runs its own game logic without its
+  // thrower: a cutting grenade's (homing) ended it 8.6 s in, "gone before
+  // its end" (combat-throw-kinds on instance c, 2026-12-07: the guest left
+  // with its second grenade in the air).
+  public func Left(player: Uint32) -> Void {
+    let i = 0;
+    while i < ArraySize(this.m_copies) {
+      let copy = this.m_copies[i];
+      if copy.player == player {
+        this.LetGo(copy);
+        ArrayErase(this.m_copies, i);
+      } else {
+        i += 1;
+      }
+    }
+  }
+
+  // A copy still here (in flight with its fuse held, or stuck) whose
+  // owner's word no longer comes: it goes quietly.
+  private func LetGo(copy: ref<TandemThrowCopy>) -> Void {
+    if !IsDefined(copy.object) {
+      return;
+    }
+    if !copy.ended {
+      this.Finish(copy, 2);
+    } else if copy.endHow == 1 {
+      copy.endHow = 2;
+      this.Finish(copy);
+    }
+  }
+
   // test reset: each once-only line may be said again.
   public func ResayForTests() -> Void {
     ArrayClear(this.m_logged);
@@ -1013,17 +1046,10 @@ public class TandemThrows {
     // What the hooks queued in the session's last frame: no session to say
     // it in.
     TandemStreaming.TakeObjects(TandemObjectKind.Throw());
-    // A copy still here (stuck, or with its fuse held) waits for its
-    // owner's word, which no longer comes: it goes with the session.
+    // A copy still here waits for its owner's word, which no longer comes:
+    // it goes with the session.
     for copy in this.m_copies {
-      if IsDefined(copy.object) {
-        if !copy.ended {
-          this.Finish(copy, 2);
-        } else if copy.endHow == 1 {
-          copy.endHow = 2;
-          this.Finish(copy);
-        }
-      }
+      this.LetGo(copy);
     }
     ArrayClear(this.m_ours);
     ArrayClear(this.m_ourIds);
