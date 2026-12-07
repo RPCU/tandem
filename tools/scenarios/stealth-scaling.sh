@@ -9,13 +9,14 @@ expect 'stealth scale: rule (on|off), 1 players, detection x1; our V: .*held yes
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body female --name peer-a
 expect 'peer-a joined \(player [0-9]+' 20
 expect_peer "the session's rules: .*stealth scaling on" 30
-expect 'stealth: detection x1\.2 for 2 players \(stealth scaling on\)' 20
+expect 'stealth: detection x1\.20? for 2 players \(stealth scaling on\)' 20
 await_puppet 20
-# Given within a quarter of a second, read back from the engine.
+# Given at every check (the engine cannot read it back: its getter writes a
+# byte, research engine/stealth.md §13.255).
 sleep 2
 mark
 cmd stealth scale
-expect 'stealth scale: rule on, 2 players, detection x1\.2; our V: Visibility [0-9.]+, multiplier [0-9.]+, held yes' 10
+expect 'stealth scale: rule on, 2 players, detection x1\.20?; our V: Visibility [0-9.]+, given [0-9.]+, held yes' 10
 expect "stealth scale: player [0-9]+'s puppet: .*held yes" 10
 note "$(since | grep -E 'stealth scale: ' | tail -2)"
 # The guest leaves: x1, our V's multiplier its Visibility again.
