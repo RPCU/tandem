@@ -7,6 +7,7 @@
 
 #include <doctest/doctest.h>
 
+#include <limits>
 #include <vector>
 
 using namespace tandem;
@@ -190,4 +191,50 @@ TEST_CASE("enemy scaling: the NPC digest follows a scale, not an NPC alone") {
   scales[2] = {.npc = 2, .players = 4};
   scales[1].players = 3;
   CHECK(consistency::NpcDigest(npcs, health, {}, {}, {}, nullptr, &scales) == three);
+}
+
+TEST_CASE("stealth scaling: detection 20 % faster for each extra player in the session") {
+  CHECK(DetectionFor(1, true) == 1.f);
+  CHECK(DetectionFor(0, true) == 1.f);
+  CHECK(DetectionFor(-3, true) == 1.f);
+  CHECK(DetectionFor(2, true) == doctest::Approx(1.2f));
+  CHECK(DetectionFor(3, true) == doctest::Approx(1.4f));
+  CHECK(DetectionFor(4, true) == doctest::Approx(1.6f));
+  // More than a session holds: as four.
+  CHECK(DetectionFor(9, true) == DetectionFor(4, true));
+  // Off: vanilla, whoever is there.
+  CHECK(DetectionFor(4, false) == 1.f);
+}
+
+TEST_CASE("stealth scaling: the rule as the session's Rules carry it") {
+  // Nothing said: off (a guest before the host's word keeps vanilla).
+  CHECK_FALSE(StealthOn(proto::Rules{}));
+  auto rules = WithStealthRule(proto::Rules{.flags = proto::kRuleFriendlyFire}, true);
+  CHECK(rules.flags == (proto::kRuleFriendlyFire | proto::kRuleStealthScaling));
+  CHECK(StealthOn(rules));
+  // Enemy scaling and stealth scaling are separate rules.
+  CHECK_FALSE(RuleOf(rules).on);
+  rules = WithRule(rules, true, 0.6f);
+  CHECK(StealthOn(rules));
+  rules = WithStealthRule(rules, false);
+  CHECK(rules.flags == (proto::kRuleFriendlyFire | proto::kRuleEnemyScaling));
+  // The world digest follows it.
+  CHECK(consistency::WorldDigest(std::nullopt, std::nullopt, WithStealthRule({}, true)) !=
+        consistency::WorldDigest(std::nullopt, std::nullopt, WithStealthRule({}, false)));
+}
+
+TEST_CASE("stealth scaling: what a V's visible object carries, and whether it took it") {
+  // The game's Visibility times the session's multiplier.
+  CHECK(SeenMultiplier(1.f, 1.2f) == doctest::Approx(1.2f));
+  CHECK(SeenMultiplier(0.7f, 1.4f) == doctest::Approx(0.98f));
+  CHECK(SeenMultiplier(1.f, 1.f) == 1.f);
+  // A Visibility below 0: the game queues none, nor do we.
+  CHECK(SeenMultiplier(-1.f, 1.2f) == -1.f);
+  CHECK(SeenMultiplier(std::numeric_limits<float>::quiet_NaN(), 1.2f) == -1.f);
+  CHECK(SeenTaken(1.2f, 1.2f));
+  CHECK(SeenTaken(1.2004f, 1.2f));
+  CHECK_FALSE(SeenTaken(1.f, 1.2f));
+  CHECK_FALSE(SeenTaken(std::numeric_limits<float>::quiet_NaN(), 1.2f));
+  // Nothing wanted: nothing to take.
+  CHECK(SeenTaken(0.9f, -1.f));
 }

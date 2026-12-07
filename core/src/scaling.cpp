@@ -78,4 +78,33 @@ std::uint8_t Counter::CountOf(proto::NpcId npc) const {
 }
 
 void Counter::Forget(proto::NpcId npc) { m_npcs.erase(npc); }
+
+bool StealthOn(const proto::Rules &rules) {
+  return (rules.flags & proto::kRuleStealthScaling) != 0;
+}
+
+proto::Rules WithStealthRule(proto::Rules rules, bool on) {
+  if (on)
+    rules.flags |= proto::kRuleStealthScaling;
+  else
+    rules.flags &= static_cast<std::uint8_t>(~proto::kRuleStealthScaling);
+  return rules;
+}
+
+float DetectionFor(int players, bool on) {
+  if (!on || players <= 1)
+    return 1.f;
+  const auto extra = static_cast<float>(std::min(players, int{kMaxPlayers}) - 1);
+  return 1.f + kDetectionPerPlayer * extra;
+}
+
+float SeenMultiplier(float visibility, float detection) {
+  if (!std::isfinite(visibility) || visibility < 0.f || !std::isfinite(detection))
+    return -1.f;
+  return visibility * detection;
+}
+
+bool SeenTaken(float current, float wanted) {
+  return wanted < 0.f || (std::isfinite(current) && std::fabs(current - wanted) <= 0.001f);
+}
 } // namespace tandem::scaling

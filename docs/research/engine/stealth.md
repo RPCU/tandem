@@ -301,3 +301,35 @@ target, effectName, effectTag, opt statusEffect)` (252966) runs
 investigateData, propagationChange)` and `ProcessSingleStimuliBroadcast`
   are what `TriggerSingleBroadcast` runs (`:149948`): the same from any
   entity with or without the component.
+
+### 13.254 What sets an NPC's detection speed (2026-12-07, read in final.reds (2.50), not run)
+
+For tandem's stealth scaling (`architecture/stealth.md`, "Stealth
+scaling"): which of the game's knobs makes the NPCs notice a V faster.
+
+- **The seen side**: a V's visible object carries a detection multiplier.
+  `PlayerPuppet.UpdateVisibilityModifier` (`final.reds (2.50):45723`)
+  queues `VisibleObjectDetectionMultEvent{multiplier}` (importonly,
+  `:213983`) with the `Visibility` stat when it is ≥ 0; a
+  `VisibilityStatListener` (`:233053`, registered `:47746`) asks for it
+  again on every change of the stat. A downed NPC's body is given 0.9 the
+  same way (`SetDownedBodyVisibleComponent`, `:72078`).
+  `VisibleObjectComponent.GetDetectionMultiplier()` (native, `:148335`)
+  reads it back. [2.5-untested]
+- **The NPC's side, per target**: `SenseComponent.SetDetectionMultiplier
+(entityID, m)` / `GetDetectionMultiplier` (`:138714`). Vanilla sets it
+  absolutely, at every sighting: `OnSenseVisibilityEvent` (`:139076`) →
+  `RefreshCombatDetectionMultiplier` (`:139328`): 100 for a squad-tracked
+  target, 10 for a threat with shared accuracy, 2 for a player in combat,
+  else 1; again for the squad (`:151198`); devices on security states and
+  forced targets (`:135572`, `:135606`). A value of ours there would not
+  hold past the next sighting. [2.5-untested]
+- **The NPC's preset**: `gamedataSensePreset_Record` `DetectionFactor`,
+  `DetectionDropFactor`, `DetectionCoolDownTime` and
+  `DetectionDifficultyModifierEasy|Normal|Hard|VeryHard`
+  (`data/rtti-natives-2.50.tsv`): difficulty's detection speed is the
+  preset's, read by the engine. `SenseComponent.SetDetectionFactor(detection,
+opt shapeName)` exists (native) but no script calls it; `UsePreset` sets
+  a preset again (`:138895`). No stat of an NPC is read for its detection
+  in scripts (`gamedataStatType.Detection` 540 and `DetectionSpeedDecrease`
+  541 exist, read by nothing there). [2.5-untested]
