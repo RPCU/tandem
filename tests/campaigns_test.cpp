@@ -122,9 +122,13 @@ using Clock = std::chrono::steady_clock;
 
 // The main menu's list read: these saves, in its order.
 void ReadList(campaigns::Tracker &tracker, const std::vector<Save> &saves) {
-  tracker.SavesReset();
+  tracker.SavesReset(static_cast<std::int32_t>(saves.size()), Clock::time_point{});
   for (const auto &save : saves)
     tracker.SaveSeen(save);
+  // Every save answered: the read ends.
+  const auto end = tracker.ReadEnded(Clock::time_point{});
+  REQUIRE(end);
+  CHECK(end->how == campaigns::ReadEnd::How::Done);
 }
 } // namespace
 
@@ -179,7 +183,7 @@ TEST_CASE("campaign flow: a new game is learnt from its first save at the next m
   CHECK(tracker.WorldSaved(905.3));
   CHECK(tracker.GetBook().pending.size() == 1);
   // The next main menu reads a list with that save: learnt.
-  tracker.SavesReset();
+  tracker.SavesReset(2, Clock::time_point{});
   CHECK_FALSE(tracker.SaveSeen(SaveOf(1, "pt-solo", 400.0, 30)));
   CHECK(tracker.SaveSeen(SaveOf(0, "pt-new", 904.0, 40)));
   CHECK(tracker.GetBook().pending.empty());
@@ -255,4 +259,71 @@ TEST_CASE("campaign flow: the test flag marks the next world only") {
   CHECK(tracker.Mark(true));
   CHECK(tracker.Mark(false));
   CHECK(tracker.GetBook().pending.size() == 1);
+}
+
+TEST_CASE("campaign flow: a read of the saves always ends, and says what it learnt") {
+  campaigns::Tracker tracker;
+  const Clock::time_point t0{std::chrono::seconds(100)};
+  // A world the menu loaded from a save it read is known at once: marked, it
+  // is no pending world, and a read that learns nothing still ends in words
+  // (coop-continue-campaign waited for a line only a change said, 2026-12-07).
+  ReadList(tracker, {SaveOf(0, "pt-host", 3600.0, 20), SaveOf(1, "pt-solo", 400.0, 10)});
+  tracker.Loading(0);
+  tracker.WorldLoaded(3610.0, false);
+  CHECK(tracker.Mark(true));
+  CHECK_FALSE(tracker.SavesReset(2, t0));
+  tracker.SaveSeen(SaveOf(1, "pt-solo", 400.0, 10));
+  CHECK_FALSE(tracker.ReadEnded(t0));
+  tracker.SaveSeen(SaveOf(0, "pt-host", 3650.0, 30));
+  auto end = tracker.ReadEnded(t0 + std::chrono::seconds(1));
+  REQUIRE(end);
+  CHECK(*end ==
+        campaigns::ReadEnd{.how = campaigns::ReadEnd::How::Done, .asked = 2, .answered = 2});
+  CHECK(campaigns::Describe(*end, tracker.GetBook()) ==
+        "campaign: learnt from the saves: 1 co-op campaign(s), a V for 0 host(s); 2 of 2 save(s) "
+        "read (0 without metadata), 0 world(s) learnt, 0 still to learn");
+  // Said once.
+  CHECK_FALSE(tracker.ReadEnded(t0 + std::chrono::seconds(2)));
+
+  // A pending world learnt, a save without metadata, one never answered: the
+  // read gives up after kReadFor (a fallback for the plugin to register).
+  tracker.Loading(-1);
+  tracker.WorldLoaded(900.0, true);
+  REQUIRE(tracker.GetBook().pending.size() == 1);
+  tracker.SavesReset(3, t0);
+  tracker.SaveSeen(SaveOf(0, "pt-new", 902.0, 40));
+  tracker.SaveInvalid(2);
+  tracker.SaveInvalid(2); // (twice: counted once)
+  CHECK_FALSE(tracker.ReadEnded(t0 + campaigns::kReadFor - std::chrono::milliseconds(1)));
+  end = tracker.ReadEnded(t0 + campaigns::kReadFor);
+  REQUIRE(end);
+  CHECK(*end == campaigns::ReadEnd{.how = campaigns::ReadEnd::How::GaveUp,
+                                   .asked = 3,
+                                   .answered = 2,
+                                   .invalid = 1,
+                                   .learnt = 1,
+                                   .missing = {1}});
+  CHECK(campaigns::Describe(*end, tracker.GetBook()) ==
+        "campaign: gave up reading the saves after 20 s: 2 of 3 save(s) read (1 without "
+        "metadata), never answered: 1; 2 co-op campaign(s), a V for 0 host(s), 1 world(s) learnt, "
+        "0 still to learn");
+  CHECK(tracker.CampaignSave()->playthrough == "pt-new");
+
+  // Read again before it ended, or the menu closed: cut, in words.
+  tracker.SavesReset(50, t0);
+  tracker.SaveSeen(SaveOf(45, "pt-old", 10.0, 1)); // not asked for: no answer of the read
+  end = tracker.SavesReset(1, t0);
+  REQUIRE(end);
+  CHECK(end->how == campaigns::ReadEnd::How::Cut);
+  CHECK(end->asked == campaigns::kSavesRead);
+  CHECK(end->answered == 0);
+  CHECK(campaigns::Describe(*end, tracker.GetBook())
+            .starts_with("campaign: the saves' read cut short by the menu: 0 of 40 save(s) read"));
+  end = tracker.ReadCut();
+  REQUIRE(end);
+  CHECK(end->missing == std::vector<std::int32_t>{0});
+  CHECK_FALSE(tracker.ReadCut());
+  // An empty list ends at once.
+  tracker.SavesReset(0, t0);
+  CHECK(tracker.ReadEnded(t0)->how == campaigns::ReadEnd::How::Done);
 }

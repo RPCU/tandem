@@ -209,6 +209,10 @@ constexpr Info kCatalogue[] = {
     {"shot rounds", Degraded, State,
      "an NPC proxy's own shots reach our V by another path than the one dropped at its shot: "
      "within 3 s of a shot its owner handed us, they hurt our V too"},
+    // The main menu's read of its saves (campaign_natives.cpp, SavesCheck).
+    {"saves unread", Degraded, Fallback,
+     "the main menu's saves did not all answer for their metadata: the co-op campaign and a "
+     "host's V from last time are offered from those that did"},
 };
 
 std::size_t OrderOf(std::string_view id) {

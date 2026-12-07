@@ -126,6 +126,31 @@ struct Page {
   bool operator==(const Page &) const = default;
 };
 
+// The main menu's read of its saves' metadata: the newest kSavesRead asked
+// for at once, every answer awaited kReadFor at most.
+inline constexpr std::int32_t kSavesRead = 40;
+inline constexpr std::chrono::steady_clock::duration kReadFor = std::chrono::seconds(20);
+
+// How a read of the saves' metadata ended, said once.
+struct ReadEnd {
+  enum class How {
+    Done,   // every save asked for answered
+    GaveUp, // kReadFor passed with some unanswered (a fallback)
+    Cut,    // the menu read its list again, or closed
+  };
+  How how{};
+  std::int32_t asked{};              // the newest saves, kSavesRead at most
+  std::int32_t answered{};           // of those, answered (with metadata or not)
+  std::int32_t invalid{};            // answered without metadata
+  std::int32_t learnt{};             // pending worlds learnt from them
+  std::vector<std::int32_t> missing; // asked and not answered (GaveUp, Cut)
+
+  bool operator==(const ReadEnd &) const = default;
+};
+// Its log line, with what the book knows now: "campaign: learnt from the
+// saves: …" when done.
+std::string Describe(const ReadEnd &end, const Book &book);
+
 // What a world's load found.
 struct Loaded {
   bool campaign{};   // a co-op campaign (its save says so, or a test)
@@ -145,10 +170,18 @@ public:
   const World &GetWorld() const { return m_world; }
   std::size_t SavesKnown() const { return m_saves.size(); }
 
-  // The main menu's list starts over (its saves are being read).
-  void SavesReset();
+  // The main menu's list starts over: `listed` saves, the newest kSavesRead
+  // being read from `now`. A read still running is cut (its end).
+  std::optional<ReadEnd> SavesReset(std::int32_t listed, std::chrono::steady_clock::time_point now);
   // One save's metadata: pending worlds whose time it matches are learnt.
   bool SaveSeen(Save save);
+  // A save answered without metadata.
+  void SaveInvalid(std::int32_t index);
+  // The read's end, once: every save asked for answered, or kReadFor passed
+  // since its start (GaveUp).
+  std::optional<ReadEnd> ReadEnded(std::chrono::steady_clock::time_point now);
+  // The menu closed: a read still running is cut (its end).
+  std::optional<ReadEnd> ReadCut();
   // The main menu loads this save of its list (-1: a new game, or one it
   // does not know). A kept page is dropped.
   void Loading(std::int32_t index);
@@ -178,9 +211,19 @@ public:
 private:
   // The world noted again for what it is, after a new time.
   bool Note();
+  // A save of the read answered.
+  void Answered(std::int32_t index);
+  // The read running, ended as `how`.
+  ReadEnd EndRead(ReadEnd::How how);
 
   Book m_book;
   std::vector<Save> m_saves; // the main menu's list, as its metadata came
+  // The read of that list (SavesReset … ReadEnded).
+  bool m_reading{};
+  std::chrono::steady_clock::time_point m_readAt;
+  std::vector<bool> m_answered; // per save asked for
+  std::int32_t m_invalid{};
+  std::int32_t m_learnt{};
   std::int32_t m_loading{-1};
   World m_world;
   bool m_campaign{};

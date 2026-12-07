@@ -229,7 +229,16 @@ convert.
   its saves' list (`SaveMetadataInfo.playthroughID`). The main menu reads
   that list as it opens (its `OnSavesForLoadReady`: a screenshot request
   per save, the newest 40, brings each one's metadata to
-  `OnSaveMetadataReady`, as the game's own load list does: `SaveSeen`). A
+  `OnSaveMetadataReady`, as the game's own load list does: `SaveSeen`,
+  `SaveInvalid`). The read always ends in one line, whether it learnt
+  anything or not (`campaigns::Tracker::ReadEnded`, `Describe`):
+  "campaign: learnt from the saves: …" once every save asked for answered
+  (a world the menu loaded is already known, so a read may learn nothing:
+  coop-continue-campaign waited forever for a line only a change said,
+  2026-12-07); "gave up reading the saves after 20 s" with the saves that
+  never answered (the menu's tick, `SavesCheck`; fallback `saves unread`);
+  "cut short by the menu" when the menu reads its list again or closes
+  (`SavesStop`). A
   world is known by the save the menu loaded it from (Continue: the
   newest; Continue co-op campaign, Your V from last time: theirs;
   `Loading`), checked against its playthrough time at the load (within 30

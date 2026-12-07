@@ -1214,6 +1214,7 @@ protected cb func OnInitialize() -> Bool {
 
 @wrapMethod(SingleplayerMenuGameController)
 protected cb func OnUninitialize() -> Bool {
+  TandemCampaignNative.SavesStop();
   if IsDefined(this.m_tandem) {
     this.m_tandem.Stop();
     if NotEquals(this.m_tandem.page, TandemCoopPage.Root) {
@@ -1273,8 +1274,9 @@ private let m_tandemShots: wref<inkCanvas>;
 @wrapMethod(SingleplayerMenuGameController)
 protected cb func OnSavesForLoadReady(saves: array<String>) -> Bool {
   let result = wrappedMethod(saves);
-  TandemCampaignNative.SavesReset();
-  this.TandemReadSaves(ArraySize(saves));
+  let count = ArraySize(saves);
+  TandemCampaignNative.SavesReset(count);
+  this.TandemReadSaves(count);
   return result;
 }
 
@@ -1311,8 +1313,12 @@ private func TandemReadSaves(count: Int32) -> Void {
 @wrapMethod(SingleplayerMenuGameController)
 protected cb func OnSaveMetadataReady(info: ref<SaveMetadataInfo>) -> Bool {
   let result = wrappedMethod(info);
-  if IsDefined(info) && info.isValid {
-    TandemCampaignNative.SaveSeen(info.saveIndex, info.playthroughID, Cast<Float>(info.playthroughTime), Cast<Float>(info.level), info.locationName, info.timestamp, info.isModded);
+  if IsDefined(info) {
+    if info.isValid {
+      TandemCampaignNative.SaveSeen(info.saveIndex, info.playthroughID, Cast<Float>(info.playthroughTime), Cast<Float>(info.level), info.locationName, info.timestamp, info.isModded);
+    } else {
+      TandemCampaignNative.SaveInvalid(info.saveIndex);
+    }
   }
   return result;
 }
@@ -1413,6 +1419,7 @@ protected cb func OnTandemTick(proxy: ref<inkAnimProxy>) -> Bool {
   if !IsDefined(this.m_tandem) {
     return false;
   }
+  TandemCampaignNative.SavesCheck();
   this.TandemTidy();
   this.m_tandem.Refresh();
   if !this.m_tandem.switching && !IsDefined(this.m_tandem.inputToken) && this.m_tandem.Offered() != this.m_tandem.builtOffer {

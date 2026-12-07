@@ -5,6 +5,7 @@
 #include <charconv>
 #include <cmath>
 #include <format>
+#include <optional>
 #include <set>
 
 namespace tandem::campaigns {
@@ -228,12 +229,99 @@ std::string Shown(std::string_view playthrough) {
   return playthrough.empty() ? std::string("not known") : std::string(playthrough);
 }
 
-void Tracker::SavesReset() { m_saves.clear(); }
+std::string Describe(const ReadEnd &end, const Book &book) {
+  std::string missing;
+  constexpr std::size_t kShown = 8;
+  for (std::size_t i = 0; i < end.missing.size() && i < kShown; ++i)
+    missing += std::format(" {}", end.missing[i]);
+  if (end.missing.size() > kShown)
+    missing += std::format(" and {} more", end.missing.size() - kShown);
+  const auto read = std::format("{} of {} save(s) read ({} without metadata)", end.answered,
+                                end.asked, end.invalid);
+  const auto known = std::format("{} co-op campaign(s), a V for {} host(s)", book.campaigns.size(),
+                                 book.guests.size());
+  const auto learnt =
+      std::format("{} world(s) learnt, {} still to learn", end.learnt, book.pending.size());
+  switch (end.how) {
+  case ReadEnd::How::Done:
+    return std::format("campaign: learnt from the saves: {}; {}, {}", known, read, learnt);
+  case ReadEnd::How::GaveUp:
+    return std::format("campaign: gave up reading the saves after {} s: {}, never answered:{}; {}, "
+                       "{}",
+                       std::chrono::duration_cast<std::chrono::seconds>(kReadFor).count(), read,
+                       missing, known, learnt);
+  case ReadEnd::How::Cut:
+    break;
+  }
+  return std::format("campaign: the saves' read cut short by the menu: {}; {}, {}", read, known,
+                     learnt);
+}
+
+std::optional<ReadEnd> Tracker::SavesReset(std::int32_t listed,
+                                           std::chrono::steady_clock::time_point now) {
+  auto cut = ReadCut();
+  m_saves.clear();
+  m_reading = true;
+  m_readAt = now;
+  m_answered.assign(static_cast<std::size_t>(std::clamp(listed, 0, kSavesRead)), false);
+  m_invalid = 0;
+  m_learnt = 0;
+  return cut;
+}
+
+void Tracker::Answered(std::int32_t index) {
+  if (m_reading && index >= 0 && static_cast<std::size_t>(index) < m_answered.size())
+    m_answered[static_cast<std::size_t>(index)] = true;
+}
 
 bool Tracker::SaveSeen(Save save) {
+  Answered(save.index);
   std::erase_if(m_saves, [&](const Save &s) { return s.index == save.index; });
   m_saves.push_back(std::move(save));
-  return Learn(m_book, m_saves);
+  const auto pending = m_book.pending.size();
+  const bool changed = Learn(m_book, m_saves);
+  if (m_reading)
+    m_learnt += static_cast<std::int32_t>(pending - m_book.pending.size());
+  return changed;
+}
+
+void Tracker::SaveInvalid(std::int32_t index) {
+  if (m_reading && index >= 0 && static_cast<std::size_t>(index) < m_answered.size() &&
+      !m_answered[static_cast<std::size_t>(index)])
+    ++m_invalid;
+  Answered(index);
+}
+
+ReadEnd Tracker::EndRead(ReadEnd::How how) {
+  ReadEnd end{.how = how,
+              .asked = static_cast<std::int32_t>(m_answered.size()),
+              .invalid = m_invalid,
+              .learnt = m_learnt};
+  for (std::size_t i = 0; i < m_answered.size(); ++i) {
+    if (m_answered[i])
+      ++end.answered;
+    else
+      end.missing.push_back(static_cast<std::int32_t>(i));
+  }
+  m_reading = false;
+  m_answered.clear();
+  return end;
+}
+
+std::optional<ReadEnd> Tracker::ReadEnded(std::chrono::steady_clock::time_point now) {
+  if (!m_reading)
+    return std::nullopt;
+  if (std::ranges::all_of(m_answered, [](bool answered) { return answered; }))
+    return EndRead(ReadEnd::How::Done);
+  if (now - m_readAt >= kReadFor)
+    return EndRead(ReadEnd::How::GaveUp);
+  return std::nullopt;
+}
+
+std::optional<ReadEnd> Tracker::ReadCut() {
+  if (!m_reading)
+    return std::nullopt;
+  return EndRead(ReadEnd::How::Cut);
 }
 
 void Tracker::Loading(std::int32_t index) {
