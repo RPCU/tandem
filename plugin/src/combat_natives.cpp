@@ -295,13 +295,14 @@ struct TandemFight : Red::IScriptable {
                                         (rules >> 16) & 0xFF, proto::kMaxLevelGap))});
   }
   // Host: the rules tandem.ini asks for (friendly_fire, enemy_scaling,
-  // enemy_scaling_health, level_gap), as one word: one number for the
-  // scripts to compare with what they sent.
+  // enemy_scaling_health, level_gap, stealth_scaling), as one word: one
+  // number for the scripts to compare with what they sent.
   static std::int32_t ConfiguredRules() {
     const auto &config = Runtime::Get().config;
     proto::Rules rules{.flags = config.friendlyFire ? proto::kRuleFriendlyFire : std::uint8_t{0},
                        .levelGap = config.levelGap};
     rules = scaling::WithRule(rules, config.enemyScaling, config.enemyScalingHealth);
+    rules = scaling::WithStealthRule(rules, config.stealthScaling);
     return rules.flags | rules.enemyHealth << 8 | rules.levelGap << 16;
   }
   // The session's rules as this game knows them: the Vs hurt each other.

@@ -12,7 +12,8 @@
 // - Every game: its V's stealth (optical camo, Visibility stat, crouch)
 //   goes to the others (Stealth), and is put on its puppet there, where
 //   the host's NPC senses look: camouflaged, the puppet's visible object
-//   is off.
+//   is off. The host's stealth scaling multiplies what every V is seen by
+//   (StealthScaling.reds).
 // - Every game: the stimuli its V gives out (gunshots, its footsteps at a
 //   run or a sprint, its landings: what its own state machine broadcast, so
 //   a crouched V or one whose perks silence it sends none) are broadcast
@@ -198,6 +199,8 @@ public class TandemStealth {
   // and the bodies found switched the wrong way (said once each).
   private let m_lastKeep: Float;
   private let m_keptBodies: array<EntityID>;
+  // The session's stealth scaling on the Vs our NPCs see.
+  private let m_scaling: ref<TandemStealthScaling>;
 
   // This game shows other games' NPCs (proxies) at the moment.
   public static func ShowsProxies(game: GameInstance) -> Bool {
@@ -211,8 +214,14 @@ public class TandemStealth {
     return IsDefined(system) ? system.Stealth() : null;
   }
 
+  public func Scaling() -> ref<TandemStealthScaling> {
+    return this.m_scaling;
+  }
+
   public func Start(game: GameInstance) -> Void {
     this.m_game = game;
+    this.m_scaling = new TandemStealthScaling();
+    this.m_scaling.Start(game);
     let i = 0;
     while i < 70 {
       ArrayPush(this.m_noiseAt, -1.0);
@@ -230,6 +239,10 @@ public class TandemStealth {
     if now - this.m_lastSample >= 0.25 {
       this.m_lastSample = now;
       this.SendOurs(player);
+      let system = GameInstance.GetScriptableSystemsContainer(this.m_game).Get(n"TandemSystem") as TandemSystem;
+      if IsDefined(system) {
+        this.m_scaling.Tick(player, system, you);
+      }
     }
     this.FollowOthers(player);
     // The NPCs we run hear the other Vs; the proxies we show notice ours.
@@ -240,6 +253,7 @@ public class TandemStealth {
   // The session is over: our V is nobody's target any more.
   public func End() -> Void {
     let player = GetPlayer(this.m_game);
+    this.m_scaling.End(player);
     if IsDefined(player) && player.tandemHostTracked {
       player.TandemSetHostTracked(false);
       TandemNative.Log("stealth: session over, out of the host's combat");
@@ -496,11 +510,8 @@ public class TandemStealth {
         component.Toggle(!camoOn);
       }
     }
-    if visibility >= 0.0 {
-      let multiplier = new VisibleObjectDetectionMultEvent();
-      multiplier.multiplier = visibility;
-      puppet.QueueEvent(multiplier);
-    }
+    // Its Visibility, times the session's stealth scaling.
+    this.m_scaling.GivePuppet(p, puppet, visibility);
     let offset = new VisibleObjectSecondaryPositionEvent();
     offset.offset.Z = (flags & 4) != 0 ? TweakDBInterface.GetFloat(t"player.stealth.crouchVisibilityZOffset", 0.6) : TweakDBInterface.GetFloat(t"player.stealth.chestVisibilityZOffset", 1.3);
     puppet.QueueEvent(offset);

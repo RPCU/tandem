@@ -144,6 +144,7 @@ there, as the plugin's reasons). `{1}`, `{2}`: names, places, numbers.
 | `Rule-FriendlyFire` | friendly fire {1} | tirs alliés : {1} | Settings.reds |
 | `Rule-EnemyScaling` | enemy scaling {1} | renfort ennemi : {1} | Settings.reds |
 | `Rule-LevelGap` | level gap {1} | écart de niveau : {1} | Settings.reds |
+| `Rule-StealthScaling` | stealth scaling {1} | vigilance renforcée : {1} | Settings.reds |
 | `Status-Retrying` | {1} not reached ({2}), trying again | {1} injoignable ({2}), nouvel essai | Coop.reds |
 | `Status-Connecting` | Connecting to {1}... | Connexion à {1}... | Coop.reds |
 | `Status-JoinFailed` | Could not join {1} | Impossible de rejoindre {1} | Coop.reds |
@@ -608,6 +609,7 @@ into the others as `{1}` or `{2}`.
 | `Settings-PartyHud` | Party list | Liste du groupe | Settings.reds |
 | `Settings-EnemyScaling` | Enemy scaling | Renfort ennemi | Settings.reds |
 | `Settings-LevelGap` | Level gap | Écart de niveau | Settings.reds |
+| `Settings-StealthScaling` | Stealth scaling | Vigilance renforcée | Settings.reds |
 | `Settings-LevelGap-Eight` | 8 max | 8 max | Settings.reds |
 | `Settings-LevelGap-Five` | 5 max | 5 max | Settings.reds |
 | `Settings-LevelGap-Twelve` | 12 max | 12 max | Settings.reds |

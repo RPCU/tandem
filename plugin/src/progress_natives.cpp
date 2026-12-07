@@ -215,6 +215,22 @@ struct TandemProgress : Red::IScriptable {
     Combat::Get().Send(proto::NpcScale{.npc = npc, .players = ClampedCount(players)});
   }
 
+  // ---- stealth scaling (docs/architecture/stealth.md, "Stealth scaling") ----
+
+  // The session's rule as this game knows it (the host's Rules).
+  static bool StealthScaling() { return scaling::StealthOn(Combat::Get().Rules()); }
+  // The detection multiplier for a session of `players`, by that rule.
+  static float DetectionScale(std::int32_t players) {
+    return scaling::DetectionFor(players, scaling::StealthOn(Combat::Get().Rules()));
+  }
+  // What a V's visible object should carry (-1: none), whether it does, and
+  // whether our V's missed it long enough to say so (scaling.hpp).
+  static float SeenMultiplier(float visibility, float detection) {
+    return scaling::SeenMultiplier(visibility, detection);
+  }
+  static bool SeenTaken(float current, float wanted) { return scaling::SeenTaken(current, wanted); }
+  static bool SeenStuck(std::int32_t misses) { return misses >= scaling::kDetectionMisses; }
+
   // ---- cars (docs/architecture/garage.md) ----
 
   // tandem.ini `lend`: 0 crew, 1 only with us aboard, 2 never (proto::Lend).
@@ -557,6 +573,11 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemProgress, "TandemProgress", {
   RTTI_METHOD(ScaleArmor);
   RTTI_METHOD(ScaleThreshold);
   RTTI_METHOD(SendNpcScale);
+  RTTI_METHOD(StealthScaling);
+  RTTI_METHOD(DetectionScale);
+  RTTI_METHOD(SeenMultiplier);
+  RTTI_METHOD(SeenTaken);
+  RTTI_METHOD(SeenStuck);
   RTTI_METHOD(OwnLend);
   RTTI_METHOD(SendCarLend);
   RTTI_METHOD(CarLendOf);

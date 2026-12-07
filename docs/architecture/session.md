@@ -118,7 +118,7 @@ idle: …); recorder on|off; transform guard on|off (why); dismemberment guard h
   public_scenes, `scene_replay` (`scene-replay.md`); time_host
   (`time.md`); `friendly_fire` (the host's session rule,
   `combat-coverage.md`); `enemy_scaling`, `enemy_scaling_health` (the
-  host's too, `npcs.md`); `link`, `pings` (`comms.md`); `notices`
+  host's too, `npcs.md`); `stealth_scaling` (the host's too, `stealth.md`); `link`, `pings` (`comms.md`); `notices`
   (`coop-menu.md`), `markers` (`players.md`), `nameplates`, `party_hud`
   (`presence.md`); `death_ledger`, `death_bodies` (`regions.md` §14), `overlap`,
   `overlap_despawn`, `own_crowd` (`regions.md` §6); `vehicle_move` (`kinematic_ride`, its older form: `vehicles.md`); `saves` (off: a test game, which never saves: `two-instances.md`);

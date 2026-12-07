@@ -313,6 +313,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Rule-FriendlyFire", "friendly fire {1}");
     this.Text("Tandem-Rule-EnemyScaling", "enemy scaling {1}");
     this.Text("Tandem-Rule-LevelGap", "level gap {1}");
+    this.Text("Tandem-Rule-StealthScaling", "stealth scaling {1}");
     this.Text("Tandem-Status-Retrying", "{1} not reached ({2}), trying again");
     this.Text("Tandem-Status-Connecting", "Connecting to {1}...");
     this.Text("Tandem-Status-JoinFailed", "Could not join {1}");
@@ -470,6 +471,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-own-crowd-kept", "your own passers-by and traffic where a partner's game fills the street (some are seen twice)");
     this.Text("Tandem-Degraded-Id-body-not-hidden", "a passer-by of your own game that another game replaces here (it may show again)");
     this.Text("Tandem-Degraded-Id-saves-unread", "reading every save for the co-op menu (your co-op campaign or your V from last time may be missing)");
+    this.Text("Tandem-Degraded-Id-stealth-scaling", "the host's stealth scaling on your V (your own NPCs notice it at single-player speed)");
     this.Text("Tandem-Session-JoinedOf", "Joined {1}'s session");
     this.Text("Tandem-Session-Joined", "Joined the co-op session");
     this.Text("Tandem-Session-YouLeft", "You left the co-op session");
@@ -843,6 +845,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Settings-FriendlyFire", "Friendly fire");
     this.Text("Tandem-Settings-EnemyScaling", "Enemy scaling");
     this.Text("Tandem-Settings-LevelGap", "Level gap");
+    this.Text("Tandem-Settings-StealthScaling", "Stealth scaling");
     this.Text("Tandem-Settings-LevelGap-Eight", "8 max");
     this.Text("Tandem-Settings-LevelGap-Five", "5 max");
     this.Text("Tandem-Settings-LevelGap-Twelve", "12 max");
@@ -860,6 +863,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Settings-About-FriendlyFire", "Host's rule: the Vs' shots, blades and explosions hurt each other");
     this.Text("Tandem-Settings-About-EnemyScaling", "Host's rule: hostile NPCs get more health for each extra player near them");
     this.Text("Tandem-Settings-About-LevelGap", "Host's rule: enemies follow the players' mean level, but never more than this above the lowest player, so a new V can fight beside a veteran");
+    this.Text("Tandem-Settings-About-StealthScaling", "Host's rule: enemies, cameras and turrets notice every V 20% faster for each extra player in the session");
     this.Text("Tandem-Settings-About-Notices", "Which co-op notices show: all, no news, or only questions and problems");
     this.Text("Tandem-Settings-About-Markers", "A marker for each other player on the HUD, the minimap and the map");
     this.Text("Tandem-Settings-About-Nameplates", "The name over the other players: close by, at any distance, or none");
@@ -947,6 +951,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Rule-FriendlyFire", "tirs alliés : {1}");
     this.Text("Tandem-Rule-EnemyScaling", "renfort ennemi : {1}");
     this.Text("Tandem-Rule-LevelGap", "écart de niveau : {1}");
+    this.Text("Tandem-Rule-StealthScaling", "vigilance renforcée : {1}");
     this.Text("Tandem-Status-Retrying", "{1} injoignable ({2}), nouvel essai");
     this.Text("Tandem-Status-Connecting", "Connexion à {1}...");
     this.Text("Tandem-Status-JoinFailed", "Impossible de rejoindre {1}");
@@ -1100,6 +1105,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-own-crowd-kept", "vos propres passants et votre circulation là où la partie d'un partenaire remplit la rue (certains apparaissent en double)");
     this.Text("Tandem-Degraded-Id-body-not-hidden", "un passant de votre propre partie qu'une autre partie remplace ici (il peut réapparaître)");
     this.Text("Tandem-Degraded-Id-saves-unread", "la lecture de chaque sauvegarde pour le menu coop (votre campagne coop ou votre V de la dernière fois peuvent manquer)");
+    this.Text("Tandem-Degraded-Id-stealth-scaling", "la vigilance renforcée de l'hôte sur votre V (vos propres PNJ la repèrent à la vitesse du jeu en solo)");
     this.Text("Tandem-Session-JoinedOf", "Vous avez rejoint la session de {1}");
     this.Text("Tandem-Session-Joined", "Vous avez rejoint la session coop");
     this.Text("Tandem-Session-YouLeft", "Vous avez quitté la session coop");
@@ -1460,6 +1466,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Settings-FriendlyFire", "Tirs alliés");
     this.Text("Tandem-Settings-EnemyScaling", "Renfort ennemi");
     this.Text("Tandem-Settings-LevelGap", "Écart de niveau");
+    this.Text("Tandem-Settings-StealthScaling", "Vigilance renforcée");
     this.Text("Tandem-Settings-LevelGap-Eight", "8 max");
     this.Text("Tandem-Settings-LevelGap-Five", "5 max");
     this.Text("Tandem-Settings-LevelGap-Twelve", "12 max");
@@ -1476,6 +1483,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Settings-About-FriendlyFire", "Règle de l'hôte : les tirs, lames et explosions des V se blessent entre eux");
     this.Text("Tandem-Settings-About-EnemyScaling", "Règle de l'hôte : les PNJ hostiles ont plus de santé pour chaque joueur en plus près d'eux");
     this.Text("Tandem-Settings-About-LevelGap", "Règle de l'hôte : les ennemis suivent le niveau moyen des joueurs, mais jamais plus que ceci au-dessus du joueur le plus bas, pour qu'un nouveau V puisse se battre à côté d'un vétéran");
+    this.Text("Tandem-Settings-About-StealthScaling", "Règle de l'hôte : les ennemis, les caméras et les tourelles repèrent chaque V 20 % plus vite pour chaque joueur en plus dans la session");
     this.Text("Tandem-Settings-About-Notices", "Les notifications coop affichées : toutes, sans les nouvelles, ou seulement questions et problèmes");
     this.Text("Tandem-Settings-About-Markers", "Un marqueur pour chaque autre joueur sur l'ATH, la mini-carte et la carte");
     this.Text("Tandem-Settings-About-Nameplates", "Le nom au-dessus des autres joueurs : de près, à toute distance, ou aucun");

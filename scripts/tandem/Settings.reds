@@ -1,6 +1,7 @@
 // The co-op menu's settings page (docs/architecture/coop-menu.md,
 // "Settings"): one short page, kept to what a player decides. The host's
-// rules (friendly fire, enemy scaling, level gap) are the host's to set for
+// rules (friendly fire, enemy scaling, level gap, stealth scaling) are the
+// host's to set for
 // everyone: a guest in a session has no row for them, its status says the
 // host's (HostRulesLine). The others only change one's own screen: the
 // name, the notices, markers, names and party list. Each change is saved to
@@ -15,31 +16,31 @@ public class TandemSettings {
   // In the page's order. kind: 0 on/off, 1 a choice, 2 typed. when: 0 at
   // once, 1 from the next session, 2 after a restart.
   public static func Keys() -> array<String> {
-    return ["name", "friendly_fire", "enemy_scaling", "level_gap", "campaign", "notices", "markers", "nameplates", "party_hud"];
+    return ["name", "friendly_fire", "enemy_scaling", "level_gap", "stealth_scaling", "campaign", "notices", "markers", "nameplates", "party_hud"];
   }
 
   private static func Labels() -> array<String> {
-    return ["Settings-Name", "Settings-FriendlyFire", "Settings-EnemyScaling", "Settings-LevelGap", "Settings-Campaign", "Settings-Notices", "Settings-Markers", "Settings-Nameplates", "Settings-PartyHud"];
+    return ["Settings-Name", "Settings-FriendlyFire", "Settings-EnemyScaling", "Settings-LevelGap", "Settings-StealthScaling", "Settings-Campaign", "Settings-Notices", "Settings-Markers", "Settings-Nameplates", "Settings-PartyHud"];
   }
 
   // What each one does, shown beside the page for the row the cursor is on.
   private static func Abouts() -> array<String> {
-    return ["Settings-About-Name", "Settings-About-FriendlyFire", "Settings-About-EnemyScaling", "Settings-About-LevelGap", "Settings-About-Campaign", "Settings-About-Notices", "Settings-About-Markers", "Settings-About-Nameplates", "Settings-About-PartyHud"];
+    return ["Settings-About-Name", "Settings-About-FriendlyFire", "Settings-About-EnemyScaling", "Settings-About-LevelGap", "Settings-About-StealthScaling", "Settings-About-Campaign", "Settings-About-Notices", "Settings-About-Markers", "Settings-About-Nameplates", "Settings-About-PartyHud"];
   }
 
   private static func Kinds() -> array<Int32> {
-    return [2, 0, 0, 1, 1, 1, 0, 1, 0];
+    return [2, 0, 0, 1, 0, 1, 1, 0, 1, 0];
   }
 
   private static func Whens() -> array<Int32> {
-    return [1, 0, 0, 0, 0, 0, 0, 0, 0];
+    return [1, 0, 0, 0, 0, 0, 0, 0, 0, 0];
   }
 
   // The host's rules (proto::Rules, sent to every game as they change): rows
   // of the page on a host and out of a session (they apply to the sessions
   // it hosts), left out on a guest in a session.
   public static func HostRules() -> array<String> {
-    return ["friendly_fire", "enemy_scaling", "level_gap"];
+    return ["friendly_fire", "enemy_scaling", "level_gap", "stealth_scaling"];
   }
 
   // The host's own, not a rule of the session (no other game needs it): a
@@ -138,23 +139,31 @@ public class TandemSettings {
   // The session's value of one of the host's rules, as tandem.ini writes it.
   private static func HostsValue(key: String) -> String {
     if Equals(key, "enemy_scaling") {
-      return TandemProgress.EnemyScaling() ? "on" : "off";
+      return TandemSettings.OnOff(TandemProgress.EnemyScaling());
+    }
+    if Equals(key, "stealth_scaling") {
+      return TandemSettings.OnOff(TandemProgress.StealthScaling());
     }
     if Equals(key, "level_gap") {
       let gap = TandemFight.LevelGap();
       return gap > 0 ? s"\(gap)" : "off";
     }
-    return TandemFight.FriendlyFire() ? "on" : "off";
+    return TandemSettings.OnOff(TandemFight.FriendlyFire());
+  }
+
+  private static func OnOff(on: Bool) -> String {
+    return on ? "on" : "off";
   }
 
   // A guest's status line: the host's rules, read only ("Host's rules:
-  // friendly fire off, enemy scaling on, level gap 8").
+  // friendly fire off, enemy scaling on, level gap 8, stealth scaling on").
   public static func HostRulesLine(english: Bool) -> String {
     let gap = TandemFight.LevelGap();
     let fire = TandemText.FE(english, "Rule-FriendlyFire", TandemText.T(english, TandemFight.FriendlyFire() ? "Common-On" : "Common-Off"));
     let scaling = TandemText.FE(english, "Rule-EnemyScaling", TandemText.T(english, TandemProgress.EnemyScaling() ? "Common-On" : "Common-Off"));
     let levels = TandemText.FE(english, "Rule-LevelGap", gap > 0 ? s"\(gap)" : TandemText.T(english, "Common-Off"));
-    return TandemText.FE(english, "Status-HostRules", fire + ", " + scaling + ", " + levels);
+    let stealth = TandemText.FE(english, "Rule-StealthScaling", TandemText.T(english, TandemProgress.StealthScaling() ? "Common-On" : "Common-Off"));
+    return TandemText.FE(english, "Status-HostRules", fire + ", " + scaling + ", " + levels + ", " + stealth);
   }
 
   // What the value is, in words.

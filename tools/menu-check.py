@@ -7,7 +7,8 @@ Checks scripts/tandem against plugin/src/config.cpp and core/src/settings.cpp:
   entry per setting, in the same order; no key twice; one short page (at
   most MAX_ROWS rows, no groups: the user, 2026-11-28);
 - HostRules() are rows of the page, the host's rules sent in proto::Rules
-  (friendly_fire, enemy_scaling, level_gap); IniKeys() are not rows;
+  (friendly_fire, enemy_scaling, level_gap, stealth_scaling); IniKeys()
+  are not rows;
 - every setting, and every IniKeys() key, is one tandem.ini's parser takes
   (ApplySetting) and the page may save (settings::IsEditable);
 - every label, description and choice text is a key of Text.reds in English
@@ -33,7 +34,7 @@ EDITABLE = root / "core" / "src" / "settings.cpp"
 # The page's rows at most: one short page, no groups (2026-11-28).
 MAX_ROWS = 10
 # The host's rules, as proto::Rules carries them to every game.
-HOST_RULES = ["friendly_fire", "enemy_scaling", "level_gap"]
+HOST_RULES = ["friendly_fire", "enemy_scaling", "level_gap", "stealth_scaling"]
 
 # The game's own entries in its main and pause menus, and the Mod Settings
 # mod's (English, lower case).

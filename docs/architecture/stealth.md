@@ -120,6 +120,53 @@ B…` (once a kind: which gate the game's data needs), `stealth: ID reacts
 to player N's FootStepSprint` (debug). Scenario `stealth-footsteps`;
   `tandem-peer --footsteps`.
 
+## Stealth scaling
+
+The one stealth change for a group (the user, 0.2.0): the NPCs notice the
+Vs faster for each extra player in the session, ×(1 + 0.2·(n−1)): ×1.2
+with two, ×1.4 with three, ×1.6 with four (`scaling::DetectionFor`,
+`kDetectionPerPlayer`; core `tandem/scaling.hpp`, `tests/scaling_test.cpp`).
+
+- **The host's rule**: `tandem.ini` `stealth_scaling = on|off` (on by
+  default), a row of the settings page (`Settings-StealthScaling`, changed
+  at once); `Rules` carries it as a flag, `kRuleStealthScaling` (protocol
+  45; the amount is core's, not on the wire). Every game follows the last
+  `Rules` it heard; a guest before the host's word, and every game out of a
+  session, plays vanilla. The session's rules line says it (`outcomes: the
+session's rules: … stealth scaling on (detection +20 % per extra
+player)`).
+- **The engine's own knob** (`scripts/tandem/StealthScaling.reds`): the
+  detection multiplier of the visible object NPC senses see a V by, which
+  vanilla sets from the V's `Visibility` stat
+  (`PlayerPuppet.UpdateVisibilityModifier` queues a
+  `VisibleObjectDetectionMultEvent`; research `engine/stealth.md` §13.44,
+  §13.254).
+  Each game puts `Visibility` × the multiplier on the Vs its own NPCs see:
+  its V (checked four times a second; vanilla queues its own value again
+  when the stat changes, ours follows within 0.25 s) and each puppet (its
+  player's `Visibility` as said, given again when it or the multiplier
+  changes or the body is new). A proxy's senses are off, so only the NPCs
+  a game runs see these: each owner scales its own NPCs' detection
+  (`regions.md`), cameras and turrets included. The count is the session's
+  (`SessionStatus().players`): it changes as players join and leave. No
+  stat and nothing saved: at the session's end our V's multiplier is its
+  `Visibility` again.
+- **Not the NPC's side**: the sense component's per-target multiplier
+  (`SenseComponent.SetDetectionMultiplier`) is set again by vanilla at
+  every sighting (`OnSenseVisibilityEvent` →
+  `RefreshCombatDetectionMultiplier`: 1, 2, 10 or 100 by combat state), and
+  difficulty's detection speed is the sense preset's
+  (`DetectionDifficultyModifier*`, read by the engine), no stat. Ours
+  multiplies whatever the NPC's own is.
+- **No silent fallback**: our V's visible object not at its multiplier for
+  a second (four checks, `kDetectionMisses`; none there, or the engine
+  keeps another value) registers `stealth scaling` (`degradations.md`),
+  over once it holds.
+- Test: `tools/game.sh cmd stealth scale` (`WorldCommands.reds`) logs the
+  rule, the count, the multiplier, and each V's visible object (`held
+yes|no`); log `stealth: detection x1.2 for 2 players`. Scenario
+  `stealth-scaling`.
+
 ## Open problems
 
 - **Each player is detected on their own.** Stealth, detection and

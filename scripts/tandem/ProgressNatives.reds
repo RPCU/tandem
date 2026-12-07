@@ -60,6 +60,15 @@ public native class TandemProgress extends IScriptable {
   public static native func ScaleThreshold(players: Int32, baseHealth: Float, componentHealth: Float) -> Float
   // Our word on one of our NPCs (NpcScale).
   public static native func SendNpcScale(npc: Uint32, players: Int32)
+  // Stealth scaling (StealthScaling.reds, core tandem/scaling.hpp). The
+  // session's rule as this game knows it; the detection multiplier for a
+  // session of `players`; what a V's visible object should carry (-1: none),
+  // whether it does, whether our V's missed it long enough to say so.
+  public static native func StealthScaling() -> Bool
+  public static native func DetectionScale(players: Int32) -> Float
+  public static native func SeenMultiplier(visibility: Float, detection: Float) -> Float
+  public static native func SeenTaken(current: Float, wanted: Float) -> Bool
+  public static native func SeenStuck(misses: Int32) -> Bool
   // Cars (docs/architecture/garage.md). tandem.ini `lend` (0 crew, 1 only
   // with us aboard, 2 never), said to everyone; a partner's word (0 when it
   // said none); whether a partner may take the wheel under a word.
