@@ -242,6 +242,7 @@ found through this table, each number once.
 | 13.252 | A running choice node: its own copy of the options (+0x90), their mask (+0xC0), its condition manager (+0xF0: the scene's path +0x08, back pointer +0x30); conditions registered from the copy once attached, the options pass (0xD34E2E8C) at every update, so a definition changed later is never read; a story topic's way in (Viktor's "Let's talk Johnny and the chip.") | `story.md` |
 | 13.253 | An engine crash in the loot manager's tick (`0x1401BF05C`, `LootManager/Tick` → `GetItemRecord`): TweakDB's record object of a dead NPC's gun written over (no vtable); no tandem frame; a stack-only minidump, who wrote it not readable; one dump of 91 | `re.md` |
 | 13.254 | What sets an NPC's detection speed | `stealth.md` |
+| 13.255 | `GetDetectionMultiplier` writes one byte, not the float | `stealth.md` |
 
 ## Top traps (one line each)
 

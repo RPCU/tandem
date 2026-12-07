@@ -142,8 +142,11 @@ player)`).
   `VisibleObjectDetectionMultEvent`; research `engine/stealth.md` §13.44,
   §13.254).
   Each game puts `Visibility` × the multiplier on the Vs its own NPCs see:
-  its V (checked four times a second; vanilla queues its own value again
-  when the stat changes, ours follows within 0.25 s) and each puppet (its
+  its V (`scaling::CheckOurSeen`: the game's own value, the stat, is the
+  base, so camo's lowered value is scaled and 0 stays 0; queued again
+  four times a second, since vanilla queues its unscaled value on each
+  change of the stat: that holds 0.25 s at most; nothing reads it back,
+  the engine's getter writes a byte, §13.255) and each puppet (its
   player's `Visibility` as said, given again when it or the multiplier
   changes or the body is new). A proxy's senses are off, so only the NPCs
   a game runs see these: each owner scales its own NPCs' detection
@@ -158,13 +161,14 @@ player)`).
   difficulty's detection speed is the sense preset's
   (`DetectionDifficultyModifier*`, read by the engine), no stat. Ours
   multiplies whatever the NPC's own is.
-- **No silent fallback**: our V's visible object not at its multiplier for
-  a second (four checks, `kDetectionMisses`; none there, or the engine
-  keeps another value) registers `stealth scaling` (`degradations.md`),
-  over once it holds.
+- **No silent fallback**: our V without a visible object to carry ours
+  for a second (four checks, `kDetectionMisses`) registers `stealth
+scaling` (`degradations.md`), over once it is back. A base vanilla or a
+  test changes (camo, 0) is no degradation.
 - Test: `tools/game.sh cmd stealth scale` (`WorldCommands.reds`) logs the
-  rule, the count, the multiplier, and each V's visible object (`held
-yes|no`); log `stealth: detection x1.2 for 2 players`. Scenario
+  rule, the count, and the multiplier given to each V's visible object
+  (`held yes|no`: it is the one wanted); log `stealth: detection x1.20 for
+2 players`. Scenario
   `stealth-scaling`.
 
 ## Open problems

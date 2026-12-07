@@ -97,6 +97,17 @@ struct TandemCarPaint {
 };
 static_assert(alignof(TandemCarPaint) <= 8, "the script VM aligns struct locals to 8");
 
+// One check of our V's visible object (scaling::OurSeen).
+struct TandemOurSeen {
+  // Queue this multiplier (< 0: nothing).
+  float send{-1.f};
+  // Ours is on it after this check.
+  bool scaled{};
+  // It cannot carry ours (no visible object).
+  bool miss{};
+};
+static_assert(alignof(TandemOurSeen) <= 8, "the script VM aligns struct locals to 8");
+
 struct TandemProgress : Red::IScriptable {
   // ---- levels ----
 
@@ -230,6 +241,12 @@ struct TandemProgress : Red::IScriptable {
   }
   static bool SeenTaken(float current, float wanted) { return scaling::SeenTaken(current, wanted); }
   static bool SeenStuck(std::int32_t misses) { return misses >= scaling::kDetectionMisses; }
+  // One check of our V's visible object: the game's Visibility as the base.
+  static TandemOurSeen CheckOurSeen(float visibility, float detection, bool scaled,
+                                    bool hasObject) {
+    const auto seen = scaling::CheckOurSeen(visibility, detection, scaled, hasObject);
+    return {.send = seen.send, .scaled = seen.scaled, .miss = seen.miss};
+  }
 
   // ---- cars (docs/architecture/garage.md) ----
 
@@ -555,6 +572,12 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemCarPaint, "TandemCarPaint", {
   RTTI_PROPERTY(model);
 });
 
+RTTI_DEFINE_CLASS(tandem::plugin::TandemOurSeen, "TandemOurSeen", {
+  RTTI_PROPERTY(send);
+  RTTI_PROPERTY(scaled);
+  RTTI_PROPERTY(miss);
+});
+
 RTTI_DEFINE_CLASS(tandem::plugin::TandemProgress, "TandemProgress", {
   RTTI_METHOD(SendOwnLevel);
   RTTI_METHOD(SendNpcLevel);
@@ -578,6 +601,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemProgress, "TandemProgress", {
   RTTI_METHOD(SeenMultiplier);
   RTTI_METHOD(SeenTaken);
   RTTI_METHOD(SeenStuck);
+  RTTI_METHOD(CheckOurSeen);
   RTTI_METHOD(OwnLend);
   RTTI_METHOD(SendCarLend);
   RTTI_METHOD(CarLendOf);
