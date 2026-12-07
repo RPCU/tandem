@@ -6,6 +6,7 @@
 AIQuickHack.HackRevealPosition
 AIQuickHackStatusEffect.HackingInterrupted
 AttachmentSlots.PanzerCannon
+Attacks.CarHitPlayer
 Attacks.ForwardPush
 Attacks.FragGrenade
 Attacks.PressureWave

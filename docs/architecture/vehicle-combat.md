@@ -175,16 +175,18 @@ message changed, no version bump.
   (`TandemWheelsSync.CausedElsewhere`, and `OnVehicleHit` dropped for a
   copy): that player's game decides it. Not dropped: the hits our game
   makes in a remote player's name on purpose (the host applying a guest's
-  strike from its puppet, `Outcomes.reds`; a forwarded area hit). The one
-  exception is our own V: what hits our V is our game's (a copy running
-  over our V on foot hurts it here), and only while the session's rules
-  allow friendly fire: off, the copy's collision deals our V nothing (its
-  knock, `OnVehicleHit`, stays). Vanilla's hit on a V run over
-  (`PlayerPuppet.OnCarHitPlayer`) names the V as source and instigator: the
-  car comes from its event (`carId`, kept on the V for `CausedElsewhere`;
-  a copy hurt our V with friendly fire off, wheels-run-over 2026-11-29). Not yet run in game (scenario
-  `wheels-run-over`: the mock player drives through our V,
-  `--drive-through`).
+  strike from its puppet, `Outcomes.reds`; a forwarded area hit), nor
+  anything that hits our own V: that is our game's. A copy running over
+  our V on foot hurts it as any car of our game does, friendly fire on or
+  off (the user, 2026-12-07): vanilla's `PlayerPuppet.OnCarHitPlayer`, its
+  knock-down and `Attacks.CarHitPlayer` (one per 5 s, vanilla's cooldown;
+  it names the V as source and instigator; until then, friendly fire off
+  dropped it, the car read from the event's `carId`). Once: the driver's game, its
+  car running into that V's puppet, sends nothing of the collision, even
+  with friendly fire on (its V's `Attacks.VehicleCollision` is not
+  `TandemOutcomes.HurtsPartner`: `TandemCombat.IsVehicleCollision`). Scenario `wheels-run-over` (the mock player drives
+  through our V, `--drive-through`): hit, never twice within 1 s, alive;
+  four hits of 10 % in 20 s, 2026-12-07.
 - Traffic: rams on world vehicles and their drivers' reactions are
   `traffic.md`'s (`TrafficHit` with the push).
 
