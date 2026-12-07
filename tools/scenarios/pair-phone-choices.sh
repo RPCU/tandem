@@ -1,11 +1,13 @@
 # Two games: on a call between players, its choices are what the phone's row of that player offers (trade, go to them, ask them here, hang up last), drawn by the game's own choice widget on both games; one picked on either game is done there and ends the call on both, the link on but for Hang up
-# shellcheck shell=bash disable=SC2317,SC2154
+# shellcheck shell=bash disable=SC2317,SC2154,SC2034
 # needs two games
 # To look at (the shots): pair-call-choices, the game's holocall choices on
 # our screen beside the call view, titled with the partner's name; on the
 # partner's, the same with ours.
 # (The test roles name our host's V Victor, the partner's Alan.)
-ensure host link=ask trade=on
+ensure host link=ask
+# The partner does not trade (trade = off): its rows differ from ours.
+PARTNER_KEYS="trade=off"
 partner_join
 # The call: the partner calls from its phone (the row's Call: its own call
 # view), we answer; each game's choices up.
@@ -21,8 +23,8 @@ call() {
   expect 'holocall: ringing from .*: the phone.s own call' 20
   cmd comms accept
   expect 'holocall: on the call with .*: the phone.s own call' 5
-  # The phone's rows of each game: ours with trade (trade=on), join, ask,
-  # hang up; the partner's without trade (its own tandem.ini: off).
+  # The phone's rows of each game: ours with trade (the default), join,
+  # ask, hang up; the partner's without trade (its tandem.ini: off).
   expect 'choice: a call.s choices shown \(4 options\)' 5
   expect_partner 'choice: a call.s choices shown \(3 options\)' 10
 }

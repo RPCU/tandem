@@ -3,7 +3,7 @@
 # regression: passed in game 2026-11-22 (sweep)
 # Not asked here: that the game shows the prompt on a body lying on the
 # ground (our V must look down at it: the pilot's or a hand's, prompts.md).
-ensure host trade=on
+ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode mirror --offset 1.2,0,0 --body female --go-down 10
 expect 'joined \(player [0-9]+' 20
 # An earlier scenario's revive must not make this fall an "out" (300 s cooldown).
@@ -17,8 +17,10 @@ expect 'revive: tandem-peer is down' 5
 expect 'prompts: revive offered on tandem-peer through the game.s interaction' 5
 query path prompt
 expect_value "$path" '~' '^game [a-z]+ layer on active (true|false) shown (true|false) choice revive '
-# None of ours drawn over it.
+# None of ours drawn over it: no drawn Revive, and no Trade on a downed body
+# (trade is on by default).
 reject 'revive: tandem-peer is down beside us: revive prompt shown'
+reject 'trade: tandem-peer is beside us: trade prompt shown'
 cmd prompts press
 expect 'prompts press: \(test\) a revive choice event queued on tandem-peer' 5
 expect 'prompts: revive pressed on tandem-peer: the game.s choice event' 5

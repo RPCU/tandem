@@ -313,7 +313,7 @@ yet**. `scripts/tandem/PhoneContacts.reds`.
     `SetLink`; the rule core's, `comms::PhoneCall`, `CallNotice`, and a
     link's news `comms::NewsOf`, `CallEnds`: `core/src/comms_rules.cpp`,
     glue in `tests/scripts/Comms.reds`);
-  - **Trade**, only with `trade = on`: the trade request, at any distance
+  - **Trade**, unless `trade = off`: the trade request, at any distance
     ([`trade.md`](trade.md); `TandemTradeTable.AskFromPhone`);
   - **Join NAME**: fast travel to them, as the world map's regroup action
     (`TandemTravel.RegroupTo`);
@@ -382,7 +382,7 @@ busy | ignore`), `pair-phone-call` and `pair-phone-choices` (two games).
     the phone's row of that player offers, as a holocall's dialogue
     choices on the game's own choice widget (phone style, titled with
     their name; `TandemDialogue.ShowCallHub`, held as the guest's
-    stand-in hubs are): Trade (with `trade = on`: give, swap or sell),
+    stand-in hubs are): Trade (unless `trade = off`: give, swap or sell),
     Join NAME, Ask NAME to join you, Hang up last. One list,
     `TandemPhoneContacts.Actions`, for the rows and the call: the
     face-to-face prompts' remote ones (Revive needs to be there). A pick

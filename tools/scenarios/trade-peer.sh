@@ -1,7 +1,7 @@
 # As a guest (it never saves: our inventory ends as it began), a player gives us two crafting components and we give them back: asked and accepted both ways, nothing moves before both agree, each commit is applied once
 # shellcheck shell=bash disable=SC2317,SC2154
 # regression: passed in game 2026-11-22 (sweep)
-ensure join trade=on
+ensure join
 # The host asks us (again every 20 s), puts two components up, agrees once we do.
 peer host --mode front --body female --trade-offer --trade-accept --trade-give Items.CommonMaterial1:2
 expect 'in the session as player' 30

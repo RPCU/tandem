@@ -3,7 +3,7 @@
 # regression: passed in game 2026-11-22 (sweep)
 # On purpose (no silent fallback, docs/architecture/degradations.md): tandem.ini switches the game's own prompts off.
 expect_degraded "drawn prompts"
-ensure host trade=on native_prompts=off
+ensure host native_prompts=off
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode mirror --offset 1.2,0,0 --body female
 expect 'joined \(player [0-9]+' 20
 expect 'puppet [0-9]+: controller handed to the engine' 30

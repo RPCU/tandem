@@ -109,9 +109,11 @@ starting again after it: no layer of a vendor's proxy ever activated then
 
 ## Each prompt
 
-- **Trade**: on every player here who is up; `TakePress` asks
-  (`TandemTradeTable.Ask`). The drawn one keeps its rules (2 m, 70° each
-  side, on foot).
+- **Trade**: on every player here who is up, on by default (with
+  `trade = off`, refused); `TakePress` asks (`TandemTradeTable.Ask`). The
+  drawn one keeps its rules (2 m, 70° each side, on foot), and is never
+  drawn on a downed body either: there it would cover the game's Revive
+  and take its key.
 - **Revive** comes before Trade on one body. On a downed player lying in
   the open; one **in a seat keeps the drawn prompt** and its rules (the
   door we face, the car stopped, `KeepFromCar`): the look-at would be the
