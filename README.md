@@ -7,8 +7,8 @@ tandem is a RED4ext plugin (C++, a Windows DLL cross-compiled on Linux)
 with redscript and TweakXL records, a mock second player and tests that
 run on Linux, and a small Go UDP relay for players behind NAT.
 
-**Status: release 0.2.0, the first, is prepared and published soon**
-([its notes](docs/release-notes/0.2.0.md)). Two to four players share the
+**Status: release 0.2.0, the first, is out**
+([download](https://github.com/RPCU/tandem/releases/tag/0.2.0), [its notes](docs/release-notes/0.2.0.md)). Two to four players share the
 host's story, one set of enemies and bosses, the street's traffic, the
 world's doors and props; it has been played mostly between two games on
 one machine and against the mock player. See the
