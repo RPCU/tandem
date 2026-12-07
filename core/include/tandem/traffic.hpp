@@ -145,6 +145,17 @@ bool Afoot(bool mounted, bool hidden);
 inline constexpr float kRiderReach = 45.f;
 inline constexpr float kRiderKeep = 50.f;
 inline constexpr float kRiderInterval = 0.5f;
+// While we keep a place, a rider already attached is held kRiderHoldMargin
+// past each place's radius and past its own range (its kind's sphere, about
+// 85 m around our V): the population system attaches one in sight within
+// that range and detaches it out of range past 60 m, so the driver of a car
+// standing at the range's edge (85.2 m) came and went every half second, its
+// copy on the partner's game leaving its seat (pair-glass, 2026-12-07; engine
+// facts traffic-police.md §13.231). The radius the population system's read
+// takes for a rider (the thunk in plugin/src/engine/riders_thunk.hpp does as
+// this says; tests/riders_thunk_test.cpp checks it against this).
+inline constexpr float kRiderHoldMargin = 10.f;
+float RiderReach(bool attached, float radius);
 bool WantsRiders(bool mine, float nearestOther);
 bool AsksRiders(bool mine, float nearestOther, bool due, bool asked);
 // One of ours standing where another game runs our area goes from both

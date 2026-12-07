@@ -14,10 +14,14 @@
 // forced places after each reference update (the engine's own append), the
 // places' read also counts a kind 2 entity within one of ours (hooked by an
 // assembly thunk that keeps every register: riders_thunk.hpp), and the cars
-// of ours near it get their spawner's own spawn.
+// of ours near it get their spawner's own spawn. While there is such a place,
+// a rider already attached is held traffic::kRiderHoldMargin farther, past
+// our places and past its own sphere: one at the sphere's edge was attached
+// in sight and detached out of range every half second (§13.231).
 //
 // Behind a check of the measured code (2.50): the append (whole), the forced
-// places' read (whole) and each of its seven calls in the exe, the reference
+// places' read (whole) and each of its seven calls in the exe, the kind's
+// sphere getter and the sphere test (the thunk does as they do), the reference
 // update's clear and its list, the spawn's guards and the appearance
 // handler's gate; and the classes' sizes. After the read's hook, its bytes
 // past the five the hook took are checked unchanged. Any difference leaves
@@ -68,6 +72,10 @@ constexpr std::uint32_t kInPlaces = 3607762575;
 // (0x1407D933C), which calls it when the car turns to its full appearance.
 constexpr std::uint32_t kSpawn = 3339523767;
 constexpr std::uint32_t kAppearanceHandler = 3542819803;
+// The pooling update's sphere of a record's kind (0x1403C3B84) and its test
+// (0x1403C3C48): the thunk picks and reads a rider's sphere as they do.
+constexpr std::uint32_t kSphereOf = 1268195789;
+constexpr std::uint32_t kInSphere = 2392069372;
 
 constexpr const char *kPopulationClass = "gamePopulationSystem";
 constexpr std::uint32_t kPopulationSize = 0x20D0;
@@ -288,6 +296,8 @@ extern "C" {
 void *tandem_riders_resume = nullptr;
 std::atomic<std::uint32_t> tandem_riders_first{tandem::plugin::engine::riders::kPlacesMax};
 std::atomic<std::uint64_t> tandem_riders_kept{0};
+std::atomic<std::uint64_t> tandem_riders_held{0};
+float tandem_riders_margin = tandem::traffic::kRiderHoldMargin;
 }
 
 namespace tandem::plugin::engine {
@@ -299,7 +309,9 @@ std::string InstallPartnerRiders(const RED4ext::v1::Sdk *sdk, RED4ext::v1::Plugi
   const auto spawn = FindAddress(f, "the occupant spawner's spawn", kSpawn);
   const auto handler =
       FindAddress(f, "the occupant spawner's appearance handler", kAppearanceHandler);
-  if (!update || !add || !in || !spawn || !handler)
+  const auto sphereOf = FindAddress(f, "the population system's sphere of a kind", kSphereOf);
+  const auto inSphere = FindAddress(f, "the population system's sphere test", kInSphere);
+  if (!update || !add || !in || !spawn || !handler || !sphereOf || !inSphere)
     return "off (not found)";
   bool ok = Same("the reference update's start", update, kUpdateStart);
   ok = Same("the reference update's clear", update + kUpdateClearAt, kUpdateClear) && ok;
@@ -307,6 +319,8 @@ std::string InstallPartnerRiders(const RED4ext::v1::Sdk *sdk, RED4ext::v1::Plugi
   ok = Same("the forced places' append", add, kAddCode) && ok;
   ok = Same("the forced places' read", in, riders::kInPlacesCode) && ok;
   ok = CallersSame(in) && ok;
+  ok = Same("the sphere of a kind", sphereOf, riders::kSphereOfCode) && ok;
+  ok = Same("the sphere test", inSphere, riders::kInSphereCode) && ok;
   ok = Same("the spawn's spawned guard", spawn + kSpawnedAt, kSpawnSpawned) && ok;
   ok = Same("the spawn's rolled guard", spawn + kSpawnRolledAt, kSpawnRolled) && ok;
   ok =
@@ -371,8 +385,9 @@ void CheckPartnerRiders() {
   g_armed.store(true, std::memory_order_relaxed);
   FeatureOn(kFeature);
   log::Info("partner riders: on: our crowd cars near another V spawn their riders, and the "
-            "population system keeps the bodies within {} m of each other V",
-            traffic::kRiderKeep);
+            "population system keeps the bodies within {} m of each other V, an attached one "
+            "{} m past that and past its own range",
+            traffic::kRiderKeep, traffic::kRiderHoldMargin);
 }
 
 void SetPartnerPlaces(const float *xy, std::uint32_t count) {
@@ -421,9 +436,9 @@ void RunRiderSpawns() {
     g_spawnedTotal += spawned;
     log::Debug("partner riders: {} car(s) of ours near another V spawned their riders ({} in "
                "all; forced places refused full: {}; riders our places held in range: {} "
-               "checks)",
-               spawned, g_spawnedTotal, refused,
-               tandem_riders_kept.load(std::memory_order_relaxed));
+               "checks; attached riders held past their sphere: {} checks)",
+               spawned, g_spawnedTotal, refused, tandem_riders_kept.load(std::memory_order_relaxed),
+               tandem_riders_held.load(std::memory_order_relaxed));
   }
 }
 } // namespace tandem::plugin::engine

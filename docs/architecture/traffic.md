@@ -327,7 +327,11 @@ world with it`). A guest's driver who walked to its own crowd car held
   population system's reference updates, has the places' read count a
   rider (kind 2) within one of ours (an assembly thunk that gives back
   every register: its callers keep them, and a C++ detour crashed every
-  game, §13.231; `tests/riders_thunk_test.cpp`), and asks the occupant spawner of
+  game, §13.231; `tests/riders_thunk_test.cpp`), an attached one
+  `traffic::kRiderHoldMargin` (10 m) past our places and past its own
+  sphere (`traffic::RiderReach`: the driver of a car standing at the
+  sphere's edge, 85.2 m from V, came and went every half second and its
+  copy left its seat, pair-glass 2026-12-07), and asks the occupant spawner of
   each car of ours within `traffic::kRiderReach` (45 m) of another V for
   its own spawn (`TandemWheels.SetPartnerPlaces`, `SpawnRiders`;
   `engine/riders.cpp`), a car just come within reach on the round it comes

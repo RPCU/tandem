@@ -609,6 +609,24 @@ distantOnly)`) and enable (`0x142BD257C`, hash 2891845843, `(crowd, key)`)
   every kind but 2, identical but `al` for kind 2. [2.5-verified] the test;
   in game [2.5-untested]
 
+- **A rider at its sphere's edge churns** (the pooling update read whole,
+  2026-12-07): in range is our places' read, or the kind's sphere
+  (`0x1403C3B84`, hash 1268195789: kind 2 takes `+0x720` when
+  `+0x4C & 0x18` is 0x10, else `+0x390`; its test `0x1403C3C48`, hash
+  2392069372: x, y, z, radius, `<=`, another shape when its byte `+0x384`
+  is set), or the sphere's id (`+0x380`). Out of range and attached, past
+  `+0x1CD0` (60², 3D from the reference `+0x152C`) and not kept by
+  `0x1403C3CB0` (needs `+0x4E & 8`; riders have 0x05), it is detached at
+  once; in range and seen (`0x14029A208`) it is attached from the pool. No
+  margin between the two: pair-glass (2026-12-07 13:31, V standing), the
+  driver of a car standing 84.7 m from V (its seat about 85.2 m) attached 9
+  times in 4.7 s, its stance reset each time, its copy on the partner's game
+  leaving its seat. [2.5-static] the code; the cause from the log's
+  distances. tandem's thunk now answers in range for an attached rider
+  (`+0x20` set) within its sphere's radius + 10 m, or within one of our
+  places' + 10 m, while we have a place (`traffic::RiderReach`).
+  [2.5-untested]
+
 ## 13.34 Traffic and police: open questions (need the game)
 
 1. Does `ChangeDensityModifier(0.0)` remove the crowd's **parked** cars,
