@@ -6,7 +6,10 @@
 // wall to lean on, a cigarette). It sends only what changed (NpcAnims,
 // reliable), when the game changes it: the wraps below queue the NPC as the
 // game sets a state, puts an item in or out of its right hand, starts or
-// ends its workspot, and the next tick reads it and sends (Events). Under
+// ends its workspot, and as its body comes (back) into the world (an
+// attach writes the states it comes with, by no state event: a crowd car's
+// rider the population pool attaches again, Stand until its seat's Vehicle,
+// pair-glass 2026-12-07), and the next tick reads it and sends (Events). Under
 // them, whom an NPC out of Relaxed is after is read four times a second (no
 // event says the top threat changed), and everything every 2 s (Sample),
 // which logs what the events missed. Each shot of its weapon goes as
@@ -578,7 +581,7 @@ public class TandemNpcAnims {
   private let m_slow: Bool;
   private let m_round: Int32;
   // Owner: the game's own changes taken off the queue, by what changed
-  // (high, upper, stance, weapon, workspot), for NPCs we share.
+  // (high, upper, stance, weapon, workspot, attach), for NPCs we share.
   private let m_events: array<Int32>;
   // Owner: messages sent, by what found the change: an NPC's first read, an
   // event, the read a moment after an event, the 4 Hz read of whom it is
@@ -615,7 +618,7 @@ public class TandemNpcAnims {
   public func Start(game: GameInstance, npcs: ref<TandemNpcs>) -> Void {
     this.m_game = game;
     this.m_npcs = npcs;
-    this.m_events = [0, 0, 0, 0, 0];
+    this.m_events = [0, 0, 0, 0, 0, 0];
     // Every proxy and player puppet gets a workspot component of its own
     // while it is built (Codeware: components can be added until the entity
     // initializes).
@@ -679,7 +682,7 @@ public class TandemNpcAnims {
   }
 
   public func Report() -> String {
-    return s"anims: \(ArraySize(this.m_sent)) sent, \(ArraySize(this.m_proxies)) followed, \(this.m_applied) applied, \(this.m_shots) shots; changes sent: \(this.m_first) first, \(this.m_byEvent) by events (\(this.m_events[0]) high, \(this.m_events[1]) upper, \(this.m_events[2]) stance, \(this.m_events[3]) weapon, \(this.m_events[4]) workspot), \(this.m_settled) settled, \(this.m_byTarget) by the target read, \(this.m_polled) polled, missed \(this.m_missed) (\(this.m_missedStates) of them states)";
+    return s"anims: \(ArraySize(this.m_sent)) sent, \(ArraySize(this.m_proxies)) followed, \(this.m_applied) applied, \(this.m_shots) shots; changes sent: \(this.m_first) first, \(this.m_byEvent) by events (\(this.m_events[0]) high, \(this.m_events[1]) upper, \(this.m_events[2]) stance, \(this.m_events[3]) weapon, \(this.m_events[4]) workspot, \(this.m_events[5]) attach), \(this.m_settled) settled, \(this.m_byTarget) by the target read, \(this.m_polled) polled, missed \(this.m_missed) (\(this.m_missedStates) of them states)";
   }
 
   // ---- the owner ----
@@ -739,6 +742,9 @@ public class TandemNpcAnims {
     }
     if Equals(what, n"weapon") {
       return 3;
+    }
+    if Equals(what, n"attach") {
+      return 5;
     }
     return 4;
   }

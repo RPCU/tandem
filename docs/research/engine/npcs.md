@@ -218,7 +218,13 @@ all [2.5-untested].
   cannot be read from scripts: tandem's 2 s poll logs it
   (`poll caught a change the events missed`). The signal table holds one
   payload per signal: two changes raised before the handler runs keep
-  the last one's. [2.5-untested]
+  the last one's. [2.5-untested] Seen in game (pair-glass, 2026-12-07,
+  game log): a crowd car's driver near the partner, attached again by the
+  population pool every 0.5–0.8 s (`NPCPuppet.OnGameAttached` each time),
+  read Stand on the blackboard after each attach and Vehicle a moment
+  later by `ChangeStanceState`: the attach's own write is a change no
+  state event tells, so tandem reads a shared NPC again as it attaches
+  (`attach`, `NpcAnims.reds`). [2.5-verified] the log
 - **Other events of what the poll read** (same dump). The right hand:
   `NPCPuppet.OnItemAddedToSlot(ItemAddedToSlot)` (107242) and
   `OnItemRemovedFromSlot(ItemRemovedFromSlot)` (107340), `GetSlotID()`

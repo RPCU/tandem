@@ -686,6 +686,7 @@ and frame. Same message and wire form; the receiving side is unchanged.
 | high-level, upper-body, stance | `NPCStatesComponent.ChangeHighLevelState`, `ChangeUpperBodyState`, `ChangeStanceState`: every script path ends there (engine-knowledge §13.21, the states' entry points) | the 2 s poll |
 | item in the right hand | `NPCPuppet.OnItemAddedToSlot`, `OnItemRemovedFromSlot` (slot `WeaponRight`) | the 2 s poll |
 | workspot (resource) | `ScriptedPuppet.OnWorkspotStartedEvent`, `OnWorkspotFinishedEvent`; read again 0.25 s later (the instance map may fill after the event) | the 2 s poll |
+| what a body comes into the world with (an attach writes the blackboard's states, no state event; a pooled rider attached again comes as Stand) | `NPCPuppet.OnGameAttached` (`Attitudes.reds`: the same queue, attached, `cls` `attach`) | the 2 s poll |
 | workspot entry | none (the workspot's own sequence) | the 2 s poll only |
 | whom it is after | none: `NewThreat`, `HostileThreatDetected`, `ThreatRemoved` say who is in the threat list, not which is on top (the tracker's own weighing, each AI update); read with every event of the NPC | 4 Hz, only for an NPC out of `Relaxed` |
 

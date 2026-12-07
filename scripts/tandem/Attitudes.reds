@@ -30,11 +30,12 @@
 // Nothing is persistent: never saved.
 
 // An NPC came into our world. It may run on a job thread while the world
-// streams in: queued only, taken by TandemAttitudes.Spawned on the tick.
+// streams in: queued only, taken by TandemAttitudes.Spawned on the tick, and
+// by TandemNpcAnims.Events as a change of its states (`attach`).
 @wrapMethod(NPCPuppet)
 protected cb func OnGameAttached() -> Bool {
   let result = wrappedMethod();
-  TandemStreaming.QueueStreamed(TandemStreamKind.Npc(), this.GetEntityID(), n"None", true);
+  TandemStreaming.QueueStreamed(TandemStreamKind.Npc(), this.GetEntityID(), n"attach", true);
   return result;
 }
 
@@ -69,6 +70,8 @@ public class TandemAttitudes {
   // The NPC queue (TandemStreamKind.Npc), taken here and split: the NPCs
   // that came into the world (ours, Spawned), and what the game changed on
   // one (NpcAnims.reds: its states, weapon, workspot), kept for TakeChanged.
+  // A coming is a change too: the states a body attaches with are written
+  // by no state event (NpcAnims.reds, Events).
   private let m_came: array<TandemStreamed>;
   private let m_changed: array<TandemStreamed>;
   // The NPCs that came, for TandemNpcs (TakeAttached): those the targeting
@@ -221,9 +224,8 @@ public class TandemAttitudes {
         if ArraySize(this.m_attached) < 1024 {
           ArrayPush(this.m_attached, event.entity);
         }
-      } else {
-        ArrayPush(this.m_changed, event);
       }
+      ArrayPush(this.m_changed, event);
     }
     // Nobody takes the changes (no session, not recording): they are of no
     // use later.
@@ -233,7 +235,8 @@ public class TandemAttitudes {
   }
 
   // What the game changed on NPCs since the last call (cls: what; queued by
-  // the wraps of NpcAnims.reds), in order. Game thread.
+  // the wraps of NpcAnims.reds, `attach` by OnGameAttached), in order. Game
+  // thread.
   public func TakeChanged() -> array<TandemStreamed> {
     this.Drain();
     let taken = this.m_changed;
