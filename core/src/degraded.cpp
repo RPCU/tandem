@@ -213,6 +213,9 @@ constexpr Info kCatalogue[] = {
     {"saves unread", Degraded, Fallback,
      "the main menu's saves did not all answer for their metadata: the co-op campaign and a "
      "host's V from last time are offered from those that did"},
+    {"stealth scaling", Degraded, State,
+     "the session's stealth scaling does not take on our V: the NPCs our game runs notice it at "
+     "single-player speed"},
 };
 
 std::size_t OrderOf(std::string_view id) {

@@ -319,13 +319,15 @@ mark|unmark` (in game), `coop continue` (main menu: the game's own
   the description shows it whole):
   - **the name** (each player's own);
   - **the host's rules** (`HostRules`: `friendly_fire`, `enemy_scaling`,
-    `level_gap`), on a host's page and out of a session (they apply to
-    the sessions this player hosts); **a guest in a session has no row for
-    them**: its status lines say the host's in one line, "Host's rules:
-    friendly fire off, enemy scaling on, level gap 8" (`Status-HostRules`,
-    `Rule-*`, `TandemSettings.HostRulesLine`, from the `Rules` the host
-    sent: `TandemFight.FriendlyFire`, `TandemProgress.EnemyScaling`,
-    `TandemFight.LevelGap`), on the Co-op page and the settings page alike;
+    `level_gap`, `stealth_scaling`), on a host's page and out of a session
+    (they apply to the sessions this player hosts); **a guest in a session
+    has no row for them**: its status lines say the host's in one line,
+    "Host's rules: friendly fire off, enemy scaling on, level gap 8,
+    stealth scaling on" (`Status-HostRules`, `Rule-*`,
+    `TandemSettings.HostRulesLine`, from the `Rules` the host sent:
+    `TandemFight.FriendlyFire`, `TandemProgress.EnemyScaling`,
+    `TandemFight.LevelGap`, `TandemProgress.StealthScaling`), on the Co-op
+    page and the settings page alike;
   - **the host's own** (`HostOnly`: `campaign`, Campaigns above): on a
     host's page and out of a session, none on a guest in one;
   - **the player's own screen**: `notices`, `markers`, `nameplates`,
@@ -344,10 +346,10 @@ mark|unmark` (in game), `coop continue` (main menu: the game's own
   `Settings-About-*`, `TandemSettings.About`, `Note`; a host's rule says
   it is everyone's, `Settings-HostsRule`). Its arrays (`Keys`, `Labels`,
   `Abouts`, `Kinds`, `Whens`) have one entry per row in the page's order:
-  name, friendly_fire, enemy_scaling, level_gap, campaign, notices,
-  markers, nameplates, party_hud. `tools/menu-check.py` (`task menu:check`, run by
+  name, friendly_fire, enemy_scaling, level_gap, stealth_scaling, campaign,
+  notices, markers, nameplates, party_hud. `tools/menu-check.py` (`task menu:check`, run by
   `scripts:check` and CI) checks them aligned, one short page (at most 10
-  rows, no groups), `HostRules` the three rules `Rules` carries and rows
+  rows, no groups), `HostRules` the four rules `Rules` carries and rows
   of the page, no `IniKeys` key a row, each key (rows and `IniKeys`) taken
   by `ApplySetting` and `settings::IsEditable`, every label, description
   and choice text in English and French, no two entries reading the same,
@@ -369,8 +371,8 @@ value)`: the plugin checks it with tandem.ini's own parser
   / `SendRules`, checked every 2 s, `Outcomes.reds`) when its tandem.ini's
   change; every game plays by the last `Rules` it heard (`Combat::Rules`),
   kept by the host for late joiners and in the world digest
-  (`consistency.md`). A guest's own `friendly_fire`, `enemy_scaling` and
-  `level_gap` count for nothing in a session (`TandemSettings.Set` refuses
+  (`consistency.md`). A guest's own `friendly_fire`, `enemy_scaling`,
+  `level_gap` and `stealth_scaling` count for nothing in a session (`TandemSettings.Set` refuses
   them there too, "the host's rule while we are its guest"); they are
   what it plays by when it hosts.
 - **When it applies**: at once for every row but the name (the scripts
@@ -385,7 +387,9 @@ value)`: the plugin checks it with tandem.ini's own parser
   default; `npcs.md`, "Enemy scaling"): hostile NPCs tougher for each
   extra player near them; its health per player, `enemy_scaling_health`,
   is not on the page (tandem.ini only). `level_gap` (8 by default, cycles
-  8, 5, 12, off; `progression.md`, "Levels"). `notices = important` hides
+  8, 5, 12, off; `progression.md`, "Levels"). `stealth_scaling` (on by
+  default; `stealth.md`, "Stealth scaling"): the NPCs notice every V 20 %
+  faster for each extra player in the session. `notices = important` hides
   news (rides, calls, pauses, players elsewhere, loot), `minimal` keeps
   only what asks for an answer or went wrong (`TandemText.Importance`);
   every notice is logged either way. `markers = off` takes the other

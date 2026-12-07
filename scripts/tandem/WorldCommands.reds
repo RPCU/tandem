@@ -59,6 +59,16 @@ public abstract class TandemWorldCommands {
       } else {
         TandemNative.Log("scaling: no NPCs (not in a world)");
       }
+    } else if Equals(command, "stealth scale") {
+      // (test) stealth scaling (StealthScaling.reds): the rule, the
+      // session's count, each V's visible object as our NPCs see it.
+      let stealth = system.Stealth();
+      let player = GetPlayer(system.GetGameInstance());
+      if IsDefined(stealth) && IsDefined(player) {
+        stealth.Scaling().Report(player, system, system.You());
+      } else {
+        TandemNative.Log("stealth scale: no session");
+      }
     } else if StrBeginsWith(command, "npc threats") {
       // (test) whom our NPCs attack (Threats.reds): "npc threats",
       // "npc threats npc|player", "npc threats spawn".

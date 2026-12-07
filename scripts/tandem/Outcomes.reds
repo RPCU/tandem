@@ -101,12 +101,12 @@ public class TandemOutcomes {
           TandemNative.Log(s"outcomes: the session plays at our difficulty \(level)");
         }
         // The session's rules, tandem.ini's (friendly_fire, enemy_scaling,
-        // enemy_scaling_health, level_gap).
+        // enemy_scaling_health, level_gap, stealth_scaling).
         let rules = TandemFight.ConfiguredRules();
         if rules != this.m_sentRules {
           this.m_sentRules = rules;
           TandemFight.SendRules(rules);
-          TandemNative.Log(s"outcomes: the session's rules: friendly fire \((rules & 1) != 0 ? "on" : "off"), enemy scaling \(TandemOutcomes.ScalingText(rules & 2, (rules / 256) % 256)), level gap \((rules / 65536) % 256)");
+          TandemNative.Log(s"outcomes: the session's rules: friendly fire \((rules & 1) != 0 ? "on" : "off"), enemy scaling \(TandemOutcomes.ScalingText(rules & 2, (rules / 256) % 256)), level gap \((rules / 65536) % 256), stealth scaling \((rules & 4) != 0 ? "on (detection +20 % per extra player)" : "off")");
         }
       }
     }
@@ -135,7 +135,7 @@ public class TandemOutcomes {
           this.Throws().Ended(event);
           break;
         case 8:
-          TandemNative.Log(s"outcomes: the host's rules: friendly fire \((event.flags & 1) != 0 ? "on" : "off"), enemy scaling \(TandemOutcomes.ScalingText(event.flags & 2, event.level))");
+          TandemNative.Log(s"outcomes: the host's rules: friendly fire \((event.flags & 1) != 0 ? "on" : "off"), enemy scaling \(TandemOutcomes.ScalingText(event.flags & 2, event.level)), stealth scaling \((event.flags & 4) != 0 ? "on" : "off")");
           break;
         case 9:
           this.TakeDefended(event, npcs);

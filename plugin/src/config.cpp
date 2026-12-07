@@ -178,22 +178,23 @@ bool ApplySetting(Config &config, const std::string &key, const std::string &val
   } else if (key == "story" || key == "quest_freeze" || key == "quest_interact" ||
              key == "recorder" || key == "recorder_pose" || key == "observer" ||
              key == "friendly_fire" || key == "markers" || key == "party_hud" ||
-             key == "enemy_scaling" || key == "death_ledger" || key == "death_bodies" ||
-             key == "native_prompts" || key == "saves") {
-    auto &flag = key == "story"            ? config.story
-                 : key == "quest_freeze"   ? config.questFreeze
-                 : key == "quest_interact" ? config.questInteract
-                 : key == "recorder"       ? config.recorder
-                 : key == "observer"       ? config.observer
-                 : key == "friendly_fire"  ? config.friendlyFire
-                 : key == "enemy_scaling"  ? config.enemyScaling
-                 : key == "markers"        ? config.markers
-                 : key == "party_hud"      ? config.partyHud
-                 : key == "death_ledger"   ? config.deathLedger
-                 : key == "death_bodies"   ? config.deathBodies
-                 : key == "native_prompts" ? config.nativePrompts
-                 : key == "saves"          ? config.saves
-                                           : config.recorderPose;
+             key == "enemy_scaling" || key == "stealth_scaling" || key == "death_ledger" ||
+             key == "death_bodies" || key == "native_prompts" || key == "saves") {
+    auto &flag = key == "story"             ? config.story
+                 : key == "quest_freeze"    ? config.questFreeze
+                 : key == "quest_interact"  ? config.questInteract
+                 : key == "recorder"        ? config.recorder
+                 : key == "observer"        ? config.observer
+                 : key == "friendly_fire"   ? config.friendlyFire
+                 : key == "enemy_scaling"   ? config.enemyScaling
+                 : key == "stealth_scaling" ? config.stealthScaling
+                 : key == "markers"         ? config.markers
+                 : key == "party_hud"       ? config.partyHud
+                 : key == "death_ledger"    ? config.deathLedger
+                 : key == "death_bodies"    ? config.deathBodies
+                 : key == "native_prompts"  ? config.nativePrompts
+                 : key == "saves"           ? config.saves
+                                            : config.recorderPose;
     if (value == "on" || value == "true")
       flag = true;
     else if (value == "off" || value == "false")
@@ -484,6 +485,8 @@ std::string SettingOf(const Config &config, std::string_view key) {
     return OnOff(config.enemyScaling);
   if (key == "enemy_scaling_health")
     return std::format("{:.2f}", config.enemyScalingHealth);
+  if (key == "stealth_scaling")
+    return OnOff(config.stealthScaling);
   if (key == "level_gap")
     return config.levelGap == 0 ? std::string("off") : std::to_string(config.levelGap);
   if (key == "notices")

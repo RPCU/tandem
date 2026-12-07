@@ -467,11 +467,12 @@ bool Runtime::ChangeSetting(const std::string &key, const std::string &value) {
   // tick that sends the rules does not run while the menu pauses the game,
   // instance a 2026-11-28); the tick's later send is the same, a repeat.
   if ((key == "friendly_fire" || key == "enemy_scaling" || key == "enemy_scaling_health" ||
-       key == "level_gap") &&
+       key == "level_gap" || key == "stealth_scaling") &&
       Started() && ChosenRole() == Config::Role::Host) {
     proto::Rules rules{.flags = config.friendlyFire ? proto::kRuleFriendlyFire : std::uint8_t{0},
                        .levelGap = config.levelGap};
-    Combat::Get().Send(scaling::WithRule(rules, config.enemyScaling, config.enemyScalingHealth));
+    rules = scaling::WithRule(rules, config.enemyScaling, config.enemyScalingHealth);
+    Combat::Get().Send(scaling::WithStealthRule(rules, config.stealthScaling));
     log::Info("setting: the session's rules sent at once ({} changed)", key);
   }
   if (key == "code_salt")
