@@ -230,7 +230,11 @@ convert.
   that list as it opens (its `OnSavesForLoadReady`: a screenshot request
   per save, the newest 40, brings each one's metadata to
   `OnSaveMetadataReady`, as the game's own load list does: `SaveSeen`,
-  `SaveInvalid`). The read always ends in one line, whether it learnt
+  `SaveInvalid`). It starts (`SavesReset`) before the game's own handler,
+  and asks for the newest (0) too: the game asks for it only for
+  Continue's tooltip, and that answer can come at once; reset after it,
+  save 0 was lost and Continue co-op campaign loaded the second newest
+  (2026-12-07). The read always ends in one line, whether it learnt
   anything or not (`campaigns::Tracker::ReadEnded`, `Describe`):
   "campaign: learnt from the saves: …" once every save asked for answered
   (a world the menu loaded is already known, so a read may learn nothing:

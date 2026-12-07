@@ -1267,15 +1267,19 @@ protected func HandleMenuItemActivate(data: ref<PauseMenuListItemData>) -> Bool 
 // metadata asked for, as the game's own load list does (a screenshot request
 // brings it), so that campaigns.txt learns its playthroughs and the Co-op
 // page can offer the co-op campaign and a host's V from last time. Asked
-// here, said by OnSaveMetadataReady below; the newest 40 are enough.
+// here, said by OnSaveMetadataReady below; the newest 40 are enough. The
+// read starts before the game's own handler: its request for the newest
+// (Continue's tooltip) can answer at once (a save just loaded), and a reset
+// after it forgot save 0, so Continue co-op campaign loaded the campaign's
+// second newest (coop-continue-campaign, 2026-12-07).
 @addField(SingleplayerMenuGameController)
 private let m_tandemShots: wref<inkCanvas>;
 
 @wrapMethod(SingleplayerMenuGameController)
 protected cb func OnSavesForLoadReady(saves: array<String>) -> Bool {
-  let result = wrappedMethod(saves);
   let count = ArraySize(saves);
   TandemCampaignNative.SavesReset(count);
+  let result = wrappedMethod(saves);
   this.TandemReadSaves(count);
   return result;
 }
@@ -1297,9 +1301,10 @@ private func TandemReadSaves(count: Int32) -> Void {
     shots.Reparent(root);
     this.m_tandemShots = shots;
   }
-  // The newest (0) is the game's own request, for its Continue.
+  // The newest (0) too: the game asks for it only for Continue's tooltip,
+  // when that exists (else on hovering Continue).
   let handler = this.GetSystemRequestsHandler();
-  let i = 1;
+  let i = 0;
   while i < count && i < 40 {
     let image = new inkImage();
     image.SetSize(Vector2(8.0, 8.0));
