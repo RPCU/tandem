@@ -16,7 +16,8 @@ cmd coop menu settings
 expect 'coop: pause menu page settings: \[Name: [^]]*\] \[Friendly fire: off\]' 10
 expect 'coop: pause menu page settings: .*\[Friendly fire: off\] \[Enemy scaling: [a-z]*\]' 5
 expect 'coop: pause menu page settings: .*\[Enemy scaling: [a-z]*\] \[Level gap: [^]]*\]' 5
-expect 'coop: pause menu page settings: .*\[Level gap: [^]]*\] \[Co-op campaign: [^]]*\]' 5
+expect 'coop: pause menu page settings: .*\[Level gap: [^]]*\] \[Stealth scaling: [a-z]*\]' 5
+expect 'coop: pause menu page settings: .*\[Stealth scaling: [a-z]*\] \[Co-op campaign: [^]]*\]' 5
 expect 'coop: pause menu page settings: .*\[Co-op campaign: [^]]*\] \[Notices: [a-z]*\]' 5
 expect 'coop: pause menu page settings: .*\[Notices: [a-z]*\] \[Markers: [a-z]*\]' 5
 expect 'coop: pause menu page settings: .*\[Markers: [a-z]*\] \[Names: [a-z]*\]' 5
@@ -26,7 +27,7 @@ pause 1 # settle: the page drawn before its one read (the rejects read that read
 # And the screen draws exactly those rows (coop menu shown reads the list's
 # widgets back), and its status lines.
 cmd coop menu shown
-expect 'coop: pause menu shows page settings as built: 10 rows' 10
+expect 'coop: pause menu shows page settings as built: 11 rows' 10
 expect 'coop: pause menu status: Saved to tandem.ini as you change them' 5
 reject 'coop: pause menu (row [0-9]+ draws|draws [0-9]+ rows)'
 reject "coop: pause menu status: Host's rules"
@@ -39,7 +40,7 @@ expect 'coop: pause menu page settings: \[Name: [^]]*\] \[Friendly fire: on\]' 1
 expect_peer "the session's rules: friendly fire on, .*level gap [0-9]+" 15
 pause 1 # settle: the page drawn before its one read (the reject reads that read's lines)
 cmd coop menu shown
-expect 'coop: pause menu shows page settings as built: 10 rows' 10
+expect 'coop: pause menu shows page settings as built: 11 rows' 10
 reject 'coop: pause menu (row [0-9]+ draws|draws [0-9]+ rows)'
 shot settings-changed
 mark
@@ -87,7 +88,7 @@ expect 'coop: pause menu page settings: \[Name: [^]]*\] \[Notices: [a-z]*\]' 10
 expect 'coop: pause menu page settings: .*\[Notices: [a-z]*\] \[Markers: [a-z]*\]' 5
 expect 'coop: pause menu page settings: .*\[Markers: [a-z]*\] \[Names: [a-z]*\]' 5
 expect 'coop: pause menu page settings: .*\[Names: [a-z]*\] \[Party list: [a-z]*\] \[Back\][[:space:]]*$' 5
-reject 'coop: pause menu page settings: .*\[(Friendly fire|Enemy scaling|Level gap|Co-op campaign)'
+reject 'coop: pause menu page settings: .*\[(Friendly fire|Enemy scaling|Level gap|Stealth scaling|Co-op campaign)'
 pause 1 # settle: the page drawn before its one read (the reject reads that read's lines)
 cmd coop menu shown
 expect 'coop: pause menu shows page settings as built: 6 rows' 10
