@@ -304,7 +304,8 @@ screen opens where it stands; at its own ripperdoc, away from the host, the
 chair's scene plays as in solo); the vendor's greeting lines (its proxy has
 no voice of its own).
 
-To check in game (scenario `vendor-guest`): the prompt beside the proxy,
+To check in game (scenario `vendor-guest`): the prompt beside the proxy
+(or, Viktor's dialogue holding our V, his shop's choice opening his screen),
 our own vendor's stock and our money on the screen, a purchase and a sale,
 a ripperdoc's tabs, a locked vendor's notice, the dead vendor hidden.
 
