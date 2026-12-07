@@ -8,13 +8,13 @@ session's checklist is [`playtest.md`](../playtest.md); each release's
 notes are `docs/release-notes/<release>.md`. This page is for whoever
 changes the code behind them, and whoever cuts a release.
 
-**State (2026-12-07):** the first release, 0.2.0, is prepared and **not
-published**: its notes are up to date with `main`
-([`0.2.0.md`](../release-notes/0.2.0.md)), the package and its check run on
-CI's binaries; it is published once the user's in-game pass finds no major
-open issue (the user's go), by the [checklist](#cutting-a-release). The
-compatibility checks below are built and tested offline; the list at the
-[end](#not-yet-verified-in-game) says what the in-game pass must look at.
+**State (2026-12-07):** the first release, 0.2.0, is published (tag `0.2.0`,
+[`0.2.0.md`](../release-notes/0.2.0.md)). 0.2.1 (trade on by default, the
+same protocol) is prepared on `main` ([`0.2.1.md`](../release-notes/0.2.1.md))
+and published by the [checklist](#cutting-a-release) after its in-game
+pass. The compatibility checks below are built and tested offline; the
+list at the [end](#not-yet-verified-in-game) says what the in-game pass
+must look at.
 
 ## One version, one build name
 
