@@ -107,4 +107,16 @@ float SeenMultiplier(float visibility, float detection) {
 bool SeenTaken(float current, float wanted) {
   return wanted < 0.f || (std::isfinite(current) && std::fabs(current - wanted) <= 0.001f);
 }
+
+OurSeen CheckOurSeen(float visibility, float detection, bool scaled, bool hasObject) {
+  const bool ours = std::isfinite(detection) && detection != 1.f;
+  if (!hasObject)
+    return {.send = -1.f, .scaled = false, .miss = ours};
+  if (!ours && !scaled)
+    return {};
+  const float wanted = SeenMultiplier(visibility, ours ? detection : 1.f);
+  if (wanted < 0.f) // the game queues none for this Visibility, nor do we
+    return {.send = -1.f, .scaled = scaled, .miss = false};
+  return {.send = wanted, .scaled = ours, .miss = false};
+}
 } // namespace tandem::scaling

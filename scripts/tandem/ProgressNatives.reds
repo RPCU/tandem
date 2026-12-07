@@ -19,6 +19,17 @@ public native struct TandemCarPaint {
   native let model: CName;
 }
 
+// One check of our V's visible object (StealthScaling.reds, core
+// scaling::OurSeen).
+public native struct TandemOurSeen {
+  // Queue this multiplier (< 0: nothing).
+  native let send: Float;
+  // Ours is on it after this check.
+  native let scaled: Bool;
+  // It cannot carry ours (no visible object).
+  native let miss: Bool;
+}
+
 public native class TandemProgress extends IScriptable {
   // Our V's level (1..100), when it changes: the host keeps everyone's.
   public static native func SendOwnLevel(level: Int32)
@@ -63,12 +74,14 @@ public native class TandemProgress extends IScriptable {
   // Stealth scaling (StealthScaling.reds, core tandem/scaling.hpp). The
   // session's rule as this game knows it; the detection multiplier for a
   // session of `players`; what a V's visible object should carry (-1: none),
-  // whether it does, whether our V's missed it long enough to say so.
+  // whether what was given is that, whether our V's missed it long enough to
+  // say so; one check of our V's (the game's Visibility as the base).
   public static native func StealthScaling() -> Bool
   public static native func DetectionScale(players: Int32) -> Float
   public static native func SeenMultiplier(visibility: Float, detection: Float) -> Float
   public static native func SeenTaken(current: Float, wanted: Float) -> Bool
   public static native func SeenStuck(misses: Int32) -> Bool
+  public static native func CheckOurSeen(visibility: Float, detection: Float, scaled: Bool, hasObject: Bool) -> TandemOurSeen
   // Cars (docs/architecture/garage.md). tandem.ini `lend` (0 crew, 1 only
   // with us aboard, 2 never), said to everyone; a partner's word (0 when it
   // said none); whether a partner may take the wheel under a word.

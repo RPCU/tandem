@@ -315,7 +315,7 @@ scaling"): which of the game's knobs makes the NPCs notice a V faster.
   again on every change of the stat. A downed NPC's body is given 0.9 the
   same way (`SetDownedBodyVisibleComponent`, `:72078`).
   `VisibleObjectComponent.GetDetectionMultiplier()` (native, `:148335`)
-  reads it back. [2.5-untested]
+  does not read it back: §13.255. [2.5-untested]
 - **The NPC's side, per target**: `SenseComponent.SetDetectionMultiplier
 (entityID, m)` / `GetDetectionMultiplier` (`:138714`). Vanilla sets it
   absolutely, at every sighting: `OnSenseVisibilityEvent` (`:139076`) →
@@ -333,3 +333,17 @@ opt shapeName)` exists (native) but no script calls it; `UsePreset` sets
   a preset again (`:138895`). No stat of an NPC is read for its detection
   in scripts (`gamedataStatType.Detection` 540 and `DetectionSpeedDecrease`
   541 exist, read by nothing there). [2.5-untested]
+
+### 13.255 `GetDetectionMultiplier` writes one byte, not the float (2026-12-07, disassembled; read in game)
+
+- `senseVisibleObjectComponent.GetDetectionMultiplier` (`0x142a8ed6c`,
+  declared `-> Float`) reads the component's `visibleObject` handle
+  (`+0x120`, a `senseVisibleObject`), compares its float at `+0x80` (after
+  `visibilityDistance` `+0x7c`, before `visibleObjectType` `+0x8c`) with 0
+  and writes one byte, 1 or 0, to the result: a script reads a denormal or 0,
+  logged `0.000000`. [2.5-static]
+- In game (instance a, main `54e0fab7`, scenario `stealth-scaling`): alone,
+  nothing of tandem's queued, Visibility 0.90, the getter read 0; with x1.2
+  queued at every check, still 0. No script can read a V's detection
+  multiplier back; tandem's stealth scaling keeps what it gave
+  (`architecture/stealth.md`, "Stealth scaling"). [2.5-verified]

@@ -129,9 +129,8 @@ private:
 // multiplier of their visible object, which the game's Visibility stat sets
 // (PlayerPuppet.UpdateVisibilityModifier), times this.
 inline constexpr float kDetectionPerPlayer = 0.2f;
-// Our V's visible object not at its multiplier this many checks in a row
-// (four a second): the engine does not take it (degradation "stealth
-// scaling").
+// Our V without a visible object to carry ours this many checks in a row
+// (four a second): degradation "stealth scaling".
 inline constexpr int kDetectionMisses = 4;
 
 bool StealthOn(const proto::Rules &rules);
@@ -142,7 +141,27 @@ float DetectionFor(int players, bool on);
 // What a V's visible object should carry: its Visibility (the game's own
 // multiplier; < 0: the game sets none, nor do we: -1) times `detection`.
 float SeenMultiplier(float visibility, float detection);
-// The visible object's multiplier now (`current`) is `wanted` (to a
-// thousandth: the engine stores a float); nothing wanted (< 0) is taken.
+// The multiplier given (`current`) is `wanted` (to a thousandth); nothing
+// wanted (< 0) is taken. The engine cannot be asked: 2.50's
+// VisibleObjectComponent.GetDetectionMultiplier writes one byte (multiplier
+// != 0), not the float (research engine/stealth.md §13.255).
 bool SeenTaken(float current, float wanted);
+
+// One check of our V's visible object (four a second). The game's own value
+// is the base: its Visibility stat, which vanilla queues again on each
+// change (PlayerPuppet.UpdateVisibilityModifier; optical camo lowers the
+// stat, 0 stays 0). Ours is that base times `detection`, queued again at
+// every check, so a value vanilla queued holds a quarter of a second at
+// most; at x1, once ours was given, the base again, then nothing more.
+struct OurSeen {
+  // Queue this multiplier (< 0: nothing).
+  float send = -1.f;
+  // Ours is on it after this check.
+  bool scaled = false;
+  // It cannot carry ours: no visible object while the multiplier is not 1.
+  bool miss = false;
+};
+// visibility: the stat now; scaled: ours was on it; hasObject: our V has
+// its visible object component.
+OurSeen CheckOurSeen(float visibility, float detection, bool scaled, bool hasObject);
 } // namespace tandem::scaling

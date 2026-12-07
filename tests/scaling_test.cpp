@@ -238,3 +238,43 @@ TEST_CASE("stealth scaling: what a V's visible object carries, and whether it to
   // Nothing wanted: nothing to take.
   CHECK(SeenTaken(0.9f, -1.f));
 }
+
+TEST_CASE("stealth scaling: our V's visible object, the game's value as the base") {
+  // Alone, or the rule off, never scaled: vanilla's alone, nothing queued.
+  auto seen = CheckOurSeen(0.9f, 1.f, false, true);
+  CHECK(seen.send < 0.f);
+  CHECK_FALSE(seen.scaled);
+  CHECK_FALSE(seen.miss);
+  // Two players: the Visibility stat times x1.2, queued at every check
+  // (vanilla's own value, queued on a change of the stat, is replaced).
+  seen = CheckOurSeen(0.9f, 1.2f, false, true);
+  CHECK(seen.send == doctest::Approx(1.08f));
+  CHECK(seen.scaled);
+  CHECK_FALSE(seen.miss);
+  seen = CheckOurSeen(0.9f, 1.2f, true, true);
+  CHECK(seen.send == doctest::Approx(1.08f));
+  CHECK(seen.scaled);
+  // Optical camo lowers the stat: its value is scaled, not overwritten.
+  CHECK(CheckOurSeen(0.2f, 1.2f, true, true).send == doctest::Approx(0.24f));
+  // A Visibility of 0 stays 0.
+  seen = CheckOurSeen(0.f, 1.4f, true, true);
+  CHECK(seen.send == 0.f);
+  CHECK(seen.scaled);
+  // Below 0 the game queues none, nor do we; not a miss.
+  seen = CheckOurSeen(-1.f, 1.2f, true, true);
+  CHECK(seen.send < 0.f);
+  CHECK(seen.scaled);
+  CHECK_FALSE(seen.miss);
+  // Back to x1 after ours: the base once, then vanilla's alone.
+  seen = CheckOurSeen(0.9f, 1.f, true, true);
+  CHECK(seen.send == doctest::Approx(0.9f));
+  CHECK_FALSE(seen.scaled);
+  CHECK(CheckOurSeen(0.9f, 1.f, seen.scaled, true).send < 0.f);
+  // No visible object: nothing carries ours, a miss while it should.
+  seen = CheckOurSeen(0.9f, 1.2f, true, false);
+  CHECK(seen.send < 0.f);
+  CHECK_FALSE(seen.scaled);
+  CHECK(seen.miss);
+  CHECK_FALSE(CheckOurSeen(0.9f, 1.f, true, false).miss);
+  CHECK_FALSE(CheckOurSeen(0.9f, std::numeric_limits<float>::quiet_NaN(), false, false).miss);
+}
