@@ -263,18 +263,22 @@ public abstract class TandemWorldCommands {
       // ("npc punch"), or N physical damage ("npc punch N").
       // "npc punch burn": 10 damage that also sets it on fire.
       // "npc punch N npc ID": on that NPC's proxy instead of the nearest.
+      // "npc punch ganger": lethal, on the nearest standing proxy that is
+      // no civilian (NearestStandingProxy; loot-corpse: a crowd NPC's
+      // record rolls no loot, and a fresh npcs.rec may put one nearest).
       let burn = Equals(command, "npc punch burn");
+      let ganger = Equals(command, "npc punch ganger");
       let rest = StrAfterFirst(command, "punch ");
       let on = 0u;
       if StrContains(rest, " npc ") {
         on = Cast<Uint32>(StringToInt(StrAfterFirst(rest, " npc "), 0));
         rest = StrBeforeFirst(rest, " npc ");
       }
-      let amount = burn ? 10.0 : StrLen(command) > 10 ? StringToFloat(rest, 0.0) : 0.0;
+      let amount = burn ? 10.0 : StrLen(command) > 10 && !ganger ? StringToFloat(rest, 0.0) : 0.0;
       let player = GetPlayer(system.GetGameInstance());
       let target: ref<ScriptedPuppet>;
       if IsDefined(system.m_npcs) {
-        target = on != 0u ? system.m_npcs.ReadyProxy(on) : system.m_npcs.NearestProxy(player.GetWorldPosition());
+        target = on != 0u ? system.m_npcs.ReadyProxy(on) : ganger ? system.m_npcs.NearestStandingProxy(player.GetWorldPosition()) : system.m_npcs.NearestProxy(player.GetWorldPosition());
       }
       if IsDefined(target) {
         let context: AttackInitContext;
@@ -299,7 +303,7 @@ public abstract class TandemWorldCommands {
         hit.attackData.SetInstigator(player);
         hit.attackData.SetAttackDefinition(IAttack.Create(context));
         GameInstance.GetDamageSystem(system.GetGameInstance()).QueueHitEvent(hit, target);
-        TandemNative.Log(s"npc punch: \(EntityID.ToDebugStringDecimal(target.GetEntityID()))");
+        TandemNative.Log(s"npc punch: \(EntityID.ToDebugStringDecimal(target.GetEntityID())) \(TandemNames.Of(target.GetRecordID()))");
       } else {
         TandemNative.Log("npc punch: no proxy");
       }
