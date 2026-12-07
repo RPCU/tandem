@@ -35,8 +35,10 @@ remote "grep -q '^role = host' '$ini'" || fail "the session's role changed in $i
 # Back as the harness had them, so the next scenario's tandem.ini is the same.
 cmd coop set notices all
 expect 'setting: notices = all' 10
-cmd coop set friendly_fire on
-expect 'setting: friendly_fire = on' 10
+# (friendly fire off: the default, which the next host scenarios expect;
+# on, left here, it reached wheels-run-over, 2026-12-07)
+cmd coop set friendly_fire off
+expect 'setting: friendly_fire = off' 10
 cmd coop set link auto
 expect 'setting: link = auto' 10
 cmd coop set pings on
