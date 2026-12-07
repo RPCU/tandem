@@ -3,9 +3,10 @@
 Two players standing together give, swap or sell items and eddies. Asked
 for by the user on 2026-11-19 ("trade and sell items to each other, non
 quest or unique item only, by interacting when they are close"); designed
-and built the same day with the game machine out of reach: **the core is
-tested, nothing has run in game yet**, so it is off unless `tandem.ini`
-says `trade = on`. The engine facts are in
+and built the same day with the game machine out of reach; `trade-peer`
+passed in game (2026-11-22, again 2026-12-07), so it is on by default since
+0.2.1: `trade = off` in `tandem.ini` refuses every request (reason `Off`;
+scenario `trade-off`). The engine facts are in
 [`research/engine/progression.md`](../research/engine/progression.md) §13.38.7
 and §13.38.8.
 
@@ -174,8 +175,9 @@ ask in another player's name.
 The defaults below as built were accepted by the user on 2026-11-19; 5 has
 no default yet.
 
-1. **Off by default** until the six points above are seen in game; then
-   on. (A game with trade off refuses requests: "NAME does not trade".)
+1. **On by default** since 0.2.1 (the user, 2026-12-07, `trade-peer`
+   passed in game). A game with `trade = off` refuses requests: "NAME
+   does not trade".
 2. **Our own items on the table still show in our inventory side** (they
    have not moved): a second click says "on the table already". Hiding
    them means rebuilding the screen's player list; worth it once the

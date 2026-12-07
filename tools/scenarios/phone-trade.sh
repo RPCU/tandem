@@ -1,6 +1,6 @@
 # Trade from the phone, 40 m apart (as a guest, so nothing reaches a save): the partner's row offers Trade, the request reaches it at that distance, the table stays open apart, and the commit is applied once
 # shellcheck shell=bash disable=SC2317,SC2154
-ensure join trade=on
+ensure join
 peer host --mode mirror --offset 40,0,0 --body female --trade-accept --trade-give Items.CommonMaterial1:2
 expect 'in the session as player' 30
 # What our inventory holds as the game counts it, before the trade.

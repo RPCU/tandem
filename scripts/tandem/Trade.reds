@@ -23,8 +23,8 @@
 // what is equipped, and what the game uses up the moment it is given.
 //
 // The steps and their guarantees are core/trade.hpp's (tested there); the
-// plugin holds our seat (TandemTrade natives). Off unless tandem.ini says
-// `trade = on`, until checked in game.
+// plugin holds our seat (TandemTrade natives). On unless tandem.ini says
+// `trade = off`.
 
 // One stack of ours on the table.
 public class TandemTradeStack {
@@ -166,11 +166,13 @@ public class TandemTradeTable {
     return !IsDefined(revive) || (!revive.IsDown() && !revive.Prompting());
   }
 
-  // Every player here gets the game's own prompt on its body (Prompts.reds:
-  // the game's range and look-at; one who is down gets none). Of those whose
-  // body does not take it, the nearest within reach that our V faces (70
-  // degrees each side: as the game's own prompts, none for someone behind
-  // us), 0 if none: the prompt we draw.
+  // Every player here who is up gets the game's own prompt on its body
+  // (Prompts.reds: the game's range and look-at). Of those whose body does
+  // not take it, the nearest within reach that our V faces (70 degrees each
+  // side: as the game's own prompts, none for someone behind us), 0 if none:
+  // the prompt we draw. One who is down gets neither: its body carries
+  // Revive (the game's, which Revive.Prompting does not count), and a
+  // Trade drawn over it would hide it and take its key.
   private func Nearest(player: ref<PlayerPuppet>) -> Uint32 {
     let best = 0u;
     let bestAt = TandemTradeTable.StartRange();
@@ -180,9 +182,9 @@ public class TandemTradeTable {
     let text = TandemText.Get("Trade-Prompt");
     for other in this.m_system.PuppetPlayers() {
       let puppet = this.m_system.PuppetOf(other);
-      if !IsDefined(puppet) || TandemElsewhere.IsElsewhere(this.m_game, other) {
-        // Not here.
-      } else if IsDefined(prompts) && TandemNative.RemoteLife(other) == 0 && prompts.OfferOn(TandemPromptKind.Trade(), other, puppet, true, this.NameOf(other), text) {
+      if !IsDefined(puppet) || TandemElsewhere.IsElsewhere(this.m_game, other) || TandemNative.RemoteLife(other) != 0 {
+        // Not here, or not up.
+      } else if IsDefined(prompts) && prompts.OfferOn(TandemPromptKind.Trade(), other, puppet, true, this.NameOf(other), text) {
         // The game's own interaction shows it.
       } else {
         let there = puppet.GetWorldPosition();
@@ -296,7 +298,7 @@ public class TandemTradeTable {
 
   public func Ask(player: Uint32) -> Bool {
     if !TandemTrade.TradeEnabled() {
-      TandemNative.Log("trade: off (tandem.ini trade = on)");
+      TandemNative.Log("trade: off (tandem.ini trade = off)");
       return false;
     }
     if !TandemTrade.TradeAsk(player) {
@@ -317,7 +319,7 @@ public class TandemTradeTable {
   public func AskFromPhone(player: Uint32) -> Bool {
     let local = GetPlayer(this.m_game);
     if !TandemTrade.TradeEnabled() {
-      TandemNative.Log("trade: off (tandem.ini trade = on)");
+      TandemNative.Log("trade: off (tandem.ini trade = off)");
       return false;
     }
     if !IsDefined(local) || !this.Free(local) || TandemTrade.TradeState() != 0 {

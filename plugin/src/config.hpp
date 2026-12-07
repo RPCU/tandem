@@ -145,7 +145,7 @@
 //                        ; loads that save (only when you chose to leave)
 //   checkpoint = 0       ; a guest in a session: every N minutes, at a safe
 //                        ; moment, leave, save and join again (0: off; ini only)
-//   trade = off          ; on: trade items and eddies with the player beside you
+//   trade = on           ; on: trade items and eddies with the player beside you
 //                        ; (docs/architecture/trade.md); off: requests are refused
 //   link = auto          ; who sees your scanner tags and Ping reveals
 //                        ; (docs/architecture/comms.md): auto, every partner
@@ -326,8 +326,9 @@ struct Config {
   // A guest's checkpoint (Saves.reds): every this many minutes in a session,
   // at a safe moment, leave, save and join again. 0: off.
   std::uint32_t checkpointMinutes{0};
-  // Trade between players (Trade.reds): off until checked in game.
-  bool trade{false};
+  // Trade between players (Trade.reds): on since 0.2.1 (trade-peer passed in
+  // game, 2026-12-07); off refuses every request.
+  bool trade{true};
   // A vehicle a host's quest gave while we took part (Garage.reds): credited
   // in our ledger (false), or unlocked in our own garage too (true).
   bool vehicleRewardsKept{false};

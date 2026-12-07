@@ -41,7 +41,7 @@ tandem does, with the scenario that checks it in game.
 | Owned vehicles (details: [`garage.md`](garage.md)) | each player's own garage; a partner drives one by its owner's word (`lend`) | that player's game | the native `VehicleSystem`, per save (§13.38.5) | was (a summoned car is its driver's; the others get a copy); built: lending, vehicles earned together credited in the ledger |
 | Apartments | each player's own; the host's door is the host's | each player's game | a door's lock is persistent state of each game's own door (§13.38.5) | the host's door state reaches the guest (`devices.md`): a guest follows the host in; not run in game (see "Doors") |
 | Fast travel points | each player's own map | that player's game | `FastTravelSystem`'s list is persistent per save, registered locally (§13.38.5) | was (a regroup never adds a point: Travel.reds) |
-| Trade between players | items and eddies, both agree, the host arbitrates | each player's game applies its own side | [`trade.md`](trade.md) | built, off by default (`trade = on`); scenario `trade-peer` |
+| Trade between players | items and eddies, both agree, the host arbitrates | each player's game applies its own side | [`trade.md`](trade.md) | on by default since 0.2.1 (`trade = off` refuses); scenarios `trade-peer`, `trade-off` |
 | Saves | below | | §13.38.6 | below |
 
 ## Levels: how the mean is applied

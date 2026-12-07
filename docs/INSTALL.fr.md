@@ -426,8 +426,6 @@ d'état.
   absent de l'autre jeu s'y affiche comme un équivalent du jeu de base, et
   vous êtes tous deux prévenus ; les mods qui ajoutent des quêtes doivent
   être les mêmes sur chaque jeu.
-- **L'échange** entre joueurs est désactivé tant qu'il n'a pas été essayé
-  en jeu (`trade = on` dans `tandem.ini` l'active).
 - **Quand votre jeu ne peut pas faire tourner une partie de la coop** comme
   prévu, il le dit (« La coop fonctionne sans : … ») et garde une ligne sur
   le panneau d'état ; les autres joueurs sont prévenus aussi. Quand c'est

@@ -7,7 +7,7 @@ allow_fallback "drawn prompts"
 # reach wherever our V turns. The key itself is not pressed here: `prompts
 # press` queues the game's choice event on the body (the way from the event
 # to the request); the real key is the pilot's or a hand's (prompts.md).
-ensure host trade=on
+ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode mirror --offset 1.2,0,0 --body female
 expect 'joined \(player [0-9]+' 20
 expect 'puppet [0-9]+: controller handed to the engine' 30

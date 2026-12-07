@@ -386,8 +386,6 @@ Honest and short; what tandem does about each is on the status panel.
 - **Other mods**: an item, vehicle or character from a mod the other game
   lacks shows there as a similar vanilla one, and both of you are told;
   mods that add quests need to be the same on every game.
-- **Trade** between players is off until it is tried in game (`trade =
-on` in `tandem.ini` turns it on).
 - **When your game cannot run part of co-op** the way it should, it says
   so ("Co-op runs without: …") and keeps a line on the status panel; the
   other players are told too. When it is a part co-op cannot do without,
@@ -467,7 +465,7 @@ tandem's log and ignored. The keys most players may want: `relay` and
 | `checkpoint`               | `0`                                           | Guest: every N minutes in a session, at a safe moment, leave, save your V and join again (0: off, untested in game). The pause menu's Exit always saves your V first.                                                                                          |
 | `vehicle_rewards`          | `credit`                                      | Guest: a vehicle a host's quest gives while you took part is noted as earned; `keep` also unlocks it in your garage.                                                                                                                                           |
 | `lend`                     | `crew`                                        | Who may drive your cars: `crew` any partner in the session; `owner` only a partner riding with you; `never` nobody but you. Your garage stays yours.                                                                                                           |
-| `trade`                    | `off`                                         | `on`: trade items and eddies with the player beside you (their interaction prompt, out of combat). Off until checked in game.                                                                                                                                  |
+| `trade`                    | `on`                                          | `on`: trade items and eddies with the player beside you (their interaction prompt, out of combat, or their row in your phone). `off`: every request is refused.                                                                                                |
 | `native_prompts`           | `on`                                          | The prompts on another player (Trade, Revive) and on a partner's vendor are the game's own interactions: shown when you look at the body, in reach, on the key you bound. `off`: tandem draws them itself (within 2 m, facing).                                |
 | `race_car`                 | `own`                                         | Joining a partner's street race: `own`, you line up in your own car (the one you summon); `copy`, in a copy of the starter's (also when you have no car).                                                                                                      |
 | `recorder`                 | `off`                                         | `on`: record your play in `recordings/auto/` next to `tandem.ini`, for tandem's developers. Changes nothing in game.                                                                                                                                           |
