@@ -60,6 +60,7 @@
 #include "../degradations.hpp"
 #include "../log.hpp"
 #include "../observer.hpp"
+#include "../regions.hpp"
 #include "access.hpp"
 #include "conversations.hpp"
 #include "quests.hpp"
@@ -215,7 +216,9 @@ constexpr std::uint32_t kMaxGraphNodes = 4096;
 // otherwise: then gigs wait like the story, as before.
 std::atomic_bool g_grouped{true};
 // The same for the open-world activities: the host's world leads where we
-// stand (the story script says so from the regions every second).
+// stand (the story script says so from the regions every 3 s). A side
+// character's conversation asks the regions again as it starts
+// (Regions::OwnLeadsNow): the script's word lags a move.
 std::atomic_bool g_activitiesGrouped{true};
 std::atomic_bool g_trace{false};
 
@@ -818,7 +821,14 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
   std::uint64_t scene = 0;
   const auto kind =
       owner == Owner::Characters ? CharacterNodeOf(node, scene) : story::FrozenNode::Plain;
-  const bool leads = !g_activitiesGrouped.load(std::memory_order_relaxed);
+  // A conversation of ours starts only where our world leads at this moment:
+  // the script's lead (each 3 s) still said ours seconds after our V came
+  // beside the host's, and Viktor's timed start began his dialogue for it
+  // there (pair-listen-host, 2026-12-06).
+  const bool scriptLeads = !g_activitiesGrouped.load(std::memory_order_relaxed);
+  const bool lagged =
+      scriptLeads && kind == story::FrozenNode::OwnConversation && !Regions::Get().OwnLeadsNow();
+  const bool leads = scriptLeads && !lagged;
   const bool allowed =
       story::RunsFrozen(owner, kind, g_grouped.load(std::memory_order_relaxed), !leads);
   if (allowed) {
@@ -841,9 +851,11 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
   const auto depth = path.size();
   const bool held = story::HeldFrozen(owner, kind);
   // Why a conversation (dropped, not held) is refused: the host's world
-  // leads, a quest's, its options not closed (yet: they load as the freeze
-  // starts).
-  const std::uint8_t reason = held || kind == story::FrozenNode::OwnConversation           ? 0
+  // leads (3: as the regions have it now, the script's word not caught up
+  // with a move), a quest's, its options not closed (yet: they load as the
+  // freeze starts).
+  const std::uint8_t reason = lagged                                                       ? 3
+                              : held || kind == story::FrozenNode::OwnConversation         ? 0
                               : conversations::KindOf(scene) == conversations::Kind::Quest ? 1
                                                                                            : 2;
   bool firstOfPhase = false, overflowed = false, firstQuiet = false;
@@ -878,7 +890,10 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
     log::Info("quest: a side character's conversation is not started for our V (phase {:#x} "
               "node {}, scene {:#x} {}): {}",
               hash, nodeId, scene, SceneName(scene),
-              reason == 0   ? "the host's world leads here (the character is the host's)"
+              reason == 0 ? "the host's world leads here (the character is the host's)"
+              : reason == 3
+                  ? "the host's world leads here (the character is the host's: our V came "
+                    "beside the host's, the regions say so before our open world's tick)"
               : reason == 1 ? "a quest's"
                             : "its quest options are not closed here");
   if (overflowed) {

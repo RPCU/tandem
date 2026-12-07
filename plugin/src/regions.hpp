@@ -61,6 +61,9 @@ public:
   void SetGroup(proto::PlayerId leader, std::set<proto::PlayerId> holders);
   // Who runs the world around each player (Endpoint::AreaOwner).
   void SetAreas(std::map<proto::PlayerId, proto::PlayerId> areas);
+  // Every pass: who we are and how far our V stands from the host's (below
+  // 0: not known), as the endpoint last heard them.
+  void SetHostApart(proto::PlayerId you, float metres);
   std::vector<RegionAnswer> TakeAnswers();
   // A session starts or ends: nothing of the last one is for the next.
   void Reset();
@@ -79,6 +82,10 @@ public:
   proto::PlayerId Leader();
   bool Holds(proto::PlayerId player);
   std::set<proto::PlayerId> Holders();
+  // Any thread: whether our own world leads where our V stands now
+  // (openworld::OwnLeadsNow: the leader, our hold and the host's V as the
+  // net thread last heard them, not the script's lead of the last 3 s).
+  bool OwnLeadsNow();
   // Any thread: the game that runs the world around `player` (its new NPCs,
   // crowd, traffic, police): its own unless deep in a higher-ranked linked
   // player's region (0: no session, or nothing heard of it yet).
@@ -105,6 +112,8 @@ private:
   proto::PlayerId m_leader{};
   std::set<proto::PlayerId> m_holders;
   std::map<proto::PlayerId, proto::PlayerId> m_areas;
+  proto::PlayerId m_you{};
+  float m_hostApart = -1.f;
   std::map<proto::NpcId, std::uint64_t> m_placed;
   ledger::Deaths m_deaths;
   std::vector<proto::NpcDeath> m_deathNews;

@@ -51,7 +51,14 @@
     refused whole). Near the host the character is the host's: its
     conversation with the guest's V does not start, the guest hears the
     host's, and trades with a vendor through the host's proxy
-    (`progression.md`, Vendors). A quest's scene already under way on the
+    (`progression.md`, Vendors). Where its world leads is asked again as
+    the conversation's node is reached (`Regions::OwnLeadsNow`, core
+    `openworld::OwnLeadsNow`), from the regions as the net thread last
+    heard them: the script's lead (each 3 s) lagged a teleport beside the
+    host by seconds and Viktor's timed start began his dialogue for the
+    guest there (pair-listen-host, 2026-12-06). Leading but within
+    `regions::kLinkIn` of the host's V without holding its region, or the
+    host's V not heard of: the host's. A quest's scene already under way on the
     guest (one that waits in the world from its own save: Fool on the
     Hill's talk with Viktor, offered at his clinic) is out of the hook's
     reach, and a choice node already running never reads its definition

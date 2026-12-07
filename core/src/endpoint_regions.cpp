@@ -129,6 +129,13 @@ proto::PlayerId Endpoint::RegionLeader() const {
   return regions::Leader(regions::GroupOf(m_you, players, m_links), m_host, m_holders);
 }
 
+float Endpoint::PlayersApart(proto::PlayerId a, proto::PlayerId b) const {
+  const auto atA = m_places.find(a), atB = m_places.find(b);
+  if (atA == m_places.end() || atB == m_places.end() || !atA->second.known || !atB->second.known)
+    return -1.f;
+  return regions::Distance(atA->second.position, atB->second.position);
+}
+
 proto::PlayerId Endpoint::AreaOwner(proto::PlayerId player) const {
   if (m_you == proto::kNoPlayer)
     return m_host;
