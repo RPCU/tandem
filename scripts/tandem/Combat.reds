@@ -116,6 +116,18 @@ public abstract class TandemCombat {
     return !IsDefined(from) || (!from.IsPlayer() && TandemCombat.PuppetPlayer(game, from) == 0u);
   }
 
+  // A vehicle's collision with what it ran into (GameObject.OnVehicleHit
+  // queues it as Attacks.VehicleCollision; a V run over takes
+  // Attacks.CarHitPlayer instead, from PlayerPuppet.OnCarHitPlayer).
+  public static func IsVehicleCollision(hitEvent: ref<gameHitEvent>) -> Bool {
+    let definition = hitEvent.attackData.GetAttackDefinition();
+    if !IsDefined(definition) {
+      return false;
+    }
+    let record = definition.GetRecord();
+    return IsDefined(record) && record.GetID() == t"Attacks.VehicleCollision";
+  }
+
   // The attacker's side of the hit, as our game computed it, to the player.
   public static func SendPlayerHit(game: GameInstance, victim: Uint32, hitEvent: ref<gameHitEvent>, pierce: Float) -> Void {
     // A player in another world (Elsewhere.reds) is not here to be hurt.

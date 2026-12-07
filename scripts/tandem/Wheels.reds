@@ -611,34 +611,17 @@ public class TandemWheelsSync {
   // (a copy's guns). That player's game decides it (its car, its V); here
   // it does nothing to our world. Not the hits our game makes in a remote
   // player's name on purpose: a guest's strike the host applies from its
-  // puppet (Outcomes.reds), a forwarded hit. And our own V is the
-  // exception: what hits our V is our game's, but for a partner's car (its
-  // copy) running into it while the session's rules forbid friendly fire:
-  // its collision hurts nobody then (the knock, OnVehicleHit, stays).
+  // puppet (Outcomes.reds), a forwarded hit. Nor what hits our own V: that
+  // is our game's, a partner's car copy running over our V on foot too
+  // (vanilla's PlayerPuppet.OnCarHitPlayer, its knock and its damage,
+  // whatever the friendly fire rule; the car's driver's game sends none of
+  // it: TandemOutcomes.HurtsPartner).
   public static func CausedElsewhere(game: GameInstance, hit: ref<gameHitEvent>) -> Bool {
-    if !IsDefined(hit) || !IsDefined(hit.target) {
+    if !IsDefined(hit) || !IsDefined(hit.target) || hit.target.IsPlayer() {
       return false;
     }
     let system = TandemSystem.Of(game);
     if !IsDefined(system) || system.You() == 0u || system.IsForwardedHit(hit) {
-      return false;
-    }
-    if hit.target.IsPlayer() {
-      // Vanilla's car hit on a V (PlayerPuppet.OnCarHitPlayer) is the V's
-      // own, source and instigator: the car is only in its event, noted
-      // by the wrap below (wheels-run-over: a guest's copy hurt our V with
-      // friendly fire off, "by nobody the others know", 2026-11-29).
-      let car = hit.attackData.GetSource() as VehicleObject;
-      let carId = IsDefined(car) ? car.GetEntityID() : EntityID.FromHash(0ul);
-      let self = hit.target as PlayerPuppet;
-      if !IsDefined(car) && IsDefined(self) && hit.attackData.GetSource() == hit.target {
-        carId = self.m_tandemCarHit;
-      }
-      let partner = EntityID.IsDefined(carId) ? system.LastCarOwnerOf(carId) : 0u;
-      if partner != 0u && !TandemFight.FriendlyFire() {
-        TandemNative.LogDebug(s"wheels: player \(partner)'s car ran into our V: no damage (friendly fire off)");
-        return true;
-      }
       return false;
     }
     let outcomes = TandemOutcomes.Of(game);
@@ -1397,17 +1380,4 @@ protected func Deactivate(context: ScriptExecutionContext) -> Void {
   if IsDefined(wheels) && wheels.InSession() && chasing {
     TandemWheelsSync.QueueChase(owner, null);
   }
-}
-
-// The car that ran into our V (its hit names only our V): kept for the
-// pipeline's CausedElsewhere.
-@addField(PlayerPuppet)
-public let m_tandemCarHit: EntityID;
-
-// job thread safe: it writes only this puppet's own field, then the vanilla
-// handler.
-@wrapMethod(PlayerPuppet)
-protected cb func OnCarHitPlayer(evt: ref<OnCarHitPlayer>) -> Bool {
-  this.m_tandemCarHit = evt.carId;
-  return wrappedMethod(evt);
 }
