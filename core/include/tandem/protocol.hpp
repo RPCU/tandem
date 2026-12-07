@@ -103,7 +103,9 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // 44: Fracture.timeUs (when it broke, the host clock: a replay of the
 // session's record is told from a break as it happens, props.md; a game of
 // 43 cannot read it).
-inline constexpr std::uint16_t kProtocolVersion = 44;
+// 45: Rules' kRuleStealthScaling (the NPCs notice the Vs faster for each
+// extra player, scaling.hpp; a game of 44 refuses the flag).
+inline constexpr std::uint16_t kProtocolVersion = 45;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are
@@ -1941,8 +1943,13 @@ struct ThrowEnd {
 // levelGap: the host's level_gap (progress::SessionLevelOf: enemies at most
 // this many levels above the lowest player; 0, the plain mean), applied by
 // the host's endpoint as it sends it, and shown on a guest's menu (v24).
-inline constexpr std::uint8_t kRuleFriendlyFire = 1, kRuleEnemyScaling = 2;
-inline constexpr std::uint8_t kRuleFlags = kRuleFriendlyFire | kRuleEnemyScaling;
+// kRuleStealthScaling: every game's NPCs notice the Vs faster for each extra
+// player in the session, +20 % each (tandem/scaling.hpp DetectionFor;
+// docs/architecture/stealth.md, "Stealth scaling"; v45). A flag alone: the
+// amount is core's, so Rules' bytes stay as the golden traces have them.
+inline constexpr std::uint8_t kRuleFriendlyFire = 1, kRuleEnemyScaling = 2, kRuleStealthScaling = 4;
+inline constexpr std::uint8_t kRuleFlags =
+    kRuleFriendlyFire | kRuleEnemyScaling | kRuleStealthScaling;
 inline constexpr std::uint8_t kMaxEnemyHealth = 250; // percent per extra player
 inline constexpr std::uint8_t kMaxLevelGap = 60;
 struct Rules {

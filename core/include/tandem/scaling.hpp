@@ -119,4 +119,30 @@ private:
   };
   std::map<proto::NpcId, Npc> m_npcs;
 };
+
+// ---- stealth scaling (docs/architecture/stealth.md, "Stealth scaling") ----
+
+// The NPCs notice the Vs faster for each extra player in the session:
+// ×(1 + 0.2·(n−1)), 1.2 for two, 1.4 for three, 1.6 for four. The host's
+// rule (tandem.ini stealth_scaling, proto::kRuleStealthScaling); every game
+// puts it on the Vs its own NPCs see (its V and the puppets): the detection
+// multiplier of their visible object, which the game's Visibility stat sets
+// (PlayerPuppet.UpdateVisibilityModifier), times this.
+inline constexpr float kDetectionPerPlayer = 0.2f;
+// Our V's visible object not at its multiplier this many checks in a row
+// (four a second): the engine does not take it (degradation "stealth
+// scaling").
+inline constexpr int kDetectionMisses = 4;
+
+bool StealthOn(const proto::Rules &rules);
+proto::Rules WithStealthRule(proto::Rules rules, bool on);
+// The detection multiplier for a session of `players` (1..kMaxPlayers;
+// 0 or fewer is 1): 1 off, or alone.
+float DetectionFor(int players, bool on);
+// What a V's visible object should carry: its Visibility (the game's own
+// multiplier; < 0: the game sets none, nor do we: -1) times `detection`.
+float SeenMultiplier(float visibility, float detection);
+// The visible object's multiplier now (`current`) is `wanted` (to a
+// thousandth: the engine stores a float); nothing wanted (< 0) is taken.
+bool SeenTaken(float current, float wanted);
 } // namespace tandem::scaling

@@ -1953,6 +1953,9 @@ TEST_CASE("throws, their ends, the session's rules and a defence survive encodin
   RoundTrips(ThrowEnd{.player = 2, .id = 9, .how = ThrowEndKind::Stuck, .position = {1, 2, 3}});
   RoundTrips(Rules{.flags = kRuleFriendlyFire});
   RoundTrips(Rules{.flags = kRuleFriendlyFire | kRuleEnemyScaling, .enemyHealth = 85});
+  // Stealth scaling (v45): a flag of its own.
+  RoundTrips(Rules{.flags = kRuleStealthScaling});
+  RoundTrips(Rules{.flags = kRuleFlags});
   // The host's level_gap (v24): off, and its largest.
   RoundTrips(Rules{.flags = kRuleEnemyScaling, .levelGap = 0});
   RoundTrips(Rules{.levelGap = kMaxLevelGap});
@@ -1997,7 +2000,7 @@ TEST_CASE("throws, rules and defences of kinds the receiver does not know are re
   CHECK_FALSE(Decode(bytes).has_value());
   bytes = Encode(ThrowEnd{.how = static_cast<ThrowEndKind>(3)});
   CHECK_FALSE(Decode(bytes).has_value());
-  bytes = Encode(Rules{.flags = 4});
+  bytes = Encode(Rules{.flags = 8});
   CHECK_FALSE(Decode(bytes).has_value());
   bytes = Encode(Rules{.flags = kRuleEnemyScaling, .enemyHealth = kMaxEnemyHealth + 1});
   CHECK_FALSE(Decode(bytes).has_value());

@@ -4491,10 +4491,10 @@ std::string DescribeCombat(const tandem::proto::Message &message) {
                        static_cast<int>(e->how));
   if (const auto *r = std::get_if<proto::Rules>(&message))
     return std::format("the session's rules: friendly fire {}, enemy scaling {} (health +{} % "
-                       "per extra player), level gap {}",
+                       "per extra player), level gap {}, stealth scaling {}",
                        (r->flags & proto::kRuleFriendlyFire) ? "on" : "off",
                        (r->flags & proto::kRuleEnemyScaling) ? "on" : "off", r->enemyHealth,
-                       r->levelGap);
+                       r->levelGap, (r->flags & proto::kRuleStealthScaling) ? "on" : "off");
   if (const auto *s = std::get_if<proto::NpcScale>(&message))
     return std::format("npc {} is scaled for {} players", s->npc, s->players);
   if (const auto *d = std::get_if<proto::Defended>(&message))
@@ -8456,7 +8456,7 @@ int main(int argc, char **argv) {
           options.enemyScaling.value_or(false), options.enemyScalingHealth);
       rulesSent = endpoint->SendCombat(rules);
       Log("the session's rules: friendly fire {}, enemy scaling {} (health +{} % per extra "
-          "player), level gap {}",
+          "player), level gap {}, stealth scaling off",
           friendly ? "on" : "off", options.enemyScaling.value_or(false) ? "on" : "off",
           rules.enemyHealth, rules.levelGap);
     }

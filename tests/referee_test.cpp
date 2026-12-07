@@ -268,6 +268,17 @@ TEST_CASE("referee: a device's quickhack is a player's, passed on once, never ba
   CHECK(Rules(host) == std::vector<std::string>{"authority.not-yours"});
 }
 
+TEST_CASE("referee: the session's rules are the host's, each flag one of the protocol's") {
+  auto guest = Guest();
+  // Every rule on, stealth scaling among them (v45).
+  guest.Received(1, proto::Rules{.flags = proto::kRuleFlags}, kSecond);
+  guest.Received(1, proto::Rules{.flags = proto::kRuleStealthScaling}, kSecond);
+  CHECK(Rules(guest).empty());
+  // A flag of no version.
+  guest.Received(1, proto::Rules{.flags = 8}, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"value.range"});
+}
+
 TEST_CASE("referee: a car's paint is its owner's word, passed on, never back") {
   auto guest = Guest();
   guest.Received(1,

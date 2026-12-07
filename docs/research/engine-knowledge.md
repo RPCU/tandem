@@ -241,6 +241,7 @@ found through this table, each number once.
 | 13.251 | Why a frozen guest was offered Fool on the Hill's talk with Viktor: the quest's scene, loaded with the save, waits at his clinic out of the freeze's reach; the scene system keeps its scenes at `scnSceneSystem` +0x118 (0x30-byte entries, the resource's handle +0x18, no loader token while it plays); scene categories by folder; mq033 also runs under `default_dialogs`; Viktor's dialogue starts 200 ms into his 25 m subphase past the prologue | `story.md` |
 | 13.252 | A running choice node: its own copy of the options (+0x90), their mask (+0xC0), its condition manager (+0xF0: the scene's path +0x08, back pointer +0x30); conditions registered from the copy once attached, the options pass (0xD34E2E8C) at every update, so a definition changed later is never read; a story topic's way in (Viktor's "Let's talk Johnny and the chip.") | `story.md` |
 | 13.253 | An engine crash in the loot manager's tick (`0x1401BF05C`, `LootManager/Tick` → `GetItemRecord`): TweakDB's record object of a dead NPC's gun written over (no vtable); no tandem frame; a stack-only minidump, who wrote it not readable; one dump of 91 | `re.md` |
+| 13.254 | What sets an NPC's detection speed | `stealth.md` |
 
 ## Top traps (one line each)
 
