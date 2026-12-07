@@ -18,8 +18,9 @@ expect 'takedowns: player [0-9]+.s puppet: grapple by the (game.s mount|fallback
 # fallback, with why). (A first grab may be refused: the peer takes the next NPC.)
 expect 'takedowns: [0-9]+ grappled by player [0-9]+: grapple by the (game.s mount|game.s workspot|fallback: )' 45
 expect 'takedowns: [0-9]+ taken down by player [0-9]+ \((kill|setUnconscious)\)' 15
-# Its hold ends with the animation's workspot, or at its limit.
-expect 'takedowns: [0-9]+: player [0-9]+.s hold \(how 3\) ended after [0-9.]+ s \((its workspot.s end|the [0-9.]+ s limit)' 15
+# Its hold ends with the animation's workspot, at its limit, or cut short
+# by the guest's next action on the body (the mock's pick-up may come 3 s in).
+expect 'takedowns: [0-9]+: player [0-9]+.s hold \(how 3\) ended after [0-9.]+ s \((its workspot.s end|the [0-9.]+ s limit|cut short by its [a-z ]+)' 15
 expect 'npcs: [0-9]+ died \(killer: player ([2-9]|[1-9][0-9]+)\)' 20
 # A body: picked up onto the puppet's shoulder, thrown.
 expect_peer 'pick up npc [0-9]+' 30

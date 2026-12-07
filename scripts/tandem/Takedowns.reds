@@ -822,6 +822,7 @@ public class TandemTakedowns extends ScriptableSystem {
   private func Apply(body: ref<NPCPuppet>, puppet: ref<GameObject>, event: TandemNpcAction) -> Void {
     let kind = event.action;
     let game = this.GetGameInstance();
+    this.CutShort(body, puppet, event);
     if kind != 1 {
       // Whatever follows a grapple (a takedown, a release, the shoulder):
       // out of its holder's arms first, as vanilla unmounts its prey.
@@ -916,6 +917,21 @@ public class TandemTakedowns extends ScriptableSystem {
       this.DisposedLater(event.npc, event.player);
       TandemNative.Log(s"takedowns: \(event.npc) disposed of by player \(event.player)");
     }
+  }
+
+  // A takedown's or finisher's hold still running when its holder acts on
+  // the body again (a pick-up 3 s in, before the 4 s limit): it ends there
+  // as at its animation's end, the outcome it owes paid first; the action
+  // then takes the body (takedowns-host 2026-12-07: the carry took over a
+  // kill's hold and its end was never said).
+  private func CutShort(body: ref<NPCPuppet>, puppet: ref<GameObject>, event: TandemNpcAction) -> Void {
+    let held = this.Find(event.npc);
+    if !IsDefined(held) || held.endAt <= 0.0 || held.player != event.player || (held.how != 3 && held.how != 4) {
+      return;
+    }
+    this.Outcome(body, held, puppet);
+    held.endAt = 0.0;
+    TandemNative.Log(s"takedowns: \(event.npc): player \(held.player)'s hold (how \(held.how)) ended after \(this.m_now - held.since) s (cut short by its \(TandemTakedowns.KindName(event.action)))");
   }
 
   // Out of whatever held it: the grapple's status and workspot, the
