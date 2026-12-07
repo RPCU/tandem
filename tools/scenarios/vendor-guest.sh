@@ -1,5 +1,5 @@
-# As a guest, a vendor the host runs is a proxy here: beside it we open our own game's vendor of the same NPC (our stock, our money), the puppet shows us busy in a shop; when the host's vendor dies, ours is hidden and the shop stays shut
-# shellcheck shell=bash disable=SC2317
+# As a guest, a vendor the host runs is a proxy here: beside it we open our own game's vendor of the same NPC (our stock, our money), by the trade prompt, or by the shop's choice of the vendor's own conversation when one holds our V (Viktor's); the puppet shows us busy in a shop; when the host's vendor dies, ours is hidden and the shop stays shut
+# shellcheck shell=bash disable=SC2317,SC2154
 # regression: passed in game 2026-11-22 (sweep)
 # Where: VENDOR_AT (a fixture or "X Y Z"; testing.md "Fixtures": a vendor of
 # our own world within 200 m of it, the nearest is taken), then VENDOR_AWAY
@@ -41,9 +41,9 @@ crowd=()
 moved vendor goto
 cmd vendor near
 expect "vendor: near .* entity $entity at [-0-9. ]+ \([0-9]\.[0-9]+ m," 10
-# The host's copy of that vendor, standing where ours stands; it dies 60 s
-# after we are in.
-peer host --mode front --body female --vendor "$record@$x,$y,$z#$entity" "${crowd[@]}" --vendor-dies 60
+# The host's copy of that vendor, standing where ours stands; it dies 90 s
+# after we are in (both ways into its shop first).
+peer host --mode front --body female --vendor "$record@$x,$y,$z#$entity" "${crowd[@]}" --vendor-dies 90
 expect 'in the session as player' 30
 expect_peer "vendor npc [0-9]+: $record at" 20
 # Our own vendor gives way to the host's (a twin, or a spawn inside its
@@ -55,8 +55,38 @@ note "$(since | grep -E 'regions: our (npc|own) .*(twin of|held back)' | tail -1
 cmd vendor
 expect 'vendor: 1 vendors. proxies' 10
 note "$(since | grep -E '  npc [0-9]+: .*entity' | tail -1)"
-# Beside it: the prompt, then our own vendor's screen.
-expect 'vendor: beside .*: trade prompt shown|prompts: vendor offered on .* through the game.s interaction' 10
+# Beside it: the prompt, or, while the vendor's own conversation holds our V,
+# none (vendors::Prompts: its choices own the key) and its shop's choice.
+# Viktor's dialogue takes our V as it arrives, before the join (`story: our
+# own scene (tier 2) is playing as we join`), and runs on a guest, its quest
+# options closed (pair-listen-vendor): his ripperdoc's choice, SHOP_CHOICE,
+# first on his hub, opens our own Viktor's screen as in single player.
+expect 'vendor: beside .*: (trade prompt shown|no trade prompt while a conversation holds our V)|prompts: vendor offered on .* through the game.s interaction' 10
+if since | has -E 'vendor: beside .*: no trade prompt while a conversation holds our V'; then
+  shop_choice=${SHOP_CHOICE:-Need to think on replacing my implants.}
+  hub=''
+  for _ in $(seq 1 15); do
+    cmd test choice
+    hub=$(await 'test choice: [1-9][0-9]* hub\(s\) up' 2 || true)
+    [ -z "$hub" ] || break
+    pause 1 # settle: the vendor's greeting before its talk choice (no line says when)
+  done
+  [ -n "$hub" ] || fail "a conversation holds our V beside the vendor, and no hub of it is up"
+  note "the conversation's hub: ${hub#*test choice: }"
+  # ChoiceApply (F, key code 33) takes the first option, as the game selects it.
+  has -F ": \"$shop_choice\"" <<<"$hub" || fail "the conversation's first option is not its shop's (\"$shop_choice\"): ${hub#*test choice: }"
+  $game key 33 >/dev/null
+  expect 'vendor: the shop.s screen is up' 15
+  expect 'activities: our V is busy in a shop' 10
+  expect_peer 'player [0-9]+ is busy: a shop' 10
+  pause 2 # settle: the screenshot shows the shop's screen
+  shot vendor-guest-conversation-shop
+  cmd vendor close
+  expect 'vendor: shop closed' 10
+  expect_peer 'player [0-9]+ is free again' 15
+  mark
+fi
+# Our own vendor's screen through the proxy (what the prompt's key opens).
 cmd vendor open
 expect "vendor: shop open: .*our own vendor $entity" 10
 expect 'activities: our V is busy in a shop' 10
@@ -68,7 +98,7 @@ cmd vendor close
 expect 'vendor: shop closed' 10
 expect_peer 'player [0-9]+ is free again' 15
 # The host's vendor dies: every game hears it; ours stays hidden and shut.
-expect_peer 'vendor npc [0-9]+ died' 70
+expect_peer 'vendor npc [0-9]+ died' 100
 expect "vendor: $entity died in the session" 15
 # ...and a placed one is in the session's ledger (regions.md §14); we saw it
 # die, so no other body is laid.

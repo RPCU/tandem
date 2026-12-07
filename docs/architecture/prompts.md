@@ -146,7 +146,9 @@ on|off active B shown B choice KIND activations N shows N presses N`
 - Scenarios: `prompts-game` (active, shown, drawn after `prompts off`, the
   game's again, the event asks the trade), `prompts-revive` (Revive before
   Trade on a downed player, the event starts the hold), `prompts-drawn`
-  (`native_prompts = off`); `vendor-guest` takes either prompt. `trade-peer`,
+  (`native_prompts = off`); `vendor-guest` takes either prompt, or, with
+  Viktor's own dialogue holding our V, none and his hub's shop choice (the
+  key opens his screen). `trade-peer`,
   `phone-trade`, `revive-game` drive by command and do not ask which way.
 - The thread probe is the first statement of `TandemPromptPress.Call`:
   `threads: hook Prompts.TandemPromptPress.Call ran beside the script tick`
@@ -170,7 +172,7 @@ NAME (released)`).
    behind it, on a downed one, with `trade = off` too); no "Talk" on one.
 5. `vendor-guest` with the default: "Trade" on the proxy (vanilla's own
    `ReturnTalk` choice replaced in the same event), the shop opening on the
-   key.
+   key, where no conversation holds our V.
 6. Revive's hold ("[Hold F]", its ring filling in 0.3 s, then the 10 s
    bar): `prompts: revive pressed … (BUTTON_HOLD_COMPLETE, …)`; a tap
    neither starts it nor falls back to drawn prompts.
