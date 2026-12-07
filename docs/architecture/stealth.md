@@ -65,7 +65,11 @@ by the game's mount`, `… by the game's workspot (no mount: WHY)` or
     kept as the limit (no workspot with a puppet as activator: unproven
     either way); a death that waited for our animation is flushed with it.
     The log says which: `… hold (how 3) ended after S s (its workspot's
-end | the L s limit: no workspot seen)`.
+end | the L s limit: no workspot seen)`. On the owner, the holder's next
+    action on the body (a pick-up, a throw) ends a hold still running
+    first, the outcome it owes paid: `(cut short by its pick up)`
+    (`CutShort`; takedowns-host 2026-12-07: a carry 3 s in had replaced a
+    kill's hold, its end never said).
   - _A throw is told at its release_: `ThrowEvents.OnExit` (vanilla's
     release; `OnEnter` is the wind-up), with the impulse `OnExit` gives the
     body (the camera's way at the release, its strength by the camera's
