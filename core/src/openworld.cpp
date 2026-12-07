@@ -1,5 +1,6 @@
 #include "tandem/openworld.hpp"
 
+#include "tandem/regions.hpp"
 #include "tandem/story.hpp"
 
 #include <algorithm>
@@ -40,6 +41,12 @@ Lead LeadOf(bool grouped, std::uint32_t leader, std::uint32_t you, std::uint32_t
   if (!grouped || leader == you)
     return Lead::Run;
   return leader == host ? Lead::Mirror : Lead::Wait;
+}
+
+bool OwnLeadsNow(std::uint32_t leader, std::uint32_t you, bool holds, float hostApart) {
+  if (you == proto::kNoPlayer || leader != you)
+    return false;
+  return holds || hostApart >= regions::kLinkIn;
 }
 
 bool Credited(bool mirrored, float distance) {

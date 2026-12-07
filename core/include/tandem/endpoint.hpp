@@ -1289,6 +1289,9 @@ public:
   // that holds its region, else the host, else the lowest id; us when apart.
   bool Apart() const { return Linked().empty(); }
   proto::PlayerId RegionLeader() const;
+  // Metres between two players' Vs as last heard (ours as last sent); below
+  // 0 while either is not known.
+  float PlayersApart(proto::PlayerId a, proto::PlayerId b) const;
   // The game that runs the world around `player`: its new NPCs, its crowd,
   // its traffic and police (docs/architecture/traffic.md, "Who owns an
   // area"; the rule is regions::AreaOwner). A player's own game, unless its V

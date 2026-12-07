@@ -179,6 +179,20 @@ std::uint8_t Wanted(bool doneThere, std::uint8_t own);
 enum class Lead : std::uint8_t { Run = 0, Wait = 1, Mirror = 2 };
 Lead LeadOf(bool grouped, std::uint32_t leader, std::uint32_t you, std::uint32_t host);
 
+// Whether a guest's own world leads where its V stands at this moment, for
+// what starts there now: a side character's conversation, as the freeze
+// decides its node (plugin engine/quests.cpp). LeadOf, read by the script
+// each 3 s, lags a move: a guest teleported beside the host still led for
+// seconds and Viktor's dialogue started for it there (pair-listen-guest,
+// pair-listen-host, pair-listen-vendor, 2026-12-06). So, from the regions as
+// the net thread last heard them: `leader` our group's (0: not known),
+// `holds` we hold our region, `hostApart` metres from our V to the host's
+// (below 0: not known). Ours only when we lead and either hold our region or
+// stand at least regions::kLinkIn from the host's V (nearer, the regions
+// have not caught up with a move yet: they will link us under the host).
+// Unknown, the host's.
+bool OwnLeadsNow(std::uint32_t leader, std::uint32_t you, bool holds, float hostApart);
+
 // An activity the host's world finished is ours too when its pins showed on
 // ours (Mirror) and our V was within story::kNearMetres of the host's (the
 // reward rule; a distance below 0: not known).

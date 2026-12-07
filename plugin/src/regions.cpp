@@ -1,5 +1,7 @@
 #include "regions.hpp"
 
+#include "tandem/openworld.hpp"
+
 #include <algorithm>
 #include <utility>
 
@@ -36,6 +38,17 @@ void Regions::SetGroup(proto::PlayerId leader, std::set<proto::PlayerId> holders
 void Regions::SetAreas(std::map<proto::PlayerId, proto::PlayerId> areas) {
   std::lock_guard _(m_lock);
   m_areas = std::move(areas);
+}
+
+void Regions::SetHostApart(proto::PlayerId you, float metres) {
+  std::lock_guard _(m_lock);
+  m_you = you;
+  m_hostApart = metres;
+}
+
+bool Regions::OwnLeadsNow() {
+  std::lock_guard _(m_lock);
+  return openworld::OwnLeadsNow(m_leader, m_you, m_holders.contains(m_you), m_hostApart);
 }
 
 proto::PlayerId Regions::AreaOwner(proto::PlayerId player) {
@@ -78,6 +91,8 @@ void Regions::Reset() {
   m_leader = proto::kNoPlayer;
   m_holders.clear();
   m_areas.clear();
+  m_you = proto::kNoPlayer;
+  m_hostApart = -1.f;
   m_placed.clear();
   m_deaths.Clear();
   m_deathNews.clear();
