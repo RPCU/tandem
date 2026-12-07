@@ -217,6 +217,16 @@ TEST_CASE("traffic rules: a round's share: ours kept or dropped, new ones held, 
   CHECK_FALSE(traffic::WantsRiders(true, traffic::kRiderReach + 0.1f));
   CHECK_FALSE(traffic::WantsRiders(false, 5.f));
   CHECK(traffic::kRiderReach < traffic::kRiderKeep);
+  // A rider the population system holds: within a place's radius, an
+  // attached one kRiderHoldMargin farther; the driver at 85.2 m of a sphere
+  // of 85 m (pair-glass, 2026-12-07) stays once attached, and is not
+  // attached there.
+  CHECK(traffic::RiderReach(false, traffic::kRiderKeep) == traffic::kRiderKeep);
+  CHECK(traffic::RiderReach(true, traffic::kRiderKeep) ==
+        traffic::kRiderKeep + traffic::kRiderHoldMargin);
+  CHECK(traffic::RiderReach(true, 85.f) > 85.2f);
+  CHECK_FALSE(traffic::RiderReach(false, 85.f) > 85.2f);
+  CHECK(traffic::kRiderHoldMargin > 0.f);
   // Asked twice a second, and a car just come within reach on its round.
   CHECK(traffic::AsksRiders(true, 10.f, true, true));
   CHECK(traffic::AsksRiders(true, 10.f, false, false));

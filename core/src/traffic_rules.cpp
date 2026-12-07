@@ -30,6 +30,10 @@ bool Swaps(float waitingNear, float farNear) { return waitingNear + kSwapMargin 
 
 bool Afoot(bool mounted, bool hidden) { return !mounted && !hidden; }
 
+float RiderReach(bool attached, float radius) {
+  return radius + (attached ? kRiderHoldMargin : 0.f);
+}
+
 bool WantsRiders(bool mine, float nearestOther) { return mine && nearestOther <= kRiderReach; }
 
 bool AsksRiders(bool mine, float nearestOther, bool due, bool asked) {
