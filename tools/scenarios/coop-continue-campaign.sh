@@ -15,7 +15,8 @@ expect 'coop: left the session' 10
 cmd exit menu anyway
 expect 'exit: to the main menu' 15
 # The main menu reads its saves: the one this world was loaded from is the
-# campaign's.
+# campaign's. The read's end says what the book knows, learnt now or before
+# (a world the menu loaded knows its playthrough: nothing left to learn).
 expect 'campaign: reading the metadata of [0-9]+ save' 30
 expect 'campaign: learnt from the saves: [1-9][0-9]* co-op campaign' 30
 cmd coop campaign

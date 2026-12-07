@@ -30,10 +30,16 @@ public native struct TandemMenuPage {
 }
 
 public native class TandemCampaignNative extends IScriptable {
-  // The main menu's list starts over (its saves are being read).
-  public static native func SavesReset()
+  // The main menu's list starts over: this many saves, the newest being read.
+  public static native func SavesReset(listed: Int32)
   // One save's metadata, as the main menu's callback has it.
   public static native func SaveSeen(index: Int32, playthrough: String, seconds: Float, level: Float, location: String, stamp: Uint64, modded: Bool)
+  // A save answered without metadata.
+  public static native func SaveInvalid(index: Int32)
+  // The main menu's tick: a read whose answers stopped coming gives up, said.
+  public static native func SavesCheck()
+  // The main menu closes: a read still running is cut, said.
+  public static native func SavesStop()
   // The main menu loads this save of its list (-1: a new game, or one it
   // does not know).
   public static native func Loading(index: Int32)

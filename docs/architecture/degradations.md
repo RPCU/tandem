@@ -240,6 +240,7 @@ names of `engine-access.md`.
 | `listen face` | degraded | fallback | `Listen.reds` `Tick` (each actor bound to an owner's listen-in scene while our `scene_rigs = off`, once an actor) | the NPC's body follows the owner's scene, its face its own (§14) |
 | `own crowd kept` | degraded | state | `Npcs.reds` `UpdateQuiet`, `KeepCrowd`; chosen: `own_crowd = keep` (the default while the crash in the crowd's walk was fixed, `vehicles.md` §13.194) | inside a higher-ranked player's region our own crowd and traffic are neither turned off, thinned, hidden nor removed: a passer-by or a car may be seen twice |
 | `body not hidden` | degraded | fallback | `wheels_natives.cpp` `RunDisposals` (a body `TandemWheels.HideForGood` was asked to hide, no crowd manager's agent, a scene request pending on it for 10 s) | that body of ours is not hidden for good: it may show again (`vehicles.md` §13.194) |
+| `saves unread` | degraded | fallback | `campaign_natives.cpp` `SavesCheck` (the main menu's saves asked for their metadata, some unanswered 20 s later, `campaigns::kReadFor`) | the co-op campaign and a host's V from last time are offered from the saves that answered (`coop-menu.md`, "How the menu knows a save's playthrough") |
 
 Looked at and left out, each for its reason: a rule that drops a message (a
 hit with friendly fire off, a stale or repeated message, an authority

@@ -14,6 +14,7 @@
 #include <RED4ext/RED4ext.hpp>
 
 #include "campaign.hpp"
+#include "degradations.hpp"
 #include "log.hpp"
 
 #include "tandem/campaigns.hpp"
@@ -133,41 +134,105 @@ void JoinedWith(const std::string &host) {
 }
 } // namespace campaign
 
-struct TandemCampaignNative : Red::IScriptable {
-  // The main menu's list starts over (its saves are being read).
-  static void SavesReset() {
-    auto &state = The();
-    std::lock_guard _(state.lock);
-    state.tracker.SavesReset();
-  }
+namespace {
+// Under the lock: a read of the saves' metadata that ended, in words (said
+// after the lock is released: Say).
+std::optional<std::string> Ended(State &state, const std::optional<campaigns::ReadEnd> &end,
+                                 bool &gaveUp) {
+  if (!end)
+    return std::nullopt;
+  gaveUp = end->how == campaigns::ReadEnd::How::GaveUp;
+  return campaigns::Describe(*end, state.tracker.GetBook());
+}
 
-  // One save's metadata (the main menu's SaveMetadataInfo). Pending worlds
-  // whose time it matches are learnt.
-  static void SaveSeen(std::int32_t index, Red::CString playthrough, float seconds, float level,
-                       Red::CString location, std::uint64_t stamp, bool modded) {
+void Say(const std::optional<std::string> &line, bool gaveUp) {
+  if (!line)
+    return;
+  log::Info("{}", *line);
+  // The co-op campaign and a host's V from last time are offered from the
+  // saves that answered only.
+  if (gaveUp)
+    Degradations::Get().Fallback("saves unread", *line);
+}
+} // namespace
+
+struct TandemCampaignNative : Red::IScriptable {
+  // The main menu's list starts over: `listed` saves, the newest being read
+  // (a read still running is cut, said).
+  static void SavesReset(std::int32_t listed) {
     auto &state = The();
-    bool learnt = false, stored = true;
-    std::size_t campaignsKnown = 0, guestsKnown = 0;
+    std::optional<std::string> line;
+    bool gaveUp = false;
     {
       std::lock_guard _(state.lock);
       Load(state);
-      learnt = state.tracker.SaveSeen({.index = index,
-                                       .playthrough = playthrough.c_str(),
-                                       .seconds = seconds,
-                                       .level = static_cast<std::int32_t>(std::lround(level)),
-                                       .location = location.c_str(),
-                                       .stamp = stamp,
-                                       .modded = modded});
-      if (learnt)
-        stored = Store(state);
-      campaignsKnown = state.tracker.GetBook().campaigns.size();
-      guestsKnown = state.tracker.GetBook().guests.size();
+      line =
+          Ended(state, state.tracker.SavesReset(listed, std::chrono::steady_clock::now()), gaveUp);
     }
-    if (learnt)
-      log::Info("campaign: learnt from the saves: {} co-op campaign(s), a V for {} host(s)",
-                campaignsKnown, guestsKnown);
+    Say(line, gaveUp);
+  }
+
+  // One save's metadata (the main menu's SaveMetadataInfo). Pending worlds
+  // whose time it matches are learnt; the read's end said once all came.
+  static void SaveSeen(std::int32_t index, Red::CString playthrough, float seconds, float level,
+                       Red::CString location, std::uint64_t stamp, bool modded) {
+    auto &state = The();
+    bool stored = true, gaveUp = false;
+    std::optional<std::string> line;
+    {
+      std::lock_guard _(state.lock);
+      Load(state);
+      if (state.tracker.SaveSeen({.index = index,
+                                  .playthrough = playthrough.c_str(),
+                                  .seconds = seconds,
+                                  .level = static_cast<std::int32_t>(std::lround(level)),
+                                  .location = location.c_str(),
+                                  .stamp = stamp,
+                                  .modded = modded}))
+        stored = Store(state);
+      line = Ended(state, state.tracker.ReadEnded(std::chrono::steady_clock::now()), gaveUp);
+    }
     if (!stored)
       log::Warn("campaign: could not write campaigns.txt");
+    Say(line, gaveUp);
+  }
+
+  // A save answered without metadata (its SaveMetadataInfo not valid).
+  static void SaveInvalid(std::int32_t index) {
+    auto &state = The();
+    bool gaveUp = false;
+    std::optional<std::string> line;
+    {
+      std::lock_guard _(state.lock);
+      state.tracker.SaveInvalid(index);
+      line = Ended(state, state.tracker.ReadEnded(std::chrono::steady_clock::now()), gaveUp);
+    }
+    Say(line, gaveUp);
+  }
+
+  // The main menu's tick: a read whose answers stopped coming gives up
+  // (campaigns::kReadFor), said and registered (`saves unread`).
+  static void SavesCheck() {
+    auto &state = The();
+    bool gaveUp = false;
+    std::optional<std::string> line;
+    {
+      std::lock_guard _(state.lock);
+      line = Ended(state, state.tracker.ReadEnded(std::chrono::steady_clock::now()), gaveUp);
+    }
+    Say(line, gaveUp);
+  }
+
+  // The main menu closes: a read still running is cut, said.
+  static void SavesStop() {
+    auto &state = The();
+    bool gaveUp = false;
+    std::optional<std::string> line;
+    {
+      std::lock_guard _(state.lock);
+      line = Ended(state, state.tracker.ReadCut(), gaveUp);
+    }
+    Say(line, gaveUp);
   }
 
   // The main menu loads this save of its list (-1: a new game, or one it
@@ -336,6 +401,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemMenuPage, "TandemMenuPage", {
 RTTI_DEFINE_CLASS(tandem::plugin::TandemCampaignNative, "TandemCampaignNative", {
   RTTI_METHOD(SavesReset);
   RTTI_METHOD(SaveSeen);
+  RTTI_METHOD(SaveInvalid);
+  RTTI_METHOD(SavesCheck);
+  RTTI_METHOD(SavesStop);
   RTTI_METHOD(Loading);
   RTTI_METHOD(KeepPage);
   RTTI_METHOD(TakePage);
