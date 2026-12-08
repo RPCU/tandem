@@ -488,6 +488,18 @@ n"entRagdollComponent")`, `final.reds:106800`). [2.5-verified] (RTTI)
   pose the owner's; a body still sliding when read lay 0.46 m off (sent
   again since when it slides on). The entity's teleport is not needed (it
   follows the ragdoll). [2.5-verified] (in game)
+- 2.51 (exe 3.0.88.65183): slot 53 (hash 352523151, `0x1417a17f0`, the
+  vtable `0x144699d48`'s slot as the hash's, no jump stub) has the set
+  inlined; hash 646325763 is gone. It reads only the component's +0x58
+  (the state: `transforms` entries +0x20, size +0x2C, stride 0x20;
+  `isSleeping` +0x30) and +0x1F4 (the id), compares the count with the
+  proxy's actor count (the object's vtable +0x48) and sets nothing,
+  silently, on another; no return value. `engine/ragdoll.cpp` calls slot
+  53 on a stand-in holding those two fields, after reading the ragdoll's
+  body count itself. The read (hash 1828463752, `0x1406eec60`) calls the
+  lookup (hash 1570510966, `0x1406b3e80`) at +0x17, its type check at
+  +0x1C; +0x1B0/+0x1BC and type 0x0C unchanged. [2.51-offline] (capstone
+  of both exes)
 
 ### 13.203 When a forced ragdoll gets its physics body (2026-12-05, Ghidra of 2.50, instance c read live with tools/re, b29 to b32 logs; the fix not run yet)
 

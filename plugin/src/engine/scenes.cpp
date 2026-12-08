@@ -1,4 +1,4 @@
-// Scene privacy (engine-knowledge.md §13.23, read offline on 2.50).
+// Scene privacy (engine-knowledge.md §13.23, read offline on 2.50; the same on 2.51).
 //
 // A quest starts a scene through a questSceneNodeDefinition (RTTI size
 // 0x88; `sceneFile` at +0x48, a resource path) run by
@@ -14,9 +14,10 @@
 // loader's token lock) is not always there: a real scene at Viktor's clinic
 // (0xdc84f496178163ff, 2026-12-05) held V at tier 2 for its whole play and
 // was never found, as no scene `story scene play` started was (b29-b32). So
-// a scene not found is asked for by path (ResourceLoader
-// IssueLoadingRequestByPath, 1250309504, as scenetest.cpp does), held until
-// it is read, then let go: its class is cached by path.
+// a scene not found is asked for by path (ResourceLoader IssueLoadingRequest,
+// 2365013187, with the request its by-path wrapper built, as scenetest.cpp
+// does; the wrapper, 1250309504 on 2.50, is inlined in 2.51), held until it
+// is read, then let go: its class is cached by path.
 //
 // Field offsets come from the RTTI by name (properties' value offsets), not
 // by hand; a missing class or property turns classification off (every
@@ -93,13 +94,23 @@ const char *KindText(SceneClass kind) {
                                       : "important";
 }
 
-// The loader's load by path (scenetest.cpp measured it): a scene's resource
-// not findable by its token is asked for and held here until read. Game thread.
-constexpr std::uint32_t kLoadByPath = 1250309504; // ResourceLoader_IssueLoadingRequestByPath
+// The loader's load by path (story.md §13.23): a scene's resource not
+// findable by its token is asked for and held here until read. Game thread.
+// Measured on 2.51 (2.50: IssueLoadingRequestByPath, 1250309504, a wrapper
+// that 2.51 inlines into every caller): IssueLoadingRequest with the
+// request the wrapper built, the SDK's ResourceRequest as it defaults
+// (path, archive -1, +0x19 set), as 2.51's callers build it.
+constexpr std::uint32_t kLoad = 2365013187; // ResourceLoader_IssueLoadingRequest
 using LoadFn = std::uintptr_t (*)(RED4ext::ResourceLoader *,
                                   RED4ext::SharedPtr<RED4ext::ResourceToken<>> &,
-                                  RED4ext::ResourcePath);
+                                  const RED4ext::ResourceRequest &);
 LoadFn g_load = nullptr;
+void LoadByPath(RED4ext::ResourceLoader *loader,
+                RED4ext::SharedPtr<RED4ext::ResourceToken<>> &token, std::uint64_t path) {
+  RED4ext::ResourceRequest request;
+  request.path = RED4ext::ResourcePath(path);
+  g_load(loader, token, request);
+}
 RED4ext::SharedPtr<RED4ext::ResourceToken<>> g_asked;
 std::uint64_t g_askedPath = 0;
 
@@ -277,7 +288,7 @@ SceneClass Classify(const SceneFacts &facts, std::string &why) {
 } // namespace
 
 bool CheckScenePrivacy() {
-  g_load = Find<LoadFn>(feature::kScenePrivacy, "the resource loader's load by path", kLoadByPath);
+  g_load = Find<LoadFn>(feature::kScenePrivacy, "the resource loader's load request", kLoad);
   const bool ok = LayoutOk() && g_load;
   if (ok)
     FeatureOn(feature::kScenePrivacy);
@@ -377,7 +388,7 @@ SceneClass ClassifyRecentScene(std::uint32_t maxAgeMs, std::string &why) {
       if (g_askedPath != path)
         log::Info("scenes: {:#x} has no token: its resource asked for by path", path);
       g_asked = {};
-      g_load(loader, g_asked, RED4ext::ResourcePath(path));
+      LoadByPath(loader, g_asked, path);
       g_askedPath = path;
     }
     if (g_asked && g_asked->IsFailed()) {

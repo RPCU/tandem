@@ -451,6 +451,16 @@ distantOnly)`) and enable (`0x142BD257C`, hash 2891845843, `(crowd, key)`)
   when it runs its street again unless a quest holds the crowd off. Not the
   request list: it deletes parked cars in sight and goes into the save.
   [unverified]
+- **Game 2.51** (exe read 2026-12-09): every offset above unchanged (the
+  crowd at `+0xD0` read by `ChangeDensityModifier` `0x142772850`; managers
+  `+0x640`/`+0x650`, `+0x248`, parked `+0x670`/`+0x9C`, distant `+0x660`
+  `+0x15`, requests `+0x6D8` under `+0x6F8`, active count `+0x6D4`). The
+  enable (2843676965) is `0x142799C50` (0x58 bytes, the same writes); the
+  community update (1426265232) `0x142799980` reads the count at +0x9D; the
+  disable and enable requests `0x1427995E0`, `0x142799710`, slots +0x18 and
+  +0x20 of the crowd's vtable `0x144840F28`; the request list's turn-off
+  `0x142799B50`. A manager's spawn (3508214325) `0x1427B8D50`, still
+  called only by its update (2024542248, `0x1427B8440`). [2.51-offline]
 
 ## 13.217 A crowd car's riders: spawned with its full appearance, kept detached while far (2026-12-05, game 2.50, exe read, live reads)
 
@@ -626,6 +636,20 @@ distantOnly)`) and enable (`0x142BD257C`, hash 2891845843, `(crowd, key)`)
   (`+0x20` set) within its sphere's radius + 10 m, or within one of our
   places' + 10 m, while we have a place (`traffic::RiderReach`).
   [2.5-untested]
+- **Game 2.51 inlined the read** (exe read 2026-12-09): hashes 3607762575
+  (the read), 1282348787 (the append) and 1268195789 (the sphere getter)
+  are gone from the address list; no function compares `+0x1C80`/`+0x1CC8`
+  but inline copies, each with its own registers: the pooling update
+  (770118628, `0x142786F20`; copy at `0x1427873CC`), the spawn priorities
+  (4174257692 `0x142782D80`, at `0x142782E23`; 3528596192 `0x142789F20`, at
+  `0x14278A1B2`), the request class (326636206 `0x1427831B0`, at
+  `0x142783AFC`), the pool's lookup (2217678090 `0x142783CC0`, at
+  `0x142783E29`) and 3044219385, now the leaf `0x142782B20` (state
+  `+0x4C & 7`: 2 and 3 each read the places, two copies, kinds 0 and 1
+  only, as on 2.50); the append is inlined into the reference update
+  (4031648472, `0x142781D50`). No single hook point: `partner riders` is off
+  on 2.51 (`riders.cpp` `kInlinedOn251`) until reworked for those sites.
+  [2.51-offline]
 
 ## 13.34 Traffic and police: open questions (need the game)
 

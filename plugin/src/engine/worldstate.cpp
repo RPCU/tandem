@@ -1,15 +1,20 @@
 // questWorldStateSystem's world nodes shown and prefab variants
 // (engine-knowledge §13.193, read offline on the 2.50 exe with tools/re; the
-// setters' stores checked by their disassembly).
+// setters' stores checked by their disassembly; re-read offline on the 2.51
+// exe, unchanged but for the addresses: §13.256; 2.50's in brackets).
 //
-//   questWorldStateSystem (RTTI 0x1F8, vtable 0x14321f808, address-library
-//   hash 3068201805), each a sorted map: a key DynArray (u64 global node
-//   hashes: ptr +0, size u32 +0xC), a value DynArray at +0x10 (its size u32
-//   +0x1C), a dirty byte at +0x20 (re-sorted at the next look-up):
-//     +0x70  world nodes shown: values u8 (slot 55 0x142c51948, hash
-//            3226605178, stores the byte at values[index])
+//   questWorldStateSystem (RTTI 0x1F8, vtable 0x144896140 [0x14321f808],
+//   address-library hash 3068201805), each a sorted map: a key DynArray (u64
+//   global node hashes: ptr +0, size u32 +0xC), a value DynArray at +0x10
+//   (its size u32 +0x1C), a dirty byte at +0x20 (re-sorted at the next
+//   look-up):
+//     +0x70  world nodes shown: values u8 (slot 55 0x142aa90c0
+//            [0x142c51948], hash 3226605178, stores the byte at
+//            values[index])
 //     +0xE8  prefab variants: values DynArray<{u64 variant CName, u8 show}>
-//            (0x10 each; slot 59 0x1409bcb98, hash 1577588875)
+//            (0x10 each; slot 59 0x142aa95c0 [0x1409bcb98], hash 1577588875)
+//   On 2.51 the hashes name the bodies (no jump stub) and the vtable's slots
+//   hold the same addresses, so the slot check compares as on 2.50.
 //   The setters only keep the state; the quest node that calls them shows or
 //   hides the node itself (Codeware's ToggleNode and ToggleVariant execute
 //   that node: HostWorld.reds).
@@ -114,7 +119,7 @@ void *System() {
 // read, its class and vtable checked once).
 std::uintptr_t Checked() {
   if (!g_startupOk) {
-    g_why = "its size or hashes differ from 2.50 (said at startup)";
+    g_why = "its size or hashes differ from 2.51 (said at startup)";
     return 0;
   }
   auto *system = System();
@@ -127,17 +132,17 @@ std::uintptr_t Checked() {
     if (NativeTypeOf(system) != RED4ext::CRTTISystem::Get()->GetClass("questWorldStateSystem"))
       g_why = "the game's world state system is not a questWorldStateSystem";
     else if (!ReadAt(address, vtable) || vtable != g_vtable)
-      g_why = std::format("its vtable is {:#x}, not the 2.50 one ({:#x})", vtable, g_vtable);
+      g_why = std::format("its vtable is {:#x}, not the 2.51 one ({:#x})", vtable, g_vtable);
     else if (!ReadAt(vtable + kSetNodeSlot * 8, node) || node != g_setNode ||
              !ReadAt(vtable + kSetVariantsSlot * 8, variants) || variants != g_setVariants)
-      g_why = std::format("its slots {} and {} hold {:#x} and {:#x}, not the 2.50 setters",
+      g_why = std::format("its slots {} and {} hold {:#x} and {:#x}, not the 2.51 setters",
                           kSetNodeSlot, kSetVariantsSlot, node, variants);
     else {
       g_ok = true;
-      g_why = "as on 2.50";
+      g_why = "as on 2.51";
     }
     if (g_ok) {
-      log::Info("world state: the quests' world nodes and prefab variants are read as on 2.50");
+      log::Info("world state: the quests' world nodes and prefab variants are read as on 2.51");
     } else {
       FeatureOff(kFeature, g_why);
       log::Error("world state: {}: the host's world nodes and prefab variants are not shared",
@@ -214,11 +219,11 @@ bool ReadWorldState(hostworld::WorldState &out) {
     }
   out = {};
   // A quest node's setter between two reads is a moment; ten reads running
-  // (ten seconds of the scripts' pace) are a layout that is not 2.50's.
+  // (ten seconds of the scripts' pace) are a layout that is not 2.51's.
   if (++g_failures >= kMaxFailures) {
     g_ok = false;
     g_why = std::format("its maps could not be read {} times running (a map's keys and values "
-                        "not the same count, or unreadable): not laid out as on 2.50",
+                        "not the same count, or unreadable): not laid out as on 2.51",
                         kMaxFailures);
     FeatureOff(kFeature, g_why);
     log::Error("world state: {}: the host's world nodes and prefab variants are not shared", g_why);

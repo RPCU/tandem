@@ -13,13 +13,13 @@
 #include <string>
 
 namespace tandem::plugin::engine {
-// At plugin load: the hook on a crowd manager's spawn (0x140430E40 on 2.50),
+// At plugin load: the hook on a crowd manager's spawn (0x1427B8D50 on 2.51),
 // which spawns nothing while our crowd is held; a pass-through otherwise.
 // Checked against the measured code first. For the startup line.
 std::string InstallCrowdSpawnHook(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle);
 void RemoveCrowdSpawnHook(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle);
 // The first frame (CheckAccess): whether the community system's crowd is the
-// one measured on 2.50 (`crowd spawners`), and its managers' agents walk,
+// one measured on 2.51 (`crowd spawners`), and its managers' agents walk,
 // cleanup and drop mark (`crowd agents`). Each off otherwise, logged once.
 void CheckCrowdSpawners();
 // Any thread: whether our crowd's spawners should be off (our V deep inside a

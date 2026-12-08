@@ -22,9 +22,10 @@
 namespace tandem::plugin::engine {
 namespace {
 // AnimationControllerComponent::ApplyFeature(component, name, feature). The
-// handle is passed by value: under the MSVC ABI that is a pointer to the
-// caller's temporary, which the callee destroys; the detour forwards the same
-// pointer and never destroys it.
+// handle is passed by pointer to the caller's own: the function copies it and
+// the caller releases its handle after the call (read on 2.50 and on 2.51,
+// 0x1418AEF80, same arguments); the detour forwards the same pointer and
+// never destroys it.
 constexpr std::uint32_t kApplyFeature = 316482401;
 using ApplyFeature = void (*)(RED4ext::ent::IComponent *, RED4ext::CName,
                               RED4ext::Handle<RED4ext::ISerializable> *);
@@ -70,7 +71,7 @@ mirror:
     }
     for (auto &target : targets) {
       if (target) {
-        // A copy of the handle per call: the callee destroys its argument.
+        // A copy of the handle per call, released here after it.
         auto copy = *feature;
         g_original(target.GetPtr(), name, &copy);
       }

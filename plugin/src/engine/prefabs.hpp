@@ -1,6 +1,6 @@
 #pragma once
 // Quest prefabs (docs/architecture/story.md, "Quest prefabs";
-// engine-knowledge §13.111, read offline on the 2.50 exe): the interiors and
+// engine-knowledge §13.111, read offline on the 2.50 exe, again on 2.51): the interiors and
 // props a quest phase streams in. The quests system's prefab handler keeps
 // one mode per prefab (ForceLoad or Disable) and hands each change to the
 // world streaming system. The host reads which are on; a guest turns the
@@ -21,7 +21,7 @@ namespace tandem::plugin::engine {
 // The handler's and the streaming system's classes are checked at the first
 // use, when a quests system exists. Off: every call answers "unavailable".
 bool CheckPrefabs();
-// The layouts are as measured on 2.50 (checked once, said once in the log).
+// The layouts are as measured on 2.51 (checked once, said once in the log).
 bool QuestPrefabsAvailable();
 // The prefabs our quests have on now (ForceLoad), sorted. False: unavailable.
 bool QuestPrefabsOn(std::vector<std::uint64_t> &out);

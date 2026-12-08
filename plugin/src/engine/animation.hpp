@@ -1,8 +1,10 @@
 #pragma once
 
 // The engine's locomotion animation interface, as an NPC movement controller
-// feeds it. Layouts and address hashes measured on 2.50 (docs/research/
-// engine-knowledge.md §3-4): field order is the ABI, do not reorder.
+// feeds it. Layouts and address hashes measured on 2.50 and again on 2.51
+// (docs/research/engine-knowledge.md §3-4; on 2.51 the driver's Attach,
+// Detach and Send fill and read the same fields, Send copies AnimationData
+// field by field as on 2.50): field order is the ABI, do not reorder.
 
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>

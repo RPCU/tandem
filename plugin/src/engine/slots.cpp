@@ -15,6 +15,10 @@
 // 0x14032A4D4 then reads `slots[i]` and, once attached, binding i. A slot is
 // therefore added only before the attach (no bindings yet), to `slots` and
 // to the index together; the attach then binds it with the others.
+// The same on 2.51 (RTTI unchanged; vtable 0x14468CA50: +0x28 0x141732040
+// builds the index at +0x150 by 0x140419350, the same hash and 0x18-byte
+// nodes; +0x180 0x141730D10 → 0x141731850 sizes the bindings at +0x140,
+// 0x28 each, to `slots`).
 
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>

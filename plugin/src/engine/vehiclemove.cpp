@@ -2,7 +2,7 @@
 // drives kinematically (docs/research/engine/vehicles.md §13.141, §13.155).
 //
 // vehicleBaseObject's "move to this transform in dt" (address-library hash
-// 2933986803, 0x1402e3270 on 2.50; five callers in the exe): it writes the
+// 2933986803, 0x14261D9A0 on 2.51, 2.50: 0x1402E3270): it writes the
 // transform to the vehicle's runtime data (+0x5F0) and its placed component,
 // gives the rigid body (+0x2D8) the transform and the linear and angular
 // velocity that reach it in dt (or puts it there at rest when that is
@@ -14,7 +14,8 @@
 //
 // The kinematic state (§13.155): bit 0x100 of the vehicle's physics state
 // (+0x260), set and cleared by the engine's own setter (hash 2592348558,
-// 0x1406e4e80: (vehicle, bit, clear)), which a quest's DriveToPoint
+// 0x14261DF20 on 2.51, 2.50: 0x1406E4E80: (vehicle, bit, clear)), which a
+// quest's DriveToPoint
 // (3713079867) sets before moving a car with the move above every frame.
 // Any bit but 0x1 and 0x10 makes the physics proxy kinematic.
 //
@@ -57,8 +58,8 @@ using MoveToFn = void (*)(RED4ext::ent::Entity *, const RED4ext::WorldTransform 
 constexpr std::uint32_t kSetPhysicsState = 2592348558;
 using SetPhysicsStateFn = void (*)(RED4ext::ent::Entity *, std::uint32_t, bool);
 
-// vehicleBaseObject as measured on 2.50 (RTTI size; the functions' own
-// reads): the move dereferences both pointers without a check.
+// vehicleBaseObject as measured on 2.51, as on 2.50 (RTTI size; the
+// functions' own reads): the move dereferences both pointers without a check.
 constexpr std::uint32_t kVehicleSize = 0xBC0;
 constexpr std::size_t kRigidBody = 0x2D8;
 constexpr std::size_t kRuntimeData = 0x5F0;
@@ -75,9 +76,9 @@ constexpr std::size_t kPhysicsState = 0x260;
 constexpr std::size_t kPhysicsObject = 0x2D0;
 constexpr std::size_t kPhysicsObjectNeeds[] = {0x60, 0x68, 0xD0};
 constexpr std::uint32_t kDrivenKinematically = moves::kDrivenKinematically;
-// The setter's own read of the state, 0x1D bytes in on 2.50
-// (`mov r15d, [rcx+0x260]`): the offset above is the one it uses.
-constexpr std::size_t kSetterReadAt = 0x1D;
+// The setter's own read of the state, measured on 2.51 0xE bytes in (2.50:
+// 0x1D) (`mov r15d, [rcx+0x260]`): the offset above is the one it uses.
+constexpr std::size_t kSetterReadAt = 0xE;
 constexpr std::uint8_t kSetterRead[] = {0x44, 0x8B, 0xB9, 0x60, 0x02, 0x00, 0x00};
 
 enum class Mode { Teleport, Kinematic, Velocity };
@@ -88,7 +89,7 @@ RED4ext::CClass *VehicleClass() {
     auto *rtti = RED4ext::CRTTISystem::Get();
     auto *found = rtti ? rtti->GetClass("vehicleBaseObject") : nullptr;
     if (!found || found->size != kVehicleSize) {
-      log::Error("vehicle move: vehicleBaseObject is 0x{:X} bytes, measured as 0x{:X} on 2.50: "
+      log::Error("vehicle move: vehicleBaseObject is 0x{:X} bytes, measured as 0x{:X} on 2.51: "
                  "vehicles are teleported instead",
                  found ? found->size : 0, kVehicleSize);
       return static_cast<RED4ext::CClass *>(nullptr);
@@ -114,7 +115,7 @@ SetPhysicsStateFn SetPhysicsState() {
     if (!InGameImage(address + kSetterReadAt + sizeof(kSetterRead)) ||
         std::memcmp(reinterpret_cast<const void *>(address + kSetterReadAt), kSetterRead,
                     sizeof(kSetterRead)) != 0) {
-      log::Error("vehicle move: the physics state setter does not read +0x{:X} as on 2.50: no "
+      log::Error("vehicle move: the physics state setter does not read +0x{:X} as on 2.51: no "
                  "kinematic vehicles",
                  kPhysicsState);
       return static_cast<SetPhysicsStateFn>(nullptr);
@@ -174,13 +175,13 @@ bool CheckVehicleMove() {
     return false;
   }
   if (!VehicleClass()) {
-    FeatureOff(feature::kVehicleMove, "vehicleBaseObject is not the size measured on 2.50");
+    FeatureOff(feature::kVehicleMove, "vehicleBaseObject is not the size measured on 2.51");
     return false;
   }
   if (!MoveTo())
     return false;
   if (g_mode == Mode::Kinematic && !SetPhysicsState()) {
-    FeatureOff(feature::kVehicleMove, "the physics state setter is not the one measured on 2.50");
+    FeatureOff(feature::kVehicleMove, "the physics state setter is not the one measured on 2.51");
     return false;
   }
   FeatureOn(feature::kVehicleMove);

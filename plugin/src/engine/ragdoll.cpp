@@ -1,15 +1,19 @@
 // A ragdoll's bodies, the cut multiplayer's way (docs/research/engine/
-// presence.md §13.162, measured on 2.50 with tools/re, read-only).
+// presence.md §13.162, measured on 2.51 offline with tools/re, read-only).
 //
 // entRagdollComponent (0x220) keeps its physics ragdoll's id at +0x1F4.
 // Its vtable slot 52 fills an entRagdollComponentReplicatedState: the
 // bodies' transforms (physics, hash 1828463752) and whether it sleeps; slot
-// 53 applies one: physics hash 646325763 (id, {first, end} of the
-// transforms, at rest) sets every body when the count matches the
-// ragdoll's, its velocities cleared when at rest. The read dereferences the
-// physics object it looks up without a check when it is no ragdoll (type
-// byte +0x34 is not 0x0C): that check is made here first, with the same
-// lookup.
+// 53 (hash 352523151) applies the one its +0x58 points at (transforms, a
+// DynArray at +0x20, its size +0x2C; isSleeping +0x30) to the ragdoll
+// +0x1F4 names: every body set when the count matches the ragdoll's, its
+// velocities cleared when at rest. On 2.50 the setting was a function of
+// its own (hash 646325763: id, {first, end}, at rest); 2.51 inlined it into
+// slot 53 and dropped the hash, so slot 53 is called here on a stand-in of
+// the component holding only those two fields (it reads nothing else of
+// it). The read dereferences the physics object it looks up without a
+// check when it is no ragdoll (type byte +0x34 is not 0x0C): that check is
+// made here first, with the same lookup.
 //
 // The code of each function is compared with what was measured, and each
 // component's slot 53 with the measured function before its +0x1F4 is read:
@@ -35,17 +39,21 @@ namespace tandem::plugin::engine {
 namespace {
 constexpr auto kFeature = feature::kRagdoll;
 
-// Address-library hashes (2.50).
+// Address-library hashes (2.51).
 constexpr std::uint32_t kApplyState = 352523151;  // entRagdollComponent slot 53
-constexpr std::uint32_t kSetBodies = 646325763;   // physics: id, bodies, at rest
 constexpr std::uint32_t kReadBodies = 1828463752; // physics: out array, id
 constexpr std::uint32_t kLookup = 1570510966;     // physics: the object of an id
 
 constexpr std::uint32_t kRagdollId = 0x1F4;  // entRagdollComponent
+constexpr std::uint32_t kState = 0x58;       // its replicated state, as slot 53 reads it
 constexpr std::uint32_t kApplySlot = 53 * 8; // its vtable
 constexpr std::uint32_t kObjectType = 0x34;  // physics object
+// entRagdollComponentReplicatedState (0x38): transforms +0x20, isSleeping +0x30.
+constexpr std::uint32_t kStateTransforms = 0x20;
+constexpr std::uint32_t kStateSleeping = 0x30;
 constexpr std::uint8_t kRagdollType = 0x0C;
 constexpr std::uint32_t kMaxBodies = 64;
+static_assert(sizeof(RED4ext::Transform) == 0x20); // slot 53's stride (shl rdi,5)
 
 struct Code {
   std::uint32_t hash;
@@ -54,16 +62,19 @@ struct Code {
   const char *what;
 };
 
+// Measured on 2.51 (2.50: slot 53 a wrapper "4883ec384c8b41588b89f4010000"
+// calling hash 646325763; the read's check at +0x1E).
 constexpr Code kCode[] = {
-    // sub rsp,38h; mov r8,[rcx+58h]; mov ecx,[rcx+1F4h]: the state at +0x58,
-    // the ragdoll's id at +0x1F4.
-    {kApplyState, 0x00, "4883ec384c8b41588b89f4010000", "apply state"},
-    // ...mov r15b,r8b; mov rdi,rdx; mov ebx,ecx: (id, bodies, at rest).
-    {kSetBodies, 0x00,
-     "48895c2408488974241048897c24185541564157488bec4881ec80000000458af8488bfa8bd9", "set bodies"},
-    // xor edi,edi; test rax,rax; je; cmp byte [rax+34h],0Ch; cmove rdi,rax:
+    // mov rax,[rcx+58h]; lea rdx,[rsp+60h]; mov ebx,[rcx+1F4h]; mov r8d,ebx;
+    // mov rcx,[rip+…]: the state at +0x58, the ragdoll's id at +0x1F4, and
+    // nothing else of the component (rcx replaced right after).
+    {kApplyState, 0x19, "488b4158488d5424608b99f4010000448bc3488b0d", "apply state"},
+    // mov edi,[rax+2Ch]; mov rsi,[rax+20h]; movzx r12d,byte [rax+30h]; shl
+    // rdi,5: the transforms' size and first (32 bytes each), at rest.
+    {kApplyState, 0x32, "8b782c488b7020440fb6603048c1e705", "apply state"},
+    // xor ebx,ebx; test rax,rax; je; cmp byte [rax+34h],0Ch; cmove rbx,rax:
     // a ragdoll is type 0x0C (and is dereferenced unchecked after).
-    {kReadBodies, 0x1E, "33ff4885c074088078340c480f44f8", "read bodies"},
+    {kReadBodies, 0x1C, "33db4885c074088078340c480f44d8", "read bodies"},
 };
 
 int Nibble(char c) {
@@ -74,8 +85,16 @@ int Nibble(char c) {
   return -1;
 }
 
+// The function behind a jump stub (a lone jmp rel32: 2.51 puts some
+// address-library entries on one).
+std::uintptr_t Follow(std::uintptr_t entry) {
+  for (int i = 0; i < 4 && entry && *reinterpret_cast<const std::uint8_t *>(entry) == 0xE9; ++i)
+    entry += 5 + *reinterpret_cast<const std::int32_t *>(entry + 1);
+  return entry;
+}
+
 bool CodeMatches(const Code &code) {
-  const auto base = FindAddress(kFeature, code.what, code.hash);
+  const auto base = Follow(FindAddress(kFeature, code.what, code.hash));
   if (!base)
     return false;
   const auto *at = reinterpret_cast<const std::uint8_t *>(base + code.offset);
@@ -84,20 +103,20 @@ bool CodeMatches(const Code &code) {
     const int high = Nibble(p[0]), low = p[1] ? Nibble(p[1]) : -1;
     if (high < 0 || low < 0 || at[i] != static_cast<std::uint8_t>(high << 4 | low)) {
       FeatureOff(kFeature,
-                 std::format("{} differs from 2.50 at +0x{:X}", code.what, code.offset + i));
+                 std::format("{} differs from 2.51 at +0x{:X}", code.what, code.offset + i));
       return false;
     }
   }
   return true;
 }
 
-using SetBodiesFn = bool (*)(std::uint32_t, const RED4ext::Transform *const (*)[2], bool);
+using ApplyStateFn = void (*)(void *component);
 using ReadBodiesFn = void (*)(RED4ext::DynArray<RED4ext::Transform> *, std::uint32_t);
 using LookupFn = std::uintptr_t (*)(std::uint32_t);
 
 struct Functions {
   std::uintptr_t applyState = 0;
-  SetBodiesFn set = nullptr;
+  ApplyStateFn apply = nullptr;
   ReadBodiesFn read = nullptr;
   LookupFn lookup = nullptr;
 };
@@ -108,29 +127,32 @@ const Functions *Get() {
     bool ok = true;
     for (const auto &code : kCode)
       ok = CodeMatches(code) && ok; // every mismatch named
-    const auto lookup = FindAddress(kFeature, "physics object", kLookup);
-    // The read's own lookup (a call at +0x19) is the one called here.
-    const auto read = Resolve(kReadBodies);
+    const auto lookup = Follow(FindAddress(kFeature, "physics object", kLookup));
+    // The read's own lookup (a call at +0x17 on 2.51, +0x19 on 2.50) is the
+    // one called here.
+    const auto read = Follow(Resolve(kReadBodies));
     if (ok && lookup && read) {
-      const auto rel = *reinterpret_cast<const std::int32_t *>(read + 0x1A);
-      if (*reinterpret_cast<const std::uint8_t *>(read + 0x19) != 0xE8 ||
-          read + 0x1E + rel != lookup) {
-        FeatureOff(kFeature, "the bodies' read looks its object up elsewhere than in 2.50");
+      const auto rel = *reinterpret_cast<const std::int32_t *>(read + 0x18);
+      if (*reinterpret_cast<const std::uint8_t *>(read + 0x17) != 0xE8 ||
+          Follow(read + 0x1C + rel) != lookup) {
+        FeatureOff(kFeature, "the bodies' read looks its object up elsewhere than in 2.51");
         ok = false;
       }
     }
     if (!ok || !lookup)
       return f;
+    // The vtable's slot 53 is compared with the address itself: 2.51's is
+    // the body (no stub), as the hash's.
     f.applyState = Resolve(kApplyState);
-    f.set = reinterpret_cast<SetBodiesFn>(Resolve(kSetBodies));
+    f.apply = reinterpret_cast<ApplyStateFn>(Follow(f.applyState));
     f.read = reinterpret_cast<ReadBodiesFn>(read);
     f.lookup = reinterpret_cast<LookupFn>(lookup);
     FeatureOn(kFeature);
-    log::Info("ragdoll state: on (2.50: the ragdoll's id at entRagdollComponent +0x{:X})",
+    log::Info("ragdoll state: on (2.51: the ragdoll's id at entRagdollComponent +0x{:X})",
               kRagdollId);
     return f;
   }();
-  return s_functions.set ? &s_functions : nullptr;
+  return s_functions.apply ? &s_functions : nullptr;
 }
 
 // The entity's ragdoll's physics id: 0 when it has no entRagdollComponent
@@ -152,7 +174,7 @@ std::uint32_t RagdollOf(RED4ext::ent::Entity *entity, const Functions &f, std::s
     const auto vtable = *reinterpret_cast<const std::uintptr_t *>(base);
     if (!InGameImage(vtable) ||
         *reinterpret_cast<const std::uintptr_t *>(vtable + kApplySlot) != f.applyState) {
-      why = "its ragdoll component is not laid out as on 2.50";
+      why = "its ragdoll component is not laid out as on 2.51";
       return 0;
     }
     const auto id = *reinterpret_cast<const std::uint32_t *>(base + kRagdollId);
@@ -184,12 +206,27 @@ bool ReadInto(const Functions &f, std::uint32_t id, RED4ext::DynArray<RED4ext::T
   }
 }
 
-bool SetFrom(const Functions &f, std::uint32_t id, const RED4ext::Transform *const (*span)[2]) {
+// Slot 53 on a stand-in of the component: its state at +0x58, the
+// ragdoll's id at +0x1F4 (all slot 53 reads of it, checked at startup).
+struct alignas(16) StandIn {
+  std::uint8_t component[0x220];
+  std::uint8_t state[0x38];
+};
+
+bool SetFrom(const Functions &f, StandIn *standIn) {
   __try {
-    return f.set(id, span, true);
+    f.apply(standIn->component);
+    return true;
   } __except (EXCEPTION_EXECUTE_HANDLER) {
     return false;
   }
+}
+
+// The number of bodies the ragdoll has now (0 when it cannot be read).
+std::uint32_t CountOf(const Functions &f, std::uint32_t id) {
+  RED4ext::DynArray<RED4ext::Transform> transforms;
+  transforms.Reserve(kMaxBodies);
+  return ReadInto(f, id, &transforms) ? transforms.Size() : 0;
 }
 } // namespace
 
@@ -198,7 +235,7 @@ bool CheckRagdoll() { return Get() != nullptr; }
 std::vector<RagdollBody> ReadRagdoll(RED4ext::ent::Entity *entity, std::string &why) {
   const auto *f = Get();
   if (!f) {
-    why = "the ragdoll's code differs from 2.50";
+    why = "the ragdoll's code differs from 2.51";
     return {};
   }
   const auto id = RagdollOf(entity, *f, why);
@@ -229,7 +266,7 @@ std::vector<RagdollBody> ReadRagdoll(RED4ext::ent::Entity *entity, std::string &
 std::string WriteRagdoll(RED4ext::ent::Entity *entity, const std::vector<RagdollBody> &bodies) {
   const auto *f = Get();
   if (!f)
-    return "the ragdoll's code differs from 2.50";
+    return "the ragdoll's code differs from 2.51";
   std::string why;
   const auto id = RagdollOf(entity, *f, why);
   if (!id)
@@ -244,11 +281,25 @@ std::string WriteRagdoll(RED4ext::ent::Entity *entity, const std::vector<Ragdoll
     transforms[i].position = {b.x, b.y, b.z, 1.f};
     transforms[i].orientation = {b.i, b.j, b.k, b.r};
   }
-  const RED4ext::Transform *const span[2] = {transforms.data(),
-                                             transforms.data() + transforms.size()};
-  // False: the ragdoll has another number of bodies (another rig).
-  if (!SetFrom(*f, id, &span))
-    return std::format("{} bodies told, the copy's ragdoll has others", bodies.size());
+  // Slot 53 sets nothing, silently, when the ragdoll has another number of
+  // bodies (another rig): asked first.
+  const auto count = CountOf(*f, id);
+  if (count != bodies.size())
+    return std::format("{} bodies told, the copy's ragdoll has {}", bodies.size(), count);
+  StandIn standIn{};
+  const auto component = reinterpret_cast<std::uintptr_t>(standIn.component);
+  const auto state = reinterpret_cast<std::uintptr_t>(standIn.state);
+  *reinterpret_cast<std::uintptr_t *>(component + kState) = state;
+  *reinterpret_cast<std::uint32_t *>(component + kRagdollId) = id;
+  // A DynArray's entries, capacity and size, read only.
+  *reinterpret_cast<RED4ext::Transform **>(state + kStateTransforms) = transforms.data();
+  *reinterpret_cast<std::uint32_t *>(state + kStateTransforms + 8) =
+      static_cast<std::uint32_t>(transforms.size());
+  *reinterpret_cast<std::uint32_t *>(state + kStateTransforms + 0xC) =
+      static_cast<std::uint32_t>(transforms.size());
+  *reinterpret_cast<std::uint8_t *>(state + kStateSleeping) = 1; // at rest
+  if (!SetFrom(*f, &standIn))
+    return "the engine's apply failed";
   return "";
 }
 } // namespace tandem::plugin::engine

@@ -12,7 +12,10 @@
 //     player's rotations written into `sampled` before the copy, so the
 //     puppet's own deformation, shadow and face graphs follow them.
 //
-// Layouts (2.50; anything else turns the feature off, logged):
+// Layouts (2.50; measured again on 2.51: both functions at their hashes,
+// 0x1438A6360 and 0x1438AC3B0, same arguments and the same fields read; the
+// component, animated object, skeleton and graph instance offsets below read
+// live on a 2.51 game. Anything else turns the feature off, logged):
 //   entAnimatedComponent (RTTI size 0x2B0): +0x178 animated object (root
 //     component only), +0x270 graph instance.
 //   animated object: +0x08 skeleton, +0x18 pose.
@@ -809,7 +812,7 @@ static_assert(__builtin_offsetof(RED4ext::anim::Rig, referenceTracks) == 0xF8);
 bool LayoutOk() {
   if (!g_layoutChecked.exchange(true)) {
     // Every check, so the log names each mismatch at once: class sizes and
-    // property offsets from RTTI, measured on 2.50.
+    // property offsets from RTTI, measured on 2.50 (the same on 2.51).
     const auto f = feature::kPoseStream;
     bool ok = ClassSizeIs(f, "entAnimatedComponent", kComponentSize);
     ok = ClassSizeIs(f, "animRig", sizeof(RED4ext::anim::Rig)) && ok;
@@ -822,7 +825,7 @@ bool LayoutOk() {
     g_rigClass = RED4ext::CRTTISystem::Get()->GetClass("animRig");
     g_layoutOk = ok;
     if (!ok)
-      log::Error("pose stream: entAnimatedComponent or animRig differ from 2.50: poses are off");
+      log::Error("pose stream: entAnimatedComponent or animRig differ from 2.51: poses are off");
   }
   return g_layoutOk && g_jobTarget && g_commitTarget;
 }

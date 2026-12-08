@@ -3,7 +3,9 @@
 // The population system's forced places' read (0x1403C3BDC on 2.50) with a
 // car's riders, in assembly (riders.cpp; engine facts
 // docs/research/engine/traffic-police.md §13.231). Include it in one
-// translation unit of a program: it defines the thunk's code.
+// translation unit of a program: it defines the thunk's code. Game 2.51 has no
+// such function any more (inlined into its callers): the bytes below are
+// 2.50's, kept for the test and the rework; riders.cpp leaves the hook off.
 //
 // The read is a leaf: (rcx the population system, rdx an entity's record)
 // -> al, true when the entity is of kind 0 or 1 (+0x4D & 0xF) and within one

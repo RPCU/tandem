@@ -1,7 +1,7 @@
 #pragma once
 
 // An NPC's rarity is its body's, not its record's (docs/research/engine/
-// combat.md §13.223, measured on 2.50): gamePuppet keeps it at +0x588
+// combat.md §13.223, measured on 2.51 offline): gamePuppet keeps it at +0x588
 // (gamedataNPCRarity, 9 none) and its NPCRarity record's id at +0x58C, set
 // when the body attaches (only for what the population system spawned as
 // an NPC: a crowd body keeps none) from its NPCRarity stat and its record,

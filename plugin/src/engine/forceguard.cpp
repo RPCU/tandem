@@ -17,6 +17,8 @@
 // Any other call goes to PhysX unchanged. Behind a byte check of the DLL as
 // measured on 2.50 (its NpRigidDynamic vtable, the four methods and the
 // flags' getter): any difference leaves it off, with the reason in the log.
+// Game 2.51's PhysX3_x64.dll has every section byte for byte 2.50's (only its
+// signature differs; compared offline 2026-12-09): the same RVAs and bytes.
 
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>
@@ -38,8 +40,8 @@
 namespace tandem::plugin::engine {
 namespace {
 constexpr const wchar_t *kPhysXModule = L"PhysX3_x64.dll";
-// NpRigidDynamic's vtable in PhysX3_x64.dll of 2.50 (its constructor stores
-// it after its bases', with concrete type 6, eRIGID_DYNAMIC), by RVA.
+// NpRigidDynamic's vtable in PhysX3_x64.dll of 2.51, as 2.50 (its constructor
+// stores it after its bases', with concrete type 6, eRIGID_DYNAMIC), by RVA.
 constexpr std::uintptr_t kVtable = 0x20B2E8;
 // PxRigidBody's slots (§13.234: setLinearVelocity +0x130, setRigidBodyFlag
 // +0x168 as the exe calls them).
@@ -142,8 +144,8 @@ void ClearTorqueDetour(void *body, std::int32_t mode) {
     g_clearTorque(body, mode);
 }
 
-// The method at its RVA, its slot in the vtable and its bytes as on 2.50,
-// and its last call or jump landing where 2.50's does.
+// The method at its RVA, its slot in the vtable and its bytes as on 2.51,
+// and its last call or jump landing where 2.51's does.
 bool Matches(std::uintptr_t base, std::uintptr_t size, const Method &m) {
   const auto at = base + m.rva;
   const auto end = m.rva + m.start.size() + (m.lands ? 4 : 0);
@@ -154,7 +156,7 @@ bool Matches(std::uintptr_t base, std::uintptr_t size, const Method &m) {
   const auto slot = *reinterpret_cast<const std::uintptr_t *>(base + kVtable + m.slot);
   if (slot != at) {
     log::Error("kinematic force guard: NpRigidDynamic's slot +0x{:X} is RVA 0x{:X}, {} was "
-               "0x{:X} on 2.50",
+               "0x{:X} on 2.51",
                m.slot, slot - base, m.name, m.rva);
     return false;
   }
@@ -162,7 +164,7 @@ bool Matches(std::uintptr_t base, std::uintptr_t size, const Method &m) {
     std::string seen;
     for (std::size_t i = 0; i < m.start.size(); ++i)
       seen += std::format("{:02x}", reinterpret_cast<const std::uint8_t *>(at)[i]);
-    log::Error("kinematic force guard: {} differs from 2.50 (PhysX3_x64.dll+0x{:X}: {})", m.name,
+    log::Error("kinematic force guard: {} differs from 2.51 (PhysX3_x64.dll+0x{:X}: {})", m.name,
                m.rva, seen);
     return false;
   }
@@ -172,7 +174,7 @@ bool Matches(std::uintptr_t base, std::uintptr_t size, const Method &m) {
   const auto relAt = at + m.start.size();
   std::memcpy(&rel, reinterpret_cast<const void *>(relAt), sizeof rel);
   if (relAt + 4 + static_cast<std::uintptr_t>(static_cast<std::intptr_t>(rel)) != base + m.lands) {
-    log::Error("kinematic force guard: {}'s call goes elsewhere than 2.50's", m.name);
+    log::Error("kinematic force guard: {}'s call goes elsewhere than 2.51's", m.name);
     return false;
   }
   return true;
@@ -201,8 +203,8 @@ std::string InstallForceGuard(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHa
   for (const auto &m : kMethods)
     ok = size != 0 && Matches(base, size, m) && ok;
   if (!ok) {
-    FeatureOff(f, "PhysX3_x64.dll's NpRigidDynamic differs from 2.50");
-    return "off (code differs from 2.50)";
+    FeatureOff(f, "PhysX3_x64.dll's NpRigidDynamic differs from 2.51");
+    return "off (code differs from 2.51)";
   }
   g_flags = reinterpret_cast<FlagsFn>(base + kFlags.rva);
   const std::array<void *, 4> detours{

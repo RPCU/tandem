@@ -25,7 +25,9 @@ was copied; each fact names where it came from.
 on 2.31 and not re-verified (or known different) on 2.5; [broken-on-2.5] = recorded as crashing/failing
 on 2.5; [unverified] = built, never proven live; [2.5-untested] = read from the 2.50 game's own
 scripts, not yet run in game; [to-hear] / [to-see] = built, only a person in the game can tell
-whether it sounds or looks right; [native] = decided inside the engine, no script lever found.
+whether it sounds or looks right; [native] = decided inside the engine, no script lever found. [2.51-offline] = re-measured
+offline on patch 2.51's exe (3.0.88.65183; disassembly, Ghidra, a live RTTI dump), not yet run in game
+(RED4ext had no 2.51 build then).
 
 **The 2.31→2.5 rule NCO learned the hard way** (`code/client/Game/CharacterCustomizationSystem.h:111-119`):
 "Every raw offset, hand-numbered vtable slot and engine-struct mimic in the client was decoded on 2.31
@@ -243,6 +245,12 @@ found through this table, each number once.
 | 13.253 | An engine crash in the loot manager's tick (`0x1401BF05C`, `LootManager/Tick` → `GetItemRecord`): TweakDB's record object of a dead NPC's gun written over (no vtable); no tandem frame; a stack-only minidump, who wrote it not readable; one dump of 91 | `re.md` |
 | 13.254 | What sets an NPC's detection speed | `stealth.md` |
 | 13.255 | `GetDetectionMultiplier` writes one byte, not the float | `stealth.md` |
+| 13.256 | The quest side on 2.51: ExecuteNode, ExecutePath, CreateContext, the options pass, SetMode and the world state's setters at the same hashes (bodies, no jump stub), same arguments and layouts; ExecuteGraph inlined into its callers; the options pass walks the mask by address (its checked reads at +0x29, +0x37); `CResource.path` without its RTTI description, still +0x30 | `story.md` |
+| 13.270 | Scenes, conversations, map pins and device casts on 2.51: the load by path inlined (IssueLoadingRequest with its request), the scene create's params built by the constructor and set insert 2.50's wrappers called, the extra's handles released one by one; casting, map pin and casts layouts unchanged | `story.md` |
+| 13.271 | Which workspot an actor plays on 2.51: the instance lookup inlined, the system's map read in place as `IsActorInWorkspot`'s function does; the instance's fields without their RTTI description, same constructors | `npcs.md` |
+| 13.284 | The remote player's body on 2.51: movement, animation driver, pose stream, pose hook, looks, body slots found again at the same hashes, same arguments and layouts; `worldTransform` +0xE0 without its RTTI description | `animation.md` |
+| 13.312 | World node props on 2.51: the node attach and detach wrappers inlined, each prop class's own (slots 0x168, 0x170, hashed) hooked instead; GetNumActors inlined, counted by the proxy's object's vtable +0x48; layouts unchanged | `devices.md` |
+| 13.313 | The crash guards on 2.51: transform update, dismemberment notify, slide controller (its base inlined), vehicle teleport, targeting control (two setter calls), dispose gate (FindStub by hash 2978355632); same faults, new offsets | `re.md` |
 
 ## Top traps (one line each)
 

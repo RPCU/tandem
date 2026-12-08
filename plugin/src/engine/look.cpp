@@ -45,13 +45,19 @@ using ScheduleChange = void (*)(RED4ext::world::RuntimeSystemEntityAppearanceCha
 // IsBodyGenderMale, 0x142a23578, is `call [rax+0x120]`). A vtable with
 // another function in any of the four turns "look keys" off before a slot
 // is called. IsBodyGenderMale is also checked against what the game says.
+// Measured again on 2.51: the vtable (0x14494EEF0) holds the same four
+// hashes in the same slots (0x1430D0AC0, 0x1430D1030, 0x1430D11F0,
+// 0x1430D13B0; no jump stubs), with the same arguments and key entries.
+// (Their changed offsets +0x78…+0x88 are stack slots, not the state's.)
+// The schedule (386815609, 0x14176E470 on 2.51) takes the same six
+// arguments, the callback still an MSVC std::function (impl at +0x38).
 constexpr std::size_t kIsBodyGenderMale = 0x120;
 constexpr std::size_t kGetHeadKeys = 0x190;
 constexpr std::size_t kGetBodyKeys = 0x1A0;
 constexpr std::size_t kGetArmsKeys = 0x1B0;
 struct SlotCheck {
   std::size_t offset;
-  std::uint32_t hash; // of the function in that slot on 2.50
+  std::uint32_t hash; // of the function in that slot on 2.50 and 2.51
   const char *what;
   std::uintptr_t address; // in this game (CheckLooks), 0 when not found
 };
@@ -113,7 +119,7 @@ bool SlotsMatch(const void *object) {
     }
   if (!s_ok)
     FeatureOff(feature::kLookKeys,
-               std::format("the customization state's vtable is not the one measured on 2.50 "
+               std::format("the customization state's vtable is not the one measured on 2.51 "
                            "(slot +0x{:X})",
                            differs));
   return s_ok;

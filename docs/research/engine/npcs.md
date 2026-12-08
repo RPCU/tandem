@@ -293,7 +293,8 @@ workWorkspotInstance {resource, animName, idleAnim, entryId}`
   the `workWorkspotSystem` (runtime system 31: game instance `+0x40` →
   `+0x78` → `+0x1f0`), its shared spin lock at `+0x50`, and looks the
   actor's EntityID hash up with `0x1405dbbec` (address-library hash
-  `2234523611`, `(system, uint64 entity) -> workWorkspotInstance*`): a
+  `2234523611`, `(system, uint64 entity) -> workWorkspotInstance*`; inlined
+  in 2.51, §13.271): a
   `HashMap<uint64, instance*>` at `+0x70` whose hashed key is the low 32
   bits of the EntityID (`0x14022c920`: bucket `(uint32)key % capacity`,
   node key compared whole). True when the instance's `+0x60`, `+0x30` and
@@ -600,3 +601,23 @@ Source: `final.reds (2.50)` (`tools/scripts-decompile.sh`). [2.5-untested].
   `AIFollowerRole.OnRoleSet` sets `FriendlyTarget`,
   `TandemReactions.TakeOn`): nothing clears it before the enemy dies or
   turns friendly.
+
+### 13.271 Which workspot an actor plays on 2.51: the instance map read in place (2026-12-09, the 2.51 exe read with tools/re and Ghidra, its RTTI dump)
+
+- 2.50's instance lookup (2234523611, §13.134) is gone from 2.51's
+  address list, inlined into every caller. 2.51's
+  `IsActorInWorkspot` native (`0x141e7aba0`) calls 138155917
+  (`0x141d31810`, `(system, entity) -> bool`; 2.50 `0x1405dbb98`), which
+  takes the shared lock at +0x50 and walks the map itself: index table
+  +0x70, size +0x78, bucket count +0x7C, nodes +0x80, node stride +0x8C;
+  bucket `(uint32)entity % count`, a node `{u32 next, u32 hashed key = the
+id's low 32 bits, u64 key, instance +0x10}`; true when the instance's
+  +0x60, +0x30 and +0x90 are set. `workspots.cpp` reads the map the same
+  way, after comparing that function's first 0x7F bytes (its lock call's
+  rel32 aside) with 2.51's. [2.51-offline]
+- `workWorkspotInstance` is still 0x2E0 bytes, but 2.51's RTTI no longer
+  describes `tree`, `resource`, `animName`, `idleAnim`, `entryId`; its two
+  constructors (568663548 `0x141d365a0`, 3473017818 `0x141d36940`)
+  initialize the same fields as on 2.50, and +0x110 (q), +0x118 (q),
+  +0x120 (d), +0x124 (b) after them. `workWorkspotSystem` 0xAE0.
+  [2.51-offline]

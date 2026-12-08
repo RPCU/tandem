@@ -16,7 +16,7 @@ namespace tandem::plugin::engine {
 std::string InstallCrashGuards(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle);
 // At plugin load, on every platform: the guard of a dismemberment component
 // told of its entity's mask change after its own detach (re.md §13.142).
-// Only installed when the function's start is the one measured on 2.50; it
+// Only installed when the function's start is the one measured on 2.51; it
 // passes through until CheckDismembermentGuard (CheckAccess, the first
 // frame) has found the class's size. For the startup line: "hooked (…)" or
 // "off (why)".
@@ -42,7 +42,7 @@ void CheckVehicleTeleportGuard();
 // hands the player to (re.md §13.244): kept, then made after the attach.
 // On at once. For the startup line: "on" or "off (why)".
 std::string InstallTargetingGuard(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle);
-// The first frame: whether the entity scene's request is 2.50's (engine/
+// The first frame: whether the entity scene's request is 2.51's (engine/
 // vehicles.md §13.157); then DisposeAllowed: false while the scene runs its
 // async detach phase or the entity is not attached with nothing pending
 // (the script retries on a later tick); `attachedOnly` false: a detached

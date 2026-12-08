@@ -1240,6 +1240,15 @@ and `base\gameplay\curves\difficulty_curves_mapping.csv`
   fits the rest (`progress::ProxyStatFit`), every second again
   (progression.md, "A proxy's rarity"). A boss proxy whose body got 9 is a
   boss (`IsBoss`, its immunities). [2.5-untested]
+- **2.51** (exe 3.0.88.65183): `gamePuppet` still 0x618; the native
+  (hash 2703957113, `0x14217c7e0`) reads +0x588 at +0x08; the record read
+  (hash 3567983931, its checks at +0x06 and +0x12 on 2.50) is gone,
+  inlined into the apply (hash 1543507853,
+  `0x142177740`, `void (gamePuppet *)`, no jump stub): its checks of +0x58C
+  (+0x13) and +0x590 (+0x23), the id's read (+0x30), the list +0x578
+  (+0xB2, its capacity +0x580 and size +0x584 compared before growing it)
+  and the stats system +0x568 (+0x215). `engine/rarity.cpp` checks those
+  bytes. [2.51-offline] (capstone of both exes)
 
 ### 13.202 Whom an NPC fights among two Vs; a turret's take; Woodman (2026-12-05, 2.50 scripts and the b32 two-game logs read, not run)
 
