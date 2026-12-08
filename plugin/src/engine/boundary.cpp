@@ -18,7 +18,10 @@
 // until ArmBoundary's layout check passes: TandemGoldenProbe's bytecode
 // (scripts/tandem/Golden.reds) must hold the opcodes with the operands where
 // the hooks read them (a function pointer, a CName, 4 bytes after the
-// opcode), measured on 2.50 (2026-11-29, not yet run in game). Bounded:
+// opcode), measured on 2.50 (2026-11-29, not yet run in game); on 2.51 the
+// handlers (0x140405380, 0x140405220, read live) still read the callee at
+// +4 and ExecuteScripted (0x14030C230) still takes (function, stack, out),
+// read offline. Bounded:
 // every entry is kept on its thread as it runs, then written when its path
 // (the functions it called, in order) is new for its function, else at most
 // once every 100 ms per function (the tick's at 60 Hz: one in six); a
@@ -588,7 +591,7 @@ bool ArmBoundary() {
   }
   if (!Holds(viaStatic, kInvokeStatic, reinterpret_cast<std::uint64_t>(target)) ||
       !Holds(viaVirtual, kInvokeVirtual, RED4ext::CName("Target2").hash)) {
-    Stop("off: the call opcodes' operands are not where 2.50 had them (layout check)");
+    Stop("off: the call opcodes' operands are not where 2.51 has them (layout check)");
     log::Warn("golden: {}", g_status);
     return false;
   }

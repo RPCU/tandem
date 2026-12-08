@@ -6,7 +6,9 @@
 
 namespace tandem::plugin::engine {
 namespace {
-// Address-library hashes, present in 2.50's list.
+// Address-library hashes, present in 2.50's list and 2.51's (measured on
+// 2.51: Attach 0x142559C00, Detach 0x142559E30, Send 0x142559EC0,
+// GetAnimLength 0x1418B00A0, no jump stubs; same arguments as on 2.50).
 constexpr std::uint32_t kDriverAttach = 2624656810;
 constexpr std::uint32_t kDriverDetach = 2385973466;
 constexpr std::uint32_t kDriverSend = 2132808949;

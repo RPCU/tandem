@@ -542,3 +542,42 @@ guard`) hooks `0x1C0` and `0x110` behind their bytes: a control that
   loot code logged nothing that session. The only dump with this address of
   91 on anya's instances; watch for a second (a write over TweakDB's
   records would crash wherever the record is read next). [2.5-verified]
+
+### 13.313 The crash guards on 2.51 (2026-12-09, capstone of the 2.51 exe 3.0.88.65183 and 2.50's, offline; not run)
+
+- **Transform update** (§13.98): the update 2451640480 (`0x1422E9BF0`)
+  first reads its argument at +0x18 (`mov rax,[rcx+8]`: an expired
+  entity faults at `0x2E8`), then writes +0x39 at +0x30; its only caller,
+  the job 469381152 (`0x1422DA930`), zeroes the handle at +0x66 and calls
+  with its pointer + 0x2E0 at +0xB6 whether the lock worked or not.
+  [2.51-offline]
+- **Dismemberment notify** (§13.142): 2784304484 (`0x14238C450`,
+  `gameDismembermentComponent` vtable `0x1447F3DE0` slot +0x198) still
+  reads +0xA8, then its +0x68 unchecked (at +0x1C); the class is 0xB0.
+  [2.51-offline]
+- **Slide controller** (npcs.md §13.154): 2938119384 (`0x142A718D0`) has
+  its base inlined (1165500739, `0x142512A50`, the same 0x21 bytes: id
+  +0x48 kept at +0x18, false when kept already), then the `gamePuppet`
+  cast (2632196524, `0x141E57C60`) at +0x39 into "is the local player"
+  (`0x14217DB00`, its +0xC0 read) at +0x41, unchecked. [2.51-offline]
+- **Vehicle teleport** (puppets.md §13.198): 2250642713 (`0x1426265D0`)
+  calls the setter 2592348558 (`0x14261DF20`) at +0x23 and +0x32; the
+  setter reads the state +0x260 at +0x0E, the physics object +0x2D0 at
+  +0x40 (checked), its +0x68 at +0x70 (unchecked, then `0x142702110`
+  reads its +0x20); `vehicleBaseObject` 0xBC0. [2.51-offline]
+- **Targeting control** (§13.244): 2188581991 (`0x141FEB130`) has the
+  system's entry and the entity's handle inlined; it reads +0x310 at
+  +0xC2 and calls the helper's setter (2235769325, `0x1421A1C30`, its
+  +0x58 read first) at +0x15E or +0x186; the world attach 2475498772
+  (`0x141FEA7F0`) allocates 0x248, constructs and stores the handle at
+  +0x310 (+0x4F). [2.51-offline]
+- **Dispose gate** (vehicles.md §13.157): the scene request 3800374702
+  (`0x1418E5F50`) takes the lock at +0x1B (`scene+0x229F58`) and tests
+  the phase at +0x2A (`+0x229F5C`); `entEntity.Dispose` (`0x1417ACB70`)
+  reads the scene as `**(entity+0xB8)`, status +0x156. FindStub has a
+  hash, 2978355632 (`0x141C0BB40`, its map inlined; 2.50's
+  `0x140219D60`, compared by its offset exe+0x219D60 until 2.51), the stub system's
+  slot +0x1D0 (vtable `0x14470DB50`); RemoveEntity 46405381 is a jump
+  stub (`0x1427476B0`, the population system's slot +0x1F8) to
+  `0x142789100`, which still looks the stub up by 32 bits and reads it
+  unchecked. [2.51-offline]

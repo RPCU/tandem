@@ -1,6 +1,6 @@
 // The crowd's own spawners, held where another game runs the street
 // (docs/research/engine/traffic-police.md §13.158, vehicles.md §13.192). The
-// community system's crowd (gameCommunitySystem +0xD0 on 2.50) holds its
+// community system's crowd (gameCommunitySystem +0xD0, 2.51 as 2.50) holds its
 // crowd managers (+0x640, their count at +0x650: pedestrians and traffic
 // vehicles) and the parking-space spawner (+0x670), which rolls a parked car
 // for a space streaming in only while its byte +0x9C is set. The game's own
@@ -9,26 +9,29 @@
 // the community update works through (its active count at +0x6D4).
 //
 // A manager's +0x248 switches its whole update off, its cleanup with it
-// (0x140469DA0: the agents whose entity went are dropped there), while the
-// crowd's walk (0x140469BE8) keeps writing each agent's place through its
+// (0x1427BA1B0 on 2.51: the agents whose entity went are dropped there), while
+// the crowd's walk (inlined into the crowd's update on 2.51) keeps writing each
+// agent's place through its
 // stub's raw entity pointer: an entity freed meanwhile (one of ours removed,
 // one the pool let go after a teleport) is written through once its memory
 // is reused (2026-11-29, +0x61DDD7, §13.192). So the managers keep running
-// and only their spawn (0x140430E40, called by their update alone) is held,
-// by a hook; the parked spawner's byte is cleared as before (it gates a roll
-// only). An entity a manager has as its agent is never freed behind it: its
-// stub is marked dropped (the population system's own mark, 0x142A2A654) and
-// the manager despawns it the crowd's way (MarkIfCrowdAgent).
+// and only their spawn (0x1427B8D50 on 2.51, called by their update alone) is
+// held, by a hook; the parked spawner's byte is cleared as before (it gates a
+// roll only). An entity a manager has as its agent is never freed behind it: its
+// stub is marked dropped (the population system's own mark: a function on 2.50,
+// inlined into RegisterEntity on 2.51, so done here the same way under the
+// same lock) and the manager despawns it the crowd's way (MarkIfCrowdAgent).
 //
 // Density 0 thins the pedestrians and leaves the vehicles. Not the request
 // list: its disable deletes every parked car at once, in sight too, and is
 // written into the save.
 //
-// Behind a check of the measured code: the enable's own writes, the request
-// functions in the crowd's vtable, the update's read of the active count,
-// and every function of the managers' spawn, walk, cleanup and mark (each
-// whole, by its digest). Any difference leaves the feature off (`crowd
-// spawners`, `crowd agents`), logged once.
+// Behind a check of the measured code (2.51): the enable's own writes, the
+// request functions in the crowd's vtable, the update's read of the active
+// count, every function of the managers' spawn, walk, cleanup and the spin
+// lock (each whole, by its digest), and RegisterEntity's inlined mark. Any
+// difference leaves the feature off (`crowd spawners`, `crowd agents`), logged
+// once.
 
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>
@@ -69,67 +72,85 @@ constexpr std::size_t kAgentsLock = 0xF8;
 constexpr std::size_t kAgentSize = 0x18;
 constexpr std::size_t kAgentStub = 0x10;
 constexpr std::uint32_t kMaxAgents = 4096;
-constexpr std::size_t kStubState = 0x30;   // the stub's state
-constexpr std::size_t kStateEntity = 0xA8; // its entity, a raw pointer
+constexpr std::size_t kStubState = 0x30;    // the stub's state
+constexpr std::size_t kStateEntity = 0xA8;  // its entity, a raw pointer
+constexpr std::size_t kStateDropped = 0xD0; // byte: the drop mark
+constexpr std::size_t kStateLock = 0xD1;    // the state's lock (byte)
 
 constexpr std::uint32_t kEnableAll = 2843676965;
 constexpr std::uint32_t kUpdateRequests = 1426265232;
 constexpr std::uint32_t kDisableRequest = 3834778093;
 constexpr std::uint32_t kEnableRequest = 2891845843;
 
-// The enable on 2.50 (0x142BD26CC): every manager's +0x248, the parked
-// spawner's +0x9C, the distant crowd's +0x15, each set to 1.
-constexpr std::array<std::uint8_t, 0x46> kEnableAllCode{
-    0x48, 0x8D, 0x81, 0x40, 0x06, 0x00, 0x00, // lea rax, [rcx+0x640]
-    0x8B, 0x50, 0x10,                         // mov edx, [rax+0x10]
-    0x4C, 0x8D, 0x04, 0xD0,                   // lea r8, [rax+rdx*8]
-    0x49, 0x3B, 0xC0, 0x74, 0x19,             // cmp rax, r8; je
-    0x48, 0x8B, 0x10,                         // mov rdx, [rax]
-    0x80, 0xBA, 0x48, 0x02, 0x00, 0x00, 0x01, // cmp byte [rdx+0x248], 1
-    0x74, 0x07,                               // je
-    0xC6, 0x82, 0x48, 0x02, 0x00, 0x00, 0x01, // mov byte [rdx+0x248], 1
-    0x48, 0x83, 0xC0, 0x08, 0xEB, 0xE2,       // add rax, 8; jmp
-    0x48, 0x8B, 0x81, 0x70, 0x06, 0x00, 0x00, // mov rax, [rcx+0x670]
-    0xC6, 0x80, 0x9C, 0x00, 0x00, 0x00, 0x01, // mov byte [rax+0x9c], 1
-    0x48, 0x8B, 0x81, 0x60, 0x06, 0x00, 0x00, // mov rax, [rcx+0x660]
-    0xC6, 0x40, 0x15, 0x01, 0xC3,             // mov byte [rax+0x15], 1; ret
+// The enable, measured on 2.51 (0x142799C50; 2.50: 0x142BD26CC, the same writes
+// in another order): every manager's +0x248, the parked spawner's +0x9C, the
+// distant crowd's +0x15, each set to 1.
+constexpr std::array<std::uint8_t, 0x58> kEnableAllCode{
+    0x8B, 0x91, 0x50, 0x06, 0x00, 0x00,                         // mov edx, [rcx+0x650]
+    0x48, 0x8D, 0x81, 0x40, 0x06, 0x00, 0x00,                   // lea rax, [rcx+0x640]
+    0x48, 0x8D, 0x14, 0xD0,                                     // lea rdx, [rax+rdx*8]
+    0x48, 0x3B, 0xC2, 0x74, 0x28,                               // cmp rax, rdx; je
+    0x66, 0x66, 0x0F, 0x1F, 0x84, 0x00, 0x00, 0x00, 0x00, 0x00, // nop
+    0x4C, 0x8B, 0x00,                                           // mov r8, [rax]
+    0x41, 0x80, 0xB8, 0x48, 0x02, 0x00, 0x00, 0x01,             // cmp byte [r8+0x248], 1
+    0x74, 0x08,                                                 // je
+    0x41, 0xC6, 0x80, 0x48, 0x02, 0x00, 0x00, 0x01,             // mov byte [r8+0x248], 1
+    0x48, 0x83, 0xC0, 0x08,                                     // add rax, 8
+    0x48, 0x3B, 0xC2, 0x75, 0xE2,                               // cmp rax, rdx; jne
+    0x48, 0x8B, 0x81, 0x70, 0x06, 0x00, 0x00,                   // mov rax, [rcx+0x670]
+    0xC6, 0x80, 0x9C, 0x00, 0x00, 0x00, 0x01,                   // mov byte [rax+0x9c], 1
+    0x48, 0x8B, 0x81, 0x60, 0x06, 0x00, 0x00,                   // mov rax, [rcx+0x660]
+    0xC6, 0x40, 0x15, 0x01, 0xC3,                               // mov byte [rax+0x15], 1; ret
 };
-// The community update's read of the active count (0x140DC9E61 on 2.50).
-constexpr std::size_t kUpdateCountAt = 0x61;
-constexpr std::array<std::uint8_t, 7> kUpdateCount{0x83, 0xBF, 0xD4, 0x06, 0x00, 0x00, 0x00};
+// The community update's read of the active count, measured on 2.51
+// (0x142799A1D; 2.50: +0x61, `cmp dword [rdi+0x6D4], 0`).
+constexpr std::size_t kUpdateCountAt = 0x9D;
+constexpr std::array<std::uint8_t, 7> kUpdateCount{0x44, 0x8B, 0xB5, 0xD4, 0x06, 0x00, 0x00};
 
-// Whole functions of 2.50, each by its length and the FNV-1a 64 of its bytes
-// (none holds a relocation: the same at any base). Measured in the exe with
-// tools/re (vehicles.md §13.192).
+// RegisterEntity (population system slot +0x1F0; 0x142788860 on 2.51) marks a
+// stub it will not spawn dropped, inline on 2.51 (2.50 called the mark,
+// 0x142A2A654, hash 3005747560, gone from 2.51's list): `mov rbx, [r12+0x30]`
+// (the stub's state), `lea r15, [rbx+0xD1]` (its lock), `mov rcx, r15`, a call
+// of the spin lock, `mov byte [rbx+0xD0], 1`; released by `xchg [r15], 0`.
+constexpr std::uint32_t kRegisterEntity = 951721852;
+constexpr std::size_t kMarkAt = 0x60;
+constexpr std::array<std::uint8_t, 15> kMarkHead{0x49, 0x8B, 0x5C, 0x24, 0x30, 0x4C, 0x8D, 0xBB,
+                                                 0xD1, 0x00, 0x00, 0x00, 0x49, 0x8B, 0xCF};
+constexpr std::array<std::uint8_t, 7> kMarkTail{0xC6, 0x83, 0xD0, 0x00, 0x00, 0x00, 0x01};
+
+// Whole functions of 2.51, each by its length and the FNV-1a 64 of its bytes
+// (none holds a relocation: the same at any base). Measured in the 2.51 exe
+// with tools/re (vehicles.md §13.192).
 struct Code {
   const char *what;
   std::uint32_t hash;
   std::size_t size;
   std::uint64_t digest;
 };
-// The manager's spawn (0x140430E40): up to its target less its agents.
-constexpr Code kSpawn{"a crowd manager's spawn", 3508214325, 0x100, 0x585a95cc13fc7b73};
-// The manager's update (0x140430858): it alone calls the spawn, and the
-// cleanup, while its +0x248 is set.
-constexpr Code kManagerUpdate{"a crowd manager's update", 2024542248, 0x256, 0x58d37999b3baee69};
-// The crowd's update (0x1405370DC): the walk on every manager, whatever +0x248.
-constexpr Code kCrowdUpdate{"the crowd's update", 18551433, 0xF0, 0xef25c6276a14ce82};
-// The walk (0x140469BE8): each agent's place written through its stub.
-constexpr Code kWalk{"the crowd's agent walk", 1535907055, 0x9F, 0x67af0c24f68a2f3f};
-// The cleanup (0x140469DA0): an agent whose stub is marked dropped is
-// despawned by its manager and forgotten.
-constexpr Code kCleanup{"a crowd manager's cleanup", 1160780740, 0x2B1, 0x1b9935a8bf7b928c};
-// The population system's drop mark (0x142A2A654): the stub state's +0xD0
-// under its own lock +0xD1.
-constexpr Code kMark{"the population system's drop mark", 3005747560, 0x31, 0x4521a4a40fa4e3c8};
-// The engine's spin lock (0x141FFAD60): (holder, lock), released by a store
-// of 0 to the lock's byte.
-constexpr Code kLock{"the engine's spin lock", 2588612770, 0x1D, 0x68cb34212719eb2c};
+// The manager's spawn (0x1427B8D50; 2.50: 0x140430E40, 0x100 bytes): up to its
+// target less its agents.
+constexpr Code kSpawn{"a crowd manager's spawn", 3508214325, 0x300, 0xe1580c80341e51d3};
+// The manager's update (0x1427B8440; 2.50: 0x140430858, 0x256): it alone calls
+// the spawn, and the cleanup, while its +0x248 is set.
+constexpr Code kManagerUpdate{"a crowd manager's update", 2024542248, 0x5CE, 0x9e97496d7654c64b};
+// The crowd's update (0x142798940; 2.50: 0x1405370DC, 0xF0) with the walk
+// inlined (2.50: 0x140469BE8, hash 1535907055, gone from 2.51's list): on every
+// manager, whatever +0x248, under its lock +0xF8, each agent's place written
+// through its stub.
+constexpr Code kCrowdUpdate{"the crowd's update and agent walk", 18551433, 0x461,
+                            0x2a8999d4e5972ad5};
+// The cleanup (0x1427BA1B0; 2.50: 0x140469DA0, 0x2B1): an agent whose stub is
+// marked dropped (state +0xD0, read under the state's lock +0xD1) is despawned
+// by its manager and forgotten.
+constexpr Code kCleanup{"a crowd manager's cleanup", 1160780740, 0x4D8, 0x451f2da8270793d2};
+// The engine's spin lock (0x14379B980; 2.50: 0x1422CA300, reached through a
+// wrapper, 0x141FFAD60, hash 2588612770, gone from 2.51's list): (lock), held
+// as 0xFF, released by a store of 0 to the lock's byte.
+constexpr Code kLock{"the engine's spin lock", 4056026290, 0x147, 0x0a542aa2026bd07b};
 
 using EnableAllFn = void (*)(void *);
 using SpawnFn = void (*)(void *, void *, char);
-using MarkFn = void (*)(void *);
-using LockFn = void **(*)(void **, void *);
+using LockFn = void (*)(void *);
 
 // 0 not checked, 1 on, 2 off.
 std::atomic<int> g_state{0};
@@ -145,7 +166,6 @@ std::string g_spawnWhy = "not installed";
 // Read by the hook on the crowd's job thread.
 std::atomic_bool g_spawnHeld{false};
 std::atomic<std::uint64_t> g_spawnsHeld{0};
-MarkFn g_mark = nullptr;
 LockFn g_lock = nullptr;
 // Game thread.
 std::uint64_t g_marked = 0;
@@ -171,7 +191,7 @@ bool Same(const char *what, std::uintptr_t at, const std::array<std::uint8_t, N>
   std::string seen;
   for (std::size_t i = 0; i < N; ++i)
     seen += std::format("{:02x}", reinterpret_cast<const std::uint8_t *>(at)[i]);
-  log::Error("crowd spawners: {} differs from 2.50 (exe+0x{:X}: {})", what, at - Base(), seen);
+  log::Error("crowd: {} differs from 2.51 (exe+0x{:X}: {})", what, at - Base(), seen);
   return false;
 }
 
@@ -182,7 +202,7 @@ std::uint64_t Digest(std::uintptr_t at, std::size_t size) {
   return h;
 }
 
-// The function of `code` in this game, 0 if it is not 2.50's (said once).
+// The function of `code` in this game, 0 if it is not 2.51's (said once).
 std::uintptr_t Measured(std::string_view feature, const Code &code) {
   const auto at = Follow(FindAddress(feature, code.what, code.hash));
   if (!at)
@@ -192,7 +212,7 @@ std::uintptr_t Measured(std::string_view feature, const Code &code) {
     return 0;
   }
   if (const auto seen = Digest(at, code.size); seen != code.digest) {
-    log::Error("{}: {} differs from 2.50 (exe+0x{:X}, digest {:016x})", feature, code.what,
+    log::Error("{}: {} differs from 2.51 (exe+0x{:X}, digest {:016x})", feature, code.what,
                at - Base(), seen);
     return 0;
   }
@@ -265,21 +285,50 @@ std::uint8_t *Manager(std::uint8_t *crowd, std::uint32_t i) {
   return *reinterpret_cast<std::uint8_t **>(crowd + kManagers + i * sizeof(void *));
 }
 
+// RegisterEntity's drop mark, as it does it inline on 2.51: the state's +0xD0
+// set under the state's own lock.
+void MarkDropped(std::uint8_t *state) {
+  auto *lock = state + kStateLock;
+  g_lock(lock);
+  *reinterpret_cast<volatile std::uint8_t *>(state + kStateDropped) = 1;
+  _InterlockedExchange8(reinterpret_cast<volatile char *>(lock), 0);
+}
+
+// Whether RegisterEntity's inlined mark is the one measured on 2.51, calling
+// the spin lock `lock`.
+bool MarkMeasured(std::uintptr_t lock) {
+  const auto at = Follow(FindAddress(feature::kCrowdAgents, "RegisterEntity", kRegisterEntity));
+  const auto head = at + kMarkAt, call = head + kMarkHead.size();
+  if (!at || !InGameImage(head) || !InGameImage(call + 5 + kMarkTail.size() - 1))
+    return false;
+  if (!Same("RegisterEntity's drop mark", head, kMarkHead) ||
+      !Same("RegisterEntity's drop mark", call + 5, kMarkTail))
+    return false;
+  std::int32_t rel = 0;
+  std::memcpy(&rel, reinterpret_cast<const void *>(call + 1), sizeof rel);
+  const auto target = call + 5 + static_cast<std::uintptr_t>(static_cast<std::intptr_t>(rel));
+  if (*reinterpret_cast<const std::uint8_t *>(call) != 0xE8 || target != lock) {
+    log::Error("crowd agents: RegisterEntity's drop mark calls exe+0x{:X}, not the spin lock "
+               "exe+0x{:X}",
+               target - Base(), lock - Base());
+    return false;
+  }
+  return true;
+}
+
 // Under the manager's own lock: its agent whose stub's entity is `entity`,
 // marked dropped (lock order as the walk's: the manager's, then the stub's).
 bool MarkIn(std::uint8_t *manager, const void *entity) {
   auto *lock = manager + kAgentsLock;
-  void *holder = nullptr;
-  g_lock(&holder, lock);
+  g_lock(lock);
   bool found = false;
   const auto *agents = *reinterpret_cast<std::uint8_t *const *>(manager + kAgents);
   const auto n = *reinterpret_cast<const std::uint32_t *>(manager + kAgentCount);
   for (std::uint32_t k = 0; agents && n <= kMaxAgents && k < n && !found; ++k) {
     auto *stub = *reinterpret_cast<std::uint8_t *const *>(agents + k * kAgentSize + kAgentStub);
-    const auto *state =
-        stub ? *reinterpret_cast<const std::uint8_t *const *>(stub + kStubState) : nullptr;
+    auto *state = stub ? *reinterpret_cast<std::uint8_t *const *>(stub + kStubState) : nullptr;
     if (state && *reinterpret_cast<const void *const *>(state + kStateEntity) == entity) {
-      g_mark(stub);
+      MarkDropped(state);
       found = true;
     }
   }
@@ -293,8 +342,8 @@ std::string InstallCrowdSpawnHook(const RED4ext::v1::Sdk *sdk, RED4ext::v1::Plug
   const auto spawn = Measured(f, kSpawn);
   const auto update = Measured(f, kManagerUpdate);
   if (!spawn || !update) {
-    g_spawnWhy = "a crowd manager's spawn or update differs from 2.50";
-    return "off (code differs from 2.50)";
+    g_spawnWhy = "a crowd manager's spawn or update differs from 2.51";
+    return "off (code differs from 2.51)";
   }
   g_spawnTarget = reinterpret_cast<void *>(spawn);
   if (!sdk->hooking->Attach(handle, g_spawnTarget, reinterpret_cast<void *>(&SpawnDetour),
@@ -326,34 +375,33 @@ void CheckCrowdSpawners() {
   bool layout = enableAll && update && g_disable && g_enable;
   layout = layout && Same("the crowd's enable", enableAll, kEnableAllCode);
   layout = layout && Same("the crowd's request update", update + kUpdateCountAt, kUpdateCount);
-  // Its crowd at +0xD0 (traffic-police.md §13.158, read live on 2.50).
+  // Its crowd at +0xD0 (traffic-police.md §13.158, read live on 2.50; read in
+  // ChangeDensityModifier on 2.51).
   layout = layout && ClassSizeIs(f, kCommunityClass, kCommunitySize);
 
   // The managers' agents (vehicles.md §13.192): asked by every removal of an
   // entity the population system spawned (RunDisposals).
   const auto a = feature::kCrowdAgents;
   const auto crowdUpdate = Measured(a, kCrowdUpdate);
-  const auto walk = Measured(a, kWalk);
   const auto cleanup = Measured(a, kCleanup);
-  const auto mark = Measured(a, kMark);
   const auto lock = Measured(a, kLock);
+  const auto mark = lock && MarkMeasured(lock);
   const auto managerUpdate = Measured(a, kManagerUpdate);
-  if (layout && crowdUpdate && walk && cleanup && mark && lock && managerUpdate) {
-    g_mark = reinterpret_cast<MarkFn>(mark);
+  if (layout && crowdUpdate && cleanup && mark && lock && managerUpdate) {
     g_lock = reinterpret_cast<LockFn>(lock);
     g_agents = 1;
     FeatureOn(a);
     log::Info("crowd agents: on: an entity a crowd manager has is taken out by that manager");
   } else {
     g_agents = 2;
-    FeatureOff(a, layout ? "the crowd managers' walk, cleanup or drop mark differ from 2.50: "
+    FeatureOff(a, layout ? "the crowd managers' walk, cleanup or drop mark differ from 2.51: "
                            "our own crowd's bodies there are left"
-                         : "the community system's crowd differs from 2.50: our own crowd's "
+                         : "the community system's crowd differs from 2.51: our own crowd's "
                            "bodies there are left");
   }
 
   if (!layout || !g_spawnTarget) {
-    FeatureOff(f, !layout ? std::string("the community system's crowd differs from 2.50")
+    FeatureOff(f, !layout ? std::string("the community system's crowd differs from 2.51")
                           : g_spawnWhy);
     g_state = 2;
     return;

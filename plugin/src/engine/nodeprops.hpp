@@ -1,14 +1,14 @@
 #pragma once
 // World node props (docs/architecture/props.md, "World nodes"; research
-// devices.md §13.212, read on the 2.50 exe): the street's physics clutter is
+// devices.md §13.212, §13.312 for 2.51): the street's physics clutter is
 // mostly bodies of instanced destructible mesh nodes, which have no entity.
 // A node instance holds one physics proxy for all its bodies (+0x160), actor
 // i for instance i; an entPhysicalBodyInterface made on that proxy and actor
 // is that body's for every native the scripts use on an entity's. A node is
 // named in every game by its setup's pose (props::NodeId).
 //
-// The instances are noted as they stream (hooks on every node's attach and
-// detach, a pass-through for any other node); the bodies are read and moved
+// The instances are noted as they stream (hooks on each prop class's own
+// attach and detach); the bodies are read and moved
 // on the game thread only, through the body natives.
 
 // The SDK's headers need its main header first (own group: keep it first).
@@ -23,13 +23,13 @@
 #include <vector>
 
 namespace tandem::plugin::engine {
-// At plugin load: the hooks on WorldNodeInstance_Attach and _Detach and on
-// the instanced node's hit listener, checked against 2.50's code first. For
-// the startup line.
+// At plugin load: every code check (2.51's code), then the hooks on each
+// prop class's own attach and detach (vtable slots 0x168, 0x170) and on the
+// instanced node's hit listener. For the startup line.
 std::string InstallNodePropHooks(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle);
 void RemoveNodePropHooks(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle);
 // The first frame (CheckAccess): the hooks, the RTTI sizes and offsets, the
-// code that reads the proxy and the instances, the body natives' fields.
+// body natives.
 // Off: no node prop is found or held (`node props`).
 void CheckNodeProps();
 

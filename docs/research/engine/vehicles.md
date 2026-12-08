@@ -777,6 +777,13 @@ record.CustomizeCarRims())` (a colour packed as
   writes the placed component (1828854026, `0x14061ddc8`, the move's
   first step too), which the vehicle's update writes back from its rigid
   body every frame. [2.5-static]
+- **Game 2.51** (exe read 2026-12-09): `vehicleBaseObject` still 0xBC0;
+  the move (2933986803) is `0x14261D9A0`, the same arguments, `+0x5F0`,
+  `+0x2D0`, `+0x2D8`, its physics half `0x1426EF390` writing through the
+  physics object's `+0x60` and `+0xD0`; the setter (2592348558) is
+  `0x14261DF20`, its read of `+0x260` at `+0xE` (2.50: `+0x1D`), then
+  `+0x2D0`'s virtual `+0x70` and its `+0x68`. DriveToPoint (3713079867)
+  `0x143A61B20`. [2.51-offline]
 
 ### 13.157 A Dispose during the scene's detach phase: one entity detached on two threads (2026-11-23, game 2.50, exe read)
 
@@ -974,6 +981,21 @@ its parked cars removed 0.5 and 1.2 s before; stack `+0x537154`,
   cannot be told none the population system spawned is removed. Each
   function's whole code is checked by its digest. [unverified]
   The same crash came back with this in: §13.194.
+- **Game 2.51** (exe read 2026-12-09): the walk (1535907055) is inlined
+  into the crowd's update (18551433, `0x142798940`, 0x461 bytes: under
+  each manager's `+0xF8`, agents `+0xD8`/`+0xE4`/0x18, stub `+0x10`; per
+  agent `0x1427B79D0`); the manager's update (2024542248) is `0x1427B8440`
+  (0x5CE), the spawn (3508214325) `0x1427B8D50` (0x300, its only caller
+  the update), the cleanup (1160780740) `0x1427BA1B0` (0x4D8: the state
+  `stub+0x30`, its entity `+0xA8`, the mark `+0xD0` read under the state's
+  lock `+0xD1` held shared, `0x14379B840`). The drop mark (3005747560) and
+  the lock wrapper (2588612770) are gone: the mark is inlined, only into
+  `RegisterEntity` (951721852, `0x142788860`, at +0x60: `state+0xD1`
+  locked by the spin lock, `+0xD0` = 1, released by a store of 0); the spin
+  lock is 4056026290 (`0x14379B980`, (lock), held as 0xFF; on 2.50
+  `0x1422CA300` behind the wrapper). tandem marks the same way (the lock,
+  the byte, the release) behind a check of that inline mark and the
+  digests re-measured on 2.51. [2.51-offline]
 
 ### 13.194 A passer-by hidden from a script tick: the crowd's walk writes through it freed (2026-11-29, game 2.50, exe read, one dump, two live watches)
 
@@ -1187,6 +1209,10 @@ false)` turns its kinematic data (target, and the mass, inertia and
 on kinematic bodies dropped`, at most every 600 frames). Every platform,
   solo too: vanilla's kinematic bodies (a quest's car) are guarded alike.
   [2.5-untested]
+- **Game 2.51's `PhysX3_x64.dll`** (2026-12-09, the instance's file read):
+  same size, every section (`.text`, `.rdata`, `.data`, `.pdata`, `.reloc`
+  …) byte for byte 2.50's; only the file's signature differs. Every RVA and
+  byte above holds. [2.51-offline]
 
 ### 13.239 A held crowd car stays on its lane: the traffic state's lane drive runs whatever else holds the car (2026-12-06, the 2.50 exe decompiled, instance c read live, the scenario logs of 2026-12-01 to 12-06)
 

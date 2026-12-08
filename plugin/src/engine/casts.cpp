@@ -18,7 +18,10 @@
 // EnterWorkspot is scripted and has bytecode; WorkspotGameSystem's
 // PlayInDevice is native and has none). A mismatch answers Unknown, and the
 // script treats Unknown as "casts" (the host does it: nothing of the host's
-// V is moved by a guess).
+// V is moved by a guess). The same on 2.51, read in the running game at its
+// main menu (story.md §13.65): Device.EnterWorkspot's bytecode at +0x80/+0x88
+// (203 bytes), Device's 113 listeners (their callback names its functions),
+// an event class's eventTypeId at +0x2C0.
 
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>

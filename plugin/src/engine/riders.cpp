@@ -19,6 +19,15 @@
 // our places and past its own sphere: one at the sphere's edge was attached
 // in sight and detached out of range every half second (§13.231).
 //
+// Game 2.51 (measured offline on its exe, traffic-police.md §13.231): the read
+// (hash 3607762575), the append (1282348787) and the sphere getter (1268195789)
+// are gone from the address library, inlined: the read into each of its six
+// callers (seven copies, 0x142782B20 the cancelling's leaf, 0x142782D80,
+// 0x1427831B0, 0x142783CC0, 0x142786F20, 0x142789F20), the append into the
+// reference update (0x142781D50). No single function is left to hook, so the
+// feature stays off on 2.51 (kInlinedOn251) until it is reworked for those
+// sites; the 2.50 code below is kept for that work.
+//
 // Behind a check of the measured code (2.50): the append (whole), the forced
 // places' read (whole) and each of its seven calls in the exe, the kind's
 // sphere getter and the sphere test (the thunk does as they do), the reference
@@ -93,6 +102,9 @@ constexpr std::size_t kSpawned = 0x14D;
 constexpr std::size_t kPlayerIn = 0x150;
 constexpr std::uint32_t kMaxPlaces = 3;
 constexpr std::uint64_t kPlacesKeptMs = 2000;
+// Game 2.51 inlined the read, the append and the sphere getter (above): the
+// hooks below would find none of them.
+constexpr bool kInlinedOn251 = true;
 
 // The append, whole (0x35 bytes).
 constexpr std::array<std::uint8_t, 0x35> kAddCode{
@@ -303,6 +315,11 @@ float tandem_riders_margin = tandem::traffic::kRiderHoldMargin;
 namespace tandem::plugin::engine {
 std::string InstallPartnerRiders(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle) {
   const auto f = kFeature;
+  if (kInlinedOn251) {
+    FeatureOff(f, "game 2.51 inlined the population system's forced places' read into its "
+                  "callers (seven copies) and their append: not ported");
+    return "off (not ported to 2.51: the forced places' read is inlined)";
+  }
   const auto update = FindAddress(f, "the population system's reference update", kReferenceUpdate);
   const auto add = FindAddress(f, "the population system's forced places' append", kAddPlace);
   const auto in = FindAddress(f, "the population system's forced places' read", kInPlaces);

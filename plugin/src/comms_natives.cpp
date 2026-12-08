@@ -195,9 +195,10 @@ struct TandemCommsNative : Red::IScriptable {
     cls->GetProperty("name")->GetValuePtr<RED4ext::LocalizationString>(contact.GetPtr())->unk08 =
         name;
   }
-  // gameJournalContact as measured on 2.50 (0xD8 bytes; `name` a
-  // LocalizationString at +0xA0, its text at +0xA8; `type` +0xC8, `avatarID`
-  // +0xCC, `isCallableDefault` +0xD5; the entry's `id` +0x40), else null.
+  // gameJournalContact as measured on 2.50 and the same on 2.51's RTTI (0xD8
+  // bytes; `name` a LocalizationString at +0xA0, its text at +0xA8; `type`
+  // +0xC8, `avatarID` +0xCC, `isCallableDefault` +0xD5; the entry's `id`
+  // +0x40), else null.
   static Red::CClass *ContactClass() {
     static Red::CClass *s_class = []() -> Red::CClass * {
       auto *cls = Red::CRTTISystem::Get()->GetClass("gameJournalContact");

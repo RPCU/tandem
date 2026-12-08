@@ -163,3 +163,63 @@ by bone count, as the CTO mod does at the output node.
 - A component's world transform (+0xE0) stores its position as three
   32-bit fixed-point numbers, 1/131072 m (`WorldPosition`), then the
   rotation quaternion at +0xF0. [2.5-verified]
+
+### 13.284 The remote player's body on 2.51: every function and layout of §3, §4, §13.2–13.3b found again (2026-12-09, the 2.51 exe read and a vanilla 2.51 game at the main menu)
+
+None of these hashes is a jump stub on 2.51; each still names the function
+it named on 2.50, with the same arguments. [2.51-offline]
+
+- **Movement** (puppets.md §3, §13.211): `AttachController` 4018412273 at
+  `0x142239AE0` inlines its slot store (2.50: `0x14022EDC4`): slot
+  `move+0xA8`, the priority rule on `+0xC`, the lock byte `move+0x128`, the
+  outgoing controller's +0x88 then +0x10/+0x18/+0x20 cleared, the incoming
+  one's +0x10 set, +0x80 called, +0x20 = 1, +0x78 with `move+0x270`. Idle
+  `SetAnimation` 2268141838 (`0x14255BFC0`, same code) is the last of the
+  idle controller's 19 slots (vtable `0x14480FA78`; +0x78 is guards.cpp's
+  1165500739, as on 2.50). [2.51-offline]
+- `entIPlacedComponent.worldTransform` has no RTTI description on 2.51; the
+  field is still at +0xE0 (position, fixed point) and +0xF0 (rotation):
+  `GetLocalToWorld` (`0x141810CE0`) and `entEntity.GetWorldPosition`
+  (`0x1417AFC40`, through `transformComponent` +0xB0) read them there.
+  `localTransform` +0xC0 and `parentTransform` +0x90 keep theirs; every
+  other class size and property `CheckMovement` reads is unchanged.
+  [2.51-offline]
+- **Animation driver** (§4): Attach 2624656810 `0x142559C00`, Detach
+  2385973466 `0x142559E30`, Send 2132808949 `0x142559EC0` (copies
+  `AnimationData` +0x0C…+0x38 to the same locomotion feature fields, then
+  calls `ApplyFeature`), `GetAnimLength` 3750304414 `0x1418B00A0`
+  (CName by value). Driver: handles +0x00, +0x10, weak handle +0x20.
+  `ApplyFeature` 316482401 `0x1418AEF80` copies the handle it is given; its
+  caller releases its own after the call (as on 2.50). [2.51-offline]
+- **Pose stream** (§13.3, §13.3b): the entity job 2251364700 `0x1438A6360`
+  (`obj`, params; parameters +0x28 skeleton, +0x30 bone mapping, +0x38
+  pose; graph instances from `obj+0x60` through +0x08, each run by
+  `0x1438A93E0`; local → model space `0x1438B5130`) and the commit
+  2074943978 `0x1438AC3B0` (GI, params, sampled, lod; sampled +0x30
+  transforms, +0x38 float tracks; GI +0x40 the rig). [2.51-offline]
+- Read live on 2.51 (23 animated components, 3 roots, at the main menu):
+  component +0x178 the animated object on root components only, +0x270 the
+  graph instance on all; `[GI+0x40]` the component's rig (an `animRig`,
+  equal to the resource behind the token at +0x140, +0x28); `obj+0x60` the
+  root's graph instance; skeleton (`obj+0x08`) +0x08 count = names' count
+  (+0x20) = pose count (`obj+0x18`, +0x0C), +0x60 a signature; the bone
+  reader 3930267764 (`0x14183B050`) re-resolves by +0x60 and +0x20 as on
+  2.50. [2.51-offline: live layout, no loaded world]
+- **Pose hook**: `animAnimNode_Output` 0x60 bytes, its sample function at
+  vtable `0x1444D2048` +0x128 (`0x140715910`), same arguments. [2.51-offline]
+- **Looks** (appearance.md §5): the customization state's vtable
+  `0x14494EEF0` holds 4921241, 3766105236, 56573295, 110771572 at +0x120,
+  +0x190, +0x1A0, +0x1B0 (`0x1430D0AC0`, `0x1430D1030`, `0x1430D11F0`,
+  `0x1430D13B0`), the getters' arguments and 0x28-byte source entries
+  unchanged; their new offsets +0x78…+0x88 are stack slots. The schedule
+  386815609 (`0x14176E470`): same six arguments, the callback an MSVC
+  `std::function` (impl +0x38, copy slot 0, destroy +0x20). [2.51-offline]
+- **Body slots** (stealth.md §13.46): `entSlotComponent` vtable
+  `0x14468CA50`: +0x28 `0x141732040` builds the name index at +0x150
+  (`0x140419350`: hash = name's high ^ low 32 bits, 0x18-byte nodes, stride
+  +0x1C); +0x180 `0x141730D10` → `0x141731850` sizes the 0x28-byte bindings
+  at +0x140 to `slots` (+0x120, size +0x12C). [2.51-offline]
+- **Pose data, third-person mark**: every RTTI class, size and property
+  they read is unchanged (`gamePuppetPS` 0x78, +0x71, +0x74; the workspot
+  and scene properties of `poses.cpp`). The byte `gamePuppetPS+0x72` is not
+  RTTI and was not found again in code. [2.51-offline]

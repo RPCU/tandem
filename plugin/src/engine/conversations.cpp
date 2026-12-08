@@ -11,8 +11,10 @@
 // questFactsDBCondition.type (Handle<questIFactsDBConditionType>),
 // questVarComparison_ConditionType.factName (String; value 0 and
 // comparisonType Greater, EComparisonType 0, by default: a fact nobody sets
-// is never greater than 0). The scene is loaded by path as scenes.cpp does
-// (ResourceLoader IssueLoadingRequestByPath, 1250309504) and its token held
+// is never greater than 0); the same on 2.51 (RTTI dump). The scene is
+// loaded by path as scenes.cpp does (ResourceLoader IssueLoadingRequest,
+// 2365013187, with the by-path wrapper's request; the wrapper, 1250309504 on
+// 2.50, is inlined in 2.51) and its token held
 // until the freeze ends, so the options closed stay closed in the resource
 // the scene system plays (it asks the loader by path, which answers the
 // resource a token holds). Game thread for every write; the quest hook only
@@ -45,9 +47,12 @@
 namespace tandem::plugin::engine {
 namespace {
 constexpr auto kFeature = feature::kConversationOptions;
-constexpr std::uint32_t kLoadByPath = 1250309504; // ResourceLoader_IssueLoadingRequestByPath
+// Measured on 2.51 (2.50: IssueLoadingRequestByPath, 1250309504): the
+// request the by-path wrapper built, the SDK's ResourceRequest as it defaults.
+constexpr std::uint32_t kLoad = 2365013187; // ResourceLoader_IssueLoadingRequest
 using Token = RED4ext::SharedPtr<RED4ext::ResourceToken<>>;
-using LoadFn = std::uintptr_t (*)(RED4ext::ResourceLoader *, Token &, RED4ext::ResourcePath);
+using LoadFn = std::uintptr_t (*)(RED4ext::ResourceLoader *, Token &,
+                                  const RED4ext::ResourceRequest &);
 using AnyHandle = RED4ext::Handle<RED4ext::ISerializable>;
 
 struct Layout {
@@ -177,7 +182,7 @@ bool CheckConversations() {
                       l.sceneGraph && l.graphNodes && l.nodeId && l.options && l.optionCondition &&
                       l.optionSize >= l.optionCondition + 16 && l.conditionType &&
                       offset(l.comparison, "factName");
-  g_load = Find<LoadFn>(kFeature, "the resource loader's load by path", kLoadByPath);
+  g_load = Find<LoadFn>(kFeature, "the resource loader's load request", kLoad);
   if (!layout) {
     FeatureOff(kFeature, "scnSceneResource, scnSceneGraph, scnChoiceNode(Option), "
                          "questFactsDBCondition or questVarComparison_ConditionType differ from "
@@ -228,8 +233,11 @@ int KeepConversations() {
       closed += held.closed;
       continue;
     }
-    if (!held.token)
-      g_load(loader, held.token, RED4ext::ResourcePath(held.path));
+    if (!held.token) {
+      RED4ext::ResourceRequest request;
+      request.path = RED4ext::ResourcePath(held.path);
+      g_load(loader, held.token, request);
+    }
     if (!held.token || held.token->IsFailed()) {
       held.failed = true;
       log::Warn("conversations: {:#x} ({}) did not load: it stays refused on our V", held.path,

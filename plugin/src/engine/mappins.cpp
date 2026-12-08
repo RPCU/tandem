@@ -15,7 +15,10 @@
 // put-back by the system's own tracker (MappinSystem's TrackMappin,
 // address-library hash 3769177737, the call behind the world map's own
 // TrackMappin native, §13.168). Not yet run by tandem in game: the scenario
-// openworld-guest is its check.
+// openworld-guest is its check. Re-read on 2.51: both hashes kept, their
+// bodies (0x142faeaf0, 0x142fc65d0; no jump stub) do the same with the same
+// offsets (the setter inlines its table lookup; the tracker is the system's
+// vtable +0x220 still), and the RTTI sizes are 2.50's.
 
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>

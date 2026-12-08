@@ -1,20 +1,24 @@
 // (test) A scene started by the scene system's own entry, outside any quest:
-// docs/research/engine/story.md §13.180 (read from the 2.50 exe; how the TV
-// starts its scenes, `GlobalTvSystem_PlayScene` 0x140670d20, and the cut
-// multiplayer's client, 0x142ce8b2c, which this follows call for call).
+// docs/research/engine/story.md §13.180 (read from the 2.50 exe, re-read on
+// 2.51's; how the TV starts its scenes, `GlobalTvSystem_PlayScene`
+// 0x1432868a0 (hash 3398506835), and the cut multiplayer's client,
+// 0x142dafb20 (hash 3618381882), which this follows call for call).
+// Addresses are 2.51's.
 //
-//   CreateSceneInstance (scnSceneSystem vtable +0x230, 0x1405053f8):
+//   CreateSceneInstance (scnSceneSystem vtable +0x230, 0x142de3d30):
 //     (system, out scnSceneInstanceId, u64 resource path, u64 owner,
 //      params*, extra* (0x38 bytes, zero), u8 (unread by both callers),
 //      out CString error) -> out
-//   params: built by its constructor (0x1402cae4c), the entry point's name
-//     set at +0x58 (0x142607754, from {CName, u32 0}), +0xB8 |= 1; its
-//     destructor 0x1402bf4c8. The extra's destructor 0x1401d6f78.
-//   requests (vtable +0x1b0, 0x1409dca60): (system, &instance id,
+//   params: built by its constructor (0x1439aa8f0, (params, u16 0x100)),
+//     the entry point's name inserted in the set at +0x58 (0x1439acc60,
+//     (set, out 16 bytes, &{CName, u32 0})), +0xB8 |= 1; its destructor
+//     0x1427975c0. The extra's three handles (+0x20, +0x10, +0) released
+//     one by one (2.51 inlines the extra's destructor, 0x1401d6f78 on 2.50).
+//   requests (vtable +0x1b0, 0x141c8f440): (system, &instance id,
 //     &{u64 kind, const char *label, 0, 0}, 0): 1 prepare, 2 start, 6 end.
-//   casting (test 3): the dispatcher 0x140381d1c (casting, actor entry: its
+//   casting (test 3): the dispatcher 0x142dbfe30 (casting, actor entry: its
 //     id u32 at +0, its acquisition plan i32 at +0x28, …) -> bool, calls the
-//     bind 0x1401e4138 (casting, performer: id at +0, &resolved {i32 kind,
+//     bind 0x142dc05c0 (casting, performer: id at +0, &resolved {i32 kind,
 //     2 = an entity; EntityID u64 at +8}, u8, …) for each actor found.
 // Every call goes through the system's own vtable, after checking that its
 // slots are these functions: another build turns the feature off.
@@ -46,18 +50,30 @@ namespace tandem::plugin::engine {
 namespace {
 constexpr std::string_view kFeature = feature::kSceneTest;
 
-// Address-library hashes (2.50).
-constexpr std::uint32_t kCreate = 171003153;      // CreateSceneInstance, the vtable's
-constexpr std::uint32_t kRequest = 2083726687;    // the request queue, the vtable's
-constexpr std::uint32_t kParamsCtor = 446828003;  // the create params' constructor
-constexpr std::uint32_t kParamsDtor = 449252836;  // and destructor
-constexpr std::uint32_t kEntrySet = 3259568574;   // params +0x58 from {CName, u32}
-constexpr std::uint32_t kExtraDtor = 731975264;   // the 0x38-byte extra's destructor
-constexpr std::uint32_t kDispatch = 3969919645;   // one actor acquired, by its plan
-constexpr std::uint32_t kBind = 2566022476;       // the acquired entity bound to it
-constexpr std::uint32_t kLoadByPath = 1250309504; // ResourceLoader_IssueLoadingRequestByPath
+// Address-library hashes, measured on 2.51. 2.51 inlines three small
+// functions 2.50 had: the params' constructor wrapper (2.50: 446828003, which
+// passed 0x100), the entry point's setter (2.50: 3259568574, which passed a
+// scratch out) and the extra's destructor (2.50: 731975264); the functions
+// they called are used instead, with what they passed.
+constexpr std::uint32_t kCreate = 171003153;       // CreateSceneInstance, the vtable's
+constexpr std::uint32_t kRequest = 2083726687;     // the request queue, the vtable's
+constexpr std::uint32_t kParamsCtor = 723851351;   // the create params' constructor
+constexpr std::uint32_t kParamsDtor = 449252836;   // and destructor
+constexpr std::uint32_t kEntryInsert = 1911699085; // the entry point into the set at +0x58
+constexpr std::uint32_t kDispatch = 3969919645;    // one actor acquired, by its plan
+constexpr std::uint32_t kBind = 2566022476;        // the acquired entity bound to it
+constexpr std::uint32_t kLoad = 2365013187;        // ResourceLoader_IssueLoadingRequest
 constexpr std::uint32_t kCreateSlot = 0x230, kRequestSlot = 0x1b0;
 constexpr std::uint32_t kEntryAt = 0x58, kFlagsAt = 0xB8;
+constexpr std::uint16_t kParamsMode = 0x100; // the constructor's second argument (+0xBC)
+// The extra's handles (as 2.51's callers release them, last first).
+constexpr std::uint32_t kExtraHandles[] = {0x20, 0x10, 0};
+// The handle release, read out of the params' destructor: its call right
+// after `lea rcx, [rbx+0x78]` (48 8D 4B 78 E8 rel32; at +0x2d on 2.51, +0x32
+// on 2.50: 0x140a73b80, 0x1401a1a68), the same function 2.51's callers
+// release the extra's handles with.
+constexpr std::uint8_t kReleaseCall[] = {0x48, 0x8D, 0x4B, 0x78, 0xE8};
+constexpr std::size_t kReleaseScan = 0x60;
 // An owner hash no quest phase uses: "tand" and a play counter.
 constexpr std::uint64_t kOwnerBase = 0x74616e6400000000ull;
 constexpr const char *kLabel = "TandemSceneTest";
@@ -85,18 +101,62 @@ using CreateFn = InstanceId *(*)(void *system, InstanceId *out, std::uint64_t re
 using RequestFn = void (*)(void *system, const InstanceId *id, const Request *request,
                            std::uint32_t);
 using ObjectFn = void *(*)(void *object);
-using EntrySetFn = void (*)(void *params, const EntryName *name);
+using CtorFn = void *(*)(void *params, std::uint16_t mode);
+using EntryInsertFn = void (*)(void *set, void *out, const EntryName *name);
+using ReleaseFn = void (*)(void *handle);
 using DispatchFn = std::uint8_t (*)(void *casting, void *actor, void *more);
 using BindFn = void (*)(void *casting, std::int32_t *performer, std::int32_t *resolved,
                         std::uint8_t found, void *spec, void *more);
 using LoadFn = std::uintptr_t (*)(RED4ext::ResourceLoader *,
                                   RED4ext::SharedPtr<RED4ext::ResourceToken<>> &,
-                                  RED4ext::ResourcePath);
+                                  const RED4ext::ResourceRequest &);
 
 std::uintptr_t g_create = 0, g_request = 0;
-ObjectFn g_paramsCtor = nullptr, g_paramsDtor = nullptr, g_extraDtor = nullptr;
-EntrySetFn g_entrySet = nullptr;
+CtorFn g_paramsCtor = nullptr;
+ObjectFn g_paramsDtor = nullptr;
+ReleaseFn g_release = nullptr;
+EntryInsertFn g_entryInsert = nullptr;
 LoadFn g_load = nullptr;
+
+// The function behind a jump stub (2.51's address list points some hashes
+// at a lone `jmp rel32` in front of the body); the address itself otherwise.
+std::uintptr_t FollowStub(std::uintptr_t at) {
+  for (int i = 0; i < 4 && InGameImage(at); ++i) {
+    const auto *code = reinterpret_cast<const std::uint8_t *>(at);
+    if (code[0] != 0xE9)
+      break;
+    std::int32_t rel = 0;
+    std::memcpy(&rel, code + 1, sizeof rel);
+    at = at + 5 + rel;
+  }
+  return at;
+}
+
+// The handle release the params' destructor calls (kReleaseCall), 0 when
+// its code is not as measured.
+std::uintptr_t ReleaseOf(std::uintptr_t dtor) {
+  const auto body = FollowStub(dtor);
+  if (!InGameImage(body) || !InGameImage(body + kReleaseScan + 4))
+    return 0;
+  const auto *code = reinterpret_cast<const std::uint8_t *>(body);
+  for (std::size_t i = 0; i + sizeof kReleaseCall + 4 <= kReleaseScan; ++i) {
+    if (std::memcmp(code + i, kReleaseCall, sizeof kReleaseCall) != 0)
+      continue;
+    std::int32_t rel = 0;
+    std::memcpy(&rel, code + i + sizeof kReleaseCall, sizeof rel);
+    const auto target = body + i + sizeof kReleaseCall + 4 + rel;
+    return InGameImage(target) ? target : 0;
+  }
+  return 0;
+}
+
+void LoadByPath(RED4ext::ResourceLoader *loader,
+                RED4ext::SharedPtr<RED4ext::ResourceToken<>> &token, std::uint64_t path) {
+  // The request 2.50's by-path wrapper built (the SDK's defaults).
+  RED4ext::ResourceRequest request;
+  request.path = RED4ext::ResourcePath(path);
+  g_load(loader, token, request);
+}
 bool g_asked = false; // tandem.ini scene_test (set at load)
 bool g_ok = false;    // CheckSceneTest passed
 
@@ -138,8 +198,8 @@ void *SceneSystem(std::string &why) {
   }
   const auto create = *reinterpret_cast<const std::uintptr_t *>(vtable + kCreateSlot);
   const auto request = *reinterpret_cast<const std::uintptr_t *>(vtable + kRequestSlot);
-  if (create != g_create || request != g_request) {
-    why = std::format("its vtable slots differ from 2.50 (+{:#x} {:#x}, +{:#x} {:#x})", kCreateSlot,
+  if (FollowStub(create) != FollowStub(g_create) || FollowStub(request) != FollowStub(g_request)) {
+    why = std::format("its vtable slots differ from 2.51 (+{:#x} {:#x}, +{:#x} {:#x})", kCreateSlot,
                       create, kRequestSlot, request);
     return nullptr;
   }
@@ -154,11 +214,12 @@ bool CallCreate(void *system, InstanceId *out, std::uint64_t resource, std::uint
                 RED4ext::CString *error, std::uint32_t &faultAt) {
   faultAt = 0;
   __try {
-    g_paramsCtor(params);
+    g_paramsCtor(params, kParamsMode);
     faultAt = 1;
     if (entry) {
       const EntryName name{entry, 0, 0};
-      g_entrySet(params + kEntryAt, &name);
+      alignas(8) std::uint8_t inserted[16] = {}; // {where, whether new}: unread
+      g_entryInsert(params + kEntryAt, inserted, &name);
     }
     *reinterpret_cast<std::uint32_t *>(params + kFlagsAt) |= 1;
     faultAt = 2;
@@ -166,7 +227,8 @@ bool CallCreate(void *system, InstanceId *out, std::uint64_t resource, std::uint
         *reinterpret_cast<const CreateFn *>(*static_cast<std::uintptr_t *>(system) + kCreateSlot);
     create(system, out, resource, owner, params, extra, 0, error);
     faultAt = 3;
-    g_extraDtor(extra);
+    for (const auto at : kExtraHandles)
+      g_release(extra + at);
     g_paramsDtor(params);
     return true;
   } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -352,13 +414,19 @@ bool CheckSceneTest() {
     return false;
   g_create = FindAddress(kFeature, "CreateSceneInstance", kCreate);
   g_request = FindAddress(kFeature, "the scene request queue", kRequest);
-  g_paramsCtor = Find<ObjectFn>(kFeature, "the scene params' constructor", kParamsCtor);
+  g_paramsCtor = Find<CtorFn>(kFeature, "the scene params' constructor", kParamsCtor);
   g_paramsDtor = Find<ObjectFn>(kFeature, "the scene params' destructor", kParamsDtor);
-  g_entrySet = Find<EntrySetFn>(kFeature, "the scene params' entry point", kEntrySet);
-  g_extraDtor = Find<ObjectFn>(kFeature, "the scene create's extra", kExtraDtor);
-  g_load = Find<LoadFn>(kFeature, "the resource loader's load by path", kLoadByPath);
+  g_entryInsert = Find<EntryInsertFn>(kFeature, "the scene params' entry point", kEntryInsert);
+  g_load = Find<LoadFn>(kFeature, "the resource loader's load request", kLoad);
+  if (g_paramsDtor) {
+    g_release =
+        reinterpret_cast<ReleaseFn>(ReleaseOf(reinterpret_cast<std::uintptr_t>(g_paramsDtor)));
+    if (!g_release)
+      FeatureOff(kFeature, "the scene params' destructor is not as measured on 2.51 (no handle "
+                           "release after +0x78)");
+  }
   bool ok =
-      g_create && g_request && g_paramsCtor && g_paramsDtor && g_entrySet && g_extraDtor && g_load;
+      g_create && g_request && g_paramsCtor && g_paramsDtor && g_entryInsert && g_release && g_load;
   ok = ClassSizeIs(kFeature, "scnSceneResource", 0x2D8) && ok;
   ok = ClassSizeIs(kFeature, "scnActorDef", 0x1E0) && ok;
   ok = ClassSizeIs(kFeature, "scnPlayerActorDef", 0x100) && ok;
@@ -394,7 +462,7 @@ std::string ScenePlay(const std::string &path, const std::string &entry, bool ag
   if (!CallCreate(system, &id, resource, owner, entryName, params, extra, &error, faultAt))
     return std::format("scene play: refused: the create faulted (step {})", faultAt);
   const char *message = error.c_str();
-  // Refused: the system's invalid id ({0, 0, 0xFF, 0} at 0x1439164c8) and an error.
+  // Refused: the system's invalid id ({0, 0, 0xFF, 0}; 0x1439164c8 on 2.50) and an error.
   if (id.internal == 0xFF || (id.scene == 0 && id.hash == 0))
     return std::format("scene play: refused: {} (owner {:#x})",
                        message && *message ? message : "an empty instance id", owner);
@@ -412,7 +480,7 @@ std::string ScenePlay(const std::string &path, const std::string &entry, bool ag
   if (auto *loader = RED4ext::ResourceLoader::Get();
       loader && (g_infoPath != resource || !g_info)) {
     g_info = {};
-    g_load(loader, g_info, RED4ext::ResourcePath(resource));
+    LoadByPath(loader, g_info, resource);
     g_infoPath = resource;
   }
   NoteTestScene(resource);
@@ -447,7 +515,7 @@ std::string SceneInfo(const std::string &path) {
     return "scene play: info: no resource loader";
   if (g_infoPath != wanted.hash || !g_info) {
     g_info = {};
-    g_load(loader, g_info, wanted);
+    LoadByPath(loader, g_info, wanted.hash);
     g_infoPath = wanted.hash;
   }
   if (!g_info)

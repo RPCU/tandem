@@ -1,10 +1,12 @@
 // World node props (nodeprops.hpp; research devices.md §13.212, measured on
-// the 2.50 exe with tools/re, read-only; RHT's world inspector, MIT, hooks
-// the same two functions by the same hashes).
+// the 2.51 exe offline with tools/re, read-only; §13.312 for 2.51).
 //
 // worldINodeInstance (0x90): its setup's position at +0x30 and orientation
 // at +0x40 (copied verbatim by Initialize), its node's handle at +0x60, its
-// state byte at +0x8C (attached: 0x20). worldInstancedDestructibleMeshNodeInstance
+// state byte at +0x8C (attached: 0x20; 0x04 while its attach runs). 2.50's
+// WorldNodeInstance_Attach and _Detach (RHT's names) are inlined in 2.51:
+// each prop class's own attach and detach (vtable slots 0x168, 0x170) are
+// hooked instead. worldInstancedDestructibleMeshNodeInstance
 // (0x230): its physics proxy id at +0x160 (u32), read by its attach (vtable
 // slot 0x168), which walks the node's instanceTransforms (the array's size
 // at node +0xC4) and reads the proxy's actor i for instance i.
@@ -17,7 +19,9 @@
 // hit listener at +0x100 (slot 2 of its vtable). An entity's
 // entPhysicalDestructionComponent (0x340): its proxy id at +0x310, read by
 // its own CreatePhysicalBodyInterface; its actors are the whole before its
-// fracture, its pieces after (research §13.222).
+// fracture, its pieces after (research §13.222). A proxy's actor count
+// (2.50's PhysicsProxy_GetNumActors, inlined in 2.51): its object's vtable
+// +0x48, the object looked up as the ragdoll's read does.
 
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>
@@ -46,6 +50,7 @@
 #include <mutex>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 
 namespace tandem::plugin::engine {
 namespace {
@@ -60,6 +65,7 @@ constexpr std::size_t kOrientation = 0x40; // Quaternion
 constexpr std::size_t kNode = 0x60;        // handle: the node
 constexpr std::size_t kState = 0x8C;       // byte
 constexpr std::uint8_t kAttached = 0x20;
+constexpr std::uint8_t kAttaching = 0x04;    // set around the class's own attach
 constexpr std::size_t kInstanceCount = 0xC4; // u32, the node's instanceTransforms' size
 constexpr std::size_t kInstanceData = 0xB8;  // the node's instanceTransforms' data (0x20 each)
 constexpr std::size_t kListener = 0x100;     // the instanced node's hit listener
@@ -78,35 +84,40 @@ constexpr std::size_t kDamageScale = 0x124; // 255 / damageEndurance
 constexpr std::size_t kBodyProxy = 0x40;    // entPhysicalBodyInterface
 constexpr std::size_t kBodyActor = 0x44;
 constexpr std::size_t kAttachSlot = 0x168 / 8; // the instance's own attach
+constexpr std::size_t kActorCount = 0x48;      // a physics proxy object's vtable: its actors
 // Nodes read per NodeTouches call: those near V (a few hundred, research
 // §13.171) within a few tenths of a second at 60 frames.
 constexpr std::size_t kPerCall = 32;
 // A node farther than this past the radius holds no body within it.
 constexpr float kNodeReach = 10.f;
 
-// Address-library hashes (2.50).
-constexpr std::uint32_t kAttachHash = 3515291207;       // WorldNodeInstance_Attach
-constexpr std::uint32_t kDetachHash = 3473806907;       // WorldNodeInstance_Detach
+// Address-library hashes (2.51; 2.50's WorldNodeInstance_Attach 3515291207,
+// _Detach 3473806907 and PhysicsProxy_GetNumActors 1627852665 are gone).
 constexpr std::uint32_t kOnAttachHash = 3963887076;     // the instanced node's attach (slot 0x168)
 constexpr std::uint32_t kInitializeHash = 624308217;    // WorldNodeInstance_Initialize
 constexpr std::uint32_t kGetTransformHash = 2774868580; // entPhysicalBodyInterface.GetTransform
 constexpr std::uint32_t kHitHash = 1292248277;          // the instanced node's hit listener
-constexpr std::uint32_t kNumActorsHash = 1627852665;    // PhysicsProxy_GetNumActors
+constexpr std::uint32_t kLookupHash = 1570510966;       // physics: the object of a proxy id
+constexpr std::uint32_t kRagdollApplyHash =
+    352523151; // the ragdoll's apply: an actor count inlined
 
-// The node classes whose bodies are props: their physics proxy, their
-// attach (the one that reads it), how their bodies are counted.
+// The node classes whose bodies are props: their physics proxy, their own
+// attach (the one that reads it) and detach (vtable slots 0x168 and 0x170,
+// both hooked), how their bodies are counted.
 enum class Kind : std::uint8_t { Instanced, Dynamic, Pieces };
 struct NodeClass {
   const char *name;
   std::uint32_t size;
   std::size_t proxy;
   std::uint32_t attachHash;
+  std::uint32_t detachHash;
   Kind kind;
 };
 constexpr NodeClass kClasses[] = {
-    {"worldInstancedDestructibleMeshNodeInstance", 0x230, 0x160, kOnAttachHash, Kind::Instanced},
-    {"worldDynamicMeshNodeInstance", 0x1B0, 0x108, 1233000486, Kind::Dynamic},
-    {"worldPhysicalDestructionNodeInstance", 0x240, 0x1E8, 1000610741, Kind::Pieces},
+    {"worldInstancedDestructibleMeshNodeInstance", 0x230, 0x160, kOnAttachHash, 3903528408,
+     Kind::Instanced},
+    {"worldDynamicMeshNodeInstance", 0x1B0, 0x108, 1233000486, 1183651866, Kind::Dynamic},
+    {"worldPhysicalDestructionNodeInstance", 0x240, 0x1E8, 1000610741, 944970665, Kind::Pieces},
 };
 constexpr std::size_t kClassCount = std::size(kClasses);
 
@@ -116,11 +127,21 @@ struct Code {
   std::size_t size;
   std::uint64_t digest;
 };
-constexpr Code kAttach{"a node's attach", kAttachHash, 0x2F, 0xb5f4bdbf2f78c1ce};
-constexpr Code kDetach{"a node's detach", kDetachHash, 0x38, 0xedca4050f598a26c};
-constexpr Code kGetTransform{"a body's GetTransform", kGetTransformHash, 0x73, 0x99c8d0cfb6baf19a};
-constexpr Code kHit{"the instanced node's hit", kHitHash, 0x402, 0xc6e52053f4144e83};
-constexpr Code kNumActors{"a proxy's actor count", kNumActorsHash, 0x40, 0x9b4e68278310c8a0};
+// Measured on 2.51 (each function up to its first int3 padding; 2.50's
+// digests were of its own code).
+constexpr Code kDetaches[] = {
+    {"the instanced node's detach", 3903528408, 0xCD, 0x359b832bb9ce7ee6},
+    {"a dynamic mesh node's detach", 1183651866, 0x15C, 0xc5093fd678e13bf3},
+    {"a physical destruction node's detach", 944970665, 0x1D9, 0xe6d961c93777f20b},
+};
+static_assert(std::size(kDetaches) == std::size(kClasses));
+constexpr Code kGetTransform{"a body's GetTransform", kGetTransformHash, 0xD7, 0x93dd09e563ca48f3};
+constexpr Code kHit{"the instanced node's hit", kHitHash, 0x715, 0xe4d2f0f476143ad2};
+// The object of a proxy id (its handle let go before it returns).
+constexpr Code kLookup{"a proxy's object", kLookupHash, 0x5D, 0x0a99dd0af531c59d};
+// The ragdoll's apply up to its actor count: the same lookup (manager and
+// call) as kLookup's, then `call [rax+48h]` on the object.
+constexpr Code kNumActors{"a proxy's actor count", kRagdollApplyHash, 0x5D, 0xb944ce06dce7092a};
 
 // Stretches of code (no relative operands) as measured.
 struct Bytes {
@@ -129,27 +150,34 @@ struct Bytes {
   std::size_t offset;
   const char *hex;
 };
+// Measured on 2.51 (2.50: the same reads at other offsets, research §13.212,
+// §13.213, §13.222).
 constexpr Bytes kBytes[] = {
-    // mov ecx,[rdi+0x160]: the instanced node's proxy.
-    {"the instanced node's attach (its proxy)", kOnAttachHash, 0xB9, "8b8f60010000"},
-    // mov esi,[rax+0xC4]: its node's instance count.
-    {"the instanced node's attach (its instances)", kOnAttachHash, 0xD1, "8bb0c4000000"},
-    // movzx r8d,word [rdi+0x222]: the notices it still sends, passed to the
+    // mov edx,[rsi+0x160]: the instanced node's proxy (checked valid).
+    {"the instanced node's attach (its proxy)", kOnAttachHash, 0x11E, "8b9660010000"},
+    // mov ebx,[rbx+0xC4]: its node's instance count.
+    {"the instanced node's attach (its instances)", kOnAttachHash, 0x138, "8b9bc4000000"},
+    // movzx r8d,word [rsi+0x222]: the notices it still sends, passed to the
     // destructible spots system.
-    {"the instanced node's attach (its notices)", kOnAttachHash, 0x158, "440fb78722020000"},
-    // movups xmm0,[rdx]; mov rsi,rcx; movups [rcx+30],xmm0; mov rdi,r8;
+    {"the instanced node's attach (its notices)", kOnAttachHash, 0x1F4, "440fb78622020000"},
+    // movups xmm0,[rdx]; mov rdi,rdx; movups [rcx+30],xmm0; mov rbx,rcx;
     // movups xmm1,[rdx+10]; movups [rcx+40],xmm1: the setup's pose, verbatim.
     {"a node's initialize (its pose)", kInitializeHash, 0x1E,
-     "0f1002488bf10f114130498bf80f104a100f114940"},
-    // lea rcx,[rsi+0x60]: its node's handle.
-    {"a node's initialize (its node)", kInitializeHash, 0x5D, "488d4e60"},
-    // mov ecx,[rbx+0x108]: a dynamic mesh node's proxy.
-    {"a dynamic mesh node's attach (its proxy)", 1233000486, 0x64, "8b8b08010000"},
-    // mov edx,[rsi+0x1e8]: a physical destruction node's proxy.
-    {"a physical destruction node's attach (its proxy)", 1000610741, 0x157, "8b96e8010000"},
-    // lea rdx,[rdi+0x310]: a destruction component's proxy, as its own
-    // CreatePhysicalBodyInterface reads it.
-    {"a destruction component's body (its proxy)", 1392061280, 0x54, "488d9710030000"},
+     "0f1002488bfa0f114130488bd90f104a100f114940"},
+    // mov [rbx+0x60],rdx: its node's handle (the setup's +0x50, locked).
+    {"a node's initialize (its node)", kInitializeHash, 0xFC, "48895360"},
+    // mov edx,[rbx+0x108]: a dynamic mesh node's proxy (checked valid).
+    {"a dynamic mesh node's attach (its proxy)", 1233000486, 0x8D, "8b9308010000"},
+    // mov edx,[rsi+0x1e8]; mov ecx,[rsi+0x1ec]: a physical destruction
+    // node's proxy and its scene.
+    {"a physical destruction node's attach (its proxy)", 1000610741, 0x22A,
+     "8b96e80100008b8eec010000"},
+    // mov ecx,[rdi+0x310] … mov [rax+40h],ecx … mov [rax+44h],r8d: a
+    // destruction component's proxy put in the body its own (inlined)
+    // CreatePhysicalBodyInterface makes, with the actor asked.
+    {"a destruction component's body (its proxy)", 1392061280, 0x6C, "8b8f10030000"},
+    {"a destruction component's body (its proxy)", 1392061280, 0xA7, "894840"},
+    {"a destruction component's body (its actor)", 1392061280, 0xB7, "44894044"},
 };
 
 using HookFn = std::uintptr_t (*)(void *, void *);
@@ -166,18 +194,21 @@ static_assert(sizeof(Hit) == 0x20);
 // second index (its shape, likely); no result. The instanced node's own
 // zeroes r9 before any read: passed on as given, 0 from our own calls.
 using HitFn = void (*)(void *, const Hit *, std::uint32_t actor, std::uint32_t shape);
-using NumActorsFn = std::uint32_t (*)(std::uint32_t);
+using LookupFn = std::uintptr_t (*)(std::uint32_t);
 
-// Set at load (the hooks), then at the first frame (the rest).
-void *g_attachTarget = nullptr, *g_detachTarget = nullptr, *g_hitTarget = nullptr;
-HookFn g_attachOriginal = nullptr, g_detachOriginal = nullptr;
+// Set at load (the hooks and every code check), then at the first frame
+// (the rest).
+std::array<void *, kClassCount> g_attachTargets{}, g_detachTargets{};
+void *g_hitTarget = nullptr;
+std::array<HookFn, kClassCount> g_attachOriginals{}, g_detachOriginals{};
 // The hit listener as the engine had it (our own wakes and breaks call it,
 // past the shield); g_hit is its address, which a listener's vtable names.
 HitFn g_hitOriginal = nullptr;
 std::string g_why = "not installed";
+// Each class's own attach as measured (before its hook).
 std::array<std::uintptr_t, kClassCount> g_onAttach{};
 HitFn g_hit = nullptr;
-NumActorsFn g_numActors = nullptr;
+LookupFn g_lookup = nullptr;
 // The hooks note instances once the first frame's check passed.
 std::atomic_bool g_on{false};
 std::array<std::atomic<RED4ext::CClass *>, kClassCount> g_classes{};
@@ -227,6 +258,7 @@ std::uint64_t Clock() {
                                         .count());
 }
 
+// One step only: a hooked function's first bytes are the hook's jump.
 std::uintptr_t Follow(std::uintptr_t entry) {
   // A library address may be a jump to the function (`jmp rel32`).
   if (entry && *reinterpret_cast<const std::uint8_t *>(entry) == 0xE9) {
@@ -244,7 +276,8 @@ std::uint64_t Digest(std::uintptr_t at, std::size_t size) {
   return h;
 }
 
-// The function of `code` in this game, 0 if it is not 2.50's (said once).
+// The function of `code` in this game, 0 if it is not 2.51's (said once).
+// Before any hook of ours on it.
 std::uintptr_t Measured(const Code &code) {
   const auto at = Follow(FindAddress(kFeature, code.what, code.hash));
   if (!at)
@@ -254,7 +287,7 @@ std::uintptr_t Measured(const Code &code) {
     return 0;
   }
   if (const auto seen = Digest(at, code.size); seen != code.digest) {
-    log::Error("node props: {} differs from 2.50 (exe+0x{:X}, digest {:016x})", code.what,
+    log::Error("node props: {} differs from 2.51 (exe+0x{:X}, digest {:016x})", code.what,
                at - Base(), seen);
     return 0;
   }
@@ -269,6 +302,7 @@ int Nibble(char c) {
   return -1;
 }
 
+// Before any hook of ours on it.
 bool Same(const Bytes &bytes) {
   const auto base = Follow(FindAddress(kFeature, bytes.what, bytes.hash));
   if (!base)
@@ -280,7 +314,7 @@ bool Same(const Bytes &bytes) {
   for (std::size_t i = 0; i < n; ++i) {
     const int high = Nibble(bytes.hex[2 * i]), low = Nibble(bytes.hex[2 * i + 1]);
     if (high < 0 || low < 0 || at[i] != static_cast<std::uint8_t>(high << 4 | low)) {
-      log::Error("node props: {} differs from 2.50 at +0x{:X}", bytes.what, bytes.offset + i);
+      log::Error("node props: {} differs from 2.51 at +0x{:X}", bytes.what, bytes.offset + i);
       return false;
     }
   }
@@ -316,12 +350,27 @@ int KindOf(void *instance) {
   return -1;
 }
 
-// On whatever thread streams the world: the engine's attach, then the
-// instance noted. No engine call under our lock; no log.
-std::uintptr_t AttachDetour(void *instance, void *context) {
-  const auto result = g_attachOriginal(instance, context);
+// A proxy's actor count (0: no object): its object's vtable +0x48, as the
+// engine's own (inlined) count calls it (kNumActors).
+std::uint32_t NumActors(std::uint32_t proxy) {
+  const auto object = g_lookup ? g_lookup(proxy) : 0;
+  if (!object)
+    return 0;
+  const auto vtable = Read<std::uintptr_t>(reinterpret_cast<const void *>(object), 0);
+  if (!InGameImage(vtable))
+    return 0;
+  using CountFn = std::uint32_t (*)(std::uintptr_t);
+  const auto count = Read<std::uintptr_t>(reinterpret_cast<const void *>(vtable), kActorCount);
+  return InGameImage(count) ? reinterpret_cast<CountFn>(count)(object) : 0;
+}
+
+// On whatever thread streams the world: the class's own attach (inside the
+// engine's attach, which sets kAttaching around it and kAttached after),
+// then the instance noted. No engine call under our lock; no log.
+template <std::size_t K> std::uintptr_t AttachDetour(void *instance, void *context) {
+  const auto result = g_attachOriginals[K](instance, context);
   const int kind = g_on.load(std::memory_order_relaxed) ? KindOf(instance) : -1;
-  if (kind >= 0 && (Read<std::uint8_t>(instance, kState) & kAttached)) {
+  if (kind == static_cast<int>(K) && (Read<std::uint8_t>(instance, kState) & kAttaching)) {
     const auto name = NameOf(instance);
     const auto at = Read<RED4ext::Vector4>(instance, kPosition);
     // Its weak handle (the instance's own, made with it): taken and, when
@@ -342,7 +391,8 @@ std::uintptr_t AttachDetour(void *instance, void *context) {
   return result;
 }
 
-std::uintptr_t DetachDetour(void *instance, void *context) {
+// The class's own detach (the engine's calls it while kAttached is set).
+template <std::size_t K> std::uintptr_t DetachDetour(void *instance, void *context) {
   RED4ext::WeakHandle<RED4ext::ISerializable> dropped;
   {
     std::lock_guard _(g_lock);
@@ -357,8 +407,14 @@ std::uintptr_t DetachDetour(void *instance, void *context) {
     if (std::erase_if(g_shields, [&](const Shield &s) { return s.instance == instance; }))
       g_shieldCount.store(g_shields.size(), std::memory_order_relaxed);
   }
-  return g_detachOriginal(instance, context);
+  return g_detachOriginals[K](instance, context);
 }
+
+template <std::size_t... K> constexpr auto Detours(std::index_sequence<K...>) {
+  return std::pair{std::array<HookFn, sizeof...(K)>{&AttachDetour<K>...},
+                   std::array<HookFn, sizeof...(K)>{&DetachDetour<K>...}};
+}
+constexpr auto kDetours = Detours(std::make_index_sequence<kClassCount>{});
 
 // On whatever thread physics reports a hit on an instanced node's instance:
 // a shielded instance's hit is handed on as a wake alone (no impulse, none
@@ -408,8 +464,12 @@ bool Hold(const RED4ext::WeakHandle<RED4ext::ISerializable> &weak, std::uint8_t 
   if (!(instance[kState] & kAttached))
     return false;
   const auto vtable = Read<std::uintptr_t>(instance, 0);
-  if (!InGameImage(vtable) ||
-      Follow(reinterpret_cast<const std::uintptr_t *>(vtable)[kAttachSlot]) != g_onAttach[kind])
+  if (!InGameImage(vtable))
+    return false;
+  // The slot names the attach itself (whose first bytes are our hook's jump
+  // now: not followed), or a jump to it.
+  const auto slot = reinterpret_cast<const std::uintptr_t *>(vtable)[kAttachSlot];
+  if (slot != g_onAttach[kind] && Follow(slot) != g_onAttach[kind])
     return false;
   const auto &cls = kClasses[kind];
   out.instance = instance;
@@ -424,7 +484,7 @@ bool Hold(const RED4ext::WeakHandle<RED4ext::ISerializable> &weak, std::uint8_t 
   } else if (cls.kind == Kind::Dynamic) {
     bodies = 1;
   } else {
-    bodies = g_numActors(out.proxy);
+    bodies = NumActors(out.proxy);
   }
   out.bodies = std::min<std::uint32_t>(bodies, static_cast<std::uint32_t>(props::kMaxNodeBodies));
   return true;
@@ -605,39 +665,72 @@ bool Find(std::uint64_t node, Held &held) {
 }
 } // namespace
 
+namespace {
+// Every hook of ours let go (at load, after a refusal; at unload).
+void Unhook(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle) {
+  for (auto *targets : {&g_attachTargets, &g_detachTargets})
+    for (auto *&target : *targets) {
+      if (target)
+        sdk->hooking->Detach(handle, target);
+      target = nullptr;
+    }
+  if (g_hitTarget)
+    sdk->hooking->Detach(handle, g_hitTarget);
+  g_hitTarget = nullptr;
+}
+
+// Every function this feature reads the code of, checked before any hook
+// (a hooked function's first bytes are the hook's): false names the first.
+bool CodeChecked(std::uintptr_t &hit) {
+  bool ok = true;
+  for (const auto &bytes : kBytes)
+    ok = Same(bytes) && ok; // every mismatch named at once
+  for (std::size_t k = 0; k < kClassCount; ++k) {
+    g_onAttach[k] = Follow(FindAddress(kFeature, kClasses[k].name, kClasses[k].attachHash));
+    ok = g_onAttach[k] != 0 && Measured(kDetaches[k]) != 0 && ok;
+  }
+  ok = Measured(kGetTransform) != 0 && ok;
+  g_lookup = reinterpret_cast<LookupFn>(Measured(kLookup));
+  ok = g_lookup && Measured(kNumActors) != 0 && ok;
+  hit = Measured(kHit);
+  return ok && hit;
+}
+} // namespace
+
 std::string InstallNodePropHooks(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle) {
-  const auto attach = Measured(kAttach), detach = Measured(kDetach);
-  if (!attach || !detach) {
-    g_why = "a node's attach or detach differs from 2.50";
-    return "off (code differs from 2.50)";
+  std::uintptr_t hit = 0;
+  if (!CodeChecked(hit)) {
+    g_why = "the world nodes' code differs from 2.51";
+    return "off (code differs from 2.51)";
   }
-  g_attachTarget = reinterpret_cast<void *>(attach);
-  g_detachTarget = reinterpret_cast<void *>(detach);
-  if (!sdk->hooking->Attach(handle, g_attachTarget, reinterpret_cast<void *>(&AttachDetour),
-                            reinterpret_cast<void **>(&g_attachOriginal))) {
-    g_attachTarget = g_detachTarget = nullptr;
-    g_why = "could not hook a node's attach";
-    return "off (hook refused)";
+  // Each class's own attach and detach (the engine's attach and detach that
+  // call them are inlined in 2.51), then the hit listener: a shielded
+  // instance takes no damage (NodeShield).
+  for (std::size_t k = 0; k < kClassCount; ++k) {
+    auto *attach = reinterpret_cast<void *>(g_onAttach[k]);
+    auto *detach = reinterpret_cast<void *>(Measured(kDetaches[k]));
+    if (!sdk->hooking->Attach(handle, attach, reinterpret_cast<void *>(kDetours.first[k]),
+                              reinterpret_cast<void **>(&g_attachOriginals[k]))) {
+      Unhook(sdk, handle);
+      g_why = std::format("could not hook {}'s attach", kClasses[k].name);
+      return "off (hook refused)";
+    }
+    g_attachTargets[k] = attach;
+    if (!sdk->hooking->Attach(handle, detach, reinterpret_cast<void *>(kDetours.second[k]),
+                              reinterpret_cast<void **>(&g_detachOriginals[k]))) {
+      Unhook(sdk, handle);
+      g_why = std::format("could not hook {}'s detach", kClasses[k].name);
+      return "off (hook refused)";
+    }
+    g_detachTargets[k] = detach;
   }
-  if (!sdk->hooking->Attach(handle, g_detachTarget, reinterpret_cast<void *>(&DetachDetour),
-                            reinterpret_cast<void **>(&g_detachOriginal))) {
-    sdk->hooking->Detach(handle, g_attachTarget);
-    g_attachTarget = g_detachTarget = nullptr;
-    g_why = "could not hook a node's detach";
-    return "off (hook refused)";
-  }
-  // The hit listener: a shielded instance takes no damage (NodeShield).
-  const auto hit = Measured(kHit);
-  if (!hit || !sdk->hooking->Attach(handle, reinterpret_cast<void *>(hit),
-                                    reinterpret_cast<void *>(&HitDetour),
-                                    reinterpret_cast<void **>(&g_hitOriginal))) {
-    sdk->hooking->Detach(handle, g_attachTarget);
-    sdk->hooking->Detach(handle, g_detachTarget);
-    g_attachTarget = g_detachTarget = nullptr;
+  if (!sdk->hooking->Attach(handle, reinterpret_cast<void *>(hit),
+                            reinterpret_cast<void *>(&HitDetour),
+                            reinterpret_cast<void **>(&g_hitOriginal))) {
+    Unhook(sdk, handle);
     g_hitOriginal = nullptr;
-    g_why = hit ? "could not hook the instanced node's hit"
-                : "the instanced node's hit differs from 2.50";
-    return hit ? "off (hook refused)" : "off (code differs from 2.50)";
+    g_why = "could not hook the instanced node's hit";
+    return "off (hook refused)";
   }
   g_hitTarget = reinterpret_cast<void *>(hit);
   g_why.clear();
@@ -646,13 +739,7 @@ std::string InstallNodePropHooks(const RED4ext::v1::Sdk *sdk, RED4ext::v1::Plugi
 
 void RemoveNodePropHooks(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle) {
   g_on = false;
-  if (g_attachTarget)
-    sdk->hooking->Detach(handle, g_attachTarget);
-  if (g_detachTarget)
-    sdk->hooking->Detach(handle, g_detachTarget);
-  if (g_hitTarget)
-    sdk->hooking->Detach(handle, g_hitTarget);
-  g_attachTarget = g_detachTarget = g_hitTarget = nullptr;
+  Unhook(sdk, handle);
   g_shieldCount = 0;
   std::unordered_map<std::uint64_t, Noted> dropped;
   std::lock_guard _(g_lock);
@@ -663,7 +750,7 @@ void RemoveNodePropHooks(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle 
 
 void CheckNodeProps() {
   const auto f = kFeature;
-  if (!g_attachTarget || !g_detachTarget) {
+  if (!g_hitTarget) {
     FeatureOff(f, g_why);
     return;
   }
@@ -674,17 +761,12 @@ void CheckNodeProps() {
   ok = ClassSizeIs(f, kDestructionClass, 0x340) && ok;
   ok = PropertyAt(f, kNodeClass, "instanceTransforms", 0xB8) && ok;
   ok = PropertyAt(f, kNodeClass, "systemsToNotifyFlags", kNotifyAsked) && ok;
-  for (const auto &bytes : kBytes)
-    ok = Same(bytes) && ok; // every mismatch named at once
-  ok = Measured(kGetTransform) != 0 && ok;
   // Measured at load, before its hook (its first bytes are the hook's now).
   g_hit = reinterpret_cast<HitFn>(g_hitTarget);
-  g_numActors = reinterpret_cast<NumActorsFn>(Measured(kNumActors));
-  ok = g_hit && g_hitOriginal && g_numActors && ok;
+  ok = g_hit && g_hitOriginal && g_lookup && ok;
   auto *rtti = RED4ext::CRTTISystem::Get();
   std::array<RED4ext::CClass *, kClassCount> classes{};
   for (std::size_t k = 0; k < kClassCount; ++k) {
-    g_onAttach[k] = Follow(FindAddress(f, kClasses[k].name, kClasses[k].attachHash));
     classes[k] = rtti->GetClass(kClasses[k].name);
     ok = g_onAttach[k] && classes[k] && ok;
   }
@@ -698,14 +780,14 @@ void CheckNodeProps() {
     }
   }
   if (!ok || !g_bodyClass || !g_destructionClass) {
-    FeatureOff(f, "the world nodes' layout or code differs from 2.50");
+    FeatureOff(f, "the world nodes' layout differs from 2.51");
     return;
   }
   for (std::size_t k = 0; k < kClassCount; ++k)
     g_classes[k] = classes[k];
   g_on = true;
   FeatureOn(f);
-  log::Info("node props: on (2.50 layout: instanced destructible, dynamic mesh and physical "
+  log::Info("node props: on (2.51 layout: instanced destructible, dynamic mesh and physical "
             "destruction nodes; a body is its node proxy's actor)");
 }
 
@@ -795,12 +877,12 @@ std::uint32_t DestructionProxy(RED4ext::IScriptable *component) {
 
 std::uint32_t Pieces(RED4ext::IScriptable *component) {
   const auto proxy = DestructionProxy(component);
-  return proxy ? g_numActors(proxy) : 0;
+  return proxy ? NumActors(proxy) : 0;
 }
 
 Red::Handle<Red::IScriptable> PieceBody(RED4ext::IScriptable *component, std::uint32_t piece) {
   const auto proxy = DestructionProxy(component);
-  if (proxy == 0 || piece >= g_numActors(proxy))
+  if (proxy == 0 || piece >= NumActors(proxy))
     return {};
   return MakeBody(proxy, piece);
 }

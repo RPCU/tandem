@@ -5,7 +5,9 @@
 // its last argument. Hooking it gives the local V's final pose to read and a
 // puppet's final pose to overwrite (docs/research/pose-streaming.md).
 //
-// Facts used (game 2.50, read from how the CTO mod finds the same point, see
+// Facts used (game 2.50, the same on 2.51: class size 0x60, the sample
+// function at +0x128 of vtable 0x1444D2048, same arguments; read from how the
+// CTO mod finds the same point, see
 // docs/research/third-person-overhaul.md; no code of it is used):
 //   - the sample function is the vtable slot at +0x128 of animAnimNode_Output;
 //   - void Sample(node, a2, a3, out): *out is the pose;
@@ -280,7 +282,7 @@ bool InstallPoseHook() {
   }
   // The layout the slot was measured on.
   if (outputClass->size != 0x60) {
-    log::Error("pose hook: animAnimNode_Output is 0x{:X} bytes, measured as 0x60 on 2.50",
+    log::Error("pose hook: animAnimNode_Output is 0x{:X} bytes, measured as 0x60 on 2.51",
                outputClass->size);
     return false;
   }

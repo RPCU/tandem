@@ -199,3 +199,13 @@ limit the game crashes (its offsets from 2.31). Re-derived on 2.50 with
   To read in game: the `physics watch:` line at the first pause, then
   `pause: over after N frames, physics backlog peaked at P` after a long
   one. [2.5-untested]
+- **Game 2.51** (exe read 2026-12-09): the global (3885377886) is
+  `0x145205490`; the append, the slot's queue and the slot check (3646232200,
+  3069123790, 3811643879) are inlined and gone from the address list (the
+  append in 356723770 `0x1406B4320`, still `lock xadd [queue+0x40]`
+  unbounded; the getter and the check in 3183549718 `0x1406A3D10`). The
+  queue's creation (2330137828, `0x1406A3580`) shows every offset the watch
+  reads: free bitmap +0x08, used +0x28 (0x100 slots), generations +0x38,
+  queues +0x140, a new queue's count +0x40, 0xFFFF entries of 0x30 from
+  +0x88, the arena at +0x300060. The watch's check is six stretches of it.
+  [2.51-offline]

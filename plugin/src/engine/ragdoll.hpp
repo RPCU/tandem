@@ -2,11 +2,12 @@
 
 // A ragdoll's bodies, read and set the way the game's cut multiplayer
 // replicated them (docs/research/engine/presence.md §13.162, measured on
-// 2.50): entRagdollComponent writes its physics ragdoll's body transforms
-// into an entRagdollComponentReplicatedState (vtable slot 52) and applies
-// one to its ragdoll (slot 53): every body set where the state says, at
-// rest when the state sleeps. Nothing is called through the component's
-// vtable: the two physics functions those slots call are, by hash.
+// 2.51 offline): entRagdollComponent writes its physics ragdoll's body
+// transforms into an entRagdollComponentReplicatedState (vtable slot 52)
+// and applies one to its ragdoll (slot 53): every body set where the state
+// says, at rest when the state sleeps. The read is slot 52's physics
+// function, by hash; the set is slot 53's own function (by hash, 2.51
+// inlined the physics one into it), called on a stand-in of the component.
 
 #include <cstdint>
 #include <string>

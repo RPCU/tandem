@@ -11,7 +11,10 @@
 // instead is tandem::movement::Placer's.
 //
 // The class layout and its 19 virtual functions are an ENGINE ABI (the
-// idle-controller interface, measured on 2.50, docs/research §3): no base
+// idle-controller interface, measured on 2.50 and again on 2.51: the idle
+// controller's vtable is still 19 slots, Mount/Attach/Detach/SetAnimation at
+// the same places, and AttachController writes +0x10, +0x18 and +0x20 as on
+// 2.50; docs/research §3): no base
 // class, no new virtual function, and members before `player` stay put.
 
 // The SDK's headers need its main header first (own group: keep it first).

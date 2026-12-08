@@ -22,7 +22,11 @@ namespace {
 constexpr std::uint32_t kIdleSetAnimation = 2268141838;
 // AttachController(move::Component*, controller*): stores a controller in the
 // move component's one slot (+0xA8), unless the current one's priority (its
-// dword at +0xC) holds (0x14022ED40, research §13.211).
+// dword at +0xC) holds (research §13.211). Measured on 2.51 at 0x142239AE0
+// (2.50: 0x14022ED40, whose slot store 2.51 inlined): same slot, same
+// priority rule, same controller vtable calls (+0x88 detach, +0x80 attach,
+// +0x78 mount). The idle controller's 19-slot vtable is unchanged on 2.51
+// (0x14480FA78; SetAnimation, hash 2268141838, its last slot, same code).
 constexpr std::uint32_t kAttachController = 4018412273;
 constexpr std::size_t kMoveControllerSlot = 0xA8;
 constexpr std::size_t kControllerPriority = 0xC;
@@ -40,7 +44,11 @@ std::atomic<std::uint32_t> g_refused{0};
 // the engine's function.
 std::atomic_bool g_movementOn{false};
 
-// What the detour and the controller read of the SDK's structs (2.50).
+// What the detour and the controller read of the SDK's structs (2.50; the
+// same on 2.51). worldTransform +0xE0 lost its RTTI description on 2.51; the
+// game's code still reads the position there and the rotation at +0xF0
+// (entIPlacedComponent.GetLocalToWorld 0x141810CE0, entEntity.GetWorldPosition
+// 0x1417AFC40 through transformComponent +0xB0).
 static_assert(__builtin_offsetof(RED4ext::ent::IComponent, name) == 0x40);
 static_assert(__builtin_offsetof(RED4ext::ent::IComponent, owner) == 0x50);
 static_assert(__builtin_offsetof(RED4ext::ent::IComponent, id) == 0x60);
@@ -157,7 +165,8 @@ void RemoveHooks(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle) 
 
 bool CheckMovement() {
   // Every check, so the log names each mismatch at once. Class sizes and
-  // property offsets from RTTI, as measured on 2.50 (RED4ext.SDK's structs).
+  // property offsets from RTTI, as measured on 2.50 (RED4ext.SDK's structs)
+  // and unchanged on 2.51.
   const auto f = feature::kMovement;
   bool ok = g_setAnimationTarget != nullptr; // (said at load when not)
   ok = ClassSizeIs(f, "moveComponent", 0x2C0) && ok;
@@ -169,7 +178,12 @@ bool CheckMovement() {
   ok = PropertyAt(f, "entIComponent", "name", 0x40) && ok;
   ok = PropertyAt(f, "entIComponent", "id", 0x60) && ok;
   ok = PropertyAt(f, "entEntity", "customCameraTarget", 0x154) && ok;
-  ok = PropertyAt(f, "entIPlacedComponent", "worldTransform", 0xE0) && ok;
+  // worldTransform (+0xE0, 0x20 bytes) has no RTTI description on 2.51
+  // (2.50: PropertyAt +0xE0): proved by the class size above and the fields
+  // around it, parentTransform +0x90 and localTransform +0xC0 (0x20 bytes,
+  // ending where worldTransform starts).
+  ok = PropertyAt(f, "entIPlacedComponent", "parentTransform", 0x90) && ok;
+  ok = PropertyAt(f, "entIPlacedComponent", "localTransform", 0xC0) && ok;
   // Through the hook's trampoline once hooked (ours always passes it).
   g_attach = g_originalAttach ? g_originalAttach
                               : Find<AttachFn>(f, "AttachController", kAttachController);
@@ -178,7 +192,7 @@ bool CheckMovement() {
   if (ok)
     FeatureOn(f);
   else
-    log::Error("engine layouts differ from 2.50: puppet movement is off for this game version");
+    log::Error("engine layouts differ from 2.51: puppet movement is off for this game version");
   g_movementOn = ok && FeatureIsOn(f);
   return g_movementOn;
 }

@@ -240,6 +240,8 @@ on`, `quest report`, `quest freeze off`): refused-node counts by phase;
   `off`, the held signals resume (a call queued during the freeze rings);
   vendors, metro, apartment, car summon, NCPD hustles still work; no
   crash in the 1 s after `off`. [2.5-untested]
+- On 2.51: the same at new addresses, ExecuteGraph inlined (§13.256).
+  [2.51-offline]
 
 ### 13.16 Story levers in the scripts (2026-11-18, read in final.reds, not run)
 
@@ -333,7 +335,7 @@ For private scenes (`plugin/src/engine/scenes.cpp`,
   and its class never came, nor did any `story scene play` scene's before
   that command asked for its resource itself (b29-b32). tandem now asks the
   loader for it by path (`ResourceLoader_IssueLoadingRequestByPath`,
-  1250309504, as `scenetest.cpp`), holds the token until it is read, and
+  1250309504, as `scenetest.cpp`; inlined in 2.51, §13.270), holds the token until it is read, and
   caches the class. [2.5-verified in game for the miss, 2026-12-05 instance
   a's log; the load for a real scene 2.5-untested]
 - Hiding a puppet with a fade:
@@ -966,6 +968,8 @@ Disable)`**. Both under the +0x30 lock. [2.5-untested]
   guest sees the host's as proxies; a population spawner set to spawn on
   start in such a sector would spawn the guest's own copy (a twin,
   `regions.md` §3). Not yet seen in game. [unverified]
+- On 2.51: the handler's layout and SetMode's as above, at new addresses
+  (§13.256). [2.51-offline]
 
 ### 13.112 The story's gates: the Watson lockdown and Dogtown's gate (2026-11-21, scripts and data read offline, not run)
 
@@ -1149,7 +1153,7 @@ the RTTI dump) on the 2.50 exe; nothing was called in game.
 u64 ownerHash, params*, …, bool, out error String)`. It refuses (the
   empty id) when `(resource, owner)` already runs ("Cannot
   CreateSceneInstance %llu %llu", "Scene already exist!"). The params
-  struct (ctor `0x1402cae4c`, hash 446828003) holds the location at +0
+  struct (ctor `0x1402cae4c`, hash 446828003; 2.51: §13.270) holds the location at +0
   (copied by `0x1402bcaa0`), a mode byte at +0x50, the entry point at
   +0x58, a **context-actor list at +0x98** (`DynArray` of 0x20-byte
   `{kind, EntityID, …}`), flags at +0xB8. [2.5-untested]
@@ -1932,6 +1936,8 @@ index compared). [2.5-ida] (exe, decompiled)
   Neither shows or hides anything itself (the replicated state aside):
   the quest node that calls it does. Hash 3068201805 resolves to the
   vtable 0x14321f808 (`tools/re/addr.py`). [2.5-ida]
+- On 2.51: the same offsets and slots, at new addresses (§13.256).
+  [2.51-offline]
 
 ### 13.216 How a vendor's default dialogue waits for V: its talk choice's reach; where Misty and Viktor stand (2026-12-05, read in the 2.50 archives with `tools/archive/cr2w.py` and `task re:sectors`; not run)
 
@@ -2453,6 +2459,8 @@ the wall."`: `mq033_1_first_grafitti.scene` (`0x1258af3d5ae68c44`,
   +0x22 and +0x4C of its code, at each pass the manager's back pointer.
   `story choices: <path> (<scene>) choice node N: M talk choice(s) closed
 to our V while our quests wait`. [unverified]
+- On 2.51 the pass reads the mask through its address: the reads checked
+  are at +0x29 and +0x37 (§13.256). [2.51-offline]
 - **A story topic's way in**: Viktor's 840.0 "Let's talk Johnny and the
   chip." writes nothing itself; its condition is `q101_ask_victor_ab_chip`
   ≥ 1 (set by `q101_p2_meet_takemura.questphase`) and it leads to hub 9,
@@ -2465,3 +2473,131 @@ to our V while our quests wait`. [unverified]
   `wat_kab_foodshop_02` 21.1 and `wat_kab_netrunner_01` 779.2; an option
   behind a quest's fact leading back to a first hub (Panam's "No problems
   with Kang Tao?", Takemura's 91.x) stays. [2.5-static]
+
+### 13.256 The quest side on 2.51: quest nodes, quest freeze, story choices, quest prefabs, world nodes (2026-12-09, the 2.51 exe 3.0.88.65183 read with tools/re and Ghidra against 2.50's, its RTTI dump; no game run)
+
+For `quests.cpp`, `storychoices.cpp`, `prefabs.cpp`, `worldstate.cpp`.
+
+- **No jump stubs here**: each hash names its body on 2.51 (`Exe.follow`
+  moves none): ExecuteNode 3227858325 `0x142c75160`, CreateContext
+  3144298192 `0x142c474b0`, ExecutePath 2987275044 `0x142c36a40` (root)
+  and 3749393265 `0x142c70eb0`, the options pass 0xD34E2E8C
+  `0x142f2c760`, SetMode 660547284 `0x142c5a150`, `questWorldStateSystem`'s
+  vtable 3068201805 `0x144896140`, its setters 3226605178 `0x142aa90c0`
+  and 1577588875 `0x142aa95c0`. The vtables hold the same addresses
+  (`questRootInstance` `0x1448d9de8` and `questPhaseInstance`
+  `0x1448e1018` +0x120; the world state's slots 55 and 59), so a slot
+  compared with a resolved hash matches as on 2.50. [2.51-offline]
+- **ExecuteNode** (§13.15): the same arguments and returns: 1 at once for
+  a node in the phase's disabled set (read in place: sorted u16 at +0xC8,
+  size +0xD4, a dirty bit at +0xD8) or when the node's vfunc +0x150 says
+  so; then vfuncs +0x158 and +0x160, ctx+1 == 7 forcing 3. Its only
+  caller `0x142c753e0` (630663353) treats 0 (an output node ends the
+  pass), 2 (outputs queued), 1 and 3 (nothing queued) as on 2.50; the work
+  list `0x142c74f50` (855850164) reads the phase's NodePathHash at +0x80.
+  ExecuteGraph (2.50's 779107884) is gone, inlined into its callers: the
+  phase pushed on ctx +0xF8 (`0x142d31eb0`, 8-byte entries, size +0x104),
+  the list run, `dec [ctx+0x104]`. [2.51-offline]
+- **Giving signals back**: both ExecutePath take `(phase, ctx, path, u16
+node, socket, outputs)` and call the child's +0x120 as before.
+  CreateContext builds the context inline (2.50 called its constructor)
+  with the same stores: the phase stack at +0xF8 reserved for 16, the
+  inner object at +0x110, the back pointer at +0x330; 0x340 bytes and the
+  guard after them stand. The quests system's lock +0x60 and root handle
+  +0x68 (`0x142c42bc1`: the lock, then the root's children +0x88).
+  [2.51-offline]
+- **Layouts**: `questPhaseInstance` 0x110 (constructor `0x142c6eb30`:
+  DynArrays at +0x70 and +0x88, the handle at +0x30 cleared),
+  `questNodeDefinition.id` +0x40, `questQuestsSystem` 0x300, the RTTI
+  properties the freeze reads (`questPhaseNodeDefinition.phaseResource`
+  +0x88 and `.phaseGraph` +0x60, `graphGraphResource.graph` +0x40,
+  `graphGraphDefinition.nodes` +0x30,
+  `questWorldDataManagerNodeDefinition.type` +0x48,
+  `scnSceneResource.sceneCategoryTag` +0x290) and every class named: as on
+  2.50. `CResource.path` lost its RTTI description, the field did not
+  move: GetPath, slot 24 of `CResource`'s vtable (`0x144415740`), is `mov
+rax, [rcx+0x30]` on both. [2.51-offline]
+- **Story choices** (§13.252): the options pass now reads the shown set
+  first (`mov edi, [rcx+0xC4]` at +0x29) and walks the mask by its address
+  (`add rcx, 0xC0` at +0x37; `0x141aca0b0` reads the u32 at each option)
+  where 2.50 loaded it once (`mov eax, [rcx+0xC0]` at +0x4C): the startup
+  check reads those two. Same arguments `(node, out, update, context)`.
+  The running node: vtable `0x14492b3e0`, its update (slot 4)
+  `0x142f29090` calls the pass; its constructor `0x142f284b0` keeps id
+  +0x68, options +0x90 (0xA8 each), mask +0xC0, shown +0xC4; its manager
+  (0x70 bytes, made by `0x142f27630`) holds the scene's 32-byte key from
+  +0x08 (the path first), the node in its callback at +0x30, the
+  condition slots at +0x60 (0x20 each). The scene system's +0x118 is still
+  a DynArray of 0x30-byte entries, a handle at +0x18 (its destructor
+  `0x142094600`). [2.51-offline]
+- **Quest prefabs** (§13.111): SetMode keeps the modes at +0xB0 (16
+  bytes each, size +0xBC) and the streaming system at +0xC8; a phase's
+  start counts up (inlined, `0x142c597ba`) and its end down
+  (`0x142c599d0`) in the keys +0x60/+0x6C and counts +0x70; the lock
+  +0x30 (`0x142c595a3`); the handler (0xF0 bytes, constructor
+  `0x142c593d0`) is a handle at system +0x100 (`0x142c3f8c6`).
+  [2.51-offline]
+- **World nodes** (§13.193): slot 55 inserts at +0x70 and stores the byte
+  through the values (+0x80) its lookup returns; slot 59 works on +0xE8
+  (values +0xF8, 0x10 each, `{u64 name, u8 show}`). [2.51-offline]
+- To check in game first: the `engine:` line has quest nodes, quest
+  freeze, story choices, quest prefabs and world nodes on; then a freeze
+  and its give-back (`story-guest`, `story-gigs-apart`), a talk choice
+  closed (`pair-listen-vendor`), `prefabs-guest` / `prefabs-host`, the
+  host's world nodes passed (`pair-hostworld-nodes`), `quest-trace`
+  naming phase resources (the +0x30 reads).
+
+### 13.270 Scenes, conversations, map pins and device casts on 2.51: what moved (2026-12-09, the 2.51 exe read with tools/re and Ghidra, its RTTI dump, the running game at its main menu)
+
+For `scenes.cpp`, `conversations.cpp`, `scenetest.cpp`, `mappins.cpp`,
+`casts.cpp` on 2.51 (exe 3.0.88.65183). Every class these read
+(`questSceneNodeDefinition`, `scnSceneResource`, `scnActorDef`,
+`scnPlayerActorDef`, `scnEntryPoint`, `scnSceneInstanceId`, `scnSceneGraph`,
+`scnSceneGraphNode`, `scnChoiceNode`, `scnChoiceNodeOption`,
+`questFactsDBCondition`, `questVarComparison_ConditionType`,
+`gamemappinsPointOfInterestMappin`, `gamemappinsMappinSystem`,
+`gameJournalContact`) has 2.50's size and property offsets. [2.51-offline]
+
+- **The loader's load by path is inlined.** 2.50's
+  `IssueLoadingRequestByPath` (1250309504, §13.23) is gone from 2.51's
+  address list; its 90 callers call `IssueLoadingRequest` (2365013187,
+  `0x140356500`, no jump stub) with the request the wrapper built: path
+  +0, zero +8/+0x10, word 0x100 at +0x18, -1 at +0x20, zero +0x24/+0x28,
+  which is the SDK's `ResourceRequest` as it defaults. tandem builds it so.
+  `FindTokenFast` (0xC86F39B7, `0x140356830`) inlines its map lookup:
+  `(map, out token, path)`, the key hashed `hi ^ lo`. `CResource.path` lost
+  its RTTI description; 2.51's code still reads a resource's path at +0x30
+  (2412188868, `0x140355cde`). [2.51-offline]
+- **Creating a scene from code** (§13.180): `scnSceneSystem`'s vtable
+  (`0x144914108`) +0x230 is CreateSceneInstance (171003153,
+  `0x142de3d30`) and +0x1b0 the request queue (2083726687, `0x141c8f440`,
+  forwarding the 0x20-byte request to +0x298), the same arguments. The TV
+  (3398506835, `0x1432868a0`) and the cut multiplayer's client
+  (3618381882, `0x142dafb20`) inline three helpers: the params' constructor
+  wrapper (2.50 446828003) calls the constructor 723851351
+  (`0x1439aa8f0`, `(params, u16 0x100)`, 0x100 kept at +0xBC; the same
+  code and hash on 2.50, `0x1402cae6c`); the entry point's setter (2.50 3259568574) is the set insert 1911699085 (`0x1439acc60`, `(params +0x58,
+out {where, new}, &{CName, u32 0})`; 2.50 `0x1411d1168`); the extra's
+  destructor (2.50 731975264) is three handle releases of extra +0x20,
+  +0x10, +0 by `0x140a73b80`, the function the params' destructor (449252836,
+  `0x1427975c0`, unchanged) calls after `lea rcx, [rbx+0x78]`. Params +0xB8
+  |= 1 as before. [2.51-offline]
+- **Casting**: the dispatcher (3969919645, `0x142dbfe30`) still reads the
+  actor's id at +0 and its plan at +0x28 and calls the bind (2566022476,
+  `0x142dc05c0`) with `(casting, performer, resolved {i32 kind, 2 = an
+entity; EntityID +8}, u8, …)`. [2.51-offline]
+- **Map pins** (§13.167, §13.168): `PointOfInterestMappin_SetPhase`
+  (803085170, `0x142faeaf0`) inlines its table lookup with the same
+  offsets (system +0xE0, journal hash +0x8C, table +0x110/+0x118/+0x124/
+  +0x128, 6-byte records, tracked pin +0x1B8); TrackMappin (3769177737,
+  `0x142fc65d0`) is still `gamemappinsMappinSystem`'s vtable (`0x144931198`)
+  +0x220, lock +0x198, id +0x1B8. [2.51-offline]
+- **Device casts** (§13.65), read in the running 2.51 game at its main
+  menu: `CClass` funcs +0x48, listeners +0x1B0 (Device: 113, each callback
+  name one of its functions), an event class's `eventTypeId` +0x2C0
+  (`ActionBool` 1817, others -1); `Device.EnterWorkspot` scripted with 203
+  bytes of bytecode at `CBaseFunction` +0x80/+0x88; `PlayInDevice` and
+  `PlayInDeviceSimple` native. [2.51-offline]
+- To check in game first: `story scene play` (params built by hand), a
+  closed conversation option and a private scene's class (the load
+  request), an NCPD pin's phase and track (openworld-guest).

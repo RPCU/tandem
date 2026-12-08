@@ -1,16 +1,17 @@
 // An NPC body's rarity (rarity.hpp; docs/research/engine/combat.md §13.223,
-// measured on 2.50 with tools/re, read-only).
+// measured on 2.51 offline with tools/re, read-only; 2.50 alike).
 //
 // gamePuppet (0x618 bytes): +0x568 the stats system's handle (set when it
 // attaches), +0x578 a DynArray of the rarity's modifiers put on it (its size
 // at +0x584), +0x588 the rarity, +0x58C its NPCRarity record's id (a
 // TweakDBID: GetNPCRarityRecord reads it, 0 none). The native
-// GetNPCRarity reads +0x588; the record's read (hash 3567983931) checks
-// +0x58C and its length byte +0x590; the apply (hash 1543507853) reads the
-// record through that read, then puts each of its stat modifiers on the
-// body by its entity id through the stats system at +0x568, listing them
-// at +0x578. The code of each is compared with what was measured: any
-// difference turns the feature off.
+// GetNPCRarity reads +0x588; the apply (hash 1543507853) checks +0x58C and
+// its length byte +0x590, reads the record, then puts each of its stat
+// modifiers on the body by its entity id through the stats system at
+// +0x568, listing them at +0x578. (2.50 read the record in a function of
+// its own, hash 3567983931, called by the apply; 2.51 inlined it and
+// dropped the hash.) The code of each is compared with what was measured:
+// any difference turns the feature off.
 
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>
@@ -32,10 +33,9 @@ namespace tandem::plugin::engine {
 namespace {
 constexpr auto kFeature = feature::kNpcRarity;
 
-// Address-library hashes (2.50).
-constexpr std::uint32_t kGetRarity = 2703957113;    // gamePuppet.GetNPCRarity's native
-constexpr std::uint32_t kRarityRecord = 3567983931; // the body's rarity record (by +0x58C)
-constexpr std::uint32_t kApplyRarity = 1543507853;  // its stat modifiers onto the body
+// Address-library hashes (2.51; the same on 2.50).
+constexpr std::uint32_t kGetRarity = 2703957113;   // gamePuppet.GetNPCRarity's native
+constexpr std::uint32_t kApplyRarity = 1543507853; // its record's stat modifiers onto the body
 
 constexpr std::uint32_t kPuppetSize = 0x618;
 constexpr std::uint32_t kStats = 0x568;       // the stats system's handle
@@ -51,16 +51,21 @@ struct Code {
   const char *what;
 };
 
+// Measured on 2.51 (2.50: the record's checks at +0x06/+0x12 of hash
+// 3567983931, the list at +0x2E and the stats system at +0xAC of the apply).
 constexpr Code kCode[] = {
     // mov eax,[rcx+588h]: the rarity.
     {kGetRarity, 0x08, "8b8188050000", "the rarity's read"},
-    // cmp dword [rcx+58Ch],0 … cmp byte [rcx+590h],0: its record's id.
-    {kRarityRecord, 0x06, "83b98c05000000", "the rarity record's read"},
-    {kRarityRecord, 0x12, "80b99005000000", "the rarity record's read"},
-    // lea r14,[rdi+578h]: the list of its modifiers; mov rcx,[rdi+568h]:
+    // cmp dword [rcx+58Ch],0; mov r14,rcx … cmp byte [rcx+590h],0 … mov
+    // rdx,[rcx+58Ch]: its record's id, read for the record.
+    {kApplyRarity, 0x13, "83b98c05000000", "the rarity's apply"},
+    {kApplyRarity, 0x1A, "4c8bf1", "the rarity's apply"},
+    {kApplyRarity, 0x23, "80b99005000000", "the rarity's apply"},
+    {kApplyRarity, 0x30, "488b918c050000", "the rarity's apply"},
+    // lea rcx,[r14+578h]: the list of its modifiers; mov rcx,[r14+568h]:
     // the stats system they go through.
-    {kApplyRarity, 0x2E, "4c8db778050000", "the rarity's apply"},
-    {kApplyRarity, 0xAC, "488b8f68050000", "the rarity's apply"},
+    {kApplyRarity, 0xB2, "498d8e78050000", "the rarity's apply"},
+    {kApplyRarity, 0x215, "498b8e68050000", "the rarity's apply"},
 };
 
 // gamedataNPCRarity's records, by value.
@@ -76,8 +81,16 @@ int Nibble(char c) {
   return -1;
 }
 
+// The function behind a jump stub (a lone jmp rel32: 2.51 puts some
+// address-library entries on one).
+std::uintptr_t Follow(std::uintptr_t entry) {
+  for (int i = 0; i < 4 && entry && *reinterpret_cast<const std::uint8_t *>(entry) == 0xE9; ++i)
+    entry += 5 + *reinterpret_cast<const std::int32_t *>(entry + 1);
+  return entry;
+}
+
 bool CodeMatches(const Code &code) {
-  const auto base = FindAddress(kFeature, code.what, code.hash);
+  const auto base = Follow(FindAddress(kFeature, code.what, code.hash));
   if (!base)
     return false;
   const auto *at = reinterpret_cast<const std::uint8_t *>(base + code.offset);
@@ -86,7 +99,7 @@ bool CodeMatches(const Code &code) {
     const int high = Nibble(p[0]), low = p[1] ? Nibble(p[1]) : -1;
     if (high < 0 || low < 0 || at[i] != static_cast<std::uint8_t>(high << 4 | low)) {
       FeatureOff(kFeature,
-                 std::format("{} differs from 2.50 at +0x{:X}", code.what, code.offset + i));
+                 std::format("{} differs from 2.51 at +0x{:X}", code.what, code.offset + i));
       return false;
     }
   }
@@ -100,20 +113,12 @@ ApplyFn Get() {
     bool ok = ClassSizeIs(kFeature, "gamePuppet", kPuppetSize);
     for (const auto &code : kCode)
       ok = CodeMatches(code) && ok; // every mismatch named
-    // The apply reads the record through the read measured (a call at +0x1C).
-    const auto apply = Resolve(kApplyRarity), read = Resolve(kRarityRecord);
-    if (ok && apply && read) {
-      const auto rel = *reinterpret_cast<const std::int32_t *>(apply + 0x1D);
-      if (*reinterpret_cast<const std::uint8_t *>(apply + 0x1C) != 0xE8 ||
-          apply + 0x21 + rel != read) {
-        FeatureOff(kFeature, "the rarity's apply reads its record elsewhere than in 2.50");
-        ok = false;
-      }
-    }
-    if (!ok)
+    // Called as void (gamePuppet *): its body, past any jump stub.
+    const auto apply = Follow(Resolve(kApplyRarity));
+    if (!ok || !apply)
       return nullptr;
     FeatureOn(kFeature);
-    log::Info("npc rarity: on (2.50: gamePuppet +0x{:X} the rarity, +0x{:X} its record)", kRarity,
+    log::Info("npc rarity: on (2.51: gamePuppet +0x{:X} the rarity, +0x{:X} its record)", kRarity,
               kRarityId);
     return reinterpret_cast<ApplyFn>(apply);
   }();

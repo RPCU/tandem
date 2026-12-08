@@ -1,10 +1,15 @@
 // The guest's quest freeze: a hook on QuestPhaseInstance::ExecuteNode
-// (docs/research/engine-knowledge.md §13.15, read offline on the 2.50 exe).
+// (docs/research/engine-knowledge.md §13.15, read offline on the 2.50 exe;
+// re-read offline on the 2.51 exe, §13.256: the same but for the addresses,
+// 2.51's here, 2.50's in brackets).
 //
 //   ExecuteNode(phase, node, context, inputSocket, outputSockets) -> u8
-//     hash 3227858325 (0x1402b3aa0 on 2.50). Its only direct caller
-//     (0x1402b393c) runs one queued node of ExecuteGraph's work list
-//     (0x140352984, under QuestPhaseInstance_ExecuteGraph 779107884):
+//     hash 3227858325 (0x142c75160, the body, no jump stub [0x1402b3aa0]).
+//     Its only direct caller (0x142c753e0, hash 630663353 [0x1402b393c])
+//     runs one queued node of the graph pass's work list (0x142c74f50, hash
+//     855850164 [0x140352984]); ExecuteGraph (779107884 on 2.50: push the
+//     phase on the context's stack, run the list, pop) is gone from 2.51's
+//     list, inlined into its callers:
 //       0  the node finished; an output node (questOutputNodeDefinition)
 //          ends the graph pass with its socket, other nodes queue their
 //          output sockets;
@@ -12,8 +17,9 @@
 //       1, 3  nothing is queued: the signal stops at this node and the pass
 //          goes on with the other queued nodes. ExecuteNode itself returns
 //          1 for a node its phase has disabled (questDisableableNode in the
-//          phase's set at +0xC8) and when the node's pre-check vfunc +0x150
-//          says so: the engine's own "do nothing here".
+//          phase's sorted u16 set at +0xC8, size +0xD4) and when the node's
+//          pre-check vfunc +0x150 says so: the engine's own "do nothing
+//          here".
 //   So refusing a node = returning 1 without running it. The signal is not
 //   kept anywhere by the engine: tandem keeps it (phase node path, node id,
 //   input socket) and gives it back at the end of the freeze through the
@@ -21,11 +27,12 @@
 //   QuestPhaseExecutor::ExecutePath and OpenWorldSystem, MIT), which runs
 //   that node of that phase as if the signal had just arrived.
 //
-// Layouts (2.50, RTTI sizes checked before the first use; Codeware
-// src/Red/QuestsSystem.hpp for the offsets):
+// Layouts (measured on 2.51, the same as 2.50's; RTTI sizes checked before
+// the first use; Codeware src/Red/QuestsSystem.hpp for the offsets):
 //   questPhaseInstance (0x110): +0x30 Handle<questQuestPhaseResource>,
 //     +0x70 NodePath (DynArray<u16>), +0x80 NodePathHash (u32)
-//   CResource (0x40): +0x30 ResourcePath (u64)
+//   CResource (0x40): +0x30 ResourcePath (u64; 2.51 dropped the property's
+//     description, its GetPath, vtable slot 24, still reads +0x30)
 //   questNodeDefinition (0x48): +0x40 id (u16)
 //   QuestContext (0x340): +0xF8 phaseStack (DynArray<questPhaseInstance*>)
 //   QuestNodeSocket: +0x00 name (CName)
@@ -104,14 +111,18 @@ constexpr std::size_t kNodeSize = 0x48, kNodeId = 0x40;
 constexpr std::size_t kContextSize = 0x340, kContextStack = 0xF8;
 constexpr std::size_t kSystemSize = 0x300, kSystemLock = 0x60, kSystemRoot = 0x68;
 constexpr std::size_t kExecutePathSlot = 0x120 / 8;
-// The function in that slot on 2.50, by address-library hash: the root
-// phase is a questRootInstance (its vtable 0x143699f88 holds 0x140bea3d0
-// there), a plain questPhaseInstance (0x14308a948) holds 0x140bea4c4. A root
-// whose slot holds neither is not called.
+// The function in that slot, by address-library hash, measured on 2.51: the
+// root phase is a questRootInstance (its vtable 0x1448d9de8 holds 0x142c36a40
+// there), a plain questPhaseInstance (0x1448e1018) holds 0x142c70eb0 (2.50:
+// 0x143699f88 holding 0x140bea3d0, 0x14308a948 holding 0x140bea4c4). The
+// hashes name the bodies (no jump stub) and the slots hold the same
+// addresses. A root whose slot holds neither is not called.
 constexpr std::uint32_t kRootExecutePath = 2987275044;
 constexpr std::uint32_t kPhaseExecutePath = 3749393265;
 // The context is not an RTTI class: its 0x340 bytes (Codeware's
-// QuestContext, 2.50) are followed by this many of ours, which the engine's
+// QuestContext; 2.51's CreateContext, 0x142c474b0, builds it inline where
+// 2.50's called its constructor, the same fields, its last store the back
+// pointer at +0x330) are followed by this many of ours, which the engine's
 // CreateContext must leave untouched. A larger context is caught there
 // instead of overrunning the stack, and turns the freeze off.
 constexpr std::size_t kContextGuard = 0x200;
@@ -910,7 +921,7 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
 bool LayoutOk() {
   if (!g_layoutChecked.exchange(true)) {
     // Every check, so the log names each mismatch at once (sizes from RTTI,
-    // measured on 2.50).
+    // measured on 2.51).
     const auto f = feature::kQuestNodes;
     bool ok = ClassSizeIs(f, "questPhaseInstance", kPhaseSize);
     ok = ClassSizeIs(f, "CResource", kResourceSize) && ok;
@@ -919,7 +930,7 @@ bool LayoutOk() {
     g_layoutOk = ok;
     if (!ok)
       log::Error("quest: questPhaseInstance, CResource, questNodeDefinition or questQuestsSystem "
-                 "differ from 2.50: the quest freeze is off (no story sync for a guest)");
+                 "differ from 2.51: the quest freeze is off (no story sync for a guest)");
   }
   return g_layoutOk;
 }
@@ -934,7 +945,7 @@ void *QuestsSystem() {
 }
 
 // The root phase's ExecutePath, when its vtable holds one of the two
-// functions measured on 2.50 in that slot; null (and the freeze off) when not.
+// functions measured on 2.51 in that slot; null (and the freeze off) when not.
 ExecutePathFn ExecutePathOf(void *root) {
   std::uintptr_t vtable = 0, target = 0;
   if (ReadAt(reinterpret_cast<std::uintptr_t>(root), vtable) && InGameImage(vtable) &&
@@ -944,7 +955,7 @@ ExecutePathFn ExecutePathOf(void *root) {
   g_replayOk = false;
   FeatureOff(feature::kQuestFreeze,
              std::format("the root phase's vtable slot +0x{:X} holds {:#x}, not the function "
-                         "measured on 2.50",
+                         "measured on 2.51",
                          kExecutePathSlot * sizeof(void *), target));
   return nullptr;
 }
@@ -980,11 +991,11 @@ int GiveBack(const std::vector<Held> &held) {
   }
   const auto executePath = g_replayOk.load() ? ExecutePathOf(root) : nullptr;
   if (!executePath) {
-    log::Error("quest: this game's quest phases are not laid out as on 2.50: {} held signals "
+    log::Error("quest: this game's quest phases are not laid out as on 2.51: {} held signals "
                "dropped, the guest's own story must reload its last save",
                held.size());
     Degradations::Get().Fallback("quest signals dropped",
-                                 "the quest phases are not laid out as on 2.50");
+                                 "the quest phases are not laid out as on 2.51");
     return -1;
   }
   auto *lock = reinterpret_cast<RED4ext::SharedSpinLock *>(
@@ -1005,7 +1016,7 @@ int GiveBack(const std::vector<Held> &held) {
   if (overrun) {
     g_replayOk = false;
     FeatureOff(feature::kQuestFreeze,
-               std::format("the quest context is larger than the 0x{:X} bytes measured on 2.50 "
+               std::format("the quest context is larger than the 0x{:X} bytes measured on 2.51 "
                            "(written at +0x{:X})",
                            kContextSize, overrun));
     log::Error("quest: {} of {} held signals not given back: the guest's own story must reload "
@@ -1116,7 +1127,7 @@ bool CheckQuests() {
   g_graphNodes = offsetOf("graphGraphDefinition", "nodes");
   g_phaseGraph = offsetOf(kPhaseNode, "phaseGraph");
   if (!nodes)
-    FeatureOff(f, "the quest node hook's layouts differ from 2.50");
+    FeatureOff(f, "the quest node hook's layouts differ from 2.51");
   else if (!missing.empty())
     FeatureOff(f, std::format("no RTTI class {}: a frozen guest's side characters would write "
                               "its story or talk to its V, or Dogtown's open world wait",

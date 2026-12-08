@@ -1380,3 +1380,49 @@ sector's box from the two blocks' `all.streamingblock`).
   A car's contact (25 per unit) or an impulse of about 13 N·s breaks a
   pole: its fracture frees pieces as the proxy's actors, the whole never
   turning dynamic. [2.5-untested]
+
+### 13.312 World node props on 2.51: the attach and detach wrappers inlined, each class's own hooked; the actor count by the proxy's object (2026-12-09, capstone and Ghidra of the 2.51 exe 3.0.88.65183, offline; not run)
+
+- **`WorldNodeInstance_Attach`/`_Detach` are gone** (hashes 3515291207,
+  3473806907): their bodies are inlined in three callers
+  (`0x140E7D824`, `0x140E9FA00`, `0x140E9FBC0`), unchanged: state +0x8C
+  |= 0x84, the instance's vtable slot 0x168, then (& ~4) | 0x30; the
+  detach: while 0x20, |= 0x88, slot 0x170, &= 0xD7, then +0x8D |= 4. So
+  bit 0x04 of +0x8C is set exactly while the class's own attach runs.
+  [2.51-offline]
+- **Each prop class's own attach and detach have hashes** (vtable
+  `0x1446A2D30`, `0x144579F30`, `0x14469D550`, no jump stub; the same
+  hashes on 2.50): `worldInstancedDestructibleMeshNodeInstance` 3963887076
+  (`0x141801260`) and 3903528408 (`0x141801830`),
+  `worldDynamicMeshNodeInstance` 1233000486 (`0x140F21130`) and
+  1183651866 (`0x140F21580`), `worldPhysicalDestructionNodeInstance`
+  1000610741 (`0x1417C0790`) and 944970665 (`0x1417C0CA0`). None of them
+  writes +0x8C bit 0x04. `engine/nodeprops.cpp` hooks those six and notes
+  an instance of exactly that class whose bit 0x04 is set after its
+  attach. [2.51-offline]
+- **Their reads**: the instanced attach checks its proxy (+0x160, at
+  +0x11E) and reads its node's count (+0xC4, at +0x138) and its notices
+  (+0x222, at +0x1F4); the dynamic mesh attach its proxy (+0x108, at
+  +0x8D); the physical destruction attach its proxy and scene (+0x1E8,
+  +0x1EC, at +0x22A); `Initialize` (624308217, `0x140F07B20`) copies the
+  pose verbatim at +0x1E (+0x30, +0x40) and stores the setup's node handle
+  at +0x60 (+0xFC); the destruction component's
+  `CreatePhysicalBodyInterface` (1392061280, `0x1417CF250`) is inlined
+  into a new 0x48-byte interface: its +0x310 into the body's +0x40
+  (+0x6C, +0xA7), the actor into +0x44 (+0xB7). Every RTTI size and
+  property offset the feature names is 2.50's. [2.51-offline]
+- **The hit listener** (1292248277, `0x1417FDAA0`, 0x715 bytes; the
+  listener's vtable slot 2 at `0x1446A2F48`): the same logic as §13.213
+  and §13.215 (woke +0xD8, present +0xF8, controller +0x68 and its
+  +0x118/+0x11C/+0x124/+0x128, the break's return before any impulse,
+  the impulse only when +0x1C ≥ 0, r9 never read). [2.51-offline]
+- **`PhysicsProxy_GetNumActors` is gone** (1627852665), inlined
+  everywhere: a lookup of the proxy's object (the manager at
+  `0x145205488`, `0x1406A3B20`) then its vtable +0x48. The ragdoll's
+  apply (352523151) inlines it so; hash 1570510966 (`0x1406B3E80`) is
+  that lookup, its handle let go before it returns the object. The
+  feature counts by that lookup and +0x48. [2.51-offline]
+- Body natives (`GetLinearVelocity`, `SetLinearVelocity`,
+  `SetIsSleeping`, `SetSimulationFilter`, `IsSimulated`, `IsKinematic`,
+  `GetTransform` 2774868580 `0x1417D1D20`) read +0x40 and +0x44 as on
+  2.50. [2.51-offline]

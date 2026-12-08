@@ -5,8 +5,8 @@
 // guard skips exactly that call; any other goes to the original.
 //
 // Raw code, so it is behind a byte check of the caller and the callee as
-// measured on 2.50: any difference (another patch, another mod's hook on the
-// same function) leaves it off, with the reason in the log.
+// measured on 2.51 (offline; 2.50's values in the comments): any difference (another patch, another
+// mod's hook on the same function) leaves it off, with the reason in the log.
 //
 // A second one, on every platform (§13.142): an entity being detached tells
 // its components that its mask changed, the dismemberment component among
@@ -52,8 +52,9 @@
 
 namespace tandem::plugin::engine {
 namespace {
-// The per-entity transform update (0x1406107B0 on 2.50) and its only caller,
-// the job that walks a list of weak entity handles (0x140D408A4).
+// The per-entity transform update (0x1422E9BF0 on 2.51, 0x1406107B0 on
+// 2.50) and its only caller, the job that walks a list of weak entity handles
+// (0x1422DA930; 2.50: 0x140D408A4).
 constexpr std::uint32_t kTransformUpdate = 2451640480;
 constexpr std::uint32_t kTransformJob = 469381152;
 // What the job passes for an entity whose weak handle no longer locks.
@@ -62,24 +63,31 @@ constexpr std::uintptr_t kExpiredEntity = 0x2E0;
 constexpr std::uint64_t kLoggedHits = 5;
 constexpr std::uint64_t kEvery = 1000;
 
-// The callee's start on 2.50: its prologue, then the write that faults
-// (`mov byte [rcx+0x39], 1` at +0x1A), the first use of its argument.
-constexpr std::array<std::uint8_t, 0x1E> kUpdateStart{
-    0x48, 0x8B, 0xC4,                         // mov rax, rsp
-    0x48, 0x89, 0x58, 0x10,                   // mov [rax+0x10], rbx
-    0x48, 0x89, 0x70, 0x18,                   // mov [rax+0x18], rsi
-    0x55, 0x57, 0x41, 0x56,                   // push rbp; push rdi; push r14
-    0x48, 0x8D, 0x68, 0x98,                   // lea rbp, [rax-0x68]
-    0x48, 0x81, 0xEC, 0x50, 0x01, 0x00, 0x00, // sub rsp, 0x150
+// The callee's start on 2.51: its prologue, the read that faults (`mov
+// rax, [rcx+8]` at +0x18, the first use of its argument), up to the write
+// 2.50 faulted on (`mov byte [rcx+0x39], 1` at +0x30; 2.50: its first use,
+// at +0x1A after a 0x1A-byte prologue).
+constexpr std::array<std::uint8_t, 0x34> kUpdateStart{
+    0x4C, 0x8B, 0xDC,                         // mov r11, rsp
+    0x49, 0x89, 0x4B, 0x08,                   // mov [r11+8], rcx
+    0x55, 0x41, 0x55,                         // push rbp; push r13
+    0x49, 0x8D, 0xAB, 0x38, 0xFF, 0xFF, 0xFF, // lea rbp, [r11-0xC8]
+    0x48, 0x81, 0xEC, 0xB8, 0x01, 0x00, 0x00, // sub rsp, 0x1B8
+    0x48, 0x8B, 0x41, 0x08,                   // mov rax, [rcx+8]: the fault
+    0x49, 0x89, 0x5B, 0x10,                   // mov [r11+0x10], rbx
+    0x49, 0x89, 0x73, 0x18,                   // mov [r11+0x18], rsi
+    0x4D, 0x89, 0x7B, 0xD8,                   // mov [r11-0x28], r15
+    0x4C, 0x8B, 0xF9,                         // mov r15, rcx
+    0x41, 0x0F, 0x29, 0x73, 0xC8,             // movaps [r11-0x38], xmm6
     0xC6, 0x41, 0x39, 0x01,                   // mov byte [rcx+0x39], 1
 };
-// In the caller: the locked handle starts null (+0x76), and the call passes
-// its pointer + 0x2E0 whether the lock succeeded or not (+0xA9, then the
-// call's rel32 at +0xB6, which must land on the callee).
-constexpr std::size_t kZeroAt = 0x76;
+// In the caller: the locked handle starts null (+0x66; 2.50: +0x76), and the
+// call passes its pointer + 0x2E0 whether the lock succeeded or not (+0xB6,
+// 2.50: +0xA9; then the call's rel32, which must land on the callee).
+constexpr std::size_t kZeroAt = 0x66;
 // movdqu [rsp+0x20], xmm0 (xmm0 zeroed just before)
 constexpr std::array<std::uint8_t, 6> kZero{0xF3, 0x0F, 0x7F, 0x44, 0x24, 0x20};
-constexpr std::size_t kCallAt = 0xA9;
+constexpr std::size_t kCallAt = 0xB6;
 constexpr std::array<std::uint8_t, 13> kCall{
     0x48, 0x8B, 0x4C, 0x24, 0x20,             // mov rcx, [rsp+0x20]
     0x48, 0x81, 0xC1, 0xE0, 0x02, 0x00, 0x00, // add rcx, 0x2E0
@@ -102,9 +110,9 @@ std::uintptr_t Detour(void *self, void *a2, void *a3, void *a4) {
   return g_original(self, a2, a3, a4);
 }
 
-// gameDismembermentComponent's slot +0x198 (0x14025302C on 2.50), "the
-// entity's mask changed": called by the entity for every component
-// (0x1403D1BF8), its return value unused. The component is 0xB0 bytes; +0xA8
+// gameDismembermentComponent's slot +0x198 (0x14238C450 on 2.51, 0x14025302C
+// on 2.50), "the entity's mask changed": called by the entity for every
+// component (0x1403D1BF8 on 2.50), its return value unused. The component is 0xB0 bytes; +0xA8
 // is the dismemberment system's data, set when the component is initialized
 // (slot +0x170) and zeroed by its detach (slot +0x190, which gives the
 // component's entry back first) and by slot +0x178.
@@ -112,45 +120,72 @@ constexpr std::uint32_t kDismembermentNotify = 2784304484;
 constexpr const char *kDismembermentClass = "gameDismembermentComponent";
 constexpr std::uint32_t kDismembermentSize = 0xB0;
 constexpr std::size_t kDismembermentData = 0xA8;
-// The function's start on 2.50, up to the read that faults: nothing in it
-// depends on where the game is loaded.
+// The function's start on 2.51, up to the read that faults: nothing in it
+// depends on where the game is loaded. (2.50: the same reads, ebx for esi,
+// one register fewer saved.)
 constexpr std::array<std::uint8_t, 0x20> kNotifyStart{
-    0x48, 0x89, 0x5C, 0x24, 0x10,             // mov [rsp+0x10], rbx
+    0x48, 0x89, 0x5C, 0x24, 0x08,             // mov [rsp+8], rbx
+    0x48, 0x89, 0x74, 0x24, 0x10,             // mov [rsp+0x10], rsi
     0x57,                                     // push rdi
     0x48, 0x83, 0xEC, 0x20,                   // sub rsp, 0x20
     0x48, 0x8B, 0xB9, 0xA8, 0x00, 0x00, 0x00, // mov rdi, [rcx+0xA8]
-    0x8B, 0x99, 0x90, 0x00, 0x00, 0x00,       // mov ebx, [rcx+0x90]
-    0x48, 0x8D, 0x4C, 0x24, 0x30,             // lea rcx, [rsp+0x30]
-    0x48, 0x8B, 0x57, 0x68,                   // mov rdx, [rdi+0x68]: the fault
+    0x8B, 0xB1, 0x90, 0x00, 0x00, 0x00,       // mov esi, [rcx+0x90]
+    0x48, 0x8B, 0x5F, 0x68,                   // mov rbx, [rdi+0x68]: the fault
 };
-// The SlideToSimple move controller's slot 15 (0x142C46940 on 2.50), "the
-// move component's reference entity is set": its base (0x1408AAD70) keeps the
-// entity's id; then the gamePuppet cast (0x1401BCA1C), unchecked, into "is it
-// the local player" (0x142AE4A04), whose read of +0xC0 faults on null.
+// The SlideToSimple move controller's slot 15 (0x142A718D0 on 2.51,
+// 0x142C46940 on 2.50), "the move component's reference entity is set": its
+// base (0x142512A50; 2.50: 0x1408AAD70, called) keeps the entity's id, inlined
+// on 2.51; then the gamePuppet cast (0x141E57C60; 2.50: 0x1401BCA1C),
+// unchecked, into "is it the local player" (0x14217DB00; 2.50: 0x142AE4A04),
+// whose read of +0xC0 faults on null.
 constexpr std::uint32_t kSlideSet = 2938119384;
 constexpr std::uint32_t kSlideBase = 1165500739;
 constexpr std::uint32_t kPuppetCast = 2632196524;
-// Its start on 2.50, the three calls included (relative: independent of
-// where the game is loaded); the first two must land on the two hashes'.
-constexpr std::array<std::uint8_t, 0x36> kSlideStart{
-    0x48, 0x89, 0x5C, 0x24, 0x08, // mov [rsp+8], rbx
-    0x48, 0x89, 0x74, 0x24, 0x10, // mov [rsp+0x10], rsi
-    0x57,                         // push rdi
-    0x48, 0x83, 0xEC, 0x30,       // sub rsp, 0x30
-    0x49, 0x8B, 0xD8,             // mov rbx, r8
-    0x48, 0x8B, 0xF1,             // mov rsi, rcx
-    0xE8, 0x16, 0x44, 0xC6, 0xFD, // call the base
-    0x40, 0x8A, 0xF8,             // mov dil, al
-    0x84, 0xC0,                   // test al, al
-    0x74, 0x29,                   // je
-    0x48, 0x8B, 0xD3,             // mov rdx, rbx
-    0x48, 0x8D, 0x4C, 0x24, 0x20, // lea rcx, [rsp+0x20]
-    0xE8, 0xAE, 0x60, 0x57, 0xFD, // call the gamePuppet cast
-    0x48, 0x8B, 0xC8,             // mov rcx, rax
-    0xE8, 0x8E, 0xE0, 0xE9, 0xFF, // call "is the local player"
+// The base on 2.51, whole: the entity's id (+0x48, 0 for none) kept at
+// +0x18; false when it was kept already.
+constexpr std::array<std::uint8_t, 0x21> kSlideBaseCode{
+    0x49, 0x8B, 0x00,       // mov rax, [r8]
+    0x48, 0x85, 0xC0,       // test rax, rax
+    0x74, 0x04,             // je
+    0x48, 0x8B, 0x40, 0x48, // mov rax, [rax+0x48]
+    0x48, 0x3B, 0x41, 0x18, // cmp rax, [rcx+0x18]
+    0x75, 0x08,             // jne
+    0x48, 0x85, 0xC0,       // test rax, rax
+    0x74, 0x03,             // je
+    0x32, 0xC0,             // xor al, al
+    0xC3,                   // ret
+    0x48, 0x89, 0x41, 0x18, // mov [rcx+0x18], rax
+    0xB0, 0x01,             // mov al, 1
+    0xC3,                   // ret
 };
-constexpr std::size_t kSlideBaseCall = 0x15;
-constexpr std::size_t kSlideCastCall = 0x29;
+// Its start on 2.51, the base inlined (the same reads and write as
+// kSlideBaseCode), the two calls included (relative: independent of where
+// the game is loaded); the first must land on the cast's hash.
+constexpr std::array<std::uint8_t, 0x46> kSlideStart{
+    0x40, 0x57,                   // push rdi
+    0x48, 0x83, 0xEC, 0x30,       // sub rsp, 0x30
+    0x49, 0x8B, 0x00,             // mov rax, [r8]
+    0x48, 0x8B, 0xF9,             // mov rdi, rcx
+    0x48, 0x85, 0xC0,             // test rax, rax
+    0x74, 0x04,                   // je
+    0x48, 0x8B, 0x40, 0x48,       // mov rax, [rax+0x48]
+    0x48, 0x3B, 0x41, 0x18,       // cmp rax, [rcx+0x18]
+    0x75, 0x0D,                   // jne
+    0x48, 0x85, 0xC0,             // test rax, rax
+    0x74, 0x08,                   // je
+    0x32, 0xC0,                   // xor al, al
+    0x48, 0x83, 0xC4, 0x30,       // add rsp, 0x30
+    0x5F,                         // pop rdi
+    0xC3,                         // ret
+    0x48, 0x89, 0x41, 0x18,       // mov [rcx+0x18], rax
+    0x49, 0x8B, 0xD0,             // mov rdx, r8
+    0x48, 0x8D, 0x4C, 0x24, 0x20, // lea rcx, [rsp+0x20]
+    0x48, 0x89, 0x5C, 0x24, 0x40, // mov [rsp+0x40], rbx
+    0xE8, 0x52, 0x63, 0x3E, 0xFF, // call the gamePuppet cast
+    0x48, 0x8B, 0xC8,             // mov rcx, rax
+    0xE8, 0xEA, 0xC1, 0x70, 0xFF, // call "is the local player"
+};
+constexpr std::size_t kSlideCastCall = 0x39;
 
 // A handle as the engine passes it: the instance first.
 struct AnyHandle {
@@ -176,13 +211,14 @@ bool SlideDetour(void *controller, void *moves, AnyHandle *entity) {
   return g_slideOriginal(controller, moves, entity);
 }
 
-// A vehicle's teleport as the teleportation facility applies it (0x141545970
-// on 2.50; the vehicle's teleport handler 0x142B97338 calls it from the
-// facility's job): the physics state's setter (hash 2592348558, 0x1406E4E80,
-// `(vehicle, bit, clear)`) clears 0x10 (asleep), then sets 0x20 (still). A
-// call that changes the state calls the physics object's (+0x2D0) virtual
-// +0x70, then passes its +0x68 unchecked to 0x14053A738, which reads +0x20
-// (the fault at +0x53A742) and the setter then writes its +0x8.
+// A vehicle's teleport as the teleportation facility applies it (0x1426265D0
+// on 2.51, 0x141545970 on 2.50; the vehicle's teleport handler, 0x142B97338
+// on 2.50, calls it from the facility's job): the physics state's setter
+// (hash 2592348558, 0x14261DF20; 2.50: 0x1406E4E80, `(vehicle, bit, clear)`)
+// clears 0x10 (asleep), then sets 0x20 (still). A call that changes the state
+// calls the physics object's (+0x2D0) virtual +0x70, then passes its +0x68
+// unchecked to 0x142702110 (2.50: 0x14053A738), which reads +0x20 (2.50's
+// fault at +0x53A742) and the setter then writes its +0x8.
 constexpr std::uint32_t kVehicleTeleport = 2250642713;
 constexpr std::uint32_t kPhysicsStateSetter = 2592348558;
 constexpr const char *kVehicleClass = "vehicleBaseObject";
@@ -192,31 +228,33 @@ constexpr std::size_t kVehiclePhysics = 0x2D0;
 constexpr std::size_t kPhysicsPart = 0x68;
 constexpr std::size_t kVehicleRigidBody = 0x2D8;
 constexpr std::uint32_t kAsleep = 0x10, kStill = 0x20;
-// The teleport's start on 2.50, its two calls of the setter included
+// The teleport's start on 2.51, its two calls of the setter included
 // (relative: independent of where the game is loaded).
-constexpr std::array<std::uint8_t, 0x31> kTeleportStart{
-    0x48, 0x89, 0x5C, 0x24, 0x10, // mov [rsp+0x10], rbx
-    0x48, 0x89, 0x74, 0x24, 0x18, // mov [rsp+0x18], rsi
-    0x57,                         // push rdi
-    0x48, 0x83, 0xEC, 0x30,       // sub rsp, 0x30
-    0x48, 0x8B, 0xFA,             // mov rdi, rdx
+constexpr std::array<std::uint8_t, 0x37> kTeleportStart{
+    0x41, 0x56,                   // push r14
+    0x48, 0x83, 0xEC, 0x40,       // sub rsp, 0x40
+    0x48, 0x89, 0x5C, 0x24, 0x50, // mov [rsp+0x50], rbx
     0x41, 0xB0, 0x01,             // mov r8b, 1 (clear)
+    0x48, 0x8B, 0xDA,             // mov rbx, rdx
+    0x48, 0x89, 0x6C, 0x24, 0x58, // mov [rsp+0x58], rbp
     0xBA, 0x10, 0x00, 0x00, 0x00, // mov edx, 0x10 (asleep)
-    0x48, 0x8B, 0xD9,             // mov rbx, rcx
-    0xE8, 0xEE, 0xF4, 0x19, 0xFF, // call the setter
+    0x48, 0x89, 0x74, 0x24, 0x60, // mov [rsp+0x60], rsi
+    0x4C, 0x8B, 0xF1,             // mov r14, rcx
+    0xE8, 0x28, 0x79, 0xFF, 0xFF, // call the setter
     0x45, 0x33, 0xC0,             // xor r8d, r8d (set)
-    0x48, 0x8B, 0xCB,             // mov rcx, rbx
+    0x49, 0x8B, 0xCE,             // mov rcx, r14
     0x41, 0x8D, 0x50, 0x20,       // lea edx, [r8+0x20] (still)
-    0xE8, 0xDF, 0xF4, 0x19, 0xFF, // call the setter
+    0xE8, 0x19, 0x79, 0xFF, 0xFF, // call the setter
 };
-constexpr std::size_t kTeleportWakeCall = 0x1D;
-constexpr std::size_t kTeleportStillCall = 0x2C;
-// The setter's reads on 2.50: the state, the physics object, its +0x68.
-constexpr std::size_t kSetterStateAt = 0x1D;
+constexpr std::size_t kTeleportWakeCall = 0x23;  // 2.50: 0x1D
+constexpr std::size_t kTeleportStillCall = 0x32; // 2.50: 0x2C
+// The setter's reads on 2.51: the state, the physics object, its +0x68
+// (2.50: at +0x1D, +0x69 and +0x8B).
+constexpr std::size_t kSetterStateAt = 0x0E;
 constexpr std::array<std::uint8_t, 7> kSetterState{0x44, 0x8B, 0xB9, 0x60, 0x02, 0x00, 0x00};
-constexpr std::size_t kSetterPhysicsAt = 0x69;
+constexpr std::size_t kSetterPhysicsAt = 0x40;
 constexpr std::array<std::uint8_t, 7> kSetterPhysics{0x48, 0x8B, 0x89, 0xD0, 0x02, 0x00, 0x00};
-constexpr std::size_t kSetterPartAt = 0x8B;
+constexpr std::size_t kSetterPartAt = 0x70;
 constexpr std::array<std::uint8_t, 4> kSetterPart{0x48, 0x8B, 0x78, 0x68};
 
 using VehicleTeleport = void (*)(void *, void *);
@@ -247,69 +285,52 @@ void TeleportDetour(void *vehicle, void *request) {
   g_teleportOriginal(vehicle, request);
 }
 
-// gametargetingTargetingSystem (re.md §13.244): its slot +0x1C0 (0x14091527C
-// on 2.50), "the player took control of this entity", called by the player
-// system's set control (§13.121) from V's spawn on a job thread, passes its
-// +0x310 (a helper of 0x248 bytes) unchecked to the helper's player setter
-// (0x140AFA434), which reads its +0x58. Only the system's world attach, slot
-// +0x110 (0x14096D2E0), makes that helper; a spawn that ran before it faulted
-// at +0xAFA460 (three dumps, 2026-12-06, at a load or the boot world).
+// gametargetingTargetingSystem (re.md §13.244): its slot +0x1C0 (0x141FEB130
+// on 2.51, 0x14091527C on 2.50), "the player took control of this entity",
+// called by the player system's set control (§13.121) from V's spawn on a job
+// thread, passes its +0x310 (a helper of 0x248 bytes) unchecked to the
+// helper's player setter (0x1421A1C30; 2.50: 0x140AFA434), which reads its
+// +0x58. Only the system's world attach, slot +0x110 (0x141FEA7F0; 2.50:
+// 0x14096D2E0), makes that helper; a spawn that ran before it faulted at
+// +0xAFA460 on 2.50 (three dumps, 2026-12-06, at a load or the boot world).
 constexpr std::uint32_t kTargetingControl = 2188581991;
 constexpr std::uint32_t kTargetingAttach = 2475498772;
 constexpr std::uint32_t kHelperPlayer = 2235769325;
 constexpr std::size_t kTargetingHelper = 0x310;
-// The control's start on 2.50, up to its call of the helper's setter (+0x75,
-// relative: independent of where the game is loaded), +0x310 read at +0x4C.
-constexpr std::array<std::uint8_t, 0x7A> kControlStart{
-    0x48, 0x89, 0x5C, 0x24, 0x10,             // mov [rsp+0x10], rbx
-    0x57,                                     // push rdi
-    0x48, 0x83, 0xEC, 0x40,                   // sub rsp, 0x40
-    0x48, 0x83, 0x79, 0x40, 0x00,             // cmp qword [rcx+0x40], 0
-    0x48, 0x8B, 0xFA,                         // mov rdi, rdx (the entity)
-    0x48, 0x8B, 0xD9,                         // mov rbx, rcx
-    0x74, 0x77,                               // je the end
-    0x48, 0x8B, 0x42, 0x48,                   // mov rax, [rdx+0x48] (its id)
-    0x48, 0x83, 0xC1, 0x58,                   // add rcx, 0x58
-    0x48, 0x8D, 0x54, 0x24, 0x50,             // lea rdx, [rsp+0x50]
-    0x48, 0x89, 0x44, 0x24, 0x50,             // mov [rsp+0x50], rax
-    0xE8, 0xC2, 0x3B, 0x1E, 0x00,             // call (the system's entry)
-    0x48, 0x8B, 0x08,                         // mov rcx, [rax]
-    0xE8, 0x6E, 0x7C, 0xA5, 0x00,             // call
-    0x48, 0x8B, 0x87, 0xB8, 0x00, 0x00, 0x00, // mov rax, [rdi+0xB8]
-    0x48, 0x8B, 0x50, 0x10,                   // mov rdx, [rax+0x10]
-    0x8A, 0x42, 0x41,                         // mov al, [rdx+0x41]
-    0x38, 0x87, 0x55, 0x01, 0x00, 0x00,       // cmp [rdi+0x155], al
-    0x75, 0x42,                               // jne the end
-    0x48, 0x8B, 0x9B, 0x10, 0x03, 0x00, 0x00, // mov rbx, [rbx+0x310]: unchecked
-    0x48, 0x8D, 0x54, 0x24, 0x30,             // lea rdx, [rsp+0x30]
-    0x48, 0x8B, 0xCF,                         // mov rcx, rdi
-    0xE8, 0x78, 0xB1, 0x87, 0xFF,             // call (the entity's handle)
-    0x48, 0x8B, 0xD0,                         // mov rdx, rax
-    0x48, 0x8D, 0x4C, 0x24, 0x20,             // lea rcx, [rsp+0x20]
-    0xE8, 0x77, 0x44, 0x87, 0xFF,             // call (made weak)
-    0x48, 0x8D, 0x54, 0x24, 0x20,             // lea rdx, [rsp+0x20]
-    0x48, 0x8B, 0xCB,                         // mov rcx, rbx
-    0xE8, 0x3E, 0x51, 0x1E, 0x00,             // call the helper's player setter
-};
-constexpr std::size_t kControlSetterCall = 0x75;
-// The attach's start on 2.50: the helper's allocation (0x248), its
-// constructor, then the handle at +0x310 it is stored in.
-constexpr std::array<std::uint8_t, 0x41> kAttachStart{
-    0x48, 0x89, 0x5C, 0x24, 0x08,             // mov [rsp+8], rbx
-    0x48, 0x89, 0x74, 0x24, 0x10,             // mov [rsp+0x10], rsi
-    0x48, 0x89, 0x7C, 0x24, 0x18,             // mov [rsp+0x18], rdi
-    0x41, 0x56,                               // push r14
-    0x48, 0x83, 0xEC, 0x40,                   // sub rsp, 0x40
+// The control on 2.51, from its start to past its two calls of the helper's
+// setter (the system's entry and the entity's handle inlined since 2.50):
+// its FNV-1a 64 (calls relative: independent of where the game is loaded).
+constexpr std::size_t kControlSize = 0x18B;
+constexpr std::uint64_t kControlDigest = 0x970c5ee2177739ba;
+// mov rsi, [rsi+0x310]: the helper, unchecked (+0x4C on 2.50).
+constexpr std::size_t kControlHelperAt = 0xC2;
+constexpr std::array<std::uint8_t, 7> kControlHelper{0x48, 0x8B, 0xB6, 0x10, 0x03, 0x00, 0x00};
+// mov rcx, rsi; call the helper's setter: twice, on its two paths (2.50: once,
+// at +0x75).
+constexpr std::size_t kControlSetterCalls[] = {0x15B, 0x183};
+constexpr std::array<std::uint8_t, 4> kControlSetterCall{0x48, 0x8B, 0xCE, 0xE8};
+// The attach's start on 2.51: the helper's allocation (0x248), its
+// constructor, a handle of it, then that handle stored at +0x310.
+constexpr std::array<std::uint8_t, 0x56> kAttachStart{
+    0x40, 0x55, 0x53, 0x56, 0x57, 0x41, 0x57, // push rbp, rbx, rsi, rdi, r15
+    0x48, 0x8B, 0xEC,                         // mov rbp, rsp
+    0x48, 0x83, 0xEC, 0x60,                   // sub rsp, 0x60
     0x48, 0x8B, 0xF1,                         // mov rsi, rcx
     0x48, 0x8B, 0xFA,                         // mov rdi, rdx
     0xB9, 0x48, 0x02, 0x00, 0x00,             // mov ecx, 0x248
-    0xE8, 0x53, 0x88, 0xC3, 0x00,             // call (allocate)
+    0xE8, 0x62, 0xE6, 0x00, 0x00,             // call (allocate)
     0x48, 0x8B, 0xC8,                         // mov rcx, rax
-    0xE8, 0xD7, 0x22, 0x29, 0x00,             // call (construct)
+    0xE8, 0xFA, 0x60, 0x1B, 0x00,             // call (construct)
     0x48, 0x8B, 0xD0,                         // mov rdx, rax
-    0x48, 0x8D, 0x4C, 0x24, 0x20,             // lea rcx, [rsp+0x20]
-    0xE8, 0x8A, 0x4C, 0x90, 0xFF,             // call (a handle of it)
-    0x4C, 0x8D, 0xB6, 0x10, 0x03, 0x00, 0x00, // lea r14, [rsi+0x310]
+    0x48, 0x8D, 0x4D, 0xE0,                   // lea rcx, [rbp-0x20]
+    0xE8, 0xDE, 0x5E, 0x2B, 0xFE,             // call (a handle of it)
+    0x48, 0x8B, 0x86, 0x18, 0x03, 0x00, 0x00, // mov rax, [rsi+0x318]
+    0x45, 0x33, 0xFF,                         // xor r15d, r15d
+    0x48, 0x8B, 0x4D, 0xE0,                   // mov rcx, [rbp-0x20]
+    0x48, 0x8B, 0x55, 0xE8,                   // mov rdx, [rbp-0x18]
+    0x48, 0x89, 0x45, 0xD8,                   // mov [rbp-0x28], rax
+    0x48, 0x8B, 0x86, 0x10, 0x03, 0x00, 0x00, // mov rax, [rsi+0x310]
+    0x48, 0x89, 0x8E, 0x10, 0x03, 0x00, 0x00, // mov [rsi+0x310], rcx: the helper
 };
 
 using TargetingControl = void (*)(void *, void *);
@@ -406,19 +427,22 @@ void TargetingAttachDetour(void *system, void *world) {
 }
 
 // The dispose gate (engine/vehicles.md §13.157): the entity scene's request
-// (0x14074BC5C on 2.50, hash 3800374702) runs a removal at once on the
+// (0x1418E5F50 on 2.51, 0x14074BC5C on 2.50, hash 3800374702) runs a removal at once on the
 // caller's thread while the scene's async detach phase is on (its flag at
 // scene+0x229F5C), and the same entity may then be detached on two threads
 // (five crashes on 2026-11-23, +0x22CA324, our V arriving in another game's
 // area while we disposed of our own cars there). A script's Dispose waits
 // while the phase is on, or while the entity is not attached (status +0x156
-// is not 4) or has a request pending (+0x68 & 0xF).
+// is not 4) or has a request pending (+0x68 & 0xF). The scene is
+// **(entity+0xB8), as entEntity.Dispose reads it (0x1417ACB70 on 2.51).
 constexpr std::uint32_t kSceneRequest = 3800374702;
-constexpr std::size_t kSceneLockAt = 0x16;
-constexpr std::array<std::uint8_t, 7> kSceneLock{0x48, 0x8D, 0x91, 0x58, 0x9F, 0x22, 0x00};
+// add rcx, 0x229F58: the lock (2.50: lea rdx, [rcx+0x229F58] at +0x16).
+constexpr std::size_t kSceneLockAt = 0x1B;
+constexpr std::array<std::uint8_t, 7> kSceneLock{0x48, 0x81, 0xC1, 0x58, 0x9F, 0x22, 0x00};
+// mov eax, [rbp+0x229F5C]; test eax, eax; je: the phase (2.50: rdi, je +0x10).
 constexpr std::size_t kScenePhaseAt = 0x2A;
-constexpr std::array<std::uint8_t, 10> kScenePhase{0x8B, 0x87, 0x5C, 0x9F, 0x22,
-                                                   0x00, 0x85, 0xC0, 0x74, 0x10};
+constexpr std::array<std::uint8_t, 10> kScenePhase{0x8B, 0x85, 0x5C, 0x9F, 0x22,
+                                                   0x00, 0x85, 0xC0, 0x74, 0x11};
 constexpr std::size_t kScenePhaseFlag = 0x229F5C;
 constexpr std::size_t kEntitySceneRef = 0xB8;
 constexpr std::size_t kEntityStatus = 0x156;
@@ -431,29 +455,32 @@ std::atomic<std::uint64_t> g_gateWaited{0};
 // driver) has a stub that keeps a raw pointer to it: disposed behind that
 // system's back, the stub's next pooling update read the freed entity
 // (2026-11-23, +0x61DDD7, the fifth arrival: §13.157). It goes through that
-// system instead: the stub system's FindStub (slot +0x1D0, 0x140219D60 on
-// 2.50) and the population system's RemoveEntity (slot +0x1F8, hash
-// 46405381; the vendored SDK header is a slot short, §13.101), which
-// despawns it and lets its stub go.
+// system instead: the stub system's FindStub (slot +0x1D0, hash 2978355632,
+// 0x141C0BB40 on 2.51; 2.50: 0x140219D60, then compared by its offset) and
+// the population system's RemoveEntity (slot +0x1F8, hash 46405381, a jump
+// stub to 0x142789100 on 2.51; the vendored SDK header is a slot short,
+// §13.101), which despawns it and lets its stub go.
 constexpr std::size_t kFindStubSlot = 0x1D0;
-constexpr std::uintptr_t kFindStubOffset = 0x219D60;
+constexpr std::uint32_t kFindStub = 2978355632;
 constexpr std::size_t kRemoveEntitySlot = 0x1F8;
 constexpr std::uint32_t kRemoveEntity = 46405381;
 constexpr std::size_t kEntityId = 0x48;
-// RemoveEntity's start on 2.50: its prologue, then the stub system it asks.
-constexpr std::array<std::uint8_t, 0x29> kRemoveStart{
+// RemoveEntity's start on 2.51: its prologue, then the stub system it asks.
+constexpr std::array<std::uint8_t, 0x2B> kRemoveStart{
     0x4C, 0x89, 0x44, 0x24, 0x18,             // mov [rsp+0x18], r8
     0x89, 0x54, 0x24, 0x10,                   // mov [rsp+0x10], edx
     0x55, 0x53, 0x56, 0x57,                   // push rbp, rbx, rsi, rdi
     0x41, 0x54, 0x41, 0x56, 0x41, 0x57,       // push r12, r14, r15
-    0x48, 0x8B, 0xEC,                         // mov rbp, rsp
-    0x48, 0x81, 0xEC, 0x80, 0x00, 0x00, 0x00, // sub rsp, 0x80
-    0x48, 0x8B, 0xF9,                         // mov rdi, rcx
+    0x48, 0x8D, 0x6C, 0x24, 0xD9,             // lea rbp, [rsp-0x27]
+    0x48, 0x81, 0xEC, 0xC0, 0x00, 0x00, 0x00, // sub rsp, 0xC0
+    0x4C, 0x8B, 0xF1,                         // mov r14, rcx
     0x8B, 0xF2,                               // mov esi, edx
     0x48, 0x8B, 0x89, 0xC0, 0x1F, 0x00, 0x00, // mov rcx, [rcx+0x1FC0]
 };
-// FindStub's start on 2.50.
-constexpr std::array<std::uint8_t, 7> kFindStart{0x48, 0x8B, 0xC4, 0x48, 0x83, 0xEC, 0x28};
+// FindStub's start on 2.51 (its map inlined since 2.50): cmp dword
+// [rcx+0x80], 0; mov r8, rdx; je.
+constexpr std::array<std::uint8_t, 12> kFindStart{0x83, 0xB9, 0x80, 0x00, 0x00, 0x00,
+                                                  0x00, 0x4C, 0x8B, 0xC2, 0x74, 0x41};
 using FindStubFn = void *(*)(void *, std::uint64_t);
 using RemoveEntityFn = void (*)(void *, std::uint32_t, std::uint64_t);
 // 0 not checked yet, 1 on, 2 off (its reason logged once).
@@ -504,9 +531,40 @@ bool Matches(const char *guard, const char *what, std::uintptr_t at,
   std::string seen;
   for (std::size_t i = 0; i < N; ++i)
     seen += std::format("{:02x}", reinterpret_cast<const std::uint8_t *>(at)[i]);
-  log::Error("{}: {} differs from 2.50 (exe+0x{:X}: {})", guard, what,
+  log::Error("{}: {} differs from 2.51 (exe+0x{:X}: {})", guard, what,
              at - reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr)), seen);
   return false;
+}
+
+// A stretch of code as measured, by its FNV-1a 64.
+bool DigestIs(const char *guard, const char *what, std::uintptr_t at, std::size_t size,
+              std::uint64_t expected) {
+  std::uint64_t h = 0xCBF29CE484222325ull;
+  for (std::size_t i = 0; i < size; ++i)
+    h = (h ^ reinterpret_cast<const std::uint8_t *>(at)[i]) * 0x100000001B3ull;
+  if (h == expected)
+    return true;
+  log::Error("{}: {} differs from 2.51 (exe+0x{:X}, digest {:016x})", guard, what,
+             at - reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr)), h);
+  return false;
+}
+
+// The function behind a jump stub (a lone jmp rel32: 2.51 puts some
+// address-library entries on one); 0 stays 0.
+std::uintptr_t Follow(std::uintptr_t entry) {
+  for (int i = 0; i < 4 && entry && *reinterpret_cast<const std::uint8_t *>(entry) == 0xE9; ++i) {
+    std::int32_t rel = 0;
+    std::memcpy(&rel, reinterpret_cast<const void *>(entry + 1), sizeof rel);
+    entry += 5 + static_cast<std::uintptr_t>(static_cast<std::intptr_t>(rel));
+  }
+  return entry;
+}
+
+// Where the call (E8 rel32) at `at` lands.
+std::uintptr_t CallTarget(std::uintptr_t at) {
+  std::int32_t rel = 0;
+  std::memcpy(&rel, reinterpret_cast<const void *>(at + 1), sizeof rel);
+  return at + 5 + static_cast<std::uintptr_t>(static_cast<std::intptr_t>(rel));
 }
 
 // Proton's ntdll is Wine's, which exports its version.
@@ -529,8 +587,8 @@ std::string InstallCrashGuards(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginH
     FeatureNotAsked(f, "not Wine");
     return "off (not Wine)";
   }
-  const auto update = FindAddress(f, "the transform update", kTransformUpdate);
-  const auto job = FindAddress(f, "the transform job", kTransformJob);
+  const auto update = Follow(FindAddress(f, "the transform update", kTransformUpdate));
+  const auto job = Follow(FindAddress(f, "the transform job", kTransformJob));
   if (!update || !job)
     return "off (not found)";
   // Every check, so the log names each difference at once.
@@ -548,8 +606,8 @@ std::string InstallCrashGuards(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginH
     }
   }
   if (!ok) {
-    FeatureOff(f, "the transform update or its job differ from 2.50");
-    return "off (code differs from 2.50)";
+    FeatureOff(f, "the transform update or its job differ from 2.51");
+    return "off (code differs from 2.51)";
   }
   g_target = reinterpret_cast<void *>(update);
   if (!sdk->hooking->Attach(handle, g_target, reinterpret_cast<void *>(&Detour),
@@ -566,15 +624,15 @@ std::string InstallCrashGuards(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginH
 std::string InstallDismembermentGuard(const RED4ext::v1::Sdk *sdk,
                                       RED4ext::v1::PluginHandle handle) {
   const auto f = feature::kDismembermentGuard;
-  const auto notify =
-      FindAddress(f, "the dismemberment component's mask notification", kDismembermentNotify);
+  const auto notify = Follow(
+      FindAddress(f, "the dismemberment component's mask notification", kDismembermentNotify));
   if (!notify)
     return "off (not found)";
   // Another game version, another patch or another mod's hook on it: off,
   // rather than a hook on something else.
   if (!Matches("dismemberment guard", "the notification's start", notify, kNotifyStart)) {
-    FeatureOff(f, "the dismemberment component's mask notification differs from 2.50");
-    return "off (code differs from 2.50)";
+    FeatureOff(f, "the dismemberment component's mask notification differs from 2.51");
+    return "off (code differs from 2.51)";
   }
   g_notifyTarget = reinterpret_cast<void *>(notify);
   if (!sdk->hooking->Attach(handle, g_notifyTarget, reinterpret_cast<void *>(&NotifyDetour),
@@ -588,24 +646,20 @@ std::string InstallDismembermentGuard(const RED4ext::v1::Sdk *sdk,
 
 std::string InstallSlideGuard(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle) {
   const auto f = feature::kSlideGuard;
-  const auto set = FindAddress(f, "the slide controller's reference", kSlideSet);
-  const auto base = FindAddress(f, "the slide controller's base", kSlideBase);
-  const auto cast = FindAddress(f, "the gamePuppet cast", kPuppetCast);
+  const auto set = Follow(FindAddress(f, "the slide controller's reference", kSlideSet));
+  const auto base = Follow(FindAddress(f, "the slide controller's base", kSlideBase));
+  const auto cast = Follow(FindAddress(f, "the gamePuppet cast", kPuppetCast));
   if (!set || !base || !cast)
     return "off (not found)";
   bool ok = Matches("slide guard", "the slide controller's reference", set, kSlideStart);
-  const auto target = [&](std::size_t at) {
-    std::int32_t rel = 0;
-    std::memcpy(&rel, reinterpret_cast<const void *>(set + at + 1), sizeof rel);
-    return set + at + 5 + static_cast<std::uintptr_t>(static_cast<std::intptr_t>(rel));
-  };
-  if (ok && (target(kSlideBaseCall) != base || target(kSlideCastCall) != cast)) {
-    log::Error("slide guard: the slide controller's calls go elsewhere than 2.50's");
+  ok = Matches("slide guard", "the slide controller's base", base, kSlideBaseCode) && ok;
+  if (ok && Follow(CallTarget(set + kSlideCastCall)) != cast) {
+    log::Error("slide guard: the slide controller's cast goes elsewhere than 2.51's");
     ok = false;
   }
   if (!ok) {
-    FeatureOff(f, "the slide controller's reference differs from 2.50");
-    return "off (code differs from 2.50)";
+    FeatureOff(f, "the slide controller's reference differs from 2.51");
+    return "off (code differs from 2.51)";
   }
   g_slideBase = reinterpret_cast<SlideSet>(base);
   g_slideTarget = reinterpret_cast<void *>(set);
@@ -635,8 +689,9 @@ void CheckSlideGuard() {
 std::string InstallVehicleTeleportGuard(const RED4ext::v1::Sdk *sdk,
                                         RED4ext::v1::PluginHandle handle) {
   const auto f = feature::kVehicleTeleportGuard;
-  const auto teleport = FindAddress(f, "the vehicle's teleport", kVehicleTeleport);
-  const auto setter = FindAddress(f, "the vehicle's physics state setter", kPhysicsStateSetter);
+  const auto teleport = Follow(FindAddress(f, "the vehicle's teleport", kVehicleTeleport));
+  const auto setter =
+      Follow(FindAddress(f, "the vehicle's physics state setter", kPhysicsStateSetter));
   if (!teleport || !setter)
     return "off (not found)";
   constexpr const char *guard = "vehicle teleport guard";
@@ -645,18 +700,14 @@ std::string InstallVehicleTeleportGuard(const RED4ext::v1::Sdk *sdk,
   ok = Matches(guard, "the setter's physics object", setter + kSetterPhysicsAt, kSetterPhysics) &&
        ok;
   ok = Matches(guard, "the setter's read of +0x68", setter + kSetterPartAt, kSetterPart) && ok;
-  const auto lands = [&](std::size_t at) {
-    std::int32_t rel = 0;
-    std::memcpy(&rel, reinterpret_cast<const void *>(teleport + at + 1), sizeof rel);
-    return teleport + at + 5 + static_cast<std::uintptr_t>(static_cast<std::intptr_t>(rel));
-  };
+  const auto lands = [&](std::size_t at) { return Follow(CallTarget(teleport + at)); };
   if (ok && (lands(kTeleportWakeCall) != setter || lands(kTeleportStillCall) != setter)) {
     log::Error("vehicle teleport guard: the teleport's calls go elsewhere than the setter");
     ok = false;
   }
   if (!ok) {
-    FeatureOff(f, "the vehicle's teleport or its physics state setter differ from 2.50");
-    return "off (code differs from 2.50)";
+    FeatureOff(f, "the vehicle's teleport or its physics state setter differ from 2.51");
+    return "off (code differs from 2.51)";
   }
   g_teleportTarget = reinterpret_cast<void *>(teleport);
   if (!sdk->hooking->Attach(handle, g_teleportTarget, reinterpret_cast<void *>(&TeleportDetour),
@@ -682,27 +733,31 @@ void CheckVehicleTeleportGuard() {
 
 std::string InstallTargetingGuard(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle) {
   const auto f = feature::kTargetingGuard;
-  const auto control = FindAddress(f, "the targeting system's player control", kTargetingControl);
-  const auto attach = FindAddress(f, "the targeting system's world attach", kTargetingAttach);
-  const auto setter = FindAddress(f, "the targeting helper's player setter", kHelperPlayer);
+  const auto control =
+      Follow(FindAddress(f, "the targeting system's player control", kTargetingControl));
+  const auto attach =
+      Follow(FindAddress(f, "the targeting system's world attach", kTargetingAttach));
+  const auto setter = Follow(FindAddress(f, "the targeting helper's player setter", kHelperPlayer));
   if (!control || !attach || !setter)
     return "off (not found)";
   constexpr const char *guard = "targeting guard";
-  bool ok = Matches(guard, "the control's start", control, kControlStart);
-  ok = Matches(guard, "the attach's start", attach, kAttachStart) && ok;
-  if (ok) {
-    std::int32_t rel = 0;
-    std::memcpy(&rel, reinterpret_cast<const void *>(control + kControlSetterCall + 1), sizeof rel);
-    if (control + kControlSetterCall + 5 +
-            static_cast<std::uintptr_t>(static_cast<std::intptr_t>(rel)) !=
-        setter) {
+  bool ok = DigestIs(guard, "the control", control, kControlSize, kControlDigest);
+  ok = Matches(guard, "the control's read of the helper", control + kControlHelperAt,
+               kControlHelper) &&
+       ok;
+  for (const auto at : kControlSetterCalls) {
+    ok = Matches(guard, "the control's call of the helper's setter", control + at,
+                 kControlSetterCall) &&
+         ok;
+    if (ok && Follow(CallTarget(control + at + 3)) != setter) {
       log::Error("targeting guard: the control's call goes elsewhere than the helper's setter");
       ok = false;
     }
   }
+  ok = Matches(guard, "the attach's start", attach, kAttachStart) && ok;
   if (!ok) {
-    FeatureOff(f, "the targeting system's control or world attach differ from 2.50");
-    return "off (code differs from 2.50)";
+    FeatureOff(f, "the targeting system's control or world attach differ from 2.51");
+    return "off (code differs from 2.51)";
   }
   g_controlTarget = reinterpret_cast<void *>(control);
   if (!sdk->hooking->Attach(handle, g_controlTarget,
@@ -731,7 +786,7 @@ std::string InstallTargetingGuard(const RED4ext::v1::Sdk *sdk, RED4ext::v1::Plug
 
 void CheckDisposeGate() {
   const auto f = feature::kDisposeGate;
-  const auto request = FindAddress(f, "the entity scene's request", kSceneRequest);
+  const auto request = Follow(FindAddress(f, "the entity scene's request", kSceneRequest));
   if (!request)
     return;
   bool ok = Matches("dispose gate", "the scene request's lock", request + kSceneLockAt, kSceneLock);
@@ -739,10 +794,10 @@ void CheckDisposeGate() {
                kScenePhase) &&
        ok;
   // The entity's fields the gate and the stub path read (+0x48, +0x68,
-  // +0xB8, +0x156): entEntity as measured on 2.50.
+  // +0xB8, +0x156): entEntity as measured on 2.51 (as on 2.50).
   ok = ClassSizeIs(f, "entEntity", 0x160) && ok;
   if (!ok) {
-    FeatureOff(f, "the entity scene's request or entEntity differ from 2.50");
+    FeatureOff(f, "the entity scene's request or entEntity differ from 2.51");
     return;
   }
   g_gateOn.store(true, std::memory_order_relaxed);
@@ -763,27 +818,24 @@ int RemoveIfStubbed(void *entity, bool mayRemove) {
     return 2;
   if (g_stubPath.load(std::memory_order_relaxed) == 0) {
     const auto f = feature::kDisposeGate;
-    const auto base = reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr));
     // The library's address is a jump to the function (`jmp rel32`).
     const auto entry = FindAddress(f, "the population system's RemoveEntity", kRemoveEntity);
-    g_removeEntity = entry;
-    if (entry && *reinterpret_cast<const std::uint8_t *>(entry) == 0xE9) {
-      std::int32_t rel = 0;
-      std::memcpy(&rel, reinterpret_cast<const void *>(entry + 1), sizeof rel);
-      g_removeEntity = entry + 5 + static_cast<std::uintptr_t>(static_cast<std::intptr_t>(rel));
-    }
-    bool ok = g_removeEntity != 0;
+    g_removeEntity = Follow(entry);
+    const auto findEntry = FindAddress(f, "the stub system's FindStub", kFindStub);
+    const auto findStub = Follow(findEntry);
+    bool ok = g_removeEntity != 0 && findStub != 0;
     ok = ok && ClassSizeIs(f, "entEntity", 0x160); // its id at +0x48
     ok = ok && Matches("dispose gate", "RemoveEntity's start", g_removeEntity, kRemoveStart);
-    ok = ok && Matches("dispose gate", "FindStub's start", base + kFindStubOffset, kFindStart);
+    ok = ok && Matches("dispose gate", "FindStub's start", findStub, kFindStart);
     const auto slot = ok ? Slot(population, kRemoveEntitySlot) : 0;
-    if (ok && (Slot(stubs, kFindStubSlot) != base + kFindStubOffset ||
+    const auto findSlot = ok ? Slot(stubs, kFindStubSlot) : 0;
+    if (ok && ((findSlot != findStub && findSlot != findEntry) ||
                (slot != g_removeEntity && slot != entry))) {
-      log::Error("dispose gate: the stub or population system's slots differ from 2.50");
+      log::Error("dispose gate: the stub or population system's slots differ from 2.51");
       ok = false;
     }
     if (!ok)
-      FeatureOff(f, "the stub and population systems differ from 2.50: their entities are left");
+      FeatureOff(f, "the stub and population systems differ from 2.51: their entities are left");
     g_stubPath.store(ok ? 1 : 2, std::memory_order_relaxed);
   }
   const auto id = *reinterpret_cast<const std::uint64_t *>(
