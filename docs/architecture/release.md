@@ -336,6 +336,28 @@ trouble: an item id one game does not know. A stricter check (a
 fingerprint of TweakDB itself, or of the records tandem sends) is the next
 step if playtests show it matters.
 
+### Patch 2.51
+
+Patch 2.51 (exe 3.0.88.65183, 2026-12-08) rebuilt the executable: the
+engine's code moved and was re-inlined (most hashes tandem resolves point
+at different code, some are gone from the address library, many entries
+are a `jmp` stub in front of the body), while RTTI layouts barely moved
+(`engine-access.md`; research tag `[2.51-offline]`). What else it changed
+for tandem:
+
+- **Stat numbers.** `gamedataStatType` gained `TripleTequilaStacks` at
+  1620: 2.50's stats from 1620 on are one further. Between two games only
+  2.51's numbers meet (each build refuses the other patch), but a V record
+  on disk (`progression.md`, "The records waiting") keeps item stats by
+  number: version 3 is written for 2.51, versions 1 and 2 were 2.50's and
+  are read through `vrecord::StatFrom250`.
+- **TweakDB.** Every record the mock player, the simulator and the
+  scenarios name is still there (`tools/records-2.51.txt`).
+- **Scripts.** tandem's compile and its redscript-vm tests pass against
+  2.51's bundle; of the 73 game methods 2.51 changed, tandem wraps four
+  (the main and pause menus' `OnInitialize`, `OnUninitialize`,
+  `OnGlobalRelease`), which only gained UI for the mod menu's checks.
+
 ## Bug reports
 
 `core/include/tandem/report.hpp` (the list of what goes in is its header

@@ -129,9 +129,12 @@ struct Record {
 };
 
 // A line-based text, one value a line ("xp Level 1234"), a version first
-// (version 1, before the items' own state, is read too).
+// (version 1, before the items' own state, is read too; versions 1 and 2
+// were written for patch 2.50, their stat numbers moved by StatFrom250).
 std::string Write(const Record &record);
 std::optional<Record> Read(std::string_view text);
+// A gamedataStatType number of patch 2.50 as patch 2.51 numbers it.
+std::int32_t StatFrom250(std::int32_t stat);
 
 // ---- The records on disk (progression.md, "The records waiting") ----
 // Each session's record is a file of its own beside tandem.ini,
