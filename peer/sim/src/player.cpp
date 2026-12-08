@@ -24,7 +24,7 @@ constexpr std::uint8_t kAttackRanged = 10, kAttackMelee = 7, kAttackExplosion = 
 struct Hack {
   const char *action, *effect;
 };
-// Records of 2.50's TweakDB (tools/records-2.50.txt): its short circuit is
+// Records of 2.51's TweakDB (tools/records-2.51.txt): its short circuit is
 // Overload, its system collapse starts at level 3; no EMP or short circuit
 // record of their own.
 constexpr Hack kHacks[] = {{"QuickHack.BlindHack", "BaseStatusEffect.Blind"},
