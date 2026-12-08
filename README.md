@@ -1,6 +1,6 @@
 # tandem
 
-Co-op multiplayer for Cyberpunk 2077 (patch 2.50): two to four players in
+Co-op multiplayer for Cyberpunk 2077 (patch 2.51): two to four players in
 one shared Night City — same story, same enemies, each with their own V.
 
 tandem is a RED4ext plugin (C++, a Windows DLL cross-compiled on Linux)

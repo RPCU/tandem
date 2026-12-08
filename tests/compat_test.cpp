@@ -52,13 +52,13 @@ bool Mentions(const std::vector<std::string> &lines, std::string_view word) {
 TEST_CASE("versions are read with or without a v, in two to four parts") {
   CHECK(compat::ParseVersion("1.21.2") == compat::Version{1, 21, 2, 0});
   CHECK(compat::ParseVersion("v1.12") == compat::Version{1, 12, 0, 0});
-  CHECK(compat::ParseVersion("3.0.88.46235") == compat::kGame);
+  CHECK(compat::ParseVersion("3.0.88.65183") == compat::kGame);
   CHECK_FALSE(compat::ParseVersion(""));
   CHECK_FALSE(compat::ParseVersion("1."));
   CHECK_FALSE(compat::ParseVersion("1.2.3.4.5"));
   CHECK_FALSE(compat::ParseVersion("one"));
   CHECK(compat::Format({1, 21, 2, 0}) == "1.21.2");
-  CHECK(compat::Format(compat::kGame) == "3.0.88.46235");
+  CHECK(compat::Format(compat::kGame) == "3.0.88.65183");
   CHECK(compat::Version{1, 21, 2, 0} < compat::Version{1, 21, 10, 0});
 }
 
@@ -73,7 +73,7 @@ TEST_CASE("another game version turns co-op off and says both versions") {
   facts.game = compat::Version{3, 0, 80, 51928};
   const auto startup = compat::Check(facts);
   REQUIRE(startup.problems.size() == 1);
-  CHECK(Mentions(startup.problems, "2.50"));
+  CHECK(Mentions(startup.problems, "2.51"));
   CHECK(Mentions(startup.problems, "3.0.80.51928"));
 }
 
@@ -142,7 +142,7 @@ TEST_CASE("the other mods are listed by name, tandem's own left out") {
 
   const auto install = compat::LocalInstall(game.root, compat::kGame);
   CHECK(install.build == compat::Build());
-  CHECK(install.game == "3.0.88.46235");
+  CHECK(install.game == "3.0.88.65183");
   CHECK(install.scripts != 0);
   CHECK(install.tweaks != 0);
   CHECK(install.mods == mods.hash);
@@ -155,7 +155,7 @@ TEST_CASE("the other mods are listed by name, tandem's own left out") {
 
 TEST_CASE("two games are compared in words; what is unknown is not compared") {
   const proto::Install ours{.build = "0.2.0+aaaaaaa",
-                            .game = "3.0.88.46235",
+                            .game = "3.0.88.65183",
                             .scripts = 1,
                             .tweaks = 2,
                             .mods = 3,
@@ -188,7 +188,7 @@ TEST_CASE("two games are compared in words; what is unknown is not compared") {
   lines = compat::Differences(ours, theirs, "Jackie");
   REQUIRE(lines.size() == 2);
   CHECK(lines[0].find("Jackie runs tandem 0.3.0+bbbbbbb, you run 0.2.0+aaaaaaa") == 0);
-  CHECK(lines[1] == "Jackie's game is version 3.0.80.51928, yours is 3.0.88.46235");
+  CHECK(lines[1] == "Jackie's game is version 3.0.80.51928, yours is 3.0.88.65183");
 }
 
 TEST_CASE("a protocol mismatch is worded for both players and is final") {

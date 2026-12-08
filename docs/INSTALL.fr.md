@@ -32,7 +32,7 @@ différentes se refusent, avec un message.
 
 | Quoi                    | Version                        | Remarques                                                                                               |
 | ----------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| Cyberpunk 2077 (PC)     | patch **2.50** exactement      | la version de fichier de l'exécutable est `3.0.88.46235`                                                |
+| Cyberpunk 2077 (PC)     | patch **2.51** exactement      | la version de fichier de l'exécutable est `3.0.88.65183`                                                |
 | **Phantom Liberty**     | possédée, installée et activée | l'extension est obligatoire sur le jeu de **chaque** joueur (voir plus bas)                             |
 | [RED4ext][red4ext]      | **1.31.0** ou plus récent      | charge `tandem.dll`                                                                                     |
 | [redscript][redscript]  | **0.5.32** ou plus récent      | compile les scripts de tandem                                                                           |
@@ -472,7 +472,7 @@ Les premières lignes du journal de tandem disent ce qu'il a trouvé :
 
 ```
 tandem 0.2.0+2fa03ca loaded (protocol 27)
-game 3.0.88.46235 (built for patch 2.50, 3.0.88.46235)
+game 3.0.88.65183 (built for patch 2.51, 3.0.88.65183)
 RED4ext: 1.31.0
 Codeware: 1.21.2
 TweakXL: 1.12.0
@@ -536,7 +536,7 @@ bug qui les contient est bienvenu.
 La vérification au lancement a trouvé un problème et le dit dans une
 fenêtre (en anglais), par exemple :
 
-- _This tandem is built for Cyberpunk 2077 patch 2.50 (3.0.88.46235); this
+- _This tandem is built for Cyberpunk 2077 patch 2.51 (3.0.88.65183); this
   game is 3.0.80.51928._ Mettez le jeu à jour, ou installez la version de
   tandem faite pour votre patch. Après une mise à jour du jeu, attendez que
   RED4ext, redscript, Codeware, TweakXL **et** tandem soient mis à jour.

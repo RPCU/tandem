@@ -193,6 +193,16 @@ class Exe:
                 return name
         return None
 
+    def follow(self, va: int) -> int:
+        """The function behind a jump stub: 2.51's address library points
+        many hashes at a lone `jmp rel32` (E9) in front of the body."""
+        for _ in range(4):
+            b = self.read(va, 5)
+            if not b or b[0] != 0xE9:
+                break
+            va = va + 5 + struct.unpack_from("<i", b, 1)[0]
+        return va
+
     def disasm(self, va: int, n: int = 0x200, stop_at_ret=True):
         import capstone
 
