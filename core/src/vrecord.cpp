@@ -7,7 +7,9 @@
 
 namespace tandem::vrecord {
 namespace {
-constexpr std::string_view kVersion = "tandem-vrecord 2";
+constexpr std::string_view kVersion = "tandem-vrecord 3";
+// Written for patch 2.50: its stat numbers are 2.50's (StatFrom250).
+constexpr std::string_view kVersion2 = "tandem-vrecord 2";
 // Before the items' own state (its lines are a subset): read the same way.
 constexpr std::string_view kVersion1 = "tandem-vrecord 1";
 
@@ -58,7 +60,7 @@ bool Key(std::string_view &rest, ItemKey &key) {
   return Number(Word(rest), key.first, 16) && Number(Word(rest), key.second, 16);
 }
 
-bool ReadSnapshot(std::string_view what, std::string_view rest, Snapshot &s) {
+bool ReadSnapshot(std::string_view what, std::string_view rest, Snapshot &s, bool from250) {
   if (what == "xp" || what == "perk" || what == "attribute" || what == "point") {
     const auto name = Word(rest);
     std::int32_t n{};
@@ -120,7 +122,7 @@ bool ReadSnapshot(std::string_view what, std::string_view rest, Snapshot &s) {
     const auto [end, error] = std::from_chars(rest.data(), rest.data() + rest.size(), value);
     if (error != std::errc{} || end != rest.data() + rest.size())
       return false;
-    s.data[key].stats.emplace_back(stat, value);
+    s.data[key].stats.emplace_back(from250 ? StatFrom250(stat) : stat, value);
     return true;
   }
   if (what == "part") {
@@ -353,9 +355,17 @@ std::string Write(const Record &record) {
   return out;
 }
 
+std::int32_t StatFrom250(std::int32_t stat) {
+  // 2.51 added TripleTequilaStacks at 1620: the 2.50 stats from
+  // TurretFriendlyExtension (1620) on are one further (2.50 and 2.51 RTTI
+  // dumps, docs/architecture/release.md "Patch 2.51").
+  constexpr std::int32_t kInserted = 1620;
+  return stat >= kInserted ? stat + 1 : stat;
+}
+
 std::optional<Record> Read(std::string_view text) {
   Record record;
-  bool first = true, ended = false;
+  bool first = true, ended = false, from250 = false;
   while (!text.empty()) {
     const auto newline = text.find('\n');
     auto line = text.substr(0, newline);
@@ -363,8 +373,9 @@ std::optional<Record> Read(std::string_view text) {
     if (!line.empty() && line.back() == '\r')
       line.remove_suffix(1);
     if (first) {
-      if (line != kVersion && line != kVersion1)
+      if (line != kVersion && line != kVersion2 && line != kVersion1)
         return std::nullopt;
+      from250 = line != kVersion;
       first = false;
       continue;
     }
@@ -384,7 +395,7 @@ std::optional<Record> Read(std::string_view text) {
       record.ledger.emplace_back(line);
     } else if (key == "base" || key == "now") {
       const auto what = Word(line);
-      if (!ReadSnapshot(what, line, key == "base" ? record.baseline : record.now))
+      if (!ReadSnapshot(what, line, key == "base" ? record.baseline : record.now, from250))
         return std::nullopt;
     } else {
       return std::nullopt;

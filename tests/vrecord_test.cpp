@@ -213,6 +213,24 @@ TEST_CASE("v record: an item's own state, written and read back exactly") {
   CHECK_FALSE(Read("tandem-vrecord 2\nnow part aa 7 1 2\nend\n").has_value());
 }
 
+TEST_CASE("v record: a record written for 2.50 reads its stats as 2.51 numbers them") {
+  // 2.51 added TripleTequilaStacks at 1620: 2.50's 1620 on are one further.
+  CHECK(StatFrom250(1619) == 1619); // TriggerWoundedChance, before it
+  CHECK(StatFrom250(1620) == 1621); // TurretFriendlyExtension
+  CHECK(StatFrom250(1711) == 1712);
+  const auto old = Read("tandem-vrecord 2\nnow data aa 7\nnow stat aa 7 1619 1\n"
+                        "now stat aa 7 1700 2\nend\n");
+  REQUIRE(old.has_value());
+  CHECK(old->now.data.at({0xAAull, 7}).stats ==
+        std::vector<std::pair<std::int32_t, float>>{{1619, 1.0f}, {1701, 2.0f}});
+  // What this build writes is read back as it was.
+  Record record{.session = 1, .baseline = Base(), .now = Base()};
+  record.now.data[{0xAAull, 7}] = {.stats = {{1700, 2.0f}}};
+  const auto text = Write(record);
+  CHECK(text.starts_with("tandem-vrecord 3\n"));
+  CHECK(Read(text)->now.data.at({0xAAull, 7}).stats[0].first == 1700);
+}
+
 TEST_CASE("v record: the items come back exactly, round by round") {
   const ItemKey gun{0xAAull, 7}, scope{0x5C0BEull, 3}, rifle{0xDDull, 42}, mod{0x30Dull, 9};
   const std::uint64_t scopeSlot = 0x51, modSlot = 0x52;
