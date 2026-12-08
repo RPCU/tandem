@@ -11,7 +11,8 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 cache=$here/../../.cache/re
 # Not under .cache: Ghidra refuses path elements that start with a dot.
-proj=$(realpath -m "$here/../../build/ghidra")
+# TANDEM_GHIDRA: another project folder (a worktree under .claude/ cannot hold one).
+proj=$(realpath -m "${TANDEM_GHIDRA:-$here/../../build/ghidra}")
 run() { nix-shell -p ghidra --run "ghidra-analyzeHeadless $(printf '%q ' "$@")"; }
 if [ ! -e "$proj/cp2077.gpr" ]; then
   mkdir -p "$proj"

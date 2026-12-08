@@ -17,7 +17,7 @@ aloud what they see: half of the list is "does G see what H does".
 
 On **both** machines:
 
-- [ ] Cyberpunk 2077 patch 2.50 **with Phantom Liberty installed and
+- [ ] Cyberpunk 2077 patch 2.51 **with Phantom Liberty installed and
       enabled**, RED4ext, redscript, Codeware and TweakXL at the versions
       of [INSTALL.md](INSTALL.md); the game starts and loads a save
       without tandem.
@@ -54,7 +54,7 @@ Each player, without the other:
 
       ```
       tandem 0.2.0+… loaded (protocol 7)
-      game 3.0.88.46235 (built for patch 2.50, 3.0.88.46235)
+      game 3.0.88.65183 (built for patch 2.51, 3.0.88.65183)
       RED4ext: 1.31.0
       Codeware: 1.21.2
       TweakXL: 1.12.0

@@ -26,7 +26,7 @@ struct Version {
   std::uint16_t a{}, b{}, c{}, d{}; // a.b.c.d (major and minor are macros on Linux)
   friend auto operator<=>(const Version &, const Version &) = default;
 };
-// "1.21.2", "v1.21.2", "3.0.88.46235"; missing parts are 0.
+// "1.21.2", "v1.21.2", "3.0.88.65183"; missing parts are 0.
 std::optional<Version> ParseVersion(std::string_view text);
 // Three parts, four when the last is not 0.
 std::string Format(const Version &version);
@@ -39,9 +39,9 @@ const char *Release(); // "0.2.0"
 bool SameBuild(std::string_view a, std::string_view b);
 
 // What this build was made against (docs/architecture/release.md): the
-// game's executable (patch 2.50), and the lowest version of each mod.
-inline constexpr Version kGame{3, 0, 88, 46235};
-inline constexpr std::string_view kGamePatch = "2.50";
+// game's executable (patch 2.51), and the lowest version of each mod.
+inline constexpr Version kGame{3, 0, 88, 65183};
+inline constexpr std::string_view kGamePatch = "2.51";
 struct Requirement {
   std::string_view name;
   std::string_view dll; // from the game's folder

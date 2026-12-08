@@ -1879,7 +1879,7 @@ struct NpcReaction {
 inline constexpr std::size_t kMaxInstallText = 64;
 struct Install {           // Event channel
   std::string build;       // tandem's build, "0.2.0+2fa03ca"
-  std::string game;        // the game executable's version, "3.0.88.46235"
+  std::string game;        // the game executable's version, "3.0.88.65183"
   std::uint64_t scripts{}; // r6/scripts/tandem: names and contents
   std::uint64_t tweaks{};  // r6/tweaks/tandem
   std::uint64_t mods{};    // the names of the other mods installed

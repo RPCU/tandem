@@ -29,13 +29,29 @@ KINDS = [
 
 
 def singleton(exe: Exe, getter: int) -> int:
-    """The address a `lea rax, [rip+x]; ...; ret` getter answers."""
-    last = None
-    for i in exe.disasm(getter, 0x80):
+    """The address a `lea rax, [rip+x]; ...; ret` getter answers: the last
+    `lea rax` before a `ret`. 2.51 builds the singleton inline on its first
+    call (two returns), so it reads to the padding, not to the first ret."""
+    last = seen = None
+    for i in exe.disasm(exe.follow(getter), 0x400, stop_at_ret=False):
+        if i.mnemonic == "int3":
+            break
         if i.mnemonic == "lea" and i.op_str.startswith("rax, [rip"):
-            last = i.address + i.size + i.operands[1].mem.disp
+            seen = i.address + i.size + i.operands[1].mem.disp
+        if i.mnemonic == "ret" and seen:
+            last, seen = seen, None
     assert last, hex(getter)
     return last
+
+
+def name_pool(exe: Exe, get: int) -> int:
+    """CNamePool's instance, from CNamePool::Get's first call: 2.50 calls a
+    lookup that calls the pool's getter; 2.51 inlined the getter into it."""
+    lookup = exe.follow(next(i for i in exe.disasm(exe.follow(get)) if i.mnemonic == "call").operands[0].imm)
+    try:
+        return singleton(exe, lookup)
+    except AssertionError:
+        return singleton(exe, next(i for i in exe.disasm(lookup) if i.mnemonic == "call").operands[0].imm)
 
 
 def main():
@@ -45,9 +61,7 @@ def main():
     in_text = lambda a: exe.section(a) == ".text"
 
     rtti = singleton(exe, addr[RTTI_GET][0])
-    # CNamePool::Get calls a lookup, which calls the pool's getter first.
-    lookup = next(i for i in exe.disasm(addr[NAMEPOOL_GET][0]) if i.mnemonic == "call").operands[0].imm
-    pool = singleton(exe, next(i for i in exe.disasm(lookup) if i.mnemonic == "call").operands[0].imm)
+    pool = name_pool(exe, addr[NAMEPOOL_GET][0])
     handlers = addr[HANDLERS][0]
     print(f"rtti {rtti:#x}  name pool {pool:#x}  handlers {handlers:#x}", file=sys.stderr)
 

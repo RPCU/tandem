@@ -111,7 +111,7 @@ bool Game::Connect(std::string &error) {
   Identity identity{m_options.name, p::Body::Female};
   Random install(m_options.seed * 131 + 17);
   identity.install = {.build = "0.0.0+sim",
-                      .game = "3.0.88.46235",
+                      .game = "3.0.88.65183",
                       .scripts = 0x5C21'7700'0000'0000ull | install.Index(2),
                       .tweaks = 0x7EAC'0000'0000'0000ull,
                       .mods = 0,

@@ -31,7 +31,7 @@ refuse each other with a message.
 
 | What                    | Version                   | Notes                                                                                        |
 | ----------------------- | ------------------------- | -------------------------------------------------------------------------------------------- |
-| Cyberpunk 2077 (PC)     | patch **2.50** exactly    | the executable's file version is `3.0.88.46235`                                              |
+| Cyberpunk 2077 (PC)     | patch **2.51** exactly    | the executable's file version is `3.0.88.65183`                                              |
 | **Phantom Liberty**     | owned, installed, enabled | the expansion is required on **every** player's game (see below)                             |
 | [RED4ext][red4ext]      | **1.31.0** or newer       | loads `tandem.dll`                                                                           |
 | [redscript][redscript]  | **0.5.32** or newer       | compiles tandem's scripts                                                                    |
@@ -501,7 +501,7 @@ The first lines of tandem's log say what it found:
 
 ```
 tandem 0.2.0+2fa03ca loaded (protocol 27)
-game 3.0.88.46235 (built for patch 2.50, 3.0.88.46235)
+game 3.0.88.65183 (built for patch 2.51, 3.0.88.65183)
 RED4ext: 1.31.0
 Codeware: 1.21.2
 TweakXL: 1.12.0
@@ -561,7 +561,7 @@ with them is welcome.
 
 The startup check found a problem and says which in a popup, for example:
 
-- _This tandem is built for Cyberpunk 2077 patch 2.50 (3.0.88.46235); this
+- _This tandem is built for Cyberpunk 2077 patch 2.51 (3.0.88.65183); this
   game is 3.0.80.51928._ Update the game, or install the tandem release
   made for your patch. After a game update, wait for RED4ext, redscript,
   Codeware, TweakXL **and** tandem to be updated.

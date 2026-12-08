@@ -162,15 +162,15 @@ bt` and a player's crash need the `.pdb` of the exact build.
 `CheckInstallation` (`main.cpp`) runs once when RED4ext loads the plugin,
 logs what it found, and keeps it in `Runtime::installation`.
 
-| Checked                           | How                                                                             | When it fails                                  |
-| --------------------------------- | ------------------------------------------------------------------------------- | ---------------------------------------------- |
-| the game is patch 2.50            | the executable's file version is `compat::kGame` (3.0.88.46235, the SDK's 2.50) | co-op off                                      |
-| RED4ext ≥ 1.31.0                  | file version of `red4ext/RED4ext.dll`                                           | co-op off                                      |
-| Codeware ≥ 1.21.2                 | file version of `red4ext/plugins/Codeware/Codeware.dll`                         | co-op off                                      |
-| TweakXL ≥ 1.12.0                  | file version of `red4ext/plugins/TweakXL/TweakXL.dll`                           | co-op off                                      |
-| redscript is installed            | `engine/tools/scc.exe` exists (it has no version to read)                       | a line in the log (no script runs to say more) |
-| tandem's scripts and tweaks exist | `r6/scripts/tandem`, `r6/tweaks/tandem` hold files                              | co-op off                                      |
-| a version that cannot be read     | a DLL without a version resource                                                | a line in the log                              |
+| Checked                           | How                                                                         | When it fails                                  |
+| --------------------------------- | --------------------------------------------------------------------------- | ---------------------------------------------- |
+| the game is patch 2.51            | the executable's file version is `compat::kGame` (3.0.88.65183, patch 2.51) | co-op off                                      |
+| RED4ext ≥ 1.31.0                  | file version of `red4ext/RED4ext.dll`                                       | co-op off                                      |
+| Codeware ≥ 1.21.2                 | file version of `red4ext/plugins/Codeware/Codeware.dll`                     | co-op off                                      |
+| TweakXL ≥ 1.12.0                  | file version of `red4ext/plugins/TweakXL/TweakXL.dll`                       | co-op off                                      |
+| redscript is installed            | `engine/tools/scc.exe` exists (it has no version to read)                   | a line in the log (no script runs to say more) |
+| tandem's scripts and tweaks exist | `r6/scripts/tandem`, `r6/tweaks/tandem` hold files                          | co-op off                                      |
+| a version that cannot be read     | a DLL without a version resource                                            | a line in the log                              |
 
 ArchiveXL is read and reported, never required: tandem ships no archive.
 
@@ -374,8 +374,8 @@ player feature).
 
 Everything above was built and unit-tested; the game has not run it.
 
-1. The plugin still loads on 2.50 now that it is runtime-independent, and
-   the log's first lines show `game 3.0.88.46235` and real versions for
+1. The plugin still loads on 2.51 now that it is runtime-independent, and
+   the log's first lines show `game 3.0.88.65183` and real versions for
    RED4ext, Codeware and TweakXL. If one of those DLLs has no version
    resource the log says "version not read" (a warning, not a block): the
    minimum-version check is then blind for that mod.
