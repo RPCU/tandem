@@ -900,20 +900,23 @@ REMOTE
   bt_known "$file"
 }
 
-# Known crash sites (game 2.50) among a backtrace's game frames: the
+# Known crash sites (game 2.51) among a backtrace's game frames: the
 # function's range in the exe (first, last byte, as offsets) and what it is
-# (docs/research/engine/re.md §13.8, §13.98).
+# (docs/research/engine/re.md §13.8, §13.98). Mapped from 2.50's through
+# each function's address-library hash, its .pdata chunks merged; the crash
+# handler's wait (no hash on 2.51) is inlined in the function that logs
+# "Timed out flushing log" [2.51-offline].
 bt_known() {
   awk '
     BEGIN {
       n = 0
-      site(0x2f3a4c0, 0x2f3a59b, "the game'\''s crash handler, waiting: this is a crash, not a deadlock (§13.8)")
-      site(0x6107b0, 0x610a32, "transform update of an expired entity (null + 0x2E0): the transform guard was off or missed it (§13.98)")
-      site(0xd408a4, 0xd40997, "the transform job that passes an expired entity on (§13.98)")
-      site(0x821360, 0x82139a, "AI workspot: the spot user'\''s end, its actor gone (§13.98)")
-      site(0x82139c, 0x821408, "AI workspot: its result to the actor'\''s motion planner, its actor gone (§13.98)")
-      site(0x4f5c18, 0x4f5f0a, "population pooling: a registration whose entity stub was freed, a body deleted before it existed (§13.140)")
-      site(0x25302c, 0x25307e, "dismemberment component told of a mask change after its own detach: the dismemberment guard was off (§13.142)")
+      site(0x379f2b0, 0x379f5f8, "the game'\''s crash handler, waiting: this is a crash, not a deadlock (§13.8)")
+      site(0x22e9bf0, 0x22ea2e7, "transform update of an expired entity (null + 0x2E0): the transform guard was off or missed it (§13.98)")
+      site(0x22da930, 0x22daa30, "the transform job that passes an expired entity on (§13.98)")
+      site(0x248f0b0, 0x248f11e, "AI workspot: the spot user'\''s end, its actor gone (§13.98)")
+      site(0x248f430, 0x248f4ed, "AI workspot: its result to the actor'\''s motion planner, its actor gone (§13.98)")
+      site(0x2786490, 0x2786a44, "population pooling: a registration whose entity stub was freed, a body deleted before it existed (§13.140)")
+      site(0x238c450, 0x238c4c5, "dismemberment component told of a mask change after its own detach: the dismemberment guard was off (§13.142)")
     }
     function site(first, last, what) { lo[n] = first; hi[n] = last; name[n++] = what }
     /^Backtracing for thread/ { thread = $4 }

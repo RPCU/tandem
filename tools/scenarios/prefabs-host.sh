@@ -9,5 +9,5 @@ expect 'joined \(player [0-9]+' 20
 expect_peer 'world prefabs: ([0-9]+ of player 1|none of player 1)' 10
 cmd story prefabs
 expect 'story: quest prefabs here: ' 5
-reject 'prefabs: .*differ from 2.50'
+reject 'prefabs: .*differ from 2\.5'
 reject 'watchdog: game thread silent'

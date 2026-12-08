@@ -29,7 +29,7 @@ pkill -x tandem-peer
 expect 'session ended' 60
 expect 'prefabs: 0 of the host.s on, 1 off \(leave\)' 20
 expect 'save: our story is back as it was' 20
-reject 'prefabs: .*differ from 2.50'
+reject 'prefabs: .*differ from 2\.5'
 reject 'watchdog: game thread silent'
 # By hand, two games: the host at The Pickup's All Foods plant or The Heist's
 # Konpeki Plaza, the guest beside it: the guest's log says "N of the host's
