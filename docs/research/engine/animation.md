@@ -222,4 +222,10 @@ it named on 2.50, with the same arguments. [2.51-offline]
 - **Pose data, third-person mark**: every RTTI class, size and property
   they read is unchanged (`gamePuppetPS` 0x78, +0x71, +0x74; the workspot
   and scene properties of `poses.cpp`). The byte `gamePuppetPS+0x72` is not
-  RTTI and was not found again in code. [2.51-offline]
+  RTTI; it is the game's third-person flag, `GamePuppetPS.GetTpp()`, whose
+  native reads it on both (2.50 `0x142A1BBAC`, 2.51 `0x141B94E10`); the
+  class's constructor (2.51 `0x141B94E20`) clears +0x68…+0x76 as on 2.50.
+  No script calls GetTpp; the native code that reads the flag to pick
+  clothes was not found on either version (the item factory's
+  `itemsFactoryAppearanceSuffix.Camera` resolver is the likely one).
+  `MarkThirdPerson` asks GetTpp after its first write. [2.51-offline]
