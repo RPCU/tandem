@@ -763,7 +763,26 @@ struct TandemNative : Red::IScriptable {
       log::Warn("third person: not a PuppetPS of the measured layout, not marked");
       return false;
     }
-    reinterpret_cast<std::uint8_t *>(state.GetPtr())[0x72] = 1;
+    auto &mark = reinterpret_cast<std::uint8_t *>(state.GetPtr())[0x72];
+    const auto before = mark;
+    mark = 1;
+    // The byte is the game's own `GamePuppetPS.GetTpp()` (its native reads
+    // +0x72 on 2.50, 0x142A1BBAC, and on 2.51, 0x141B94E10): asked once, the
+    // first time, that the game reads it as third person, or the byte is
+    // put back and the feature turned off.
+    static bool s_proved = false;
+    if (!s_proved) {
+      bool tpp = false;
+      if (!Red::CallVirtual(static_cast<Red::IScriptable *>(state.GetPtr()), "GetTpp", tpp) ||
+          !tpp) {
+        mark = before;
+        engine::FeatureOff(engine::feature::kThirdPerson,
+                           "gamePuppetPS.GetTpp does not read the byte at +0x72");
+        return false;
+      }
+      s_proved = true;
+      log::Info("third person: GetTpp reads the mark at +0x72");
+    }
     return true;
   }
 

@@ -118,8 +118,10 @@ RED4ext::CClass *ClassOf(const char *name) {
 }
 
 // The byte MarkThirdPerson writes (natives.cpp): gamePuppetPS +0x72, not a
-// property. Measured on 2.50: the class is 0x78 bytes and the byte sits
-// between the properties at +0x71 and +0x74.
+// property. Measured on 2.50 and again on 2.51 (research animation.md
+// §13.284): the class is 0x78 bytes, the byte sits between the properties at
+// +0x71 and +0x74, and the game's `GetTpp()` native reads it; MarkThirdPerson
+// asks GetTpp once after its first write.
 void CheckThirdPerson() {
   bool ok = ClassSizeIs(feature::kThirdPerson, "gamePuppetPS", 0x78);
   ok = PropertyAt(feature::kThirdPerson, "gamePuppetPS", "hasQuickHackBegunUpload", 0x71) && ok;
