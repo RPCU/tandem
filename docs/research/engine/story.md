@@ -2539,7 +2539,9 @@ rax, [rcx+0x30]` on both. [2.51-offline]
   [2.51-offline]
 - **World nodes** (§13.193): slot 55 inserts at +0x70 and stores the byte
   through the values (+0x80) its lookup returns; slot 59 works on +0xE8
-  (values +0xF8, 0x10 each, `{u64 name, u8 show}`). [2.51-offline]
+  (values +0xF8: per prefab a 0x10-byte array head, its entries
+  `{u64 name, u8 show}`, 0x10 each; so in a loaded 2.51 world, 1081
+  prefabs, keys sorted). [2.51-offline]
 - To check in game first: the `engine:` line has quest nodes, quest
   freeze, story choices, quest prefabs and world nodes on; then a freeze
   and its give-back (`story-guest`, `story-gigs-apart`), a talk choice
