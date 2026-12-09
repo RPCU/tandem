@@ -8,7 +8,7 @@
 // other V's place is one of the population system's forced places, the
 // engine's own list (its GPS route's points are there too), refilled at each
 // of its reference updates (a hook appends ours), whose read also holds a
-// car's riders within ours (an assembly thunk, riders_thunk.hpp, §13.231).
+// car's riders within ours (assembly thunks, riders_thunk.hpp, §13.231).
 
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>

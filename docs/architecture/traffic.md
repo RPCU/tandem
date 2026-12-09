@@ -325,9 +325,10 @@ world with it`). A guest's driver who walked to its own crowd car held
   other Vs' places to the plugin, which appends each (radius
   `traffic::kRiderKeep`, 50 m) to those places after each of the
   population system's reference updates, has the places' read count a
-  rider (kind 2) within one of ours (an assembly thunk that gives back
-  every register: its callers keep them, and a C++ detour crashed every
-  game, §13.231; `tests/riders_thunk_test.cpp`), an attached one
+  rider (kind 2) within one of ours (on 2.51 the read is inlined in seven
+  places: an assembly thunk at each that gives back every register, as
+  their code keeps them, and a C++ detour crashed every game, §13.231;
+  `tests/riders_thunk_test.cpp`), an attached one
   `traffic::kRiderHoldMargin` (10 m) past our places and past its own
   sphere (`traffic::RiderReach`: the driver of a car standing at the
   sphere's edge, 85.2 m from V, came and went every half second and its
