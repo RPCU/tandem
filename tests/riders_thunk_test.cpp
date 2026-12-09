@@ -1,10 +1,12 @@
-// The forced places' read's thunk (plugin/src/engine/riders_thunk.hpp;
-// engine traffic-police.md §13.231), run here against the engine's own bytes
-// of the read: every register set before the call and read after it, the
-// stack above the call checked. Any kind but 2: the same as the engine's
-// read, flags included. Kind 2: the same but al, which says whether the
-// record lies within one of our places, or, attached, within one of them or
-// its own sphere by traffic::RiderReach (a margin farther).
+// The forced places' read's thunks (plugin/src/engine/riders_thunk.hpp;
+// engine traffic-police.md §13.231), one for each copy of the read in the
+// 2.51 exe, run here with every register set before the jump and read after
+// it, the stack above the call checked, and where each thunk goes on (a pad
+// per target, as `tandem_riders_sites` says). Any kind but 2: where the
+// copy's own kind test sends it, every register as that test leaves it. Kind
+// 2: "in place" when the record lies within one of our places, or, attached,
+// within one of them or its own sphere by traffic::RiderReach (a margin
+// farther); else "not in place"; every register as it came.
 
 #include <doctest/doctest.h>
 
@@ -13,8 +15,6 @@
 #include "../plugin/src/engine/riders_thunk.hpp"
 
 #include "tandem/traffic.hpp"
-
-#include <sys/mman.h>
 
 #include <algorithm>
 #include <cmath>
@@ -25,7 +25,8 @@
 #include <vector>
 
 extern "C" {
-void *tandem_riders_resume = nullptr;
+std::uint64_t tandem_riders_sites[tandem::plugin::engine::riders::kSites]
+                                 [tandem::plugin::engine::riders::kTargets]{};
 std::atomic<std::uint32_t> tandem_riders_first{tandem::plugin::engine::riders::kPlacesMax};
 std::atomic<std::uint64_t> tandem_riders_kept{0};
 std::atomic<std::uint64_t> tandem_riders_held{0};
@@ -43,6 +44,12 @@ ProbeRegs tandem_probe_in;
 ProbeRegs tandem_probe_out;
 void *tandem_probe_target = nullptr;
 void tandem_probe();
+// Where a thunk went: the pad of its riders::Target (0xFF: none).
+std::uint8_t tandem_probe_landed = 0xFF;
+void tandem_probe_pad0();
+void tandem_probe_pad1();
+void tandem_probe_pad2();
+void tandem_probe_pad3();
 }
 
 static_assert(offsetof(ProbeRegs, flags) == 0x78);
@@ -91,6 +98,14 @@ __asm__(
     "  pop qword ptr [rip + tandem_probe_out + 0x98]\n"
     "  pop r15\n  pop r14\n  pop r13\n  pop r12\n  pop rbp\n  pop rbx\n"
     "  ret\n"
+    // The pads: a thunk's target, back to the probe (the stack as the call
+    // left it); a store, no flag or register changed.
+#define PAD(n)                                                                                     \
+  ".globl tandem_probe_pad" #n "\n"                                                                \
+  "tandem_probe_pad" #n ":\n"                                                                      \
+  "  mov byte ptr [rip + tandem_probe_landed], " #n "\n"                                           \
+  "  ret\n"
+    PAD(0) PAD(1) PAD(2) PAD(3)
     ".popsection\n"
     ".att_syntax prefix\n");
 // clang-format on
@@ -98,30 +113,45 @@ __asm__(
 #undef GPR_IN
 #undef GPR_OUT
 #undef XMM_OUT
+#undef PAD
 
 namespace {
 namespace riders = tandem::plugin::engine::riders;
 namespace traffic = tandem::traffic;
-constexpr int kRax = 0, kRcx = 2, kRdx = 3;
-// CF PF AF ZF SF OF, and DF.
-constexpr std::uint64_t kFlags = 0x8D5 | 0x400;
+constexpr int kRax = 0;
+// The probe's registers: rax rbx rcx rdx rsi rdi rbp r8 … r15.
+enum Gpr { Rax, Rbx, Rcx, Rdx, Rsi, Rdi, Rbp, R8, R9, R10, R11, R12, R13, R14, R15 };
+constexpr std::uint64_t kCarry = 0x1, kZero = 0x40, kDirection = 0x400;
 
-// The engine's read, copied into executable memory.
-struct EngineRead {
-  void *code = nullptr;
-  EngineRead() {
-    void *page = mmap(nullptr, 4096, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-    REQUIRE(page != MAP_FAILED);
-    std::memcpy(page, riders::kInPlacesCode.data(), riders::kInPlacesCode.size());
-    REQUIRE(mprotect(page, 4096, PROT_READ | PROT_EXEC) == 0);
-    code = page;
-  }
-  ~EngineRead() { munmap(code, 4096); }
+// Each copy's registers (riders::Site order): its kind's register (-1: read
+// from the record, `movzx eax, byte [REC+0x4D]; and al, 0xF`), the
+// population's, the record's.
+struct SiteRegs {
+  int kind, population, record;
 };
+constexpr SiteRegs kSiteRegs[riders::kSites]{{Rbx, R11, R10}, {R10, Rsi, Rbx}, {-1, R15, R8},
+                                             {-1, Rsi, R8},   {R9, R14, R11},  {-1, Rcx, Rdx},
+                                             {-1, Rcx, Rdx}};
+
+void Pads() {
+  void (*pads[riders::kTargets])() = {&tandem_probe_pad0, &tandem_probe_pad1, &tandem_probe_pad2,
+                                      &tandem_probe_pad3};
+  for (std::size_t s = 0; s < riders::kSites; ++s)
+    for (std::size_t t = 0; t < riders::kTargets; ++t)
+      tandem_riders_sites[s][t] = reinterpret_cast<std::uint64_t>(pads[t]);
+}
+
+void *Thunk(std::size_t site) {
+  void (*thunks[riders::kSites])() = {
+      &tandem_riders_site0, &tandem_riders_site1, &tandem_riders_site2, &tandem_riders_site3,
+      &tandem_riders_site4, &tandem_riders_site5, &tandem_riders_site6};
+  return reinterpret_cast<void *>(thunks[site]);
+}
 
 ProbeRegs Run(void *target, const ProbeRegs &in) {
   tandem_probe_in = in;
   tandem_probe_target = target;
+  tandem_probe_landed = 0xFF;
   tandem_probe();
   return tandem_probe_out;
 }
@@ -207,7 +237,9 @@ struct World {
   }
 };
 
-ProbeRegs Noise(std::mt19937_64 &random, const World &world) {
+// Every register random but the site's population, record and kind (its
+// register's low byte the record's kind, as the copy's code left it there).
+ProbeRegs Noise(std::mt19937_64 &random, const World &world, std::size_t site) {
   ProbeRegs in{};
   for (auto &r : in.gpr)
     r = random();
@@ -216,53 +248,76 @@ ProbeRegs Noise(std::mt19937_64 &random, const World &world) {
       b = static_cast<std::uint8_t>(random());
   for (auto &c : in.canary)
     c = random();
-  in.gpr[kRcx] = reinterpret_cast<std::uint64_t>(world.population.data());
-  in.gpr[kRdx] = reinterpret_cast<std::uint64_t>(world.record.data());
+  const auto &regs = kSiteRegs[site];
+  in.gpr[regs.population] = reinterpret_cast<std::uint64_t>(world.population.data());
+  in.gpr[regs.record] = reinterpret_cast<std::uint64_t>(world.record.data());
+  if (regs.kind >= 0)
+    in.gpr[regs.kind] = (in.gpr[regs.kind] & ~0xFFull) | (world.record[riders::kRecordKind] & 0xF);
   return in;
 }
 
-void CheckSame(const ProbeRegs &engine, const ProbeRegs &thunk, bool kind2, const ProbeRegs &in) {
+// Where the thunk went and every register as the copy's code would have
+// them there: `landed` the pad, rax the kind for a site that reads it.
+void CheckSite(std::size_t site, const ProbeRegs &in, const ProbeRegs &out, std::uint8_t landed,
+               std::uint8_t expected) {
+  CAPTURE(site);
+  CHECK(int(landed) == int(expected));
+  const auto &regs = kSiteRegs[site];
+  const std::uint8_t kind =
+      regs.kind >= 0 ? static_cast<std::uint8_t>(in.gpr[regs.kind] & 0xFF) : 0xFF;
   for (int r = 0; r < 15; ++r) {
     CAPTURE(r);
-    if (r == kRax && kind2)
-      CHECK((engine.gpr[r] >> 8) == (thunk.gpr[r] >> 8));
-    else
-      CHECK(engine.gpr[r] == thunk.gpr[r]);
+    if (r == kRax && regs.kind < 0) {
+      const auto *record = reinterpret_cast<const std::uint8_t *>(in.gpr[regs.record]);
+      CHECK(out.gpr[r] == (record[riders::kRecordKind] & 0xFu));
+    } else {
+      CHECK(out.gpr[r] == in.gpr[r]);
+    }
   }
-  if (!kind2)
-    CHECK((engine.flags & kFlags) == (thunk.flags & kFlags));
-  CHECK((thunk.flags & 0x400) == 0);
-  for (int c = 0; c < 4; ++c) {
-    CHECK(engine.canary[c] == in.canary[c]);
-    CHECK(thunk.canary[c] == in.canary[c]);
+  // A register's kind: the flags of `cmp KIND, 2` where the copy goes on.
+  if (regs.kind >= 0 && kind != riders::kRiderKind) {
+    CHECK(((out.flags & kCarry) != 0) == (kind < 2));
+    CHECK((out.flags & kZero) == 0);
   }
+  CHECK((out.flags & kDirection) == 0);
+  for (int c = 0; c < 4; ++c)
+    CHECK(out.canary[c] == in.canary[c]);
   for (int x = 0; x < 16; ++x) {
     CAPTURE(x);
-    CHECK(std::memcmp(engine.xmm[x], thunk.xmm[x], 16) == 0);
+    CHECK(std::memcmp(in.xmm[x], out.xmm[x], 16) == 0);
   }
+}
+
+// Where a copy's own code sends a kind; kind 2 by `within`.
+std::uint8_t Expected(std::size_t site, std::uint8_t kind, bool within) {
+  if (kind == riders::kRiderKind)
+    return within ? riders::kIn : riders::kNotIn;
+  if (kSiteRegs[site].kind < 0)
+    return riders::kLow;
+  return kind < 2 ? riders::kLow : riders::kHigh;
 }
 } // namespace
 
-TEST_CASE("riders thunk: the engine's read for every kind but 2, every register as it leaves "
-          "them; kind 2 within our places, only al changed") {
-  EngineRead engine;
-  tandem_riders_resume = static_cast<std::uint8_t *>(engine.code) + riders::kResumeAt;
-  auto *thunk = reinterpret_cast<void *>(&tandem_riders_in_places);
+TEST_CASE("riders thunks: each copy of the read goes on as its own code for every kind but 2, "
+          "every register as it leaves them; kind 2 in place within our places") {
+  Pads();
   std::mt19937_64 random(231);
   std::uniform_real_distribution<float> near(-60.0f, 60.0f);
   std::uniform_real_distribution<float> radius(0.0f, 40.0f);
   std::uniform_real_distribution<float> sphereRadius(20.0f, 70.0f);
   int held = 0, missed = 0, inSphere = 0;
-  for (int round = 0; round < 20000; ++round) {
+  for (int round = 0; round < 21000; ++round) {
+    const std::size_t site = static_cast<std::size_t>(round) % riders::kSites;
     World world;
     // Kinds 0 to 15 and the byte's high bits; kind 2 often.
-    const auto kind = static_cast<std::uint8_t>(
+    const auto kindByte = static_cast<std::uint8_t>(
         round % 3 == 0 ? (random() & 0xF0) | riders::kRiderKind : random() & 0xFF);
-    const bool kind2 = (kind & 0xF) == riders::kRiderKind;
+    const auto kind = static_cast<std::uint8_t>(kindByte & 0xF);
+    const bool kind2 = kind == riders::kRiderKind;
     float x = near(random), y = near(random);
     if (kind2 && round % 97 == 0)
       x = std::numeric_limits<float>::quiet_NaN();
-    world.At(x, y, kind);
+    world.At(x, y, kindByte);
     world.Height(near(random) / 4);
     // Attached half the time (any handle), the record's class byte and both
     // spheres (sometimes of another shape) around it.
@@ -271,8 +326,7 @@ TEST_CASE("riders thunk: the engine's read for every kind but 2, every register 
     for (const auto at : {riders::kSphere, riders::kSphereOther})
       world.Sphere(at, x + near(random), y + near(random), near(random) / 4, sphereRadius(random),
                    random() % 8 == 0 ? static_cast<std::uint8_t>(random() | 1) : 0);
-    // The engine's own read takes at most six places; the thunk's kind 2 is
-    // also given counts past that, which it reads as six.
+    // Counts past six too, read as six.
     std::uint32_t count = static_cast<std::uint32_t>(random() % (riders::kPlacesMax + 1));
     if (kind2 && round % 7 == 0)
       count = round % 2 ? 0xFFFFFFFFu : 7 + static_cast<std::uint32_t>(random() % 100);
@@ -283,27 +337,21 @@ TEST_CASE("riders thunk: the engine's read for every kind but 2, every register 
     const auto first = firsts[random() % std::size(firsts)];
     tandem_riders_first.store(first);
     CAPTURE(round);
-    CAPTURE(int(kind));
+    CAPTURE(int(kindByte));
     CAPTURE(count);
     CAPTURE(first);
-    const ProbeRegs in = Noise(random, world);
+    const ProbeRegs in = Noise(random, world, site);
     const auto kept = tandem_riders_kept.load();
     const auto heldBefore = tandem_riders_held.load();
-    const ProbeRegs fromEngine = Run(engine.code, in);
-    const ProbeRegs fromThunk = Run(thunk, in);
-    CheckSame(fromEngine, fromThunk, kind2, in);
-    const auto al = static_cast<std::uint8_t>(fromThunk.gpr[kRax]);
+    const ProbeRegs out = Run(Thunk(site), in);
+    const auto within =
+        kind2 ? Within(world.population.data(), world.record.data(), first) : Answer::None;
+    CheckSite(site, in, out, tandem_probe_landed, Expected(site, kind, within != Answer::None));
+    CHECK(tandem_riders_kept.load() == kept + (within == Answer::Place ? 1 : 0));
+    CHECK(tandem_riders_held.load() == heldBefore + (within == Answer::Sphere ? 1 : 0));
     if (kind2) {
-      CHECK(static_cast<std::uint8_t>(fromEngine.gpr[kRax]) == 0);
-      const auto within = Within(world.population.data(), world.record.data(), first);
-      CHECK(al == (within != Answer::None ? 1 : 0));
-      CHECK(tandem_riders_kept.load() == kept + (within == Answer::Place ? 1 : 0));
-      CHECK(tandem_riders_held.load() == heldBefore + (within == Answer::Sphere ? 1 : 0));
       (within != Answer::None ? held : missed)++;
       inSphere += within == Answer::Sphere;
-    } else {
-      CHECK(tandem_riders_kept.load() == kept);
-      CHECK(tandem_riders_held.load() == heldBefore);
     }
   }
   // Both answers were tried, many times.
@@ -312,38 +360,38 @@ TEST_CASE("riders thunk: the engine's read for every kind but 2, every register 
   CHECK(inSphere > 50);
 }
 
-TEST_CASE("riders thunk: a rider within an engine place is the engine's (not held); within ours, "
+TEST_CASE("riders thunks: a rider within an engine place is the engine's (not held); within ours, "
           "held") {
-  EngineRead engine;
-  tandem_riders_resume = static_cast<std::uint8_t *>(engine.code) + riders::kResumeAt;
-  auto *thunk = reinterpret_cast<void *>(&tandem_riders_in_places);
+  Pads();
   std::mt19937_64 random(13231);
   World world;
   world.Place(0, 100, 100, 20); // the GPS route's
   world.Place(1, 0, 0, 25);     // ours
   world.Count(2);
-  auto al = [&](float x, float y, std::uint8_t kind, std::uint32_t first) {
-    world.At(x, y, kind);
-    tandem_riders_first.store(first);
-    return static_cast<std::uint8_t>(Run(thunk, Noise(random, world)).gpr[kRax]);
-  };
-  CHECK(al(3, 4, 0x12, 1) == 1);
-  CHECK(al(30, 4, 0x12, 1) == 0);
-  CHECK(al(100, 105, 0x12, 1) == 0);
-  CHECK(al(100, 105, 0x12, 0) == 1);
-  CHECK(al(3, 4, 0x12, riders::kPlacesMax) == 0);
-  // Kinds 0 and 1 are the engine's: every place.
-  CHECK(al(100, 105, 0x11, 1) == 1);
-  CHECK(al(3, 4, 0x10, 1) == 1);
-  // Kind 3 (a crowd car): never.
-  CHECK(al(3, 4, 0x23, 1) == 0);
+  for (std::size_t site = 0; site < riders::kSites; ++site) {
+    auto at = [&](float x, float y, std::uint8_t kind, std::uint32_t first) {
+      world.At(x, y, kind);
+      tandem_riders_first.store(first);
+      Run(Thunk(site), Noise(random, world, site));
+      return tandem_probe_landed;
+    };
+    CAPTURE(site);
+    CHECK(at(3, 4, 0x12, 1) == riders::kIn);
+    CHECK(at(30, 4, 0x12, 1) == riders::kNotIn);
+    CHECK(at(100, 105, 0x12, 1) == riders::kNotIn);
+    CHECK(at(100, 105, 0x12, 0) == riders::kIn);
+    CHECK(at(3, 4, 0x12, riders::kPlacesMax) == riders::kNotIn);
+    // Kinds 0 and 1 go on to the copy's own walk, any other kind on as its
+    // own test sends it.
+    CHECK(at(3, 4, 0x11, 1) == riders::kLow);
+    CHECK(at(3, 4, 0x10, 1) == riders::kLow);
+    CHECK(at(3, 4, 0x23, 1) == (kSiteRegs[site].kind < 0 ? riders::kLow : riders::kHigh));
+  }
   tandem_riders_first.store(riders::kPlacesMax);
 }
 
-TEST_CASE("riders thunk: an attached rider is held a margin past our places and its sphere") {
-  EngineRead engine;
-  tandem_riders_resume = static_cast<std::uint8_t *>(engine.code) + riders::kResumeAt;
-  auto *thunk = reinterpret_cast<void *>(&tandem_riders_in_places);
+TEST_CASE("riders thunks: an attached rider is held a margin past our places and its sphere") {
+  Pads();
   std::mt19937_64 random(20261207);
   World world;
   world.Place(0, 0, 0, 50); // ours, around the partner
@@ -351,33 +399,36 @@ TEST_CASE("riders thunk: an attached rider is held a margin past our places and 
   // V's sphere for kind 2, 85 m (+0x390); the other class's, 40 m (+0x720).
   world.Sphere(riders::kSphere, 0, 0, 0, 85, 0);
   world.Sphere(riders::kSphereOther, 0, 0, 0, 40, 0);
-  auto al = [&](float x, bool attached, std::uint8_t cls, std::uint32_t first) {
+  // The pooling update's copy (what attaches a body).
+  const std::size_t site = riders::kPoolingUpdate;
+  auto in = [&](float x, bool attached, std::uint8_t cls, std::uint32_t first) {
     world.At(x, 0, 0x12);
     world.Height(0);
     world.Attached(attached ? 0x1234 : 0);
     world.record[riders::kRecordClass] = cls;
     tandem_riders_first.store(first);
-    return static_cast<std::uint8_t>(Run(thunk, Noise(random, world)).gpr[kRax]);
+    Run(Thunk(site), Noise(random, world, site));
+    return tandem_probe_landed == riders::kIn;
   };
   // Our place: 50 m; attached, 60 m.
-  CHECK(al(49, false, 0x02, 0) == 1);
-  CHECK(al(55, false, 0x02, 0) == 0);
-  CHECK(al(55, true, 0x02, 0) == 1);
+  CHECK(in(49, false, 0x02, 0));
+  CHECK(!in(55, false, 0x02, 0));
+  CHECK(in(55, true, 0x02, 0));
   // The driver at 85.2 m of pair-glass (2026-12-07): never attached by us,
   // held once attached, up to 95 m.
-  CHECK(al(85.2f, false, 0x02, 0) == 0);
-  CHECK(al(85.2f, true, 0x02, 0) == 1);
-  CHECK(al(94.9f, true, 0x02, 0) == 1);
-  CHECK(al(95.1f, true, 0x02, 0) == 0);
+  CHECK(!in(85.2f, false, 0x02, 0));
+  CHECK(in(85.2f, true, 0x02, 0));
+  CHECK(in(94.9f, true, 0x02, 0));
+  CHECK(!in(95.1f, true, 0x02, 0));
   // The other class reads the other sphere: 40 m + 10.
-  CHECK(al(85.2f, true, 0x12, 0) == 0);
+  CHECK(!in(85.2f, true, 0x12, 0));
   // Another shape: not held.
   world.Sphere(riders::kSphere, 0, 0, 0, 85, 1);
-  CHECK(al(85.2f, true, 0x02, 0) == 0);
+  CHECK(!in(85.2f, true, 0x02, 0));
   world.Sphere(riders::kSphere, 0, 0, 0, 85, 0);
   // No place of ours (no partner): the engine's answer, attached or not.
-  CHECK(al(49, true, 0x02, riders::kPlacesMax) == 0);
-  CHECK(al(85.2f, true, 0x02, 1) == 0);
+  CHECK(!in(49, true, 0x02, riders::kPlacesMax));
+  CHECK(!in(85.2f, true, 0x02, 1));
   tandem_riders_first.store(riders::kPlacesMax);
 }
 

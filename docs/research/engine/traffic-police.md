@@ -638,18 +638,51 @@ distantOnly)`) and enable (`0x142BD257C`, hash 2891845843, `(crowd, key)`)
   [2.5-untested]
 - **Game 2.51 inlined the read** (exe read 2026-12-09): hashes 3607762575
   (the read), 1282348787 (the append) and 1268195789 (the sphere getter)
-  are gone from the address list; no function compares `+0x1C80`/`+0x1CC8`
-  but inline copies, each with its own registers: the pooling update
-  (770118628, `0x142786F20`; copy at `0x1427873CC`), the spawn priorities
-  (4174257692 `0x142782D80`, at `0x142782E23`; 3528596192 `0x142789F20`, at
-  `0x14278A1B2`), the request class (326636206 `0x1427831B0`, at
-  `0x142783AFC`), the pool's lookup (2217678090 `0x142783CC0`, at
-  `0x142783E29`) and 3044219385, now the leaf `0x142782B20` (state
-  `+0x4C & 7`: 2 and 3 each read the places, two copies, kinds 0 and 1
-  only, as on 2.50); the append is inlined into the reference update
-  (4031648472, `0x142781D50`). No single hook point: `partner riders` is off
-  on 2.51 (`riders.cpp` `kInlinedOn251`) until reworked for those sites.
+  are gone from the address list; nothing reads `+0x1C80`/`+0x1CC8` but
+  inline copies, each with its own registers, each a kind test, a walk of
+  the places, then "in place" or "not in place" code (offsets from the
+  function; population, record; byte-scan hits of each walk's count read:
+  `0x142782E23`, `0x14278A1B2`, `0x142783AFC`, `0x142783E29`, `0x1427873CC`):
+
+  | Caller                                                                 | Kind test                                                 | Walk, in, not in                                     | Registers |
+  | ---------------------------------------------------------------------- | --------------------------------------------------------- | ---------------------------------------------------- | --------- |
+  | spawn priority 4174257692 `0x142782D80`                                | +0x9D `cmp bl, 2; jae`                                    | +0xA2, +0x158, +0xF4                                 | r11, r10  |
+  | spawn priority 3528596192 `0x142789F20`                                | +0x1AE `cmp r10b, 2; jb` (walk)                           | +0x292, +0x32F, +0x1B8                               | rsi, rbx  |
+  | request class 326636206 `0x1427831B0`                                  | +0x940 `movzx eax, [r8+0x4D]; and al, 0xF; cmp al, 1; ja` | +0x94B, +0x9C5 (class 3), +0x9A6                     | r15, r8   |
+  | pool's lookup 2217678090 `0x142783CC0`                                 | +0x15E, the same                                          | +0x169, +0x2E7 (out of the pool), +0x1C8             | rsi, r8   |
+  | pooling update 770118628 `0x142786F20`                                 | +0x391 `cmp r9b, 2; jb` (walk)                            | +0x4AB, +0x553 (`+0x508` = 1), +0x39B                | r14, r11  |
+  | cancelling's test 3044219385 `0x142782B20` (a leaf; state `+0x4C & 7`) | 2: +0xB7, 3: +0x40, `movzx eax, [rdx+0x4D]; and al, 0xF`  | in place: keep (+0x127, false), else cancel (+0x124) | rcx, rdx  |
+
+  Kinds 0 and 1 only, as on 2.50. The append is inlined into the
+  reference update (4031648472, `0x142781D50`): the count cleared at
+  +0x7DB, then each place: the count (at most 6) raised, x, y, radius
+  written at `+0x1C74` + 12 × the new count. The kind 2 sphere is chosen
+  inline (`+0x720` when `+0x4C & 0x18` is 0x10, else `+0x390`, as on 2.50);
+  the sphere test (2392069372, `0x142793F30`) now jumps on its shape byte
+  `+0x384` to the same sphere code (+0x7E). The occupant spawner's spawn
+  (3339523767, `0x14273ECB0`) guards `+0x14D` at +0x06, `+0x118`, `+0x150` at
+  +0x16; its appearance handler (3542819803, `0x14273E3D0`) sets `+0x14E`
+  at +0x1B and, `+0x14C` set (+0x98), jumps to the spawn; sizes unchanged.
   [2.51-offline]
+
+- **tandem on 2.51** (`riders.cpp`, `riders_thunk.hpp`): each copy's kind
+  test is hooked (Detours' 5-byte jump; it takes 5, 10 or 6 bytes, whole
+  instructions) to a thunk of its own that runs what the jump took; any
+  kind but 2 goes on where the copy's own test sends it, every register
+  and flag as that test leaves them; kind 2 asks one shared test (the
+  population and the record pushed; the 2.50 thunk's rule: our places, an
+  attached rider a margin farther and within its sphere) and goes to the
+  copy's "in place" or "not in place" code with every register as it came.
+  The reference update's hook appends our places itself as the engine
+  does (the place written, then the count). Checks at load: each copy's code
+  from its kind test through its walk and its branches out by digest, the
+  update's start, clear and append, the sphere test, the spawner's guards
+  and gate; after each hook, `E9` at the copy and the 16 bytes after what
+  it took unchanged. `tests/riders_thunk_test.cpp` runs every copy's thunk
+  (21 000 random cases, every register and xmm set). Not run in game: the
+  per-copy thunks have no unwind data (a stack walk inside one goes wrong
+  past it; the shared test has its own). It replaces the switch that kept
+  the feature off (`kInlinedOn251`, commit d726f89f). [2.51-offline]
 
 ## 13.34 Traffic and police: open questions (need the game)
 
