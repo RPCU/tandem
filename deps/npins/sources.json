@@ -1,0 +1,277 @@
+{
+  "pins": {
+    "archivexl": {
+      "type": "Git",
+      "repository": {
+        "type": "GitHub",
+        "owner": "psiberx",
+        "repo": "cp2077-archive-xl"
+      },
+      "branch": "main",
+      "submodules": true,
+      "revision": "5a4de840ed0b4a30de84b47a22aebec83147caa2",
+      "url": null,
+      "hash": "sha256-Rg06ORzCL/aqazBNzAqNueNtB6SQqTe5Ymi7VlxQH/Y=",
+      "frozen": true
+    },
+    "archivexl-release": {
+      "type": "Url",
+      "url": "https://github.com/psiberx/cp2077-archive-xl/releases/download/v1.28.13/ArchiveXL-1.28.13.zip",
+      "unpack": false,
+      "hash": "sha256-bWRu/8JdlCKL3XrD323iwsgKYtNJGWJ4cXxwCAQbvL8=",
+      "frozen": true
+    },
+    "codeware": {
+      "type": "Git",
+      "repository": {
+        "type": "GitHub",
+        "owner": "psiberx",
+        "repo": "cp2077-codeware"
+      },
+      "branch": "main",
+      "submodules": true,
+      "revision": "a291a59a1883c96366eacc69c9a9fc66a2d400f5",
+      "url": null,
+      "hash": "sha256-8WWtRCscR1g6APIiOmcaURJJ31DT92sXaqE2NFUumGk=",
+      "frozen": true
+    },
+    "detours": {
+      "type": "Git",
+      "repository": {
+        "type": "GitHub",
+        "owner": "microsoft",
+        "repo": "Detours"
+      },
+      "branch": "main",
+      "submodules": false,
+      "revision": "9764cebcb1a75940e68fa83d6730ffaf0f669401",
+      "url": "https://github.com/microsoft/Detours/archive/9764cebcb1a75940e68fa83d6730ffaf0f669401.tar.gz",
+      "hash": "sha256-h7Aw5bVW0q/EWnKQe49+B00NpMs5gblJ0u2ea7SsMBg=",
+      "frozen": true
+    },
+    "fmt": {
+      "type": "GitRelease",
+      "repository": {
+        "type": "GitHub",
+        "owner": "fmtlib",
+        "repo": "fmt"
+      },
+      "pre_releases": false,
+      "version_upper_bound": null,
+      "release_prefix": null,
+      "submodules": false,
+      "version": "12.1.0",
+      "revision": "407c905e45ad75fc29bf0f9bb7c5c2fd3475976f",
+      "url": "https://api.github.com/repos/fmtlib/fmt/tarball/refs/tags/12.1.0",
+      "hash": "sha256-ZmI1Dv0ZabPlxa02OpERI47jp7zFfjpeWCy1WyuPYZ0=",
+      "frozen": true
+    },
+    "hopscotch-map": {
+      "type": "GitRelease",
+      "repository": {
+        "type": "GitHub",
+        "owner": "Tessil",
+        "repo": "hopscotch-map"
+      },
+      "pre_releases": false,
+      "version_upper_bound": null,
+      "release_prefix": null,
+      "submodules": false,
+      "version": "v2.4.0",
+      "revision": "2bdc14c19e2fdfd000dc8649fa1b60f9d2810ce7",
+      "url": "https://api.github.com/repos/Tessil/hopscotch-map/tarball/refs/tags/v2.4.0",
+      "hash": "sha256-c4EV78hr9QjtMmxzwNVvMHHc5VWVIOm4lULif2D1ulw=",
+      "frozen": true
+    },
+    "mimalloc": {
+      "type": "GitRelease",
+      "repository": {
+        "type": "GitHub",
+        "owner": "microsoft",
+        "repo": "mimalloc"
+      },
+      "pre_releases": false,
+      "version_upper_bound": null,
+      "release_prefix": null,
+      "submodules": false,
+      "version": "v2.2.4",
+      "revision": "00d07c4c15a04a4cb68d3aeeecbd8d6ae80bb0b7",
+      "url": "https://api.github.com/repos/microsoft/mimalloc/tarball/refs/tags/v2.2.4",
+      "hash": "sha256-+8xZT+mVEqlqabQc+1buVH/X6FZxvCd0rWMyjPu9i4o=",
+      "frozen": true
+    },
+    "minhook": {
+      "type": "GitRelease",
+      "repository": {
+        "type": "GitHub",
+        "owner": "TsudaKageyu",
+        "repo": "minhook"
+      },
+      "pre_releases": false,
+      "version_upper_bound": null,
+      "release_prefix": null,
+      "submodules": false,
+      "version": "v1.3.4",
+      "revision": "c3fcafdc10146beb5919319d0683e44e3c30d537",
+      "url": "https://api.github.com/repos/TsudaKageyu/minhook/tarball/refs/tags/v1.3.4",
+      "hash": "sha256-0eGFfg365bb4zic1WTHMvKHbxuhhGp72/clu8OklHXs=",
+      "frozen": true
+    },
+    "red4ext": {
+      "type": "Git",
+      "repository": {
+        "type": "GitHub",
+        "owner": "wopss",
+        "repo": "RED4ext"
+      },
+      "branch": "master",
+      "submodules": false,
+      "revision": "f4e4ea78bce0274f9350d3096d0856809bf0eb17",
+      "url": "https://github.com/wopss/RED4ext/archive/f4e4ea78bce0274f9350d3096d0856809bf0eb17.tar.gz",
+      "hash": "sha256-16Rx6YO5WwdOemn8q5VbWvH8POF+VvrFbuu3DX8lo2o=",
+      "frozen": true
+    },
+    "red4ext-sdk": {
+      "type": "Git",
+      "repository": {
+        "type": "GitHub",
+        "owner": "wopss",
+        "repo": "RED4ext.SDK"
+      },
+      "branch": "master",
+      "submodules": false,
+      "revision": "0f5eba42a4cf3a1161ad3de0b4ed6f1901ec169e",
+      "url": "https://github.com/wopss/RED4ext.SDK/archive/0f5eba42a4cf3a1161ad3de0b4ed6f1901ec169e.tar.gz",
+      "hash": "sha256-xPm3x1Fb4BgqFXjeguyBJ1SqcFciNc7FfM20gJ7iKnQ=",
+      "frozen": true
+    },
+    "redscript": {
+      "type": "Git",
+      "repository": {
+        "type": "GitHub",
+        "owner": "jac3km4",
+        "repo": "redscript"
+      },
+      "branch": "main",
+      "submodules": false,
+      "revision": "b413ba6a40098191d18bb24d1a095dd00190322e",
+      "url": "https://github.com/jac3km4/redscript/archive/b413ba6a40098191d18bb24d1a095dd00190322e.tar.gz",
+      "hash": "sha256-3s8SlbZ/G8+aIH4ZMV52DVCYtMUlLEFBFAQdNKXiN4Q=",
+      "frozen": true
+    },
+    "simdjson": {
+      "type": "GitRelease",
+      "repository": {
+        "type": "GitHub",
+        "owner": "simdjson",
+        "repo": "simdjson"
+      },
+      "pre_releases": false,
+      "version_upper_bound": null,
+      "release_prefix": null,
+      "submodules": false,
+      "version": "v4.3.1",
+      "revision": "e829566589ce573df18df5935dcb14070504c02e",
+      "url": "https://api.github.com/repos/simdjson/simdjson/tarball/refs/tags/v4.3.1",
+      "hash": "sha256-SSNbVBGul8NogDfFHR2gZ80d1CNRrBjZBC+7kxItnFo=",
+      "frozen": true
+    },
+    "spdlog": {
+      "type": "GitRelease",
+      "repository": {
+        "type": "GitHub",
+        "owner": "gabime",
+        "repo": "spdlog"
+      },
+      "pre_releases": false,
+      "version_upper_bound": null,
+      "release_prefix": null,
+      "submodules": false,
+      "version": "v1.17.0",
+      "revision": "79524ddd08a4ec981b7fea76afd08ee05f83755d",
+      "url": "https://api.github.com/repos/gabime/spdlog/tarball/refs/tags/v1.17.0",
+      "hash": "sha256-bL3hQmERXNwGmDoi7+wLv/TkppGhG6cO47k1iZvJGzY=",
+      "frozen": true
+    },
+    "tiltedcore": {
+      "type": "GitRelease",
+      "repository": {
+        "type": "GitHub",
+        "owner": "tiltedphoques",
+        "repo": "TiltedCore"
+      },
+      "pre_releases": false,
+      "version_upper_bound": null,
+      "release_prefix": null,
+      "submodules": false,
+      "version": "v0.2.9",
+      "revision": "b5aa9203dc47e3ced49ca60e65d1bf4409501f03",
+      "url": "https://api.github.com/repos/tiltedphoques/TiltedCore/tarball/refs/tags/v0.2.9",
+      "hash": "sha256-f5jzdlLVGwVB7XCRFomfHl2vA4WX9JhhXyL9Jv0e1Zk=",
+      "frozen": true
+    },
+    "toml11": {
+      "type": "GitRelease",
+      "repository": {
+        "type": "GitHub",
+        "owner": "ToruNiina",
+        "repo": "toml11"
+      },
+      "pre_releases": false,
+      "version_upper_bound": null,
+      "release_prefix": null,
+      "submodules": false,
+      "version": "v4.4.0",
+      "revision": "be08ba2be2a964edcdb3d3e3ea8d100abc26f286",
+      "url": "https://api.github.com/repos/ToruNiina/toml11/tarball/refs/tags/v4.4.0",
+      "hash": "sha256-sgWKYxNT22nw376ttGsTdg0AMzOwp8QH3E8mx0BZJTQ=",
+      "frozen": true
+    },
+    "tweakxl": {
+      "type": "Git",
+      "repository": {
+        "type": "GitHub",
+        "owner": "psiberx",
+        "repo": "cp2077-tweak-xl"
+      },
+      "branch": "master",
+      "submodules": true,
+      "revision": "9b40eddbffd5c70c62db3399b81d5d2379b72fb5",
+      "url": null,
+      "hash": "sha256-cosv4duXwxR6aEaHdIV6bIK1KjlOz1vnAzIltlWEyXE=",
+      "frozen": true
+    },
+    "wil": {
+      "type": "Git",
+      "repository": {
+        "type": "GitHub",
+        "owner": "microsoft",
+        "repo": "wil"
+      },
+      "branch": "master",
+      "submodules": false,
+      "revision": "3ecba603d9789435b0661be7b7154d45c195ef98",
+      "url": "https://github.com/microsoft/wil/archive/3ecba603d9789435b0661be7b7154d45c195ef98.tar.gz",
+      "hash": "sha256-GFnhqyvbVmp75pI3kdpql6vWIsE64gA7IVFkVW1nLc0=",
+      "frozen": true
+    },
+    "yaml-cpp": {
+      "type": "GitRelease",
+      "repository": {
+        "type": "GitHub",
+        "owner": "jbeder",
+        "repo": "yaml-cpp"
+      },
+      "pre_releases": false,
+      "version_upper_bound": null,
+      "release_prefix": null,
+      "submodules": false,
+      "version": "yaml-cpp-0.9.0",
+      "revision": "56e3bb550c91fd7005566f19c079cb7a503223cf",
+      "url": "https://api.github.com/repos/jbeder/yaml-cpp/tarball/refs/tags/yaml-cpp-0.9.0",
+      "hash": "sha256-+FOsPQY44h1g9tEw3O281LkiYKXdW2jnFKw+oTRkhGw=",
+      "frozen": true
+    }
+  },
+  "version": 8
+}
