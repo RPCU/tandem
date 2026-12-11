@@ -1,0 +1,65 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tandem <tandem@invalid>
+Date: Fri, 11 Dec 2026 14:44:31 +0100
+Subject: [PATCH 7/7] ISerializable: Unregister is inlined in the destructor on
+ 2.51
+
+2.51's ISerializable destructor (0x6DC3085E, same hash as on 2.50, where it called Unregister) does
+it inline: when the registry (0x988210D1) is enabled (byte 0x38), take its spin lock (byte 0, acquired
+by 0xF1C20CB2: 0 -> 0xFF), erase(registry + 8, out (0x18 bytes), &unk28) (0x97774BC7, a set of u64
+keys hashed by FNV-1a 32), then release the lock by writing 0 back. 2.50's Unregister(this, unk28)
+used only unk28 (this was only spilled). All three hashes name the same functions/object on 2.50 and
+2.51; read live on 2.51: registry enabled, lock byte 0, set of ~2.27M keys, 32-byte nodes.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ include/RED4ext/Detail/AddressHashes.hpp |  4 +++-
+ include/RED4ext/ISerializable-inl.hpp    | 20 +++++++++++++++++---
+ 2 files changed, 20 insertions(+), 4 deletions(-)
+
+diff --git a/include/RED4ext/Detail/AddressHashes.hpp b/include/RED4ext/Detail/AddressHashes.hpp
+index a859594..7b1ad01 100644
+--- a/include/RED4ext/Detail/AddressHashes.hpp
++++ b/include/RED4ext/Detail/AddressHashes.hpp
+@@ -152,7 +152,9 @@ constexpr std::uint32_t ISerializable_sub_78 = 0xA1D93993;
+ constexpr std::uint32_t ISerializable_sub_A0 = 0xED221B32;
+ constexpr std::uint32_t ISerializable_sub_C0 = 0xDBE91251;
+ constexpr std::uint32_t ISerializable_Counter = 2630817091;
+-constexpr std::uint32_t ISerializable_Unregister = 1884624092;
++constexpr std::uint32_t ISerializable_Registry = 0x988210D1;      // uint8_t*: spin lock at 0, set at 8, enabled at 0x38
++constexpr std::uint32_t ISerializable_RegistryLock = 0xF1C20CB2;  // spin lock acquire (byte 0 -> 0xFF)
++constexpr std::uint32_t ISerializable_RegistryErase = 0x97774BC7; // (set*, out[0x18], const uint64_t* key)
+ #pragma endregion
+ 
+ #pragma region JobDispatcher
+diff --git a/include/RED4ext/ISerializable-inl.hpp b/include/RED4ext/ISerializable-inl.hpp
+index ff3f667..98f5482 100644
+--- a/include/RED4ext/ISerializable-inl.hpp
++++ b/include/RED4ext/ISerializable-inl.hpp
+@@ -17,9 +17,23 @@ RED4EXT_INLINE RED4ext::ISerializable::ISerializable()
+ 
+ RED4EXT_INLINE RED4ext::ISerializable::~ISerializable()
+ {
+-    using func_t = void (*)(ISerializable*, uint64_t);
+-    static UniversalRelocFunc<func_t> func(Detail::AddressHashes::ISerializable_Unregister);
+-    func(this, unk28);
++    // 2.51: ISerializable_Unregister is inlined in the game's ISerializable destructor; this is its body, measured
++    // on 2.51: when the registry is enabled (0x38), take its spin lock (the byte at 0), erase unk28 from its set (at
++    // 8), release the lock by writing 0. The 2.50 function used only unk28, not the object.
++    using lock_t = void (*)(volatile uint8_t*);
++    static UniversalRelocFunc<lock_t> lock(Detail::AddressHashes::ISerializable_RegistryLock);
++    using erase_t = void (*)(void*, void*, const uint64_t*);
++    static UniversalRelocFunc<erase_t> erase(Detail::AddressHashes::ISerializable_RegistryErase);
++    static UniversalRelocPtr<uint8_t*> registry(Detail::AddressHashes::ISerializable_Registry);
++
++    auto set = *registry.GetAddr();
++    if (set[0x38])
++    {
++        lock(set);
++        uint8_t result[0x20]; // the erase's out value (0x18 bytes), unused
++        erase(set + 8, result, &unk28);
++        InterlockedExchange8(reinterpret_cast<volatile char*>(set), 0);
++    }
+ }
+ 
+ RED4EXT_INLINE RED4ext::CClass* RED4ext::ISerializable::GetType()

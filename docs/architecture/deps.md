@@ -142,6 +142,49 @@ built (`archivexl-release`, a pinned URL), the one file not built here.
 | codeware, tweakxl, archivexl | `using ERTTIType` in `namespace Red` (`lib/Red/Alias.hpp`) | clang refuses `Red::ERTTIType` found twice through `Red`'s using-directives |
 | codeware, tweakxl, archivexl | `RED4EXT_INLINE` on `PackageLayoutLoader(void*, uint32_t)` (their RED4ext.SDK's `Package-inl.hpp`) | a definition in a header without `inline`: cl compiles it into the precompiled header's object alone, clang into every file (duplicate symbols). `-fpch-codegen` (cl's model) emits every inline function of the header too, and some name a pure virtual destructor never defined |
 
+## Game patch 2.51
+
+Upstream had not ported RED4ext.SDK's address table nor Codeware when 2.51
+came out (2026-12-08). Ours, measured on 2.51 statically and in live
+memory, nothing run in game yet (research `re.md` §13.314):
+
+- **RED4ext.SDK** (every copy: the `red4ext-sdk` pin, the fork vendored in
+  Codeware/TweakXL/ArchiveXL, tandem's own below): 25 hashes of
+  `Detail/AddressHashes.hpp` are gone on 2.51, and the SDK ends the process
+  on a missing hash. Six moved (`Handle_DecWeakRef` 0xE6CF17E4,
+  `JobHandle_dtor`, `JobQueue_SyncWait`, `CString_ctor_span`,
+  `CClass_sub_80`/`_88`); the others are inlined in the game, and the
+  SDK's inline code now does what 2.51's inlined copies do (vault free,
+  function constructors, job joins, request cancel, TweakDB access,
+  `~ISerializable`'s unregister…), through hashes that exist. Seven commits
+  per copy, one per subsystem, their messages giving the proof.
+- **Codeware**: 89 of its 341 hashes are gone; 39 reached by its code (7
+  hooked). Ten commits: hooks moved to the 2.51 functions that took the
+  inlined ones' work, small helpers rewritten from the inlined code.
+  Behaviour that differs from upstream on 2.50: `Component/Toggle` fires
+  only for toggles from scripts (the engine's own are inlined at ~123
+  places); `Entity/Initialize` and `Entity/Reassemble` fire before the
+  engine function, not inside it; `Resource/Load` and `Resource/PostLoad`
+  listeners run inside the hooked job.
+- **TweakXL, ArchiveXL**: upstream's own 2.51 commits (the pins) plus the
+  SDK series.
+
+To check in game: the in-game checks each commit's message lists; a
+missing hash would show as a RED4ext message box at the first use.
+
+## tandem's SDK
+
+tandem's plugin builds against `vendor/RED4ext.SDK` (a submodule, never
+edited) with the series in `plugin/sdk-patches/` applied:
+`plugin/CMakeLists.txt` copies the submodule into the build tree
+(`RED4ext.SDK-src`), applies the patches in name order with `git apply`,
+and redoes it when a patch or the submodule's commit changes; a patch that
+no longer applies stops the configure step. The series is the 2.51 one
+above, rebased on tandem's SDK commit (made in a checkout with
+`git format-patch`, as `tools/deps.sh save` does). tandem.dll calls 11 of
+the 25 gone functions (`Handle_DecWeakRef` at 42 places): without the
+series it ends the game on 2.51 at the first weak handle released.
+
 Case-only include mismatches (`RED4ext/rtti/` for `RTTI/`,
 `AnimKeyFrames.hpp`) need no patch: `casefix.py` links them, in
 RED4ext.SDK's writable copy, and in a directory last on each psiberx mod's
