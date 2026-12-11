@@ -398,7 +398,7 @@ and apply, research `engine/presence.md` §13.162).
   (`SetBloodPuddleSettings`) and gets the event once laid and measured, or
   12 s after its death when no rest was told (30 s at most), only as the
   game gives one: a human whose pool no quest turned off, not in a seat
-  (`TandemCorpses.Bleeds`, `corpse: proxy N bleeds …`). So the pool spreads
+  (`TandemCorpses.Bleeds`, `corpse: proxy N bleeds …`; research §13.315). So the pool spreads
   under the body where the owner's lies (parity.md row 6).
 - **Not shared**: the light crowd (`Character.LightCrowd_*`) has a ragdoll
   component with no physics body even made to ragdoll: neither read on its
