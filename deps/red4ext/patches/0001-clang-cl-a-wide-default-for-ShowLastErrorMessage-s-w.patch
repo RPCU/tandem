@@ -1,0 +1,24 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tandem <tandem@invalid>
+Date: Fri, 11 Dec 2026 13:32:35 +0100
+Subject: [PATCH] clang-cl: a wide default for ShowLastErrorMessage's
+ wstring_view
+
+The default argument "" converts to std::wstring_view nowhere: MSVC never
+checks a template's default argument it does not use, clang checks it where
+the template is defined and drops the function, failing every call. L"" is
+the same empty text.
+
+diff --git a/src/dll/Utils.hpp b/src/dll/Utils.hpp
+index ceba0eb..6a601de 100644
+--- a/src/dll/Utils.hpp
++++ b/src/dll/Utils.hpp
+@@ -44,7 +44,7 @@ int32_t ShowMessageBox(uint32_t aType, const std::wstring_view aText, Args&&...
+ }
+ 
+ template<typename... Args>
+-void ShowLastErrorMessage(uint32_t aType, const std::wstring_view aAdditionalText = "", Args&&... aArgs)
++void ShowLastErrorMessage(uint32_t aType, const std::wstring_view aAdditionalText = L"", Args&&... aArgs)
+ {
+     auto msg = FormatLastError();
+     if (!aAdditionalText.empty())

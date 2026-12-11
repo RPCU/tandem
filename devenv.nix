@@ -38,6 +38,9 @@ in
     TANDEM_CLANG_CL = "${llvm.clang-unwrapped}/bin/clang-cl";
     TANDEM_LLD_LINK = "${llvm.lld}/bin/lld-link";
     TANDEM_LLVM_BIN = "${llvm.llvm}/bin";
+    # clang's own headers (bmiintrin.h...), which the unwrapped clang does not
+    # find: the mods we build need them (deps/cmake/toolchain.cmake).
+    TANDEM_CLANG_RESOURCE_DIR = "${llvm.clang-unwrapped.lib}/lib/clang/${lib.versions.major llvm.clang-unwrapped.version}";
   };
 
   enterShell = ''
