@@ -291,20 +291,27 @@ in game, `[broken-on-2.5]` must not be used.
 
 ## Roadmap
 
-Each milestone ends with something visible in game.
+Each milestone ends with something visible in game. Milestones 0 to 8
+shipped in 0.2.0; each feature's last in-game result is its row in
+[`architecture/coverage.md`](architecture/coverage.md), what is left in
+each subsystem its topic file's open problems.
 
 <!-- prettier-ignore -->
 | # | Milestone | Done when |
 | --- | --- | --- |
 | 0 | Toolchain | DLL built on Linux loads in the game and logs; mock player; relay image ✓ |
 | 1 | A second V | a puppet follows the other player smoothly (✓ 2026-11-17: engine controller, 0.01 m, walk animation, NPC rig) |
-| 2 | Player presence | appearance, equipment, locomotion and aim animations, weapons drawn (pose, look, clothes, held weapon, shot effects ✓ 2026-11-18) |
-| 3 | Vehicles | drive together, ride as a passenger (copy, seated driver, get out, leave: ✓ 2026-11-18; passengers to test; rides, quest vehicles, NCART written: to test) |
-| 4 | Shared world basics | time, weather follow the host; police heat per player; traffic shared by the owner of its area; fast travel together, no tether (time, weather ✓ 2026-11-18; regroup, traffic, police heat built, untested) |
-| 5 | One set of enemies | NPC proxies with AI off on guests; hits, damage, deaths, loot (proxies follow the host's NPCs, hits and deaths ✓ 2026-11-18; loot built) |
-| 6 | Story | quest facts and journal follow the host; dialogue choices; scenes for guests (step 1 written: freeze, saves, journal, calls, texts, lines, hubs, rewards; to test in game) |
-| 7 | Anywhere | relay fallback in the plugin, invites (join codes), co-op in the main menu: host or pick whom to join (relay and codes ✓ 2026-11-18, loopback; the public relay `relay.rpcu.io` up in open mode; menus written: main and pause menu, runtime start/stop, to test) |
-| 8 | Co-op features | revive, pings and shared markers, and what we add as we play (down, revive, respawn, shared game over written; pings, the link with shared tags and Ping reveals, waypoints written; to test in game) |
+| 2 | Player presence | appearance, equipment, locomotion and aim animations, weapons drawn (pose, look, clothes, held weapon, shot effects ✓ 2026-11-18; the rest ✓ 0.2.0) |
+| 3 | Vehicles | drive together, ride as a passenger (copy, seated driver, get out, leave: ✓ 2026-11-18; passengers, rides, quest vehicles, NCART ✓ 0.2.0) |
+| 4 | Shared world basics | time, weather follow the host; police heat per player; traffic shared by the owner of its area; fast travel together, no tether (time, weather ✓ 2026-11-18; regroup, traffic, police heat ✓ 0.2.0) |
+| 5 | One set of enemies | NPC proxies with AI off on guests; hits, damage, deaths, loot (proxies follow the host's NPCs, hits and deaths ✓ 2026-11-18; loot, an owner per NPC (`regions.md`) ✓ 0.2.0) |
+| 6 | Story | quest facts and journal follow the host; dialogue choices; scenes for guests (freeze, saves, journal, calls, texts, lines, hubs, rewards, choices, scenes ✓ 0.2.0; open: `story.md`) |
+| 7 | Anywhere | relay fallback in the plugin, invites (join codes), co-op in the main menu: host or pick whom to join (relay and codes ✓ 2026-11-18, loopback; the public relay `relay.rpcu.io` up in open mode; main and pause menu, runtime start/stop, campaigns ✓ 0.2.0) |
+| 8 | Co-op features | revive, pings and shared markers, and what we add as we play (down, revive, respawn, shared game over, pings, the link with shared tags and Ping reveals, waypoints ✓ 0.2.0) |
+| 9 | First release | a zip two friends install and play from (✓ 0.2.0, 2026-12-07: patch 2.50, protocol 45; 0.2.1 the same day, trade on by default; `release.md`) |
+| 10 | Patch 2.51 | tandem plays on 2.51 (exe 3.0.88.65183, out 2026-12-08) (branch `game-2.51`: engine access ported offline, reviewed against the exe and live memory; RED4ext.SDK's address table ported (25 hashes, `plugin/sdk-patches`), Codeware ported by us; RED4ext, Codeware, TweakXL load on 2.51; to do: the regression sweep on 2.51, the release) |
+| 11 | One install | the release zip installs tandem and the mods it needs in one extraction: RED4ext, Codeware, TweakXL (built here from pinned sources with our patches, `deps.md`) and redscript (built and packed on `game-2.51`; in game with 10) |
+| 12 | Update resistance | a game patch costs a check, not a port: the exact version gate relaxed behind startup self-checks, offsets derived at startup, a tool that diffs two patches (not started) |
 
 Alongside every milestone from 2 on: the simulated second game (record,
 replay, scripted players, network shaping) covers what that milestone
