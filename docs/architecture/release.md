@@ -8,12 +8,12 @@ session's checklist is [`playtest.md`](../playtest.md); each release's
 notes are `docs/release-notes/<release>.md`. This page is for whoever
 changes the code behind them, and whoever cuts a release.
 
-**State (2026-12-11):** 0.2.0 and 0.2.1 (patch 2.50) are published (tags
-`0.2.0`, `0.2.1`; [`0.2.0.md`](../release-notes/0.2.0.md),
-[`0.2.1.md`](../release-notes/0.2.1.md)). 0.3.0 (patch 2.51, the mods in the
-zip: [`0.3.0.md`](../release-notes/0.3.0.md)) is merged and packaged (steps
-1 to 3 of the [checklist](#cutting-a-release)); its in-game pass (step 4)
-waits for the user, then the tag and the publication (5 to 7). The compatibility checks below are built and tested offline; the
+**State (2026-12-11):** 0.2.0 and 0.2.1 (patch 2.50) and 0.3.0 (patch
+2.51, the mods in the zip) are published (tags `0.2.0`, `0.2.1`, `0.3.0`;
+[`0.2.0.md`](../release-notes/0.2.0.md), [`0.2.1.md`](../release-notes/0.2.1.md),
+[`0.3.0.md`](../release-notes/0.3.0.md)). 0.3.0 went out before its in-game
+pass (step 4), at the user's word (2026-12-11): the regression sweep and a
+two-player session on its zip come after. The compatibility checks below are built and tested offline; the
 list at the [end](#not-yet-verified-in-game) says what the in-game pass
 must look at.
 
