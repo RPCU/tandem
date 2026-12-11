@@ -172,6 +172,23 @@ memory, nothing run in game yet (research `re.md` §13.314):
 To check in game: the in-game checks each commit's message lists; a
 missing hash would show as a RED4ext message box at the first use.
 
+## In the release
+
+The release zip (`task package`, `tools/package.py`) installs tandem and
+the mods it needs in one extraction: RED4ext, Codeware and TweakXL as
+`tools/deps.sh build` made them (`build/deps/<name>/install`), redscript as
+its authors released it (the `redscript-release` pin, unzipped by the same
+build: its zip has no licence file, so its LICENSE goes into tandem's
+THIRD-PARTY-LICENSES.txt). Their `.pdb` files go to the symbols zip.
+ArchiveXL is built but not shipped (tandem does not need it).
+
+Each build writes `build/deps/<name>/stamp`: a hash of every file of
+`deps/` and of `tools/deps.sh` (`deps_hash`), and `nix` or the checkouts
+it read. The packer recomputes the hash and refuses a mod built from
+another `deps/` or from a checkout (`--allow-dirty` aside, never for a
+release). `tools/release-check.sh` checks each mod's main file is in the
+zip and nothing of theirs lies outside their folders.
+
 ## tandem's SDK
 
 tandem's plugin builds against `vendor/RED4ext.SDK` (a submodule, never
@@ -209,8 +226,9 @@ the release zips' file lists):
 
 What may differ at run time from upstream's MSVC builds:
 
-- The CRT, static (above): each DLL has its own heap, `errno`, locale and
-  `FILE*`s. Memory or CRT objects handed across DLLs and freed on the other
+- The CRT, static (above; kept on purpose, 2026-12-11: no runtime version
+  to match on the player's machine): each DLL has its own heap, `errno`,
+  locale and `FILE*`s. Memory or CRT objects handed across DLLs and freed on the other
   side would break; the mods' interfaces pass the engine's types (its
   allocators), which was not audited call by call.
 - Code generation: clang's inliner, register use and layout differ.
