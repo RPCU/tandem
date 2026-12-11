@@ -1,0 +1,68 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tandem <tandem@invalid>
+Date: Fri, 11 Dec 2026 14:24:59 +0100
+Subject: [PATCH 18/19] 2.51: entity spawner token destructor is inlined
+
+EntitySpawnerToken_dtor (552341017) is inlined into its SharedPtr release
+(133243912, 0x14181d060): release the entity (2515274237) when its state
+byte 0x156 is 2..5, drop the handle at 0x10, release the request at 0x00
+(2643140621); both callees keep their hash on 2.50 and 2.51.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+(cherry picked from commit 3d5e749e4023f5b12acc45e98169026838ada256)
+
+diff --git a/src/Red/EntitySpawner.hpp b/src/Red/EntitySpawner.hpp
+index e77ad97c..bd20339c 100644
+--- a/src/Red/EntitySpawner.hpp
++++ b/src/Red/EntitySpawner.hpp
+@@ -10,13 +10,32 @@ struct EntitySpawnerToken
+ {
+     using AllocatorType = Memory::EngineAllocator;
+ 
++    // 2.51: ent::EntitySpawnServiceToken::~EntitySpawnServiceToken is inlined into its callers (no function
++    // left); this is its body: release the entity while its state (byte 0x156) is 2 to 5, drop the handle,
++    // release the request at 0x00, measured on 2.51.
+     inline ~EntitySpawnerToken()
+     {
+-        constexpr auto DestructToken = Core::RawFunc<
+-            /* addr = */ Red::AddressLib::EntitySpawnerToken_dtor,
++        constexpr auto ReleaseEntity = Core::RawFunc<
++            /* addr = */ Red::AddressLib::EntitySpawnerToken_ReleaseEntity,
++            /* type = */ void (*)(Red::Entity*)>();
++
++        constexpr auto ReleaseRequest = Core::RawFunc<
++            /* addr = */ Red::AddressLib::EntitySpawnerToken_ReleaseRequest,
+             /* type = */ void (*)(Red::EntitySpawnerToken*)>();
+ 
+-        DestructToken(this);
++        if (entity)
++        {
++            const auto state = *reinterpret_cast<const uint8_t*>(reinterpret_cast<uintptr_t>(entity.instance) + 0x156);
++
++            if (static_cast<uint8_t>(state - 2) <= 3)
++            {
++                ReleaseEntity(entity.instance);
++            }
++        }
++
++        entity.Reset();
++
++        ReleaseRequest(this);
+     }
+ 
+     uint64_t unk00;        // 00
+diff --git a/src/Red/Shared/AddressLib.hpp b/src/Red/Shared/AddressLib.hpp
+index 8dc0ad3b..ca70e554 100644
+--- a/src/Red/Shared/AddressLib.hpp
++++ b/src/Red/Shared/AddressLib.hpp
+@@ -118,7 +118,9 @@ constexpr uint32_t EntityID_ToStringDEBUG = 3457552837; // ent::EntityID::ToDebu
+ constexpr uint32_t EntitySpawner_SpawnEntity = 3068279668; // ent::EntitySpawnService::SpawnEntity
+ constexpr uint32_t EntitySpawner_SpawnFromTemplate = 2509382878; // spawn::Set::SpawnObject
+ 
+-constexpr uint32_t EntitySpawnerToken_dtor = 552341017; // ent::EntitySpawnServiceToken::~EntitySpawnServiceToken
++constexpr uint32_t EntitySpawnerToken_dtor = 552341017; // ent::EntitySpawnServiceToken::~EntitySpawnServiceToken; 2.51: inlined, unused
++constexpr uint32_t EntitySpawnerToken_ReleaseEntity = 2515274237; // 2.51: called by the inlined token destructor (2.50 and 2.51)
++constexpr uint32_t EntitySpawnerToken_ReleaseRequest = 2643140621; // 2.51: called by the inlined token destructor (2.50 and 2.51)
+ 
+ constexpr uint32_t EntityTemplate_FindAppearance = 36838056; // ent::EntityTemplate::GetAppearance
+ constexpr uint32_t EntityTemplate_OnLoad = 2741376473; // ent::EntityTemplate::OnPostLoad

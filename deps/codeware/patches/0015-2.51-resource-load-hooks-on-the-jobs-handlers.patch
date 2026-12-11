@@ -1,0 +1,137 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tandem <tandem@invalid>
+Date: Fri, 11 Dec 2026 14:24:58 +0100
+Subject: [PATCH 15/19] 2.51: resource load hooks on the jobs' handlers
+
+SchedulePostLoadJobs (3599579551) and ScheduleFinalizeJobs (4272634361) are
+inlined into BuildDeserializationJobChain and ExecutePostLoad on 2.51; the
+hooks move onto the handlers of the jobs they scheduled and dispatch the
+event in that job, before the post-load / NotifyFinished body.
+
+- SchedulePostLoadJobs -> 2749703608 (0x140410300): post-load job handler,
+  same hash and body on 2.50 (0x1404bdb34); the only reference is the
+  inlined dispatch in BuildDeserializationJobChain (0x14040e45f).
+- ScheduleFinalizeJobs -> 3535021644 (0x1404103a0): finalize job handler,
+  calls NotifyFinished(*captures) as 2.50's 0x142062760 (3044156895, gone);
+  only reference is the inlined dispatch in ExecutePostLoad (0x14040dd6f).
+- signature: (BinaryLoaderAsyncContext** captures, const JobGroup&);
+  result.roots at 0x230 unchanged (ExecutePostLoad reads 0x230/0x23C).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+(cherry picked from commit 07077e3bc1563284ae557e964e846eb168a229cb)
+
+diff --git a/src/App/Callback/Controllers/ResourceLoadHook.hpp b/src/App/Callback/Controllers/ResourceLoadHook.hpp
+index 535f92f4..58d2723d 100644
+--- a/src/App/Callback/Controllers/ResourceLoadHook.hpp
++++ b/src/App/Callback/Controllers/ResourceLoadHook.hpp
+@@ -45,24 +45,23 @@ protected:
+                 Unhook<Raw::SoundBankManager::ReadSoundBanksJson>());
+     }
+ 
+-    inline static void OnSchedulePostLoadJobs(uint64_t a1, uint8_t a2, uint64_t a3, uint64_t a4,
+-                                              Red::BinaryLoaderAsyncContext** aCaptures)
++    // 2.51: the hook sits on the post-load job itself (SchedulePostLoadJobs is inlined), so the event is
++    // dispatched in that job before the post-load runs, as the job 2.50 queued before it did, measured on 2.51.
++    inline static void OnSchedulePostLoadJobs(Red::BinaryLoaderAsyncContext** aCaptures,
++                                              const Red::JobGroup& aJobGroup)
+     {
+-        auto* jobQueue = reinterpret_cast<Red::JobQueue*>(a3 - offsetof(Red::JobQueue, unk10));
+         auto* serializer = *aCaptures;
+ 
+-        jobQueue->Dispatch([serializer](const Red::JobGroup& aJobGroup) {
+-            if (!serializer->result.roots.IsEmpty())
++        if (!serializer->result.roots.IsEmpty())
++        {
++            for (const auto& serializable : serializer->result.roots)
+             {
+-                for (const auto& serializable : serializer->result.roots)
++                if (const auto& resource = Red::Cast<Red::CResource>(serializable))
+                 {
+-                    if (const auto& resource = Red::Cast<Red::CResource>(serializable))
+-                    {
+-                        CallbackSystem::Get()->DispatchNativeEvent<ResourceEvent>(EventName, resource, aJobGroup);
+-                    }
++                    CallbackSystem::Get()->DispatchNativeEvent<ResourceEvent>(EventName, resource, aJobGroup);
+                 }
+             }
+-        });
++        }
+     }
+ 
+     inline static void OnReadSoundBanksJson(void* aManager)
+diff --git a/src/App/Callback/Controllers/ResourcePostLoadHook.hpp b/src/App/Callback/Controllers/ResourcePostLoadHook.hpp
+index 23662392..23b98cb2 100644
+--- a/src/App/Callback/Controllers/ResourcePostLoadHook.hpp
++++ b/src/App/Callback/Controllers/ResourcePostLoadHook.hpp
+@@ -39,24 +39,23 @@ protected:
+                Unhook<Raw::BinaryLoaderAsyncContext::ScheduleFinalizeJobs>();
+     }
+ 
+-    inline static void OnScheduleFinalizeJobs(uint64_t a1, uint8_t a2, uint64_t a3, uint64_t a4,
+-                                              Red::BinaryLoaderAsyncContext** aCaptures)
++    // 2.51: the hook sits on the finalize job itself (ScheduleFinalizeJobs is inlined), so the event is
++    // dispatched in that job before NotifyFinished, as the job 2.50 queued before it did, measured on 2.51.
++    inline static void OnScheduleFinalizeJobs(Red::BinaryLoaderAsyncContext** aCaptures,
++                                              const Red::JobGroup& aJobGroup)
+     {
+-        auto* jobQueue = reinterpret_cast<Red::JobQueue*>(a3 - offsetof(Red::JobQueue, unk10));
+         auto* serializer = *aCaptures;
+ 
+-        jobQueue->Dispatch([serializer](const Red::JobGroup& aJobGroup) {
+-            if (!serializer->result.roots.IsEmpty())
++        if (!serializer->result.roots.IsEmpty())
++        {
++            for (const auto& serializable : serializer->result.roots)
+             {
+-                for (const auto& serializable : serializer->result.roots)
++                if (const auto& resource = Red::Cast<Red::CResource>(serializable))
+                 {
+-                    if (const auto& resource = Red::Cast<Red::CResource>(serializable))
+-                    {
+-                        CallbackSystem::Get()->DispatchNativeEvent<ResourceEvent>(EventName, resource, aJobGroup);
+-                    }
++                    CallbackSystem::Get()->DispatchNativeEvent<ResourceEvent>(EventName, resource, aJobGroup);
+                 }
+             }
+-        });
++        }
+     }
+ };
+ }
+diff --git a/src/Red/Shared/AddressLib.hpp b/src/Red/Shared/AddressLib.hpp
+index 3f3e8eb3..96f04fc0 100644
+--- a/src/Red/Shared/AddressLib.hpp
++++ b/src/Red/Shared/AddressLib.hpp
+@@ -424,8 +424,8 @@ constexpr uint32_t BinaryLoaderAsyncContext_LoadFileTableHeader = 3216121256; //
+ constexpr uint32_t BinaryLoaderAsyncContext_LoadObjectData = 780082120; // serialization::helper::LoadObjectData
+ constexpr uint32_t BinaryLoaderAsyncContext_NotifyFinished = 1147149338; // serialization::helper::NotifyFinished
+ constexpr uint32_t BinaryLoaderAsyncContext_OnObjectDataLoaded = 461646070; // serialization::helper::OnObjectDataLoaded
+-constexpr uint32_t BinaryLoaderAsyncContext_ScheduleFinalizeJobs = 4272634361;
+-constexpr uint32_t BinaryLoaderAsyncContext_SchedulePostLoadJobs = 3599579551;
++constexpr uint32_t BinaryLoaderAsyncContext_ScheduleFinalizeJobs = 3535021644; // 2.51: the finalize job's handler (2.50's 4272634361 scheduled it, inlined into ExecutePostLoad)
++constexpr uint32_t BinaryLoaderAsyncContext_SchedulePostLoadJobs = 2749703608; // 2.51: the post-load job's handler, same hash on 2.50 (2.50's 3599579551 scheduled it, inlined into BuildDeserializationJobChain)
+ constexpr uint32_t BinaryLoaderAsyncContext_ctor = 1877546326; // serialization::helper::BinaryLoaderAsyncContext::BinaryLoaderAsyncContext
+ constexpr uint32_t BinaryLoaderAsyncContext_dtor = 1881150807; // serialization::helper::BinaryLoaderAsyncContext::~BinaryLoaderAsyncContext
+ 
+diff --git a/src/Red/Shared/Serialization.hpp b/src/Red/Shared/Serialization.hpp
+index 21fc81e9..e67b53f8 100644
+--- a/src/Red/Shared/Serialization.hpp
++++ b/src/Red/Shared/Serialization.hpp
+@@ -684,13 +684,15 @@ constexpr auto Destruct = Core::RawFunc<
+     /* addr = */ Red::AddressLib::BinaryLoaderAsyncContext_dtor,
+     /* type = */ void (*)(Red::BinaryLoaderAsyncContext* aContext)>();
+ 
++// 2.51: the functions that scheduled these jobs are inlined into their callers; these are the jobs' handlers
++// (JobInstance::handler: the closure holding the context, the group), measured on 2.51.
+ constexpr auto SchedulePostLoadJobs = Core::RawFunc<
+     /* addr = */ Red::AddressLib::BinaryLoaderAsyncContext_SchedulePostLoadJobs,
+-    /* type = */ void (*)(uint64_t a1, uint8_t a2, uint64_t a3, uint64_t a4, Red::BinaryLoaderAsyncContext** aCaptures)>();
++    /* type = */ void (*)(Red::BinaryLoaderAsyncContext** aCaptures, const Red::JobGroup& aJobGroup)>();
+ 
+ constexpr auto ScheduleFinalizeJobs = Core::RawFunc<
+     /* addr = */ Red::AddressLib::BinaryLoaderAsyncContext_ScheduleFinalizeJobs,
+-    /* type = */ void (*)(uint64_t a1, uint8_t a2, uint64_t a3, uint64_t a4, Red::BinaryLoaderAsyncContext** aCaptures)>();
++    /* type = */ void (*)(Red::BinaryLoaderAsyncContext** aCaptures, const Red::JobGroup& aJobGroup)>();
+ 
+ constexpr auto ExecutePostLoad = Core::RawFunc<
+     /* addr = */ Red::AddressLib::BinaryLoaderAsyncContext_ExecutePostLoad,

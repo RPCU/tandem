@@ -1,0 +1,75 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tandem <tandem@invalid>
+Date: Fri, 11 Dec 2026 14:24:59 +0100
+Subject: [PATCH 16/19] 2.51: scripting: CloneObject is inlined
+
+- ISerializable_Clone (tools::CloneObject, 2601784524) is inlined into its
+  callers; Clone now builds its parameters (array of the object, flag 0x16)
+  and calls 1464082319 (0x143821e40), as 2.51's callers do (e.g. 4130476628
+  at 0x141c93f9c..0x141c93fb8; PushBack 1309024416 folded into 0x140b132f0).
+- (CompareTypeName: the CompareType after-hook of the entity/world half is kept;
+  this half's equivalent rewrite was dropped in the merge.)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+(cherry picked from commit 39a329168fdd5d3c09e14f359056c819e561b0d5)
+
+diff --git a/src/Red/Scripting.hpp b/src/Red/Scripting.hpp
+index f2095d09..bcbab424 100644
+--- a/src/Red/Scripting.hpp
++++ b/src/Red/Scripting.hpp
+@@ -78,10 +78,39 @@ constexpr auto HandlerCast = Core::RawFunc<
+ 
+ namespace Raw::ISerializable
+ {
+-constexpr auto Clone = Core::RawFunc<
+-    /* addr = */ Red::AddressLib::ISerializable_Clone,
+-    /* type = */ void* (*)(Red::Handle<Red::ISerializable>& aOut,
+-                           const Red::Handle<Red::ISerializable>& aObject)>();
++// 2.51: tools::CloneObject is inlined into its callers (no function left); Clone below is its body: the
++// parameters it built (the objects to clone, flag 0x16 set) passed to the function it called, measured on 2.51.
++struct CloneParams
++{
++    Red::DynArray<Red::Handle<Red::ISerializable>> objects; // 00
++    uint8_t unk10[0x16 - 0x10]{};                           // 10
++    bool unk16{};                                           // 16 - set by tools::CloneObject
++    uint8_t unk17{};                                        // 17
++    uint16_t unk18{};                                       // 18
++    uint8_t unk1A{};                                        // 1A
++    uint8_t unk1B[0x20 - 0x1B]{};                           // 1B
++};
++RED4EXT_ASSERT_SIZE(CloneParams, 0x20);
++RED4EXT_ASSERT_OFFSET(CloneParams, unk16, 0x16);
++
++constexpr auto CloneWithParams = Core::RawFunc<
++    /* addr = */ Red::AddressLib::ISerializable_CloneWithParams,
++    /* type = */ void* (*)(Red::Handle<Red::ISerializable>& aOut, CloneParams* aParams)>();
++
++inline void* Clone(Red::Handle<Red::ISerializable>& aOut, const Red::Handle<Red::ISerializable>& aObject)
++{
++    CloneParams params{};
++    params.unk16 = true;
++
++    if (aObject)
++    {
++        params.objects.PushBack(aObject);
++    }
++
++    CloneWithParams(aOut, &params);
++
++    return &aOut;
++}
+ }
+ 
+ // namespace Raw::IScriptable
+diff --git a/src/Red/Shared/AddressLib.hpp b/src/Red/Shared/AddressLib.hpp
+index 96f04fc0..fd3ba1d4 100644
+--- a/src/Red/Shared/AddressLib.hpp
++++ b/src/Red/Shared/AddressLib.hpp
+@@ -219,6 +219,7 @@ constexpr uint32_t IScriptable_CheckClass = 2487884020; // IScriptable::funcIsA
+ constexpr uint32_t IScriptable_CheckExactClass = 1797004238; // IScriptable::funcIsExactlyA
+ 
+ constexpr uint32_t ISerializable_Clone = 2601784524; // tools::CloneObject
++constexpr uint32_t ISerializable_CloneWithParams = 1464082319; // 2.51: what tools::CloneObject called (2.50 and 2.51)
+ 
+ constexpr uint32_t ItemFactoryAppearanceChangeRequest_LoadAppearance = 3392610574; // game::GarmentItemFactoryAppearanceChangeRequest::DoStartLoadAppearanceResource
+ constexpr uint32_t ItemFactoryAppearanceChangeRequest_LoadTemplate = 1291460507; // game::GarmentItemFactoryAppearanceChangeRequest::DoStartLoadEntityResource

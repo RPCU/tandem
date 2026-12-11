@@ -1,0 +1,187 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tandem <tandem@invalid>
+Date: Fri, 11 Dec 2026 14:07:22 +0100
+Subject: [PATCH 11/19] 2.51: ink spawning, widget trees and listeners without
+ the inlined helpers
+
+- InkWidgetLibrary_AsyncSpawnFromExternal 3860807819 gone: 2.50's only caller
+  225197914 tail-jumped to it with the flag false; 2.51's 225197914 (0x140AEF050,
+  no stub) holds the same body (FindExternalLibrary, then AsyncSpawnFromLocal with
+  r9d = 0). The hook moves there, (library, info, path, name).
+- InkLayer_AttachWidgetTree 2050958960 gone, inlined into its one caller
+  InkLayer_AttachLibraryInstance 2019635589 (0x140C8D750): Codeware now runs its
+  body: InkWidget_CollectControllers 3172480059 (0x140C8E860, same walk on 2.50,
+  collector {layer, list, proxy handle released by the walk}), then per controller
+  +0x50 = layer +0x90 and vfunc +0x108.
+- InkLayer_RegisterListener 4792499 gone (with its inner 1297618907), inlined into
+  its caller 3807910413 (0x140AAB7C0): that one locks proxy +0x38 and adds the weak
+  handle to layer +0xD0 under +0x130 by 1319902082, as 2.50 did; Codeware calls it
+  with the widget's proxy (live: layer +0x90 proxy, proxy +0x38 its layer).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+diff --git a/src/App/UI/WidgetBuildingService.cpp b/src/App/UI/WidgetBuildingService.cpp
+index d8986713..ccd0740b 100644
+--- a/src/App/UI/WidgetBuildingService.cpp
++++ b/src/App/UI/WidgetBuildingService.cpp
+@@ -62,7 +62,22 @@ bool App::WidgetBuildingService::AttachWidgetTree(const Red::Handle<Red::inkWidg
+         return false;
+ 
+     Raw::inkWidget::SetLayer(aWidget, layerProxy);
+-    Raw::inkLayer::AttachWidgetTree(layer, aWidget, layerProxy);
++
++    // 2.51: inkLayer::AttachWidgetTree is inlined into its one caller (measured on 2.51), so this
++    // is its body: walk the tree, then point each controller at the layer's proxy and initialize it
++    Red::DynArray<Red::Handle<Red::inkLogicController>> controllers;
++    controllers.Reserve(0x400);
++
++    // the walk releases the collector's proxy handle itself: the collector is never destructed
++    alignas(Raw::inkWidget::ControllerCollector) uint8_t collector[sizeof(Raw::inkWidget::ControllerCollector)];
++    new (collector) Raw::inkWidget::ControllerCollector{layer.instance, &controllers, layerProxy};
++    Raw::inkWidget::CollectControllers(aWidget, reinterpret_cast<Raw::inkWidget::ControllerCollector*>(collector));
++
++    for (const auto& controller : controllers)
++    {
++        controller->layerProxy = layer->layerProxy;
++        controller->OnInitialize();
++    }
+ 
+     return true;
+ }
+@@ -86,7 +101,9 @@ bool App::WidgetBuildingService::AttachController(const Red::Handle<Red::inkWidg
+     if (!layer)
+         return false;
+ 
+-    Raw::inkLayer::RegisterListener(layer, aController);
++    // 2.51: inkLayer::RegisterListener is inlined into the proxy's (measured on 2.51)
++    Red::WeakHandle<Red::inkLogicController> listener = aController;
++    Raw::inkLayerProxy::RegisterListener(layerProxy, listener);
+ 
+     aController->OnInitialize();
+ 
+diff --git a/src/App/UI/WidgetSpawningService.cpp b/src/App/UI/WidgetSpawningService.cpp
+index ed50f958..031aa1fd 100644
+--- a/src/App/UI/WidgetSpawningService.cpp
++++ b/src/App/UI/WidgetSpawningService.cpp
+@@ -98,14 +98,14 @@ bool App::WidgetSpawningService::OnAsyncSpawnLocal(Red::inkWidgetLibraryResource
+ bool App::WidgetSpawningService::OnAsyncSpawnExternal(Red::inkWidgetLibraryResource* aLibrary,
+                                                       Red::InkSpawningInfo& aSpawningInfo,
+                                                       Red::ResourcePath aExternalPath,
+-                                                      Red::CName aItemName,
+-                                                      bool aFlag)
++                                                      Red::CName aItemName)
+ {
+     if (aExternalPath && aLibrary->path != aExternalPath)
+     {
+         if (auto externalLibrary = ResolveDependency(aLibrary, aExternalPath))
+         {
+-            return OnAsyncSpawnLocal(externalLibrary, aSpawningInfo, aItemName, aFlag);
++            // 2.51: the hooked caller always spawned with the flag off (measured on 2.51)
++            return OnAsyncSpawnLocal(externalLibrary, aSpawningInfo, aItemName, false);
+         }
+     }
+ 
+diff --git a/src/App/UI/WidgetSpawningService.hpp b/src/App/UI/WidgetSpawningService.hpp
+index 84526f02..db334dbd 100644
+--- a/src/App/UI/WidgetSpawningService.hpp
++++ b/src/App/UI/WidgetSpawningService.hpp
+@@ -29,7 +29,7 @@ protected:
+     static bool OnAsyncSpawnLocal(Red::inkWidgetLibraryResource* aLibrary, Red::InkSpawningInfo& aSpawningInfo,
+                                   Red::CName aItemName, bool aFlag);
+     static bool OnAsyncSpawnExternal(Red::inkWidgetLibraryResource* aLibrary, Red::InkSpawningInfo& aSpawningInfo,
+-                                     Red::ResourcePath aExternalPath, Red::CName aItemName, bool aFlag);
++                                     Red::ResourcePath aExternalPath, Red::CName aItemName);
+     static void* OnFindExternalLibrary(Red::inkWidgetLibraryResource* aLibrary,
+                                        Red::Handle<Red::inkWidgetLibraryResource>& aOut,
+                                        Red::ResourcePath aExternalPath);
+diff --git a/src/Red/InkCore.hpp b/src/Red/InkCore.hpp
+index 692dedca..2ba6ad8f 100644
+--- a/src/Red/InkCore.hpp
++++ b/src/Red/InkCore.hpp
+@@ -20,10 +20,33 @@ constexpr auto AttachWidgetTree = Core::RawFunc<
+                               const Red::WeakHandle<Red::inkLayerProxy>& aProxy)>();
+ }
+ 
++namespace Raw::inkLayerProxy
++{
++// 2.51: inkLayer::RegisterListener is inlined into this, its caller (measured on 2.51): it locks
++// the proxy's layer (+0x38), then adds the listener to the layer's +0xD0 under its +0x130 lock
++constexpr auto RegisterListener = Core::RawFunc<
++    /* addr = */ Red::AddressLib::InkLayerProxy_RegisterListener,
++    /* type = */ void (*)(Red::inkLayerProxy* aProxy, const Red::WeakHandle<Red::IScriptable>& aListener)>();
++}
++
+ namespace Raw::inkWidget
+ {
+ using EventManager = Core::OffsetPtr<0x50, Red::EventManager>;
+ 
++// 2.51: inkLayer::AttachWidgetTree is inlined into its one caller (measured on 2.51); this is the
++// tree walk it ran: sets each widget's proxy, collects the logic controllers into the list, and
++// releases the collector's proxy handle when done
++struct ControllerCollector
++{
++    Red::inkLayer* layer;                                             // 00
++    Red::DynArray<Red::Handle<Red::inkLogicController>>* controllers; // 08
++    Red::Handle<Red::inkLayerProxy> proxy;                            // 10
++};
++
++constexpr auto CollectControllers = Core::RawFunc<
++    /* addr = */ Red::AddressLib::InkWidget_CollectControllers,
++    /* type = */ void (*)(const Red::Handle<Red::inkWidget>& aRoot, ControllerCollector* aCollector)>();
++
+ constexpr auto GetLayer = Core::RawFunc<
+     /* addr = */ Red::AddressLib::InkWidget_GetLayer,
+     /* type = */ void (*)(Red::inkWidget* aWidget, Red::Handle<Red::inkLayerProxy>& aProxy)>();
+diff --git a/src/Red/InkLibrary.hpp b/src/Red/InkLibrary.hpp
+index 0e778cd0..3b334703 100644
+--- a/src/Red/InkLibrary.hpp
++++ b/src/Red/InkLibrary.hpp
+@@ -4,13 +4,13 @@
+ 
+ namespace Raw::InkWidgetLibrary
+ {
++// 2.51: the flagged spawn is inlined into its only caller, which passed false (measured on 2.51)
+ constexpr auto AsyncSpawnFromExternal = Core::RawFunc<
+     /* addr = */ Red::AddressLib::InkWidgetLibrary_AsyncSpawnFromExternal,
+     /* type = */ bool (*)(Red::inkWidgetLibraryResource* aLibrary,
+                           Red::InkSpawningInfo& aSpawningInfo,
+                           Red::ResourcePath aExternalPath,
+-                          Red::CName aItemName,
+-                          bool aFlag)>();
++                          Red::CName aItemName)>();
+ 
+ constexpr auto AsyncSpawnFromLocal = Core::RawFunc<
+     /* addr = */ Red::AddressLib::InkWidgetLibrary_AsyncSpawnFromLocal,
+diff --git a/src/Red/Shared/AddressLib.hpp b/src/Red/Shared/AddressLib.hpp
+index 56647ad2..a2a82c28 100644
+--- a/src/Red/Shared/AddressLib.hpp
++++ b/src/Red/Shared/AddressLib.hpp
+@@ -166,8 +166,9 @@ constexpr uint32_t InkTextureAtlas_AddPart = 23859798; // ink::TextureAtlas::Add
+ constexpr uint32_t InkTextureAtlas_CreateFromDynamicTexture = 2942120228; // CreateHandle<ink::TextureAtlas, THandle<DynamicTexture>>
+ 
+ constexpr uint32_t InkLayer_AttachLibraryInstance = 2019635589; // ink::Layer::SetupSpawnedWidgetLibrary
+-constexpr uint32_t InkLayer_AttachWidgetTree = 2050958960; // ink::Layer::SetupWidgetLogicControllers
+-constexpr uint32_t InkLayer_RegisterListener = 4792499; // ink::Layer::ScheduleRegisterEventBrokerListener
++constexpr uint32_t InkLayer_AttachWidgetTree = 2050958960; // ink::Layer::SetupWidgetLogicControllers (2.51: gone, inlined into InkLayer_AttachLibraryInstance)
++constexpr uint32_t InkLayer_RegisterListener = 4792499; // ink::Layer::ScheduleRegisterEventBrokerListener (2.51: gone, inlined into InkLayerProxy_RegisterListener)
++constexpr uint32_t InkLayerProxy_RegisterListener = 3807910413; // locks the proxy's layer, then InkLayer_RegisterListener
+ 
+ constexpr uint32_t InkLogicController_OnArrangeChildrenComplete = 3589084925; // ink::WidgetLogicController::OnArrangeChildrenComplete
+ constexpr uint32_t InkLogicController_OnInitialize = 2671382832; // ink::WidgetLogicController::Initialize
+@@ -184,6 +185,7 @@ constexpr uint32_t InkSystem_Instance = 2635337807;
+ constexpr uint32_t InkSystem_ProcessCharacterEvent = 4284882427; // ink::InkSystem::ProcessVisibleCharacterEvent
+ constexpr uint32_t InkSystem_ProcessInputEvents = 673454961; // ink::InkSystem::ProcessInput
+ 
++constexpr uint32_t InkWidget_CollectControllers = 3172480059; // the tree walk InkLayer_AttachWidgetTree ran
+ constexpr uint32_t InkWidget_Draw = 1737035665; // ink::Widget::Draw
+ constexpr uint32_t InkWidget_GetLayer = 1667176558; // ink::Widget::GetLayerInterface
+ constexpr uint32_t InkWidget_IsVisible = 3227716428; // ink::Widget::GetVisible
+@@ -196,7 +198,7 @@ constexpr uint32_t InkWidget_TriggerEvent = 3357288308; // ink::EventsManager::C
+ constexpr uint32_t InkWidgetContext_AddWidget = 2526158623; // ink::RecordHittestGeometry
+ constexpr uint32_t InkWidgetContext_Clone = 3823045541; // ink::DrawArguments::DrawArguments
+ 
+-constexpr uint32_t InkWidgetLibrary_AsyncSpawnFromExternal = 3860807819;
++constexpr uint32_t InkWidgetLibrary_AsyncSpawnFromExternal = 225197914; // 2.51: 3860807819 is gone, inlined into its only caller 225197914 (flag false)
+ constexpr uint32_t InkWidgetLibrary_AsyncSpawnFromLocal = 2342073570;
+ constexpr uint32_t InkWidgetLibrary_FindExternalLibrary = 2756653218; // ink::WidgetLibraryResource::FindExternalWidgetLibraryResource
+ constexpr uint32_t InkWidgetLibrary_SpawnFromExternal = 506278179; // ink::WidgetLibraryResource::SpawnExternalLibraryItem

@@ -1,0 +1,107 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tandem <tandem@invalid>
+Date: Fri, 11 Dec 2026 14:38:53 +0100
+Subject: [PATCH 5/9] Jobs: 2.51 address hashes and inlined join, handle
+ acquisition, group constructor
+
+- JobHandle_dtor 0x9E480A2E -> 0x5C900795, JobQueue_SyncWait 0xD9AD0C00 -> 0x8A38109C: both hashes named
+  jmp thunks to these functions on 2.50 and name the same bodies on 2.51.
+- JobInternalHandle_Acquire is inlined on 2.51 into JobHandle's constructor (0x7D1C08AB, same hash and
+  meaning on 2.50: internal = Acquire(unk)), which AcquireInternalHandle now calls.
+- JobHandle_Join is inlined on 2.51 (e.g. in JobQueue::Capture and 0x318A24B5, which called it on
+  2.50): when the other handle is pending, dispatch an empty job (family 0xE70E1EC9, unk18 = 1 << 32,
+  param 3) that waits for the other handle and holds this one.
+- JobQueue_ctor_FromGroup is inlined on 2.51: the constructor from params with the group's params,
+  its handle's params and unk10, then the group's handle at 0x20 (call sites read the same fields).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+diff --git a/vendor/RED4ext.SDK/include/RED4ext/Detail/AddressHashes.hpp b/vendor/RED4ext.SDK/include/RED4ext/Detail/AddressHashes.hpp
+index a5a12bc..02817b9 100644
+--- a/vendor/RED4ext.SDK/include/RED4ext/Detail/AddressHashes.hpp
++++ b/vendor/RED4ext.SDK/include/RED4ext/Detail/AddressHashes.hpp
+@@ -163,20 +163,16 @@ constexpr std::uint32_t JobDispatcher_DispatchParallelJob = 4117243690UL;
+ #pragma endregion
+ 
+ #pragma region JobHandle
+-constexpr std::uint32_t JobHandle_dtor = 0x9E480A2E;
+-constexpr std::uint32_t JobHandle_Join = 0x9C9C097C;
+-#pragma endregion
+-
+-#pragma region JobInternalHandle
+-constexpr std::uint32_t JobInternalHandle_Acquire = 0x6EFF1BD2;
++constexpr std::uint32_t JobHandle_ctor = 0x7D1C08AB;
++constexpr std::uint32_t JobHandle_dtor = 0x5C900795;
++constexpr std::uint32_t JobHandle_JoinFamily = 0xE70E1EC9; // JobFamily of the job a join dispatches
+ #pragma endregion
+ 
+ #pragma region JobQueue
+-constexpr std::uint32_t JobQueue_ctor_FromGroup = 0xE750D4B;
+ constexpr std::uint32_t JobQueue_ctor_FromParams = 0x82BD14F8;
+ constexpr std::uint32_t JobQueue_dtor = 0x5AF4077C;
+ constexpr std::uint32_t JobQueue_Capture = 0x41D12C4;
+-constexpr std::uint32_t JobQueue_SyncWait = 3651996672UL;
++constexpr std::uint32_t JobQueue_SyncWait = 0x8A38109C;
+ #pragma endregion
+ 
+ #pragma region Memory
+diff --git a/vendor/RED4ext.SDK/include/RED4ext/JobQueue-inl.hpp b/vendor/RED4ext.SDK/include/RED4ext/JobQueue-inl.hpp
+index 7e2fdde..cc81cce 100644
+--- a/vendor/RED4ext.SDK/include/RED4ext/JobQueue-inl.hpp
++++ b/vendor/RED4ext.SDK/include/RED4ext/JobQueue-inl.hpp
+@@ -88,18 +88,30 @@ RED4EXT_INLINE RED4ext::JobHandle::~JobHandle()
+ 
+ RED4EXT_INLINE void RED4ext::JobHandle::Join(const JobHandle& aOther)
+ {
+-    using func_t = void (*)(JobHandle*, const JobHandle&);
+-    static UniversalRelocFunc<func_t> func(Detail::AddressHashes::JobHandle_Join);
++    // 2.51: JobHandle::Join is inlined in the game; this is its body, measured on 2.51: while the other job is not
++    // done, dispatch an empty job that waits for it and holds this handle.
++    if (aOther.internal->unk18 == 0)
++    {
++        return;
++    }
+ 
+-    func(this, aOther);
++    using func_t = uint32_t (*)(void*, const JobInstance&, uint8_t, JobInternalHandle*, JobInternalHandle*);
++    static UniversalRelocFunc<func_t> dispatch(Detail::AddressHashes::JobDispatcher_DispatchJob);
++    static UniversalRelocPtr<void*> dispatcher(Detail::AddressHashes::JobDispatcher);
++    static UniversalRelocPtr<JobFamily> family(Detail::AddressHashes::JobHandle_JoinFamily);
++
++    JobInstance job([](void*, const JobGroup&) {}, nullptr, family.GetAddr());
++    job.unk18 = 1ull << 32;
++    dispatch(dispatcher, job, 3, aOther.internal, internal);
+ }
+ 
+ RED4EXT_INLINE void RED4ext::JobHandle::AcquireInternalHandle(uintptr_t aUnk)
+ {
+-    using func_t = JobInternalHandle* (*)(void*, uintptr_t);
+-    static UniversalRelocFunc<func_t> func(Detail::AddressHashes::JobInternalHandle_Acquire);
++    // 2.51: JobInternalHandle's acquisition is inlined into JobHandle's constructor, which sets internal.
++    using func_t = JobHandle* (*)(JobHandle*, uintptr_t);
++    static UniversalRelocFunc<func_t> func(Detail::AddressHashes::JobHandle_ctor);
+ 
+-    internal = func(nullptr, aUnk);
++    func(this, aUnk);
+ }
+ 
+ RED4EXT_INLINE void RED4ext::JobHandle::CopyInternalHandle(const JobHandle& aOther)
+@@ -127,10 +139,15 @@ RED4EXT_INLINE void RED4ext::JobHandle::ReleaseInternalHandle()
+ 
+ RED4EXT_INLINE RED4ext::JobQueue::JobQueue(const JobGroup& aGroup)
+ {
+-    using func_t = JobQueue* (*)(JobQueue*, const JobGroup&);
+-    static UniversalRelocFunc<func_t> func(Detail::AddressHashes::JobQueue_ctor_FromGroup);
++    // 2.51: the constructor from a group is inlined in the game; this is its body, measured on 2.51: the one from
++    // params, with the group's params and its handle's, then the group's handle.
++    using func_t = JobQueue* (*)(JobQueue*, uint8_t, uint8_t, uint64_t);
++    static UniversalRelocFunc<func_t> func(Detail::AddressHashes::JobQueue_ctor_FromParams);
+ 
+-    func(this, aGroup);
++    auto groupHandle = reinterpret_cast<JobHandle*>(aGroup.unk20);
++    auto groupInternal = groupHandle->internal;
++    func(this, aGroup.params.unk00, groupInternal->params.unk00, groupInternal->unk10);
++    unk20 = aGroup.unk20;
+ }
+ 
+ RED4EXT_INLINE RED4ext::JobQueue::JobQueue(JobParamSet aParams, uintptr_t aUnk)
