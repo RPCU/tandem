@@ -548,3 +548,23 @@ n"entRagdollComponent")`, `final.reds:106800`). [2.5-verified] (RTTI)
 - The light crowd's bodies never get one even made to ragdoll
   (`regions.md`, "Corpses"): still the `corpse pose` fallback.
   [2.5-untested]
+
+### 13.315 An NPC's blood pool (2026-12-11, read in final.reds of 2.51, not run)
+
+- The pool under a dead NPC is no decal call: `AIDeathReactionsTask`'s
+  activation (`final.reds (2.51)`:462262) calls `SpawnBloodPuddle` (462384) for a
+  human whose `ScriptedPuppet.ShouldSpawnBloodPuddle()` is true (a quest
+  turns it off with `ScriptedPuppet.SetBloodPuddleSettings(puppet, false)`,
+  23304), unless it sits in a vehicle: a `BloodPuddleEvent`
+  (`m_slotName` `Chest`, `cyberBlood` from the visual tag `CyberTorso`)
+  delayed 3 s on the puppet. [2.5-untested]
+- `ScriptedPuppet.OnBloodPuddleEvent` (23320) runs once a body
+  (`m_bloodPuddleSpawned`): the effect `npcBloodPuddle` (`blood`, or
+  `cyber` when more cyber limbs than flesh were cut) at the slot's place
+  as the event is handled (the entity's place without the slot), aimed
+  down, range 1.5 m. So the pool lies under the chest where the body is
+  then, and a body moved after keeps it where it was. [2.5-untested]
+- A brain-off proxy runs no death task (§13.35, "Hit reactions"), so it
+  gets no pool of its own; the event queued on it by hand spreads one, its
+  own handler's (`regions.md`, "Corpses": once the copy is laid).
+  [2.5-untested] [to-see]
