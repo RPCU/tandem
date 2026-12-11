@@ -3604,6 +3604,9 @@ public class TandemNpcs {
     // entity (final.reds 21851-21871, 45336-45346).
     let ours = killer != 0u && killer == this.m_you;
     if IsDefined(body) {
+      // Its blood pool waits for its lay (Corpses.reds): under the body
+      // where its owner's lies.
+      TandemCorpses.Bleeds(this.m_game, npc, body);
       body.Kill(ours ? GetPlayer(this.m_game) : null, false, false);
       // Its death animation or ragdoll is the host's NPC's (a brain-off
       // body plays none of its own: HitReactions.reds).
