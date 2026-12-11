@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.28)
 # The release number: the plugin's version for RED4ext, the build's name
 # (core/CMakeLists.txt) and the package's file name (tools/package.py).
-project(tandem VERSION 0.2.1 LANGUAGES C CXX)
+project(tandem VERSION 0.3.0 LANGUAGES C CXX)
 
 # No C++ modules here: no dependency scan (CMake's default from C++20 on).
 # Scanning preprocesses every file once more, and it compiles with GCC's
