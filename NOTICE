@@ -23,7 +23,8 @@ THIRD-PARTY-LICENSES.txt of a release.
   RED4ext.SDK        vendor/RED4ext.SDK   a34f0ad (1.0.0-29)   MIT
     Copyright (c) 2020 - present Octavian Dima
     https://github.com/wopss/RED4ext.SDK          LICENSE.md
-    In: tandem.dll (the game's types, the plugin API, the address library).
+    In: tandem.dll (the game's types, the plugin API, the address library),
+    with tandem's patches for game patch 2.51 (plugin/sdk-patches).
     Its own THIRD_PARTY_LICENSES.md names D3D12 Memory Allocator (MIT,
     Advanced Micro Devices), whose header its headers include.
 
@@ -66,19 +67,39 @@ nixpkgs CA certificates (MPL-2.0).
     In: tandem-tests only.
 
   redscript's compiler (scc) is built by nix/redscript.nix to check
-  tandem's scripts as the game would (MIT, jac3km4/redscript). It is not
-  part of a release: players install redscript themselves.
+  tandem's scripts as the game would (MIT, jac3km4/redscript). Players get
+  redscript's own release in tandem's zip (section 3).
 
 
-3. Mods tandem needs at run time (not included, not modified)
--------------------------------------------------------------
+3. Mods tandem needs at run time, shipped in its release zip
+-----------------------------------------------------------
 
-Players install these themselves; tandem calls their public interfaces.
+The release zip installs them beside tandem, in the game's folder layout,
+each with its own licence files in its folder. tandem calls their public
+interfaces. Built by tandem from the source pinned in deps/npins with the
+patches in deps/<name>/patches (docs/architecture/deps.md says what each
+patch changes and why; the main ones port them to game patch 2.51):
 
-  RED4ext    (MIT, Octavian Dima)   loads tandem.dll
-  redscript  (MIT, jac3km4)         compiles r6/scripts/tandem
-  Codeware   (MIT, Pavel Siberx)    script API tandem's scripts call
-  TweakXL    (MIT, Pavel Siberx)    loads r6/tweaks/tandem
+  RED4ext    (MIT, Octavian Dima)   bin/x64/winmm.dll, red4ext/RED4ext.dll:
+                                    loads tandem.dll
+  Codeware   (MIT, Pavel Siberx)    red4ext/plugins/Codeware: script API
+                                    tandem's scripts call
+  TweakXL    (MIT, Pavel Siberx)    red4ext/plugins/TweakXL: loads
+                                    r6/tweaks/tandem
+
+Their own third-party code is built in with them: RED4ext.SDK (MIT), and
+the libraries their licence files name (Detours, fmt, simdjson, spdlog,
+toml11, wil; MinHook, mimalloc, TiltedCore, hopscotch-map, yaml-cpp,
+nameof, semver, PEGTL, clip), under the licences each mod's
+THIRD_PARTY_LICENSES file gives.
+
+Shipped as its authors released it (the redscript-release pin):
+
+  redscript  (MIT, jac3km4)         engine/tools/scc.exe and its files:
+                                    compiles r6/scripts/tandem
+
+ArchiveXL (MIT, Pavel Siberx) is built the same way (deps/archivexl) but
+not shipped: tandem does not need it.
 
 Codeware's source (MIT, https://github.com/psiberx/cp2077-codeware) was
 also read as a reference for how the engine works. Where tandem's own code

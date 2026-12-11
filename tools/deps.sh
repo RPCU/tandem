@@ -114,12 +114,36 @@ build_mod() { # MOD: configure, build and install one mod (inside a build slot)
   local -a component=()
   [ "$name" = red4ext ] || component=(--component mod)
   cmake --install "$dir" --prefix "$dir/install" "${component[@]}"
+  stamp "$name"
+}
+
+# What a build was made from, for tools/package.py: a hash of every file of
+# deps/ and of this script (its sha256sum lines, sorted by path), and the
+# checkouts it read instead of the Nix sources ("nix" when none).
+deps_hash() {
+  (cd "$root" && find deps tools/deps.sh -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) |
+    sha256sum | cut -c1-64
+}
+checkouts() {
+  local found=()
+  for pin in $(pin_names); do [ ! -d "$work/$pin" ] || found+=("$pin"); done
+  if [ ${#found[@]} -eq 0 ]; then echo nix; else echo "checkout ${found[*]}"; fi
+}
+stamp() { printf 'deps %s\nsource %s\n' "$(deps_hash)" "$(checkouts)" >"$bdir/$1/stamp"; }
+
+# redscript is shipped as released (its Windows zip, the redscript-release
+# pin): nothing in it depends on the game's patch.
+install_redscript() {
+  rm -rf "$bdir/redscript"
+  mkdir -p "$bdir/redscript/install"
+  unzip -q "$(upstream_path redscript-release)" -d "$bdir/redscript/install"
+  stamp redscript
 }
 
 stage() { # every built mod's install -> build/deps/stage, its .pdb -> symbols
   rm -rf "$bdir/stage" "$bdir/symbols"
   mkdir -p "$bdir/stage" "$bdir/symbols"
-  for name in "${mods[@]}"; do
+  for name in "${mods[@]}" redscript; do
     if [ -d "$bdir/$name/install" ]; then cp -r "$bdir/$name/install/." "$bdir/stage/"; fi
   done
   (cd "$bdir/stage" && find . -name '*.pdb' -exec cp --parents {} "$bdir/symbols/" \; -delete)
@@ -257,6 +281,7 @@ build)
     [[ " $* " == *" $name "* ]] || continue
     TANDEM_JOBS=auto "$root/tools/build-slot.sh" 1 "$0" build-mod "$name"
   done
+  install_redscript
   stage
   ;;
 build-mod) # internal: one mod, inside the slot `build` holds

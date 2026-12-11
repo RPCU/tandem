@@ -14,6 +14,14 @@ The zip has the game's layout and only what a player needs:
   r6/scripts/tandem/        *.reds
   r6/tweaks/tandem/         *.tweak, *.yaml
 
+and the mods tandem needs, so that the zip alone installs everything
+(docs/architecture/deps.md): RED4ext, Codeware and TweakXL as tools/deps.sh
+built them from deps/ (bin/x64/winmm.dll, red4ext/RED4ext.dll,
+red4ext/plugins/Codeware/, red4ext/plugins/TweakXL/), redscript as
+released (engine/tools/scc.exe and its files); their .pdb files go to the
+symbols zip. The packer refuses a mod built from another deps/ than this
+tree's, or from a checkout (.cache/deps) instead of the pinned sources.
+
 Never tandem.ini itself (the player's own: the plugin creates it from
 tandem.default.ini), nor symbols, recordings, logs or test files. The
 packer refuses to go on when the DLL was not built from this commit, when
@@ -27,6 +35,7 @@ Usage: tools/package.py [--out DIR] [--allow-dirty]
 
 import argparse
 import hashlib
+import json
 import re
 import subprocess
 import sys
@@ -54,7 +63,55 @@ LICENCES = [
     ("nameof (in RedLib)", "vendor/RedLib/vendor/nameof/LICENSE"),
     ("ENet", "vendor/enet/LICENSE"),
     ("zpp_bits", "vendor/zpp_bits/LICENSE"),
+    # Its release zip, shipped as is (engine/tools/), carries no licence file;
+    # RED4ext, Codeware and TweakXL carry theirs in their folders.
+    ("redscript (engine/tools/scc.exe and its files)", "build/deps/src/redscript/LICENSE"),
 ]
+
+
+# The mods shipped beside tandem: tools/deps.sh build installs each into
+# build/deps/<name>/install and writes build/deps/<name>/stamp.
+SHIPPED = ["red4ext", "codeware", "tweakxl", "redscript"]
+
+
+def deps_hash():
+    """tools/deps.sh's deps_hash: sha256sum lines of deps/ and tools/deps.sh,
+    sorted by path, hashed."""
+    paths = [
+        path
+        for path in (ROOT / "deps").rglob("*")
+        if path.is_file() and not path.is_symlink()
+    ] + [ROOT / "tools" / "deps.sh"]
+    lines = "".join(
+        f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.relative_to(ROOT)}\n"
+        for path in sorted(paths, key=lambda path: str(path.relative_to(ROOT)).encode())
+    )
+    return hashlib.sha256(lines.encode()).hexdigest()
+
+
+def shipped_mods(allow_dirty):
+    """{path in the zip: bytes} and {symbol file: bytes} of the mods."""
+    files, symbols = {}, {}
+    wanted = deps_hash()
+    for name in SHIPPED:
+        built = ROOT / "build" / "deps" / name
+        stamp = built / "stamp"
+        if not stamp.exists():
+            fail(f"build/deps/{name} is missing: build the mods first (task deps:build)")
+        fields = dict(line.split(" ", 1) for line in stamp.read_text().splitlines())
+        if fields.get("deps") != wanted and not allow_dirty:
+            fail(f"build/deps/{name} was built from another deps/: task deps:build")
+        if fields.get("source") != "nix" and not allow_dirty:
+            fail(f"build/deps/{name} was built from {fields.get('source')}: save, drop, rebuild")
+        install = built / "install"
+        for path in sorted(install.rglob("*")):
+            if not path.is_file():
+                continue
+            if path.suffix.lower() == ".pdb":
+                symbols[path.name] = path.read_bytes()
+                continue
+            files[path.relative_to(install).as_posix()] = path.read_bytes()
+    return files, symbols
 
 
 def fail(message):
@@ -142,6 +199,15 @@ def build_section(v, build, commit_date, heading):
             f"{' or newer' if needed else ''} |"
         )
     lines.append(f"| redscript | scripts checked with {v['redscript']} |")
+    # The mods in the zip: their pinned commit and our patches (deps.md).
+    pins = json.loads(read("deps/npins/sources.json"))["pins"]
+    for name, label in (("red4ext", "RED4ext"), ("codeware", "Codeware"), ("tweakxl", "TweakXL")):
+        patches = len(list((ROOT / "deps" / name / "patches").glob("*.patch")))
+        lines.append(
+            f"| {label} in this zip | `{pins[name]['revision'][:7]}` with {patches} patch(es) of tandem's |"
+        )
+    release = re.search(r"/download/(v[^/]+)/", pins["redscript-release"]["url"])
+    lines.append(f"| redscript in this zip | {release.group(1) if release else '?'}, as released |")
     for line in git("submodule", "status").splitlines():
         commit, path, *described = line.strip().lstrip("+-").split()
         lines.append(
@@ -153,7 +219,8 @@ def build_section(v, build, commit_date, heading):
 def licences():
     out = [
         "Licences of the third-party code built into tandem.dll and",
-        "tandem-report.exe. NOTICE.txt says what each one is used for.",
+        "tandem-report.exe, and of redscript, shipped beside them.",
+        "NOTICE.txt says what each one is used for.",
         "",
     ]
     for name, path in LICENCES:
@@ -236,6 +303,12 @@ def main():
     for path in tweaks:
         files[f"{TWEAKS}/{path.name}"] = path.read_bytes()
 
+    mods, mod_symbols = shipped_mods(args.allow_dirty)
+    clash = sorted(set(mods) & set(files))
+    if clash:
+        fail(f"a shipped mod has files of tandem's own: {', '.join(clash)}")
+    files.update(mods)
+
     bad = [name for name in files if FORBIDDEN.search(name)]
     if bad:
         fail(f"these do not belong in a release: {', '.join(bad)}")
@@ -247,6 +320,7 @@ def main():
     }
     if "tandem.pdb" not in symbols:
         fail("build/windows/plugin/tandem.pdb is missing")
+    symbols.update(mod_symbols)
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)

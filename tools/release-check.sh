@@ -8,6 +8,8 @@
 # - it holds exactly the game's layout (red4ext/plugins/tandem, r6/scripts/
 #   tandem, r6/tweaks/tandem) and the files a player needs, nothing a
 #   developer leaves behind (symbols, logs, tandem.ini, recordings...);
+# - the mods it installs beside tandem (tools/package.py, deps.md) are all
+#   there (RED4ext, Codeware, TweakXL, redscript) and only in their folders;
 # - the scripts, tweaks, licence, moment list and default tandem.ini are the
 #   commit's, byte for byte, and that tandem.ini sets only the players'
 #   defaults;
@@ -90,7 +92,16 @@ fi
 plugin=red4ext/plugins/tandem
 scripts=r6/scripts/tandem
 tweaks=r6/tweaks/tandem
-mapfile -t names < <(zip_names "$zip" | sort)
+mapfile -t all_names < <(zip_names "$zip" | sort)
+# tandem's own files, and the mods' beside them.
+names=()
+mod_names=()
+for name in "${all_names[@]}"; do
+  case $name in
+  "$plugin"/* | "$scripts"/* | "$tweaks"/*) names+=("$name") ;;
+  *) mod_names+=("$name") ;;
+  esac
+done
 expected=()
 for name in tandem.dll tandem-report.exe tandem.default.ini moments.txt INSTALL.md INSTALL.fr.md \
   LICENSE.txt NOTICE.txt THIRD-PARTY-LICENSES.txt; do
@@ -109,7 +120,20 @@ else
   [[ -z $missing ]] || bad "layout: missing: $(echo "$missing" | tr '\n' ' ')"
   [[ -z $extra ]] || bad "layout: not expected: $(echo "$extra" | tr '\n' ' ')"
 fi
-dev=$(printf '%s\n' "${names[@]}" | grep -iE '\.(pdb|log|cmd|tplay|tpose|anims|lib|exp|ilk)$|(^|/)(tandem\.ini|tandem\.ini\.player|recent\.txt|last-session\.txt|campaigns\.txt|host\.key|autoload)$|(^|/)(recordings|reports|observer)/|^(build|tools|tests|docs|dist|scripts|tweaks)/' || true)
+# The mods: each one's main file, and nothing outside their folders.
+mods_missing=()
+for name in bin/x64/winmm.dll red4ext/RED4ext.dll red4ext/plugins/Codeware/Codeware.dll \
+  red4ext/plugins/TweakXL/TweakXL.dll engine/tools/scc.exe; do
+  printf '%s\n' "${mod_names[@]}" | grep -qxF "$name" || mods_missing+=("$name")
+done
+mods_astray=$(printf '%s\n' "${mod_names[@]}" | grep -vE '^(bin/x64/winmm\.dll|red4ext/(RED4ext\.dll|LICENSE\.txt|THIRD_PARTY_LICENSES\.txt)|red4ext/plugins/(Codeware|TweakXL)/|engine/|r6/(config|cache|scripts|tweaks)/)' || true)
+if ((${#mods_missing[@]} == 0)) && [[ -z $mods_astray ]]; then
+  ok "mods: ${#mod_names[@]} files (RED4ext, Codeware, TweakXL, redscript), in their folders"
+else
+  ((${#mods_missing[@]} == 0)) || bad "mods: missing: ${mods_missing[*]}"
+  [[ -z $mods_astray ]] || bad "mods: outside their folders: $(echo "$mods_astray" | tr '\n' ' ')"
+fi
+dev=$(printf '%s\n' "${all_names[@]}" | grep -iE '\.(pdb|log|cmd|tplay|tpose|anims|lib|exp|ilk)$|(^|/)(tandem\.ini|tandem\.ini\.player|recent\.txt|last-session\.txt|campaigns\.txt|host\.key|autoload)$|(^|/)(recordings|reports|observer)/|^(build|tools|tests|docs|dist|scripts|tweaks)/' || true)
 if [[ -z $dev ]]; then
   ok "nothing a developer leaves behind (symbols, logs, tandem.ini, recordings, reports)"
 else

@@ -159,6 +159,13 @@
       "hash": "sha256-3s8SlbZ/G8+aIH4ZMV52DVCYtMUlLEFBFAQdNKXiN4Q=",
       "frozen": true
     },
+    "redscript-release": {
+      "type": "Url",
+      "url": "https://github.com/jac3km4/redscript/releases/download/v0.5.32/redscript-v0.5.32-windows.zip",
+      "unpack": false,
+      "hash": "sha256-iCxXqAsH5FO8ijTNhDD0YKzu14lYHeh0Njjhnc+3k28=",
+      "frozen": true
+    },
     "simdjson": {
       "type": "GitRelease",
       "repository": {

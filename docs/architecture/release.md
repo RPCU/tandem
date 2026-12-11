@@ -42,12 +42,12 @@ must look at.
 
 `tools/package.py` writes into `build/package/`:
 
-| File                          | What                                                                |
-| ----------------------------- | ------------------------------------------------------------------- |
-| `tandem-<build>.zip`          | the game's folder layout; players extract it into the game's folder |
-| `tandem-<build>-symbols.zip`  | `tandem.pdb`, `tandem-report.pdb`: kept by us, for crash backtraces |
-| `INSTALL.md`, `INSTALL.fr.md` | the guides in the zip, to put next to a download                    |
-| `SHA256SUMS`                  | of both zips                                                        |
+| File                          | What                                                                                  |
+| ----------------------------- | ------------------------------------------------------------------------------------- |
+| `tandem-<build>.zip`          | the game's folder layout; players extract it into the game's folder                   |
+| `tandem-<build>-symbols.zip`  | `tandem.pdb`, `tandem-report.pdb`, the mods' `.pdb`: kept by us, for crash backtraces |
+| `INSTALL.md`, `INSTALL.fr.md` | the guides in the zip, to put next to a download                                      |
+| `SHA256SUMS`                  | of both zips                                                                          |
 
 ```
 red4ext/plugins/tandem/   tandem.dll, tandem-report.exe, tandem.default.ini,
@@ -55,7 +55,14 @@ red4ext/plugins/tandem/   tandem.dll, tandem-report.exe, tandem.default.ini,
                           THIRD-PARTY-LICENSES.txt, LICENSE.txt
 r6/scripts/tandem/        *.reds
 r6/tweaks/tandem/         *.tweak
+bin/x64/winmm.dll, red4ext/RED4ext.dll, red4ext/plugins/Codeware/,
+red4ext/plugins/TweakXL/  the mods tandem needs, as tools/deps.sh built them
+engine/, r6/config/       redscript, as released
 ```
+
+The zip alone installs everything (`deps.md`, "In the release"): `task
+deps:build` first; the packer refuses a mod built from another `deps/` or
+from a checkout.
 
 Rules the packer enforces (it stops with a message):
 
@@ -102,7 +109,9 @@ still installs `dist/tandem.ini` as `tandem.ini` with `--ignore-existing`.
 checks a zip before it is published, one line per check and a verdict:
 its name is `tandem-<release>+<commit>.zip` with the release of that
 commit's `CMakeLists.txt` (and its tag, once there is one); it holds
-exactly the layout above, nothing a developer leaves behind; its scripts,
+exactly the layout above (tandem's files exactly; each mod's main file,
+and the mods' files only in their folders), nothing a developer leaves
+behind; its scripts,
 tweaks, `tandem.default.ini`, `moments.txt`, `LICENSE`, `NOTICE` and both
 guides are the commit's byte for byte; the default `tandem.ini` sets only
 `name = V`, `role = off`, `port = 27450` and `relay = relay.rpcu.io:27460`;

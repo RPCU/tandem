@@ -34,16 +34,24 @@ différentes se refusent, avec un message.
 | ----------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------- |
 | Cyberpunk 2077 (PC)     | patch **2.51** exactement      | la version de fichier de l'exécutable est `3.0.88.65183`                                                |
 | **Phantom Liberty**     | possédée, installée et activée | l'extension est obligatoire sur le jeu de **chaque** joueur (voir plus bas)                             |
-| [RED4ext][red4ext]      | **1.31.0** ou plus récent      | charge `tandem.dll`                                                                                     |
-| [redscript][redscript]  | **0.5.32** ou plus récent      | compile les scripts de tandem                                                                           |
-| [Codeware][codeware]    | **1.21.2** ou plus récent      | les scripts et les menus de tandem s'en servent                                                         |
-| [TweakXL][tweakxl]      | **1.12.0** ou plus récent      | charge les fiches des corps des autres joueurs                                                          |
 | Windows 10/11, ou Linux | Linux : Steam avec Proton      | option de lancement Steam `WINEDLLOVERRIDES="winmm,version=n,b" %command%`, comme pour tout mod RED4ext |
 
-La page de chaque mod explique comment l'installer ; ils sont aussi sur
-Nexus Mods ([RED4ext][red4ext-nexus], [redscript][redscript-nexus],
-[Codeware][codeware-nexus], [TweakXL][tweakxl-nexus]). Prenez les versions
-faites pour le patch 2.5, ou plus récentes.
+**Les mods dont tandem a besoin sont dans son zip**, dans les versions avec
+lesquelles il a été fait : [RED4ext][red4ext] (charge `tandem.dll`),
+[redscript][redscript] (compile les scripts de tandem),
+[Codeware][codeware] (les scripts et les menus de tandem s'en servent) et
+[TweakXL][tweakxl] (charge les fiches des corps des autres joueurs).
+redscript est la version publiée par ses auteurs ; RED4ext, Codeware et
+TweakXL sont compilés par les développeurs de tandem à partir du code de
+leurs auteurs, avec les changements que le patch 2.51 demandait (leurs
+auteurs ne les ont peut-être pas encore publiés). Extraire le zip les
+installe, ou remplace ceux que vous avez ; les autres mods qui s'en servent
+continuent de marcher. Si vous installez plus tard vous-même une autre
+version de l'un d'eux, tandem demande au moins RED4ext **1.31.0**,
+redscript **0.5.32**, Codeware **1.21.2** et TweakXL **1.12.0**, faits pour
+le patch 2.51 (sur Nexus Mods : [RED4ext][red4ext-nexus],
+[redscript][redscript-nexus], [Codeware][codeware-nexus],
+[TweakXL][tweakxl-nexus]).
 
 **Phantom Liberty est obligatoire, pour l'hôte et pour chaque invité.** Un V
 apporte dans les jeux des autres ce qu'il possède : ses armes, ses
@@ -77,12 +85,12 @@ installé) et l'entrée **Coop** du menu principal dit quoi corriger.
 
 ## Installer
 
-1. Installez les quatre mods ci-dessus et lancez le jeu une fois pour
-   vérifier qu'il démarre toujours.
-2. Extrayez le zip de tandem (`tandem-<version>.zip`) **dans le dossier du
+1. Extrayez le zip de tandem (`tandem-<version>.zip`) **dans le dossier du
    jeu**, celui qui contient `bin`, `r6` et `red4ext` (Steam : clic droit
    sur le jeu → Gérer → Parcourir les fichiers locaux ; GOG Galaxy : le jeu
-   → Gérer l'installation → Afficher le dossier). Vous obtenez :
+   → Gérer l'installation → Afficher le dossier), et laissez-le remplacer
+   les fichiers qu'il signale. Vous obtenez tandem et les mods dont il a
+   besoin :
 
    ```
    red4ext/plugins/tandem/   tandem.dll, tandem-report.exe, tandem.default.ini,
@@ -90,8 +98,15 @@ installé) et l'entrée **Coop** du menu principal dit quoi corriger.
                              LICENSE.txt, NOTICE.txt, THIRD-PARTY-LICENSES.txt
    r6/scripts/tandem/        les scripts (*.reds)
    r6/tweaks/tandem/         les fiches (*.tweak)
+   bin/x64/winmm.dll         le chargeur de RED4ext
+   red4ext/RED4ext.dll       RED4ext
+   red4ext/plugins/Codeware/ Codeware
+   red4ext/plugins/TweakXL/  TweakXL
+   engine/, r6/config/       redscript
    ```
 
+2. Sous Linux, mettez l'option de lancement Steam ci-dessus (le chargeur de
+   RED4ext en a besoin).
 3. Lancez le jeu. Le menu principal a une entrée **Coop**. Le premier
    lancement crée `red4ext/plugins/tandem/tandem.ini` à partir de
    `tandem.default.ini`.
@@ -119,8 +134,8 @@ charger), puis extrayez le nouveau zip par-dessus l'ancien. Votre
 fait les deux étapes lui-même quand vous installez la nouvelle version
 par-dessus l'ancienne.
 
-Après une mise à jour du jeu, attendez que RED4ext, redscript, Codeware,
-TweakXL **et** tandem soient mis à jour pour elle : d'ici là, tandem reste
+Après une mise à jour du jeu, attendez la version de tandem faite pour
+elle, qui apporte les mods mis à jour eux aussi : d'ici là, tandem reste
 désactivé.
 
 ## Désinstaller
@@ -132,6 +147,10 @@ red4ext/plugins/tandem
 r6/scripts/tandem
 r6/tweaks/tandem
 ```
+
+Les mods venus avec tandem (RED4ext, redscript, Codeware, TweakXL) servent
+peut-être à vos autres mods : gardez-les, ou retirez-les comme leurs pages
+l'expliquent.
 
 Le premier contient aussi ce que tandem a écrit pour vous : `tandem.ini`,
 les hôtes rejoints (`recent.txt`, `campaigns.txt`), votre clé d'hôte
