@@ -165,18 +165,23 @@ public class TandemObjectSync extends ScriptableSystem {
     let player = event.player;
     let at = new Vector4(event.x, event.y, event.z, 1.0);
     let distance = Vector4.Distance(ours.GetWorldPosition(), at);
-    if distance > TandemObjectSync.Reach() {
-      return false;
-    }
+    // Past our reach, a part by its name in our world breaks now (a pane
+    // the partner shot across the street, 150 m off: it waited for our V
+    // until 2026-12-11), and waits until it did; a nameless piece, an
+    // impulse at a place, needs that place's physics near our V.
+    let far = distance > TandemObjectSync.Reach();
     let when = waited ? ", which waited for us" : "";
     // A world node's instance (props.md, "World nodes"): ours by its name.
     let node = TandemObjects.NodePartOf(name);
     if EntityID.IsDefined(entity) && node >= 0 {
-      return this.BreakNode(entity, node, name, at, player, waited);
+      return this.BreakNode(entity, node, name, at, player, waited, far);
     }
     if EntityID.IsDefined(entity) && IsNameValid(name) {
       let object = GameInstance.FindEntityByID(game, entity);
       let part = IsDefined(object) ? object.TandemDestructionPart(name) : null;
+      if IsDefined(part) && far {
+        return this.BreakFar(event, part, distance);
+      }
       if IsDefined(part) {
         if !part.IsFractured() {
           if waited {
@@ -195,10 +200,13 @@ public class TandemObjectSync extends ScriptableSystem {
         }
         return true;
       }
-      if !IsDefined(object) && distance > TandemObjectSync.PartReach() {
+      if far || (!IsDefined(object) && distance > TandemObjectSync.PartReach()) {
         return false;
       }
       this.LogSome(s"glass: player \(player) broke part \(NameToString(name)) of \(TandemNative.EntityHex(entity)), not here by that name: an impulse at its place");
+    }
+    if far {
+      return false;
     }
     if waited {
       TandemObjects.Replaying(entity, name, at);
@@ -212,7 +220,9 @@ public class TandemObjectSync extends ScriptableSystem {
   // Another game's world node instance broke: ours breaks the engine's way
   // (its hit listener: its fracture effect, its body let go). False: the
   // node is not in our world yet (it waits).
-  private func BreakNode(entity: EntityID, part: Int32, name: CName, at: Vector4, player: Uint32, waited: Bool) -> Bool {
+  // `far`: past our reach, it waits again when it did not break (its
+  // physics not made yet out there), until it does or our V comes.
+  private func BreakNode(entity: EntityID, part: Int32, name: CName, at: Vector4, player: Uint32, waited: Bool, far: Bool) -> Bool {
     let state = TandemObjects.NodeState(entity, part);
     if state == 0 {
       return false;
@@ -227,10 +237,28 @@ public class TandemObjectSync extends ScriptableSystem {
     if TandemObjects.NodeBreak(entity, part, at) {
       this.m_parts += 1;
       this.LogSome(s"glass: player \(player) broke \(what): broken here");
-    } else {
+      return true;
+    }
+    if !far {
       this.LogSome(s"glass: player \(player) broke \(what): it does not break here (state \(state))");
     }
-    return true;
+    return !far;
+  }
+
+  // A named part in our world past our reach: its own trigger, then it
+  // waits (tried once a second) until our game shows it fractured. Its
+  // pieces are nobody's to follow out there (props.md: 100 m). True: done.
+  private func BreakFar(event: TandemObjectEvent, part: ref<PhysicalDestructionComponent>, distance: Float) -> Bool {
+    let what = s"part \(NameToString(event.name)) of \(TandemNative.EntityHex(event.entity))";
+    if part.IsFractured() {
+      this.m_parts += 1;
+      this.LogSome(s"glass: player \(event.player) broke \(what): fractured here, \(FloatToStringPrec(distance, 0)) m from our V");
+      return true;
+    }
+    TandemObjects.Replaying(event.entity, event.name, new Vector4(event.x, event.y, event.z, 1.0));
+    TandemObjectSync.Trigger(part);
+    TandemNative.LogDebug(s"glass: player \(event.player) broke \(what), \(FloatToStringPrec(distance, 0)) m from our V: triggered here, waits until it shows");
+    return false;
   }
 
   // How hard a replayed part is struck (TriggerDestruction's velocity).

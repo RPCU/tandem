@@ -648,8 +648,7 @@ file. Code: `scripts/tandem/Objects.reds` (`TandemObjectSync`),
   its `fractureFieldMask` opened to `FF_TriggerDestructionEvent` first, or
   the engine ignores the call on every part of the world, §13.90); else a physics impulse
   of 1 m at the place (`physicalImpulseSphere`, the one a grenade pushes
-  debris with: no attack, no hit). A break more than 200 m from our V is
-  dropped (not in our world).
+  debris with: no attack, no hit).
 - **Echoes.** Replaying a break makes our game see one: a named part is
   told once per session whoever broke it, unless our world showed it whole
   again right before (a world node's instance the engine mended: `props.md`,
@@ -679,9 +678,14 @@ file. Code: `scripts/tandem/Objects.reds` (`TandemObjectSync`),
   part whose entity is not streamed in within 60 m) waits in
   `TandemObjectSync` (512 at most, the oldest dropped) and is tried again
   every second: it breaks when our V comes, through the same replay
-  (`TandemObjects.Replaying` notes it first, so its echo is not told). A
-  live break between 120 and 200 m now waits too (it was replayed at
-  once).
+  (`TandemObjects.Replaying` notes it first, so its echo is not told).
+  Past 120 m, a named part whose entity is in our world, or a world node's
+  instance streamed in, breaks at once, and waits again until our game
+  shows it fractured (its trigger tried once a second; `BreakFar`,
+  `BreakNode`): a pane the partner shot across the street broke on our
+  screen only when our V came within 120 m (built 2026-12-11, not run in
+  game: `pair-glass-far`). A nameless piece, an impulse at a place, still
+  waits for 120 m: that place's physics near our V.
 - **Threads**: the hooks (11 `OnPhysicalDestructionEvent` handlers, the
   spots system's notice) only queue (`TandemStreaming.QueuePoint`).
 - Tests: `tests/devices_test.cpp` ("fractures: …", "glass: …"),
@@ -701,7 +705,8 @@ file. Code: `scripts/tandem/Objects.reds` (`TandemObjectSync`),
   fixture and the activity pins, until `glass find` names something; the
   partner breaks the first one whole on its game too, its part's trigger
   else an impulse at it, and the break must be told by its hook, replayed
-  on ours, and its part fractured on both. Was: the partner turned
+  on ours, and its part fractured on both; `pair-glass-far` the same with
+  our V 150 m away (`GLASS_FAR`), never waiting for it. Was: the partner turned
   through eight headings with `glass break` at what it looked at, and
   nothing broke, 2026-12-05).
 
