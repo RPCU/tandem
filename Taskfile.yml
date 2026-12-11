@@ -48,6 +48,17 @@ tasks:
       - cmake --preset linux
       - cmake --build --preset linux
 
+  deps:src:
+    desc: "The mods tandem ships and their libraries: each pinned source, our patches applied, in build/deps/src (docs/architecture/deps.md)"
+    cmds:
+      - tools/deps.sh src
+
+  deps:build:
+    desc: "Build RED4ext, Codeware, TweakXL, ArchiveXL for Windows, staged as the game's folders in build/deps/stage (`-- codeware`: one)"
+    deps: [sysroot]
+    cmds:
+      - tools/deps.sh build {{.CLI_ARGS}}
+
   ccache:stats:
     desc: "The compiler cache shared by this machine's worktrees: size, hits, misses (tools/remote.sh ccache:stats for the game machine's)"
     cmds:

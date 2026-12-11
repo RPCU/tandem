@@ -11,7 +11,7 @@ with a source and a tag: `docs/research/engine/<topic>.md`, indexed by
 section number in `docs/research/engine-knowledge.md`.
 
 Where things are (`core/`, `plugin/`, `peer/`, `tests/`, `relay/`, `nix/`,
-`deploy/`, `scripts/`, `tweaks/`, `dist/`, `cmake/`, `docs/`, `tools/`,
+`deploy/`, `deps/`, `scripts/`, `tweaks/`, `dist/`, `cmake/`, `docs/`, `tools/`,
 `vendor/`, `.github/workflows/`) and the toolchain: ARCHITECTURE.md,
 Components. The repository is published (MIT, `LICENSE`): keep personal data,
 real addresses and credentials out of it (tests use documentation
@@ -64,6 +64,8 @@ addresses, 192.0.2.x / 198.51.100.x / 203.0.113.x, and fake names).
 | `task sim:fuzz:asan K=N` | the same under AddressSanitizer (its own `build/asan`)       |
 | `task deploy`            | copy the DLL to the game machine (`GAME_HOST`, default anya) |
 | `task logs`              | follow the plugin's log on the game machine                  |
+| `task deps:src`          | the shipped mods' pinned sources, patched (`build/deps/src`) |
+| `task deps:build`        | RED4ext, Codeware, TweakXL, ArchiveXL: `build/deps/stage`    |
 | `task package`           | the release zip and its symbols zip (`build/package/`)       |
 | `task release:check`     | a built release zip: layout, files, versions, symbols        |
 | `task ccache:stats`      | this machine's compiler cache: size, hits (`:clear` empties) |
@@ -460,6 +462,10 @@ commands, recordings): `docs/architecture/testing.md` and `recordings.md`.
 - Vendored dependencies are submodules; don't edit files under `vendor/`.
   Work around upstream issues in our own build (see the `sdk-casefix` link
   in `plugin/CMakeLists.txt`).
+- The mods tandem ships (`deps/`) are pins plus our patches, one per
+  reason: change one through `tools/deps.sh edit NAME`, commit, `save`,
+  `drop` (`docs/architecture/deps.md`); `task deps:build` builds them here,
+  in build slot 1.
 
 ### Documentation
 
