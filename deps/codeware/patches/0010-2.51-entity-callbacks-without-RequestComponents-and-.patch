@@ -1,0 +1,141 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tandem <tandem@invalid>
+Date: Fri, 11 Dec 2026 14:07:22 +0100
+Subject: [PATCH 10/19] 2.51: entity callbacks without RequestComponents and
+ IComponent::Enable
+
+- Entity_RequestComponents 2296260874 gone on 2.51: inlined into Entity_Initialize
+  3490519617 (0x1417AB190, vfunc +0x190 at +0xED, components loop +0x208 over +0xA0)
+  and Entity_Reassemble 1560690857 (0x1417A9FB0, +0xE1, loop over arg 5), its only
+  callers on 2.50 and 2.51. Entity/Initialize and Entity/Reassemble now fire before
+  those two, as the unregistered EntityInitializeHook/EntityReassembleHook did: the
+  id (request +0x20 -> +0x48) and the new appearance (arg 3 -> +0x50) set first,
+  both stores measured in 2.51's prologues.
+- IComponent_Toggle 3370191745 gone: Enable (+0x8B vs arg, +0x88 bit 2, vfunc
+  +0x1E0) is inlined at about 120 sites on 2.51, its 2.50 callers included. The
+  hook moves to the script native IComponent.Toggle 1412242314 (0x1418158E0, the
+  RTTI handler on 2.50 and 2.51, Enable inlined at +0x51): native toggles no
+  longer fire Component/Toggle.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+diff --git a/src/App/Callback/Controllers/ComponentToggleHook.hpp b/src/App/Callback/Controllers/ComponentToggleHook.hpp
+index 636deb65..5400a71a 100644
+--- a/src/App/Callback/Controllers/ComponentToggleHook.hpp
++++ b/src/App/Callback/Controllers/ComponentToggleHook.hpp
+@@ -21,17 +21,19 @@ public:
+     }
+ 
+ protected:
++    // 2.51: IComponent::Enable is inlined into every native caller (measured on 2.51): only the
++    // script native IComponent.Toggle, which inlines it too, can be hooked; native toggles fire nothing
+     bool OnActivateHook() override
+     {
+-        return IsHooked<Raw::IComponent::Toggle>() || HookAfter<Raw::IComponent::Toggle>(&OnToggleComponent);
++        return IsHooked<Raw::IComponent::ScriptToggle>() || HookAfter<Raw::IComponent::ScriptToggle>(&OnToggleComponent);
+     }
+ 
+     bool OnDeactivateHook() override
+     {
+-        return !IsHooked<Raw::IComponent::Toggle>() || Unhook<Raw::IComponent::Toggle>();
++        return !IsHooked<Raw::IComponent::ScriptToggle>() || Unhook<Raw::IComponent::ScriptToggle>();
+     }
+ 
+-    inline static void OnToggleComponent(Red::IComponent* aComponent, bool aEnabled)
++    inline static void OnToggleComponent(Red::IComponent* aComponent, Red::CStackFrame*, void*, void*)
+     {
+         if (aComponent->owner)
+         {
+diff --git a/src/App/Callback/Controllers/EntityRequestComponentsHook.hpp b/src/App/Callback/Controllers/EntityRequestComponentsHook.hpp
+index ad303f48..149be2f4 100644
+--- a/src/App/Callback/Controllers/EntityRequestComponentsHook.hpp
++++ b/src/App/Callback/Controllers/EntityRequestComponentsHook.hpp
+@@ -27,16 +27,19 @@ public:
+     }
+ 
+ protected:
++    // 2.51: Entity::RequestComponents is gone, inlined into Initialize and Reassemble, its only
++    // callers (measured on 2.51): both events fire before those two now, as EntityInitializeHook
++    // and EntityReassembleHook did, with the fields the event needs set first
+     bool OnActivateHook() override
+     {
+         return (IsHooked<Raw::Entity::Initialize>() || HookBefore<Raw::Entity::Initialize>(&OnInitialize))
+-            && (IsHooked<Raw::Entity::RequestComponents>() || HookBefore<Raw::Entity::RequestComponents>(&OnRequestComponents));
++            && (IsHooked<Raw::Entity::Reassemble>() || HookBefore<Raw::Entity::Reassemble>(&OnReassemble));
+     }
+ 
+     bool OnDeactivateHook() override
+     {
+         return (!IsHooked<Raw::Entity::Initialize>() || Unhook<Raw::Entity::Initialize>())
+-            && (!IsHooked<Raw::Entity::RequestComponents>() || Unhook<Raw::Entity::RequestComponents>());
++            && (!IsHooked<Raw::Entity::Reassemble>() || Unhook<Raw::Entity::Reassemble>());
+     }
+ 
+     inline static void OnInitialize(Red::Entity* aEntity, Red::JobQueue& aJobQueue,
+@@ -50,6 +53,26 @@ protected:
+         {
+             Raw::Entity::ResolveRecordID(aEntity, Raw::Vehicle::RecordID::Ref(aEntity), aRequest->populationParam);
+         }
++
++        // 2.51: Initialize copies the id from the request (+0x20 to +0x48) before the inlined
++        // RequestComponents, measured on 2.51
++        if (aRequest->entityID)
++        {
++            Raw::Entity::EntityID::Set(aEntity, aRequest->entityID);
++        }
++
++        OnRequestComponents(aEntity, 0, &aEntity->components);
++    }
++
++    inline static void OnReassemble(Red::Entity* aEntity, uintptr_t a2, Red::CName aNewAppearance, uint64_t a4,
++                                    Red::DynArray<Red::Handle<Red::IComponent>>& aNewComponents,
++                                    Red::Handle<Red::ent::EntityParametersStorage>& aEntityParams)
++    {
++        // 2.51: Reassemble stores the new appearance (+0x50) before the inlined RequestComponents,
++        // measured on 2.51
++        aEntity->appearanceName = aNewAppearance;
++
++        OnRequestComponents(aEntity, 0, &aNewComponents);
+     }
+ 
+     inline static void OnRequestComponents(Red::Entity* aEntity, uintptr_t a2,
+diff --git a/src/Red/Entity.hpp b/src/Red/Entity.hpp
+index e83c5795..d26d5ea0 100644
+--- a/src/Red/Entity.hpp
++++ b/src/Red/Entity.hpp
+@@ -107,6 +107,12 @@ namespace Raw::IComponent
+ constexpr auto Toggle = Core::RawFunc<
+     /* addr = */ Red::AddressLib::IComponent_Toggle,
+     /* type = */ void (*)(Red::IComponent* aComponent, bool aEnabled)>();
++
++// 2.51: Toggle is gone, inlined into every native caller (about 120 sites, measured on 2.51);
++// the script native IComponent.Toggle still runs it, inlined at its end
++constexpr auto ScriptToggle = Core::RawFunc<
++    /* addr = */ Red::AddressLib::IComponent_ScriptToggle,
++    /* type = */ void (*)(Red::IComponent* aComponent, Red::CStackFrame* aFrame, void*, void*)>();
+ }
+ 
+ namespace Raw::IPlacedComponent
+diff --git a/src/Red/Shared/AddressLib.hpp b/src/Red/Shared/AddressLib.hpp
+index 9bf8ceb5..56647ad2 100644
+--- a/src/Red/Shared/AddressLib.hpp
++++ b/src/Red/Shared/AddressLib.hpp
+@@ -106,7 +106,7 @@ constexpr uint32_t Entity_Detach = 2263681375; // ent::Entity::Detach
+ constexpr uint32_t Entity_Dispose = 2515274237; // ent::Entity::Dispose
+ constexpr uint32_t Entity_Initialize = 3490519617; // ent::Entity::Initialize
+ constexpr uint32_t Entity_Reassemble = 1560690857;
+-constexpr uint32_t Entity_RequestComponents = 2296260874; // ent::Entity::RequestComponents
++constexpr uint32_t Entity_RequestComponents = 2296260874; // ent::Entity::RequestComponents (2.51: gone, inlined into Entity_Initialize and Entity_Reassemble)
+ constexpr uint32_t Entity_ResolveRecordID = 525805301; // game::PuppetBase::FindCharacterRecordID
+ constexpr uint32_t Entity_Uninitialize = 3596356635; // ent::Entity::Uninitialize
+ 
+@@ -150,7 +150,8 @@ constexpr uint32_t GarmentAssemblerState_AddItem = 2294423397; // game::GarmentI
+ constexpr uint32_t GarmentAssemblerState_ChangeCustomItem = 956641309; // game::GarmentItemAggregator::OwnerAppearanceData::SwapItemWithCustomOverrides
+ constexpr uint32_t GarmentAssemblerState_ChangeItem = 3740082313; // game::GarmentItemAggregator::OwnerAppearanceData::SwapItem
+ 
+-constexpr uint32_t IComponent_Toggle = 3370191745; // ent::IComponent::Enable
++constexpr uint32_t IComponent_Toggle = 3370191745; // ent::IComponent::Enable (2.51: gone, inlined into every caller)
++constexpr uint32_t IComponent_ScriptToggle = 1412242314; // ent::IComponent::funcToggle (2.51: Enable inlined in it)
+ 
+ constexpr uint32_t IMaterial_GetRenderData = 3016235445; // IMaterial::GetRenderResource
+ 

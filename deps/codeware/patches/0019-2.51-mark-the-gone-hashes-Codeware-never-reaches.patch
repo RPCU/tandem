@@ -1,0 +1,107 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tandem <tandem@invalid>
+Date: Fri, 11 Dec 2026 14:24:59 +0100
+Subject: [PATCH 19/19] 2.51: mark the gone hashes Codeware never reaches
+
+IsCancelRequested, KickOffImportsFromDependencyCache, PackageBuilder
+ReadObject/ReadRootObject/WriteObject, PackageStream_Write,
+CMesh_GetAppearance, JobHandle_Wait, EntityBuilder_ScheduleExtractComponentsJob:
+declared, never called. BinarySaver SetupNames/WriteExports/WriteBuffers,
+FileTablesBuilder AddBuffer/dtor, LoadingContext_ctor: only reached from the
+ResourceSerializer WriteToBuffer/ReadFromBuffer templates, never instantiated.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+(cherry picked from commit b82803b61133ab2428c91bc41ede0ab35ea30df0)
+
+diff --git a/src/Red/Shared/AddressLib.hpp b/src/Red/Shared/AddressLib.hpp
+index ca70e554..1010b580 100644
+--- a/src/Red/Shared/AddressLib.hpp
++++ b/src/Red/Shared/AddressLib.hpp
+@@ -87,7 +87,7 @@ constexpr uint32_t CharacterCustomizationSystem_Uninitialize = 402202441; // gam
+ 
+ constexpr uint32_t CMesh_AddStubAppearance = 555290091; // CMesh::CreateDefaultAppearance
+ constexpr uint32_t CMesh_FindAppearance = 3007126651; // CMesh::GetAppearanceInternal
+-constexpr uint32_t CMesh_GetAppearance = 773462733; // CMesh::GetAppearanceSafe
++constexpr uint32_t CMesh_GetAppearance = 773462733; // CMesh::GetAppearanceSafe; 2.51: gone, not called by Codeware
+ constexpr uint32_t CMesh_LoadMaterialsAsync = 479081020;
+ constexpr uint32_t CMesh_PostLoad = 2272530537; // CMesh::OnPostLoad
+ constexpr uint32_t CMesh_ShouldPreloadAppearances = 503977943; // CMesh::IsRenderMaterialSetupForAllAppearancesPreloaded
+@@ -111,7 +111,7 @@ constexpr uint32_t Entity_ResolveRecordID = 525805301; // game::PuppetBase::Find
+ constexpr uint32_t Entity_Uninitialize = 3596356635; // ent::Entity::Uninitialize
+ 
+ constexpr uint32_t EntityBuilder_ExtractComponentsJob = 489494088;
+-constexpr uint32_t EntityBuilder_ScheduleExtractComponentsJob = 437791594;
++constexpr uint32_t EntityBuilder_ScheduleExtractComponentsJob = 437791594; // 2.51: gone, not called by Codeware
+ 
+ constexpr uint32_t EntityID_ToStringDEBUG = 3457552837; // ent::EntityID::ToDebugString
+ 
+@@ -228,7 +228,7 @@ constexpr uint32_t ItemFactoryAppearanceChangeRequest_LoadTemplate = 1291460507;
+ 
+ constexpr uint32_t ItemFactoryRequest_LoadAppearance = 3659799256; // game::GarmentItemFactoryRequest::DoStartLoadAppearanceResource
+ 
+-constexpr uint32_t JobHandle_Wait = 1576079097; // job::FlushCounter
++constexpr uint32_t JobHandle_Wait = 1576079097; // job::FlushCounter; 2.51: gone, not called by Codeware
+ constexpr uint32_t JobCompletionDeferral_TryFinish = 4221178598; // job::CompletionDeferral::TryFinishDeferral
+ 
+ constexpr uint32_t JournalManager_LoadJournal = 1964512489; // game::JournalManager::LoadTreeAsync
+@@ -423,8 +423,8 @@ constexpr uint32_t CBitmapTexture_CreateRenderResource = 2299990195; // CBitmapT
+ 
+ constexpr uint32_t BinaryLoaderAsyncContext_BuildDeserializationJobChain = 2615093182; // serialization::helper::BuildDeserializationJobChain
+ constexpr uint32_t BinaryLoaderAsyncContext_ExecutePostLoad = 3892979844;
+-constexpr uint32_t BinaryLoaderAsyncContext_IsCancelRequested = 824908873; // serialization::helper::BinaryLoaderAsyncContext::IsCancelRequested
+-constexpr uint32_t BinaryLoaderAsyncContext_KickOffImportsFromDependencyCache = 1197026265; // serialization::helper::KickOffImportsFromDependencyCache
++constexpr uint32_t BinaryLoaderAsyncContext_IsCancelRequested = 824908873; // serialization::helper::BinaryLoaderAsyncContext::IsCancelRequested; 2.51: gone, not called by Codeware
++constexpr uint32_t BinaryLoaderAsyncContext_KickOffImportsFromDependencyCache = 1197026265; // serialization::helper::KickOffImportsFromDependencyCache; 2.51: gone, not called by Codeware
+ constexpr uint32_t BinaryLoaderAsyncContext_LoadFileTableHeader = 3216121256; // serialization::helper::LoadFileTableHeader
+ constexpr uint32_t BinaryLoaderAsyncContext_LoadObjectData = 780082120; // serialization::helper::LoadObjectData
+ constexpr uint32_t BinaryLoaderAsyncContext_NotifyFinished = 1147149338; // serialization::helper::NotifyFinished
+@@ -438,9 +438,9 @@ constexpr uint32_t BinaryLoader_LoadAsyncWithCallback = 2577814646; // serializa
+ constexpr uint32_t BinaryLoader_LoadFromMemory = 1175004170; // serialization::BinaryLoader::LoadFromMemory
+ 
+ constexpr uint32_t BinarySaver_SetupExports = 1580605974; // serialization::BinarySaver::SetupExports
+-constexpr uint32_t BinarySaver_SetupNames = 75702549; // serialization::BinarySaver::SetupNames
+-constexpr uint32_t BinarySaver_WriteBuffers = 3339791856; // serialization::BinarySaver::WriteBuffers
+-constexpr uint32_t BinarySaver_WriteExports = 3652267544; // serialization::BinarySaver::WriteExports
++constexpr uint32_t BinarySaver_SetupNames = 75702549; // serialization::BinarySaver::SetupNames; 2.51: gone, not reached (ResourceSerializer::WriteToBuffer is never instantiated)
++constexpr uint32_t BinarySaver_WriteBuffers = 3339791856; // serialization::BinarySaver::WriteBuffers; 2.51: gone, not reached
++constexpr uint32_t BinarySaver_WriteExports = 3652267544; // serialization::BinarySaver::WriteExports; 2.51: gone, not reached
+ 
+ constexpr uint32_t DeferredDataBufferType_Serialize = 274538689; // serialization::DeferredDataBufferType::Serialize
+ 
+@@ -448,14 +448,14 @@ constexpr uint32_t DeferredDataBuffer_LoadContentDirect = 2358255561; // seriali
+ constexpr uint32_t DeferredDataBuffer_SetContentDirect = 3873121680; // serialization::DeferredDataBuffer::Convert_SetContentDirect
+ constexpr uint32_t DeferredDataBuffer_Serialize = 4145354443; // serialization::DeferredDataBuffer::Serialize
+ 
+-constexpr uint32_t FileTablesBuilder_AddBuffer = 2040469668; // serialization::FileTablesBuilder::AddBuffer
++constexpr uint32_t FileTablesBuilder_AddBuffer = 2040469668; // serialization::FileTablesBuilder::AddBuffer; 2.51: gone, not reached
+ constexpr uint32_t FileTablesBuilder_MapString = 2006784339; // serialization::FileTablesBuilder::MapString
+ constexpr uint32_t FileTablesBuilder_ctor = 3310165295; // serialization::FileTablesBuilder::FileTablesBuilder
+-constexpr uint32_t FileTablesBuilder_dtor = 1499008922; // serialization::FileTablesBuilder::~FileTablesBuilder
++constexpr uint32_t FileTablesBuilder_dtor = 1499008922; // serialization::FileTablesBuilder::~FileTablesBuilder; 2.51: gone, not reached
+ 
+ constexpr uint32_t FileTables_Save = 4134867523; // serialization::FileTables::Save
+ 
+-constexpr uint32_t LoadingContext_ctor = 786501274; // serialization::LoadingContext::LoadingContext
++constexpr uint32_t LoadingContext_ctor = 786501274; // serialization::LoadingContext::LoadingContext; 2.51: gone, not reached (ResourceSerializer::ReadFromBuffer is never instantiated)
+ 
+ constexpr uint32_t RuntimeTables_LoadExports = 2901686778; // serialization::RuntimeTables::LoadExports
+ 
+@@ -478,14 +478,14 @@ constexpr uint32_t PackageBuilder_AppendPackage = 1080759159; // red::PackageBui
+ constexpr uint32_t PackageBuilder_BuildPackage = 1573789409; // red::PackageBuilder::BuildPackage
+ constexpr uint32_t PackageBuilder_Initialize = 1944983789; // red::PackageBuilder::Initialize
+ constexpr uint32_t PackageBuilder_OverrideObject = 1120868308; // red::PackageBuilder::OverrideObject
+-constexpr uint32_t PackageBuilder_ReadObject = 1848318028; // red::PackageBuilder::ReadObject
+-constexpr uint32_t PackageBuilder_ReadRootObject = 3819313648; // red::PackageBuilder::ReadRootObject
+-constexpr uint32_t PackageBuilder_WriteObject = 2241205528; // red::PackageBuilder::WriteObject
++constexpr uint32_t PackageBuilder_ReadObject = 1848318028; // red::PackageBuilder::ReadObject; 2.51: gone, not called by Codeware
++constexpr uint32_t PackageBuilder_ReadRootObject = 3819313648; // red::PackageBuilder::ReadRootObject; 2.51: gone, not called by Codeware
++constexpr uint32_t PackageBuilder_WriteObject = 2241205528; // red::PackageBuilder::WriteObject; 2.51: gone, not called by Codeware
+ constexpr uint32_t PackageBuilder_WriteObjectWithDefault = 3705083463; // red::PackageBuilder::WriteObject
+ constexpr uint32_t PackageBuilder_ctor = 2676296231; // red::PackageBuilder::PackageBuilder
+ constexpr uint32_t PackageBuilder_dtor = 2678131240; // red::PackageBuilder::~PackageBuilder
+ constexpr uint32_t PackageLayoutSaver_WriteLayout = 1754602396; // red::PackageLayoutSaver::WriteLayout
+-constexpr uint32_t PackageStream_Write = 681840083; // red::PackageStream::Write
++constexpr uint32_t PackageStream_Write = 681840083; // red::PackageStream::Write; 2.51: gone, not called by Codeware
+ 
+ constexpr uint32_t Compression_EnsureOodleInit = 3671003851; // compression::kraken::helper::EnsureOodleInit
+ }

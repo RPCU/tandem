@@ -1,0 +1,141 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tandem <tandem@invalid>
+Date: Fri, 11 Dec 2026 14:07:38 +0100
+Subject: [PATCH 12/19] 2.51: script type validation without CompareTypeName
+
+- ScriptValidator_CompareTypeName 1156189659 gone, inlined into its only callers
+  ScriptValidator_CompareType 4224523662 (0x1403F9130, at +0xAE) and
+  ScriptValidator_ValidateProperty 560604283 (0x1403FAB90, cases 0-3 of its switch);
+  same lookup (ITypeSystem +0x120 by the script name, compared with the native one).
+  The name hook now runs after CompareType (walking its containers: Array/DynArray,
+  StaticArray, Handle, WeakHandle, ScriptRef, inner type by vfunc +0xC0) and after
+  the wrapped ValidateProperty (primitive name, class inner name).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+diff --git a/src/App/Scripting/ScriptingService.cpp b/src/App/Scripting/ScriptingService.cpp
+index b742577b..f3113167 100644
+--- a/src/App/Scripting/ScriptingService.cpp
++++ b/src/App/Scripting/ScriptingService.cpp
+@@ -48,7 +48,7 @@ void App::ScriptingService::OnBootstrap()
+     HookAfter<Raw::CGameFramework::InitializeGameInstance>(&OnInitializeGameInstance).OrThrow();
+     HookBefore<Raw::ScriptValidator::Validate>(&OnValidateScripts).OrThrow();
+     Hook<Raw::ScriptValidator::ValidateProperty>(&OnValidateProperty).OrThrow();
+-    HookAfter<Raw::ScriptValidator::CompareTypeName>(&OnValidateTypeName).OrThrow();
++    HookAfter<Raw::ScriptValidator::CompareType>(&OnValidateType).OrThrow();
+     HookAfter<Raw::ScriptOpCodes::Register>(&OnRegisterScriptOpCodes).OrThrow();
+     HookAfter<Raw::CClass::CreateInstance>(&OnCreateInstance).OrThrow();
+     Hook<Raw::GetScriptGameInstance>(&GetScriptGameInstance).OrThrow();
+@@ -177,7 +177,72 @@ bool App::ScriptingService::OnValidateProperty(void* aValidator, Red::ScriptProp
+         return true;
+     }
+ 
+-    return Raw::ScriptValidator::ValidateProperty(aValidator, aScriptProp, aNativeProp);
++    auto valid = Raw::ScriptValidator::ValidateProperty(aValidator, aScriptProp, aNativeProp);
++
++    // 2.51: CompareTypeName is inlined into ValidateProperty (measured on 2.51): its hook runs on the
++    // names it compared there, a primitive's own and a class's (handles compare class names, which
++    // the hook never accepts; arrays go through CompareType)
++    if (!valid)
++    {
++        if (scriptType->metaType == Red::EScriptType::Primitive)
++        {
++            OnValidateTypeName(valid, scriptType->name, nativeType->GetName());
++        }
++        else if (scriptType->metaType == Red::EScriptType::Class && scriptType->innerType)
++        {
++            OnValidateTypeName(valid, scriptType->innerType->name, nativeType->GetName());
++        }
++    }
++
++    return valid;
++}
++
++void App::ScriptingService::OnValidateType(bool& aValid, Red::CBaseRTTIType* aNativeType, Red::ScriptType* aScriptType)
++{
++    // 2.51: CompareTypeName is inlined into CompareType (measured on 2.51): walk the containers as it
++    // does, then run the hook on the two names it compared
++    if (aValid)
++        return;
++
++    auto* nativeType = aNativeType;
++    auto* scriptType = aScriptType;
++
++    while (true)
++    {
++        Red::EScriptType containerType;
++
++        switch (nativeType->GetType())
++        {
++        case Red::ERTTIType::Array:
++            containerType = Red::EScriptType::DynArray;
++            break;
++        case Red::ERTTIType::StaticArray:
++            containerType = Red::EScriptType::StaticArray;
++            break;
++        case Red::ERTTIType::Handle:
++            containerType = Red::EScriptType::StrongHandle;
++            break;
++        case Red::ERTTIType::WeakHandle:
++            containerType = Red::EScriptType::WeakHandle;
++            break;
++        case Red::ERTTIType::ScriptReference:
++            containerType = Red::EScriptType::ScriptRef;
++            break;
++        default:
++            OnValidateTypeName(aValid, scriptType->name, nativeType->GetName());
++            return;
++        }
++
++        if (scriptType->metaType != containerType)
++            return;
++
++        scriptType = reinterpret_cast<Red::ScriptType*>(scriptType->innerType);
++
++        if (!scriptType || !scriptType->innerType)
++            return;
++
++        nativeType = Raw::ScriptValidator::GetInnerType(nativeType);
++    }
+ }
+ 
+ bool App::ScriptingService::OnValidateScriptType(Red::IType* aNativeType, Red::ScriptType* aScriptType)
+diff --git a/src/App/Scripting/ScriptingService.hpp b/src/App/Scripting/ScriptingService.hpp
+index b5d65833..090906fb 100644
+--- a/src/App/Scripting/ScriptingService.hpp
++++ b/src/App/Scripting/ScriptingService.hpp
+@@ -27,6 +27,7 @@ protected:
+     static void OnValidateScripts(void* aValidator, Red::ScriptBundle* aBundle, void* aReport);
+     static bool OnValidateProperty(void* aValidator, Red::ScriptProperty* aScriptProp, Red::CProperty* aNativeProp);
+     static bool OnValidateScriptType(Red::CBaseRTTIType* aNativeType, Red::ScriptType* aScriptType);
++    static void OnValidateType(bool& aValid, Red::CBaseRTTIType* aNativeType, Red::ScriptType* aScriptType);
+     static void OnValidateTypeName(bool& aValid, Red::CName aScriptTypeName, Red::CName aNativeTypeName);
+     static void OnRegisterScriptOpCodes();
+     static void ScriptOpCodeNew(Red::IScriptable*, Red::CStackFrame* aFrame, void* aRet, Red::CBaseRTTIType*);
+diff --git a/src/Red/Scripting.hpp b/src/Red/Scripting.hpp
+index cd67e871..f2095d09 100644
+--- a/src/Red/Scripting.hpp
++++ b/src/Red/Scripting.hpp
+@@ -40,6 +40,9 @@ constexpr auto CompareType = Core::RawFunc<
+ constexpr auto CompareTypeName = Core::RawFunc<
+     /* addr = */ Red::AddressLib::ScriptValidator_CompareTypeName,
+     /* type = */ bool (*)(Red::CName aScriptTypeName, Red::CName aNativeTypeName)>();
++
++// 2.51: CompareType takes a container's inner type by this slot (measured on 2.51)
++constexpr auto GetInnerType = Core::RawVFunc<0xC0, Red::CBaseRTTIType* (*)(Red::CBaseRTTIType*)>();
+ }
+ 
+ namespace Raw::ScriptBundle
+diff --git a/src/Red/Shared/AddressLib.hpp b/src/Red/Shared/AddressLib.hpp
+index a2a82c28..fa80ba2c 100644
+--- a/src/Red/Shared/AddressLib.hpp
++++ b/src/Red/Shared/AddressLib.hpp
+@@ -357,7 +357,7 @@ constexpr uint32_t ScriptOpCodes_Handlers_New = 2669615409; // OpNew
+ constexpr uint32_t ScriptOpCodes_Register = 2070546748; // ExportCoreOpcodes
+ 
+ constexpr uint32_t ScriptValidator_CompareType = 4224523662;
+-constexpr uint32_t ScriptValidator_CompareTypeName = 1156189659;
++constexpr uint32_t ScriptValidator_CompareTypeName = 1156189659; // 2.51: gone, inlined into ScriptValidator_CompareType and ScriptValidator_ValidateProperty
+ constexpr uint32_t ScriptValidator_Validate = 898639042; // CScriptDataValidator::Validate
+ constexpr uint32_t ScriptValidator_ValidateProperty = 560604283; // CScriptDataValidator::ValidatePropertyType
+ 

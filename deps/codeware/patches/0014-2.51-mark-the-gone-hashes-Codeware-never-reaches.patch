@@ -1,0 +1,56 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tandem <tandem@invalid>
+Date: Fri, 11 Dec 2026 14:07:39 +0100
+Subject: [PATCH 14/19] 2.51: mark the gone hashes Codeware never reaches
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+QuestLoader_PhasePreloadCheck 1567104722 (hook commented out), QuestPhaseInstance_
+ExecuteGraph 779107884 (inlined per tandem's §13.256; callers commented out),
+RenderProxy_SetMaterialOverride 429336746, _SetScanningState 2838044016,
+_SetVisibility 1790971865 (declared, never called), WorkspotSystem_GetWorkspot
+Instance 2234523611 (GetWorkspotInstance reads the map at +0x50/+0x70 itself):
+not in 2.51's address list, not reached by Codeware's code.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+diff --git a/src/Red/Shared/AddressLib.hpp b/src/Red/Shared/AddressLib.hpp
+index e680046d..3f3e8eb3 100644
+--- a/src/Red/Shared/AddressLib.hpp
++++ b/src/Red/Shared/AddressLib.hpp
+@@ -285,10 +285,10 @@ constexpr uint32_t PlayerSystem_OnPlayerSpawned = 2050111212; // cp::PlayerSyste
+ 
+ constexpr uint32_t PointOfInterestMappin_SetPhase = 803085170; // game::mappins::PointOfInterestMappin::SetPhase
+ 
+-constexpr uint32_t QuestLoader_PhasePreloadCheck = 1567104722; // quest::ResourceLoaderContext::IsPathSupposedToBeLoaded
++constexpr uint32_t QuestLoader_PhasePreloadCheck = 1567104722; // quest::ResourceLoaderContext::IsPathSupposedToBeLoaded (2.51: gone; unused, hook disabled)
+ constexpr uint32_t QuestLoader_ProcessPhaseResource = 790570700; // quest::QuestResourceLoader::OnLoaded
+ 
+-constexpr uint32_t QuestPhaseInstance_ExecuteGraph = 779107884; // quest::PhaseInstance::RunFromNode
++constexpr uint32_t QuestPhaseInstance_ExecuteGraph = 779107884; // quest::PhaseInstance::RunFromNode (2.51: gone, inlined; unused)
+ constexpr uint32_t QuestPhaseInstance_ExecuteNode = 3227858325; // quest::PhaseInstance::ProcessNode
+ constexpr uint32_t QuestPhaseInstance_Initialize = 3423879019; // quest::PhaseInstance::OnCreate
+ 
+@@ -302,9 +302,9 @@ constexpr uint32_t RenderData_Release = 2996308699; // IRenderObject::Release
+ constexpr uint32_t RenderDataPtr_Release = 2996308699; // IRenderObject::Release
+ 
+ constexpr uint32_t RenderProxy_SetHighlightParams = 1093803822; // RenderProxyHandle::SetVisionModeHighlight
+-constexpr uint32_t RenderProxy_SetMaterialOverride = 429336746; // RenderProxyHandle::SetMeshMaterialOverlay
+-constexpr uint32_t RenderProxy_SetScanningState = 2838044016; // RenderProxyHandle::SetVisionModeScanState
+-constexpr uint32_t RenderProxy_SetVisibility = 1790971865; // RenderProxyHandle::SetVisibility
++constexpr uint32_t RenderProxy_SetMaterialOverride = 429336746; // RenderProxyHandle::SetMeshMaterialOverlay (2.51: gone; unused)
++constexpr uint32_t RenderProxy_SetScanningState = 2838044016; // RenderProxyHandle::SetVisionModeScanState (2.51: gone; unused)
++constexpr uint32_t RenderProxy_SetVisibility = 1790971865; // RenderProxyHandle::SetVisibility (2.51: gone; unused)
+ constexpr uint32_t RenderProxy_UpdateVisibility = 2124419179; // RenderProxyHandle::UpdateVisibility
+ 
+ constexpr uint32_t ResourceBank_ForgetResource = 2288918343; // res::ResourceBank::UnregisterResource
+@@ -403,7 +403,7 @@ constexpr uint32_t VisionModeSystem_SetBraindanceMode = 1070077985; // game::Vis
+ 
+ constexpr uint32_t VisualController_LoadDependencies = 2912168594; // ent::VisualControllerComponent::Token::ScheduleDependencyStreamingJobs
+ 
+-constexpr uint32_t WorkspotSystem_GetWorkspotInstance = 2234523611; // work::WorkspotSystem::FindInstance_NoLock
++constexpr uint32_t WorkspotSystem_GetWorkspotInstance = 2234523611; // work::WorkspotSystem::FindInstance_NoLock (2.51: gone, inlined; unused)
+ 
+ constexpr uint32_t WorldNodeInstance_Attach = 3515291207; // world::INodeInstance::PerformAttach
+ constexpr uint32_t WorldNodeInstance_Detach = 3473806907; // world::INodeInstance::PerformDetach

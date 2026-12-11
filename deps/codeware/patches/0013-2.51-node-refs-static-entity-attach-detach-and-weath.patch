@@ -1,0 +1,201 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tandem <tandem@invalid>
+Date: Fri, 11 Dec 2026 14:07:38 +0100
+Subject: [PATCH 13/19] 2.51: node refs, static entity attach/detach and
+ weather reads without the inlined wrappers
+
+- NodeRef_Resolve 4243265158 gone (inlined into every caller): it was
+  NodeRefRegistry_Resolve 61149896 (0x140F9B570) on NodeRefRegistry_Get 1366627341
+  (0x140F998C0), both kept on 2.51 with the same bodies (registry 0x3C0038 bytes,
+  +0x180020 table), (registry, context, ref) by value as 2.51's callers pass them.
+  ResolveNodeRef calls those; it passes the context by value (2.50's raw declared it
+  by reference, so the game read a stack address as the context hash).
+- RuntimeSystemEntity_AttachEntity 1576214475 gone: every 2.51 caller inlines
+  scene = system +0x48; unless scene +0x229F64: RuntimeScene_ScheduleEntityAttach
+  3800374702 (0x1418E5F50, same body as 2.50's) (scene, request, 1).
+- RuntimeSystemEntity_DetachEntity 2597397686 gone: callers load system +0x48 and
+  call RuntimeScene_ScheduleEntityDetach 3483573384 (0x1418E5B00) (scene, entity,
+  u16 reason). Live: worldRuntimeSystemEntity +0x48 is the scene, +0x58 non-null.
+- RuntimeSystemWeather_GetEnvironmentDefinition 1471948702 gone: inlined into
+  GetWeatherStateByIndex 3215794229 (0x141757350): system +0x60 (live: a
+  worldRuntimeSystemEnvironment), its +0x120 handle (live: worldEnvironmentDefinition).
+- RuntimeSystemWeather_GetWeatherState 2679119876 gone: every caller inlines
+  index = +0x84 ? +0x88 : +0x90, then 3215794229 (system, out, index); live +0x84 0,
+  +0x90 a valid state index, +0x98 the source CName.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+diff --git a/src/Red/RuntimeScene.hpp b/src/Red/RuntimeScene.hpp
+index e8e48a1a..310136aa 100644
+--- a/src/Red/RuntimeScene.hpp
++++ b/src/Red/RuntimeScene.hpp
+@@ -39,20 +39,44 @@ namespace Raw::WeatherScriptInterface
+ using System = Core::OffsetPtr<0x40, Red::worldRuntimeSystemWeather*>;
+ }
+ 
++namespace Raw::RuntimeScene
++{
++// 2.51: what RuntimeSystemEntity's attach and detach called, measured on 2.51
++using AttachBlocked = Core::OffsetPtr<0x229F64, uint32_t>;
++
++constexpr auto ScheduleEntityAttach = Core::RawFunc<
++    /* addr = */ Red::AddressLib::RuntimeScene_ScheduleEntityAttach,
++    /* type = */ void (*)(void* aScene, const Red::RuntimeSystemEntityAttachRequest& aRequest, uint8_t a3)>();
++
++constexpr auto ScheduleEntityDetach = Core::RawFunc<
++    /* addr = */ Red::AddressLib::RuntimeScene_ScheduleEntityDetach,
++    /* type = */ void (*)(void* aScene, const Red::Handle<Red::Entity>& aEntity, uint16_t aReason)>();
++}
++
+ namespace Raw::RuntimeSystemEntity
+ {
++using Scene = Core::OffsetPtr<0x48, void*>;
+ using Spawner = Core::OffsetPtr<0x58, Red::EntitySpawner*>;
+ 
+-constexpr auto AttachEntity = Core::RawFunc<
+-    /* addr = */ Red::AddressLib::RuntimeSystemEntity_AttachEntity,
+-    /* type = */ void (*)(Red::world::RuntimeSystemEntity* aSystem,
+-                          const Red::RuntimeSystemEntityAttachRequest& aRequest)>();
++// 2.51: ScheduleEntityAttach is inlined into every caller (measured on 2.51): the system's scene
++// (+0x48) attaches with 1 unless its +0x229F64 is set
++inline void AttachEntity(Red::world::RuntimeSystemEntity* aSystem, const Red::RuntimeSystemEntityAttachRequest& aRequest)
++{
++    auto* scene = Scene::Ref(aSystem);
+ 
+-constexpr auto DetachEntity = Core::RawFunc<
+-    /* addr = */ Red::AddressLib::RuntimeSystemEntity_DetachEntity,
+-    /* type = */ void (*)(Red::world::RuntimeSystemEntity* aSystem,
+-                          const Red::Handle<Red::Entity>& aEntity,
+-                          uint16_t aReason)>();
++    if (!Raw::RuntimeScene::AttachBlocked::Ref(scene))
++    {
++        Raw::RuntimeScene::ScheduleEntityAttach(scene, aRequest, 1);
++    }
++}
++
++// 2.51: ScheduleEntitySetLOD is inlined into every caller (measured on 2.51): the system's scene
++// (+0x48) detaches
++inline void DetachEntity(Red::world::RuntimeSystemEntity* aSystem, const Red::Handle<Red::Entity>& aEntity,
++                         uint16_t aReason)
++{
++    Raw::RuntimeScene::ScheduleEntityDetach(Scene::Ref(aSystem), aEntity, aReason);
++}
+ }
+ 
+ namespace Raw::RuntimeSystemWeather
+@@ -72,13 +96,42 @@ constexpr auto SetWeatherByIndex = Core::RawFunc<
+     /* type = */ bool (*)(Red::worldRuntimeSystemWeather* aSystem, uint32_t aIndex, Red::CName aSource,
+                           float aBlendTime, uint32_t a5, uint32_t aPriority, bool aNotify)>();
+ 
+-constexpr auto GetEnvironmentDefinition = Core::RawFunc<
+-    /* addr = */ Red::AddressLib::RuntimeSystemWeather_GetEnvironmentDefinition,
+-    /* type = */ void* (*)(Red::worldRuntimeSystemWeather* aSystem, Red::Handle<Red::worldEnvironmentDefinition>& aOut)>();
++constexpr auto GetWeatherStateByIndex = Core::RawFunc<
++    /* addr = */ Red::AddressLib::RuntimeSystemWeather_GetWeatherStateByIndex,
++    /* type = */ void* (*)(Red::worldRuntimeSystemWeather* aSystem, Red::Handle<Red::worldWeatherState>& aOut,
++                           uint32_t aIndex)>();
+ 
+-constexpr auto GetWeatherState = Core::RawFunc<
+-    /* addr = */ Red::AddressLib::RuntimeSystemWeather_GetWeatherState,
+-    /* type = */ void* (*)(Red::worldRuntimeSystemWeather* aSystem, Red::Handle<Red::worldWeatherState>& aOut)>();
++// 2.51: GetEnvironmentDefinition is inlined into every caller (measured on 2.51): the handle at
++// +0x120 of the environment system at +0x60, none without it
++using Environment = Core::OffsetPtr<0x60, void*>;
++using EnvironmentDefinition = Core::OffsetPtr<0x120, Red::Handle<Red::worldEnvironmentDefinition>>;
++
++inline void* GetEnvironmentDefinition(Red::worldRuntimeSystemWeather* aSystem,
++                                      Red::Handle<Red::worldEnvironmentDefinition>& aOut)
++{
++    if (auto* environment = Environment::Ref(aSystem))
++    {
++        aOut = EnvironmentDefinition::Ref(environment);
++    }
++    else
++    {
++        aOut.Reset();
++    }
++
++    return &aOut;
++}
++
++// 2.51: GetWeatherState is inlined into every caller (measured on 2.51): the state at +0x88 while
++// +0x84 is set, else at the current index +0x90
++using StateOverridden = Core::OffsetPtr<0x84, bool>;
++using OverrideStateIndex = Core::OffsetPtr<0x88, uint32_t>;
++
++inline void* GetWeatherState(Red::worldRuntimeSystemWeather* aSystem, Red::Handle<Red::worldWeatherState>& aOut)
++{
++    auto index = StateOverridden::Ref(aSystem) ? OverrideStateIndex::Ref(aSystem) : CurrentStateIndex::Ref(aSystem);
++
++    return GetWeatherStateByIndex(aSystem, aOut, index);
++}
+ }
+ 
+ namespace Raw::RuntimeEntityRegistry
+diff --git a/src/Red/Shared/AddressLib.hpp b/src/Red/Shared/AddressLib.hpp
+index fa80ba2c..e680046d 100644
+--- a/src/Red/Shared/AddressLib.hpp
++++ b/src/Red/Shared/AddressLib.hpp
+@@ -253,7 +253,9 @@ constexpr uint32_t MorphTargetManager_ApplyMorphTarget = 633871992; // ent::Morp
+ constexpr uint32_t MorphTargetMesh_PostLoad = 1523127443; // MorphTargetMesh::OnPostLoad
+ 
+ constexpr uint32_t NodeRef_Create = 3491172781; // world::NodeRef::Parse
+-constexpr uint32_t NodeRef_Resolve = 4243265158; // world::NodeRef::Resolve
++constexpr uint32_t NodeRef_Resolve = 4243265158; // world::NodeRef::Resolve (2.51: gone, inlined into every caller)
++constexpr uint32_t NodeRefRegistry_Get = 1366627341; // the registry NodeRef_Resolve read
++constexpr uint32_t NodeRefRegistry_Resolve = 61149896; // (registry, context, ref) -> resolved hash
+ 
+ constexpr uint32_t ObjectSerializer_Prepare = 1944983789; // red::PackageBuilder::Initialize
+ constexpr uint32_t ObjectSerializer_ReadFromStrean = 125247621; // save::LoadSerializable
+@@ -324,11 +326,14 @@ constexpr uint32_t ResourceReference_EnsureLoaded = 2017464375; // res::Resource
+ constexpr uint32_t RuntimeEntityRegistry_RegisterEntity = 2840271332; // world::RuntimeEntityRegistry::RegisterEntity
+ constexpr uint32_t RuntimeEntityRegistry_UnregisterEntity = 3878623943; // world::RuntimeEntityRegistry::UnregisterEntity
+ 
+-constexpr uint32_t RuntimeSystemEntity_AttachEntity = 1576214475; // world::RuntimeSystemEntity::ScheduleEntityAttach
+-constexpr uint32_t RuntimeSystemEntity_DetachEntity = 2597397686; // world::RuntimeSystemEntity::ScheduleEntitySetLOD
++constexpr uint32_t RuntimeSystemEntity_AttachEntity = 1576214475; // world::RuntimeSystemEntity::ScheduleEntityAttach (2.51: gone, inlined into every caller)
++constexpr uint32_t RuntimeScene_ScheduleEntityAttach = 3800374702; // (scene, request, u8) the attach called
++constexpr uint32_t RuntimeSystemEntity_DetachEntity = 2597397686; // world::RuntimeSystemEntity::ScheduleEntitySetLOD (2.51: gone, inlined into every caller)
++constexpr uint32_t RuntimeScene_ScheduleEntityDetach = 3483573384; // (scene, entity, u16 reason) the detach jumped to
+ 
+-constexpr uint32_t RuntimeSystemWeather_GetEnvironmentDefinition = 1471948702; // world::RuntimeSystemWeather::GetEnvironmentDefinition
+-constexpr uint32_t RuntimeSystemWeather_GetWeatherState = 2679119876; // world::RuntimeSystemWeather::GetWeatherState
++constexpr uint32_t RuntimeSystemWeather_GetEnvironmentDefinition = 1471948702; // world::RuntimeSystemWeather::GetEnvironmentDefinition (2.51: gone, inlined)
++constexpr uint32_t RuntimeSystemWeather_GetWeatherState = 2679119876; // world::RuntimeSystemWeather::GetWeatherState (2.51: gone, inlined into every caller)
++constexpr uint32_t RuntimeSystemWeather_GetWeatherStateByIndex = 3215794229; // (system, out, index) the state GetWeatherState returned
+ constexpr uint32_t RuntimeSystemWeather_SetWeatherByIndex = 2987664085; // world::RuntimeSystemWeather::SetWeatherState
+ constexpr uint32_t RuntimeSystemWeather_SetWeatherByName = 2334794340; // world::RuntimeSystemWeather::SetWeatherState
+ 
+diff --git a/src/Red/Shared/NodeRef.hpp b/src/Red/Shared/NodeRef.hpp
+index 319a694c..1df15bb8 100644
+--- a/src/Red/Shared/NodeRef.hpp
++++ b/src/Red/Shared/NodeRef.hpp
+@@ -11,6 +11,19 @@ constexpr auto Resolve = Core::RawFunc<
+     /* type = */ Red::NodeRef* (*)(Red::NodeRef& aRef, Red::GlobalNodeRef& aOut, Red::GlobalNodeRef& aContext)>();
+ }
+ 
++namespace Raw::NodeRefRegistry
++{
++// 2.51: NodeRef::Resolve is inlined into every caller (measured on 2.51); it was
++// aOut = Resolve(Get(), context, ref), the context and ref passed by value
++constexpr auto Get = Core::RawFunc<
++    /* addr = */ Red::AddressLib::NodeRefRegistry_Get,
++    /* type = */ void* (*)()>();
++
++constexpr auto Resolve = Core::RawFunc<
++    /* addr = */ Red::AddressLib::NodeRefRegistry_Resolve,
++    /* type = */ uint64_t (*)(void* aRegistry, uint64_t aContext, uint64_t aRef)>();
++}
++
+ namespace Red
+ {
+ inline NodeRef ParseNodeRef(const StringView& aReference)
+@@ -24,7 +37,7 @@ inline NodeRef ParseNodeRef(const StringView& aReference)
+ inline NodeRef ResolveNodeRef(NodeRef aNodeRef, GlobalNodeRef aContext = GlobalNodeRef::GlobalRoot)
+ {
+     GlobalNodeRef resolved{};
+-    Raw::NodeRef::Resolve(aNodeRef, resolved, aContext);
++    resolved.hash = Raw::NodeRefRegistry::Resolve(Raw::NodeRefRegistry::Get(), aContext.hash, aNodeRef.hash);
+ 
+     return resolved.hash;
+ }

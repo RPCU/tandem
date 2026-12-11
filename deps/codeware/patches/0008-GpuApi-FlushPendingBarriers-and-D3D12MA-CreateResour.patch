@@ -1,0 +1,90 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tandem <tandem@invalid>
+Date: Fri, 11 Dec 2026 14:38:53 +0100
+Subject: [PATCH 08/19] GpuApi: FlushPendingBarriers and D3D12MA CreateResource
+ are inlined on 2.51
+
+- FlushPendingBarriers: ResourceBarrier(size, entries) on the command list when barriers are pending,
+  then clear them (CommandListContext::Close does the same at 0x1438EECEB; offsets unchanged).
+- Allocator::CreateResource: check the arguments, then AllocatorPimpl::CreateResource (0xD8522AB9,
+  same on 2.50) with a 0x30-byte CREATE_RESOURCE_PARAMS of type 1.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+diff --git a/vendor/RED4ext.SDK/include/RED4ext/Detail/AddressHashes.hpp b/vendor/RED4ext.SDK/include/RED4ext/Detail/AddressHashes.hpp
+index cff61658..d3ef1315 100644
+--- a/vendor/RED4ext.SDK/include/RED4ext/Detail/AddressHashes.hpp
++++ b/vendor/RED4ext.SDK/include/RED4ext/Detail/AddressHashes.hpp
+@@ -81,7 +81,6 @@ constexpr std::uint32_t GetFreeCommandList = 1926836641UL;
+ constexpr std::uint32_t CommandListContext_dtor = 4228123904UL;
+ constexpr std::uint32_t CommandListContext_AddPendingBarrier = 2814122829UL;
+ constexpr std::uint32_t CommandListContext_Close = 1163138096UL;
+-constexpr std::uint32_t CommandListContext_FlushPendingBarriers = 2786924000UL;
+ #pragma endregion
+ 
+ #pragma region CRTTIRegistrator
+@@ -118,7 +117,7 @@ constexpr std::uint32_t DynArray_Realloc = 0x7AA013D2;
+ #pragma endregion
+ 
+ #pragma region D3D12MA
+-constexpr std::uint32_t Allocator_CreateResource = 2508272872UL;
++constexpr std::uint32_t AllocatorPimpl_CreateResource = 0xD8522AB9;
+ #pragma endregion
+ 
+ #pragma region Handle
+diff --git a/vendor/RED4ext.SDK/include/RED4ext/GpuApi/CommandListContext-inl.hpp b/vendor/RED4ext.SDK/include/RED4ext/GpuApi/CommandListContext-inl.hpp
+index cf2e0864..bbf95bbe 100644
+--- a/vendor/RED4ext.SDK/include/RED4ext/GpuApi/CommandListContext-inl.hpp
++++ b/vendor/RED4ext.SDK/include/RED4ext/GpuApi/CommandListContext-inl.hpp
+@@ -31,9 +31,12 @@ RED4EXT_INLINE void CommandListContext::Close()
+ 
+ RED4EXT_INLINE void CommandListContext::FlushPendingBarriers()
+ {
+-    using func_t = void (*)(CommandListContext*);
+-    static UniversalRelocFunc<func_t> func(Detail::AddressHashes::CommandListContext_FlushPendingBarriers);
+-    func(this);
++    // 2.51: FlushPendingBarriers is inlined in the game; this is its body, measured on 2.51.
++    if (pendingBarriers.Size())
++    {
++        commandList->ResourceBarrier(pendingBarriers.Size(), pendingBarriers.Data());
++        pendingBarriers.Clear();
++    }
+ }
+ 
+ RED4EXT_INLINE UniquePtr<CommandListContext> AcquireFreeCommandList(CommandListType aType, const StringView& aDebugName,
+diff --git a/vendor/RED4ext.SDK/include/RED4ext/GpuApi/D3D12MemAlloc-inl.hpp b/vendor/RED4ext.SDK/include/RED4ext/GpuApi/D3D12MemAlloc-inl.hpp
+index 3d1e6cf4..df1a5c30 100644
+--- a/vendor/RED4ext.SDK/include/RED4ext/GpuApi/D3D12MemAlloc-inl.hpp
++++ b/vendor/RED4ext.SDK/include/RED4ext/GpuApi/D3D12MemAlloc-inl.hpp
+@@ -17,9 +17,26 @@ RED4EXT_INLINE HRESULT D3D12MA::Allocator::CreateResource(const ALLOCATION_DESC*
+                                                           Allocation** ppAllocation, REFIID riidResource,
+                                                           void** ppvResource)
+ {
+-    using func_t = HRESULT (*)(Allocator*, const ALLOCATION_DESC*, const D3D12_RESOURCE_DESC*, D3D12_RESOURCE_STATES,
+-                               const D3D12_CLEAR_VALUE*, Allocation**, REFIID, void**);
+-    static const RED4ext::UniversalRelocFunc<func_t> func(RED4ext::Detail::AddressHashes::Allocator_CreateResource);
+-    return func(this, pAllocDesc, pResourceDesc, InitialResourceState, pOptimizedClearValue, ppAllocation, riidResource,
+-                ppvResource);
++    // 2.51: Allocator::CreateResource is inlined in the game; this is its body, measured on 2.51: AllocatorPimpl's,
++    // with its CREATE_RESOURCE_PARAMS (0x30 bytes, type 1: a D3D12_RESOURCE_DESC).
++    if (!pAllocDesc || !pResourceDesc || !ppAllocation)
++    {
++        return E_INVALIDARG;
++    }
++
++    struct CreateResourceParams
++    {
++        uint32_t type;
++        const D3D12_RESOURCE_DESC* resourceDesc;
++        D3D12_RESOURCE_STATES initialState;
++        const D3D12_CLEAR_VALUE* optimizedClearValue;
++        uint64_t unk20[2];
++    } params{1, pResourceDesc, InitialResourceState, pOptimizedClearValue, {}};
++    static_assert(sizeof(CreateResourceParams) == 0x30);
++
++    using func_t = HRESULT (*)(AllocatorPimpl*, const ALLOCATION_DESC*, const CreateResourceParams*, Allocation**,
++                               REFIID, void**);
++    static const RED4ext::UniversalRelocFunc<func_t> func(
++        RED4ext::Detail::AddressHashes::AllocatorPimpl_CreateResource);
++    return func(m_Pimpl, pAllocDesc, &params, ppAllocation, riidResource, ppvResource);
+ }

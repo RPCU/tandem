@@ -1,0 +1,49 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tandem <tandem@invalid>
+Date: Fri, 11 Dec 2026 14:38:53 +0100
+Subject: [PATCH 7/9] TweakDB: GetTweakDB is inlined on 2.51
+
+TweakDB::Get reads the instance (0xBD95158F) and creates it through 0x9BCF0A2E when null, as the 2.50
+function did and every 2.51 call site does; both hashes name the same objects on 2.50 and 2.51.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+diff --git a/vendor/RED4ext.SDK/include/RED4ext/Detail/AddressHashes.hpp b/vendor/RED4ext.SDK/include/RED4ext/Detail/AddressHashes.hpp
+index d92f5a3..cff6165 100644
+--- a/vendor/RED4ext.SDK/include/RED4ext/Detail/AddressHashes.hpp
++++ b/vendor/RED4ext.SDK/include/RED4ext/Detail/AddressHashes.hpp
+@@ -240,7 +240,8 @@ constexpr std::uint32_t TTypedClass_IsEqual = 0x58630EE8;
+ #pragma endregion
+ 
+ #pragma region TweakDB
+-constexpr std::uint32_t TweakDB_Get = 0x36800DE4;
++constexpr std::uint32_t TweakDB_Instance = 0xBD95158F; // TweakDB*, null until created
++constexpr std::uint32_t TweakDB_Create = 0x9BCF0A2E;   // creates TweakDB_Instance
+ constexpr std::uint32_t TweakDB_CreateRecord = 0x3201127A;
+ #pragma endregion
+ 
+diff --git a/vendor/RED4ext.SDK/include/RED4ext/TweakDB-inl.hpp b/vendor/RED4ext.SDK/include/RED4ext/TweakDB-inl.hpp
+index f25e351..984d34e 100644
+--- a/vendor/RED4ext.SDK/include/RED4ext/TweakDB-inl.hpp
++++ b/vendor/RED4ext.SDK/include/RED4ext/TweakDB-inl.hpp
+@@ -441,9 +441,17 @@ RED4EXT_INLINE const RED4ext::TweakDB::FlatValue* RED4ext::TweakDB::GetDefaultFl
+ 
+ RED4EXT_INLINE RED4ext::TweakDB* RED4ext::TweakDB::Get()
+ {
+-    using Get_t = TweakDB* (*)();
+-    static UniversalRelocFunc<Get_t> func(Detail::AddressHashes::TweakDB_Get);
+-    return func();
++    // 2.51: GetTweakDB is inlined in the game; this is its body, measured on 2.51.
++    static UniversalRelocPtr<TweakDB*> instance(Detail::AddressHashes::TweakDB_Instance);
++    using Create_t = void (*)();
++    static UniversalRelocFunc<Create_t> create(Detail::AddressHashes::TweakDB_Create);
++
++    if (!*instance.GetAddr())
++    {
++        create();
++    }
++
++    return *instance.GetAddr();
+ }
+ 
+ RED4EXT_INLINE int32_t RED4ext::TweakDB::FlatValue::ToTDBOffset() const

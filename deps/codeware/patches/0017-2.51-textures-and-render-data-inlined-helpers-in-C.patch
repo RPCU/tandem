@@ -1,0 +1,150 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tandem <tandem@invalid>
+Date: Fri, 11 Dec 2026 14:24:59 +0100
+Subject: [PATCH 17/19] 2.51: textures and render data: inlined helpers in C++
+
+- DynamicTexture_RecreateRenderResource (_Safe, 312611721) is inlined: lock
+  the byte at 0x5B (SpinLock_Lock 4056026290), call 1003164736, release; as
+  2.51's 3409519433 at 0x14179c794..0x14179c7a8.
+- InkTextureAtlas_CreateFromDynamicTexture (2942120228) and the ctor it
+  called (2279216374) are inlined (3384089143 at 0x143277452): default ctor
+  (2402027937, MakeScriptedHandle) + activeTexture = 1 + texture handle at
+  0x68, the only differences from the default ctor; AddPart's size getter
+  reads 0x68 when activeTexture == 1.
+- RenderData_Release (IRenderObject::Release, 2996308699) is inlined
+  everywhere (no copy of its bytes left): decrement 0x08, last one calls
+  vtable slot 1, as at 0x140629ff9 in 1003164736.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+(cherry picked from commit 2b4099d3796200ff58aac6d2e99c7508f4157967)
+
+diff --git a/src/Red/InkCore.hpp b/src/Red/InkCore.hpp
+index 2ba6ad8f..042994af 100644
+--- a/src/Red/InkCore.hpp
++++ b/src/Red/InkCore.hpp
+@@ -84,10 +84,25 @@ constexpr auto SetDynamicTexture = Core::RawFunc<
+ 
+ namespace Raw::inkTextureAtlas
+ {
+-constexpr auto CreateFromDynamicTexture = Core::RawFunc<
+-    /* addr = */ Red::AddressLib::InkTextureAtlas_CreateFromDynamicTexture,
+-    /* type = */ void* (*)(Red::Handle<Red::inkTextureAtlas>& aOut,
+-                           const Red::Handle<Red::DynamicTexture>& aTexture)>();
++// 2.51: CreateHandle<ink::TextureAtlas, THandle<DynamicTexture>> and the constructor it called are inlined
++// (no function left); CreateFromDynamicTexture below is their body: the default constructor, then
++// activeTexture = DynamicTexture and the texture's handle at 0x68 (read by AddPart's size getter),
++// measured on 2.51.
++using DynamicTextureHandle = Core::OffsetPtr<0x68, Red::Handle<Red::DynamicTexture>>;
++
++inline void* CreateFromDynamicTexture(Red::Handle<Red::inkTextureAtlas>& aOut,
++                                      const Red::Handle<Red::DynamicTexture>& aTexture)
++{
++    aOut = Red::MakeScriptedHandle<Red::inkTextureAtlas>();
++
++    if (aOut)
++    {
++        aOut->activeTexture = Red::inkTextureType::DynamicTexture;
++        DynamicTextureHandle::Ref(aOut) = aTexture;
++    }
++
++    return &aOut;
++}
+ 
+ constexpr auto AddPart = Core::RawFunc<
+     /* addr = */ Red::AddressLib::InkTextureAtlas_AddPart,
+diff --git a/src/Red/Rendering.hpp b/src/Red/Rendering.hpp
+index 2b572ecd..3f93e43a 100644
+--- a/src/Red/Rendering.hpp
++++ b/src/Red/Rendering.hpp
+@@ -29,9 +29,18 @@ struct HighlightParams
+ 
+ namespace Raw::RenderData
+ {
+-constexpr auto Release = Core::RawFunc<
+-    /* addr = */ Red::AddressLib::RenderData_Release,
+-    /* type = */ void (*)(Red::RenderData* aPtr)>();
++// 2.51: IRenderObject::Release is inlined everywhere (no function left); Release below is its body: drop the
++// reference count at 0x08, the last one calls the object's virtual at 0x08, measured on 2.51.
++using RefCount = Core::OffsetPtr<0x08, volatile long>;
++
++inline void Release(Red::RenderData* aPtr)
++{
++    if (_InterlockedExchangeAdd(RefCount::Ptr(aPtr), -1) == 1)
++    {
++        using Destroy = void (*)(Red::RenderData*);
++        (*reinterpret_cast<Destroy**>(aPtr))[1](aPtr);
++    }
++}
+ }
+ 
+ namespace Raw::RenderProxy
+diff --git a/src/Red/Shared/AddressLib.hpp b/src/Red/Shared/AddressLib.hpp
+index fd3ba1d4..8dc0ad3b 100644
+--- a/src/Red/Shared/AddressLib.hpp
++++ b/src/Red/Shared/AddressLib.hpp
+@@ -163,7 +163,7 @@ constexpr uint32_t InkImageWidget_SetDynamicAtlas = 1385437203; // ink::ImageWid
+ constexpr uint32_t InkImageWidget_SetDynamicTexture = 736107298; // ink::ImageWidget::SetDynamicTexture
+ 
+ constexpr uint32_t InkTextureAtlas_AddPart = 23859798; // ink::TextureAtlas::AddPart
+-constexpr uint32_t InkTextureAtlas_CreateFromDynamicTexture = 2942120228; // CreateHandle<ink::TextureAtlas, THandle<DynamicTexture>>
++constexpr uint32_t InkTextureAtlas_CreateFromDynamicTexture = 2942120228; // CreateHandle<ink::TextureAtlas, THandle<DynamicTexture>>; 2.51: inlined, unused
+ 
+ constexpr uint32_t InkLayer_AttachLibraryInstance = 2019635589; // ink::Layer::SetupSpawnedWidgetLibrary
+ constexpr uint32_t InkLayer_AttachWidgetTree = 2050958960; // ink::Layer::SetupWidgetLogicControllers (2.51: gone, inlined into InkLayer_AttachLibraryInstance)
+@@ -298,9 +298,9 @@ constexpr uint32_t QuestRootInstance_Start = 797843833; // quest::RootInstance::
+ constexpr uint32_t QuestsSystem_CreateContext = 3144298192;
+ constexpr uint32_t QuestsSystem_OnGameRestored = 2048921710; // quest::QuestsSystem::OnGameRestored
+ 
+-constexpr uint32_t RenderData_Release = 2996308699; // IRenderObject::Release
++constexpr uint32_t RenderData_Release = 2996308699; // IRenderObject::Release; 2.51: inlined everywhere, unused
+ 
+-constexpr uint32_t RenderDataPtr_Release = 2996308699; // IRenderObject::Release
++constexpr uint32_t RenderDataPtr_Release = 2996308699; // IRenderObject::Release; 2.51: inlined everywhere, unused
+ 
+ constexpr uint32_t RenderProxy_SetHighlightParams = 1093803822; // RenderProxyHandle::SetVisionModeHighlight
+ constexpr uint32_t RenderProxy_SetMaterialOverride = 429336746; // RenderProxyHandle::SetMeshMaterialOverlay (2.51: gone; unused)
+@@ -413,7 +413,9 @@ constexpr uint32_t WorldNodeInstance_SetVisibility = 2290487415; // world::INode
+ 
+ constexpr uint32_t RawFileReader_Create = 3990695694; // fs::RawFileReader::Create
+ constexpr uint32_t BaseImageLoader_Load = 4201327110; // img::BaseImageLoader::Load
+-constexpr uint32_t DynamicTexture_RecreateRenderResource = 312611721; // DynamicTexture::RecreateRenderResource_Safe
++constexpr uint32_t DynamicTexture_RecreateRenderResource = 312611721; // DynamicTexture::RecreateRenderResource_Safe; 2.51: inlined, unused
++constexpr uint32_t DynamicTexture_RecreateRenderResourceUnsafe = 1003164736; // 2.51: what the _Safe one called under its lock (2.50 and 2.51)
++constexpr uint32_t SpinLock_Lock = 4056026290; // 2.51: the byte spin lock's acquire (2.50 and 2.51)
+ 
+ constexpr uint32_t CBitmapTexture_CreateRenderResource = 2299990195; // CBitmapTexture::CreateRenderResource
+ 
+diff --git a/src/Red/Shared/Image.hpp b/src/Red/Shared/Image.hpp
+index a185e84b..c90e03c1 100644
+--- a/src/Red/Shared/Image.hpp
++++ b/src/Red/Shared/Image.hpp
+@@ -62,9 +62,27 @@ namespace Raw::DynamicTexture
+ {
+ using Setup = Core::OffsetPtr<0x60, Red::STextureGroupSetup>;
+ 
+-constexpr auto RecreateRenderResource = Core::RawFunc<
+-    /* addr = */ Red::AddressLib::DynamicTexture_RecreateRenderResource,
++// 2.51: DynamicTexture::RecreateRenderResource_Safe is inlined into its callers (no function left);
++// RecreateRenderResource below is its body: the texture's byte lock at 0x5B around the unlocked call,
++// measured on 2.51.
++using RenderLock = Core::OffsetPtr<0x5B, volatile char>;
++
++constexpr auto LockSpinLock = Core::RawFunc<
++    /* addr = */ Red::AddressLib::SpinLock_Lock,
++    /* type = */ void (*)(volatile char* aLock)>();
++
++constexpr auto RecreateRenderResourceUnsafe = Core::RawFunc<
++    /* addr = */ Red::AddressLib::DynamicTexture_RecreateRenderResourceUnsafe,
+     /* type = */ void (*)(Red::DynamicTexture* aTexture)>();
++
++inline void RecreateRenderResource(Red::DynamicTexture* aTexture)
++{
++    auto* lock = RenderLock::Ptr(aTexture);
++
++    LockSpinLock(lock);
++    RecreateRenderResourceUnsafe(aTexture);
++    _InterlockedExchange8(lock, 0);
++}
+ }
+ 
+ namespace Raw::CBitmapTexture
