@@ -14,7 +14,7 @@ Subject: [PATCH 12/19] 2.51: script type validation without CompareTypeName
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
 diff --git a/src/App/Scripting/ScriptingService.cpp b/src/App/Scripting/ScriptingService.cpp
-index b742577b..f3113167 100644
+index b742577b..c84ab677 100644
 --- a/src/App/Scripting/ScriptingService.cpp
 +++ b/src/App/Scripting/ScriptingService.cpp
 @@ -48,7 +48,7 @@ void App::ScriptingService::OnBootstrap()
@@ -100,6 +100,19 @@ index b742577b..f3113167 100644
  }
  
  bool App::ScriptingService::OnValidateScriptType(Red::IType* aNativeType, Red::ScriptType* aScriptType)
+@@ -208,7 +273,11 @@ bool App::ScriptingService::OnValidateScriptType(Red::IType* aNativeType, Red::S
+         return false;
+     }
+ 
+-    return Raw::ScriptValidator::CompareType(aNativeType, aScriptType);
++    // 2.51: hooking CompareType points Raw at the original, so this call skips OnValidateType: run it here
++    // (the game's own calls reach it through the hook), measured on 2.51
++    auto valid = Raw::ScriptValidator::CompareType(aNativeType, aScriptType);
++    OnValidateType(valid, aNativeType, aScriptType);
++    return valid;
+ }
+ 
+ void App::ScriptingService::OnValidateTypeName(bool& aValid, Red::CName aScriptTypeName, Red::CName aNativeTypeName)
 diff --git a/src/App/Scripting/ScriptingService.hpp b/src/App/Scripting/ScriptingService.hpp
 index b5d65833..090906fb 100644
 --- a/src/App/Scripting/ScriptingService.hpp

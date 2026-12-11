@@ -10,6 +10,7 @@
 #   developer leaves behind (symbols, logs, tandem.ini, recordings...);
 # - the mods it installs beside tandem (tools/package.py, deps.md) are all
 #   there (RED4ext, Codeware, TweakXL, redscript) and only in their folders;
+# - no file in it names the machine it was built on (its home directory);
 # - the scripts, tweaks, licence, moment list and default tandem.ini are the
 #   commit's, byte for byte, and that tandem.ini sets only the players'
 #   defaults;
@@ -139,6 +140,23 @@ if [[ -z $dev ]]; then
   ok "nothing a developer leaves behind (symbols, logs, tandem.ini, recordings, reports)"
 else
   bad "dev-only files: $(echo "$dev" | tr '\n' ' ')"
+fi
+# A release is public: no file names the machine that built it (a source
+# path in __FILE__ or a PDB path; deps/cmake/toolchain.cmake remaps them).
+# This machine's home, in ASCII and UTF-16.
+leaks=$(
+  python3 -I - "$zip" "$HOME" <<'EOF'
+import sys, zipfile
+home = sys.argv[2].encode()
+needles = (home, home.decode().encode("utf-16-le"))
+archive = zipfile.ZipFile(sys.argv[1])
+print(" ".join(n for n in archive.namelist() if any(x in archive.read(n) for x in needles)))
+EOF
+)
+if [[ -z $leaks ]]; then
+  ok "no file names this machine's home ($HOME)"
+else
+  bad "files that name this machine's home ($HOME): $leaks"
 fi
 
 # The commit's files, byte for byte.
