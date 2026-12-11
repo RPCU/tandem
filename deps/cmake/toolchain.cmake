@@ -15,6 +15,11 @@ set(_cflags " /clang:-resource-dir=\"$ENV{TANDEM_CLANG_RESOURCE_DIR}\"")
 # included (RED4ext.SDK's RenderObject.hpp), as cl does. (clang-cl already
 # leaves type-based aliasing off, as cl.)
 string(APPEND _cflags " /clang:-fno-delete-null-pointer-checks")
+# A release is public: no path of the machine that built it in the DLLs.
+# __FILE__ (asserts, RED4ext's error boxes) is relative to the checkout or
+# the sysroot, and each DLL names its PDB by file name alone (below).
+get_filename_component(_root "${CMAKE_CURRENT_LIST_DIR}/../.." ABSOLUTE)
+string(APPEND _cflags " /clang:-ffile-prefix-map=${_root}/=" " /clang:-ffile-prefix-map=${XWIN}/=xwin/")
 set(_rcflags "")
 foreach(dir IN LISTS _includes)
   string(APPEND _cflags " /imsvc \"${dir}\"")
@@ -30,7 +35,7 @@ set(_libcase "${CMAKE_BINARY_DIR}/xwin-case")
 file(MAKE_DIRECTORY "${_libcase}")
 file(CREATE_LINK "${XWIN}/sdk/lib/um/x86_64/advapi32.lib" "${_libcase}/Advapi32.lib" SYMBOLIC)
 foreach(kind EXE SHARED MODULE)
-  string(APPEND CMAKE_${kind}_LINKER_FLAGS_INIT " /libpath:\"${_libcase}\"")
+  string(APPEND CMAKE_${kind}_LINKER_FLAGS_INIT " /libpath:\"${_libcase}\" /pdbaltpath:%_PDB%")
 endforeach()
 
 set(CMAKE_ASM_MASM_COMPILER "$ENV{TANDEM_LLVM_BIN}/llvm-ml")

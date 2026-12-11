@@ -132,6 +132,11 @@ built (`archivexl-release`, a pinned URL), the one file not built here.
   link in the build tree to the SDK's `advapi32.lib`.
 - `-fno-delete-null-pointer-checks`: code written for MSVC's optimizer
   keeps its null checks (RED4ext.SDK's `if (this)`).
+- No path of the building machine in the DLLs (a release is public):
+  `-ffile-prefix-map` makes `__FILE__` relative to the checkout (`xwin/`
+  for the sysroot; RED4ext's error boxes print it), `/pdbaltpath:%_PDB%`
+  names the PDB by file name. `tools/release-check.sh` fails a zip with a
+  file that holds this machine's home directory.
 
 ## Patches and why
 
