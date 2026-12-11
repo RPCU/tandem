@@ -391,6 +391,15 @@ and apply, research `engine/presence.md` §13.162).
   §13.203 (b29 to b32), a body off screen or far never got one: 19 of 24
   forced bodies (4 to 94 m from V) fell back, in corpse-rest, soak, boss
   and police scenarios.
+- **Its blood pool** (built 2026-12-11, not run in game): the game's own,
+  the death task's `BloodPuddleEvent` (3 s after a death, under the Chest
+  slot), which a brain-off copy never runs. A copy that dies by its
+  owner's word (`Npcs.reds` `Die`) has its own turned off
+  (`SetBloodPuddleSettings`) and gets the event once laid and measured, or
+  12 s after its death when no rest was told (30 s at most), only as the
+  game gives one: a human whose pool no quest turned off, not in a seat
+  (`TandemCorpses.Bleeds`, `corpse: proxy N bleeds …`). So the pool spreads
+  under the body where the owner's lies (parity.md row 6).
 - **Not shared**: the light crowd (`Character.LightCrowd_*`) has a ragdoll
   component with no physics body even made to ragdoll: neither read on its
   owner nor laid on a copy (`corpse pose`).
