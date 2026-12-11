@@ -16,7 +16,8 @@
 # - the build is stamped: tandem.dll and tandem-report.exe carry its name,
 #   both guides end with it and the protocol, and name the versions
 #   core/include/tandem/compat.hpp checks;
-# - the symbols zip beside it holds the .pdb of that very tandem.dll, and
+# - the symbols zip beside it holds the .pdb of that very tandem.dll (and
+#   the shipped mods'), and
 #   SHA256SUMS matches both zips.
 #
 # One line per check, then a verdict; exits 1 on any failure. Only reads.
@@ -207,14 +208,15 @@ for pair in "INSTALL.md:This build" "INSTALL.fr.md:Cette version"; do
   fi
 done
 
-# The symbols: the .pdb of this very tandem.dll.
+# The symbols: the .pdb of this very tandem.dll, and the shipped mods'.
 symbols=${zip%.zip}-symbols.zip
+wanted_pdbs="Codeware.pdb RED4ext.pdb TweakXL.pdb tandem-report.pdb tandem.pdb winmm.pdb"
 if [[ ! -f $symbols ]]; then
   bad "no $(basename "$symbols") beside the zip"
 else
   mapfile -t pdbs < <(zip_names "$symbols" | sort)
-  if [[ ${pdbs[*]} != "tandem-report.pdb tandem.pdb" ]]; then
-    bad "$(basename "$symbols") holds: ${pdbs[*]} (wanted tandem.pdb, tandem-report.pdb)"
+  if [[ ${pdbs[*]} != "$wanted_pdbs" ]]; then
+    bad "$(basename "$symbols") holds: ${pdbs[*]} (wanted $wanted_pdbs)"
   fi
   # The DLL's CodeView record (RSDS, then the GUID) is in its PDB's info
   # stream verbatim: the same GUID is the same link.

@@ -202,7 +202,11 @@ def build_section(v, build, commit_date, heading):
     # The mods in the zip: their pinned commit and our patches (deps.md).
     pins = json.loads(read("deps/npins/sources.json"))["pins"]
     for name, label in (("red4ext", "RED4ext"), ("codeware", "Codeware"), ("tweakxl", "TweakXL")):
-        patches = len(list((ROOT / "deps" / name / "patches").glob("*.patch")))
+        # RED4ext's SDK is a pin of its own (its FetchContent dependency).
+        owned = [name, "red4ext-sdk"] if name == "red4ext" else [name]
+        patches = sum(
+            len(list((ROOT / "deps" / pin / "patches").glob("*.patch"))) for pin in owned
+        )
         lines.append(
             f"| {label} in this zip | `{pins[name]['revision'][:7]}` with {patches} patch(es) of tandem's |"
         )
