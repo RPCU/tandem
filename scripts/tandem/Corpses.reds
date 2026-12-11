@@ -12,6 +12,10 @@
 // as the owner's.
 // A body that cannot be read or laid keeps its own fall's, registered
 // (`corpse pose`).
+// Its blood pool is the game's own (ScriptedPuppet.OnBloodPuddleEvent, the
+// death task's, 3 s after a death, under the Chest slot): a copy's waits
+// for its lay, so it spreads under the body where the owner's lies, not
+// where the copy's own fall left it (parity.md row 6).
 
 public class TandemCorpseWatch {
   public let npc: Uint32;
@@ -51,10 +55,19 @@ public class TandemCorpseShown {
   public let ended: Bool;
 }
 
+// A copy that died here by its owner's word: its blood pool waits for its
+// lay (or for no word of its rest coming).
+public class TandemCorpseBleed {
+  public let npc: Uint32;
+  public let diedAt: Float;
+}
+
 public class TandemCorpses {
   private let m_game: GameInstance;
   private let m_watched: array<ref<TandemCorpseWatch>>;
   private let m_shown: array<ref<TandemCorpseShown>>;
+  private let m_bleeding: array<ref<TandemCorpseBleed>>;
+  private let m_pools: Int32;
   private let m_sent: Int32;
   private let m_laid: Int32;
   private let m_worst: Float;
@@ -136,6 +149,7 @@ public class TandemCorpses {
     }
     ArrayClear(this.m_shown);
     ArrayClear(this.m_watched);
+    ArrayClear(this.m_bleeding);
   }
 
   // Its forced visibility let go (Ragdoll), if it was asked.
@@ -160,6 +174,7 @@ public class TandemCorpses {
       this.Release(watch);
     }
     ArrayClear(this.m_watched);
+    ArrayClear(this.m_bleeding);
   }
 
   // ---- the owner: one of our shared NPCs died or was knocked out ----
@@ -195,6 +210,7 @@ public class TandemCorpses {
     let now = this.Now();
     this.TickOwner(now);
     this.TickShown(now, system);
+    this.TickBleeding(now, system);
   }
 
   private func TickOwner(now: Float) -> Void {
@@ -497,10 +513,98 @@ public class TandemCorpses {
     return "";
   }
 
+  // ---- a copy's blood pool, under its laid body ----
+
+  // A copy about to die by its owner's word (Npcs.reds Die, before its
+  // Kill): the death task's own pool is kept off it (a brain-off copy runs
+  // no death task, research engine/presence.md "Hit reactions"; one that
+  // does would spread it under its own fall), and it is queued here, when
+  // the game would give it one at all (a human whose pool no quest turned
+  // off, as AIDeathReactionsTask.Activate asks).
+  public static func Bleeds(game: GameInstance, npc: Uint32, body: ref<ScriptedPuppet>) -> Void {
+    let corpses = TandemCorpses.Of(game);
+    if !IsDefined(corpses) || !IsDefined(body) || body.IsDead() {
+      return;
+    }
+    if NotEquals(body.GetNPCType(), gamedataNPCType.Human) || !body.ShouldSpawnBloodPuddle() {
+      return;
+    }
+    ScriptedPuppet.SetBloodPuddleSettings(body, false);
+    let bleed = new TandemCorpseBleed();
+    bleed.npc = npc;
+    bleed.diedAt = corpses.Now();
+    ArrayPush(corpses.m_bleeding, bleed);
+  }
+
+  // How long a copy whose rest no word told waits for one before it bleeds
+  // where it lies: its owner sends within 8 s of the fall (18 s for a body
+  // made to ragdoll), and a lay is tried 10 s.
+  public static func PoolWait() -> Float {
+    return 12.0;
+  }
+
+  public static func PoolWaitLaid() -> Float {
+    return 30.0;
+  }
+
+  // Each copy's pool once its lay is done (laid and measured, or given up),
+  // or once no word of its rest came (a crowd body, an owner that could not
+  // read its own): the game's own event, as the death task sends it, so the
+  // copy's own handler spreads it under its Chest slot now.
+  private func TickBleeding(now: Float, system: ref<TandemSystem>) -> Void {
+    if ArraySize(this.m_bleeding) == 0 {
+      return;
+    }
+    let npcs = system.NpcsSync();
+    let kept: array<ref<TandemCorpseBleed>>;
+    for bleed in this.m_bleeding {
+      let body = IsDefined(npcs) ? GameInstance.FindEntityByID(this.m_game, npcs.ProxyEntity(bleed.npc)) as ScriptedPuppet : null;
+      let shown = this.ShownOf(bleed.npc);
+      let waited = now - bleed.diedAt;
+      if !IsDefined(body) || waited < 0.0 {
+        // Gone (its pool with it), or a clock gone back.
+      } else if (IsDefined(shown) && shown.measured) || (!IsDefined(shown) && waited >= TandemCorpses.PoolWait()) || waited >= TandemCorpses.PoolWaitLaid() {
+        this.Pool(bleed, body, shown);
+      } else {
+        ArrayPush(kept, bleed);
+      }
+    }
+    this.m_bleeding = kept;
+  }
+
+  private func ShownOf(npc: Uint32) -> ref<TandemCorpseShown> {
+    for shown in this.m_shown {
+      if shown.npc == npc {
+        return shown;
+      }
+    }
+    return null;
+  }
+
+  private func Pool(bleed: ref<TandemCorpseBleed>, body: ref<ScriptedPuppet>, shown: ref<TandemCorpseShown>) -> Void {
+    // In a seat: none, as the death task's (SpawnBloodPuddle).
+    if VehicleComponent.IsMountedToVehicle(this.m_game, body) {
+      return;
+    }
+    let evt = new BloodPuddleEvent();
+    evt.m_slotName = n"Chest";
+    evt.cyberBlood = NPCManager.HasVisualTag(body, n"CyberTorso");
+    body.QueueEvent(evt);
+    this.m_pools += 1;
+    let laid = IsDefined(shown) && shown.lays > 0;
+    let at = body.GetWorldPosition();
+    let line = s"corpse: proxy \(bleed.npc) bleeds \(laid ? "under its laid body" : "where it lies (no rest told)") at (\(FloatToStringPrec(at.X, 2)) \(FloatToStringPrec(at.Y, 2)) \(FloatToStringPrec(at.Z, 2))), \(FloatToStringPrec(this.Now() - bleed.diedAt, 1)) s after its death";
+    if this.m_pools == 1 {
+      TandemNative.Log(line + " (the first pool)");
+    } else {
+      TandemNative.LogDebug(line);
+    }
+  }
+
   // The counts, then every copy here: how far its ragdoll's bodies lie now
   // from its owner's last word, read from the ragdoll itself.
   public func Report() -> Void {
-    TandemNative.Log(s"corpse: sent \(this.m_sent) (our NPCs' bodies), laid \(this.m_laid) (copies; the worst \(FloatToStringPrec(this.m_worst, 2)) m from its owner's when measured), \(ArraySize(this.m_shown)) told, \(ArraySize(this.m_watched)) watched");
+    TandemNative.Log(s"corpse: sent \(this.m_sent) (our NPCs' bodies), laid \(this.m_laid) (copies; the worst \(FloatToStringPrec(this.m_worst, 2)) m from its owner's when measured), \(ArraySize(this.m_shown)) told, \(ArraySize(this.m_watched)) watched, \(this.m_pools) pools (\(ArraySize(this.m_bleeding)) waiting)");
     let system = TandemSystem.Of(this.m_game);
     let npcs = IsDefined(system) ? system.NpcsSync() : null;
     if !IsDefined(npcs) {
