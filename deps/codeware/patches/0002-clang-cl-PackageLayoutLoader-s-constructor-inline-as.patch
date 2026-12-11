@@ -1,0 +1,25 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tandem <tandem@invalid>
+Date: Fri, 11 Dec 2026 14:05:14 +0100
+Subject: [PATCH 2/2] clang-cl: PackageLayoutLoader's constructor inline, as
+ its neighbours
+
+Package-inl.hpp defines PackageLayoutLoader(void*, uint32_t) without
+RED4EXT_INLINE in a header every file includes through the precompiled
+header. cl compiles such a definition into the precompiled header's object
+alone; clang into every file, and lld-link refuses the duplicates. Inline,
+as every other definition of the file: one definition, the same code.
+
+diff --git a/vendor/RED4ext.SDK/include/RED4ext/Package-inl.hpp b/vendor/RED4ext.SDK/include/RED4ext/Package-inl.hpp
+index df991868..f7370cec 100644
+--- a/vendor/RED4ext.SDK/include/RED4ext/Package-inl.hpp
++++ b/vendor/RED4ext.SDK/include/RED4ext/Package-inl.hpp
+@@ -27,7 +27,7 @@ RED4EXT_INLINE void RED4ext::PackageStream::Seek(uint64_t aOffset)
+     position = OnSeek(aOffset);
+ }
+ 
+-RED4ext::PackageLayoutLoader::PackageLayoutLoader(void* aBuffer, uint32_t aSize)
++RED4EXT_INLINE RED4ext::PackageLayoutLoader::PackageLayoutLoader(void* aBuffer, uint32_t aSize)
+     : buffer(aBuffer)
+     , size(aSize)
+ {
