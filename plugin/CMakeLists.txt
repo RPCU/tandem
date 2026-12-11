@@ -1,5 +1,42 @@
 set(RED4EXT_HEADER_ONLY ON CACHE BOOL "" FORCE)
-add_subdirectory("${CMAKE_SOURCE_DIR}/vendor/RED4ext.SDK" "${CMAKE_BINARY_DIR}/RED4ext.SDK" EXCLUDE_FROM_ALL)
+
+# The SDK as vendored, with our patches (plugin/sdk-patches, in name order):
+# its address table and the inline code around it for game patch 2.51, which
+# upstream has not ported yet (docs/architecture/deps.md, "tandem's SDK").
+# Copied into the build tree and patched there: vendor/ stays as upstream has
+# it. Redone when a patch or the submodule's commit changes.
+set(_sdk_vendor "${CMAKE_SOURCE_DIR}/vendor/RED4ext.SDK")
+set(_sdk "${CMAKE_BINARY_DIR}/RED4ext.SDK-src")
+file(GLOB _sdk_patches CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/sdk-patches/*.patch")
+list(SORT _sdk_patches)
+execute_process(COMMAND git -C "${_sdk_vendor}" rev-parse HEAD
+  OUTPUT_VARIABLE _sdk_stamp OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+foreach(_patch IN LISTS _sdk_patches)
+  file(SHA256 "${_patch}" _hash)
+  string(APPEND _sdk_stamp " ${_hash}")
+endforeach()
+set(_sdk_old_stamp "")
+if(EXISTS "${_sdk}.stamp")
+  file(READ "${_sdk}.stamp" _sdk_old_stamp)
+endif()
+if(NOT _sdk_stamp STREQUAL _sdk_old_stamp OR NOT EXISTS "${_sdk}/include")
+  file(REMOVE_RECURSE "${_sdk}")
+  file(COPY "${_sdk_vendor}/" DESTINATION "${_sdk}" PATTERN ".git" EXCLUDE)
+  foreach(_patch IN LISTS _sdk_patches)
+    # The build tree sits inside our own repository: git must not take the
+    # patch's paths as relative to it.
+    execute_process(
+      COMMAND ${CMAKE_COMMAND} -E env "GIT_CEILING_DIRECTORIES=${CMAKE_BINARY_DIR}"
+              git apply --whitespace=nowarn "${_patch}"
+      WORKING_DIRECTORY "${_sdk}" RESULT_VARIABLE _failed ERROR_VARIABLE _why)
+    if(_failed)
+      message(FATAL_ERROR "RED4ext.SDK: ${_patch} does not apply to vendor/RED4ext.SDK:\n${_why}")
+    endif()
+  endforeach()
+  file(WRITE "${_sdk}.stamp" "${_sdk_stamp}")
+endif()
+
+add_subdirectory("${_sdk}" "${CMAKE_BINARY_DIR}/RED4ext.SDK" EXCLUDE_FROM_ALL)
 # Its headers are not ours to warn about.
 set_property(TARGET RED4ext.SDK PROPERTY SYSTEM TRUE)
 
@@ -8,7 +45,7 @@ set_property(TARGET RED4ext.SDK PROPERTY SYSTEM TRUE)
 # them resolve on Linux without touching the vendored SDK.
 set(_casefix "${CMAKE_BINARY_DIR}/sdk-casefix/RED4ext")
 file(MAKE_DIRECTORY "${_casefix}")
-file(CREATE_LINK "${CMAKE_SOURCE_DIR}/vendor/RED4ext.SDK/include/RED4ext/RTTI" "${_casefix}/rtti" SYMBOLIC)
+file(CREATE_LINK "${_sdk}/include/RED4ext/RTTI" "${_casefix}/rtti" SYMBOLIC)
 
 add_library(tandem SHARED
   src/main.cpp

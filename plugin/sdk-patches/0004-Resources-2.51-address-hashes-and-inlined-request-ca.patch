@@ -1,0 +1,107 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tandem <tandem@invalid>
+Date: Fri, 11 Dec 2026 14:38:53 +0100
+Subject: [PATCH 4/7] Resources: 2.51 address hashes and inlined request cancel
+ / load by path
+
+- ResourceLoader_IssueLoadingRequestByPath is inlined on 2.51: LoadAsync(path) issues a default
+  ResourceRequest with the path, the same 0x30-byte request the game builds (path, 0x100 at 0x18, -1
+  at 0x20).
+- ResourceToken_CancelUnk38 (IO::IOContext::RequestCancel) is inlined on 2.51: unless the IO flags
+  (0x50E00F6D) have bit 3, the context's id at 0x88 is -1 or it is already cancelled (0x96), mark it
+  and call its request's (0x38) vfunc 2, as on 2.50.
+- Remove ResourceReference_Fetch and ResourceToken_dtor, and nothing for ObjectPackageReader_ctor (already gone at a34f0ad0): nothing calls them, all are
+  inlined on 2.51 (EntityLayoutLoader/ObjectPackageReader ctor: vtable 0xB5AE0B26 and zeroed fields;
+  Fetch: EnsureLoaded 0x78401037 then the token's resource; dtor: see ResourceToken's).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ include/RED4ext/Detail/AddressHashes.hpp |  6 +----
+ include/RED4ext/ResourceLoader.hpp       | 30 ++++++++++++++++--------
+ 2 files changed, 21 insertions(+), 15 deletions(-)
+
+diff --git a/include/RED4ext/Detail/AddressHashes.hpp b/include/RED4ext/Detail/AddressHashes.hpp
+index c3f3b1b..d72e558 100644
+--- a/include/RED4ext/Detail/AddressHashes.hpp
++++ b/include/RED4ext/Detail/AddressHashes.hpp
+@@ -201,7 +201,6 @@ constexpr std::uint32_t ObjectPackageExtractor_ExtractAsync = 3819248393;
+ #pragma endregion
+ 
+ #pragma region ObjectPackageReader
+-constexpr std::uint32_t ObjectPackageReader_ctor = 3628731410;
+ constexpr std::uint32_t ObjectPackageReader_OnReadHeader = 1632836642;
+ constexpr std::uint32_t ObjectPackageReader_ReadHeader = 1285757088;
+ #pragma endregion
+@@ -218,7 +217,6 @@ constexpr std::uint32_t ResourceDepot = 0x659A0FC7;
+ constexpr std::uint32_t ResourceLoader = 0x783C1034;
+ constexpr std::uint32_t ResourceLoader_FindTokenFast = 0xC86F39B7;
+ constexpr std::uint32_t ResourceLoader_IssueLoadingRequest = 2365013187;
+-constexpr std::uint32_t ResourceLoader_IssueLoadingRequestByPath = 1250309504;
+ #pragma endregion
+ 
+ #pragma region ResourceBank
+@@ -227,15 +225,13 @@ constexpr std::uint32_t ResourceBank_GetResource = 3341491448;
+ 
+ #pragma region ResourceReference
+ constexpr std::uint32_t ResourceReference_Load = 0xEB0DA9;
+-constexpr std::uint32_t ResourceReference_Fetch = 0xB69D158E;
+ constexpr std::uint32_t ResourceReference_Reset = 0x2308246B;
+ #pragma endregion
+ 
+ #pragma region ResourceToken
+-constexpr std::uint32_t ResourceToken_dtor = 0x9A5F0A0D;
+ constexpr std::uint32_t ResourceToken_Fetch = 0x8C0918CA;
+ constexpr std::uint32_t ResourceToken_OnLoaded = 0xEB4B25AB;
+-constexpr std::uint32_t ResourceToken_CancelUnk38 = 0xF6E20CE6;
++constexpr std::uint32_t ResourceToken_IOFlags = 0x50E00F6D; // uint32_t, bit 3: requests are not cancelled
+ constexpr std::uint32_t ResourceToken_DestructUnk38 = 0xE4551DBE;
+ #pragma endregion
+ 
+diff --git a/include/RED4ext/ResourceLoader.hpp b/include/RED4ext/ResourceLoader.hpp
+index 7fc13f3..af477c9 100644
+--- a/include/RED4ext/ResourceLoader.hpp
++++ b/include/RED4ext/ResourceLoader.hpp
+@@ -32,9 +32,21 @@ struct ResourceToken
+     {
+         if (!IsFinished())
+         {
+-            using CancelUnk38_t = void (*)(void*);
+-            static UniversalRelocFunc<CancelUnk38_t> CancelUnk38(Detail::AddressHashes::ResourceToken_CancelUnk38);
+-            CancelUnk38(unk38);
++            // 2.51: IO::IOContext::RequestCancel is inlined in the game; this is its body, measured on 2.51.
++            static UniversalRelocPtr<uint32_t> ioFlags(Detail::AddressHashes::ResourceToken_IOFlags);
++
++            auto context = reinterpret_cast<uint8_t*>(unk38);
++            if ((*ioFlags.GetAddr() & 8) == 0 && *reinterpret_cast<int64_t*>(context + 0x88) != -1 &&
++                !context[0x96])
++            {
++                context[0x96] = 1;
++                auto request = *reinterpret_cast<void***>(context + 0x38);
++                if (request)
++                {
++                    using Cancel_t = void (*)(void*);
++                    reinterpret_cast<Cancel_t>((*reinterpret_cast<void***>(request))[2])(request);
++                }
++            }
+         }
+ 
+         using DestructUnk38_t = void (*)(void**);
+@@ -202,13 +214,11 @@ struct ResourceLoader
+     template<typename T = CResource>
+     SharedPtr<ResourceToken<T>> LoadAsync(ResourcePath aPath)
+     {
+-        using LoadAsync_t = uintptr_t (*)(ResourceLoader*, SharedPtr<ResourceToken<T>>&, ResourcePath);
+-        static UniversalRelocFunc<LoadAsync_t> func(Detail::AddressHashes::ResourceLoader_IssueLoadingRequestByPath);
+-
+-        SharedPtr<ResourceToken<T>> token;
+-        func(this, token, aPath);
+-
+-        return token;
++        // 2.51: IssueLoadingRequest(ResourcePath) is inlined in the game: a default request for the path, measured on
++        // 2.51.
++        ResourceRequest request;
++        request.path = aPath;
++        return LoadAsync<T>(request);
+     }
+ 
+     template<typename T = CResource>

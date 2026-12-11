@@ -581,3 +581,45 @@ guard`) hooks `0x1C0` and `0x110` behind their bytes: a control that
   stub (`0x1427476B0`, the population system's slot +0x1F8) to
   `0x142789100`, which still looks the stub up by 32 bits and reads it
   unchecked. [2.51-offline]
+
+### 13.314 RED4ext.SDK and Codeware on 2.51 (2026-12-11, the 2.51 exe 3.0.88.65183 and 2.50's, Ghidra and capstone, live memory of a 2.51 game with no plugins; not run with them)
+
+- **The SDK's own address table**: 25 of the 131 hashes in RED4ext.SDK's
+  `Detail/AddressHashes.hpp` (wopss a34f0ad0 and 0f5eba42, psiberx's fork)
+  are not in 2.51's library; the SDK's `UniversalRelocFunc` ends the process
+  on one. They are hex constants (`0x333B1404`): a scan that reads them as
+  decimal finds 95 "missing". tandem.dll's code holds 11 as `mov ecx,
+imm32` (`Handle_DecWeakRef` 42 times, `Memory_Vault_Free` 7,
+  `Memory_PoolStorage_OOM` 7, `CStackFrame_dtor` 3, `CClass_sub_80`/`_88`,
+  `TweakDB_Get` 2 each, `CClassStaticFunction_ctor`,
+  `ISerializable_Unregister`, `JobHandle_dtor`,
+  `ResourceToken_CancelUnk38`). Moved: `Handle_DecWeakRef` 0xE6CF17E4
+  (`0x14071EF50`, a body shared by ~467 hashes; 2.50's hash was a thunk to
+  it), `JobHandle_dtor` 0x5C900795, `JobQueue_SyncWait` 0x8A38109C,
+  `CString_ctor_span` 0xD30B0AF4, `CClass_sub_80` 0x4F59184B and `_88`
+  0x83DD18F1 (ClassType's vtable slots 0x80/0x88). Inlined everywhere: the
+  vault's free (one of three allocators by address range: 0xA525152F,
+  0x29601732, 0x2F12131A), the OOM report (0x3EEA17F9), the static and
+  global function constructors (168 and 646 sites; vtables 0xD9550C55,
+  0xD8D00C4E; index counter 0xF4D5130C), `~ISerializable`'s unregister
+  (registry 0x988210D1, byte +0x38 = enabled, lock byte +0 by 0xF1C20CB2,
+  erase 0x97774BC7 with (registry+8, out, &unk28); read live: enabled,
+  ~2.27M keys), the job join and handle acquisition, `TweakDB_Get`
+  (instance 0xBD95158F, creator 0x9BCF0A2E), the request cancel (flags
+  0x50E00F6D), load by path (`ResourceRequest(path)`). Patched in
+  `plugin/sdk-patches/` and `deps/` (`deps.md`, "Game patch 2.51").
+  [2.51-offline]
+- **Codeware**: 89 of its 341 hashes are gone, 39 reached by its code; the
+  ports (`deps/codeware/patches`, one commit per subsystem with its proof):
+  `Entity_RequestComponents` is inlined into Initialize 3490519617 (+0xED)
+  and Reassemble 1560690857 (+0xE1); `IComponent_Toggle` at ~123 sites
+  (only the script native 1412242314 is left to hook);
+  `ScriptValidator_CompareTypeName` into CompareType 4224523662 and
+  ValidateProperty 560604283; `InkWidgetLibrary_AsyncSpawnFromExternal` is
+  225197914 without its flag; the loader's post-load and finalize
+  scheduling are inlined, their jobs' handlers 2749703608 and 3535021644
+  hookable; `RuntimeSystemEntity` attach/detach are the scene's
+  3800374702 and 3483573384 on `system+0x48`; weather reads inline
+  (+0x60's +0x120; state index +0x84 ? +0x88 : +0x90, then 3215794229).
+  Layouts Codeware reads (entity, ink, spawning request, weather, quests)
+  unchanged. [2.51-offline]

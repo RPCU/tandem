@@ -1,0 +1,263 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tandem <tandem@invalid>
+Date: Fri, 11 Dec 2026 14:38:38 +0100
+Subject: [PATCH 2/7] RTTI and scripting: 2.51 address hashes and inlined
+ constructors
+
+- CClass_sub_80 0x11D11B0C -> 0x4F59184B, CClass_sub_88 0x4BDF1BB2 -> 0x83DD18F1: on 2.50 these hashes
+  named the jmp thunks in rtti::ClassType's vtable slots 0x80/0x88; on 2.51 they name the bodies in the
+  same slots (vtable 0x14440E9A0), same logic.
+- CGlobalFunction_ctor and CClassStaticFunction_ctor are inlined everywhere on 2.51 (646 and ~170 sites;
+  only NativeMemberFunction's constructor is left). Create now does what they did, unchanged since 2.50:
+  rtti::Function::Function (0xD6550B7D) with flags 3 (| the static's flags), the vtable (global
+  0xD8D00C4E, static: CClassFunction's 0xD9550C55), parent at 0xF0 (static), index = counter
+  (0xF4D5130C)++ + 0xFF, OpcodeHandlers[index] = handler, index at 0xF0/0xF8.
+- CRTTIScriptReferenceType_ctor/_Set are inlined on 2.51: New and Set write the fields as they did
+  (vtable 0xE8240CBF; name "script_ref:"+name through 0x5FA11432 when there is no computed name).
+- CStackFrame_dtor was a thunk (add rcx, 0x68; jmp) and is gone on 2.51: call its target, the call
+  map's destructor (0x1DE42CBA, same hash on 2.50), on unk68 as rtti::Function::CallNative does.
+- CString_ctor_span 0x7B210877 -> 0xD30B0AF4: the span constructor is inlined on 2.51 (clear the fields,
+  then assign); 0xD30B0AF4 is the assignment (same on 2.50), which CString_ctor_str ends in too.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ include/RED4ext/CString-inl.hpp          |  2 ++
+ include/RED4ext/Detail/AddressHashes.hpp | 21 ++++++------
+ include/RED4ext/RTTITypes.hpp            | 41 ++++++++++++++++++----
+ include/RED4ext/Scripting/Functions.hpp  | 43 ++++++++++++++++++++----
+ include/RED4ext/Scripting/Stack-inl.hpp  |  8 +++--
+ 5 files changed, 87 insertions(+), 28 deletions(-)
+
+diff --git a/include/RED4ext/CString-inl.hpp b/include/RED4ext/CString-inl.hpp
+index fdd71c3..24b81a9 100644
+--- a/include/RED4ext/CString-inl.hpp
++++ b/include/RED4ext/CString-inl.hpp
+@@ -26,6 +26,8 @@ RED4EXT_INLINE RED4ext::CString::CString(const char* aText, Memory::IAllocator*
+ RED4EXT_INLINE RED4ext::CString::CString(const char* aText, uint32_t aLength, Memory::IAllocator* aAllocator)
+     : CString(aAllocator)
+ {
++    // 2.51: the span constructor is inlined in the game (it cleared the fields, then assigned); CString_ctor_span is
++    // the assignment, which CString_ctor_str also ends in, measured on 2.51.
+     static UniversalRelocFunc<CString* (*)(CString*, const char*, uint32_t)> func(
+         Detail::AddressHashes::CString_ctor_span);
+     func(this, aText, aLength);
+diff --git a/include/RED4ext/Detail/AddressHashes.hpp b/include/RED4ext/Detail/AddressHashes.hpp
+index 8627dad..bce1466 100644
+--- a/include/RED4ext/Detail/AddressHashes.hpp
++++ b/include/RED4ext/Detail/AddressHashes.hpp
+@@ -8,6 +8,8 @@
+ namespace RED4ext::Detail::AddressHashes
+ {
+ #pragma region CBaseFunction
++constexpr std::uint32_t CBaseFunction_ctor = 0xD6550B7D;     // rtti::Function::Function
++constexpr std::uint32_t CBaseFunction_RegIndex = 0xF4D5130C; // uint32_t, the next handler index - 0xFF
+ constexpr std::uint32_t CBaseFunction_Handlers = 0x5A7D28A9;
+ constexpr std::uint32_t CBaseFunction_ExecuteScripted = 0xE1F920D6;
+ constexpr std::uint32_t CBaseFunction_ExecuteNative = 0xE1321AEB;
+@@ -31,8 +33,8 @@ constexpr std::uint32_t CBitfield_FromString = 0xA09B15A8;
+ #pragma region CClass
+ constexpr std::uint32_t CClass_Unserialize = 0xE4AA0CAD;
+ constexpr std::uint32_t CClass_ToString = 409015031UL;
+-constexpr std::uint32_t CClass_sub_80 = 0x11D11B0C;
+-constexpr std::uint32_t CClass_sub_88 = 0x4BDF1BB2;
++constexpr std::uint32_t CClass_sub_80 = 0x4F59184B;
++constexpr std::uint32_t CClass_sub_88 = 0x83DD18F1;
+ constexpr std::uint32_t CClass_sub_90 = 0xA26D374E;
+ constexpr std::uint32_t CClass_sub_98 = 0x48C020CA;
+ constexpr std::uint32_t CClass_sub_A0 = 0x15F21D6F;
+@@ -50,10 +52,7 @@ constexpr std::uint32_t CClass_AssignDefaultValuesToProperties = 0x97DF1590;
+ 
+ #pragma region CClassFunction
+ constexpr std::uint32_t CClassFunction_ctor = 0x602D29F3;
+-#pragma endregion
+-
+-#pragma region CClassStaticFunction
+-constexpr std::uint32_t CClassStaticFunction_ctor = 2920426135UL;
++constexpr std::uint32_t CClassFunction_vtbl = 0xD9550C55; // also CClassStaticFunction's
+ #pragma endregion
+ 
+ #pragma region CEnum
+@@ -67,7 +66,7 @@ constexpr std::uint32_t CGameEngine = 0x97F209D6;
+ #pragma endregion
+ 
+ #pragma region CGlobalFunction
+-constexpr std::uint32_t CGlobalFunction_ctor = 0xFA6B24D0;
++constexpr std::uint32_t CGlobalFunction_vtbl = 0xD8D00C4E;
+ #pragma endregion
+ 
+ #pragma region CNamePool
+@@ -90,8 +89,8 @@ constexpr std::uint32_t CRTTIRegistrator_RTTIAsyncId = 0xDDBD19E8;
+ #pragma endregion
+ 
+ #pragma region CRTTIScriptReferenceType
+-constexpr std::uint32_t CRTTIScriptReferenceType_ctor = 0xCB8A115C;
+-constexpr std::uint32_t CRTTIScriptReferenceType_Set = 0x22EE172F;
++constexpr std::uint32_t CRTTIScriptReferenceType_vtbl = 0xE8240CBF;
++constexpr std::uint32_t CRTTIScriptReferenceType_MakeName = 0x5FA11432; // "script_ref:" + name
+ #pragma endregion
+ 
+ #pragma region CRTTISystem
+@@ -100,12 +99,12 @@ constexpr std::uint32_t CRTTISystem_Get = 0x4A610F64;
+ 
+ #pragma region CStack
+ constexpr std::uint32_t CStack_vtbl = 0x349A0EE1;
+-constexpr std::uint32_t CStackFrame_dtor = 0x952E09D3;
++constexpr std::uint32_t CStackFrame_DestructUnk68 = 0x1DE42CBA;
+ #pragma endregion
+ 
+ #pragma region CString
+ constexpr std::uint32_t CString_ctor_str = 0xC81F0AAB;
+-constexpr std::uint32_t CString_ctor_span = 0x7B210877;
++constexpr std::uint32_t CString_ctor_span = 0xD30B0AF4; // assigns, the caller clears the fields
+ constexpr std::uint32_t CString_copy = 0xE8B40B51;
+ constexpr std::uint32_t CString_dtor = 0x5405072C;
+ #pragma endregion
+diff --git a/include/RED4ext/RTTITypes.hpp b/include/RED4ext/RTTITypes.hpp
+index 25a86c7..5b8ee52 100644
+--- a/include/RED4ext/RTTITypes.hpp
++++ b/include/RED4ext/RTTITypes.hpp
+@@ -399,19 +399,46 @@ struct CRTTIScriptReferenceType : rtti::IType
+     // No need for a destructor as it doesn't do anything
+     static CRTTIScriptReferenceType* New(void* aMemory, void* aUnknownArg = nullptr)
+     {
+-        using func_t = void (*)(void*, void*);
+-        static UniversalRelocFunc<func_t> func(Detail::AddressHashes::CRTTIScriptReferenceType_ctor);
+-        func(aMemory, aUnknownArg);
++        // 2.51: the constructor is inlined in the game; this is its body, measured on 2.51 (aUnknownArg is the inner
++        // type).
++        static UniversalRelocVtbl vtbl(Detail::AddressHashes::CRTTIScriptReferenceType_vtbl);
++
++        auto type = reinterpret_cast<CRTTIScriptReferenceType*>(aMemory);
++        *reinterpret_cast<uintptr_t**>(aMemory) = vtbl;
++        type->unk8 = nullptr;
++        type->innerType = reinterpret_cast<rtti::IType*>(aUnknownArg);
++        type->unk18 = 0;
++        type->name = CName();
++        if (type->innerType)
++        {
++            type->name = MakeName(type->innerType->GetName());
++        }
+ 
+-        return (CRTTIScriptReferenceType*)aMemory;
++        return type;
+     }
+ 
+     template<class T>
+     void Set(rtti::IType* aBaseType, const T* aValue)
+     {
+-        using func_t = void (*)(CRTTIScriptReferenceType*, rtti::IType*, const T*);
+-        static UniversalRelocFunc<func_t> func(Detail::AddressHashes::CRTTIScriptReferenceType_Set);
+-        func(this, aBaseType, aValue);
++        // 2.51: Set is inlined in the game; this is its body, measured on 2.51.
++        unk18 = reinterpret_cast<int64_t>(aValue);
++        innerType = aBaseType;
++        if (aBaseType)
++        {
++            auto computedName = aBaseType->GetComputedName();
++            name = !computedName.IsNone() ? computedName : MakeName(aBaseType->GetName());
++        }
++    }
++
++    // "script_ref:" + aName
++    static CName MakeName(CName aName)
++    {
++        using func_t = CName* (*)(CName*, CName);
++        static UniversalRelocFunc<func_t> func(Detail::AddressHashes::CRTTIScriptReferenceType_MakeName);
++
++        CName result;
++        func(&result, aName);
++        return result;
+     }
+ 
+     rtti::IType* innerType; // 10
+diff --git a/include/RED4ext/Scripting/Functions.hpp b/include/RED4ext/Scripting/Functions.hpp
+index 3e5d6dd..2c15084 100644
+--- a/include/RED4ext/Scripting/Functions.hpp
++++ b/include/RED4ext/Scripting/Functions.hpp
+@@ -1,5 +1,7 @@
+ #pragma once
+ 
++#include <cstring>
++
+ #include <RED4ext/CName.hpp>
+ #include <RED4ext/CNamePool.hpp>
+ #include <RED4ext/Containers/DynArray.hpp>
+@@ -93,6 +95,28 @@ struct CBaseFunction : IFunction
+     int64_t unkE0;                  // E0
+     CBaseFunction* unkE8;           // E8 - Redirect target used by the script call path when set
+ 
++protected:
++    // 2.51: the game inlines its native global and static functions' constructors: rtti::Function::Function, then
++    // the vtable, then the handler's registration, measured on 2.51.
++    static void Construct(CBaseFunction* aFunc, CName aFullName, CName aShortName, uint32_t aFlags, uintptr_t* aVtbl)
++    {
++        using func_t = void (*)(CBaseFunction*, CName, CName, uint32_t);
++        static UniversalRelocFunc<func_t> func(Detail::AddressHashes::CBaseFunction_ctor);
++        func(aFunc, aFullName, aShortName, aFlags);
++        *reinterpret_cast<uintptr_t**>(aFunc) = aVtbl;
++    }
++
++    static uint32_t RegisterHandler(void* aHandler)
++    {
++        static UniversalRelocPtr<uint32_t> nextIndex(Detail::AddressHashes::CBaseFunction_RegIndex);
++        static UniversalRelocPtr<void*> handlers(Detail::AddressHashes::OpcodeHandlers);
++
++        auto index = *nextIndex.GetAddr() + 0xFF;
++        ++*nextIndex.GetAddr();
++        handlers.GetAddr()[index] = aHandler;
++        return index;
++    }
++
+ private:
+     using Handler_t = void (*)(void*, RED4ext::CStackFrame&, void*, rtti::IType*);
+ 
+@@ -117,9 +141,10 @@ struct CGlobalFunction : CBaseFunction
+             auto fullName = CNamePool::Add(aFullName);
+             auto shortName = CNamePool::Add(aShortName);
+ 
+-            using func_t = CGlobalFunction* (*)(CGlobalFunction*, CName, CName, ScriptingFunction_t<T>);
+-            static UniversalRelocFunc<func_t> func(Detail::AddressHashes::CGlobalFunction_ctor);
+-            func(memory, fullName, shortName, aFunc);
++            // 2.51: NativeGlobalFunction's constructor is inlined in the game; this is its body, measured on 2.51.
++            static UniversalRelocVtbl vtbl(Detail::AddressHashes::CGlobalFunction_vtbl);
++            CBaseFunction::Construct(memory, fullName, shortName, 3, vtbl);
++            memory->regIndex = CBaseFunction::RegisterHandler(reinterpret_cast<void*>(aFunc));
+         }
+ 
+         return memory;
+@@ -171,10 +196,14 @@ struct CClassStaticFunction : CClassFunction
+             auto fullName = CNamePool::Add(aFullName);
+             auto shortName = CNamePool::Add(aShortName);
+ 
+-            using func_t =
+-                CClassStaticFunction* (*)(CClassStaticFunction*, CClass*, CName, CName, ScriptingFunction_t<T>, Flags);
+-            static UniversalRelocFunc<func_t> func(Detail::AddressHashes::CClassStaticFunction_ctor);
+-            func(memory, aParent, fullName, shortName, aFunc, aFlags);
++            // 2.51: NativeStaticFunction's constructor is inlined in the game; this is its body, measured on 2.51.
++            uint32_t flags;
++            std::memcpy(&flags, &aFlags, sizeof(flags));
++
++            static UniversalRelocVtbl vtbl(Detail::AddressHashes::CClassFunction_vtbl);
++            CBaseFunction::Construct(memory, fullName, shortName, flags | 3, vtbl);
++            memory->parent = aParent;
++            memory->regIndex = CBaseFunction::RegisterHandler(reinterpret_cast<void*>(aFunc));
+         }
+ 
+         return memory;
+diff --git a/include/RED4ext/Scripting/Stack-inl.hpp b/include/RED4ext/Scripting/Stack-inl.hpp
+index 8431d5f..2657164 100644
+--- a/include/RED4ext/Scripting/Stack-inl.hpp
++++ b/include/RED4ext/Scripting/Stack-inl.hpp
+@@ -80,7 +80,9 @@ RED4EXT_INLINE RED4ext::CStackFrame::CStackFrame(IScriptable* aContext, char* aC
+ 
+ RED4EXT_INLINE RED4ext::CStackFrame::~CStackFrame()
+ {
+-    using func_t = void (*)(CStackFrame*);
+-    static UniversalRelocFunc<func_t> dtor(Detail::AddressHashes::CStackFrame_dtor);
+-    dtor(this);
++    // 2.51: CStackFrame's destructor is inlined in the game; this is its body, measured on 2.51: it destroys the call
++    // map at 0x68.
++    using func_t = void (*)(void*);
++    static UniversalRelocFunc<func_t> dtor(Detail::AddressHashes::CStackFrame_DestructUnk68);
++    dtor(unk68);
+ }
