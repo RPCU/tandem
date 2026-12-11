@@ -386,9 +386,9 @@ Honest and short; what tandem does about each is on the status panel.
   encrypted.
 - **Only the host's story moves.** A guest's own quests wait during a
   session and are not advanced by it; only the host chooses in dialogues.
-- **Things each game draws its own way**: blood, bullet holes and scorch
-  marks; flames and smoke; small debris and most physics objects (bins,
-  cones, car parts) can come to rest in different places; birds and
+- **Things each game draws its own way**: blood spatter, bullet holes and
+  scorch marks; flames and smoke; debris (car parts, severed limbs,
+  shards) can come to rest in different places; birds and
   ambient trains; lightning strikes; the moment of a song on a car's radio
   (the station is the driver's); ads on screens.
 - **By design, each player's own**: an emptied container still glows for a
