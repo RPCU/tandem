@@ -22,6 +22,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -32,6 +33,13 @@ inline constexpr std::int32_t kClassNone = 0, // no scene node seen lately, or n
     kClassMinor = 2,                          // a minor conversation: listened in
     kClassRomance = 3,                        // a romance partner alone, a joytoy: private
     kClassMarked = 4;                         // a `scene … private` exception: private
+
+// Whether a scene actor's name names a private actor (tandem.ini
+// private_actors; both in any case): as one of its words (runs of letters
+// and digits), never inside one. "Judy_holocall" and "FPP_Panam" name judy
+// and panam; "driver_01" does not name river (a minor quest's and a gig's
+// scenes with two drivers were private: story-audit.md, finding 3).
+bool NamesActor(std::string_view actor, std::string_view wanted);
 
 // Who hears what of a listen-in scene, from the speaker's body.
 inline constexpr float kSubtitleMetres = 20.f;

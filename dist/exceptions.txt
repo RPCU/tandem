@@ -9,7 +9,7 @@
 #
 #   moment   scene:PATH | phase:PATH | quest:TEXT   watch | play
 #   phase    a .questphase resource path            world | activity | gig
-#   actor    a piece of a scene actor's name        private
+#   actor    a word of a scene actor's name         private
 #   contact  the start of a phone contact's id      host
 #   scene    a .scene resource path                 private | public
 #   interact a TweakDB record's name                host | allow
@@ -98,7 +98,7 @@ actor panam private  # romance partner; 2026-11-18; §13.23
 actor river private  # romance partner; 2026-11-18; §13.23
 actor kerry private  # romance partner; 2026-11-18; §13.23
 actor meredith private  # romance partner; 2026-11-18; §13.23
-actor joytoy private  # the joytoys' scenes; 2026-11-18; §13.23
+actor prostitute private  # the joytoys' scenes: their one actor is named Prostitute (`joytoy`, here before, named no actor of the game: story-audit.md, finding 3); 2026-12-13; §13.23
 
 # ---- Phone contacts whose calls and texts are the host's alone (story.md,
 # "Calls and texts"), by the start of the contact's id. (`meredith`, listed

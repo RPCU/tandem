@@ -9,7 +9,7 @@
 //
 //   moment   scene:PATH | phase:PATH | quest:TEXT   watch | play
 //   phase    a .questphase resource path            world | activity | gig
-//   actor    a piece of a scene actor's name        private
+//   actor    a word of a scene actor's name         private
 //   contact  the start of a phone contact's id      host
 //   scene    a .scene resource path                 private | public
 //   interact a TweakDB record's name                host | allow

@@ -709,7 +709,8 @@ Built 2026-11-29 (core, protocol 29, plugin, scripts, VM and doctests);
 - **Which scenes** (`listen::ShareOf`, `core/src/listen.cpp`): a scene that
   holds our V (tier 2 and up) of class Minor (2) is listened in; Romance
   (3: an `actor … private` partner of `exceptions.txt`: `judy, panam,
-river, kerry, meredith, joytoy`, alone with V in a side, minor or other
+river, kerry, meredith, prostitute`, a word of the actor's name
+  (`listen::NamesActor`), alone with V in a side, minor or other
   quest's scene, or in an open-world one) and Marked (4: a `scene … private`
   line) are
   private, as `story::PrivateScene` says (busy for the others, our puppets
