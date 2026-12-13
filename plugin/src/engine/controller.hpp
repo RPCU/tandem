@@ -81,7 +81,12 @@ public:
   bool attached{};                       // 0C
   bool highPriority{};                   // 0D
   RED4ext::move::Component *component{}; // 10
-  RED4ext::ent::EntityID id{};           // 18
+  // +0x18 is the idle controller's mounted parent's entity id (its Mount,
+  // 0x142512A50 on 2.51: compared and stored, never dereferenced; the
+  // engine's AttachController, 0x142239AE0, zeroes it and +0x20 on the
+  // controller it detaches, and sets +0x10 and +0x20 on the one it attaches).
+  // Ours holds the body's own id: written once, read by nobody.
+  RED4ext::ent::EntityID id{}; // 18
 
   // The engine writes past the fields above (measured on 2.50: +0x20 was set
   // to 1 right after attach, overwriting what was stored there). Keep our own

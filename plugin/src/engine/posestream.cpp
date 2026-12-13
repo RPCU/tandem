@@ -26,6 +26,14 @@
 //   sampled pose: +0x00 bone count, +0x30 transforms; +0x0C float track
 //     count, +0x38 float tracks (read from the code: a face's tracks are
 //     used only once the first sampled face passes its check, FaceTracksOk).
+// Read again in Ghidra on 2.51 (2026-12-13): the commit copies 0x30-byte
+// transforms from sampled +0x30 and 4-byte tracks from sampled +0x38, and
+// reads its rig at instance +0x40 (the rig's bone parents +0x40, names
+// +0x50); the entity job takes the skeleton at object +0x08 (its names
+// +0x20) and the pose at +0x18. Not seen in those two: the sampled pose's
+// counts (+0x00, +0x0C), the skeleton's count +0x08 and signature +0x60, the
+// component's +0x178 and +0x270; a wrong one of those stops the stream (a
+// count that is not the rig's, a guarded read), it does not write.
 // Both functions run on animation job threads: nothing here touches the
 // engine beyond these buffers, and every read of them is guarded.
 //
