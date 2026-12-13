@@ -17,9 +17,6 @@ class them; its flags are the instances where a rule's answer is to check in gam
 | `trigger-vehicle` | An area fires for a vehicle, not for V | driven by a guest, the vehicle on the host's game is a copy: whether the area fires for it is not known | 128 | 13 |
 | `no-return` | A point of no return or an end-game save | the host's own warning; a guest is told nothing (plan 7) | 96 | 3 |
 | `ending` | The credits or the load of the save before the point of no return | the host's game loads a save under the session (plan 11: to measure) | 49 | 5 |
-| `undress-not-private` | A scene that undresses V and the rule does not class private | played to every guest near (scene replay) | 14 | 5 |
-| `undress-main` | A main quest's scene that undresses V | main quest scenes are never private, by the rule | 1 | 1 |
-| `partner-crowded` | A romance partner's scene with more than two actors | not private, by the rule (two actors at most) | 75 | 17 |
 | `scene-no-player` | A scene of tier 2+ with no player actor | the tier is set on the host's V all the same | 22 | 17 |
 | `scene-missing` | A scene the quest starts that the archives lack |  | 7 | 6 |
 | `restriction-unknown` | A restriction the quest applies that the TweakDB lacks |  | 5 | 4 |
@@ -153,7 +150,7 @@ V must mount (Driver) 8; V must mount (Passenger) 3; V must mount (any seat) 1; 
 
 ### q003
 
-area trigger (an NPC or a vehicle) 38; area trigger (the host's V) 183; checkpoint: saveLock 8; condition on V's build 20; condition on V's gender 2; condition on V's inventory 13; condition on V's lifepath 24; condition on V's money 4; condition on detection or combat 10; fade 25; hub 72; hub option on V's build 9; hub option on V's inv 1; hub option on V's lifepath 9; hub option on V's money 3; hub: timed 14; interaction awaited 49; item given to V 13; item taken from V 4; restriction: mode 2; restriction: own 1; restriction: phone 2; restriction: ride 3; restriction: weapons 6; restriction: worn 8; reward 24; scene seat in a vehicle 1; scene: tier 1 (free) 3; scene: tier 2 to 4 (in the moment) 15; teleport of V (phase) 15; teleport of V (scene) 1; tier 2 set by a phase 1; time set 33.
+area trigger (an NPC or a vehicle) 38; area trigger (the host's V) 183; checkpoint: saveLock 8; condition on V's build 20; condition on V's gender 2; condition on V's inventory 13; condition on V's lifepath 24; condition on V's money 4; condition on detection or combat 10; fade 25; hub 72; hub option on V's build 9; hub option on V's inv 1; hub option on V's lifepath 9; hub option on V's money 3; hub: timed 14; interaction awaited 49; item given to V 13; item taken from V 4; restriction: mode 2; restriction: own 1; restriction: phone 2; restriction: ride 3; restriction: weapons 6; restriction: worn 8; reward 24; scene seat in a vehicle 1; scene: private while V is undressed 1; scene: tier 1 (free) 3; scene: tier 2 to 4 (in the moment) 15; teleport of V (phase) 15; teleport of V (scene) 1; tier 2 set by a phase 1; time set 33.
 
 - `inventory-gate` (4): `q003.questphase` (item 0x1aad5649bd); `q003.questphase` (item 0xf725a3f96); `q003_office_combat.questphase` (item 0x1717452c30); `q003_office_combat.questphase` (item 0xf725a3f96)
 
@@ -162,8 +159,6 @@ area trigger (an NPC or a vehicle) 38; area trigger (the host's V) 183; checkpoi
 - `teleport` (15): `q003.questphase` (#q003_spwn_player_bossfight); `q003.questphase` (#q003_spwn_player_deal); `q003.questphase` (#q003_spwn_player_end); `q003.questphase` (#q003_spwn_player_meet_jackie); `q003.questphase` (#q003_spwn_player_militech); `q003.questphase` (#q003_spwn_player_shootout_lab); and 6 more
 
 - `teleport-scene` (1): `q003_08_stout.scene` (q003_08_stout.scene -> #q003_spn_player_flat)
-
-- `undress-main` (1): `q003_08_stout.scene` (q003_08_stout.scene)
 
 ### q004
 
@@ -305,13 +300,11 @@ area trigger (an NPC or a vehicle) 171; area trigger (the host's V) 166; checkpo
 
 ### epilogue
 
-checkpoint: endGameSave 94; ending: CreditsRolling_Cond 5; ending: FinalBoardsEnableSkipCredits 10; ending: FinalBoardsOpenSpeakerScreen 102; ending: FinalBoardsVideosFinished 1; fade 113; restriction: mode 5; restriction: worn 25; reward 4; scene: private 4; scene: tier 1 (free) 9; scene: tier 2 to 4 (in the moment) 1; teleport of V (phase) 5; teleport of V (scene) 51; tier 5 set by a phase 5; time set 102.
+checkpoint: endGameSave 94; ending: CreditsRolling_Cond 5; ending: FinalBoardsEnableSkipCredits 10; ending: FinalBoardsOpenSpeakerScreen 102; ending: FinalBoardsVideosFinished 1; fade 113; restriction: mode 5; restriction: worn 25; reward 4; scene: a partner among others (shared) 1; scene: private 4; scene: tier 1 (free) 9; scene: tier 2 to 4 (in the moment) 1; teleport of V (phase) 5; teleport of V (scene) 51; tier 5 set by a phase 5; time set 102.
 
 - `ending` (30): `final_boards.questphase` (CreditsRolling_Cond); `final_boards.questphase` (FinalBoardsEnableSkipCredits); `final_boards.questphase` (FinalBoardsOpenSpeakerScreen); `final_boards.questphase` (FinalBoardsVideosFinished)
 
 - `no-return` (94): `final_boards.questphase` (endGameSave)
-
-- `partner-crowded` (1): `final_boards.questphase` (fb_river.scene: 4 actors (river, Joss, Dorian, Randy))
 
 - `scene-no-player` (2): `final_boards.questphase` (fb_judy.scene: tier 4); `final_boards.questphase` (fb_welles.scene: tier 4)
 
@@ -459,13 +452,11 @@ V must mount (any seat) 2; area trigger (an NPC or a vehicle) 3; area trigger (t
 
 ### sq004
 
-V must mount (Driver) 1; V must mount (any seat) 4; area trigger (an NPC or a vehicle) 37; area trigger (the host's V) 81; call 3; condition on V's body type 6; condition on V's equipped item 1; condition on V's inventory 2; condition on V's lifepath 21; condition on detection or combat 1; fade 6; hub 49; hub option on V's body type 2; hub option on V's lifepath 6; hub: timed 5; interaction awaited 5; restriction: mode 1; restriction: own 3; restriction: phone 3; restriction: ride 8; restriction: weapons 3; restriction: worn 7; reward 4; scene: private 1; scene: tier 1 (free) 1; scene: tier 2 to 4 (in the moment) 6; teleport of V (phase) 12; tier 2 set by a phase 3; time set 14.
+V must mount (Driver) 1; V must mount (any seat) 4; area trigger (an NPC or a vehicle) 37; area trigger (the host's V) 81; call 3; condition on V's body type 6; condition on V's equipped item 1; condition on V's inventory 2; condition on V's lifepath 21; condition on detection or combat 1; fade 6; hub 49; hub option on V's body type 2; hub option on V's lifepath 6; hub: timed 5; interaction awaited 5; restriction: mode 1; restriction: own 3; restriction: phone 3; restriction: ride 8; restriction: weapons 3; restriction: worn 7; reward 4; scene: a partner among others (shared) 7; scene: private 1; scene: tier 1 (free) 1; scene: tier 2 to 4 (in the moment) 6; teleport of V (phase) 12; tier 2 set by a phase 3; time set 14.
 
 - `inventory-gate` (1): `sq004_03_raffen_shiv_camp.questphase` (item 0x1b1a75f2c0)
 
 - `mount-driver` (1): `sq004_02_drive.questphase` (#sq004_van)
-
-- `partner-crowded` (7): `sq004_02_intro.scene` (sq004_02_intro.scene: 16 actors (Panam, Carol, Cassidy, Bob, Mitch, Teddy)); `sq004_04_drive.scene` (sq004_04_drive.scene: 3 actors (Panam, Mitch, Panam_Veh)); `sq004_05_infiltration.scene` (sq004_05_infiltration.scene: 7 actors (Panam, Ganger_outside_01, Ganger_outside_02, Ganger_main_01, Ganger_gate_02, Ganger_main_02)); `sq004_06_prison_escape.scene` (sq004_06_prison_escape.scene: 3 actors (Panam, Saul, sq004_panam_van)); `sq004_07_chase.scene` (sq004_07_chase.scene: 6 actors (Panam, Saul, sq004_vehicle, Ramming_Car, Side_road_car, Jump_over_car)); `sq004_08_farm.scene` (sq004_08_farm.scene: 6 actors (Panam, Saul, Johnny, sq004van, sq004_nomad_bike_02, sq004_nomad_bike_01)); and 1 more
 
 - `teleport` (12): `sq004_01_community.questphase` (#sq004_tel_after_drone); `sq004_01_community.questphase` (#sq004_tel_raffen_shiv_camp_drone); `sq004_05_farm.questphase` (#sq004_tel_farmhouse_03); `sq004_riders_on_the_storm.questphase` (#sq004_spwn); `sq004_riders_on_the_storm.questphase` (#sq004_tel_after_drone); `sq004_riders_on_the_storm.questphase` (#sq004_tel_chase); and 3 more
 
@@ -477,9 +468,7 @@ V must mount (Driver) 1; area trigger (an NPC or a vehicle) 16; area trigger (th
 
 ### sq011
 
-V must mount (Driver) 1; V must mount (Passenger) 1; area trigger (an NPC or a vehicle) 3; area trigger (the host's V) 122; checkpoint: saveLock 1; condition on V's body type 2; condition on V's build 6; condition on V's equipped item 12; condition on V's gender 1; condition on V's inventory 21; condition on V's lifepath 6; condition on detection or combat 4; fade 20; hub 88; hub option on V's build 3; hub option on V's lifepath 3; hub: timed 6; interaction awaited 9; item given to V 9; restriction: own 2; restriction: phone 8; restriction: ride 1; restriction: weapons 4; restriction: worn 8; reward 6; scene: tier 1 (free) 3; scene: tier 2 to 4 (in the moment) 8; teleport of V (phase) 7; teleport of V (scene) 1; time set 25.
-
-- `partner-crowded` (4): `sq011_01_kerry_mansion.scene` (sq011_01_kerry_mansion.scene: 3 actors (Johnny, Kerry, Stephen)); `sq011_08_nancy_saved.scene` (sq011_08_nancy_saved.scene: 4 actors (Johnny, Nancy, Kerry, nancy_car)); `sq011_08b_denny_henry.scene` (sq011_08b_denny_henry.scene: 5 actors (Johnny, Henry, Kerry, Denny, kerrys_car)); `sq011_10_concert.scene` (sq011_10_concert.scene: 13 actors (Johnny, Nancy, Henry, Kerry, BarOwner, Denny))
+V must mount (Driver) 1; V must mount (Passenger) 1; area trigger (an NPC or a vehicle) 3; area trigger (the host's V) 122; checkpoint: saveLock 1; condition on V's body type 2; condition on V's build 6; condition on V's equipped item 12; condition on V's gender 1; condition on V's inventory 21; condition on V's lifepath 6; condition on detection or combat 4; fade 20; hub 88; hub option on V's build 3; hub option on V's lifepath 3; hub: timed 6; interaction awaited 9; item given to V 9; restriction: own 2; restriction: phone 8; restriction: ride 1; restriction: weapons 4; restriction: worn 8; reward 6; scene: a partner among others (shared) 4; scene: tier 1 (free) 3; scene: tier 2 to 4 (in the moment) 8; teleport of V (phase) 7; teleport of V (scene) 1; time set 25.
 
 - `teleport` (7): `sq011.questphase` (#sq011_07b_sm_thugs); `sq011.questphase` (#sq011_spn_concert); `sq011.questphase` (#sq011_spn_denny); `sq011.questphase` (#sq011_spn_kerry_villa); `sq011.questphase` (#sq011_spn_totentanz); `sq011.questphase` (#sq011_spn_totentanz_lift); and 1 more
 
@@ -487,21 +476,17 @@ V must mount (Driver) 1; V must mount (Passenger) 1; area trigger (an NPC or a v
 
 ### sq012
 
-V must mount (Passenger) 2; V must mount (any seat) 12; area trigger (an NPC or a vehicle) 4; area trigger (the host's V) 112; braindance 1; condition on V's equipped item 1; condition on V's lifepath 31; condition on detection or combat 12; fade 35; hub 90; hub option on V's lifepath 8; hub: timed 9; interaction awaited 7; plays as another character 1; restriction: mode 1; restriction: phone 4; restriction: ride 9; restriction: worn 3; reward 4; scene seat in a vehicle 2; scene: cutscene (watched) 1; scene: private 1; scene: tier 1 (free) 1; scene: tier 2 to 4 (in the moment) 9; teleport of V (phase) 12; time set 14.
-
-- `partner-crowded` (7): `sq012_02a_braindance.scene` (sq012_02a_braindance.scene: 9 actors (Lucius_Rhyne, Lark, Lucas, Gate_Security, Holt, River_Ward)); `sq012_04a_meet_river.scene` (sq012_04a_meet_river.scene: 4 actors (river, det_yu, rivers_car, han_car)); `sq012_05a_sex_shop.scene` (sq012_05a_sex_shop.scene: 4 actors (sobchak, shop_owner, passerby, river_car)); `sq012_05b_market_interview.scene` (sq012_05b_market_interview.scene: 9 actors (vendor, sobchak, tyger_01, tyger_02, random_vendor_01, random_vendor_02)); `sq012_06a_rqr_ext.scene` (sq012_06a_rqr_ext.scene: 4 actors (River, 6th_street_boss, Animal_Ganger_Male, river_car)); `sq012_06b_rqr_investigation.scene` (sq012_06b_rqr_investigation.scene: 9 actors (river, 6th_street_officer, 6th_street_ug_boss, 6th_street_ug_grunt, river_phone, det_yu)); and 1 more
+V must mount (Passenger) 2; V must mount (any seat) 12; area trigger (an NPC or a vehicle) 4; area trigger (the host's V) 112; braindance 1; condition on V's equipped item 1; condition on V's lifepath 31; condition on detection or combat 12; fade 35; hub 90; hub option on V's lifepath 8; hub: timed 9; interaction awaited 7; plays as another character 1; restriction: mode 1; restriction: phone 4; restriction: ride 9; restriction: worn 3; reward 4; scene seat in a vehicle 2; scene: a partner among others (shared) 7; scene: cutscene (watched) 1; scene: private 1; scene: tier 1 (free) 1; scene: tier 2 to 4 (in the moment) 9; teleport of V (phase) 12; time set 14.
 
 - `teleport` (12): `sq012_the_law.questphase` (#sq012_tp_DEBUG_player_start); `sq012_the_law_av_pad.questphase` (#sq012_spwn_player_after_bd); `sq012_the_law_braindance.questphase` (#sq012_spawn_player_braindance); `sq012_the_law_conclusions.questphase` (#sq012_spwn_player_teleport_peralez_apt); `sq012_the_law_conclusions.questphase` (#sq012_spwn_teleport_player_diner_02); `sq012_the_law_peralez_car.questphase` (#sq012_spwn_player_meet_car); and 4 more
 
 ### sq017
 
-V must mount (Driver) 3; V must mount (any seat) 2; area trigger (an NPC or a vehicle) 14; area trigger (the host's V) 72; condition on V's build 10; condition on V's equipped item 2; condition on V's gender 3; condition on V's inventory 8; condition on V's lifepath 4; condition on V's money 2; fade 6; hub 77; hub option on V's build 4; hub option on V's equipped item 1; hub option on V's inv 2; hub option on V's lifepath 2; hub option on V's money 1; hub: timed 1; interaction awaited 4; item given to V 7; item taken from V 2; restriction: ride 2; restriction: weapons 1; restriction: worn 6; reward 9; scene seat in a vehicle 2; scene: private 3; scene: tier 1 (free) 1; scene: tier 2 to 4 (in the moment) 10; teleport of V (phase) 1; tier 2 set by a phase 1; time set 9.
+V must mount (Driver) 3; V must mount (any seat) 2; area trigger (an NPC or a vehicle) 14; area trigger (the host's V) 72; condition on V's build 10; condition on V's equipped item 2; condition on V's gender 3; condition on V's inventory 8; condition on V's lifepath 4; condition on V's money 2; fade 6; hub 77; hub option on V's build 4; hub option on V's equipped item 1; hub option on V's inv 2; hub option on V's lifepath 2; hub option on V's money 1; hub: timed 1; interaction awaited 4; item given to V 7; item taken from V 2; restriction: ride 2; restriction: weapons 1; restriction: worn 6; reward 9; scene seat in a vehicle 2; scene: a partner among others (shared) 9; scene: private 3; scene: tier 1 (free) 1; scene: tier 2 to 4 (in the moment) 10; teleport of V (phase) 1; tier 2 set by a phase 1; time set 9.
 
 - `inventory-gate` (2): `sq017_02b_club_inside.questphase` (item 0x204e6dc553)
 
 - `mount-driver` (2): `sq017_02a_club_outside.questphase`
-
-- `partner-crowded` (9): `sq017_02_coffee_cart.scene` (sq017_02_coffee_cart.scene: 3 actors (filipino_barista, kerry, kerry_car)); `sq017_03_freeway_drive.scene` (sq017_03_freeway_drive.scene: 3 actors (kerry, johnny, kerry_car)); `sq017_04_highwaymen.scene` (sq017_04_highwaymen.scene: 6 actors (kerry, truck_driver, johnny, truck_crewman, crew_truck, kerry_vehicle)); `sq017_05_car_chase.scene` (sq017_05_car_chase.scene: 3 actors (kerry, Johnny, kerry_car)); `sq017_06_capitan_caliente.scene` (sq017_06_capitan_caliente.scene: 5 actors (kerry, caliente_waitress, caliente_man, johnny, kerry_vehicle)); `sq017_08_club_outside.scene` (sq017_08_club_outside.scene: 11 actors (guard_main_entrance_2, vip1, vip2, ticket_seller, cart_clerk, guard_main_entrance_1)); and 3 more
 
 - `teleport` (1): `sq017_quest_bugfixes.questphase` (#sq017_tp_player_inside_aft_prem_crowd)
 
@@ -515,11 +500,9 @@ area trigger (an NPC or a vehicle) 3; area trigger (the host's V) 57; checkpoint
 
 ### sq021
 
-V must mount (Passenger) 2; V must mount (any seat) 3; area trigger (an NPC or a vehicle) 35; area trigger (the host's V) 109; braindance 3; call 4; condition on V's body type 6; condition on V's build 8; condition on V's gender 2; condition on V's inventory 3; fade 28; hub 134; hub option on V's build 2; hub: timed 12; interaction awaited 20; item given to V 2; item taken from V 1; plays as another character 3; restriction: mode 2; restriction: own 2; restriction: ride 5; restriction: weapons 3; restriction: worn 3; reward 7; scene seat in a vehicle 6; scene: private 1; scene: tier 2 to 4 (in the moment) 11; teleport of V (phase) 15; teleport of V (scene) 6; tier 2 set by a phase 1; time set 71.
+V must mount (Passenger) 2; V must mount (any seat) 3; area trigger (an NPC or a vehicle) 35; area trigger (the host's V) 109; braindance 3; call 4; condition on V's body type 6; condition on V's build 8; condition on V's gender 2; condition on V's inventory 3; fade 28; hub 134; hub option on V's build 2; hub: timed 12; interaction awaited 20; item given to V 2; item taken from V 1; plays as another character 3; restriction: mode 2; restriction: own 2; restriction: ride 5; restriction: weapons 3; restriction: worn 3; reward 7; scene seat in a vehicle 6; scene: a partner among others (shared) 2; scene: private 1; scene: tier 2 to 4 (in the moment) 11; teleport of V (phase) 15; teleport of V (scene) 6; tier 2 set by a phase 1; time set 71.
 
 - `inventory-gate` (1): `sq021_farms_visited.questphase` (item 0x1f3a432fa0)
-
-- `partner-crowded` (2): `sq021_09_bd_school.scene` (sq021_09_bd_school.scene: 10 actors (V, YoungMeatman, Schoolkid1, Schoolkid2, Schoolkid3, Schoolkid4)); `sq021_10_bd_farm.scene` (sq021_10_bd_farm.scene: 14 actors (V, Young_Meatman, Meatman, Father, Victim, River))
 
 - `scene-no-player` (2): `sq021_09_bd_school.scene` (sq021_09_bd_school.scene: tier 4); `sq021_10_bd_farm.scene` (sq021_10_bd_farm.scene: tier 4)
 
@@ -557,11 +540,9 @@ V must mount (Driver) 26; V must mount (Passenger) 1; V must mount (any seat) 11
 
 ### sq026
 
-area trigger (an NPC or a vehicle) 19; area trigger (the host's V) 127; call 4; condition on V's build 18; condition on V's gender 2; condition on V's inventory 2; condition on V's lifepath 20; condition on detection or combat 3; fade 40; hub 114; hub option on V's build 6; hub option on V's lifepath 5; hub: timed 10; interaction awaited 15; restriction: own 3; restriction: phone 2; restriction: weapons 5; restriction: worn 6; reward 12; scene: cutscene (watched) 1; scene: private 6; scene: tier 1 (free) 1; scene: tier 2 to 4 (in the moment) 8; teleport of V (phase) 23; teleport of V (scene) 1; tier 2 set by a phase 1; tier 3 set by a phase 4; time set 34.
+area trigger (an NPC or a vehicle) 19; area trigger (the host's V) 127; call 4; condition on V's build 18; condition on V's gender 2; condition on V's inventory 2; condition on V's lifepath 20; condition on detection or combat 3; fade 40; hub 114; hub option on V's build 6; hub option on V's lifepath 5; hub: timed 10; interaction awaited 15; restriction: own 3; restriction: phone 2; restriction: weapons 5; restriction: worn 6; reward 12; scene: a partner among others (shared) 9; scene: cutscene (watched) 1; scene: private 6; scene: tier 1 (free) 1; scene: tier 2 to 4 (in the moment) 8; teleport of V (phase) 23; teleport of V (scene) 1; tier 2 set by a phase 1; tier 3 set by a phase 4; time set 34.
 
 - `inventory-gate` (2): `sq026_hiromi_penthouse.questphase` (item 0x1acd27e124); `sq026_quest_bugfixes.questphase` (item 0x16d4e31eb0)
-
-- `partner-crowded` (9): `sq026_01a_suicide.scene` (sq026_01a_suicide.scene: 3 actors (judy, evelyn, johnny)); `sq026_04_maiko.scene` (sq026_04_maiko.scene: 3 actors (maiko, judy, johnny)); `sq026_05a_leave.scene` (sq026_05a_leave.scene: 4 actors (judy, johnny, woodman, van)); `sq026_07_judys.scene` (sq026_07_judys.scene: 5 actors (judy, tom, johnny, roxanne, maiko)); `sq026_08_plan.scene` (sq026_08_plan.scene: 5 actors (judy, maiko, tom, roxanne, johnny)); `sq026_10_meetup.scene` (sq026_10_meetup.scene: 4 actors (judy, johnny, roxanne, tom)); and 3 more
 
 - `scene-no-player` (1): `sq026_13a_dolls.scene` (sq026_13a_dolls.scene: tier 5)
 
@@ -571,11 +552,9 @@ area trigger (an NPC or a vehicle) 19; area trigger (the host's V) 127; call 4; 
 
 ### sq027
 
-V must mount (Driver) 4; V must mount (Passenger) 11; V must mount (any seat) 17; area trigger (an NPC or a vehicle) 78; area trigger (the host's V) 128; call 20; checkpoint: saveLock 2; condition on V's body type 28; condition on V's build 8; condition on V's equipped item 3; condition on V's gender 1; condition on V's inventory 1; condition on V's lifepath 17; fade 33; hub 125; hub option on V's body type 5; hub option on V's build 4; hub option on V's gender 1; hub option on V's lifepath 5; hub: timed 13; interaction awaited 1; item taken from V 2; restriction: own 17; restriction: ride 7; restriction: weapons 3; restriction: worn 10; reward 4; scene seat in a vehicle 2; scene: cutscene (watched) 1; scene: private 3; scene: tier 1 (free) 2; scene: tier 2 to 4 (in the moment) 14; teleport of V (phase) 8; teleport of V (scene) 14; tier 2 set by a phase 1; time set 12.
+V must mount (Driver) 4; V must mount (Passenger) 11; V must mount (any seat) 17; area trigger (an NPC or a vehicle) 78; area trigger (the host's V) 128; call 20; checkpoint: saveLock 2; condition on V's body type 28; condition on V's build 8; condition on V's equipped item 3; condition on V's gender 1; condition on V's inventory 1; condition on V's lifepath 17; fade 33; hub 125; hub option on V's body type 5; hub option on V's build 4; hub option on V's gender 1; hub option on V's lifepath 5; hub: timed 13; interaction awaited 1; item taken from V 2; restriction: own 17; restriction: ride 7; restriction: weapons 3; restriction: worn 10; reward 4; scene seat in a vehicle 2; scene: a partner among others (shared) 11; scene: cutscene (watched) 1; scene: private 3; scene: private while V is undressed 1; scene: tier 1 (free) 2; scene: tier 2 to 4 (in the moment) 14; teleport of V (phase) 8; teleport of V (scene) 14; tier 2 set by a phase 1; time set 12.
 
 - `mount-driver` (1): `sq027_05_camp_attack.questphase` (#panam_panzer)
-
-- `partner-crowded` (11): `sq027_02_panam_and_santiago.scene` (sq027_02_panam_and_santiago.scene: 15 actors (Panam, Saul, Mitch, Carol, Bob, Teddy)); `sq027_03_panams_plan.scene` (sq027_03_panams_plan.scene: 10 actors (Panam, Bob, Mitch, Teddy, Carol, Cassidy)); `sq027_03a_chats_to_locomotive.scene` (sq027_03a_chats_to_locomotive.scene: 10 actors (Panam, Mitch, Bob, Cassidy, Teddy, Carol)); `sq027_04_preparations_panam.scene` (sq027_04_preparations_panam.scene: 10 actors (Panam, Carol, Bob, Mitch, Johnny, Teddy)); `sq027_04a_camping.scene` (sq027_04a_camping.scene: 6 actors (Panam, Mitch, Carol, Bob, Teddy, Cassidy)); `sq027_05_ambush.scene` (sq027_05_ambush.scene: 11 actors (Panam, Teddy, Cassidy, Bob, Carol, Mitch)); and 5 more
 
 - `scene-no-player` (1): `sq027_02_camp_mood_scenes.scene` (sq027_02_camp_mood_scenes.scene: tier 4)
 
@@ -585,37 +564,27 @@ V must mount (Driver) 4; V must mount (Passenger) 11; V must mount (any seat) 17
 
 - `trigger-vehicle` (7): `sq027_03_ambush.questphase` (#panam_vehicle in #sq027_tr_ambush_approach_001); `sq027_03_ambush.questphase` (#panam_vehicle in #sq027_tr_ambush_approach_002); `sq027_03_ambush.questphase` (#panam_vehicle in #sq027_tr_ambush_approach_003); `sq027_03_ambush.questphase` (#panam_vehicle in #sq027_tr_ambush_approach_start_convoy); `sq027_03_ambush.questphase` (#panam_vehicle in #sq027_tr_ambush_approach_start_drones); `sq027_03_ambush.questphase` (#panam_vehicle in #sq027_tr_convoy_ambush_area_large); and 1 more
 
-- `undress-not-private` (1): `sq027_06_panzer.scene` (sq027_06_panzer.scene: sideQuests, actors Panam, Saul, Mitch, Teddy, Carol, Cassidy)
-
 ### sq028
 
-area trigger (an NPC or a vehicle) 3; area trigger (the host's V) 16; fade 8; hub 24; hub: timed 1; interaction awaited 3; restriction: ride 2; restriction: worn 1; reward 3; scene: private 1; scene: tier 2 to 4 (in the moment) 6; teleport of V (phase) 2; time set 1.
-
-- `partner-crowded` (6): `sq028_02_welcome_aboard.scene` (sq028_02_welcome_aboard.scene: 3 actors (kerry, johnny, yacht)); `sq028_03_chilling_out.scene` (sq028_03_chilling_out.scene: 3 actors (kerry, johnny, sq028_com_yacht)); `sq028_04_destructive_tendencies.scene` (sq028_04_destructive_tendencies.scene: 4 actors (kerry, johnny, sq028_yacht, spawner_yaccht)); `sq028_05_sex.scene` (sq028_05_sex.scene: 3 actors (kerry, johnny, sq028yacht)); `sq028_06_wrap_up.scene` (sq028_06_wrap_up.scene: 3 actors (kerry, johnny, spawner)); `sq028_07_trashy_beach.scene` (sq028_07_trashy_beach.scene: 3 actors (kerry, sq028_yacht, sq028_yacht_no_enviro))
+area trigger (an NPC or a vehicle) 3; area trigger (the host's V) 16; fade 8; hub 24; hub: timed 1; interaction awaited 3; restriction: ride 2; restriction: worn 1; reward 3; scene: a partner among others (shared) 5; scene: private 2; scene: tier 2 to 4 (in the moment) 5; teleport of V (phase) 2; time set 1.
 
 - `teleport` (2): `sq028_02_cruiser.questphase` (#sq028_ws_johnny_boat); `sq028_03_beach.questphase` (#sq028_spwn_player_lift)
 
 ### sq029
 
-area trigger (an NPC or a vehicle) 23; area trigger (the host's V) 46; checkpoint: saveLock 1; condition on V's body type 4; condition on V's build 2; condition on V's equipped item 3; condition on V's gender 1; condition on V's inventory 2; condition on V's lifepath 24; fade 5; hub 62; hub option on V's body type 1; hub option on V's build 1; hub option on V's lifepath 2; hub: timed 7; item given to V 3; item taken from V 4; restriction: own 3; restriction: phone 2; restriction: ride 1; restriction: weapons 1; restriction: worn 5; reward 3; scene: tier 1 (free) 1; scene: tier 2 to 4 (in the moment) 5; teleport of V (phase) 8; tier 2 set by a phase 1; time set 19.
+area trigger (an NPC or a vehicle) 23; area trigger (the host's V) 46; checkpoint: saveLock 1; condition on V's body type 4; condition on V's build 2; condition on V's equipped item 3; condition on V's gender 1; condition on V's inventory 2; condition on V's lifepath 24; fade 5; hub 62; hub option on V's body type 1; hub option on V's build 1; hub option on V's lifepath 2; hub: timed 7; item given to V 3; item taken from V 4; restriction: own 3; restriction: phone 2; restriction: ride 1; restriction: weapons 1; restriction: worn 5; reward 3; scene: a partner among others (shared) 4; scene: private while V is undressed 1; scene: tier 1 (free) 1; scene: tier 2 to 4 (in the moment) 5; teleport of V (phase) 8; tier 2 set by a phase 1; time set 19.
 
 - `inventory-gate` (1): `sq029_quest_bugfixes.questphase` (item 0x1079989570)
 
-- `partner-crowded` (4): `sq029_02a_arrival.scene` (sq029_02a_arrival.scene: 5 actors (River, joss, kid_boy, kid_girl, johnny)); `sq029_04a_dinner.scene` (sq029_04a_dinner.scene: 5 actors (River, Joss, kid_boy, kid_girl, Johnny)); `sq029_05_morning_after.scene` (sq029_05_morning_after.scene: 3 actors (River, joss, Johnny)); `sq029_06a_sex.scene` (sq029_06a_sex.scene: 7 actors (river, playerTPP, Girl, Boy, BoringGuy, SmokingLady))
-
 - `teleport` (8): `sq029.questphase` (#sq029_spwn_player_start); `sq029.questphase` (#sq029_spwn_v_cooking); `sq029.questphase` (#sq029_wp_tp_player_to_bbq); `sq029.questphase` (#sq029_wp_tp_player_to_tower); `sq029_conclusion.questphase` (#sq029_sp_wake_up_river_bed); `sq029_conclusion.questphase` (#sq029_tp_player_to_guest_bed)
-
-- `undress-not-private` (1): `sq029_06a_sex.scene` (sq029_06a_sex.scene: sideQuests, actors river, playerTPP, Girl, Boy, BoringGuy, SmokingLady)
 
 ### sq030
 
-V must mount (Driver) 2; area trigger (an NPC or a vehicle) 2; area trigger (the host's V) 75; call 1; checkpoint: saveLock 3; condition on V's build 4; condition on V's equipped item 7; condition on V's gender 1; condition on V's inventory 25; condition on V's lifepath 34; fade 15; hub 77; hub option on V's lifepath 6; hub: timed 13; item given to V 5; item taken from V 16; restriction: own 1; restriction: ride 2; restriction: weapons 3; restriction: worn 1; reward 9; scene: private 5; scene: tier 2 to 4 (in the moment) 3; teleport of V (phase) 10; teleport of V (scene) 1; tier 2 set by a phase 1; time set 23.
+V must mount (Driver) 2; area trigger (an NPC or a vehicle) 2; area trigger (the host's V) 75; call 1; checkpoint: saveLock 3; condition on V's build 4; condition on V's equipped item 7; condition on V's gender 1; condition on V's inventory 25; condition on V's lifepath 34; fade 15; hub 77; hub option on V's lifepath 6; hub: timed 13; item given to V 5; item taken from V 16; restriction: own 1; restriction: ride 2; restriction: weapons 3; restriction: worn 1; reward 9; scene: a partner among others (shared) 2; scene: private 6; scene: tier 2 to 4 (in the moment) 2; teleport of V (phase) 10; teleport of V (scene) 1; tier 2 set by a phase 1; time set 23.
 
 - `inventory-gate` (22): `sq030.questphase` (item 0x0); `sq030.questphase` (item 0x16d4228e36); `sq030.questphase` (item 0x1767bbd60c); `sq030.questphase` (item 0x1785210529); `sq030.questphase` (item 0x1f16696b8d); `sq030_hut.questphase` (item 0x1f16696b8d); and 4 more
 
 - `mount-driver` (1): `sq030.questphase` (#judy_vehicle)
-
-- `partner-crowded` (3): `sq030_05_lake_test.scene` (sq030_05_lake_test.scene: 3 actors (Judy, Johnny, sq030_crane)); `sq030_06_lake_exploration.scene` (sq030_06_lake_exploration.scene: 7 actors (Judy, johnny, memory_kid_m_01, memory_kid_f_01, memory_grandmother, memory_kid_m_02)); `sq030_09_pier.scene` (sq030_09_pier.scene: 3 actors (Judy, Johnny, EVELYN))
 
 - `teleport` (10): `sq030.questphase` (#sq030_spwn_player_dam_pier); `sq030.questphase` (#sq030_spwn_player_dam_railing); `sq030.questphase` (#sq030_spwn_player_lake_leave); `sq030.questphase` (#sq030_ws_05_player_lake_teleport); `sq030.questphase` (#sq030_ws_09_player_pier); `sq030.questphase` (#sq030_ws_11_player_morning); and 2 more
 
@@ -643,11 +612,9 @@ area trigger (the host's V) 29; condition on V's gender 1; condition on V's life
 
 ### mq300
 
-area trigger (the host's V) 4; condition on V's body type 2; condition on V's build 2; hub 21; hub option on V's build 1; restriction: own 2; restriction: phone 2; restriction: weapons 1; restriction: worn 1; scene: cutscene (watched) 1; teleport of V (scene) 1; time set 2.
+area trigger (the host's V) 4; condition on V's body type 2; condition on V's build 2; hub 21; hub option on V's build 1; restriction: own 2; restriction: phone 2; restriction: weapons 1; restriction: worn 1; scene: cutscene (watched) 1; scene: private while V is undressed 1; teleport of V (scene) 1; time set 2.
 
 - `teleport-scene` (1): `mq300_safehouse_interactions.scene` (mq300_safehouse_interactions.scene -> #mq304_06_sm_kurts_wake)
-
-- `undress-not-private` (1): `mq300_safehouse_interactions.scene` (mq300_safehouse_interactions.scene: minorQuests, actors johnny_mirror, v_male_tpp, v_female_tpp, Johnny, idris_shot_myers, idris_shot_reed)
 
 ### mq301
 
@@ -947,13 +914,9 @@ V must mount (any seat) 2; area trigger (the host's V) 6; condition on V's inven
 
 ### mq055
 
-area trigger (an NPC or a vehicle) 84; area trigger (the host's V) 441; condition on V's body type 6; condition on V's equipped item 134; condition on V's inventory 6; condition on V's lifepath 48; condition on detection or combat 16; fade 50; hub 389; hub option on V's lifepath 8; hub: timed 4; item given to V 45; item taken from V 1; restriction: own 9; restriction: phone 16; restriction: ride 5; restriction: weapons 10; restriction: worn 10; scene: tier 1 (free) 5; scene: tier 2 to 4 (in the moment) 5; time set 45.
+area trigger (an NPC or a vehicle) 84; area trigger (the host's V) 441; condition on V's body type 6; condition on V's equipped item 134; condition on V's inventory 6; condition on V's lifepath 48; condition on detection or combat 16; fade 50; hub 389; hub option on V's lifepath 8; hub: timed 4; item given to V 45; item taken from V 1; restriction: own 9; restriction: phone 16; restriction: ride 5; restriction: weapons 10; restriction: worn 10; scene: a partner among others (shared) 5; scene: private while V is undressed 4; scene: tier 1 (free) 5; scene: tier 2 to 4 (in the moment) 5; time set 45.
 
 - `inventory-gate` (6): `mq055_gifts.questphase` (item 0xbf5e188ec)
-
-- `partner-crowded` (5): `mq055_01_megabuilding.scene` (mq055_01_megabuilding.scene: 6 actors (judy, kerry, panam, river, mirror_v_male, mirror_v_female)); `mq055_02_northside.scene` (mq055_02_northside.scene: 7 actors (judy, kerry, panam, river, v_male_tpp, v_female_tpp)); `mq055_03_japantown.scene` (mq055_03_japantown.scene: 4 actors (judy, kerry, panam, river)); `mq055_04_heywood.scene` (mq055_04_heywood.scene: 7 actors (judy, kerry, panam, river, v_male_tpp, v_female_tpp)); `mq055_05_downtown.scene` (mq055_05_downtown.scene: 7 actors (judy, kerry, panam, river, johnny_mirror, v_male_tpp))
-
-- `undress-not-private` (4): `mq055_02_northside.scene` (mq055_02_northside.scene: minorQuests, actors judy, kerry, panam, river, v_male_tpp, v_female_tpp); `mq055_03_japantown.scene` (mq055_03_japantown.scene: minorQuests, actors judy, kerry, panam, river); `mq055_04_heywood.scene` (mq055_04_heywood.scene: minorQuests, actors judy, kerry, panam, river, v_male_tpp, v_female_tpp); `mq055_05_downtown.scene` (mq055_05_downtown.scene: minorQuests, actors judy, kerry, panam, river, johnny_mirror, v_male_tpp)
 
 ### mq056
 
@@ -1015,9 +978,9 @@ area trigger (an NPC or a vehicle) 2; area trigger (the host's V) 104; call 38; 
 
 ## Gigs
 
-81 entries, together: V must mount (Driver) 21; V must mount (Passenger) 1; V must mount (any seat) 78; area trigger (an NPC or a vehicle) 220; area trigger (the host's V) 2051; call 4; checkpoint: saveLock 16; condition on V's build 48; condition on V's equipped item 24; condition on V's inventory 114; condition on V's lifepath 82; condition on V's money 16; condition on detection or combat 107; fade 11; hub 463; hub option on V's build 21; hub option on V's inv 3; hub option on V's lifepath 32; hub option on V's money 15; hub: timed 42; interaction awaited 498; item given to V 30; item taken from V 27; message 53; restriction: mode 3; restriction: own 5; restriction: phone 12; restriction: ride 7; restriction: weapons 10; restriction: worn 8; reward 116; scene seat in a vehicle 4; scene: private 1; scene: tier 1 (free) 290; scene: tier 2 to 4 (in the moment) 100; teleport of V (phase) 6; teleport of V (scene) 2; tier 2 set by a phase 2; time set 5.
+81 entries, together: V must mount (Driver) 21; V must mount (Passenger) 1; V must mount (any seat) 78; area trigger (an NPC or a vehicle) 220; area trigger (the host's V) 2051; call 4; checkpoint: saveLock 16; condition on V's build 48; condition on V's equipped item 24; condition on V's inventory 114; condition on V's lifepath 82; condition on V's money 16; condition on detection or combat 107; fade 11; hub 463; hub option on V's build 21; hub option on V's inv 3; hub option on V's lifepath 32; hub option on V's money 15; hub: timed 42; interaction awaited 498; item given to V 30; item taken from V 27; message 53; restriction: mode 3; restriction: own 5; restriction: phone 12; restriction: ride 7; restriction: weapons 10; restriction: worn 8; reward 116; scene seat in a vehicle 4; scene: a partner among others (shared) 3; scene: private 1; scene: tier 1 (free) 290; scene: tier 2 to 4 (in the moment) 100; teleport of V (phase) 6; teleport of V (scene) 2; tier 2 set by a phase 2; time set 5.
 
-Flags: `guest-story-scene` 1, `guest-teleport` 3, `guest-tier` 1, `inventory-gate` 89, `mount-driver` 20, `partner-crowded` 3, `scene-missing` 2, `scene-no-player` 4, `teleport` 6, `teleport-scene` 2, `trigger-vehicle` 13.
+Flags: `guest-story-scene` 1, `guest-teleport` 3, `guest-tier` 1, `inventory-gate` 89, `mount-driver` 20, `scene-missing` 2, `scene-no-player` 4, `teleport` 6, `teleport-scene` 2, `trigger-vehicle` 13.
 
 ## Open-world activities
 
@@ -1027,6 +990,6 @@ Flags: `class-by-parent` 2, `guest-runs-quest` 2, `guest-teleport` 2, `inventory
 
 ## Open world and the rest
 
-3 entries, together: V must mount (Driver) 1; V must mount (any seat) 137; area trigger (an NPC or a vehicle) 218; area trigger (the host's V) 4830; call 539; checkpoint: saveLock 20; condition on V's account reward 41; condition on V's body type 64; condition on V's build 8; condition on V's difficulty 107; condition on V's equipped item 23; condition on V's gender 57; condition on V's inventory 160; condition on V's lifepath 97; condition on V's money 13; condition on V's stat 8; condition on V's street cred 26; condition on detection or combat 332; fade 74; hub 412; hub option on V's build 4; hub option on V's inv 1; hub option on V's lifepath 3; hub option on V's money 9; hub: timed 3; interaction awaited 394; item given to V 20; item taken from V 30; message 114; plays as another character 1; restriction: mode 16; restriction: own 19; restriction: phone 40; restriction: ride 14; restriction: weapons 27; restriction: worn 57; reward 47; scene: tier 1 (free) 119; scene: tier 2 to 4 (in the moment) 92; teleport of V (phase) 50; teleport of V (scene) 32; tier 2 set by a phase 4; tier 3 set by a phase 1; time set 37.
+3 entries, together: V must mount (Driver) 1; V must mount (any seat) 137; area trigger (an NPC or a vehicle) 218; area trigger (the host's V) 4830; call 539; checkpoint: saveLock 20; condition on V's account reward 41; condition on V's body type 64; condition on V's build 8; condition on V's difficulty 107; condition on V's equipped item 23; condition on V's gender 57; condition on V's inventory 160; condition on V's lifepath 97; condition on V's money 13; condition on V's stat 8; condition on V's street cred 26; condition on detection or combat 332; fade 74; hub 412; hub option on V's build 4; hub option on V's inv 1; hub option on V's lifepath 3; hub option on V's money 9; hub: timed 3; interaction awaited 394; item given to V 20; item taken from V 30; message 114; plays as another character 1; restriction: mode 16; restriction: own 19; restriction: phone 40; restriction: ride 14; restriction: weapons 27; restriction: worn 57; reward 47; scene: a partner among others (shared) 4; scene: private while V is undressed 7; scene: tier 1 (free) 119; scene: tier 2 to 4 (in the moment) 92; teleport of V (phase) 50; teleport of V (scene) 32; tier 2 set by a phase 4; tier 3 set by a phase 1; time set 37.
 
-Flags: `class-by-parent` 55, `guest-runs-quest` 2, `guest-story-scene` 7, `guest-teleport` 49, `guest-tier` 3, `inventory-gate` 154, `mount-driver` 1, `partner-crowded` 4, `root-node` 1, `router` 27, `scene-missing` 2, `scene-no-player` 2, `teleport` 76, `teleport-scene` 3, `trigger-vehicle` 57, `undress-not-private` 7.
+Flags: `class-by-parent` 55, `guest-runs-quest` 2, `guest-story-scene` 7, `guest-teleport` 49, `guest-tier` 3, `inventory-gate` 154, `mount-driver` 1, `root-node` 1, `router` 27, `scene-missing` 2, `scene-no-player` 2, `teleport` 76, `teleport-scene` 3, `trigger-vehicle` 57.

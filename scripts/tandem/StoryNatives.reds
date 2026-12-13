@@ -418,6 +418,11 @@ public native class TandemStory extends IScriptable {
   // braindance, 3 no fast travel, 4 free again).
   public static native func HostFlagNews(before: Int32, flags: Int32) -> array<Int32>;
   public static native func PrivateScene(forced: Bool, tier: Int32, kind: Int32, inPrivate: Bool) -> Bool;
+  // Our V undressed by its quest (from any thread: one flag); forced
+  // private: `forced` (the test command), or undressed in a scene of this
+  // tier (story::PrivateUndressed).
+  public static native func NoteUndressed(undressed: Bool) -> Void;
+  public static native func PrivateForced(forced: Bool, tier: Int32) -> Bool;
   // The journal's put-back (-1: not in our game; PutBackTo -1: as it was).
   public static native func SameState(now: Int32, before: Int32) -> Bool;
   public static native func PutBackTo(now: Int32, before: Int32) -> Int32;

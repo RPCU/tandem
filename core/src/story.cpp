@@ -832,6 +832,8 @@ bool PrivateScene(bool forced, std::int32_t tier, std::int32_t kind, bool inPriv
   return forced || (tier >= 2 && (kind >= 3 || (inPrivate && kind == 0)));
 }
 
+bool PrivateUndressed(bool undressed, std::int32_t tier) { return undressed && tier >= 2; }
+
 bool RunsFrozen(FreezePhase phase, FrozenNode node, bool grouped, bool activitiesGrouped) {
   switch (phase) {
   case FreezePhase::World:

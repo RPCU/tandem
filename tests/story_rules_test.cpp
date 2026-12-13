@@ -132,6 +132,20 @@ TEST_CASE("story rules: our story flags, and the host's changes said") {
   CHECK(story::HostFlagNews(130, 1) == V{1, 2, 4});
 }
 
+TEST_CASE("story rules: our V undressed by its quest is private while a scene holds it") {
+  for (std::int32_t tier = 2; tier <= 5; ++tier)
+    CHECK(story::PrivateUndressed(true, tier));
+  // Free of any scene (a quest that never dressed V again): not private.
+  CHECK_FALSE(story::PrivateUndressed(true, 1));
+  CHECK_FALSE(story::PrivateUndressed(true, 0));
+  CHECK_FALSE(story::PrivateUndressed(false, 4));
+  // It forces the scene private as `story private on` does: a main quest's
+  // scene (class Important, 1: Meredith's) and a home's shower (Minor, 2).
+  CHECK(story::PrivateScene(story::PrivateUndressed(true, 4), 4, 1, false));
+  CHECK(story::PrivateScene(story::PrivateUndressed(true, 2), 2, 2, false));
+  CHECK_FALSE(story::PrivateScene(story::PrivateUndressed(false, 4), 4, 1, false));
+}
+
 TEST_CASE("story rules: a private scene") {
   CHECK(story::PrivateScene(true, 0, 0, false));
   // A minor conversation is listened in now (scene-replay.md §14).

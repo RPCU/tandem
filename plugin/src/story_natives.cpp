@@ -35,6 +35,7 @@
 #include <RedLib.hpp>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <filesystem>
 #include <format>
@@ -127,6 +128,9 @@ struct TandemActivityStep {
 };
 
 namespace {
+// Our V is undressed by its quest (NoteUndressed, from the stash's event
+// callbacks, any thread; read on the tick by PrivateUndressed).
+std::atomic_bool g_undressed{false};
 // The fast-travel points a stranded V may go to (StrandPoint), game thread.
 std::vector<gates::Spot> g_strandPoints;
 // Kinds, as StoryNatives.reds lists them.
@@ -2176,6 +2180,15 @@ struct TandemStory : Red::IScriptable {
   static bool PrivateScene(bool forced, std::int32_t tier, std::int32_t kind, bool inPrivate) {
     return story::PrivateScene(forced, tier, kind, inPrivate);
   }
+  // From any thread (the stash's event callbacks): our V was undressed by
+  // its quest, or dressed again. One flag, no queue.
+  static void NoteUndressed(bool undressed) {
+    g_undressed.store(undressed, std::memory_order_relaxed);
+  }
+  // Forced private: by the test command, or by our V undressed in a scene.
+  static bool PrivateForced(bool forced, std::int32_t tier) {
+    return forced || story::PrivateUndressed(g_undressed.load(std::memory_order_relaxed), tier);
+  }
   static bool SameState(std::int32_t now, std::int32_t before) {
     return story::SameState(now, before);
   }
@@ -2468,6 +2481,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(OurFlags);
   RTTI_METHOD(HostFlagNews);
   RTTI_METHOD(PrivateScene);
+  RTTI_METHOD(NoteUndressed);
+  RTTI_METHOD(PrivateForced);
   RTTI_METHOD(SameState);
   RTTI_METHOD(PutBackTo);
   RTTI_METHOD(ThroughActive);
