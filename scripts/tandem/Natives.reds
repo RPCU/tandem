@@ -602,6 +602,8 @@ public native class TandemNative extends IScriptable {
   public static native func SubmitAppearance(state: ref<gameuiICharacterCustomizationState>, male: Bool, items: array<TweakDBID>, hints: array<TandemRecordHint>) -> Int32
   public static native func RemoteAppearanceChanges(player: Uint32) -> Int32
   public static native func RemoteItems(player: Uint32) -> array<TweakDBID>
+  // The keys scheduled (0: what it wears already), -1 none or failed, -2 it
+  // wears another look: nothing scheduled, its body is to be built again.
   public static native func ApplyRemoteLook(entity: ref<Entity>, player: Uint32) -> Int32
   // A stand-in look of that body (1 female, 2 male) when a player's own is
   // missing or failed: the last real one seen (-1: none yet).

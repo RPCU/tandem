@@ -23,6 +23,21 @@ TEST_CASE("puppets: dressed first, again on a change of look, a stand-in looked 
   CHECK_FALSE(puppets::StandsIn("Character.Judy"));
 }
 
+TEST_CASE("puppets: a body that wears a look is never given another on top") {
+  using puppets::Relook;
+  // Nothing worn: scheduled, whatever the hash (0 is a hash like any other).
+  CHECK(puppets::RelookStep(false, 0, 0) == Relook::Schedule);
+  CHECK(puppets::RelookStep(false, 7, 9) == Relook::Schedule);
+  // The same look again: kept, never scheduled twice.
+  CHECK(puppets::RelookStep(true, 9, 9) == Relook::Keep);
+  CHECK(puppets::RelookStep(true, 0, 0) == Relook::Keep);
+  // Another look (a new hair, their own look after a stand-in): the engine
+  // would add it to the one worn; the body is built again.
+  CHECK(puppets::RelookStep(true, 9, 10) == Relook::Rebuild);
+  CHECK(puppets::RelookStep(true, 9, 0) == Relook::Rebuild);
+  CHECK(puppets::kLookWearsAnother < -1); // never a count, never the failure
+}
+
 TEST_CASE("puppets: armed again on a change, checked when due, once dressed") {
   CHECK(puppets::ArmStep(false, true, 1.0f, 5.0f) == Arm::Keep);
   CHECK(puppets::ArmStep(true, true, 0.0f, 5.0f) == Arm::Rearm);

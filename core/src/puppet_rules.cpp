@@ -11,6 +11,12 @@ Look LookStep(bool dressed, bool lookChanged, bool bodyOn, float lookRetryAt, fl
   return !bodyOn && now >= lookRetryAt ? Look::Retry : Look::Keep;
 }
 
+Relook RelookStep(bool wears, std::uint64_t worn, std::uint64_t wanted) {
+  if (!wears)
+    return Relook::Schedule;
+  return worn == wanted ? Relook::Keep : Relook::Rebuild;
+}
+
 bool StandsIn(std::string_view record) {
   return record.starts_with("Character.TandemPuppet") && record != "Character.TandemPuppetTest";
 }

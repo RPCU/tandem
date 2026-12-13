@@ -42,6 +42,17 @@ holstered_strong…, character_customization, personal_link_*, *_launcher, *_man
   hash, 16 bytes each) are portable; sent over the network and scheduled on
   another game's puppet they dress it with the sender's face, body and hair.
   Clothes go as the wardrobe's visual item ids, worn as preview items.
+- **The schedule only adds what is new; what goes is named as old**
+  ([2.51-offline], Ghidra, 2026-12-13): `0x14176E470` makes one 0x88-byte
+  job per old key and one per new key (a resource is fetched for the new
+  ones only, `0x14176B230`); a caller of the game's own, `0x1431FA941`,
+  fills one of two key lists from the state's head-keys getter (vtable
+  +0x190) by a flag and passes them as old and new: a group taken off or
+  put on. tandem names no old key, so a second, different look scheduled
+  on an entity is added to the first (two hairs, two arms): `look.cpp`
+  refuses it and the puppet is built again (`puppets::RelookStep`). Naming
+  the first look's keys as old would change it in place; whether a key is
+  safely taken off while its add still loads is [unverified].
 - Remote equipment must travel as **numeric TweakDBIDs**; `TDBID.ToStringDEBUG` returns empty strings
   in release builds (no debug name table) (`AppearanceSystem.cpp:81-87`).
 - `AddItemToSlot failed` on remotes (~106/evening) — cosmetic, uninvestigated (`MAP:1517-1518`).

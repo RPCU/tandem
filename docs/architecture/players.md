@@ -74,7 +74,15 @@ query held [puppet | player N]`; the mock player's `--hold-left`,
   the last real look of that body seen this game (ours or another
   player's), else ours when our body is theirs, else the donor's whole NPC
   body (`Character.TandemStandIn{Wa,Ma}`: Panam's or Kerry's, V's skeleton,
-  in its own clothes), built again as their V once their look has keys. A
+  in its own clothes), built again as their V once their look has keys.
+  A body wears one look for its life: the engine's appearance change only
+  adds the keys it is given (research `appearance.md` §5), so a puppet whose
+  player's keys change (a mirror's hair, a ripperdoc's arms, their own look
+  after a stand-in's) is built again and the new body dressed
+  (`ApplyRemoteLook` -2, `puppets::RelookStep`; the same keys again are
+  skipped; a new body's entity id forgets what an earlier entity of that id
+  wore, `engine::ForgetLook`); clothes alone change in place. Not yet run in
+  game (`look-mirror`). A
   puppet is hidden for want of a look (`PuppetVisibility.reds`, reason
   `nolook`) only while that body is built, or if it cannot be. The mock
   player's random look wears a real V body: the keys of every look it hears

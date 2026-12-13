@@ -32,14 +32,25 @@ CollectLook(const RED4ext::Handle<RED4ext::game::ui::ICharacterCustomizationStat
 
 // Schedules keys received from another player on `entity`. An entity that
 // already wears exactly these keys is left alone (re-applying an identical
-// look many times crashed NCO's observers). Answers the number scheduled, 0
-// when skipped, -1 on failure (logged).
+// look many times crashed NCO's observers). One that wears other keys is not
+// given these on top (the engine's change only adds: both looks would show):
+// puppets::kLookWearsAnother (-2), its body is to be built again. Answers the
+// number scheduled, 0 when skipped, -1 on failure (logged).
 std::int32_t ScheduleLook(const RED4ext::Handle<RED4ext::ent::Entity> &entity,
                           const std::vector<proto::AppearanceKey> &keys);
 
 // Schedules `state`'s look on `entity` (asynchronous). Answers the number of
-// appearance keys scheduled, or -1 when nothing was (logged).
+// appearance keys scheduled, 0 or puppets::kLookWearsAnother as ScheduleLook
+// for an entity that wears a look already, or -1 when nothing was (logged).
 std::int32_t
 ApplyLook(const RED4ext::Handle<RED4ext::ent::Entity> &entity,
           const RED4ext::Handle<RED4ext::game::ui::ICharacterCustomizationState> &state, bool male);
+
+// A body of ours was just asked for under this entity id: whatever an
+// earlier entity of that id wore is not this one's. A puppet's id is a
+// transient one (Codeware's GetNextTransientID: the loaded game's counter);
+// if that counter starts over at a load (not measured), a new puppet gets
+// the id a puppet had before it: remembered as dressed, it would never be
+// dressed (the same look: skipped).
+void ForgetLook(std::uint64_t entity);
 } // namespace tandem::plugin::engine
