@@ -417,8 +417,8 @@ both the contents and what is kept out).
 - **Cleaning** (`report::Redact`): the game's folder → `<game>`; the folder
   after `Users` or `home` in a path → `<user>`; IPv4 addresses keep two
   parts (loopback and 0.0.0.0 stay); `relay_token` and `join` are removed
-  from the ini, commented out or not. IPv6 addresses and host names are
-  not masked.
+  from the ini, commented out or not; a join code as a log shows it
+  (`K7Q-2M9`) → `<code>`. IPv6 addresses and host names are not masked.
 - **`last-session.txt`** (`report::SessionSummary`) is written by the net
   thread when a session ends: role, through the relay or not, start,
   length, most players at once, why it ended, the last ping and loss, the

@@ -113,6 +113,34 @@ void MaskAddresses(std::string &text) {
   text = std::move(out);
 }
 
+// K7Q-2M9 -> <code>: a join code as the log shows it (net::DisplayJoinCode:
+// three and three of the relay's alphabet, upper case). A kept code opens
+// the host's sessions for as long as it is kept; the ini's `join` is
+// removed for the same reason. Six digits are left: a range of numbers.
+void MaskCodes(std::string &text) {
+  const auto ofCode = [](char c) {
+    return IsDigit(c) || (c >= 'A' && c <= 'Z' && c != 'I' && c != 'L' && c != 'O' && c != 'U');
+  };
+  const auto ofWord = [](char c) {
+    return IsDigit(c) || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '-' || c == '_';
+  };
+  constexpr std::size_t kShown = 7;
+  for (std::size_t at = 0; at + kShown <= text.size(); ++at) {
+    if ((at > 0 && ofWord(text[at - 1])) ||
+        (at + kShown < text.size() && ofWord(text[at + kShown])) || text[at + 3] != '-')
+      continue;
+    bool code = true, digits = true;
+    for (const std::size_t i : {0u, 1u, 2u, 4u, 5u, 6u}) {
+      code = code && ofCode(text[at + i]);
+      digits = digits && IsDigit(text[at + i]);
+    }
+    if (!code || digits)
+      continue;
+    text.replace(at, kShown, "<code>");
+    at += 5;
+  }
+}
+
 std::string Bytes(const std::filesystem::path &path) {
   const auto text = path.u8string();
   return {reinterpret_cast<const char *>(text.data()), text.size()};
@@ -192,6 +220,7 @@ std::string Redact(std::string text, const std::filesystem::path &game) {
     ReplacePath(text, Bytes(game), "<game>");
   HideUsers(text);
   MaskAddresses(text);
+  MaskCodes(text);
   return text;
 }
 
