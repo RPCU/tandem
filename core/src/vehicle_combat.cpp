@@ -218,6 +218,10 @@ std::uint8_t RamFlags(float relativeSpeed, bool crowd) {
   return flags;
 }
 
+bool CollisionOurs(bool copy, bool weDrive, bool partnerDrives) {
+  return weDrive || (!copy && !partnerDrives);
+}
+
 void BumpLedger::Contact(proto::PlayerId other, std::uint64_t atUs) {
   auto &at = m_contactUs[other];
   at = std::max(at, atUs);

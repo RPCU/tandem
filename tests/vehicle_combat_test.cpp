@@ -348,6 +348,15 @@ TEST_CASE("how a V left a vehicle, and whether it rolls on") {
 }
 
 TEST_CASE("a car running into an NPC knocks it down, and kills it by the game's thresholds") {
+  // Whose game decides what a vehicle runs into: its driver's
+  // (copy, we drive, a partner drives).
+  CHECK(vc::CollisionOurs(false, true, false));       // our car, our V at the wheel
+  CHECK(vc::CollisionOurs(false, false, false));      // our car parked or rolling on, our world's
+  CHECK_FALSE(vc::CollisionOurs(false, false, true)); // our car lent: its driver's game
+  CHECK(vc::CollisionOurs(true, true, false));        // a partner's car our V drives
+  CHECK_FALSE(vc::CollisionOurs(true, false, true));  // a copy its owner (or a third) drives
+  CHECK_FALSE(vc::CollisionOurs(true, false, false)); // a parked copy: its owner's
+  CHECK(vc::CollisionOurs(true, true, true)); // (two at one wheel cannot be: ours wins here)
   CHECK(vc::RamFlags(2.f, false) == 0);
   CHECK(vc::RamFlags(8.f, false) == proto::kRamKnockdown);
   CHECK(vc::RamFlags(21.f, false) == proto::kRamKnockdown);
