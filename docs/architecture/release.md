@@ -360,7 +360,9 @@ for tandem:
   2.51's numbers meet (each build refuses the other patch), but a V record
   on disk (`progression.md`, "The records waiting") keeps item stats by
   number: version 3 is written for 2.51, versions 1 and 2 were 2.50's and
-  are read through `vrecord::StatFrom250`.
+  are read through `vrecord::StatFrom250`. Version 4 names its patch
+  (`game 2.51`): at the next patch, a record of this one needs its table
+  in `vrecord::Read`, or it waits (`v record held`).
 - **TweakDB.** Every record the mock player, the simulator and the
   scenarios name is still there (`tools/records-2.51.txt`).
 - **Scripts.** tandem's compile and its redscript-vm tests pass against
