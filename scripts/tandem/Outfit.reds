@@ -4,12 +4,13 @@
 
 public abstract class TandemOutfit {
   // The slots a V's visible clothes sit in. Since 2.0 a wardrobe outfit
-  // overrides the others and is only seen in its own slot.
+  // overrides the others and is only seen in its own slot. The underwear's
+  // two are a puppet's too (Modest; a shower's look): hidden with the rest.
   public static func Slots() -> array<TweakDBID> {
     return [
       t"AttachmentSlots.Head", t"AttachmentSlots.Face", t"AttachmentSlots.Chest",
       t"AttachmentSlots.Torso", t"AttachmentSlots.Legs", t"AttachmentSlots.Feet",
-      t"AttachmentSlots.Outfit"
+      t"AttachmentSlots.Outfit", t"AttachmentSlots.UnderwearTop", t"AttachmentSlots.UnderwearBottom"
     ];
   }
 
@@ -75,8 +76,14 @@ public abstract class TandemOutfit {
     let placed = 0;
     for record in records {
       let item = ItemID.FromTDBID(record);
-      transactions.GivePreviewItemByItemID(puppet, item);
-      if transactions.AddItemToSlot(puppet, EquipmentSystem.GetPlacementSlot(item), transactions.CreatePreviewItemID(item), true) {
+      let preview = transactions.CreatePreviewItemID(item);
+      // One preview copy of a garment for the body's life: given again at
+      // every change of its player's clothes (each change wears them all
+      // again), its inventory grew by a copy of each, every time.
+      if !transactions.HasItem(puppet, preview) {
+        transactions.GivePreviewItemByItemID(puppet, item);
+      }
+      if transactions.AddItemToSlot(puppet, EquipmentSystem.GetPlacementSlot(item), preview, true) {
         placed += 1;
       }
     }

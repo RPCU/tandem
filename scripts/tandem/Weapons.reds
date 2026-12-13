@@ -127,6 +127,56 @@ public abstract class TandemWeapons {
     return IsDefined(item) ? ItemID.GetTDBID(item.GetItemID()) : TDBID.None();
   }
 
+  // The item in that hand (an invalid id: none).
+  public static func HeldItem(owner: ref<GameObject>, slot: TweakDBID) -> ItemID {
+    let item = GameInstance.GetTransactionSystem(owner.GetGame()).GetItemInSlot(owner, slot);
+    return IsDefined(item) ? item.GetItemID() : ItemID.None();
+  }
+
+  // `was`, the item a hand held before it is asked for the record `now`,
+  // leaves the hand (Hold keeps an item of the same record).
+  public static func LeavesHand(was: ItemID, now: TweakDBID) -> Bool {
+    return ItemID.IsValid(was) && ItemID.GetTDBID(was) != now;
+  }
+
+  // The items a puppet's hands put away at an earlier change, out of its
+  // inventory (Hold gives a new item at every draw: a V that swaps weapons
+  // for hours left thousands in its puppet). Not at the change itself: the
+  // item is still leaving its slot then. Never one a hand holds now. As
+  // vanilla's ForceUnequipItemFromPlayer: out of the slot, then RemoveItem.
+  public static func Discard(puppet: ref<GameObject>, away: array<ItemID>) -> Int32 {
+    let transactions = GameInstance.GetTransactionSystem(puppet.GetGame());
+    let right = TandemWeapons.HeldItem(puppet, t"AttachmentSlots.WeaponRight");
+    let left = TandemWeapons.HeldItem(puppet, t"AttachmentSlots.WeaponLeft");
+    let removed = 0;
+    for item in away {
+      if item != right && item != left && transactions.RemoveItem(puppet, item, 1) {
+        removed += 1;
+      }
+    }
+    return removed;
+  }
+
+  // A puppet's hands about to be asked for `right` and `left`: what they put
+  // away before (`away`) is discarded; answers what they put away now, for
+  // the next time.
+  public static func Shed(puppet: ref<GameObject>, away: array<ItemID>, right: TweakDBID, left: TweakDBID) -> array<ItemID> {
+    let discarded = TandemWeapons.Discard(puppet, away);
+    if discarded > 0 {
+      TandemNative.LogDebug(s"weapons: \(discarded) item(s) a puppet's hands put away earlier out of its inventory");
+    }
+    let now: array<ItemID>;
+    let wasRight = TandemWeapons.HeldItem(puppet, t"AttachmentSlots.WeaponRight");
+    let wasLeft = TandemWeapons.HeldItem(puppet, t"AttachmentSlots.WeaponLeft");
+    if TandemWeapons.LeavesHand(wasRight, right) {
+      ArrayPush(now, wasRight);
+    }
+    if TandemWeapons.LeavesHand(wasLeft, left) {
+      ArrayPush(now, wasLeft);
+    }
+    return now;
+  }
+
   // Puts `record` in `slot` on the puppet in place of what was there.
   public static func Hold(puppet: ref<GameObject>, slot: TweakDBID, record: TweakDBID) -> Bool {
     let transactions = GameInstance.GetTransactionSystem(puppet.GetGame());
