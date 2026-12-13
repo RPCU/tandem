@@ -14,6 +14,7 @@
 #include "runtime.hpp"
 #include "story.hpp"
 
+#include "tandem/files.hpp"
 #include "tandem/hostworld.hpp"
 #include "tandem/progress.hpp"
 #include "tandem/vrecord.hpp"
@@ -109,7 +110,7 @@ std::vector<std::string> RecordFiles() {
   std::error_code ec;
   for (const auto &entry :
        std::filesystem::directory_iterator(Runtime::Get().config.vrecordDir, ec)) {
-    auto name = entry.path().filename().string();
+    auto name = log::Shown(entry.path().filename());
     if (entry.is_regular_file(ec) && vrecord::StampOf(name))
       files.push_back(std::move(name));
   }
@@ -551,10 +552,10 @@ struct TandemWorldOverlay : Red::IScriptable {
         // A write cut short: the last-good copy beside it.
         record = vrecord::ReadBest(text, read(std::filesystem::path(path).concat(".bak")));
         if (record)
-          log::Warn("home: {} was cut short: its last-good copy is read", path.string());
+          log::Warn("home: {} was cut short: its last-good copy is read", log::Shown(path));
       }
       if (!record) {
-        log::Warn("home: {} is not a record of ours: left as it is", path.string());
+        log::Warn("home: {} is not a record of ours: left as it is", log::Shown(path));
         continue;
       }
       if (record->applied) {
@@ -755,22 +756,13 @@ bool WriteVRecordFile() {
   if (dir.empty() || story.VRecordFile().empty())
     return false;
   const auto path = dir / story.VRecordFile();
-  const auto tmp = std::filesystem::path(path).concat(".new");
-  {
-    std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
-    out << vrecord::Write(story.VRecord());
-    if (!out)
-      return false;
-  }
   // The write before stays beside it as the last-good copy (a power loss
   // while the file is replaced: vrecord::ReadBest), then the new one takes
-  // its place in one rename.
+  // its place whole (files::WriteWhole: written beside, one rename).
   std::error_code ec;
   std::filesystem::copy_file(path, std::filesystem::path(path).concat(".bak"),
                              std::filesystem::copy_options::overwrite_existing, ec);
-  ec.clear();
-  std::filesystem::rename(tmp, path, ec);
-  if (ec)
+  if (!files::WriteWhole(path, vrecord::Write(story.VRecord())))
     return false;
   vrecord::Put(story.VShelf(), story.VRecordFile(), story.VRecord());
   return true;

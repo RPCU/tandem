@@ -18,6 +18,7 @@
 #include "log.hpp"
 
 #include "tandem/campaigns.hpp"
+#include "tandem/files.hpp"
 
 #include <RedLib.hpp>
 
@@ -62,9 +63,9 @@ void Load(State &state) {
 bool Store(State &state) {
   if (state.file.empty())
     return true;
-  std::ofstream file(state.file, std::ios::trunc);
-  file << campaigns::Format(state.tracker.GetBook());
-  return static_cast<bool>(file);
+  // Whole or not at all: a game that dies while it writes keeps the book
+  // it had (which save is which host's V, the co-op campaigns).
+  return files::WriteWhole(state.file, campaigns::Format(state.tracker.GetBook()));
 }
 } // namespace
 

@@ -535,7 +535,7 @@ bool InstallBoundary(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle hand
   std::filesystem::create_directories(g_path.parent_path(), ec);
   g_out.open(g_path, std::ios::trunc);
   if (!g_out) {
-    log::Warn("golden: could not write {}: no engine-boundary trace", g_path.string());
+    log::Warn("golden: could not write {}: no engine-boundary trace", log::Shown(g_path));
     return false;
   }
   g_out << "# tandem golden boundary 1\n";
@@ -572,7 +572,7 @@ bool InstallBoundary(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle hand
     std::lock_guard _(g_lock);
     g_status = "hooked, waiting for the layout check";
   }
-  log::Info("golden: the script VM's calls hooked (passive until checked): {}", g_path.string());
+  log::Info("golden: the script VM's calls hooked (passive until checked): {}", log::Shown(g_path));
   return true;
 }
 
@@ -601,7 +601,7 @@ bool ArmBoundary() {
     g_armed = true;
   }
   g_on = true;
-  log::Info("golden: engine-boundary trace armed: {}", g_path.string());
+  log::Info("golden: engine-boundary trace armed: {}", log::Shown(g_path));
   return true;
 }
 
@@ -621,20 +621,20 @@ std::string CutBoundary() {
   g_objects.clear();
   if (!g_out) {
     g_on = false;
-    g_status = "stopped: could not write " + g_path.string();
+    g_status = "stopped: could not write " + log::Shown(g_path);
     return "golden: " + g_status;
   }
   g_out << "# tandem golden boundary 1\n";
   g_status = "armed";
   g_on = true;
-  return "golden: a new engine-boundary segment, " + g_path.string();
+  return "golden: a new engine-boundary segment, " + log::Shown(g_path);
 }
 
 std::string BoundaryStatus() {
   std::lock_guard _(g_lock);
   if (g_status == "armed")
     return std::format("armed: {} entries seen, {} written, {} KB, formatting {} ms ({})", g_seen,
-                       g_entries, g_bytes >> 10, g_formatUs / 1000, g_path.string());
+                       g_entries, g_bytes >> 10, g_formatUs / 1000, log::Shown(g_path));
   return g_status;
 }
 

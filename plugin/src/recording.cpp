@@ -53,7 +53,7 @@ void Recording::GameLoaded(proto::Body body) {
     if (!ok)
       return;
     m_writer = std::jthread([this](std::stop_token stop) { Run(stop); });
-    log::Info("recorder: on, in {} (segments of {} min, at most {} MB)", m_dir.string(),
+    log::Info("recorder: on, in {} (segments of {} min, at most {} MB)", log::Shown(m_dir),
               m_segmentUs / 60'000'000, m_maxBytes >> 20);
   } catch (const std::exception &e) {
     log::Warn("recorder: off for this run: {}", e.what());

@@ -222,10 +222,10 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     log::Info("tandem {} loaded (protocol {})", tandem::compat::Build(),
               tandem::proto::kProtocolVersion);
     if (!ownLog)
-      log::Warn("{}: cannot write {}", tandem::instance::kLogVariable, files.log.string());
+      log::Warn("{}: cannot write {}", tandem::instance::kLogVariable, log::Shown(files.log));
     if (files != tandem::instance::Resolve(PluginDirectory(handle), {}))
-      log::Info("instance files: settings {}, commands {}, log {}", files.config.string(),
-                files.command.string(), files.log.empty() ? "RED4ext's" : files.log.string());
+      log::Info("instance files: settings {}, commands {}, log {}", log::Shown(files.config),
+                log::Shown(files.command), files.log.empty() ? "RED4ext's" : log::Shown(files.log));
 
     auto &runtime = Runtime::Get();
     // A release ships its defaults as tandem.default.ini and never the
@@ -235,7 +235,7 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
       std::error_code ec;
       if (!std::filesystem::exists(files.config, ec) && std::filesystem::exists(defaults, ec) &&
           std::filesystem::copy_file(defaults, files.config, ec))
-        log::Info("{} created from tandem.default.ini", files.config.filename().string());
+        log::Info("{} created from tandem.default.ini", log::Shown(files.config.filename()));
     }
     runtime.config = LoadConfig(files.config);
     runtime.directOn = runtime.config.direct;

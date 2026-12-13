@@ -584,7 +584,7 @@ Config LoadConfig(const std::filesystem::path &path) {
   config.file = path;
   std::ifstream file(path);
   if (!file) {
-    log::Info("no {}, staying offline", path.filename().string());
+    log::Info("no {}, staying offline", log::Shown(path.filename()));
     return config;
   }
 

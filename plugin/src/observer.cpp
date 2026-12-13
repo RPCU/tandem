@@ -93,7 +93,7 @@ void Observer::Configure(Settings settings) {
   std::error_code error;
   std::filesystem::create_directories(m_settings.dir / "captures", error);
   if (error) {
-    log::Warn("observer: off, {} cannot be made: {}", m_settings.dir.string(), error.message());
+    log::Warn("observer: off, {} cannot be made: {}", log::Shown(m_settings.dir), error.message());
     return;
   }
   Prune();
@@ -103,7 +103,7 @@ void Observer::Configure(Settings settings) {
   log::g_observe.store(true);
   log::Info("observer: on, session-{}.tsv in {} (drift {:.1f} m, frames over {} ms, {} captures "
             "at most)",
-            m_stamp, m_settings.dir.string(), m_settings.driftMetres, m_settings.frameMs,
+            m_stamp, log::Shown(m_settings.dir), m_settings.driftMetres, m_settings.frameMs,
             m_settings.maxCaptures);
 }
 
@@ -418,7 +418,7 @@ std::string Observer::Status() {
       lines ? static_cast<double>(m_lineNs.load()) / 1000.0 / static_cast<double>(lines) : 0.0,
       static_cast<double>(m_lineMaxNs.load()) / 1000.0,
       frames ? static_cast<double>(m_gameNs.load()) / 1000.0 / static_cast<double>(frames) : 0.0,
-      frames, m_stamp, m_settings.dir.string());
+      frames, m_stamp, log::Shown(m_settings.dir));
 }
 
 // ---- the writer ----
@@ -545,7 +545,7 @@ void Observer::WriteCapture(const Pending &pending) {
   std::ofstream file(path, std::ios::trunc);
   if (!file) {
     log::Warn("observer: capture {} not written: {} cannot be opened", pending.number,
-              path.string());
+              log::Shown(path));
     return;
   }
   file << std::format("tandem observer capture {}: {} (severity {:.0f})\n", pending.number,

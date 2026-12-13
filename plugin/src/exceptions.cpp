@@ -59,7 +59,7 @@ std::string PathOf(const exceptions::Entry &entry) {
 } // namespace
 
 void LoadExceptions(const std::filesystem::path &file, const Config &config) {
-  g_file = file.filename().string();
+  g_file = log::Shown(file.filename());
   exceptions::List list;
   std::size_t fromFile = 0;
   if (std::ifstream in(file); in) {

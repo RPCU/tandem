@@ -34,6 +34,15 @@ inline bool Enabled(Level level) {
 // The observer (observer.hpp, observing.hpp) takes every line, debug ones
 // too, whatever the level: on, a line below the level is still formatted for it.
 
+// A path for a log line or a file's name as text: its UTF-8 bytes. Never
+// path::string(): on Windows it converts to the system's code page and
+// throws on a character that page lacks (a game installed under a folder
+// named in another alphabet), on whatever thread wrote the line.
+inline std::string Shown(const std::filesystem::path &path) {
+  const auto text = path.u8string();
+  return {text.begin(), text.end()};
+}
+
 // The log file of our own (started empty); false when it cannot be written.
 bool OpenFile(const std::filesystem::path &path);
 void CloseFile();
