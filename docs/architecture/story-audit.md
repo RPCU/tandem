@@ -16,10 +16,10 @@ reading of the scripts; where both speak, this one counts the data.
 - reads the archive cache (`~/.cache/tandem/archive`: 4,643 phase and
   quest files, 7,639 scenes) and the TweakDB (`tools/archive/tweakdb.py`:
   a record's gameplay tags);
-- reads each rule **from the sources**, never a copy: the phase lists
-  (`openworld.hpp`), `kGatingNodes` (`story.hpp`), the record kinds
-  (`records.cpp`), `kCharacters` and `kStoryWriters` (`engine/quests.cpp`),
-  `private_actors`' default (`dist/tandem.ini`), `conversations.inc`,
+- reads each rule **from the sources**, never a copy: the exception
+  file (`dist/exceptions.txt`: the phase lists, the private actors and
+  scenes), `kGatingNodes` (`story.hpp`), the record kinds (`records.cpp`),
+  `kCharacters` and `kStoryWriters` (`engine/quests.cpp`), `conversations.inc`,
   `host_world_catalog.inc`. A rule that moves stops the tool by name;
 - builds every phase instance from the game's two roots
   (`base\quest\cyberpunk2077.quest`, `ep1\quest\ep1.quest`; 3,367 files
@@ -86,8 +86,8 @@ its doctest.
 3. **A joytoy's scene was not private** (fixed). The four joytoy scenes
    (`hey_gle_prostitute_female`, `_male`, `wbr_jpn_prostitute_female`,
    `_male`: vendorsOpenWorld, they undress V) cast one actor named
-   `Prostitute`; the default list's `joytoy` named none. `prostitute` joins
-   `private_actors`' default.
+   `Prostitute`; the exception file's `actor joytoy` named none: the line is now
+   `actor prostitute`.
 4. **The romances' sex scenes are played to guests** (open). The rule wants
    a partner and two actors at most, in a side or minor quest's scene. The
    scenes cast more: `sq027_06_panzer.scene` (Panam: 13 actors, the whole
@@ -109,7 +109,7 @@ its doctest.
    host plays `sq027_06_panzer` to its end with a guest beside it.
 5. **A guest's own game plays `mq059` and part of `mq044`** (open). They
    hang under `base\quest\bugfixing\open_world_bugfixing.questphase`, an
-   open-world phase of `kWorldPhases` (Codeware's list): every phase under
+   open-world phase of the exception file (a `phase … world` line, Codeware's list): every phase under
    it runs on a frozen guest. `mq059` whole: 78 journal nodes, El
    Capitan's messages, a chase, its reward; `mq044_main` through
    `sts_glen_bugfixing` (8); `regina_bugfixing` writes `mq043`'s journal
