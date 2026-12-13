@@ -361,6 +361,27 @@ visible, transitionTime)` (final.reds:14006, a
   "faded" by it stays whole until its meshes are hidden
   (`IVisualComponent.TemporaryHide`), and one shown is animated out of view
   from then on. [2.51-offline]
+- **The drawn fade the game has: `enteventsSetDissolveVisibility`**
+  (2026-12-13, 2.51's exe and RTTI dump; not run). An entity event (RTTI:
+  parent `redEvent`, 0x48 bytes, vtable `0x1446903F0`, no reflected field;
+  Codeware imports the class to scripts, empty). Three places build it and
+  queue it on an entity (its event queue at +0xD8), each writing three
+  bytes after the event's 0x40: +0x40 visible, +0x41 the source, always 3,
+  +0x42 a kind: `0x142784330` hides (0, 3, kind 0) and notes the time in a
+  list of its system (a timed removal after the dissolve: a despawn),
+  `0x1427AEA7A` shows (1, 3, kind 1), `0x1427538B0` shows (1, 3, kind 2).
+  The spawn and despawn dissolve of the game's characters, by all signs
+  (`entAppearanceDissolveFinishEvent` and the mesh components'
+  `visibilityAnimationParam` are its other ends). No script can fill the
+  three bytes: a fade for a puppet is a native that makes the event (class
+  size 0x48 checked, a feature of its own in `access.cpp`), handed to the
+  script to queue on the body and, if they do not follow it, on each item
+  entity. To learn in game first: what the handler does on a body the
+  population system does not manage, how long it takes, the two show kinds,
+  whether item entities follow. Scripts have no other entity fade (2.51's
+  scripts searched: only UI, decals, the AV's `cloak_on`/`cloak_off` effects
+  and the Cloaked status effects' materials, which stay half seen).
+  [2.51-offline]
 - To check in game: the log's `scenes: 0x… is private (…)` lines for a
   vendor chat, Judy's or Panam's romance scenes, a main quest scene with
   Judy (must be important); the category of a few known scenes.
