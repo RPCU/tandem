@@ -148,6 +148,7 @@ is 1.28.13's zip: 1.29.0-beta.2's `ArchiveXL.archive` is the same file
 | Pin | Patch | Why |
 | --- | --- | --- |
 | red4ext | `ShowLastErrorMessage`'s default `L""` | clang checks a template's unused default argument (`""` is no `wstring_view`) |
+| red4ext | `Compat250`: the SDK hashes 2.51 removed, answered for 2.50 plugins | below, "2.50 plugins on 2.51" |
 | codeware, tweakxl, archivexl | `using ERTTIType` in `namespace Red` (`lib/Red/Alias.hpp`) | clang refuses `Red::ERTTIType` found twice through `Red`'s using-directives |
 | codeware, tweakxl, archivexl | `set_version` in `xmake.lua` | the version of the beta release built from the pin (below, "Game patch 2.51") |
 | codeware, tweakxl, archivexl | `RED4EXT_INLINE` on `PackageLayoutLoader(void*, uint32_t)` (their RED4ext.SDK's `Package-inl.hpp`) | a definition in a header without `inline`: cl compiles it into the precompiled header's object alone, clang into every file (duplicate symbols). `-fpch-codegen` (cl's model) emits every inline function of the header too, and some name a pure virtual destructor never defined |
@@ -197,6 +198,30 @@ State on 2026-12-13 (research `re.md` §13.314, "Upstream's ports"):
 - **RED4ext**: upstream's `master` (2.51 support, no release yet).
 
 A missing hash would show as a RED4ext message box at the first use.
+
+### 2.50 plugins on 2.51
+
+Plugins built for 2.50 (the player's own mods, most not updated, many
+closed source) carry the 2.50 SDK: at its first use of one of the 25 gone
+hashes, `RED4ext_ResolveAddress` answered 0 and the SDK ended the game
+("Failed to find the address for the hash (4201325776)":
+`CGlobalFunction_ctor`, LoadBegone 3.4.0). Our RED4ext answers them
+(`src/dll/Compat250.cpp`, reached from `Addresses::Resolve` when the game's
+library lacks a hash):
+
+- the 5 functions that moved: the 2.51 hash's address (`CClass_sub_80`,
+  `CClass_sub_88`, `Handle_DecWeakRef`, `JobHandle_dtor`,
+  `JobQueue_SyncWait`);
+- the other 20 (inlined on 2.51, and `CString_ctor_span`, whose 2.51 hash
+  only assigns): a function in `RED4ext.dll` with the 2.50 function's
+  signature, read from that function in the 2.50 exe, doing what 2.51's
+  inlined copies do (the SDK's 2.51 series, above).
+
+The log names each bridged hash once ("2.50 hash 0x… (Name) bridged to
+…"): which old plugins rely on it. None of the 25 is data. Not bridged:
+a hash a plugin uses of its own (Codeware's 89 gone ones in an old
+Codeware, any plugin's own address table): those need the plugin
+updated; an unknown hash still answers 0.
 
 ## In the release
 

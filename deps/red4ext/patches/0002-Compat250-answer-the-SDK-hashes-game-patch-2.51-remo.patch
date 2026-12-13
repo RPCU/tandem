@@ -1,0 +1,499 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tandem <tandem@invalid>
+Date: Sun, 13 Dec 2026 12:50:33 +0100
+Subject: [PATCH 2/2] Compat250: answer the SDK hashes game patch 2.51 removed,
+ for 2.50 plugins
+
+Plugins built for 2.50 resolve RED4ext.SDK's hashes through RED4ext_ResolveAddress; 25 are gone on
+2.51 and the SDK in such a plugin ends the game on a 0 ("Failed to find the address for the hash
+(4201325776)", CGlobalFunction_ctor, LoadBegone 3.4.0). When the game's library lacks a hash,
+Addresses::Resolve now asks Compat250, which logs each bridged hash once at info level and answers:
+
+- moved (same function, new hash; proof: the old hash named a jmp thunk to it on 2.50, or the same
+  vtable slot): CClass_sub_80 -> 0x4F59184B, CClass_sub_88 -> 0x83DD18F1, Handle_DecWeakRef ->
+  0xE6CF17E4, JobHandle_dtor -> 0x5C900795, JobQueue_SyncWait -> 0x8A38109C;
+- inlined everywhere on 2.51 (and CString_ctor_span, whose 2.51 hash only assigns): a function here
+  with the 2.50 function's signature, read from its code in the 2.50 exe (address in each comment),
+  doing what the 2.51 inlined copies do through hashes that exist on 2.51: CString_ctor_span,
+  CStackFrame_dtor, CGlobalFunction_ctor, CClassStaticFunction_ctor,
+  CommandListContext_FlushPendingBarriers, CRTTIScriptReferenceType_ctor/_Set,
+  Allocator_CreateResource, ISerializable_Unregister, JobHandle_Join, JobInternalHandle_Acquire,
+  JobQueue_ctor_FromGroup, Memory_Vault_Free, Memory_PoolStorage_OOM, ObjectPackageReader_ctor
+  (EntityLayoutLoader_ctor), ResourceLoader_IssueLoadingRequestByPath, ResourceReference_Fetch,
+  ResourceToken_dtor, ResourceToken_CancelUnk38, TweakDB_Get.
+
+None of the 25 is data. Any other missing hash still answers 0.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+
+diff --git a/src/dll/Addresses.cpp b/src/dll/Addresses.cpp
+index ba68f0d..6bd5fe5 100644
+--- a/src/dll/Addresses.cpp
++++ b/src/dll/Addresses.cpp
+@@ -1,4 +1,5 @@
+ #include "Addresses.hpp"
++#include "Compat250.hpp"
+ #include "Utils.hpp"
+ 
+ #include <RED4ext/Relocation.hpp>
+@@ -38,7 +39,8 @@ std::uintptr_t Addresses::Resolve(std::uint32_t aHash) const
+     const auto it = m_addresses.find(aHash);
+     if (it == m_addresses.end())
+     {
+-        return 0;
++        // A hash of RED4ext.SDK that game patch 2.51 removed, asked by a plugin built for 2.50.
++        return Compat250::Resolve(aHash);
+     }
+ 
+     const auto address = it->second;
+diff --git a/src/dll/Compat250.cpp b/src/dll/Compat250.cpp
+new file mode 100644
+index 0000000..f135395
+--- /dev/null
++++ b/src/dll/Compat250.cpp
+@@ -0,0 +1,426 @@
++#include "Compat250.hpp"
++#include "Addresses.hpp"
++
++#include <RED4ext/JobQueue.hpp>
++#include <RED4ext/RTTITypes.hpp>
++#include <RED4ext/ResourceLoader.hpp>
++#include <RED4ext/TweakDB.hpp>
++
++#include <spdlog/spdlog.h>
++
++#include <atomic>
++#include <cstring>
++
++// Every replacement below has the signature of the 2.50 function at the old hash (Cyberpunk2077.exe 3.0.88.46235,
++// its address given), read from that function's code, and does what the copies inlined in 2.51 (3.0.88.65183) do,
++// through hashes that exist on 2.51. Offsets are those of both versions (measured on 2.51 in RED4ext.SDK's 2.51
++// series, which does the same inline).
++
++namespace
++{
++std::uintptr_t Game(std::uint32_t aHash)
++{
++    return Addresses::Instance()->Resolve(aHash);
++}
++
++template<typename T>
++T Fn(std::uint32_t aHash)
++{
++    return reinterpret_cast<T>(Game(aHash));
++}
++
++template<typename T = std::uint64_t>
++T& At(void* aBase, std::uintptr_t aOffset)
++{
++    return *reinterpret_cast<T*>(reinterpret_cast<std::uintptr_t>(aBase) + aOffset);
++}
++
++namespace H251
++{
++constexpr std::uint32_t CString_Assign = 0xD30B0AF4;          // (CString*, const char*, uint32_t)
++constexpr std::uint32_t CStackFrame_DestructUnk68 = 0x1DE42CBA; // the call map's destructor
++constexpr std::uint32_t Function_ctor = 0xD6550B7D;           // rtti::Function(this, CName, CName, uint32_t)
++constexpr std::uint32_t Function_RegIndex = 0xF4D5130C;       // uint32_t
++constexpr std::uint32_t OpcodeHandlers = 0x39532858;          // void*[]
++constexpr std::uint32_t GlobalFunction_vtbl = 0xD8D00C4E;
++constexpr std::uint32_t ClassFunction_vtbl = 0xD9550C55;      // the static functions' too
++constexpr std::uint32_t AllocatorPimpl_CreateResource = 0xD8522AB9;
++constexpr std::uint32_t ISerializable_Registry = 0x988210D1;  // uint8_t*: lock at 0, set at 8, enabled at 0x38
++constexpr std::uint32_t SpinLock_Lock = 0xF1C20CB2;
++constexpr std::uint32_t ISerializable_RegistryErase = 0x97774BC7; // (set*, out[0x18], const uint64_t*)
++constexpr std::uint32_t JobHandle_ctor = 0x7D1C08AB;          // (JobHandle*, uintptr_t)
++constexpr std::uint32_t JobHandle_dtor = 0x5C900795;
++constexpr std::uint32_t JobQueue_ctor_FromParams = 0x82BD14F8; // (JobQueue*, uint8_t, uint8_t, uint64_t)
++constexpr std::uint32_t Vault_FreeSmall = 0xA525152F;         // (Vault*, AllocationResult*)
++constexpr std::uint32_t Vault_FreeMedium = 0x29601732;        // (Vault* + 0xCD80, AllocationResult*)
++constexpr std::uint32_t Vault_FreeLarge = 0x2F12131A;         // (Vault* + 0xCE40, AllocationResult*)
++constexpr std::uint32_t OOMHandler_Report = 0x3EEA17F9;       // (handler, handle, id, size, alignment)
++constexpr std::uint32_t HandleAllocateFailure = 0xB7BD1143;   // (id, unused, size, alignment)
++constexpr std::uint32_t ObjectPackageReader_vtbl = 0xB5AE0B26;
++constexpr std::uint32_t ResourceLoader_IssueLoadingRequest = 0x8CF73CC3; // (loader, token&, const request*)
++constexpr std::uint32_t ResourceReference_EnsureLoaded = 0x78401037;
++constexpr std::uint32_t Handle_Empty = 0xB1D6110D;            // the empty Handle Get returns without a token
++constexpr std::uint32_t Handle_dtor = 0xAAF11989;             // a strong Handle's destructor
++constexpr std::uint32_t TokenArray_dtor = 0xFCC8261A;         // DynArray<SharedPtr<ResourceToken>>'s destructor
++constexpr std::uint32_t ResourceToken_DestructUnk38 = 0xE4551DBE;
++constexpr std::uint32_t Handle_DecWeakRef = 0xE6CF17E4;
++constexpr std::uint32_t IO_Flags = 0x50E00F6D;                // uint32_t, bit 3: requests are not cancelled
++} // namespace H251
++
++// 0x140435A44: CString* (CString*, const char*, uint32_t). Clears the allocator (0x18), text and length, assigns.
++void* CString_ctor_span(void* aThis, const char* aText, std::uint32_t aLength)
++{
++    At(aThis, 0x18) = 0;
++    At<std::uint8_t>(aThis, 0) = 0;
++    At<std::uint32_t>(aThis, 0x14) = 0;
++    static const auto assign = Fn<void* (*)(void*, const char*, std::uint32_t)>(H251::CString_Assign);
++    assign(aThis, aText, aLength);
++    return aThis;
++}
++
++// 0x14263D304: void (CStackFrame*): add rcx, 0x68; jmp to the call map's destructor.
++void CStackFrame_dtor(void* aThis)
++{
++    static const auto dtor = Fn<void (*)(void*)>(H251::CStackFrame_DestructUnk68);
++    dtor(reinterpret_cast<std::uint8_t*>(aThis) + 0x68);
++}
++
++std::uint32_t RegisterHandler(void* aHandler)
++{
++    static const auto nextIndex = Fn<std::uint32_t*>(H251::Function_RegIndex);
++    static const auto handlers = Fn<void**>(H251::OpcodeHandlers);
++    const auto index = *nextIndex + 0xFF;
++    ++*nextIndex;
++    handlers[index] = aHandler;
++    return index;
++}
++
++void ConstructFunction(void* aThis, std::uint64_t aFullName, std::uint64_t aShortName, std::uint32_t aFlags,
++                       std::uint32_t aVtbl)
++{
++    static const auto ctor =
++        Fn<void (*)(void*, std::uint64_t, std::uint64_t, std::uint32_t)>(H251::Function_ctor);
++    ctor(aThis, aFullName, aShortName, aFlags);
++    At<std::uintptr_t>(aThis, 0) = Game(aVtbl);
++}
++
++// 0x140B488F8: NativeGlobalFunction* (this, CName fullName, CName shortName, handler).
++void* CGlobalFunction_ctor(void* aThis, std::uint64_t aFullName, std::uint64_t aShortName, void* aHandler)
++{
++    ConstructFunction(aThis, aFullName, aShortName, 3, H251::GlobalFunction_vtbl);
++    At<std::uint32_t>(aThis, 0xF0) = RegisterHandler(aHandler);
++    return aThis;
++}
++
++// 0x140B48950: NativeStaticFunction* (this, CClass* parent, CName fullName, CName shortName, handler, flags).
++void* CClassStaticFunction_ctor(void* aThis, void* aParent, std::uint64_t aFullName, std::uint64_t aShortName,
++                                void* aHandler, std::uint32_t aFlags)
++{
++    ConstructFunction(aThis, aFullName, aShortName, aFlags | 3, H251::ClassFunction_vtbl);
++    At<void*>(aThis, 0xF0) = aParent;
++    At<std::uint32_t>(aThis, 0xF8) = RegisterHandler(aHandler);
++    return aThis;
++}
++
++// 0x1403E3BB4: void (CommandListContext*). ResourceBarrier(count, barriers) on the command list (0x30) when
++// barriers are pending (DynArray at 0x528, size at 0x534), then none.
++void CommandListContext_FlushPendingBarriers(void* aThis)
++{
++    const auto count = At<std::uint32_t>(aThis, 0x534);
++    if (count)
++    {
++        auto commandList = At<void*>(aThis, 0x30);
++        using ResourceBarrier_t = void (*)(void*, std::uint32_t, const void*);
++        reinterpret_cast<ResourceBarrier_t>((*reinterpret_cast<void***>(commandList))[0xD0 / 8])(
++            commandList, count, At<void*>(aThis, 0x528));
++        At<std::uint32_t>(aThis, 0x534) = 0;
++    }
++}
++
++// 0x1403CD354: CRTTIScriptReferenceType* (memory, rtti::IType* innerType).
++void* CRTTIScriptReferenceType_ctor(void* aThis, void* aInnerType)
++{
++    return RED4ext::CRTTIScriptReferenceType::New(aThis, aInnerType);
++}
++
++// 0x1403C9CA8: void (CRTTIScriptReferenceType*, rtti::IType* type, const void* value).
++void CRTTIScriptReferenceType_Set(RED4ext::CRTTIScriptReferenceType* aThis, RED4ext::rtti::IType* aType,
++                                  const void* aValue)
++{
++    aThis->Set(aType, aValue);
++}
++
++// 0x1403490F4: HRESULT (D3D12MA::Allocator*, const ALLOCATION_DESC*, const D3D12_RESOURCE_DESC*,
++// D3D12_RESOURCE_STATES, const D3D12_CLEAR_VALUE*, Allocation**, REFIID, void**): AllocatorPimpl's (m_Pimpl at
++// 0x10) with a CREATE_RESOURCE_PARAMS of type 1 (0x30 bytes on 2.51).
++std::int32_t Allocator_CreateResource(void* aThis, const void* aAllocDesc, const void* aResourceDesc,
++                                      std::uint32_t aInitialState, const void* aClearValue, void** aAllocation,
++                                      const void* aRiid, void** aResource)
++{
++    if (!aAllocDesc || !aResourceDesc || !aAllocation)
++    {
++        return static_cast<std::int32_t>(0x80070057); // E_INVALIDARG
++    }
++
++    struct
++    {
++        std::uint32_t type;
++        const void* resourceDesc;
++        std::uint32_t initialState;
++        const void* clearValue;
++        std::uint64_t unk20[2];
++    } params{1, aResourceDesc, aInitialState, aClearValue, {}};
++    static_assert(sizeof(params) == 0x30);
++
++    using func_t = std::int32_t (*)(void*, const void*, const void*, void**, const void*, void**);
++    static const auto func = Fn<func_t>(H251::AllocatorPimpl_CreateResource);
++    return func(At<void*>(aThis, 0x10), aAllocDesc, &params, aAllocation, aRiid, aResource);
++}
++
++// 0x1420050B0: void (ISerializable* (unused), uint64_t id). When the registry is enabled, erase the id from its
++// set under its spin lock (released by writing 0).
++void ISerializable_Unregister(void*, std::uint64_t aId)
++{
++    static const auto registry = Fn<std::uint8_t**>(H251::ISerializable_Registry);
++    static const auto lock = Fn<void (*)(volatile std::uint8_t*)>(H251::SpinLock_Lock);
++    static const auto erase = Fn<void (*)(void*, void*, const std::uint64_t*)>(H251::ISerializable_RegistryErase);
++
++    auto set = *registry;
++    if (set[0x38])
++    {
++        lock(set);
++        std::uint8_t result[0x20]; // the erase's out value (0x18 bytes), unused
++        erase(set + 8, result, &aId);
++        InterlockedExchange8(reinterpret_cast<volatile char*>(set), 0);
++    }
++}
++
++// 0x140271EDC: void (JobHandle*, const JobHandle&).
++void JobHandle_Join(RED4ext::JobHandle* aThis, const RED4ext::JobHandle& aOther)
++{
++    aThis->Join(aOther);
++}
++
++// 0x140273008: JobInternalHandle* (unused, uintptr_t): a new internal handle, as JobHandle's constructor makes.
++void* JobInternalHandle_Acquire(void*, std::uintptr_t aUnk)
++{
++    static const auto ctor = Fn<void* (*)(void**, std::uintptr_t)>(H251::JobHandle_ctor);
++    void* internal = nullptr;
++    ctor(&internal, aUnk);
++    return internal;
++}
++
++// 0x1402746D8: JobQueue* (JobQueue*, const JobGroup&): the constructor from params with the group's params (0x30),
++// its handle's (handle at 0x20, internal's params at 0x21, unk10), then the group's handle at 0x20.
++void* JobQueue_ctor_FromGroup(void* aThis, const void* aGroup)
++{
++    static const auto ctor =
++        Fn<void* (*)(void*, std::uint8_t, std::uint8_t, std::uint64_t)>(H251::JobQueue_ctor_FromParams);
++
++    auto group = const_cast<void*>(aGroup);
++    auto groupInternal = *At<void**>(group, 0x20); // the group's JobHandle* -> its internal handle
++    ctor(aThis, At<std::uint8_t>(group, 0x30), At<std::uint8_t>(groupInternal, 0x21), At(groupInternal, 0x10));
++    At(aThis, 0x20) = At(group, 0x20);
++    return aThis;
++}
++
++// 0x140275124: void (Vault*, AllocationResult&). One of the vault's three allocators by the memory's range.
++void Vault_Free(void* aVault, void* aAllocation)
++{
++    using func_t = void (*)(void*, void*);
++    static const auto freeSmall = Fn<func_t>(H251::Vault_FreeSmall);
++    static const auto freeMedium = Fn<func_t>(H251::Vault_FreeMedium);
++    static const auto freeLarge = Fn<func_t>(H251::Vault_FreeLarge);
++
++    const auto memory = At<std::uintptr_t>(aAllocation, 0);
++    auto isIn = [aVault, memory](std::uintptr_t aBegin, std::uintptr_t aEnd)
++    {
++        const auto begin = At<std::uintptr_t>(aVault, aBegin);
++        return memory - begin < At<std::uintptr_t>(aVault, aEnd) - begin;
++    };
++
++    auto vault = reinterpret_cast<std::uint8_t*>(aVault);
++    if (isIn(0xC900, 0xC908))
++    {
++        freeSmall(vault, aAllocation);
++    }
++    else if (isIn(0xCDA8, 0xCDB0))
++    {
++        freeMedium(vault + 0xCD80, aAllocation);
++    }
++    else
++    {
++        freeLarge(vault + 0xCE40, aAllocation);
++    }
++}
++
++// 0x14260F498: red::memory::HandleAllocateFailure(PoolStorage*, size, alignment). The pool's handler (0x18)
++// reports with its handle (0x20) and id (0x24); without one, the game's default handler, which has no hash: 2.51's
++// HandleAllocateFailure(id, unused, size, alignment) reports through the memory system's global one instead.
++void PoolStorage_OOM(void* aStorage, std::uint64_t aSize, std::uint32_t aAlignment)
++{
++    static const auto report =
++        Fn<void (*)(void*, std::uint32_t, std::uint32_t, std::uint64_t, std::uint32_t)>(H251::OOMHandler_Report);
++    static const auto fail = Fn<void (*)(std::uint32_t, void*, std::uint64_t, std::uint32_t)>(H251::HandleAllocateFailure);
++
++    auto handler = At<void*>(aStorage, 0x18);
++    if (handler)
++    {
++        report(handler, At<std::uint32_t>(aStorage, 0x20), At<std::uint32_t>(aStorage, 0x24), aSize, aAlignment);
++    }
++    else
++    {
++        fail(At<std::uint32_t>(aStorage, 0x24), nullptr, aSize, aAlignment);
++    }
++}
++
++// 0x140715E78: ObjectPackageReader* (this) (EntityLayoutLoader in psiberx's SDK): its vtable, zeroed fields, 0xFFFF
++// at 0x18.
++void* ObjectPackageReader_ctor(void* aThis)
++{
++    std::memset(aThis, 0, 0x84);
++    At<std::uintptr_t>(aThis, 0) = Game(H251::ObjectPackageReader_vtbl);
++    At<std::uint16_t>(aThis, 0x18) = 0xFFFF;
++    return aThis;
++}
++
++// 0x1406269B0: SharedPtr<ResourceToken>& (ResourceLoader*, SharedPtr<ResourceToken>&, ResourcePath): a default
++// request for the path, issued.
++void* ResourceLoader_IssueLoadingRequestByPath(void* aThis, void* aToken, std::uint64_t aPath)
++{
++    static const auto issue = Fn<void* (*)(void*, void*, const void*)>(H251::ResourceLoader_IssueLoadingRequest);
++    RED4ext::ResourceRequest request(RED4ext::ResourcePath{aPath});
++    issue(aThis, aToken, &request);
++    return aToken;
++}
++
++// 0x14032CF98: Handle<CResource>* (ResourceReference*): EnsureLoaded, then the token's (0x8) resource (0x28), or
++// the empty handle.
++void* ResourceReference_Fetch(void* aThis)
++{
++    static const auto ensureLoaded = Fn<void (*)(void*)>(H251::ResourceReference_EnsureLoaded);
++    static const auto empty = Fn<void*>(H251::Handle_Empty);
++    ensureLoaded(aThis);
++    auto token = At<std::uint8_t*>(aThis, 8);
++    return token ? token + 0x28 : empty;
++}
++
++// 0x140CD3B40: void (IO::IOContext*): RequestCancel. Unless the IO flags have bit 3, the context's id (0x88) is -1
++// or it is cancelled already (0x96): mark it, then its request's (0x38) vfunc 2.
++void ResourceToken_CancelUnk38(void* aContext)
++{
++    static const auto flags = Fn<std::uint32_t*>(H251::IO_Flags);
++    if ((*flags & 8) || At<std::int64_t>(aContext, 0x88) == -1 || At<std::uint8_t>(aContext, 0x96))
++    {
++        return;
++    }
++
++    At<std::uint8_t>(aContext, 0x96) = 1;
++    auto request = At<void*>(aContext, 0x38);
++    if (request)
++    {
++        reinterpret_cast<void (*)(void*)>((*reinterpret_cast<void***>(request))[2])(request);
++    }
++}
++
++// 0x1404B9834: void (ResourceToken*). Cancel the request (0x38) when not finished (0x58 and 0x5C both 0), then the
++// members' destructors in the 2.50 order: job (0x50), request (0x38), resource (0x28), dependencies (0x10), self
++// (0, a weak pointer).
++void ResourceToken_dtor(void* aThis)
++{
++    using func_t = void (*)(void*);
++    static const auto jobDtor = Fn<func_t>(H251::JobHandle_dtor);
++    static const auto destructUnk38 = Fn<func_t>(H251::ResourceToken_DestructUnk38);
++    static const auto handleDtor = Fn<func_t>(H251::Handle_dtor);
++    static const auto arrayDtor = Fn<func_t>(H251::TokenArray_dtor);
++    static const auto decWeakRef = Fn<func_t>(H251::Handle_DecWeakRef);
++
++    auto token = reinterpret_cast<std::uint8_t*>(aThis);
++    if (At<std::int32_t>(token, 0x58) == 0 && At<std::uint8_t>(token, 0x5C) == 0)
++    {
++        ResourceToken_CancelUnk38(At<void*>(token, 0x38));
++    }
++
++    jobDtor(token + 0x50);
++    destructUnk38(token + 0x38);
++    handleDtor(token + 0x28);
++    arrayDtor(token + 0x10);
++    decWeakRef(token);
++}
++
++// 0x1403EE290: TweakDB* (): the instance, created first if need be.
++RED4ext::TweakDB* TweakDB_Get()
++{
++    return RED4ext::TweakDB::Get();
++}
++
++struct Bridge
++{
++    std::uint32_t oldHash;
++    const char* name;
++    std::uint32_t newHash; // a moved function: its 2.51 hash
++    void* replacement;     // an inlined one: ours
++    std::atomic<bool> logged;
++};
++
++#define MOVED(hash, name, newHash) {hash, #name, newHash, nullptr, {}}
++#define REPLACED(hash, name) {hash, #name, 0, reinterpret_cast<void*>(&name), {}}
++
++Bridge g_bridges[] = {
++    MOVED(0x11D11B0C, CClass_sub_80, 0x4F59184B),
++    MOVED(0x4BDF1BB2, CClass_sub_88, 0x83DD18F1),
++    MOVED(0x333B1404, Handle_DecWeakRef, 0xE6CF17E4),
++    MOVED(0x9E480A2E, JobHandle_dtor, 0x5C900795),
++    MOVED(0xD9AD0C00, JobQueue_SyncWait, 0x8A38109C),
++    REPLACED(0x7B210877, CString_ctor_span),
++    REPLACED(0x952E09D3, CStackFrame_dtor),
++    REPLACED(0xFA6B24D0, CGlobalFunction_ctor),
++    REPLACED(0xAE122A97, CClassStaticFunction_ctor),
++    REPLACED(0xA61D15E0, CommandListContext_FlushPendingBarriers),
++    REPLACED(0xCB8A115C, CRTTIScriptReferenceType_ctor),
++    REPLACED(0x22EE172F, CRTTIScriptReferenceType_Set),
++    REPLACED(0x958134E8, Allocator_CreateResource),
++    REPLACED(0x705514DC, ISerializable_Unregister),
++    REPLACED(0x9C9C097C, JobHandle_Join),
++    REPLACED(0x6EFF1BD2, JobInternalHandle_Acquire),
++    REPLACED(0x0E750D4B, JobQueue_ctor_FromGroup),
++    {0x33421332, "Memory_Vault_Free", 0, reinterpret_cast<void*>(&Vault_Free), {}},
++    {0xD54F163A, "Memory_PoolStorage_OOM", 0, reinterpret_cast<void*>(&PoolStorage_OOM), {}},
++    REPLACED(0xD84A0C12, ObjectPackageReader_ctor),
++    REPLACED(0x4A863580, ResourceLoader_IssueLoadingRequestByPath),
++    REPLACED(0xB69D158E, ResourceReference_Fetch),
++    REPLACED(0x9A5F0A0D, ResourceToken_dtor),
++    REPLACED(0xF6E20CE6, ResourceToken_CancelUnk38),
++    REPLACED(0x36800DE4, TweakDB_Get),
++};
++} // namespace
++
++std::uintptr_t Compat250::Resolve(std::uint32_t aHash)
++{
++    for (auto& bridge : g_bridges)
++    {
++        if (bridge.oldHash != aHash)
++        {
++            continue;
++        }
++
++        const auto address =
++            bridge.replacement ? reinterpret_cast<std::uintptr_t>(bridge.replacement) : Game(bridge.newHash);
++        if (!bridge.logged.exchange(true))
++        {
++            if (bridge.replacement)
++            {
++                spdlog::info("2.50 hash {:#x} ({}) bridged to RED4ext's replacement", aHash, bridge.name);
++            }
++            else
++            {
++                spdlog::info("2.50 hash {:#x} ({}) bridged to the 2.51 hash {:#x}", aHash, bridge.name,
++                             bridge.newHash);
++            }
++        }
++
++        return address;
++    }
++
++    return 0;
++}
+diff --git a/src/dll/Compat250.hpp b/src/dll/Compat250.hpp
+new file mode 100644
+index 0000000..0e2712f
+--- /dev/null
++++ b/src/dll/Compat250.hpp
+@@ -0,0 +1,13 @@
++#pragma once
++
++#include <cstdint>
++
++// Plugins built for game patch 2.50 resolve RED4ext.SDK's address hashes through RED4ext_ResolveAddress. 25 of
++// them are gone on 2.51 (moved, or inlined everywhere), and the SDK inside such a plugin ends the game on a 0.
++// Compat250 answers those 25: a moved function's new address, or a replacement compiled here with the 2.50
++// function's signature that does what 2.51's inlined copies do.
++namespace Compat250
++{
++// The address standing in for a 2.50 hash the game's library lacks, or 0.
++std::uintptr_t Resolve(std::uint32_t aHash);
++} // namespace Compat250
