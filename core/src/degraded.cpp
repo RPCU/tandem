@@ -178,6 +178,9 @@ constexpr Info kCatalogue[] = {
     {"own crowd kept", Degraded, State,
      "where another game runs the street, our own passers-by and traffic stay as the engine runs "
      "them: some are seen twice"},
+    {"body not removed", Degraded, Fallback,
+     "a vehicle or a rider of ours where another game runs the street could not be removed: it "
+     "stays on our screen only"},
     {"body not hidden", Degraded, Fallback,
      "a body of ours held back had a scene request pending for 10 s and was not hidden: it may "
      "show again"},

@@ -39,6 +39,15 @@ std::vector<Red::Handle<Red::ent::Entity>> g_disposals;
 // Of those, the ones only the population system may remove (a wreck: never
 // disposed behind its back). Under g_disposeLock.
 std::vector<Red::Handle<Red::ent::Entity>> g_systemOnly;
+// The times each waiting disposal was put off (the dispose gate, a teleport
+// of ours queued), by its entity. Under g_disposeLock.
+std::vector<std::pair<const void *, std::uint32_t>> g_disposalWaits;
+// A queue this long is not served any more (four a frame): refused, said.
+constexpr std::size_t kDisposalsMost = 256;
+// Times a disposal is put off before it is given up. A body the scene never
+// lets go (detached, pooled) was tried every frame for as long as the game
+// ran, kept alive by our handle, and removed minutes later if it came back.
+constexpr std::uint32_t kDisposalTries = 600;
 // The bodies the scripts hide for good (HideForGood), with the frames each
 // has waited for the scene. Under g_disposeLock.
 struct Hide {
@@ -134,22 +143,43 @@ struct TandemWheels : Red::IScriptable {
   static bool Dispose(Red::Handle<Red::ent::Entity> entity) {
     if (!entity)
       return false;
-    std::scoped_lock lock(g_disposeLock);
-    if (g_disposals.size() < 256)
-      g_disposals.push_back(entity);
-    return true;
+    {
+      std::scoped_lock lock(g_disposeLock);
+      if (g_disposals.size() < kDisposalsMost) {
+        g_disposals.push_back(entity);
+        return true;
+      }
+    }
+    // Not queued: the caller asks the game's own despawn (Traffic.reds).
+    Degradations::Get().Fallback("body not removed",
+                                 "256 bodies of ours wait to be removed: one more is left");
+    return false;
   }
   // The same, only when the population system spawned it (removed by it);
   // otherwise left where it is: a wreck of our own crowd's (Traffic.reds).
   static bool DisposeBySystem(Red::Handle<Red::ent::Entity> entity) {
     if (!entity)
       return false;
-    std::scoped_lock lock(g_disposeLock);
-    if (g_disposals.size() < 256) {
-      g_disposals.push_back(entity);
-      g_systemOnly.push_back(entity);
+    {
+      std::scoped_lock lock(g_disposeLock);
+      if (g_disposals.size() < kDisposalsMost) {
+        g_disposals.push_back(entity);
+        g_systemOnly.push_back(entity);
+        return true;
+      }
     }
-    return true;
+    Degradations::Get().Fallback("body not removed",
+                                 "256 bodies of ours wait to be removed: one more is left");
+    return false;
+  }
+  // The world goes, or the session: nothing of it is removed any more (the
+  // queues held their bodies alive past their world).
+  static void ForgetDisposals() {
+    std::scoped_lock lock(g_disposeLock);
+    g_disposals.clear();
+    g_systemOnly.clear();
+    g_disposalWaits.clear();
+    g_hides.clear();
   }
   // gamePuppet.HideIrreversibly done the engine's way for a body of ours we
   // hold back (Npcs.reds Suppress, a body handed over, a disposed corpse):
@@ -617,6 +647,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWheels, "TandemWheels", {
   RTTI_METHOD(TeleportPending);
   RTTI_METHOD(Dispose);
   RTTI_METHOD(DisposeBySystem);
+  RTTI_METHOD(ForgetDisposals);
   RTTI_METHOD(HideForGood);
   RTTI_METHOD(SetPartnerPlaces);
   RTTI_METHOD(SpawnRiders);
@@ -737,9 +768,21 @@ void RunDisposals() {
     g_systemOnly.erase(it);
     return true;
   };
+  // The times it was put off so far, forgotten (served, or given up).
+  const auto takeWaits = [](const Red::Handle<Red::ent::Entity> &entity) {
+    std::scoped_lock lock(g_disposeLock);
+    const auto it = std::ranges::find_if(
+        g_disposalWaits, [&](const auto &wait) { return wait.first == entity.instance; });
+    if (it == g_disposalWaits.end())
+      return std::uint32_t{0};
+    const auto waits = it->second;
+    g_disposalWaits.erase(it);
+    return waits;
+  };
   for (auto &entity : now) {
     if (!entity)
       continue;
+    const auto waits = takeWaits(entity);
     // A crowd manager's agent (a traffic car, a passer-by, often detached in
     // the crowd's pool) goes only its manager's way: freed behind it, the
     // crowd's walk wrote through it (vehicles.md §13.192). Not knowing, no
@@ -751,7 +794,16 @@ void RunDisposals() {
     }
     // A teleport of ours still queued on it (puppets.md §13.198): after it.
     if (!DisposeAllowed(entity.instance) || TeleportPending(entity.instance->entityID.hash)) {
+      if (waits + 1 >= kDisposalTries) {
+        takeSystemOnly(entity);
+        Degradations::Get().Fallback(
+            "body not removed",
+            "a body of ours to remove was refused by its scene 600 times: left where it is");
+        continue;
+      }
       later.push_back(entity);
+      std::scoped_lock lock(g_disposeLock);
+      g_disposalWaits.emplace_back(entity.instance, waits + 1);
       continue;
     }
     const bool systemOnly = takeSystemOnly(entity);
