@@ -1402,6 +1402,10 @@ public class TandemNpcs {
         reactions.Toggle(false);
       }
       TandemVisibility.Fade(this.m_game, body, false, 0.4);
+      // (One lent at once was never held back before: ShowHeldBack.)
+      if !ArrayContains(this.m_fadedIds, id) {
+        ArrayPush(this.m_fadedIds, id);
+      }
     }
     let proxy = this.FindProxy(npc);
     if IsDefined(proxy) {
