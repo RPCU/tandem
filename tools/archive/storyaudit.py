@@ -12,9 +12,10 @@ What is read: the archive cache (~/.cache/tandem/archive, tools/archive/rdar.py
 fills it from the game machine) and the TweakDB (~/.cache/tandem/tweakdb).
 Without them (CI) the tool says so and checks only that every rule it mirrors
 is still where it reads it. The rules are read from the sources, not copied:
-the phase lists (core/include/tandem/openworld.hpp), the router's node
+the exception file (dist/exceptions.txt: the phase lists, the private
+actors and scenes), the router's node
 classes (story.hpp kGatingNodes), the record kinds (core/src/records.cpp),
-the private actors (dist/tandem.ini), the conversations table
+the conversations table
 (core/src/conversations.inc), the host's world catalogue
 (core/src/host_world_catalog.inc). What they decide is evaluated here as the
 code does at run time: see RULES below, each with the code it mirrors.
@@ -56,10 +57,18 @@ class Rules:
     """tandem's story rules, as the sources state them now."""
 
     def __init__(self):
-        ow = (ROOT / "core/include/tandem/openworld.hpp").read_text()
-        self.world = {p.lower() for p in _array(ow, "kWorldPhases")}
-        self.activity = {p.lower() for p in _array(ow, "kActivityPhases")}
-        self.gig = {p.lower() for p in _array(ow, "kGigPhases")}
+        # The exception file (dist/exceptions.txt, core tandem/exceptions.hpp):
+        # KIND KEY VERDICT  # why; date; section.
+        self.exceptions = []
+        for line in (ROOT / "dist/exceptions.txt").read_text().splitlines():
+            parts = line.split("#", 1)[0].split()
+            if len(parts) == 3:
+                self.exceptions.append((parts[0], parts[1].lower().replace("/", "\\"), parts[2].lower()))
+        phases = lambda verdict: {k for kind, k, v in self.exceptions if kind == "phase" and v == verdict}  # noqa: E731
+        self.world, self.activity, self.gig = phases("world"), phases("activity"), phases("gig")
+        if not self.world or not self.gig:
+            raise SystemExit("storyaudit: no phase lines in dist/exceptions.txt: the rule moved, update tools/archive/storyaudit.py")
+        self.scene_verdicts = {k: v for kind, k, v in self.exceptions if kind == "scene"}
         story = (ROOT / "core/include/tandem/story.hpp").read_text()
         self.gating = set(_array(story, "kGatingNodes"))
         quests = (ROOT / "plugin/src/engine/quests.cpp").read_text()
@@ -71,11 +80,9 @@ class Rules:
         self.parts = [(w, self.kind_bits[k]) for w, k in re.findall(r'Part\{"([^"]+)", (k\w+)\}', rec)]
         self.record_kinds = {tweakdb.tdbid(n): self.kinds_of_name(n) for n in _array(rec, "kRecords =")}
         self.tag_kinds = {n: self.kinds_of_name(n) for n in _array(rec, "kTags =")}
-        ini = (ROOT / "dist/tandem.ini").read_text()
-        m = re.search(r"^; private_actors = (.*)$", ini, re.M)
-        if not m:
-            raise SystemExit("storyaudit: private_actors' default not found in dist/tandem.ini")
-        self.private_actors = [a.strip().lower() for a in m.group(1).split(",") if a.strip()]
+        self.private_actors = [k for kind, k, v in self.exceptions if kind == "actor" and v == "private"]
+        if not self.private_actors:
+            raise SystemExit("storyaudit: no actor lines in dist/exceptions.txt")
         conv = (ROOT / "core/src/conversations.inc").read_text()
         self.conversations = {int(h, 16): k for h, k in re.findall(r"\{0x([0-9a-f]+)ull, Kind::(\w+),", conv)}
         cat = (ROOT / "core/src/host_world_catalog.inc").read_text()
@@ -141,8 +148,12 @@ class Rules:
         "otherOpenWorld", "holocalls", "other",
     ]  # fmt: skip
 
-    def scene_class(self, category: str, actors: list[str]) -> str:
-        """plugin/src/engine/scenes.cpp Classify."""
+    def scene_class(self, category: str, actors: list[str], path: str = "") -> str:
+        """plugin/src/engine/scenes.cpp ClassOf: a `scene` line of the exception
+        file first (public: Important; private: Marked), then Classify."""
+        listed = self.scene_verdicts.get(path)
+        if listed:
+            return "Marked" if listed == "private" else "Important"
         partner = any(self.names(a, w) for a in actors[:32] for w in self.private_actors)
         npcs = len(actors)
         if category in ("mainQuests", "holocalls", "other"):
@@ -705,9 +716,11 @@ class Audit:
         atoms = s["atoms"]
         tiers = {a[1] for a in atoms if a[0] in ("tier", "animtier")}
         top = max(tiers, default=1)
-        cls = rules.scene_class(s["category"], s["actors"])
+        cls = rules.scene_class(s["category"], s["actors"], path)
         q = where if quest_of(path) in ("other", "open world") else path
-        if cls == "Romance":
+        # The guest's stance (story::Posture's Stance: Free, InMoment, Watching),
+        # by the host's scene tier (MomentReasons), a private scene aside.
+        if cls in ("Romance", "Marked"):
             self.count(q, "scene: private")
             posture = "private"
         elif top >= 5:
@@ -719,12 +732,12 @@ class Audit:
         else:
             self.count(q, "scene: tier 1 (free)")
             posture = "free"
-        if any(a[0] == "undress" for a in atoms) and cls != "Romance" and s["category"] != "mainQuests":
+        if any(a[0] == "undress" for a in atoms) and cls not in ("Romance", "Marked") and s["category"] != "mainQuests":
             self.flag("undress-not-private", q, f"{path.split(chr(92))[-1]}: {s['category']}, actors {', '.join(s['actors'][:6])}")
         if any(a[0] == "undress" for a in atoms) and s["category"] == "mainQuests":
             self.flag("undress-main", q, path.split("\\")[-1])
         partner = [a for a in s["actors"] if any(rules.names(a, w) for w in rules.private_actors)]
-        if partner and cls != "Romance" and s["category"] not in ("mainQuests", "holocalls", "other") and len(s["actors"]) > 2:
+        if partner and cls not in ("Romance", "Marked") and s["category"] not in ("mainQuests", "holocalls", "other") and len(s["actors"]) > 2:
             self.flag("partner-crowded", q, f"{path.split(chr(92))[-1]}: {len(s['actors'])} actors ({', '.join(s['actors'][:6])})")
         self.restrictions(q, list(atoms), True)
         for mode, timed, n, flags, conds in s["hubs"]:
