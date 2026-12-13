@@ -31,7 +31,7 @@ declare -A value=(
   ["--restrict"]=GameplayRestriction.NoCombat ["--restrict-at"]=2 ["--restrict-for"]=5 ["--prefabs"]="7a3d0c5e9b1f2468,10" ["--activities"]="7a3d0c5e,10" ["--activities-at"]=3 ["--activities-then"]="7a3d0c5e,11" ["--activities-then-at"]=20 ["--host-world"]="watson_prolog_lock=0,ep1_side_content=1;3" ["--gates"]=3 ["--status"]=BaseStatusEffect.Burning@4-10
   ["--shoot-you"]=3 ["--shot-weapon"]=Items.x
   ["--sandevistan-at"]=10 ["--sandevistan-for"]=5 ["--sandevistan-scale"]=0.25 ["--scan-at"]=10
-  ["--metro-at"]=5 ["--metro-for"]=40 ["--seat"]=seat_front_right ["--driver-npc"]=Character.x
+  ["--metro-at"]=5 ["--metro-for"]=40 ["--seat"]=seat_front_right ["--driver-npc"]=Character.x ["--scene-seconds"]=5
   # A flag without a value: followed by another flag that takes none.
   ["--scene"]=--check ["--ride-along"]=--check ["--play-loop"]=--check
   ["--play"]=x.tplay ["--play-offset"]="1,2,3" ["--save-play"]=x.tplay ["--record-session"]=x.tsession ["--play-session"]=x.tsession ["--trace"]=x.ttrace

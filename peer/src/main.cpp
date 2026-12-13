@@ -214,6 +214,7 @@ struct Options {
   std::string lookKeys; // --look-keys DIR ("": the default)
   std::optional<unsigned> lookSeed;
   int driveSeconds{0};     // drive: get out after this long (0: never)
+  int sceneSeconds{0};     // drive --scene: a plain ride after this long (0: a scene to the end)
   float driveRadius{12.f}; // drive: the circle's radius round your V
   // drive: the car's radio (ERadioStationList index, -1 off); unset: none sent
   std::optional<int> radioStation;
@@ -1129,6 +1130,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     a ride its game runs (Transit Ride)\n"
          "  --scene            drive --seat: the ride is a story scene (host: partners near\n"
          "                     its copy get a free seat)\n"
+         "  --scene-seconds N  drive --scene: after N seconds the ride goes on as a plain\n"
+         "                     ride (a shooting section inside a scene ride)\n"
          "  --driver-npc REC   host, drive --seat: an NPC of REC at the wheel (NpcSeat)\n"
          "  --ride-along       a player's scene ride with seats (Transit Scene): ride along\n"
          "                     (Transit Along), carried with its car, out beside it at the end\n"
@@ -2057,6 +2060,8 @@ Options Parse(int argc, char **argv) {
       options.holsterAtSeconds = Number<int>(value);
     else if (flag == "--drive-seconds")
       options.driveSeconds = Number<int>(value);
+    else if (flag == "--scene-seconds")
+      options.sceneSeconds = Number<int>(value);
     else if (flag == "--drive-radius")
       options.driveRadius = std::clamp(Number<float>(value), 3.f, 400.f);
     else if (flag == "--radio") {
@@ -5520,6 +5525,7 @@ int main(int argc, char **argv) {
     std::uint64_t sentUs{};
   } summonOther;
   std::optional<std::chrono::steady_clock::time_point> outOfCarAt; // --drive-seconds
+  bool plainRide = false;                                          // --scene-seconds ran out
   std::optional<Vec3> outOfCarPlace;
   std::uint64_t seatedAtUs = 0;
   std::optional<tandem::proto::VehicleState> lastCar;
@@ -7422,6 +7428,15 @@ int main(int argc, char **argv) {
           paintOff = true;
           endpoint->SendCombat(tandem::proto::CarPaint{});
           Log("our car's paint sent: stock");
+        }
+        // --scene-seconds: the scene's shooting section, the same ride on.
+        if (seated && !parked && !plainRide && options.scene && options.sceneSeconds > 0 &&
+            options.seat != "seat_front_left" &&
+            nowUs - seatedAtUs > static_cast<std::uint64_t>(options.sceneSeconds) * 1'000'000) {
+          plainRide = true;
+          endpoint->SetLocalTransit(
+              {.kind = tandem::proto::TransitKind::Ride, .seat = CName(options.seat)});
+          Log("the scene ride goes on as a plain ride");
         }
         if (seated && !parked && options.driveSeconds > 0 &&
             nowUs - seatedAtUs > static_cast<std::uint64_t>(options.driveSeconds) * 1'000'000) {
