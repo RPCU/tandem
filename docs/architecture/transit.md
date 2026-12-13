@@ -49,9 +49,17 @@
       offers everyone far from it to join (the regroup offer, "Join NAME",
       Travel.reds), so a guest left behind is brought to the destination
       if it says yes.
-    - _The end, whatever ends it_: the host's ride leaves `Scene`, the copy
-      goes, or the guest goes down (a downed V is never asked): out of its
-      seat.
+    - _The end, whatever ends it_: the host's V rides nothing any more (or
+      another vehicle), the copy goes, or the guest goes down (a downed V is
+      never asked): out of its seat. A shooting section inside the ride (V
+      leans out: the state machine leaves Scene for Combat, no cinematic
+      tier, no `VehicleScene` tag) is sent as `Ride` and is the same ride:
+      the guest keeps its seat, and the host's regroup offer waits for the
+      ride's real end (`TandemTransit.RideGoesOn`; to verify in game:
+      scenario `scene-ride`, the host's `our ride: kind` lines through the
+      Heist's escape).
+    - _An answer holds for the ride_ (by its vehicle, until the host rides
+      nothing): the host's fast-forward or seat change does not ask again.
       A game that loads clears the restrictions a save could have kept. A
       guest that vanishes is the host's PlayerLeft as always.
     - _Rejected: an extra seat on the guest's copy only._ The host's game
