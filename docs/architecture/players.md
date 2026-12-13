@@ -87,8 +87,11 @@ query held [puppet | player N]`; the mock player's `--hold-left`,
   `nolook`) only while that body is built, or if it cannot be. The mock
   player's random look wears a real V body: the keys of every look it hears
   are kept per body (`~/.cache/tandem/looks/{female,male}.keys`,
-  `--look-keys DIR`). Hiding fades the body and its item entities
-  together, then hides every mesh of both.
+  `--look-keys DIR`). Hiding hides every mesh of the body and of its item
+  entities together, after the reason's delay; no fade is drawn (the call
+  taken for one is the animation system's forced visibility: research
+  `story.md`, "Hiding a puppet with a fade"; to see in game: `arrival-fade`
+  passes on its log lines, the body pops).
 - **What a partner's game lacks** ([`mod-compat.md`](mod-compat.md)): a
   held item or a piece of clothing from a mod our game does not have
   comes with a hint (`Held::rightHint`/`leftHint`, `Appearance::hints`: its

@@ -5,12 +5,16 @@
 // (no free seat in a car here, System.reds), n"nolook" (no body look yet:
 // clothes alone are never shown, System.reds StandIn).
 //
-// The first reason hides the puppet: it fades out the animation system's
-// way (GameObject.ToggleForcedVisibilityInAnimSystemEvent, final.reds:14005,
-// as a private scene always did), then, once faded, its meshes and what it
-// wears and holds are hidden too (IVisualComponent.TemporaryHide, :106206),
-// again every tick for what it puts on later. The last reason gone shows it
-// again the same way back. The puppet stays in the world all along: its
+// The first reason hides the puppet: `fade` seconds later its meshes and
+// what it wears and holds are hidden (IVisualComponent.TemporaryHide,
+// final.reds:106206), again every tick for what it puts on later. The last
+// reason gone shows them again at once. No fade is drawn: Fade's call
+// (GameObject.ToggleForcedVisibilityInAnimSystemEvent, :14005) was taken for
+// one and is the animation system's forced visibility (an entity animated
+// though the camera does not see it: research engine/story.md, "Hiding a
+// puppet with a fade"): nothing on a hide, and a body shown again is animated
+// out of view from then on. Kept as it has run in game (a puppet's pose is
+// written where its body is animated); a drawn fade is still to find. The puppet stays in the world all along: its
 // marker, its movement and its holds (HoldPuppet) are not touched here.
 
 public class TandemHiddenPuppet {
