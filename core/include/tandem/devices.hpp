@@ -435,18 +435,26 @@ std::uint16_t ToldFlags(std::uint16_t flags, float endedAgoS);
 bool Matches(std::uint16_t flags, std::uint16_t wanted, bool exposedByDefault);
 
 // A lift's movement as the game keeps it (gamePlatformMovementState): 0
-// stopped, 1 paused (a quest holds the ride: QuestStopElevator, the lift of
-// V's megabuilding in the prologue, Arasaka Tower's), 2 and 3 on its way.
-// A paused lift is still on its ride: the game's own IsMoving says no of
-// it, and its active floor is still the one it left. Read as "at the floor
-// it left", the host said so mid-ride, a guest's copy (which no quest
-// pauses) was sent back there on arrival, and a guest's request moved the
-// lift the host's quest held.
+// stopped, 1 paused (a quest holds it: QuestStopElevator, the lift of V's
+// megabuilding in the prologue, Arasaka Tower's), 2 and 3 on its way. The
+// game's own IsMoving says no of a paused lift, and its active floor is
+// still the one it left: read as "at the floor it left", the host said so
+// mid-ride, a guest's copy (which no quest pauses) was sent back there on
+// arrival, and a guest's request started a ride on the lift the host's
+// quest held. No copy starts a ride on a lift that is not stopped.
 inline bool LiftRides(std::int32_t movement) { return movement != 0; }
-// The floor a lift's record names: where it goes while it rides (every
-// game's cabin leaves together), else where it is.
-inline std::int32_t LiftFloor(std::int32_t movement, std::int32_t target, std::int32_t active) {
-  return LiftRides(movement) && target >= 0 ? target : active;
+// The floor a lift's record names: where it goes while it moves (every
+// game's cabin leaves together), where it is at rest; paused, what the
+// record named before (`last`, < 0: never read): a pause changes nothing.
+// Its target is no help then: unsaved, 0 until its first ride, -1 after
+// each (research devices.md, "m_targetFloor").
+inline std::int32_t LiftFloor(std::int32_t movement, std::int32_t target, std::int32_t active,
+                              std::int32_t last) {
+  if (movement == 0)
+    return active;
+  if (movement == 1)
+    return last >= 0 ? last : active;
+  return target >= 0 ? target : active;
 }
 
 // Whether our game tells the session of an action its device's state just

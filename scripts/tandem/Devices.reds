@@ -273,9 +273,9 @@ public class TandemDevices extends ScriptableSystem {
   private static func ValueOf(ps: ref<ScriptableDeviceComponentPS>) -> Int32 {
     let lift = ps as LiftControllerPS;
     if IsDefined(lift) {
-      // On its way (paused by a quest too: core devices::LiftFloor): where
-      // it goes, so every game's lift leaves together.
-      return TandemDeviceNative.LiftFloor(EnumInt(lift.GetMovementState()), lift.GetTargetFloor(), lift.GetActiveFloor());
+      // On its way: where it goes, so every game's lift leaves together
+      // (core devices::LiftFloor; one a quest paused: SeenValueOf).
+      return TandemDeviceNative.LiftFloor(EnumInt(lift.GetMovementState()), lift.GetTargetFloor(), lift.GetActiveFloor(), -1);
     }
     let media = ps as MediaDeviceControllerPS;
     if IsDefined(media) {
@@ -286,6 +286,17 @@ public class TandemDevices extends ScriptableSystem {
       return EnumInt(security.GetSecurityState());
     }
     return -1;
+  }
+
+  // A device's value as our look takes it: a lift a quest paused keeps
+  // the floor our last look read (its target, mid-ride), not the one it
+  // left (core devices::LiftFloor).
+  private func SeenValueOf(device: ref<TandemDevice>, ps: ref<ScriptableDeviceComponentPS>) -> Int32 {
+    let lift = ps as LiftControllerPS;
+    if IsDefined(lift) {
+      return TandemDeviceNative.LiftFloor(EnumInt(lift.GetMovementState()), lift.GetTargetFloor(), lift.GetActiveFloor(), device.seen ? device.value : -1);
+    }
+    return TandemDevices.ValueOf(ps);
   }
 
   // ---- the devices we follow ----
@@ -738,7 +749,7 @@ public class TandemDevices extends ScriptableSystem {
     this.KeepFriendly(device, ps, false);
     let status = TandemDevices.StatusOf(ps);
     let flags = this.SeenFlagsOf(device, ps, now);
-    let value = TandemDevices.ValueOf(ps);
+    let value = this.SeenValueOf(device, ps);
     if !device.seen {
       device.seen = true;
       // Streamed in glitching: its entity shows nothing of it (no resolve
@@ -1608,7 +1619,7 @@ public class TandemDevices extends ScriptableSystem {
     }
     let status = TandemDevices.StatusOf(ps);
     let flags = this.SeenFlagsOf(device, ps, now);
-    let value = TandemDevices.ValueOf(ps);
+    let value = this.SeenValueOf(device, ps);
     if !device.seen {
       device.seen = true;
       // (our own state: as Look, once the host's word kept it, not again)
@@ -1639,10 +1650,11 @@ public class TandemDevices extends ScriptableSystem {
       }
       return;
     }
+    let value = this.SeenValueOf(device, ps);
     device.seen = true;
     device.status = TandemDevices.StatusOf(ps);
     device.flags = TandemDevices.FlagsOf(ps);
-    device.value = TandemDevices.ValueOf(ps);
+    device.value = value;
     TandemNative.ReportDevice(device.entity, device.cls, device.status, device.flags, device.value, 0u);
     if !device.attached {
       this.Drop(device);

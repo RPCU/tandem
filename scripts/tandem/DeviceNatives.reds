@@ -61,6 +61,7 @@ public native class TandemDeviceNative extends IScriptable {
   // A lift on its ride: moving, or paused on the way (a quest's hold),
   // by its movement state (gamePlatformMovementState as a number).
   public static native func LiftRides(movement: Int32) -> Bool
-  // The floor its record names: its target while it rides, else its own.
-  public static native func LiftFloor(movement: Int32, target: Int32, active: Int32) -> Int32
+  // The floor its record names: its target while it moves, its own at
+  // rest; paused, what the record named before (last, < 0: never read).
+  public static native func LiftFloor(movement: Int32, target: Int32, active: Int32, last: Int32) -> Int32
 }

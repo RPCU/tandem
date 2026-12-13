@@ -179,8 +179,9 @@ struct TandemDeviceNative : Red::IScriptable {
     return devices::GlitchIsTheHacks(kind, playingLeft);
   }
   static bool LiftRides(std::int32_t movement) { return devices::LiftRides(movement); }
-  static std::int32_t LiftFloor(std::int32_t movement, std::int32_t target, std::int32_t active) {
-    return devices::LiftFloor(movement, target, active);
+  static std::int32_t LiftFloor(std::int32_t movement, std::int32_t target, std::int32_t active,
+                                std::int32_t last) {
+    return devices::LiftFloor(movement, target, active, last);
   }
 
   RTTI_IMPL_TYPEINFO(TandemDeviceNative);
