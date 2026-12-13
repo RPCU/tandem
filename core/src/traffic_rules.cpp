@@ -153,6 +153,19 @@ bool RemoveTimed(float density, float removedAt, float now) {
 
 bool SeatsPlayer(bool isPlayer, std::uint32_t puppetOf) { return isPlayer || puppetOf != 0; }
 
+bool SeatKept(bool isPlayer, std::uint32_t puppetOf, bool pinned) {
+  return SeatsPlayer(isPlayer, puppetOf) || pinned;
+}
+
+bool OneSidedOurs(bool placed, bool eligible, bool questMarked, bool questDriven, bool crowd,
+                  bool parked, bool police, bool crewed, bool wreck) {
+  if (placed || !eligible || questMarked || questDriven)
+    return false;
+  if (police)
+    return !crewed;
+  return crowd || parked || wreck;
+}
+
 bool Orphaned(bool mine, bool listed, bool claimed, std::uint32_t runBy, std::uint32_t you) {
   return !mine && !listed && !claimed && runBy != you;
 }

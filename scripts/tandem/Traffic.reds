@@ -252,6 +252,10 @@ public class TandemTraffic {
   public func Start(game: GameInstance) -> Void {
     this.m_game = game;
     this.m_next = 1u;
+    // Fixed slots, never resized: Bumped runs in a vehicle's own event (two
+    // vehicles' at once may; AGENTS.md, hooks on job threads).
+    ArrayResize(this.m_ramBodies, 16);
+    ArrayResize(this.m_ramAt, 16);
   }
 
   // ---- every game: the vehicles of our world ----
@@ -407,8 +411,12 @@ public class TandemTraffic {
     ArrayClear(this.m_adopted);
     ArrayClear(this.m_missingIds);
     ArrayClear(this.m_missingSince);
-    ArrayClear(this.m_ramBodies);
-    ArrayClear(this.m_ramAt);
+    let slot = 0;
+    while slot < ArraySize(this.m_ramBodies) {
+      this.m_ramBodies[slot] = EntityID.FromHash(0ul);
+      this.m_ramAt[slot] = 0.0;
+      slot += 1;
+    }
     ArrayClear(this.m_despawnAsked);
     ArrayClear(this.m_heldBodies);
     this.m_heldBack = 0;
@@ -2077,7 +2085,7 @@ public class TandemTraffic {
   // own car there. (27 disposed in one tick with a burning wreck among them
   // took the game down before the dispose gate and the stub path, §13.157.)
   private func OneSided(vehicle: ref<VehicleObject>, body: EntityID, entities: ref<DynamicEntitySystem>) -> Bool {
-    return !EntityID.IsStatic(body) && this.Eligible(vehicle, body, entities, false) && !vehicle.IsQuest() && (!vehicle.IsPrevention() || !VehicleComponent.HasActiveDriverMounted(this.m_game, body));
+    return TandemTrafficRules.OneSidedOurs(EntityID.IsStatic(body), this.Eligible(vehicle, body, entities, false), vehicle.IsQuest(), vehicle.IsInQuestOrScenePhysicsState(), vehicle.IsCrowdVehicle(), vehicle.IsVehicleParked(), vehicle.IsPrevention(), VehicleComponent.HasActiveDriverMounted(this.m_game, body), vehicle.IsDestroyed());
   }
 
   // (overlap_despawn = remove, the default) Out of our world at once: the
@@ -2128,7 +2136,9 @@ public class TandemTraffic {
         if IsDefined(system) {
           puppetOf = system.PlayerOfPuppet(npc.GetEntityID());
         }
-        if TandemTrafficRules.SeatsPlayer(npc.IsPlayer(), puppetOf) {
+        // (a quest's NPC, a boss or a police unit aboard keeps it too:
+        // disposed with the car, a story's passenger was gone for good)
+        if TandemTrafficRules.SeatKept(npc.IsPlayer(), puppetOf, TandemRegionRules.Pinned(npc)) {
           return false;
         }
       }
@@ -2383,6 +2393,19 @@ public class TandemTraffic {
 
   // The car our V drives and a proxy bumped into each other: our game ran
   // our car's side; the push goes to the vehicle's owner.
+  // The slot whose time is the smallest (-1: no slot).
+  public static func OldestSlot(at: array<Float>) -> Int32 {
+    let best = -1;
+    let i = 0;
+    while i < ArraySize(at) {
+      if best < 0 || at[i] < at[best] {
+        best = i;
+      }
+      i += 1;
+    }
+    return best;
+  }
+
   public func Bumped(vehicle: ref<VehicleObject>, other: ref<VehicleObject>, impact: Float, normal: Vector3) -> Void {
     if this.m_you == 0u || !IsDefined(other) || impact <= 0.5 {
       return;
@@ -2406,16 +2429,15 @@ public class TandemTraffic {
     if i >= 0 && this.m_now - this.m_ramAt[i] < 0.4 {
       return;
     }
+    // Its slot, else the one told longest ago (a free one first: time 0).
     if i < 0 {
-      ArrayPush(this.m_ramBodies, body);
-      ArrayPush(this.m_ramAt, this.m_now);
-    } else {
-      this.m_ramAt[i] = this.m_now;
+      i = TandemTraffic.OldestSlot(this.m_ramAt);
+      if i < 0 {
+        return;
+      }
+      this.m_ramBodies[i] = body;
     }
-    while ArraySize(this.m_ramBodies) > 16 {
-      ArrayErase(this.m_ramBodies, 0);
-      ArrayErase(this.m_ramAt, 0);
-    }
+    this.m_ramAt[i] = this.m_now;
     // Away from our car, as hard as the game says it hit.
     let way = proxy.GetWorldPosition() - mine.GetWorldPosition();
     way.Z = 0.0;
