@@ -6,11 +6,12 @@ of what a player perceives of their partner, and what closes each gap.
 Engine facts, with their sources and tags, are in
 [`../research/engine/presence.md`](../research/engine/presence.md).
 
-**State (2026-11-19).** Built, compiled against the game's scripts (`task
-scripts:check`: 0 errors, 0 warnings), core logic tested (`task test`).
-**Nothing here has run in the game yet**: the game machine was off limits.
-"After" below is what the code does; each row says what a person must
-still see or hear.
+**State.** Written 2026-11-19, before any of it had run in the game;
+"not yet run in game" below is that day's word. Since then its scenarios
+passed in game against the mock player (2026-11-22, 2026-11-27: each
+row's last result is in [`coverage.md`](coverage.md), "Players and their
+puppets"). "After" below is what the code does; each row says what a
+person must still see or hear.
 
 ## How it works
 
