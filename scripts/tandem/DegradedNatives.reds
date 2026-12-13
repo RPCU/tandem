@@ -55,3 +55,26 @@ public native class TandemDegradedRules extends IScriptable {
   // A core feature of ours gone off while we play: the session ends.
   public static native func EndsSession(core: Bool, chosen: Bool, over: Bool, fallback: Bool, other: Bool) -> Bool
 }
+
+// The next notice for the HUD's warning line; `has` false: none is due.
+public native struct TandemNoticeNext {
+  native let has: Bool;
+  native let kind: Int32;
+  native let seconds: Float;
+  native let text: String;
+}
+
+// The HUD's warning line shows one message, and one written over another
+// takes its place unread: each notice gets its time (core/notices.hpp, its
+// doctests in tests/notices_test.cpp; plugin/src/degraded_natives.cpp;
+// strings.md, "The warning line"). TandemText.Say asks, TandemText.Tick
+// writes the one whose turn has come.
+public native class TandemNoticeLine extends IScriptable {
+  // True: write it now. False: it waits its turn, repeats what the line
+  // shows, or was dropped behind too many others (logged). Any thread.
+  public static native func Push(key: String, text: String, kind: Int32, seconds: Float, importance: Int32) -> Bool
+  // Every tick (game thread): the notice whose turn has come.
+  public static native func Next() -> TandemNoticeNext
+  // (test reset) nothing waits, the line is free.
+  public static native func Clear() -> Void
+}

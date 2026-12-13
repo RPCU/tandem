@@ -27,6 +27,18 @@ public class VmStubs {
   }
 
   public static func TandemNative_LogDebug(text: String) -> Void {}
+
+  // The warning line is free in every test: a notice is written at once.
+  public static func TandemNoticeLine_Push(key: String, text: String, kind: Int32, seconds: Float, importance: Int32) -> Bool {
+    return true;
+  }
+
+  public static func TandemNoticeLine_Next() -> TandemNoticeNext {
+    let none: TandemNoticeNext;
+    return none;
+  }
+
+  public static func TandemNoticeLine_Clear() -> Void {}
 }
 
 public class VmBase {

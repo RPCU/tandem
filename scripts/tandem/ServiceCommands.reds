@@ -97,6 +97,15 @@ public abstract class TandemServiceCommands {
       TandemDegraded.LogRegistry();
       return true;
     }
+    // (test) Three warnings said at once: the line shows one message, so
+    // each gets its turn (TandemNoticeLine; scenario notices-line).
+    if Equals(command, "notices line") {
+      TandemNoticeLine.Clear();
+      TandemCoop.Notice(system.GetGameInstance(), "Saves-Failed");
+      TandemCoop.Notice(system.GetGameInstance(), "Saves-WhenYouCan");
+      TandemCoop.Notice(system.GetGameInstance(), "Exit-NotSaved");
+      return true;
+    }
     if Equals(command, "degraded reset") {
       TandemDegraded.ResetFallbacks();
       TandemNative.Log("degraded: fallbacks forgotten");

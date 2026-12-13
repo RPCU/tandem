@@ -1257,6 +1257,9 @@ public class TandemSystem extends ScriptableSystem {
     // wraps that may run on job threads: StreamingNatives.reds).
     this.DrainStreamed();
     this.TickDeleting();
+    // The warning line's waiting notices, each in its turn, session or not
+    // (Text.reds).
+    TandemText.Tick(this.GetGameInstance());
     if !this.m_inGame {
       // No session: bodies of the last one on their way out, commands
       // (tools/game.sh cmd coop ...), and the recorder's senders, every

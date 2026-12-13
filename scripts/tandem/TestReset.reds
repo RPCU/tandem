@@ -119,6 +119,7 @@ public class TandemTestReset {
     // (two-game scenarios) is solo at its reset, and kept an earlier
     // scenario's fallback for every later one (2026-11-28).
     TandemDegraded.ResetFallbacks();
+    TandemNoticeLine.Clear();
     TandemTestReset.RecordAgain();
     // Our V's god mode off and its health full, as a session's reset has
     // them: a partner game kept an earlier scenario's 0 health points (its
@@ -591,6 +592,7 @@ public class TandemTestReset {
       // A scenario answers for the fallbacks taken from here on
       // (tools/scenario.sh: none it did not declare).
       TandemDegraded.ResetFallbacks();
+      TandemNoticeLine.Clear();
       TandemNative.Log(s"test reset: ready (on foot, at the test field\(leftover))");
     } else {
       let foot = onFoot ? "on foot" : "not on foot";

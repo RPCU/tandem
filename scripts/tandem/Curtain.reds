@@ -1,7 +1,9 @@
 // A black screen of our own over a switch the player must not see happen
 // (docs/architecture/scripted-moments.md, "Seamless"): into and out of
 // watching the host's eyes, our V carried to or put back beside the host,
-// a quest taking the host away from beside us (Travel.reds). A plain black
+// a quest taking the host away from beside us (Spectate.reds alone since
+// 2026-11-27: Travel.reds' moves go behind the fast travel's loading
+// screen). A plain black
 // rectangle on the HUD layer, built in script from the game's own widgets
 // (the party HUD's way), its opacity stepped each frame while it moves, in
 // real time (no slow motion stretches it). Never black for good: closed
