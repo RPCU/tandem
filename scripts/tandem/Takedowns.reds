@@ -729,7 +729,12 @@ public class TandemTakedowns extends ScriptableSystem {
     if body.IsDead() {
       return;
     }
-    if held.outcome == 3 || held.outcome == 6 {
+    if (held.outcome == 3 || held.outcome == 6) && TandemNpcs.Protected(body) {
+      // One our game cannot kill now (a quest's Immortal or Invulnerable god
+      // mode, its IsInvulnerable stat): the game's own effect left it alive,
+      // and NPCPuppet.Kill would empty its health whatever its god mode.
+      TandemNative.Log(s"takedowns: \(held.npc) outlives player \(held.player)'s takedown (it cannot die on our game now)");
+    } else if held.outcome == 3 || held.outcome == 6 {
       body.Kill(puppet, false, false);
       TandemNative.Log(s"takedowns: \(held.npc) killed by player \(held.player) (outcome)");
     } else if held.outcome == 4 && !ScriptedPuppet.IsDefeated(body) && !ScriptedPuppet.IsUnconscious(body) {
