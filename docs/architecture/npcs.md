@@ -316,7 +316,9 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   a defeat only to the game's own V (`RewardKiller`), so that player's
   game pays it as its own (the neutralize event: the crosshair's mark and
   the skill XP its hits queued; `BountyManager.CompleteBounty`: level XP,
-  street cred, bounty; each once per body: `npcs: proxy N defeated by us:
+  street cred, bounty; once per NPC, `TandemNpcProxy.rewarded`: the game's
+  own guard is its body's, set by a queued event and gone with a new body:
+  `npcs: proxy N defeated by us:
 paid as the game pays its own`), every other its assist (`Npcs.reds`
   `CreditDefeat`, `DefeatCredit`; scenarios `outcomes-defeat-credit`,
   `outcomes-defeat-credit-host`, not run in game); a proxy already
