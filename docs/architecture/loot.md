@@ -60,15 +60,20 @@
   **A vending machine's sale** (research `devices.md` §13.343; built
   2026-12-11, not run in game) is a world item too, with its machine
   (`WorldItem.machine`, the machine's entity id; protocol 47): the
-  buyer's game drops it as vanilla does (`MarketSystem.OnDispenseRequest`
-  wrapped: a paid dispense that took our V's money) and sends it; every
+  game whose machine dropped it, as vanilla does, sends it
+  (`Vendor.DispenseItemFromVendor` wrapped: what left the machine's stock
+  across the call is what fell, the dispense's own test; vanilla takes the
+  money first and drops only what the stock had, so "paid" alone is no
+  drop, and `MarketSystem.OnDispenseRequest` is no longer wrapped); every
   other game has its own copy of that machine drop it, the machine's own
   `SpawnItemDrop` from its inventory and its fall's sound
   (`VendingMachine.TandemDropCopy`; no stock taken, nobody pays), and the
   first V to pick one up keeps it, as a bag's stack. With no copy of the
   machine within 30 m of our V 5 s after it was said, the can lies in a
   bag where it fell (`vending can`, a fallback). Free drops (a quest's, a
-  hack's, an ice machine's) stay each game's. Test command `loot vend`
+  hack's, an ice machine's) are shared the same way by the game that made
+  them; our copy of a machine playing another V's hack drops none of its
+  own (`TandemDevices.ReplayedBy`: that V's game shares its cans). Test command `loot vend`
   (our V buys the nearest machine's first item); scenarios `vending-can`,
   `pair-vending-can`.
   **Not yet verified in game** (engine-knowledge §13.19): that a proxy's

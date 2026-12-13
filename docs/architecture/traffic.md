@@ -603,7 +603,10 @@ clean on the others', its health alone shared (smoke, then fire).
   our game's, the dents its owner's) is put back to its owner's grid a
   second later (`kDentWait`; the owner's word on the same contact, from its
   real car pushed by our car's copy, usually comes first); a part it lost
-  here stays lost (no call puts one back): a debug line says so.
+  here stays lost (no call puts one back): a debug line says so. A proxy
+  whose owner said no dents and whose record comes dented
+  (`VisualDestruction.SetVisualDestruction`) is put back to its record's
+  dents, as vanilla sets them (`PutPreset`), not to a clean body.
 - **Handed over**, a vehicle keeps its dents: its receiver starts from what
   its giver said (`Runtime::OwnEntry`), and numbers its word after the
   giver's (`Endpoint::SetVehicleDamage`: two games' counts start apart, and

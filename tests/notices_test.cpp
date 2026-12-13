@@ -169,3 +169,40 @@ TEST_CASE("notices: longer words keep the line longer, never past the notice's o
   CHECK_FALSE(Run(line, kS + 100'000, 5 * kS - 100'000));
   CHECK(line.Next(5 * kS));
 }
+
+TEST_CASE("notices: one that waited too long, or another session's, is never shown") {
+  Line line;
+  line.Next(0);
+  CHECK(line.Push(100'000, Of("A", "the first", 1)) == Said::Now);
+  auto late = Of("B", "said before a long menu", 1);
+  late.session = 2;
+  CHECK(line.Push(200'000, late) == Said::Waits);
+  // No tick for longer than a notice may wait (a menu): past when it resumes.
+  CHECK_FALSE(line.Next(200'000 + notices::kWaitUs + kS, 2));
+  CHECK(line.Stale() == 1);
+  CHECK(line.Waiting() == 0);
+
+  // Said in session 2, its turn after the session's end: dropped; one said
+  // out of a session, or in the session we are in, has its turn.
+  line.Clear();
+  line.Next(0, 2);
+  CHECK(line.Push(100'000, Of("A", "the first", 1)) == Said::Now);
+  auto theirs = Of("B", "a partner's news", 1);
+  theirs.session = 2;
+  CHECK(line.Push(200'000, theirs) == Said::Waits);
+  CHECK(line.Push(300'000, Of("C", "the session ended", 1)) == Said::Waits);
+  const auto next = Run(line, 400'000, 4 * kS);
+  // (Run ticks out of a session: session 0.)
+  REQUIRE(next);
+  CHECK(next->key == "C");
+  CHECK(line.Waiting() == 0);
+  line.Clear();
+  line.Next(0, 2);
+  CHECK(line.Push(100'000, Of("A", "the first", 1)) == Said::Now);
+  CHECK(line.Push(200'000, theirs) == Said::Waits);
+  std::optional<Notice> kept;
+  for (auto t = 300'000ull; t <= 4 * kS && !kept; t += 100'000)
+    kept = line.Next(t, 2);
+  REQUIRE(kept);
+  CHECK(kept->key == "B");
+}

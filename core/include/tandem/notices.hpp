@@ -25,6 +25,10 @@ inline constexpr std::uint64_t kGlanceUs = 1'000'000;
 // No `Next` for this long: nothing would hand out what waits (no tick: a
 // menu, a loading screen), so a notice is written at once, as before.
 inline constexpr std::uint64_t kTickGapUs = 1'000'000;
+// A notice that waited this long is not shown any more (a long menu or a
+// loading screen held the line: what it said is past), nor one said in
+// another session than the one we are in when its turn comes.
+inline constexpr std::uint64_t kWaitUs = 20'000'000;
 // The most that wait; past it the oldest of the least important goes.
 inline constexpr std::size_t kMost = 6;
 
@@ -34,6 +38,8 @@ struct Notice {
   std::int32_t kind{}; // the game's SimpleMessageType, as it came
   float seconds{};
   std::int32_t importance{}; // TandemText.Importance: 0 news, 1, 2 asks or went wrong
+  std::uint32_t session{};   // our player id when it was said (0: out of a session)
+  std::uint64_t saidUs{};    // when it was said (Push sets it)
 };
 
 enum class Said : std::uint8_t {
@@ -50,7 +56,11 @@ class Line {
 public:
   Said Push(std::uint64_t nowUs, Notice notice);
   // The next notice to write, once the one on the line has had its time.
-  std::optional<Notice> Next(std::uint64_t nowUs);
+  // `session`: our player id now (0: none); what waited past kWaitUs or
+  // was said in another session is dropped first (`Stale` counts them).
+  std::optional<Notice> Next(std::uint64_t nowUs, std::uint32_t session = 0);
+  // How many the last `Next` dropped as past.
+  std::size_t Stale() const { return m_stale; }
   std::size_t Waiting() const { return m_waiting.size(); }
   // A notice dropped by the last `Push` that answered Now or Waits (the one
   // that made room), for the log.
@@ -68,5 +78,6 @@ private:
   std::uint64_t m_nextUs{};  // the last `Next`
   bool m_everNext{};
   std::string m_lost;
+  std::size_t m_stale{};
 };
 } // namespace tandem::notices

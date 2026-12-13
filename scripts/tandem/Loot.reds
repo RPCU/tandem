@@ -318,19 +318,38 @@ public class TandemLoot extends ScriptableSystem {
     return GameInstance.GetTransactionSystem(game).GetItemQuantity(player, MarketSystem.Money());
   }
 
-  // A machine's sale went through (our V paid): what it dropped for us is a
-  // shared world item, numbered by the host; our own can is the one the
-  // machine dropped (found by Bind as our drop's bag is).
-  public static func Dispensed(owner: wref<GameObject>, id: ItemID, at: Vector4, before: Int32) -> Void {
-    let machine = owner as VendingMachine;
+  // What a machine dropped: the item its stock has less of after the
+  // dispense than before (Vendor.DispenseItemFromVendor drops exactly when
+  // RemoveItemsFromStock took one: final-2.51.reds 106173); none: nothing
+  // fell (sold out, the item not in its stock).
+  public static func Fell(before: array<SItemStack>, after: array<SItemStack>) -> ItemID {
+    for was in before {
+      if TandemLoot.Stocked(after, was.itemID) < TandemLoot.Stocked(before, was.itemID) {
+        return was.itemID;
+      }
+    }
+    return ItemID.None();
+  }
+
+  private static func Stocked(stock: array<SItemStack>, id: ItemID) -> Int32 {
+    let count = 0;
+    for stack in stock {
+      if stack.itemID == id {
+        count += stack.quantity;
+      }
+    }
+    return count;
+  }
+
+  // A machine of our game dropped `id` (bought by our V, or free: its
+  // hack, an ice machine, a quest): a shared world item, numbered by the
+  // host; our own can is the one the machine dropped (found by Bind as our
+  // drop's bag is).
+  public static func Dispensed(machine: ref<VendingMachine>, id: ItemID, at: Vector4) -> Void {
     if !IsDefined(machine) || TandemNative.You() == 0u || !ItemID.IsValid(id) {
       return;
     }
-    let game = machine.GetGame();
-    if TandemLoot.Money(game) >= before {
-      return; // not paid: no sale (no money, sold out)
-    }
-    let loot = TandemLoot.Get(game);
+    let loot = TandemLoot.Get(machine.GetGame());
     if IsDefined(loot) {
       loot.Share(machine, id, at);
     }
@@ -1186,15 +1205,29 @@ protected cb func OnItemAddedToInventory(evt: ref<ItemAddedEvent>) -> Bool {
   return result;
 }
 
-// A vending machine's sale: what it drops for our V is shared
-// (TandemLoot.Dispensed). The market system's requests run on its tick.
-@wrapMethod(MarketSystem)
-private final func OnDispenseRequest(request: ref<DispenseRequest>) -> Void {
-  let before = request.shouldPay ? TandemLoot.Money(this.GetGameInstance()) : 0;
-  wrappedMethod(request);
-  if request.shouldPay {
-    TandemLoot.Dispensed(request.owner, request.itemID, request.position, before);
+// What a vending machine of our game drops is shared (TandemLoot.Dispensed),
+// paid for or free: told by what left its stock, as the dispense itself
+// decides (vanilla takes the money first, then drops only what the stock
+// had: "paid" alone shared a can that never fell). On our copy of a machine
+// that plays another V's hack, nothing: its free cans are that V's game's,
+// which shares them (ours dropped its own random ones beside them).
+// game thread only: called by MarketSystem.OnDispenseRequest alone, a scriptable system's request, on the script tick
+@wrapMethod(Vendor)
+public final func DispenseItemFromVendor(position: Vector4, opt itemID: ItemID) -> Void {
+  let machine = this.m_vendorObject as VendingMachine;
+  if !IsDefined(machine) || TandemNative.You() == 0u {
+    wrappedMethod(position, itemID);
+    return;
   }
+  let by = TandemDevices.ReplayedBy(this.m_gameInstance, machine.GetEntityID());
+  if by != 0u {
+    TandemNative.LogDebug(s"loot: machine \(TandemNative.EntityHex(machine.GetEntityID())) plays player \(by)'s hack: its cans are that game's");
+    return;
+  }
+  let before = this.GetStock();
+  wrappedMethod(position, itemID);
+  let after = this.GetStock();
+  TandemLoot.Dispensed(machine, TandemLoot.Fell(before, after), position);
 }
 
 // Another V's purchase on our copy of the machine: dropped as the machine

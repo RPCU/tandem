@@ -942,6 +942,22 @@ public class TandemDevices extends ScriptableSystem {
     return device.hackBy;
   }
 
+  // The other player whose hack our copy of this device plays now (0:
+  // none): what the hack makes it do is that player's game's to say (a
+  // vending machine's free cans, Loot.reds).
+  public static func ReplayedBy(game: GameInstance, entity: EntityID) -> Uint32 {
+    let devices = TandemDevices.Get(game);
+    if !IsDefined(devices) {
+      return 0u;
+    }
+    for device in devices.m_devices {
+      if device.entity == entity && devices.ReplayBy(device, devices.m_now) != 0u {
+        return device.hackBy;
+      }
+    }
+    return 0u;
+  }
+
   // script logic: the words of a log line
   private static func HackName(kind: Int32) -> String {
     switch kind {

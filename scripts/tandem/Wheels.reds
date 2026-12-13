@@ -482,7 +482,11 @@ public class TandemWheelsSync {
       if this.m_now >= this.m_putBackAt[i] {
         let body = this.BodyOf(this.m_putBack[i], system);
         if IsDefined(body) && TandemWheels.OwnerOf(this.m_putBack[i]) != this.m_you {
-          this.PutGrid(this.m_putBack[i], body);
+          // Its owner said no dents: its record's own, if it comes dented.
+          let preset = TandemWheels.GridStamp(this.m_putBack[i]) == TandemWheels.GridStamp(0u) && this.PutPreset(body);
+          if !preset {
+            this.PutGrid(this.m_putBack[i], body);
+          }
           this.m_putBacks += 1;
         }
         ArrayErase(this.m_putBack, i);
@@ -525,6 +529,49 @@ public class TandemWheelsSync {
       j += 1;
     }
     body.SetDestructionGridPointValues(1u, points, false);
+  }
+
+  // A body whose record comes dented (VisualDestruction.SetVisualDestruction:
+  // vanilla sets them at its attach, VehicleComponent
+  // .VehicleVisualDestructionSetup, final-2.51.reds 63088), set to those
+  // again, as vanilla does: its owner's has them too and never said them
+  // (its car attached before it was shared), so "no dents said" is these,
+  // not a clean body. False: its record has none.
+  private func PutPreset(body: ref<VehicleObject>) -> Bool {
+    let record = body.GetRecord();
+    let preset = IsDefined(record) ? record.VisualDestruction() : null;
+    if !IsDefined(preset) || !preset.SetVisualDestruction() {
+      return false;
+    }
+    let component = body.GetVehicleComponent();
+    if IsDefined(component) {
+      component.tandemPutAt = EngineTime.ToFloat(GameInstance.GetEngineTime(this.m_game));
+    }
+    let left = preset.Left();
+    let right = preset.Right();
+    let points: [Float; 15];
+    points[0] = preset.BackLeft();
+    points[1] = preset.Back();
+    points[2] = preset.BackRight();
+    points[12] = preset.FrontLeft();
+    points[13] = preset.Front();
+    points[14] = preset.FrontRight();
+    let row = 1;
+    while row < 4 {
+      points[row * 3] = left;
+      points[row * 3 + 1] = 0.0;
+      points[row * 3 + 2] = right;
+      row += 1;
+    }
+    body.SetDestructionGridPointValues(0u, points, false);
+    let roof = preset.Roof();
+    let j = 0;
+    while j < 15 {
+      points[j] = roof;
+      j += 1;
+    }
+    body.SetDestructionGridPointValues(1u, points, false);
+    return true;
   }
 
   // How long after our own set of a body's dents its reports are that set's
