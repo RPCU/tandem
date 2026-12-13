@@ -458,7 +458,7 @@ bool WritePose(const pose::Pose &remote, std::uintptr_t instance, void *sampled,
   const auto base = reinterpret_cast<std::uintptr_t>(sampled);
   if (!ReadAt(instance + kInstanceRig, rig) || !ReadAt(base + kSampledCount, count) ||
       !ReadAt(base + kSampledBones, bonesAddress) || count == 0 || count > kMaxBones ||
-      (bonesAddress & 0xF) != 0)
+      bonesAddress < 0x10000 || (bonesAddress & 0xF) != 0)
     return false;
   auto *bones = reinterpret_cast<Transform *>(bonesAddress);
 
