@@ -921,6 +921,9 @@ private:
   };
 
   mutable std::mutex m_lock; // session lifecycle, local outbox, events
+  // (m_lock held) What we say of one of our vehicles, from what we heard of
+  // it when it is new to us (handed to us).
+  proto::VehicleDamage &OwnEntry(proto::VehicleRef vehicle);
   // Game thread: settings saved during a session, applied as it stops.
   std::vector<std::pair<std::string, std::string>> m_pendingSettings;
   bool m_nameAsked{false};

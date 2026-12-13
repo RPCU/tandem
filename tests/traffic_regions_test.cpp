@@ -422,6 +422,46 @@ TEST_CASE("a vehicle handed to a third player: the others show it from its new o
   CHECK(s->ga.duplicateSpawns == 0);
 }
 
+TEST_CASE("a vehicle handed over keeps its dents: its new owner's word is newer than its giver's") {
+  auto s = Start(true);
+  Place(*s->host, 0);
+  Place(*s->a, -40);
+  Place(*s->b, 60);
+  REQUIRE(s->Until([&] { return s->a->Linked().size() == 2 && s->b->OwnsArea(); }));
+  // The host numbers its damage states first (its own car), b later: b's
+  // count is ahead of the host's.
+  s->host->SetVehicleDamage({.vehicle = proto::PlayerCar(s->host->You()), .health = 0.9f});
+  s->For(300ms);
+  s->gb.Announce(1, {50.f, 0.f, 0.f});
+  const auto car = MakeTrafficId(s->b->You(), 1);
+  const auto named = proto::StreetCar(car);
+  REQUIRE(s->Until([&] { return s->h.proxies.contains(car) && s->ga.proxies.contains(car); }));
+  const auto gridOn = [&](Endpoint &endpoint, std::size_t cell) -> int {
+    const auto &damages = endpoint.VehicleDamages();
+    const auto it = damages.find(named);
+    return it == damages.end() ? -1 : it->second.grid[cell];
+  };
+  // b's car is dented in a crash on b's screen: everyone shows its dents.
+  proto::VehicleDamage dented{.vehicle = named, .record = 501};
+  dented.grid[13] = 200;
+  for (std::uint8_t i = 1; i <= 5; ++i) {
+    dented.grid[0] = i;
+    s->b->SetVehicleDamage(dented);
+  }
+  REQUIRE(s->Until([&] { return gridOn(*s->a, 13) == 200 && gridOn(*s->a, 0) == 5; }));
+  const auto given = s->a->VehicleDamages().at(named).revision;
+
+  // b leaves: the host runs it now, and its next dent reaches a.
+  Place(*s->b, 140);
+  REQUIRE(s->Until([&] { return s->host->OwnsTraffic(car) && s->a->TrafficOwnerOf(car) == 1u; }));
+  auto more = dented;
+  more.grid[1] = 255;
+  s->host->SetVehicleDamage(more);
+  REQUIRE(s->Until([&] { return gridOn(*s->a, 1) == 255; }));
+  CHECK(gridOn(*s->a, 13) == 200);
+  CHECK(vehiclecombat::Supersedes({.revision = given}, s->a->VehicleDamages().at(named)));
+}
+
 TEST_CASE("a vehicle is handed only to a game that has shown it a while (its body)") {
   auto s = Start();
   Place(*s->host, 0);

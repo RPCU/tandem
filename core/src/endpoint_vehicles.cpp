@@ -46,17 +46,23 @@ void Endpoint::SetVehicleDamage(proto::VehicleDamage damage) {
       !m_traffic.contains(proto::TrafficOfSeat(damage.vehicle)))
     return;
   damage = Sanitized(std::move(damage));
+  std::optional<proto::VehicleDamage> before;
   if (const auto it = m_vehicleDamage.find(damage.vehicle); it != m_vehicleDamage.end()) {
     auto same = damage;
     same.revision = it->second.revision;
     if (same == it->second)
       return; // as it was
+    before = it->second;
   }
   // Numbered from the host clock's millisecond at the first one: a game
   // back under its old id (after a crash) is newer than what it said before.
   if (m_damageRevision == 0)
     m_damageRevision = static_cast<std::uint32_t>(HostNowUs() / 1000);
   damage.revision = ++m_damageRevision;
+  // A vehicle handed to us: its giver numbered it from its own count, which
+  // may be ahead of ours; ours follows its last (traffic.md, "Dents").
+  if (before && !vehiclecombat::Supersedes(*before, damage))
+    damage.revision = m_damageRevision = before->revision + 1;
   m_vehicleDamage[damage.vehicle] = damage;
   if (!IsHost())
     Send(m_hostPeer, damage);

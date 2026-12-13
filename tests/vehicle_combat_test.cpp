@@ -10,6 +10,7 @@
 
 #include <doctest/doctest.h>
 
+#include <cmath>
 #include <functional>
 #include <map>
 
@@ -154,6 +155,26 @@ TEST_CASE("a destruction grid packs into bytes") {
   CHECK(grid[4] == 255); // clamped
   CHECK(grid[15] == 0);  // not given: undamaged
   CHECK(vc::GridCell(grid, 99) == 0.f);
+}
+
+TEST_CASE("a dent seen here: ours is said, another game's put back to its owner's word") {
+  std::array<std::uint8_t, proto::kDamageGrid> grid{};
+  grid[13] = 255; // the owner's front, crushed
+  const float same[] = {0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 1.f};
+  CHECK(vc::GridApart(grid, same) == doctest::Approx(0.f));
+  const float rear[] = {0.5f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 1.f};
+  CHECK(vc::GridApart(grid, rear) == doctest::Approx(0.5f));
+  const float odd[] = {std::nanf(""), 2.f};
+  CHECK(vc::GridApart({}, odd) == doctest::Approx(1.f)); // clamped, a NaN undamaged
+
+  CHECK(vc::DentStep(true, true, false, 0.f) == vc::Dent::SayGrid);
+  CHECK(vc::DentStep(true, true, false, 0.9f) == vc::Dent::SayGrid);
+  CHECK(vc::DentStep(true, true, true, 0.f) == vc::Dent::SayPart);
+  CHECK(vc::DentStep(true, false, false, 0.5f) == vc::Dent::PutBack);
+  CHECK(vc::DentStep(true, false, false, vc::kDentApart) == vc::Dent::Ignore); // as packed
+  CHECK(vc::DentStep(true, false, true, 0.f) == vc::Dent::LostHere);
+  CHECK(vc::DentStep(false, false, false, 1.f) == vc::Dent::Ignore); // nobody shares it
+  CHECK(vc::DentStep(false, false, true, 0.f) == vc::Dent::Ignore);
 }
 
 TEST_CASE("a damage state is newer by its revision, across the wrap") {
