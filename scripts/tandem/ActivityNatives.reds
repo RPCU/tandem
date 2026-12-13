@@ -181,6 +181,7 @@ public native class TandemRaceRules extends IScriptable {
   public static native func ProgressDue(checkpoint: Int32, before: Int32, finished: Bool, wasDone: Bool, lastProgress: Float, now: Float) -> Bool
   // The HUD's list. RacerState: 0 out, 1 its time, 2 its checkpoints.
   public static native func StandingsShown(racers: Int32, standingsAt: Float, now: Float) -> Bool
+  public static native func MayJoin(down: Bool, tier: Int32, seated: Bool) -> Bool
   public static native func OursShown(phase: Int32, standingsAt: Float, lastBoard: Float) -> Bool
   public static native func RacerState(gone: Bool, finished: Bool, goAt: Float) -> Int32
 }
