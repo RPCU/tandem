@@ -716,17 +716,29 @@ public class TandemVRecord {
       ArrayClear(this.m_dataItems);
       this.m_dataNext = 0;
     }
+    // The V now, in a session: the host's quest props it holds (Story.reds,
+    // session items) are not its gains. The leave takes them back out, but
+    // our own save loads then, and the record gave them to it: counted out
+    // here, by record, as many as were noted (2026-12-13, read offline).
+    let props: array<TweakDBID>;
+    let left: array<Int32>;
+    if which == 1 && IsDefined(this.m_story) {
+      props = this.m_story.SessionItemRecords();
+      left = this.m_story.SessionItemCounts();
+    }
     for item in items {
       if IsDefined(item) {
         let id = item.GetID();
         let record = ItemID.GetTDBID(id);
-        // A quest's prop (tagged Quest, a keycard) is no part of the record,
-        // in any snapshot: the host's are the session's (Story.reds, session
-        // items) and never come home, where the record gave them to our
-        // own save (2026-12-13, read offline); our own stay as our save has
-        // them.
-        if record != moneyRecord && !TandemLoot.QuestProp(item) {
-          TandemWorldOverlay.SnapItem(which, record, ItemID.GetRngSeed(id), item.GetQuantity());
+        let quantity = item.GetQuantity();
+        let prop = ArrayFindFirst(props, record);
+        if prop >= 0 && left[prop] > 0 {
+          let held = Min(quantity, left[prop]);
+          left[prop] -= held;
+          quantity -= held;
+        }
+        if record != moneyRecord && quantity > 0 {
+          TandemWorldOverlay.SnapItem(which, record, ItemID.GetRngSeed(id), quantity);
           if Equals(ItemID.GetStructure(id), gamedataItemStructure.Unique) {
             if which == 0 || which == 3 {
               TandemVRecord.ReadData(which, item);

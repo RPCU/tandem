@@ -76,11 +76,11 @@ are taken back out when it leaves, before saving unlocks
 (`Ledger::NoteSessionItem`, `TakeSessionItems`). Its own story gives its
 own copy when it gets there. On the trip home (the host's world on:
 `progression.md`) the leave's take-back does not reach the save that
-loads, and the V's record would carry them there with the loot: a quest
-prop (`TandemLoot.QuestProp`) is in none of the record's snapshots
-(`TandemVRecord.SnapshotItems`), the host's never given at home, the
-guest's own left as its save has them (before 2026-12-13 the record gave
-the host's to the guest's save; read offline, not run).
+loads, and the V's record would carry them there with the loot: the
+session items are counted out of the record's "V now", by record, as
+many as were noted (`TandemVRecord.SnapshotItems`), so none is given at
+home (before 2026-12-13 the record gave them to the guest's save; read
+offline, not run).
 
 **Decided by the user 2026-11-19, and built** (`Story.reds`, `Loot.reds`):
 when a quest prop (`TandemLoot.QuestProp`: tag `Quest`, or a keycard)

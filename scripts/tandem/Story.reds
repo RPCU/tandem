@@ -1849,6 +1849,16 @@ public class TandemStorySystem extends ScriptableSystem {
     ArrayClear(this.m_sessionCounts);
   }
 
+  // The host's quest props our V holds and how many of each (VRecord.reds:
+  // no part of what our V brings home).
+  public func SessionItemRecords() -> array<TweakDBID> {
+    return this.m_sessionItems;
+  }
+
+  public func SessionItemCounts() -> array<Int32> {
+    return this.m_sessionCounts;
+  }
+
   // How many of the host's quest props our V still holds (for progression's
   // TandemStorySystem.LeftOver, bit 1: no save while any is left).
   public func SessionItemsLeft() -> Int32 {
