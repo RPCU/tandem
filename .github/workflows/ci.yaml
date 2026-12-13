@@ -369,3 +369,8 @@ jobs:
       # task coverage:check
       - name: Coverage map names real scenarios, the regression set matches
         run: python3 tools/coverage-check.py
+
+      # task story:audit (the quests are walked where the game's archives
+      # are cached; here: every rule it mirrors is still where it reads it)
+      - name: Story audit reads each rule from the sources
+        run: python3 -I tools/archive/storyaudit.py rules
