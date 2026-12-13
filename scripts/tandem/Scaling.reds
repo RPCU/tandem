@@ -96,15 +96,21 @@ public class TandemScaling {
   // Hostile to one of the Vs, or fighting: an enemy. Civilians, vendors,
   // companions and allies are never scaled.
   public static func IsHostile(npc: ref<ScriptedPuppet>, watched: array<ref<GameObject>>) -> Bool {
-    if NPCPuppet.IsInCombat(npc) {
-      return true;
-    }
+    // A V's follower fighting at its side (Jackie, Panam: in combat too) is
+    // no enemy: only an attitude makes it one.
+    let fighting = NPCPuppet.IsInCombat(npc) && !npc.IsPlayerCompanion();
+    let friendly = true;
     for v in watched {
-      if IsDefined(v) && Equals(GameObject.GetAttitudeBetween(npc, v), EAIAttitude.AIA_Hostile) {
-        return true;
+      if IsDefined(v) {
+        let attitude = GameObject.GetAttitudeBetween(npc, v);
+        if Equals(attitude, EAIAttitude.AIA_Hostile) {
+          return true;
+        }
+        friendly = friendly && Equals(attitude, EAIAttitude.AIA_Friendly);
       }
     }
-    return false;
+    // In combat, and not a friend of every V here (an ally of the quest's).
+    return fighting && !friendly;
   }
 
   // ---- the owner's side ----
