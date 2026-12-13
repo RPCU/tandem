@@ -119,8 +119,10 @@ bool OpenSide(std::uint8_t ours, bool inWatson, bool inDogtown) {
   return true;
 }
 
-Strand Stranded(std::uint8_t ours, bool lifted, bool grounded) {
-  if (!OpenSide(ours, Inside(ours, Gate::Watson), Inside(ours, Gate::Dogtown)))
+Strand Stranded(std::uint8_t ours, bool lifted, bool grounded, const std::optional<Spot> &joined) {
+  const bool inWatson = Inside(ours, Gate::Watson), inDogtown = Inside(ours, Gate::Dogtown);
+  const bool asJoined = joined && joined->inWatson == inWatson && joined->inDogtown == inDogtown;
+  if (!asJoined && !OpenSide(ours, inWatson, inDogtown))
     return Strand::Gate;
   if (lifted && !grounded)
     return Strand::Prefab;
@@ -129,7 +131,7 @@ Strand Stranded(std::uint8_t ours, bool lifted, bool grounded) {
 
 std::optional<Spot> Back(std::uint8_t ours, const std::optional<Spot> &joined,
                          const std::vector<Spot> &points, Spot at) {
-  if (joined && OpenSide(ours, joined->inWatson, joined->inDogtown))
+  if (joined)
     return joined;
   std::optional<Spot> best;
   float bestDistance = 0.f;

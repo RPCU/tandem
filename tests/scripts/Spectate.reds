@@ -26,7 +26,9 @@ public func VmTestState() -> String {
 
 public class TandemVmTestSpectate {
   // Offered in a conversation we share, then the session ends (or the host
-  // vanishes): the hint and the Choice1 listener go with it.
+  // vanishes): the hint and the offer's key go with it (the phone key,
+  // registered and dropped with the offer itself; `listening` is "Stop
+  // watching"'s Choice1, up only while we watch).
   public static func TestLeaveTakesTheOfferBack() -> Void {
     VmScene.Reset();
     let player = VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
@@ -34,7 +36,7 @@ public class TandemVmTestSpectate {
     spectate.Start(GetGameInstance(), new TandemStorySystem());
     spectate.VmTestOffered(player);
     TandemVmEqualStr(TandemVmGetStr("log"), "spectate: watch offer shown (the host's eyes)", "offered");
-    TandemVmEqualStr(spectate.VmTestState(), "offered true listening true watching false", "up");
+    TandemVmEqualStr(spectate.VmTestState(), "offered true listening false watching false", "up");
     spectate.Leave();
     TandemVmEqualInt(TandemVmGetInt("spectateLifted"), 1, "the holds lifted");
     TandemVmEqualStr(spectate.VmTestState(), "offered false listening false watching false", "the offer taken back");

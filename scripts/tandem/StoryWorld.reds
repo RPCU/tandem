@@ -94,7 +94,9 @@ public class TandemStoryWorld {
     let below = new Vector4(at.X, at.Y, at.Z - 3.0, 1.0);
     let from = new Vector4(at.X, at.Y, at.Z + 0.5, 1.0);
     let grounded = GameInstance.GetSpatialQueriesSystem(this.m_game).SyncRaycastByCollisionGroup(from, below, n"Static", hit, true, false) && TraceResult.IsValid(hit);
-    let strand = TandemStory.Stranded(ours, this.m_strandLifted, grounded);
+    // (On the sides of the gates it joined from, no gate strands it: its
+    // own story had it there.)
+    let strand = TandemStory.Stranded(ours, this.m_strandLifted, grounded, this.m_joined, (this.m_joinedWhere & 4) != 0, (this.m_joinedWhere & 8) != 0);
     if strand == 0 {
       return;
     }

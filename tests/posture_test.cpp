@@ -94,6 +94,19 @@ TEST_CASE("posture: free, in the moment, watching, as the parts say") {
   CHECK(answer.change == Change::None);
   CHECK(answer.offer == Offer::None); // tier 5: no eyes to offer, we declined them
 
+  // Our game loads a save inside the session, in the moment: free at once
+  // (the V that plays wears nothing of ours), in it again at the next
+  // answer, said as a change so its holds go on again; what the player
+  // declined stays declined.
+  posture.Reload();
+  CHECK(posture.Answer().stance == Stance::Free);
+  CHECK_FALSE(posture.InMoment());
+  answer = posture.Update(in);
+  CHECK(answer.stance == Stance::InMoment);
+  CHECK(answer.inMomentChanged);
+  CHECK(answer.change == Change::None);
+  CHECK(posture.Watch().Declined());
+
   // The moment ends: free; the session's end forgets everything.
   in = Beside(10.f, 1);
   in.watch.hostMoment = false;

@@ -287,6 +287,16 @@ TEST_CASE("gates: a guest left on the closed side of its own story goes back to 
   // Out of Watson while our lockdown holds.
   CHECK(Stranded(watsonClosed, false, true) == Strand::Gate);
   CHECK(Stranded(watsonClosed | proto::kGateInWatson, false, true) == Strand::None);
+  // Where its own story had it at the join (a prologue, the Heist: out of
+  // Watson under its own lockdown) it is not stranded; having crossed a
+  // gate since, it is.
+  const Spot outside{.x = 1, .y = 2, .z = 3, .inWatson = false, .inDogtown = false};
+  CHECK(Stranded(watsonClosed, false, true, outside) == Strand::None);
+  CHECK(Stranded(dogtownClosed | proto::kGateInDogtown, false, true, outside) == Strand::Gate);
+  const Spot inside{.x = 1, .y = 2, .z = 3, .inWatson = true, .inDogtown = false};
+  CHECK(Stranded(watsonClosed, false, true, inside) == Strand::Gate);
+  // (The prefab's drop strands it wherever it joined from.)
+  CHECK(Stranded(watsonClosed, true, false, outside) == Strand::Prefab);
   // A host's prefab dropped under our V: no ground where it stood.
   const std::uint8_t open = proto::kGateWatsonOpen | proto::kGateDogtownOpen;
   CHECK(Stranded(open, true, false) == Strand::Prefab);
@@ -302,7 +312,8 @@ TEST_CASE("gates: a guest left on the closed side of its own story goes back to 
   // No join spot kept (a crash, an old session): the nearest point open to
   // its story, never one behind its own gate.
   CHECK(Back(dogtownClosed, std::nullopt, {inDogtown, far, near}, at) == near);
-  // A join spot behind a gate its story keeps shut: the points.
-  CHECK(Back(dogtownClosed, inDogtown, {far}, at) == far);
+  // A join spot behind a gate its story keeps shut is still where its own
+  // story had it: there, not a point.
+  CHECK(Back(dogtownClosed, inDogtown, {far}, at) == inDogtown);
   CHECK_FALSE(Back(dogtownClosed, std::nullopt, {inDogtown}, at).has_value());
 }

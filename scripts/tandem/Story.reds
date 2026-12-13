@@ -104,6 +104,8 @@ public class TandemStorySystem extends ScriptableSystem {
   private let m_offerOpen: Bool;
   // The offer's key was pressed: taken at the next tick.
   private let m_offerPressed: Bool;
+  // The phone's own hold began on this press of the offer's key.
+  private let m_offerHeld: Bool;
   // The host's story flags (StoryState: 1 braindance, 2 plays as Johnny),
   // and ours as last sent; story effects of the host's V we wear too.
   private let m_hostFlags: Int32;
@@ -276,12 +278,37 @@ public class TandemStorySystem extends ScriptableSystem {
     if this.m_isHost && this.m_you != 0u {
       this.HostStart();
     }
+    this.Reloaded();
     // A join the co-op menu chose: our own story waits from the load.
     let chosen = TandemNative.SessionStatus();
     if TandemStory.HoldsEarly(this.m_you, chosen.role, TandemNative.Arriving()) {
       this.HoldEarly();
     }
     this.Schedule();
+  }
+
+  // A save loaded inside a session: the parts above are new, and the
+  // plugin still held what the ones before had done. A guest's V wears
+  // none of the holds and is not parked: the plugin forgets them, and the
+  // next check applies them and starts the watch again (it answered
+  // "held" and "watching" before: no holds, no camera until the next
+  // moment). The others' flags are heard again, so one that watches is
+  // parked out of sight here too (read offline, 2026-12-13).
+  private func Reloaded() -> Void {
+    if this.m_you == 0u {
+      return;
+    }
+    if !this.m_isHost {
+      TandemStory.StoryReloaded();
+      TandemNative.Log("story: a save loaded inside the session: holds and the watch decided anew");
+    }
+    let i = 0;
+    while i < ArraySize(this.m_tierPlayers) && i < ArraySize(this.m_tierFlags) {
+      if this.m_tierPlayers[i] != this.m_you {
+        this.m_spectate.OnPlayerFlags(this.m_tierPlayers[i], this.m_tierFlags[i]);
+      }
+      i += 1;
+    }
   }
 
   // From the load to the host's welcome (seconds, through a relay more),
@@ -1476,9 +1503,11 @@ public class TandemStorySystem extends ScriptableSystem {
       if !this.m_offerOpen {
         this.m_offerOpen = true;
         this.Notice("Story-SceneStarted", this.NameOf(this.m_host));
-        // The hint bar draws the player's own binding for Choice1.
-        TandemText.Hint(this.GetGameInstance(), n"TandemScene", n"Choice1", true, TandemText.F("Story-Join", this.NameOf(this.m_host)), inkInputHintHoldIndicationType.Press);
-        GetPlayer(this.GetGameInstance()).RegisterInputListener(this, n"Choice1");
+        this.m_offerHeld = false;
+        // The hint bar draws the player's own binding for the offers' key
+        // (TandemOfferKey: the phone key, never the interaction's).
+        TandemText.Hint(this.GetGameInstance(), n"TandemScene", TandemOfferKey.Name(), true, TandemText.F("Story-Join", this.NameOf(this.m_host)), inkInputHintHoldIndicationType.Press);
+        GetPlayer(this.GetGameInstance()).RegisterInputListener(this, TandemOfferKey.Name());
         TandemNative.Log("story: join offer shown");
       }
     } else {
@@ -1489,15 +1518,22 @@ public class TandemStorySystem extends ScriptableSystem {
   private func CloseOffer() -> Void {
     if this.m_offerOpen {
       this.m_offerOpen = false;
-      TandemText.Hint(this.GetGameInstance(), n"TandemScene", n"Choice1", false, "", inkInputHintHoldIndicationType.Press);
-      GetPlayer(this.GetGameInstance()).UnregisterInputListener(this, n"Choice1");
+      TandemText.Hint(this.GetGameInstance(), n"TandemScene", TandemOfferKey.Name(), false, "", inkInputHintHoldIndicationType.Press);
+      GetPlayer(this.GetGameInstance()).UnregisterInputListener(this, TandemOfferKey.Name());
     }
   }
 
   protected cb func OnAction(action: ListenerAction, consumer: ListenerActionConsumer) -> Bool {
     TandemNative.HookRan(n"Story.TandemStorySystem.OnAction");
-    if this.m_offerOpen && Equals(ListenerAction.GetName(action), n"Choice1")
-      && Equals(ListenerAction.GetType(action), gameinputActionType.BUTTON_RELEASED) {
+    if !this.m_offerOpen {
+      return false;
+    }
+    let step = TandemOfferKey.Step(this.GetGameInstance(), action, this.m_offerHeld);
+    if step == 1 {
+      this.m_offerHeld = true;
+    } else if step == 2 {
+      this.m_offerHeld = false;
+    } else if step == 3 {
       // Acted on at the tick (UpdateHolds): the regroup is the travel's.
       this.m_offerPressed = true;
     }

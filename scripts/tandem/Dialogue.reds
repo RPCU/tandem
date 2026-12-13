@@ -131,6 +131,16 @@ public class TandemDialogue {
   // this world's own was sent already; said, so one the world before had
   // up closes on the guests.
   public func HostAnew() -> Void {
+    // What the board has now: the listeners only hear changes, so a hub
+    // already open as we begin to host reached the guests at its next
+    // change only.
+    let board = this.Board(false);
+    let value = board.GetVariant(GetAllBlackboardDefs().UIInteractions.DialogChoiceHubs);
+    if IsDefined(value) {
+      this.m_hubs = FromVariant<DialogChoiceHubs>(value);
+    }
+    this.m_activeHub = board.GetInt(GetAllBlackboardDefs().UIInteractions.ActiveChoiceHubID);
+    this.SendActiveHub();
     if this.m_sentOpen {
       return;
     }

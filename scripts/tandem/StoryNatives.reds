@@ -280,6 +280,9 @@ public native class TandemStory extends IScriptable {
   public static native func RestrictUpdate(holds: array<TweakDBID>) -> array<TweakDBID>;
   public static native func RestrictRemovals() -> array<TweakDBID>;
   public static native func RestrictLift() -> Void;
+  // Guest: our game loaded a save inside the session: nothing held, not
+  // watching, until the next check decides again (core Posture::Reload).
+  public static native func StoryReloaded() -> Void;
   public static native func RestrictTheirs(effect: TweakDBID) -> Void;
   public static native func RestrictGone(effect: TweakDBID) -> Void;
   public static native func RestrictHolds(effect: TweakDBID) -> Bool;
@@ -396,7 +399,7 @@ public native class TandemStory extends IScriptable {
   public static native func JoinGoesOn(role: Int32, state: Int32) -> Bool;
   // A leave without the trip home (gates::Stranded): 0 where our story has
   // our V, 1 past one of its gates, 2 in a host's prefab our world dropped.
-  public static native func Stranded(ours: Int32, lifted: Bool, grounded: Bool) -> Int32;
+  public static native func Stranded(ours: Int32, lifted: Bool, grounded: Bool, joined: Bool, jWatson: Bool, jDogtown: Bool) -> Int32;
   // Where it goes (gates::Back): the fast-travel points first, then -1 the
   // join spot, -2 nowhere, else a point's index.
   public static native func StrandPointsClear() -> Void;

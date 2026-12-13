@@ -128,7 +128,13 @@ and plan: [`story-coop.md`](story-coop.md).
     says "no hub, no call" with its journal's snapshot
     (`TandemDialogue.HostAnew`, `PhoneSystem.TandemSayIdle`): what the
     world before had up ends on the guests; a guest ignores the end of a
-    call it does not show.
+    call it does not show. A hub already open then (the host begins to
+    host in a dialogue) is read from the board and sent at once. A guest
+    that loads a save inside the session has its holds and its watch
+    decided anew (`TandemStorySystem.Reloaded`, core `Posture::Reload`,
+    `Restrictions::Reload`: the V that plays wears none of them), and
+    every game hears the others' flags again after its own load (a
+    watcher parked out of sight).
     Texts come through the journal; a guest's reply goes to the host,
     which applies it if it is a reply (`JournalPhoneChoiceEntry`) still
     open (first reply wins).
@@ -202,7 +208,7 @@ hub`) is held until `story hub close` (the test reset drops it).
   - _Scenes_: each game sends its V's scene tier (`StoryState`). A guest
     within 30 m of the host in a tier 3+ scene has its weapons lowered, tier
     4+ also invulnerable; a guest further than 100 m from a tier 4+ scene
-    gets an offer to join ("NAME started a scene", "Join NAME" on Choice1),
+    gets an offer to join ("NAME started a scene", "Join NAME" on the phone key),
     once per scene, not across a story gate (`GateBetween`) nor while
     watching. Taking it is the regroup action (`TandemTravel.RegroupTo`,
     `travel.md`: its loading screen or hop, our own fast travel locks, the
@@ -222,9 +228,14 @@ hub`) is held until `story hub close` (the test reset drops it).
   - _The posture_ (`story::Posture`, `tests/posture_test.cpp`;
     [`story-coop.md`](story-coop.md), "The model"): a guest is free, in the
     host's moment from its own V, or watching it. One rule answers the
-    stance, why it watches, the holds and the one offer on Choice1 (stop
+    stance, why it watches, the holds and the one offer (stop
     watching, leave the scene's camera, join, a place to watch from, the
-    host's eyes: the first that holds); `Spectate.reds` gathers and asks
+    host's eyes: the first that holds). The two that end a watch are on
+    `Choice1`; the three offers are on the phone key, a press released
+    before the phone's own hold, never while a call rings or the regroup
+    offer is up (`TandemOfferKey`, `Travel.reds`): on `Choice1`, the
+    game's interaction key, a guest that looted or opened a door took the
+    offer with it (since 2026-12-13; read offline, not run); `Spectate.reds` gathers and asks
     it four times a second (`TandemStory.PostureNear`, `PostureStage`,
     `PostureUpdate`), and `Story.reds` (the holds, the join),
     `Restrictions.reds` (the moment) and `Scenes.reds` (the place) act on
@@ -397,7 +408,7 @@ story restrict` (report), `story restrict on|off REC` (a test
       no animation for its rig (`SpectateInput::hostPose`, `Poses.reds`
       `HostFirstPerson`, held `poses::kPoseHoldUs`; the puppet is hidden
       all the while). Or (g), in the moment it shares, once the player
-      pressed the offer ("Watch through their eyes", `Choice1`, shown
+      pressed the offer ("Watch through their eyes", the phone key, shown
       while the host's tier is 2 to 4 and neither the place-to-watch offer
       nor the join offer is up: one offer on the key at a time, one press
       took both at tier 4, 2026-11-29), until it presses "Stop watching" or the moment ends
@@ -1094,7 +1105,12 @@ under it a second after). Then (`StoryWorld.StrandTick`, core
 behind the fast travel's loading screen to where it joined from (kept at
 the join), else to the nearest fast-travel point of its own on its open
 side (vanilla's fast travel), with one notice (`Strand-Back`); with
-neither, the fallback `stranded`. Scenario `strand-dogtown`.
+neither, the fallback `stranded`. A V on the same sides of the gates as
+at its join is never stranded by a gate, and the join spot is taken
+whatever the gates say: its own story had it there (a prologue outside
+Watson, the Heist; before 2026-12-13 such a guest that joined and left in
+place was sent to Watson's nearest point, out of its quest; read offline).
+Scenario `strand-dogtown`.
 
 ### Going home (`progression.md`, "The trip home")
 

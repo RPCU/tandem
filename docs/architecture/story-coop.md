@@ -173,13 +173,14 @@ What the design changes in them:
   flags and tier, the distances, grouped, the ride, the worlds, the staged
   scene and the player's presses, and answers the stance (free, in the
   moment, watching), the reason, the holds and **the one offer** on the
-  key (Choice1): stop watching, leave the scene's camera, join, a place to
-  watch from, the host's eyes, the first that holds; one that waits behind
+  key: stop watching, leave the scene's camera (Choice1), join, a place to
+  watch from, the host's eyes (the phone key, `TandemOfferKey`: never the
+  interaction's), the first that holds; one that waits behind
   another is not counted as shown. It replaces the scripts' separate
   decisions (one press took two offers at tier 4, 2026-11-29) and is the
   only place the moment table's "A guest" column is written. The ride's
-  offer ("Ride with NAME") is on another key and stays `Transit.reds`'s
-  (`transit.md`): it never shared Choice1.
+  offer ("Ride with NAME") stays `Transit.reds`'s (`transit.md`), on the
+  phone key too.
 - **4, the stream is the only scene path.** No scene instance on a guest
   (principle 1). A skip by the host needs nothing: a guest shows what the
   host's game shows.
@@ -252,10 +253,10 @@ model). Then:
     compared with the committed one;
   - **with the game's archives** (`-- --host anya`): `own_catalog.inc`
     regenerated, the host's world rescanned.
-  What is skipped is printed (`not checked: …`; `-- --strict` fails on
-  it). The cache on 2026-12-13 is 2.50's (crawled 2026-11-28): nothing
-  has been resolved against 2.51's archives. A TweakDB record and a
-  moment's `quest:TEXT` are resolved by the running game alone.
+    What is skipped is printed (`not checked: …`; `-- --strict` fails on
+    it). The cache on 2026-12-13 is 2.50's (crawled 2026-11-28): nothing
+    has been resolved against 2.51's archives. A TweakDB record and a
+    moment's `quest:TEXT` are resolved by the running game alone.
 - **At run time** (`plugin/src/exceptions.cpp`, the first frame): a path
   the game's resource depot does not have, a record its TweakDB lacks, is
   not applied and registers the fallback `story exception stale` with its

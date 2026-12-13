@@ -1333,6 +1333,16 @@ struct TandemStory : Red::IScriptable {
     story.Removals().insert(story.Removals().end(), change.remove.begin(), change.remove.end());
     story.Posture().LeaveMoment();
   }
+  // Guest: our game loaded a save inside the session. The V that plays has
+  // none of our holds, is not parked and has its own eyes: nothing held,
+  // not watching, out of the moment until the next check, which applies
+  // and starts again what still holds (the host's set is kept).
+  static void StoryReloaded() {
+    auto &story = Story::Get();
+    story.Restrictions().Reload();
+    story.Removals().clear();
+    story.Posture().Reload();
+  }
   // Guest: our V had it already, or its own game put it on again: theirs.
   static void RestrictTheirs(Red::TweakDBID effect) {
     Story::Get().Restrictions().Theirs(effect.value);
@@ -2109,9 +2119,13 @@ struct TandemStory : Red::IScriptable {
   }
   // A leave without the trip home (gates::Stranded): 0 where our story has
   // it, 1 past one of its gates, 2 in a host's prefab our world dropped.
-  static std::int32_t Stranded(std::int32_t ours, bool lifted, bool grounded) {
+  static std::int32_t Stranded(std::int32_t ours, bool lifted, bool grounded, bool joined,
+                               bool jWatson, bool jDogtown) {
+    std::optional<gates::Spot> join;
+    if (joined)
+      join = gates::Spot{.x = 0, .y = 0, .z = 0, .inWatson = jWatson, .inDogtown = jDogtown};
     return static_cast<std::int32_t>(
-        gates::Stranded(static_cast<std::uint8_t>(ours), lifted, grounded));
+        gates::Stranded(static_cast<std::uint8_t>(ours), lifted, grounded, join));
   }
   // Where it goes (gates::Back): the fast-travel points first (StrandPoint,
   // in their order), then -1 the join spot, -2 nowhere, else a point's index.
@@ -2348,6 +2362,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(RestrictUpdate);
   RTTI_METHOD(RestrictRemovals);
   RTTI_METHOD(RestrictLift);
+  RTTI_METHOD(StoryReloaded);
   RTTI_METHOD(RestrictTheirs);
   RTTI_METHOD(RestrictGone);
   RTTI_METHOD(RestrictHolds);

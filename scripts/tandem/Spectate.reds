@@ -82,6 +82,8 @@ public class TandemSpectate {
   // player pressed it (OnAction, acted on the next check: the posture keeps
   // the choice, reason g, until it presses again or the moment ends).
   private let m_offered: Bool;
+  // The phone's own hold began on this press of the offer's key.
+  private let m_offerHeld: Bool;
   private let m_chooseAsked: Bool;
   // Guest: our own eyes come back once the curtain is black (FinishNow);
   // whether the moment ended (not left); the notice said for this moment;
@@ -314,21 +316,16 @@ public class TandemSpectate {
   private func Offer(player: ref<PlayerPuppet>, on: Bool) -> Void {
     if on && !this.m_offered {
       this.m_offered = true;
-      TandemText.Hint(this.m_game, n"TandemSpectate", n"Choice1", true, TandemText.Get("Spectate-Offer"), inkInputHintHoldIndicationType.Press);
-      if !this.m_listening {
-        this.m_listening = true;
-        player.RegisterInputListener(this, n"Choice1");
-      }
+      this.m_offerHeld = false;
+      // The offers' key (TandemOfferKey: the phone key); "Stop watching"
+      // keeps Choice1, its own hint and listener (Begin, Finish).
+      TandemText.Hint(this.m_game, n"TandemSpectateOffer", TandemOfferKey.Name(), true, TandemText.Get("Spectate-Offer"), inkInputHintHoldIndicationType.Press);
+      player.RegisterInputListener(this, TandemOfferKey.Name());
       TandemNative.Log("spectate: watch offer shown (the host's eyes)");
     } else if !on && this.m_offered {
       this.m_offered = false;
-      if !this.m_watching {
-        TandemText.Hint(this.m_game, n"TandemSpectate", n"Choice1", false, "", inkInputHintHoldIndicationType.Press);
-        if this.m_listening {
-          this.m_listening = false;
-          player.UnregisterInputListener(this, n"Choice1");
-        }
-      }
+      TandemText.Hint(this.m_game, n"TandemSpectateOffer", TandemOfferKey.Name(), false, "", inkInputHintHoldIndicationType.Press);
+      player.UnregisterInputListener(this, TandemOfferKey.Name());
     }
   }
 
@@ -887,9 +884,15 @@ public class TandemSpectate {
     if this.m_watching && Equals(ListenerAction.GetName(action), n"Choice1")
       && Equals(ListenerAction.GetType(action), gameinputActionType.BUTTON_RELEASED) {
       this.m_leaveAsked = true;
-    } else if this.m_offered && Equals(ListenerAction.GetName(action), n"Choice1")
-      && Equals(ListenerAction.GetType(action), gameinputActionType.BUTTON_RELEASED) {
-      this.m_chooseAsked = true;
+    } else if this.m_offered {
+      let step = TandemOfferKey.Step(this.m_game, action, this.m_offerHeld);
+      if step == 1 {
+        this.m_offerHeld = true;
+      } else if step == 2 {
+        this.m_offerHeld = false;
+      } else if step == 3 {
+        this.m_chooseAsked = true;
+      }
     }
   }
 
