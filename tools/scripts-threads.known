@@ -27,8 +27,6 @@ Traffic.reds VehicleObject.OnVehicleBumpEvent
 Wheels.reds VehicleObject.DamagePipelineFinalized
 Wheels.reds VehicleObject.OnVehicleBumpEvent
 Wheels.reds GameObject.OnVehicleHit
-Wheels.reds VehicleComponent.OnGridDestruction
-Wheels.reds VehicleComponent.OnVehicleOnPartDetached
 Wheels.reds VehicleComponent.OnWeaponShootEvent
 
 # Our own V's entity: one instance, so never two at once; not proven to be in

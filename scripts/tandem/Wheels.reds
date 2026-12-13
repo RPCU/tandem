@@ -39,6 +39,14 @@ public class TandemWheelsCopy {
   public let parts: array<CName>;
 }
 
+// A vehicle's dents or a part it lost, as its component heard them (on its
+// job thread), for the tick (TandemObjectKind.Dent; TandemWheelsSync.TakeDents).
+public class TandemDentNews {
+  public let vehicle: wref<VehicleObject>;
+  public let cells: array<Float>;
+  public let part: CName;
+}
+
 public class TandemWheelsRoller {
   // Another player's car rolling on with nobody at the wheel: its copy
   // follows its driver's game's states a little longer.
@@ -95,6 +103,14 @@ public class TandemWheelsSync {
   private let m_turretLookOn: wref<VehicleObject>;
   private let m_lastTurret: Float;
   private let m_turretShots: Int32;
+  // Dents: the shared vehicles we run whose dents or parts changed (said at
+  // the next sample), and the copies here dented away from their owner's
+  // word, put back to it when due.
+  private let m_dentsToSay: array<Uint32>;
+  private let m_putBack: array<Uint32>;
+  private let m_putBackAt: array<Float>;
+  private let m_dentsSaid: Int32;
+  private let m_putBacks: Int32;
   // Counts for tools/game.sh cmd wheels.
   private let m_hitsSent: Int32;
   private let m_hitsTaken: Int32;
@@ -150,22 +166,29 @@ public class TandemWheelsSync {
       this.m_sent = false;
       this.m_sentMode = 0;
     }
-    // The chases the NPCs' behaviour queued (InVehicleCombatDecorator).
+    // The chases the NPCs' behaviour queued (InVehicleCombatDecorator), the
+    // dents the vehicles' components heard.
     let chases = TandemStreaming.TakePoints(TandemPointKind.Chase());
+    let dents = TandemStreaming.TakeObjects(TandemObjectKind.Dent());
     if you == 0u {
       return;
     }
     for chase in chases {
       this.TakeChase(chase);
     }
+    for queued in dents {
+      this.TakeDent(queued.object as TandemDentNews, system);
+    }
     this.TakeEvents(system);
     this.Pushes();
     if now - this.m_lastSample >= 0.25 || this.m_dirty {
       this.m_lastSample = now;
       this.m_dirty = false;
+      this.SayDents(system);
       this.SampleOwn(system);
       this.SampleCombat(system);
     }
+    this.PutBack(system);
     this.Roll();
     this.FollowRollers(system);
     this.Aim();
@@ -187,6 +210,9 @@ public class TandemWheelsSync {
     ArrayClear(this.m_chasedBy);
     ArrayClear(this.m_gunnerFiredBody);
     ArrayClear(this.m_gunnerFiredAt);
+    ArrayClear(this.m_dentsToSay);
+    ArrayClear(this.m_putBack);
+    ArrayClear(this.m_putBackAt);
     this.StopTurretLook();
     this.m_rolling = null;
     this.m_gunnerOf = 0u;
@@ -198,7 +224,7 @@ public class TandemWheelsSync {
   // (test, tools/game.sh cmd wheels) what we know.
   public func Report() -> String {
     let own = IsDefined(this.m_own) ? TandemNames.Of(this.m_own.GetRecordID()) : "none";
-    return s"wheels: our car \(own) (health \(this.m_sentHealth), flags \(this.m_sentFlags), tyres \(this.m_sentTyres)), \(ArraySize(this.m_copies)) damaged copies, \(this.m_hitsSent) hits sent, \(this.m_hitsTaken) taken, \(this.m_rams) rams, \(this.m_pushes) pushes, \(this.m_dropped) remote collisions dropped, gunner of \(this.m_gunnerOf), \(ArraySize(this.m_chasedBy)) chasing us, \(ArraySize(this.m_chaseIds)) chases said, weapons mode \(this.m_sentMode), \(this.m_turretShots) turret shots for a gunner, turret look \(NameToString(this.m_turretPart))";
+    return s"wheels: our car \(own) (health \(this.m_sentHealth), flags \(this.m_sentFlags), tyres \(this.m_sentTyres)), \(ArraySize(this.m_copies)) damaged copies, \(this.m_hitsSent) hits sent, \(this.m_hitsTaken) taken, \(this.m_rams) rams, \(this.m_pushes) pushes, \(this.m_dropped) remote collisions dropped, gunner of \(this.m_gunnerOf), \(ArraySize(this.m_chasedBy)) chasing us, \(ArraySize(this.m_chaseIds)) chases said, weapons mode \(this.m_sentMode), \(this.m_turretShots) turret shots for a gunner, turret look \(NameToString(this.m_turretPart)), \(this.m_dentsSaid) street dents said, \(this.m_putBacks) copies' dents put back to their owner's";
   }
 
   // (test, tools/game.sh cmd wheels ...)
@@ -392,21 +418,93 @@ public class TandemWheelsSync {
     }
   }
 
-  // The destruction grid of a car changed (VehicleComponent.OnGridDestruction).
-  public func Dented(vehicle: ref<VehicleObject>, cells: array<Float>) -> Void {
-    if this.m_you != 0u && IsDefined(this.m_own) && vehicle == this.m_own {
-      TandemWheels.NoteGrid(TandemWheels.CarOf(this.m_you), cells);
-      this.m_sent = false;
+  // A vehicle's dents changed or it lost a part (its component's events,
+  // queued by the wraps below): ours to say (our car, a shared vehicle we
+  // run), or another game's dented here by a contact of ours, put back to
+  // its owner's word (vehiclecombat::DentStep; traffic.md, "Dents").
+  private func TakeDent(news: ref<TandemDentNews>, system: ref<TandemSystem>) -> Void {
+    if !IsDefined(news) || !IsDefined(news.vehicle) {
+      return;
+    }
+    let named = this.RefOf(news.vehicle, system);
+    let apart = TandemWheels.GridApart(named, news.cells);
+    let step = TandemWheels.DentStep(named, this.m_you, IsNameValid(news.part), apart);
+    if step == 1 {
+      TandemWheels.NoteGrid(named, news.cells);
+      this.DentsToSay(named);
+    } else if step == 2 {
+      TandemWheels.NotePart(named, news.part);
+      this.DentsToSay(named);
+      TandemNative.Log(s"wheels: vehicle \(named) of ours lost its \(NameToString(news.part))");
+    } else if step == 3 && !ArrayContains(this.m_putBack, named) {
+      ArrayPush(this.m_putBack, named);
+      ArrayPush(this.m_putBackAt, this.m_now + TandemWheels.DentWait());
+      TandemNative.LogDebug(s"wheels: vehicle \(named) dented here \(apart) off its owner's: put back in \(TandemWheels.DentWait()) s");
+    } else if step == 4 {
+      TandemNative.LogDebug(s"wheels: vehicle \(named) lost its \(NameToString(news.part)) here only: its owner did not say so");
     }
   }
 
-  // A part came off a car (VehicleComponent.OnVehicleOnPartDetached).
-  public func PartOff(vehicle: ref<VehicleObject>, part: CName) -> Void {
-    if this.m_you != 0u && IsDefined(this.m_own) && vehicle == this.m_own {
-      TandemWheels.NotePart(TandemWheels.CarOf(this.m_you), part);
-      this.m_sent = false;
-      TandemNative.Log(s"wheels: our car lost its \(NameToString(part))");
+  private func DentsToSay(named: Uint32) -> Void {
+    if !ArrayContains(this.m_dentsToSay, named) {
+      ArrayPush(this.m_dentsToSay, named);
     }
+  }
+
+  // Our vehicles whose dents or parts changed: our car by SampleOwn next, a
+  // shared vehicle we run here, as it stands (its health and
+  // wreck are TrafficStatus's, Traffic.reds).
+  private func SayDents(system: ref<TandemSystem>) -> Void {
+    for named in this.m_dentsToSay {
+      let body = this.BodyOf(named, system);
+      if !TandemWheels.IsStreet(named) {
+        this.m_sent = false;
+      } else if IsDefined(body) && TandemWheels.OwnerOf(named) == this.m_you {
+        let known = TandemWheels.DamageOf(named);
+        TandemWheels.SendDamage(named, body.GetRecordID(), 1.0, 0, known.tyres, 0, 0u);
+        this.m_dentsSaid += 1;
+      }
+    }
+    ArrayClear(this.m_dentsToSay);
+  }
+
+  // Copies dented here away from their owner's word, once due: the owner's
+  // dents as last heard (none: undamaged).
+  private func PutBack(system: ref<TandemSystem>) -> Void {
+    let i = 0;
+    while i < ArraySize(this.m_putBack) {
+      if this.m_now >= this.m_putBackAt[i] {
+        let body = this.BodyOf(this.m_putBack[i], system);
+        if IsDefined(body) && TandemWheels.OwnerOf(this.m_putBack[i]) != this.m_you {
+          this.PutGrid(this.m_putBack[i], body);
+          this.m_putBacks += 1;
+        }
+        ArrayErase(this.m_putBack, i);
+        ArrayErase(this.m_putBackAt, i);
+      } else {
+        i += 1;
+      }
+    }
+  }
+
+  // A body's dents as its owner says (the grid's first 15 cells are the
+  // body's layer, the last the roof's: VehicleComponent's
+  // OnVehicleQuestVisualDestructionEvent), set rather than added.
+  private func PutGrid(vehicle: Uint32, body: ref<VehicleObject>) -> Void {
+    let points: [Float; 15];
+    let j = 0;
+    while j < 15 {
+      points[j] = TandemWheels.GridCell(vehicle, j);
+      j += 1;
+    }
+    body.SetDestructionGridPointValues(0u, points, false);
+    let roof = TandemWheels.GridCell(vehicle, 15);
+    j = 0;
+    while j < 15 {
+      points[j] = roof;
+      j += 1;
+    }
+    body.SetDestructionGridPointValues(1u, points, false);
   }
 
   // ---- copies ----
@@ -495,22 +593,8 @@ public class TandemWheelsSync {
         i += 1;
       }
     }
-    // Dents: the grid's first 15 cells are the body's layer, the last the
-    // roof's (VehicleComponent.OnVehicleQuestVisualDestructionEvent).
-    let points: [Float; 15];
-    let j = 0;
-    while j < 15 {
-      points[j] = TandemWheels.GridCell(vehicle, j);
-      j += 1;
-    }
-    body.SetDestructionGridPointValues(0u, points, false);
-    let roof = TandemWheels.GridCell(vehicle, 15);
-    j = 0;
-    while j < 15 {
-      points[j] = roof;
-      j += 1;
-    }
-    body.SetDestructionGridPointValues(1u, points, false);
+    // Dents.
+    this.PutGrid(vehicle, body);
     // Parts that came off, each once.
     for part in TandemWheels.Parts(vehicle) {
       if !ArrayContains(copy.parts, part) {
@@ -1232,31 +1316,35 @@ private final func DealDamages(hitEvent: ref<gameHitEvent>) {
   wrappedMethod(hitEvent);
 }
 
-// Our car's dents and the parts it loses, for its copies.
+// A vehicle's dents and the parts it loses: queued for the tick (each
+// vehicle's component, on its job thread; TandemWheelsSync.TakeDent).
 @wrapMethod(VehicleComponent)
 protected cb func OnGridDestruction(evt: ref<VehicleGridDestructionEvent>) -> Bool {
-  TandemNative.HookRan(n"Wheels.VehicleComponent.OnGridDestruction");
   let result = wrappedMethod(evt);
   let wheels = TandemWheelsSync.Of(this.GetVehicle().GetGame());
   if IsDefined(wheels) && wheels.InSession() {
-    let cells: array<Float>;
+    let news = new TandemDentNews();
+    news.vehicle = this.GetVehicle();
+    news.part = n"None";
     let i = 0;
     while i < 16 {
-      ArrayPush(cells, evt.state[i]);
+      ArrayPush(news.cells, evt.state[i]);
       i += 1;
     }
-    wheels.Dented(this.GetVehicle(), cells);
+    TandemStreaming.QueueObject(TandemObjectKind.Dent(), news, 0.0, 0.0);
   }
   return result;
 }
 
 @wrapMethod(VehicleComponent)
 protected cb func OnVehicleOnPartDetached(evt: ref<VehicleOnPartDetachedEvent>) -> Bool {
-  TandemNative.HookRan(n"Wheels.VehicleComponent.OnVehicleOnPartDetached");
   let result = wrappedMethod(evt);
   let wheels = TandemWheelsSync.Of(this.GetVehicle().GetGame());
   if IsDefined(wheels) && wheels.InSession() {
-    wheels.PartOff(this.GetVehicle(), evt.partName);
+    let news = new TandemDentNews();
+    news.vehicle = this.GetVehicle();
+    news.part = evt.partName;
+    TandemStreaming.QueueObject(TandemObjectKind.Dent(), news, 0.0, 0.0);
   }
   return result;
 }

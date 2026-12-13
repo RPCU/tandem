@@ -137,6 +137,12 @@ public native class TandemWheels extends IScriptable {
   public static native func RestSpeed() -> Float
   public static native func RollSeconds() -> Float
   public static native func RamFlags(speed: Float, crowd: Bool) -> Int32
+  // A dent (or a part lost) seen on a body: how far from its owner's grid;
+  // 0 nothing, 1 our dents to say, 2 our part to say, 3 put back to its
+  // owner's after DentWait seconds, 4 a part lost here only.
+  public static native func GridApart(vehicle: Uint32, cells: array<Float>) -> Float
+  public static native func DentStep(vehicle: Uint32, you: Uint32, part: Bool, apart: Float) -> Int32
+  public static native func DentWait() -> Float
 }
 
 // How a vehicle another game runs is moved here (tandem/moves.hpp, its
