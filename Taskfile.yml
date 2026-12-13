@@ -113,6 +113,17 @@ tasks:
     cmds:
       - python3 tools/check-natives.py
 
+  engine:check:
+    desc: "The plugin's startup checks (code bytes, digests, class sizes, vtable slots, hashes) against the exe in .cache/re; the 2.50 functions 2.51 inlined, emulated (sources only without the exe; -- --list)"
+    cmds:
+      - |
+        if [ -e .cache/re/Cyberpunk2077.exe ]; then
+          tools/re/run tools/re/engine_check.py {{.CLI_ARGS}}
+          tools/re/run tools/re/compat250_check.py
+        else
+          python3 tools/re/engine_check.py {{.CLI_ARGS}}
+        fi
+
   docs:check:
     desc: "Docs: links and section numbers resolve, no fact lost since HEAD (task docs:check -- facts --base REV)"
     cmds:
@@ -350,6 +361,7 @@ tasks:
       - task: pilot:test
       - task: build:plugin
       - task: natives:check
+      - task: engine:check
       - task: strings:check
       - task: menu:check
       - task: threads:check

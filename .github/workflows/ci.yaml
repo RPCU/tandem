@@ -301,6 +301,11 @@ jobs:
       - name: Natives.reds matches natives.cpp
         run: python3 tools/check-natives.py
 
+      # task engine:check (the sources only: the exe is not here; every
+      # code constant of plugin/src/engine has its reader)
+      - name: Engine checks are readable offline
+        run: python3 tools/re/engine_check.py
+
       # task strings:check
       - name: Player-facing strings
         run: python3 tools/check-strings.py

@@ -120,6 +120,23 @@ notes only).
 
 ## Verifying
 
+- **Offline, before any game**: `task engine:check` (`tools/re/engine_check.py`)
+  reads every constant the startup checks compare (byte arrays, digests, hex
+  tables, the riders' sites, call and jump targets, `ClassSizeIs`,
+  `PropertyAt`, vtable slots, every hash) out of `plugin/src/engine` and does
+  each comparison on the exe, address list and RTTI dump in `.cache/re`
+  (`--cache DIR`: another version's). A code constant no reader of the tool
+  consumed fails it, with or without the exe (CI runs it on the sources
+  only): a new kind of check gets its reader there. Not read: the PhysX
+  methods (`forceguard.cpp`, no `PhysX3_x64.dll` in the cache), the SDK's
+  `sizeof(anim::Rig)`. On 2.51 (2026-12-13): 84 code checks, 84 layout
+  checks, 84 hashes, none differ; on 2.50's exe 82 of the code checks fail,
+  as they must.
+- The 2.50 functions 2.51 inlined, which the SDK series and RED4ext's
+  Compat250 redo in C++: `tools/re/compat250_check.py` (same task) runs each
+  original in the 2.50 exe on crafted memory (`tools/re/emu.py`, Unicorn) and
+  states its writes, calls and result (research `re.md` §13.315).
+
 - A normal start on 2.50: the line says `0 off`.
 - A test build with one hash changed to a missing one must start the game
   with that feature off and the others on (not run in game yet); with a

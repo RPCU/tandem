@@ -4,4 +4,4 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 export PYTHONPATH="$here${PYTHONPATH:+:$PYTHONPATH}"
-exec nix-shell -p 'python3.withPackages (ps: [ ps.capstone ps.pefile ps.numpy ])' --run "python3 $(printf '%q ' "$@")"
+exec nix-shell -p 'python3.withPackages (ps: [ ps.capstone ps.pefile ps.numpy ps.unicorn ])' --run "python3 $(printf '%q ' "$@")"
