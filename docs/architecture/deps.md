@@ -39,8 +39,11 @@ patches, and staged as the game's folders.
 - `bump NAME [REV]`: move the pin, replay our patches in a new checkout
   (fix, `git am --continue`), `save`, `drop`. A RED4ext bump also updates
   `deps/red4ext/version.cmake`; an ArchiveXL bump, the `archivexl-release`
-  pin to the release zip of the same version:
-  `npins -d deps/npins add url URL --name archivexl-release --frozen`.
+  pin to the release zip of the same version when its `ArchiveXL.archive`
+  changed:
+  `npins -d deps/npins add url URL --name archivexl-release --frozen`;
+  a bump of a psiberx mod to a release, its version patch ("Game patch
+  2.51").
 - `build [MOD…]`: red4ext, codeware, tweakxl, archivexl in that order (or
   those named), each configured (Ninja, Release, `deps/cmake/toolchain.cmake`)
   and built under build slot 1 (`TANDEM_JOBS=auto`, at most 6 jobs: 14 GB of
@@ -111,13 +114,14 @@ psiberx's mods build with xmake (`xmake.lua`) and package with
   (`support/hints/*`).
 - `compose-redscripts.ps1` is `bundle_reds.py`: one file per module, each
   source's comment, blank, `module` and `import` lines dropped, CRLF, ASCII.
-  TweakXL's and ArchiveXL's bundles are the official ones byte for byte;
-  Codeware's too but `Codeware.Global.reds`, by the commits after 1.21.6
-  in the pin.
+  The three mods' bundles are the betas' byte for byte
+  (`Codeware.Global.reds` too: the pins are the betas' source).
 
 `ArchiveXL.archive` is WolvenKit's packing of `bundle/source/raw`, not in
-the repository: it comes from the official release zip of the version
-built (`archivexl-release`, a pinned URL), the one file not built here.
+the repository: it comes from an official release zip
+(`archivexl-release`, a pinned URL), the one file not built here. The pin
+is 1.28.13's zip: 1.29.0-beta.2's `ArchiveXL.archive` is the same file
+(sha256 `8efa034d…`); move it when a release changes the file.
 
 ## Toolchain additions (`deps/cmake/toolchain.cmake`)
 
@@ -145,37 +149,54 @@ built (`archivexl-release`, a pinned URL), the one file not built here.
 | --- | --- | --- |
 | red4ext | `ShowLastErrorMessage`'s default `L""` | clang checks a template's unused default argument (`""` is no `wstring_view`) |
 | codeware, tweakxl, archivexl | `using ERTTIType` in `namespace Red` (`lib/Red/Alias.hpp`) | clang refuses `Red::ERTTIType` found twice through `Red`'s using-directives |
+| codeware, tweakxl, archivexl | `set_version` in `xmake.lua` | the version of the beta release built from the pin (below, "Game patch 2.51") |
 | codeware, tweakxl, archivexl | `RED4EXT_INLINE` on `PackageLayoutLoader(void*, uint32_t)` (their RED4ext.SDK's `Package-inl.hpp`) | a definition in a header without `inline`: cl compiles it into the precompiled header's object alone, clang into every file (duplicate symbols). `-fpch-codegen` (cl's model) emits every inline function of the header too, and some name a pure virtual destructor never defined |
 
 ## Game patch 2.51
 
-Upstream had not ported RED4ext.SDK's address table nor Codeware when 2.51
-came out (2026-12-08). Ours, measured on 2.51 statically and in live
-memory, nothing run in game yet (research `re.md` §13.314):
+State on 2026-12-13 (research `re.md` §13.314, "Upstream's ports"):
 
-- **RED4ext.SDK** (every copy: the `red4ext-sdk` pin, the fork vendored in
-  Codeware/TweakXL/ArchiveXL, tandem's own below): 25 hashes of
-  `Detail/AddressHashes.hpp` are gone on 2.51, and the SDK ends the process
-  on a missing hash. Six moved (`Handle_DecWeakRef` 0xE6CF17E4,
+- **Codeware, TweakXL, ArchiveXL**: upstream's own 2.51 ports, the commits
+  of psiberx's betas: Codeware 1.22.0-beta.1 (`b73b4341`; the tag itself
+  names `a291a59a`, the commit before the port), TweakXL 1.13.0-beta.2
+  (`638526cd`), ArchiveXL 1.29.0-beta.2 (`daba5177`). No port of ours is
+  left in their code (our ten Codeware commits are dropped). Of the hashes
+  their code names (173, 140 and 200 of the 319 in
+  `src/Red/Shared/AddressLib.hpp`), none is missing from 2.51's library;
+  the 23 missing ones are declared and never used. Codeware's `main` after
+  the beta (`65234358`) names one that is missing
+  (`PhysicsProxy_GetActorWorldTransform`): not pinned.
+- **Codeware's callbacks on 2.51**, upstream's choices (ours had been the
+  same but for `Resource/Load`): `Component/Toggle` fires only for toggles
+  from scripts (the engine's own are inlined); `Entity/Initialize` and
+  `Entity/Reassemble` hook the engine's two functions
+  (`Entity_RequestComponents` is inlined into them); `Resource/Load`
+  listeners run in a job queued after the load job, `Resource/PostLoad`
+  ones in a job before the hooked post-load handler.
+- **Their version**: `xmake.lua` still says the release before (1.21.6,
+  1.12.2, 1.28.13); upstream sets a release's version outside the
+  repository. One patch per mod writes the beta's (1.22.0, 1.13.0, 1.29.0).
+- **RED4ext.SDK** is not ported upstream: wopss `master` (73092eaa) and the
+  commits psiberx's mods vendor (`f6601048`, `6aa69221`) still hold the 25
+  hashes 2.51 lost, psiberx's fork `master` (6061e6e6: jobs and
+  `ISerializable`, wopss PR 246) 19; wopss PR 241 has none but is open,
+  under review. The official beta DLLs hold none of the 25 and the hashes
+  of the ports: they were built against an SDK that is not in the pins'
+  submodules. So ours stays on every copy (the `red4ext-sdk` pin, the fork
+  vendored in Codeware/TweakXL/ArchiveXL, tandem's own below): the SDK ends
+  the process on a missing hash. Six moved (`Handle_DecWeakRef` 0xE6CF17E4,
   `JobHandle_dtor`, `JobQueue_SyncWait`, `CString_ctor_span`,
   `CClass_sub_80`/`_88`); the others are inlined in the game, and the
   SDK's inline code now does what 2.51's inlined copies do (vault free,
   function constructors, job joins, request cancel, TweakDB access,
   `~ISerializable`'s unregister…), through hashes that exist. Seven commits
-  per copy, one per subsystem, their messages giving the proof.
-- **Codeware**: 89 of its 341 hashes are gone; 39 reached by its code (7
-  hooked). Ten commits: hooks moved to the 2.51 functions that took the
-  inlined ones' work, small helpers rewritten from the inlined code.
-  Behaviour that differs from upstream on 2.50: `Component/Toggle` fires
-  only for toggles from scripts (the engine's own are inlined at ~123
-  places); `Entity/Initialize` and `Entity/Reassemble` fire before the
-  engine function, not inside it; `Resource/Load` and `Resource/PostLoad`
-  listeners run inside the hooked job.
-- **TweakXL, ArchiveXL**: upstream's own 2.51 commits (the pins) plus the
-  SDK series.
+  per copy (six on `red4ext-sdk`: no `ISerializable` one), one per
+  subsystem, their messages giving the proof; measured statically and in
+  live memory. Drop the series from a copy once its upstream has the table
+  (wopss wants PR 241 and 246 as one).
+- **RED4ext**: upstream's `master` (2.51 support, no release yet).
 
-To check in game: the in-game checks each commit's message lists; a
-missing hash would show as a RED4ext message box at the first use.
+A missing hash would show as a RED4ext message box at the first use.
 
 ## In the release
 
