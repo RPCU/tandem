@@ -744,6 +744,80 @@ TEST_CASE("a count no datagram could hold is refused before anything is allocate
   CHECK(Decode(Encode(journal)).has_value());
 }
 
+TEST_CASE("every text and list has its bound, and the largest message fits a packet") {
+  const auto fits = [](const Message &message) { return Decode(Encode(message)).has_value(); };
+  const std::string name(kMaxNameBytes, 'n'), build(kMaxBuildBytes, 'b');
+  CHECK(fits(Hello{.name = name, .gameVersion = build}));
+  CHECK_FALSE(fits(Hello{.name = name + "n"}));
+  CHECK_FALSE(fits(Hello{.gameVersion = build + "b"}));
+  CHECK(fits(Refused{std::string(kMaxReasonBytes, 'r')}));
+  CHECK_FALSE(fits(Refused{std::string(kMaxReasonBytes + 1, 'r')}));
+  CHECK(fits(Bye{std::string(kMaxReasonBytes, 'r')}));
+  CHECK_FALSE(fits(Bye{std::string(kMaxReasonBytes + 1, 'r')}));
+  Roster roster;
+  for (PlayerId id = 1; id <= kMaxPlayerId; ++id)
+    roster.players.push_back({id, std::string(kMaxShownNameBytes, 'p'), Body::Female});
+  CHECK(fits(roster));
+  roster.players[0].name += "p";
+  CHECK_FALSE(fits(roster));
+  roster.players[0].name.pop_back();
+  roster.players.push_back({9, "V", Body::Male});
+  CHECK_FALSE(fits(roster));
+  CHECK(fits(Subtitle{.speakerName = std::string(kMaxSpeakerBytes, 's'),
+                      .text = std::string(kMaxSubtitleBytes, 't')}));
+  CHECK_FALSE(fits(Subtitle{.speakerName = std::string(kMaxSpeakerBytes + 1, 's')}));
+  CHECK_FALSE(fits(Subtitle{.text = std::string(kMaxSubtitleBytes + 1, 't')}));
+  ChoiceHub hub{.hub = 1, .title = std::string(kMaxChoiceBytes, 'h')};
+  for (std::size_t i = 0; i < kMaxChoiceOptions; ++i)
+    hub.options.push_back({std::string(kMaxChoiceBytes, 'o'), 1});
+  CHECK(fits(hub));
+  hub.options[3].text += "o";
+  CHECK_FALSE(fits(hub));
+  hub.options[3].text.pop_back();
+  hub.title += "h";
+  CHECK_FALSE(fits(hub));
+  // A hint is one of the items'.
+  CHECK(fits(Appearance{.items = {1, 2}, .hints = {{}, {}}}));
+  CHECK_FALSE(fits(Appearance{.items = {1}, .hints = {{}, {}}}));
+
+  // A text is cut on a character, never inside one.
+  CHECK(CutText("abc", 8) == "abc");
+  CHECK(CutText("ab\xc3\xa9", 3) == "ab");
+  CHECK(CutText("ab\xc3\xa9", 4) == "ab\xc3\xa9");
+  CHECK(CutText("\xe6\xb1\x89\xe5\x8c\x96", 5) == "\xe6\xb1\x89");
+  CHECK(CutText("\xe6\xb1\x89", 0).empty());
+
+  // The largest messages there are, far inside one packet (ENet's
+  // maximumPacketSize on our hosts): what a session's start sends.
+  Journal journal{.snapshot = true};
+  journal.entries.resize(kMaxJournalEntries);
+  HostWorld world;
+  for (std::size_t i = 0; i < kMaxHostWorldFacts; ++i)
+    world.facts.push_back({static_cast<std::uint16_t>(i), 1});
+  for (std::size_t i = 0; i < kMaxHostWorldEntries; ++i)
+    world.entries.push_back({static_cast<std::uint16_t>(i), 1});
+  HostWorldNodes nodes;
+  for (std::size_t i = 0; i < kMaxHostWorldNodes; ++i)
+    nodes.nodes.push_back({static_cast<std::uint16_t>(i), 1});
+  for (std::size_t i = 0; i < kMaxHostWorldVariants; ++i)
+    nodes.variants.push_back({static_cast<std::uint16_t>(i), 1});
+  ModList mods{.kind = kModNames};
+  for (std::size_t i = 0; i < kMaxModEntries; ++i)
+    mods.mods.push_back({.name = std::string(kMaxModName, 'm')});
+  const auto small = [](const Message &largest) {
+    const auto bytes = Encode(largest);
+    CHECK(bytes.size() * 4 <= kMaxPacketBytes);
+    CHECK(Decode(bytes).has_value());
+  };
+  small(journal);
+  small(world);
+  small(nodes);
+  small(mods);
+  // More than a packet is never a message.
+  std::vector<std::byte> over(kMaxPacketBytes + 1);
+  CHECK_FALSE(Decode(over).has_value());
+}
+
 TEST_CASE("player state is unreliable, everything else reliable") {
   CHECK(ChannelOf(PlayerState{}) == Channel::State);
   CHECK_FALSE(IsReliable(PlayerState{}));

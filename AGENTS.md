@@ -45,6 +45,7 @@ addresses, 192.0.2.x / 198.51.100.x / 203.0.113.x, and fake names).
 | `task natives:check`     | each `*Natives.reds` matches its `.cpp` (types, fields)      |
 | `task scripts:check`     | compile `scripts/tandem` as the game does (seconds, no game) |
 | `task engine:check`      | the plugin's startup checks against the exe in `.cache/re`   |
+| `task bounds:check`      | every list and text of a message bounded in `proto::Decode`  |
 | `task strings:check`     | player-facing texts only from `Text.reds`, English + French  |
 | `task menu:check`        | co-op menu: settings rows aligned, texts EN + FR, no dupes   |
 | `task threads:check`     | script hooks that may run on job threads only read and queue |
@@ -124,6 +125,9 @@ build slots) and copies the DLL, `.pdb` and `tandem-peer` back; then
   `emplace`, no `in_place_index`; libstdc++ compiles each of those in O(N²)
   for N alternatives, GBs of compiler memory per translation unit
   (`docs/architecture/testing.md`, "Compile memory").
+- A message's `std::vector` or `std::string` gets its bound in
+  `proto::Decode` (what the game can produce, the sender cutting to it) and
+  stays under `kMaxPacketBytes`: `task bounds:check` refuses one without.
 - High-rate messages stay small (`PlayerState` < 64 bytes is tested). A
   stream sent every frame or tick goes in `tests/budget_test.cpp` (256
   kbit/s each way) with a relevance rate; compact wire forms are encoded

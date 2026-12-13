@@ -306,6 +306,10 @@ jobs:
       - name: Engine checks are readable offline
         run: python3 tools/re/engine_check.py
 
+      # task bounds:check
+      - name: Every protocol list and text is bounded in Decode
+        run: python3 tools/check-decode-bounds.py
+
       # task strings:check
       - name: Player-facing strings
         run: python3 tools/check-strings.py && python3 tools/check-reasons.py

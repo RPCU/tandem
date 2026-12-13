@@ -152,6 +152,28 @@ struct Quat {
 // refuses a guest without it.
 inline constexpr std::uint8_t kHelloExpansion = 1 << 0;
 
+// The texts' bounds, in bytes of UTF-8 (Decode refuses a message past one:
+// no game sends it). A name a guest asks for is names::kMaxLength code
+// points, 4 bytes each at most; shown, "name (2)" for a namesake. A build
+// is kMaxInstallText. A reason is a sentence of ours (a refusal, a goodbye).
+inline constexpr std::size_t kMaxNameBytes = 64;
+inline constexpr std::size_t kMaxShownNameBytes = kMaxNameBytes + 16;
+inline constexpr std::size_t kMaxBuildBytes = 64;
+inline constexpr std::size_t kMaxReasonBytes = 512;
+// A dialogue line's subtitle and its speaker, a choice's caption, a hub's
+// title, in the host's language: the sender cuts them (CutText), so a line
+// longer than any the game has still goes, short of its end.
+inline constexpr std::size_t kMaxSubtitleBytes = 2048;
+inline constexpr std::size_t kMaxSpeakerBytes = 128;
+inline constexpr std::size_t kMaxChoiceBytes = 512;
+// One message on the wire at most (ENet's maximumPacketSize on every host
+// of ours): the largest there is, a journal's snapshot of
+// kMaxJournalEntries, is a quarter of it (protocol_test.cpp). ENet's own
+// default is 32 MiB, taken from anyone connected before any Hello.
+inline constexpr std::size_t kMaxPacketBytes = 1024 * 1024;
+// At most `bytes` of `text`, never cut inside a UTF-8 character.
+std::string CutText(std::string text, std::size_t bytes);
+
 // Guest -> host, first message. Its first two fields never move: a host of
 // any version reads them from a Hello it cannot decode (PeekHelloVersion)
 // and refuses it in words.

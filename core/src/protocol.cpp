@@ -435,7 +435,19 @@ bool Fits(const TradeOffer &offer) {
 }
 } // namespace
 
+std::string CutText(std::string text, std::size_t bytes) {
+  if (text.size() <= bytes)
+    return text;
+  std::size_t end = bytes;
+  while (end > 0 && (static_cast<unsigned char>(text[end]) & 0xC0) == 0x80)
+    --end;
+  text.resize(end);
+  return text;
+}
+
 std::optional<Message> Decode(std::span<const std::byte> bytes) {
+  if (bytes.size() > kMaxPacketBytes)
+    return std::nullopt;
   auto in = zpp::bits::in(bytes, AllocationLimit{});
   static_assert(std::is_same_v<decltype(in), Reader>);
   std::byte id{};
@@ -448,9 +460,36 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
   // A message must be read whole: trailing bytes mean the two sides disagree.
   if (in.position() != bytes.size())
     return std::nullopt;
+  // The texts and lists every game bounds as it sends them.
+  if (const auto *hello = std::get_if<Hello>(&message);
+      hello && (hello->name.size() > kMaxNameBytes || hello->gameVersion.size() > kMaxBuildBytes))
+    return std::nullopt;
+  if (const auto *refused = std::get_if<Refused>(&message);
+      refused && refused->reason.size() > kMaxReasonBytes)
+    return std::nullopt;
+  if (const auto *bye = std::get_if<Bye>(&message); bye && bye->reason.size() > kMaxReasonBytes)
+    return std::nullopt;
+  if (const auto *roster = std::get_if<Roster>(&message);
+      roster && (roster->players.size() > kMaxPlayerId ||
+                 std::ranges::any_of(roster->players, [](const PlayerInfo &player) {
+                   return player.name.size() > kMaxShownNameBytes;
+                 })))
+    return std::nullopt;
+  if (const auto *subtitle = std::get_if<Subtitle>(&message);
+      subtitle && (subtitle->speakerName.size() > kMaxSpeakerBytes ||
+                   subtitle->text.size() > kMaxSubtitleBytes))
+    return std::nullopt;
+  if (const auto *hub = std::get_if<ChoiceHub>(&message);
+      hub && (hub->title.size() > kMaxChoiceBytes ||
+              std::ranges::any_of(hub->options, [](const ChoiceOption &option) {
+                return option.text.size() > kMaxChoiceBytes;
+              })))
+    return std::nullopt;
+  // (A hint is one of the items': never more of them.)
   if (const auto *appearance = std::get_if<Appearance>(&message);
       appearance && (appearance->look.size() > kMaxAppearanceKeys ||
-                     appearance->items.size() > kMaxAppearanceItems))
+                     appearance->items.size() > kMaxAppearanceItems ||
+                     appearance->hints.size() > appearance->items.size()))
     return std::nullopt;
   if (const auto *npcs = std::get_if<NpcStates>(&message);
       npcs && npcs->npcs.size() > kMaxNpcsPerState)

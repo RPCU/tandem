@@ -141,6 +141,11 @@ tasks:
     cmds:
       - GAME_HOST="{{.GAME_HOST}}" GAME_DIR="{{.GAME_DIR}}" tools/scripts-check.sh {{.CLI_ARGS}}
 
+  bounds:check:
+    desc: "Every list and text of a protocol message has its bound in proto::Decode"
+    cmds:
+      - python3 tools/check-decode-bounds.py
+
   strings:check:
     desc: "Every player-facing text comes from Text.reds, in English and French (also run by scripts:check)"
     cmds:
@@ -378,6 +383,7 @@ tasks:
       - task: build:plugin
       - task: natives:check
       - task: engine:check
+      - task: bounds:check
       - task: strings:check
       - task: menu:check
       - task: threads:check

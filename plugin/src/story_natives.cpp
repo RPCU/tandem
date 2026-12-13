@@ -641,13 +641,14 @@ struct TandemStory : Red::IScriptable {
   // Host: a dialogue line shown (flags proto::kLine*; kLineHide: hidden).
   static void SendLine(std::uint64_t line, std::int32_t type, std::int32_t flags, float duration,
                        std::uint32_t speakerPlayer, Red::CString speakerName, Red::CString text) {
-    Story::Get().Send(proto::Subtitle{.line = line,
-                                      .type = Byte(type),
-                                      .flags = Byte(flags),
-                                      .duration = duration,
-                                      .speakerPlayer = speakerPlayer,
-                                      .speakerName = speakerName.c_str(),
-                                      .text = text.c_str()});
+    Story::Get().Send(
+        proto::Subtitle{.line = line,
+                        .type = Byte(type),
+                        .flags = Byte(flags),
+                        .duration = duration,
+                        .speakerPlayer = speakerPlayer,
+                        .speakerName = proto::CutText(speakerName.c_str(), proto::kMaxSpeakerBytes),
+                        .text = proto::CutText(text.c_str(), proto::kMaxSubtitleBytes)});
   }
 
   // Host: its active dialogue hub (no options: closed).
@@ -656,13 +657,13 @@ struct TandemStory : Red::IScriptable {
                       float timed) {
     proto::ChoiceHub message{.hub = hub,
                              .flags = Byte(flags),
-                             .title = title.c_str(),
+                             .title = proto::CutText(title.c_str(), proto::kMaxChoiceBytes),
                              .timedSeconds = timed,
                              .timedStartUs = timed > 0.f ? Runtime::Get().HostNowUs() : 0};
     for (std::uint32_t i = 0; i < texts.Size() && message.options.size() < proto::kMaxChoiceOptions;
          ++i)
-      message.options.push_back(
-          {texts[i].c_str(), static_cast<std::uint16_t>(i < types.Size() ? types[i] : 0)});
+      message.options.push_back({proto::CutText(texts[i].c_str(), proto::kMaxChoiceBytes),
+                                 static_cast<std::uint16_t>(i < types.Size() ? types[i] : 0)});
     Story::Get().Send(std::move(message));
   }
 

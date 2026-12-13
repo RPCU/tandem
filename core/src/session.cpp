@@ -179,6 +179,15 @@ struct Session::Impl {
         peer->nextTimeout = due;
     }
   }
+  // What a peer may make us hold (ENet's defaults: 32 MiB a packet being
+  // put together and 32 MiB waiting, for anyone connected, before any
+  // Hello): one message of ours at most, and a few of them waiting (a
+  // join's snapshots come one after the other; past it ENet leaves the
+  // packet unacknowledged and its sender sends it again).
+  void Bound() const {
+    host->maximumPacketSize = proto::kMaxPacketBytes;
+    host->maximumWaitingData = 4 * proto::kMaxPacketBytes;
+  }
   bool Relayed(const ENetPeer *peer) const { return relay && relay->Carries(peer->address); }
 
   static enet_uint32 QuietMs(const ENetPeer *peer) {
@@ -276,6 +285,7 @@ std::unique_ptr<Session> Session::Listen(std::uint16_t port, std::size_t maxConn
     error = "could not listen on UDP port " + std::to_string(port);
     return nullptr;
   }
+  impl->Bound();
   if (relay)
     impl->relay = std::make_unique<RelayLink>(RelayLink::Role::Host, *relay, port, ENetAddress{},
                                               impl->timeoutMs);
@@ -297,6 +307,7 @@ std::unique_ptr<Session> Session::Connect(const std::string &hostName, std::uint
     error = "could not create a UDP socket";
     return nullptr;
   }
+  impl->Bound();
 
   ENetAddress address{};
   if (!ResolveIpv4(hostName, address)) {
@@ -334,6 +345,7 @@ std::unique_ptr<Session> Session::ConnectRelay(const RelayOptions &relay, std::s
     error = "could not create a UDP socket";
     return nullptr;
   }
+  impl->Bound();
   local.host = ENET_HOST_TO_NET_32(0x7F000001);
   impl->relay =
       std::make_unique<RelayLink>(RelayLink::Role::Guest, relay, 0, local, impl->timeoutMs);
