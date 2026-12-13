@@ -89,6 +89,9 @@ constexpr Info kCatalogue[] = {
     {"npc state polled", Degraded, Fallback,
      "an NPC's change came from the safety poll: its event was missed"},
     {"loot not shared", Degraded, Fallback, "items dropped the game's usual way, not shared"},
+    {"vending can", Degraded, Fallback,
+     "another V's can from a vending machine our game did not have there: it lies in a bag where "
+     "it fell"},
     {"record substituted", Degraded, Fallback,
      "another game's record is unknown here: a substitute, or nothing"},
     {"look not received", Degraded, Fallback,

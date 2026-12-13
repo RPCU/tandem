@@ -28,7 +28,8 @@ compile checks); nothing here has run in Cyberpunk yet. Engine facts:
 - **Near a V**: within 100 m of the V of the game that runs it
   (`regions::kShare`, as NPCs).
 - **Debris that has no name in every game is not shared**: a wrecked car's
-  parts, severed limbs, a window's shards, a vending machine's can. Each
+  parts, severed limbs, a window's shards (a vending machine's can is a
+  sale's item, shared as a world item: `loot.md`). Each
   is spawned by its game when the cause happens, so it has no shared id;
   sharing it would mean spawning a copy and deleting the game's own,
   which the rule forbids. Its cause is shared already (a car's

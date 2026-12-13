@@ -274,6 +274,7 @@ struct TandemLootEvent {
   std::uint32_t seed{};
   std::int32_t quantity{}; // 1: 0 when already taken
   float x{}, y{}, z{};     // 1: where it lies
+  Red::EntityID machine;   // 1: the vending machine that dropped it (none: a V's bag)
 };
 static_assert(alignof(TandemLootEvent) <= 8, "the script VM aligns struct locals to 8");
 // Devices (scripts/tandem/Devices.reds): the session's word on a device, a
@@ -1819,14 +1820,16 @@ struct TandemNative : Red::IScriptable {
   static void KeepPuppetController(std::uint32_t player, bool keep) {
     Runtime::Get().KeepPuppetController(player, keep);
   }
-  // Loot: our V dropped a bag of stacks from its inventory (a shared world
-  // item: the host numbers it, `token` is ours), or picked up a stack of one
-  // (a claim: the first one to reach the host keeps it).
+  // Loot: our V dropped a bag of stacks from its inventory, or a vending
+  // machine (`machine`, none for a bag) dropped what our V bought (a shared
+  // world item: the host numbers it, `token` is ours), or picked up a stack
+  // of one (a claim: the first one to reach the host keeps it).
   static void SendWorldItem(std::uint32_t token, Red::Vector4 position,
                             Red::DynArray<Red::TweakDBID> records,
                             Red::DynArray<std::uint32_t> seeds,
-                            Red::DynArray<std::int32_t> quantities) {
-    proto::WorldItem item{.token = token, .position = {position.X, position.Y, position.Z}};
+                            Red::DynArray<std::int32_t> quantities, Red::EntityID machine) {
+    proto::WorldItem item{
+        .token = token, .position = {position.X, position.Y, position.Z}, .machine = machine.hash};
     for (std::uint32_t i = 0; i < records.Size() && i < seeds.Size() && i < quantities.Size() &&
                               item.stacks.size() < proto::kMaxWorldItemStacks;
          ++i)
@@ -1864,6 +1867,7 @@ struct TandemNative : Red::IScriptable {
               .x = item->position.x,
               .y = item->position.y,
               .z = item->position.z,
+              .machine = Red::EntityID(item->machine),
           });
         }
       } else if (const auto *shared = std::get_if<proto::SharedItem>(&message)) {
@@ -2438,6 +2442,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemLootEvent, "TandemLootEvent", {
   RTTI_PROPERTY(x);
   RTTI_PROPERTY(y);
   RTTI_PROPERTY(z);
+  RTTI_PROPERTY(machine);
 });
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemDeviceEvent, "TandemDeviceEvent", {

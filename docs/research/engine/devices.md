@@ -1426,3 +1426,28 @@ sector's box from the two blocks' `all.streamingblock`).
   `SetIsSleeping`, `SetSimulationFilter`, `IsSimulated`, `IsKinematic`,
   `GetTransform` 2774868580 `0x1417D1D20`) read +0x40 and +0x44 as on
   2.50. [2.51-offline]
+
+### 13.343 A vending machine's sale: what drops, from where, on whose game (2026-12-11, the 2.51 scripts read; not run)
+
+- **The purchase** (`VendingMachine.OnDispenceItemFromVendor`, the
+  machine's screen): money checked against `MarketSystem.GetBuyPrice`,
+  then after the device's purchase time a `VendingMachineFinishedEvent`
+  (`isFree` false) whose handler queues a `DispenseRequest` (owner the
+  machine, `shouldPay` true, the item, `RandomizePosition`: its
+  `itemSpawn` slot ±10 cm) to `MarketSystem` and plays the fall's sound
+  (`PlayItemFall`: the vendor component's item fall, an ice machine's
+  or a gun machine's own). [2.5-untested]
+- **The drop** (`MarketSystem.OnDispenseRequest`): takes the price from
+  `GetPlayer` (the game's own V), then `Vendor.DispenseItemFromVendor`:
+  the item out of the machine's stock, given to the machine and dropped
+  by `LootManager.SpawnItemDrop(machine, item, position)`, a
+  `gameItemDropObject` (a `gameLootObject`) on that game alone.
+  [2.5-untested]
+- **Free drops**: a quest's (`DispenseFreeItem`, `DispenseStackOfItems`),
+  a hack's (`HackedEffect`: the hacked count, `isFree`) and an ice
+  machine's five cubes go the same way with `shouldPay` false; a
+  `VendingTerminal` drops its own `SpawnItemDrop` from its own event,
+  outside `MarketSystem`. [2.5-untested]
+- Used by `Loot.reds` (`loot.md`, "A vending machine's sale"): a paid
+  dispense is a shared world item; another game's copy of the machine
+  drops it with the same `SpawnItemDrop` and `PlayItemFall`.

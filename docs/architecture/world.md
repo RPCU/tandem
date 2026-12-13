@@ -21,7 +21,7 @@
   weather system's own history of its rain, so a guest that joined or
   blended into the host's weather had its own. `World` carries the host's
   two values (`rainMoisture`, `rainPuddles`, 0..1; `proto::kNoWetness`
-  when its game cannot read them; protocol 46); at each `World` a guest
+  when its game cannot read them; protocol 47); at each `World` a guest
   sets its own to the host's when more than 0.02 off
   (`weather::SetsWetness`, `TandemNative.FollowRainWetness`), and its
   weather system dries or wets them from there with the same rain. Engine
