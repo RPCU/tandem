@@ -9,6 +9,10 @@ public abstract class VmStubsNpcs {
     return holds || dead || down || bodyDead || pinned || seated || takedown || away;
   }
 
+  public static func TandemNpcRules_StoryNpc(marked: Bool, affiliation: Int32, priority: Int32) -> Bool {
+    return marked || (affiliation >= 1 && affiliation <= 5) || priority == 1;
+  }
+
   public static func TandemNpcRules_HandFlags(inCombat: Bool, defeated: Bool) -> Int32 {
     return (inCombat ? 1 : 0) + (defeated ? 2 : 0);
   }
@@ -126,6 +130,13 @@ public class TandemVmTestNpcGive {
     TandemVmEqualStr(TandemVmGetStr("pinned"), "6", "a quest NPC: pinned");
     TandemVmEqualStr(TandemVmGetStr("log"), "regions: handover of npc 6 to player 2 refused (pinned)", "said");
     body.vmQuest = false;
+    // A story character no quest points at now (Judy: its record's spawn
+    // priority Quest, no affiliation): pinned all the same.
+    TandemVmSetStr("pinned", "");
+    VmScene.Character(t"Character.Test").vmStory = true;
+    npcs.VmTestGive(6u, 2u);
+    TandemVmEqualStr(TandemVmGetStr("pinned"), "6", "a story character: pinned by its record");
+    VmScene.Character(t"Character.Test").vmStory = false;
     TandemVmSetInt("away", 1);
     TandemVmSetStr("refused", "");
     npcs.VmTestGive(6u, 2u);
