@@ -386,7 +386,9 @@ busy | ignore`), `pair-phone-call` and `pair-phone-choices` (two games).
     Join NAME, Ask NAME to join you, Hang up last. One list,
     `TandemPhoneContacts.Actions`, for the rows and the call: the
     face-to-face prompts' remote ones (Revive needs to be there). A pick
-    (ChoiceApply, the cursor on the scroll keys) ends the call view and
+    (ChoiceApply, the cursor on the scroll keys; never while a hub of the
+    game's own is the active one, whose keys are its own:
+    `TandemDialogue.GameHubActive`) ends the call view and
     does what the row does; the link stays but for Hang up. On the other
     game the call ends when that pick arrives (`TandemHolocall.TheirPick`:
     their phone regroup offer, their trade request; Hang up by the link

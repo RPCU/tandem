@@ -238,7 +238,8 @@ public class TandemPhone {
     }
     let journal = GameInstance.GetJournalManager(this.m_game);
     let entry = journal.GetEntry(event.hash);
-    if !IsDefined(entry) || !Equals(journal.GetEntryState(entry), gameJournalEntryState.Active) {
+    // A reply only: no other entry of our journal is a guest's to end.
+    if !IsDefined(entry as JournalPhoneChoiceEntry) || !Equals(journal.GetEntryState(entry), gameJournalEntryState.Active) {
       TandemNative.Log(s"phone: reply \(event.hash) from player \(event.player) dropped (no longer open)");
       return;
     }
@@ -291,6 +292,16 @@ public class TandemPhone {
 @addField(PhoneSystem)
 public let m_tandemMirror: Bool;
 
+// Guest: the mirrored call that just ended, and when (real seconds): the
+// HUD answers its end with a request of its own a frame later
+// (NewHudPhoneGameController.OnPhoneCall, SetTalkingTrigger(Ended)), whose
+// phonecall_* fact is not ours to write either.
+@addField(PhoneSystem)
+public let m_tandemEnded: CName;
+
+@addField(PhoneSystem)
+public let m_tandemEndedAt: Float;
+
 // Host: a pickup tandem makes for a guest (not sent as ours).
 @addField(PhoneSystem)
 public let m_tandemAnswering: Bool;
@@ -303,6 +314,8 @@ public final func TandemPresent(contact: CName, phase: Int32, playerCalling: Boo
   // The call is over: our own calls are ours again.
   if phase == 3 || phase == 0 {
     this.m_tandemMirror = false;
+    this.m_tandemEnded = contact;
+    this.m_tandemEndedAt = EngineTime.ToFloat(GameInstance.GetEngineTime(this.GetGameInstance()));
   }
 }
 
@@ -381,8 +394,14 @@ private final func OnTriggerCall(request: ref<questTriggerCallRequest>) {
   }
   let before = this.m_LastCallInformation;
   wrappedMethod(request);
+  this.TandemSendIfChanged(before);
+}
+
+// Host: our call as it stands now goes to the guests, when it changed since
+// `before` (a request without a contact changes nothing).
+@addMethod(PhoneSystem)
+private final func TandemSendIfChanged(before: PhoneCallInformation) -> Void {
   let story = TandemStorySystem.Get(this.GetGameInstance());
-  // Only when the call changed (a request without a contact changes nothing).
   let changed = NotEquals(before.callPhase, this.m_LastCallInformation.callPhase)
     || NotEquals(before.contactName, this.m_LastCallInformation.contactName);
   if IsDefined(story) && story.IsHostInSession() && changed {
@@ -402,6 +421,39 @@ private final func OnTriggerCall(request: ref<questTriggerCallRequest>) {
     }
     TandemStory.SendCall(info.contactName, EnumInt(info.callPhase), EnumInt(info.callMode), EnumInt(info.visuals), flags, 0u);
     TandemNative.Log(s"phone: our call with \(NameToString(info.contactName)), phase \(EnumInt(info.callPhase)), sent");
+  }
+}
+
+// Host: a ringing call the phone ends by itself never passes OnTriggerCall:
+// nobody answered (the HUD's timeout, final.reds 2.51:230297) or our own
+// call was cancelled on the phone key (:230311) end it through TriggerCall.
+// Unsaid, every guest's phone kept the host's call ringing: the host's lines
+// and hubs shown as a call's wherever the guest stood, its own calls put
+// off, until the host's next call ended (read offline, 2026-12-13).
+@wrapMethod(PhoneSystem)
+private final func OnPhoneTimeoutRequest(request: ref<PhoneTimeoutRequest>) {
+  let before = this.m_LastCallInformation;
+  wrappedMethod(request);
+  if !TandemHolocall.IsPartner(before.contactName) {
+    this.TandemSendIfChanged(before);
+  }
+}
+
+// Host: the phone key on a ringing call. Our own call: cancelled (said as
+// above). A caller's: answered without OnPickupPhone (:230316), said so
+// every phone shows it picked up and no guest answers it after us.
+@wrapMethod(PhoneSystem)
+private final func OnUsePhone(request: ref<UsePhoneRequest>) {
+  let before = this.m_LastCallInformation;
+  let ringing = Equals(before.callPhase, questPhoneCallPhase.IncomingCall) && !this.IsPhoneOpened();
+  wrappedMethod(request);
+  if !ringing || TandemHolocall.IsPartner(before.contactName) {
+    return;
+  }
+  this.TandemSendIfChanged(before);
+  let story = TandemStorySystem.Get(this.GetGameInstance());
+  if !before.isPlayerCalling && IsDefined(story) && story.IsHostInSession() {
+    TandemStory.SendCall(before.contactName, EnumInt(before.callPhase), EnumInt(before.callMode), EnumInt(before.visuals), 0, story.You());
   }
 }
 
@@ -451,6 +503,15 @@ private final func SetPhoneFact(isPlayerCalling: Bool, contactName: CName, state
   if this.m_tandemMirror {
     let story = TandemStorySystem.Get(this.GetGameInstance());
     if IsDefined(story) && story.IsGuest() {
+      return;
+    }
+  }
+  // The HUD's own word on the mirrored call's end, once, within two seconds
+  // of it (TandemPresent): the host's call, no fact of ours.
+  if Equals(state, questPhoneTalkingState.Ended) && IsNameValid(this.m_tandemEnded) && Equals(contactName, this.m_tandemEnded) {
+    let since = EngineTime.ToFloat(GameInstance.GetEngineTime(this.GetGameInstance())) - this.m_tandemEndedAt;
+    this.m_tandemEnded = n"None";
+    if since >= 0.0 && since < 2.0 {
       return;
     }
   }

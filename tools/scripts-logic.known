@@ -114,7 +114,6 @@ PartyHud.reds TandemPartyHud.Tick
 PartyHud.reds TandemPartyHud.Wanted
 Pause.reds TandemPause.Update
 Phone.reds PhoneSystem.OnPickupPhone
-Phone.reds PhoneSystem.OnTriggerCall
 Phone.reds TandemPhone.OnHostCall
 Police.reds PreventionSystem.TandemNotOurs
 Police.reds TandemPolice.Answer
