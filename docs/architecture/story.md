@@ -123,7 +123,12 @@ and plan: [`story-coop.md`](story-coop.md).
     it (unsaid, a guest's phone kept the host's call up until its next one
     ended; read offline 2026-12-13, not run). A mirrored call's end leaves
     no `phonecall_*` fact on a guest either: the HUD's own `Ended` request,
-    a frame after it, is dropped once (`m_tandemEnded`, two seconds).
+    a frame after it, is dropped once (`m_tandemEnded`, two seconds). A
+    host whose world starts anew (the session's start, a save it loads)
+    says "no hub, no call" with its journal's snapshot
+    (`TandemDialogue.HostAnew`, `PhoneSystem.TandemSayIdle`): what the
+    world before had up ends on the guests; a guest ignores the end of a
+    call it does not show.
     Texts come through the journal; a guest's reply goes to the host,
     which applies it if it is a reply (`JournalPhoneChoiceEntry`) still
     open (first reply wins).

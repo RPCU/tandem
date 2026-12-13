@@ -856,6 +856,13 @@ public class TandemStorySystem extends ScriptableSystem {
   private func HostTick() -> Void {
     if this.m_snapshotOwed {
       this.m_snapshotOwed = false;
+      // Our world anew (the session's start, a save we loaded): a hub or a
+      // call the world before had up went with it, its end never said. The
+      // guests kept the stand-in hub, and the call on their phones (with it
+      // every line of ours shown as a call's, wherever they stood) until
+      // our next one ended (read offline, 2026-12-13).
+      this.m_dialogue.HostAnew();
+      this.m_phone.HostAnew();
       let hashes: array<Uint32>;
       let states: array<Int32>;
       let notify: array<Bool>;
