@@ -55,6 +55,12 @@ public abstract class VmStubsVRecord {
     return Equals(type, gamedataStatType.WasItemUpgraded) ? 1.0 : 0.0;
   }
 
+  // No item here is a keycard (TandemLoot.QuestProp: a quest's prop is no
+  // part of the record).
+  public static func gameItemData_GetItemType() -> gamedataItemType {
+    return gamedataItemType.Invalid;
+  }
+
   public static func gameItemData_GetStatsObjectID() -> StatsObjectID {
     let id: StatsObjectID;
     return id;

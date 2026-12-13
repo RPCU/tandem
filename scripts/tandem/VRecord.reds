@@ -720,7 +720,12 @@ public class TandemVRecord {
       if IsDefined(item) {
         let id = item.GetID();
         let record = ItemID.GetTDBID(id);
-        if record != moneyRecord {
+        // A quest's prop (tagged Quest, a keycard) is no part of the record,
+        // in any snapshot: the host's are the session's (Story.reds, session
+        // items) and never come home, where the record gave them to our
+        // own save (2026-12-13, read offline); our own stay as our save has
+        // them.
+        if record != moneyRecord && !TandemLoot.QuestProp(item) {
           TandemWorldOverlay.SnapItem(which, record, ItemID.GetRngSeed(id), item.GetQuantity());
           if Equals(ItemID.GetStructure(id), gamedataItemStructure.Unique) {
             if which == 0 || which == 3 {
