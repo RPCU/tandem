@@ -9,9 +9,9 @@
       },
       "branch": "main",
       "submodules": true,
-      "revision": "5a4de840ed0b4a30de84b47a22aebec83147caa2",
+      "revision": "daba5177f93842347b2f9a32c07d5f689b5acb8b",
       "url": null,
-      "hash": "sha256-Rg06ORzCL/aqazBNzAqNueNtB6SQqTe5Ymi7VlxQH/Y=",
+      "hash": "sha256-ZAxe1XuL96SFDCsZBSXHs+vmjSNXcXnCpRwQAh61I18=",
       "frozen": true
     },
     "archivexl-release": {
@@ -30,9 +30,9 @@
       },
       "branch": "main",
       "submodules": true,
-      "revision": "a291a59a1883c96366eacc69c9a9fc66a2d400f5",
+      "revision": "b73b434109bbd85bfccba1ff8fd92084b846c607",
       "url": null,
-      "hash": "sha256-8WWtRCscR1g6APIiOmcaURJJ31DT92sXaqE2NFUumGk=",
+      "hash": "sha256-/McQNV+xHFr9fIF1JAZJirY6rPVYIo1rE7wLFu30aCg=",
       "frozen": true
     },
     "detours": {
@@ -243,9 +243,9 @@
       },
       "branch": "master",
       "submodules": true,
-      "revision": "9b40eddbffd5c70c62db3399b81d5d2379b72fb5",
+      "revision": "638526cddbebae0f16d3b27ee092e975725cd439",
       "url": null,
-      "hash": "sha256-cosv4duXwxR6aEaHdIV6bIK1KjlOz1vnAzIltlWEyXE=",
+      "hash": "sha256-QRmlySJFDCSgIfL6Va47v9P+hoQBU+b9Itz5uWuDbKY=",
       "frozen": true
     },
     "wil": {

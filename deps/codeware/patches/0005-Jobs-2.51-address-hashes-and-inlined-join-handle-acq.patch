@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: tandem <tandem@invalid>
 Date: Fri, 11 Dec 2026 14:38:53 +0100
-Subject: [PATCH 05/19] Jobs: 2.51 address hashes and inlined join, handle
+Subject: [PATCH 05/10] Jobs: 2.51 address hashes and inlined join, handle
  acquisition, group constructor
 
 - JobHandle_dtor 0x9E480A2E -> 0x5C900795, JobQueue_SyncWait 0xD9AD0C00 -> 0x8A38109C: both hashes named

@@ -1,8 +1,8 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: tandem <tandem@invalid>
 Date: Fri, 11 Dec 2026 14:44:31 +0100
-Subject: [PATCH 9/9] ISerializable: Unregister is inlined in the destructor on
- 2.51
+Subject: [PATCH 09/10] ISerializable: Unregister is inlined in the destructor
+ on 2.51
 
 2.51's ISerializable destructor (0x6DC3085E, same hash as on 2.50, where it called Unregister) does
 it inline: when the registry (0x988210D1) is enabled (byte 0x38), take its spin lock (byte 0, acquired
