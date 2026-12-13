@@ -270,6 +270,8 @@ constexpr std::array<std::uint8_t, 4> kSetterPart{0x48, 0x8B, 0x78, 0x68};
 //   [rcx+0x150], xmm0` at +0x24).
 // Checked apart from the guard's own code (the wide guard): where it differs
 // the guard keeps to the setter's reads.
+constexpr std::uint32_t kTeleportPlace = 457775029;
+constexpr std::uint32_t kPlaceBody = 3870038721;
 constexpr std::size_t kRequestReset = 0x60;
 constexpr std::size_t kVehiclePlace = 0x5F0;
 constexpr std::size_t kPhysicsVehicle = 0x60;
@@ -605,6 +607,12 @@ bool Matches(const char *guard, const char *what, std::uintptr_t at,
   return false;
 }
 
+// The same without a word in the log (a check apart from a guard's own).
+template <std::size_t N>
+bool Same(const char *, std::uintptr_t at, const std::array<std::uint8_t, N> &expected) {
+  return std::memcmp(reinterpret_cast<const void *>(at), expected.data(), N) == 0;
+}
+
 // A stretch of code as measured, by its FNV-1a 64.
 bool DigestIs(const char *guard, const char *what, std::uintptr_t at, std::size_t size,
               std::uint64_t expected) {
@@ -778,25 +786,21 @@ std::string InstallVehicleTeleportGuard(const RED4ext::v1::Sdk *sdk,
     FeatureOff(f, "the vehicle's teleport or its physics state setter differ from 2.51");
     return "off (code differs from 2.51)";
   }
-  // The wide guard: the teleport's reads after the setter, its two callees
-  // found by its own calls (no hash of theirs asked for).
-  const auto same = [](std::uintptr_t at, const auto &expected) {
-    return std::memcmp(reinterpret_cast<const void *>(at), expected.data(), expected.size()) == 0;
-  };
-  const auto calls = [](std::uintptr_t at) {
-    return *reinterpret_cast<const std::uint8_t *>(at) == 0xE8;
-  };
-  bool wide =
-      same(teleport + kTeleportResetAt, kTeleportReset) && calls(teleport + kTeleportPlaceCall);
-  if (wide) {
-    const auto place = Follow(CallTarget(teleport + kTeleportPlaceCall));
-    wide = same(place + kPlaceTransformAt, kPlaceTransform) &&
-           same(place + kPlacePhysicsAt, kPlacePhysics) && calls(place + kPlaceBodyCall);
-    if (wide) {
-      const auto body = Follow(CallTarget(place + kPlaceBodyCall));
-      wide = same(body + kBodyVehicleAt, kBodyVehicle) && same(body + kBodyRigidAt, kBodyRigid);
-    }
-  }
+  // The wide guard: the teleport's reads after the setter, in itself and in
+  // its two callees (their hashes asked for without turning the guard off).
+  const auto place = Follow(Resolve(kTeleportPlace));
+  const auto body = Follow(Resolve(kPlaceBody));
+  bool wide = place && body;
+  wide = wide && Same("the teleport's reset of the rigid body", teleport + kTeleportResetAt,
+                      kTeleportReset);
+  wide = wide && Same("the transform into +0x5F0", place + kPlaceTransformAt, kPlaceTransform);
+  wide = wide && Same("the physics object's test", place + kPlacePhysicsAt, kPlacePhysics);
+  wide = wide && Same("the object's vehicle", body + kBodyVehicleAt, kBodyVehicle);
+  wide = wide && Same("that vehicle's rigid body", body + kBodyRigidAt, kBodyRigid);
+  if (wide && Follow(CallTarget(teleport + kTeleportPlaceCall)) != place)
+    wide = false;
+  if (wide && Follow(CallTarget(place + kPlaceBodyCall)) != body)
+    wide = false;
   g_teleportWide.store(wide, std::memory_order_relaxed);
   if (!wide)
     log::Error("vehicle teleport guard: the teleport's reads after the setter differ from 2.51: "

@@ -293,7 +293,7 @@ teleport guard`) hooks the teleport (2250642713) behind a check of its
 without its physics skipped`). A safety net for what is not ours.
   [unverified] until a sweep runs it
 - **What the teleport reads after the setter** (2.51, exe read 2026-12-13,
-  `tools/re/vehicle-code.py`), each through a pointer it does not check and
+  `task engine:check`), each through a pointer it does not check and
   whether or not the setter changed the state: with the request's byte
   +0x60 set, the rigid body (+0x2D8) is zeroed (`mov rcx, [r14+0x2D8]; mov
 [rcx], rsi` at +0x3F); else its call at +0x7E (457775029, `0x14261DC70`)
