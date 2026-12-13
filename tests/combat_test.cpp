@@ -16,6 +16,29 @@ TEST_CASE("a strike takes its damage, never more than the NPC has") {
   CHECK(StrikeLoss({.damage = 30.f}, 0.f, 100.f, false) == 0.f); // already dead
 }
 
+TEST_CASE("a strike kills outright as vanilla's hit reaction would: not an immortal NPC, not for a "
+          "non-lethal strike, not one to defeat first") {
+  using combat::StrikeKills;
+  // All it had, lethal: a kill. Less: none.
+  CHECK(StrikeKills({}, 80.f, 80.f, false, false));
+  CHECK(StrikeKills({}, 79.9995f, 80.f, false, false));
+  CHECK_FALSE(StrikeKills({}, 30.f, 80.f, false, false));
+  CHECK_FALSE(StrikeKills({}, 0.f, 0.f, false, false)); // took nothing
+  // A finisher (the Kill flag), whatever it measured.
+  CHECK(StrikeKills({.flags = proto::kStrikeInstantKill}, 0.f, 80.f, false, false));
+  // Non-lethal: the defeat mechanic knocks it out.
+  CHECK_FALSE(StrikeKills({.flags = proto::kStrikeNonlethal}, 80.f, 80.f, false, false));
+  CHECK_FALSE(StrikeKills({.flags = proto::kStrikeNonlethal | proto::kStrikeInstantKill}, 80.f,
+                          80.f, false, false));
+  // A quest's immortal NPC.
+  CHECK_FALSE(StrikeKills({}, 80.f, 80.f, true, false));
+  CHECK_FALSE(StrikeKills({.flags = proto::kStrikeInstantKill}, 0.f, 80.f, true, false));
+  // A boss not defeated yet, a fist fight's opponent: laid down alive by
+  // its own health limit, never killed by the strike itself.
+  CHECK_FALSE(StrikeKills({}, 80.f, 80.f, false, true));
+  CHECK_FALSE(StrikeKills({.flags = proto::kStrikeInstantKill}, 0.f, 80.f, false, true));
+}
+
 TEST_CASE("an instant kill takes everything") {
   CHECK(StrikeLoss({.damage = 0.f, .flags = proto::kStrikeInstantKill}, 80.f, 100.f, false) ==
         80.f);

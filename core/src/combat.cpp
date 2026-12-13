@@ -20,6 +20,13 @@ float StrikeLoss(const proto::NpcStrike &strike, float health, float maxHealth, 
   return std::min(loss, health);
 }
 
+bool StrikeKills(const proto::NpcStrike &strike, float loss, float health, bool immortal,
+                 bool defeatFirst) {
+  if (immortal || defeatFirst || (strike.flags & proto::kStrikeNonlethal))
+    return false;
+  return (strike.flags & proto::kStrikeInstantKill) || (loss > 0.f && loss >= health - 0.001f);
+}
+
 proto::NpcStrike FromHit(const proto::NpcHit &hit) {
   std::uint16_t flags = 0;
   if (hit.flags & proto::kHitWeakSpot)
