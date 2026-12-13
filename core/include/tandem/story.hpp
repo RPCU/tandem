@@ -312,6 +312,11 @@ public:
   Change Leave();
   // The session is over or the host vanished.
   Change Lift();
+  // Our game loaded a save inside the session: the V that plays is not
+  // parked and looks through its own eyes. Not watching; what the player
+  // declined and what the moment was to us stay. The next Update starts
+  // the watch again where it holds.
+  void Reload() { m_watching = false; }
   bool Watching() const { return m_watching; }
   bool Declined() const { return m_declined; }
   bool Shared() const { return m_shared; }
@@ -353,6 +358,11 @@ public:
   // The session is over, the host gone, or our game loads: every one of
   // ours off, the host's set forgotten.
   Change Lift();
+  // Our game loaded a save inside the session: the V that plays wears none
+  // of what we put on the one before. Nothing is held (nothing to take
+  // off), the host's set stays: the next Update applies what is wanted
+  // again.
+  void Reload() { m_held.clear(); }
 
   bool Holds(std::uint64_t effect) const { return m_held.contains(effect); }
   bool Ours(std::uint64_t effect) const;
@@ -536,6 +546,10 @@ public:
   // Our restrictions were lifted (the session's end, a load): out of the
   // moment until the next answer.
   void LeaveMoment();
+  // Our game loaded a save inside the session (Spectator::Reload,
+  // Restrictions::Reload): free until the next answer, which says in the
+  // moment or the watch's start again; the offers shown stay shown.
+  void Reload();
   const Spectator &Watch() const { return m_spectator; }
   bool InMoment() const { return m_inMoment; }
   bool Chosen() const { return m_chosen; }

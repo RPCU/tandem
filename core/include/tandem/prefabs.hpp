@@ -100,7 +100,6 @@ private:
 // our world dropped at the leave (`lifted`: the mirror turned prefabs off;
 // `grounded`: ground found under our V once they went).
 enum class Strand : std::uint8_t { None, Gate, Prefab };
-Strand Stranded(std::uint8_t ours, bool lifted, bool grounded);
 // A spot no gate our story keeps closed bars (its Watson / Dogtown sides).
 bool OpenSide(std::uint8_t ours, bool inWatson, bool inDogtown);
 struct Spot {
@@ -108,7 +107,16 @@ struct Spot {
   bool inWatson{}, inDogtown{};
   friend bool operator==(const Spot &, const Spot &) = default;
 };
-// Where a stranded V goes: where it joined from (kept at the join), else
+// `joined`: where our V stood at the join (none kept: a crash, an old
+// session). On the same sides of the gates as then, no gate strands it: its
+// own story had it there (a prologue outside Watson, the Heist, the
+// lockdown's own quests), and a guest that joined and left without
+// crossing a gate was pulled out of its quest to Watson (2026-12-13, read
+// offline).
+Strand Stranded(std::uint8_t ours, bool lifted, bool grounded,
+                const std::optional<Spot> &joined = std::nullopt);
+// Where a stranded V goes: where it joined from (kept at the join: its own
+// story had it there, whatever its gates say), else
 // the nearest fast-travel point on its open side; none: it stays.
 std::optional<Spot> Back(std::uint8_t ours, const std::optional<Spot> &joined,
                          const std::vector<Spot> &points, Spot at);

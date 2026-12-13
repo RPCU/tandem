@@ -172,6 +172,16 @@ TEST_CASE("a guest's restrictions: only what tandem put on comes off") {
   CHECK(change.remove == std::vector<std::uint64_t>{kNoWeapons, kNoJump});
   CHECK(r.Ours(kNoCombat));
 
+  // Our game loads a save inside the session: nothing is held any more
+  // (the V that plays wears none of ours), the host's set is kept, and
+  // the next check applies what is wanted again.
+  r.Reload();
+  CHECK_FALSE(r.Holds(kNoCombat));
+  CHECK_FALSE(r.HostSet().empty());
+  change = r.Update(false, {kNoCombat});
+  CHECK(change.apply == std::vector<std::uint64_t>{kNoCombat});
+  CHECK(change.remove.empty());
+
   // The session ends: all of ours off, the host's set forgotten.
   change = r.Lift();
   CHECK(change.remove == std::vector<std::uint64_t>{kNoCombat});

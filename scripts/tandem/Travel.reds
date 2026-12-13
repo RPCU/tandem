@@ -185,6 +185,12 @@ public class TandemTravel {
     return IsDefined(this.m_offer);
   }
 
+  // The phone key is not a story offer's to take now (TandemOfferKey): our
+  // regroup offer is on it, or a call rings.
+  public func KeyTaken() -> Bool {
+    return IsDefined(this.m_offer) || this.CallRinging();
+  }
+
   public static func Of(game: GameInstance) -> ref<TandemTravel> {
     let system = GameInstance.GetScriptableSystemsContainer(game).Get(n"TandemSystem") as TandemSystem;
     return IsDefined(system) ? system.Travel() : null;
@@ -1218,4 +1224,39 @@ public final const func TandemLocks() -> String {
     said += NameToString(lock.lockReason);
   }
   return said;
+}
+
+// The key of the story's offers (join the host's scene, its eyes, a place to
+// watch from): the phone key, pressed and released before the phone's own
+// hold, as the regroup offer above and the ride's (Transit.reds). They were
+// on Choice1, the game's interaction key: a guest that looted, opened a door
+// or talked while one was up took it, sent across the map or its picture
+// taken (2026-12-13, read offline). What ends a watch stays on Choice1: our
+// V is parked or looks through a camera then, with nothing to interact with.
+public abstract class TandemOfferKey {
+  public static func Name() -> CName {
+    return n"PhoneInteract";
+  }
+
+  // What a key event is to an open offer; `held`: the phone's own hold
+  // began on this press. 0 nothing, 1 that hold begins (the phone opens:
+  // the release that follows is not the offer's), 2 that release, 3 the
+  // offer taken. Reads only (an input listener asks).
+  public static func Step(game: GameInstance, action: ListenerAction, held: Bool) -> Int32 {
+    if !Equals(ListenerAction.GetName(action), n"PhoneInteract") {
+      return 0;
+    }
+    let kind = ListenerAction.GetType(action);
+    if Equals(kind, gameinputActionType.BUTTON_HOLD_COMPLETE) {
+      return 1;
+    }
+    if !Equals(kind, gameinputActionType.BUTTON_RELEASED) {
+      return 0;
+    }
+    if held {
+      return 2;
+    }
+    let travel = TandemTravel.Of(game);
+    return IsDefined(travel) && travel.KeyTaken() ? 0 : 3;
+  }
 }

@@ -770,6 +770,17 @@ Spectator::Change Posture::Lift() {
   return change;
 }
 
+void Posture::Reload() {
+  m_spectator.Reload();
+  m_chosen = false;
+  m_inMoment = false;
+  m_answer.inMoment = false;
+  m_answer.stance = Stance::Free;
+  m_answer.change = Spectator::Change::None;
+  m_answer.why = Spectator::Why::None;
+  m_answer.holds.clear();
+}
+
 void Posture::LeaveMoment() {
   m_inMoment = false;
   m_answer.inMoment = false;

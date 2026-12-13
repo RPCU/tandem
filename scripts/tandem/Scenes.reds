@@ -122,6 +122,8 @@ public class TandemScenes {
   // The place was taken (Watch): told to the posture at the next tick.
   private let m_watchTaken: Bool;
   private let m_watchOpen: Bool;
+  // The phone's own hold began on this press of the offer's key.
+  private let m_watchHeld: Bool;
   private let m_pushed: Bool;
 
   // test reset: whether replay is on, said again (said once at the start;
@@ -968,9 +970,11 @@ public class TandemScenes {
       this.m_watchOpen = true;
       let host = this.m_story.NameOf(this.m_story.HostPlayer());
       this.m_story.Notice("Scene-InScene", host);
-      // The hint bar draws the player's own binding for Choice1.
-      TandemText.Hint(this.m_game, n"TandemWatch", n"Choice1", true, TandemText.Get("Scene-Watch"), inkInputHintHoldIndicationType.Press);
-      player.RegisterInputListener(this, n"Choice1");
+      this.m_watchHeld = false;
+      // The hint bar draws the player's own binding for the offers' key
+      // (TandemOfferKey: the phone key; "Leave the camera" keeps Choice1).
+      TandemText.Hint(this.m_game, n"TandemWatch", TandemOfferKey.Name(), true, TandemText.Get("Scene-Watch"), inkInputHintHoldIndicationType.Press);
+      player.RegisterInputListener(this, TandemOfferKey.Name());
       TandemNative.Log("scene: watch offer shown");
     } else if !offer && this.m_watchOpen {
       this.CloseWatch();
@@ -999,11 +1003,10 @@ public class TandemScenes {
   private func CloseWatch() -> Void {
     if this.m_watchOpen {
       this.m_watchOpen = false;
-      TandemText.Hint(this.m_game, n"TandemWatch", n"Choice1", false, "", inkInputHintHoldIndicationType.Press);
+      TandemText.Hint(this.m_game, n"TandemWatch", TandemOfferKey.Name(), false, "", inkInputHintHoldIndicationType.Press);
       let player = GetPlayer(this.m_game);
-
-      if IsDefined(player) && !this.m_cameraLive {
-        player.UnregisterInputListener(this, n"Choice1");
+      if IsDefined(player) {
+        player.UnregisterInputListener(this, TandemOfferKey.Name());
       }
     }
   }
@@ -1017,9 +1020,15 @@ public class TandemScenes {
       TandemNative.Log("scene: the player leaves the host's camera");
       return true;
     }
-    if this.m_watchOpen && Equals(ListenerAction.GetName(action), n"Choice1")
-      && Equals(ListenerAction.GetType(action), gameinputActionType.BUTTON_RELEASED) {
-      this.Watch();
+    if this.m_watchOpen {
+      let step = TandemOfferKey.Step(this.m_game, action, this.m_watchHeld);
+      if step == 1 {
+        this.m_watchHeld = true;
+      } else if step == 2 {
+        this.m_watchHeld = false;
+      } else if step == 3 {
+        this.Watch();
+      }
     }
   }
 
@@ -1203,7 +1212,7 @@ public class TandemScenes {
       }
       TandemText.Hint(this.m_game, n"TandemCamera", n"Choice1", false, "", inkInputHintHoldIndicationType.Press);
       let player = GetPlayer(this.m_game);
-      if IsDefined(player) && !this.m_watchOpen {
+      if IsDefined(player) {
         player.UnregisterInputListener(this, n"Choice1");
       }
       TandemNative.Log("scene: our own camera again");
