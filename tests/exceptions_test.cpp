@@ -128,7 +128,7 @@ TEST_CASE("the shipped exception file: every line read, the verdicts of 2026-12-
   // The romance partners of the scenes (tandem.ini private_actors' default
   // until now) and of the phone (Phone.reds HostOnly's list until now).
   CHECK(list.Keys(Kind::Actor, "private") ==
-        std::vector<std::string>{"judy", "panam", "river", "kerry", "meredith", "joytoy"});
+        std::vector<std::string>{"judy", "panam", "river", "kerry", "meredith", "prostitute"});
   // (`meredith`, in that list too, matched no contact of the game: Meredith
   // Stout's is `stout`; task exceptions:check refuses a stale entry.)
   CHECK(list.Keys(Kind::Contact, "host") ==

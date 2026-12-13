@@ -2,8 +2,32 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 
 namespace tandem::listen {
+bool NamesActor(std::string_view actor, std::string_view wanted) {
+  const auto alnum = [](char c) {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
+  };
+  const auto lower = [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c + 32) : c; };
+  if (wanted.empty())
+    return false;
+  for (std::size_t at = 0; at < actor.size();) {
+    while (at < actor.size() && !alnum(actor[at]))
+      ++at;
+    std::size_t end = at;
+    while (end < actor.size() && alnum(actor[end]))
+      ++end;
+    if (end - at == wanted.size() &&
+        std::equal(actor.begin() + static_cast<std::ptrdiff_t>(at),
+                   actor.begin() + static_cast<std::ptrdiff_t>(end), wanted.begin(),
+                   [&](char a, char b) { return lower(a) == lower(b); }))
+      return true;
+    at = end;
+  }
+  return false;
+}
+
 namespace {
 float Distance(const proto::Vec3 &a, const proto::Vec3 &b) {
   return std::hypot(a.x - b.x, a.y - b.y, a.z - b.z);

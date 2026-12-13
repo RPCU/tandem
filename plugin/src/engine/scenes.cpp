@@ -31,6 +31,7 @@
 #include "access.hpp"
 #include "scenes.hpp"
 
+#include "tandem/listen.hpp"
 #include "tandem/session.hpp"
 
 #include <RED4ext/CString.hpp>
@@ -251,7 +252,7 @@ SceneClass Classify(const SceneFacts &facts, std::string &why) {
   for (std::uint32_t i = 0; i < npcs && i < kMaxActors; ++i) {
     const auto name = Lower(facts.names[i]);
     for (const auto &wanted : g_privacy.actors)
-      if (!wanted.empty() && name.find(wanted) != std::string::npos)
+      if (listen::NamesActor(name, wanted))
         partner = name;
   }
   why = std::format("{}, {} actor(s){}", Category(category), npcs,

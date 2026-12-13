@@ -114,6 +114,23 @@ TEST_CASE("which scenes are listened in: minor ones; romance, listed and forced 
   CHECK(story::PrivateScene(false, 2, listen::kClassMarked, false));
 }
 
+TEST_CASE("a private actor is named by a word of the scene actor's name, never inside one") {
+  // The game's own actor names (2.50's scenes, tools/archive/storyaudit.py).
+  CHECK(listen::NamesActor("Judy", "judy"));
+  CHECK(listen::NamesActor("Judy_holocall", "judy"));
+  CHECK(listen::NamesActor("FPP_Panam", "panam"));
+  CHECK(listen::NamesActor("River", "river"));
+  CHECK(listen::NamesActor("Prostitute", "prostitute"));
+  // mq057_voicelines (driver_01, driver_02) and sts_wat_nid_12_car_segment
+  // (driver, max_jones) were a romance's: "driver" holds "river".
+  CHECK_FALSE(listen::NamesActor("driver_01", "river"));
+  CHECK_FALSE(listen::NamesActor("driver", "river"));
+  CHECK_FALSE(listen::NamesActor("car_driver", "river"));
+  CHECK_FALSE(listen::NamesActor("max_jones", "river"));
+  CHECK_FALSE(listen::NamesActor("", "river"));
+  CHECK_FALSE(listen::NamesActor("river", ""));
+}
+
 TEST_CASE("a listener hears a line within 40 m of its speaker and reads it within 20 m") {
   CHECK(listen::Hears(3.f).voice);
   CHECK(listen::Hears(3.f).subtitle);

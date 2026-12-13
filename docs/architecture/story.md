@@ -470,8 +470,9 @@ test watch|play|off`.
   - _Private scenes_ (`engine/scenes.cpp`, design §2.12): each game
     classifies the scene it plays from the scene resource's category tag
     and actors: Minor (chats, open-world and minor one-to-one scenes),
-    Romance (an `actor … private` partner of `exceptions.txt`, alone with
-    V: in a side, minor or other quest's scene, or an open-world one),
+    Romance (an `actor … private` partner of `exceptions.txt`, named by a
+    word of the scene actor's name, `listen::NamesActor`: `driver_01` is
+    not `river`; alone with V: in a side, minor or other quest's scene, or an open-world one),
     Marked (a `scene … private` line). Romance and Marked are private: the
     others' puppets near that player fade out, and the others see the
     player "busy", standing where the scene began and idling on its own
