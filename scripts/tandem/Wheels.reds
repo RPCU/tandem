@@ -802,7 +802,7 @@ public class TandemWheelsSync {
       return false;
     }
     let source = hit.attackData.GetSource();
-    if IsDefined(source) && IsDefined(source as VehicleObject) && system.LastCarOwnerOf(source.GetEntityID()) != 0u {
+    if IsDefined(source) && IsDefined(source as VehicleObject) && !TandemWheelsSync.CollisionOurs(game, system, source as VehicleObject) {
       return true;
     }
     // Our vehicle's guns, fired for a remote gunner: its game decides.
@@ -814,6 +814,17 @@ public class TandemWheelsSync {
     }
     let by = hit.attackData.GetInstigator();
     return IsDefined(by) && system.PlayerOfPuppet(by.GetEntityID()) != 0u && TandemCombat.PuppetPlayer(game, hit.target) == 0u && VehicleComponent.IsMountedToVehicle(game, by);
+  }
+
+  // What `vehicle` runs into is our game's to decide: its driver's game
+  // decides (vehiclecombat::CollisionOurs). A partner's car our V drives by
+  // its owner's word is ours; our own car a partner drives is theirs. (A
+  // copy's were all dropped, the one our V drove too: a borrowed car ran
+  // nobody over on any game unless its owner stood near.) Reads only.
+  public static func CollisionOurs(game: GameInstance, system: ref<TandemSystem>, vehicle: ref<VehicleObject>) -> Bool {
+    let id = vehicle.GetEntityID();
+    let driver = VehicleComponent.GetDriverMounted(game, id);
+    return TandemWheels.CollisionOurs(system.LastCarOwnerOf(id) != 0u, IsDefined(driver) && driver.IsPlayer(), system.DrivenByOther(id, 0u));
   }
 
   // job thread safe: a log line's counter (the hit queue's job: two hits at once may lose a count)
@@ -833,13 +844,16 @@ public class TandemWheelsSync {
     if !IsDefined(source) {
       return true;
     }
-    if system.LastCarOwnerOf(source.GetEntityID()) != 0u && !target.IsPlayer() {
+    let ours = TandemWheelsSync.CollisionOurs(this.m_game, system, source);
+    if !ours && !target.IsPlayer() {
       this.m_dropped += 1;
       return false;
     }
-    // Our car ran into one of the area owner's NPCs (its proxy here).
+    // Our car, or the partner's our V drives, ran into one of the area
+    // owner's NPCs (its proxy here).
     let npc = system.NpcOfProxy(target.GetEntityID());
-    if npc != 0u && IsDefined(this.m_own) && source == this.m_own {
+    let driven = ours && IsDefined(source) && system.LastCarOwnerOf(source.GetEntityID()) != 0u;
+    if npc != 0u && ((IsDefined(this.m_own) && source == this.m_own) || driven) {
       let relative = evt.vehicleVelocity - evt.preyVelocity;
       let puppet = target as ScriptedPuppet;
       let crowd = IsDefined(puppet) && (puppet.IsCrowd() || puppet.IsCivilian());

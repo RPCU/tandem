@@ -444,6 +444,9 @@ struct TandemWheels : Red::IScriptable {
   static std::int32_t RamFlags(float speed, bool crowd) {
     return vehiclecombat::RamFlags(speed, crowd);
   }
+  static bool CollisionOurs(bool copy, bool weDrive, bool partnerDrives) {
+    return vehiclecombat::CollisionOurs(copy, weDrive, partnerDrives);
+  }
   // A dent the game reported on a body (its grid's 16 cells): how far from
   // its owner's word as last heard (none: undamaged), and what to do with it.
   static float GridApart(std::uint32_t vehicle, Red::DynArray<float> cells) {
@@ -651,6 +654,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWheels, "TandemWheels", {
   RTTI_METHOD(RestSpeed);
   RTTI_METHOD(RollSeconds);
   RTTI_METHOD(RamFlags);
+  RTTI_METHOD(CollisionOurs);
   RTTI_METHOD(GridPoints);
   RTTI_METHOD(GridStamp);
   RTTI_METHOD(GridApart);
