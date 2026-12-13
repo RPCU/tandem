@@ -78,6 +78,13 @@ TEST_CASE("every message survives encoding") {
   RoundTrips(NpcHealth{.npc = 7, .health = 0.001f, .flags = kNpcProtected | kNpcDefeated});
   RoundTrips(World{
       .revision = 2, .gameTimeSeconds = 86400 + 3600 * 18, .weather = 0x1234, .timePaused = true});
+  RoundTrips(World{.revision = 3, .weather = 0x1234, .rainMoisture = 0.75f, .rainPuddles = 0.f});
+  // A wetness is 0..1 or none (kNoWetness).
+  CHECK_FALSE(Decode(Encode(World{.rainMoisture = 1.5f})).has_value());
+  CHECK_FALSE(Decode(Encode(World{.rainPuddles = -0.5f})).has_value());
+  CHECK_FALSE(
+      Decode(Encode(World{.rainPuddles = std::numeric_limits<float>::quiet_NaN()})).has_value());
+  CHECK(Decode(Encode(World{})).has_value());
   RoundTrips(Pause{.player = 3, .paused = true});
   RoundTrips(Pause{.player = 2, .paused = false});
   RoundTrips(TimeEffect{.player = 2, .abilities = kTimeSandevistan, .scale = 0.25f});
@@ -395,6 +402,12 @@ TEST_CASE("every message survives encoding") {
                        .position = {1.f, 2.f, 3.f},
                        .stacks = {{.record = 0x1122334455ULL, .seed = 77, .quantity = 1},
                                   {.record = 0x66ULL, .seed = 0, .quantity = 0}}});
+  RoundTrips(WorldItem{.id = 5,
+                       .dropper = 1,
+                       .token = 10,
+                       .position = {4.f, 5.f, 6.f},
+                       .stacks = {{.record = 0x77ULL, .seed = 0, .quantity = 1}},
+                       .machine = 0x0123456789ABCDEFULL});
   RoundTrips(WorldItemTaken{.id = 4, .stack = 1, .taker = 3});
   RoundTrips(SharedItem{.player = 2,
                         .kind = kSharedOnCorpse,

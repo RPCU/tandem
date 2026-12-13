@@ -434,8 +434,14 @@ void HostWorld::Clock(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
     return;
   m_nextWorldUs = nowUs + 10'000'000;
   m_gameTime = static_cast<std::int32_t>(m_gameSeconds);
-  out.push_back(
-      {p::World{.gameTimeSeconds = m_gameTime, .weather = m_weather, .timePaused = m_paused}});
+  // The rain's wetness: grown or dried somewhat since the last word (from
+  // the clock, so no draw of the session's random changes).
+  m_rainPuddles = static_cast<float>(m_gameTime % 3600) / 3600.f;
+  out.push_back({p::World{.gameTimeSeconds = m_gameTime,
+                          .weather = m_weather,
+                          .timePaused = m_paused,
+                          .rainMoisture = std::min(1.f, m_rainPuddles + 0.1f),
+                          .rainPuddles = m_rainPuddles}});
   Hit("world.time");
 }
 

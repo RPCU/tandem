@@ -39,6 +39,8 @@ TEST_CASE("digests: the same state hashes the same, any change shows") {
   CHECK(consistency::WorldDigest(std::nullopt) != consistency::WorldDigest(proto::World{}));
   CHECK(consistency::WorldDigest(proto::World{.weather = 1}) !=
         consistency::WorldDigest(proto::World{.weather = 2}));
+  CHECK(consistency::WorldDigest(proto::World{.rainPuddles = 0.5f}) !=
+        consistency::WorldDigest(proto::World{.rainPuddles = 0.25f}));
 }
 
 TEST_CASE("the players digest leaves out what is the viewer's own") {

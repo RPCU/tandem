@@ -256,6 +256,7 @@ private:
   std::int32_t m_gameTime{};
   double m_gameSeconds{};
   std::uint64_t m_weather{};
+  float m_rainPuddles{};
   std::set<std::uint32_t> m_done; // open-world activities done
   std::uint32_t m_waves{};
   proto::Rules m_rules;

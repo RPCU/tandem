@@ -2346,3 +2346,16 @@ TEST_CASE("referee: what another's game shows for our records is ours to hear") 
   guest.Received(1, proto::ThrowPath{.player = 3, .id = 5}, kSecond);
   CHECK(Rules(guest, true) == std::vector<std::string>{"ids.unknown-throw"});
 }
+
+TEST_CASE("referee: the host's rain wetness is 0..1 or none") {
+  auto guest = Guest();
+  guest.Received(1, proto::World{.revision = 1, .rainMoisture = 0.5f, .rainPuddles = 1.f}, kSecond);
+  guest.Received(1, proto::World{.revision = 2}, kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Received(1, proto::World{.revision = 3, .rainPuddles = 1.5f}, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"value.range"});
+  guest.Received(
+      1, proto::World{.revision = 4, .rainMoisture = std::numeric_limits<float>::quiet_NaN()},
+      kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"value.not-finite"});
+}

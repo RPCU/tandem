@@ -34,7 +34,9 @@ std::uint32_t WorldDigest(const std::optional<proto::World> &world,
     hash.Add(std::uint64_t{world->revision})
         .Add(static_cast<std::uint64_t>(world->gameTimeSeconds))
         .Add(world->weather)
-        .Add(std::uint64_t{world->timePaused});
+        .Add(std::uint64_t{world->timePaused})
+        .Add(world->rainMoisture)
+        .Add(world->rainPuddles);
   if (difficulty)
     hash.Add(std::uint64_t{0xD0}).Add(std::uint64_t{difficulty->level});
   if (rules)
