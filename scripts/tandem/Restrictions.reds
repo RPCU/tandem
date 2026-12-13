@@ -59,9 +59,20 @@ public class TandemRestrictions {
     if record.GameplayTagsContains(n"CameraAnimation") || record.GameplayTagsContains(n"Breathing") {
       return false;
     }
-    // The body or camera held, the V's own activity (core's
-    // records::KindsOf, by id and tags: TweakDB keeps no names).
-    return (TandemRestrictions.Kinds(record) & 3) == 0;
+    // The body or camera held, the V's own activity, its seat in a quest's
+    // ride (core's records::KindsOf, by id and tags: TweakDB keeps no
+    // names; 1 kMode, 2 kActivity, 128 kRide).
+    return (TandemRestrictions.Kinds(record) & 131) == 0;
+  }
+
+  // The host's own seat in a ride its quest runs (NoDriving,
+  // VehicleBlockExit, VehicleNoInteraction, VehicleScene...: records::kRide):
+  // a moment of the host's, never worn by a guest. On a guest that follows
+  // in a car of its own (transit.md, "Follow": nothing is done to its V)
+  // NoDriving took the wheel away and VehicleBlockExit locked it in
+  // (story-audit.md, finding 1).
+  public static func IsRide(record: wref<StatusEffect_Record>) -> Bool {
+    return TandemRestrictions.IsRestriction(record) && (TandemRestrictions.Kinds(record) & 131) == 128;
   }
 
   // What the rules make of a status effect record (TandemRecords.Kinds).
@@ -108,11 +119,16 @@ public class TandemRestrictions {
     GameInstance.GetStatusEffectSystem(this.m_game).GetAppliedEffects(player.GetEntityID(), effects);
     let ids: array<TweakDBID>;
     let sources = "";
-    // One of them is more than the phone kept away.
+    // One of them is more than the phone kept away; our seat in a quest's
+    // ride is held (not sent: IsRide).
     let more = false;
+    let ride = false;
     for effect in effects {
       let record = effect.GetRecord();
-      if TandemRestrictions.IsShared(record) && !ArrayContains(ids, record.GetID()) {
+      if TandemRestrictions.IsRide(record) {
+        ride = true;
+        more = true;
+      } else if TandemRestrictions.IsShared(record) && !ArrayContains(ids, record.GetID()) {
         if !TandemRestrictions.PhoneOnly(record) {
           more = true;
         }
@@ -142,7 +158,7 @@ public class TandemRestrictions {
       ArrayClear(ids);
       sources = "";
     }
-    this.m_restricted = ArraySize(ids) > 0;
+    this.m_restricted = ArraySize(ids) > 0 || ride;
     if TandemStory.SendRestrictions(ids) {
       if ArraySize(ids) > 0 {
         TandemNative.Log(s"story: our restrictions for the guests (tier \(tier)):\(sources)");

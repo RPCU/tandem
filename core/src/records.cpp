@@ -111,6 +111,16 @@ constexpr std::array kTags = {
     std::string_view{"Fists"},
     std::string_view{"Melee"},
     std::string_view{"JohnnySickness"},
+    // A quest ride's hold on the V's seat (no record of theirs is named by
+    // the scripts but by its tag: the quests pass the ids).
+    std::string_view{"NoDriving"},
+    std::string_view{"VehicleBlockExit"},
+    std::string_view{"VehicleNoInteraction"},
+    std::string_view{"VehicleOnlyForward"},
+    std::string_view{"VehicleScene"},
+    std::string_view{"VehicleFPP"},
+    std::string_view{"VehicleNoSummoning"},
+    std::string_view{"MetroRide"},
 };
 
 struct Part {
@@ -149,6 +159,14 @@ constexpr std::array kParts = {
     Part{"BaseStatusEffect.Crippled", kLimb},
     Part{"BaseStatusEffect.Dismembered", kLimb},
     Part{"Silverhand", kCompanion},
+    Part{"NoDriving", kRide},
+    Part{"VehicleBlockExit", kRide},
+    Part{"VehicleNoInteraction", kRide},
+    Part{"VehicleOnlyForward", kRide},
+    Part{"VehicleScene", kRide},
+    Part{"VehicleFPP", kRide},
+    Part{"VehicleNoSummoning", kRide},
+    Part{"MetroRide", kRide},
 };
 
 std::uint32_t KindsOfName(std::string_view name) {

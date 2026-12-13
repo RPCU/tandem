@@ -55,6 +55,27 @@ TEST_CASE("records: the V's own activities, by id or by tag") {
   CHECK(Tagged("VehicleCombatBlockExit") == records::kActivity);
 }
 
+TEST_CASE("records: a quest ride's hold on the V's seat is the host's own, by its tag") {
+  // The quests pass these records' ids (no script names them): the tags say.
+  for (const auto tag :
+       {"NoDriving", "VehicleBlockExit", "VehicleNoInteraction", "VehicleOnlyForward",
+        "VehicleScene", "VehicleFPP", "VehicleNoSummoning", "MetroRide"}) {
+    CAPTURE(tag);
+    CHECK(Tagged(tag) == records::kRide);
+  }
+  // A record with two of them (GameplayRestriction.VehicleScene's twin with
+  // VehicleFPP, 0x23c016ea8a in 2.50's TweakDB) is still only that.
+  const std::uint64_t both[] = {records::Tag("VehicleScene"), records::Tag("VehicleFPP"),
+                                records::Tag("NoWeaponWheel")};
+  CHECK(KindsOf(Id("GameplayRestriction.SomeQuestsOwn"), both) == records::kRide);
+  // Driving in combat stays the V's own activity; the story's rules on a
+  // place stay none.
+  CHECK(Tagged("VehicleCombatBlockExit") == records::kActivity);
+  CHECK(Tagged("VehicleCombat") == records::kActivity);
+  CHECK(Tagged("NoJump") == 0);
+  CHECK(Tagged("NoWorldInteractions") == 0);
+}
+
 TEST_CASE("records: the phone kept away, weapons away") {
   CHECK(Kinds("GameplayRestriction.NoPhone") == records::kPhone);
   CHECK(Tagged("PhoneInterrupted") == records::kPhone);

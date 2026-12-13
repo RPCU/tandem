@@ -64,6 +64,15 @@ enum Kind : std::uint32_t {
   kLimb = 32,
   // Johnny as an NPC (Character.Silverhand).
   kCompanion = 64,
+  // The V's own seat in a ride its quest runs (the tags NoDriving,
+  // VehicleBlockExit, VehicleNoInteraction, VehicleOnlyForward,
+  // VehicleScene, VehicleFPP, VehicleNoSummoning, MetroRide): the host's
+  // moment, never worn by a guest. On a guest following in a car of its own
+  // NoDriving takes the wheel away (VehicleNoDriveContextDecisions,
+  // final.reds 2.51:546177), VehicleBlockExit locks it in (:235555),
+  // VehicleNoInteraction keeps it out of every car (:316129); the quests
+  // put them on V 1,400 times (docs/architecture/story-audit.md).
+  kRide = 128,
 };
 
 // Its kinds: `id` a record's (Key is taken), `tags` its gameplay tags'

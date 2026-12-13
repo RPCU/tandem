@@ -10,8 +10,8 @@
 public abstract class VmStubsRecords {
   public static func TandemRecords_Kinds(id: TweakDBID, tags: array<CName>) -> Int32 {
     TandemVmSetStr("kinds", TDBID.ToStringDEBUG(id));
-    let words = ["NoMovement", "NoCameraControl", "ForceCrouch", "BodyCarrying", "PhoneCall", "Braindance", "FastForward", "FocusModeLocomotion", "DriverCombat", "VehicleCombat", "SecurityLocker", "FistFight", "ShootingRange", "BlockAllHubMenu", "BlockAllMenu", "BlockFastTravel", "InfiniteAmmo", "NoPhone", "PhoneInterrupted", "NoCombat", "NoWeapons", "Fists", "Melee", "Johnny", "SoMi", "Songbird", "BaseStatusEffect.Crippled", "BaseStatusEffect.Dismembered", "Silverhand"];
-    let bits = [1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 4, 4, 8, 8, 8, 8, 16, 16, 16, 32, 32, 64];
+    let words = ["NoMovement", "NoCameraControl", "ForceCrouch", "BodyCarrying", "PhoneCall", "Braindance", "FastForward", "FocusModeLocomotion", "DriverCombat", "VehicleCombat", "SecurityLocker", "FistFight", "ShootingRange", "BlockAllHubMenu", "BlockAllMenu", "BlockFastTravel", "InfiniteAmmo", "NoPhone", "PhoneInterrupted", "NoCombat", "NoWeapons", "Fists", "Melee", "Johnny", "SoMi", "Songbird", "BaseStatusEffect.Crippled", "BaseStatusEffect.Dismembered", "Silverhand", "NoDriving", "VehicleBlockExit", "VehicleNoInteraction", "VehicleOnlyForward", "VehicleScene", "VehicleFPP", "VehicleNoSummoning", "MetroRide"];
+    let bits = [1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 4, 4, 8, 8, 8, 8, 16, 16, 16, 32, 32, 64, 128, 128, 128, 128, 128, 128, 128, 128];
     let name = TDBID.ToStringDEBUG(id);
     let kinds = 0;
     let i = 0;
@@ -79,6 +79,18 @@ public class TandemVmTestRecords {
     TandemVmAssert(TandemSpectate.IsCamera(camera), "it is");
     let plain = VmScene.Record(t"BaseStatusEffect.Stun", gamedataStatusEffectType.Stunned, []);
     TandemVmAssert(!TandemRestrictions.IsShared(plain), "no restriction");
+    // The host's seat in its quest's ride, by the tags: its moment, never
+    // worn by a guest (one following in its own car could not drive it).
+    let wheel = TandemVmTestRecords.Restriction(t"GameplayRestriction.q103_Ride", [n"NoDriving"]);
+    TandemVmAssert(TandemRestrictions.IsRide(wheel), "no driving: the host's seat");
+    TandemVmAssert(!TandemRestrictions.IsShared(wheel), "not shared");
+    TandemVmAssert(TandemSpectate.Restricts(wheel), "still a moment");
+    TandemVmAssert(!TandemSpectate.IsMode(wheel), "no body mode");
+    let seat = TandemVmTestRecords.Restriction(t"GameplayRestriction.q103_Seat", [n"VehicleScene", n"VehicleFPP", n"NoWeaponWheel"]);
+    TandemVmAssert(TandemRestrictions.IsRide(seat) && !TandemRestrictions.IsShared(seat), "a scene's seat: the host's");
+    TandemVmAssert(!TandemRestrictions.IsRide(jump), "a rule on the place is no seat");
+    let chase = TandemVmTestRecords.Restriction(t"GameplayRestriction.q103_Chase", [n"VehicleCombat", n"VehicleBlockExit"]);
+    TandemVmAssert(!TandemRestrictions.IsRide(chase) && !TandemRestrictions.IsShared(chase), "driving in combat stays our V's own activity");
   }
 
   // The phone kept away alone and weapons away.

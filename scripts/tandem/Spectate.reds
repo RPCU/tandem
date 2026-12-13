@@ -105,7 +105,11 @@ public class TandemSpectate {
   // no vehicle...): a moment. Weapons kept away alone is a place's rule (a
   // club, a safe area), not a moment: Restrictions.reds shares it as is.
   // The phone kept away alone is none either (TandemRestrictions.PhoneOnly).
+  // The host's seat in its quest's ride is one too (IsRide: not shared).
   public static func Restricts(record: wref<StatusEffect_Record>) -> Bool {
+    if TandemRestrictions.IsRide(record) {
+      return true;
+    }
     return TandemRestrictions.IsShared(record) && !TandemRestrictions.KeepsWeaponsAway(record.GetID()) && !TandemRestrictions.PhoneOnly(record);
   }
 

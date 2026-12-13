@@ -44,7 +44,12 @@
       gone). As in GTA Online and Far Cry, a full
       car cannot be entered; the restrictions a save made while carried
       kept are still cleared when a game loads.
-    - _Follow_ (chosen, or no free seat): nothing is done to the guest's V. The host's marker sits
+    - _Follow_ (chosen, or no free seat): nothing is done to the guest's V,
+      the host's seat restrictions included (`Restrictions.reds` `IsRide`,
+      core `records::kRide`: before 2026-12-13 a guest within 40 m wore the
+      host's NoDriving, VehicleBlockExit and VehicleNoInteraction, and a car
+      of its own could not be driven, left or entered:
+      [`story-audit.md`](story-audit.md), finding 1). The host's marker sits
       on its car (Markers.reds); when the host's scene ride ends, the host
       offers everyone far from it to join (the regroup offer, "Join NAME",
       Travel.reds), so a guest left behind is brought to the destination
