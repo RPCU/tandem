@@ -22,8 +22,9 @@ public native class TandemReviveRules extends IScriptable {
   public static native func Dt(now: Float, last: Float) -> Float
 
   // ---- our V ----
-  // At the health floor of our Immortal god mode.
-  public static native func AtFloor(health: Float) -> Bool
+  // At the health floor of our Immortal god mode; never where the game
+  // itself keeps V alive there (`kept`: a quest's Immortal, a fist fight).
+  public static native func AtFloor(health: Float, kept: Bool) -> Bool
   // Our V is kept from dying.
   public static native func Protect(others: Int32, life: Int32, release: Bool) -> Bool
   // Down or out and not let go.

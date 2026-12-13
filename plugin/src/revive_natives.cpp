@@ -37,7 +37,7 @@ struct TandemReviveRules : Red::IScriptable {
   static float Dt(float now, float last) { return revive::Dt(now, last); }
 
   // ---- our V ----
-  static bool AtFloor(float health) { return revive::AtFloor(health); }
+  static bool AtFloor(float health, bool kept) { return revive::AtFloor(health, kept); }
   static bool Protect(std::int32_t others, std::int32_t life, bool release) {
     return revive::Protect(others, life, release);
   }

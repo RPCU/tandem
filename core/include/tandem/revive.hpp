@@ -47,7 +47,15 @@ float Dt(float now, float last);
 // The health floor of our Immortal god mode: the death state is entered
 // there, as for Second Heart (DeathDecisions: 1.1 %).
 inline constexpr float kFloor = 1.1f;
-bool AtFloor(float health);
+// `kept`: the game itself keeps V alive there, on purpose: a quest's
+// Immortal god mode (a moment V cannot lose), or a fist fight, whose blows
+// leave V its last point (hitFlag.CannotKillPlayer, StatPoolsManager
+// .ApplyDamageSingle) for the quest to end the fight on. Vanilla's V stands
+// there, and so does ours: our own Immortal override is refused by the
+// engine (research §13.224), so a V at the floor is only ever one of those
+// (or Second Heart's, which vanilla's own rule takes first), and going
+// down there laid V in the death state under the quest's own ending.
+bool AtFloor(float health, bool kept);
 // Our V is kept from dying: another player is here, or it is down or out,
 // or being stood up (a partner leaving then takes nothing from under it).
 bool Protect(std::int32_t others, std::int32_t life, bool release);
