@@ -54,7 +54,7 @@ their state (on, off, friendly, destroyed, the alarm) is the host's.
 | Device (state class) | What is synced | Owner |
 | --- | --- | --- |
 | Doors, gates, shutters (`DoorControllerPS`) | open, locked, sealed; status | host; a guest's own copy changes first |
-| Elevators (`LiftControllerPS`) | the floor it is at or going to (every game's cabin leaves together); status | host. Who rides: each V is carried by its own game's cabin, puppets are placed by their player's stream (the "in a moving elevator" placement) |
+| Elevators (`LiftControllerPS`) | the floor it is at or going to (every game's cabin leaves together; paused on its way by a quest, `QuestStopElevator`, it is still going there: core `devices::LiftFloor`, `LiftRides`, and no copy starts a ride on it); status | host. Who rides: each V is carried by its own game's cabin, puppets are placed by their player's stream (the "in a moving elevator" placement) |
 | Cameras, turrets (`SurveillanceCameraControllerPS`, `SecurityTurretControllerPS`) | on, off, unpowered, disabled (destroyed), friendly (turned, or in a player's hands), hacked | host. Seeing and shooting a V: that V's own game's copy; a friendly one sees no V in any game ("A camera or turret turned"). A turret's aim and shots: the host's turret ("A device's fire") |
 | The alarm (`SecuritySystemControllerPS`) | safe, alerted, combat | host. Raised by whichever game's device saw its V (on the host: as that V's puppet, where it stands, so the NPCs go there); called off by the host only |
 | Access points (`AccessPointControllerPS`), their networks | breached; each device's "quickhacks open" bit (its own, read only when the ping preset's `QuickHacksExposedByDefault` is off: with it on, every device reads open and nothing closes it, so no game says the bit, and a guest's copy matches the host's word whatever its bit says, `devices::Matches`); what the breach's daemons did to each device (their own state) | host. Breached once for everyone; the datamine's money and shards go to who breached (rolled by that game, as corpses and containers are) |
@@ -205,10 +205,19 @@ succeeded `AccessPointMiniGameStatus` with the programs). Engine facts:
   the rewards) is held until the host answers, a ping later
   (`TandemBreach.Queue`, `Settle`; core `devices::BreachHolds`, one hold
   per minigame, each network it reached a target). Granted for one of
-  them: the game handles the win. Refused for all: it handles a minigame
-  that ended with nothing (`HackingMinigameState.Unknown`: the dive ends,
-  no daemons, no rewards, no alarm), the breacher reads "NAME breached this
-  network first", and its copy of the access point is the host's word. No
+  them: the game handles the win. Refused for all: it handles the win
+  without its payout (`TandemBreach.Unpaid`: the datamine's programs off
+  the minigame blackboard, no traps; `HackingMinigameState.Succeeded`), the
+  breacher reads "NAME breached this network first", and its copy of the
+  access point is the host's word. What a quest reads of a won minigame
+  holds, as in solo, where a jack-in after the Breach Protocol quickhack on
+  the same network wins: the device's `WasHackingMinigameSucceeded`, its
+  backdoor objective, a quest's daemon (`minigame_v2.FindAnna` sets
+  `Kab08Minigame_program_uploaded`, `NetworkLootQ003` gives The Pickup's
+  program: `AccessPointControllerPS.RefreshSlaves`). Until 2026-12-13 a
+  refusal was handled as `Unknown` (the dive ends, nothing else): a quest's
+  jack-in into a network anyone had breached never succeeded, at any try
+  (offline review; not run in game). No
   answer in 3 s (`kBreachHoldUs`), or the session over: as won. A lost
   minigame is never held. The host's own breach is held the same way (its
   answer comes at once).
@@ -753,7 +762,8 @@ npc=N[@S] --programs LIST [--breach-failed]`: two guests and a late
   host session (`--play-session`) replays the host's device words too.
 - In game: `tools/game.sh cmd device` (counts), `device near|goto|tell
 [KIND]` (`goto KIND M`: M m from it, on our side), `device open|close|lock|unlock|on|off|break|mend|explode|distract|friendly|
-hostile [KIND]`, `device floor N|other`, `device station N` — the nearest
+hostile [KIND]`, `device floor N|other`, `device pause|resume` (the nearest
+  lift held on its way and let go, as a quest does), `device station N` — the nearest
   device of a kind (door autodoor lift camera turret sentry barrel mine ap
   radio vending billboard any; a barrel or a mine still whole, an automatic
   door neither locked nor sealed; `vending` a vending machine of any kind,
@@ -826,6 +836,14 @@ KIND|ENTITY look` (an explosive's entity: whole or wreck), `state` (its
 - **A never-visited device on the host** may have no state object there
   (to verify): then the session takes the guest's word until the host's
   copy appears.
+- **A lift a quest pauses** (`QuestStopElevator`: q001's megabuilding lift,
+  q000 corpo's and q113's Arasaka Tower, q115, mq306; read from the quest
+  files, 2.51) is paused on the host only: the pause is no state we send,
+  so a guest's cabin arrives first. Until 2026-12-13 the host said "at the
+  floor it left" while paused (the game's `IsMoving` is false then), a
+  guest's cabin was teleported back there on arrival, and a guest's
+  request started a ride on the lift the quest held (offline review; not
+  run in game: `pair-devices-lift-paused`).
 - **Automatic doors** open for the local V only: each opening is a request
   like any other, so a busy doorway makes a few messages a second; the
   host's order still decides. Scenario `pair-devices-autodoor` (not yet

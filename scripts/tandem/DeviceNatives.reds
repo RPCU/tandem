@@ -58,4 +58,9 @@ public native class TandemDeviceNative extends IScriptable {
   // Whether our copy, told to glitch, leaves it to another player's hack of
   // that kind it plays (playingLeft: seconds left of it): one that lures.
   public static native func GlitchIsTheHacks(kind: Int32, playingLeft: Float) -> Bool
+  // A lift on its ride: moving, or paused on the way (a quest's hold),
+  // by its movement state (gamePlatformMovementState as a number).
+  public static native func LiftRides(movement: Int32) -> Bool
+  // The floor its record names: its target while it rides, else its own.
+  public static native func LiftFloor(movement: Int32, target: Int32, active: Int32) -> Int32
 }

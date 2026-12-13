@@ -434,6 +434,21 @@ std::uint16_t ToldFlags(std::uint16_t flags, float endedAgoS);
 // 2026-11-29).
 bool Matches(std::uint16_t flags, std::uint16_t wanted, bool exposedByDefault);
 
+// A lift's movement as the game keeps it (gamePlatformMovementState): 0
+// stopped, 1 paused (a quest holds the ride: QuestStopElevator, the lift of
+// V's megabuilding in the prologue, Arasaka Tower's), 2 and 3 on its way.
+// A paused lift is still on its ride: the game's own IsMoving says no of
+// it, and its active floor is still the one it left. Read as "at the floor
+// it left", the host said so mid-ride, a guest's copy (which no quest
+// pauses) was sent back there on arrival, and a guest's request moved the
+// lift the host's quest held.
+inline bool LiftRides(std::int32_t movement) { return movement != 0; }
+// The floor a lift's record names: where it goes while it rides (every
+// game's cabin leaves together), else where it is.
+inline std::int32_t LiftFloor(std::int32_t movement, std::int32_t target, std::int32_t active) {
+  return LiftRides(movement) && target >= 0 ? target : active;
+}
+
 // Whether our game tells the session of an action its device's state just
 // started (its Notify): a kind we play on the others' copies (`kind`, a
 // DeviceHackKind; < 0: another action), done by our own V (a replay's

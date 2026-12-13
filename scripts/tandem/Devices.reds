@@ -273,9 +273,9 @@ public class TandemDevices extends ScriptableSystem {
   private static func ValueOf(ps: ref<ScriptableDeviceComponentPS>) -> Int32 {
     let lift = ps as LiftControllerPS;
     if IsDefined(lift) {
-      // On its way: where it goes, so every game's lift leaves together.
-      let target = lift.GetTargetFloor();
-      return lift.IsMoving() && target >= 0 ? target : lift.GetActiveFloor();
+      // On its way (paused by a quest too: core devices::LiftFloor): where
+      // it goes, so every game's lift leaves together.
+      return TandemDeviceNative.LiftFloor(EnumInt(lift.GetMovementState()), lift.GetTargetFloor(), lift.GetActiveFloor());
     }
     let media = ps as MediaDeviceControllerPS;
     if IsDefined(media) {
@@ -1738,7 +1738,11 @@ public class TandemDevices extends ScriptableSystem {
     }
     let lift = ps as LiftControllerPS;
     if IsDefined(lift) {
-      this.ApplyLift(lift, value, loaded && !quiet);
+      // A record is put there (the cabin teleports); a word our copy has
+      // still to follow (tried again: its own ride was on when the word
+      // came) rides there, as a live one: a cabin that teleports leaves the
+      // V standing in it behind.
+      this.ApplyLift(lift, value, loaded && (!quiet || device.tries > 0));
     }
     let explosive = ps as ExplosiveDeviceControllerPS;
     if IsDefined(explosive) && TandemDevices.Differ(flags, has, TandemDevices.BitExploded()) {
@@ -1895,8 +1899,10 @@ public class TandemDevices extends ScriptableSystem {
     // On its way somewhere: looked at again when it arrives. Asked first:
     // its active floor is still the one it left (ChangeActiveFloor on
     // arrival), a ride back there read as "at floor 1 already" while the
-    // cabin was still going down (pair-devices-lift, 2026-12-05).
-    if lift.IsMoving() {
+    // cabin was still going down (pair-devices-lift, 2026-12-05). Paused
+    // on its way (a quest holds it) is on its way: the game's QuestGoToFloor
+    // would start a ride on a lift the quest stopped.
+    if TandemDeviceNative.LiftRides(EnumInt(lift.GetMovementState())) {
       if ride {
         TandemNative.Log(s"devices: lift \(TandemNative.EntityHex(PersistentID.ExtractEntityID(lift.GetID()))) is moving: floor \(floor) not asked now");
       }
@@ -2152,11 +2158,15 @@ public class TandemDevices extends ScriptableSystem {
       let at = body.GetWorldPosition();
       return s"\(FloatToStringPrec(at.X, 2)) \(FloatToStringPrec(at.Y, 2)) \(FloatToStringPrec(at.Z, 2))";
     }
-    // A lift's ride: "at floor N", or "moving to N" (none: not a lift).
+    // A lift's ride: "at floor N", "moving to N", or "paused on its way to
+    // N" (a quest's hold) (none: not a lift).
     if Equals(what, "ride") {
       let lift = ps as LiftControllerPS;
       if !IsDefined(lift) {
         return "none";
+      }
+      if !lift.IsMoving() && TandemDeviceNative.LiftRides(EnumInt(lift.GetMovementState())) {
+        return s"paused on its way to \(lift.GetTargetFloor())";
       }
       return lift.IsMoving() ? s"moving to \(lift.GetTargetFloor())" : s"at floor \(lift.GetActiveFloor())";
     }
@@ -2540,6 +2550,22 @@ public class TandemDevices extends ScriptableSystem {
   // (no RAM, no XP: the menu's upload is not run). HACK: distract (any),
   // glitch (tv: the blinding message), overload (generator), activate
   // (activated), blast and noise (radio). Its Notify tells the session.
+  // (test) device pause | resume: the nearest lift held on its way, or let
+  // go, as a quest does (QuestStopElevator, QuestResumeElevator: q001's
+  // megabuilding lift).
+  private func PauseCommand(pause: Bool) -> Void {
+    let distance = 200.0;
+    let device = this.Nearest("lift", distance);
+    let ps = IsDefined(device) ? this.StateOf(device) : null;
+    if !IsDefined(ps) {
+      TandemNative.Log("devices: no lift within 200 m");
+      return;
+    }
+    let did = this.Quest(ps, pause ? n"QuestStopElevator" : n"QuestResumeElevator");
+    let how = pause ? "paused" : "resumed";
+    TandemNative.Log(s"devices: lift \(TandemDevices.Name(device)) \(how) as a quest does (\(did))");
+  }
+
   private func HackCommand(hack: String, kind: String) -> Void {
     let code = -1;
     let record = TDBID.None();
@@ -2688,6 +2714,10 @@ public class TandemDevices extends ScriptableSystem {
     }
     if Equals(verb, "find") {
       this.FindCommand(arg, ArraySize(words) > 3 ? StringToFloat(words[3]) : 1000.0, ArraySize(words) > 4 ? StringToFloat(words[4]) : 0.0);
+      return;
+    }
+    if Equals(verb, "pause") || Equals(verb, "resume") {
+      this.PauseCommand(Equals(verb, "pause"));
       return;
     }
     if Equals(verb, "crowd") {

@@ -1033,6 +1033,22 @@ TEST_CASE("devices: with every device exposed by default, the exposed bit is not
   CHECK_FALSE(devices::Matches(proto::kDeviceOpen, 0, true));
 }
 
+TEST_CASE("a lift a quest paused on its way is still on its ride, to the floor it goes to") {
+  // gamePlatformMovementState: 0 stopped, 1 paused, 2 up, 3 down.
+  CHECK_FALSE(devices::LiftRides(0));
+  CHECK(devices::LiftRides(1));
+  CHECK(devices::LiftRides(2));
+  CHECK(devices::LiftRides(3));
+  // At rest: the floor it is at, whatever target it last had.
+  CHECK(devices::LiftFloor(0, 5, 2) == 2);
+  // Riding from 2 to 5, and held there by a quest: floor 5 all along (its
+  // active floor is 2 until it arrives).
+  CHECK(devices::LiftFloor(3, 5, 2) == 5);
+  CHECK(devices::LiftFloor(1, 5, 2) == 5);
+  // No target known: where it is.
+  CHECK(devices::LiftFloor(1, -1, 2) == 2);
+}
+
 TEST_CASE("device hacks: a hack that ended on our copy still glitches while the word does") {
   constexpr auto G = proto::kDeviceGlitching;
   constexpr std::uint16_t kOpen = proto::kDeviceOpen;

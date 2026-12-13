@@ -178,6 +178,10 @@ struct TandemDeviceNative : Red::IScriptable {
   static bool GlitchIsTheHacks(std::int32_t kind, float playingLeft) {
     return devices::GlitchIsTheHacks(kind, playingLeft);
   }
+  static bool LiftRides(std::int32_t movement) { return devices::LiftRides(movement); }
+  static std::int32_t LiftFloor(std::int32_t movement, std::int32_t target, std::int32_t active) {
+    return devices::LiftFloor(movement, target, active);
+  }
 
   RTTI_IMPL_TYPEINFO(TandemDeviceNative);
   RTTI_IMPL_ALLOCATOR();
@@ -210,4 +214,6 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemDeviceNative, "TandemDeviceNative", {
   RTTI_METHOD(PrimeSeconds);
   RTTI_METHOD(HackLeast);
   RTTI_METHOD(GlitchIsTheHacks);
+  RTTI_METHOD(LiftRides);
+  RTTI_METHOD(LiftFloor);
 });
