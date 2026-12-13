@@ -145,6 +145,7 @@ tasks:
     desc: "Every player-facing text comes from Text.reds, in English and French (also run by scripts:check)"
     cmds:
       - python3 tools/check-strings.py
+      - python3 tools/check-reasons.py
 
   menu:check:
     desc: "Co-op menu: settings arrays aligned, every row's texts in English + French, keys the plugin takes, no duplicate entry (also run by scripts:check)"

@@ -80,8 +80,10 @@ public class TandemText {
     if StrBeginsWith(reason, "refused: ") {
       return TandemText.F("Reason-Refused", TandemText.Reason(StrAfterFirst(reason, "refused: ")));
     }
-    if StrBeginsWith(reason, "protocol version ") {
-      return TandemText.F("Reason-Version", StrAfterFirst(reason, "protocol version "));
+    // compat::RefusalForGuest's sentence (its numbers and the host's build
+    // are in the log, in English).
+    if StrBeginsWith(reason, "your tandem speaks protocol ") {
+      return TandemText.Get("Reason-Version");
     }
     return reason;
   }
@@ -102,7 +104,9 @@ public class TandemText {
       "the relay hosts as many sessions from your address as it may",
       "the join code led to no session",
       "the host is not online",
-      "the host is not open to a join by its ID (invite only, or full)"
+      "the host is not open to a join by its ID (invite only, or full)",
+      "your game has no Phantom Liberty: tandem needs the expansion on every player's game",
+      "the host's game has no Phantom Liberty: tandem needs the expansion on every player's game"
     ];
     let keys = [
       "Reason-Full", "Reason-HostGone", "Reason-Unreachable", "Reason-Connecting",
@@ -118,7 +122,9 @@ public class TandemText {
       "Reason-RelaySourceBusy",
       "Reason-CodeNoSession",
       "Reason-HostOffline",
-      "Reason-HostNotOpen"
+      "Reason-HostNotOpen",
+      "Reason-NoExpansion",
+      "Reason-HostNoExpansion"
     ];
 
     let i = 0;
@@ -505,7 +511,9 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Reason-Refused", "refused: {1}");
     this.Text("Tandem-Reason-Full", "the session is full");
     this.Text("Tandem-Reason-FullMax", "the session is full (4 players at most)");
-    this.Text("Tandem-Reason-Version", "another version of tandem (protocol {1})");
+    this.Text("Tandem-Reason-Version", "your tandem and the host's are different releases: both players need the same one");
+    this.Text("Tandem-Reason-NoExpansion", "your game has no Phantom Liberty: tandem needs the expansion on every player's game");
+    this.Text("Tandem-Reason-HostNoExpansion", "the host's game has no Phantom Liberty: tandem needs the expansion on every player's game");
     this.Text("Tandem-Reason-HostGone", "the host is gone");
     this.Text("Tandem-Reason-Unreachable", "could not reach the host");
     this.Text("Tandem-Reason-Connecting", "connecting");
@@ -1144,7 +1152,9 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Reason-Refused", "refusé : {1}");
     this.Text("Tandem-Reason-Full", "la session est complète");
     this.Text("Tandem-Reason-FullMax", "la session est complète (4 joueurs au plus)");
-    this.Text("Tandem-Reason-Version", "une autre version de tandem (protocole {1})");
+    this.Text("Tandem-Reason-Version", "votre tandem et celui de l'hôte sont deux versions différentes : les deux joueurs doivent installer la même");
+    this.Text("Tandem-Reason-NoExpansion", "votre jeu n'a pas Phantom Liberty : tandem a besoin de l'extension sur le jeu de chaque joueur");
+    this.Text("Tandem-Reason-HostNoExpansion", "le jeu de l'hôte n'a pas Phantom Liberty : tandem a besoin de l'extension sur le jeu de chaque joueur");
 
     this.Text("Tandem-Reason-HostGone", "l'hôte est parti");
     this.Text("Tandem-Reason-Unreachable", "hôte injoignable");

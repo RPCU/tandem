@@ -320,13 +320,22 @@ into the others as `{1}` or `{2}`.
 
 ### The plugin's reasons (shown as `Reason-Refused`, `Session-Ended`, the status panel)
 
+`TandemText.Reason` knows a reason by its exact English sentence
+(`ReasonKey`) or by its start; `tools/check-reasons.py` (run by
+`task strings:check` and CI) refuses one no C++ literal says any more. Not
+translated, shown in English: `could not listen on UDP port N`,
+`unknown host X`, `unknown relay X`, and the host's own notices built in
+C++ (`compat::RefusalForHost`, `compat::Differences`, `mods::Describe`).
+
 <!-- prettier-ignore -->
 | Key | English | French | Shown by |
 | --- | --- | --- | --- |
 | `Reason-Refused` | refused: {1} | refusé : {1} | Text.reds |
 | `Reason-Full` | the session is full | la session est complète | Text.reds |
 | `Reason-FullMax` | the session is full (4 players at most) | la session est complète (4 joueurs au plus) | Text.reds |
-| `Reason-Version` | another version of tandem (protocol {1}) | une autre version de tandem (protocole {1}) | Text.reds |
+| `Reason-Version` | your tandem and the host's are different releases: both players need the same one | votre tandem et celui de l'hôte sont deux versions différentes : les deux joueurs doivent installer la même | Text.reds |
+| `Reason-NoExpansion` | your game has no Phantom Liberty: tandem needs the expansion on every player's game | votre jeu n'a pas Phantom Liberty : tandem a besoin de l'extension sur le jeu de chaque joueur | Text.reds |
+| `Reason-HostNoExpansion` | the host's game has no Phantom Liberty: tandem needs the expansion on every player's game | le jeu de l'hôte n'a pas Phantom Liberty : tandem a besoin de l'extension sur le jeu de chaque joueur | Text.reds |
 | `Reason-HostGone` | the host is gone | l'hôte est parti | Text.reds |
 | `Reason-Unreachable` | could not reach the host | hôte injoignable | Text.reds |
 | `Reason-Connecting` | connecting | connexion | Text.reds |
