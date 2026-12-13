@@ -1265,6 +1265,15 @@ public class TandemSystem extends ScriptableSystem {
       // (tools/game.sh cmd coop ...), and the recorder's senders, every
       // frame while it records.
       this.ProcessLeaving();
+      // The bodies the session held kinematic (a partner's car copy, a
+      // proxy, our own car a partner drove) get their physics back: nothing
+      // moves them any more (they stayed frozen where the session left them
+      // until the world went: the in-session tick alone let them go).
+      this.Moves().TickHeld();
+      // Our V's mounts are the session's news only (TandemTraffic.Tick).
+      if IsDefined(this.m_traffic) {
+        this.m_traffic.DropMounts();
+      }
       this.HandleCommand();
       // (test) The settle watch solo too (TestReset.reds): a teleport after
       // a coop leave, or the partner's, waited for its line in vain

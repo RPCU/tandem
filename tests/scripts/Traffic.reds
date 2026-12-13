@@ -450,6 +450,23 @@ public class TandemVmTestTraffic {
     TandemVmEqualStr(TandemVmGetStr("log"), "", "once");
   }
 
+  // The session over: a body of our own world that stood as a proxy (a
+  // placed car) has its own life back; left immortal, it could never be
+  // destroyed again.
+  public static func TestEndFreesOwnBody() -> Void {
+    VmScene.Reset();
+    let body = VmTraffic.World(8005ul, new Vector4(0.0, 10.0, 0.0, 1.0));
+    let car = VmTraffic.Car(35u, body, 0, 1.0);
+    car.own = true;
+    let traffic = new TandemTraffic();
+    traffic.VmTestShow(car, body, false);
+    TandemVmAssert(VmTraffic.Immortal(body), "a proxy never dies by itself here");
+    traffic.VmTestAdd(car);
+    traffic.End();
+    TandemVmAssert(!VmTraffic.Immortal(body), "the session over: mortal again");
+    TandemVmEqualInt(ArraySize(traffic.VmTestCars()), 0, "and forgotten");
+  }
+
   // Our own instance of a placed car, joining: it takes its owner's look.
   public static func TestTakesLook() -> Void {
     VmScene.Reset();
