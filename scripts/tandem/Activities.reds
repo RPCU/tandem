@@ -187,6 +187,9 @@ public class TandemActivities {
   }
 
   public func Stop() -> Void {
+    if IsDefined(this.m_contests) {
+      this.m_contests.Stop();
+    }
     this.HidePrompt();
     this.ReleaseAll();
     this.m_asking = false;

@@ -173,6 +173,27 @@ public class TandemRaces {
     return IsDefined(races) && IsDefined(vehicle) && races.SharesRacers() && GameInstance.GetRacingSystem(game).IsAIVehicleRegistered(vehicle);
   }
 
+  // The session ends by our own leave (TandemSystem.EndSession drops us
+  // with no tick after it): what the tick with no session would take down.
+  // Left up until a reload otherwise: the join hint and its input, the
+  // standings panel, the next checkpoint's pin, our race car with its
+  // engine locked on the grid.
+  public func Stop() -> Void {
+    this.EndOurs(false);
+    this.EndTheirs();
+    this.m_you = 0u;
+    if IsDefined(this.m_hud) {
+      this.m_hud.SetVisible(false);
+    }
+    let player = GetPlayer(this.m_game);
+    let mine: wref<VehicleObject>;
+    let aboard = IsDefined(player) && VehicleComponent.GetVehicle(this.m_game, player, mine) && IsDefined(mine) && mine.GetEntityID() == this.m_ourCar;
+    if EntityID.IsDefined(this.m_ourCar) && !aboard {
+      TandemEntities.Delete(this.m_ourCar);
+      this.m_ourCar = EntityID.FromHash(0ul);
+    }
+  }
+
   // Four times a second (TandemContests.Tick); `you` 0: not in a session.
   public func Tick(now: Float, you: Uint32) -> Void {
     this.m_now = now;
