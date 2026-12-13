@@ -140,6 +140,9 @@ public native class TandemFight extends IScriptable {
   public static native func StaleThrows() -> Int32
   public static native func TakeEvents() -> array<TandemFightEvent>
   public static native func StrikeLoss(health: Float, maxHealth: Float, damage: Float, flags: Int32, minHealth: Float, immortal: Bool) -> Float
+  // Whether that strike kills the NPC outright (combat::StrikeKills):
+  // never an immortal one, a non-lethal strike, or one to defeat first.
+  public static native func StrikeKills(flags: Int32, loss: Float, health: Float, immortal: Bool, defeatFirst: Bool) -> Bool
 }
 
 // Combat's rules (plugin/src/combat_rules_natives.cpp, tandem/combat.hpp,

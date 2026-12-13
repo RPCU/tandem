@@ -513,6 +513,13 @@ struct TandemFight : Red::IScriptable {
         health, maxHealth, immortal);
   }
 
+  // Host: whether that strike kills the NPC outright (core/combat.hpp).
+  static bool StrikeKills(std::int32_t flags, float loss, float health, bool immortal,
+                          bool defeatFirst) {
+    return combat::StrikeKills({.flags = static_cast<std::uint16_t>(flags)}, loss, health, immortal,
+                               defeatFirst);
+  }
+
   RTTI_IMPL_TYPEINFO(TandemFight);
   RTTI_IMPL_ALLOCATOR();
 };
@@ -602,4 +609,5 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemFight, "TandemFight", {
   RTTI_METHOD(StaleThrows);
   RTTI_METHOD(TakeEvents);
   RTTI_METHOD(StrikeLoss);
+  RTTI_METHOD(StrikeKills);
 });
