@@ -322,6 +322,31 @@ public class VmCharacterRecord extends Character_Record {
   public func ContentAssignment() -> wref<ContentAssignment_Record> {
     return null;
   }
+
+  // No quest affiliation; its spawn priority Regular until a test makes it
+  // a story character's (vmStory: SpawnableObjectPriority.Quest).
+  public let vmStory: Bool;
+  public let vmPriority: ref<VmSpawnPriority>;
+
+  public func Quest() -> wref<NPCQuestAffiliation_Record> {
+    return null;
+  }
+
+  public func Priority() -> wref<SpawnableObjectPriority_Record> {
+    if !IsDefined(this.vmPriority) {
+      this.vmPriority = new VmSpawnPriority();
+    }
+    this.vmPriority.vmQuest = this.vmStory;
+    return this.vmPriority;
+  }
+}
+
+public class VmSpawnPriority extends SpawnableObjectPriority_Record {
+  public let vmQuest: Bool;
+
+  public func Type() -> gamedataSpawnableObjectPriority {
+    return this.vmQuest ? gamedataSpawnableObjectPriority.Quest : gamedataSpawnableObjectPriority.Regular;
+  }
 }
 
 // A stat's record: its maximum (BaseStats.PowerLevel's, 60, by default).
