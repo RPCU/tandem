@@ -50,6 +50,19 @@ TEST_CASE("paths, user names and addresses are taken out of a text") {
   CHECK(report::Redact("", {}).empty());
 }
 
+TEST_CASE("a join code in a log is taken out, as the ini's is") {
+  // A kept code opens the host's sessions for as long as it is kept.
+  CHECK(report::Redact("session: starting as join of code K7Q-2M9", {}) ==
+        "session: starting as join of code <code>");
+  CHECK(report::Redact("join code 0AB-9ZZ (relay 198.51.100.20:27451, replica 0)\nK7Q-2M9", {}) ==
+        "join code <code> (relay 198.51.x.x:27451, replica 0)\n<code>");
+  // Not codes: numbers, words, longer names, letters the alphabet lacks.
+  for (const std::string_view kept :
+       {"ids 100-200 of 300", "the two-way link", "NPC-ONE", "AK7Q-2M9", "K7Q-2M9X", "K7Q-2M9-1",
+        "q101-KEY", "K7Q_2M9", "k7q-2m9", "x_K7Q-2M9"})
+    CHECK(report::Redact(std::string(kept), {}) == kept);
+}
+
 TEST_CASE("tandem.ini loses its token and join code, commented out or not") {
   const auto ini = report::RedactIni("role = host\r\n"
                                      "address = 203.0.113.7\n"

@@ -16,7 +16,8 @@
 //   tandem.ini          without relay_token and join
 //   last-session.txt    the last session's summary (plugin: session_summary)
 // Every text is passed through `Redact`: the game's folder becomes <game>,
-// a user folder's name <user>, an IPv4 address keeps its first half.
+// a user folder's name <user>, an IPv4 address keeps its first half, a join
+// code as the log shows it (K7Q-2M9) <code>.
 
 #include <cstdint>
 #include <filesystem>
@@ -25,7 +26,8 @@
 #include <vector>
 
 namespace tandem::report {
-// The game's folder, user names in paths and IPv4 addresses taken out.
+// The game's folder, user names in paths, IPv4 addresses and join codes
+// taken out.
 std::string Redact(std::string text, const std::filesystem::path &game);
 // tandem.ini without its secrets (relay_token, join), then redacted.
 std::string RedactIni(std::string_view ini, const std::filesystem::path &game);
