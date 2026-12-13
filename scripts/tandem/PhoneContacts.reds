@@ -576,7 +576,11 @@ public final func SelectOtherTab() {
   wrappedMethod();
   if ours {
     this.m_tandemPlayer = 0u;
-    this.TandemPlayersFirst();
+    // (The wrapped method went to the other tab: the players are the
+    // contacts list's, never the unread messages'.)
+    if Equals(this.m_screenType, PhoneScreenType.Contacts) {
+      this.TandemPlayersFirst();
+    }
   }
 }
 

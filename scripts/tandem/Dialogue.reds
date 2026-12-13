@@ -896,6 +896,31 @@ public class TandemDialogue {
     return this.m_call;
   }
 
+  // A hub of the game's own is the active one, as the choice widget reads
+  // it (TandemDecorate: a hub on the board, not ours, whose id is the
+  // active hub's). Reads only (the input listener asks).
+  private func GameHubActive() -> Bool {
+    let board = this.Board(false);
+    let active = board.GetInt(GetAllBlackboardDefs().UIInteractions.ActiveChoiceHubID);
+    if active < 0 || active == this.m_held.id {
+      return false;
+    }
+    let value = board.GetVariant(GetAllBlackboardDefs().UIInteractions.DialogChoiceHubs);
+    if !IsDefined(value) {
+      return false;
+    }
+    let hubs = FromVariant<DialogChoiceHubs>(value);
+    let i = 0;
+    while i < ArraySize(hubs.choiceHubs) {
+      let hub = hubs.choiceHubs[i];
+      if hub.id == active {
+        return true;
+      }
+      i += 1;
+    }
+    return false;
+  }
+
   // The option picked on the call's hub since the last ask (-1: none).
   public func TakeCallPick() -> Int32 {
     let pick = this.m_callPick;
@@ -927,7 +952,11 @@ public class TandemDialogue {
       // option picked acted on there (Holocall.reds).
       let options = ArraySize(this.m_callTexts);
       let key = ListenerAction.GetName(action);
-      if options == 0 {
+      // The game's own hub is the active one (a story choice, a vendor's
+      // talk): its keys are its own. The widget draws ours inactive then
+      // (TandemDecorate); the key picked both, a trade asked or our V sent
+      // to the partner in the middle of a dialogue (read offline, 2026-12-13).
+      if options == 0 || this.GameHubActive() {
         return false;
       }
       if ListenerAction.IsButtonJustPressed(action) && (Equals(key, n"ChoiceScrollUp") || Equals(key, n"ChoiceScrollDown")) {
