@@ -288,10 +288,16 @@ public class TandemRevive {
     if !pools.IsStatPoolAdded(Cast<StatsObjectID>(id), gamedataStatPoolType.Health) {
       return false;
     }
-    if GameInstance.GetGodModeSystem(owner.GetGame()).HasGodMode(id, gameGodModeType.Invulnerable) {
+    let gods = GameInstance.GetGodModeSystem(owner.GetGame());
+    if gods.HasGodMode(id, gameGodModeType.Invulnerable) {
       return false;
     }
-    return TandemReviveRules.AtFloor(pools.GetStatPoolValue(Cast<StatsObjectID>(id), gamedataStatPoolType.Health, true));
+    // Kept alive at the floor by the game itself (revive::AtFloor): a
+    // quest's Immortal god mode (ours is refused, Second Heart's is
+    // vanilla's rule, asked first), or a fist fight, whose blows leave V
+    // its last point for the quest to end the fight on.
+    let kept = gods.HasGodMode(id, gameGodModeType.Immortal) || TandemContests.InFight(owner);
+    return TandemReviveRules.AtFloor(pools.GetStatPoolValue(Cast<StatsObjectID>(id), gamedataStatPoolType.Health, true), kept);
   }
 
   // (test) "god on" or "god immortal" in a session: our V under our Immortal
