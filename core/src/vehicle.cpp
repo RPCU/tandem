@@ -17,9 +17,27 @@ proto::Vec3 Along(const proto::VehicleState &last, std::uint64_t renderUs) {
   return {last.position.x + last.velocity.x * dt, last.position.y + last.velocity.y * dt,
           last.position.z + last.velocity.z * dt};
 }
+bool Finite(const proto::Vec3 &v) {
+  return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
+}
+
+// A state a car can be in: finite, inside any world (Night City is some
+// kilometres across).
+bool Sane(const proto::VehicleState &state) {
+  constexpr float kWorld = 1.0e6f;
+  const auto &at = state.position;
+  const auto &turn = state.orientation;
+  return Finite(at) && Finite(state.velocity) && std::abs(at.x) < kWorld &&
+         std::abs(at.y) < kWorld && std::abs(at.z) < kWorld && std::isfinite(turn.i) &&
+         std::isfinite(turn.j) && std::isfinite(turn.k) && std::isfinite(turn.r);
+}
 } // namespace
 
 void VehicleTrack::Push(const proto::VehicleState &state) {
+  // What is drawn goes to the engine as it is (a teleport, the kinematic
+  // move of a physics body): a state no car can be in never gets there.
+  if (!Sane(state))
+    return;
   if (m_haveSeq && static_cast<std::int32_t>(state.seq - m_lastSeq) <= 0)
     return; // late or repeated
   m_lastSeq = state.seq;
