@@ -128,6 +128,7 @@ add_library(tandem SHARED
   src/engine/physics.cpp
   src/engine/ragdoll.cpp
   src/engine/rarity.cpp
+  src/engine/weather.cpp
   src/engine/scenetest.cpp
   src/engine/vehiclemove.cpp
   src/engine/casts.cpp

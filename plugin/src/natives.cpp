@@ -19,6 +19,7 @@
 #include "engine/posestream.hpp"
 #include "engine/rarity.hpp"
 #include "engine/trace.hpp"
+#include "engine/weather.hpp"
 #include "log.hpp"
 #include "mods.hpp"
 #include "observer.hpp"
@@ -34,6 +35,7 @@
 #include "tandem/names.hpp"
 #include "tandem/regions.hpp"
 #include "tandem/session.hpp"
+#include "tandem/weather.hpp"
 
 #include <RedLib.hpp>
 
@@ -1207,10 +1209,43 @@ struct TandemNative : Red::IScriptable {
   static bool IsHost() { return Runtime::Get().ChosenRole() == Config::Role::Host; }
 
   // Host: the world as our game has it (sent when it changes, and every few
-  // seconds by the script).
-  static void SendWorld(std::int32_t gameTimeSeconds, Red::CName weather, bool paused) {
-    Runtime::Get().SubmitWorld(
-        {.gameTimeSeconds = gameTimeSeconds, .weather = weather.hash, .timePaused = paused});
+  // seconds by the script). `weatherSystem`: the game's weather script
+  // interface, whose rain wetness is read here (none when the feature is
+  // off: engine/weather.hpp).
+  static void SendWorld(std::int32_t gameTimeSeconds, Red::CName weather, bool paused,
+                        Red::Handle<Red::IScriptable> weatherSystem) {
+    proto::World world{
+        .gameTimeSeconds = gameTimeSeconds, .weather = weather.hash, .timePaused = paused};
+    float moisture = proto::kNoWetness, puddles = proto::kNoWetness;
+    if (engine::ReadRainWetness(weatherSystem.GetPtr(), moisture, puddles) &&
+        proto::WetnessFits(moisture) && proto::WetnessFits(puddles)) {
+      world.rainMoisture = moisture;
+      world.rainPuddles = puddles;
+    }
+    Runtime::Get().SubmitWorld(world);
+  }
+
+  // Guest: our rain's wetness set to the host's where it is off by more
+  // than weather::kWetnessSlack (core's SetsWetness). -1: nothing to do
+  // (no word from the host with a wetness, or ours unreadable), 0: ours
+  // was close enough, 1: set.
+  static std::int32_t FollowRainWetness(Red::Handle<Red::IScriptable> weatherSystem) {
+    std::uint32_t changes = 0;
+    const auto world = Runtime::Get().HostWorld(changes);
+    float moisture = -1.f, puddles = -1.f;
+    if (!world || !engine::ReadRainWetness(weatherSystem.GetPtr(), moisture, puddles))
+      return -1;
+    const bool setMoisture = weather::SetsWetness(moisture, world->rainMoisture);
+    const bool setPuddles = weather::SetsWetness(puddles, world->rainPuddles);
+    if (!setMoisture && !setPuddles)
+      return world->rainMoisture == proto::kNoWetness ? -1 : 0;
+    if (!engine::SetRainWetness(weatherSystem.GetPtr(), setMoisture ? world->rainMoisture : -1.f,
+                                setPuddles ? world->rainPuddles : -1.f))
+      return -1;
+    log::Debug("world: rain wetness to the host's (moisture {:.2f} -> {:.2f}, puddles {:.2f} -> "
+               "{:.2f})",
+               moisture, world->rainMoisture, puddles, world->rainPuddles);
+    return 1;
   }
 
   // Guest: the host's world; changes counts the updates (0: none yet).
@@ -2641,6 +2676,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(RemoteRadioTrackAge);
   RTTI_METHOD(IsHost);
   RTTI_METHOD(SendWorld);
+  RTTI_METHOD(FollowRainWetness);
   RTTI_METHOD(HostWorldChanges);
   RTTI_METHOD(HostGameTime);
   RTTI_METHOD(HostWeather);

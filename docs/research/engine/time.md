@@ -209,3 +209,52 @@ limit the game crashes (its offsets from 2.31). Re-derived on 2.50 with
   queues +0x140, a new queue's count +0x40, 0xFFFF entries of 0x30 from
   +0x88, the arena at +0x300060. The watch's check is six stretches of it.
   [2.51-offline]
+
+### 13.341 The rain's wetness: the weather runtime system's moisture and puddles (2026-12-11, capstone and Ghidra of the 2.51 exe 3.0.88.65183, offline; not run)
+
+- **Where it lives**: `worldRuntimeSystemWeather` (0x230 bytes, an
+  `ISerializable`) keeps the moisture rain built up at +0x100 and the
+  puddles at +0x104, floats 0..1. The script interface
+  `worldWeatherScriptInterface` (0x50, `GameInstance.GetWeatherSystem`)
+  holds that system at +0x40: its natives `GetRainMoisture` (hash 2502239461) and `GetRainPuddles` (1647125598) return
+  `(1 − w)·value + w·override`, w at +0x120 (a quest's override weight),
+  the overrides at +0x124 and +0x128; `GetRainIntensity` reads +0x108,
+  `GetRainIntensityType` +0x11C. [2.51-offline]
+- **How it moves**: the system's update (606740149; its vtable's slot 37
+  copies two fields to the frame's settings and jumps to it) copies the
+  area's rain (+0xAF4 of the settings) to +0x108, its four speeds
+  (+0xAE4…+0xAF0) to +0x10C (moisture's build-up), +0x110 (the
+  puddles'), +0x114 and +0x118 (their drying), the overrides (+0xAFC…
+  +0xB04) to +0x120…+0x128; while its byte +0x84 is set it calls the
+  integration (368513926) with the frame's time (+0x1B8): rain above 0
+  adds `rain × speed × |dt|` to each, none takes `speed × |dt|` off,
+  clamped to 0..1, stored back (its +0x89). Nothing else writes +0x100 or
+  +0x104 in that code. So the two values are a game's own history of its
+  rain: a guest that joins (or blends into the host's weather) has its
+  own, and a value written there is carried on from by the next frame.
+  The speeds' names are the render area settings' "Puddles and Wetness"
+  (`m_moistureAccumulationSpeed`, `m_puddlesEvaporationSpeed`…, strings
+  in `.rdata`, no RTTI). [2.51-offline]
+- Used by `plugin/src/engine/weather.cpp` (`world.md`, "Rain"): the host
+  sends its two values, a guest writes them when more than 0.02 off.
+
+### 13.342 No lightning in the open world's weather, no bird flocks: what 2.51's data holds (2026-12-11, the archives' file list, the live RTTI dump of 2.51 and its scripts read; not run)
+
+- **Weather**: the open world's weather states are the nine
+  `24h_weather_*` (sunny, light clouds, cloudy, heavy clouds, fog, rain,
+  toxic rain, pollution, sandstorm; `peer/sim`'s list), each an envparam
+  (`base\weather\24h_basic\`) and at most one effect (`w_rain_effect`,
+  `toxic_rain`, `e_weather_sandstorm` under `base\fx\environment\weather\`).
+  No weather effect, envparam or RTTI class names lightning or thunder
+  (`worldWeatherState`: durations, probability, env parameters, one
+  effect); the lightning files are a weapon's, a perk's, Phantom
+  Liberty's quests' (q301, q304, q305, q306: their phases' effects) and a
+  sky texture of `ep1\fx\_textures\sky\`. So an open-world storm strikes
+  nowhere: there is no strike to share. A name `_distant_thunder_` sits
+  in the name pool; what plays it was not found. [2.51-offline]
+- **Birds**: no RTTI class names a flock, a bird, a swarm or boids, and
+  the archives hold no bird entity or particle besides a swallow mesh
+  (`base\characters\common\base_bodies\animals\swallow\`, quest q202's
+  prop) and an origami pigeon: nothing flies up from the streets. The
+  animals that exist are NPCs (the cat, an iguana) or workspot props.
+  [2.51-offline]

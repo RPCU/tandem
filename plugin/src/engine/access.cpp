@@ -27,6 +27,7 @@
 #include "slots.hpp"
 #include "storychoices.hpp"
 #include "vehiclemove.hpp"
+#include "weather.hpp"
 #include "workspots.hpp"
 #include "worldstate.hpp"
 
@@ -85,6 +86,7 @@ constexpr std::string_view kOrder[] = {
     feature::kNpcRarity,
     feature::kKinematicForceGuard,
     feature::kTargetingGuard,
+    feature::kRainWetness,
 };
 
 // Under g_lock: the entries in the summary's order.
@@ -271,6 +273,7 @@ void CheckAccess() {
   CheckNodeProps();
   CheckRagdoll();
   CheckRarity();
+  CheckWeather();
   CheckActivityMarks();
   CheckPoseData();
   CheckSceneTest();
