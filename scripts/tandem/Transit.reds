@@ -64,18 +64,20 @@ public class TandemTransit {
   private let m_seatedBy: Uint32;
   private let m_seatedCar: EntityID;
   private let m_seatedSlot: CName;
-  // Rides we answered (player, their ride's change count): not asked again.
+  // Rides we answered (player, their ride's vehicle): not asked again
+  // until that player rides nothing.
   private let m_answeredPlayers: array<Uint32>;
-  private let m_answeredChanges: array<Int32>;
+  private let m_answeredRides: array<EntityID>;
   // The question on screen: whose ride, since when, the input listened to.
   private let m_askedBy: Uint32;
   private let m_askedAt: Float;
   private let m_listening: Bool;
   private let m_held: Bool;
   private let m_now: Float;
-  // Our last ride was the host's scene ride with seats: its end offers the
-  // far ones to join us.
+  // Our last ride was the host's scene ride with seats, in this vehicle:
+  // its end offers the far ones to join us.
   private let m_sceneSent: Bool;
+  private let m_sceneVehicle: EntityID;
 
   public func Start(game: GameInstance) -> Void {
     this.m_game = game;
@@ -92,7 +94,7 @@ public class TandemTransit {
     this.Ask(0u);
     this.m_seatedBy = 0u;
     ArrayClear(this.m_answeredPlayers);
-    ArrayClear(this.m_answeredChanges);
+    ArrayClear(this.m_answeredRides);
   }
 
   // ---- what our V rides ----
@@ -172,7 +174,14 @@ public class TandemTransit {
     TandemNative.SendTransit(kind, flags, at, next, vehicleId, seat, carrier);
     // The host's scene ride is over: whoever followed from afar is offered
     // to join us (Travel.reds shows it only to the far ones).
-    let scene = kind == 3 && (flags & 2) != 0;
+    // The ride goes on while our V is carried in the same vehicle: a
+    // shooting section inside it (a chase: V leans out, the player state
+    // machine leaves Scene for Combat, no cinematic tier, no VehicleScene
+    // tag, which blocks weapons) is the same ride, not its end.
+    let scene = TandemTransit.RideGoesOn(kind == 3 && (flags & 2) != 0, this.m_sceneSent, kind != 0, vehicleId == this.m_sceneVehicle);
+    if kind == 3 && (flags & 2) != 0 {
+      this.m_sceneVehicle = vehicleId;
+    }
     if this.m_sceneSent && !scene {
       // The label goes over the wire as a key; each game shows it in its language.
       TandemTravel.OfferRegroup(this.m_game, 0u, 2, "Transit-RideOver");
@@ -190,6 +199,12 @@ public class TandemTransit {
     this.m_sentNext = next;
     this.m_sentVehicle = vehicleId;
     this.m_sentSeat = seat;
+  }
+
+  // A scene ride with seats goes on: it is one now, or it was and our V is
+  // still carried in the same vehicle.
+  public static func RideGoesOn(scene: Bool, was: Bool, carried: Bool, sameVehicle: Bool) -> Bool {
+    return scene || (was && carried && sameVehicle);
   }
 
   // The kind of ride our V is on (0 none), as last sent.
@@ -358,9 +373,18 @@ public class TandemTransit {
       return;
     }
     let down = TandemTransit.Down(game);
+    for puppet in puppets {
+      if TandemNative.RemoteTransitKind(puppet.player) == 0 {
+        this.Unanswer(puppet.player);
+      }
+    }
     // Seated by a ride that has ended (or moved on): out again.
     if this.m_seatedBy != 0u {
-      let still = TandemNative.RemoteTransitKind(this.m_seatedBy) == 3 && system.CarOf(this.m_seatedBy) == this.m_seatedCar;
+      // (its ride, a scene or not by now: a shooting section inside a
+      // scene ride is sent as a ride, SampleOurs; out at 2 our V was put
+      // on the road at speed and left behind)
+      let kind = TandemNative.RemoteTransitKind(this.m_seatedBy);
+      let still = (kind == 3 || kind == 2) && system.CarOf(this.m_seatedBy) == this.m_seatedCar;
       if !still || !VehicleComponent.IsMountedToVehicle(game, player) || down {
         if VehicleComponent.IsMountedToVehicle(game, player) {
           TandemVehicles.Unseat(game, player, this.m_seatedCar, this.m_seatedSlot);
@@ -407,19 +431,31 @@ public class TandemTransit {
   }
 
   // This ride of `player` was answered already.
+  // (By the ride's vehicle, not its change count: every word of the ride
+  // counts as a change, the host's fast-forward too, and a guest that chose
+  // to follow was asked again and seated 6 s later against its choice.)
   private func Answered(player: Uint32) -> Bool {
     let i = ArrayFindFirst(this.m_answeredPlayers, player);
-    return i >= 0 && this.m_answeredChanges[i] == TandemNative.RemoteTransitChanges(player);
+    return i >= 0 && this.m_answeredRides[i] == TandemNative.RemoteTransitVehicle(player);
   }
 
   private func Answer(player: Uint32) -> Void {
-    let changes = TandemNative.RemoteTransitChanges(player);
+    let ride = TandemNative.RemoteTransitVehicle(player);
     let i = ArrayFindFirst(this.m_answeredPlayers, player);
     if i < 0 {
       ArrayPush(this.m_answeredPlayers, player);
-      ArrayPush(this.m_answeredChanges, changes);
+      ArrayPush(this.m_answeredRides, ride);
     } else {
-      this.m_answeredChanges[i] = changes;
+      this.m_answeredRides[i] = ride;
+    }
+  }
+
+  // `player` rides nothing: its next ride is asked about, the same car too.
+  private func Unanswer(player: Uint32) -> Void {
+    let i = ArrayFindFirst(this.m_answeredPlayers, player);
+    if i >= 0 {
+      ArrayErase(this.m_answeredPlayers, i);
+      ArrayErase(this.m_answeredRides, i);
     }
   }
 
