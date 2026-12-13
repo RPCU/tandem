@@ -400,6 +400,24 @@ and apply, research `engine/presence.md` §13.162).
   game gives one: a human whose pool no quest turned off, not in a seat
   (`TandemCorpses.Bleeds`, `corpse: proxy N bleeds …`; research §13.315). So the pool spreads
   under the body where the owner's lies (parity.md row 6).
+  A copy dead here already when its owner's word comes is queued all the
+  same (the handler spreads one pool once).
+  **Not the same on both games yet: a takedown.** Vanilla turns the pool
+  off on a takedown's target only on the game that plays it
+  (`DefeatTarget`, final-2.51.reds 284388: `SetBloodPuddleSettings(target,
+false)`): the owner's V's takedown leaves no pool there and one under
+  the copy; a guest's leaves one on the owner's game (the NPC dies of a
+  strike) and none under its own copy. Design, for the next protocol bump
+  (not built): the death's word says it. `NpcGone` gains a flags byte,
+  bit 0 `kGoneNoPool`, set by the owner from `ShouldSpawnBloodPuddle()`
+  read when it says the death (`Npcs.reds` `Died`); a guest's takedown
+  reaches the owner as its takedown message, on which the owner calls
+  `ScriptedPuppet.SetBloodPuddleSettings(npc, false)` before the kill, so
+  the owner's own NPC bleeds or not as vanilla's would and the flag says
+  which. `Die` passes the flag to `TandemCorpses.Bleeds`, which then does
+  not read the copy's own setting (true by default, false after our own
+  takedown) but the owner's. A state message field, idempotent; an
+  endpoint of the older protocol is refused by the version as always.
 - **Not shared**: the light crowd (`Character.LightCrowd_*`) has a ragdoll
   component with no physics body even made to ragdoll: neither read on its
   owner nor laid on a copy (`corpse pose`).

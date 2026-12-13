@@ -4,6 +4,7 @@
 #include "tandem/notices.hpp"
 
 #include <algorithm>
+#include <deque>
 
 namespace tandem::notices {
 bool Line::Ticked(std::uint64_t nowUs) const {
@@ -25,6 +26,7 @@ void Line::Show(std::uint64_t nowUs, const Notice &notice) {
 
 Said Line::Push(std::uint64_t nowUs, Notice notice) {
   m_lost.clear();
+  notice.saidUs = nowUs;
   // Nothing hands out what waits, or nothing is up: on the line at once.
   if (!Ticked(nowUs) || nowUs >= m_freeUs) {
     Show(nowUs, notice);
@@ -66,9 +68,14 @@ Said Line::Push(std::uint64_t nowUs, Notice notice) {
   return Said::Waits;
 }
 
-std::optional<Notice> Line::Next(std::uint64_t nowUs) {
+std::optional<Notice> Line::Next(std::uint64_t nowUs, std::uint32_t session) {
   m_nextUs = nowUs;
   m_everNext = true;
+  // Past: waited too long, or said in a session we are no longer in.
+  m_stale = std::erase_if(m_waiting, [&](const Notice &waiting) {
+    return nowUs - std::min(nowUs, waiting.saidUs) > kWaitUs ||
+           (waiting.session != 0 && waiting.session != session);
+  });
   if (m_waiting.empty() || nowUs < m_freeUs)
     return std::nullopt;
   // The most important first, each in the order it came.
@@ -87,5 +94,6 @@ void Line::Clear() {
   m_on = {};
   m_shownUs = m_freeUs = 0;
   m_lost.clear();
+  m_stale = 0;
 }
 } // namespace tandem::notices

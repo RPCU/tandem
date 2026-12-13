@@ -46,8 +46,12 @@ places) and what comes from another game are data, not text.
   it cut short within its first second is shown again after it. Six wait
   at most (the oldest of the least important makes room, `notices: [KEY]
 never shown` in the log). With no tick for 1 s (a menu, a loading screen)
-  nothing waits: a notice is written at once, as before. The side
-  notification has the game's own queue.
+  nothing waits: a notice is written at once, as before. A notice that
+  waited more than 20 s (`kWaitUs`: a long menu held the line), or was
+  said in another session than the one we are in when its turn comes
+  (stamped with our player id; one said out of a session keeps its turn),
+  is dropped, counted in the log (`notices: N waiting notice(s) dropped as
+past`). The side notification has the game's own queue.
 - **Input hints** (`TandemText.Hint`): the game's hint bar
   (`UpdateInputHintEvent` to `GameplayInputHelper`) with an input action;
   the game draws the key or button the player bound to it, for the device

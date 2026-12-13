@@ -523,7 +523,10 @@ public class TandemCorpses {
   // off, as AIDeathReactionsTask.Activate asks).
   public static func Bleeds(game: GameInstance, npc: Uint32, body: ref<ScriptedPuppet>) -> Void {
     let corpses = TandemCorpses.Of(game);
-    if !IsDefined(corpses) || !IsDefined(body) || body.IsDead() {
+    // (One dead here already, by an effect of our own game before its
+    // owner's word: queued all the same. A brain-off copy got no pool of
+    // its own; the handler spreads one once, m_bloodPuddleSpawned.)
+    if !IsDefined(corpses) || !IsDefined(body) {
       return;
     }
     if NotEquals(body.GetNPCType(), gamedataNPCType.Human) || !body.ShouldSpawnBloodPuddle() {

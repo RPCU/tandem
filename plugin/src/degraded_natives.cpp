@@ -186,7 +186,8 @@ struct TandemNoticeLine : Red::IScriptable {
                                       .text = text.c_str(),
                                       .kind = kind,
                                       .seconds = seconds,
-                                      .importance = importance});
+                                      .importance = importance,
+                                      .session = Runtime::Get().You()});
       lost = g_line.Lost();
       waiting = g_line.Waiting();
     }
@@ -202,10 +203,16 @@ struct TandemNoticeLine : Red::IScriptable {
   // Every tick (game thread): the notice whose turn has come.
   static TandemNoticeNext Next() {
     std::optional<notices::Notice> next;
+    std::size_t stale = 0;
     {
       std::scoped_lock lock(g_lineMutex);
-      next = g_line.Next(SteadyUs());
+      next = g_line.Next(SteadyUs(), Runtime::Get().You());
+      stale = g_line.Stale();
     }
+    if (stale != 0)
+      log::Info("notices: {} waiting notice(s) dropped as past (waited over {} s, or another "
+                "session's)",
+                stale, notices::kWaitUs / 1'000'000);
     if (!next)
       return {};
     log::Debug("notices: [{}] on the line after its wait", next->key);
