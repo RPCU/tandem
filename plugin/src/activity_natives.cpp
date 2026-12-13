@@ -624,6 +624,9 @@ struct TandemRaceRules : Red::IScriptable {
   static bool StandingsShown(std::int32_t racers, float standingsAt, float now) {
     return races::StandingsShown(racers, standingsAt, now);
   }
+  static bool MayJoin(bool down, std::int32_t tier, bool seated) {
+    return races::MayJoin(down, tier, seated);
+  }
   static bool OursShown(std::int32_t phase, float standingsAt, float lastBoard) {
     return races::OursShown(phase, standingsAt, lastBoard);
   }
@@ -768,6 +771,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemRaceRules, "TandemRaceRules", {
   RTTI_METHOD(CarOutStep);
   RTTI_METHOD(ProgressDue);
   RTTI_METHOD(StandingsShown);
+  RTTI_METHOD(MayJoin);
   RTTI_METHOD(OursShown);
   RTTI_METHOD(RacerState);
 });

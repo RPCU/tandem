@@ -197,6 +197,11 @@ TEST_CASE("races: theirs: one starter at a time, the start, our own rewards; the
   CHECK_FALSE(races::StandingsShown(2, 10.0f, 30.0f));
   CHECK_FALSE(races::StandingsShown(1, 10.0f, 11.0f));
   CHECK_FALSE(races::StandingsShown(2, 10.0f, 9.0f));
+  CHECK(races::MayJoin(false, 0, false));
+  CHECK(races::MayJoin(false, 2, false));
+  CHECK_FALSE(races::MayJoin(true, 0, false));  // down
+  CHECK_FALSE(races::MayJoin(false, 3, false)); // in a scene
+  CHECK_FALSE(races::MayJoin(false, 0, true));  // seated in a partner's scene ride
   CHECK(races::OursShown(2, 5.0f, 5.0f));
   CHECK(races::OursShown(3, 5.0f, 5.0f));
   CHECK_FALSE(races::OursShown(4, 5.0f, 5.0f));
