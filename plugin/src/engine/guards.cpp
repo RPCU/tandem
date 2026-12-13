@@ -256,6 +256,48 @@ constexpr std::size_t kSetterPhysicsAt = 0x40;
 constexpr std::array<std::uint8_t, 7> kSetterPhysics{0x48, 0x8B, 0x89, 0xD0, 0x02, 0x00, 0x00};
 constexpr std::size_t kSetterPartAt = 0x70;
 constexpr std::array<std::uint8_t, 4> kSetterPart{0x48, 0x8B, 0x78, 0x68};
+// What the teleport reads after its two setter calls, on 2.51 (read
+// 2026-12-13, exe 3.0.88.65183, 0x1426265D0), each through a pointer it does
+// not check, whether or not the setter changed the state:
+// - the request's byte +0x60 set: the rigid body (+0x2D8) is zeroed
+//   (`mov rcx, [r14+0x2D8]; mov [rcx], rsi` at +0x3F);
+// - else its call at +0x7E (hash 457775029, 0x14261DC70) writes the new
+//   transform into the vehicle's +0x5F0 (`mov r9, [rbx+0x5F0]; movsd
+//   [r9+0x10], xmm0` at +0x31) and, with a physics object (+0x2D0, checked at
+//   +0x55), calls 0x1426EFB60 (hash 3870038721) at +0x61, which reads the
+//   object's +0x60 (its vehicle) and writes that one's rigid body
+//   (`mov rax, [rcx+0x60]` at +0x12, `mov rcx, [rax+0x2D8]; movsd
+//   [rcx+0x150], xmm0` at +0x24).
+// Checked apart from the guard's own code (the wide guard): where it differs
+// the guard keeps to the setter's reads.
+constexpr std::size_t kRequestReset = 0x60;
+constexpr std::size_t kVehiclePlace = 0x5F0;
+constexpr std::size_t kPhysicsVehicle = 0x60;
+constexpr std::size_t kTeleportResetAt = 0x39;
+constexpr std::array<std::uint8_t, 16> kTeleportReset{
+    0x40, 0x38, 0x73, 0x60,                   // cmp [rbx+0x60], sil
+    0x74, 0x35,                               // je +0x74
+    0x49, 0x8B, 0x8E, 0xD8, 0x02, 0x00, 0x00, // mov rcx, [r14+0x2D8]
+    0x48, 0x89, 0x31,                         // mov [rcx], rsi
+};
+constexpr std::size_t kTeleportPlaceCall = 0x7E;
+constexpr std::size_t kPlaceTransformAt = 0x31;
+constexpr std::array<std::uint8_t, 13> kPlaceTransform{
+    0x4C, 0x8B, 0x8B, 0xF0, 0x05, 0x00, 0x00, // mov r9, [rbx+0x5F0]
+    0xF2, 0x41, 0x0F, 0x11, 0x41, 0x10,       // movsd [r9+0x10], xmm0
+};
+constexpr std::size_t kPlacePhysicsAt = 0x4E;
+constexpr std::array<std::uint8_t, 12> kPlacePhysics{
+    0x48, 0x8B, 0x8B, 0xD0, 0x02, 0x00, 0x00, // mov rcx, [rbx+0x2D0]
+    0x48, 0x85, 0xC9,                         // test rcx, rcx
+    0x74, 0x11,                               // je +0x6B
+};
+constexpr std::size_t kPlaceBodyCall = 0x61;
+constexpr std::size_t kBodyVehicleAt = 0x12;
+constexpr std::array<std::uint8_t, 4> kBodyVehicle{0x48, 0x8B, 0x41, 0x60}; // mov rax, [rcx+0x60]
+constexpr std::size_t kBodyRigidAt = 0x24;
+constexpr std::array<std::uint8_t, 7> kBodyRigid{0x48, 0x8B, 0x88, 0xD8,
+                                                 0x02, 0x00, 0x00}; // mov rcx, [rax+0x2D8]
 
 using VehicleTeleport = void (*)(void *, void *);
 VehicleTeleport g_teleportOriginal = nullptr;
@@ -263,13 +305,35 @@ void *g_teleportTarget = nullptr;
 // Set by the first frame's check (the class's size): until then the detour
 // only calls the engine.
 std::atomic_bool g_teleportArmed{false};
+// The teleport's later reads are as measured too (kTeleportReset…).
+std::atomic_bool g_teleportWide{false};
 std::atomic<std::uint64_t> g_teleportSkipped{0};
 
-// On the teleportation facility's job thread: four reads, one count. No
+// The teleport's reads after the setter would go through null (the wide
+// guard, see kTeleportReset).
+bool TeleportFaultsLater(const std::uint8_t *vehicle, const std::uint8_t *physics,
+                         const void *request) {
+  const auto pointer = [](const std::uint8_t *at) {
+    return *reinterpret_cast<const std::uint8_t *const *>(at);
+  };
+  if (!request)
+    return true; // read at +0x39
+  if (*(static_cast<const std::uint8_t *>(request) + kRequestReset) != 0)
+    return !pointer(vehicle + kVehicleRigidBody);
+  if (!pointer(vehicle + kVehiclePlace))
+    return true;
+  if (!physics)
+    return false;
+  const auto *owner = pointer(physics + kPhysicsVehicle);
+  return !owner || !pointer(owner + kVehicleRigidBody);
+}
+
+// On the teleportation facility's job thread: a few reads, one count. No
 // lock, no allocation, no log. Skipped only when the original would read
 // through null: the missing +0x68 in a setter call that changes the state,
 // or no rigid body (+0x2D8), which the setter zeroes unchecked when it sets
-// the still bit.
+// the still bit; and, with the wide guard, what the teleport itself reads
+// after the setter (TeleportFaultsLater).
 void TeleportDetour(void *vehicle, void *request) {
   if (g_teleportArmed.load(std::memory_order_relaxed) && vehicle) {
     const auto *bytes = static_cast<const std::uint8_t *>(vehicle);
@@ -278,6 +342,11 @@ void TeleportDetour(void *vehicle, void *request) {
     const bool changes = (state & kAsleep) != 0 || (state & kStill) == 0;
     if (changes && (!*reinterpret_cast<void *const *>(bytes + kVehicleRigidBody) ||
                     (physics && !*reinterpret_cast<void *const *>(physics + kPhysicsPart)))) {
+      g_teleportSkipped.fetch_add(1, std::memory_order_relaxed);
+      return;
+    }
+    if (g_teleportWide.load(std::memory_order_relaxed) &&
+        TeleportFaultsLater(bytes, physics, request)) {
       g_teleportSkipped.fetch_add(1, std::memory_order_relaxed);
       return;
     }
@@ -709,6 +778,29 @@ std::string InstallVehicleTeleportGuard(const RED4ext::v1::Sdk *sdk,
     FeatureOff(f, "the vehicle's teleport or its physics state setter differ from 2.51");
     return "off (code differs from 2.51)";
   }
+  // The wide guard: the teleport's reads after the setter, its two callees
+  // found by its own calls (no hash of theirs asked for).
+  const auto same = [](std::uintptr_t at, const auto &expected) {
+    return std::memcmp(reinterpret_cast<const void *>(at), expected.data(), expected.size()) == 0;
+  };
+  const auto calls = [](std::uintptr_t at) {
+    return *reinterpret_cast<const std::uint8_t *>(at) == 0xE8;
+  };
+  bool wide =
+      same(teleport + kTeleportResetAt, kTeleportReset) && calls(teleport + kTeleportPlaceCall);
+  if (wide) {
+    const auto place = Follow(CallTarget(teleport + kTeleportPlaceCall));
+    wide = same(place + kPlaceTransformAt, kPlaceTransform) &&
+           same(place + kPlacePhysicsAt, kPlacePhysics) && calls(place + kPlaceBodyCall);
+    if (wide) {
+      const auto body = Follow(CallTarget(place + kPlaceBodyCall));
+      wide = same(body + kBodyVehicleAt, kBodyVehicle) && same(body + kBodyRigidAt, kBodyRigid);
+    }
+  }
+  g_teleportWide.store(wide, std::memory_order_relaxed);
+  if (!wide)
+    log::Error("vehicle teleport guard: the teleport's reads after the setter differ from 2.51: "
+               "only the setter's are guarded");
   g_teleportTarget = reinterpret_cast<void *>(teleport);
   if (!sdk->hooking->Attach(handle, g_teleportTarget, reinterpret_cast<void *>(&TeleportDetour),
                             reinterpret_cast<void **>(&g_teleportOriginal))) {
@@ -716,7 +808,8 @@ std::string InstallVehicleTeleportGuard(const RED4ext::v1::Sdk *sdk,
     g_teleportTarget = nullptr;
     return "off (hook refused)";
   }
-  return "hooked (armed by the first frame's check)";
+  return wide ? "hooked (armed by the first frame's check)"
+              : "hooked, the setter's reads only (armed by the first frame's check)";
 }
 
 void CheckVehicleTeleportGuard() {
@@ -728,7 +821,10 @@ void CheckVehicleTeleportGuard() {
   g_teleportArmed.store(true, std::memory_order_relaxed);
   FeatureOn(feature::kVehicleTeleportGuard);
   log::Info("vehicle teleport guard: on: a vehicle's teleport is skipped while its physics object "
-            "lacks +0x68");
+            "lacks +0x68{}",
+            g_teleportWide.load(std::memory_order_relaxed)
+                ? ", or its rigid body, its +0x5F0 or its physics object's vehicle are missing"
+                : "");
 }
 
 std::string InstallTargetingGuard(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle) {

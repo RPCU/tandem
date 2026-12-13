@@ -292,6 +292,18 @@ teleport guard`) hooks the teleport (2250642713) behind a check of its
   thread, a count said by `vehicle teleport guard: N teleports of a vehicle
 without its physics skipped`). A safety net for what is not ours.
   [unverified] until a sweep runs it
+- **What the teleport reads after the setter** (2.51, exe read 2026-12-13,
+  `tools/re/vehicle-code.py`), each through a pointer it does not check and
+  whether or not the setter changed the state: with the request's byte
+  +0x60 set, the rigid body (+0x2D8) is zeroed (`mov rcx, [r14+0x2D8]; mov
+[rcx], rsi` at +0x3F); else its call at +0x7E (457775029, `0x14261DC70`)
+  writes the transform into the vehicle's +0x5F0 (+0x31) and, with a
+  physics object, calls 3870038721 (`0x1426EFB60`) at +0x61, which reads
+  the object's +0x60 (its vehicle) and writes that one's rigid body's
+  +0x150 (+0x12, +0x24). The guard skips those too (the wide guard, its
+  bytes checked apart: where they differ only the setter's reads are
+  guarded). Whether a vehicle the engine detaches has them null is
+  [unverified]. [2.5-static]
 - **Our own cause, removed**: every vehicle teleport of ours goes through
   `TandemVehicles.Teleport` (`Vehicles.reds`), which asks
   `TandemWheels.PhysicsReady` (the rigid body, and the physics object's
