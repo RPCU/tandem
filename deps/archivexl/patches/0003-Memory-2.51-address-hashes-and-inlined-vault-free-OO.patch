@@ -1,8 +1,8 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: tandem <tandem@invalid>
 Date: Fri, 11 Dec 2026 14:38:29 +0100
-Subject: [PATCH 3/9] Memory: 2.51 address hashes and inlined vault free / OOM
- report
+Subject: [PATCH 03/10] Memory: 2.51 address hashes and inlined vault free /
+ OOM report
 
 - Handle_DecWeakRef 0x333B1404 -> 0xE6CF17E4: the 2.50 hash is gone; 0xE6CF17E4 named a jmp thunk to
   Handle_DecWeakRef on 2.50 and names the identical body on 2.51 (0x14071EF50: dec weakRefs at +4,

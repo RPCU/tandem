@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: tandem <tandem@invalid>
 Date: Fri, 11 Dec 2026 14:44:31 +0100
-Subject: [PATCH 09/19] ISerializable: Unregister is inlined in the destructor
+Subject: [PATCH 09/10] ISerializable: Unregister is inlined in the destructor
  on 2.51
 
 2.51's ISerializable destructor (0x6DC3085E, same hash as on 2.50, where it called Unregister) does

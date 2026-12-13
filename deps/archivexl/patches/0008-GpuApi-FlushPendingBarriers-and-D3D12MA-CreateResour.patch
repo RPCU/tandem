@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: tandem <tandem@invalid>
 Date: Fri, 11 Dec 2026 14:38:53 +0100
-Subject: [PATCH 8/9] GpuApi: FlushPendingBarriers and D3D12MA CreateResource
+Subject: [PATCH 08/10] GpuApi: FlushPendingBarriers and D3D12MA CreateResource
  are inlined on 2.51
 
 - FlushPendingBarriers: ResourceBarrier(size, entries) on the command list when barriers are pending,

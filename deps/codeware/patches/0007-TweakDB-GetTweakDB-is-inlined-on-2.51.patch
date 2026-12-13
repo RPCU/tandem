@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: tandem <tandem@invalid>
 Date: Fri, 11 Dec 2026 14:38:53 +0100
-Subject: [PATCH 07/19] TweakDB: GetTweakDB is inlined on 2.51
+Subject: [PATCH 07/10] TweakDB: GetTweakDB is inlined on 2.51
 
 TweakDB::Get reads the instance (0xBD95158F) and creates it through 0x9BCF0A2E when null, as the 2.50
 function did and every 2.51 call site does; both hashes name the same objects on 2.50 and 2.51.

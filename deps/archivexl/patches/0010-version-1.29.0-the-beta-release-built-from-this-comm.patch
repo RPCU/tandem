@@ -1,0 +1,22 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tandem <tandem@invalid>
+Date: Sun, 13 Dec 2026 12:49:15 +0100
+Subject: [PATCH 10/10] version: 1.29.0, the beta release built from this
+ commit
+
+Upstream's repository still says 1.28.13: the release's version is set outside
+it. Mods that ask for 1.29.0 by version would refuse a build named 1.28.13.
+
+diff --git a/xmake.lua b/xmake.lua
+index 8274e61..5e9c62d 100644
+--- a/xmake.lua
++++ b/xmake.lua
+@@ -1,7 +1,7 @@
+ set_xmakever("2.5.9")
+ 
+ set_project("ArchiveXL")
+-set_version("1.28.13", {build = "%y%m%d%H%M"})
++set_version("1.29.0", {build = "%y%m%d%H%M"})
+ 
+ set_arch("x64")
+ set_languages("cxx20")
