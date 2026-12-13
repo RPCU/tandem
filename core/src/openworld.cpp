@@ -9,18 +9,13 @@
 #include <string>
 
 namespace tandem::openworld {
-PhaseClass ClassOf(std::string_view resource) {
-  std::string path(resource);
-  for (auto &c : path)
-    c = c == '/' ? '\\' : static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-  const auto in = [&](const auto &list) {
-    return std::ranges::any_of(list, [&](std::string_view entry) { return entry == path; });
-  };
-  if (in(kWorldPhases))
+PhaseClass ClassOf(const exceptions::List &exceptions, std::string_view resource) {
+  const auto verdict = exceptions.Of(exceptions::Kind::Phase, resource);
+  if (verdict == "world")
     return PhaseClass::World;
-  if (in(kActivityPhases))
+  if (verdict == "activity")
     return PhaseClass::Activity;
-  return in(kGigPhases) ? PhaseClass::Gig : PhaseClass::Story;
+  return verdict == "gig" ? PhaseClass::Gig : PhaseClass::Story;
 }
 
 bool IsActivityPin(std::int32_t variant, std::string_view folder) {

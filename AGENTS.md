@@ -55,6 +55,7 @@ addresses, 192.0.2.x / 198.51.100.x / 203.0.113.x, and fake names).
 | `task names:check`       | record names table, none compared; mock/sim records 2.50's   |
 | `task scenarios:check`   | scenarios name real peer flags, commands, helpers, log lines |
 | `task degraded:check`    | degradation ids: catalogue, texts EN + FR, doc rows, uses    |
+| `task exceptions:check`  | story exception file: lines, sections, entries resolve       |
 | `task coverage:check`    | coverage map: rows name real scenarios, regression marks     |
 | `task docs:check`        | doc links and § numbers resolve; no fact lost since HEAD     |
 | `task mods:check DIR=…`  | other mods' script hooks against tandem's (conflicts)        |
@@ -82,7 +83,7 @@ cheap ones: `task relay:test` for `relay/`, `task pilot:test` for
 `tools/pilot/`, `task k8s:check` for `deploy/`,
 `task natives:check`, `task engine:check`, `task strings:check`, `task menu:check`,
 `task threads:check`, `task clocks:check`, `task logic:check`, `task refs:check`, `task names:check`, `task scenarios:check`,
-`task degraded:check`, `task coverage:check` and `task docs:check`;
+`task degraded:check`, `task exceptions:check`, `task coverage:check` and `task docs:check`;
 `task scripts:check` for `scripts/` needs the game machine, or its cached base
 (`GAME_HOST=offline.invalid`), as does `task scripts:test`.
 
@@ -256,6 +257,18 @@ build slots) and copies the DLL, `.pdb` and `tandem-peer` back; then
 - A line per puppet, proxy, hit, shot or frame is `log::Debug` /
   `TandemNative.LogDebug` (`log = debug`, which the test roles set);
   `info` is quiet (`netcode.md`, Frame cost).
+
+### The story by signals (`docs/architecture/story-coop.md`)
+
+- **Nothing of the story is named in code or a script**: no quest, scene,
+  phase, path, coordinate, contact or id in a rule; a rule reads what the
+  engine says at run time. What no signal tells apart is a line of
+  `dist/exceptions.txt` (`KIND KEY VERDICT  # why; date; §section`, the
+  section recording the general attempt that failed), read through
+  `core/include/tandem/exceptions.hpp`; a generated index comes from a
+  tool of `tools/archive/`. `task exceptions:check` resolves the entries
+  in the cached game data and regenerates the indexes (what it can check
+  where: story-coop.md, "The exception rule"). The file only shrinks.
 
 ### Decision logic in core
 

@@ -20,6 +20,7 @@
 #include "engine/storychoices.hpp"
 #include "engine/trace.hpp"
 #include "engine/vehiclemove.hpp"
+#include "exceptions.hpp"
 #include "installed.hpp"
 #include "log.hpp"
 #include "mods.hpp"
@@ -123,8 +124,12 @@ bool OnRunningUpdate(RED4ext::CGameApplication *) {
   tandem::plugin::engine::RunRiderSpawns();
   // Once, at the first frame: what of the engine this game lets us use
   // (engine/access.hpp). A blocked plugin touches nothing and checks nothing.
-  if (!tandem::plugin::engine::AccessChecked() && !tandem::plugin::Runtime::Get().Blocked())
+  if (!tandem::plugin::engine::AccessChecked() && !tandem::plugin::Runtime::Get().Blocked()) {
     tandem::plugin::engine::CheckAccess();
+    // And, once checked, what of the exception file this game's data lacks.
+    if (tandem::plugin::engine::AccessChecked())
+      tandem::plugin::ResolveExceptions();
+  }
   // Golden traces (tandem.ini golden = on): the engine boundary's layout
   // check once our scripts are registered, then it records.
   static bool s_boundaryArmed = false;
@@ -329,15 +334,16 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
       engine::InstallPoseStream(sdk, handle);
     else
       engine::FeatureSwitchedOff(engine::feature::kPoseStream, "tandem.ini pose = off");
+    // What of the story is told by name (docs/architecture/story-coop.md,
+    // "The exception rule"): exceptions.txt beside the DLL, plus tandem.ini's
+    // lines; the phase classes, scene privacy and the moment list take theirs.
+    LoadExceptions(PluginDirectory(handle) / "exceptions.txt", runtime.config);
     // The quest node hook (engine/quests.cpp): the guest's quest freeze, only
     // when asked for, and which scene each game plays (scene privacy).
     // Whatever the role (a session may be chosen in the co-op menu): it
     // passes through until a session turns it on.
     if (runtime.config.questFreeze || runtime.config.scenePrivacy || runtime.config.sceneReplay) {
-      engine::SetScenePrivacy({runtime.config.privateActors, runtime.config.privateScenes,
-                               runtime.config.publicScenes});
-      engine::InstallQuestFreeze(sdk, handle, runtime.config.questFreezeAllow,
-                                 runtime.config.questFreezeGigs, runtime.config.questFreeze);
+      engine::InstallQuestFreeze(sdk, handle, runtime.config.questFreeze);
       // The talk choices a frozen guest's V is not offered (engine/storychoices.cpp).
       if (runtime.config.questFreeze)
         engine::InstallStoryChoices(sdk, handle);
@@ -348,9 +354,6 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     }
     // (test) Scenes started outside their quest (engine/scenetest.cpp).
     engine::InstallSceneTest(sdk, handle, runtime.config.sceneTest);
-    // The scripted moments marked by hand (docs/architecture/scripted-moments.md,
-    // "The moment list"): shipped beside the DLL, plus tandem.ini's.
-    LoadMoments(PluginDirectory(handle) / "moments.txt");
     // Golden traces (tandem.ini golden = on, docs/architecture/recordings.md):
     // the script VM's calls, hooked passive, armed at the first frame.
     if (runtime.config.golden)

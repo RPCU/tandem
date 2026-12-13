@@ -70,30 +70,16 @@ std::optional<Entry> ParseKey(std::string_view key, Verdict verdict, PathHash ha
   return entry;
 }
 
-std::optional<Entry> ParseLine(std::string_view line, PathHash hash, std::string &error) {
+std::optional<Entry> OfException(const exceptions::Entry &line, PathHash hash, std::string &error) {
   error.clear();
-  std::string_view note;
-  if (const auto mark = line.find('#'); mark != std::string_view::npos) {
-    note = Trim(line.substr(mark + 1));
-    line = line.substr(0, mark);
-  }
-  line = Trim(line);
-  if (line.empty())
-    return std::nullopt;
-  const auto space = line.find_first_of(" \t");
-  if (space == std::string_view::npos) {
-    error = "a line is `watch KEY` or `play KEY`";
+  if (line.kind != exceptions::Kind::Moment) {
+    error = "not a moment line";
     return std::nullopt;
   }
-  const auto word = Lower(line.substr(0, space));
-  if (word != "watch" && word != "play") {
-    error = "unknown verdict " + word + " (watch or play)";
-    return std::nullopt;
-  }
-  auto entry = ParseKey(line.substr(space + 1), word == "watch" ? Verdict::Watch : Verdict::Play,
-                        hash, error);
+  auto entry =
+      ParseKey(line.key, line.verdict == "watch" ? Verdict::Watch : Verdict::Play, hash, error);
   if (entry)
-    entry->note = std::string(note);
+    entry->note = line.why;
   return entry;
 }
 

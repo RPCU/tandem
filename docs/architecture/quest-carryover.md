@@ -255,12 +255,12 @@ What must change:
      classifies a phase once, by the first journal node found in it or
      its ancestors, and caches it by node path. Fallback and override:
      a list of gig resource paths in `tandem.ini`
-     (`quest_freeze_allow` exists). Needs a spike (C2): log, for ten
+     (the exception file exists). Needs a spike (C2): log, for ten
      known gigs, the phase chain and its journal nodes. **Built:** the
-     gig roots, core `openworld::kGigPhases` (the street stories, Night
+     gig roots, `phase … gig` of `dist/exceptions.txt` (the street stories, Night
      City's and Dogtown's: every gig phase hangs under one, research
      `engine/story.md` §13.249), and the
-     override list, `quest_freeze_gigs` (a phase under one of these
+     override, `exception = phase PATH gig` (a phase under one of these
      resources, by its own resource, an ancestor's on the phase stack or
      a known gig phase's node path, is a gig phase; the open-world list
      wins over it), and the spike's log, `tools/game.sh cmd quest trace

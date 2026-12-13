@@ -105,7 +105,7 @@ for name in "${all_names[@]}"; do
   esac
 done
 expected=()
-for name in tandem.dll tandem-report.exe tandem.default.ini moments.txt INSTALL.md INSTALL.fr.md \
+for name in tandem.dll tandem-report.exe tandem.default.ini exceptions.txt INSTALL.md INSTALL.fr.md \
   LICENSE.txt NOTICE.txt THIRD-PARTY-LICENSES.txt; do
   expected+=("$plugin/$name")
 done
@@ -167,11 +167,11 @@ done
 for path in "${tree_tweaks[@]}"; do
   same_as_commit "$tweaks/$(basename "$path")" "$path" 2>/dev/null || differ+=("$path")
 done
-for pair in "tandem.default.ini:dist/tandem.ini" "moments.txt:dist/moments.txt" "LICENSE.txt:LICENSE" "NOTICE.txt:NOTICE"; do
+for pair in "tandem.default.ini:dist/tandem.ini" "exceptions.txt:dist/exceptions.txt" "LICENSE.txt:LICENSE" "NOTICE.txt:NOTICE"; do
   same_as_commit "$plugin/${pair%%:*}" "${pair#*:}" 2>/dev/null || differ+=("${pair#*:}")
 done
 if ((${#differ[@]} == 0)); then
-  ok "scripts, tweaks, tandem.default.ini, moments.txt, LICENSE, NOTICE are $commit's"
+  ok "scripts, tweaks, tandem.default.ini, exceptions.txt, LICENSE, NOTICE are $commit's"
 else
   bad "not $commit's: ${differ[*]}"
 fi

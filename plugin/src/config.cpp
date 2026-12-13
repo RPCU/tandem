@@ -201,27 +201,40 @@ bool ApplySetting(Config &config, const std::string &key, const std::string &val
       flag = false;
     else
       return Bad("{} is on or off", key);
+  } else if (key == "exception") {
+    // A line of the exception file (tandem/exceptions.hpp): read with the
+    // file's at plugin load (exceptions.cpp says what is wrong with it).
+    if (value.empty())
+      return Bad("exception is a line of exceptions.txt: KIND KEY VERDICT");
+    config.exceptions.push_back(value);
   } else if (key == "quest_freeze_allow" || key == "quest_freeze_gigs" || key == "private_actors" ||
              key == "private_scenes" || key == "public_scenes" ||
              key == "quest_interact_hostonly" || key == "quest_interact_allow" ||
              key == "moment_watch" || key == "moment_play") {
-    auto &list = key == "quest_freeze_allow"        ? config.questFreezeAllow
-                 : key == "moment_watch"            ? config.momentWatch
-                 : key == "moment_play"             ? config.momentPlay
-                 : key == "quest_freeze_gigs"       ? config.questFreezeGigs
-                 : key == "quest_interact_hostonly" ? config.questInteractHostOnly
-                 : key == "quest_interact_allow"    ? config.questInteractAllow
-                 : key == "private_actors"          ? config.privateActors
-                 : key == "private_scenes"          ? config.privateScenes
-                                                    : config.publicScenes;
+    // The list keys from before the exception file: each item is a line of
+    // it (`exception = …` says the same).
+    const char *kind = key == "quest_freeze_allow" || key == "quest_freeze_gigs" ? "phase"
+                       : key == "private_actors"                                 ? "actor"
+                       : key == "private_scenes" || key == "public_scenes"       ? "scene"
+                       : key == "moment_watch" || key == "moment_play"           ? "moment"
+                                                                                 : "interact";
+    const char *verdict = key == "quest_freeze_allow"        ? "world"
+                          : key == "quest_freeze_gigs"       ? "gig"
+                          : key == "private_actors"          ? "private"
+                          : key == "private_scenes"          ? "private"
+                          : key == "public_scenes"           ? "public"
+                          : key == "moment_watch"            ? "watch"
+                          : key == "moment_play"             ? "play"
+                          : key == "quest_interact_hostonly" ? "host"
+                                                             : "allow";
     if (key == "private_actors")
-      list.clear(); // the file's list replaces the defaults
+      config.actorsReplaced = true; // the file's list replaces the shipped one
     for (std::size_t start = 0; start <= value.size();) {
       const auto comma = value.find(',', start);
-      const auto path =
+      const auto item =
           Trim(value.substr(start, comma == std::string::npos ? std::string::npos : comma - start));
-      if (!path.empty())
-        list.push_back(path);
+      if (!item.empty())
+        config.exceptions.push_back(std::format("{} {} {}", kind, item, verdict));
       if (comma == std::string::npos)
         break;
       start = comma + 1;

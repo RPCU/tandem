@@ -193,17 +193,17 @@ slots (`GameplayRestriction.*`, `AttachmentSlots.*`), tags (`Cyberspace`,
 <!-- prettier-ignore -->
 | # | Hardcoded | Where | For | Becomes | Why, and what to measure |
 | --- | --- | --- | --- | --- | --- |
-| 1 | the moment list: scene and phase paths, journal ids (no entry) | `dist/moments.txt`, ini `moment_watch`, `moment_play` | a moment the posture rule gets wrong | **the exception file** itself | already data, already empty |
-| 2 | 51 quest phase paths in three hand lists (`kWorldPhases`, `kActivityPhases`, `kGigPhases`), ini `quest_freeze_allow`, `quest_freeze_gigs` | `core/include/tandem/openworld.hpp` | whose content a phase is (the world's, the leader's, a gig, the story's) | **exception, moved out of code** into the exception file | a general rule was tried and failed: by the journal's quest types it differs from these verdicts on 823 of 3413 phases; what tells World from Activity is in no type (§13.250 [2.5-static]). The router rule (`story::Router`, node classes read by RTTI) already replaced one list |
+| 1 | the moment list: scene and phase paths, journal ids (no entry) | `dist/exceptions.txt`, `moment` lines (once `dist/moments.txt`, ini `moment_watch`, `moment_play`) | a moment the posture rule gets wrong | **the exception file** itself (done, plan 3) | already data, already empty |
+| 2 | 51 quest phase paths (43 world, 6 activity, 2 gig), once three hand lists of `core/include/tandem/openworld.hpp` and ini `quest_freeze_allow`, `quest_freeze_gigs` | `dist/exceptions.txt`, `phase` lines | whose content a phase is (the world's, the leader's, a gig, the story's) | **exception, moved out of code** into the exception file (done, plan 3) | a general rule was tried and failed: by the journal's quest types it differs from these verdicts on 823 of 3413 phases; what tells World from Activity is in no type (§13.250 [2.5-static]). The router rule (`story::Router`, node classes read by RTTI) already replaced one list |
 | 3 | the side characters' phase path; 61 scenes by path hash with their kind and closed options | `plugin/src/engine/quests.cpp` (`kCharacters`), `core/src/conversations.inc` (`tools/archive/conversations.py`, from `default_dialogs.questphase` and its scenes) | which conversations a guest may hold | **exception, generated** | a run-time classifier was built and taken back: 12 of 61 verdicts changed, a fact's owner is not in the data (§13.250, #652) |
 | 4 | 376 world-visible facts, 4,296 community entries, 2,852 world nodes and variants; three install facts left out by name | `core/src/host_world_catalog.inc` (`tools/archive/worldstate.py`, from every quest phase), `core/src/hostworld.cpp` | the host's world on a guest | **generated index, stays** | no moment named: the game's whole data, classed by one rule (written by a story phase, read by a running one, §13.191 [2.5-verified]); two games compare its hash. To measure: whether the facts can be listed at run time, which would leave the graph reading alone offline |
 | 5 | each gig's and activity's done facts and pins | `core/src/own_catalog.inc` (`tools/archive/owncontent.py`) | a guest's own content set done at home | **generated index, stays** | as 4 (§13.248) |
-| 6 | 10 quest node class names (`kGatingNodes`), mirrored in `worldstate.py` | `core/include/tandem/story.hpp` | what a router's graph may hold | **stays, a signal's definition** | types, not content; to add: each class looked up in RTTI at startup, a missing one turning the router rule off by a registered id |
+| 6 | 10 quest node class names (`kGatingNodes`), mirrored in `worldstate.py` (`task exceptions:check` compares them) | `core/include/tandem/story.hpp` | what a router's graph may hold | **stays, a signal's definition** | types, not content; each class is looked up in RTTI at startup, a missing one turns the router rule off by its own id, `quest routers` (done, plan 3; the freeze stays) |
 | 7 | the gates: facts `q101_done`, `ep1_side_content`, the Watson and Dogtown districts, a notice per gate | `scripts/tandem/StoryWorld.reds`, `core/include/tandem/prefabs.hpp` (`Gate`) | the gate notices, the ride across, the stranded step | **retired** | the host's world (4) opens every gate by the catalogue, no gate named; these speak only with `host_world = off` (decision 7) |
-| 8 | romance partners by name: `judy, panam, river, kerry, meredith, joytoy`; ini `private_scenes` (empty) | ini `private_actors`' default, `TandemPhone.HostOnly`, `engine/scenes.cpp` | private scenes, calls only the host answers | **exception, moved** into the exception file | the game marks no contact or scene as romance (§13.23 [2.5-untested]). To measure once: a signal in the scenes themselves (their category with one actor and V) that finds the same set |
+| 8 | romance partners by name: `judy, panam, river, kerry, meredith, joytoy` (scenes), `judy, panam, river, kerry` (contacts); once ini `private_actors`' default, `private_scenes` (empty) and a list in `TandemPhone.HostOnly` | `dist/exceptions.txt`, `actor`, `contact` and `scene` lines | private scenes, calls only the host answers | **exception, moved** into the exception file (done, plan 3) | the game marks no contact or scene as romance (§13.23 [2.5-untested]). To measure once: a signal in the scenes themselves (their category with one actor and V) that finds the same set |
 | 9 | Viktor's clinic: a coordinate, facts `q001_ripperdoc_done` and `q101_done` | `scripts/tandem/Revive.reds` (`VikSpot`, `VikReach`) | the far respawn | **replaced** | the nearest ripperdoc by its map pin's type, else the nearest fast travel point (the path already there); to measure: the pin's place is a floor to stand on |
 | 10 | 5 scene paths of V's homes | `plugin/src/activity_natives.cpp` (`kApartmentScenes`) | a home's interactions (`activities.md`) | **replaced** | the list misses the four bought apartments; to measure: what the playing scene says (its category, V its only actor, a workspot of the home's) |
-| 11 | the `quest_interact_*` keys: ini `quest_interact_hostonly`, `quest_interact_allow` (empty) | `dist/tandem.ini` | an object the casting rule gets wrong | **the exception file** | one place for exceptions |
+| 11 | quest objects by record (empty), once ini `quest_interact_hostonly`, `quest_interact_allow` | `dist/exceptions.txt`, `interact` lines | an object the casting rule gets wrong | **the exception file** (done, plan 3) | one place for exceptions |
 | 12 | per boss: NPC types (`Chimera`, `Cerberus`), the bosses' own component classes, Smasher's view angle, a coordinate in Cerberus's scripted kill | `scripts/tandem/Bosses.reds`, `core/include/tandem/bosses.hpp` | boss fights (`bosses.md`) | **stays, outside this design** | the game itself is one class per boss; keyed on type and component, never on a quest. The coordinate: to confirm as the wrapped task's own |
 
 Outside the story: `Races.reds` reads `sq024`'s checkpoint fact
@@ -217,22 +217,43 @@ research section with what was tried and how it differed: §13.250 is the
 model). Then:
 
 - **Where**: one data file, `dist/exceptions.txt` (shipped beside
-  `tandem.ini`; it takes in `moments.txt`, the phase lists, the private
-  actors and the ini's list keys), never code or a script. A line: kind,
-  key, verdict, why, the date, the section that records the failed
-  attempt. The player's `tandem.ini` may add lines, never needed.
+  `tandem.ini`; it took in `moments.txt`, the phase lists, the private
+  actors and the ini's list keys), never code or a script. A line:
+  `KIND KEY VERDICT  # why; date; §section` (the section that records the
+  failed attempt); kinds `moment`, `phase`, `actor`, `contact`, `scene`,
+  `interact` (`core/include/tandem/exceptions.hpp`,
+  `tests/exceptions_test.cpp`). The player's `tandem.ini` may add lines
+  (`exception = …`; the older list keys still read), never needed.
 - **Generated indexes** (rows 3 to 5) are the other allowed form: written
   by a tool in `tools/archive/` from the game's archives, never by hand,
   their rule in the tool.
-- **At a game patch**: `task exceptions:check` (a tool to write, in
-  `task check` and CI against the cached archives) resolves every entry
-  in the new game's data (a path is a resource, a fact is written by a
-  phase, an actor or contact exists) and regenerates each index, failing
-  on an entry that no longer resolves or an index that differs unreviewed.
-- **At run time**: an entry the running game cannot resolve is not
-  applied and registers the fallback `story exception stale` with its
-  key; an index of another build applies nothing (`host world`, as
-  today).
+- **At a game patch**: `task exceptions:check` (`tools/exceptions.py`, in
+  `task check` and CI) fails on an entry that no longer resolves or an
+  index that differs unreviewed. What it checks depends on where it runs:
+  - **anywhere, CI too**: each line's form, kind, verdict, date and
+    research section (a §13.x heading of `docs/research/engine/`), no
+    duplicate, no phase path back in `openworld.hpp`, the tools' mirrors
+    (`worldstate.py` `GATING_NODES` against `kGatingNodes`, its
+    `RUNNING_ROOTS` against the file's phases);
+  - **with the archive cache** (`~/.cache/tandem/archive`, a developer's
+    machine): a path is a resource of the game (`paths.txt`), a contact
+    the start of a journal contact's id (`ownership.json`), an actor
+    named by a `.scene` path (else said not checked: actor names are
+    inside the scenes); `conversations.inc` regenerated from the cached
+    scenes and `host_world_catalog.inc` from the cached scan, each
+    compared with the committed one;
+  - **with the game's archives** (`-- --host anya`): `own_catalog.inc`
+    regenerated, the host's world rescanned.
+  What is skipped is printed (`not checked: …`; `-- --strict` fails on
+  it). The cache on 2026-12-13 is 2.50's (crawled 2026-11-28): nothing
+  has been resolved against 2.51's archives. A TweakDB record and a
+  moment's `quest:TEXT` are resolved by the running game alone.
+- **At run time** (`plugin/src/exceptions.cpp`, the first frame): a path
+  the game's resource depot does not have, a record its TweakDB lacks, is
+  not applied and registers the fallback `story exception stale` with its
+  key (a depot that knows none of the paths is not believed); an actor, a
+  contact and a `quest:TEXT` are not resolved there; an index of another
+  build applies nothing (`host world`, as today). Not run in game.
 - **It only shrinks**: an entry added carries its issue; a signal found
   later removes it.
 
@@ -240,8 +261,8 @@ model). Then:
 
 **At a game patch**, for the story:
 
-1. The `engine:` line: the 9 story features on (`quest nodes`, `quest
-freeze`, `quest prefabs`, `world nodes`, `activity marks`, `conversation
+1. The `engine:` line: the 10 story features on (`quest nodes`, `quest
+freeze`, `quest routers`, `quest prefabs`, `world nodes`, `activity marks`, `conversation
 options`, `story choices`, `scene privacy`, `interaction casts`). On
    2.51 the 12 hashes kept their ids; what moved was code a check reads
    (the options pass's two instructions) and a helper inlined (the load by
@@ -318,7 +339,7 @@ regression set and its rows in `coverage.md`.
 | --- | --- | --- | --- |
 | 1 | **The moments on real content, two games, 2.51.** The host starts real scenes by test command (`story scene play`, the engine's own create: §13.180 test 1 [2.5-verified] on 2.50), a real guest beside it: a tier 3 conversation with a hub, a tier 5 cutscene, a vehicle scene with and without a seat, a braindance, a private scene. Fix what fails in the rule, never by an entry. | `story-probe-moment-hub`, `-cutscene`, `-ride`, `-ride-full`, `-braindance`, `-private`: both logs' posture lines and a screenshot pair each | the mock-only verdicts; the audit's guesses |
 | 2 | **The hub, finished.** The marks on two games, a timed hub, a phone hub; its failure a registered fallback. | `dialogue-marks-*` on a pair, `story-probe-moment-timed` | the "marks not drawn" log line |
-| 3 | **The exception file and its check** (no game needed). `dist/exceptions.txt` takes in `moments.txt`, the three phase lists of `openworld.hpp`, `private_actors` and the ini's list keys (inventory 1, 2, 8, 11); `task exceptions:check` resolves every entry and regenerates the indexes; `story exception stale` registered; `kGatingNodes` looked up at startup (6). Verdicts unchanged. | doctests on the same verdicts; `openworld-*`, `story-private*`, `story-gigs-apart` unchanged | names and paths in `openworld.hpp` and the ini; a patch's silent drift |
+| 3 | **The exception file and its check** (no game needed). `dist/exceptions.txt` takes in `moments.txt`, the three phase lists of `openworld.hpp`, `private_actors` and the ini's list keys (inventory 1, 2, 8, 11); `task exceptions:check` resolves every entry and regenerates the indexes; `story exception stale` registered; `kGatingNodes` looked up at startup (6). Verdicts unchanged. | **built 2026-12-13, not run in game**: doctests on the same verdicts (`exceptions_test.cpp`, `openworld_test.cpp`, `moments_test.cpp`); `openworld-*`, `story-private*`, `story-gigs-apart` unchanged, to run; `story-exception-stale` (a line naming nothing: not applied, the fallback said), not run | names and paths in `openworld.hpp` and the ini; a patch's silent drift |
 | 4 | **`story::Posture`.** One core function and one offer; the scripts ask it. No change a player sees but the offers never colliding. | doctests; step 1's scenarios unchanged; `spectate-*`, `story-join` | `InMoment`, `Spectator`, `HoldsFor`, `JoinOffer` as separate rules, the scripts' offer logic |
 | 5 | **Objectives a guest can read.** Entity-bound pins and objective counters through the journal mirror. | `story-probe-objective` (a counter and a pin on the partner's tracker) | — |
 | 6 | **Arriving in a moment** (decision 6). The posture decided under the loading screen; the scene's edge from the staged scene. | `coop-arrive-moment`, `coop-arrive-cutscene` | the arrival beside the host whatever it does |

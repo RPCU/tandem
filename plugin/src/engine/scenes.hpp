@@ -18,7 +18,7 @@ enum class SceneClass : std::int32_t {
   Minor = 2,     // chats, open-world and minor one-to-one scenes: listened in
                  // by the players near (scene-replay.md §14)
   Romance = 3,   // a one-to-one scene with a romance partner (or a joytoy): private
-  Marked = 4,    // listed private in tandem.ini (private_scenes): private
+  Marked = 4,    // listed private (the exception file's `scene … private`): private
 };
 
 struct ScenePrivacy {
@@ -27,7 +27,8 @@ struct ScenePrivacy {
   std::vector<std::string> publics;  // and never
 };
 
-// Plugin load.
+// Plugin load, and again at the first frame when an exception entry went
+// stale (game thread; exceptions.cpp): replaces the last.
 void SetScenePrivacy(const ScenePrivacy &privacy);
 // The first frame (CheckAccess, game thread): the scene classes' RTTI and
 // the loader's load by path (feature `scene privacy`).

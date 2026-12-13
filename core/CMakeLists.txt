@@ -22,6 +22,7 @@ add_library(tandem_core STATIC
   src/vrecord.cpp
   src/prefabs.cpp
   src/moments.cpp
+  src/exceptions.cpp
   src/poses.cpp
   src/remote_views.cpp
   src/carryover.cpp

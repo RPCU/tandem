@@ -94,7 +94,7 @@ installé) et l'entrée **Coop** du menu principal dit quoi corriger.
 
    ```
    red4ext/plugins/tandem/   tandem.dll, tandem-report.exe, tandem.default.ini,
-                             moments.txt, INSTALL.md, INSTALL.fr.md,
+                             exceptions.txt, INSTALL.md, INSTALL.fr.md,
                              LICENSE.txt, NOTICE.txt, THIRD-PARTY-LICENSES.txt
    r6/scripts/tandem/        les scripts (*.reds)
    r6/tweaks/tandem/         les fiches (*.tweak)

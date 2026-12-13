@@ -87,6 +87,7 @@ add_library(tandem SHARED
   src/device_natives.cpp
   src/objects_natives.cpp
   src/degradations.cpp
+  src/exceptions.cpp
   src/degraded_natives.cpp
   src/body_natives.cpp
   src/campaign_natives.cpp

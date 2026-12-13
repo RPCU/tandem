@@ -8,6 +8,7 @@
 // CompletedPhase. Rules only: the scripts read the pins, the plugin sets a
 // pin's phase the engine's way.
 
+#include "tandem/exceptions.hpp"
 #include "tandem/protocol.hpp"
 
 #include <array>
@@ -39,96 +40,14 @@ inline constexpr std::uint8_t kPhases = 4;
 // facts §13.168). Never a parent of another root here: ep1_open_world
 // itself is not one (its activities would run as the open world): its graph
 // makes it a router (story::Router).
+//
+// Which phase is which is no rule of the game's data (research story.md
+// §13.250): the roots are the exception file's `phase` lines
+// (dist/exceptions.txt, tandem/exceptions.hpp), never a list here.
 enum class PhaseClass : std::uint8_t { Story = 0, World = 1, Activity = 2, Gig = 3 };
-inline constexpr std::array kWorldPhases{
-    // Codeware's open-world phases (QuestPhaseRegistry.cpp:12-20), but its
-    // minor activities.
-    R"(base\open_world\city_scenes\open_world_city_scenes.questphase)",
-    R"(base\open_world\community\global_phase\open_world_global_commuinity_phase.questphase)",
-    R"(base\open_world\fixers\open_world_fixers.questphase)",
-    R"(base\open_world\phases\city_entities\city_entities.questphase)",
-    R"(base\open_world\vendors\open_world_vendors.questphase)",
-    R"(base\quest\bugfixing\open_world_bugfixing.questphase)",
-    // Dogtown's twins: its communities (ep1_community and its children,
-    // the city's global community), its vendors, Mr. Hands' gig calls and
-    // scenes (the city's fixers), its open world's fixes, and its gate
-    // (read by the host's world facts, story.md "The host's world").
-    R"(ep1\openworld\community\ep1_community.questphase)",
-    R"(ep1\openworld\vendors\ep1_vendors.questphase)",
-    R"(ep1\openworld\fixers\mr_hands\phases\mr_hands_fixers_loop.questphase)",
-    R"(base\open_world\fixers\mr_hands\scenes\mr_hands_new_scenes_activators.questphase)",
-    R"(ep1\openworld\bugfixing\ep1_openworld_bugfixing.questphase)",
-    R"(ep1\openworld\combat_zone_gate\combat_zone_gate.questphase)",
-    // V's homes: each player's own apartment interactions (the shower, the
-    // bed, the coffee, the cat, the decorations; activities.md,
-    // "Apartments", engine-knowledge §13.85). The four bought apartments'
-    // phases are not named in the resource list: `quest trace on` logs
-    // them, quest_freeze_allow adds them.
-    R"(base\quest\minor_quests\mq000\phases\mq000_vs_apartment_interactions.questphase)",
-    R"(base\quest\minor_quests\mq000\phases\mq000_vs_apartment_decorations.questphase)",
-    R"(dlc\dlc6_apart\phases\dlc6_apart_judy_apartment.questphase)",
-    // The city's open-world content that is no quest (open_world_content's
-    // children naming no main, side or minor quest's journal entry, read
-    // from the 2.50 archives: research story.md §13.249): Watson's prologue
-    // roadblocks, the metro and its stations' communities, the radio, the
-    // chats, fast travel, autodrive, the passenger seat, Delamain's taxis,
-    // the car dealers (the vehicle metaquest), the autofixers' spots, the
-    // glamdocs, the cats.
-    R"(base\open_world\phases\prolog_roadblocks\lch_prolog_roadblocks.questphase)",
-    R"(base\open_world\phases\prolog_roadblocks\kab_prolog_roadblocks.questphase)",
-    R"(base\open_world\phases\prolog_roadblocks\nid_prolog_roadblocks.questphase)",
-    R"(base\open_world\metro\night_city_metro_nge.questphase)",
-    R"(base\open_world\metro\ue_metro\ue_metro_main.questphase)",
-    R"(base\open_world\community\city_centre\corpo_plaza\community\ultimate_edition_metro_community\arasaka_tower_metro.questphase)",
-    R"(base\open_world\community\city_centre\downtown\community\ultimate_edition_metro_community\downtown_metro.questphase)",
-    R"(base\open_world\community\heywood\glen\community\ultimate_edition_metro_community\glen_metro.questphase)",
-    R"(base\open_world\community\heywood\vista_del_rey\community\ultimate_edition_metro_community\vista_del_rey_metro.questphase)",
-    R"(base\open_world\community\heywood\wellsprings\community\ultimate_edition_metro_community\well_springs_metro.questphase)",
-    R"(base\open_world\community\pacifica\coastview\community\ultimate_edition_metro_community\pacifica_metro.questphase)",
-    R"(base\open_world\community\santo_domingo\arroyo\community\ultimate_edition_metro_community\arroyo_metro.questphase)",
-    R"(base\open_world\community\santo_domingo\rancho_coronado\community\ultimate_edition_metro_community\rancho_corronado_metro.questphase)",
-    R"(base\open_world\community\watson\arasaka_waterfront\community\ultimate_edition_metro_community\arasaka_waterfront_metro.questphase)",
-    R"(base\open_world\community\watson\little_china\little_china_community\ultimate_edition_metro_community\little_china_metro.questphase)",
-    R"(base\open_world\community\westbrook\charter_hill\ultimate_edition_metro_community\charter_hill_metro.questphase)",
-    R"(base\open_world\community\westbrook\japan_town\communities\ultimate_edition_metro_community\japan_town_metro.questphase)",
-    R"(base\open_world\phases\radio\open_world_radio.questphase)",
-    R"(base\open_world\phases\chats\open_world_chats.questphase)",
-    R"(base\open_world\fast_travel\open_world_fast_travel.questphase)",
-    R"(base\open_world\autodrive\autodrive.questphase)",
-    R"(base\open_world\passenger\phases\thepassenger.questphase)",
-    R"(base\open_world\delamain_taxi\phases\delamain_taxi.questphase)",
-    R"(base\open_world\vendors\vehicles_metaquest\phases\vehicles_metaquest.questphase)",
-    R"(base\open_world\vendors\vehicles_metaquest\phases\vehicles_metaquest_new.questphase)",
-    R"(base\open_world\phases\autofixer_spots\autofixer_spots_poi.questphase)",
-    R"(base\open_world\vendors\glamdocs.questphase)",
-    R"(base\open_world\scenes\ue_cats\wst_ue_cats.questphase)",
-};
-inline constexpr std::array kActivityPhases{
-    // The NCPD scanner's (hustles, reported crimes, gang watches, outposts,
-    // hidden stashes: one child phase each, Codeware's
-    // QuestPhaseRegistry.cpp:10).
-    R"(base\open_world\minor_activities\open_world_minor_activities.questphase)",
-    // Dogtown's: its sandbox activities (the airdrops, El Capitan's car
-    // deliveries, its bounties and gang watches) and its world encounters.
-    R"(ep1\openworld\sandbox_activities\ep1_sandbox_activities.questphase)",
-    R"(ep1\openworld\world_encounters\ep1_world_encounters.questphase)",
-    // The city's combat and dynamic events (gangs at it in the street, the
-    // living city's passes): the twins of Dogtown's world encounters.
-    R"(base\open_world\combat_events\open_world_combat_events.questphase)",
-    R"(base\open_world\combat_events\ce_living_city_pass.questphase)",
-    R"(base\open_world\dynamic_events\open_world_dynamic_events.questphase)",
-};
-inline constexpr std::array kGigPhases{
-    // The fixers' gigs, Night City's and Dogtown's (Mr. Hands'): the street
-    // stories, one child phase each (their journal quests are street
-    // stories and contracts). A gig belongs to the world of the player who
-    // plays it (quest-carryover.md, "Whose gig is it", rule (a)): ours apart
-    // from the host, the host's while grouped with it.
-    R"(base\open_world\street_stories\street_stories.questphase)",
-    R"(ep1\openworld\street_stories\ep1_street_stories.questphase)",
-};
-// A resource path's class (any case, `\` or `/`): by the lists alone.
-PhaseClass ClassOf(std::string_view resource);
+// A resource path's class (any case, `\` or `/`): by the exception file's
+// `phase` lines alone; in none, the story's.
+PhaseClass ClassOf(const exceptions::List &exceptions, std::string_view resource);
 
 // gamedataMappinVariant (final.reds (2.50):1178).
 inline constexpr std::int32_t kBountyHuntVariant = 13;

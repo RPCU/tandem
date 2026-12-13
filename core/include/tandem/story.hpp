@@ -500,9 +500,9 @@ bool OwnRewardKnown(bool storyOn, bool inSession, std::uint32_t lastQuest, float
 // The guest's quest freeze (plugin engine/quests.cpp, story.md "A guest's
 // own story waits"): what a phase is to it. The story and the quests are the
 // host's; what is repeatable or open-world is anyone's (the user,
-// 2026-12-06). World: the open world, V's homes, tandem.ini
-// quest_freeze_allow; Gig: the street stories (the fixers' gigs, Night City's
-// and Dogtown's: openworld::kGigPhases) and tandem.ini quest_freeze_gigs;
+// 2026-12-06). World: the open world, V's homes; Gig: the street stories
+// (the fixers' gigs, Night City's and Dogtown's): each by the exception
+// file's `phase` lines (tandem/exceptions.hpp, openworld::ClassOf);
 // Activity: the NCPD scanner's activities, the combat and dynamic events;
 // Characters: the side characters' presence and default dialogues
 // (base\quest\default_dialogs.questphase: their spawn sets, their

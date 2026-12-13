@@ -297,6 +297,8 @@ bool CheckScenePrivacy() {
 
 void SetScenePrivacy(const ScenePrivacy &privacy) {
   g_privacy = privacy;
+  g_private.clear();
+  g_public.clear();
   for (auto &actor : g_privacy.actors)
     actor = Lower(actor);
   for (const auto &path : privacy.privates)

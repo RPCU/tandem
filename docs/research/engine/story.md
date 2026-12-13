@@ -326,6 +326,15 @@ For private scenes (`plugin/src/engine/scenes.cpp`,
   segment, `judy` in `story-guest`). A contact list is the only way to tell
   a romance partner's calls (`Phone.reds` `HostOnly`). [2.5-verified
   offline]
+- **The romance partners' phone contacts** (2026-12-13, the 2.50 journals
+  read with `tools/archive/ownership.py scan`, by `tools/exceptions.py`):
+  207 `gameJournalContact`s. `contacts/judy`, `contacts/panam`,
+  `contacts/river_ward`, `contacts/kerry_eurodyne`; Meredith Stout's is
+  `contacts/stout` (no id starts with `meredith`: the entry tandem held for
+  her matched nothing and was dropped); Phantom Liberty adds
+  `ep1/contacts/q307_judy`, `q307_panam`, `q307_river`, `q307_kerry`, which
+  a match on the id's start misses. Neither `stout` nor the `q307_` ones
+  is host-only today. [2.5-static]
 - A loaded resource by path: `ResourceLoader::FindToken` (address hash
   0xC86F39B7 = `res::ResourceLoader::TryAcquireResourceToken_NoLock` at
   0x14027d834 on 2.50; the SDK takes the loader's token lock around it).

@@ -355,6 +355,12 @@ jobs:
       - name: No silent fallback (degradation ids, texts, doc rows)
         run: python3 tools/degraded.py lint
 
+      # task exceptions:check (no game archives here: the file's form, its
+      # research sections and the mirrors; the entries are resolved and the
+      # generated indexes regenerated where the archive cache is)
+      - name: The story's exception file (form, sections, mirrors)
+        run: python3 -I tools/exceptions.py check
+
       # task coverage:check
       - name: Coverage map names real scenarios, the regression set matches
         run: python3 tools/coverage-check.py

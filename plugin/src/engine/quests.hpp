@@ -22,16 +22,21 @@ namespace tandem::plugin::engine {
 // At plugin load (tandem.ini quest_freeze = on, or scene_privacy = on):
 // hook ExecuteNode. It passes every node through (reporting scene nodes to
 // scenes.cpp) until SetQuestFreeze(true), which only `freeze` allows.
-// `allow` are extra open-world phase resources (paths) that keep running.
-bool InstallQuestFreeze(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle,
-                        const std::vector<std::string> &allow, const std::vector<std::string> &gigs,
-                        bool freeze);
+bool InstallQuestFreeze(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle, bool freeze);
+// The phase resources (paths) that are not the story's to a frozen guest:
+// the exception file's `phase` lines (exceptions.cpp), at plugin load before
+// the hook, and again at the first frame when one went stale. Replaces the
+// last.
+void SetFreezePhases(const std::vector<std::string> &world, const std::vector<std::string> &gigs,
+                     const std::vector<std::string> &activities);
 void RemoveQuestFreeze(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle);
 // At the first frame (access.hpp). "quest nodes": the hook and the RTTI
 // sizes its reads rely on (off: nothing is observed, no scene is classed).
 // "quest freeze": what gives held signals back, the context's constructor
 // and the root phase's ExecutePath slot (off: QuestFreezeAvailable is false,
-// the guest's quests are never frozen).
+// the guest's quests are never frozen). "quest routers": the node classes a
+// router's graph may hold (story::kGatingNodes) and the graphs' fields, by
+// RTTI (off: no phase is a router, what one starts waits as the story's).
 bool CheckQuests();
 
 // Game thread. The hook is in and the engine layouts are the measured ones.

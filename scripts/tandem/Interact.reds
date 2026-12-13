@@ -35,7 +35,7 @@
 //   except a choice our own game says casts our V: that waits for the
 //   host's word. A device's change is not said meanwhile (TandemDevices.Hold):
 //   when the host performs it, the host's word is the device's state.
-// - The safety valve: tandem.ini quest_interact_hostonly / _allow, TweakDB
+// - The safety valve: exceptions.txt's `interact … host / allow`, TweakDB
 //   records of objects. Empty by default, and should stay so.
 //
 // tools/game.sh cmd story interact (counts) | story interact look [device]

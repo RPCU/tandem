@@ -271,6 +271,7 @@ public native class TandemStory extends IScriptable {
   public static native func AnswerInteract(player: Uint32, seq: Uint32, verdict: Int32) -> Void;
   public static native func InteractInReach(player: Uint32, seq: Uint32, x: Float, y: Float, z: Float) -> Bool;
   public static native func InteractOverride(record: TweakDBID) -> Int32;
+  public static native func HostOnlyContact(contact: String) -> Bool;
   public static native func ActionCasts(entity: CName, state: CName, action: CName) -> Int32;
   public static native func SceneCasts(npc: Uint32) -> Bool;
   // Host: 0 let through, 1 refused, 2 refused and to say so (act: 0 strike,

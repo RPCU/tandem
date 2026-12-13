@@ -31,7 +31,7 @@ and plan: [`story-coop.md`](story-coop.md).
     holds each refused signal and gives it back through the root phase's
     `ExecutePath` when the freeze ends. **Per phase, not global**:
     open-world phases (communities, vendors, city scenes, fixers:
-    Codeware's list, plus `quest_freeze_allow`) and phases under them keep
+    the `phase` lines of `dist/exceptions.txt`) and phases under them keep
     running, so a guest away from the host runs its own surroundings
     (`research/coop-regions.md`); the NCPD scanner's activities run only
     where the guest's world leads ("Open-world activities"); the side
@@ -74,9 +74,9 @@ and plan: [`story-coop.md`](story-coop.md).
     behind a quest's fact that leads to a hub with a closed option:
     Viktor's "Let's talk Johnny and the chip.") is closed with it. The city's open-world content that is no
     quest (the metro, the radio, Watson's roadblocks, the taxis, the car
-    dealers…: `openworld::kWorldPhases`) runs, its combat and dynamic
+    dealers…: `phase … world` lines) runs, its combat and dynamic
     events follow the leader as activities do, and the fixers' gigs (the
-    street stories: `kGigPhases`) are the guest's own apart
+    street stories: `phase … gig`) are the guest's own apart
     (`quest-carryover.md`, "Whose gig is it"). **On by default** since
     2026-11-21 (the 11 `story-*` and `quest-trace` scenarios passed in game
     against the mock player; the two-game pass is next); `quest_freeze = off`
@@ -119,9 +119,10 @@ and plan: [`story-coop.md`](story-coop.md).
     which applies it if the option is still open (first reply wins).
     Who may answer for the host (2026-11-21, not yet run in game; scenario
     `story-private-calls`): a romance partner's calls and texts are the
-    host's alone (`TandemPhone.HostOnly`: contact ids starting with the
-    `private_actors` default, judy, panam, river, kerry, meredith, joytoy; the game
-    marks no contact as romance or lifepath, engine-knowledge §13.23;
+    host's alone (`TandemPhone.HostOnly`: contact ids starting with a
+    `contact … host` line of `dist/exceptions.txt`: judy, panam, river,
+    kerry; the game marks no contact as romance or lifepath,
+    engine-knowledge §13.23;
     lifepath contacts: none named yet), Judy's or Panam's main-story calls
     included. A guest apart from the host (not grouped for quests, or not
     linked with it: beyond 150 m, 190 m to leave) may only answer a call
@@ -323,8 +324,8 @@ story restrict` (report), `story restrict on|off REC` (a test
       holds a turret, unless a quest holds the takeover:
       [`remote-views.md`](remote-views.md)), a camera
       animation (the CameraAnimation tag), another world, or a
-      moment the moment list marks watch (`moments.txt`, tandem.ini
-      `moment_watch`: by the scene it plays, a quest phase that runs, its
+      moment the moment list marks watch (the `moment` lines of
+      `exceptions.txt`: by the scene it plays, a quest phase that runs, its
       tracked journal path; `play` there keeps a cutscene and the camera
       animation played; [`scripted-moments.md`](scripted-moments.md), "The
       moment list"; `TandemStory.MomentListed`, four times a second). A
@@ -427,7 +428,7 @@ lifted`). One notice per moment: none for (a) and (b), `Spectate-Taken`
       each of (a) to (e), back at once when it ends, a moment not shared,
       private, apart, left, lifted; a ride that leaves without the guest;
       the list's verdicts in the reasons), `tests/moments_test.cpp` (keys,
-      lines, which entry decides, the shipped `moments.txt`),
+      lines, which entry decides, the shipped `exceptions.txt`),
       `tests/referee_test.cpp` (a moment and
       a moment to watch are the host's word, spectating a guest's),
       `tests/presence_test.cpp`; mock player story verb `moment on [watch]
@@ -456,9 +457,9 @@ test watch|play|off`.
   - _Private scenes_ (`engine/scenes.cpp`, design §2.12): each game
     classifies the scene it plays from the scene resource's category tag
     and actors: Minor (chats, open-world and minor one-to-one scenes),
-    Romance (a `private_actors` partner, or a joytoy, alone with V: in a
-    side, minor or other quest's scene, or an open-world one), Marked
-    (listed in `private_scenes`). Romance and Marked are private: the
+    Romance (an `actor … private` partner of `exceptions.txt`, alone with
+    V: in a side, minor or other quest's scene, or an open-world one),
+    Marked (a `scene … private` line). Romance and Marked are private: the
     others' puppets near that player fade out, and the others see the
     player "busy", standing where the scene began and idling on its own
     animation graph (no pose sent), with no hold or offer. A Minor scene is
@@ -474,8 +475,8 @@ test watch|play|off`.
   - _Scene replay_ (the scene's actors, voices and Johnny for a guest; `scene_replay = on`): [`scene-replay.md`](scene-replay.md).
   - _Whose phases wait_ (`quest-carryover.md`, "Whose gig is it"): the
     freeze holds the phases this game does not own. Story phases are the
-    host's for the whole session. A gig's phase (one under a resource of
-    `quest_freeze_gigs`, until spike C2 gives a better test) waits while
+    host's for the whole session. A gig's phase (one under a `phase … gig`
+    resource of `exceptions.txt`, until spike C2 gives a better test) waits while
     the guest is grouped with the host and runs while it is apart, when
     the gig signals held meanwhile are given back. **Always grouped
     today** (`TandemStorySystem.SetApart` is for the regions work; the
@@ -582,8 +583,8 @@ test watch|play|off`.
       (`ScriptableDeviceComponentPS.FinalizeGetActions`:
       `SetInactiveWithReason`). The rest (taken, too far, missing, busy) is
       of the moment and asked again.
-    - _The safety valve_: `tandem.ini` `quest_interact_hostonly` and
-      `quest_interact_allow`, TweakDB records of objects (host only always;
+    - _The safety valve_: the `interact … host` and `interact … allow`
+      lines of `exceptions.txt`, TweakDB records of objects (host only always;
       the host always does it, even unmarked or casting). **Empty by
       default, and they should stay empty**: an entry means the generic
       rule missed something, which is a bug to report.
@@ -717,7 +718,7 @@ openworld.hpp`, `engine/mappins.cpp`, the freeze's activity class in
     - _Dogtown_ (decided by the user 2026-12-06: Phantom Liberty's open
       world follows the city's rules; engine facts §13.168): its quest
       phases are classed as the city's twins (`openworld::ClassOf`, the
-      lists `kWorldPhases`, `kActivityPhases` the freeze reads). Running on
+      `phase` lines of `exceptions.txt` the freeze reads). Running on
       a frozen guest, as the city's communities, vendors and fixers: its
       communities (`ep1_community`), vendors (`ep1_vendors`), Mr. Hands'
       calls and scenes (`mr_hands_fixers_loop`,
@@ -926,7 +927,7 @@ story phase`). The signals the freeze holds are never given back on the
   way home: the leave drops them (`TandemStory.FreezeDrop`, its count
   logged) before our own save loads, so none runs on the host's facts.
 - **The open world reads the story's progress.** The phases a frozen
-  guest keeps running (`openworld::kWorldPhases`: the city's and Dogtown's
+  guest keeps running (`phase … world` of `exceptions.txt`: the city's and Dogtown's
   communities, vendors and fixers, Dogtown's gate; "Open-world
   activities") read facts the story writes and build the city from them.
   The catalogue counts every phase under `base\open_world\` and

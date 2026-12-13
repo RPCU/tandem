@@ -223,6 +223,14 @@ constexpr Info kCatalogue[] = {
     {"stealth scaling", Degraded, State,
      "the session's stealth scaling does not take on our V: the NPCs our game runs notice it at "
      "single-player speed"},
+    // The exception file (dist/exceptions.txt; plugin exceptions.cpp).
+    {"story exception stale", Degraded, Fallback,
+     "an entry of the exception file names nothing this game has (a path, a record): it is not "
+     "applied, and the moment it was written for goes by the general rule"},
+    // The routers' node classes by RTTI (engine/quests.cpp, story::Router).
+    {"quest routers", Degraded, State,
+     "a story phase that only gates the open world is not told from the story: what it starts "
+     "(Dogtown's vendors, encounters, activities and gigs) waits on a guest as the story does"},
 };
 
 std::size_t OrderOf(std::string_view id) {

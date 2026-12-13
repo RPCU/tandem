@@ -18,6 +18,7 @@
 #include "engine/scenes.hpp"
 #include "engine/scenetest.hpp"
 #include "engine/storychoices.hpp"
+#include "exceptions.hpp"
 #include "log.hpp"
 #include "mods.hpp"
 #include "runtime.hpp"
@@ -49,38 +50,23 @@ RTTI_MAP_TYPE_NAME(CRUID, "CRUID");
 }
 
 namespace tandem::plugin {
-void LoadMoments(const std::filesystem::path &file) {
+void SetMoments(const exceptions::List &exceptions) {
   const auto hash = [](std::string_view path) -> std::uint64_t {
     return RED4ext::ResourcePath(std::string(path).c_str()).hash;
   };
   auto &list = Story::Get().Moments();
   list.Clear();
-  std::size_t fromFile = 0;
-  if (std::ifstream in(file); in) {
-    std::string line, error;
-    for (int number = 1; std::getline(in, line); ++number) {
-      if (auto entry = moments::ParseLine(line, hash, error)) {
-        list.Add(std::move(*entry));
-        ++fromFile;
-      } else if (!error.empty()) {
-        log::Warn("moments: {} line {}: {}", file.filename().string(), number, error);
-      }
-    }
+  for (const auto &line : exceptions.Entries()) {
+    if (line.kind != exceptions::Kind::Moment)
+      continue;
+    std::string error;
+    if (auto entry = moments::OfException(line, hash, error))
+      list.Add(std::move(*entry));
+    else
+      log::Warn("moments: {}: {}", line.key, error);
   }
-  const auto &config = Runtime::Get().config;
-  for (const auto *keys : {&config.momentWatch, &config.momentPlay})
-    for (const auto &key : *keys) {
-      std::string error;
-      const auto verdict =
-          keys == &config.momentWatch ? moments::Verdict::Watch : moments::Verdict::Play;
-      if (auto entry = moments::ParseKey(key, verdict, hash, error))
-        list.Add(std::move(*entry));
-      else
-        log::Warn("moments: tandem.ini {}: {}", key, error);
-    }
   engine::SetPhaseNotes(list.HasPhases());
-  log::Info("moments: {} marked moment(s) ({} from {}, {} from tandem.ini){}", list.Size(),
-            fromFile, file.filename().string(), list.Size() - fromFile,
+  log::Info("moments: {} marked moment(s){}", list.Size(),
             list.HasPhases() ? "; quest phases noted as they run" : "");
 }
 
@@ -1277,15 +1263,25 @@ struct TandemStory : Red::IScriptable {
               reach.distance, reach.claimOff, reach.ok ? "in reach" : "too far");
     return reach.ok;
   }
-  // The safety valve (tandem.ini): 1 the record is in quest_interact_hostonly,
-  // 2 in quest_interact_allow, 0 neither (the default for everything).
+  // The safety valve (the exception file's `interact` lines): 1 the record
+  // is one only the host's V may use (host), 2 one a guest's use is always
+  // asked for (allow), 0 neither (the default for everything).
   static std::int32_t InteractOverride(Red::TweakDBID record) {
-    const auto &config = Runtime::Get().config;
-    const auto in = [&](const std::vector<std::string> &names) {
-      return std::ranges::any_of(
-          names, [&](const std::string &name) { return Red::TweakDBID(name) == record; });
-    };
-    return in(config.questInteractHostOnly) ? 1 : in(config.questInteractAllow) ? 2 : 0;
+    const auto list = Exceptions();
+    bool allow = false;
+    for (const auto &entry : list->Entries()) {
+      if (entry.kind != exceptions::Kind::Interact || Red::TweakDBID(entry.key) != record)
+        continue;
+      if (entry.verdict == "host")
+        return 1;
+      allow = true;
+    }
+    return allow ? 2 : 0;
+  }
+  // A phone contact whose calls and texts are the host's alone (the
+  // exception file's `contact` lines: the romance partners).
+  static bool HostOnlyContact(Red::CString contact) {
+    return exceptions::HostOnlyContact(*Exceptions(), contact.c_str());
   }
   // Would the action of class `action`, on an entity of class `entity` with
   // state `state`, cast its doer in a workspot (engine/casts.hpp)? 1 yes,
@@ -1414,7 +1410,7 @@ struct TandemStory : Red::IScriptable {
                                  .listed = Story::Get().Listed()});
   }
   // Host, four times a second before SpectateMoment: what the moment list
-  // (moments.txt, tandem.ini moment_watch / moment_play) says of our V now,
+  // (the exception file's `moment` lines, tandem.ini's too) says of our V now,
   // from the scene it plays, the quest phases that ran lately and `quest`,
   // its tracked journal entry's path (0 none, 1 watch, 2 play). Kept for
   // SpectateReasons; a change is logged with the entry that decided.
@@ -2312,6 +2308,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(AnswerInteract);
   RTTI_METHOD(InteractInReach);
   RTTI_METHOD(InteractOverride);
+  RTTI_METHOD(HostOnlyContact);
   RTTI_METHOD(ActionCasts);
   RTTI_METHOD(SceneCasts);
   RTTI_METHOD(BackstopRefuses);

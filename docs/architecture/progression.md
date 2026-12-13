@@ -646,7 +646,7 @@ content at home"): the record notes each of the guest's own completions
 with the rewards its own world paid for it, and the trip home, or a later
 load that gives the record, makes each stand in the join's save's world
 (`OwnContent.reds`). A guest's own gigs run apart from the host (the
-street stories are gig phases, core `openworld::kGigPhases`, and
+street stories are gig phases, `phase … gig` of `dist/exceptions.txt`, and
 `SetApart` follows the same lead as the NCPD activities, `OpenWorld.reds`;
 not yet run in game), as NCPD hustles and other open-world activities do.
 

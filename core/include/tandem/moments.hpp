@@ -2,15 +2,17 @@
 
 // The moment list (docs/architecture/scripted-moments.md, "The moment
 // list"): a scripted moment found broken in game is marked by the host's
-// scene, quest phase or tracked journal entry, without a code change, in
-// dist/moments.txt (shipped next to tandem.dll as moments.txt) or tandem.ini
-// (moment_watch, moment_play). Rules only: the plugin hashes resource paths
-// and reads what its game plays.
+// scene, quest phase or tracked journal entry, without a code change: the
+// `moment` lines of the exception file (dist/exceptions.txt, shipped next
+// to tandem.dll; tandem/exceptions.hpp) and of tandem.ini (`exception =`).
+// Rules only: the plugin hashes resource paths and reads what its game plays.
 //   watch: the guests that share the host's moment watch it through the
 //          host's eyes (spectating, reason d), whatever the generic rule says;
 //   play:  a cutscene or the quest's camera in it is not watched: the guests
 //          keep their own eyes (scene replay shows the actors). Another world
 //          and a ride the guest cannot follow are watched all the same.
+
+#include "tandem/exceptions.hpp"
 
 #include <cstdint>
 #include <optional>
@@ -40,9 +42,10 @@ using PathHash = std::uint64_t (*)(std::string_view path);
 // nullopt and `error` set when it is none of these.
 std::optional<Entry> ParseKey(std::string_view key, Verdict verdict, PathHash hash,
                               std::string &error);
-// A line of moments.txt: `watch KEY [# why]` or `play KEY [# why]`. Blank
-// lines and comments: nullopt, `error` empty.
-std::optional<Entry> ParseLine(std::string_view line, PathHash hash, std::string &error);
+// A `moment` line of the exception file (`moment KEY watch|play`): its
+// entry, the line's why as its note. nullopt and `error` set for another
+// kind or a key that is none of the above.
+std::optional<Entry> OfException(const exceptions::Entry &line, PathHash hash, std::string &error);
 
 // What the host's V is in now.
 struct Now {

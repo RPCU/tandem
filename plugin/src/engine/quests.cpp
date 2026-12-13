@@ -40,14 +40,14 @@
 //
 // Which phases freeze: every phase but the root and the open-world ones
 // (Codeware's list, src/App/Quest/QuestPhaseRegistry.cpp:12-20, Dogtown's
-// twins of it, V's homes' interactions: core's openworld::kWorldPhases;
-// plus tandem.ini quest_freeze_allow), and any phase under an
+// twins of it, V's homes' interactions: the exception file's `phase … world`
+// lines, dist/exceptions.txt), and any phase under an
 // open-world one
 // (by node path prefix, as Codeware's IsRelatedQuestNodePath). A phase is
 // recognised as open-world from its own resource or from an ancestor in
 // the context's phase stack (ExecuteGraph pushes each phase it runs). The
-// fixers' gigs (core's openworld::kGigPhases, the street stories, plus
-// tandem.ini quest_freeze_gigs) run apart from the host. A router (a story
+// fixers' gigs (the street stories: its `phase … gig` lines) run apart from
+// the host. A router (a story
 // phase whose graph, read as it is met, only gates the open world: core's
 // story::Router) runs its own nodes; each phase it starts is classed by
 // itself. The side
@@ -136,7 +136,7 @@ constexpr std::uint8_t kRefused = 1; // the engine's own "nothing here" (see abo
 // apart or leading, the host's while grouped with it, when ours wait as our
 // gigs do, and their held signals are given back when we are apart) and V's
 // homes, Night City's and Dogtown's alike: core's lists
-// (openworld::kWorldPhases, kActivityPhases; docs/architecture/story.md,
+// (the exception file's `phase` lines; docs/architecture/story.md,
 // "Open-world activities").
 
 // The side characters where they live (Viktor, Misty, Judy, Kerry, the
@@ -219,6 +219,9 @@ std::uint32_t g_phaseNodeResource = 0;
 // questPhaseNodeDefinition.phaseGraph (handles: their instance first).
 std::array<RED4ext::CClass *, story::kGatingNodes.size()> g_gating{};
 std::uint32_t g_resourceGraph = 0, g_graphNodes = 0, g_phaseGraph = 0;
+// All of them found (CheckQuests; feature `quest routers`): until then, and
+// when one is missing, no phase is read as a router.
+std::atomic_bool g_routers{false};
 constexpr std::uint32_t kMaxGraphNodes = 4096;
 // Ownership (docs/architecture/quest-carryover.md, "Whose gig is it"): a
 // phase this game does not own waits. Story phases are the host's for the
@@ -248,7 +251,7 @@ using Owner = story::FreezePhase;
 
 std::mutex g_lock;                         // everything below
 std::set<std::uint64_t> g_allowed;         // open-world resource path hashes
-std::set<std::uint64_t> g_gigs;            // gig resource path hashes (tandem.ini)
+std::set<std::uint64_t> g_gigs;            // gig resource path hashes
 std::set<std::uint64_t> g_activityPhases;  // open-world activity resource path hashes
 std::set<std::uint64_t> g_characterPhases; // the side characters' resource path hashes
 std::vector<Path> g_openPrefixes;          // node paths of open-world phases met
@@ -762,7 +765,8 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
   }
   GraphRead rootGraph, inlineGraph;
   bool gating = false;
-  if (owner == Owner::Story) {
+  const bool routers = g_routers.load(std::memory_order_relaxed);
+  if (owner == Owner::Story && routers) {
     if (!rootKnown)
       rootGraph = ReadRouterGraph(GraphOfPhase(phaseAddress));
     if (inlineStart && !inlineKnown)
@@ -772,7 +776,7 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
   {
     std::lock_guard _(g_lock);
     bool router = false;
-    if (owner == Owner::Story) {
+    if (owner == Owner::Story && routers) {
       router = rootKnown ? *rootKnown : RouterOf(rootGraph, false);
       if (!rootKnown && g_routerPaths.emplace(pathHash, router).second && router)
         lines.push_back(std::format("quest: open-world router phase {:#x} (resource {:#x}) runs "
@@ -1027,25 +1031,28 @@ int GiveBack(const std::vector<Held> &held) {
 }
 } // namespace
 
+void SetFreezePhases(const std::vector<std::string> &world, const std::vector<std::string> &gigs,
+                     const std::vector<std::string> &activities) {
+  const auto hashes = [](const std::vector<std::string> &paths) {
+    std::set<std::uint64_t> out;
+    for (const auto &path : paths)
+      out.insert(RED4ext::ResourcePath(path.c_str()).hash);
+    return out;
+  };
+  auto allowed = hashes(world), gig = hashes(gigs), activity = hashes(activities);
+  std::set<std::uint64_t> characters;
+  for (const auto *path : kCharacters)
+    characters.insert(RED4ext::ResourcePath(path).hash);
+  std::lock_guard _(g_lock);
+  g_allowed = std::move(allowed);
+  g_gigs = std::move(gig);
+  g_activityPhases = std::move(activity);
+  g_characterPhases = std::move(characters);
+}
+
 bool InstallQuestFreeze(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle,
-                        const std::vector<std::string> &allow, const std::vector<std::string> &gigs,
                         bool freeze) {
   g_freezeAllowed = freeze;
-  {
-    std::lock_guard _(g_lock);
-    for (const auto *path : tandem::openworld::kWorldPhases)
-      g_allowed.insert(RED4ext::ResourcePath(path).hash);
-    for (const auto &path : allow)
-      g_allowed.insert(RED4ext::ResourcePath(path.c_str()).hash);
-    for (const auto *path : tandem::openworld::kGigPhases)
-      g_gigs.insert(RED4ext::ResourcePath(path).hash);
-    for (const auto &path : gigs)
-      g_gigs.insert(RED4ext::ResourcePath(path.c_str()).hash);
-    for (const auto *path : tandem::openworld::kActivityPhases)
-      g_activityPhases.insert(RED4ext::ResourcePath(path).hash);
-    for (const auto *path : kCharacters)
-      g_characterPhases.insert(RED4ext::ResourcePath(path).hash);
-  }
   g_target = Find<void *>(feature::kQuestNodes, "the quest phase's ExecuteNode", kExecuteNode);
   if (!g_target) {
     FeatureOff(feature::kQuestFreeze, "no quest node hook");
@@ -1110,27 +1117,40 @@ bool CheckQuests() {
   g_phaseNodeResource = started ? started->valueOffset : 0;
   if (!g_phaseNodeResource)
     missing += std::format("{}{}.phaseResource", missing.empty() ? "" : ", ", kPhaseNode);
-  // The routers' (story::Router): the gating classes and the graphs' fields.
+  // The routers' (story::Router): the gating classes and the graphs' fields,
+  // each looked up by name. One missing: the router rule is off by its own
+  // id (`quest routers`), the freeze stays: what a router starts then waits
+  // as the story's (Dogtown's open world on a guest).
+  std::string noRouter;
   for (std::size_t i = 0; i < story::kGatingNodes.size(); ++i) {
     g_gating[i] = rtti->GetClass(story::kGatingNodes[i].data());
     if (!g_gating[i])
-      missing += std::format("{}{}", missing.empty() ? "" : ", ", story::kGatingNodes[i]);
+      noRouter += std::format("{}{}", noRouter.empty() ? "" : ", ", story::kGatingNodes[i]);
   }
   const auto offsetOf = [&](const char *cls, const char *prop) -> std::uint32_t {
     auto *type = rtti->GetClass(cls);
     const auto *field = type ? type->GetProperty(prop) : nullptr;
     if (!field)
-      missing += std::format("{}{}.{}", missing.empty() ? "" : ", ", cls, prop);
+      noRouter += std::format("{}{}.{}", noRouter.empty() ? "" : ", ", cls, prop);
     return field ? field->valueOffset : 0;
   };
   g_resourceGraph = offsetOf("graphGraphResource", "graph");
   g_graphNodes = offsetOf("graphGraphDefinition", "nodes");
   g_phaseGraph = offsetOf(kPhaseNode, "phaseGraph");
+  if (noRouter.empty()) {
+    g_routers = true;
+    FeatureOn(feature::kQuestRouters);
+  } else {
+    FeatureOff(feature::kQuestRouters,
+               std::format("no RTTI class or field {}: no phase is read as a router, Dogtown's "
+                           "open world waits on a frozen guest",
+                           noRouter));
+  }
   if (!nodes)
     FeatureOff(f, "the quest node hook's layouts differ from 2.51");
   else if (!missing.empty())
     FeatureOff(f, std::format("no RTTI class {}: a frozen guest's side characters would write "
-                              "its story or talk to its V, or Dogtown's open world wait",
+                              "its story or talk to its V",
                               missing));
   else if (replay)
     FeatureOn(f);

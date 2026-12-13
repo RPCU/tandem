@@ -31,7 +31,7 @@ inline constexpr std::int32_t kClassNone = 0, // no scene node seen lately, or n
     kClassImportant = 1,                      // the story's: the host's scene stage
     kClassMinor = 2,                          // a minor conversation: listened in
     kClassRomance = 3,                        // a romance partner alone, a joytoy: private
-    kClassMarked = 4;                         // tandem.ini private_scenes lists it: private
+    kClassMarked = 4;                         // a `scene … private` exception: private
 
 // Who hears what of a listen-in scene, from the speaker's body.
 inline constexpr float kSubtitleMetres = 20.f;

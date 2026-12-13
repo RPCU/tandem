@@ -50,27 +50,25 @@
 //   spectate = on        ; guest: off: in the host's scripted moments (scenes,
 //                        ; quest rides, set pieces) you keep playing your own V
 //                        ; instead of watching through the host's camera
-//   moment_watch = , moment_play =  ; host: scripted moments marked by hand
-//                        ; (comma-separated keys scene:PATH, phase:PATH or
-//                        ; quest:TEXT; docs/architecture/scripted-moments.md,
-//                        ; "The moment list"), added to moments.txt's
 //   scene_kbps = 80      ; with scene_replay, host: what a scene's streams (bodies,
 //                        ; the camera) may take on a guest's link, 8 to 2000
 //   scene_voice_gender = on ; with scene_replay, guest: a V's line plays the
 //                        ; recording of that V's body (on: the line's gender
 //                        ; field as locVoiceTagGender, male 1, female 2;
 //                        ; swapped: female 1, male 2; off: the game picks)
-//   private_actors = judy, panam, river, kerry, meredith  ; romance partners
-//   private_scenes = , public_scenes =  ; scene resource paths, comma-separated
-//   quest_freeze_gigs =  ; gig phase resources: they wait only while grouped
-//   quest_freeze_allow = ; more open-world phase resources that keep running
-//                        ; on a frozen guest (resource paths, comma-separated)
+//   exception = KIND KEY VERDICT  ; one more line of exceptions.txt (shipped
+//                        ; beside tandem.dll: what of the story is told by
+//                        ; name, docs/architecture/story-coop.md, "The
+//                        ; exception rule"); may repeat. The older list keys
+//                        ; (quest_freeze_allow, quest_freeze_gigs,
+//                        ; private_actors, private_scenes, public_scenes,
+//                        ; quest_interact_hostonly, quest_interact_allow,
+//                        ; moment_watch, moment_play) still read, each item
+//                        ; as such a line; private_actors replaces the
+//                        ; shipped actors
 //   quest_interact = on  ; off: a guest's use of the host's objects stays in its
 //                        ; own world (docs/architecture/story.md, "Quest
 //                        ; interactions")
-//   quest_interact_hostonly = , quest_interact_allow =  ; TweakDB records of
-//                        ; objects whose choices the host must do, or may always
-//                        ; do for a guest: a safety valve, keep them empty
 //   log = info           ; warn | info | debug (log.hpp): info is quiet (the
 //                        ; session's life, a minute's traffic and frame cost);
 //                        ; debug adds every puppet, proxy, hit and shot
@@ -225,13 +223,14 @@ struct Config {
   std::uint32_t observerCaptures{30};
   std::uint32_t observerMaxMb{1024};
   bool questFreeze{true};
-  std::vector<std::string> questFreezeAllow;
-  std::vector<std::string> questFreezeGigs; // gig phase resources (ours while apart)
+  // Lines added to the exception file's (exceptions.cpp; `exception = …`
+  // and the older list keys); actorsReplaced: private_actors was given, the
+  // shipped actors are dropped first.
+  std::vector<std::string> exceptions;
+  bool actorsReplaced{false};
   // Quest interactions (Interact.reds): a guest's use of the host's objects
-  // goes to the host's game. The override lists (TweakDB record names) are
-  // empty by default and should stay so: the host's game judges each choice.
+  // goes to the host's game, which judges each choice.
   bool questInteract{true};
-  std::vector<std::string> questInteractHostOnly, questInteractAllow;
   // Scene privacy (engine/scenes.cpp): private scenes are not watched.
   bool scenePrivacy{true};
   bool sceneReplay{true};
@@ -243,8 +242,6 @@ struct Config {
   // A guest in the host's scripted moment watches it through the host's
   // camera, its own V parked (docs/architecture/story.md, "Spectating").
   bool spectate{true};
-  // The moment list's keys from tandem.ini (moments.txt has the rest).
-  std::vector<std::string> momentWatch, momentPlay;
   // A guest grouped with the host loads the quest prefabs the host's quests
   // have on (docs/architecture/story.md, "Quest prefabs"); the host sends
   // them whatever this says.
@@ -256,8 +253,6 @@ struct Config {
   std::uint32_t sceneKbps{0};
   // A V's line on a guest: 0 the game picks, 1 locVoiceTagGender, 2 swapped.
   std::uint8_t sceneVoiceGender{1};
-  std::vector<std::string> privateActors{"judy", "panam", "river", "kerry", "meredith", "joytoy"};
-  std::vector<std::string> privateScenes, publicScenes;
   // How the host's own time dilations are played (Time.reds): its world in
   // bubbles only (false), or the whole single-player slow motion with what
   // is shared exempted (true).

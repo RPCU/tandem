@@ -1,0 +1,116 @@
+# The exception file (docs/architecture/story-coop.md, "The exception rule"):
+# what of the story tandem tells by name, because no signal of the game
+# tells it apart. Read by every game at start, beside tandem.dll; the same
+# file on every game of a session. An entry is allowed only with the
+# research section that records the general attempt that failed, and goes
+# when a signal is found: this file only shrinks.
+#
+#   KIND KEY VERDICT  # why; the date; the section of the failed attempt
+#
+#   moment   scene:PATH | phase:PATH | quest:TEXT   watch | play
+#   phase    a .questphase resource path            world | activity | gig
+#   actor    a piece of a scene actor's name        private
+#   contact  the start of a phone contact's id      host
+#   scene    a .scene resource path                 private | public
+#   interact a TweakDB record's name                host | allow
+#
+# tandem.ini adds lines without touching this file:
+#   exception = phase base\...\NAME.questphase world
+# An entry the running game cannot resolve is not applied and is said
+# (the fallback "story exception stale"). task exceptions:check resolves
+# every entry in the game's data.
+
+# ---- Scripted moments the posture rule gets wrong (scripted-moments.md,
+# "The moment list"): watch, the guests sharing it see it through the
+# host's eyes; play, they keep their own in a cutscene that plays well.
+# A scene decides before a phase, a phase before a quest (a piece of the
+# host's tracked journal path, lower case). A hash as the log writes it
+# (0x...) stands for a path.  on the host
+# logs its scene, its running phases and its tracked path.
+# Examples (not entries):
+#   moment scene:base\quest\...\NAME.scene watch  # the guest stood in a wall; 2026-12-01; §13.x
+#   moment quest:q101_ watch  # every objective of a quest whose ids start q101_; ...
+# No entries: no moment has been found broken in game (2026-12-13).
+
+# ---- Whose content a quest phase is to a guest whose own story waits
+# (story.md, "Open-world activities"): world, it always runs; activity, it
+# follows the group's leader; gig, it runs apart from the host; any phase
+# not listed (and not under a listed one) is the story's and waits. By the
+# journal's quest types a general rule differs on 823 of 3413 phases, and
+# nothing types World apart from Activity (§13.250).
+phase base\open_world\city_scenes\open_world_city_scenes.questphase world  # the open world (Codeware's open-world phases); 2026-12-06; §13.250
+phase base\open_world\community\global_phase\open_world_global_commuinity_phase.questphase world  # the open world (Codeware's open-world phases); 2026-12-06; §13.250
+phase base\open_world\fixers\open_world_fixers.questphase world  # the open world (Codeware's open-world phases); 2026-12-06; §13.250
+phase base\open_world\phases\city_entities\city_entities.questphase world  # the open world (Codeware's open-world phases); 2026-12-06; §13.250
+phase base\open_world\vendors\open_world_vendors.questphase world  # the open world (Codeware's open-world phases); 2026-12-06; §13.250
+phase base\quest\bugfixing\open_world_bugfixing.questphase world  # the open world (Codeware's open-world phases); 2026-12-06; §13.250
+phase ep1\openworld\community\ep1_community.questphase world  # Dogtown's twin of a city open-world phase; 2026-12-06; §13.250
+phase ep1\openworld\vendors\ep1_vendors.questphase world  # Dogtown's twin of a city open-world phase; 2026-12-06; §13.250
+phase ep1\openworld\fixers\mr_hands\phases\mr_hands_fixers_loop.questphase world  # Dogtown's twin of a city open-world phase; 2026-12-06; §13.250
+phase base\open_world\fixers\mr_hands\scenes\mr_hands_new_scenes_activators.questphase world  # Dogtown's twin of a city open-world phase; 2026-12-06; §13.250
+phase ep1\openworld\bugfixing\ep1_openworld_bugfixing.questphase world  # Dogtown's twin of a city open-world phase; 2026-12-06; §13.250
+phase ep1\openworld\combat_zone_gate\combat_zone_gate.questphase world  # Dogtown's twin of a city open-world phase; 2026-12-06; §13.250
+phase base\quest\minor_quests\mq000\phases\mq000_vs_apartment_interactions.questphase world  # V's homes: each player's own apartment interactions; 2026-11-19; §13.250
+phase base\quest\minor_quests\mq000\phases\mq000_vs_apartment_decorations.questphase world  # V's homes: each player's own apartment interactions; 2026-11-19; §13.250
+phase dlc\dlc6_apart\phases\dlc6_apart_judy_apartment.questphase world  # V's homes: each player's own apartment interactions; 2026-11-19; §13.250
+phase base\open_world\phases\prolog_roadblocks\lch_prolog_roadblocks.questphase world  # the city's open-world content that is no quest; 2026-12-06; §13.250
+phase base\open_world\phases\prolog_roadblocks\kab_prolog_roadblocks.questphase world  # the city's open-world content that is no quest; 2026-12-06; §13.250
+phase base\open_world\phases\prolog_roadblocks\nid_prolog_roadblocks.questphase world  # the city's open-world content that is no quest; 2026-12-06; §13.250
+phase base\open_world\metro\night_city_metro_nge.questphase world  # the city's open-world content that is no quest; 2026-12-06; §13.250
+phase base\open_world\metro\ue_metro\ue_metro_main.questphase world  # the city's open-world content that is no quest; 2026-12-06; §13.250
+phase base\open_world\community\city_centre\corpo_plaza\community\ultimate_edition_metro_community\arasaka_tower_metro.questphase world  # the city's open-world content that is no quest; 2026-12-06; §13.250
+phase base\open_world\community\city_centre\downtown\community\ultimate_edition_metro_community\downtown_metro.questphase world  # the city's open-world content that is no quest; 2026-12-06; §13.250
+phase base\open_world\community\heywood\glen\community\ultimate_edition_metro_community\glen_metro.questphase world  # the city's open-world content that is no quest; 2026-12-06; §13.250
+phase base\open_world\community\heywood\vista_del_rey\community\ultimate_edition_metro_community\vista_del_rey_metro.questphase world  # the city's open-world content that is no quest; 2026-12-06; §13.250
+phase base\open_world\community\heywood\wellsprings\community\ultimate_edition_metro_community\well_springs_metro.questphase world  # the city's open-world content that is no quest; 2026-12-06; §13.250
+phase base\open_world\community\pacifica\coastview\community\ultimate_edition_metro_community\pacifica_metro.questphase world  # the city's open-world content that is no quest; 2026-12-06; §13.250
+phase base\open_world\community\santo_domingo\arroyo\community\ultimate_edition_metro_community\arroyo_metro.questphase world  # the city's open-world content that is no quest; 2026-12-06; §13.250
+phase base\open_world\community\santo_domingo\rancho_coronado\community\ultimate_edition_metro_community\rancho_corronado_metro.questphase world  # the city's open-world content that is no quest; 2026-12-06; §13.250
+phase base\open_world\community\watson\arasaka_waterfront\community\ultimate_edition_metro_community\arasaka_waterfront_metro.questphase world  # the city's open-world content that is no quest; 2026-12-06; §13.250
+phase base\open_world\community\watson\little_china\little_china_community\ultimate_edition_metro_community\little_china_metro.questphase world  # the city's open-world content that is no quest; 2026-12-06; §13.250
+phase base\open_world\community\westbrook\charter_hill\ultimate_edition_metro_community\charter_hill_metro.questphase world  # the city's open-world content that is no quest; 2026-12-06; §13.250
+phase base\open_world\community\westbrook\japan_town\communities\ultimate_edition_metro_community\japan_town_metro.questphase world  # the city's open-world content that is no quest; 2026-12-06; §13.250
+phase base\open_world\phases\radio\open_world_radio.questphase world  # the city's open-world content that is no quest; 2026-12-06; §13.250
+phase base\open_world\phases\chats\open_world_chats.questphase world  # the city's open-world content that is no quest; 2026-12-06; §13.250
+phase base\open_world\fast_travel\open_world_fast_travel.questphase world  # the city's open-world content that is no quest; 2026-12-06; §13.250
+phase base\open_world\autodrive\autodrive.questphase world  # the city's open-world content that is no quest; 2026-12-06; §13.250
+phase base\open_world\passenger\phases\thepassenger.questphase world  # the city's open-world content that is no quest; 2026-12-06; §13.250
+phase base\open_world\delamain_taxi\phases\delamain_taxi.questphase world  # the city's open-world content that is no quest; 2026-12-06; §13.250
+phase base\open_world\vendors\vehicles_metaquest\phases\vehicles_metaquest.questphase world  # the city's open-world content that is no quest; 2026-12-06; §13.250
+phase base\open_world\vendors\vehicles_metaquest\phases\vehicles_metaquest_new.questphase world  # the city's open-world content that is no quest; 2026-12-06; §13.250
+phase base\open_world\phases\autofixer_spots\autofixer_spots_poi.questphase world  # the city's open-world content that is no quest; 2026-12-06; §13.250
+phase base\open_world\vendors\glamdocs.questphase world  # the city's open-world content that is no quest; 2026-12-06; §13.250
+phase base\open_world\scenes\ue_cats\wst_ue_cats.questphase world  # the city's open-world content that is no quest; 2026-12-06; §13.250
+phase base\open_world\minor_activities\open_world_minor_activities.questphase activity  # the NCPD scanner's activities: the leader's; 2026-12-06; §13.250
+phase ep1\openworld\sandbox_activities\ep1_sandbox_activities.questphase activity  # Dogtown's sandbox activities and world encounters: the leader's; 2026-12-06; §13.250
+phase ep1\openworld\world_encounters\ep1_world_encounters.questphase activity  # Dogtown's sandbox activities and world encounters: the leader's; 2026-12-06; §13.250
+phase base\open_world\combat_events\open_world_combat_events.questphase activity  # the city's combat and dynamic events: the leader's; 2026-12-06; §13.250
+phase base\open_world\combat_events\ce_living_city_pass.questphase activity  # the city's combat and dynamic events: the leader's; 2026-12-06; §13.250
+phase base\open_world\dynamic_events\open_world_dynamic_events.questphase activity  # the city's combat and dynamic events: the leader's; 2026-12-06; §13.250
+phase base\open_world\street_stories\street_stories.questphase gig  # the fixers' gigs (street stories): ours apart from the host, the host's while grouped; 2026-12-06; §13.250
+phase ep1\openworld\street_stories\ep1_street_stories.questphase gig  # the fixers' gigs (street stories): ours apart from the host, the host's while grouped; 2026-12-06; §13.250
+
+# ---- Romance partners, by a piece of their scene actor name: a side or
+# minor quest's scene with one of them alone is private (story.md, "Private
+# scenes"). The game marks no scene or contact as romance (§13.23).
+actor judy private  # romance partner; 2026-11-18; §13.23
+actor panam private  # romance partner; 2026-11-18; §13.23
+actor river private  # romance partner; 2026-11-18; §13.23
+actor kerry private  # romance partner; 2026-11-18; §13.23
+actor meredith private  # romance partner; 2026-11-18; §13.23
+actor joytoy private  # the joytoys' scenes; 2026-11-18; §13.23
+
+# ---- Phone contacts whose calls and texts are the host's alone (story.md,
+# "Calls and texts"), by the start of the contact's id. (`meredith`, listed
+# until 2026-12-13, was the start of no contact's id: hers is `stout`.)
+contact judy host  # romance partner: no contact type says so; 2026-11-18; §13.23
+contact panam host  # romance partner: no contact type says so; 2026-11-18; §13.23
+contact river host  # romance partner: no contact type says so; 2026-11-18; §13.23
+contact kerry host  # romance partner: no contact type says so; 2026-11-18; §13.23
+
+# ---- Scenes the classifier gets wrong (private: the others' puppets fade
+# out near it; public: shared as any scene). No entries.
+
+# ---- Quest objects the casting rule gets wrong (story.md): host, only
+# the host's V may use it; allow, a guest's use is asked of the host as any
+# other. No entries.

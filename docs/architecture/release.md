@@ -52,7 +52,7 @@ must look at.
 
 ```
 red4ext/plugins/tandem/   tandem.dll, tandem-report.exe, tandem.default.ini,
-                          moments.txt, INSTALL.md, INSTALL.fr.md, NOTICE.txt,
+                          exceptions.txt, INSTALL.md, INSTALL.fr.md, NOTICE.txt,
                           THIRD-PARTY-LICENSES.txt, LICENSE.txt
 r6/scripts/tandem/        *.reds
 r6/tweaks/tandem/         *.tweak
@@ -113,7 +113,7 @@ commit's `CMakeLists.txt` (and its tag, once there is one); it holds
 exactly the layout above (tandem's files exactly; each mod's main file,
 and the mods' files only in their folders), nothing a developer leaves
 behind; its scripts,
-tweaks, `tandem.default.ini`, `moments.txt`, `LICENSE`, `NOTICE` and both
+tweaks, `tandem.default.ini`, `exceptions.txt`, `LICENSE`, `NOTICE` and both
 guides are the commit's byte for byte; the default `tandem.ini` sets only
 `name = V`, `role = off`, `port = 27450` and `relay = relay.rpcu.io:27460`;
 `tandem.dll` and `tandem-report.exe` carry the build's name; both guides end

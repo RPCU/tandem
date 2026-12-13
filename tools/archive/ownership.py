@@ -1,7 +1,7 @@
 """Whose content a quest phase or a side character's conversation is, read
 from the game's own data alone (the journal and the quest graphs), against
-the verdicts tandem uses on 2.50 (core openworld::kWorldPhases and its
-lists, core/src/conversations.inc): a research aid for removing them
+the verdicts tandem uses on 2.50 (the phase lines of dist/exceptions.txt,
+core/src/conversations.inc): a research aid for removing them
 (research docs/research/engine/story.md §13.250).
 
 The generic rule tried for phases: a phase file's own kind is that of the
@@ -179,11 +179,12 @@ def sub_kinds(phase: str, stack: tuple = ()) -> frozenset:
 
 
 def today_lists():
-    text = (REPO / "core/include/tandem/openworld.hpp").read_text()
-    out = {}
-    for kind, name in (("World", "kWorldPhases"), ("Activity", "kActivityPhases"), ("Gig", "kGigPhases")):
-        body = text.split(f"std::array {name}{{")[1].split("};")[0]
-        out[kind] = {p.lower() for p in re.findall(r'R"\((.*?)\)"', body)}
+    # The exception file's phase lines (dist/exceptions.txt).
+    out = {"World": set(), "Activity": set(), "Gig": set()}
+    for line in (REPO / "dist/exceptions.txt").read_text().splitlines():
+        words = line.partition("#")[0].split()
+        if len(words) == 3 and words[0] == "phase":
+            out[words[2].capitalize()].add(words[1].lower())
     story = (REPO / "core/include/tandem/story.hpp").read_text()
     body = story.split("kGatingNodes{")[1].split("};")[0]
     out["Gating"] = set(re.findall(r'"(\w+)"', body))

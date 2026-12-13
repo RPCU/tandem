@@ -113,9 +113,8 @@ idle: …); recorder on|off; transform guard on|off (why); dismemberment guard h
   `docs/INSTALL.md` ("Every setting"); each is explained in the topic file it belongs to:
   role, address, port, name, `last_address` here; `relay`, `relay_token`,
   `join`, `code`, `direct` (`relay.md`); `level_gap` (`progression.md`); pose (`players.md`); story,
-  quest_freeze, quest_freeze_allow, `quest_freeze_gigs`, `quest_interact`
-  (`story.md`); scene_privacy, private_actors, private_scenes,
-  public_scenes, `scene_replay` (`scene-replay.md`); time_host
+  quest_freeze, `quest_interact`, `exception` (`story.md`,
+  `story-coop.md`); scene_privacy, `scene_replay` (`scene-replay.md`); time_host
   (`time.md`); `friendly_fire` (the host's session rule,
   `combat-coverage.md`); `enemy_scaling`, `enemy_scaling_health` (the
   host's too, `npcs.md`); `stealth_scaling` (the host's too, `stealth.md`); `link`, `pings` (`comms.md`); `notices`

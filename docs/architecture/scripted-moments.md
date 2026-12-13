@@ -84,11 +84,14 @@ The user's rule (2026-11-21): native co-op, no action needed.
 A moment the generic rule gets wrong is marked by hand, no code change
 (`core/include/tandem/moments.hpp`; tested in `tests/moments_test.cpp`):
 
-- **Where**: `dist/moments.txt`, shipped as `red4ext/plugins/tandem/moments.txt`
+- **Where**: the `moment` lines of the exception file
+  ([`story-coop.md`](story-coop.md), "The exception rule"):
+  `dist/exceptions.txt`, shipped as `red4ext/plugins/tandem/exceptions.txt`
   (the mod's, replaced by each update and by `task deploy`), lines
-  `watch KEY # why` or `play KEY # why`; and the host's `tandem.ini`
-  `moment_watch = KEY, KEY` / `moment_play = …` (the player's own). Read
-  once, at the plugin's load; the log says `moments: N marked moment(s)`.
+  `moment KEY watch  # why; date; §section` or `moment KEY play  # …`; and
+  the host's `tandem.ini` `exception = moment KEY watch` (the player's own;
+  the older `moment_watch`, `moment_play` still read). Read once, at the
+  plugin's load; the log says `moments: N marked moment(s)`.
 - **Keys**: `scene:PATH` (the scene the host's V plays), `phase:PATH` (a
   quest phase that ran a node in the last 3 s, or one of its ancestors: the
   phase holding a playing scene runs its node again and again), `quest:TEXT`
@@ -105,7 +108,7 @@ A moment the generic rule gets wrong is marked by hand, no code change
 - **Marking one found broken**: on the host, at the moment, `tools/game.sh
 cmd story moments` logs `moments: … now: scene 0x…, phases 0x… 0x…, quest
 …; verdict …`; pick the narrowest key (the scene), add the line to
-  `moments.txt` (or `moment_watch` to try it), restart the host's game.
+  `exceptions.txt` (or `exception =` to try it), restart the host's game.
   `story moments test watch|play|off` forces a verdict to try the path.
 - Shipped with no entry: nothing has been run in game.
 

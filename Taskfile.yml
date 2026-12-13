@@ -195,6 +195,11 @@ tasks:
     cmds:
       - python3 tools/degraded.py lint
 
+  exceptions:check:
+    desc: "The story's exception file (dist/exceptions.txt): every entry well formed, with its research section; resolved in the cached game archives and the generated indexes regenerated where the cache has them (-- --strict: a skipped check fails)"
+    cmds:
+      - python3 -I tools/exceptions.py check {{.CLI_ARGS}}
+
   coverage:check:
     desc: "Coverage map (docs/architecture/coverage.md): every row's scenarios exist, every scenario covers a row, kinds and the regression set match"
     cmds:
@@ -228,8 +233,8 @@ tasks:
       - rsync --protect-args -t build/windows/plugin/tandem.dll build/windows/plugin/tandem.pdb "{{.GAME_HOST}}:{{.PLUGIN_DIR}}/"
       # Never overwrite a tandem.ini already there: it is the player's.
       - rsync --protect-args -t --ignore-existing dist/tandem.ini "{{.GAME_HOST}}:{{.PLUGIN_DIR}}/"
-      # The moment list is ours (the player's own marks go in tandem.ini).
-      - rsync --protect-args -t dist/moments.txt "{{.GAME_HOST}}:{{.PLUGIN_DIR}}/"
+      # The exception file is ours (the player's own lines go in tandem.ini).
+      - rsync --protect-args -t dist/exceptions.txt "{{.GAME_HOST}}:{{.PLUGIN_DIR}}/"
       - rsync --protect-args -rt --delete scripts/tandem/ "{{.GAME_HOST}}:{{.SCRIPTS_DIR}}/"
       - rsync --protect-args -rt --delete tweaks/tandem/ "{{.GAME_HOST}}:{{.TWEAKS_DIR}}/"
 
@@ -370,6 +375,7 @@ tasks:
       - task: logic:check
       - task: scenarios:check
       - task: degraded:check
+      - task: exceptions:check
       - task: coverage:check
       - task: scripts:check
       - task: k8s:check

@@ -10,7 +10,7 @@
 //
 // No list of quests or objects anywhere: the host's game judges each
 // choice from its own data (Interact.reds, engine/casts.cpp). The override
-// lists of tandem.ini (quest_interact_hostonly, quest_interact_allow) are a
+// lines of the exception file (`interact … host`, `interact … allow`) are a
 // safety valve and stay empty.
 
 #include "tandem/lagcomp.hpp"

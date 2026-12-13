@@ -32,6 +32,7 @@ inline constexpr std::string_view kThirdPerson = "third-person mark";
 inline constexpr std::string_view kPoseStream = "pose stream";
 inline constexpr std::string_view kQuestNodes = "quest nodes";
 inline constexpr std::string_view kQuestFreeze = "quest freeze";
+inline constexpr std::string_view kQuestRouters = "quest routers";
 inline constexpr std::string_view kPrefabs = "quest prefabs";
 inline constexpr std::string_view kWorldNodes = "world nodes";
 inline constexpr std::string_view kWorkspots = "workspots";

@@ -493,6 +493,8 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-body-not-hidden", "a passer-by of your own game that another game replaces here (it may show again)");
     this.Text("Tandem-Degraded-Id-saves-unread", "reading every save for the co-op menu (your co-op campaign or your V from last time may be missing)");
     this.Text("Tandem-Degraded-Id-stealth-scaling", "the host's stealth scaling on your V (your own NPCs notice it at single-player speed)");
+    this.Text("Tandem-Degraded-Id-story-exception-stale", "an entry of exceptions.txt names nothing this game has (it is not applied)");
+    this.Text("Tandem-Degraded-Id-quest-routers", "Dogtown's open world for a guest (its vendors, activities and gigs wait with the story)");
     this.Text("Tandem-Session-JoinedOf", "Joined {1}'s session");
     this.Text("Tandem-Session-Joined", "Joined the co-op session");
     this.Text("Tandem-Session-YouLeft", "You left the co-op session");
@@ -1130,6 +1132,8 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-body-not-hidden", "un passant de votre propre partie qu'une autre partie remplace ici (il peut réapparaître)");
     this.Text("Tandem-Degraded-Id-saves-unread", "la lecture de chaque sauvegarde pour le menu coop (votre campagne coop ou votre V de la dernière fois peuvent manquer)");
     this.Text("Tandem-Degraded-Id-stealth-scaling", "la vigilance renforcée de l'hôte sur votre V (vos propres PNJ la repèrent à la vitesse du jeu en solo)");
+    this.Text("Tandem-Degraded-Id-story-exception-stale", "une entrée d'exceptions.txt ne désigne rien que ce jeu possède (elle n'est pas appliquée)");
+    this.Text("Tandem-Degraded-Id-quest-routers", "le monde ouvert de Dogtown pour un invité (ses vendeurs, activités et contrats attendent avec l'histoire)");
     this.Text("Tandem-Session-JoinedOf", "Vous avez rejoint la session de {1}");
     this.Text("Tandem-Session-Joined", "Vous avez rejoint la session coop");
     this.Text("Tandem-Session-YouLeft", "Vous avez quitté la session coop");

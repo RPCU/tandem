@@ -1,12 +1,14 @@
 // The moment list without the game (docs/architecture/scripted-moments.md,
-// "The moment list"): keys and lines as tandem.ini and moments.txt write
-// them, and which entry decides for what the host's V is in.
+// "The moment list"): keys and lines as the exception file writes them
+// (dist/exceptions.txt, `moment KEY watch|play`), and which entry decides
+// for what the host's V is in.
 
 #include "tandem/moments.hpp"
 
 #include <doctest/doctest.h>
 
 #include <fstream>
+#include <sstream>
 #include <string>
 
 using namespace tandem;
@@ -16,6 +18,14 @@ namespace {
 // first letter, never 0.
 std::uint64_t FakeHash(std::string_view path) {
   return path.empty() ? 0 : (path.size() << 8) | static_cast<unsigned char>(path.front());
+}
+
+// A `moment` line of the exception file, as the plugin reads it.
+std::optional<moments::Entry> Line(std::string_view text, std::string &error) {
+  const auto line = exceptions::ParseLine(text, error);
+  if (!line)
+    return std::nullopt;
+  return moments::OfException(*line, FakeHash, error);
 }
 } // namespace
 
@@ -46,20 +56,30 @@ TEST_CASE("moment list keys: scene and phase paths or hashes, a piece of the jou
   CHECK_FALSE(moments::ParseKey("scene:a.scene", Verdict::Watch, nullptr, error));
 }
 
-TEST_CASE("moments.txt lines: a verdict, a key, a comment") {
+TEST_CASE("moment lines of the exception file: a key, a verdict, a comment") {
   std::string error;
   const auto line =
-      moments::ParseLine("watch quest:q005_heist  # the AV crash: no seat", FakeHash, error);
+      Line("moment quest:q005_heist watch  # the AV crash: no seat; 2026-12-01", error);
   REQUIRE(line);
   CHECK(line->verdict == moments::Verdict::Watch);
+  CHECK(line->kind == moments::Kind::Quest);
   CHECK(line->note == "the AV crash: no seat");
-  CHECK_FALSE(moments::ParseLine("   # only a comment", FakeHash, error));
+  const auto play = Line("moment phase:0x20 play", error);
+  REQUIRE(play);
+  CHECK(play->verdict == moments::Verdict::Play);
+  CHECK(play->hash == 0x20);
+  CHECK_FALSE(Line("   # only a comment", error));
   CHECK(error.empty());
-  CHECK_FALSE(moments::ParseLine("", FakeHash, error));
+  CHECK_FALSE(Line("", error));
   CHECK(error.empty());
-  CHECK_FALSE(moments::ParseLine("skip quest:q001", FakeHash, error));
+  // Not a verdict of a moment; no verdict; not a moment's key; another kind.
+  CHECK_FALSE(Line("moment quest:q001 skip", error));
   CHECK_FALSE(error.empty());
-  CHECK_FALSE(moments::ParseLine("watch", FakeHash, error));
+  CHECK_FALSE(Line("moment quest:q001", error));
+  CHECK_FALSE(error.empty());
+  CHECK_FALSE(Line("moment npc:jackie watch", error));
+  CHECK_FALSE(error.empty());
+  CHECK_FALSE(Line("actor judy private", error));
   CHECK_FALSE(error.empty());
 }
 
@@ -67,9 +87,10 @@ TEST_CASE("the list's verdict: the scene before the phase before the quest, watc
   using moments::Verdict;
   std::string error;
   moments::List list;
-  for (const auto *line : {"watch quest:q005_", "play phase:0x20", "watch phase:0x21",
-                           "play scene:0x30", "watch scene:0x31", "play scene:0x31"})
-    list.Add(*moments::ParseLine(line, FakeHash, error));
+  for (const auto *line :
+       {"moment quest:q005_ watch", "moment phase:0x20 play", "moment phase:0x21 watch",
+        "moment scene:0x30 play", "moment scene:0x31 watch", "moment scene:0x31 play"})
+    list.Add(*Line(line, error));
   CHECK(list.Size() == 6);
   CHECK(list.HasPhases());
 
@@ -89,21 +110,24 @@ TEST_CASE("the list's verdict: the scene before the phase before the quest, watc
   CHECK(matched == nullptr);
 
   moments::List quests;
-  quests.Add(*moments::ParseLine("watch quest:q101", FakeHash, error));
+  quests.Add(*Line("moment quest:q101 watch", error));
   CHECK_FALSE(quests.HasPhases());
 }
 
-TEST_CASE("the shipped moments.txt parses whole") {
-  std::ifstream file(TANDEM_SOURCE_DIR "/dist/moments.txt");
+TEST_CASE("the shipped exception file's moment lines are moments") {
+  std::ifstream file(TANDEM_SOURCE_DIR "/dist/exceptions.txt");
   REQUIRE(file.good());
-  std::string line;
-  int number = 0;
-  while (std::getline(file, line)) {
-    ++number;
+  std::stringstream text;
+  text << file.rdbuf();
+  std::vector<std::string> errors;
+  const auto list = exceptions::Parse(text.str(), &errors);
+  CHECK(errors.empty());
+  for (const auto &entry : list.Entries()) {
+    if (entry.kind != exceptions::Kind::Moment)
+      continue;
     std::string error;
-    moments::ParseLine(line, FakeHash, error);
-    INFO("line " << number << ": " << line);
+    INFO("moment " << entry.key);
+    CHECK(moments::OfException(entry, FakeHash, error));
     CHECK(error.empty());
   }
-  CHECK(number > 0);
 }

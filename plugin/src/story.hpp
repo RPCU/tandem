@@ -4,6 +4,7 @@
 // (scripts/tandem/Story.reds through plugin/src/story_natives.cpp). Kept
 // apart from Runtime: the story has its own messages and its own script.
 
+#include "tandem/exceptions.hpp"
 #include "tandem/hostworld.hpp"
 #include "tandem/interact.hpp"
 #include "tandem/listen.hpp"
@@ -29,9 +30,9 @@
 #include <vector>
 
 namespace tandem::plugin {
-// Plugin load: the moment list from `file` (moments.txt next to the DLL)
-// and tandem.ini's moment_watch / moment_play (story_natives.cpp).
-void LoadMoments(const std::filesystem::path &file);
+// The moment list from the exception list's `moment` lines (exceptions.cpp:
+// at plugin load, and again when an entry went stale).
+void SetMoments(const exceptions::List &exceptions);
 
 // What the net thread tells the story script.
 struct StoryInbound {
@@ -133,7 +134,7 @@ public:
   // Host: a guest watches through our eyes (its kStorySpectating), moment
   // or not (reason e is no moment of ours): our view goes out meanwhile.
   bool &ViewWanted() { return m_viewWanted; }
-  // Host: the moment list (moments.txt and tandem.ini, read at load), what
+  // Host: the moment list (the exception file and tandem.ini, read at load), what
   // it says of our V now (MomentListed, four times a second), the entry that
   // said it, and cmd story moments test's override (None: the list's word).
   moments::List &Moments() { return m_moments; }

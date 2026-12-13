@@ -13,7 +13,7 @@
 // happens behind a short black (Curtain.reds), the carry of our V too; at
 // most one notice says why, only where the picture would confuse.
 //   - the host reads its own V four times a second, from the game's data
-//     (no list of quests; the moment list, moments.txt and tandem.ini,
+//     (no list of quests; the moment list, exceptions.txt and tandem.ini,
 //     marks a moment found broken), says the moment as kStoryMoment in its
 //     StoryState (Story.reds SendFlags), kStoryWatch with it for (a), (b),
 //     (d), and sends its camera's view every frame while the moment lasts

@@ -148,18 +148,12 @@ public class TandemPhone {
   // A contact whose calls and texts are the host's alone: romance is
   // private (story.md, story decisions). The game marks none (no contact
   // type, record or fact says romance or lifepath: research/engine/story.md
-  // §13.23), so this is a list of contact ids (a journal contact's last path
-  // segment, as calls name it), matched on their start: the romance
-  // partners of the scenes' own list (tandem.ini private_actors' default).
+  // §13.23), so they are lines of the exception file (dist/exceptions.txt,
+  // `contact NAME host`): a contact id (a journal contact's last path
+  // segment, as calls name it) matched on its start, by the plugin.
   // Lifepath contacts: none named yet (each call's contact is in the log).
   public static func HostOnly(contact: String) -> Bool {
-    let id = StrLower(contact);
-    for partner in ["judy", "panam", "river", "kerry", "meredith"] {
-      if StrBeginsWith(id, partner) {
-        return true;
-      }
-    }
-    return false;
+    return TandemStory.HostOnlyContact(contact);
   }
 
   // The contact a text's reply belongs to (its conversation's contact; ""
