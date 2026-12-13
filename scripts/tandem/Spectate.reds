@@ -753,6 +753,14 @@ public class TandemSpectate {
       // a moment later on the host's view.
       let curtain = this.m_story.Curtain();
       if IsDefined(curtain) && !curtain.IsClosed() {
+        // The camera came after the black's own limit lifted it
+        // (TandemCurtain.MaxClosed: a slow spawn, the first view late):
+        // black again for the cut, or our V stayed parked on its own
+        // picture for the whole moment (read offline, 2026-12-13).
+        if !curtain.Closing() {
+          curtain.Close(0.25);
+          TandemNative.Log("spectate: the camera came after the black lifted: black again for the cut");
+        }
         return;
       }
       this.m_cameraLive = true;

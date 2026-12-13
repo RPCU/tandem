@@ -713,6 +713,14 @@ public class TandemStorySystem extends ScriptableSystem {
           }
           break;
         case 10:
+          // The host's journal anew (our join, its load of a save): a story
+          // effect of its V we wear may be from the world it left, and no
+          // "off" comes for it. Off here; one it still has is said again
+          // when it next comes on.
+          if !this.m_isHost && ArraySize(this.m_effects) > 0 {
+            TandemNative.Log(s"story: \(ArraySize(this.m_effects)) story effect(s) worn with the host taken off: its journal starts anew");
+            this.TakeOffEffects();
+          }
           this.m_inSnapshot = true;
           ArrayClear(this.m_snapshotHashes);
           ArrayClear(this.m_snapshotStates);
