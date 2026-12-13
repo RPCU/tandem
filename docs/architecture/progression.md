@@ -510,7 +510,17 @@ and `VRecord.reds`:
    the guest's own world (the game's own, `QuickSave()`; a join from in
    game saves, then joins: `TandemHostWorld.SaveThenJoin`), unless its world
    was loaded for this join (the co-op menu's join, `HoldEarly`: the save
-   it loaded is that world). The save carries the session's stamp (Save
+   it loaded is that world) **and the game has a checkpoint of its
+   playthrough** (`HasLastCheckpoint`, the death menu's own test before
+   the same `LoadLastCheckpoint(true)`; `progress::OwnSaveOnDisk`,
+   `tests/saving_test.cpp`). A new V made for the join (Create a new V)
+   has none, and no save can be made of it while its story waits: no
+   overlay for that session (`host world`), it keeps its own world and the
+   old steps below, in place and free to save; its next join, by Your V
+   from last time, has the host's world. Before 2026-12-13 its leave
+   loaded nothing: the V and what it earned ended with the game (read
+   offline; `hostworld-checkpoint` and its hand check, not run). The save
+   carries the session's stamp (Save
    progression, below). A record waiting for the loaded V is given first
    (step 4's rounds, no save), and the session's record goes on with it.
    Then the baseline: its V's tier 1
@@ -587,7 +597,10 @@ in game: `hostworld-held-kept`. Not handled: a record whose save is gone
 waits for ever (held at each load, said once a game run); two records
 from the same save give the one the save is owed, else the newest (the
 other was another future of that V: since 2026-12-13 a session begun on a
-waiting record goes on with it, so none is made that way).
+waiting record goes on with it, so none is made that way). A join by Load game with a save that
+is not its playthrough's newest comes home to the newest
+(`LoadLastCheckpoint(true)`: the same playthrough's last), where the
+record waits for the joined save.
 
 The old steps (`leave = stay|save|reload`, below) are the path with
 `host_world = off`: the guest's world was never the host's, so it is put

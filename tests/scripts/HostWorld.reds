@@ -75,6 +75,11 @@ public abstract class VmStubsHostWorld {
   }
 
   // The trip home's rules answer what the test set; every call recorded.
+  // progress::OwnSaveOnDisk (its doctest: tests/saving_test.cpp).
+  public static func TandemSaveRules_OwnSaveOnDisk(savesOn: Bool, joinSaved: Int32, heldEarly: Bool, checkpoint: Bool) -> Bool {
+    return !savesOn || joinSaved > 0 || (heldEarly && checkpoint);
+  }
+
   public static func TandemWorldOverlay_HomeTick(now: Float, session: Bool, loadedForJoin: Bool, playing: Bool, blocked: Bool, saved: Int32, given: Bool) -> Int32 {
     TandemVmSetStr("home", s"\(session) \(loadedForJoin) \(playing)");
     return TandemVmGetInt("homeAction");

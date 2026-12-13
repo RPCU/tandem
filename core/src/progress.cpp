@@ -411,6 +411,10 @@ bool AsksGameLocks(bool guest, LeaveStep step) { return !guest && step == LeaveS
 
 bool OffersSave(bool wanted, LeaveMode mode) { return !wanted && mode == LeaveMode::Stay; }
 
+bool OwnSaveOnDisk(bool savesOn, std::int32_t joinSaved, bool heldEarly, bool checkpoint) {
+  return !savesOn || joinSaved > 0 || (heldEarly && checkpoint);
+}
+
 LeaveNotice NoticeOf(LeaveAction action, bool wanted, std::uint32_t left) {
   switch (action) {
   case LeaveAction::SaveFailed:
