@@ -1357,7 +1357,9 @@ private func TandemContinueCampaign() -> Void {
 // Esc goes up one of our pages instead of asking to quit.
 @wrapMethod(SingleplayerMenuGameController)
 protected cb func OnGlobalRelease(e: ref<inkPointerEvent>) -> Bool {
-  if IsDefined(this.m_tandem) {
+  // 2.51's mod verification popup holds the menu's input (the game's own
+  // handler returns at once): ours too, the page stays where it is.
+  if IsDefined(this.m_tandem) && !this.m_isInputBlockedByModVerifLoadingPopup {
     let back = this.m_tandem.Back(e);
     if back > 0 {
       e.Handle();
