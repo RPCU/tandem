@@ -351,6 +351,16 @@ For private scenes (`plugin/src/engine/scenes.cpp`,
   `GameObject.ToggleForcedVisibilityInAnimSystemEvent(owner, source,
 visible, transitionTime)` (final.reds:14006, a
   `ToggleVisibilityInAnimSystemEvent`, per source name). [2.5-untested]
+  **It is no fade** (2.51's scripts read, 2026-12-13): the event reaches
+  `AnimationSystemForcedVisibilityManager.ToggleForcedVisibilityInAnimSystem`
+  (final-2.51.reds:127334), which only has `AnimationSystem.SetForcedVisible`
+  animate an entity the camera does not see (§13.228 uses it for that).
+  `visible` false with no request of that entity returns at once; true adds
+  the source's request, after `transitionTime` when it is not 0 (a delayed
+  request, not a blend). Nothing of it changes what is drawn: a puppet
+  "faded" by it stays whole until its meshes are hidden
+  (`IVisualComponent.TemporaryHide`), and one shown is animated out of view
+  from then on. [2.51-offline]
 - To check in game: the log's `scenes: 0x… is private (…)` lines for a
   vendor chat, Judy's or Panam's romance scenes, a main quest scene with
   Judy (must be important); the category of a few known scenes.
