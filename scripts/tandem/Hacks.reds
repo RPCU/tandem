@@ -90,10 +90,6 @@ public class TandemHacks extends ScriptableSystem {
   // players' uploads on host NPCs, shown on our proxies.
   private let m_uploads: array<ref<TandemUpload>>;
   private let m_mirrored: array<ref<TandemMirroredEffect>>;
-  // Host: when each NPC last reacted to a guest's quickhack (one alert and
-  // trace per burst of effects).
-  private let m_alertedNpcs: array<Uint32>;
-  private let m_alertedAt: array<Float>;
   private let m_now: Float;
   private let m_you: Uint32;
   private let m_carMarks: array<ref<TandemCarMark>>;
@@ -170,8 +166,6 @@ public class TandemHacks extends ScriptableSystem {
     this.m_carHeld = null;
     ArrayClear(this.m_uploads);
     ArrayClear(this.m_mirrored);
-    ArrayClear(this.m_alertedNpcs);
-    ArrayClear(this.m_alertedAt);
   }
 
   // ---- who is who ----
@@ -458,30 +452,20 @@ public class TandemHacks extends ScriptableSystem {
   // The guest's game decides the trace (its V's combat and reveal state):
   // here the NPC is alerted either way.
   public func Victim(npc: ref<NPCPuppet>, id: Uint32, player: Uint32, effect: TweakDBID) -> Void {
-    let i = 0;
-    while i < ArraySize(this.m_alertedNpcs) {
-      if this.m_alertedNpcs[i] == id && this.m_now - this.m_alertedAt[i] < 2.0 {
-        return;
-      }
-      i += 1;
+    // One alert and trace per burst of effects (2 s), kept on the NPC
+    // itself: this runs inside its status effect event, and a spread lands
+    // on several NPCs in one frame, their events maybe at once (re.md
+    // §13.229): two of them pushing into one array of this system is the
+    // heap corruption of 2026-11-20 and 2026-12-06.
+    let last = npc.m_tandemHackAlertAt;
+    if last > 0.0 && this.m_now >= last && this.m_now - last < 2.0 {
+      return;
     }
     let puppet = TandemNpcs.PuppetOf(npc.GetGame(), player);
     if !IsDefined(puppet) || npc.IsDead() {
       return;
     }
-    let found = false;
-    i = 0;
-    while i < ArraySize(this.m_alertedNpcs) {
-      if this.m_alertedNpcs[i] == id {
-        this.m_alertedAt[i] = this.m_now;
-        found = true;
-      }
-      i += 1;
-    }
-    if !found {
-      ArrayPush(this.m_alertedNpcs, id);
-      ArrayPush(this.m_alertedAt, this.m_now);
-    }
+    npc.m_tandemHackAlertAt = this.m_now;
     NPCStatesComponent.AlertPuppet(npc);
     AIActionHelper.TryChangingAttitudeToHostile(npc, puppet);
     TandemNative.SendPlayerHack(player, id, t"AIQuickHack.HackRevealPosition", 1);
@@ -897,6 +881,11 @@ public abstract class TandemHacksTest {
   }
 }
 
+// Owner: when this NPC last reacted to another V's loud quickhack
+// (TandemHacks.Victim), in the session clock; 0: never.
+@addField(NPCPuppet)
+public let m_tandemHackAlertAt: Float;
+
 // Every upload to an NPC, as the game reports it to the target.
 @wrapMethod(ScriptedPuppet)
 protected cb func OnUploadProgressStateChanged(evt: ref<UploadProgramProgressEvent>) -> Bool {
@@ -976,7 +965,6 @@ public func OnStatPoolValueChanged(oldValue: Float, newValue: Float, percToPoint
 // Host: quickhack effects on our NPCs, for everyone (and a guest's alert).
 @wrapMethod(NPCPuppet)
 protected cb func OnStatusEffectApplied(evt: ref<ApplyStatusEffectEvent>) -> Bool {
-  TandemNative.HookRan(n"Hacks.NPCPuppet.OnStatusEffectApplied");
   let result = wrappedMethod(evt);
   TandemHacks.EffectApplied(this, evt);
   return result;
