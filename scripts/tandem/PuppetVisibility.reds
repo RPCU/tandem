@@ -14,7 +14,9 @@
 // though the camera does not see it: research engine/story.md, "Hiding a
 // puppet with a fade"): nothing on a hide, and a body shown again is animated
 // out of view from then on. Kept as it has run in game (a puppet's pose is
-// written where its body is animated); a drawn fade is still to find. The puppet stays in the world all along: its
+// written where its body is animated). The game's own drawn fade is the
+// dissolve event of its spawns (research engine/story.md): a native to
+// write, not run in game. The puppet stays in the world all along: its
 // marker, its movement and its holds (HoldPuppet) are not touched here.
 
 public class TandemHiddenPuppet {
