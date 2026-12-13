@@ -1934,6 +1934,13 @@ private:
     int tries{};
   };
   std::map<proto::TrafficId, TrafficHandoff> m_trafficHandoffs;
+  // Host: gives whose taker never answered (its retries spent: a game
+  // behind a loading screen), kept so that its late refusal still sends the
+  // vehicle back; gone with the vehicle's next hand-over.
+  std::map<proto::TrafficId, TrafficHandoff> m_trafficUnanswered;
+  // Host: a taker cannot run what it was given: back to its giver, or gone.
+  void RefuseTraffic(proto::TrafficId id, proto::PlayerId from, proto::PlayerId giver,
+                     proto::TrafficHandoverState state, std::vector<SessionEvent> &out);
   // Host: as InHandover, for a vehicle.
   bool TrafficInHandover(proto::TrafficId id, proto::PlayerId player) const {
     const auto it = m_trafficHandoffs.find(id);
@@ -1948,6 +1955,9 @@ private:
   // Giver: what we gave, until we hear who runs it. Receiver: what we took.
   std::map<proto::TrafficId, proto::TrafficHandoverState> m_trafficGiven;
   std::set<proto::TrafficId> m_trafficTook;
+  // Receiver: of those, the ones our game said it runs (AnswerTraffic): a
+  // state sent again is answered for these only, never before our game has.
+  std::set<proto::TrafficId> m_trafficAccepted;
   // An owner's word on its vehicles: to the host, or (host) to whoever sees
   // that owner. ShareTraffic: host, to the guests that see `owner`.
   void SayTraffic(const proto::Message &message);

@@ -34,6 +34,10 @@ struct Game {
   std::vector<proto::Chase> chases;
   int duplicateSpawns{}, strayGones{}, moved{}, hits{}, vehicleHits{}, statuses{}, lost{};
   bool refuse{}, fail{};
+  // late: a take is not answered (our game is behind a loading screen); the
+  // test answers for it (held).
+  bool late{};
+  std::vector<proto::TrafficId> held;
 
   void Announce(std::uint32_t counter, proto::Vec3 at, std::uint16_t flags = 0) {
     const auto id = MakeTrafficId(endpoint->You(), counter);
@@ -80,6 +84,10 @@ struct Game {
                                .health = 0.6f,
                                .flags = proto::kTrafficLights});
       } else if (const auto *take = std::get_if<events::TrafficTake>(&event)) {
+        if (late) {
+          held.push_back(take->state.id);
+          continue;
+        }
         if (fail) {
           proxies.erase(take->state.id);
           endpoint->AnswerTraffic(take->state.id, false);
@@ -516,6 +524,73 @@ TEST_CASE("an owner may refuse; a receiver that cannot run it gives it back to i
   REQUIRE(s->Until([&] { return s->h.running.contains(car) && s->host->OwnsTraffic(car); }, 8s));
   CHECK(s->ga.asked.size() == 3);
   CHECK(s->h.duplicateSpawns + s->ga.duplicateSpawns == 0);
+  CHECK(s->h.strayGones + s->ga.strayGones == 0);
+}
+
+TEST_CASE("a taker that answers late: its refusal still sends the vehicle back, once") {
+  auto s = Start();
+  Place(*s->host, 0);
+  Place(*s->a, 70);
+  REQUIRE(s->Until([&] { return s->a->Linked().size() == 1 && s->a->OwnsArea(); }));
+  // a's car 30 m from the host's V: the host's by the distance rule, but its
+  // game does not answer the take (a loading screen).
+  s->h.late = true;
+  s->ga.Announce(1, {-30.f, 0.f, 0.f});
+  const auto car = MakeTrafficId(s->a->You(), 1);
+  REQUIRE(s->Until([&] { return s->h.held.size() == 1; }, 8s));
+  CHECK(s->h.held.front() == car);
+  // The host's retries run out with no answer: the session still says the
+  // host runs it.
+  s->For(4500ms);
+  CHECK(s->h.held.size() == 1); // told once
+  CHECK(s->host->TrafficOwnerOf(car) == 1u);
+  // The host's game is back and cannot run it (no body there): back to a,
+  // never left with nobody, never dropped.
+  s->h.late = false;
+  s->h.proxies.erase(car);
+  s->host->AnswerTraffic(car, false);
+  REQUIRE(s->Until([&] {
+    return s->ga.running.contains(car) && s->a->OwnsTraffic(car) &&
+           s->host->TrafficOwnerOf(car) == s->a->You() && s->h.proxies.contains(car);
+  }));
+  CHECK(s->host->SharedTraffic().contains(car));
+  CHECK(s->ga.left.empty());
+  // Said twice: nothing more happens to it.
+  s->host->AnswerTraffic(car, false);
+  s->For(500ms);
+  CHECK(s->a->OwnsTraffic(car));
+  CHECK(s->host->SharedTraffic().contains(car));
+  CHECK(s->ga.left.empty());
+  CHECK(s->h.strayGones + s->ga.strayGones == 0);
+}
+
+TEST_CASE("a guest taker says nothing for its game: a state sent again waits for its answer") {
+  auto s = Start();
+  Place(*s->host, 0);
+  Place(*s->a, 70);
+  REQUIRE(s->Until([&] { return s->a->Linked().size() == 1; }));
+  // The host's car 30 m from a's V: a's by the distance rule; a's game does
+  // not answer.
+  s->ga.late = true;
+  s->h.Announce(1, {100.f, 0.f, 0.f});
+  const auto car = MakeTrafficId(s->host->You(), 1);
+  REQUIRE(s->Until([&] { return s->ga.held.size() == 1; }, 8s));
+  // Sent again by the host, a second later, three times: a's endpoint does
+  // not accept in its game's place, and its game is told once.
+  s->For(4500ms);
+  CHECK(s->ga.held.size() == 1);
+  // a's game refuses, late: back to the host, which runs it again.
+  s->ga.late = false;
+  s->ga.proxies.erase(car);
+  s->a->AnswerTraffic(car, false);
+  REQUIRE(s->Until([&] { return s->h.running.contains(car) && s->host->OwnsTraffic(car); }));
+  CHECK(s->host->SharedTraffic().contains(car));
+  CHECK(s->h.left.empty());
+  // A duplicate of that answer changes nothing.
+  s->a->AnswerTraffic(car, false);
+  s->For(500ms);
+  CHECK(s->host->OwnsTraffic(car));
+  CHECK(s->host->SharedTraffic().contains(car));
   CHECK(s->h.strayGones + s->ga.strayGones == 0);
 }
 
