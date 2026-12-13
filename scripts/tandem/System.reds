@@ -15,6 +15,8 @@ public class TandemPuppet {
   // A body look is on it (theirs, or a stand-in): V's templates have no
   // meshes of their own, and clothes alone would float in the air.
   public let bodyOn: Bool;
+  // The items its hands put away at their last change (TandemWeapons.Discard).
+  public let putAway: array<ItemID>;
   public let lookRetryAt: Float;
   // The looks received for this player that the puppet wears (0: ours, as a
   // stand-in), and the clothes it was given.
@@ -3215,6 +3217,9 @@ public class TandemSystem extends ScriptableSystem {
     }
     puppet.askedRight = right;
     puppet.askedLeft = left;
+    // What its hands put away at the change before this one leaves its
+    // inventory now; what they put away now, at the next (Weapons.reds).
+    puppet.putAway = TandemWeapons.Shed(entity, puppet.putAway, right, left);
     let ok = TandemWeapons.Hold(entity, t"AttachmentSlots.WeaponRight", right) && TandemWeapons.Hold(entity, t"AttachmentSlots.WeaponLeft", left);
     // Refused (a puppet just built again, its body not there yet): asked
     // again in half a second, not 3 (its shots and charges of those 3 s
