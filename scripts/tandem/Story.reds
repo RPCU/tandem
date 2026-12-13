@@ -141,6 +141,13 @@ public class TandemStorySystem extends ScriptableSystem {
   // load. The quests we took part in (with whom, completed), the rewards
   // paid (once, whoever the host), the vehicles earned (Garage.reds).
   private persistent let m_ledger: array<Uint64>;
+  // The save's stamps for our V's co-op record (core vrecord::Stamps;
+  // docs/architecture/progression.md, "Save progression"): the session this
+  // save was written for at a join (its record is this V's), and the last
+  // session whose gains this save holds. In the save itself, so that a
+  // record is given to its save and never twice.
+  private persistent let m_vOwed: Uint64;
+  private persistent let m_vTook: Uint64;
   // Race rewards our own game just paid (PayRace): not passed on to the
   // guests as our quest's (OnOurReward), for a few seconds.
   private let m_raceRewards: array<TweakDBID>;
@@ -210,6 +217,7 @@ public class TandemStorySystem extends ScriptableSystem {
   // trip home chooses solo (progress_natives.cpp LeaveTick) before our own
   // save loads, and the record is given in that world (hostworld-leave).
   public func Begin() -> Void {
+    TandemWorldOverlay.SaveStamps(this.m_vOwed, this.m_vTook);
     if !TandemStory.StoryOn() && !TandemWorldOverlay.RecordLoad() {
       return;
     }
@@ -412,6 +420,22 @@ public class TandemStorySystem extends ScriptableSystem {
   // The world was loaded for this session's join (the co-op menu's).
   public func HeldEarly() -> Bool {
     return this.m_loadedForJoin;
+  }
+
+  // The save's stamps (VRecord.reds, HostWorld.reds): kept in our save's
+  // own fields, told to core.
+  public func RecordStamps(owed: Uint64, took: Uint64) -> Void {
+    this.m_vOwed = owed;
+    this.m_vTook = took;
+    TandemWorldOverlay.SaveStamps(owed, took);
+  }
+
+  public func RecordOwed() -> Uint64 {
+    return this.m_vOwed;
+  }
+
+  public func RecordTook() -> Uint64 {
+    return this.m_vTook;
   }
 
   // The trip home: the ledger as the session left it (VRecord.reds), back

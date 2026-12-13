@@ -7,7 +7,9 @@
 
 namespace tandem::vrecord {
 namespace {
-constexpr std::string_view kVersion = "tandem-vrecord 3";
+constexpr std::string_view kVersion = "tandem-vrecord 4";
+// Written for patch 2.51, before the save stamps (its session is no stamp).
+constexpr std::string_view kVersion3 = "tandem-vrecord 3";
 // Written for patch 2.50: its stat numbers are 2.50's (StatFrom250).
 constexpr std::string_view kVersion2 = "tandem-vrecord 2";
 // Before the items' own state (its lines are a subset): read the same way.
@@ -45,7 +47,11 @@ void WriteSnapshot(std::string &out, std::string_view who, const Snapshot &s) {
     out += std::format("{} recipe {:x}\n", who, recipe);
   for (const auto &[slot, key] : s.loadout)
     out += std::format("{} slot {} {:x} {:x}\n", who, slot, key.first, key.second);
+  for (const auto vehicle : s.vehicles)
+    out += std::format("{} vehicle {:x}\n", who, vehicle);
   // A float as its shortest text that reads back to the same value.
+  for (const auto &[stat, value] : s.boosts)
+    out += std::format("{} boost {} {}\n", who, stat, value);
   for (const auto &[key, data] : s.data) {
     out += std::format("{} data {:x} {:x}\n", who, key.first, key.second);
     for (const auto &[stat, value] : data.stats)
@@ -88,6 +94,24 @@ bool ReadSnapshot(std::string_view what, std::string_view rest, Snapshot &s, boo
     if (!Number(rest, recipe, 16))
       return false;
     s.recipes.insert(recipe);
+    return true;
+  }
+  if (what == "vehicle") {
+    std::uint64_t vehicle{};
+    if (!Number(rest, vehicle, 16))
+      return false;
+    s.vehicles.insert(vehicle);
+    return true;
+  }
+  if (what == "boost") {
+    std::int32_t stat{};
+    float value{};
+    if (!Number(Word(rest), stat))
+      return false;
+    const auto [end, error] = std::from_chars(rest.data(), rest.data() + rest.size(), value);
+    if (error != std::errc{} || end != rest.data() + rest.size())
+      return false;
+    s.boosts[stat] = value;
     return true;
   }
   if (what == "slot") {
@@ -136,50 +160,6 @@ bool ReadSnapshot(std::string_view what, std::string_view rest, Snapshot &s, boo
   return false;
 }
 } // namespace
-
-bool Gains::Empty() const {
-  return xp.empty() && money == 0 && items.empty() && perks.empty() && attributes.empty() &&
-         recipes.empty() && loadout.empty();
-}
-
-Gains Diff(const Snapshot &baseline, const Snapshot &now) {
-  Gains gains;
-  for (const auto &[name, xp] : now.xp) {
-    const auto it = baseline.xp.find(name);
-    const auto was = it == baseline.xp.end() ? 0 : it->second;
-    if (xp > was)
-      gains.xp[name] = xp - was;
-  }
-  gains.money = now.money - baseline.money;
-  for (const auto &[key, n] : now.items) {
-    const auto it = baseline.items.find(key);
-    const auto was = it == baseline.items.end() ? 0 : it->second;
-    if (n != was)
-      gains.items[key] = n - was;
-  }
-  for (const auto &[key, was] : baseline.items)
-    if (!now.items.contains(key))
-      gains.items[key] = -was;
-  for (const auto &[name, level] : now.perks) {
-    const auto it = baseline.perks.find(name);
-    if (level > (it == baseline.perks.end() ? 0 : it->second))
-      gains.perks[name] = level;
-  }
-  for (const auto &[name, points] : now.attributes) {
-    const auto it = baseline.attributes.find(name);
-    if (points > (it == baseline.attributes.end() ? 0 : it->second))
-      gains.attributes[name] = points;
-  }
-  for (const auto recipe : now.recipes)
-    if (!baseline.recipes.contains(recipe))
-      gains.recipes.insert(recipe);
-  for (const auto &[slot, key] : now.loadout) {
-    const auto it = baseline.loadout.find(slot);
-    if (it == baseline.loadout.end() || it->second != key)
-      gains.loadout[slot] = key;
-  }
-  return gains;
-}
 
 bool Matches(const Snapshot &loaded, const Snapshot &baseline) {
   return loaded.xp == baseline.xp && loaded.money == baseline.money &&
@@ -242,7 +222,8 @@ bool Fix::Empty() const { return Size() == 0; }
 
 std::size_t Fix::Size() const {
   return xp.size() + (money != 0 ? 1 : 0) + perks.size() + attributes.size() + points.size() +
-         items.size() + parts.size() + stats.size() + recipes.size() + loadout.size();
+         items.size() + parts.size() + stats.size() + recipes.size() + loadout.size() +
+         vehicles.size() + boosts.size();
 }
 
 Fix Restore(const Snapshot &target, const Snapshot &actual) {
@@ -260,22 +241,27 @@ Fix Restore(const Snapshot &target, const Snapshot &actual) {
     return out;
   };
   fix.xp = more(target.xp, actual.xp, true);
-  fix.perks = more(target.perks, actual.perks, false);
-  fix.attributes = more(target.attributes, actual.attributes, false);
-  // Points: the target's unspent, plus what the purchases still to make
-  // cost (a perk level a "Primary" point, an attribute point an
-  // "Attribute" one): a level-up's points at home pay for them already
-  // (nothing added), points the session got elsewhere (a reward) do not.
-  auto wanted = target.points;
-  for (const auto &[perk, level] : fix.perks) {
-    const auto it = actual.perks.find(perk);
-    wanted["Primary"] += level - (it == actual.perks.end() ? 0 : it->second);
+  // XP first: its level-ups give points, read back on the next round
+  // before the points still lacking are counted (counted now, they would
+  // be added and then given again by the level-ups).
+  if (fix.xp.empty()) {
+    fix.perks = more(target.perks, actual.perks, false);
+    fix.attributes = more(target.attributes, actual.attributes, false);
+    // Points: the target's unspent, plus what the purchases still to make
+    // cost (a perk level a "Primary" point, an attribute point an
+    // "Attribute" one): a level-up's points at home pay for them already
+    // (nothing added), points the session got elsewhere (a reward) do not.
+    auto wanted = target.points;
+    for (const auto &[perk, level] : fix.perks) {
+      const auto it = actual.perks.find(perk);
+      wanted["Primary"] += level - (it == actual.perks.end() ? 0 : it->second);
+    }
+    for (const auto &[attribute, points] : fix.attributes) {
+      const auto it = actual.attributes.find(attribute);
+      wanted["Attribute"] += points - (it == actual.attributes.end() ? 0 : it->second);
+    }
+    fix.points = more(wanted, actual.points, true);
   }
-  for (const auto &[attribute, points] : fix.attributes) {
-    const auto it = actual.attributes.find(attribute);
-    wanted["Attribute"] += points - (it == actual.attributes.end() ? 0 : it->second);
-  }
-  fix.points = more(wanted, actual.points, true);
   fix.money = target.money - actual.money;
   const auto held = [](const Snapshot &s, const ItemKey &key) {
     const auto it = s.items.find(key);
@@ -339,6 +325,19 @@ Fix Restore(const Snapshot &target, const Snapshot &actual) {
     if (it == actual.loadout.end() || it->second != key)
       fix.loadout.push_back({.slot = slot, .item = key});
   }
+  for (const auto vehicle : target.vehicles)
+    if (!actual.vehicles.contains(vehicle))
+      fix.vehicles.push_back(vehicle);
+  // The boosts last: a stat reads as the target's only on the target's
+  // level, perks and gear, so what it lacks is counted once nothing else
+  // is left (counted before, a perk's or a garment's share would be added
+  // for good).
+  if (fix.Empty())
+    for (const auto &[stat, value] : target.boosts) {
+      const auto it = actual.boosts.find(stat);
+      if (it != actual.boosts.end() && value > it->second && !Near(it->second, value))
+        fix.boosts.emplace_back(stat, value - it->second);
+    }
   return fix;
 }
 
@@ -346,6 +345,8 @@ std::string Write(const Record &record) {
   std::string out{kVersion};
   out += '\n';
   out += std::format("session {:x}\napplied {}\n", record.session, record.applied ? 1 : 0);
+  if (record.game.find_first_of(" \n\r") == std::string::npos && !record.game.empty())
+    out += std::format("game {}\n", record.game);
   WriteSnapshot(out, "base", record.baseline);
   WriteSnapshot(out, "now", record.now);
   for (const auto &line : record.ledger)
@@ -365,6 +366,7 @@ std::int32_t StatFrom250(std::int32_t stat) {
 
 std::optional<Record> Read(std::string_view text) {
   Record record;
+  record.game.clear();
   bool first = true, ended = false, from250 = false;
   while (!text.empty()) {
     const auto newline = text.find('\n');
@@ -373,9 +375,14 @@ std::optional<Record> Read(std::string_view text) {
     if (!line.empty() && line.back() == '\r')
       line.remove_suffix(1);
     if (first) {
-      if (line != kVersion && line != kVersion2 && line != kVersion1)
+      if (line != kVersion && line != kVersion3 && line != kVersion2 && line != kVersion1)
         return std::nullopt;
-      from250 = line != kVersion;
+      from250 = line == kVersion2 || line == kVersion1;
+      record.stamped = line == kVersion;
+      // Versions 1 to 3 name no game: 2.50's are moved to 2.51's numbers
+      // here, 3 was written for 2.51.
+      if (!record.stamped)
+        record.game = "2.51";
       first = false;
       continue;
     }
@@ -391,6 +398,10 @@ std::optional<Record> Read(std::string_view text) {
         return std::nullopt;
     } else if (key == "applied") {
       record.applied = line == "1";
+    } else if (key == "game") {
+      if (line.empty())
+        return std::nullopt;
+      record.game = line;
     } else if (key == "ledger") {
       record.ledger.emplace_back(line);
     } else if (key == "base" || key == "now") {
@@ -446,15 +457,69 @@ std::string FileFor(std::uint64_t stamp, const std::vector<std::string> &taken) 
   }
 }
 
-std::optional<std::size_t> Pick(const std::vector<Shelved> &shelf, const Snapshot &loaded) {
+Verdict Judge(const Record &record, const Snapshot &loaded, const Stamps &stamps) {
+  if (record.stamped && stamps.took != 0 && stamps.took == record.session)
+    return Verdict::Done;
+  if (record.game != kGame)
+    return Verdict::Held;
+  if (record.stamped && stamps.owed != 0 && stamps.owed == record.session)
+    return Verdict::Give;
+  return Matches(loaded, record.baseline) ? Verdict::Give : Verdict::Held;
+}
+
+std::optional<std::size_t> Pick(const std::vector<Shelved> &shelf, const Snapshot &loaded,
+                                const Stamps &stamps) {
   std::optional<std::size_t> pick;
   for (std::size_t i = 0; i < shelf.size(); ++i) {
-    if (shelf[i].record.applied || !Matches(loaded, shelf[i].record.baseline))
+    const auto &record = shelf[i].record;
+    if (record.applied || Judge(record, loaded, stamps) != Verdict::Give)
       continue;
+    // The one the save is owed, whatever else matches.
+    if (record.stamped && stamps.owed != 0 && stamps.owed == record.session)
+      return i;
     if (!pick || StampAt(shelf[i]) > StampAt(shelf[*pick]))
       pick = i;
   }
   return pick;
+}
+
+std::vector<std::string> Taken(const std::vector<Shelved> &shelf, const Stamps &stamps) {
+  std::vector<std::string> files;
+  for (const auto &shelved : shelf)
+    if (!shelved.record.applied && Judge(shelved.record, {}, stamps) == Verdict::Done)
+      files.push_back(shelved.file);
+  return files;
+}
+
+bool Begin(Hand &hand, std::uint64_t stamp, const Snapshot &baseline,
+           const std::vector<std::string> &taken) {
+  if (hand.owing && !hand.file.empty()) {
+    hand.owing = false;
+    hand.record.applied = false;
+    return true;
+  }
+  hand.owing = false;
+  hand.file = FileFor(stamp, taken);
+  hand.record = {};
+  // The file's own stamp: the one a save carries.
+  hand.record.session = StampOf(hand.file).value_or(stamp);
+  hand.record.baseline = baseline;
+  hand.record.now = baseline;
+  return false;
+}
+
+bool HeldNews(std::string &said, const std::vector<Shelved> &shelf) {
+  const auto *newest = Newest(shelf);
+  if (!newest || newest->file == said)
+    return false;
+  said = newest->file;
+  return true;
+}
+
+std::optional<Record> ReadBest(std::string_view text, std::string_view copy) {
+  if (auto record = Read(text))
+    return record;
+  return Read(copy);
 }
 
 std::size_t Waiting(const std::vector<Shelved> &shelf, std::string_view except) {
@@ -467,7 +532,10 @@ std::string Held(const std::vector<Shelved> &shelf, const Snapshot &loaded) {
   const auto *newest = Newest(shelf);
   if (!newest)
     return {};
-  auto why = Mismatch(loaded, newest->record.baseline);
+  auto why = newest->record.game != kGame
+                 ? std::format("written on game patch {} (this build gives {}'s)",
+                               newest->record.game.empty() ? "?" : newest->record.game, kGame)
+                 : Mismatch(loaded, newest->record.baseline);
   const auto count = Waiting(shelf);
   return count == 1 ? why : std::format("{} records wait; the newest: {}", count, why);
 }

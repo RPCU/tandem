@@ -1,8 +1,9 @@
 // The trip home's ends (docs/architecture/progression.md, "The trip
-// home"): our V's baseline once the host's world may apply, its record
-// beside tandem.ini every 5 s in the session, and, once our own save has
-// loaded, the record's gains given back the game's own way, then one quick
-// save. Rules in core (progress::Home, tandem/vrecord.hpp), asked through
+// home", "Save progression"): our V's baseline once the host's world may
+// apply, its record beside tandem.ini every 5 s in the session, and, once
+// our own save has loaded, the record given back the game's own way
+// (vrecord::Restore, round by round), then one quick save; the record is
+// applied at a save's word, never before. Rules in core (progress::Home, tandem/vrecord.hpp), asked through
 // TandemWorldOverlay (HostWorldNatives.reds); the leave itself is
 // Saves.reds' (Leave's Home mode: our save loaded, never a save of the
 // host's world).
@@ -29,6 +30,12 @@ public class TandemVRecord {
   // The V now's unique items, their own state read a few a tick.
   private let m_dataItems: array<wref<gameItemData>>;
   private let m_dataNext: Int32;
+  // A save of the game was written since the giving ended (any: ours, the
+  // player's, an autosave): it holds the gains.
+  private let m_savedAny: Bool;
+  // The giving's rounds ran (a V was there), and their save lock is on.
+  private let m_gave: Bool;
+  private let m_giveLock: Bool;
 
   public func Start(game: GameInstance, story: ref<TandemStorySystem>) -> Void {
     this.m_game = game;
@@ -39,6 +46,10 @@ public class TandemVRecord {
     this.m_givenAt = 0.0;
     this.m_asked = false;
     this.m_fixRound = 0;
+    this.m_savedAny = false;
+    this.m_gave = false;
+    // (a load brings the save's own lock list back: ours is gone with it)
+    this.m_giveLock = false;
     ArrayClear(this.m_dataItems);
     this.m_dataNext = 0;
     // A world was loaded: the host's world went with the old one; a record
@@ -74,6 +85,17 @@ public class TandemVRecord {
     let guest = inSession && !isHost;
     let story = this.m_story;
     let heldEarly = IsDefined(story) && story.HeldEarly();
+    // Given, in no save yet: the first save written since holds the gains
+    // and their stamp, and the record is applied by its word (never before:
+    // a game closed between the giving and a save gives them again at the
+    // next load).
+    if this.m_savedAny {
+      this.m_savedAny = false;
+      if TandemWorldOverlay.RecordOwing() {
+        TandemWorldOverlay.RecordApplied();
+        TandemNative.Log("home: a save holds our V's co-op gains: the record is applied");
+      }
+    }
     // A test game never saves (saves = off): its disk is its own world.
     let loadedForJoin = heldEarly || this.m_joinSaved > 0 || !TandemWorldOverlay.SavesOn();
     // Settling after a load: our V as loaded, read once it plays and again
@@ -101,12 +123,22 @@ public class TandemVRecord {
         TandemDegraded.State("host world", "no save of our own world was made before the join");
         break;
       case 2:
-        this.Snapshot(0);
-        TandemWorldOverlay.RecordBegin(Cast<Uint64>(Cast<Int64>(now * 1000.0)));
+        // A record given at this load, in no save yet, goes on as this
+        // session's: its baseline stays the save's V.
+        let continues = TandemWorldOverlay.RecordContinues();
+        if !continues {
+          this.Snapshot(0);
+        }
+        TandemWorldOverlay.RecordBegin();
         TandemWorldOverlay.RecordWrite();
         this.m_lastWrite = now;
-        TandemNative.Log("home: in the host's world; our V's record begins (written beside tandem.ini)");
-        TandemCoop.Notice(this.m_game, "HostWorld-In");
+        if continues {
+          TandemNative.Log("home: in the host's world; our V's record goes on from the last session's (given at this load, saved at home)");
+          TandemCoop.Notice(this.m_game, "HostWorld-Carried");
+        } else {
+          TandemNative.Log("home: in the host's world; our V's record begins (written beside tandem.ini)");
+          TandemCoop.Notice(this.m_game, "HostWorld-In");
+        }
         // An earlier session's record waits for its own save: kept, never
         // this session's file (vrecord::FileFor).
         let waiting = TandemWorldOverlay.RecordsWaiting();
@@ -126,17 +158,22 @@ public class TandemVRecord {
         this.Save();
         break;
       case 6:
-        TandemNative.Log("home: our V's co-op gains are given and saved");
-        TandemCoop.Notice(this.m_game, "HostWorld-Home");
+        if this.m_gave {
+          TandemNative.Log("home: our V's co-op gains are given and saved");
+          TandemCoop.Notice(this.m_game, "HostWorld-Home");
+        }
         break;
       case 7:
         let differs = TandemWorldOverlay.RecordMismatch();
         TandemNative.Log(s"home: the co-op record on disk is not this V's (another save, or played on): it waits (\(differs))");
         TandemDegraded.Fallback("v record held", s"the loaded V is not the one the record was taken from: \(differs)");
-        TandemCoop.Notice(this.m_game, "HostWorld-Held");
+        // Said once a game run for each record (the status panel keeps it).
+        if TandemWorldOverlay.HeldNews() {
+          TandemCoop.Notice(this.m_game, "HostWorld-Held");
+        }
         break;
       case 8:
-        TandemNative.Log("home: our V's gains are given, but the save was not written: save to keep them");
+        TandemNative.Log("home: our V's gains are given, but the save was not written: save to keep them (the record waits until a save holds them)");
         TandemDegraded.Fallback("v record failed", "the save after the gains was not written");
         TandemCoop.Notice(this.m_game, "HostWorld-SaveNow");
         break;
@@ -275,6 +312,11 @@ public class TandemVRecord {
     return null;
   }
 
+  // A vehicle unlocked in our garage, for good.
+  private func Unlock(vehicle: TweakDBID) -> Void {
+    GameInstance.GetVehicleSystem(this.m_game).EnablePlayerVehicleID(vehicle, true, false);
+  }
+
   // A request to one of the game's scriptable systems.
   private func Queue(system: ref<ScriptableSystem>, request: ref<ScriptableSystemRequest>) -> Void {
     if IsDefined(system) {
@@ -295,7 +337,7 @@ public class TandemVRecord {
     }
     this.Snapshot(3);
     let left = TandemWorldOverlay.FixTake();
-    if left == 0 || this.m_fixRound > 5 {
+    if left == 0 || this.m_fixRound > 7 {
       this.FixDone(now, left);
       return;
     }
@@ -405,6 +447,26 @@ public class TandemVRecord {
       }
       i += 1;
     }
+    // The garage: the game's own unlock (Codeware's by-record form, as
+    // Garage.reds).
+    i = 0;
+    count = TandemWorldOverlay.FixVehicleCount();
+    while i < count {
+      this.Unlock(TandemWorldOverlay.FixVehicle(i));
+      i += 1;
+    }
+    // The V's own boosted stats: a saved modifier of what each lacks, as
+    // the game's own shards add theirs (PlayerPuppet.OnStatusEffectApplied).
+    i = 0;
+    count = TandemWorldOverlay.FixBoostCount();
+    while i < count {
+      let boosted = TandemWorldOverlay.FixBoostStat(i);
+      let more = TandemWorldOverlay.FixBoostValue(i);
+      if boosted >= 0 && more > 0.0 {
+        statsSystem.AddSavedModifier(Cast<StatsObjectID>(player.GetEntityID()), RPGManager.CreateStatModifier(IntEnum<gamedataStatType>(boosted), gameStatModifierType.Additive, more));
+      }
+      i += 1;
+    }
     // Crafting specs: the crafting system's own request.
     let crafting = CraftingSystem.GetInstance(this.m_game);
     i = 0;
@@ -417,7 +479,7 @@ public class TandemVRecord {
       this.Queue(crafting, learn);
       i += 1;
     }
-    TandemNative.Log(s"home: our V's gains, round \(this.m_fixRound): \(TandemWorldOverlay.FixCount(0)) XP kinds, \(TandemWorldOverlay.FixCount(1)) perks, \(TandemWorldOverlay.FixCount(2)) attributes, \(TandemWorldOverlay.FixCount(3)) point kinds, money \(TandemWorldOverlay.FixMoney()), \(TandemWorldOverlay.FixItemCount()) quantities, \(TandemWorldOverlay.FixPartCount()) parts, \(TandemWorldOverlay.FixStatCount()) stats, \(TandemWorldOverlay.FixSlotCount()) slots, \(TandemWorldOverlay.FixRecipeCount()) specs");
+    TandemNative.Log(s"home: our V's gains, round \(this.m_fixRound): \(TandemWorldOverlay.FixCount(0)) XP kinds, \(TandemWorldOverlay.FixCount(1)) perks, \(TandemWorldOverlay.FixCount(2)) attributes, \(TandemWorldOverlay.FixCount(3)) point kinds, money \(TandemWorldOverlay.FixMoney()), \(TandemWorldOverlay.FixItemCount()) quantities, \(TandemWorldOverlay.FixPartCount()) parts, \(TandemWorldOverlay.FixStatCount()) stats, \(TandemWorldOverlay.FixSlotCount()) slots, \(TandemWorldOverlay.FixRecipeCount()) specs, \(TandemWorldOverlay.FixVehicleCount()) vehicles, \(TandemWorldOverlay.FixBoostCount()) boosts");
     this.m_fixRound += 1;
     this.m_fixAt = now + 1.0;
   }
@@ -504,12 +566,49 @@ public class TandemVRecord {
     this.m_fixRound = 0;
     this.m_given = true;
     this.m_givenAt = now;
+    this.GiveUnlock();
+    this.m_gave = left >= 0;
+    if left >= 0 {
+      // The V in memory holds the gains; the next save says so in its own
+      // stamps (taken, nothing owed), and its word applies the record.
+      this.m_savedAny = false;
+      let took = TandemWorldOverlay.RecordGiven();
+      let story = this.m_story;
+      if took != 0ul && IsDefined(story) {
+        story.RecordStamps(0ul, took);
+      }
+    }
+  }
+
+  // No save of the game while the rounds run: a save would hold half the
+  // gains (and a V unlike the record's baseline or its end).
+  private func GiveLock() -> Void {
+    if !this.m_giveLock {
+      this.m_giveLock = true;
+      SaveLocksManager.RequestSaveLockAdd(this.m_game, n"tandem-home");
+    }
+  }
+
+  private func GiveUnlock() -> Void {
+    if this.m_giveLock {
+      this.m_giveLock = false;
+      SaveLocksManager.RequestSaveLockRemove(this.m_game, n"tandem-home");
+    }
+  }
+
+  // The V's own stats the game raises for good by a saved modifier on V
+  // (PlayerPuppet.OnStatusEffectApplied: a cyberware capacity shard adds
+  // to Humanity). Not CarryCapacity, which its shard raises the same way:
+  // a booster raises it for a time too, and the read cannot tell them
+  // apart (progression.md, "Save progression", not carried).
+  public static func OwnStats() -> array<gamedataStatType> {
+    return [gamedataStatType.Humanity];
   }
 
   // Our V's tier 1 into snapshot `which` (0 baseline, 1 now, 2 as loaded,
   // 3 on the trip home). Its unique items' own state: read whole for 0 and
   // 3, a few a tick for 1 (Tick), not for 2 (the match never reads it);
-  // its specs and loadout: for all but 2.
+  // its specs, loadout, vehicles and boosted stats: for all but 2.
   // script logic: engine glue: reads of the game's systems passed to core
   // as they are (vrecord::Snapshot); the tests are which reads a snapshot
   // takes and whether a value exists to pass.
@@ -628,6 +727,15 @@ public class TandemVRecord {
       }
     }
     if which != 2 {
+      let vehicles = TandemGarage.Unlocked(this.m_game);
+      for vehicle in vehicles {
+        TandemWorldOverlay.SnapVehicle(which, vehicle);
+      }
+      let statsSystem = GameInstance.GetStatsSystem(this.m_game);
+      let boosts = TandemVRecord.OwnStats();
+      for boost in boosts {
+        TandemWorldOverlay.SnapBoost(which, EnumInt(boost), statsSystem.GetStatValue(Cast<StatsObjectID>(player.GetEntityID()), boost));
+      }
       let crafting = CraftingSystem.GetInstance(this.m_game);
       let book = IsDefined(crafting) ? crafting.GetPlayerCraftBook() : null;
       if IsDefined(book) {
@@ -658,77 +766,30 @@ public class TandemVRecord {
     }
   }
 
-  // The record's gains, the game's own way: XP (its level-ups give their
-  // points), attributes and perks bought, money, the ledger; then the
-  // items, exactly (FixRound). Requests are queued; the save waits a second
-  // after the items' last round (Tick).
-  // script logic: the game's own giving calls, one per gain vrecord::Diff
-  // worked out in core; the loops only repeat a request per point or level.
+  // The record's V, the game's own way: the ledger as the session left
+  // it, then everything else round by round (FixRound: vrecord::Restore
+  // decides each round's steps, the XP first). No save of the game while
+  // the rounds run; the save waits a second after the last (Tick).
   private func Give(now: Float) -> Void {
     let player = GetPlayer(this.m_game);
+    this.m_gave = false;
     if !IsDefined(player) {
+      // Not given: the record waits for the next load of this V.
       TandemDegraded.Fallback("v record failed", "no V to give the gains to");
       this.m_given = true;
       this.m_givenAt = now;
       return;
     }
-    TandemWorldOverlay.GainsTake();
-    let container = GameInstance.GetScriptableSystemsContainer(this.m_game);
-    let dev = container.Get(n"PlayerDevelopmentSystem") as PlayerDevelopmentSystem;
-    let i = 0;
-    let count = TandemWorldOverlay.GainXpCount();
-    while i < count {
-      let request = new AddExperience();
-      request.Set(player, TandemWorldOverlay.GainXpAmount(i), IntEnum<gamedataProficiencyType>((StringToInt(TandemWorldOverlay.GainXpName(i)))), false);
-      dev.QueueRequest(request);
-      i += 1;
-    }
-    let data = PlayerDevelopmentSystem.GetData(player);
-    i = 0;
-    count = TandemWorldOverlay.GainAttributeCount();
-    while i < count {
-      let stat = IntEnum<gamedataStatType>((StringToInt(TandemWorldOverlay.GainAttributeName(i))));
-      let have = IsDefined(data) ? Cast<Int32>(data.GetAttributeValue(stat)) : 0;
-      let points = TandemWorldOverlay.GainAttributePoints(i);
-      while have < points {
-        let request = new BuyAttribute();
-        request.Set(player, stat);
-        dev.QueueRequest(request);
-        have += 1;
-      }
-      i += 1;
-    }
-    i = 0;
-    count = TandemWorldOverlay.GainPerkCount();
-    while i < count {
-      let perk = IntEnum<gamedataNewPerkType>((StringToInt(TandemWorldOverlay.GainPerkName(i))));
-      let have = PlayerDevelopmentSystem.GetInstance(player).IsNewPerkBought(player, perk);
-      let level = TandemWorldOverlay.GainPerkLevel(i);
-      while have < level {
-        let request = new BuyNewPerk();
-        request.Set(player, perk);
-        dev.QueueRequest(request);
-        have += 1;
-      }
-      i += 1;
-    }
-    let transactions = GameInstance.GetTransactionSystem(this.m_game);
-    let money = TandemWorldOverlay.GainMoney();
-    if money > 0 {
-      transactions.GiveItem(player, MarketSystem.Money(), money);
-    } else if money < 0 {
-      transactions.RemoveItem(player, MarketSystem.Money(), -money);
-    }
-    // The items (their quantities, own state, parts, the loadout and the
-    // specs): round by round once the requests above are made (FixRound).
+    this.m_gave = true;
+    this.GiveLock();
     // The ledger: what we did in co-op, as the session left it. Each half
     // of a word is read as a Uint64: StringToInt is an Int32, and a half of
     // 2^31 or more (a journal hash, a reward record, one in two) read as 0,
     // the noted own content and its reward lost on the way home
     // (own-hustle-home, 2026-12-06 23:05).
     let words: array<Uint64>;
-    i = 0;
-    count = TandemWorldOverlay.RecordLedgerCount();
+    let i = 0;
+    let count = TandemWorldOverlay.RecordLedgerCount();
     while i < count {
       let parts = StrSplit(TandemWorldOverlay.RecordLedgerLine(i), " ");
       if ArraySize(parts) == 2 {
@@ -742,10 +803,7 @@ public class TandemVRecord {
     if count > 0 && IsDefined(story) {
       story.LedgerFromRecord(words);
     }
-    TandemWorldOverlay.RecordApplied();
-    TandemNative.Log(s"home: our V's gains given: \(TandemWorldOverlay.GainXpCount()) XP kinds, \(TandemWorldOverlay.GainPerkCount()) perks, \(TandemWorldOverlay.GainAttributeCount()) attributes, money \(money), \(count) ledger words; the items next");
-    // The development requests are handled first (a perk can open a
-    // cyberware slot the loadout fills).
+    TandemNative.Log(s"home: our V's gains given back: \(count) ledger words now; its XP, development and items round by round");
     this.m_fixRound = 1;
     this.m_fixAt = now + 0.5;
   }
@@ -756,6 +814,7 @@ public class TandemVRecord {
     if !TandemWorldOverlay.SavesOn() {
       TandemNative.Log("home: a test game (saves = off): no save, counted as written");
       this.m_saved = 1;
+      this.m_savedAny = true;
       return;
     }
     TandemNative.Log("home: saving our V with its co-op gains (quick save)");
@@ -768,6 +827,9 @@ public class TandemVRecord {
     TandemNative.HookRan(n"VRecord.TandemVRecord.OnSaved");
     if this.m_asked {
       this.m_saved = success ? 1 : -1;
+    }
+    if success {
+      this.m_savedAny = true;
     }
     return false;
   }
