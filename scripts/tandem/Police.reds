@@ -708,7 +708,9 @@ public class TandemPolice {
   // target selection on job threads (Threats.reds): reads only.
   public static func SparesOurV(owner: wref<GameObject>, target: wref<GameObject>) -> Bool {
     let unit = owner as NPCPuppet;
-    if !IsDefined(unit) || !unit.m_tandemSparesV || !IsDefined(target) || !target.IsPlayerControlled() {
+    // (Only in a session: a patrol officer Face marked keeps the mark when
+    // the session ends while the puppet is wanted; alone, vanilla's rules.)
+    if !IsDefined(unit) || !unit.m_tandemSparesV || !TandemNative.IsStarted() || !IsDefined(target) || !target.IsPlayerControlled() {
       return false;
     }
     return !TandemPolice.OursWanted(owner.GetGame());
