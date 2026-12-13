@@ -1367,7 +1367,7 @@ std::string NpcDomainApart(const Endpoint &h, const Endpoint &g) {
 // the host as the golden traces' pairs are (EndpointRecords), every V's life
 // and presence on every game, the NPC domain each guest shows, one game per
 // NPC across all the worlds at every moment, and each guest's link (the
-// busiest 10 s each way; over the budget of netcode.md at the game's own
+// busiest 5 s each way; over the budget of netcode.md at the game's own
 // pace, a failed check).
 class PartyCheck {
 public:
@@ -1502,7 +1502,7 @@ private:
                                      detail.empty() ? "" : " (" + detail + ")"));
   }
 
-  // A guest's link over 10 s (netcode.md: 256 kbit/s each way for a pair, a
+  // A guest's link over 5 s (netcode.md: 256 kbit/s each way for a pair, a
   // fight's NPCs half as much again down, each further player a V more).
   void Bandwidth(const std::string &who, const Game &game, std::size_t others,
                  std::uint64_t nowUs) {
@@ -1512,7 +1512,7 @@ private:
       link = Link{.sessions = game.Sessions(), .others = others, .fromUs = nowUs, .from = traffic};
       return;
     }
-    if (nowUs - link.fromUs < 10 * kSecond)
+    if (nowUs - link.fromUs < 5 * kSecond)
       return;
     const double seconds = static_cast<double>(nowUs - link.fromUs) / 1e6;
     const auto delta = traffic - link.from;

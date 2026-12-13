@@ -214,6 +214,7 @@ private:
   // A name on the State channel that no roster has brought yet (it rides
   // another channel than the roster: NeedPlayer), what named it and when.
   std::map<proto::PlayerId, std::pair<std::string, std::uint64_t>> m_unknownEarly;
+  std::map<proto::NpcId, std::pair<std::string, std::uint64_t>> m_unknownNpcEarly; // the same
   bool m_lossy{}; // the message at hand travels on the State channel
   std::map<proto::NpcId, Npc> m_npcs;
   std::map<proto::NpcId, proto::PlayerId> m_owners;        // NpcOwner said so

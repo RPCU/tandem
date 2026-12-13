@@ -361,7 +361,7 @@ golden traces' pairs are (`sim::EndpointRecords`); every V's life on every
 guest and every V's presence on every game; the NPC domain each guest
 shows, record by record; one game per NPC across all the worlds at every
 moment (told at once), none that nobody runs or that the record gives to
-another; each guest's link over 10 s (the busiest is in the result; at the
+another; each guest's link over 5 s (the busiest is in the result; at the
 game's own pace, over 256 kbit/s up or 384 + 256 per further player down is
 a failed check: faster, the goals' own messages come faster too).
 `tests/sim_test.cpp` plays four for 26 s, all of the above in one run.
@@ -612,14 +612,21 @@ before). The referee's own: an old owner's word crossing a move it never
 gave was tolerated only as an `NpcGone` (seed 237's `NpcHackState`
 "failed"), and a crossing "gone" still took the heir's NPC or vehicle out
 of the referee's record (the heir's own word was then "not its"); an
-unreliable word naming a player (a joiner's `Cue`, its conversation's
-poses) may overtake the roster that brings it, told now only if none does
-within 2 s; the golden pair check compared whole `Vitals` (a game keeps no
+unreliable word naming a player or an NPC (a joiner's `Cue`, its
+conversation's poses, a twitch) may overtake the roster or the spawn that
+brings it, told now only if none does within 2 s; a sequence back at 1 is
+a game that started again under its old id; the golden pair check compared whole `Vitals` (a game keeps no
 "up" of a V it never heard down: 13 real sessions flagged with the same
 lives). The sim: two guests' worlds placed the same entities (twins that
-never gave way). Left: `authority.not-owner` "the host sent Chase about a
-vehicle our game runs", once in 80 parties (a chase said to the game that
-took the chasing car over).
+never gave way). A body's reaction (its death's, its ragdoll) went to a
+player that joined after it fell (`ids.unknown-npc`): to its witnesses now,
+as its rest. With all of it (the same seeds, CI's AddressSanitizer build):
+96 pairs clean where 3 in 100 failed, 5 parties in 80 where 58 did. Left,
+once or twice in 80 parties, not understood yet: `authority.not-owner`
+"the host passed us NpcStrike for an NPC another game runs" and "player N
+gave a vehicle away, which another runs" (a request or a gift crossing a
+hand-over), "the host sent Chase about a vehicle our game runs",
+`listen.not-cast` (a conversation's body to a third game).
 
 ## Open
 

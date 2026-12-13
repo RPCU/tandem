@@ -547,9 +547,15 @@ void Referee::NeedAlive(p::NpcId npc, const char *what) {
 }
 
 void Referee::NeedNpc(p::NpcId npc, const char *what) {
-  if (!m_npcs.contains(npc))
-    Add("ids.unknown-npc",
-        std::format("{} names npc {}, which the host never announced", what, npc));
+  if (m_npcs.contains(npc))
+    return;
+  // An unreliable word (a twitch) may overtake its NPC's spawn, on another
+  // channel: told only if no spawn names it within 2 s (Tick), as a player's.
+  if (m_lossy) {
+    m_unknownNpcEarly.try_emplace(npc, std::string(what), m_nowUs);
+    return;
+  }
+  Add("ids.unknown-npc", std::format("{} names npc {}, which the host never announced", what, npc));
 }
 
 void Referee::NeedShown(p::NpcId npc, const char *what) {
@@ -1418,8 +1424,11 @@ void Referee::CheckSequence(p::PlayerId from, const p::Message &message) {
     return;
   const TypeAndPlayer key{message.index(), seq->first};
   const auto last = m_seqs.find(key);
-  // Sequenced by ENet: an older one never arrives, so a repeat was sent twice.
-  if (last != m_seqs.end() && NotNewer(seq->second, last->second))
+  // Sequenced by ENet: an older one never arrives, so a repeat was sent
+  // twice. (A 1 after more: a game that started again, back under its old
+  // id; the others are told nothing of it. sim-fuzz --players 3.)
+  const bool again = last != m_seqs.end() && seq->second == 1 && last->second > 1;
+  if (last != m_seqs.end() && !again && NotNewer(seq->second, last->second))
     Add("oneshot.seq-repeated",
         std::format("{} {} of player {} after {}: sent twice, or numbered backwards",
                     p::NameOf(message), seq->second, seq->first, last->second));
@@ -2721,6 +2730,15 @@ void Referee::Tick(std::uint64_t nowUs) {
       return false;
     Add("ids.unknown-player", std::format("{} names player {}, who was never in the session",
                                           early.second.first, early.first));
+    return true;
+  });
+  std::erase_if(m_unknownNpcEarly, [&](const auto &early) {
+    if (m_npcs.contains(early.first))
+      return true;
+    if (nowUs - early.second.second <= 2'000'000)
+      return false;
+    Add("ids.unknown-npc", std::format("{} names npc {}, which the host never announced",
+                                       early.second.first, early.first));
     return true;
   });
   // A listen-in body no word cast within a second (CheckListen).

@@ -147,7 +147,10 @@ TEST_CASE("referee: a guest may not say what is the host's") {
   // ...until the host gives it to another.
   referee.Sent(0, proto::NpcOwner{.npc = ours, .owner = 3}, kSecond);
   referee.Received(3, proto::NpcHealth{.npc = ours, .health = 0.4f}, kSecond);
-  referee.Received(2, proto::NpcHealth{.npc = ours, .health = 0.3f}, kSecond);
+  // (Its old owner's word may cross a move it never gave, for 3 s.)
+  referee.Received(2, proto::NpcHealth{.npc = ours, .health = 0.3f}, kSecond + 500'000);
+  CHECK(Rules(referee).empty());
+  referee.Received(2, proto::NpcHealth{.npc = ours, .health = 0.3f}, 5 * kSecond);
   CHECK(Rules(referee) == std::vector<std::string>{"authority.not-owner"});
   // ...nor speak for another player.
   referee.Received(2, proto::PlayerState{.player = 3, .seq = 1}, kSecond);
@@ -2203,8 +2206,14 @@ TEST_CASE("referee: an NPC's records name an NPC we know, a placed entity is one
   guest.Received(1, proto::NpcVendor{.entity = 0xE9, .flags = proto::kVendorDead}, kSecond);
   CHECK(Rules(guest).empty());
   guest.Received(1, proto::NpcLevel{.npc = 9, .level = 12.f}, kSecond);
-  guest.Received(1, proto::NpcReaction{.npc = 9, .type = 1}, kSecond);
+  // (A reliable one: a twitch, unreliable, may overtake its NPC's spawn
+  // and is told only 2 s on.)
+  guest.Received(1, proto::NpcReaction{.npc = 9, .type = 2}, kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"ids.unknown-npc", "ids.unknown-npc"});
+  guest.Received(1, proto::NpcReaction{.npc = 9, .type = proto::kReactionTwitch}, kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Tick(kSecond + 2'500'000);
+  CHECK(Rules(guest) == std::vector<std::string>{"ids.unknown-npc"});
   guest.Received(1, proto::NpcLevel{.npc = 7, .level = 0.f}, kSecond);
   guest.Received(1, proto::NpcScale{.npc = 7, .players = 0}, kSecond);
   guest.Received(1, proto::NpcReaction{.npc = 7, .type = 40}, kSecond);

@@ -200,7 +200,7 @@ struct PartyResult {
   std::uint32_t backAfterHost{}; // ...and in the host's second session
   std::uint32_t violations{}, hints{}, checkFailures{};
   std::optional<std::string> refusal; // what the stranger was told
-  double upKbps{}, downKbps{};        // the busiest 10 s of a guest's link, each way
+  double upKbps{}, downKbps{};        // the busiest 5 s of a guest's link, each way
   std::map<std::string, std::uint32_t> rules;
   std::map<std::string, std::uint32_t> soak; // Game::Soak, "host: " or "guest: " before each
   std::vector<std::string> findings;
