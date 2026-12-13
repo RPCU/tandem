@@ -892,8 +892,14 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
   // NPC is said by its owner, never of ours by another.
   // (One we just gave away: the host passes requests on to us until our
   // gift reaches it; they cross. sim-fuzz --players 3, 2026-12-13.)
+  // ...or that the host took from us (our world rebuilt) a moment ago.
+  const auto gave = m_gaveAwayUs.find(NpcOf(message));
+  const auto taken = m_npcWas.find(NpcOf(message));
   if (AsksOwner(message) && OwnerOf(NpcOf(message)) != m_self &&
-      !m_gaveAway.contains(NpcOf(message)))
+      !m_gaveAway.contains(NpcOf(message)) &&
+      !(gave != m_gaveAwayUs.end() && m_nowUs - gave->second < 5'000'000) &&
+      !(taken != m_npcWas.end() && taken->second.first == m_self &&
+        m_nowUs - taken->second.second < 5'000'000))
     Add("authority.not-owner", std::format("the host passed us {} for npc {}, which player {} runs",
                                            name, NpcOf(message), OwnerOf(NpcOf(message))));
   // (The host's record letting go of one of ours, NpcGone "away": nobody
@@ -2562,8 +2568,10 @@ void Referee::Note(const p::Message &message, bool sent) {
           // The giver's state makes the receiver its owner (the receiver
           // learns it from this, not from an NpcOwner). Inherited (its
           // owner's world was rebuilt, nobody asked it): as a vehicle's.
-          if (sent && !m_host && m.to != m_self)
+          if (sent && !m_host && m.to != m_self) {
             m_gaveAway[m.npc] = m.to;
+            m_gaveAwayUs[m.npc] = m_nowUs;
+          }
           if (m.to != p::kNoPlayer) {
             if ((m.flags & p::kHandoverInherited) && OwnerOf(m.npc) != m.to)
               m_npcWas[m.npc] = {OwnerOf(m.npc), m_nowUs};

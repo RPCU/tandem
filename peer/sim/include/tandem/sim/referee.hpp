@@ -230,6 +230,9 @@ private:
   // A guest's: the NPCs it gave away, and to whom, until the host names the
   // new owner (a request again means our state was lost: it is asked again).
   std::map<proto::NpcId, proto::PlayerId> m_gaveAway;
+  // ...and when: a request the host passed on before our gift reached it
+  // may come after its word placing the NPC (a few seconds' grace).
+  std::map<proto::NpcId, std::uint64_t> m_gaveAwayUs;
   std::map<proto::TrafficId, proto::PlayerId> m_carsGaveAway; // ...and its vehicles
   // The host's: who last gave a vehicle to whom, and when (a resend of that
   // state is the same word, not another's).
