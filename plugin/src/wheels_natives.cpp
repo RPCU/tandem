@@ -423,6 +423,22 @@ struct TandemWheels : Red::IScriptable {
   static std::int32_t RamFlags(float speed, bool crowd) {
     return vehiclecombat::RamFlags(speed, crowd);
   }
+  // A dent the game reported on a body (its grid's 16 cells): how far from
+  // its owner's word as last heard (none: undamaged), and what to do with it.
+  static float GridApart(std::uint32_t vehicle, Red::DynArray<float> cells) {
+    std::vector<float> values;
+    for (std::uint32_t n = 0; n < cells.Size() && n < proto::kDamageGrid; ++n)
+      values.push_back(cells[n]);
+    const auto damage = Runtime::Get().DamageOf(vehicle);
+    return vehiclecombat::GridApart(
+        damage ? damage->grid : std::array<std::uint8_t, proto::kDamageGrid>{}, values);
+  }
+  // `vehicle` as RefOf names it (0: nobody shares it), `you` our player.
+  static std::int32_t DentStep(std::uint32_t vehicle, std::uint32_t you, bool part, float apart) {
+    return static_cast<std::int32_t>(vehiclecombat::DentStep(
+        vehicle != 0, vehicle != 0 && OwnerOf(vehicle) == you, part, apart));
+  }
+  static float DentWait() { return vehiclecombat::kDentWait; }
 
   RTTI_IMPL_TYPEINFO(TandemWheels);
   RTTI_IMPL_ALLOCATOR();
@@ -610,6 +626,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWheels, "TandemWheels", {
   RTTI_METHOD(RestSpeed);
   RTTI_METHOD(RollSeconds);
   RTTI_METHOD(RamFlags);
+  RTTI_METHOD(GridApart);
+  RTTI_METHOD(DentStep);
+  RTTI_METHOD(DentWait);
 });
 
 namespace tandem::plugin::engine {

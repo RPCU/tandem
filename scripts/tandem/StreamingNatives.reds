@@ -117,4 +117,7 @@ public abstract class TandemObjectKind {
   // state machines and the devices' events (object: a TandemTakedownNews;
   // Takedowns.reds).
   public static func Takedown() -> Int32 { return 2; }
+  // A vehicle's dents or a part off, as its component heard them (object:
+  // a TandemDentNews; Wheels.reds TakeDents).
+  public static func Dent() -> Int32 { return 3; }
 }
