@@ -212,9 +212,13 @@ Appended to the protocol (`protocol.hpp`); no existing message changed.
 - **One street, one game's vehicles** (`overlap_despawn = remove`, the
   default): where another game runs the street (our V inside a
   higher-ranked player's region, or that game running our area), our own
-  crowd's vehicles and our other dynamic cars there (a parked crowd car;
-  not a placed one, a quest's, nor a police car with its crew
-  aboard; parked police cars included since 2026-11-23, and our own
+  crowd's vehicles and its other cars there (a parked crowd car, a wreck;
+  only what is positively the population's own, `traffic::OneSidedOurs`,
+  research `vehicles.md` §13.345: a traffic slot, the crowd's parked class,
+  a police car without its crew; never a placed one, a quest's by its mark
+  or its physics state, any other dynamic car, which a quest or a scene
+  may have spawned unmarked, nor one with a quest's NPC, a boss or a police
+  unit aboard, `traffic::SeatKept`; parked police cars included since 2026-11-23, and our own
   parked ones we had shared before that game's region came over us) are
   taken out of our world (on the game thread's frame: by its crowd manager
   when one has it as its agent, the drop mark, `crowd agents`; by the

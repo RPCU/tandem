@@ -241,6 +241,21 @@ inline constexpr float kRemoveGap = 0.5f;
 bool RemoveAsked(bool removeMode, bool playerMounted);
 bool RemoveTimed(float density, float removedAt, float now);
 bool SeatsPlayer(bool isPlayer, std::uint32_t puppetOf);
+// Whoever sits there keeps the vehicle in our world: a player, a player's
+// puppet, or an NPC that never changes hands (a quest's, a boss, a police
+// unit: regions.md, pinned).
+bool SeatKept(bool isPlayer, std::uint32_t puppetOf, bool pinned);
+// A vehicle of our own making that our game takes out of its world where
+// another game runs the street (traffic.md, one-sided): only what is
+// positively the population's own. `crowd`: it has a traffic slot
+// (VehicleObject.IsCrowdVehicle); `parked`: its stub is the crowd's parked
+// kind (IsVehicleParked: the stub's class is <PARKED_CROWD>, engine
+// vehicles.md §13.345); `police` without its crew; a wreck. Never a placed
+// one, one a quest marked, nor one a quest or scene drives (the physics
+// state's quest bit): a car spawned by a quest is none of the kinds above
+// whatever its mark.
+bool OneSidedOurs(bool placed, bool eligible, bool questMarked, bool questDriven, bool crowd,
+                  bool parked, bool police, bool crewed, bool wreck);
 // A proxy of a vehicle no longer shared (not ours, not being taken, not run
 // by us).
 bool Orphaned(bool mine, bool listed, bool claimed, std::uint32_t runBy, std::uint32_t you);

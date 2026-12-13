@@ -229,6 +229,20 @@ public abstract class VmStubsTraffic {
     return isPlayer || puppetOf != 0u;
   }
 
+  public static func TandemTrafficRules_SeatKept(isPlayer: Bool, puppetOf: Uint32, pinned: Bool) -> Bool {
+    return isPlayer || puppetOf != 0u || pinned;
+  }
+
+  public static func TandemTrafficRules_OneSidedOurs(placed: Bool, eligible: Bool, questMarked: Bool, questDriven: Bool, crowd: Bool, parked: Bool, police: Bool, crewed: Bool, wreck: Bool) -> Bool {
+    if placed || !eligible || questMarked || questDriven {
+      return false;
+    }
+    if police {
+      return !crewed;
+    }
+    return crowd || parked || wreck;
+  }
+
   public static func TandemWheels_Dispose(entity: ref<Entity>) -> Bool {
     TandemVmSetInt("disposed", TandemVmGetInt("disposed") + 1);
     return true;

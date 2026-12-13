@@ -180,6 +180,8 @@ public native class TandemTrafficRules extends IScriptable {
   public static native func RemoveAsked(removeMode: Bool, playerMounted: Bool) -> Bool
   public static native func RemoveTimed(density: Float, removedAt: Float, now: Float) -> Bool
   public static native func SeatsPlayer(isPlayer: Bool, puppetOf: Uint32) -> Bool
+  public static native func SeatKept(isPlayer: Bool, puppetOf: Uint32, pinned: Bool) -> Bool
+  public static native func OneSidedOurs(placed: Bool, eligible: Bool, questMarked: Bool, questDriven: Bool, crowd: Bool, parked: Bool, police: Bool, crewed: Bool, wreck: Bool) -> Bool
   public static native func Orphaned(mine: Bool, listed: Bool, claimed: Bool, runBy: Uint32, you: Uint32) -> Bool
   // A proxy as its owner says. WreckStep: 0 keep, 1 put a wreck there, 2
   // blow it up, 3 show its health. Lamps: 2 lit, 1 dark.
