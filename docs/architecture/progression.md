@@ -350,10 +350,12 @@ not bought (each game's lock is its own door's persistent state otherwise,
 
 ### Save progression
 
-Designed and built 2026-12-13 (the user: "seamless between playing coop or
-back to solo, with progression saved correctly, as simple as possible, so
-that guest get progression (not story if it's too hard)"); **not run in
-game**. It is the trip home (below), made exact.
+Designed and built 2026-12-13 (the user: "design the save progression too,
+so it's seamless between playing coop or back to solo, with progression
+saved correctly, make it as simple as possible (if that's not the case) so
+that guest get progression (not story if it's too hard or too
+complicated)"); **not run in game**. It is the trip home (below), made
+exact.
 
 **The rule, as a player reads it.** Your V is one V, in solo and in co-op.
 When you join someone, your game is saved. While you play in their world
@@ -377,7 +379,7 @@ plays and saves as in solo.
 | Where | `vrecord-<stamp>.txt` beside `tandem.ini`, one file a session; the join's save in the game's own saves; nothing in the host's save |
 | Whose record | by content: the loaded V's XP, eddies, perks, attributes and items equal the baseline (`Matches`) |
 | Applied | marked applied on disk when the giving began, before the save |
-| Run in game | `hostworld-leave`, `hostworld-crash`, `hostworld-crash-facts` (5 runs, 2026-11-30), `hostworld-held-kept`, `own-hustle-home` on single runs against the mock player, saves off; no row of `coverage.md` passed: `hostworld-*`, `hostworld-save` are `not run`. With `host_world = off`: `saves-leave`, `exit-guest`, `exit-owed`, `saves-checkpoint` pass 11-22 |
+| Run in game | no pass recorded: `coverage.md` has the `hostworld-*` rows, `hostworld-save` and `own-hustle-home` as `not run`. The scenarios were run while the trip home was built, against the mock player with saves off (the failures they found are cited in this file: 2026-11-29, 2026-11-30, 2026-12-06). With `host_world = off`: `saves-leave`, `exit-guest`, `exit-owed`, `saves-checkpoint` pass 11-22 |
 
 #### What could go wrong, and what handles it now
 
