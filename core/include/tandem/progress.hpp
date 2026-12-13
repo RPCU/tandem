@@ -235,6 +235,12 @@ inline constexpr double kHomeHeldAfter = 10.0;
 inline constexpr double kHomeSavedBy = 30.0; // no word of a save then: failed
 inline constexpr double kHomeSaveBy = 120.0; // the game's locks still on then: failed
 
+// A session that begins while a load settles with a record waiting for the
+// loaded V (a join of the co-op menu after a crash in a session) gives it
+// first, then begins: the V plays the session with what it earned, and the
+// session's record goes on with the one given (vrecord::Begin). The gains
+// are marked applied by the script at a save's word, never before
+// (Applied; a save not written: SaveFailed, the record still waiting).
 class Home {
 public:
   HomeAction Tick(const HomeInput &input);
@@ -332,7 +338,8 @@ enum class GuestSave : std::uint8_t {
   Game = 0,       // no longer a guest in a session: nothing of ours
   Character = 1,  // the host's world: our V's record written whole now, the world never
   Checkpoint = 2, // our own world (host_world off, or no join's save): leave, save, join again
-  JoinSaving = 3, // the join's save of our own world is on its way: said, nothing done
+  JoinSaving = 3, // the join's save of our own world is on its way (or a waiting record is
+                  // being given before the host's world): said, nothing done
   Underway = 4,   // an exit or a checkpoint is under way: it saves already
   NoRejoin = 5,   // our own world, a session we cannot join again by itself: said
   Blocked = 6,    // our own world, no leave now (a car, combat, a scene): said why

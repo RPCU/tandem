@@ -205,6 +205,35 @@ HomeAction Home::Tick(const HomeInput &input) {
     switch (m_step) {
     case HomeStep::Session:
       return HomeAction::None;
+    case HomeStep::Settling:
+      // A session begun as the world loads (a join of the co-op menu, a
+      // game started again after a crash): a record waiting for this V is
+      // given first, so the session is played with what it earned; the
+      // host's world waits for it. Nothing waiting: the session at once.
+      if (!input.pending)
+        break;
+      if (!input.playing) {
+        m_since = input.now;
+        return HomeAction::None;
+      }
+      if (input.now - m_since < kHomeSettle)
+        return HomeAction::None;
+      if (input.matches) {
+        m_step = HomeStep::Giving;
+        return HomeAction::Give;
+      }
+      if (input.now - m_since < kHomeHeldAfter)
+        return HomeAction::None;
+      // Another V's: it waits on; the session next tick.
+      m_step = HomeStep::Held;
+      return HomeAction::Held;
+    case HomeStep::Giving:
+      // Given: no save here (the session's lock is on, and a join's save
+      // is a world before its session); the session's record goes on with
+      // the one given (vrecord::Begin), home by the same save.
+      if (!input.given)
+        return HomeAction::None;
+      break;
     case HomeStep::JoinSaving:
       if (input.saved > 0) {
         m_step = HomeStep::Session;
@@ -218,18 +247,19 @@ HomeAction Home::Tick(const HomeInput &input) {
       }
       return HomeAction::None;
     default:
-      // A session began: our own world goes to disk first, unless it was
-      // loaded for this join (that save is this world). A record still
-      // waiting stays on disk: it is that V's, for its save.
-      if (input.loadedForJoin) {
-        m_step = HomeStep::Session;
-        m_overlay = true;
-        return HomeAction::Overlay;
-      }
-      m_step = HomeStep::JoinSaving;
-      m_since = input.now;
-      return HomeAction::JoinSave;
+      break;
     }
+    // A session began: our own world goes to disk first, unless it was
+    // loaded for this join (that save is this world). A record still
+    // waiting stays on disk: it is another V's, for its save.
+    if (input.loadedForJoin) {
+      m_step = HomeStep::Session;
+      m_overlay = true;
+      return HomeAction::Overlay;
+    }
+    m_step = HomeStep::JoinSaving;
+    m_since = input.now;
+    return HomeAction::JoinSave;
   }
   switch (m_step) {
   case HomeStep::JoinSaving:
@@ -414,7 +444,9 @@ GuestSave GuestSaveOf(bool guest, bool overlay, HomeStep home, bool underway, bo
   if (overlay)
     return GuestSave::Character;
   // The overlay waits for that save's word: it is our world's save already.
-  if (home == HomeStep::JoinSaving)
+  // Or for a record waiting for this V, given before the host's world (a
+  // session begun as the world loads): a moment, never a leave to save.
+  if (home == HomeStep::JoinSaving || home == HomeStep::Settling || home == HomeStep::Giving)
     return GuestSave::JoinSaving;
   if (!rejoinable)
     return GuestSave::NoRejoin;

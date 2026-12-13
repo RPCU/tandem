@@ -1,9 +1,11 @@
 // The trip home, without the game (docs/architecture/progression.md, "The
-// trip home"): the V's record (its gains, its file, the baseline match), the
+// trip home", "Save progression"): the V's record (its file, whose it is by
+// the save's stamps and the baseline match, what is left to give), the
 // leave's Home mode (never a save of the host's world, our save loaded at
 // once, an exit by the record alone) and the two ends of the trip (the
 // join's save before the overlay, the record given back after a load).
 
+#include "tandem/compat.hpp"
 #include "tandem/progress.hpp"
 #include "tandem/vrecord.hpp"
 
@@ -26,38 +28,6 @@ Snapshot Base() {
   return s;
 }
 } // namespace
-
-TEST_CASE("v record: the gains are what the V earned since its baseline") {
-  const auto base = Base();
-  auto now = base;
-  now.xp["Level"] += 800;
-  now.xp["Assault"] += 50;
-  now.xp["Hacking"] = 20; // a skill first raised in the session
-  now.money = 4200;       // spent more than earned
-  now.items.erase({0xAAull, 7});
-  now.items[{0xBBull, 0}] = 12; // ammo used
-  now.items[{0xCCull, 99}] = 1; // an iconic looted
-  now.perks["Body_Left_Milestone_1"] = 2;
-  now.attributes["Reflexes"] = 4;
-  now.recipes.insert(0x22);
-  now.loadout["Weapon1"] = {0xCCull, 99};
-  const auto gains = Diff(base, now);
-  CHECK(gains.xp ==
-        std::map<std::string, std::int32_t>{{"Assault", 50}, {"Hacking", 20}, {"Level", 800}});
-  CHECK(gains.money == -800);
-  CHECK(gains.items.at({0xAAull, 7}) == -1);
-  CHECK(gains.items.at({0xBBull, 0}) == -18);
-  CHECK(gains.items.at({0xCCull, 99}) == 1);
-  CHECK(gains.perks.at("Body_Left_Milestone_1") == 2);
-  CHECK(gains.attributes.at("Reflexes") == 4);
-  CHECK(gains.recipes == std::set<std::uint64_t>{0x22});
-  CHECK(gains.loadout.at("Weapon1") == ItemKey{0xCCull, 99});
-  CHECK(Diff(base, base).Empty());
-  // XP is never taken back (a respec is the game's own, at home).
-  now = base;
-  now.xp["Level"] -= 10;
-  CHECK(Diff(base, now).xp.empty());
-}
 
 TEST_CASE("v record: it is given only to the V it was taken from") {
   const auto base = Base();
@@ -297,18 +267,34 @@ TEST_CASE("v record: the development comes back exactly, never taken back") {
   target.perks["Cool_Right_Perk_1"] = 1;
   target.attributes["Strength"] = 6;
   target.points["Primary"] = 2; // one more unspent than at home
-  // Round 1, the V as loaded: everything given.
+  // Round 1, the V as loaded: the XP first (its level-ups give points), the
+  // money; no perk, attribute or point yet.
   auto fix = Restore(target, home);
   CHECK(fix.xp == std::map<std::string, std::int32_t>{
                       {"CoolSkill", 40}, {"Level", 9000}, {"StreetCred", 300}});
   CHECK(fix.money == 1234);
+  CHECK(fix.perks.empty());
+  CHECK(fix.attributes.empty());
+  CHECK(fix.points.empty());
+  CHECK(fix.Size() == 4);
+  // Round 2, the XP read back, its two level-ups' points with it (one
+  // attribute point, two perk points): the purchases, and only the points
+  // the level-ups did not pay.
+  Snapshot levelled = home;
+  levelled.xp = target.xp;
+  levelled.money = target.money;
+  levelled.points = {{"Primary", 3}, {"Attribute", 1}};
+  fix = Restore(target, levelled);
+  CHECK(fix.xp.empty());
   CHECK(fix.perks == std::map<std::string, std::int32_t>{{"Body_Left_Milestone_1", 2},
                                                          {"Cool_Right_Perk_1", 1}});
   CHECK(fix.attributes == std::map<std::string, std::int32_t>{{"Strength", 6}});
-  // The unspent point more, and what the purchases still to make cost (two
-  // perk levels, an attribute point): none of it paid by a level-up yet.
+  // The target's two unspent and two perk levels to buy: four, three there.
+  CHECK(fix.points == std::map<std::string, std::int32_t>{{"Primary", 1}});
+  // No level-up at home (XP that crossed no level): every point is added.
+  levelled.points = home.points;
+  fix = Restore(target, levelled);
   CHECK(fix.points == std::map<std::string, std::int32_t>{{"Attribute", 1}, {"Primary", 3}});
-  CHECK(fix.Size() == 9);
   // Read back: one perk took, the points it lacked for the other are what
   // is left to add; the rest is as the session left it.
   Snapshot after = target;
@@ -464,4 +450,393 @@ TEST_CASE("home: after a load the record is given to its V, then saved") {
   lost.Tick({.now = 3, .playing = true, .given = true});
   CHECK(lost.Tick({.now = 4, .playing = true}) == HomeAction::Save);
   CHECK(lost.Tick({.now = 4 + kHomeSavedBy, .playing = true}) == HomeAction::SaveFailed);
+}
+
+// ---- Save progression (docs/architecture/progression.md) ----
+
+TEST_CASE("v record: version 4 names its game; older ones read, never by a stamp") {
+  CHECK(kGame == compat::kGamePatch);
+  Record record{.session = 1765600000123ull, .baseline = Base(), .now = Base()};
+  record.now.vehicles = {0xCA5ull, 0xB1CEull};
+  record.now.boosts = {{837, 42.5f}};
+  record.baseline.boosts = {{837, 36.0f}};
+  const auto text = Write(record);
+  CHECK(text.starts_with("tandem-vrecord 4\n"));
+  const auto back = Read(text);
+  REQUIRE(back.has_value());
+  CHECK(*back == record);
+  CHECK(back->stamped);
+  CHECK(back->game == "2.51");
+  // Version 3 (0.2.x, patch 2.51): read as it was, its session no stamp.
+  const auto three = Read("tandem-vrecord 3\nsession 7b\napplied 0\nbase money 5\n"
+                          "now money 9\nnow xp 0 120\nend\n");
+  REQUIRE(three.has_value());
+  CHECK_FALSE(three->stamped);
+  CHECK(three->game == "2.51");
+  CHECK(three->now.money == 9);
+  CHECK(three->now.vehicles.empty());
+  // Version 2 (patch 2.50): its numbers moved to 2.51's, given as ours.
+  const auto two = Read("tandem-vrecord 2\nsession 1\napplied 0\nend\n");
+  REQUIRE(two.has_value());
+  CHECK(two->game == "2.51");
+  CHECK_FALSE(two->stamped);
+  // A save's stamp that happens to be an old record's number takes nothing.
+  CHECK(Judge(*three, three->baseline, {.owed = 0x7b, .took = 0x7b}) == Verdict::Give);
+  Snapshot other;
+  other.money = 77;
+  CHECK(Judge(*three, other, {.owed = 0x7b}) == Verdict::Held);
+  // Bad lines.
+  CHECK_FALSE(Read("tandem-vrecord 4\ngame\nend\n").has_value());
+  CHECK_FALSE(Read("tandem-vrecord 4\nnow vehicle zz\nend\n").has_value());
+  CHECK_FALSE(Read("tandem-vrecord 4\nnow boost 837 x\nend\n").has_value());
+}
+
+TEST_CASE("v record: a record of another game patch waits, never given") {
+  Record record{.session = 5, .baseline = Base(), .now = Base()};
+  record.game = "2.60";
+  const auto back = Read(Write(record));
+  REQUIRE(back.has_value());
+  CHECK(back->game == "2.60");
+  // Its own save, its own V: still held (its enum numbers are 2.60's).
+  CHECK(Judge(*back, Base(), {.owed = 5}) == Verdict::Held);
+  const std::vector<Shelved> shelf{{"vrecord-5.txt", *back}};
+  CHECK_FALSE(Pick(shelf, Base(), {.owed = 5}).has_value());
+  CHECK(Held(shelf, Base()) == "written on game patch 2.60 (this build gives 2.51's)");
+  // No game named (a version 4 file without the line): not ours either.
+  const auto none = Read("tandem-vrecord 4\nsession 5\napplied 0\nend\n");
+  REQUIRE(none.has_value());
+  CHECK(Judge(*none, {}, {.owed = 5}) == Verdict::Held);
+  // The save that took it says so whatever the game: done with.
+  CHECK(Judge(*back, Base(), {.took = 5}) == Verdict::Done);
+}
+
+TEST_CASE("v record: the save says whose it is, and that it took it") {
+  const auto base = Base();
+  Record record{.session = 1000, .baseline = base, .now = base};
+  record.now.money += 500;
+  // The join's save (owed): given, even when the V reads unlike the
+  // baseline (a mod's item at the load, a patch's change).
+  auto drifted = base;
+  drifted.items[{0x30Dull, 0}] = 1;
+  CHECK(Judge(record, drifted, {.owed = 1000}) == Verdict::Give);
+  CHECK(Judge(record, drifted, {}) == Verdict::Held);
+  CHECK(Judge(record, drifted, {.owed = 999}) == Verdict::Held);
+  // A save with no stamp whose V is the baseline (the one a join of the
+  // co-op menu loaded): given.
+  CHECK(Judge(record, base, {}) == Verdict::Give);
+  // The save written with the gains: done, never given again, even though
+  // an older save of the same V would match.
+  CHECK(Judge(record, record.now, {.took = 1000}) == Verdict::Done);
+  CHECK(Judge(record, base, {.took = 1000}) == Verdict::Done);
+  // The game ended between that save and the record's mark: at the next
+  // load the record is done with, not held for ever.
+  std::vector<Shelved> shelf{{"vrecord-1000.txt", record}};
+  CHECK(Taken(shelf, {.took = 1000}) == std::vector<std::string>{"vrecord-1000.txt"});
+  CHECK(Taken(shelf, {.took = 7}).empty());
+  CHECK(Taken(shelf, {}).empty());
+  CHECK_FALSE(Pick(shelf, base, {.took = 1000}).has_value());
+  // Two records the V could take: the one its save is owed, not the newest.
+  Record newer{.session = 2000, .baseline = base, .now = base};
+  shelf.push_back({"vrecord-2000.txt", newer});
+  CHECK(Pick(shelf, base, {}) == 1u);
+  CHECK(Pick(shelf, base, {.owed = 1000}) == 0u);
+  CHECK(Pick(shelf, drifted, {.owed = 1000}) == 0u);
+}
+
+TEST_CASE("v record: a session begun on gains no save holds goes on with their record") {
+  const auto base = Base();
+  // Session 1 crashed: its record waits. The game started again, the
+  // co-op menu's join loads the save: the record is given (no save: the
+  // session's lock is on), then the session begins.
+  Record one{.session = 1000, .baseline = base, .now = base};
+  one.now.money += 500;
+  Hand hand{.record = one, .file = "vrecord-1000.txt", .owing = true};
+  auto later = one.now; // the V in memory: with session 1's gains
+  CHECK(Begin(hand, 2000, later, {"vrecord-1000.txt"}));
+  CHECK(hand.file == "vrecord-1000.txt");
+  CHECK(hand.record.session == 1000);  // the stamp the save on disk is owed
+  CHECK(hand.record.baseline == base); // the save's V, not the V with gains
+  CHECK_FALSE(hand.owing);
+  CHECK_FALSE(hand.record.applied);
+  // Session 2 earns; home by the same save: both sessions' gains, once.
+  hand.record.now.money += 70;
+  CHECK(Judge(hand.record, base, {.owed = 1000}) == Verdict::Give);
+  const auto fix = Restore(hand.record.now, base);
+  CHECK(fix.money == 570);
+  // Nothing owing: a new record, its file's stamp its session.
+  Hand fresh;
+  CHECK_FALSE(Begin(fresh, 2000, later, {"vrecord-1000.txt", "vrecord-2000.txt"}));
+  CHECK(fresh.file == "vrecord-2001.txt");
+  CHECK(fresh.record.session == 2001);
+  CHECK(fresh.record.baseline == later);
+  CHECK(fresh.record.now == later);
+  CHECK(fresh.record.stamped);
+  CHECK(fresh.record.game == kGame);
+}
+
+TEST_CASE("v record: a held record is said once a game run, a new one again") {
+  const auto base = Base();
+  std::vector<Shelved> shelf;
+  std::string said;
+  CHECK_FALSE(HeldNews(said, shelf));
+  shelf.push_back({"vrecord-1000.txt", Record{.session = 1000, .baseline = base, .now = base}});
+  CHECK(HeldNews(said, shelf));
+  CHECK_FALSE(HeldNews(said, shelf)); // the next load of the run: not again
+  shelf.push_back({"vrecord-2000.txt", Record{.session = 2000, .baseline = base, .now = base}});
+  CHECK(HeldNews(said, shelf));
+  CHECK_FALSE(HeldNews(said, shelf));
+}
+
+TEST_CASE("v record: a write cut short leaves the last-good copy") {
+  Record record{.session = 9, .baseline = Base(), .now = Base()};
+  const auto before = Write(record);
+  record.now.money += 40;
+  const auto after = Write(record);
+  CHECK(ReadBest(after, before)->now.money == record.now.money);
+  // The file torn (a power loss while it was replaced): the write before.
+  CHECK(ReadBest(after.substr(0, after.size() / 3), before)->now.money == Base().money);
+  CHECK(ReadBest("", before).has_value());
+  CHECK_FALSE(ReadBest("", "").has_value());
+  CHECK_FALSE(StampOf("vrecord-9.txt.bak").has_value()); // never read as a record
+}
+
+TEST_CASE("v record: the garage's vehicles and the boosts come back, the boosts last") {
+  Snapshot home = Base();
+  home.vehicles = {0xA1};
+  home.boosts = {{837, 30.0f}};
+  Snapshot target = home;
+  target.xp["Level"] += 9000;
+  target.vehicles = {0xA1, 0xB2}; // bought in the session
+  target.boosts = {{837, 44.0f}}; // two levels' capacity and two shards'
+  // Round 1: the XP and the vehicle; no boost while anything else is left.
+  auto fix = Restore(target, home);
+  CHECK(fix.vehicles == std::vector<std::uint64_t>{0xB2});
+  CHECK(fix.boosts.empty());
+  CHECK_FALSE(fix.Empty());
+  // All else as the session left it, the levels' own share read back: only
+  // what the shards added is left.
+  Snapshot after = target;
+  after.boosts = {{837, 38.0f}};
+  fix = Restore(target, after);
+  CHECK(fix.boosts == std::vector<std::pair<std::int32_t, float>>{{837, 6.0f}});
+  CHECK(fix.Size() == 1);
+  after.boosts = {{837, 44.0f}};
+  CHECK(Restore(target, after).Empty());
+  // Never taken back; a stat the V does not read is left alone.
+  after.boosts = {{837, 50.0f}};
+  after.vehicles.insert(0xC3);
+  CHECK(Restore(target, after).Empty());
+  after.boosts.clear();
+  CHECK(Restore(target, after).Empty());
+}
+
+TEST_CASE("home: a session begun on a load gives the waiting record first") {
+  // The co-op menu's join after a crash in a session: the save loads, the
+  // session is there before the world plays.
+  Home home;
+  home.Loaded(0);
+  CHECK(home.Tick({.now = 1, .session = true, .loadedForJoin = true, .pending = true}) ==
+        HomeAction::None); // the loading screen
+  CHECK_FALSE(home.Overlay());
+  CHECK(home.Tick({.now = 2,
+                   .session = true,
+                   .loadedForJoin = true,
+                   .pending = true,
+                   .matches = true,
+                   .playing = true}) == HomeAction::None);
+  CHECK(home.Tick({.now = 2 + kHomeSettle,
+                   .session = true,
+                   .loadedForJoin = true,
+                   .pending = true,
+                   .matches = true,
+                   .playing = true}) == HomeAction::Give);
+  CHECK(home.Tick({.now = 6, .session = true, .loadedForJoin = true, .playing = true}) ==
+        HomeAction::None);
+  CHECK_FALSE(home.Overlay());
+  // Given: the host's world, no save between (the record goes on).
+  CHECK(home.Tick(
+            {.now = 7, .session = true, .loadedForJoin = true, .playing = true, .given = true}) ==
+        HomeAction::Overlay);
+  CHECK(home.Overlay());
+
+  // A record of another V waits: said, then the session (10 s at most).
+  Home other;
+  other.Loaded(0);
+  CHECK(other.Tick({.now = kHomeSettle,
+                    .session = true,
+                    .loadedForJoin = true,
+                    .pending = true,
+                    .playing = true}) == HomeAction::None);
+  CHECK(other.Tick({.now = kHomeHeldAfter,
+                    .session = true,
+                    .loadedForJoin = true,
+                    .pending = true,
+                    .playing = true}) == HomeAction::Held);
+  CHECK(other.Tick({.now = kHomeHeldAfter + 0.1,
+                    .session = true,
+                    .loadedForJoin = true,
+                    .pending = true,
+                    .playing = true}) == HomeAction::Overlay);
+
+  // Nothing waiting: the session at once, as before.
+  Home none;
+  none.Loaded(0);
+  CHECK(none.Tick({.now = 0, .session = true, .loadedForJoin = true}) == HomeAction::Overlay);
+}
+
+// The whole journey, as a model: the game's saves (each with its V and its
+// stamps), the records on disk, joins from in game and from the menu,
+// crashes at any point, saves that fail, the game ended between a save and
+// the record's mark. After every load the V is exactly what was last made
+// durable (a save's word in solo, a record's write in a session): nothing
+// lost, nothing twice.
+namespace {
+struct ModelSave {
+  Snapshot v;
+  Stamps stamps;
+};
+struct Model {
+  std::vector<ModelSave> saves;
+  std::vector<Shelved> shelf; // the records on disk
+  Snapshot v;                 // the running game's V
+  Stamps stamps;              // its persistent stamps, in memory
+  Hand hand;
+  bool session{};
+  Snapshot durable;
+  std::uint64_t clock{1000};
+  std::uint32_t seed{};
+
+  std::uint32_t Next() {
+    seed = seed * 1664525u + 1013904223u;
+    return seed >> 8;
+  }
+  bool Chance(std::uint32_t outOf) { return Next() % outOf == 0; }
+  std::vector<std::string> Files() const {
+    std::vector<std::string> files;
+    for (const auto &shelved : shelf)
+      files.push_back(shelved.file);
+    return files;
+  }
+  void Earn() {
+    v.money += 1 + static_cast<std::int64_t>(Next() % 5);
+    v.xp["Level"] += 10;
+  }
+  // The record's 5 s write (or the save keys', or the way out's).
+  void Write() {
+    hand.record.now = v;
+    Put(shelf, hand.file, hand.record);
+    durable = v;
+  }
+  // A save of the game: its word marks a record owing applied. `marked`
+  // false: the game ended between the save and the mark.
+  void Save(bool marked = true) {
+    saves.push_back({v, stamps});
+    durable = v;
+    if (hand.owing && marked) {
+      hand.record.applied = true;
+      Put(shelf, hand.file, hand.record);
+      hand = {};
+    }
+  }
+  // The newest save loads (a crash, a leave, an exit and a start): the
+  // records its save took are done with, the one it is owed (or whose
+  // baseline it is) is given. `join`: a session begins on this load (no
+  // save after the giving).
+  void Load(bool join) {
+    session = false;
+    hand = {};
+    v = saves.back().v;
+    stamps = saves.back().stamps;
+    for (const auto &file : Taken(shelf, stamps))
+      std::erase_if(shelf, [&](const Shelved &shelved) { return shelved.file == file; });
+    if (const auto pick = Pick(shelf, v, stamps)) {
+      hand = {.record = shelf[*pick].record, .file = shelf[*pick].file};
+      REQUIRE(Restore(hand.record.now, v).money >= 0); // never below the save
+      v = hand.record.now;                             // the rounds of Restore, to their end
+      stamps = {.owed = 0, .took = hand.record.session};
+      hand.owing = true;
+      if (!join && !Chance(4)) // the save after the gains (one in four fails)
+        Save(!Chance(5));
+    }
+    CHECK(v == durable);
+    if (join)
+      Join(false);
+  }
+  void Join(bool save) {
+    if (save) {
+      // From in game: the join's save first, stamped (one in six fails:
+      // no host's world, no record this session).
+      const auto stamp = ++clock;
+      if (Chance(6))
+        return;
+      stamps.owed = stamp;
+      Save();
+      Begin(hand, stamp, v, Files());
+    } else {
+      Begin(hand, ++clock, v, Files());
+    }
+    session = true;
+    Write();
+  }
+  void Step() {
+    if (session) {
+      switch (Next() % 8) {
+      case 0:
+        Write(); // the way out: written, then our save loads
+        Load(false);
+        break;
+      case 1:
+        Load(Chance(2)); // a crash; half the time straight back in
+        break;
+      case 2:
+      case 3:
+        Write();
+        break;
+      default:
+        Earn();
+        break;
+      }
+      return;
+    }
+    switch (Next() % 8) {
+    case 0:
+      Join(true);
+      break;
+    case 1:
+      Load(true); // the co-op menu's join
+      break;
+    case 2:
+      Load(false); // a crash, or a reload
+      break;
+    case 3:
+      Save();
+      break;
+    default:
+      Earn();
+      break;
+    }
+  }
+};
+} // namespace
+
+TEST_CASE("v journeys: joins, crashes and failed saves lose nothing and give nothing twice") {
+  for (std::uint32_t seed = 1; seed <= 300; ++seed) {
+    CAPTURE(seed);
+    Model model;
+    model.seed = seed;
+    model.v = Base();
+    model.Save();
+    for (int step = 0; step < 400; ++step) {
+      CAPTURE(step);
+      model.Step();
+      // Never two records for one V to choose from, never one left behind
+      // by a save that took it.
+      CHECK(model.shelf.size() <= 1);
+    }
+    model.Load(false);
+    if (model.hand.owing) // the save failed: the next one keeps them
+      model.Save();
+    CHECK(model.shelf.empty());
+    CHECK(model.v == model.durable);
+  }
 }

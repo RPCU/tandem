@@ -172,6 +172,10 @@ TEST_CASE("a guest's save in a session: its V alone in the host's world, a check
   // puts it back, the save, the join again; only when that join can be made
   // and the leave can begin.
   CHECK(GuestSaveOf(true, false, HomeStep::Idle, false, true, false) == GuestSave::Checkpoint);
+  // A record waiting for this V is given before the host's world (a session
+  // begun as the world loads): a moment, never a leave to save.
+  CHECK(GuestSaveOf(true, false, HomeStep::Settling, false, true, false) == GuestSave::JoinSaving);
+  CHECK(GuestSaveOf(true, false, HomeStep::Giving, false, true, false) == GuestSave::JoinSaving);
   CHECK(GuestSaveOf(true, false, HomeStep::Session, false, true, false) == GuestSave::Checkpoint);
   CHECK(GuestSaveOf(true, false, HomeStep::Idle, false, false, false) == GuestSave::NoRejoin);
   CHECK(GuestSaveOf(true, false, HomeStep::Idle, false, false, true) == GuestSave::NoRejoin);

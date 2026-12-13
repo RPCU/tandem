@@ -41,23 +41,13 @@ struct Snapshot {
   std::map<std::string, std::int32_t> points;     // development point type → unspent
   std::set<std::uint64_t> recipes;                // crafting specs known (TweakDBID)
   std::map<std::string, ItemKey> loadout;         // equipment slot ("AREA INDEX") → item
+  std::set<std::uint64_t> vehicles;               // the garage's unlocked vehicles (TweakDBID)
+  // The V's own stats the game raises for good by a saved modifier (a
+  // gamedataStatType number → what it reads: cyberware capacity, which its
+  // shards add to).
+  std::map<std::int32_t, float> boosts;
   friend bool operator==(const Snapshot &, const Snapshot &) = default;
 };
-
-// What to give a V that is the baseline again.
-struct Gains {
-  std::map<std::string, std::int32_t> xp;         // > 0 only
-  std::int64_t money{};                           // may be negative (spent)
-  std::map<ItemKey, std::int32_t> items;          // + given, - taken
-  std::map<std::string, std::int32_t> perks;      // the level to reach
-  std::map<std::string, std::int32_t> attributes; // the points to reach
-  std::set<std::uint64_t> recipes;
-  std::map<std::string, ItemKey> loadout; // the slots whose item changed
-  bool Empty() const;
-  friend bool operator==(const Gains &, const Gains &) = default;
-};
-
-Gains Diff(const Snapshot &baseline, const Snapshot &now);
 
 // What is left to make the V as it stands (`actual`, read on the trip home)
 // the record's V (`target`, its V at the end of the session): its XP,
@@ -65,11 +55,16 @@ Gains Diff(const Snapshot &baseline, const Snapshot &now);
 // own state, the loadout and the crafting specs, each the game's own way
 // (the development system's requests, the transaction system, the item
 // modification system, the stats system's saved modifiers, the equipment
-// and crafting systems). Asked again each round until empty: a step made
-// this round (XP given, an item given, a part installed) is read back on
-// the next, and what depends on it (a level-up's points, a new item's own
-// state, its slot) comes then. Never taken back: XP, perks, attributes,
-// points (the game's own respec, at home).
+// and crafting systems), its garage's vehicles and its own boosted stats.
+// Asked again each round until empty: a step made this round (XP given, an
+// item given, a part installed) is read back on the next, and what depends
+// on it comes then, in stages: **XP first** (while any is missing, no
+// points, perks or attributes: the level-ups' points are read back before
+// what they pay for is counted), a new item's own state and its slot once
+// it is held, and **the boosts last** (only when nothing else is left: a
+// stat reads the same only on the same level, perks and gear). Never taken
+// back: XP, perks, attributes, points (the game's own respec, at home),
+// vehicles, boosts.
 struct Fix {
   std::map<std::string, std::int32_t> xp;         // proficiency → XP to add
   std::int64_t money{};                           // + given, - taken
@@ -99,7 +94,10 @@ struct Fix {
     ItemKey item; // {0, 0}: emptied
     friend bool operator==(const Slot &, const Slot &) = default;
   };
-  std::vector<Slot> loadout; // the slots emptied first, then those given an item
+  std::vector<Slot> loadout;           // the slots emptied first, then those given an item
+  std::vector<std::uint64_t> vehicles; // to unlock in the garage
+  // stat → what to add (a saved modifier), > 0 only.
+  std::vector<std::pair<std::int32_t, float>> boosts;
   bool Empty() const;
   std::size_t Size() const;
 };
@@ -116,23 +114,42 @@ bool Matches(const Snapshot &loaded, const Snapshot &baseline);
 // …", then how many more; empty when they match.
 std::string Mismatch(const Snapshot &loaded, const Snapshot &baseline);
 
+// The game patch this build's records are numbered for (compat::kGamePatch;
+// tests/vrecord_test.cpp holds them equal).
+inline constexpr std::string_view kGame = "2.51";
+
 // The record as written beside tandem.ini: the session it came from, its
 // baseline, the V now, the ledger's lines noted in the session (the
 // story system's own text, given back as they were), and whether it was
-// applied (and saved) already.
+// applied (given, and in a save of the game) already.
 struct Record {
-  std::uint64_t session{}; // a number for this session (host clock at the join)
+  // Its session's stamp (version 4: the wall-clock number its file is named
+  // by, the one the join's save carries, `Stamps::owed`; before: a number
+  // of the host clock, never a save's).
+  std::uint64_t session{};
   Snapshot baseline, now;
   std::vector<std::string> ledger;
   bool applied{};
+  // `session` is a stamp a save may carry (version 4 on).
+  bool stamped{true};
+  // The game patch its numbers are (stats, perks, proficiencies are the
+  // game's enum numbers): this build's, as written or once read (a record
+  // of 2.50 is moved to 2.51's numbers by Read); any other is not ours to
+  // give (Judge: held).
+  std::string game{kGame};
   friend bool operator==(const Record &, const Record &) = default;
 };
 
 // A line-based text, one value a line ("xp Level 1234"), a version first
-// (version 1, before the items' own state, is read too; versions 1 and 2
-// were written for patch 2.50, their stat numbers moved by StatFrom250).
+// (version 4; 1 to 3 are read too: 1 before the items' own state, 1 and 2
+// written for patch 2.50, their stat numbers moved by StatFrom250, 3 for
+// 2.51 before the save stamps, the vehicles and the boosts).
 std::string Write(const Record &record);
 std::optional<Record> Read(std::string_view text);
+// The record of a file and its last-good copy (the write before: kept
+// beside it): the file's when it reads, else the copy's (a write cut short
+// by a power loss leaves the copy whole).
+std::optional<Record> ReadBest(std::string_view text, std::string_view copy);
 // A gamedataStatType number of patch 2.50 as patch 2.51 numbers it.
 std::int32_t StatFrom250(std::int32_t stat);
 
@@ -155,10 +172,61 @@ std::optional<std::uint64_t> StampOf(std::string_view file);
 // the stamp moved on past every name in `taken` (the files there now).
 std::string FileFor(std::uint64_t stamp, const std::vector<std::string> &taken);
 
-// The record the loaded V takes: of those waiting (not applied) whose
-// baseline it is (Matches), the newest by its file's stamp; none: no record
-// is this V's (each waits on).
-std::optional<std::size_t> Pick(const std::vector<Shelved> &shelf, const Snapshot &loaded);
+// ---- Whose record (progression.md, "Save progression") ----
+// What the loaded save says of the records (two numbers saved with it,
+// TandemStorySystem's persistent fields): `owed`, the session it was saved
+// for at a join (the join's save: that session's record is this V's), and
+// `took`, the last session whose record its V holds already (the save
+// written once the gains were given). 0: none.
+struct Stamps {
+  std::uint64_t owed{};
+  std::uint64_t took{};
+  friend bool operator==(const Stamps &, const Stamps &) = default;
+};
+
+enum class Verdict : std::uint8_t {
+  Give, // this V's, not yet in its save: give it
+  Done, // this save holds it already: the record is done with
+  Held, // another V's (another save, or this one played on), or another game patch's: it waits
+};
+// One record against the loaded V and its save's stamps: Done when the
+// save took it; Held when its numbers are another game patch's; Give when
+// the save is owed it, or the loaded V is its baseline (Matches: a save
+// with no stamp, the one a join of the co-op menu loaded, a record of an
+// older build); else Held. Exactly once: a save says `took` in the same
+// file as the gains.
+Verdict Judge(const Record &record, const Snapshot &loaded, const Stamps &stamps);
+
+// The record the loaded V takes: of those waiting (not applied) judged
+// Give, the one the save is owed, else the newest by its file's stamp;
+// none: no record is this V's (each waits on).
+std::optional<std::size_t> Pick(const std::vector<Shelved> &shelf, const Snapshot &loaded,
+                                const Stamps &stamps = {});
+
+// The files of the records this save holds already (Done): applied, to be
+// removed (the game ended between the save and the record's mark).
+std::vector<std::string> Taken(const std::vector<Shelved> &shelf, const Stamps &stamps);
+
+// The record in hand: a session's (written every 5 s), or one given at
+// home whose gains no save holds yet (`owing`: marked applied at the next
+// save's word; a session begun before that goes on with it).
+struct Hand {
+  Record record;
+  std::string file; // "": none
+  bool owing{};
+};
+// A session's record begins, its file named by `stamp` (the join's save's
+// when one was written, else the wall clock now) moved past the names in
+// `taken`. A record owing goes on instead, its baseline, session and file
+// kept (the V in memory holds its gains, the save on disk does not: one
+// record carries both sessions home); true then, and `baseline` is not
+// taken. Else the hand is a new record from `baseline`.
+bool Begin(Hand &hand, std::uint64_t stamp, const Snapshot &baseline,
+           const std::vector<std::string> &taken);
+
+// The held notice, once a game run for each newest record held (`said`:
+// the file last said, kept by the caller): true when it is to be said now.
+bool HeldNews(std::string &said, const std::vector<Shelved> &shelf);
 
 // How many records wait (not applied), the one in `except` aside (the
 // session's own, being written).

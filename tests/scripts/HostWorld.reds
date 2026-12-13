@@ -88,7 +88,31 @@ public abstract class VmStubsHostWorld {
     return false;
   }
 
-  public static func TandemWorldOverlay_RecordBegin(session: Uint64) -> Void {
+  // A record given, in no save yet ("owing"); applied at a save's word.
+  public static func TandemWorldOverlay_RecordOwing() -> Bool {
+    return TandemVmGetInt("owing") != 0;
+  }
+
+  public static func TandemWorldOverlay_RecordApplied() -> Bool {
+    TandemVmSetInt("applied", TandemVmGetInt("applied") + 1);
+    TandemVmSetInt("owing", 0);
+    return true;
+  }
+
+  public static func TandemWorldOverlay_RecordMismatch() -> String {
+    return "money 7 (the record's 100)";
+  }
+
+  public static func TandemWorldOverlay_HeldNews() -> Bool {
+    TandemVmSetInt("heldAsked", TandemVmGetInt("heldAsked") + 1);
+    return TandemVmGetInt("heldAsked") == 1;
+  }
+
+  public static func TandemWorldOverlay_RecordContinues() -> Bool {
+    return TandemVmGetInt("continues") != 0;
+  }
+
+  public static func TandemWorldOverlay_RecordBegin() -> Void {
     TandemVmSetInt("begins", TandemVmGetInt("begins") + 1);
   }
 
@@ -228,6 +252,11 @@ public func VmTestStart() -> Void {
   this.m_game = GetGameInstance();
   this.m_record = new TandemVRecord();
   this.m_record.VmTestStart();
+}
+
+@addMethod(TandemVRecord)
+public func VmTestSaved(success: Bool) -> Void {
+  this.OnSaved(success, []);
 }
 
 @addMethod(TandemVRecord)
@@ -384,5 +413,51 @@ public class TandemVmTestHostWorld {
     TandemVmEqualInt(TandemVmGetInt("begins"), 1, "this session's record begins");
     TandemVmEqualInt(TandemVmGetInt("writes"), 1, "written at once");
     TandemVmAssert(StrContains(TandemVmGetStr("logAll"), "home: 1 earlier co-op record(s) still wait for the save each came from"), "said");
+  }
+
+  // A record given at this load, in no save yet: the session goes on with
+  // it (no new baseline), and the player is told its V has those gains.
+  public static func TestTheRecordGoesOn() -> Void {
+    TandemVmSetInt("homeAction", 2);
+    TandemVmSetInt("continues", 1);
+    let world = new TandemHostWorld();
+    world.VmTestStart();
+    world.Tick(10.0, false, true, true);
+    TandemVmEqualInt(TandemVmGetInt("begins"), 1, "the record in hand goes on");
+    TandemVmEqualInt(TandemVmGetInt("writes"), 1, "written at once");
+    TandemVmAssert(StrContains(TandemVmGetStr("logAll"), "our V's record goes on from the last session's"), "said");
+    TandemVmAssert(!StrContains(TandemVmGetStr("logAll"), "our V's record begins"), "not a new one");
+  }
+
+  // The record is applied by a save's word, never before: any save
+  // written once the gains are given (ours, the player's, an autosave).
+  public static func TestTheRecordIsAppliedAtASavesWord() -> Void {
+    TandemVmSetInt("homeAction", 0);
+    TandemVmSetInt("owing", 1);
+    let world = new TandemHostWorld();
+    world.VmTestStart();
+    world.Tick(10.0, false, false, true);
+    TandemVmEqualInt(TandemVmGetInt("applied"), 0, "given, no save yet: it waits");
+    world.Record().VmTestSaved(false);
+    world.Tick(11.0, false, false, true);
+    TandemVmEqualInt(TandemVmGetInt("applied"), 0, "a save that failed applies nothing");
+    world.Record().VmTestSaved(true);
+    world.Tick(12.0, false, false, true);
+    TandemVmEqualInt(TandemVmGetInt("applied"), 1, "a save written: applied");
+    world.Record().VmTestSaved(true);
+    world.Tick(13.0, false, false, true);
+    TandemVmEqualInt(TandemVmGetInt("applied"), 1, "once");
+  }
+
+  // A record of another V: the fallback at each load, the notice once a
+  // game run.
+  public static func TestAHeldRecordIsSaidOnce() -> Void {
+    TandemVmSetInt("homeAction", 7);
+    let world = new TandemHostWorld();
+    world.VmTestStart();
+    world.Tick(10.0, false, false, true);
+    world.Tick(11.0, false, false, true);
+    TandemVmEqualInt(TandemVmGetInt("heldAsked"), 2, "asked at each");
+    TandemVmAssert(StrContains(TandemVmGetStr("fallback"), "v record held"), TandemVmGetStr("fallback"));
   }
 }

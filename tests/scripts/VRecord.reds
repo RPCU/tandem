@@ -185,6 +185,48 @@ public abstract class VmStubsVRecord {
     return t"Items.VmRecipe";
   }
 
+  // A vehicle to unlock in the garage, a boost of the V's own capacity.
+  public static func TandemWorldOverlay_FixVehicleCount() -> Int32 {
+    return 1;
+  }
+
+  public static func TandemWorldOverlay_FixVehicle(index: Int32) -> TweakDBID {
+    return t"Vehicle.VmCar";
+  }
+
+  public static func TandemWorldOverlay_FixBoostCount() -> Int32 {
+    return 1;
+  }
+
+  public static func TandemWorldOverlay_FixBoostStat(index: Int32) -> Int32 {
+    return EnumInt(gamedataStatType.Humanity);
+  }
+
+  public static func TandemWorldOverlay_FixBoostValue(index: Int32) -> Float {
+    return 6.0;
+  }
+
+  // The giving over: the stamp the next save carries.
+  public static func TandemWorldOverlay_RecordGiven() -> Uint64 {
+    TandemVmSetInt("given", TandemVmGetInt("given") + 1);
+    return 0ul;
+  }
+
+  public static func TandemWorldOverlay_SnapVehicle(which: Int32, vehicle: TweakDBID) -> Void {
+    TandemVmSetStr("snap", TandemVmGetStr("snap") + s"vehicle \(TDBID.ToStringDEBUG(vehicle)); ");
+  }
+
+  public static func TandemWorldOverlay_SnapBoost(which: Int32, stat: Int32, value: Float) -> Void {
+    TandemVmSetStr("snap", TandemVmGetStr("snap") + s"boost \(stat); ");
+  }
+
+  // The garage as the game holds it: one car of ours.
+  public static func VehicleSystem_GetPlayerUnlockedVehicles(out unlockedVehicles: array<PlayerVehicle>) -> Void {
+    let car: PlayerVehicle;
+    car.recordID = t"Vehicle.VmOwned";
+    ArrayPush(unlockedVehicles, car);
+  }
+
   // The face slot emptied, then the rifle (given this round) in the
   // second weapon slot.
   public static func TandemWorldOverlay_FixSlotCount() -> Int32 {
@@ -226,6 +268,12 @@ private func Queue(system: ref<ScriptableSystem>, request: ref<ScriptableSystemR
   }
   TandemVmSetStr("queued", TandemVmGetStr("queued") + said + "; ");
   wrappedMethod(system, request);
+}
+
+// The garage's unlock is Codeware's (its TweakDB reads are not the VM's).
+@wrapMethod(TandemVRecord)
+private func Unlock(vehicle: TweakDBID) -> Void {
+  TandemVmSetStr("garage", TandemVmGetStr("garage") + s"\(TDBID.ToStringDEBUG(vehicle)); ");
 }
 
 // The development reads are not this file's (no PlayerDevelopmentSystem here).
@@ -288,7 +336,7 @@ public class TandemVmTestVRecord {
     let record = new TandemVRecord();
     record.VmTestStart();
     record.VmTestSnapshot(3);
-    TandemVmEqualStr(TandemVmGetStr("snap"), s"3 item Items.VmGun 7 x1; data Items.VmGun 7; stat \(EnumInt(gamedataStatType.WasItemUpgraded))=1; stat \(EnumInt(gamedataStatType.Quality))=3; part AttachmentSlots.Scope Items.VmOldScope 5; 3 item Items.VmJunk 2 x5; 3 item Items.VmScope 3 x1; spec Items.VmKnown; ", "the gun's stats and scope, the stacks by quantity alone, the spec");
+    TandemVmEqualStr(TandemVmGetStr("snap"), s"3 item Items.VmGun 7 x1; data Items.VmGun 7; stat \(EnumInt(gamedataStatType.WasItemUpgraded))=1; stat \(EnumInt(gamedataStatType.Quality))=3; part AttachmentSlots.Scope Items.VmOldScope 5; 3 item Items.VmJunk 2 x5; 3 item Items.VmScope 3 x1; vehicle Vehicle.VmOwned; boost \(EnumInt(gamedataStatType.Humanity)); spec Items.VmKnown; ", "the gun's stats and scope, the stacks by quantity alone, the garage, the V's own capacity, the spec");
     let order = StrSplit(TandemVmGetStr("order"), " ");
     TandemVmEqualInt(ArraySize(order), 18, "every stat the game keeps on an item (17), once");
     TandemVmEqualStr(order[1], s"\(EnumInt(gamedataStatType.LootLevel))", "the loot's level before its roll");
@@ -313,25 +361,28 @@ public class TandemVmTestVRecord {
     TandemVmEqualInt(items.GetItemQuantity(player, ItemID.FromTDBID(t"Items.VmJunk")), 3, "two junk taken");
     TandemVmEqualInt(items.GetItemQuantity(player, MarketSystem.Money()), 250, "the eddies given");
     TandemVmEqualStr(TandemVmGetStr("queued"), s"install Items.VmGun AttachmentSlots.Scope Items.VmScope 3; unequip \(EnumInt(gamedataEquipmentArea.Face)) 0; equip Items.VmRifle 42 slot 1; learn Items.VmRecipe x1; ", "the item modification, equipment and crafting systems' own requests, the rifle found once given");
-    TandemVmEqualStr(TandemVmGetStr("saved"), s"\(EnumInt(gamedataStatType.WasItemUpgraded)) +1; \(EnumInt(gamedataStatType.Quality)) +1; ", "each stat by what it lacks, in core's order; one already so is left");
+    TandemVmEqualStr(TandemVmGetStr("saved"), s"\(EnumInt(gamedataStatType.WasItemUpgraded)) +1; \(EnumInt(gamedataStatType.Quality)) +1; \(EnumInt(gamedataStatType.Humanity)) +6; ", "each stat by what it lacks, in core's order; one already so is left; then the V's own boost");
+    TandemVmEqualStr(TandemVmGetStr("garage"), "Vehicle.VmCar; ", "the vehicle unlocked in the garage");
+    TandemVmEqualInt(TandemVmGetInt("given"), 0, "not given yet");
     TandemVmAssert(!record.VmTestGiven(), "not done: the next round reads it back");
     TandemVmAssert(StrBeginsWith(TandemVmGetStr("log"), "home: our V's gains, round 1:"), "the round said");
     // The next round finds nothing left: the giving is over, the save next.
     TandemVmSetInt("left", 0);
     record.VmTestRound(11.0);
     TandemVmAssert(record.VmTestGiven(), "given");
+    TandemVmEqualInt(TandemVmGetInt("given"), 1, "the record is owing: applied at a save's word");
     TandemVmEqualStr(TandemVmGetStr("log"), "home: our V's gains and items are as the session left them (after 1 round(s))", "said");
     TandemVmEqualInt(TandemVmGetInt("fallbacks"), 0, "nothing lesser");
   }
 
-  // Steps that never take (5 rounds): the rest is said, the save comes.
+  // Steps that never take (7 rounds): the rest is said, the save comes.
   public static func TestWhatNeverTakesIsSaid() -> Void {
     TandemVmTestVRecord.Scene();
     let record = new TandemVRecord();
     record.VmTestStart();
     TandemVmSetInt("left", 3);
     let i = 0;
-    while i < 6 {
+    while i < 8 {
       record.VmTestRound(10.0 + Cast<Float>(i));
       i += 1;
     }

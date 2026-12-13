@@ -97,13 +97,27 @@ public native class TandemWorldOverlay extends IScriptable {
   public static native func SnapItemPart(which: Int32, record: TweakDBID, seed: Uint32, slot: TweakDBID, part: TweakDBID, partSeed: Uint32) -> Void
   public static native func SnapPoints(which: Int32, type: String, unspent: Int32) -> Void
   public static native func SnapRecipe(which: Int32, recipe: TweakDBID) -> Void
+  // A vehicle unlocked in the V's garage; one of the V's own stats the game
+  // raises for good (gamedataStatType), as it reads.
+  public static native func SnapVehicle(which: Int32, vehicle: TweakDBID) -> Void
+  public static native func SnapBoost(which: Int32, stat: Int32, value: Float) -> Void
   // `slot`: "AREA INDEX".
   public static native func SnapSlot(which: Int32, slot: String, record: TweakDBID, seed: Uint32) -> Void
   public static native func SnapPerk(which: Int32, name: String, level: Int32) -> Void
   public static native func SnapAttribute(which: Int32, name: String, points: Int32) -> Void
+  // The save's stamps (vrecord::Stamps; TandemStorySystem's persistent
+  // fields): the session this save is owed, the last one it took.
+  public static native func SaveStamps(owed: Uint64, took: Uint64) -> Void
+  // The stamp of a join's save about to be written (the save carries it as
+  // owed, the session's record takes it); dropped when it was not written.
+  public static native func JoinStamp() -> Uint64
+  public static native func JoinStampDrop() -> Void
+  // A record given at this load goes on as this session's (vrecord::Begin):
+  // the baseline is not read again.
+  public static native func RecordContinues() -> Bool
   // In a file of its own (vrecord-<stamp>.txt): a record waiting is never
   // written over.
-  public static native func RecordBegin(session: Uint64) -> Void
+  public static native func RecordBegin() -> Void
   // The records waiting for another V than this session's.
   public static native func RecordsWaiting() -> Int32
   public static native func RecordLedgerClear() -> Void
@@ -118,17 +132,19 @@ public native class TandemWorldOverlay extends IScriptable {
   public static native func RecordMatches() -> Bool
   // What keeps the loaded V from the records waiting (vrecord::Held).
   public static native func RecordMismatch() -> String
+  // The held notice is to be said now (once a game run for each record).
+  public static native func HeldNews() -> Bool
+  // Every round made: the V in memory holds the record's gains, no save
+  // yet (owing). Answers the stamp the next save carries as taken (0: none).
+  public static native func RecordGiven() -> Uint64
+  public static native func RecordOwing() -> Bool
+  // A save was written with the gains: the record is applied.
   public static native func RecordApplied() -> Bool
-  // The gains, worked out once before the giving, then read one by one.
-  public static native func GainsTake() -> Void
-  public static native func GainMoney() -> Int32
-  public static native func GainXpCount() -> Int32
-  public static native func GainXpName(index: Int32) -> String
-  public static native func GainXpAmount(index: Int32) -> Int32
   // The items' restore, round by round: what is left to set of the record's
   // items on the V as it stands (snapshot 3, read just before); answers how
   // many steps. Then each list: quantities (+ give, - take), parts (none:
-  // emptied), stats (the value to read), specs, slots (none: emptied).
+  // emptied), stats (the value to read), specs, slots (none: emptied),
+  // vehicles to unlock, boosts (a stat of the V's own and what to add).
   public static native func FixTake() -> Int32
   // The development's lists (`list`: 0 XP to add, 1 perks' level to reach,
   // 2 attributes' points to reach, 3 unspent points to add), the money.
@@ -157,10 +173,9 @@ public native class TandemWorldOverlay extends IScriptable {
   public static native func FixSlotName(index: Int32) -> String
   public static native func FixSlotRecord(index: Int32) -> TweakDBID
   public static native func FixSlotSeed(index: Int32) -> Uint32
-  public static native func GainPerkCount() -> Int32
-  public static native func GainPerkName(index: Int32) -> String
-  public static native func GainPerkLevel(index: Int32) -> Int32
-  public static native func GainAttributeCount() -> Int32
-  public static native func GainAttributeName(index: Int32) -> String
-  public static native func GainAttributePoints(index: Int32) -> Int32
+  public static native func FixVehicleCount() -> Int32
+  public static native func FixVehicle(index: Int32) -> TweakDBID
+  public static native func FixBoostCount() -> Int32
+  public static native func FixBoostStat(index: Int32) -> Int32
+  public static native func FixBoostValue(index: Int32) -> Float
 }

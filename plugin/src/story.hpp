@@ -170,16 +170,25 @@ public:
   std::vector<hostworld::Shown> &VariantsNow() { return m_variantsNow; }
   std::optional<proto::HostWorldNodes> &NodesSent() { return m_nodesSent; }
   progress::Home &Home() { return m_home; }
-  // The record in hand: this session's, or the one a loaded V is given;
-  // its file beside tandem.ini ("": none yet).
-  vrecord::Record &VRecord() { return m_vrecord; }
-  std::string &VRecordFile() { return m_vrecordFile; }
+  // The record in hand: this session's, or the one a loaded V is given
+  // (owing until a save holds its gains); its file beside tandem.ini ("":
+  // none yet).
+  vrecord::Hand &VHand() { return m_vhand; }
+  vrecord::Record &VRecord() { return m_vhand.record; }
+  std::string &VRecordFile() { return m_vhand.file; }
+  // What the loaded save says of the records (the script's persistent
+  // fields, told at each load and as they change).
+  vrecord::Stamps &VStamps() { return m_vstamps; }
+  // The stamp the join's save was written with (0: none): the session's
+  // record takes it (vrecord::Begin).
+  std::uint64_t &VJoinStamp() { return m_vjoinStamp; }
+  // The held record last said to the player (once a game run each).
+  std::string &VHeldSaid() { return m_vheldSaid; }
   // The records not applied on disk, each its own file (read at a load,
   // and as this session's is written): vrecord::Pick, Waiting.
   std::vector<vrecord::Shelved> &VShelf() { return m_vshelf; }
   // The V as loaded (its snapshot, to match the record's baseline).
   vrecord::Snapshot &VLoaded() { return m_vloaded; }
-  vrecord::Gains &VGains() { return m_vgains; }
   // The V as it stands on the trip home (read each round of the items'
   // restore) and what is left to set of the record's items.
   vrecord::Snapshot &VActual() { return m_vactual; }
@@ -242,11 +251,12 @@ private:
   std::vector<hostworld::Shown> m_nodesNow, m_variantsNow;
   std::optional<proto::HostWorldNodes> m_nodesSent;
   progress::Home m_home;
-  vrecord::Record m_vrecord;
-  std::string m_vrecordFile;
+  vrecord::Hand m_vhand;
+  vrecord::Stamps m_vstamps;
+  std::uint64_t m_vjoinStamp{};
+  std::string m_vheldSaid;
   std::vector<vrecord::Shelved> m_vshelf;
   vrecord::Snapshot m_vloaded;
-  vrecord::Gains m_vgains;
   vrecord::Snapshot m_vactual;
   vrecord::Fix m_vfix;
   bool m_hostWorldUsed{};

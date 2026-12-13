@@ -31,6 +31,16 @@
 //                             BuyAttribute Strength): the perk's number
 //   test query vitem dev      "perks N attributes M points P A"
 //   test query vitem cash N   N eddies given: given
+//   test query vitem capacity   our V's cyberware capacity as the record
+//                             reads it (the Humanity stat, 2 decimals)
+//   test query vitem shard N  N of cyberware capacity added for good, as
+//                             the game's own shards add theirs (a saved
+//                             modifier on V): given
+//   test query vitem stamps   what our save says of the records: "OWED
+//                             TOOK" (TandemStorySystem's saved fields)
+//   test query vitem took N   our save says it took session N's record
+//                             (as the save written after the gains says),
+//                             and the records are read again: how many wait
 //
 // Nothing here is saved (a test game never saves); the trip home loads the
 // test save, so what was done is gone with it unless the record brings it.
@@ -71,10 +81,39 @@ public abstract class TandemVRecordTest {
       } else if Equals(verb, "cash") && count >= 3 {
         GameInstance.GetTransactionSystem(game).GiveItem(player, MarketSystem.Money(), StringToInt(words[2]));
         value = "given";
+      } else {
+        value = TandemVRecordTest.Own(game, player, words);
       }
     }
     TandemNative.Log(s"test query: \(asked) = \(value)");
     return true;
+  }
+
+  // capacity, shard N, stamps, took N (the header); none: no such verb.
+  private static func Own(game: GameInstance, player: ref<PlayerPuppet>, words: array<String>) -> String {
+    let verb = words[1];
+    let stats = GameInstance.GetStatsSystem(game);
+    let id = Cast<StatsObjectID>(player.GetEntityID());
+    let story = GameInstance.GetScriptableSystemsContainer(game).Get(n"TandemStorySystem") as TandemStorySystem;
+    if Equals(verb, "capacity") {
+      return FloatToStringPrec(stats.GetStatValue(id, gamedataStatType.Humanity), 2);
+    }
+    if Equals(verb, "shard") && ArraySize(words) >= 3 {
+      stats.AddSavedModifier(id, RPGManager.CreateStatModifier(gamedataStatType.Humanity, gameStatModifierType.Additive, StringToFloat(words[2])));
+      return "given";
+    }
+    if !IsDefined(story) {
+      return "none";
+    }
+    if Equals(verb, "stamps") {
+      return s"\(story.RecordOwed()) \(story.RecordTook())";
+    }
+    if Equals(verb, "took") && ArraySize(words) >= 3 {
+      story.RecordStamps(story.RecordOwed(), StringToUint64(words[2]));
+      TandemWorldOverlay.RecordLoad();
+      return s"\(TandemWorldOverlay.RecordsWaiting())";
+    }
+    return "none";
   }
 
   // The proficiencies a V gains XP in, in the order `vitem kinds` picks them.

@@ -94,6 +94,15 @@ const std::map<std::string, std::int32_t> *DevList(std::int32_t list) {
   }
 }
 
+// A record waits on disk for its V, the one in hand whose gains the V in
+// memory holds already (owing) aside.
+bool Pending() {
+  auto &story = Story::Get();
+  const auto &hand = story.VHand();
+  return vrecord::Waiting(story.VShelf(),
+                          hand.owing ? std::string_view(hand.file) : std::string_view{}) > 0;
+}
+
 // The names of the record files beside tandem.ini (vrecord::StampOf).
 std::vector<std::string> RecordFiles() {
   std::vector<std::string> files;
@@ -332,24 +341,23 @@ struct TandemWorldOverlay : Red::IScriptable {
     auto &story = Story::Get();
     auto &home = story.Home();
     const auto before = home.Step();
-    const auto action =
-        home.Tick({.now = now,
-                   .session = session,
-                   .loadedForJoin = loadedForJoin,
-                   .pending = vrecord::Waiting(story.VShelf()) > 0,
-                   .matches = vrecord::Pick(story.VShelf(), story.VLoaded()).has_value(),
-                   .playing = playing,
-                   .blocked = blocked,
-                   .saved = static_cast<std::int8_t>(std::clamp(saved, -1, 1)),
-                   .given = given});
+    const auto action = home.Tick(
+        {.now = now,
+         .session = session,
+         .loadedForJoin = loadedForJoin,
+         .pending = Pending(),
+         .matches = vrecord::Pick(story.VShelf(), story.VLoaded(), story.VStamps()).has_value(),
+         .playing = playing,
+         .blocked = blocked,
+         .saved = static_cast<std::int8_t>(std::clamp(saved, -1, 1)),
+         .given = given});
     if (action == progress::HomeAction::Overlay)
       story.HostWorldUsed() = true;
     // The loaded V's own record in hand for the giving (Give reads it).
     if (action == progress::HomeAction::Give) {
-      if (const auto pick = vrecord::Pick(story.VShelf(), story.VLoaded())) {
+      if (const auto pick = vrecord::Pick(story.VShelf(), story.VLoaded(), story.VStamps())) {
         const auto &shelved = story.VShelf()[*pick];
-        story.VRecord() = shelved.record;
-        story.VRecordFile() = shelved.file;
+        story.VHand() = {.record = shelved.record, .file = shelved.file};
         log::Info("home: the loaded V's record is {} ({} other(s) wait)", shelved.file,
                   vrecord::Waiting(story.VShelf(), shelved.file));
       }
@@ -362,6 +370,10 @@ struct TandemWorldOverlay : Red::IScriptable {
   static void HomeLoaded(float now) {
     auto &story = Story::Get();
     story.Home().Loaded(now);
+    // The V in memory is the save's: no record is in hand, no join's save
+    // under way.
+    story.VHand() = {};
+    story.VJoinStamp() = 0;
     story.HostWorldUsed() = false;
     story.HostOverlay().Reset();
   }
@@ -402,6 +414,16 @@ struct TandemWorldOverlay : Red::IScriptable {
     if (auto *s = SnapshotOf(which))
       s->points[type.c_str()] = unspent;
   }
+  // A vehicle unlocked in the V's garage.
+  static void SnapVehicle(std::int32_t which, Red::TweakDBID vehicle) {
+    if (auto *s = SnapshotOf(which))
+      s->vehicles.insert(IdOf(vehicle));
+  }
+  // One of the V's own stats the game raises for good (gamedataStatType).
+  static void SnapBoost(std::int32_t which, std::int32_t stat, float value) {
+    if (auto *s = SnapshotOf(which))
+      s->boosts[stat] = value;
+  }
   static void SnapRecipe(std::int32_t which, Red::TweakDBID recipe) {
     if (auto *s = SnapshotOf(which))
       s->recipes.insert(IdOf(recipe));
@@ -433,23 +455,53 @@ struct TandemWorldOverlay : Red::IScriptable {
     if (auto *s = SnapshotOf(which))
       s->attributes[name.c_str()] = points;
   }
-  // A session began: its number (host clock), our record starts from the
-  // baseline (SnapClear(0) and Snap…(0, …) before), the V now the same, in
-  // a file of its own: a record waiting on disk is never written over.
-  static void RecordBegin(std::uint64_t session) {
+  // ---- the save's stamps (vrecord::Stamps; Story.reds' persistent fields) ----
+  // What the save says: told at each load before RecordLoad, and as the
+  // running game's change (a join's save, the gains given).
+  static void SaveStamps(std::uint64_t owed, std::uint64_t took) {
     auto &story = Story::Get();
-    auto &record = story.VRecord();
-    record.session = session;
-    record.now = record.baseline;
-    record.ledger.clear();
-    record.applied = false;
-    const auto stamp =
+    story.VStamps() = {.owed = owed, .took = took};
+  }
+  // The stamp of a join's save about to be written (wall-clock
+  // milliseconds, past every record's file): the save carries it as owed,
+  // the session's record takes it.
+  static std::uint64_t JoinStamp() {
+    auto &story = Story::Get();
+    const auto wall =
         static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
                                        std::chrono::system_clock::now().time_since_epoch())
                                        .count());
-    story.VRecordFile() = vrecord::FileFor(stamp, RecordFiles());
-    log::Info("home: this session's record is {} ({} earlier one(s) wait for their V)",
-              story.VRecordFile(), vrecord::Waiting(story.VShelf(), story.VRecordFile()));
+    story.VJoinStamp() = vrecord::StampOf(vrecord::FileFor(wall, RecordFiles())).value_or(wall);
+    return story.VJoinStamp();
+  }
+  // That save was not written: no stamp.
+  static void JoinStampDrop() { Story::Get().VJoinStamp() = 0; }
+  // A record given at home goes on as this session's (its gains are on the
+  // V in memory, in no save): the baseline is not read again.
+  static bool RecordContinues() { return Story::Get().VHand().owing; }
+  // A session began: our record starts from the baseline (SnapClear(0) and
+  // Snap…(0, …) before) in a file of its own, named by the join's save's
+  // stamp (else the wall clock): a record waiting on disk is never written
+  // over. One owing goes on instead (vrecord::Begin).
+  static void RecordBegin() {
+    auto &story = Story::Get();
+    auto &hand = story.VHand();
+    auto stamp = story.VJoinStamp();
+    story.VJoinStamp() = 0;
+    if (stamp == 0)
+      stamp = static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                                             std::chrono::system_clock::now().time_since_epoch())
+                                             .count());
+    // The baseline was read into the record in hand (SnapshotOf(0)).
+    const auto baseline = hand.record.baseline;
+    if (vrecord::Begin(hand, stamp, baseline, RecordFiles()))
+      log::Info("home: this session goes on with the record given at this load, {} (its gains "
+                "are in no save yet)",
+                hand.file);
+    else
+      log::Info("home: this session's record is {} ({} earlier one(s) wait for their V)", hand.file,
+                vrecord::Waiting(story.VShelf(), hand.file));
+    hand.record.game = std::string(vrecord::kGame);
   }
   // The records waiting for another V than this session's (the player is
   // told at the session's start).
@@ -469,70 +521,95 @@ struct TandemWorldOverlay : Red::IScriptable {
     return InRange(index, ledger.size()) ? Text(ledger[index]) : Text("");
   }
   static bool RecordWrite() { return WriteVRecordFile(); }
-  // Read at a load: every record not applied waits for its V; an applied
-  // one (given, and saved or the player told to save) is removed.
+  // Read at a load (after SaveStamps): every record not applied waits for
+  // its V; an applied one, and one the loaded save took already (the game
+  // ended between the save and the mark), is removed.
   static bool RecordLoad() {
     auto &story = Story::Get();
     story.VShelf().clear();
-    story.VRecordFile().clear();
+    // (a record owing stays in hand: its V is in memory, not this read's)
+    if (!story.VHand().owing)
+      story.VHand() = {};
     const auto &dir = Runtime::Get().config.vrecordDir;
+    const auto read = [](const std::filesystem::path &path) {
+      std::ifstream in(path, std::ios::binary);
+      std::stringstream text;
+      if (in)
+        text << in.rdbuf();
+      return text.str();
+    };
+    const auto remove = [](const std::filesystem::path &path) {
+      std::error_code ec;
+      std::filesystem::remove(path, ec);
+      std::filesystem::remove(std::filesystem::path(path).concat(".bak"), ec);
+    };
     for (const auto &file : RecordFiles()) {
       const auto path = dir / file;
-      std::ifstream in(path, std::ios::binary);
-      if (!in)
-        continue;
-      std::stringstream text;
-      text << in.rdbuf();
-      in.close();
-      const auto record = vrecord::Read(text.str());
+      const auto text = read(path);
+      auto record = vrecord::Read(text);
+      if (!record) {
+        // A write cut short: the last-good copy beside it.
+        record = vrecord::ReadBest(text, read(std::filesystem::path(path).concat(".bak")));
+        if (record)
+          log::Warn("home: {} was cut short: its last-good copy is read", path.string());
+      }
       if (!record) {
         log::Warn("home: {} is not a record of ours: left as it is", path.string());
         continue;
       }
       if (record->applied) {
-        std::error_code ec;
-        std::filesystem::remove(path, ec);
+        remove(path);
         continue;
       }
       story.VShelf().push_back({file, *record});
+    }
+    for (const auto &file : vrecord::Taken(story.VShelf(), story.VStamps())) {
+      log::Info("home: {} is in this save already: done with", file);
+      remove(dir / file);
+      std::erase_if(story.VShelf(),
+                    [&](const vrecord::Shelved &shelved) { return shelved.file == file; });
     }
     if (story.VShelf().size() > 1)
       log::Info("home: {} co-op records wait on disk, each for its own V", story.VShelf().size());
     return !story.VShelf().empty();
   }
-  static bool RecordPending() { return vrecord::Waiting(Story::Get().VShelf()) > 0; }
+  static bool RecordPending() { return Pending(); }
   static bool RecordMatches() {
     auto &story = Story::Get();
-    return vrecord::Pick(story.VShelf(), story.VLoaded()).has_value();
+    return vrecord::Pick(story.VShelf(), story.VLoaded(), story.VStamps()).has_value();
+  }
+  // The held notice, once a game run for each newest record held.
+  static bool HeldNews() {
+    auto &story = Story::Get();
+    return vrecord::HeldNews(story.VHeldSaid(), story.VShelf());
   }
   static Red::CString RecordMismatch() {
     auto &story = Story::Get();
     return Text(vrecord::Held(story.VShelf(), story.VLoaded()));
   }
-  // Given: marked applied on disk at once (the running game holds them now).
+  // Given (every round made): the V in memory holds the record's gains,
+  // no save does yet. Answers the record's stamp, which the next save
+  // carries as taken (0: no record in hand, or one of an older build:
+  // nothing to carry).
+  static std::uint64_t RecordGiven() {
+    auto &hand = Story::Get().VHand();
+    if (hand.file.empty())
+      return 0;
+    hand.owing = true;
+    return hand.record.stamped ? hand.record.session : 0;
+  }
+  static bool RecordOwing() { return Story::Get().VHand().owing; }
+  // A save of the game was written with the gains: the record is applied
+  // (its file marked, removed at the next load).
   static bool RecordApplied() {
-    Story::Get().VRecord().applied = true;
-    return RecordWrite();
-  }
-  // The gains to give, worked out once (before the giving).
-  static void GainsTake() {
-    auto &story = Story::Get();
-    story.VGains() = vrecord::Diff(story.VRecord().baseline, story.VRecord().now);
-  }
-  static std::int32_t GainMoney() {
-    return static_cast<std::int32_t>(
-        std::clamp<std::int64_t>(Story::Get().VGains().money, INT32_MIN, INT32_MAX));
-  }
-  static std::int32_t GainXpCount() {
-    return static_cast<std::int32_t>(Story::Get().VGains().xp.size());
-  }
-  static Red::CString GainXpName(std::int32_t index) {
-    const auto &xp = Story::Get().VGains().xp;
-    return InRange(index, xp.size()) ? Text(std::next(xp.begin(), index)->first) : Text("");
-  }
-  static std::int32_t GainXpAmount(std::int32_t index) {
-    const auto &xp = Story::Get().VGains().xp;
-    return InRange(index, xp.size()) ? std::next(xp.begin(), index)->second : 0;
+    auto &hand = Story::Get().VHand();
+    if (!hand.owing)
+      return false;
+    hand.owing = false;
+    hand.record.applied = true;
+    const auto written = RecordWrite();
+    hand = {};
+    return written;
   }
   // ---- the items' restore, round by round (vrecord::Restore) ----
   // What is left to set: the record's V now against the V as it stands
@@ -629,6 +706,26 @@ struct TandemWorldOverlay : Red::IScriptable {
     const auto *e = At(Story::Get().VFix().recipes, index);
     return e ? Red::TweakDBID(*e) : Red::TweakDBID();
   }
+  // Vehicles to unlock in the garage.
+  static std::int32_t FixVehicleCount() {
+    return static_cast<std::int32_t>(Story::Get().VFix().vehicles.size());
+  }
+  static Red::TweakDBID FixVehicle(std::int32_t index) {
+    const auto *e = At(Story::Get().VFix().vehicles, index);
+    return e ? Red::TweakDBID(*e) : Red::TweakDBID();
+  }
+  // The V's own stats to raise for good: a stat and what to add.
+  static std::int32_t FixBoostCount() {
+    return static_cast<std::int32_t>(Story::Get().VFix().boosts.size());
+  }
+  static std::int32_t FixBoostStat(std::int32_t index) {
+    const auto *e = At(Story::Get().VFix().boosts, index);
+    return e ? e->first : -1;
+  }
+  static float FixBoostValue(std::int32_t index) {
+    const auto *e = At(Story::Get().VFix().boosts, index);
+    return e ? e->second : 0.0f;
+  }
   static std::int32_t FixSlotCount() {
     return static_cast<std::int32_t>(Story::Get().VFix().loadout.size());
   }
@@ -644,29 +741,6 @@ struct TandemWorldOverlay : Red::IScriptable {
   static std::uint32_t FixSlotSeed(std::int32_t index) {
     const auto *e = At(Story::Get().VFix().loadout, index);
     return e ? e->item.second : 0u;
-  }
-  static std::int32_t GainPerkCount() {
-    return static_cast<std::int32_t>(Story::Get().VGains().perks.size());
-  }
-  static Red::CString GainPerkName(std::int32_t index) {
-    const auto &perks = Story::Get().VGains().perks;
-    return InRange(index, perks.size()) ? Text(std::next(perks.begin(), index)->first) : Text("");
-  }
-  static std::int32_t GainPerkLevel(std::int32_t index) {
-    const auto &perks = Story::Get().VGains().perks;
-    return InRange(index, perks.size()) ? std::next(perks.begin(), index)->second : 0;
-  }
-  static std::int32_t GainAttributeCount() {
-    return static_cast<std::int32_t>(Story::Get().VGains().attributes.size());
-  }
-  static Red::CString GainAttributeName(std::int32_t index) {
-    const auto &attributes = Story::Get().VGains().attributes;
-    return InRange(index, attributes.size()) ? Text(std::next(attributes.begin(), index)->first)
-                                             : Text("");
-  }
-  static std::int32_t GainAttributePoints(std::int32_t index) {
-    const auto &attributes = Story::Get().VGains().attributes;
-    return InRange(index, attributes.size()) ? std::next(attributes.begin(), index)->second : 0;
   }
 
   RTTI_IMPL_TYPEINFO(TandemWorldOverlay);
@@ -688,7 +762,13 @@ bool WriteVRecordFile() {
     if (!out)
       return false;
   }
+  // The write before stays beside it as the last-good copy (a power loss
+  // while the file is replaced: vrecord::ReadBest), then the new one takes
+  // its place in one rename.
   std::error_code ec;
+  std::filesystem::copy_file(path, std::filesystem::path(path).concat(".bak"),
+                             std::filesystem::copy_options::overwrite_existing, ec);
+  ec.clear();
   std::filesystem::rename(tmp, path, ec);
   if (ec)
     return false;
@@ -755,10 +835,16 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWorldOverlay, "TandemWorldOverlay", {
   RTTI_METHOD(SnapItemStat);
   RTTI_METHOD(SnapItemPart);
   RTTI_METHOD(SnapPoints);
+  RTTI_METHOD(SnapVehicle);
+  RTTI_METHOD(SnapBoost);
   RTTI_METHOD(SnapRecipe);
   RTTI_METHOD(SnapSlot);
   RTTI_METHOD(SnapPerk);
   RTTI_METHOD(SnapAttribute);
+  RTTI_METHOD(SaveStamps);
+  RTTI_METHOD(JoinStamp);
+  RTTI_METHOD(JoinStampDrop);
+  RTTI_METHOD(RecordContinues);
   RTTI_METHOD(RecordBegin);
   RTTI_METHOD(RecordsWaiting);
   RTTI_METHOD(RecordLedgerClear);
@@ -770,12 +856,10 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWorldOverlay, "TandemWorldOverlay", {
   RTTI_METHOD(RecordPending);
   RTTI_METHOD(RecordMatches);
   RTTI_METHOD(RecordMismatch);
+  RTTI_METHOD(HeldNews);
+  RTTI_METHOD(RecordGiven);
+  RTTI_METHOD(RecordOwing);
   RTTI_METHOD(RecordApplied);
-  RTTI_METHOD(GainsTake);
-  RTTI_METHOD(GainMoney);
-  RTTI_METHOD(GainXpCount);
-  RTTI_METHOD(GainXpName);
-  RTTI_METHOD(GainXpAmount);
   RTTI_METHOD(FixTake);
   RTTI_METHOD(FixCount);
   RTTI_METHOD(FixName);
@@ -798,14 +882,13 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWorldOverlay, "TandemWorldOverlay", {
   RTTI_METHOD(FixStatValue);
   RTTI_METHOD(FixRecipeCount);
   RTTI_METHOD(FixRecipe);
+  RTTI_METHOD(FixVehicleCount);
+  RTTI_METHOD(FixVehicle);
+  RTTI_METHOD(FixBoostCount);
+  RTTI_METHOD(FixBoostStat);
+  RTTI_METHOD(FixBoostValue);
   RTTI_METHOD(FixSlotCount);
   RTTI_METHOD(FixSlotName);
   RTTI_METHOD(FixSlotRecord);
   RTTI_METHOD(FixSlotSeed);
-  RTTI_METHOD(GainPerkCount);
-  RTTI_METHOD(GainPerkName);
-  RTTI_METHOD(GainPerkLevel);
-  RTTI_METHOD(GainAttributeCount);
-  RTTI_METHOD(GainAttributeName);
-  RTTI_METHOD(GainAttributePoints);
 });
