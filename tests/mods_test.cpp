@@ -63,6 +63,18 @@ TEST_CASE("names are hashed the game's way") {
   CHECK(mods::NameHash("Car") != mods::NameHash("car"));
 }
 
+TEST_CASE("a script named in another alphabet is sorted from its bytes") {
+  using mods::Source;
+  // Its path is UTF-8 bytes (never read back through the system's code
+  // page: on a GBK or Shift-JIS Windows that threw at the game's start).
+  CHECK(Of(Source::Script, "\xe6\xb1\x89\xe5\x8c\x96",
+           "\xe7\x95\x8c\xe9\x9d\xa2/\xe8\xae\xbe\xe7\xbd\xaeMenu.reds") == mods::kLocal);
+  CHECK(Of(Source::Script, "\xe6\xb1\x89\xe5\x8c\x96", "\xe5\x90\x8d.reds") == mods::kUnknown);
+  // The last extension only, the folders never.
+  CHECK(Of(Source::Script, "hud", "Menu.d/logic.reds") == mods::kUnknown);
+  CHECK(Of(Source::Script, "hud", "x/my.Config.reds") == mods::kLocal);
+}
+
 TEST_CASE("a mod is sorted by what its files add") {
   using mods::Source;
   // Archives replace what exists; ArchiveXL adds item appearances or looks.

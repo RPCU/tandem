@@ -1,0 +1,38 @@
+#pragma once
+
+// The player's small files (the recent hosts, the host key, the campaigns'
+// book): written whole or not at all.
+
+#include <filesystem>
+#include <fstream>
+#include <string_view>
+#include <system_error>
+
+namespace tandem::files {
+// `text` as the whole of `path`: written beside it, then put in its place.
+// A game that dies in the middle (a crash, the power) leaves the file as it
+// was, never empty or half-written; false when it could not be written
+// (the file is then as it was too).
+inline bool WriteWhole(const std::filesystem::path &path, std::string_view text) {
+  auto aside = path;
+  aside += ".new";
+  std::error_code error;
+  {
+    std::ofstream out(aside, std::ios::binary | std::ios::trunc);
+    out.write(text.data(), static_cast<std::streamsize>(text.size()));
+    out.flush();
+    if (!out) {
+      out.close();
+      std::filesystem::remove(aside, error);
+      return false;
+    }
+  }
+  std::filesystem::rename(aside, path, error);
+  if (error) {
+    std::error_code ignored;
+    std::filesystem::remove(aside, ignored);
+    return false;
+  }
+  return true;
+}
+} // namespace tandem::files

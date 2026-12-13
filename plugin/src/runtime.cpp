@@ -15,6 +15,7 @@
 #include "presence.hpp"
 #include "story.hpp"
 
+#include "tandem/files.hpp"
 #include "tandem/names.hpp"
 #include "tandem/observer.hpp"
 #include "tandem/props.hpp"
@@ -172,7 +173,8 @@ std::string Runtime::WriteReport(std::string &error) {
   for (const auto &name : result.included)
     names += names.empty() ? name : ", " + name;
   // The path as the player finds it, from the game's folder.
-  const auto shown = result.zip.lexically_relative(installation.game).generic_string();
+  const auto relative = result.zip.lexically_relative(installation.game).generic_u8string();
+  const std::string shown(relative.begin(), relative.end());
   log::Info("report: written to {} ({})", shown, names);
   return shown;
 }
@@ -241,10 +243,8 @@ void Runtime::RememberHost(const hosts::Target &target, std::string name) {
   std::lock_guard _(m_recentLock);
   if (config.recentFile.empty())
     return;
-  std::ofstream file(config.recentFile, std::ios::trunc);
-  file << hosts::FormatRecent(list);
-  if (!file)
-    log::Warn("could not write {}", config.recentFile.filename().string());
+  if (!files::WriteWhole(config.recentFile, hosts::FormatRecent(list)))
+    log::Warn("could not write {}", log::Shown(config.recentFile.filename()));
 }
 
 void Runtime::NoteRecentHostId(std::optional<hosts::Target> target, std::string name,
@@ -255,8 +255,8 @@ void Runtime::NoteRecentHostId(std::optional<hosts::Target> target, std::string 
   std::lock_guard _(m_recentLock);
   if (config.recentFile.empty())
     return;
-  std::ofstream file(config.recentFile, std::ios::trunc);
-  file << hosts::FormatRecent(list);
+  if (!files::WriteWhole(config.recentFile, hosts::FormatRecent(list)))
+    log::Warn("could not write {}", log::Shown(config.recentFile.filename()));
 }
 
 void Runtime::RememberHostById(std::string id, std::string name) {
@@ -265,8 +265,8 @@ void Runtime::RememberHostById(std::string id, std::string name) {
   std::lock_guard _(m_recentLock);
   if (config.recentFile.empty())
     return;
-  std::ofstream file(config.recentFile, std::ios::trunc);
-  file << hosts::FormatRecent(list);
+  if (!files::WriteWhole(config.recentFile, hosts::FormatRecent(list)))
+    log::Warn("could not write {}", log::Shown(config.recentFile.filename()));
 }
 
 bool Runtime::JoinByHostId(std::string_view text) {
@@ -297,13 +297,33 @@ std::optional<net::HostKey> Runtime::HostKey() {
   std::lock_guard _(m_recentLock);
   if (config.hostKeyFile.empty())
     return std::nullopt;
-  {
+  // The key is this game's identity for every guest that joined it (their
+  // Join list's entry, the V each keeps for this host): once made it is
+  // never made again over a file that is there.
+  std::error_code error;
+  if (std::filesystem::exists(config.hostKeyFile, error) || error) {
     std::ifstream file(config.hostKeyFile);
     std::string text;
     file >> text;
     // Kept as 32 hex digits: the same parser as an ID's.
     if (const auto key = net::ParseHostId(text))
       return *key;
+    // There and not read (held by another program, no right to it): no ID
+    // this session, the file left alone; the next session asks again.
+    if (error || !file.is_open()) {
+      log::Warn("{} could not be read: hosting without a host ID this session",
+                log::Shown(config.hostKeyFile.filename()));
+      return std::nullopt;
+    }
+    // Read and not a key: kept aside (never deleted), a new one made.
+    if (!text.empty()) {
+      auto aside = config.hostKeyFile;
+      aside += ".bad";
+      std::filesystem::rename(config.hostKeyFile, aside, error);
+      log::Warn("{} is not a host key: kept as {}, a new key is made (guests find this game "
+                "under a new host ID)",
+                log::Shown(config.hostKeyFile.filename()), log::Shown(aside.filename()));
+    }
   }
   // None yet: made once, at random (std::random_device: the system's
   // cryptographic source on Windows), and kept.
@@ -314,13 +334,11 @@ std::optional<net::HostKey> Runtime::HostKey() {
     for (std::size_t j = 0; j < 4; ++j)
       key[i + j] = static_cast<std::uint8_t>(word >> (8 * j));
   }
-  std::ofstream file(config.hostKeyFile, std::ios::trunc);
-  file << net::HostIdText(key) << '\n';
-  if (!file) {
-    log::Warn("could not write {}", config.hostKeyFile.filename().string());
+  if (!files::WriteWhole(config.hostKeyFile, net::HostIdText(key) + "\n")) {
+    log::Warn("could not write {}", log::Shown(config.hostKeyFile.filename()));
     return std::nullopt;
   }
-  log::Info("host key made: {}", config.hostKeyFile.filename().string());
+  log::Info("host key made: {}", log::Shown(config.hostKeyFile.filename()));
   return key;
 }
 
@@ -329,21 +347,24 @@ void Runtime::QueryPresence(std::vector<net::HostId> ids) {
     return;
   if (m_presenceThread.joinable())
     m_presenceThread.join();
-  m_presenceThread = std::jthread([this, ids = std::move(ids)] {
-    std::string why;
-    const auto states = net::QueryHosts(config.relay, config.relayPort, ids, 4000, &why);
-    std::size_t known = 0;
-    {
-      std::lock_guard _(m_presenceLock);
-      for (std::size_t i = 0; i < ids.size(); ++i) {
-        m_presence[ids[i]] = states[i];
-        known += states[i] != net::HostPresence::Unknown;
-      }
-    }
-    log::Info("presence: {} recent host(s) asked of the relay, {} answered{}", ids.size(), known,
-              why.empty() ? "" : ": " + why);
-    m_presenceBusy = false;
-  });
+  // The relay as it is now, copied here (the game thread): the settings page
+  // may change it while the thread asks.
+  m_presenceThread =
+      std::jthread([this, ids = std::move(ids), relay = config.relay, port = config.relayPort] {
+        std::string why;
+        const auto states = net::QueryHosts(relay, port, ids, 4000, &why);
+        std::size_t known = 0;
+        {
+          std::lock_guard _(m_presenceLock);
+          for (std::size_t i = 0; i < ids.size(); ++i) {
+            m_presence[ids[i]] = states[i];
+            known += states[i] != net::HostPresence::Unknown;
+          }
+        }
+        log::Info("presence: {} recent host(s) asked of the relay, {} answered{}", ids.size(),
+                  known, why.empty() ? "" : ": " + why);
+        m_presenceBusy = false;
+      });
 }
 
 net::HostPresence Runtime::PresenceOf(const net::HostId &id) const {
@@ -358,10 +379,8 @@ void Runtime::RememberCodeHost(std::string code, std::string name) {
   std::lock_guard _(m_recentLock);
   if (config.recentFile.empty())
     return;
-  std::ofstream file(config.recentFile, std::ios::trunc);
-  file << hosts::FormatRecent(list);
-  if (!file)
-    log::Warn("could not write {}", config.recentFile.filename().string());
+  if (!files::WriteWhole(config.recentFile, hosts::FormatRecent(list)))
+    log::Warn("could not write {}", log::Shown(config.recentFile.filename()));
 }
 
 void Runtime::SetRelay(std::string code, std::string status) {
@@ -440,11 +459,22 @@ bool Runtime::ChangeSetting(const std::string &key, const std::string &value) {
   if (!ApplySetting(saved, key, value, 0))
     return false;
   std::string text;
+  bool unread = false;
   if (std::ifstream in(config.file, std::ios::binary); in) {
     std::stringstream s;
     s << in.rdbuf();
     text = s.str();
+    unread = in.bad();
+  } else if (std::error_code error;
+             !config.file.empty() && (std::filesystem::exists(config.file, error) || error)) {
+    unread = true;
   }
+  // There and not read (held by another program): the setting applies to
+  // this run and the file stays as it is, never rewritten from nothing
+  // (every other key of the player's, their relay token, would go).
+  if (unread)
+    log::Warn("setting: {} could not be read: {} is not saved", log::Shown(config.file.filename()),
+              key);
   // Saved as it applies: a name trimmed of its spaces.
   const auto stored = key == "name" ? names::Clean(value).value_or(value) : value;
   const auto updated = settings::SetKey(text, key, stored);
@@ -478,29 +508,17 @@ bool Runtime::ChangeSetting(const std::string &key, const std::string &value) {
   if (key == "code_salt")
     codeSalt = config.codeSalt;
   const auto shown = key == "relay_token" ? std::string("(a token)") : stored;
-  if (config.file.empty()) {
-    log::Info("setting: {} = {} (no tandem.ini to save it in)", key, shown);
+  if (config.file.empty() || unread) {
+    log::Info("setting: {} = {} ({})", key, shown,
+              unread ? "this run only" : "no tandem.ini to save it in");
     return true;
   }
   // A whole file or none: written aside, then put in its place.
-  auto aside = config.file;
-  aside += ".new";
-  {
-    std::ofstream out(aside, std::ios::binary | std::ios::trunc);
-    out << *updated;
-    if (!out) {
-      log::Warn("setting: could not write {}", aside.filename().string());
-      return true;
-    }
-  }
-  std::error_code error;
-  std::filesystem::rename(aside, config.file, error);
-  if (error)
-    log::Warn("setting: could not replace {}: {}", config.file.filename().string(),
-              error.message());
+  if (!files::WriteWhole(config.file, *updated))
+    log::Warn("setting: could not write {}", log::Shown(config.file.filename()));
   else
     log::Info("setting: {} = {}{} (saved to {})", key, shown,
-              later ? ", from the next session" : "", config.file.filename().string());
+              later ? ", from the next session" : "", log::Shown(config.file.filename()));
   return true;
 }
 

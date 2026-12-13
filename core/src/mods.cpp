@@ -28,6 +28,19 @@ std::string Bytes(const std::filesystem::path &path) {
   return {reinterpret_cast<const char *>(text.data()), text.size()};
 }
 
+// A file's name without its folders and its last extension, from the bytes
+// of its path (Bytes: UTF-8, forward slashes). Never through
+// std::filesystem::path: on Windows a narrow string is read in the system's
+// code page, and UTF-8 that is not valid in it (a script named in Chinese
+// on a GBK system) throws, at the game's start.
+std::string_view Stem(std::string_view path) {
+  if (const auto slash = path.find_last_of("/\\"); slash != std::string_view::npos)
+    path.remove_prefix(slash + 1);
+  if (const auto dot = path.rfind('.'); dot != std::string_view::npos && dot != 0)
+    path = path.substr(0, dot);
+  return path;
+}
+
 // ---- Telling what an entry adds ----
 
 // A class whose methods only draw: menus, the HUD, tooltips, popups.
@@ -203,8 +216,7 @@ std::uint8_t OfNames(Source source, std::string_view name, std::span<const File>
       return kLocal;
     bool shows = !files.empty();
     for (const auto &file : files) {
-      const auto stem = std::filesystem::path(file.path).stem().string();
-      shows &= IsInterface(stem) || Contains(Lower(stem), "config");
+      shows &= IsInterface(Stem(file.path)) || Contains(Lower(Stem(file.path)), "config");
     }
     return shows ? kLocal : kUnknown;
   }

@@ -315,6 +315,19 @@ version 5, the host runs 6`, nothing on the guest's screen (a session
   join…"). Keep those two fields first. In game: the mock player plays a
   game of another release (`--protocol N`, `--hello-layout old`;
   scenarios `release-protocol-host`, `release-protocol-guest`).
+- **Whoever reaches the port is not trusted before its `Hello`**
+  (2026-12-13, an offline review; none of it seen in game):
+  `proto::Decode` reads with an allocation limit (`kDecodeAllocation`, 8 MiB
+  a container): a list's count is on the wire before its elements, and a
+  count of 0xFFFFFFFF in nine bytes asked for gigabytes, `std::bad_alloc`
+  on the net thread (`protocol_test.cpp`, "a count no datagram could
+  hold"). A refused `Hello`'s name is shown as a session shows names
+  (`names::Sanitize`) and its build as printable ASCII
+  (`compat::Printable`); refusals are noticed at most every 5 s and kept
+  64 to a report. A connection that says no `Hello` the host welcomes
+  within `Timing::helloWait` (10 s) is closed: five of them held every
+  place (`kMaxGuests` and `kSpareConnections`) with nothing said to the
+  host (`endpoint_test.cpp`, "connections that never say Hello").
 - **The files' fingerprint** (`compat::HashTree`) is FNV-1a over the
   sorted, lower-cased relative names and the contents without carriage
   returns, so a checkout with other line endings is the same install.
@@ -410,6 +423,21 @@ both the contents and what is kept out).
   thread when a session ends: role, through the relay or not, start,
   length, most players at once, why it ended, the last ping and loss, the
   consistency counters, and the differences found.
+
+## The player's files
+
+`tandem.ini` (a setting changed in the menus), `recent.txt`,
+`campaigns.txt` and `host.key` are written whole or not at all
+(`files::WriteWhole`, `core/include/tandem/files.hpp`: beside the file,
+then renamed over it), so a game that dies while writing keeps the file it
+had. A `tandem.ini` that is there and cannot be read is never rewritten
+(the setting holds for the run only); a `host.key` that is there is never
+made again: unreadable, the session hosts without a host ID; not a key, it
+is kept as `host.key.bad` and a new one made (guests then find the host
+under a new ID). Paths are logged as UTF-8 (`log::Shown`), never through
+`path::string()`, which throws on Windows for a character the system's code
+page lacks; a script mod's file name is sorted from its bytes (`mods.cpp`
+`Stem`) for the same reason.
 
 ## Settings
 

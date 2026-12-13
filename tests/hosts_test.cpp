@@ -1,12 +1,50 @@
 // What a player types to join, and the recent hosts file.
 
+#include "tandem/files.hpp"
 #include "tandem/hosts.hpp"
 
 #include <doctest/doctest.h>
 
+#include <filesystem>
 #include <format>
+#include <fstream>
+#include <sstream>
+
+#include <unistd.h>
 
 using namespace tandem;
+
+TEST_CASE("the player's small files are replaced whole or left as they were") {
+  const auto dir = std::filesystem::temp_directory_path() /
+                   std::format("tandem-files-{}", getpid()) / "a folder \xc3\xa9t\xc3\xa9";
+  std::filesystem::remove_all(dir.parent_path());
+  std::filesystem::create_directories(dir);
+  const auto read = [](const std::filesystem::path &path) {
+    std::ifstream in(path, std::ios::binary);
+    std::stringstream text;
+    text << in.rdbuf();
+    return text.str();
+  };
+  const auto path = dir / "recent.txt";
+  // A first write makes it; another replaces it; nothing is left beside it.
+  CHECK(files::WriteWhole(path, "one\n"));
+  CHECK(read(path) == "one\n");
+  CHECK(files::WriteWhole(path, "two\r\nlines\n"));
+  CHECK(read(path) == "two\r\nlines\n");
+  CHECK(files::WriteWhole(path, ""));
+  CHECK(read(path).empty());
+  CHECK(std::distance(std::filesystem::directory_iterator(dir), {}) == 1);
+  // Where it cannot be written (no such folder), false, and nothing made.
+  CHECK_FALSE(files::WriteWhole(dir / "missing" / "recent.txt", "three\n"));
+  CHECK_FALSE(std::filesystem::exists(dir / "missing"));
+  // What could not replace it leaves it as it was: the place is a folder.
+  std::filesystem::create_directories(dir / "kept");
+  std::ofstream(dir / "kept" / "inside") << "x";
+  CHECK_FALSE(files::WriteWhole(dir / "kept", "four\n"));
+  CHECK(read(dir / "kept" / "inside") == "x");
+  CHECK_FALSE(std::filesystem::exists(dir / "kept.new"));
+  std::filesystem::remove_all(dir.parent_path());
+}
 
 // The host-ID flow's rules (hosts::KeyOf, KeyOfTarget, WelcomedBy, CardTarget).
 TEST_CASE("a recent host's campaign key: its ID, else its address, else its name") {
