@@ -246,6 +246,8 @@ TANDEM_SAID_BY(Either, NpcAttitude)
 TANDEM_SAID_BY(Either, NpcRarity)
 // An NPC's scripted kill of a V: its owner's word, to that V (OwnedBy).
 TANDEM_SAID_BY(Either, ScriptedKill)
+// Who left an NPC defeated: its owner's word (OwnedBy), never ours back.
+TANDEM_SAID_BY(Either, NpcDefeat)
 // Listen in (scene-replay.md §14): any game's minor conversation, its
 // owner's word (stamped), passed on by the host to the scene's audience.
 TANDEM_SAID_BY(Either, ListenScene)
@@ -283,7 +285,7 @@ std::vector<p::NpcId> OwnedBy(const p::Message &m) {
                       std::is_same_v<M, p::NpcScale> || std::is_same_v<M, p::NpcLevel> ||
                       std::is_same_v<M, p::NpcPlaced> || std::is_same_v<M, p::BossState> ||
                       std::is_same_v<M, p::ScriptedKill> || std::is_same_v<M, p::NpcAttitude> ||
-                      std::is_same_v<M, p::NpcRarity>)
+                      std::is_same_v<M, p::NpcRarity> || std::is_same_v<M, p::NpcDefeat>)
           return {x.npc};
         else if constexpr (std::is_same_v<M, p::NpcDeath>)
           // Its owner's report names its NPC; the host's word names none.
@@ -1201,6 +1203,9 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
         } else if constexpr (std::is_same_v<M, p::NpcRarity>) {
           finite = std::isfinite(m.hitShapeArmor) && std::isfinite(m.blastReduction);
           inRange = !finite || p::Fits(m);
+        } else if constexpr (std::is_same_v<M, p::NpcDefeat>) {
+          // An NPC, a player of the session's range.
+          inRange = p::Fits(m);
         } else if constexpr (std::is_same_v<M, p::Rules>) {
           inRange = (m.flags & ~p::kRuleFlags) == 0 && m.enemyHealth <= p::kMaxEnemyHealth &&
                     m.levelGap <= p::kMaxLevelGap;
@@ -2279,6 +2284,15 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
           if (OwnerOf(m.npc) == m_self)
             Add("authority.own-state-back",
                 std::format("the host sent us npc {}'s attitudes, which our game runs", m.npc));
+        } else if constexpr (std::is_same_v<M, p::NpcDefeat>) {
+          // Of an NPC we were told of and are shown, alive (a defeat leaves
+          // it so), never one of ours back.
+          NeedNpc(m.npc, name);
+          NeedShown(m.npc, name);
+          NeedAlive(m.npc, name);
+          if (OwnerOf(m.npc) == m_self)
+            Add("authority.own-state-back",
+                std::format("the host sent us who defeated npc {}, which our game runs", m.npc));
         } else if constexpr (std::is_same_v<M, p::NpcRarity>) {
           // The same of its rarity.
           NeedNpc(m.npc, name);

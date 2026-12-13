@@ -105,7 +105,9 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // 43 cannot read it).
 // 45: Rules' kRuleStealthScaling (the NPCs notice the Vs faster for each
 // extra player, scaling.hpp; a game of 44 refuses the flag).
-inline constexpr std::uint16_t kProtocolVersion = 45;
+// 46: NpcDefeat appended (the player whose hit left an owner's NPC defeated,
+// alive: the defeat's reward is that player's game's, npcs.md "Outcomes").
+inline constexpr std::uint16_t kProtocolVersion = 46;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are
@@ -4002,6 +4004,23 @@ struct NpcRarity {
 // within ±kMaxRarityStat.
 bool Fits(const NpcRarity &rarity);
 
+// The player whose hit left an owner's NPC defeated, alive (appended,
+// protocol 46; npcs.md, "Outcomes"). NpcHealth's kNpcDefeated is the state
+// every game shows; this is the credit: vanilla rewards a defeat's killer
+// (level XP, street cred, its bounty) only when it is the game's own V, so
+// the owner's game pays nobody for another V's defeat, and that V's game
+// knows the body only limp. Event channel, an IsCombat message: its owner's
+// word, through the host, to the games that show it. A one-shot: `by`'s game
+// pays the defeat as the game pays its own, the others their assist; never
+// kept (a late joiner defeated nothing).
+struct NpcDefeat {
+  NpcId npc{};
+  PlayerId by{}; // never kNoPlayer: a defeat nobody's hit made is not said
+  friend bool operator==(const NpcDefeat &, const NpcDefeat &) = default;
+};
+// An NPC, a player id of the session's range.
+bool Fits(const NpcDefeat &defeat);
+
 // The alternatives, in id order. Code uses Message (below).
 using MessageVariant = std::variant<
     Hello, Welcome, Refused, Ping, Pong, Roster, PlayerState, Bye, PoseState, Appearance, Held,
@@ -4027,7 +4046,7 @@ using MessageVariant = std::variant<
     TrafficHack, CarPaint, HitTaken, Degraded, TrafficLights, NpcVoice, CorpsePose, OwnCar,
     OpenWorldDone, PropStates, PropRest, PropPush, HostCard, BossState, ScriptedKill, DeviceHack,
     ListenScene, ListenLine, ListenPose, HostWorld, HostWorldNodes, ListenRig, ListenTracks,
-    NpcAttitude, NpcRarity, PropRefused>;
+    NpcAttitude, NpcRarity, PropRefused, NpcDefeat>;
 
 // A message: MessageVariant, its copies, moves and conversions compiled in
 // message.cpp only (tandem/closed_variant.hpp). std::visit, std::get_if,
@@ -4048,8 +4067,8 @@ bool IsStory(const Message &message);
 // death of the ledger (NpcDeath), a street race (Race), what a proxy
 // cannot do (WeakSpotHit, HackTraced), a body's rest (CorpsePose), or a
 // boss's scripted state (BossState), an NPC's scripted kill of a V
-// (ScriptedKill), an NPC's attitudes (NpcAttitude) or rarity (NpcRarity): one
-// path in endpoint.hpp too.
+// (ScriptedKill), an NPC's attitudes (NpcAttitude) or rarity (NpcRarity), who
+// left it defeated (NpcDefeat): one path in endpoint.hpp too.
 bool IsCombat(const Message &message);
 // A trade message (Trade, TradeOffer, TradeCommit): one path as well.
 bool IsTrade(const Message &message);

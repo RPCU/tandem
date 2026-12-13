@@ -2361,3 +2361,22 @@ TEST_CASE("a refused push: the prop's game answers the pusher, reliable, appende
   CHECK_FALSE(
       Decode(Encode(PropRefused{.entity = 7, .reason = static_cast<PropRefusal>(4)})).has_value());
 }
+
+TEST_CASE("who left an NPC defeated is its owner's reliable word, appended, a one-shot") {
+  const NpcDefeat defeat{.npc = 0x01000007, .by = 2};
+  RoundTrips(defeat);
+  CHECK(Message(defeat).index() == Message(PropRefused{}).index() + 1); // appended
+  CHECK(kProtocolVersion >= 46);
+  CHECK(std::string_view(NameOf(defeat)) == "NpcDefeat");
+  CHECK(ChannelOf(defeat) == Channel::Event);
+  CHECK(IsReliable(defeat));
+  CHECK(IsCombat(defeat));
+  CHECK_FALSE(IsStory(defeat));
+  // The reward is paid once: never said again by a resync.
+  CHECK(tandem::consistency::IsOneShot(defeat));
+  CHECK(Encode(defeat).size() < 16);
+  // No NPC, nobody, a player past the session's range: refused.
+  CHECK_FALSE(Decode(Encode(NpcDefeat{.by = 2})).has_value());
+  CHECK_FALSE(Decode(Encode(NpcDefeat{.npc = 7})).has_value());
+  CHECK_FALSE(Decode(Encode(NpcDefeat{.npc = 7, .by = kMaxPlayerId + 1})).has_value());
+}

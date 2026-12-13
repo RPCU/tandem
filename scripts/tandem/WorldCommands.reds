@@ -317,16 +317,18 @@ public abstract class TandemWorldCommands {
       } else {
         TandemNative.Log("npc punch: no proxy");
       }
-    } else if Equals(command, "npc down here") || Equals(command, "npc defeat") || Equals(command, "npc defeat off") {
+    } else if Equals(command, "npc down here") || Equals(command, "npc defeat") || Equals(command, "npc defeat off") || StrBeginsWith(command, "npc defeat by ") {
       // (test, npcs.md "Outcomes") "npc down here": the nearest proxy put
       // down here alone, no word to its owner; "npc defeat [off]": the
-      // nearest NPC we run lies defeated, alive, or gets up.
+      // nearest NPC we run lies defeated, alive, or gets up; "npc defeat by
+      // N": defeated as by player N's hit (its credit said, NpcDefeat).
       let outcomePlayer = GetPlayer(system.GetGameInstance());
       let outcomeAt = outcomePlayer.GetWorldPosition();
       if IsDefined(system.m_npcs) && Equals(command, "npc down here") {
         system.m_npcs.DownHereTest(outcomeAt);
       } else if IsDefined(system.m_npcs) {
-        system.m_npcs.DefeatTest(outcomeAt, Equals(command, "npc defeat off"));
+        let defeatBy = StrBeginsWith(command, "npc defeat by ") ? Cast<Uint32>(StringToInt(StrAfterFirst(command, "npc defeat by "))) : 0u;
+        system.m_npcs.DefeatTest(outcomeAt, Equals(command, "npc defeat off"), defeatBy);
       }
     } else if StrBeginsWith(command, "hack ") {
       // (test, Hacks.reds) "hack npc [RECORD]": our V quickhacks the nearest

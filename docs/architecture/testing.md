@@ -769,11 +769,13 @@ on` its camera's views go out, scene or not, for a guest to spectate
   `NpcHealth`'s `kNpcProtected`, `silent` does not (scenario
   `npcs-protected`). `--region-defeat-at S`, `--region-up-at S`: its
   first NPC lies defeated, alive (`kNpcDefeated`), then gets up;
+  `--region-defeat-by N`: by player N's hit (`NpcDefeat`);
   `--region-knockout`: a lethal blow knocks one out (`NpcGone` 3), one on
   its body kills it. As a guest it logs each NPC its owner says lies
   defeated or is up again. The game side: `npc down here` (the nearest
   proxy unconscious here, no word to its owner), `npc defeat [off]` (the
-  nearest NPC we run lies defeated, `DefeatedWithRecover`, or gets up),
+  nearest NPC we run lies defeated, `DefeatedWithRecover`, or gets up;
+  `npc defeat by N`: as by player N's hit),
   `test query npc N outcome` (its body here: up, down, dead or none;
   npcs.md, "Outcomes").
 - `--drop P`, `--dup P` (any mode): a share P of what the peer sends never

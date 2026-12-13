@@ -134,6 +134,8 @@ public native class TandemFight extends IScriptable {
   public static native func TakeHandedAttacks() -> array<TandemHandedAttack>
   // Owner: our NPC's scripted kill of that player's V (ScriptedKill).
   public static native func SendScriptedKill(player: Uint32, npc: Uint32, position: Vector4)
+  // Owner: that player's hit left our NPC defeated, alive (NpcDefeat).
+  public static native func SendNpcDefeat(npc: Uint32, by: Uint32)
   public static native func MeleeHold(npc: Uint32) -> Float
   public static native func StaleThrows() -> Int32
   public static native func TakeEvents() -> array<TandemFightEvent>

@@ -351,6 +351,8 @@ bool IsOneShot(const proto::Message &message) {
          std::holds_alternative<NpcWound>(message) || std::holds_alternative<AreaHit>(message) ||
          // An NPC's scripted kill of a V: done once (bosses.md).
          std::holds_alternative<ScriptedKill>(message) ||
+         // Who left an NPC defeated: its reward is paid once (npcs.md).
+         std::holds_alternative<NpcDefeat>(message) ||
          // A hand-over's steps: each is acted on once (docs/architecture/regions.md).
          std::holds_alternative<NpcHandover>(message) ||
          std::holds_alternative<NpcHandoverState>(message) ||

@@ -1774,6 +1774,10 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
         return;
       m_npcAttitudes[attitude->npc] = *attitude;
     }
+    // Who left an NPC we show defeated: another owner's word, never ours back.
+    if (const auto *defeat = std::get_if<proto::NpcDefeat>(&message);
+        defeat && (!m_npcs.contains(defeat->npc) || OwnsNpc(defeat->npc)))
+      return;
     if (const auto *rarity = std::get_if<proto::NpcRarity>(&message)) {
       // The same of an NPC's rarity.
       if (!m_npcs.contains(rarity->npc) || OwnsNpc(rarity->npc))
@@ -4742,6 +4746,14 @@ void Endpoint::OnGuestCombat(proto::PlayerId player, const proto::Message &messa
       out.push_back(events::Combat{message});
     else if (const auto peer = PeerOf(kill->player))
       Send(*peer, message);
+  } else if (const auto *defeat = std::get_if<proto::NpcDefeat>(&message)) {
+    // An NPC it runs, left defeated by a player: for who sees it, once.
+    if (!m_npcs.contains(defeat->npc) || NpcOwner(defeat->npc) != player)
+      return;
+    if (const auto peer = PeerOf(player))
+      ShareNpc(message, player, *peer);
+    if (Sees(m_you, player))
+      out.push_back(events::Combat{message});
   } else if (const auto *attitude = std::get_if<proto::NpcAttitude>(&message)) {
     // An NPC it runs, its attitudes: for who sees it, once per change.
     if (!m_npcs.contains(attitude->npc) || NpcOwner(attitude->npc) != player)
@@ -5253,6 +5265,14 @@ bool Endpoint::SendCombat(proto::Message message) {
       ShareCorpse(*corpse, m_you);
     else
       Send(m_hostPeer, message);
+    return true;
+  }
+  // ...and the player whose hit left it defeated, alive (npcs.md,
+  // "Outcomes"): the defeat's reward is that player's game's.
+  if (const auto *defeat = std::get_if<proto::NpcDefeat>(&message)) {
+    if (!proto::Fits(*defeat) || !m_npcs.contains(defeat->npc) || !OwnsNpc(defeat->npc))
+      return false;
+    SayNpc(message);
     return true;
   }
   // An NPC's scripted kill of a V (bosses.md): for that V's game, through
