@@ -205,6 +205,11 @@ tasks:
     cmds:
       - python3 -I tools/exceptions.py check {{.CLI_ARGS}}
 
+  story:audit:
+    desc: "Every quest played on paper: the story rules on every quest phase and scene, against the baseline (-- write | quest Q | flag CODE | rules; story-audit.md)"
+    cmds:
+      - python3 -I tools/archive/storyaudit.py {{.CLI_ARGS}}
+
   coverage:check:
     desc: "Coverage map (docs/architecture/coverage.md): every row's scenarios exist, every scenario covers a row, kinds and the regression set match"
     cmds:
@@ -383,6 +388,7 @@ tasks:
       - task: degraded:check
       - task: exceptions:check
       - task: coverage:check
+      - task: story:audit
       - task: scripts:check
       - task: k8s:check
       - task: docs:check

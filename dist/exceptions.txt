@@ -90,7 +90,7 @@ phase base\open_world\dynamic_events\open_world_dynamic_events.questphase activi
 phase base\open_world\street_stories\street_stories.questphase gig  # the fixers' gigs (street stories): ours apart from the host, the host's while grouped; 2026-12-06; §13.250
 phase ep1\openworld\street_stories\ep1_street_stories.questphase gig  # the fixers' gigs (street stories): ours apart from the host, the host's while grouped; 2026-12-06; §13.250
 
-# ---- Romance partners, by a piece of their scene actor name: a side or
+# ---- Romance partners, by a word of their scene actor name: a side or
 # minor quest's scene with one of them alone is private (story.md, "Private
 # scenes"). The game marks no scene or contact as romance (§13.23).
 actor judy private  # romance partner; 2026-11-18; §13.23

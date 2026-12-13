@@ -59,6 +59,7 @@ addresses, 192.0.2.x / 198.51.100.x / 203.0.113.x, and fake names).
 | `task exceptions:check`  | story exception file: lines, sections, entries resolve       |
 | `task coverage:check`    | coverage map: rows name real scenarios, regression marks     |
 | `task docs:check`        | doc links and § numbers resolve; no fact lost since HEAD     |
+| `task story:audit`       | every quest on paper: story rules against a baseline         |
 | `task mods:check DIR=…`  | other mods' script hooks against tandem's (conflicts)        |
 | `task scenario -- …`     | in-game scenarios against the mock player (NAME, all, list)  |
 | `task sweep -- …`        | scenarios by role, failures by class; `regression`: the set  |
