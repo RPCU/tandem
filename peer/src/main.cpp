@@ -582,6 +582,7 @@ struct Options {
   int trafficAtSeconds{0};
   std::string trafficVehicle{"Vehicle.v_standard2_archer_hella"};
   int wreckAtSeconds{-1};
+  int dentTrafficSeconds{-1};
   int ramTrafficSeconds{0};
   // Guest: quickhack the nearest shared vehicle this long in, once (-1: never).
   int hackTrafficAtSeconds{-1};
@@ -1129,6 +1130,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     is with us (default 0), round where it is then\n"
          "  --traffic-vehicle REC  the cars' record (Vehicle.v_standard2_archer_hella)\n"
          "  --wreck-at N       host --traffic: the first car burns N seconds in, then blows up\n"
+         "  --dent-traffic N   host --traffic: the parked car is dented N seconds in, its\n"
+         "                     front bumper off (VehicleDamage of a street car: every proxy)\n"
          "  --ram-traffic N    join: ram a shared vehicle every N seconds (TrafficHit)\n"
          "  --hack-traffic S   join: quickhack the nearest shared vehicle S seconds into the\n"
          "                     session, once (brakes for 8 s: TrafficHack)\n"
@@ -2365,6 +2368,8 @@ Options Parse(int argc, char **argv) {
       options.trafficVehicle = std::string(value);
     } else if (flag == "--wreck-at") {
       options.wreckAtSeconds = Number<int>(value);
+    } else if (flag == "--dent-traffic") {
+      options.dentTrafficSeconds = Number<int>(value);
     } else if (flag == "--ram-traffic") {
       options.ramTrafficSeconds = Number<int>(value);
     } else if (flag == "--hack-traffic") {
@@ -5750,6 +5755,7 @@ int main(int argc, char **argv) {
   tandem::traffic::Budget streetBudget;
   auto nextStreetState = std::chrono::steady_clock::now();
   int wreckStep = 0;
+  bool streetDented = false;
   std::map<tandem::proto::TrafficId, tandem::proto::TrafficSpawn> sharedCars;
   auto nextRam = std::chrono::steady_clock::now() + 5s;
   bool hackedTraffic = false;
@@ -8938,6 +8944,20 @@ int main(int argc, char **argv) {
           endpoint->SendTrafficStatus({.id = car.id, .health = 0.f, .flags = car.flags});
           Log("street: vehicle {:#x} blew up: a wreck", car.id);
         }
+      }
+      // --dent-traffic: the parked car, crashed into on our screen: its
+      // dents and its bumper, as our game would say them (traffic.md, "Dents").
+      if (options.dentTrafficSeconds >= 0 && !streetDented &&
+          shared >= options.dentTrafficSeconds && !street.back().gone) {
+        streetDented = true;
+        const float dents[] = {0.f, 0.f, 0.f, 0.7f, 0.f,  0.f,  0.6f, 0.f,
+                               0.f, 0.f, 0.f, 0.f,  0.4f, 0.9f, 0.5f, 0.2f};
+        proto::VehicleDamage damage{.vehicle = proto::StreetCar(street.back().id),
+                                    .record = TweakDBID(options.trafficVehicle)};
+        damage.grid = tandem::vehiclecombat::PackGrid(dents);
+        damage.parts = {CName("BumperFront")};
+        endpoint->SetVehicleDamage(damage);
+        Log("street: vehicle {:#x} dented, its front bumper off", street.back().id);
       }
     }
     // --ram-traffic: our car hits a shared vehicle (what our game would
