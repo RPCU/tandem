@@ -19,8 +19,8 @@
 
 namespace tandem::plugin {
 // Plugin load: `file` (exceptions.txt next to the DLL) and tandem.ini's
-// lines; every entry applied. A missing file is said in words: the lists it
-// holds are then empty (the whole open world waits on a frozen guest).
+// lines; every entry applied. A missing file turns `quest freeze` off (a
+// core feature: no session), its lists being what the freeze runs on.
 void LoadExceptions(const std::filesystem::path &file, const Config &config);
 // The first frame (game thread, with the access checks): each path asked of
 // the resource depot, each record of TweakDB; what does not resolve is

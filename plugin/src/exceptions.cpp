@@ -4,6 +4,7 @@
 #include "exceptions.hpp"
 
 #include "degradations.hpp"
+#include "engine/access.hpp"
 #include "engine/quests.hpp"
 #include "engine/scenes.hpp"
 #include "log.hpp"
@@ -70,9 +71,14 @@ void LoadExceptions(const std::filesystem::path &file, const Config &config) {
     for (const auto &error : errors)
       log::Warn("exceptions: {} {}", g_file, error);
   } else {
-    log::Error("exceptions: no {} beside tandem.dll: no phase is the open world's (it all waits "
-               "on a frozen guest), no scene actor or contact is private; reinstall tandem",
-               g_file);
+    // Not a lesser path to take quietly: without its phase lines the whole
+    // open world would wait on a frozen guest, and no scene or contact be
+    // private. The freeze is core: no session (degradations.md).
+    log::Error("exceptions: no {} beside tandem.dll: reinstall tandem", g_file);
+    engine::FeatureOff(engine::feature::kQuestFreeze,
+                       std::format("no {} beside tandem.dll (which quest phases are the open "
+                                   "world's, whose scenes are private): reinstall tandem",
+                                   g_file));
   }
   // tandem.ini's older private_actors replaces the file's list.
   if (config.actorsReplaced)

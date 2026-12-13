@@ -149,7 +149,7 @@ names of `engine-access.md`.
 | `puppet movement` | core | state | `engine/hooks.cpp` (layout, hashes) | remote players and NPC proxies do not move |
 | `pose stream` | core | state | `engine/posestream.cpp`; chosen: `pose = off` | no body pose read or shown |
 | `quest nodes` | core | state | `engine/quests.cpp` | no quest node seen: no freeze, no scene privacy or replay |
-| `quest freeze` | core | state | `engine/quests.cpp`; chosen: `quest_freeze = off` | a guest's own quests run beside the host's |
+| `quest freeze` | core | state | `engine/quests.cpp`; `exceptions.cpp` (no `exceptions.txt` beside the DLL: the freeze's phase lines); chosen: `quest_freeze = off` | a guest's own quests run beside the host's |
 | `clip lengths` | degraded | state | `engine/animation.cpp` | a puppet's gait keeps its default pace |
 | `looks` | degraded | state | `engine/look.cpp` | nobody is dressed: stand-in bodies |
 | `look keys` | degraded | state | `engine/look.cpp` | our own look is not read or sent |

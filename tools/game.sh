@@ -987,8 +987,9 @@ role() {
   echo "role: ${text%%$'\n'*}"
 }
 
-# What is deployed: a hash of the DLL, scripts and tweaks (local side).
-stamp() { cat build/windows/plugin/tandem.dll scripts/tandem/*.reds tweaks/tandem/*.tweak | sha256sum | cut -c1-16; }
+# What is deployed: a hash of the DLL, scripts, tweaks and the exception file
+# (read at the plugin's load) (local side).
+stamp() { cat build/windows/plugin/tandem.dll scripts/tandem/*.reds tweaks/tandem/*.tweak dist/exceptions.txt | sha256sum | cut -c1-16; }
 
 # A running game with this build and this role, restarting only when needed:
 #   ensure host|join  deploy if the build changed; reload scripts when only
