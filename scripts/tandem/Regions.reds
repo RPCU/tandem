@@ -108,6 +108,14 @@ public abstract class TandemRegionRules {
   public static func Pinned(npc: ref<ScriptedPuppet>) -> Bool {
     return TandemLedger.QuestNpc(npc) || npc.IsBoss() || npc.IsPrevention();
   }
+
+  // Shared whatever it rides (TandemNpcs.KeepsShared): one a quest points
+  // at now, a boss, a police unit. Not every story NPC: one driving off in
+  // a car the others have no copy of leaves the shared world with it, as
+  // before, never seated in the air.
+  public static func SharedInAnyRide(npc: ref<ScriptedPuppet>) -> Bool {
+    return npc.IsQuest() || npc.IsBoss() || npc.IsPrevention();
+  }
 }
 
 // Who runs a shared NPC, for every script that used to ask "are we the
