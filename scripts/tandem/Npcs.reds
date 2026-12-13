@@ -96,6 +96,12 @@ public class TandemNpcProxy {
   // When the entity first existed: the controller waits for its rig to load.
   public let seenAt: Float;
   // The host's NPC died: the proxy is a corpse, no longer moved or hit.
+  // Our V was paid its defeat or knock-out (BountyManager.CompleteBounty:
+  // level XP, street cred, its bounty): once per NPC, whatever body shows it
+  // (the game's own guard, the body's m_awarded, is set by a queued event
+  // and gone with the body: a new one after it got up, DefeatCredit and
+  // KnockOut in one tick).
+  public let rewarded: Bool;
   public let dead: Bool;
   // The host's health for it (fraction), applied once the proxy exists.
   public let health: Float;
@@ -3533,7 +3539,8 @@ public class TandemNpcs {
         // the game pays a knock-out (RewardKiller, final.reds:21851): the
         // queue above is only the skill XP. Once per body (m_awarded).
         let downed = body as NPCPuppet;
-        if IsDefined(downed) {
+        if IsDefined(downed) && !proxy.rewarded {
+          proxy.rewarded = true;
           BountyManager.CompleteBounty(downed);
         }
       } else {
@@ -3567,7 +3574,8 @@ public class TandemNpcs {
     neutralized.targetID = proxy.id;
     player.QueueEvent(neutralized);
     let downed = this.ProxyBody(proxy.id) as NPCPuppet;
-    if IsDefined(downed) {
+    if IsDefined(downed) && !proxy.rewarded {
+      proxy.rewarded = true;
       BountyManager.CompleteBounty(downed);
     }
     TandemNative.Log(s"npcs: proxy \(npc) defeated by us: paid as the game pays its own");
@@ -3652,6 +3660,12 @@ public class TandemNpcs {
       // Its blood pool waits for its lay (Corpses.reds): under the body
       // where its owner's lies.
       TandemCorpses.Bleeds(this.m_game, npc, body);
+      // Paid already for its defeat (maybe on another body): the kill's
+      // RewardKiller finds its bounty awarded, as on its owner's game.
+      let paid = body as NPCPuppet;
+      if proxy.rewarded && IsDefined(paid) {
+        paid.SetBountyAwarded(true);
+      }
       body.Kill(ours ? GetPlayer(this.m_game) : null, false, false);
       // Its death animation or ragdoll is the host's NPC's (a brain-off
       // body plays none of its own: HitReactions.reds).
