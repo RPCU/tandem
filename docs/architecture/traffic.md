@@ -98,6 +98,12 @@ same rules and the same thresholds:
   shows it again, and it is left alone 5 s; it goes for everyone
   (`TrafficGone` away) only with no giver to take it back
   (`traffic::GoesBackToGiver`: inherited, a way back refused, the giver
+  left). A taker's endpoint answers a state sent again only once its own
+  game has accepted, and a give whose retries ran out unanswered is kept
+  by the host: the taker's late refusal (its game was behind a loading
+  screen) sends the vehicle back the same way, a repeat of it does
+  nothing; answered for it by its endpoint, then refused by its game, the
+  vehicle had nobody running it.
   left). Offered sooner and dropped on refusal, the host's parked cars were
   announced anew, handed and refused four times a second
   (pair-crowd-crossings 2026-12-05). **The riders go with it**: every NPC

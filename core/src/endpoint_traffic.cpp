@@ -212,11 +212,13 @@ void Endpoint::ForgetTraffic(proto::TrafficId id) {
   m_trafficStatus.erase(id);
   m_trafficOwner.erase(id);
   m_trafficHandoffs.erase(id);
+  m_trafficUnanswered.erase(id);
   m_trafficRefusedUntilUs.erase(id);
   m_trafficShownUs.erase(m_trafficShownUs.lower_bound({id, proto::PlayerId{}}),
                          m_trafficShownUs.upper_bound({id, ~proto::PlayerId{}}));
   m_trafficGiven.erase(id);
   m_trafficTook.erase(id);
+  m_trafficAccepted.erase(id);
   ForgetStreetVehicle(id);
   // Whoever sat in it is out. The host says so for everyone but the NPC's
   // owner (whose game takes its real NPCs out itself).
@@ -270,6 +272,7 @@ void Endpoint::GiveTraffic(proto::TrafficHandoverState state) {
   // owner (its request may come again: the answer was lost).
   m_trafficOwner[state.id] = state.to;
   m_trafficTook.erase(state.id);
+  m_trafficAccepted.erase(state.id);
   m_trafficGiven[state.id] = state;
   Send(m_hostPeer, state);
 }
@@ -285,6 +288,8 @@ void Endpoint::AnswerTraffic(proto::TrafficId id, bool accepted) {
     return;
   }
   const bool took = m_trafficTook.contains(id);
+  if (took && accepted)
+    m_trafficAccepted.insert(id);
   Send(m_hostPeer, done);
   // Given to us and we cannot run it: the host tells everyone it is gone.
   if (took && !accepted)
@@ -377,6 +382,10 @@ void Endpoint::ArbitrateTraffic(std::uint64_t now, std::vector<SessionEvent> &ou
       continue;
     }
     if (++handoff.tries > kHandoverTries) {
+      // A give its taker never answered: its late refusal is still heard
+      // (OnTrafficDone).
+      if (handoff.state)
+        m_trafficUnanswered[id] = handoff;
       it = m_trafficHandoffs.erase(it);
       continue;
     }
@@ -496,12 +505,36 @@ void Endpoint::OnTrafficGiven(proto::PlayerId from, proto::TrafficHandoverState 
 void Endpoint::OnTrafficDone(proto::PlayerId from, const proto::TrafficHandoverDone &done,
                              std::vector<SessionEvent> &out) {
   const auto it = m_trafficHandoffs.find(done.id);
-  if (it == m_trafficHandoffs.end())
+  if (it == m_trafficHandoffs.end()) {
+    // The answer to a give whose retries were spent (the taker's game was
+    // behind a loading screen): a refusal sends the vehicle back as one in
+    // time does. Only from that taker, and only while it is still the one
+    // said to run it; left with it, the vehicle had no game running it for
+    // as long as the taker stayed.
+    const auto late = m_trafficUnanswered.find(done.id);
+    if (late == m_trafficUnanswered.end())
+      return;
+    const auto handoff = late->second;
+    m_trafficUnanswered.erase(late);
+    if (from != handoff.to || TrafficOwnerOf(done.id) != handoff.to || done.accepted)
+      return;
+    RefuseTraffic(done.id, from, handoff.from, *handoff.state, out);
     return;
+  }
   const auto &handoff = it->second;
   if (!handoff.state) {
     // Asked, not given: only a refusal ends it.
     if (from == handoff.from && !done.accepted) {
+      // Asked of a taker that never answered its give: its refusal is the
+      // give's (it cannot run the vehicle), not this ask's.
+      if (const auto late = m_trafficUnanswered.find(done.id);
+          late != m_trafficUnanswered.end() && late->second.to == from) {
+        const auto give = late->second;
+        m_trafficUnanswered.erase(late);
+        m_trafficHandoffs.erase(it);
+        RefuseTraffic(done.id, from, give.from, *give.state, out);
+        return;
+      }
       m_trafficRefusedUntilUs[done.id] = net::NowUs() + kRefusedUs;
       m_trafficHandoffs.erase(it);
     }
@@ -514,15 +547,20 @@ void Endpoint::OnTrafficDone(proto::PlayerId from, const proto::TrafficHandoverD
   m_trafficHandoffs.erase(it);
   if (done.accepted)
     return;
+  RefuseTraffic(done.id, from, giver, std::move(state), out);
+}
+
+void Endpoint::RefuseTraffic(proto::TrafficId id, proto::PlayerId from, proto::PlayerId giver,
+                             proto::TrafficHandoverState state, std::vector<SessionEvent> &out) {
   // The new owner cannot run it (no body there): back to its giver, whose
   // body is still its proxy, and left alone a while. Never left with
   // nobody: with no giver to take it back, it goes.
   if (!traffic::GoesBackToGiver((state.handover & proto::kHandoverInherited) != 0,
                                 giver != from && m_players.contains(giver))) {
-    DropTraffic(done.id, out);
+    DropTraffic(id, out);
     return;
   }
-  HandTrafficBack(done.id, from, giver, std::move(state), out);
+  HandTrafficBack(id, from, giver, std::move(state), out);
 }
 
 void Endpoint::HandTrafficBack(proto::TrafficId id, proto::PlayerId refuser, proto::PlayerId giver,
@@ -603,6 +641,7 @@ void Endpoint::MoveTraffic(proto::TrafficId id, proto::PlayerId now,
   }
   state.id = id;
   state.to = now;
+  m_trafficUnanswered.erase(id);
   m_trafficHandoffs[id] = {
       .from = was, .to = now, .state = state, .sentUs = net::NowUs(), .tries = 0};
   if (now == m_you)
@@ -915,6 +954,7 @@ bool Endpoint::OnHostTraffic(const proto::Message &message, std::vector<SessionE
             m_trafficOwner[owner.id] = owner.owner;
             if (owner.owner != m_you) {
               m_trafficTook.erase(owner.id);
+              m_trafficAccepted.erase(owner.id);
               out.push_back(
                   events::TrafficOwnerChanged{.id = owner.id, .owner = owner.owner, .was = was});
             }
@@ -935,9 +975,12 @@ bool Endpoint::OnHostTraffic(const proto::Message &message, std::vector<SessionE
           [&](const proto::TrafficHandoverState &state) {
             if (state.to != m_you)
               return true;
-            // Sent again: our answer was lost.
+            // Sent again: our answer was lost, if our game gave one. Before
+            // it has, nothing is said for it: an answer made here, then our
+            // game's refusal, left the vehicle with nobody running it.
             if (m_trafficTook.contains(state.id) && OwnsTraffic(state.id)) {
-              Send(m_hostPeer, proto::TrafficHandoverDone{.id = state.id, .accepted = true});
+              if (m_trafficAccepted.contains(state.id))
+                Send(m_hostPeer, proto::TrafficHandoverDone{.id = state.id, .accepted = true});
               return true;
             }
             if (!m_traffic.contains(state.id)) {
@@ -948,6 +991,7 @@ bool Endpoint::OnHostTraffic(const proto::Message &message, std::vector<SessionE
             m_trafficOwner[state.id] = m_you;
             m_trafficGiven.erase(state.id);
             m_trafficTook.insert(state.id);
+            m_trafficAccepted.erase(state.id);
             // The record follows the state: ours to say from now on.
             auto &spawn = m_traffic[state.id];
             if ((state.handover & proto::kHandoverInherited) == 0 && Finite(state.position)) {
