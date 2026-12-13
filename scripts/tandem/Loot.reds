@@ -820,7 +820,9 @@ public class TandemLoot extends ScriptableSystem {
     if !IsDefined(data) || RPGManager.IsItemIconic(data) {
       return false;
     }
-    return data.HasTag(n"Quest") || Equals(RPGManager.GetItemType(data.GetID()), gamedataItemType.Gen_Keycard);
+    // (The item's own type, gameItemData's native: its record's, as
+    // RPGManager.GetItemType reads it.)
+    return data.HasTag(n"Quest") || Equals(data.GetItemType(), gamedataItemType.Gen_Keycard);
   }
 
   // `prop`: a quest prop (QuestProp), which a guest holds for the session
