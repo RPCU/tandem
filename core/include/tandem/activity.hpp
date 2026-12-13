@@ -50,6 +50,19 @@ inline std::uint32_t RemoteCar(const proto::Activity &state) {
   return state.kind == proto::ActivityKind::Remote ? state.traffic : 0u;
 }
 
+// Our clock jumped and no wheel moved it: a bed's sleep, asked of the others
+// (a host's clock is put back until they agree), or the story's, said and
+// never asked (its own time conditions must hold). A sleep: one of V's
+// homes' scenes plays or holds our V; else our V in a workspot while no
+// other scene plays (a bed whose scene is not known, or the scene hook is
+// out). A story scene that seats V and moves the clock (a wait with
+// Takemura, a night at a camp) is the story's: read as a bed, the host's
+// story clock was put back and the guests, in that scene's replay, never
+// agreed.
+inline bool JumpIsSleep(bool inWorkspot, bool apartmentScene, bool otherScene) {
+  return apartmentScene || (inWorkspot && !otherScene);
+}
+
 // What stands in the way of a skip, whoever asks (the session's record).
 struct Blocker {
   std::uint8_t why{}; // proto::kSkip*; kSkipNoReason: nothing

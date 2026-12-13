@@ -109,6 +109,9 @@ public native class TandemActivity extends IScriptable {
   public static native func OurScene() -> Uint64;
   public static native func Workspot(actor: EntityID) -> TandemWorkspot;
   public static native func ApartmentScene(scene: Uint64) -> Bool;
+  // Our clock jumped with no wheel: a bed's sleep (asked) or the story's
+  // (said): core activity::JumpIsSleep.
+  public static native func JumpIsSleep(inWorkspot: Bool, apartmentScene: Bool, otherScene: Bool) -> Bool;
 }
 
 // A racer's crossing of its checkpoints: how many, when the last, from

@@ -206,10 +206,20 @@ TandemBusyState ToScript(const proto::Activity &state) {
 // The scenes V's homes run their interactions in (shower, bed, coffee, the
 // cat, the guitar...): docs/architecture/activities.md, "Apartments";
 // engine-knowledge §13.85. Read from the game's resource list (Codeware's
-// KnownHashes); the four bought apartments' own scenes are not named there.
+// KnownHashes), and the four bought apartments', the partners' homes' and
+// Dogtown's safehouse's from the game's archives (tools/archive: paths.txt,
+// 2.51).
 constexpr const char *kApartmentScenes[] = {
     R"(base\quest\minor_quests\mq000\scenes\mq000_01_apartment.scene)",
     R"(dlc\dlc6_apart\scenes\dlc6_apart_judy_apartment_interactions.scene)",
+    R"(dlc\dlc6_apart\scenes\dlc6_apart_kerry_villa_interactions.scene)",
+    R"(dlc\dlc6_apart\scenes\dlc6_apart_panam_camp_interactions.scene)",
+    R"(dlc\dlc6_apart\scenes\dlc6_apart_river_trailer_interactions.scene)",
+    R"(dlc\dlc6_apart\loc_dlc6_apart_cct_dtn\quest\scenes\dlc6_apart_cct_dtn_interactions.scene)",
+    R"(dlc\dlc6_apart\loc_dlc6_apart_hey_gle\quest\scenes\dlc6_apart_hey_gle_interactions.scene)",
+    R"(dlc\dlc6_apart\loc_dlc6_apart_wat_nid\quest\scenes\dlc6_apart_wat_nid_interactions.scene)",
+    R"(dlc\dlc6_apart\loc_dlc6_apart_wbr_jpn\quest\scenes\dlc6_apart_wbr_jpn_interactions.scene)",
+    R"(ep1\quest\minor_quests\mq300\scenes\mq300_safehouse_interactions.scene)",
     R"(base\open_world\scenes\mirrors\mirror_scene_v_penthouse.scene)",
     R"(base\open_world\scenes\mirrors\mirror_scene_judys_apartment.scene)",
     R"(base\open_world\scenes\mirrors\mirror_scene_peralez_penthouse.scene)",
@@ -423,6 +433,12 @@ struct TandemActivity : Red::IScriptable {
       return out;
     }();
     return scene != 0 && std::ranges::find(hashes, scene) != hashes.end();
+  }
+
+  // Our clock jumped with no wheel: a bed's sleep (asked of the others) or
+  // the story's (said): core activity::JumpIsSleep.
+  static bool JumpIsSleep(bool inWorkspot, bool apartmentScene, bool otherScene) {
+    return activity::JumpIsSleep(inWorkspot, apartmentScene, otherScene);
   }
 
   RTTI_IMPL_TYPEINFO(TandemActivity);
@@ -701,6 +717,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemActivity, "TandemActivity", {
   RTTI_METHOD(OurScene);
   RTTI_METHOD(Workspot);
   RTTI_METHOD(ApartmentScene);
+  RTTI_METHOD(JumpIsSleep);
 });
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemRaceTrack, "TandemRaceTrack", {

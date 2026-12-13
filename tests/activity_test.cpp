@@ -126,6 +126,20 @@ TEST_CASE("a remote view says its sort, its object, where it looks from, and its
   CHECK_FALSE(activity::ViewOf(seat).has_value());
 }
 
+TEST_CASE("a clock that jumped: a bed's sleep is asked, the story's is said") {
+  // One of V's homes' scenes: a sleep, in a workspot the game reports or not.
+  CHECK(activity::JumpIsSleep(true, true, false));
+  CHECK(activity::JumpIsSleep(false, true, false));
+  // A bed whose scene is not known (or the scene hook is out): the workspot.
+  CHECK(activity::JumpIsSleep(true, false, false));
+  // A story scene that seats V and moves the clock: the story's, never put
+  // back, never asked.
+  CHECK_FALSE(activity::JumpIsSleep(true, false, true));
+  // On V's feet: the story's.
+  CHECK_FALSE(activity::JumpIsSleep(false, false, true));
+  CHECK_FALSE(activity::JumpIsSleep(false, false, false));
+}
+
 TEST_CASE("the time skip arbiter: every other player says yes, or nothing moves") {
   activity::SkipArbiter arbiter;
   const proto::TimeSkip skip{.from = 2,

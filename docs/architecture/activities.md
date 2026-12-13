@@ -107,10 +107,15 @@ player's alone.
 **Sleeping, checked.**
 
 - _The bed's sleep (and nap)_: the scene moves the clock; seen as a jump
-  over 600 game seconds in a tick while in a workspot or in an apartment's
-  scene (`TandemActivity.ApartmentScene`: a scene bed the workspot system
-  may not report), it is asked as a sleep. Its length is the bed's: the
-  scenario logs it.
+  over 600 game seconds in a tick in an apartment's scene
+  (`TandemActivity.ApartmentScene`: V's homes', the partners' homes' and
+  Dogtown's safehouse's interaction scenes, ten in all), or in a workspot
+  while no other scene plays (core `activity::JumpIsSleep`), it is asked as
+  a sleep. Its length is the bed's: the scenario logs it. A story scene
+  that seats V and moves the clock (a wait, a night at a camp) is the
+  story's, said and never asked: until 2026-12-13 any workspot made it a
+  bed, the host's story clock was put back and the guests asked to sleep
+  (offline review; not run in game).
 - _Rested_: given by the scene; vanilla's bed never fast forwards (only the
   wheel does, and that removes every timed buff), so the host's own yes
   moves its clock without it. Every other game's clock moves with the

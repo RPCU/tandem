@@ -492,7 +492,11 @@ public class TandemActivities {
     let from = this.m_clock;
     // A bed: a workspot, or one of V's homes' scenes (its bed is a scene's
     // section: the workspot system may not know it).
-    let wasInSpot = this.m_wasInSpot || TandemActivity.ApartmentScene(TandemActivity.OurScene()) || (this.m_inter && TandemActivity.ApartmentScene(this.m_interScene));
+    // Not any workspot: a story scene that seats our V and moves the clock
+    // is the story's (core activity::JumpIsSleep).
+    let scene = TandemActivity.OurScene();
+    let apartment = TandemActivity.ApartmentScene(scene) || (this.m_inter && TandemActivity.ApartmentScene(this.m_interScene));
+    let wasInSpot = TandemActivity.JumpIsSleep(this.m_wasInSpot, apartment, scene != 0ul && !apartment);
     this.m_clock = seconds;
     this.m_clockAt = real;
     if this.m_expectJump {
