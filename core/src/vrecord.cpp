@@ -16,7 +16,14 @@ constexpr std::string_view kVersion2 = "tandem-vrecord 2";
 constexpr std::string_view kVersion1 = "tandem-vrecord 1";
 
 // Two floats read the same (a stat's value read back after it was set).
-bool Near(float a, float b) { return std::fabs(a - b) <= 1e-3f * std::max(1.0f, std::fabs(b)); }
+// (One that is not a number, or infinite, reads the same only as itself:
+// |inf - inf| is no number, and a record holding such a stat asked for it
+// again every round, to the last. tests/vrecord_fuzz_test.cpp.)
+bool Near(float a, float b) {
+  if (!std::isfinite(a) || !std::isfinite(b))
+    return (std::isnan(a) && std::isnan(b)) || a == b;
+  return std::fabs(a - b) <= 1e-3f * std::max(1.0f, std::fabs(b));
+}
 
 template <class T> bool Number(std::string_view text, T &out, int base = 10) {
   const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), out, base);

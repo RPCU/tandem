@@ -378,7 +378,8 @@ game:
   neither shared nor a body, whose vehicle or player the session no longer
   has. One still there 20 s on is counted by kind (`sim-soak:` once a kind
   a game; `sim-fuzz: soak:` the lot): kept for good, one more for every NPC
-  that streams out. A count, not yet a failure: "Findings" has the list.
+  that streams out. A count, not yet a failure: "Findings" has what is
+  left.
 - **One owner per piece of state at every instant**: the pair's and the
   party's "NPCs' owners" and "two games run npc(s)" checks, under
   hand-overs, inheritance, rejoins and the host hosting again.
@@ -627,6 +628,21 @@ once or twice in 80 parties, not understood yet: `authority.not-owner`
 gave a vehicle away, which another runs" (a request or a gift crossing a
 hand-over), "the host sent Chase about a vehicle our game runs",
 `listen.not-cast` (a conversation's body to a third game).
+
+Soak (seven sessions of seven minutes, four pairs and three parties, two
+at the game's own pace; 2026-12-13): no violation in the pairs, no failed
+check anywhere, the busiest guest link 82 kbit/s up and 144 down with four
+players. Kept past their NPC, vehicle or player: a guest kept the
+animations, the poise, the seat, the actor's pose decoder and the last
+shot of each NPC it had run or shown as a scene's actor (17 animations and
+6 decoders in seven minutes at four players), the host each leaver's mod
+list: let go now with the NPC or the player. Left, counted still: a
+guest's owner records of NPCs and world vehicles it was never shown
+("NPC owners", "vehicle owners": the host tells every guest who runs
+what, their "gone" only the games that show them), a placed NPC down
+("placed NPCs down", once). A V back from a crash under its old id is
+handed the commit of a trade its former game agreed (decided, it stands:
+`HearTrade`); the referee took it for a trade "we are not in".
 
 ## Open
 

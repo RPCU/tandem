@@ -9,7 +9,6 @@
 
 #include <doctest/doctest.h>
 
-#include <cmath>
 #include <cstdint>
 #include <random>
 #include <string>
@@ -56,14 +55,6 @@ Snapshot Random(std::mt19937_64 &r, int n) {
   }
   s.money = static_cast<std::int64_t>(r() % 1'000'000) - 1000;
   return s;
-}
-
-bool Finite(const Snapshot &s) {
-  for (const auto &[key, data] : s.data)
-    for (const auto &[stat, value] : data.stats)
-      if (!std::isfinite(value))
-        return false;
-  return true;
 }
 } // namespace
 
@@ -155,12 +146,11 @@ TEST_CASE("v record: a damaged file is refused or read as a record that stands")
     const auto written = Write(*got);
     const auto again = Read(written);
     REQUIRE(again.has_value());
-    if (Finite(got->baseline) && Finite(got->now)) {
-      CHECK(Write(*again) == written);
-      // A V that is the record's V already is given nothing: the giving
-      // ends (VRecord.reds asks until the fix is empty).
-      CHECK(Restore(got->now, got->now).Empty());
-    }
+    CHECK(Write(*again) == written);
+    // A V that is the record's V already is given nothing: the giving ends
+    // (VRecord.reds asks until the fix is empty), a stat that is no number
+    // or infinite included.
+    CHECK(Restore(got->now, got->now).Empty());
     // What the trip home asks of any record it read.
     (void)Restore(got->now, got->baseline);
     (void)Matches(got->now, got->baseline);
