@@ -288,7 +288,16 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   quest's immortal, a boss between phases). A non-lethal last blow
   (gorilla arms, a bleed tick) on an NPC that can be defeated is logged as
   a knock-out (`combat::LastBlowOf`, research §13.201). Scenarios
-  `npcs-protected`, `outcomes-kill-knockout`.
+  `npcs-protected`, `outcomes-kill-knockout`. The owner kills its NPC
+  outright for a lethal strike that took all it had only where vanilla's
+  own killing hit would (`combat::StrikeKills`, `TandemOutcomes.DefeatFirst`;
+  `HitReactionComponent.CanDieCondition`): a boss or a MaxTac unit not
+  defeated yet, and a fist fight's opponent, are laid down alive by their
+  health's own limit, and their quest decides (2026-12-13, by reading, not
+  run: a guest's last bullet killed a cyberpsycho the host's would have
+  left defeated). With no puppet of the striker here the strike goes to
+  the pools alone, and not at all on an invulnerable NPC
+  (`TandemOutcomes.Invulnerable`).
 - **Outcomes** (`npcs::Outcome`, `BodyTakes`, `ShowOutcome`, `DownHere`;
   `Npcs.reds` `KnockedOut`, `Died`, `SayHealth`, `FollowDefeat`, `Rebody`):
   an NPC is up, down alive (knocked out, or defeated) or dead, and its
