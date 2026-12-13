@@ -720,6 +720,30 @@ TEST_CASE("broken input is refused, never half-read") {
   CHECK_FALSE(Decode({}).has_value());
 }
 
+TEST_CASE("a count no datagram could hold is refused before anything is allocated") {
+  // A list's or a text's count comes first on the wire, and the reader sizes
+  // the container from it: 0xFFFFFFFF elements in nine bytes asked for
+  // gigabytes (std::bad_alloc on the net thread, from anyone who reached the
+  // port, before any Hello).
+  const auto huge = [](std::vector<std::byte> bytes) {
+    // The message's last four bytes are its (empty) container's count.
+    REQUIRE(bytes.size() >= 5);
+    for (std::size_t i = bytes.size() - 4; i < bytes.size(); ++i)
+      bytes[i] = std::byte{0xFF};
+    return bytes;
+  };
+  CHECK(Decode(Encode(Roster{})).has_value());
+  CHECK_FALSE(Decode(huge(Encode(Roster{}))).has_value());
+  CHECK_FALSE(Decode(huge(Encode(Refused{}))).has_value());
+  CHECK_FALSE(Decode(huge(Encode(Bye{}))).has_value());
+  CHECK_FALSE(Decode(huge(Encode(NpcSet{}))).has_value());
+  CHECK_FALSE(Decode(huge(Encode(WorldPrefabs{}))).has_value());
+  // The largest lists there are still pass.
+  Journal journal{.snapshot = true};
+  journal.entries.resize(kMaxJournalEntries);
+  CHECK(Decode(Encode(journal)).has_value());
+}
+
 TEST_CASE("player state is unreliable, everything else reliable") {
   CHECK(ChannelOf(PlayerState{}) == Channel::State);
   CHECK_FALSE(IsReliable(PlayerState{}));

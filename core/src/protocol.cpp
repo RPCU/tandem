@@ -340,7 +340,18 @@ namespace {
 // A message's id (its index in Message), at compile time.
 template <class T> constexpr std::size_t kId = tandem::detail::IndexIn<T, MessageVariant>::value;
 
-using Reader = decltype(zpp::bits::in(std::declval<std::span<const std::byte> &>()));
+// What one container of a message may take while it is read. zpp_bits sizes
+// a vector or a string from the count on the wire before it reads a single
+// element: a count of 0xFFFFFFFF in a 9-byte datagram asked for gigabytes,
+// and the allocation's failure (std::bad_alloc, uncaught on the net thread)
+// ended the game of whoever received it, from anyone who could reach the
+// port, before any Hello. Far above the largest message there is (a
+// journal's kMaxJournalEntries, the host world's lists: a few hundred KB).
+inline constexpr std::size_t kDecodeAllocation = 8 * 1024 * 1024;
+using AllocationLimit = zpp::bits::alloc_limit<kDecodeAllocation>;
+
+using Reader =
+    decltype(zpp::bits::in(std::declval<std::span<const std::byte> &>(), AllocationLimit{}));
 
 // Reads alternative I of Message.
 template <std::size_t I> std::optional<Message> Read(Reader &in) {
@@ -425,7 +436,7 @@ bool Fits(const TradeOffer &offer) {
 } // namespace
 
 std::optional<Message> Decode(std::span<const std::byte> bytes) {
-  auto in = zpp::bits::in(bytes);
+  auto in = zpp::bits::in(bytes, AllocationLimit{});
   static_assert(std::is_same_v<decltype(in), Reader>);
   std::byte id{};
   if (zpp::bits::failure(in(id)))
