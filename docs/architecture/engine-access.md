@@ -135,7 +135,7 @@ notes only).
 - The 2.50 functions 2.51 inlined, which the SDK series and RED4ext's
   Compat250 redo in C++: `tools/re/compat250_check.py` (same task) runs each
   original in the 2.50 exe on crafted memory (`tools/re/emu.py`, Unicorn) and
-  states its writes, calls and result (research `re.md` §13.315).
+  states its writes, calls and result (research `re.md` §13.344).
 
 - A normal start on 2.50: the line says `0 off`.
 - A test build with one hash changed to a missing one must start the game

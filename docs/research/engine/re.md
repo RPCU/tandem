@@ -641,7 +641,7 @@ imm32` (`Handle_DecWeakRef` 42 times, `Memory_Vault_Free` 7,
     function 0xE6CF17E4, which the official DLLs do not hold;
     `~CStackFrame` calls 0x36C8238F on `unk68` there (in the official
     DLLs), ours 0x1DE42CBA: one function, 2.51's list gives both
-    `0x140306430` (§13.315); the registry's lock is a plain `SpinLock` there, the game's
+    `0x140306430` (§13.344); the registry's lock is a plain `SpinLock` there, the game's
     shared one in PR 246 (`SerializableMap`) and by 0xF1C20CB2 in ours;
     `JobHandle_dtor` 0x5C900795 and `JobQueue_SyncWait` 0x8A38109C are
     called by PR 246 as by ours, reimplemented by PR 241.
@@ -661,7 +661,7 @@ imm32` (`Handle_DecWeakRef` 42 times, `Memory_Vault_Free` 7,
     name on 2.51 was not looked at). Upstream's is what `deps/` builds now.
     [2.51-offline]
 
-### 13.315 Engine access on 2.51 against the exe and the official 2.51 DLLs (2026-12-13, offline: capstone and a CPU emulator on the 2.51 and 2.50 exes; psiberx's Codeware 1.22.0-beta.1, TweakXL 1.13.0-beta.2, ArchiveXL 1.29.0-beta.2, RedHotTools 1.3.0-beta.14 and CET 1.39.0 as shipped; not run)
+### 13.344 Engine access on 2.51 against the exe and the official 2.51 DLLs (2026-12-13, offline: capstone and a CPU emulator on the 2.51 and 2.50 exes; psiberx's Codeware 1.22.0-beta.1, TweakXL 1.13.0-beta.2, ArchiveXL 1.29.0-beta.2, RedHotTools 1.3.0-beta.14 and CET 1.39.0 as shipped; not run)
 
 - **tandem's own hashes** (`plugin/src/engine`, 88): all in 2.51's list.
   13 are also resolved by an official DLL (`mov ecx|edx, imm32` in its
