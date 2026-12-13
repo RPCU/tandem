@@ -99,10 +99,14 @@ public abstract class TandemRegionRules {
     return health < 99.0;
   }
 
-  // Never changes owner: a quest or story NPC, a boss, a police unit (it is
-  // registered with the prevention system of the game that spawned it).
+  // Never changes owner: a quest or story NPC (TandemLedger.QuestNpc: a
+  // quest's mark, or its record's quest affiliation or spawn priority; the
+  // mark alone left Jackie, Judy or Takemura to be handed to a guest once
+  // the host's V was 80 m off, their brain off on the host's game, whose
+  // quest commands them), a boss, a police unit (it is registered with the
+  // prevention system of the game that spawned it).
   public static func Pinned(npc: ref<ScriptedPuppet>) -> Bool {
-    return npc.IsQuest() || npc.IsBoss() || npc.IsPrevention();
+    return TandemLedger.QuestNpc(npc) || npc.IsBoss() || npc.IsPrevention();
   }
 }
 

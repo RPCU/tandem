@@ -145,6 +145,9 @@ struct TandemNpcRules : Red::IScriptable {
   static bool CarriesEffect(float left, std::int32_t count) {
     return npcs::CarriesEffect(left, count);
   }
+  static bool StoryNpc(bool marked, std::int32_t affiliation, std::int32_t priority) {
+    return npcs::StoryNpc(marked, affiliation, priority);
+  }
   static bool AdoptRefused(bool proxyDead, bool bodyDead, bool away) {
     return npcs::AdoptRefused(proxyDead, bodyDead, away);
   }
@@ -344,6 +347,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcRules, "TandemNpcRules", {
   RTTI_METHOD(FightTarget);
   RTTI_METHOD(HostileMask);
   RTTI_METHOD(CarriesEffect);
+  RTTI_METHOD(StoryNpc);
   RTTI_METHOD(AdoptRefused);
   RTTI_METHOD(KeepsSeat);
   RTTI_METHOD(RestoreEffect);

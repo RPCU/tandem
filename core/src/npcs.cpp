@@ -209,6 +209,10 @@ bool CarriesEffect(float left, std::int32_t count) {
   return left > kCarriedLeft && count < kCarried;
 }
 
+bool StoryNpc(bool marked, std::int32_t affiliation, std::int32_t priority) {
+  return marked || (affiliation >= 1 && affiliation <= 5) || priority == kSpawnPriorityQuest;
+}
+
 bool AdoptRefused(bool proxyDead, bool bodyDead, bool away) {
   return proxyDead || bodyDead || away;
 }

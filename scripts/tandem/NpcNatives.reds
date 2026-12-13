@@ -69,6 +69,9 @@ public native class TandemNpcRules extends IScriptable {
   public static native func FightTarget(fighting: array<Bool>, to: Uint32) -> Uint32
   public static native func HostileMask(hostile: array<Bool>) -> Int32
   public static native func CarriesEffect(left: Float, count: Int32) -> Bool
+  // A quest's or the story's NPC (npcs::StoryNpc): a quest's mark, its
+  // record's quest affiliation or its record's spawn priority (-1: none).
+  public static native func StoryNpc(marked: Bool, affiliation: Int32, priority: Int32) -> Bool
   public static native func AdoptRefused(proxyDead: Bool, bodyDead: Bool, away: Bool) -> Bool
   public static native func KeepsSeat(seated: Bool, street: Bool, mine: Bool) -> Bool
   public static native func RestoreEffect(valid: Bool, worn: Bool) -> Bool
