@@ -512,6 +512,7 @@ public class TandemSystem extends ScriptableSystem {
     this.m_attached = false;
     // The world goes, and Codeware's bodies with it.
     ArrayClear(this.m_deleting);
+    TandemWheels.ForgetDisposals();
     this.m_tickGen += 1;
     if IsDefined(this.m_saves) {
       this.m_saves.Stop();
