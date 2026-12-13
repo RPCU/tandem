@@ -232,6 +232,30 @@ trace-replay FILE…`, exit 1 when not clean): every trace of a session
   read late (a digest an Update late on CI now and then, 2026-12-06:
   fixed, and `clockOff` says so). A call's readings are kept too (`Clock` entries, handed out across a call
   inside it).
+- **The real games' passes replayed** (2026-12-13, main 2820b186, protocol
+  46; `tandem-peer trace-replay` on each folder of `~/.cache/tandem/golden`):
+  363 passes of 2026-12-02 to 2026-12-06, recorded on protocols 33 (235),
+  35 (23), 36 (3), 42 (4), 43 (7) and 44 (90): none on 45 or 46. 18 replay
+  clean (join errors, exits, `npcs-shoot-guest`, `trade-peer`,
+  `turret-guest`, `props-latecomer`, `strand-dogtown`, `openworld-dogtown`,
+  `solo`…); 227 hold messages laid out as their protocol had them
+  (undecodable now: recorded again in game, as above); 3 have a file that
+  is no trace (`coop-arrive`, `coop-arrive-load`, `coop-host-id`). The 115
+  others decode whole and differ only in the bytes of float streams, never
+  in what is sent, to whom, or in an event: `PoseFrame` in 112 (with
+  `ActorFrame` in 3, `ListenPose` in 2: the pose codec's libm, above),
+  `NpcMotion` in 35 (which NPCs a frame carries) and `TrafficSpawn` in 34
+  (a byte of its orientation), plus `release-protocol-guest`'s refusal
+  text and `scene-ride-full` (a `PlayerMotion` the recording's still gate
+  held back). No core decision of those sessions changed. Scenarios with
+  no pass at all: `apartment-bed`, `apartment-shower`, `apartment-tour`,
+  `coop-new-guest`, `coop-new-host`, `find-dogtown`, `look-mirror`,
+  `notices-line`, `npcs-weakspot`, `outcomes-defeat-credit`,
+  `outcomes-defeat-credit-host`, `own-hustle-home`, `pair-clutter`,
+  `pair-glass-far`, `pair-listen-guest`, `pair-listen-vendor`,
+  `pilot-fight`, `pilot-street`, `proof-dents`, `stealth-scaling`,
+  `trade-off`, `traffic-dents-guest`; and nothing recorded since
+  2026-12-06 (protocols 45 and 46, patch 2.51).
 - **The engine side** (what the engine answered our scripts, `.tbound`,
   re-run in the redscript VM) and the sweep's skip: testing.md,
   "Replay-proven".

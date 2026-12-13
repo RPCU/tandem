@@ -598,6 +598,29 @@ ran it free while the record had it held: the sim's heir now keeps the
 record's hold. Then 40 seeds of 60 s, ten of 180 s and twelve under
 AddressSanitizer: no violation, no failed check.
 
+Pairs on main 2820b186 (240 seeds of 45 s at pace 4, 2026-12-13), then
+parties of three and four (80 seeds of 40 s), core: a guest kept the bodies
+of an owner's dead NPCs after parting from it (6 seeds: "guest shows a body
+its owner let go"): the owner's word that a body went reaches only the
+games linked with it, and the set sent at a parting names the living; a
+guest now keeps each body's owner and drops the bodies of a game it parts
+from, as the host's own game does (`tests/regions_endpoint_test.cpp`). The
+host relayed another guest's `NpcAwareness` under that guest's sequence
+number, between its own (parties: `oneshot.seq-repeated`); a relayed frame
+takes the host's number when it goes to someone (a pair's host counts as
+before). The referee's own: an old owner's word crossing a move it never
+gave was tolerated only as an `NpcGone` (seed 237's `NpcHackState`
+"failed"), and a crossing "gone" still took the heir's NPC or vehicle out
+of the referee's record (the heir's own word was then "not its"); an
+unreliable word naming a player (a joiner's `Cue`, its conversation's
+poses) may overtake the roster that brings it, told now only if none does
+within 2 s; the golden pair check compared whole `Vitals` (a game keeps no
+"up" of a V it never heard down: 13 real sessions flagged with the same
+lives). The sim: two guests' worlds placed the same entities (twins that
+never gave way). Left: `authority.not-owner` "the host sent Chase about a
+vehicle our game runs", once in 80 parties (a chase said to the game that
+took the chasing car over).
+
 ## Open
 
 - A real host recorded (`.tsession`) as the world model's training data:
@@ -608,8 +631,20 @@ AddressSanitizer: no violation, no failed check.
   host's), its civilians' witnesses of the host's V go unreported; its
   placed NPCs are never the host's twins (`twins::Match`, `NpcPlaced`
   across games), and a regroup's travel is its only meeting at speed.
-- Never sent by a simulated game: `Refused` (a version or expansion
-  mismatch: `tandem-peer --protocol`), `NpcHit` (replaced by `NpcStrike`),
-  `Race` (a street race needs its quest's checkpoints), the compact forms'
-  plain twins (`NpcStates`, `PoseState`, `ActorPose` travel as `NpcMotion`,
-  `PoseFrame`, `ActorFrame`; `PlayerState` as `PlayerMotion`).
+- Never sent by a simulated game (240 pairs, 2026-12-13: 179 of 194
+  message types crossed): `NpcHit` (replaced by `NpcStrike`), `Race` (a
+  street race needs its quest's checkpoints), the compact forms' plain
+  twins (`NpcStates`, `PoseState`, `ActorPose` travel as `NpcMotion`,
+  `PoseFrame`, `ActorFrame`; `PlayerState` as `PlayerMotion`), `DeviceSet`
+  (a device resync: the sim's devices never differ), `PropRefused`,
+  `TrafficClaim` and `TurretBusy` (their goals, `steal` and chaos's claim
+  on a held turret, are never reached in 45 s). `Refused` crosses in a
+  party (the game of another release); `NpcRarity`, `NpcAttitude`,
+  `NpcDefeat` (a non-lethal fall's credit: the sim's NPCs have no defeated
+  state to get up from), `HostWorld` and `HostWorldNodes` since 2026-12-13.
+- A party's guests are held to the host, not to each other, but for lives
+  and presence; a party is not replayed as golden traces (`--trace-dir` is
+  a pair's).
+- The save path as a session (a crash mid-session, a disconnect during a
+  trade or a reward, the host reloading a save, one V in two sessions): the
+  sim has no V record; `tests/vrecord_fuzz_test.cpp` covers its file.

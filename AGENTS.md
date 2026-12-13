@@ -66,6 +66,7 @@ addresses, 192.0.2.x / 198.51.100.x / 203.0.113.x, and fake names).
 | `task sweep -- …`        | scenarios by role, failures by class; `regression`: the set  |
 | `task sim -- …`          | the simulated second game against the real one (`sim.md`)    |
 | `task sim:fuzz K=N`      | N seeds of simulated games against each other, refereed      |
+| `task sim:fuzz K=N -- --players 4` | the same as parties of 3 or 4 (CI: the Fuzz workflow) |
 | `task sim:fuzz:asan K=N` | the same under AddressSanitizer (its own `build/asan`)       |
 | `task deploy`            | copy the DLL to the game machine (`GAME_HOST`, default anya) |
 | `task logs`              | follow the plugin's log on the game machine                  |
