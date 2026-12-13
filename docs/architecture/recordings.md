@@ -247,7 +247,8 @@ trace-replay FILE…`, exit 1 when not clean): every trace of a session
   `NpcMotion` in 35 (which NPCs a frame carries) and `TrafficSpawn` in 34
   (a byte of its orientation), plus `release-protocol-guest`'s refusal
   text and `scene-ride-full` (a `PlayerMotion` the recording's still gate
-  held back). No core decision of those sessions changed. Scenarios with
+  held back). No reliable message, receiver or event of those sessions
+  changed. Scenarios with
   no pass at all: `apartment-bed`, `apartment-shower`, `apartment-tour`,
   `coop-new-guest`, `coop-new-host`, `find-dogtown`, `look-mirror`,
   `notices-line`, `npcs-weakspot`, `outcomes-defeat-credit`,
