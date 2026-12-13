@@ -1,11 +1,10 @@
 {
   "epilogue": {
     "act": "Act 3 and the endings",
-    "digest": "137780378393",
+    "digest": "8fdb1dfc997a",
     "flags": {
       "ending": 30,
       "no-return": 94,
-      "partner-crowded": 1,
       "scene-no-player": 2,
       "teleport": 24,
       "teleport-scene": 5
@@ -20,6 +19,7 @@
       "restriction: mode": 5,
       "restriction: worn": 25,
       "reward": 4,
+      "scene: a partner among others (shared)": 1,
       "scene: private": 4,
       "scene: tier 1 (free)": 9,
       "scene: tier 2 to 4 (in the moment)": 1,
@@ -4446,11 +4446,9 @@
   },
   "mq055": {
     "act": "Minor quests",
-    "digest": "e79de0dab8db",
+    "digest": "452b66e83036",
     "flags": {
-      "inventory-gate": 6,
-      "partner-crowded": 5,
-      "undress-not-private": 4
+      "inventory-gate": 6
     },
     "moments": {
       "area trigger (an NPC or a vehicle)": 84,
@@ -4471,6 +4469,8 @@
       "restriction: ride": 5,
       "restriction: weapons": 10,
       "restriction: worn": 10,
+      "scene: a partner among others (shared)": 5,
+      "scene: private while V is undressed": 4,
       "scene: tier 1 (free)": 5,
       "scene: tier 2 to 4 (in the moment)": 5,
       "time set": 45
@@ -4676,10 +4676,9 @@
   },
   "mq300": {
     "act": "Phantom Liberty's side quests",
-    "digest": "5f7ce538f3c5",
+    "digest": "e4b352f6cc98",
     "flags": {
-      "teleport-scene": 1,
-      "undress-not-private": 1
+      "teleport-scene": 1
     },
     "moments": {
       "area trigger (the host's V)": 4,
@@ -4692,6 +4691,7 @@
       "restriction: weapons": 1,
       "restriction: worn": 1,
       "scene: cutscene (watched)": 1,
+      "scene: private while V is undressed": 1,
       "teleport of V (scene)": 1,
       "time set": 2
     }
@@ -4868,7 +4868,7 @@
   },
   "open world": {
     "act": "Open world and the rest",
-    "digest": "b3a6897b315e",
+    "digest": "aeb9d33dd176",
     "flags": {
       "class-by-parent": 53,
       "guest-runs-quest": 2,
@@ -4877,7 +4877,6 @@
       "guest-tier": 3,
       "inventory-gate": 36,
       "mount-driver": 1,
-      "partner-crowded": 1,
       "router": 16,
       "scene-missing": 2,
       "scene-no-player": 2,
@@ -4922,6 +4921,7 @@
       "restriction: weapons": 16,
       "restriction: worn": 28,
       "reward": 13,
+      "scene: a partner among others (shared)": 1,
       "scene: tier 1 (free)": 27,
       "scene: tier 2 to 4 (in the moment)": 76,
       "teleport of V (phase)": 10,
@@ -4931,17 +4931,15 @@
   },
   "other": {
     "act": "Open world and the rest",
-    "digest": "f415cafac0d9",
+    "digest": "6451ae8bb0d8",
     "flags": {
       "class-by-parent": 2,
       "guest-teleport": 26,
       "inventory-gate": 118,
-      "partner-crowded": 3,
       "root-node": 1,
       "router": 11,
       "teleport": 63,
-      "teleport-scene": 1,
-      "undress-not-private": 7
+      "teleport-scene": 1
     },
     "moments": {
       "V must mount (any seat)": 4,
@@ -4972,6 +4970,8 @@
       "restriction: weapons": 11,
       "restriction: worn": 29,
       "reward": 34,
+      "scene: a partner among others (shared)": 3,
+      "scene: private while V is undressed": 7,
       "scene: tier 1 (free)": 4,
       "scene: tier 2 to 4 (in the moment)": 15,
       "teleport of V (phase)": 40,
@@ -5081,13 +5081,12 @@
   },
   "q003": {
     "act": "Prologue and Act 1",
-    "digest": "5c4dbc4cc1c2",
+    "digest": "fa6088808acc",
     "flags": {
       "inventory-gate": 4,
       "restriction-unknown": 1,
       "teleport": 15,
-      "teleport-scene": 1,
-      "undress-main": 1
+      "teleport-scene": 1
     },
     "moments": {
       "area trigger (an NPC or a vehicle)": 38,
@@ -5117,6 +5116,7 @@
       "restriction: worn": 8,
       "reward": 24,
       "scene seat in a vehicle": 1,
+      "scene: private while V is undressed": 1,
       "scene: tier 1 (free)": 3,
       "scene: tier 2 to 4 (in the moment)": 15,
       "teleport of V (phase)": 15,
@@ -7386,11 +7386,10 @@
   },
   "sq004": {
     "act": "Side quests",
-    "digest": "43004337a1f4",
+    "digest": "9068ecaeba19",
     "flags": {
       "inventory-gate": 1,
       "mount-driver": 1,
-      "partner-crowded": 7,
       "teleport": 12
     },
     "moments": {
@@ -7417,6 +7416,7 @@
       "restriction: weapons": 3,
       "restriction: worn": 7,
       "reward": 4,
+      "scene: a partner among others (shared)": 7,
       "scene: private": 1,
       "scene: tier 1 (free)": 1,
       "scene: tier 2 to 4 (in the moment)": 6,
@@ -7452,9 +7452,8 @@
   },
   "sq011": {
     "act": "Side quests",
-    "digest": "c4d28f915bfa",
+    "digest": "399e427d36b5",
     "flags": {
-      "partner-crowded": 4,
       "teleport": 7,
       "teleport-scene": 1
     },
@@ -7484,6 +7483,7 @@
       "restriction: weapons": 4,
       "restriction: worn": 8,
       "reward": 6,
+      "scene: a partner among others (shared)": 4,
       "scene: tier 1 (free)": 3,
       "scene: tier 2 to 4 (in the moment)": 8,
       "teleport of V (phase)": 7,
@@ -7493,9 +7493,8 @@
   },
   "sq012": {
     "act": "Side quests",
-    "digest": "146c4df3aaf2",
+    "digest": "4002d4832eb8",
     "flags": {
-      "partner-crowded": 7,
       "teleport": 12
     },
     "moments": {
@@ -7519,6 +7518,7 @@
       "restriction: worn": 3,
       "reward": 4,
       "scene seat in a vehicle": 2,
+      "scene: a partner among others (shared)": 7,
       "scene: cutscene (watched)": 1,
       "scene: private": 1,
       "scene: tier 1 (free)": 1,
@@ -7529,11 +7529,10 @@
   },
   "sq017": {
     "act": "Side quests",
-    "digest": "a55174443ae3",
+    "digest": "09032f4151be",
     "flags": {
       "inventory-gate": 2,
       "mount-driver": 2,
-      "partner-crowded": 9,
       "teleport": 1
     },
     "moments": {
@@ -7563,6 +7562,7 @@
       "restriction: worn": 6,
       "reward": 9,
       "scene seat in a vehicle": 2,
+      "scene: a partner among others (shared)": 9,
       "scene: private": 3,
       "scene: tier 1 (free)": 1,
       "scene: tier 2 to 4 (in the moment)": 10,
@@ -7601,10 +7601,9 @@
   },
   "sq021": {
     "act": "Side quests",
-    "digest": "7c1acf955e3c",
+    "digest": "7cea3fea718e",
     "flags": {
       "inventory-gate": 1,
-      "partner-crowded": 2,
       "scene-no-player": 2,
       "teleport": 15,
       "teleport-scene": 5
@@ -7635,6 +7634,7 @@
       "restriction: worn": 3,
       "reward": 7,
       "scene seat in a vehicle": 6,
+      "scene: a partner among others (shared)": 2,
       "scene: private": 1,
       "scene: tier 2 to 4 (in the moment)": 11,
       "teleport of V (phase)": 15,
@@ -7750,10 +7750,9 @@
   },
   "sq026": {
     "act": "Side quests",
-    "digest": "61b86a2c655c",
+    "digest": "38e8784cdb58",
     "flags": {
       "inventory-gate": 2,
-      "partner-crowded": 9,
       "scene-no-player": 1,
       "teleport": 23,
       "teleport-scene": 1
@@ -7778,6 +7777,7 @@
       "restriction: weapons": 5,
       "restriction: worn": 6,
       "reward": 12,
+      "scene: a partner among others (shared)": 9,
       "scene: cutscene (watched)": 1,
       "scene: private": 6,
       "scene: tier 1 (free)": 1,
@@ -7791,15 +7791,13 @@
   },
   "sq027": {
     "act": "Side quests",
-    "digest": "02357d0bfdc2",
+    "digest": "e2e2c0803771",
     "flags": {
       "mount-driver": 1,
-      "partner-crowded": 11,
       "scene-no-player": 1,
       "teleport": 8,
       "teleport-scene": 9,
-      "trigger-vehicle": 7,
-      "undress-not-private": 1
+      "trigger-vehicle": 7
     },
     "moments": {
       "V must mount (Driver)": 4,
@@ -7830,8 +7828,10 @@
       "restriction: worn": 10,
       "reward": 4,
       "scene seat in a vehicle": 2,
+      "scene: a partner among others (shared)": 11,
       "scene: cutscene (watched)": 1,
       "scene: private": 3,
+      "scene: private while V is undressed": 1,
       "scene: tier 1 (free)": 2,
       "scene: tier 2 to 4 (in the moment)": 14,
       "teleport of V (phase)": 8,
@@ -7842,9 +7842,8 @@
   },
   "sq028": {
     "act": "Side quests",
-    "digest": "aba5dd29ae9a",
+    "digest": "44d2386dd000",
     "flags": {
-      "partner-crowded": 6,
       "teleport": 2
     },
     "moments": {
@@ -7857,20 +7856,19 @@
       "restriction: ride": 2,
       "restriction: worn": 1,
       "reward": 3,
-      "scene: private": 1,
-      "scene: tier 2 to 4 (in the moment)": 6,
+      "scene: a partner among others (shared)": 5,
+      "scene: private": 2,
+      "scene: tier 2 to 4 (in the moment)": 5,
       "teleport of V (phase)": 2,
       "time set": 1
     }
   },
   "sq029": {
     "act": "Side quests",
-    "digest": "7be12f1f241b",
+    "digest": "49ea15706556",
     "flags": {
       "inventory-gate": 1,
-      "partner-crowded": 4,
-      "teleport": 8,
-      "undress-not-private": 1
+      "teleport": 8
     },
     "moments": {
       "area trigger (an NPC or a vehicle)": 23,
@@ -7896,6 +7894,8 @@
       "restriction: weapons": 1,
       "restriction: worn": 5,
       "reward": 3,
+      "scene: a partner among others (shared)": 4,
+      "scene: private while V is undressed": 1,
       "scene: tier 1 (free)": 1,
       "scene: tier 2 to 4 (in the moment)": 5,
       "teleport of V (phase)": 8,
@@ -7905,11 +7905,10 @@
   },
   "sq030": {
     "act": "Side quests",
-    "digest": "44dbdab278de",
+    "digest": "6c1393fa1855",
     "flags": {
       "inventory-gate": 22,
       "mount-driver": 1,
-      "partner-crowded": 3,
       "teleport": 10,
       "teleport-scene": 1
     },
@@ -7935,8 +7934,9 @@
       "restriction: weapons": 3,
       "restriction: worn": 1,
       "reward": 9,
-      "scene: private": 5,
-      "scene: tier 2 to 4 (in the moment)": 3,
+      "scene: a partner among others (shared)": 2,
+      "scene: private": 6,
+      "scene: tier 2 to 4 (in the moment)": 2,
       "teleport of V (phase)": 10,
       "teleport of V (scene)": 1,
       "tier 2 set by a phase": 1,
@@ -8207,16 +8207,15 @@
   },
   "sts_cct_dtn_03": {
     "act": "Gigs",
-    "digest": "8bc8d557149b",
-    "flags": {
-      "partner-crowded": 1
-    },
+    "digest": "bf21a9e8fbc5",
+    "flags": {},
     "moments": {
       "area trigger (the host's V)": 32,
       "hub": 1,
       "interaction awaited": 16,
       "item given to V": 4,
       "reward": 1,
+      "scene: a partner among others (shared)": 1,
       "scene: tier 1 (free)": 4
     }
   },
@@ -8607,10 +8606,8 @@
   },
   "sts_hey_rey_02": {
     "act": "Gigs",
-    "digest": "0fdef9aea1eb",
-    "flags": {
-      "partner-crowded": 1
-    },
+    "digest": "bf21a9e8fbc5",
+    "flags": {},
     "moments": {
       "area trigger (the host's V)": 18,
       "condition on V's build": 2,
@@ -8621,6 +8618,7 @@
       "interaction awaited": 8,
       "item given to V": 1,
       "reward": 1,
+      "scene: a partner among others (shared)": 1,
       "scene: tier 1 (free)": 4
     }
   },
@@ -9051,10 +9049,9 @@
   },
   "sts_wat_kab_05": {
     "act": "Gigs",
-    "digest": "4832fc54141e",
+    "digest": "25f1f9514063",
     "flags": {
-      "inventory-gate": 1,
-      "partner-crowded": 1
+      "inventory-gate": 1
     },
     "moments": {
       "area trigger (the host's V)": 16,
@@ -9063,6 +9060,7 @@
       "interaction awaited": 4,
       "restriction: phone": 1,
       "reward": 1,
+      "scene: a partner among others (shared)": 1,
       "scene: tier 1 (free)": 4,
       "scene: tier 2 to 4 (in the moment)": 1
     }

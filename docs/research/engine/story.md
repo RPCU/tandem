@@ -2813,3 +2813,43 @@ the 2.51 exe (3.0.88.65183); the game was not run. Every fact below is
 - Riskiest: (a) with a hand-built array element and an untraced
   target, read by the animation jobs; the params of (b) are freed by
   their handle and replaced by the next batch.
+
+### 13.345 A romance's night, told from the scenes' own data: V undressed by the quest; the two it misses (2026-12-13, 2.50's archives and 2.51's scripts read, offline; not run)
+
+For private scenes (`story::PrivateUndressed`, `dist/exceptions.txt`'s
+`scene` lines; `docs/architecture/story-audit.md`, finding 4).
+
+- **The class rule's reach** (`engine/scenes.cpp` `Classify`: a private
+  actor and two actors at most, never a main quest's): of the scenes a
+  quest starts (`tools/archive/storyaudit.py`), it misses every night but
+  the joytoys': `sq027_06_panzer.scene` casts 13 (the Basilisk's crew,
+  Johnny, V's third-person stand-ins, the tank), `sq029_06a_sex.scene` 7,
+  `mq055`'s four dates the four partners at once, `q003_08_stout.scene` is
+  a main quest's. Counting people does not mend it: an actor has no type
+  (Johnny, a vehicle, a stand-in of V are `scnActorDef`s like the
+  others; only some carry a character record), and the Basilisk scene is
+  a conversation of nine before its night. [2.5-static]
+- **The signal**: the quest event `UndressPlayer` (class at final.reds
+  2.51:511440, `isCensored`), sent to the scene's `InvisibleSceneStash`
+  (:511356 `OnQuestUndressPlayer`: unequips V's clothes into the stash's
+  persistent state; `OnQuestDressPlayer` :511379 puts them back). 15
+  scenes hold one: the three nights above, the four dates, Meredith's,
+  the seven homes' interaction scenes (the shower) and
+  `mq300_safehouse_interactions.scene`. None is a false one: each
+  undresses V for a night or a shower. [2.5-static; the callbacks'
+  thread 2.5-untested: a device's `cb func`, taken as a job thread's]
+- **What it misses, and why no signal finds them** (the exception rule's
+  failed attempt): `sq028_05_sex.scene` (Kerry: cast `kerry`, `johnny`,
+  `sq028yacht`; no `UndressPlayer`, no `DressPlayer`, no fade, tiers 1
+  and 4, 2 hubs) and `sq030_09_pier.scene` (Judy: cast `Judy`, `Johnny`,
+  `EVELYN`; it plays `sq030_10_sex__player.anims` itself, the scene
+  `sq030_10_sex.scene` is started by no phase; no undress event either:
+  V is in a diving suit). Tried on both: the undress event (none), the
+  actor count (3: over the rule's 2), the category (sideQuests, as
+  every scene of their quests), the tier (4, as 847 scenes), the
+  animation file's name (a name, not a signal). Listed private as
+  `scene` lines. [2.5-static]
+- To check in game: the host plays `sq027_06_panzer` to its end with a
+  guest beside it (`story: our private scene` from the undress to the
+  dress, the conversation before it shared); `sq028_05_sex` and
+  `sq030_09_pier` private from their start.

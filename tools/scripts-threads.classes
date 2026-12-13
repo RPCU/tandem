@@ -58,6 +58,7 @@ InVehicleCombatDecorator < AIVehicleTaskAbstract < AIbehaviortaskScript < AIBeha
 IncomingCallGameController < gameuiNewPhoneRelatedHUDGameController < inkHUDGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 InitialLoadingScreenLogicController < ILoadingLogicController < inkLogicController < inkILogicController < IScriptable
 Inventory < GameComponent < IComponent < IScriptable
+InvisibleSceneStash < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
 IsTargetObjectPlayer < AIbehaviorconditionScript < AIBehaviorScriptBase < IScriptable
 KurtzBossComponent < ScriptableComponent < GameComponent < IComponent < IScriptable
 KurtzComponent < ScriptableComponent < GameComponent < IComponent < IScriptable

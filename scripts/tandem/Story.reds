@@ -1764,10 +1764,13 @@ public class TandemStorySystem extends ScriptableSystem {
     this.LookedAt(tier);
     let kind = tier >= 2 ? TandemStory.SceneClass() : 0;
     this.m_classKnown = kind != 0;
-    let want = TandemStory.PrivateScene(this.m_forcedPrivate, tier, kind, this.m_inPrivate);
+    // Our V undressed by its quest (StoryUndress, below) forces it private
+    // while it lasts, as `story private on` does.
+    let forced = TandemStory.PrivateForced(this.m_forcedPrivate, tier);
+    let want = TandemStory.PrivateScene(forced, tier, kind, this.m_inPrivate);
     // A minor conversation is listened in by the players near
     // (scene-replay.md §14); romance and listed ones stay private.
-    let share = TandemStory.ListenShare(this.m_forcedPrivate, tier, kind, this.m_share);
+    let share = TandemStory.ListenShare(forced, tier, kind, this.m_share);
     if share != this.m_share {
       if share == 1 {
         TandemNative.Log(s"story: our conversation (tier \(tier)) is heard by the players near");
@@ -2496,5 +2499,25 @@ protected cb func OnStatusEffectRemoved(evt: ref<RemoveStatusEffect>) -> Bool {
       story.OnOurEffect(evt.staticData.GetID(), false);
     }
   }
+  return result;
+}
+
+// The quest undresses our V (the UndressPlayer event, sent to the scene's
+// invisible stash, which holds its clothes until DressPlayer: a romance's
+// night, a shower; final.reds 2.51:511356): private while it lasts
+// (story::PrivateUndressed, asked by UpdatePrivate), whatever the scene.
+// job thread safe: the wrapped method, then one native that stores a flag
+@wrapMethod(InvisibleSceneStash)
+protected cb func OnQuestUndressPlayer(evt: ref<UndressPlayer>) -> Bool {
+  let result = wrappedMethod(evt);
+  TandemStory.NoteUndressed(true);
+  return result;
+}
+
+// job thread safe: the wrapped method, then one native that stores a flag
+@wrapMethod(InvisibleSceneStash)
+protected cb func OnQuestDressPlayer(evt: ref<DressPlayer>) -> Bool {
+  let result = wrappedMethod(evt);
+  TandemStory.NoteUndressed(false);
   return result;
 }

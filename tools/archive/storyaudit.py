@@ -556,6 +556,7 @@ class Audit:
         self.restr = {}
         self.applied = Counter()
         self.world = Counter()  # what the story sets in the world, by the catalogue
+        self.undressed = []  # the scenes the undress signal makes private for a while
         self.run()
 
     def tags(self, record: int) -> list[str]:
@@ -732,13 +733,14 @@ class Audit:
         else:
             self.count(q, "scene: tier 1 (free)")
             posture = "free"
-        if any(a[0] == "undress" for a in atoms) and cls not in ("Romance", "Marked") and s["category"] != "mainQuests":
-            self.flag("undress-not-private", q, f"{path.split(chr(92))[-1]}: {s['category']}, actors {', '.join(s['actors'][:6])}")
-        if any(a[0] == "undress" for a in atoms) and s["category"] == "mainQuests":
-            self.flag("undress-main", q, path.split("\\")[-1])
+        # V undressed by the quest in it: private while that lasts
+        # (story::PrivateUndressed), whatever its class.
+        if any(a[0] == "undress" for a in atoms) and posture != "private":
+            self.count(q, "scene: private while V is undressed")
+            self.undressed.append(f"{path.split(chr(92))[-1]} ({s['category']}, {len(s['actors'])} actors)")
         partner = [a for a in s["actors"] if any(rules.names(a, w) for w in rules.private_actors)]
-        if partner and cls not in ("Romance", "Marked") and s["category"] not in ("mainQuests", "holocalls", "other") and len(s["actors"]) > 2:
-            self.flag("partner-crowded", q, f"{path.split(chr(92))[-1]}: {len(s['actors'])} actors ({', '.join(s['actors'][:6])})")
+        if partner and posture != "private" and s["category"] not in ("mainQuests", "holocalls", "other"):
+            self.count(q, "scene: a partner among others (shared)")
         self.restrictions(q, list(atoms), True)
         for mode, timed, n, flags, conds in s["hubs"]:
             self.count(q, "hub")
@@ -818,9 +820,6 @@ FLAGS = {
     "trigger-mp": ("An area of the cut multiplayer's kind (all players inside)", "not read by the rule"),
     "no-return": ("A point of no return or an end-game save", "the host's own warning; a guest is told nothing (plan 7)"),
     "ending": ("The credits or the load of the save before the point of no return", "the host's game loads a save under the session (plan 11: to measure)"),
-    "undress-not-private": ("A scene that undresses V and the rule does not class private", "played to every guest near (scene replay)"),
-    "undress-main": ("A main quest's scene that undresses V", "main quest scenes are never private, by the rule"),
-    "partner-crowded": ("A romance partner's scene with more than two actors", "not private, by the rule (two actors at most)"),
     "scene-no-player": ("A scene of tier 2+ with no player actor", "the tier is set on the host's V all the same"),
     "scene-missing": ("A scene the quest starts that the archives lack", ""),
     "restriction-unknown": ("A restriction the quest applies that the TweakDB lacks", ""),

@@ -582,6 +582,14 @@ std::vector<std::int32_t> HostFlagNews(std::int32_t before, std::int32_t flags);
 // unknown (0), it stays as it was. A minor one (2) is listened in
 // (listen::ShareOf, scene-replay.md §14), not private.
 bool PrivateScene(bool forced, std::int32_t tier, std::int32_t kind, bool inPrivate);
+// Our V undressed by its quest (the game's UndressPlayer event, until its
+// DressPlayer: InvisibleSceneStash, final.reds 2.51:511356) in a scene that
+// holds it (tier 2 and up) is private while it lasts, whatever the scene's
+// class or cast: a romance's night inside a crowded scene (Panam's, River's,
+// Meredith's in a main quest's), a home's shower. No scene is named
+// (story-audit.md, finding 4). Out of a scene it is nothing: a quest that
+// never dresses V again does not close its every moment.
+bool PrivateUndressed(bool undressed, std::int32_t tier);
 
 // The journal (gameJournalEntryState: 0 Undefined, 1 Inactive, 2 Active, 3
 // Succeeded, 4 Failed; -1 not in our game). Undefined, Inactive and not in
