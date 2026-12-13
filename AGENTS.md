@@ -71,7 +71,6 @@ addresses, 192.0.2.x / 198.51.100.x / 203.0.113.x, and fake names).
 | `task release:check`     | a built release zip: layout, files, versions, symbols        |
 | `task ccache:stats`      | this machine's compiler cache: size, hits (`:clear` empties) |
 | `task re:sectors -- …`   | placed nodes in the game's sectors (opt-in Wine: tools/re)   |
-| `task re:vehicles`       | the vehicle engine checks' bytes against the cached exe      |
 
 Run what your change can break before saying it works. The C++ builds and
 tests run in **CI** (`.github/workflows/ci.yaml`, on every push and pull
