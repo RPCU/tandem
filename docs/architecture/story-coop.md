@@ -10,6 +10,21 @@ file.
 Engine facts: research [`engine/story.md`](../research/engine/story.md)
 (§13.x, each with its tag there; cited here with the tag of the claim).
 
+## The rule
+
+The user's, 2026-12-13: nothing of the story is hardcoded; a mechanism
+applies by itself to every situation; a hardcoded story moment is an
+exception, only when necessary.
+
+**Every mechanism applies to any quest, scene or moment from what the
+engine says at run time**: scene tiers, the quest system's states (a
+phase running, a node's class, a fact's value, a journal entry's type),
+interaction and restriction signals (`IsQuest`, `IsEntityInScene`,
+`GameplayRestriction` effects, the vehicle state), record types and tags.
+**Never from a named quest, scene, node, path, coordinate or id.** What is
+hardcoded today, and what becomes of each: [The inventory](#the-inventory);
+when an entry is allowed: [The exception rule](#the-exception-rule).
+
 ## Where it stands (2026-12-13, `main`)
 
 - **Built, on by default** (`dist/tandem.ini`): the freeze, the journal,
@@ -67,7 +82,7 @@ row's "Today" is built unless said; its in-game state is the list above.
 | Moment | The host | A guest | Decides | Carried by (the game's own) | Today | The design changes |
 | --- | --- | --- | --- | --- | --- | --- |
 | Free roam between quests | solo | Free: anywhere on the map, its own crowd, traffic, police, gigs and activities apart; the host's journal and tracked quest in its own journal | each its V; the host the story | journal, tracker, map pins, the fast travel offers (`travel.md`) | built | nothing |
-| A quest objective in the open world | solo | reads it in its tracker with the game's toast; its kills count (one set of enemies); its use of a quest object is done by the host's V on the host's copy; an area's trigger fires for the host's V alone | the host's quest; an object: first come | tracker and toasts; the device prompt, greyed with its reason "NAME must do this" (`SetInactiveWithReason`) | built; entity-bound pins and objective counters not built (`story.md`, step 2) | pins and counters through the journal mirror (plan 4); triggers stay the host's (decision 4) |
+| A quest objective in the open world | solo | reads it in its tracker with the game's toast; its kills count (one set of enemies); its use of a quest object is done by the host's V on the host's copy; an area's trigger fires for the host's V alone | the host's quest; an object: first come | tracker and toasts; the device prompt, greyed with its reason "NAME must do this" (`SetInactiveWithReason`) | built; entity-bound pins and objective counters not built (`story.md`, step 2) | pins and counters through the journal mirror (plan 5); triggers stay the host's (decision 4) |
 | A dialogue hub (tier 2, 3) | picks as solo; each guest's cursor is a name in the option's own tag | In the moment within 25 m: the same hub in the game's choice widget, its own cursor, a suggestion; the cast voiced and posed around it; weapons lowered | the host picks, nothing waits | `dialogWidgetGameController`, the option tag, subtitles, the dialog line event on each proxy | built; a timed hub's timer on a guest not seen | the timer shown as the host's (to measure); the "marks not drawn" log becomes a registered fallback |
 | A cinematic with a locked camera (tier 5) | solo | in the moment: Watching, behind a short black, back on its V as it ends; far away: one offer, "Join NAME" | the host's scene | the scene's own camera track on a camera of the guest's game, the game's subtitles, the regroup's loading screen | built (stream: place, direction, field of view; no depth of field, letterbox or fades: `scene-replay.md` §12) | stays the stream; the shared scene of `parity.md` is not built (decision 2) |
 | A ride or set piece on rails | solo | a free seat: "Ride with NAME", seated, fights from the seat; none: it follows in a car of its own, or stands and watches, carried; "Join NAME" at the end if left behind | the host's scene owns the car and its seats; the guest picks by what it does | the game's mount, seats and passenger combat; the loading screen | built; a ride with a seat seen in game 2026-11-22 | the choice is by act alone (a car of its own: follow; on foot: watch), one notice |
@@ -78,8 +93,8 @@ row's "Today" is built unless said; its in-game state is the list above.
 | A call or a message | solo; a guest may pick up for it | rings on every phone with the caller's portrait; first answer wins; a romance partner's is the host's alone; apart, only calls with no choice | the host's arbiter (`story::CallArbiter`) | `PhoneSystem`: ringtone, the incoming widget, the messenger | built | nothing |
 | A choice with consequences | picks; its V's lifepath and attributes gate the options | sees the option taken, lives the consequence for the session (the host's world), keeps none at home | the host | the hub; the host's world on the guest (`HostWorld`) | built | nothing (decision 1) |
 | A quest reward | solo | paid by its own game, once, if it took part (within 150 m as the quest moved or ended) | the host's reward event; each game pays its own V | the game's reward (`RPGManager.GiveReward`) and its toasts | built | nothing |
-| A point of no return, an ending | the game's own warning, its own save | told once in the warning line; plays the ending as any moment; at the credits it goes home | the host | the host's popup; the trip home's loading screen | nothing specific; what the host's reload does to a session: to measure | decision 5, plan 6 |
-| Joining or leaving mid-quest | told "NAME is on the way"; a leaver's puppet fades | arrives beside the host behind the loading screen, already in the right posture; leaves by its own save, its V's gains with it | the guest | the loading screen; the arrival's fade (`travel.md`) | built (`ArriveBeside`, not run); into a tier 5: not designed | the posture is decided under the loading screen (decision 6, plan 5) |
+| A point of no return, an ending | the game's own warning, its own save | told once in the warning line; plays the ending as any moment; at the credits it goes home | the host | the host's popup; the trip home's loading screen | nothing specific; what the host's reload does to a session: to measure | decision 5, plan 7 |
+| Joining or leaving mid-quest | told "NAME is on the way"; a leaver's puppet fades | arrives beside the host behind the loading screen, already in the right posture; leaves by its own save, its V's gains with it | the guest | the loading screen; the arrival's fade (`travel.md`) | built (`ArriveBeside`, not run); into a tier 5: not designed | the posture is decided under the loading screen (decision 6, plan 6) |
 | The host away (a menu, idle, gone) | pause menu: every game pauses; another menu: its V stays in the world | Free; the story waits; its quest interactions still move an objective while the object is loaded in the host's game; the host gone: home | the host | "NAME paused the game" (`time.md`); the trip home | built | nothing (decision 4) |
 
 ## Principles
@@ -100,14 +115,10 @@ native, 7 testable alone), for the story:
    it is not; it is moved only behind a black or a loading screen. Why:
    principle 2 of the core ("your own V is yours"). Forbids: a tether,
    forced watching of a tier 2 to 4 scene, a visible teleport.
-4. **Signals, never lists.** A rule reads what the running game says:
-   tier, tags, facts, `IsQuest`, the journal's quest type. A table is
-   allowed only when a tool in `tools/archive/` generates it from the
-   game's archives, hashed and regenerated at a patch (the user,
-   2026-12-06). Why: a hand entry per moment is redone at every patch and
-   never complete. Forbids: a quest id, scene path or boss name in a
-   rule; a shipped entry in `moments.txt` or the `quest_interact_*` keys
-   (an entry is a bug against the rule, with its issue).
+4. **[The rule](#the-rule)**: signals, never lists. Why: a hand entry
+   per moment is redone at every patch and never complete (the apartment
+   scenes' list already misses four homes). Forbids: a name, path,
+   coordinate or id in a rule, in code or in a script.
 5. **The game's own surface.** A moment reaches a guest through the
    widget that shows it solo. At most one line of ours per moment, in the
    game's warning line, none where the picture explains itself. Forbids:
@@ -171,6 +182,60 @@ grouped, ride, worlds, the player's ask)` answers the posture, the
   step) are a second path kept for `host_world = off` and the test roles
   (decision 7).
 
+## The inventory
+
+Everything hardcoded in the story's handling on `main` (grep of
+`scripts/tandem/*.reds`, `core/`, `plugin/src/`, `dist/`, 2026-12-13).
+Not counted, being signals: record ids of the game's generic effects and
+slots (`GameplayRestriction.*`, `AttachmentSlots.*`), tags (`Cyberspace`,
+`Quest`), RTTI class names. `record_names.inc` only names records in logs.
+
+<!-- prettier-ignore -->
+| # | Hardcoded | Where | For | Becomes | Why, and what to measure |
+| --- | --- | --- | --- | --- | --- |
+| 1 | the moment list: scene and phase paths, journal ids (no entry) | `dist/moments.txt`, ini `moment_watch`, `moment_play` | a moment the posture rule gets wrong | **the exception file** itself | already data, already empty |
+| 2 | 51 quest phase paths in three hand lists (`kWorldPhases`, `kActivityPhases`, `kGigPhases`), ini `quest_freeze_allow`, `quest_freeze_gigs` | `core/include/tandem/openworld.hpp` | whose content a phase is (the world's, the leader's, a gig, the story's) | **exception, moved out of code** into the exception file | a general rule was tried and failed: by the journal's quest types it differs from these verdicts on 823 of 3413 phases; what tells World from Activity is in no type (§13.250 [2.5-static]). The router rule (`story::Router`, node classes read by RTTI) already replaced one list |
+| 3 | the side characters' phase path; 61 scenes by path hash with their kind and closed options | `plugin/src/engine/quests.cpp` (`kCharacters`), `core/src/conversations.inc` (`tools/archive/conversations.py`, from `default_dialogs.questphase` and its scenes) | which conversations a guest may hold | **exception, generated** | a run-time classifier was built and taken back: 12 of 61 verdicts changed, a fact's owner is not in the data (§13.250, #652) |
+| 4 | 376 world-visible facts, 4,296 community entries, 2,852 world nodes and variants; three install facts left out by name | `core/src/host_world_catalog.inc` (`tools/archive/worldstate.py`, from every quest phase), `core/src/hostworld.cpp` | the host's world on a guest | **generated index, stays** | no moment named: the game's whole data, classed by one rule (written by a story phase, read by a running one, §13.191 [2.5-verified]); two games compare its hash. To measure: whether the facts can be listed at run time, which would leave the graph reading alone offline |
+| 5 | each gig's and activity's done facts and pins | `core/src/own_catalog.inc` (`tools/archive/owncontent.py`) | a guest's own content set done at home | **generated index, stays** | as 4 (§13.248) |
+| 6 | 10 quest node class names (`kGatingNodes`), mirrored in `worldstate.py` | `core/include/tandem/story.hpp` | what a router's graph may hold | **stays, a signal's definition** | types, not content; to add: each class looked up in RTTI at startup, a missing one turning the router rule off by a registered id |
+| 7 | the gates: facts `q101_done`, `ep1_side_content`, the Watson and Dogtown districts, a notice per gate | `scripts/tandem/StoryWorld.reds`, `core/include/tandem/prefabs.hpp` (`Gate`) | the gate notices, the ride across, the stranded step | **retired** | the host's world (4) opens every gate by the catalogue, no gate named; these speak only with `host_world = off` (decision 7) |
+| 8 | romance partners by name: `judy, panam, river, kerry, meredith, joytoy`; ini `private_scenes` (empty) | ini `private_actors`' default, `TandemPhone.HostOnly`, `engine/scenes.cpp` | private scenes, calls only the host answers | **exception, moved** into the exception file | the game marks no contact or scene as romance (§13.23 [2.5-untested]). To measure once: a signal in the scenes themselves (their category with one actor and V) that finds the same set |
+| 9 | Viktor's clinic: a coordinate, facts `q001_ripperdoc_done` and `q101_done` | `scripts/tandem/Revive.reds` (`VikSpot`, `VikReach`) | the far respawn | **replaced** | the nearest ripperdoc by its map pin's type, else the nearest fast travel point (the path already there); to measure: the pin's place is a floor to stand on |
+| 10 | 5 scene paths of V's homes | `plugin/src/activity_natives.cpp` (`kApartmentScenes`) | a home's interactions (`activities.md`) | **replaced** | the list misses the four bought apartments; to measure: what the playing scene says (its category, V its only actor, a workspot of the home's) |
+| 11 | the `quest_interact_*` keys: ini `quest_interact_hostonly`, `quest_interact_allow` (empty) | `dist/tandem.ini` | an object the casting rule gets wrong | **the exception file** | one place for exceptions |
+| 12 | per boss: NPC types (`Chimera`, `Cerberus`), the bosses' own component classes, Smasher's view angle, a coordinate in Cerberus's scripted kill | `scripts/tandem/Bosses.reds`, `core/include/tandem/bosses.hpp` | boss fights (`bosses.md`) | **stays, outside this design** | the game itself is one class per boss; keyed on type and component, never on a quest. The coordinate: to confirm as the wrapped task's own |
+
+Outside the story: `Races.reds` reads `sq024`'s checkpoint fact
+(`activities.md`, Races).
+
+## The exception rule
+
+A hardcoded entry is allowed only when **no signal tells the moment
+apart, proven by a general attempt that failed and is recorded** (a
+research section with what was tried and how it differed: §13.250 is the
+model). Then:
+
+- **Where**: one data file, `dist/exceptions.txt` (shipped beside
+  `tandem.ini`; it takes in `moments.txt`, the phase lists, the private
+  actors and the ini's list keys), never code or a script. A line: kind,
+  key, verdict, why, the date, the section that records the failed
+  attempt. The player's `tandem.ini` may add lines, never needed.
+- **Generated indexes** (rows 3 to 5) are the other allowed form: written
+  by a tool in `tools/archive/` from the game's archives, never by hand,
+  their rule in the tool.
+- **At a game patch**: `task exceptions:check` (a tool to write, in
+  `task check` and CI against the cached archives) resolves every entry
+  in the new game's data (a path is a resource, a fact is written by a
+  phase, an actor or contact exists) and regenerates each index, failing
+  on an entry that no longer resolves or an index that differs unreviewed.
+- **At run time**: an entry the running game cannot resolve is not
+  applied and registers the fallback `story exception stale` with its
+  key; an index of another build applies nothing (`host world`, as
+  today).
+- **It only shrinks**: an entry added carries its issue; a signal found
+  later removes it.
+
 ## Maintenance budget
 
 **At a game patch**, for the story:
@@ -186,8 +251,8 @@ options`, `story choices`, `scene privacy`, `interaction casts`). On
 2. The generated tables, by their tools on the new archives:
    `host_world_catalog.inc` (`tools/archive/worldstate.py`), the
    `conversations.inc` (`conversations.py`), `own_catalog.inc`
-   (`owncontent.py`), the record names. The phase lists of
-   `openworld.hpp` change only if resource paths do (an expansion).
+   (`owncontent.py`), the record names; the exception file's
+   entries: `task exceptions:check` does both (The exception rule).
 3. `task scripts:check` on the new scripts: every wrap named above.
 4. The story's regression scenarios on two instances (plan 1).
 
@@ -196,9 +261,9 @@ options`, `story choices`, `scene privacy`, `interaction casts`). On
 
 **What today's implementation carries that the design retires**:
 
-- the shared scene as a player feature (`parity.md`, "The top rows, next",
-  1): not to build; `scene test` stays the test driver of plan 1;
-- `moments.txt` as a table that grows: shipped empty, kept empty;
+- the shared scene as a player feature (decision 2): not to build; `scene test` stays the test driver of plan 1;
+- every name, path and coordinate in code (The inventory): 2, 8 and 11
+  into the exception file, 7, 9 and 10 gone;
 - three offers and four script deciders, for one core function;
 - the second way home (decision 7): `RestoreEntries` and its checks, the
   pin and prefab put-backs at the leave, `leave`, `StoryGates`' notices,
@@ -208,54 +273,44 @@ options`, `story choices`, `scene privacy`, `interaction casts`). On
 
 ## Open decisions for the user
 
-1. **Who answers a dialogue.** (a) the host, guests suggest (decided
-   2026-11-18, built); (b) a vote; (c) the player whose V speaks.
-   Recommended: **(a)**. A scene has one player actor, the host's V
-   (§13.180 [2.5-untested]): (c) needs a guest's V cast into the host's
-   scene; (b) makes the host wait (principle 2), needs a panel of ours
-   (principle 5) and has no answer for a timed hub.
-2. **Guests in a cutscene.** (a) watch through the host's camera, the
-   stream (built); (b) the same scene played natively on each game for
-   scenes with no choice (`parity.md`'s plan: the game's lipsync, cuts and
-   depth of field); (c) stay on their own V as extras (`spectate = off`).
-   Recommended: **(a) only, (b) dropped**. (b) costs 8 hashes, a hook in
-   actor acquisition and a per-scene test of what may branch, redone at
-   each patch (four of its helpers were inlined by 2.51, §13.270), needs
-   (a) as its fallback anyway, and what stops a running copy is not found
-   (§13.180, test 1 [2.5-verified]). Revisit only if (a) looks wrong in
-   plan 1.
-3. **A guest's own story after quests played as a guest.** (a) nothing
-   applied (tier 1, decided 2026-11-21); (b) plus a "done in co-op with
-   NAME" list in the co-op menu and a spoiler notice at a join when the
-   host is ahead (stages A1's rest and A2 of `quest-carryover.md`); (c)
-   skip offers at home (dropped). Recommended: **(b)**: text only, from
-   the ledger, no world change.
-4. **Who moves the story.** (a) the host's V alone fires its areas and
-   scenes; a guest moves objectives by its kills and its uses (built);
-   (b) any grouped V counts for an area; (c) the lead handed to a guest
-   while the host is away. Recommended: **(a)**. Whether a puppet can
-   fire a quest's trigger is to measure, (b) would put the host's V in
-   scenes it is not at, (c) is another host. The cost: guests wait for an
-   idle host.
-5. **The endings.** (a) guests play through the point of no return and
-   the ending as any moment and go home at the credits; (b) guests are
-   sent home at the point of no return; (c) the session goes on through
-   the host's reload after the credits. Recommended: **(a)**, (c) if the
-   reload keeps the session (to measure).
-6. **Joining while the host is in a moment.** (a) arrive at once: into a
-   tier 5 straight to Watching under the loading screen, into a tier 2 to
-   4 at the scene's edge, in the moment; (b) hold the joiner on the
-   loading screen until the moment ends. Recommended: **(a)**: nobody
-   waits on a scene of unknown length.
-7. **One way home.** (a) keep both (the trip home, and staying in place
-   with the put-backs when `host_world = off`); (b) the trip home only,
-   the test roles on it too. Recommended: **(b)** once `hostworld-*` pass
-   on two games: half the leave code, one path tested by every scenario;
-   the cost is a loading screen at every leave, as players have today.
+Each stated as recommended, with what was weighed against it; the plan
+assumes them. To be recorded as decided by the user at this file's review.
+
+1. **The host picks a dialogue's option, guests suggest** (as since
+   2026-11-18). Not a vote (the host would wait, principle 2; a panel of
+   ours, principle 5; no answer for a timed hub), not the player whose V
+   speaks (a scene has one player actor, the host's V: §13.180
+   [2.5-untested]).
+2. **A cutscene reaches guests by the camera stream only; the native
+   shared scene is dropped** (`parity.md`, "The top rows, next", 1). It
+   cost 8 hashes, a hook in actor acquisition and a per-scene test of what
+   may branch, redone at each patch (four of its helpers were inlined by
+   2.51, §13.270), needed the stream as its fallback, and what stops a
+   running copy is not found (§13.180, test 1 [2.5-verified]).
+3. **Nothing is applied to a guest's own story** (tier 1, as since
+   2026-11-21); it gets a "done in co-op with NAME" list in the co-op
+   menu and a spoiler notice at a join when the host is ahead (stages
+   A1's rest and A2 of `quest-carryover.md`): text from the ledger, no
+   world change. No skip offers.
+4. **The host's V alone fires the story's areas and scenes**; a guest
+   moves objectives by its kills and its uses. Not any grouped V (the
+   host's V would be in scenes it is not at), not a lead handed over
+   (another host). The cost: guests wait for an idle host.
+5. **Guests play through the point of no return and the ending as any
+   moment, and go home at the credits.** Whether the host's reload after
+   the credits can keep the session: to measure (plan 11).
+6. **A guest joining while the host is in a moment arrives at once**, its
+   posture decided under the loading screen: into a tier 5, Watching;
+   into a tier 2 to 4, at the scene's edge, in the moment. Nobody is held
+   on a loading screen for a scene of unknown length.
+7. **One way home**: the trip home only, the test roles on it too, once
+   `hostworld-*` pass on two games; the in-place put-backs go. The cost:
+   a loading screen at every leave, as players have today.
 
 ## The plan
 
-In order of player value over cost. Each step ends with scenarios in the
+On the decisions as recommended, in order of player value over
+cost. Each step ends with scenarios in the
 regression set and its rows in `coverage.md`.
 
 <!-- prettier-ignore -->
@@ -263,12 +318,15 @@ regression set and its rows in `coverage.md`.
 | --- | --- | --- | --- |
 | 1 | **The moments on real content, two games, 2.51.** The host starts real scenes by test command (`story scene play`, the engine's own create: §13.180 test 1 [2.5-verified] on 2.50), a real guest beside it: a tier 3 conversation with a hub, a tier 5 cutscene, a vehicle scene with and without a seat, a braindance, a private scene. Fix what fails in the rule, never by an entry. | `story-probe-moment-hub`, `-cutscene`, `-ride`, `-ride-full`, `-braindance`, `-private`: both logs' posture lines and a screenshot pair each | the mock-only verdicts; the audit's guesses |
 | 2 | **The hub, finished.** The marks on two games, a timed hub, a phone hub; its failure a registered fallback. | `dialogue-marks-*` on a pair, `story-probe-moment-timed` | the "marks not drawn" log line |
-| 3 | **`story::Posture`.** One core function and one offer; the scripts ask it. No change a player sees but the offers never colliding. | doctests; step 1's scenarios unchanged; `spectate-*`, `story-join` | `InMoment`, `Spectator`, `HoldsFor`, `JoinOffer` as separate rules, the scripts' offer logic |
-| 4 | **Objectives a guest can read.** Entity-bound pins and objective counters through the journal mirror. | `story-probe-objective` (a counter and a pin on the partner's tracker) | — |
-| 5 | **Arriving in a moment.** The posture decided under the loading screen; the scene's edge from the staged scene. | `coop-arrive-moment`, `coop-arrive-cutscene` | the arrival beside the host whatever it does |
-| 6 | **The endings.** The point of no return told once; the credits send guests home (decision 5). | `story-probe-ending` (the host's facts and save lock by command; the guest home, its record applied) | — |
-| 7 | **One way home** (decision 7). | `hostworld-*` on a pair, then the whole regression set with the host's world on | the in-place put-backs, `leave`, the gate notices, `StrandTick` |
-| 8 | **To measure, then a rule or nothing**: a quest's "unseen" condition and a guest's detection; a braindance's layers on a watcher; the host's reload after the credits; the game's own fade in place of our black (no script lever found, §13.160). | a probe each | the black of `Curtain.reds`, if a lever is found |
+| 3 | **The exception file and its check** (no game needed). `dist/exceptions.txt` takes in `moments.txt`, the three phase lists of `openworld.hpp`, `private_actors` and the ini's list keys (inventory 1, 2, 8, 11); `task exceptions:check` resolves every entry and regenerates the indexes; `story exception stale` registered; `kGatingNodes` looked up at startup (6). Verdicts unchanged. | doctests on the same verdicts; `openworld-*`, `story-private*`, `story-gigs-apart` unchanged | names and paths in `openworld.hpp` and the ini; a patch's silent drift |
+| 4 | **`story::Posture`.** One core function and one offer; the scripts ask it. No change a player sees but the offers never colliding. | doctests; step 1's scenarios unchanged; `spectate-*`, `story-join` | `InMoment`, `Spectator`, `HoldsFor`, `JoinOffer` as separate rules, the scripts' offer logic |
+| 5 | **Objectives a guest can read.** Entity-bound pins and objective counters through the journal mirror. | `story-probe-objective` (a counter and a pin on the partner's tracker) | — |
+| 6 | **Arriving in a moment** (decision 6). The posture decided under the loading screen; the scene's edge from the staged scene. | `coop-arrive-moment`, `coop-arrive-cutscene` | the arrival beside the host whatever it does |
+| 7 | **The endings and the join notes** (decisions 5, 3). The point of no return told once; the credits send guests home; "done in co-op with NAME" in the co-op menu, the spoiler notice at a join. | `story-probe-ending` (the host's facts and save lock by command; the guest home, its record applied); `story-join-notes` | — |
+| 8 | **One way home** (decision 7): the gates go (inventory 7). | `hostworld-*` on a pair, then the whole regression set with the host's world on | the named gates and their facts, the in-place put-backs, `leave`, `StrandTick` |
+| 9 | **The last names in code** (inventory 9, 10): the far respawn by the ripperdoc pin's type; a home's scene by what the scene says. Each measured first; one that no signal finds becomes an exception line with its section. | the far respawn on a save before and after Act 1; a home's interactions in a bought apartment | Viktor's coordinate and facts; the five apartment scene paths |
+| 10 | **Signals for the exceptions left** (inventory 2, 3, 8), one research spike each, recorded whether it holds or fails: romance from the scenes' own data; a phase's class from its node classes. | the tool's verdicts against the file's, 0 differing, before any entry goes | entries of the exception file |
+| 11 | **To measure, then a rule or nothing**: a quest's "unseen" condition and a guest's detection; a braindance's layers on a watcher; the host's reload after the credits; the game's own fade in place of our black (no script lever found, §13.160). | a probe each | the black of `Curtain.reds`, if a lever is found |
 
 Not in the plan, by principle: a scene instance on a guest, a vote, a
-moment list with entries, a guest's story advanced.
+name in code, a guest's story advanced.
