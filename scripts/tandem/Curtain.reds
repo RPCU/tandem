@@ -69,6 +69,11 @@ public class TandemCurtain {
     this.Run();
   }
 
+  // Going black, or black (a Close not yet lifted).
+  public func Closing() -> Bool {
+    return this.m_target >= 1.0;
+  }
+
   // Fully black now (or nothing to draw on): the switch may happen.
   public func IsClosed() -> Bool {
     return !IsDefined(this.m_widget) || this.m_opacity >= 0.99;

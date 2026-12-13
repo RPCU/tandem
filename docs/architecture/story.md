@@ -116,8 +116,17 @@ and plan: [`story-coop.md`](story-coop.md).
     (ringtone, incoming widget, audio call with the caller's portrait) with
     its phone facts held back. Anyone answers: the first answer wins
     (`story::CallArbiter` on the host's endpoint) and picks up the host's
-    phone. Texts come through the journal; a guest's reply goes to the host,
-    which applies it if the option is still open (first reply wins).
+    phone. A call the host's phone ends by itself (nobody answered: the
+    HUD's timeout; its own call cancelled on the phone key) or answers on
+    the phone key goes through `TriggerCall` or `SetPhoneFact`, never
+    `OnTriggerCall`: wraps of `OnPhoneTimeoutRequest` and `OnUsePhone` say
+    it (unsaid, a guest's phone kept the host's call up until its next one
+    ended; read offline 2026-12-13, not run). A mirrored call's end leaves
+    no `phonecall_*` fact on a guest either: the HUD's own `Ended` request,
+    a frame after it, is dropped once (`m_tandemEnded`, two seconds).
+    Texts come through the journal; a guest's reply goes to the host,
+    which applies it if it is a reply (`JournalPhoneChoiceEntry`) still
+    open (first reply wins).
     Who may answer for the host (2026-11-21, not yet run in game; scenario
     `story-private-calls`): a romance partner's calls and texts are the
     host's alone (`TandemPhone.HostOnly`: contact ids starting with a
@@ -402,7 +411,10 @@ story restrict` (report), `story restrict on|off REC` (a test
       (0.35 s); the switch out the same, our V put back under it. A reason
       that returns before the black is down keeps the host's view. The
       curtain never stays black more than 2.5 s (`curtain: black too long,
-lifted`). One notice per moment: none for (a) and (b), `Spectate-Taken`
+lifted`); a camera that comes after that lift takes a second short black
+      for its cut (`spectate: the camera came after the black lifted`;
+      before 2026-12-13 it never went live and the guest stayed parked on
+      its own picture; read offline, not run). One notice per moment: none for (a) and (b), `Spectate-Taken`
       for (c), `Spectate-Watching` for (d) and (f), none for (g), `Spectate-Missing` for (e) (in
       place of `Prefabs-Missing`); the "Stop watching" hint as before.
     - _What watching does_: the host's view on a camera of the guest's own
