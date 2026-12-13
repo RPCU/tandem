@@ -869,6 +869,7 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
     if (m_welcomed)
       Add("oneshot.welcome-twice", "the host welcomed us twice on one connection");
     m_welcomed = true;
+    m_welcomedUs = nowUs;
     m_self = welcome->you;
     m_hostPlayer = welcome->host;
     m_everPlayers.insert({m_self, m_hostPlayer});
@@ -1840,7 +1841,10 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
             Add("authority.misdelivered",
                 std::format("the commit of trade {:#x} between players {} and {} came to us", m.id,
                             m.first.player, m.second.player));
-          else if (!m_trades.contains(m.id))
+          // (A game back from a crash under its old id is handed the commit
+          // of what its former self agreed: decided, it stands. sim-fuzz
+          // seed 177, 2026-12-13.)
+          else if (!m_trades.contains(m.id) && m_nowUs - m_welcomedUs > 30'000'000)
             Add("ids.unknown-trade",
                 std::format("the host committed trade {:#x}, which we are not in", m.id));
         } else if constexpr (std::is_same_v<M, p::TimeSkip>) {

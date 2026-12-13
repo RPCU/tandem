@@ -1084,6 +1084,7 @@ void Endpoint::RemovePlayer(net::PeerId peer, std::vector<SessionEvent> &out) {
   m_placeWaits.erase(player);
   m_players.erase(player);
   m_askedNames.erase(player);
+  m_theirMods.erase(player); // (kept for every leaver: sim-fuzz's soak, 2026-12-13)
   m_hacksAsked.erase(player);
   ForgetActionsAsked(player);
   m_appearances.erase(player);
@@ -2121,6 +2122,13 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
             m_given.erase(gone.npc);
             m_npcVendors.erase(gone.npc);
             m_npcPlaced.erase(gone.npc);
+            // (What we kept of one we ran once, or of a scene's actor: one
+            // more for each NPC that went, sim-fuzz's soak, 2026-12-13.)
+            m_npcAnims.erase(gone.npc);
+            m_npcPoise.erase(gone.npc);
+            m_npcSeats.erase(gone.npc);
+            m_actorDecoders.erase(gone.npc);
+            m_shotAt.erase(gone.npc);
             if (m_npcs.erase(gone.npc) > 0) {
               m_npcHealth.erase(gone.npc);
               m_npcLevels.erase(gone.npc);
@@ -2184,6 +2192,11 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
               m_npcPlaced.erase(it->first);
               m_npcHolds.erase(it->first);
               m_npcOwner.erase(it->first);
+              m_npcAnims.erase(it->first);
+              m_npcPoise.erase(it->first);
+              m_npcSeats.erase(it->first);
+              m_actorDecoders.erase(it->first);
+              m_shotAt.erase(it->first);
               out.push_back(events::HostNpcGone{{.npc = it->first, .reason = 0}});
               it = m_npcs.erase(it);
             }
