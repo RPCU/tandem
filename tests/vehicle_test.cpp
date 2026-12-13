@@ -3,6 +3,8 @@
 
 #include <doctest/doctest.h>
 
+#include <limits>
+
 using namespace tandem;
 
 namespace {
@@ -30,6 +32,30 @@ TEST_CASE("a car is drawn between its states, then along its velocity, then held
   view = track.At(5'000'000); // long gone: held 500 ms ahead
   CHECK(view.position.x == doctest::Approx(6.f));
   CHECK(view.velocity.x == 0.f);
+}
+
+TEST_CASE("a state no car can be in is dropped: not finite, or beyond any world") {
+  sync::VehicleTrack track;
+  const float nan = std::numeric_limits<float>::quiet_NaN();
+  const float inf = std::numeric_limits<float>::infinity();
+  track.Push(At(1, 1'000'000, nan));
+  CHECK(track.Empty());
+  track.Push(At(2, 1'000'000, 0.f, inf));
+  CHECK(track.Empty());
+  track.Push(At(3, 1'000'000, 2.0e6f));
+  CHECK(track.Empty());
+  auto turned = At(4, 1'000'000, 0.f);
+  turned.orientation.r = nan;
+  track.Push(turned);
+  CHECK(track.Empty());
+  CHECK_FALSE(track.At(1'000'000).valid);
+  // One among good ones: the car goes on along its last good state.
+  track.Push(At(5, 1'000'000, 1.f, 10.f));
+  track.Push(At(6, 1'100'000, nan, 10.f));
+  const auto view = track.At(1'200'000);
+  REQUIRE(view.valid);
+  CHECK(view.extrapolated);
+  CHECK(view.position.x == doctest::Approx(3.f));
 }
 
 TEST_CASE("the moment a car is drawn at spreads a step of the clock over frames") {
