@@ -30,6 +30,7 @@
 #include <optional>
 #include <sstream>
 #include <string>
+#include <utility>
 
 namespace tandem::plugin {
 namespace {
@@ -37,6 +38,7 @@ struct State {
   std::mutex lock;
   std::filesystem::path file;
   bool loaded{};
+  bool unreadSaid{};
   // The flow and its book (tandem/campaigns.hpp).
   campaigns::Tracker tracker;
 };
@@ -46,25 +48,36 @@ State &The() {
   return state;
 }
 
-// Under the lock: the book, read once.
+// Under the lock: the book, read once. A file that is there and cannot be
+// read is asked for again at the next call, and nothing is written over it
+// meanwhile (Store): the book it holds (which save is which host's V, the
+// co-op campaigns) is not rebuilt from nothing.
 void Load(State &state) {
   if (state.loaded)
     return;
-  state.loaded = true;
-  if (state.file.empty())
+  if (state.file.empty()) {
+    state.loaded = true;
     return;
-  std::ifstream file(state.file);
-  std::stringstream text;
-  text << file.rdbuf();
-  state.tracker.SetBook(campaigns::Parse(text.str()));
+  }
+  const auto text = files::ReadWhole(state.file);
+  if (!text) {
+    if (!std::exchange(state.unreadSaid, true))
+      log::Warn("campaigns: {} could not be read: left as it is, nothing is noted until it can",
+                log::Shown(state.file.filename()));
+    return;
+  }
+  state.loaded = true;
+  state.tracker.SetBook(campaigns::Parse(*text));
 }
 
 // Under the lock: the book written (false: it could not be).
 bool Store(State &state) {
   if (state.file.empty())
     return true;
+  if (!state.loaded)
+    return false;
   // Whole or not at all: a game that dies while it writes keeps the book
-  // it had (which save is which host's V, the co-op campaigns).
+  // it had.
   return files::WriteWhole(state.file, campaigns::Format(state.tracker.GetBook()));
 }
 } // namespace

@@ -327,7 +327,15 @@ version 5, the host runs 6`, nothing on the guest's screen (a session
   64 to a report. A connection that says no `Hello` the host welcomes
   within `Timing::helloWait` (10 s) is closed: five of them held every
   place (`kMaxGuests` and `kSpareConnections`) with nothing said to the
-  host (`endpoint_test.cpp`, "connections that never say Hello").
+  host (`endpoint_test.cpp`, "connections that never say Hello"). Every
+  list and text of a message has its bound in `Decode`
+  (`task bounds:check`; the texts' in `protocol.hpp`: `kMaxNameBytes` 64,
+  `kMaxShownNameBytes` 80, `kMaxBuildBytes` 64, `kMaxReasonBytes` 512,
+  `kMaxSubtitleBytes` 2048, `kMaxSpeakerBytes` 128, `kMaxChoiceBytes` 512,
+  the game's texts cut by their sender, `proto::CutText`), and ENet holds
+  one message of `kMaxPacketBytes` (1 MiB; the largest, a journal's
+  snapshot, is under a quarter) and four waiting, not its default 32 MiB
+  each.
 - **The files' fingerprint** (`compat::HashTree`) is FNV-1a over the
   sorted, lower-cased relative names and the contents without carriage
   returns, so a checkout with other line endings is the same install.
@@ -431,7 +439,9 @@ both the contents and what is kept out).
 (`files::WriteWhole`, `core/include/tandem/files.hpp`: beside the file,
 then renamed over it), so a game that dies while writing keeps the file it
 had. A `tandem.ini` that is there and cannot be read is never rewritten
-(the setting holds for the run only); a `host.key` that is there is never
+(the setting holds for the run only), nor are `recent.txt` and
+`campaigns.txt` (`files::ReadWhole`: nothing for a file that is there and
+unread, so nothing is built from an empty read); a `host.key` that is there is never
 made again: unreadable, the session hosts without a host ID; not a key, it
 is kept as `host.key.bad` and a new one made (guests then find the host
 under a new ID). Paths are logged as UTF-8 (`log::Shown`), never through

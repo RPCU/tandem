@@ -33,6 +33,7 @@
 
 #include "tandem/compat.hpp"
 #include "tandem/instance.hpp"
+#include "tandem/lookup.hpp"
 #include "tandem/mods.hpp"
 #include "tandem/protocol.hpp"
 #include "tandem/recorder.hpp"
@@ -402,6 +403,10 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     Observer::Get().Shutdown();
     stall::Stop();
     Runtime::Get().Stop();
+    // A name still being looked up runs in this DLL (tandem/lookup.hpp):
+    // a moment for it to come back before the code goes.
+    if (!tandem::net::WaitForLookups(std::chrono::seconds{2}))
+      log::Warn("unload: {} name lookup(s) still out", tandem::net::LookupsRunning());
     Recording::Get().Shutdown();
     engine::RemoveHooks(g_sdk, handle);
     engine::RemoveCrashGuards(g_sdk, handle);

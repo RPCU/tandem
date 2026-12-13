@@ -23,6 +23,7 @@
 #include "tandem/consistency.hpp"
 #include "tandem/endpoint.hpp"
 #include "tandem/hosts.hpp"
+#include "tandem/lookup.hpp"
 #include "tandem/net_traffic.hpp"
 #include "tandem/play.hpp"
 #include "tandem/recorder.hpp"
@@ -305,6 +306,62 @@ struct NetThread::Impl {
     }
   }
 
+  // The session's names as addresses in digits, each looked up on a thread
+  // of its own while this one stays stoppable: the host's (`address`, a
+  // guest's) and the relays'. Answers "" when it may go on,
+  // or why not: the host's name or the relay's is not known, or its lookup
+  // is still out after kLookupWait.
+  std::string LookUp(std::stop_token stop, std::string *address, net::RelayOptions *relay) {
+    constexpr auto kLookupWait = 8s;
+    struct Asked {
+      net::Lookup lookup;
+      std::string *into{};  // the name, replaced by its digits
+      std::uint16_t port{}; // a relay of `more`: "digits:port"
+      bool more{};
+    };
+    std::vector<Asked> asked;
+    if (address && !address->empty())
+      asked.push_back({net::Lookup(*address), address});
+    if (relay && !relay->address.empty())
+      asked.push_back({net::Lookup(relay->address), &relay->address});
+    if (relay)
+      for (auto &more : relay->more) {
+        std::string name;
+        std::uint16_t port{};
+        if (net::ParseRelayAddress(more, name, port))
+          asked.push_back({net::Lookup(name), &more, port, true});
+      }
+    const auto until = std::chrono::steady_clock::now() + kLookupWait;
+    const auto out = [&] {
+      return std::ranges::any_of(asked, [](const Asked &a) { return !a.lookup.Done(); });
+    };
+    while (out() && !stop.stop_requested() && std::chrono::steady_clock::now() < until) {
+      stall::NetBeat(stall::kSession);
+      std::this_thread::sleep_for(20ms);
+    }
+    if (stop.stop_requested())
+      return {};
+    std::string unknown;
+    for (auto &a : asked) {
+      if (const auto digits = a.lookup.Address())
+        *a.into = a.more ? std::format("{}:{}", *digits, a.port) : *digits;
+      else if (!a.more && unknown.empty())
+        // Not known, or still out: never handed on as a name (whoever takes
+        // it would look it up again, on this thread). The words that lookup
+        // would have had (Session::Connect, RelayLink).
+        unknown = std::format("{} {}", a.into == address ? "unknown host" : "unknown relay",
+                              a.lookup.Name());
+    }
+    // Another relay not known or still out: this session does without it.
+    if (relay)
+      std::erase_if(relay->more, [&](const std::string &more) {
+        return std::ranges::any_of(asked, [&](const Asked &a) {
+          return a.more && a.into == &more && !a.lookup.Address();
+        });
+      });
+    return unknown;
+  }
+
   // Runs one session; answers why it ended.
   std::string Session(std::stop_token stop) {
     auto &runtime = Runtime::Get();
@@ -333,14 +390,29 @@ struct NetThread::Impl {
     // guests (proto::HostCard).
     if (config.role == Config::Role::Host && !config.relay.empty() && !hostKey)
       hostKey = runtime.HostKey();
-    const auto relay = RelayOf();
+    auto relay = RelayOf();
     // A guest with a join code (or a recent host's ID) goes through the
     // relay, after the address when tandem.ini gives one; without, to the
     // address only.
     const bool byCode = !config.joinCode.empty() || !config.hostId.empty();
-    const JoinTarget target{.address = !byCode || config.addressSet ? config.address : "",
-                            .port = config.port,
-                            .relay = byCode ? relay : std::nullopt};
+    JoinTarget target{.address = !byCode || config.addressSet ? config.address : "",
+                      .port = config.port};
+    // The names (the host's, the relays') looked up off this thread
+    // (tandem/lookup.hpp): the game thread waits for this one when the
+    // player leaves or quits, and a lookup with the name servers out of
+    // reach takes seconds nobody can call off.
+    if (const auto unknown =
+            LookUp(stop, config.role == Config::Role::Join ? &target.address : nullptr,
+                   relay ? &*relay : nullptr);
+        !unknown.empty() || stop.stop_requested()) {
+      if (stop.stop_requested())
+        return "left before the session began";
+      log::Error("could not start the session: {}", unknown);
+      runtime.PushEvent({ScriptEvent::Kind::SessionEnded, 0, unknown, {}});
+      return unknown;
+    }
+    if (byCode)
+      target.relay = relay;
     std::unique_ptr<Endpoint> endpoint;
     if (config.role == Config::Role::Host) {
       endpoint = Endpoint::Host(identity, config.port, error, {}, relay);

@@ -231,42 +231,51 @@ std::vector<hosts::Recent> Runtime::RecentHosts() const {
   std::lock_guard _(m_recentLock);
   if (config.recentFile.empty())
     return {};
-  std::ifstream file(config.recentFile);
-  std::stringstream text;
-  text << file.rdbuf();
-  return hosts::ParseRecent(text.str());
+  return hosts::ParseRecent(files::ReadWhole(config.recentFile).value_or(std::string()));
 }
 
-void Runtime::RememberHost(const hosts::Target &target, std::string name) {
-  auto list = RecentHosts();
-  hosts::Remember(list, target, std::move(name));
-  std::lock_guard _(m_recentLock);
-  if (config.recentFile.empty())
+namespace {
+// The recent hosts read, changed and written back under their lock. A file
+// that is there and cannot be read is left as it is: written back from an
+// empty read it would hold this one host and none of the others.
+template <class Change>
+void UpdateRecent(const std::filesystem::path &file, std::mutex &lock, Change &&change) {
+  std::lock_guard _(lock);
+  if (file.empty())
     return;
-  if (!files::WriteWhole(config.recentFile, hosts::FormatRecent(list)))
-    log::Warn("could not write {}", log::Shown(config.recentFile.filename()));
+  const auto text = files::ReadWhole(file);
+  if (!text) {
+    log::Warn("{} could not be read: left as it is, this host is not remembered",
+              log::Shown(file.filename()));
+    return;
+  }
+  auto list = hosts::ParseRecent(*text);
+  if (!change(list))
+    return;
+  if (!files::WriteWhole(file, hosts::FormatRecent(list)))
+    log::Warn("could not write {}", log::Shown(file.filename()));
+}
+} // namespace
+
+void Runtime::RememberHost(const hosts::Target &target, std::string name) {
+  UpdateRecent(config.recentFile, m_recentLock, [&](std::vector<hosts::Recent> &list) {
+    hosts::Remember(list, target, std::move(name));
+    return true;
+  });
 }
 
 void Runtime::NoteRecentHostId(std::optional<hosts::Target> target, std::string name,
                                std::string id) {
-  auto list = RecentHosts();
-  if (!hosts::NoteHostId(list, target, name, std::move(id)))
-    return;
-  std::lock_guard _(m_recentLock);
-  if (config.recentFile.empty())
-    return;
-  if (!files::WriteWhole(config.recentFile, hosts::FormatRecent(list)))
-    log::Warn("could not write {}", log::Shown(config.recentFile.filename()));
+  UpdateRecent(config.recentFile, m_recentLock, [&](std::vector<hosts::Recent> &list) {
+    return hosts::NoteHostId(list, target, name, std::move(id));
+  });
 }
 
 void Runtime::RememberHostById(std::string id, std::string name) {
-  auto list = RecentHosts();
-  hosts::RememberById(list, id, std::move(name));
-  std::lock_guard _(m_recentLock);
-  if (config.recentFile.empty())
-    return;
-  if (!files::WriteWhole(config.recentFile, hosts::FormatRecent(list)))
-    log::Warn("could not write {}", log::Shown(config.recentFile.filename()));
+  UpdateRecent(config.recentFile, m_recentLock, [&](std::vector<hosts::Recent> &list) {
+    hosts::RememberById(list, id, std::move(name));
+    return true;
+  });
 }
 
 bool Runtime::JoinByHostId(std::string_view text) {
@@ -374,13 +383,10 @@ net::HostPresence Runtime::PresenceOf(const net::HostId &id) const {
 }
 
 void Runtime::RememberCodeHost(std::string code, std::string name) {
-  auto list = RecentHosts();
-  hosts::RememberCode(list, std::move(code), std::move(name));
-  std::lock_guard _(m_recentLock);
-  if (config.recentFile.empty())
-    return;
-  if (!files::WriteWhole(config.recentFile, hosts::FormatRecent(list)))
-    log::Warn("could not write {}", log::Shown(config.recentFile.filename()));
+  UpdateRecent(config.recentFile, m_recentLock, [&](std::vector<hosts::Recent> &list) {
+    hosts::RememberCode(list, std::move(code), std::move(name));
+    return true;
+  });
 }
 
 void Runtime::SetRelay(std::string code, std::string status) {
@@ -458,17 +464,9 @@ bool Runtime::ChangeSetting(const std::string &key, const std::string &value) {
     ApplySetting(saved, k, v, 0);
   if (!ApplySetting(saved, key, value, 0))
     return false;
-  std::string text;
-  bool unread = false;
-  if (std::ifstream in(config.file, std::ios::binary); in) {
-    std::stringstream s;
-    s << in.rdbuf();
-    text = s.str();
-    unread = in.bad();
-  } else if (std::error_code error;
-             !config.file.empty() && (std::filesystem::exists(config.file, error) || error)) {
-    unread = true;
-  }
+  const auto read = config.file.empty() ? std::string() : files::ReadWhole(config.file);
+  const bool unread = !read.has_value();
+  const std::string text = read.value_or(std::string());
   // There and not read (held by another program): the setting applies to
   // this run and the file stays as it is, never rewritten from nothing
   // (every other key of the player's, their relay token, would go).

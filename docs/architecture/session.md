@@ -86,6 +86,17 @@ refused in words (`hosts::Check`, `tests/hosts_test.cpp`).
 
 ## Inside the plugin
 
+Names are looked up off the net thread (`net::Lookup`,
+`core/include/tandem/lookup.hpp`; `NetThread` `LookUp`): the host's and the
+relays' become digits before `Endpoint` sees them, each on a detached thread
+of its own, the net thread waiting 8 s at most and stoppable throughout.
+`getaddrinfo` cannot be called off, and the game thread joins the net
+thread at a Leave or a quit: looked up on the net thread, a name with the
+name servers out of reach froze the game for the resolver's timeout. A name
+not known, or still out, ends the try with `unknown host X` / `unknown relay
+X`. At unload the plugin gives running lookups 2 s
+(`net::WaitForLookups`). Not seen in game (2026-12-13).
+
 - **Solo is vanilla** (decided by the user, 2026-11-19). Installed with no
   session (the default `role = off`, or after the co-op menu's Leave),
   tandem does nothing to the game: no socket, no immortality or god mode,

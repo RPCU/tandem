@@ -2,9 +2,11 @@
 
 #include "tandem/files.hpp"
 #include "tandem/hosts.hpp"
+#include "tandem/lookup.hpp"
 
 #include <doctest/doctest.h>
 
+#include <chrono>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -43,7 +45,34 @@ TEST_CASE("the player's small files are replaced whole or left as they were") {
   CHECK_FALSE(files::WriteWhole(dir / "kept", "four\n"));
   CHECK(read(dir / "kept" / "inside") == "x");
   CHECK_FALSE(std::filesystem::exists(dir / "kept.new"));
+  // Read back whole; no such file is empty, never an error; a place that is
+  // there and is no file to read is nothing (what was there is not rebuilt).
+  CHECK(files::ReadWhole(path) == std::string());
+  CHECK(files::WriteWhole(path, "five\r\nsix"));
+  CHECK(files::ReadWhole(path) == std::string("five\r\nsix"));
+  CHECK(files::ReadWhole(dir / "none.txt") == std::string());
+  CHECK_FALSE(files::ReadWhole(dir / "kept").has_value());
   std::filesystem::remove_all(dir.parent_path());
+}
+
+TEST_CASE("a name is looked up off the caller's thread; digits are their own answer") {
+  using namespace std::chrono_literals;
+  CHECK(net::Ipv4Digits("192.0.2.7") == std::string("192.0.2.7"));
+  CHECK(net::Ipv4Digits("010.0.0.1") == std::string("10.0.0.1"));
+  for (const char *name : {"", "1.2.3", "1.2.3.4.5", "256.1.1.1", "1..2.3", "a.b.c.d", "1.2.3.4 ",
+                           "relay.example.org", "1.2.3.", "1234.1.1.1"})
+    CHECK_FALSE(net::Ipv4Digits(name).has_value());
+  // No thread for digits: done as it is made.
+  const net::Lookup digits("203.0.113.9");
+  CHECK(digits.Done());
+  CHECK(digits.Address() == std::string("203.0.113.9"));
+  // A name: asked without waiting, answered in digits.
+  const net::Lookup local("localhost");
+  CHECK(local.Name() == "localhost");
+  CHECK(net::WaitForLookups(10s));
+  CHECK(net::LookupsRunning() == 0);
+  REQUIRE(local.Done());
+  CHECK(local.Address() == std::string("127.0.0.1"));
 }
 
 // The host-ID flow's rules (hosts::KeyOf, KeyOfTarget, WelcomedBy, CardTarget).
