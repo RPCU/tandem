@@ -50,6 +50,9 @@ public class TandemTakedownNews {
   public let amount: Float;
   public let direction: Vector4;
   public let clearRefused: Bool;
+  // The end of a state machine that held the NPC (OurLetGo): acted on only
+  // if our V still holds it that way on the tick (1 grappled, 2 carried).
+  public let stillHeld: Int32;
 }
 
 public class TandemTakedowns extends ScriptableSystem {
@@ -184,6 +187,29 @@ public class TandemTakedowns extends ScriptableSystem {
     TandemStreaming.QueueObject(TandemObjectKind.Takedown(), news, 0.0, 0.0);
   }
 
+  // Our V's grapple or carry state machine cleaned up (the wraps below, V's
+  // update job): whatever ended it, the NPC is let go. Said only if our V
+  // still holds it that way when the tick reads it: the ends vanilla names
+  // (a break free, a release, a takedown, a drop, a throw, a disposal) were
+  // said by their own wraps and changed or ended the hold before; what is
+  // left is an end with no state of its own (our V downed or killed, a
+  // forced drop by a scene, a device or a status effect, a shove, a fall).
+  // Unsaid, the owner kept the NPC in our puppet's arms or on its shoulder
+  // until our game left (HostKeep ends a grapple or a carry only then).
+  public func OurLetGo(actor: ref<GameObject>, target: ref<GameObject>, how: Int32) -> Void {
+    let news = new TandemTakedownNews();
+    news.actor = actor;
+    news.target = target;
+    news.kind = how == 1 ? 2 : 8;
+    news.name = n"tandem_cleanup";
+    news.record = TDBID.None();
+    news.entity = EntityID.FromHash(0ul);
+    news.amount = 0.0;
+    news.direction = new Vector4(0.0, 0.0, 0.0, 0.0);
+    news.stillHeld = how;
+    TandemStreaming.QueueObject(TandemObjectKind.Takedown(), news, 0.0, 0.0);
+  }
+
   // The break-free of a grab the host refused (GrappleBreakFreeEvents):
   // the refusal is forgotten on the tick.
   public func QueueClearRefused(target: ref<GameObject>) -> Void {
@@ -200,7 +226,9 @@ public class TandemTakedowns extends ScriptableSystem {
       if IsDefined(one) {
         if one.clearRefused {
           this.ClearRefused(one.target);
-        } else {
+        } else if one.stillHeld == 0 || this.IsOurs(one.target, one.stillHeld) {
+          // (A clean-up whose end was said already, or whose hold became
+          // another, a takedown's animation or a throw, lets nothing go.)
           this.Act(one.actor, one.target, one.kind, one.name, one.record, one.entity, one.amount, one.direction);
         }
       }
@@ -220,6 +248,11 @@ public class TandemTakedowns extends ScriptableSystem {
     if this.Owns(npc) {
       this.HostOwnAction(npc, kind, name);
       return;
+    }
+    if kind == 1 && ArrayContains(this.m_refused, npc) {
+      // A refusal of an earlier grab whose break free never played (our V
+      // left the grapple first): this grab is asked afresh.
+      ArrayRemove(this.m_refused, npc);
     }
     TandemNative.SendNpcAction(npc, kind, name, record, entity, amount, direction);
     TandemNative.Log(s"takedowns: our \(TandemTakedowns.KindName(kind)) on \(npc) sent to the host");
@@ -1339,14 +1372,45 @@ protected func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<Sta
   }
 }
 
-@wrapMethod(ReleaseEvents)
-protected func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
+// Every other end of a carry passes vanilla's one clean-up (final-2.51.reds
+// 527111), called by ReleaseEvents.OnEnter (537939), ForceDropBodyEvents
+// .OnEnter (535701: a scene's drop, a device's RequestForceBodyDrop, a
+// status effect tagged BodyCarryingForceDrop) and CarriedObjectEvents
+// .OnForcedExit (526968: the state machine removed under our V). Only the
+// release was told before: a forced drop left the body on our puppet's
+// shoulder on every other game. Read and queue only (OurLetGo).
+@wrapMethod(CarriedObjectEvents)
+protected final func CleanUpCarryStateMachine(state: ECarryState, stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
+  wrappedMethod(state, stateContext, scriptInterface);
+  let takedowns = TandemTakedowns.Get(scriptInterface.GetGame());
+  if IsDefined(takedowns) && takedowns.IsOurs(scriptInterface.owner, 2) {
+    takedowns.OurLetGo(scriptInterface.executionOwner, scriptInterface.owner, 2);
+  }
+}
+
+// Every end of a grapple passes vanilla's clean-up of it (final-2.51.reds
+// 284500), from TakedownUnmountPreyEvents.OnExit (541296), a forced exit
+// (284405: our V downed or killed with the NPC in its arms), a fall
+// (540013) and the disposal takedown (541237). A break free, a release and
+// a takedown were told by their own wraps before it; any other end left
+// the NPC grappled by our puppet on its owner's game. Read and queue only.
+@wrapMethod(TakedownUtils)
+public final static func CleanUpGrappleState(caller: ref<DefaultTransition>, stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>, target: wref<GameObject>) -> Void {
+  wrappedMethod(caller, stateContext, scriptInterface, target);
+  let takedowns = TandemTakedowns.Get(scriptInterface.GetGame());
+  if IsDefined(takedowns) && takedowns.IsOurs(target, 1) {
+    takedowns.OurLetGo(scriptInterface.executionOwner, target, 1);
+  }
+}
+
+// The shove out of a grapple (final-2.51.reds 540150) unmounts the NPC
+// itself, with no takedown effect: let go there as well.
+@wrapMethod(GrappleForceShovePreyEvents)
+public func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
   wrappedMethod(stateContext, scriptInterface);
   let takedowns = TandemTakedowns.Get(scriptInterface.GetGame());
-  if takedowns.IsOurs(scriptInterface.owner, 2) {
-    let none = TDBID.None();
-    let noEntity = EntityID.FromHash(0ul);
-    takedowns.OurAction(scriptInterface.executionOwner, scriptInterface.owner, 8, n"None", none, noEntity, 0.0, new Vector4(0.0, 0.0, 0.0, 0.0));
+  if IsDefined(takedowns) && takedowns.IsOurs(this.stateMachineInitData.target, 1) {
+    takedowns.OurLetGo(scriptInterface.executionOwner, this.stateMachineInitData.target, 1);
   }
 }
 
