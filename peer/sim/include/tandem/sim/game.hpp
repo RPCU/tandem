@@ -50,6 +50,8 @@ struct GameOptions {
   std::function<void(const std::string &)> log;
   // A golden trace of the endpoint (tandem/trace.hpp), "": none.
   std::filesystem::path traceFile;
+  // This game's network, each way, instead of its persona's (RunParty).
+  std::optional<net::LinkShape> link;
 };
 
 class Game {
@@ -160,6 +162,41 @@ struct PairResult {
   std::vector<std::string> findings;
 };
 PairResult RunPair(const PairOptions &options, Coverage &coverage);
+
+// A party in one process, over loopback: a host and one to three guests,
+// each through a network of its own, the guests arriving one after the
+// other (a join mid-session), the host quitting and hosting again on its
+// port (the guests' games try again, as the plugin does), a game of another
+// release knocking and being refused in words. Refereed on every wire and
+// checked game against game (PartyCheck, game.cpp; sim.md, "A party").
+struct PartyOptions {
+  std::vector<std::string> personas{"companion", "companion", "companion"}; // [0] hosts
+  std::uint64_t seed{1};
+  double seconds{30.};
+  float pace{1.f};
+  Timing timing{};
+  std::filesystem::path playDir{"recordings/play"};
+  std::function<void(const std::string &)> log; // lines prefixed "host: ", "guest N: "
+  // Each game's network ([0] the host's); none: its persona's.
+  std::vector<std::optional<net::LinkShape>> links;
+  // When each guest starts, as a share of the run (guest k: 0.15 * (k - 1)).
+  std::vector<double> joinAt;
+  // The host quits at this share of the run and hosts again 2 s later, a new
+  // world on the same port (0: it stays).
+  double hostQuitsAt{0.};
+  // A game one protocol behind tries to join a third into the run.
+  bool stranger{};
+};
+struct PartyResult {
+  std::uint32_t guestsJoined{};  // guests that were in the session at some point
+  std::uint32_t backAfterHost{}; // ...and in the host's second session
+  std::uint32_t violations{}, hints{}, checkFailures{};
+  std::optional<std::string> refusal; // what the stranger was told
+  double upKbps{}, downKbps{};        // the busiest 10 s of a guest's link, each way
+  std::map<std::string, std::uint32_t> rules;
+  std::vector<std::string> findings;
+};
+PartyResult RunParty(const PartyOptions &options, Coverage &coverage);
 
 // tandem-peer sim ... and sim-fuzz ... (args after the command word).
 int SimMain(std::string_view command, const std::vector<std::string_view> &args);

@@ -1272,6 +1272,8 @@ public:
   // The NPCs the host shares: host, its record; guest, its copy of it (what
   // its game must show as proxies, no more, no less).
   const std::map<proto::NpcId, proto::NpcSpawn> &SharedNpcs() const { return m_npcs; }
+  // The bodies still lying there, by the game that speaks for each.
+  const std::map<proto::NpcId, proto::PlayerId> &CorpseOwners() const { return m_corpseOwner; }
   // Guest: its digest checks so far. Host: the guests' requests it dropped
   // because they aimed at an older epoch of its world.
   const consistency::Checker &Checks() const { return m_checker; }

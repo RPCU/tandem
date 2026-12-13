@@ -363,6 +363,38 @@ TEST_CASE("sim: simulated games against each other break no rule") {
   }
 }
 
+// A party (sim.md, "A party"): four games, the guests arriving in turn
+// through networks of their own, a game of another release refused in
+// words, the host quitting and hosting again on its port.
+TEST_CASE("sim: a party of four plays on through late joins, a refused game and the host "
+          "hosting again") {
+  const Timing fast{.digest = 1000ms, .resyncCooldown = 2000ms};
+  sim::Coverage coverage;
+  const auto result = sim::RunParty(
+      {.personas = {"companion", "companion", "speedrunner", "partner"},
+       .seed = 5,
+       .seconds = 26.,
+       .pace = 4.f,
+       .timing = fast,
+       .playDir = "no-recordings",
+       .links = {std::nullopt, net::LinkShape{.latencyMs = 15, .jitterMs = 10, .loss = 0.01f},
+                 net::LinkShape{.latencyMs = 120, .jitterMs = 25},
+                 net::LinkShape{.latencyMs = 60, .jitterMs = 40, .loss = 0.06f, .reorder = 0.03f}},
+       .hostQuitsAt = 0.5,
+       .stranger = true},
+      coverage);
+  for (const auto &finding : result.findings)
+    MESSAGE(finding);
+  MESSAGE(std::format("busiest guest link: up {:.0f} down {:.0f} kbit/s", result.upKbps,
+                      result.downKbps));
+  CHECK(result.guestsJoined == 3);
+  CHECK(result.backAfterHost == 3);
+  CHECK(result.violations == 0);
+  CHECK(result.checkFailures == 0);
+  REQUIRE(result.refusal);
+  CHECK(result.refusal->starts_with("refused: "));
+}
+
 // tandem-peer sim's V: a real V's saved body keys (male first), random
 // clothes of its seed; no keys, no body to say.
 TEST_CASE("sim look: the saved body keys, male by default") {

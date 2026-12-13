@@ -1,6 +1,8 @@
 #include "tandem/sim/game.hpp"
+#include "tandem/sim/golden.hpp"
 #include "tandem/sim/looks.hpp"
 
+#include "tandem/compat.hpp"
 #include "tandem/rigpose.hpp"
 
 #include <algorithm>
@@ -97,11 +99,12 @@ Game::~Game() {
 bool Game::Start(std::string &error) {
   if (!Connect(error))
     return false;
-  Say(std::format("sim: {} as {} ({}), seed {}{}", m_options.host ? "hosting" : "joining",
-                  m_options.name, m_persona.what, m_options.seed,
-                  m_shaper ? std::format(", a bad link: {} ms, {:.0f}% lost",
-                                         m_persona.link.latencyMs, m_persona.link.loss * 100)
-                           : ""));
+  const auto &link = m_options.link ? *m_options.link : m_persona.link;
+  Say(std::format(
+      "sim: {} as {} ({}), seed {}{}", m_options.host ? "hosting" : "joining", m_options.name,
+      m_persona.what, m_options.seed,
+      m_shaper ? std::format(", a bad link: {} ms, {:.0f}% lost", link.latencyMs, link.loss * 100)
+               : ""));
   return true;
 }
 
@@ -124,18 +127,19 @@ bool Game::Connect(std::string &error) {
     if (install.Chance(0.6))
       identity.mods.push_back({.hash = CName(name), .categories = categories, .name = name});
   identity.tellsMods = true;
-  const bool shaped = m_options.shape && m_persona.link.Active();
+  const auto &link = m_options.link ? *m_options.link : m_persona.link;
+  const bool shaped = m_options.shape && link.Active();
   m_shaper.reset();
   if (m_options.host) {
     m_endpoint = Endpoint::Host(identity, shaped ? 0 : m_options.port, error, m_options.timing);
     if (m_endpoint && shaped) {
-      m_shaper = net::Shaper::Start(m_options.port, "127.0.0.1", m_endpoint->LocalPort(),
-                                    m_persona.link, error, m_options.seed);
+      m_shaper = net::Shaper::Start(m_options.port, "127.0.0.1", m_endpoint->LocalPort(), link,
+                                    error, m_options.seed);
       if (!m_shaper)
         m_endpoint.reset();
     }
   } else if (shaped) {
-    m_shaper = net::Shaper::Start(0, m_options.address, m_options.port, m_persona.link, error,
+    m_shaper = net::Shaper::Start(0, m_options.address, m_options.port, link, error,
                                   m_options.seed + m_sessions);
     if (m_shaper)
       m_endpoint = Endpoint::Join(identity, "127.0.0.1", m_shaper->Port(), error, m_options.timing);
@@ -945,9 +949,23 @@ public:
           const auto it = owner->npcs.find(npc);
           const bool runs = it != owner->npcs.end() && it->second.ours;
           if (!runs) {
-            if (shown.body)
-              apart += std::format(" {}:{} shows a body its owner let go", npc,
-                                   viewer == &host.Seen() ? "host" : "guest");
+            if (shown.body) {
+              // (What each endpoint keeps of it, for the finding.)
+              const auto *shows = viewer == &host.Seen() ? h : g;
+              const auto *other = shows == h ? g : h;
+              const auto corpse = [&](const Endpoint &e) {
+                const auto of = e.CorpseOwners().find(npc);
+                return of == e.CorpseOwners().end() ? std::string{"no corpse"}
+                                                    : std::format("player {}'s corpse", of->second);
+              };
+              apart += std::format(
+                  " {}:{} shows a body its owner let go ({} there, {}{} on the other, {}, epochs "
+                  "{}/{} and {}/{})",
+                  npc, shows == h ? "host" : "guest", corpse(*shows), corpse(*other),
+                  other->SharedNpcs().contains(npc) ? ", in its record" : "",
+                  h->Links().Linked(hostId, guestId) ? "linked" : "apart", h->WorldEpoch(),
+                  h->HostEpoch(), g->WorldEpoch(), g->HostEpoch());
+            }
             continue;
           }
           if (std::string_view{outcome(it->second)} != outcome(shown))
@@ -1251,6 +1269,438 @@ PairResult RunPair(const PairOptions &options, Coverage &coverage) {
   return result;
 }
 
+// ---- A party: a host and up to three guests (sim.md, "A party") ----
+namespace {
+// The networks a party's games play through (sim-fuzz --players).
+const std::pair<const char *, net::LinkShape> kPartyLinks[] = {
+    {"clean", {}},
+    {"wifi", {.latencyMs = 15, .jitterMs = 10, .loss = 0.01f}},
+    {"far", {.latencyMs = 120, .jitterMs = 25}},
+    {"bad", {.latencyMs = 60, .jitterMs = 40, .loss = 0.06f, .reorder = 0.03f, .burst = 3.f}},
+};
+
+// The NPC domain of the digests (consistency.md), record by record: what a
+// guest shows as the host's record has it for that guest (the NPCs of the
+// owners linked with it, their health, holds, owners, scales and bosses;
+// their vehicles, statuses and chases). "": the same.
+std::string NpcDomainApart(const Endpoint &h, const Endpoint &g) {
+  const auto guestId = g.You();
+  std::string apart;
+  const auto shownBy = [&](const Endpoint &e, p::PlayerId owner) {
+    return owner != guestId && (&e == &g || h.Links().Linked(owner, guestId));
+  };
+  std::set<p::NpcId> ids;
+  for (const auto *e : {&h, &g})
+    for (const auto &[npc, spawn] : e->SharedNpcs())
+      if (shownBy(*e, e->NpcOwner(npc)))
+        ids.insert(npc);
+  const auto value = [](const auto &map, p::NpcId npc) {
+    const auto it = map.find(npc);
+    return it == map.end() ? std::nullopt : std::optional{it->second};
+  };
+  for (const auto npc : ids) {
+    const bool inH = h.SharedNpcs().contains(npc) && shownBy(h, h.NpcOwner(npc));
+    const bool inG = g.SharedNpcs().contains(npc) && shownBy(g, g.NpcOwner(npc));
+    if (inH != inG) {
+      apart += std::format(" npc {}:{} (player {}'s)", npc, inH ? "host only" : "guest only",
+                           inH ? h.NpcOwner(npc) : g.NpcOwner(npc));
+      continue;
+    }
+    if (h.SharedNpcs().at(npc).record != g.SharedNpcs().at(npc).record)
+      apart += std::format(" npc {}:record", npc);
+    if (value(h.NpcHealths(), npc) != value(g.NpcHealths(), npc))
+      apart += std::format(" npc {}:health", npc);
+    if (value(h.NpcHolds(), npc) != value(g.NpcHolds(), npc))
+      apart += std::format(" npc {}:hold", npc);
+    if (h.NpcOwner(npc) != g.NpcOwner(npc))
+      apart += std::format(" npc {}:owner {}/{}", npc, h.NpcOwner(npc), g.NpcOwner(npc));
+    if (value(h.BossStates(), npc) != value(g.BossStates(), npc))
+      apart += std::format(" npc {}:boss", npc);
+  }
+  const auto carShown = [&](const Endpoint &e, p::TrafficId car) {
+    const auto owner = e.TrafficOwnerOf(car);
+    return e.SharedTraffic().contains(car) && owner != guestId &&
+           (&e == &g || h.Links().Linked(owner, guestId));
+  };
+  std::set<p::TrafficId> cars;
+  for (const auto *e : {&h, &g})
+    for (const auto &[car, spawn] : e->SharedTraffic())
+      if (carShown(*e, car))
+        cars.insert(car);
+  for (const auto car : cars) {
+    if (carShown(h, car) != carShown(g, car)) {
+      apart += std::format(" car {:#x}:{}", car, carShown(h, car) ? "host only" : "guest only");
+      continue;
+    }
+    const auto chase = [&](const Endpoint &e) {
+      const auto it = e.Chases().find(car);
+      return it == e.Chases().end() ? std::nullopt : std::optional{it->second};
+    };
+    if (chase(h) != chase(g))
+      apart += std::format(" car {:#x}:chase", car);
+  }
+  return apart;
+}
+
+// What a party must agree on, with the pair's graces: each guest against
+// the host as the golden traces' pairs are (EndpointRecords), every V's life
+// and presence on every game, the NPC domain each guest shows, one game per
+// NPC across all the worlds at every moment, and each guest's link (the
+// busiest 10 s each way; over the budget of netcode.md at the game's own
+// pace, a failed check).
+class PartyCheck {
+public:
+  explicit PartyCheck(float pace)
+      : m_pace(pace),
+        m_graceUs(static_cast<std::uint64_t>(8'000'000 / std::max(pace, 1.f)) + 4'000'000) {}
+
+  // games[0] hosts (nullptr: nobody hosts now), the rest are the guests
+  // (nullptr: not started yet).
+  void Tick(const std::vector<const Game *> &games, std::uint64_t nowUs) {
+    if (nowUs < m_nextUs)
+      return;
+    m_nextUs = nowUs + 250'000;
+    const auto *host = games.empty() ? nullptr : games.front();
+    const auto *h = host ? host->Wire() : nullptr;
+    if (!h || !h->IsJoined()) {
+      m_since.clear();
+      m_joinedUs.clear();
+      m_links.clear();
+      m_roster.clear();
+      return;
+    }
+    const auto hostId = h->You();
+    // The games in the session now, by player.
+    std::map<p::PlayerId, const Game *> in{{hostId, host}};
+    for (std::size_t i = 1; i < games.size(); ++i) {
+      const auto *g = games[i] ? games[i]->Wire() : nullptr;
+      if (g && g->IsJoined() && h->Players().contains(g->You()))
+        in[g->You()] = games[i];
+    }
+    // Whoever comes or goes, the session's own records heal again.
+    std::set<p::PlayerId> roster;
+    for (const auto &[player, game] : in)
+      roster.insert(player);
+    if (roster != m_roster) {
+      m_roster = roster;
+      m_joinedUs["the session"] = nowUs;
+    }
+    m_touched.clear();
+    const auto lifeOf = [](const Endpoint &e, p::PlayerId player) {
+      const auto it = e.Lives().find(player);
+      return it == e.Lives().end() ? p::Life::Up : it->second.life;
+    };
+    for (std::size_t i = 1; i < games.size(); ++i) {
+      const auto who = std::format("guest {}", i);
+      const auto *g = games[i] ? games[i]->Wire() : nullptr;
+      if (!g || !g->IsJoined() || !in.contains(g->You())) {
+        m_joinedUs.erase(who);
+        m_links.erase(who);
+        continue;
+      }
+      m_joinedUs.try_emplace(who, nowUs);
+      for (const auto &[what, same] : EndpointRecords(*h, *g))
+        Expect(who, what, same, {}, nowUs);
+      std::string lives;
+      for (const auto &[player, game] : in)
+        if (lifeOf(*h, player) != lifeOf(*g, player))
+          lives += std::format(" player {}:{} on the host, {} here", player,
+                               static_cast<int>(lifeOf(*h, player)),
+                               static_cast<int>(lifeOf(*g, player)));
+      Expect(who, "the players' lives", lives.empty(), lives, nowUs);
+      const auto domain = NpcDomainApart(*h, *g);
+      Expect(who, "the NPC domain it shows", domain.empty(), domain, nowUs);
+      Bandwidth(who, *games[i], in.size() - 1, nowUs);
+    }
+    // Each V's presence, as its own game keeps it, on every other game.
+    for (const auto &[owner, game] : in) {
+      const auto &mine = game->Wire()->Presences();
+      const auto own = mine.find(owner);
+      if (own == mine.end())
+        continue; // its endpoint does not keep its own
+      for (std::size_t i = 0; i < games.size(); ++i) {
+        const auto *e = games[i] ? games[i]->Wire() : nullptr;
+        if (!e || !e->IsJoined() || !in.contains(e->You()) || e->You() == owner)
+          continue;
+        const auto got = e->Presences().find(owner);
+        Expect(i == 0 ? std::string{"the session"} : std::format("guest {}", i),
+               std::format("player {}'s presence", owner),
+               got != e->Presences().end() && got->second == own->second, {}, nowUs);
+      }
+    }
+    // Regions (regions.md): one game per NPC at every moment, whoever hands
+    // what to whom, and no NPC that nobody runs or that the session's record
+    // gives to another game.
+    std::map<p::NpcId, p::PlayerId> runner;
+    std::string twice;
+    for (const auto &[player, game] : in)
+      if (const auto *world = game->World())
+        for (const auto &[npc, ours] : world->Npcs())
+          if (ours.Alive()) {
+            const auto [it, fresh] = runner.try_emplace(npc, player);
+            if (!fresh)
+              twice += std::format(" {} (players {} and {})", npc, it->second, player);
+          }
+    if (!twice.empty() && m_told.insert("twice").second)
+      m_findings.push_back("sim-check: party: two games run npc(s)" + twice + " at once");
+    std::string orphans;
+    for (const auto &[npc, spawn] : h->SharedNpcs()) {
+      const auto owner = h->NpcOwner(npc);
+      const auto game = in.find(owner);
+      if (game != in.end() && game->second->World() && !game->second->World()->Runs(npc))
+        orphans += std::format(" {}:player {}'s, not run", npc, owner);
+    }
+    for (const auto &[npc, player] : runner)
+      if (h->NpcOwner(npc) != player)
+        orphans += std::format(" {}:run by player {}, player {}'s", npc, player, h->NpcOwner(npc));
+    Expect("the session", "the NPCs' owners", orphans.empty(), orphans, nowUs);
+    // What was not looked at this round (its player left) starts again.
+    std::erase_if(m_since, [&](const auto &entry) { return !m_touched.contains(entry.first); });
+  }
+  const std::vector<std::string> &Findings() const { return m_findings; }
+  double UpKbps() const { return m_upKbps; }
+  double DownKbps() const { return m_downKbps; }
+
+private:
+  void Expect(const std::string &who, const std::string &what, bool same, const std::string &detail,
+              std::uint64_t nowUs) {
+    const auto key = who + ": " + what;
+    m_touched.insert(key);
+    const auto joined = m_joinedUs.find(who);
+    const auto session = m_joinedUs.find("the session");
+    if (same || (joined != m_joinedUs.end() && nowUs - joined->second < m_graceUs) ||
+        (session != m_joinedUs.end() && nowUs - session->second < m_graceUs)) {
+      m_since.erase(key);
+      return;
+    }
+    const auto [it, fresh] = m_since.try_emplace(key, nowUs);
+    if (nowUs - it->second < m_graceUs || !m_told.insert(key).second)
+      return;
+    m_findings.push_back(std::format("sim-check: party: {} differs for {:.1f} s{}", key,
+                                     static_cast<double>(nowUs - it->second) / 1e6,
+                                     detail.empty() ? "" : " (" + detail + ")"));
+  }
+
+  // A guest's link over 10 s (netcode.md: 256 kbit/s each way for a pair, a
+  // fight's NPCs half as much again down, each further player a V more).
+  void Bandwidth(const std::string &who, const Game &game, std::size_t others,
+                 std::uint64_t nowUs) {
+    auto &link = m_links[who];
+    const auto traffic = game.Wire()->Traffic();
+    if (link.sessions != game.Sessions() || link.others != others) {
+      link = Link{.sessions = game.Sessions(), .others = others, .fromUs = nowUs, .from = traffic};
+      return;
+    }
+    if (nowUs - link.fromUs < 10 * kSecond)
+      return;
+    const double seconds = static_cast<double>(nowUs - link.fromUs) / 1e6;
+    const auto delta = traffic - link.from;
+    const double up = net::WireKbps(delta, net::kSent, seconds);
+    const double down = net::WireKbps(delta, net::kReceived, seconds);
+    m_upKbps = std::max(m_upKbps, up);
+    m_downKbps = std::max(m_downKbps, down);
+    const double downBudget =
+        384. + 256. * static_cast<double>(std::max<std::size_t>(others, 1) - 1);
+    // (Faster than the game's pace, the goals' own messages come faster too.)
+    if (m_pace <= 1.f && (up > 256. || down > downBudget) && m_told.insert(who + " link").second)
+      m_findings.push_back(std::format(
+          "sim-check: party: {}'s link over {:.0f} s with {} other player(s): up {:.0f} kbit/s "
+          "(budget 256), down {:.0f} (budget {:.0f}): {}",
+          who, seconds, others, up, down, downBudget, net::Summary(delta, seconds, 5)));
+    link.fromUs = nowUs;
+    link.from = traffic;
+  }
+
+  float m_pace;
+  std::uint64_t m_graceUs, m_nextUs{};
+  struct Link {
+    std::uint32_t sessions{};
+    std::size_t others{};
+    std::uint64_t fromUs{};
+    net::Traffic from;
+  };
+  std::map<std::string, Link> m_links;
+  std::map<std::string, std::uint64_t> m_joinedUs, m_since;
+  std::set<p::PlayerId> m_roster;
+  std::set<std::string> m_told, m_touched;
+  std::vector<std::string> m_findings;
+  double m_upKbps{}, m_downKbps{};
+};
+} // namespace
+
+PartyResult RunParty(const PartyOptions &options, Coverage &coverage) {
+  PartyResult result;
+  auto personas = options.personas;
+  if (personas.size() < 2)
+    personas.resize(2, "companion");
+  if (personas.size() > 4)
+    personas.resize(4);
+  const auto guestCount = personas.size() - 1;
+  const auto say = [&](const std::string &line) {
+    if (options.log)
+      options.log(line);
+  };
+  const auto prefixed = [&](std::string prefix) -> std::function<void(const std::string &)> {
+    if (!options.log)
+      return {};
+    return [&, prefix](const std::string &line) { options.log(prefix + line); };
+  };
+  const auto optionsOf = [&](std::size_t index, std::uint64_t seed, std::uint16_t port) {
+    GameOptions game;
+    game.host = index == 0;
+    game.persona = personas[index];
+    game.seed = seed;
+    game.port = port;
+    game.timing = options.timing;
+    game.playDir = options.playDir;
+    game.pace = options.pace;
+    game.log = prefixed(index == 0 ? std::string{"host: "} : std::format("guest {}: ", index));
+    if (index < options.links.size())
+      game.link = options.links[index];
+    return game;
+  };
+  const auto fail = [&](const std::string &what) {
+    result.findings.push_back("sim-check: party: " + what);
+    ++result.checkFailures;
+    say("party: " + what);
+  };
+  // A game that is done with: what its referees and its own checks found.
+  const auto collect = [&](const Game &game) {
+    result.violations += game.Violations();
+    result.hints += game.Hints();
+    result.checkFailures += game.CheckFailures();
+    for (const auto &[rule, count] : game.Rules())
+      result.rules[rule] += count;
+    const auto findings = game.Findings();
+    result.findings.insert(result.findings.end(), findings.begin(), findings.end());
+    say(game.Summary());
+  };
+
+  std::string error;
+  auto host = std::make_unique<Game>(optionsOf(0, options.seed, 0), coverage);
+  if (!host->Start(error)) {
+    fail("the host did not start: " + error);
+    return result;
+  }
+  const auto port = host->Port();
+  std::vector<std::unique_ptr<Game>> guests(guestCount);
+  std::vector<bool> joined(guestCount), back(guestCount);
+  const auto began = std::chrono::steady_clock::now();
+  const auto elapsed = [&] {
+    return std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
+  };
+  PartyCheck check(options.pace);
+  bool quit = false, hostAgain = false;
+  double hostBackAt = 0.;
+  // The game of another release: its Hello says the protocol before ours.
+  const auto oldProtocol = static_cast<std::uint16_t>(p::kProtocolVersion - 1);
+  std::unique_ptr<Endpoint> stranger;
+  bool strangerDone = !options.stranger;
+  double strangerSince = 0.;
+
+  while (elapsed() < options.seconds && !g_stop) {
+    const double t = elapsed();
+    for (std::size_t i = 0; i < guestCount; ++i) {
+      const double at =
+          (i < options.joinAt.size() ? options.joinAt[i] : 0.15 * static_cast<double>(i)) *
+          options.seconds;
+      if (guests[i] || t < at)
+        continue;
+      guests[i] = std::make_unique<Game>(
+          optionsOf(i + 1, options.seed * 7919 + 1 + 104'729 * i, port), coverage);
+      if (!guests[i]->Start(error))
+        fail(std::format("guest {} did not start: {}", i + 1, error));
+    }
+    if (options.hostQuitsAt > 0. && !quit && host && t >= options.hostQuitsAt * options.seconds) {
+      quit = true;
+      say("party: the host quits");
+      host->Stop("the host quits");
+      collect(*host);
+      host.reset();
+      hostBackAt = t + 2.;
+    }
+    if (!host && t >= hostBackAt) {
+      host = std::make_unique<Game>(optionsOf(0, options.seed + 15'485'863, port), coverage);
+      if (!host->Start(error)) {
+        fail("the host could not host again: " + error);
+        host.reset();
+        break;
+      }
+      hostAgain = true;
+      say("party: the host hosts again");
+    }
+    if (host)
+      host->Step(1ms);
+    std::vector<const Game *> games{host.get()};
+    for (std::size_t i = 0; i < guestCount; ++i) {
+      if (guests[i]) {
+        guests[i]->Step(1ms);
+        const bool in = host && guests[i]->Joined() && guests[i]->Wire() && host->Wire() &&
+                        host->Wire()->Players().contains(guests[i]->Wire()->You());
+        joined[i] = joined[i] || in;
+        back[i] = back[i] || (in && hostAgain);
+      }
+      games.push_back(guests[i].get());
+    }
+    check.Tick(games, net::NowUs());
+    // A game one protocol behind knocks, once somebody plays: refused in
+    // words, the session none the worse.
+    if (!strangerDone && !stranger && host && host->Others() && t >= options.seconds / 3. &&
+        !quit) {
+      stranger = Endpoint::Join({.name = "old-release", .protocol = oldProtocol}, "127.0.0.1", port,
+                                error);
+      strangerSince = t;
+      if (!stranger) {
+        fail("the game of another release could not start: " + error);
+        strangerDone = true;
+      }
+    }
+    if (stranger) {
+      for (const auto &event : stranger->Update(0ms))
+        if (const auto *ended = std::get_if<events::Ended>(&event))
+          result.refusal = ended->reason;
+      if (result.refusal || t - strangerSince > 8.) {
+        const auto words = "refused: " + compat::RefusalForGuest(oldProtocol);
+        if (!result.refusal)
+          fail(std::format("a game of protocol {} was neither let in nor refused in 8 s",
+                           oldProtocol));
+        else if (*result.refusal != words)
+          fail(std::format("a game of protocol {} was told \"{}\", not \"{}\"", oldProtocol,
+                           *result.refusal, words));
+        else
+          say("party: the game of another release was refused in words");
+        stranger.reset();
+        strangerDone = true;
+      }
+    }
+  }
+  for (const auto &finding : check.Findings()) {
+    result.findings.push_back(finding);
+    ++result.checkFailures;
+    say("party: " + finding);
+  }
+  result.upKbps = check.UpKbps();
+  result.downKbps = check.DownKbps();
+  for (auto &guest : guests)
+    if (guest)
+      guest->Stop();
+  // The host hears the goodbyes before it goes.
+  if (host) {
+    for (int i = 0; i < 20; ++i)
+      host->Step(2ms);
+    host->Stop();
+    collect(*host);
+  }
+  for (std::size_t i = 0; i < guestCount; ++i) {
+    if (!guests[i])
+      continue;
+    collect(*guests[i]);
+    result.guestsJoined += joined[i] ? 1 : 0;
+    result.backAfterHost += back[i] ? 1 : 0;
+  }
+  return result;
+}
+
 // ---- tandem-peer sim, sim-fuzz ----
 namespace {
 template <class... Args> void Log(std::format_string<Args...> format, Args &&...args) {
@@ -1290,6 +1740,9 @@ int SimUsage(std::string_view error) {
                "  --seeds K          sim-fuzz: K pairs (default 10), personas by seed, from\n"
                "                     --first N (default 1)\n"
                "  --pair HOST:GUEST  sim-fuzz: these personas for every seed\n"
+               "  --players N        sim-fuzz: parties of 3 or 4 (a host, N-1 guests arriving\n"
+               "                     in turn, networks by seed, the host quitting and hosting\n"
+               "                     again, a game of another release refused); default 2\n"
                "  --quiet            sim-fuzz: only each pair's result and what it found\n";
   return 2;
 }
@@ -1309,6 +1762,7 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
   std::uint64_t seeds = 10, first = 1;
   bool roleGiven = false, quiet = false;
   std::string pairHost, pairGuest; // sim-fuzz --pair HOST:GUEST
+  std::size_t players = 2;         // sim-fuzz --players N
   std::optional<proto::Body> body; // sim --body
   std::string lookKeys;            // sim --look-keys
   std::filesystem::path traceDir;  // --trace-dir
@@ -1384,6 +1838,8 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
       ok = number(seeds);
     } else if (flag == "--first") {
       ok = number(first);
+    } else if (flag == "--players") {
+      ok = number(players) && players >= 2 && players <= 4;
     } else if (flag == "--pair") {
       const auto colon = value.find(':');
       pairHost = std::string(value.substr(0, colon));
@@ -1402,7 +1858,49 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
     const auto names = PersonaNames();
     Coverage coverage;
     std::uint32_t failed = 0;
-    for (std::uint64_t seed = first; seed < first + seeds && !g_stop; ++seed) {
+    for (std::uint64_t seed = first; seed < first + seeds && !g_stop && players > 2; ++seed) {
+      // A party (RunParty): its personas, networks and events by seed. One
+      // seed in three has the host quit and host again, one in two a game
+      // of another release at the door.
+      PartyOptions party{.seed = seed,
+                         .seconds = seconds,
+                         .pace = options.pace,
+                         .playDir = options.playDir,
+                         .hostQuitsAt = seed % 3 == 0 ? 0.6 : 0.,
+                         .stranger = seed % 2 == 0};
+      party.personas.clear();
+      std::string cast;
+      for (std::size_t i = 0; i < players; ++i) {
+        const auto &persona = names[(seed * (i + 1) + seed / names.size() + i) % names.size()];
+        party.personas.push_back(persona);
+        // Its network: every other game its persona's own, the rest a
+        // profile by seed.
+        const auto &[link, shape] = kPartyLinks[(seed / 7 + i * 3) % std::size(kPartyLinks)];
+        party.links.push_back((seed + i) % 2 == 0 ? std::optional{shape} : std::nullopt);
+        cast += std::format("{}{}{}", i == 0 ? "" : " ", persona,
+                            (seed + i) % 2 == 0 ? std::format("/{}", link) : "");
+      }
+      if (!quiet)
+        party.log = [](const std::string &line) { Log("{}", line); };
+      Coverage run;
+      const auto result = RunParty(party, run);
+      coverage.Merge(run);
+      const bool everyone = result.guestsJoined == players - 1 &&
+                            (party.hostQuitsAt == 0. || result.backAfterHost == players - 1);
+      const bool ok = everyone && result.violations == 0 && result.checkFailures == 0;
+      failed += ok ? 0 : 1;
+      Log("sim-fuzz: seed {} party {}{}{}: {} ({} violation(s), {} hint(s), {} failed check(s), "
+          "{} of {} guest(s) joined{}; busiest link up {:.0f} down {:.0f} kbit/s)",
+          seed, cast, party.hostQuitsAt > 0. ? ", the host quits" : "",
+          party.stranger ? ", another release knocks" : "", ok ? "ok" : "FAILED", result.violations,
+          result.hints, result.checkFailures, result.guestsJoined, players - 1,
+          party.hostQuitsAt > 0. ? std::format(", {} back after the host", result.backAfterHost)
+                                 : "",
+          result.upKbps, result.downKbps);
+      for (const auto &finding : result.findings)
+        Log("sim-fuzz:   {}", finding);
+    }
+    for (std::uint64_t seed = first; seed < first + seeds && !g_stop && players == 2; ++seed) {
       // Every pairing of personas comes round, each seed its own.
       const auto &hostPersona = pairHost.empty() ? names[seed % names.size()] : pairHost;
       const auto &guestPersona =

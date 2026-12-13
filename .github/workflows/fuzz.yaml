@@ -1,0 +1,136 @@
+name: Fuzz
+
+# Simulated games against each other (docs/architecture/sim.md): pairs and
+# parties of three and four, hundreds of seeds, from a tandem-peer built with
+# AddressSanitizer (`task sim:fuzz:asan`). A referee: or sim-check: finding,
+# a sanitizer report or a leak fails its shard; the log names the seed
+# (`tandem-peer sim-fuzz --first SEED --seeds 1 [--players N]` plays it again).
+on:
+  pull_request:
+    paths:
+      - core/**
+      - peer/**
+      - vendor/**
+      - CMakeLists.txt
+      - .github/workflows/fuzz.yaml
+  # Every night, other seeds each day.
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      seeds:
+        description: Seeds per shard (eight shards)
+        default: "25"
+      seconds:
+        description: Seconds per seed
+        default: "30"
+      first:
+        description: The first seed (each shard adds its own thousand)
+        default: "1"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: sim build (AddressSanitizer)
+    runs-on: ubuntu-latest
+    env:
+      CC: gcc-16
+      CXX: g++-16
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          fetch-depth: 0 # the build is named after the commit (core/CMakeLists.txt)
+
+      - uses: ./.github/actions/build-host
+
+      - name: Install the toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends g++-16 ninja-build
+
+      - uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/ccache
+          key: ccache-asan-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ccache-asan-
+
+      # task sim:fuzz:asan's build
+      - name: Configure
+        run: >-
+          cmake -S . -B build/asan -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          -DTANDEM_BUILD_PLUGIN=OFF -DTANDEM_BUILD_PEER=ON
+          "-DCMAKE_CXX_FLAGS=-fsanitize=address -fno-omit-frame-pointer"
+          -DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address
+
+      - name: Build
+        run: cmake --build build/asan --target tandem-peer
+
+      # A tarball: artifacts drop the executable bit.
+      - name: Pack the binary
+        run: tar -cf "$RUNNER_TEMP/sim-asan.tar" build/asan/peer/tandem-peer
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sim-asan
+          path: ${{ runner.temp }}/sim-asan.tar
+          retention-days: 3
+
+      - uses: ./.github/actions/build-report
+        if: ${{ !cancelled() }}
+
+      - uses: actions/cache/save@v6
+        if: ${{ !cancelled() }}
+        with:
+          path: ${{ runner.temp }}/ccache
+          key: ccache-asan-${{ github.run_id }}-${{ github.run_attempt }}
+
+  fuzz:
+    name: sim fuzz (${{ matrix.players }} players, shard ${{ matrix.shard }})
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { players: 2, shard: 0 }
+          - { players: 2, shard: 1 }
+          - { players: 2, shard: 2 }
+          - { players: 3, shard: 3 }
+          - { players: 3, shard: 4 }
+          - { players: 4, shard: 5 }
+          - { players: 4, shard: 6 }
+          - { players: 4, shard: 7 }
+    steps:
+      # The binary links GCC 16's libstdc++ and libasan.
+      - name: Install the runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends g++-16
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: sim-asan
+          path: ${{ runner.temp }}
+
+      - name: Unpack the binary
+        run: tar -xf "$RUNNER_TEMP/sim-asan.tar"
+
+      - name: Fuzz
+        env:
+          PLAYERS: ${{ matrix.players }}
+          SHARD: ${{ matrix.shard }}
+          SEEDS: ${{ inputs.seeds || '25' }}
+          SECONDS_EACH: ${{ inputs.seconds || '30' }}
+          FIRST: ${{ inputs.first || '1' }}
+          NIGHTLY: ${{ github.event_name == 'schedule' }}
+        run: |
+          # Other seeds each night: the day of the year, in millions.
+          if [ "$NIGHTLY" = true ]; then FIRST=$(( $(date +%-j) * 1000000 + 1 )); fi
+          first=$(( FIRST + SHARD * 1000 ))
+          echo "seeds $first..$(( first + SEEDS - 1 )), $SECONDS_EACH s each, $PLAYERS players"
+          build/asan/peer/tandem-peer sim-fuzz --players "$PLAYERS" --seeds "$SEEDS" \
+            --first "$first" --seconds "$SECONDS_EACH" --pace 4 --quiet
