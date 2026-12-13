@@ -2603,3 +2603,173 @@ entity; EntityID +8}, u8, …)`. [2.51-offline]
 - To check in game first: `story scene play` (params built by hand), a
   closed conversation option and a private scene's class (the load
   request), an NCPD pin's phase and track (openworld-guest).
+
+### 13.331 How a dialog line's lipsync clip reaches the face, and the two events that carry it outside a scene (2026-12-13, disassembled and decompiled 2.51 exe, 2.51 RTTI; not run)
+
+Continues §13.184 ("Playing a line"). Read statically with `tools/re` on
+the 2.51 exe (3.0.88.65183); the game was not run. Every fact below is
+[2.51-offline] (decompiled) unless tagged otherwise. Addresses are
+2.51's, each with its address-library hash.
+
+**§13.184's functions on 2.51**
+
+- Still hashed: the dialog line handler `0x142e80430` (844443047), the
+  per-actor lipsync load `0x142f13570` (1340945009, the lipmap lookup
+  inlined in it: 1565927048 is gone), the request's apply `0x142f75810`
+  (2037587860), the face component search `0x143998e40` (3044616019),
+  the controller's event table `0x1418ac130` (3626049085), queue-with-
+  target `0x1418b2c70` (3630771354), the `entSceneAnimSetEvent` handler
+  `0x1418b2ea0` (3789299141), `0x142f39f00` (1228418931), `0x142f39db0`
+  (2503290382). Gone (inlined or rebuilt): 3871310582, 1396581904,
+  508642749, 3786490785, 3759548164, 2745707719, 536495046, 3929361458, 3616166156.
+- `0x142f13570` reads the lipmap from `loader+0x188` (a load token, the
+  resource handle at token +0x28, checked `animLipsyncMapping`), binary
+  searches `scenePaths` (+0x48, `Uint64`) for the 8-byte scene key,
+  then `sceneEntries` (+0x58, 0x20 each: `actorVoiceTags` +0x0
+  `array:CRUID`, `animSets` +0x10 `array:raRef:animAnimSet`, a path
+  hash each) for the voicetag, and requests the set (`0x1403583e0`)
+  into the ring at `loader+0xF0`: as on 2.50. Where the scene key
+  (`instance+0xB8`) is written: not traced. A lipmap reachable without
+  a scene instance (a global, the localization manager): not traced.
+  V's voicetag: `scnPlayerActorDef.voicetagId` (+0x20, `scnVoicetagId`:
+  one `CRUID`), `locVoiceTag.id` (+0x30) in a `locVoiceTagListResource`;
+  what it is derived from: not traced.
+
+**The line's command**
+
+- The handler copies the `scnscreenplayDialogLine` (0x28, index
+  `screenplayLineId >> 8`) and, when the event's flags (`*arg3`) have
+  bit 1 and the override byte is 0, builds a play-animation command
+  with `0x142e824e0` (2459466634): 0xD0 bytes, vtable `0x1449299b0`
+  (dtor `0x142eb19f0`, 2397048884), pushed on the scene's command list
+  (64 inline pointers, count +0x200, overflow +0x208). One more per
+  `additionalSpeakers` entry.
+- Command layout: +0x18/+0x1C performer id (`id << 8 | 1`); **+0x20
+  `femaleLipsyncAnimationName`, +0x28 `maleLipsyncAnimationName`**;
+  +0x30…+0x44 six floats (two event times scaled by the constant at
+  `0x1449fef8c`, 0, 1.0, 0 or 1.0; meaning not decoded); +0x48…+0x4A
+  three bytes 1; +0x58 byte 1; **+0x60 the line's `locstringId`** (8
+  bytes); +0x78 a `scnAnimName` (0x48; `type` +0x30 `direct`, the
+  female name at +0x38); +0xC0 dword 1; +0xC4 float; +0xC8 byte; +0xCC
+  dword 0…2. The command has no execute slot (its vtable +0x18 only
+  appends it to its performer's list, `0x142d7e560`).
+- The scene's animation pass `0x142eae120` (2921076202) turns each
+  performer's play commands into 0xB0 entries (`0x142eb0fd0`,
+  2918194132: the name, the command's +0x20…+0x78, a duration from
+  `0x142f03790` or `0x140a04260` with the locstring id) and hands the
+  batch to a per-performer-kind table; only kind 0 has a handler,
+  **`0x142f04040` (1100816455; thunk `0x142f05570`, 419506411)**, the
+  other three slots are an empty function.
+
+**Playing: mixer-slot params, as anim graph custom data**
+
+- `0x142f04040` allocates an **`animMixerSlotParams`** (RTTI class,
+  0x70, vtable `0x1444a5c68`, no reflected property): +0x30 dword,
+  +0x34 flag byte, three arrays of 0x58-byte entries at +0x38, +0x48,
+  +0x58, +0x68 byte. `0x142f208d0` (2980327566) appends one entry per
+  command to the array at +0x38: a copy of the command's +0x20…+0x78,
+  then
+  - +0x00 `CName` the clip to play, +0x08 `CName` the other one: the
+    `scnAnimName`'s name (female) first; when +0x40 is not 0 and the
+    performer's byte +9 is 0, swapped (male first). That byte is
+    `(x+0x19) == 2` of an object of the scene context (+0x18 feeds
+    byte +8); which of body and `alwaysUseBrainGender` it is: not
+    traced.
+  - +0x10, +0x14 floats (shifted by a latency term when +0x40 is not
+    0), +0x18…+0x24 floats, +0x28…+0x2A three bytes, +0x38 byte
+    **facial** (the command's +0xC0 == 1), **+0x40 the locstring id
+    (not 0: a lipsync entry)**, +0x48 byte (name type reference or
+    container), +0x50 byte (name type dynamic).
+- The params go to the scene's per-entity store (`0x142ec83b0`,
+  3816564138: map at system +0x1E0; facial params, by the predicate
+  below, in the map at +0x60, the others at +0x0; a second batch for
+  the same entity is merged) and from there to the entity's
+  `entAnimationControllerComponent` with **`0x1418ae8f0` (1384980888):
+  `(controller, handle<animMixerSlotParams>*, bool)`**, the scene
+  passing 1. It takes the controller's spin byte (+0x1DB), gets the
+  controller's pending block (`0x1418b27a0`, 0xF0 bytes, at controller
+  +0xC8), appends the handle to the block's array +0xD0 (16-byte
+  handles, no duplicate), ORs the bool into block +0xE6 and sets
+  controller +0x1DA. What the bool changes, and the code that hands
+  the block's array to the animated components' graphs: not traced.
+- **`entAnimGraphCustomDataEvent`** (RTTI class, 0x50, `redEvent`,
+  vtable `0x144692e98`, no reflected property) reaches the same
+  function: the controller's event table registers `0x1418b2c30`
+  (2286886888) for it, which takes the handle at event +0x40 and calls
+  `0x1418ae8f0` with the bool 0. Other callers of `0x1418ae8f0` outside
+  scenes: `0x142a6ed80` (3732083290, an empty params to the controller
+  at its object's +0x280) and code at `0x1418e0ae2`…`0x1418e2560`.
+- Both mixer nodes listen for custom data of class
+  `animMixerSlotParams` (class pointer global `0x144fc34b8`, read at
+  `0x1407d8c25` and `0x1409040b8` where each node instance registers
+  its listener): `animAnimNode_MixerSlot` (0x150) and
+  **`animAnimNode_FacialMixerSlot`** (0x2D8, vtable `0x1444ac120`).
+- The facial node's listener `0x1407d1990` (3453694534) drops params
+  for which `0x1407b4d40` is false (true when params +0x68 is set or
+  any entry of the three arrays has +0x38 set), clears its lists
+  (`0x1407d1ab0`) and sorts each entry (`0x1407d1bd0`, 2154443964):
+  **+0x40 not 0: the node's one lipsync slot** (instance offset at node
+  +0x198); else +0x48 set: the list at node +0x1D8; else the three
+  bytes +0x28…+0x2A all set: the list at +0x1A8; else the list at
+  +0x1C0. A new batch replaces the previous one.
+- A slot is filled by `0x1407ce090` (3272485395): the clip is looked
+  up by name in the listener's anim-set context with `0x1409a0410`
+  (name, 1, 1, 0); **not found, the entry's second name is looked up**
+  (so both genders' names may be given); neither found, the slot keeps
+  index -1 and plays nothing. No other mouth movement is produced on
+  this path: no audio-driven or generic clip. RTTI has no class named
+  Viseme, JawOpen or a lipsync fallback; `animAnimNode_Sermo` (0x70)
+  and `animFacialSetup`'s sermo buffers are the facial pose solver.
+
+**Attaching sets by event (2.51)**
+
+- `entSceneAnimSetEvent` (0x58, `redEvent`, vtable `0x144692fa0`, no
+  reflected property): handler `0x1418b2ea0`: byte +0x50 set:
+  `0x1418b2c70(controller, &event+0x40, target = 0)`, which copies the
+  array (elements **0x18 bytes**; on 2.50 a set handle and a byte, not
+  re-read) and appends `{array, target}` (0x18) to controller +0xD8;
+  byte clear: `0x1418b2dd0` (2215521791) appends the array to
+  controller +0xE8. The scene's own call passes the face component as
+  target (§13.184); what a null target attaches to: not traced.
+
+**For co-op** [unverified: a path from the facts above, nothing run]
+
+- A plugin path exists on paper, two events on the puppet, no scene
+  instance: (a) the set: `entSceneAnimSetEvent` with the loaded
+  `animAnimSet` and byte +0x50 = 1, or `0x1418b2c70` (3630771354)
+  called with the face component (`0x143998e40`, 3044616019) as
+  target, as the scene does; (b) the clip:
+  `entAnimGraphCustomDataEvent` whose +0x40 handle is an
+  `animMixerSlotParams` with one entry in the array at +0x38: +0x00
+  `f_<string id>`, +0x08 `m_<string id>` (or the reverse), +0x38 = 1,
+  +0x40 = the line's string id, the floats and bytes as the dialog
+  handler writes them. Both classes are created through RTTI; every
+  field is a raw offset: a startup layout check on the classes' sizes
+  (0x58, 0x50, 0x70) is the least guard.
+- The set itself: the lipmap's `animSets` path hash for (scene key,
+  V's voicetag), loaded by the plugin. The scene key and a lipmap
+  outside a scene instance are not traced: the host's game runs the
+  scene and could send the set's path hash with the line (its loader's
+  lookup `0x142f13570`), or the key must be traced first.
+- To verify in a running game before any use, in this order:
+  1. the puppet has an `entAnimatedComponent` whose rig's
+     `trackNames[0]` is `faceEnvelope` (`tools/re/live.py anim`), and
+     that component's graph holds an `animAnimNode_FacialMixerSlot`;
+  2. on an NPC speaking in a scene: the controller's pending block
+     (+0xC8) array +0xD0 holds an `animMixerSlotParams` with the entry
+     layout above (the six floats' values, the bytes, +0x40);
+  3. the 0x18 element of the sets array (`entSceneAnimSetEvent` +0x40,
+     controller +0xD8) read on a scene actor;
+  4. custom data pushed with the bool 0 (the event's way) reaches the
+     face component's graph as the scene's bool 1 does;
+  5. a set queued with a null target is found by the facial node's
+     name lookup (else call `0x1418b2c70` with the face component);
+  6. the lipmap entry for a known scene: its key against the scene
+     file's path hash, V's voicetag against the scene's
+     `playerActors[].voicetagId`;
+  7. removal: the scene's remove (request vtable +0x10) was not
+     traced on 2.51; a set left on a puppet must be shown harmless or
+     removed.
+- Riskiest: (a) with a hand-built array element and an untraced
+  target, read by the animation jobs; the params of (b) are freed by
+  their handle and replaced by the next batch.

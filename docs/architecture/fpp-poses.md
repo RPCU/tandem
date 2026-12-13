@@ -153,6 +153,15 @@ or property missing turns it off (every pose read as unread: hidden).
   The scene system's own per-actor attachment is still to find with
   `tools/re`, in game: calling an engine function whose arguments were not
   seen run would risk the player's game.
+- **The way a line's clip reaches a face is read on 2.51, not run**
+  (§13.331): the scene pushes an `animMixerSlotParams` to the entity's
+  animation controller, heard by the face graph's
+  `animAnimNode_FacialMixerSlot`, which finds the clip by name in the
+  sets attached to it; `entAnimGraphCustomDataEvent` and
+  `entSceneAnimSetEvent` reach both steps without a scene. Three layouts
+  none of which is reflected, and the set's attach target, are unproven:
+  §13.331 lists what a running game must show first (whether the puppet
+  has a `faceEnvelope` face component with that node at all). Not built.
 - So each V line voiced on a puppet registers `v lipsync` (a fallback,
   an engine limit: its mouth does not follow the line); the scenarios
   where a V speaks declare it (`story-probe-pair`, `soak-host`,

@@ -254,6 +254,7 @@ found through this table, each number once.
 | 13.314 | RED4ext.SDK and Codeware on 2.51: the SDK's address table (25 hashes gone, 11 called by tandem.dll, `Handle_DecWeakRef` 0xE6CF17E4) and Codeware's 39 used gone hashes: moved, or inlined and rewritten | `re.md` |
 | 13.315 | An NPC's blood pool is the death task's `BloodPuddleEvent` 3 s after a death (humans, a quest's setting, not seated), the `npcBloodPuddle` effect under the Chest slot where the body is then; a brain-off proxy gets none of its own | `presence.md` |
 | 13.330 | A vehicle's lamps and dents from a script: the controller's light mask, the destruction grid set | `vehicles.md` |
+| 13.331 | How a dialog line's lipsync clip reaches the face on 2.51: the play command, `animMixerSlotParams` pushed to the controller (`0x1418ae8f0`), `animAnimNode_FacialMixerSlot`'s lipsync slot; `entAnimGraphCustomDataEvent` and `entSceneAnimSetEvent` carry both outside a scene; what is not traced | `story.md` |
 
 ## Top traps (one line each)
 
