@@ -27,6 +27,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -85,6 +86,9 @@ public:
   std::optional<proto::HostCard> Card() const { return m_card; }
   const Endpoint *Wire() const { return m_endpoint.get(); }
   std::uint32_t Sessions() const { return m_sessions; }
+  // Soak: the kinds of record the endpoint kept 20 s past their NPC, world
+  // vehicle or player (Endpoint::StaleRecords), and how many of each.
+  const std::map<std::string, std::uint32_t> &Soak() const { return m_soak; }
   std::string Summary() const;
 
 private:
@@ -126,6 +130,9 @@ private:
   std::vector<std::string> m_findings;
   std::uint32_t m_checkFailures{}, m_sessions{};
   std::map<std::string, std::uint64_t> m_flagged;
+  std::map<std::pair<std::string_view, std::uint64_t>, std::uint64_t> m_stale; // since when
+  std::set<std::pair<std::string_view, std::uint64_t>> m_staleTold;
+  std::map<std::string, std::uint32_t> m_soak;
   std::map<std::size_t, bool> m_undeliverable;
   std::optional<std::uint64_t> m_npcsApartUs;
   std::uint64_t m_rejoinAtUs{}, m_leaveAtUs{}, m_nextCheckUs{}, m_nextFaceUs{};
@@ -159,6 +166,7 @@ struct PairResult {
   bool joined{};
   std::uint32_t violations{}, hints{}, checkFailures{}, guestSessions{};
   std::map<std::string, std::uint32_t> rules;
+  std::map<std::string, std::uint32_t> soak; // Game::Soak, "host: " or "guest: " before each
   std::vector<std::string> findings;
 };
 PairResult RunPair(const PairOptions &options, Coverage &coverage);
@@ -194,6 +202,7 @@ struct PartyResult {
   std::optional<std::string> refusal; // what the stranger was told
   double upKbps{}, downKbps{};        // the busiest 10 s of a guest's link, each way
   std::map<std::string, std::uint32_t> rules;
+  std::map<std::string, std::uint32_t> soak; // Game::Soak, "host: " or "guest: " before each
   std::vector<std::string> findings;
 };
 PartyResult RunParty(const PartyOptions &options, Coverage &coverage);

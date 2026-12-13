@@ -18,7 +18,7 @@ library; tests in `tests/referee_test.cpp` and `tests/sim_test.cpp`).
 | talk | `talk.hpp` | a V's minor conversations, listened in on by the players near, and its private romances |
 | streets | `streets.hpp` | the world vehicles a game runs while it owns its area: traffic, parked and police cars, lights, chases, hand-overs |
 | personas | `persona.hpp` | companion, loner, chaos, speedrunner, partner |
-| game | `game.hpp` | one simulated game (endpoint, referee, models), `RunPair`, the command line |
+| game | `game.hpp` | one simulated game (endpoint, referee, models), `RunPair`, `RunParty` (3 or 4 games), the command line |
 | coverage | `coverage.hpp` | which message types crossed the wire, which feature paths were taken |
 
 ## The referee
@@ -341,6 +341,54 @@ spot shots are its strikes' `kStrikeWeakSpot`, drained in its own world).
 | `speedrunner` | fast travel, cars (summoned, driven remotely), the metro, Sandevistan, roams far | — |
 | `partner` | as `companion` (turrets, props, a camera, no remote drive), but never goes down by itself (downed by an NPC and not revived within a minute, it is out, then up beside its partner), pauses, hacks a car, calls or goes elsewhere: the bot of the player's own sessions (`tools/play-session.sh`), so it never stops their game (a V down blocks waiting) | — |
 
+## A party
+
+`sim::RunParty` (`sim-fuzz --players 3|4`): a host and two or three guests
+in one process, what a pair cannot play. The guests arrive in turn (guest k
+at 15 % of the run times k - 1: a join mid-session, into a world already
+fought in); each game plays through a network of its own, its persona's or
+one of `clean`, `wifi` (15 ms, 1 % lost), `far` (120 ms), `bad` (60 ms, 40 ms
+jitter, 6 % lost in bursts, 3 % reordered), by seed; one seed in three the
+host quits at 60 % of the run and hosts again 2 s later on the same port, a
+new world (the guests' games try again every 3 s, as the plugin does, and
+must all be back); one seed in two a game one protocol behind knocks a
+third into the run and must be told `compat::RefusalForGuest`'s words, the
+session none the worse. Chaos guests leave, vanish and return as in a pair.
+
+Every wire is refereed. `PartyCheck` (`game.cpp`) holds, with the pair's
+graces (again after anyone comes or goes): each guest to the host as the
+golden traces' pairs are (`sim::EndpointRecords`); every V's life on every
+guest and every V's presence on every game; the NPC domain each guest
+shows, record by record; one game per NPC across all the worlds at every
+moment (told at once), none that nobody runs or that the record gives to
+another; each guest's link over 10 s (the busiest is in the result; at the
+game's own pace, over 256 kbit/s up or 384 + 256 per further player down is
+a failed check: faster, the goals' own messages come faster too).
+`tests/sim_test.cpp` plays four for 26 s, all of the above in one run.
+
+## Soak
+
+What must hold however long a session lasts, checked in every simulated
+game:
+
+- **Nothing kept past its owner.** `Endpoint::StaleRecords`
+  (`core/src/endpoint_soak.cpp`) names every record kept per NPC, world
+  vehicle or player (68 kinds: health, holds, animations, owners,
+  hand-overs, encoders, statuses, chases, presences, lives…) whose NPC is
+  neither shared nor a body, whose vehicle or player the session no longer
+  has. One still there 20 s on is counted by kind (`sim-soak:` once a kind
+  a game; `sim-fuzz: soak:` the lot): kept for good, one more for every NPC
+  that streams out. A count, not yet a failure: "Findings" has the list.
+- **One owner per piece of state at every instant**: the pair's and the
+  party's "NPCs' owners" and "two games run npc(s)" checks, under
+  hand-overs, inheritance, rejoins and the host hosting again.
+- **Digests converge after loss**: `digest.diverged`, `digest.resync-loop`
+  on every wire, the `bad` network and chaos's (15 % lost) included.
+- **State applied once, one-shots never twice**: `Game::Applied`
+  ("Coverage"), `oneshot.*`.
+- **Bandwidth**: the party's link check above; `tests/budget_test.cpp`
+  has each stream's own budget.
+
 ## Running it
 
 - `tandem-peer sim --role host|join [ADDRESS[:PORT]] --persona P --seed N
@@ -372,8 +420,19 @@ sim:fuzz K=50`): K pairs of simulated games in one process over loopback,
   `sim --trace FILE`: its one endpoint's, as `tandem-peer`'s own (the
   golden traces `tools/scenario.sh` adds to every mock player: soak-host,
   soak-guest).
+  `--players 3|4`: parties ("A party") instead of pairs. Its last lines:
+  the coverage, `sim-fuzz: soak:` ("Soak"), the seeds that failed.
 - `task sim:fuzz:asan K=N` (`-- --seconds S`): the same seeds from a
   `tandem-peer` built with AddressSanitizer in `build/asan`.
+- **In CI** (`.github/workflows/fuzz.yaml`, "Fuzz"): that build, then eight
+  shards of 25 seeds of 30 s at pace 4 (three of pairs, two of three
+  players, three of four) on every pull request that touches `core/`,
+  `peer/` or `vendor/`, and every night with other seeds (the day of the
+  year in millions); by hand with its own seeds, count and length. A
+  finding, a sanitizer report or a leak fails its shard; its log names the
+  seed. The laptop builds nothing: CI's `core-build` artifact
+  (`build/linux/peer/tandem-peer`, a day) and `sim-asan` (three days) run
+  as they are (on NixOS through the loader, with GCC 16's `libstdc++`).
 - `task test` runs pairs headless (`tests/sim_test.cpp`: companion and
   companion, companion and chaos, speedrunner and loner, at four times the
   pace and with short digests) and expects no violation and no failed

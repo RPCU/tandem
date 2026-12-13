@@ -1272,6 +1272,13 @@ public:
   // The NPCs the host shares: host, its record; guest, its copy of it (what
   // its game must show as proxies, no more, no less).
   const std::map<proto::NpcId, proto::NpcSpawn> &SharedNpcs() const { return m_npcs; }
+  // Soak (endpoint_soak.cpp): the records kept per NPC, world vehicle or
+  // player that name one the session no longer has: its kind and its key.
+  struct Stale {
+    std::string_view what;
+    std::uint64_t key{};
+  };
+  std::vector<Stale> StaleRecords() const;
   // The bodies still lying there, by the game that speaks for each.
   const std::map<proto::NpcId, proto::PlayerId> &CorpseOwners() const { return m_corpseOwner; }
   // Guest: its digest checks so far. Host: the guests' requests it dropped

@@ -73,6 +73,7 @@ add_library(tandem_core STATIC
   src/endpoint_listen.cpp
   src/props.cpp
   src/endpoint_vehicles.cpp
+  src/endpoint_soak.cpp
   src/devices.cpp
   src/regions.cpp
   src/presence.cpp

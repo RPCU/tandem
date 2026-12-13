@@ -165,6 +165,8 @@ bool Game::Connect(std::string &error) {
   }
   m_scene = {};
   m_applied = {};
+  m_stale.clear();
+  m_staleTold.clear();
   // A game hosting on a relay says its host ID to each guest (HostCard): one
   // seed in two plays one.
   if (m_options.host && m_options.seed % 2 == 1) {
@@ -560,6 +562,23 @@ void Game::Route(Outbox &out, std::uint64_t nowUs) {
 void Game::Check(std::uint64_t nowUs) {
   if (!m_endpoint || !m_endpoint->IsJoined())
     return;
+  // Soak: what the endpoint still keeps of an NPC, a world vehicle or a
+  // player 20 s after the session let go of it is kept for good, one more
+  // for each that streams out (counted by kind, said once each).
+  {
+    std::set<std::pair<std::string_view, std::uint64_t>> stale;
+    for (const auto &record : m_endpoint->StaleRecords()) {
+      const std::pair key{record.what, record.key};
+      stale.insert(key);
+      const auto since = m_stale.try_emplace(key, nowUs).first->second;
+      if (nowUs - since < 20 * kSecond || !m_staleTold.insert(key).second)
+        continue;
+      if (++m_soak[std::string(record.what)] == 1)
+        Say(std::format("sim-soak: the endpoint keeps {} of {:#x}, gone 20 s ago", record.what,
+                        record.key));
+    }
+    std::erase_if(m_stale, [&](const auto &entry) { return !stale.contains(entry.first); });
+  }
   // Our world and the session's record of it, every second.
   if (const auto apart = m_world->Check(*m_endpoint); !apart.empty())
     Flag(apart, nowUs);
@@ -1263,6 +1282,8 @@ PairResult RunPair(const PairOptions &options, Coverage &coverage) {
   for (const auto *game : {&host, &guest}) {
     for (const auto &[rule, count] : game->Rules())
       result.rules[rule] += count;
+    for (const auto &[what, count] : game->Soak())
+      result.soak[(game == &host ? "host: " : "guest: ") + what] += count;
     const auto findings = game->Findings();
     result.findings.insert(result.findings.end(), findings.begin(), findings.end());
   }
@@ -1565,12 +1586,14 @@ PartyResult RunParty(const PartyOptions &options, Coverage &coverage) {
     say("party: " + what);
   };
   // A game that is done with: what its referees and its own checks found.
-  const auto collect = [&](const Game &game) {
+  const auto collect = [&](const Game &game, bool host) {
     result.violations += game.Violations();
     result.hints += game.Hints();
     result.checkFailures += game.CheckFailures();
     for (const auto &[rule, count] : game.Rules())
       result.rules[rule] += count;
+    for (const auto &[what, count] : game.Soak())
+      result.soak[(host ? "host: " : "guest: ") + what] += count;
     const auto findings = game.Findings();
     result.findings.insert(result.findings.end(), findings.begin(), findings.end());
     say(game.Summary());
@@ -1615,7 +1638,7 @@ PartyResult RunParty(const PartyOptions &options, Coverage &coverage) {
       quit = true;
       say("party: the host quits");
       host->Stop("the host quits");
-      collect(*host);
+      collect(*host, true);
       host.reset();
       hostBackAt = t + 2.;
     }
@@ -1689,12 +1712,12 @@ PartyResult RunParty(const PartyOptions &options, Coverage &coverage) {
     for (int i = 0; i < 20; ++i)
       host->Step(2ms);
     host->Stop();
-    collect(*host);
+    collect(*host, true);
   }
   for (std::size_t i = 0; i < guestCount; ++i) {
     if (!guests[i])
       continue;
-    collect(*guests[i]);
+    collect(*guests[i], false);
     result.guestsJoined += joined[i] ? 1 : 0;
     result.backAfterHost += back[i] ? 1 : 0;
   }
@@ -1858,6 +1881,7 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
     const auto names = PersonaNames();
     Coverage coverage;
     std::uint32_t failed = 0;
+    std::map<std::string, std::uint32_t> soak; // every seed's (Game::Soak)
     for (std::uint64_t seed = first; seed < first + seeds && !g_stop && players > 2; ++seed) {
       // A party (RunParty): its personas, networks and events by seed. One
       // seed in three has the host quit and host again, one in two a game
@@ -1885,6 +1909,8 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
       Coverage run;
       const auto result = RunParty(party, run);
       coverage.Merge(run);
+      for (const auto &[what, count] : result.soak)
+        soak[what] += count;
       const bool everyone = result.guestsJoined == players - 1 &&
                             (party.hostQuitsAt == 0. || result.backAfterHost == players - 1);
       const bool ok = everyone && result.violations == 0 && result.checkFailures == 0;
@@ -1919,6 +1945,8 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
       Coverage run;
       const auto result = RunPair(pair, run);
       coverage.Merge(run);
+      for (const auto &[what, count] : result.soak)
+        soak[what] += count;
       const bool ok = result.joined && result.violations == 0 && result.checkFailures == 0;
       failed += ok ? 0 : 1;
       Log("sim-fuzz: seed {} host {} guest {}: {} ({} violation(s), {} hint(s), {} failed "
@@ -1930,6 +1958,12 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
     }
     for (const auto &line : coverage.Report())
       Log("{}", line);
+    // Soak: what the endpoints kept 20 s past its NPC, vehicle or player.
+    std::string kept;
+    for (const auto &[what, count] : soak)
+      kept += std::format("{}{} x{}", kept.empty() ? "" : ", ", what, count);
+    Log("sim-fuzz: soak: {}", kept.empty() ? "no record outlived its NPC, vehicle or player by 20 s"
+                                           : "records kept 20 s past theirs: " + kept);
     Log("sim-fuzz: {} of {} seed(s) failed", failed, seeds);
     return failed == 0 ? 0 : 1;
   }
