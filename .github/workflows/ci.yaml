@@ -322,6 +322,11 @@ jobs:
       - name: Script times on one clock, not compared with the other
         run: python3 tools/scripts-clocks.py
 
+      # task wraps:check (without the game's scripts here: every wrap has
+      # its row, no row is stale)
+      - name: Wrapped vanilla methods, each recorded as it was read
+        run: python3 tools/scripts-wraps.py
+
       # task logic:check
       - name: Decision logic in core, not in new script functions
         run: python3 tools/scripts-logic.py

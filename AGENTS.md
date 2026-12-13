@@ -49,6 +49,7 @@ addresses, 192.0.2.x / 198.51.100.x / 203.0.113.x, and fake names).
 | `task menu:check`        | co-op menu: settings rows aligned, texts EN + FR, no dupes   |
 | `task threads:check`     | script hooks that may run on job threads only read and queue |
 | `task clocks:check`      | no script time on real time compared with one on world time  |
+| `task wraps:check`       | each wrapped vanilla method recorded as read; none changed   |
 | `task scripts:test`      | our scripts run in redscript-vm on tests/scripts, no game    |
 | `task logic:check`       | no new script function full of decisions: rules go in core   |
 | `task refs:check`        | script calls of ours and our TweakDB records exist           |
@@ -82,7 +83,7 @@ of memory); push the branch and read the run (Git, below). Locally, the
 cheap ones: `task relay:test` for `relay/`, `task pilot:test` for
 `tools/pilot/`, `task k8s:check` for `deploy/`,
 `task natives:check`, `task engine:check`, `task strings:check`, `task menu:check`,
-`task threads:check`, `task clocks:check`, `task logic:check`, `task refs:check`, `task names:check`, `task scenarios:check`,
+`task threads:check`, `task clocks:check`, `task wraps:check`, `task logic:check`, `task refs:check`, `task names:check`, `task scenarios:check`,
 `task degraded:check`, `task exceptions:check`, `task coverage:check` and `task docs:check`;
 `task scripts:check` for `scripts/` needs the game machine, or its cached base
 (`GAME_HOST=offline.invalid`), as does `task scripts:test`.
@@ -178,6 +179,13 @@ build slots) and copies the DLL, `.pdb` and `tandem-peer` back; then
   (`Entities.reds`), never `DynamicEntitySystem.DeleteEntity`: deleted
   before its stub exists, it is freed under the population system
   (`docs/research/engine/vehicles.md` §13.140).
+- **A wrap is written against one body of the game's method**: a new
+  `@wrapMethod` gets its row in `tools/scripts-wraps.known` once the
+  vanilla method is read (`tools/scripts-wraps.py write`); after a game
+  patch, `task wraps:check` (with the new `final.reds`,
+  `tools/scripts-decompile.sh -f`) lists every wrapped method whose body
+  changed: read each beside our wrap before writing the table again
+  (2.50 to 2.51: four, the menus' in `Coop.reds`).
 - **No script method defined twice** (look after every merge): redscript
   compiles a class with two definitions of one method silently, and the game
   then dies in the script VM (frozen after the loading screen) at its first

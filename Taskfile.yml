@@ -156,6 +156,11 @@ tasks:
     cmds:
       - python3 tools/scripts-clocks.py {{.CLI_ARGS}}
 
+  wraps:check:
+    desc: "Every vanilla method our scripts wrap is in tools/scripts-wraps.known as it was read; with the game's scripts as text, none changed since (-- --list; -- write)"
+    cmds:
+      - python3 tools/scripts-wraps.py {{.CLI_ARGS}}
+
   threads:check:
     desc: "Script hooks that may run on job threads only read, call the wrapped method and enqueue (also run by scripts:check; -- --list for every hook)"
     cmds:
@@ -371,6 +376,7 @@ tasks:
       - task: menu:check
       - task: threads:check
       - task: clocks:check
+      - task: wraps:check
       - task: names:check
       - task: logic:check
       - task: scenarios:check
