@@ -277,8 +277,12 @@ player's alone.
   story moment no longer wears `FistFight` or a shooting competition's
   restriction (`TandemRestrictions.IsShared`), so a watcher keeps its
   weapons and is never taken for a contestant.
-- **Open**: a watcher's quickhacks and takedowns on an opponent (vanilla
-  refuses the takedown to a wearer only); the opponent turning on a watcher
+- A watcher's quickhack effects and takedowns on an opponent are refused
+  by the NPC's owner as its hits are (`TandemNpcs.ApplyEffect`,
+  `TandemTakedowns.DuelOpponent`, 2026-12-13, by reading, not run: a
+  watcher's System Collapse ended the duel; vanilla refuses the takedown
+  to a wearer only).
+- **Open**: the opponent turning on a watcher
   who stands in its way; nothing ends a fist fight for a starter who leaves.
   Street races are joinable: "Races".
 - **Testing**: `tests/activity_test.cpp` (the sort kept, nothing held);
