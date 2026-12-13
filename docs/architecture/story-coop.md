@@ -271,10 +271,10 @@ options`, `story choices`, `scene privacy`, `interaction casts`). On
 - the audit's guesses: [`scripted-moments.md`](scripted-moments.md)'s rows
   become the probes' results, the "verify" rows closed or filed.
 
-## Open decisions for the user
+## Decided (the user, 2026-12-13)
 
-Each stated as recommended, with what was weighed against it; the plan
-assumes them. To be recorded as decided by the user at this file's review.
+Each as recommended, with what was weighed against it; the plan is built
+on them.
 
 1. **The host picks a dialogue's option, guests suggest** (as since
    2026-11-18). Not a vote (the host would wait, principle 2; a panel of
@@ -309,7 +309,7 @@ assumes them. To be recorded as decided by the user at this file's review.
 
 ## The plan
 
-On the decisions as recommended, in order of player value over
+Committed (the user, 2026-12-13), in order of player value over
 cost. Each step ends with scenarios in the
 regression set and its rows in `coverage.md`.
 

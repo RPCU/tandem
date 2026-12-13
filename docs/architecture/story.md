@@ -1,6 +1,6 @@
 # Story
 
-The experience this builds towards, its principles, costs, open decisions
+The experience this builds towards, its principles, costs, the user's decisions
 and plan: [`story-coop.md`](story-coop.md).
 
 ## Inside the plugin
