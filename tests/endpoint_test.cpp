@@ -3290,3 +3290,57 @@ TEST_CASE("enemy scaling: the host's rule reaches every game, late joiners too, 
   CHECK_FALSE(scaling::RuleOf(b->Rules()).on);
   CHECK(scaling::For(4, scaling::RuleOf(b->Rules())).None());
 }
+
+TEST_CASE("connections that never say Hello do not keep the session's places") {
+  // Anyone who reaches the port can connect: five connections that only
+  // ping held every place of a host (kMaxGuests and the spares) for as long
+  // as they liked, nobody could join, and the host was told nothing.
+  const auto port = NextPort();
+  std::string error;
+  auto host = Endpoint::Host({"Vee"}, port, error,
+                             {.timeout = 2000ms, .takeover = 400ms, .helloWait = 300ms});
+  REQUIRE_MESSAGE(host, error);
+  std::vector<std::unique_ptr<net::Session>> strangers;
+  for (std::size_t i = 0; i < kMaxGuests + kSpareConnections; ++i) {
+    strangers.push_back(net::Session::Connect("127.0.0.1", port, error, 2000ms));
+    REQUIRE_MESSAGE(strangers.back(), error);
+  }
+  std::size_t connected = 0, closed = 0;
+  const auto turn = [&] {
+    host->Update(1ms);
+    for (auto &stranger : strangers)
+      for (const auto &event : stranger->Poll(0ms)) {
+        connected += event.kind == net::Event::Kind::Connected;
+        closed += event.kind == net::Event::Kind::Disconnected;
+      }
+  };
+  auto deadline = std::chrono::steady_clock::now() + test::Patience(3s);
+  while (connected < strangers.size() && std::chrono::steady_clock::now() < deadline)
+    turn();
+  REQUIRE(connected == strangers.size());
+  // Every place is taken: each is closed once its Hello is overdue...
+  deadline = std::chrono::steady_clock::now() + test::Patience(3s);
+  while (host->StrangersDropped() < strangers.size() && std::chrono::steady_clock::now() < deadline)
+    turn();
+  CHECK(host->StrangersDropped() == strangers.size());
+  CHECK(host->Players().size() == 1);
+  // ...and a guest joins.
+  auto guest = Endpoint::Join({"Jackie"}, "127.0.0.1", port, error);
+  REQUIRE_MESSAGE(guest, error);
+  deadline = std::chrono::steady_clock::now() + test::Patience(3s);
+  while (!guest->IsJoined() && std::chrono::steady_clock::now() < deadline) {
+    turn();
+    guest->Update(1ms);
+  }
+  CHECK(guest->IsJoined());
+  CHECK(host->Players().size() == 2);
+  // A welcomed guest is nobody's stranger: it stays past the wait.
+  deadline = std::chrono::steady_clock::now() + 600ms;
+  while (std::chrono::steady_clock::now() < deadline) {
+    turn();
+    guest->Update(1ms);
+  }
+  CHECK(guest->IsJoined());
+  CHECK(host->StrangersDropped() == strangers.size());
+  CHECK(closed <= strangers.size());
+}

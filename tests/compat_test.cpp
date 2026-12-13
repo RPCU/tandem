@@ -5,6 +5,7 @@
 #include "slowdown.hpp"
 #include "tandem/compat.hpp"
 #include "tandem/endpoint.hpp"
+#include "tandem/names.hpp"
 
 #include <doctest/doctest.h>
 
@@ -354,6 +355,43 @@ TEST_CASE("a host without Phantom Liberty takes nobody, and both are told") {
   CHECK(*refusal.guest == "refused: " + std::string(compat::kExpansionHostLacks));
   CHECK(*refusal.host == compat::ExpansionRefusalForHost("Jackie", true));
   CHECK(host->Players().size() == 1);
+}
+
+TEST_CASE("a refused stranger's name and build are shown as a session shows names") {
+  // Anyone who reaches the port can say Hello: what it calls itself goes on
+  // the host's screen and in its log only cleaned (16 characters, no control
+  // characters; its build printable ASCII, 32 at most).
+  auto host = Endpoint::Offline({"Vee"}, true);
+  REQUIRE(host->OfflineSession());
+  const std::string name = "Jackie\n\x1b[31m" + std::string(4000, 'x');
+  const std::string build = "0.1.0\r\n<b>" + std::string(4000, 'y');
+  const auto refusedAs = [&](proto::Hello hello) {
+    std::optional<events::JoinRefused> refused;
+    host->OfflineSession()->Inject({net::Event::Kind::Connected, 1, std::nullopt});
+    host->OfflineSession()->Inject(
+        {net::Event::Kind::Received, 1, proto::Message(std::move(hello))});
+    for (const auto &event : host->Update(0ms))
+      if (const auto *said = std::get_if<events::JoinRefused>(&event))
+        refused = *said;
+    host->OfflineSession()->Inject({net::Event::Kind::Disconnected, 1, std::nullopt});
+    host->Update(0ms);
+    return refused;
+  };
+  const auto shown = names::Sanitize(name);
+  CHECK(names::Length(shown) <= names::kMaxLength);
+  const auto newer = static_cast<std::uint16_t>(proto::kProtocolVersion + 1);
+  const auto version = refusedAs({.version = newer, .name = name, .gameVersion = build});
+  REQUIRE(version);
+  CHECK(version->name == shown);
+  CHECK(version->notice == compat::RefusalForHost(shown, newer, compat::Printable(build)));
+  CHECK(version->notice.size() < 300);
+  CHECK(version->notice.find_first_of("\r\n\x1b") == std::string::npos);
+  const auto expansion = refusedAs({.name = name, .flags = 0});
+  REQUIRE(expansion);
+  CHECK(expansion->name == shown);
+  CHECK(expansion->notice == compat::ExpansionRefusalForHost(shown, false));
+  CHECK(compat::Printable("3.0.88\t\xc3\xa9" + std::string(100, '1')).size() == 32);
+  CHECK(compat::Printable("0.3.0+2fa03ca") == "0.3.0+2fa03ca");
 }
 
 TEST_CASE("a Hello of another version is recognised even when its layout is not ours") {

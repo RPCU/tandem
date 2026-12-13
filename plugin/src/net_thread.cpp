@@ -124,7 +124,7 @@ struct NetThread::Impl {
       endpoint.SetTap({});
       log::Info("recording: {} stopped, {} messages, {:.1f} s ({})", recordingName,
                 recorder.Count(), static_cast<double>(recorder.LastUs()) / 1e6,
-                recorder.Path().string());
+                log::Shown(recorder.Path()));
       recorder.Close();
     }
     if (name.empty())
@@ -142,7 +142,7 @@ struct NetThread::Impl {
     for (const auto &message : endpoint.LocalSnapshot())
       recorder.Add(endpoint.HostNowUs(), message);
     Tap(endpoint);
-    log::Info("recording: {} started ({})", name, path.string());
+    log::Info("recording: {} started ({})", name, log::Shown(path));
   }
 
   // Something serious, on screen (System.reds shows it the game's way), at
@@ -372,7 +372,7 @@ struct NetThread::Impl {
         log::Warn("golden: {}", golden->Error());
         golden.reset();
       } else {
-        log::Info("golden: tracing this session to {}", path.string());
+        log::Info("golden: tracing this session to {}", log::Shown(path));
       }
     }
     if (config.role == Config::Role::Host && relay && hostKey)
@@ -630,9 +630,14 @@ struct NetThread::Impl {
               } else if constexpr (std::is_same_v<E, events::SubstitutesFrom>) {
                 ModRecords::Get().OnSeen(e);
               } else if constexpr (std::is_same_v<E, events::JoinRefused>) {
+                // Anyone who reaches the port is refused as often as it asks,
+                // under as many names: what is kept and shown of it is bounded
+                // (a notice every 5 s at most, 64 notes in the report).
                 runtime.NoteDifference(e.notice);
-                summary.notes.push_back(e.notice);
-                Notice("refused " + e.name, e.notice);
+                if (summary.notes.size() < 64)
+                  summary.notes.push_back(e.notice);
+                if (notices.Allow("refused", net::NowUs(), 5'000'000))
+                  Notice("refused " + e.name, e.notice);
               } else if constexpr (std::is_same_v<E, events::RemoteState>) {
                 runtime.PushRemote(e.state, e.recovered);
               } else if constexpr (std::is_same_v<E, events::RemotePose>) {
