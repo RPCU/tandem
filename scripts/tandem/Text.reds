@@ -444,6 +444,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-proxy-respawned", "a shared NPC that vanished was spawned again");
     this.Text("Tandem-Degraded-Id-npc-state-polled", "an NPC's change of state was caught late");
     this.Text("Tandem-Degraded-Id-loot-not-shared", "dropped items were not shared");
+    this.Text("Tandem-Degraded-Id-vending-can", "a partner's vending machine can lay in a bag, not dropped by the machine");
     this.Text("Tandem-Degraded-Id-record-substituted", "something from another player's mods is shown otherwise here");
     this.Text("Tandem-Degraded-Id-look-not-received", "a player sent no look: a stand-in body");
     this.Text("Tandem-Degraded-Id-stand-in-look", "a player's look could not be applied: a stand-in body");
@@ -1079,6 +1080,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-proxy-respawned", "un PNJ partagé disparu a été recréé");
     this.Text("Tandem-Degraded-Id-npc-state-polled", "un changement d'état d'un PNJ a été détecté en retard");
     this.Text("Tandem-Degraded-Id-loot-not-shared", "des objets lâchés n'ont pas été partagés");
+    this.Text("Tandem-Degraded-Id-vending-can", "la canette d'un distributeur d'un partenaire était dans un sac, pas lâchée par la machine");
     this.Text("Tandem-Degraded-Id-record-substituted", "un élément des mods d'un autre joueur est affiché autrement ici");
     this.Text("Tandem-Degraded-Id-look-not-received", "un joueur n'a envoyé aucune apparence : corps de substitution");
     this.Text("Tandem-Degraded-Id-stand-in-look", "l'apparence d'un joueur n'a pas pu être appliquée : corps de substitution");

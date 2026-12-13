@@ -37,21 +37,21 @@ minute; last: only side by side).
 | 14 | Explosive barrels, mines | same (not run in game) | host's word (exploded); the blast is each game's copy, hurting its own V (`devices.md`) | — | devices (exploded) |
 | 15 | Explosions and fires: grenades, cars, barrels; burning cars | same moment, each game's own effect | a throw's copy ends where the real one ended (`combat-coverage.md`, Throws); a car's health and burning flag are state, its explosion runs once on every game (`traffic.md`); a grenade's ground fire is the copy's, hurting nobody | flames and smoke drawn per game: same place, not the same particles | spawned (wrecks: dead) |
 | 16 | Glass, signs, breakable covers | same (`pair-glass` passed in game 2026-11-28) | a break is told once, replayed by trigger or impulse (`devices.md`, Glass); a named part or node instance in our world breaks at once whatever its distance (built 2026-12-11, not run in game: `pair-glass-far`), a nameless piece once our V is within 120 m; the session's record for who was not there | the pieces fall differently; a nameless piece (the world's own geometry) whole until the partner's V comes within 120 m | glass |
-| 17 | Lightning and thunder; rain's build-up and puddles | partly | the weather state is the host's (`world.md`); a guest blends to it over 10 s while the host's own cycle took its own time; strikes are each game's random | a flash and thunder on one screen; puddles drying at another pace after a change | world (rain, puddles, moisture) |
+| 17 | Lightning and thunder; rain's build-up and puddles | same (built, not run in game) | the weather state is the host's (`world.md`); the wetness its rain built up too: the host's moisture and puddles in `World`, a guest's set to them when 0.02 off, its weather system carrying on from there (`world.md`, "Rain", research §13.341); no open-world weather state strikes lightning (§13.342) | nothing once set; between two words (10 s) both games wet and dry with the same rain | world (rain, puddles, moisture) |
 | 18 | Time of day, sun, shadows | same | the host's clock; a guest set back only when more than 60 game seconds off (`World.reds`) | nothing; timetables (city lights, shop shutters) switch up to ~7 s apart | world (time, lights) |
 | 19 | Weather, fog, rain | same | the host's weather state by name, kept against other mods (`World.reds`) | nothing once blended | world |
 | 20 | NCPD scanner crimes, hustles, open-world activities, Dogtown's too | same while grouped (not run in game) | the world of the group's leader: the host's while grouped (its game runs the activity, its done set `OpenWorldDone`), a guest's own apart; a grouped guest's own activity phases wait, its pins show the host's state the engine's way for the session only, a finish seen with the host is credited in its ledger (`story.md`, "Open-world activities"); the NPCs on site follow row 10; Dogtown's by the same rules (its sandbox activities and world encounters as the NCPD scanner's, its open world running on a guest as the city's, Mr. Hands' gigs as the city's gigs; its airdrops' and car deliveries' pins are never done, so not mirrored) | — once run; an activity community already active in a guest's save still spawns its people (shown per row 10) | not readable (quest state); the pins: `cmd story activity MARKER` on each game |
-| 21 | Radio in a car; music | partly | the driver's station (`vehicles.md`, Radio); no playback position, the song asked for best effort; combat music each game's own by its own detection | the same station, another moment of the song | spawned (radio) |
-| 22 | Billboards, holograms, ad screens | partly | on, off, broken: host's word like any device; what they show and when they cycle: each game's | another ad on the same screen | devices (status) |
+| 21 | Radio in a car; music | partly | the driver's station (`vehicles.md`, Radio); the song asked for best effort; combat music each game's own by its own detection; no playback position: nothing in the scripts reads or seeks one (research §13.43), a seek would be the audio engine's, not looked for yet | the same station, another moment of the song unless it just began | spawned (radio) |
+| 22 | Billboards, holograms, ad screens | partly | on, off, broken: host's word like any device; which ad and when it cycles: the native ad widget's (`AdvertisementWidgetComponent`, `worldAdvertisementNode`: an ad group's record, no script lever; whether its pick is the same on two games is not measured) | maybe another ad on the same screen | devices (status) |
 | 23 | Screens, TVs, radios in rooms | same (not run in game) | host's station (`devices.md`, `MediaDeviceControllerPS`) | — | devices (value: station) |
-| 24 | Wildlife: the cat, birds | partly | an animal that is an NPC is shared as one (the apartment's cat: `activities.md`); flocks are not entities | birds fly up on one screen only | spawned (NPCs) |
-| 25 | Vending machines, ATMs | partly | on, off, broken: host's; a sale is the buyer's (`devices.md`); the can a machine drops is on the buyer's game only | the partner's soda never lands | devices |
+| 24 | Wildlife: the cat | same (the animals there are) | an animal that is an NPC is shared as one (the apartment's cat: `activities.md`); the game has no bird flocks (no class, no entity: research §13.342) | — | spawned (NPCs) |
+| 25 | Vending machines, ATMs | same (built, not run in game) | on, off, broken: host's; a sale is the buyer's (`devices.md`); what it drops is a shared world item, dropped by every game's copy of the machine, kept by the first V to pick it up (`loot.md`, "A vending machine's sale", research §13.343); free drops (a hack's, an ice machine's) each game's | — once run | devices; `cmd loot` on each game |
 | 26 | Quest objects, scene props, interiors | same while grouped | host's quest prefabs loaded in a grouped guest's world (`story.md`, Quest prefabs); a guest's use of the host's objects asked of the host (Quest interactions) | — | placed, devices |
 | 26b | Areas and gates the story opens: the Watson lockdown, Dogtown's gate, the city the story's progress builds (vendors, characters, roadblocks, the metro) | same in the session (built, not run in game) | the host's world-visible facts (376, classified from the game data) set on every guest, whose own open world rebuilds the host's (`story.md`, "The host's world"); the story's own world nodes and variants not yet (`host world nodes`); the guest's save never holds it: every way out loads its own save (`progression.md`, "The trip home") | — once run; a node or variant only the story toggles stays the guest's | `cmd world facts` on each game |
 | 27 | Loot glow, containers, dropped weapons | different (by design) | each player rolls and loots their own (`loot.md`); a V's dropped items are shared | an emptied container still glows for the partner, as decided | not compared |
 | 28 | Vendors' stock | different (by design) | each player's own shop (`progression.md`, Vendors) | — | not compared |
 | 29 | Apartments: decorations, the gun wall | different (by design) | each player's own, from its own save (`activities.md`, V's homes) | a guest in the host's flat sees its own posters | not compared |
-| 30 | Fans, signs, idle animations, steam | different | each game's loops | nothing (a loop's phase) | not readable |
+| 30 | Fans, signs, idle animations, steam | different | each game's loops (animated meshes, effects, workspot idles: the engine's, no shared clock) | nothing (a loop's phase) | not readable |
 
 What is left out on purpose: each V's own HUD and menus, the scanner's
 view, time bubbles (`time.md`), a V's own body (`players.md`).
@@ -100,12 +100,19 @@ view, time bubbles (`time.md`), a V's own body (`players.md`).
    Dogtown's (2026-12-06) by the same classes as the city's. Left: running
    `openworld-guest`, `openworld-host` and `openworld-dogtown`; where the
    host's airdrop is, on a guest's map.
-9. **The host's world** (rows 10, 26b): built (`HostWorld`, protocol 31;
-   `HostWorldNodes`, protocol 33; not run in game): the world-visible facts,
-   the story's community entries, world nodes and prefab variants,
-   everywhere in the session; home by the guest's own save. Left: the run
-   (`hostworld-gates`, `hostworld-leave`, `hostworld-crash`,
-   `pair-hostworld-nodes`).
+9. **Ambient** (rows 17, 21, 22, 24, 25, 30; 2026-12-11): built (protocol
+   47, not run in game): the host's rain wetness on every guest
+   (`rain-wetness`, `pair-world`) and a vending machine's can dropped by
+   every game's machine (`vending-can`, `pair-vending-can`). Found: no
+   lightning and no bird flocks in the game (§13.342). Left: the radio's
+   playback position (the audio engine's), the ad screens' pick (native,
+   not measured), the loops' phase.
+10. **The host's world** (rows 10, 26b): built (`HostWorld`, protocol 31;
+    `HostWorldNodes`, protocol 33; not run in game): the world-visible facts,
+    the story's community entries, world nodes and prefab variants,
+    everywhere in the session; home by the guest's own save. Left: the run
+    (`hostworld-gates`, `hostworld-leave`, `hostworld-crash`,
+    `pair-hostworld-nodes`).
 
 ## The mod: every feature, the game's own way
 

@@ -35,7 +35,7 @@ tandem does, with the scenario that checks it in game.
 | Money | each player's own | that player's game | an item in V's inventory; bounties, shards and rewards pay the local player (§13.38.2, §13.38.5) | nothing needed |
 | Vendors: stock, prices, money | each player's own; the NPC is the world's | each player's game (`MarketSystem`, its save) | a vendor is created per entity whose record has a vendor id; the buyer is always `GetPlayer` (§13.38.5); the screen is bound to an entity, found by id (§13.80) | **built, not run in game**: beside another game's vendor, our own game's vendor of the same NPC opens (see "Vendors" below); scenario `vendor-guest` |
 | Ripperdocs, clothing stores | as vendors | each player's game | the same vendor, type ripperdoc; cyberware goes on the local V (§13.38.5); the hub shows the ripperdoc's tabs for a vendor of that type (§13.80) | as vendors; the new look reaches the others when the screen closes (the look resend, `activities.md`) |
-| Vending machines, drop points | each player's own device | each player's game | the game's own device, `GetPlayer` pays, the can is dropped in that game's world (§13.38.5, §13.80) | nothing needed (gig hand-ins stay the host's: its quests) |
+| Vending machines, drop points | each player's own device | each player's game | the game's own device, `GetPlayer` pays, the can is dropped in that game's world (§13.38.5, §13.80), and by every other game's copy of the machine (`loot.md`, "A vending machine's sale") | nothing needed (gig hand-ins stay the host's: its quests) |
 | Crafting, upgrading, disassembling | each player's own | that player's game | `CraftingSystem` holds one craft book, the local player's (§13.38.5) | nothing needed |
 | Stash | each player's own | that player's game | a device of the player's own world with its own inventory (§13.38.5) | nothing needed; reachable only in an apartment the player's own save has |
 | Owned vehicles (details: [`garage.md`](garage.md)) | each player's own garage; a partner drives one by its owner's word (`lend`) | that player's game | the native `VehicleSystem`, per save (§13.38.5) | was (a summoned car is its driver's; the others get a copy); built: lending, vehicles earned together credited in the ledger |
@@ -275,7 +275,7 @@ decided: a guest keeps its own vendors; `scripts/tandem/Vendors.reds`,
 
 Vending machines and drop points need nothing: they are devices of the
 guest's own world (`devices.md`), the purchase its money, the can dropped
-in its world for its V (§13.80).
+in its world for its V (§13.80) and shared as a world item (`loot.md`).
 
 Edge cases:
 

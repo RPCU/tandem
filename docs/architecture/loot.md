@@ -57,6 +57,20 @@
   session ends, its copies of the others' drops go. Mock player
   `--drop-item`, `--take-items`, `--remove-corpses`, `--loot-quest`;
   scenarios `loot-drop`, `loot-corpse`, `loot-quest`.
+  **A vending machine's sale** (research `devices.md` §13.343; built
+  2026-12-11, not run in game) is a world item too, with its machine
+  (`WorldItem.machine`, the machine's entity id; protocol 47): the
+  buyer's game drops it as vanilla does (`MarketSystem.OnDispenseRequest`
+  wrapped: a paid dispense that took our V's money) and sends it; every
+  other game has its own copy of that machine drop it, the machine's own
+  `SpawnItemDrop` from its inventory and its fall's sound
+  (`VendingMachine.TandemDropCopy`; no stock taken, nobody pays), and the
+  first V to pick one up keeps it, as a bag's stack. With no copy of the
+  machine within 30 m of our V 5 s after it was said, the can lies in a
+  bag where it fell (`vending can`, a fallback). Free drops (a quest's, a
+  hack's, an ice machine's) stay each game's. Test command `loot vend`
+  (our V buys the nearest machine's first item); scenarios `vending-can`,
+  `pair-vending-can`.
   **Not yet verified in game** (engine-knowledge §13.19): that a proxy's
   death rolls its loot and drops its weapon (a proxy whose brain went off
   before it drew its weapon may drop none), which class the drop bag is,

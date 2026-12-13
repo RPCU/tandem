@@ -345,6 +345,8 @@ public native struct TandemLootEvent {
   native let x: Float;
   native let y: Float;
   native let z: Float;
+  // 1: the vending machine that dropped it (none: a V's bag)
+  native let machine: EntityID;
 }
 
 // Down and out: someone reviving our V (Revive.reds).
@@ -482,7 +484,7 @@ public native class TandemNative extends IScriptable {
   public static native func SendTrafficHack(id: Uint32, hack: Int32, seconds: Float)
   public static native func TakeHackEvents() -> array<TandemHackEvent>
   public static native func NpcPuppetId(npc: Uint32) -> Uint32
-  public static native func SendWorldItem(token: Uint32, position: Vector4, records: array<TweakDBID>, seeds: array<Uint32>, quantities: array<Int32>)
+  public static native func SendWorldItem(token: Uint32, position: Vector4, records: array<TweakDBID>, seeds: array<Uint32>, quantities: array<Int32>, machine: EntityID)
   public static native func TakeWorldItem(id: Uint32, stack: Int32)
   public static native func TakeLootEvents() -> array<TandemLootEvent>
   public static native func SendSharedItem(kind: Int32, npc: Uint32, record: TweakDBID, seed: Uint32, quantity: Int32)

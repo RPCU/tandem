@@ -197,6 +197,7 @@ names of `engine-access.md`.
 | `proxy respawned` | degraded | fallback | `Npcs.reds` (`Check`, `Respawn`) | a proxy lost its body or did not wake up |
 | `npc state polled` | degraded | fallback | `NpcAnims.reds` `Sample` | a change the events missed, caught by the 2 s poll |
 | `loot not shared` | degraded | fallback | `Loot.reds` `Drop` | items dropped the game's usual way |
+| `vending can` | degraded | fallback | `Loot.reds` `SpawnCopies` (no copy of the machine within 30 m of our V, 5 s after its can was said) | another V's can lies in a bag where it fell, not dropped by the machine (`loot.md`) |
 | `record substituted` | degraded | fallback | `plugin/src/mods.cpp` (every substitute the resolver decides), `Npcs.reds` (an attack), `Loot.reds`, `Paint.reds`, `StatusVisuals.reds`, `Trade.reds` | another game's record unknown here (`mod-compat.md`) |
 | `look not received` | degraded | fallback | `System.reds` `StandIn` ("no look received") | a stand-in body; the mock player's case (allowed in every scenario) |
 | `stand-in look` | degraded | fallback | `System.reds` `StandIn` (a look that has no body, still no look) | a stand-in body, or hidden |

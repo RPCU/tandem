@@ -16,6 +16,9 @@
 //
 // What a V drops from its inventory on purpose is a shared world item, the
 // host's: it lies in every game and the first to pick a stack up keeps it.
+// So is what a vending machine drops for a V that bought it: the buyer's
+// game drops it as vanilla does, every other game has its own copy of the
+// machine drop it (the game's own drop and its sound, not a bag).
 // The dropper's game spawns its bag as vanilla does and sends it; the host
 // numbers it and every other game spawns a copy (the same records and
 // seeds) where it lies. Picking a stack up is immediate (no wait on the
@@ -34,7 +37,7 @@
 // rewards are Story.reds' (QuestReward: GiveReward, items, money, XP).
 //
 // tools/game.sh cmd loot | loot drop RECORD [N] | loot take | loot corpse
-// | loot share RECORD
+// | loot share RECORD | loot vend
 
 public class TandemWorldStack {
   public let record: TweakDBID;
@@ -54,8 +57,11 @@ public class TandemWorldItem {
   public let id: Uint32;
   public let token: Uint32;
   public let dropper: Uint32;
-  // Ours: dropped from our inventory, so its bag is the one vanilla spawned.
+  // Ours: dropped from our inventory (or bought at a machine), so its bag
+  // is the one vanilla spawned.
   public let ownDrop: Bool;
+  // The vending machine that dropped it (none: a V's bag).
+  public let machine: EntityID;
   public let position: Vector4;
   public let stacks: array<ref<TandemWorldStack>>;
   // Its bag in our world, once found.
@@ -295,8 +301,75 @@ public class TandemLoot extends ScriptableSystem {
     item.ownDrop = true;
     item.position = at;
     ArrayPush(this.m_items, item);
-    TandemNative.SendWorldItem(item.token, at, records, seeds, quantities);
+    TandemNative.SendWorldItem(item.token, at, records, seeds, quantities, EntityID.FromHash(0ul));
     TandemNative.Log(s"loot: we dropped \(ArraySize(item.stacks)) stack(s) (\(TandemNames.Of(records[0])) x\(quantities[0])...): shared, token \(item.token)");
+    return true;
+  }
+
+  // ---- what a vending machine drops for our V ----
+
+  // Our V's money (MarketSystem.OnDispenseRequest's wrap, below: before the
+  // sale, to tell a sale that went through).
+  public static func Money(game: GameInstance) -> Int32 {
+    let player = GetPlayer(game);
+    if !IsDefined(player) {
+      return 0;
+    }
+    return GameInstance.GetTransactionSystem(game).GetItemQuantity(player, MarketSystem.Money());
+  }
+
+  // A machine's sale went through (our V paid): what it dropped for us is a
+  // shared world item, numbered by the host; our own can is the one the
+  // machine dropped (found by Bind as our drop's bag is).
+  public static func Dispensed(owner: wref<GameObject>, id: ItemID, at: Vector4, before: Int32) -> Void {
+    let machine = owner as VendingMachine;
+    if !IsDefined(machine) || TandemNative.You() == 0u || !ItemID.IsValid(id) {
+      return;
+    }
+    let game = machine.GetGame();
+    if TandemLoot.Money(game) >= before {
+      return; // not paid: no sale (no money, sold out)
+    }
+    let loot = TandemLoot.Get(game);
+    if IsDefined(loot) {
+      loot.Share(machine, id, at);
+    }
+  }
+
+  private func Share(machine: ref<VendingMachine>, id: ItemID, at: Vector4) -> Void {
+    let item = new TandemWorldItem();
+    let stack = TandemLoot.StackOf(id, 1);
+    ArrayPush(item.stacks, stack);
+    let records: array<TweakDBID>;
+    let seeds: array<Uint32>;
+    let quantities: array<Int32>;
+    ArrayPush(records, stack.record);
+    ArrayPush(seeds, stack.seed);
+    ArrayPush(quantities, 1);
+    this.m_nextToken += 1u;
+    item.token = this.m_nextToken;
+    item.dropper = this.m_you;
+    item.ownDrop = true;
+    item.position = at;
+    item.machine = machine.GetEntityID();
+    ArrayPush(this.m_items, item);
+    TandemNative.SendWorldItem(item.token, at, records, seeds, quantities, item.machine);
+    TandemNative.Log(s"loot: machine \(TandemNative.EntityHex(item.machine)) dropped our \(TandemNames.Of(stack.record)): shared, token \(item.token)");
+  }
+
+  // Another V's purchase, dropped by our own copy of its machine: the
+  // machine's own drop (the item passes through its inventory, as vanilla's
+  // does) and its sound. False: no copy of the machine here.
+  private func DropFromMachine(item: ref<TandemWorldItem>) -> Bool {
+    let machine = GameInstance.FindEntityByID(this.GetGameInstance(), item.machine) as VendingMachine;
+    if !IsDefined(machine) {
+      return false;
+    }
+    for stack in item.stacks {
+      if !stack.taken {
+        machine.TandemDropCopy(TandemLoot.ItemOf(stack), item.position);
+      }
+    }
     return true;
   }
 
@@ -333,6 +406,7 @@ public class TandemLoot extends ScriptableSystem {
       item.id = event.id;
       item.dropper = event.player;
       item.position = new Vector4(event.x, event.y, event.z, 1.0);
+      item.machine = event.machine;
       ArrayPush(this.m_items, item);
       TandemNative.Log(s"loot: world item \(event.id) from player \(event.player) lies at (\(event.x), \(event.y), \(event.z)): \(event.stacks) stack(s)");
     }
@@ -532,7 +606,21 @@ public class TandemLoot extends ScriptableSystem {
       if !item.ownDrop && !item.spawned && IsDefined(this.FirstLeft(item)) && far >= 80.0 {
         this.Waiting(item, 1, s"\(far) m away");
       }
-      if !item.ownDrop && !item.spawned && IsDefined(this.FirstLeft(item)) && far < 80.0 {
+      // A machine's sale: our copy of the machine drops it; with none here
+      // 5 s on and our V within 30 m, the usual bag (a lesser path).
+      if EntityID.IsDefined(item.machine) && !item.ownDrop && !item.spawned && IsDefined(this.FirstLeft(item)) && far < 80.0 {
+        if this.DropFromMachine(item) {
+          item.spawned = true;
+          item.spawnedAt = now;
+          TandemNative.Log(s"loot: world item \(item.id) from player \(item.dropper): dropped by our machine \(TandemNative.EntityHex(item.machine))");
+        } else if far < 30.0 && now - item.seenAt >= 5.0 {
+          TandemDegraded.Fallback("vending can", s"world item \(item.id): no machine \(TandemNative.EntityHex(item.machine)) here: a bag where it fell");
+          item.machine = EntityID.FromHash(0ul);
+        } else {
+          this.Waiting(item, 3, "its machine is not in our world yet");
+        }
+      }
+      if !EntityID.IsDefined(item.machine) && !item.ownDrop && !item.spawned && IsDefined(this.FirstLeft(item)) && far < 80.0 {
         // The dropper's puppet; any remote player's; after 2 s our own V
         // (the item passes through its inventory, as our own drop would).
         let holder = this.HolderFor(item.dropper);
@@ -896,6 +984,27 @@ public class TandemLoot extends ScriptableSystem {
       } else {
         TandemNative.Log("loot take: no world item within 6 m");
       }
+    } else if Equals(command, "loot vend") {
+      // Buy the first item the nearest vending machine (within 6 m) sells,
+      // as its screen's purchase does.
+      let devices = TandemDevices.Get(game);
+      let best = IsDefined(devices) ? devices.NearestOf("vending", 6.0) as VendingMachine : null;
+      if !IsDefined(best) {
+        TandemNative.Log("loot vend: no vending machine within 6 m");
+        return;
+      }
+      let vendor = MarketSystem.GetInstance(game).GetVendor(best);
+      let stock: array<SItemStack>;
+      if IsDefined(vendor) {
+        stock = vendor.GetItemsForSale(false);
+      }
+      if ArraySize(stock) == 0 {
+        TandemNative.Log(s"loot vend: machine \(TandemNative.EntityHex(best.GetEntityID())) sells nothing");
+        return;
+      }
+      let id = stock[0].itemID;
+      best.TandemBuy(id);
+      TandemNative.Log(s"loot vend: bought \(TandemNames.Of(ItemID.GetTDBID(id))) at machine \(TandemNative.EntityHex(best.GetEntityID())), \(Vector4.Distance(best.GetWorldPosition(), player.GetWorldPosition())) m away, money \(TandemLoot.Money(game))");
     } else if Equals(command, "loot corpse") {
       // The nearest dead proxy's loot.
       let entities = GameInstance.GetDynamicEntitySystem();
@@ -932,7 +1041,7 @@ public class TandemLoot extends ScriptableSystem {
             left += 1;
           }
         }
-        TandemNative.Log(s"loot:   \(item.id) from player \(item.dropper)\(item.ownDrop ? " (ours)" : ""): \(left)/\(ArraySize(item.stacks)) stack(s) left, found \(EntityID.IsDefined(item.entity)), \(Vector4.Distance(item.position, player.GetWorldPosition())) m away");
+        TandemNative.Log(s"loot:   \(item.id) from player \(item.dropper)\(item.ownDrop ? " (ours)" : "")\(EntityID.IsDefined(item.machine) ? s" machine \(TandemNative.EntityHex(item.machine))" : ""): \(left)/\(ArraySize(item.stacks)) stack(s) left, found \(EntityID.IsDefined(item.entity)), \(Vector4.Distance(item.position, player.GetWorldPosition())) m away");
       }
     }
   }
@@ -1075,4 +1184,32 @@ protected cb func OnItemAddedToInventory(evt: ref<ItemAddedEvent>) -> Bool {
   let result = wrappedMethod(evt);
   TandemLoot.Added(this, evt.itemID, evt.itemData);
   return result;
+}
+
+// A vending machine's sale: what it drops for our V is shared
+// (TandemLoot.Dispensed). The market system's requests run on its tick.
+@wrapMethod(MarketSystem)
+private final func OnDispenseRequest(request: ref<DispenseRequest>) -> Void {
+  let before = request.shouldPay ? TandemLoot.Money(this.GetGameInstance()) : 0;
+  wrappedMethod(request);
+  if request.shouldPay {
+    TandemLoot.Dispensed(request.owner, request.itemID, request.position, before);
+  }
+}
+
+// Another V's purchase on our copy of the machine: dropped as the machine
+// drops a sale (Vendor.DispenseItemFromVendor), from the machine's own
+// inventory, with its fall's sound; its stock and our money untouched.
+@addMethod(VendingMachine)
+public func TandemDropCopy(id: ItemID, position: Vector4) -> Void {
+  let game = this.GetGame();
+  GameInstance.GetTransactionSystem(game).GiveItem(this, id, 1);
+  GameInstance.GetLootManager(game).SpawnItemDrop(this, id, position);
+  this.PlayItemFall();
+}
+
+// (test) `loot vend`: our V buys `id` as the machine's screen does.
+@addMethod(VendingMachine)
+public func TandemBuy(id: ItemID) -> Void {
+  this.DelayVendingMachineEvent(1.0, false, true, id);
 }

@@ -255,6 +255,9 @@ found through this table, each number once.
 | 13.315 | An NPC's blood pool is the death task's `BloodPuddleEvent` 3 s after a death (humans, a quest's setting, not seated), the `npcBloodPuddle` effect under the Chest slot where the body is then; a brain-off proxy gets none of its own | `presence.md` |
 | 13.330 | A vehicle's lamps and dents from a script: the controller's light mask, the destruction grid set | `vehicles.md` |
 | 13.331 | How a dialog line's lipsync clip reaches the face on 2.51: the play command, `animMixerSlotParams` pushed to the controller (`0x1418ae8f0`), `animAnimNode_FacialMixerSlot`'s lipsync slot; `entAnimGraphCustomDataEvent` and `entSceneAnimSetEvent` carry both outside a scene; what is not traced | `story.md` |
+| 13.341 | The rain's wetness: the weather runtime system's moisture (+0x100) and puddles (+0x104), built up and dried by its update from the area's rain and speeds, blended with a quest's override by the script getters; a value written there carries on | `time.md` |
+| 13.342 | No lightning in the open world's weather (nine states, three effects: rain, toxic rain, sandstorm), no bird flocks (no class, no entity): nothing to share | `time.md` |
+| 13.343 | A vending machine's sale: the purchase's dispense request, the drop by `SpawnItemDrop` from the machine on the buyer's game alone; free drops (quests, hacks, ice) | `devices.md` |
 
 ## Top traps (one line each)
 
