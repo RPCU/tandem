@@ -1,5 +1,8 @@
 # Story
 
+The experience this builds towards, its principles, costs, open decisions
+and plan: [`story-coop.md`](story-coop.md).
+
 ## Inside the plugin
 
 - **Where the story system's rules live** (2026-11-29): in core,
