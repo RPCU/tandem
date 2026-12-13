@@ -63,7 +63,9 @@ constexpr std::size_t kParkedOn = 0x9C;       // byte
 constexpr std::size_t kDisabledCount = 0x6D4; // u32: quests holding it off
 constexpr std::size_t kDisableSlot = 0x18;    // the request functions
 constexpr std::size_t kEnableSlot = 0x20;
-constexpr std::uint32_t kMaxManagers = 4;
+// Two slots, inline (+0x640, +0x648), then their count (+0x650): a third
+// would be read out of the count itself.
+constexpr std::uint32_t kMaxManagers = 2;
 // A manager's agents (0x18 bytes each: its place, its stub at +0x10), their
 // count and the lock both the walk and the cleanup take (vehicles.md §13.192).
 constexpr std::size_t kAgents = 0xD8;
