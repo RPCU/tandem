@@ -2749,9 +2749,11 @@ void Referee::Tick(std::uint64_t nowUs) {
                                        early.second.first, early.first));
     return true;
   });
-  // A listen-in body no word cast within a second (CheckListen).
+  // A listen-in body no word cast within 3 s (CheckListen: the cast is
+  // reliable, and resent after a loss; a second was too short on chaos's
+  // link, 15 % lost: sim-fuzz seed 167, 2026-12-13).
   std::erase_if(m_listenEarly, [&](const auto &early) {
-    if (nowUs - early.second <= 1'000'000)
+    if (nowUs - early.second <= 3'000'000)
       return false;
     Add("listen.not-cast", std::format("player {} sent npc {}'s body or face, not of its scene",
                                        early.first.first, early.first.second));
