@@ -889,7 +889,10 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
   }
   // A request reaches us only for an NPC our game runs; what is said of an
   // NPC is said by its owner, never of ours by another.
-  if (AsksOwner(message) && OwnerOf(NpcOf(message)) != m_self)
+  // (One we just gave away: the host passes requests on to us until our
+  // gift reaches it; they cross. sim-fuzz --players 3, 2026-12-13.)
+  if (AsksOwner(message) && OwnerOf(NpcOf(message)) != m_self &&
+      !m_gaveAway.contains(NpcOf(message)))
     Add("authority.not-owner", std::format("the host passed us {} for npc {}, which player {} runs",
                                            name, NpcOf(message), OwnerOf(NpcOf(message))));
   // (The host's record letting go of one of ours, NpcGone "away": nobody
@@ -1427,7 +1430,12 @@ void Referee::CheckSequence(p::PlayerId from, const p::Message &message) {
   // Sequenced by ENet: an older one never arrives, so a repeat was sent
   // twice. (A 1 after more: a game that started again, back under its old
   // id; the others are told nothing of it. sim-fuzz --players 3.)
-  const bool again = last != m_seqs.end() && seq->second == 1 && last->second > 1;
+  // On a guest, of another guest's stream the host passes on, any number
+  // back is that restart (its first ones may be lost: the stream is
+  // unreliable); the same number again is a repeat.
+  const bool again = last != m_seqs.end() && ((seq->second == 1 && last->second > 1) ||
+                                              (!m_host && seq->first != m_hostPlayer &&
+                                               seq->first != from && seq->second != last->second));
   if (last != m_seqs.end() && !again && NotNewer(seq->second, last->second))
     Add("oneshot.seq-repeated",
         std::format("{} {} of player {} after {}: sent twice, or numbered backwards",
