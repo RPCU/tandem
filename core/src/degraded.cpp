@@ -205,6 +205,10 @@ constexpr Info kCatalogue[] = {
     {"npc rarity", Degraded, State,
      "an NPC's copy keeps the rarity its own body got: boss bars, boss rules and the damage a "
      "rarity scales can differ from the game that runs it"},
+    // The rain's wetness (engine/weather.cpp).
+    {"rain wetness", Degraded, State,
+     "a guest's streets are as wet and its puddles as big as its own rain made them since it "
+     "joined, not the host's"},
     // A proxy's own shots reaching a guest's V (Shots.reds, SayRounds).
     {"shot rounds", Degraded, State,
      "an NPC proxy's own shots reach our V by another path than the one dropped at its shot: "

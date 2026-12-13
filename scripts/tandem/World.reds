@@ -1,5 +1,5 @@
-// The shared world (docs/architecture/world.md, milestone 4): the host's game time
-// and weather, followed by every guest. Weather by name through Codeware's
+// The shared world (docs/architecture/world.md, milestone 4): the host's game time,
+// weather and its rain's wetness, followed by every guest. Weather by name through Codeware's
 // WeatherSystem (engine-knowledge.md / coop-quests-world.md §8).
 
 public class TandemWorld {
@@ -68,7 +68,8 @@ public class TandemWorld {
     if this.m_lastSent > 0.0 && !changed && !jumped && now - this.m_lastSent < 10.0 {
       return;
     }
-    TandemNative.SendWorld(time, weather, GameInstance.GetTimeSystem(this.m_game).IsPausedState());
+    // With the rain's wetness as our weather system holds it (world.md, "Rain").
+    TandemNative.SendWorld(time, weather, GameInstance.GetTimeSystem(this.m_game).IsPausedState(), GameInstance.GetWeatherSystem(this.m_game));
     if this.m_lastSent == 0.0 || changed || jumped {
       TandemNative.Log(s"world: shared time \(time) s, weather \(NameToString(weather))");
     }
@@ -105,6 +106,9 @@ public class TandemWorld {
         this.m_timeOffset += host - ours;
         TandemNative.Log(s"world: time set to the host's (\(host) s, was \(ours) s)");
       }
+      // The rain's wetness, the host's: our weather system carries on from
+      // it (core weather::SetsWetness decides, the native logs at debug).
+      TandemNative.FollowRainWetness(GameInstance.GetWeatherSystem(this.m_game));
     }
     let weather = TandemNative.HostWeather();
     if !IsNameValid(weather) || Equals(weather, TandemWorld.Weather(this.m_game)) {

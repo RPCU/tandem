@@ -1,4 +1,4 @@
-# The shared world: time of day, weather, police, saves
+# The shared world: time of day, weather, rain, police, saves
 
 ## Inside the plugin
 
@@ -15,6 +15,21 @@
   (not yet run in game).
   Open: a guest whose own quest pins its clock (the guest's quest phases
   are to be suppressed: milestone 6) is corrected again every 10 s.
+- **Rain** (`World.reds`, `engine/weather.cpp`, core `weather.hpp`;
+  research `time.md` §13.341, §13.342; built 2026-12-11, not run in game):
+  how wet the streets are and how big the puddles have grown are the
+  weather system's own history of its rain, so a guest that joined or
+  blended into the host's weather had its own. `World` carries the host's
+  two values (`rainMoisture`, `rainPuddles`, 0..1; `proto::kNoWetness`
+  when its game cannot read them; protocol 46); at each `World` a guest
+  sets its own to the host's when more than 0.02 off
+  (`weather::SetsWetness`, `TandemNative.FollowRainWetness`), and its
+  weather system dries or wets them from there with the same rain. Engine
+  feature `rain wetness` (degradation of that name: its own history
+  stays). There is no lightning to share: no open-world weather state
+  strikes (§13.342). Mock player `--rain-wetness M,P`; scenarios
+  `rain-wetness`, `pair-world` (`compare world`: puddles and moisture
+  within 0.1).
 
 ## Open problems
 
