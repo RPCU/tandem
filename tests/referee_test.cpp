@@ -2332,6 +2332,24 @@ TEST_CASE(
   CHECK(Rules(guest) == std::vector<std::string>{"authority.not-owner"});
 }
 
+TEST_CASE("referee: an NPC's old owner's word may cross a move it never gave") {
+  auto host = Host();
+  const auto npc = regions::MakeNpcId(2, 5);
+  host.Received(2, proto::NpcSpawn{.npc = npc, .record = 1}, kSecond);
+  // Guest 2's world is rebuilt: we inherit its NPC, nobody asked it; what
+  // its game said of it as it let go (an upload failed) crosses that.
+  host.Sent(0, proto::NpcOwner{.npc = npc, .owner = 1}, 2 * kSecond);
+  host.Received(
+      2, proto::NpcHackState{.npc = npc, .player = 3, .action = 7, .step = proto::HackStep::Failed},
+      2 * kSecond + 100'000);
+  CHECK_FALSE(Broke(host, "authority.not-owner"));
+  // Long after, it no longer speaks for it.
+  host.Received(
+      2, proto::NpcHackState{.npc = npc, .player = 3, .action = 7, .step = proto::HackStep::Failed},
+      9 * kSecond);
+  CHECK(Broke(host, "authority.not-owner"));
+}
+
 TEST_CASE("referee: what another's game shows for our records is ours to hear") {
   auto guest = Guest();
   guest.Received(1, proto::Substitutes{.owner = 2, .seer = 3, .kinds = 1, .count = 2}, kSecond);

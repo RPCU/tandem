@@ -1008,7 +1008,19 @@ bool Endpoint::OnOwnerMessage(net::PeerId peer, proto::PlayerId player,
             auto theirs = awareness;
             std::erase_if(theirs.entries,
                           [&](const proto::NpcAwarenessEntry &entry) { return !owns(entry.npc); });
-            ShareNpc(theirs, player, peer);
+            // One sequence for every receiver, whoever the frame is from
+            // (as the NPC states above): a third player heard this owner's
+            // numbers between ours (sim-fuzz --players 3, 2026-12-13:
+            // oneshot.seq-repeated). Numbered when it goes to someone, so a
+            // pair's host counts as before.
+            bool numbered = false;
+            for (const auto &[to, other] : m_playerOfPeer)
+              if (to != peer && Sees(other, player)) {
+                if (!numbered)
+                  theirs.seq = ++m_awarenessSeq;
+                numbered = true;
+                Send(to, theirs);
+              }
             if (here)
               out.push_back(events::HostNpcAwareness{std::move(theirs)});
             return true;
@@ -1206,6 +1218,21 @@ bool Endpoint::OnRegionMessage(const proto::Message &message, std::vector<Sessio
             m_regionsRevision = regions.revision;
             m_regionsSent = regions.pairs;
             m_links.Set(regions);
+            // The bodies of a game we parted from go with its NPCs (the set
+            // the host sends with this names the living only): its word
+            // that a body went reaches only the games linked with it, so
+            // ours would lie there for the rest of the session (sim-fuzz,
+            // 2026-12-13: 6 of 240 seeds, "guest shows a body its owner let
+            // go"). As the host's own game drops them (OnLinksChanged).
+            for (auto body = m_corpseOwner.begin(); body != m_corpseOwner.end();) {
+              if (body->second == m_you || m_links.Linked(m_you, body->second)) {
+                ++body;
+                continue;
+              }
+              m_corpses.erase(body->first);
+              out.push_back(events::HostNpcGone{{.npc = body->first, .reason = proto::kGoneAway}});
+              body = m_corpseOwner.erase(body);
+            }
             NoteGroup(out);
             return true;
           },

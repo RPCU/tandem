@@ -1,5 +1,6 @@
 #include "tandem/sim/story.hpp"
 
+#include "tandem/hostworld.hpp"
 #include "tandem/pose.hpp"
 #include "tandem/sim/names.hpp"
 
@@ -20,6 +21,8 @@ std::uint32_t Hash32(const std::string &text) {
 constexpr const char *kDefaultStory = R"(# The sim's own quest: every story message once.
 0 snapshot 1000001:2 1000002:2 1000003:3
 1 tracked 1000002
+2 hostworld 3
+2 hostnodes 4
 3 journal 1000004 2 notify
 5 call judy 1
 5 await answer 8
@@ -32,6 +35,8 @@ constexpr const char *kDefaultStory = R"(# The sim's own quest: every story mess
 14 hub 501
 15 hide
 15 call judy 3
+16 hostworld 6
+16 hostnodes 8
 17 tier 4
 17 effect BaseStatusEffect.JohnnySicknessLow on
 22 effect BaseStatusEffect.JohnnySicknessLow off
@@ -209,6 +214,32 @@ std::optional<p::Message> StoryMessage(const StoryStep &step, std::uint64_t &las
         prefabs.prefabs = {0x3A11'0000'0000'0001ull, 0x3A11'0000'0000'0002ull};
       return prefabs;
     }
+    // The host's world (story-coop.md): its story's facts and journal
+    // entries by catalogue index, the whole state each time (the first N of
+    // each), and the world nodes and variants its facts show or hide.
+    if (step.verb == "hostworld" && !a.empty()) {
+      p::HostWorld world{.catalogue = hostworld::CatalogueHash()};
+      const auto count = static_cast<std::size_t>(std::stoul(a[0]));
+      const auto entries = hostworld::Entries();
+      for (std::size_t i = 0; i < count && i < hostworld::Facts().size(); ++i)
+        world.facts.push_back({.index = static_cast<std::uint16_t>(i),
+                               .value = static_cast<std::int32_t>(1 + i % 3)});
+      for (std::size_t i = 0; i < count && i < entries.size(); ++i)
+        world.entries.push_back(
+            {.index = static_cast<std::uint16_t>(i),
+             .phase = static_cast<std::uint8_t>(hostworld::PhasesOf(entries[i]).empty() ? 0 : 1)});
+      return world;
+    }
+    if (step.verb == "hostnodes" && !a.empty()) {
+      p::HostWorldNodes nodes{.catalogue = hostworld::CatalogueHash()};
+      const auto count = static_cast<std::size_t>(std::stoul(a[0]));
+      for (std::size_t i = 0; i < count && i < hostworld::Nodes().size(); ++i)
+        nodes.nodes.push_back(
+            {.index = static_cast<std::uint16_t>(i), .show = static_cast<std::uint8_t>(i % 2)});
+      for (std::size_t i = 0; i < count && i < hostworld::Variants().size(); ++i)
+        nodes.variants.push_back({.index = static_cast<std::uint16_t>(i), .show = 1});
+      return nodes;
+    }
     // A text in the phone's thread: a journal entry its readers may answer.
     if (step.verb == "text" && !a.empty())
       return p::Journal{.entries = {{Hash32(a[0]), 1, 1}}};
@@ -229,7 +260,8 @@ StoryDirector::StoryDirector(std::vector<StoryStep> steps, Coverage *coverage)
           "story.text-reply",  "story.dial",          "story.reward-nobody", "story.reward-once",
           "story.scene",       "story.scene-end",     "story.scene-line",    "story.scene-prop",
           "story.scene-place", "story.restrict",      "story.prefabs",       "story.text",
-          "story.unlock",      "story.actor-pose",    "story.camera",        "story.interact"})
+          "story.unlock",      "story.actor-pose",    "story.camera",        "story.interact",
+          "story.hostworld",   "story.hostnodes"})
       m_coverage->Declare(feature);
 }
 

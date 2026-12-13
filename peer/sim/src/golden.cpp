@@ -55,7 +55,18 @@ std::vector<std::pair<std::string, bool>> EndpointRecords(const Endpoint &h, con
   players("the players' links", [](const Endpoint &e) -> auto & { return e.CommsLinks(); });
   players("the players' waypoints", [](const Endpoint &e) -> auto & { return e.Waypoints(); });
   players("the players' activities", [](const Endpoint &e) -> auto & { return e.Activities(); });
-  players("the players' lives", [](const Endpoint &e) -> auto & { return e.Lives(); });
+  // Each V's life and flags, none said being up (a game keeps no "up" of a
+  // V it knows nothing of, nor a repeat's revision: the whole Vitals
+  // differed in 13 real sessions where both games showed the same life).
+  {
+    const auto lifeOf = [](const Endpoint &e, p::PlayerId player) {
+      const auto it = e.Lives().find(player);
+      return it == e.Lives().end() ? std::pair{p::Life::Up, std::uint8_t{0}}
+                                   : std::pair{it->second.life, it->second.flags};
+    };
+    out.emplace_back("the players' lives", lifeOf(h, hostId) == lifeOf(g, hostId) &&
+                                               lifeOf(h, g.You()) == lifeOf(g, g.You()));
+  }
   // Each NPC the guest is shown: its records as its owner keeps them.
   const auto npcs = [&](const std::string &what, const auto &of) {
     bool same = true;

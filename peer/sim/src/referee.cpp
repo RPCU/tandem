@@ -733,6 +733,10 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
     }
     // A guest speaks for the NPCs its game runs, and no others. (States may
     // lag a hand-over by a datagram: the endpoint drops those.)
+    // (What crossed a move its sender never gave moves nothing in the
+    // endpoint, nor in our record: an old owner's "gone" must not take the
+    // heir's NPC or vehicle out of it.)
+    std::size_t named = 0, crossedOnes = 0;
     if (p::ChannelOf(message) != p::Channel::State)
       for (const auto npc : OwnedBy(message)) {
         // A spawn: of its own range, or one it took over (its set again).
@@ -740,16 +744,21 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
         // after a hand-over), unless its word crossed the host's move.
         const bool spawn = std::holds_alternative<p::NpcSpawn>(message);
         const auto owner = OwnerOf(npc);
-        // (Its word that the NPC went, as its world was rebuilt, may cross
-        // the host's move of it to an heir: the host drops it.)
+        // (Its word on the NPC as its world was rebuilt, that it went, that
+        // an upload on it failed, may cross the host's move of it to an
+        // heir, which it never gave: the host drops it, as a vehicle's
+        // below. sim-fuzz seed 237, 2026-12-13: a guest's NpcHackState
+        // "failed" in the frame the host inherited its NPC.)
         const auto was = m_npcWas.find(npc);
-        const auto *went = std::get_if<p::NpcGone>(&message);
-        const bool crossed = went && went->reason == p::kGoneAway && was != m_npcWas.end() &&
-                             was->second.first == from && m_nowUs - was->second.second < 3'000'000;
+        const bool crossed = was != m_npcWas.end() && was->second.first == from &&
+                             m_nowUs - was->second.second < 3'000'000;
         const auto known = m_npcs.find(npc);
         const bool runByAnother = owner != from && known != m_npcs.end() && known->second.live;
-        if (crossed)
+        ++named;
+        if (crossed && owner != from) {
+          ++crossedOnes;
           continue;
+        }
         if (owner != from && (!spawn || regions::Announcer(npc) != from || runByAnother)) {
           Add("authority.not-owner",
               std::format("player {} sent {} about npc {}, which {}", from, name, npc,
@@ -775,7 +784,14 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
         Add("authority.not-owner", std::format("player {} sent {} about vehicle {:#x}, which "
                                                "player {} runs",
                                                from, name, *car, owner));
+      // (sim-fuzz --players 3, 2026-12-13: a guest's "gone" of its vehicle,
+      // crossing the host's gift of it to an heir, took the heir's vehicle
+      // out of our record: the heir's own word on it was then "not its".)
+      if (owner != from && crossed)
+        return;
     }
+    if (named > 0 && crossedOnes == named)
+      return;
     // A hand-over's state only from the vehicle's owner, or again from the
     // giver to the same receiver (the host asked again before its first
     // came: a slow link's resend). (Dropped by the endpoint: it moves

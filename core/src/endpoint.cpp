@@ -2114,6 +2114,8 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
                   .npc = gone.npc, .owner = proto::kNoPlayer, .was = m_you});
               return;
             }
+            // (Whose it was, before its record goes: its body is that game's.)
+            const auto owner = NpcOwnerOrAnnouncer(gone.npc);
             m_npcHolds.erase(gone.npc);
             m_npcOwner.erase(gone.npc);
             m_given.erase(gone.npc);
@@ -2126,18 +2128,31 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
               m_bossStates.erase(gone.npc);
               m_npcAttitudes.erase(gone.npc);
               m_npcRarities.erase(gone.npc);
-              // A body (dead, or knocked out) stays until its owner's goes.
-              if (gone.reason == proto::kGoneDead || gone.reason == proto::kGoneKnockedOut)
-                m_corpses[gone.npc] = gone.reason;
-              out.push_back(events::HostNpcGone{gone});
+              // A body (dead, or knocked out) stays until its owner's goes,
+              // or until we part from its owner (Regions, below): its
+              // owner's word that it went reaches only the games linked
+              // with it. One whose fall crossed that parting is no body
+              // here at all.
+              auto shown = gone;
+              if (gone.reason == proto::kGoneDead || gone.reason == proto::kGoneKnockedOut) {
+                if (owner != m_you && owner != proto::kNoPlayer && !m_links.Linked(m_you, owner)) {
+                  shown.reason = proto::kGoneAway;
+                } else {
+                  m_corpses[gone.npc] = gone.reason;
+                  m_corpseOwner[gone.npc] = owner;
+                }
+              }
+              out.push_back(events::HostNpcGone{shown});
             } else if (const auto body = m_corpses.find(gone.npc);
                        body != m_corpses.end() && npcs::BodyTakes(body->second, gone.reason)) {
               // Its owner's later word on the body: killed where it lay,
               // disposed of, or gone (npcs.md, "Outcomes").
-              if (gone.reason == proto::kGoneDead)
+              if (gone.reason == proto::kGoneDead) {
                 body->second = gone.reason;
-              else
+              } else {
                 m_corpses.erase(body);
+                m_corpseOwner.erase(gone.npc);
+              }
               out.push_back(events::HostNpcGone{gone});
             }
             // Else: never shared with us, or said already (never back up:

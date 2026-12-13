@@ -171,6 +171,9 @@ HostWorld::HostWorld(Config config, Random random, Coverage *coverage)
                                 "npc.quest-item",
                                 "npc.wave",
                                 "npc.shot-hit-reported",
+                                "npc.rarity",
+                                "npc.attitude",
+                                "npc.defeat-credit",
                                 "npc.boss",
                                 "npc.boss-phase",
                                 "npc.boss-spot",
@@ -271,13 +274,34 @@ void HostWorld::Spawn(std::uint64_t nowUs, const p::Vec3 &anchor, Outbox &out, b
     out.push_back({p::NpcLevel{.npc = npc.id, .level = std::round(level)}});
     Hit("npc.level");
   }
+  // Its rarity with the defences that enter a striker's damage, and its
+  // attitude to each V (two bits a player: hostile for a fighter, neutral
+  // for a civilian): its owner's word, every proxy takes the same.
+  {
+    const bool civilian = npc.spec.kind == NpcKind::Civilian;
+    out.push_back({p::NpcRarity{.npc = npc.id,
+                                .rarity = static_cast<std::uint8_t>(npc.spec.boss ? 0
+                                                                    : civilian    ? 7
+                                                                                  : 4),
+                                .hitShapeArmor = civilian ? 0.f : 1.1f,
+                                .blastReduction = npc.spec.boss ? 0.5f : 0.f}});
+    Hit("npc.rarity");
+    std::uint16_t towards = 0;
+    for (int player = 0; player < 8; ++player)
+      towards = static_cast<std::uint16_t>(towards | ((civilian ? 1u : 2u) << (2 * player)));
+    out.push_back({p::NpcAttitude{.npc = npc.id, .towards = towards}});
+    Hit("npc.attitude");
+  }
   // Placed in the world (a guard at its post: its entity's static id, the
   // same in every game), or a vendor at its stall.
   if (!npc.spec.boss && m_random.Chance(npc.spec.kind == NpcKind::Civilian ? 0.6 : 0.3)) {
     // (A guest's world is another part of the map: its own placed people,
     // never the host's twins.)
-    npc.entity =
-        (m_config.host ? 0x0E57'0000'0000'0000ull : 0x0E58'0000'0000'0000ull) + ++m_nextEntity;
+    // Each guest's, its own (two guests' worlds placing one entity were
+    // twins that never gave way: sim-fuzz --players 3).
+    npc.entity = (m_config.host ? 0x0E57'0000'0000'0000ull
+                                : 0x0E58'0000'0000'0000ull + (std::uint64_t{m_self} << 32)) +
+                 ++m_nextEntity;
     out.push_back({p::NpcPlaced{.npc = npc.id, .entity = npc.entity}});
     Hit("npc.placed");
     if (npc.spec.kind == NpcKind::Civilian && m_random.Chance(0.6)) {
@@ -395,6 +419,13 @@ void HostWorld::Fall(SimNpc &npc, bool dead, p::PlayerId by, std::uint64_t nowUs
   npc.effects.clear();
   if (!dead)
     out.push_back({p::NpcHealth{.npc = npc.id, .health = 0.001f}});
+  // Whose hit put it down alive: that V's game pays it as its own
+  // (NpcDefeat, npcs.md "Outcomes"; said while the record still has it, the
+  // sim's NPCs having no defeated state to get up from).
+  if (!dead && !wasBody && by != p::kNoPlayer) {
+    out.push_back({p::NpcDefeat{.npc = npc.id, .by = by}});
+    Hit("npc.defeat-credit");
+  }
   // It goes down the game's way (its death animation, or a ragdoll), and its
   // body comes to rest a moment later.
   React(npc, by, dead ? p::kReactionDeath : p::kReactionRagdoll, Forward(npc.yaw + kPi), out);

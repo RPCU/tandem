@@ -332,6 +332,38 @@ TEST_CASE("an NPC's outcome moves on as its owner says, never back: every game s
   CHECK(s->gb.gones[corpse] == disposed);
 }
 
+TEST_CASE("a body goes from the game that parts from its owner, the host's as a guest's") {
+  // An owner's word that its NPC's body went reaches only the games linked
+  // with it: a game that walks away drops the body with its owner's NPCs, or
+  // it would lie there for the rest of the session.
+  auto s = Start();
+  s->h.Announce(1);
+  s->ga.Announce(1);
+  const auto hosts = MakeNpcId(s->host->You(), 1), guests = MakeNpcId(s->a->You(), 1);
+  REQUIRE(s->Until([&] { return s->ga.proxies.contains(hosts) && s->h.proxies.contains(guests); }));
+  s->host->SendNpcGone({.npc = hosts, .reason = proto::kGoneDead, .killer = s->host->You()});
+  s->a->SendNpcGone({.npc = guests, .reason = proto::kGoneDead, .killer = s->a->You()});
+  REQUIRE(
+      s->Until([&] { return s->ga.gones[hosts].size() == 1 && s->h.gones[guests].size() == 1; }));
+  Place(*s->host, 0);
+  Place(*s->a, 1000);
+  REQUIRE(
+      s->Until([&] { return s->ga.gones[hosts].size() == 2 && s->h.gones[guests].size() == 2; }));
+  const std::vector<std::uint8_t> left{proto::kGoneDead, proto::kGoneAway};
+  CHECK(s->ga.gones[hosts] == left);
+  CHECK(s->h.gones[guests] == left);
+  // Their owners clear them, unheard; back together, nothing comes back
+  // and nothing goes twice.
+  s->host->SendNpcGone({.npc = hosts, .reason = proto::kGoneAway});
+  s->a->SendNpcGone({.npc = guests, .reason = proto::kGoneAway});
+  s->For(300ms);
+  Place(*s->a, 0);
+  REQUIRE(s->Until([&] { return s->a->LinkedWith(1) && s->host->LinkedWith(s->a->You()); }));
+  s->For(300ms);
+  CHECK(s->ga.gones[hosts] == left);
+  CHECK(s->h.gones[guests] == left);
+}
+
 TEST_CASE("only the owner speaks for an NPC") {
   auto s = Start(true);
   s->h.Announce(5);
