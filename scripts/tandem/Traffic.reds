@@ -869,25 +869,21 @@ public class TandemTraffic {
   // found taken (traffic-host, 2026-11-21). Players' Vs and
   // puppets stay, and an NPC another game runs (our proxy of it) is its
   // owner's to move.
-  // (test, street blow) the car a player would blow up near our V: an
-  // ordinary car we run (BlowRefusal), within `within` m, one standing
-  // before one driving (a driving one may leave the 120 m range before it
-  // blows), the nearest first. Its health set to none: the game burns it
-  // and blows it up its own way (proof-wreck). None: why, car by car
-  // (the test field's only parked car near V is Judy's van, a quest's: a
-  // car of ours within 40 m was passing traffic's luck, 2026-12-05).
-  public func BlowNearest(within: Float) -> Void {
+  // (test, street blow|crash) the car a player would blow up or crash near
+  // our V: an ordinary car we run (BlowRefusal), within `within` m, one
+  // standing before one driving (a driving one may leave the 120 m range
+  // before it blows), the nearest first. None: why, car by car (the test
+  // field's only parked car near V is Judy's van, a quest's: a car of ours
+  // within 40 m was passing traffic's luck, 2026-12-05).
+  private func TestCarNear(within: Float, verb: String) -> ref<TandemCar> {
     let player = GetPlayer(this.m_game);
     if !IsDefined(player) {
-      TandemNative.Log("street blow: no V of ours");
-      return;
+      TandemNative.Log(s"\(verb): no V of ours");
+      return null;
     }
     let here = player.GetWorldPosition();
-    let best: ref<VehicleObject>;
-    let bestId = 0u;
+    let best: ref<TandemCar>;
     let bestScore = 0.0;
-    let bestDistance = 0.0;
-    let bestSpeed = 0.0;
     // Cars passed over, by BlowRefusal's answer (0: none of those).
     let refused: array<Int32> = [0, 0, 0, 0, 0, 0];
     let nearest = -1.0;
@@ -898,28 +894,61 @@ public class TandemTraffic {
       if refusal == 0 {
         let d = Vector4.Distance(body.GetWorldPosition(), here);
         let velocity = body.GetLinearVelocity();
-        let speed = Vector4.Length(velocity);
         // Any standing car in range before any driving one.
-        let score = d + (speed > 1.0 ? within : 0.0);
+        let score = d + (Vector4.Length(velocity) > 1.0 ? within : 0.0);
         if nearest < 0.0 || d < nearest {
           nearest = d;
         }
         if d < within && (!IsDefined(best) || score < bestScore) {
-          best = body;
-          bestId = car.id;
+          best = car;
           bestScore = score;
-          bestDistance = d;
-          bestSpeed = speed;
         }
       }
     }
     if !IsDefined(best) {
-      TandemNative.Log(s"street blow: no car to blow up within \(within) m of our V (\(ArraySize(this.m_cars)) shared: \(refused[0]) ordinary of ours, the nearest \(nearest) m off; \(refused[1]) another game's, \(refused[2]) without a body, \(refused[3]) wrecks, \(refused[4]) police or a player's, \(refused[5]) a quest's or immortal)");
+      TandemNative.Log(s"\(verb): no car within \(within) m of our V (\(ArraySize(this.m_cars)) shared: \(refused[0]) ordinary of ours, the nearest \(nearest) m off; \(refused[1]) another game's, \(refused[2]) without a body, \(refused[3]) wrecks, \(refused[4]) police or a player's, \(refused[5]) a quest's or immortal)");
+    }
+    return best;
+  }
+
+  // (test, street blow) its health set to none: the game burns it and blows
+  // it up its own way (proof-wreck).
+  public func BlowNearest(within: Float) -> Void {
+    let car = this.TestCarNear(within, "street blow");
+    let best = IsDefined(car) ? TandemTraffic.Body(this.m_game, car.body) : null;
+    if !IsDefined(best) {
       return;
     }
     GameInstance.GetStatPoolsSystem(this.m_game).RequestSettingStatPoolValue(Cast<StatsObjectID>(best.GetEntityID()), gamedataStatPoolType.Health, 0.0, null);
     let at = best.GetWorldPosition();
-    TandemNative.Log(s"street blow: car \(bestId) \(TandemNames.Of(best.GetRecordID())) at \(at.X) \(at.Y) \(at.Z), \(bestDistance) m off, \(bestSpeed) m/s: no health left");
+    let player = GetPlayer(this.m_game);
+    let velocity = best.GetLinearVelocity();
+    TandemNative.Log(s"street blow: car \(car.id) \(TandemNames.Of(best.GetRecordID())) at \(at.X) \(at.Y) \(at.Z), \(Vector4.Distance(at, player.GetWorldPosition())) m off, \(Vector4.Length(velocity)) m/s: no health left");
+  }
+
+  // (test, street crash) thrown over on its side by a push under one flank:
+  // it lands on its roof or its side, and the game dents it its own way
+  // (VehicleComponent.OnGridDestruction; proof-dents).
+  public func CrashNearest(within: Float) -> Void {
+    let car = this.TestCarNear(within, "street crash");
+    let best = IsDefined(car) ? TandemTraffic.Body(this.m_game, car.body) : null;
+    if !IsDefined(best) {
+      return;
+    }
+    let at = best.GetWorldPosition();
+    let side = best.GetWorldRight();
+    let mass = best.GetTotalMass();
+    let impulse = new PhysicalImpulseEvent();
+    impulse.radius = 1.0;
+    impulse.worldPosition.X = at.X - side.X;
+    impulse.worldPosition.Y = at.Y - side.Y;
+    impulse.worldPosition.Z = at.Z + 0.3;
+    impulse.worldImpulse.X = side.X * 6.0 * mass;
+    impulse.worldImpulse.Y = side.Y * 6.0 * mass;
+    impulse.worldImpulse.Z = 8.0 * mass;
+    best.PhysicsWakeUp();
+    best.QueueEvent(impulse);
+    TandemNative.Log(s"street crash: car \(car.id) \(TandemNames.Of(best.GetRecordID())) at \(at.X) \(at.Y) \(at.Z): thrown over");
   }
 
   // (test, street blow) why a shared car is not one to blow up: 0 it is
@@ -1926,7 +1955,7 @@ public class TandemTraffic {
         // `detached`: riders mounted whose bodies are out of the world.
         let seated = this.Seated(body, true);
         let detached = this.Seated(body, false);
-        TandemNative.Log(s"street list: \(car.id) \(car.mine ? "ours" : "proxy") \(TandemNames.Of(car.record)) \(NameToString(body.GetCurrentAppearanceName())) at \(at.X) \(at.Y) \(at.Z) yaw \(body.GetWorldYaw()) flags \(car.flags) off \(off) v \(velocity.X) \(velocity.Y) lamps \((!this.m_lampsOff && TandemTraffic.HeadlightsOn(body)) ? 1 : 0) wreck \(body.IsDestroyed() ? 1 : 0) detached \(detached) seats \(seated)");
+        TandemNative.Log(s"street list: \(car.id) \(car.mine ? "ours" : "proxy") \(TandemNames.Of(car.record)) \(NameToString(body.GetCurrentAppearanceName())) at \(at.X) \(at.Y) \(at.Z) yaw \(body.GetWorldYaw()) flags \(car.flags) off \(off) v \(velocity.X) \(velocity.Y) lamps \((!this.m_lampsOff && TandemTraffic.HeadlightsOn(body)) ? 1 : 0) wreck \(body.IsDestroyed() ? 1 : 0) detached \(detached) seats \(seated) \(TandemTraffic.DentsOf(car.id))");
       } else {
         TandemNative.Log(s"street list: \(car.id) \(car.mine ? "ours" : "proxy") \(TandemNames.Of(car.record)) no body");
       }
@@ -2140,6 +2169,21 @@ public class TandemTraffic {
       siren = state.GetSirenState();
     }
     return TandemTrafficRules.CarFlags(VehicleComponent.HasActiveDriverMounted(this.m_game, vehicle.GetEntityID()), vehicle.IsVehicleRemoteControlled(), vehicle.IsPrevention(), vehicle.IsDestroyed(), siren, !this.m_lampsOff && TandemTraffic.HeadlightsOn(vehicle), vehicle.IsPerformingPanicDriving(), vehicle.IsAbandoned());
+  }
+
+  // (street list) Its dents and parts off as the session has them: its
+  // owner's word (said by us when we run it): the sum of its destruction
+  // grid's 16 cells (0..16) and how many parts came off.
+  public static func DentsOf(id: Uint32) -> String {
+    let named = TandemWheels.StreetOf(id);
+    let sum = 0.0;
+    let cell = 0;
+    while cell < 16 {
+      sum += TandemWheels.GridCell(named, cell);
+      cell += 1;
+    }
+    let parts = TandemWheels.Parts(named);
+    return s"dents \(sum) parts \(ArraySize(parts))";
   }
 
   // Its headlights, as its controller's state has them (on or high beams):

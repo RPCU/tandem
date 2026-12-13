@@ -143,15 +143,19 @@ public abstract class TandemServiceCommands {
 
   // (test) the proof-* scenarios' commands: "street blow [M]" (an
   // ordinary car we run within M m, 40 by default, one standing first, set
-  // to no health: the game's own burn and blast; none: why), "text probe KEY" (a text as this game shows
+  // to no health: the game's own burn and blast; none: why), "street crash
+  // [M]" (the same car thrown over: the game's own dents), "text probe KEY" (a text as this game shows
   // it, in its on-screen language, and the English beside it).
   public static func ProofCommand(system: ref<TandemSystem>, command: String) -> Bool {
-    if StrBeginsWith(command, "street blow") {
-      let within = StrLen(command) > 12 ? StringToFloat(StrAfterFirst(command, "blow "), 40.0) : 40.0;
-      if IsDefined(system.m_traffic) {
+    if StrBeginsWith(command, "street blow") || StrBeginsWith(command, "street crash") {
+      let blow = StrBeginsWith(command, "street blow");
+      let within = StringToFloat(StrAfterFirst(command, blow ? "blow " : "crash "), 40.0);
+      if !IsDefined(system.m_traffic) {
+        TandemNative.Log("street: no traffic");
+      } else if blow {
         system.m_traffic.BlowNearest(within);
       } else {
-        TandemNative.Log("street blow: no traffic");
+        system.m_traffic.CrashNearest(within);
       }
       return true;
     }

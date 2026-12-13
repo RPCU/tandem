@@ -14,7 +14,9 @@ For each pair: the shared vehicles with a body on both games and how far
 apart the two bodies are (median, largest); every vehicle within --near m of
 either V (shared, or a game's own one it shares with nobody) and how many of
 them both games show; each one missing on a side, with why; and each one on
-both whose look differs (record, appearance: its paint; headlights; wreck).
+both whose look differs (record, appearance: its paint; headlights; wreck)
+or whose dents differ (the session's word on its destruction grid and its
+parts off: traffic.md, "Dents").
 """
 
 import argparse
@@ -27,6 +29,7 @@ STAMP = r"\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d+)\]"
 ROW = re.compile(STAMP + r".*street list: (\d+) (ours|proxy) (\S+) (?:(\S+) at (\S+) (\S+) (\S+) yaw (\S+) flags (\d+) off (\S+)(?: v (\S+) (\S+))?(?: lamps (\d) wreck (\d))?|no body)")
 OWN = re.compile(STAMP + r".*street list: own (\S+) at (\S+) (\S+) (\S+) unshared \(([^)]*)\)(?: v (\S+) (\S+))?")
 VAT = re.compile(STAMP + r".*street list: our V at (\S+) (\S+) (\S+)")
+DENTS = re.compile(r" dents (\S+) parts (\d+)")
 END = re.compile(STAMP + r".*street list: (\d+) vehicle\(s\), (\d+) with a body")
 
 
@@ -45,7 +48,9 @@ def blocks(path):
             cur["t"] = cur["t"] or when(m.group(1))
             pos = tuple(float(x) for x in m.group(6, 7, 8)) if m.group(6) else None
             vel = (float(m.group(12)), float(m.group(13))) if m.group(12) else (0.0, 0.0)
-            cur["rows"][int(m.group(2))] = {"kind": m.group(3), "rec": m.group(4), "look": (m.group(5), m.group(14), m.group(15)), "pos": pos, "vel": vel}
+            d = DENTS.search(line)
+            dents = (float(d.group(1)), int(d.group(2))) if d else None
+            cur["rows"][int(m.group(2))] = {"kind": m.group(3), "rec": m.group(4), "look": (m.group(5), m.group(14), m.group(15)), "pos": pos, "vel": vel, "dents": dents}
         elif m := OWN.search(line):
             vel = (float(m.group(7)), float(m.group(8))) if m.group(7) else (0.0, 0.0)
             pos = tuple(float(x) for x in m.group(3, 4, 5))
@@ -82,7 +87,7 @@ def main():
         def near(p):
             return min((flat(p, v) for v in vs), default=float("nan"))
 
-        apart, missing, looks, total, both = [], [], [], 0, 0
+        apart, missing, looks, dents, total, both = [], [], [], [], 0, 0
         for i in sorted(set(a["rows"]) | set(b["rows"])):
             x, y = a["rows"].get(i), b["rows"].get(i)
             px = x and x["pos"] and carried(x["pos"], x["vel"], da)
@@ -96,6 +101,10 @@ def main():
                 both += 1 if inside else 0
                 if inside and (x["rec"], x["look"]) != (y["rec"], y["look"]):
                     looks.append(f"shared {i} ({x['rec']}): host {x['look']}, guest {y['look']}, {d:.0f} m from a V")
+                # Dents: the grid's sum within a cell's rounding (1/255 each).
+                dx, dy = x["dents"], y["dents"]
+                if inside and dx and dy and (abs(dx[0] - dy[0]) > 0.1 or dx[1] != dy[1]):
+                    dents.append(f"shared {i} ({x['rec']}): host dents {dx[0]:.2f} parts {dx[1]}, guest dents {dy[0]:.2f} parts {dy[1]}")
             elif inside:
                 missing.append(f"shared {i} ({(x or y)['rec']}): host {'body' if px else 'none'}, guest {'body' if py else 'none'}, {d:.0f} m from a V")
         for side, other, blk, dt in (("host", "guest", a, da), ("guest", "host", b, db)):
@@ -112,6 +121,8 @@ def main():
             print("  missing: " + line)
         for line in looks:
             print("  look: " + line)
+        for line in dents:
+            print("  dents: " + line)
 
 
 if __name__ == "__main__":
