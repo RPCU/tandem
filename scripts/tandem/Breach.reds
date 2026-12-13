@@ -376,6 +376,7 @@ public class TandemBreach extends ScriptableSystem {
       let none: array<TweakDBID>;
       board.SetVariant(GetAllBlackboardDefs().HackingMinigame.ActivePrograms, ToVariant(kept));
       board.SetVariant(GetAllBlackboardDefs().HackingMinigame.ActiveTraps, ToVariant(none));
+      TandemNative.Log(s"breach: ours of \(TandemNative.EntityHex(entity)) is still a won minigame here, without its payout (\(TandemBreach.Names(kept)) kept)");
     }
     this.Finish(entity, npc, HackingMinigameState.Succeeded);
     // The network is breached all the same, by the first: our copy of its

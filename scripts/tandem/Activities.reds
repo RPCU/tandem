@@ -516,7 +516,7 @@ public class TandemActivities {
     if !host && Abs(to - TandemNative.HostGameTime()) < 120 {
       return;
     }
-    TandemNative.Log(s"activities: our clock jumped \(from) -> \(to) s (\(inSpot ? "in a workspot or an apartment's scene: a bed" : "not in a workspot: the story"))");
+    TandemNative.Log(s"activities: our clock jumped \(from) -> \(to) s (\(inSpot ? "in one of V's homes' scenes, or a workspot no scene plays in: a bed" : "a story scene, or no workspot: the story"))");
     if inSpot {
       // Asleep: the others see our V lying in its bed until it gets up.
       this.m_sleeping = true;

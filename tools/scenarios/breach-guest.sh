@@ -27,5 +27,7 @@ shot breach-guest-after
 cmd breach ap NetworkLowerICEMajor
 expect "breach: the host refuses ours of network $ap: breached first by player [0-9]+" 10
 expect "breach: ours of $ap pays nothing \(hold [0-9]+\): player [0-9]+ was first" 5
+# Still a won minigame to our game (what a quest reads of it), unpaid.
+expect "breach: ours of $ap is still a won minigame here, without its payout \([^)]+ kept\)" 5
 reject 'breach: .*has no state in our world'
 reject 'watchdog: game thread silent'
