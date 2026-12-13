@@ -305,6 +305,11 @@ tasks:
     cmds:
       - tools/archive/with-oodle.sh tools/archive/sectors.py {{.CLI_ARGS}}
 
+  re:vehicles:
+    desc: "The vehicle engine features' startup code checks (vehiclemove, the teleport guard, the dispose gate, riders, crowd, physics) against the cached exe; needs .cache/re (tools/re/README.md)"
+    cmds:
+      - tools/re/run tools/re/vehicle-code.py {{.CLI_ARGS}}
+
   re:archive:
     desc: "Run a tools/archive script with the game's Oodle under Wine (task re:archive -- tools/archive/scan.py ...)"
     cmds:
