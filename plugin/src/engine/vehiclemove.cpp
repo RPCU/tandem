@@ -81,6 +81,14 @@ constexpr std::uint32_t kDrivenKinematically = moves::kDrivenKinematically;
 constexpr std::size_t kSetterReadAt = 0xE;
 constexpr std::uint8_t kSetterRead[] = {0x44, 0x8B, 0xB9, 0x60, 0x02, 0x00, 0x00};
 
+// The move's own reads, measured on 2.51 (0x14261D9A0): the runtime data
+// (`mov r8, [rbx+0x5F0]` at +0x33) and the physics object (`mov rcx,
+// [rbx+0x2D0]` at +0x50).
+constexpr std::size_t kMoveRuntimeAt = 0x33;
+constexpr std::uint8_t kMoveRuntime[] = {0x4C, 0x8B, 0x83, 0xF0, 0x05, 0x00, 0x00};
+constexpr std::size_t kMoveObjectAt = 0x50;
+constexpr std::uint8_t kMoveObject[] = {0x48, 0x8B, 0x8B, 0xD0, 0x02, 0x00, 0x00};
+
 enum class Mode { Teleport, Kinematic, Velocity };
 Mode g_mode = Mode::Teleport;
 
@@ -101,8 +109,26 @@ RED4ext::CClass *VehicleClass() {
 // The move's address, null when this game's address library lacks it (the
 // feature is off then, logged once: engine/access.hpp).
 MoveToFn MoveTo() {
-  static const MoveToFn fn =
-      Find<MoveToFn>(feature::kVehicleMove, "the vehicle's kinematic move", kMoveTo);
+  static const MoveToFn fn = [] {
+    const auto address =
+        FindAddress(feature::kVehicleMove, "the vehicle's kinematic move", kMoveTo);
+    if (!address)
+      return static_cast<MoveToFn>(nullptr);
+    // Its own reads of the two pointers BodyOf answers for: a patch that
+    // moves either is no kinematic move (the class's size alone stood for
+    // them, the same on 2.50 and 2.51).
+    if (!InGameImage(address + kMoveObjectAt + sizeof(kMoveObject)) ||
+        std::memcmp(reinterpret_cast<const void *>(address + kMoveRuntimeAt), kMoveRuntime,
+                    sizeof(kMoveRuntime)) != 0 ||
+        std::memcmp(reinterpret_cast<const void *>(address + kMoveObjectAt), kMoveObject,
+                    sizeof(kMoveObject)) != 0) {
+      log::Error("vehicle move: the kinematic move does not read +0x{:X} and +0x{:X} as on 2.51: "
+                 "vehicles are teleported instead",
+                 kRuntimeData, kPhysicsObject);
+      return static_cast<MoveToFn>(nullptr);
+    }
+    return reinterpret_cast<MoveToFn>(address);
+  }();
   return fn;
 }
 // The physics state's setter, null when missing or not the one measured.
