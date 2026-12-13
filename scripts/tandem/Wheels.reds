@@ -138,6 +138,10 @@ public class TandemWheelsSync {
 
   public func Start(game: GameInstance) -> Void {
     this.m_game = game;
+    // Fixed slots, never resized: Bumped runs in a vehicle's own event
+    // (two vehicles' at once may; AGENTS.md, hooks on job threads).
+    ArrayResize(this.m_bumpPlayers, 8);
+    ArrayResize(this.m_bumpAt, 8);
   }
 
   public func InSession() -> Bool {
@@ -205,8 +209,12 @@ public class TandemWheelsSync {
   public func End() -> Void {
     ArrayClear(this.m_copies);
     ArrayClear(this.m_rollers);
-    ArrayClear(this.m_bumpPlayers);
-    ArrayClear(this.m_bumpAt);
+    let slot = 0;
+    while slot < ArraySize(this.m_bumpPlayers) {
+      this.m_bumpPlayers[slot] = 0u;
+      this.m_bumpAt[slot] = 0.0;
+      slot += 1;
+    }
     ArrayClear(this.m_chaseIds);
     ArrayClear(this.m_chaseTargets);
     ArrayClear(this.m_chasedBy);
@@ -710,7 +718,9 @@ public class TandemWheelsSync {
       GameInstance.GetStatPoolsSystem(this.m_game).RequestChangingStatPoolValue(Cast<StatsObjectID>(body.GetEntityID()), gamedataStatPoolType.Health, -event.amount, by, false, false);
     }
     let wheeled = body as WheeledObject;
-    if (event.a & 4) != 0 && event.b >= 0 && IsDefined(wheeled) {
+    // (a tyre the wire may name and our car does not have is no tyre:
+    // VehicleHit.tyre is a byte, the bits are eight)
+    if (event.a & 4) != 0 && event.b >= 0 && event.b < 8 && IsDefined(wheeled) {
       wheeled.ToggleBrokenTire(Cast<Uint32>(event.b), true);
       if TandemWheels.IsStreet(event.vehicle) {
         let known = TandemWheels.DamageOf(event.vehicle);
@@ -826,16 +836,23 @@ public class TandemWheelsSync {
       return; // a shared world vehicle's is Traffic.reds's
     }
     TandemWheels.NoteContact(player);
+    // One per contact, by player: its slot, else a free one (0), else the
+    // first (more drivers than slots: a bump told once more).
     let i = ArrayFindFirst(this.m_bumpPlayers, player);
     if i >= 0 && this.m_now - this.m_bumpAt[i] < 0.4 {
       return;
     }
     if i < 0 {
-      ArrayPush(this.m_bumpPlayers, player);
-      ArrayPush(this.m_bumpAt, this.m_now);
-    } else {
-      this.m_bumpAt[i] = this.m_now;
+      i = ArrayFindFirst(this.m_bumpPlayers, 0u);
+      if i < 0 {
+        i = 0;
+      }
+      if i >= ArraySize(this.m_bumpPlayers) {
+        return;
+      }
+      this.m_bumpPlayers[i] = player;
     }
+    this.m_bumpAt[i] = this.m_now;
     let way = theirs.GetWorldPosition() - mine.GetWorldPosition();
     way.Z = 0.0;
     way = Vector4.Normalize(way) * impact;
