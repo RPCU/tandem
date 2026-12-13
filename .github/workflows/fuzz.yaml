@@ -150,7 +150,8 @@ jobs:
           # are told and do not fail the shard until they are understood;
           # anything else does. Pairs: every finding fails.
           known='referee: \[authority\.not-owner\] (player [0-9]+ gave vehicle|the host sent Chase about vehicle)|referee: \[listen\.not-cast\]'
-          if [ "$PLAYERS" -gt 2 ] && ! grep -E 'sim-fuzz:   ' fuzz.log | grep -qvE "$known"; then
+          other=$(grep -E 'sim-fuzz:   ' fuzz.log | grep -vE "$known" || true)
+          if [ "$PLAYERS" -gt 2 ] && [ -z "$other" ]; then
             grep -E 'sim-fuzz:   ' fuzz.log | sort | uniq -c | while read -r line; do
               echo "::warning::open party finding: $line"
             done
