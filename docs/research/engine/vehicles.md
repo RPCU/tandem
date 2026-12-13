@@ -1326,3 +1326,32 @@ crowd's traffic state` line, which the one hand-over of a moving crowd
 - **tandem since**: a shared vehicle's dents and parts off are its owner's
   word on every copy (`traffic.md`, "Dents"); brake, reverse and indicator
   lamps are not shared.
+
+### 13.345 Which vehicles are the crowd's own: `IsCrowdVehicle`, `IsVehicleParked`, the quest bit (2026-12-13, the 2.51 exe read; not run)
+
+Three natives of `vehicleBaseObject` say what spawned or drives a vehicle,
+read from their handlers (`rtti.json`):
+
+- **`IsCrowdVehicle`** and **`HasTrafficSlot`** are one handler
+  (`0x142635C40`): the vehicle's +0x948 holds a live traffic slot. A car
+  the crowd's traffic drives, or drove until it lost its slot.
+  [2.51-offline]
+- **`IsVehicleParked`** (`0x1426371A0`, calling 2121601085,
+  `0x14261E170`): the entity stub system's `FindStub` (slot +0x1D0) of the
+  vehicle's id, then the stub's state (+0x30) field +0xB8 compared with
+  the name `<PARKED_CROWD>` (`0x9207CA5945DD81E2`, found in `names.txt`):
+  true exactly for a car the crowd parked. A car a quest or a community
+  spawned has another class there. [2.51-offline]
+- **`IsInQuestOrScenePhysicsState`** (`0x142637C80`): bit `0x80` of the
+  physics state (+0x260, §13.155): only while a quest or a scene drives
+  it. [2.51-offline]
+- `VehicleObject.IsQuest()` is the persistent state's quest-importance
+  mark (`MarkAsQuest`, set by `SetAsQuestImportantEvent`): the highlight,
+  not "a quest's car". A quest car that is not highlighted reads false.
+  [2.51-offline]
+- **tandem**: what our game takes out of its world where another game
+  runs the street is only what is positively the population's own
+  (`traffic::OneSidedOurs`: a traffic slot, the parked class, a police car
+  without its crew, a wreck), never a car with a pinned NPC aboard
+  (`traffic::SeatKept`). Before, every dynamic wheeled vehicle without the
+  highlight went, a quest's unmarked car with whoever sat in it too.

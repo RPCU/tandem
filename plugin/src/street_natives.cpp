@@ -465,6 +465,14 @@ struct TandemTrafficRules : Red::IScriptable {
   static bool SeatsPlayer(bool isPlayer, std::uint32_t puppetOf) {
     return traffic::SeatsPlayer(isPlayer, puppetOf);
   }
+  static bool SeatKept(bool isPlayer, std::uint32_t puppetOf, bool pinned) {
+    return traffic::SeatKept(isPlayer, puppetOf, pinned);
+  }
+  static bool OneSidedOurs(bool placed, bool eligible, bool questMarked, bool questDriven,
+                           bool crowd, bool parked, bool police, bool crewed, bool wreck) {
+    return traffic::OneSidedOurs(placed, eligible, questMarked, questDriven, crowd, parked, police,
+                                 crewed, wreck);
+  }
   static bool Orphaned(bool mine, bool listed, bool claimed, std::uint32_t runBy,
                        std::uint32_t you) {
     return traffic::Orphaned(mine, listed, claimed, runBy, you);
@@ -637,6 +645,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemTrafficRules, "TandemTrafficRules", {
   RTTI_METHOD(RemoveAsked);
   RTTI_METHOD(RemoveTimed);
   RTTI_METHOD(SeatsPlayer);
+  RTTI_METHOD(SeatKept);
+  RTTI_METHOD(OneSidedOurs);
   RTTI_METHOD(Orphaned);
   RTTI_METHOD(TakesLook);
   RTTI_METHOD(WreckStep);

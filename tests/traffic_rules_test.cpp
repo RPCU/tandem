@@ -300,4 +300,21 @@ TEST_CASE("traffic rules: one of ours removed: asked, out of our crowd's density
   CHECK(traffic::SeatsPlayer(true, 0));
   CHECK(traffic::SeatsPlayer(false, 3));
   CHECK_FALSE(traffic::SeatsPlayer(false, 0));
+  CHECK(traffic::SeatKept(true, 0, false));
+  CHECK(traffic::SeatKept(false, 3, false));
+  CHECK(traffic::SeatKept(false, 0, true)); // a quest's NPC aboard
+  CHECK_FALSE(traffic::SeatKept(false, 0, false));
+  // one-sided(placed, eligible, questMarked, questDriven, crowd, parked, police, crewed, wreck)
+  CHECK(traffic::OneSidedOurs(false, true, false, false, true, false, false, false, false));
+  CHECK(traffic::OneSidedOurs(false, true, false, false, false, true, false, false, false));
+  CHECK(traffic::OneSidedOurs(false, true, false, false, false, false, false, false, true));
+  CHECK(traffic::OneSidedOurs(false, true, false, false, false, false, true, false, false));
+  // A police car with its crew is a unit on the move.
+  CHECK_FALSE(traffic::OneSidedOurs(false, true, false, false, false, false, true, true, false));
+  // Neither the crowd's nor the police's: a quest's or a scene's car, marked or not.
+  CHECK_FALSE(traffic::OneSidedOurs(false, true, false, false, false, false, false, false, false));
+  CHECK_FALSE(traffic::OneSidedOurs(false, true, true, false, true, true, false, false, true));
+  CHECK_FALSE(traffic::OneSidedOurs(false, true, false, true, true, false, false, false, false));
+  CHECK_FALSE(traffic::OneSidedOurs(true, true, false, false, false, true, false, false, false));
+  CHECK_FALSE(traffic::OneSidedOurs(false, false, false, false, true, true, false, false, true));
 }

@@ -259,6 +259,7 @@ found through this table, each number once.
 | 13.342 | No lightning in the open world's weather (nine states, three effects: rain, toxic rain, sandstorm), no bird flocks (no class, no entity): nothing to share | `time.md` |
 | 13.343 | A vending machine's sale: the purchase's dispense request, the drop by `SpawnItemDrop` from the machine on the buyer's game alone; free drops (quests, hacks, ice) | `devices.md` |
 | 13.344 | Engine access on 2.51 against the exe and the official 2.51 DLLs: tandem's 88 hashes (13 shared, same arguments as 2.50), the startup checks recomputed, the SDK table against what the DLLs resolve, `~CStackFrame`'s two hashes one function, the vault's free dispatch, the 2.50 functions 2.51 inlined run in an emulator | `re.md` |
+| 13.345 | Which vehicles are the crowd's own: `IsCrowdVehicle` (a traffic slot), `IsVehicleParked` (the stub's class `<PARKED_CROWD>`), the quest bit of the physics state | `vehicles.md` |
 
 ## Top traps (one line each)
 
