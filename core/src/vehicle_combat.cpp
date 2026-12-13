@@ -17,6 +17,26 @@ float GridCell(const std::array<std::uint8_t, proto::kDamageGrid> &grid, std::si
   return cell < grid.size() ? static_cast<float>(grid[cell]) / 255.f : 0.f;
 }
 
+float GridApart(const std::array<std::uint8_t, proto::kDamageGrid> &grid,
+                std::span<const float> cells) {
+  float apart = 0.f;
+  for (std::size_t i = 0; i < cells.size() && i < grid.size(); ++i) {
+    const float cell = std::isfinite(cells[i]) ? std::clamp(cells[i], 0.f, 1.f) : 0.f;
+    apart = std::max(apart, std::abs(cell - GridCell(grid, i)));
+  }
+  return apart;
+}
+
+Dent DentStep(bool shared, bool ours, bool part, float apart) {
+  if (!shared)
+    return Dent::Ignore;
+  if (ours)
+    return part ? Dent::SayPart : Dent::SayGrid;
+  if (part)
+    return Dent::LostHere;
+  return apart > kDentApart ? Dent::PutBack : Dent::Ignore;
+}
+
 bool Supersedes(const proto::VehicleDamage &kept, const proto::VehicleDamage &incoming) {
   return static_cast<std::int32_t>(incoming.revision - kept.revision) > 0;
 }

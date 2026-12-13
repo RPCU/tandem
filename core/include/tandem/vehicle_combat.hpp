@@ -27,6 +27,24 @@ float GridCell(const std::array<std::uint8_t, proto::kDamageGrid> &grid, std::si
 // later, counting round the 32-bit wrap.
 bool Supersedes(const proto::VehicleDamage &kept, const proto::VehicleDamage &incoming);
 
+// ---- dents ----
+
+// How far the dents the game reports on a body (VehicleGridDestructionEvent
+// state, 16 cells of 0..1) are from a known grid: the largest difference.
+float GridApart(const std::array<std::uint8_t, proto::kDamageGrid> &grid,
+                std::span<const float> cells);
+// What a game does with a dent (or a `part` lost) it saw on a vehicle body
+// (traffic.md, "Dents"): ours to say (`ours`: our car, a shared vehicle we
+// run); another game's (`shared`: a player's car copy, a street vehicle's
+// proxy) dented here more than kDentApart away from its owner's word: put
+// back to it kDentWait later (the owner's word on the same contact may come
+// first); a part it lost here stays lost (nothing puts one back: said);
+// else nothing (a vehicle nobody shares, a dent the owner said).
+inline constexpr float kDentApart = 0.02f;
+inline constexpr float kDentWait = 1.f;
+enum class Dent : std::uint8_t { Ignore = 0, SayGrid = 1, SayPart = 2, PutBack = 3, LostHere = 4 };
+Dent DentStep(bool shared, bool ours, bool part, float apart);
+
 // What a copy does on hearing a damage state, given what it had before
 // (nothing: it never heard of this vehicle). A destruction heard within
 // kFreshExplosionUs of its explosion is played (the game's own blast, fire,

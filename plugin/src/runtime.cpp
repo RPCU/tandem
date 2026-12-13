@@ -2130,30 +2130,44 @@ std::vector<proto::Message> Runtime::TakeWheelsOutbox() {
   return std::exchange(m_wheelsOutbox, {});
 }
 
+// One handed to us starts from what its giver said (its dents, its parts
+// off, its tyres), not from nothing.
+proto::VehicleDamage &Runtime::OwnEntry(proto::VehicleRef vehicle) {
+  auto it = m_ownDamage.find(vehicle);
+  if (it == m_ownDamage.end()) {
+    const auto heard = m_vehicleDamage.find(vehicle);
+    it = m_ownDamage
+             .emplace(vehicle,
+                      heard == m_vehicleDamage.end() ? proto::VehicleDamage{} : heard->second)
+             .first;
+    it->second.vehicle = vehicle;
+  }
+  return it->second;
+}
+
 void Runtime::NoteOwnGrid(proto::VehicleRef vehicle, std::span<const float> cells) {
   std::lock_guard _(m_lock);
-  auto &damage = m_ownDamage[vehicle];
-  damage.vehicle = vehicle;
-  damage.grid = vehiclecombat::PackGrid(cells);
+  OwnEntry(vehicle).grid = vehiclecombat::PackGrid(cells);
 }
 
 void Runtime::NoteOwnPart(proto::VehicleRef vehicle, std::uint64_t part) {
   std::lock_guard _(m_lock);
-  auto &damage = m_ownDamage[vehicle];
-  damage.vehicle = vehicle;
+  auto &damage = OwnEntry(vehicle);
   if (!std::ranges::contains(damage.parts, part) && damage.parts.size() < proto::kMaxDetachedParts)
     damage.parts.push_back(part);
 }
 
 proto::VehicleDamage Runtime::OwnDamage(proto::VehicleRef vehicle) {
   std::lock_guard _(m_lock);
-  const auto it = m_ownDamage.find(vehicle);
-  return it == m_ownDamage.end() ? proto::VehicleDamage{.vehicle = vehicle} : it->second;
+  return OwnEntry(vehicle);
 }
 
+// What we said is also what DamageOf answers for that vehicle: the
+// scripts read one record whoever owns it.
 void Runtime::SetOwnDamage(const proto::VehicleDamage &damage) {
   std::lock_guard _(m_lock);
   m_ownDamage[damage.vehicle] = damage;
+  m_vehicleDamage[damage.vehicle] = damage;
 }
 
 void Runtime::ForgetOwnDamage(proto::VehicleRef vehicle) {
@@ -2198,6 +2212,8 @@ void Runtime::PushVehicleDamage(const proto::VehicleDamage &damage) {
       it == m_vehicleDamage.end() ? std::nullopt : std::optional<proto::VehicleDamage>(it->second);
   const auto end = vehiclecombat::OnArrival(damage, before, hostNow);
   m_vehicleDamage[damage.vehicle] = damage;
+  // Another game's word: it runs that vehicle now, what we said is past.
+  m_ownDamage.erase(damage.vehicle);
   if (m_wheelsEvents.size() < 2048)
     m_wheelsEvents.push_back({.kind = WheelsEvent::Kind::Damage,
                               .player = damage.instigator,
