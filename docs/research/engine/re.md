@@ -727,9 +727,29 @@ imm32` (`Handle_DecWeakRef` 42 times, `Memory_Vault_Free` 7,
   `ExecutePath` at slot +0x120, the workspot system's lock +0x50 and map
   +0x70: ours. It asks the entity scene's `+0x229F64` before scheduling an
   attach; our dispose gate reads `+0x229F5C`, the one the scheduler
-  (3800374702) tests itself. Two flags: `+0x229F5C` is set by `xchg` in
-  `0x1418E3B70` and `0x1418E7805` and read by the three scheduling
-  functions (`0x1418E5B00`, `0x1418E5D20`, `0x1418E5F50`); `+0x229F64` is
-  set in `0x1418E3720` and read by ten functions of other systems (one in
-  the population system, `0x1427899C0`). What `+0x229F64` means, and
-  whether a disposal should wait on it too, was not read. [2.51-offline]
+  (3800374702) tests itself. Two flags, and the gate waits on the right
+  one:
+  - `+0x229F5C`, the detach phase: set and cleared by `xchg` in
+    `0x1418E3B70` and `0x1418E7805`, read by the three scheduling functions
+    (`0x1418E5B00`, `0x1418E5D20`, `0x1418E5F50`), which run a request at
+    once on the caller's thread while it is set (§13.157).
+  - `+0x229F64`, the scene shutting down: set once (`xchg 1`, never
+    cleared) at the start of `0x1418E3720`, whose only caller is the entity
+    runtime system's teardown `0x141772950` (it stops the spawner at +0x58,
+    drains the scene at +0x48 through `0x1418E3720`, then clears +0x48 and
+    frees the scene). Read in eleven places: nine are the engine's inlined
+    "attach unless shutting down" (`mov r8b, 1; call 0x1418E5F50` skipped
+    when set: `0x141847150`, `0x14184BA00`, `0x14184C0A0`, `0x141901C70`,
+    `0x1421EDBE0`, `0x142281050`, `0x1427899C0`, `0x143015BC0`,
+    `0x1432A3F60`), one a runtime-system request that returns at once
+    (`0x141772FF0`), one the drain's batch size (`0x1418E5640`: five a pass,
+    all of them while shutting down). Codeware's `StaticEntitySystem`
+    attach is the same test.
+  - No removal asks it: `entEntity.Dispose` (`0x1417ACB70`) reads the status
+    +0x156 and the scene and calls `0x1418E5A00` whatever +0x229F64 holds.
+    tandem never calls the scheduler (3800374702 is only byte-checked): it
+    removes through the script's `Dispose` and the population system's
+    `RemoveEntity`, and attaches only through Codeware, which tests the
+    flag. So the dispose gate does not wait on +0x229F64 (never cleared: a
+    disposal held on it would never run), and nothing of ours needs it.
+    [2.51-offline]
