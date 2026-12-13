@@ -15,10 +15,14 @@
 #include "runtime.hpp"
 
 #include "tandem/degraded.hpp"
+#include "tandem/notices.hpp"
 
 #include <RedLib.hpp>
 
 #include <chrono>
+#include <mutex>
+#include <optional>
+#include <string>
 
 namespace tandem::plugin {
 // One entry of the registry, or one thing to tell the player. Plain fields
@@ -35,7 +39,28 @@ struct TandemDegradedEntry {
 };
 static_assert(alignof(TandemDegradedEntry) <= 8, "the script VM aligns struct locals to 8");
 
+// The next notice for the HUD's warning line (TandemNoticeLine.Next); `has`
+// false: none is due.
+struct TandemNoticeNext {
+  bool has{};
+  std::int32_t kind{};
+  float seconds{};
+  Red::CString text;
+};
+static_assert(alignof(TandemNoticeNext) <= 8, "the script VM aligns struct locals to 8");
+
 namespace {
+std::uint64_t SteadyUs() {
+  return static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(
+                                        std::chrono::steady_clock::now().time_since_epoch())
+                                        .count());
+}
+
+// The warning line's turns (tandem/notices.hpp). Its own lock, held over no
+// engine call: a notice may be said from any thread.
+std::mutex g_lineMutex;
+notices::Line g_line;
+
 TandemDegradedEntry ForScripts(const degraded::Entry &entry, proto::PlayerId player, bool over) {
   return {.player = player,
           .id = Red::CString(entry.id.c_str()),
@@ -141,6 +166,77 @@ struct TandemDegradedRules : Red::IScriptable {
   RTTI_IMPL_ALLOCATOR();
 };
 } // namespace tandem::plugin
+
+namespace tandem::plugin {
+// The HUD's warning line shows one message, and one written over another
+// takes its place unread: Text.reds asks here before it writes the game's
+// message, and each tick for the one whose turn has come (tandem/notices.hpp,
+// its doctests in tests/notices_test.cpp; strings.md, "The warning line").
+struct TandemNoticeLine : Red::IScriptable {
+  // True: write it now. False: it waits its turn (Next), repeats what the
+  // line shows, or was dropped behind kMost others (logged).
+  static bool Push(Red::CString key, Red::CString text, std::int32_t kind, float seconds,
+                   std::int32_t importance) {
+    notices::Said said{};
+    std::string lost;
+    std::size_t waiting = 0;
+    {
+      std::scoped_lock lock(g_lineMutex);
+      said = g_line.Push(SteadyUs(), {.key = key.c_str(),
+                                      .text = text.c_str(),
+                                      .kind = kind,
+                                      .seconds = seconds,
+                                      .importance = importance});
+      lost = g_line.Lost();
+      waiting = g_line.Waiting();
+    }
+    if (!lost.empty())
+      log::Warn("notices: [{}] never shown: {} newer notices wait for the line", lost, waiting);
+    if (said == notices::Said::Dropped)
+      log::Warn("notices: [{}] never shown: {} notices already wait for the line", key.c_str(),
+                waiting);
+    else if (said == notices::Said::Waits)
+      log::Debug("notices: [{}] waits for the line ({} waiting)", key.c_str(), waiting);
+    return said == notices::Said::Now;
+  }
+  // Every tick (game thread): the notice whose turn has come.
+  static TandemNoticeNext Next() {
+    std::optional<notices::Notice> next;
+    {
+      std::scoped_lock lock(g_lineMutex);
+      next = g_line.Next(SteadyUs());
+    }
+    if (!next)
+      return {};
+    log::Debug("notices: [{}] on the line after its wait", next->key);
+    return {.has = true,
+            .kind = next->kind,
+            .seconds = next->seconds,
+            .text = Red::CString(next->text.c_str())};
+  }
+  // (test reset) Nothing waits, the line is free.
+  static void Clear() {
+    std::scoped_lock lock(g_lineMutex);
+    g_line.Clear();
+  }
+
+  RTTI_IMPL_TYPEINFO(TandemNoticeLine);
+  RTTI_IMPL_ALLOCATOR();
+};
+} // namespace tandem::plugin
+
+RTTI_DEFINE_CLASS(tandem::plugin::TandemNoticeNext, "TandemNoticeNext", {
+  RTTI_PROPERTY(has);
+  RTTI_PROPERTY(kind);
+  RTTI_PROPERTY(seconds);
+  RTTI_PROPERTY(text);
+});
+
+RTTI_DEFINE_CLASS(tandem::plugin::TandemNoticeLine, "TandemNoticeLine", {
+  RTTI_METHOD(Push);
+  RTTI_METHOD(Next);
+  RTTI_METHOD(Clear);
+});
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemDegradedRules, "TandemDegradedRules", {
   RTTI_METHOD(NoticeOf);

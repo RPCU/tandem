@@ -173,6 +173,25 @@ public class TandemText {
       GameInstance.GetUISystem(game).QueueEvent(toast);
       return;
     }
+    // The line shows one message: one said while another is being read
+    // waits its turn (TandemNoticeLine; Tick writes it).
+    if !TandemNoticeLine.Push(key, text, EnumInt(kind), seconds, TandemText.Importance(key)) {
+      return;
+    }
+    TandemText.Write(game, kind, seconds, text);
+  }
+
+  // Every tick of the game, in a session or not: the waiting notice whose
+  // turn has come, on the warning line.
+  public static func Tick(game: GameInstance) -> Void {
+    let next = TandemNoticeLine.Next();
+    if next.has {
+      TandemText.Write(game, IntEnum<SimpleMessageType>(next.kind), next.seconds, next.text);
+    }
+  }
+
+  // The game's own on-screen message, by its kind.
+  private static func Write(game: GameInstance, kind: SimpleMessageType, seconds: Float, text: String) -> Void {
     let message: SimpleScreenMessage;
     message.isShown = true;
     message.duration = seconds;

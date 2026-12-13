@@ -31,6 +31,23 @@ places) and what comes from another game are data, not text.
   with its key, `coop notice: NAME joined the session
 [Session-PlayerJoined]`: scenarios read the log whatever the game's
   language. The other logs stay English too.
+- **The warning line** (2026-12-13, not yet run in game; scenario
+  `notices-line`, `tools/game.sh cmd notices line`): the game shows one
+  message there, and one written while another is up takes its place
+  unread. `TandemText.Say` asks `TandemNoticeLine` (core
+  `tandem/notices.hpp`, doctests `tests/notices_test.cpp`; the plugin
+  keeps the line, `degraded_natives.cpp`) before it writes: a free line
+  shows at once; a notice on the line keeps it for its reading time (2.5 s
+  at least, 1 s and 50 ms a byte, never past its own duration), and what is
+  said meanwhile waits, the most important first (`Importance`), each in
+  the order it came, written by `TandemText.Tick` (every tick, session or
+  not). The same words again are dropped, the same key with other words
+  takes its place; a more important notice takes the line at once, and one
+  it cut short within its first second is shown again after it. Six wait
+  at most (the oldest of the least important makes room, `notices: [KEY]
+never shown` in the log). With no tick for 1 s (a menu, a loading screen)
+  nothing waits: a notice is written at once, as before. The side
+  notification has the game's own queue.
 - **Input hints** (`TandemText.Hint`): the game's hint bar
   (`UpdateInputHintEvent` to `GameplayInputHelper`) with an input action;
   the game draws the key or button the player bound to it, for the device
