@@ -136,6 +136,13 @@ public class TandemContests {
     return found;
   }
 
+  // The session ends by our own leave: the races' part (TandemRaces.Stop).
+  public func Stop() -> Void {
+    if IsDefined(this.m_races) {
+      this.m_races.Stop();
+    }
+  }
+
   // Once a second: the NPCs we run that wear the fist fight's mark, said
   // for the games that show their proxies (and unsaid when it comes off).
   public func Tick(now: Float, you: Uint32) -> Void {
