@@ -266,6 +266,9 @@ public class TandemNpcs {
   private let m_riders: Int32;
   private let m_hidden: Int32;
   private let m_hiddenIds: array<EntityID>;
+  // Those of them faded out with their brain off (HoldBack), never hidden
+  // for good: brought back when the session ends (ShowHeldBack).
+  private let m_fadedIds: array<EntityID>;
   // Of those, the ones our V may talk to (a side character in its dialogue,
   // faded rather than hidden for good: Suppress), those lent to our V near
   // them now and the proxy that stood in for each (0: none), when last
@@ -765,7 +768,34 @@ public class TandemNpcs {
     ArrayClear(this.m_goneIds);
     ArrayClear(this.m_goneAt);
     ArrayClear(this.m_goneWhy);
+    this.ShowHeldBack();
     this.Stop();
+  }
+
+  // The session is over in a world that stays: our own NPCs held back for
+  // a proxy that stood in their place (HoldBack: brain off, reactions off,
+  // faded out) are ours alone again, as a lent one is given its brain and
+  // its body (LendOut). They stayed frozen and unseen until they streamed
+  // out: a guest leaving beside its own Misty or Judy kept an empty room.
+  // One hidden for good (the unarmed crowd, out of sight) comes back with
+  // its next streaming, as before.
+  private func ShowHeldBack() -> Void {
+    let shown = 0;
+    for id in this.m_fadedIds {
+      let body = GameInstance.FindEntityByID(this.m_game, id) as ScriptedPuppet;
+      if IsDefined(body) && !body.IsDead() {
+        TandemProxies.Wake(body);
+        let reactions = body.GetStimReactionComponent();
+        if IsDefined(reactions) {
+          reactions.Toggle(true);
+        }
+        TandemVisibility.Fade(this.m_game, body, true, 0.4);
+        shown += 1;
+      }
+    }
+    if shown > 0 {
+      TandemNative.Log(s"npcs: \(shown) of our own NPCs held back are ours again (brain on, faded in): the session is over");
+    }
   }
 
   // A proxy out of its seat at once (the session is over). Deleting a body
@@ -792,6 +822,7 @@ public class TandemNpcs {
     this.m_levels.End();
     this.m_scaling.End();
     ArrayClear(this.m_hiddenIds);
+    ArrayClear(this.m_fadedIds);
     ArrayClear(this.m_lendable);
     ArrayClear(this.m_lentIds);
     ArrayClear(this.m_lentProxies);
@@ -1158,6 +1189,7 @@ public class TandemNpcs {
       // In sight all the same (a twin that gives way, 20 s up): faded out.
       TandemVisibility.Fade(this.m_game, npc, false, 0.6);
       this.m_faded += 1;
+      ArrayPush(this.m_fadedIds, id);
     } else if !this.m_noHide {
       // HideIrreversibly on an NPC that holds a weapon took the game down a
       // moment later, three times in three (0xc0000005 at +0x253048: a
@@ -1171,6 +1203,7 @@ public class TandemNpcs {
       if IsDefined(right) || IsDefined(left) || this.m_fadeAll || lendable {
         TandemVisibility.Fade(this.m_game, npc, false, 0.0);
         this.m_faded += 1;
+        ArrayPush(this.m_fadedIds, id);
       } else {
         // On the game thread's frame, a crowd passer-by by its own manager:
         // hidden from this tick (a job thread), the scene detached it beside
@@ -4343,7 +4376,9 @@ public class TandemNpcs {
     known.seen = true;
     known.down = proxy.down;
     known.managed = !proxy.native;
-    known.wokeAt = this.m_now;
+    // (One that lies knocked out is never spawned again in place for a
+    // brain that stays off: its new body would stand, npcs::WakeDue.)
+    known.wokeAt = proxy.down ? 0.0 : this.m_now;
     known.record = proxy.record;
     known.appearance = proxy.appearance;
     // Its body's own record (DropReborn compares it each round).

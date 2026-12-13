@@ -59,14 +59,20 @@ public abstract class TandemProxies {
       ai.Toggle(true);
       done += " ai";
     }
+    // One that lies knocked out or defeated (a proxy taken over as it lay:
+    // npcs::AdoptRefused refuses only a corpse) keeps its senses and its
+    // bump off, as vanilla leaves them from the moment it falls until it
+    // gets up (ScriptedPuppet.OnIncapacitated, OnResurrected): senses on,
+    // an unconscious body would see a V again.
+    let lies = npc.IsIncapacitated() || ScriptedPuppet.IsUnconscious(npc);
     let senses = npc.GetSensesComponent();
-    if IsDefined(senses) {
+    if IsDefined(senses) && !lies {
       senses.ToggleComponent(true);
       senses.CreateSenseMappin();
       done += " senses";
     }
     let bump = npc.GetBumpComponent();
-    if IsDefined(bump) {
+    if IsDefined(bump) && !lies {
       bump.Toggle(true);
       done += " bump";
     }

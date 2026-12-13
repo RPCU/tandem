@@ -423,7 +423,16 @@ public class TandemOutcomes {
     strike.direction = new Vector4(event.dx, event.dy, event.dz, 0.0);
     strike.instigator = TandemNpcs.PuppetOf(this.m_game, event.player);
     if !IsDefined(strike.instigator) {
-      // No puppet to hit from (not spawned yet): the pools only.
+      // No puppet to hit from (not spawned yet): the pools only, and none
+      // for an NPC our game cannot hurt now. The pipeline's own check
+      // (InvulnerabilityCheck: the Invulnerable god mode, the IsInvulnerable
+      // stat) never runs without a hit, and ApplyPools knows the Immortal
+      // floor only: a quest's invulnerable NPC took the strike and died of a
+      // lethal one.
+      if TandemOutcomes.Invulnerable(body) {
+        TandemNative.Log(s"outcomes: player \(event.player)'s strike on \(event.npc) deals no damage here (invulnerable, and no puppet of theirs to hit from)");
+        return;
+      }
       this.ApplyPools(body, strike, null);
       return;
     }
@@ -432,6 +441,17 @@ public class TandemOutcomes {
     GameInstance.GetDamageSystem(this.m_game).QueueHitEvent(hit, body);
     // A hostile NPC turns on whoever hit it (Reactions.reds).
     TandemReactions.OnGuestHit(body, strike.instigator);
+  }
+
+  // Our game deals this NPC no damage at all now, as the damage pipeline
+  // reads it for a hit (DamageSystem.InvulnerabilityCheck, final.reds
+  // (2.51):175813: the Invulnerable god mode, the IsInvulnerable stat).
+  public static func Invulnerable(body: ref<ScriptedPuppet>) -> Bool {
+    let game = body.GetGame();
+    if GameInstance.GetGodModeSystem(game).HasGodMode(body.GetEntityID(), gameGodModeType.Invulnerable) {
+      return true;
+    }
+    return GameInstance.GetStatsSystem(game).GetStatValue(Cast<StatsObjectID>(body.GetEntityID()), gamedataStatType.IsInvulnerable) > 0.0;
   }
 
   // The weapon a strike was made with, on the striker's puppet: the one in
