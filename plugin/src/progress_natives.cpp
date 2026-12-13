@@ -529,6 +529,9 @@ struct TandemSaveRules : Red::IScriptable {
   static bool OffersSave(bool wanted, std::int32_t mode) {
     return progress::OffersSave(wanted, static_cast<progress::LeaveMode>(mode));
   }
+  static bool OwnSaveOnDisk(bool savesOn, std::int32_t joinSaved, bool heldEarly, bool checkpoint) {
+    return progress::OwnSaveOnDisk(savesOn, joinSaved, heldEarly, checkpoint);
+  }
   // 0 none, 1 Saves-Failed, 2 Saves-WhenYouCan, 3 Saves-NotRestored.
   static std::int32_t NoticeOf(std::int32_t action, bool wanted, std::int32_t left) {
     return static_cast<std::int32_t>(progress::NoticeOf(static_cast<progress::LeaveAction>(action),
@@ -645,6 +648,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemSaveRules, "TandemSaveRules", {
   RTTI_METHOD(SayLeft);
   RTTI_METHOD(AsksGameLocks);
   RTTI_METHOD(OffersSave);
+  RTTI_METHOD(OwnSaveOnDisk);
   RTTI_METHOD(NoticeOf);
   RTTI_METHOD(CheckpointDue);
   RTTI_METHOD(GuestSaveOf);

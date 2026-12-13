@@ -121,6 +121,18 @@ TEST_CASE("saves' tick: the offer after clean, each action's notice, the checkpo
   CHECK_FALSE(progress::OffersSave(true, progress::LeaveMode::Stay));
   CHECK_FALSE(progress::OffersSave(false, progress::LeaveMode::Save));
 
+  // The trip home needs a save of our own world on disk. A world loaded for
+  // the join is one only when the game has a checkpoint of its playthrough:
+  // a new V made for the join has none.
+  CHECK(progress::OwnSaveOnDisk(true, 0, true, true));
+  CHECK_FALSE(progress::OwnSaveOnDisk(true, 0, true, false));
+  // A join from in game: by its save's word alone.
+  CHECK(progress::OwnSaveOnDisk(true, 1, false, false));
+  CHECK_FALSE(progress::OwnSaveOnDisk(true, 0, false, true));
+  CHECK_FALSE(progress::OwnSaveOnDisk(true, -1, false, true));
+  // A test game never saves: its disk is its own world.
+  CHECK(progress::OwnSaveOnDisk(false, 0, false, false));
+
   CHECK(progress::NoticeOf(LeaveAction::SaveFailed, false, 0) == LeaveNotice::Failed);
   CHECK(progress::NoticeOf(LeaveAction::SaveFailed, true, 0) == LeaveNotice::None);
   CHECK(progress::NoticeOf(LeaveAction::GaveUp, false, 0) == LeaveNotice::WhenYouCan);

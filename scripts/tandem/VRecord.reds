@@ -96,8 +96,14 @@ public class TandemVRecord {
         TandemNative.Log("home: a save holds our V's co-op gains: the record is applied");
       }
     }
-    // A test game never saves (saves = off): its disk is its own world.
-    let loadedForJoin = heldEarly || this.m_joinSaved > 0 || !TandemWorldOverlay.SavesOn();
+    // A test game never saves (saves = off): its disk is its own world. A
+    // world loaded for the join is on disk only when the game has a
+    // checkpoint of its playthrough (the death menu's own test before the
+    // same load): a new V made for the join has none, and keeps its own
+    // world (progress::OwnSaveOnDisk).
+    let handler = GameInstance.GetSystemRequestsHandler();
+    let checkpoint = IsDefined(handler) && handler.HasLastCheckpoint();
+    let loadedForJoin = TandemSaveRules.OwnSaveOnDisk(TandemWorldOverlay.SavesOn(), this.m_joinSaved, heldEarly, checkpoint);
     // Settling after a load: our V as loaded, read once it plays and again
     // each second until core gives or holds the record (a V read on its
     // first frames differs from the one that plays on: progress::Home,

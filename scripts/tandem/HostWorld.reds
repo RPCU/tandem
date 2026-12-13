@@ -534,7 +534,7 @@ public class TandemHostWorld {
   // tools/game.sh cmd world [facts|entries|before]: the overlay's state.
   public func Report(what: String) -> Void {
     let quests = GameInstance.GetQuestsSystem(this.m_game);
-    TandemNative.Log(s"world: enabled \(TandemWorldOverlay.Enabled()), heard \(TandemWorldOverlay.Heard()), usable \(TandemWorldOverlay.Usable()), overlay \(TandemWorldOverlay.Overlay()), home step \(TandemWorldOverlay.HomeStep()), trip home \(TandemWorldOverlay.TripHome()), facts changed \(TandemWorldOverlay.FactsChanged()), entries changed \(TandemWorldOverlay.EntriesChanged()), record pending \(TandemWorldOverlay.RecordPending())");
+    TandemNative.Log(s"world: enabled \(TandemWorldOverlay.Enabled()), heard \(TandemWorldOverlay.Heard()), usable \(TandemWorldOverlay.Usable()), overlay \(TandemWorldOverlay.Overlay()), home step \(TandemWorldOverlay.HomeStep()), trip home \(TandemWorldOverlay.TripHome()), facts changed \(TandemWorldOverlay.FactsChanged()), entries changed \(TandemWorldOverlay.EntriesChanged()), record pending \(TandemWorldOverlay.RecordPending()), a checkpoint of this playthrough \(GameInstance.GetSystemRequestsHandler().HasLastCheckpoint())");
     if Equals(what, "facts") || Equals(what, "before") {
       let facts = TandemWorldOverlay.FactCount();
       let i = 0;

@@ -313,6 +313,15 @@ bool SayLeft(std::uint32_t left, std::uint32_t before, bool said);
 bool AsksGameLocks(bool guest, LeaveStep step);
 // After Clean: the offer to save now, with leave = stay and no save wanted.
 bool OffersSave(bool wanted, LeaveMode mode);
+// A save of our own world is on disk for the trip home to load
+// (HomeInput::loadedForJoin): a test game never saves (its disk is its
+// world); the join's save was written (`joinSaved` > 0); or this world was
+// loaded for the join and the game has a checkpoint of its playthrough,
+// what `LoadLastCheckpoint(true)` loads (the death menu's own test,
+// `HasLastCheckpoint`). A new V made for the join has none: with the host's
+// world on, its leave loaded nothing, the V and what it earned gone with
+// the game (2026-12-13, read offline): it keeps its own world instead.
+bool OwnSaveOnDisk(bool savesOn, std::int32_t joinSaved, bool heldEarly, bool checkpoint);
 // The notice an action says (Text.reds): a save the player did not wait
 // for failed or never came, or co-op state stayed (the story says its own,
 // kLeftStory alone).
