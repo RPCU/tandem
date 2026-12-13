@@ -197,8 +197,12 @@ TEST_CASE("v record: a record written for 2.50 reads its stats as 2.51 numbers t
   Record record{.session = 1, .baseline = Base(), .now = Base()};
   record.now.data[{0xAAull, 7}] = {.stats = {{1700, 2.0f}}};
   const auto text = Write(record);
-  CHECK(text.starts_with("tandem-vrecord 3\n"));
+  CHECK(text.starts_with("tandem-vrecord 4\n"));
   CHECK(Read(text)->now.data.at({0xAAull, 7}).stats[0].first == 1700);
+  // Version 3 was written for 2.51: its numbers as they are.
+  const auto three = Read("tandem-vrecord 3\nnow data aa 7\nnow stat aa 7 1700 2\nend\n");
+  REQUIRE(three.has_value());
+  CHECK(three->now.data.at({0xAAull, 7}).stats[0].first == 1700);
 }
 
 TEST_CASE("v record: the items come back exactly, round by round") {
