@@ -993,6 +993,10 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
           finite = Finite(m.position) && std::isfinite(m.yaw);
         } else if constexpr (std::is_same_v<M, p::WorldItem>) {
           finite = Finite(m.position);
+        } else if constexpr (std::is_same_v<M, p::World>) {
+          // The rain's wetness: 0..1, or none (v47).
+          finite = std::isfinite(m.rainMoisture) && std::isfinite(m.rainPuddles);
+          inRange = !finite || (p::WetnessFits(m.rainMoisture) && p::WetnessFits(m.rainPuddles));
         } else if constexpr (std::is_same_v<M, p::Elsewhere>) {
           finite = Finite(m.anchor) && std::isfinite(m.yaw);
         } else if constexpr (std::is_same_v<M, p::TimeEffect>) {

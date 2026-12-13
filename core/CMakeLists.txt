@@ -85,6 +85,7 @@ add_library(tandem_core STATIC
   src/names.cpp
   src/records.cpp
   src/vendors.cpp
+  src/weather.cpp
   src/ledger.cpp
   src/twins.cpp
   src/observer.cpp)

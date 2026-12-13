@@ -17,6 +17,10 @@ namespace tandem::proto {
 // variant compiles std::variant's emplace for every alternative.
 static_assert(std::variant_size_v<MessageVariant> <= 256, "a message's id is one byte");
 
+bool WetnessFits(float wetness) {
+  return wetness == kNoWetness || (std::isfinite(wetness) && wetness >= 0.f && wetness <= 1.f);
+}
+
 bool Fits(const CarPaint &paint) {
   if ((paint.flags & ~kPaintFlags) != 0 || !std::isfinite(paint.lightsHue))
     return false;
@@ -484,6 +488,9 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
     return std::nullopt;
   if (const auto *item = std::get_if<WorldItem>(&message);
       item && item->stacks.size() > kMaxWorldItemStacks)
+    return std::nullopt;
+  if (const auto *world = std::get_if<World>(&message);
+      world && (!WetnessFits(world->rainMoisture) || !WetnessFits(world->rainPuddles)))
     return std::nullopt;
   if (const auto *vitals = std::get_if<Vitals>(&message); vitals && vitals->life > Life::Out)
     return std::nullopt;

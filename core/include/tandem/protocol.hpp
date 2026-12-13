@@ -107,7 +107,10 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // extra player, scaling.hpp; a game of 44 refuses the flag).
 // 46: NpcDefeat appended (the player whose hit left an owner's NPC defeated,
 // alive: the defeat's reward is that player's game's, npcs.md "Outcomes").
-inline constexpr std::uint16_t kProtocolVersion = 46;
+// 47: World's rain wetness (the host's puddles and moisture, world.md) and
+// WorldItem's machine (a vending machine's can, loot.md); a game of 46
+// cannot read either.
+inline constexpr std::uint16_t kProtocolVersion = 47;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are
@@ -341,6 +344,8 @@ struct VehicleState {
   friend bool operator==(const VehicleState &, const VehicleState &) = default;
 };
 
+inline constexpr float kNoWetness = -1.f;
+
 // The host's world (Event channel, sent by the host only, on change and
 // every few seconds; kept for late joiners). Guests follow it.
 struct World {
@@ -348,8 +353,15 @@ struct World {
   std::int32_t gameTimeSeconds{}; // GameTime: seconds since day 0
   std::uint64_t weather{};        // the weather state's CName hash (0: unknown)
   bool timePaused{};
+  // The weather system's wetness, 0..1 (world.md, "Rain"): what rain built
+  // up on the streets and how far puddles grew; kNoWetness when the host's
+  // game cannot read it.
+  float rainMoisture{kNoWetness};
+  float rainPuddles{kNoWetness};
   friend bool operator==(const World &, const World &) = default;
 };
+// A wetness a World may carry: kNoWetness, or 0..1 (Decode refuses others).
+bool WetnessFits(float wetness);
 
 // The host's NPCs (milestone 5). Sent by the host only. An NPC gets a
 // session id when the host first sees it near a player; guests spawn a
@@ -942,12 +954,16 @@ struct ItemStack {
 // with id 0 and a token of its own; the host numbers it, keeps it for late
 // joiners until every stack is taken, and sends it to everyone, the dropper
 // included (its game matches the token to the bag it already has).
+// A vending machine's can (`machine`: the machine's entity id) is one too:
+// the buyer's game drops it, every other game has its own copy of the
+// machine drop it, and the first V to pick one up keeps it.
 struct WorldItem {
   WorldItemId id{};
   PlayerId dropper{};    // set by the host from the connection
   std::uint32_t token{}; // the dropper's own number for it
   Vec3 position;
   std::vector<ItemStack> stacks;
+  std::uint64_t machine{}; // the machine that dropped it (0: a V's bag)
   friend bool operator==(const WorldItem &, const WorldItem &) = default;
 };
 

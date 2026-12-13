@@ -285,6 +285,9 @@ struct Options {
   // host: the world the game follows (time of day, weather name); unset: none sent
   std::optional<int> timeOfDayMinutes;
   std::string weather;
+  // host: the rain's wetness the game must follow (moisture, puddles 0..1)
+  float rainMoisture{tandem::proto::kNoWetness};
+  float rainPuddles{tandem::proto::kNoWetness};
   std::string recordFile; // join: save the host's NPC messages here
   std::string replayFile; // host: send a recording's NPC messages again
   std::string animsFile;  // host: NPC animation states and shots to send (with --replay)
@@ -842,6 +845,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "  --defend N         join: every N seconds we parry, then block, an NPC's attack\n"
          "  --time HH:MM       host: the time of day the game must follow\n"
          "  --weather NAME     host: the weather it must follow (24h_weather_rain...)\n"
+         "  --rain-wetness M,P host: the rain's moisture and puddles it must follow (0..1;\n"
+         "                     with --time or --weather)\n"
          "  --record FILE      join: save the host's NPCs (spawns, states, gone) to FILE\n"
          "  --replay FILE      host: send a recording's NPCs again, at its pace (moved by\n"
          "                     --offset)\n"
@@ -1698,7 +1703,16 @@ Options Parse(int argc, char **argv) {
           Number<int>(value.substr(0, colon)) * 60 + Number<int>(value.substr(colon + 1));
     } else if (flag == "--weather")
       options.weather = std::string(value);
-    else if (flag == "--pause-at")
+    else if (flag == "--rain-wetness") {
+      const auto comma = value.find(',');
+      if (comma == std::string_view::npos)
+        Usage("--rain-wetness is MOISTURE,PUDDLES");
+      options.rainMoisture = Number<float>(value.substr(0, comma));
+      options.rainPuddles = Number<float>(value.substr(comma + 1));
+      if (!tandem::proto::WetnessFits(options.rainMoisture) ||
+          !tandem::proto::WetnessFits(options.rainPuddles))
+        Usage("--rain-wetness: each is 0..1");
+    } else if (flag == "--pause-at")
       options.pauseAtSeconds = Number<int>(value);
     else if (flag == "--pause-for")
       options.pauseForSeconds = Number<int>(value);
@@ -6595,9 +6609,11 @@ int main(int argc, char **argv) {
               hostClockAt = heardAt;
             } else if constexpr (std::is_same_v<E, tandem::events::WorldItemAppeared>) {
               const auto &item = e.item;
-              Log("world item {} from player {}: {} stack(s), first {:#x} x{} (token {})", item.id,
-                  item.dropper, item.stacks.size(), item.stacks.empty() ? 0 : item.stacks[0].record,
-                  item.stacks.empty() ? 0 : item.stacks[0].quantity, item.token);
+              Log("world item {} from player {}: {} stack(s), first {:#x} x{} (token {}){}",
+                  item.id, item.dropper, item.stacks.size(),
+                  item.stacks.empty() ? 0 : item.stacks[0].record,
+                  item.stacks.empty() ? 0 : item.stacks[0].quantity, item.token,
+                  item.machine ? std::format(", dropped by machine {:x}", item.machine) : "");
               if (options.takeItemsSeconds >= 0 && item.dropper != endpoint->You())
                 toTake[item.id] = {std::chrono::steady_clock::now() +
                                        std::chrono::seconds(options.takeItemsSeconds),
@@ -7588,6 +7604,8 @@ int main(int argc, char **argv) {
       world.gameTimeSeconds = static_cast<std::int32_t>(
           86400 + options.timeOfDayMinutes.value_or(12 * 60) * 60 + elapsed * 8 + skippedSeconds);
       world.weather = options.weather.empty() ? 0 : CName(options.weather);
+      world.rainMoisture = options.rainMoisture;
+      world.rainPuddles = options.rainPuddles;
       endpoint->SetWorld(world);
     }
     if (!togetherSince && endpoint->IsJoined() && endpoint->Players().size() > 1)
