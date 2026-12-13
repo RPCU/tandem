@@ -1006,7 +1006,7 @@ public class TandemNpcs {
   // Shared whatever it rides: a quest NPC, a police unit, one in a fight,
   // down, or a proxy we took over.
   private func KeepsShared(npc: ref<NPCPuppet>, known: ref<TandemNpcKnown>) -> Bool {
-    if TandemRegionRules.Pinned(npc) || NPCPuppet.IsInCombat(npc) {
+    if TandemRegionRules.SharedInAnyRide(npc) || NPCPuppet.IsInCombat(npc) {
       return true;
     }
     return IsDefined(known) && (known.managed || known.down);
