@@ -116,18 +116,23 @@ public:
   std::uint64_t &LastViewUs() { return m_lastViewUs; }
 
   // Story restrictions (docs/architecture/story.md, "Restrictions"), game
-  // thread. Guest: the host's set, what our V holds of it, whether it is in
-  // the host's moment (last check), the removals the script has to make.
+  // thread. Guest: the host's set, what our V holds of it (whether it is in
+  // the host's moment: the posture's), the removals the script has to make.
   // Host: the set last sent.
   story::Restrictions &Restrictions() { return m_restrictions; }
-  bool &InMoment() { return m_inMoment; }
   std::vector<std::uint64_t> &Removals() { return m_removals; }
   std::vector<std::uint64_t> &Sent() { return m_sent; }
   // Spectating (docs/architecture/story.md, "Spectating"), game thread.
   // Host: its V's scripted moment. Guest: whether it watches it; whether
   // the player turned it off for the session (cmd story spectate off).
   story::HostMoment &Moment() { return m_moment; }
-  story::Spectator &Spectator() { return m_spectator; }
+  // Guest: its posture towards the host's story (free, in the moment,
+  // watching) and the one offer on its key (story::Posture), and what the
+  // script gathered for its next answer (PostureNear, PostureStage).
+  story::Posture &Posture() { return m_posture; }
+  story::PostureInput &PostureIn() { return m_postureIn; }
+  // The join was not offered for a gate between (to be said once).
+  bool &JoinGated() { return m_joinGated; }
   bool &SpectateOff() { return m_spectateOff; }
   // Host: cmd story spectate on: a test moment.
   bool &TestMoment() { return m_testMoment; }
@@ -235,7 +240,6 @@ private:
   std::vector<scene::PropSample> m_props;
   std::vector<scene::PlaceSample> m_placed;
   story::Restrictions m_restrictions;
-  bool m_inMoment{};
   std::vector<std::uint64_t> m_removals;
   std::vector<std::uint64_t> m_sent;
   story::Backstop m_backstop;
@@ -265,7 +269,9 @@ private:
   std::map<proto::PlayerId, std::uint8_t> m_gates;
   gates::Watcher m_gateWatcher;
   story::HostMoment m_moment;
-  story::Spectator m_spectator;
+  story::Posture m_posture;
+  story::PostureInput m_postureIn;
+  bool m_joinGated{};
   bool m_spectateOff{};
   bool m_testMoment{};
   bool m_viewWanted{};

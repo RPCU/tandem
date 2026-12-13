@@ -10,7 +10,8 @@ and plan: [`story-coop.md`](story-coop.md).
   `tests/story_rules_test.cpp`): when the story plays (2 s after the load),
   a join's early hold (`HoldsEarly`, `JoinGoesOn`), the host's tier as a
   guest lives it (`GuestTier`), the holds near its scene and the offer to
-  join (`HoldsFor`: 30 m, tiers 3 and 4; `JoinOffer`: 100 m), our story
+  join (`HoldsFor`: 30 m, tiers 3 and 4; `JoinOffer`: 100 m; both parts of
+  the posture, below), our story
   flags (`OurFlags`) and what a change of the host's is said as
   (`HostFlagNews`), a private scene (`PrivateScene`), the journal's
   put-back (`SameState`, `PutBackTo`, `ThroughActive`, `AnotherPass`: 4
@@ -204,6 +205,18 @@ hub`) is held until `story hub close` (the test reset drops it).
     away (`revive.md`, "No far respawn out of a locked quest area");
     `tandem-peer host --no-fast-travel` (or the story verb
     `fasttravel off|on`) sends it.
+  - _The posture_ (`story::Posture`, `tests/posture_test.cpp`;
+    [`story-coop.md`](story-coop.md), "The model"): a guest is free, in the
+    host's moment from its own V, or watching it. One rule answers the
+    stance, why it watches, the holds and the one offer on Choice1 (stop
+    watching, leave the scene's camera, join, a place to watch from, the
+    host's eyes: the first that holds); `Spectate.reds` gathers and asks
+    it four times a second (`TandemStory.PostureNear`, `PostureStage`,
+    `PostureUpdate`), and `Story.reds` (the holds, the join),
+    `Restrictions.reds` (the moment) and `Scenes.reds` (the place) act on
+    its answer (`PostureHolds`, `PostureOffer`, `RestrictInMoment`). Its
+    parts are the rules named below (`InMoment`, `Spectator`, `HoldsFor`,
+    `JoinOffer`), asked by nothing else. Not run in game since.
   - _Restrictions_ (`scripts/tandem/Restrictions.reds`, `core/src/story.cpp`
     `InMoment` and `Restrictions`, engine facts §13.45). The quest runs on
     the host, so the restrictions its story puts on the host's V (no

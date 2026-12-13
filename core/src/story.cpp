@@ -646,6 +646,137 @@ std::int32_t JoinOffer(std::int32_t tier, bool watching, float distance) {
   return 0;
 }
 
+const PostureAnswer &Posture::Update(const PostureInput &in) {
+  // Whether we watch first: the moment, the holds and the offers follow it.
+  m_moment = in.watch.hostMoment && !in.watch.hostPrivate;
+  if (!m_moment)
+    m_chosen = false;
+  SpectateInput watch = in.watch;
+  watch.chosen = m_chosen;
+  m_answer.change = m_spectator.Update(watch);
+  const bool watching = m_spectator.Watching();
+  m_answer.why = m_spectator.Reason();
+
+  // In the moment from our own V: a spectator wears none of the host's set.
+  const bool was = m_inMoment;
+  m_inMoment = story::InMoment({.grouped = in.watch.grouped,
+                                .away = in.away,
+                                .hostKnown = in.watch.hostKnown,
+                                .host = in.watch.host,
+                                .guest = in.watch.guest,
+                                .tier = in.tier,
+                                .restricted = in.restricted,
+                                .staged = in.staged,
+                                .anchor = in.anchor,
+                                .radius = in.radius},
+                               was) &&
+               !watching;
+  m_answer.inMoment = m_inMoment;
+  m_answer.inMomentChanged = m_inMoment != was;
+  m_answer.stance = watching ? Stance::Watching : m_inMoment ? Stance::InMoment : Stance::Free;
+  m_answer.holds = HoldsFor(in.distance, in.guestTier, watching);
+
+  // The join: once a scene, never across a gate; closed with the cinematic.
+  m_answer.joinGated = false;
+  bool joinWanted = false;
+  switch (JoinOffer(in.guestTier, watching, in.distance)) {
+  case 1:
+    if (!m_joinShown && in.gate) {
+      m_joinShown = true;
+      m_answer.joinGated = true;
+    }
+    joinWanted = !m_joinShown;
+    break;
+  case 2:
+    m_joinOpen = false;
+    m_joinShown = false;
+    break;
+  default:
+    break;
+  }
+  // A place to watch a staged scene from: once a play.
+  if (!in.sceneOn || in.scenePlay != m_scenePlay) {
+    m_placeShown = false;
+    m_placeOpen = false;
+  }
+  m_scenePlay = in.scenePlay;
+  bool place = in.sceneOn && in.sceneTier >= 3 && in.staged && !watching;
+  if (place) {
+    const float dx = in.watch.guest.x - in.anchor.x, dy = in.watch.guest.y - in.anchor.y;
+    const float distance = std::sqrt(dx * dx + dy * dy);
+    place = distance > in.radius + kPlaceBeyond && distance < kPlaceWithin;
+  }
+  if (!place)
+    m_placeOpen = false;
+  // The host's eyes, in a conversation we share.
+  const bool eyes = m_moment && !watching && !in.finishing && !m_chosen && m_spectator.Shared() &&
+                    in.watch.on && in.watch.hostTier >= 2 && in.watch.hostTier <= 4;
+
+  // One offer on the key: the first that holds. One that waits is not
+  // counted as shown.
+  Offer offer = Offer::None;
+  if (watching) {
+    offer = Offer::StopWatching;
+  } else if (in.sceneCamera) {
+    offer = Offer::LeaveCamera;
+  } else {
+    if (joinWanted)
+      m_joinShown = m_joinOpen = true;
+    if (!m_joinOpen && place && !m_placeShown)
+      m_placeShown = m_placeOpen = true;
+    offer = m_joinOpen    ? Offer::Join
+            : m_placeOpen ? Offer::Place
+            : eyes        ? Offer::Eyes
+                          : Offer::None;
+  }
+  m_answer.offer = offer;
+  return m_answer;
+}
+
+void Posture::Taken(Offer offer) {
+  if (offer == Offer::None || offer != m_answer.offer)
+    return;
+  if (offer == Offer::Join)
+    m_joinOpen = false;
+  else if (offer == Offer::Place)
+    m_placeOpen = false;
+  else if (offer == Offer::Eyes && m_moment)
+    m_chosen = true;
+  else
+    return;
+  m_answer.offer = Offer::None;
+}
+
+Spectator::Change Posture::Leave() {
+  const auto change = m_spectator.Leave();
+  if (change == Spectator::Change::Stop) {
+    m_chosen = false; // its own choice undone: offered again
+    m_answer.stance = m_inMoment ? Stance::InMoment : Stance::Free;
+    m_answer.why = Spectator::Why::None;
+    m_answer.offer = Offer::None;
+  }
+  return change;
+}
+
+Spectator::Change Posture::Lift() {
+  const auto change = m_spectator.Lift();
+  m_chosen = false;
+  m_moment = false;
+  m_joinShown = m_joinOpen = m_placeShown = m_placeOpen = false;
+  m_answer.stance = m_inMoment ? Stance::InMoment : Stance::Free;
+  m_answer.why = Spectator::Why::None;
+  m_answer.offer = Offer::None;
+  m_answer.joinGated = false;
+  return change;
+}
+
+void Posture::LeaveMoment() {
+  m_inMoment = false;
+  m_answer.inMoment = false;
+  if (m_answer.stance == Stance::InMoment)
+    m_answer.stance = Stance::Free;
+}
+
 bool TakesPart(float distance) { return distance >= 0.0f && distance <= kNearMetres; }
 
 std::int32_t OurFlags(bool braindance, bool johnny, bool inPrivate, bool host, bool moment,

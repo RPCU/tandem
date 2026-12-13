@@ -277,7 +277,7 @@ public native class TandemStory extends IScriptable {
   // Host: 0 let through, 1 refused, 2 refused and to say so (act: 0 strike,
   // 1 takedown, 2 quickhack).
   public static native func BackstopRefuses(moment: Bool, cast: Bool, questNpc: Bool, kept: Bool, inScene: Bool, act: Int32) -> Int32;
-  public static native func RestrictUpdate(grouped: Bool, away: Bool, hostKnown: Bool, hostX: Float, hostY: Float, hostZ: Float, x: Float, y: Float, z: Float, tier: Int32, holds: array<TweakDBID>) -> array<TweakDBID>;
+  public static native func RestrictUpdate(holds: array<TweakDBID>) -> array<TweakDBID>;
   public static native func RestrictRemovals() -> array<TweakDBID>;
   public static native func RestrictLift() -> Void;
   public static native func RestrictTheirs(effect: TweakDBID) -> Void;
@@ -300,7 +300,24 @@ public native class TandemStory extends IScriptable {
   public static native func MomentListed(tracked: String) -> Int32;
   public static native func MomentsTest(verdict: Int32) -> Void;
   public static native func MomentsReport(tracked: String) -> String;
-  public static native func SpectateUpdate(hostMoment: Bool, hostWatch: Bool, hostPrivate: Bool, grouped: Bool, ourAway: Bool, hostElsewhere: Bool, hostTier: Int32, hostRiding: Bool, hostFree: Bool, inVehicle: Bool, cannotLoad: Bool, hostPose: Bool, chosen: Bool, hostKnown: Bool, hostX: Float, hostY: Float, hostZ: Float, x: Float, y: Float, z: Float) -> Int32;
+  // A guest's posture towards the host's story (core story::Posture): free,
+  // in its moment or watching it, the holds, and the one offer on Choice1.
+  // Gathered in parts (PostureNear, PostureStage), asked once a check
+  // (PostureUpdate: 0 not watching, 1 watching, 2 starts now, 3 stops now),
+  // read where the scripts act: PostureStance (0 free, 1 in the moment, 2
+  // watching), PostureHolds (0 NoCombat, 1 Invulnerable, 2 NoMovement, 3
+  // NoCameraControl), PostureOffer (0 none, 1 join the host, 2 a place to
+  // watch from, 3 the host's eyes, 4 stop watching, 5 leave the scene's
+  // camera), PostureJoinGated (the join not offered: a gate between, said
+  // once), PostureTaken (the key pressed on an offer, and done).
+  public static native func PostureNear(distance: Float, guestTier: Int32, hostTierRaw: Int32, away: Bool, gate: Bool) -> Void;
+  public static native func PostureStage(sceneOn: Bool, sceneTier: Int32, scenePlay: Int32, sceneCamera: Bool, finishing: Bool) -> Void;
+  public static native func PostureUpdate(hostMoment: Bool, hostWatch: Bool, hostPrivate: Bool, grouped: Bool, ourAway: Bool, hostElsewhere: Bool, hostTier: Int32, hostRiding: Bool, hostFree: Bool, inVehicle: Bool, cannotLoad: Bool, hostPose: Bool, hostKnown: Bool, hostX: Float, hostY: Float, hostZ: Float, x: Float, y: Float, z: Float) -> Int32;
+  public static native func PostureStance() -> Int32;
+  public static native func PostureHolds() -> array<Int32>;
+  public static native func PostureOffer() -> Int32;
+  public static native func PostureJoinGated() -> Bool;
+  public static native func PostureTaken(offer: Int32) -> Void;
   public static native func SpectateHostWatch() -> Bool;
   public static native func SpectateWhy() -> Int32;
   public static native func SpectateShared() -> Bool;
@@ -391,10 +408,6 @@ public native class TandemStory extends IScriptable {
   public static native func NearHost(distance: Float) -> Bool;
   public static native func HoldsCombat(distance: Float, tier: Int32) -> Bool;
   public static native func HoldsGod(distance: Float, tier: Int32) -> Bool;
-  // The records held: 0 NoCombat, 1 Invulnerable, 2 NoMovement, 3 NoCameraControl.
-  public static native func HoldsFor(distance: Float, tier: Int32, watching: Bool) -> array<Int32>;
-  // The offer to join the host's cinematic: 0 as it is, 1 offered, 2 closed.
-  public static native func JoinOffer(tier: Int32, watching: Bool, distance: Float) -> Int32;
   // A change of the host's journal is one we take part in (150 m).
   public static native func TakesPart(distance: Float) -> Bool;
   public static native func OurFlags(braindance: Bool, johnny: Bool, inPrivate: Bool, host: Bool, moment: Bool, watch: Bool, watching: Bool, travelLocked: Bool) -> Int32;

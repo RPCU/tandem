@@ -210,7 +210,7 @@ indexes and decompressed files cached in `~/.cache/tandem/archive`.
   `pose_natives.cpp` (`TandemPoses`).
 - Scripts: `Poses.reds`, `Activities.reds` (`Plays`; test `busy workspot
 HASH`), `Spectate.reds` (`hostPose`, the offer, test `story
-spectate choose`), `Scenes.reds` (`WatchOpen`, `v lipsync`).
+spectate choose`), `Scenes.reds` (the place offer, `v lipsync`).
 - Mock player: `--activity-workspot PATH`, the story's `activity workspot
 PATH.workspot`.
 - Degradations: `pose data` (state), `pose data unread`, `pose not

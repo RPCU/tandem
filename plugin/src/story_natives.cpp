@@ -1308,38 +1308,15 @@ struct TandemStory : Red::IScriptable {
     return verdict.refuse ? (verdict.log ? 2 : 1) : 0;
   }
 
-  // Guest, a few times a second: whether our V is in the host's story moment
-  // (core/story.hpp InMoment, with the staged scene when scene replay says
-  // where it is), and what to put on our V now: the host's set while in it,
-  // plus the scene tier's `holds`. What to take off: RestrictRemovals.
-  static Red::DynArray<Red::TweakDBID> RestrictUpdate(bool grouped, bool away, bool hostKnown,
-                                                      float hostX, float hostY, float hostZ,
-                                                      float x, float y, float z, std::int32_t tier,
-                                                      Red::DynArray<Red::TweakDBID> holds) {
+  // Guest, a few times a second: what to put on our V now: the host's set
+  // while it is in the host's story moment (the posture's word, PostureUpdate),
+  // plus `holds`. What to take off: RestrictRemovals.
+  static Red::DynArray<Red::TweakDBID> RestrictUpdate(Red::DynArray<Red::TweakDBID> holds) {
     auto &kept = Story::Get();
-    const auto &scene = kept.Replay().State();
-    const bool staged = scene.scene != 0 && (scene.flags & proto::kSceneStaged);
-    story::MomentInput in{.grouped = grouped,
-                          .away = away,
-                          .hostKnown = hostKnown,
-                          .host = {hostX, hostY, hostZ},
-                          .guest = {x, y, z},
-                          .tier = Byte(tier),
-                          .restricted = !kept.Restrictions().HostSet().empty(),
-                          .staged = staged,
-                          .anchor = scene.anchor,
-                          .radius = staged ? scene.radius : -1.f};
-    const bool was = kept.InMoment();
-    // A spectator wears none of the host's set: its V is parked, held by
-    // the spectating holds alone (story.md, "Spectating").
-    kept.InMoment() = story::InMoment(in, was) && !kept.Spectator().Watching();
-    if (kept.InMoment() != was)
-      log::Info("story: {} the host's story moment (tier {}, {} restriction(s))",
-                kept.InMoment() ? "in" : "out of", tier, kept.Restrictions().HostSet().size());
     std::vector<std::uint64_t> wanted;
     for (const auto &hold : holds)
       wanted.push_back(hold.value);
-    auto change = kept.Restrictions().Update(kept.InMoment(), wanted);
+    auto change = kept.Restrictions().Update(kept.Posture().InMoment(), wanted);
     kept.Removals().insert(kept.Removals().end(), change.remove.begin(), change.remove.end());
     return Ids(change.apply);
   }
@@ -1353,7 +1330,7 @@ struct TandemStory : Red::IScriptable {
     auto &story = Story::Get();
     const auto change = story.Restrictions().Lift();
     story.Removals().insert(story.Removals().end(), change.remove.begin(), change.remove.end());
-    story.InMoment() = false;
+    story.Posture().LeaveMoment();
   }
   // Guest: our V had it already, or its own game put it on again: theirs.
   static void RestrictTheirs(Red::TweakDBID effect) {
@@ -1369,7 +1346,7 @@ struct TandemStory : Red::IScriptable {
   static bool RestrictOurs(Red::TweakDBID effect) {
     return Story::Get().Restrictions().Ours(effect.value);
   }
-  static bool RestrictInMoment() { return Story::Get().InMoment(); }
+  static bool RestrictInMoment() { return Story::Get().Posture().InMoment(); }
   static Red::DynArray<Red::TweakDBID> RestrictHostSet() {
     return Ids(Story::Get().Restrictions().HostSet());
   }
@@ -1470,37 +1447,104 @@ struct TandemStory : Red::IScriptable {
   static bool SpectateHostWatch() {
     return Story::Get().Moment().On() && Story::Get().Moment().Watch();
   }
-  // Guest, four times a second: 0 not watching, 1 watching, 2 starts
-  // watching now, 3 stops now (story::Spectator); why: SpectateWhy.
-  static std::int32_t SpectateUpdate(bool hostMoment, bool hostWatch, bool hostPrivate,
-                                     bool grouped, bool ourAway, bool hostElsewhere,
-                                     std::int32_t hostTier, bool hostRiding, bool hostFree,
-                                     bool inVehicle, bool cannotLoad, bool hostPose, bool chosen,
-                                     bool hostKnown, float hostX, float hostY, float hostZ, float x,
-                                     float y, float z) {
-    auto &spectator = Story::Get().Spectator();
-    const auto change = spectator.Update({.on = SpectateOn(),
-                                          .hostMoment = hostMoment,
-                                          .hostWatch = hostWatch,
-                                          .hostPrivate = hostPrivate,
-                                          .grouped = grouped,
-                                          .ourAway = ourAway,
-                                          .hostElsewhere = hostElsewhere,
-                                          .hostTier = Byte(hostTier),
-                                          .hostRiding = hostRiding,
-                                          .hostFree = hostFree,
-                                          .inVehicle = inVehicle,
-                                          .cannotLoad = cannotLoad,
-                                          .hostPose = hostPose,
-                                          .chosen = chosen,
-                                          .hostKnown = hostKnown,
-                                          .host = {hostX, hostY, hostZ},
-                                          .guest = {x, y, z}});
-    if (change == story::Spectator::Change::Start)
+  // ---- Guest: the posture (story::Posture; docs/architecture/story-coop.md,
+  // "The model"): free, in the host's moment or watching it, the holds, and
+  // the one offer on the key. The script gathers (PostureNear, PostureStage),
+  // asks once (PostureUpdate, four times a second, Spectate.reds) and reads
+  // the answer's parts where it acts on them.
+  // What Story.reds knows: the distance to the host's V (below 0: not
+  // drawn), the host's tier as a guest lives it and as heard, whether a V is
+  // away from its body, whether a gate our story keeps closed lies between.
+  static void PostureNear(float distance, std::int32_t guestTier, std::int32_t hostTierRaw,
+                          bool away, bool gate) {
+    auto &in = Story::Get().PostureIn();
+    in.distance = distance;
+    in.guestTier = guestTier;
+    in.tier = Byte(hostTierRaw);
+    in.away = away;
+    in.gate = gate;
+  }
+  // What Scenes.reds and Spectate.reds know: the host's scene replayed here,
+  // its tier, which play it is, whether we look through its camera, whether
+  // our own eyes are coming back behind the curtain.
+  static void PostureStage(bool sceneOn, std::int32_t sceneTier, std::int32_t scenePlay,
+                           bool sceneCamera, bool finishing) {
+    auto &in = Story::Get().PostureIn();
+    in.sceneOn = sceneOn;
+    in.sceneTier = sceneTier;
+    in.scenePlay = static_cast<std::uint32_t>(scenePlay);
+    in.sceneCamera = sceneCamera;
+    in.finishing = finishing;
+  }
+  // The answer: 0 not watching, 1 watching, 2 starts watching now, 3 stops
+  // now; why: SpectateWhy; the rest: PostureStance, PostureHolds,
+  // PostureOffer, PostureJoinGated, RestrictInMoment, SpectateShared.
+  static std::int32_t PostureUpdate(bool hostMoment, bool hostWatch, bool hostPrivate, bool grouped,
+                                    bool ourAway, bool hostElsewhere, std::int32_t hostTier,
+                                    bool hostRiding, bool hostFree, bool inVehicle, bool cannotLoad,
+                                    bool hostPose, bool hostKnown, float hostX, float hostY,
+                                    float hostZ, float x, float y, float z) {
+    auto &kept = Story::Get();
+    auto &in = kept.PostureIn();
+    in.watch = story::SpectateInput{.on = SpectateOn(),
+                                    .hostMoment = hostMoment,
+                                    .hostWatch = hostWatch,
+                                    .hostPrivate = hostPrivate,
+                                    .grouped = grouped,
+                                    .ourAway = ourAway,
+                                    .hostElsewhere = hostElsewhere,
+                                    .hostTier = Byte(hostTier),
+                                    .hostRiding = hostRiding,
+                                    .hostFree = hostFree,
+                                    .inVehicle = inVehicle,
+                                    .cannotLoad = cannotLoad,
+                                    .hostPose = hostPose,
+                                    .hostKnown = hostKnown,
+                                    .host = {hostX, hostY, hostZ},
+                                    .guest = {x, y, z}};
+    // The moment's area: the host's set, and the staged scene when scene
+    // replay says where it is.
+    const auto &scene = kept.Replay().State();
+    in.restricted = !kept.Restrictions().HostSet().empty();
+    in.staged = scene.scene != 0 && (scene.flags & proto::kSceneStaged);
+    in.anchor = scene.anchor;
+    in.radius = in.staged ? scene.radius : -1.f;
+    const auto &answer = kept.Posture().Update(in);
+    if (answer.joinGated)
+      kept.JoinGated() = true;
+    if (answer.inMomentChanged)
+      log::Info("story: {} the host's story moment (tier {}, {} restriction(s))",
+                answer.inMoment ? "in" : "out of", static_cast<int>(in.tier),
+                kept.Restrictions().HostSet().size());
+    if (answer.change == story::Spectator::Change::Start)
       return 2;
-    if (change == story::Spectator::Change::Stop)
+    if (answer.change == story::Spectator::Change::Stop)
       return 3;
-    return spectator.Watching() ? 1 : 0;
+    return kept.Posture().Watch().Watching() ? 1 : 0;
+  }
+  // 0 free, 1 in the host's moment from our own V, 2 watching it.
+  static std::int32_t PostureStance() {
+    return static_cast<std::int32_t>(Story::Get().Posture().Answer().stance);
+  }
+  // The records held: indices of the script's list (0 NoCombat, 1
+  // Invulnerable, 2 NoMovement, 3 NoCameraControl).
+  static Red::DynArray<std::int32_t> PostureHolds() {
+    Red::DynArray<std::int32_t> out;
+    for (const auto hold : Story::Get().Posture().Answer().holds)
+      out.PushBack(hold);
+    return out;
+  }
+  // The one offer on the key now (story::Offer: 0 none, 1 join the host, 2 a
+  // place to watch from, 3 the host's eyes, 4 stop watching, 5 leave the
+  // scene's camera).
+  static std::int32_t PostureOffer() {
+    return static_cast<std::int32_t>(Story::Get().Posture().Answer().offer);
+  }
+  // The join was not offered for a gate between: true once, for the log.
+  static bool PostureJoinGated() { return std::exchange(Story::Get().JoinGated(), false); }
+  // The key was pressed on `offer` (1 join, 2 place, 3 eyes) and it was done.
+  static void PostureTaken(std::int32_t offer) {
+    Story::Get().Posture().Taken(static_cast<story::Offer>(std::clamp(offer, 0, 5)));
   }
   // Guest: why we watch (story::Spectator::Why: 0 we do not, 1 a cutscene,
   // 2 another world, 3 the host's V beyond our reach, 4 only the host's view
@@ -1508,19 +1552,19 @@ struct TandemStory : Red::IScriptable {
   // 5 quest interiors our game does not load, 6 the host's V in a pose only
   // its first-person body has, 7 the player chose to).
   static std::int32_t SpectateWhy() {
-    return static_cast<std::int32_t>(Story::Get().Spectator().Reason());
+    return static_cast<std::int32_t>(Story::Get().Posture().Watch().Reason());
   }
   // Guest: we stood in the host's moment once (played or watched).
-  static bool SpectateShared() { return Story::Get().Spectator().Shared(); }
+  static bool SpectateShared() { return Story::Get().Posture().Watch().Shared(); }
   // Guest: the player pressed "Stop watching" (true: we were watching).
   static bool SpectateLeave() {
-    return Story::Get().Spectator().Leave() == story::Spectator::Change::Stop;
+    return Story::Get().Posture().Leave() == story::Spectator::Change::Stop;
   }
   // Guest: the session is over or the host vanished (true: we were watching).
   static bool SpectateLift() {
-    return Story::Get().Spectator().Lift() == story::Spectator::Change::Stop;
+    return Story::Get().Posture().Lift() == story::Spectator::Change::Stop;
   }
-  static bool SpectateWatching() { return Story::Get().Spectator().Watching(); }
+  static bool SpectateWatching() { return Story::Get().Posture().Watch().Watching(); }
   // Host, every frame of our moment: our game's active camera (as
   // SceneCameraSample), numbered as the scene we announce, else as the last
   // one (1 before any), so a guest's track takes it in order. Nothing in a
@@ -2101,18 +2145,6 @@ struct TandemStory : Red::IScriptable {
   static bool HoldsGod(float distance, std::int32_t tier) {
     return story::HoldsGod(distance, tier);
   }
-  // The records held: indices of the script's list (0 NoCombat, 1
-  // Invulnerable, 2 NoMovement, 3 NoCameraControl).
-  static Red::DynArray<std::int32_t> HoldsFor(float distance, std::int32_t tier, bool watching) {
-    Red::DynArray<std::int32_t> out;
-    for (const auto hold : story::HoldsFor(distance, tier, watching))
-      out.PushBack(hold);
-    return out;
-  }
-  // 0 as it is, 1 offered, 2 closed.
-  static std::int32_t JoinOffer(std::int32_t tier, bool watching, float distance) {
-    return story::JoinOffer(tier, watching, distance);
-  }
   static bool TakesPart(float distance) { return story::TakesPart(distance); }
   static std::int32_t OurFlags(bool braindance, bool johnny, bool inPrivate, bool host, bool moment,
                                bool watch, bool watching, bool travelLocked) {
@@ -2357,7 +2389,14 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(MomentListed);
   RTTI_METHOD(MomentsTest);
   RTTI_METHOD(MomentsReport);
-  RTTI_METHOD(SpectateUpdate);
+  RTTI_METHOD(PostureNear);
+  RTTI_METHOD(PostureStage);
+  RTTI_METHOD(PostureUpdate);
+  RTTI_METHOD(PostureStance);
+  RTTI_METHOD(PostureHolds);
+  RTTI_METHOD(PostureOffer);
+  RTTI_METHOD(PostureJoinGated);
+  RTTI_METHOD(PostureTaken);
   RTTI_METHOD(SpectateHostWatch);
   RTTI_METHOD(SpectateWhy);
   RTTI_METHOD(SpectateShared);
@@ -2409,8 +2448,6 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(NearHost);
   RTTI_METHOD(HoldsCombat);
   RTTI_METHOD(HoldsGod);
-  RTTI_METHOD(HoldsFor);
-  RTTI_METHOD(JoinOffer);
   RTTI_METHOD(TakesPart);
   RTTI_METHOD(OurFlags);
   RTTI_METHOD(HostFlagNews);

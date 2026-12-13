@@ -116,7 +116,11 @@ public class TandemScenes {
   // (test, host) cmd story scene camera on: sampled outside a cutscene too.
   private let m_testCamera: Bool;
   private let m_lastTick: Float;
-  private let m_watchShown: Bool;
+  // The plays of a scene so far (the posture offers a place to watch each
+  // from once); our place-to-watch hint is up.
+  private let m_plays: Int32;
+  // The place was taken (Watch): told to the posture at the next tick.
+  private let m_watchTaken: Bool;
   private let m_watchOpen: Bool;
   private let m_pushed: Bool;
 
@@ -444,7 +448,7 @@ public class TandemScenes {
         this.m_on = true;
         this.m_tier = event.state;
         this.m_flags = event.flags;
-        this.m_watchShown = false;
+        this.m_plays += 1;
         this.m_cameraOff = false;
         TandemNative.Log(s"scene: the host's scene begins (play \(event.hash), tier \(event.state), \(event.duration) s in)");
         break;
@@ -744,7 +748,6 @@ public class TandemScenes {
     this.m_tier = 0;
     this.m_flags = 0;
     this.CloseWatch();
-    this.m_watchShown = false;
   }
 
   // Leaving the session (we quit, or the host is gone).
@@ -951,18 +954,17 @@ public class TandemScenes {
   }
 
   // A staged scene the host cannot leave (tier 3 and up), our V nearby but
-  // not at it: offered a place to watch from, once per scene.
+  // not at it: offered a place to watch from, once per play. Whether, and
+  // whether the key is free for it: the posture's (core story::Posture,
+  // asked by Spectate.reds; PostureOffer 2).
   private func UpdateWatch() -> Void {
     let player = GetPlayer(this.m_game);
-    let anchor = TandemStory.SceneAnchor();
-    // Not while we watch the host's moment through its camera (Spectate.reds).
-    let offer = this.m_on && this.m_tier >= 3 && anchor.W >= 0.0 && IsDefined(player) && !TandemStory.SpectateWatching();
-    if offer {
-      let distance = Vector4.Distance2D(anchor, player.GetWorldPosition());
-      offer = distance > anchor.W + 4.0 && distance < 60.0;
+    if this.m_watchTaken {
+      this.m_watchTaken = false;
+      TandemStory.PostureTaken(2);
     }
-    if offer && !this.m_watchShown {
-      this.m_watchShown = true;
+    let offer = IsDefined(player) && TandemStory.PostureOffer() == 2;
+    if offer && !this.m_watchOpen {
       this.m_watchOpen = true;
       let host = this.m_story.NameOf(this.m_story.HostPlayer());
       this.m_story.Notice("Scene-InScene", host);
@@ -975,10 +977,23 @@ public class TandemScenes {
     }
   }
 
-  // The place-to-watch offer is up (Spectate.reds offers the host's eyes
-  // only when it is not: both on Choice1).
-  public func WatchOpen() -> Bool {
-    return this.m_watchOpen;
+  // What the posture is told of the scene (Spectate.reds, each check): it
+  // is replayed here, its tier, which play it is (a new play is offered a
+  // place anew), whether we look through its camera (the key leaves it).
+  public func Replaying() -> Bool {
+    return this.m_on;
+  }
+
+  public func ReplayTier() -> Int32 {
+    return this.m_tier;
+  }
+
+  public func Plays() -> Int32 {
+    return this.m_plays;
+  }
+
+  public func CameraLive() -> Bool {
+    return this.m_cameraLive;
   }
 
   private func CloseWatch() -> Void {
@@ -1012,6 +1027,8 @@ public class TandemScenes {
   // can stand on, facing the scene.
   public func Watch() -> Void {
     this.CloseWatch();
+    // (Said to the posture at the next tick: the key's callback only notes.)
+    this.m_watchTaken = true;
     let player = GetPlayer(this.m_game);
     let host = TandemNative.RemotePosition(this.m_story.HostPlayer());
     if !this.m_on || !IsDefined(player) || host.W < 0.5 {

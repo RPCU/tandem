@@ -78,12 +78,11 @@ public class TandemSpectate {
   private let m_listening: Bool;
   private let m_leaveAsked: Bool;
   // Guest: in a conversation of the host's we share (tier 2 to 4), the hint
-  // "Watch through their eyes" is up; the player pressed it (OnAction,
-  // acted on the next check); it chose to watch this moment (reason g),
-  // until it presses again or the moment ends.
+  // "Watch through their eyes" is up (the posture's one offer is ours); the
+  // player pressed it (OnAction, acted on the next check: the posture keeps
+  // the choice, reason g, until it presses again or the moment ends).
   private let m_offered: Bool;
   private let m_chooseAsked: Bool;
-  private let m_chosen: Bool;
   // Guest: our own eyes come back once the curtain is black (FinishNow);
   // whether the moment ended (not left); the notice said for this moment;
   // cmd story spectate missing on (as if we could not load the host's
@@ -255,25 +254,30 @@ public class TandemSpectate {
     let poses = IsDefined(system) ? system.Poses() : null;
     let hostPose = IsDefined(poses) && poses.HostFirstPerson();
     // The player's own choice (g): offered in a conversation we share, kept
-    // until it presses again or the moment ends.
+    // by the posture until it presses again or the moment ends.
     let moment = (flags & 16) != 0 && (flags & 8) == 0;
-    if !moment {
-      this.m_chosen = false;
-    }
     if this.m_chooseAsked {
       this.m_chooseAsked = false;
       if this.m_offered && moment {
-        this.m_chosen = true;
+        TandemStory.PostureTaken(3);
         TandemNative.Log("spectate: the player chooses to watch through the host's eyes");
       }
     }
     let tier = story.TierOf(host);
     let scenes = story.Scenes();
-    // One offer on Choice1 at a time: the place to watch (Scenes.reds) or
-    // the join (Story.reds, tier 4 far from the host) first, then ours.
-    let placeOffered = (IsDefined(scenes) && scenes.WatchOpen()) || story.JoinOfferOpen();
-    this.Offer(player, moment && !this.m_watching && !this.m_finishing && !this.m_chosen && TandemStory.SpectateShared() && TandemStory.SpectateOn() && tier >= 2 && tier <= 4 && !placeOffered);
-    let change = TandemStory.SpectateUpdate((flags & 16) != 0, (flags & 64) != 0, (flags & 8) != 0, story.Grouped(), TandemElsewhere.Inside(this.m_game), TandemElsewhere.IsElsewhere(this.m_game, host), tier, hostRiding, hostFree, inVehicle, cannotLoad, hostPose, this.m_chosen, at.W >= 0.5, at.X, at.Y, at.Z, here.X, here.Y, here.Z);
+    // The posture (core story::Posture): free, in the host's moment or
+    // watching it, the holds and the one offer on Choice1, from what the
+    // three scripts know. Asked here, once a check; Story.reds (the holds,
+    // the join), Restrictions.reds (the moment) and Scenes.reds (the place to
+    // watch from) read their part of the answer.
+    let away = TandemElsewhere.IsAwayFromBody(this.m_game, host) || TandemElsewhere.Inside(this.m_game);
+    TandemStory.PostureNear(story.DistanceToHost(), story.GuestTier(), story.HostTierRaw(), away, IsDefined(world) && world.GateBetween());
+    TandemStory.PostureStage(IsDefined(scenes) && scenes.Replaying(), IsDefined(scenes) ? scenes.ReplayTier() : 0, IsDefined(scenes) ? scenes.Plays() : 0, IsDefined(scenes) && scenes.CameraLive(), this.m_finishing);
+    let change = TandemStory.PostureUpdate((flags & 16) != 0, (flags & 64) != 0, (flags & 8) != 0, story.Grouped(), TandemElsewhere.Inside(this.m_game), TandemElsewhere.IsElsewhere(this.m_game, host), tier, hostRiding, hostFree, inVehicle, cannotLoad, hostPose, at.W >= 0.5, at.X, at.Y, at.Z, here.X, here.Y, here.Z);
+    // One offer on Choice1 at a time: ours (the host's eyes) only when the
+    // posture says it is the one. Not on the check our watching stops
+    // (Finish takes the hint and the listener down after this): the next.
+    this.Offer(player, TandemStory.PostureOffer() == 3 && !this.m_watching);
     let why = TandemStory.SpectateWhy();
     if change == 2 {
       this.m_why = why;
@@ -302,7 +306,7 @@ public class TandemSpectate {
   // The hint that offers the host's eyes: the game's own input hint, the
   // player's binding for Choice1 (the place-to-watch offer of Scenes.reds,
   // the join offer of Story.reds and "Stop watching" use the same key,
-  // never at the same time).
+  // never at the same time: the posture names the one, PostureOffer).
   private func Offer(player: ref<PlayerPuppet>, on: Bool) -> Void {
     if on && !this.m_offered {
       this.m_offered = true;
@@ -615,7 +619,6 @@ public class TandemSpectate {
     this.m_told = false;
     // The offer of the host's eyes goes too (GuestTick, which takes it
     // back, stops with the session): its hint and its Choice1 listener.
-    this.m_chosen = false;
     this.m_chooseAsked = false;
     let player = GetPlayer(this.m_game);
     if IsDefined(player) {
@@ -653,8 +656,7 @@ public class TandemSpectate {
     if this.m_watching && this.m_leaveAsked {
       this.m_leaveAsked = false;
       if TandemStory.SpectateLeave() {
-        // Its own choice undone: offered again (g).
-        this.m_chosen = false;
+        // (Its own choice is undone with it: offered again (g).)
         TandemNative.Log("spectate: the player stops watching");
         this.Finish(false);
       }

@@ -69,9 +69,12 @@ guest is, at any time, in one of three **postures** towards it:
 The moment is read from the host's V, never from a list (`story.md`,
 "Spectating": scene tier, `GameplayRestriction` effects, the vehicle state
 Scene, the CameraAnimation tag, another world; §13.96 [2.5-untested],
-§13.45 [2.5-untested]). Today the posture is spread over `story::InMoment`,
-`Spectator`, `HoldsFor`, `JoinOffer` and the scripts' three offers; the
-design makes it one core function (Mechanisms, 3).
+§13.45 [2.5-untested]). The posture is one core rule, `story::Posture`
+(`core/include/tandem/story.hpp`, `tests/posture_test.cpp`; Mechanisms, 3):
+the scripts gather, ask it once a check (`TandemStory.PostureUpdate`,
+`Spectate.reds`) and act on its answer; `InMoment`, `Spectator`,
+`HoldsFor` and `JoinOffer` are its parts, asked by nothing else (built
+2026-12-13, not run in game).
 
 ## The experience, moment by moment
 
@@ -166,12 +169,17 @@ one shared, 2 hooked; off by default, a test driver only).
 
 What the design changes in them:
 
-- **3, one function.** `story::Posture(host's flags, tier, distances,
-grouped, ride, worlds, the player's ask)` answers the posture, the
-  reason and **the one offer** on the key (join, ride, watch, stop
-  watching). It replaces the scripts' separate decisions (one press took
-  two offers at tier 4, 2026-11-29) and is the only place the moment
-  table's "A guest" column is written.
+- **3, one function** (built, plan 4). `story::Posture` takes the host's
+  flags and tier, the distances, grouped, the ride, the worlds, the staged
+  scene and the player's presses, and answers the stance (free, in the
+  moment, watching), the reason, the holds and **the one offer** on the
+  key (Choice1): stop watching, leave the scene's camera, join, a place to
+  watch from, the host's eyes, the first that holds; one that waits behind
+  another is not counted as shown. It replaces the scripts' separate
+  decisions (one press took two offers at tier 4, 2026-11-29) and is the
+  only place the moment table's "A guest" column is written. The ride's
+  offer ("Ride with NAME") is on another key and stays `Transit.reds`'s
+  (`transit.md`): it never shared Choice1.
 - **4, the stream is the only scene path.** No scene instance on a guest
   (principle 1). A skip by the host needs nothing: a guest shows what the
   host's game shows.
@@ -285,7 +293,7 @@ options`, `story choices`, `scene privacy`, `interaction casts`). On
 - the shared scene as a player feature (decision 2): not to build; `scene test` stays the test driver of plan 1;
 - every name, path and coordinate in code (The inventory): 2, 8 and 11
   into the exception file, 7, 9 and 10 gone;
-- three offers and four script deciders, for one core function;
+- three offers and four script deciders, for one core function (done, plan 4);
 - the second way home (decision 7): `RestoreEntries` and its checks, the
   pin and prefab put-backs at the leave, `leave`, `StoryGates`' notices,
   `StrandTick`;
@@ -340,7 +348,7 @@ regression set and its rows in `coverage.md`.
 | 1 | **The moments on real content, two games, 2.51.** The host starts real scenes by test command (`story scene play`, the engine's own create: §13.180 test 1 [2.5-verified] on 2.50), a real guest beside it: a tier 3 conversation with a hub, a tier 5 cutscene, a vehicle scene with and without a seat, a braindance, a private scene. Fix what fails in the rule, never by an entry. | `story-probe-moment-hub`, `-cutscene`, `-ride`, `-ride-full`, `-braindance`, `-private`: both logs' posture lines and a screenshot pair each | the mock-only verdicts; the audit's guesses |
 | 2 | **The hub, finished.** The marks on two games, a timed hub, a phone hub; its failure a registered fallback. | `dialogue-marks-*` on a pair, `story-probe-moment-timed` | the "marks not drawn" log line |
 | 3 | **The exception file and its check** (no game needed). `dist/exceptions.txt` takes in `moments.txt`, the three phase lists of `openworld.hpp`, `private_actors` and the ini's list keys (inventory 1, 2, 8, 11); `task exceptions:check` resolves every entry and regenerates the indexes; `story exception stale` registered; `kGatingNodes` looked up at startup (6). Verdicts unchanged. | **built 2026-12-13, not run in game**: doctests on the same verdicts (`exceptions_test.cpp`, `openworld_test.cpp`, `moments_test.cpp`); `openworld-*`, `story-private*`, `story-gigs-apart` unchanged, to run; `story-exception-stale` (a line naming nothing: not applied, the fallback said), not run | names and paths in `openworld.hpp` and the ini; a patch's silent drift |
-| 4 | **`story::Posture`.** One core function and one offer; the scripts ask it. No change a player sees but the offers never colliding. | doctests; step 1's scenarios unchanged; `spectate-*`, `story-join` | `InMoment`, `Spectator`, `HoldsFor`, `JoinOffer` as separate rules, the scripts' offer logic |
+| 4 | **`story::Posture`.** One core function and one offer; the scripts ask it. No change a player sees but the offers never colliding. | **built 2026-12-13, not run in game**: doctests (`posture_test.cpp`; its parts' in `restrictions_test.cpp`, `poses_test.cpp`, `story_rules_test.cpp`, unchanged); step 1's scenarios unchanged; `spectate-*`, `story-join`, `story-restrict-*`, `scene-replay*`, `fpp-pose-conversation` to run again (their log lines are the same) | `InMoment`, `Spectator`, `HoldsFor`, `JoinOffer` as separate rules, the scripts' offer logic |
 | 5 | **Objectives a guest can read.** Entity-bound pins and objective counters through the journal mirror. | `story-probe-objective` (a counter and a pin on the partner's tracker) | — |
 | 6 | **Arriving in a moment** (decision 6). The posture decided under the loading screen; the scene's edge from the staged scene. | `coop-arrive-moment`, `coop-arrive-cutscene` | the arrival beside the host whatever it does |
 | 7 | **The endings and the join notes** (decisions 5, 3). The point of no return told once; the credits send guests home; "done in co-op with NAME" in the co-op menu, the spoiler notice at a join. | `story-probe-ending` (the host's facts and save lock by command; the guest home, its record applied); `story-join-notes` | — |

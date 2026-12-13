@@ -178,7 +178,8 @@ struct MomentInput {
   proto::Vec3 anchor;  // the staging area's middle
   float radius{};      // its actors' farthest distance from it
 };
-// `was`: our V was in the moment at the last check (hysteresis).
+// `was`: our V was in the moment at the last check (hysteresis). A part of
+// the posture (Posture, below), which keeps `was`.
 bool InMoment(const MomentInput &in, bool was);
 
 // ---- Spectating (docs/architecture/story.md, "Spectating") ----
@@ -455,6 +456,102 @@ std::vector<std::int32_t> HoldsFor(float distance, std::int32_t tier, bool watch
 // 0 as it is, 1 offered, 2 closed (no cinematic, or watching it).
 inline constexpr float kOfferFar = 100.0f;
 std::int32_t JoinOffer(std::int32_t tier, bool watching, float distance);
+
+// ---- The posture (docs/architecture/story-coop.md, "The model") ----
+//
+// A guest's posture towards the host's story, and the one offer on its key:
+// the single rule the scripts ask (TandemStory.PostureUpdate, four times a
+// second, Spectate.reds). InMoment, Spectator, HoldsFor and JoinOffer above
+// are its parts: nothing else asks them.
+//   Free:      its own V, anywhere; no moment of the host's near it.
+//   InMoment:  its own V and eyes, wearing the host's restraints (InMoment).
+//   Watching:  its V parked, the host's camera (Spectator's reasons).
+enum class Stance : std::uint8_t { Free = 0, InMoment = 1, Watching = 2 };
+// What the key (Choice1) offers now; one at a time, the first that holds:
+// StopWatching while we watch, LeaveCamera while we look through a scene's
+// camera (Scenes.reds), then Join (JoinOffer: far from the host's
+// cinematic, once a scene, never across a gate our story keeps closed),
+// Place (a place to watch a staged scene from, once a scene) and Eyes (the
+// host's eyes in a conversation we share). One that waits behind another is
+// not counted as shown: it comes up when the key is free.
+enum class Offer : std::uint8_t {
+  None = 0,
+  Join = 1,
+  Place = 2,
+  Eyes = 3,
+  StopWatching = 4,
+  LeaveCamera = 5
+};
+// A place to watch from is offered beyond the staged scene's actors by
+// kPlaceBeyond, within kPlaceWithin of its middle (on the ground plane).
+inline constexpr float kPlaceBeyond = 4.0f;
+inline constexpr float kPlaceWithin = 60.0f;
+
+struct PostureInput {
+  // Spectator's (its `chosen` is the posture's own: what is given is not read).
+  SpectateInput watch;
+  // The moment's area (InMoment), beyond what `watch` says.
+  bool away{};         // our V or the host's is away from its body
+  std::uint8_t tier{}; // the host's scene tier as heard, private scenes included
+  bool restricted{};   // the host has story restrictions on
+  bool staged{};       // scene replay knows where the scene is staged
+  proto::Vec3 anchor;  // the staging area's middle
+  float radius{};      // its actors' farthest distance from it
+  // The holds and the join offer (the script's values).
+  float distance{-1.0f};    // from our V to the host's (below 0: not drawn)
+  std::int32_t guestTier{}; // the host's tier as a guest lives it (GuestTier)
+  bool gate{};              // a gate our own story keeps closed lies between
+  // The place to watch from (scene replay, Scenes.reds).
+  bool sceneOn{};            // the host's scene is replayed here
+  std::int32_t sceneTier{};  // its tier
+  std::uint32_t scenePlay{}; // which play of a scene (a new one is offered anew)
+  bool sceneCamera{};        // we look through the scene's camera
+  bool finishing{};          // our own eyes are coming back behind the curtain
+};
+
+struct PostureAnswer {
+  Stance stance{};
+  Spectator::Change change{};      // watching starts or stops now
+  Spectator::Why why{};            // why we watch
+  bool inMoment{};                 // in the host's moment, from our own V
+  bool inMomentChanged{};          // ... since the last answer
+  std::vector<std::int32_t> holds; // HoldsFor's
+  Offer offer{};
+  bool joinGated{}; // the join was not offered for a gate between (said once)
+};
+
+class Posture {
+public:
+  const PostureAnswer &Update(const PostureInput &in);
+  const PostureAnswer &Answer() const { return m_answer; }
+  // The key was pressed on `offer` and it was done (a join under way, the
+  // place taken, the host's eyes chosen): it is closed; Eyes makes the
+  // choice Spectator's reason (g) until "Stop watching" or the moment's end.
+  // Not the offer on the key now: nothing.
+  void Taken(Offer offer);
+  // The player pressed "Stop watching".
+  Spectator::Change Leave();
+  // The session is over or the host vanished: not watching, no offer.
+  Spectator::Change Lift();
+  // Our restrictions were lifted (the session's end, a load): out of the
+  // moment until the next answer.
+  void LeaveMoment();
+  const Spectator &Watch() const { return m_spectator; }
+  bool InMoment() const { return m_inMoment; }
+  bool Chosen() const { return m_chosen; }
+
+private:
+  Spectator m_spectator;
+  PostureAnswer m_answer;
+  bool m_inMoment{};
+  bool m_moment{};    // the host's moment was on at the last answer
+  bool m_chosen{};    // the player chose the host's eyes
+  bool m_joinShown{}; // offered (or gated) for this scene
+  bool m_joinOpen{};
+  bool m_placeShown{}; // offered for this play
+  bool m_placeOpen{};
+  std::uint32_t m_scenePlay{};
+};
 // A change of the host's journal near it is one we take part in
 // (kNearMetres, the reward rule's reach).
 bool TakesPart(float distance);

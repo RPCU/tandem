@@ -101,7 +101,6 @@ public class TandemStorySystem extends ScriptableSystem {
   private let m_hostTier: Int32;
   private let m_holdCombat: Bool;
   private let m_holdGod: Bool;
-  private let m_offerShown: Bool;
   private let m_offerOpen: Bool;
   // The offer's key was pressed: taken at the next tick.
   private let m_offerPressed: Bool;
@@ -558,12 +557,13 @@ public class TandemStorySystem extends ScriptableSystem {
     return this.IsGuest() && (this.m_hostFlags & 128) != 0;
   }
 
-  // Scene replay (Scenes.reds): the host's scenes for its guests.
-  // The join offer is up (Spectate.reds offers the host's eyes only when it
-  // is not: both on Choice1, and one press took both, 2026-11-29).
-  public func JoinOfferOpen() -> Bool {
-    return this.m_offerOpen;
+  // The host's scene tier as a guest lives it (HostSceneTier), for the
+  // posture (Spectate.reds asks it).
+  public func GuestTier() -> Int32 {
+    return this.HostSceneTier();
   }
+
+  // Scene replay (Scenes.reds): the host's scenes for its guests.
 
   public func Scenes() -> ref<TandemScenes> {
     return this.m_scenes;
@@ -1433,10 +1433,11 @@ public class TandemStorySystem extends ScriptableSystem {
     // game's, is never taken off by the other.
     // Watching the host's moment (Spectate.reds): our V parked, still and
     // safe, through the same ledger (the host's own set is not worn then).
-    let watching = this.m_spectate.Watching();
+    // Which holds: the posture's (core story::Posture, asked by
+    // Spectate.reds just before).
     let records = [t"GameplayRestriction.NoCombat", t"BaseStatusEffect.Invulnerable", t"GameplayRestriction.NoMovement", t"GameplayRestriction.NoCameraControl"];
     let holds: array<TweakDBID>;
-    for hold in TandemStory.HoldsFor(distance, tier, watching) {
+    for hold in TandemStory.PostureHolds() {
       ArrayPush(holds, records[hold]);
     }
     this.m_restrictions.GuestTick(this.Now(), holds);
@@ -1449,16 +1450,15 @@ public class TandemStorySystem extends ScriptableSystem {
         this.AcceptOffer();
       }
     }
-    let offer = TandemStory.JoinOffer(tier, watching, distance);
-    if offer == 1 {
-      // Never across a gate our own story keeps closed (StoryWorld's
-      // GateBetween: the join would carry our V through it).
-      if !this.m_offerShown && IsDefined(this.m_world) && this.m_world.GateBetween() {
-        this.m_offerShown = true;
-        TandemNative.Log("story: join offer not shown: a gate our story keeps closed lies between us and the host");
-      }
-      if !this.m_offerShown {
-        this.m_offerShown = true;
+    // Never across a gate our own story keeps closed (StoryWorld's
+    // GateBetween: the join would carry our V through it).
+    if TandemStory.PostureJoinGated() {
+      TandemNative.Log("story: join offer not shown: a gate our story keeps closed lies between us and the host");
+    }
+    // Ours is up only while it is the one offer on the key (the place to
+    // watch from, the host's eyes and "Stop watching" share Choice1).
+    if TandemStory.PostureOffer() == 1 {
+      if !this.m_offerOpen {
         this.m_offerOpen = true;
         this.Notice("Story-SceneStarted", this.NameOf(this.m_host));
         // The hint bar draws the player's own binding for Choice1.
@@ -1466,9 +1466,8 @@ public class TandemStorySystem extends ScriptableSystem {
         GetPlayer(this.GetGameInstance()).RegisterInputListener(this, n"Choice1");
         TandemNative.Log("story: join offer shown");
       }
-    } else if offer == 2 {
+    } else {
       this.CloseOffer();
-      this.m_offerShown = false;
     }
   }
 
@@ -1505,6 +1504,7 @@ public class TandemStorySystem extends ScriptableSystem {
       return false;
     }
     this.CloseOffer();
+    TandemStory.PostureTaken(1);
     TandemNative.Log(s"story: join offer accepted: on the way to \(name)");
     return true;
   }
@@ -1515,7 +1515,6 @@ public class TandemStorySystem extends ScriptableSystem {
     this.m_holdCombat = false;
     this.m_holdGod = false;
     this.CloseOffer();
-    this.m_offerShown = false;
   }
 
   // Our scene tier changed (PlayerPuppet.OnSceneTierChange, final.reds:43746).

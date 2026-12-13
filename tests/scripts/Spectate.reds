@@ -1,5 +1,7 @@
 // scripts/tandem/Spectate.reds outside the game: the session's end takes
-// everything of spectating back, the offer of the host's eyes too.
+// everything of spectating back, the offer of the host's eyes too. (The
+// player's choice of the host's eyes is the posture's, core story::Posture:
+// its Lift forgets it, tests/posture_test.cpp.)
 
 public abstract class VmStubsSpectate {
   public static func TandemStory_SpectateLift() -> Void {
@@ -15,12 +17,11 @@ public abstract class VmStubsSpectate {
 public func VmTestOffered(player: ref<PlayerPuppet>) -> Void {
   this.m_offered = false;
   this.Offer(player, true);
-  this.m_chosen = true;
 }
 
 @addMethod(TandemSpectate)
 public func VmTestState() -> String {
-  return s"offered \(this.m_offered) listening \(this.m_listening) chosen \(this.m_chosen) watching \(this.m_watching)";
+  return s"offered \(this.m_offered) listening \(this.m_listening) watching \(this.m_watching)";
 }
 
 public class TandemVmTestSpectate {
@@ -33,9 +34,9 @@ public class TandemVmTestSpectate {
     spectate.Start(GetGameInstance(), new TandemStorySystem());
     spectate.VmTestOffered(player);
     TandemVmEqualStr(TandemVmGetStr("log"), "spectate: watch offer shown (the host's eyes)", "offered");
-    TandemVmEqualStr(spectate.VmTestState(), "offered true listening true chosen true watching false", "up");
+    TandemVmEqualStr(spectate.VmTestState(), "offered true listening true watching false", "up");
     spectate.Leave();
     TandemVmEqualInt(TandemVmGetInt("spectateLifted"), 1, "the holds lifted");
-    TandemVmEqualStr(spectate.VmTestState(), "offered false listening false chosen false watching false", "the offer taken back");
+    TandemVmEqualStr(spectate.VmTestState(), "offered false listening false watching false", "the offer taken back");
   }
 }

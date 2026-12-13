@@ -5,7 +5,7 @@
 // are the host's alone. Here:
 //   - the host reports the GameplayRestriction status effects of its V that
 //     a guest beside it must share (TandemStory.SendRestrictions);
-//   - a guest in the host's story moment (core/story.hpp InMoment) wears the
+//   - a guest in the host's story moment (core/story.hpp Posture) wears the
 //     same effects on its own V, by the same records, so the game holsters
 //     and restricts it the game's way; it takes off only what it put on;
 //   - the host refuses a guest's hits, takedowns and quickhacks on the
@@ -222,13 +222,11 @@ public class TandemRestrictions {
       return;
     }
     let host = story.HostPlayer();
-    let at = TandemNative.RemotePosition(host);
-    let here = player.GetWorldPosition();
-    // Another world (cyberspace, a braindance, a flashback) holds no scene
-    // of this one (Elsewhere.reds).
-    let away = TandemElsewhere.IsAwayFromBody(this.m_game, host) || TandemElsewhere.Inside(this.m_game);
+    // In the host's moment or not: the posture's word (core story::Posture,
+    // asked by Spectate.reds just before: grouped, in this world, within the
+    // moment's area, not watching it).
     let before = this.Wearing(story);
-    let apply = TandemStory.RestrictUpdate(story.Grouped(), away, at.W >= 0.5, at.X, at.Y, at.Z, here.X, here.Y, here.Z, story.HostTierRaw(), holds);
+    let apply = TandemStory.RestrictUpdate(holds);
     let weapons = false;
     for effect in apply {
       if this.PutOn(player, effect) && TandemRestrictions.KeepsWeaponsAway(effect) {
