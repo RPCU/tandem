@@ -482,8 +482,8 @@ Built 2026-11-21, **not yet run in game**. Code: `Devices.reds`
   shutdown). Our own hacks show nothing.
 - **How**: a mappin drawn as our pings are (world, minimap, map: the `Use`
   icon in the hacker's colour, `TandemMarkers.ColorOf`), on the device,
-  labelled "Hacked by NAME" (`Devices-HackedBy`), registered twice a second
-  while it holds and the `markers` setting is on; gone when it ends, the
+  labelled "Hacked by NAME" (`Devices-HackedBy`), registered once per hack
+  (looked at twice a second, `UpdateMarks`) while it holds and the `markers` setting is on; gone when it ends, the
   device leaves our world or the session ends. Who: the player the
   session's word names (guest: the host's `DeviceState`; host: the guest's
   request). The vanilla friendly look (green cone and lights) is the
