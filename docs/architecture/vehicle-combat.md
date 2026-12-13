@@ -172,11 +172,16 @@ message changed, no version bump.
   along that velocity (ragdoll and impulse). Knock-down from 4 m/s; the
   game's own kill thresholds (25 m/s, 20 for crowd and civilians) say
   lethal.
-- **What a copy causes is not ours.** On every game, a hit whose source is
-  a copy of another player's car, or whose instigator is another player's
-  puppet sitting in a vehicle (a copy's guns), does nothing to our world
-  (`TandemWheelsSync.CausedElsewhere`, and `OnVehicleHit` dropped for a
-  copy): that player's game decides it. Not dropped: the hits our game
+- **What a vehicle runs into is its driver's game's**
+  (`vehiclecombat::CollisionOurs`). On every game, a hit whose source is a
+  vehicle another game drives (a copy of a player's car, or our own car
+  with a partner at its wheel, `garage.md`), or whose instigator is another
+  player's puppet sitting in a vehicle (a copy's guns), does nothing to our
+  world (`TandemWheelsSync.CausedElsewhere`, and `OnVehicleHit` dropped):
+  that player's game decides it. A partner's car our own V drives is ours
+  to decide, its rams sent as our car's (before 2026-12-13 a copy's were
+  all dropped: a borrowed car ran nobody over on any game). No message
+  changed. Not run in game. Not dropped: the hits our game
   makes in a remote player's name on purpose (the host applying a guest's
   strike from its puppet, `Outcomes.reds`; a forwarded area hit), nor
   anything that hits our own V: that is our game's. A copy running over

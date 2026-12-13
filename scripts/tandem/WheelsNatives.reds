@@ -143,6 +143,7 @@ public native class TandemWheels extends IScriptable {
   public static native func RestSpeed() -> Float
   public static native func RollSeconds() -> Float
   public static native func RamFlags(speed: Float, crowd: Bool) -> Int32
+  public static native func CollisionOurs(copy: Bool, weDrive: Bool, partnerDrives: Bool) -> Bool
   // A dent (or a part lost) seen on a body: how far from its owner's grid;
   // 0 nothing, 1 our dents to say, 2 our part to say, 3 put back to its
   // owner's after DentWait seconds, 4 a part lost here only.

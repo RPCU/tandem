@@ -148,6 +148,13 @@ inline constexpr float kKillSpeed = 25.f;
 inline constexpr float kCrowdKillSpeed = 20.f;
 inline constexpr float kKnockdownSpeed = 4.f;
 std::uint8_t RamFlags(float relativeSpeed, bool crowd);
+// Whose game decides what a vehicle runs into: its driver's. Ours when our V
+// is at its wheel (our car, or a partner's copy our game drives by its
+// owner's word, garage.md); with nobody of ours at the wheel, ours only when
+// it is no copy and no partner drives it (our car parked or rolling on, a
+// vehicle of our world). A copy we do not drive is its driver's game's; our
+// own car a partner drives is that partner's.
+bool CollisionOurs(bool copy, bool weDrive, bool partnerDrives);
 
 // ---- two players' cars ----
 
