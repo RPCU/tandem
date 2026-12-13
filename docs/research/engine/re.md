@@ -623,3 +623,40 @@ imm32` (`Handle_DecWeakRef` 42 times, `Memory_Vault_Free` 7,
   (+0x60's +0x120; state index +0x84 ? +0x88 : +0x90, then 3215794229).
   Layouts Codeware reads (entity, ink, spawning request, weather, quests)
   unchanged. [2.51-offline]
+- **Upstream's ports** (2026-12-13; psiberx's betas of 2026-12-10/11 and
+  their source, wopss/RED4ext.SDK PR 241 at 9c76d2a3 and PR 246 = psiberx's
+  fork 6061e6e6; compared by hash against 2.51's library and by scanning
+  the official DLLs for each hash as 4 bytes; nothing run here):
+  - The beta DLLs (Codeware 1.22.0, TweakXL 1.13.0, ArchiveXL 1.29.0) hold
+    none of the SDK's 25 lost hashes and the ports' ones, though the SDK
+    their repositories vendor (f6601048, 6aa69221) still has the 25: built
+    against an unpublished SDK, PR 241's table plus psiberx's job hashes.
+  - SDK, PR 241 against ours: the same hash wherever both use one
+    (`CClass_sub_80`/`_88`, the function vtables and index counter, the
+    vault's three frees, the OOM report, the registry 0x988210D1 and its
+    erase 0x97774BC7, TweakDB's instance and creator, `CreateResource`
+    0xD8522AB9, the request flags 0x50E00F6D, `CString` 0xD30B0AF4).
+    Differences: a weak reference's release is inline there
+    (`InterlockedDecrement`, `Memory::Delete`), ours calls the moved
+    function 0xE6CF17E4, which the official DLLs do not hold;
+    `~CStackFrame` calls 0x36C8238F on `unk68` there (in the official
+    DLLs), ours 0x1DE42CBA: not settled which the game's inlined destructor
+    calls; the registry's lock is a plain `SpinLock` there, the game's
+    shared one in PR 246 (`SerializableMap`) and by 0xF1C20CB2 in ours;
+    `JobHandle_dtor` 0x5C900795 and `JobQueue_SyncWait` 0x8A38109C are
+    called by PR 246 as by ours, reimplemented by PR 241.
+  - Codeware, upstream's port (b73b4341) against ours: the same choices for
+    `Component/Toggle` (the script native only), the post-load hook
+    (3535021644, their `WaitForPostLoadJob`), the entity attach (the
+    scene's 3800374702, their `EntityScene_ScheduleEntityAction`; to
+    detach they call the entity system's 1737563910, ours the scene's
+    3483573384), node refs and
+    `CloneObject` (same hashes under other names). Other approach:
+    `Resource/Load` hooks the loader's `RuntimeTables::LoadExports` and
+    queues after the load job, ours hooked the post-load job's handler
+    2749703608; job waits go through `JobDispatcher_Wait` 1883184116.
+    Hashes ours kept because they still resolve on 2.51, and upstream
+    changed: `InkLogicController_OnUninitialize` 1159862457 to 3367571987,
+    `InkWidget_ScriptAddChild` 3558023194 to 3593805857 (what the old ones
+    name on 2.51 was not looked at). Upstream's is what `deps/` builds now.
+    [2.51-offline]

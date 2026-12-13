@@ -78,7 +78,8 @@ The release zip installs them beside tandem, in the game's folder layout,
 each with its own licence files in its folder. tandem calls their public
 interfaces. Built by tandem from the source pinned in deps/npins with the
 patches in deps/<name>/patches (docs/architecture/deps.md says what each
-patch changes and why; the main ones port them to game patch 2.51):
+patch changes and why; the main ones port the RED4ext.SDK they build
+against to game patch 2.51):
 
   RED4ext    (MIT, Octavian Dima)   bin/x64/winmm.dll, red4ext/RED4ext.dll:
                                     loads tandem.dll
