@@ -2565,6 +2565,9 @@ public class TandemNpcs {
   // to the guest (Combat.reds). False: their puppet is not here yet. The
   // Relic's marks act on the dead (Outcomes.reds IsRelicMark); a second
   // chance's memory wipe is a request (Reactions.reds DodgedOutOfSight).
+  // script logic: a chain of guards, each another rule's answer (core's
+  // EffectDropped, the scene's and the duel's refusals, the dodge's), around
+  // one engine call
   private func ApplyEffect(event: TandemNpcEvent) -> Bool {
     let known = this.FindNpc(event.npc);
     let body = IsDefined(known) ? GameInstance.FindEntityByID(this.m_game, known.id) as ScriptedPuppet : null;
@@ -2579,6 +2582,14 @@ public class TandemNpcs {
     let record = TweakDBInterface.GetStatusEffectRecord(event.record);
     if IsDefined(record) && record.GameplayTagsContains(n"Quickhack")
       && TandemHacks.SceneRefuses(this.m_game, body, event.npc, event.player, event.record) {
+      return true;
+    }
+    // A fist fight's opponent takes nothing from a V that is not in the
+    // fight: its hits are dropped (Contests.reds), and so is an effect of
+    // its quickhack (a watcher's System Collapse ended the duel).
+    let contests = TandemContests.Of(this.m_game);
+    if IsDefined(contests) && contests.Refuses(body, event.npc, event.player, this.m_you) {
+      contests.Dropped(event.npc, event.player, this.m_you);
       return true;
     }
     let instigator = TandemNpcs.PuppetOf(this.m_game, event.player);

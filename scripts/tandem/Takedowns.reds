@@ -800,8 +800,9 @@ public class TandemTakedowns extends ScriptableSystem {
     if reason == 0 {
       reason = this.LateRefusal(body, held, event);
     }
-    if reason == 0 && TandemTakedownRules.NeedsScene(kind) && this.SceneActor(body, event) {
+    if reason == 0 && TandemTakedownRules.NeedsScene(kind) && (this.SceneActor(body, event) || this.DuelOpponent(body, event)) {
       // An actor of our V's scene (Restrictions.reds): not while it lasts.
+      // Nor a fist fight's opponent, for a V that is not in the fight.
       reason = 6;
     }
     TandemNative.SendNpcActionReply(event.player, event.npc, kind, reason == 0, reason);
@@ -834,6 +835,13 @@ public class TandemTakedowns extends ScriptableSystem {
     let finisher = event.action == 6 && this.FinisherHolds(body, event.amount);
     let mine = IsDefined(held) && held.player == event.player;
     return TandemTakedownRules.Late(event.action, finisher, body.IsDead(), ScriptedPuppet.IsDefeated(body), ScriptedPuppet.IsUnconscious(body), IsDefined(held), mine);
+  }
+
+  // A fist fight's opponent, asked for by a V that is not in the fight
+  // (Contests.reds: its hits are dropped the same way).
+  private func DuelOpponent(body: ref<NPCPuppet>, event: TandemNpcAction) -> Bool {
+    let contests = TandemContests.Of(this.GetGameInstance());
+    return IsDefined(contests) && contests.Refuses(body, event.npc, event.player, this.m_you);
   }
 
   private func SceneActor(body: ref<NPCPuppet>, event: TandemNpcAction) -> Bool {
