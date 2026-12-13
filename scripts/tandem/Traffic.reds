@@ -402,6 +402,8 @@ public class TandemTraffic {
     }
     ArrayClear(this.m_cars);
     ArrayClear(this.m_taken);
+    // (the next session notes the vehicle our V sits in again: Tick)
+    this.m_mountNoted = false;
     ArrayClear(this.m_adopted);
     ArrayClear(this.m_missingIds);
     ArrayClear(this.m_missingSince);
