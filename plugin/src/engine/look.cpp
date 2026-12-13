@@ -5,6 +5,8 @@
 #include "access.hpp"
 #include "look.hpp"
 
+#include "tandem/puppet_rules.hpp"
+
 #include <RED4ext/ResourcePath.hpp>
 #include <RED4ext/Scripting/Natives/Generated/world/RuntimeSystemEntityAppearanceChanger.hpp>
 #include <RedLib.hpp>
@@ -172,15 +174,55 @@ std::int32_t Schedule(const RED4ext::Handle<RED4ext::ent::Entity> &entity,
   return count;
 }
 
-// What each entity was last given (game thread only).
+// The look each entity wears: the hash of the keys scheduled on it (game
+// thread only). The schedule is given no old keys, so it only adds: on 2.51
+// (0x14176E470) it makes one job per old key and one per new key, and the
+// game's own callers fill the old list with the keys to take off (0x1431FA941:
+// a head group's keys, from the state's getter, into the old or the new list
+// by a flag). A second, different look on the same entity would be worn over
+// the first (puppets::RelookStep).
 std::map<std::uint64_t, std::uint64_t> g_applied;
 
+std::uint64_t Mix(std::uint64_t hash, std::uint64_t value) {
+  return (hash ^ value) * 0x100000001B3;
+}
+constexpr std::uint64_t kHashSeed = 0xCBF29CE484222325;
+
 std::uint64_t HashOf(const std::vector<proto::AppearanceKey> &keys) {
-  std::uint64_t hash = 0xCBF29CE484222325;
+  std::uint64_t hash = kHashSeed;
   for (const auto &key : keys)
-    for (const auto value : {key.resource, key.definition})
-      hash = (hash ^ value) * 0x100000001B3;
+    hash = Mix(Mix(hash, key.resource), key.definition);
   return hash;
+}
+
+std::uint64_t HashOf(const RED4ext::DynArray<AppearanceKey> &keys) {
+  std::uint64_t hash = kHashSeed;
+  for (const auto &key : keys)
+    hash = Mix(Mix(hash, key.resource.hash), key.definition.hash);
+  return hash;
+}
+
+// `pending`'s keys on `entity`, unless it wears a look already: the same one
+// is kept (0), another is refused (puppets::kLookWearsAnother: its body is
+// built again). The look is remembered once the engine has it.
+std::int32_t Wear(const RED4ext::Handle<RED4ext::ent::Entity> &entity, std::uint64_t hash,
+                  std::shared_ptr<PendingChange> pending) {
+  const auto id = entity->entityID.hash;
+  const auto worn = g_applied.find(id);
+  const bool wears = worn != g_applied.end();
+  switch (puppets::RelookStep(wears, wears ? worn->second : 0, hash)) {
+  case puppets::Relook::Keep:
+    return 0;
+  case puppets::Relook::Rebuild:
+    log::Info("look: entity {:x} wears another look: not given this one on top", id);
+    return puppets::kLookWearsAnother;
+  case puppets::Relook::Schedule:
+    break;
+  }
+  const auto scheduled = Schedule(entity, std::move(pending));
+  if (scheduled >= 0)
+    g_applied[id] = hash;
+  return scheduled;
 }
 } // namespace
 
@@ -216,11 +258,6 @@ std::int32_t ScheduleLook(const RED4ext::Handle<RED4ext::ent::Entity> &entity,
                           const std::vector<proto::AppearanceKey> &keys) {
   if (!entity || keys.empty())
     return -1;
-  const auto hash = HashOf(keys);
-  auto &applied = g_applied[entity->entityID.hash];
-  if (applied == hash)
-    return 0;
-  applied = hash;
   auto pending = std::make_shared<PendingChange>();
   for (const auto &key : keys) {
     AppearanceKey k{};
@@ -228,8 +265,10 @@ std::int32_t ScheduleLook(const RED4ext::Handle<RED4ext::ent::Entity> &entity,
     k.definition = RED4ext::CName(key.definition);
     pending->keys.EmplaceBack(k);
   }
-  return Schedule(entity, std::move(pending));
+  return Wear(entity, HashOf(keys), std::move(pending));
 }
+
+void ForgetLook(std::uint64_t entity) { g_applied.erase(entity); }
 
 std::int32_t
 ApplyLook(const RED4ext::Handle<RED4ext::ent::Entity> &entity,
@@ -244,6 +283,7 @@ ApplyLook(const RED4ext::Handle<RED4ext::ent::Entity> &entity,
     log::Warn("look: the state resolved no appearance keys");
     return 0;
   }
-  return Schedule(entity, std::move(pending));
+  const auto hash = HashOf(pending->keys);
+  return Wear(entity, hash, std::move(pending));
 }
 } // namespace tandem::plugin::engine

@@ -3299,6 +3299,17 @@ public class TandemSystem extends ScriptableSystem {
       return;
     }
     let keys = TandemNative.ApplyRemoteLook(entity, puppet.player);
+    if keys == -2 {
+      // Another look than the one this body wears (their hair after a
+      // mirror, an arm after a ripperdoc, their own after a stand-in's): the
+      // engine would add it to the one worn, both showing (puppets::
+      // RelookStep). Nothing was scheduled: a new body, dressed once.
+      if !ArrayContains(this.m_rebuild, puppet.player) {
+        ArrayPush(this.m_rebuild, puppet.player);
+      }
+      TandemNative.Log(s"player \(puppet.player): their look changed: its body built again for it");
+      return;
+    }
     if keys >= 0 {
       // Theirs (0: what it already wears).
       puppet.bodyOn = true;

@@ -15,6 +15,19 @@ namespace tandem::puppets {
 // else, hidden for want of a body, a stand-in looked for again when due.
 enum class Look : std::uint8_t { Keep = 0, Dress = 1, Redress = 2, Retry = 3 };
 Look LookStep(bool dressed, bool lookChanged, bool bodyOn, float lookRetryAt, float now);
+// A look asked of a body, by the hash of its keys (engine/look.cpp). The
+// engine's appearance change adds the keys it is given and removes only the
+// ones named to it as old, which we never name: a body that wears one look
+// and is asked for another (its player's hair after a mirror, an arm after
+// a ripperdoc, their own look after a stand-in) would wear both. So the
+// same look again is kept (scheduling one a body wears again and again
+// crashed NCO's observers), another is not scheduled: the body is built
+// again and the new one dressed.
+enum class Relook : std::uint8_t { Schedule = 0, Keep = 1, Rebuild = 2 };
+Relook RelookStep(bool wears, std::uint64_t worn, std::uint64_t wanted);
+// What the natives answer the script for Relook::Rebuild (a count of keys
+// otherwise, -1 a failure).
+inline constexpr std::int32_t kLookWearsAnother = -2;
 // A stand-in fits one of our own puppet bodies (Character.TandemPuppet*),
 // not the test's (Character.TandemPuppetTest).
 bool StandsIn(std::string_view record);

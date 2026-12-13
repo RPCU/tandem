@@ -33,6 +33,7 @@
 #include "tandem/mods.hpp"
 #include "tandem/movement.hpp"
 #include "tandem/names.hpp"
+#include "tandem/puppet_rules.hpp"
 #include "tandem/regions.hpp"
 #include "tandem/session.hpp"
 #include "tandem/weather.hpp"
@@ -624,6 +625,8 @@ struct TandemNative : Red::IScriptable {
 
   static void RegisterPuppet(std::uint32_t player, Red::EntityID id) {
     Runtime::Get().RegisterPuppet(player, id.hash);
+    // A new body: no look of an earlier entity of that id is its own.
+    engine::ForgetLook(id.hash);
     if (player >= kNpcPuppetBase)
       log::Debug("puppet for player {} is entity {:x}", player, id.hash);
     else
@@ -698,11 +701,16 @@ struct TandemNative : Red::IScriptable {
   }
 
   // Dress a puppet in a customization state's look (V's templates have no
-  // meshes of their own). Answers the number of appearance keys, -1 = failed.
+  // meshes of their own). Answers the number of appearance keys (0: it wears
+  // a look already, this one or another: a body is on), -1 = failed.
   static std::int32_t ApplyLook(Red::Handle<Red::ent::Entity> entity,
                                 Red::Handle<Red::game::ui::ICharacterCustomizationState> state,
                                 bool male) {
-    return engine::ApplyLook(entity, state, male);
+    return WornOr(engine::ApplyLook(entity, state, male));
+  }
+  // A stand-in is asked for a body: one that wears a look has one.
+  static std::int32_t WornOr(std::int32_t keys) {
+    return keys == puppets::kLookWearsAnother ? 0 : keys;
   }
 
   // A command for the running game (tools/game.sh cmd): the first line of
@@ -927,6 +935,9 @@ struct TandemNative : Red::IScriptable {
 
   // The player's face and body on their puppet (skipped when unchanged): a
   // piece our game lacks (a modded hair, skin) is left off, the rest is theirs.
+  // -2 (puppets::kLookWearsAnother): the puppet wears another look (theirs
+  // before a mirror or a ripperdoc, a stand-in's) and the engine would add
+  // this one to it: nothing scheduled, its body is to be built again.
   static std::int32_t ApplyRemoteLook(Red::Handle<Red::ent::Entity> entity, std::uint32_t player) {
     std::uint32_t changes = 0;
     const auto appearance = Runtime::Get().RemoteAppearance(player, changes);
@@ -955,7 +966,7 @@ struct TandemNative : Red::IScriptable {
     const auto keys = Runtime::Get().StandInLook(BodyOf(body));
     if (keys.empty())
       return -1;
-    return engine::ScheduleLook(entity, keys);
+    return WornOr(engine::ScheduleLook(entity, keys));
   }
 
   // What our V holds, when it changes (0 / empty id: nothing).
