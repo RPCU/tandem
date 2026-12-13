@@ -690,7 +690,11 @@ To verify in game (none has run):
      [2.5-untested]
    - Handled with `HackingMinigameState.Unknown`, neither branch runs: the
      dive ends, nothing is breached, alerted or paid _(inferred from the
-     code above; to verify: V leaves the personal link's workspot)_.
+     code above; to verify: V leaves the personal link's workspot)_. Nor
+     does anything a quest reads of a win (the device's
+     `WasHackingMinigameSucceeded`, `SucceedGameplayObjective`, the quest
+     daemons of `RefreshSlaves`): a refusal is no longer handled so
+     (devices.md, "Breach Protocol").
    - To verify: holding the handler one ping (the wrap returns without
      calling it, the tick calls the entity's handler directly) leaves no
      visible stall after the minigame's own end screen; the direct call of a

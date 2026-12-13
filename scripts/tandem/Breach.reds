@@ -17,9 +17,11 @@
 //   handling of the outcome (the network breached here, our daemons, the
 //   datamine's rewards) is held until the host answers, a ping later.
 //   Granted: the game handles it as won. Refused (someone was first): it
-//   handles a minigame that ended with nothing, we say who was first, and
-//   our copy of the network is the host's word. No answer in 3 s, or the
-//   session over: as won (core devices::BreachHolds).
+//   handles it as won without its payout (the datamine's programs taken
+//   off the blackboard, no traps: what a quest reads of a won minigame
+//   holds), we say who was first, and our copy of the network is the
+//   host's word. No answer in 3 s, or the session over: as won (core
+//   devices::BreachHolds).
 // - The outcome's handler may run on any thread: it only queues the entity
 //   (StreamingNatives.reds); all of this runs on the tick.
 // - Host: the first breach of a network stands, any later one is refused
@@ -123,6 +125,23 @@ public class TandemBreach extends ScriptableSystem {
   // What a breach pays: its breacher's, rolled on its game only.
   public static func IsLoot(program: TweakDBID) -> Bool {
     return program == t"MinigameAction.NetworkDataMineLootAll" || program == t"MinigameAction.NetworkDataMineLootAllAdvanced" || program == t"MinigameAction.NetworkDataMineLootAllMaster" || program == t"MinigameAction.NetworkLootQ003" || program == t"MinigameAction.NetworkLootShard" || program == t"MinigameAction.NetworkLootMaterials" || program == t"MinigameAction.NetworkLootMoney" || program == t"MinigameAction.NetworkLootMQ024" || program == t"MinigameAction.NetworkLootMQ015" || program == t"MinigameAction.NetworkLootMQ015Recipe" || program == t"minigame_v2.FindAnna";
+  }
+
+  // What a breach pays out and no quest reads: the datamine's eddies,
+  // components and shards. A refused breach runs without them (Settle).
+  public static func Payouts() -> array<TweakDBID> {
+    return [t"MinigameAction.NetworkDataMineLootAll", t"MinigameAction.NetworkDataMineLootAllAdvanced", t"MinigameAction.NetworkDataMineLootAllMaster", t"MinigameAction.NetworkLootShard", t"MinigameAction.NetworkLootMaterials", t"MinigameAction.NetworkLootMoney"];
+  }
+
+  public static func Unpaid(programs: array<TweakDBID>) -> array<TweakDBID> {
+    let out: array<TweakDBID>;
+    let payouts = TandemBreach.Payouts();
+    for program in programs {
+      if !ArrayContains(payouts, program) {
+        ArrayPush(out, program);
+      }
+    }
+    return out;
   }
 
   // The status effects the daemons put on NPCs (Hacks.reds sends them as
@@ -319,8 +338,9 @@ public class TandemBreach extends ScriptableSystem {
 
   // A held breach of ours is settled. Paid (granted, or nobody answered):
   // the game handles the won minigame now, its rewards with it. Refused:
-  // it handles a minigame that ended with nothing (the dive ends, no
-  // daemons, no rewards), and we say who was first.
+  // it handles it as won without its payout (the dive ends, no datamine,
+  // no traps; a quest's daemon and the device's won state as in solo), and
+  // we say who was first.
   private func Settle(decision: TandemBreachDecision) -> Void {
     let index = ArrayFindFirst(this.m_heldIds, decision.hold);
     if index < 0 {
@@ -341,7 +361,23 @@ public class TandemBreach extends ScriptableSystem {
     }
     this.m_refused += 1;
     TandemNative.Log(s"breach: ours of \(TandemNative.EntityHex(entity)) pays nothing (hold \(decision.hold)): player \(decision.player) was first");
-    this.Finish(entity, npc, HackingMinigameState.Unknown);
+    // Still a won minigame to the game, without its payout: what a quest
+    // reads of it holds (the device's WasHackingMinigameSucceeded, its
+    // backdoor objective, a quest's daemon: minigame_v2.FindAnna sets
+    // Kab08Minigame_program_uploaded in AccessPointControllerPS
+    // .RefreshSlaves, NetworkLootQ003 gives The Pickup's program). Handled
+    // as a minigame that ended with nothing (Unknown), a quest's jack-in
+    // into a network anyone had breached before (the Breach Protocol
+    // quickhack on one of its cameras, as in solo) never succeeded, and
+    // was refused again at every try.
+    let board = TandemBreach.Blackboard(game);
+    if IsDefined(board) {
+      let kept = TandemBreach.Unpaid(TandemBreach.Programs(game));
+      let none: array<TweakDBID>;
+      board.SetVariant(GetAllBlackboardDefs().HackingMinigame.ActivePrograms, ToVariant(kept));
+      board.SetVariant(GetAllBlackboardDefs().HackingMinigame.ActiveTraps, ToVariant(none));
+    }
+    this.Finish(entity, npc, HackingMinigameState.Succeeded);
     // The network is breached all the same, by the first: our copy of its
     // access point says so again (the ended minigame reset it).
     let device = GameInstance.FindEntityByID(game, entity) as Device;
