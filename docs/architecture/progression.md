@@ -534,8 +534,7 @@ and `VRecord.reds`:
    baseline, `vrecord::Matches`), the ledger is set as the session left it,
    then **rounds, one a second** (at most 7; 5 until 2026-12-13, when the
    giving before them, `vrecord::Diff`, went: one path), the game's saving
-   locked while they run (`tandem-home`): the V read as it stands (snapshot
-   3) against the record's V at the session's end, and what differs set
+   locked while they run (`tandem-home`): the V read as it stands (snapshot 3) against the record's V at the session's end, and what differs set
    (`vrecord::Restore`, `tests/vrecord_test.cpp`; the glue in
    `tests/scripts/VRecord.reds`): the XP first, per proficiency
    (`AddExperience`: level, street cred, every skill, so level-ups give
