@@ -1273,3 +1273,35 @@ crowd's traffic state` line, which the one hand-over of a moving crowd
   `physics state` (`TandemWheels.PhysicsState`). If the state then shows
   `0x1` re-set at every frame, the engine's take-out (2725384453) is the
   next step, the crowd's despawn of the car to be kept. [2.5-untested]
+
+### 13.330 A vehicle's lamps and dents from a script: the controller's light mask, the destruction grid set (2026-12-11, the 2.51 exe decompiled, the 2.51 scripts read; not run)
+
+- **`vehicleController.ToggleLights(on, type)`** (native `0x142694bd0` on
+  2.51) reads its arguments and calls `0x142693390(controller, on, type)`
+  with `on` and the type alone (`inTime`, `lerpCurve`, `loop` are read and
+  dropped). That worker sets or clears the type's bits in a mask of the
+  controller's persistent state (component `+0x98` → state, mask `+0x200`;
+  bit `1`, the headlights, also sets the state's headlight mode first: off,
+  or on or high beams as `0x142692c80` answers), then calls
+  `0x1426934c0(controller, 0, ~mask)` and `(controller, 1, mask)`: the
+  lamps off and on.
+  [2.51-offline]
+- **The vehicle's own state turns them**: `0x142693760`, reached when the
+  controller state changes (`0x142692f2c`), calls the worker with mask
+  `0x2f` on when the state (`+0x1F0`) is `On` (2), else `0x7f` off. What
+  brightens a brake light while a car brakes, or lights its reverse lamps,
+  was not found in these functions (another per-frame path, or the lamps'
+  material); so a script's toggle of `Brake` on a copy may be undone, or
+  stand against, whatever drives it. [2.51-offline]
+- **Dents**: `VehicleGridDestructionEvent.state` holds all 16 cells of the
+  grid after a contact (vanilla `VehicleComponent.OnGridDestruction`);
+  `VehicleObject.SetDestructionGridPointValues(layer, values, accumulate)`
+  with `accumulate` false sets the 15 values of a layer (0 the body's
+  first 15 cells, 1 the roof, every value the 16th cell), the way
+  `OnVehicleQuestVisualDestructionEvent` does (final-2.51.reds 63116).
+  Whether a set fires `OnGridDestruction` again is not known (tandem's
+  put-back compares the reported state with the owner's grid, so a repeat
+  is a no-op). [2.5-untested]
+- **tandem since**: a shared vehicle's dents and parts off are its owner's
+  word on every copy (`traffic.md`, "Dents"); brake, reverse and indicator
+  lamps are not shared.
