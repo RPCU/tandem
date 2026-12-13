@@ -13,10 +13,11 @@
 
 public class TandemCurtainFrame extends DelayCallback {
   public let curtain: wref<TandemCurtain>;
+  public let chain: Int32;
 
   public func Call() -> Void {
     if IsDefined(this.curtain) {
-      this.curtain.Frame();
+      this.curtain.Frame(this.chain);
     }
   }
 }
@@ -35,6 +36,8 @@ public class TandemCurtain {
   private let m_closedSince: Float;
   private let m_last: Float;
   private let m_running: Bool;
+  // Which chain of frames is ours (Run starts one anew when it stopped).
+  private let m_chain: Int32;
   // It went black since it last lifted ("curtain: black", then "lifted":
   // one pair per switch, what a scenario reads; "built" comes once a game).
   private let m_shown: Bool;
@@ -117,9 +120,19 @@ public class TandemCurtain {
   }
 
   private func Run() -> Void {
+    let now = TandemClock.Real(this.m_game);
+    // The frames stopped coming while we thought them running (their
+    // callback dropped): a Close would never darken, IsClosed never answer
+    // true, and the switch waiting for it never happen. A chain of frames
+    // anew; the old one, should it come back, is not ours any more.
+    if this.m_running && now - this.m_last > 1.0 {
+      this.m_running = false;
+      TandemNative.Log("curtain: its frames had stopped: started again");
+    }
     if !this.m_running {
       this.m_running = true;
-      this.m_last = TandemClock.Real(this.m_game);
+      this.m_last = now;
+      this.m_chain += 1;
       this.Schedule();
     }
   }
@@ -127,11 +140,15 @@ public class TandemCurtain {
   private func Schedule() -> Void {
     let frame = new TandemCurtainFrame();
     frame.curtain = this;
+    frame.chain = this.m_chain;
     // 0 s: the next frame; real time (not slowed by time dilation).
     GameInstance.GetDelaySystem(this.m_game).DelayCallback(frame, 0.0, false);
   }
 
-  public func Frame() -> Void {
+  public func Frame(chain: Int32) -> Void {
+    if chain != this.m_chain {
+      return;
+    }
     let now = TandemClock.Real(this.m_game);
     let step = ClampF(now - this.m_last, 0.0, 0.1);
     this.m_last = now;
