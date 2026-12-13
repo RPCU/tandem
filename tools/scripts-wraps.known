@@ -168,8 +168,10 @@ PauseMenuGameController.OnMenuItemActivated 7e9bb13eae73 2.51
 PauseMenuGameController.OnSetMenuEventDispatcher 979d8d680975 2.51
 PauseMenuGameController.OnUninitialize 18187394c8b0 2.51
 PauseMenuGameController.PopulateMenuItemList b8882e06b049 2.51
+PhoneSystem.OnPhoneTimeoutRequest b4d97ada01e6 2.51
 PhoneSystem.OnPickupPhone 294d71e44bdf 2.51
 PhoneSystem.OnTriggerCall f40e89737a05 2.51
+PhoneSystem.OnUsePhone ba9f48211ba6 2.51
 PhoneSystem.SetPhoneFact e022b8b477b0 2.51
 PickUpEvents.OnEnter a4b6d910cf3c 2.51
 PingSquadEffector.MarkSquad 255333a0aee8 2.51
