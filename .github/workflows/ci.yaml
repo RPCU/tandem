@@ -308,7 +308,7 @@ jobs:
 
       # task strings:check
       - name: Player-facing strings
-        run: python3 tools/check-strings.py
+        run: python3 tools/check-strings.py && python3 tools/check-reasons.py
 
       # task menu:check
       - name: Co-op menu texts and settings
