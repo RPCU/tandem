@@ -499,7 +499,13 @@ does about its own ambient crowd and traffic, beyond the three rules above:
   which waits until nobody looks); `off`.
 - **Restored when apart**: the covers go with the link (or the session):
   density is reset, the null areas are disabled, held back cars are shared
-  again. NPCs hidden meanwhile stay hidden until they stream out (§10).
+  again. NPCs hidden for good meanwhile (the unarmed crowd, out of sight)
+  stay hidden until they stream out (§10); the ones only faded out with
+  their brain off (armed, in sight, a side character a scene holds) are
+  ours again when the session ends in a world that stays: brain and
+  reactions on, faded in (`TandemNpcs.ShowHeldBack`, 2026-12-13, not run in
+  game: a guest that left beside its own Misty kept an empty room until
+  the area streamed again).
 - The game's own levers only (a density, a null area, the bytes the
   crowd's own enable sets), so what expects a crowd (quests' own crowd
   nodes, fear reactions) keeps working; a quest's crowd switch is left as
@@ -602,8 +608,17 @@ replaced. Twins of placed NPCs are merged at once (§3).
 
 - Quests, journal, phone, scenes, dialogue (`IsStory` messages), rewards.
 - **Quest and story NPCs**: announced by the host and pinned (`NpcOwner`
-  with `kNpcPinned`: `IsQuest`, bosses, NPCs in a scene, companions seated
-  in the host's vehicle). They are never handed over and never inherited;
+  with `kNpcPinned`: a story NPC, `npcs::StoryNpc`, read by
+  `TandemLedger.QuestNpc`: a quest's mark `IsQuest`, or its record's quest
+  affiliation or spawn priority `Quest`; bosses; police units). The mark
+  alone left the story's own characters out (Jackie, Judy, Panam, Takemura
+  carry the priority and no affiliation, and the mark only while a quest
+  points at them: 2.51's TweakDB, 2275 records of priority `Quest`), so one
+  the host's V had left 80 m behind was handed to a guest beside it, its
+  brain off on the host's game, whose quest commands it (2026-12-13, by
+  reading; `handover-story-npc`, not run). One seated, held or in a takedown
+  is refused when asked (`npcs::GiveRefused`). They are never handed over
+  and never inherited;
   far from the host they are simply not shared, as before. A guest's own
   copy of a pinned NPC near the host is its twin and gives way (§3).
 - Time of day, weather, difficulty, the session's roster, loot arbitration
@@ -866,10 +881,12 @@ map and comes by an hour later. Built and tested without the game.
   quest NPC of our own world is only hidden for a death in the host's
   game: a gig of ours may still need the one a partner killed in its own
   world. A quest NPC is one whose character record has a quest affiliation
-  (`Character_Record.Quest()`, anything but `General`: there from the
-  start) or that a quest marked (`IsQuest()`, which can come after the NPC
-  first streams in, when it was buried already; `TandemLedger.QuestNpc`,
-  2026-11-21, not yet run in game). Never killed: nothing reaches a save.
+  (`Character_Record.Quest()`, anything but `General`) or the spawn
+  priority `Quest` (`Priority()`), both there from the start, or that a
+  quest marked (`IsQuest()`, which can come after the NPC
+  first streams in, when it was buried already; `TandemLedger.QuestNpc`
+  asks `npcs::StoryNpc`, 2026-11-21 and 2026-12-13, not yet run in game).
+  Never killed: nothing reaches a save.
 - **The body** (`death_bodies = on`): for a death less than 10 minutes old
   (`ledger::kBodyForUs`) in another game, within 70 m of our V (100 m to
   drop it, 8 at a time, the nearest), a copy of the NPC is spawned where it
