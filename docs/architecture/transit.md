@@ -110,6 +110,8 @@
   - Not yet verified in game: scenarios `metro`, `ride`, `scene-ride`,
     `scene-ride-full` (a two-seat car: follow, not asked),
     `scene-ride-follow` (a free back seat, follow chosen);
+    `scene-ride-combat` (the scene turns into a shooting section: the seat
+    kept; the mock host's `--scene-seconds`);
     `tools/game.sh cmd ride` logs our ride, the vehicle's seats and
     everyone's rides; `ride along` / `ride follow` answer the question;
     `ride npc [RECORD]` seats an NPC in our vehicle (a host test of

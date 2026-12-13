@@ -667,7 +667,9 @@ RRGGBB[,RRGGBB][@HUE]` gives the car a custom paint (`CarPaint`: its
   runs into it on every pass.
 - **drive --seat SLOT** — the same car, but the mock player rides in SLOT
   while "an AI" drives it (a `Ride`); `--scene` makes it a story scene's
-  (as host: guests near it get a free seat); `--driver-npc RECORD` (host)
+  (as host: guests near it get a free seat), `--scene-seconds N` a plain
+  ride again after N seconds (a shooting section, `scene-ride-combat`);
+  `--driver-npc RECORD` (host)
   puts an NPC at the wheel (`NpcSeat`). Scenarios `ride`, `scene-ride`;
   with a two-seat car (`--vehicle Vehicle.v_sport2_porsche_911turbo`, the
   NPC driving, the mock player beside it) `scene-ride-full` and
