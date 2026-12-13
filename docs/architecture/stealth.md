@@ -10,7 +10,15 @@
   requests are caught where vanilla runs the NPC's side:
   `TakedownGameEffectHelper.FillTakedownData`, the grapple's break-free and
   release, `FinisherAttackEvents.PlayFinisherGameEffect`, the body's
-  `CarriedObject` states and `DisposalDevice`. The host validates (the NPC
+  `CarriedObject` states and `DisposalDevice`. An end with no state of
+  its own is told from vanilla's clean-ups (2026-12-13, by reading, not
+  run): `CarriedObjectEvents.CleanUpCarryStateMachine` (a forced drop by a
+  scene, a device or a status effect; the state machine removed),
+  `TakedownUtils.CleanUpGrappleState` and
+  `GrappleForceShovePreyEvents.OnEnter` (our V downed with the NPC in its
+  arms, a fall, a shove) queue a let-go, sent only if our V still holds
+  the NPC that way on the tick (`OurLetGo`): unsaid, the owner kept it on
+  our puppet until our game left. The host validates (the NPC
   is there, alive for a grab or takedown, a body for a pick up, nobody else
   holds it, within 6 m, the finisher's health no higher than the guest saw
   or its guard broken), answers the asker alone (`NpcActionReply`: a
