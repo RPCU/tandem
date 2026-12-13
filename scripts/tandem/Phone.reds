@@ -26,6 +26,15 @@ public class TandemPhone {
     this.m_phase = 0;
   }
 
+  // Host: our world anew (Story.reds HostTick): a call the world before had
+  // up ended with it.
+  public func HostAnew() -> Void {
+    let phone = TandemPhone.Phone(this.m_game);
+    if IsDefined(phone) {
+      phone.TandemSayIdle();
+    }
+  }
+
   public static func Phone(game: GameInstance) -> ref<PhoneSystem> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"PhoneSystem") as PhoneSystem;
   }
@@ -66,6 +75,12 @@ public class TandemPhone {
       return;
     }
     this.m_havePending = false;
+    // An end of a call we do not show (the host's world anew says "no
+    // call" each time): nothing of the host's to end on our phone, and a
+    // call of our own is not its to end.
+    if (event.state == 3 || event.state == 0) && !this.Presenting() {
+      return;
+    }
     let audio = GameInstance.GetAudioSystem(this.m_game);
     let phase = event.state;
     let answered = event.player != 0u;
@@ -363,6 +378,17 @@ public final func TandemRing() -> Void {
     flags += 8;
   }
   TandemStory.SendCall(info.contactName, EnumInt(info.callPhase), EnumInt(info.callMode), EnumInt(info.visuals), flags, 0u);
+}
+
+// Host: no call is up on our phone (a world just loaded): said, so a call
+// the world before had up ends on every guest's phone.
+@addMethod(PhoneSystem)
+public final func TandemSayIdle() -> Void {
+  let info = this.m_LastCallInformation;
+  if Equals(info.callPhase, questPhoneCallPhase.IncomingCall) || Equals(info.callPhase, questPhoneCallPhase.StartCall) {
+    return;
+  }
+  TandemStory.SendCall(info.contactName, 3, 0, 0, 0, 0u);
 }
 
 // A call of our own (not the host's mirrored one) is ringing or talking.

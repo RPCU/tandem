@@ -127,6 +127,18 @@ public class TandemDialogue {
     this.Close();
   }
 
+  // Host: our world anew (Story.reds HostTick): no hub of ours is up unless
+  // this world's own was sent already; said, so one the world before had
+  // up closes on the guests.
+  public func HostAnew() -> Void {
+    if this.m_sentOpen {
+      return;
+    }
+    let none: array<String>;
+    let noTypes: array<Int32>;
+    TandemStory.SendHub(0, 0, "", none, noTypes, 0.0);
+  }
+
   // The host's hub is up: its scene waits for the choice (Scenes.reds).
   public func HubOpen() -> Bool {
     return this.m_sentOpen;
