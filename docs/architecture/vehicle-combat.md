@@ -64,9 +64,11 @@ message changed, no version bump.
   vehicle for late joiners and hashes it into the digests.
 - **Every copy the same way.** A copy's health pool follows (the game's
   own smoke, then fire); flat tyres are popped (`ToggleBrokenTire`), the
-  parts detached (`DetachPart`), the grid set
-  (`SetDestructionGridPointValues`, the first 15 cells the body's layer,
-  the last the roof's, as vanilla's quest event does).
+  parts detached (`DetachPart`), the grid set when it
+  changed (`SetDestructionGridPointValues`: the points that give the
+  owner's cells, `traffic.md`, "Dents"). Our car's dents and lost parts
+  are one body's (`vehiclecombat::OwnBodies`): a car V takes next is said
+  whole, one V returns to as it was left.
 - **One explosion, the game's own.** A wreck carries the host-clock time
   it blew up. A copy that hears of it within 3 s
   (`vehiclecombat::kFreshExplosionUs`) sets its health to the minimum and

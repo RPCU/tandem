@@ -27,10 +27,39 @@ float GridCell(const std::array<std::uint8_t, proto::kDamageGrid> &grid, std::si
 // later, counting round the 32-bit wrap.
 bool Supersedes(const proto::VehicleDamage &kept, const proto::VehicleDamage &incoming);
 
+// ---- the destruction grid ----
+
+// The engine keeps a body's dents as points, two layers (the body, the
+// roof) of 15 each (3 across, 5 along: row 0 the back, row 4 the front),
+// each 0..1: how far its point is pushed in (`SetDestructionGridPointValues`
+// sets one layer's 15; the middle column's three inner points, 4, 7 and 10,
+// move nothing). What it reports (`VehicleGridDestructionEvent.state`, the
+// grid every game is told: proto::VehicleDamage::grid) is 16 cells, 8 per
+// layer: each the area a unit cell lost to its four corner points' moves
+// (research vehicles.md §13.330: 2.51's 0x1426D26D0, the same on 2.50).
+// Cells are not points: a copy given the cells as its points was dented
+// somewhere else than its owner's (a crushed front, cells 6 and 7, pushed
+// the copy's left side in), and what it then reported was never its
+// owner's word.
+inline constexpr std::size_t kGridLayerPoints = 15;
+inline constexpr std::size_t kGridPoints = 2 * kGridLayerPoints;
+// The cells the engine reports for these points (kGridPoints of them; a
+// shorter span's missing points are 0), as it computes them.
+std::array<float, proto::kDamageGrid> GridCells(std::span<const float> points);
+// Points that give these cells closely (found by descent from an undented
+// body, so few and small moves; within 0.05 of each cell over random dents,
+// tests/vehicle_combat_test.cpp): what a copy's layers are set to. About
+// half a millisecond: once per set, not per frame.
+std::array<float, kGridPoints> GridPoints(const std::array<std::uint8_t, proto::kDamageGrid> &grid);
+// A grid's stamp: two grids of one stamp are the same (a copy's body is set
+// again only when its owner's changed).
+std::uint32_t GridStamp(const std::array<std::uint8_t, proto::kDamageGrid> &grid);
+
 // ---- dents ----
 
 // How far the dents the game reports on a body (VehicleGridDestructionEvent
-// state, 16 cells of 0..1) are from a known grid: the largest difference.
+// state, 16 cells of 0..1) are from what a copy set to a known grid reports
+// (GridCells of its GridPoints): the largest difference.
 float GridApart(const std::array<std::uint8_t, proto::kDamageGrid> &grid,
                 std::span<const float> cells);
 // What a game does with a dent (or a `part` lost) it saw on a vehicle body
@@ -44,6 +73,30 @@ inline constexpr float kDentApart = 0.02f;
 inline constexpr float kDentWait = 1.f;
 enum class Dent : std::uint8_t { Ignore = 0, SayGrid = 1, SayPart = 2, PutBack = 3, LostHere = 4 };
 Dent DentStep(bool shared, bool ours, bool part, float apart);
+
+// ---- our car's bodies ----
+
+// Our car has one name in a session (the car of our player), whichever car
+// our V drives: what our game says of it (its dents, the parts it lost) is
+// one body's. Each body's is kept apart, so a car V takes next is not said
+// with the dents and the lost doors of the one V left (the copy of a new car
+// stood without the old one's hood on the other games), and a car V comes
+// back to is said as it was left.
+inline constexpr std::size_t kMaxOwnBodies = 32;
+class OwnBodies {
+public:
+  // Our car is `body` now (an entity id, never 0), `said` what we say of
+  // the body it was until now: kept for that one. What we say of `body`:
+  // as it was kept, else nothing (whole; only `vehicle` is `said`'s).
+  proto::VehicleDamage Swap(std::uint64_t body, const proto::VehicleDamage &said);
+  std::uint64_t Body() const { return m_body; }
+  // A new session: nothing kept, no body.
+  void Clear();
+
+private:
+  std::uint64_t m_body{};
+  std::map<std::uint64_t, proto::VehicleDamage> m_kept;
+};
 
 // What a copy does on hearing a damage state, given what it had before
 // (nothing: it never heard of this vehicle). A destruction heard within

@@ -1930,6 +1930,7 @@ void Runtime::ResetSession() {
     m_seatCombat.clear();
     m_bumps.Clear();
     m_ownDamage.clear();
+    m_ownBodies.Clear();
     // The old host's clock and weather are not the next host's: none until
     // it says its own (the count moves, so World.reds sees a fresh state with
     // nothing in it and leaves our weather be).
@@ -2143,6 +2144,17 @@ proto::VehicleDamage &Runtime::OwnEntry(proto::VehicleRef vehicle) {
     it->second.vehicle = vehicle;
   }
   return it->second;
+}
+
+// Our car is another body now: what we said of the one V left is kept for
+// it, and this one starts whole or as V left it (vehiclecombat::OwnBodies).
+void Runtime::OwnCarIs(proto::VehicleRef vehicle, std::uint64_t body) {
+  std::lock_guard _(m_lock);
+  if (body == 0 || m_ownBodies.Body() == body)
+    return;
+  const auto now = m_ownBodies.Swap(body, OwnEntry(vehicle));
+  m_ownDamage[vehicle] = now;
+  m_vehicleDamage[vehicle] = now;
 }
 
 void Runtime::NoteOwnGrid(proto::VehicleRef vehicle, std::span<const float> cells) {

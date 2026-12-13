@@ -17,12 +17,99 @@ float GridCell(const std::array<std::uint8_t, proto::kDamageGrid> &grid, std::si
   return cell < grid.size() ? static_cast<float>(grid[cell]) / 255.f : 0.f;
 }
 
+namespace {
+// A point's move for its value: the left column's go right, the right
+// column's left, the back row's forward, the front row's back.
+float AcrossOf(std::size_t point) { return point % 3 == 0 ? 1.f : point % 3 == 2 ? -1.f : 0.f; }
+float AlongOf(std::size_t point) {
+  const auto inLayer = point % kGridLayerPoints;
+  return inLayer < 3 ? 1.f : inLayer > 11 ? -1.f : 0.f;
+}
+
+// One cell as the engine computes it: 1 less the area of the unit square
+// whose corners are its four points, each moved by its value.
+float CellOf(std::span<const float> points, std::size_t cell) {
+  const std::size_t a = cell + (cell >> 1) + (cell >> 3) * 3;
+  const auto at = [&](std::size_t point) {
+    return point < points.size() && std::isfinite(points[point]) ? points[point] : 0.f;
+  };
+  const std::size_t b = a + 1, c = a + 3, d = a + 4;
+  const float ax = AcrossOf(a) * at(a), ay = AlongOf(a) * at(a);
+  const float bx = AcrossOf(b) * at(b) + 1.f, by = AlongOf(b) * at(b);
+  const float cx = AcrossOf(c) * at(c), cy = AlongOf(c) * at(c) + 1.f;
+  const float dx = AcrossOf(d) * at(d) + 1.f, dy = AlongOf(d) * at(d) + 1.f;
+  const float first = (cx - dx) * (ay - dy) - (cy - dy) * (ax - dx);
+  const float second = (dy - ay) * (bx - ax) - (dx - ax) * (by - ay);
+  return 1.f - (std::abs(first * 0.5f) + std::abs(second * 0.5f));
+}
+
+bool MovesNothing(std::size_t inLayer) { return inLayer == 4 || inLayer == 7 || inLayer == 10; }
+} // namespace
+
+std::array<float, proto::kDamageGrid> GridCells(std::span<const float> points) {
+  std::array<float, proto::kDamageGrid> cells{};
+  for (std::size_t cell = 0; cell < cells.size(); ++cell)
+    cells[cell] = CellOf(points, cell);
+  return cells;
+}
+
+std::array<float, kGridPoints>
+GridPoints(const std::array<std::uint8_t, proto::kDamageGrid> &grid) {
+  std::array<float, kGridPoints> points{};
+  const std::size_t perLayer = grid.size() / 2;
+  for (std::size_t layer = 0; layer < 2; ++layer) {
+    const auto error = [&] {
+      float sum = 0.f;
+      for (std::size_t cell = layer * perLayer; cell < (layer + 1) * perLayer; ++cell) {
+        const float off = CellOf(points, cell) - GridCell(grid, cell);
+        sum += off * off;
+      }
+      return sum;
+    };
+    // Each point in turn a step further in or out while that brings the
+    // layer's cells closer; the step halves when no point's does.
+    float best = error();
+    for (float step = 0.25f; step >= 1.f / 1024.f;) {
+      bool closer = false;
+      for (std::size_t inLayer = 0; inLayer < kGridLayerPoints; ++inLayer) {
+        if (MovesNothing(inLayer))
+          continue;
+        auto &point = points[layer * kGridLayerPoints + inLayer];
+        for (const float move : {step, -step}) {
+          const float was = point;
+          const float next = std::clamp(was + move, 0.f, 1.f);
+          if (next == was)
+            continue;
+          point = next;
+          if (const float now = error(); now < best - 1e-9f) {
+            best = now;
+            closer = true;
+            break;
+          }
+          point = was;
+        }
+      }
+      if (!closer)
+        step *= 0.5f;
+    }
+  }
+  return points;
+}
+
+std::uint32_t GridStamp(const std::array<std::uint8_t, proto::kDamageGrid> &grid) {
+  std::uint32_t stamp = 2166136261u; // FNV-1a
+  for (const auto cell : grid)
+    stamp = (stamp ^ cell) * 16777619u;
+  return stamp;
+}
+
 float GridApart(const std::array<std::uint8_t, proto::kDamageGrid> &grid,
                 std::span<const float> cells) {
+  const auto set = GridCells(GridPoints(grid));
   float apart = 0.f;
-  for (std::size_t i = 0; i < cells.size() && i < grid.size(); ++i) {
+  for (std::size_t i = 0; i < cells.size() && i < set.size(); ++i) {
     const float cell = std::isfinite(cells[i]) ? std::clamp(cells[i], 0.f, 1.f) : 0.f;
-    apart = std::max(apart, std::abs(cell - GridCell(grid, i)));
+    apart = std::max(apart, std::abs(cell - set[i]));
   }
   return apart;
 }
@@ -35,6 +122,30 @@ Dent DentStep(bool shared, bool ours, bool part, float apart) {
   if (part)
     return Dent::LostHere;
   return apart > kDentApart ? Dent::PutBack : Dent::Ignore;
+}
+
+proto::VehicleDamage OwnBodies::Swap(std::uint64_t body, const proto::VehicleDamage &said) {
+  if (body == m_body)
+    return said;
+  if (m_body != 0) {
+    // Full: the bodies kept are forgotten (said whole if V returns to one).
+    if (m_kept.size() >= kMaxOwnBodies && !m_kept.contains(m_body))
+      m_kept.clear();
+    m_kept[m_body] = said;
+  }
+  m_body = body;
+  proto::VehicleDamage now{.vehicle = said.vehicle};
+  if (const auto it = m_kept.find(body); it != m_kept.end()) {
+    now = it->second;
+    now.vehicle = said.vehicle;
+    m_kept.erase(it);
+  }
+  return now;
+}
+
+void OwnBodies::Clear() {
+  m_body = 0;
+  m_kept.clear();
 }
 
 bool Supersedes(const proto::VehicleDamage &kept, const proto::VehicleDamage &incoming) {

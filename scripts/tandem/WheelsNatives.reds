@@ -103,6 +103,8 @@ public native class TandemWheels extends IScriptable {
   // Our own vehicles: the destruction grid and parts as the game reports
   // them, then how it stands (sent when it changed).
   public static native func NoteGrid(vehicle: Uint32, cells: array<Float>)
+  // The body our car is now: its dents and lost parts are that body's.
+  public static native func OwnCar(vehicle: Uint32, body: EntityID)
   public static native func NotePart(vehicle: Uint32, part: CName)
   public static native func SendDamage(vehicle: Uint32, record: TweakDBID, health: Float, flags: Int32, tyres: Int32, windows: Int32, instigator: Uint32)
   public static native func ForgetDamage(vehicle: Uint32)
@@ -124,6 +126,10 @@ public native class TandemWheels extends IScriptable {
   public static native func TakeEvents() -> array<TandemWheelsEvent>
   public static native func DamageOf(vehicle: Uint32) -> TandemWheelsDamage
   public static native func GridCell(vehicle: Uint32, cell: Int32) -> Float
+  // Its owner's dents as the points a copy's layers are set to (30: the
+  // body's 15, then the roof's), and those dents' stamp.
+  public static native func GridPoints(vehicle: Uint32) -> array<Float>
+  public static native func GridStamp(vehicle: Uint32) -> Uint32
   public static native func Parts(vehicle: Uint32) -> array<CName>
   public static native func GunnerOf(vehicle: Uint32) -> Uint32
   // X yaw, Y pitch (radians), Z 1 when firing, W 0 when nobody aims.
