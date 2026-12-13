@@ -208,7 +208,7 @@ TandemBusyState ToScript(const proto::Activity &state) {
 // engine-knowledge §13.85. Read from the game's resource list (Codeware's
 // KnownHashes), and the four bought apartments', the partners' homes' and
 // Dogtown's safehouse's from the game's archives (tools/archive: paths.txt,
-// 2.51).
+// 2.50's, crawled 2026-11-28).
 constexpr const char *kApartmentScenes[] = {
     R"(base\quest\minor_quests\mq000\scenes\mq000_01_apartment.scene)",
     R"(dlc\dlc6_apart\scenes\dlc6_apart_judy_apartment_interactions.scene)",

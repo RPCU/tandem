@@ -363,6 +363,25 @@ for tandem:
   are read through `vrecord::StatFrom250`. Version 4 names its patch
   (`game 2.51`): at the next patch, a record of this one needs its table
   in `vrecord::Read`, or it waits (`v record held`).
+  No other enum moved: of the scripts' 928 enums (`final.reds`, 2.50 and
+  2.51) and of the RTTI dumps' only `gamedataStatType` and
+  `gameGameVersion` (`Current` 2500 to 2510, unused) differ. Stat numbers
+  are kept or sent nowhere else but a trade's item stats (`TradeStat`,
+  read from the game at run time on both sides, one patch); the scripts
+  name the two moved stats they use (`Visibility`, `WasItemUpgraded`) by
+  name (offline review, 2026-12-13).
+- **Game data.** The catalogues generated from the archives
+  (`core/src/host_world_catalog.inc`, `own_catalog.inc`,
+  `conversations.inc`) and the facts read from them since (the homes'
+  scenes, the quests that pause a lift) are 2.50's: the archive cache was
+  crawled 2026-11-28 and 2.51's archives are not read yet. They hold names,
+  paths, hashes and scene node ids, no enum number. Whether 2.51 changed a
+  quest or scene file they were read from is not known: crawl 2.51's
+  archives, generate each again (`tools/archive/worldstate.py`,
+  `owncontent.py`, `conversations.py write`) and read the diff. Until then
+  the run-time guards hold what they can: a mixed conversation whose scene
+  is not laid out as read stays refused whole, a catalogue ref that does
+  not resolve is said.
 - **TweakDB.** Every record the mock player, the simulator and the
   scenarios name is still there (`tools/records-2.51.txt`).
 - **Scripts.** tandem's compile and its redscript-vm tests pass against

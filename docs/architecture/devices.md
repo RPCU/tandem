@@ -837,8 +837,8 @@ KIND|ENTITY look` (an explosive's entity: whole or wreck), `state` (its
   (to verify): then the session takes the guest's word until the host's
   copy appears.
 - **A lift a quest pauses** (`QuestStopElevator`: q001's megabuilding lift,
-  q000 corpo's and q113's Arasaka Tower, q115, mq306; read from the quest
-  files, 2.51) is paused on the host only: the pause is no state we send,
+  q000 corpo's and q113's Arasaka Tower, q115, mq306; read from 2.50's quest
+  files, the archives crawled 2026-11-28: 2.51's are not read yet) is paused on the host only: the pause is no state we send,
   so a guest's cabin arrives first. Until 2026-12-13 the host said "at the
   floor it left" while paused (the game's `IsMoving` is false then), a
   guest's cabin was teleported back there on arrival, and a guest's

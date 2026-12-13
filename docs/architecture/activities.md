@@ -109,7 +109,8 @@ player's alone.
 - _The bed's sleep (and nap)_: the scene moves the clock; seen as a jump
   over 600 game seconds in a tick in an apartment's scene
   (`TandemActivity.ApartmentScene`: V's homes', the partners' homes' and
-  Dogtown's safehouse's interaction scenes, ten in all), or in a workspot
+  Dogtown's safehouse's interaction scenes, ten in all, named by 2.50's
+  archives), or in a workspot
   while no other scene plays (core `activity::JumpIsSleep`), it is asked as
   a sleep. Its length is the bed's: the scenario logs it. A story scene
   that seats V and moves the clock (a wait, a night at a camp) is the
