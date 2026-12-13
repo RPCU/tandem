@@ -351,7 +351,9 @@ game and acts.
 - **Joining.** A partner within 400 m of the start line, not in a race of
   its own, hears "NAME is lining up for a street race" and gets "Join
   NAME's race" on the phone key (a press; a hold is the phone's), held back
-  while a regroup offer has the key. Joins are taken on the grid only (up
+  while a regroup offer has the key. Not offered to a V that is down, in a scene
+  (tier 3 or more) or seated in a partner's scene ride (`races::MayJoin`: a
+  join takes it out of its seat and to the grid). Joins are taken on the grid only (up
   to 7); once the race starts a join is refused ("NAME's race has started:
   you watch"). Seated, the joiner's V gets out of any car, is put beside
   its slot (two abreast, 10 m behind the start line and 7 m per row), its

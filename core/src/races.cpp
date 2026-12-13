@@ -252,6 +252,8 @@ bool StandingsShown(std::int32_t racers, float standingsAt, float now) {
   return racers > 1 && now - standingsAt < kShownFor && now >= standingsAt;
 }
 
+bool MayJoin(bool down, std::int32_t tier, bool seated) { return !down && tier < 3 && !seated; }
+
 bool OursShown(std::int32_t phase, float standingsAt, float lastBoard) {
   return phase >= 1 && phase <= 3 && standingsAt == lastBoard;
 }

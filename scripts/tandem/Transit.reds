@@ -207,6 +207,11 @@ public class TandemTransit {
     return scene || (was && carried && sameVehicle);
   }
 
+  // Our V sits in a partner's scene ride (Board).
+  public func Seated() -> Bool {
+    return this.m_seatedBy != 0u;
+  }
+
   // The kind of ride our V is on (0 none), as last sent.
   public func OurKind() -> Int32 {
     return this.m_sentKind;

@@ -1460,7 +1460,18 @@ public class TandemRaces {
 
   private func Offerable() -> Bool {
     let player = GetPlayer(this.m_game);
-    return this.m_starter != 0u && this.m_theirPhase == 1 && this.m_joined == 0 && IsDefined(player) && this.m_phase != 1 && this.m_phase != 2 && !GameInstance.GetRacingSystem(this.m_game).IsRaceInProgress() && Vector4.Distance(player.GetWorldPosition(), this.m_theirStart) <= TandemRaces.OfferRange();
+    if !IsDefined(player) {
+      return false;
+    }
+    // Joining takes our V out of whatever it sits in and to the grid: not
+    // a V that is down, in a scene, or in a partner's scene ride.
+    let revive = TandemRevive.Of(this.m_game);
+    let system = TandemSystem.Of(this.m_game);
+    let transit = IsDefined(system) ? system.Transit() : null;
+    if !TandemRaceRules.MayJoin(IsDefined(revive) && revive.IsDown(), PlayerPuppet.GetSceneTier(player), IsDefined(transit) && transit.Seated()) {
+      return false;
+    }
+    return this.m_starter != 0u && this.m_theirPhase == 1 && this.m_joined == 0 && this.m_phase != 1 && this.m_phase != 2 && !GameInstance.GetRacingSystem(this.m_game).IsRaceInProgress() && Vector4.Distance(player.GetWorldPosition(), this.m_theirStart) <= TandemRaces.OfferRange();
   }
 
   private func TickOffer() -> Void {

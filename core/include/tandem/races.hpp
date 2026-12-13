@@ -184,6 +184,10 @@ bool OwnWon(bool finished, std::int32_t place, std::int32_t npcFirst);
 // Shown with two racers or more, kShownFor after its last word.
 inline constexpr float kShownFor = 20.0f;
 bool StandingsShown(std::int32_t racers, float standingsAt, float now);
+// A partner's race may take our V to its grid (out of whatever it sits in):
+// not a V that is down, in a scene (tier 3 or more) or seated in a
+// partner's scene ride.
+bool MayJoin(bool down, std::int32_t tier, bool seated);
 // The list is ours (our race open or just over, and the last board ours).
 bool OursShown(std::int32_t phase, float standingsAt, float lastBoard);
 // What a line says: 0 out, 1 its time, 2 its checkpoints.
