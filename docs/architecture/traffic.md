@@ -576,6 +576,38 @@ from that moment: `NpcSeat` out, then its states as for any NPC.
   so the owner's V is not blamed for a car a guest blew up. The heat is
   the offender's game's (its own hit on the proxy; `police.md`).
 
+## Dents
+
+A crash is the owner's (built 2026-12-11, not run in game): its car's
+dents and the parts it loses are said as they come, and every proxy shows
+them, the way a player's car's are (`vehicle-combat.md`, "Damage and
+destruction"); before, a traffic car crumpled on its owner's screen stood
+clean on the others', its health alone shared (smoke, then fire).
+
+- **The owner says.** Every vehicle's component reports its dents
+  (`VehicleComponent.OnGridDestruction`, the 16-cell grid) and a part that
+  comes off (`OnVehicleOnPartDetached`); the wraps only queue them
+  (`TandemObjectKind.Dent`), the tick decides (`vehiclecombat::DentStep`):
+  a shared vehicle we run is noted and said at the next sample, four times
+  a second at most, as `VehicleDamage` (its health and wreck stay
+  `TrafficStatus`'s), to the players linked with us like its other state.
+- **Every proxy shows it**: its grid set, the parts detached, each once,
+  again on a new body (`Wheels.reds` `Apply`, `Check`).
+- **A proxy dented here alone** (our V's car ran into it: the contact is
+  our game's, the dents its owner's) is put back to its owner's grid a
+  second later (`kDentWait`; the owner's word on the same contact, from its
+  real car pushed by our car's copy, usually comes first); a part it lost
+  here stays lost (no call puts one back): a debug line says so.
+- **Handed over**, a vehicle keeps its dents: its receiver starts from what
+  its giver said (`Runtime::OwnEntry`), and numbers its word after the
+  giver's (`Endpoint::SetVehicleDamage`: two games' counts start apart, and
+  the receiver's word was dropped as older; `tests/traffic_regions_test.cpp`).
+- `street list` ends each row with `dents D parts P` (the session's word:
+  the grid's 16 cells summed, the parts off); `tools/street-compare.py`
+  reports a vehicle whose dents differ. Scenarios: `traffic-dents-guest`
+  (a mock host's parked car dented), `proof-dents` (two games: the
+  command `street crash` throws a car of ours over).
+
 ## Consistency
 
 | How it diverges                                                                 | What the player would see                                                      | Guard                                                                                                                                                                                                                                           |
@@ -634,8 +666,11 @@ Not built, in the order I would do them:
   density 0, the cost of 30–40 teleports a frame, a wheel-turning proxy, a
   given crowd car held in its lane (`TandemHold`), a woken proxy joining
   traffic (`TandemDriveOn`).
-- Horn, indicators, headlights, doors (the flags have room; nothing sends
-  them yet).
+- Horn, brake and reverse lights, indicators, doors (the flags have room;
+  nothing sends them; headlights are shared, "Headlights" above). The game
+  drives a car's lamps from its controller's light mask (research
+  §13.330); what brightens a brake light per frame is not found, so a
+  proxy's would be a stand-in on a light the engine may own.
 - AVs (but the police's: the MaxTac AV is shared, `police.md` item 5) and
   the rest that is not a car or a bike are left to each game.
 - A game's own crowd cars where another game runs the street are held
@@ -645,8 +680,8 @@ Not built, in the order I would do them:
 
 ## Scenarios to run in game
 
-`tools/scenario.sh traffic-guest traffic-host wheels-guest-area` and `ride-traffic traffic-yield` (with
-`police-guest police-host`, see `police.md`).
+`tools/scenario.sh traffic-guest traffic-host wheels-guest-area` and `ride-traffic traffic-yield`
+`traffic-dents-guest proof-dents` (with `police-guest police-host`, see `police.md`).
 
 - **traffic-guest**: the game joins a mock host that drives four cars
   round V and parks one, with a driver in the first; one burns and blows

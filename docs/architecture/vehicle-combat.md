@@ -82,7 +82,8 @@ message changed, no version bump.
   copy is sent as that tyre. A shared world vehicle's damage and rams stay
   `TrafficHit` (`traffic.md`); only its tyres travel as `VehicleHit`, and
   its owner answers with `VehicleDamage` (its health and wreck stay
-  `TrafficStatus`'s).
+  `TrafficStatus`'s), which also carries its dents and parts off as its
+  owner's game reports them (`traffic.md`, "Dents").
 - **A parked car is still its driver's.** The copy of a car its driver left
   is kept with whose it was (`TandemSystem.LastCarOwnerOf`), so a shot at a
   parked car still goes to the right game.
