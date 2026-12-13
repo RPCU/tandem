@@ -52,10 +52,12 @@ DeviceAction.MalfunctionClassHack
 DeviceAction.OverloadClassHack
 GameplayRestriction.BlockAllHubMenu
 GameplayRestriction.NoCombat
+GameplayRestriction.NoDriving
 GameplayRestriction.NoJump
 GameplayRestriction.NoMovement
 GameplayRestriction.NoPhone
 GameplayRestriction.NoSprint
+GameplayRestriction.VehicleBlockExit
 Items.Base_Axe
 Items.Base_Knife
 Items.Boots_03_basic_02
