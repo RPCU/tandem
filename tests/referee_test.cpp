@@ -1165,6 +1165,10 @@ TEST_CASE("referee: a hit a V took is that V's game's word, on its body, by some
   CHECK(Rules(guest) == std::vector<std::string>{"authority.own-state-back"});
   guest.Received(1, proto::HitTaken{.player = 3, .by = proto::HitBy::Player, .attacker = 6},
                  kSecond);
+  // (An unreliable word may overtake the roster that brings its player:
+  // told once no roster named it for 2 s.)
+  CHECK(Rules(guest).empty());
+  guest.Tick(kSecond + 2'500'000);
   CHECK(Rules(guest) == std::vector<std::string>{"ids.unknown-player"});
   guest.Received(1, proto::HitTaken{.player = 3, .offset = {0.f, 9.f, 0.f}}, kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"value.range"});
@@ -2330,6 +2334,24 @@ TEST_CASE(
   CHECK(Rules(guest).empty());
   guest.Received(1, proto::TrafficStatus{.id = ours, .health = 0.2f}, kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"authority.not-owner"});
+}
+
+TEST_CASE("referee: a joiner's unreliable word may overtake the roster that brings it") {
+  auto guest = Guest();
+  // Player 4's shot's end, before the roster with player 4: not a finding
+  // once the roster comes...
+  guest.Received(1, proto::Cue{.player = 4}, kSecond);
+  guest.Received(1,
+                 proto::Roster{{{1, "host", {}}, {2, "us", {}}, {3, "other", {}}, {4, "new", {}}}},
+                 kSecond + 200'000);
+  guest.Tick(5 * kSecond);
+  CHECK_FALSE(Broke(guest, "ids.unknown-player"));
+  // ...and one of a player no roster ever names is, 2 s on.
+  guest.Received(1, proto::Cue{.player = 9}, 5 * kSecond);
+  guest.Tick(6 * kSecond);
+  CHECK_FALSE(Broke(guest, "ids.unknown-player"));
+  guest.Tick(8 * kSecond);
+  CHECK(Broke(guest, "ids.unknown-player"));
 }
 
 TEST_CASE("referee: an NPC's old owner's word may cross a move it never gave") {

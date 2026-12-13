@@ -572,9 +572,17 @@ void Referee::NeedPresent(p::PlayerId player, const char *what) {
 }
 
 void Referee::NeedPlayer(p::PlayerId player, const char *what) {
-  if (player != p::kNoPlayer && !m_everPlayers.contains(player))
-    Add("ids.unknown-player",
-        std::format("{} names player {}, who was never in the session", what, player));
+  if (player == p::kNoPlayer || m_everPlayers.contains(player))
+    return;
+  // A joiner's first unreliable words (a Cue, its conversation's poses) may
+  // overtake the roster that brings it, on another channel: told only if no
+  // roster names it within 2 s (Tick). sim-fuzz --players 4, 2026-12-13.
+  if (m_lossy) {
+    m_unknownEarly.try_emplace(player, std::string(what), m_nowUs);
+    return;
+  }
+  Add("ids.unknown-player",
+      std::format("{} names player {}, who was never in the session", what, player));
 }
 
 p::PlayerId Referee::OwnerOf(p::NpcId npc) const {
@@ -589,6 +597,7 @@ p::PlayerId Referee::CarOwnerOf(p::TrafficId car) const {
 
 void Referee::Sent(p::PlayerId to, const p::Message &message, std::uint64_t nowUs) {
   m_nowUs = nowUs;
+  m_lossy = false;
   ++m_sent[message.index()];
   // Our goodbye: what still comes on this connection is moot.
   if (std::holds_alternative<p::Bye>(message))
@@ -699,6 +708,7 @@ void Referee::Sent(p::PlayerId to, const p::Message &message, std::uint64_t nowU
 void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_t nowUs,
                        std::uint64_t hostUs, const p::Digest *ours) {
   m_nowUs = nowUs;
+  m_lossy = p::ChannelOf(message) == p::Channel::State;
   ++m_received[message.index()];
   if (m_left)
     return;
@@ -2701,6 +2711,16 @@ void Referee::Tick(std::uint64_t nowUs) {
   // A clock read before the last message was stamped: no earlier than it.
   nowUs = std::max(nowUs, m_nowUs);
   m_nowUs = nowUs;
+  // A name no roster brought within 2 s (NeedPlayer).
+  std::erase_if(m_unknownEarly, [&](const auto &early) {
+    if (m_everPlayers.contains(early.first))
+      return true;
+    if (nowUs - early.second.second <= 2'000'000)
+      return false;
+    Add("ids.unknown-player", std::format("{} names player {}, who was never in the session",
+                                          early.second.first, early.first));
+    return true;
+  });
   // A listen-in body no word cast within a second (CheckListen).
   std::erase_if(m_listenEarly, [&](const auto &early) {
     if (nowUs - early.second <= 1'000'000)
