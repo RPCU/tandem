@@ -145,20 +145,28 @@ public class TandemLedger {
     return by == 1u || !TandemLedger.QuestNpc(npc);
   }
 
-  // A quest's NPC: its record's quest affiliation (a gig's, a side job's,
-  // the story's), there from the start, or the runtime mark (IsQuest: a
-  // quest's SetAsQuestImportantEvent, which can come after the NPC first
-  // streams in, when it would be buried already).
+  // A quest's or the story's NPC (npcs::StoryNpc): the runtime mark
+  // (IsQuest: a quest's SetAsQuestImportantEvent, which can come after the
+  // NPC first streams in, when it would be buried already), its record's
+  // quest affiliation (a gig's, a side job's, the story's) or its record's
+  // spawn priority Quest, both there from the start. The story's own
+  // characters carry the priority alone (Jackie, Judy, Panam, Takemura:
+  // no affiliation in 2.51's TweakDB).
   public static func QuestNpc(npc: ref<ScriptedPuppet>) -> Bool {
-    if npc.IsQuest() {
-      return true;
-    }
+    let affiliation = -1;
+    let priority = -1;
     let record = TweakDBInterface.GetCharacterRecord(npc.GetRecordID());
-    if !IsDefined(record) || !IsDefined(record.Quest()) {
-      return false;
+    if IsDefined(record) {
+      let quest = record.Quest();
+      if IsDefined(quest) {
+        affiliation = EnumInt(quest.Type());
+      }
+      let spawn = record.Priority();
+      if IsDefined(spawn) {
+        priority = EnumInt(spawn.Type());
+      }
     }
-    let affiliation = record.Quest().Type();
-    return NotEquals(affiliation, gamedataNPCQuestAffiliation.General) && NotEquals(affiliation, gamedataNPCQuestAffiliation.Invalid) && NotEquals(affiliation, gamedataNPCQuestAffiliation.Count);
+    return TandemNpcRules.StoryNpc(npc.IsQuest(), affiliation, priority);
   }
 
   public func NoteBuried(id: EntityID, body: ref<ScriptedPuppet>, by: Uint32) -> Void {
