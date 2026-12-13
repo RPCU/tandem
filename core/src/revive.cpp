@@ -12,7 +12,7 @@ float Started(float since, float now) { return since < 0.0f ? now : since; }
 
 float Dt(float now, float last) { return last > 0.0f ? now - last : 0.0f; }
 
-bool AtFloor(float health) { return health <= kFloor; }
+bool AtFloor(float health, bool kept) { return !kept && health <= kFloor; }
 
 bool Protect(std::int32_t others, std::int32_t life, bool release) {
   return others > 0 || life != kUp || release;

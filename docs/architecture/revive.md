@@ -6,6 +6,12 @@
   (`core/src/revive.cpp`, doctests `tests/revive_test.cpp`): what a death
   becomes (`FallOf`: the host's V dies with nobody up, a guest's is out,
   out when killed outright or within the 5-minute cooldown, else down),
+  the floor's way down (`AtFloor`: health at 1.1 % or less, never where
+  the game itself keeps V alive there, a quest's Immortal god mode or a
+  fist fight's last point, `hitFlag.CannotKillPlayer`: our own override
+  being refused, §13.224, a V at the floor is only ever one of those, and
+  going down laid it in the death state under the quest's own ending;
+  2026-12-13, by reading, not run),
   the holds on the state machine (`Held`, `KeepsWorld`), the hold of a
   revive (`HoldOf`: 10 s, let go past 2.5 m or 3 m seated, hit, paused
   while the car moves; `KeyOf`, `Closer`, `PressStarts`), a done's check

@@ -36,9 +36,13 @@ TEST_CASE("revive: clocks") {
 }
 
 TEST_CASE("revive: our V's protection and its holds") {
-  CHECK(revive::AtFloor(1.1f));
-  CHECK(revive::AtFloor(0.0f));
-  CHECK_FALSE(revive::AtFloor(1.2f));
+  CHECK(revive::AtFloor(1.1f, false));
+  CHECK(revive::AtFloor(0.0f, false));
+  CHECK_FALSE(revive::AtFloor(1.2f, false));
+  // Kept alive there by the game itself (a quest's Immortal, a fist fight's
+  // last point): V stands, as vanilla's.
+  CHECK_FALSE(revive::AtFloor(1.1f, true));
+  CHECK_FALSE(revive::AtFloor(0.25f, true));
   // Another player here, or down, or being stood up.
   CHECK(revive::Protect(1, revive::kUp, false));
   CHECK(revive::Protect(0, revive::kDown, false));
