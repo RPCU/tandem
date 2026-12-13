@@ -75,7 +75,19 @@ public abstract class VmStubsPuppets {
   }
 
   public static func TandemNative_RemoteAppearanceChanges(player: Uint32) -> Int32 {
-    return 0;
+    return TandemVmGetInt("lookChanges");
+  }
+
+  // Their clothes (none here), and what the plugin answers a look asked of
+  // their puppet: the keys scheduled, or -2, it wears another look
+  // (engine/look.cpp, puppets::RelookStep).
+  public static func TandemNative_RemoteItems(player: Uint32) -> array<TweakDBID> {
+    return [];
+  }
+
+  public static func TandemNative_ApplyRemoteLook(entity: ref<Entity>, player: Uint32) -> Int32 {
+    TandemVmSetInt("looksAsked", TandemVmGetInt("looksAsked") + 1);
+    return TandemVmGetInt("lookKeys");
   }
 
   public static func TandemNative_RemoteHeldChanges(player: Uint32) -> Int32 {
@@ -128,6 +140,18 @@ public func VmTestPuppet(player: Uint32, body: ref<Entity>) -> ref<TandemPuppet>
   puppet.grouped = true;
   ArrayPush(this.m_puppets, puppet);
   return puppet;
+}
+
+// Our game's own censorship is the game's (its customization system): what
+// their game shows, as it is.
+@replaceMethod(TandemOutfit)
+public static func Modest(game: GameInstance, records: array<TweakDBID>) -> array<TweakDBID> {
+  return records;
+}
+
+@addMethod(TandemSystem)
+public func VmTestRebuilds() -> array<Uint32> {
+  return this.m_rebuild;
 }
 
 @addMethod(TandemSystem)
@@ -187,6 +211,40 @@ public class TandemVmTestPuppets {
     TandemVmAssert(!puppet.colliderOff, "5 m apart: on again");
     TandemVmEqualStr(TandemVmGetStr("collider"), "on", "switched on");
     TandemVmAssert(StrBeginsWith(TandemVmGetStr("log"), "player 7: its collider on again (our V 5"), "said");
+  }
+
+  // Its player's look changed (a mirror's hair): the plugin refuses the new
+  // keys on a body that wears others (the engine would add them: both
+  // worn), and the puppet is built again; the same look, or a first one, is
+  // dressed in place.
+  public static func TestAChangedLookBuildsItsBodyAgain() -> Void {
+    VmScene.Reset();
+    let system = VmTandemSystem.Register();
+    let body = VmScene.Npc(9105ul, t"Character.TandemPuppet", new Vector4(0.0, 5.0, 0.0, 1.0));
+    let puppet = system.VmTestPuppet(8u, body);
+    TandemVmSetTime(1.0);
+    system.VmTestDrive();
+    TandemVmEqualInt(TandemVmGetInt("looksAsked"), 0, "no change: no look asked");
+    // A look of theirs on a body that wears it: kept (0 keys scheduled).
+    TandemVmSetInt("lookChanges", 1);
+    TandemVmSetInt("lookKeys", 0);
+    system.VmTestDrive();
+    TandemVmEqualInt(TandemVmGetInt("looksAsked"), 1, "the change: its look asked once");
+    TandemVmEqualInt(puppet.appearanceChanges, 1, "the change taken");
+    let rebuilds = system.VmTestRebuilds();
+    TandemVmEqualInt(ArraySize(rebuilds), 0, "what it wears already: no new body");
+    TandemVmEqualStr(TandemVmGetStr("log"), "player 8: their look (0 keys scheduled, 0 clothes)", "said");
+    // Other keys: nothing scheduled, a new body asked for, once.
+    TandemVmSetInt("lookChanges", 2);
+    TandemVmSetInt("lookKeys", -2);
+    system.VmTestDrive();
+    rebuilds = system.VmTestRebuilds();
+    TandemVmAssert(ArraySize(rebuilds) == 1 && rebuilds[0] == 8u, "another look: its body built again");
+    TandemVmEqualStr(TandemVmGetStr("log"), "player 8: their look changed: its body built again for it", "said");
+    system.VmTestDrive();
+    TandemVmEqualInt(TandemVmGetInt("looksAsked"), 2, "not asked again for the same change");
+    rebuilds = system.VmTestRebuilds();
+    TandemVmEqualInt(ArraySize(rebuilds), 1, "asked for once");
   }
 
   // Its player's seat changed, to none: on foot, the no-seat hide lifted.
