@@ -214,6 +214,11 @@ struct TandemWheels : Red::IScriptable {
       values.push_back(cells[n]);
     Runtime::Get().NoteOwnGrid(vehicle, values);
   }
+  // The body our car is now (each sample): another one than before is said
+  // as that body was left, or whole (Runtime::OwnCarIs).
+  static void OwnCar(std::uint32_t vehicle, Red::EntityID body) {
+    Runtime::Get().OwnCarIs(vehicle, body.hash);
+  }
   // A part came off our car (VehicleOnPartDetachedEvent).
   static void NotePart(std::uint32_t vehicle, Red::CName part) {
     Runtime::Get().NoteOwnPart(vehicle, part.hash);
@@ -367,6 +372,22 @@ struct TandemWheels : Red::IScriptable {
                ? vehiclecombat::GridCell(damage->grid, static_cast<std::size_t>(cell))
                : 0.f;
   }
+  // The points a copy's two layers are set to for its owner's dents (30:
+  // the body's 15, the roof's 15; vehiclecombat::GridPoints), and the
+  // stamp of those dents (an unknown vehicle's: an undented one's).
+  static Red::DynArray<float> GridPoints(std::uint32_t vehicle) {
+    Red::DynArray<float> out;
+    const auto damage = Runtime::Get().DamageOf(vehicle);
+    for (const float point : vehiclecombat::GridPoints(
+             damage ? damage->grid : std::array<std::uint8_t, proto::kDamageGrid>{}))
+      out.EmplaceBack(point);
+    return out;
+  }
+  static std::uint32_t GridStamp(std::uint32_t vehicle) {
+    const auto damage = Runtime::Get().DamageOf(vehicle);
+    return vehiclecombat::GridStamp(damage ? damage->grid
+                                           : std::array<std::uint8_t, proto::kDamageGrid>{});
+  }
   static Red::DynArray<Red::CName> Parts(std::uint32_t vehicle) {
     Red::DynArray<Red::CName> out;
     if (const auto damage = Runtime::Get().DamageOf(vehicle))
@@ -426,6 +447,9 @@ struct TandemWheels : Red::IScriptable {
   // A dent the game reported on a body (its grid's 16 cells): how far from
   // its owner's word as last heard (none: undamaged), and what to do with it.
   static float GridApart(std::uint32_t vehicle, Red::DynArray<float> cells) {
+    // Ours, or nobody's: said as it stands, nothing to compare.
+    if (vehicle == 0 || OwnerOf(vehicle) == Runtime::Get().You())
+      return 0.f;
     std::vector<float> values;
     for (std::uint32_t n = 0; n < cells.Size() && n < proto::kDamageGrid; ++n)
       values.push_back(cells[n]);
@@ -601,6 +625,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWheels, "TandemWheels", {
   RTTI_METHOD(NoteGrid);
   RTTI_METHOD(NotePart);
   RTTI_METHOD(SendDamage);
+  RTTI_METHOD(OwnCar);
   RTTI_METHOD(ForgetDamage);
   RTTI_METHOD(SendHit);
   RTTI_METHOD(SendExit);
@@ -626,6 +651,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWheels, "TandemWheels", {
   RTTI_METHOD(RestSpeed);
   RTTI_METHOD(RollSeconds);
   RTTI_METHOD(RamFlags);
+  RTTI_METHOD(GridPoints);
+  RTTI_METHOD(GridStamp);
   RTTI_METHOD(GridApart);
   RTTI_METHOD(DentStep);
   RTTI_METHOD(DentWait);

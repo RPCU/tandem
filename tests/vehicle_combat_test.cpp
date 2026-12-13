@@ -10,6 +10,8 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <functional>
 #include <map>
@@ -157,13 +159,82 @@ TEST_CASE("a destruction grid packs into bytes") {
   CHECK(vc::GridCell(grid, 99) == 0.f);
 }
 
+namespace {
+// How far what a copy set to these points' cells reports is from them.
+float SetOff(const std::array<float, vc::kGridPoints> &points) {
+  const auto grid = vc::PackGrid(vc::GridCells(points));
+  const auto set = vc::GridCells(vc::GridPoints(grid));
+  float off = 0.f;
+  for (std::size_t cell = 0; cell < set.size(); ++cell)
+    off = std::max(off, std::abs(set[cell] - vc::GridCell(grid, cell)));
+  return off;
+}
+} // namespace
+
+TEST_CASE("the destruction grid: the engine's cells from its points, and points for cells") {
+  // Undented: no cell lost anything.
+  for (const float cell : vc::GridCells(std::span<const float>{}))
+    CHECK(cell == doctest::Approx(0.f));
+  // The front row pushed in by 0.6: the two front cells of the body, alone
+  // (the engine's 0x1426D26D0: research vehicles.md §13.330).
+  std::array<float, vc::kGridPoints> front{};
+  front[12] = front[13] = front[14] = 0.6f;
+  const auto cells = vc::GridCells(front);
+  for (std::size_t cell = 0; cell < cells.size(); ++cell)
+    CHECK(cells[cell] == doctest::Approx(cell == 6 || cell == 7 ? 0.72f : 0.f));
+  // The roof's back row: the roof's two back cells.
+  std::array<float, vc::kGridPoints> roof{};
+  roof[15] = roof[16] = roof[17] = 0.5f;
+  const auto above = vc::GridCells(roof);
+  for (std::size_t cell = 0; cell < above.size(); ++cell)
+    CHECK((above[cell] > 0.1f) == (cell == 8 || cell == 9));
+  // The points that never move anything.
+  std::array<float, vc::kGridPoints> inner{};
+  inner[4] = inner[7] = inner[10] = 1.f;
+  for (const float cell : vc::GridCells(inner))
+    CHECK(cell == doctest::Approx(0.f));
+
+  // Points for a grid: the front's dents come out at the front, and a body
+  // set to them reports its owner's cells.
+  const auto points = vc::GridPoints(vc::PackGrid(cells));
+  for (std::size_t point = 0; point < points.size(); ++point)
+    CHECK((points[point] > 0.1f) == (point >= 12 && point <= 14));
+  CHECK(SetOff(front) < 0.01f);
+  std::array<float, vc::kGridPoints> side{};
+  for (const std::size_t point : {0u, 3u, 6u, 9u, 12u})
+    side[point] = 0.4f;
+  CHECK(SetOff(side) < 0.01f);
+  auto mixed = front;
+  mixed[0] = 0.3f, mixed[5] = 0.5f, mixed[15] = mixed[16] = mixed[17] = 0.5f, mixed[23] = 0.25f;
+  CHECK(SetOff(mixed) < 0.01f);
+  for (const float point : vc::GridPoints({}))
+    CHECK(point == 0.f);
+  // The cells read as points (until 2026-12-13): the front's dents on the
+  // left side, the front whole.
+  std::array<float, vc::kGridPoints> misread{};
+  for (std::size_t point = 0; point < vc::kGridLayerPoints; ++point)
+    misread[point] = cells[point];
+  const auto wrong = vc::GridCells(misread);
+  CHECK(wrong[6] == doctest::Approx(0.f));
+  CHECK(wrong[2] > 0.3f);
+
+  // A stamp tells two grids apart.
+  CHECK(vc::GridStamp(vc::PackGrid(cells)) == vc::GridStamp(vc::PackGrid(cells)));
+  CHECK(vc::GridStamp(vc::PackGrid(cells)) != vc::GridStamp({}));
+}
+
 TEST_CASE("a dent seen here: ours is said, another game's put back to its owner's word") {
-  std::array<std::uint8_t, proto::kDamageGrid> grid{};
-  grid[13] = 255; // the owner's front, crushed
-  const float same[] = {0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 1.f};
-  CHECK(vc::GridApart(grid, same) == doctest::Approx(0.f));
-  const float rear[] = {0.5f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 1.f};
-  CHECK(vc::GridApart(grid, rear) == doctest::Approx(0.5f));
+  // The owner's front, pushed in. What a copy set to it reports is no dent...
+  std::array<float, vc::kGridPoints> front{};
+  front[12] = front[13] = front[14] = 0.6f;
+  const auto grid = vc::PackGrid(vc::GridCells(front));
+  auto points = vc::GridPoints(grid);
+  CHECK(vc::GridApart(grid, vc::GridCells(points)) == doctest::Approx(0.f));
+  // ...one more at its back, made here, is; so is any on a body its owner
+  // never said dented.
+  points[1] = 0.5f;
+  CHECK(vc::GridApart(grid, vc::GridCells(points)) == doctest::Approx(0.25f));
+  CHECK(vc::GridApart({}, vc::GridCells(front)) == doctest::Approx(0.72f));
   const float odd[] = {std::nanf(""), 2.f};
   CHECK(vc::GridApart({}, odd) == doctest::Approx(1.f)); // clamped, a NaN undamaged
 
@@ -175,6 +246,35 @@ TEST_CASE("a dent seen here: ours is said, another game's put back to its owner'
   CHECK(vc::DentStep(true, false, true, 0.f) == vc::Dent::LostHere);
   CHECK(vc::DentStep(false, false, false, 1.f) == vc::Dent::Ignore); // nobody shares it
   CHECK(vc::DentStep(false, false, true, 0.f) == vc::Dent::Ignore);
+}
+
+TEST_CASE("our car's dents and lost parts are one body's: a car taken next is said whole") {
+  vc::OwnBodies bodies;
+  const proto::VehicleRef car = proto::PlayerCar(2);
+  // The first car of the session: nothing kept, said as it stands.
+  proto::VehicleDamage said{.vehicle = car};
+  said = bodies.Swap(0xA, said);
+  CHECK(said == proto::VehicleDamage{.vehicle = car});
+  CHECK(bodies.Body() == 0xA);
+  // It is dented and loses its hood.
+  said.grid[13] = 255;
+  said.parts = {0x1111};
+  said.tyres = 1;
+  CHECK(bodies.Swap(0xA, said) == said); // the same body: as said
+  // V takes another car: whole, not the first one's dents and hood.
+  const auto wrecked = said;
+  said = bodies.Swap(0xB, said);
+  CHECK(said == proto::VehicleDamage{.vehicle = car});
+  said.parts = {0x2222};
+  // Back in the first: as it was left; the second's is kept in turn.
+  const auto second = said;
+  said = bodies.Swap(0xA, said);
+  CHECK(said == wrecked);
+  CHECK(bodies.Swap(0xB, said) == second);
+  // A new session: nothing of the last one's.
+  bodies.Clear();
+  CHECK(bodies.Body() == 0);
+  CHECK(bodies.Swap(0xA, {.vehicle = car}) == proto::VehicleDamage{.vehicle = car});
 }
 
 TEST_CASE("a damage state is newer by its revision, across the wrap") {

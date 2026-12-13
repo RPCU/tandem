@@ -1293,15 +1293,36 @@ crowd's traffic state` line, which the one hand-over of a moving crowd
   was not found in these functions (another per-frame path, or the lamps'
   material); so a script's toggle of `Brake` on a copy may be undone, or
   stand against, whatever drives it. [2.51-offline]
-- **Dents**: `VehicleGridDestructionEvent.state` holds all 16 cells of the
-  grid after a contact (vanilla `VehicleComponent.OnGridDestruction`);
+- **Dents**: the destruction component (`vehicle+0x620`) keeps points,
+  30 floats at `+0x100`: two layers (0 the body, 1 the roof) of 15, 3
+  across and 5 along (row 0 the back: vanilla's `BackLeft`, `Back`,
+  `BackRight`; row 4 the front).
   `VehicleObject.SetDestructionGridPointValues(layer, values, accumulate)`
-  with `accumulate` false sets the 15 values of a layer (0 the body's
-  first 15 cells, 1 the roof, every value the 16th cell), the way
-  `OnVehicleQuestVisualDestructionEvent` does (final-2.51.reds 63116).
-  Whether a set fires `OnGridDestruction` again is not known (tandem's
-  put-back compares the reported state with the owner's grid, so a repeat
-  is a no-op). [2.5-untested]
+  (native `0x1426373F0`, which calls `0x1426D20C0` with the component, the
+  layer, the values and `accumulate`) stores the layer's 15 (`accumulate`
+  false, as `OnVehicleQuestVisualDestructionEvent` does, final-2.51.reds 63116) or adds them,
+  then builds a `VehicleGridDestructionEvent` (0x128 bytes, zeroed, so
+  `damageMultiplier` 0: `state` the 16 cells after, `rawChange` and
+  `desiredChange` each cell's change) and queues it on the entity
+  (`entity+0xD8`, unless its status `+0x156` is 6 or 7): **a set fires
+  `OnGridDestruction`**, with vanilla's handler's stim around the car
+  (`CrowdIllegalAction`, 10 m, for a change under 0.03) and, on a bike
+  with nobody driving, `TryToKnockDownBike` (`damageMultiplier >= 0`).
+  [2.51-offline]
+- **Cells are not points**: `VehicleGridDestructionEvent.state` holds the
+  16 cells after a contact or a set; cell `c` (`0x1426D26D0(c, points)`) is 1
+  less the area of a unit square whose corners are the points `a`, `a+1`,
+  `a+3`, `a+4` (`a = c + c/2 + (c/8)*3`: 8 cells per layer, 2 across and 4
+  along), each moved by its value: across by `+v` in the left column,
+  `-v` in the right, along by `+v` in row 0, `-v` in row 4 (constants 1,
+  -1, 0.5 at `0x1449FF494`, `0x1449FFDC8`, `0x1449FF2D8`); points 4, 7
+  and 10 move nothing (vanilla sets them 0). A front pushed in by 0.6
+  (points 12 to 14) reports cells 6 and 7 at 0.72 and nothing else. Until
+  2026-12-13 tandem set a copy's points to its owner's cells (the first
+  15 as layer 0, the 16th as all of layer 1): dents elsewhere than the
+  owner's, and a report of the copy's that never matched its owner's
+  word. `vehiclecombat::GridCells` is this formula,
+  `GridPoints` its inverse by descent. [2.51-offline]
 - **tandem since**: a shared vehicle's dents and parts off are its owner's
   word on every copy (`traffic.md`, "Dents"); brake, reverse and indicator
   lamps are not shared.

@@ -591,8 +591,14 @@ clean on the others', its health alone shared (smoke, then fire).
   a shared vehicle we run is noted and said at the next sample, four times
   a second at most, as `VehicleDamage` (its health and wreck stay
   `TrafficStatus`'s), to the players linked with us like its other state.
-- **Every proxy shows it**: its grid set, the parts detached, each once,
-  again on a new body (`Wheels.reds` `Apply`, `Check`).
+- **Every proxy shows it**: its grid set when its owner's changed, the
+  parts detached, each once, again on a new body (`Wheels.reds` `Apply`,
+  `Check`). The owner's word is the 16 cells the engine reports; a body is
+  set by points, two layers of 15: the points that give those cells
+  (`vehiclecombat::GridPoints`, the engine's own formula inverted,
+  research vehicles.md §13.330). The engine reports each set as a dent of
+  the body's own: the wrap leaves out a report within `PutEcho` (0.5 s) of
+  our set (`VehicleComponent.tandemPutAt`).
 - **A proxy dented here alone** (our V's car ran into it: the contact is
   our game's, the dents its owner's) is put back to its owner's grid a
   second later (`kDentWait`; the owner's word on the same contact, from its

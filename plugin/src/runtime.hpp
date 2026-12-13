@@ -610,6 +610,9 @@ public:
   std::vector<proto::Message> TakeWheelsOutbox();
   // Our own vehicles' damage as the scripts build it: the grid and the
   // parts are noted as the game reports them, the rest with the send.
+  // Game thread: the body our car (`vehicle`) is now; another one than
+  // before starts from what was said of that body, not of the last one.
+  void OwnCarIs(proto::VehicleRef vehicle, std::uint64_t body);
   void NoteOwnGrid(proto::VehicleRef vehicle, std::span<const float> cells);
   void NoteOwnPart(proto::VehicleRef vehicle, std::uint64_t part);
   proto::VehicleDamage OwnDamage(proto::VehicleRef vehicle);
@@ -986,6 +989,7 @@ private:
   std::vector<proto::Message> m_wheelsOutbox;                                  // m_lock
   std::vector<WheelsEvent> m_wheelsEvents;                                     // m_lock
   std::map<proto::VehicleRef, proto::VehicleDamage> m_ownDamage;               // m_lock
+  vehiclecombat::OwnBodies m_ownBodies;                                        // m_lock
   std::map<proto::VehicleRef, proto::VehicleDamage> m_vehicleDamage;           // m_lock
   std::map<proto::VehicleRef, proto::Gunner> m_gunners;                        // m_lock
   std::map<proto::VehicleRef, proto::GunnerAim> m_aims;                        // m_lock

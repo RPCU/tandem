@@ -37,6 +37,8 @@ public class TandemWheelsCopy {
   public let tyres: Int32;
   public let wrecked: Bool;
   public let parts: array<CName>;
+  // The dents its body was last set to (TandemWheels.GridStamp).
+  public let grid: Uint32;
 }
 
 // A vehicle's dents or a part it lost, as its component heard them (on its
@@ -383,6 +385,10 @@ public class TandemWheelsSync {
     }
     this.m_ownRef = TandemWheels.CarOf(this.m_you);
     let car = this.m_own;
+    // Its dents and lost parts are this body's: another car than the last
+    // is said whole, or as V left it (vehiclecombat::OwnBodies; until
+    // 2026-12-13 a car taken next was said with the last one's lost doors).
+    TandemWheels.OwnCar(this.m_ownRef, car.GetEntityID());
     let pools = GameInstance.GetStatPoolsSystem(this.m_game);
     let health = pools.GetStatPoolValue(Cast<StatsObjectID>(car.GetEntityID()), gamedataStatPoolType.Health, true) / 100.0;
     let flags = 0;
@@ -487,25 +493,43 @@ public class TandemWheelsSync {
     }
   }
 
-  // A body's dents as its owner says (the grid's first 15 cells are the
-  // body's layer, the last the roof's: VehicleComponent's
-  // OnVehicleQuestVisualDestructionEvent), set rather than added.
+  // A body's dents as its owner says. The engine keeps them as points, two
+  // layers of 15 (the body's, the roof's), and reports cells, 16: its
+  // owner's word is the cells, TandemWheels.GridPoints the points that give
+  // them (vehiclecombat::GridPoints; research vehicles.md §13.330). Set
+  // rather than added. Each set is reported by the body as a dent of its
+  // own (the engine queues its VehicleGridDestructionEvent): marked, so the
+  // wrap below does not take our own set for a dent to put back (until
+  // 2026-12-13 the cells were set as the points: a copy dented elsewhere
+  // than its owner's, whose own report then never matched its owner's word
+  // and was put back every second for good).
   private func PutGrid(vehicle: Uint32, body: ref<VehicleObject>) -> Void {
+    let all = TandemWheels.GridPoints(vehicle);
+    if ArraySize(all) < 30 {
+      return;
+    }
+    let component = body.GetVehicleComponent();
+    if IsDefined(component) {
+      component.tandemPutAt = EngineTime.ToFloat(GameInstance.GetEngineTime(this.m_game));
+    }
     let points: [Float; 15];
     let j = 0;
     while j < 15 {
-      points[j] = TandemWheels.GridCell(vehicle, j);
+      points[j] = all[j];
       j += 1;
     }
     body.SetDestructionGridPointValues(0u, points, false);
-    let roof = TandemWheels.GridCell(vehicle, 15);
     j = 0;
     while j < 15 {
-      points[j] = roof;
+      points[j] = all[15 + j];
       j += 1;
     }
     body.SetDestructionGridPointValues(1u, points, false);
   }
+
+  // How long after our own set of a body's dents its reports are that set's
+  // (the event is queued by the set and handled within a frame or two).
+  public static func PutEcho() -> Float { return 0.5; }
 
   // ---- copies ----
 
@@ -544,6 +568,8 @@ public class TandemWheelsSync {
       copy.tyres = 0;
       copy.wrecked = false;
       ArrayClear(copy.parts);
+      // A body new to us is undented.
+      copy.grid = TandemWheels.GridStamp(0u);
     }
     let street = TandemWheels.IsStreet(vehicle);
     // A shared world vehicle's health and wreck are TrafficStatus's (Traffic.reds).
@@ -593,8 +619,14 @@ public class TandemWheelsSync {
         i += 1;
       }
     }
-    // Dents.
-    this.PutGrid(vehicle, body);
+    // Dents, when its owner's changed: every set is an event of the body's
+    // own (VehicleComponent.OnGridDestruction: a stim around it, a parked
+    // bike knocked over).
+    let stamp = TandemWheels.GridStamp(vehicle);
+    if stamp != copy.grid {
+      copy.grid = stamp;
+      this.PutGrid(vehicle, body);
+    }
     // Parts that came off, each once.
     for part in TandemWheels.Parts(vehicle) {
       if !ArrayContains(copy.parts, part) {
@@ -1316,13 +1348,21 @@ private final func DealDamages(hitEvent: ref<gameHitEvent>) {
   wrappedMethod(hitEvent);
 }
 
+// When our tick last set this vehicle's dents to its owner's (PutGrid; 0:
+// never): its reports right after are that set's, not a dent.
+@addField(VehicleComponent)
+public let tandemPutAt: Float;
+
 // A vehicle's dents and the parts it loses: queued for the tick (each
 // vehicle's component, on its job thread; TandemWheelsSync.TakeDent).
 @wrapMethod(VehicleComponent)
 protected cb func OnGridDestruction(evt: ref<VehicleGridDestructionEvent>) -> Bool {
   let result = wrappedMethod(evt);
-  let wheels = TandemWheelsSync.Of(this.GetVehicle().GetGame());
-  if IsDefined(wheels) && wheels.InSession() {
+  let game = this.GetVehicle().GetGame();
+  let wheels = TandemWheelsSync.Of(game);
+  let since = EngineTime.ToFloat(GameInstance.GetEngineTime(game)) - this.tandemPutAt;
+  let ours = this.tandemPutAt > 0.0 && since >= 0.0 && since < TandemWheelsSync.PutEcho();
+  if IsDefined(wheels) && wheels.InSession() && !ours {
     let news = new TandemDentNews();
     news.vehicle = this.GetVehicle();
     news.part = n"None";
