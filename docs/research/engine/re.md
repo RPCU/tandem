@@ -727,5 +727,9 @@ imm32` (`Handle_DecWeakRef` 42 times, `Memory_Vault_Free` 7,
   `ExecutePath` at slot +0x120, the workspot system's lock +0x50 and map
   +0x70: ours. It asks the entity scene's `+0x229F64` before scheduling an
   attach; our dispose gate reads `+0x229F5C`, the one the scheduler
-  (3800374702) tests itself. What `+0x229F64` holds was not read.
-  [2.51-offline]
+  (3800374702) tests itself. Two flags: `+0x229F5C` is set by `xchg` in
+  `0x1418E3B70` and `0x1418E7805` and read by the three scheduling
+  functions (`0x1418E5B00`, `0x1418E5D20`, `0x1418E5F50`); `+0x229F64` is
+  set in `0x1418E3720` and read by ten functions of other systems (one in
+  the population system, `0x1427899C0`). What `+0x229F64` means, and
+  whether a disposal should wait on it too, was not read. [2.51-offline]
