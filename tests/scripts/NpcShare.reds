@@ -230,6 +230,10 @@ public abstract class VmStubsNpcShare {
     return 1.0;
   }
 
+  public static func TandemFight_SendNpcDefeat(npc: Uint32, by: Uint32) -> Void {
+    TandemVmSetStr("defeat", TandemVmGetStr("defeat") + s"\(npc) \(by);");
+  }
+
   public static func TandemFight_SendPoise(npc: Uint32, poise: Float) -> Void {
     TandemVmSetStr("poise", TandemVmGetStr("poise") + s"\(npc) \(poise);");
   }

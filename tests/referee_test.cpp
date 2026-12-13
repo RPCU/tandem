@@ -1838,6 +1838,21 @@ TEST_CASE("referee: a boss's state is of an NPC we are shown, in range, its owne
   CHECK(Rules(guest) == std::vector<std::string>{"authority.not-owner"});
 }
 
+TEST_CASE("referee: who left an NPC defeated is said of a living NPC we were told of") {
+  auto guest = Guest();
+  guest.Received(1, proto::NpcSpawn{.npc = 7, .record = 1}, kSecond);
+  guest.Received(1, proto::NpcDefeat{.npc = 7, .by = 2}, kSecond);
+  guest.Received(1, proto::NpcDefeat{.npc = 7, .by = 1}, kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Received(1, proto::NpcDefeat{.npc = 8, .by = 2}, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"ids.unknown-npc"});
+  guest.Received(1, proto::NpcDefeat{.npc = 7}, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"value.range"});
+  guest.Received(1, proto::NpcGone{.npc = 7, .reason = proto::kGoneDead}, kSecond);
+  guest.Received(1, proto::NpcDefeat{.npc = 7, .by = 2}, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"authority.dead-npc-acts"});
+}
+
 TEST_CASE("referee: a scripted kill is of our V, by an NPC we were told of, somewhere") {
   auto guest = Guest();
   guest.Received(1, proto::NpcSpawn{.npc = 7, .record = 1}, kSecond);

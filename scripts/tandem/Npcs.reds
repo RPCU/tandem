@@ -1999,7 +1999,9 @@ public class TandemNpcs {
       }
       if (protect & 2) != (known.protect & 2) {
         if defeated {
-          TandemNative.Log(s"npcs: \(known.npc) lies defeated (by player \(this.DefeatedBy(known)))");
+          let by = this.DefeatedBy(known);
+          TandemNative.Log(s"npcs: \(known.npc) lies defeated (by player \(by))");
+          this.CreditDefeat(known, by);
         } else {
           TandemNative.Log(s"npcs: \(known.npc) is no longer defeated");
         }
@@ -2475,6 +2477,21 @@ public class TandemNpcs {
       return known.lastHitBy;
     }
     return known.lastOwnHitAt > 0.0 && this.m_now - known.lastOwnHitAt < 8.0 ? this.m_you : 0u;
+  }
+
+  // The defeat's reward is its player's game's: vanilla pays a defeat's
+  // killer only when it is the game's own V (RewardKiller), so another V's
+  // is said (NpcDefeat) and paid there; our own hits on it are our assist.
+  // Ours is said too: the others' assists are paid on their games.
+  private func CreditDefeat(known: ref<TandemNpcKnown>, by: Uint32) -> Void {
+    if by == 0u {
+      return;
+    }
+    TandemFight.SendNpcDefeat(known.npc, by);
+    if by != this.m_you {
+      this.PayAssist(GetPlayer(this.m_game), known.id);
+      TandemNative.Log(s"npcs: \(known.npc)'s defeat is player \(by)'s: said, our assist paid");
+    }
   }
 
   // Status effects other players' hits put on our NPCs (new ones come with
@@ -3528,6 +3545,34 @@ public class TandemNpcs {
     TandemNative.Log(s"npcs: proxy \(npc) knocked out\(by == this.m_you ? ", by us" : "")");
   }
 
+  // Its owner says whose hit left its NPC defeated, alive (NpcDefeat): ours
+  // is paid as the game pays a defeat of its own (RewardKiller, final.reds
+  // (2.50):22169: the neutralize event pays the skill XP our hits queued and
+  // marks the crosshair, CompleteBounty the level XP, street cred and
+  // bounty; each once per body, so a defeat our own game also saw is not
+  // paid twice); another player's pays our assist.
+  public func DefeatCredit(npc: Uint32, by: Uint32) -> Void {
+    let proxy = this.FindProxy(npc);
+    let player = GetPlayer(this.m_game);
+    if !IsDefined(proxy) || proxy.dead || !IsDefined(player) {
+      return;
+    }
+    if by != this.m_you {
+      this.PayAssist(player, proxy.id);
+      TandemNative.Log(s"npcs: proxy \(npc) defeated by player \(by): our assist paid");
+      return;
+    }
+    let neutralized = new TargetNeutraliziedEvent();
+    neutralized.type = ENeutralizeType.Defeated;
+    neutralized.targetID = proxy.id;
+    player.QueueEvent(neutralized);
+    let downed = this.ProxyBody(proxy.id) as NPCPuppet;
+    if IsDefined(downed) {
+      BountyManager.CompleteBounty(downed);
+    }
+    TandemNative.Log(s"npcs: proxy \(npc) defeated by us: paid as the game pays its own");
+  }
+
   // The skill XP our own hits on a body queued, paid when another player
   // finished it (an assist: a co-op choice, coop-perks.md §2.4).
   private func PayAssist(player: ref<GameObject>, body: EntityID) -> Void {
@@ -3682,7 +3727,7 @@ public class TandemNpcs {
   // lies defeated, alive, as a fist fight leaves one (DefeatedWithRecover),
   // or the nearest one lying so gets up: SayHealth says it to the others
   // (NpcHealth kNpcDefeated; npcs.md, "Outcomes").
-  public func DefeatTest(at: Vector4, off: Bool) -> Void {
+  public func DefeatTest(at: Vector4, off: Bool, by: Uint32) -> Void {
     let best: ref<NPCPuppet>;
     let bestNpc = 0u;
     let bestDistance = 1000000.0;
@@ -3704,6 +3749,10 @@ public class TandemNpcs {
     if off {
       StatusEffectHelper.RemoveStatusEffect(best, t"BaseStatusEffect.DefeatedWithRecover");
     } else {
+      // "npc defeat by N": as if that player's hit did it (DefeatedBy).
+      if by != 0u {
+        this.NoteActor(bestNpc, by);
+      }
       StatusEffectHelper.ApplyStatusEffect(best, t"BaseStatusEffect.DefeatedWithRecover");
     }
     TandemNative.Log(s"npc defeat: npc \(bestNpc) \(off ? "gets up" : "lies defeated")");

@@ -489,6 +489,8 @@ struct Options {
   // one on its body kills it (npcs.md, "Outcomes").
   int regionDefeatAtSeconds{-1};
   int regionUpAtSeconds{-1};
+  // ...defeated by this player's hit (NpcDefeat; 0: by nobody's, not said).
+  std::uint32_t regionDefeatBy{};
   bool regionKnockout{};
   bool regionDriver{};
   bool regionChase{};
@@ -712,6 +714,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "  --region-kill-at S region: our first NPC dies S seconds in, by our own V\n"
          "  --region-defeat-at S region: our first NPC lies defeated, alive, S seconds in\n"
          "                     (NpcHealth kNpcDefeated)\n"
+         "  --region-defeat-by N region: ...by player N's hit (NpcDefeat: the defeat's\n"
+         "                     reward is that player's game's)\n"
          "  --region-up-at S   region: and gets up S seconds in\n"
          "  --region-knockout  region: a lethal blow on one of our NPCs knocks it out\n"
          "                     (NpcGone 3); one on its body kills it\n"
@@ -1991,6 +1995,8 @@ Options Parse(int argc, char **argv) {
       options.regionKillAtSeconds = Number<int>(value);
     else if (flag == "--region-defeat-at")
       options.regionDefeatAtSeconds = Number<int>(value);
+    else if (flag == "--region-defeat-by")
+      options.regionDefeatBy = Number<std::uint32_t>(value);
     else if (flag == "--region-up-at")
       options.regionUpAtSeconds = Number<int>(value);
     else if (flag == "--region-immortal") {
@@ -3586,6 +3592,12 @@ public:
            .flags = static_cast<std::uint8_t>(ProtectedFlag() | (up ? 0 : proto::kNpcDefeated))});
       Log("region: our npc {} {} ({})", first, up ? "got up" : "lies defeated",
           up ? "--region-up-at" : "--region-defeat-at");
+      if (!up && m_options.regionDefeatBy != 0) {
+        const bool said =
+            endpoint.SendCombat(proto::NpcDefeat{.npc = first, .by = m_options.regionDefeatBy});
+        Log("region: our npc {} defeated by player {}{} (--region-defeat-by)", first,
+            m_options.regionDefeatBy, said ? "" : ": NOT said");
+      }
     }
     // Our street: cars round us, the first one driven by our first NPC; a
     // game announces vehicles only where it runs the area round its V.
@@ -4476,6 +4488,8 @@ std::string DescribeCombat(const tandem::proto::Message &message) {
                        w->wound, w->player);
   if (const auto *p = std::get_if<proto::NpcPoise>(&message))
     return std::format("npc {} poise {:.0f}%", p->npc, p->poise * 100.f);
+  if (const auto *defeat = std::get_if<proto::NpcDefeat>(&message))
+    return std::format("npc {} defeated by player {}, its owner says", defeat->npc, defeat->by);
   if (const auto *rest = std::get_if<proto::CorpsePose>(&message))
     return std::format("npc {}'s body at rest at ({:.1f}, {:.1f}, {:.1f}), {} bodies", rest->npc,
                        rest->position.x, rest->position.y, rest->position.z, rest->bodies.size());

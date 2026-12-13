@@ -85,7 +85,8 @@ enum Kind : std::int32_t {
   kTraced = 15,
   kBoss = 16,
   kScriptedKill = 17,
-  kNpcRarity = 18
+  kNpcRarity = 18,
+  kNpcDefeat = 19
 };
 
 proto::Vec3 Vec(const Red::Vector4 &v) { return {v.X, v.Y, v.Z}; }
@@ -175,6 +176,8 @@ TandemFightEvent EventOf(const proto::Message &message) {
            .attack = Red::TweakDBID(weak->record)};
   } else if (const auto *traced = std::get_if<proto::HackTraced>(&message)) {
     out = {.kind = kTraced, .npc = traced->npc, .player = traced->player};
+  } else if (const auto *defeat = std::get_if<proto::NpcDefeat>(&message)) {
+    out = {.kind = kNpcDefeat, .npc = defeat->npc, .player = defeat->by};
   } else if (const auto *kill = std::get_if<proto::ScriptedKill>(&message)) {
     out = {.kind = kScriptedKill, .npc = kill->npc, .player = kill->player};
     out.x = kill->position.x, out.y = kill->position.y, out.z = kill->position.z;
@@ -430,6 +433,10 @@ struct TandemFight : Red::IScriptable {
     Combat::Get().Send(proto::ScriptedKill{
         .player = static_cast<proto::PlayerId>(player), .npc = npc, .position = Vec(position)});
   }
+  // Owner: `by`'s hit left our NPC defeated, alive (proto::NpcDefeat).
+  static void SendNpcDefeat(std::uint32_t npc, std::uint32_t by) {
+    Combat::Get().Send(proto::NpcDefeat{.npc = npc, .by = static_cast<proto::PlayerId>(by)});
+  }
   // Guest: how long (seconds) a melee hit of the host's NPC `npc` waits
   // before our game runs it, so it lands when its proxy is drawn landing it.
   static float MeleeHold(std::uint32_t npc) {
@@ -590,6 +597,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemFight, "TandemFight", {
   RTTI_METHOD(QueueHandedAttack);
   RTTI_METHOD(TakeHandedAttacks);
   RTTI_METHOD(SendScriptedKill);
+  RTTI_METHOD(SendNpcDefeat);
   RTTI_METHOD(MeleeHold);
   RTTI_METHOD(StaleThrows);
   RTTI_METHOD(TakeEvents);

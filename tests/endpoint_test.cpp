@@ -3113,6 +3113,45 @@ TEST_CASE("an NPC's rarity is its owner's word, once per change, kept for a late
   CHECK_FALSE(host->NpcRarities().contains(7));
 }
 
+TEST_CASE("who left an NPC defeated is its owner's word, to the games that show it, once") {
+  const auto port = NextPort();
+  std::string error;
+  auto host = Endpoint::Host({"host"}, port, error);
+  REQUIRE_MESSAGE(host, error);
+  host->SendNpcSpawn({.npc = 7, .record = 1});
+  auto guest = Endpoint::Join({"guest"}, "127.0.0.1", port, error);
+  REQUIRE_MESSAGE(guest, error);
+  std::vector<proto::NpcDefeat> heard;
+  bool sent = false, hostHeard = false;
+  const Seen watch = [&](std::size_t i, const auto &events) {
+    for (const auto &event : events)
+      if (const auto *combat = std::get_if<events::Combat>(&event))
+        if (const auto *defeat = std::get_if<proto::NpcDefeat>(&combat->message)) {
+          if (i == 0)
+            hostHeard = true;
+          else
+            heard.push_back(*defeat);
+        }
+    if (!sent && guest->You() != proto::kNoPlayer && guest->SharedNpcs().contains(7)) {
+      sent = true;
+      // Nobody's, an NPC we do not run, one of the host's said by the guest:
+      // refused. The guest's hit: said.
+      CHECK_FALSE(host->SendCombat(proto::NpcDefeat{.npc = 7}));
+      CHECK_FALSE(host->SendCombat(proto::NpcDefeat{.npc = 9, .by = guest->You()}));
+      CHECK_FALSE(guest->SendCombat(proto::NpcDefeat{.npc = 7, .by = guest->You()}));
+      CHECK(host->SendCombat(proto::NpcDefeat{.npc = 7, .by = guest->You()}));
+    }
+  };
+  REQUIRE(Pump({host.get(), guest.get()}, [&](std::size_t i, const auto &events) {
+    watch(i, events);
+    return !heard.empty();
+  }));
+  PumpFor({host.get(), guest.get()}, 200ms, watch);
+  REQUIRE(heard.size() == 1);
+  CHECK(heard[0] == proto::NpcDefeat{.npc = 7, .by = guest->You()});
+  CHECK_FALSE(hostHeard);
+}
+
 TEST_CASE("an NPC's scripted kill of a V goes to that V's game alone") {
   const auto port = NextPort();
   std::string error;

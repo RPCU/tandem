@@ -176,6 +176,12 @@ public class TandemOutcomes {
             npcs.SetRarity(event.npc, event.level, event.damage, event.poise);
           }
           break;
+        case 19:
+          // Its owner's word on whose hit left it defeated (Npcs.reds).
+          if !npcs.Owns(event.npc) {
+            npcs.DefeatCredit(event.npc, event.player);
+          }
+          break;
         default:
           break;
       }

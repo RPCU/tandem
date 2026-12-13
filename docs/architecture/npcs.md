@@ -309,9 +309,17 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   (protocol 34): state, in the digests and a late joiner's records; each
   proxy lies limp with it (a ragdoll, no status of the game's own: a
   `Defeated` status rewards its killer, `HandleDefeated`) and stands again
-  as a new body when it gets up. The owner logs the player whose hit of the
+  as a new body when it gets up. The owner says the player whose hit of the
   last 8 s left it defeated (`npcs: N lies defeated (by player P)`,
-  `DefeatedBy`: vanilla names a killer only on a death); a proxy already
+  `DefeatedBy`: vanilla names a killer only on a death) to the games that
+  show it (`NpcDefeat`, protocol 46, a one-shot, never kept): vanilla pays
+  a defeat only to the game's own V (`RewardKiller`), so that player's
+  game pays it as its own (the neutralize event: the crosshair's mark and
+  the skill XP its hits queued; `BountyManager.CompleteBounty`: level XP,
+  street cred, bounty; each once per body: `npcs: proxy N defeated by us:
+paid as the game pays its own`), every other its assist (`Npcs.reds`
+  `CreditDefeat`, `DefeatCredit`; scenarios `outcomes-defeat-credit`,
+  `outcomes-defeat-credit-host`, not run in game); a proxy already
   down logs the defeat all the same (`… (down here already)`). A proxy only converges to its owner's
   outcome: one its own game put further down (an effect or takedown that
   ran here with no word from the owner within `kDownAlone`, 5 s, unless our

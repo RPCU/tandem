@@ -157,7 +157,8 @@ curve / constant / none); what a scaled NPC drops.
 
 - **A hit**: the hitter's game queues skill XP for the share of health it
   took, worth the NPC's level (the same on every game now).
-- **A kill or a knock-out**: the killer's game pays the kill's level XP,
+- **A kill, a knock-out or a defeat that leaves it alive** (`NpcGone`'s
+  killer; `NpcDefeat`, npcs.md "Outcomes"): the killer's game pays the kill's level XP,
   street cred and bounty by its own rules, and its queued skill XP. Every
   other player who hit that body is paid their queued skill XP (the assist)
   and nothing else. The host is "every other player" too when a guest
