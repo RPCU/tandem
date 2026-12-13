@@ -1088,7 +1088,9 @@ off`) never saves, its disk is its own world. The baseline of its V is
   join's save); once the world plays, the record's gains are given to the
   V the game's own way (`AddExperience`, items given or taken by their
   record and seed, `BuyNewPerk`, `BuyAttribute`, the ledger), then one
-  quick save. Exiting the game writes the record and exits: it is applied
+  quick save, whose word applies the record (`progression.md`, "Save
+  progression": whose record by the save's own stamps, a join gives what
+  waits first). Exiting the game writes the record and exits: it is applied
   at the next load of that V. A crash leaves the last record (at most 5 s
   old): applied the same way;
 - the record is applied only to the V it was taken from (its baseline

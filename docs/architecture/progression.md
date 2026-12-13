@@ -2,8 +2,9 @@
 
 How a V's level, XP, money, items and saves behave in a session, who owns
 each, what was read in the game's scripts and what tandem does about it.
-Audited and built 2026-11-19, with the game machine out of reach: **nothing
-in this file has run in game yet**. The engine facts and their sources are
+Audited and built 2026-11-19, with the game machine out of reach: what has
+run in game since is in [`coverage.md`](coverage.md). How a V's progression
+is kept between solo and co-op: [Save progression](#save-progression). The engine facts and their sources are
 in [`research/engine/progression.md`](../research/engine/progression.md)
 (§13.38, cited by its parts below); trade between players has its own file,
 [`trade.md`](trade.md).
@@ -346,6 +347,151 @@ not bought (each game's lock is its own door's persistent state otherwise,
 - **Phantom Liberty is required** on every game (decided 2026-11-19;
   checked at join, the release work).
 
+### Save progression
+
+Designed and built 2026-12-13 (the user: "seamless between playing coop or
+back to solo, with progression saved correctly, as simple as possible, so
+that guest get progression (not story if it's too hard)"); **not run in
+game**. It is the trip home (below), made exact.
+
+**The rule, as a player reads it.** Your V is one V, in solo and in co-op.
+When you join someone, your game is saved. While you play in their world
+everything your V has (level and XP, street cred, skills, perks and
+attributes, eddies, items and what is on them, cyberware and its capacity,
+crafting specs, vehicles) is written down every 5 seconds. When the session
+ends, however it ends (you leave, the host quits, either game crashes, you
+close the game), your own save loads and your V has all of it, once. Join
+again before going home and you play with it. Your own story, quests and
+world are never touched, and you never do anything about saves. A host
+plays and saves as in solo.
+
+#### What was on `main` (f6af27b3)
+
+<!-- prettier-ignore -->
+| | On `main` |
+| --- | --- |
+| Carried | XP per proficiency (level, street cred, the five skills, Espionage), perks, attributes, unspent points, eddies, every item by record and seed with quantity, each unique item's 17 saved stats and its parts, the loadout, crafting specs, the reward ledger and the guest's own content (`quest-carryover.md`). Not: vehicles unlocked in the session, cyberware or carry capacity from shards, the stash |
+| Mechanism | `vrecord` (core): a snapshot of the V at the join (baseline) and now; at home the gains by `Diff`, then `Restore` round by round until the V is the record's |
+| Written | every 5 s in the session, whole at the guest's save keys and on the way out; to a temporary file, then renamed |
+| Where | `vrecord-<stamp>.txt` beside `tandem.ini`, one file a session; the join's save in the game's own saves; nothing in the host's save |
+| Whose record | by content: the loaded V's XP, eddies, perks, attributes and items equal the baseline (`Matches`) |
+| Applied | marked applied on disk when the giving began, before the save |
+| Run in game | `hostworld-leave`, `hostworld-crash`, `hostworld-crash-facts` (5 runs, 2026-11-30), `hostworld-held-kept`, `own-hustle-home` on single runs against the mock player, saves off; no row of `coverage.md` passed: `hostworld-*`, `hostworld-save` are `not run`. With `host_world = off`: `saves-leave`, `exit-guest`, `exit-owed`, `saves-checkpoint` pass 11-22 |
+
+#### What could go wrong, and what handles it now
+
+"Test": doctests of `tests/vrecord_test.cpp` unless said; the scenarios are
+not run.
+
+<!-- prettier-ignore -->
+| Case | On `main` | Now | Test |
+| --- | --- | --- | --- |
+| The game closed or crashed between the giving and the save after it (up to 120 s while the game's locks hold the save) | the record was applied already: **gains lost** | applied at a save's word only; the next load gives again | "v journeys"; VM `TestTheRecordIsAppliedAtASavesWord`; `hostworld-saved-home` |
+| The game ended between that save and the record's mark | (could not happen: marked first) | the save says it took the record (`Stamps::took`): done with at the next load, not given twice, not held | "the save says whose it is"; `hostworld-record-taken` |
+| A save written while the rounds run (an autosave) | a save with half the gains, a V matching nothing: the record applied, the rest lost | saving locked while they run (`tandem-home`) | script; `hostworld-saved-home` |
+| A crash mid-session, then a join from the co-op menu (the usual way back) | the session began at once: the record never given, the session played without the first one's gains, the trip home gave only the newest record: **the first session lost** | given first, the host's world after; the session's record goes on with it (`vrecord::Begin`), one record home | "a session begun on gains no save holds…", "home: a session begun on a load…", "v journeys"; `hostworld-rejoin-carried` |
+| A crash mid-session, then solo | given at the next load of the join's save (at most 5 s lost) | the same | `hostworld-crash` |
+| Leaving in a fight, down, in a car, in a scene | the record is a file: written at any moment, then the load | the same | `hostworld-leave` |
+| The host quits, crashes or loads an older save | the guests go home with what they earned in the running game; a replayed quest pays nothing twice (the ledger) | the same | `ledger_test.cpp` |
+| The loaded V reads unlike the baseline though it is the right save (a mod's item at the load, a patch, its first frames) | held for ever, said at each load | the join's save is owed its record (`Stamps::owed`): given whatever the V reads | "the save says whose it is" |
+| The same V in two sessions, one after the other without going home | two records from one save: the newest given, the other lost | one record goes on | as the fourth row |
+| The same save joined from two machines or copies | each its own files; one save's V takes one record | the same | — |
+| Another save loaded (another V, or this one played on) | held, said at each load | held; said once a game run, the status panel keeps it; never given to another V, never expires | "a held record is said once…"; VM `TestAHeldRecordIsSaidOnce` |
+| The guest's solo save newer than its record | cannot be the join's save (it is given at that save's load); a save played on is another V: held | the same; and a save that took the record is done with | — |
+| A record of an older release | versions 1 to 3 read (`StatFrom250`) | read; given by the content match (their session is no stamp) | "version 4 names its game…" |
+| A record of another game patch | its enum numbers given as this patch's | version 4 names its patch; another's waits (`v record held`) until a build has its table | "a record of another game patch waits" |
+| A mod's item the game no longer has | its give never takes: `v record failed` with the count, the rest given | the same | VM `TestWhatNeverTakesIsSaid` |
+| Power lost while the record is replaced | a torn file is no record: the session's gains lost | the write before is kept beside it (`.bak`), read when the file is torn (`vrecord::ReadBest`) | "a write cut short…" |
+| Trade | both games apply a commit once; what a V holds is in its record ([`trade.md`](trade.md)) | the same | `trade_test.cpp` |
+| Loot | rolled per player; in the V's inventory, in the record | the same | — |
+| A vehicle bought or kept in the session | **lost** at home | in the record, unlocked at home | "the garage's vehicles and the boosts…" |
+| A cyberware capacity shard used in the session | **lost** (the shard gone, its capacity too) | `Humanity` in the record, set last by what it lacks | the same; `hostworld-capacity` |
+| The stash used in the host's world | deposits lost, withdrawals doubled at home (the stash is the guest's own world's, never saved) | **the same: open** (below) | — |
+
+#### The design
+
+One mechanism, the V's record, and one rule for it: **the record is the V
+until a save of the game holds it.**
+
+- **Authoritative**: solo, the game's save. In a session, the V in memory;
+  on disk its record (at most 5 s old) over the join's save. At home, the
+  record's V at the session's end is the target and the loaded save the
+  base (`Restore` sets the V to the target, it adds no difference twice);
+  from the save's word on, the save.
+- **Whose record** (`vrecord::Judge`): the save says it, in two numbers
+  saved with it (`TandemStorySystem`'s persistent `m_vOwed`, `m_vTook`;
+  `vrecord::Stamps`). The join's save is written with `owed` = the
+  session's stamp (the wall-clock number its record's file is named by);
+  the save after the gains with `took` = that stamp. Owed: give. Took:
+  done with. Neither (a save the co-op menu's join loaded, a record of an
+  older build): the loaded V is the baseline (`Matches`, read each second
+  for 10 s as before). The token and the gains are in one file, written at
+  once: that is what makes "exactly once" hold over any crash.
+- **Written**: the record every 5 s, at the save keys and on the way out,
+  to `.new` then renamed over the file, the write before copied to `.bak`
+  first. The game's saves by the game: the join's quick save, the home
+  quick save, with its own "game saved".
+- **A join gives what waits first** (`progress::Home`): a session begun
+  while a load settles with a record waiting for the loaded V runs the
+  rounds before the host's world applies (some 5 to 10 s in its own world,
+  a save key answers "in a moment"), writes no save (the session's lock is
+  on) and goes on in that record: its baseline stays the save's V, so the
+  one file brings both sessions home. A record of another V delays that
+  join by the 10 s of its match.
+- **No loss, nothing twice**: the journey as a model (`tests/vrecord_test.cpp`,
+  "v journeys": the saves with their stamps, the records, joins from in
+  game and the menu, crashes at any step, saves that fail) holds after
+  every load that the V is exactly what was last made durable.
+- **What the player sees**: the game's own saving icon at the join and at
+  home; one line each in the game's notice: `HostWorld-JoinSaving`,
+  `HostWorld-In` (or `HostWorld-Carried` when it plays on with the last
+  session's gains), `HostWorld-Home`; when something is lesser,
+  `HostWorld-Held` (once a game run), `HostWorld-Waiting`,
+  `HostWorld-SaveNow`, and the status panel's `v record held`, `v record
+failed`. No menu, no question.
+- **The host's save holds nothing of a guest.** A guest's save holds two
+  numbers of ours more (the stamps), beside the ledger.
+- **Nothing per quest or item**: the record lists what the game's systems
+  say; the two lists it has are the game's own (the 17 stats its scripts
+  save on an item, the one it saves on V for capacity).
+
+#### Not carried, and why
+
+- **Story progress** (story-coop decision 3): a quest's state on a save
+  whose graph did not produce it corrupts it (Should a guest be offered…,
+  below). Nothing fell out for free. What a guest did itself apart is set
+  done at home (`quest-carryover.md`).
+- **Carry capacity shards**: the game saves them on V as it does capacity
+  (`CarryCapacity`), but a booster raises the same stat for a time, and the
+  value read cannot tell them apart; given for good it would be a gift.
+  To measure: the stat around `PlayerPuppet.OnStatusEffectApplied`.
+- **The stash**, and a car's trunk: the guest's own world's, in memory in
+  the host's world. An item put in is gone at home, one taken out is there
+  twice. To close: refuse the storage screen for a guest in the host's
+  world unless it is a trade's table (its storage object a puppet); it
+  needs the game (which thread opens it, how the screen is closed).
+- **`host_world = off`** and a session whose join's save failed (`host
+world`, said): no record; the V's gains are in memory until the leave's
+  save (Leaving, below). It goes with story-coop decision 7.
+- What a V wears for a time (effects, health, a clip's rounds), items
+  dropped, the host's quest props (given back at the leave).
+
+#### Open, with what was taken
+
+Each "decided by default, 2026-12-13" (Decisions, 10 to 17).
+
+1. **A held record's way out.** Kept for ever, said once a run (taken).
+   Or: an action in the co-op menu to give it to the loaded V (a way to
+   move gains between characters), or to drop it.
+2. **The stash.** Left open and documented (taken, for want of the game).
+   Recommended next: refuse it in the host's world.
+3. **Carry capacity.** Not carried (taken). Or carried once measured.
+4. **The join's save for a join of the co-op menu.** None is written (the
+   save it loaded is that world; taken): its record goes by the content
+   match. Or one more quick save at each such join, stamped.
+5. **Applied records.** Removed at the next load (taken). Or kept a few,
+   so the join's save loaded again later gives its V the gains again.
+
 ### The trip home (the host's world)
 
 With `host_world = on` (the default since 2026-11-29; `story.md`, "The
@@ -361,7 +507,10 @@ and `VRecord.reds`:
    the guest's own world (the game's own, `QuickSave()`; a join from in
    game saves, then joins: `TandemHostWorld.SaveThenJoin`), unless its world
    was loaded for this join (the co-op menu's join, `HoldEarly`: the save
-   it loaded is that world). Then the baseline: its V's tier 1
+   it loaded is that world). The save carries the session's stamp (Save
+   progression, below). A record waiting for the loaded V is given first
+   (step 4's rounds, no save), and the session's record goes on with it.
+   Then the baseline: its V's tier 1
    (`vrecord::Snapshot`). The overlay waits for the save's word
    (`OnSavingComplete(success)`); no word in 30 s, or a failure: no
    overlay for the session (`host world`, a notice).
@@ -377,27 +526,34 @@ and `VRecord.reds`:
    co-op menu, or tandem.ini's join at the next start; a test reset takes
    tandem.ini's role back). Exiting the game writes the record and exits:
    step 4 runs at its next load.
-4. **Home**: once the loaded world plays (2 s), if the loaded V is the
-   record's baseline (`vrecord::Matches`), its gains are given the game's
-   own way: XP per proficiency (`AddExperience`: level, street cred, every
-   skill, so level-ups give their points), attributes and perks bought
-   (`BuyAttribute`, `BuyNewPerk`), money, the ledger as the session left
-   it; the record is marked applied. Then **rounds, one a second** (at most
-   5): the V read as it stands (snapshot 3) against the record's V at the
-   session's end, and what differs set again (`vrecord::Restore`,
-   `tests/vrecord_test.cpp`; the glue in `tests/scripts/VRecord.reds`):
-   XP, money, perks and attributes still missing, unspent points (the
-   target's plus what the purchases left still cost, `AddDevelopmentPoints`
-   as a reward adds them), item quantities (`GiveItem` by record and seed,
+4. **Home**: once the loaded world plays (2 s), if a record is the loaded
+   V's (`vrecord::Judge`: its save is owed it, or the V is the record's
+   baseline, `vrecord::Matches`), the ledger is set as the session left it,
+   then **rounds, one a second** (at most 7; 5 until 2026-12-13, when the
+   giving before them, `vrecord::Diff`, went: one path), the game's saving
+   locked while they run (`tandem-home`): the V read as it stands (snapshot
+   3) against the record's V at the session's end, and what differs set
+   (`vrecord::Restore`, `tests/vrecord_test.cpp`; the glue in
+   `tests/scripts/VRecord.reds`): the XP first, per proficiency
+   (`AddExperience`: level, street cred, every skill, so level-ups give
+   their points, read back before any point is counted), then perks and
+   attributes still missing (`BuyAttribute`, `BuyNewPerk`), unspent points
+   (the target's plus what the purchases left still cost,
+   `AddDevelopmentPoints` as a reward adds them), money, item quantities (`GiveItem` by record and seed,
    `RemoveItem`), each unique item's own state (the 17 stats the game keeps
    on it as saved modifiers, loot rolls before the tier and upgrades before
    the level, each set by `AddSavedModifier` of what it lacks; its parts,
    `InstallItemPart`/`RemoveItemPart` of the item modification system), the
    loadout (`EquipRequest`/`UnequipRequest` per slot of the areas a player
-   fills) and the crafting specs (`AddRecipeRequest`). Nothing is taken
-   back but money and items. Once nothing differs, one quick save with the
-   game's "game saved" (a test game, `saves = off`, counts it written, its
-   own save lock blocking nothing); what never takes is the fallback `v
+   fills), the crafting specs (`AddRecipeRequest`), the garage's vehicles
+   (`EnablePlayerVehicleID`) and, last, the V's own boosted stats
+   (cyberware capacity: a saved modifier of what `Humanity` lacks once all
+   else is set). Nothing is taken back but money and items. Once nothing
+   differs, one quick save with the game's "game saved" (a test game,
+   `saves = off`, counts it written, its own save lock blocking nothing);
+   **the record is applied at that save's word** (or the next save
+   written, the player's or an autosave), never before; what never takes
+   is the fallback `v
 record failed`, with its count. The V now's unique items' own state is
    read 24 items a tick in the session (the 5 s snapshot reads quantities
    only). Known limits: `story.md`, "What is not overlaid, and why"; an
@@ -405,8 +561,8 @@ record failed`, with its count. The V now's unique items' own state is
    as Primary).
 5. **A crash** (either game, any moment): the disk has the join's save
    and the last record (at most 5 s old). The next load of that V runs
-   step 4. A record whose baseline is not the loaded V waits (`v record
-held`, a notice once per load) until that V is loaded.
+   step 4. A record that is not the loaded V's waits (`v record
+held` at each load, its notice once a game run) until that V is loaded.
 
 #### The records waiting
 
@@ -426,8 +582,10 @@ session begun with records waiting for another V tells the player
 (`HostWorld-Waiting`: the earlier gains are kept and wait for the save that
 session was joined from). Rules: `tests/vrecord_test.cpp` ("v records: …");
 in game: `hostworld-held-kept`. Not handled: a record whose save is gone
-waits for ever (held at each load); two records from the same save give
-only the newest (the other was another future of that V).
+waits for ever (held at each load, said once a game run); two records
+from the same save give the one the save is owed, else the newest (the
+other was another future of that V: since 2026-12-13 a session begun on a
+waiting record goes on with it, so none is made that way).
 
 The old steps (`leave = stay|save|reload`, below) are the path with
 `host_world = off`: the guest's world was never the host's, so it is put
@@ -639,7 +797,7 @@ NPCs through it like any hitch.
 <!-- prettier-ignore -->
 | Who crashes | What is left |
 | --- | --- |
-| A guest, mid-session | Its newest save is from before the session (the join's save with the host's world), or its last checkpoint: its story is intact. With the host's world on, its V's record (at most 5 s old) is applied at its next load (The trip home); off, **what its V earned since is lost**, and the reward ledger entries with it (paid once or never). The host's world is untouched; the guest's revive, hold, pause, trade and seat end within 5 s. |
+| A guest, mid-session | Its newest save is from before the session (the join's save with the host's world), or its last checkpoint: its story is intact. With the host's world on, its V's record (at most 5 s old) is given at its next load (The trip home), before the host's world when that load is a join; off, **what its V earned since is lost**, and the reward ledger entries with it (paid once or never). The host's world is untouched; the guest's revive, hold, pause, trade and seat end within 5 s. |
 | A guest, after leaving with `stay` and before any save | The same loss: `leave = save` closes this window, and the pause menu's Exit saves first (`Leave::Owed`). |
 | The host | Its last autosave: the world goes back to it for everyone. The guests' session ends; their own worlds come back (the leave steps), their Vs keep what they earned since joining, **including rewards of quest steps the host's save no longer has**. When the host replays those steps, the guests' ledger pays nothing twice. Kill XP and loot from the lost stretch stay with whoever got them: a few minutes of gains, the price of no shared ledger. |
 | The host exits (the pause menu) | Not a crash: its guests hear its goodbye at once (`Bye` "left the session", sent as its world detaches, `EndSession` then `TandemNative.Stop`, or at the latest as the plugin unloads on quit); a guest that hears nothing ends 5 s later all the same. Their leave steps run as for a lost host: their Vs keep what they earned in the running game, and their own Exit saves it first. Checked in the code, unchanged; scenario `exit-host`. |
@@ -717,6 +875,25 @@ Decided by the user 2026-11-19 (the recommendations, and `stay`):
    world etc)"). Built 2026-12-06 ("A guest's save in a session"); not yet
    run in game.
 
+Decided by default, 2026-12-13 (the user asked for the design to be built;
+each is the recommendation of [Save progression](#save-progression), to
+overturn there):
+
+10. **One mechanism**: the V's record and the trip home; no second path
+    grows (`host_world = off` and `leave` go with story-coop decision 7).
+11. **The save says whose a record is** (two numbers saved with it), the
+    content match kept for saves with no stamp and older records.
+12. **A join gives what waits first**; the host's world waits for it.
+13. **No story on a guest's save** (story-coop decision 3 stands): nothing
+    fell out for free.
+14. **A held record never expires** and is never given to another V; its
+    notice once a game run.
+15. **A record of another game patch waits** until a build has its table.
+16. **Cyberware capacity is carried; carry capacity is not** (a booster
+    cannot be told from a shard by reading the stat).
+17. **The stash stays open in the host's world**, its gap documented, until
+    the game can be run (not carried, below).
+
 ## Tests and tools
 
 - Core: `tests/progress_test.cpp` (the mean, the NPC and proxy modifiers,
@@ -742,6 +919,17 @@ Decided by the user 2026-11-19 (the recommendations, and `stay`):
   `cmd vendor`
   the vendors' proxies and their answer, `vendor near` / `goto` our own
   nearest vendor, `vendor open` / `close` the shop.
+- Save progression: `tests/vrecord_test.cpp` (whose record by the save's
+  stamps, versions 1 to 4, another patch's record, the session that goes on
+  with a record, the vehicles and boosts, the last-good copy, and "v
+  journeys": 300 seeded runs of joins, crashes and failed saves on a model
+  of the game's saves, nothing lost and nothing twice), `tests/saving_test.cpp`
+  (a save asked while a record is given before the host's world), the VM
+  glue `tests/scripts/HostWorld.reds` and `VRecord.reds`; test commands
+  `test query vitem capacity | shard N | stamps | took N`
+  (`VRecordTest.reds`); scenarios (not run yet) `hostworld-rejoin-carried`,
+  `hostworld-record-taken`, `hostworld-saved-home` (the one that saves, on
+  a test instance), `hostworld-capacity`.
 - Scenarios (not run yet): `levels-host`, `levels-guest`, `saves-leave`,
   `exit-guest`, `exit-owed`, `exit-host` (a real exit to the main menu: the
   guest hears the host's goodbye), `saves-checkpoint`, `story-session-items`, `trade-peer`, `garage-guest`, `garage-lend`,
