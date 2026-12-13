@@ -88,6 +88,19 @@ void Endpoint::ShareCorpse(const proto::CorpsePose &corpse, proto::PlayerId owne
       Send(peer, corpse);
 }
 
+void Endpoint::ShareNpcOrBody(const proto::Message &message, proto::NpcId npc,
+                              proto::PlayerId owner, net::PeerId except) {
+  // A body's word (its death's reaction, its ragdoll) goes to the games
+  // that saw it fall, as its rest: a player that joined since never heard
+  // of the NPC (sim-fuzz --players 4, 2026-12-13: ids.unknown-npc).
+  const auto witnesses =
+      m_npcs.contains(npc) ? m_corpseWitnesses.end() : m_corpseWitnesses.find(npc);
+  for (const auto &[peer, player] : m_playerOfPeer)
+    if (peer != except && Sees(player, owner) &&
+        (witnesses == m_corpseWitnesses.end() || witnesses->second.contains(player)))
+      Send(peer, message);
+}
+
 void Endpoint::SayNpc(const proto::Message &message) {
   if (IsHost())
     ShareNpc(message, m_you);
@@ -926,7 +939,7 @@ bool Endpoint::OnOwnerMessage(net::PeerId peer, proto::PlayerId player,
             // Its death and ragdoll follow its NpcGone: its body's owner's.
             if (!ownsBody(reaction.npc))
               return true;
-            ShareNpc(reaction, player, peer);
+            ShareNpcOrBody(reaction, reaction.npc, player, peer);
             if (here)
               out.push_back(events::HostNpcReaction{reaction});
             return true;

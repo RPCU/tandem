@@ -1335,7 +1335,9 @@ void Referee::CheckRate(p::PlayerId from, const p::Message &message, std::size_t
            std::holds_alternative<p::NpcMotion>(message))
     budget = limits.npcStatesHz;
   else if (std::holds_alternative<p::NpcAwareness>(message))
-    budget = limits.awarenessHz;
+    // (A host passes on every other owner's frames with its own.)
+    budget = limits.awarenessHz *
+             static_cast<float>(m_host || m_players.size() < 3 ? 1 : m_players.size() - 1);
   else if (std::holds_alternative<p::Digest>(message))
     budget = limits.digestHz;
   else if (std::holds_alternative<p::Ping>(message))

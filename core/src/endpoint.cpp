@@ -3163,7 +3163,10 @@ void Endpoint::SendNpcReaction(const proto::NpcReaction &reaction) {
   const bool body = corpse != m_corpseOwner.end() && corpse->second == m_you;
   if (!IsJoined() || m_ended || (!OwnsNpc(reaction.npc) && !body))
     return;
-  SayNpc(reaction);
+  if (IsHost())
+    ShareNpcOrBody(reaction, reaction.npc, m_you);
+  else
+    Send(m_hostPeer, reaction);
 }
 
 void Endpoint::SendNpcVoice(const proto::NpcVoice &voice) {

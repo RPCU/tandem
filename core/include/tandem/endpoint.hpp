@@ -1615,6 +1615,10 @@ private:
   std::map<proto::NpcId, std::set<proto::PlayerId>> m_corpseWitnesses;
   void NoteCorpse(proto::NpcId npc, proto::PlayerId owner);
   void ShareCorpse(const proto::CorpsePose &corpse, proto::PlayerId owner, net::PeerId except = 0);
+  // An owner's word on an NPC that may be a body by now (a reaction): as
+  // ShareNpc, a body's to its witnesses alone.
+  void ShareNpcOrBody(const proto::Message &message, proto::NpcId npc, proto::PlayerId owner,
+                      net::PeerId except = 0);
   // Host: NPCs that never change owner, and until when a refused one is left alone.
   std::set<proto::NpcId> m_pinned;
   std::map<proto::NpcId, std::uint64_t> m_refusedUntilUs;
