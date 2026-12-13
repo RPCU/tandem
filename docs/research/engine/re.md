@@ -640,8 +640,8 @@ imm32` (`Handle_DecWeakRef` 42 times, `Memory_Vault_Free` 7,
     (`InterlockedDecrement`, `Memory::Delete`), ours calls the moved
     function 0xE6CF17E4, which the official DLLs do not hold;
     `~CStackFrame` calls 0x36C8238F on `unk68` there (in the official
-    DLLs), ours 0x1DE42CBA: not settled which the game's inlined destructor
-    calls; the registry's lock is a plain `SpinLock` there, the game's
+    DLLs), ours 0x1DE42CBA: one function, 2.51's list gives both
+    `0x140306430` (§13.315); the registry's lock is a plain `SpinLock` there, the game's
     shared one in PR 246 (`SerializableMap`) and by 0xF1C20CB2 in ours;
     `JobHandle_dtor` 0x5C900795 and `JobQueue_SyncWait` 0x8A38109C are
     called by PR 246 as by ours, reimplemented by PR 241.
@@ -660,3 +660,72 @@ imm32` (`Handle_DecWeakRef` 42 times, `Memory_Vault_Free` 7,
     `InkWidget_ScriptAddChild` 3558023194 to 3593805857 (what the old ones
     name on 2.51 was not looked at). Upstream's is what `deps/` builds now.
     [2.51-offline]
+
+### 13.315 Engine access on 2.51 against the exe and the official 2.51 DLLs (2026-12-13, offline: capstone and a CPU emulator on the 2.51 and 2.50 exes; psiberx's Codeware 1.22.0-beta.1, TweakXL 1.13.0-beta.2, ArchiveXL 1.29.0-beta.2, RedHotTools 1.3.0-beta.14 and CET 1.39.0 as shipped; not run)
+
+- **tandem's own hashes** (`plugin/src/engine`, 88): all in 2.51's list.
+  13 are also resolved by an official DLL (`mov ecx|edx, imm32` in its
+  code), under these names in their sources: `ScriptOpCodes_Handlers`,
+  `ResourceLoader_RequestResource`, `EntityScene_ScheduleEntityAction`,
+  `AppearanceChangeSystem_ChangeAppearance2`,
+  `CharacterCustomizationState_Get{Head,Body,Arms}Appearances`,
+  `PointOfInterestMappin_SetPhase`, `WorldNodeInstance_Initialize`,
+  `PhysicsSceneIdLookup_Instance`, `QuestPhaseInstance_ExecuteNode`,
+  `QuestsSystem_CreateContext`, `rtti::Function::InternalCall`. 75 are ours
+  alone. One is a jump stub on 2.51 (`kRemoveEntity`), three name data.
+- **Arguments**: the argument registers and stack slots each of the 85
+  functions reads before it writes them are the same on 2.50 and 2.51
+  (followed up to the first call; the three that differed, 386815609,
+  2987275044 and 4031648472, read the same ones after it).
+- **Startup checks**: `task engine:check` (engine-access.md, Verifying):
+  every byte array, digest, hex table, call target, class size, property
+  offset and vtable slot of the sources is what the 2.51 exe and its RTTI
+  hold.
+- **The SDK table** (vendored SDK with `plugin/sdk-patches`, 131 hashes): all
+  in 2.51's list. The official DLLs resolve 132 distinct hashes, none gone
+  from 2.51, and where they need a function our series renamed they hold our
+  hash: `CClass_sub_80` 0x4F59184B, `_88` 0x83DD18F1, `CString` 0xD30B0AF4,
+  the function constructor 0xD6550B7D, its index 0xF4D5130C and vtables,
+  the vault's three frees, the OOM report, the registry's erase, TweakDB's
+  instance and creator, the request flags. Ours and in no official DLL
+  (read, not corroborated by a run): `Handle_DecWeakRef` 0xE6CF17E4
+  (`0x14071EF50`: the count at `[this+8]+4` decremented, its block freed at
+  0, `[this+8]` cleared, as 2.50's `0x1402750B0`),
+  `ISerializable_RegistryLock` 0xF1C20CB2 (the game's own destructor
+  `0x1402A1740` calls it on the registry, then the erase with
+  `(registry+8, out, &key)`, then `xchg [registry], 0`: the series' body),
+  `Memory_HandleAllocateFailure`, `CRTTIScriptReferenceType_MakeName` and
+  its vtable, `AllocatorPimpl_CreateResource`, `JobHandle_JoinFamily`.
+- **The vault's free on 2.51**, in the game's inlined copies (2265 callers
+  of the small free, e.g. `0x14028B331`): `[vault+0xC900, +0xC908)` the
+  small `(vault, allocation)`, `[+0xCDA8, +0xCDB0)` the medium
+  `(vault+0xCD80, …)`, else the large `(vault+0xCE40, …)`: the series'
+  dispatch.
+- **The 2.50 functions 2.51 inlined**, run in the 2.50 exe on crafted
+  memory (`tools/re/compat250_check.py`, 73 facts): the five moved ones are
+  the same function under the new hash; `CString_ctor_span`,
+  `CStackFrame_dtor`, the global and static function constructors, the
+  barriers' flush, `Allocator_CreateResource`, `ISerializable_Unregister`,
+  the pool's OOM, the package reader's constructor (zeroes to +0x84), the
+  by-path load (the SDK's default request: +0x19 set, archive -1),
+  `ResourceReference_Fetch`, the token's cancel and destructor (cancels
+  when +0x58 and +0x5C are both 0; job, request, resource, dependencies,
+  self) and `TweakDB_Get` write and call what the series and RED4ext's
+  Compat250 do. Where ours departs, by choice: a pool without a handler
+  reported through the default handler `0x143BF5378` (ours: 2.51's
+  `HandleAllocateFailure`); a cancel without a request was a fatal error
+  (ours: nothing); 2.50's `CreateResource` left the pimpl's fifth argument
+  unset (ours passes the riid there).
+- **Upstream's SDK**: `CNamePool_AddCString` 0xFFD61709 names, on 2.50 and
+  2.51, a method of an object with a vtable (its slot +0x10 called with a
+  name hashed from the `CString`), not `(CName&, const CString&)`; nothing
+  of ours or of the official DLLs calls `CNamePool::Add(const CString&)`.
+  psiberx's fork (6061e6e6) still lists 19 hashes gone from 2.51; none is
+  in his DLLs' code.
+- **Codeware's port, layouts** where both read: the quests system's lock
+  +0x60 and root +0x68, a phase's resource +0x30 and path +0x70,
+  `ExecutePath` at slot +0x120, the workspot system's lock +0x50 and map
+  +0x70: ours. It asks the entity scene's `+0x229F64` before scheduling an
+  attach; our dispose gate reads `+0x229F5C`, the one the scheduler
+  (3800374702) tests itself. What `+0x229F64` holds was not read.
+  [2.51-offline]
