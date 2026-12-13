@@ -65,6 +65,12 @@ struct Timing {
   // id, puppet and seat (a game back from a crash or a dropped link). A live
   // player is heard from several times a second, so nobody takes its place.
   std::chrono::milliseconds takeover{2'000};
+  // Host: a connection that has said no Hello we welcomed for this long is
+  // closed. A guest says Hello the moment it is connected; a connection
+  // that never does would hold one of the session's few places for as long
+  // as it pings (anyone who reaches the port, as many as there are places:
+  // nobody could join, and the host was told nothing).
+  std::chrono::milliseconds helloWait{10'000};
   // Host: how often each guest gets a digest of the shared state
   // (docs/architecture/consistency.md, Consistency). Guest: how soon the same domain may
   // be asked for again after a resync.
@@ -1454,10 +1460,17 @@ public:
   // An endpoint with no socket (net::Session::Offline): a trace's replay
   // injects what the network said through OfflineSession().
   static std::unique_ptr<Endpoint> Offline(Identity identity, bool host, Timing timing = {});
+  // Host: connections closed for saying no Hello in time (Timing::helloWait).
+  std::uint32_t StrangersDropped() const { return m_strangersDropped; }
   net::Session *OfflineSession() { return m_offline ? m_session.get() : nullptr; }
 
 private:
   std::vector<SessionEvent> UpdateNow(std::chrono::milliseconds wait);
+  // Host: the connections with no welcomed Hello yet, since when
+  // (Timing::helloWait), and how many were closed for it.
+  std::map<net::PeerId, std::uint64_t> m_strangers;
+  std::uint32_t m_strangersDropped{};
+  void DropStrangers();
   Tracer *m_tracer{};
   bool m_offline{};
   Endpoint(std::unique_ptr<net::Session> session, Identity identity, Timing timing);

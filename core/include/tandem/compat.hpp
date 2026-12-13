@@ -123,6 +123,9 @@ std::string ExpansionProblem(Expansion state);
 // (after "refused: ") and what the host is told. `ours`: the host's
 // protocol (another than this build's only for the mock player's
 // `--protocol`, Identity::protocol).
+// A text another game sent about itself (a build, a game version), as it may
+// be shown and logged: its printable ASCII, at most `most` characters.
+std::string Printable(std::string_view sent, std::size_t most = 32);
 std::string RefusalForGuest(std::uint16_t theirProtocol,
                             std::uint16_t ours = proto::kProtocolVersion);
 std::string RefusalForHost(std::string_view who, std::uint16_t theirProtocol,

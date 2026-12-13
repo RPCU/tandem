@@ -232,6 +232,17 @@ namespace {
 constexpr std::string_view kSameRelease = "both players need the same tandem release";
 }
 
+std::string Printable(std::string_view sent, std::size_t most) {
+  std::string out;
+  for (const char c : sent) {
+    if (out.size() >= most)
+      break;
+    if (c >= 0x20 && c < 0x7F)
+      out.push_back(c);
+  }
+  return out;
+}
+
 std::string RefusalForGuest(std::uint16_t theirProtocol, std::uint16_t ours) {
   return std::format("your tandem speaks protocol {}, the host's ({}) protocol {}: {}",
                      theirProtocol, Build(), ours, kSameRelease);

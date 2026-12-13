@@ -376,6 +376,7 @@ std::vector<SessionEvent> Endpoint::UpdateNow(std::chrono::milliseconds wait) {
     }
   }
   if (IsHost() && !m_ended) {
+    DropStrangers();
     SendDigests();
     Arbitrate(out);
     // Requests that lapsed, commits to say again.
@@ -385,6 +386,26 @@ std::vector<SessionEvent> Endpoint::UpdateNow(std::chrono::milliseconds wait) {
   if (IsJoined() && !m_ended)
     UpdateAreas();
   return out;
+}
+
+// Host: the connections that owe a Hello (Timing::helloWait). A welcomed one
+// is a player's; one refused is already being closed, and closed here if it
+// lingers.
+void Endpoint::DropStrangers() {
+  if (m_strangers.empty())
+    return;
+  const auto now = net::PeekNowUs();
+  const auto wait = static_cast<std::uint64_t>(
+      std::chrono::duration_cast<std::chrono::microseconds>(m_timing.helloWait).count());
+  std::erase_if(m_strangers, [&](const auto &entry) {
+    if (m_playerOfPeer.contains(entry.first))
+      return true;
+    if (now < entry.second || now - entry.second < wait)
+      return false;
+    m_session->Drop(entry.first);
+    ++m_strangersDropped;
+    return true;
+  });
 }
 
 // Host: each guest's digest, every `digest` interval, and sooner to a guest
@@ -571,7 +592,10 @@ void Endpoint::OnHostEvent(const net::Event &event, std::vector<SessionEvent> &o
   using Kind = net::Event::Kind;
   switch (event.kind) {
   case Kind::Connected:
-    break; // nothing until a valid Hello
+    // Nothing until a valid Hello, which is due soon (DropStrangers). The
+    // clock is peeked: a trace's readings stay as they were recorded.
+    m_strangers[event.peer] = net::PeekNowUs();
+    break;
   case Kind::Malformed:
     // A Hello of another protocol version whose layout we cannot read: its
     // version is all we know. Refused in words, like one we can read.
@@ -585,6 +609,7 @@ void Endpoint::OnHostEvent(const net::Event &event, std::vector<SessionEvent> &o
     m_session->Disconnect(event.peer);
     break;
   case Kind::Disconnected:
+    m_strangers.erase(event.peer);
     RemovePlayer(event.peer, out);
     break;
   case Kind::Received: {
@@ -1158,14 +1183,19 @@ void Endpoint::OnHello(net::PeerId peer, const proto::Hello &hello,
     m_session->Disconnect(peer);
     return;
   }
+  // What a stranger's Hello says of itself is shown on our screen and kept
+  // in our log: its name as a session shows names, its build as plain text
+  // (never as sent: any length, control characters, another alphabet's
+  // look-alikes).
+  const auto asked = names::Sanitize(hello.name);
   if (hello.version != m_identity.protocol) {
     // Both players read why, in words: the guest with the refusal, ours
     // from the event (the guest's name and build came with its Hello).
     Send(peer, proto::Refused{compat::RefusalForGuest(hello.version, m_identity.protocol)});
     m_session->Disconnect(peer);
     out.push_back(events::JoinRefused{
-        hello.name,
-        compat::RefusalForHost(hello.name, hello.version, hello.gameVersion, m_identity.protocol)});
+        asked, compat::RefusalForHost(asked, hello.version, compat::Printable(hello.gameVersion),
+                                      m_identity.protocol)});
     return;
   }
   // Phantom Liberty on every game: the records and the Relic tree a V
@@ -1175,8 +1205,7 @@ void Endpoint::OnHello(net::PeerId peer, const proto::Hello &hello,
     Send(peer, proto::Refused{
                    std::string(ours ? compat::kExpansionHostLacks : compat::kExpansionGuestLacks)});
     m_session->Disconnect(peer);
-    out.push_back(
-        events::JoinRefused{hello.name, compat::ExpansionRefusalForHost(hello.name, ours)});
+    out.push_back(events::JoinRefused{asked, compat::ExpansionRefusalForHost(asked, ours)});
     return;
   }
 
@@ -1185,7 +1214,6 @@ void Endpoint::OnHello(net::PeerId peer, const proto::Hello &hello,
   // has gone silent, the new one takes its place, with its id, puppet and
   // seat. A live player keeps its place: a namesake joins as someone else.
   // Matched by the name it asked for: the session may show it as "V (2)".
-  const auto asked = names::Sanitize(hello.name);
   const auto silent = std::ranges::find_if(m_playerOfPeer, [&](const auto &entry) {
     if (const auto it = m_askedNames.find(entry.second);
         it == m_askedNames.end() || it->second != asked)
