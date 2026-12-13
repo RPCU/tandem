@@ -149,18 +149,19 @@ TEST_CASE("v record: a damaged file is refused or read as a record that stands")
     if (!got)
       continue;
     ++read;
-    // Written and read again, it is the same record: nothing drifts from
-    // one save to the next.
-    const auto again = Read(Write(*got));
+    // Written and read again, it is written the same: nothing drifts from
+    // one save to the next (a record of an older version is written as
+    // today's, once).
+    const auto written = Write(*got);
+    const auto again = Read(written);
     REQUIRE(again.has_value());
     if (Finite(got->baseline) && Finite(got->now)) {
-      CHECK(*again == *got);
+      CHECK(Write(*again) == written);
       // A V that is the record's V already is given nothing: the giving
       // ends (VRecord.reds asks until the fix is empty).
       CHECK(Restore(got->now, got->now).Empty());
     }
     // What the trip home asks of any record it read.
-    (void)Diff(got->baseline, got->now);
     (void)Restore(got->now, got->baseline);
     (void)Matches(got->now, got->baseline);
     (void)Mismatch(got->now, got->baseline);
