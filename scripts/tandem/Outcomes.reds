@@ -443,6 +443,18 @@ public class TandemOutcomes {
     TandemReactions.OnGuestHit(body, strike.instigator);
   }
 
+  // Vanilla never kills this NPC by a hit before it lies defeated
+  // (HitReactionComponent.CanDieCondition, final.reds (2.51):172859): a boss
+  // or a MaxTac unit not defeated yet, a fist fight's opponent or attacker.
+  public static func DefeatFirst(body: ref<ScriptedPuppet>, instigator: wref<GameObject>) -> Bool {
+    if TandemContests.InFight(body) || (IsDefined(instigator) && TandemContests.InFight(instigator)) {
+      return true;
+    }
+    let npc = body as NPCPuppet;
+    let ranked = body.IsBoss() || (IsDefined(npc) && Equals(npc.GetNPCRarity(), gamedataNPCRarity.MaxTac));
+    return ranked && !ScriptedPuppet.IsDefeated(body);
+  }
+
   // Our game deals this NPC no damage at all now, as the damage pipeline
   // reads it for a hit (DamageSystem.InvulnerabilityCheck, final.reds
   // (2.51):175813: the Invulnerable god mode, the IsInvulnerable stat).
@@ -608,7 +620,14 @@ public class TandemOutcomes {
     // and the hit reaction that kills a defeated NPC in vanilla's own hit
     // did not for a strike (2026-11-19: one more hit was needed). A
     // non-lethal one leaves it to the defeat mechanic: knocked out.
-    let lethal = !immortal && (strike.flags & 16) == 0 && ((strike.flags & 8) != 0 || (loss > 0.0 && loss >= health - 0.001));
+    // Under the conditions of vanilla's own killing hit (combat::StrikeKills,
+    // HitReactionComponent.CanDieCondition): a boss or a MaxTac unit is
+    // defeated first, a fist fight's opponent never killed; the pool's own
+    // limit lays those down alive and their quest takes it from there (a
+    // guest's last bullet killed a cyberpsycho or a story boss outright,
+    // where the host's own would have left it defeated: by reading,
+    // 2026-12-13).
+    let lethal = TandemFight.StrikeKills(strike.flags, loss, health, immortal, TandemOutcomes.DefeatFirst(body, instigator));
     if lethal {
       if !body.IsDead() {
         body.Kill(instigator, false, false);

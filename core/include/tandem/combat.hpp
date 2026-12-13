@@ -26,6 +26,19 @@ namespace tandem::combat {
 // it out instead of killing it (the host's game decides, from the flag).
 float StrikeLoss(const proto::NpcStrike &strike, float health, float maxHealth, bool immortal);
 
+// Whether the owner's game kills its NPC outright for another player's
+// strike that took `loss` of its `health` (points): what vanilla's hit
+// reaction does for its own V's killing hit, under the same conditions
+// (HitReactionComponent.CanDieCondition, final.reds (2.51):172859). Never
+// an immortal NPC, never for a non-lethal strike, and never one that must
+// be defeated first (`defeatFirst`: a boss or a MaxTac unit not defeated
+// yet, a fist fight's opponent): the health pool's own limit lays those
+// down alive (NPCDeathListener, NPCPuppet.OnPotentialDeath) and what comes
+// next is their quest's (spare, kill, the finisher). Else an instant kill,
+// or a strike that took all it had.
+bool StrikeKills(const proto::NpcStrike &strike, float loss, float health, bool immortal,
+                 bool defeatFirst);
+
 // A guest's NpcHit (the older, health-only message) as a strike.
 proto::NpcStrike FromHit(const proto::NpcHit &hit);
 
