@@ -753,3 +753,32 @@ imm32` (`Handle_DecWeakRef` 42 times, `Memory_Vault_Free` 7,
     flag. So the dispose gate does not wait on +0x229F64 (never cleared: a
     disposal held on it would never run), and nothing of ours needs it.
     [2.51-offline]
+- **Three doubts of the 2.51 port, read from the exe** (2026-12-13,
+  Ghidra, capstone, `rtti.json`; `tools/re`, nothing run):
+  - _The ragdoll write_ (`ragdoll.cpp`, slot 53 on a stand-in): the whole
+    of 352523151 (`0x1417A17F0`) decompiled reads of its `this` the state
+    at +0x58 and the id at +0x1F4, nothing else, and calls nothing
+    through it; of the state +0x20, +0x2C, +0x30. It sets the bodies only
+    when the count equals the ragdoll's own (the object's vtable +0x48)
+    and is not 0. A zeroed stand-in holding those two fields is all it
+    can see. [2.51-offline]
+  - _Node props' classes_ (`nodeprops.cpp`, vtable slots 0x168, 0x170):
+    each of the six hooked functions (`0x141801260`, `0x140F21130`,
+    `0x1417C0790` attach; `0x141801830`, `0x140F21580`, `0x1417C0CA0`
+    detach) is named by one pointer in the whole image's data, at that
+    slot of its own class's vtable (`0x1446A2D30` instanced, `0x144579F30`
+    dynamic mesh, `0x14469D550` physical destruction; sizes 0x230, 0x1B0,
+    0x240 in RTTI), and `worldDynamicMeshNodeInstance` has no subclass in
+    RTTI: a hook sees its class alone. [2.51-offline]
+  - _Partner riders' seven sites_ (`riders.cpp`): the instructions a
+    5-byte jump takes at each site are exactly `taken` (5, 10, 5, 5, 10,
+    6, 6: whole instructions, so the bytes the post-hook check compares,
+    16 from `taken`, are untouched by the hook); no direct branch of the
+    image (every rel32 call, jump and conditional jump of `.text`, the
+    rel8 ones of each function) lands inside the taken bytes; the sites'
+    digests are all read before the first hook, and nothing else in the
+    plugin reads or hooks those six functions afterwards (the first
+    frame's check reads class sizes only). The hooks are written at the
+    plugin's load (`EMainReason::Load`), before a world or a population
+    job exists. The run of 2026-12-11 on 2.51 had every engine feature
+    on (32, none off): the post-hook check passed there. [2.51-offline]
