@@ -112,7 +112,6 @@ LoadingScreenLogicController.SetLoadProgress 45b8d72db078 2.51
 MappinUIUtils.MappinToTexturePart 9a0a417c9ca2 2.51
 MarketSystem.OnAttachVendorRequest b4ac29688fcf 2.51
 MarketSystem.OnDeattachVendorRequest b2877053661e 2.51
-MarketSystem.OnDispenseRequest 2e70d6136cd3 2.51
 MeleeAttackGenericEvents.OnEnter 791aa4d17bc2 2.51
 MeleeAttackGenericEvents.SpawnAttackGameEffect ea9381241c0b 2.51
 MeleeProjectile.OnCollision 704088bd02fa 2.51
@@ -281,6 +280,7 @@ VehicleObject.OnDetach a2352050e4a7 2.51
 VehicleObject.OnGameAttached 399c10c3cb66 2.51
 VehicleObject.OnMountingEvent f4e11c8cab43 2.51
 VehicleObject.OnVehicleBumpEvent c9034260a112 2.51
+Vendor.DispenseItemFromVendor 035b22ba6af6 ?
 VendorDataManager.GetStorageItems bea0fe72a916 2.51
 VendorDataManager.TransferItem 24cd502d92bc 2.51
 VendorHubMenuGameController.OnInitialize 72acccc0ddc4 2.51
