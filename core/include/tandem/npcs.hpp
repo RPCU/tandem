@@ -215,6 +215,20 @@ inline constexpr std::int32_t kCarried = 8;
 inline constexpr float kCarriedLeft = 0.1f;
 bool CarriesEffect(float left, std::int32_t count);
 
+// A quest's or the story's NPC, which never changes owner (regions.md §9:
+// pinned) and which the ledger never buries for a partner's kill: a quest
+// marked it (IsQuest: SetAsQuestImportantEvent, there only while the quest
+// points at it), its record has a quest affiliation
+// (gamedataNPCQuestAffiliation: MainQuest 1 .. StreetStory 5; General 0,
+// Count 6, Invalid 7 and none, -1, are not one), or its record's spawn
+// priority is Quest (gamedataSpawnableObjectPriority: Crowd 0, Quest 1,
+// Regular 2; -1 none). The priority is what the story's own characters
+// carry: Jackie, Judy, Panam, Takemura, Misty, Rogue and Evelyn have it and
+// no affiliation (2.51's TweakDB: 2275 records Quest, 6852 Regular, 530
+// Crowd; 2807 with an affiliation).
+inline constexpr std::int32_t kSpawnPriorityQuest = 1;
+bool StoryNpc(bool marked, std::int32_t affiliation, std::int32_t priority);
+
 // An NPC handed to us is refused when its proxy here is a corpse, its body
 // died, or our V is in another world.
 bool AdoptRefused(bool proxyDead, bool bodyDead, bool away);

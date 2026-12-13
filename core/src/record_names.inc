@@ -30,6 +30,7 @@
 {0x0e6cb87d47ull, "Tandem.Traffic"},
 {0x0e7eb0ea37ull, "Tandem.RaceCar"},
 {0x0e9af05b50ull, "Items.Base_Axe"},
+{0x0eb1b50ffaull, "Character.Judy"},
 {0x0eb98fdbb8ull, "Character.Saul"},
 {0x0ec5c50437ull, "Chimera.Phase1"},
 {0x0f3024f03eull, "Character.Kerry"},

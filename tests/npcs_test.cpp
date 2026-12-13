@@ -418,6 +418,27 @@ TEST_CASE("npcs: a hand-over out is refused for what must stay, and says whom it
   CHECK(npcs::CarriesEffect(5.0f, 7));
 }
 
+TEST_CASE("npcs: a story NPC is one a quest marked, of a quest affiliation or of spawn priority "
+          "Quest") {
+  // A ganger of the street: no mark, no affiliation, priority Regular.
+  CHECK_FALSE(npcs::StoryNpc(false, -1, 2));
+  CHECK_FALSE(npcs::StoryNpc(false, 0, 2));
+  // The crowd, and a record that says nothing.
+  CHECK_FALSE(npcs::StoryNpc(false, -1, 0));
+  CHECK_FALSE(npcs::StoryNpc(false, -1, -1));
+  // The enum's Count and Invalid are no affiliation, nor are the priority's.
+  CHECK_FALSE(npcs::StoryNpc(false, 6, 2));
+  CHECK_FALSE(npcs::StoryNpc(false, 7, 3));
+  CHECK_FALSE(npcs::StoryNpc(false, 7, 4));
+  // Jackie, Judy, Panam: priority Quest, no affiliation, unmarked.
+  CHECK(npcs::StoryNpc(false, -1, 1));
+  // El Padre: affiliation SideQuest; every affiliation, whatever the priority.
+  for (std::int32_t affiliation = 1; affiliation <= 5; ++affiliation)
+    CHECK(npcs::StoryNpc(false, affiliation, 2));
+  // A quest's mark alone.
+  CHECK(npcs::StoryNpc(true, -1, 2));
+}
+
 TEST_CASE(
     "npcs: a hand-over in: refused for a corpse or another world; a street rider keeps its seat") {
   CHECK_FALSE(npcs::AdoptRefused(false, false, false));
