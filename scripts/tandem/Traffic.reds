@@ -168,6 +168,8 @@ public class TandemTraffic {
   private let m_taken: array<EntityID>;
   private let m_adopted: array<ref<TandemAdopted>>;
   private let m_retired: array<ref<TandemRetired>>;
+  // The vehicle our V sat in when the session started was noted (Tick).
+  private let m_mountNoted: Bool;
   // Proxies, the checks: vehicles shared that we do not show, since when.
   private let m_missingIds: array<Uint32>;
   private let m_missingSince: array<Float>;
@@ -272,6 +274,16 @@ public class TandemTraffic {
     }
   }
 
+  // No session (TandemSystem's tick): our V's mounts queued since are
+  // nobody's news. Left queued, every mount of a solo game was replayed at
+  // the next session's first tick, and each of those bodies' ids (the crowd
+  // gives them again) read as a player's car, never shared. The vehicle our
+  // V sits in when a session starts is noted there (Tick).
+  public func DropMounts() -> Void {
+    TandemStreaming.TakeStreamed(TandemStreamKind.Mounted());
+    this.m_mountNoted = false;
+  }
+
   private func Detached(entity: EntityID) -> Void {
     let i = ArraySize(this.m_live) - 1;
     while i >= 0 {
@@ -291,6 +303,18 @@ public class TandemTraffic {
     }
     for mounted in TandemStreaming.TakeStreamed(TandemStreamKind.Mounted()) {
       this.PlayerMounts(mounted.entity, mounted.cls);
+    }
+    // The vehicle our V sat in before the session (its mount was dropped,
+    // DropMounts): ours, never announced as a world vehicle.
+    if !this.m_mountNoted {
+      this.m_mountNoted = true;
+      let rider = GetPlayer(this.m_game);
+      let ride: wref<VehicleObject>;
+      if IsDefined(rider) && VehicleComponent.GetVehicle(this.m_game, rider, ride) && IsDefined(ride) {
+        let seat = n"None";
+        VehicleComponent.GetMountedSlotName(this.m_game, rider, seat);
+        this.PlayerMounts(ride.GetEntityID(), seat);
+      }
     }
     this.TakeEvents(system);
     // Ours: announced while we own our area, said for as long as we run them.
@@ -370,6 +394,10 @@ public class TandemTraffic {
     for car in this.m_cars {
       if !car.mine {
         this.Retire(car);
+      } else {
+        // One stopped in its lane for a partner on foot drives on (left in
+        // the crowd's "stop" pattern it stood there for as long as it lived).
+        this.Unyield(car);
       }
     }
     ArrayClear(this.m_cars);
@@ -696,6 +724,9 @@ public class TandemTraffic {
       TandemNative.Log(s"street: vehicle \(car.id) is our own placed \(TandemNames.Of(car.record))");
     } else {
       car.body = this.Reuse(car.record, car.appearance, at, turn);
+      // A body kept because someone sat in it is still never deleted
+      // (Retire; engine/vehicles.md §13.101): the mark follows the body.
+      car.seated = EntityID.IsDefined(car.body);
       // Not into a car of our own that stands there (the same parked car or
       // wreck in both worlds): ours goes first, out of sight, and the
       // check below spawns the proxy then (two bodies in one place collide
@@ -831,12 +862,18 @@ public class TandemTraffic {
     if !ArrayContains(this.m_taken, car.body) {
       ArrayPush(this.m_taken, car.body);
     }
+    let body = TandemTraffic.Body(this.m_game, car.body);
+    // A player's car from now on, its life its driver's game's word
+    // (Wheels.reds), ours if we took it: no proxy's immortality left on it
+    // (Spare; it could not burn or blow up as its owner's does).
+    if !car.mine && IsDefined(body) {
+      TandemTraffic.Spare(this.m_game, body, false);
+    }
     if event.player == this.m_you {
       TandemNative.Log(s"street: vehicle \(car.id) is ours now");
       return;
     }
     TandemNative.Log(s"street: vehicle \(car.id) is player \(event.player)'s car now");
-    let body = TandemTraffic.Body(this.m_game, car.body);
     // We were getting in too and lost: out again.
     let player = GetPlayer(this.m_game);
     if car.claimed && IsDefined(player) && IsDefined(body) && VehicleComponent.IsMountedToProvidedVehicle(this.m_game, player.GetEntityID(), body) {
@@ -1093,8 +1130,18 @@ public class TandemTraffic {
       }
       car.held = false;
     }
+    // No proxy any more: its life is its own again (Spare; a body of our
+    // own world, a placed car, kept the proxy's immortality after the
+    // session, and one kept for reuse stood there indestructible). One
+    // being taken is its taker's to say (BecomeProxy, OnTake).
+    if IsDefined(gone) && !car.claimed {
+      TandemTraffic.Spare(this.m_game, gone, false);
+    }
+    // Someone mounted in it (IMountingFacility.IsMountedToAnything asks
+    // whether its argument is mounted as a child, which a car never is).
+    let occupied = IsDefined(gone) && this.Seated(gone, true) + this.Seated(gone, false) > 0;
     // traffic::RetireStep: 1 kept for the next of its record, 2 deleted.
-    let step = TandemTrafficRules.RetireStep(car.own, EntityID.IsDefined(car.body), GameInstance.GetDynamicEntitySystem().IsManaged(car.body), car.seated, car.claimed, GameInstance.GetMountingFacility(this.m_game).IsMountedToAnything(car.body));
+    let step = TandemTrafficRules.RetireStep(car.own, EntityID.IsDefined(car.body), GameInstance.GetDynamicEntitySystem().IsManaged(car.body), car.seated, car.claimed, occupied);
     if step == 1 {
       let retired = new TandemRetired();
       retired.body = car.body;

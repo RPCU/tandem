@@ -561,6 +561,14 @@ from that moment: `NpcSeat` out, then its states as for any NPC.
   mode the game gives a quest car tagged `Immortal`) until its owner says
   destroyed or it becomes theirs: crashes into a guest's own cars burnt
   proxies out on that game only, their wrecks and parts on one screen.
+  A body that stops being a proxy has its own life back: retired (its
+  vehicle gone, the session over: a placed car of our own world, a body
+  kept for reuse) or taken by a player (its car from then on,
+  `Wheels.reds`). A body kept for reuse keeps its "someone sat in it" mark
+  through the reuse (never deleted, engine `vehicles.md` §13.101), and one
+  with anyone mounted in it is kept. At the session's end a car of ours
+  stopped for a partner on foot drives on, and every body the session held
+  kinematic gets its physics back (`TandemVehicleMoves.TickHeld`).
 - At zero the owner's vehicle explodes the game's way. On the others the
   status says destroyed and the proxy's health is set to its minimum: the
   **game's own explosion** runs there too (the blast effect, the sound,
