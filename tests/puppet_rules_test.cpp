@@ -39,11 +39,19 @@ TEST_CASE("puppets: a body that wears a look is never given another on top") {
 }
 
 TEST_CASE("puppets: armed again on a change, checked when due, once dressed") {
-  CHECK(puppets::ArmStep(false, true, 1.0f, 5.0f) == Arm::Keep);
-  CHECK(puppets::ArmStep(true, true, 0.0f, 5.0f) == Arm::Rearm);
-  CHECK(puppets::ArmStep(true, false, 5.0f, 5.0f) == Arm::Check);
-  CHECK(puppets::ArmStep(true, false, 5.1f, 5.0f) == Arm::Keep);
-  CHECK(puppets::ArmStep(true, false, 0.0f, 5.0f) == Arm::Keep); // no check asked
+  CHECK(puppets::ArmStep(false, true, 1.0f, 5.0f, false) == Arm::Keep);
+  CHECK(puppets::ArmStep(true, true, 0.0f, 5.0f, false) == Arm::Rearm);
+  CHECK(puppets::ArmStep(true, false, 5.0f, 5.0f, false) == Arm::Check);
+  CHECK(puppets::ArmStep(true, false, 5.1f, 5.0f, false) == Arm::Keep);
+  CHECK(puppets::ArmStep(true, false, 0.0f, 5.0f, false) == Arm::Keep); // no check asked
+}
+
+TEST_CASE("puppets: a hand busy with a grenade's copy is neither armed nor checked") {
+  CHECK(puppets::ArmStep(true, true, 0.0f, 5.0f, true) == Arm::Keep);
+  CHECK(puppets::ArmStep(true, false, 5.0f, 5.0f, true) == Arm::Keep);
+  // Once it is thrown, both come as they were waiting.
+  CHECK(puppets::ArmStep(true, true, 5.0f, 6.0f, false) == Arm::Rearm);
+  CHECK(puppets::ArmStep(true, false, 5.0f, 6.0f, false) == Arm::Check);
 }
 
 TEST_CASE("puppets: a seat changed, tried until it sits, checked while seated; its car followed") {

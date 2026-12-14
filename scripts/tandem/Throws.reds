@@ -593,7 +593,11 @@ public class TandemThrows {
       this.FireSmart(copy);
       return;
     }
+    // The oldest makes room (a stuck knife kept 2 min for its owner's pickup,
+    // most likely), ended here first: erased alone, it stayed in the world
+    // for good, no tick left to end it, a grenade's with its fuse held.
     while ArraySize(this.m_copies) >= 32 {
+      this.LetGo(this.m_copies[0]);
       ArrayErase(this.m_copies, 0);
     }
     ArrayPush(this.m_copies, copy);
@@ -798,6 +802,17 @@ public class TandemThrows {
     return installed;
   }
 
+  // A grenade's copy of this player's is still to leave their puppet's left
+  // hand, where LaunchGrenade puts it first (TandemSystem.Rearm waits).
+  public func HoldsLeftHand(player: Uint32) -> Bool {
+    for copy in this.m_copies {
+      if copy.player == player && !copy.launched && copy.kind == TandemThrows.GrenadeKind() && (copy.flags & TandemThrows.ByNpcFlag()) == 0 {
+        return true;
+      }
+    }
+    return false;
+  }
+
   // The flags of the copy a puppet's projectile is about to be bound to
   // (Bind's choice); -1: none.
   public func PendingFlags(thrower: wref<GameObject>) -> Int32 {
@@ -862,6 +877,14 @@ public class TandemThrows {
     this.Adopt(copy, grenade);
     grenade.QueueEvent(launch);
     transactions.RemoveItemFromSlot(thrower, slot, false);
+    // The grenade took the place of what the left hand held (a dual
+    // wielding V's second pistol): a puppet's hands are checked against
+    // its player's again, or that pistol stayed gone until their next
+    // change of weapon.
+    let system = this.System();
+    if (copy.flags & TandemThrows.ByNpcFlag()) == 0 && IsDefined(system) {
+      system.RecheckArms(copy.player);
+    }
     // Once per kind of grenade: combat-throw-kinds throws eight in a row.
     this.Once(StringToName(s"grenade \(TandemNames.Of(copy.item))"), s"throws: player \(copy.player)'s grenade \(copy.id) (\(TandemNames.Of(copy.item))) launched from \((copy.flags & TandemThrows.ByNpcFlag()) != 0 ? "its proxy" : "their puppet") at \(Vector4.Length(copy.velocity)) m/s");
     return true;

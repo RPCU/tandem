@@ -21,8 +21,8 @@ bool StandsIn(std::string_view record) {
   return record.starts_with("Character.TandemPuppet") && record != "Character.TandemPuppetTest";
 }
 
-Arm ArmStep(bool dressed, bool heldChanged, float armCheckAt, float now) {
-  if (!dressed)
+Arm ArmStep(bool dressed, bool heldChanged, float armCheckAt, float now, bool handBusy) {
+  if (!dressed || handBusy)
     return Arm::Keep;
   if (heldChanged)
     return Arm::Rearm;

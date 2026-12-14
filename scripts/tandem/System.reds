@@ -3239,6 +3239,19 @@ public class TandemSystem extends ScriptableSystem {
     TandemWeapons.DualWield(entity, dual);
   }
 
+  // A puppet's hand was used for something else (a grenade's copy thrown
+  // from its left hand, which took out what that hand held: Throws.reds):
+  // its hands are checked against its player's in half a second, as after
+  // an ask. Nothing else asks them again while its player's hold the same.
+  public func RecheckArms(player: Uint32) -> Void {
+    for puppet in this.m_puppets {
+      if puppet.player == player {
+        puppet.armCheckAt = this.Now() + 0.5;
+        puppet.armRechecks = 0;
+      }
+    }
+  }
+
   // 3 s after an ask: a hand without what it was asked for is asked again.
   public func CheckArmed(puppet: ref<TandemPuppet>) -> Void {
     puppet.armCheckAt = 0.0;

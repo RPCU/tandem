@@ -26,8 +26,8 @@ public abstract class VmStubsPuppets {
     return StrBeginsWith(record, "Character.TandemPuppet") && NotEquals(record, "Character.TandemPuppetTest");
   }
 
-  public static func TandemPuppetRules_ArmStep(dressed: Bool, heldChanged: Bool, armCheckAt: Float, now: Float) -> Int32 {
-    if !dressed {
+  public static func TandemPuppetRules_ArmStep(dressed: Bool, heldChanged: Bool, armCheckAt: Float, now: Float, handBusy: Bool) -> Int32 {
+    if !dressed || handBusy {
       return 0;
     }
     if heldChanged {

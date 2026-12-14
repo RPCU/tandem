@@ -161,7 +161,10 @@ grenades and every V's thrown object unseen on the other game) and the
   it, an item is destroyed, engine/presence.md §13.97), then a
   `gameprojectileSetUpAndLaunchEvent` with the thrower's origin and
   direction and a parabola of its speed and the grenade's gravity
-  (`ParabolicTrajectoryParams.GetAccelVelParabolicParams`). A knife or a
+  (`ParabolicTrajectoryParams.GetAccelVelParabolicParams`). The hands wait
+  for it (`puppets::ArmStep`'s busy hand) and are checked against `Held`
+  half a second after it flies (a dual wielder's second pistol back:
+  `combat-throw-akimbo`, not run). A knife or a
   round the player's way: a `gameprojectileSpawnerLaunchEvent` on the
   puppet's knife or launcher, from the thrower's origin and direction (a
   round: the thrower's round installed on the puppet's arm first, its

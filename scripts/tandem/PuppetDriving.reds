@@ -37,7 +37,11 @@ public abstract class TandemPuppetDriving {
         system.StandIn(puppet, entity, "still no look");
       }
     }
-    let arm = TandemPuppetRules.ArmStep(puppet.dressed, TandemNative.RemoteHeldChanges(puppet.player) != puppet.heldChanges, puppet.armCheckAt, system.Now());
+    // A grenade's copy waiting in its left hand (Throws.reds LaunchGrenade):
+    // its hands wait for it to be thrown.
+    let throws = TandemThrows.Of(system.GetGameInstance());
+    let busy = IsDefined(throws) && throws.HoldsLeftHand(puppet.player);
+    let arm = TandemPuppetRules.ArmStep(puppet.dressed, TandemNative.RemoteHeldChanges(puppet.player) != puppet.heldChanges, puppet.armCheckAt, system.Now(), busy);
     if arm == 1 {
       system.Rearm(puppet, false);
     } else if arm == 2 {
