@@ -780,5 +780,16 @@ imm32` (`Handle_DecWeakRef` 42 times, `Memory_Vault_Free` 7,
     plugin reads or hooks those six functions afterwards (the first
     frame's check reads class sizes only). The hooks are written at the
     plugin's load (`EMainReason::Load`), before a world or a population
-    job exists. The run of 2026-12-11 on 2.51 had every engine feature
+    job exists: RED4ext's hook of the game's `WinMain` runs
+    `App::Startup` (the plugin system's: each plugin's `Main(Load)`,
+    `PluginSystem.cpp`) and only then calls the game's own `WinMain`
+    (`Hooks/WinMain.cpp`, RED4ext's source as pinned in `deps/`), and each
+    `Attach` is a Detours transaction that queues every other thread for
+    update (`DetourTransaction::QueueThreadsForUpdate`). No indirect jump
+    (a jump table) in any of the six functions' parts (every `.pdata`
+    chunk within 0x1000 of each start, and the leaf `0x142782B20` whole,
+    disassembled). The run of 2026-12-11 on 2.51 had every engine feature
     on (32, none off): the post-hook check passed there. [2.51-offline]
+  - _The ragdoll write's check_ now digests the whole of slot 53 (0x1F2
+    bytes, FNV-1a 64 `0x4760ce4295543c75`; `ragdoll.cpp` `kWhole`,
+    `engine:check` recomputes it).

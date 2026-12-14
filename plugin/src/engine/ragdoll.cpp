@@ -77,6 +77,21 @@ constexpr Code kCode[] = {
     {kReadBodies, 0x1C, "33db4885c074088078340c480f44d8", "read bodies"},
 };
 
+// The whole of slot 53, to its return (0x1F2 bytes), by FNV-1a 64: it is
+// called on a stand-in holding the two fields it reads of its component
+// (research re.md §13.344: the function decompiled whole), so any other
+// read a patch adds anywhere in it, past the bytes above, must turn the
+// feature off rather than read the stand-in's zeroes.
+struct Whole {
+  const char *what;
+  std::uint32_t hash;
+  std::size_t size;
+  std::uint64_t digest;
+};
+constexpr Whole kWhole[] = {
+    {"apply state, whole", kApplyState, 0x1F2, 0x4760ce4295543c75},
+};
+
 int Nibble(char c) {
   if (c >= '0' && c <= '9')
     return c - '0';
@@ -110,6 +125,20 @@ bool CodeMatches(const Code &code) {
   return true;
 }
 
+bool WholeMatches(const Whole &code) {
+  const auto base = Follow(FindAddress(kFeature, code.what, code.hash));
+  if (!base || !InGameImage(base) || !InGameImage(base + code.size - 1))
+    return false;
+  std::uint64_t h = 0xCBF29CE484222325ull;
+  for (std::size_t i = 0; i < code.size; ++i)
+    h = (h ^ reinterpret_cast<const std::uint8_t *>(base)[i]) * 0x100000001B3ull;
+  if (h != code.digest) {
+    FeatureOff(kFeature, std::format("{} differs from 2.51 (digest {:016x})", code.what, h));
+    return false;
+  }
+  return true;
+}
+
 using ApplyStateFn = void (*)(void *component);
 using ReadBodiesFn = void (*)(RED4ext::DynArray<RED4ext::Transform> *, std::uint32_t);
 using LookupFn = std::uintptr_t (*)(std::uint32_t);
@@ -127,6 +156,8 @@ const Functions *Get() {
     bool ok = true;
     for (const auto &code : kCode)
       ok = CodeMatches(code) && ok; // every mismatch named
+    for (const auto &code : kWhole)
+      ok = WholeMatches(code) && ok;
     const auto lookup = Follow(FindAddress(kFeature, "physics object", kLookup));
     // The read's own lookup (a call at +0x17 on 2.51, +0x19 on 2.50) is the
     // one called here.
