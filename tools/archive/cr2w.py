@@ -28,6 +28,12 @@ def rtti_enums() -> set[str]:
         if path and os.path.exists(path):
             with open(path) as f:
                 return set(json.load(f)["enums"])
+    # Without it every enum reads as an empty struct: on the game machine's
+    # copy of the tree (no .cache), owncontent.py found no content at all
+    # and wrote an empty own_catalog.inc (2026-12-14).
+    import sys  # noqa: PLC0415
+
+    print("cr2w: no RTTI dump (.cache/re/rtti.json, TANDEM_RTTI): every enum reads as {}", file=sys.stderr)
     return set()
 
 
