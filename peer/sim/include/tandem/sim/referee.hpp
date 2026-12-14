@@ -279,6 +279,8 @@ private:
   std::map<proto::PlayerId, std::pair<proto::Seat, std::uint64_t>> m_seats;
   // Since when a player streams a vehicle while seated in another's (Moved).
   std::map<proto::PlayerId, std::uint64_t> m_seatMovesUs;
+  // Since when a player acts on the State channel while down or out (FromGuest).
+  std::map<proto::PlayerId, std::uint64_t> m_actingDownUs;
   std::map<std::pair<proto::PlayerId, proto::PlayerId>, Since> m_revives; // reviver, target
   std::map<proto::PlayerId, std::uint64_t> m_wasDownUs;                   // last seen down at
   std::map<proto::PlayerId, std::uint64_t> m_leftUs;                      // left the roster at
