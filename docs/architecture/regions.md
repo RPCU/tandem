@@ -140,7 +140,12 @@ its old run gave and its heirs still ran (the host took neither spawn).
 
 **The owner** is the announcer (`regions::Announcer(id)`) until the host
 says otherwise with `NpcOwner{npc, owner}`. Every endpoint keeps the map;
-`Endpoint::NpcOwner(npc)` answers for scripts and routing.
+`Endpoint::NpcOwner(npc)` answers for scripts and routing. A request about
+an NPC (a hit, a quickhack, a grab, a `ShotHit`) goes to its owner, or its
+body's (`RouteToOwner`); one about an NPC that left the record in the last
+30 s goes to the game that ran it last, which knows it went (to nobody when
+that game left or another took its id over: `m_npcsLeft`), and only one the
+host never held goes to its announcer.
 
 **What the owner does** is what the host did: runs the real NPC, announces
 it (`NpcSpawn`), sends its position 10 times a second (`NpcStates`), its
