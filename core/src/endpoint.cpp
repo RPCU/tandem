@@ -3496,6 +3496,15 @@ void Endpoint::SendNpcHackState(const proto::NpcHackState &state) {
     if (--asked->second == 0)
       player->second.erase(asked);
   }
+  // Host: an upload on an NPC that left the record (it died, it went) ends
+  // for its uploader alone; a game that joined since never heard of the NPC
+  // (sim-fuzz --players 3, seed 2008019: ids.unknown-npc).
+  if (IsHost() && !m_npcs.contains(state.npc)) {
+    if (state.player != m_you)
+      if (const auto peer = PeerOf(state.player))
+        Send(*peer, state);
+    return;
+  }
   SayNpc(state);
 }
 

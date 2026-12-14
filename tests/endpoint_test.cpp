@@ -1805,6 +1805,34 @@ TEST_CASE("holds reach late joiners and end with the NPC or the holder") {
   CHECK_FALSE(host->NpcHolds().contains(10));
 }
 
+TEST_CASE("an upload on an NPC that left the record ends for its uploader alone") {
+  // sim-fuzz --players 3, seed 2008019: the NPC died with an upload on it; a
+  // guest that joined since heard the upload's end of an NPC it never knew.
+  const auto port = NextPort();
+  std::string error;
+  auto host = Endpoint::Host({"host"}, port, error);
+  auto a = Endpoint::Join({"a"}, "127.0.0.1", port, error);
+  REQUIRE((host && a));
+  REQUIRE(Pump({host.get(), a.get()},
+               [&](std::size_t, const auto &) { return a->Players().size() == 2; }));
+  host->SendNpcSpawn({.npc = 7, .record = 1});
+  host->SendNpcGone({.npc = 7, .reason = proto::kGoneDead, .killer = 1});
+  auto late = Endpoint::Join({"late"}, "127.0.0.1", port, error);
+  REQUIRE(late);
+  REQUIRE(Pump({host.get(), a.get(), late.get()},
+               [&](std::size_t, const auto &) { return late->Players().size() == 3; }));
+  host->SendNpcHackState(
+      {.npc = 7, .player = a->You(), .action = 5, .step = proto::HackStep::Failed});
+  bool uploader = false, other = false;
+  PumpFor({host.get(), a.get(), late.get()}, 300ms, [&](std::size_t i, const auto &events) {
+    for (const auto &event : events)
+      if (std::holds_alternative<events::HostNpcHackState>(event))
+        (i == 1 ? uploader : other) = true;
+  });
+  CHECK(uploader);
+  CHECK_FALSE(other);
+}
+
 TEST_CASE("an NPC cue reaches only the player it is for") {
   const auto port = NextPort();
   std::string error;
