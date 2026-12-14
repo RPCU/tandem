@@ -54,7 +54,10 @@
   to the host (`WorldItemTaken`): the host grants the first and tells
   everyone, who take it out of their copy; the loser of a race (two
   pickups within a ping) gives it back with a notice. When a guest's
-  session ends, its copies of the others' drops go. Mock player
+  session ends, its copies of the others' drops go, and so does what is
+  left in its own bags: the host keeps those drops (late joiners, anyone
+  may take them), so a guest that keeps its own world (no trip home) had
+  them twice, one each (until 2026-12-14). Mock player
   `--drop-item`, `--take-items`, `--remove-corpses`, `--loot-quest`;
   scenarios `loot-drop`, `loot-corpse`, `loot-quest`.
   **A vending machine's sale** (research `devices.md` §13.343; built
