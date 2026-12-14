@@ -540,6 +540,9 @@ void Referee::Forget(p::PlayerId player) {
   std::erase_if(m_dropTokens, [&](const auto &entry) { return entry.first == player; });
   std::erase_if(m_resyncs, [&](const auto &entry) { return entry.first.first == player; });
   std::erase_if(m_turretRefusals, [&](const auto &entry) { return entry.first.first == player; });
+  // Its listen-in scene was its old game's (a fresh one casts its own).
+  m_listen.erase(player);
+  std::erase_if(m_listenEarly, [&](const auto &entry) { return entry.first.first == player; });
 }
 
 void Referee::NeedAlive(p::NpcId npc, const char *what) {
@@ -597,6 +600,14 @@ void Referee::NeedPlayer(p::PlayerId player, const char *what) {
 p::PlayerId Referee::OwnerOf(p::NpcId npc) const {
   const auto it = m_owners.find(npc);
   return it == m_owners.end() ? regions::Announcer(npc) : it->second;
+}
+
+bool Referee::CarRanBy(p::TrafficId car, p::PlayerId player, std::uint64_t withinUs) const {
+  const auto was = m_carWas.find(car);
+  if (was == m_carWas.end())
+    return false;
+  const auto at = was->second.find(player);
+  return at != was->second.end() && m_nowUs - at->second < withinUs;
 }
 
 p::PlayerId Referee::CarOwnerOf(p::TrafficId car) const {
@@ -728,6 +739,7 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
   m_nowUs = nowUs;
   m_lossy = p::ChannelOf(message) == p::Channel::State;
   ++m_received[message.index()];
+  m_heardUs[from] = nowUs;
   if (m_left)
     return;
   const auto bytes = p::Encode(message);
@@ -805,9 +817,10 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
       // (Its old owner's word may cross the host's hand-over of it: a guest
       // whose world was rebuilt says its vehicles went as the host gives
       // them to an heir; the host drops those.)
-      const auto was = m_carWas.find(*car);
-      const bool crossed = was != m_carWas.end() && was->second.first == from &&
-                           m_nowUs - was->second.second < 3'000'000;
+      // (Any game that ran it a moment ago: it may have changed hands twice
+      // within a link's delay, sim-fuzz --players 4, seed 7024: two old
+      // owners' "gone" each crossed the move after theirs.)
+      const bool crossed = CarRanBy(*car, from, 3'000'000);
       if (owner != from && !crossed)
         Add("authority.not-owner", std::format("player {} sent {} about vehicle {:#x}, which "
                                                "player {} runs",
@@ -831,9 +844,7 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
       // (Its give may cross the host's taking of it, as its other words do:
       // its world rebuilt, the car went to an heir as the giver answered an
       // ask; the host drops that give. sim-fuzz --players 4, seed 7011.)
-      const auto took = m_carWas.find(given->id);
-      const bool crossed = took != m_carWas.end() && took->second.first == from &&
-                           m_nowUs - took->second.second < 3'000'000;
+      const bool crossed = CarRanBy(given->id, from, 3'000'000);
       // (Dropped by the host: it moves nothing, here either.)
       if (CarOwnerOf(given->id) != from && crossed && !repeat)
         return;
@@ -944,11 +955,7 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
       }
   // (Requests the host passed on before our gift, or our refusal, reached
   // it, or as it took the vehicle from us, cross them: as an NPC's.)
-  const auto carTaken = [&](p::TrafficId id) {
-    const auto was = m_carWas.find(id);
-    return was != m_carWas.end() && was->second.first == m_self &&
-           m_nowUs - was->second.second < 5'000'000;
-  };
+  const auto carTaken = [&](p::TrafficId id) { return CarRanBy(id, m_self, 5'000'000); };
   if (const auto car = TrafficAsked(message);
       car && CarOwnerOf(*car) != m_self && !m_carsGaveAway.contains(*car) && !carTaken(*car))
     Add("authority.not-owner", std::format("the host passed us {} for vehicle {:#x}, which player "
@@ -2597,6 +2604,11 @@ void Referee::Note(const p::Message &message, bool sent) {
                             [&](const auto &entry) { return entry.first.second == player; });
               m_seats.erase(player);
               m_epochOwed.erase(player);
+              // Its listen-in scene went with it (a body whose cast it never
+              // got out: nothing more will come).
+              m_listen.erase(player);
+              std::erase_if(m_listenEarly,
+                            [&](const auto &entry) { return entry.first.first == player; });
               // A game that comes back counts its words from 1 again.
               std::erase_if(m_revisions,
                             [&](const auto &entry) { return entry.first.second == player; });
@@ -2636,7 +2648,7 @@ void Referee::Note(const p::Message &message, bool sent) {
           // A move its old owner never gave (no state of its: inherited)
           // may cross that owner's word.
           if (CarOwnerOf(m.id) != m.owner)
-            m_carWas[m.id] = {CarOwnerOf(m.id), m_nowUs};
+            m_carWas[m.id][CarOwnerOf(m.id)] = m_nowUs;
           m_carOwners[m.id] = m.owner;
           if (!sent)
             m_carsGaveAway.erase(m.id);
@@ -2648,7 +2660,7 @@ void Referee::Note(const p::Message &message, bool sent) {
             // Inherited (its owner's world was rebuilt, nobody asked it): its
             // old owner may still speak for it until it hears.
             if ((m.handover & p::kHandoverInherited) && CarOwnerOf(m.id) != m.to)
-              m_carWas[m.id] = {CarOwnerOf(m.id), m_nowUs};
+              m_carWas[m.id][CarOwnerOf(m.id)] = m_nowUs;
             m_carOwners[m.id] = m.to;
           }
           if (!sent && m.to == m_self)
@@ -2663,7 +2675,7 @@ void Referee::Note(const p::Message &message, bool sent) {
             m_carOwners[m.id] = gift->second.inherited || gift->second.from == p::kNoPlayer
                                     ? m_hostPlayer
                                     : gift->second.from;
-            m_carWas[m.id] = {m_self, m_nowUs};
+            m_carWas[m.id][m_self] = m_nowUs;
             m_carsGiven.erase(gift);
           } else if (sent) {
             m_carsGiven.erase(m.id);
@@ -2832,6 +2844,16 @@ void Referee::Tick(std::uint64_t nowUs) {
   // link, 15 % lost: sim-fuzz seed 167, 2026-12-13).
   std::erase_if(m_listenEarly, [&](const auto &early) {
     if (nowUs - early.second <= 3'000'000)
+      return false;
+    // Its game silent since (host: the owner's; guest: the host relays it):
+    // it may have vanished with the cast lost on its last datagrams, never
+    // resent (sim-fuzz --players 4, seed 7019: a chaos guest left, its
+    // goodbye lost too, and came back under its id). Its takeover or its
+    // leave forgets the entry; a word from it after the body and no cast
+    // is told.
+    const auto sender = m_host ? early.first.first : m_hostPlayer;
+    if (const auto heard = m_heardUs.find(sender);
+        heard == m_heardUs.end() || heard->second <= early.second)
       return false;
     Add("listen.not-cast", std::format("player {} sent npc {}'s body or face, not of its scene",
                                        early.first.first, early.first.second));

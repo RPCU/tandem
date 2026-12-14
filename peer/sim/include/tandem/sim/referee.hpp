@@ -234,7 +234,11 @@ private:
   };
   std::map<proto::TrafficId, CarGift> m_carsGiven;
   // A shared vehicle's last owner before a hand-over, and when it moved.
-  std::map<proto::TrafficId, std::pair<proto::PlayerId, std::uint64_t>> m_carWas;
+  // (Each game that ran it, and when it stopped: a vehicle can change hands
+  // twice within a link's delay, each old owner's word crossing a move.)
+  std::map<proto::TrafficId, std::map<proto::PlayerId, std::uint64_t>> m_carWas;
+  // Whether `player` stopped running `car` less than `withinUs` ago.
+  bool CarRanBy(proto::TrafficId car, proto::PlayerId player, std::uint64_t withinUs) const;
   // ...and an NPC's: its old owner's word may cross the host's move of it
   // (an heir named as its world was rebuilt: it says its NPCs went).
   std::map<proto::NpcId, std::pair<proto::PlayerId, std::uint64_t>> m_npcWas;
@@ -278,6 +282,10 @@ private:
   // When each NPC was last of an owner's cast, and bodies of NPCs not of it
   // yet (their cast may still be on its way: another channel).
   std::map<std::pair<proto::PlayerId, proto::NpcId>, std::uint64_t> m_listenCastUs, m_listenEarly;
+  // When each connection last said anything: a game silent since a body
+  // came may have vanished with its cast unsent (a reliable word is never
+  // resent once its game is gone).
+  std::map<proto::PlayerId, std::uint64_t> m_heardUs;
   std::map<TypeAndPlayer, std::pair<std::vector<std::byte>, std::uint64_t>> m_lastOneShot;
   // World items: who took each stack.
   std::map<proto::WorldItemId, std::vector<proto::PlayerId>> m_items;
