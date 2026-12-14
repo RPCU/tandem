@@ -131,6 +131,9 @@ namespace {
 // Our V is undressed by its quest (NoteUndressed, from the stash's event
 // callbacks, any thread; read on the tick by PrivateUndressed).
 std::atomic_bool g_undressed{false};
+// The ending's credits began on our game (NoteCredits, the menu scenario's
+// callback; taken on the tick by CreditsEndSession).
+std::atomic_bool g_credits{false};
 // The fast-travel points a stranded V may go to (StrandPoint), game thread.
 std::vector<gates::Spot> g_strandPoints;
 // Kinds, as StoryNatives.reds lists them.
@@ -2185,6 +2188,14 @@ struct TandemStory : Red::IScriptable {
   static void NoteUndressed(bool undressed) {
     g_undressed.store(undressed, std::memory_order_relaxed);
   }
+  // From any thread (the final boards' menu scenario): the credits roll.
+  static void NoteCredits() { g_credits.store(true, std::memory_order_relaxed); }
+  // Game thread, each tick: the credits began since the last call and we
+  // are in a session: it ends now (story::CreditsEndSession).
+  static bool CreditsEndSession(bool inSession) {
+    return story::CreditsEndSession(g_credits.exchange(false, std::memory_order_relaxed),
+                                    inSession);
+  }
   // Forced private: by the test command, or by our V undressed in a scene.
   static bool PrivateForced(bool forced, std::int32_t tier) {
     return forced || story::PrivateUndressed(g_undressed.load(std::memory_order_relaxed), tier);
@@ -2483,6 +2494,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(PrivateScene);
   RTTI_METHOD(NoteUndressed);
   RTTI_METHOD(PrivateForced);
+  RTTI_METHOD(NoteCredits);
+  RTTI_METHOD(CreditsEndSession);
   RTTI_METHOD(SameState);
   RTTI_METHOD(PutBackTo);
   RTTI_METHOD(ThroughActive);

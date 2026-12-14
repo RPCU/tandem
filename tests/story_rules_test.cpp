@@ -155,6 +155,13 @@ TEST_CASE("story rules: a phase's owner by the listed phases above it, a quest's
   CHECK(story::OwnerBelow(-1, -1, 3, -1, 1) == P::Gig);
 }
 
+TEST_CASE("story rules: the credits end the session of the game they roll on") {
+  CHECK(story::CreditsEndSession(true, true));
+  // Solo, the game's own credits: nothing of ours.
+  CHECK_FALSE(story::CreditsEndSession(true, false));
+  CHECK_FALSE(story::CreditsEndSession(false, true));
+}
+
 TEST_CASE("story rules: our V undressed by its quest is private while a scene holds it") {
   for (std::int32_t tier = 2; tier <= 5; ++tier)
     CHECK(story::PrivateUndressed(true, tier));

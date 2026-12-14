@@ -423,6 +423,11 @@ public native class TandemStory extends IScriptable {
   // tier (story::PrivateUndressed).
   public static native func NoteUndressed(undressed: Bool) -> Void;
   public static native func PrivateForced(forced: Bool, tier: Int32) -> Bool;
+  // The ending's credits roll on our game (from any thread: one flag);
+  // each tick: they began and we are in a session, which ends now
+  // (story::CreditsEndSession).
+  public static native func NoteCredits() -> Void;
+  public static native func CreditsEndSession(inSession: Bool) -> Bool;
   // The journal's put-back (-1: not in our game; PutBackTo -1: as it was).
   public static native func SameState(now: Int32, before: Int32) -> Bool;
   public static native func PutBackTo(now: Int32, before: Int32) -> Int32;
