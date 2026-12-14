@@ -198,7 +198,6 @@ Time.reds TandemTime.SlowSelf
 Time.reds TandemTime.Update
 Time.reds TandemTime.Want
 Tracers.reds TandemTracers.ShowCharge
-Trade.reds TandemTradeTable.Apply
 Trade.reds TandemTradeTable.On
 Trade.reds TandemTradeTable.Tick
 Traffic.reds TandemTraffic.Bumped

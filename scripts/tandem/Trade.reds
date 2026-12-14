@@ -15,8 +15,11 @@
 // (VendorDataManager.TransferItem) is taken over, our side of the table is
 // a list here, and the table's side of the screen shows copies. So closing
 // the screen, walking away, a fight, a crash or a lost connection leave
-// both inventories as they were, with nothing to give back. The commit
-// (TandemTrade event 8) removes what we gave and gives what we took, once.
+// both inventories as they were, with nothing to give back. When we agree,
+// our side leaves our inventory and is held (the seat's escrow, core
+// trade.hpp) until the host's word: the commit (TandemTrade event 8) gives
+// it and gives us what we took, once; anything else gives it back (event
+// 9). Held, nothing of it can be sold, dropped or used before the commit.
 //
 // Which items: the game's own "can be sold" rule, minus what is every
 // player's already (quest items, keycards, iconics: Loot.reds Important),
@@ -69,6 +72,8 @@ public class TandemTradeTable {
   private let m_fixValues: array<Float>;
   private let m_fixAt: Float;
   private let m_trades: Int32;
+  // Our save lock while our side is held (SaveLock).
+  private let m_saveLocked: Bool;
 
   public static func Of(game: GameInstance) -> ref<TandemTradeTable> {
     let system = GameInstance.GetScriptableSystemsContainer(game).Get(n"TandemSystem") as TandemSystem;
@@ -136,11 +141,17 @@ public class TandemTradeTable {
     }
   }
 
-  // The session is over, or the world goes away.
-  public func End() -> Void {
+  // The session is over, or the world goes away (`worldStays` false: what
+  // we held for the table went with our V, which its record keeps; nothing
+  // is given back into the next world's V).
+  public func End(worldStays: Bool) -> Void {
     this.HidePrompt();
     this.HideAsk();
     this.CloseTable();
+    if !worldStays && TandemTrade.TradeWorldGone() {
+      TandemNative.Log("trade: our world goes away: the trade is closed, what we held for it stays with the V that held it");
+    }
+    this.SaveLock(false);
     if this.m_listening {
       let player = GetPlayer(this.m_game);
       if IsDefined(player) {
@@ -420,6 +431,9 @@ public class TandemTradeTable {
         this.CloseTable();
         this.Notice("Trade-Done", 4.0, name);
         break;
+      case 9:
+        this.GiveBack();
+        break;
       default:
         break;
     }
@@ -552,7 +566,8 @@ public class TandemTradeTable {
     ArrayClear(this.m_mineShown);
     for stack in this.m_stacks {
       let data: ref<gameItemData> = ts.GetItemData(player, stack.id);
-      if IsDefined(data) && data.GetQuantity() != stack.quantity {
+      // (Held out of our inventory since we agreed: a copy too.)
+      if !IsDefined(data) || data.GetQuantity() != stack.quantity {
         // Part of a stack: a copy with what is on the table.
         let params: ItemModParams;
         params.itemID = stack.id;
@@ -602,6 +617,9 @@ public class TandemTradeTable {
   // An item of ours onto the table. False: it is not one to trade, or
   // there is no more of it.
   public func Put(id: ItemID, amount: Int32) -> Bool {
+    if this.Frozen() {
+      return false;
+    }
     let player = GetPlayer(this.m_game);
     let ts = GameInstance.GetTransactionSystem(this.m_game);
     let data = ts.GetItemData(player, id);
@@ -634,6 +652,9 @@ public class TandemTradeTable {
   }
 
   public func TakeBack(id: ItemID, amount: Int32) -> Bool {
+    if this.Frozen() {
+      return false;
+    }
     let stack = this.FindStack(id);
     if !IsDefined(stack) {
       return false;
@@ -649,6 +670,9 @@ public class TandemTradeTable {
 
   // The eddies we give, and the eddies we ask for in return (a sale).
   public func SetMoney(money: Int32) -> Void {
+    if this.Frozen() {
+      return;
+    }
     let player = GetPlayer(this.m_game);
     let have = GameInstance.GetTransactionSystem(this.m_game).GetItemQuantity(player, MarketSystem.Money());
     this.m_money = Max(Min(money, have), 0);
@@ -659,6 +683,9 @@ public class TandemTradeTable {
   }
 
   public func SetAsks(asks: Int32) -> Void {
+    if this.Frozen() {
+      return;
+    }
     this.m_asks = Max(asks, 0);
     this.SendOffer();
   }
@@ -674,11 +701,123 @@ public class TandemTradeTable {
     }
     if TandemTrade.TradeWeConfirmed() {
       TandemTrade.TradeWithdraw();
-      TandemNative.Log("trade: we no longer agree");
-    } else if TandemTrade.TradeConfirm() {
-      TandemNative.Log("trade: we agree to the table");
+      TandemNative.Log("trade: we no longer agree (what we hold for the table comes back at the host's word)");
+    } else if TandemTrade.TradeHolding() {
+      this.Notice("Trade-Agreed", 3.0);
+    } else if this.StillHeld() && TandemTrade.TradeConfirm() {
+      this.Hold();
+      TandemNative.Log("trade: we agree to the table: our side is held out of our inventory until the host's word");
     }
     this.m_dirty = true;
+  }
+
+  // Our side is held for the table, or our withdrawal waits for the host's
+  // word: it cannot change now.
+  private func Frozen() -> Bool {
+    if TandemTrade.TradeHolding() {
+      this.Notice("Trade-Agreed", 3.0);
+      return true;
+    }
+    return false;
+  }
+
+  // Everything on our side is still ours to give, as it was put up (not
+  // sold, dropped, used or equipped since). What is not comes off the table
+  // and our side is sent again: nobody agrees to a table we cannot give.
+  // script logic: engine reads per stack (quantity, the tradable rule); the
+  // rule is core's (trade::WhyNot).
+  private func StillHeld() -> Bool {
+    let player = GetPlayer(this.m_game);
+    let ts = GameInstance.GetTransactionSystem(this.m_game);
+    if !IsDefined(player) {
+      return false;
+    }
+    let short = 0;
+    let i = ArraySize(this.m_stacks) - 1;
+    while i >= 0 {
+      let stack = this.m_stacks[i];
+      let have = ts.GetItemQuantity(player, stack.id);
+      let why = TandemTradeTable.WhyNot(player, ts.GetItemData(player, stack.id));
+      if have < stack.quantity || StrLen(why) > 0 {
+        TandemNative.Log(s"trade: \(TandemNames.Of(ItemID.GetTDBID(stack.id))): we have \(have) of the \(stack.quantity) on the table\(StrLen(why) > 0 ? s" (\(TandemText.English(why)))" : ""): off the table");
+        ArrayErase(this.m_stacks, i);
+        short += 1;
+      }
+      i -= 1;
+    }
+    let money = ts.GetItemQuantity(player, MarketSystem.Money());
+    if this.m_money > money {
+      this.m_money = money;
+      short += 1;
+    }
+    if short > 0 {
+      this.Notice("Trade-NoLonger", 4.0);
+      this.SendOffer();
+      return false;
+    }
+    return true;
+  }
+
+  // We agreed: our side leaves our inventory now, all of it (StillHeld read
+  // it in this same frame), held by the seat (side 4) until the host's word.
+  private func Hold() -> Void {
+    let player = GetPlayer(this.m_game);
+    let ts = GameInstance.GetTransactionSystem(this.m_game);
+    for stack in this.m_stacks {
+      ts.RemoveItem(player, stack.id, stack.quantity);
+    }
+    if this.m_money > 0 {
+      ts.RemoveItem(player, MarketSystem.Money(), this.m_money);
+    }
+    this.SaveLock(true);
+  }
+
+  // No save of our game while our side is held out of it: a save then would
+  // keep the items neither here nor given.
+  private func SaveLock(on: Bool) -> Void {
+    if Equals(on, this.m_saveLocked) {
+      return;
+    }
+    this.m_saveLocked = on;
+    if on {
+      SaveLocksManager.RequestSaveLockAdd(this.m_game, n"tandem-trade");
+    } else {
+      SaveLocksManager.RequestSaveLockRemove(this.m_game, n"tandem-trade");
+    }
+  }
+
+  // The host's word on our agreement, other than a commit: what we held
+  // comes back into our inventory, each item whole (side 5).
+  private func GiveBack() -> Void {
+    let player = GetPlayer(this.m_game);
+    if !IsDefined(player) {
+      TandemNative.Log("trade: what we held for the table has no V to come back to");
+      this.SaveLock(TandemTrade.TradeHolding());
+      return;
+    }
+    let stacks = this.Receive(5);
+    let money = TandemTrade.TradeMoney(5);
+    if money > 0 {
+      GameInstance.GetTransactionSystem(this.m_game).GiveItem(player, MarketSystem.Money(), money);
+    }
+    this.SaveLock(TandemTrade.TradeHolding());
+    this.m_dirty = true;
+    TandemNative.Log(s"trade: what we held for the table is ours again: \(stacks) stacks and \(money) eddies");
+    this.Durable();
+  }
+
+  // A guest in the host's world: our V's record written now, so what a
+  // trade moved is on disk at once, not up to 5 s later (VRecord.reds).
+  private func Durable() -> Void {
+    if TandemNative.IsHost() {
+      return;
+    }
+    let story = GameInstance.GetScriptableSystemsContainer(this.m_game).Get(n"TandemStorySystem") as TandemStorySystem;
+    let world = IsDefined(story) ? story.HostWorld() : null;
+    let record = IsDefined(world) ? world.Record() : null;
+    if IsDefined(record) && TandemWorldOverlay.Overlay() && !record.SaveNow() {
+      TandemNative.Log("trade: our V's record could not be written after the trade (written again within 5 s)");
+    }
   }
 
   // Our side, whole, to the host: each stack with what makes it that item.
@@ -801,7 +940,10 @@ public class TandemTradeTable {
       s += 1;
     }
     // As its owner had it: our game does not scale it to our V's level.
-    this.SetStat(data, EnumInt(gamedataStatType.ScalingBlocked), 1.0);
+    // (Not ours coming back from the table: as it was.)
+    if side != 5 {
+      this.SetStat(data, EnumInt(gamedataStatType.ScalingBlocked), 1.0);
+    }
   }
 
   private func SetStat(data: wref<gameItemData>, stat: Int32, value: Float) -> Void {
@@ -813,41 +955,68 @@ public class TandemTradeTable {
 
   // ---- the commit ----
 
-  // Decided by the host, once: what our side of the commit says leaves our
-  // inventory, what theirs says comes in.
+  // Decided by the host, once: what we held for it is given (it left our
+  // inventory as we agreed), what theirs says comes in. Side 6 is what the
+  // commit gives beyond what we held: nothing, by the seat's rules (a
+  // commit whose agreement our seat no longer held, our session gone
+  // between, takes its side out now, as much as there is).
   private func Apply(with: Uint32) -> Void {
     let player = GetPlayer(this.m_game);
     let ts = GameInstance.GetTransactionSystem(this.m_game);
+    this.SaveLock(TandemTrade.TradeHolding());
     if !IsDefined(player) {
       TandemNative.Log("trade: a commit with no V to apply it to");
       return;
     }
     let short = 0;
-    let given = TandemTrade.TradeItemCount(2);
+    let removed = TandemTrade.TradeItemCount(6);
     let i = 0;
-    while i < given {
-      let item = TandemTrade.TradeItemAt(2, i);
+    while i < removed {
+      let item = TandemTrade.TradeItemAt(6, i);
       let id = TandemTradeTable.IdOf(item.record, item.seed);
       let have = ts.GetItemQuantity(player, id);
       if have < item.quantity {
         short += 1;
-        TandemNative.Log(s"trade: \(TandemNames.Of(item.record)): we have \(have) of the \(item.quantity) we gave");
+        TandemNative.Log(s"trade: \(TandemNames.Of(item.record)): we have \(have) of the \(item.quantity) the commit gives beyond what we held");
       }
       if have > 0 {
         ts.RemoveItem(player, id, Min(have, item.quantity));
       }
       i += 1;
     }
-    let pay = TandemTrade.TradeMoney(2);
+    let pay = TandemTrade.TradeMoney(6);
     if pay > 0 {
       ts.RemoveItem(player, MarketSystem.Money(), Min(pay, ts.GetItemQuantity(player, MarketSystem.Money())));
     }
-    let taken = TandemTrade.TradeItemCount(3);
-    i = 0;
-    while i < taken {
+    if removed > 0 || pay > 0 {
+      TandemDegraded.Fallback("trade unheld", s"a commit gave \(removed) stacks and \(pay) eddies we did not hold for it (\(short) short)");
+    }
+    let taken = this.Receive(3);
+    let got = TandemTrade.TradeMoney(3);
+    if got > 0 {
+      ts.GiveItem(player, MarketSystem.Money(), got);
+    }
+    this.m_trades += 1;
+    TandemNative.Log(s"trade: applied with \(this.NameOf(with)): gave \(TandemTrade.TradeItemCount(2)) stacks and \(TandemTrade.TradeMoney(2)) eddies, took \(taken) stacks and \(got) eddies");
+    this.Durable();
+  }
+
+  // The items of a side into our inventory, each whole: its record and
+  // seed, its saved stats (stamped now and again once the game has handled
+  // the new item) and its parts. Side 3 what a commit gives us, 5 what we
+  // held coming back. Answers how many stacks.
+  // script logic: engine glue, moved out of Apply (each item given, stamped
+  // and its parts installed the game's own way; its tests are whether the
+  // game holds or has a thing, no rule).
+  private func Receive(side: Int32) -> Int32 {
+    let player = GetPlayer(this.m_game);
+    let ts = GameInstance.GetTransactionSystem(this.m_game);
+    let count = TandemTrade.TradeItemCount(side);
+    let i = 0;
+    while i < count {
       // (Never one our game lacks: ToggleAgree refuses such a table, and a
       // commit is only of offers both confirmed.)
-      let item = TandemTrade.TradeItemAt(3, i);
+      let item = TandemTrade.TradeItemAt(side, i);
       let id = TandemTradeTable.IdOf(item.record, item.seed);
       if item.seed != 0u && ts.HasItem(player, id) {
         // We own that very item already (co-op gave every player one): this
@@ -858,24 +1027,26 @@ public class TandemTradeTable {
       let ok = ts.GiveItem(player, id, item.quantity);
       if item.seed != 0u {
         let data = ts.GetItemData(player, id);
-        this.Stamp(data, 3, i, item);
+        this.Stamp(data, side, i, item);
         // Again once the game has handled the new item (it scales and
         // tiers what comes into V's inventory).
         let s = 0;
         while s < item.stats {
-          let stat = TandemTrade.TradeStatAt(3, i, s);
+          let stat = TandemTrade.TradeStatAt(side, i, s);
           ArrayPush(this.m_fixIds, id);
           ArrayPush(this.m_fixStats, stat.stat);
           ArrayPush(this.m_fixValues, stat.value);
           s += 1;
         }
-        ArrayPush(this.m_fixIds, id);
-        ArrayPush(this.m_fixStats, EnumInt(gamedataStatType.ScalingBlocked));
-        ArrayPush(this.m_fixValues, 1.0);
+        if side != 5 {
+          ArrayPush(this.m_fixIds, id);
+          ArrayPush(this.m_fixStats, EnumInt(gamedataStatType.ScalingBlocked));
+          ArrayPush(this.m_fixValues, 1.0);
+        }
         this.m_fixAt = this.m_now + 0.5;
         let p = 0;
         while p < item.parts {
-          let part = TandemTrade.TradePartAt(3, i, p);
+          let part = TandemTrade.TradePartAt(side, i, p);
           let partId = TandemTradeTable.IdOf(part.record, part.seed);
           // A part is an item first, then goes into its slot (as
           // ItemModificationSystem installs one: final.reds:67214).
@@ -892,15 +1063,10 @@ public class TandemTradeTable {
           p += 1;
         }
       }
-      TandemNative.Log(s"trade: took \(TandemNames.Of(item.record)) x\(item.quantity) (\(ok)), \(item.stats) stats, \(item.parts) parts");
+      TandemNative.Log(s"trade: \(side == 5 ? "back" : "took") \(TandemNames.Of(item.record)) x\(item.quantity) (\(ok)), \(item.stats) stats, \(item.parts) parts");
       i += 1;
     }
-    let got = TandemTrade.TradeMoney(3);
-    if got > 0 {
-      ts.GiveItem(player, MarketSystem.Money(), got);
-    }
-    this.m_trades += 1;
-    TandemNative.Log(s"trade: applied with \(this.NameOf(with)): gave \(given) stacks and \(pay) eddies, took \(taken) stacks and \(got) eddies\(short > 0 ? s" (\(short) stacks short)" : "")");
+    return count;
   }
 
   private func Restamp() -> Void {

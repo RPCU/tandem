@@ -22,7 +22,7 @@ note "$(since | grep -E 'trade: the table.s screen' | tail -1)"
 # Nothing has changed hands yet; we agree, they follow, the host commits.
 reject 'trade: applied'
 cmd trade agree
-expect 'trade: we agree to the table' 10
+expect 'trade: we agree to the table: our side is held out of our inventory' 10
 expect_peer 'trade: player [0-9]+ agrees: so do we' 10
 expect 'trade: took Items.CommonMaterial1 x2 \(true\)' 15
 expect 'trade: applied with .*: gave 0 stacks and 0 eddies, took 1 stacks and 0 eddies' 10

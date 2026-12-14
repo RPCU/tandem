@@ -598,7 +598,7 @@ public class TandemSystem extends ScriptableSystem {
     }
     this.m_presence = null;
     if IsDefined(this.m_trade) {
-      this.m_trade.End();
+      this.m_trade.End(worldStays);
     }
     this.m_trade = null;
     if IsDefined(this.m_phoneContacts) {
