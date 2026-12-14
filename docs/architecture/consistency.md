@@ -25,7 +25,7 @@ others stay on what was decided, and what happens when they do not.
   heard (a full queue between the net thread and the game: a stall, a
   loading screen) asks the same way for NPCs, the world and the players,
   at most once per 10 s (`Endpoint::AskResync`; the fallback `events
-  dropped`, [degradations.md](degradations.md)).
+dropped`, [degradations.md](degradations.md)).
 - **Resync.** The host sends that guest the domain whole, as a late joiner
   gets it: for NPCs an `NpcSet` first (the guest drops what the host no
   longer shares), then every spawn and health; for players the roster and,

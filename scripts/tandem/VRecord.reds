@@ -47,6 +47,14 @@ public class TandemVRecord {
   private let m_heldRecord: array<TweakDBID>;
   private let m_heldSeed: array<Uint32>;
   private let m_heldCount: array<Int32>;
+  // What our V took back in the host's world from a security locker it had
+  // filled before the session (our own save's locker, which still holds it
+  // at home): counted out of the V now, by record and seed (Lockers);
+  // `m_outLeft`, what a snapshot has still to count out.
+  private let m_outRecord: array<TweakDBID>;
+  private let m_outSeed: array<Uint32>;
+  private let m_outCount: array<Int32>;
+  private let m_outLeft: array<Int32>;
 
   public func Start(game: GameInstance, story: ref<TandemStorySystem>) -> Void {
     this.m_game = game;
@@ -149,11 +157,15 @@ public class TandemVRecord {
         // A record in hand, in no save yet (given at this load, or the
         // last session's with nothing loaded since: a checkpoint's join
         // again), goes on as this session's: its baseline stays the save's V.
+        // The lockers followed go on with it: a checkpoint's join again
+        // loads nothing, and what they hold is still counted in its V now
+        // (forgotten here, the second leg's record took the weapons from
+        // our V at home). One given at this load forgot them at the load.
         let continues = TandemWorldOverlay.RecordContinues();
         if !continues {
           this.Snapshot(0);
+          this.ForgetLockers();
         }
-        this.ForgetLockers();
         TandemWorldOverlay.RecordBegin();
         TandemWorldOverlay.RecordWrite();
         this.m_lastWrite = now;
@@ -748,6 +760,10 @@ public class TandemVRecord {
       props = this.m_story.SessionItemRecords();
       left = this.m_story.SessionItemCounts();
     }
+    // And what a locker filled before the session gave back (Lockers).
+    if which == 1 {
+      this.m_outLeft = this.m_outCount;
+    }
     for item in items {
       if IsDefined(item) {
         let id = item.GetID();
@@ -758,6 +774,9 @@ public class TandemVRecord {
           let held = Min(quantity, left[prop]);
           left[prop] -= held;
           quantity -= held;
+        }
+        if which == 1 {
+          quantity -= this.TakeOut(record, ItemID.GetRngSeed(id), quantity);
         }
         if record != moneyRecord && quantity > 0 {
           TandemWorldOverlay.SnapItem(which, record, ItemID.GetRngSeed(id), quantity);
@@ -778,10 +797,15 @@ public class TandemVRecord {
       let i = 0;
       let held = ArraySize(this.m_heldRecord);
       while i < held {
-        TandemWorldOverlay.SnapItem(which, this.m_heldRecord[i], this.m_heldSeed[i], this.m_heldCount[i]);
-        let data = this.m_held[i];
-        if IsDefined(data) && Equals(ItemID.GetStructure(data.GetID()), gamedataItemStructure.Unique) {
-          ArrayPush(this.m_dataItems, data);
+        // (handed in again after it came back from a locker of before: still
+        // that locker's at home)
+        let count = this.m_heldCount[i] - this.TakeOut(this.m_heldRecord[i], this.m_heldSeed[i], this.m_heldCount[i]);
+        if count > 0 {
+          TandemWorldOverlay.SnapItem(which, this.m_heldRecord[i], this.m_heldSeed[i], count);
+          let data = this.m_held[i];
+          if IsDefined(data) && Equals(ItemID.GetStructure(data.GetID()), gamedataItemStructure.Unique) {
+            ArrayPush(this.m_dataItems, data);
+          }
         }
         i += 1;
       }
@@ -834,10 +858,12 @@ public class TandemVRecord {
   // were taken from our V at home if the session ended (a leave, the host
   // gone, a crash) before they came back. So while the record is in force
   // what a locker our V handed them to holds is counted as our V's. A
-  // deposit made before the session (our own save's locker) is not
-  // followed: taken back in the session, it is there twice at home (left,
-  // progression.md).
+  // deposit made before the session (our own save's locker, which still
+  // holds it at home) taken back in the host's world is counted out of the
+  // V now instead (what the locker held as our V asked, its wrap's read:
+  // given at home too, it was there twice until 2026-12-14).
   private func LockerUsed(locker: EntityID, handIn: Bool) -> Void {
+    let object = GameInstance.FindEntityByID(this.m_game, locker) as SecurityLocker;
     let i = ArrayFindFirst(this.m_lockers, locker);
     if handIn {
       if i < 0 && TandemWorldOverlay.StorageLocked() {
@@ -849,7 +875,60 @@ public class TandemVRecord {
       }
     } else if i >= 0 {
       this.m_lockerBack[i] = true;
+    } else if IsDefined(object) && TandemWorldOverlay.Overlay() {
+      let records = object.tandemBackRecord;
+      let seeds = object.tandemBackSeed;
+      let counts = object.tandemBackCount;
+      let k = 0;
+      let size = Min(ArraySize(records), Min(ArraySize(seeds), ArraySize(counts)));
+      while k < size {
+        this.CountOut(records[k], seeds[k], counts[k]);
+        k += 1;
+      }
+      if size > 0 {
+        TandemNative.Log(s"v record: \(size) item(s) back from security locker \(TandemNative.EntityHex(locker)), filled before the session: counted out of our V's record (our save's locker keeps them)");
+      }
     }
+    if IsDefined(object) {
+      ArrayClear(object.tandemBackRecord);
+      ArrayClear(object.tandemBackSeed);
+      ArrayClear(object.tandemBackCount);
+    }
+  }
+
+  // Counted out of the V now from here on (Lockers).
+  private func CountOut(record: TweakDBID, seed: Uint32, count: Int32) -> Void {
+    if count <= 0 {
+      return;
+    }
+    let i = 0;
+    let size = ArraySize(this.m_outRecord);
+    while i < size {
+      if this.m_outRecord[i] == record && this.m_outSeed[i] == seed {
+        this.m_outCount[i] += count;
+        return;
+      }
+      i += 1;
+    }
+    ArrayPush(this.m_outRecord, record);
+    ArrayPush(this.m_outSeed, seed);
+    ArrayPush(this.m_outCount, count);
+  }
+
+  // How many of `quantity` (one item of the V now) the snapshot counts out,
+  // taken from what it has still to count out.
+  private func TakeOut(record: TweakDBID, seed: Uint32, quantity: Int32) -> Int32 {
+    let i = 0;
+    let size = Min(ArraySize(this.m_outRecord), ArraySize(this.m_outLeft));
+    while i < size {
+      if this.m_outRecord[i] == record && this.m_outSeed[i] == seed {
+        let taken = Max(0, Min(quantity, this.m_outLeft[i]));
+        this.m_outLeft[i] -= taken;
+        return taken;
+      }
+      i += 1;
+    }
+    return 0;
   }
 
   // What each locker holds now, those in our world (their items handed in
@@ -911,6 +990,10 @@ public class TandemVRecord {
     ArrayClear(this.m_heldRecord);
     ArrayClear(this.m_heldSeed);
     ArrayClear(this.m_heldCount);
+    ArrayClear(this.m_outRecord);
+    ArrayClear(this.m_outSeed);
+    ArrayClear(this.m_outCount);
+    ArrayClear(this.m_outLeft);
   }
 
   // The record's V, the game's own way: the ledger as the session left
@@ -999,17 +1082,52 @@ public final func TandemEquipAreas() -> array<SEquipArea> {
   return this.m_equipment.equipAreas;
 }
 
+// What a security locker held as our V asked for it back (its Arm event,
+// queued to our V, gives all of it: DisarmComponent.ArmOwner), read for the
+// record's tick (TandemVRecord.LockerUsed: a locker filled before the
+// session). Written by its own wrap alone.
+@addField(SecurityLocker)
+public let tandemBackRecord: array<TweakDBID>;
+
+@addField(SecurityLocker)
+public let tandemBackSeed: array<Uint32>;
+
+@addField(SecurityLocker)
+public let tandemBackCount: array<Int32>;
+
 // Our V hands its weapons to a security locker, or takes them back: told
 // to the record's tick (TandemVRecord.LockerUsed). Only our V uses one here.
-// job thread safe: reads the event and its executor, enqueues (a device's
+// A take-back first notes what the locker holds (its Arm is queued: the
+// items are still in it here).
+// job thread safe: reads the event, its executor and the locker's own
+// inventory, writes only this locker's own fields, enqueues (a device's
 // event)
 @wrapMethod(SecurityLocker)
 protected cb func OnUseSecurityLocker(evt: ref<UseSecurityLocker>) -> Bool {
   let handIn = IsDefined(evt.prop) && !FromVariant<Bool>(evt.prop.first);
   let executor = evt.GetExecutor();
   let player = GetPlayer(this.GetGame());
+  let ours = TandemNative.IsStarted() && IsDefined(executor) && IsDefined(player) && executor.GetEntityID() == player.GetEntityID();
+  if ours && !handIn {
+    let items: array<wref<gameItemData>>;
+    GameInstance.GetTransactionSystem(this.GetGame()).GetItemList(this, items);
+    let records: array<TweakDBID>;
+    let seeds: array<Uint32>;
+    let counts: array<Int32>;
+    for item in items {
+      if IsDefined(item) && item.GetQuantity() > 0 {
+        let id = item.GetID();
+        ArrayPush(records, ItemID.GetTDBID(id));
+        ArrayPush(seeds, ItemID.GetRngSeed(id));
+        ArrayPush(counts, item.GetQuantity());
+      }
+    }
+    this.tandemBackRecord = records;
+    this.tandemBackSeed = seeds;
+    this.tandemBackCount = counts;
+  }
   let result = wrappedMethod(evt);
-  if TandemNative.IsStarted() && IsDefined(executor) && IsDefined(player) && executor.GetEntityID() == player.GetEntityID() {
+  if ours {
     TandemStreaming.QueueStreamed(TandemStreamKind.SecurityLocker(), this.GetEntityID(), n"None", handIn);
   }
   return result;
