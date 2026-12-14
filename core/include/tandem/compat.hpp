@@ -39,7 +39,11 @@ const char *Release(); // "0.2.0"
 bool SameBuild(std::string_view a, std::string_view b);
 
 // What this build was made against (docs/architecture/release.md): the
-// game's executable (patch 2.51), and the lowest version of each mod.
+// game's executable (patch 2.51), and the lowest version of each mod that
+// runs on it: the file versions of what the release zip ships
+// (docs/architecture/deps.md). Codeware and TweakXL made for 2.50 (1.21.x,
+// 1.12.x) end the game on 2.51; RED4ext's 2.51 build still says 1.31.1,
+// the official 1.31.1 cannot load any plugin on 2.51, so it never gets here.
 inline constexpr Version kGame{3, 0, 88, 65183};
 inline constexpr std::string_view kGamePatch = "2.51";
 struct Requirement {
@@ -49,10 +53,10 @@ struct Requirement {
   bool needed; // false: named in reports only
 };
 inline constexpr Requirement kRequirements[] = {
-    {"RED4ext", "red4ext/RED4ext.dll", {1, 31, 0, 0}, true},
-    {"Codeware", "red4ext/plugins/Codeware/Codeware.dll", {1, 21, 2, 0}, true},
-    {"TweakXL", "red4ext/plugins/TweakXL/TweakXL.dll", {1, 12, 0, 0}, true},
-    {"ArchiveXL", "red4ext/plugins/ArchiveXL/ArchiveXL.dll", {1, 28, 6, 0}, false},
+    {"RED4ext", "red4ext/RED4ext.dll", {1, 31, 1, 0}, true},
+    {"Codeware", "red4ext/plugins/Codeware/Codeware.dll", {1, 22, 0, 0}, true},
+    {"TweakXL", "red4ext/plugins/TweakXL/TweakXL.dll", {1, 13, 0, 0}, true},
+    {"ArchiveXL", "red4ext/plugins/ArchiveXL/ArchiveXL.dll", {1, 29, 0, 0}, false},
 };
 // redscript has no version to read in the game's folder: its compiler.
 inline constexpr std::string_view kRedscript = "engine/tools/scc.exe";

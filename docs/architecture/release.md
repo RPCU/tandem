@@ -178,9 +178,9 @@ logs what it found, and keeps it in `Runtime::installation`.
 | Checked                           | How                                                                         | When it fails                                  |
 | --------------------------------- | --------------------------------------------------------------------------- | ---------------------------------------------- |
 | the game is patch 2.51            | the executable's file version is `compat::kGame` (3.0.88.65183, patch 2.51) | co-op off                                      |
-| RED4ext ≥ 1.31.0                  | file version of `red4ext/RED4ext.dll`                                       | co-op off                                      |
-| Codeware ≥ 1.21.2                 | file version of `red4ext/plugins/Codeware/Codeware.dll`                     | co-op off                                      |
-| TweakXL ≥ 1.12.0                  | file version of `red4ext/plugins/TweakXL/TweakXL.dll`                       | co-op off                                      |
+| RED4ext ≥ 1.31.1                  | file version of `red4ext/RED4ext.dll`                                       | co-op off                                      |
+| Codeware ≥ 1.22.0                 | file version of `red4ext/plugins/Codeware/Codeware.dll`                     | co-op off                                      |
+| TweakXL ≥ 1.13.0                  | file version of `red4ext/plugins/TweakXL/TweakXL.dll`                       | co-op off                                      |
 | redscript is installed            | `engine/tools/scc.exe` exists (it has no version to read)                   | a line in the log (no script runs to say more) |
 | tandem's scripts and tweaks exist | `r6/scripts/tandem`, `r6/tweaks/tandem` hold files                          | co-op off                                      |
 | a version that cannot be read     | a DLL without a version resource                                            | a line in the log                              |
@@ -473,9 +473,14 @@ Everything above was built and unit-tested; the game has not run it.
    RED4ext, Codeware and TweakXL. If one of those DLLs has no version
    resource the log says "version not read" (a warning, not a block): the
    minimum-version check is then blind for that mod.
-2. The versions in `compat::kRequirements` are the 2.5 set recorded in
-   `research/engine-knowledge.md`; compare them with what is installed on
-   the game machine and raise or lower them.
+2. The versions in `compat::kRequirements` are the 2.51 set (2026-12-14):
+   the file versions of the zip's builds (`tools/deps.sh build`, read from
+   their version resources: RED4ext 1.31.1.0, Codeware 1.22.0.N, TweakXL
+   1.13.0.N, ArchiveXL 1.29.0), since the mods made for 2.50 (Codeware
+   1.21.x, TweakXL 1.12.x) end the game on 2.51. RED4ext's 2.51 build
+   still says 1.31.1, as does the official 1.31.1, which loads no plugin
+   on 2.51 (so this check never runs under it). Check the log's versions
+   on a game installed from the zip.
 3. The Co-op page's new entry and both popups (`GenericMessageNotification`
    from the main menu and the pause menu), and `coop report` from
    `tools/game.sh cmd`.
