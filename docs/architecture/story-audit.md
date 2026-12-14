@@ -42,23 +42,23 @@ Story, side and minor quests, gigs and activities as the host plays them
 <!-- prettier-ignore -->
 | Moment (`story-coop.md`) | In the data | Rule's answer | Open |
 | --- | --- | --- | --- |
-| A quest objective in the open world | 19,721 area conditions on V, 2,950 on an NPC or a vehicle; 3,452 waits on an interaction or a device | the host's V alone fires an area (decision 4); a guest's use is asked of the host | 128 areas fire for a vehicle (`trigger-vehicle`); 118 waits for V at the wheel (`mount-driver`); 693 waits on V's inventory (`inventory-gate`) |
+| A quest objective in the open world | 19,721 area conditions on V, 2,950 on an NPC or a vehicle; 3,452 waits on an interaction or a device | the host's V alone fires an area (decision 4, by the engine itself: §13.348); a guest's use is asked of the host; a `Quest` item or a keycard a guest loots goes to the host's V | limits (finding 8): 128 areas fire for a vehicle (`trigger-vehicle`); 118 waits for V at the wheel (`mount-driver`); 415 of 694 waits on V's inventory are on no session item (`inventory-gate`) |
 | A dialogue hub | 6,767 hubs in 914 of 1,507 scenes; 545 timed | mirrored within 25 m, the host picks | a timed hub's timer on a guest (plan 2) |
 | A choice gated on V | hub options on V's lifepath 238, attributes 249, money 78, inventory 14; quest conditions on lifepath 902, build 624, equipped item 451, body 203, gender 92 | the host's V's (decision 1) | none |
 | A cinematic (tier 5) | 21 scenes, 9 phase nodes | watched | none found |
 | A scene of tier 2 to 4 | 847 scenes (612 more never leave tier 1) | in the moment within 40 m | 127 teleport V inside the scene (`teleport-scene`) |
 | A ride | 66 scene seats, 2,041 mount conditions, 436 seat restrictions in 82 quests | a seat or follow | finding 1 (fixed); seats per car: not in the data read |
 | A stealth section | 1,351 conditions on detection or combat | the host's quest reads its own game | plan 11 |
-| A private scene | 27 scenes | private | findings 2, 3 (fixed), 4 (open) |
+| A private scene | 27 scenes; 15 undress V | private; V undressed by the quest: private while it lasts | findings 2, 3, 4 (fixed; two by exception) |
 | A braindance, cyberspace, Johnny | 11 braindance scenes, 73 cyberspace effects, 61 replacer nodes | watched | none found |
 | A call or a message | 813 calls, 517 messages | rings for all, first answer | none |
 | A reward | 744 reward nodes; 426 items given to V, 330 taken | each game pays its own V; an item node gives the host's V only | whether a quest's item (an iconic weapon) should reach a guest: not designed |
-| A point of no return, an ending | 2 points of no return (q115, q307), 94 end-game saves, 2 loads of the save before it, the credits | none specific | finding 6 |
-| A quest teleport | 692 in phases, 244 in scenes; 1,414 fades, 1,512 time sets | within 40 m in the last 8 s: along; else one offer | finding 7 |
+| A point of no return, an ending | 2 points of no return (q115, q307), 94 end-game saves, 2 loads of the save before it, the credits | q115's told to the guests once; the credits end the session, guests home | finding 6: q307's not told |
+| A quest teleport | 692 in phases, 244 in scenes; 1,414 fades, 1,512 time sets | within 40 m in the last 8 s: along; else one offer, which a guest's own quest locks do not hold | finding 7 (fixed) |
 
 ## Findings
 
-Ranked by what a player would meet. "Fixed" is in this change, each with
+Ranked by what a player would meet. "Fixed": built since the audit, each with
 its doctest.
 
 1. **A guest following the host's ride in a car of its own could not drive
@@ -88,56 +88,78 @@ its doctest.
    `_male`: vendorsOpenWorld, they undress V) cast one actor named
    `Prostitute`; the exception file's `actor joytoy` named none: the line is now
    `actor prostitute`.
-4. **The romances' sex scenes are played to guests** (open). The rule wants
-   a partner and two actors at most, in a side or minor quest's scene. The
-   scenes cast more: `sq027_06_panzer.scene` (Panam: 13 actors, the whole
-   Basilisk scene), `sq029_06a_sex.scene` (River: 7, V's stand-ins and a
-   crowd), `sq028_05_sex.scene` (Kerry: Johnny and the yacht),
-   `sq030_09_pier.scene` (Judy: Johnny and Evelyn), the four dates of
-   `mq055` (one scene casts the four partners), and Meredith's
-   `q003_08_stout.scene` is a main quest's, never private. Flags
-   `undress-not-private`, `undress-main`, `partner-crowded` (75 scenes).
-   No fix by counting holds: Johnny, a vehicle and V's third-person
-   stand-ins are actors like the others, and a scene-wide verdict would
-   close the Basilisk's conversation with the rest. The signal to build:
-   **V undressed by the quest** (`UndressPlayer`, handled by
-   `InvisibleSceneStash.OnQuestUndressPlayer`, final.reds 2.51:511356, put
-   back by `OnQuestDressPlayer`): private while it lasts, whatever the
-   scene, no list; it finds Panam's, River's, Meredith's, the dates and the
-   homes' showers, not Kerry's nor Judy's (no undress event: those two
-   stay to the two-actor rule or a `private_scenes` line). In game: the
-   host plays `sq027_06_panzer` to its end with a guest beside it.
-5. **A guest's own game plays `mq059` and part of `mq044`** (open). They
-   hang under `base\quest\bugfixing\open_world_bugfixing.questphase`, an
-   open-world phase of the exception file (a `phase … world` line, Codeware's list): every phase under
-   it runs on a frozen guest. `mq059` whole: 78 journal nodes, El
-   Capitan's messages, a chase, its reward; `mq044_main` through
-   `sts_glen_bugfixing` (8); `regina_bugfixing` writes `mq043`'s journal
-   (2). Two games then play one quest (flag `guest-runs-quest`). The rule
-   to write: under an open-world phase, a phase node starting a quest's
-   phase is the story's, as `story::StartedPhase` does the other way; what
-   tells a quest's phase without its path is its journal quest entry
-   (§13.250's attempt, by another door). In game: a guest whose save has
-   `mq059` not started, `quest trace on`, grouped with a host.
-6. **The endings have no rule** (open, plan 7 and 11). The point of no
-   return is one checkpoint in q115 and one in q307; the epilogues hold 94
-   end-game saves; `questFinalBoardsLoadPonRSave` (2) makes the host's game
-   load the save before it, under the session. A guest is told nothing at
-   the point of no return and is Free while the credits roll.
-7. **A quest teleport leaves a far guest one offer** (to check). 692
-   teleports of V in phases and 244 in scenes. The guest joins by its own
-   game's fast travel (`Travel.reds`): a guest whose own save holds a fast
-   travel lock cannot, and its own story is frozen, so the lock stays.
-   In game: a guest saved inside a mission with fast travel off, the host
-   teleported 200 m away.
-8. **A quest that waits for V at the wheel, a vehicle in an area, an item
-   in V's inventory** (to check). 118 waits for V as the driver of a named
-   car (q304's `#q304_com_get_away_car`...): a guest in that seat first blocks the
-   quest unless the car is the host's scene vehicle (`transit.md`). 128
-   areas fire for a vehicle: driven by a guest it is a copy on the host's
-   game. 693 waits on V's inventory: a guest's pickup satisfies it only as
-   a quest interaction done by the host's V (`Interact.reds`); from a body
-   or a container a guest looted, it does not.
+4. **The romances' sex scenes were played to guests** (fixed). The class
+   rule wants a partner and two actors at most, in a side or minor quest's
+   scene; the nights cast more: `sq027_06_panzer.scene` (Panam: 13 actors,
+   the whole Basilisk scene), `sq029_06a_sex.scene` (River: 7), the four
+   dates of `mq055`, and Meredith's `q003_08_stout.scene` is a main
+   quest's. Counting actors fails (Johnny, a vehicle and V's stand-ins are
+   actors like the others). Now the signal: **V undressed by the quest**
+   (`UndressPlayer`, `InvisibleSceneStash.OnQuestUndressPlayer`, final.reds
+   2.51:511356, until `OnQuestDressPlayer`) makes the scene private while it
+   lasts (`story::PrivateUndressed`): 15 scenes, none a false one (the
+   nights above, the dates, the seven homes' showers, `mq300`'s
+   safehouse); the conversation before stays shared. Kerry's
+   `sq028_05_sex.scene` and Judy's `sq030_09_pier.scene` undress nobody:
+   two `scene … private` exception lines, the failed attempt in §13.347.
+   The audit counts these as moments now (`scene: private while V is
+undressed`, `a partner among others`), no longer as the flags
+   `undress-not-private`, `undress-main`, `partner-crowded`.
+   In game: the host plays `sq027_06_panzer` to its end with a guest
+   beside it.
+5. **A guest's own game played `mq059` and part of `mq044`** (fixed).
+   They hang under `base\quest\bugfixing\open_world_bugfixing.questphase`,
+   an open-world phase: `mq059` whole (78 journal nodes, El Capitan's
+   messages, a chase, its reward), `mq044_main` through
+   `sts_glen_bugfixing`. Now `story::OwnerBelow`: a phase's owner is the
+   deepest listed phase above it, and a `phase … story` line makes a
+   quest's phase and all under it the story's again under the open world.
+   No signal tells a quest's phase from the open world's own (§13.346:
+   a journal node, the journal's folder, a second parent): two exception
+   lines. Before and after over the 633 quests: `mq059` and `mq044` change
+   verdict, nothing else; `ma_hey_spr_06` and the open world lose a
+   `guest-runs-quest` flag by the tool's count alone (a fixes phase mending
+   one journal entry of `mq043` or an NCPD activity is counted, not
+   flagged), not by the rule. In game: a guest whose save has `mq059` not
+   started, `quest trace on`, grouped with a host.
+6. **The endings** (built, but for Phantom Liberty's point of no return).
+   The base game's point of no return shows the story's prompt
+   (`ShowPointOfNoReturnPrompt` in `q115_00_hanako`,
+   `ShowPointOfNoReturnPromptEvent`): the host tells its guests once
+   (`proto::NoReturn`, protocol 48; `story::TellNoReturn`), each says it in
+   the warning line. The ending's final boards (`MenuScenario_FinalBoards`,
+   `…Ep1`) end the host's session as an exit does (`story::CreditsEndSession`):
+   every guest goes home by the trip home, before `questFinalBoardsLoadPonRSave`
+   loads the save before it. Not told: `q307_01_pickup.scene`'s point of no
+   return, a checkpoint inside a scene with no prompt and no script
+   signal. In game: `story-noreturn`, `story-noreturn-host`; the host
+   passes q115's prompt with a guest, then an ending's credits.
+7. **A far guest after a quest teleport could not take its offer**
+   (fixed). The guest joins by its own game's fast travel (`Travel.reds`
+   `Join`), which refused while its own save held a quest's fast travel
+   lock, one no node of its frozen story runs to lift. Now
+   `story::JoinHeldBy`: a moment's lock (`InCombat`, `InVehicle`,
+   `PreventionSystem`, a call's) holds a join, a quest's only on a game
+   whose story runs. In game: `regroup-own-lock`.
+8. **What the quest conditions read** (settled offline, §13.348). An
+   area's `isPlayerActivator` is the engine's player-controlled bit,
+   which a guest's puppet never has: it fires no area of V's (decision 4,
+   no rule needed). Per class:
+   - **V at the wheel of a named car** (118, `mount-driver`): the host's
+     own V only. A limit: a guest at that wheel holds the quest until it
+     leaves the seat (the host's scene vehicle already refuses it the
+     wheel, `transit.md`). In game: a guest at the wheel of q304's
+     getaway car before the host.
+   - **A vehicle in an area** (128, `trigger-vehicle`): the host's own body
+     of that car crossing it, whoever drives. A host car a guest drives
+     by hand-over counts; a guest's own car is a copy on the host and does
+     not (a limit). In game: both, into an area that waits on the car.
+   - **An item in V's inventory** (694): the host's V's alone. An item
+     tagged `Quest` or a keycard goes to the host's V whoever looted it
+     (`SharedItem`, `loot.md`): 279 waits. The 415 others
+     (`inventory-gate`) are a limit: a guest's pickup of it counts only
+     as a quest interaction done by the host's V (`Interact.reds`). In
+     game: a guest looting a `Quest` item and another from a body.
 9. **What a frozen guest runs, checked sound**: the root graphs hold flow
    nodes only, but `ep1.quest`'s, which sets `ep1_installed` and a prefab
    variant (its own install's); 7 router phases (`ep1_open_world`,
@@ -151,11 +173,10 @@ its doctest.
 ## What the data cannot tell
 
 - **Scripts and natives.** A moment made by a script (a `ScriptableSystem`,
-  a device's own logic) or inside a native node is not in a graph. Not
-  decompiled: whether `questTriggerCondition` (its `isPlayerActivator`,
-  19,721 uses) fires for a remote V's puppet on the host. Decision 4 says
-  it must not; the enum's `AllInsideMP` and `AllOutsideMP` (the cut
-  multiplayer's) are used by no phase.
+  a device's own logic) or inside a native node is not in a graph. The
+  conditions' natives were read in the exe (§13.348, finding 8); the
+  enum's `AllInsideMP` and `AllOutsideMP` (the cut multiplayer's) are
+  read as `IsInside`/`IsOutside` and used by no phase.
 - **Order and time.** Counts are per file, not per run: a branch never
   taken counts, a loop counts once. A scene's tiers are the set it can
   reach; when it holds each is not read.
@@ -185,10 +206,12 @@ where. None run.
       beside the host: what it sees.
 - [ ] 5: `quest trace on` on a guest: `mq059`'s phases run.
 - [ ] 6: the host passes q115's point of no return and an ending's credits
-      with a guest: the session after `FinalBoardsLoadPonRSave`.
+      with a guest: told once, home at the credits (`story-noreturn`,
+      `story-noreturn-host`).
 - [ ] 7: a far guest with its own fast travel locked, after a quest
-      teleport of the host.
-- [ ] 8: a guest at the wheel of q304's getaway car before the host; a guest
-      looting a body that holds a quest item.
+      teleport of the host (`regroup-own-lock`).
+- [ ] 8: a guest at the wheel of q304's getaway car before the host; a
+      guest driving a host car (hand-over) and its own into an area that
+      waits on the car; a guest looting a body's `Quest` item and another.
 - [ ] A guest's puppet alone in a quest area: the host's objective does
       not move.

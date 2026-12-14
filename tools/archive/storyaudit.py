@@ -569,6 +569,18 @@ class Audit:
             self.restr[record] = (self.db.field(record, "gameplayTags", "array:CName") if self.db else None) or []
         return self.restr[record]
 
+    def shared_item(self, record: int, tag: str) -> bool:
+        """An item every V gets for the session, the host's V first whoever
+        looted it (Loot.reds TandemLoot.Important, loot.md: tagged Quest, or a
+        keycard). The iconic stat is not read here: an iconic counts as not."""
+        if tag:
+            return tag == "Quest"
+        if not record or not self.db:
+            return False
+        if "Quest" in (self.db.field(record, "tags", "array:CName") or []):
+            return True
+        return self.db.field(record, "itemType", "TweakDBID") == tweakdb.tdbid("ItemType.Gen_Keycard")
+
     @staticmethod
     def catalogued(ref: str, listed: bool) -> str:
         """Where the host's world catalogue (worldstate.py) puts what a story phase sets."""
@@ -653,7 +665,10 @@ class Audit:
                         self.count(res, "message")
                     elif k == "inv" and a[1]:
                         self.count(res, "condition on V's inventory")
-                        self.flag("inventory-gate", res, a[4] or f"item {a[3]:#x}")
+                        if self.shared_item(a[3], a[4]):
+                            self.count(res, "condition on V's inventory (a session item: the host's V gets it)")
+                        else:
+                            self.flag("inventory-gate", res, a[4] or f"item {a[3]:#x}")
                     elif k == "vstate":
                         self.count(res, f"condition on V's {a[1]}")
                     elif k == "mount":
@@ -829,9 +844,9 @@ FLAGS = {
     "worn-ride": ("A restriction on the host's own seat in a ride is worn by a guest beside it", "a guest following in a car of its own cannot drive it (NoDriving), leave it (VehicleBlockExit) or enter one (VehicleNoInteraction)"),
     "teleport": ("The quest teleports the host's V outside a scene of tier 2+", "a guest within 40 m in the last 8 s goes along (Travel.reds TakenAlong); a farther one gets one offer, Join NAME"),
     "teleport-scene": ("The scene teleports the host's V", "a guest in the moment watches once the host is over 150 m away (Spectator, reason c); nearer, it stays where it stood"),
-    "inventory-gate": ("The quest waits on an item in the host's V's inventory", "an item a guest picked up never satisfies it, unless the pickup was a quest interaction done by the host's V (Interact.reds)"),
-    "mount-driver": ("The quest waits for the host's V at the wheel", "a guest in that driver's seat blocks it; the host's scene vehicle refuses a guest the wheel (transit.md), any other car does not"),
-    "trigger-vehicle": ("An area fires for a vehicle, not for V", "driven by a guest, the vehicle on the host's game is a copy: whether the area fires for it is not known"),
+    "inventory-gate": ("The quest waits on an item in the host's V's inventory that is no session item (not tagged Quest, no keycard)", "the condition reads the host's V's inventory alone (questInventory_ConditionType, §13.347): a guest's pickup of it never satisfies it, unless the pickup was a quest interaction done by the host's V (Interact.reds); a Quest-tagged item or a keycard goes to the host's V whoever looted it (loot.md)"),
+    "mount-driver": ("The quest waits for the host's V at the wheel", "the condition reads the host's own V only (questCharacterMount_ConditionType, §13.347): a guest in that driver's seat blocks it until it leaves; the host's scene vehicle refuses a guest the wheel (transit.md), any other car does not (a limit)"),
+    "trigger-vehicle": ("An area fires for a vehicle, not for V", "it fires for the host's own body of that vehicle crossing it, whoever drives (§13.347): a host's car a guest drives by hand-over counts; a guest's own car is a copy on the host and never does (a limit)"),
     "trigger-mp": ("An area of the cut multiplayer's kind (all players inside)", "not read by the rule"),
     "no-return": ("A point of no return or an end-game save", "the host's own warning; a guest is told nothing (plan 7)"),
     "ending": ("The credits or the load of the save before the point of no return", "the host's game loads a save under the session (plan 11: to measure)"),

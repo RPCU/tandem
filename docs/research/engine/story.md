@@ -2814,46 +2814,6 @@ the 2.51 exe (3.0.88.65183); the game was not run. Every fact below is
   target, read by the animation jobs; the params of (b) are freed by
   their handle and replaced by the next batch.
 
-### 13.345 A romance's night, told from the scenes' own data: V undressed by the quest; the two it misses (2026-12-13, 2.50's archives and 2.51's scripts read, offline; not run)
-
-For private scenes (`story::PrivateUndressed`, `dist/exceptions.txt`'s
-`scene` lines; `docs/architecture/story-audit.md`, finding 4).
-
-- **The class rule's reach** (`engine/scenes.cpp` `Classify`: a private
-  actor and two actors at most, never a main quest's): of the scenes a
-  quest starts (`tools/archive/storyaudit.py`), it misses every night but
-  the joytoys': `sq027_06_panzer.scene` casts 13 (the Basilisk's crew,
-  Johnny, V's third-person stand-ins, the tank), `sq029_06a_sex.scene` 7,
-  `mq055`'s four dates the four partners at once, `q003_08_stout.scene` is
-  a main quest's. Counting people does not mend it: an actor has no type
-  (Johnny, a vehicle, a stand-in of V are `scnActorDef`s like the
-  others; only some carry a character record), and the Basilisk scene is
-  a conversation of nine before its night. [2.5-static]
-- **The signal**: the quest event `UndressPlayer` (class at final.reds
-  2.51:511440, `isCensored`), sent to the scene's `InvisibleSceneStash`
-  (:511356 `OnQuestUndressPlayer`: unequips V's clothes into the stash's
-  persistent state; `OnQuestDressPlayer` :511379 puts them back). 15
-  scenes hold one: the three nights above, the four dates, Meredith's,
-  the seven homes' interaction scenes (the shower) and
-  `mq300_safehouse_interactions.scene`. None is a false one: each
-  undresses V for a night or a shower. [2.5-static; the callbacks'
-  thread 2.5-untested: a device's `cb func`, taken as a job thread's]
-- **What it misses, and why no signal finds them** (the exception rule's
-  failed attempt): `sq028_05_sex.scene` (Kerry: cast `kerry`, `johnny`,
-  `sq028yacht`; no `UndressPlayer`, no `DressPlayer`, no fade, tiers 1
-  and 4, 2 hubs) and `sq030_09_pier.scene` (Judy: cast `Judy`, `Johnny`,
-  `EVELYN`; it plays `sq030_10_sex__player.anims` itself, the scene
-  `sq030_10_sex.scene` is started by no phase; no undress event either:
-  V is in a diving suit). Tried on both: the undress event (none), the
-  actor count (3: over the rule's 2), the category (sideQuests, as
-  every scene of their quests), the tier (4, as 847 scenes), the
-  animation file's name (a name, not a signal). Listed private as
-  `scene` lines. [2.5-static]
-- To check in game: the host plays `sq027_06_panzer` to its end with a
-  guest beside it (`story: our private scene` from the undress to the
-  dress, the conversation before it shared); `sq028_05_sex` and
-  `sq030_09_pier` private from their start.
-
 ### 13.346 A quest's phase under an open-world phase: what was tried to tell it, and the two the fixes phase starts (2026-12-13, 2.50's archives, offline; not run)
 
 For the freeze (`story::OwnerBelow`, the exception file's `phase … story`
@@ -2894,3 +2854,108 @@ lines; `docs/architecture/story-audit.md`, finding 5). After §13.250.
 - To check in game: a guest whose save has `mq059` not started, `quest
 trace on`: `quest: a quest's phase, the story's wherever it is started`
   and none of its nodes run.
+
+### 13.347 A romance's night, told from the scenes' own data: V undressed by the quest; the two it misses (2026-12-13, 2.50's archives and 2.51's scripts read, offline; not run)
+
+For private scenes (`story::PrivateUndressed`, `dist/exceptions.txt`'s
+`scene` lines; `docs/architecture/story-audit.md`, finding 4).
+
+- **The class rule's reach** (`engine/scenes.cpp` `Classify`: a private
+  actor and two actors at most, never a main quest's): of the scenes a
+  quest starts (`tools/archive/storyaudit.py`), it misses every night but
+  the joytoys': `sq027_06_panzer.scene` casts 13 (the Basilisk's crew,
+  Johnny, V's third-person stand-ins, the tank), `sq029_06a_sex.scene` 7,
+  `mq055`'s four dates the four partners at once, `q003_08_stout.scene` is
+  a main quest's. Counting people does not mend it: an actor has no type
+  (Johnny, a vehicle, a stand-in of V are `scnActorDef`s like the
+  others; only some carry a character record), and the Basilisk scene is
+  a conversation of nine before its night. [2.5-static]
+- **The signal**: the quest event `UndressPlayer` (class at final.reds
+  2.51:511440, `isCensored`), sent to the scene's `InvisibleSceneStash`
+  (:511356 `OnQuestUndressPlayer`: unequips V's clothes into the stash's
+  persistent state; `OnQuestDressPlayer` :511379 puts them back). 15
+  scenes hold one: the three nights above, the four dates, Meredith's,
+  the seven homes' interaction scenes (the shower) and
+  `mq300_safehouse_interactions.scene`. None is a false one: each
+  undresses V for a night or a shower. [2.5-static; the callbacks'
+  thread 2.5-untested: a device's `cb func`, taken as a job thread's]
+- **What it misses, and why no signal finds them** (the exception rule's
+  failed attempt): `sq028_05_sex.scene` (Kerry: cast `kerry`, `johnny`,
+  `sq028yacht`; no `UndressPlayer`, no `DressPlayer`, no fade, tiers 1
+  and 4, 2 hubs) and `sq030_09_pier.scene` (Judy: cast `Judy`, `Johnny`,
+  `EVELYN`; it plays `sq030_10_sex__player.anims` itself, the scene
+  `sq030_10_sex.scene` is started by no phase; no undress event either:
+  V is in a diving suit). Tried on both: the undress event (none), the
+  actor count (3: over the rule's 2), the category (sideQuests, as
+  every scene of their quests), the tier (4, as 847 scenes), the
+  animation file's name (a name, not a signal). Listed private as
+  `scene` lines. [2.5-static]
+- To check in game: the host plays `sq027_06_panzer` to its end with a
+  guest beside it (`story: our private scene` from the undress to the
+  dress, the conversation before it shared); `sq028_05_sex` and
+  `sq030_09_pier` private from their start.
+
+### 13.348 What the quest conditions take for "the player": an area, the wheel, the inventory; a remote V's puppet on the host (2026-12-14, 2.51's exe read in Ghidra, `rtti.json` of 2.51; not run)
+
+For decision 4 of `story-coop.md` and `story-audit.md`, finding 8. Hashes by
+`tools/re/addr.py` on 2.51. All [2.51-offline].
+
+- **`questTriggerCondition`** (0x88: `type` +0x38, `triggerAreaRef` +0x40,
+  `activatorRef` +0x48, `isPlayerActivator` +0x80; vtable `0x1448bb390`):
+  its instance (ctor `0x142b85990`, 2296724970) registers a listener per
+  area with the system registered as `gameIStreamingMonitorSystem`
+  (slot 0x1b0 `0x142030aa0`, 1484734708), whose enter and exit (slots
+  0x1c0 `0x142030e90`, 1600269171; 0x1c8 `0x142030f60`, 830089999) call
+  every listener with the activator's entity, unfiltered. The notifier
+  (`questTriggerNotifier_QuestInstance`, enter `0x142b84690`, 2716282546)
+  filters by channels only (`includeChannels`/`excludeChannels` against
+  the activator component's: `TC_Player`, `TC_Human`, `TC_Vehicle`…), no
+  class: NPCs and vehicles reach quest conditions where the area's
+  channels take them.
+- **The decision** (`0x142b83800`, 736895286): with `isPlayerActivator`,
+  the entity is a `gameObject` with the player-controlled bit
+  (`gameObject+0x1fc & 4`, §13.121; `IsPlayerControlled` `0x141bb1f40`, 2080251669) set; no `PlayerPuppet` test, no `IsPlayer()`, no
+  `GetPlayer(0)`. Without it, the entity `activatorRef` resolves to,
+  by identity. The level check (`0x142b86b50`, 1805197244) asks the player
+  system's controlled objects (slot 0x1d0 `0x1433b8ee0`, 1738747318: the
+  peers' table, V alone in single player; else slot 0x1e0, the local
+  controlled object). `AllInsideMP` and `AllOutsideMP` are read as
+  `IsInside` and `IsOutside` (`0x142b85da0`, 2139889693).
+- **A remote V on the host**: a tandem puppet is an `NPCPuppet` with that
+  bit clear (§13.123) and not in the peers' table: it fires no
+  `isPlayerActivator` area by event or by the level check, and no
+  `activatorRef` area (never the referenced entity). Decision 4 holds by
+  the engine itself. Setting bit 4 on puppets (the multiplayer leftovers'
+  row 3) would make every such area fire for a guest: never.
+- **`questCharacterMount_ConditionType`** (118 waits for V at the wheel:
+  `childIsPlayer` +0x70, `parentRef` +0x78, `role` +0xb4; vtable
+  `0x1448e8cc8`, `0x142ca8550`, 1871783119): the child is the host's local
+  controlled object (player system slot 0x1e0), the parent the referenced
+  vehicle; the mounting system answers. The host's own V only: a guest's
+  puppet at that wheel never satisfies it, and holds the seat until it
+  leaves.
+- **A vehicle in an area** (128: `activatorRef` a vehicle,
+  `isPlayerActivator` false): identity of the host's entity with the one
+  whose activator component crossed the area; the driver is not read. The
+  host's own body of that car counts whoever drives it (a host car handed
+  to a guest, moved by its states: `traffic.md`); a guest's own car is a
+  copy on the host and never does.
+- **`questInventory_ConditionType`** (693 waits: `isPlayer` +0x70,
+  `itemID` +0x74, `itemTag` +0x80, `quantity` +0x88; vtable
+  `0x1448c4888`, `0x142bb7b50`, 1841963711): the owner is resolved to the
+  host's local controlled object (`0x142d2d600`, 1962356991), then
+  `gameTransactionSystem`'s `GetItemQuantity` (`0x141f5d5a0`, 3190495549),
+  by tag or in all. The host's V's inventory alone.
+- **What follows** (`story-audit.md`, finding 8): the areas need no rule;
+  an item tagged `Quest` or a keycard already goes to the host's V
+  whoever looted it (`SharedItem`, `loot.md`), 279 of the 694 waits; the
+  other 415, the wheel and a guest's own car are limits.
+- Not read: `questGatherTriggerCondition`'s own filter (`0x142cf4dc0`),
+  the quest notifiers' channel masks in the sectors.
+- To check in game: a guest's puppet alone in an objective's area,
+  `quest trace on` on the host: nothing moves until the host's V walks
+  in; a guest at the wheel of q304's getaway car before the host: the
+  wait holds until the host's V drives; a guest driving a host car handed
+  over into an area that waits on it: the host's phase moves, with its
+  own car not; a guest looting a body's item tagged `Quest` and one that
+  is not: the first moves the host's wait, the second does not.

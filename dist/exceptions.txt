@@ -116,9 +116,9 @@ contact kerry host  # romance partner: no contact type says so; 2026-11-18; §13
 # ---- Scenes the classifier gets wrong (private: the others' puppets fade
 # out near it; public: shared as any scene). A romance's night is private
 # by a signal, V undressed by the quest (story::PrivateUndressed); these two
-# undress nobody and cast more than the partner (§13.345).
-scene base\quest\side_quests\sq028\scenes\sq028_05_sex.scene private  # Kerry's night on the yacht: no UndressPlayer event, cast kerry, johnny and the yacht (3 actors); 2026-12-13; §13.345
-scene base\quest\side_quests\sq030\scenes\sq030_09_pier.scene private  # Judy's night and the morning on the pier: no UndressPlayer event, cast Judy, Johnny and Evelyn (3 actors); 2026-12-13; §13.345
+# undress nobody and cast more than the partner (§13.347).
+scene base\quest\side_quests\sq028\scenes\sq028_05_sex.scene private  # Kerry's night on the yacht: no UndressPlayer event, cast kerry, johnny and the yacht (3 actors); 2026-12-13; §13.347
+scene base\quest\side_quests\sq030\scenes\sq030_09_pier.scene private  # Judy's night and the morning on the pier: no UndressPlayer event, cast Judy, Johnny and Evelyn (3 actors); 2026-12-13; §13.347
 
 # ---- Quest objects the casting rule gets wrong (story.md): host, only
 # the host's V may use it; allow, a guest's use is asked of the host as any

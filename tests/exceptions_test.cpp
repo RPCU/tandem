@@ -136,7 +136,7 @@ TEST_CASE("the shipped exception file: every line read, the verdicts of 2026-12-
   // What was empty stays empty: no moment, no public scene, no quest object.
   CHECK(list.Keys(Kind::Moment, "watch").empty());
   CHECK(list.Keys(Kind::Moment, "play").empty());
-  // The two nights no signal tells (research story.md §13.345).
+  // The two nights no signal tells (research story.md §13.347).
   CHECK(list.Keys(Kind::Scene, "private") ==
         std::vector<std::string>{R"(base\quest\side_quests\sq028\scenes\sq028_05_sex.scene)",
                                  R"(base\quest\side_quests\sq030\scenes\sq030_09_pier.scene)"});
