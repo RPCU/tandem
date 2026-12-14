@@ -17,9 +17,13 @@ public class TandemHostWorld {
   // Host: said once this session.
   private let m_said: Bool;
   private let m_lastSend: Float;
-  // Guest: the overlay said on, and the entries that would not take.
+  // Guest: the overlay said on, and the entries that would not take (no
+  // such community here: tried again 30 s after, m_refusedAt; said once a
+  // session each, m_refusedSaid).
   private let m_on: Bool;
   private let m_refused: array<Int32>;
+  private let m_refusedAt: array<Float>;
+  private let m_refusedSaid: array<Int32>;
   // Entries switched no faster than one each 0.25 s (m_nextChange), and
   // none while its people are in our world (said once a session).
   private let m_now: Float;
@@ -113,6 +117,9 @@ public class TandemHostWorld {
         this.m_passSaid = false;
         this.m_oursOnlySaid = false;
         this.m_nodesLine = "";
+        ArrayClear(this.m_refused);
+        ArrayClear(this.m_refusedAt);
+        ArrayClear(this.m_refusedSaid);
         if this.m_on {
           this.m_on = false;
           TandemWorldOverlay.OverlayEnd();
@@ -150,7 +157,12 @@ public class TandemHostWorld {
         let index = this.m_entry % entries;
         let phase = "";
         let active = this.EntryActive(world, index, phase);
-        TandemWorldOverlay.HostEntry(index, active, phase);
+        // A community our world does not find now is not said off: the
+        // guest switched an entry it has off when ours was only out of
+        // reach. Its last word stands (none: off, as before).
+        if active || IsDefined(world.GetCommunity(CreateNodeRef(TandemWorldOverlay.EntryRef(index)))) {
+          TandemWorldOverlay.HostEntry(index, active, phase);
+        }
         this.m_entry = (this.m_entry + 1) % entries;
         i += 1;
       }
@@ -447,8 +459,12 @@ public class TandemHostWorld {
     return false;
   }
 
+  // script logic: engine glue (what to do is core's, WantEntry; the rest
+  // guards the engine call: our pace, its people in our world, a community
+  // our world does not find now, tried again later).
   private func ApplyEntry(world: ref<WorldStateSystem>, index: Int32) -> Void {
-    if ArrayContains(this.m_refused, index) || this.m_now < this.m_nextChange {
+    let refused = ArrayFindFirst(this.m_refused, index);
+    if refused >= 0 && this.m_now - this.m_refusedAt[refused] < 30.0 || this.m_now < this.m_nextChange {
       return;
     }
     let phase = "";
@@ -468,10 +484,23 @@ public class TandemHostWorld {
       return;
     }
     if !IsDefined(world.GetCommunity(ref)) {
-      // Not streamed in our world, or not resolved by this ref: said once.
-      ArrayPush(this.m_refused, index);
-      TandemDegraded.Fallback("host entry", s"\(TandemWorldOverlay.EntryRef(index)) \(name): no such community here");
+      // Not streamed in our world, or not resolved by this ref: tried
+      // again 30 s later (we may have come near it), said once.
+      if refused >= 0 {
+        this.m_refusedAt[refused] = this.m_now;
+      } else {
+        ArrayPush(this.m_refused, index);
+        ArrayPush(this.m_refusedAt, this.m_now);
+      }
+      if !ArrayContains(this.m_refusedSaid, index) {
+        ArrayPush(this.m_refusedSaid, index);
+        TandemDegraded.Fallback("host entry", s"\(TandemWorldOverlay.EntryRef(index)) \(name): no such community here");
+      }
       return;
+    }
+    if refused >= 0 {
+      ArrayErase(this.m_refused, refused);
+      ArrayErase(this.m_refusedAt, refused);
     }
     if act == 1 {
       if StrLen(name) == 0 {
