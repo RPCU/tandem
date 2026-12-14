@@ -3048,11 +3048,41 @@ void Endpoint::OurWorldAnew() {
     return;
   }
   // Guest: our new world has no copy of the bags lying in the session (a
-  // resync leaves them out: a copy we kept would come twice). Ours too: our
-  // V is its record's again (progression.md: the join's save given the
-  // record's V, its drops not in it), not the save's.
-  for (const auto &[id, item] : m_worldItems)
-    m_pending.push_back(events::WorldItemAppeared{item});
+  // resync leaves them out: a copy we kept would come twice). Those our V
+  // dropped in the world before wait: their items may be in our pack again
+  // (a save from before the drops), which only the trip home's verdict on
+  // our record tells (OurBagsAnew).
+  m_ownBagsAnew.clear();
+  for (const auto &[id, item] : m_worldItems) {
+    if (item.dropper == m_you && m_droppedTokens.contains(item.token))
+      m_ownBagsAnew.insert(id);
+    else
+      m_pending.push_back(events::WorldItemAppeared{item});
+  }
+  m_droppedTokens.clear();
+}
+
+void Endpoint::OurBagsAnew(bool bags) {
+  if (m_tracer)
+    m_tracer->Invoke("OurBagsAnew", {TraceNumber(bags ? 1 : 0)});
+  const auto waiting = std::exchange(m_ownBagsAnew, {});
+  if (!IsJoined() || m_ended || IsHost())
+    return;
+  for (const auto id : waiting) {
+    const auto it = m_worldItems.find(id);
+    if (it == m_worldItems.end())
+      continue; // taken since
+    if (bags) {
+      m_pending.push_back(events::WorldItemAppeared{it->second});
+      continue;
+    }
+    // Our pack holds them: the bag's copy goes to nobody, by our claim (the
+    // host's order decides, as for any pickup; our game never shows it).
+    const auto stacks = it->second.stacks;
+    for (std::size_t stack = 0; stack < stacks.size(); ++stack)
+      if (stacks[stack].quantity != 0)
+        Send(m_hostPeer, proto::WorldItemTaken{id, static_cast<std::uint8_t>(stack), m_you});
+  }
 }
 
 void Endpoint::KeepWorldItem(const proto::WorldItem &item) {
@@ -4540,10 +4570,14 @@ void Endpoint::DropWorldItem(proto::WorldItem item) {
     return;
   item.id = 0;
   item.dropper = m_you;
-  if (IsHost())
+  if (IsHost()) {
     AddWorldItem(m_you, std::move(item), m_pending);
-  else
-    Send(m_hostPeer, item);
+    return;
+  }
+  // (Bounded as the host's record: AddWorldItem.)
+  if (m_droppedTokens.size() < 256)
+    m_droppedTokens.insert(item.token);
+  Send(m_hostPeer, item);
 }
 
 void Endpoint::TakeWorldItem(proto::WorldItemId id, std::uint8_t stack) {

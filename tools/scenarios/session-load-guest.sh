@@ -17,6 +17,9 @@ expect 'session: our world anew, the welcome told again \(player [0-9]+, 1 other
 expect 'story: joining the host.s story' 15
 expect 'loot: world item [0-9]+ from player [0-9]+ lies at' 15
 expect 'story: GameplayRestriction.NoCombat on, with the host.s moment' 20
+# Our own bags of the world before (none here): the verdict on whose copy is
+# real comes once the trip home has judged our V (progression.md).
+expect 'home: our bags dropped before this load' 30
 reject 'quest: the world before left its quest freeze on'
 reject 'session: starting as join'
 reject 'watchdog: game thread silent'

@@ -195,6 +195,14 @@ public:
   // The stamp the join's save was written with (0: none): the session's
   // record takes it (vrecord::Begin).
   std::uint64_t &VJoinStamp() { return m_vjoinStamp; }
+  // The session's record file in force as the last load began ("" none):
+  // the bags our V dropped before it are real only if that record is given
+  // at this load (progress::OwnBagsReal).
+  std::string &VBagsRecord() { return m_vbagsRecord; }
+  // The lockers' items owed by the record given at this load (it goes on in
+  // the session: the script's lockers were forgotten at the load, these are
+  // kept in every write of it; vrecord::LockerKept).
+  std::vector<vrecord::LockerKept> &VLockersCarried() { return m_vlockersCarried; }
   // The held record last said to the player (once a game run each).
   std::string &VHeldSaid() { return m_vheldSaid; }
   // The records not applied on disk, each its own file (read at a load,
@@ -266,6 +274,8 @@ private:
   vrecord::Hand m_vhand;
   vrecord::Stamps m_vstamps;
   std::uint64_t m_vjoinStamp{};
+  std::string m_vbagsRecord;
+  std::vector<vrecord::LockerKept> m_vlockersCarried;
   std::string m_vheldSaid;
   std::vector<vrecord::Shelved> m_vshelf;
   vrecord::Snapshot m_vloaded;

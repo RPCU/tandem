@@ -286,6 +286,11 @@ public:
   // on here while the scripts know nothing of it, and they learn a session
   // only from its welcome. Net thread: taken once, the welcome told again.
   bool TakeWorldAnew() { return m_worldAnew.exchange(false); }
+  // Game thread: after such a load, whose copy of the items in the bags our
+  // V dropped before it is real (TandemWorldOverlay.OwnBagsAnew). Net
+  // thread: taken once (-1: nothing said), Endpoint::OurBagsAnew.
+  void SetOwnBagsAnew(bool bags) { m_ownBagsAnew.store(bags ? 1 : 0); }
+  int TakeOwnBagsAnew() { return m_ownBagsAnew.exchange(-1); }
 
   // Game thread (co-op menu): what the next session is. A running session
   // stops first; scripts start the new one (Start) when a game is loaded.
@@ -1021,6 +1026,7 @@ private:
   std::vector<std::pair<proto::PropPush, std::uint64_t>> m_pushInbox; // m_lock: when it came
   std::atomic<proto::PlayerId> m_you{0};
   std::atomic<bool> m_worldAnew{false};
+  std::atomic<int> m_ownBagsAnew{-1};
   std::atomic<std::uint64_t> m_fractureRecord{0};
   std::vector<proto::NpcAnim> m_npcAnimsIn;                                             // m_lock
   std::vector<proto::NpcShot> m_npcShotsIn;                                             // m_lock

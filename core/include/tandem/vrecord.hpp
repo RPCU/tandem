@@ -118,6 +118,18 @@ std::string Mismatch(const Snapshot &loaded, const Snapshot &baseline);
 // tests/vrecord_test.cpp holds them equal).
 inline constexpr std::string_view kGame = "2.51";
 
+// An item our V took back in the session from a security locker filled
+// before it, and no longer has (sold, dropped, traded): the locker of our
+// own save still holds it, so the trip home takes it out of that locker
+// once it is in our world (VRecord.reds; progression.md, "Not carried").
+struct LockerKept {
+  std::uint64_t locker{}; // the locker's entity id (a placed device: the same in every load)
+  std::uint64_t record{};
+  std::uint32_t seed{};
+  std::int32_t count{};
+  friend bool operator==(const LockerKept &, const LockerKept &) = default;
+};
+
 // The record as written beside tandem.ini: the session it came from, its
 // baseline, the V now, the ledger's lines noted in the session (the
 // story system's own text, given back as they were), and whether it was
@@ -129,6 +141,7 @@ struct Record {
   std::uint64_t session{};
   Snapshot baseline, now;
   std::vector<std::string> ledger;
+  std::vector<LockerKept> lockers;
   bool applied{};
   // `session` is a stamp a save may carry (version 4 on).
   bool stamped{true};

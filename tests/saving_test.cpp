@@ -124,14 +124,29 @@ TEST_CASE("saves' tick: the offer after clean, each action's notice, the checkpo
   // The trip home needs a save of our own world on disk. A world loaded for
   // the join is one only when the game has a checkpoint of its playthrough:
   // a new V made for the join has none.
-  CHECK(progress::OwnSaveOnDisk(true, 0, true, true));
-  CHECK_FALSE(progress::OwnSaveOnDisk(true, 0, true, false));
+  CHECK(progress::OwnSaveOnDisk(true, 0, true, false, true));
+  CHECK_FALSE(progress::OwnSaveOnDisk(true, 0, true, false, false));
   // A join from in game: by its save's word alone.
-  CHECK(progress::OwnSaveOnDisk(true, 1, false, false));
-  CHECK_FALSE(progress::OwnSaveOnDisk(true, 0, false, true));
-  CHECK_FALSE(progress::OwnSaveOnDisk(true, -1, false, true));
+  CHECK(progress::OwnSaveOnDisk(true, 1, false, false, false));
+  CHECK_FALSE(progress::OwnSaveOnDisk(true, 0, false, false, true));
+  CHECK_FALSE(progress::OwnSaveOnDisk(true, -1, false, false, true));
   // A test game never saves: its disk is its own world.
-  CHECK(progress::OwnSaveOnDisk(false, 0, false, false));
+  CHECK(progress::OwnSaveOnDisk(false, 0, false, false, false));
+  // A world loaded inside the session: that save is on disk, as a menu
+  // join's (its playthrough's checkpoint).
+  CHECK(progress::OwnSaveOnDisk(true, 0, false, true, true));
+  CHECK_FALSE(progress::OwnSaveOnDisk(true, 0, false, true, false));
+
+  // A guest's load inside the session: its bags of the world before are
+  // real only when the loaded V is given the record they left.
+  CHECK(progress::OwnBagsReal(true, "vrecord-5.txt", "vrecord-5.txt"));
+  // Another save loaded (the record held: nothing given).
+  CHECK_FALSE(progress::OwnBagsReal(false, "", "vrecord-5.txt"));
+  // An earlier session's record given: its V had the items back.
+  CHECK_FALSE(progress::OwnBagsReal(true, "vrecord-3.txt", "vrecord-5.txt"));
+  // host_world off, or no record in force: the pack is a save's.
+  CHECK_FALSE(progress::OwnBagsReal(true, "vrecord-5.txt", ""));
+  CHECK_FALSE(progress::OwnBagsReal(false, "", ""));
 
   CHECK(progress::NoticeOf(LeaveAction::SaveFailed, false, 0) == LeaveNotice::Failed);
   CHECK(progress::NoticeOf(LeaveAction::SaveFailed, true, 0) == LeaveNotice::None);

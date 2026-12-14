@@ -71,6 +71,10 @@ TEST_CASE("v record: its file, written and read back; a cut one is none") {
   // refused after a crash, 2026-11-29: hostworld-crash).
   record.baseline.loadout["11 0"] = {0x2a2d6e4f8bull, 0x44d8cc83u};
   record.now.loadout["15 2"] = {0x1dce69a3aaull, 0};
+  // What a locker of our save still holds that our V took back and sold.
+  record.lockers = {
+      {.locker = 0xF00DCAFE12345678ull, .record = 0x2a2d6e4f8bull, .seed = 7, .count = 1},
+      {.locker = 0xF00DCAFE12345678ull, .record = 0x1dce69a3aaull, .count = 3}};
   const auto text = Write(record);
   const auto back = Read(text);
   REQUIRE(back.has_value());
@@ -85,6 +89,10 @@ TEST_CASE("v record: its file, written and read back; a cut one is none") {
   CHECK_FALSE(Read("tandem-vrecord 2\nbase slot 2a 44\nend\n").has_value());
   CHECK_FALSE(Read("tandem-vrecord 2\nbase slot 11 0 2a 1ffffffff\nend\n").has_value());
   CHECK_FALSE(Read("tandem-vrecord 2\nbase slot 11 0 2a x\nend\n").has_value());
+  // A locker line short of a word, or of no count: refused.
+  CHECK(Read("tandem-vrecord 2\nlocker 1 2a 0 1\nend\n").has_value());
+  CHECK_FALSE(Read("tandem-vrecord 2\nlocker 1 2a 0\nend\n").has_value());
+  CHECK_FALSE(Read("tandem-vrecord 2\nlocker 1 2a 0 0\nend\n").has_value());
   record.applied = true;
   CHECK(Read(Write(record))->applied);
 }

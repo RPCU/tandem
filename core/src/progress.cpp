@@ -411,8 +411,13 @@ bool AsksGameLocks(bool guest, LeaveStep step) { return !guest && step == LeaveS
 
 bool OffersSave(bool wanted, LeaveMode mode) { return !wanted && mode == LeaveMode::Stay; }
 
-bool OwnSaveOnDisk(bool savesOn, std::int32_t joinSaved, bool heldEarly, bool checkpoint) {
-  return !savesOn || joinSaved > 0 || (heldEarly && checkpoint);
+bool OwnBagsReal(bool given, std::string_view givenFile, std::string_view inForce) {
+  return given && !inForce.empty() && givenFile == inForce;
+}
+
+bool OwnSaveOnDisk(bool savesOn, std::int32_t joinSaved, bool heldEarly, bool loadedInSession,
+                   bool checkpoint) {
+  return !savesOn || joinSaved > 0 || ((heldEarly || loadedInSession) && checkpoint);
 }
 
 LeaveNotice NoticeOf(LeaveAction action, bool wanted, std::uint32_t left) {

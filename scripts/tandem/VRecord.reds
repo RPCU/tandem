@@ -55,6 +55,17 @@ public class TandemVRecord {
   private let m_outSeed: array<Uint32>;
   private let m_outCount: array<Int32>;
   private let m_outLeft: array<Int32>;
+  // ...and the locker each came from (its entity id's hash).
+  private let m_outLocker: array<Uint64>;
+  // At home: when our save's lockers were last looked at (TakeFromLockers).
+  private let m_lockersAt: Float;
+  // This load's verdict on our bags of the world before it is said.
+  private let m_bagsSaid: Bool;
+  // This world was loaded inside our session as a guest (the pause menu's
+  // load): that save is our own world on disk; and the V as it loaded is
+  // read as the baseline at the first settled read (`m_loadBaseline`).
+  private let m_loadedInSession: Bool;
+  private let m_loadBaseline: Bool;
 
   public func Start(game: GameInstance, story: ref<TandemStorySystem>) -> Void {
     this.m_game = game;
@@ -71,6 +82,9 @@ public class TandemVRecord {
     this.m_giveLock = false;
     ArrayClear(this.m_dataItems);
     this.m_dataNext = 0;
+    this.m_bagsSaid = false;
+    this.m_loadedInSession = TandemNative.You() != 0u && !TandemNative.IsHost();
+    this.m_loadBaseline = false;
     this.ForgetLockers();
     // A world was loaded: the host's world went with the old one; a record
     // not applied waits for its V (once this world plays).
@@ -123,7 +137,7 @@ public class TandemVRecord {
     // world (progress::OwnSaveOnDisk).
     let handler = GameInstance.GetSystemRequestsHandler();
     let checkpoint = IsDefined(handler) && handler.HasLastCheckpoint();
-    let loadedForJoin = TandemSaveRules.OwnSaveOnDisk(TandemWorldOverlay.SavesOn(), this.m_joinSaved, heldEarly, checkpoint);
+    let loadedForJoin = TandemSaveRules.OwnSaveOnDisk(TandemWorldOverlay.SavesOn(), this.m_joinSaved, heldEarly, this.m_loadedInSession, checkpoint);
     // Settling after a load: our V as loaded, read once it plays and again
     // each second until core gives or holds the record (a V read on its
     // first frames differs from the one that plays on: progress::Home,
@@ -131,6 +145,14 @@ public class TandemVRecord {
     if playing && TandemWorldOverlay.HomeStep() == 3 && TandemWorldOverlay.RecordPending() && (this.m_loadedAt < 0.0 || now - this.m_loadedAt >= 1.0) {
       this.m_loadedAt = now;
       this.Snapshot(2);
+      // A load inside the session: the V as it loaded, before anything it
+      // earns while the record is judged (up to kHomeHeldAfter), is the
+      // baseline of a record begun for it (another save's: the session's
+      // record held). Read after that, those gains were in no record.
+      if this.m_loadedInSession && !this.m_loadBaseline {
+        this.m_loadBaseline = true;
+        this.Snapshot(0);
+      }
     }
     // A test game never saves (Save counts it written): its own lock, there
     // until it ends, blocks nothing (the trip home waited 120 s for it,
@@ -163,7 +185,10 @@ public class TandemVRecord {
         // our V at home). One given at this load forgot them at the load.
         let continues = TandemWorldOverlay.RecordContinues();
         if !continues {
-          this.Snapshot(0);
+          // (A load inside the session read its baseline as it loaded.)
+          if !this.m_loadBaseline {
+            this.Snapshot(0);
+          }
           this.ForgetLockers();
         }
         // The host's world applies: an earlier session's `host world` (its
@@ -221,8 +246,27 @@ public class TandemVRecord {
       default:
         break;
     }
+    // A load inside the session: once the trip home has said whose our V is
+    // (settled, given or held), whose copy of the items in the bags our V
+    // dropped before the load is real (progression.md, "Own bags after a
+    // load"; Endpoint::OurBagsAnew).
+    let step = TandemWorldOverlay.HomeStep();
+    if !this.m_bagsSaid && guest && playing && step != 3 && step != 4 {
+      this.m_bagsSaid = true;
+      if TandemWorldOverlay.OwnBagsAnew() {
+        TandemNative.Log("home: our bags dropped before this load are real (our V is given the record they left)");
+      } else {
+        TandemNative.Log("home: our bags dropped before this load (if any) go to nobody: our pack is a save's, from before them");
+      }
+    }
     for used in TandemStreaming.TakeStreamed(TandemStreamKind.SecurityLocker()) {
       this.LockerUsed(used.entity, used.attached);
+    }
+    // Our save's lockers: what our V took back from them in co-op and no
+    // longer has goes, each locker once it is in our world (every 2 s).
+    if !guest && now - this.m_lockersAt >= 2.0 && IsDefined(story) && story.LockersKept() > 0 {
+      this.m_lockersAt = now;
+      story.TakeFromLockers();
     }
     // Home: the record's items set back, a round a second.
     if this.m_fixRound > 0 && now >= this.m_fixAt {
@@ -813,6 +857,8 @@ public class TandemVRecord {
         }
         i += 1;
       }
+      this.SnapHeld();
+      this.KeptInLockers();
     }
     if which != 2 {
       let vehicles = TandemGarage.Unlocked(this.m_game);
@@ -854,6 +900,63 @@ public class TandemVRecord {
     }
   }
 
+  // The V now: what our V holds out of its inventory for a trade's table
+  // (Trade.reds: taken as it agreed, until the host's word) is still its
+  // own. Our game ending before that word (a crash) comes home with it, as
+  // the trade, never committed without our agreement's word, closes for
+  // the other side (trade.md, "Integrity"). Each item with the stats and
+  // parts the table carries.
+  private func SnapHeld() -> Void {
+    let count = TandemTrade.TradeItemCount(4);
+    let i = 0;
+    while i < count {
+      let item = TandemTrade.TradeItemAt(4, i);
+      // (One taken back from a locker of before: that locker's at home.)
+      let quantity = item.quantity - this.TakeOut(item.record, item.seed, item.quantity);
+      if quantity > 0 {
+        TandemWorldOverlay.SnapItem(1, item.record, item.seed, quantity);
+      }
+      if item.seed != 0u {
+        TandemWorldOverlay.SnapItemData(1, item.record, item.seed);
+        let s = 0;
+        while s < item.stats {
+          let stat = TandemTrade.TradeStatAt(4, i, s);
+          TandemWorldOverlay.SnapItemStat(1, item.record, item.seed, stat.stat, stat.value);
+          s += 1;
+        }
+        let p = 0;
+        while p < item.parts {
+          let part = TandemTrade.TradePartAt(4, i, p);
+          TandemWorldOverlay.SnapItemPart(1, item.record, item.seed, part.slot, part.record, part.seed);
+          p += 1;
+        }
+      }
+      i += 1;
+    }
+    let money = TandemTrade.TradeMoney(4);
+    if money > 0 {
+      let player = GetPlayer(this.m_game);
+      TandemWorldOverlay.SnapMoney(1, GameInstance.GetTransactionSystem(this.m_game).GetItemQuantity(player, MarketSystem.Money()) + money);
+    }
+  }
+
+  // What a locker filled before the session gave back and our V no longer
+  // has (sold, dropped, traded: what the snapshot had left to count out):
+  // our save's locker still holds it, so the record tells home to take it
+  // out of that locker (Story.reds TakeFromLockers), else it would be both
+  // gone and kept (until 2026-12-15).
+  private func KeptInLockers() -> Void {
+    TandemWorldOverlay.RecordLockerClear();
+    let i = 0;
+    let size = Min(ArraySize(this.m_outLocker), ArraySize(this.m_outLeft));
+    while i < size {
+      if this.m_outLeft[i] > 0 {
+        TandemWorldOverlay.RecordLocker(this.m_outLocker[i], this.m_outRecord[i], this.m_outSeed[i], this.m_outLeft[i]);
+      }
+      i += 1;
+    }
+  }
+
   // ---- security lockers (Lockers) ----
   // A club's or a venue's security locker takes our V's weapons and quick
   // slot items into its own inventory (DisarmComponent.DisarmOwner) until
@@ -886,7 +989,7 @@ public class TandemVRecord {
       let k = 0;
       let size = Min(ArraySize(records), Min(ArraySize(seeds), ArraySize(counts)));
       while k < size {
-        this.CountOut(records[k], seeds[k], counts[k]);
+        this.CountOut(locker.hash, records[k], seeds[k], counts[k]);
         k += 1;
       }
       if size > 0 {
@@ -901,19 +1004,20 @@ public class TandemVRecord {
   }
 
   // Counted out of the V now from here on (Lockers).
-  private func CountOut(record: TweakDBID, seed: Uint32, count: Int32) -> Void {
+  private func CountOut(locker: Uint64, record: TweakDBID, seed: Uint32, count: Int32) -> Void {
     if count <= 0 {
       return;
     }
     let i = 0;
     let size = ArraySize(this.m_outRecord);
     while i < size {
-      if this.m_outRecord[i] == record && this.m_outSeed[i] == seed {
+      if this.m_outRecord[i] == record && this.m_outSeed[i] == seed && this.m_outLocker[i] == locker {
         this.m_outCount[i] += count;
         return;
       }
       i += 1;
     }
+    ArrayPush(this.m_outLocker, locker);
     ArrayPush(this.m_outRecord, record);
     ArrayPush(this.m_outSeed, seed);
     ArrayPush(this.m_outCount, count);
@@ -994,6 +1098,7 @@ public class TandemVRecord {
     ArrayClear(this.m_heldRecord);
     ArrayClear(this.m_heldSeed);
     ArrayClear(this.m_heldCount);
+    ArrayClear(this.m_outLocker);
     ArrayClear(this.m_outRecord);
     ArrayClear(this.m_outSeed);
     ArrayClear(this.m_outCount);
@@ -1036,6 +1141,9 @@ public class TandemVRecord {
     let story = this.m_story;
     if count > 0 && IsDefined(story) {
       story.LedgerFromRecord(words);
+    }
+    if IsDefined(story) {
+      story.LockersFromRecord();
     }
     TandemNative.Log(s"home: our V's gains given back: \(count) ledger words now; its XP, development and items round by round");
     this.m_fixRound = 1;
