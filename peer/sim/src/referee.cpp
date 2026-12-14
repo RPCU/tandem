@@ -3005,11 +3005,15 @@ void Referee::Tick(std::uint64_t nowUs) {
     // datagrams, never resent (sim-fuzz --players 4, seed 7019: a chaos
     // guest left, its goodbye lost too, and came back under its id; seed
     // 5019: the host quit as it relayed a body, its goodbye to us lost
-    // too). Its takeover, its leave or the session's end forgets the entry;
-    // a word from it after the body and no cast is told.
+    // too). Its last datagrams may still land after the body (its states;
+    // the cast, reliable, lost with no game left to resend it): a game that
+    // plays says something every frame, so one quiet for a second is taken
+    // for gone as well. Its takeover, its leave or the session's end forgets
+    // the entry; a game that goes on talking and never casts it is told.
     const auto sender = m_host ? early.first.first : m_hostPlayer;
-    if (const auto heard = m_heardUs.find(sender);
-        heard == m_heardUs.end() || heard->second <= early.second)
+    if (const auto heard = m_heardUs.find(sender); heard == m_heardUs.end() ||
+                                                   heard->second <= early.second ||
+                                                   nowUs - heard->second > 1'000'000)
       return false;
     Add("listen.not-cast", std::format("player {} sent npc {}'s body or face, not of its scene",
                                        early.first.first, early.first.second));

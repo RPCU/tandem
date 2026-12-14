@@ -700,8 +700,10 @@ twitches (State) before the `NpcSpawn` (Event) that showed a rebuilt
 guest's old NPC to it again (`authority.not-shared`, seed 5019); a seat
 (Event) resent after the car's `VehicleState` (State,
 `authority.vehicle-not-yours`, seed 7024); a body relayed by a host that
-quit, its cast and goodbye lost (`listen.not-cast`: a guest waits on a
-silent host now, as the host on a silent owner); a device hack judged by
+quit, or by a guest that left, its cast and goodbye lost, its last states
+landing after the body (`listen.not-cast`: a guest waits on a silent host
+now, as the host on a silent owner, and a game quiet for a second is taken
+for gone); a device hack judged by
 the host as it came, after the other's ran out, its start before
 (`authority.device-held`); seed 7024's "the host asks us to hand over
 vehicle 0x1000001, which player 1 runs" (once in 105 runs): the host's car,
