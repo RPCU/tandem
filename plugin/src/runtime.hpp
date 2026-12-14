@@ -542,6 +542,11 @@ public:
   // Guest: the host's NPCs, net -> game (events queued; states feed the
   // tracks of kNpcPuppetBase + npc).
   void SubmitNpcSpawn(const proto::NpcSpawn &spawn);
+  // The lowest counter (an NPC id's low 24 bits, regions::MakeNpcId) no
+  // spawn of ours has used: the scripts' first after a save loaded inside
+  // the session (new scripts, counting from 1) is no id said before. Never
+  // lowered: a reused id is someone else's.
+  std::uint32_t NpcIdFloor();
   void SubmitNpcGone(const proto::NpcGone &gone);
   void SubmitNpcHealth(const proto::NpcHealth &health); // host
   void SubmitNpcHit(const proto::NpcHit &hit);          // guest
@@ -1021,6 +1026,7 @@ private:
   std::vector<std::pair<proto::PropPush, std::uint64_t>> m_pushInbox; // m_lock: when it came
   std::atomic<proto::PlayerId> m_you{0};
   std::atomic<bool> m_worldAnew{false};
+  std::uint32_t m_npcIdFloor{1}; // m_lock (NpcIdFloor)
   std::atomic<std::uint64_t> m_fractureRecord{0};
   std::vector<proto::NpcAnim> m_npcAnimsIn;                                             // m_lock
   std::vector<proto::NpcShot> m_npcShotsIn;                                             // m_lock
