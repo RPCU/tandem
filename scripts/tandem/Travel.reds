@@ -18,7 +18,9 @@
 //   a short hop next to them; close by, the hop alone (a teleport).
 // - The regroup action: the world map's marker of a player (Markers.reds),
 //   held like a fast travel point ("Join NAME"), brings us to them the same
-//   way. Fast travel locks (combat, a vehicle, a quest) block it too.
+//   way. Fast travel locks (combat, a vehicle, the police, a call, a quest
+//   of the host's) block it too; a guest's own quest locks do not: its
+//   story waits in the session (story::JoinHeldBy).
 // - The story's "offer to join" (a far guest when a scene starts) calls
 //   TandemTravel.OfferRegroup(game, player, 2, title).
 // - The arrival: a join chosen in the co-op menu (TandemNative.ChooseArrival)
@@ -441,7 +443,7 @@ public class TandemTravel {
       return false;
     }
     let travel = this.FastTravel();
-    if !IsDefined(travel) || !travel.IsFastTravelEnabled() {
+    if !IsDefined(travel) || IsNameValid(travel.TandemJoinLock()) {
       return false;
     }
     this.m_along = offer;
@@ -814,11 +816,16 @@ public class TandemTravel {
       return false;
     }
     let name = this.NameOf(player);
-    // The game's own locks (combat, a vehicle, a quest) hold for us too.
-    if !travel.IsFastTravelEnabled() {
+    // The game's own locks hold for us too (combat, a vehicle, the police, a
+    // call; a quest's of our game's), but our own story's while it waits in
+    // the session: no quest of ours runs to lift them (story::JoinHeldBy).
+    if IsNameValid(travel.TandemJoinLock()) {
       this.Notice("Travel-Blocked", 4.0);
       TandemNative.Log(s"travel: cannot join \(name): fast travel is locked here (\(travel.TandemLocks()))");
       return false;
+    }
+    if !travel.IsFastTravelEnabled() {
+      TandemNative.Log(s"travel: our own fast travel locks are on (\(travel.TandemLocks()): our story's, held in the session): not for a join");
     }
     this.m_joinAt = at;
     this.m_joinYaw = yaw;
@@ -1084,7 +1091,7 @@ public class TandemTravel {
   }
 
   // tools/game.sh cmd: regroup [PLAYER] | regroup accept | regroup decline |
-  // regroup offer | travel
+  // regroup offer | regroup lock | regroup unlock | travel
   public func Command(command: String) -> Void {
     if Equals(command, "travel") {
       this.TravelSomewhere();
@@ -1094,6 +1101,12 @@ public class TandemTravel {
       this.Decline();
     } else if Equals(command, "regroup offer") {
       this.Offer(0u, 1, "");
+    } else if Equals(command, "regroup lock") || Equals(command, "regroup unlock") {
+      // (test) a fast travel lock of a quest's on our game, as a save made
+      // inside a mission holds (regroup-own-lock); `unlock` lifts it.
+      let lock = Equals(command, "regroup lock");
+      FastTravelSystem.ManageFastTravelLock(!lock, n"tandem_test_lock", this.m_game);
+      TandemNative.Log(s"travel: (test) our quest's fast travel lock \(lock ? "on" : "off")");
     } else if StrBeginsWith(command, "regroup jump ") {
       // (test) regroup jump X Y Z: our V taken there as a quest's teleport
       // would (no travel of ours to explain it).
@@ -1208,6 +1221,21 @@ private final func RefreshInputHints() -> Void {
   evt.targetHintContainer = n"WorldMapInputHints";
   evt.AddInputHint(data, ours);
   this.QueueEvent(evt);
+}
+
+// The first lock on our fast travel that holds a join of another player
+// (n"None": none): story::JoinHeldBy, our story frozen or not (a guest's
+// own quest locks wait with its story: story-audit.md, finding 7).
+@addMethod(FastTravelSystem)
+public final const func TandemJoinLock() -> CName {
+  let frozen = TandemStory.Frozen();
+  for lock in this.m_fastTravelLocks {
+    let reason = lock.lockReason;
+    if TandemStory.JoinHeldBy(NameToString(reason), frozen) {
+      return reason;
+    }
+  }
+  return n"None";
 }
 
 // Every lock on our fast travel by its reason (InCombat, InVehicle,

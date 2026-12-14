@@ -26,8 +26,12 @@
   to them within 1.5 km, then a visible hop of up to 150 m); within 40 m
   the hop alone. The last metres after a loading screen are a hop too,
   behind another loading screen when they walked on more than 40 m
-  (scenario `regroup-hidden`). The game's fast travel locks (combat, a
-  vehicle, quests) block joining too. The regroup action: a player's marker
+  (scenario `regroup-hidden`). The game's fast travel locks block joining
+  too: a moment's (`InCombat`, `InVehicle`, `PreventionSystem`, the
+  phone's `PhoneCall_Restriction`) always, a quest's unless it is a frozen
+  guest's own, which no quest of its runs to lift in the session
+  (`story::JoinHeldBy`, `FastTravelSystem.TandemJoinLock`; 2026-12-14, not
+  run in game; scenario `regroup-own-lock`). The regroup action: a player's marker
   on the world map, held like a fast travel point ("Join NAME"), joins them
   the same way; so does the player's "Join NAME" row in the game's phone,
   and its "Ask NAME to join you" is an offer of reason 1 (asked) to that

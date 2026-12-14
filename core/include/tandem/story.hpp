@@ -597,6 +597,16 @@ bool PrivateUndressed(bool undressed, std::int32_t tier);
 // menu, which detaches no player (a host kept hosting from it), or loads
 // the save before the point of no return under the session.
 bool CreditsEndSession(bool credits, bool inSession);
+// Whether a lock on our own fast travel (FastTravelSystem's list, by its
+// reason) holds a join of another player: a regroup's offer, being taken
+// along, a player's map marker. A moment that passes always does (InCombat,
+// InVehicle, PreventionSystem, the phone's PhoneCall_Restriction: the game's
+// own, final.reds 2.51:232261, :62349, :141864). Any other reason is a
+// quest's: it holds unless our own story waits in the session (a frozen
+// guest's), where the quest that put it never runs to lift it: a far guest
+// saved inside a mission could never join the host a quest teleported away
+// (story-audit.md, finding 7). The arrival ignores it the same way.
+bool JoinHeldBy(std::string_view reason, bool storyFrozen);
 
 // The journal (gameJournalEntryState: 0 Undefined, 1 Inactive, 2 Active, 3
 // Succeeded, 4 Failed; -1 not in our game). Undefined, Inactive and not in
