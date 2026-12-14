@@ -1052,7 +1052,8 @@ bool Endpoint::OnOwnerMessage(net::PeerId peer, proto::PlayerId player,
             return true;
           },
           [&](const proto::NpcHold &hold) {
-            if (!owns(hold.npc))
+            // (A hold by a player that left: SendNpcHold's rule.)
+            if (!owns(hold.npc) || !HoldsNow(hold))
               return true;
             if (hold.player == proto::kNoPlayer)
               m_npcHolds.erase(hold.npc);
