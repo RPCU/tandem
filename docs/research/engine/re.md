@@ -782,3 +782,30 @@ imm32` (`Handle_DecWeakRef` 42 times, `Memory_Vault_Free` 7,
     plugin's load (`EMainReason::Load`), before a world or a population
     job exists. The run of 2026-12-11 on 2.51 had every engine feature
     on (32, none off): the post-hook check passed there. [2.51-offline]
+
+### 13.349 A save loaded in game: every script system made anew, no player detach (2026-12-14, the 2.51 exe 3.0.88.65183 read offline; a 2.50 play session's log of 2026-11-23)
+
+- `gameScriptableSystemsContainer` (instance vtable `0x1447b22b0`):
+  `OnWorldAttached` (slot 0x110, `0x142121b90`) calls `0x142121750`
+  when the game instance's state byte (+0xC0 of the object at +0x40) is
+  4 or 5; that function releases every handle of the systems array
+  (+0x58, count +0x64: `0x140288de0` on each 16-byte handle, count set
+  to 0), then for each class the type system lists under
+  `gameScriptableSystem` calls `rtti::ClassType::CreateObject`
+  (`0x1402feb60`). A script system's fields are its new instance's
+  defaults after a load; only `persistent` ones come back (from the
+  save). `OnWorldDetached` (slot 0x120, `0x142121bb0`) calls each
+  system's script `OnDetach` and empties its request queue (+0x44), so a
+  `PlayerDetachRequest` the player puppet's `OnDetach` queued
+  (final-2.51.reds:45178) is dropped: `OnPlayerDetach` does not run on
+  a load. [2.51-offline]
+- In game (2.50, build 99014b34, a host's load in a session): no "left
+  the game" (`TandemSystem.OnPlayerDetach`), "in game, body 2" again
+  with no "session: starting" (`BeginSession` on a new instance,
+  `Runtime::Start` a no-op: the net thread ran on, its player count
+  every 10 s through the load), and after it no "story: hosting the
+  story" and no line of player 2's puppet while its states kept coming.
+  [2.5-verified]
+- For tandem: the session outlives a load and the scripts do not.
+  `Runtime::Start` called again is the sign; the welcome is told again
+  (`net_thread.cpp`, `Story::WorldAnew`; architecture `story.md`, "Inside the plugin").

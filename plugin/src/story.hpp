@@ -57,6 +57,12 @@ public:
 
   // Game thread: the session as the story script sees it (from TakeInbound).
   void Note(const StoryInbound &inbound);
+  // Game thread: our game loaded a save while the session ran on
+  // (Runtime::Start). A guest's own part of the session was its old
+  // world's: forgotten, nothing taken off or put back (the world that
+  // plays has none of it); the host's sets stay. Our own stages and sets
+  // go on: their next samples say what ended with the old world.
+  void WorldAnew();
   proto::PlayerId You() const { return m_you; }
   proto::PlayerId Host() const { return m_host; }
   const std::set<proto::PlayerId> &Others() const { return m_others; }

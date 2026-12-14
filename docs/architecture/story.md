@@ -129,16 +129,32 @@ and plan: [`story-coop.md`](story-coop.md).
     (`TandemDialogue.HostAnew`, `PhoneSystem.TandemSayIdle`): what the
     world before had up ends on the guests; a guest ignores the end of a
     call it does not show. A hub already open then (the host begins to
-    host in a dialogue) is read from the board and sent at once. A guest
-    that loads a save inside the session has its holds and its watch
-    decided anew (`TandemStorySystem.Reloaded`, core `Posture::Reload`,
-    `Restrictions::Reload`: the V that plays wears none of them), and
-    every game hears the others' flags again after its own load (a
-    watcher parked out of sight). A world that begins with the plugin's
-    quest freeze still on from the one before (`WorldAnew`) ends it when
-    no session goes on (a menu join's world exited before the welcome
-    left the next, solo one frozen in silence) and, in a guest's session
-    that goes on, keeps it and drops the old world's held signals.
+    host in a dialogue) is read from the board and sent at once. A save
+    loaded inside the session (the pause menu's, the host's death screen
+    after a lost session) keeps the session: the engine makes every
+    script system anew at the world's attach and drops the player's
+    detach (research §13.349), so `Runtime::Start`, called again by the
+    new `TandemSystem`, tells the scripts the session again: the welcome
+    and every player present, and a guest's story as its record has it
+    (`Endpoint::StoryNow`: journal, call, hub, scene, restrictions,
+    prefabs, activities, the host's world). The new story system hosts
+    anew (`HostStart`, its journal's snapshot) or joins again
+    (`GuestJoin`); a guest's own part of the old world is forgotten,
+    nothing taken off or put back (`Story::WorldAnew`: core
+    `Restrictions::Reload`, `Posture::Reload`, `prefabs::Mirror::Reload`,
+    `openworld::Mirror::Reload`, the replay from nothing so the scene is
+    cast anew). Before 2026-12-14 none of this reached a script (round
+    two's `TandemStorySystem.Reloaded` read the old instance's fields, so
+    never ran): after
+    any load in a session the host spawned no guest's puppet and hosted
+    no story, a guest's story stopped and its quest freeze ended (a play
+    session's log of 2026-11-23; read offline, not run). A world that
+    begins with the plugin's quest freeze still on from the one before
+    (`WorldAnew`) ends it when no session goes on (a menu join's world
+    exited before the welcome left the next, solo one frozen in silence)
+    and, in a guest's session that goes on (`TandemNative.You`, not a
+    field: the system is new), keeps it with saving locked and drops the
+    old world's held signals.
     Texts come through the journal; a guest's reply goes to the host,
     which applies it if it is a reply (`JournalPhoneChoiceEntry`) still
     open (first reply wins).

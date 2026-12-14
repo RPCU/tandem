@@ -72,6 +72,10 @@ public class TandemRevive {
   private let m_lost: Bool;
   private let m_lossesSeen: Int32;
   private let m_backInSession: Bool;
+  // Since the loss, the host's V was seen not up: up again, the host has
+  // reloaded. Its reload keeps the session (research §13.349): no welcome
+  // comes to us, its V comes back.
+  private let m_hostDownSeen: Bool;
   // Someone reviving us, since when: the one our bar shows. With more
   // players, everyone reviving us (the bar goes to the next when its
   // reviver stops), and since when.
@@ -703,11 +707,16 @@ public class TandemRevive {
     return false;
   }
 
-  // Guest: the host reloaded and we are back in its session: up beside the
-  // host's V once it is up and seen.
+  // Guest: the host reloaded and we are back in its session (joined again,
+  // or its V up again after we saw it down: a load keeps the session): up
+  // beside the host's V once it is up and seen.
   private func AfterLoss(player: ref<PlayerPuppet>) -> Void {
     let hostAt = TandemNative.RemotePosition(1u);
-    if TandemReviveRules.BackAfterLoss(this.m_backInSession, TandemNative.RemoteLife(1u), hostAt.W) {
+    let hostLife = TandemNative.RemoteLife(1u);
+    if hostLife != 0 {
+      this.m_hostDownSeen = true;
+    }
+    if TandemReviveRules.BackAfterLoss(this.m_backInSession || this.m_hostDownSeen, hostLife, hostAt.W) {
       this.Respawn(player, 1u, "the host reloaded");
     }
   }
@@ -1693,6 +1702,7 @@ public class TandemRevive {
     } else {
       this.m_lost = true;
       this.m_backInSession = false;
+      this.m_hostDownSeen = false;
       this.Notice(SimpleMessageType.Negative, "Revive-WaitHost", this.NameOf(1u));
     }
   }

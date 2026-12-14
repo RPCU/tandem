@@ -39,11 +39,24 @@ Runtime &Runtime::Get() {
 
 void Runtime::Start(proto::Body body) {
   bool guest = false;
+  bool anew = false;
   {
     std::lock_guard _(m_lock);
-    if (m_net || m_choice.role == Config::Role::Off)
+    anew = m_net != nullptr;
+    if (!anew && m_choice.role == Config::Role::Off)
       return;
     guest = m_choice.role == Config::Role::Join;
+  }
+  if (anew) {
+    // A save loaded inside the session (TakeWorldAnew): what a guest's
+    // story did to the old world is forgotten here, the welcome told again
+    // by the net thread. Before it, the welcome itself tells the scripts.
+    Story::Get().WorldAnew();
+    ForgetActorPoses();
+    m_worldAnew.store(true);
+    log::Info("session: a world loaded inside the session: our scripts are new, told the "
+              "session again");
+    return;
   }
   // Outside our lock: the recorder's solo drain takes it under its own.
   // (Start and Stop only run on the game thread.)

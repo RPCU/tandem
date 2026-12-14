@@ -274,10 +274,18 @@ public:
   // zip's path; "" with `error` when nothing was written.
   std::string WriteReport(std::string &error);
 
-  // Game thread: the local V exists; start the chosen session once.
+  // Game thread: the local V exists; start the chosen session once. Called
+  // again while it runs, a world was loaded inside it (WorldAnew).
   void Start(proto::Body body);
   void Stop();
   bool Started() const;
+  // A world attached while the session ran on: a save loaded inside it (the
+  // pause menu's, the death screen's after a lost session). The engine makes
+  // every script system anew at a world's attach and drops the player's
+  // detach request with the old world (research §13.349): the session goes
+  // on here while the scripts know nothing of it, and they learn a session
+  // only from its welcome. Net thread: taken once, the welcome told again.
+  bool TakeWorldAnew() { return m_worldAnew.exchange(false); }
 
   // Game thread (co-op menu): what the next session is. A running session
   // stops first; scripts start the new one (Start) when a game is loaded.
@@ -1009,6 +1017,7 @@ private:
   std::vector<proto::Message> m_objectOutbox, m_objectInbox;          // m_lock
   std::vector<std::pair<proto::PropPush, std::uint64_t>> m_pushInbox; // m_lock: when it came
   std::atomic<proto::PlayerId> m_you{0};
+  std::atomic<bool> m_worldAnew{false};
   std::atomic<std::uint64_t> m_fractureRecord{0};
   std::vector<proto::NpcAnim> m_npcAnimsIn;                                             // m_lock
   std::vector<proto::NpcShot> m_npcShotsIn;                                             // m_lock

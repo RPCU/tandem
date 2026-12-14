@@ -45,6 +45,11 @@ public:
   // The session is over or the host vanished: ours off (unless held), the
   // host's set forgotten.
   std::vector<Step> Lift(const Query &local);
+  // Our game loaded a save inside the session: its world has none of what
+  // we turned on in the one before. Nothing is ours (nothing to turn off:
+  // a prefab the new world has on is its own quests'), the host's set
+  // stays: the next Update turns on what it wants again.
+  void Reload() { m_ours.clear(); }
   const std::set<std::uint64_t> &Ours() const { return m_ours; }
   // Ours put on again after our own quest turned them off.
   std::uint32_t Reapplied() const { return m_reapplied; }

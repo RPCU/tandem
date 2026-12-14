@@ -281,9 +281,6 @@ public native class TandemStory extends IScriptable {
   public static native func RestrictUpdate(holds: array<TweakDBID>) -> array<TweakDBID>;
   public static native func RestrictRemovals() -> array<TweakDBID>;
   public static native func RestrictLift() -> Void;
-  // Guest: our game loaded a save inside the session: nothing held, not
-  // watching, until the next check decides again (core Posture::Reload).
-  public static native func StoryReloaded() -> Void;
   public static native func RestrictTheirs(effect: TweakDBID) -> Void;
   public static native func RestrictGone(effect: TweakDBID) -> Void;
   public static native func RestrictHolds(effect: TweakDBID) -> Bool;

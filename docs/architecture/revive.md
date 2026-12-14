@@ -67,7 +67,9 @@
   The host arbitrates the shared game over (`GameOver` when no V in the
   session is up; once per loss): the host's V dies the game's way (death
   screen, checkpoint reload); a guest's lies waiting and gets up beside the
-  host's V once back in the host's session. **Killed outright** (`BaseStatusEffect.ForceKill`: a quest's
+  host's V once back in the host's session: joined again, or, the reload
+  keeping the session (research §13.349), the host's V seen down then up
+  again (`TandemRevive.AfterLoss`, read offline 2026-12-14, not run). **Killed outright** (`BaseStatusEffect.ForceKill`: a quest's
   `questCharacterManagerCombat_Kill`, q305's Cerberus grab, a car blown up
   with V inside, a kill trigger): vanilla allows no Second Heart then and
   shows the death screen after its kill-trigger delay; a quest that kills

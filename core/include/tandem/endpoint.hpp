@@ -1375,6 +1375,10 @@ public:
   proto::PlayerId You() const { return m_you; }
   proto::PlayerId HostPlayer() const { return m_host; } // kNoPlayer until welcomed
   const std::map<proto::PlayerId, proto::PlayerInfo> &Players() const { return m_players; }
+  // The host's story as our record has it, whole (story::Record::ForJoiner):
+  // what our game is told again when its world was loaded inside the
+  // session (a guest's record holds what it heard; no StoryState of ours).
+  std::vector<proto::Message> StoryNow() const { return m_story.ForJoiner(PeekHostNowUs()); }
   std::optional<net::Stats> HostLinkStats() const;
   // The UDP port we listen on (host) or send from (guest).
   std::uint16_t LocalPort() const { return m_session->LocalPort(); }

@@ -591,6 +591,38 @@ struct NetThread::Impl {
       // `shared`: what the scripts' checks compare with changed.
       bool shared = std::exchange(announced, false);
       bool street = false;
+      // A world loaded inside the session (Runtime::TakeWorldAnew): the
+      // scripts are new and know nothing of it. The welcome again, as at a
+      // join: who we are, who is here (their puppets, the story's others),
+      // and a guest's story as its record has it (the host's journal, call,
+      // hub, scene, restrictions, prefabs, activities, world: none of them
+      // said again by the host, whose world did not change). Before the
+      // welcome there is nothing to tell: it comes the usual way.
+      if (runtime.TakeWorldAnew() && wasIn && endpoint->IsJoined()) {
+        const auto you = endpoint->You();
+        runtime.PushEvent({ScriptEvent::Kind::InSession, you, {}, body});
+        Story::Get().PushInbound(
+            {.kind = StoryInbound::Kind::InSession, .player = you, .host = endpoint->HostPlayer()});
+        std::size_t others = 0;
+        for (const auto &[id, player] : endpoint->Players()) {
+          if (id == you)
+            continue;
+          ++others;
+          runtime.PushEvent({ScriptEvent::Kind::PlayerJoined, id, player.name, player.body});
+          Story::Get().PushInbound({.kind = StoryInbound::Kind::Joined, .player = id});
+        }
+        std::size_t told = 0;
+        if (!endpoint->IsHost())
+          for (auto &message : endpoint->StoryNow()) {
+            Story::Get().PushInbound(
+                {.kind = StoryInbound::Kind::Message, .message = std::move(message)});
+            ++told;
+          }
+        shared = true;
+        log::Info("session: our world anew, the welcome told again (player {}, {} other(s), {} "
+                  "story message(s))",
+                  you, others, told);
+      }
       stall::NetBeat(stall::kUpdate);
       for (const auto &event : endpoint->Update(2ms)) {
         std::visit(
