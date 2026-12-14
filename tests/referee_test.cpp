@@ -261,6 +261,21 @@ TEST_CASE("referee: a refused car goes back to its giver; a request crossing the
   CHECK(findings[0].text.find("which player 3 runs") != std::string::npos);
 }
 
+TEST_CASE("referee: a car that changed hands twice in a moment: each old owner's word crosses") {
+  // sim-fuzz --players 4, seed 7024: speedrunners' worlds rebuilt one after
+  // another; each old owner's "gone" came after the next move.
+  auto host = Host();
+  const auto car = proto::MakeTrafficId(3, 4);
+  host.Received(3, proto::TrafficSpawn{.id = car, .record = 5}, kSecond);
+  host.Sent(0, proto::TrafficOwnership{.id = car, .owner = 1}, 2 * kSecond);
+  host.Sent(0, proto::TrafficOwnership{.id = car, .owner = 2}, 2 * kSecond + 100'000);
+  host.Received(3, proto::TrafficGone{.id = car}, 2 * kSecond + 300'000);
+  CHECK(Rules(host).empty());
+  // Long after, a word from a game that ran it once is not its to say.
+  host.Received(3, proto::TrafficStatus{.id = car, .health = 0.5f}, 9 * kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"authority.not-owner"});
+}
+
 TEST_CASE("referee: the host frees for us what a player that left held of ours") {
   // sim-fuzz --players 3, seed 4103: player 3 carried an NPC our game runs
   // and left; the host freed it for every game, ours too.
@@ -1908,6 +1923,30 @@ TEST_CASE("referee: listening in names its owner's scene, cast and V, never ours
   named.player = 3;
   host.Received(2, named, kSecond);
   CHECK(Rules(host) == std::vector<std::string>{"authority.not-yours"});
+}
+
+TEST_CASE("referee: a listen-in body whose game went silent waits for its cast, or its return") {
+  // sim-fuzz --players 4, seed 7019: a chaos guest's cast and goodbye were
+  // lost on its last datagrams; its bodies came, its cast never, and it came
+  // back under its id 4 s later.
+  auto host = Host();
+  const auto actor = regions::MakeNpcId(2, 1);
+  host.Received(2, proto::NpcSpawn{.npc = actor, .record = 1}, kSecond);
+  const auto face =
+      proto::ListenRig{.player = 2, .rig = {.npc = actor, .part = proto::kRigFace, .bones = 4}};
+  host.Received(2, face, 2 * kSecond);
+  host.Tick(6 * kSecond);
+  CHECK(Rules(host).empty());
+  // Back under its id: its old game's bodies are nothing to it.
+  host.Sent(2, proto::Welcome{.you = 2, .host = 1}, 7 * kSecond);
+  host.Received(2, proto::Ping{}, 8 * kSecond);
+  host.Tick(12 * kSecond);
+  CHECK(Rules(host).empty());
+  // A game that goes on talking and never casts its body is told.
+  host.Received(2, face, 13 * kSecond);
+  host.Received(2, proto::Ping{}, 14 * kSecond);
+  host.Tick(17 * kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"listen.not-cast"});
 }
 
 TEST_CASE("referee: the host's card is the host's word alone") {

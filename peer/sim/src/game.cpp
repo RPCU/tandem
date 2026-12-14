@@ -1468,15 +1468,21 @@ public:
     // Regions (regions.md): one game per NPC at every moment, whoever hands
     // what to whom, and no NPC that nobody runs or that the session's record
     // gives to another game.
-    std::map<p::NpcId, p::PlayerId> runner;
+    std::map<p::NpcId, std::pair<p::PlayerId, const Game *>> runner;
     std::string twice;
     for (const auto &[player, game] : in)
       if (const auto *world = game->World())
         for (const auto &[npc, ours] : world->Npcs())
           if (ours.Alive()) {
-            const auto [it, fresh] = runner.try_emplace(npc, player);
+            const auto [it, fresh] = runner.try_emplace(npc, player, game);
+            // (Who each record names: the host's, the first runner's, the
+            // second's; a rare race in CI, seed 6004, left no other trace.)
             if (!fresh)
-              twice += std::format(" {} (players {} and {})", npc, it->second, player);
+              twice += std::format(" {} (players {} and {}; owner by the host {}, by them {} "
+                                   "and {})",
+                                   npc, it->second.first, player, h->NpcOwner(npc),
+                                   it->second.second->Wire()->NpcOwner(npc),
+                                   game->Wire()->NpcOwner(npc));
           }
     if (!twice.empty() && m_told.insert("twice").second)
       m_findings.push_back("sim-check: party: two games run npc(s)" + twice + " at once");
@@ -1487,9 +1493,10 @@ public:
       if (game != in.end() && game->second->World() && !game->second->World()->Runs(npc))
         orphans += std::format(" {}:player {}'s, not run", npc, owner);
     }
-    for (const auto &[npc, player] : runner)
-      if (h->NpcOwner(npc) != player)
-        orphans += std::format(" {}:run by player {}, player {}'s", npc, player, h->NpcOwner(npc));
+    for (const auto &[npc, run] : runner)
+      if (h->NpcOwner(npc) != run.first)
+        orphans +=
+            std::format(" {}:run by player {}, player {}'s", npc, run.first, h->NpcOwner(npc));
     Expect("the session", "the NPCs' owners", orphans.empty(), orphans, nowUs);
     // What was not looked at this round (its player left) starts again.
     std::erase_if(m_since, [&](const auto &entry) { return !m_touched.contains(entry.first); });
