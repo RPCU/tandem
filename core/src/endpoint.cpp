@@ -2955,6 +2955,26 @@ void Endpoint::SendSceneCamera(proto::SceneCamera camera) {
 
 void Endpoint::SendNpcGone(const proto::NpcGone &gone) {
   Record(gone);
+  SayGone(gone);
+}
+
+void Endpoint::OurWorldAnew() {
+  if (m_tracer)
+    m_tracer->Invoke("OurWorldAnew", {});
+  if (!IsJoined() || m_ended)
+    return;
+  std::vector<proto::NpcId> ours;
+  for (const auto &[npc, spawn] : m_npcs)
+    if (OwnsNpc(npc))
+      ours.push_back(npc);
+  for (const auto &[npc, owner] : m_corpseOwner)
+    if (owner == m_you && !m_npcs.contains(npc))
+      ours.push_back(npc);
+  for (const auto npc : ours)
+    SayGone({.npc = npc, .reason = proto::kGoneAway});
+}
+
+void Endpoint::SayGone(const proto::NpcGone &gone) {
   if (!IsJoined() || m_ended || !SpeaksFor(gone.npc))
     return;
   // A body's later word moves it on, never back, never twice (npcs.md,

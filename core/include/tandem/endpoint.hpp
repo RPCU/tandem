@@ -1266,6 +1266,13 @@ public:
   // Host: every guest learns it, and their requests aimed at the old world
   // are dropped until they have. Guest: the host learns it.
   void BumpEpoch(std::uint8_t reason);
+  // A save loaded inside the session (Runtime::TakeWorldAnew): our game's
+  // NPCs and their bodies are not in its world any more, and its new
+  // scripts know none of them. Each we still run or speak for goes for
+  // everyone (NpcGone, away), as a script would report it gone (those a
+  // partner inherited at our loading screen are theirs already). Not
+  // joined: nothing.
+  void OurWorldAnew();
   // Guest: the game missed some of what the session said (a queue between
   // the net thread and the game was full): the host's kept state of these
   // domains (kDomain* bits) asked for again, heard as new (events::Resync
@@ -1604,6 +1611,8 @@ private:
   void NoteGroup(std::vector<SessionEvent> &out);
   // We run this NPC, or its body is the corpse of one we ran.
   bool SpeaksFor(proto::NpcId npc) const;
+  // SendNpcGone's work, unrecorded (OurWorldAnew records itself).
+  void SayGone(const proto::NpcGone &gone);
   // NpcOwner, or for an NPC the record does not hold, its announcer.
   proto::PlayerId NpcOwnerOrAnnouncer(proto::NpcId npc) const {
     const auto owner = NpcOwner(npc);

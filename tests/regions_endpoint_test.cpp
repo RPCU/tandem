@@ -377,6 +377,40 @@ TEST_CASE("a body goes from the game that parts from its owner, the host's as a 
   CHECK(s->h.gones[guests] == left);
 }
 
+TEST_CASE("a save loaded inside the session: the loader's NPCs and bodies go, nobody inherits") {
+  // The host's death screen reloads a checkpoint: its old world's NPCs (one
+  // alive near the guest, one dead) are not in the new one, and its new
+  // scripts know none of them. The guest's own NPC stays. Before, they stood
+  // frozen on the guest's screen for good.
+  auto s = Start();
+  s->h.Announce(1);
+  s->h.Announce(2);
+  s->ga.Announce(1);
+  const auto alive = MakeNpcId(s->host->You(), 1), body = MakeNpcId(s->host->You(), 2),
+             guests = MakeNpcId(s->a->You(), 1);
+  REQUIRE(s->Until([&] {
+    return s->ga.proxies.contains(alive) && s->ga.proxies.contains(body) &&
+           s->h.proxies.contains(guests);
+  }));
+  s->host->SendNpcGone({.npc = body, .reason = proto::kGoneDead, .killer = s->host->You()});
+  REQUIRE(s->Until([&] { return s->ga.gones[body].size() == 1; }));
+  s->host->OurWorldAnew();
+  REQUIRE(
+      s->Until([&] { return !s->ga.proxies.contains(alive) && s->ga.gones[body].size() == 2; }));
+  CHECK(s->ga.gones[alive] == std::vector<std::uint8_t>{proto::kGoneAway});
+  CHECK(s->ga.gones[body].back() == proto::kGoneAway);
+  CHECK(s->host->NpcOwner(alive) == proto::kNoPlayer);
+  CHECK_FALSE(s->a->OwnsNpc(alive));
+  CHECK(s->ga.lost == 0);
+  CHECK(s->host->CorpseOwners().count(body) == 0);
+  // The guest's own NPC is untouched; the host's next id is announced.
+  CHECK(s->a->OwnsNpc(guests));
+  s->h.Announce(3);
+  REQUIRE(s->Until([&] { return s->ga.proxies.contains(MakeNpcId(s->host->You(), 3)); }));
+  s->For(300ms);
+  CHECK(s->h.proxies.contains(guests));
+}
+
 TEST_CASE("only the owner speaks for an NPC") {
   auto s = Start(true);
   s->h.Announce(5);

@@ -452,6 +452,9 @@ public native class TandemNative extends IScriptable {
   public static native func PoseCopy(source: ref<Entity>, target: ref<Entity>)
   public static native func PoseReport()
   public static native func SendNpcSpawn(npc: Uint32, record: TweakDBID, appearance: CName, position: Vector4, orientation: Quaternion, hint: TandemRecordHint)
+  // The lowest counter no spawn of ours has used: new scripts after a save
+  // loaded inside the session say no id said before (TandemNpcs.NewId).
+  public static native func NpcIdFloor() -> Uint32
   public static native func SendNpcStates(npcs: array<Uint32>, positions: array<Vector4>, orientations: array<Quaternion>, detected: array<Int32>)
   public static native func SendNearNpcStates(npcs: array<Uint32>, positions: array<Vector4>, orientations: array<Quaternion>, detected: array<Int32>)
   public static native func SendNpcGone(npc: Uint32, reason: Int32, killer: Uint32, flags: Int32)

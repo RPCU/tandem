@@ -561,7 +561,14 @@ public class TandemNpcs {
   // A new id of our own range: our player id minus one in the top 8 bits
   // (tandem/regions.hpp MakeNpcId; the host's are as they always were, and
   // so are the recorder's, solo: m_you 0).
+  // After a save loaded inside the session these scripts are new (research
+  // §13.349) and count from 1 again: the counter goes on from the plugin's,
+  // as an id said before is still someone's in the session's books.
   private func NewId() -> Uint32 {
+    let floor = TandemNative.NpcIdFloor();
+    if this.m_next < floor {
+      this.m_next = floor;
+    }
     let slot = this.m_you > 1u ? this.m_you - 1u : 0u;
     let id = slot * 16777216u + this.m_next;
     this.m_next += 1u;
