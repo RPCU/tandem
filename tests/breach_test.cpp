@@ -136,6 +136,12 @@ TEST_CASE("a network is breached once: the first breacher's, whoever asks again"
   breaches.NoteNpc(7, 2);
   CHECK(breaches.JudgeNpc(7) == V::Breached);
   CHECK(breaches.ByNpc(7) == 2);
+  // The host loads a save inside the session: its networks are as its new
+  // world has them, but an NPC's breach stays (a guest's NPC still runs;
+  // the host's are gone with ids never used again).
+  breaches.ForgetNetworks();
+  CHECK(breaches.Judge(kApKey, 3, record) == V::Granted);
+  CHECK(breaches.JudgeNpc(7) == V::Breached);
   // The access point's record after a breach: breached and open, by whom.
   const auto state = devices::BreachedState(kApKey, 2, nullptr);
   CHECK(state.flags == (proto::kDeviceBreached | proto::kDeviceExposed));
