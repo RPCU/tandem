@@ -2845,15 +2845,14 @@ void Referee::Tick(std::uint64_t nowUs) {
   std::erase_if(m_listenEarly, [&](const auto &early) {
     if (nowUs - early.second <= 3'000'000)
       return false;
-    // Its game silent since (host: the owner's; guest: the host relays it):
-    // it may have vanished with the cast lost on its last datagrams, never
-    // resent (sim-fuzz --players 4, seed 7019: a chaos guest left, its
-    // goodbye lost too, and came back under its id). Its takeover or its
-    // leave forgets the entry; a word from it after the body and no cast
-    // is told.
-    const auto sender = m_host ? early.first.first : m_hostPlayer;
-    if (const auto heard = m_heardUs.find(sender);
-        heard == m_heardUs.end() || heard->second <= early.second)
+    // Host: the owner's game silent since: it may have vanished with the
+    // cast lost on its last datagrams, never resent (sim-fuzz --players 4,
+    // seed 7019: a chaos guest left, its goodbye lost too, and came back
+    // under its id). Its takeover or its leave forgets the entry; a word
+    // from it after the body and no cast is told. (A guest hears bodies
+    // the host relays, only of a cast the host knows.)
+    if (const auto heard = m_heardUs.find(early.first.first);
+        m_host && (heard == m_heardUs.end() || heard->second <= early.second))
       return false;
     Add("listen.not-cast", std::format("player {} sent npc {}'s body or face, not of its scene",
                                        early.first.first, early.first.second));
