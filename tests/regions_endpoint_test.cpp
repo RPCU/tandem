@@ -828,6 +828,7 @@ TEST_CASE("a give sent again after the guest took the NPC and gave it on is not 
   // The host walks off: it gives the NPC to a (its state on the way).
   Place(*s->host, -60);
   REQUIRE(pump(s->h, 3s, [&] { return s->host->NpcOwner(1) == s->a->You(); }));
+  pump(s->h, 50ms); // (its state leaves at the host's next service)
   // a's game takes it; its answer is slow (the host does not hear it yet),
   // so the host sends its give again a second later, which a has not heard.
   REQUIRE(pump(s->ga, 2s, [&] { return s->ga.running.contains(1); }));
