@@ -715,6 +715,47 @@ void TellObserver(std::uintptr_t phase) {
   Observer::Get().Phase(ResourceOf(phase));
 }
 
+// The point of no return (research story.md §13.389): the checkpoint node
+// class and the offset of its pointOfNoReturn flag, by RTTI at the first
+// frame (CheckQuests; null or 0: not looked for, or not in this game). The
+// node last seen passing it, and when: a checkpoint waits for its save, so
+// its phase runs it again a few times; another pass of the same node within
+// kNoReturnRepeatMs is that one (a reload before it and a walk back to it
+// take longer).
+std::atomic<RED4ext::CClass *> g_checkpointClass{nullptr};
+std::atomic_uint32_t g_noReturnFlag{0};
+std::atomic<void *> g_noReturnNode{nullptr};
+std::atomic_uint64_t g_noReturnAt{0};
+std::atomic_bool g_noReturnPassed{false};
+constexpr std::uint64_t kNoReturnRepeatMs = 30'000;
+
+// Guarded: whether a node is a checkpoint with its pointOfNoReturn flag set.
+bool FlagsNoReturn(void *node, const RED4ext::CClass *checkpoint, std::uint32_t flag) {
+  __try {
+    auto *type = static_cast<RED4ext::ISerializable *>(node)->GetType();
+    if (!type || !type->IsA(checkpoint))
+      return false;
+    return *reinterpret_cast<const bool *>(static_cast<const std::byte *>(node) + flag);
+  } __except (EXCEPTION_EXECUTE_HANDLER) {
+    return false;
+  }
+}
+
+// Any thread, every node let through: our quest system passing a point of
+// no return is noted for the tick (TakeNoReturnCheckpoint). Only the node's
+// class and one flag are read; two atomics are written.
+void ObserveNoReturn(void *node) {
+  auto *checkpoint = g_checkpointClass.load(std::memory_order_relaxed);
+  const auto flag = g_noReturnFlag.load(std::memory_order_relaxed);
+  if (!checkpoint || !flag || !node || !FlagsNoReturn(node, checkpoint, flag))
+    return;
+  const auto now = NowMs();
+  const auto before = g_noReturnNode.exchange(node, std::memory_order_relaxed);
+  const auto at = g_noReturnAt.exchange(now, std::memory_order_relaxed);
+  if (before != node || now - at > kNoReturnRepeatMs)
+    g_noReturnPassed.store(true, std::memory_order_relaxed);
+}
+
 // A node let through: run. Scene privacy and listening in (scenes.cpp) hear
 // of a scene node only here, as it runs: a refused one (a guest's side
 // character's conversation near the host) took the scene playing for one
@@ -724,6 +765,7 @@ void TellObserver(std::uintptr_t phase) {
 // had started for).
 std::uint8_t Run(void *phase, void *node, void *context, const void *socket, void *outputs) {
   ObserveSceneNode(node);
+  ObserveNoReturn(node);
   return g_original(phase, node, context, socket, outputs);
 }
 
@@ -1101,6 +1143,34 @@ void RemoveQuestFreeze(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle ha
   g_target = nullptr;
 }
 
+namespace {
+// The checkpoint's class and flag by RTTI (ObserveNoReturn), whatever the
+// role: the host's game tells its guests, a guest's is never asked.
+void CheckNoReturn(bool nodes) {
+  const auto f = feature::kStoryNoReturn;
+  if (!nodes) {
+    FeatureOff(f, "the quest node hook's layouts differ from 2.51: no checkpoint is seen");
+    return;
+  }
+  auto *type = RED4ext::CRTTISystem::Get()->GetClass("questCheckpointNodeDefinition");
+  const auto *flag = type ? type->GetProperty("pointOfNoReturn") : nullptr;
+  if (!flag || !flag->type || flag->type->GetName() != RED4ext::CName("Bool") ||
+      flag->valueOffset == 0) {
+    FeatureOff(f, "no RTTI field questCheckpointNodeDefinition.pointOfNoReturn (Bool): the host's "
+                  "point of no return is told to its guests only by the rewards prompt after an "
+                  "ending");
+    return;
+  }
+  g_noReturnFlag = flag->valueOffset;
+  g_checkpointClass = type;
+  FeatureOn(f);
+}
+} // namespace
+
+bool TakeNoReturnCheckpoint() {
+  return g_noReturnPassed.exchange(false, std::memory_order_relaxed);
+}
+
 bool CheckQuests() {
   // Not installed (tandem.ini): said by the plugin's startup, nothing to check.
   if (!g_target)
@@ -1108,6 +1178,7 @@ bool CheckQuests() {
   const bool nodes = LayoutOk();
   if (nodes)
     FeatureOn(feature::kQuestNodes);
+  CheckNoReturn(nodes);
   if (!g_freezeAllowed) {
     FeatureSwitchedOff(feature::kQuestFreeze, "tandem.ini quest_freeze = off");
     return nodes;

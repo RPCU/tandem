@@ -116,7 +116,10 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // a takedown's, regions.md "Its blood pool"; a game of 48 cannot read it).
 // 50: WorldRewound appended (the host's save load inside the session: the
 // ledger's deaths and the dead vendors before it forgotten everywhere,
-// consistency.md "A host's save load"; a game of 49 cannot read it).
+// consistency.md "A host's save load") and NoReturn.how
+// kNoReturnCheckpoint (the host's quest system ran a checkpoint flagged
+// pointOfNoReturn, research story.md §13.389); a game of 49 cannot read
+// either.
 inline constexpr std::uint16_t kProtocolVersion = 50;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
@@ -4073,14 +4076,17 @@ struct NpcDefeat {
 bool Fits(const NpcDefeat &defeat);
 
 // The host passed a point of no return (appended, protocol 48;
-// story-coop.md, decision 5, plan step 7): its game showed what the story
-// shows there, the prompt of the ending's rewards
+// story-coop.md, decision 5, plan step 7): its quest system ran a checkpoint
+// flagged pointOfNoReturn (questCheckpointNodeDefinition, the save the game
+// loads after an ending; protocol 50, research story.md §13.389), or its
+// game showed the prompt of the ending's rewards
 // (ShowPointOfNoReturnPromptEvent, final.reds 2.51:393051). Host to guests,
 // Event channel, a story message and a one-shot (never kept, never in a
 // resync: a guest who joins later is in the ending already): each guest is
 // told once, in the warning line, that the ending follows and that the
 // host's credits send it home.
-inline constexpr std::uint8_t kNoReturnPrompt = 1; // the game's prompt was shown
+inline constexpr std::uint8_t kNoReturnPrompt = 1;     // the game's prompt was shown
+inline constexpr std::uint8_t kNoReturnCheckpoint = 2; // its checkpoint ran (protocol 50)
 struct NoReturn {
   std::uint8_t how{kNoReturnPrompt}; // what told the host's game (kNoReturn*)
   friend bool operator==(const NoReturn &, const NoReturn &) = default;

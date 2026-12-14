@@ -431,9 +431,12 @@ public native class TandemStory extends IScriptable {
   // (story::JoinHeldBy).
   public static native func JoinHeldBy(reason: String, storyFrozen: Bool) -> Bool;
   // The game's point-of-no-return prompt was shown (from any thread: one
-  // flag); each tick: the host in a session tells its guests, once
+  // flag); (test) as if our quest system had run its point-of-no-return
+  // checkpoint (the real one is seen by the plugin's quest node hook); each
+  // tick: the host in a session tells its guests, once
   // (story::TellNoReturn; true: told now).
   public static native func NoteNoReturn() -> Void;
+  public static native func NoteNoReturnCheckpoint() -> Void;
   public static native func TellNoReturn(host: Bool, inSession: Bool) -> Bool;
   // The journal's put-back (-1: not in our game; PutBackTo -1: as it was).
   public static native func SameState(now: Int32, before: Int32) -> Bool;

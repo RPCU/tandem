@@ -2694,6 +2694,8 @@ TEST_CASE("referee: a point of no return is the host's word, in a known way") {
   auto guest = Guest();
   guest.Received(1, proto::NoReturn{}, kSecond);
   CHECK(Rules(guest).empty());
+  guest.Received(1, proto::NoReturn{.how = proto::kNoReturnCheckpoint}, kSecond);
+  CHECK(Rules(guest).empty());
   guest.Received(1, proto::NoReturn{.how = 9}, kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"value.range"});
   auto host = Host();

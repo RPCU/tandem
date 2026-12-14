@@ -88,7 +88,9 @@ bool Fits(const NpcRarity &rarity) {
          within(rarity.hitShapeArmor) && within(rarity.blastReduction);
 }
 
-bool Fits(const NoReturn &passed) { return passed.how == kNoReturnPrompt; }
+bool Fits(const NoReturn &passed) {
+  return passed.how == kNoReturnPrompt || passed.how == kNoReturnCheckpoint;
+}
 
 bool Fits(const WorldRewound &rewound) { return rewound.loads != 0; }
 

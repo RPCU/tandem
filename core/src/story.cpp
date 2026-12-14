@@ -848,8 +848,14 @@ bool PrivateUndressed(bool undressed, std::int32_t tier) { return undressed && t
 
 bool CreditsEndSession(bool credits, bool inSession) { return credits && inSession; }
 
-bool TellNoReturn(bool prompted, bool host, bool inSession) {
-  return prompted && host && inSession;
+std::uint8_t TellNoReturn(bool checkpoint, bool prompted, bool host, bool inSession) {
+  if (!host || !inSession)
+    return 0;
+  if (checkpoint)
+    return proto::kNoReturnCheckpoint;
+  if (prompted)
+    return proto::kNoReturnPrompt;
+  return 0;
 }
 
 bool JoinHeldBy(std::string_view reason, bool storyFrozen) {

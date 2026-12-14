@@ -2508,9 +2508,12 @@ TEST_CASE("the host past a point of no return: a story one-shot, reliable, appen
   // Told once: never said again by a resync, never kept for a joiner.
   CHECK(tandem::consistency::IsOneShot(passed));
   CHECK(Encode(passed).size() == 2);
+  // Its checkpoint (protocol 50) as well as its prompt.
+  RoundTrips(NoReturn{.how = kNoReturnCheckpoint});
+  CHECK(kProtocolVersion >= 50);
   // A way the protocol does not know: refused.
   CHECK_FALSE(Decode(Encode(NoReturn{.how = 0})).has_value());
-  CHECK_FALSE(Decode(Encode(NoReturn{.how = 2})).has_value());
+  CHECK_FALSE(Decode(Encode(NoReturn{.how = 3})).has_value());
 }
 
 TEST_CASE("the host's save load: a combat message, reliable, kept, appended") {

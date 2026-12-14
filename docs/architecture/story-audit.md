@@ -122,7 +122,7 @@ undressed`, `a partner among others`), no longer as the flags
    one journal entry of `mq043` or an NCPD activity is counted, not
    flagged), not by the rule. In game: a guest whose save has `mq059` not
    started, `quest trace on`, grouped with a host.
-6. **The endings** (the credits built; neither point of no return told).
+6. **The endings** (the credits built; the base game's point of no return told, Phantom Liberty's not).
    The base game's endings and the Tower's (`q307_ending_board`) open
    `MenuScenario_FinalBoards` (not `…Ep1`, below): it ends the host's session as an exit does
    (`story::CreditsEndSession`, asked each tick and each frame:
@@ -135,13 +135,17 @@ undressed`, `a partner among others`), no longer as the flags
    `q305_10_reed_finale` or `q306_06_epilogues` run and the campaign goes
    on; the session goes on too (until pass 4 their credits ended it and
    sent every guest home mid-campaign; research §13.388). The point of no
-   return itself is told to nobody: q115's warning is a quest tutorial
-   popup (`onscreens/point_of_no_return/q115_point_of_no_return`, pausing
-   the game) and q307's a checkpoint inside `q307_01_pickup.scene`, neither
-   with a signal of its own; `ShowPointOfNoReturnPrompt` (`ShowPointOfNoReturnPromptEvent`), which the
-   `proto::NoReturn` path (protocol 48, `story::TellNoReturn`) wraps, is
-   the rewards screen shown when the save before it is loaded after an
-   ending, past the session's end. In game: `story-noreturn`,
+   return is the checkpoint flagged `pointOfNoReturn` (2 of 4360
+   checkpoints: q115's after its warning popup, q307's inside
+   `q307_01_pickup.scene`; research §13.389): the host's quest node hook
+   sees q115's run and tells its guests (`proto::NoReturn`
+   `kNoReturnCheckpoint`, protocol 50, `story::TellNoReturn`); q307's is a
+   scene's own node, which the hook never sees: Phantom Liberty's is told
+   to nobody (the warning popups are tutorial popups, told apart only by a
+   journal path). `ShowPointOfNoReturnPrompt`
+   (`ShowPointOfNoReturnPromptEvent`, the message's other `how`) is the
+   rewards screen shown when the save before it is loaded after an ending,
+   past the session's end. In game: `story-noreturn`,
    `story-noreturn-host` (their test commands); the host plays an ending's
    credits with a guest, and one of Phantom Liberty's.
 7. **A far guest after a quest teleport could not take its offer**
