@@ -22,6 +22,8 @@
 #include <RedLib.hpp>
 
 #include <algorithm>
+#include <atomic>
+#include <cstdint>
 #include <map>
 #include <set>
 #include <utility>
@@ -128,6 +130,11 @@ TandemDeath DeathOf(const proto::NpcDeath &death, std::uint64_t hostUs) {
           .knockedOut = (death.flags & proto::kDeathKnockedOut) != 0,
           .age = hostUs > death.timeUs ? static_cast<float>(hostUs - death.timeUs) / 1e6f : 0.f};
 }
+
+// The counter of the last id we gave an NPC of ours (NewNpcId): the
+// plugin's, not the scripts', which a save loaded inside the session makes
+// anew while the session's record still holds the ids they gave.
+std::atomic<std::uint32_t> g_lastNpcCounter{0};
 } // namespace
 
 struct TandemRegions : Red::IScriptable {
@@ -173,6 +180,17 @@ struct TandemRegions : Red::IScriptable {
     return out;
   }
 
+  // A new id for an NPC of ours shared from now on: our player id (the
+  // host's, 1, alone: the recorder's, 0) and a counter that goes on for as
+  // long as the game runs (regions::NextNpcCounter), never one given in this
+  // session before, a world loaded inside it included.
+  static std::uint32_t NewNpcId(std::uint32_t you) {
+    auto last = g_lastNpcCounter.load(std::memory_order_relaxed);
+    while (!g_lastNpcCounter.compare_exchange_weak(last, regions::NextNpcCounter(last),
+                                                   std::memory_order_relaxed))
+      ;
+    return regions::MakeNpcId(you > 1 ? you : 1, regions::NextNpcCounter(last));
+  }
   // Who runs an NPC of the session (0: not one of them), and the players
   // whose region meets ours.
   static std::uint32_t OwnerOf(std::uint32_t npc) { return Regions::Get().OwnerOf(npc); }
@@ -432,6 +450,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemDeath, "TandemDeath", {
 RTTI_DEFINE_CLASS(tandem::plugin::TandemRegions, "TandemRegions", {
   RTTI_METHOD(TakeEvents);
   RTTI_METHOD(EffectsOf);
+  RTTI_METHOD(NewNpcId);
   RTTI_METHOD(OwnerOf);
   RTTI_METHOD(IsLinked);
   RTTI_METHOD(Linked);

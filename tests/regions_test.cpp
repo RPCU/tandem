@@ -18,6 +18,13 @@ TEST_CASE("npc ids name the game that announced them; the host's are as they alw
   CHECK(MakeNpcId(3, 7) == 0x02000007u);
   CHECK(Announcer(MakeNpcId(3, 7)) == 3u);
   CHECK(Announcer(MakeNpcId(4, 0xFFFFFF)) == 4u);
+  // Our next id's counter: on from the last, never 0, within its 24 bits.
+  CHECK(NextNpcCounter(0) == 1u);
+  CHECK(NextNpcCounter(41) == 42u);
+  CHECK(NextNpcCounter(0xFFFFFE) == 0xFFFFFFu);
+  CHECK(NextNpcCounter(0xFFFFFF) == 1u);
+  CHECK(Announcer(MakeNpcId(3, NextNpcCounter(0xFFFFFF))) == 3u);
+  CHECK(MakeNpcId(1, NextNpcCounter(0)) != 0u);
   CHECK(MakeNpcId(2, 1) != MakeNpcId(3, 1));
 }
 

@@ -173,9 +173,13 @@ public abstract class VmStubsNpcShare {
     return 0;
   }
 
-  // TandemVmSetInt("npc floor", N): the plugin's counter floor (0: none yet).
-  public static func TandemNative_NpcIdFloor() -> Uint32 {
-    return Cast<Uint32>(TandemVmGetInt("npc floor"));
+  // The plugin's counter (TandemRegions.NewNpcId): TandemVmSetInt("npc
+  // counter", N), the last one given (0: none yet).
+  public static func TandemRegions_NewNpcId(you: Uint32) -> Uint32 {
+    let counter = TandemVmGetInt("npc counter") + 1;
+    TandemVmSetInt("npc counter", counter);
+    let slot = you > 1u ? you - 1u : 0u;
+    return slot * 16777216u + Cast<Uint32>(counter);
   }
 
   public static func TandemNative_SendNpcSpawn(npc: Uint32, record: TweakDBID, appearance: CName, position: Vector4, orientation: Quaternion, hint: TandemRecordHint) -> Void {
@@ -324,20 +328,20 @@ public class TandemVmTestNpcShare {
   }
 
   // New scripts after a save loaded inside the session (research §13.349):
-  // the first NPC they announce takes the plugin's counter floor, never an
-  // id said before the load (1 again: someone else's in the session).
+  // the first NPC they announce takes the plugin's counter, never an id
+  // said before the load (1 again: someone else's in the session).
   public static func TestIdsAfterLoad() -> Void {
     VmScene.Reset();
     TandemVmSetInt("host", 1);
     TandemVmSetInt("you", 1);
-    TandemVmSetInt("npc floor", 40);
+    TandemVmSetInt("npc counter", 39);
     VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
     VmScene.Npc(9101ul, t"Character.Test", new Vector4(5.0, 0.0, 0.0, 1.0));
     let npcs = new TandemNpcs();
     npcs.Start(GetGameInstance());
     npcs.VmTestShare(1.0);
-    TandemVmSetInt("npc floor", 0);
-    TandemVmEqualStr(TandemVmGetStr("spawn"), "40 Character.Test at 5 0 0;", "announced past the floor");
+    TandemVmSetInt("npc counter", 0);
+    TandemVmEqualStr(TandemVmGetStr("spawn"), "40 Character.Test at 5 0 0;", "announced with the plugin's counter");
   }
 
   // A corpse of ours near us: reported dead once (kind 1, its killer), kept

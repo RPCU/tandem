@@ -1202,13 +1202,7 @@ std::vector<RegroupEvent> Runtime::TakeRegroupEvents() {
 
 void Runtime::SubmitNpcSpawn(const proto::NpcSpawn &spawn) {
   std::lock_guard _(m_lock);
-  m_npcIdFloor = std::max(m_npcIdFloor, (spawn.npc & 0xFFFFFFu) + 1);
   m_npcOutbox.push_back(spawn);
-}
-
-std::uint32_t Runtime::NpcIdFloor() {
-  std::lock_guard _(m_lock);
-  return m_npcIdFloor;
 }
 
 void Runtime::SubmitNpcGone(const proto::NpcGone &gone) {

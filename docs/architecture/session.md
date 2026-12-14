@@ -79,10 +79,12 @@ away), and the ids of new ones come from the plugin's counter
 new car with the id of one still shared (traffic.md). Our NPCs and bodies
 still in the record go the same way (`Endpoint::OurWorldAnew`: those a
 partner inherited at our loading screen stay theirs; the others stood
-frozen on the other screens for good), and the new scripts' NPC ids go on
-from the plugin's counter (`TandemNative.NpcIdFloor`; counting from 1
-again, a new NPC met an id the session still held: its spawn dropped as
-another game's, or shown on an old proxy). After it, a guest asks the host
+frozen on the other screens for good), and the new scripts' NPC ids come
+from the plugin's counter (`TandemRegions.NewNpcId`,
+`regions::NextNpcCounter`; counting from 1 again, a new NPC met an id the
+session still held: its spawn dropped as another game's, or shown on an
+old proxy). No epoch: an heir inheriting the old world's NPCs would show
+them beside the ones the loaded world spawns again. After it, a guest asks the host
 for its devices, world, NPCs and players again (its world is its save's),
 the partners' waypoints are shown again (`Comms::WorldAnew`), the bodies
 read and written by address are forgotten (`engine::ForgetPoseWorld`) and
