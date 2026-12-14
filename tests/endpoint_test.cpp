@@ -503,6 +503,42 @@ TEST_CASE("quickhacks: an upload starts only for the game that asked it, not its
   CHECK(startsHeard({host.get(), back.get()}) == 1);
 }
 
+TEST_CASE("uploads: the steps of an upload whose player left are not said") {
+  // sim-fuzz --players 4, seed 5019: a chaos guest vanished mid-upload; the
+  // NPC's game finished it and said so, naming a player a guest that joined
+  // since never heard of (ids.unknown-player).
+  const auto port = NextPort();
+  std::string error;
+  auto host = Endpoint::Host({"host"}, port, error, kFast);
+  auto a = Endpoint::Join({"a"}, "127.0.0.1", port, error, kFast);
+  auto b = Endpoint::Join({"b"}, "127.0.0.1", port, error, kFast);
+  REQUIRE((host && a && b));
+  REQUIRE(Pump({host.get(), a.get(), b.get()}, [&](std::size_t, const auto &) {
+    return a->IsJoined() && b->IsJoined() && b->Players().size() == 3;
+  }));
+  host->SendNpcSpawn({.npc = 7, .record = 1});
+  const auto id = a->You();
+  a->SendNpcHack({.npc = 7, .action = 0x55, .uploadMs = 1500});
+  REQUIRE(Pump({host.get(), a.get(), b.get()}, [&](std::size_t i, const auto &events) {
+    return i == 0 && Has<events::NpcHackBy>(events);
+  }));
+  host->SendNpcHackState(
+      {.npc = 7, .player = id, .action = 0x55, .step = proto::HackStep::Started, .uploadMs = 1500});
+  a->Leave("gone");
+  REQUIRE(Pump({host.get(), b.get()},
+               [&](std::size_t, const auto &) { return !b->Players().contains(id); }));
+  host->SendNpcHackState(
+      {.npc = 7, .player = id, .action = 0x55, .step = proto::HackStep::Done, .uploadMs = 1500});
+  int done = 0;
+  PumpFor({host.get(), b.get()}, 300ms, [&](std::size_t i, const auto &events) {
+    for (const auto &event : events)
+      if (const auto *s = std::get_if<events::HostNpcHackState>(&event);
+          s && i == 1 && s->state.step == proto::HackStep::Done)
+        ++done;
+  });
+  CHECK(done == 0);
+}
+
 TEST_CASE("takedowns: an action is answered only to the game that asked it, not its next one") {
   // As the uploads above: a guest's grab queued on the host through a stall
   // across the guest's rejoin was answered to its next game (reply.unasked),

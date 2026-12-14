@@ -694,8 +694,10 @@ before an inherited NPC's state reached it took the NPC into its new world
 and said so after its `Epoch`; the host, hearing the `Epoch` first, took
 the NPC from it for a third game and both ran it 0.1 s (seed 6004, "two
 games run npc(s)", the check right to have no grace): a give whose answer
-is due is that answer's (`Endpoint::AnswerDue`, vehicles the same). The
-referee's own, each an order across channels or a resend's lag: a heir's
+is due is that answer's (`Endpoint::AnswerDue`, vehicles the same); an
+upload of a guest that vanished, finished by the NPC's game and said to a
+guest that joined since (`ids.unknown-player`): an upload's steps of a
+player that left are not said. The referee's own, each an order across channels or a resend's lag: a heir's
 twitches (State) before the `NpcSpawn` (Event) that showed a rebuilt
 guest's old NPC to it again (`authority.not-shared`, seed 5019); a seat
 (Event) resent after the car's `VehicleState` (State,

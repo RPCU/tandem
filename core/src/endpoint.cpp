@@ -3360,6 +3360,12 @@ void Endpoint::SendNpcHackState(const proto::NpcHackState &state) {
   Record(state);
   if (!IsJoined() || m_ended || !SpeaksFor(state.npc))
     return;
+  // The upload of a player that left: nobody to show it to, and a game that
+  // joined since never heard of that player (sim-fuzz --players 4, seed
+  // 5019: ids.unknown-player). What it did to the NPC its own words say.
+  if (state.player != m_you && state.player != proto::kNoPlayer &&
+      !m_players.contains(state.player))
+    return;
   // Another player's upload starts only as the answer to its request, of
   // its game now in the session (m_hacksAsked).
   if (state.step == proto::HackStep::Started && state.player != m_you &&
