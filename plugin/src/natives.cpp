@@ -121,7 +121,7 @@ struct TandemNpcEvent {
   std::int32_t reason{};
   std::uint32_t player{}; // 3 hit: who
   float amount{};         // 3 hit: damage; 4 health: fraction 0..1
-  std::int32_t flags{};   // 3 hit: proto::kHit*
+  std::int32_t flags{};   // 3 hit: proto::kHit*; 2 gone: proto::kGone* flags
   float dx{}, dy{}, dz{}; // 3 hit: its direction (x, y, z: where it landed)
 };
 static_assert(alignof(TandemNpcEvent) <= 8, "the script VM aligns struct locals to 8");
@@ -1680,9 +1680,13 @@ struct TandemNative : Red::IScriptable {
     return out;
   }
 
-  static void SendNpcGone(std::uint32_t npc, std::int32_t reason, std::uint32_t killer) {
-    Runtime::Get().SubmitNpcGone(
-        {.npc = npc, .reason = static_cast<std::uint8_t>(reason), .killer = killer});
+  // flags: proto::kGone* (a death's kGoneNoPool).
+  static void SendNpcGone(std::uint32_t npc, std::int32_t reason, std::uint32_t killer,
+                          std::int32_t flags) {
+    Runtime::Get().SubmitNpcGone({.npc = npc,
+                                  .reason = static_cast<std::uint8_t>(reason),
+                                  .killer = killer,
+                                  .flags = static_cast<std::uint8_t>(flags)});
   }
 
   // Guest: the host's NPCs to spawn or remove.

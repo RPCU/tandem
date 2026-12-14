@@ -750,7 +750,8 @@ struct NetThread::Impl {
                 runtime.PushNpcEvent({.kind = NpcEvent::Kind::Gone,
                                       .spawn = {.npc = e.gone.npc},
                                       .reason = e.gone.reason,
-                                      .player = e.gone.killer});
+                                      .player = e.gone.killer,
+                                      .flags = e.gone.flags});
                 runtime.ForgetRemote(kNpcPuppetBase + e.gone.npc);
               } else if constexpr (std::is_same_v<E, events::HostNpcHealth>) {
                 runtime.PushNpcEvent({.kind = NpcEvent::Kind::Health,

@@ -402,22 +402,22 @@ and apply, research `engine/presence.md` §13.162).
   under the body where the owner's lies (parity.md row 6).
   A copy dead here already when its owner's word comes is queued all the
   same (the handler spreads one pool once).
-  **Not the same on both games yet: a takedown.** Vanilla turns the pool
-  off on a takedown's target only on the game that plays it
-  (`DefeatTarget`, final-2.51.reds 284388: `SetBloodPuddleSettings(target,
-false)`): the owner's V's takedown leaves no pool there and one under
-  the copy; a guest's leaves one on the owner's game (the NPC dies of a
-  strike) and none under its own copy. Design, for the next protocol bump
-  (not built): the death's word says it. `NpcGone` gains a flags byte,
-  bit 0 `kGoneNoPool`, set by the owner from `ShouldSpawnBloodPuddle()`
-  read when it says the death (`Npcs.reds` `Died`); a guest's takedown
-  reaches the owner as its takedown message, on which the owner calls
-  `ScriptedPuppet.SetBloodPuddleSettings(npc, false)` before the kill, so
-  the owner's own NPC bleeds or not as vanilla's would and the flag says
-  which. `Die` passes the flag to `TandemCorpses.Bleeds`, which then does
-  not read the copy's own setting (true by default, false after our own
-  takedown) but the owner's. A state message field, idempotent; an
-  endpoint of the older protocol is refused by the version as always.
+  **A takedown's** (built 2026-12-14, protocol 49, not run in game):
+  vanilla turns the pool off on a takedown's target only on the game that
+  plays it (`DefeatTarget`, final-2.51.reds 284388:
+  `SetBloodPuddleSettings(target, false)`), so the owner's V's takedown left
+  no pool there and one under the copy, a guest's one on the owner's game
+  (the NPC dies of a strike) and none under its own copy. Now the death's
+  word says it: `NpcGone.flags` bit 0 `kGoneNoPool`, set by the owner from
+  `ShouldSpawnBloodPuddle()` read when it says the death (`Npcs.reds`
+  `Died`); a guest's takedown (`NpcAction` 3, 4, 5) reaches the owner, which
+  calls `ScriptedPuppet.SetBloodPuddleSettings(npc, false)` before the kill
+  (`Takedowns.reds` `Apply`), so the owner's NPC bleeds or not as vanilla's
+  would and the flag says which. `Die` passes it to `TandemCorpses.Bleeds`
+  (through a death our own takedown defers), which reads it instead of
+  the copy's own setting. On a death only (the referee's `value.range`,
+  decode refuses an unknown bit); the simulated host sets it on its
+  takedowns.
 - **Not shared**: the light crowd (`Character.LightCrowd_*`) has a ragdoll
   component with no physics body even made to ragdoll: neither read on its
   owner nor laid on a copy (`corpse pose`).

@@ -67,6 +67,8 @@ public abstract class VmScene {
     }
     ArrayPush(placed.npcs, npc);
     npc.VmKeepBoard(npc.GetPuppetStateBlackboard());
+    // The VM keeps no @default: ScriptedPuppet's pool setting is true.
+    npc.VmBloodPool(true);
     return npc;
   }
 
@@ -373,6 +375,13 @@ public func VmSetKiller(killer: ref<Entity>) -> Void {
 // An NPC: what our scripts read of one.
 public class VmNpc extends NPCPuppet {
   public let vmRecord: TweakDBID;
+
+  // Its blood pool setting, as SetBloodPuddleSettings' event sets it.
+  public func VmBloodPool(on: Bool) -> Void {
+    let evt = new SetBloodPuddleSettingsEvent();
+    evt.shouldSpawnBloodPuddle = on;
+    this.OnSetBloodPuddleSettingsEvent(evt);
+  }
   public let vmType: gamedataNPCType;
   public let vmRarity: gamedataNPCRarity;
   public let vmBoss: Bool;

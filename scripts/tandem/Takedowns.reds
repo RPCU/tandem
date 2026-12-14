@@ -67,6 +67,7 @@ public class TandemTakedowns extends ScriptableSystem {
   // Guest: deaths the host announced while our takedown still plays.
   private let m_deferredNpc: array<Uint32>;
   private let m_deferredKiller: array<Uint32>;
+  private let m_deferredPool: array<Bool>;
   private let m_deferredAt: array<Float>;
   private let m_flushing: Bool;
   // Host: disposed bodies announced as gone for good once in the container.
@@ -304,7 +305,7 @@ public class TandemTakedowns extends ScriptableSystem {
   // Guest: the host's NPC died while our own takedown of its proxy still
   // plays: the proxy dies the game's way once the animation is over
   // (TandemNpcs.Die asks).
-  public func DefersDeath(npc: Uint32, killer: Uint32) -> Bool {
+  public func DefersDeath(npc: Uint32, killer: Uint32, pool: Bool) -> Bool {
     if this.m_flushing || this.Owns(npc) {
       return false;
     }
@@ -314,6 +315,7 @@ public class TandemTakedowns extends ScriptableSystem {
     }
     ArrayPush(this.m_deferredNpc, npc);
     ArrayPush(this.m_deferredKiller, killer);
+    ArrayPush(this.m_deferredPool, pool);
     ArrayPush(this.m_deferredAt, held.since + 6.0);
     return true;
   }
@@ -527,6 +529,7 @@ public class TandemTakedowns extends ScriptableSystem {
     ArrayClear(this.m_unholdAt);
     ArrayClear(this.m_deferredNpc);
     ArrayClear(this.m_deferredKiller);
+    ArrayClear(this.m_deferredPool);
     ArrayClear(this.m_deferredAt);
     ArrayClear(this.m_disposedNpc);
     ArrayClear(this.m_disposedBy);
@@ -578,6 +581,7 @@ public class TandemTakedowns extends ScriptableSystem {
     // Deaths that waited for our animation.
     let dn: array<Uint32>;
     let dk: array<Uint32>;
+    let dp: array<Bool>;
     let da: array<Float>;
     i = 0;
     while i < ArraySize(this.m_deferredNpc) {
@@ -586,18 +590,20 @@ public class TandemTakedowns extends ScriptableSystem {
         let tracked = this.Npcs();
         if IsDefined(tracked) {
           this.m_flushing = true;
-          tracked.Die(this.m_deferredNpc[i], this.m_deferredKiller[i]);
+          tracked.Die(this.m_deferredNpc[i], this.m_deferredKiller[i], this.m_deferredPool[i]);
           this.m_flushing = false;
         }
       } else {
         ArrayPush(dn, this.m_deferredNpc[i]);
         ArrayPush(dk, this.m_deferredKiller[i]);
+        ArrayPush(dp, this.m_deferredPool[i]);
         ArrayPush(da, this.m_deferredAt[i]);
       }
       i += 1;
     }
     this.m_deferredNpc = dn;
     this.m_deferredKiller = dk;
+    this.m_deferredPool = dp;
     this.m_deferredAt = da;
   }
 
@@ -635,7 +641,7 @@ public class TandemTakedowns extends ScriptableSystem {
     let i = 0;
     while i < ArraySize(this.m_disposedNpc) {
       if this.m_now >= this.m_disposedAt[i] {
-        TandemNative.SendNpcGone(this.m_disposedNpc[i], 2, this.m_disposedBy[i]);
+        TandemNative.SendNpcGone(this.m_disposedNpc[i], 2, this.m_disposedBy[i], 0);
         TandemNative.Log(s"takedowns: \(this.m_disposedNpc[i]) disposed of: gone for everyone");
       } else {
         ArrayPush(dn, this.m_disposedNpc[i]);
@@ -885,6 +891,10 @@ public class TandemTakedowns extends ScriptableSystem {
       }
       this.Announce(event.npc, event.player, 1, event.name);
     } else if kind == 3 || kind == 4 || kind == 5 {
+      // No blood pool, as vanilla's DefeatTarget turns it off on the
+      // takedown's target (final-2.51.reds 284388): the NPC's death then
+      // says so (NpcGone kGoneNoPool), and every copy spreads none.
+      ScriptedPuppet.SetBloodPuddleSettings(body, false);
       let held = this.Hold(event.npc, event.player, 3, event.name);
       held.outcome = kind == 5 ? 0 : kind;
       held.endAt = this.m_now + 4.0;

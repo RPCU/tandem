@@ -112,7 +112,9 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // cannot read either.
 // 48: NoReturn appended (the host passed a point of no return, told to its
 // guests once: story-coop.md, decision 5; a game of 47 cannot read it).
-inline constexpr std::uint16_t kProtocolVersion = 48;
+// 49: NpcGone.flags kGoneNoPool (the owner's dead NPC spreads no blood pool:
+// a takedown's, regions.md "Its blood pool"; a game of 48 cannot read it).
+inline constexpr std::uint16_t kProtocolVersion = 49;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are
@@ -433,6 +435,7 @@ struct NpcGone { // Event channel
   std::uint8_t reason{}; // kGone*: 0 out of range or despawned, 1 dead, 2 disposed of,
                          // 3 knocked out (unconscious; still a target)
   PlayerId killer{};     // dead: the player whose hit killed it (kNoPlayer: none)
+  std::uint8_t flags{};  // kGone* flags (v49): dead only
   friend bool operator==(const NpcGone &, const NpcGone &) = default;
 };
 
@@ -839,6 +842,11 @@ struct StoryEffect {
 inline constexpr std::uint8_t kGoneAway = 0, kGoneDead = 1, kGoneDisposed = 2,
                               kGoneKnockedOut = 3; // a non-lethal hit: the body stays, a later
                                                    // lethal one sends kGoneDead
+// NpcGone::flags, on a death only. kGoneNoPool: the owner's NPC spreads no
+// blood pool (ScriptedPuppet.ShouldSpawnBloodPuddle false: a takedown's, a
+// quest's), so its copies spread none either (regions.md, "Its blood pool").
+inline constexpr std::uint8_t kGoneNoPool = 1;
+inline constexpr std::uint8_t kGoneFlags = kGoneNoPool;
 
 // A player's action that moves, animates or kills one of the host's NPCs:
 // grapples, takedowns, finishers, carrying and throwing bodies. The actor's
