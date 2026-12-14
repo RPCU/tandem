@@ -166,6 +166,10 @@ public class TandemVRecord {
           this.Snapshot(0);
           this.ForgetLockers();
         }
+        // The host's world applies: an earlier session's `host world` (its
+        // join's save refused under a lock, or failed) is over, not told
+        // again at every session of this game run.
+        TandemDegraded.Over("host world");
         TandemWorldOverlay.RecordBegin();
         TandemWorldOverlay.RecordWrite();
         this.m_lastWrite = now;
