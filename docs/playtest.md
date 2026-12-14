@@ -53,11 +53,11 @@ Each player, without the other:
       found, and has **no** `startup check:` line:
 
       ```
-      tandem 0.2.0+… loaded (protocol 7)
+      tandem 0.4.0+… loaded (protocol 49)
       game 3.0.88.65183 (built for patch 2.51, 3.0.88.65183)
-      RED4ext: 1.31.0
-      Codeware: 1.21.2
-      TweakXL: 1.12.0
+      RED4ext: 1.31.1
+      Codeware: 1.22.0.…
+      TweakXL: 1.13.0.…
       ```
 
       Read both players' first line to each other: **the same build**.
