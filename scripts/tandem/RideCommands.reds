@@ -136,6 +136,21 @@ public abstract class TandemRideCommands {
     } else if Equals(command, "vehicle unride") {
       TandemVehicles.Unseat(system.GetGameInstance(), GetPlayer(system.GetGameInstance()), system.m_rideCar, system.m_rideSlot);
       TandemNative.Log("vehicle ride: out");
+    } else if StrBeginsWith(command, "vehicle radio wheel ") {
+      // (test) vehicle radio wheel N: station N of the radio wheel picked,
+      // as QuickSlotsManager.SendRadioEvent sends it to the car V sits in.
+      let player = GetPlayer(system.GetGameInstance());
+      let car: wref<VehicleObject>;
+      if VehicleComponent.GetVehicle(system.GetGameInstance(), player, car) && IsDefined(car) {
+        let event = new VehicleRadioEvent();
+        event.toggle = true;
+        event.setStation = true;
+        event.station = EnumInt(RadioStationDataProvider.GetRadioStationByUIIndex(StringToInt(StrAfterLast(command, " "), 0)));
+        car.QueueEvent(event);
+        TandemNative.Log(s"vehicle radio wheel: station \(event.station) asked");
+      } else {
+        TandemNative.Log("vehicle radio wheel: not in a car");
+      }
     } else if Equals(command, "ride") {
       // (test) our ride and the others' (Transit.reds).
       if IsDefined(system.m_transit) {
@@ -144,7 +159,11 @@ public abstract class TandemRideCommands {
     } else if StrBeginsWith(command, "ride npc") {
       // (test) an NPC into a free seat of the vehicle our V sits in, brain
       // off (as a quest seats a companion): the host shares where it sits.
-      let record = StrLen(command) > 9 ? StrAfterFirst(StrAfterFirst(command, " "), " ") : "Character.Panam";
+      // "ride npc into SLOT": Panam into that seat, taken or not (a scene
+      // seating its companion where a partner's puppet sits).
+      let into = StrBeginsWith(command, "ride npc into ");
+      system.m_rideNpcSlot = into ? StringToName(StrAfterLast(command, " ")) : n"None";
+      let record = into ? "Character.Panam" : StrLen(command) > 9 ? StrAfterFirst(StrAfterFirst(command, " "), " ") : "Character.Panam";
       let player = GetPlayer(system.GetGameInstance());
       let spec = new DynamicEntitySpec();
       spec.recordID = TDBID.Create(record);
@@ -245,7 +264,7 @@ public abstract class TandemRideCommands {
       return;
     }
     TandemProxies.Pacify(npc);
-    let slot = TandemVehicles.FreeSlot(game, car, n"seat_front_right", npc.GetEntityID());
+    let slot = IsNameValid(system.m_rideNpcSlot) ? system.m_rideNpcSlot : TandemVehicles.FreeSlot(game, car, n"seat_front_right", npc.GetEntityID());
     system.m_rideNpcSeated = true;
     if !IsNameValid(slot) || VehicleComponent.IsDriverSlot(slot) {
       TandemNative.Log("ride npc: no free passenger seat in our vehicle");
