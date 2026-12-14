@@ -220,7 +220,11 @@ succeeded `AccessPointMiniGameStatus` with the programs). Engine facts:
   (offline review; not run in game). No
   answer in 3 s (`kBreachHoldUs`), or the session over: as won. A lost
   minigame is never held. The host's own breach is held the same way (its
-  answer comes at once).
+  answer comes at once). On the host a granted breach of another player
+  also succeeds the HUD's "NETWORK: hack the backdoor" objective its V was
+  shown at the access point or a device of that network (only an active
+  one: `TandemBreach.BackdoorDone`); before 2026-12-14 it stayed active
+  for good, saved, the jack-in gone (offline review; not run).
 - **Its outcome is caught, not its screen**: every breach ends with an
   `AccessPointMiniGameStatus` to what was breached, the won daemons on the
   `HackingMinigame` blackboard. `Breach.reds` wraps
