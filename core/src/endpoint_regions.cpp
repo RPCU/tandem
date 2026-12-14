@@ -667,7 +667,7 @@ void Endpoint::InheritNpcsOf(proto::PlayerId owner, bool gone, std::vector<Sessi
       candidates.insert(id);
   std::vector<proto::NpcId> theirs;
   for (const auto &[npc, spawn] : m_npcs)
-    if (NpcOwner(npc) == owner)
+    if (NpcOwner(npc) == owner && (gone || !AnswerDue(npc, owner)))
       theirs.push_back(npc);
   for (const auto npc : theirs) {
     const auto &spawn = m_npcs.at(npc);
