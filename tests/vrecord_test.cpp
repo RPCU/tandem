@@ -325,6 +325,23 @@ TEST_CASE("v record: the development comes back exactly, never taken back") {
   CHECK(Read(Write(record)) == record);
 }
 
+TEST_CASE("v record: a Relic perk is paid in Espionage points, never in a Primary one") {
+  // Keys as the script writes them (gamedataNewPerkType, a number): 76 a
+  // Relic milestone (3 points), 77 a Relic perk (1), 1 any other perk.
+  Snapshot home = Base();
+  home.points = {{"Primary", 0}, {"Attribute", 0}, {"Espionage", 0}};
+  Snapshot target = home;
+  target.perks["76"] = 1;
+  target.perks["77"] = 1;
+  target.perks["1"] = 1;
+  const auto fix = Restore(target, home);
+  CHECK(fix.points == std::map<std::string, std::int32_t>{{"Espionage", 4}, {"Primary", 1}});
+  // The Espionage level-ups at home paid for them: nothing added.
+  Snapshot levelled = home;
+  levelled.points["Espionage"] = 4;
+  CHECK(Restore(target, levelled).points == std::map<std::string, std::int32_t>{{"Primary", 1}});
+}
+
 TEST_CASE("v record: a part taken off, an item sold, a slot not yet fillable") {
   const ItemKey gun{0xAAull, 7}, scope{0x5C0BEull, 3};
   Snapshot home = Base();
@@ -576,6 +593,30 @@ TEST_CASE("v record: a session begun on gains no save holds goes on with their r
   CHECK(fresh.record.now == later);
   CHECK(fresh.record.stamped);
   CHECK(fresh.record.game == kGame);
+}
+
+TEST_CASE("v record: a checkpoint's join again goes on with the session's record") {
+  // Session 1 in the host's world: its record in hand (not owing). The
+  // checkpoint leaves without a load and joins again: the same record goes
+  // on, its baseline the join's save's V, never a second record from the V
+  // with session 1's gains (which no save would ever match).
+  const auto base = Base();
+  Hand hand;
+  CHECK_FALSE(Begin(hand, 1000, base, {}));
+  hand.record.now.money += 300;
+  const auto file = hand.file;
+  auto later = hand.record.now;
+  CHECK(Continues(hand));
+  CHECK(Begin(hand, 2000, later, {file}));
+  CHECK(hand.file == file);
+  CHECK(hand.record.baseline == base);
+  hand.record.now.money += 40;
+  CHECK(Judge(hand.record, base, {.owed = hand.record.session}) == Verdict::Give);
+  CHECK(Restore(hand.record.now, base).money == 340);
+  // Applied (a home save holds it) or emptied by a load: a new one.
+  hand.record.applied = true;
+  CHECK_FALSE(Continues(hand));
+  CHECK_FALSE(Continues(Hand{}));
 }
 
 TEST_CASE("v record: a held record is said once a game run, a new one again") {

@@ -120,7 +120,12 @@ public class TandemVRecord {
       let locks: array<gameSaveLock>;
       blocked = GameInstance.IsSavingLocked(this.m_game, locks);
     }
-    let action = TandemWorldOverlay.HomeTick(now, guest && TandemWorldOverlay.Enabled(), loadedForJoin, playing, blocked, this.m_asked ? this.m_saved : 0, this.m_given && now - this.m_givenAt >= 1.0);
+    // The save word core waits on: the join's while it waits for the join's
+    // save (step 1), else our home save's. (An earlier trip's home save,
+    // written, made a failed join's save count as written: the host's
+    // world applied with no save of our own world behind it.)
+    let saved = TandemWorldOverlay.HomeStep() == 1 ? this.m_joinSaved : (this.m_asked ? this.m_saved : 0);
+    let action = TandemWorldOverlay.HomeTick(now, guest && TandemWorldOverlay.Enabled(), loadedForJoin, playing, blocked, saved, this.m_given && now - this.m_givenAt >= 1.0);
     switch action {
       case 1:
         // No save of our own world before this session (joined in place
@@ -129,8 +134,9 @@ public class TandemVRecord {
         TandemDegraded.State("host world", "no save of our own world was made before the join");
         break;
       case 2:
-        // A record given at this load, in no save yet, goes on as this
-        // session's: its baseline stays the save's V.
+        // A record in hand, in no save yet (given at this load, or the
+        // last session's with nothing loaded since: a checkpoint's join
+        // again), goes on as this session's: its baseline stays the save's V.
         let continues = TandemWorldOverlay.RecordContinues();
         if !continues {
           this.Snapshot(0);
@@ -139,7 +145,7 @@ public class TandemVRecord {
         TandemWorldOverlay.RecordWrite();
         this.m_lastWrite = now;
         if continues {
-          TandemNative.Log("home: in the host's world; our V's record goes on from the last session's (given at this load, saved at home)");
+          TandemNative.Log("home: in the host's world; our V's record goes on from the last session's (in no save yet, saved at home)");
           TandemCoop.Notice(this.m_game, "HostWorld-Carried");
         } else {
           TandemNative.Log("home: in the host's world; our V's record begins (written beside tandem.ini)");

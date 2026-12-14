@@ -479,7 +479,7 @@ struct TandemWorldOverlay : Red::IScriptable {
   static void JoinStampDrop() { Story::Get().VJoinStamp() = 0; }
   // A record given at home goes on as this session's (its gains are on the
   // V in memory, in no save): the baseline is not read again.
-  static bool RecordContinues() { return Story::Get().VHand().owing; }
+  static bool RecordContinues() { return vrecord::Continues(Story::Get().VHand()); }
   // A session began: our record starts from the baseline (SnapClear(0) and
   // Snap…(0, …) before) in a file of its own, named by the join's save's
   // stamp (else the wall clock): a record waiting on disk is never written
@@ -496,8 +496,8 @@ struct TandemWorldOverlay : Red::IScriptable {
     // The baseline was read into the record in hand (SnapshotOf(0)).
     const auto baseline = hand.record.baseline;
     if (vrecord::Begin(hand, stamp, baseline, RecordFiles()))
-      log::Info("home: this session goes on with the record given at this load, {} (its gains "
-                "are in no save yet)",
+      log::Info("home: this session goes on with the record in hand, {} (given at this load, or "
+                "the last session's with nothing loaded since: its gains are in no save yet)",
                 hand.file);
     else
       log::Info("home: this session's record is {} ({} earlier one(s) wait for their V)", hand.file,
