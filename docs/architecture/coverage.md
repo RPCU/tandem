@@ -436,6 +436,7 @@ vanilla's scripts name them). Written 2026-11-29 for listening in
 | Travel | The host taken far by a quest: the guest offered to join | [travel](travel.md) | `regroup-jump` | mock | pass 11-27 #139 | `regroup-jump` | – | the offer after the host's jump |
 | Down, revive, respawn | Down, revived by a partner, up | [revive](revive.md) | `revive-peer`, `revive-game`, `prompts-revive` | mock | revive-peer: pass 11-28 #133; revive-game: pass 11-28 #133; prompts-revive: pass 11-22 | `revive-peer`, `revive-game`, `prompts-revive` | ok | the downed state and the revive |
 | Down, revive, respawn | Out after a second down | [revive](revive.md) | `revive-out` | mock | pass 11-28 #133 | `revive-out` | ok | the out state |
+| Down, revive, respawn | Down 120 s with nobody reviving it: out, up beside the partner | [revive](revive.md) | `revive-giveup` | mock | not run | – | risk: by reading 12-14 (pass 2) | the respawn after giving up |
 | Down, revive, respawn | Nobody up: the session lost | [revive](revive.md) | `revive-lost` | mock | pass 11-22 | `revive-lost` | ok | the death screen |
 | Down, revive, respawn | Down in a car, or in a wreck | [revive](revive.md) | `revive-car`, `revive-wreck` | mock | revive-car: pass 11-28 #133; revive-wreck: pass 11-22 | `revive-car`, `revive-wreck` | ok | the downed state in a car |
 | Down, revive, respawn | Down in deep water | [revive](revive.md) | `revive-water` | mock | pass 11-22 | `revive-water` | ok | the downed state in water |

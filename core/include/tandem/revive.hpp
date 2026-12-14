@@ -99,10 +99,10 @@ bool RecordsDeath(bool held);
 // What our V's death becomes.
 enum class Fall : std::uint8_t {
   None = 0,      // not ours to keep (nobody else, or already down)
-  HostDies = 1,  // the host's V, nobody up: the session is lost, it dies
+  HostDies = 1,  // the host's V, nobody up or killed outright: it dies the game's way
   OutAlone = 2,  // a guest's V, nobody up: out, waiting for the host
   OutTest = 3,   // (test) "revive out"
-  OutKilled = 4, // killed outright (BaseStatusEffect.ForceKill)
+  OutKilled = 4, // a guest's V killed outright (BaseStatusEffect.ForceKill)
   OutAgain = 5,  // down again within kCooldown of a revive
   Down = 6,      // revivable
 };
@@ -127,6 +127,12 @@ inline constexpr float kAloneFor = 3.0f;
 inline constexpr float kLostFor = 120.0f;
 float AloneFor(bool lost);
 bool AloneDies(bool lost, float now, float since);
+// Down with nobody reviving it for kDownFor (since it went down or the last
+// revive stopped): out, and up beside a partner by the respawn's rules. A
+// partner who cannot reach it (a locked scene, an unreachable ledge, away
+// from the keyboard) never leaves it on the ground for good.
+inline constexpr float kDownFor = 120.0f;
+bool GivesUp(std::int32_t life, bool reviving, float now, float since);
 // After a lost session (guest): back in the host's session, the host's V up
 // and seen (its position's W > 0).
 bool BackAfterLoss(bool back, std::int32_t hostLife, float hostW);

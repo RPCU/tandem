@@ -14,7 +14,8 @@
 // Where vanilla then decides between a resurrection and the death screen
 // (SetIsResurrectionAllowedBasedOnState, 283786) Second Heart keeps its own
 // rule; failing that, our V goes Down (revivable, no bleed-out) or Out (down
-// again within 5 minutes of a revive, or killed outright), with the
+// again within 5 minutes of a revive, or a guest's killed outright: the
+// host's then dies the game's way, a quest's end of a run), with the
 // resurrection allowed but held (DeathDecisionsWithResurrection.ToResurrect,
 // 528472) and no death screen. A revive or a respawn lets it go: the game's
 // own Second Heart stand-up (ResurrectEvents, 529013) gets V up, at 40 %.
@@ -77,6 +78,9 @@ public class TandemRevive {
   private let m_reviver: Uint32;
   private let m_reviverAt: Float;
   private let m_revivers: array<Uint32>;
+  // Since when nobody revives our downed V (it went down, the last revive
+  // stopped): out after 120 s (TandemReviveRules.GivesUp).
+  private let m_quietSince: Float;
   private let m_reviverStarts: array<Float>;
   // Out: since when the partner we respawn beside has been out of combat.
   private let m_calmSince: Float;
@@ -504,8 +508,9 @@ public class TandemRevive {
   // ---- going down ----
 
   // What the death becomes (TandemReviveRules.Fall): nobody up, the host's
-  // V dies and a guest's is out; else out when killed outright or down
-  // again within 5 minutes of a revive, else down.
+  // V dies and a guest's is out; killed outright, the host's V dies (its
+  // quest's end of a run) and a guest's is out; else out when down again
+  // within 5 minutes of a revive, else down.
   private func OnDeath(player: ref<PlayerPuppet>, forceKilled: Bool) -> Bool {
     if !IsDefined(player) {
       return false;
@@ -519,12 +524,15 @@ public class TandemRevive {
     this.KeepFromCar(player, false);
     if fall == 1 {
       // The last V up: the session is lost (the others are told by the
-      // host's arbitration), and the host's game dies the game's way.
+      // host's arbitration), and the host's game dies the game's way. Killed
+      // outright with a partner up (a quest's kill, which waits for the
+      // death screen and its reload): the same death, the partners stay up
+      // and follow the host's world as it loads.
       this.m_life = 2;
       this.SendOurs(player);
       this.Unprotect(player);
       this.m_dying = true;
-      TandemNative.Log("revive: our V died with nobody up: the session is lost");
+      TandemNative.Log(this.UpOthers() == 0 ? "revive: our V died with nobody up: the session is lost" : "revive: our V (the host's) was killed outright: it dies the game's way (death screen, reload)");
       return false;
     }
     if fall == 3 {
@@ -540,6 +548,7 @@ public class TandemRevive {
   private func GoDown(player: ref<PlayerPuppet>, life: Int32, why: String) -> Void {
     this.m_life = life;
     this.m_downAt = this.m_now;
+    this.m_quietSince = this.m_now;
     this.m_release = false;
     this.m_ours = false;
     this.m_viewSaid = false;
@@ -603,9 +612,26 @@ public class TandemRevive {
       this.AfterLoss(player);
       return;
     }
+    this.MaybeGiveUp(player);
     if this.m_life == 2 {
       this.MaybeRespawn(player, others);
     }
+  }
+
+  // Down 120 s with nobody reviving it (a partner who cannot reach it, or is
+  // away): out, and up beside a partner by the respawn's rules (no death
+  // screen, no reload; revive.md, "Down and out").
+  private func MaybeGiveUp(player: ref<PlayerPuppet>) -> Void {
+    let reviving = ArraySize(this.m_revivers) > 0 || this.m_waiting != 0u;
+    if !TandemReviveRules.GivesUp(this.m_life, reviving, this.m_now, this.m_quietSince) || this.UpOthers() == 0 {
+      return;
+    }
+    this.m_life = 2;
+    this.ClearRevivers();
+    this.HideBar(false);
+    this.SendOurs(player);
+    TandemNative.Log(s"revive: our V is out (down \(RoundF(this.m_now - this.m_quietSince)) s, nobody revived it)");
+    this.Notice(SimpleMessageType.Negative, "Revive-Out", this.UpNames());
   }
 
   // Our reviver vanished (no word from it: it left, crashed, was cut off).
@@ -790,6 +816,7 @@ public class TandemRevive {
       this.ShowReviver(this.m_revivers[0], this.m_reviverStarts[0]);
     } else {
       this.HideBar(false);
+      this.m_quietSince = this.m_now;
     }
   }
 

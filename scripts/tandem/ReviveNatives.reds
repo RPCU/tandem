@@ -61,6 +61,8 @@ public native class TandemReviveRules extends IScriptable {
   // Alone and down: our V dies after this.
   public static native func AloneFor(lost: Bool) -> Float
   public static native func AloneDies(lost: Bool, now: Float, since: Float) -> Bool
+  // Down 120 s with nobody reviving it: out (up beside a partner).
+  public static native func GivesUp(life: Int32, reviving: Bool, now: Float, since: Float) -> Bool
   public static native func BackAfterLoss(back: Bool, hostLife: Int32, hostW: Float) -> Bool
 
   // ---- someone reviving our V ----

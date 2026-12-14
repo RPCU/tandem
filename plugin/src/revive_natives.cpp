@@ -87,6 +87,9 @@ struct TandemReviveRules : Red::IScriptable {
   static bool AloneDies(bool lost, float now, float since) {
     return revive::AloneDies(lost, now, since);
   }
+  static bool GivesUp(std::int32_t life, bool reviving, float now, float since) {
+    return revive::GivesUp(life, reviving, now, since);
+  }
   static bool BackAfterLoss(bool back, std::int32_t hostLife, float hostW) {
     return revive::BackAfterLoss(back, hostLife, hostW);
   }
@@ -239,6 +242,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemReviveRules, "TandemReviveRules", {
   RTTI_METHOD(WaterDue);
   RTTI_METHOD(AloneFor);
   RTTI_METHOD(AloneDies);
+  RTTI_METHOD(GivesUp);
   RTTI_METHOD(BackAfterLoss);
   RTTI_METHOD(ShowsStart);
   RTTI_METHOD(Progress);

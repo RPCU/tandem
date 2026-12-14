@@ -58,8 +58,12 @@ Fall FallOf(bool protect, std::int32_t life, std::int32_t upOthers, bool host, b
     return host ? Fall::HostDies : Fall::OutAlone;
   if (testOut)
     return Fall::OutTest;
+  // Killed outright: the host's V is the story's, whose quest kills it to
+  // end a run (questCharacterManagerCombat_Kill, q305's Cerberus, research
+  // engine/combat.md §13.241) and waits for the game's death screen and
+  // reload; a guest's (no quest of its own runs) is out.
   if (forceKilled)
-    return Fall::OutKilled;
+    return host ? Fall::HostDies : Fall::OutKilled;
   if (now - revivedAt < kCooldown)
     return Fall::OutAgain;
   return Fall::Down;
@@ -92,6 +96,10 @@ bool WaterDue(float placeAt, float now, float last) {
 float AloneFor(bool lost) { return lost ? kLostFor : kAloneFor; }
 
 bool AloneDies(bool lost, float now, float since) { return now - since >= AloneFor(lost); }
+
+bool GivesUp(std::int32_t life, bool reviving, float now, float since) {
+  return life == kDown && !reviving && now - since >= kDownFor;
+}
 
 bool BackAfterLoss(bool back, std::int32_t hostLife, float hostW) {
   return back && hostLife == kUp && hostW > 0.0f;
