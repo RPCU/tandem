@@ -26,6 +26,7 @@ BaseWorldMapMappinController.GetDesiredOpacityAndInteractivity 32604a6d0e8c 2.51
 BaseWorldMapMappinController.UpdateIcon 039a3d7ae768 2.51
 BillboardDevice.OnPhysicalDestructionEvent ba6d095d624f 2.51
 CallPolice.Activate d1d9af8df994 2.51
+CarriedObjectEvents.CleanUpCarryStateMachine d16aed5089e1 ?
 CerberusComponent.OnAIEvent 9b32e7548e32 2.51
 CerberusDetectionCombat.Check 44bc9a03948d 2.51
 CerberusDetectionOpticalCamo.Check 58a709fff03a 2.51
@@ -90,6 +91,7 @@ GameObject.OnVehicleHit 91d7fdffed77 2.51
 GameObject.PlayVoiceOver d767f7e0cdb3 2.51
 GrappleBreakFreeDecisions.EnterCondition 2a6c500b5b95 2.51
 GrappleBreakFreeEvents.OnEnter 1433ba50e55f 2.51
+GrappleForceShovePreyEvents.OnEnter 0940d33433e6 ?
 GunnerEvents.OnEnter ad6b913c3aa3 2.51
 GunnerEvents.OnExit 5b4e4f3bfebf 2.51
 HighLevelTransition.IsDeathMenuBlocked 42c971611714 2.51
@@ -218,7 +220,6 @@ ReactionManagerComponent.OnReactionBehaviorStatus 6809e1d1ac7c 2.51
 ReactionManagerComponent.ReactOnPlayerStealthStim d4a867f23db7 2.51
 ReactionManagerComponent.ShouldEventBeProcessed 512b2865d8e6 2.51
 ReactionManagerComponent.ShouldStimBeProcessed a8b93b931b0d 2.51
-ReleaseEvents.OnEnter ae8aae683902 2.51
 ReloadEvents.OnEnter 442916b6774a 2.51
 ReloadEvents.OnExit b6ba9c4ec0c2 2.51
 RetractableAd.OnPhysicalDestructionEvent 7dfc24de91ef 2.51
@@ -260,6 +261,7 @@ StimBroadcasterComponent.TriggerSingleBroadcast 807b9d354711 2.51
 SwimmingDecisions.ToDeath 18ef89bd5703 2.51
 TakedownGameEffectHelper.FillTakedownData 5358c1c572e9 2.51
 TakedownReleasePreyEvents.OnEnter e011103bc677 2.51
+TakedownUtils.CleanUpGrappleState 32decf9f71db ?
 ThrowEvents.OnExit 413eb30a96e0 2.51
 TimeDilationHelper.SetTimeDilationWithProfile 13a9603baa38 2.51
 TimeskipGameController.Apply b9398005d787 2.51
