@@ -144,17 +144,8 @@ jobs:
             echo "::error::a sanitizer report or a crash (status $status)"
             exit 1
           fi
-          # Parties: the findings sim.md lists as left ("Findings", 2026-12-13:
-          # a vehicle given twice over a slow link, a chase said to the game
-          # that took the car over, a conversation's body to a third game)
-          # are told and do not fail the shard until they are understood;
-          # anything else does. Pairs: every finding fails.
-          known='referee: \[authority\.not-owner\] (player [0-9]+ gave vehicle|the host sent Chase about vehicle)|referee: \[listen\.not-cast\]'
-          other=$(grep -E 'sim-fuzz:   ' fuzz.log | grep -vE "$known" || true)
-          if [ "$PLAYERS" -gt 2 ] && [ -z "$other" ]; then
-            grep -E 'sim-fuzz:   ' fuzz.log | sort | uniq -c | while read -r line; do
-              echo "::warning::open party finding: $line"
-            done
-            exit 0
-          fi
+          # Any failed seed fails the shard, a party's as a pair's, with a
+          # finding or without one (seed 4023 failed on its guests' return
+          # alone, no finding, and its shard passed while parties had a list
+          # of known findings).
           exit 1
