@@ -292,13 +292,16 @@ public class TandemOpenWorld {
     return IsDefined(mappin) ? EnumInt(mappin.GetPhase()) : -1;
   }
 
-  // The host's set changed (Story.reds, event 47): looked at next check.
+  // The host's set changed (Story.reds, event 47): looked at next check,
+  // our pins scanned again first (as the scan's own word says: a journal
+  // change may make the map's pins anew, Leave).
   public func OnHost(count: Int32) -> Void {
     if count != this.m_hostDone {
       TandemNative.Log(s"openworld: the host's world has \(count) NCPD activit\(count == 1 ? "y" : "ies") done");
     }
     this.m_hostDone = count;
     this.m_lastCheck = -100.0;
+    this.m_lastScan = -100.0;
   }
 
   // The session is over (a guest: after its journal went back): every pin
