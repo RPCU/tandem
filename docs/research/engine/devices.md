@@ -76,8 +76,9 @@ array:gamePersistentID`, `DoorControllerPS.openingTokens: [EntityID]`,
 - A state object exists and handles events while its entity is streamed out
   (`LiftControllerPS.ProcessUnstreamedLiftMovement`, 138357, is the game's
   own handling of that case: "no owner entity → just change the floor").
-  Whether `GetConstAccessToPSObject` returns a state for a device the save
-  has never seen is not known. [2.5-untested]
+  `GetConstAccessToPSObject` returns one for a device the save has never
+  seen too: the world's initial state, or a class default for an id the
+  world lacks (§13.352). [2.51-offline]
 
 #### How a device changes
 
@@ -1451,3 +1452,30 @@ sector's box from the two blocks' `all.streamingblock`).
 - Used by `Loot.reds` (`loot.md`, "A vending machine's sale"): a paid
   dispense is a shared world item; another game's copy of the machine
   drops it with the same `SpawnItemDrop` and `PlayItemFall`.
+
+### 13.352 A device's state is always there: the world's own for a placed device never visited, a class default for an id it lacks (2026-12-14, disassembly of the 2.51 exe 3.0.88.65183 and its RTTI dump, offline; not run)
+
+- `gamePersistencySystem.GetConstAccessToPSObject` (native `0x141C9A650`)
+  logs and returns nothing only for an undefined id or an empty class
+  name; otherwise it calls the state lookup `0x141C9E6F0(system, out, id,
+class, create = 1)`: the id's entry found or inserted in the map at
+  +0x48 (`0x141CA7780`, the find-only `0x141CA7710` when create is 0);
+  an entry with serialized data (+0x79 bit 1) is read back
+  (`0x141CA9800`), and with none the class's object is made
+  (`rtti::ClassType::CreateObject`, `0x141C9E97F`) with the id at +0x48.
+  It never answers null for a valid id and class. [2.51-offline]
+- Where a placed device's data comes from without a visit: each streaming
+  world names `persistentStateData` (+0xA8, a
+  `gamePersistentStateDataResource`, one `DataBuffer`), `deviceResource`
+  (+0xC0, `gameDeviceResource`) and `deviceInitResource` (+0xD8) (RTTI,
+  `worldStreamingWorld`): the world's devices' states compiled with it,
+  which is what lets the game's own scripts reach far devices' states
+  (device links, `ProcessUnstreamedLiftMovement`) before they stream in.
+  That this buffer fills the map's entries at a world's load is inferred
+  (the loader not traced). [2.51-offline, inferred]
+- So a guest's word on a device its host never visited finds the host's
+  state of it (its world's initial one) and is applied there; the "no
+  state for it here" branches of `Devices.reds` (`OnRequested`, `OnHostWord`,
+  `OnAsked`) cover an id the world lacks, which gets a fresh default
+  object (a dynamic id is never followed: `Follows`). Answers §13.30's
+  "To verify" item 2, never-visited half. [2.51-offline]

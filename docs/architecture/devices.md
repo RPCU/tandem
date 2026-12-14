@@ -833,9 +833,12 @@ KIND|ENTITY look` (an explosive's entity: whole or wreck), `state` (its
   across the map): its game cannot tell what the device was before, asks
   the host, and the host's answer wins: the action is undone when the
   host's device differed.
-- **A never-visited device on the host** may have no state object there
-  (to verify): then the session takes the guest's word until the host's
-  copy appears.
+- **A never-visited device on the host** has its state there all the
+  same (research §13.352, read in the 2.51 exe): the world's initial one,
+  so a guest's word on it is applied to the host's state and answered
+  from it; only an id the world lacks gets a fresh default object (the
+  "not in our world yet" branch of `OnRequested` is for no state at all,
+  which the game never answers for a valid id).
 - **A lift a quest pauses** (`QuestStopElevator`: q001's megabuilding lift,
   q000 corpo's and q113's Arasaka Tower, q115, mq306; read from 2.50's quest
   files, the archives crawled 2026-11-28: 2.51's are not read yet) is paused on the host only: the pause is no state we send,
