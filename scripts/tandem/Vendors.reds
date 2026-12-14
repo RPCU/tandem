@@ -688,18 +688,28 @@ public class TandemVendors {
   }
 
   // A buried vendor's body that streamed in again is a new one: hidden too.
+  // One the session no longer says died (the host loaded a save inside the
+  // session: WorldRewound) is buried no more: the body we hid stays hidden
+  // until it streams out, the next one lives.
   private func Watch() -> Void {
     let npcs = this.m_system.Npcs();
     let i = 0;
     while i < ArraySize(this.m_buried) {
-      let body = this.FindOwn(this.m_buried[i]);
-      if IsDefined(body) && body != this.m_buriedBodies[i] {
-        this.m_buriedBodies[i] = body;
-        if IsDefined(npcs) && npcs.Bury(body.GetEntityID()) {
-          TandemNative.Log(s"vendor: \(TandemNative.EntityHex(this.m_buried[i])) streamed in again: hidden (it died in the session)");
+      let entity = this.m_buried[i];
+      if !TandemProgress.VendorDead(entity) {
+        TandemNative.Log(s"vendor: \(TandemNative.EntityHex(entity)) is no longer dead in the session (the host's save load): buried no more");
+        ArrayErase(this.m_buried, i);
+        ArrayErase(this.m_buriedBodies, i);
+      } else {
+        let body = this.FindOwn(entity);
+        if IsDefined(body) && body != this.m_buriedBodies[i] {
+          this.m_buriedBodies[i] = body;
+          if IsDefined(npcs) && npcs.Bury(body.GetEntityID()) {
+            TandemNative.Log(s"vendor: \(TandemNative.EntityHex(entity)) streamed in again: hidden (it died in the session)");
+          }
         }
+        i += 1;
       }
-      i += 1;
     }
   }
 

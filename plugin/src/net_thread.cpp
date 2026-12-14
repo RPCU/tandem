@@ -626,17 +626,21 @@ struct NetThread::Impl {
         // kept them frozen for good, and a new id of ours met an old one).
         // Host: our records of the world we publish are the old world's
         // too: its devices asked of our new game, its bags of ours gone,
-        // its breaches forgotten, its deaths ours no more (OurRecordsAnew).
+        // its breaches forgotten, the ledger's deaths and the dead vendors
+        // before it forgotten for everyone (OurRecordsAnew, WorldRewound:
+        // our game hears it from the combat inbox, as a guest's does).
         const auto devicesBefore = endpoint->Devices().Size();
         const auto bagsBefore = endpoint->WorldItems().size();
+        const auto deathsBefore = endpoint->Deaths().Size();
         endpoint->OurWorldAnew();
         if (endpoint->IsHost()) {
           devicesAnew = endpoint->DevicesAnew();
-          Regions::Get().OldWorld(endpoint->OldWorldDeaths());
+          const auto &rewound = endpoint->Rewound();
           log::Info("session: our old world's records: {} device(s) asked of our new world, {} "
-                    "bag(s) of ours gone ({} kept), deaths up to {} our old world's",
+                    "bag(s) of ours gone ({} kept), {} death(s) up to {} forgotten (load {})",
                     devicesBefore, bagsBefore - endpoint->WorldItems().size(),
-                    endpoint->WorldItems().size(), endpoint->OldWorldDeaths());
+                    endpoint->WorldItems().size(), deathsBefore - endpoint->Deaths().Size(),
+                    rewound ? rewound->deaths : 0u, rewound ? rewound->loads : 0u);
         }
         const auto you = endpoint->You();
         runtime.PushEvent({ScriptEvent::Kind::InSession, you, {}, body});

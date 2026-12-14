@@ -2514,3 +2514,19 @@ TEST_CASE("the host past a point of no return: a story one-shot, reliable, appen
   CHECK_FALSE(Decode(Encode(NoReturn{.how = 0})).has_value());
   CHECK_FALSE(Decode(Encode(NoReturn{.how = 2})).has_value());
 }
+
+TEST_CASE("the host's save load: a combat message, reliable, kept, appended") {
+  const WorldRewound rewound{.loads = 2, .deaths = 41};
+  RoundTrips(rewound);
+  CHECK(Message(rewound).index() == Message(NoReturn{}).index() + 1); // appended
+  CHECK(kProtocolVersion >= 51);
+  CHECK(std::string_view(NameOf(rewound)) == "WorldRewound");
+  CHECK(ChannelOf(rewound) == Channel::Event);
+  CHECK(IsReliable(rewound));
+  CHECK(IsCombat(rewound));
+  CHECK_FALSE(IsStory(rewound));
+  // State, said again with the world: a repeat is dropped by its count.
+  CHECK_FALSE(tandem::consistency::IsOneShot(rewound));
+  // No load counted: refused.
+  CHECK_FALSE(Decode(Encode(WorldRewound{.deaths = 3})).has_value());
+}

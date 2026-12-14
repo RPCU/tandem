@@ -197,13 +197,20 @@ void PumpFor(std::vector<Endpoint *> endpoints, std::chrono::milliseconds time,
 struct Heard {
   std::map<std::size_t, std::vector<proto::NpcVendor>> at;
   std::map<std::size_t, vendors::Book> books;
+  std::map<std::size_t, int> rewinds;
   void operator()(std::size_t i, const std::vector<SessionEvent> &events) {
     for (const auto &event : events)
-      if (const auto *combat = std::get_if<events::Combat>(&event))
+      if (const auto *combat = std::get_if<events::Combat>(&event)) {
         if (const auto *vendor = std::get_if<proto::NpcVendor>(&combat->message)) {
           at[i].push_back(*vendor);
           books[i].Note(*vendor);
         }
+        // The host's save load (the plugin's combat inbox does the same).
+        if (std::holds_alternative<proto::WorldRewound>(combat->message)) {
+          ++rewinds[i];
+          books[i].ForgetDead();
+        }
+      }
   }
   std::size_t Count(std::size_t i) const {
     const auto it = at.find(i);
@@ -320,4 +327,68 @@ TEST_CASE("a guest's own vendor reaches the host and the others; a knock-out the
            heard.books[2].Dead(kStall);
   }));
   CHECK(host->DeadVendors().contains(kStall));
+}
+
+TEST_CASE("the host's save load: no vendor said dead before it is dead, on any game") {
+  // The host killed a vendor of its own and a guest killed its own stall's
+  // seller (the crowd's: never in the death ledger), then the host reloaded
+  // inside the session: both live in its new world. Before, the guest could
+  // not trade with the host's vendor (VendorDead), and the host's own world
+  // kept the stall's seller hidden (no ledger entry to say it was its old
+  // world's).
+  const auto port = NextPort();
+  std::string error;
+  auto host = Endpoint::Host({"host"}, port, error);
+  auto a = Endpoint::Join({"a"}, "127.0.0.1", port, error);
+  REQUIRE((host && a));
+  Heard heard;
+  REQUIRE(Pump({host.get(), a.get()}, [&](std::size_t i, const auto &events) {
+    heard(i, events);
+    return a->IsJoined() && host->Players().size() == 2;
+  }));
+  host->SendNpcSpawn({.npc = 7, .record = 1});
+  CHECK(host->SendCombat(proto::NpcVendor{.npc = 7, .entity = kClinic}));
+  const auto stall = regions::MakeNpcId(a->You(), 1);
+  a->SendNpcSpawn({.npc = stall, .record = 2});
+  CHECK(a->SendCombat(proto::NpcVendor{.npc = stall, .entity = kStall}));
+  REQUIRE(Pump({host.get(), a.get()}, [&](std::size_t i, const auto &events) {
+    heard(i, events);
+    return a->NpcVendors().contains(7) && host->NpcVendors().contains(stall);
+  }));
+  host->SendNpcGone({.npc = 7, .reason = proto::kGoneDead, .killer = host->You()});
+  a->SendNpcGone({.npc = stall, .reason = proto::kGoneDead, .killer = a->You()});
+  REQUIRE(Pump({host.get(), a.get()}, [&](std::size_t i, const auto &events) {
+    heard(i, events);
+    return heard.books[0].Dead(kStall) && heard.books[1].Dead(kClinic);
+  }));
+  CHECK(host->DeadVendors().size() == 2);
+  CHECK(a->DeadVendors().size() == 2);
+  CHECK(host->Deaths().Empty()); // neither was said placed
+
+  host->OurWorldAnew();
+  REQUIRE(Pump({host.get(), a.get()}, [&](std::size_t i, const auto &events) {
+    heard(i, events);
+    return heard.rewinds[0] == 1 && heard.rewinds[1] == 1;
+  }));
+  CHECK(host->DeadVendors().empty());
+  CHECK(a->DeadVendors().empty());
+  for (std::size_t i : {0u, 1u}) {
+    CHECK_FALSE(heard.books[i].Dead(kStall));
+    CHECK_FALSE(heard.books[i].Dead(kClinic));
+  }
+  // The clinic's vendor, run again by the host's new world, dies again:
+  // dead for everyone once more.
+  host->SendNpcSpawn({.npc = 8, .record = 1});
+  CHECK(host->SendCombat(proto::NpcVendor{.npc = 8, .entity = kClinic}));
+  host->SendNpcGone({.npc = 8, .reason = proto::kGoneDead, .killer = host->You()});
+  REQUIRE(Pump({host.get(), a.get()}, [&](std::size_t i, const auto &events) {
+    heard(i, events);
+    return heard.books[1].Dead(kClinic);
+  }));
+  CHECK(a->DeadVendors().contains(kClinic));
+  CHECK_FALSE(a->DeadVendors().contains(kStall));
+  // A few digests: nothing asked again, the load said once.
+  PumpFor({host.get(), a.get()}, 300ms, std::ref(heard));
+  CHECK(heard.rewinds[1] == 1);
+  CHECK(a->DeadVendors().size() == 1);
 }

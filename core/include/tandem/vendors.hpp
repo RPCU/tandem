@@ -81,6 +81,10 @@ public:
   std::vector<std::uint64_t> TakeDead();
   std::size_t Live() const { return m_live.size(); }
   std::size_t DeadCount() const { return m_dead.size(); }
+  // The host's save load inside the session (proto::WorldRewound): no
+  // vendor said dead before it is dead in its new world; those said since
+  // follow. The live vendors stay.
+  void ForgetDead();
   // A new session.
   void Clear();
 

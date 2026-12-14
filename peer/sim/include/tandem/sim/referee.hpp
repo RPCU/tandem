@@ -292,6 +292,9 @@ private:
   std::set<std::pair<proto::PlayerId, std::uint32_t>> m_dropTokens;
   // Guest: the ledger's deaths as the host said them (entity: its order).
   std::map<std::uint64_t, std::pair<std::uint32_t, std::uint8_t>> m_deaths; // order, flags
+  // ...and the host's last save load said (WorldRewound): its count and the
+  // ledger's last order at it (none: no load heard).
+  std::optional<proto::WorldRewound> m_rewound;
   std::set<std::pair<proto::NpcId, std::uint64_t>> m_shotsAt;
   // The device hacks heard (devices.md): who holds each device, until when.
   std::map<std::pair<std::uint64_t, std::uint64_t>, std::pair<proto::PlayerId, std::uint64_t>>

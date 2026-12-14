@@ -10,7 +10,6 @@
 
 #include "combat.hpp"
 #include "log.hpp"
-#include "regions.hpp"
 #include "runtime.hpp"
 #include "story.hpp"
 
@@ -321,12 +320,9 @@ struct TandemProgress : Red::IScriptable {
   static Red::EntityID VendorOf(std::uint32_t npc) {
     return Red::EntityID(Combat::Get().VendorOf(npc));
   }
-  // The session says that entity's vendor died.
-  // (Not one our own save, loaded inside the session, has alive again: a
-  // host's old world's death, ledger::OfOldWorld.)
-  static bool VendorDead(Red::EntityID entity) {
-    return Combat::Get().VendorDead(entity.hash) && !Regions::Get().DiedInOldWorld(entity.hash);
-  }
+  // The session says that entity's vendor died (since the host's last save
+  // load inside the session: proto::WorldRewound).
+  static bool VendorDead(Red::EntityID entity) { return Combat::Get().VendorDead(entity.hash); }
   // The vendors (entity hashes) the session said died since the last call.
   static Red::DynArray<std::uint64_t> TakeDeadVendors() {
     Red::DynArray<std::uint64_t> out;
