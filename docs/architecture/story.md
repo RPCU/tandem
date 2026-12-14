@@ -134,7 +134,11 @@ and plan: [`story-coop.md`](story-coop.md).
     decided anew (`TandemStorySystem.Reloaded`, core `Posture::Reload`,
     `Restrictions::Reload`: the V that plays wears none of them), and
     every game hears the others' flags again after its own load (a
-    watcher parked out of sight).
+    watcher parked out of sight). A world that begins with the plugin's
+    quest freeze still on from the one before (`WorldAnew`) ends it when
+    no session goes on (a menu join's world exited before the welcome
+    left the next, solo one frozen in silence) and, in a guest's session
+    that goes on, keeps it and drops the old world's held signals.
     Texts come through the journal; a guest's reply goes to the host,
     which applies it if it is a reply (`JournalPhoneChoiceEntry`) still
     open (first reply wins).

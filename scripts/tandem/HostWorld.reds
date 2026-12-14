@@ -44,6 +44,7 @@ public class TandemHostWorld {
   private let m_nodesLine: String;
   private let m_nodeNearSaid: Bool;
   private let m_nodeRefusedSaid: Bool;
+  private let m_passSaid: Bool;
   private let m_oursOnlySaid: Bool;
   // A join waiting for the save of our own world (SaveThenJoin).
   private let m_joinKind: Int32;
@@ -109,6 +110,7 @@ public class TandemHostWorld {
         this.m_stateRead = false;
         this.m_nodeNearSaid = false;
         this.m_nodeRefusedSaid = false;
+        this.m_passSaid = false;
         this.m_oursOnlySaid = false;
         this.m_nodesLine = "";
         if this.m_on {
@@ -294,7 +296,17 @@ public class TandemHostWorld {
       }
       return;
     }
-    TandemWorldOverlay.TogglePass(true);
+    // The freeze lets these two node types through only when it knows
+    // them: without that the switch is refused like any story node, and
+    // was counted as done and tried again at every pass.
+    if !TandemWorldOverlay.TogglePass(true) {
+      ArrayPush(this.m_nodeRefused, index);
+      if !this.m_passSaid {
+        this.m_passSaid = true;
+        TandemDegraded.Fallback("host world node", s"\(what) and others: the quest freeze cannot let world nodes through");
+      }
+      return;
+    }
     this.Switch(world, isNode, ref, TandemWorldOverlay.VariantName(i), want == 1);
     TandemWorldOverlay.TogglePass(false);
     this.m_nextNode = this.m_now + 0.1;

@@ -219,6 +219,7 @@ public class TandemStorySystem extends ScriptableSystem {
   // save loads, and the record is given in that world (hostworld-leave).
   public func Begin() -> Void {
     TandemWorldOverlay.SaveStamps(this.m_vOwed, this.m_vTook);
+    this.WorldAnew();
     if !TandemStory.StoryOn() && !TandemWorldOverlay.RecordLoad() {
       return;
     }
@@ -285,6 +286,37 @@ public class TandemStorySystem extends ScriptableSystem {
       this.HoldEarly();
     }
     this.Schedule();
+  }
+
+  // A world begins (a load, a new game) while the plugin's quest freeze is
+  // still on from the world before: the freeze and the signals it holds
+  // are the process's, and only a leave or a release ended them. A world
+  // left frozen with no session to end it (a menu join's world, held from
+  // its load, exited before the host's welcome) left the next one frozen:
+  // solo, its story's nodes refused, nothing saying so, and a save made
+  // then without them for good. And a session that went on over a load
+  // gave the old world's signals back into the new one at its leave.
+  // No session: the freeze ends here, its signals dropped (HoldEarly takes
+  // it again where a join goes on). A guest's session going on: frozen
+  // still, the old world's signals dropped (read offline, 2026-12-13).
+  private func WorldAnew() -> Void {
+    // (Already listening: the same world, its freeze its own.)
+    if this.m_inGame || !TandemStory.Frozen() {
+      return;
+    }
+    let dropped = TandemStory.FreezeDrop();
+    if this.m_you != 0u && !this.m_isHost && TandemStory.Freeze(true) {
+      this.m_frozen = true;
+      TandemNative.Log(s"quest: a world loaded inside the session: own quests frozen still, \(dropped) signal(s) of the world before dropped");
+      return;
+    }
+    this.m_frozen = false;
+    this.m_heldEarly = false;
+    if this.m_saveLocked {
+      this.m_saveLocked = false;
+      SaveLocksManager.RequestSaveLockRemove(this.GetGameInstance(), n"tandem");
+    }
+    TandemNative.Log(s"quest: the world before left its quest freeze on: ended, \(dropped) signal(s) dropped");
   }
 
   // A save loaded inside a session: the parts above are new, and the
