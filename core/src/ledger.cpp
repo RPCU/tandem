@@ -73,6 +73,10 @@ void Deaths::Trim() {
   }
 }
 
+bool OfOldWorld(const proto::NpcDeath &death, proto::PlayerId you, std::uint32_t before) {
+  return you != proto::kNoPlayer && death.by == you && death.order != 0 && death.order <= before;
+}
+
 bool ShowsBody(const proto::NpcDeath &death, proto::PlayerId you, std::uint64_t hostUs) {
   if (death.by == you || death.order == 0)
     return false;

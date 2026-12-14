@@ -475,6 +475,9 @@ struct NetThread::Impl {
             {}, endpoint.get());
     std::string endReason, refusal;
     bool wasIn = false; // hosting, or welcomed by a host
+    // Host: our new world is asked about the old record's devices (its log
+    // line once it is over).
+    bool devicesAnew = false;
     if (recorder.IsOpen())
       Tap(*endpoint);
     if (runtime.config.sceneKbps != 0)
@@ -621,7 +624,20 @@ struct NetThread::Impl {
         // Our old world's NPCs and bodies are not in this one, and the new
         // scripts know none of them: gone for everyone (else the others
         // kept them frozen for good, and a new id of ours met an old one).
+        // Host: our records of the world we publish are the old world's
+        // too: its devices asked of our new game, its bags of ours gone,
+        // its breaches forgotten, its deaths ours no more (OurRecordsAnew).
+        const auto devicesBefore = endpoint->Devices().Size();
+        const auto bagsBefore = endpoint->WorldItems().size();
         endpoint->OurWorldAnew();
+        if (endpoint->IsHost()) {
+          devicesAnew = endpoint->DevicesAnew();
+          Regions::Get().OldWorld(endpoint->OldWorldDeaths());
+          log::Info("session: our old world's records: {} device(s) asked of our new world, {} "
+                    "bag(s) of ours gone ({} kept), deaths up to {} our old world's",
+                    devicesBefore, bagsBefore - endpoint->WorldItems().size(),
+                    endpoint->WorldItems().size(), endpoint->OldWorldDeaths());
+        }
         const auto you = endpoint->You();
         runtime.PushEvent({ScriptEvent::Kind::InSession, you, {}, body});
         Story::Get().PushInbound(
@@ -681,6 +697,11 @@ struct NetThread::Impl {
         log::Info("session: our world anew, the welcome told again (player {}, {} other(s), {} "
                   "story message(s), {} street vehicle(s) of the old world said gone)",
                   you, others, told, ours.size());
+      }
+      if (devicesAnew && !endpoint->DevicesAnew()) {
+        devicesAnew = false;
+        log::Info("devices: our new world has answered for the old record: {} device(s) kept",
+                  endpoint->Devices().Size());
       }
       stall::NetBeat(stall::kUpdate);
       for (const auto &event : endpoint->Update(2ms)) {

@@ -82,7 +82,12 @@ partner inherited at our loading screen stay theirs; the others stood
 frozen on the other screens for good), and the new scripts' NPC ids go on
 from the plugin's counter (`TandemNative.NpcIdFloor`; counting from 1
 again, a new NPC met an id the session still held: its spawn dropped as
-another game's, or shown on an old proxy). After it, a guest asks the host
+another game's, or shown on an old proxy). A host's records of the world
+it publishes are put right there too (`Endpoint::OurRecordsAnew`: its
+devices asked of the new world, its own bags gone, its breaches
+forgotten, its old kills not its new world's: `Regions::OldWorld`;
+[consistency.md](consistency.md), "A host's save load"; read offline, not
+run). After it, a guest asks the host
 for its devices, world, NPCs and players again (its world is its save's),
 the partners' waypoints are shown again (`Comms::WorldAnew`), the bodies
 read and written by address are forgotten (`engine::ForgetPoseWorld`) and

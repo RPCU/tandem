@@ -377,6 +377,7 @@ std::vector<SessionEvent> Endpoint::UpdateNow(std::chrono::milliseconds wait) {
   }
   if (IsHost() && !m_ended) {
     DropStrangers();
+    UpdateDevicesAnew();
     SendDigests();
     Arbitrate(out);
     // Requests that lapsed, commits to say again.
@@ -556,15 +557,22 @@ void Endpoint::Broadcast(const proto::Message &message, net::PeerId except) {
 void Endpoint::AskResync(std::uint8_t domains) {
   if (m_tracer)
     m_tracer->Invoke("AskResync", {TraceNumber(domains)});
+  // The devices are not a bit of ResyncRequest: their record is asked
+  // apart (DeviceSet), as the device digest does.
+  const bool devices = (domains & proto::kDomainDevices) != 0;
   domains &= proto::kAllDomains;
-  if (!IsJoined() || m_ended || IsHost() || domains == 0)
+  if (!IsJoined() || m_ended || IsHost() || (domains == 0 && !devices))
     return;
   // The difficulty is said once (a repeat is dropped): the one the host
   // sends again must reach the game, which may have missed it.
   if (domains & proto::kDomainWorld)
     m_difficulty.reset();
-  Send(m_hostPeer, proto::ResyncRequest{domains});
-  m_pending.push_back(events::Resync{m_you, domains});
+  if (domains != 0)
+    Send(m_hostPeer, proto::ResyncRequest{domains});
+  if (devices)
+    Send(m_hostPeer, proto::DeviceSet{});
+  m_pending.push_back(events::Resync{
+      m_you, static_cast<std::uint8_t>(domains | (devices ? proto::kDomainDevices : 0))});
 }
 
 void Endpoint::BumpEpoch(std::uint8_t reason) {
@@ -2533,6 +2541,9 @@ void Endpoint::SendLocalState(proto::PlayerState state) {
   if (!IsJoined() || m_ended)
     return;
   m_places[m_you] = {.position = state.position, .known = true};
+  // Our V in its new world after a load of ours: its devices' grace starts.
+  if (m_devicesAnew.Asking())
+    m_devicesAnew.Heard(net::PeekNowUs());
   state.player = m_you;
   state.timeUs = HostNowUs();
   m_ownPosition = state.position;
@@ -2972,6 +2983,62 @@ void Endpoint::OurWorldAnew() {
       ours.push_back(npc);
   for (const auto npc : ours)
     SayGone({.npc = npc, .reason = proto::kGoneAway});
+  if (IsHost())
+    OurRecordsAnew();
+}
+
+// Host: our records of the world we publish, after our own save loaded
+// (OurWorldAnew; consistency.md, "A host's save load"). Our new world is
+// the truth; nothing is emptied before it speaks.
+void Endpoint::OurRecordsAnew() {
+  // Devices: each asked of our new game, as a guest's question (our game
+  // answers what it has a state for: ReportDevice); the rest go once it is
+  // heard and the grace is over (UpdateDevicesAnew).
+  m_devicesAnew.Begin(m_devices, Us(m_timing.anewGrace));
+  for (const auto &[key, state] : m_devices.All()) {
+    auto asked = state;
+    asked.by = proto::kNoPlayer;
+    m_pending.push_back(events::DeviceAsked{asked});
+  }
+  // Breached in our old world: our new one says what its networks are.
+  m_breaches.Clear();
+  // Our old world's deaths stay the session's, not our new world's.
+  m_oldWorldDeaths = m_deaths.LastOrder();
+  // The bags our V dropped (or our machines): its inventory is the save's
+  // again, so whatever lies there is gone for everyone (taken by nobody,
+  // the answer to a claim on a bag gone). The others' are theirs (their
+  // games did not rewind): shown to our new world again.
+  for (auto it = m_worldItems.begin(); it != m_worldItems.end();) {
+    if (it->second.dropper != m_you) {
+      m_pending.push_back(events::WorldItemAppeared{it->second});
+      ++it;
+      continue;
+    }
+    for (std::size_t stack = 0; stack < it->second.stacks.size(); ++stack)
+      if (it->second.stacks[stack].quantity != 0)
+        Broadcast(
+            proto::WorldItemTaken{it->first, static_cast<std::uint8_t>(stack), proto::kNoPlayer});
+    m_worldTakers.erase(it->first);
+    it = m_worldItems.erase(it);
+  }
+}
+
+// Host: our new world's game has had its grace to answer for the old
+// record's devices (devices::Anew): what it said nothing of is forgotten,
+// and every guest gets the record again (its copy of those back to its own).
+void Endpoint::UpdateDevicesAnew() {
+  if (!m_devicesAnew.Asking())
+    return;
+  const auto unanswered = m_devicesAnew.Due(net::NowUs());
+  if (!unanswered)
+    return;
+  std::size_t forgotten = 0;
+  for (const auto &key : *unanswered)
+    forgotten += m_devices.Forget(key) ? 1 : 0;
+  if (forgotten == 0)
+    return;
+  for (const auto &[peer, player] : m_playerOfPeer)
+    SendDevicesTo(peer, true);
 }
 
 void Endpoint::SayGone(const proto::NpcGone &gone) {
@@ -4448,7 +4515,10 @@ void Endpoint::ReportDevice(proto::DeviceState state) {
   if (!IsHost() || !IsJoined() || m_ended)
     return;
   const auto key = devices::KeyOf(state);
-  if (const auto changed = m_devices.Report(state))
+  // Our new world's answer for a device of the old record (OurWorldAnew):
+  // a record to set, never played.
+  const bool anew = m_devicesAnew.Answer(key, net::PeekNowUs()) && state.by == proto::kNoPlayer;
+  if (const auto changed = m_devices.Report(state, anew))
     Broadcast(*changed);
   // The guest whose request this answers: when our device did not become
   // what it asked (the game refused: sealed, unpowered), it gets ours back.

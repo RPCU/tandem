@@ -895,6 +895,16 @@ map and comes by an hour later. Built and tested without the game.
   deleted when our V leaves. Not for a death we saw (its proxy is the
   corpse) nor for our own kill. Its loot is our game's own roll, as for
   every corpse (`loot.md`).
+- **The host's own save load** (inside the session): its game's deaths up
+  to the load are its old world's (`ledger::OfOldWorld`,
+  `Endpoint::OldWorldDeaths`, `Regions::OldWorld`). They stay in the
+  ledger (every copy, the digests, a guest's world keeps those NPCs out),
+  but the host's new world runs them again: `DiedBy` and `VendorDead` say
+  they live there (else a quest replayed from the save, the death
+  screen's reload since #709, waited for ever on an enemy hidden before
+  its fight). A later death of one is no new entry. A guest's load
+  changes nothing: its kills are the session's facts. Read offline, not
+  run.
 - **At leave, and saves.** The ledger is the session's: every endpoint
   forgets it with the session, the bodies are deleted, and what a game hid
   stays hidden until it streams out, then is alive again in that game's
