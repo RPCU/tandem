@@ -559,10 +559,39 @@ void Endpoint::AskResync(std::uint8_t domains) {
   domains &= proto::kAllDomains;
   if (!IsJoined() || m_ended || IsHost() || domains == 0)
     return;
-  // The difficulty is said once (a repeat is dropped): the one the host
-  // sends again must reach the game, which may have missed it.
-  if (domains & proto::kDomainWorld)
+  // What is said once (a repeat is dropped here) must reach the game again,
+  // which may have missed it: our copies of the others' word in these
+  // domains go, so the host's answer passes as new. (Before, only the
+  // difficulty did: every NPC's boss state, level, attitude, rarity, place
+  // and vendor, the ledger's deaths, the others' cars and degradations sent
+  // again were dropped as repeats, and the game never got what it missed.)
+  const auto others = [&](auto &map) {
+    std::erase_if(map, [&](const auto &entry) { return !OwnsNpc(entry.first); });
+  };
+  const auto notOurs = [&](auto &map) {
+    std::erase_if(map, [&](const auto &entry) { return entry.first != m_you; });
+  };
+  if (domains & proto::kDomainWorld) {
     m_difficulty.reset();
+    m_sessionLevel.reset();
+    m_deaths.Clear();
+  }
+  if (domains & proto::kDomainNpcs) {
+    others(m_bossStates);
+    others(m_npcAttitudes);
+    others(m_npcRarities);
+    others(m_npcLevels);
+    others(m_npcScale);
+    others(m_npcPlaced);
+    others(m_npcVendors);
+    m_deadVendors.clear();
+  }
+  if (domains & proto::kDomainPlayers) {
+    notOurs(m_lends);
+    notOurs(m_paints);
+    notOurs(m_ownCars);
+    notOurs(m_degraded);
+  }
   Send(m_hostPeer, proto::ResyncRequest{domains});
   m_pending.push_back(events::Resync{m_you, domains});
 }
