@@ -24,7 +24,8 @@ remote=".cache/tandem/src/$name" # relative to the remote home
 xwin=${TANDEM_XWIN:-$HOME/.cache/tandem/xwin}
 # A build host without rsync of its own (a NixOS host) names one to run there,
 # TANDEM_REMOTE_RSYNC='nix run nixpkgs#rsync --'.
-rs() { rsync ${TANDEM_REMOTE_RSYNC:+--rsync-path="$TANDEM_REMOTE_RSYNC"} "$@"; }
+# TANDEM_BWLIMIT (KB/s): the copies capped (testing.md, "Busy machines").
+rs() { rsync ${TANDEM_REMOTE_RSYNC:+--rsync-path="$TANDEM_REMOTE_RSYNC"} ${TANDEM_BWLIMIT:+--bwlimit=$TANDEM_BWLIMIT} "$@"; }
 [ $# -gt 0 ] || set -- build:plugin
 
 # Never while someone plays there: a build takes the game's frames. Our own
