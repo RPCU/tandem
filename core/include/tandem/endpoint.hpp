@@ -1577,6 +1577,14 @@ private:
   // To the owner of `npc` from `from` (a hit, an upload, an action): our own
   // game's (true), or passed on.
   bool RouteToOwner(proto::NpcId npc, const proto::Message &stamped, proto::PlayerId from);
+  // A hold that may be kept and said: a release, or a holder still in the
+  // session. A game applies a grab asked just before its player left after
+  // the leave freed what that player held (RemovePlayer): kept, the NPC was
+  // held for good by nobody there, frozen on every screen and in a late
+  // joiner's welcome (sim-fuzz --players 3, seed 301032).
+  bool HoldsNow(const proto::NpcHold &hold) const {
+    return hold.player == proto::kNoPlayer || m_players.contains(hold.player);
+  }
   // To `to`, from an owner: ours (true), or passed on.
   bool RouteToPlayer(proto::PlayerId to, const proto::Message &message, proto::PlayerId from);
   // Host: a guest's messages as the owner of NPCs (false: not one of those).
