@@ -288,6 +288,25 @@ TEST_CASE("referee: a car that changed hands twice in a moment: each old owner's
   CHECK(Rules(host) == std::vector<std::string>{"authority.not-owner"});
 }
 
+TEST_CASE("referee: a network is breached once while the record says so") {
+  auto guest = Guest();
+  const proto::Breach first{.player = 3, .entity = 0xacce, .cls = 7, .flags = proto::kBreachApply};
+  auto second = first;
+  second.player = 1;
+  guest.Received(1, first, kSecond);
+  guest.Received(1, second, 2 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"oneshot.breach-twice"});
+  // The host's save loaded inside the session (sim-fuzz seeds 602055,
+  // 603031, 605033): its new world's word on the access point, unbreached,
+  // or its record sent anew, and a breach is granted again.
+  guest.Received(1, proto::DeviceState{.entity = 0xacce, .cls = 7, .how = proto::kDeviceQuiet},
+                 3 * kSecond);
+  guest.Received(1, first, 4 * kSecond);
+  guest.Received(1, proto::DeviceSet{1}, 5 * kSecond);
+  guest.Received(1, second, 6 * kSecond);
+  CHECK(Rules(guest).empty());
+}
+
 TEST_CASE("referee: our death of an NPC crossing the host's move of it to an heir") {
   // sim-fuzz --players 4, seed 405007: our world rebuilt (Epoch) and our NPC
   // died in the same frame; the host gave it to an heir on our Epoch,

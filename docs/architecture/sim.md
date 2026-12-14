@@ -726,6 +726,27 @@ once, under 15 games at once on the laptop, not in 96 runs of seed 6019
 since: the host routing a `ShotHit` for an NPC that had left its record to
 the NPC's announcer (`RouteToOwner`), whose old game had vanished.
 
+The fourth pass (2026-12-14, protocol 49; main e0cf814c from CI's
+`sim-asan`, 1600 seeds in CI and 160 party seeds on the laptop, then the
+parties' save loads, `Game::LoadSave`, and their fixes over SEEDS party
+seeds), core: a guest's grab asked as it left, applied by the host's game
+after the leave freed what it held, left the NPC held by nobody in the
+record (seed 301032): a hold whose holder is not in the session is
+neither kept nor said (`Endpoint::HoldsNow`). The sim's own: the answer
+to a resync our game asked for (`AskResync`, a guest's save load) taken
+for a repeat by `Game::Applied`; a guest still in the host's old session,
+its goodbye lost, counted under the id the new session gave another
+(seed 604023, "two games run"). The referee's: a host's gone to one guest
+that was another's inheritance on another wire, the old owner's gone
+crossing it (seed 300008); a request for an NPC the record let go,
+passed to its announcer, and its answer (seed 604010; pass 3's `ShotHit`
+has this shape); our death of an NPC crossing the host's move of it to an
+heir on our `Epoch` (seed 405007). That last is the endpoint as designed
+and left open: the host drops the old owner's death and the heir runs
+the NPC on, so an enemy killed in the frame its owner's world was rebuilt
+gets up again on the other screens (its owner's world is gone), its
+outcome the heir's.
+
 Soak (seven sessions of seven minutes, four pairs and three parties, two
 at the game's own pace; 2026-12-13): no violation in the pairs, no failed
 check anywhere, the busiest guest link 82 kbit/s up and 144 down with four
