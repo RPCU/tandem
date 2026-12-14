@@ -319,10 +319,9 @@ void PuppetController::ChooseGait(float speed, std::uint8_t stance) {
     break;
   }
 
-  if (style == m_gait.style)
-    return;
-
-  // A rig without the clip borrows the nearest one it has.
+  // A rig without the clip borrows the nearest one it has (before the
+  // comparison: a borrowed gait compared as the one asked for started its
+  // clip over every tick, the body frozen on its first frame).
   float clip = 0.f;
   switch (style) {
   case LocomotionStyle::Walk:
@@ -343,6 +342,8 @@ void PuppetController::ChooseGait(float speed, std::uint8_t stance) {
   default:
     break;
   }
+  if (style == m_gait.style)
+    return;
   m_gait = {style, clip, 0.f};
 }
 } // namespace tandem::plugin::engine
