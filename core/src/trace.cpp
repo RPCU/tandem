@@ -1267,6 +1267,8 @@ bool ApplyInvoke(Endpoint &endpoint, std::string_view method,
     endpoint.AdoptNpc(static_cast<proto::NpcId>(n(0)), n(1) != 0);
   else if (method == "BumpEpoch")
     endpoint.BumpEpoch(static_cast<std::uint8_t>(n(0)));
+  else if (method == "AskResync")
+    endpoint.AskResync(static_cast<std::uint8_t>(n(0)));
   else if (method == "SetRegionHold")
     endpoint.SetRegionHold(n(0) != 0);
   else if (method == "SetLevelGap")

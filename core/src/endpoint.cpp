@@ -553,6 +553,20 @@ void Endpoint::Broadcast(const proto::Message &message, net::PeerId except) {
       Transmit(peer, message);
 }
 
+void Endpoint::AskResync(std::uint8_t domains) {
+  if (m_tracer)
+    m_tracer->Invoke("AskResync", {TraceNumber(domains)});
+  domains &= proto::kAllDomains;
+  if (!IsJoined() || m_ended || IsHost() || domains == 0)
+    return;
+  // The difficulty is said once (a repeat is dropped): the one the host
+  // sends again must reach the game, which may have missed it.
+  if (domains & proto::kDomainWorld)
+    m_difficulty.reset();
+  Send(m_hostPeer, proto::ResyncRequest{domains});
+  m_pending.push_back(events::Resync{m_you, domains});
+}
+
 void Endpoint::BumpEpoch(std::uint8_t reason) {
   if (m_tracer)
     m_tracer->Invoke("BumpEpoch", {TraceNumber(reason)});

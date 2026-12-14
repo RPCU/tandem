@@ -21,7 +21,11 @@ others stay on what was decided, and what happens when they do not.
   the stream where it was made. A domain that differs **twice in a row**
   (the first may race the journal snapshot on the bulk channel) is asked
   for again (`ResyncRequest`, at most once per 5 s per domain; the host
-  answers at most every 2.5 s per guest).
+  answers at most every 2.5 s per guest). A guest whose game missed what its endpoint
+  heard (a full queue between the net thread and the game: a stall, a
+  loading screen) asks the same way for NPCs, the world and the players,
+  at most once per 10 s (`Endpoint::AskResync`; the fallback `events
+  dropped`, [degradations.md](degradations.md)).
 - **Resync.** The host sends that guest the domain whole, as a late joiner
   gets it: for NPCs an `NpcSet` first (the guest drops what the host no
   longer shares), then every spawn and health; for players the roster and,

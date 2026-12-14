@@ -86,6 +86,8 @@ struct NetThread::Impl {
   // Our summoned car (said by the scripts when it changes): again too.
   std::optional<proto::OwnCar> lastOwnCar;
   std::optional<proto::Seat> lastSeat;
+  // When a full inbound combat queue last made us ask the host again.
+  std::uint64_t overflowResyncUs{};
   std::optional<proto::VehicleRadio> lastRadio;
   std::optional<proto::Stealth> lastStealth;
   bool lastPaused{};
@@ -1300,10 +1302,26 @@ struct NetThread::Impl {
       if (street && !ended)
         ShareStreet(runtime, *endpoint);
       summary.peakPlayers = std::max(summary.peakPlayers, endpoint->Players().size());
-      if (const auto lost = runtime.TakeOverflows())
-        log::Warn("consistency: {} event(s) dropped, a queue was full (the game was not taking "
-                  "them); its checks put the proxies right",
-                  lost);
+      // Events dropped because a queue was full (the game was not taking
+      // them: a stall, a loading screen): a fallback of the catalogue, never
+      // a log line alone; a guest whose game missed the session's word on
+      // its NPCs, the world or the players asks the host for it again.
+      {
+        const auto combat = Combat::Get().TakeOverflows();
+        if (const auto lost = runtime.TakeOverflows() + combat.dropped) {
+          Degradations::Get().Fallback(
+              "events dropped",
+              std::format("{} event(s) dropped, a queue was full (the game was not taking them)",
+                          lost));
+          // Once in 10 s at most: while the game is still not taking them,
+          // what the host sends again would only be dropped again.
+          if (combat.inbound && !ended && endpoint->IsJoined() && !endpoint->IsHost() &&
+              net::NowUs() - overflowResyncUs >= 10'000'000) {
+            overflowResyncUs = net::NowUs();
+            endpoint->AskResync(proto::kDomainNpcs | proto::kDomainWorld | proto::kDomainPlayers);
+          }
+        }
+      }
       // Our world was rebuilt (a fast travel, Consistency.reds).
       if (const auto reason = runtime.TakeEpochRequest(); reason && !ended) {
         endpoint->BumpEpoch(*reason);

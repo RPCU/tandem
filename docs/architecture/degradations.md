@@ -224,6 +224,7 @@ names of `engine-access.md`.
 | `police not spawned` | degraded | fallback | `Police.reds` `TakeSpawn` | units on foot fill in |
 | `quest signals dropped` | degraded | fallback | `engine/quests.cpp` | signals held for a frozen story are lost |
 | `no room` | degraded | fallback | `runtime.cpp`, `engine/posestream.cpp` | no slot for another puppet, pose or rig (an NPC proxy first takes an idle one's or waits: `npcs.md`, "The budget") |
+| `events dropped` | degraded | fallback | `net_thread.cpp` (`Runtime`, `Combat` queues) | a queue between the net thread and the game was full (a stall, a loading screen): its events were dropped; a guest whose inbound combat queue overflowed asks the host's NPCs, world and players again (`Endpoint::AskResync`) |
 | `puppet not driven` | degraded | fallback | `engine/hooks.cpp` | a puppet without a move component |
 | `activity not marked` | degraded | fallback | `OpenWorld.reds` `Apply` (the pin's phase read back is not the one set) | one NCPD activity's pin shows our own state |
 | `stranded` | degraded | fallback | `StoryWorld.reds` `StrandTick` (a leave without the trip home, our V past a gate its story keeps shut or in a dropped host's prefab, no join spot and no fast-travel point of ours on its open side) | it stays where it stands |

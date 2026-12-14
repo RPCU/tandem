@@ -1266,6 +1266,11 @@ public:
   // Host: every guest learns it, and their requests aimed at the old world
   // are dropped until they have. Guest: the host learns it.
   void BumpEpoch(std::uint8_t reason);
+  // Guest: the game missed some of what the session said (a queue between
+  // the net thread and the game was full): the host's kept state of these
+  // domains (kDomain* bits) asked for again, heard as new (events::Resync
+  // for us). Host, or not joined: nothing.
+  void AskResync(std::uint8_t domains);
   std::uint32_t WorldEpoch() const { return m_epoch; }
   // Guest: the host's world epoch as last heard.
   std::uint32_t HostEpoch() const { return m_hostEpoch; }

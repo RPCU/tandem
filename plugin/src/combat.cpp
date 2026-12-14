@@ -18,8 +18,12 @@ Combat &Combat::Get() {
 
 void Combat::PushInbound(proto::Message message) {
   std::lock_guard _(m_lock);
-  if (m_inbound.size() < kMaxQueued)
+  if (m_inbound.size() < kMaxQueued) {
     m_inbound.push_back({std::move(message), net::NowUs()});
+  } else {
+    ++m_overflows;
+    m_inboundLost = true;
+  }
 }
 
 std::vector<proto::Message> Combat::TakeOutbound() {
@@ -157,12 +161,16 @@ void Combat::QueueBossAiEvent(const bosses::AiHeard &heard) {
   // them wrapped (Cerberus's CerberusComponent and ScannerControlComponent)
   // hear it twice, and its proxies play it once. One the behaviour sent
   // again is played again (Cerberus's eye flares, research §13.218).
-  if (m_bossAiHeard.size() >= 256)
+  if (m_bossAiHeard.size() >= 256) {
+    ++m_overflows;
     return;
+  }
   const bool fresh = bosses::NewAiEvent(m_bossAiHeard, heard);
   m_bossAiHeard.push_back(heard);
   if (fresh && m_bossAiEvents.size() < 64)
     m_bossAiEvents.push_back({.entity = heard.entity, .name = heard.name});
+  else if (fresh)
+    ++m_overflows;
 }
 
 std::vector<Combat::BossAiEvent> Combat::TakeBossAiEvents() {
@@ -175,6 +183,8 @@ void Combat::QueueBossKill(BossKill kill) {
   std::lock_guard _(m_lock);
   if (m_bossKills.size() < 16)
     m_bossKills.push_back(kill);
+  else
+    ++m_overflows;
 }
 
 std::vector<Combat::BossKill> Combat::TakeBossKills() {
@@ -186,6 +196,8 @@ void Combat::QueueHandedAttack(HandedAttack attack) {
   std::lock_guard _(m_lock);
   if (m_handedAttacks.size() < 16)
     m_handedAttacks.push_back(attack);
+  else
+    ++m_overflows;
 }
 
 std::vector<Combat::HandedAttack> Combat::TakeHandedAttacks() {
@@ -205,6 +217,8 @@ void Combat::EndSession() {
     m_lends.clear();
     m_paints.clear();
     m_ownCars.clear();
+    m_overflows = 0;
+    m_inboundLost = false;
   }
   SetRules({});
 }
@@ -213,5 +227,12 @@ void Combat::Send(proto::Message message) {
   std::lock_guard _(m_lock);
   if (m_outbound.size() < kMaxQueued)
     m_outbound.push_back(std::move(message));
+  else
+    ++m_overflows;
+}
+
+Combat::Overflows Combat::TakeOverflows() {
+  std::lock_guard _(m_lock);
+  return {.dropped = std::exchange(m_overflows, 0), .inbound = std::exchange(m_inboundLost, false)};
 }
 } // namespace tandem::plugin
