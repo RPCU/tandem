@@ -288,6 +288,18 @@ TEST_CASE("referee: a car that changed hands twice in a moment: each old owner's
   CHECK(Rules(host) == std::vector<std::string>{"authority.not-owner"});
 }
 
+TEST_CASE("referee: a game back under its old id numbers its streams from 1") {
+  // sim-fuzz --players 3, seed 603047: its last run had sent one Cue.
+  auto guest = Guest();
+  guest.Received(1, proto::Cue{.player = 3, .seq = 1}, kSecond);
+  guest.Received(1, proto::Roster{{{1, "host", {}}, {2, "us", {}}}}, 2 * kSecond);
+  guest.Received(1, proto::Roster{{{1, "host", {}}, {2, "us", {}}, {3, "other", {}}}}, 3 * kSecond);
+  guest.Received(1, proto::Cue{.player = 3, .seq = 1}, 4 * kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Received(1, proto::Cue{.player = 3, .seq = 1}, 5 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"oneshot.seq-repeated"});
+}
+
 TEST_CASE("referee: a network is breached once while the record says so") {
   auto guest = Guest();
   const proto::Breach first{.player = 3, .entity = 0xacce, .cls = 7, .flags = proto::kBreachApply};
