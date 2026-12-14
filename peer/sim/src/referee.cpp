@@ -2456,7 +2456,15 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
                                           m.npc));
           // Out of our view and back (a link broke and formed again: regions)
           // is the same NPC; one that died or was disposed of never returns.
-          else if (!known->second.live && known->second.dead)
+          // (Unless our own word of its fall crossed the host's move of it:
+          // our world rebuilt, the host gave it to an heir before our death
+          // of it came, dropped that death and shows us the heir's NPC; the
+          // heir's game decides its outcome from then on. sim-fuzz
+          // --players 4, seed 405007; sim.md, the fourth pass.)
+          else if (const auto was = m_npcWas.find(m.npc);
+                   !known->second.live && known->second.dead &&
+                   !(was != m_npcWas.end() && was->second.first == m_self &&
+                     OwnerOf(m.npc) != m_self && m_nowUs - was->second.second < 3'000'000))
             Add("ids.reused",
                 std::format("npc {} announced again after it {}", m.npc,
                             known->second.goneReason == p::kGoneDisposed ? "was disposed of"
