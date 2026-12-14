@@ -71,7 +71,11 @@
   screen, checkpoint reload); a guest's lies waiting and gets up beside the
   host's V once back in the host's session: joined again, or, the reload
   keeping the session (research §13.349), the host's V seen down then up
-  again (`TandemRevive.AfterLoss`, read offline 2026-12-14, not run). **Killed outright** (`BaseStatusEffect.ForceKill`: a quest's
+  again (`TandemRevive.AfterLoss`, read offline 2026-12-14, not run),
+  where it stands in its new world: its last spot on foot before the loss
+  is where it died, so the respawn waits for one seen after its V is up,
+  at most 5 s (`revive::AfterLossWaits`; the old spot after that, its new
+  one beyond our navmesh; pass 4, read offline). **Killed outright** (`BaseStatusEffect.ForceKill`: a quest's
   `questCharacterManagerCombat_Kill`, q305's Cerberus grab, a car blown up
   with V inside, a kill trigger): vanilla allows no Second Heart then and
   shows the death screen after its kill-trigger delay; a quest that kills

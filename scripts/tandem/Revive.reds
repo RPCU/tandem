@@ -76,6 +76,9 @@ public class TandemRevive {
   // reloaded. Its reload keeps the session (research §13.349): no welcome
   // comes to us, its V comes back.
   private let m_hostDownSeen: Bool;
+  // Since when the host's V is up again after the loss (-1: not yet): our
+  // respawn waits for its spot in its new world.
+  private let m_hostUpSince: Float;
   // Someone reviving us, since when: the one our bar shows. With more
   // players, everyone reviving us (the bar goes to the next when its
   // reviver stops), and since when.
@@ -160,10 +163,11 @@ public class TandemRevive {
 
   // ---- the others' places (respawn spots, speeds) ----
   // Each partner's last spot on foot fit to get up at (our navmesh, dry,
-  // in our city), and its facing (radians).
+  // in our city), and its facing (radians), and when it was seen there.
   private let m_footPlayers: array<Uint32>;
   private let m_footSpots: array<Vector4>;
   private let m_footYaws: array<Float>;
+  private let m_footAts: array<Float>;
   private let m_lastFoot: Float;
   // Each partner's speed, from its position, 4 times a second.
   private let m_movePlayers: array<Uint32>;
@@ -715,16 +719,27 @@ public class TandemRevive {
 
   // Guest: the host reloaded and we are back in its session (joined again,
   // or its V up again after we saw it down: a load keeps the session): up
-  // beside the host's V once it is up and seen.
+  // beside the host's V once it is up and seen, where it stands in its new
+  // world (its last spot on foot before the loss is where it died: 5 s for
+  // a new one, TandemReviveRules.AfterLossWaits).
   private func AfterLoss(player: ref<PlayerPuppet>) -> Void {
     let hostAt = TandemNative.RemotePosition(1u);
     let hostLife = TandemNative.RemoteLife(1u);
     if hostLife != 0 {
       this.m_hostDownSeen = true;
     }
-    if TandemReviveRules.BackAfterLoss(this.m_backInSession || this.m_hostDownSeen, hostLife, hostAt.W) {
-      this.Respawn(player, 1u, "the host reloaded");
+    if !TandemReviveRules.BackAfterLoss(this.m_backInSession || this.m_hostDownSeen, hostLife, hostAt.W) {
+      this.m_hostUpSince = -1.0;
+      return;
     }
+    // A spot kept after the tick it was first seen up (its first positions
+    // of the new world may come after its life).
+    this.m_hostUpSince = TandemReviveRules.Started(this.m_hostUpSince, this.m_now);
+    let fresh = this.FootAt(1u) > this.m_hostUpSince || this.Seated(1u);
+    if TandemReviveRules.AfterLossWaits(fresh, this.m_now, this.m_hostUpSince) {
+      return;
+    }
+    this.Respawn(player, 1u, fresh ? "the host reloaded" : "the host reloaded, its new spot unknown after 5 s");
   }
 
   // What a downed V sees, for the log (scenarios read it): the game's death
@@ -1511,10 +1526,18 @@ public class TandemRevive {
       ArrayPush(this.m_footPlayers, p);
       ArrayPush(this.m_footSpots, spot);
       ArrayPush(this.m_footYaws, TandemNative.RemoteYaw(p));
+      ArrayPush(this.m_footAts, this.m_now);
     } else {
       this.m_footSpots[i] = spot;
       this.m_footYaws[i] = TandemNative.RemoteYaw(p);
+      this.m_footAts[i] = this.m_now;
     }
+  }
+
+  // When a partner's spot on foot was last kept (-1: never).
+  private func FootAt(p: Uint32) -> Float {
+    let i = ArrayFindFirst(this.m_footPlayers, p);
+    return i >= 0 ? this.m_footAts[i] : -1.0;
   }
 
   // A partner's speed (m/s), from its position.
@@ -1712,6 +1735,7 @@ public class TandemRevive {
       this.m_lost = true;
       this.m_backInSession = false;
       this.m_hostDownSeen = false;
+      this.m_hostUpSince = -1.0;
       this.Notice(SimpleMessageType.Negative, "Revive-WaitHost", this.NameOf(1u));
     }
   }

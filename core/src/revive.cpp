@@ -105,6 +105,10 @@ bool BackAfterLoss(bool back, std::int32_t hostLife, float hostW) {
   return back && hostLife == kUp && hostW > 0.0f;
 }
 
+bool AfterLossWaits(bool fresh, float now, float upSince) {
+  return !fresh && now - upSince < kReloadSpotWait;
+}
+
 bool ShowsStart(std::uint32_t shown, std::uint32_t reviver) {
   return shown == 0 || shown == reviver;
 }

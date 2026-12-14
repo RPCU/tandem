@@ -136,6 +136,13 @@ bool GivesUp(std::int32_t life, bool reviving, float now, float since);
 // After a lost session (guest): back in the host's session, the host's V up
 // and seen (its position's W > 0).
 bool BackAfterLoss(bool back, std::int32_t hostLife, float hostW);
+// ...then up beside it once we know where it stands in its new world
+// (`fresh`: seen on foot since the loss, or seated): its last spot on foot
+// before is its old world's, where it died, not where it reloaded. At most
+// kReloadSpotWait after it was first seen up (`upSince`), then that last
+// spot all the same (its new one beyond our navmesh).
+inline constexpr float kReloadSpotWait = 5.0f;
+bool AfterLossWaits(bool fresh, float now, float upSince);
 
 // ---- someone reviving our V ----
 
