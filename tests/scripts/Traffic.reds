@@ -277,6 +277,13 @@ public abstract class VmStubsTraffic {
     return owner * 1000u + counter;
   }
 
+  // Counted for the game's run in the plugin; here from VmTestStart.
+  public static func TandemStreet_NextSerial() -> Uint32 {
+    let next = TandemVmGetInt("streetSerial") + 1;
+    TandemVmSetInt("streetSerial", next);
+    return Cast<Uint32>(next);
+  }
+
   public static func TandemStreet_RunBy(id: Uint32) -> Uint32 {
     return Cast<Uint32>(TandemVmGetInt(s"runBy:\(id)"));
   }
@@ -355,7 +362,7 @@ public func VmTestStart(now: Float, you: Uint32) -> Void {
   this.m_game = GetGameInstance();
   this.m_now = now;
   this.m_you = you;
-  this.m_next = 1u;
+  TandemVmSetInt("streetSerial", 0);
 }
 
 @addMethod(TandemTraffic)

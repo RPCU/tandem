@@ -12,6 +12,7 @@
 #include <RedLib.hpp>
 
 #include <algorithm>
+#include <atomic>
 #include <cstdint>
 #include <vector>
 
@@ -57,6 +58,17 @@ struct TandemNpcRules : Red::IScriptable {
   }
   static std::int32_t DensityStep(float share, float current) {
     return static_cast<std::int32_t>(npcs::DensityStep(share, current));
+  }
+  // The next serial of our own NPC ids (Npcs.reds NewId).
+  // A save loaded inside the session makes every script system anew
+  // (research §13.349) while the session goes on knowing the ids the world
+  // before handed out (their NPCs and cars inherited by the others, or
+  // still known): a script's own counter from 1 again gave new ones those
+  // ids, refused as another's or taken for the old one (read offline,
+  // 2026-12-14). Counted for the game's run instead: 24 bits, never 0.
+  static std::uint32_t NextSerial() {
+    static std::atomic<std::uint32_t> next{0};
+    return 1 + next.fetch_add(1, std::memory_order_relaxed) % 0xFFFFFFu;
   }
 
   // Sharing the NPCs we run (npcs::kMaxShared, kNearRange, kNearInterval).
@@ -323,6 +335,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcRules, "TandemNpcRules", {
   RTTI_METHOD(QuietRange);
   RTTI_METHOD(QuietStep);
   RTTI_METHOD(DensityStep);
+  RTTI_METHOD(NextSerial);
   RTTI_METHOD(MaxShared);
   RTTI_METHOD(NearRange);
   RTTI_METHOD(NearInterval);

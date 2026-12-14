@@ -87,6 +87,9 @@ public native class TandemStreet extends IScriptable {
   public static native func SpawnersReport() -> String
   // A shared vehicle's id: its announcer's player id and its counter.
   public static native func MakeId(owner: Uint32, counter: Uint32) -> Uint32
+  // The next counter of our shared vehicles' ids, counted for the game's
+  // run (a load inside the session keeps the old world's ids known).
+  public static native func NextSerial() -> Uint32
   // Who announced it (the id says), and who runs it now (a hand-over moves
   // it; 0: not one the session knows).
   public static native func OwnerOf(id: Uint32) -> Uint32

@@ -27,6 +27,9 @@ public native class TandemNpcRules extends IScriptable {
   public static native func QuietRange(quiet: Bool) -> Float
   public static native func QuietStep(unplaced: Bool, covered: Bool, quiet: Bool, unplacedSince: Float, coveredSince: Float, now: Float) -> TandemNpcQuiet
   public static native func DensityStep(share: Float, current: Float) -> Int32
+  // The next serial of our own NPC ids, counted for the game's run (a load
+  // inside the session keeps the old world's ids known).
+  public static native func NextSerial() -> Uint32
   // Sharing the NPCs we run: at most this many a round; within NearRange of
   // a V an NPC's place goes every NearInterval.
   public static native func MaxShared() -> Int32

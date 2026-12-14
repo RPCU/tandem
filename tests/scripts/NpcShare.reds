@@ -64,6 +64,13 @@ public abstract class VmStubsNpcShare {
     return !sameRecord || (!fixed && jumped > 200.0);
   }
 
+  // Counted for the game's run in the plugin; here from VmScene.Reset.
+  public static func TandemNpcRules_NextSerial() -> Uint32 {
+    let next = TandemVmGetInt("npcSerial") + 1;
+    TandemVmSetInt("npcSerial", next);
+    return Cast<Uint32>(next);
+  }
+
   // The budget (kMaxShared 125, kStickMetres 10): TandemVmSetInt("budget",
   // N) sets another.
   public static func TandemNpcRules_MaxShared() -> Int32 {

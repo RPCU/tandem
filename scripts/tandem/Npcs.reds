@@ -222,7 +222,6 @@ public class TandemNpcs {
   private let m_checkedAt: Float;
   private let m_rebuilds: Int32;
   private let m_known: array<ref<TandemNpcKnown>>;
-  private let m_next: Uint32;
   private let m_last: Float;
   // The NPCs we share that stand near a V (Near): their places go 30 times
   // a second between two whole lists (netcode.md, NPC motion).
@@ -489,7 +488,6 @@ public class TandemNpcs {
 
   public func Start(game: GameInstance) -> Void {
     this.m_game = game;
-    this.m_next = 1u;
     this.m_anims = new TandemNpcAnims();
     this.m_anims.Start(game, this);
     this.m_levels = new TandemLevels();
@@ -563,9 +561,7 @@ public class TandemNpcs {
   // so are the recorder's, solo: m_you 0).
   private func NewId() -> Uint32 {
     let slot = this.m_you > 1u ? this.m_you - 1u : 0u;
-    let id = slot * 16777216u + this.m_next;
-    this.m_next += 1u;
-    return id;
+    return slot * 16777216u + TandemNpcRules.NextSerial();
   }
 
   // The body of a proxy: one of our spawned entities, or (handed over in

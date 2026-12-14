@@ -22,6 +22,7 @@
 #include <RedLib.hpp>
 
 #include <algorithm>
+#include <atomic>
 #include <cstdint>
 #include <vector>
 
@@ -90,6 +91,17 @@ struct TandemStreet : Red::IScriptable {
   // A shared vehicle's id: the announcer's player id and its own counter.
   static std::uint32_t MakeId(std::uint32_t owner, std::uint32_t counter) {
     return proto::MakeTrafficId(owner, counter);
+  }
+  // The next counter of our shared vehicles' ids (Traffic.reds).
+  // A save loaded inside the session makes every script system anew
+  // (research §13.349) while the session goes on knowing the ids the world
+  // before handed out (their NPCs and cars inherited by the others, or
+  // still known): a script's own counter from 1 again gave new ones those
+  // ids, refused as another's or taken for the old one (read offline,
+  // 2026-12-14). Counted for the game's run instead: 24 bits, never 0.
+  static std::uint32_t NextSerial() {
+    static std::atomic<std::uint32_t> next{0};
+    return 1 + next.fetch_add(1, std::memory_order_relaxed) % 0xFFFFFFu;
   }
   // The game that announced it (its id says so), and the one that runs it
   // now (a hand-over moves it; 0: not one the session knows).
@@ -581,6 +593,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStreet, "TandemStreet", {
   RTTI_METHOD(SpawnersOff);
   RTTI_METHOD(SpawnersReport);
   RTTI_METHOD(MakeId);
+  RTTI_METHOD(NextSerial);
   RTTI_METHOD(OwnerOf);
   RTTI_METHOD(RunBy);
   RTTI_METHOD(SeatOwner);

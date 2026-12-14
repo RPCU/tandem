@@ -64,12 +64,22 @@ the player's detach request (research §13.349), so `OnPlayerDetach` never
 ends the session and the new `TandemSystem`'s `BeginSession` calls
 `Runtime::Start` again with the net thread running: that call is the
 sign. It forgets what a guest's story did to the old world
-(`Story::WorldAnew`) and every puppet slot, hold and snap of the old
-world's bodies (`Runtime::ForgetPuppetsAnew`: no script lets go of them),
-and the net thread tells the scripts the welcome
-again (`InSession`, a `PlayerJoined` for each player present, a guest's
-story from its record: `Endpoint::StoryNow`), as at a join (2026-12-14,
-read offline, not run: `session-load-host`, `session-load-guest`).
+(`Story::WorldAnew`; any game: our private scene's hold on what we send,
+the others' poses held for theirs) and every puppet slot, hold and snap of
+the old world's bodies (`Runtime::ForgetPuppetsAnew`: no script lets go of
+them), and the net thread tells the scripts the welcome again (`InSession`,
+a `PlayerJoined` for each player present, a guest's story from its record:
+`Endpoint::StoryNow`; a host's, only the others' flags and gates from it),
+as at a join; a host shows no "joined" for them (`sessionrules::JoinNews`).
+The load is an epoch (`kEpochLoading`: our NPCs and cars go to their heirs
+or go), a guest asks the host for its devices, world, NPCs and players
+again (its world is its save's), the partners' waypoints are shown again
+(`Comms::WorldAnew`), the bodies read and written by address forgotten
+(`engine::ForgetPoseWorld`), our crowd's hold lifted, and new NPC and car
+ids keep counting (`NextSerial`: the old world's are still known). The
+bodies queued for removal go with the world (`TandemSystem.OnDetach`:
+`ForgetDisposals`) (2026-12-14, read offline, not run:
+`session-load-host`, `session-load-guest`).
 
 **One session after another** (a guest dropped by its host that joins the
 next one without a reload, `TandemSystem`'s session-ended event): what the

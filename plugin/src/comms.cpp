@@ -42,6 +42,15 @@ void Comms::PushInbound(CommsInbound inbound) {
     m_inbound.push_back(std::move(inbound));
 }
 
+void Comms::WorldAnew(const std::map<proto::PlayerId, proto::Waypoint> &waypoints) {
+  std::lock_guard _(m_lock);
+  // The pins shown were the old world's (and its script's): none is now.
+  m_waypointsShown.clear();
+  for (const auto &[player, waypoint] : waypoints)
+    if (player != m_you && waypoint.kind != proto::WaypointKind::None)
+      m_inbound.push_back({.kind = CommsInbound::Kind::Message, .message = waypoint});
+}
+
 std::vector<proto::Message> Comms::TakeOutbound() {
   std::lock_guard _(m_lock);
   return std::exchange(m_outbound, {});

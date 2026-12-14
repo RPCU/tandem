@@ -101,6 +101,15 @@ void Story::WorldAnew() {
   (void)m_replay.Reset();
   (void)m_listenBoard.Reset();
   ClearCamera();
+  // A private scene of ours went with the old world, and the new script,
+  // out of one, says only a change: our V was sent standing where that
+  // scene began, its pose held, for the rest of the session. Nobody's pose
+  // stays held either (the new script's busy list is empty, so the end of
+  // their scene released nothing): the others' flags, told again
+  // (net_thread.cpp), hold it again where they still are in one.
+  for (auto &slot : m_posePaused)
+    slot.store(0);
+  SetPrivate(false);
 }
 
 void Story::Note(const StoryInbound &inbound) {

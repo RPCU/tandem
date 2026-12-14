@@ -1083,6 +1083,13 @@ void ClearPoseActors() {
       g_rigCount.fetch_sub(1);
 }
 
+void ForgetPoseWorld() {
+  g_sourceObject.store(0, std::memory_order_release);
+  for (auto &binding : g_bindings)
+    binding.instance.store(0, std::memory_order_release);
+  ClearPoseActors();
+}
+
 std::string PoseActorsReport() {
   int sources = 0, bound = 0;
   for (const auto &source : g_actorSources)

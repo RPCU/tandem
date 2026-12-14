@@ -15,6 +15,9 @@
 #include "presence.hpp"
 #include "story.hpp"
 
+#include "engine/crowd.hpp"
+#include "engine/posestream.hpp"
+
 #include "tandem/files.hpp"
 #include "tandem/names.hpp"
 #include "tandem/observer.hpp"
@@ -54,6 +57,11 @@ void Runtime::Start(proto::Body body) {
     Story::Get().WorldAnew();
     ForgetActorPoses();
     ForgetPuppetsAnew();
+    engine::ForgetPoseWorld();
+    // Our crowd held off where another game ran the old world's street: the
+    // new scripts never saw it off (Npcs.reds m_quiet), so nothing turned it
+    // on again. Theirs to hold off again where it still is so.
+    engine::WantCrowdSpawnersOff(false);
     m_worldAnew.store(true);
     log::Info("session: a world loaded inside the session: our scripts are new, told the "
               "session again");

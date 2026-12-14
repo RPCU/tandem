@@ -514,6 +514,15 @@ public class TandemSystem extends ScriptableSystem {
     TandemNative.Log("session: our systems begun");
   }
 
+  // The world goes (the systems container's OnWorldDetached; a load gives
+  // no OnPlayerDetach, research §13.349): the bodies still queued to be
+  // removed or hidden are that world's, held alive by the queues and read
+  // by the next frames' RunDisposals while the next world loads.
+  // job thread safe: one native, which clears its queues under their lock
+  private func OnDetach() -> Void {
+    TandemWheels.ForgetDisposals();
+  }
+
   private final func OnPlayerDetach(request: ref<PlayerDetachRequest>) -> Void {
     this.m_attached = false;
     // The world goes, and Codeware's bodies with it.
@@ -2512,7 +2521,8 @@ public class TandemSystem extends ScriptableSystem {
           join.name = event.name;
           join.body = event.body;
           ArrayPush(this.m_joins, join);
-          // Those already there when we came in are not news.
+          // Those already there when we came in are not news, nor a
+          // host's guests told again after its load (session_rules.hpp).
           if TandemSessionRules.JoinNews(this.m_you, TandemNative.IsHost(), this.Now(), this.m_sessionAt) {
             TandemCoop.Notice(this.GetGameInstance(), "Session-PlayerJoined", event.name);
           }

@@ -117,7 +117,6 @@ public class TandemTraffic {
   private let m_live: array<wref<VehicleObject>>;
   // The vehicles we run and the proxies we show, in one list (`mine`).
   private let m_cars: array<ref<TandemCar>>;
-  private let m_next: Uint32;
   private let m_last: Float;
   // The moving vehicles of ours near a V (Share): where they are goes 30
   // times a second between two rounds (ShareNear; traffic.md, Near either V).
@@ -251,7 +250,6 @@ public class TandemTraffic {
 
   public func Start(game: GameInstance) -> Void {
     this.m_game = game;
-    this.m_next = 1u;
     // Fixed slots, never resized: Bumped runs in a vehicle's own event (two
     // vehicles' at once may; AGENTS.md, hooks on job threads).
     ArrayResize(this.m_ramBodies, 16);
@@ -422,7 +420,6 @@ public class TandemTraffic {
     this.m_heldBack = 0;
     this.m_swapped = 0;
     this.m_removed = 0;
-    this.m_next = 1u;
   }
 
   public func Count() -> Int32 {
@@ -1897,8 +1894,7 @@ public class TandemTraffic {
   // A vehicle of our world shared from now on (TrafficSpawn).
   private func Announce(vehicle: ref<VehicleObject>, body: EntityID, at: Vector4) -> ref<TandemCar> {
     let known = new TandemCar();
-    known.id = TandemStreet.MakeId(this.m_you, this.m_next);
-    this.m_next += 1u;
+    known.id = TandemStreet.MakeId(this.m_you, TandemStreet.NextSerial());
     known.body = body;
     known.record = vehicle.GetRecordID();
     known.appearance = vehicle.GetCurrentAppearanceName();

@@ -65,6 +65,10 @@ public:
 
   // Net thread.
   void PushInbound(CommsInbound inbound);
+  // Our game loaded a save inside the session: its script and pins are new,
+  // and a partner says its waypoint only when it moves. Each one the session
+  // knows (Endpoint::Waypoints) is shown again.
+  void WorldAnew(const std::map<proto::PlayerId, proto::Waypoint> &waypoints);
   std::vector<proto::Message> TakeOutbound();
   // What a new session's endpoint must say of us from the start: the
   // default's consent, nobody named (ids are a session's).

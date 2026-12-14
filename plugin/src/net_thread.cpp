@@ -627,17 +627,41 @@ struct NetThread::Impl {
           runtime.PushEvent({ScriptEvent::Kind::PlayerJoined, id, player.name, player.body});
           Story::Get().PushInbound({.kind = StoryInbound::Kind::Joined, .player = id});
         }
+        // A host's own story is its new world's: of its record, only what
+        // the others said of theirs (their flags: busy in a private scene,
+        // watching through our eyes; their gates), which they say again
+        // only when it changes. Without it, a guest busy at the load kept
+        // its puppet's pose held when its scene ended, and one watching
+        // our moment got no view from us (read offline, 2026-12-14).
+        const auto othersOwn = [&](const proto::Message &message) {
+          if (const auto *state = std::get_if<proto::StoryState>(&message))
+            return state->player != you;
+          if (const auto *gates = std::get_if<proto::StoryGates>(&message))
+            return gates->player != you;
+          return false;
+        };
         std::size_t told = 0;
+        for (auto &message : endpoint->StoryNow()) {
+          if (endpoint->IsHost() && !othersOwn(message))
+            continue;
+          Story::Get().PushInbound(
+              {.kind = StoryInbound::Kind::Message, .message = std::move(message)});
+          ++told;
+        }
+        // Our world was rebuilt as by a fast travel, and more: our NPCs and
+        // the vehicles we ran are not in it (their heirs take them, or they
+        // go: proto::kEpochLoading), and a guest's world is its save's, none
+        // of what the session changed in it (the host's devices, its world,
+        // its NPCs and the players as the host has them, asked again).
+        endpoint->BumpEpoch(proto::kEpochLoading);
+        Comms::Get().WorldAnew(endpoint->Waypoints());
         if (!endpoint->IsHost())
-          for (auto &message : endpoint->StoryNow()) {
-            Story::Get().PushInbound(
-                {.kind = StoryInbound::Kind::Message, .message = std::move(message)});
-            ++told;
-          }
+          endpoint->AskResync(proto::kDomainDevices | proto::kDomainWorld | proto::kDomainNpcs |
+                              proto::kDomainPlayers);
         shared = true;
         log::Info("session: our world anew, the welcome told again (player {}, {} other(s), {} "
-                  "story message(s))",
-                  you, others, told);
+                  "story message(s)), epoch {}",
+                  you, others, told, endpoint->WorldEpoch());
       }
       stall::NetBeat(stall::kUpdate);
       for (const auto &event : endpoint->Update(2ms)) {

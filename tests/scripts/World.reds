@@ -42,6 +42,10 @@ public abstract class VmScene {
     let level = new VmStatRecord();
     level.vmMax = 60.0;
     TandemVmSet("record:BaseStats.PowerLevel", level);
+    // The plugin's id counters (TandemNpcRules.NextSerial,
+    // TandemStreet.NextSerial), from 1 in each test.
+    TandemVmSetInt("npcSerial", 0);
+    TandemVmSetInt("streetSerial", 0);
   }
 
   public static func Effects() -> ref<VmStatusEffects> {
