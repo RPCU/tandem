@@ -540,7 +540,7 @@ public class TandemNpcs {
     this.m_scaling.Proxies(this, now);
     this.RefitProxies(now);
     this.m_bosses.Tick(this, now, you);
-    this.m_ledger.Tick(now, you);
+    this.m_ledger.Tick(now, you, this);
     this.TakePlayerHits();
     if now - this.m_lastCheck >= 1.0 {
       this.m_lastCheck = now;
@@ -1446,6 +1446,22 @@ public class TandemNpcs {
     }
     for proxy in this.m_proxies {
       if !proxy.native && TandemRegions.PlacedOf(proxy.npc) == id {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // A proxy here stands, alive, for the placed NPC of that entity: its
+  // owner's world runs it (the host's own save loaded inside the session
+  // runs again what its old world killed: ledger::OfOldWorld), so the
+  // ledger lays no body of it beside it.
+  public func ShowsAlive(entity: EntityID) -> Bool {
+    if !EntityID.IsDefined(entity) {
+      return false;
+    }
+    for proxy in this.m_proxies {
+      if !proxy.dead && !proxy.down && TandemRegions.PlacedOf(proxy.npc) == entity {
         return true;
       }
     }
