@@ -2813,6 +2813,18 @@ void Referee::Note(const p::Message &message, bool sent) {
           }
           if (!sent && m.to == m_self)
             m_given.insert(m.npc);
+        } else if constexpr (std::is_same_v<M, p::DeviceState>) {
+          // A network is breached once for everyone while the record says
+          // so: an access point the host's record holds unbreached, or
+          // sends anew (DeviceSet), may be breached again. A host's save
+          // loaded inside the session makes its new world the record's
+          // word (devices::Anew; its breaches forgotten, OurRecordsAnew):
+          // sim-fuzz --players 3/4, seeds 602055, 603031, 605033.
+          if (!sent && !m_host && m.how != p::kDeviceAsk && !(m.flags & p::kDeviceBreached))
+            m_breached.erase(std::pair{m.entity, m.cls});
+        } else if constexpr (std::is_same_v<M, p::DeviceSet>) {
+          if (!sent && !m_host)
+            m_breached.clear();
         } else if constexpr (std::is_same_v<M, p::TrafficOwnership>) {
           // A move its old owner never gave (no state of its: inherited)
           // may cross that owner's word.
