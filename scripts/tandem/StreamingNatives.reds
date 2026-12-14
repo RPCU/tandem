@@ -70,6 +70,9 @@ public abstract class TandemStreamKind {
   // attached, cls: n"high", n"upper", n"stance", n"weapon", n"workspot";
   // NpcAnims.reds). One taker, which splits them: TandemAttitudes.Drain.
   public static func Npc() -> Int32 { return 9; }
+  // Our V used a security locker (entity: the locker; attached: it hands
+  // its weapons in, else takes them back; VRecord.reds).
+  public static func SecurityLocker() -> Int32 { return 10; }
 }
 
 // The point queues (kPointKinds in the .cpp).
