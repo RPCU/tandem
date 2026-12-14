@@ -23,5 +23,13 @@ reject 'police: our V attacked a unit'
 expect 'player [0-9]+: wanted level 0 ' 60
 expect 'police: unit for player [0-9]+ stands down' 10
 query low health low
-expect_changed "$before" "$low" same
+# Nothing but the street's traffic hit our V: a passing car knocked it
+# once (Attacks.CarHitPlayer, 10 %, 2026-12-14); its health is read only
+# when none did.
+synced
+others=$(since | grep -E "hit taken: our V's, by " | grep -cvE 'Attacks\.CarHitPlayer|<TDBID:131F31A3:14>' || true)
+expect_value "$others" = 0
+if ! since | has -E "hit taken: our V's, by .*(Attacks\.CarHitPlayer|<TDBID:131F31A3:14>)"; then
+  expect_changed "$before" "$low" same
+fi
 reject 'watchdog: game thread silent'
